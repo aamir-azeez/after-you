@@ -48,6 +48,7 @@ const ReportWarning = preload("res://services/report_warning.gd")
 const ReportWarningCard = preload("res://presentation/report_warning_card.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
 const PlatformGamesFlow = preload("res://presentation/platform_games_flow.gd")
+const IdentityWait = preload("res://presentation/identity_wait.gd")
 const DisplayNameFlow = preload("res://presentation/display_name_flow.gd")
 const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
 const PollenPlayFlow = preload("res://presentation/pollen_play_flow.gd")
@@ -271,6 +272,7 @@ var replays_flow: ReplaysFlow = _host_replays_flow()
 var notification_flow: NotificationFlow = _host_notification_flow()
 ## Home's card for a friend's redo request (presentation/redo_home_card.gd).
 var redo_home_card := RedoHomeCard.new(self)
+var identity_wait := IdentityWait.new(self)
 ## Play with a friend: the room hub, its taps and its rooms list, with their state.
 var room_hub_flow: RoomHubFlow = _host_room_hub_flow()
 ## Friends: its screen and its Leave, Host, Return and Join taps.
@@ -2131,18 +2133,31 @@ func _ensure_friend_code(report: Callable = Callable(), always: bool = false) ->
 	if before == "restored" or identity_busy or identity_restart_required or identity_read_state!=IdentityReadState.MISSING:
 		_report(report,PlayerCopy.MAIN_21155817127A)
 		return false
+	if identity_wait.holding():
+		_report(report,PlayerCopy.IDENTITY_TOO_MANY_NEW)
+		return false
+	return (await _create_identity(report)).ok
+
+## Asks the server for a new friend code and keeps it: the reply, ok once it is in secure storage.
+## Too many new players at this address starts the saved wait (presentation/identity_wait.gd). The
+## callers have checked that one may be made now.
+func _create_identity(report: Callable = func(_text: String) -> void: pass) -> Dictionary:
 	identity_busy=true
 	var response: Dictionary=await api.request_json(HTTPClient.METHOD_POST,"/v1/identity")
 	if not response.ok:
 		identity_busy=false
-		_report(report,response.error)
-		return false
+		if str(response.get("code",""))==IdentityWait.CODE:
+			identity_wait.start(int(response.get("retry_after_ms",0)))
+			_report(report,PlayerCopy.IDENTITY_TOO_MANY_NEW)
+		else: _report(report,response.error)
+		return response
 	var persisted: Dictionary=await _await_secret(secrets.put_secret("player_identity",JSON.stringify(response.data)))
 	identity_busy=false
 	if not persisted.ok:
 		identity_read_state=IdentityReadState.FAILED
 		_report(report,PlayerCopy.MAIN_71B742112D9F)
-		return false
+		return {"ok": false, "code": "identity_not_stored", "status": 200, "retry_helps": false}
+	identity_wait.clear()
 	identity_read_state=IdentityReadState.LOADED
 	identity_data=response.data.duplicate(true)
 	api.player_id=str(response.data.player_id)
@@ -2150,7 +2165,7 @@ func _ensure_friend_code(report: Callable = Callable(), always: bool = false) ->
 	store_flow.configure_purchases()
 	settings_flow.refresh()
 	_follow_identity()
-	return true
+	return response
 
 func _scroll_list(card: VBoxContainer, scrolling: bool=true) -> VBoxContainer:
 	var list := VBoxContainer.new()
@@ -2586,6 +2601,7 @@ func _process(delta: float) -> void:
 	_service_home_leaderboard()
 	board_feedback.service_home()
 	_service_photo_resume()
+	identity_wait.service()
 	if not capture_path.is_empty():
 		capture_frames+=1
 		if capture_frames==90:

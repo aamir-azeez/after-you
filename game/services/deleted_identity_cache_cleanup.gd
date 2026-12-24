@@ -8,6 +8,7 @@ const Photos = preload("res://services/deleted_identity_photo_cleanup.gd")
 const History = preload("res://services/history_store.gd")
 const TheirRuns = preload("res://services/duel_their_run.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const TypedChatKeep = preload("res://services/typed_chat_keep.gd")
 const MAX_FILES := 4096
 var relay_directory := "user://relay-online"
 var shared_directory := "user://shared-replays"
@@ -34,6 +35,7 @@ func erase_owner(owner: String) -> Dictionary:
 	LazyScripts.fetch("res://services/race_ghost.gd").clear_owner(owner)
 	if not TheirRuns.erase_owner(owner, duel_runs_directory): return {"ok": false, "error": "cache_cleanup_unfinished"}
 	if not OpenTurnStore.erase_owner(owner, open_turns_directory): return {"ok": false, "error": "cache_cleanup_unfinished"}
+	if not TypedChatKeep.erase_owner(owner): return {"ok": false, "error": "cache_cleanup_unfinished"}
 	if not Safety.new(safety_directory).erase(owner): return {"ok": false, "error": "safety_cleanup_unfinished"}
 	return {"ok": true}
 

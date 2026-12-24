@@ -6,6 +6,7 @@ import { KEPT_RANKED, MAX_CHECKED, MAX_REPLAY_BYTES, MAX_REPORTERS, MAX_REVIEW, 
 import type { LeaderboardRun } from "./run";
 import { samePair, type PairKeys } from "./pair-accounts";
 import { keptLook, servedLook, type PairLooks } from "./run-looks";
+import { keptReactions, type BoardReactions } from "./run-reactions";
 import type { Look } from "../pollen/catalog";
 import { emptyView, type BoardRow, type BoardView } from "./view";
 import { fail, type Outcome } from "../protocol";
@@ -59,6 +60,8 @@ type EntryData = {
   eligible: boolean | null; holds: string[]; reports: string[]; gold: boolean; submitted_at: number;
   /** The pair's platform accounts as one key (pair-accounts.ts), from a post while the platform rule was on. Kept in the JSON, not a column, so older code reads the row as before. */
   account_key?: string;
+  /** Both players' reactions on the run (run-reactions.ts), served beside its replay. In the JSON as `account_key` is. */
+  reactions?: BoardReactions;
 };
 type EntryRow = { entry_id: string; pair_key: string; state: "checking" | "review" | "ranked"; ticks: number; finished_ms: number; data: string };
 type Entry = Omit<EntryRow, "data"> & { data: EntryData };
@@ -92,6 +95,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS lb_replays (entry_id TEXT PRIMARY KEY, proof_hash TEXT NOT NULL, byte_length INTEGER NOT NULL, body BLOB NOT NULL)",
   // Our run (our-run.ts): at most one row (slot 1), the owner's run with its replay as a tagged blob body and both members as its entry keeps them (ids for erasure, names, looks).
   "CREATE TABLE IF NOT EXISTS lb_our_run (slot INTEGER PRIMARY KEY, entry_id TEXT NOT NULL, ticks INTEGER NOT NULL, members TEXT NOT NULL, proof_hash TEXT NOT NULL, byte_length INTEGER NOT NULL, body BLOB NOT NULL)",
+  // Our run's reactions, when it has any: its entry row may go while Our run stays. A table of its own so older code writes lb_our_run as before.
+  "CREATE TABLE IF NOT EXISTS lb_our_run_reactions (slot INTEGER PRIMARY KEY, entry_id TEXT NOT NULL, data TEXT NOT NULL)",
   REWARD_LEDGER_SCHEMA
 ];
 
@@ -155,7 +160,8 @@ export class LeaderboardBoard extends DurableObject<Env> {
       for (const older of mine) if (older.state !== "ranked") this.drop(older.entry_id, "superseded");
       const members: [Member, Member] = [withLook({ id: run.members[0], name: null }, run.looks?.[0]), withLook({ id: run.members[1], name: null }, run.looks?.[1])];
       if (checked) members.forEach((member, index) => choose(member, checked.members[index]));
-      const data: EntryData = { finished_at: run.finished_at, chapter: run.chapter, simulation_version: run.simulation_version, members,
+      const reactions = keptReactions(run.reactions);
+      const data: EntryData = { ...(reactions ? { reactions } : {}), finished_at: run.finished_at, chapter: run.chapter, simulation_version: run.simulation_version, members,
         eligible: checked ? true : null, holds: [], reports: [], gold: false, submitted_at: Date.now(), ...(run.account_key ? { account_key: run.account_key } : {}) };
       this.ctx.storage.sql.exec("INSERT INTO lb_entries VALUES (?,?,?,?,?,?)", run.entry_id, run.pair_key, "checking", run.ticks, run.finished_ms, JSON.stringify(data));
       this.proofs.put(run.entry_id, proof);
@@ -176,12 +182,21 @@ export class LeaderboardBoard extends DurableObject<Env> {
   }
 
   /** A top 10 run's kept replay, or Our run's (our-run.ts), or null for any other run, with the board as anyone sees it now. Reads only. */
-  replay(board: string, entryId: string): { replay: KeptReplay | null; view: BoardView } {
+  replay(board: string, entryId: string): { replay: KeptReplay | null; view: BoardView; reactions?: BoardReactions } {
     const view = this.view(board);
     const row = view.top.find(item => item.entry_id === entryId);
     let kept = row?.replay_hash ? this.ctx.storage.sql.exec<{ proof_hash: string; byte_length: number; body: ArrayBuffer }>("SELECT proof_hash,byte_length,body FROM lb_replays WHERE entry_id=?", entryId).toArray()[0] : undefined;
     if (!kept && view.our_run?.entry_id === entryId) kept = this.ourRunBody();
-    return { replay: kept ? { proof_hash: kept.proof_hash, byte_length: kept.byte_length, body: new Uint8Array(kept.body) } : null, view };
+    const reactions = kept ? this.reactionsOf(entryId) : undefined;
+    return { replay: kept ? { proof_hash: kept.proof_hash, byte_length: kept.byte_length, body: new Uint8Array(kept.body) } : null, view, ...(reactions ? { reactions } : {}) };
+  }
+
+  /** A run's reactions, from its entry row or, for Our run once that row is gone, Our run's own. */
+  private reactionsOf(entryId: string): BoardReactions | undefined {
+    const entry = this.entry(entryId);
+    if (entry) return entry.data.reactions;
+    const row = this.ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_our_run_reactions WHERE entry_id=?", entryId).toArray()[0];
+    return row ? JSON.parse(row.data) as BoardReactions : undefined;
   }
 
   /**
@@ -392,6 +407,8 @@ export class LeaderboardBoard extends DurableObject<Env> {
         for (const member of entry.data.members) if (member.id === player) { member.id = null; member.name = null; delete member.look; }
         // The account key came from the player's platform link: it goes with their id.
         delete entry.data.account_key;
+        // The replay goes, so its reactions do too.
+        delete entry.data.reactions;
         this.save(entry);
         this.ctx.storage.sql.exec("DELETE FROM lb_replays WHERE entry_id=?", entry.entry_id);
         // The pair key was a hash of both ids; a random one keeps the row without them.
@@ -518,6 +535,8 @@ export class LeaderboardBoard extends DurableObject<Env> {
   private offerOurRun(entry: Entry, replay: KeptReplay, owner: string | null): void {
     if (!this.beatsOurRun(entry, owner)) return;
     this.ctx.storage.sql.exec("INSERT OR REPLACE INTO lb_our_run VALUES (1,?,?,?,?,?,?)", entry.entry_id, entry.ticks, JSON.stringify(entry.data.members), replay.proof_hash, replay.byte_length, replay.body);
+    if (entry.data.reactions) this.ctx.storage.sql.exec("INSERT OR REPLACE INTO lb_our_run_reactions VALUES (1,?,?)", entry.entry_id, JSON.stringify(entry.data.reactions));
+    else this.ctx.storage.sql.exec("DELETE FROM lb_our_run_reactions");
     this.ourRunRow = undefined;
   }
   /** The owner's fastest ranked run here, with a kept replay, becomes Our run when it beats it. Inside the caller's transaction. */
@@ -529,6 +548,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
   }
   private dropOurRun(): void {
     this.ctx.storage.sql.exec("DELETE FROM lb_our_run");
+    this.ctx.storage.sql.exec("DELETE FROM lb_our_run_reactions");
     this.ourRunRow = undefined;
   }
   /**

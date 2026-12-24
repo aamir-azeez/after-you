@@ -206,6 +206,7 @@ hosting_notification_preferences 2
 hub_exits 3
 hud_efficiency 2
 identity_restore_first 1
+identity_wait 1
 in_game_notices 1
 ink_mesh 1
 inset_button 3
@@ -426,6 +427,7 @@ replay_golden_physical 3
 replay_item_drop 2
 replay_loading_feedback 2
 replay_photo_contributions 1
+replay_reactions 1
 replay_row_taps 2
 replay_start_while_away 3
 replay_transfer 3
@@ -548,6 +550,7 @@ turn_save_checks 3
 turn_tries 1
 turn_tries_replays 1
 typed_chat 2
+typed_chat_replay 2
 typed_chat_ui 2
 unread_marks 1
 unreadable_chapter_journal 2

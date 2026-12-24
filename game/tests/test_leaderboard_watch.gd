@@ -126,7 +126,7 @@ func _watch(answer: Dictionary) -> void:
 	var notices: Array = []
 	board.notice.connect(func(text: String, _news: bool) -> void: notices.append(text))
 	# As friends_flow.open_leaderboards wires a board it opens.
-	board.watch_requested.connect(func(parts: Array, chapter_key: String) -> void: flow._watch_replay(board, parts, chapter_key))
+	board.watch_requested.connect(func(parts: Array, chapter_key: String, reactions: Dictionary) -> void: flow._watch_replay(board, parts, chapter_key, reactions))
 	friends.add_child(board)
 	for frame in range(10): await process_frame
 	var first: Node = board.find_child("LeaderboardRow1", true, false)

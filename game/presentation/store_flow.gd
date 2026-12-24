@@ -412,9 +412,14 @@ func _load_store(force_refresh: bool = false) -> void:
 	_show_store_status(PlayerCopy.MAIN_DD823B20A782)
 	store_read_request=""
 	var view: int = host.store_view_generation
-	if not await host._ensure_identity(Callable(), false):
+	var said := {"text": ""}
+	if not await host._ensure_identity(func(text: String) -> void: said.text = text, false):
 		if host.mode == MODE_PAYWALL and view == host.store_view_generation:
-			_show_store_problem(PlayerCopy.MAIN_5FE98B59E6BA)
+			# Waiting for a friend code: the page says so, and loads again once it is made (identity_wait.gd).
+			var held: bool = "identity_wait" in host and host.identity_wait.holding()
+			_show_store_problem(PlayerCopy.IDENTITY_TOO_MANY_NEW if held else PlayerCopy.MAIN_5FE98B59E6BA)
+			# The status line already says the wait; any other reason still shows as before.
+			if not held and not said.text.is_empty(): host._toast(said.text)
 		return
 	if host.mode != MODE_PAYWALL or view != host.store_view_generation: return
 	# An iPhone opens the store only once this run's read says the server takes App Store purchases.

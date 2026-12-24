@@ -6,6 +6,7 @@ import { withConfig } from "./config";
 import { countingEnv } from "./meter";
 import { COSTLY_ROUTES, COSTLY_IN_ROUTE, MemoryBudget, costlyKind, ipKey } from "../src/limits";
 import { digest } from "../src/protocol";
+import { realIdentityLimiter } from "./open-identity";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 const sources = import.meta.glob<string>("../src/**/*.ts", { query: "?raw", import: "default", eager: true });
@@ -32,20 +33,22 @@ describe("one limits module", () => {
     expect(ipKey("2001:db8:85a3:12:8a2e:370:7334:1")).toBe("2001:db8:85a3:12::/64");
     expect(ipKey("::ffff:203.0.113.9")).toBe("203.0.113.9");
     const { keys, limiter } = recorder();
-    for (const ip of ["2001:db8:85a3:12::1", "2001:db8:85a3:12:ffff::2"]) expect((await call("/v1/identity", "POST", undefined, {}, { PUBLIC_LIMITER: limiter }, ip)).status).toBe(201);
+    for (const ip of ["2001:db8:85a3:12::1", "2001:db8:85a3:12:ffff::2"]) expect((await call("/v1/identity", "POST", undefined, {}, { IDENTITY_LIMITER: limiter }, ip)).status).toBe(201);
     expect(keys[0]).toBe(keys[1]);
-    expect(keys[0]).toBe(await digest("2001:db8:85a3:12::/64"));
+    expect(keys[0]).toBe("identity-ip:" + await digest("2001:db8:85a3:12::/64"));
   });
 
-  it("lets one address make 5 identities a minute, by its own key on the 5 a minute binding", async () => {
-    const counts = new Map<string, number>(), five = { limit: async ({ key }: { key: string }) => { counts.set(key, (counts.get(key) ?? 0) + 1); return { success: counts.get(key)! <= 5 }; } };
-    const make = (ip: string) => call("/v1/identity", "POST", undefined, {}, { TESTER_CODE_LIMITER: five }, ip);
-    for (let i = 0; i < 5; i++) expect((await make("203.0.113.77")).status).toBe(201);
-    const counted = countingEnv(withConfig({ ...env, TESTER_CODE_LIMITER: five }));
+  it("lets one address make 10 identities a minute on its own binding, then says so with a code and a wait", async () => {
+    const make = (ip: string, overrides: Partial<Env> = {}) => call("/v1/identity", "POST", undefined, {}, { IDENTITY_LIMITER: realIdentityLimiter, ...overrides }, ip);
+    // Identity creation no longer spends the public limit too, so app status and the rest cannot lower the ten.
+    const free = recorder(() => false);
+    for (let i = 0; i < 10; i++) expect((await make("203.0.113.77", { PUBLIC_LIMITER: free.limiter })).status).toBe(201);
+    const counted = countingEnv(withConfig({ ...env, IDENTITY_LIMITER: realIdentityLimiter }));
     const refused = await worker.fetch(new Request("https://limits.test/v1/identity", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.77" }, body: "{}" }), counted.env);
-    expect([refused.status, counted.calls]).toEqual([429, []]);
+    expect([refused.status, refused.headers.get("Retry-After"), counted.calls]).toEqual([429, "60", []]);
+    expect(await refused.json()).toEqual({ error: { code: "identity_rate_limited", retryable: true, retry_after_seconds: 60 } });
     expect((await make("203.0.113.78")).status).toBe(201);
-    expect([...counts.keys()]).toContain("identity-ip:" + await digest("203.0.113.77"));
+    expect(free.keys).toEqual([]);
   });
 
   it("refuses a signed-in request over the address limit before any Player request, and never keys it by the claimed id", async () => {
