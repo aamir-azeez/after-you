@@ -1294,7 +1294,7 @@ const LEADERBOARD_GOLD_LEAF := "Gold leaf"
 const LEADERBOARD_YOUR_BEST := "Your best"
 ## Beside the time on a finished friend room's card when it beat the earlier best.
 const FINISH_NEW_BEST := "New best"
-## The lobby's time for the stage being played, between turns.
+## The lobby's time for the level so far, between turns.
 const STAGE_SO_FAR := "So far %s"
 ## The kept stage's time on the card that follows it.
 const STAGE_LAST := "Last stage %s"

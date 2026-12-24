@@ -2,7 +2,7 @@ extends "res://tests/test_relay_online.gd"
 ## The lobby between turns (presentation/room_ready_panel.gd): its card has one
 ## width and one place in every state, solo and online, on every screen size,
 ## whatever it holds (a finished friend room on a wide screen takes the results
-## width instead), and it shows the stage's time so far.
+## width instead), and it shows the level's time so far.
 const RecordedRules = preload("res://tests/recorded_rules.gd")
 const ReadyPanel = preload("res://presentation/room_ready_panel.gd")
 const Journey = preload("res://services/relay_journey.gd")
@@ -33,6 +33,7 @@ func _run() -> void:
 	await _room("third turn", HOST, true, 0, 2, 2)
 	await _room("stage closed, waiting", HOST, true, 1, 0, 3)
 	await _room("stage closed, next starter", GUEST, true, 1, 0, 3)
+	await _room("second stage under way", HOST, true, 1, 1, 1)
 	await _room("finished", GUEST, true, 1, 3, 0)
 	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
 	while Reaper.pending_count() > 0: await process_frame
@@ -58,9 +59,9 @@ func _solo() -> void:
 	var last := PlayerCopy.STAGE_LAST % Runs.time_text(int(Runs.stage_time(app.journey.checkpoint()).ticks))
 	await _states(app, "solo stage kept", last)
 	_check(app.journey.accept_recording(fixtures["garden-a"]), "Solo keeps garden-a")
-	await _states(app, "solo next stage saved", _so_far(["garden-a"]))
+	await _states(app, "solo next stage saved", _so_far(["garden-a"], FakeApi.TURNS[0]))
 	_check(app.journey.accept_recording(fixtures["garden-b"]), "Solo keeps garden-b")
-	await _states(app, "solo two turns into the next stage", _so_far(["garden-a", "garden-b"]))
+	await _states(app, "solo two turns into the next stage", _so_far(["garden-a", "garden-b"], FakeApi.TURNS[0]))
 	_check(app.journey.accept_recording(fixtures["garden-c"]), "Solo keeps garden-c")
 	await _states(app, "solo finished", "")
 	app.queue_free()
@@ -97,7 +98,7 @@ func _room(context: String, owner: String, joined: bool, stage: int, turns: int,
 		var words := ""
 		if counted > 0:
 			var names: Array = FakeApi.TURNS[0] if turns == 0 else FakeApi.TURNS[stage]
-			words = _so_far(names.slice(0, counted))
+			words = _so_far(names.slice(0, counted), FakeApi.TURNS[0] if stage > 0 and turns > 0 else [])
 			# A stage just closed shows its own time, named as the last stage's.
 			if turns == 0: words = PlayerCopy.STAGE_LAST % words.trim_prefix(PlayerCopy.STAGE_SO_FAR % "")
 		await _states(preview, context, words)
@@ -105,9 +106,12 @@ func _room(context: String, owner: String, joined: bool, stage: int, turns: int,
 	api.queue_free()
 	await process_frame
 
-func _so_far(names: Array) -> String:
-	var turns: Array = names.map(func(name: String) -> Dictionary: return fixtures[name])
-	return PlayerCopy.STAGE_SO_FAR % Runs.time_text(int(Runs.turns_time(turns).ticks))
+## The level's time so far: the stage's `names` on top of the closed stage's.
+func _so_far(names: Array, closed: Array = []) -> String:
+	var ticks := 0
+	for stage: Array in [closed, names]:
+		if not stage.is_empty(): ticks += int(Runs.turns_time(stage.map(func(name: String) -> Dictionary: return fixtures[name])).ticks)
+	return PlayerCopy.STAGE_SO_FAR % Runs.time_text(ticks)
 
 ## The state the screen is in, drawn on every screen size.
 func _states(app: Node, context: String, words: String) -> void:

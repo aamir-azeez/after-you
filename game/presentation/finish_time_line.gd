@@ -8,7 +8,7 @@ extends RefCounted
 ## duel's room has its time on the duel's own result page.
 ## A solo card shows a kept stage's or the whole chapter's time, compared with the
 ## best on this phone (services/solo_bests.gd). The lobby between turns shows the
-## time of the stage being played (so_far). A stage's time is named and small, never a figure on its own
+## level's time so far (so_far). A stage's time is named and small, never a figure on its own
 ## that could read as a running clock. No request is made.
 const BoardStatus = preload("res://services/board_status.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
@@ -35,7 +35,7 @@ static func build(snapshot: Dictionary, chapter_key: String) -> Control:
 ## played. A friend room on a stage nobody has played yet shows the stage just
 ## closed (solo's stage card has that already). Null in a duel and with nothing
 ## played.
-static func so_far(journey: RefCounted, online: bool) -> Control:
+static func so_far(journey: RefCounted, chapter_key: String, online: bool) -> Control:
 	if online and (not journey.has_method("snapshot") or journey.snapshot().get("duel") == true): return null
 	var turns: Array = journey.memory_chain()
 	var prior: Dictionary = journey.prior_recording()
@@ -45,7 +45,13 @@ static func so_far(journey: RefCounted, online: bool) -> Control:
 	turns.append(prior)
 	var time := Runs.turns_time(turns)
 	if time.is_empty(): return null
-	var line := Kit.text(PlayerCopy.STAGE_SO_FAR % Runs.time_text(int(time.ticks)), 22, UiTokens.CREAM, true)
+	var ticks := int(time.ticks)
+	# The level's total: the closed stages' time too. No line rather than a short one while a stage is missing here.
+	if Typed.as_int(journey.checkpoint().get("stage_index"), 0) > 0:
+		var before := Runs.kept_time(chapter_key, journey.full_checkpoint() if online else journey.checkpoint())
+		if before.is_empty(): return null
+		ticks += int(before.ticks)
+	var line := Kit.text(PlayerCopy.STAGE_SO_FAR % Runs.time_text(ticks), 22, UiTokens.CREAM, true)
 	line.name = "StageTime"
 	return line
 

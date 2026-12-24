@@ -3507,11 +3507,11 @@ func _draw_completed(finished_now: bool) -> void:
 	room_page.add_room_actions(card, "complete", "turn", room_page.room_facts())
 	room_page.add_chapter_letter(card)
 
-## The lobby's line between turns: this stage's time so far (presentation/finish_time_line.gd so_far). A turn still on its way is not counted yet.
+## The lobby's line between turns: the level's time so far (presentation/finish_time_line.gd so_far). A turn still on its way is not counted yet.
 func _add_stage_time(box: Container) -> void:
 	if journey == null or _solo_replay_only or journey.chapter_complete() or redo_flow.replacing(): return
 	if online_session != null and not journey.pending().is_empty(): return
-	var line := FinishTimeLine.so_far(journey, online_session != null)
+	var line := FinishTimeLine.so_far(journey, chapter_key, online_session != null)
 	if line != null: box.add_child(line)
 
 ## A finished card's time and how it compares (presentation/finish_time_line.gd): the pair's for a

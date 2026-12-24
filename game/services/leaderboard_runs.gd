@@ -80,10 +80,14 @@ static func entry_id(room_id: String, branch: int) -> String:
 static func run_time(chapter_key: String, checkpoint: Dictionary, hashes: Array = []) -> Dictionary:
 	var stages := int(Registry.descriptor(chapter_key).get("stage_count", 0))
 	if stages < 1 or not Typed.equal(checkpoint.get("stage_index"), stages): return {}
+	return kept_time(chapter_key, checkpoint, hashes)
+
+## {ticks, assisted} of every stage a checkpoint has closed, or {} when one is missing.
+static func kept_time(chapter_key: String, checkpoint: Dictionary, hashes: Array = []) -> Dictionary:
 	var ticks := 0
 	var assisted := false
 	var current := checkpoint
-	for index in range(stages, 0, -1):
+	for index in range(Typed.as_int(checkpoint.get("stage_index"), 0), 0, -1):
 		if not Typed.equal(current.get("stage_index"), index): return {}
 		var stage := stage_time(current, hashes)
 		if stage.is_empty(): return {}
