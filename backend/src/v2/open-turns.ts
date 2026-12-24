@@ -34,7 +34,7 @@ import { checkBytes, checkTicks, isPacked } from "./recording-codec";
  * alternate across stages; the first stage starts with the host's pip.
  */
 export const DEFAULT_TURN_CAP = 10;
-/** The join list entry of the apps that hold the levels whose crossings let go (the client's relay_online_session.gd ROOM_LEVEL_JOIN_VERSIONS);
+/** The join list entry of the apps that hold the levels whose crossings let go and play the rules where pips bonk (chapter-types.ts BONKS) (the client's relay_online_session.gd ROOM_LEVEL_JOIN_VERSIONS);
  * no level plays under it as rules. An app before them would join the room, never open it, and wait on that join: it is told to update instead. */
 export const LET_GO_JOIN = 22;
 /** The join marker a definition asks for. */
