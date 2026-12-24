@@ -1116,8 +1116,8 @@ const THROW_ANY_FLOOR := 1000000
 ## onto a ledge lands where it comes down. A tall prop it meets lower than its top
 ## (Solid.top_cm) stops it, and it drops at the prop's foot on the thrower's side
 ## ("bonk"). Over no floor it is lost once it falls to the water (_water_height).
-## Low gravity: it comes down only on a floor it was above the step before. Lower than an island's top it meets the
-## island's side and drops at its foot ("bonk"); lower than a crossing or a deck it flies on under it.
+## Low gravity: it comes down only on a floor it was above the step before. Lower than an island's top, going up too,
+## it meets the island's side and drops at its foot ("bonk"); lower than a crossing or a deck it flies on under it.
 func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 	var start := Vector2i(int(player.x), int(player.z))
 	var feet := int(player.height)
@@ -1142,10 +1142,12 @@ func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 		var height := throw_arc(feet, step, steps)
 		for prop: Dictionary in props:
 			if point.distance_squared_to(prop.at) < prop.keep * prop.keep and height < int(prop.top): return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
-		# Past the arc's top (its exact step, in whole numbers, so cm rounding never reads as falling).
-		if step * 8 * CarriedItems.THROW_ARC_CM <= steps * (4 * CarriedItems.THROW_ARC_CM - CarriedItems.THROW_LIFT_CM): continue
+		# Up to the arc's top (its exact step, in whole numbers, so cm rounding never reads as falling).
+		var rising := step * 8 * CarriedItems.THROW_ARC_CM <= steps * (4 * CarriedItems.THROW_ARC_CM - CarriedItems.THROW_LIFT_CM)
 		var was := throw_arc(feet, step - 1, steps) if light else THROW_ANY_FLOOR
-		if _throw_floor_under(point, walls) >= was: return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
+		# A wall (low gravity only) is met under its top: on the way up by where it is now, down by where it was.
+		if _throw_floor_under(point, walls) >= (height if rising else was): return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
+		if rising: continue
 		var floor := _throw_floor_under(point, floors, was)
 		if floor != THROW_NO_FLOOR and height <= floor: return plan.merged({"at": point, "step": step, "touch": floor}, true)
 		if floor == THROW_NO_FLOOR and height <= low: return plan.merged({"at": point, "step": step, "touch": low}, true)

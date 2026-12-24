@@ -30,6 +30,7 @@ func _run() -> void:
 	_lower_down()
 	_lifesaved()
 	_thrown_at_a_wall()
+	_thrown_from_the_foot_of_a_wall()
 	print("LOW GRAVITY EDGES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -317,6 +318,23 @@ func _thrown_at_a_wall() -> void:
 	var under := _hall(-1, true, from, true)
 	var plan: Dictionary = under.sim._throw_outcome(from, 80, 290)
 	_check(str(plan.rest.get("surface_id", "")) == "yard-below" and not plan.bonk, "It flies on under a crossing to the floor below: %s" % [plan])
+
+## From the foot of the shelf in the level itself, on the way up: every reach that meets the face under its top drops there.
+func _thrown_from_the_foot_of_a_wall() -> void:
+	for away: int in [15, 60]:
+		var from := {"x": 0, "z": 60 + away, "height": 0, "surface_id": "yard"}
+		var sim: RefCounted = Play.turn(KEY, "", [], {}, {"p0": from}).sim
+		var cleared := 0
+		for power in range(20, 101):
+			var target := Abilities.throw_target(from.x, from.z, power, 270)
+			var edge: int = Simulation.throw_arc(0, away, from.z - target.y) # The face itself is the shelf already.
+			var plan: Dictionary = sim._throw_outcome(from, power, 270)
+			if edge > 175:
+				cleared += 1
+				_check(str(plan.rest.get("surface_id", "")) != "yard" and not plan.bonk, "From %d cm, %d cm up at the face, it clears the shelf: %s" % [away, edge, plan])
+			else:
+				_check(str(plan.rest.get("surface_id", "")) == "yard" and int(plan.rest.z) > 60 and bool(plan.bonk), "From %d cm, %d cm up at the face, it drops at the shelf's foot: %s" % [away, edge, plan])
+		_check(cleared == 0 if away == 15 else cleared > 0 and cleared < 81, "From %d cm, %d reaches clear the face" % [away, cleared])
 
 static func _along(from: Dictionary, target: Vector2i, step: int, steps: int) -> Vector2i:
 	return Simulation._along(Vector2i(int(from.x), int(from.z)), target, step, steps)
