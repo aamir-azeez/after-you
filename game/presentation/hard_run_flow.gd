@@ -150,6 +150,7 @@ func complete() -> bool:
 	var extras := HardModeView.add_band(card, PlayerCopy.HARD_COMPLETE_TITLE, PlayerCopy.HARD_COMPLETE_BODY % str(host.chapter.title), {}, host.title_font, host.hard.mode())
 	HardModeView.fill_extras(extras, context(HardMode.COMPLETE, {}, host.hard.failures()))
 	# The turn that finished the run earned here, with its first Hard clear.
+	if host.hard.together: host._add_finish_time(card)
 	host._add_end_pollen(card)
 	host._set_room_state("complete")
 	host.room_page.add_room_actions(card, "complete", "turn", host.room_page.room_facts())

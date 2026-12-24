@@ -56,6 +56,7 @@ const WaitFraming = preload("res://presentation/wait_framing.gd")
 ## Seconds the room panel's camera takes to ease into a new framing.
 const FRAMING_EASE := 0.6
 const ControlTheme = preload("res://presentation/control_theme.gd")
+const FinishTimeLine = preload("res://presentation/finish_time_line.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
@@ -3364,6 +3365,7 @@ func _draw_completed(finished_now: bool) -> void:
 			lead.add_child(news_box)
 		top = RoomPageBuilder.group(news_box, 4)
 		room_page.add_news(top, {"heading": _end_heading(), "sub": str(chapter.completion_text), "pollen": false})
+		_add_finish_time(top)
 		if wide and online_session != null:
 			var columns := HBoxContainer.new()
 			columns.name = "EndPollenColumns"
@@ -3383,6 +3385,7 @@ func _draw_completed(finished_now: bool) -> void:
 	else:
 		card = _card(_end_heading(), str(chapter.completion_text) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
 		top = card
+		_add_finish_time(top)
 	# The turn that finished the chapter earned here, with its first clear. A solo card has no friend to share columns with: its Pollen and XP rows take the whole width.
 	_add_end_pollen(top, right)
 	var rest: VBoxContainer = below if below != null else top
@@ -3401,6 +3404,12 @@ func _draw_completed(finished_now: bool) -> void:
 	_set_room_state("complete")
 	room_page.add_room_actions(card, "complete", "turn", room_page.room_facts())
 	room_page.add_chapter_letter(card)
+
+## A finished friend room's time and how it compares (presentation/finish_time_line.gd).
+func _add_finish_time(box: Container) -> void:
+	if online_session == null or journey == null or not journey.has_method("snapshot"): return
+	var line := FinishTimeLine.build(journey.snapshot(), chapter_key)
+	if line != null: box.add_child(line)
 
 ## The end card's heading: a room says its friend carried the path on, a solo game says it is finished.
 func _end_heading() -> String:

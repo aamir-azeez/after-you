@@ -14,6 +14,7 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Connectivity = preload("res://services/connectivity.gd")
+const Runs = preload("res://services/leaderboard_runs.gd")
 const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
@@ -658,6 +659,7 @@ func _real_ui_flow() -> void:
 	await _check_board_button(app,preview,"public room")
 	DuelsClient._public_rooms.erase(ROOM)
 	_check_hard_card_order(preview)
+	await _check_finish_time(preview,viewport)
 	preview._show_completed()
 	# Replays on the finished room plays it, even when a focus-out never got its focus-in (a popup over the end card).
 	var replays_button := _button_named(preview,"Replays")
@@ -782,7 +784,74 @@ func _check_hard_card_order(preview: Node) -> void:
 	var texts := _visible_buttons(preview).map(func(button: Button): return button.text)
 	_check(preview.overlay.find_children("*","Label",true,false).any(func(label: Label): return label.text == PlayerCopy.HARD_COMPLETE_TITLE),"The Hard end card is drawn: %s" % [texts])
 	_check(texts.has("New room") and texts.find(PlayerCopy.LEADERBOARDS) > texts.find("New room"),"Leaderboards comes after New room: %s" % [texts])
+	_check(preview.overlay.find_child("FinishTimeValue",true,false) != null,"The Hard end card shows the pair's time")
 	preview.hard = run
+
+## The finished room's time: the board's own figure, and how it compares with the best earlier run this phone holds.
+func _check_finish_time(preview: Node, viewport: SubViewport) -> void:
+	Runs.use_path("user://test-finish-time-runs.json")
+	Runs.clear_owner(GUEST)
+	var connection := Connectivity.new()
+	Connectivity.use_shared(connection)
+	connection.force(true)
+	# A small phone on its side.
+	var wide := viewport.size
+	viewport.size = Vector2i(812,375)
+	preview._show_completed()
+	var runs := Runs.runs_of(GUEST)
+	_check(runs.size() == 1,"Drawing the card keeps the run the board ranks")
+	if runs.size() != 1: return
+	var run: Dictionary = runs[0]
+	var ticks := int(run.ticks)
+	_check(ticks == int(Runs.run_time(preview.chapter_key, preview.journey.snapshot().checkpoint).get("ticks", ticks)) and _finish_words(preview) == [Runs.time_text(ticks)],"A first clear shows the time alone: %s" % [_finish_words(preview)])
+	await _check_panel_fits(preview,viewport,"first clear")
+	var slower := _earlier(run, "slower", ticks + 300)
+	_check(_finish_with(preview, [slower, run]) == [Runs.time_text(ticks), PlayerCopy.FINISH_NEW_BEST],"A faster run says it is a new best: %s" % [_finish_words(preview)])
+	await _check_panel_fits(preview,viewport,"new best")
+	var faster := _earlier(run, "faster", ticks - 30)
+	var best := "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks - 30)]
+	_check(_finish_with(preview, [slower, faster, run]) == [Runs.time_text(ticks), best],"A slower run shows the earlier best: %s" % [_finish_words(preview)])
+	await _check_panel_fits(preview,viewport,"slower")
+	_check(_finish_with(preview, [_earlier(run, "equal", ticks), run]) == [Runs.time_text(ticks), "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks)]],"An equal time is no new best")
+	# Runs that do not count: another board (a changed level), catch assistance, and one finished after this one.
+	var changed := _earlier(run, "changed", ticks - 60)
+	changed.board = "another-level@9"
+	var helped := _earlier(run, "helped", ticks - 60)
+	helped.assisted = true
+	var later := _earlier(run, "later", ticks - 60)
+	later.finished_at = "9999-01-01T00:00:00.000Z"
+	_check(_finish_with(preview, [changed, helped, later, run]) == [Runs.time_text(ticks)],"Other boards, helped runs and later ones are not compared: %s" % [_finish_words(preview)])
+	# This pair's best comes before a faster one with someone else; a partner never met before has only the player's own.
+	var other := _earlier(run, "other", ticks - 90)
+	other.partner = "someone-else"
+	_check(_finish_with(preview, [other, slower, run]) == [Runs.time_text(ticks), PlayerCopy.FINISH_NEW_BEST],"The pair's best is the one compared: %s" % [_finish_words(preview)])
+	_check(_finish_with(preview, [other, run]) == [Runs.time_text(ticks), "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks - 90)]],"With no run as this pair, the player's best is compared: %s" % [_finish_words(preview)])
+	connection.force(false)
+	_check(_finish_with(preview, [slower, run]) == [Runs.time_text(ticks)],"Offline the time stands alone: %s" % [_finish_words(preview)])
+	connection.force(true)
+	var assisted := run.duplicate(true)
+	assisted.assisted = true
+	_check(_finish_with(preview, [slower, assisted]) == [Runs.time_text(ticks)],"A run the board will not rank is no new best: %s" % [_finish_words(preview)])
+	Runs.clear_owner(GUEST)
+	Connectivity.use_shared(null)
+	Runs.use_path(Runs.PATH)
+	viewport.size = wide
+
+func _earlier(run: Dictionary, id: String, ticks: int) -> Dictionary:
+	var other := run.duplicate(true)
+	other.entry_id = id
+	other.ticks = ticks
+	other.finished_at = ""
+	return other
+
+func _finish_with(preview: Node, runs: Array) -> Array:
+	Runs._save(GUEST, runs.duplicate(true))
+	preview._show_completed()
+	return _finish_words(preview)
+
+func _finish_words(preview: Node) -> Array:
+	var line: Node = preview.overlay.find_child("FinishTime",true,false)
+	return [] if line == null else line.get_children().map(func(label: Label) -> String: return label.text)
 
 class HardCardRun:
 	extends "res://services/hard_run.gd"
