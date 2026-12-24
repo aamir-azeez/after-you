@@ -145,8 +145,9 @@ var _ending_due := false
 ## A room this screen showed unfinished: a completion it reads later landed
 ## while it was open, so the friend's closing turn plays back here first.
 var _saw_unfinished := false
-## A turn of this player's was on its way to the room when this screen last looked.
-var _sent_unconfirmed := false
+## The recording hash of a turn of this player's still on its way to the room when
+## this screen last looked ("" when none, or nothing recorded).
+var _unconfirmed_hash := ""
 ## The worn Bell sound has played on this screen (_ring_bell_sound), and
 ## how long after the end card it rings (seconds).
 var _bell_rung := false
@@ -806,7 +807,7 @@ func _show_ready() -> void:
 	# A turn refused after a hard room started again belongs to the old run.
 	hard_flow.settle_held()
 	if online_session != null and not journey.pending().is_empty():
-		_sent_unconfirmed = true
+		_unconfirmed_hash = journey.pending_recording_hash() if journey.has_method("pending_recording_hash") else ""
 		_show_online_waiting()
 		return
 	if _ordinary_redo_available() and not redo_flow.replacing():
@@ -822,7 +823,7 @@ func _show_ready() -> void:
 	_saw_unfinished = true
 	# An earlier stage's finish is not the chapter's, and nothing sent is still unconfirmed.
 	_ending_due = false
-	_sent_unconfirmed = false
+	_unconfirmed_hash = ""
 	if online_session != null and not journey.my_turn():
 		_show_online_waiting()
 		return
@@ -3285,10 +3286,12 @@ func _show_completed() -> void:
 	# A room the friend finished while this screen had it open finished on this
 	# visit too: their closing turn plays back first (when it can), then the
 	# ending, as on the phone that played it.
-	# Its own turn that was still sending when the room opened finished it: no playing it back as theirs.
-	if online_session != null and _sent_unconfirmed and not _ending_due:
+	# Its own turn that was still sending when the room opened closed it: no playing it back as theirs.
+	# Any other turn still sending then was earlier: the friend closed the room since.
+	var unsent := online_session != null and not _unconfirmed_hash.is_empty()
+	if unsent and not _ending_due and not _pairs().is_empty() and _pairs()[-1].get("b", {}).get("recording_hash") == _unconfirmed_hash:
 		_note_own_finish()
-	elif online_session != null and _saw_unfinished and not _ending_due and ending_flow.offered():
+	elif online_session != null and (_saw_unfinished or unsent) and not _ending_due and ending_flow.offered():
 		_completion_live = true
 		_ending_due = true
 		if _watch_turn(_closing_playback(), true): return

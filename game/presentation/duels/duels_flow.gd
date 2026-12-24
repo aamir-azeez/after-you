@@ -643,11 +643,16 @@ func _open_with(friend: String, board: String) -> Dictionary:
 ## Sends `request` with the key kept for `asked` (_unanswered), made on its
 ## first tap, and drops that key once the server answers it. It outlives leaving Duels: a
 ## race tapped again after a lost reply is the same race, never a second one and its sprouts.
+## A kept key answered with a duel already over (declined, finished) is done with, and this
+## tap sends once more with a new one.
 func _send_once(asked: String, request: Callable) -> Dictionary:
-	if not _unanswered.has(asked): _unanswered[asked] = DuelsClient.new_key()
+	var kept := _unanswered.has(asked)
+	if not kept: _unanswered[asked] = DuelsClient.new_key()
 	var answer: Dictionary = await request.call(_unanswered[asked])
 	var status := int(answer.get("status", 0))
 	if answer.get("ok", false) or (status >= 400 and status < 500): _unanswered.erase(asked)
+	if kept and answer.get("ok", false) and not str(answer.get("duel", {}).get("status", "running")) in ["challenged", "running"]:
+		return await _send_once(asked, request)
 	return answer
 
 func _open_ghosts() -> void:
