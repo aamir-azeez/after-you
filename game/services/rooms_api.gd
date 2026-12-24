@@ -6,6 +6,7 @@ const Typed = preload("res://services/typed_values.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const Usernames = preload("res://services/usernames.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
+const Items = preload("res://services/items.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
 const BlobCodec = preload("res://services/blob_codec.gd")
 ## One bounded request at a time, in the order asked (services/request_queue.gd).
@@ -363,6 +364,8 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	# This build keeps Pollen (services/pollen_wallet.gd): the capability, and a turn's
 	# credit beside its reply. rooms_api takes the credit out of the reply.
 	if pollen_path(method, path): headers.append(PollenWallet.HEADER)
+	# This build draws items (services/items.gd): their counts on the wallet read, buying and using them, and renaming for a name tag.
+	if path.begins_with("/v1/pollen") or path.begins_with("/v1/profile/"): headers.append(Items.HEADER)
 	# This build draws each player's look: the capability, the partner's look and
 	# turns' looks beside a room's reads and turns, and every turn's look beside a
 	# replay transfer. rooms_api takes the looks out of the reply.
@@ -378,6 +381,8 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	if path == "/v1/room-inbox": headers.append("X-AfterYou-Open-Turns: 1")
 	# A Hard room then carries hard: true, for the room cards' Hard pill.
 	if path == "/v1/room-inbox": headers.append("X-AfterYou-Room-Hard: 1")
+	# A duel's room then carries duel: true, so a phone that never played it leaves it to Duels too.
+	if path == "/v1/room-inbox": headers.append("X-AfterYou-Room-Duel: 1")
 	# Its first page then lists the friends asking this player into their duel party (duel_invites), for Home's card.
 	if path == "/v1/room-inbox": headers.append("X-AfterYou-Duel-Invites: 1")
 	# Its first page then counts the friend requests waiting (friend_requests), for Home's Friends row.

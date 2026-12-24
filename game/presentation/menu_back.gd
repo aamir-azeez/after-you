@@ -23,9 +23,12 @@ const FRUITS := "fruits"
 const POLLEN := "pollen"
 ## The room hub (presentation/room_hub_flow.gd MODE_ROOMS).
 const ROOMS := "rooms"
+## Friends and Duels, layers of their own above the menu screens: a history starts at one when the Store opens over it.
+const FRIENDS := "friends"
+const DUELS := "duels"
 ## Where a history starts: opening a screen from one of these starts it again.
-const ROOTS := [HOME, SETTINGS, ROOMS]
-const SCREENS := [HOME, SETTINGS, ROOMS, WARDROBE, STORE, FRUITS, POLLEN]
+const ROOTS := [HOME, SETTINGS, ROOMS, FRIENDS, DUELS]
+const SCREENS := [HOME, SETTINGS, ROOMS, FRIENDS, DUELS, WARDROBE, STORE, FRUITS, POLLEN]
 
 var routes: Dictionary = {}
 var _entries: Array[String] = []

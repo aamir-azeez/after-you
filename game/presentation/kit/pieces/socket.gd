@@ -18,8 +18,9 @@ extends RefCounted
 ##       soil are cylinders right under the root.
 ##   landing(): the ring of eight cream ticks round a teal ring that marks
 ##       where a thrown seed lands, the ring the landing spot's radius.
-##   pedestal(): First Steps' stone pedestal, a drum, a cream cap a little
-##       wider and a gold ring, the seed resting on the cap.
+##   pedestal(): First Steps' carved stone pedestal (models/pedestal.py), a foot
+##       and waist the spot's size, a lipped cream cap and a gold ring, the seed
+##       resting on the cap.
 ##   item_spot(): a rules 20 item spot (core/physical/carried_items.gd) in the
 ##       "item_spot" style its piece resolves to (content/dressing/piece_styles.gd):
 ##       "pedestal", "planter" (garden()), "nest" (relay()), "winch" (winch()),
@@ -51,6 +52,7 @@ const Models = preload("res://presentation/kit/models.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 
+const PLANTER_MODEL := "res://assets/models/goal_planter.glb"
 const BASE := Color("6b847c")
 const SOIL := Color("244b46")
 const BARK := Color("6a5240")
@@ -78,12 +80,13 @@ const TICK := Vector3(0.06, 0.025, 0.13)
 const NEST_BASE := 0.42
 ## A ring's tube reaches this far past its radius (Primitives.ring_mesh).
 const RING_TUBE := 0.025
-## A pedestal's drum height, its cap (radius, height), the top a seed rests on
-## (First Steps' seed_height_cm 205 on its 160 cm loft) and its stone (metres).
-const DRUM_HEIGHT := 0.35
-const CAP := Vector2(0.37, 0.10)
+## A pedestal's model, the radius its foot is drawn at, its cap's radius, the top a seed
+## rests on (First Steps' seed_height_cm 205 on its 160 cm loft, metres) and colours.
+const PEDESTAL := "res://assets/models/pedestal.glb"
+const PEDESTAL_DRAWN := 0.30
+const CAP_RADIUS := 0.37
 const PEDESTAL_TOP := 0.45
-const PEDESTAL_STONE := Color("bbccb5")
+const PEDESTAL_COLORS := {"foot": Color("93a68f"), "stone": Color("bbccb5"), "cap": Parts.CREAM, "rim": Parts.GOLD}
 ## Where a seed rests in the nest: 35 cm up, the v2 engine's socket height.
 const NEST_REST := 0.35
 ## The top of a lens cradle's drum (m): a lens resting there stands on it.
@@ -195,22 +198,42 @@ static func garden(root: Node3D, radius: float, ring_color: Color) -> MeshInstan
 	ring.name = "GoalRing"
 	return ring
 
-## A planter's drum `radius` across and `height` tall and its soil
-## `soil_radius` across under `root`, with no ring (a goal's planter rings
+## A planter's drum `radius` across and `height` tall, a coping of stones, and
+## its ridged soil `soil_radius` across under `root`
+## (assets/models/goal_planter.glb), with no ring (a goal's planter rings
 ## itself, kit/pieces/goal.gd). Returns the soil.
-static func planter(root: Node3D, radius: float, soil_radius: float, height: float = PLANTER) -> MeshInstance3D:
-	var drum := Parts.cylinder(radius, height, BASE, Vector3(0, height * 0.5, 0), root)
+static func planter(root: Node3D, radius: float, soil_radius: float, height: float = PLANTER, stone: Color = BASE, earth: Color = SOIL) -> MeshInstance3D:
+	var drum := Models.still(PLANTER_MODEL, "rim", {"stone": stone, "stone_light": stone.lightened(0.25)}, root)
 	drum.name = "Planter"
-	var soil := Parts.cylinder(soil_radius, 0.035, SOIL, Vector3(0, height + 0.015, 0), root)
+	drum.scale = Vector3(radius, height / PLANTER, radius)
+	var soil := _planter_mesh("soil", {"soil": earth}, root)
 	soil.name = "Soil"
+	soil.position = Vector3(0, height + 0.015, 0)
+	soil.scale = Vector3(soil_radius, 1.0, soil_radius)
 	return soil
+
+## One of the seedling's leaves, lying along +z about its own origin.
+static func sprout_leaf(parent: Node3D, color: Color) -> MeshInstance3D:
+	var leaf := _planter_mesh("leaf", {"leaf": color}, parent)
+	leaf.name = "Leaf"
+	return leaf
+
+## A one-slot part of the planter's model as a single mesh node under `parent`.
+static func _planter_mesh(part: String, colors: Dictionary, parent: Node3D) -> MeshInstance3D:
+	var holder := Models.still(PLANTER_MODEL, part, colors, parent, false)
+	var mesh := holder.get_child(0) as MeshInstance3D
+	holder.remove_child(mesh)
+	parent.remove_child(holder)
+	holder.free()
+	parent.add_child(mesh)
+	return mesh
 
 ## A stone pedestal under `root`, its drum `radius` across.
 static func pedestal(root: Node3D, radius: float) -> void:
 	ContactShadows.mark(root)
-	Parts.cylinder(radius, DRUM_HEIGHT, PEDESTAL_STONE, Vector3(0, DRUM_HEIGHT * 0.5, 0), root)
-	Parts.cylinder(CAP.x, CAP.y, Parts.CREAM, Vector3(0, DRUM_HEIGHT + CAP.y * 0.5 - 0.01, 0), root)
-	Parts.ring(0.31, Parts.GOLD, Vector3(0, PEDESTAL_TOP + 0.005, 0), root)
+	var wide := radius / PEDESTAL_DRAWN
+	Models.still(PEDESTAL, "pedestal_drum", PEDESTAL_COLORS, root).scale = Vector3(wide, 1.0, wide)
+	Models.still(PEDESTAL, "pedestal_cap", PEDESTAL_COLORS, root)
 
 ## Item spot `spot` (a definition's item spot) in `style` under `root`, the
 ## node at the spot's place: nothing for "none" or a style it does not know.
@@ -352,7 +375,7 @@ static func drawn_radius(style: String, spot: Dictionary) -> float:
 	var solid: Variant = spot.get("solid", {})
 	var radius := float(spot.get("radius_cm", 30)) / 100.0
 	match style:
-		"pedestal": return maxf(float(solid.radius_cm if solid is Dictionary and solid.has("radius_cm") else spot.get("radius_cm", 30)) / 100.0, CAP.x)
+		"pedestal": return maxf(float(solid.radius_cm if solid is Dictionary and solid.has("radius_cm") else spot.get("radius_cm", 30)) / 100.0, CAP_RADIUS)
 		"planter": return float(spot.get("radius_cm", 48)) / 100.0 + 0.01 + RING_TUBE
 		"nest": return radius
 		"winch": return WINCH_REACH

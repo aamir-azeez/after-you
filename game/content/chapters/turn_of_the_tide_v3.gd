@@ -58,7 +58,7 @@ const DATA := {
 	"home_keepsake": {
 		"builder": "res://presentation/keepsakes/tide_pool.gd",
 		"island": "tide",
-		"slot": [-0.4, -1.9],
+		"slot": [-0.4, -2.4],
 		"copy": {
 			"name": PlayerCopy.KEEPSAKE_TIDE_POOL_NAME,
 			"action": PlayerCopy.KEEPSAKE_TIDE_POOL_ACTION,

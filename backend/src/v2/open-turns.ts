@@ -1,5 +1,5 @@
 import { canonicalJson } from "../protocol";
-import type { ChapterCheckpoint, ChapterRecording, Slot } from "./chapter-types";
+import { bonkRules, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording, type Slot } from "./chapter-types";
 import { MAX_REPLAY_ARCHIVE_BYTES, MAX_ROOM_PAIRS, MAX_ROOM_TURNS, MAX_ROW_BYTES } from "./row-bound";
 import { checkBytes, checkTicks, isPacked } from "./recording-codec";
 
@@ -37,6 +37,11 @@ export const DEFAULT_TURN_CAP = 10;
 /** The join list entry of the apps that hold the levels whose crossings let go and play the rules where pips bonk (chapter-types.ts BONKS) (the client's relay_online_session.gd ROOM_LEVEL_JOIN_VERSIONS);
  * no level plays under it as rules. An app before them would join the room, never open it, and wait on that join: it is told to update instead. */
 export const LET_GO_JOIN = 22;
+/** Every entry a guest's join list must hold for a room under `version` (absent: the rules its level pins). */
+export function joinNeeds(selected: Pick<ChapterAdapter, "simulation_version" | "join_marker" | "require_supported_simulation_on_join">, version?: number): number[] {
+  const rules = version === undefined ? (selected.require_supported_simulation_on_join ? selected.simulation_version : undefined) : bonkRules(version) ? LET_GO_JOIN : version;
+  return [rules, selected.join_marker].filter((needed): needed is number => needed !== undefined);
+}
 /** The join marker a definition asks for. */
 export function letGoJoin(definition: object): { join_marker?: number } { return Object.hasOwn(definition, "let_go_ticks") ? { join_marker: LET_GO_JOIN } : {}; }
 /**

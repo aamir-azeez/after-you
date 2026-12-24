@@ -34,6 +34,7 @@ const Journey = preload("res://services/relay_journey.gd")
 const Card = preload("res://presentation/chapter_loading_card.gd")
 const World = preload("res://presentation/island_world.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FoldPresent = preload("res://tests/test_fold_present.gd")
 const TIDE_WORLD := "res://presentation/tide_world.gd"
 
@@ -217,6 +218,8 @@ func _scenery_boxes(world: Node3D) -> int:
 func _built(key: String, staged: bool, stage_index: int) -> Dictionary:
 	var definition := Registry.definition(key)
 	var stage: Dictionary = definition.stages[stage_index]
+	# The pips' sun shadow look is shared by the whole process and keeps the last baked world's sun: both builds start without one.
+	ContactShadows._light_pips(Vector3.ZERO)
 	var viewport := _viewport()
 	var world: Node3D = Registry.world_script(key).new()
 	_mount(viewport, world, false)

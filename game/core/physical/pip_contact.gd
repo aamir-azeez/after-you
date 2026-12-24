@@ -11,12 +11,14 @@ extends RefCounted
 ## - its friend walks into it where two pips fit: it steps aside, or stays and
 ##   is squeezed past where nowhere is free (never off an edge, or off the pad
 ##   or the goal half it stands on);
-## - on a narrow crossing, or as its friend comes onto its stepping stone or log:
-##   it is knocked off, and the turn ends as any fall does.
+## - where the floor has no room for two to pass, whatever piece it is, or as its
+##   friend comes onto its stepping stone or log: it is knocked off, and the turn
+##   ends as any fall does.
 ## What a friend could not walk through in its own turn (the live pip standing
 ## there) it does not walk through in its replay either: a played turn keeps the
 ## steps each bonk cut (runtime.gd walk_cuts), and the replay walks just as far.
 const OpenControls = preload("res://core/physical/open_controls.gd")
+const Navigation = preload("res://core/cooperative/navigation.gd")
 ## How near (cm) two pips' centres come: the drawn torsos touch. Under the hand
 ## over's reach (carried_items.gd HAND_REACH_CM), so a pip still hands over.
 const BODY_CM := 52
@@ -25,20 +27,22 @@ const BODY_CM := 52
 const SHOULDER_CM := 36
 ## A walker's footing (runtime.gd PLAYER_RADIUS).
 const FOOT_CM := 12
-## A crossing narrower than this has no room for two pips to pass. At this width
-## a pip can always stand clear, wherever on the crossing the other walks.
+## A floor narrower than this has no room for two pips to pass (spans). At this width
+## a pip can always stand clear, wherever on it the other walks.
 const PASS_CM := 2 * (SHOULDER_CM + FOOT_CM)
 ## How far (cm) a pip steps aside in a tick, a little faster than a walk.
 const ASIDE_CM := 10
 ## How far apart (cm) the pips part before they can bonk again.
 const PART_CM := BODY_CM + 16
-## The ways out from a spot, in sixteenths, east and near the axis first: two pips
-## inside each other are put apart on the first clear one (runtime.gd _clear_spot).
+## The ways out from a spot, in sixteenths, east and near the axis first: two pips a stage
+## opens inside each other are put apart on the first clear one (runtime.gd _clear_spot).
 const WAYS: Array[Vector2i] = [Vector2i(16, 0), Vector2i(15, 6), Vector2i(15, -6), Vector2i(11, 11), Vector2i(11, -11), Vector2i(6, 15), Vector2i(6, -15), Vector2i(0, 16), Vector2i(0, -16),
 	Vector2i(-6, 15), Vector2i(-6, -15), Vector2i(-11, 11), Vector2i(-11, -11), Vector2i(-15, 6), Vector2i(-15, -6), Vector2i(-16, 0)]
 ## How far out it looks (cm: past a body and across a goal's plate), and by how much at a time.
 const WAYS_OUT_CM := 120
 const WAYS_STEP_CM := 4
+## Further than any floor goes on (cm).
+const LONG_WAY_CM := 1 << 20
 ## Floors this near in height (cm) are one floor (navigation.gd STEP_CM).
 const LEVEL_CM := 2
 
@@ -76,31 +80,53 @@ static func level_with(a: Dictionary, b: Dictionary, slopes: Dictionary) -> bool
 	var apart := absi(int(a.height) - int(b.height))
 	return apart <= LEVEL_CM or (apart < BODY_CM and (slopes.has(str(a.surface_id)) or slopes.has(str(b.surface_id))))
 
-## The width (cm) of the way across `route` (a bridge or a stair).
-static func width_cm(route: Dictionary) -> int:
-	var rect: Array = route.rect_cm
-	var x := int(rect[2]) - int(rect[0])
-	var z := int(rect[3]) - int(rect[1])
-	if route.has("axis"): return z if str(route.axis) == "x" else x
-	return mini(x, z)
-
-## Which way (0 x, 1 z) a pip crosses `route`.
-static func run_axis(route: Dictionary) -> int:
-	if route.has("axis"): return 0 if str(route.axis) == "x" else 1
-	var rect: Array = route.rect_cm
-	return 0 if int(rect[2]) - int(rect[0]) >= int(rect[3]) - int(rect[1]) else 1
-
-## Whether `route` has no room for two pips to pass.
-static func narrow(route: Dictionary) -> bool:
-	return width_cm(route) < PASS_CM
-
-## `level`'s crossings two pips cannot pass on (id -> which way they run), its hop
-## rows left out (hop_path.gd: there it is one pip a stone, however wide).
-static func narrow_routes(level: Dictionary) -> Dictionary:
-	var found: Dictionary = {}
+## The floor `slot`'s pip can walk on straight through where it stands, as [low, high]
+## along x and along z (cm, the floors' own edges): its floor and each open one that goes
+## on from it at its height. The one answer to how narrow a place is, whatever pieces it is
+## made of (is_narrow). Nobody falls off beside a bench or a rock, so what stands on a floor
+## does not count. An end PASS_CM or more away is far enough, so it looks no further.
+static func spans(level: Dictionary, routes: Dictionary, pip: Dictionary, slot: String) -> Array[Vector2i]:
+	var here := at(pip)
+	var near_by := Rect2i(here - Vector2i(PASS_CM, PASS_CM), Vector2i(PASS_CM, PASS_CM) * 2)
+	var floors: Array = level.islands.filter(func(floor: Dictionary) -> bool: return _touches(near_by, floor.rect_cm))
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
-		if not route.has("hop") and narrow(route): found[str(route.id)] = run_axis(route)
+		if bool(routes.get(route.id, false)) and Navigation._owns(route, slot) and _touches(near_by, route.rect_cm): floors.append(route)
+	var found: Array[Vector2i] = []
+	for axis in range(2):
+		var low := here[axis] - LONG_WAY_CM
+		var high := here[axis] + LONG_WAY_CM
+		# A footing needs floor under its middle and both its sides.
+		for side: int in [-FOOT_CM, 0, FOOT_CM]:
+			low = maxi(low, _reach(floors, here, int(pip.height), axis, side, -1))
+			high = mini(high, _reach(floors, here, int(pip.height), axis, side, 1))
+		found.append(Vector2i(low, high))
 	return found
+
+## Whether two pips can't pass across `span` (one of spans()).
+static func is_narrow(span: Vector2i) -> bool:
+	return span.y - span.x < PASS_CM
+
+## How far along `axis` toward `way` the floors go on from `here`, on the line `side` cm beside it.
+static func _reach(floors: Array, here: Vector2i, height: int, axis: int, side: int, way: int) -> int:
+	var point := here
+	point[1 - axis] += side
+	var grown := true
+	while grown and absi(point[axis] - here[axis]) < PASS_CM:
+		grown = false
+		for floor: Dictionary in floors:
+			var rect: Array = floor.rect_cm
+			var end := int(rect[axis + 2] if way > 0 else rect[axis])
+			if (end - point[axis]) * way <= 0 or not Navigation.inside(point, rect) or absi(_height(floor, point) - height) > FOOT_CM + 1: continue
+			point[axis] = end
+			height = _height(floor, point)
+			grown = true
+	return point[axis]
+
+static func _height(floor: Dictionary, point: Vector2i) -> int:
+	return Navigation.stair_height(floor, point) if floor.has("from_height_cm") else int(floor.height_cm)
+
+static func _touches(area: Rect2i, rect: Array) -> bool:
+	return int(rect[0]) <= area.end.x and int(rect[2]) >= area.position.x and int(rect[1]) <= area.end.y and int(rect[3]) >= area.position.y
 
 static func slopes(level: Dictionary) -> Dictionary:
 	var found: Dictionary = {}

@@ -296,6 +296,10 @@ func shown_name() -> String:
 	var shown := _shown_name()
 	return "" if shown == PlayerCopy.PROFILE_NAME_FALLBACK else shown
 
+## The name they go by themselves, as the server gave it: shown_name may be a nickname.
+func given_name() -> String:
+	return str(_profile.get("name", ""))
+
 ## A card another flow opened over this page (the report pop-up): no second card opens until it closes.
 func hold_modal(modal: Control) -> void:
 	_modal = modal

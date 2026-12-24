@@ -68,6 +68,8 @@ func _flow() -> void:
 	_check(absf(picker.covers[WorldPicker.FLORA].size.y - picker.covers[WorldPicker.SPACE].size.y) < 2.0 and absf(picker.covers[WorldPicker.FLORA].size.x - picker.covers[WorldPicker.SPACE].size.x) < 2.0, "The volumes are of equal size")
 	picker.open_world(WorldPicker.SPACE)
 	_check(picker.state == "worlds", "Space's pages stay shut from the worlds page")
+	var space: Control = picker.covers[WorldPicker.SPACE]
+	_check(space.modulate != Color.WHITE and is_zero_approx(space.rotation), "With Reduce motion the shut cover still answers, without moving: %s" % space.modulate)
 	picker.open_world(WorldPicker.FLORA)
 	await process_frame
 	_check(picker.state == "flora" and picker.rows.size() == picker.entries.size(), "Flora and Fauna opens with a line for every chapter")

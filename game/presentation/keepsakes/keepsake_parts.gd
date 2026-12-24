@@ -54,6 +54,8 @@ static var _tori: Dictionary = {}
 static var _outlines: Dictionary = {}
 static var _trimmed: Dictionary = {}
 static var _ghost: StandardMaterial3D
+## The Rolling Rail's two runs, by whether it is Hard (rolling_rail.gd _run; numbers only, nothing to release).
+static var rail_runs: Dictionary = {}
 
 # --- looks ---------------------------------------------------------------------
 
@@ -195,6 +197,9 @@ static func plinth(root: Node3D, width: float, depth: float, at: Vector3 = Vecto
 ## A gold piece's look: glowing softly at rest, brightly while it plays.
 static func gold(bright: bool = false) -> Material:
 	return glow(GOLD_DEEP, 1.6 if bright else 0.45)
+
+## The same look as a model slot's colour ({slot: GOLD_SLOT}), so brighten() finds it on a model part.
+const GOLD_SLOT := {"color": GOLD_DEEP, "roughness": 0.6, "glow": GOLD_DEEP, "energy": 0.45}
 
 ## A small gold ball (the Together Hard pieces' crown sparkle).
 static func gold_ball(parent: Node3D, at: Vector3, radius: float) -> MeshInstance3D:

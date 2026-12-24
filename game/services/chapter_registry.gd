@@ -216,6 +216,11 @@ static func supported_rules(key: String) -> Array:
 		if pinned > 0: return OpenControls.played(pinned)
 	return family.rules.duplicate()
 
+## Whether this build plays `key` under rules `version`, as a server, a save or a replay names it.
+## The one check of a rules number: a new one counts everywhere once open_controls.gd plays it.
+static func plays(key: String, version: Variant) -> bool:
+	return Typed.whole_number(version) and int(version) in supported_rules(key)
+
 ## The rules the published level names, which a server advertises first; a new run plays preferred_rules.
 static func pinned_rules(key: String) -> int:
 	var versions := supported_rules(key)
@@ -275,7 +280,7 @@ static func supported_capabilities(value: Variant) -> Dictionary:
 			return {"valid": false, "chapters": [], "error": PlayerCopy.CHAPTER_REGISTRY_11371699AFFA}
 		var known := descriptor(key)
 		var old_relay: bool = key == RELAY and not item.has("simulation_version") and not item.has("recording_version")
-		var supported_version: bool = Typed.whole_number(item.get("simulation_version")) and int(item.simulation_version) in supported_rules(key)
+		var supported_version: bool = plays(key, item.get("simulation_version"))
 		# The server advertises the published definition's flag, so a full_journey chapter may say false.
 		var premium_known: bool = Typed.equal(item.get("premium"), known.premium) or (_chapter(key).get("full_journey", false) and Typed.equal(item.get("premium"), false))
 		if not premium_known or (not old_relay and (not supported_version or not Typed.equal(item.get("recording_version"), known.recording_version))):

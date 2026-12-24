@@ -3,6 +3,7 @@ extends RefCounted
 ## Never replace strings inside canonical catalogs or recording/checkpoint data.
 const PlatformSupport = preload("res://services/platform_support.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
+const CastNames = preload("res://services/cast_names.gd")
 
 ## "Friend request sent to Maya." for a room partner's name, or the line with
 ## no name when this phone has none to give (the "a friend" fallback).
@@ -12,6 +13,7 @@ static func add_friend_sent(name: String) -> String:
 # The player characters' name in running text, lowercase. Every line that
 # names them is built from these two, so a rename is one edit here.
 const CREATURE := "pip"
+# The other characters are called what content/cast_names.json says: a line writes {elder}, never a name (services/cast_names.gd).
 
 # Pip cosmetics (content/cosmetics/): each item's name.
 const COSMETIC_DAISY := "Daisy"
@@ -143,6 +145,8 @@ const USERNAME_ASK := "What do you want to call your pip?"
 const USERNAME_ASK_NOTE := "Friends add you with it, so they always know it's you."
 const USERNAME_EDIT_TITLE := "Your username"
 const USERNAME_FIELD := "Username"
+## The page that asks both names: its line under the question.
+const NAMES_ASK_NOTE := "Friends see your name and add you with your username."
 ## Under the field: the friend code the name makes. %s is the name in lowercase.
 const USERNAME_CODE := "Your friend code: friend-%s"
 ## After the prompt is closed without a name: where to find it later.
@@ -165,6 +169,7 @@ const USERNAME_ERRORS := {
 	"username_reserved": "That name is kept for the game. Try another.",
 	"username_taken": "Someone already has that name. Try another.",
 	"username_locked": "You can't pick a new name right now. Try again in a few days.",
+	"names_hidden": "Your names are hidden. Change both to show them again.",
 	"pollen_short": "You need more Pollen for this change.",
 	"name_change_price": "The price of a name change just changed. Check it and save again.",
 	"name_price_hidden": DISPLAY_NAME_PRICE_HIDDEN,
@@ -596,6 +601,22 @@ const FRUIT_CHIP_BALANCE := "Fruits: %s"
 ## The store's two tabs.
 const STORE_TAB_POLLEN := "Pollen"
 const STORE_TAB_FRUITS := "Fruits"
+# Items (name tags, whistles, sprout refills): the one item button, the buy card and the Store's Items tab. The item
+# names come from content/items.json.
+const STORE_TAB_ITEMS := "Items"
+const ITEM_HAVE := "have %s"
+const ITEM_YOU_HAVE := "You have %s"
+const ITEM_GET := "Get a %s"
+const ITEM_NONE_LEFT := "No %s left"
+const ITEM_COSTS_ONE := "A %s costs %s %s. You have %s."
+const ITEM_COSTS_MANY := "%d %s cost %s %s. You have %s."
+const ITEM_BUY_FOR := "Buy %d for"
+const ITEM_SEE_BUNDLES := "See bundles ›"
+const ITEM_TIMES := "×%d"
+const ITEM_NAMES_OFFLINE := "You're offline. Names need a connection."
+const ITEM_REFILL := "Refill"
+const ITEM_REFILLING := "Refilling…"
+const ITEM_ASK_ELDER := "Ask {elder}"
 ## The first pack card: its title (the Fruit gift at 100% pays double), the
 ## pack it pictures, and that pack's amount with the gift ("21,000 + 4,200").
 const FRUIT_STORE_FIRST_DOUBLE := "Your first Fruit pack pays double"
@@ -749,6 +770,8 @@ const FRUIT_CONVERT_BUTTON := "Turn %s Fruits into Pollen"
 const FRUIT_CONVERT_DONE := "%s Fruits became %s Pollen."
 ## Why a Fruit spend did not go through (with ORCHARD_ERRORS and WARDROBE_ERRORS).
 const FRUIT_SPEND_ERRORS := {
+	"items_short": "None left. Try again to get one.",
+	"items_disabled": "Items aren't available right now.",
 	"sunshine_active": "Your Sunshine still has turns left.",
 	"fruits_disabled": "Fruits aren't open right now.",
 	"level_unlocks_disabled": "Opening chapters with Fruits isn't on right now.",
@@ -1271,6 +1294,8 @@ const LEADERBOARD_A_PAIR := "A pair"
 const LEADERBOARD_NAMES := "%s and %s"
 const LEADERBOARD_GOLD_LEAF := "Gold leaf"
 const LEADERBOARD_YOUR_BEST := "Your best"
+## Beside the time on a finished friend room's card when it beat the earlier best.
+const FINISH_NEW_BEST := "New best"
 const LEADERBOARD_BACK := "Back"
 const LEADERBOARD_CHAPTERS := "Chapters"
 ## The board's column headings.
@@ -1791,7 +1816,7 @@ const START_OVER_CANCEL := "Cancel"
 const SOLO_CHAPTER_DONE := "You finished it."
 const SOLO_START_OVER_BODY := "The chapter goes back to the first stage. A copy of this attempt stays in Replays on this device."
 
-const HOUSE_SUMMARY := "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald."
+const HOUSE_SUMMARY := "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}."
 const HOUSE_OPEN_HINT_A := "There's more than one way through the workshop."
 const HOUSE_OPEN_HINT_B := "Go to the bell in the loft."
 const HOUSE_BELOW_HINT_A := "Look for a way down and retrieve the ball."
@@ -3903,7 +3928,7 @@ static func for_platform(android_text: String, ios_text: String) -> String:
 
 static func text(key: String) -> String:
 	assert(TEXT.has(key), "Unknown presentation copy key: " + key)
-	return str(TEXT.get(key, key))
+	return CastNames.fill(str(TEXT.get(key, key)))
 
 ## The editable line for a canonical value. solo: the player's partner is
 ## their own memory, so a line with a SOLO wording reads that instead. A value
@@ -3936,7 +3961,7 @@ static func _solo_lines() -> Dictionary:
 	if _solo_by_line.is_empty():
 		for key: String in TEXT:
 			# Two keys sharing one line would share its solo wording too.
-			if TEXT.has(key + SOLO): _solo_by_line[TEXT[key]] = TEXT[key + SOLO]
+			if TEXT.has(key + SOLO): _solo_by_line[text(key)] = text(key + SOLO)
 	return _solo_by_line
 
 # Ordered formatting tokens are part of the call-site contract.
@@ -4194,13 +4219,9 @@ const TYPED_READY_GOT_IT := "Got it"
 const SETTINGS_QUICK_CHAT := "Show quick chat"
 const SETTINGS_QUICK_CHAT_NOTE := "Lines from other players show over their pip. Turn off to hide them and stop sending."
 
-# Talks (presentation/level_talk.gd): the buttons and who is speaking. The words themselves are the level's data.
+# Talks (presentation/level_talk.gd): the buttons, and the name tags of the pips. The words themselves are the level's data.
 const TALK_SKIP := "Skip"
 const TALK_GO_ON := "Tap to continue"
-const TALK_ELDER := "Elder Cane"
-const TALK_OTTER := "Otter"
-const TALK_KEEPER := "Stamp keeper"
-const TALK_CRAB := "Crab"
 const TALK_ORANGE := "Orange pip"
 const TALK_BLUE := "Blue pip"
 const TALK_BOTH := "Both pips"

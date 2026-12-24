@@ -13,7 +13,7 @@
  * answer is untouched. Reading them costs no Durable Object request.
  */
 import { flags, type ServerVars } from "./flags";
-import { MAX_VERSION_LENGTH, compareVersions, parseVersion, serverConfig, type Version } from "./config";
+import { MAX_VERSION_LENGTH, MINIMUM_CHANNELS, compareVersions, parseVersion, serverConfig, type Version } from "./config";
 import { duelsOn } from "./duels/turn-hook";
 
 export { compareVersions };
@@ -41,6 +41,15 @@ export function channelMinimum(env: ServerVars, channel: Channel): { version: Ve
   const text = serverConfig(env).min_client_version[channel];
   const version = parseVersion(text);
   return version && typeof text === "string" ? { version, text } : null;
+}
+
+/** Whether every channel's minimum is `version` or newer, so no older app plays online. A channel with no minimum lets any in. */
+export function everyAppAtLeast(env: ServerVars, version: string): boolean {
+  const wanted = parseVersion(version);
+  return wanted !== null && MINIMUM_CHANNELS.every(channel => {
+    const minimum = channelMinimum(env, channel);
+    return minimum !== null && compareVersions(minimum.version, wanted) >= 0;
+  });
 }
 
 /** Home's public switches, the same for every player: each mirrors its /v2/capabilities field. */

@@ -20,6 +20,7 @@ const Outfit = preload("res://services/outfit.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
+const AskElder = preload("res://presentation/ask_elder.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
@@ -58,6 +59,7 @@ const WaitFraming = preload("res://presentation/wait_framing.gd")
 ## Seconds the room panel's camera takes to ease into a new framing.
 const FRAMING_EASE := 0.6
 const ControlTheme = preload("res://presentation/control_theme.gd")
+const FinishTimeLine = preload("res://presentation/finish_time_line.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
@@ -99,6 +101,9 @@ const FRIEND_JOINED := "Friend joined"
 const WAITING_FOR_PARTNER_TURN := "Waiting for %s's turn"
 
 @export var chapter_key := Registry.RELAY
+## Ask Elder Cane (off; presentation/ask_elder.gd) and the Main it buys through (online rooms only).
+var ask_elder := AskElder.new(self)
+var elder_host: Node
 var chapter: Dictionary = {}
 var _simulation: Script
 var journey: RefCounted = Journey.new()
@@ -263,6 +268,8 @@ var partner_friends: RefCounted
 ## Wardrobe is on now. Main sets both; without them the card offers no Wear it.
 ## Friends' flow (presentation/friends_flow.gd) for Turn saved's people strip: set by Main, null where there is none.
 var people_flow: Object = null
+## The level's board open over the end card, which Back closes first.
+var _board_page: CanvasLayer
 var _asked_partner := false
 var wear_item: Callable
 var wear_available: Callable
@@ -451,7 +458,7 @@ func _ready() -> void:
 		if running and mode in ["play", "replay", "watch"]: soundscape.play_reunion())
 	# A big change buzzes only in the player's own turn (theirs or their memory's).
 	world.big_change_haptic = func(duration_ms: int, amplitude: float) -> void:
-		if running and mode == "play": soundscape.haptic(duration_ms, amplitude)
+		if (running and mode == "play") or mode == "drowning" or (mode == "bloom" and not _completion_is_replay): soundscape.haptic(duration_ms, amplitude)
 	# The level is this screen's place from the start, so a chapter reopened finished (its card, its ending) has its track and bed too.
 	soundscape.listen_to(world, chapter_key)
 	world.reduced_motion = bool(settings.get("reduced_motion", false))
@@ -488,7 +495,7 @@ func _finish_ready_due() -> void:
 ## The rest of _ready: the controls, then the first view or the loading card.
 func _finish_ready() -> void:
 	_build_ui()
-	world.configure_camera_exploration(_camera_exploration_active, _camera_exploration_allowed)
+	world.configure_camera_exploration(_camera_exploration_active, _camera_exploration_allowed, _view_runs)
 	world.camera_exploration.frame_applied.connect(_position_replay_photos)
 	if online_session != null and reaction_photos_enabled:
 		reaction_photos = ReactionPhotos.new()
@@ -2538,6 +2545,7 @@ func _update_hud(state: Dictionary) -> void:
 		controls.show_turns(_open_turns_view(playback, 1 if playback else 0), str(friend.get("name", "")), str(friend.get("id", "")))
 	controls.set("solo", online_session == null)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
+	ask_elder.update()
 	ability_turn.show_ability(state)
 	if LowGravity.jumps(definition): controls.show_jump(mode == "play" and not _standing_still(), sim.holds_item(sim.active_slot))
 	play_chat.show_chat()
@@ -3411,6 +3419,8 @@ func _show_completed() -> void:
 		_present_stage_history(definition.stages[-1],start)
 		world.present(sim.snapshot(), true)
 	mode = "complete"
+	# The reward is claimed before the ending, so closing the app during it loses nothing.
+	if _ending_due: _claim_solo_finish()
 	# A chapter finished just now plays its ending first, then its card.
 	# One left in the middle of its ending or its closing talk plays both from the top.
 	# A scene with the talk before it in it plays that itself.
@@ -3425,18 +3435,21 @@ func _play_ending(finished_now: bool) -> void:
 func _finish_talk(finished_now: bool) -> void:
 	level_talk.closing(_draw_completed.bind(finished_now))
 
+## A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
+func _claim_solo_finish() -> void:
+	if online_session != null or not solo_finished.is_valid() or _finish_claimed: return
+	_hand_solo_time()
+	var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
+	_finish_as_chapter = kept is String and str(kept).is_empty()
+	_finish_claimed = not _finish_id.is_empty()
+
 ## The finished chapter's card (after its ending scene, when it has one).
 func _draw_completed(finished_now: bool) -> void:
 	if finished_now:
 		if is_instance_valid(soundscape): soundscape.play_fixed_cue("flourish_chapter")
 		_ring_bell_sound()
 		soundscape.duck(Soundscape.CARD_DUCK)
-	# A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
-	if online_session == null and solo_finished.is_valid() and not _finish_claimed:
-		_hand_solo_time()
-		var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
-		_finish_as_chapter = kept is String and str(kept).is_empty()
-		_finish_claimed = not _finish_id.is_empty()
+	_claim_solo_finish()
 	if hard_flow.complete(): return
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
@@ -3472,6 +3485,7 @@ func _draw_completed(finished_now: bool) -> void:
 			lead.add_child(news_box)
 		top = RoomPageBuilder.group(news_box, 4)
 		room_page.add_news(top, {"heading": _end_heading(), "sub": str(chapter.completion_text), "pollen": false})
+		_add_finish_time(top)
 		if wide and online_session != null:
 			var columns := HBoxContainer.new()
 			columns.name = "EndPollenColumns"
@@ -3491,12 +3505,11 @@ func _draw_completed(finished_now: bool) -> void:
 	else:
 		card = _card(_end_heading(), str(chapter.completion_text) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
 		top = card
+		_add_finish_time(top)
 	# The turn that finished the chapter earned here, with its first clear. A solo card has no friend to share columns with: its Pollen and XP rows take the whole width.
 	_add_end_pollen(top, right)
 	var rest: VBoxContainer = below if below != null else top
-	if online_session != null and board_line.is_valid() and journey != null and journey.has_method("snapshot"):
-		var line: Variant = board_line.call(journey.snapshot(), chapter_key)
-		if line is Control: rest.add_child(line)
+	_add_board_line(rest)
 	EndReactionScreen.attach_completed(_end_reaction_context(), rest)
 	if compact:
 		_set_room_state("complete_panel")
@@ -3509,6 +3522,18 @@ func _draw_completed(finished_now: bool) -> void:
 	_set_room_state("complete")
 	room_page.add_room_actions(card, "complete", "turn", room_page.room_facts())
 	room_page.add_chapter_letter(card)
+
+## A finished friend room's time and how it compares (presentation/finish_time_line.gd).
+func _add_finish_time(box: Container) -> void:
+	if online_session == null or journey == null or not journey.has_method("snapshot"): return
+	var line := FinishTimeLine.build(journey.snapshot(), chapter_key)
+	if line != null: box.add_child(line)
+
+## A finished friend room's place on its leaderboard (presentation/board_feedback_flow.gd line_for, which also posts the run).
+func _add_board_line(box: Container) -> void:
+	if online_session == null or not board_line.is_valid() or journey == null or not journey.has_method("snapshot"): return
+	var line: Variant = board_line.call(journey.snapshot(), chapter_key)
+	if line is Control: box.add_child(line)
 
 ## The end card's heading: a room says its friend carried the path on, a solo game says it is finished.
 func _end_heading() -> String:
@@ -3641,6 +3666,20 @@ var _new_room_button: Button
 func _track_new_room_button(button: Button) -> void:
 	_new_room_button = button
 	if _new_room_gate != null: _new_room_gate.follow(button)
+
+## The end card's Leaderboards: this level's board over the card (friends_flow.gd open_leaderboard_over).
+func _open_leaderboard() -> void:
+	# A tap proves the app is in front (see _play_replays).
+	backgrounded = false
+	var page: CanvasLayer = people_flow.open_leaderboard_over(self, chapter_key)
+	if page != null: _board_page = page
+
+## Whether the end card's leaderboard is open.
+func _board_up() -> bool:
+	return is_instance_valid(_board_page) and not _board_page.is_queued_for_deletion()
+
+func _track_leaderboard_button(button: Button) -> void:
+	OfflineHold.hold(button)
 
 func _create_another_room() -> void:
 	if online_session == null or mode not in ["complete", "hard_full"]: return
@@ -3884,9 +3923,18 @@ func _exit_tree() -> void:
 		reaction_photos.invalidate()
 
 
+## Back pauses whatever is in motion. A replay held on its last picture for its faces
+## (_hold_replay_end) is still the replay: it pauses too, never leaves.
+func _back_pauses() -> bool:
+	return running or mode == "replay" or mode in PAUSED_FROM
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if is_instance_valid(_redo_screen): return
 	if event is InputEventKey and event.pressed and not event.echo:
+		# Over the leaderboard Escape goes back in it, and no other key reaches the room.
+		if _board_up():
+			if event.physical_keycode == KEY_ESCAPE: BackLayers.close_top(self)
+			return
 		if event.physical_keycode == KEY_SPACE and mode == "play":
 			if LowGravity.jumps(definition): _request_jump()
 			else: _request_action()
@@ -3895,7 +3943,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if _close_picture() or _photo_back(): return
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
-			else: _pause() if running or mode in PAUSED_FROM else _leave()
+			else: _pause() if _back_pauses() else _leave()
 
 
 func _process(delta: float) -> void:
@@ -3946,12 +3994,12 @@ func completion_counting() -> bool:
 	return mode == "bloom" and not backgrounded and not memory_wait.ring_pending() and not (_completion_is_replay and not _replay_ready())
 
 
-## Safety and Redo requests are opaque full-screen layers: the world behind
+## Safety, Redo requests and the leaderboard are opaque full-screen layers: the world behind
 ## them is not drawn. The 3D pass comes back when they close or this leaves.
 var _world_covered := false
 
 func _service_world_cover() -> void:
-	var covered := is_instance_valid(_redo_screen)
+	var covered := is_instance_valid(_redo_screen) or _board_up()
 	if covered == _world_covered: return
 	_world_covered = covered
 	get_viewport().disable_3d = covered
@@ -3964,7 +4012,7 @@ func _service_world_cover() -> void:
 func frame_demand() -> String:
 	if _world_building: return Frames.LOADING
 	if mode == "loading": return Frames.ACTIVE
-	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE]: return Frames.ACTIVE
+	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE, EndingFlow.MODE]: return Frames.ACTIVE
 	return Frames.CALM
 
 
@@ -3983,7 +4031,7 @@ func _handles_screen_notifications() -> bool:
 
 func _notification(what: int) -> void:
 	if not _handles_screen_notifications(): return
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and (is_instance_valid(_redo_screen) or is_instance_valid(_block_popup) or is_instance_valid(_report_popup)): return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and (is_instance_valid(_redo_screen) or is_instance_valid(_block_popup) or is_instance_valid(_report_popup) or _board_up()): return
 	# Back closes what is open over the level first, never the level under it.
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not BackLayers.reaches(self): return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -4006,7 +4054,7 @@ func _notification(what: int) -> void:
 		if is_instance_valid(stick):
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
-			else: _pause() if running or mode in PAUSED_FROM else _leave()
+			else: _pause() if _back_pauses() else _leave()
 
 
 func update_notification_offer() -> void:
@@ -4157,6 +4205,10 @@ func _blocked_partner() -> void:
 
 func _camera_exploration_active() -> bool:
 	return not backgrounded and mode in ["play", "replay", "bloom"] and controls.visible and not controls.overlay.visible
+
+## The friend's turn watched and a fall's own beat are not explored, but what lands in them still sways the view.
+func _view_runs() -> bool:
+	return not backgrounded and mode in ["watch", "drowning"] and not controls.overlay.visible
 
 func _camera_exploration_allowed(point: Vector2) -> bool:
 	return not world.CameraExploration.ui_blocks(controls, point)

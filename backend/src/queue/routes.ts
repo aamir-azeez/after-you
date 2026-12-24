@@ -15,10 +15,13 @@ import { energyOn, looksOn } from "../pollen/features";
 import type { EnergyView } from "../pollen/energy";
 import type { PollenMember } from "../pollen/turn-facts";
 import type { LiveHint } from "../live";
-import type { ChapterAdapter } from "../v2/chapter-types";
+import { BONKS, type ChapterAdapter } from "../v2/chapter-types";
+import { matchedRules } from "../v2/matched-rules";
+import { joinNeeds } from "../v2/open-turns";
 import { onceMore, withEnergy } from "../duels/energy-charge";
 import { shownName } from "../display-names";
 import { addPublicRefs, joiners, publicDuelsOn, type Seated } from "../duels/public-routes";
+import { mutual } from "../duels/party";
 import { duelsAt, party, recentStarts } from "../duels/routes";
 import { leaveHold } from "../public-match-rules";
 import { newPublicDuel } from "../duels/public";
@@ -207,6 +210,13 @@ async function payRefunds(env: Env, mode: QueueMode, refunds: readonly QueueRefu
   return { energy: mine, landed: done };
 }
 
+/** A party that ended takes its queued duel entry with it, the sprouts paid back at once (one that does not land stays owed). */
+export async function splitQueued(env: Env, a: string, b: string, now: number): Promise<void> {
+  if (!queueOn(env, "duel")) return;
+  const refunds = await queueAt(env, "duel").split(a, b, now) as QueueRefund[];
+  if (refunds.length) await payRefunds(env, "duel", refunds, null);
+}
+
 /** Who played their part of a match: a room's host by starting it and its guest by taking a turn; a duel side's members by starting or finishing its run, each by their own part when the side is only seated. */
 async function answered(env: Env, settle: QueueSettle): Promise<string[]> {
   if (settle.room_id) {
@@ -334,7 +344,12 @@ async function make(env: Env, mode: QueueMode, proposal: QueueProposal, now: num
   const entryOf = (id: string) => proposal.entries.find(entry => entry.players.includes(id))?.entry_id;
   const avoid: [string, string][] = [];
   for (const row of rows) for (const other of rows) if (row.id < other.id && entryOf(row.id) !== entryOf(other.id) && (row.blocked.has(other.id) || other.blocked.has(row.id))) avoid.push([row.id, other.id]);
-  if (drop.length || pause.length || avoid.length) return { kind: "release", note: { drop, pause, avoid } };
+  // A party entry whose two are no party any more, or one blocked the other since they joined: it leaves the queue.
+  const split = proposal.entries.filter(entry => {
+    const [a, b] = entry.players.map(id => rows.find(row => row.id === id)!);
+    return b !== undefined && (!mutual(a.id, a.seated.party, b.id, b.seated.party) || a.blocked.has(b.id) || b.blocked.has(a.id));
+  }).map(entry => entry.entry_id);
+  if (drop.length || pause.length || avoid.length || split.length) return { kind: "release", note: { drop, pause, avoid, split } };
   const adapter = boardChapter(proposal.board);
   if (!adapter) return { kind: "release", note: {} };
   // Full Journey can lapse while a queue waits: a paid level needs every player to hold it now.
@@ -367,7 +382,7 @@ async function makeDuel(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   const labels = ids.map((_, index) => shownName(facts.names[index]));
   const parties = proposal.entries.filter(entry => entry.players.length === 2).map(entry => knownKey(entry.players[0], entry.players[1]));
   const friends = ids.flatMap((a, i) => ids.slice(i + 1).filter(b => facts.friends(a, b)).map(b => knownKey(a, b)));
-  const duel: Duel = newPublicDuel({ duel_id: duelId, board: proposal.board, chapter: { ...adapter.key }, steps: adapter.stages.length, players: ids, labels,
+  const duel: Duel = newPublicDuel({ duel_id: duelId, board: proposal.board, chapter: { ...adapter.key }, simulation_version: matchedRules(env, adapter), steps: adapter.stages.length, players: ids, labels,
     looks: looksOn(env) ? seated.map(row => row.party.look) : undefined, known: [...parties, ...friends] }, now);
   // A retried claim finds the duel its first try made (the board answers the one it holds).
   const made = await duelsAt(env, proposal.board).create(duel);
@@ -390,12 +405,16 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   const guestLink = await reserveWithinRoomLimit(env, guest, settled => guestPlayer.addRoom({ room_id: roomId, invite_code: "", host: false, api_version: 2 }, settled), settleFromRoomIndex, waitUntil);
   if (!guestLink.ok) return capped(guest, guestLink.code);
   // Keyed by the match, so a retried claim reserves the same room again.
-  const intent = await reserveWithinRoomLimit(env, host, settled => hostPlayer.reserveChapterRoom(`queue-${proposal.match_id}`, { room_id: roomId, invite_code: proposal.invite, host: true, api_version: 2 }, { ...adapter.key }, undefined, settled), settleFromRoomIndex, waitUntil);
+  const reserve = (rules?: number) => reserveWithinRoomLimit(env, host, settled => hostPlayer.reserveChapterRoom(`queue-${proposal.match_id}`, { room_id: roomId, invite_code: proposal.invite, host: true, api_version: 2 }, { ...adapter.key }, rules, settled), settleFromRoomIndex, waitUntil);
+  const rules = matchedRules(env, adapter);
+  let intent = await reserve(rules);
+  // The minimum app version moved between two tries of this claim: the room keeps the rules its first try picked.
+  if (!intent.ok && intent.code === "idempotency_simulation_mismatch") intent = await reserve(rules === undefined ? BONKS[adapter.simulation_version] : undefined);
   if (!intent.ok) { await guestPlayer.removeRoom(roomId, 2); return capped(host, intent.code); }
   const room = env.ROOMS_V2.getByName(roomId);
   const made = await room.initialize(roomId, host, proposal.invite, intent.value.chapter, intent.value.simulation_version, undefined, nameFor(0), undefined, undefined, undefined, false, proposal.masks, { known });
-  // The guest picked this level from the ones their app plays, so they play the rules it pins and meet its join marker.
-  const joined = made.ok ? await room.join(guest, proposal.invite, [intent.value.simulation_version ?? adapter.simulation_version, ...(adapter.join_marker === undefined ? [] : [adapter.join_marker])], false, nameFor(1)) : made;
+  // The guest picked this level from the ones their app plays, so they meet what a join asks for.
+  const joined = made.ok ? await room.join(guest, proposal.invite, joinNeeds(adapter, intent.value.simulation_version), false, nameFor(1)) : made;
   if (!joined.ok) {
     if (made.ok) await room.eraseForPlayer(host);
     await Promise.all([hostPlayer.removeRoom(roomId, 2), guestPlayer.removeRoom(roomId, 2)]);

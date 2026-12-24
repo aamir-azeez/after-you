@@ -12,12 +12,17 @@ signal skip_wait_requested
 signal jump_requested
 ## The ability button was tapped (presentation/ability_button.gd).
 signal ability_requested
+## The Ask Elder Cane button was tapped (show_elder).
+signal elder_requested
 ## The quick chat button was tapped (its availability and the muted state: show_chat).
 signal chat_requested
 ## A card, menu or letter started or stopped covering the level (covering()):
 ## the soundscape muffles the world under it (Soundscape.muffle_under).
 signal cover_changed
 
+const ItemButton = preload("res://presentation/item_button.gd")
+const Items = preload("res://services/items.gd")
+const CastNames = preload("res://services/cast_names.gd")
 const Joystick = preload("res://presentation/joystick.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -69,6 +74,9 @@ var _chip_room := PlaceholderTexture2D.new()
 var finish_button: Button
 var pause_button: Button
 var chat_button: Button
+## Ask Elder Cane (presentation/ask_elder.gd), made on first use.
+var elder_button: Button
+var _elder_shown := []
 var _chat_muted := false
 var timer_label: Label
 var chapter_label: Label
@@ -196,14 +204,51 @@ func show_jump(available: bool, full: bool = false) -> void:
 	jump_button.visible = available
 	jump_button.show_full(full)
 
-## Where the next small button of the top right row ends: left of Pause, and of Chat while that shows.
+## Where the next small button of the top right row ends: left of Pause, of Chat and of Ask Elder while they show.
 func row_end() -> float:
+	if elder_button == null or not elder_button.visible: return _elder_end()
+	# Its painted words can be wider than its offsets; it grows leftwards.
+	return elder_button.offset_right - maxf(elder_button.offset_right - elder_button.offset_left, elder_button.get_combined_minimum_size().x) - CHAT_GAP
+
+## Where Ask Elder ends: left of Pause, and of Chat while that shows.
+func _elder_end() -> float:
 	return (chat_button if chat_button.visible else pause_button).offset_left - CHAT_GAP
+
+func _place_elder() -> void:
+	if elder_button == null: return
+	elder_button.offset_right = _elder_end()
+	elder_button.offset_left = elder_button.offset_right - elder_button.custom_minimum_size.x
+
+## Ask Elder Cane, level with Pause: the item button for a whistle, `have` held. While it shows, the hint line
+## it stands for is hidden. `ask` runs from its tap.
+func show_elder(available: bool, have: int, ask: Callable) -> void:
+	hint_label.visible = not available
+	if not available:
+		if elder_button != null: elder_button.visible = false
+		return
+	if elder_button == null:
+		elder_button = button_for("elder", func(): elder_requested.emit())
+		elder_button.name = "AskElder"
+		elder_button.icon = null
+		elder_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		elder_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		elder_button.offset_top = 20
+		elder_button.offset_bottom = 70
+		hud.add_child(elder_button)
+		elder_requested.connect(ask)
+	elder_button.visible = true
+	_place_elder()
+	if _elder_shown == [have]: return
+	_elder_shown = [have]
+	ItemButton.paint(elder_button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "font_size": 17,
+		"ink": elder_button.get_theme_color("font_color")})
+
 
 ## Quick chat: the button shows while the turn is played live in a chat room. `muted` (Show quick chat off)
 ## greys it with a slash; a tap still answers with a toast saying why.
 func show_chat(available: bool, muted: bool) -> void:
 	chat_button.visible = available
+	_place_elder()
 	if muted == _chat_muted: return
 	_chat_muted = muted
 	chat_button.modulate = Color(1, 1, 1, 0.5) if muted else Color.WHITE
