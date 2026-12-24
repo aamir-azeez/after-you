@@ -138,9 +138,7 @@ func _cards() -> void:
 	var stage_text := Runs.time_text(int(Runs.stage_time(app.journey.checkpoint()).ticks))
 	_check(_card_words(app) == [PlayerCopy.STAGE_LAST % stage_text], "The kept stage's card shows its time, named: %s" % [_card_words(app)])
 	await _fits(app, "stage")
-	for name: String in STAGE_TWO:
-		_check(app.journey.accept_recording(_fixture(name)), "Accepts " + name)
-		if name == STAGE_TWO[1]: await _fits(app, "both times")
+	for name: String in STAGE_TWO: _check(app.journey.accept_recording(_fixture(name)), "Accepts " + name)
 	app._show_ready()
 	await _settle()
 	var ticks := int(Runs.run_time(Registry.RELAY, app.journey.checkpoint()).ticks)

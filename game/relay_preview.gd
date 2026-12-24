@@ -3511,7 +3511,7 @@ func _add_stage_time(box: Container) -> void:
 	if journey == null or _solo_replay_only or journey.chapter_complete() or redo_flow.replacing(): return
 	if online_session != null and not journey.pending().is_empty(): return
 	var line := FinishTimeLine.so_far(journey, online_session != null)
-	if line != null: FinishTimeLine.add_so_far(box, line)
+	if line != null: box.add_child(line)
 
 ## A finished card's time and how it compares (presentation/finish_time_line.gd): the pair's for a
 ## finished room; solo, the whole chapter's or (`whole` off) the newest kept stage's.

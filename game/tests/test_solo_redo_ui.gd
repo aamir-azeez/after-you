@@ -87,8 +87,8 @@ func _saved_turn() -> void:
 	_check(app.mode == "ready" and app.role == "b" and not app.journey.replacing() and _heading(app) == SAVED and not Canonical.same(bytes, _save_bytes(path)) and app.journey.archived_attempts().is_empty(), "The new turn replaces the saved one; a first turn keeps no archive")
 	await _close(app)
 
-## A kept stage heads the next stage's panel with its own line, and Replays
-## sits under it; Play my turn again reopens the stage at its last turn and
+## A kept stage heads the next stage's panel, and Replays sits
+## under it; Play my turn again reopens the stage at its last turn and
 ## keeps the old attempt in Replays once the new one is saved.
 func _stage_kept() -> void:
 	var path := _seeded("stage")
@@ -97,7 +97,7 @@ func _stage_kept() -> void:
 	app._show_ready()
 	await _play(app, _fixture("relay-c"))
 	await _tap(app, "Save turn")
-	_check(app.mode == "ready" and app.role == "a" and app.stage.id == "garden" and _heading(app) == str(app.chapter.checkpoint_title) and _card_text(app).contains(str(app.chapter.checkpoint_text)), "A kept stage heads the next stage's panel, its line under it")
+	_check(app.mode == "ready" and app.role == "a" and app.stage.id == "garden" and _heading(app) == str(app.chapter.checkpoint_title) and not _card_text(app).contains(str(app.chapter.checkpoint_text)), "A kept stage heads the next stage's panel, with no word of a friend")
 	_check(_texts(app) == ["Play", AGAIN, "Replays", OVER], "Play, Play my turn again, Replays, then Start over last: " + str(_texts(app)))
 	var bytes := _save_bytes(path)
 	await _tap(app, AGAIN)

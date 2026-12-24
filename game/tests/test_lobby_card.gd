@@ -59,10 +59,8 @@ func _solo() -> void:
 	_check(app.journey.accept_recording(fixtures["garden-a"]), "Solo keeps garden-a")
 	await _states(app, "solo next stage saved", _so_far(["garden-a"]))
 	_check(app.journey.accept_recording(fixtures["garden-b"]), "Solo keeps garden-b")
-	await _states(app, "solo with both times", _so_far(["garden-a", "garden-b"]))
-	var row: Node = app.overlay.find_child("StageTimes", true, false)
-	_check(row != null and row.get_child_count() == 2 and str(row.get_child(0).find_child("FinishTimeValue", true, false).text) == last and str(row.get_child(1).name) == "StageTime", "The last stage's time stands beside the time so far")
-	for name: String in ["garden-c"]: _check(app.journey.accept_recording(fixtures[name]), "Solo keeps " + name)
+	await _states(app, "solo two turns into the next stage", _so_far(["garden-a", "garden-b"]))
+	_check(app.journey.accept_recording(fixtures["garden-c"]), "Solo keeps garden-c")
 	await _states(app, "solo finished", "")
 	app.queue_free()
 	await process_frame
