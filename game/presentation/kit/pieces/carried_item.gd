@@ -105,6 +105,11 @@ static func icon_basis(item_style: String) -> Basis:
 	var view: Dictionary = ICON_VIEW.get(item_style, ICON_VIEW_DEFAULT)
 	return Basis(Vector3.RIGHT, -deg_to_rad(float(view.tilt))) * Basis(Vector3.UP, deg_to_rad(float(view.yaw)))
 
+## `item_style`'s ground (m), a space set's from its row; `without` when it has none.
+static func footprint(item_style: String, without := Vector2.ZERO) -> Vector2:
+	var foot: Array = Sets.row(item_style).get("item", {}).get("foot", [])
+	return FOOTPRINTS.get(item_style, without) if foot.is_empty() else Vector2(foot[0], foot[1])
+
 ## An item in `item_style` under `parent`, at `at` until the first present.
 static func build(item_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/carried_item.gd").new()
@@ -234,7 +239,7 @@ func _draw_foam() -> void:
 	if is_nan(_water):
 		if _waterline != null: _waterline.show_cut(0, 0.0)
 		return
-	if _waterline == null: _waterline = WaterlineFoam.afloat(root, FOOTPRINTS.get(style, DEFAULT_HULL), 0.3, Vector2.ZERO, float(Floats.kind(style).draft))
+	if _waterline == null: _waterline = WaterlineFoam.afloat(root, footprint(style, DEFAULT_HULL), 0.3, Vector2.ZERO, float(Floats.kind(style).draft))
 	_waterline.show_cut(0, 1.0)
 	_waterline.set_clock(NAN if reduced_motion else _clock)
 	_waterline.lift_to(0, _water - root.position.y + WaterlineFoam.FOAM_LIFT)
