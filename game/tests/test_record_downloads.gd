@@ -187,12 +187,9 @@ func _turns_and_one_at_a_time() -> void:
 ## The real transport against a server on this machine.
 func _over_http() -> void:
 	var server := TCPServer.new()
-	var port := 0
-	for candidate in range(18940, 18990):
-		if server.listen(candidate, "127.0.0.1") == OK:
-			port = candidate
-			break
-	_check(port > 0, "A local port")
+	# Any free port: other checkouts run this suite at the same time.
+	_check(server.listen(0, "127.0.0.1") == OK and server.get_local_port() > 0, "A local port")
+	var port := server.get_local_port()
 	var node := _downloads()
 	node.transport = node._transport
 	node.base_url = "http://127.0.0.1:%d" % port

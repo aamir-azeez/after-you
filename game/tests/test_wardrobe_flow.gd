@@ -56,6 +56,8 @@ const Flow = preload("res://presentation/wardrobe_flow.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
+const FileDownloads = preload("res://services/file_downloads.gd")
+const RecordDownloads = preload("res://services/record_downloads.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const TierFrame = preload("res://presentation/kit/tier_frame.gd")
@@ -251,6 +253,7 @@ func _run() -> void:
 	await _ability_gates()
 	await _tab_rows()
 	await _records_choose()
+	await _records_download_note()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
@@ -1453,6 +1456,82 @@ func _records_setup(items: Array, look: Dictionary, on: bool = true) -> Dictiona
 	t["sound"] = sound
 	t["settings"] = stub
 	return t
+
+## The wait before the download pop-up ends when the test says so.
+signal download_note_due
+signal download_note_never
+
+## A tap on a record that is not on the phone brings the download pop-up only if it
+## is still missing and still picked when the wait ends; a failure says so at once.
+func _records_download_note() -> void:
+	var t := await _records_setup([], {})
+	RecordDownloads.dir_override = "user://test-wardrobe-records-%s" % Crypto.new().generate_random_bytes(6).hex_encode()
+	var clip: AudioStream = t.sound.music_loader.call("")
+	t.sound.music_loader = func(path: String) -> AudioStream: return clip if FileAccess.file_exists(path) else null
+	var downloads: Node = FileDownloads.new()
+	RecordDownloads.attach(downloads, Callable(), "")
+	downloads.base_url = SERVER
+	var answers := [FileDownloads.Result.OK]
+	downloads.transport = func(_id: String, _part: String) -> int:
+		if answers[0] == FileDownloads.Result.BAD: return FileDownloads.Result.BAD
+		await download_note_never
+		return FileDownloads.Result.OK
+	t.host.add_child(downloads)
+	var pop: CanvasLayer = t.flow._download_pop_up()
+	pop.wait = func() -> void: await download_note_due
+	var share := [0.4]
+	pop.progress_of = func(_id: String) -> float: return share[0]
+	t.flow.set_kind("records")
+	t.host.toasts.clear()
+	t.flow.select("low_tide")
+	_check(not pop.showing() and t.host.toasts.is_empty(), "A tap shows nothing about downloading at once")
+	download_note_due.emit()
+	_check(pop.showing() and pop.label.text == PlayerCopy.RECORD_DOWNLOADING and pop.button.text == "Download in the background" and pop.button.custom_minimum_size.y >= 48.0, "Still missing after the wait, the pop-up comes with its button")
+	for i in 3: await process_frame
+	_check(pop.card.size.y < 160.0, "It is a short card, clear of the cards below: %s" % pop.card.size)
+	_check(absf(pop.bar.bar.value - 0.4) < 0.01 or pop.bar.target == 0.4, "Its bar follows the download's progress: %s" % pop.bar.target)
+	t.flow.select("night_porch")
+	_check(pop.showing() and pop.following() == "night_porch", "Another record switches it at once")
+	pop.button.pressed.emit()
+	_check(not pop.showing(), "The button puts it away")
+	var served := ProjectSettings.globalize_path("res://").path_join("../backend/public/records").simplify_path()
+	DirAccess.make_dir_recursive_absolute(RecordDownloads.dir())
+	var land := func(id: String) -> void:
+		DirAccess.copy_absolute(served.path_join(RecordDownloads.path(id).get_file()), RecordDownloads.path(id))
+		downloads.arrived.emit(id)
+		t.flow.record_arrived(id)
+	land.call("night_porch")
+	_check(t.flow.previewing().is_empty(), "Put away, it does not start by itself when it lands")
+	t.flow.select("night_porch")
+	_check(t.flow.previewing() == "night_porch", "A new tap plays it")
+	t.flow.select("snow_day")
+	download_note_due.emit()
+	_check(pop.showing(), "Up again for the next one")
+	land.call("snow_day")
+	_check(not pop.showing() and t.flow.previewing() == "snow_day", "Landing while up, it closes and the record plays")
+	t.flow.select("autumn_leaves")
+	land.call("autumn_leaves")
+	download_note_due.emit()
+	_check(not pop.showing() and t.flow.previewing() == "autumn_leaves", "Arriving before the wait ends, it just plays")
+	answers[0] = FileDownloads.Result.BAD
+	downloads._active = ""
+	downloads._queue.clear()
+	downloads.failed.connect(t.flow.record_failed)
+	t.flow.select("stargazing")
+	download_note_due.emit()
+	_check(not pop.showing() and t.host.toasts == [PlayerCopy.RECORD_DOWNLOAD_FAILED], "A failure says so at once and no pop-up follows: %s" % [t.host.toasts])
+	answers[0] = FileDownloads.Result.OK
+	t.flow.select("little_boat")
+	download_note_due.emit()
+	_check(pop.showing(), "Up before the page goes")
+	t.host._clear_overlay()
+	await _frames()
+	_check(not pop.showing() and downloads._active == "little_boat", "Leaving the page closes it and the download carries on")
+	downloads.queue_free()
+	await _frames()
+	for file: String in DirAccess.get_files_at(RecordDownloads.dir()): DirAccess.remove_absolute(RecordDownloads.dir().path_join(file))
+	DirAccess.remove_absolute(RecordDownloads.dir())
+	RecordDownloads.dir_override = ""
 
 func _records_listing() -> void:
 	var t := await _records_setup([], {})
