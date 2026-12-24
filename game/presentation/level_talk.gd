@@ -69,7 +69,8 @@ var _noted := false
 func _init(screen: Node) -> void:
 	host = screen
 	cues.line_due.connect(_due)
-	cues.talk_due.connect(func(id: String) -> void: _hold_for([id], Callable()))
+	# Methods, never lambdas: a lambda that names this object keeps it, and what it holds, alive for good.
+	cues.talk_due.connect(_talk_due)
 	run.line_up.connect(_line_up)
 	run.hook_due.connect(_hook_due)
 	run.ended.connect(_ended)
@@ -84,9 +85,15 @@ func setup() -> void:
 	if path.is_empty() or host._hard_on(): return
 	var level := TalkScript.read(path)
 	_sounds = level.get("sounds", {})
-	cues.at_goal = func() -> bool: return host.sim != null and host.sim.has_method("stands_at_goal") and host.sim.stands_at_goal()
+	cues.at_goal = _at_goal
 	cues.setup(TalkCues.of(level))
 	if "talk_cast" in host.world: host.world.talk_cast = level.get("cast", {})
+
+func _talk_due(id: String) -> void:
+	_hold_for([id], Callable())
+
+func _at_goal() -> bool:
+	return host.sim != null and host.sim.has_method("stands_at_goal") and host.sim.stands_at_goal()
 
 # --- What the screen tells it ---------------------------------------------
 
@@ -268,9 +275,12 @@ func _spoken(lines: Array, asking := true) -> Array:
 func _sticker() -> Control:
 	var made := Sticker.new()
 	made.reduced = bool(host.settings.get("reduced_motion", false))
-	made.pips = func(slot: String) -> Node3D: return host.world.actors.get(slot)
+	made.pips = _pip
 	made.tempers = _tempers
 	return made
+
+func _pip(slot: String) -> Node3D:
+	return host.world.actors.get(slot)
 
 func _mine() -> String:
 	if host.online_session == null: return "p0"
@@ -331,8 +341,11 @@ func _show_bubbles() -> void:
 	bubbles.avoid = _in_the_way
 	bubbles.figure = figure
 	bubbles.sticker = _sticker
-	bubbles.skip_button = func() -> Button: return host.controls.button(PlayerCopy.TALK_SKIP, func() -> void: pass, false)
+	bubbles.skip_button = _skip_button
 	bubbles.show_next()
+
+func _skip_button() -> Button:
+	return host.controls.button(PlayerCopy.TALK_SKIP, bubbles.skip, false)
 
 func _in_the_way() -> Array:
 	return host.play_chat.controls_in_the_way() + host.play_chat.chat_player.rects()
@@ -365,7 +378,7 @@ func _hold_for(ids: Array[String], then: Callable, asked := false) -> void:
 	if not asked and not run.due(_id(ids[0])):
 		_hold_for(ids.slice(1), then)
 		return
-	_then = func() -> void: _hold_for(ids.slice(1), then, asked)
+	_then = _hold_for.bind(ids.slice(1), then, asked)
 	clear()
 	_cast()
 	var source := cues.talk(ids[0])

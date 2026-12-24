@@ -25,7 +25,7 @@ var avoid: Callable
 var figure: Callable
 ## () -> a new talk_sticker.gd that knows the pips here.
 var sticker: Callable
-## () -> the Skip button, or no button when it is not set.
+## () -> a Skip button that calls skip(), or no button when it is not set.
 var skip_button: Callable
 var _queue: Array[Dictionary] = []
 var _up: Dictionary = {}
@@ -76,7 +76,6 @@ func show_next() -> void:
 func _add_skip() -> void:
 	_skip = skip_button.call()
 	_skip.name = "TalkBubbleSkip"
-	_skip.pressed.connect(skip)
 	layer.add_child(_skip)
 	_skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_skip.offset_right = -170.0

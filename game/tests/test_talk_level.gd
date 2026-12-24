@@ -25,6 +25,7 @@ func _run() -> void:
 	TalkScript.folder = TalkScript.FOLDER
 	LevelTalk.forced = false
 	await _quiet()
+	await _lets_go()
 	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
 	DirAccess.remove_absolute(directory)
 	print("TALK LEVEL: %d checks, %d failures" % [checks, failures])
@@ -192,6 +193,20 @@ func _quiet() -> void:
 	var screen: Node = await _open("quiet")
 	_check(screen.mode == "ready" and not screen.level_talk.cues.active() and screen.world.talkers.is_empty(), "With talks off the level opens on its card")
 	await _close(screen)
+
+## A closed level takes its talk with it, with talks off (every level has one) and with one still going.
+func _lets_go() -> void:
+	for on: bool in [false, true]:
+		LevelTalk.forced = on
+		TalkScript.folder = "res://tests/fixtures/talk/" if on else TalkScript.FOLDER
+		var screen: Node = await _open("let-go-%s" % on)
+		_same(screen.level_talk.talking(), on, "Talks on: %s" % on)
+		var kept: Array = [screen.level_talk, screen.level_talk.cues, screen.level_talk.run, screen.level_talk.notes, screen.level_talk.bubbles].map(func(each: RefCounted) -> WeakRef: return weakref(each))
+		await _close(screen)
+		await process_frame
+		_same(kept.map(func(each: WeakRef) -> bool: return each.get_ref() == null), [true, true, true, true, true], "Nothing of the talk is left behind")
+	TalkScript.folder = TalkScript.FOLDER
+	LevelTalk.forced = false
 
 func _same(actual: Variant, expected: Variant, label: String) -> void:
 	_check(actual == expected, "%s: %s, not %s" % [label, actual, expected])
