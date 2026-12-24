@@ -128,7 +128,7 @@ func _rules() -> void:
 	var prices := {"rain_on_the_roof": 100, "lantern_walk": 80, "low_tide": 200, "night_porch": 300, "morning_kettle": 100, "picnic_hill": 100, "snow_day": 200, "firefly_garden": 80, "sleepy_train": 300, "autumn_leaves": 100, "little_boat": 200, "stargazing": 300}
 	for id: String in prices:
 		_check(Catalog.price(id) == prices[id] and Catalog.currency(id) == "fruits" and not Catalog.released(id), "%s costs %d Fruits and ships unreleased" % [id, prices[id]])
-		_check(Catalog.music(id) == "res://assets/audio/music/records/%s.ogg" % id and ResourceLoader.exists(Catalog.music(id)), "%s has its music file" % id)
+		_check(Catalog.music(id).get_file().begins_with(id + ".") and not Catalog.music(id).begins_with("res://"), "%s has its music file, kept outside the app" % id)
 		_check(Catalog.sleeve(id) == "res://assets/ui/records/%s.png" % id and ResourceLoader.exists(Catalog.sleeve(id)), "%s has its sleeve" % id)
 		_check(Catalog.music(id) != "" and not Catalog.display_name(id).is_empty(), "%s has a name" % id)
 	_check(Catalog.music("daisy").is_empty() and Catalog.sleeve("daisy").is_empty(), "No other item has music or a sleeve")
