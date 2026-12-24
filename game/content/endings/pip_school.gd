@@ -28,7 +28,7 @@ const DATA := {
 		{"do": "face", "who": "other", "toward": "carrier"},
 		{"do": "pose", "who": "carrier", "face": "happy", "for": 1.4},
 		{"do": "pose", "who": "other", "face": "happy", "for": 1.4},
-		{"do": "prop", "id": "elder", "act": "walk", "to": [2.02, -0.14, 5.0], "time": 4.6, "ease": "linear"},
+		{"do": "prop", "id": "elder", "act": "walk", "to": [3.25, -0.14, 4.8], "time": 4.6, "ease": "linear"},
 		{"do": "prop", "id": "elder", "turn": 22, "time": 0.4},
 		{"do": "wait", "time": 0.7},
 		{"do": "walk", "who": "other", "to": [0.36, 0.085, 1.16], "via": [[0.8, -0.14, 2.3]], "together": true},
@@ -39,8 +39,8 @@ const DATA := {
 		{"do": "face", "who": "other", "toward": [0.33, 0.6, 0.6]},
 		{"do": "wait", "time": 0.95},
 		# At last. He turns to his basket and lifts the lid.
-		{"do": "prop", "id": "elder", "turn": 78, "time": 0.6},
-		{"do": "camera", "at": [-1.45, 0.45, 6.0], "size": 3.4, "time": 0.9},
+		{"do": "prop", "id": "elder", "turn": 6, "time": 0.6},
+		{"do": "camera", "at": [-1.0, 0.45, 5.85], "size": 3.0, "time": 0.9},
 		{"do": "wait", "time": 0.9},
 		{"do": "prop", "id": "elder", "act": "lift_lid", "for": 3.0},
 		{"do": "wait", "time": 0.85},
@@ -71,7 +71,7 @@ const DATA := {
 		{"do": "pose", "who": "other", "face": "happy", "for": 1.2},
 		{"do": "wait", "time": 0.65},
 		# DONG, with his hand on the lid. It stops; the lid falls shut.
-		{"do": "camera", "at": [-1.45, 0.5, 6.0], "size": 3.0, "time": 0.3},
+		{"do": "camera", "at": [-1.0, 0.5, 5.85], "size": 2.8, "time": 0.3},
 		{"do": "wait", "time": 0.3},
 		{"do": "sound", "cue": "school_bell"},
 		{"do": "say", "id": "dong"},
