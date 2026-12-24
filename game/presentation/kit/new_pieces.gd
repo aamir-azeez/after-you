@@ -240,8 +240,13 @@ func build(lantern_spots: Dictionary) -> void:
 
 ## Every other "crank" pad (a lift's and a swing's turn their own) has its winch turned to face
 ## the middle of the first crossing its gate wants it held for: its rope, which
-## kit/control_links.gd draws, runs off the drum that way.
+## kit/control_links.gd draws, runs off the drum that way. A level whose ropes are its own scenery says where each winch faces
+## instead, in the dressing's "crank_aims" {pad id: [x, z] cm}: the point its rope leaves for.
 func _face_cranks() -> void:
+	var aims: Dictionary = _world.dressing.get("crank_aims", {})
+	for id: String in aims:
+		var pad: Variant = _world.pad_pieces.get(id)
+		if pad != null and pad.style == "crank": pad.face(Vector3(float(aims[id][0]) / 100.0, pad.at.y, float(aims[id][1]) / 100.0))
 	var rects: Dictionary = {}
 	for kind: String in ["bridges", "stairs"]:
 		for route: Dictionary in _view.get(kind, []): rects[str(route.id)] = _rect(route.rect_cm)
