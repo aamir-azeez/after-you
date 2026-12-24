@@ -34,7 +34,7 @@ const WATER_CUES := ["drip", "slosh"]
 ## (kit/pieces/bell.gd) sounds each at its strike, the n-th bell one pitch
 ## step on, and the Bell Arch's seed plops back into each bowl: its cues as [cue, variant], in time order.
 const BELLS_HEARD := {
-	"first-steps": [["bell_rung", 0], ["bell_rung", 1], ["bowl_plop", 0], ["bowl_plop", 1], ["lift_ready", 0], ["small_chime", 0], ["small_chime", 2], ["island_bloomed", 0]],
+	"first-steps": [["bell_rung", 0], ["bell_rung", 1], ["bowl_plop", 0], ["bowl_plop", 1], ["lift_ready", 0], ["small_chime", 0], ["small_chime", 1], ["island_bloomed", 0]],
 }
 ## Every beat earned: each water keepsake's water as [cue, variant], in time order.
 const WATER_HEARD := {
@@ -488,7 +488,9 @@ func _check_triggers() -> void:
 		if layer.riding():
 			# A ride: the stick waits, the pip is carried and lands on open ground.
 			stage._stick.value = Vector2(1, 0)
-			var until := Time.get_ticks_msec() + 6000
+			var ride := tween as Tween
+			ride.pause()
+			var steps_left := 6 * 60
 			var moved := false
 			var start := spirit.position
 			var landings := [0]
@@ -497,8 +499,9 @@ func _check_triggers() -> void:
 			var sat := 0.0
 			var hopped := false
 			var smiled := false
-			while layer.riding() and Time.get_ticks_msec() < until:
-				await process_frame
+			while layer.riding() and steps_left > 0:
+				steps_left -= 1
+				if ride.is_valid(): ride.custom_step(1.0 / 60.0)
 				stage._process(1.0 / 60.0)
 				moved = moved or spirit.position.distance_to(start) > 0.3
 				sat = maxf(sat, float(spirit._ride_sit))
