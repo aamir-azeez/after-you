@@ -63,9 +63,13 @@ static func opening_key() -> String:
 static func turn_clock(key: String) -> bool:
 	return bool(_chapter(key).get("turn_clock", true))
 
-## The file of the chapter's talking characters (services/talk_cues.gd), or "" (a descriptor's talk).
+## The file of the chapter's talking characters (services/talk_cues.gd): the descriptor's "talk", or content/talk/<level id>.json
+## when there is one, or "".
 static func talk(key: String) -> String:
-	return str(_chapter(key).get("talk", ""))
+	var named := str(_chapter(key).get("talk", ""))
+	if not named.is_empty(): return named
+	var found: String = LazyScripts.fetch("res://services/talk_script.gd").path(key)
+	return found if FileAccess.file_exists(found) else ""
 
 static func is_cooperative(key: String) -> bool:
 	return bool(_family(key).get("cooperative", false))

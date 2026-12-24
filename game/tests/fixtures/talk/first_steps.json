@@ -1,0 +1,35 @@
+{
+ "id": "first-steps",
+ "scenes": [
+  {"trigger": "open", "status": "keep", "when": "The level opens.", "lines": [
+   {"speaker": "elder", "mood": "joy", "place": "panel", "text": ["Placeholder one. Elder Cane says hello.", "Placeholder two, a second page."]},
+   {"speaker": "elder", "mood": "thinking", "place": "panel", "text": ["Placeholder three. Which way is it, do you think?"]},
+   {"choice": "orange", "options": [
+    {"text": "Placeholder left", "leads_to": [{"speaker": "blue", "mood": "surprised", "place": "panel", "variants": {
+      "cheery": ["Placeholder, cheery."], "curious": ["Placeholder. Why left?"], "calm": ["Placeholder, calm."], "grumbly": ["Placeholder, grumbly."]}}]},
+    {"text": "Placeholder right", "leads_to": [{"speaker": "blue", "mood": "joy", "place": "panel", "text": ["Placeholder. Right it is!"]}]},
+    {"variants": {"cheery": "Placeholder yay", "curious": "Placeholder huh", "calm": "Placeholder fine", "grumbly": "Placeholder no"}, "leads_to": []}]},
+   {"picture": "A placeholder picture nobody draws yet."},
+   {"speaker": "elder", "mood": "normal", "place": "moment", "text": ["Placeholder, a big moment."]},
+   {"speaker": "orange", "mood": "joy", "place": "moment", "text": ["Placeholder answer!"]},
+   {"choice": "blue", "options": [
+    {"text": "Placeholder A", "leads_to": []}, {"text": "Placeholder B", "leads_to": []}, {"text": "Placeholder C", "leads_to": []}, {"text": "Placeholder D", "leads_to": []}]},
+   {"speaker": "elder", "mood": "joy", "place": "panel", "text": ["Placeholder. Off you go, {name}."], "text_without_name": ["Placeholder. Off you go."]}]},
+  {"trigger": "first_near_the_plate", "status": "new", "when": "A pip walks up to the plate.", "lines": [
+   {"speaker": "elder", "mood": "normal", "place": "bubble", "text": ["Placeholder, a hint."]},
+   {"speaker": "pip", "mood": "joy", "place": "bubble", "text": ["Placeholder, oh!"]}]},
+  {"trigger": "stage_done:a-little-lift", "status": "new", "when": "Stage 1 ends.", "lines": [
+   {"speaker": "both", "mood": "joy", "place": "bubble", "text": ["Placeholder, we did it!"]},
+   {"speaker": "card", "mood": "normal", "place": "panel", "text": ["PLACEHOLDER CARD"]}]},
+  {"trigger": "turn:a-place-to-grow", "status": "new", "when": "Stage 2 starts.", "lines": [
+   {"speaker": "orange", "mood": "surprised", "place": "bubble", "text": ["Placeholder, a pot."]}]},
+  {"trigger": "item_taken:seed", "status": "new", "when": "A pip picks up the seed.", "lines": [
+   {"speaker": "pip", "mood": "joy", "place": "bubble", "text": ["Placeholder, got it!"]}]},
+  {"trigger": "done", "status": "new", "when": "The end of the level.", "lines": [
+   {"speaker": "blue", "mood": "sad", "place": "panel", "text": ["Placeholder, is it over?"]},
+   {"speaker": "orange", "mood": "normal", "place": "panel", "text": ["Placeholder, the last line."]}]}
+ ],
+ "cues": {"first_near_the_plate": {"on": "spot", "at": [-300, -130], "near": 70, "stage": "a-little-lift"}},
+ "cast": {"elder": {"a-little-lift": {"at": [-350, -175], "yaw": 17}}},
+ "sounds": {"placeholder": "251f17271a231f1316"}
+}

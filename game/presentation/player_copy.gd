@@ -4185,8 +4185,6 @@ const SETTINGS_QUICK_CHAT_NOTE := "Lines from other players show over their pip.
 # Pip School (pip-school@1): placeholder copy from scripts/new_chapter.py.
 ## The first level for a new player, on its line in Play Solo.
 const START_HERE := "Start here"
-## Skips a full talk.
-const TALK_SKIP := "Skip"
 const PIP_SCHOOL_TITLE := "Pip School"
 const PIP_SCHOOL_SUMMARY := "Elder Cane's lunch is at the wrong end of school. Walk it over, throw it over the water, and catch it."
 const PIP_SCHOOL_COMPLETION := "Elder Cane has his lunch, and everyone heard the bell."
@@ -4207,3 +4205,13 @@ const PIP_SCHOOL_STAGE_4_HINT_A := "Hold the plate so the plank stays down."
 const PIP_SCHOOL_STAGE_4_HINT_B := "Take the basket to Elder's bench."
 const PIP_SCHOOL_KEEPSAKE_NAME := "School bell"
 const PIP_SCHOOL_KEEPSAKE_ACTION := "Ring the bell"
+# Talks (presentation/level_talk.gd): the buttons and who is speaking. The words themselves are the level's data.
+const TALK_SKIP := "Skip"
+const TALK_GO_ON := "Tap to continue"
+const TALK_ELDER := "Elder Cane"
+const TALK_OTTER := "Otter"
+const TALK_KEEPER := "Stamp keeper"
+const TALK_CRAB := "Crab"
+const TALK_ORANGE := "Orange pip"
+const TALK_BLUE := "Blue pip"
+const TALK_BOTH := "Both pips"
