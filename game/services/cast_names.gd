@@ -1,6 +1,7 @@
 extends RefCounted
 ## What the characters who are not pips are called: content/cast_names.json, one entry for each by the fixed id its art, sounds
-## and talk lines go by. Change a name there and it changes everywhere a player reads it.
+## and talk lines go by (the frog and the hanging plant are only talked about). Change a name there and it changes everywhere a
+## player reads it.
 ##   "name": as a sentence says it ("Elder Cane", "the stamp keeper")
 ##   "short": as others call them ("Elder", "the keeper"); the name when it is left out
 ## No other player text types a name. It writes a placeholder, here for "elder":

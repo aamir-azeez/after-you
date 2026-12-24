@@ -24,9 +24,10 @@ const REPLY_FITS := 24
 ## The longest player name a line leaves room for, and the other placeholders a line may hold with what they turn into.
 const OTHERS := {"name": "xxxxxxxxxxxxxxxxxx", "whistle": "whistle", "whistles": "whistles"}
 const OTHER_NAMES := {"elder": {"name": "Mossy Bramble", "short": "Bramble"}, "keeper": {"name": "the ink badger", "short": "the badger"},
-	"otter": {"name": "Dibble"}, "crab": {"name": "the pincher"}}
+	"otter": {"name": "Dibble"}, "crab": {"name": "the pincher"}, "frog": {"name": "Lumpy"}, "plant": {"name": "Sprout"}}
 const LINE := "{Elder_short} asked {otter}, {keeper} and {crab}. {elder} waits. {Keeper_short}!"
-const CHAPTER := "res://content/chapters/the_falls.gd"
+## A level whose summary names somebody.
+const NAMED_LEVEL := "a-house-for-two@2"
 ## A source file's folders with nothing a player reads in them.
 const NOT_PLAYER_TEXT := ["res://tests", "res://addons", "res://.godot", "res://assets"]
 ## What a player can read is in these; the text after the mark is a comment.
@@ -50,17 +51,16 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func _the_list() -> void:
-	var speakers: Array = TalkCast.WHO.keys().filter(func(id: String) -> bool: return not TalkCast.WHO[id].has("name"))
-	var listed: Array = CastNames.names().keys()
-	speakers.sort()
-	listed.sort()
-	_same(listed, speakers, "Every character who talks has one entry in the list, and nobody else")
+	var listed: Dictionary = CastNames.names()
+	for id: String in TalkCast.WHO:
+		if TalkCast.WHO[id].has("name"): continue
+		_check(listed.has(id), "%s talks, so the list has a name for them" % id)
+		_same(TalkCast.who(id).name, CastNames.tag(id), "%s's name tag comes from the list" % id)
 	for id: String in listed:
-		var entry: Dictionary = CastNames.names()[id]
+		var entry: Dictionary = listed[id]
 		for key: String in entry:
 			_check(key in ["name", "short"] and entry[key] is String and not entry[key].is_empty() and entry[key].strip_edges() == entry[key] and not entry[key].contains("{"), "%s's \"%s\" is a plain name" % [id, key])
 		_check(entry.has("name"), "%s has a name" % id)
-		_same(TalkCast.who(id).name, CastNames.tag(id), "%s's name tag comes from the list" % id)
 
 func _forms() -> void:
 	var kept := CastNames.names()
@@ -79,10 +79,11 @@ func _forms() -> void:
 
 ## No string of the game has a name typed into it. scripts/test-cast-names.py looks at the server, the phone plugins and the README.
 func _no_name_typed() -> void:
-	var typed := _typed_pattern(CastNames.names())
-	_same(_typed_in("const A := \"Ask Elder Cane\" # as \"Elder\" said\n## \"Elder\"\nconst B := \"{elder}\"\nvar c := 'Mind the crab.'\nconst D := \"On a crab. {Crab}, an otter.\"", "gd", typed),
+	var sample := _typed_pattern({"elder": {"name": "Elder Cane", "short": "Elder"}, "keeper": {"name": "the stamp keeper", "short": "the keeper"}, "crab": {"name": "the crab"}})
+	_same(_typed_in("const A := \"Ask Elder Cane\" # as \"Elder\" said\n## \"Elder\"\nconst B := \"{elder}\"\nvar c := 'Mind the crab.'\nconst D := \"On a crab. {Crab}, an otter.\"", "gd", sample),
 		["1: Ask Elder Cane", "4: Mind the crab."], "A typed name is found in a string, not in a comment, and an animal is not a name")
-	_same(_typed_in("{\"text\": [\"The keeper's scared\"], \"speaker\": \"keeper\"}", "json", typed), ["1: The keeper's scared"], "A typed name is found in a talk file")
+	_same(_typed_in("{\"text\": [\"The keeper's scared\"], \"speaker\": \"keeper\"}", "json", sample), ["1: The keeper's scared"], "A typed name is found in a talk file")
+	var typed := _typed_pattern(CastNames.names())
 	var files := _files("res://")
 	_check(files.size() > 300, "The guard reads the game's files (%d)" % files.size())
 	for path: String in files:
@@ -231,12 +232,13 @@ func _renamed() -> void:
 	Support.call_them(OTHER_NAMES)
 	# A talk, read from its file: each character's tag, a panel, a big moment and an answer.
 	var talks := "user://cast-names-%s.json" % Crypto.new().generate_random_bytes(8).hex_encode()
-	var lines: Array = CastNames.names().keys().map(func(id: String) -> Dictionary: return {"speaker": id, "mood": "normal", "place": "panel", "text": [LINE]})
+	var speakers: Array = CastNames.names().keys().filter(func(id: String) -> bool: return TalkCast.WHO.has(id))
+	var lines: Array = speakers.map(func(id: String) -> Dictionary: return {"speaker": id, "mood": "normal", "place": "panel", "text": [LINE]})
 	lines[-1].place = "moment"
 	lines.append({"choice": "orange", "options": [{"text": "Ask {elder_short}", "leads_to": []}, {"text": "{Otter_tag}!", "leads_to": []}]})
 	_write(talks, JSON.stringify({"scenes": [{"trigger": "open", "lines": lines}]}))
 	var said := TalkCues.pages(TalkScript.spoken(TalkScript.lines(TalkScript.read(talks)), {}, []))
-	_same(said.size(), CastNames.names().size(), "The talk has a line for each character")
+	_same(said.size(), speakers.size(), "The talk has a line for each character")
 	for line: Dictionary in said:
 		var shown: Control = TalkMoment.new() if line.place == "moment" else TalkPanel.new(TalkSticker.new())
 		root.add_child(shown)
@@ -254,24 +256,20 @@ func _renamed() -> void:
 	root.add_child(button)
 	_same(_seen(button), ["Ask Mossy Bramble"], "A button has the new name")
 	button.free()
-	# A level summary: the real list of levels, with one level's words changed to hold a name.
-	var made := _index_with_a_name()
-	var key := str(load(CHAPTER).DATA.key)
-	Index._data = made._data
-	Registry._descriptors = {}
-	_check("Mossy Bramble" in str(Registry.descriptor(key).summary) and str(Registry.descriptor(key).title) == "Bramble's lunch", "A level's title and summary have the new names: %s" % Registry.descriptor(key).summary)
-	_only_new([Registry.descriptor(key).summary, Registry.descriptor(key).title], old, new, "A summary")
+	# A level summary with a name in it.
+	var level: Dictionary = Registry.descriptor(NAMED_LEVEL)
+	_check("Sprout" in str(level.summary), "A level's summary has the new name: %s" % level.summary)
+	_only_new([level.summary], old, new, "A summary")
 	var letter := LetterView.new()
 	root.add_child(letter)
-	letter.configure(str(Registry.descriptor(key).title), Registry.letter(key), ThemeDB.fallback_font, true, Actions.create("back", func() -> void: pass))
+	letter.configure(str(level.title), Registry.letter(NAMED_LEVEL), ThemeDB.fallback_font, true, Actions.create("back", func() -> void: pass))
 	letter.open(true)
 	await process_frame
 	var written := " ".join(letter.body.placed().map(func(piece: Dictionary) -> String: return str(piece.text)))
-	_check("Mossy Bramble" in written, "The level's letter has the new name: %s" % written)
-	_only_new(_seen(letter).filter(func(text: String) -> bool: return new.search(text) != null) + [written], old, new, "A letter")
+	_check("Sprout" in written, "The level's letter has the new name: %s" % written)
+	_only_new(_seen(letter) + [written], old, new, "A letter")
 	letter.free()
 	# Everything else there is today.
-	Support.call_them(OTHER_NAMES)
 	for text: String in _strings_in([Index._data, PlayerCopy.TEXT.keys().map(PlayerCopy.text)]): if old.search(text) != null: _check(false, "An old name is left: " + text)
 	Support.call_them(kept)
 	_same(CastNames.fill("{elder}"), str(kept.elder.name), "The test puts the names back")
@@ -294,20 +292,6 @@ func _strings_in(value: Variant) -> Array:
 	if value is Array or value is Dictionary:
 		for each: Variant in value if value is Array else value.values(): result.append_array(_strings_in(each))
 	return result
-
-## content/chapters/index.gd as it is, but for one level whose title and summary hold names.
-func _index_with_a_name() -> Script:
-	var chapter := FileAccess.get_file_as_string(CHAPTER)
-	for change: Array in [["\"title\": PlayerCopy.THE_FALLS_TITLE", "\"title\": \"{Elder_short}'s lunch\""], ["\"summary\": PlayerCopy.THE_FALLS_SUMMARY", "\"summary\": \"{Elder} is hungry.\""]]:
-		_check(chapter.count(change[0]) == 1, "The level's own words are where the test changes them: " + change[0])
-		chapter = chapter.replace(change[0], change[1])
-	var path := "user://cast-names-level-%s.gd" % Crypto.new().generate_random_bytes(8).hex_encode()
-	_write(path, chapter)
-	var index := GDScript.new()
-	index.source_code = FileAccess.get_file_as_string((Index as Script).resource_path).replace("preload(\"%s\")" % CHAPTER, "preload(\"%s\")" % path)
-	_same(index.reload(), OK, "The list with that level loads")
-	DirAccess.remove_absolute(path)
-	return index
 
 func _write(path: String, text: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
