@@ -254,17 +254,18 @@ static func eye(expression: StringName, index: int) -> Dictionary:
 			e.pupil_wave = Vector4(0.02, 0.015, 0, 0)
 			e.pupil_phase = calm_phase
 		MAD:
-			# Angry's slope, gentler, over big round pupils, with Joy's cheeks puffed out.
-			var slope := 0.50
+			# Half Angry's slope over big round pupils with a shine, and puffed cheeks: told no, never nasty.
+			var slope := 0.34
 			var length := sqrt(slope * slope + 1.0)
-			e.outer = Vector4(0.092, 0.094, 0, -0.004)
-			e.cut = Vector4(-slope * side / length, 1.0 / length, 0.034 / length, 0)
+			e.outer = Vector4(0.094, 0.098, 0, -0.004)
+			e.cut = Vector4(-slope * side / length, 1.0 / length, 0.044 / length, 0)
 			var p: Vector2 = at.call(-0.006, 0.0)
-			e.pupil = Vector4(0.070, 0.074, p.x, p.y)
+			e.pupil = Vector4(0.074, 0.078, p.x, p.y)
 			e.pupil_wave = Vector4(0.02, 0.015, 0, 0)
 			e.pupil_phase = calm_phase
+			e.shine = Vector4(0.024, 0.026, 0.026, SHINE_TWO_DOTS)
 			var cheek: Vector2 = at.call(0.056, -0.108)
-			e.blush = Vector4(0.056, 0.038, cheek.x, cheek.y)
+			e.blush = Vector4(0.062, 0.044, cheek.x, cheek.y)
 		STARTLED:
 			# Surprised, wider, with next to no pupil left.
 			e.outer = Vector4(0.114, 0.124, 0, 0.008)

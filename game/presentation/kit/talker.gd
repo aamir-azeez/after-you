@@ -1,7 +1,7 @@
 extends Node3D
 ## World kit: a character who is not a pip and stands in a level (Elder Cane), where the dressing's "talkers" puts it. The
 ## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
-## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"); a new model is a new file there and nothing else. Its
+## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise", and "marks", ink that is a part of its own, with "marks_shown", which of it is there); a new model is a new file there and nothing else. Its
 ## face suits the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns
 ## to the pip near it and shows a feeling as it speaks or listens (feel()); the words are presentation/level_talk.gd's.
 const SpiritFace = preload("res://presentation/spirit_face.gd")
@@ -59,6 +59,8 @@ func setup(id: String, yaw: float) -> void:
 	add_child(body)
 	_body = body
 	_parts = Feelings.parts(body)
+	var marks: Dictionary = _meta.get("marks", {})
+	for key: String in marks: (body.find_child(marks[key], true, false) as Node3D).visible = key in _meta.get("marks_shown", [])
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_face = SpiritFace.new(Color(str(_meta.head_color)))

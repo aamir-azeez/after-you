@@ -51,7 +51,7 @@ const LIST := {
 			[["ask", 1.16, -0.04, 0.13, 8], ["ask", -1.12, 0.08, 0.19, -6]]]},
 	# Told no: puffed up, cheeks red, fists down, one stamp of the feet.
 	"mad": {"name": "Mad", "face": Look.MAD, "hold": 0.2,
-		"held": [{"sq": 0.93, "roll": 3.0, "nod": 7.0, "arm": 16.0, "arm_r": 5.0, "brow": 20.0}, {"sq": 0.95, "roll": -3.0, "nod": 7.0, "arm": 9.0, "arm_r": 2.0, "brow": 20.0}],
+		"held": [{"sq": 0.93, "roll": 3.0, "nod": 3.0, "arm": 16.0, "arm_r": 5.0, "brow": 13.0}, {"sq": 0.95, "roll": -3.0, "nod": 3.0, "arm": 9.0, "arm_r": 2.0, "brow": 13.0}],
 		"act": [[0.0, {}], [0.10, {"sq": 1.10, "hop": 0.07}], [0.19, {"sq": 0.88}], [0.30, {"sq": 1.05, "hop": 0.03}], [0.38, {"sq": 0.93}], [0.52, {}]],
 		"marks": [[["puff", -1.10, 0.02, 0.19, -14], ["puff", 1.12, 0.10, 0.13, 16]],
 			[["puff", -1.18, 0.10, 0.13, -16], ["puff", 1.10, 0.0, 0.19, 12]]]},
@@ -69,7 +69,9 @@ const TEMPERS := {
 	Personality.GRUMBLY: {"name": "Grumbly", "face": Look.ANNOYED, "yaw": 26.0, "held": [{"sq": 0.92, "roll": 3.0}, {"sq": 0.927, "roll": 0.6}, {"sq": 0.916, "roll": 4.8}]}}
 
 ## The parts of a character's model a pose turns, each group about its first part there: what a hand holds goes with it.
-const PARTS := {"head": ["Neck"], "bare_head": ["Head", "Cap"], "arm": ["ArmL", "HandL", "ClawL"], "arm_r": ["ArmR", "HandR", "ClawR", "Cane", "Stamp"], "brow_l": ["BrowL"], "brow_r": ["BrowR"]}
+## "both": two hands on one thing go up and down together in front of the body, by BOTH of what the arms are asked.
+const BOTH := 0.3
+const PARTS := {"head": ["Neck"], "bare_head": ["Head", "Cap"], "both": ["ArmL", "HandL", "ArmR", "HandR", "Stamp"], "arm": ["ArmL", "HandL", "ClawL"], "arm_r": ["ArmR", "HandR", "ClawR", "Cane"], "brow_l": ["BrowL"], "brow_r": ["BrowR"]}
 
 ## A feeling's entry; `temper`: a pip's personality, for how it stands when it feels nothing in particular.
 static func entry(id: String, temper: String = "") -> Dictionary:
@@ -127,6 +129,7 @@ static func parts(model: Node) -> Dictionary:
 			if node != null: nodes.append(node)
 		if not nodes.is_empty(): found[group] = nodes
 	if found.has("head"): found.erase("bare_head")
+	for group: String in (["both"] if model.find_child("Stamp", true, false) == null else ["arm", "arm_r"]): found.erase(group)
 	return found
 
 ## Lays `pose` over a character's model as its clip has just left it (`parts_`: parts()).
@@ -135,6 +138,7 @@ static func lay(model: Node3D, parts_: Dictionary, pose: Dictionary) -> void:
 	model.transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(float(pose.roll))) * Basis.from_scale(Vector3(1.0 / sqrt(sq), sq, 1.0 / sqrt(sq))), Vector3(0, float(pose.hop), 0))
 	var head := Basis(Vector3.RIGHT, deg_to_rad(float(pose.nod))) * Basis(Vector3.BACK, deg_to_rad(float(pose.tilt)))
 	for group: String in ["head", "bare_head"]: _turn(model, parts_.get(group, []), head, 0.0)
+	_turn(model, parts_.get("both", []), Basis(Vector3.RIGHT, deg_to_rad((float(pose.arm) + float(pose.arm_r)) * 0.5 * BOTH)), 0.0)
 	_turn(model, parts_.get("arm", []), Basis(Vector3.BACK, deg_to_rad(float(pose.arm))), 0.0)
 	_turn(model, parts_.get("arm_r", []), Basis(Vector3.BACK, deg_to_rad(-float(pose.arm_r))), 0.0)
 	_turn(model, parts_.get("brow_l", []), Basis(Vector3.BACK, deg_to_rad(-float(pose.brow))), float(pose.brow_lift))
