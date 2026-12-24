@@ -12,7 +12,7 @@ extends RefCounted
 ## A jump rises 100 cm, 184 off a friend's head. The one at the reel is always too far off to be on the paper as it rises,
 ## so nobody gets up alone. On stage 2 the toothpaste is tallest on the page after it is flat: be on it when it looks
 ## useless. On stage 3 hands are full of tooth and can't jump, so it is walked over paper that stands level: the way up goes
-## down first. Each stage stands on its own floors only ("floors"): the page before is over.
+## down first. Nothing tall stands near the paper: from a lolly a pip alone would get on it once it is up. Each stage stands on its own floors only ("floors"): the page before is over.
 const Kit = preload("res://content/space/kit.gd")
 const TITLE := "Open Wide"
 const SUMMARY := "A pop-up book about a crocodile's teeth, and you're in it."
@@ -81,10 +81,10 @@ const ROUTE := {
 		[["walk", [834, -268]], ["wait", 110], ["tap"], ["wait", 190], ["tap"], ["wait", 40]],
 		[["walk", [1340, -170]], ["until_height", 442], ["walk", [1400, -200]], ["jump", [1730, -260], "tower-2"], ["until_height", 547], ["walk", [1770, -320]], ["jump", [1770, -430], "shelf"], ["walk", [1760, -495]],
 			["tap"], ["wait", 200], ["tap"], ["wait", 190], ["tap"], ["wait", 30], ["walk", [1952, -520]]],
-		[["walk", [1200, -170]], ["wait", 60], ["walk", [1340, -170]], ["until_height", 442], ["walk", [1400, -200]], ["jump", [1730, -260], "tower-2"], ["until_height", 547], ["walk", [1770, -320]], ["jump", [1770, -430], "shelf"], ["walk", [2008, -520]]],
+		[["walk", [1200, -170]], ["wait", 60], ["walk", [1340, -170]], ["until_height", 442], ["walk", [1400, -200]], ["jump", [1730, -260], "tower-2"], ["until_height", 547], ["walk", [1770, -320]], ["jump", [1770, -430], "shelf"], ["walk", [1960, -430]], ["walk", [2012, -515]]],
 	]},
 	"the-last-page": {"turns": [
-		[["walk", [1805, -718]], ["wait", 160], ["tap"], ["wait", 180], ["tap"], ["wait", 180], ["tap"], ["wait", 40]],
+		[["walk", [1805, -718]], ["wait", 210], ["tap"], ["wait", 180], ["tap"], ["wait", 180], ["tap"], ["wait", 40]],
 		[["walk", [2060, -655]], ["tap"], ["walk", [2280, -530]], ["until_height", 817], ["walk", [2480, -530]], ["wait", 220], ["until_height", 907], ["walk", [2700, -600]],
 			["walk", [2920, -692]], ["tap"], ["walk", [2700, -940]], ["tap"], ["wait", 130], ["tap"], ["wait", 130], ["tap"], ["wait", 110], ["walk", [2948, -760]]],
 		[["walk", [2280, -590]], ["until_height", 817], ["walk", [2480, -530]], ["wait", 130], ["until_height", 907], ["walk", [2700, -600]], ["walk", [2892, -760]], ["wait", 200]],
@@ -228,15 +228,15 @@ static var DATA := Kit.dressing({
 			{"kind": "03_sweet", "at": [860, 410], "surface": "right", "color": "e8705c"},
 			{"kind": "03_apple_core", "at": [1010, 415], "surface": "right"},
 			{"kind": "03_no_biting", "at": [610, -290], "surface": "books"},
-			{"kind": "03_lolly", "at": [1210, -285], "surface": "books", "color": "6fa8dc"},
+			{"kind": "03_lolly", "at": [596, -48], "surface": "books", "color": "6fa8dc"},
 			{"kind": "03_sweet", "at": [1110, -190], "surface": "books", "color": "f4bd4a"},
 		],
 		"the-castle-page": [
 			{"kind": "03_no_biting", "at": [610, -290], "surface": "books"},
-			{"kind": "03_lolly", "at": [1210, -285], "surface": "books", "color": "6fa8dc"},
+			{"kind": "03_lolly", "at": [596, -48], "surface": "books", "color": "6fa8dc"},
 			{"kind": "03_sweet", "at": [1110, -190], "surface": "books", "color": "f4bd4a"},
-			{"kind": "03_sweet", "at": [680, -60], "surface": "books", "color": "e8705c"},
-			{"kind": "03_mouthwash", "at": [960, -300], "surface": "books"},
+			{"kind": "03_sweet", "at": [1205, -290], "surface": "books", "color": "e8705c"},
+			{"kind": "03_mouthwash", "at": [935, -295], "surface": "books"},
 			{"kind": "03_tube", "at": [1010, -75], "surface": "books", "rot": -15},
 			{"kind": "03_apple_core", "at": [2150, -390], "surface": "shelf"},
 			{"kind": "03_lolly", "at": [2150, -735], "surface": "shelf", "color": "e8705c"},
@@ -247,7 +247,7 @@ static var DATA := Kit.dressing({
 			{"kind": "03_apple_core", "at": [2150, -390], "surface": "shelf"},
 			{"kind": "03_lolly", "at": [1725, -385], "surface": "shelf", "color": "f4bd4a"},
 			{"kind": "03_sweet", "at": [1890, -400], "surface": "shelf", "color": "6fa8dc"},
-			{"kind": "03_no_biting", "at": [2150, -740], "surface": "shelf"},
+			{"kind": "03_no_biting", "at": [1910, -735], "surface": "shelf"},
 			{"kind": "03_lolly", "at": [3075, -975], "surface": "last", "color": "e8705c", "size": 1.15},
 			{"kind": "03_sweet", "at": [2985, -985], "surface": "last", "color": "6fa8dc"},
 			{"kind": "03_mouthwash", "at": [2840, -985], "surface": "last"},
