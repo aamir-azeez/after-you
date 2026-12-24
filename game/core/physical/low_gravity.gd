@@ -90,6 +90,7 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 	var floors: Array = []
 	var lowest := SKY
 	for island: Dictionary in level.get("islands", []):
+		if not here(island, str(stage.get("id", ""))): continue
 		heights[str(island.id)] = int(island.height_cm)
 		floors.append({"id": str(island.id), "rect": island.rect_cm, "top": int(island.height_cm)})
 		lowest = mini(lowest, int(island.height_cm))

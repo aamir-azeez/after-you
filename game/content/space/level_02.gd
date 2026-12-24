@@ -123,7 +123,7 @@ static var DATA := Kit.dressing({
 	"props": {
 		"the-big-pile": [
 			{"kind": "crate", "at": [1025, 325], "surface": "apron", "size": 2.4, "rot": 6},
-			{"kind": "crate", "at": [945, 330], "surface": "apron", "size": 2.8, "rot": -5},
+			{"kind": "crate", "at": [915, 335], "surface": "apron", "size": 2.8, "rot": -5},
 		],
 	},
 })
