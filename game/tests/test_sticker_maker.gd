@@ -260,7 +260,7 @@ func _colours_and_rules() -> void:
 	var kept := Maker.shown({"hat": "seashell", "body": "patchwork", "trail": "leaves", "carry": "pocket_pebble", "leaf": "no_such_item"}, true)
 	_check(kept == {"body": "patchwork"}, "Items with no art, unknown ids and slots a portrait does not show are left out (%s)" % str(kept))
 	_check(Maker.make(Maker.look(Look.PEACH, {"hat": "seashell"}), 100, true).get_size().y == 100, "A look of items with no art still draws")
-	_check(Maker.shown({"hat": "straw_hat"}).is_empty() or Catalog.released("straw_hat"), "An unreleased item shows only when asked")
+	_check(Maker.shown({"hat": "straw_hat"}) == {"hat": "straw_hat"}, "An item this build has art for shows whether or not it is released here")
 
 func _missing_art() -> void:
 	var listed := Art.missing()

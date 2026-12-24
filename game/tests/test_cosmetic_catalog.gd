@@ -150,7 +150,9 @@ func _phase_one() -> void:
 	_check(Catalog.released_ids().is_empty(), "Nothing is released yet")
 	_check(OwnLook.outfit().is_empty() and OwnLook.color() == Color("f4c38d"), "The player's own pip is the default peach look")
 	for id: String in Catalog.ids():
-		_check(Outfit.of(id).is_empty(), "%s is not worn by a player's pip while unreleased" % id)
+		var drawn: Dictionary = Outfit.of(id)
+		if Catalog.held(id): _check(drawn.is_empty(), "%s is held back, so no pip wears it" % id)
+		elif not Catalog.slot(id).is_empty(): _check(drawn == {Catalog.slot(id): id}, "%s can be drawn on a pip while unreleased, though not sold or worn by the player" % id)
 
 ## Every item's code is a whole number in range, given once, and the one pinned
 ## for it. The pinned list only grows: a code is never changed, removed or
@@ -190,10 +192,10 @@ func _server_release() -> void:
 	for raw: Dictionary in Index.descriptors(): _check(not raw.get("released", false), "%s is built unreleased: the server releases it" % raw.id)
 	Catalog.set_offered(["tide", "nothing", 7])
 	_check(Catalog.released("tide") and not Outfit.of("tide").is_empty(), "An item the server offers is released and can be worn")
-	_check(not Catalog.released("daisy") and Outfit.of("daisy").is_empty(), "An item the server does not offer stays hidden")
+	_check(not Catalog.released("daisy") and Outfit.of("daisy") == {"hat": "daisy"}, "An item the server does not offer is not released, though another player's pip may still draw it")
 	_check(Catalog.released_ids() == ["tide"], "Only offered items this build knows are released: %s" % [Catalog.released_ids()])
 	Catalog.set_offered([])
-	_check(Catalog.released_ids().is_empty() and Outfit.of("tide").is_empty(), "With no server list, only items built as released show (none)")
+	_check(Catalog.released_ids().is_empty() and not Catalog.released("tide"), "With no server list, only items built as released are released (none)")
 
 
 ## The one shared sort (cosmetic_catalog.gd sorted_by_tier): by tier rank, commonest first,

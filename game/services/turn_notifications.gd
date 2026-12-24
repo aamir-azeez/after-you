@@ -29,8 +29,16 @@ const GAVE_UP_KEYS := ["schema_version","event_id","kind","duel_id","binding_epo
 ## is the room, `event_id` "left_" and its id. It names no player; it rides the main notifications switch.
 const LEFT_KIND := "match_partner_left"
 const LEFT_KEYS := ["schema_version","event_id","kind","room_id","binding_epoch"]
+## A friend request waiting, the answer yes to this player's own request, a duel team invite and a duel result (backend
+## notifications.ts SocialHint). Each names no player, room or duel (the open game reads its own lists); it rides the
+## main notifications switch and their own yes (friends_enabled). `event_id` is the kind's short word, "_" and 32 hex.
+const SOCIAL_WORDS := {"friend_request": "freq", "friend_accepted": "facc", "duel_invite": "dinv", "duel_result": "dres"}
+const SOCIAL_KEYS := ["schema_version","event_id","kind","binding_epoch"]
 const POLLEN_KEYS := ["schema_version","event_id","kind","amount","binding_epoch"]
 const CATEGORIES_PATH := "/v1/notifications/categories"
+## Sent with a registration while friend and duel alerts are on. The server sends them to no registration without it,
+## so an older app gets turns only.
+const FRIEND_ALERTS_HEADER := "X-AfterYou-Friend-Alerts: 1"
 # A server without the categories endpoint answers 404; back off without touching turn status.
 const CATEGORY_RETRY_MS := [15000, 60000, 300000]
 var bridge: Node
@@ -52,6 +60,10 @@ var _request_categories: Dictionary = {}
 ## epoch, so a launch with the option off sends nothing. An opt-in is still
 ## confirmed once per session: the server drops it with a lapsed registration.
 var categories_path := "user://notification-categories.json"
+## The player's yes to friend and duel alerts (SOCIAL_WORDS), off until given. It is this phone's answer, kept
+## apart from the save, and goes to the server with the registration (FRIEND_ALERTS_HEADER).
+var friends_path := "user://friend-alerts.cfg"
+var _friends_wanted: Variant = null
 ## Identities already asked for phone permission after their hosting alerts came back.
 var permission_asked_path := "user://hosting-permission-asked.cfg"
 var _confirmed_off := ""
@@ -113,6 +125,25 @@ func set_requests_enabled(value: bool) -> bool:
 	_category_failures = 0
 	_category_parked = ""
 	_sync_native_categories()
+	return true
+
+func friends_wanted() -> bool:
+	if _friends_wanted == null:
+		var kept: ConfigFile = AtomicFile.read_config(friends_path)
+		_friends_wanted = kept != null and Typed.equal(kept.get_value("friends", "on", false), true)
+	return _friends_wanted
+
+## A sub-option of turn notifications, like redo requests: main off pauses it and keeps the choice.
+func friends_enabled() -> bool:
+	return enabled() and friends_wanted()
+
+func set_friends_enabled(value: bool) -> bool:
+	var kept := ConfigFile.new()
+	kept.set_value("friends", "on", value)
+	if not AtomicFile.write_text(friends_path, kept.encode_to_text()): return false
+	_friends_wanted = value
+	queue_reconcile()
+	changed.emit()
 	return true
 
 func _hosting_key() -> String:
@@ -360,6 +391,8 @@ func _reconcile(generation: int, key: String, now_ms: int) -> void:
 	var registration := str(_binding.binding_epoch) + ":" + str(token_data.token).sha256_text() + ":" + str(token_data.generation)
 	# iOS shows a push without running app code, so the server filters by these; a change re-registers.
 	if PlatformSupport.is_ios(): registration += ":" + push_categories(enabled(), hosting_enabled())
+	var friends := friends_enabled()
+	if friends: registration += ":friends"
 	if registration == _last_registration and not Typed.equal(status.get("registration_pending"), true):
 		_status(PlayerCopy.TURN_NOTIFICATIONS_D05B75D3C933)
 		await _sync_request_category(generation, key, now_ms)
@@ -367,7 +400,9 @@ func _reconcile(generation: int, key: String, now_ms: int) -> void:
 	var epoch: String = _binding.binding_epoch
 	var body := {"schema_version": 1, "token": token_data.token, "binding_epoch": epoch}
 	var response: Dictionary
-	if PlatformSupport.is_ios(): response = await _api.request_json_with_headers(HTTPClient.METHOD_POST, REGISTRATION_PATH, body, ios_registration_headers(enabled(), hosting_enabled()))
+	var headers := ios_registration_headers(enabled(), hosting_enabled()) if PlatformSupport.is_ios() else PackedStringArray()
+	if friends: headers.append(FRIEND_ALERTS_HEADER)
+	if not headers.is_empty(): response = await _api.request_json_with_headers(HTTPClient.METHOD_POST, REGISTRATION_PATH, body, headers)
 	else: response = await _api.request_json(HTTPClient.METHOD_POST, REGISTRATION_PATH, body)
 	if not _current(generation, key): return
 	var ack: Variant = response.get("data")
@@ -493,10 +528,11 @@ func accepts(route: Variant) -> bool:
 	return valid_route(route) and _kind_on(route) and not _binding.is_empty() and binding_key(_binding) == identity_key(_identity.call()) and route.binding_epoch == _binding.binding_epoch
 
 ## Each kind follows its own option: turns and monthly Pollen the main one,
-## redo requests their sub-option, and a room ready the friend it names.
+## redo requests and friend and duel alerts their sub-options, and a room ready the friend it names.
 func _kind_on(route: Dictionary) -> bool:
 	match route.kind:
 		"turn_ready", POLLEN_KIND, MATCH_KIND, GAVE_UP_KIND, LEFT_KIND: return enabled()
+		"friend_request", "friend_accepted", "duel_invite", "duel_result": return friends_enabled()
 		# A redo request, and the friend's answer to yours (backend notifications.ts RedoKind).
 		"redo_requested", "redo_accepted", "redo_declined": return requests_enabled()
 	return hosting_enabled() and _hosting_ids().has(str(route.host_id))
@@ -534,6 +570,7 @@ static func valid_route(value: Variant) -> bool:
 	if Typed.equal(value.get("kind"), MATCH_KIND): return _valid_match(value)
 	if Typed.equal(value.get("kind"), GAVE_UP_KIND): return _valid_gave_up(value)
 	if Typed.equal(value.get("kind"), LEFT_KIND): return _valid_left(value)
+	if value.get("kind") is String and SOCIAL_WORDS.has(value.get("kind")): return _valid_social(value)
 	var hosting: bool = Typed.equal(value.get("kind"), "friend_room_available")
 	var keys: Array = ["schema_version","event_id","kind","room_id","room_family","binding_epoch","host_id","publication_epoch"] if hosting else ["schema_version","event_id","kind","room_id","room_family","revision","binding_epoch"]
 	if value.size() != keys.size(): return false
@@ -574,6 +611,13 @@ static func _valid_left(value: Dictionary) -> bool:
 	for key: String in LEFT_KEYS:
 		if not value.get(key) is String: return false
 	return value.schema_version == "1" and Typed.valid_id(value.binding_epoch) and _matches(value.room_id, "^[A-Za-z0-9_-]{22}\\z") and value.event_id == "left_" + value.room_id
+
+## A social route: exactly its four string keys and an event id that matches its kind.
+static func _valid_social(value: Dictionary) -> bool:
+	if value.size() != SOCIAL_KEYS.size(): return false
+	for key: String in SOCIAL_KEYS:
+		if not value.get(key) is String: return false
+	return value.schema_version == "1" and Typed.valid_id(value.binding_epoch) and _matches(value.event_id, "^" + SOCIAL_WORDS[value.kind] + "_[a-f0-9]{32}\\z")
 
 static func valid_token(value: Variant) -> bool:
 	return value is String and value.length() >= 16 and value.length() <= 4096 and _matches(value, "^[!-~]+$")

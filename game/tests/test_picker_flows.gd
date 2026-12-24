@@ -28,6 +28,7 @@ class Routes extends Main:
 	func _full_journey_access() -> bool: return owned
 	func _paid_content_hidden() -> bool: return free_only or super._paid_content_hidden()
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 	func _open_chapter_preview(scene: String, _replay_context: Dictionary = {}, _hard: Dictionary = {}) -> void: routed.append("free:"+scene)
 	func _open_premium_chapter(scene: String, _replay_context: Dictionary = {}, _hard: Dictionary = {}) -> void: routed.append("premium:"+scene)
 	func _new_relay_lobby_flow() -> RelayLobbyFlow: return RoutesLobby.new(self)

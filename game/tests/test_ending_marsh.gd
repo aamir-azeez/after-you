@@ -471,7 +471,7 @@ func _screen_player(setup: Dictionary, data: Dictionary, asked: bool, overlay: C
 	_check(player.start(setup.world, data, setup.snapshot, overlay), "a scene with a prompt starts")
 	return player
 
-## The Jump prompt is one big button in the middle of the screen and stays up through the whole of its window, frame by frame
+## The Jump prompt is one big button low on the screen, under the pips, and stays up through the whole of its window, frame by frame
 ## (it once hid a frame after it showed: bottom-right anchors with a position set from the top left put it off the screen).
 func _prompt(setup: Dictionary) -> void:
 	var falls: Dictionary = load("res://content/endings/the_falls.gd").DATA
@@ -501,7 +501,7 @@ func _prompt(setup: Dictionary) -> void:
 	var frames := 0
 	var hidden_at := -1.0
 	var off_screen := -1.0
-	var uncentred := -1.0
+	var misplaced := -1.0
 	var smallest := INF
 	var sizes: Array = []
 	while player.holding() and frames < 1000:
@@ -513,14 +513,14 @@ func _prompt(setup: Dictionary) -> void:
 		var box := button.get_global_rect()
 		var shown := Rect2(box.position + box.size * (Vector2.ONE - button.scale) * 0.5, box.size * button.scale)
 		if not screen.encloses(shown) and off_screen < 0.0: off_screen = player._waited
-		if player._waited > 0.5 and (shown.get_center() - screen.get_center()).length() > 2.0 and uncentred < 0.0: uncentred = player._waited
+		if player._waited > 0.5 and (absf(shown.get_center().x - screen.get_center().x) > 2.0 or shown.position.y < screen.get_center().y) and misplaced < 0.0: misplaced = player._waited
 		if player._waited > 0.5:
 			smallest = minf(smallest, shown.size.y)
 			sizes.append(button.scale.x)
 	_check(hidden_at < 0.0, "the Jump prompt stays up for its whole window of %.1f s (gone at %.2f s)" % [window, hidden_at])
 	_check(frames >= int(window * 60.0) - 2, "and the window runs its full length: %d frames" % frames)
 	_check(off_screen < 0.0, "the prompt is on the screen throughout (off it at %.2f s)" % off_screen)
-	_check(uncentred < 0.0, "the prompt is in the middle of the screen (off centre at %.2f s)" % uncentred)
+	_check(misplaced < 0.0, "the prompt is centred below the middle, clear of the pips (not at %.2f s)" % misplaced)
 	_check(smallest >= 100.0, "the prompt is a big button: %.0f px tall" % smallest)
 	_check(player._jump.get_meta("action_id") == "jump", "it is the shared Jump action's button")
 	_check(sizes.size() > 0 and float(sizes.max()) > float(sizes.min()), "the prompt breathes gently")

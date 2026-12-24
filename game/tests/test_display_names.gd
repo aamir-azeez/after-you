@@ -36,6 +36,7 @@ class NameHost extends Node:
 	var api: Node
 	func _names_scope() -> Dictionary: return scope_value
 	func _toast(text: String) -> void: said.append(text)
+	func _news(text: String) -> void: said.append(text)
 
 const LogWatch = preload("res://tests/log_watch.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")

@@ -89,7 +89,7 @@ const MATERIALS: Array[Dictionary] = [
 	{"cull_mode": BaseMaterial3D.CULL_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "vertex_color_use_as_albedo": true},
 	{"albedo_texture": true, "cull_mode": BaseMaterial3D.CULL_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
 	{"albedo_texture": true, "blend_mode": BaseMaterial3D.BLEND_MODE_ADD, "cull_mode": BaseMaterial3D.CULL_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
-	# An item spot's marching dashes outline (kit/pieces/socket.gd outline), drawn over the falls' foot and the Fog Marsh desk.
+	# The marching dashes outline (kit/pieces/socket.gd outline, rect_outline): an item spot at the falls' foot and the Fog Marsh desk, and a ramp deck the water spoils in Turn of the Tide.
 	{"albedo_texture": true, "cull_mode": BaseMaterial3D.CULL_DISABLED, "depth_draw_mode": BaseMaterial3D.DEPTH_DRAW_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
 	# Fog Marsh's pipe oddities (kit/pipe_oddity.gd), drawn over the fog sheet: the model's slot colours and its palette-coloured moving parts, see-through and writing depth.
 	{"depth_draw_mode": BaseMaterial3D.DEPTH_DRAW_ALWAYS, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
@@ -111,7 +111,7 @@ const CHAPTERS := {
 	"the-wishing-well@2": {"l": [0,2], "m": [0,1,5,6,8,12,13], "s": [0,1,4,5,10,18,19,20]},
 	"long-way-home@3": {"l": [0,2], "m": [0,1,5,6,8,12,13], "s": [0,1,5,10,14,18,19,20]},
 	"long-way-home@4": {"l": [0,2], "m": [0,1,5,6,8,12,13], "s": [0,1,5,10,14,18,19,20]},
-	"turn-of-the-tide@3": {"l": [0,2], "m": [0,1,2,3,4,5,6,7,12,13], "s": [0,1,5,10,15,18,19,20]},
+	"turn-of-the-tide@3": {"l": [0,2], "m": [0,1,2,3,4,5,6,7,12,13,17], "s": [0,1,5,10,15,18,19,20]},
 	"sleeping-lighthouse@3": {"l": [0,2], "m": [0,1,2,3,5,6,8,9,12,13,17], "s": [0,1,4,5,10,14,18,19,20]},
 	"the-falls@1": {"l": [0,2], "m": [0,1,2,5,6,12,14,15,17], "s": [0,1,5,10,14,15,16,18,19,20,21]},
 	"fog-marsh@1": {"l": [0,2], "m": [0,1,5,6,12,15,16,17], "s": [0,1,5,10,14,15,17,18,19,20,21,22,23,24]},

@@ -47,12 +47,15 @@ const Connectivity = preload("res://services/connectivity.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const AbilityState = preload("res://services/ability_state.gd")
+const Outfit = preload("res://services/outfit.gd")
 const PlayerLevel = preload("res://services/player_level.gd")
 const SpendKeys = preload("res://services/spend_keys.gd")
 
 const WALLET_PATH := "/v1/pollen"
 const SPEND_PATH := "/v1/pollen/spend"
 const EQUIP_PATH := "/v1/pollen/equip"
+## Tells the server which ability the pip wears on its back, for other players' view of the profile.
+const BACK_PATH := "/v1/pollen/back"
 ## Sends of one action that got no answer before it gives up (the next tap starts a new one).
 const MAX_SENDS := 3
 ## Answers after which the phone reads the wardrobe again, because what it showed was out of date.
@@ -93,6 +96,10 @@ var _api: Node
 var _scope: Callable
 var _transport: Callable
 var _busy := false
+## The revision the last back report went with (the told value itself is kept per player in services/ability_state.gd back_told).
+var _back_revision := 0
+var _back_off := false
+var _back_busy := false
 ## Whether the server is reached (services/connectivity.gd); tests set their own.
 var connectivity: RefCounted
 
@@ -132,7 +139,34 @@ func refresh() -> Dictionary:
 	_busy = false
 	var answer := _note_wallet(context, response)
 	_sync_later()
+	if answer.ok: report_back.call_deferred()
 	return answer
+
+## Tells the server the ability worn on the pip's back ("<ability>:<level>", "" for none) when it differs from what the server last confirmed
+## for this player (kept on this phone, so a launch or a wallet read with nothing changed sends nothing), so other players see the pack on the profile. Nothing is sent for a player who wears none and never told it;
+## offline or refused it waits for the next wear or wallet read. {ok, code}.
+func report_back() -> Dictionary:
+	var context := scope()
+	if context.is_empty() or abilities == null or _back_off: return {"ok": false, "code": "pollen_wardrobe_disabled"}
+	if _back_busy: return {"ok": false, "code": "busy"}
+	var told: Variant = abilities.back_told(str(context.server), str(context.owner))
+	var worn: Dictionary = abilities.equipped()
+	var back := Outfit.back_of(str(worn.get("id", "")), int(worn.get("level", 0))) if not worn.is_empty() else ""
+	if (told == null and back.is_empty()) or told == back: return {"ok": true, "code": ""}
+	if not online(): return {"ok": false, "code": "connection_interrupted"}
+	_back_revision = maxi(_back_revision + 1, int(Time.get_unix_time_from_system() * 1000.0))
+	_back_busy = true
+	var response := await _send(BACK_PATH, {"schema_version": 1, "revision": _back_revision, "back": back})
+	_back_busy = false
+	if scope() != context: return {"ok": false, "code": "connection_interrupted"}
+	if response.get("ok", false):
+		abilities.note_back_told(str(context.server), str(context.owner), back)
+		# What was worn changed while this went out: tell the server the newer one too.
+		report_back.call_deferred()
+		return {"ok": true, "code": ""}
+	# A server that does not take it (older, or abilities off) is not asked again this launch; a lost connection is asked again.
+	if int(response.get("status", 0)) in [400, 404, 405, 503]: _back_off = true
+	return {"ok": false, "code": str(response.get("code", "connection_interrupted"))}
 
 ## Buys `id` (kind "item", "set" or "pack") for the cost the player saw: in
 ## Pollen, or in Fruits for an Orchard item or set (services/wardrobe.gd

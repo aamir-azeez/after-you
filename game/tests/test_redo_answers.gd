@@ -42,6 +42,8 @@ class StubPage:
 	func _hard_on() -> bool: return false
 	func _waiting_partner_name(_room: Dictionary) -> String: return "Sam"
 	func _leave_turn_for_redo() -> void: left += 1
+	var lines: Array[String] = []
+	func _news(line: String) -> void: lines.append(line)
 
 var checks := 0
 var failures := 0
@@ -91,7 +93,7 @@ func _run() -> void:
 	page.running = true
 	redo.own = _request("declined")
 	flow.note_answers()
-	_check(_cards(page).is_empty() and toasts.size() == 1 and str(toasts[0]).begins_with(PlayerCopy.REDO_KEPT % "Sam"),"Kept mid-turn: a toast, and play goes on")
+	_check(_cards(page).is_empty() and page.lines.size() == 1 and page.lines[0].begins_with(PlayerCopy.REDO_KEPT % "Sam"),"Kept mid-turn: a toast, and play goes on")
 	_check(page.left == 0,"Kept mid-turn: the turn is not taken")
 	# Agreed mid-turn: the redo read says the room moved on; the turn ends and a pop-up says why.
 	page.running = true

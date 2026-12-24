@@ -139,6 +139,10 @@ func observe() -> void:
 		else: toasts.append(toast.text)
 	elif is_instance_valid(toast) and not toast.visible:
 		_last_toast = ""
+	# A line still waiting for the spot counts too: it is going to show.
+	if is_instance_valid(toast):
+		for entry: Dictionary in toast.waiting_lines():
+			if entry.icon == null and not toasts.has(entry.text): toasts.append(entry.text)
 	var child: Node = app.relay_child
 	if is_instance_valid(child) and child.mode == "error":
 		var text := _card_text(child)

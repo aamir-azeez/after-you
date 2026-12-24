@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Host contract (relay_preview.gd and its subclasses; `host` = the screen):
 ## - reads: online_session, journey, running, backgrounded, mode,
-##   _room_context_lost, _leaving, _sharing_room, _block_popup,
+##   _room_context_lost, _leaving, _sharing_room, _block_popup, overlay,
 ##   reaction_photos, live_connection, controls;
 ## - shares: refresh_schedule, online_request_generation (the screen bumps it
 ##   on any new request; a read here bumps it too), online_refresh_queued (set
@@ -22,6 +22,8 @@ extends RefCounted
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
+const InGameModal = preload("res://presentation/in_game_modal.gd")
+const TypedChatDrawer = preload("res://presentation/typed_chat_drawer.gd")
 const POLL_MODES := ["ready", "online_waiting", "complete"]
 
 var host: Node
@@ -85,7 +87,13 @@ func _remember_suspended(generation: int, source: RefCounted, room_context: Stri
 		_suspended_manual_refresh = {"generation":generation,"context":room_context}
 
 func _is_current(generation: int, source: RefCounted, room_context: String, allowed_modes: Array) -> bool:
-	return host.is_inside_tree() and generation == host.online_request_generation and host.journey == source and host.online_session != null and room_context == context() and not host.backgrounded and not host.running and not host._leaving and not host._room_context_lost and host.mode in allowed_modes and not is_instance_valid(host._block_popup) and not (is_instance_valid(host.reaction_photos) and host.reaction_photos.active) and not host.online_session.photo_request_busy()
+	return host.is_inside_tree() and generation == host.online_request_generation and host.journey == source and host.online_session != null and room_context == context() and not host.backgrounded and not host.running and not host._leaving and not host._room_context_lost and host.mode in allowed_modes and not card_over_page() and not (is_instance_valid(host.reaction_photos) and host.reaction_photos.active) and not host.online_session.photo_request_busy()
+
+## A card the player is answering over the page: the block question, a card on the page itself (typed chat's age question)
+## or one of its chat drawer. A redraw would take it away, so it waits.
+func card_over_page() -> bool:
+	if is_instance_valid(host._block_popup): return true
+	return host.overlay.get_children().any(func(child: Node) -> bool: return (child is InGameModal and not child.is_queued_for_deletion()) or (child is TypedChatDrawer and child.card_open()))
 
 func poll_interval_ms() -> int:
 	return host.live_connection.poll_interval_ms(RefreshClock.ROOM_INTERVAL_MS) if is_instance_valid(host.live_connection) else RefreshClock.ROOM_INTERVAL_MS
@@ -156,7 +164,7 @@ func service() -> void:
 		if saved.generation == host.online_request_generation and saved.context == context() and host.mode == "online_request":
 			host._show_ready()
 			host.online_refresh_queued = true
-	if host.mode not in POLL_MODES or is_instance_valid(host._block_popup): return
+	if host.mode not in POLL_MODES or card_over_page(): return
 	if is_instance_valid(host.reaction_photos) and host.reaction_photos.active: return
 	var now := Time.get_ticks_msec()
 	var room_context := context()

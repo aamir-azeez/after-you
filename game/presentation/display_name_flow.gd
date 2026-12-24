@@ -414,7 +414,7 @@ func _settled(answer: Dictionary) -> void:
 	if (answer.get("ok", false) or str(answer.get("code", "")) in ["pollen_short", "name_change_price"]) and wardrobe is Object and is_instance_valid(wardrobe) and wardrobe.has_method("refresh"): wardrobe.refresh()
 	if answer.get("ok", false) or prompt_open(): return
 	var line := str(answer.get("text", "")) if not str(answer.get("text", "")).is_empty() else str(PlayerCopy.DISPLAY_NAME_ERRORS.get(refusal_code(str(answer.get("code", ""))), ""))
-	if not line.is_empty() and host.has_method("_toast"): host._toast(line)
+	if not line.is_empty() and host.has_method("_news"): host._news(line)
 
 ## Sends a choice still waiting (after a friends read).
 func flush() -> void:

@@ -74,14 +74,16 @@ func _component() -> void:
 	toast.post("Dup line",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 10)
 	toast.post("Dup line",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 10)
 	_check(toast.waiting_lines().size() == 1,"The same line posted twice while waiting is kept once")
-	# The cap holds and drops the oldest.
+	# No line is dropped, however many wait.
 	toast.post("Wait 2")
 	toast.post("Wait 3")
 	toast.post("Wait 4")
-	_check(toast.waiting_lines().size() == Toast.QUEUE_MAX and toast.waiting_lines()[0].text == "Wait 2" and toast.waiting_lines()[-1].text == "Wait 4","At most QUEUE_MAX wait and the oldest extra is dropped")
+	toast.post("Wait 5")
+	_check(toast.waiting_lines().map(func(entry: Dictionary) -> String: return entry.text) == ["Dup line", "Wait 2", "Wait 3", "Wait 4", "Wait 5"],"Every line waits, in the order it came")
+	_check(not ToastSpot.is_free(toast.get_viewport()),"The spot is not free while lines wait")
 	# A waiting line keeps its View for when it shows.
 	toast.drop_actions()
-	_check(toast.waiting_lines().size() == Toast.QUEUE_MAX and toast.waiting_lines().all(func(entry: Dictionary) -> bool: return entry.action_text.is_empty()),"Dropping action lines keeps the plain waiting lines")
+	_check(toast.waiting_lines().size() == 4 and toast.waiting_lines().all(func(entry: Dictionary) -> bool: return entry.action_text.is_empty()),"Dropping action lines keeps the plain waiting lines")
 	toast.dismiss()
 	_check(toast.waiting_lines().is_empty() and not toast.visible,"Dismiss closes the pop-up and forgets the waiting lines")
 	toast.post("Plain line")
@@ -263,10 +265,11 @@ func _in_app() -> void:
 	for _i in 3: await process_frame
 	_check(_friend_reads(api) == reads + 1,"A second hint waits for the list's own floor")
 	await _screens(app)
-	_check(ToastSpot.free_part == Callable(app._home_island_area), "Main gives the spot its free part")
+	var screen: Viewport = app.get_viewport()
+	_check(ToastSpot.free_part(screen) == Callable(app._home_island_area), "Main gives the spot its free part")
 	app.queue_free()
 	await process_frame
-	_check(ToastSpot.free_part.is_null(), "A freed Main lets the spot's free part go")
+	_check(ToastSpot.free_part(screen).is_null(), "A freed Main lets the spot's free part go")
 	viewport.queue_free()
 	await process_frame
 	for suffix: String in ["", ".tmp", ".backup"]:
@@ -371,11 +374,11 @@ func _spot() -> void:
 	viewport.add_child(toast)
 	toast.set_process(false)
 	for part: Callable in [Callable(), gone, func() -> Variant: return null, func() -> Rect2: return Rect2(), func() -> Rect2: return Rect2(1200, 0, 80, 720)]:
-		ToastSpot.free_part = part
+		ToastSpot.set_free_part(viewport, part)
 		toast.dismiss()
 		toast.post("Still on screen")
 		_check(is_equal_approx(toast.card.get_global_rect().get_center().x, 640.0) and toast.card.position.y == ToastSpot.TOP, "A free part that is freed, empty or a sliver leaves the whole screen: %s" % toast.card.get_global_rect())
-	ToastSpot.free_part = Callable()
+	ToastSpot.set_free_part(viewport, Callable())
 	for size: Vector2i in [Vector2i(640, 360), Vector2i(400, 225)]:
 		viewport.size = size
 		toast.dismiss()
@@ -383,8 +386,28 @@ func _spot() -> void:
 		for _i in 3: await process_frame
 		var screen := Rect2(Vector2.ZERO, Vector2(size))
 		_check(screen.encloses(toast._yes.get_global_rect()) and screen.encloses(toast._no.get_global_rect()), "On a %s screen both buttons can be tapped: %s %s" % [size, toast._yes.get_global_rect(), toast._no.get_global_rect()])
-	toast.free()
 	viewport.size = Vector2i(1280, 720)
+	toast.dismiss()
+	# A second screen has a spot and a queue of its own.
+	var other := SubViewport.new()
+	root.add_child(other)
+	var there := Toast.new()
+	other.add_child(there)
+	there.set_process(false)
+	toast.post("News here")
+	there.say("Refused there")
+	_check(toast.showing() and there.showing() and toast.waiting_lines().is_empty() and there.waiting_lines().is_empty(), "Each screen holds its own card")
+	other.free()
+	# An answer to a tap never loses an older one that was not read yet.
+	toast.dismiss()
+	toast.post("News here")
+	toast.say("First refusal")
+	toast.say("Second refusal")
+	_check(toast.text == "Second refusal" and toast.waiting_lines().map(func(entry: Dictionary) -> String: return entry.text) == ["First refusal", "News here"], "An unread refusal and the news wait behind the newer one: %s" % [toast.waiting_lines()])
+	toast._current.left -= Toast.SEEN_SEC
+	toast.say("Third refusal")
+	_check(toast.text == "Third refusal" and toast.waiting_lines().map(func(entry: Dictionary) -> String: return entry.text) == ["First refusal", "News here"], "A read refusal does not come back")
+	toast.free()
 	# A level: its turn buttons and timer stay clear, both cards up.
 	var key := "conservatory@2"
 	var level: Node = load(Registry.solo_scene(key)).instantiate()

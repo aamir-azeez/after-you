@@ -4,7 +4,7 @@ extends SceneTree
 ## second), partners and the other pair wear what the server sent
 ## (services/duels_client.gd keeps `looks` and `party.partner_look`), a board
 ## ghost its row's looks, and services/outfit.gd cleans every one, so an item
-## this phone is not offered never shows. A server without looks reads as the
+## this phone is not offered still shows (the shop keeps the gate). A server without looks reads as the
 ## default. Friends no duel reply speaks of (the party page's rows, Start a
 ## duel's list) wear the look this phone last heard them wear in a room.
 ## Synthetic ids only.
@@ -107,7 +107,7 @@ func _kit() -> void:
 		_check(not partner.own and partner.outfit == MAYA_LOOK, "and your partner's pip theirs: %s" % [partner.outfit])
 		pair.free()
 	var stray := Kit.pip(Vector2(30, 40), Kit.SECOND_PIP, false, {"hat": "lantern", "body": "tide"})
-	_check(stray.outfit == {"body": "tide"}, "an item this phone is not offered never shows: %s" % [stray.outfit])
+	_check(stray.outfit == {"hat": "lantern", "body": "tide"}, "an item this phone is not offered still shows on another player's pip: %s" % [stray.outfit])
 	stray.free()
 	var nobody := Kit.pips(Vector2(30, 40))
 	root.add_child(nobody)

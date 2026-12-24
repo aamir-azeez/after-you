@@ -13,7 +13,9 @@ extends Control
 ## and Hard. Locked chapters carry a lock and say why; a done chapter shows a
 ## tick; Hard has its chip and marks. Reduce motion: no fades or wobble.
 const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
+const ChapterIndex = preload("res://content/chapters/index.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
 const UnreadMarks = preload("res://services/unread_marks.gd")
 const UnreadSources = preload("res://services/unread_sources.gd")
@@ -161,6 +163,7 @@ func set_entries(items: Array[Dictionary]) -> void:
 var ground: ColorRect
 
 func _ready() -> void:
+	if config.android_back: BackLayers.add(self, _go_back)
 	if config.mode == WorldPickerConfig.QUEUE:
 		_build_queue()
 		return
@@ -311,10 +314,6 @@ func _is_wide() -> bool:
 	return size.x > size.y * 1.15
 
 func _notification(what: int) -> void:
-	# Android Back. Deferred: the owner may rebuild its screen, which the tree
-	# refuses while it is still delivering this notification.
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and config.android_back and is_visible_in_tree():
-		_go_back.call_deferred()
 	if what == NOTIFICATION_RESIZED and is_node_ready() and config.mode != WorldPickerConfig.QUEUE and state == "worlds" and _is_wide() != _wide:
 		_wide = _is_wide()
 		_show.call_deferred(state)
@@ -852,6 +851,7 @@ func _fill_detail(index: int, detail: VBoxContainer) -> void:
 	var art := frame.get_child(0) as TextureRect
 	art.name = "LevelPicture"
 	ThumbnailShelf.fill(art, Thumbnails.path(str(item.key)))
+	ChapterArt.focus_picture(frame, float(ChapterIndex.data(str(item.key)).get("thumbnail_focus", 0.5)))
 	# A locked chapter's picture is dimmed and mostly grey, never brighter than owned art.
 	if locked:
 		art.self_modulate = ChapterArt.LOCKED_PICTURE_TINT

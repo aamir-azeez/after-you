@@ -394,8 +394,8 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   if (!intent.ok) { await guestPlayer.removeRoom(roomId, 2); return capped(host, intent.code); }
   const room = env.ROOMS_V2.getByName(roomId);
   const made = await room.initialize(roomId, host, proposal.invite, intent.value.chapter, intent.value.simulation_version, undefined, nameFor(0), undefined, undefined, undefined, false, proposal.masks, { known });
-  // The guest picked this level from the ones their app plays, so they play the rules it pins.
-  const joined = made.ok ? await room.join(guest, proposal.invite, [intent.value.simulation_version ?? adapter.simulation_version], false, nameFor(1)) : made;
+  // The guest picked this level from the ones their app plays, so they play the rules it pins and meet its join marker.
+  const joined = made.ok ? await room.join(guest, proposal.invite, [intent.value.simulation_version ?? adapter.simulation_version, ...(adapter.join_marker === undefined ? [] : [adapter.join_marker])], false, nameFor(1)) : made;
   if (!joined.ok) {
     if (made.ok) await room.eraseForPlayer(host);
     await Promise.all([hostPlayer.removeRoom(roomId, 2), guestPlayer.removeRoom(roomId, 2)]);

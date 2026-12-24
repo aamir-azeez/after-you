@@ -164,6 +164,29 @@ int main(void) {
 		NSMutableDictionary *leftExtra = [left mutableCopy];
 		leftExtra[@"url"] = @"x";
 		check([AYPolicy notificationFromPayload:leftExtra] == nil, @"A leave hint with an extra key is rejected");
+		// The social alerts: an exact four keys each, an event id made of the kind's word and 32 hex, and nothing else.
+		NSDictionary *socialWords = @{ @"friend_request" : @"freq", @"friend_accepted" : @"facc", @"duel_invite" : @"dinv", @"duel_result" : @"dres" };
+		for (NSString *kind in socialWords) {
+			NSString *word = socialWords[kind];
+			NSDictionary *social = @{ @"schema_version" : @"1", @"event_id" : [word stringByAppendingString:@"_abababababababababababababababab"], @"kind" : kind, @"binding_epoch" : epoch };
+			check([[AYPolicy notificationFromPayload:social] isEqualToDictionary:social], [@"A social alert is accepted with its four fields: " stringByAppendingString:kind]);
+			for (NSString *key in social) {
+				NSMutableDictionary *missing = [social mutableCopy];
+				[missing removeObjectForKey:key];
+				check([AYPolicy notificationFromPayload:missing] == nil, [@"A social alert missing a key is rejected: " stringByAppendingString:key]);
+			}
+			NSMutableDictionary *wrongWord = [social mutableCopy];
+			wrongWord[@"event_id"] = @"x_abababababababababababababababab";
+			check([AYPolicy notificationFromPayload:wrongWord] == nil, [@"A social alert with another kind's event id is rejected: " stringByAppendingString:kind]);
+			NSMutableDictionary *shortHex = [social mutableCopy];
+			shortHex[@"event_id"] = [word stringByAppendingString:@"_abab"];
+			check([AYPolicy notificationFromPayload:shortHex] == nil, [@"A social alert with a short event id is rejected: " stringByAppendingString:kind]);
+			NSMutableDictionary *socialExtra = [social mutableCopy];
+			socialExtra[@"url"] = @"x";
+			check([AYPolicy notificationFromPayload:socialExtra] == nil, [@"A social alert with an extra key is rejected: " stringByAppendingString:kind]);
+		}
+		NSMutableDictionary *newerKind = [@{ @"schema_version" : @"1", @"event_id" : @"freq_abababababababababababababababab", @"kind" : @"newer_kind", @"binding_epoch" : epoch } mutableCopy];
+		check([AYPolicy notificationFromPayload:newerKind] == nil, @"A kind a newer server sends is dropped");
 		NSDictionary *grouping = @{ @"1" : @"1", @"999" : @"999", @"1000" : @"1,000", @"4500" : @"4,500", @"576000" : @"576,000", @"1234567" : @"1,234,567" };
 		for (NSString *digits in grouping) {
 			check([[AYPolicy groupedAmount:digits] isEqualToString:grouping[digits]], [@"Pollen amounts are grouped with commas: " stringByAppendingString:digits]);

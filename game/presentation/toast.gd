@@ -8,10 +8,9 @@ const Typed = preload("res://services/typed_values.gd")
 ##   the version badge (100). Only its action button takes input, so the page
 ##   or chapter under it keeps every tap and drag.
 ## - post() shows a line when the spot gives it its turn (presentation/toast_spot.gd, one
-##   card at a time for every pop-up). The same line twice waits once, and at most QUEUE_MAX
-##   lines wait (the oldest extra is dropped). A line that is the one showing only starts its
-##   time over. A waiting line keeps its View.
-## - say() is for why a tap was refused: it shows at once, ahead of the queue.
+##   card at a time for every pop-up). No line is dropped; the same line twice waits once.
+##   A line that is the one showing only starts its time over. A waiting line keeps its View.
+## - say() is the answer to a tap (why it was refused): it shows at once, ahead of the queue.
 ## - A line with an icon gets it in a disc at its left and a bar that drains
 ##   while it shows: friend news its picture, and a currency line (a Fruit goal)
 ##   its currency's own mark (kit/currency_mark.gd), the same mark the chips
@@ -38,8 +37,8 @@ const BAR := Color("86c2ac")
 const ICON_DISC := Color("d2e4da")
 ## The pair of icon buttons a line with a decline wears (match found, your turn) is the kit's check and cross.
 const SHOW_SEC := 6.0
-## Lines that may wait behind the one showing.
-const QUEUE_MAX := 3
+## A say() line that was up this long is read: a newer one takes its place for good.
+const SEEN_SEC := 1.0
 const FADE_SEC := 0.18
 const FONT_SIZE := 18
 ## A line that asks (match found, your turn) is bigger: its words and its check and cross, still inside WIDTH.
@@ -190,7 +189,7 @@ func post(line: String, icon: Variant = null, action_text: String = "", action: 
 
 ## Why a tap was refused: shown at once, as it is only useful right then.
 func say(line: String) -> void:
-	_post(ToastSpot.URGENT, {"text": line, "icon": null, "action_text": "", "action": Callable(), "ready": Callable(), "decline": Callable(), "decline_text": "", "left": SHOW_SEC, "total": SHOW_SEC})
+	_post(ToastSpot.URGENT, {"urgent": true, "text": line, "icon": null, "action_text": "", "action": Callable(), "ready": Callable(), "decline": Callable(), "decline_text": "", "left": SHOW_SEC, "total": SHOW_SEC})
 
 func _post(rank: int, entry: Dictionary) -> void:
 	if entry.text.is_empty(): return
@@ -203,8 +202,6 @@ func _post(rank: int, entry: Dictionary) -> void:
 		if rank != ToastSpot.URGENT: return
 		ToastSpot.unqueue(ticket)
 	ToastSpot.ask({"card": card, "rank": rank, "entry": entry, "show": _show.bind(entry), "hide": _step_aside, "fit": _fit})
-	var lines := ToastSpot.waiting(card)
-	if lines.size() > QUEUE_MAX: ToastSpot.unqueue(lines[0])
 
 ## The lines waiting for the spot, the next one first.
 func waiting_lines() -> Array[Dictionary]:
@@ -217,9 +214,10 @@ func dismiss() -> void:
 	ToastSpot.forget(card)
 	_close()
 
-## Another card takes the spot; this line keeps the time it has left and comes back.
-func _step_aside(_urgent: bool) -> bool:
-	var again: bool = _showing()
+## Another card takes the spot; this line keeps the time it has left and comes back,
+## unless a newer answer to a tap (`urgent`) takes the place of one already read.
+func _step_aside(urgent: bool) -> bool:
+	var again: bool = _showing() and not (urgent and _current.get("urgent", false) and _current.total - _current.left >= SEEN_SEC)
 	_current = {}
 	_fade = 0
 	visible = false

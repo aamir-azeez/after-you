@@ -3,6 +3,7 @@ extends SceneTree
 const RecordDownloads = preload("res://services/record_downloads.gd")
 const Soundscape = preload("res://services/soundscape.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
+const SoundFalloff = preload("res://services/sound_falloff.gd")
 const Celebration = preload("res://presentation/leaderboard_celebration.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
@@ -356,9 +357,10 @@ func _check_directional() -> void:
 	placed.listen_to(world)
 	await process_frame
 	var size := world.camera.get_viewport().get_visible_rect().size
+	# With no pip to hear from, the ears are the ground at the middle of the view.
 	var expect := func(anchor: String) -> Dictionary:
 		var at := world.camera.unproject_position(world.points[anchor])
-		return Soundscape.placement(at.x / size.x * 2.0 - 1.0, at.y / size.y * 2.0 - 1.0)
+		return Soundscape.placement(at.x / size.x * 2.0 - 1.0, SoundFalloff.distance(Vector3.ZERO, world.points[anchor]), "room")
 	var turn := [["seed_thrown", "a|seed_thrown"], ["seed_caught", "b|seed_caught"], ["lever_pulled", "lever:west|lever:west"], ["island_bloomed", ""]]
 	var heard := {}
 	for probe: Tuned in [placed, plain]:
@@ -383,8 +385,8 @@ func _check_directional() -> void:
 	var centre := AudioMix.bus_for(AudioMix.pan_step(0.0), false)
 	_check(AudioMix.pan_step(0.0) * 2 == int(SoundCues.PLACE.pan_steps) - 1 and AudioMix.pan_of(AudioMix.pan_step(0.0)) == 0.0, "The middle pan step is centred")
 	_check(near[0][3] == left.bus and AudioMix.pan_of(AudioMix.pan_step(-0.4)) < 0.0 and str(left.bus).begins_with(AudioMix.PAN_PREFIX) and str(left.bus) != centre and is_equal_approx(near[0][2], flat[0][2] + float(left.db)), "A cue left of the middle pans left, on screen and clear")
-	_check(near[1][3] == far.bus and str(far.bus) == AudioMix.bus_for(int(SoundCues.PLACE.pan_steps) - 1, true) and is_equal_approx(near[1][2], flat[1][2] + float(SoundCues.PLACE.fade_db)), "A cue far off screen to the right pans right, quieter by the gentle fade and duller")
-	_check(near[2][3] == centre and is_equal_approx(near[2][2], flat[2][2]) and is_equal_approx(float(middle.db), 0.0), "A lever in the middle of the screen is heard in the middle, unfaded")
+	_check(near[1][3] == far.bus and str(far.bus) == AudioMix.bus_for(int(SoundCues.PLACE.pan_steps) - 1, true) and is_equal_approx(near[1][2], flat[1][2] + float(SoundCues.PLACE.ranges.room.db)), "A cue far away to the right pans right, quieter by its range and duller")
+	_check(near[2][3] == centre and is_equal_approx(near[2][2], flat[2][2]) and is_equal_approx(float(middle.db), 0.0), "A lever in the middle of the view is heard in the middle, unfaded")
 	_check(near[3][3] == AudioMix.SFX and flat[0][3] == AudioMix.SFX and is_equal_approx(near[3][2], flat[3][2]), "A cue with no place plays centred on the Sfx bus")
 	_check(near[4][3] == left.bus and is_equal_approx(near[4][2], flat[4][2] + float(left.db)), "A pip's step is heard from where it walks")
 	# Pan follows screen x within its limit, the same spot always the same.
@@ -394,7 +396,7 @@ func _check_directional() -> void:
 	var rising := true
 	for index in range(1, pans.size()): rising = rising and pans[index] >= pans[index - 1]
 	_check(rising and is_equal_approx(pans[0], -limit) and is_equal_approx(pans[-1], limit) and pans.all(func(pan: float) -> bool: return absf(pan) <= limit + 0.0001), "Pan rises with screen x and stops at +-%.1f" % limit)
-	_check(Soundscape.placement(0.3, -0.2) == Soundscape.placement(0.3, -0.2) and is_equal_approx(float(Soundscape.placement(0.3, 0.95).db), lerpf(0.0, float(SoundCues.PLACE.fade_db), (0.95 - float(SoundCues.PLACE.near)) / (float(SoundCues.PLACE.far) - float(SoundCues.PLACE.near)))), "A spot's fade is the same every time, growing from the middle out")
+	_check(Soundscape.placement(0.3, 9.0, "room") == Soundscape.placement(0.3, 9.0, "room"), "A spot is heard the same every time")
 	for step in range(int(SoundCues.PLACE.pan_steps)):
 		for dull: bool in [false, true]:
 			var index := AudioServer.get_bus_index(AudioMix.bus_for(step, dull))
