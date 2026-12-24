@@ -42,18 +42,24 @@ func _run() -> void:
 	print("SPACE TRACE: done")
 	quit(1)
 ## Where each pip gets by jumping, off a head too, with each piece as it stands now.
-func _break(sim: RefCounted, stage: String, index: int) -> void:
+func _break(sim: RefCounted, stage: String, _index: int) -> void:
 	if sim.finished: return
 	var open: Array = sim._routes.keys().filter(func(id: Variant) -> bool: return bool(sim._routes[id]))
+	var floors: Array = sim.stage.get("floors", []) if sim.stage.has("floors") else sim.level.islands.map(func(i: Dictionary) -> String: return str(i.id))
 	for slot: String in ["p0", "p1"]:
-		var at := "%s %s %s from %s" % [stage, open, slot, sim._players[slot].surface_id]
+		var from := str(sim._players[slot].surface_id)
+		if from.is_empty(): continue
+		var at := "%s %s %s from %s" % [stage, open, slot, from]
 		if _tried.has(at): continue
 		_tried[at] = true
-		var found := {}
 		for boost: bool in [false, true]:
-			var got: Dictionary = Reach.reach(sim, slot, 90, 8, Reach.HABITS.slice(0, 3), boost)
-			found["head" if boost else "alone"] = got.surfaces.keys()
-		print("BREAK %s: alone %s | off a head %s" % [at, found.alone, found.head.filter(func(id: String) -> bool: return id not in found.alone)])
+			var could: Array = Reach.closure(sim, [from], boost).keys().filter(func(id: String) -> bool: return not id.begins_with("on:"))
+			var line := "BREAK %s %s: could %s" % [at, "head" if boost else "alone", could]
+			var top := {"the-big-pile": "balcony", "throw-first": "roof", "the-moons-doorstep": "moon"}[stage] as String
+			if top in could and from != top and from != "step":
+				var got: Dictionary = Reach.reach(sim, slot, 120, 8, [[1, 1, 1]], boost)
+				line += " | really %s (%d ms)" % [got.surfaces.keys().filter(func(id: String) -> bool: return not id.begins_with("on:")), got.ms]
+			print(line)
 
 func _say(sim: RefCounted, what: String, problem: String) -> void:
 	var a := Low.actual(sim, "p0")

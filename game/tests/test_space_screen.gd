@@ -62,7 +62,7 @@ func _level(key: String) -> void:
 				game.world._process(1.0 / 30.0)
 			game._update_hud(game.sim.snapshot())
 		_check(game.sim.complete, "Its ROUTE ends %s on the screen" % stage_id)
-		_budget(game, stage_id)
+		await _budget(game, stage_id)
 	game.queue_free()
 	await process_frame
 
@@ -115,6 +115,10 @@ static func _name(spec: Dictionary) -> String:
 	return "%s at [%d, %d]" % [spec.get("kind", ""), int(at[0]), int(at[1])]
 
 func _budget(game: Node, stage_id: String) -> void:
+	# What is drawn is the folded scenery, which takes a few frames after a stage is built.
+	while game.world.scenery_folding():
+		game.world._process(0.0)
+		await process_frame
 	var pieces := 0
 	var triangles := 0
 	var most: Dictionary = {}
