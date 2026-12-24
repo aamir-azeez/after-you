@@ -17,6 +17,7 @@ const RoomStages = preload("res://services/room_stages.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const Frozen = preload("res://services/frozen_simulation.gd")
 const Typed = preload("res://services/typed_values.gd")
+const StageFloors = preload("res://core/stage_floors.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const TurnTries = preload("res://services/turn_tries.gd")
@@ -606,7 +607,7 @@ func save_live_draft(simulation: RefCounted, periodic: bool = false) -> bool:
 		_draft_writer = null
 		_draft_write_generation = -1
 		return _error("storage_write_failed", PlayerCopy.RELAY_ROOM_COORDINATOR_5DADE5ECBD15)
-	if not str(simulation.get("error")).is_empty() or simulation.get("role") != room.active_role or not Typed.same(simulation.get("level"), _level) or not Typed.same(simulation.get("stage"), _simulation.stage_by_id(_level, room.stage_id)) or not Typed.same(simulation.get("_checkpoint"), room.checkpoint) or not Typed.same(simulation.get("_prior"), prior):
+	if not str(simulation.get("error")).is_empty() or simulation.get("role") != room.active_role or not StageFloors.plays(simulation, _level, _simulation.stage_by_id(_level, room.stage_id)) or not Typed.same(simulation.get("_checkpoint"), room.checkpoint) or not Typed.same(simulation.get("_prior"), prior):
 		return _error("changed_rehearsal", PlayerCopy.RELAY_ROOM_COORDINATOR_B17841629D7A)
 	var recording: Dictionary = simulation.export_recording()
 	if not _bounded(recording) or not _simulation.recording_error(_level, recording, room.checkpoint).is_empty() or recording.get("role") != room.active_role or recording.get("source_recording_hash") != prior.get("recording_hash", ""):
@@ -628,7 +629,7 @@ static func _capture_draft(job: Dictionary) -> Dictionary:
 	var level: Dictionary = job.level
 	var room: Dictionary = job.room
 	var prior: Dictionary = job.prior
-	if not Typed.same(simulation.get("level"), level) or not Typed.same(simulation.get("stage"), family.stage_by_id(level, room.stage_id)) or not Typed.same(simulation.get("_checkpoint"), room.checkpoint) or not Typed.same(simulation.get("_prior"), prior):
+	if not StageFloors.plays(simulation, level, family.stage_by_id(level, room.stage_id)) or not Typed.same(simulation.get("_checkpoint"), room.checkpoint) or not Typed.same(simulation.get("_prior"), prior):
 		return {"ok": false, "code": "changed_rehearsal", "message": PlayerCopy.RELAY_ROOM_COORDINATOR_B17841629D7A}
 	var recording: Dictionary = simulation.export_recording()
 	if not _bounded(recording) or not family.recording_error(level, recording, room.checkpoint).is_empty() or recording.get("role") != room.active_role or recording.get("source_recording_hash") != prior.get("recording_hash", ""):
