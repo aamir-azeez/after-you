@@ -642,15 +642,23 @@ func _open_room(room: Dictionary, source: Control = null) -> void:
 	if room_id.is_empty(): return
 	# Watch replay on a finished room opens the Together page at once; it handles
 	# a save still in progress itself. A room in play waits for its flow.
-	var waits_for: Callable = Callable() if room.get("status") == "completed" else host._room_session_idle
+	var waits_for: Callable = Callable() if _opens_replay(room) else host._room_session_idle
 	await _tap(source, PlayerCopy.HUB_OPENING_ROOM, waits_for, PlayerCopy.MAIN_8184DEB41266, _open_room_now.bind(room), room_id)
+
+## A finished room opens its replay, unless this phone's closing turn was never
+## confirmed: only the room itself can do that, and nothing else opens until it has.
+func _opens_replay(room: Dictionary) -> bool:
+	if room.get("status") != "completed": return false
+	var session: RefCounted = host.relay_session
+	return session == null or not session.has_method("holds_unsent_turn") or not session.holds_unsent_turn(str(room.get("room_id", "")))
 
 func _open_room_now(room: Dictionary) -> void:
 	var version := int(room.get("api_version",0))
 	var room_id := str(room.get("room_id",""))
 	var client: RefCounted = inbox
+	var replay := _opens_replay(room)
 	_leave(true)
-	if room.get("status") == "completed":
+	if replay:
 		# Completed rooms open their exact shared replay, which also counts as
 		# seeing the room's latest activity.
 		if client != null: client.confirm_room_rendered(version,room_id)
