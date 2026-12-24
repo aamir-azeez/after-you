@@ -667,7 +667,9 @@ func _build_props(specs: Dictionary) -> void:
 		if bool(spec.get("standing", false)): continue
 		if str(spec.shape) == "placed":
 			var node := _standing(spec)
-			if node == null: continue
+			if node == null:
+				push_error("EndingPlayer: the level has no %s to move" % str(spec))
+				continue
 			_note_rest(node)
 			_placed[id] = node
 			continue
@@ -805,11 +807,14 @@ func _float(node: Node3D, spec: Dictionary, age: float) -> void:
 	node.rotation.x = sin(age * rate * 0.8 + 1.3) * tilt
 	node.rotation.z = sin(age * rate * 0.6) * tilt
 
-## What a "placed" prop names in the level, null when it is not there.
 func _standing(spec: Dictionary) -> Node3D:
-	if spec.has("node"): return _world.find_child(str(spec.node), true, false) as Node3D
-	if spec.has("talker"): return (_world.get("talkers") as Dictionary).get(str(spec.talker)) if _world.get("talkers") is Dictionary else null
-	return _world.call("item_node", str(spec.item)) if _world.has_method("item_node") else null
+	return standing(_world, spec)
+
+## What a "placed" prop names in the level, null when it is not there. tests/test_film_props.gd asks it for every film.
+static func standing(world: Node3D, spec: Dictionary) -> Node3D:
+	if spec.has("node"): return world.find_child(str(spec.node), true, false) as Node3D
+	if spec.has("talker"): return (world.get("talkers") as Dictionary).get(str(spec.talker)) if world.get("talkers") is Dictionary else null
+	return world.call("item_node", str(spec.item)) if world.has_method("item_node") else null
 
 ## Moves it from where it stands: the way in the world's metres, turns and stretch about its own origin.
 func _move_placed(id: String, prop: Dictionary) -> void:
