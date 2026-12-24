@@ -63,20 +63,25 @@ func _level(key: String) -> void:
 				game.world._process(1.0 / 30.0)
 			game._update_hud(game.sim.snapshot())
 		_check(game.sim.complete, "Its ROUTE ends %s on the screen" % stage_id)
-		# The scenery folds over real frames, which the ROUTE above played through in none.
-		while game.world.scenery_folding():
-			game.world._process(0.0)
-			await process_frame
+		await _folded(game)
 		_budget(game, stage_id)
 	game.queue_free()
 	await process_frame
 
 ## A ready card, Begin and Retry show the stage on screen again: what drifts round it is there once.
 func _once(game: Node, level: Dictionary) -> void:
+	await _folded(game)
 	var nodes: int = game.world.terrain.find_children("*", "", true, false).size()
 	await _show_stage(game, level, str(level.stages[0].id))
+	await _folded(game)
 	var after: int = game.world.terrain.find_children("*", "", true, false).size()
 	_check(after == nodes, "Showing the stage again builds nothing twice (%d nodes, then %d)" % [nodes, after])
+
+## The scenery folds over real frames, which a test plays through in none: what is counted is what a player's screen draws.
+func _folded(game: Node) -> void:
+	while game.world.scenery_folding():
+		game.world._process(0.0)
+		await process_frame
 
 func _show_stage(game: Node, level: Dictionary, stage_id: String) -> void:
 	for stage: Dictionary in level.stages:
