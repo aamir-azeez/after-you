@@ -53,6 +53,14 @@ static func attach(downloads: Node, host_toast: Toast, full_journey: Callable, s
 	LevelMusic.attach(downloads, Callable(notice, "_full_journey"), source)
 	return notice
 
+## The Main whose `host_toast` this is leaves, and the notice carries on under the root: it
+## lets go of what Main lent it. A lambda can't be asked whether its freed owner is still there.
+func main_left(host_toast: Toast) -> void:
+	if toast != host_toast: return
+	toast = null
+	access = Callable()
+	reduced = Callable()
+
 ## A screen with a level on it began or ended a turn (its `running`).
 static func playing(screen: Node) -> void:
 	if is_instance_valid(current): current._playing(screen)
