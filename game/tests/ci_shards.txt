@@ -128,6 +128,7 @@ face_recipes 2
 fall_effect 2
 featured_shelf 3
 film_parts 3
+film_props 1
 final_scene 3
 finished_last_room 1
 first_opening 1
