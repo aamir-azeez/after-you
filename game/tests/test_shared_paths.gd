@@ -487,6 +487,7 @@ const PIECE_BUILDERS := {
 	"res://presentation/keepsakes/rolling_rail.gd": "builds nothing: paints its coaster car the pulley's red",
 	"res://presentation/keepsakes/home_bridges.gd": "lays Home's bridges as the shared rope deck and taut bridge pieces (one rule for the level's gap and every keepsake isle)",
 	"res://presentation/kit/new_pieces.gd": "builds the new pieces' decks, moving platforms, rope ladders and swings (rules 20) in the styles they resolve to, for cooperative_world",
+	"res://presentation/kit/drowning.gd": "builds nothing: reads how high a crossing's hand ropes stand (RAIL_HEIGHT), so a pip bonked off goes over them",
 	"res://presentation/kit/prop_rules.gd": "builds nothing: reads how wide each pad and goal style is drawn (drawn_radius), so the level checker keeps pieces apart as drawn",
 	"res://presentation/kit/goal_needs.gd": "builds the small copy of a lever, selector or pad on a goal's need sign, by the kit and style the world resolves for that piece",
 	"res://presentation/tide_world.gd": "lays its stepping stone crossings through the deck kit (kit/pieces/deck.gd), in the hop look the dressing names, so a level's rows are drawn by one rule",
