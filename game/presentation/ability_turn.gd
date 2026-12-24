@@ -11,6 +11,8 @@ const AbilityEquip = preload("res://services/ability_equip.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const AbilityRules = preload("res://core/physical/abilities.gd")
 const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
+const AbilityBack = preload("res://presentation/pip_wear/ability_back.gd")
+const YOYO_OUT := 1.0
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const PollenRise = preload("res://presentation/kit/pollen_rise.gd")
 const FishPay = preload("res://services/fish_pay.gd")
@@ -35,6 +37,8 @@ var _throw_winds: Dictionary = {}
 var _recorded_dozes: Dictionary = {}
 ## The Squirter's water in the air and the Fishing rod's float, "shot:<slot>" or "cast:<slot>" to its node (_place_ability_props).
 var _ability_props: Dictionary = {}
+## Slot to the seconds its yo-yo is still out after bringing something back.
+var _yoyo_out: Dictionary = {}
 ## Why this room plays without the level's ability (held_out), as this screen last said it.
 var _held_out_said := ""
 ## What this game's catches sold before this turn (_fish_game), worked out once a turn; {} until then.
@@ -248,6 +252,7 @@ func ability_effects(state: Dictionary, before: Dictionary) -> void:
 			var slot := tag.get_slice(":", 1)
 			if actors.has(slot) and is_instance_valid(actors[slot]):
 				var pip := actors[slot] as Node3D
+				if tag.begins_with("yoyoed:"): _yoyo_out[slot] = YOYO_OUT
 				_ability_bursts.append(AbilityFx.start(AbilityFx.POP, pip.get_parent(), pip.position, 0.5, reduced))
 
 	if host.sim.has_method("wears_abilities") and host.sim.wears_abilities() and host.world.has_method("item_node"):
@@ -277,6 +282,7 @@ func _place_ability_props(state: Dictionary, actors: Dictionary) -> void:
 ## A turn starts, or starts again: nothing in the air, and its game's catches are read again.
 func reset_turn() -> void:
 	clear_props()
+	_yoyo_out = {}
 	_fish = {}
 
 ## Lets go of the props not in `kept`.
@@ -352,6 +358,37 @@ func advance_ability_bursts(delta: float) -> void:
 	for index in range(_ability_bursts.size() - 1, -1, -1):
 		if not _ability_bursts[index].advance(delta): _ability_bursts.remove_at(index)
 	_advance_throw_rings(delta)
+	_show_tools(delta)
+
+## The Throw's wind-ups showing now, with the live pip's own aim.
+func _shown_winds() -> Dictionary:
+	if not host.running: return {}
+	var winds := _throw_winds.duplicate()
+	# The controls are built a frame after the scene (_controls_due), so the first frames have none.
+	if host.mode == "play" and is_instance_valid(host.controls) and host.controls.throw_aim.aiming(): winds[str(host.sim.get("active_slot"))] = host.controls.throw_aim.wind()
+	return winds
+
+## Which pips have their back item in use this frame, and each tool put there (pip_wear/ability_back.gd use): while a
+## throw or squirt is wound up, while its water or line is out, and for a moment after a yo-yo brought something back.
+func _show_tools(delta: float) -> void:
+	var actors: Variant = host.world.get("actors") if is_instance_valid(host.world) else null
+	if not actors is Dictionary or actors.is_empty(): return
+	var using: Dictionary = {}
+	var winds := _shown_winds()
+	for slot: String in actors:
+		var pip := actors[slot] as Node3D
+		if pip == null or not is_instance_valid(pip) or not pip.is_inside_tree(): continue
+		if _yoyo_out.has(slot):
+			_yoyo_out[slot] = float(_yoyo_out[slot]) - delta
+			if float(_yoyo_out[slot]) > 0.0: using[slot] = Vector3.ZERO
+			else: _yoyo_out.erase(slot)
+		if winds.has(slot):
+			var degrees := deg_to_rad(float(winds[slot].get("dir", 0)))
+			using[slot] = pip.global_basis.inverse() * ((host.world as Node3D).global_basis * Vector3(cos(degrees), 0.0, sin(degrees)))
+		for kind: String in ["shot", "cast"]:
+			var prop: Variant = _ability_props.get(kind + ":" + slot)
+			if is_instance_valid(prop): using[slot] = pip.global_basis.inverse() * ((prop as Node3D).global_position - pip.global_position)
+		AbilityBack.use(pip, using.has(slot), using.get(slot, Vector3.ZERO))
 
 ## The Throw's wind-up the tick `state` reached, by slot (Abilities.wind_at): a pip playing
 ## a recording (a friend's turn watched, a replay) from its recorded frames, and the friend's
@@ -394,12 +431,8 @@ func note_sleep(state: Dictionary) -> void:
 				if is_instance_valid(host.soundscape) and not host.memory_wait.skipping: host.soundscape.play_fixed_cue("spirit_woke")
 
 func _advance_throw_rings(delta: float) -> void:
-	# The controls are built a frame after the scene (_controls_due), so the first frames have none.
-	var aiming: bool = is_instance_valid(host.controls) and host.controls.throw_aim.aiming()
-	if _throw_rings.is_empty() and _throw_winds.is_empty() and not aiming: return
-	var winds := _throw_winds.duplicate()
-	if host.running and host.mode == "play" and aiming: winds[str(host.sim.get("active_slot"))] = host.controls.throw_aim.wind()
-	if not host.running: winds = {}
+	var winds := _shown_winds()
+	if _throw_rings.is_empty() and winds.is_empty(): return
 	var actors: Variant = host.world.get("actors") if is_instance_valid(host.world) else null
 	if not actors is Dictionary: return
 	var reduced := bool(host.settings.get("reduced_motion", false))
