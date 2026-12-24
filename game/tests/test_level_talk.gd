@@ -23,6 +23,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	_cues()
 	_runs()
+	_script()
 	for key: String in Index.keys():
 		if Index.data(key).talk.is_empty(): continue
 		_words(key)
@@ -132,22 +133,52 @@ func _runs() -> void:
 	run.skip()
 	_check(not run.due("s") and over.size() == 2 and not run.running, "Skipped is seen")
 
+## What a cue says about one line or answer stays there, a scene may be a part of a longer talk, and one with no words may point.
+func _script() -> void:
+	var elder := {"speaker": "elder", "place": "panel", "text": ["One", "Two"]}
+	var made: Array = TalkCues.of({"scenes": [{"trigger": "hello", "lines": [elder, elder, {"choice": "orange", "options": [{"text": "Stay"}, {"text": "Go"}]}]},
+		{"trigger": "then", "lines": [elder]}, {"trigger": "stood", "lines": []}, {"trigger": "nothing", "lines": []}],
+		"cues": {"hello": {"on": "open", "talk": "open", "hook": "ask", "hook_at": 1, "needs_answer": true, "leaves": "Go"}, "then": {"on": "open", "talk": "open"},
+		"stood": {"on": "still", "after": 0.0, "while": "pad:plate", "points": "finish"}}})
+	_same(made.map(func(line: Dictionary) -> bool: return line.has("hook") and line.has("needs_answer")), [false, true, false, false], "One line asks")
+	_same(made[1].replies.map(func(reply: Dictionary) -> String: return str(reply.get("does", ""))), ["", "leave"], "One answer leaves")
+	var cues := TalkCues.new()
+	cues.setup(made)
+	_same([cues.held("open"), cues.talk("open").size()], [["open"], 3], "Two scenes are one talk")
+	var pointed: Array = []
+	cues.line_due.connect(func(line: Dictionary) -> void: pointed.append(line.points))
+	cues.turn_began(_state())
+	cues.step(_state())
+	_same(pointed, [], "It waits for the pad")
+	cues.story_only = true
+	cues.step(_state({"hold_pads": {"plate": true}}))
+	_same(pointed, [], "A friend's turn being watched gets no hint")
+	cues.story_only = false
+	cues.step(_state({"hold_pads": {"plate": true}}))
+	_same(pointed, ["finish"], "A pad held points")
+
 func _words(key: String) -> void:
-	var lines: Array = TalkCues.read(Index.data(key).talk)
+	var lines: Array = TalkCues.pages(TalkCues.read(Index.data(key).talk))
 	var stages: Array = Registry.definition(key).stages.map(func(stage: Dictionary) -> String: return str(stage.id))
 	var ids: Array = lines.map(func(line: Dictionary) -> String: return str(line.id))
 	_check(not lines.is_empty() and ids.all(func(id: String) -> bool: return ids.count(id) == 1), "%s has a talk file, every id once" % key)
 	for line: Dictionary in lines:
 		_check(not line.has("stage") or line.stage in stages, "%s: %s names a stage of the level" % [key, line.id])
 		_check(not line.has("hook") or LevelTalk.HOOKS.has(line.hook), "%s: %s asks for a known hook" % [key, line.id])
-		_line_words(key, line, str(line.on) in ["open", "done"])
+		_line_words(key, line, TalkCues.full(line))
 
 func _line_words(key: String, line: Dictionary, full: bool) -> void:
+	if line.get("variants") is Dictionary:
+		var each := line.duplicate()
+		each.erase("variants")
+		for words: Variant in line.variants.values(): _line_words(key, each.merged({"text": "".join(words) if words is Array else words}, true), full)
+		return
 	var text := str(line.get("text", ""))
 	if line.has("points"): _check(line.points in ["stick", "action", "finish"], "%s: a line points at a play control: %s" % [key, line])
 	if line.has("points") and text.is_empty(): return
 	if line.has("picture"):
-		_check(full and str(line.picture.kind) == "film" and load("res://content/endings/%s.gd" % line.picture.look).DATA.film, "%s: a full talk shows a film there is: %s" % [key, line])
+		# One nobody draws is passed over.
+		if not line.picture.kind.is_empty(): _check(full and str(line.picture.kind) == "film" and load("res://content/endings/%s.gd" % line.picture.look).DATA.film, "%s: a full talk shows a film there is: %s" % [key, line])
 		return
 	_check(not text.is_empty() and not str(line.get("speaker", "")).is_empty(), "%s: every line has words and a speaker: %s" % [key, line])
 	_check(not text.contains("{") or text.count("{") == text.count("{name}") and not str(line.get("text_without_name", "")).is_empty(), "%s: a line with a name can be said without one: %s" % [key, text])
@@ -163,6 +194,7 @@ func _open(key: String, name: String) -> Node:
 	screen.journey = Journey.new(directory.path_join(name + ".json"), null, key)
 	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
 	screen.level_talk.run.seen.path = directory.path_join(name + "-seen.json")
+	screen.level_talk.notes.path = directory.path_join(name + "-notes.json")
 	root.add_child(screen)
 	screen.set_physics_process(false)
 	screen.set_process(false)
@@ -181,7 +213,12 @@ func _tap(screen: Node) -> void:
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.pressed = true
-	screen.level_talk._layer_input(press)
+	screen.level_talk.view._gui_input(press)
+
+## A line: one tap shows all of it, the next goes on.
+func _read(screen: Node) -> void:
+	_tap(screen)
+	_tap(screen)
 
 ## A film in a talk: Elder's story goes on while blue licks the school bell, and nobody's tongue shows outside that.
 func _watch_film(screen: Node) -> void:
@@ -203,17 +240,21 @@ func _watch_film(screen: Node) -> void:
 	_check(not blue._tongue.visible and blue.position.is_equal_approx(home), "And stands where it stood, tongue away")
 	_check(screen.mode == LevelTalk.MODE and screen.level_talk.talking() and "licked the bell" in str(screen.level_talk.run.line().text), "Elder asks about it next (%s)" % screen.level_talk.run.line())
 
-## Taps a full talk through, taking the first reply of every question.
+## Taps a full talk through, taking the first reply of every question, with the talk's and the camera's clocks by hand.
 func _talk_through(screen: Node) -> int:
+	var talk: RefCounted = screen.level_talk
 	var taps := 0
-	while screen.level_talk.talking() and taps < 200:
-		taps += 1
+	for _step in 4000:
+		if not talk.talking(): break
 		if screen.ending_flow.playing():
 			await _watch_film(screen)
 			continue
-		var row: Variant = screen.level_talk._replies
-		if is_instance_valid(row): (row.get_child(0) as Button).pressed.emit()
-		else: _tap(screen)
+		if talk.run.running:
+			taps += 1
+			if talk.view._out and not talk.run.replies().is_empty(): ((talk.view.moment if talk.view.moment.shown() else talk.view.panel).answers.buttons()[0] as Button).pressed.emit()
+			else: _tap(screen)
+		if talk.view != null: talk.view._process(0.1)
+		if is_instance_valid(talk.shot) and talk.shot.is_processing(): talk.shot._process(0.1)
 	return taps
 
 func _played(key: String) -> void:
@@ -236,6 +277,7 @@ func _played(key: String) -> void:
 				if screen.mode != "play": break
 				var before: int = Journey.tick_of(screen.sim)
 				screen.advance_input(frame)
+				screen.level_talk.bubbles.advance(1.0 / 30.0)
 				if Journey.tick_of(screen.sim) != before + 1 and screen.mode == "play": _check(false, "%s: a tick was held back while someone spoke" % key)
 			if screen.mode == "play": screen._finish()
 			for _frame in range(900):
@@ -247,14 +289,15 @@ func _played(key: String) -> void:
 				if screen.mode != "review": break
 				await process_frame
 	print(key, " said ", said, " mode ", screen.mode)
-	for bubble: Node in screen.hud.find_children("ChatBubble*", "Control", true, false):
+	for bubble: Node in screen.hud.find_children("TalkBubble*", "Control", true, false):
 		_check((bubble as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE, "%s: a bubble takes no touch" % key)
 	_check(screen.journey.chapter_complete(), "%s: played to its end" % key)
 	# The level's ending plays first, whole, with its own line in it.
 	for _frame in range(3000):
 		if not screen.ending_flow.playing(): break
 		screen.ending_flow._player.advance(1.0 / 30.0)
-	for line: Dictionary in screen.level_talk.cues.talk("scene:dong"): _check(line.id in said, "%s: the ending says %s" % [key, line.id])
+	for line: Dictionary in screen.level_talk.cues.talk("scene:dong"):
+		if line.has("speaker"): _check(line.id in said, "%s: the ending says %s" % [key, line.id])
 	_licks = 0
 	await _talk_through(screen)
 	_check(_licks == 1, "%s: its film is in the closing talk, once" % key)
@@ -265,18 +308,19 @@ func _played(key: String) -> void:
 func _skipped(key: String) -> void:
 	var screen: Node = await _open(key, "skipped")
 	var first := str(screen.level_talk.run.line().get("id", ""))
-	_tap(screen)
+	_read(screen)
 	await _close(screen)
 	screen = await _open(key, "skipped")
 	_same([screen.level_talk.talking(), screen.level_talk.run.line().get("id", "")], [true, first], key + ": left in the middle, the talk plays from the top")
-	_tap(screen)
+	_read(screen)
 	var held := str(screen.level_talk.run.line().get("id", ""))
 	screen._pause()
 	_check(screen.mode == "paused" and screen.overlay.visible, key + ": a talk can be paused")
-	_tap(screen)
+	_read(screen)
 	screen.level_talk.resume()
 	_same([screen.mode, screen.level_talk.run.line().get("id", "")], [LevelTalk.MODE, held], key + ": Resume goes on from the same line")
-	(screen.level_talk._layer.get_node("TalkSkip") as Button).pressed.emit()
+	(screen.level_talk.view.get_node("TalkSkip") as Button).pressed.emit()
+	await _talk_through(screen)
 	_same(screen.mode, "play", key + ": Skip goes straight to play")
 	await _close(screen)
 	screen = await _open(key, "skipped")

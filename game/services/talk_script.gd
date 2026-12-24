@@ -11,7 +11,9 @@ extends RefCounted
 ## One scene is one talk; its trigger is its id. "cues" adds to a trigger what the script leaves open: {"on": "spot", "at":
 ## [x, z] cm, "near": cm, "surface": floor, "stage"} for a place, "fixed": true when "orange" and "blue" are the pips of
 ## those colours (else they are the player and their friend), "view": "level" to keep the level's own camera, "walk":
-## {speaker: [x, z] cm}. "cast" stands characters in the level, in the shape of a dressing's "talkers". "sounds" {word: speech sounds} is services/talk_voice.gd's.
+## {speaker: [x, z] cm}, "talk": the talk a scene is part of when several play as one (one Skip, one time heard), "points": a play
+## control shown with it, or with no words at all (presentation/chapter_controls.gd point_at), "leaves": the answer that leaves the
+## level, and "hook" with "needs_answer" for the scene's line "hook_at" (the first). "cast" stands characters in the level, in the shape of a dressing's "talkers". "sounds" {word: speech sounds} is services/talk_voice.gd's.
 ## lines() turns that into the cue lines services/talk_cues.gd and services/talk_run.gd work with, and spoken() picks
 ## the words a talk is said with, as it starts. Pure data: nothing here draws, saves or asks the game.
 const Personality = preload("res://services/personality.gd")
@@ -50,9 +52,11 @@ static func lines(level: Dictionary) -> Array:
 		var trigger := str(scene.get("trigger", ""))
 		var when := cue(trigger)
 		when.merge(level.get("cues", {}).get(trigger, {}), true)
-		when.talk = trigger
+		when.talk = str(when.get("talk", trigger))
 		var said := _lines(scene.get("lines", []), trigger, "panel")
+		if said.is_empty() and when.has("points"): said = [{"id": trigger, "place": "bubble", "text": ""}]
 		if trigger.is_empty() or said.is_empty(): continue
+		_one_line_cues(when, said)
 		if str(when.on) in HELD or _holds(said):
 			when.full = true
 			for line: Dictionary in said: result.append(line.merged(when))
@@ -61,6 +65,15 @@ static func lines(level: Dictionary) -> Array:
 			first.then = said.slice(1)
 			result.append(first)
 	return result
+
+## What a cue says about one line or one answer goes there, and not on the rest of the scene.
+static func _one_line_cues(when: Dictionary, said: Array) -> void:
+	for key: String in ["hook", "needs_answer"]:
+		if when.has(key): said[int(when.get("hook_at", 0))][key] = when[key]
+	for line: Dictionary in said:
+		for reply: Dictionary in line.get("replies", []):
+			if when.has("leaves") and reply.text == when.leaves: reply.does = "leave"
+	for key: String in ["hook", "needs_answer", "hook_at", "leaves"]: when.erase(key)
 
 static func _holds(said: Array) -> bool:
 	return said.any(func(line: Dictionary) -> bool: return line.has("replies") or line.has("picture") or str(line.place) != "bubble")

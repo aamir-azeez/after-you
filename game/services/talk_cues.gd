@@ -5,8 +5,8 @@ extends RefCounted
 ##   {name}) and "replies" (services/talk_run.gd);
 ##   "on": what sets it off, "stage": only in that stage, "turn": only on that turn of the stage, "after": seconds (for
 ##   "still"), "before": an event that makes a "still" line pointless once it has happened, "while": "at_goal" (the live
-##   pip stands at the lit goal), a true flag of the snapshot or an action on offer ("action:take"), "hook": what to ask the game for before the line
-##   (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
+##   pip stands at the lit goal), a true flag of the snapshot, a pad held ("pad:<id>") or an action on offer ("action:take"),
+##   "hook": what to ask the game for before the line (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
 ##   "then": the lines that answer a bubble at once, each a line like any other without an "on".
 ## "text" may be a list of pages: one tap each in a full talk, one bubble after another in play ("text_without_name" has as
 ## many). read() turns every page into a line of its own, so nothing after it knows about pages.
@@ -186,6 +186,7 @@ func _reached(index: int, spot: Vector2i, floor: String) -> void:
 
 func _holds(what: String, state: Dictionary) -> bool:
 	if what == "at_goal": return at_goal.is_valid() and bool(at_goal.call())
+	if what.begins_with("pad:"): return bool(_pads.get(what.trim_prefix("pad:"), false))
 	return "action:" + _offered == what if what.begins_with("action:") else bool(state.get(what, false))
 
 func _happened(event: String) -> void:
@@ -196,7 +197,7 @@ func _happened(event: String) -> void:
 func _try(index: int, state: Dictionary = {}) -> void:
 	if _said.has(index): return
 	var cue: Dictionary = _cues[index]
-	if story_only and not cue.has("talk"): return
+	if story_only and (not cue.has("talk") or str(cue.on) == "still"): return
 	if cue.has("stage") and str(cue.stage) != _stage: return
 	if cue.has("turn") and int(cue.turn) != _turn: return
 	if cue.has("before") and _seen.has(str(cue.before)): return

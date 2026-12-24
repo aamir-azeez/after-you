@@ -29,8 +29,8 @@ const Cast = preload("res://presentation/talk/talk_cast.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const DisplayNames = preload("res://services/display_names.gd")
-## Off until the story's words are final: no level talks, whatever files it has.
-const ON := false
+## A level talks as soon as it has a talk file. False: no level does, whatever files it has.
+const ON := true
 ## The screen's mode while a talk holds the level.
 const MODE := "talk"
 const HOOKS := {"ask_for_name": &"ask_for_name", "give_hint_items": &"give_hint_items"}
@@ -351,6 +351,8 @@ func _left(ids: Array[String]) -> Array[String]:
 # --- Lines in play ---------------------------------------------------------
 
 func _due(line: Dictionary) -> void:
+	if line.has("points") and _watched.is_empty(): host.controls.point_at(str(line.points))
+	if not line.has("speaker"): return
 	var talk := str(line.get("talk", ""))
 	if not talk.is_empty():
 		# A retried turn meets it again: it stays in the turn's note and is not said twice.
@@ -395,10 +397,12 @@ func _in_the_way() -> Array:
 func _bubbles_over(talk: String) -> void:
 	if not talk.is_empty() and run.due(_id(talk)): run.seen.mark(_id(talk))
 
-## A moment of the ending: its line ("on": "scene:<id>"), said at once over the scene. The scene's own times space them.
+## A moment of the ending: its lines (the talk "scene:<id>"), said at once over the scene. The scene's own times space them, and
+## its own Skip is the only one.
 func scene_line(id: String) -> void:
 	_cast()
-	for line: Dictionary in cues.talk("scene:" + id): _say(line)
+	for line: Dictionary in cues.talk("scene:" + id):
+		if line.has("speaker"): _say(line.merged({"talk": ""}, true))
 
 ## In play the bubbles hang on the HUD like a chat line. A scene hides the HUD and draws on the overlay.
 func _play_layer() -> Control:
