@@ -218,7 +218,11 @@ func build(lantern_spots: Dictionary) -> void:
 					wheel_ids.append(str(control.id))
 			var shores: Array[Vector2] = []
 			for stop: Dictionary in stops: shores.append(_shore(stop))
-			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain, wheels, shores)
+			# With no water to stand posts in, its line runs to the cranks that work it, which shows their link.
+			var drive: Dictionary = {} if _world.has_method("ride_water_under") else _drive(platform)
+			for id: String in drive.get("ids", []):
+				for stop: String in entry.stops: _shown.append([id, stop])
+			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain, wheels, shores, drive.get("cranks", []))
 			# A wheel the raft's own rope winds onto is that rope's link to every stop (shown_links).
 			for index: int in entry.piece.wound:
 				for stop: String in entry.stops: _shown.append([wheel_ids[index], stop])

@@ -319,7 +319,8 @@ func _plain(rect: Rect2, parent: Node3D) -> void:
 func _rope_tower(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	var width := rect.size.x
 	var depth := rect.size.y
-	var center := Vector3(rect.get_center().x, _bottom, rect.get_center().y)
+	# The tower's own heights are the parent's (`top_y`, `_bottom`), so its middle is at 0.
+	var center := Vector3(rect.get_center().x, 0, rect.get_center().y)
 	# The cage: a plank deck on edge beams, low rails on its two closed sides,
 	# corner posts, and four ropes up to the hook block.
 	Parts.box(Vector3(width, 0.12, depth), Parts.TIMBER_DARK, Vector3(0, -0.07, 0), root)
@@ -344,13 +345,13 @@ func _rope_tower(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	var post_x := width / 2.0 - 0.10
 	for side in [-1, 1]:
 		for edge in [-1, 1]:
-			var foot := center + Vector3(edge * post_x, -1.2, side * post_z)
+			var foot := center + Vector3(edge * post_x, _bottom - 1.2, side * post_z)
 			_bar(foot, Vector3(foot.x, top_y + 0.06, foot.z), 0.05, Parts.TIMBER, parent)
 		# Top beams are thicker than the posts and sit at different heights
 		# from the end beams, so no two faces lie together (they would flicker).
 		_bar(center + Vector3(-post_x, top_y, side * post_z), center + Vector3(post_x, top_y, side * post_z), BEAM, Parts.TIMBER_DARK, parent)
 		# A cross brace on each closed side, low enough to stay under the upper floor's edge.
-		_bar(center + Vector3(-post_x, _bottom - center.y - 1.0, side * post_z), center + Vector3(post_x, _bottom - center.y - 0.15, side * post_z), 0.03, Parts.TIMBER_DARK, parent)
+		_bar(center + Vector3(-post_x, _bottom - 1.0, side * post_z), center + Vector3(post_x, _bottom - 0.15, side * post_z), 0.03, Parts.TIMBER_DARK, parent)
 	for edge in [-1, 1]:
 		_bar(center + Vector3(edge * post_x, top_y - 0.10, -post_z), center + Vector3(edge * post_x, top_y - 0.10, post_z), BEAM, Parts.TIMBER_DARK, parent)
 	# A small ridge roof high over the head beam, short enough that the wheel
@@ -375,7 +376,7 @@ func _rope_tower(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	var cranks: Array = options.get("cranks", [])
 	var corners: Dictionary = {}
 	var drives: Array = []
-	if options.has("drive") or cranks.is_empty(): drives.append(options.get("drive", center + Vector3(-width, 0, -depth)))
+	if options.has("drive") or cranks.is_empty(): drives.append(options.get("drive", center + Vector3(-width, _bottom, -depth)))
 	drives.append_array(options.get("also", []))
 	for drive: Vector3 in drives:
 		var corner := _corner(-post_x if drive.x < center.x else post_x, center, top_y, wheel_y, post_z, corners, parent)

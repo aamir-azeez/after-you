@@ -77,8 +77,8 @@ static func source() -> Dictionary:
 			{"id": MOON, "floors": ["roof", "jetty", "moon", "step"],
 				"throws": [{"id": "moon-throw", "mark": {"position_cm": [2920, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 86, "catch_cm": 90}],
 				"blocks": [
-				{"block": "pad", "id": "jetty-crank", "at": [2950, -400], "surface": "jetty", "owner": "p0", "height": JETTY, "style": "crank"},
-				{"block": "pad", "id": "moon-crank", "at": [3760, -390], "surface": "moon", "owner": "p1", "height": MOON_TOP, "style": "crank"},
+				{"block": "pad", "id": "jetty-crank", "at": [2950, -340], "surface": "jetty", "owner": "p0", "height": JETTY, "style": "crank"},
+				{"block": "pad", "id": "moon-crank", "at": [3760, -340], "surface": "moon", "owner": "p1", "height": MOON_TOP, "style": "crank"},
 				{"block": "platform", "id": "boat", "stops": {"boat-home": {"not": {"any": [{"pad_id": "jetty-crank"}, {"pad_id": "moon-crank"}]}}, "boat-out": {"any": [{"pad_id": "jetty-crank"}, {"pad_id": "moon-crank"}]}}},
 				{"block": "ring_bell", "id": "doorstep", "at": [4090, -600], "surface": "step", "owner": "p1", "height": STEP, "radius": 60, "plate": true, "when": {"item_id": "lantern", "spot_id": "doorstep-stand"}}]}]}
 
@@ -112,8 +112,8 @@ const ROUTE := {
 	# Turn 1 holds the crank for an empty boat, then waits in it. Turn 2 throws the lantern over, rides, jumps after it and
 	# catches it, then winds the boat out. Turn 3 is pulled over by that.
 	"the-moons-doorstep": {"turns": [
-		[["walk", [2370, -340]], ["walk", [2500, -340]], ["walk", [2750, -300]], ["walk", [2860, -400]], ["wait", 75], ["walk", [2950, -400]], ["wait", 70], ["walk", [2970, -270]], ["wait", 45], ["walk", [3130, -260]], ["wait", 10]],
-		[["walk", [2458, -155]], ["tap"], ["walk", [2480, -80]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [2920, -120]], ["tap"], ["walk", [2980, -260]], ["walk", [3180, -260]], ["wait", 34], ["walk", [3415, -260]], ["wait", 6], ["jump", [3720, -255], "moon"], ["walk", [3810, -250]], ["wait", 22], ["walk", [3962, -375]], ["tap"], ["walk", [3760, -390]], ["wait", 70], ["walk", [3890, -300]], ["walk", [4130, -390]], ["jump", [4120, -580], "step"], ["walk", [4120, -600]]],
+		[["walk", [2370, -340]], ["walk", [2500, -340]], ["walk", [2750, -300]], ["walk", [2860, -340]], ["wait", 75], ["walk", [2950, -340]], ["wait", 70], ["walk", [2970, -270]], ["wait", 45], ["walk", [3130, -260]], ["wait", 10]],
+		[["walk", [2458, -155]], ["tap"], ["walk", [2480, -80]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [2920, -120]], ["tap"], ["walk", [2980, -260]], ["walk", [3180, -260]], ["wait", 34], ["walk", [3415, -260]], ["wait", 6], ["jump", [3720, -255], "moon"], ["walk", [3810, -250]], ["wait", 22], ["walk", [3962, -375]], ["tap"], ["walk", [3760, -340]], ["wait", 70], ["walk", [3890, -300]], ["walk", [4130, -390]], ["jump", [4120, -580], "step"], ["walk", [4120, -600]]],
 		[["wait", 60], ["walk", [3415, -260]], ["wait", 8], ["jump", [3710, -260], "moon"], ["walk", [3940, -300]], ["walk", [4080, -340]], ["walk", [4080, -420]], ["jump", [4060, -580], "step"], ["walk", [4060, -600]]],
 	]},
 }
@@ -206,16 +206,16 @@ const ENDING := {
 		{"do": "pose", "who": "other", "face": "happy", "for": 1.0},
 		{"do": "wait", "time": 0.6},
 		# Up on the lid, one each side.
-		{"do": "move", "who": "carrier", "to": [-0.2, 0.71, 1.98], "arc": 0.6, "time": 0.8},
+		{"do": "move", "who": "carrier", "to": [-0.28, 0.71, 1.98], "arc": 0.6, "time": 0.8},
 		{"do": "wait", "time": 0.35},
-		{"do": "move", "who": "other", "to": [0.2, 0.71, 1.98], "arc": 0.6, "time": 0.8},
+		{"do": "move", "who": "other", "to": [0.28, 0.71, 1.98], "arc": 0.6, "time": 0.8},
 		{"do": "wait", "time": 0.9},
-		{"do": "face", "who": "carrier", "toward": [-0.2, 0.7, 9.0]},
-		{"do": "face", "who": "other", "toward": [0.2, 0.7, 9.0]},
+		{"do": "face", "who": "carrier", "toward": [-0.28, 0.7, 9.0]},
+		{"do": "face", "who": "other", "toward": [0.28, 0.7, 9.0]},
 		{"do": "wait", "time": 0.4},
 		# Together, now.
-		{"do": "move", "who": "carrier", "to": [-0.2, 0.71, 1.98], "arc": 1.3, "time": 1.1},
-		{"do": "move", "who": "other", "to": [0.2, 0.71, 1.98], "arc": 1.3, "time": 1.1},
+		{"do": "move", "who": "carrier", "to": [-0.28, 0.71, 1.98], "arc": 1.3, "time": 1.1},
+		{"do": "move", "who": "other", "to": [0.28, 0.71, 1.98], "arc": 1.3, "time": 1.1},
 		{"do": "prop", "id": "head", "tilt": [-10, 0], "time": 0.5},
 		{"do": "wait", "time": 1.1},
 		{"do": "sound", "cue": "ending_burp"},
@@ -225,7 +225,7 @@ const ENDING := {
 		{"do": "prop", "id": "jar", "squash": 1.0, "time": 0.4, "ease": "back"},
 		{"do": "prop", "id": "lid", "to": [0.6, 11.0, 2.4], "spin": 700, "time": 1.3, "ease": "out"},
 		{"do": "sound", "cue": "ending_fizz"},
-		{"do": "camera", "frame": [[-3.6, -0.9, 3.6], [3.8, 4.6, 0.5]], "margin": 0.4, "time": 1.3, "ease": "out"},
+		{"do": "camera", "frame": [[-3.6, -0.9, 3.6], [3.8, 4.6, 0.5], [1.3, -0.3, 3.4]], "margin": 0.4, "time": 1.3, "ease": "out"},
 		{"do": "prop", "id": "pickle_0", "show": true, "to": [-3.2, 2.4, 3.2], "scale": 2.2, "spin": 24, "time": 1.5, "ease": "out"},
 		{"do": "prop", "id": "pickle_1", "show": true, "to": [3.4, 3.0, 2.8], "scale": 2.6, "spin": -31, "time": 1.6, "ease": "out"},
 		{"do": "prop", "id": "pickle_2", "show": true, "to": [-1.6, 4.4, 1.4], "scale": 2.0, "spin": 38, "time": 1.7, "ease": "out"},
@@ -306,7 +306,7 @@ static var DATA := Kit.dressing({
 			{"kind": "02_door", "at": [-560, 110], "surface": "yard", "rot": 20},
 			{"kind": "02_spoon", "at": [-420, 190], "surface": "yard"},
 			{"kind": "02_hammer", "at": [-330, 300], "surface": "yard", "rot": 15},
-			{"kind": "02_sofa", "at": [190, 415], "surface": "yard", "rot": -8},
+			{"kind": "02_sofa", "at": [40, 418], "surface": "yard", "rot": -8},
 			{"kind": "bush", "at": [370, 430], "surface": "yard", "size": 0.9},
 			{"kind": "02_pickle_wardrobe", "at": [650, -240], "surface": "balcony"},
 			{"kind": "02_drawers", "at": [765, -255], "surface": "balcony", "rot": -6},
@@ -314,7 +314,7 @@ static var DATA := Kit.dressing({
 		THROW: [
 			{"kind": "02_pickle_wardrobe", "at": [650, -240], "surface": "balcony"},
 			{"kind": "02_drawers", "at": [765, -255], "surface": "balcony", "rot": -6},
-			{"kind": "02_wheezy_piano", "at": [1400, -110], "surface": "landing"},
+			{"kind": "02_wheezy_piano", "at": [1240, -100], "surface": "landing"},
 			{"kind": "02_sofa", "at": [2020, -300], "surface": "roof", "rot": 40},
 			{"kind": "wash_line", "at": [2250, -410], "surface": "roof"},
 			{"kind": "02_spoon", "at": [2540, 40], "surface": "roof"},

@@ -10,6 +10,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       corner away from the floors its stops lie beside, so the rope runs
 ##       down the raft's far side, never across where pips step on and off.
 ##
+## A raft that flies (no water) has its line run to the drum of a "crank" pad that works it from beyond an end, in
+## that end's post's place.
+##
 ## The raft (`root`) stands at the stop the snapshot opens and eases there
 ## from where it is at RATE, the live pip riding it (the simulation moves the
 ## pip at once; the spirit follows). Every stop has the same size, so one raft
@@ -61,10 +64,11 @@ var _time := 0.0
 ## height, parent space) of `size` (x, z metres) under `parent`, at stop 0.
 ## `wheels`: the floor spots (parent space) of rope wheels (kit/pieces/selector.gd): a rope end that falls
 ## within WHEEL_NEAR of one winds onto that wheel's drum, which takes the place of the mooring post.
-## `shores`: for each stop, the way (x, z) from it to the floors it lies beside.
-static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = []) -> RefCounted:
+## `shores`: for each stop, the way (x, z) from it to the floors it lies beside. `cranks`: "crank" pads
+## (kit/pieces/pad.gd) that work it.
+static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = [], cranks: Array = []) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/raft.gd").new()
-	piece._make(raft_style if raft_style in STYLES or Sets.fits("raft", raft_style) else "logs", stops, size, parent, wheels, shores)
+	piece._make(raft_style if raft_style in STYLES or Sets.fits("raft", raft_style) else "logs", stops, size, parent, wheels, shores, cranks)
 	return piece
 
 ## Shows the raft at stop `index`: eased there, or at once.
@@ -110,7 +114,7 @@ func advance(delta: float) -> void:
 func moving_parts() -> Array[Node3D]:
 	return [root]
 
-func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = []) -> void:
+func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = [], cranks: Array = []) -> void:
 	style = raft_style
 	_stops = stops
 	_target = stops[0]
@@ -156,6 +160,11 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	for index in 2:
 		var toward := dir if index == 0 else -dir
 		var foot: Vector3 = (first - dir * (behind + BEYOND) if index == 0 else last + dir * (ahead + BEYOND)) - Vector3(0, MooringPost.TIE.y, 0)
+		var crank: RefCounted = _crank_beyond(cranks, (first - dir * behind) if index == 0 else (last + dir * ahead), -toward)
+		if crank != null:
+			crank.face(last if index == 0 else first)
+			ends.append(crank.rope_point())
+			continue
 		var near := _wheel_near(wheels, foot)
 		if near >= 0:
 			var wheel := wheels[near]
@@ -168,6 +177,12 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	var span: Vector3 = ends[1] - ends[0]
 	var rope := Parts.box(Vector3(ROPE_THICK, ROPE_THICK, span.length()), ROPE, (ends[0] + ends[1]) * 0.5, parent)
 	if span.length() > 0.01: rope.basis = Basis.looking_at(span.normalized(), Vector3.UP if absf(span.normalized().y) < 0.99 else Vector3.RIGHT)
+
+## The first of `cranks` that stands past the raft's end `edge`, going `outward` along the line, else null.
+static func _crank_beyond(cranks: Array, edge: Vector3, outward: Vector3) -> RefCounted:
+	for crank: RefCounted in cranks:
+		if Vector2(crank.at.x - edge.x, crank.at.z - edge.z).dot(Vector2(outward.x, outward.z)) > 0.0: return crank
+	return null
 
 ## The index of the first of `wheels` within WHEEL_NEAR (flat) of `foot`, else -1.
 static func _wheel_near(wheels: Array[Vector3], foot: Vector3) -> int:
