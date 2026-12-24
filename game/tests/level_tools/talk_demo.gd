@@ -25,7 +25,9 @@ func _ready() -> void:
 	LevelTalk.forced = true
 	var screen: Node = Preview.new()
 	screen.chapter_key = key
-	for file: String in ["talk-demo.json", "talk-demo-seen.json"]: DirAccess.remove_absolute("user://" + file)
+	# The spare copies beside them too, or the last run's level comes back out of its backup.
+	for file: String in DirAccess.get_files_at("user://"):
+		if file.begins_with("talk-demo"): DirAccess.remove_absolute("user://" + file)
 	screen.level_talk.run.seen.path = "user://talk-demo-seen.json"
 	screen.journey = Journey.new("user://talk-demo.json", null, key)
 	add_child(screen)

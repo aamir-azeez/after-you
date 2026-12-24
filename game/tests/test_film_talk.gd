@@ -15,7 +15,7 @@ const ELDER := {"elder": {"shape": "placed", "talker": "elder"}}
 const WAVE := {"cast": CAST, "film": true, "props": ELDER, "steps": [{"do": "camera", "who": "other", "size": 3.0, "time": 0.4}, {"do": "actor", "id": "elder", "clip": "joy", "for": 0.8}, {"do": "wait", "time": 0.8}]}
 const ENDING := {"cast": CAST, "props": ELDER, "steps": [{"do": "talk", "id": "before_ending"}, {"do": "wait", "time": 0.4}, {"do": "talk", "id": "desk"}, {"do": "hurrah", "who": "both"}, {"do": "wait", "time": 1.7}]}
 const WORDS := {"id": "first-steps", "cast": {"elder": {"*": {"at": [-350, -175], "yaw": 17}}}, "scenes": [
-	{"trigger": "open", "lines": [{"speaker": "elder", "mood": "joy", "place": "panel", "text": ["One."]}, {"picture": {"kind": "film", "look": "wave"}}, {"speaker": "elder", "mood": "joy", "place": "panel", "text": ["Two."]}]},
+	{"trigger": "open", "lines": [{"speaker": "elder", "mood": "joy", "place": "panel", "text": ["One."]}, {"picture": "Elder waves.", "kind": "film", "look": "wave"}, {"speaker": "elder", "mood": "joy", "place": "panel", "text": ["Two."]}]},
 	{"trigger": "desk", "lines": [{"speaker": "elder", "mood": "joy", "place": "moment", "text": ["Desk."]}]},
 	{"trigger": "before_ending", "lines": [{"speaker": "elder", "mood": "joy", "place": "panel", "text": ["Before."]}]},
 	{"trigger": "done", "lines": [{"speaker": "elder", "mood": "joy", "place": "panel", "text": ["After."]}]}]}

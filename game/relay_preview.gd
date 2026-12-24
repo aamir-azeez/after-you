@@ -3338,6 +3338,7 @@ func _show_completed() -> void:
 	mode = "complete"
 	# A chapter finished just now plays its ending first, then its card.
 	# One left in the middle of its ending or its closing talk plays both from the top.
+	# A scene with the talk before it in it plays that itself.
 	if not _ending_due and not level_talk.left_off(): _draw_completed(finished_now)
 	elif ending_flow.has_talk("before_ending"): _play_ending(finished_now)
 	else: level_talk.before_ending(_play_ending.bind(finished_now))

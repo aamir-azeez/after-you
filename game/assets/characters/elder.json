@@ -97,6 +97,12 @@
   "thinking": {
    "length": 4.0,
    "loop": true,
+   "taps": [
+    1.458,
+    1.958,
+    2.458
+   ],
+   "tap": "cane_tap",
    "eyes": [
     [
      0.0,

@@ -12,6 +12,8 @@ const Registry = preload("res://services/chapter_registry.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
+const Talker = preload("res://presentation/kit/talker.gd")
+const SoundCues = preload("res://services/sound_cues.gd")
 const FIXTURES := "res://tests/fixtures/talk/"
 var checks := 0
 var failures := 0
@@ -25,6 +27,8 @@ func _initialize() -> void:
 	_voice()
 	_notes()
 	_noises()
+	_taps()
+	_holder()
 	_looks()
 	_shipped()
 	for end: String in ["-seen.json", "-notes.json"]:
@@ -52,6 +56,8 @@ func _script() -> void:
 	_check(opening.all(func(line: Dictionary) -> bool: return TalkCues.full(line)), "Every line of a held talk is part of it")
 	_same(opening[1].replies.size(), 3, "The answers stand by the line they answer")
 	_check(opening.any(func(line: Dictionary) -> bool: return line.has("picture")), "A picture is a beat between lines")
+	var drawn := TalkScript.lines({"scenes": [{"trigger": "open", "lines": [{"picture": "He runs.", "kind": "film", "look": "run"}, {"picture": "Nobody draws it yet."}]}]})
+	_same(drawn.map(func(line: Dictionary) -> Dictionary: return line.picture), [{"kind": "film", "look": "run"}, {"kind": "", "look": ""}], "It says who draws it and which one it is, never its words")
 
 func _spoken() -> void:
 	var cues := TalkCues.new()
@@ -167,6 +173,51 @@ func _noises() -> void:
 	var lines := TalkCues.pages(TalkScript.spoken(TalkScript.lines(level), {}))
 	_same(lines.map(func(line: Dictionary) -> String: return str(line.get("cue", ""))), ["talk_clonk", "tick", "", ""], "A line can be a sound")
 	_check(TalkVoice.silent().blips.is_empty() and TalkVoice.silent().length == 0.0, "with no voice over it")
+
+## Elder Cane's cane is heard on each tap of his foot as he thinks, on a short line too, and never with the taps held still.
+func _taps() -> void:
+	var elder := Talker.new()
+	elder.setup("elder", 0.0)
+	var heard: Array = []
+	elder.tapped.connect(func(cue: String) -> void: heard.append([cue, snappedf(elder._age, 0.1)]))
+	var act := func(mood: String, reduced: bool) -> Array:
+		heard.clear()
+		elder.say(mood, 0.4)
+		for _tick in 150: elder.advance(1.0 / 30.0, PackedVector3Array(), reduced)
+		return heard.duplicate(true)
+	_same(act.call("thinking", false), [["cane_tap", 1.5], ["cane_tap", 2.0], ["cane_tap", 2.5]], "Three taps, each as the foot lands")
+	_same(act.call("thinking", true), [], "None under Reduce motion")
+	_same(act.call("sad", false), [], "None in another mood")
+	_check(SoundCues.CUES.has("cane_tap"), "The tap has a sound")
+	elder.free()
+
+## A screen as far as who is who goes: the phone of the player with `slot`, in a room.
+class Phone extends Node:
+	var online_session: Variant = {}
+	var journey: RefCounted
+	var settings := {"personality": Personality.GRUMBLY}
+class Turns extends RefCounted:
+	var slot := ""
+	func open_turns() -> Dictionary: return {"player_slot": slot}
+
+## Whoever holds the phone says the script's orange lines, in their own personality, and picks its answers, in either pip;
+## in a talk whose picture fixes who is who the pips keep their own, and an answer that is the other's is picked by itself.
+func _holder() -> void:
+	var source := TalkScript.lines({"scenes": [{"trigger": "open", "lines": [{"speaker": "orange", "place": "panel", "variants": {"grumbly": ["Hmph."], "calm": ["Hm."]}}, {"choice": "orange", "options": [{"text": "A"}, {"text": "B"}]}, {"speaker": "blue", "place": "panel", "text": ["Oh."]}]}]})
+	for slot: String in ["p0", "p1"]:
+		var phone := Phone.new()
+		phone.journey = Turns.new()
+		phone.journey.slot = slot
+		var talk := LevelTalk.new(phone)
+		var other := "p1" if slot == "p0" else "p0"
+		var told := func() -> Array: return talk._spoken(source).map(func(line: Dictionary) -> Array: return [talk.who(line.speaker), line.text, line.has("replies")])
+		talk._cast()
+		_same(told.call(), [[slot, "Hmph.", true], [other, "Oh.", false]], "On %s's phone they are orange and answer" % slot)
+		talk._fixed = true
+		var fixed: Array = told.call()
+		_same([fixed[0], fixed.back()], [["p0", "Hmph." if slot == "p0" else "Hm.", slot == "p0"], ["p1", "Oh.", false]], "In a fixed talk on %s's phone orange is the orange pip" % slot)
+		_same(fixed.size(), 2 if slot == "p0" else 3, "and its answer is asked only on its own phone")
+		phone.free()
 
 func _looks() -> void:
 	_same(Cast.TEMPERS.keys(), Personality.LIST, "Every personality has its own face and pose")
