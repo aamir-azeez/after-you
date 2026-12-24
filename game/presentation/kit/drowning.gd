@@ -346,6 +346,7 @@ func _place_away() -> void:
 	_world.actor_targets[slot] = at
 	_faded.set_alpha(1.0 - fade)
 	# The puff blooms as the pip fades out, where it is then.
+	var bloomed: bool = not puff.is_empty() and puff[0].visible
 	var since := _age - (AWAY_FADE if reduced else (SHOVE if shoved else AWAY_WOBBLE) + AWAY_TUMBLE * (1.0 - AWAY_FADE_SHARE * 0.5))
 	for index in range(puff.size()):
 		var ball := puff[index]
@@ -356,6 +357,7 @@ func _place_away() -> void:
 		ball.position = at + Vector3(float(spec[0]), float(spec[1]) + 0.15, float(spec[2])) * (1.0 + bloom)
 		ball.scale = Vector3.ONE * (1.0 + PUFF_GROW * bloom)
 		_puff_fade(ball).set_alpha(0.6 if reduced else 1.0 - bloom)
+	if since >= 0.0 and since < PUFF_LIFE and not bloomed: _impact(&"thud", at)
 
 ## The kit/fade.gd fade of puff ball `ball`, made when it first blooms.
 func _puff_fade(ball: MeshInstance3D) -> RefCounted:
@@ -395,6 +397,11 @@ func _splash(at: Vector3) -> void:
 	ring.position = Vector3(at.x, _surface + 0.02, at.z)
 	ring.scale = Vector3.ONE
 	ring.visible = true
+	_impact(&"slam", ring.position)
+
+## The pip meets the water or the sky (kit/impacts.gd): nothing gives and no dust flies.
+func _impact(feel: StringName, at: Vector3) -> void:
+	if _world.terrain.is_inside_tree(): _world.impacts.play(feel, _world.terrain.to_global(at), 0.8, {"slot": slot, "dust": false})
 
 ## Each frame: the ring spreads and the bubbles climb; a falling spirit
 ## wobbles, then lands; a spirit falling away wobbles, tumbles and is gone in a
