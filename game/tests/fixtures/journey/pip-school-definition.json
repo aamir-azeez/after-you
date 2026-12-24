@@ -1,0 +1,477 @@
+{
+	"bridges": [
+		{
+			"from_surface": "meadow",
+			"height_cm": 0,
+			"id": "plank",
+			"rect_cm": [
+				440,
+				-25,
+				660,
+				105
+			],
+			"to_surface": "yard"
+		},
+		{
+			"from_surface": "yard",
+			"height_cm": 0,
+			"hop": "stone",
+			"id": "stones",
+			"rect_cm": [
+				1560,
+				-170,
+				2060,
+				-50
+			],
+			"to_surface": "far"
+		},
+		{
+			"from_surface": "far",
+			"height_cm": 0,
+			"id": "school-plank",
+			"rect_cm": [
+				2960,
+				-65,
+				3180,
+				65
+			],
+			"to_surface": "school"
+		}
+	],
+	"closing_ticks": 30,
+	"drops": [],
+	"id": "pip-school",
+	"islands": [
+		{
+			"height_cm": 0,
+			"id": "meadow",
+			"rect_cm": [
+				-720,
+				-280,
+				440,
+				280
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "yard",
+			"rect_cm": [
+				660,
+				-280,
+				1560,
+				280
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "far",
+			"rect_cm": [
+				2060,
+				-280,
+				2960,
+				280
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "school",
+			"rect_cm": [
+				3180,
+				-300,
+				4340,
+				300
+			]
+		}
+	],
+	"item_spots": [
+		{
+			"height_cm": 0,
+			"id": "stump",
+			"position_cm": [
+				1330,
+				-170
+			],
+			"radius_cm": 36,
+			"solid": {
+				"radius_cm": 28,
+				"reach_cm": 20
+			},
+			"surface_id": "yard"
+		},
+		{
+			"height_cm": 0,
+			"id": "far-landing",
+			"position_cm": [
+				2200,
+				130
+			],
+			"radius_cm": 66,
+			"surface_id": "far"
+		},
+		{
+			"height_cm": 0,
+			"id": "school-landing",
+			"position_cm": [
+				3460,
+				150
+			],
+			"radius_cm": 66,
+			"surface_id": "school"
+		},
+		{
+			"height_cm": 0,
+			"id": "bench",
+			"position_cm": [
+				3800,
+				130
+			],
+			"radius_cm": 40,
+			"solid": {
+				"radius_cm": 32,
+				"reach_cm": 24
+			},
+			"surface_id": "school"
+		},
+		{
+			"height_cm": 0,
+			"id": "far-ring-pedestal",
+			"position_cm": [
+				2500,
+				53
+			],
+			"radius_cm": 36,
+			"solid": {
+				"radius_cm": 28,
+				"reach_cm": 20
+			},
+			"surface_id": "far"
+		}
+	],
+	"items": [
+		{
+			"at": "away",
+			"id": "basket"
+		}
+	],
+	"premium": false,
+	"props": [],
+	"schema_version": 7,
+	"simulation_version": 20,
+	"stages": [
+		{
+			"ball_pads": [],
+			"controls": [],
+			"entry_latch_routes": [],
+			"first_player_slot": "p0",
+			"gates": [],
+			"goal": {
+				"height_cm": 0,
+				"id": "walk-ring",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					120,
+					40
+				],
+				"radius_cm": 60,
+				"surface_id": "meadow"
+			},
+			"goal_policy": {
+				"kind": "ring",
+				"when": {}
+			},
+			"id": "first-walk",
+			"kind": "route_endpoint",
+			"levers": [],
+			"pressure_pads": [],
+			"receiver_action_ticks": 2,
+			"receiver_route_cm": [
+				[
+					120,
+					40
+				]
+			],
+			"source_policy": {
+				"kind": "route_endpoint",
+				"when": {}
+			},
+			"turn_cap": 4,
+			"version": 1
+		},
+		{
+			"ball_pads": [],
+			"controls": [],
+			"entry_latch_routes": [],
+			"first_player_slot": "p1",
+			"gates": [
+				{
+					"route_id": "plank",
+					"when": {
+						"pad_id": "near-plate"
+					}
+				},
+				{
+					"route_id": "plank",
+					"when": {
+						"pad_id": "far-plate"
+					}
+				}
+			],
+			"goal": {
+				"height_cm": 0,
+				"id": "yard-ring",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					1100,
+					60
+				],
+				"radius_cm": 60,
+				"surface_id": "yard"
+			},
+			"goal_policy": {
+				"kind": "ring",
+				"when": {}
+			},
+			"id": "hold-the-plank",
+			"kind": "route_endpoint",
+			"levers": [],
+			"pressure_pads": [
+				{
+					"height_cm": 0,
+					"id": "near-plate",
+					"position_cm": [
+						290,
+						-170
+					],
+					"radius_cm": 32,
+					"surface_id": "meadow"
+				},
+				{
+					"height_cm": 0,
+					"id": "far-plate",
+					"position_cm": [
+						810,
+						-170
+					],
+					"radius_cm": 32,
+					"surface_id": "yard"
+				}
+			],
+			"receiver_action_ticks": 2,
+			"receiver_route_cm": [
+				[
+					1100,
+					60
+				]
+			],
+			"source_policy": {
+				"kind": "route_endpoint",
+				"when": {}
+			},
+			"turn_cap": 8,
+			"version": 1
+		},
+		{
+			"ball_pads": [],
+			"controls": [],
+			"entry_latch_routes": [],
+			"first_player_slot": "p0",
+			"gates": [
+				{
+					"route_id": "stones"
+				}
+			],
+			"goal": {
+				"height_cm": 0,
+				"id": "far-ring",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					2500,
+					-60
+				],
+				"radius_cm": 60,
+				"surface_id": "far"
+			},
+			"goal_policy": {
+				"kind": "ring",
+				"when": {
+					"item_id": "basket",
+					"spot_id": "far-ring-pedestal"
+				}
+			},
+			"id": "hands-full",
+			"item_starts": {
+				"basket": "stump"
+			},
+			"kind": "route_endpoint",
+			"levers": [],
+			"pressure_pads": [],
+			"receiver_action_ticks": 2,
+			"receiver_route_cm": [
+				[
+					2500,
+					-60
+				]
+			],
+			"source_policy": {
+				"kind": "route_endpoint",
+				"when": {}
+			},
+			"throws": [
+				{
+					"catch_cm": 100,
+					"flight_ticks": 120,
+					"id": "yard-throw",
+					"mark": {
+						"height_cm": 0,
+						"position_cm": [
+							1450,
+							130
+						],
+						"radius_cm": 30,
+						"surface_id": "yard"
+					},
+					"to": "far-landing"
+				}
+			],
+			"turn_cap": 6,
+			"version": 1
+		},
+		{
+			"ball_pads": [],
+			"controls": [],
+			"entry_latch_routes": [],
+			"first_player_slot": "p1",
+			"gates": [
+				{
+					"route_id": "school-plank",
+					"when": {
+						"pad_id": "path-plate"
+					}
+				},
+				{
+					"route_id": "school-plank",
+					"when": {
+						"pad_id": "school-plate"
+					}
+				}
+			],
+			"goal": {
+				"height_cm": 0,
+				"id": "school-ring",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					4080,
+					10
+				],
+				"radius_cm": 60,
+				"surface_id": "school"
+			},
+			"goal_policy": {
+				"kind": "ring",
+				"when": {
+					"item_id": "basket",
+					"spot_id": "bench"
+				}
+			},
+			"id": "the-school-bell",
+			"kind": "route_endpoint",
+			"levers": [],
+			"pressure_pads": [
+				{
+					"height_cm": 0,
+					"id": "path-plate",
+					"position_cm": [
+						2800,
+						-180
+					],
+					"radius_cm": 32,
+					"surface_id": "far"
+				},
+				{
+					"height_cm": 0,
+					"id": "school-plate",
+					"position_cm": [
+						3340,
+						-180
+					],
+					"radius_cm": 32,
+					"surface_id": "school"
+				}
+			],
+			"receiver_action_ticks": 2,
+			"receiver_route_cm": [
+				[
+					4080,
+					10
+				]
+			],
+			"source_policy": {
+				"kind": "route_endpoint",
+				"when": {}
+			},
+			"throws": [
+				{
+					"catch_cm": 100,
+					"flight_ticks": 105,
+					"id": "far-throw",
+					"mark": {
+						"height_cm": 0,
+						"position_cm": [
+							2850,
+							190
+						],
+						"radius_cm": 30,
+						"surface_id": "far"
+					},
+					"to": "school-landing"
+				}
+			],
+			"turn_cap": 8,
+			"version": 1
+		}
+	],
+	"stairs": [],
+	"starts": {
+		"p0": {
+			"height_cm": 0,
+			"position_cm": [
+				-520,
+				80
+			],
+			"surface_id": "meadow"
+		},
+		"p1": {
+			"height_cm": 0,
+			"position_cm": [
+				-520,
+				-80
+			],
+			"surface_id": "meadow"
+		}
+	},
+	"turn_limits": {
+		"a_ticks": 18000,
+		"b_ticks": 18000
+	},
+	"version": 1
+}

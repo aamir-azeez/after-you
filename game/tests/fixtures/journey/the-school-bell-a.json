@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "07d13fed6558e32885ea35c549a199f1c004e0500a2436791de286d1613dc44e",
+	"completed": false,
+	"definition_hash": "4527efc6b67871b7e44217beb0a737223ffad738597a1b60d0fbbd7502410dba",
+	"duration_ticks": 68,
+	"final_state_hash": "1227e041f22f0222b2ae361550b8f2fc6e0237c835f360269ae0fc439079e7bb",
+	"handoff_hash": "c9d454526f3f91956186f4715f95b7cedf22f3fb792bc6b580784cf424d8c3c5",
+	"handoff_tick": 0,
+	"level_id": "pip-school",
+	"level_version": 1,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQRQZAAYAJwCAM4eAACNSeE4gquZzyPfaCRnhPeZ",
+	"player_slot": "p0",
+	"recording_hash": "ce8d72b23d132d0f7532d315b5fd45f3d3072a88e2b996d8880cfa6be95a6387",
+	"role": "a",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "",
+	"stage_id": "the-school-bell",
+	"stage_version": 1,
+	"start_hash": "c9d454526f3f91956186f4715f95b7cedf22f3fb792bc6b580784cf424d8c3c5",
+	"tick_rate": 30
+}

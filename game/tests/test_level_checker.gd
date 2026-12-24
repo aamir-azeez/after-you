@@ -83,7 +83,12 @@ const PiecesWitness = preload("res://tests/pieces_witness.gd")
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
 ## Known failures: {failure id: why it is left}. Published worlds never change
 ## to clear one; a new chapter fixes its own.
-const KNOWN := {}
+const KNOWN := {
+	# The tutorial's first stage is a walk to the ring with no control, and the
+	# level is solo only (its descriptor), so no friend is left idle.
+	"pip-school@1 first-walk presses alone p0": "a walk with no control, solo only",
+	"pip-school@1 first-walk presses alone p1": "a walk with no control, solo only",
+}
 var checks := 0
 var failures := 0
 var _found: Dictionary = {}
