@@ -44,7 +44,7 @@ func show_stage(stage: Dictionary) -> void:
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
 ## Props that give stay out of the folded scenery, and so does all that drifts.
-const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Prop_quilt_basket", "Drift*", "PaperCroc"]
+const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*", "PaperCroc"]
 
 func _static_keep() -> Array:
 	var kept := super._static_keep()
@@ -159,6 +159,7 @@ func _build_drifters() -> void:
 		root.name = "DriftThing"
 		terrain.add_child(root)
 		for spec: Dictionary in lost.props: _loose(spec.merged({"whole": true}), root, float(spec.get("up", 0.0)), true)
+		_lively.append_array(Lively.found(root))
 		var slide: Array = lost.get("slide", [0.0, 0.0])
 		_drifter(root, Vector3(lost.at[0], lost.at[1], lost.at[2]), float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3(slide[0], 0.0, slide[1]))
 

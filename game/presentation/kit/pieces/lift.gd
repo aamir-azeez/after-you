@@ -42,6 +42,8 @@ const STYLES := ["plain", "rope_tower", "wheel", "rock"]
 ## link drawn as a pipe would only repeat it (kit/control_links.gd leaves those
 ## links out, asked through shows_link).
 const SHOWS_LINK := ["rope_tower", "rock"]
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const RIDE := "res://assets/models/ride_wheel.glb"
@@ -126,7 +128,7 @@ var _clock := 0.0
 ## pad.gd, that power it with their own stand and rope).
 static func build(lift_style: String, rect: Rect2, bottom: float, top: float, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/lift.gd").new()
-	piece._make(lift_style if lift_style in STYLES or PopUp.LOOKS.has(lift_style) else "plain", rect, bottom, top, parent, options)
+	piece._make(lift_style if lift_style in STYLES or PopUp.LOOKS.has(lift_style) or Sets.fits("lift", lift_style) else "plain", rect, bottom, top, parent, options)
 	return piece
 
 ## Whether a lift in `lift_style` draws its own rope to the spots that power it.
@@ -217,6 +219,11 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 	elif lift_style == "wheel": _wheel_ride(rect, parent, options)
 	elif lift_style == "rock": _rock(rect, parent, options)
 	elif PopUp.LOOKS.has(lift_style): _paper = PopUp.build(lift_style, rect.size, bottom, top - bottom, root)
+	elif Sets.fits("lift", lift_style):
+		# A space set's model, its top the deck, stretched over the rect.
+		var deck: Array = Sets.row(lift_style).lift
+		SpaceSet.build(root, {"kind": lift_style, "whole": true}, 1.0, true)
+		root.scale = Vector3((rect.size.x - CAR_INSET * 2.0) / float(deck[0]), 1.0, (rect.size.y - CAR_INSET * 2.0) / float(deck[1]))
 	else: _plain(rect, parent)
 
 ## The wheel ride (`options` "toward": the z side, -1 or 1, the higher floor
