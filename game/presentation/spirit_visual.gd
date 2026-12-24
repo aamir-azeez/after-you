@@ -1062,6 +1062,10 @@ func play_hurrah(reduced: bool, thing: Node3D = null) -> void:
 	add_child(thing)
 	_hold_hurrah_thing()
 
+## Reduce motion as somebody else's scene has it, from before its first frame (advance_motion's own is each frame's).
+func set_reduced(on: bool) -> void:
+	_reduced_motion=on
+
 ## The hurrah `age` seconds in (-1 for none) on somebody else's clock: an ending's, a still picture's. Set every frame it lasts,
 ## before advance_motion; `immediate` poses it now.
 func set_hurrah(age: float, length: float = HURRAH_DURATION, immediate: bool = false) -> void:

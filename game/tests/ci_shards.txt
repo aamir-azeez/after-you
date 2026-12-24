@@ -246,8 +246,8 @@ letter_lock 1
 letter_view 1
 level_checker 3
 level_music 2
-level_talk 3
 level_neighbours 1
+level_talk 3
 level_tools 2
 level_unlocks 2
 level_view 2
