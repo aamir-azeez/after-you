@@ -264,6 +264,19 @@ describe("the match queue", () => {
     expect(await energyOf(a)).toBe(TOP - 1);
   });
 
+  it("makes a room both phones' new abilities work in from the host's first read", async () => {
+    const config = vars([...BASE, "ENERGY", "MATCH_QUEUE_FRIENDS", "POLLEN_WARDROBE", "POLLEN_SHOP", "ABILITIES_ENABLED", "BACK_ITEMS"]), reads = { "X-AfterYou-Ability-Set": "2" };
+    const enter = (account: Account, headers: Record<string, string>) => ok(call("/v1/queue/friend", "POST", account, { schema_version: 1, idempotency_key: crypto.randomUUID(), levels: [RELAY] }, config, headers));
+    // Both apps read them, only the host's, only the guest's: just the first pair's room takes them.
+    for (const [guestReads, hostReads] of [[true, true], [false, true], [true, false]]) {
+      const [a, b] = [await player(), await player()];
+      await enter(a, guestReads ? reads : {});
+      const room = (await enter(b, hostReads ? reads : {})).entries[0].match!.room_id;
+      const first = await ok<Any>(call(`/v2/rooms/${room}`, "GET", b, undefined, config, reads));
+      expect(first.ability_set, `${guestReads} ${hostReads}`).toBe(guestReads && hostReads ? 2 : undefined);
+    }
+  });
+
   it("makes a friend room on every level, so no level's join rule ever turns the queue's own guest away", async () => {
     const [a, b] = [await player(), await player()];
     for (const account of [a, b]) await fullJourney(account);

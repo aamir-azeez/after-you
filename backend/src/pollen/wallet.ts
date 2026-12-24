@@ -29,7 +29,7 @@ import { FRUIT_PREFIX, addToPurse, currencyOfKey, dropPurse } from "./currency";
  *                                       Every Hard asks for has one, the player earns it (earned.ts)
  *     duelwin:<duel_id>                 a friend duel's win bonus, 0 when past its weekly limits (duel-pay.ts; pruned with turns)
  *     duelextra:<duel_id>               a public duel's held extra, paid at its end, 0 when forfeited (duel-pay.ts; pruned with duel wins)
- *     fishday, fishsolo:<run>           what the Fishing rod's catches paid today, and in one solo run (fishing.ts; runs pruned with turns)
+ *     fishday, solo:<run>               what the Fishing rod's catches paid today (fishing.ts); what one solo run paid beyond its first clear (soloLine; pruned with turns)
  *     ghostwin:<board>                  the first win over Our run on a board (duel-pay.ts; kept)
  *     grant:<anchor>:<n>, grant:lifetime, grantrefund:<anchor>:<n>
  *                                       the monthly grant and its refunds (grant-settle.ts; kept)
@@ -200,7 +200,7 @@ function prune(storage: DurableObjectStorage, wallet: WalletState, now: number, 
   // A turn holding a public duel's extra stays until the longest public duel is over and its extra could be paid (pollen/duel-pay.ts).
   // Energy lines (energy.ts) only keep a duel's spend once; they go with turns too.
   // Conversion lines (fruit-ops.ts) are history only (their receipts are the spend's), so they go with turns and rows stay bounded.
-  storage.sql.exec("DELETE FROM pollen_claims WHERE kind IN ('turn','duelwin','duelextra','convert','fruitconvert','energy','fishsolo') AND created_at<? AND (kind!='turn' OR json_extract(data,'$.receipt.turn.duel_held') IS NULL OR created_at<?)",
+  storage.sql.exec("DELETE FROM pollen_claims WHERE kind IN ('turn','duelwin','duelextra','convert','fruitconvert','energy','solo') AND created_at<? AND (kind!='turn' OR json_extract(data,'$.receipt.turn.duel_held') IS NULL OR created_at<?)",
     now - rates.claims.turn_prune_days * DAY_MS, now - MAX_PUBLIC_DUEL_MS - rates.claims.turn_claim_days * DAY_MS);
   wallet.pruned_day = day;
 }
@@ -353,19 +353,30 @@ function roomFish(storage: DurableObjectStorage, roomId: string): number {
 }
 
 /**
+ * A solo run's one history line, `solo:<run>`: its repeat Pollen and what its catches sold for, `added` to what it
+ * held. `data` is kept with it (the catches' receipt). A run that paid nothing is not listed (historyView).
+ */
+function soloLine(storage: DurableObjectStorage, run: string, levelId: string, added: number, now: number, data: Record<string, unknown> = {}): void {
+  const key = `solo:${run}`, row = storage.sql.exec<{ amount: number; created_at: number; data: string }>("SELECT amount,created_at,data FROM pollen_claims WHERE claim_key=?", key).toArray()[0];
+  storage.sql.exec("INSERT OR REPLACE INTO pollen_claims VALUES (?,'solo',?,?,?)", key, (row?.amount ?? 0) + added, added > 0 || !row ? now : row.created_at,
+    JSON.stringify({ ...(row ? JSON.parse(row.data) as object : {}), ...data, detail: { level_id: levelId } }));
+}
+
+/**
  * Sells a solo run's catches with its finish claim (`finish`: the claim's own run id): the run's one row keeps what it paid, so
  * the same finish sent again answers the same receipt, and the run finished again after a redo sells only what it adds.
+ * `line`: the level, and the repeat Pollen this claim paid, which shares that row.
  */
-export function creditSoloFish(storage: DurableObjectStorage, fish: SoloFish, finish: string, now: number, active: () => boolean, rates: Rates = RATES): Outcome<{ fish: FishReceipt; balance: number }> {
+export function creditSoloFish(storage: DurableObjectStorage, fish: SoloFish, finish: string, line: { level_id: string; repeat: number }, now: number, active: () => boolean, rates: Rates = RATES): Outcome<{ fish: FishReceipt; balance: number }> {
   return storage.transactionSync((): Outcome<{ fish: FishReceipt; balance: number }> => {
     if (!active()) return fail(404, "identity_absent");
     ensureTables(storage);
-    const wallet = current(storage, now, rates), key = `fishsolo:${fish.game}`;
-    const row = storage.sql.exec<{ data: string }>("SELECT data FROM pollen_claims WHERE claim_key=?", key).toArray()[0];
-    const kept = row ? JSON.parse(row.data) as { finish: string; fish: FishReceipt } : null;
-    if (kept?.finish === finish) return ok({ fish: kept.fish, balance: wallet.balance });
-    const paid = kept?.fish.game ?? 0, sold = payFish(storage, Math.max(0, fish.worth - paid), paid, now, now);
-    storage.sql.exec("INSERT OR REPLACE INTO pollen_claims VALUES (?,'fishsolo',?,?,?)", key, sold.game, now, JSON.stringify({ finish, fish: sold }));
+    const wallet = current(storage, now, rates);
+    const row = storage.sql.exec<{ data: string }>("SELECT data FROM pollen_claims WHERE claim_key=?", `solo:${fish.game}`).toArray()[0];
+    const kept = row ? JSON.parse(row.data) as { finish?: string; fish?: FishReceipt } : null;
+    if (kept?.fish && kept.finish === finish) return ok({ fish: kept.fish, balance: wallet.balance });
+    const paid = kept?.fish?.game ?? 0, sold = payFish(storage, Math.max(0, fish.worth - paid), paid, now, now);
+    soloLine(storage, fish.game, line.level_id, sold.earned + line.repeat, now, { finish, fish: sold });
     if (sold.earned > 0) { wallet.balance += sold.earned; wallet.earned += sold.earned; save(storage, wallet, now, rates); }
     return ok({ fish: sold, balance: wallet.balance });
   });
@@ -409,16 +420,17 @@ export function creditSoloClear(storage: DurableObjectStorage, levelId: string, 
 
 /**
  * The Pollen a repeat solo clear paid (player-stats.ts payRepeat, SOLO_REPEAT_XP): added to the balance and to lifetime earned, inside the
- * caller's transaction, once. It writes no ledger line: the stats row counted the finish id once, which is what keeps a retry from paying twice,
- * and a line per repeat would grow the claims table for a few Pollen. Answers the balance after it.
+ * caller's transaction, once: the stats row counted the finish id once, which is what keeps a retry from paying twice. `line`: the run's history
+ * line (soloLine), absent when the same claim sells catches, which carry it. Answers the balance after it.
  */
-export function creditRepeatPollen(storage: DurableObjectStorage, amount: number, now: number, active: () => boolean, rates: Rates = RATES): Outcome<number> {
+export function creditRepeatPollen(storage: DurableObjectStorage, amount: number, now: number, active: () => boolean, line?: { run: string; level_id: string }, rates: Rates = RATES): Outcome<number> {
   if (!active()) return fail(404, "identity_absent");
   if (!count(amount, 1)) return fail(400, "invalid_pollen_clear");
   ensureTables(storage);
   const wallet = current(storage, now, rates);
   wallet.balance += amount; wallet.earned += amount;
   save(storage, wallet, now, rates);
+  if (line) soloLine(storage, line.run, line.level_id, amount, now);
   return ok(wallet.balance);
 }
 
@@ -463,7 +475,7 @@ export function historyView(storage: DurableObjectStorage, now: number, rates: R
   const bank: BankRules = { left: current(storage, now, rates).bank, refill: rates.bank.refill, cap: rates.bank.cap, tail: rates.tail.map(step => ({ pay: step.pay, turns: step.turns })) };
   if (!present(storage)) return { schema_version: 1, entries: [], first_clears, bank };
   // Pollen lines only: a Fruit line (currency.ts FRUIT_PREFIX) is listed by the Fruits history (fruit-ops.ts fruitHistory).
-  const entries = storage.sql.exec<{ kind: string; amount: number; created_at: number; data: string }>("SELECT kind,amount,created_at,data FROM pollen_claims WHERE NOT (claim_key>=? AND claim_key<?) AND kind NOT IN ('energy','ability','fishday','fishsolo') ORDER BY created_at DESC, claim_key LIMIT ?",
+  const entries = storage.sql.exec<{ kind: string; amount: number; created_at: number; data: string }>("SELECT kind,amount,created_at,data FROM pollen_claims WHERE NOT (claim_key>=? AND claim_key<?) AND kind NOT IN ('energy','ability','fishday') AND (kind!='solo' OR amount>0) ORDER BY created_at DESC, claim_key LIMIT ?",
     FRUIT_PREFIX, prefixEnd(FRUIT_PREFIX), HISTORY_LIMIT).toArray().map(row => {
     const stored = JSON.parse(row.data) as StoredClaim;
     const detail = stored.detail ?? {};

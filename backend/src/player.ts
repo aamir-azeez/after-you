@@ -42,7 +42,7 @@ import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ow
 import { dropEarned, validEarnedItems } from "./pollen/earned";
 import { abilitiesOn as abilitiesFlagOn, anyBundlesOn, backItemsOn, fishPayOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
 import { fruitHistoryView, fruitsView, type FruitsView } from "./pollen/fruits-view";
-import { abilitiesView, abilityRules, type AbilitiesView } from "./pollen/abilities";
+import { abilitiesView, abilityLevels, abilityRules, type AbilitiesView } from "./pollen/abilities";
 import { duelMoment, settleAchievements, settleStartedAchievements, type Moment } from "./pollen/achievements";
 import { spendSunshineTurn } from "./pollen/fruit-ops";
 import { operatorGrant, type GrantInput, type GrantReply } from "./pollen/operator-grant";
@@ -648,7 +648,7 @@ export class Player extends DurableObject<Env> {
   }
   /**
    * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (queueFullJourney;
-   * no provider call) or a level opened with Fruits, and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo). `fish`: the run's catches (FISH_POLLEN), sold with it.
+   * no provider call) or a level opened with Fruits, and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo). `fish`: the run's catches (FISH_POLLEN), sold with it to a player who owns the Fishing rod.
    */
   creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number, finish?: string, fish?: SoloFish): Outcome<PollenReceipt> {
     const done = this.markBalance(owner, "solo_clear", null);
@@ -656,18 +656,20 @@ export class Player extends DurableObject<Env> {
     // A paid level counts for whoever may play it: Full Journey, a gift, a tester or a level opened with Fruits.
     const open = premium && identity !== null && (this.queueFullJourney(identity, now) || paidLevels(this.ctx.storage).includes(levelId));
     const credited = creditSoloClear(this.ctx.storage, levelId, premium, now, this.pollenActive(owner), RATES, open);
+    // Catches sell only to a player who has the rod; the run's history line is then theirs to write (creditSoloFish).
+    const selling = credited.ok && fish && finish !== undefined && fishPayOn(this.env) && abilityLevels(this.ctx.storage).fishingrod ? { fish, finish } : null;
     // A repeat's Pollen (SOLO_REPEAT_XP) is credited in the same transaction as the stats row that counted its finish id, so one never lands without the other.
     let balance = 0;
     const xp = credited.ok ? this.stats(now => this.ctx.storage.transactionSync(() => {
       const noted = noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}), ...(finish !== undefined ? { finish } : {}) }, now, this.levelsOn(), flags.soloRepeatXp(this.env));
       if (noted?.pollen) {
-        const paid = creditRepeatPollen(this.ctx.storage, noted.pollen, now, this.pollenActive(owner));
+        const paid = creditRepeatPollen(this.ctx.storage, noted.pollen, now, this.pollenActive(owner), selling || finish === undefined ? undefined : { run: finish, level_id: levelId });
         if (!paid.ok) throw new Error(paid.code);
         balance = paid.value;
       }
       return noted;
     })) : null;
-    const sold = credited.ok && fish && finish !== undefined && fishPayOn(this.env) ? creditSoloFish(this.ctx.storage, fish, finish, now, this.pollenActive(owner)) : null;
+    const sold = selling ? creditSoloFish(this.ctx.storage, selling.fish, selling.finish, { level_id: levelId, repeat: xp?.pollen ?? 0 }, now, this.pollenActive(owner)) : null;
     done();
     const out = this.withXp(credited, xp);
     if (!out.ok) return out;

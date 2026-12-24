@@ -275,6 +275,11 @@ var _press_face := false
 const HURRAH_DURATION := 1.6
 const HURRAH_RISE := 0.22
 const HURRAH_LOWER := 0.25
+## How far a thing only the hurrah holds goes on up as it leaves (m).
+const HURRAH_AWAY := 0.25
+## What is held up shows bigger than it is, this far over the head (m).
+const HURRAH_GROW := 1.5
+const HURRAH_GAP := 0.1
 const HURRAH_HOPS := [[0.08, 0.38, 0.17], [0.56, 0.26, 0.07]]
 const HURRAH_LAND := 0.16
 ## Seconds into it, -1 for none, and its length; _hurrah_set when a scene's clock has set it for this frame (set_hurrah).
@@ -284,6 +289,7 @@ var _hurrah_set := false
 ## What only the hurrah holds (a catch, say), gone after it, and its box.
 var _hurrah_thing: Node3D
 var _hurrah_box := AABB()
+var _hurrah_scale := Vector3.ONE
 ## A lick (play_lick): it leans in, a small round tongue comes out of the front of its face, goes up what it is facing once and is
 ## gone again. One animation for every lick: an ending (services/ending_scene.gd "lick"), later a level or the Wardrobe. The
 ## tongue is made at the first one and hidden outside it, sits on the head under the eyes, and no hat reaches it.
@@ -1070,6 +1076,7 @@ func play_hurrah(reduced: bool, thing: Node3D = null) -> void:
 	if thing==null: return
 	_hurrah_thing=thing
 	_hurrah_box=Primitives.bounds(thing)
+	_hurrah_scale=thing.scale
 	add_child(thing)
 	_hold_hurrah_thing()
 
@@ -1088,17 +1095,25 @@ func _end_hurrah() -> void:
 	if is_instance_valid(_hurrah_thing): _hurrah_thing.queue_free()
 	_hurrah_thing=null
 
-## Up from in front of it to over its head, the thing's middle over the pip's, turned the way the pip faces.
+## Clearly over its head from the first frame to the last, never on the way through it (pips have no arms): it grows where
+## it is held, HURRAH_GROW times its size, its middle over the pip's and turned the way the pip faces, then goes on up as it
+## shrinks away.
 func _hold_hurrah_thing() -> void:
 	if not is_instance_valid(_hurrah_thing): return
-	var up := 1.0-pow(1.0-hurrah_pose().x,2.0)
-	var middle := facing.transform*(upper_body.transform*Vector3(0.0,0.3,0.4).lerp(Vector3(0.0,_hurrah_height(_hurrah_box.size.y*0.5),0.0),up))
+	var size := 1.0-pow(1.0-hurrah_pose().x,2.0)
+	_hurrah_thing.visible=size>0.0
+	if size<=0.0: return
+	var away := 1.0-size if _hurrah_age>_hurrah_length*0.5 else 0.0
+	# The half height is added outside the body, so a squash at a landing never dips the thing towards the head.
+	var middle := facing.transform*(upper_body.transform*Vector3(0.0,_hurrah_height(0.0),0.0))+Vector3(0.0,_hurrah_box.size.y*0.5*HURRAH_GROW+HURRAH_AWAY*away,0.0)
+	_hurrah_thing.scale=_hurrah_scale*size*HURRAH_GROW
 	_hurrah_thing.rotation.y=facing.rotation.y
 	_hurrah_thing.position=middle-_hurrah_thing.basis*_hurrah_box.get_center()
 
-## How high the middle of a thing sits held up, `half` its height (m): its underside just over the head, or the hat on it.
+## How high the middle of a thing sits held up, `half` its height (m): its underside HURRAH_GAP over where a carried thing's
+## would be, clear of the head or the hat on it.
 func _hurrah_height(half: float) -> float:
-	return carry_height(0.0)+_seed_lift+half
+	return carry_height(0.0)+_seed_lift+HURRAH_GAP+half
 
 func hurrahing() -> bool:
 	return _hurrah_age>=0.0
@@ -1185,14 +1200,14 @@ func advance_carried(delta: float, reduced_motion: bool) -> void:
 ## Carries something `radius` m across (half its widest side) over the head
 ## from now on: a seed, a lens or any carried item (kit/pieces/carried_item.gd),
 ## until the world sets carrying_seed false. Returns the scale to draw it at:
-## 1, or less for anything wider than CARRY_RADIUS_MOST. `height`: how tall it is, when that is less than across (a hurrah
+## 1, or less for anything wider than CARRY_RADIUS_MOST, and more while a hurrah holds it up (HURRAH_GROW). `height`: how tall it is, when that is less than across (a hurrah
 ## holds it that much closer).
 func hold_overhead(radius: float, height: float = INF) -> float:
 	carrying_seed=true
 	carried_radius=minf(radius,CARRY_RADIUS_MOST)
 	var size := carried_radius/radius if radius>0.0 else 1.0
 	_carried_half=height*0.5*size
-	return size
+	return size*lerpf(1.0,HURRAH_GROW,hurrah_pose().x)
 
 ## Where the middle of what it carries over its head sits now, in its
 ## parent's space (the one place every world holds a carried thing).
@@ -1204,7 +1219,7 @@ func carry_anchor_position() -> Vector3:
 	var wobble := Vector3.ZERO
 	if carrying_seed and not _reduced_motion:
 		wobble=Vector3(sin(stride_phase+expression_phase)*0.022*motion_blend+sin(_expression_time*1.8+expression_phase)*0.004*_idle_blend,0,cos(stride_phase+expression_phase)*0.012*motion_blend)
-	return facing.transform*(upper_body.transform*(Vector3(0,lerpf(carry_height(carried_radius)+_seed_lift,_hurrah_height(minf(_carried_half,carried_radius)),hurrah_pose().x),0)+wobble))+Vector3(0,seed_hop,0)
+	return facing.transform*(upper_body.transform*(Vector3(0,lerpf(carry_height(carried_radius)+_seed_lift,_hurrah_height(minf(_carried_half,carried_radius)*HURRAH_GROW),hurrah_pose().x),0)+wobble))+Vector3(0,seed_hop,0)
 
 ## How high a carried seed or lens of `radius` sits over the upper body's
 ## origin. The wider Lighthouse lens also clears the sprout beside the head.

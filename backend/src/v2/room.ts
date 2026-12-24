@@ -672,26 +672,21 @@ export class RoomV2 extends DurableObject<Env> {
   /**
    * A completed stage's time and tries for stage pay (pollen/turn-facts.ts `stage`): its turns' shares of the open turns
    * timeline (stageShares, assisted turns included, as catch assistance counts everywhere else) and the restarts the phones
-   * told. `closing` is the turn being committed, already inserted; the earlier ones are read from their rows. Never throws.
+   * told; with FISH_POLLEN also what each member's catches in it sell for (pollen/fishing.ts; nothing when no rod was worn).
+   * `closing` is the turn being committed, already inserted; the earlier ones are read from their rows, once. Never throws.
    */
-  private stagePayFacts(ids: readonly string[], closing: RecordingV2): { ticks: number; tries: number | null } {
-    let ticks = closing.duration_ticks;
+  private stageFacts(ids: readonly string[], closing: RecordingV2): { stage: { ticks: number; tries: number | null }; fish?: number; partner_fish?: number } {
+    let ticks = closing.duration_ticks, fish = 0, partner_fish = 0;
     try {
       const turns = [...ids.slice(0, -1).map(id => this.turn(id)), closing];
+      if (fishPayOn(this.env)) {
+        const worth = (own: boolean) => stageFish(turns.filter(turn => (turn.player_slot === closing.player_slot) === own));
+        fish = worth(true); partner_fish = worth(false);
+      }
       const total = stageShares(turns).reduce((sum, share) => sum + share, 0);
       if (Number.isSafeInteger(total) && total >= 0) ticks = total;
-    } catch { /* the closing turn's own time */ }
-    return { ticks, tries: stageTries(this.ctx.storage, ids) };
-  }
-  /** What each member's catches in a completed stage sell for (FISH_POLLEN, pollen/fishing.ts). Reads the rows stagePayFacts does. Never throws. */
-  private fishFacts(ids: readonly string[], closing: RecordingV2): { fish?: number; partner_fish?: number } {
-    if (!fishPayOn(this.env)) return {};
-    try {
-      const turns = [...ids.slice(0, -1).map(id => this.turn(id)), closing];
-      const worth = (own: boolean) => stageFish(turns.filter(turn => (turn.player_slot === closing.player_slot) === own));
-      const fish = worth(true), partner_fish = worth(false);
-      return { ...(fish > 0 ? { fish } : {}), ...(partner_fish > 0 ? { partner_fish } : {}) };
-    } catch { return {}; }
+    } catch { /* the closing turn's own time, and no catches */ }
+    return { stage: { ticks, tries: stageTries(this.ctx.storage, ids) }, ...(fish > 0 ? { fish } : {}), ...(partner_fish > 0 ? { partner_fish } : {}) };
   }
   /** One finished open turns stage's time and its extras (retries and extra turns, duels/ticks.ts stageProgress), or null when its turns are not the ones its pair names or one is assisted. */
   private stageTime(pairId: string, index: number): { time: number; extras: number } | null {
@@ -1554,7 +1549,7 @@ export class RoomV2 extends DurableObject<Env> {
           recordTurnFacts(this.ctx.storage, { room_id: state.room_id, recording_hash: recording.recording_hash, turn_id, player, partner,
             host: player === state.host_id, level_id: state.level_id, stage_id, role: recording.role, ticks: recording.duration_ticks, tries,
             premium: paid(chapter(state)), hard: Boolean(current.hard), complete: recording.role === "b" && state.stage_index >= chapter(state).stages.length, accepted_at: Date.now(),
-            duel: duelPremium(duelLink(this.ctx.storage)), duel_held: duelHeld(duelLink(this.ctx.storage)), ...(stageIds ? { stage: this.stagePayFacts(stageIds, recording), ...this.fishFacts(stageIds, recording) } : {}) });
+            duel: duelPremium(duelLink(this.ctx.storage)), duel_held: duelHeld(duelLink(this.ctx.storage)), ...(stageIds ? this.stageFacts(stageIds, recording) : {}) });
         }
         // A duel room's run is over for the duel once it first finishes (duels/room-link.ts).
         if (recording.role === "b" && !pass && state.stage_index >= chapter(state).stages.length) {

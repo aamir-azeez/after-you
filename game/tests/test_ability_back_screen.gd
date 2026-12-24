@@ -21,6 +21,7 @@ func _backscreen() -> void:
 	_waiting_room()
 	_room_set()
 	_catch_held_up()
+	_tool_in_use()
 	_cues()
 	_sold()
 
@@ -134,6 +135,59 @@ func _room_set() -> void:
 	_check(room._ability_set == Catalog.FIRST_SET, "A room that says nothing keeps the first set")
 	room.note_first_read({"ok": true, "ability_set": 2.0})
 	_check(room._ability_set == Catalog.BACK_ITEMS_SET, "A room both apps read plays them all")
+	# The room keeps the word: a turn started after a restart, before the first read, still has it.
+	var disk := {}
+	var load_store := func(scope: String) -> Dictionary: return {"ok": true, "found": disk.has(scope), "value": disk.get(scope)}
+	var save_store := func(scope: String, value: Dictionary) -> Dictionary:
+		disk[scope] = value.duplicate(true)
+		return {"ok": true}
+	var owner := func() -> Dictionary: return {"ready": true, "player_id": "P".repeat(22), "epoch": 1}
+	var kept := Coordinator.new(none, load_store, save_store, owner)
+	_check(kept.bind_room("R".repeat(22)), "A new room binds")
+	kept.note_first_read({"ok": true, "ability_set": 2.0})
+	var restarted := Coordinator.new(none, load_store, save_store, owner)
+	_check(restarted.bind_room("R".repeat(22)) and restarted._ability_set == Catalog.BACK_ITEMS_SET, "A restart still plays them all")
+	_check(restarted.bind_room("S".repeat(22)) and restarted._ability_set == Catalog.FIRST_SET, "Another room starts with the first set")
+
+## While it is used, a pack's "tool" part is off the back and in front of the pip towards the thing, the rest stays; then
+## it is back where it was. The same rule for every item.
+func _tool_in_use() -> void:
+	var app := _screen(_sim(level))
+	app.world = _stub("extends Node3D\nvar actors := {}\n")
+	root.add_child(app.world)
+	app.mode = "watch"  # No aim to read: a replay shows the tool alike.
+	var pip: Node3D = Spirit.new()
+	app.world.add_child(pip)
+	app.world.actors["p0"] = pip
+	var holder := Node3D.new()
+	holder.name = AbilityBack.NODE_NAME
+	holder.position = AbilityBack.ANCHOR
+	holder.scale = Vector3.ONE * AbilityBack.SCALE
+	pip.upper_body.add_child(holder)
+	var parts := {}
+	for part: String in ["item", AbilityBack.TOOL]:
+		var mesh := MeshInstance3D.new()
+		mesh.name = part
+		mesh.mesh = BoxMesh.new()
+		mesh.mesh.size = Vector3(0.1, 0.2, 0.05)
+		mesh.position = Vector3(0.1, 0.0, -0.1)
+		holder.add_child(mesh)
+		parts[part] = mesh
+	var tool: MeshInstance3D = parts[AbilityBack.TOOL]
+	var rest := tool.transform
+	var float_at := Node3D.new()
+	app.world.add_child(float_at)
+	float_at.position = Vector3(2.0, 0.0, 0.0)
+	app.ability_turn._ability_props["cast:p0"] = float_at
+	app.ability_turn.advance_ability_bursts(0.016)
+	var at := tool.global_position
+	_check(at.x > 0.4 and absf(at.z) < 0.05 and not (pip.head.global_transform * pip.head.mesh.get_aabb()).intersects(tool.global_transform * tool.mesh.get_aabb()),
+		"In use it floats in front, towards the float, clear of the head (%s)" % at)
+	_check((parts["item"] as Node3D).position.is_equal_approx(Vector3(0.1, 0.0, -0.1)), "The rest of the pack stays on")
+	app.ability_turn.clear_props()
+	app.ability_turn.advance_ability_bursts(0.016)
+	_check(tool.transform.is_equal_approx(rest), "Then it is back on the pack")
+	_close(app)
 
 ## A cast shown tick by tick: the float while it is out, then the catch over the pip's head and what it was.
 func _catch_held_up() -> void:

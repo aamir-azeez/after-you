@@ -351,7 +351,7 @@ func _pending_work(room_id: String, absent_is_pending: bool) -> Dictionary:
 	else:
 		var saved: Dictionary = _store.load_scope("relay-room-v2:" + _owner + ":" + room_id)
 		var state: Variant = saved.get("value")
-		gameplay_pending = not saved.get("ok", false) or not state is Dictionary or not Coordinator._exact(state, Coordinator.STATE_KEYS) or not Typed.equal(state.get("schema_version"), 1) or not Typed.equal(state.get("owner_player_id"), _owner) or not Typed.equal(state.get("room_id"), room_id) or not Typed.equal(state.get("auth_required"), false) or not state.get("pending") is Dictionary or not state.pending.is_empty()
+		gameplay_pending = not saved.get("ok", false) or not state is Dictionary or not Coordinator.state_shaped(state) or not Typed.equal(state.get("schema_version"), 1) or not Typed.equal(state.get("owner_player_id"), _owner) or not Typed.equal(state.get("room_id"), room_id) or not Typed.equal(state.get("auth_required"), false) or not state.get("pending") is Dictionary or not state.pending.is_empty()
 		if not absent_is_pending and saved.get("ok", false) and not saved.get("found", false): gameplay_pending = false
 	gameplay_pending = gameplay_pending or not _index.get("pending", {}).is_empty()
 	var redo := _load_redo_journal(room_id, true)

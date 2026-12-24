@@ -9,6 +9,9 @@ const EndingPlayer = preload("res://presentation/ending_player.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const AbilityTurn = preload("res://presentation/ability_turn.gd")
+const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
+const Abilities = preload("res://core/physical/abilities.gd")
+const Primitives = preload("res://presentation/kit/primitives.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const Outfit = preload("res://services/outfit.gd")
 const Cosmetics = preload("res://services/cosmetic_catalog.gd")
@@ -104,6 +107,7 @@ func _run() -> void:
 	_in_play()
 	_lick(setup)
 	_every_look()
+	_clear_of_head()
 	_talks(setup)
 	await _flows(setup)
 	await _films(setup)
@@ -295,7 +299,7 @@ func _hurrah(setup: Dictionary) -> void:
 	_check(absf(book.global_position.x - over.x) < 0.2 and absf(book.global_position.y - over.y) < 0.35 and book.global_position.y > pip.global_position.y + 0.9, "The book is held up over its head")
 	var up: float = pip.carry_anchor_position().y
 	pip.set_hurrah(-1.0, 1.6, true)
-	_check(up < pip.carry_anchor_position().y, "No higher than it carries it")
+	_check(up >= pip.carry_height(0.0) + pip.HURRAH_GAP, "Held up clearly over its head (%.3f)" % up)
 	_play_to(player, 1.7)
 	_check(not pip.hurrahing(), "And it is over")
 	_done(setup, player)
@@ -383,7 +387,7 @@ func _free_host(host: Host) -> void:
 		if is_instance_valid(part) and part.get_parent() == null: part.free()
 	host.free()
 
-## Over every hat, a flat thing held up is close over the hat: no gap to speak of, and never sunk into it.
+## Over every hat, a flat thing held up floats a small clear gap over the hat: never sunk into it, never far off.
 func _every_look() -> void:
 	var looks: Array = [{}]
 	for id: String in Cosmetics.ids():
@@ -399,11 +403,48 @@ func _every_look() -> void:
 		thing.mesh.size = Vector3(0.3, 0.08, 0.2)
 		pip.play_hurrah(true, thing)
 		pip.advance_motion(Vector3.ZERO, 0.5, true)
-		var gap := thing.position.y - 0.04 - _top(pip, thing)
-		if gap < -0.02 or gap > 0.08: bad.append("%s %.3f" % [look.get("hat", "none"), gap])
+		var gap := thing.position.y - 0.04 * thing.scale.y - _top(pip, thing)
+		if gap < 0.08 or gap > 0.2: bad.append("%s %.3f" % [look.get("hat", "none"), gap])
 		pip.free()
 	Outfit.show_unreleased = false
 	_check(looks.size() > 12 and bad.is_empty(), "%d looks hold a thing up close, all but %s" % [looks.size(), str(bad)])
+
+## Pips have no arms: what a hurrah holds up floats clearly over the head, bigger than it is, and never passes through it,
+## from the first frame to the last, hops and all: a catch, and a carried thing (a pipsport) raised from where it is carried.
+func _clear_of_head() -> void:
+	var bad: Array = []
+	for index: int in range(Abilities.CATCH_COUNT):
+		for reduced: bool in [false, true]:
+			var pip: Node3D = Spirit.new()
+			root.add_child(pip)
+			var thing: Node3D = AbilityFx.catch_stand_in(index)
+			var box: AABB = Primitives.bounds(thing)
+			pip.play_hurrah(reduced, thing)
+			var frames := 0
+			var biggest := 0.0
+			while pip.hurrahing():
+				var head: AABB = pip.head.global_transform * pip.head.mesh.get_aabb()
+				var shown: AABB = thing.global_transform * box
+				if thing.visible:
+					biggest = maxf(biggest, shown.size.y / box.size.y)
+					if shown.position.y - head.end.y < 0.1: bad.append("catch %d reduced %s frame %d" % [index, reduced, frames])
+				pip.advance_motion(Vector3.ZERO, 1.0 / 60.0, reduced)
+				frames += 1
+			if biggest < 1.45: bad.append("catch %d only %.2f its size" % [index, biggest])
+			pip.free()
+	var carrier: Node3D = Spirit.new()
+	root.add_child(carrier)
+	var biggest_carried := 0.0
+	carrier.play_hurrah(false)
+	while carrier.hurrahing():
+		var size: float = carrier.hold_overhead(0.13, 0.2)
+		biggest_carried = maxf(biggest_carried, size)
+		var head_box: AABB = carrier.head.global_transform * carrier.head.mesh.get_aabb()
+		if carrier.carry_point().y - 0.1 * size < head_box.end.y: bad.append("carried at %.2f" % carrier.carry_point().y)
+		carrier.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
+	if biggest_carried < 1.45: bad.append("carried only %.2f its size" % biggest_carried)
+	carrier.free()
+	_check(bad.is_empty(), "Held up things float clear of the head, bigger: %d faults, first %s" % [bad.size(), str(bad.slice(0, 3))])
 
 ## How high the pip reaches under the middle of `thing` (m).
 func _top(pip: Node3D, thing: Node3D) -> float:

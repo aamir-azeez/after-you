@@ -1,5 +1,3 @@
-import type { LazyTable } from "../storage-schema";
-
 /**
  * Which of a room's two phones read something older apps cannot (packed turns, quick chat, the newer abilities): one small
  * table per thing, a row per seat, no player id. A create or join notes its seat; a room made without the phones' headers
@@ -8,7 +6,6 @@ import type { LazyTable } from "../storage-schema";
  */
 export type Seat = "host" | "guest";
 export type SeatReaders = {
-  table: LazyTable;
   /** Inside the create or join transaction. */
   note(storage: DurableObjectStorage, seat: Seat): void;
   /** On a read or turn reply: once per seat while this room is held in memory. */
@@ -17,15 +14,15 @@ export type SeatReaders = {
 };
 
 export function seatReaders(name: string): SeatReaders {
-  const table: LazyTable = { name, schema: `CREATE TABLE ${name} (seat TEXT PRIMARY KEY CHECK(seat IN ('host','guest')))`, maxRows: 2 };
+  const schema = `CREATE TABLE IF NOT EXISTS ${name} (seat TEXT PRIMARY KEY CHECK(seat IN ('host','guest')))`;
   /** Rooms already known to have both: that never changes back. */
   const known = new WeakSet<DurableObjectStorage>(), seen = new WeakMap<DurableObjectStorage, Set<Seat>>();
   const note = (storage: DurableObjectStorage, seat: Seat) => {
-    storage.sql.exec(table.schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
+    storage.sql.exec(schema);
     storage.sql.exec(`INSERT OR IGNORE INTO ${name} VALUES (?)`, seat);
   };
   return {
-    table, note,
+    note,
     noteOnce(storage, seat) {
       let seats = seen.get(storage);
       if (!seats) seen.set(storage, seats = new Set());

@@ -105,15 +105,17 @@ describe("the credit", () => {
     expect(await sold(20, "S".repeat(22))).toEqual({ earned: 20, left: 130, game: 20, day: TODAY });
   }));
   it("sells a solo run once: the same finish answers again, a redo of the run adds only what is new", () => inPlayer(async storage => {
-    const run = (worth: number, finish: string, game = "a".repeat(16)) => { const done = creditSoloFish(storage, { game, worth }, finish.repeat(16), MONDAY, () => true); if (!done.ok) throw new Error(done.code); return done.value; };
+    const LINE = { level_id: "first-steps", repeat: 0 };
+    const run = (worth: number, finish: string, game = "a".repeat(16)) => { const done = creditSoloFish(storage, { game, worth }, finish.repeat(16), LINE, MONDAY, () => true); if (!done.ok) throw new Error(done.code); return done.value; };
     expect(run(12, "1")).toEqual({ fish: { earned: 12, left: 188, game: 12, day: TODAY }, balance: 12 });
     expect(run(12, "1")).toEqual({ fish: { earned: 12, left: 188, game: 12, day: TODAY }, balance: 12 });
     expect(run(15, "2")).toEqual({ fish: { earned: 3, left: 185, game: 15, day: TODAY }, balance: 15 });
     expect(run(4, "3")).toEqual({ fish: { earned: 0, left: 185, game: 15, day: TODAY }, balance: 15 });
     expect(run(90, "4")).toEqual({ fish: { earned: 35, left: 150, game: 50, day: TODAY }, balance: 50 });
     expect(run(20, "5", "b".repeat(16)).fish).toEqual({ earned: 20, left: 130, game: 20, day: TODAY });
-    expect(historyView(storage, MONDAY).entries).toEqual([]);
-    expect(creditSoloFish(storage, { game: "c".repeat(16), worth: 5 }, "6".repeat(16), MONDAY, () => false)).toMatchObject({ ok: false });
+    // One line a run, holding what it has sold in all.
+    expect(historyView(storage, MONDAY).entries.map(entry => [entry.kind, entry.amount, entry.level_id])).toEqual([["solo", 50, "first-steps"], ["solo", 20, "first-steps"]]);
+    expect(creditSoloFish(storage, { game: "c".repeat(16), worth: 5 }, "6".repeat(16), LINE, MONDAY, () => false)).toMatchObject({ ok: false });
   }));
   it("costs one more row written than the same stage without a catch", async () => {
     const stub = env.PLAYERS.getByName("fish-" + (++serial));
