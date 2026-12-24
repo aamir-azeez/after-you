@@ -4,6 +4,7 @@ extends RefCounted
 ## server, no nodes. What a pip may wear is services/outfit.gd.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Index = preload("res://content/cosmetics/index.gd")
+const RecordDownloads = preload("res://services/record_downloads.gd")
 const INDEX_PATH := "res://content/cosmetics/index.gd"
 
 const EARNED := "earned"
@@ -190,9 +191,9 @@ static func shows_in(id: String, place: StringName) -> bool:
 static func sound(id: String) -> String:
 	return str(Index.data(id).get("sound", ""))
 
-## A record's music file (res://assets/audio/music/records/), or "".
+## A record's music file on the phone (downloaded, so it may not be there yet), or "".
 static func music(id: String) -> String:
-	return str(Index.data(id).get("music", ""))
+	return RecordDownloads.path(id)
 
 ## A record's sleeve picture (res://assets/ui/records/), or "".
 static func sleeve(id: String) -> String:

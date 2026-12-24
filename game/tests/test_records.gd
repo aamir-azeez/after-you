@@ -6,6 +6,7 @@ extends SceneTree
 ## Wardrobe lists and plays is in test_wardrobe_flow; where the music plays is in
 ## test_soundscape.
 const Records = preload("res://services/records.gd")
+const RecordDownloads = preload("res://services/record_downloads.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const LocalSave = preload("res://services/local_save.gd")
 const Soundscape = preload("res://services/soundscape.gd")
@@ -29,6 +30,7 @@ func _check(value: bool, message: String) -> bool:
 	return value
 
 func _run() -> void:
+	RecordDownloads.dir_override = ProjectSettings.globalize_path("res://").path_join("../backend/public/records").simplify_path()
 	_lookups()
 	_pill()
 	_player()
@@ -46,7 +48,7 @@ func _lookups() -> void:
 	var settings: Dictionary = LocalSave.defaults().settings
 	_check(settings.record_home == true and settings.record_menus == true, "The settings save starts both on")
 	_check(LocalSave.default_settings_envelope_valid({"record_home": true}) and not LocalSave.default_settings_envelope_valid({"record_home": false}), "Chapter journals take the new settings as known defaults")
-	_check(Soundscape.RECORDS_DIR + "low_tide.ogg" == path, "Every record file sits in the Soundscape's records folder")
+	_check(RecordDownloads.is_path(path) and RecordDownloads.ready("low_tide"), "A record's music is the downloaded file")
 
 func _clip() -> AudioStreamWAV:
 	var clip := AudioStreamWAV.new()

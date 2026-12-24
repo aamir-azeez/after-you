@@ -110,6 +110,7 @@ const Soundscape = preload("res://services/soundscape.gd")
 const Outfit = preload("res://services/outfit.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Records = preload("res://services/records.gd")
+const RecordDownloads = preload("res://services/record_downloads.gd")
 const WearFit = preload("res://presentation/kit/wear_fit.gd")
 const FeaturedShelf = preload("res://services/featured_shelf.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
@@ -419,7 +420,22 @@ func _soundscape() -> Node:
 func _play_preview(id: String) -> void:
 	var sound := _soundscape()
 	if sound == null or sound.preview_path == Catalog.music(id): return
-	sound.play_preview(Catalog.music(id))
+	if not sound.play_preview(Catalog.music(id)): _say_record_missing(id)
+
+## A record whose music is not on the phone: it is asked for, and the tap says why nothing plays.
+func _say_record_missing(id: String) -> void:
+	var downloads: Node = RecordDownloads.current
+	if downloads == null: return
+	match downloads.ask(id):
+		RecordDownloads.State.OFFLINE: _toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
+		RecordDownloads.State.LOADING: _toast(PlayerCopy.RECORD_DOWNLOADING)
+		RecordDownloads.State.FAILED: _toast(PlayerCopy.RECORD_DOWNLOAD_FAILED)
+
+## A download landed: the record still picked on the open page starts to play.
+func record_arrived(id: String) -> void:
+	if not is_open() or _selected != id: return
+	_play_preview(id)
+	_redraw()
 
 ## The record's play square: stops record `id` while it plays, else plays it over the current music.
 func toggle_record(id: String) -> void:

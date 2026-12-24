@@ -8,6 +8,9 @@
   ],
   "workers_dev": true,
   "send_metrics": false,
+  // The records' music (scripts/update_records.py). A matching file is served without running the
+  // Worker; everything else goes to it. Keep only /records/ in here so no API path is ever an asset.
+  "assets": { "directory": "./public" },
   "durable_objects": {
     "bindings": [
       { "name": "SAFETY_PROFILES", "class_name": "SafetyProfile" },

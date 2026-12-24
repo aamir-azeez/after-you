@@ -53,6 +53,7 @@ const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
 const PollenPlayFlow = preload("res://presentation/pollen_play_flow.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
 const Records = preload("res://services/records.gd")
+const RecordDownloads = preload("res://services/record_downloads.gd")
 const PollenStoreFlow = preload("res://presentation/pollen_store_flow.gd")
 const MenuBack = preload("res://presentation/menu_back.gd")
 const BundleClaims = preload("res://services/bundle_claims.gd")
@@ -440,6 +441,7 @@ func _ready() -> void:
 	pollen_client.purchasing=func() -> bool: return store_flow != null and store_flow.store_action_pending
 	# An item bloom's item is owned at once in the wardrobe.
 	Wardrobe.shared().follow_drops(PollenWallet.shared().item_dropped)
+	_start_record_downloads()
 	# A wallet read that lands while Home shows updates its chip (the gain shows then).
 	# Every capabilities read with Pollen on ends in a flush, so the Wardrobe row follows it too.
 	pollen_client.settled.connect(_refresh_home_pollen)
@@ -2361,6 +2363,18 @@ func _check_app_status() -> void:
 ## covers routes with no button (a notification, a link).
 func _offline_blocked(report: Callable = Callable()) -> bool:
 	return OfflineHold.refuse(func(text: String) -> void: _report(report,text))
+
+## The owned records' music comes down as soon as the wardrobe says they are owned (services/record_downloads.gd).
+func _start_record_downloads() -> void:
+	var downloads := RecordDownloads.new()
+	downloads.base_url = api.base_url
+	downloads.owned = func() -> Array: return (Wardrobe.shared().active_view().get("items", []) as Array).filter(Records.is_record)
+	downloads.busy = func() -> bool: return is_instance_valid(relay_child) or is_instance_valid(shared_replay_child) or is_instance_valid(_chapter_opening)
+	downloads.arrived.connect(func(id: String) -> void:
+		soundscape.refresh_music()
+		wardrobe_flow.record_arrived(id))
+	Wardrobe.shared().changed.connect(downloads.scan)
+	add_child(downloads, false, Node.INTERNAL_MODE_BACK)
 
 func _connectivity_changed(online: bool) -> void:
 	wardrobe_flow.connectivity_changed(online)
