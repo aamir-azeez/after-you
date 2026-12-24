@@ -134,6 +134,19 @@ func _room_set() -> void:
 	_check(room._ability_set == Catalog.FIRST_SET, "A room that says nothing keeps the first set")
 	room.note_first_read({"ok": true, "ability_set": 2.0})
 	_check(room._ability_set == Catalog.BACK_ITEMS_SET, "A room both apps read plays them all")
+	# The room keeps the word: a turn started after a restart, before the first read, still has it.
+	var disk := {}
+	var load_store := func(scope: String) -> Dictionary: return {"ok": true, "found": disk.has(scope), "value": disk.get(scope)}
+	var save_store := func(scope: String, value: Dictionary) -> Dictionary:
+		disk[scope] = value.duplicate(true)
+		return {"ok": true}
+	var owner := func() -> Dictionary: return {"ready": true, "player_id": "P".repeat(22), "epoch": 1}
+	var kept := Coordinator.new(none, load_store, save_store, owner)
+	_check(kept.bind_room("R".repeat(22)), "A new room binds")
+	kept.note_first_read({"ok": true, "ability_set": 2.0})
+	var restarted := Coordinator.new(none, load_store, save_store, owner)
+	_check(restarted.bind_room("R".repeat(22)) and restarted._ability_set == Catalog.BACK_ITEMS_SET, "A restart still plays them all")
+	_check(restarted.bind_room("S".repeat(22)) and restarted._ability_set == Catalog.FIRST_SET, "Another room starts with the first set")
 
 ## A cast shown tick by tick: the float while it is out, then the catch over the pip's head and what it was.
 func _catch_held_up() -> void:
