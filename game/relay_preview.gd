@@ -301,6 +301,8 @@ var _retry_cancel: Callable
 const VISIBLE_WAIT_USEC := 150000
 ## How long a drowned spirit is seen going under before the review card.
 const DROWN_BEAT_FRAMES := 45
+## And how much longer for one its friend bonked over the side: its hop over (kit/drowning.gd OVER).
+const BONKED_BEAT_FRAMES := 18
 var _drown_frames := 0
 ## The turn ending being shown (turn_endings.gd), or {}.
 var _ending: Dictionary = {}
@@ -2269,7 +2271,7 @@ func _begin_drown_beat() -> void:
 	if not _persist_draft("review"): return
 	mode = "drowning"
 	_ending = TurnEndings.of(sim.snapshot(), online_session == null, world)
-	_drown_frames = DROWN_BEAT_FRAMES + int(_ending.get("beat", 0))
+	_drown_frames = DROWN_BEAT_FRAMES + (BONKED_BEAT_FRAMES if sim.snapshot().get("drowned", {}).has("bonked") else 0) + int(_ending.get("beat", 0))
 	_update_hud(sim.snapshot())
 
 func _advance_drown_beat() -> void:

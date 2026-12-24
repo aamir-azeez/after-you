@@ -8,12 +8,14 @@ extends RefCounted
 ## as inputs, so a step it could not take would send the rest of it elsewhere).
 ## Only the live pip gives way:
 ## - it walks into its friend: a bonk, and it stops there, no slide and no push;
-## - its friend walks into it where two pips fit: it steps aside, or stays and
-##   is squeezed past where nowhere is free (never off an edge, or off the pad
-##   or the goal half it stands on);
+## - its friend walks into it where two pips fit: it steps aside, a whole body where
+##   the floor has room, or stays and is squeezed past where nowhere is free (never
+##   off an edge, or off the pad or the goal half it stands on);
 ## - where the floor has no room for two to pass, whatever piece it is, or as its
-##   friend comes onto its stepping stone or log: it is knocked off, and the turn
-##   ends as any fall does.
+##   friend comes onto its stepping stone or log: it is knocked off over a side with
+##   nothing beyond it (way_over), and the turn ends as any fall does; where every
+##   side is closed in it is squeezed past and nobody falls;
+## - left standing inside its friend, it steps clear (runtime.gd _make_room).
 ## What a friend could not walk through in its own turn (the live pip standing
 ## there) it does not walk through in its replay either: a played turn keeps the
 ## steps each bonk cut (runtime.gd walk_cuts), and the replay walks just as far.
@@ -30,6 +32,12 @@ const FOOT_CM := 12
 ## A floor narrower than this has no room for two pips to pass (spans). At this width
 ## a pip can always stand clear, wherever on it the other walks.
 const PASS_CM := 2 * (SHOULDER_CM + FOOT_CM)
+## A knocked off pip goes over this far past the floor's side (cm), and its fall needs this much
+## empty past it: that far, what it drifts on falling (presentation/kit/drowning.gd FALL_DRIFT),
+## its own half width, and as far as the next floor is drawn past its edge (walk_reach.gd REACH_CM).
+const OVER_CM := 57
+const BODY_HALF_CM := 24
+const WAY_OVER_CM := OVER_CM + 25 + BODY_HALF_CM + 22
 ## How far (cm) a pip steps aside in a tick, a little faster than a walk.
 const ASIDE_CM := 10
 ## How far apart (cm) the pips part before they can bonk again.
@@ -106,6 +114,35 @@ static func spans(level: Dictionary, routes: Dictionary, pip: Dictionary, slot: 
 static func is_narrow(span: Vector2i) -> bool:
 	return span.y - span.x < PASS_CM
 
+## Where a pip knocked off at `here` goes over (cm), across the narrow way of its floor (`found`,
+## its spans()): past the side nearer to it (the one its friend's `heading` leans to when it stands
+## in the middle), or the other one where that is closed in, by any floor or crossing at any height,
+## open or shut, that its fall would pass through. [] where every side is.
+static func way_over(level: Dictionary, found: Array[Vector2i], here: Vector2i, heading: Vector2i) -> Array:
+	var first := 0 if found[0].y - found[0].x < found[1].y - found[1].x else 1
+	for axis: int in [first, 1 - first]:
+		if axis != first and not is_narrow(found[axis]): continue
+		var nearer := 2 * here[axis] - found[axis].x - found[axis].y
+		var way := -1 if (nearer if nearer != 0 else heading[axis]) < 0 else 1
+		for side: int in [way, -way]:
+			var edge := found[axis].x if side < 0 else found[axis].y
+			if not _clear_beyond(level, here, axis, edge, side): continue
+			var over := here
+			over[axis] = edge + side * OVER_CM
+			return [over.x, over.y]
+	return []
+
+## Whether a body falling off `edge` toward `side` along `axis`, from beside `here`, meets nothing.
+static func _clear_beyond(level: Dictionary, here: Vector2i, axis: int, edge: int, side: int) -> bool:
+	var low := here - Vector2i(BODY_HALF_CM, BODY_HALF_CM)
+	var high := here + Vector2i(BODY_HALF_CM, BODY_HALF_CM)
+	low[axis] = mini(edge, edge + side * WAY_OVER_CM)
+	high[axis] = maxi(edge, edge + side * WAY_OVER_CM)
+	for floor: Dictionary in level.islands + level.get("bridges", []) + level.get("stairs", []):
+		var rect: Array = floor.rect_cm
+		if low.x < int(rect[2]) and high.x > int(rect[0]) and low.y < int(rect[3]) and high.y > int(rect[1]): return false
+	return true
+
 ## How far along `axis` toward `way` the floors go on from `here`, on the line `side` cm beside it.
 static func _reach(floors: Array, here: Vector2i, height: int, axis: int, side: int, way: int) -> int:
 	var point := here
@@ -133,10 +170,10 @@ static func slopes(level: Dictionary) -> Dictionary:
 	for stair: Dictionary in level.get("stairs", []): found[str(stair.id)] = true
 	return found
 
-## The step (cm) that takes a pip `aside` (across()'s sign and size) clear of the
-## line `heading`, to side `side` (1 or -1).
-static func clear_step(heading: Vector2i, aside: int, side: int) -> Vector2i:
+## The step (cm) that takes a pip `aside` (across()'s sign and size) further than `reach`
+## from the line `heading`, to side `side` (1 or -1).
+static func clear_step(heading: Vector2i, aside: int, side: int, reach: int) -> Vector2i:
 	var length := Vector2(heading).length()
-	var needed := float(SHOULDER_CM) + 1.0 - float(aside * side) / length
+	var needed := float(reach) + 1.0 - float(aside * side) / length
 	var step := Vector2(-heading.y, heading.x) / length * float(side) * needed
 	return Vector2i(roundi(step.x), roundi(step.y))
