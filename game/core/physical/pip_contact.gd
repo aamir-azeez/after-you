@@ -165,6 +165,15 @@ static func _height(floor: Dictionary, point: Vector2i) -> int:
 static func _touches(area: Rect2i, rect: Array) -> bool:
 	return int(rect[0]) <= area.end.x and int(rect[2]) >= area.position.x and int(rect[1]) <= area.end.y and int(rect[3]) >= area.position.y
 
+## The rects (cm) of the islands, other than its own, level with `pip` and within `reach` of it:
+## the only floors it could step back onto.
+static func banks(level: Dictionary, pip: Dictionary, reach: int) -> Array:
+	var around := Rect2i(at(pip) - Vector2i(reach, reach), Vector2i(reach, reach) * 2)
+	var found: Array = []
+	for island: Dictionary in level.islands:
+		if str(island.id) != str(pip.surface_id) and absi(int(island.height_cm) - int(pip.height)) <= Navigation.STEP_CM and _touches(around, island.rect_cm): found.append(island.rect_cm)
+	return found
+
 static func slopes(level: Dictionary) -> Dictionary:
 	var found: Dictionary = {}
 	for stair: Dictionary in level.get("stairs", []): found[str(stair.id)] = true
