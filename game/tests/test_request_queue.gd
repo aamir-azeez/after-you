@@ -68,6 +68,7 @@ func _run() -> void:
 	await _full()
 	await _rooms_api()
 	await _download_lane()
+	await _room_lanes()
 	print("REQUEST QUEUE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 

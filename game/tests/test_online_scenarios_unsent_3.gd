@@ -5,7 +5,7 @@ const ShareCodes = preload("res://services/share_codes.gd")
 const HANGS := {"kind": "hold"}
 
 func scenarios() -> Array[Callable]:
-	return [_one_hangs_in_the_list, _one_hangs_then_a_solo_level, _one_hangs_then_an_invite_link, _joined_with_another_room_open, _joined_and_closed_at_each_step, _joined_while_the_room_was_open, _joined_then_opened_at_once]
+	return [_one_hangs_in_the_list, _one_hangs_then_a_solo_level, _one_hangs_then_an_invite_link, _joined_with_another_room_open, _joined_and_closed_at_each_step, _joined_while_the_room_was_open, _joined_while_it_was_on_its_way, _joined_then_opened_at_once]
 
 func suite_name() -> String:
 	return "Online scenarios (unsent turns, one hangs or the friend joined)"
@@ -30,7 +30,7 @@ func _one_hangs_in_the_list() -> void:
 		await _until(func() -> bool: return not _says_unsent(host, quick))
 		h.check(not _says_unsent(host, quick) and _says_unsent(host, slow), "each card says its own")
 		h.host_room(host)
-		await _until(func() -> bool: return h.current_room(host) not in ["", slow, quick])
+		await _until(func() -> bool: return h.current_room(host) not in ["", slow, quick] and host.child().mode == "ready")
 		var third: String = h.current_room(host)
 		h.check(await h.play_turn(host) and h.save_turn(host), "a turn is played in a third room (at %s)" % host.where())
 		await _until(_took.bind(third))
@@ -51,8 +51,8 @@ func _hang_and_go_home(then: Callable) -> String:
 		await _until(func() -> bool: return host.api.held == 1)
 		h.back(host)
 		await _until(func() -> bool: return host.hub() != null)
-		h.back(host)
-		await _until(func() -> bool: return host.app.mode == "home")
+		host.app._show_home()
+		h.check(host.app.mode == "home" and host.app.relay_session.busy(), "host is on Home with the turn still out (at %s)" % host.where())
 		await then.call()
 		h.check(host.api.held == 1, "the turn was still out")
 		host.api.release_held())
@@ -72,6 +72,11 @@ func _one_hangs_then_an_invite_link() -> void:
 		await _until(func() -> bool: return host.app.friends_flow.is_open())
 		h.check(host.app.friends_flow.is_open() and host.app.invite_link_pending.is_empty(), "the link opens Friends at once (at %s)" % host.where()))
 	h.check(_answered(room), "its reply is kept for its room")
+	await h.step("host closes the link's question, then Friends", func():
+		for closes in 3:
+			if host.app.friends_flow.is_open(): h.back(host)
+			await h.frames(5))
+	h.check(not host.app.friends_flow.is_open(), "Friends is closed (at %s)" % host.where())
 	await h.finish()
 
 ## Hosts a room whose first turn is not confirmed and lets the guest join it meanwhile.
@@ -164,6 +169,32 @@ func _joined_while_the_room_was_open() -> void:
 	await h.step("the list refreshes", func(): h.nudge(host))
 	h.check(_took(room), "the turn is sent from the list")
 	await _friend_can_play(room)
+	await _confirm_on_open(host, room)
+	await h.finish()
+
+## The turn was still on its way when the host went for another room, and the friend was quicker.
+func _joined_while_it_was_on_its_way() -> void:
+	await _begin("friend joined first, the turn on its way")
+	await h.step("host opens the hub", func(): h.open_hub(host))
+	await h.step("guest opens the hub", func(): h.open_hub(guest))
+	await h.step("host hosts", func(): h.host_room(host))
+	var room: String = h.current_room(host)
+	var code: String = h.invitation(host)
+	await h.step("host plays the turn", func(): await h.play_turn(host))
+	await h.step("the turn hangs, host hosts another and the guest joins", func():
+		_fail_turns(host, room, HANGS)
+		h.save_turn(host)
+		await _until(func() -> bool: return host.api.held == 1)
+		h.back(host)
+		await _until(func() -> bool: return host.hub() != null)
+		h.host_room(host)
+		await _until(func() -> bool: return h.current_room(host) not in ["", room])
+		h.join_room(guest, code)
+		await _until(func() -> bool: return h.current_room(guest) == room)
+		host.api.release_held())
+	h.check(_took(room) and h.current_room(host) not in ["", room], "the turn goes again by itself (at %s)" % host.where())
+	await _friend_can_play(room)
+	await h.step("host leaves the other room", func(): h.back(host))
 	await _confirm_on_open(host, room)
 	await h.finish()
 

@@ -4,12 +4,14 @@ extends RefCounted
 ## holds another room.
 ##
 ## The turn itself stays in its room's journal (services/relay_room_coordinator.gd):
-## the exact request, saved before it was first sent. Nothing here copies it or
-## writes that journal; the room settles it when it opens. One small file per
+## the exact request, saved before it was first sent. The room settles it when it
+## opens. The one thing written there from here is a first turn the friend's join
+## turned back, as the new request the room itself would make. One small file per
 ## player only lists the rooms that have one: {"key": the request's idempotency
 ## key, "" until the journal is read, "answered": the server took or refused it}.
 ##
-## send() sends each turn again exactly as it was saved, one at a time. The
+## send() sends each turn again exactly as it was saved, one after another; one
+## that hangs lets the next go out beside it. The
 ## server gives a request it already took the same receipt, so a turn can go any
 ## number of times and is taken once. Main calls it at a few moments (the launch
 ## and resume read, back online, the rooms page) and nothing repeats by itself:
@@ -24,8 +26,12 @@ const Reaper = preload("res://services/worker_reaper.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const WAIT_MS := 15000
 const WAIT_MAX_MS := 900000
+## How long a turn may take before the next room's goes out beside it.
+const SLOW_MS := 3000
 ## No reply, a refused sign-in or a rate limit is about every turn, not one room.
 const STOPS_ALL := [0, 401, 429]
+## What a turn its room holds as turned back by the friend's join was answered.
+const REFUSED_BY_JOIN := {"ok": false, "status": 409, "code": "stale_revision"}
 
 ## Tests move the waits on instead of sleeping.
 static var test_ahead_ms := 0
@@ -40,6 +46,8 @@ var _nothing: Dictionary = {}
 var _waits: Dictionary = {}
 ## Rooms with a request of their own coordinator out, even one left meanwhile.
 var _out: Dictionary = {}
+## Rooms whose turn was sent from here and has no answer yet.
+var _quiet: Dictionary = {}
 var _sending := false
 var _again := false
 var _run := 0
@@ -56,11 +64,12 @@ func reset() -> void:
 	_nothing = {}
 	_waits = {}
 	_out = {}
+	_quiet = {}
 	_sending = false
 	_again = false
 
 func sending() -> bool:
-	return _sending
+	return _sending or not _quiet.is_empty()
 
 ## The rooms the room list says still have a turn to send.
 func rooms_to_send() -> Array:
@@ -70,7 +79,7 @@ func rooms_to_send() -> Array:
 	if session.coordinator == null or not _bound(session, session.last_room()) or session.coordinator.busy(): return rooms
 	# The last room's journal is in memory, so it speaks for itself.
 	var request: Dictionary = session.coordinator.waiting_request()
-	if not request.is_empty() and not request.held and not _answered(session.last_room(), request): rooms.append(session.last_room())
+	if not request.is_empty() and not _refused(session, request) and not _answered(session.last_room(), request): rooms.append(session.last_room())
 	return rooms
 
 ## Whether a room that is not open has a turn its journal has not settled yet, so it opens as the room.
@@ -105,6 +114,10 @@ func came_back(room_id: String, key: String, response: Dictionary) -> void:
 	if key.is_empty() or _rooms.get(room_id) != {"key": key, "answered": false} or not _is_answer(room_id, key, response): return
 	var session := _open()
 	if session == null: return
+	# The friend may just have joined first, which its journal tells: the turn goes by itself.
+	if _turned_back(response):
+		send()
+		return
 	_put(session, room_id, key, true)
 	changed.emit(true)
 
@@ -161,17 +174,65 @@ func _send_all(run: int) -> bool:
 		if _skipped(session, room_id): continue
 		_found(session, room_id, request)
 		if not _waiting(room_id): continue
-		request = request.duplicate(true)
-		var response: Dictionary = await session.send_quietly(room_id, request)
-		if run != _run or response.get("ignored", false): return sent
-		if _is_answer(room_id, request.body.idempotency_key, response):
-			sent = true
-			# A newer turn of the room keeps its own state.
-			if _rooms.get(room_id, {}).get("key") == request.body.idempotency_key: _put(session, room_id, request.body.idempotency_key, true)
-			continue
-		_wait(room_id, int(response.get("retry_after_ms", 0)))
-		if int(response.get("status", 0)) in STOPS_ALL: break
+		var going := {"done": false, "sent": false, "stop": false, "late": false}
+		_quiet[room_id] = going
+		_send_one(run, session, room_id, request.duplicate(true), going)
+		var until := _now() + SLOW_MS
+		while not going.done and _now() < until:
+			await (Engine.get_main_loop() as SceneTree).process_frame
+			if run != _run or _gone(session): return sent
+		# Still out: it says so itself once it is in.
+		going.late = not going.done
+		sent = sent or going.sent
+		if going.stop: break
 	return sent
+
+## One room's turn, to its answer. `going` tells _send_all, which may have gone on without it.
+func _send_one(run: int, session: RefCounted, room_id: String, request: Dictionary, going: Dictionary) -> void:
+	var response: Dictionary = REFUSED_BY_JOIN if request.held else await session.send_quietly(room_id, request)
+	if run != _run: return
+	if _turned_back(response) and Coordinator.made_before_join(request, session._owner):
+		var room: Dictionary = await session.read_quietly(room_id)
+		if run != _run: return
+		if room.get("ok", false):
+			var next: Variant = await _made_new(run, session, room_id, request, room.data)
+			if run != _run: return
+			if next == null: response = {"ignored": true}
+			elif not next.is_empty():
+				request = next
+				_put(session, room_id, request.body.idempotency_key, false)
+				response = await session.send_quietly(room_id, request)
+				if run != _run: return
+		else: response = room
+	_quiet.erase(room_id)
+	going.done = true
+	var key: String = request.body.idempotency_key
+	if _is_answer(room_id, key, response):
+		going.sent = true
+		# A newer turn of the room keeps its own state.
+		if _rooms.get(room_id, {}).get("key") == key: _put(session, room_id, key, true)
+		if going.late: changed.emit(true)
+		return
+	_wait(room_id, int(response.get("retry_after_ms", 0)))
+	going.stop = not response.get("ignored", false) and int(response.get("status", 0)) in STOPS_ALL
+
+## The turn as the new request `room` takes after the friend's join, saved in the
+## room's journal before it goes, or {} when more than the join changed. null when
+## the room is opening or its journal moved on meanwhile: what it says now goes later.
+func _made_new(run: int, session: RefCounted, room_id: String, request: Dictionary, room: Dictionary) -> Variant:
+	if session.opening(): return null
+	if _bound(session, room_id):
+		var own: RefCounted = session.coordinator
+		if session.room_up() or own.busy() or own.waiting_request().is_empty() or own.waiting_request().body.idempotency_key != request.body.idempotency_key: return null
+		return own.pending() if own.rebase_on_join(room) else {}
+	var journal := _saved(session, room_id)
+	var next: Variant = await Reaper.run(Callable(get_script(), "read_rebased").bind(journal, _raw(session), session._owner, room_id, request.body.idempotency_key, room.duplicate(true)), true)
+	if run != _run or _gone(session) or not next is Dictionary or _bound(session, room_id) or session.opening() or _out.has(room_id) or _saved(session, room_id) != journal: return null
+	if next.is_empty(): return {}
+	return next.pending if session._store.save_scope(_journal(session, room_id), next).get("ok", false) else null
+
+static func _turned_back(response: Dictionary) -> bool:
+	return int(response.get("status", 0)) == 409 and response.get("code") == "stale_revision"
 
 ## The server's last word on a turn: its receipt, or a refusal (the room says why
 ## when it opens, and makes a new request where that helps). A build the server
@@ -187,18 +248,22 @@ static func _is_answer(room_id: String, key: String, response: Dictionary) -> bo
 func _waiting(room_id: String) -> bool:
 	return _rooms.has(room_id) and not _rooms[room_id].answered and not str(_rooms[room_id].key).is_empty()
 
+## Whether the room holds its turn as refused for good: one the friend's join turned back still goes.
+static func _refused(session: RefCounted, request: Dictionary) -> bool:
+	return request.held and not (request.error_code == "stale_revision" and Coordinator.made_before_join(request, session._owner))
+
 func _answered(room_id: String, request: Dictionary) -> bool:
 	return _rooms.get(room_id) == {"key": request.body.idempotency_key, "answered": true}
 
 ## The room on screen, or with a request still out, sends its own turn; a Story room is never played.
 func _skipped(session: RefCounted, room_id: String) -> bool:
-	return _out.has(room_id) or (_bound(session, room_id) and (session.room_up() or session.coordinator.busy())) or session.archived_room_kind(room_id) == "story"
+	return _out.has(room_id) or _quiet.has(room_id) or (_bound(session, room_id) and (session.room_up() or session.coordinator.busy())) or session.archived_room_kind(room_id) == "story"
 
 ## What a room's journal holds now, over what was remembered of it. A turn its
 ## room holds as refused is not sent again by itself.
 func _found(session: RefCounted, room_id: String, request: Dictionary) -> void:
 	if request.is_empty(): _forget(session, room_id)
-	elif request.held or not _answered(room_id, request): _put(session, room_id, request.body.idempotency_key, request.held)
+	elif not _answered(room_id, request): _put(session, room_id, request.body.idempotency_key, _refused(session, request))
 
 func _wait(room_id: String, at_least: int = 0) -> void:
 	var wait := clampi(int(_waits.get(room_id, {}).get("wait", 0)) * 2, WAIT_MS, WAIT_MAX_MS)
@@ -216,9 +281,14 @@ static func _journal(session: RefCounted, room_id: String) -> String:
 ## The room's saved request, {} when it has none, or null when its journal cannot be read.
 func _request_of(session: RefCounted, room_id: String) -> Variant:
 	if _bound(session, room_id): return session.coordinator.waiting_request()
-	var raw: bool = session._store.get_script() == Store
-	var journal: Dictionary = session._store.capture_scope(_journal(session, room_id)) if raw else session._store.load_scope(_journal(session, room_id))
-	return await Reaper.run(Callable(get_script(), "read_request").bind(journal, raw, session._owner, room_id), true)
+	return await Reaper.run(Callable(get_script(), "read_request").bind(_saved(session, room_id), _raw(session), session._owner, room_id), true)
+
+static func _raw(session: RefCounted) -> bool:
+	return session._store.get_script() == Store
+
+## The room's journal as it is on the phone, read for the worker.
+static func _saved(session: RefCounted, room_id: String) -> Dictionary:
+	return session._store.capture_scope(_journal(session, room_id)) if _raw(session) else session._store.load_scope(_journal(session, room_id))
 
 ## The worker: the coordinator's own checks, on private copies, so a turn that
 ## no longer plays after an update is never sent. It can write nothing.
@@ -228,10 +298,22 @@ static func read_request(journal: Dictionary, raw: bool, owner: String, room_id:
 	var value: Variant = saved.get("value")
 	if not saved.get("found", false) or not value is Dictionary or value.is_empty(): return {}
 	if value.get("pending") is Dictionary and value.pending.is_empty(): return {}
+	var reader := _reader(saved, owner, room_id)
+	return reader.pending() if reader != null else null
+
+## The worker of _made_new: the journal with the new request in it, {} when the
+## turn cannot go that way, or null when the journal is not the one that was sent from.
+static func read_rebased(journal: Dictionary, raw: bool, owner: String, room_id: String, key: String, room: Dictionary) -> Variant:
+	var reader := _reader(Store.decode_scope(journal) if raw else journal, owner, room_id)
+	if reader == null or reader.waiting_request().is_empty() or reader.waiting_request().body.idempotency_key != key: return null
+	# A file something old was left out of is written over only by its room, which keeps a copy first.
+	return {} if reader.leaves_old_out() else reader.rebased_on_join(room)
+
+static func _reader(saved: Dictionary, owner: String, room_id: String) -> RefCounted:
 	Proofs.prepare_traces()
 	var reader := Coordinator.new(Callable(), func(_scope: String) -> Dictionary: return saved, func(_scope: String, _value: Dictionary) -> Dictionary: return {"ok": false},
 		func() -> Dictionary: return {"ready": true, "player_id": owner, "epoch": 0})
-	return reader.pending() if reader.bind_room(room_id) else null
+	return reader if reader.bind_room(room_id) else null
 
 ## The screen that says who is signed in was freed: nothing more can go out for
 ## it. The turn stays in its journal and on the list for the next one.
