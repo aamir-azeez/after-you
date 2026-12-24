@@ -431,6 +431,7 @@ const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"
 const ABILITY_NEW_GAME_NOTE := "Your new ability will be equipped when you start a new game."
 ## Throw tapped with empty hands (ability_turn.gd refuse_without_item).
+const JUMP_NO_TIME := "There's no time left for a jump."
 const JUMP_HANDS_FULL := "Your hands are full. Put it down or throw it first."
 const ABILITY_NEEDS_ITEM := "You have nothing to throw. Pick something up first."
 const ABILITY_XP_MORE := "%s more XP to level up"
@@ -1880,6 +1881,7 @@ const CARRIED_ITEM_NAMES := {"pipsport": "pipsport", "seed": "seed", "handle": "
 # Crossings that need both hands, by kind, as the dropped line names them.
 const HANDS_CROSSING_NAMES := {"ladder": "ladder", "rope_ladder": "rope ladder", "wheel": "wheel", "rope_bridge": "rope bridge", "stones": "stepping stones"}
 const JOURNEY_LEFT_HIGH := "A pip is stuck up on the stones."
+const JOURNEY_IN_FLIGHT := "Wait until you land."
 # Finish is held while a spirit stands on a crossing that is closing.
 const JOURNEY_ON_CLOSING := "Step off the crossing before it shuts."
 # The winch's two settings as its lever's bubble names them. The catalog keeps
@@ -3249,6 +3251,7 @@ const TEXT := {
 	"journey.dropped_friend": JOURNEY_DROPPED_FRIEND,
 	"journey.dropped_friend" + SOLO: JOURNEY_DROPPED_MEMORY,
 	"journey.left_high": JOURNEY_LEFT_HIGH,
+	"journey.in_flight": JOURNEY_IN_FLIGHT,
 	"journey.on_closing": JOURNEY_ON_CLOSING,
 	"cooperative.high_summary": COOPERATIVE_HIGH_SUMMARY,
 	"cooperative.rolling_summary": COOPERATIVE_ROLLING_SUMMARY,
@@ -3807,6 +3810,7 @@ const CANONICAL_KEYS := {
 	"Your pip fell! Try again?": "journey.fell_you",
 	"Your friend fell! Try again?": "journey.fell_friend",
 	"A pip is stuck up on the stones.": "journey.left_high",
+	"Wait until you land.": "journey.in_flight",
 	"Step off the crossing before it shuts.": "journey.on_closing",
 	"Help your partner reach the loft.": "cooperative.upper_path_a",
 	"Reach the bell above.": "cooperative.upper_path_b",
