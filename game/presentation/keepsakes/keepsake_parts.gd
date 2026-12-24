@@ -196,6 +196,9 @@ static func plinth(root: Node3D, width: float, depth: float, at: Vector3 = Vecto
 static func gold(bright: bool = false) -> Material:
 	return glow(GOLD_DEEP, 1.6 if bright else 0.45)
 
+## The same look as a model slot's colour ({slot: GOLD_SLOT}), so brighten() finds it on a model part.
+const GOLD_SLOT := {"color": GOLD_DEEP, "roughness": 0.6, "glow": GOLD_DEEP, "energy": 0.45}
+
 ## A small gold ball (the Together Hard pieces' crown sparkle).
 static func gold_ball(parent: Node3D, at: Vector3, radius: float) -> MeshInstance3D:
 	return node(parent, low_sphere(radius), gold(), at)

@@ -67,8 +67,11 @@ const WAKE_EYES := 0.38
 const WAKE_LEAF := 0.45
 ## Sit: how far the body settles into the seat's top, and how far in front of
 ## the seat's edge the feet hang (metres).
-const SIT_SINK := 0.03
+const SIT_SINK := 0.12
 const SIT_FEET := 0.06
+## How far below the seat's top the feet hang when the seat is higher than the legs reach the
+## floor (metres): on a tall seat the feet dangle from it, on a low one they stay on the floor.
+const SIT_LEG := 0.28
 ## Ready: the squash and lean of the crouch, the bob's rate (rad/s) and size.
 const READY_SQUASH := Vector3(1.12,0.72,1.12)
 const READY_DROP := 0.06
@@ -110,6 +113,8 @@ class Frame:
 	var body_shift := Vector3.ZERO
 	## Moves the feet forward (+Z in the facing pivot, metres). Never set by rest.
 	var feet_forward := 0.0
+	## Lifts the feet (metres), as a sitter's dangle from a tall seat. Never set by rest.
+	var feet_lift := 0.0
 
 	func clear() -> void:
 		torso_scale = Vector3.ONE
@@ -123,6 +128,7 @@ class Frame:
 		eyes_wide = 0.0
 		body_shift = Vector3.ZERO
 		feet_forward = 0.0
+		feet_lift = 0.0
 
 	## Scales every offset by weight (0 = nothing, 1 = full).
 	func scale_by(weight: float) -> void:
@@ -137,6 +143,7 @@ class Frame:
 		eyes_wide *= weight
 		body_shift *= weight
 		feet_forward *= weight
+		feet_lift *= weight
 
 	## This frame becomes a + (b - a) * weight.
 	func blend(a: Frame, b: Frame, weight: float) -> void:
@@ -151,6 +158,7 @@ class Frame:
 		eyes_wide = lerpf(a.eyes_wide, b.eyes_wide, weight)
 		body_shift = a.body_shift.lerp(b.body_shift, weight)
 		feet_forward = lerpf(a.feet_forward, b.feet_forward, weight)
+		feet_lift = lerpf(a.feet_lift, b.feet_lift, weight)
 
 	## Adds another frame's offsets to this one.
 	func add(other: Frame) -> void:
@@ -165,6 +173,7 @@ class Frame:
 		eyes_wide += other.eyes_wide
 		body_shift += other.body_shift
 		feet_forward += other.feet_forward
+		feet_lift += other.feet_lift
 
 ## Whether `pose` has a sampler here.
 static func has_pose(pose: StringName) -> bool:
@@ -259,6 +268,7 @@ static func _sit(t: float, phase: float, still: bool, context: Dictionary, out: 
 	out.body_drop = -(seat.y - SIT_SINK)
 	out.body_shift = Vector3(seat.x, 0.0, seat.z)
 	out.feet_forward = float(context.get("seat_radius", 0.0)) + SIT_FEET
+	out.feet_lift = maxf(0.0, seat.y - SIT_LEG)
 
 ## The startled wake at `age` seconds: a quick hop, eyes wide, the leaf
 ## jolting. Nothing under Reduce motion, where the eyes simply open.

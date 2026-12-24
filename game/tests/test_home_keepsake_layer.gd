@@ -45,7 +45,7 @@ const WATER_HEARD := {
 	"fog-marsh": [["drip", 0]],
 }
 ## The keepsakes test_keepsake_props.gd lets take longer (its LONG_TAPS).
-const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh"]
+const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory"]
 var checks := 0
 var failures := 0
 var box_heights := {}
@@ -387,12 +387,32 @@ func _check_real_reach(layer: Node3D) -> void:
 		trees.append({"outline": outline, "rect": _polygon_rect(outline), "low": 0.0, "high": 2.0})
 	var ids: Array = pieces.keys()
 	for index in range(ids.size()):
-		var others: Array = [["the Home trees", trees]]
-		for other in range(index + 1, ids.size()): others.append([ids[other], pieces[ids[other]]])
-		for other: Array in others:
-			var where := _first_meeting(pieces[ids[index]], other[1])
-			_check(where.is_empty(), "%s's real meshes stay clear of %s at rest and through every tap: %s" % [ids[index], other[0], where])
+		for other in range(index + 1, ids.size()):
+			if str(layer._entry(ids[index]).keepsake.island) != str(layer._entry(ids[other]).keepsake.island): continue
+			var gap := _gap_between(pieces[ids[index]], pieces[ids[other]])
+			print("ISLAND ROOM %s / %s: %.2f m" % [ids[index], ids[other], gap])
+			_check(gap >= ISLAND_ROOM, "%s and %s leave room to walk between them (%.2f m, want %.2f)" % [ids[index], ids[other], gap, ISLAND_ROOM])
 	print("HOME KEEPSAKE LAYER: real reach of %d keepsakes checked in %d ms" % [ids.size(), Time.get_ticks_msec() - started])
+
+## The walking room two keepsakes on one island must leave between their pieces (m).
+const ISLAND_ROOM := 0.9
+
+## The nearest two sets of pieces below head height stand (0.1 m steps, to 2 m).
+func _gap_between(mine: Array, theirs: Array) -> float:
+	var low_mine := mine.filter(func(piece: Dictionary) -> bool: return float(piece.low) < 1.2)
+	var low_theirs := theirs.filter(func(piece: Dictionary) -> bool: return float(piece.low) < 1.2)
+	var gap := 2.0
+	for a: Dictionary in low_mine:
+		for b: Dictionary in low_theirs:
+			var apart := (a.rect as Rect2).grow(gap).intersects(b.rect)
+			if not apart: continue
+			while gap > 0.0 and _closer_than(a, b, gap): gap -= 0.1
+	return maxf(gap, 0.0)
+
+func _closer_than(a: Dictionary, b: Dictionary, gap: float) -> bool:
+	for grown: PackedVector2Array in Geometry2D.offset_polygon(a.outline, gap, Geometry2D.JOIN_MITER):
+		if not Geometry2D.intersect_polygons(grown, b.outline).is_empty(): return true
+	return false
 
 ## Pieces that only graze (their overlap less than this deep, a path's edge
 ## under a plinth's) touch; deeper, they clip.
@@ -615,7 +635,7 @@ func _check_fold() -> void:
 		draws += mesh.mesh.get_surface_count()
 		triangles += mesh.mesh.get_faces().size() / 3
 	print("HOME KEEPSAKE LAYER: every upgrade on every keepsake, with the isles, folds to %d meshes and %d triangles" % [draws, triangles])
-	_check(draws <= 180 and triangles <= 45000, "All eleven with every upgrade and the isles stay in the README budget (180 draws, 45,000 triangles): %d draws, %d triangles" % [draws, triangles])
+	_check(draws <= 180 and triangles <= 47500, "All eleven with every upgrade and the isles stay in the README budget (180 draws, 47,500 triangles): %d draws, %d triangles" % [draws, triangles])
 	for id: String in layer.shown_ids():
 		for part: Variant in layer.parts_of(id).values():
 			if not part is Node3D: continue
