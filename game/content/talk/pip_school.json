@@ -1,512 +1,691 @@
 {
- "lines": [
-  {
-   "id": "hello",
-   "on": "open",
-   "speaker": "elder",
-   "mood": "joy",
-   "place": "panel",
-   "text": [
-    "There you are. I'm Elder Cane. Am I late?",
-    "I left yesterday."
-   ]
+ "id": "pip-school",
+ "cues": {
+  "school_open": {
+   "on": "open"
   },
-  {
-   "id": "name_question",
+  "after_hello_open_name_picker": {
    "on": "open",
    "hook": "ask_for_name",
-   "needs_answer": true,
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "panel",
-   "text": "What do they call you?"
+   "needs_answer": true
   },
-  {
-   "id": "after_name",
+  "picker_closed_or_after_offline": {
+   "on": "open"
+  },
+  "before_first_walk": {
    "on": "open",
-   "speaker": "elder",
-   "mood": "joy",
-   "place": "panel",
-   "text": "{name}. Good. I'll try to hang on to that.",
-   "text_without_name": "I'll call you \"you\" for now. You look like one."
+   "leaves": "Skip school for now"
   },
-  {
-   "id": "after_name_2",
-   "on": "open",
-   "speaker": "elder",
-   "mood": "thinking",
-   "place": "panel",
-   "text": [
-    "My lunch is over there. My bench is over there.",
-    "That's the trouble with over there. There's two of them."
-   ]
-  },
-  {
-   "id": "start",
-   "on": "open",
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "panel",
-   "text": "Got time for a bit of Pip School? It's mostly walking about.",
-   "replies": [
-    {
-     "text": "Let's start school!",
-     "then": [
-      {
-       "id": "start.1",
-       "speaker": "elder",
-       "mood": "joy",
-       "place": "panel",
-       "text": [
-        "Off you go, then. I'll be right behind you.",
-        "Quite a long way right behind you."
-       ]
-      }
-     ]
-    },
-    {
-     "text": "What do we learn?",
-     "then": [
-      {
-       "id": "start.2",
-       "speaker": "elder",
-       "mood": "thinking",
-       "place": "panel",
-       "text": [
-        "How to be in two places at once.",
-        "I've never managed it. Some days I can barely do one."
-       ]
-      }
-     ]
-    },
-    {
-     "text": "Are you a turtle?",
-     "then": [
-      {
-       "id": "start.3",
-       "speaker": "elder",
-       "mood": "normal",
-       "place": "panel",
-       "text": [
-        "Tortoise. Turtles swim.",
-        "People are always hoping I'm the other one."
-       ]
-      }
-     ]
-    },
-    {
-     "text": "Skip school for now",
-     "does": "leave",
-     "then": [
-      {
-       "id": "start.4",
-       "speaker": "elder",
-       "mood": "normal",
-       "place": "panel",
-       "text": "I'll be right here, {name}. I usually am.",
-       "text_without_name": "I'll be right here. I usually am."
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "walk",
+  "idle_before_first_step_once": {
    "on": "still",
    "stage": "first-walk",
    "turn": 1,
    "after": 2.0,
-   "before": "walked",
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "bubble",
-   "text": "Drag to walk, {name}.",
-   "text_without_name": "Drag to walk. I'm good at watching."
+   "before": "walked"
   },
-  {
-   "id": "finish",
+  "idle_orange_in_ring_once": {
    "on": "still",
    "stage": "first-walk",
    "turn": 1,
    "after": 1.5,
-   "while": "at_goal",
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "bubble",
-   "text": "Tap Finish. I love that word."
+   "while": "at_goal"
   },
-  {
-   "id": "two_of_you",
+  "first_blue_turn_starts": {
    "on": "turn",
    "stage": "first-walk",
-   "turn": 2,
-   "speaker": "elder",
-   "mood": "thinking",
-   "place": "bubble",
-   "text": "Two of you. Which one do I mark late?",
-   "then": [
-    {
-     "id": "two_of_you_2",
-     "speaker": "blue",
-     "mood": "surprised",
-     "place": "bubble",
-     "text": "Is that how you walk?"
-    }
-   ]
+   "turn": 2
   },
-  {
-   "id": "plate",
+  "idle_before_first_plate_once": {
    "on": "still",
    "stage": "hold-the-plank",
    "turn": 1,
    "after": 3.0,
-   "before": "pad:near-plate",
-   "speaker": "elder",
-   "mood": "thinking",
-   "place": "bubble",
-   "text": "Stand on that board a moment. I would."
+   "before": "pad:near-plate"
   },
-  {
-   "id": "plank",
+  "orange_first_holds_plank_for_blue": {
    "on": "bridge_opened:plank",
    "stage": "hold-the-plank",
-   "turn": 2,
-   "speaker": "orange",
-   "mood": "normal",
-   "place": "bubble",
-   "text": "I've got an itch. Be quick.",
-   "then": [
-    {
-     "id": "plank_2",
-     "speaker": "blue",
-     "mood": "surprised",
-     "place": "bubble",
-     "text": "Where?"
-    },
-    {
-     "id": "plank_3",
-     "speaker": "orange",
-     "mood": "sad",
-     "place": "bubble",
-     "text": "Behind my leaf."
-    },
-    {
-     "id": "plank_4",
-     "speaker": "blue",
-     "mood": "normal",
-     "place": "bubble",
-     "text": "I'll be very quick."
-    }
-   ]
+   "turn": 2
   },
-  {
-   "id": "hold_it",
-   "on": "floor:yard",
-   "stage": "hold-the-plank",
-   "turn": 2,
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "bubble",
-   "text": "Now hold it open for the other one."
-  },
-  {
-   "id": "lunch",
+  "basket_on_pedestal_at_start": {
    "on": "turn",
    "stage": "hands-full",
-   "turn": 1,
-   "speaker": "elder",
-   "mood": "thinking",
-   "place": "bubble",
-   "text": "Gently with that basket. It's my lunch."
+   "turn": 1
   },
-  {
-   "id": "pickup",
+  "idle_beside_basket_before_first_pickup_once": {
    "on": "still",
    "stage": "hands-full",
    "after": 3.0,
    "before": "item_taken:basket",
-   "while": "action:take",
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "bubble",
-   "text": "Try the action button. I never have."
+   "while": "action:take"
+  },
+  "first_basket_picked_up": {
+   "on": "item_taken:basket",
+   "stage": "hands-full"
+  },
+  "first_reach_throw_mark_carrying_basket": {
+   "on": "action:throw",
+   "stage": "hands-full"
+  },
+  "first_basket_lands": {
+   "on": "item_landed:basket",
+   "stage": "hands-full"
+  },
+  "first_basket_drop_on_stones_turn_ends": {
+   "on": "dropped:p0",
+   "stage": "hands-full"
+  },
+  "blue_turn_before_first_throw_replay": {
+   "on": "turn",
+   "stage": "hands-full",
+   "turn": 2
+  },
+  "basket_set_on_bench": {
+   "on": "rests:bench",
+   "stage": "the-school-bell"
+  },
+  "both_ring_school_bell": {
+   "on": "scene:dong"
+  },
+  "after_bell": {
+   "on": "done"
+  },
+  "after_lunch_spot_answer": {
+   "on": "done",
+   "hook": "give_hint_items",
+   "hook_at": 1,
+   "needs_answer": true
+  },
+  "whistles_given": {
+   "on": "done"
+  },
+  "floor:yard": {
+   "on": "floor:yard",
+   "stage": "hold-the-plank",
+   "turn": 2
+  }
+ },
+ "scenes": [
+  {
+   "trigger": "school_open",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "joy",
+     "place": "panel",
+     "text": [
+      "There you are. I'm Elder Cane. Am I late?",
+      "I left yesterday."
+     ]
+    }
+   ]
   },
   {
-   "id": "heavy",
-   "on": "item_taken:basket",
-   "stage": "hands-full",
-   "speaker": "orange",
-   "mood": "surprised",
-   "place": "bubble",
-   "text": "It weighs a ton! Is this all for you?",
-   "then": [
+   "trigger": "after_hello_open_name_picker",
+   "lines": [
     {
-     "id": "heavy_2",
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "What do they call you?"
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "picker_closed_or_after_offline",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "joy",
+     "place": "panel",
+     "text": [
+      "{name}. Good. I'll try to hang on to that."
+     ],
+     "text_without_name": [
+      "I'll call you \"you\" for now. You look like one."
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "thinking",
+     "place": "panel",
+     "text": [
+      "My lunch is over there. My bench is over there.",
+      "That's the trouble with over there. There's two of them."
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "before_first_walk",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "Got time for a bit of Pip School? It's mostly walking about."
+     ]
+    },
+    {
+     "choice": "orange",
+     "options": [
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "joy",
+         "place": "panel",
+         "text": [
+          "Off you go, then. I'll be right behind you.",
+          "Quite a long way right behind you."
+         ]
+        }
+       ],
+       "text": "Let's start school!"
+      },
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "thinking",
+         "place": "panel",
+         "text": [
+          "How to be in two places at once.",
+          "I've never managed it. Some days I can barely do one."
+         ]
+        }
+       ],
+       "text": "What do we learn?"
+      },
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "normal",
+         "place": "panel",
+         "text": [
+          "Tortoise. Turtles swim.",
+          "People are always hoping I'm the other one."
+         ]
+        }
+       ],
+       "text": "Are you a turtle?"
+      },
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "normal",
+         "place": "panel",
+         "text": [
+          "I'll be right here, {name}. I usually am."
+         ],
+         "text_without_name": [
+          "I'll be right here. I usually am."
+         ]
+        }
+       ],
+       "text": "Skip school for now"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "idle_before_first_step_once",
+   "lines": [
+    {
      "speaker": "elder",
      "mood": "normal",
      "place": "bubble",
-     "text": "Lovely weather, isn't it?"
+     "text": [
+      "Drag to walk, {name}."
+     ],
+     "text_without_name": [
+      "Drag to walk. I'm good at watching."
+     ]
     }
    ]
   },
   {
-   "id": "throw",
-   "on": "action:throw",
-   "stage": "hands-full",
-   "speaker": "elder",
-   "mood": "surprised",
-   "place": "bubble",
-   "text": "Just how gently can you throw my lunch?"
-  },
-  {
-   "id": "lands",
-   "on": "item_landed:basket",
-   "stage": "hands-full",
-   "speaker": "elder",
-   "mood": "thinking",
-   "place": "bubble",
-   "text": "Bump. Bump. That'll be the pudding."
-  },
-  {
-   "id": "drop",
-   "on": "dropped:p0",
-   "stage": "hands-full",
-   "speaker": "elder",
-   "mood": "surprised",
-   "place": "bubble",
-   "text": "Never mind. I've had wetter lunches."
-  },
-  {
-   "id": "catch",
-   "on": "turn",
-   "stage": "hands-full",
-   "turn": 2,
-   "speaker": "blue",
-   "mood": "surprised",
-   "place": "bubble",
-   "text": "I've never caught lunch before."
-  },
-  {
-   "id": "bench",
-   "on": "rests:bench",
-   "stage": "the-school-bell",
-   "speaker": "elder",
-   "mood": "joy",
-   "place": "bubble",
-   "text": "Ah. Now, would you two like to…"
-  },
-  {
-   "id": "dong",
-   "on": "scene:dong",
-   "speaker": "elder",
-   "mood": "surprised",
-   "place": "big_moment",
-   "text": "DONG."
-  },
-  {
-   "id": "bell",
-   "on": "done",
-   "speaker": "orange",
-   "mood": "sad",
-   "place": "panel",
-   "text": "Sorry, sir. Was that right in your ear?"
-  },
-  {
-   "id": "bell_2",
-   "on": "done",
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "panel",
-   "text": "Both of them. Very even. Well done."
-  },
-  {
-   "id": "bell_3",
-   "on": "done",
-   "speaker": "elder",
-   "mood": "thinking",
-   "place": "panel",
-   "text": [
-    "Every day since spring. The second I lift this lid,",
-    "somebody rings a bell."
-   ]
-  },
-  {
-   "id": "bell_4",
-   "on": "done",
-   "speaker": "blue",
-   "mood": "surprised",
-   "place": "panel",
-   "text": "Every DAY? Who?"
-  },
-  {
-   "id": "bell_5",
-   "on": "done",
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "panel",
-   "text": "I hoped you might have seen. You're always standing right there."
-  },
-  {
-   "id": "bell_6",
-   "on": "done",
-   "speaker": "orange",
-   "mood": "sad",
-   "place": "panel",
-   "text": [
-    "We never see anyone, sir.",
-    "We're always too busy ringing the bell."
-   ]
-  },
-  {
-   "id": "bell_7",
-   "on": "done",
-   "speaker": "elder",
-   "mood": "thinking",
-   "place": "panel",
-   "text": "…"
-  },
-  {
-   "id": "bell_8",
-   "on": "done",
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "panel",
-   "text": "Yes.",
-   "replies": [
+   "trigger": "idle_orange_in_ring_once",
+   "lines": [
     {
-     "text": "We'll catch them, sir!",
-     "then": [
-      {
-       "id": "bell.1",
-       "speaker": "elder",
-       "mood": "normal",
-       "place": "panel",
-       "text": "I'm sure you will. You're always so close."
-      }
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "bubble",
+     "text": [
+      "Tap Finish. I love that word."
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "first_blue_turn_starts",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "thinking",
+     "place": "bubble",
+     "text": [
+      "Two of you. Which one do I mark late?"
      ]
     },
     {
-     "text": "Could it be us?",
-     "then": [
+     "speaker": "blue",
+     "mood": "surprised",
+     "place": "bubble",
+     "text": [
+      "Is that how you walk?"
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "idle_before_first_plate_once",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "thinking",
+     "place": "bubble",
+     "text": [
+      "Stand on that board a moment. I would."
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "orange_first_holds_plank_for_blue",
+   "lines": [
+    {
+     "speaker": "orange",
+     "mood": "normal",
+     "place": "bubble",
+     "text": [
+      "I've got an itch. Be quick."
+     ]
+    },
+    {
+     "speaker": "blue",
+     "mood": "surprised",
+     "place": "bubble",
+     "text": [
+      "Where?"
+     ]
+    },
+    {
+     "speaker": "orange",
+     "mood": "sad",
+     "place": "bubble",
+     "text": [
+      "Behind my leaf."
+     ]
+    },
+    {
+     "speaker": "blue",
+     "mood": "normal",
+     "place": "bubble",
+     "text": [
+      "I'll be very quick."
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "floor:yard",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "bubble",
+     "text": [
+      "Now hold it open for the other one."
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "basket_on_pedestal_at_start",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "thinking",
+     "place": "bubble",
+     "text": [
+      "Gently with that basket. It's my lunch."
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "idle_beside_basket_before_first_pickup_once",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "bubble",
+     "text": [
+      "Try the action button. I never have."
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "first_basket_picked_up",
+   "lines": [
+    {
+     "speaker": "orange",
+     "mood": "surprised",
+     "place": "bubble",
+     "text": [
+      "It weighs a ton! Is this all for you?"
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "bubble",
+     "text": [
+      "Lovely weather, isn't it?"
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "first_reach_throw_mark_carrying_basket",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "surprised",
+     "place": "bubble",
+     "text": [
+      "Just how gently can you throw my lunch?"
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "first_basket_lands",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "thinking",
+     "place": "bubble",
+     "text": [
+      "Bump. Bump. That'll be the pudding."
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "first_basket_drop_on_stones_turn_ends",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "surprised",
+     "place": "bubble",
+     "text": [
+      "Never mind. I've had wetter lunches."
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "blue_turn_before_first_throw_replay",
+   "lines": [
+    {
+     "speaker": "blue",
+     "mood": "surprised",
+     "place": "bubble",
+     "text": [
+      "I've never caught lunch before."
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "basket_set_on_bench",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "joy",
+     "place": "bubble",
+     "text": [
+      "Ah. Now, would you two like to…"
+     ]
+    }
+   ]
+  },
+  {
+   "trigger": "both_ring_school_bell",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "surprised",
+     "place": "moment",
+     "text": [
+      "DONG."
+     ]
+    },
+    {
+     "picture": "Close on the bench. Elder lifts the lid. DONG. His hand stops. The lid falls shut. He looks at the pips, who are still holding the bell rope. The pips look behind them to see who did it. Hold it."
+    }
+   ]
+  },
+  {
+   "trigger": "after_bell",
+   "lines": [
+    {
+     "speaker": "orange",
+     "mood": "sad",
+     "place": "panel",
+     "text": [
+      "Sorry, sir. Was that right in your ear?"
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "Both of them. Very even. Well done."
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "thinking",
+     "place": "panel",
+     "text": [
+      "Every day since spring. The second I lift this lid,",
+      "somebody rings a bell."
+     ]
+    },
+    {
+     "speaker": "blue",
+     "mood": "surprised",
+     "place": "panel",
+     "text": [
+      "Every DAY? Who?"
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "I hoped you might have seen. You're always standing right there."
+     ]
+    },
+    {
+     "speaker": "orange",
+     "mood": "sad",
+     "place": "panel",
+     "text": [
+      "We never see anyone, sir.",
+      "We're always too busy ringing the bell."
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "thinking",
+     "place": "panel",
+     "text": [
+      "…"
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "Yes."
+     ]
+    },
+    {
+     "choice": "orange",
+     "options": [
       {
-       "id": "bell.2",
-       "speaker": "blue",
-       "mood": "surprised",
-       "place": "panel",
-       "text": [
-        "US? We ring the LUNCH bell.",
-        "He means the one that goes off when he opens his lunch."
-       ]
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "normal",
+         "place": "panel",
+         "text": [
+          "I'm sure you will. You're always so close."
+         ]
+        }
+       ],
+       "text": "We'll catch them, sir!"
       },
       {
-       "id": "bell.2_2",
-       "speaker": "elder",
-       "mood": "normal",
-       "place": "panel",
-       "text": "Who indeed."
+       "leads_to": [
+        {
+         "speaker": "blue",
+         "mood": "surprised",
+         "place": "panel",
+         "text": [
+          "US? We ring the LUNCH bell.",
+          "He means the one that goes off when he opens his lunch."
+         ]
+        },
+        {
+         "speaker": "elder",
+         "mood": "normal",
+         "place": "panel",
+         "text": [
+          "Who indeed."
+         ]
+        }
+       ],
+       "text": "Could it be us?"
+      },
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "thinking",
+         "place": "panel",
+         "text": [
+          "Two ghosts, I think. Quite short."
+         ]
+        }
+       ],
+       "text": "Is it a ghost?"
+      },
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "sad",
+         "place": "panel",
+         "text": [
+          "Oh, before the bell? It's gone now.",
+          "It was a nice one, too."
+         ]
+        }
+       ],
+       "text": "What were you saying?"
       }
      ]
     },
     {
-     "text": "Is it a ghost?",
-     "then": [
-      {
-       "id": "bell.3",
-       "speaker": "elder",
-       "mood": "thinking",
-       "place": "panel",
-       "text": "Two ghosts, I think. Quite short."
-      }
-     ]
-    },
-    {
-     "text": "What were you saying?",
-     "then": [
-      {
-       "id": "bell.4",
-       "speaker": "elder",
-       "mood": "sad",
-       "place": "panel",
-       "text": [
-        "Oh, before the bell? It's gone now.",
-        "It was a nice one, too."
-       ]
-      }
+     "speaker": "blue",
+     "mood": "joy",
+     "place": "panel",
+     "text": [
+      "Right. We catch whoever it is.",
+      "And we find you a lunch spot with no bells at all."
      ]
     }
    ]
   },
   {
-   "id": "bell_9",
-   "on": "done",
-   "speaker": "blue",
-   "mood": "joy",
-   "place": "panel",
-   "text": [
-    "Right. We catch whoever it is.",
-    "And we find you a lunch spot with no bells at all."
+   "trigger": "after_lunch_spot_answer",
+   "lines": [
+    {
+     "speaker": "elder",
+     "mood": "joy",
+     "place": "panel",
+     "text": [
+      "There's a very quiet loft, {name}.",
+      "It's a long way off. Take your time."
+     ],
+     "text_without_name": [
+      "There's a very quiet loft I know.",
+      "It's a long way off. Take your time."
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "Take these whistles. Blow one and I can hear you,",
+      "and you can hear me.",
+      "If you're stuck, I'll tell you what I can remember."
+     ]
+    }
    ]
   },
   {
-   "id": "loft",
-   "on": "done",
-   "speaker": "elder",
-   "mood": "joy",
-   "place": "panel",
-   "text": [
-    "There's a very quiet loft, {name}.",
-    "It's a long way off. Take your time."
-   ],
-   "text_without_name": [
-    "There's a very quiet loft I know.",
-    "It's a long way off. Take your time."
+   "trigger": "whistles_given",
+   "lines": [
+    {
+     "speaker": "orange",
+     "mood": "joy",
+     "place": "panel",
+     "text": [
+      "We'll call you the minute it's quiet!"
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "Every minute. Lovely. I'd better set off now."
+     ]
+    },
+    {
+     "speaker": "orange",
+     "mood": "thinking",
+     "place": "panel",
+     "text": [
+      "He's sat down."
+     ]
+    },
+    {
+     "speaker": "blue",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "That might be the first bit."
+     ]
+    }
    ]
-  },
-  {
-   "id": "loft_2",
-   "on": "done",
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "panel",
-   "text": [
-    "Take these whistles. Blow one and I can hear you,",
-    "and you can hear me.",
-    "If you're stuck, I'll tell you what I can remember."
-   ],
-   "hook": "give_hint_items",
-   "needs_answer": true
-  },
-  {
-   "id": "goodbye",
-   "on": "done",
-   "speaker": "orange",
-   "mood": "joy",
-   "place": "panel",
-   "text": "We'll call you the minute it's quiet!"
-  },
-  {
-   "id": "goodbye_2",
-   "on": "done",
-   "speaker": "elder",
-   "mood": "normal",
-   "place": "panel",
-   "text": "Every minute. Lovely. I'd better set off now."
-  },
-  {
-   "id": "goodbye_3",
-   "on": "done",
-   "speaker": "orange",
-   "mood": "thinking",
-   "place": "panel",
-   "text": "He's sat down."
-  },
-  {
-   "id": "goodbye_4",
-   "on": "done",
-   "speaker": "blue",
-   "mood": "normal",
-   "place": "panel",
-   "text": "That might be the first bit."
   }
  ]
 }

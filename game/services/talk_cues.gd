@@ -1,15 +1,16 @@
 extends RefCounted
-## When a level's characters speak. A chapter's descriptor names its talk file ("talk", under content/talk/):
-## {"lines": [...]}, in order, each line whole with its words, its replies and what sets it off:
-##   "id", "speaker", "mood", "place" ("bubble", "panel" or "big_moment"), "text", "text_without_name" (when "text" uses
-##   {name}) and "replies" (services/talk_run.gd);
-##   "on": what sets it off, "stage": only in that stage, "turn": only on that turn of the stage, "after": seconds (for
-##   "still"), "before": an event that makes a "still" line pointless once it has happened, "while": "at_goal" (the live
-##   pip stands at the lit goal), a true flag of the snapshot or an action on offer ("action:take"), "hook": what to ask the game for before the line
-##   (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
-##   "then": the lines that answer a bubble at once, each a line like any other without an "on".
-## "text" may be a list of pages: one tap each in a full talk, one bubble after another in play ("text_without_name" has as
-## many). read() turns every page into a line of its own, so nothing after it knows about pages.
+## When a level's characters speak. A chapter's descriptor names its talk file ("talk", under content/talk/): one level of the
+## story script as it is, and what sets each of its scenes off:
+##   "scenes": [{"trigger", "lines": [...]}], each line {"speaker", "mood", "place" ("bubble", "panel" or "moment"), "text": [pages]},
+##   with "text_without_name" (as many pages) when "text" uses {name}, or "variants" {personality: [pages]} for "text";
+##   {"choice", "options": [{"text", "leads_to": [lines]}]}, the replies to the line before it; {"picture"}: a note for the art;
+##   "cues": {trigger: what sets it off}, by default the trigger itself: "on" (below), "stage": only in that stage, "turn": only on
+##   that turn of the stage, "after": seconds (for "still"), "before": an event that makes a "still" line pointless once it has
+##   happened, "while": "at_goal" (the live pip stands at the lit goal), a true flag of the snapshot or an action on offer
+##   ("action:take"), "hook": what to ask the game for (presentation/level_talk.gd HOOKS) before line "hook_at" (the first),
+##   "needs_answer": that line is said only when it came back with something, "leaves": the reply that leaves the level.
+## read() turns that into lines, each whole with its "id", its "replies" (services/talk_run.gd) and, on a scene's first, its cue;
+## every page is a line of its own: one tap each in a full talk, one bubble after another in play ("then").
 ## `on` is "open" (the full talk before the level's very first turn), "done" (the full talk after its ending), "turn" (a live
 ## turn begins), "watch" (the friend's turn starts playing back), "still" (the player has not touched anything for `after`
 ## seconds), "walked" (the first step of a turn), "floor:<id>" (the live pip has
@@ -22,6 +23,8 @@ const TICK_RATE := 30.0
 const MOVED := 2
 ## The moments of a full talk; every other cue is a line in play.
 const FULL := ["open", "done"]
+## Which of a line's "variants" a pip says in solo play, until the player can pick their own.
+const PERSONALITY := {"orange": "cheery", "blue": "curious"}
 ## Whether the live pip stands at the lit goal, asked only when a line waits for it (the screen's, it has the simulation).
 var at_goal: Callable
 var _cues: Array = []
@@ -42,7 +45,45 @@ func setup(lines: Array) -> void:
 ## The lines of a talk file, [] when it does not load.
 static func read(path: String) -> Array:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if not path.is_empty() else null
-	return pages(parsed.lines) if parsed is Dictionary and parsed.get("lines") is Array else []
+	return script_lines(parsed) if parsed is Dictionary else []
+
+static func script_lines(level: Dictionary) -> Array:
+	var result: Array = []
+	for scene: Dictionary in level.get("scenes", []):
+		var trigger := str(scene.trigger)
+		var cue := {"on": trigger}
+		cue.merge(level.get("cues", {}).get(trigger, {}), true)
+		var said := _said_lines(scene.lines, trigger, str(cue.get("leaves", "")))
+		if said.is_empty(): continue
+		if cue.has("hook"):
+			var asks: Dictionary = said[int(cue.get("hook_at", 0))]
+			for key: String in ["hook", "needs_answer"]: asks[key] = cue.get(key, false)
+		for key: String in ["hook", "hook_at", "needs_answer", "leaves"]: cue.erase(key)
+		if str(cue.on) in FULL:
+			for line: Dictionary in said: line.on = cue.on
+		else: said = [said[0].merged({"then": said.slice(1)})]
+		said[0].merge(cue)
+		result.append_array(said)
+	return pages(result)
+
+static func _said_lines(source: Array, id: String, leaves: String) -> Array:
+	var result: Array = []
+	for line: Dictionary in source:
+		var line_id := "%s.%d" % [id, result.size()]
+		if line.has("choice"):
+			result[-1].replies = line.options.map(func(option: Dictionary) -> Dictionary:
+				var words: Variant = _worded(option, str(line.choice))
+				var reply := {"text": words, "then": _said_lines(option.get("leads_to", []), "%s:%s" % [line_id, words], leaves)}
+				if words == leaves: reply.does = "leave"
+				return reply)
+		elif not line.has("picture"):
+			var said := {"id": line_id, "speaker": line.speaker, "mood": line.mood, "place": line.place, "text": _worded(line, str(line.speaker))}
+			if line.has("text_without_name"): said.text_without_name = line.text_without_name
+			result.append(said)
+	return result
+
+static func _worded(line: Dictionary, speaker: String) -> Variant:
+	return line.variants[PERSONALITY.get(speaker, "cheery")] if line.get("variants") is Dictionary else line.text
 
 ## `lines` with every page a line of its own: the first keeps what sets it off, the last keeps the replies.
 static func pages(lines: Array) -> Array:
