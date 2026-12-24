@@ -50,7 +50,7 @@ func _falloff() -> void:
 
 func _owns() -> void:
 	var feels := ControlFeels.new()
-	var beside := {"tick": 100, "players": {"p0": {"ghost": true}, "p1": {}}, "active_slot": "p1", "events": []}
+	var beside := {"tick": 100, "players": {"p0": {"ghost": true}, "p1": {"x": 0, "z": 0}}, "active_slot": "p1", "events": []}
 	_check(not feels.owns(beside), "A piece that moves while the live pip did nothing is the memory's")
 	_check(feels.owns({"tick": 100, "players": {"p0": {}, "p1": {}}}), "With no memory everything is the live pip's")
 	var press := beside.duplicate()
@@ -221,7 +221,7 @@ func _jumps(world: Node3D) -> void:
 	world.impacts.note(down, true)
 	_check(world.impacts._due.size() == 1 and world.impacts._due[0].feel == &"soft", "A jump lands softly")
 	world.impacts.advance(FRAME)
-	_check(_puffs(world) == 1 and world.actors.p0.landing_squash() > 0.0 and not world.camera_exploration.shaking() and buzzes.is_empty(), "with dust and a squash, no shake and no buzz")
+	_check(_puffs(world) == 1 and world.actors.p0.landing_squash() > 0.0 and not world.camera_exploration.shaking() and buzzes.is_empty(), "with dust and a squash, no shake and no buzz: %d puffs, squash %s, shaking %s, %s" % [_puffs(world), world.actors.p0.landing_squash(), world.camera_exploration.shaking(), buzzes])
 	_settle(world)
 	up.players.p0.height = 320
 	world.impacts.note(up, true)

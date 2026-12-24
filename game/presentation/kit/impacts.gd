@@ -50,6 +50,8 @@ const OWN_TICKS := 30
 ## How far from the middle of the view (in view heights) an impact is whole, and where only its "far" is left.
 const NEAR := 0.7
 const FAR := 1.8
+## The far share of a big piece setting off.
+const START_FAR := 0.4
 ## Below this share nothing shows and below this strength nothing buzzes.
 const LEAST := 0.05
 ## Impacts waiting at once, and puffs drawn at once (a phone's cap; the oldest gives way).
@@ -94,7 +96,7 @@ func begin(immediate: bool) -> void:
 ## Plays `feel` at `spots` (a global point, an Array of them, or null for all round) `strength` strong.
 ## `extra`: "after" (s until it lands), "body" (what gives: pips or things, an Array), "slot" (the pip whose
 ## it is; left out, a piece's, which note() settles), "both" (true: it is everyone's, never a memory's),
-## "seed" (which way it leans), "seconds" (another length of shake), "shake", "dust", "buzz" (false for none).
+## "seed" (which way it leans), "seconds" and "far" (instead of the feel's), "shake", "dust", "buzz" (false for none).
 func play(feel: StringName, spots: Variant = null, strength: float = 1.0, extra: Dictionary = {}) -> void:
 	if _placing or strength <= 0.0 or not FEELS.has(feel): return
 	var points: Array = spots if spots is Array else [] if spots == null else [spots]
@@ -116,7 +118,8 @@ func big_change(kind: String, id: String, direction: int, gain: float, seconds: 
 	if kind in BigChange.RUMBLES:
 		play(&"rumble", null, gain, {"seed": seed, "seconds": clampf(last, 0.5, BigChange.SHAKE.max_seconds)})
 		return
-	play(&"soft", spots, gain, {"seed": seed, "dust": false, "buzz": false})
+	# Felt wherever the piece is, off screen too.
+	play(&"soft", spots, gain, {"seed": seed, "dust": false, "buzz": false, "far": START_FAR})
 	play(&"slam" if gain >= BigChange.SLAM_HEFT else &"thud", spots, gain, {"seed": seed ^ 0x5bd1, "after": last, "dust": direction > 0})
 
 ## A tick as the world shows it: its events land, and the pieces that moved in it are settled as the live
@@ -224,7 +227,7 @@ func _hit(entry: Dictionary) -> float:
 	if not entry.points.is_empty():
 		var away := INF
 		for point: Vector3 in entry.points: away = minf(away, distance(rig, point))
-		near = share(away, float(feel.far))
+		near = share(away, float(extra.get("far", feel.far)))
 	strength *= near
 	if near < LEAST: return 0.0
 	if extra.get("shake", true) and _world.big_change_shake and not _world.reduced_motion:
@@ -253,7 +256,11 @@ func _puff(at: Vector3, size: float) -> void:
 	if not is_instance_valid(parent) or not parent.is_inside_tree(): return
 	var spot := parent.to_local(at)
 	# A stage built anew took its puffs with it.
-	_puffs = _puffs.filter(func(puff: RefCounted) -> bool: return is_instance_valid(puff.root) and puff.root.get_parent() == parent and puff.reduced() == _world.reduced_motion)
+	for index in range(_puffs.size() - 1, -1, -1):
+		var puff := _puffs[index]
+		if is_instance_valid(puff.root) and puff.root.get_parent() == parent and puff.reduced() == _world.reduced_motion: continue
+		if is_instance_valid(puff.root): puff.root.queue_free()
+		_puffs.remove_at(index)
 	if _puffs.size() < PUFFS and not _puffs.any(func(puff: RefCounted) -> bool: return not puff.busy):
 		_puffs.append(AbilityFx.kept_dust(parent, spot, size, _world.reduced_motion))
 		return
