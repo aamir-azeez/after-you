@@ -80,7 +80,8 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		{"do": "prop", "id": "lid", "tilt": [0, 0], "time": 0.16, "ease": "in"},
 		{"do": "wait", "time": 1.7},
-		# He looks at them, slowly. They are still holding the rope.
+		# He shuffles clear of the bench and looks at them, slowly. They are still holding the rope.
+		{"do": "prop", "id": "elder", "act": "walk", "to": [3.8, -0.14, 4.8], "time": 0.7},
 		{"do": "prop", "id": "elder", "turn": 105, "time": 1.0},
 		{"do": "wait", "time": 1.3},
 		{"do": "camera", "at": [-0.55, 0.9, 2.8], "size": 8.2, "time": 1.2},
@@ -102,6 +103,7 @@ const DATA := {
 		{"do": "camera", "home": true, "time": 2.0},
 		{"do": "prop", "id": "rope_l", "to": [0, 0, 0], "time": 0.7, "ease": "back"},
 		{"do": "prop", "id": "rope_r", "to": [0, 0, 0], "time": 0.7, "ease": "back"},
+		{"do": "prop", "id": "elder", "act": "walk", "to": [3.25, -0.14, 4.8], "time": 0.7},
 		{"do": "prop", "id": "elder", "turn": 40, "time": 1.2},
 		{"do": "prop", "id": "leaves", "alpha": 0.0, "time": 1.2},
 		{"do": "prop", "id": "warmth", "alpha": 0.0, "time": 1.2},
