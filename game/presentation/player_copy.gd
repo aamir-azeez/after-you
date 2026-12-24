@@ -279,6 +279,8 @@ const POLLEN_LATE_STAGE := "This stage was from an earlier week, so it pays a li
 const POLLEN_ROW_DUEL_HELD := "Duel bonus +%s, paid when the duel ends"
 const POLLEN_ROW_FIRST_CLEAR := "First clear"
 const POLLEN_ROW_FIRST_HARD_CLEAR := "First Hard clear"
+const POLLEN_ROW_CATCHES := "Fishing"
+const POLLEN_CATCHES_FULL := "Your catches have sold for all they can today."
 const POLLEN_ROW_EARNED := "Pollen earned"
 ## Under an item bloom's tag: where the item went and its tier ("Added to your Wardrobe. Common.").
 const POLLEN_ITEM_ADDED := "Added to your Wardrobe. %s."
@@ -432,12 +434,27 @@ const WARDROBE_ERROR := "That didn't go through. Try again."
 ## The Wardrobe's Abilities tab (presentation/wardrobe_abilities.gd): worn on the pip's back, levels 1 to 3.
 const ABILITIES_TAB := "Abilities"
 const ABILITIES_NOTE := "Takes effect on a new game."
-const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lifesaver": "Lifesaver"}
+const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lifesaver": "Lifesaver", "squirter": "Squirter", "fishingrod": "Fishing rod", "yoyo": "Yo-yo"}
 const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"
 const ABILITY_NEW_GAME_NOTE := "Your new ability will be equipped when you start a new game."
-## Throw tapped with empty hands (ability_turn.gd refuse_without_item).
+## The ability button tapped when it can't be used, by why (core/physical/abilities.gd RESTING and the rest; ability_turn.gd refused).
 const ABILITY_NEEDS_ITEM := "You have nothing to throw. Pick something up first."
+const ABILITY_HANDS_FULL := "Put down what you're holding first."
+const ABILITY_NO_EDGE := "Stand near an edge to fish."
+const ABILITY_RESTING := "%s is resting. Give it a moment."
+const ABILITY_RESTING_TURNS := "%s is resting. It will be ready on a later turn."
+const ABILITY_ARMED := "Swap is set. You two trade places on the next turn."
+const ABILITY_AUTOMATIC := {"lifesaver": "Lifesaver works by itself. It saves you when you fall.", "yoyo": "Yo-yo works by itself. It brings back an item you lose."}
+const ABILITY_WAITING := "You can't use this while you wait for your friend."
+## The level's ability is one this room can't play yet (ability_turn.gd held_out): no friend is in it, or the friend's app is older.
+const ABILITY_NO_FRIEND_YET := "%s works here once your friend joins with the newest After You."
+const ABILITY_ROOM_TOO_OLD := "%s works here once you both have the newest After You."
+## The Fishing rod: what a cast can bring up, by number (core/physical/abilities.gd catch_of; the prices are the server's,
+## backend/src/pollen/fishing.ts, cheapest first), and what the toast says: in a room, and solo.
+const ABILITY_CATCHES: Array[String] = ["an old boot", "a soggy sock", "a tin can", "a rubber duck", "a teacup", "a small fish", "a kettle", "a big fish", "a toy boat", "a golden fish"]
+const ABILITY_CAUGHT := "You caught %s!"
+const ABILITY_CAUGHT_SOLO := "You caught %s! Catches don't sell in solo games."
 const ABILITY_XP_MORE := "%s more XP to level up"
 ## What a level gives, built from the catalog's rest numbers (presentation/ability_lines.gd): a rest in seconds, or
 ## how often in turns (every turn, every 2nd, every 3rd).

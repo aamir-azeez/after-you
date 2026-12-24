@@ -85,11 +85,14 @@ static func rows(receipt: Dictionary, full_journey: bool = true, fruits: bool = 
 		out.append(row)
 	elif item.has("pollen"):
 		out.append(_row("item_pollen", PlayerCopy.POLLEN_ITEM_BLOOM_POLLEN % PollenMoney.grouped(int(item.pollen))))
+	var fish: Dictionary = receipt.get("fish", {})
+	if int(fish.get("earned", 0)) > 0: out.append(_row("fish", PlayerCopy.POLLEN_ROW_CATCHES, PollenMoney.grouped(int(fish.earned)), true))
+	if fish.get("left", 1) == 0: out.append(_row("reason", PlayerCopy.POLLEN_CATCHES_FULL))
 	var clears: Array = receipt.get("clears", [])
 	for clear: Dictionary in clears:
 		out.append(_row("clear", PlayerCopy.POLLEN_ROW_FIRST_HARD_CLEAR if clear.get("kind") == "hardclear" else PlayerCopy.POLLEN_ROW_FIRST_CLEAR, PollenMoney.grouped(int(clear.get("total", 0))), true))
 	# More than one part (a turn and its clears, or a bloom's Pollen): what it all came to.
-	var parts := int(not turn.is_empty()) + clears.size() + int(item.has("pollen"))
+	var parts := int(not turn.is_empty()) + clears.size() + int(item.has("pollen")) + int(int(fish.get("earned", 0)) > 0)
 	if parts > 1: out.append(_row("earned", PlayerCopy.POLLEN_ROW_EARNED, PollenMoney.grouped(int(receipt.get("earned", 0))), true))
 	if fruits: out.append_array(fruit_rows(receipt))
 	return out

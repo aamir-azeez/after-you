@@ -25,6 +25,7 @@ const Motion = preload("res://presentation/kit/motion.gd")
 const SparkleStar = preload("res://presentation/kit/sparkle_star.gd")
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const ThrowRing = preload("res://presentation/kit/throw_ring.gd")
+const Primitives = preload("res://presentation/kit/primitives.gd")
 
 const SWAP := &"swap"
 const POP := &"pop"
@@ -130,6 +131,24 @@ static func throw_bursts(events: Array, trails: Dictionary, item_of: Callable, r
 			if parent != null:
 				made.append(SplashBurst.start(parent, at, 0.5, reduced) if lost else start(DUST, parent, at, 0.5, reduced))
 	return made
+
+## Plain stand-ins until the Squirter's water, the Fishing rod's float and its ten catches have their models
+## (services/ability_catalog.gd BACK_ITEMS_READY): one ball each, the catches coloured by what they are.
+const PROP_LOOKS := {"shot": [0.08, Color("4fb4ea")], "cast": [0.06, Color("e5584a")]}
+const CATCH_RADIUS := 0.12
+const CATCH_COLORS: Array[Color] = [Color("8a5a34"), Color("9aa5b1"), Color("8fb8c8"), Color("f6c63a"), Color("fff1d6"), Color("7fb7d6"), Color("5f7f8f"), Color("4a7fe0"), Color("e5584a"), Color("f6bb2f")]
+## How high (cm) the float sits: about the water's face.
+const FLOAT_CM := -20
+
+static func prop_stand_in(kind: String, parent: Node3D) -> Node3D:
+	return Primitives.mesh_node(Primitives.sphere_mesh(PROP_LOOKS[kind][0]), Primitives.shared_material(PROP_LOOKS[kind][1]), Vector3.ZERO, parent)
+
+## What a cast brought up, `index` of Abilities.CATCH_COUNT, not yet in the tree (spirit_visual.gd play_hurrah holds it up).
+static func catch_stand_in(index: int) -> Node3D:
+	var ball := MeshInstance3D.new()
+	ball.mesh = Primitives.sphere_mesh(CATCH_RADIUS)
+	ball.material_override = Primitives.shared_material(CATCH_COLORS[index])
+	return ball
 
 ## The Throw's ground cue (kit/throw_ring.gd) under each pip that has a wind-up in
 ## `winds` (slot to Abilities.wind_at's dictionary): made when it starts, shown by

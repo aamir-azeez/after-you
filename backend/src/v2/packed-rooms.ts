@@ -1,4 +1,5 @@
 import { flags, type ServerVars } from "../flags";
+import { seatReaders } from "./seat-readers";
 
 /**
  * Which rooms take packed recordings (v2/recording-codec.ts). A phone that reads them sends PACKED_HEADER; while
@@ -10,7 +11,7 @@ import { flags, type ServerVars } from "../flags";
  * rooms from becoming packed. The seats hold no player id.
  */
 export const PACKED_HEADER = "X-AfterYou-Packed-Recordings";
-export const PACKED_TABLE = { name: "packed_readers", schema: "CREATE TABLE packed_readers (seat TEXT PRIMARY KEY CHECK(seat IN ('host','guest')))", columns: ["rowid", "seat"], maxRows: 2 } as const;
+const PACKED_SEATS = seatReaders("packed_readers");
 
 export function packedAsked(request: Request): boolean { return request.headers.get(PACKED_HEADER) === "1"; }
 /** Whether this create or join notes its seat as a reader. */
@@ -19,17 +20,5 @@ export function packedCapability(request: Request, env: ServerVars): { packed_re
   return packedReader(request, env) ? { packed_recordings_version: 1 } : {};
 }
 
-/** Rooms already known to be packed: that never changes back. */
-const known = new WeakSet<DurableObjectStorage>();
-/** Inside the create or join transaction. */
-export function noteReader(storage: DurableObjectStorage, seat: "host" | "guest"): void {
-  storage.sql.exec(PACKED_TABLE.schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
-  storage.sql.exec("INSERT OR IGNORE INTO packed_readers VALUES (?)", seat);
-}
-export function packedRoom(storage: DurableObjectStorage): boolean {
-  if (known.has(storage)) return true;
-  let readers = 0;
-  try { readers = storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM packed_readers").one().n; } catch { return false; }
-  if (readers === 2) known.add(storage);
-  return readers === 2;
-}
+export const noteReader = PACKED_SEATS.note;
+export const packedRoom = PACKED_SEATS.both;

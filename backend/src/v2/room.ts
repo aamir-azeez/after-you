@@ -1,6 +1,8 @@
 import { isPacked } from "./recording-codec";
 import { noteReader, packedRoom } from "./packed-rooms";
 import { chatRoom, noteChatReader, noteChatSeat } from "./chat-rooms";
+import { BACK_ITEMS_SET, abilityRoom, noteAbilityReader, noteAbilitySeat, wearsBackItem } from "./ability-rooms";
+import { fishWorth } from "../pollen/fishing";
 import { clearTypedChat, eraseTypedChatOf, forgetSeat, hideForReport, noteSeat, recentTexts, sentBefore, typedLevels, storeMessage, storedTier, typedChatView, type Place, type Seat, type Tier, type TypedChatView, type TypedMessage } from "./typed-chat";
 import { phoneLike, strictHit, type StrictHit } from "../chat-filter";
 import { CHAT_KEY } from "./protocol-physical-recording";
@@ -56,7 +58,7 @@ import { observeRoom, pushRoomIndex } from "../room-index-sync";
 import { liveRecipient, liveRoomHint, type LiveHint, type LiveRoomMembers, type PartnerHint } from "../live";
 import { clearMemberNames, eraseMemberName, memberName, recordMemberName } from "../display-names";
 import { clearPollenRoom, completionFacts, memberUntil, partnerFacts, recordMember, recordTurnFacts, stagePaid, turnFacts, type PollenMember, type TurnFacts } from "../pollen/turn-facts";
-import { stagePayOn } from "../pollen/features";
+import { backItemsOn, fishPayOn, stagePayOn } from "../pollen/features";
 import { clearLooks, eraseMemberLook, eraseTurnLooksOf, memberLook, recordMemberLook, recordTurnLook, turnLooks } from "../pollen/room-looks";
 import type { Look } from "../pollen/catalog";
 import { pairLooks, type PairLooks } from "../leaderboards/run-looks";
@@ -138,8 +140,8 @@ export type CommittedV2 = MutationV2 & { pollen_facts?: TurnFacts; board_looks?:
  * `packs`: the member's phone draws pack faces; without it, faces and tracks carry each pack face's
  * everyday stand-in (end-reactions.ts shownFace). It adds no field of its own.
  */
-export type Beside = { faces?: boolean; names?: boolean; tracks?: boolean; looks?: boolean; packs?: FaceVersion; packed?: boolean; chat?: boolean; typed?: number };
-type BesideFields = { end_reactions?: EndReactionsView; partner_name?: string | null; run_reactions?: RunReactionsView; partner_look?: Look; turn_looks?: Record<string, Look>; packed_recordings?: true; chat_room?: true; typed_chat?: TypedChatView };
+export type Beside = { faces?: boolean; names?: boolean; tracks?: boolean; looks?: boolean; packs?: FaceVersion; packed?: boolean; chat?: boolean; typed?: number; abilities?: boolean };
+type BesideFields = { end_reactions?: EndReactionsView; partner_name?: string | null; run_reactions?: RunReactionsView; partner_look?: Look; turn_looks?: Record<string, Look>; packed_recordings?: true; chat_room?: true; typed_chat?: TypedChatView; ability_set?: 2 };
 /**
  * What the Worker learnt of a typed message before the room (typed-chat-routes.ts): the sender's age answer, the strict
  * filter's answer, and the meaning check's (`checked`), with `checkWanted` when a check could run now.
@@ -251,6 +253,12 @@ export class RoomV2 extends DurableObject<Env> {
     if (!beside.chat || !flags.chatEnabled(this.env)) return {};
     noteChatSeat(this.ctx.storage, this.seatOf(state, player));
     return this.chatOn() ? { chat_room: true } : {};
+  }
+  /** The abilities this room takes, for a phone that asked (v2/ability-rooms.ts), noting its seat first; on the small unchanged reply too, as chatWord. */
+  private abilityWord(state: { host_id: string }, player: string, beside: Beside): { ability_set?: 2 } {
+    if (!beside.abilities) return {};
+    if (backItemsOn(this.env)) noteAbilitySeat(this.ctx.storage, this.seatOf(state, player));
+    return abilityRoom(this.ctx.storage) ? { ability_set: BACK_ITEMS_SET } : {};
   }
   /** The small unchanged poll reply's typed chat: only messages newer than the phone holds, and nothing when there are none. */
   private newTyped(state: { host_id: string }, player: string, beside: Beside): { typed_chat?: TypedChatView } {
@@ -675,6 +683,16 @@ export class RoomV2 extends DurableObject<Env> {
     } catch { /* the closing turn's own time */ }
     return { ticks, tries: stageTries(this.ctx.storage, ids) };
   }
+  /** What each member's catches sell for (FISH_POLLEN, pollen/fishing.ts) in the turns these facts pay: the whole stage's, or this one turn's. Reads the rows stagePayFacts does. Never throws. */
+  private fishFacts(ids: readonly string[] | null, closing: RecordingV2): { fish?: number; partner_fish?: number } {
+    if (!fishPayOn(this.env)) return {};
+    try {
+      const turns = [...(ids ?? []).slice(0, -1).map(id => this.turn(id)), closing];
+      const worth = (own: boolean) => turns.reduce((sum, turn) => sum + ((turn.player_slot === closing.player_slot) === own ? fishWorth(turn) : 0), 0);
+      const fish = worth(true), partner_fish = worth(false);
+      return { ...(fish > 0 ? { fish } : {}), ...(partner_fish > 0 ? { partner_fish } : {}) };
+    } catch { return {}; }
+  }
   /** One finished open turns stage's time and its extras (retries and extra turns, duels/ticks.ts stageProgress), or null when its turns are not the ones its pair names or one is assisted. */
   private stageTime(pairId: string, index: number): { time: number; extras: number } | null {
     const [branch, stage] = pairId.slice(1).split("-").map(Number), hashes = this.pairCheckpoint(pairId).turn_hashes ?? [];
@@ -880,7 +898,7 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** A room view with what the member asked for beside it (Beside). */
   private withBeside(view: RoomSnapshotV2, state: RoomStateV2, player: string, wanted: Beside): RoomSnapshotV2 {
-    return wanted.faces || wanted.names || wanted.tracks || wanted.looks || wanted.packed || wanted.chat || wanted.typed !== undefined ? { ...view, ...this.beside(state, player, wanted) } : view;
+    return wanted.faces || wanted.names || wanted.tracks || wanted.looks || wanted.packed || wanted.chat || wanted.abilities || wanted.typed !== undefined ? { ...view, ...this.beside(state, player, wanted) } : view;
   }
   /** The optional fields a room read or a turn reply carries beside the room. */
   private beside(state: { host_id: string; guest_id: string | null }, player: string, wanted: Beside): BesideFields {
@@ -892,6 +910,7 @@ export class RoomV2 extends DurableObject<Env> {
       ...(wanted.looks ? { partner_look: memberLook(this.ctx.storage, partner), turn_looks: turnLooks(this.ctx.storage, partner) } : {}),
       ...(wanted.packed && packedRoom(this.ctx.storage) ? { packed_recordings: true as const } : {}),
       ...(wanted.chat && this.chatOn() ? { chat_room: true as const } : {}),
+      ...this.abilityWord(state, player, wanted),
       ...(wanted.typed !== undefined && flags.typedChat(this.env) ? { typed_chat: typedChatView(this.ctx.storage, this.seatOf(state, player), wanted.typed, Date.now())! } : {}) };
   }
   private write(state: RoomStateV2): void {
@@ -904,9 +923,10 @@ export class RoomV2 extends DurableObject<Env> {
    * `look`: the host's look while looks are on (pollen/room-looks.ts recordMemberLook); undefined writes nothing.
    * `duel`: the duel this room is made for (duels/room-link.ts); a retry must name the same one.
    * `packedReader`: the host's phone reads packed recordings (v2/packed-rooms.ts).
+   * `abilityReader`: the host's phone reads the second set of abilities (v2/ability-rooms.ts).
    * `masks`, `publicFacts`: a match queue room's stand-ins and what the queue knew of the pair (v2/public-room.ts).
    */
-  initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false, masks?: string[], publicFacts?: PublicRoomFacts, chatReader = false): Outcome<RoomSnapshotV2> {
+  initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false, masks?: string[], publicFacts?: PublicRoomFacts, chatReader = false, abilityReader = false): Outcome<RoomSnapshotV2> {
     let selected;
     try { selected = chapter(requestedChapter); } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
     if (simulationVersion !== undefined && (!Number.isInteger(simulationVersion) || simulationVersion === selected.simulation_version || !(selected.supported_simulation_versions ?? []).includes(simulationVersion))) return fail(422, "unsupported_simulation_version");
@@ -937,6 +957,7 @@ export class RoomV2 extends DurableObject<Env> {
       if (masks) recordPublicRoom(this.ctx.storage, masks, publicFacts);
       if (packedReader) noteReader(this.ctx.storage, "host");
       if (chatReader) noteChatReader(this.ctx.storage, "host");
+      if (abilityReader) noteAbilityReader(this.ctx.storage, "host");
       recordMemberName(this.ctx.storage, host, name);
       recordMember(this.ctx.storage, host, pollen);
       recordMemberLook(this.ctx.storage, host, look);
@@ -982,7 +1003,7 @@ export class RoomV2 extends DurableObject<Env> {
       if (known.branch === state.value.branch && chapter(state.value).open_turns) this.ctx.storage.transactionSync(() => this.acknowledgeClosing(state.value, player, known.revision));
       // Faces and tracks only move with a turn, which moves the revision, so the small reply never needs them; names are left out of it too.
       const reply: RoomSnapshotV2 | RoomUnchangedV2 = state.value.revision === known.revision && state.value.branch === known.branch
-        ? { schema_version: 1, unchanged: true, revision: state.value.revision, branch: state.value.branch, updated_at: state.value.updated_at, ...this.wantedField(state.value, player), ...this.newTyped(state.value, player, beside), ...this.chatWord(state.value, player, beside) }
+        ? { schema_version: 1, unchanged: true, revision: state.value.revision, branch: state.value.branch, updated_at: state.value.updated_at, ...this.wantedField(state.value, player), ...this.newTyped(state.value, player, beside), ...this.chatWord(state.value, player, beside), ...this.abilityWord(state.value, player, beside) }
         : this.withBeside(this.view(state.value, player), state.value, player, beside);
       if (!redoVersion) return ok(reply);
       const source = this.redoSource(state.value);
@@ -1064,7 +1085,7 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** `hardClient`: the joining phone plays hard rooms (X-AfterYou-Hard-Mode). `name`, `pollen` and `look`: as in initialize, for a member who joins or returns.
    * `open`: the level ids the joining phone has open (chapter-unlocks.ts); a new guest whose list leaves out this room's chapter is refused. */
-  async join(player: string, invite: string, supportedVersions?: number[], hardClient = false, name?: string | null, pollen?: PollenMember, look?: Look, open?: string[], packedReader = false, chatReader = false): Promise<Outcome<RoomSnapshotV2>> {
+  async join(player: string, invite: string, supportedVersions?: number[], hardClient = false, name?: string | null, pollen?: PollenMember, look?: Look, open?: string[], packedReader = false, chatReader = false, abilityReader = false): Promise<Outcome<RoomSnapshotV2>> {
     const observed = this.stored();
     if (observed && equalHash(observed.invite_code, invite) && player !== observed.host_id && await interactionBlocked(this.env, observed.host_id, player)) return fail(403, "player_blocked");
     // A public duel side's second player: its board marks their seat entered first (duels/public-rooms.ts), asked once, before the transaction.
@@ -1091,6 +1112,7 @@ export class RoomV2 extends DurableObject<Env> {
     state.guest_id = player; state.revision++; this.write(state);
     if (packedReader) noteReader(this.ctx.storage, "guest");
     if (chatReader) noteChatReader(this.ctx.storage, "guest");
+    if (abilityReader) noteAbilityReader(this.ctx.storage, "guest");
     recordMemberName(this.ctx.storage, player, name);
     recordMember(this.ctx.storage, player, pollen);
     recordMemberLook(this.ctx.storage, player, look);
@@ -1417,6 +1439,8 @@ export class RoomV2 extends DurableObject<Env> {
       const recording = await recordingV2(raw, observed), hash = await digest(canonicalJson({ operation: "turns", ...input }));
       // Open turns rooms take only packed turns (open-turns.ts); elsewhere a packed turn needs a packed room.
       if (isPacked(recording) && !packedRoom(this.ctx.storage) && !chapter(observed).open_turns) return fail(422, "packed_recording_not_allowed");
+      // An ability the partner's app cannot read would refuse their every read of this turn (v2/ability-rooms.ts).
+      if (wearsBackItem(recording) && !abilityRoom(this.ctx.storage)) return fail(422, "ability_not_allowed");
       if (recording.simulation_version !== (observed.simulation_version ?? chapter(observed).simulation_version)) return fail(422, "unsupported_simulation_version");
       const open = chapter(observed).open_turns;
       if (replaces !== undefined && (recording.role !== "a" && !open)) return fail(409, "self_redo_unavailable");
@@ -1530,7 +1554,7 @@ export class RoomV2 extends DurableObject<Env> {
           recordTurnFacts(this.ctx.storage, { room_id: state.room_id, recording_hash: recording.recording_hash, turn_id, player, partner,
             host: player === state.host_id, level_id: state.level_id, stage_id, role: recording.role, ticks: recording.duration_ticks, tries,
             premium: paid(chapter(state)), hard: Boolean(current.hard), complete: recording.role === "b" && state.stage_index >= chapter(state).stages.length, accepted_at: Date.now(),
-            duel: duelPremium(duelLink(this.ctx.storage)), duel_held: duelHeld(duelLink(this.ctx.storage)), ...(stageIds ? { stage: this.stagePayFacts(stageIds, recording) } : {}) });
+            duel: duelPremium(duelLink(this.ctx.storage)), duel_held: duelHeld(duelLink(this.ctx.storage)), ...(stageIds ? { stage: this.stagePayFacts(stageIds, recording) } : {}), ...this.fishFacts(stageIds, recording) });
         }
         // A duel room's run is over for the duel once it first finishes (duels/room-link.ts).
         if (recording.role === "b" && !pass && state.stage_index >= chapter(state).stages.length) {

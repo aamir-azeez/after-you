@@ -11,6 +11,7 @@ import { validTurnFacts } from "./turn-facts";
 import { noteEveryHard } from "./earned";
 import { refId, refStore } from "./claims";
 import type { XpReceipt } from "./player-level";
+import { payFish, type FishReceipt } from "./fishing";
 import { FRUIT_PREFIX, addToPurse, currencyOfKey, dropPurse } from "./currency";
 
 /**
@@ -67,7 +68,7 @@ export type FruitsReceipt = { balance: number; paid: { id: string; amount: numbe
  * but never in the turn's own total, and is never boosted. `sunshine_left`: Sunshine turns left after one
  * this turn used; `fruits`: achievements it paid. Both only while Fruits are on; older apps ignore them.
  */
-export type PollenReceipt = { schema_version: 1; /** PLAYER_LEVELS: the player XP this credit gave (player-stats.ts). Absent while it is off. */ xp?: XpReceipt; earned: number; balance: number; turn?: TurnLine; clears: ClearLine[]; item_bloom?: ItemBloom; paid_clears?: ClearLine[]; sunshine_left?: number; fruits?: FruitsReceipt };
+export type PollenReceipt = { schema_version: 1; /** PLAYER_LEVELS: the player XP this credit gave (player-stats.ts). Absent while it is off. */ xp?: XpReceipt; earned: number; balance: number; turn?: TurnLine; clears: ClearLine[]; item_bloom?: ItemBloom; /** The Fishing rod's catches these turns sold (FISH_POLLEN), counted in `earned`. */ fish?: FishReceipt; paid_clears?: ClearLine[]; sunshine_left?: number; fruits?: FruitsReceipt };
 /**
  * Given to a credit while Fruits are on (player.ts), so the wallet never reaches into the Fruit modules itself
  * (as ItemDrops does for the wardrobe). Both run inside the credit's transaction.
@@ -302,16 +303,18 @@ export async function creditTurn(storage: DurableObjectStorage, env: ServerVars,
     const clears = facts.complete ? payClears(storage, { level_id: facts.level_id, hard: facts.hard && facts.together, boost_percent: facts.boost_percent, together: true }, now, rates) : [];
     // A chapter finished together may complete an achievement, even on a turn that pays nothing; paid in this transaction.
     const paidFruits = facts.complete && fruits ? fruits.achievements(storage, now, { level_id: facts.level_id, room_id: facts.room_id, together_level: facts.level_id }) : null;
-    if (!bank && turn.total === 0 && clears.length === 0) return ok({ schema_version: 1, earned: 0, balance: wallet.balance, turn, clears: [], ...(paidFruits ? { fruits: paidFruits } : {}) });
+    // The Fishing rod's catches in these turns (fishing.ts): paid once, with this claim's key.
+    const fish = facts.fish !== undefined ? payFish(storage, facts.fish, facts.accepted_at, now) : null, sold = fish?.earned ?? 0;
+    if (!bank && turn.total === 0 && clears.length === 0 && fish === null) return ok({ schema_version: 1, earned: 0, balance: wallet.balance, turn, clears: [], ...(paidFruits ? { fruits: paidFruits } : {}) });
     prune(storage, wallet, now, rates);
     // Only a bank turn rolls for an item: never an after-bank, repeat or late turn.
     const item = bank && drops && itemRoll?.tier ? resolveItemBloom(itemRoll, drops.owned(storage), drops.catalog) : null;
     if (item && "item_id" in item) drops!.give(storage, item.item_id, now);
     const itemPollen = item && "pollen" in item ? item.pollen : 0;
-    const earned = turn.total + total(clears) + itemPollen;
-    const receipt: Omit<PollenReceipt, "balance"> = { schema_version: 1, earned, turn, clears, ...(item ? { item_bloom: item } : {}),
+    const earned = turn.total + total(clears) + itemPollen + sold;
+    const receipt: Omit<PollenReceipt, "balance"> = { schema_version: 1, earned, turn, clears, ...(item ? { item_bloom: item } : {}), ...(fish ? { fish } : {}),
       ...(sunshineLeft !== null ? { sunshine_left: sunshineLeft } : {}), ...(paidFruits ? { fruits: paidFruits } : {}) };
-    if (turn.total > 0 || bank) insertClaim(storage, key, "turn", turn.total + itemPollen, now, receipt,
+    if (turn.total > 0 || bank || fish) insertClaim(storage, key, "turn", turn.total + itemPollen + sold, now, receipt,
       { room_id: facts.room_id, week: facts.week, level_id: facts.level_id, stage_id: facts.stage_id, role: facts.role, roll: roll.roll,
         ...(itemRoll ? { item_roll: itemRoll.roll } : {}), ...(item ? { item_tier: item.tier, ...("item_id" in item ? { item_id: item.item_id } : { item_pollen: item.pollen }) } : {}) });
     wallet.weeks[week] = state;
@@ -434,7 +437,7 @@ export function historyView(storage: DurableObjectStorage, now: number, rates: R
   const bank: BankRules = { left: current(storage, now, rates).bank, refill: rates.bank.refill, cap: rates.bank.cap, tail: rates.tail.map(step => ({ pay: step.pay, turns: step.turns })) };
   if (!present(storage)) return { schema_version: 1, entries: [], first_clears, bank };
   // Pollen lines only: a Fruit line (currency.ts FRUIT_PREFIX) is listed by the Fruits history (fruit-ops.ts fruitHistory).
-  const entries = storage.sql.exec<{ kind: string; amount: number; created_at: number; data: string }>("SELECT kind,amount,created_at,data FROM pollen_claims WHERE NOT (claim_key>=? AND claim_key<?) AND kind NOT IN ('energy','ability') ORDER BY created_at DESC, claim_key LIMIT ?",
+  const entries = storage.sql.exec<{ kind: string; amount: number; created_at: number; data: string }>("SELECT kind,amount,created_at,data FROM pollen_claims WHERE NOT (claim_key>=? AND claim_key<?) AND kind NOT IN ('energy','ability','fishday') ORDER BY created_at DESC, claim_key LIMIT ?",
     FRUIT_PREFIX, prefixEnd(FRUIT_PREFIX), HISTORY_LIMIT).toArray().map(row => {
     const stored = JSON.parse(row.data) as StoredClaim;
     const detail = stored.detail ?? {};

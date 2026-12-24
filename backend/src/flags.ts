@@ -70,6 +70,10 @@ export const FLAG_VARS = Object.freeze({
   levelUnlocks: "LEVEL_UNLOCKS",
   /** Abilities (pollen/abilities.ts): the spend route's kind "ability" (buy and upgrade) and the wallet read's `abilities` part. Off, nothing ability is shown or charged. Needs POLLEN_SHOP; a step priced in Fruits also needs FRUITS. */
   abilities: "ABILITIES_ENABLED",
+  /** The second set of abilities, Squirter, Fishing rod and Yo-yo (pollen/abilities.ts BACK_ITEMS, v2/ability-rooms.ts): sold, on the wallet read's rules, and worn in rooms both of whose phones read them. Off, none of the three is shown, charged or newly allowed in a room. Needs ABILITIES_ENABLED. Turn it on only once an app with their models is out. */
+  backItems: "BACK_ITEMS",
+  /** Pollen for the Fishing rod's catches (pollen/fishing.ts), 1 to 5 each, on turns the player keeps, up to a daily limit. Off, the rod still fishes and pays nothing. Needs BACK_ITEMS and POLLEN_EARN. */
+  fishPollen: "FISH_POLLEN",
   /** Duel energy (pollen/energy.ts): 1 energy to start or join a duel, the meter on the wallet read and the start and join replies, the Fruit refill and the duels capability field. Needs DUELS. Gate it (config.ts feature_min_version) to the first app that shows the meter, or raise every minimum to it in the same CONFIG edit. */
   energy: "ENERGY",
   /** Face cosmetics (pollen/reaction-loadout.ts, v2/face-packs.ts): single reaction faces, resting faces and the reaction slots shown and sold, the loadout on the wardrobe read and equip, and face_packs_version 2 for phones that ask. Needs POLLEN_WARDROBE. Off, nothing face is written or shown and every reply is as before. Gated, older apps get the replies of off. */

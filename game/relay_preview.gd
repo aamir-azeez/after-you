@@ -1948,6 +1948,7 @@ func _turn_key() -> String:
 
 func _reset_live(resume_draft: bool = false) -> bool:
 	ability_turn.close_throw_aim()
+	ability_turn.clear_props()
 	if _ordinary_redo_available() and online_session.redo_client().accept_pending():
 		_show_online_waiting()
 		return false

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { FLAG_VARS } from "../src/flags";
 import { FRUIT_PREFIX, purse } from "../src/pollen/currency";
-import { ABILITY_RULES, MAX_XP, abilityLevels, abilitiesView, spendAbility, stepOf } from "../src/pollen/abilities";
+import { ABILITY_RULES, BACK_ITEM_RULES, MAX_XP, abilityRules, abilityLevels, abilitiesView, spendAbility, stepOf } from "../src/pollen/abilities";
 import { applyLedger, ledgerLine, walletBalance } from "../src/pollen/wallet";
 import { spend } from "../src/pollen/wardrobe";
 import { fruitHistory } from "../src/pollen/fruit-ops";
@@ -43,6 +43,20 @@ describe("the ability rules", () => {
     for (const id of ["swap", "throw", "lifesaver"]) expect(stepOf(ABILITY_RULES, id, 1)!.currency).toBe("fruits");
     expect(ABILITY_RULES.xp).toEqual({ "2": 20, "3": 60 });
     expect(FLAG_VARS.abilities).toBe("ABILITIES_ENABLED");
+  });
+  it("hold the second set back until BACK_ITEMS: the same steps by rarity, and no way to buy one while it is off", async () => {
+    expect(abilityRules(false)).toBe(ABILITY_RULES);
+    const { abilities, ...rest } = abilityRules(true), { abilities: _first, ...before } = ABILITY_RULES; void _first;
+    expect(rest).toEqual(before);
+    expect(abilities).toEqual({ ...ABILITY_RULES.abilities, squirter: "common", fishingrod: "common", yoyo: "epic" });
+    for (const id of ["squirter", "fishingrod"]) expect([1, 2, 3].map(level => stepOf(BACK_ITEM_RULES, id, level))).toEqual([{ currency: "pollen", price: 5000 }, { currency: "pollen", price: 10000 }, { currency: "fruits", price: 50 }]);
+    expect([1, 2, 3].map(level => stepOf(BACK_ITEM_RULES, "yoyo", level))).toEqual([1, 2, 3].map(level => stepOf(ABILITY_RULES, "lifesaver", level)));
+    await inPlayer(storage => {
+      fund(storage, 20_000);
+      expect(spendAbility(storage, "squirter", 1, 0, 5000, T0, true)).toMatchObject({ status: 404, code: "unknown_item" });
+      expect(spendAbility(storage, "squirter", 1, 0, 5000, T0, true, BACK_ITEM_RULES, 1)).toMatchObject({ status: 409, code: "level_required" });
+      expect(value(spendAbility(storage, "squirter", 1, 0, 5000, T0, true, BACK_ITEM_RULES, 2))).toEqual({ cost: 5000, currency: "pollen", balance: 15_000 });
+    });
   });
 });
 

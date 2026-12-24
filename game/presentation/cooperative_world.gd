@@ -1042,3 +1042,48 @@ func _frame_camera() -> void:
 		super._frame_camera()
 		return
 	_frame_follow()
+
+## The flight of a throw or a squirt (simulation.gd throw_path, runtime.gd squirt_path) where this world draws it, in
+## global space: "points", each tick's place by the same _item_point a flying item is drawn at, the last one where a
+## landed item will be drawn (_landed_point); a lost flight ends where it meets the drawn water (water_face), as the item
+## does; the first ticks ease off the held item (_eased_launch); "feet", where the pip stands in the rules (never its
+## drawn body, which eases after it); "touch" and "lost" as the path has them. The aim (throw_aim.gd) draws exactly
+## these, so its arc is the flight and its marker the rest.
+func throw_path_points(path: Dictionary) -> Dictionary:
+	var local: Array[Vector3] = []
+	var states: Array = path.get("points", [])
+	var rest: Dictionary = path.get("rest", {})
+	var touch := int(path.get("touch", 0))
+	for index in range(states.size()):
+		local.append(_landed_point(rest) if index == states.size() - 1 and not rest.is_empty() else _item_point(states[index]))
+	if bool(path.get("lost", false)):
+		for index in range(1, local.size()):
+			var face := water_face(local[index])
+			if is_nan(face) or local[index].y >= face: continue
+			var above := local[index - 1]
+			var fraction := clampf((above.y - face) / maxf(above.y - local[index].y, 0.0001), 0.0, 1.0)
+			local.resize(index)
+			local.append(above.lerp(_item_point(states[index]), fraction))
+			touch = mini(touch, index)
+			break
+	var points := PackedVector3Array()
+	for at: Vector3 in local: points.append(terrain.global_transform * at)
+	points = _eased_launch(points, str(path.get("item", "")))
+	var feet: Dictionary = path.get("feet", {"x": 0, "z": 0, "height": 0})
+	var stands := terrain.global_transform * (Vector3(float(feet.x), float(feet.height), float(feet.z)) / 100.0)
+	return {"points": points, "feet": stands, "touch": mini(touch, points.size() - 1), "lost": bool(path.get("lost", false))}
+
+## The height (terrain m) of the drawn water's face over terrain point `at`, NAN where this
+## world draws none (a water world tells, water_world.gd).
+func water_face(_at: Vector3) -> float:
+	return NAN
+
+## Where a thing in the air is drawn (terrain m); a world with items draws its resting ones too (journey_world.gd).
+func _item_point(state: Dictionary) -> Vector3:
+	return Vector3(float(state.x), float(state.height), float(state.z)) / 100.0
+
+func _landed_point(rest: Dictionary) -> Vector3:
+	return _item_point(rest)
+
+func _eased_launch(points: PackedVector3Array, _item: String) -> PackedVector3Array:
+	return points

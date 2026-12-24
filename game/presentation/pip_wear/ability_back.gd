@@ -73,7 +73,7 @@ static func make(id: String, level: int) -> Dictionary:
 	holder.position = ANCHOR
 	holder.scale = Vector3.ONE * SCALE
 	var parts: Dictionary = {}
-	var palette: Dictionary = (COLORS[id] as Dictionary)[level]
+	var palette: Dictionary = (COLORS[AbilityCatalog.look_of(id)] as Dictionary)[level]
 	for part: String in Models.parts(path):
 		parts[part] = Models.still(path, part, palette, holder)
 	for head: String in HEAD_PARTS:

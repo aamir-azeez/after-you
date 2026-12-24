@@ -171,15 +171,15 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	_show_replay_mark(state)
 
 ## Open turns: the live pip's worn ability (its entry in the snapshot's
-## "abilities" view: id, resting) and whether a tap does something now
+## "abilities" view: id, resting) and what a tap does now
 ## (`dozing`: a tap wakes a Sleep; `cancel`: a Throw's aim is open and the button is
 ## its cancel); {} hides the button. A turn that ends closes an open aim
 ## (ability_turn.gd close_throw_aim).
-func show_ability(view: Dictionary, usable: bool, dozing: bool = false, cancel: bool = false) -> void:
+func show_ability(view: Dictionary, dozing: bool = false, cancel: bool = false) -> void:
 	if view.is_empty():
 		ability_button.visible = false
 		return
-	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing, cancel)
+	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), dozing, cancel)
 
 ## Where the next small button of the top right row ends: left of Pause, of Chat and of Ask Elder while they show.
 func row_end() -> float:

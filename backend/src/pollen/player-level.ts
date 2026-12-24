@@ -20,7 +20,7 @@ export const PLAYER_LEVEL_RULES: PlayerLevelRules = Object.freeze({
   max_level: 30,
   cost: Object.freeze({ base: 60, step: 15 }),
   xp: Object.freeze({ new_stage: 40, replay: 10, first_of_day: 30, duel: 25, duel_win: 50 }),
-  gates: Object.freeze({ sleep: 1, swap: 3, ability_tier_2: 4, lifesaver: 6, throw: 9, ability_tier_3: 10, world_space: 12 })
+  gates: Object.freeze({ sleep: 1, squirter: 2, swap: 3, ability_tier_2: 4, fishingrod: 5, lifesaver: 6, yoyo: 8, throw: 9, ability_tier_3: 10, world_space: 12 })
 });
 
 /** The wallet read's player level part (inside `abilities`): the rules and this player's XP and level. */

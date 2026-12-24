@@ -138,6 +138,11 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		elif event == "swapped": cue = "swap_sparkle"
 		elif event.begins_with("lifesaved:"): cue = "lifesaver_pop"
 		elif event.begins_with("item_lost:"): cue = "item_lost"
+		# Squirter, Fishing rod and Yo-yo: the nearest cues there are, until they get their own.
+		elif event.begins_with("ability:squirter:") or event.begins_with("ability:fishingrod:"): cue = "seed_thrown"
+		elif event.begins_with("splashed:"): cue = "item_lost"
+		elif event.begins_with("caught:"): cue = "swap_sparkle"
+		elif event.begins_with("yoyoed:"): cue = "lifesaver_pop"
 		elif event.begins_with("item_put:"): cue = _put_cue(chapter, dressing, seen, state, event.get_slice(":", 1))
 		elif event.begins_with("item_taken:"): cue = _item_cue(chapter, dressing, seen, event.get_slice(":", 1), true)
 		elif event.contains(":") and WORLD_EVENTS.has(event.get_slice(":", 0)): cue = WORLD_EVENTS[event.get_slice(":", 0)]

@@ -37,6 +37,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
 ## Open turns fingerprints (WIRE.md section 4): an open turns room's view. Earlier
 ## turns of the stage are hashes, the newest and a closing turn come in full, and
 ## this phone plays and checks over its own copies (services/open_turn_store.gd).
@@ -111,6 +112,8 @@ var _room := ""
 var _packed_room := false
 ## Whether both members read quick chat (the room said `chat_room`, services/rooms_api.gd).
 var _chat_room := false
+## The set of abilities both members' apps play (the room said `ability_set`, services/rooms_api.gd).
+var _ability_set := AbilityCatalog.FIRST_SET
 var _scope := ""
 var _generation := 0
 var _serial := 0
@@ -244,6 +247,7 @@ func invalidate_identity() -> void:
 	_room = ""
 	_packed_room = false
 	_chat_room = false
+	_ability_set = AbilityCatalog.FIRST_SET
 	_scope = ""
 	read_only = false
 	_remote_hold = false
@@ -268,6 +272,7 @@ func bind_room(room_id: String) -> bool:
 	if room_id != _room:
 		_packed_room = false
 		_chat_room = false
+		_ability_set = AbilityCatalog.FIRST_SET
 		_chat_probes = 0
 	_room = room_id
 	_scope = "relay-room-v2:" + _owner + ":" + _room
@@ -620,6 +625,8 @@ func create_live_simulation(resume_draft: bool = false) -> RefCounted:
 	if room.get("open_turns") is Dictionary and "pass_allowed" in simulation: simulation.pass_allowed = not bool(room.open_turns.get("must_finish", false))
 	if "packed_recordings" in simulation: simulation.packed_recordings = packed_room()
 	if "chat_enabled" in simulation: simulation.chat_enabled = chat_room()
+	# Fixed for the turn: a seat noted while it plays counts from the next one.
+	if "ability_set" in simulation: simulation.ability_set = _ability_set
 	_live_simulation = weakref(simulation)
 	_live_context = {"generation": _generation, "owner": _owner, "epoch": _epoch, "room": _room,
 		"origin": room.duplicate(true), "level_ref": simulation.level,
@@ -771,6 +778,7 @@ func _note_redo(response: Dictionary) -> void:
 ## (rooms_api.gd takes it out of the room), for the names this phone keeps.
 func _note_packed(response: Dictionary) -> void:
 	if Typed.equal(response.get("packed_recordings"), true) and RoomsApi.packed_supported: _packed_room = true
+	if Typed.equal(response.get("ability_set"), AbilityCatalog.BACK_ITEMS_SET): _ability_set = AbilityCatalog.BACK_ITEMS_SET
 	if Typed.equal(response.get("chat_room"), true) and RoomsApi.chat_supported and not _chat_room:
 		_chat_room = true
 		# A queue-made room notes its seats as each phone reads it, so the second seat can land after this turn's simulation was

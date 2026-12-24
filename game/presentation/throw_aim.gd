@@ -36,7 +36,7 @@ signal aimed(power: int, dir: int)
 signal cancelled
 
 ## The flight a throw of (power, dir) would make now (simulation.gd throw_path, the very
-## flight the throw then flies by, where the world draws it: journey_world.gd
+## flight the throw then flies by, where the world draws it: cooperative_world.gd
 ## throw_path_points): a Callable giving {"points" (global, one a tick from over the pip's
 ## head to where the landed item is drawn), "feet" (global, where the pip stands in the
 ## rules), "touch" (the index where its arc comes down; after it, its slide to its rest),

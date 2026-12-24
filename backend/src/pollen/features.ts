@@ -55,6 +55,10 @@ export function levelUnlocksOn(env: ServerVars, reach: Reach): boolean { return 
 export function abilitiesOn(env: ServerVars): boolean { return shopOn(env) && flags.abilities(env); }
 /** Items (pollen/items.ts) are bought with Fruits and Pollen, so they need Fruits. */
 export function itemsOn(env: ServerVars, reach: Reach): boolean { return fruitsOn(env, reach) && flags.items(env); }
+/** The second set of abilities (pollen/abilities.ts BACK_ITEMS), sold beside the first. */
+export function backItemsOn(env: ServerVars): boolean { return abilitiesOn(env) && flags.backItems(env); }
+/** The Fishing rod's catches pay (pollen/fishing.ts). */
+export function fishPayOn(env: ServerVars): boolean { return backItemsOn(env) && flags.fishPollen(env); }
 /** Duel energy (pollen/energy.ts) needs duels, whose starts and joins spend it. Its Fruit refill also needs Fruits. */
 export function energyOn(env: ServerVars, reach: Reach): boolean { return gatedOn(env, FLAG_VARS.energy, reach) && flags.duels(env) && flags.leaderboards(env); }
 export function appStoreFruitPacksOn(env: ServerVars, reach: Reach): boolean { return fruitsOn(env, reach) && appStoreBundlesOn(env) && APP_STORE_FRUIT_PACKS_READY; }

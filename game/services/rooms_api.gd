@@ -59,6 +59,12 @@ static var packed_supported := false
 ## that way says `chat_room` beside its replies, and its list entries and room reads carry the friend's line.
 const CHAT_HEADER := "X-AfterYou-Chat: 1"
 static var chat_supported := false
+## The second set of abilities (backend src/v2/ability-rooms.ts, services/ability_catalog.gd BACK_ITEMS): a build that plays
+## them says so on every room request, whatever the server's flag says, so a room that already plays them keeps going when it
+## turns off. A room both members made or joined that way says `ability_set` beside its replies; every other room, and every
+## older server, says nothing and plays without them.
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const ABILITY_SET_HEADER := "X-AfterYou-Ability-Set: %d" % AbilityCatalog.BACK_ITEMS_SET
 ## Typed chat (backend src/typed-chat-routes.ts, services/typed_chat.gd): this build reads it, so it says so to the
 ## capabilities and, once they say typed_chat_version 1, sends the last message id it holds with each room read and
 ## turn, and hands the `typed_chat` beside the reply to TypedChat.
@@ -240,6 +246,10 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 	if payload.has("chat_room"):
 		result["chat_room"] = Typed.equal(payload["chat_room"], true)
 		payload.erase("chat_room")
+	# So does the set of abilities both members' apps play.
+	if payload.has("ability_set"):
+		result["ability_set"] = payload["ability_set"]
+		payload.erase("ability_set")
 	# So does typed chat, kept per room (services/typed_chat.gd).
 	if payload.has("typed_chat"):
 		if result.ok and typed_chat_path(method, path): TypedChat.absorb(path.get_slice("/", 3), payload["typed_chat"], asker)
@@ -407,6 +417,7 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	if history_supported and path.begins_with("/v2/"): headers.append("X-AfterYou-History: 1")
 	if path == "/v2/capabilities" or (packed_supported and path.begins_with("/v2/rooms")): headers.append(PACKED_HEADER)
 	if path == "/v2/capabilities" or (chat_supported and (path.begins_with("/v2/rooms") or path == "/v1/room-inbox")): headers.append(CHAT_HEADER)
+	if AbilityCatalog.BACK_ITEMS_READY and path.begins_with("/v2/rooms"): headers.append(ABILITY_SET_HEADER)
 	if path == "/v2/capabilities": headers.append(TypedChat.HEADER + ": 0")
 	elif typed_chat_supported and typed_chat_path(method, path): headers.append(TypedChat.HEADER + ": " + str(TypedChat.cursor(path.get_slice("/", 3))))
 	# This build reads compressed rooms; the server says whether it serves them.

@@ -19,7 +19,11 @@ import carrySlackB from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-s
 import carrySlackEnd from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-slack-water-checkpoint.json";
 import { chatKeyValid } from "../src/v2/quick-chat";
 import { ABILITY_KEY, CHAT_KEY, abilityHeader, turnLimits } from "../src/v2/protocol-physical-recording";
-import { withConfig } from "./config";
+import { POLLEN_CLIENT, configJson, withConfig } from "./config";
+import { ABILITY_SET_HEADER } from "../src/v2/ability-rooms";
+import { FISH_PRICES, catchOf } from "../src/pollen/fishing";
+import { POLLEN_HEADER } from "../src/pollen/routes";
+import type { PollenReceipt } from "../src/pollen/wallet";
 import { grantFullJourney } from "./full-journey";
 import { decodeBlob } from "../src/blob-codec";
 import { countingEnv, meterRows } from "./meter";
@@ -970,5 +974,74 @@ describe("carry-over turns", () => {
     // Through the adapter a bad value is invalid_chat, and the key is open turns only.
     await expect(adapter.recording({ ...spoke, [CHAT_KEY]: "10:1,50:2" })).rejects.toMatchObject({ status: 422, code: "invalid_chat" });
     await expect(adapter.recording({ ...spoke, [CHAT_KEY]: ["10:1"] })).rejects.toMatchObject({ status: 422, code: "invalid_chat" });
+  });
+});
+
+// The second set of abilities (v2/ability-rooms.ts): an older app refuses a turn naming one, so only a room both phones read takes it.
+describe("rooms and the second set of abilities", () => {
+  const SECRET = "synthetic-pollen-secret-for-tests-only-0001", READS = { [ABILITY_SET_HEADER]: "2", [POLLEN_HEADER]: "1", ...POLLEN_CLIENT };
+  const SOLD = ["POLLEN_EARN", "POLLEN_WARDROBE", "POLLEN_SHOP", "ABILITIES_ENABLED"], ON = [...SOLD, "BACK_ITEMS"];
+  const shared = env as unknown as Record<string, unknown>;
+  let features = ON;
+  afterEach(() => { features = ON; delete shared.CONFIG; delete shared.POLLEN_SECRET; });
+  async function ask(path: string, method = "GET", who?: Account, body?: unknown, headers: Record<string, string> = READS): Promise<Response> {
+    shared.POLLEN_SECRET = SECRET; shared.CONFIG = configJson({ features });
+    const { CONFIG: _config, ...base } = shared; void _config;
+    return worker.fetch(new Request("https://after-you.test" + path, { method, headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.16." + (++address % 250),
+      ...(who ? { "X-Player-Id": who.player_id, Authorization: "Bearer " + who.device_token } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }), withConfig({ ...base, ...FLAGS, features } as never));
+  }
+  const person = () => json<Account>(ask("/v1/identity", "POST", undefined, {}), 201);
+  async function pair(hostHeaders: Record<string, string> = READS, guestHeaders: Record<string, string> = READS) {
+    const host = await person(), guest = await person(); await grantFullJourney(host);
+    const made = await json<RoomSnapshotV2>(ask("/v2/rooms", "POST", host, { ...adapter.key, idempotency_key: key() }, hostHeaders));
+    const joined = await json<RoomSnapshotV2>(ask("/v2/rooms/join", "POST", guest, { invite_code: made.invite_code, supported_simulation_versions: NEW_CLIENT }, guestHeaders));
+    return { host, guest, room: joined };
+  }
+  const wearing = (turn: Rec, code: number, uses = "") => hashed({ ...turn, [ABILITY_KEY]: { code, level: 3, uses } });
+  const post = (room: RoomSnapshotV2, who: Account, recording: Rec, checkpoint?: Rec) =>
+    ask(`/v2/rooms/${room.room_id}/turns`, "POST", who, { base_revision: room.revision, branch: room.branch, idempotency_key: key(), recording, ...(checkpoint ? { checkpoint } : {}) });
+  type Told = RoomSnapshotV2 & { ability_set?: number };
+
+  it("take one only when both phones read it, whoever wears it, and refuse it without touching the room", async () => {
+    const { turns } = await chain(0, initial(), 0), plain = turns[0], rod = await wearing(plain, 7, "5");
+    for (const [host, guest] of [[READS, {}], [{}, READS]] as Record<string, string>[][]) {
+      const old = await pair(host, guest);
+      expect(await json<Told>(ask(`/v2/rooms/${old.room.room_id}`, "GET", host === READS ? old.host : old.guest))).not.toHaveProperty("ability_set");
+      for (const code of [6, 7, 8, 9]) await failure(post(old.room, old.host, await wearing(plain, code)), 422, "ability_not_allowed");
+      // The first set and Throw's second code are as they were, and the refused room still takes its turn.
+      expect((await post(old.room, old.host, await wearing(plain, 5))).status).toBe(200);
+    }
+    const both = await pair();
+    expect(await json<Told>(ask(`/v2/rooms/${both.room.room_id}`, "GET", both.host))).toMatchObject({ ability_set: 2 });
+    expect(await json<Told>(ask(`/v2/rooms/${both.room.room_id}`, "GET", both.host, undefined, {}))).not.toHaveProperty("ability_set");
+    // The small unchanged reply says it too, so a seat noted later is heard.
+    expect(await json<Rec>(ask(`/v2/rooms/${both.room.room_id}`, "GET", both.guest, undefined, { ...READS, "X-AfterYou-Known-Room": `${both.room.revision}.${both.room.branch}` }))).toMatchObject({ unchanged: true, ability_set: 2 });
+    // Switched off, a room that reads them keeps saying so and taking its turns, and no new room starts to.
+    features = SOLD;
+    expect(await json<Told>(ask(`/v2/rooms/${both.room.room_id}`, "GET", both.guest))).toMatchObject({ ability_set: 2 });
+    expect((await post(both.room, both.host, rod)).status).toBe(200);
+    const late = await pair();
+    expect(await json<Told>(ask(`/v2/rooms/${late.room.room_id}`, "GET", late.host))).not.toHaveProperty("ability_set");
+    await failure(post(late.room, late.host, rod), 422, "ability_not_allowed");
+  });
+
+  it("pay each member's catches with the stage, once, only while FISH_POLLEN is on", async () => {
+    const start = initial(), price = (slot: string, tick: number) => FISH_PRICES[catchOf(start.checkpoint_hash as string, slot, tick)];
+    const { turns } = await chain(0, start, 0), first = await wearing(turns[0], 7, "5");
+    const last = await wearing(await later(setB, "p0", [first], true, start.checkpoint_hash as string), 7, "9"), end = await closing(setEnd, start, [first, last]);
+    for (const pays of [true, false]) {
+      features = [...ON, "STAGE_POLLEN", ...(pays ? ["FISH_POLLEN"] : [])];
+      const { host, guest, room: made } = await pair();
+      const opened = await json<MutationV2 & { pollen?: Rec }>(post(made, host, first));
+      expect(opened.pollen).toEqual({ schema_version: 1, stage_pay: true });
+      const closed = await json<MutationV2 & { pollen: PollenReceipt }>(post(opened.room, guest, last, end));
+      const read = await json<{ pollen: { stages: Record<string, PollenReceipt> } }>(ask(`/v2/rooms/${made.room_id}`, "GET", host)), theirs = read.pollen.stages[last.recording_hash as string];
+      if (!pays) { expect(closed.pollen).not.toHaveProperty("fish"); expect(theirs).not.toHaveProperty("fish"); continue; }
+      expect(closed.pollen.fish).toEqual({ earned: price("p1", 9), left: 15 - price("p1", 9) });
+      expect(theirs.fish).toEqual({ earned: price("p0", 5), left: 15 - price("p0", 5) });
+      const again = await json<{ results: { receipt: PollenReceipt }[] }>(ask("/v1/pollen/turn-claims", "POST", guest, { schema_version: 1, claims: [{ room_id: made.room_id, recording_hash: last.recording_hash }] }));
+      expect(again.results[0].receipt.fish).toEqual(closed.pollen.fish);
+      expect(again.results[0].receipt.balance).toBe(closed.pollen.balance);
+    }
   });
 });

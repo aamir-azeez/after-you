@@ -40,6 +40,9 @@ export type TurnFacts = {
    */
   stage?: true;
   partner_id?: string;
+  /** What this player's catches sell for (FISH_POLLEN, fishing.ts), priced at acceptance; on a stage's facts over all its turns, with the partner's beside it. Absent when nothing was caught. */
+  fish?: number;
+  partner_fish?: number;
 };
 
 const [FACTS, MEMBERS] = POLLEN_ROOM_TABLES;
@@ -47,6 +50,8 @@ export const MAX_FACTS = FACTS.maxRows;
 const MAX_TIME = 8_640_000_000_000_000;
 
 const bool = (value: unknown): value is boolean => typeof value === "boolean";
+/** Far past the catches a stage's turns can hold. */
+const MAX_FISH = 10_000;
 const count = (value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
 const KEYS = ["schema_version", "room_id", "recording_hash", "turn_id", "player_id", "accepted_at", "week", "level_id", "stage_id", "role", "ticks", "tries",
   "premium", "hard", "host", "together", "complete", "subscriber", "partner_subscriber", "boost_percent"];
@@ -58,7 +63,9 @@ export function validTurnFacts(value: unknown): value is TurnFacts {
   if (duel && value.duel !== true || held && (value.duel_held !== true || !duel)) return false;
   if (stage && (value.stage !== true || typeof value.partner_id !== "string" || !ID_PATTERN.test(value.partner_id) || value.partner_id === value.player_id || value.together !== true)) return false;
   if (!stage && Object.hasOwn(value, "partner_id")) return false;
-  if (Object.keys(value).length !== KEYS.length + Number(duel) + Number(held) + 2 * Number(stage) || !KEYS.every(key => Object.hasOwn(value, key))) return false;
+  const fish = Object.hasOwn(value, "fish"), theirs = Object.hasOwn(value, "partner_fish");
+  if (fish && !count(value.fish, 1, MAX_FISH) || theirs && (!stage || !count(value.partner_fish, 1, MAX_FISH))) return false;
+  if (Object.keys(value).length !== KEYS.length + Number(duel) + Number(held) + 2 * Number(stage) + Number(fish) + Number(theirs) || !KEYS.every(key => Object.hasOwn(value, key))) return false;
   return value.schema_version === 1 && typeof value.room_id === "string" && ID_PATTERN.test(value.room_id) && typeof value.recording_hash === "string" && HASH_PATTERN.test(value.recording_hash) &&
     typeof value.turn_id === "string" && /^t[0-9]{1,2}-[0-9]{1,2}-[a-t]$/.test(value.turn_id) && typeof value.player_id === "string" && ID_PATTERN.test(value.player_id) &&
     count(value.accepted_at, 1) && typeof value.week === "string" && ISO_WEEK_PATTERN.test(value.week) && value.week === isoWeek(value.accepted_at) &&
@@ -109,13 +116,16 @@ export function recordMember(storage: DurableObjectStorage, player: string, memb
   storage.sql.exec("INSERT OR REPLACE INTO pollen_members VALUES (?,?)", player, member.fj_until);
 }
 
+const fishFields = (own = 0, partner = 0): { fish?: number; partner_fish?: number } => ({ ...(own > 0 ? { fish: own } : {}), ...(partner > 0 ? { partner_fish: partner } : {}) });
+
 /**
  * The other member's view of a stage's facts: the same stage, time, tries, room boost and duel, from their side (their
  * pip, whether they host, whose Full Journey is whose). Facts that are not a stage's come back unchanged.
  */
 export function partnerFacts(facts: TurnFacts): TurnFacts {
   if (!facts.stage || facts.partner_id === undefined) return facts;
-  return { ...facts, player_id: facts.partner_id, partner_id: facts.player_id, role: facts.role === "a" ? "b" : "a", host: !facts.host,
+  const { fish, partner_fish, ...rest } = facts;
+  return { ...rest, ...fishFields(partner_fish, fish), player_id: facts.partner_id, partner_id: facts.player_id, role: facts.role === "a" ? "b" : "a", host: !facts.host,
     subscriber: facts.partner_subscriber, partner_subscriber: facts.subscriber };
 }
 
@@ -129,6 +139,8 @@ export type AcceptedTurn = {
   duel_held?: boolean;
   /** Stage pay: the stage this closing turn completed, timed and counted over all its turns (TurnFacts `stage`); needs a partner. */
   stage?: { ticks: number; tries: number | null };
+  /** What the committing player's and the partner's catches in the turns paid here sell for (fishing.ts). */
+  fish?: number; partner_fish?: number;
 };
 
 /**
@@ -144,6 +156,7 @@ export function recordTurnFacts(storage: DurableObjectStorage, turn: AcceptedTur
     subscriber, partner_subscriber, boost_percent: boostPercent(Number(subscriber) + Number(partner_subscriber)), ...(turn.duel ? { duel: true as const } : {}), ...(turn.duel && turn.duel_held ? { duel_held: true as const } : {}) };
   // A stage's facts: its time and tries, and the committer's pip, so both members' slots and pay read from one row.
   if (turn.stage && turn.partner !== null) Object.assign(facts, { ticks: turn.stage.ticks, tries: turn.stage.tries, role: turn.host ? "a" : "b", stage: true as const, partner_id: turn.partner });
+  Object.assign(facts, fishFields(turn.fish, facts.stage ? turn.partner_fish : 0));
   create(storage, FACTS);
   storage.sql.exec("INSERT OR IGNORE INTO pollen_turn_facts VALUES (?,?,?,?)", facts.recording_hash, facts.player_id, facts.accepted_at, JSON.stringify(facts));
   storage.sql.exec("DELETE FROM pollen_turn_facts WHERE recording_hash IN (SELECT recording_hash FROM pollen_turn_facts ORDER BY accepted_at DESC, recording_hash LIMIT -1 OFFSET ?)", MAX_FACTS);

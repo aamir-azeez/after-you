@@ -104,6 +104,7 @@ func _outfit_rules() -> void:
 
 func _models() -> void:
 	for id: String in AbilityCatalog.ids():
+		if AbilityCatalog.look_of(id) != id: continue
 		_check(PIECES.has(id), "the test knows the pieces of %s" % id)
 		var before: Array[String] = []
 		for level in range(1, AbilityCatalog.MAX_LEVEL + 1):

@@ -45,6 +45,10 @@ export const ABILITY_RULES: AbilityRules = Object.freeze({
   steps: RARITY_STEPS,
   abilities: Object.freeze({ sleep: "common", swap: "epic", throw: "special", lifesaver: "epic" } as Record<string, Rarity>)
 });
+/** The second set (BACK_ITEMS): the same rules with Squirter, Fishing rod and Yo-yo. */
+export const BACK_ITEM_RULES: AbilityRules = Object.freeze({ ...ABILITY_RULES,
+  abilities: Object.freeze({ ...ABILITY_RULES.abilities, squirter: "common", fishingrod: "common", yoyo: "epic" } as Record<string, Rarity>) });
+export const abilityRules = (backItems: boolean): AbilityRules => backItems ? BACK_ITEM_RULES : ABILITY_RULES;
 
 /** A spend id: `<ability>:<level>`. */
 export const ABILITY_SPEND_ID = /^[a-z]{1,16}:[1-9]$/;

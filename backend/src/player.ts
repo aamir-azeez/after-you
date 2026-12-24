@@ -39,9 +39,9 @@ import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./poll
 import type { TurnFacts } from "./pollen/turn-facts";
 import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, setBack, spend, wardrobeView, wornBack, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
 import { dropEarned, validEarnedItems } from "./pollen/earned";
-import { abilitiesOn as abilitiesFlagOn, anyBundlesOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
+import { abilitiesOn as abilitiesFlagOn, anyBundlesOn, backItemsOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
 import { fruitHistoryView, fruitsView, type FruitsView } from "./pollen/fruits-view";
-import { abilitiesView, type AbilitiesView } from "./pollen/abilities";
+import { abilitiesView, abilityRules, type AbilitiesView } from "./pollen/abilities";
 import { duelMoment, settleAchievements, settleStartedAchievements, type Moment } from "./pollen/achievements";
 import { spendSunshineTurn } from "./pollen/fruit-ops";
 import { operatorGrant, type GrantInput, type GrantReply } from "./pollen/operator-grant";
@@ -367,7 +367,7 @@ export class Player extends DurableObject<Env> {
     // The pack other players see, so the phone notices one it has to report again (a reinstall, or a row an older server rewrote).
     const worn = withAbilities ? { ...wardrobe, back: wornBack(this.ctx.storage) } : wardrobe;
     return { authorized: true, linked: true, pollen: mode === "shop" ? { ...read, wardrobe: worn, name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now), ...(bundles ? { bundles: bundlesView(this.ctx.storage) } : {}),
-      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withItems ? { items: { ...itemsView(this.ctx.storage), name_tag_cost: nameTagCost(identity, "", now) } } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, undefined, this.levelsOn() ? { ...this.playerLevelView(), ...(this.gatesWaived(identity) ? { gates_waived: true as const } : {}) } : undefined) } : {}) } : { ...read, wardrobe } };
+      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withItems ? { items: { ...itemsView(this.ctx.storage), name_tag_cost: nameTagCost(identity, "", now) } } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, abilityRules(backItemsOn(this.env)), this.levelsOn() ? { ...this.playerLevelView(), ...(this.gatesWaived(identity) ? { gates_waived: true as const } : {}) } : undefined) } : {}) } : { ...read, wardrobe } };
   }
   /** Pays back each retired item the player owns, once; a failure never stops the read it rides on (the next read tries again). */
   private refundRetired(): void {
@@ -524,7 +524,7 @@ export class Player extends DurableObject<Env> {
     const gate = (request.kind === "ability" || request.kind === "level") && this.levelsOn() && !this.gatesWaived(identity) ? { player_level: this.playerLevelView().level } : {};
     const levels = request.kind === "level" && levelsOn ? { fullJourney: this.roomFullJourneyUntil(identity) > now, ...gate } : null;
     const done = this.markBalance(owner, request.kind, { kind: request.kind, id: request.id });
-    const outcome = spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? gate : null);
+    const outcome = spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? { ...gate, rules: abilityRules(backItemsOn(this.env)) } : null);
     done();
     return outcome;
   }
@@ -570,7 +570,7 @@ export class Player extends DurableObject<Env> {
   pollenBack(owner: string, deviceHash: string, back: unknown, revision: unknown): Outcome<{ schema_version: 1; back: string; revision: number }> {
     const identity = this.authorized(deviceHash);
     if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
-    return setBack(this.ctx.storage, back, revision, Date.now(), this.pollenActive(owner));
+    return setBack(this.ctx.storage, back, revision, Date.now(), this.pollenActive(owner), abilityRules(backItemsOn(this.env)));
   }
   /**
    * Binding only: what one leaderboard gives the player now (pollen/wardrobe.ts noteBoardRewards), from the

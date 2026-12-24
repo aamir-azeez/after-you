@@ -177,6 +177,10 @@ static func checked_receipt(value: Variant) -> Dictionary:
 		var bloom := checked_item_bloom(value.item_bloom)
 		if bloom.is_empty(): return {}
 		kept["item_bloom"] = bloom
+	# The Fishing rod's catches this credit sold, counted in `earned`, and what the day has left (backend pollen/fishing.ts).
+	if value.has("fish"):
+		if not value.fish is Dictionary or not _count(value.fish.get("earned")) or not _count(value.fish.get("left")): return {}
+		kept["fish"] = {"earned": Typed.as_int(value.fish.earned), "left": Typed.as_int(value.fish.left)}
 	_keep_fruit_parts(value, kept)
 	# The player XP this credit gave (services/player_level.gd), while the server counts levels.
 	var xp := PlayerLevel.checked_xp(value.get("xp"))
