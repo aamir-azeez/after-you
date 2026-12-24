@@ -22,7 +22,7 @@ func _init(id: String, text: String, mood: String, sticker: Control) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var body := Cast.body()
 	var faced := Sticker.has(id)
-	var left := 62.0 if faced else 22.0
+	var left := 74.0 if faced else 22.0
 	var wide := minf(body.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x + 4.0, WIDE)
 	var tall: float = body.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, wide, FONT).y
 	size = Vector2(left + wide + 24.0, tall + 27.0)

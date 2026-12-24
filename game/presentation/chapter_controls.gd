@@ -183,6 +183,10 @@ func show_ability(view: Dictionary, usable: bool, dozing: bool = false, cancel: 
 		return
 	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing, cancel)
 
+## Where the next small button of the top right row ends: left of Pause, and of Chat while that shows.
+func row_end() -> float:
+	return (chat_button if chat_button.visible else pause_button).offset_left - CHAT_GAP
+
 ## Quick chat: the button shows while the turn is played live in a chat room. `muted` (Show quick chat off)
 ## greys it with a slash; a tap still answers with a toast saying why.
 func show_chat(available: bool, muted: bool) -> void:

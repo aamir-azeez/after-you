@@ -22,6 +22,7 @@ const TalkVoice = preload("res://services/talk_voice.gd")
 const Personality = preload("res://services/personality.gd")
 const TalkView = preload("res://presentation/talk/talk_view.gd")
 const Sticker = preload("res://presentation/talk/talk_sticker.gd")
+const TalkStock = preload("res://presentation/talk/talk_stock.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
 const TalkBubbles = preload("res://presentation/talk/talk_bubbles.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
@@ -45,6 +46,10 @@ var cues := TalkCues.new()
 var run := TalkRun.new()
 var notes := TalkNotes.new()
 var bubbles := TalkBubbles.new()
+## The drawings and what stands about, got ready while the level loads and shared by everything here that draws.
+var stock := TalkStock.new()
+## The stage the world shows.
+var _place := ""
 var view: Control
 var shot: Node
 var _sounds := {}
@@ -65,11 +70,14 @@ var _watch_said: Array = []
 ## A replayed turn's bubbles still to come, and whether that turn has a note.
 var _again: Array = []
 var _noted := false
+## Another turn was shown since this one was last played.
+var _away := false
 
 func _init(screen: Node) -> void:
 	host = screen
 	cues.line_due.connect(_due)
-	cues.talk_due.connect(func(id: String) -> void: _hold_for([id], Callable()))
+	# Methods, never lambdas: a lambda that names this object keeps it, and what it holds, alive for good.
+	cues.talk_due.connect(_talk_due)
 	run.line_up.connect(_line_up)
 	run.hook_due.connect(_hook_due)
 	run.ended.connect(_ended)
@@ -78,21 +86,33 @@ func _init(screen: Node) -> void:
 static func on() -> bool:
 	return ON or forced
 
-## Reads the chapter's talk. A hard run stays quiet.
+## Reads the chapter's talk. A hard run stays quiet, and so does the page that only checks a level's access: it has no world
+## yet, and the level sets up again once it has.
 func setup() -> void:
+	if not is_instance_valid(host.world): return
 	var path := Registry.talk(host.chapter_key) if on() else ""
 	if path.is_empty() or host._hard_on(): return
 	var level := TalkScript.read(path)
 	_sounds = level.get("sounds", {})
-	cues.at_goal = func() -> bool: return host.sim != null and host.sim.has_method("stands_at_goal") and host.sim.stands_at_goal()
-	cues.setup(TalkCues.of(level))
+	cues.at_goal = _at_goal
+	var lines := TalkCues.of(level)
+	cues.setup(lines)
 	if "talk_cast" in host.world: host.world.talk_cast = level.get("cast", {})
+	for look: Array in _looks(lines): Sticker.ask(stock, look[0], look[1])
+
+func _talk_due(id: String) -> void:
+	_hold_for([id], Callable())
+
+func _at_goal() -> bool:
+	return host.sim != null and host.sim.has_method("stands_at_goal") and host.sim.stands_at_goal()
 
 # --- What the screen tells it ---------------------------------------------
 
 ## The talks still to hear as the shown stage opens, before its first turn: the level's own, then the stage's.
 func opens() -> bool:
-	return cues.active() and not _opening().is_empty()
+	if not cues.active(): return false
+	_look_about(_stage())
+	return not _opening().is_empty()
 
 func opening(then: Callable) -> void:
 	_hold_for(_opening(), then)
@@ -138,18 +158,39 @@ func tell(id: String, then: Callable) -> void:
 func turn_began(state: Dictionary) -> void:
 	if not cues.active(): return
 	clear()
+	var turn := _turn_of(state)
+	if turn != _turn: _shown = {}
+	_said = []
+	_live_turn(turn, state)
+	for id: String in _shown: cues.again(id)
+	cues.turn_began(state)
+
+## A turn is played on from its middle: after a pause nothing has changed, but a turn saved by an earlier visit, or one
+## another was watched in between, needs to know its stage, its speakers and what stands where.
+func turn_goes_on(state: Dictionary) -> void:
+	if not cues.active(): return
+	var turn := _turn_of(state)
+	if turn == _turn and not _away: return
+	clear()
+	if turn != _turn:
+		_shown = {}
+		_said = []
+	_live_turn(turn, state)
+	cues.goes_on(state)
+
+static func _turn_of(state: Dictionary) -> String:
+	return "%s:%d" % [state.get("stage_id", ""), int(state.get("turn_number", 1))]
+
+func _live_turn(turn: String, state: Dictionary) -> void:
+	_turn = turn
+	_away = false
 	_again = []
 	_noted = false
 	_watched = ""
 	cues.story_only = false
-	var turn := "%s:%d" % [state.get("stage_id", ""), int(state.get("turn_number", 1))]
-	if turn != _turn: _shown = {}
-	_turn = turn
-	_said = []
 	_live = str(state.get("active_slot", "p0"))
-	for id: String in _shown: cues.again(id)
 	_cast()
-	cues.turn_began(state)
+	_look_about(str(state.get("stage_id", "")))
 
 ## The friend's turn starts playing back; `recording` is that turn's.
 func watch_began(stage_id: String, recording: Dictionary = {}, state: Dictionary = {}) -> void:
@@ -157,8 +198,10 @@ func watch_began(stage_id: String, recording: Dictionary = {}, state: Dictionary
 	clear()
 	_watched = str(recording.get("recording_hash", ""))
 	_watch_said = []
+	_away = true
 	_live = str(state.get("active_slot", _live))
 	_cast()
+	_look_about(stage_id)
 	_replay(_watched)
 	cues.rest(state)
 	cues.raise("watch", stage_id)
@@ -184,6 +227,7 @@ func watch_over() -> void:
 func replaying(recording: Dictionary) -> void:
 	if not cues.active(): return
 	clear()
+	_away = true
 	_live = str(host.sim.get("active_slot"))
 	_cast()
 	_replay(str(recording.get("recording_hash", "")))
@@ -215,10 +259,12 @@ func _keep(recording_hash: String, entries: Array) -> void:
 func clear() -> void:
 	bubbles.clear()
 
-## The screen is leaving: a talk still going is forgotten.
+## The screen has something else to show: a talk still going is forgotten, with what was to follow it, and plays from the top
+## when it is due again.
 func abandon() -> void:
 	run.abandon()
 	bubbles.clear()
+	_then = Callable()
 	_drop()
 
 # --- The hooks -------------------------------------------------------------
@@ -268,9 +314,13 @@ func _spoken(lines: Array, asking := true) -> Array:
 func _sticker() -> Control:
 	var made := Sticker.new()
 	made.reduced = bool(host.settings.get("reduced_motion", false))
-	made.pips = func(slot: String) -> Node3D: return host.world.actors.get(slot)
+	made.stock = stock
+	made.pips = _pip
 	made.tempers = _tempers
 	return made
+
+func _pip(slot: String) -> Node3D:
+	return host.world.actors.get(slot)
 
 func _mine() -> String:
 	if host.online_session == null: return "p0"
@@ -331,8 +381,12 @@ func _show_bubbles() -> void:
 	bubbles.avoid = _in_the_way
 	bubbles.figure = figure
 	bubbles.sticker = _sticker
-	bubbles.skip_button = func() -> Button: return host.controls.button(PlayerCopy.TALK_SKIP, func() -> void: pass, false)
+	bubbles.skip_button = _skip_button
+	bubbles.skip_end = host.controls.row_end
 	bubbles.show_next()
+
+func _skip_button() -> Button:
+	return host.controls.button(PlayerCopy.TALK_SKIP, bubbles.skip, false)
 
 func _in_the_way() -> Array:
 	return host.play_chat.controls_in_the_way() + host.play_chat.chat_player.rects()
@@ -365,7 +419,7 @@ func _hold_for(ids: Array[String], then: Callable, asked := false) -> void:
 	if not asked and not run.due(_id(ids[0])):
 		_hold_for(ids.slice(1), then)
 		return
-	_then = func() -> void: _hold_for(ids.slice(1), then, asked)
+	_then = _hold_for.bind(ids.slice(1), then, asked)
 	clear()
 	_cast()
 	var source := cues.talk(ids[0])
@@ -401,12 +455,14 @@ func _open(lines: Array) -> void:
 	view.go_on.connect(run.go_on)
 	view.picked.connect(run.reply)
 	var cast := {}
+	for look: Array in _looks(lines): view.warm(who(look[0]), look[1])
 	for id: String in _speakers(lines):
-		view.warm(id, "normal")
 		for each: String in (["p0", "p1"] if id == "both" else [id]):
 			if figure(each) != null: cast[each] = figure(each)
 	shot = TalkShot.new()
 	shot.reduced = view.reduced
+	_look_about(_place)
+	shot.stock = stock
 	view.add_child(shot)
 	var walks := {}
 	for speaker: String in lines[0].get("walk", {}): walks[who(speaker)] = _floor(lines[0].walk[speaker])
@@ -415,6 +471,24 @@ func _open(lines: Array) -> void:
 
 func _floor(spot: Array) -> Vector3:
 	return host.world._floor_point([spot[0], spot[1]], str(spot[2]) if spot.size() > 2 else "")
+
+## What stands about in `stage`, for the big moments: looked up behind the loading card and as a stage's turn starts, and
+## as a talk opens only when neither came first.
+func _look_about(stage: String) -> void:
+	_place = stage
+	var talkers: Variant = host.world.get("talkers")
+	stock.look_about(host.world, stage, host.world.actors.values() + (talkers.values() if talkers is Dictionary else []))
+
+## Every [speaker, mood] of `lines`, their answers and what follows them included.
+static func _looks(lines: Array) -> Array:
+	var found: Array = []
+	for line: Dictionary in lines:
+		var next: Array = _looks(line.get("then", []))
+		for reply: Dictionary in line.get("replies", []): next += _looks(reply.get("then", []))
+		if line.has("speaker"): next.push_front([str(line.speaker), str(line.get("mood", "normal"))])
+		for look: Array in next:
+			if look not in found: found.append(look)
+	return found
 
 func _speakers(lines: Array) -> Array[String]:
 	var found: Array[String] = []
@@ -468,14 +542,16 @@ func _act(id: String, mood: String, seconds: float) -> void:
 		if stands.has_method("say"): stands.say(mood, seconds)
 		elif Cast.FACES.has(mood) and stands.has_method("show_expression"): stands.show_expression(Cast.face(mood), seconds + 0.8)
 
-## The pause card is up over the talk; Resume shows the same line again.
+## A card is up over the talk; Resume shows the same line again, or lets the camera go on home when the last one was said.
 func pause() -> void:
 	run.pause()
 	if view != null: view.hold(true)
+	if is_instance_valid(shot): shot.hold(true)
 
 func resume() -> void:
 	_hold_screen()
 	if view != null: view.hold(false)
+	if is_instance_valid(shot): shot.hold(false)
 	run.resume()
 
 func _ended(leaves: bool, _answers: Dictionary) -> void:
@@ -489,10 +565,12 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 	shot.close(_skipped, _over)
 
 func _over() -> void:
-	_drop()
-	_restore()
 	var then := _then
 	_then = Callable()
+	_drop()
+	# Another card has the screen (an error, a room that is gone): it stays, and nothing goes on under it.
+	if host.mode != MODE: return
+	_restore()
 	if then.is_valid(): then.call()
 
 var _skipped := false

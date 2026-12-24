@@ -5,6 +5,7 @@ extends Node
 ## the turn has them. Speakers too far apart, or a talk with "view": "level", keep the level's camera.
 const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
+const Stock = preload("res://presentation/talk/talk_stock.gd")
 const TOGETHER := 4.2
 const GLIDE := 1.1
 const CLOSE_IN := 0.8
@@ -22,6 +23,8 @@ const TURN_CLOSE := deg_to_rad(26.0)
 
 var world: Node3D
 var reduced := false
+## The level's own (talk_stock.gd), which knows what stands about; one made here knows of nothing.
+var stock := Stock.new()
 var _lens: Camera3D
 var _own: Camera3D
 var _figures := {}
@@ -34,7 +37,6 @@ var _close := false
 var _close_up := false
 ## Where the camera looks from, once it is there.
 var _ahead := 0.0
-var _boxes: Array = []
 var _leaving := -1.0
 var _done: Callable
 var _hurry := 1.0
@@ -123,41 +125,38 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 	var high := tall * 1.32
 	var best := {}
 	var least := INF
+	var tries: Array = []
+	var seen := AABB(at - Vector3(tall, 0, tall) * 0.5, Vector3(tall, tall, tall))
 	for turn: float in MOMENT_TURNS:
 		for side: float in [first, -first]:
 			var yaw := level_yaw + deg_to_rad(turn * side)
 			var across := Vector3(cos(yaw), 0, -sin(yaw)) * high * _aspect() * 0.25 * side
 			var view := TalkCamera.view(at + Vector3(0, tall * 0.5, 0) + across, rad_to_deg(yaw), MOMENT_PITCH, high)
-			var hidden := _hidden(speaking, at, tall, yaw, TalkCamera.stands(view))
-			if hidden >= least: continue
-			least = hidden
-			best = {"view": view, "side": side}
-			if hidden == 0: return best
+			tries.append({"view": view, "side": side, "yaw": yaw})
+			seen = seen.expand(TalkCamera.stands(view))
+	var pieces := stock.near(seen)
+	for each: Dictionary in tries:
+		var hidden := _hidden(pieces, speaking, at, tall, each.yaw, TalkCamera.stands(each.view), least)
+		if hidden >= least: continue
+		least = hidden
+		best = each
+		if hidden == 0: break
 	return best
 
-## How much of a speaker at `at` something else covers, seen from `eye`: a few points of it, each covered or not.
-func _hidden(speaking: Array, at: Vector3, tall: float, yaw: float, eye: Vector3) -> float:
-	if _boxes.is_empty(): _boxes = _solid()
-	var right := Vector3(cos(yaw), 0, -sin(yaw)) * tall * 0.3
+## How much of a speaker at `at` something else covers, seen from `eye`: a few points of it, each covered or not. It stops
+## counting at `enough`.
+func _hidden(pieces: Array, speaking: Array, at: Vector3, tall: float, yaw: float, eye: Vector3, enough: float) -> float:
+	var right := Vector3(cos(yaw), 0, -sin(yaw)) * tall * 0.38
 	var hidden := 0.0
-	for point: Vector3 in [Vector3(0, tall * 0.68, 0), Vector3(0, tall * 0.62, 0) + right, Vector3(0, tall * 0.62, 0) - right, Vector3(0, tall * 0.25, 0)]:
+	for point: Vector3 in [Vector3(0, tall * 0.68, 0), Vector3(0, tall * 0.62, 0) + right, Vector3(0, tall * 0.62, 0) - right, Vector3(0, tall * 0.25, 0) + right * 0.7, Vector3(0, tall * 0.25, 0) - right * 0.7]:
 		var to := at + point
-		var covered := _boxes.any(func(box: Array) -> bool: return (box[1] as AABB).intersects_segment((box[0] as Transform3D) * eye, (box[0] as Transform3D) * to) != null and not (box[1] as AABB).has_point((box[0] as Transform3D) * to))
+		var covered := Stock.between(pieces, eye, to)
 		for id: String in _figures:
 			if id in speaking or covered or not is_instance_valid(_figures[id]): continue
 			covered = AABB(_figures[id].global_position - Vector3(0.36, 0, 0.36), Vector3(0.72, _tall(id), 0.72)).intersects_segment(eye, to) != null
 		if covered: hidden += 1.0
+		if hidden >= enough: break
 	return hidden
-
-## What stands about in the level near the talk, as [into its own space, its box]; the pips and characters are not in it.
-func _solid() -> Array:
-	var found: Array = []
-	for mesh: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
-		if not mesh.is_visible_in_tree() or mesh.mesh == null or _figures.values().any(func(figure: Node) -> bool: return figure.is_ancestor_of(mesh)): continue
-		var box := mesh.get_aabb()
-		if mesh.global_transform.basis.determinant() == 0.0 or box.size.length() < 0.05: continue
-		found.append([mesh.global_transform.affine_inverse(), box])
-	return found
 
 func _tall(id: String) -> float:
 	return float(_figures[id].height()) if _figures[id].has_method("height") else PIP_TALL
@@ -183,6 +182,11 @@ func _walk(id: String, to: Vector3, hurry: float) -> void:
 		elif _figures[id].has_method("walk_to"): _figures[id].walk_to(to, _figures[id].WALK * hurry)
 		return
 	_walks[id] = {"to": to, "speed": PIP_WALK * hurry}
+
+## A pause: the camera and whoever walks stop where they are, on the way back too, and go on from there.
+func hold(on: bool) -> void:
+	set_process(not on)
+	if is_instance_valid(_lens): _lens.set_process(not on)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(world): return
@@ -240,6 +244,5 @@ func drop() -> void:
 		_lens.queue_free()
 	_lens = null
 	_figures = {}
-	_boxes = []
 	_homes = {}
 	_walks = {}

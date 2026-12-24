@@ -17,7 +17,8 @@ signal line_up(line: Dictionary, replies: Array)
 signal hook_due(hook: String)
 ## Over: `leaves` when a reply asked to leave the level, `answers` {line id: the reply's place} of the whole talk.
 signal ended(leaves: bool, answers: Dictionary)
-var seen := Seen.new(SEEN_PATH)
+## Every scene of the script fits, however many it grows to.
+var seen := Seen.new(SEEN_PATH, 0)
 var running := false
 var paused := false
 var _id := ""

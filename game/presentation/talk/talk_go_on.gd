@@ -2,6 +2,8 @@ extends Control
 ## "Tap to continue" with its small bobbing arrow, the same in every look.
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+## Reduce motion: the arrow stands still.
+var reduced := false
 var _font := Cast.body()
 var _time := 0.0
 
@@ -10,7 +12,7 @@ func _init() -> void:
 	visible = false
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree(): return
+	if reduced or not is_visible_in_tree(): return
 	_time += delta
 	queue_redraw()
 
