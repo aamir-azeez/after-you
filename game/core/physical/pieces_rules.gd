@@ -152,13 +152,13 @@ static func problems(level: Dictionary) -> Array:
 	return found
 
 ## Ticks a deck takes from `from` to `to` ([x, z, height] cm, a stop's
-## corner), at least one when they differ.
-static func deck_ticks(from: Array, to: Array, lift: bool) -> int:
+## corner), at least one when they differ. `pace`: its own cm a second (a platform's "pace_cm"), else its kind's.
+static func deck_ticks(from: Array, to: Array, lift: bool, pace: int = 0) -> int:
 	var x := int(to[0]) - int(from[0])
 	var z := int(to[1]) - int(from[1])
 	var y := int(to[2]) - int(from[2])
 	var length := sqrt(float(x * x + z * z + y * y))
-	return ceili(length * TICKS_A_SECOND / (LIFT_CM_A_SECOND if lift else RAFT_CM_A_SECOND))
+	return ceili(length * TICKS_A_SECOND / (pace if pace > 0 else LIFT_CM_A_SECOND if lift else RAFT_CM_A_SECOND))
 
 ## Ticks the wheel takes to carry a car over the top, WHEEL_TIP_DEGREES of its
 ## turn along the rim at the lift's pace; the pip tips off on the last.

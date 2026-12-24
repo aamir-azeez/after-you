@@ -240,7 +240,7 @@ func _move_platforms(was: Dictionary) -> void:
 		var from := _deck_now(entry, before)
 		var pivot: Array = entry[0].get("pivot_cm", [])
 		var turn := PiecesRules.quarters(pivot, before.rect_cm, at.rect_cm) if not pivot.is_empty() else 0
-		var ticks := PiecesRules.swing_ticks(turn) if not pivot.is_empty() else PiecesRules.deck_ticks(from, _corner(at), bool(entry[2]))
+		var ticks := PiecesRules.swing_ticks(turn) if not pivot.is_empty() else PiecesRules.deck_ticks(from, _corner(at), bool(entry[2]), int(entry[0].get("pace_cm", 0)))
 		if ticks > 0: _decks[str(entry[0].id)] = {"from": from, "done": 0, "ticks": ticks}
 		else: _decks.erase(str(entry[0].id))
 		var rode := false

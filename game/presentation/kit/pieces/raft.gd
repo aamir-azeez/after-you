@@ -27,7 +27,7 @@ const LASHING := Parts.ROPE_TAN
 const ROPE := Color("b08a52")
 ## The line rope's thickness (m): 6 cm, so it reads across ten metres of water and fog.
 const ROPE_THICK := 0.06
-## Metres a second the raft travels, the simulation's own pace for it.
+## Metres a second the raft travels, the simulation's own pace for it (a platform's "pace_cm" sets `rate`).
 const RATE := PiecesRules.RAFT_CM_A_SECOND / 100.0
 ## How far past its stop the raft drifts as it arrives (m).
 const OVER := 0.02
@@ -41,6 +41,7 @@ const DRUM_REACH := 0.07
 ## How far past the raft's end (m, along the rope) the post or wheel at each end stands.
 const BEYOND := 0.3
 
+var rate := RATE
 var _stops: Array[Vector3] = []
 var _target := Vector3.ZERO
 ## The way the raft was going as it arrived.
@@ -98,7 +99,7 @@ func advance(delta: float) -> void:
 		_foam()
 		return
 	var was := root.position
-	root.position = root.position.move_toward(_target, maxf(delta, 0.0) * RATE)
+	root.position = root.position.move_toward(_target, maxf(delta, 0.0) * rate)
 	if root.position.is_equal_approx(_target):
 		root.position = _target
 		_heading = (_target - was).normalized()
