@@ -17,6 +17,7 @@ const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
 const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
 const EndingSet = preload("res://presentation/kit/ending_set.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -175,6 +176,10 @@ static func extent(spec: Dictionary) -> Dictionary:
 			var rect := Rect2(from.min(to), Vector2.ZERO).expand(from.max(to)).grow(width * 0.5)
 			var tall := 0.38 * s if kind == "fence" else 0.5 * s if kind == "hedge" else STONE_WALL_HEIGHT if kind == "stone_wall" else float(spec.get("height", 120)) / 100.0
 			return {"rect": rect, "height": tall, "base": float(spec.get("y", 0)) / 100.0, "flat": false}
+	if SpaceSet.has(kind):
+		var space := SpaceSet.size(spec, s)
+		half = Vector2(space.x, space.y)
+		height = space.z
 	if bool(spec.get("wall", false)): radius = minf(radius, 0.12)
 	var at := _point(spec.get("at", [0, 0]))
 	var footprint := Rect2(at - half, half * 2.0) if half != Vector2.ZERO else Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
@@ -332,6 +337,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"rope_coil": _rope_coil(root, s, bool(spec.get("lean", false)))
 		"light_pool": _light_pool(root, s, float(spec.get("radius", 80)) / 100.0, int(spec.get("glow_order", SoftMist.GLOW_ORDER)))
 		"wall": _wall(root, _point(spec.from), _point(spec.to), float(spec.get("height", 120)) / 100.0, float(spec.get("thickness", 12)) / 100.0, spec.get("color", "efe2c4"))
+		_ when SpaceSet.has(kind): SpaceSet.build(root, spec, s, lit)
 		_:
 			root.free()
 			return null
