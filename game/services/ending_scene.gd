@@ -162,9 +162,9 @@ extends RefCounted
 ##            it in as it sets off, "leave": true fades it out as it gets there, "parts": {a part of its model: shown or not},
 ##            "together": true}. Points are metres from the scene's origin, like a pip's walk, and it sets off from wherever it is;
 ##            the cursor moves on when it gets there unless "together" is true. A climb goes straight up or down facing as it did.
-##   hurrah:  {"who": a role, or "both", "item": a prop id, "for": 1.6, "face"}: the pip holds it up high in both hands with a
-##            little bounce (presentation/spirit_visual.gd HURRAH), empty-handed without one; an "item" it doesn't carry yet
-##            comes up into its hands from where it is. The cursor stays, as for a pose.
+##   hurrah:  {"who": a role, or "both", "item": a prop id, "for": 1.6, "face"}: the pip is glad with a hop and a small one
+##            after it (presentation/spirit_visual.gd HURRAH), the item held up close over its head; one it doesn't carry yet
+##            goes up there from where it is. The cursor stays, as for a pose.
 ##   lick:    {"who": a role, "for": 1}: the pip leans to what it faces and licks it once with a small round tongue
 ##            (presentation/spirit_visual.gd play_lick). The cursor stays, as for a pose.
 ##   talk:    {"id"}: the whole talk with that id is had here (presentation/level_talk.gd): the scene's clock stands still, and it goes
@@ -209,7 +209,7 @@ const TURN_TIME := 0.25
 const ARRIVE := 0.45
 ## Where a character holds what it carries (its feet the origin, z ahead).
 const HOLD := [0.0, 0.42, 0.24]
-## A hurrah's length when the step names none, and how long its item takes up into the hands.
+## A hurrah's length when the step names none, and how long its item takes up over its head.
 const HURRAH_SECONDS := 1.6
 const HURRAH_LIFT := 0.25
 const LICK_SECONDS := 1.0

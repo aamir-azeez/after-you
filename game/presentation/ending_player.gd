@@ -572,7 +572,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var held: Dictionary = now.props[id]
 		var piece: RefCounted = _pieces[id]
 		var holder: Node3D = _world.actors[slots[holder_role]]
-		var factor: float = holder.hold_overhead(piece.radius)
+		var factor: float = holder.hold_overhead(piece.radius, piece.height)
 		var size: float = float(held.scale) * factor
 		var yaw := Basis(Vector3.UP, holder.facing.rotation.y)
 		var settle := smoothstep(0.0, 1.0, clampf((t - float(held.carried_since)) / CARRY_SETTLE, 0.0, 1.0))

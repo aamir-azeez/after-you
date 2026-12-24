@@ -3,7 +3,7 @@ extends RefCounted
 ## shared by every spirit: a rounded box head, a small bowl torso, a foot and
 ## the leaf. Light enough for many spirits on a phone (about 2,600 triangles
 ## for a whole spirit, fewer than the spheres it replaced), with smooth normals. Each mesh's origin is its part's
-## pivot (the arm's is its shoulder): the head's and torso's centres, the foot's centre, the leaf's stalk.
+## pivot: the head's and torso's centres, the foot's centre, the leaf's stalk.
 
 const Look = preload("res://presentation/spirit_look.gd")
 
@@ -30,13 +30,6 @@ static func torso_fine() -> ArrayMesh:
 static func foot_fine() -> ArrayMesh:
 	return _cached("foot_fine", func() -> ArrayMesh: return _superellipsoid(Look.FOOT_HALF, 2.0, 12, 24))
 
-## A stubby arm: a round-ended capsule from its shoulder (the origin) to a hand ARM_LENGTH up +Y. Drawn only in a hurrah.
-const ARM_LENGTH := 0.55
-const ARM_RADIUS := 0.055
-
-static func arm() -> ArrayMesh:
-	return _cached("arm", _arm)
-
 ## A little tongue: a flat, round-ended slip from its root (the origin) to a tip TONGUE_LENGTH out along +Z. Drawn only in a lick.
 const TONGUE_LENGTH := 0.19
 const TONGUE_HALF := Vector2(0.058, 0.021)
@@ -53,16 +46,6 @@ static func _tongue() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	var flat := Basis.from_scale(Vector3(1.0, TONGUE_HALF.y / TONGUE_HALF.x, 1.0)) * Basis(Vector3.RIGHT, PI * 0.5)
 	surface.append_from(shape, 0, Transform3D(flat, Vector3(0, 0, (TONGUE_LENGTH - TONGUE_HALF.x) * 0.5)))
-	return surface.commit()
-
-static func _arm() -> ArrayMesh:
-	var shape := CapsuleMesh.new()
-	shape.radius = ARM_RADIUS
-	shape.height = ARM_LENGTH + ARM_RADIUS * 2.0
-	shape.radial_segments = 12
-	shape.rings = 4
-	var surface := SurfaceTool.new()
-	surface.append_from(shape, 0, Transform3D(Basis.IDENTITY, Vector3(0, ARM_LENGTH * 0.5, 0)))
 	return surface.commit()
 
 static func leaf() -> ArrayMesh:

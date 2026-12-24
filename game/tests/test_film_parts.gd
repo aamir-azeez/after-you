@@ -1,7 +1,7 @@
 extends SceneTree
 ## The film parts of an ending (services/ending_scene.gd "actor", "hurrah", "talk" and "film"), in First Steps' world with a
 ## stand-in character (code-built, stand_in.json beside it) standing in it: each step at its start, its middle, its end and skipped; what it refuses; a thing handed from a
-## character to a pip; the hurrah the same on a scene's clock and in play, with every hat and back item; a talk the scene
+## character to a pip; the hurrah the same on a scene's clock and in play, close over every hat; a talk the scene
 ## waits for, with a stand-in for the talk player; a film played
 ## over a talk or as a level opens, that leaves all as it was; and the goal's sign put away until the last of them is over.
 const EndingScene = preload("res://services/ending_scene.gd")
@@ -9,7 +9,6 @@ const EndingPlayer = preload("res://presentation/ending_player.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const AbilityTurn = preload("res://presentation/ability_turn.gd")
-const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const Outfit = preload("res://services/outfit.gd")
 const Cosmetics = preload("res://services/cosmetic_catalog.gd")
@@ -286,20 +285,20 @@ func _hurrah(setup: Dictionary) -> void:
 	var pip: Node3D = setup.world.actors.p0
 	var player := _player(setup, HURRAH)
 	var book: Node3D = player._props.book
-	_check(pip.hurrah_pose().x == 0.0, "Its arms are down as it begins")
+	_check(pip.hurrah_pose().x == 0.0, "Nothing is held up as it begins")
 	var rest: float = pip.facing.position.y
 	_play_to(player, 0.27)
-	_check(pip._arms.size() == 2 and pip._arms[0].visible and pip.hurrah_pose().x > 0.99 and pip.facing.position.y > rest + 0.1, "Both arms are up and it is off the ground")
+	_check(pip.hurrah_pose().x > 0.99 and pip.facing.position.y > rest + 0.1, "The book is up and the pip is off the ground")
 	_play_to(player, 1.0)
 	var over: Vector3 = setup.world.to_global(pip.position + pip.carry_anchor_position())
 	_check(absf(book.global_position.x - over.x) < 0.2 and absf(book.global_position.y - over.y) < 0.35 and book.global_position.y > pip.global_position.y + 0.9, "The book is held up over its head")
 	var up: float = pip.carry_anchor_position().y
 	pip.set_hurrah(-1.0, 1.6, true)
-	_check(up - pip.carry_anchor_position().y > Spirit.HURRAH_REACH * 0.8, "Higher than it carries it")
+	_check(up < pip.carry_anchor_position().y, "No higher than it carries it")
 	_play_to(player, 1.7)
-	_check(not pip._arms[0].visible and not pip._arms[1].visible and not pip.hurrahing(), "And the arms are gone after it")
+	_check(not pip.hurrahing(), "And it is over")
 	_done(setup, player)
-	# Skipped into the middle of one, the arms are up.
+	# Skipped into the middle of one, it is in it.
 	var held := HURRAH.duplicate(true)
 	held.steps = [{"do": "wait", "time": 0.5}, {"do": "hurrah", "who": "both", "for": 9.0}, {"do": "wait", "time": 1.0}]
 	held.steps[1].erase("item")
@@ -308,7 +307,7 @@ func _hurrah(setup: Dictionary) -> void:
 	player.compiled.duration = 1.5
 	player._apply(EndingScene.state(player.compiled, 1.5), 0.0, true)
 	var still: Vector3 = pip.hurrah_pose()
-	_check(still.x == 1.0 and pip._arms[0].visible and setup.world.actors.p1._arms[1].visible, "A scene that ends in a hurrah ends in it when skipped too")
+	_check(still.x == 1.0 and setup.world.actors.p1.hurrah_pose().x == 1.0, "A scene that ends in a hurrah ends in it when skipped too")
 	_done(setup, player)
 	player = _player(setup, HURRAH, true)
 	_play_to(player, 0.3)
@@ -380,25 +379,37 @@ func _free_host(host: Host) -> void:
 		if is_instance_valid(part) and part.get_parent() == null: part.free()
 	host.free()
 
-## Every hat and every back item: the arms are there, in the look of the body, and the outfit comes off clean after.
+## Over every hat, a flat thing held up is close over the hat: no gap to speak of, and never sunk into it.
 func _every_look() -> void:
 	var looks: Array = [{}]
 	for id: String in Cosmetics.ids():
-		if Cosmetics.slot(id) in ["hat", "body"]: looks.append(Outfit.of(id, true))
-	for ability: String in AbilityCatalog.ids(): looks.append({Outfit.BACK: Outfit.back_of(ability, 3)})
-	var pip: Node3D = Spirit.new()
-	root.add_child(pip)
+		if Cosmetics.slot(id) == "hat": looks.append(Outfit.of(id, true))
 	Outfit.show_unreleased = true
 	var bad: Array = []
 	for look: Dictionary in looks:
+		var pip: Node3D = Spirit.new()
+		root.add_child(pip)
 		pip.wear(look)
-		pip.set_hurrah(1.0, 1.6, true)
-		if pip._arms.size() != 2 or not pip._arms[0].visible or pip._arms[0].material_override != pip.torso.material_override: bad.append(look)
-		pip.set_hurrah(-1.0, 1.6, true)
-		if pip._arms[0].visible: bad.append(look)
+		var thing := MeshInstance3D.new()
+		thing.mesh = BoxMesh.new()
+		thing.mesh.size = Vector3(0.3, 0.08, 0.2)
+		pip.play_hurrah(true, thing)
+		pip.advance_motion(Vector3.ZERO, 0.5, true)
+		var gap := thing.position.y - 0.04 - _top(pip, thing)
+		if gap < -0.04 or gap > 0.08: bad.append("%s %.3f" % [look.get("hat", "none"), gap])
+		pip.free()
 	Outfit.show_unreleased = false
-	_check(looks.size() > 12 and bad.is_empty(), "%d looks do the hurrah, all but %s" % [looks.size(), str(bad)])
-	pip.free()
+	_check(looks.size() > 12 and bad.is_empty(), "%d looks hold a thing up close, all but %s" % [looks.size(), str(bad)])
+
+## How high the pip reaches under the middle of `thing` (m).
+func _top(pip: Node3D, thing: Node3D) -> float:
+	var top := 0.0
+	for mesh: MeshInstance3D in pip.upper_body.find_children("*", "MeshInstance3D", true, false):
+		if not mesh.is_visible_in_tree() or mesh.mesh == null: continue
+		for point: Vector3 in mesh.mesh.get_faces():
+			var at := pip.global_transform.affine_inverse() * mesh.global_transform * point
+			if absf(at.x) < 0.12 and absf(at.z) < 0.1: top = maxf(top, at.y)
+	return top
 
 ## The scene waits for a talk with its clock still, and goes on once.
 func _talks(setup: Dictionary) -> void:

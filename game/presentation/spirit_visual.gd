@@ -166,6 +166,8 @@ var travel_target := Vector3.INF
 ## (hold_overhead): a seed, a lens or a carried item, all held the one way.
 var carrying_seed := false
 var carried_radius := 0.13
+## Half its height (m; hold_overhead).
+var _carried_half := INF
 var throw_age := THROW_DURATION
 var release_age := RELEASE_SETTLE_DURATION
 var reunion_age := REUNION_DURATION
@@ -265,29 +267,23 @@ var _press_dir := Vector2.ZERO
 var _press_time := 0.0
 var _press_face := false
 
-## The hurrah (play_hurrah): both arms up, whatever it carries held high over its head, a hop and a smaller one after it. One
-## animation for every "got it": a catch, a stamp, an ending (services/ending_scene.gd "hurrah"). A pip has arms only while it
-## lasts: ARM_FROM to ARM_UP is where a hand goes, from its side to over its head (x is out to its own side, in the body's
-## space), ARM_SHOULDER where the arm starts. HURRAH_HOPS: when each hop leaves the ground, how long it lasts, how high it goes.
+## The hurrah (play_hurrah): a glad face, a hop and a smaller one after it, and whatever it carries held up close over its head
+## or hat. One animation for every "got it": a catch, a stamp, an ending (services/ending_scene.gd "hurrah"). HURRAH_HOPS: when
+## each hop leaves the ground, how long it lasts, how high it goes.
 const HURRAH_DURATION := 1.6
 const HURRAH_RISE := 0.22
 const HURRAH_LOWER := 0.25
 const HURRAH_HOPS := [[0.08, 0.38, 0.17], [0.56, 0.26, 0.07]]
 const HURRAH_LAND := 0.16
-## How much higher than its walking carry it holds a thing up (m).
-const HURRAH_REACH := 0.07
-const ARM_SHOULDER := Vector3(0.19, 0.3, 0.02)
-const ARM_FROM := Vector3(0.25, 0.2, 0.08)
-const ARM_UP := Vector3(0.43, 0.8, 0.05)
+## How far under the walking carry's clearance the held thing's underside comes (m).
+const HURRAH_CLOSE := 0.0
 ## Seconds into it, -1 for none, and its length; _hurrah_set when a scene's clock has set it for this frame (set_hurrah).
 var _hurrah_age := -1.0
 var _hurrah_length := HURRAH_DURATION
 var _hurrah_set := false
-## What only the hurrah holds (a catch, say), about HURRAH_RADIUS across its middle, and gone after it.
-const HURRAH_RADIUS := 0.13
+## What only the hurrah holds (a catch, say), gone after it, and its box.
 var _hurrah_thing: Node3D
-## Built on the first hurrah only.
-var _arms: Array[MeshInstance3D] = []
+var _hurrah_box := AABB()
 ## A lick (play_lick): it leans in, a small round tongue comes out of the front of its face, goes up what it is facing once and is
 ## gone again. One animation for every lick: an ending (services/ending_scene.gd "lick"), later a level or the Wardrobe. The
 ## tongue is made at the first one and hidden outside it, sits on the head under the eyes, and no hat reaches it.
@@ -913,7 +909,6 @@ func _apply_pose(amount: float) -> void:
 		if (ride_tuck!=0.0 or _ride_sit!=0.0) and not _reduced_motion: feet[index].position+=Vector3(0,ride_tuck+_ride_sit*0.04,_ride_sit*0.18)
 	if lick.y>0.0 or _tongue!=null: _apply_tongue(lick)
 	if not _doze_zs.is_empty(): _apply_doze_zs(idle)
-	if cheer.x>0.0 or not _arms.is_empty(): _apply_arms(cheer.x)
 
 ## The pose layer's offsets this frame, faded by `idle` (none while walking).
 ## Reduce motion gives each pose's still frame: nothing at all for rest.
@@ -1049,9 +1044,9 @@ func set_pressed(amount: float, away: Vector2 = Vector2.ZERO) -> void:
 		_press_face=false
 		if _reaction==Look.SQUEEZE and _reaction_age<_reaction_duration: _reaction_duration=_reaction_age+PRESS_FACE_LINGER
 
-## Holds up what it carries, both empty hands, or `thing` (not yet in the tree; the pip's from now on and gone after it), and is
+## Holds up what it carries, nothing, or `thing` (not yet in the tree; the pip's from now on and gone after it), and is
 ## pleased about it, with sparkles. Played from an event of the rules ("hurrah:<slot>"), so a replay cheers alike. `reduced`
-## (Reduce motion) keeps the arms, the thing and the face, and drops the hops and the sparkles.
+## (Reduce motion) keeps the thing and the face, and drops the hops and the sparkles.
 func play_hurrah(reduced: bool, thing: Node3D = null) -> void:
 	_end_hurrah()
 	show_expression(Look.YAY,HURRAH_DURATION)
@@ -1060,6 +1055,7 @@ func play_hurrah(reduced: bool, thing: Node3D = null) -> void:
 	if not reduced: reunion_sparkle_age=0.0
 	if thing==null: return
 	_hurrah_thing=thing
+	_hurrah_box=Primitives.bounds(thing)
 	add_child(thing)
 	_hold_hurrah_thing()
 
@@ -1082,18 +1078,22 @@ func _end_hurrah() -> void:
 	if is_instance_valid(_hurrah_thing): _hurrah_thing.queue_free()
 	_hurrah_thing=null
 
-## Up from the chest to over the head with the arms, quicker than them, turned the way the pip faces.
+## Up from in front of it to over its head, the thing's middle over the pip's, turned the way the pip faces.
 func _hold_hurrah_thing() -> void:
 	if not is_instance_valid(_hurrah_thing): return
 	var up := 1.0-pow(1.0-hurrah_pose().x,2.0)
-	var over := Vector3(0.0,carry_height(HURRAH_RADIUS)+_seed_lift+HURRAH_REACH,0.0)
-	_hurrah_thing.position=facing.transform*(upper_body.transform*Vector3(0.0,0.3,0.4).lerp(over,up))
+	var middle := facing.transform*(upper_body.transform*Vector3(0.0,0.3,0.4).lerp(Vector3(0.0,_hurrah_height(_hurrah_box.size.y*0.5),0.0),up))
 	_hurrah_thing.rotation.y=facing.rotation.y
+	_hurrah_thing.position=middle-_hurrah_thing.basis*_hurrah_box.get_center()
+
+## How high the middle of a thing sits held up, `half` its height (m): its underside just over the head, or the hat on it.
+func _hurrah_height(half: float) -> float:
+	return carry_height(0.0)+_seed_lift-HURRAH_CLOSE+half
 
 func hurrahing() -> bool:
 	return _hurrah_age>=0.0
 
-## The hurrah now: x how far up the arms are (0 to 1), y the height of its hop (m), z its squash (negative stretches).
+## The hurrah now: x how far up what it holds is (0 to 1), y the height of its hop (m), z its squash (negative stretches).
 func hurrah_pose() -> Vector3:
 	if _hurrah_age<0.0: return Vector3.ZERO
 	if _reduced_motion: return Vector3(1.0,0.0,0.0)
@@ -1135,26 +1135,6 @@ func _apply_tongue(lick: Vector3) -> void:
 	_tongue.rotation.x=lerpf(TONGUE_DOWN,TONGUE_UP,lick.z)
 	_tongue.scale=Vector3(1.0,1.0,maxf(lick.y,0.01))
 
-## Both arms at `up`, in the look its body has on; none once they are down.
-func _apply_arms(up: float) -> void:
-	if _arms.is_empty():
-		for side: String in ["LeftArm","RightArm"]:
-			var arm := _part(Meshes.arm(),torso.material_override,Vector3.ZERO,upper_body)
-			arm.name=side
-			_arms.append(arm)
-	for index in range(2):
-		var arm := _arms[index]
-		arm.visible=up>0.01 and torso.visible
-		if not arm.visible: continue
-		var out := Vector3(-1.0 if index==0 else 1.0,1.0,1.0)
-		var shoulder := ARM_SHOULDER*out
-		var along := ARM_FROM.lerp(ARM_UP,up)*out-shoulder
-		var way := along.normalized()
-		var across := way.cross(Vector3.BACK).normalized()
-		# The mesh reaches one ARM_LENGTH up from its shoulder.
-		arm.transform=Transform3D(Basis(across,way*(along.length()/Meshes.ARM_LENGTH),across.cross(way)),shoulder)
-		arm.material_override=torso.material_override
-
 ## A ride's seated tuck (`sit` 0 to 1: the body drops and the feet come
 ## forward) and its lean (radians, in the facing pivot: +x leans forward).
 func set_ride_pose(sit: float, lean: Vector3) -> void:
@@ -1195,11 +1175,14 @@ func advance_carried(delta: float, reduced_motion: bool) -> void:
 ## Carries something `radius` m across (half its widest side) over the head
 ## from now on: a seed, a lens or any carried item (kit/pieces/carried_item.gd),
 ## until the world sets carrying_seed false. Returns the scale to draw it at:
-## 1, or less for anything wider than CARRY_RADIUS_MOST.
-func hold_overhead(radius: float) -> float:
+## 1, or less for anything wider than CARRY_RADIUS_MOST. `height`: how tall it is, when that is less than across (a hurrah
+## holds it that much closer).
+func hold_overhead(radius: float, height: float = INF) -> float:
 	carrying_seed=true
 	carried_radius=minf(radius,CARRY_RADIUS_MOST)
-	return carried_radius/radius if radius>0.0 else 1.0
+	var size := carried_radius/radius if radius>0.0 else 1.0
+	_carried_half=height*0.5*size
+	return size
 
 ## Where the middle of what it carries over its head sits now, in its
 ## parent's space (the one place every world holds a carried thing).
@@ -1211,7 +1194,7 @@ func carry_anchor_position() -> Vector3:
 	var wobble := Vector3.ZERO
 	if carrying_seed and not _reduced_motion:
 		wobble=Vector3(sin(stride_phase+expression_phase)*0.022*motion_blend+sin(_expression_time*1.8+expression_phase)*0.004*_idle_blend,0,cos(stride_phase+expression_phase)*0.012*motion_blend)
-	return facing.transform*(upper_body.transform*(Vector3(0,carry_height(carried_radius)+_seed_lift+hurrah_pose().x*HURRAH_REACH,0)+wobble))+Vector3(0,seed_hop,0)
+	return facing.transform*(upper_body.transform*(Vector3(0,lerpf(carry_height(carried_radius)+_seed_lift,_hurrah_height(minf(_carried_half,carried_radius)),hurrah_pose().x),0)+wobble))+Vector3(0,seed_hop,0)
 
 ## How high a carried seed or lens of `radius` sits over the upper body's
 ## origin. The wider Lighthouse lens also clears the sprout beside the head.
