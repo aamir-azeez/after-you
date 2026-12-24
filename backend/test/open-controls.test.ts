@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { canonicalJson, digest } from "../src/protocol";
 import { chapter, checkpointV2, initialCheckpoint, recordingV2, acceptedRecording } from "../src/v2/protocol";
-import { conservatoryV2, longWayHomeV3, turnOfTheTideV3, CONSERVATORY_V2_HASH, LONG_WAY_HOME_V3_HASH, TURN_OF_THE_TIDE_V3_HASH } from "../src/v2/protocol-journey";
+import { conservatoryV2, conservatoryV3, longWayHomeV3, longWayHomeV4, turnOfTheTideV3, CONSERVATORY_V2_HASH, CONSERVATORY_V3_HASH, LONG_WAY_HOME_V3_HASH, LONG_WAY_HOME_V4_HASH, TURN_OF_THE_TIDE_V3_HASH } from "../src/v2/protocol-journey";
 import { advertisedChapters, chapterFlag, creatable } from "../src/v2/chapters";
 import { COMFORT_RULES, OPEN_TURNS_RULES, openControls, openTurns, piecesRules, sharedBall, tideRules, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "../src/v2/chapter-types";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
@@ -45,7 +45,7 @@ import bundledTide from "../src/v2/turn-of-the-tide-v3.json";
 import bundledTideInitial from "../src/v2/turn-of-the-tide-v3-initial.json";
 import bundledRooms from "../src/v2/conservatory-v2.json";
 import bundledRoomsInitial from "../src/v2/conservatory-v2-initial.json";
-import { highAndLowV2, houseForTwoV2, rollingHomeV2, HIGH_AND_LOW_V2_HASH, HOUSE_V2_HASH, ROLLING_HOME_V2_HASH } from "../src/v2/protocol-cooperative";
+import { highAndLowV2, highAndLowV3, houseForTwoV2, rollingHomeV2, HIGH_AND_LOW_V2_HASH, HIGH_AND_LOW_V3_HASH, HOUSE_V2_HASH, ROLLING_HOME_V2_HASH } from "../src/v2/protocol-cooperative";
 import highDefinition from "../../game/tests/fixtures/cooperative/high-and-low-v2-definition.json";
 import highInitial from "../../game/tests/fixtures/cooperative/high-and-low-v2-initial-checkpoint.json";
 import highUpperA from "../../game/tests/fixtures/cooperative/high-and-low-v2-upper-path-a.json";
@@ -82,6 +82,42 @@ import houseBelowC from "../../game/tests/fixtures/cooperative/a-house-for-two-v
 import houseBelowEnd from "../../game/tests/fixtures/cooperative/a-house-for-two-v2-the-room-below-checkpoint.json";
 import bundledHouse from "../src/v2/a-house-for-two-v2.json";
 import bundledHouseInitial from "../src/v2/a-house-for-two-v2-initial.json";
+import homeDefinitionLetGo from "../../game/tests/fixtures/journey/long-way-home-v4-definition.json";
+import homeInitialLetGo from "../../game/tests/fixtures/journey/long-way-home-v4-initial-checkpoint.json";
+import homePathALetGo from "../../game/tests/fixtures/journey/long-way-home-v4-the-path-you-leave-a.json";
+import homePathBLetGo from "../../game/tests/fixtures/journey/long-way-home-v4-the-path-you-leave-b.json";
+import homePathCLetGo from "../../game/tests/fixtures/journey/long-way-home-v4-the-path-you-leave-c.json";
+import homePathEndLetGo from "../../game/tests/fixtures/journey/long-way-home-v4-the-path-you-leave-checkpoint.json";
+import homePlaceALetGo from "../../game/tests/fixtures/journey/long-way-home-v4-a-place-beside-you-a.json";
+import homePlaceBLetGo from "../../game/tests/fixtures/journey/long-way-home-v4-a-place-beside-you-b.json";
+import homePlaceCLetGo from "../../game/tests/fixtures/journey/long-way-home-v4-a-place-beside-you-c.json";
+import homePlaceEndLetGo from "../../game/tests/fixtures/journey/long-way-home-v4-a-place-beside-you-checkpoint.json";
+import roomsDefinitionLetGo from "../../game/tests/fixtures/journey/conservatory-v3-definition.json";
+import roomsInitialLetGo from "../../game/tests/fixtures/journey/conservatory-v3-initial-checkpoint.json";
+import roomsAboveALetGo from "../../game/tests/fixtures/journey/conservatory-v3-a-light-above-a.json";
+import roomsAboveBLetGo from "../../game/tests/fixtures/journey/conservatory-v3-a-light-above-b.json";
+import roomsAboveCLetGo from "../../game/tests/fixtures/journey/conservatory-v3-a-light-above-c.json";
+import roomsAboveEndLetGo from "../../game/tests/fixtures/journey/conservatory-v3-a-light-above-checkpoint.json";
+import roomsReturnALetGo from "../../game/tests/fixtures/journey/conservatory-v3-the-way-light-returns-a.json";
+import roomsReturnBLetGo from "../../game/tests/fixtures/journey/conservatory-v3-the-way-light-returns-b.json";
+import roomsReturnCLetGo from "../../game/tests/fixtures/journey/conservatory-v3-the-way-light-returns-c.json";
+import roomsReturnEndLetGo from "../../game/tests/fixtures/journey/conservatory-v3-the-way-light-returns-checkpoint.json";
+import bundledHomeLetGo from "../src/v2/long-way-home-v4.json";
+import bundledHomeInitialLetGo from "../src/v2/long-way-home-v4-initial.json";
+import bundledRoomsLetGo from "../src/v2/conservatory-v3.json";
+import bundledRoomsInitialLetGo from "../src/v2/conservatory-v3-initial.json";
+import highDefinitionLetGo from "../../game/tests/fixtures/cooperative/high-and-low-v3-definition.json";
+import highInitialLetGo from "../../game/tests/fixtures/cooperative/high-and-low-v3-initial-checkpoint.json";
+import highUpperALetGo from "../../game/tests/fixtures/cooperative/high-and-low-v3-upper-path-a.json";
+import highUpperBLetGo from "../../game/tests/fixtures/cooperative/high-and-low-v3-upper-path-b.json";
+import highUpperCLetGo from "../../game/tests/fixtures/cooperative/high-and-low-v3-upper-path-c.json";
+import highUpperEndLetGo from "../../game/tests/fixtures/cooperative/high-and-low-v3-upper-path-checkpoint.json";
+import highDownALetGo from "../../game/tests/fixtures/cooperative/high-and-low-v3-down-and-around-a.json";
+import highDownBLetGo from "../../game/tests/fixtures/cooperative/high-and-low-v3-down-and-around-b.json";
+import highDownCLetGo from "../../game/tests/fixtures/cooperative/high-and-low-v3-down-and-around-c.json";
+import highDownEndLetGo from "../../game/tests/fixtures/cooperative/high-and-low-v3-down-and-around-checkpoint.json";
+import bundledHighLetGo from "../src/v2/high-and-low-v3.json";
+import bundledHighInitialLetGo from "../src/v2/high-and-low-v3-initial.json";
 import { withConfig } from "./config";
 import { grantFullJourney } from "./full-journey";
 
@@ -106,6 +142,12 @@ const CHAINS: Chain[] = [
     bundled: bundledRolling, bundledInitial: bundledRollingInitial, stages: [[rollingFriendA, rollingFriendB, rollingFriendC, flat(rollingFriendEnd)], [rollingHomeA, rollingHomeB, rollingHomeC, flat(rollingHomeEnd)]] },
   { name: "a-house-for-two@2", adapter: houseForTwoV2, hash: HOUSE_V2_HASH, rules: 21, flag: "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED", definition: houseDefinition, initial: houseInitial,
     bundled: bundledHouse, bundledInitial: bundledHouseInitial, stages: [[houseOpenA, houseOpenB, houseOpenC, flat(houseOpenEnd)], [houseBelowA, houseBelowB, houseBelowC, flat(houseBelowEnd)]] },
+  { name: "high-and-low@3", adapter: highAndLowV3, hash: HIGH_AND_LOW_V3_HASH, rules: 18, flag: "HIGH_AND_LOW_V3_CHAPTER_ENABLED", definition: highDefinitionLetGo, initial: highInitialLetGo,
+    bundled: bundledHighLetGo, bundledInitial: bundledHighInitialLetGo, stages: [[highUpperALetGo, highUpperBLetGo, highUpperCLetGo, flat(highUpperEndLetGo)], [highDownALetGo, highDownBLetGo, highDownCLetGo, flat(highDownEndLetGo)]] },
+  { name: "conservatory@3", adapter: conservatoryV3, hash: CONSERVATORY_V3_HASH, rules: 18, flag: "CONSERVATORY_V3_CHAPTER_ENABLED", definition: roomsDefinitionLetGo, initial: roomsInitialLetGo,
+    bundled: bundledRoomsLetGo, bundledInitial: bundledRoomsInitialLetGo, stages: [[roomsAboveALetGo, roomsAboveBLetGo, roomsAboveCLetGo, flat(roomsAboveEndLetGo)], [roomsReturnALetGo, roomsReturnBLetGo, roomsReturnCLetGo, flat(roomsReturnEndLetGo)]] },
+  { name: "long-way-home@4", adapter: longWayHomeV4, hash: LONG_WAY_HOME_V4_HASH, rules: 20, flag: "LONG_WAY_HOME_V4_CHAPTER_ENABLED", definition: homeDefinitionLetGo, initial: homeInitialLetGo,
+    bundled: bundledHomeLetGo, bundledInitial: bundledHomeInitialLetGo, stages: [[homePathALetGo, homePathBLetGo, homePathCLetGo, flat(homePathEndLetGo)], [homePlaceALetGo, homePlaceBLetGo, homePlaceCLetGo, flat(homePlaceEndLetGo)]] }
 ];
 // Older apps: none of them offers open turns (18 to 21).
 const OLD_CLIENTS = [[2, 4, 5, 6, 7, 8, 9, 10], [2, 4, 5, 6, 7, 8, 9, 10, 11], [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]], NEW_CLIENT = [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21];
