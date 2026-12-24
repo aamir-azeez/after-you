@@ -7,7 +7,6 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
-const TalkScript = preload("res://services/talk_script.gd")
 const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const ENDINGS := "res://content/endings/"
@@ -42,7 +41,9 @@ func _world(key: String, index: int) -> Node3D:
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	world.load_level(level)
 	await world.show_stage(level.stages[index])
-	world.talk_cast = TalkScript.read(Registry.talk(key)).get("cast", {})
+	# The characters its talk file adds (presentation/level_talk.gd stands them).
+	var talk: Variant = JSON.parse_string(FileAccess.get_file_as_string(Registry.talk(key))) if not Registry.talk(key).is_empty() else null
+	if talk is Dictionary and "talk_cast" in world: world.talk_cast = talk.get("cast", {})
 	world.present_history(chain.checkpoints[index])
 	var sim: RefCounted = Registry.simulation_script(key).new()
 	_check(Registry.reset_simulation(sim, key, level, str(first.stage_id), chain.checkpoints[index], {}, str(first.role), first), "%s stage %d starts" % [key, index + 1])
