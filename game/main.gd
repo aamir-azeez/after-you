@@ -547,10 +547,6 @@ func _ready() -> void:
 	_refresh_safe_area.call_deferred()
 	_apply_settings()
 	_show_home()
-	# Back from a solo chapter opens the list it started from (services/leave_route.gd).
-	match ScreenSwitch.take_arrival():
-		LeaveRoute.JOURNEY: journey_flow.show_journey()
-		LeaveRoute.REPLAYS: replays_flow.show_after_replay()
 	StartupTrace.mark("home_shown")
 	# Then the online session, which the capabilities read soon after: asked any earlier, its
 	# load holds the one loader while Home's own loads wait for it (startup-ab: +1 s to home_shown).
@@ -568,6 +564,11 @@ func _ready() -> void:
 		_news(saves.last_error)
 	if secrets.is_available():
 		_load_saved_identity()
+	# Back from a solo chapter opens the list it started from (services/leave_route.gd).
+	# After the account read starts: Together waits for it and redraws when it ends.
+	match ScreenSwitch.take_arrival():
+		LeaveRoute.JOURNEY: journey_flow.show_journey()
+		LeaveRoute.REPLAYS: replays_flow.show_after_replay()
 	platform_games_flow.attach()
 	ReportWarning.listener = func(owner: String, warned_at: int) -> void: ReportWarningCard.show_over(ui, owner, warned_at)
 	ExpiredGames.listener = _show_expired_game
