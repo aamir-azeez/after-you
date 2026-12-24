@@ -17,9 +17,10 @@ const Space = preload("res://content/space/levels.gd")
 
 var sim: RefCounted
 
-## A turn on `stage_id` from `checkpoint` ({}: the level's start), over `turns`; `players` puts pips elsewhere.
-static func turn(key: String, stage_id: String = "", turns: Array = [], checkpoint: Dictionary = {}, players: Dictionary = {}) -> RefCounted:
-	var level := Registry.definition(key)
+## A turn on `stage_id` from `checkpoint` ({}: the level's start), over `turns`; `players` puts pips elsewhere,
+## `level` is the level with something changed.
+static func turn(key: String, stage_id: String = "", turns: Array = [], checkpoint: Dictionary = {}, players: Dictionary = {}, level: Dictionary = {}) -> RefCounted:
+	if level.is_empty(): level = Registry.definition(key)
 	if checkpoint.is_empty(): checkpoint = Registry.initial_checkpoint(key)
 	for slot: String in players: checkpoint.players[slot] = players[slot]
 	var play: RefCounted = load("res://tests/space/play.gd").new()
