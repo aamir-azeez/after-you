@@ -148,7 +148,7 @@ const ENDING := {
 		"pickle_8": {"shape": "model", "model": PILE_MODEL, "part": "pickle", "colors": JAR, "shown": false, "scale": 0.7, "rot": [26, 28, -16], "at": [0.0, 0.5, 1.95]},
 	},
 	"steps": [
-		{"do": "camera", "frame": ["carrier", "other", [0.0, 2.9, 0.0], [0.0, -0.6, 3.4]], "margin": 0.7, "time": 1.2},
+		{"do": "camera", "frame": ["carrier", "other", [0.0, 2.9, 0.0], [0.0, -0.6, 3.4], [-0.8, -0.2, 5.1]], "margin": 0.7, "time": 1.2},
 		{"do": "face", "who": "carrier", "toward": [0.0, 1.5, 0.0]},
 		{"do": "face", "who": "other", "toward": [0.0, 1.5, 0.0]},
 		{"do": "wait", "time": 0.9},
