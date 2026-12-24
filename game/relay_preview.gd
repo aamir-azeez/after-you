@@ -246,6 +246,8 @@ var partner_friends: RefCounted
 ## Wardrobe is on now. Main sets both; without them the card offers no Wear it.
 ## Friends' flow (presentation/friends_flow.gd) for Turn saved's people strip: set by Main, null where there is none.
 var people_flow: Object = null
+## The level's board open over the end card, which Back closes first.
+var _board_page: CanvasLayer
 var _asked_partner := false
 var wear_item: Callable
 var wear_available: Callable
@@ -3519,6 +3521,16 @@ func _track_new_room_button(button: Button) -> void:
 	_new_room_button = button
 	if _new_room_gate != null: _new_room_gate.follow(button)
 
+## The end card's Leaderboards: this level's board over the card (friends_flow.gd open_leaderboard_over).
+func _open_leaderboard() -> void:
+	# A tap proves the app is in front (see _play_replays).
+	backgrounded = false
+	var page: CanvasLayer = people_flow.open_leaderboard_over(self, chapter_key)
+	if page != null: _board_page = page
+
+func _track_leaderboard_button(button: Button) -> void:
+	OfflineHold.hold(button)
+
 func _create_another_room() -> void:
 	if online_session == null or mode not in ["complete", "hard_full"]: return
 	if _new_room_gate == null: _new_room_gate = BusyTapGate.new(controls)
@@ -3855,6 +3867,10 @@ func _notification(what: int) -> void:
 		if is_instance_valid(soundscape):
 			soundscape.set_backgrounded(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		# Back over the leaderboard goes back in it, never in the room under it.
+		if is_instance_valid(_board_page) and not _board_page.is_queued_for_deletion():
+			if what == NOTIFICATION_WM_GO_BACK_REQUEST: _board_page.go_back()
+			return
 		# Back over a leaderboard celebration closes it, never the room under it.
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(ui) and LeaderboardCelebration.close_over(ui): return
 		# Back from the chapter letter returns to the level page.

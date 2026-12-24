@@ -86,6 +86,8 @@ const ACTIONS := {
 	# The panel's two icon buttons beside the partner's name: the shared report pop-up, and Block's question.
 	"report": {"text": PlayerCopy.ROOM_REPORT, "icon": Icons.REPORT, "when": ["online", "safety"]},
 	"block": {"text": PlayerCopy.ROOM_BLOCK, "icon": preload("res://assets/ui/room/block.svg"), "when": ["online", "safety"]},
+	# The finished level's board, over the end card (friends_flow.gd open_leaderboard_over).
+	"leaderboard": {"text": PlayerCopy.LEADERBOARDS, "icon": Icons.LEADERBOARD, "when": ["online", "leaderboard"]},
 	"back": {"button": "back", "when": []},
 }
 
@@ -167,11 +169,11 @@ const LAYOUT := {
 		"strip": ["report", "block"],
 		"primary": ["hard_again", "new_room"],
 		"turn": ["ending", "redo_self"],
-		"pair": ["replays", "local_replays"],
+		"pair": ["replays", "local_replays", "leaderboard"],
 		"last": ["start_over"],
 	},
 	"complete": {
-		"turn": ["hard_again", "ending", "redo_self", "replays", "local_replays", "new_room", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
+		"turn": ["hard_again", "ending", "redo_self", "replays", "local_replays", "leaderboard", "new_room", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
 	},
 }
 

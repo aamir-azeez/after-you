@@ -937,6 +937,9 @@ func _open_result(view: Dictionary) -> void:
 	page.stranger_requested.connect(func(next: Dictionary, index: int, slot: int) -> void: public().stranger(page, next, index, slot))
 	_wire_people(page)
 	page.view_player = func(index: int, slot: int) -> void: _view_seat(page, index, slot)
+	page.view_board = func(chapter: String) -> CanvasLayer:
+		var friends: Variant = host.get("friends_flow")
+		return friends.open_leaderboard_over(page, chapter) if friends != null else null
 	screen.open_overlay(page)
 	var answer: Dictionary = await client().duel(view.board, view.duel_id)
 	if not is_instance_valid(page) or not answer.get("ok", false): return

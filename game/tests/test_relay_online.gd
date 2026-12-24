@@ -12,6 +12,11 @@ const DiskStore = preload("res://services/relay_online_store.gd")
 const Save = preload("res://services/local_save.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
+const Connectivity = preload("res://services/connectivity.gd")
+const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
+const DuelsClient = preload("res://services/duels_client.gd")
+const Icons = preload("res://presentation/kit/icons.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 ## A paid chapter a guest can join without being able to host it.
@@ -647,6 +652,12 @@ func _real_ui_flow() -> void:
 	var board_line: Control = preview.find_child("BoardStatusLine",true,false)
 	var board_words: Label = board_line.find_child("BoardStatusText",true,false) if board_line != null else null
 	_check(board_line != null and board_line.visible and board_words.text==preload("res://presentation/player_copy.gd").BOARD_LINE_OFF,"The finished room's card says where its time stands (this server has no leaderboards)")
+	await _check_board_button(app,preview,"private room")
+	DuelsClient._public_read = true
+	DuelsClient._public_rooms[ROOM] = true
+	await _check_board_button(app,preview,"public room")
+	DuelsClient._public_rooms.erase(ROOM)
+	preview._show_completed()
 	# Replays on the finished room plays it, even when a focus-out never got its focus-in (a popup over the end card).
 	var replays_button := _button_named(preview,"Replays")
 	_check(replays_button != null and replays_button.is_visible_in_tree(),"The finished room offers a visible Replays button")
@@ -703,6 +714,50 @@ func _real_ui_flow() -> void:
 	for reference: WeakRef in released:
 		all_released = all_released and reference.get_ref()==null
 	_check(all_released,"Disposing the real app subtree releases its session, coordinator, API and both soundscapes")
+
+## The finished room's Leaderboards: every refusal says why, one board opens on this level, Back returns to the card.
+## The same card again as a public duel's room, whose partner is a stranger.
+func _check_board_button(app: Node, preview: Node, context: String) -> void:
+	var said: Array = []
+	var say := OfflineHold.say_default
+	OfflineHold.say_default = func(text: String) -> void: said.append(text)
+	var connection := Connectivity.new()
+	Connectivity.use_shared(connection)
+	preview._show_completed()
+	await process_frame
+	var button := _button_named(preview,PlayerCopy.LEADERBOARDS)
+	_check(button != null and button.is_visible_in_tree() and button.icon == Icons.LEADERBOARD,"The finished room's card offers Leaderboards: "+context)
+	if button == null: return
+	button.pressed.emit()
+	_check(said == [PlayerCopy.REFUSED_UNAVAILABLE] and _boards(preview).is_empty(),"With leaderboards off the tap says why: %s %s" % [context,said])
+	var capabilities: Dictionary = app.relay_session.capabilities.duplicate()
+	app.relay_session.capabilities["leaderboards_version"] = 1.0
+	connection.force(false)
+	said.clear()
+	button.pressed.emit()
+	_check(said.is_empty() == false and said.back() == PlayerCopy.OFFLINE_NEEDS_CONNECTION and _boards(preview).is_empty(),"Offline the tap says why: %s %s" % [context,said])
+	connection.force(true)
+	button.pressed.emit()
+	button.pressed.emit()
+	await process_frame
+	var boards := _boards(preview)
+	_check(boards.size() == 1,"One tap opens one board over the card, a second none: "+context)
+	if boards.size() == 1:
+		var board: CanvasLayer = boards[0]
+		_check(board._selected == preview.chapter_key and not board.watching,"The board is on the level just finished: %s (%s)" % [context,board._selected])
+		# The card underneath may be drawn again while the board is up (the friend moved on).
+		preview._show_completed()
+		await process_frame
+		_check(is_instance_valid(board) and _boards(preview).size() == 1,"The board stays while the card under it redraws: "+context)
+		preview._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		await process_frame
+		_check(_boards(preview).is_empty() and preview.mode == "complete" and app.relay_child == preview and _button_named(preview,PlayerCopy.LEADERBOARDS) != null,"Back returns to the same finish card: "+context)
+	app.relay_session.capabilities = capabilities
+	Connectivity.use_shared(null)
+	OfflineHold.say_default = say
+
+func _boards(preview: Node) -> Array:
+	return preview.get_children().filter(func(child: Node) -> bool: return child.get_script() == LeaderboardScreen and not child.is_queued_for_deletion())
 
 func _play(preview, name: String) -> void:
 	var framed: bool = preview._room_framed

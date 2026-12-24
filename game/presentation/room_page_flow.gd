@@ -6,6 +6,7 @@ extends RefCounted
 ## Host contract (relay_preview.gd): the screen's room state, nodes and handlers, each read as host.<name>.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Runs = preload("res://services/leaderboard_runs.gd")
 const RoomReadyPanel = preload("res://presentation/room_ready_panel.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
 const RoomPageBuilder = preload("res://presentation/room_page_builder.gd")
@@ -254,6 +255,7 @@ func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 		"solo": return host.online_session == null
 		"hard": return host._hard_on()
 		"ending": return host.mode == "complete" and host.ending_flow.offered()
+		"leaderboard": return host.people_flow != null and not Runs.board_key(host.chapter_key).is_empty()
 		# A hard run with a saved draft goes on only from it.
 		"resume_only": return host._hard_on() and room_fact("draft", state, known)
 		"invited": return host.online_session != null and not host.online_session.invitation_code().is_empty()
@@ -324,6 +326,7 @@ func action_hooks() -> Dictionary:
 		"photo": {"run": host._offer_recent_photo},
 		"hard_again": {"run": host._hard_again},
 		"ending": {"run": host._watch_ending},
+		"leaderboard": {"run": host._open_leaderboard, "drawn": host._track_leaderboard_button},
 		"new_room": {"run": host._create_another_room, "drawn": host._track_new_room_button},
 		"add_friend": {"run": host._add_partner_friend},
 		"friend_requested": {"run": host._partner_friend_requested},

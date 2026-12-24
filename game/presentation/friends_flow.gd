@@ -128,6 +128,9 @@ func _block_friend(row: Dictionary) -> String:
 	if await safety.block_friend(row): return ""
 	return safety.last_error if not safety.last_error.is_empty() else "Friends unavailable"
 
+## The board open over a finish card (open_leaderboard_over).
+var _board_over: CanvasLayer
+
 ## Reads the server's capabilities when this session has not yet.
 func _offer_leaderboards(page: CanvasLayer) -> void:
 	host.ensure_relay_session()
@@ -142,6 +145,34 @@ func _offer_leaderboards(page: CanvasLayer) -> void:
 ## celebration's View board.
 func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	if not is_open() or host.application_backgrounded: return
+	var board := _leaderboard_page(chapter_key)
+	if from_home: board.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
+	board.watch_requested.connect(func(parts: Array, chapter_key: String, reactions: Dictionary) -> void: _watch_replay(board, parts, chapter_key, reactions))
+	screen.open_overlay(board)
+
+## The one way a finish card (a room's end card, a duel's result) opens its level's board over itself; Back
+## returns to that card as it is. Its runs don't play from here: the replay viewer takes the whole screen.
+## Null, with the reason said, when boards are off or the phone is offline; null too while one is already up.
+func open_leaderboard_over(over: Node, chapter_key: String) -> CanvasLayer:
+	if is_instance_valid(_board_over) and not _board_over.is_queued_for_deletion(): return null
+	if not host._leaderboards_offered():
+		OfflineHold.say_reason(PlayerCopy.REFUSED_UNAVAILABLE)
+		return null
+	if OfflineHold.refuse(): return null
+	var board := _leaderboard_page(chapter_key)
+	board.watching = false
+	# The level just played is listed and open, whatever this phone owns (a friend's Full Journey room).
+	var shown: Callable = board.chapter_filter
+	board.chapter_filter = func(key: String) -> bool: return key == chapter_key or bool(shown.call(key))
+	board.chapter_locked = func(key: String) -> bool: return key != chapter_key and _chapter_locked(key)
+	over.add_child(board)
+	# Above the duel pages, under a player's overview.
+	board.layer = 65
+	_board_over = board
+	return board
+
+## The leaderboard screen wired to this player, not yet shown.
+func _leaderboard_page(chapter_key: String) -> CanvasLayer:
 	var board = LazyScripts.fetch(LEADERBOARD_SCREEN_PATH).new()
 	board.chapter_key = chapter_key
 	board.reduced_motion = bool(host.saves.data.settings.get("reduced_motion", false))
@@ -151,11 +182,9 @@ func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	board.player_id = str(host.api.player_id)
 	board.chapter_filter = func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))
 	board.chapter_locked = _chapter_locked
-	board.view_player = func(key: String, row: Dictionary, slot: int) -> void: show_board_player(board, key, row, slot)
+	board.view_player = func(key: String, row: Dictionary, slot: int) -> void: board.hold_page(show_board_player(board, key, row, slot))
 	board.notice.connect(host.notification_flow.friends_notice)
-	if from_home: board.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
-	board.watch_requested.connect(func(parts: Array, chapter_key: String, reactions: Dictionary) -> void: _watch_replay(board, parts, chapter_key, reactions))
-	screen.open_overlay(board)
+	return board
 
 ## Whether the player has not unlocked the chapter: the level browser's check (Journey's entries).
 func _chapter_locked(key: String) -> bool:

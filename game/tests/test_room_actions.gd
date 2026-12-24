@@ -64,11 +64,11 @@ const GOLDEN := {
 		"strip": ["report", "block"],
 		"primary": ["hard_again", "new_room"],
 		"turn": ["ending", "redo_self"],
-		"pair": ["replays", "local_replays"],
+		"pair": ["replays", "local_replays", "leaderboard"],
 		"last": ["start_over"],
 	},
 	"complete": {
-		"turn": ["hard_again", "ending", "redo_self", "replays", "local_replays", "new_room", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
+		"turn": ["hard_again", "ending", "redo_self", "replays", "local_replays", "leaderboard", "new_room", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
 	},
 }
 const PANEL_SLOTS := ["strip", "status", "invite", "primary", "turn", "pair", "last"]
@@ -215,6 +215,9 @@ func _facts() -> void:
 	_check(RoomActions.shown("ready_panel", "pair", no_turns).is_empty() and RoomActions.shown("waiting_panel_pending", "pair", pending) == ["replays"], "Replays stays hidden until the room has a turn to watch")
 	var online_done := _facts_from({"online": true, "watchable": true, "safety": true})
 	_check(RoomActions.shown("complete", "turn", online_done) == ["replays", "new_room", "safety", "back"], "A finished room: Replays, New room, Report, Back")
+	var ranked := _facts_from({"online": true, "watchable": true, "leaderboard": true})
+	_check(RoomActions.shown("complete_panel", "pair", ranked) == ["replays", "leaderboard"] and RoomActions.shown("complete", "turn", ranked) == ["replays", "leaderboard", "new_room", "back"], "A finished room with a board offers Leaderboards beside Replays")
+	_check(RoomActions.shown("complete_panel", "pair", _facts_from({"leaderboard": true})).is_empty(), "A solo finish has no board")
 	var source := FileAccess.get_file_as_string("res://presentation/room_page_flow.gd")
 	var names := {}
 	for id: String in RoomActions.ACTIONS:

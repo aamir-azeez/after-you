@@ -185,6 +185,45 @@ class FakeMain extends Node:
 	func _chapter_unlocks() -> Dictionary: return unlocks
 	func _full_journey_access() -> bool: return false
 	func _paid_content_hidden() -> bool: return false
+	var friends_flow: FakeBoards
+
+## Friends' one way to open a level's board over a finish card (friends_flow.gd open_leaderboard_over).
+class FakeBoards extends RefCounted:
+	var asked: Array = []
+	var board: FakeBoard
+	func open_leaderboard_over(over: Node, chapter_key: String) -> CanvasLayer:
+		asked.append([over, chapter_key])
+		board = FakeBoard.new()
+		over.add_child(board)
+		return board
+
+class FakeBoard extends CanvasLayer:
+	func go_back() -> void: queue_free()
+
+## A finished duel's result offers its level's board, and Back leaves the board before the page.
+func _result_board(main: FakeMain, api: FakeApi, flow: Node) -> void:
+	main.friends_flow = FakeBoards.new()
+	var won := Client.valid_view(_view({"finished": true}, "decided"))
+	won.result = {"outcome": "won", "reason": "faster", "margin_ticks": 30}
+	flow.open()
+	await _frames(2)
+	flow._open_result(won)
+	await _frames(3)
+	var page: Node = flow.screen._overlay
+	var button := page.root.find_child("DuelResultLeaderboard", true, false) as Button
+	_check(button != null and button.is_visible_in_tree() and button.text == PlayerCopy.LEADERBOARDS, "a duel's result offers Leaderboards")
+	if button != null:
+		button.pressed.emit()
+		var asked: Array = main.friends_flow.asked
+		_check(asked.size() == 1 and asked[0][0] == page and asked[0][1] == won.chapter, "over the result, on the duel's level: %s" % [asked])
+		page.go_back()
+		await _frames(2)
+		_check(is_instance_valid(page) and page.alive() and not is_instance_valid(main.friends_flow.board), "Back leaves the board and keeps the result")
+		page.go_back()
+		await _frames(2)
+		_check(not is_instance_valid(page), "the next Back leaves the result")
+	flow.close()
+	await _frames(2)
 
 func _view(own: Dictionary, status: String = "running") -> Dictionary:
 	var side := {"members": [ME, MAYA], "you": true, "steps": 0, "ticks": 0, "turn": null, "finished": false, "left": false, "check": "none", "room_id": null, "invite_code": null, "hosting": false}
@@ -348,6 +387,7 @@ func _run() -> void:
 	await _hinted(main, api, flow)
 	await _picker(main, api, flow)
 	await _rules_card(main, api, flow)
+	await _result_board(main, api, flow)
 	flow.open()
 	await _frames(2)
 	flow.close()
