@@ -3,7 +3,7 @@ extends Control
 ## Elder is. Its drawings are made beforehand from the real models (assets/talk/window/<look>.webp, a row of square
 ## frames; a look with a bite in it has one row per food), so it costs the level no triangles. The "wide" look has the
 ## players' own two pips stood at the rope (kit/pip_snapshots.gd). The talk that opens it owns the words and sounds:
-## `rang` says the bell has reached Elder. Reduce motion shows the last drawing, still.
+## `rang` says the bell has reached Elder. It holds its last drawing until close(). Reduce motion shows the last drawing, still.
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const Look = preload("res://presentation/spirit_look.gd")
@@ -18,13 +18,14 @@ const LOOKS := {
 	"lid_open_beam": {"holds": [0.5, 0.35, 0.35], "rang": 1},
 	"no_wave_bite": {"holds": [0.9, 0.7, 0.8, 0.5, 0.45, 1.0], "food": true},
 	"eating_alone": {"holds": [0.6, 0.35, 0.7, 0.7], "loop": true, "food": true},
+	"crunch": {"holds": [0.6, 0.35, 0.3, 1.0]},
 	"shoved_open": {"holds": [0.22, 0.22, 0.22, 0.22], "loop": true, "shoved": true},
 	"wide": {"holds": [1.2, 1.0], "rang": 1},
 	"crab": {"holds": [0.6, 0.5, 0.6], "loop": true},
 }
 ## Where the "wide" drawing wants each pip's feet, as parts of the frame, and how tall a pip stands there.
-const PIP_FEET := {"p1": Vector2(0.705, 0.775), "p0": Vector2(0.855, 0.79)}
-const PIP_TALL := 0.27
+const PIP_FEET := {"p1": Vector2(0.685, 0.775), "p0": Vector2(0.815, 0.79)}
+const PIP_TALL := 0.24
 const PIP_SIZE := Vector2i(256, 256)
 const PIP_FOV := 28.0
 const PIP_YAW := -0.45

@@ -258,6 +258,21 @@
     ]
    ],
    "blinks": []
+  },
+  "hide_snack": {
+   "length": 2.2,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "joy"
+    ],
+    [
+     0.367,
+     "surprised"
+    ]
+   ],
+   "blinks": []
   }
  },
  "triangles": 4844,
@@ -274,6 +289,6 @@
   "ArmR": 284
  },
  "height_m": 1.121,
- "bytes": 610704,
+ "bytes": 628744,
  "eye_rise": 0.05761
 }

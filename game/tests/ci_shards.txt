@@ -244,6 +244,7 @@ letter_view 1
 level_checker 3
 level_music 2
 level_talk 3
+lunch_window 3
 level_neighbours 1
 level_tools 2
 level_unlocks 2
