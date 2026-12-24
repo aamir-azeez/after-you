@@ -588,7 +588,7 @@ func _ring_floats() -> void:
 func _hull_of(id: String, spec: Dictionary) -> Dictionary:
 	var node: Node3D = _props[id]
 	if str(spec.shape) == "item":
-		return {"footprint": CarriedItemKit.FOOTPRINTS.get(str(spec.style), CarriedItemKit.DEFAULT_HULL), "centre": Vector3.ZERO}
+		return {"footprint": CarriedItemKit.footprint(str(spec.style), CarriedItemKit.DEFAULT_HULL), "centre": Vector3.ZERO}
 	var body_mesh := node as MeshInstance3D if node is MeshInstance3D else node.get_child(0) as MeshInstance3D
 	if body_mesh == null: return {}
 	var box := body_mesh.get_aabb()
