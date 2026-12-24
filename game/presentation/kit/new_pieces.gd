@@ -587,17 +587,17 @@ func _fill_pans(platform: Dictionary, lantern_spots: Dictionary) -> void:
 				_world.terrain.add_child(water)
 				_fills.append({"node": water, "lever": lever})
 
-## A lift's options: its winch rope runs to the first pad its rising gate
-## wants held (the power spot) that is not a "crank" pad, when it has one; a
+## A lift's options: its winch rope runs to the first pad a gate that raises it (every
+## stop's but the first) wants held (the power spot) that is not a "crank" pad, when it has one; a
 ## "crank" pad it wants has its own winch and rope to the tower ("cranks").
 ## A pad under a "not" in that gate (the pan at the top, which sends the cage
 ## down) has its own winch too ("also"), where the dressing sets "pan_winches". "ids" names every pad the lift's ropes reach.
 func _drive(platform: Dictionary) -> Dictionary:
-	var high := str(platform.stops[platform.stops.size() - 1])
+	var raised: Array = platform.stops.slice(1).map(func(id: Variant) -> String: return str(id))
 	var options := {"ids": []}
 	var cranks: Array = []
 	for gate: Dictionary in _view.get("gates", []):
-		if str(gate.route_id) != high: continue
+		if str(gate.route_id) not in raised: continue
 		var found := {"pads": [], "levers": []}
 		_terms(gate.get("when", {}), found, false)
 		var against := {"pads": [], "levers": []}
