@@ -261,6 +261,7 @@ func _make(selector_style: String, at: Vector3, parent: Node3D, options: Diction
 		elif style == "lens_crank": _make_lens_crank()
 		else: _make_rope_wheel(knob)
 		_pose()
+		if _rope_wheel != null: ContactShadows.raised(_rope_wheel)
 		return
 	_lever = Lever.build("brass" if style == "brass" else "plain", at, parent, options)
 	root = _lever.root

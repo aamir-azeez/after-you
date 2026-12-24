@@ -333,6 +333,14 @@ func ride_water_under(at: Vector3, follow: Callable) -> void:
 	if body.is_empty() or waters.levels_of(body).is_empty(): return
 	waters.ride(body, follow)
 
+## The waterline foam round something fixed standing in the water (a mooring post, a lamp's pile): a round ring
+## `wide` m across where the water under `at` (the terrain's space) cuts it, from `foot` up to `top` (m). It follows
+## the water and goes once the thing is under it or clear of it.
+func foam_round(at: Vector3, wide: float, top: float, foot: float) -> void:
+	var foam := WaterlineFoam.build(terrain, "PostFoam")
+	foam.ring(Vector3(at.x, 0.0, at.z), Vector2(wide, wide), 1.0, 0.0)
+	ride_water_under(at, func(level: float) -> void: foam.surface(level, top, foot))
+
 func _deck_level(level: float, id: String) -> void:
 	if not _sunk.has(id): return
 	_sunk[id].level = level

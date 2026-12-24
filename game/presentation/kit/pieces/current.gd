@@ -266,6 +266,8 @@ func _hoist(index: int, leg: Dictionary, entry: Dictionary) -> Dictionary:
 	rope.name = "HoistRope%d" % index
 	entry.merge({"trolley": trolley, "bucket": bucket, "rope": rope})
 	_pose(entry)
+	# The carriage, what hangs from it and its rope move on their own; the rig stands.
+	for part: Node3D in [trolley, bucket, rope, rig]: ContactShadows.raised(part)
 	return entry
 
 ## Joins each crank pad (kit/pieces/pad.gd, "crank" or "crank_board") a hoist

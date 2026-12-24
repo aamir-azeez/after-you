@@ -208,6 +208,7 @@ func _build_mirror(control: Dictionary) -> void:
 		var wheel := ring(0.14,grip,Vector3.ZERO,hand)
 		wheel.rotation.x = PI/2.0
 		box(Vector3(0.035,0.26,0.035),CREAM,Vector3.ZERO,hand)
+	ContactShadows.raised(hand)
 	_journey_handles[control.id] = hand
 	_hand_controls[control.id] = control
 	mark_sound("control:%s" % control.id, hand)

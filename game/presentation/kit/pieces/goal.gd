@@ -145,6 +145,19 @@ static func build(goal_style: String, at: Vector3, radius_m: float, parent: Node
 	piece._make(goal_style if goal_style in STYLES else "bell", at, radius_m, parent)
 	return piece
 
+## How far a spirit whose feet are at `point` (global) is lifted to stand on
+## the goal's disc, past its pads (which stand higher, pad.gd footing).
+func footing(point: Vector3) -> float:
+	if not root.is_visible_in_tree(): return 0.0
+	var local := root.global_transform.affine_inverse() * point
+	var height := float(DISC_TOPS[style])
+	if local.y < height - PadKit.FOOTING_UNDER or local.y >= height: return 0.0
+	var offset := Vector2(local.x, local.z)
+	if style == "planter":
+		if offset.length() > base_radius(_radius, style): return 0.0
+	elif not Squircle.inside(offset, base_extent(_radius, style)): return 0.0
+	return maxf((root.global_transform * Vector3(local.x, height, local.z)).y - point.y, 0.0)
+
 ## Lights the goal once the stage's objective is done (the snapshot's
 ## objective_done), or puts it out: its ring and ornament glow and its light
 ## comes up; a window glows gold and swings its shutters open; a bell rings
@@ -319,6 +332,8 @@ func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> 
 	_radius = radius_m
 	_root(NAMES[goal_style], at, parent)
 	anchor = root
+	root.add_to_group(PadKit.FOOTING_GROUP)
+	root.set_meta(PadKit.FOOTING_META, self)
 	match goal_style:
 		"harbour_lantern": _make_lantern(radius_m)
 		"crest": _make_crest(radius_m)
