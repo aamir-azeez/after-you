@@ -16,7 +16,7 @@ const SUMMARY := "One of you runs underneath with the poles. The other runs alon
 const COMPLETION := "There's always one bit left over."
 const STAGES := {
 	"the-tail": {"title": "This End Up", "hint_a": "Stand on a pole's foot and the canvas goes up.", "hint_b": "Step off and it sags again."},
-	"the-dance": {"title": "Three Poles, Two People", "hint_a": "Run from pole to pole so your friend can get up.", "hint_b": "The red ropes up top pull the same canvas."},
+	"the-dance": {"title": "Three Poles, Two People", "hint_a": "Run from pole to pole so your friend can get up.", "hint_b": "The ropes up top pull the same canvas."},
 	"change-sides": {"title": "Crossed Poles", "hint_a": "The poles cross over. Your side holds up the other side.", "hint_b": "Somebody has to go over first."},
 	"the-pearl": {"title": "The Heavy Bit", "hint_a": "No jumping with the cap. Walk across when the canvas is level.", "hint_b": "You could always go up and get the ropes first."},
 }

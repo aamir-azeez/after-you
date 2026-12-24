@@ -54,7 +54,16 @@ const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_
 func _static_keep() -> Array:
 	var kept := super._static_keep()
 	for named: String in GIVING: kept += terrain.find_children(named, "Node3D", true, false)
-	return kept
+	# What a last scene may put away stays whole, or hiding it would hide nothing.
+	return kept + _anchored()
+
+## The dressing's props with a name of their own ("anchor"), one of `names` when given.
+func _anchored(names: Array = []) -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	for node: Node in terrain.find_children("*", "Node3D", true, false):
+		var named := str(node.get_meta("dressing_spec", {}).get("anchor", ""))
+		if not named.is_empty() and (names.is_empty() or named in names): found.append(node)
+	return found
 
 ## The planet behind it all, and its moons, from the dressing's "space": {"planet", "moons"}.
 func _build_sky() -> void:
@@ -188,7 +197,8 @@ func _build_sights(stage_id: String) -> void:
 ## What a last scene puts away while its own double moves (services/ending_scene.gd "hides"): a sight by its "anchor", "goal"
 ## for the goal's piece.
 func ending_hides(names: Array) -> Array[Node3D]:
-	var found: Array[Node3D] = []
+	# The second prop of a kind has no "Prop_" name for the player to find it by.
+	var found := _anchored(names)
 	for index in range(_sights.size()):
 		if _sight_names[index] not in names: continue
 		var canvas: Variant = _sights[index].get("canvas")
