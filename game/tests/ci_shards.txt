@@ -7,6 +7,7 @@
 a_house_for_two_v2 2
 a_house_for_two_v2_world 3
 ability_back 1
+ability_back_report 2
 ability_lifesaver 1
 ability_record 2
 ability_replay 1
@@ -239,6 +240,7 @@ leaderboard_replay_check 3
 leaderboard_screen 3
 leaderboard_watch 1
 leap_look 2
+leave_route 1
 let_go_versions 3
 letter_lock 1
 letter_view 1
@@ -350,6 +352,7 @@ opening_glance 1
 optional_photo_capture 1
 outfit 2
 outfit_picture 1
+overview_cosmetics 2
 overview_taps 3
 owner_marks 3
 paid_level_thumbnails 1

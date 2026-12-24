@@ -26,7 +26,7 @@ internal object NotificationDelivery {
         "redo_requested", "redo_accepted", "redo_declined" -> categories(context).getBoolean("requests", false)
         // Monthly Pollen rides the main notifications switch; Godot always saves it.
         NotificationPolicy.POLLEN_KIND -> categories(context).getBoolean("turns", false)
-        // A found match, a teammate's give-up and a queue room partner's leave ride the main notifications switch too.
+        // A found match, a teammate's give-up, a queue room partner's leave and the social alerts ride the main notifications switch too.
         else -> categories(context).getBoolean("turns", kind == "turn_ready")
     }
     const val EVENT_EXTRA = "after_you_event_id"
@@ -59,7 +59,7 @@ internal object NotificationDelivery {
         else -> TURN_CHANNEL
     }
 
-    /** One visible notification per room and kind, and one for monthly Pollen: a newer hint replaces the older one. */
+    /** One visible notification per room and kind (a social alert has no room, so one per kind), and one for monthly Pollen: a newer hint replaces the older one. */
     fun tag(event: TurnNotification): String =
         TAG_PREFIX + NotificationStore.hash(if (event.isPollen) event.kind else event.family + ":" + event.roomId + ":" + event.kind)
 
@@ -109,12 +109,16 @@ internal object NotificationDelivery {
                 NotificationPolicy.MATCH_KIND -> PlayerCopy.NOTIFICATIONDELIVERY_MATCH_TITLE
                 NotificationPolicy.GAVE_UP_KIND -> PlayerCopy.NOTIFICATIONDELIVERY_GAVE_UP_TITLE
                 NotificationPolicy.LEFT_KIND -> PlayerCopy.NOTIFICATIONDELIVERY_LEFT_TITLE
+                "friend_request" -> PlayerCopy.NOTIFICATIONDELIVERY_FRIEND_REQUEST_TITLE
+                "friend_accepted" -> PlayerCopy.NOTIFICATIONDELIVERY_FRIEND_ACCEPTED_TITLE
+                "duel_invite" -> PlayerCopy.NOTIFICATIONDELIVERY_DUEL_INVITE_TITLE
+                "duel_result" -> PlayerCopy.NOTIFICATIONDELIVERY_DUEL_RESULT_TITLE
                 else -> "Your friend left a turn"
             })
             .setContentText(when {
                 event.isPollen -> PlayerCopy.pollenBody(event.amount)
                 event.isMatch -> PlayerCopy.matchBody(event.mode)
-                event.isGaveUp || event.isLeft -> ""
+                event.isGaveUp || event.isLeft || event.isSocial -> ""
                 else -> PlayerCopy.NOTIFICATIONDELIVERY_D4901221095C
             })
             .setCategory(if (event.isPollen) null else NotificationCompat.CATEGORY_SOCIAL)

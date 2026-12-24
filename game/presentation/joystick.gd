@@ -24,6 +24,10 @@ var watch_progress := 0.0
 ## Where the finger last was, so a finger held through the hand-off steers at once.
 var _last_pos := Vector2.ZERO
 var _pop: Tween
+## Where the knob shows itself being dragged to (show_drag()); no input, and gone at the first touch.
+var _shown := Vector2.ZERO
+var _show: Tween
+const SHOWN_SECONDS := 0.7
 
 func _ready() -> void:
 	custom_minimum_size=Vector2(HIT_SIZE,HIT_SIZE)
@@ -48,7 +52,25 @@ func _gui_input(event: InputEvent) -> void:
 		_update_value(event.position)
 	accept_event()
 
+## Shows how it is used: the knob goes out to the right and back, `times` over, moving nothing.
+func show_drag(times: int = 3) -> void:
+	_stop_showing()
+	if watching or touch_id >= 0 or dragging or not is_inside_tree(): return
+	_show = create_tween().set_loops(times).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_show.tween_method(_show_at, 0.0, 1.0, SHOWN_SECONDS)
+	_show.tween_method(_show_at, 1.0, 0.0, SHOWN_SECONDS)
+
+func _show_at(far: float) -> void:
+	_shown = Vector2.RIGHT * far
+	queue_redraw()
+
+func _stop_showing() -> void:
+	if _show != null: _show.kill()
+	_show = null
+	_shown = Vector2.ZERO
+
 func _update_value(pos: Vector2) -> void:
+	_stop_showing()
 	_last_pos=pos
 	if watching:
 		value=Vector2.ZERO
@@ -100,8 +122,9 @@ func _draw() -> void:
 	for angle in [0,PI/2,PI,PI*1.5]:
 		var direction := Vector2(cos(angle),sin(angle))
 		draw_line(center+direction*58,center+direction*64,Color(0.83,0.93,0.84,0.5),2,true)
-	draw_circle(center+value*43,28,KNOB)
-	draw_circle(center+value*43,21,Color("b5cdb0"))
+	var knob := center+(value+_shown)*43
+	draw_circle(knob,28,KNOB)
+	draw_circle(knob,21,Color("b5cdb0"))
 
 ## The dimmed ring filling clockwise from the top, the camera where the knob rests.
 func _draw_watch(center: Vector2) -> void:

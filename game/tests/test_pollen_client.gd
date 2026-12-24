@@ -405,7 +405,7 @@ func _wardrobe_offered() -> void:
 	wardrobe.note_view(server, ME, _wardrobe_answer([]))
 	t.client.wardrobe = wardrobe
 	var friend := {"leaf": "gold_leaf", "hat": "daisy"}
-	_check(Outfit.from(friend).is_empty(), "Offered nothing, the phone draws a friend's look plain")
+	_check(Outfit.from(friend) == friend, "Offered nothing, the phone still draws a friend's look it has the models for")
 	# A server that sends no tag (not deployed yet) costs no read.
 	wardrobe.note_offered_tag(server, ME, null)
 	t.client.flush()

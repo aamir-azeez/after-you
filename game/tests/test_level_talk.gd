@@ -143,6 +143,8 @@ func _words(key: String) -> void:
 
 func _line_words(key: String, line: Dictionary, full: bool) -> void:
 	var text := str(line.get("text", ""))
+	if line.has("points"): _check(line.points in ["stick", "action", "finish"], "%s: a line points at a play control: %s" % [key, line])
+	if line.has("points") and text.is_empty(): return
 	_check(not text.is_empty() and not str(line.get("speaker", "")).is_empty(), "%s: every line has words and a speaker: %s" % [key, line])
 	_check(not text.contains("{") or text.count("{") == text.count("{name}") and not str(line.get("text_without_name", "")).is_empty(), "%s: a line with a name can be said without one: %s" % [key, text])
 	if not line.has("replies"): return
@@ -180,7 +182,7 @@ func _tap(screen: Node) -> void:
 ## Taps a full talk through, taking the first reply of every question.
 func _talk_through(screen: Node) -> int:
 	var taps := 0
-	while screen.level_talk.talking() and taps < 60:
+	while screen.level_talk.talking() and taps < 200:
 		taps += 1
 		var row: Node = screen.level_talk._layer.get_node_or_null("TalkReplies")
 		if row != null and not row.is_queued_for_deletion(): (row.get_child(0) as Button).pressed.emit()

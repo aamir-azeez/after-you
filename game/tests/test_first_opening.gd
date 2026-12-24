@@ -15,19 +15,12 @@ class Saves extends RefCounted:
 		data.merge(changes, true)
 		return true
 
-class Wardrobe extends RefCounted:
-	var shown := 0
-	func available() -> bool: return true
-	func show_wardrobe(_from: String) -> void: shown += 1
-
 class Host extends Node:
 	var saves := Saves.new()
 	var mode := "home"
 	var invite_link_pending := ""
-	var wardrobe_flow := Wardrobe.new()
 	var marks: Dictionary = {}
 	var opened: Array = []
-	func _names_scope() -> Dictionary: return {}
 	func _chapter_marks() -> Dictionary: return marks
 	func _open_chapter_preview(scene: String) -> void: opened.append(scene)
 
