@@ -16,12 +16,19 @@ const REPORT = preload("res://assets/ui/room/flag.svg")
 const REPORT_TARGET := 44.0
 const REPORT_ICON_SIDE := 26.0
 
+## CAMERA: picture mode's button, on Home and the pause card (presentation/picture_mode.gd).
+const CAMERA = preload("res://assets/ui/room/camera.svg")
+
 ## Report as the flag alone on an outlined square tab (the leaderboard's rows,
 ## the pause cards' corner). Soft until touched, with no words, so the row's
 ## main action still leads; `description` names it for screen readers.
 static func report_button(action: Callable, description: String) -> Button:
+	return tab_button(REPORT, action, description)
+
+## The square tab itself, for any one icon that stands on its own.
+static func tab_button(icon: Texture2D, action: Callable, description: String) -> Button:
 	var button := Button.new()
-	button.icon = REPORT
+	button.icon = icon
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.expand_icon = true
 	button.tooltip_text = description

@@ -1063,12 +1063,13 @@ func greet_home_spirits() -> bool:
 	for actor: SpiritVisual in pair:
 		actor.play_greeting(reduced_motion)
 		if not reduced_motion and is_instance_valid(camera):
-			actor.facing_target=_greeting_facing(actor,pair)
+			actor.facing_target=viewer_facing(actor,pair)
 	# The pair shares one sound through the existing reunion route.
 	reunion.emit()
 	return true
 
-func _greeting_facing(actor: SpiritVisual, pair: Array[SpiritVisual]) -> float:
+## The turn that shows a pip to the camera, a little toward its partner in `pair`.
+func viewer_facing(actor: SpiritVisual, pair: Array[SpiritVisual]) -> float:
 	# Face the viewer, turned a little toward the partner, so the eyes read.
 	var inverse := actor.global_basis.inverse()
 	var toward := inverse*camera.global_basis.z
@@ -1310,14 +1311,18 @@ func advance_idle(delta: float) -> bool:
 	if _idle_card_clock<1.0/IDLE_CARD_HZ: return false
 	var step := _idle_card_clock
 	_idle_card_clock=0.0
+	pose_actors(step)
+	_idle_card_settled=reduced_motion
+	return true
+
+## The spirits alone, standing where they are: their poses, faces and what they carry.
+func pose_actors(delta: float) -> void:
 	update_spirit_attention()
 	for role in actors:
 		var actor: SpiritVisual=actors[role]
-		actor.advance_motion(Vector3.ZERO,step,reduced_motion)
+		actor.advance_motion(Vector3.ZERO,delta,reduced_motion)
 	finish_spirit_motion()
 	_idle_card_frame()
-	_idle_card_settled=reduced_motion
-	return true
 
 ## The rest of a card frame: what a spirit carries back on its carry anchor
 ## (worlds add their own, such as Lighthouse lenses and settled bubbles).

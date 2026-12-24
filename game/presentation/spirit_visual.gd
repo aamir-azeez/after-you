@@ -34,6 +34,8 @@ const REUNION_SPARKLE_DURATION := 0.55
 const REUNION_SPARKLE_COUNT := 6
 const CELEBRATION_DURATION := 2.2
 const HEAD_CENTER := Look.HEAD_CENTER
+## Marks a Label3D that is part of a pose (the doze's z's), not a label: picture mode keeps it.
+const POSE_PART := &"pose_part"
 ## The torso mesh is built at its size; breathing scales it from here.
 const TORSO_SCALE := Vector3.ONE
 ## The leaf's stalk on the head, and its resting lean (roll, radians).
@@ -446,6 +448,19 @@ func set_pose(pose: StringName, params: Dictionary = {}, immediate: bool = false
 
 func pose() -> StringName:
 	return _pose
+
+## How this pip stands now (pose, face and turn), for restore_look.
+func look_state() -> Dictionary:
+	return {"pose": _pose, "params": _pose_params.duplicate(), "face": _held_expression, "turn": facing.rotation.y, "target": facing_target}
+
+## Puts look_state() back at once, ending a greeting played since.
+func restore_look(state: Dictionary) -> void:
+	end_greeting()
+	_hop_age = _hop_duration
+	set_pose(state.pose, state.params, true)
+	facing.rotation.y = state.turn
+	facing_target = state.target
+	set_expression(state.face, true)
 
 ## Wakes a dozing spirit with a start: back to rest at once, eyes open, and a
 ## quick hop. Reduce motion opens the eyes without the hop.
@@ -911,6 +926,7 @@ func _build_doze_zs() -> void:
 	for index in range(DOZE_Z_COUNT):
 		var z := Badges.glyph(self, "z", DOZE_Z_BASE, Badges.CREAM, Badges.OUTLINE)
 		z.name="DozeZ%d" % index
+		z.set_meta(POSE_PART, true)
 		z.no_depth_test=true
 		z.outline_render_priority=1
 		z.render_priority=2

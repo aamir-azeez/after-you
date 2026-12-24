@@ -888,6 +888,14 @@ func card_report(action: Callable) -> Button:
 	_card_title_line().add_child(flag)
 	return flag
 
+## Picture mode, on the pause card's top line beside its title (kit/icons.gd).
+func card_picture(action: Callable) -> Button:
+	var square := Icons.tab_button(Icons.CAMERA, action, PlayerCopy.PICTURE_TAKE)
+	square.name = "CardPicture"
+	square.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_card_title_line().add_child(square)
+	return square
+
 ## The current card's way home, in place of a Back row: the Home square
 ## (kit/home_square.gd) at its top left, beside its title. `action` is what
 ## Back did; Android Back and Escape still do it. Returns the button.

@@ -43,6 +43,9 @@ const COLUMN_INDENT := 12.0
 ## Avatar size per wordmark size (96 at the regular 88, as on the board).
 const AVATAR_PER_WORDMARK := 1.09
 const RIGHT := 32.0
+const PICTURE_SIDE := 48.0
+## The camera's gap to the screen's right and bottom edges.
+const PICTURE_EDGE := Vector2(24, 8)
 const PLAY_ICON_SIZE := Vector2(72, 58)
 const PLAY_ICON_LEFT := 10.0
 const PLAY_ICON_GAP := 12.0
@@ -82,6 +85,8 @@ var _wardrobe_look := ""
 var invite_button: Button
 var whats_new_button: Button
 var settings_button: Button
+## Picture mode's camera, in the island's bottom right corner.
+var picture_button: Button
 ## The leaderboard's icon left of the settings cog; hidden until the server has leaderboards on.
 var leaderboard_button: Button
 var journey_offer: Button
@@ -105,7 +110,7 @@ var _density := ""
 
 ## Builds the menu and adds Full Journey beside it in the same parent.
 ## `actions`: play (called with the Play button), solo, friends, replays,
-## invite, whats_new, leaderboard, settings, full_journey, and wardrobe, duels and profile (optional).
+## invite, whats_new, leaderboard, settings, full_journey, and wardrobe, duels, profile and picture (optional).
 func build(actions: Dictionary, heading_font: Font) -> void:
 	name = "HomeMenu"
 	_heading_font = heading_font
@@ -241,6 +246,8 @@ func build(actions: Dictionary, heading_font: Font) -> void:
 	_pad(settings_button, 12.0, 12.0)
 	settings_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bottom.add_child(settings_button)
+	picture_button = _camera(actions.get("picture", Callable()))
+	get_parent().add_child(picture_button)
 	journey_offer = _journey(actions.full_journey)
 	get_parent().add_child(journey_offer)
 	pollen_slot = HBoxContainer.new()
@@ -379,7 +386,7 @@ func _tip_showing() -> bool:
 
 ## The controls Home's stage must leave to their own input.
 func header_actions() -> Array[Control]:
-	return [journey_offer, pollen_slot, leaderboard_button, settings_button, whats_new_button]
+	return [journey_offer, pollen_slot, picture_button, leaderboard_button, settings_button, whats_new_button]
 
 ## Shows the leaderboard icon while the server has leaderboards on.
 func show_leaderboard(available: bool) -> void:
@@ -602,6 +609,21 @@ static func _outline(button: Button, radius: int, left: float) -> void:
 	_pad(button, left, 44.0)
 
 ## Full Journey: an outlined pill over the island, label then arrow.
+## The camera alone on a night-glass chip, in the calmest corner: under the island, right of the gesture hint.
+func _camera(action: Callable) -> Button:
+	var button := Icons.tab_button(Icons.CAMERA, action, PlayerCopy.PICTURE_TAKE)
+	button.name = "HomePicture"
+	button.visible = action.is_valid()
+	var chip := ControlTheme.rounded(UiTokens.NIGHT_GLASS, 14, UiTokens.SECONDARY_BORDER)
+	chip.set_border_width_all(2)
+	button.add_theme_stylebox_override("normal", ControlTheme.padded(chip, (PICTURE_SIDE - Icons.REPORT_ICON_SIDE) / 2.0, (PICTURE_SIDE - Icons.REPORT_ICON_SIDE) / 2.0))
+	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.offset_left = -PICTURE_EDGE.x - PICTURE_SIDE
+	button.offset_right = -PICTURE_EDGE.x
+	button.offset_top = -PICTURE_EDGE.y - PICTURE_SIDE
+	button.offset_bottom = -PICTURE_EDGE.y
+	return button
+
 func _journey(action: Callable) -> Button:
 	var button := Button.new()
 	button.name = "HomeFullJourney"

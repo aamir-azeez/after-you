@@ -10,6 +10,7 @@ const DeletedStores = preload("res://services/deleted_identity_stores.gd")
 const World = preload("res://presentation/island_world.gd")
 const HomeLayout = preload("res://presentation/home_layout.gd")
 const HomeStage = preload("res://presentation/home_stage.gd")
+const PictureMode = preload("res://presentation/picture_mode.gd")
 const HomeKeepsakeLayer = preload("res://presentation/home_keepsake_layer.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
 const HomeKeepsakes = preload("res://services/home_keepsakes.gd")
@@ -206,6 +207,8 @@ var home_keepsakes := HomeKeepsakes.new()
 var home_stage_view: Control
 ## Home's menu while Home is up (presentation/home_menu.gd), for its Wardrobe row and Pollen chip.
 var home_menu_view: Control
+## Picture mode while it is open over Home.
+var picture: CanvasLayer
 var _keepsake_poll := 0.0
 ## The frame Home last asked for its keepsake sources to be checked again, or
 ## -1; the check runs on a later frame (see _show_home).
@@ -714,6 +717,7 @@ func _fit_icon_button(button: Button) -> void:
 	button.add_theme_color_override("icon_disabled_color",MUTED)
 
 func _clear_overlay() -> void:
+	_close_picture()
 	room_hub_flow.release()
 	store_view_generation += 1
 	_bounded_card_scroll=null
@@ -723,6 +727,23 @@ func _clear_overlay() -> void:
 		overlay.remove_child(child)
 		child.queue_free()
 	overlay.visible=true
+
+## Picture mode over Home: the island's pips hold still while it is open.
+func _open_picture() -> void:
+	if mode != "home" or application_backgrounded or _picture_open() or _top_modal() != null or not is_instance_valid(world): return
+	picture = PictureMode.new()
+	picture.world = world
+	picture.reduced_motion = world.reduced_motion
+	add_child(picture)
+
+func _picture_open() -> bool:
+	return is_instance_valid(picture) and picture.is_open()
+
+## Closes picture mode if it is open; true when it did.
+func _close_picture() -> bool:
+	if not _picture_open(): return false
+	picture.close()
+	return true
 
 ## `dismiss`: what the card's own way out does (Play Solo, Later). A valid one gives the card the shared top-right X (kit/close_x.gd).
 ## `rise`: the card rises in like every card (InGameModal.rise_in). The frame is the shared card's (UiTokens CARD_*).
@@ -795,7 +816,7 @@ func _show_home() -> void:
 	# starts on the next frame (_service_home_keepsakes), not in this one.
 	home_keepsakes.advance_backfill(0)
 	_keepsakes_reconcile_frame = Engine.get_process_frames()
-	var home_active := func() -> bool: return mode=="home" and not application_backgrounded and not is_instance_valid(relay_child)
+	var home_active := func() -> bool: return mode=="home" and not application_backgrounded and not is_instance_valid(relay_child) and not _picture_open()
 	# A build that sells nothing counts and shows the free chapters' keepsakes alone.
 	home_stage.configure(world,home_active,_keepsake_earned(),_paid_content_hidden())
 	# A card over Home (What's new) keeps its wheel and pinch for itself.
@@ -809,7 +830,7 @@ func _show_home() -> void:
 	var menu := HomeMenu.new()
 	overlay.add_child(menu)
 	# A tap made while the room session is still busy waits on the Play button (RoomHubFlow.open_from_home).
-	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"profile":_open_profile_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall},title_font)
+	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"profile":_open_profile_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall,"picture":_open_picture},title_font)
 	home_menu_view = menu
 	# Playing with a friend and Duels need the server: greyed while offline or while the platform rule asks
 	# for a sign-in, back on their own. Friends opens offline, so only the platform rule greys it.
@@ -1199,6 +1220,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode==KEY_ESCAPE:
+			if _close_picture(): return
 			if account_flow.holds_back() or mode == "update_gate":
 				get_viewport().set_input_as_handled()
 				return
@@ -2764,7 +2786,7 @@ func _notification(what: int) -> void:
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		# The update screen has no Back: the player updates or picks Play Solo.
 		if account_flow.holds_back() or mode == "update_gate": return
-		if _close_top_modal(): return
+		if _close_picture() or _close_top_modal(): return
 		if is_instance_valid(_whats_new_card): _whats_new_card.close()
 		elif mode == ReplaysFlow.MODE_CONFIRM_DELETE:
 			if _retry_cancel.is_valid(): _retry_cancel.call()

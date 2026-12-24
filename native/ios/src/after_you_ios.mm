@@ -382,6 +382,8 @@ bool AfterYouIOS::share_file(const PackedByteArray &p_bytes, const String &p_fil
 			return;
 		}
 		UIActivityViewController *sheet = [[UIActivityViewController alloc] initWithActivityItems:@[ file ] applicationActivities:nil];
+		// Saving an image to Photos or a contact would need a permission the app does not ask for (and crash without it).
+		sheet.excludedActivityTypes = @[ UIActivityTypeSaveToCameraRoll, UIActivityTypeAssignToContact ];
 		// The same iPad popover anchor as share_text.
 		sheet.popoverPresentationController.sourceView = host.view;
 		sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(host.view.bounds), CGRectGetMidY(host.view.bounds), 1, 1);

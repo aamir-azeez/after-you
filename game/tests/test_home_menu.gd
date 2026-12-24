@@ -307,7 +307,7 @@ func _test_actions(app: Node) -> void:
 		button.pressed.emit()
 	_check(calls == ["play:HomePlay", "solo", "friends", "replays", "invite", "whats_new", "leaderboard", "settings", "full_journey"], "Every control calls its own action once: %s" % [calls])
 	_check(probe.journey_offer.get_parent() == holder, "Full Journey joins the menu's own parent")
-	_check(probe.header_actions() == [probe.journey_offer, probe.pollen_slot, probe.leaderboard_button, probe.settings_button, probe.whats_new_button], "The stage leaves Full Journey, the Pollen chip, the podium, Settings and What's new to their own input")
+	_check(probe.header_actions() == [probe.journey_offer, probe.pollen_slot, probe.picture_button, probe.leaderboard_button, probe.settings_button, probe.whats_new_button], "The stage leaves Full Journey, the Pollen chip, the podium, Settings and What's new to their own input")
 	_check(probe.pollen_slot.get_parent() == holder and not probe.pollen_slot.visible, "The Pollen chip's slot joins the menu's parent, empty and hidden until a chip comes")
 	# The podium shows only while leaderboards are on, left of the thin line and the cog.
 	_check(not probe.leaderboard_button.visible and probe.leaderboard_button.name == "HomeLeaderboard", "The podium stays hidden until the server has leaderboards")

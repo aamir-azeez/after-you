@@ -37,6 +37,7 @@ const ReactionPhotos = preload("res://presentation/reaction_photo_flow.gd")
 const ReactionStrip = preload("res://presentation/reaction_photo_strip.gd")
 const BlockPopup = preload("res://presentation/block_popup.gd")
 const ReportPopup = preload("res://presentation/report_popup.gd")
+const PictureMode = preload("res://presentation/picture_mode.gd")
 const RedoClient = preload("res://services/redo_client.gd")
 const RaceGhostView = preload("res://presentation/race_ghost_view.gd")
 const RedoScreen = preload("res://presentation/redo_screen.gd")
@@ -217,6 +218,8 @@ var running := false:
 		running = value
 		if value: LevelMusicNotice.playing(self)
 var mode := "ready"
+## Picture mode while it is open over the pause card.
+var picture: CanvasLayer
 var action_pressed := false
 var _toast_line: Toast
 ## The worn ability on this screen (presentation/ability_turn.gd).
@@ -758,6 +761,7 @@ func _plain_card(title: String, body: String) -> VBoxContainer:
 ## What every card does to the room page first: the live world and its
 ## panel stop, and the turn's state is let go.
 func _leave_room_page() -> void:
+	_close_picture()
 	_end_glance()
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(false)
 	_restore_ready_world()
@@ -3591,10 +3595,31 @@ func _show_paused(previous: String) -> void:
 		_add_preview_retry(card, previous)
 	else:
 		card.add_child(_action_button("continue", _show_ready))
+	controls.card_picture(_open_picture)
 	_add_safety_flag()
 	# Wherever the page offers Play last turn again (never in Hard), whatever was paused.
 	if previous in ["play", "watch", "replay", "bloom"]: _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
 	_card_home()
+
+## From the pause card only: the world holds still and the turn's clock with it.
+func _open_picture() -> void:
+	if mode != "paused" or backgrounded or _picture_open(): return
+	if not is_instance_valid(world) or _world_building:
+		_toast(PlayerCopy.PICTURE_FAILED)
+		return
+	picture = PictureMode.new()
+	picture.world = world
+	picture.reduced_motion = bool(settings.get("reduced_motion", false))
+	add_child(picture)
+
+func _picture_open() -> bool:
+	return is_instance_valid(picture) and picture.is_open()
+
+## Closes picture mode if it is open; true when it did.
+func _close_picture() -> bool:
+	if not _picture_open(): return false
+	picture.close()
+	return true
 
 ## Watching this turn back from its review card (Preview), as against a saved
 ## pair or replay: the turn is still this screen's to keep or retry.
@@ -3729,7 +3754,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_SPACE and mode == "play":
 			_request_action()
 		elif event.physical_keycode == KEY_ESCAPE:
-			if _photo_back(): return
+			if _close_picture() or _photo_back(): return
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
 			else: _pause() if running or mode in ["bloom", "drowning"] else _leave()
@@ -3841,6 +3866,8 @@ func _notification(what: int) -> void:
 		if is_instance_valid(soundscape):
 			soundscape.set_backgrounded(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		# Back over picture mode closes it, back to the pause card.
+		if what == NOTIFICATION_WM_GO_BACK_REQUEST and _close_picture(): return
 		# Back over a leaderboard celebration closes it, never the room under it.
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(ui) and LeaderboardCelebration.close_over(ui): return
 		# Back from the chapter letter returns to the level page.

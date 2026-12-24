@@ -925,6 +925,10 @@ const HARD_READ_FAILED := "Couldn't fetch your friend's slip, so it won't be in 
 ## Export this run in Replays (the owner only: services/run_export.gd), and its note when no file could be offered.
 const EXPORT_RUN := "Export this run"
 const EXPORT_RUN_FAILED := "Couldn't export this run."
+## Picture mode (presentation/picture_mode.gd).
+const PICTURE_TAKE := "Take a picture"
+const PICTURE_FAILED := "Couldn't take the picture."
+const PICTURE_SHARE_FAILED := "Couldn't open sharing on this device."
 # A hard room with no room left for another run: the host, then the friend.
 const HARD_ROOM_FULL_TITLE := "This room is full of slips"
 const HARD_ROOM_FULL_BODY := "There's no space here for another hard run. Start a new room for your next try. Your last few slips stay in Replays."
