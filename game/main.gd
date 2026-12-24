@@ -3167,6 +3167,8 @@ func _exit_tree() -> void:
 		_world_covered = false
 		get_viewport().disable_3d = false
 	replays_flow.release_workers()
+	# No unsent turn goes on without this screen; each stays for the next one.
+	if relay_session != null and relay_session.has_method("unsent"): relay_session.unsent().reset()
 	platform_games_flow.detach()
 	home_keepsakes.deactivate()
 	# A static Callable that captures this node would outlive it, and the engine frees the script after the servers stop.

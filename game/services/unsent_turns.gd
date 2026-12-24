@@ -138,7 +138,7 @@ func _read_journals(run: int) -> void:
 		if _skipped(session, room_id): continue
 		if not _bound(session, room_id) and (_nothing.has(room_id) or not str(_rooms.get(room_id, {}).get("key", "")).is_empty()): continue
 		var request: Variant = await _request_of(session, room_id)
-		if run != _run: return
+		if run != _run or _gone(session): return
 		if request is Dictionary and not _skipped(session, room_id): _found(session, room_id, request)
 
 func _send_all(run: int) -> bool:
@@ -150,10 +150,10 @@ func _send_all(run: int) -> bool:
 		# Launched with no server: what it has on is not known yet.
 		if session.capabilities.is_empty() and not session.busy():
 			await session.load_capabilities(func() -> bool: return run == _run)
-			if run != _run: return sent
+			if run != _run or _gone(session): return sent
 		if not session.mutations_enabled(): break
 		var request: Variant = await _request_of(session, room_id)
-		if run != _run: return sent
+		if run != _run or _gone(session): return sent
 		if not request is Dictionary:
 			_wait(room_id)
 			continue
@@ -233,9 +233,14 @@ static func read_request(journal: Dictionary, raw: bool, owner: String, room_id:
 		func() -> Dictionary: return {"ready": true, "player_id": owner, "epoch": 0})
 	return reader.pending() if reader.bind_room(room_id) else null
 
+## The screen that says who is signed in was freed: nothing more can go out for
+## it. The turn stays in its journal and on the list for the next one.
+static func _gone(session: RefCounted) -> bool:
+	return not session._identity.is_valid()
+
 func _open() -> RefCounted:
 	var session: RefCounted = _session.get_ref()
-	if session == null or not session._ready(): return null
+	if session == null or _gone(session) or not session._ready(): return null
 	if _loaded: return session
 	_loaded = true
 	var saved: Dictionary = session._store.load_scope("relay-unsent-v1:" + session._owner)
