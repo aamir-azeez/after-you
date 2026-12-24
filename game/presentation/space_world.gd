@@ -165,6 +165,7 @@ func _build_drifters() -> void:
 		root.name = "DriftThing"
 		terrain.add_child(root)
 		for spec: Dictionary in lost.props: _loose(spec.merged({"whole": true}), root, float(spec.get("up", 0.0)), true)
+		_lively.append_array(Lively.found(root))
 		var slide: Array = lost.get("slide", [0.0, 0.0])
 		_drifter(root, Vector3(lost.at[0], lost.at[1], lost.at[2]), float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3(slide[0], 0.0, slide[1]))
 
