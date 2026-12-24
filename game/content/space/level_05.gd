@@ -65,54 +65,54 @@ static func _goal(id: String, x: int, z: int, surface: String, height: int, more
 static func source() -> Dictionary:
 	return {
 		"turn_limits": {"a_ticks": 3000, "b_ticks": 3000},
-		"starts": {"p0": {"position_cm": [330, 250], "height_cm": 0, "surface_id": "yard"}, "p1": {"position_cm": [540, 180], "height_cm": 0, "surface_id": "yard"}},
+		"starts": {"p0": {"position_cm": [700, 260], "height_cm": 0, "surface_id": "yard"}, "p1": {"position_cm": [470, 200], "height_cm": 0, "surface_id": "yard"}},
 		"items": [{"id": "pearl", "at": "cushion"}],
-		"item_spots": [{"id": "cushion", "surface_id": "neck", "position_cm": [2580, -1240], "height_cm": NECK, "radius_cm": 45}, {"id": "claw", "surface_id": "head", "position_cm": [3880, -1500], "height_cm": HEAD, "radius_cm": 45}],
+		"item_spots": [{"id": "cushion", "surface_id": "neck", "position_cm": [2570, -1370], "height_cm": NECK, "radius_cm": 45}, {"id": "claw", "surface_id": "head", "position_cm": [3880, -1500], "height_cm": HEAD, "radius_cm": 45}],
 		"islands": [_floor("yard", [0, 0, 900, 440], 0), _floor("back", [680, -420, 1740, -60], BACK),
 			_floor("shoulder", [1720, -860, 2460, -440], SHOULDER), _floor("far-side", [3060, -860, 3560, -440], SHOULDER),
 			_floor("neck", [2480, -1460, 3040, -1020], NECK), _floor("lane", [3040, -1260, 3700, -1020], NECK),
 			_floor("head", [3580, -1820, 4240, -1300], HEAD)],
 		"bridges": _decks(),
 		"stages": [
-			{"id": "the-tail", "floors": ["yard", "back"], "blocks": [_board("tail-pole", 120, 300, "yard", 0), _board("tail-rein", 1140, -280, "back", BACK), _hump("tail", ["tail-pole", "tail-rein"]), _goal("tail-lamp", 920, -200, "back", BACK)]},
+			{"id": "the-tail", "floors": ["yard", "back"], "blocks": [_board("tail-pole", 590, 160, "yard", 0), _board("tail-rein", 790, -340, "back", BACK), _hump("tail", ["tail-pole", "tail-rein"]), _goal("tail-lamp", 920, -200, "back", BACK)]},
 			{"id": "the-dance", "floors": ["back", "shoulder"], "blocks": [_board("pole-one", 950, -250, "back", BACK), _board("pole-two", 1250, -250, "back", BACK), _board("pole-three", 1550, -250, "back", BACK),
 				_board("odd-rein", 1850, -780, "shoulder", SHOULDER), _board("even-rein", 1850, -560, "shoulder", SHOULDER),
 				_hump("one", ["pole-one", "odd-rein"]), _hump("two", ["pole-two", "even-rein"]), _hump("three", ["pole-three", "odd-rein"]), _goal("shoulder-lamp", 2060, -680, "shoulder", SHOULDER)]},
-			{"id": "change-sides", "floors": ["shoulder", "far-side", "neck"], "blocks": [_board("west-low", 1880, -620, "shoulder", SHOULDER), _board("west-high", 2180, -620, "shoulder", SHOULDER), _board("east-low", 3400, -620, "far-side", SHOULDER), _board("east-high", 3190, -620, "far-side", SHOULDER),
-				_board("low-rein", 2640, -1400, "neck", NECK), _board("high-rein", 2880, -1400, "neck", NECK),
-				_hump("near-low", ["east-low", "low-rein"]), _hump("near-high", ["east-high", "high-rein"]), _hump("far-high", ["west-high", "high-rein"]), _hump("far-low", ["west-low", "low-rein"]), _goal("neck-lamp", 2760, -1180, "neck", NECK)]},
+			{"id": "change-sides", "floors": ["shoulder", "far-side", "neck"], "blocks": [_board("west-low", 2385, -640, "shoulder", SHOULDER), _board("west-high", 2385, -500, "shoulder", SHOULDER), _board("east-low", 3135, -640, "far-side", SHOULDER), _board("east-high", 3135, -500, "far-side", SHOULDER),
+				_board("low-rein", 2600, -1140, "neck", NECK), _board("high-rein", 2920, -1140, "neck", NECK),
+				_hump("near-low", ["east-low", "low-rein"]), _hump("near-high", ["east-high", "high-rein"]), _hump("far-high", ["west-high", "high-rein"]), _hump("far-low", ["west-low", "low-rein"]), _goal("neck-lamp", 2760, -1260, "neck", NECK)]},
 			{"id": "the-pearl", "floors": ["neck", "lane", "head"], "item_starts": {"pearl": "cushion"}, "blocks": [_board("first-pole", 3130, -1120, "lane", NECK), _board("second-pole", 3310, -1120, "lane", NECK), _board("third-pole", 3490, -1120, "lane", NECK),
-				_board("outer-rein", 3660, -1700, "head", HEAD), _board("middle-rein", 3860, -1700, "head", HEAD),
+				_board("outer-rein", 3690, -1560, "head", HEAD), _board("middle-rein", 3690, -1710, "head", HEAD),
 				_hump("first", ["first-pole", "outer-rein"]), _hump("second", ["second-pole", "middle-rein"]), _hump("third", ["third-pole", "outer-rein"]),
 				_goal("claw-lamp", 3980, -1500, "head", HEAD, {"when": {"item_id": "pearl", "spot_id": "claw"}})]},
 		]}
 
 const ROUTE := {
-	# Turn 1 holds the pole, then gets on the tail. Turn 2 rides up and stands on the rein. Turn 3 rides up on that.
+	# Turn 1 holds the pole, then gets on the canvas. Turn 2 rides up and stands at the rope. Turn 3 rides up on that.
 	"the-tail": {"turns": [
-		[["wait", 25], ["walk", [120, 300]], ["wait", 85], ["walk", [500, 90]], ["jump", [570, -90], "tail-low"], ["wait", 5]],
-		[["jump", [590, -90], "tail-up"], ["until_height", 180], ["jump", [800, -150], "back"], ["walk", [1100, -200]], ["before_end", 0], ["walk", [1140, -280]], ["wait", 70], ["walk", [948, -200]]],
-		[["until_height", 180], ["jump", [800, -150], "back"], ["walk", [892, -200]]],
+		[["wait", 25], ["walk", [590, 160]], ["wait", 100], ["walk", [640, 70]], ["jump", [620, -90], "tail-low"], ["wait", 5]],
+		[["walk", [520, 70]], ["jump", [570, -100], "tail-up"], ["until_height", 180], ["jump", [790, -150], "back"], ["walk", [800, -250]], ["before_end", 0], ["walk", [790, -340]], ["wait", 70], ["walk", [948, -200]]],
+		[["until_height", 180], ["jump", [790, -150], "back"], ["walk", [892, -200]]],
 	]},
-	# Turn 1 dances: pole one, two, three, and back onto the first hump. Turn 2 goes hump to hump over it, then dances on
-	# the reins. Turn 3 goes up on that.
+	# Turn 1 runs from pole to pole and back onto the first bay. Turn 2 goes bay to bay over it, then pulls the ropes.
+	# Turn 3 goes up on that.
 	"the-dance": {"turns": [
 		[["wait", 60], ["walk", [950, -250]], ["wait", 85], ["walk", [1250, -250]], ["wait", 50], ["walk", [1550, -250]], ["wait", 65], ["walk", [1200, -200]], ["walk", [980, -300]], ["walk", [980, -390]], ["jump", [950, -530], "one-low"], ["wait", 5]],
 		[["walk", [900, -390]], ["jump", [950, -530], "one-up"], ["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1850, -700]], ["before_end", 0], ["walk", [1850, -780]], ["wait", 80], ["walk", [1850, -560]], ["wait", 50], ["walk", [1850, -780]], ["wait", 60], ["walk", [2032, -680]]],
 		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-up"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2088, -680]]],
 	]},
-	# Turn 1 is a step on the drum, then gets on the near hump. Turn 2 goes over its head to the far side, lifts the near
-	# humps and gets on the far one. Turn 3 rides up to the neck and lifts the far humps. Turn 4 rides those.
+	# Turn 1 is a step on the cool box, then gets on the near bay. Turn 2 goes over its head to the far side, lifts the near
+	# bays and gets on the far one. Turn 3 rides up and lifts the far bays by the ropes. Turn 4 rides those.
 	"change-sides": {"turns": [
 		[["walk", [2320, -780]], ["jump", [2435, -800], "crate"], ["wait", 85], ["walk", [2370, -760]], ["jump", [2370, -950], "near-low-low"], ["wait", 5]],
-		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "crate"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-low"], ["jump", [3120, -700], "far-side"], ["walk", [3400, -620]], ["wait", 80], ["walk", [3190, -620]], ["wait", 65], ["walk", [3150, -800]], ["jump", [3150, -950], "far-low-low"], ["wait", 5]],
-		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["walk", [2640, -1340]], ["wait", 30], ["walk", [2640, -1400]], ["wait", 80], ["walk", [2880, -1400]], ["wait", 60], ["walk", [2732, -1180]]],
-		[["until_height", 1076], ["jump", [2870, -900], "far-high-low"], ["until_height", 1256], ["jump", [2870, -1080], "neck"], ["walk", [2788, -1180]]],
+		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "crate"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-low"], ["jump", [3110, -760], "far-side"], ["walk", [3135, -640]], ["wait", 80], ["walk", [3135, -500]], ["wait", 80], ["walk", [3210, -640]], ["walk", [3170, -800]], ["jump", [3150, -950], "far-low-low"], ["wait", 5]],
+		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["wait", 30], ["walk", [2600, -1140]], ["wait", 80], ["walk", [2920, -1140]], ["wait", 60], ["walk", [2732, -1260]]],
+		[["until_height", 1076], ["jump", [2870, -900], "far-high-low"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2788, -1260]]],
 	]},
-	# Turn 1 dances slowly enough to walk over. Turn 2 carries the pearl up and dances on the reins. Turn 3 walks up.
+	# Turn 1 works the poles slowly enough to walk over. Turn 2 carries the cap up and pulls the ropes. Turn 3 walks up.
 	"the-pearl": {"turns": [
 		[["walk", [3130, -1200]], ["wait", 45], ["walk", [3130, -1120]], ["wait", 85], ["walk", [3310, -1120]], ["wait", 80], ["walk", [3490, -1120]], ["wait", 80], ["walk", [3130, -1220]], ["jump", [3130, -1380], "first-low"], ["wait", 5]],
-		[["walk", [2602, -1212]], ["tap"], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3650, -1420]], ["walk", [3866, -1478]], ["tap"], ["walk", [3700, -1640]], ["before_end", 0], ["walk", [3660, -1700]], ["wait", 85], ["walk", [3860, -1700]], ["wait", 80], ["walk", [3660, -1700]], ["wait", 80], ["walk", [4008, -1540]], ["walk", [4008, -1500]]],
+		[["walk", [2600, -1346]], ["tap"], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3650, -1420]], ["walk", [3866, -1478]], ["tap"], ["walk", [3770, -1540]], ["before_end", 0], ["walk", [3690, -1560]], ["wait", 85], ["walk", [3690, -1710]], ["wait", 80], ["walk", [3690, -1560]], ["wait", 80], ["walk", [3860, -1560]], ["walk", [4008, -1540]], ["walk", [4008, -1500]]],
 		[["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3700, -1400]], ["walk", [3900, -1400]], ["walk", [3952, -1500]]],
 	]},
 }
@@ -121,9 +121,9 @@ const ROUTE := {
 const OTHER := {
 	# A tower of two on the cool box instead of the pole.
 	"the-tail": {"turns": [
-		[["walk", [700, 160]], ["jump", [800, 45], "crate"], ["wait", 70], ["walk", [745, 90]], ["walk", [700, 160]], ["walk", [620, 70]], ["jump", [600, -90], "tail-low"], ["wait", 5]],
-		[["walk", [690, 170]], ["wait", 30], ["jump", [748, 60], "crate"], ["jump", [800, 45], "on:p0"], ["jump", [860, -110], "back"], ["walk", [1100, -200]], ["before_end", 0], ["walk", [1140, -280]], ["wait", 70], ["walk", [948, -200]]],
-		[["until_height", 180], ["jump", [800, -150], "back"], ["walk", [892, -200]]],
+		[["walk", [720, 150]], ["jump", [800, 45], "crate"], ["wait", 70], ["walk", [745, 90]], ["walk", [690, 160]], ["walk", [640, 70]], ["jump", [620, -90], "tail-low"], ["wait", 5]],
+		[["walk", [690, 160]], ["wait", 10], ["jump", [748, 60], "crate"], ["jump", [800, 45], "on:p0"], ["jump", [860, -110], "back"], ["walk", [800, -250]], ["before_end", 0], ["walk", [790, -340]], ["wait", 70], ["walk", [948, -200]]],
+		[["until_height", 180], ["jump", [790, -150], "back"], ["walk", [892, -200]]],
 	]},
 	# The step first, then only the second and third poles.
 	"the-dance": {"turns": [
@@ -133,14 +133,14 @@ const OTHER := {
 	]},
 	# Nobody goes down the far side: the near side's own pole lifts the bay the friend stopped on.
 	"change-sides": {"turns": [
-		[["walk", [2320, -780]], ["jump", [2435, -800], "crate"], ["wait", 85], ["walk", [2370, -745]], ["walk", [2180, -620]], ["wait", 110], ["walk", [2340, -800]], ["jump", [2350, -950], "near-low-low"], ["wait", 5]],
-		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "crate"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-up"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2640, -1340]], ["before_end", 0], ["walk", [2640, -1400]], ["wait", 80], ["walk", [2880, -1400]], ["wait", 60], ["walk", [2788, -1180]]],
-		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["walk", [2732, -1180]]],
+		[["walk", [2320, -780]], ["jump", [2435, -800], "crate"], ["wait", 85], ["walk", [2385, -720]], ["walk", [2385, -500]], ["wait", 110], ["walk", [2310, -640]], ["walk", [2310, -800]], ["jump", [2350, -950], "near-low-low"], ["wait", 5]],
+		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "crate"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-up"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2700, -1120]], ["before_end", 0], ["walk", [2600, -1140]], ["wait", 80], ["walk", [2920, -1140]], ["wait", 60], ["walk", [2788, -1260]]],
+		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["walk", [2732, -1260]]],
 	]},
 	# Up with empty hands first; the heavy thing goes up on the reins.
 	"the-pearl": {"turns": [
-		[["walk", [3130, -1200]], ["wait", 10], ["walk", [3130, -1120]], ["wait", 85], ["walk", [3310, -1120]], ["wait", 80], ["walk", [3490, -1120]], ["wait", 80], ["walk", [3000, -1200]], ["walk", [2596, -1216]], ["tap"], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["wait", 5]],
-		[["walk", [3000, -1380]], ["walk", [3130, -1380]], ["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3650, -1420]], ["walk", [3700, -1640]], ["before_end", 0], ["walk", [3660, -1700]], ["wait", 85], ["walk", [3860, -1700]], ["wait", 80], ["walk", [3660, -1700]], ["wait", 80], ["walk", [4008, -1540]], ["walk", [4008, -1500]]],
+		[["walk", [3130, -1200]], ["wait", 10], ["walk", [3130, -1120]], ["wait", 85], ["walk", [3310, -1120]], ["wait", 80], ["walk", [3490, -1120]], ["wait", 80], ["walk", [3000, -1200]], ["walk", [2600, -1346]], ["tap"], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["wait", 5]],
+		[["walk", [3000, -1380]], ["walk", [3130, -1380]], ["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3650, -1420]], ["walk", [3770, -1540]], ["before_end", 0], ["walk", [3690, -1560]], ["wait", 85], ["walk", [3690, -1710]], ["wait", 80], ["walk", [3690, -1560]], ["wait", 80], ["walk", [3860, -1560]], ["walk", [4008, -1540]], ["walk", [4008, -1500]]],
 		[["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3700, -1420]], ["walk", [3862, -1478]], ["tap"], ["walk", [3900, -1400]], ["walk", [3952, -1500]]],
 	]},
 }
