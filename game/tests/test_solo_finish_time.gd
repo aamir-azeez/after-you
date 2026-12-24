@@ -4,6 +4,7 @@ extends SceneTree
 ## counted, a stage and the whole chapter and Hard are kept apart, a damaged
 ## file shows no best, the cards fit on small phones, and no best reaches a
 ## request body, the cloud save bundle or the backup list.
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Preview = preload("res://relay_preview.gd")
 const FinishTimeLine = preload("res://presentation/finish_time_line.gd")
 const SoloBests = preload("res://services/solo_bests.gd")
