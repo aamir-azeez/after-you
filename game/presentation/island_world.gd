@@ -75,8 +75,14 @@ var _firefly_rests: Array[Vector3] = []
 ## Dressing props that bob on their water (a spec's "bob"): each holds its rest
 ## height and a phase in meta, and rides kit/floats.gd's rowboat heave.
 var _bobbing: Array[Node3D] = []
+## The parts of dressing props that move by themselves and notice a pip (kit/lively.gd).
+var _lively: Array[Node3D] = []
+## The far things of a space sky and the level's far landmark (kit/far_sky.gd); null until a look or a dressing names some.
+var far_sky: Node3D
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
+const Lively = preload("res://presentation/kit/lively.gd")
+const FarSky = preload("res://presentation/kit/far_sky.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
 ## The world's soft contact shadows (kit/contact_shadows.gd).
@@ -217,6 +223,18 @@ func _ready() -> void:
 func relight(look: String) -> void:
 	_look = look
 	Look.apply(self, look, GraphicsPolicy.fill_light(_motion_quality))
+	_dress_far_sky()
+
+## Stands up the far things the look's sky and the dressing's "far" name (kit/far_sky.gd), or none.
+func _dress_far_sky() -> void:
+	var vista := str(Look.preset(_look).get("vista", ""))
+	var far: Dictionary = dressing.get("far", {})
+	if far_sky == null:
+		if vista.is_empty() and far.is_empty(): return
+		far_sky = FarSky.new()
+		far_sky.name = "FarSky"
+		add_child(far_sky)
+	far_sky.dress(vista, far, _dressing_stage_id(), GraphicsPolicy.backdrop_detail(_motion_quality))
 
 ## The kit/look.gd preset the world is lit with now.
 func look_name() -> String:
@@ -1296,6 +1314,18 @@ func _advance_ambient(delta: float) -> void:
 	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
+	_advance_lively()
+
+## Everything by the path that moves by itself and notices the pips.
+func _advance_lively() -> void:
+	if _lively.is_empty(): return
+	if reduced_motion:
+		Lively.still(_lively)
+		return
+	var pips := PackedVector3Array()
+	for actor: SpiritVisual in actors.values():
+		if actor.visible: pips.append(actor.global_position)
+	Lively.advance(_lively, time, pips)
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose
@@ -1970,8 +2000,19 @@ func _dressed_ground(island: Dictionary, parent: Node3D) -> bool:
 			if landing.island != str(island.id): continue
 			notches.append(landing.rect)
 			_landed["%s:%d" % [crossing.id, int(landing.end)]] = true
-	Surfaces.build(island, style, parent, true, drawn_pieces(island), notches)
+	Surfaces.build(island, style, parent, true, drawn_pieces(island), notches, _floor_neighbours(island))
 	return true
+
+## The rects (cm) of the crossings and other floors that meet `island` or stand close by it, for a soft lip to keep clear of.
+func _floor_neighbours(island: Dictionary) -> Array:
+	var mine: Array = island.rect_cm
+	var found: Array = []
+	for kind: String in ["islands", "bridges", "stairs"]:
+		for other: Dictionary in current_level.get(kind, []):
+			var r: Variant = other.get("rect_cm")
+			if not r is Array or str(other.get("id", "")) == str(island.id): continue
+			if r[0] < mine[2] + 60 and r[2] > mine[0] - 60 and r[1] < mine[3] + 60 and r[3] > mine[1] - 60: found.append(r)
+	return found
 
 ## The ends of crossings whose deck lands in a notch cut into the floor it
 ## meets ("<crossing id>:<end>", set as the floor is built, _dressed_ground),
@@ -2127,6 +2168,8 @@ func _load_dressing() -> void:
 	_fireflies.clear()
 	_firefly_rests.clear()
 	_bobbing.clear()
+	_lively.clear()
+	_dress_far_sky()
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2271,6 +2314,9 @@ func advance_backdrop(delta: float) -> void:
 		_backdrop_from = [home_presentation_owner, current_level, definition]
 		SpaceBackdrop.set_layout(environment, backdrop_layout_key())
 	SpaceBackdrop.advance(environment, _backdrop_clock, camera, get_viewport() if is_inside_tree() else null, reduced_motion)
+	if far_sky != null:
+		var shown := get_viewport().get_camera_3d() if is_inside_tree() else null
+		far_sky.advance(_backdrop_clock, shown if is_instance_valid(shown) else camera)
 
 ## Which far islands and wisps this world shows (SpaceBackdrop.layout_seed):
 ## Home's own while Home holds the world, else the chapter's, the same on every
@@ -2311,6 +2357,7 @@ func _dressed_prop(prop: Node3D) -> void:
 		prop.set_meta("rest_y", prop.position.y)
 		prop.set_meta("phase", float(prop.position.x) * 0.9)
 		_bobbing.append(prop)
+	_lively.append_array(Lively.found(prop))
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water
 ## world floats a boat that stands over water); false builds it as a prop.
