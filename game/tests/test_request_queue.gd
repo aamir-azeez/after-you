@@ -293,3 +293,24 @@ func _download_lane() -> void:
 	_check(not page.has("room_next"), "A malformed offset is ignored")
 	api.queue_free()
 	await process_frame
+
+## A room's write waits only behind that room's own, never behind another room's.
+func _room_lanes() -> void:
+	var api := Api.new()
+	root.add_child(api)
+	var post := func(room: String, operation: String) -> void: await api.request_json(HTTPClient.METHOD_POST, "/v2/rooms/%s/%s" % [room.repeat(22), operation], {"idempotency_key": operation})
+	var paths := func() -> Array: return api.sent.map(func(item: Dictionary) -> String: return str(item.path).get_slice("/", 3).left(1) + " " + str(item.path).get_slice("/", 4))
+	post.call("A", "turns")
+	post.call("A", "turns")
+	post.call("B", "turns")
+	post.call("C", "fork")
+	var tap := func() -> void: await api.request_json(HTTPClient.METHOD_POST, "/v1/invitations/resolve", {})
+	tap.call()
+	_check(paths.call().slice(0, 3) == ["A turns", "B turns", "C fork"] and api.sent.size() == 4, "Other rooms and a tap go out beside a room's slow turn (%s)" % [paths.call()])
+	api.answer.emit()
+	await process_frame
+	_check(paths.call().count("A turns") == 2, "The room's own second write follows its first")
+	api.answer.emit()
+	await process_frame
+	api.queue_free()
+	await process_frame
