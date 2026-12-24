@@ -150,7 +150,8 @@ extends RefCounted
 ##            fell-in-the-water card; its Try again plays the scene from the start.
 ##            Nothing of a miss is recorded or sent.
 ## Shape "placed" is something the level itself stands, moved by the scene: "node" a named node of the dressing (the
-## schoolhouse's "SchoolBell"), "talker" a character of the dressing's "talkers", or "item" a carried item where it lies. Its
+## schoolhouse's "SchoolBell"; a painted part, kit/models.gd moving(), which the scenery fold always leaves whole, never a
+## still() one, which it takes: tests/test_film_props.gd looks after every film), "talker" a character of the dressing's "talkers", or "item" a carried item where it lies. Its
 ## "at" is where it stands ([0, 0, 0] and left out), so a step's "to" is metres from there, and turns, tilts and sways go
 ## round its own origin. The scene's end puts it back, or leaves it as the scene did with "stays": true (a door that opened).
 ## A talker also takes "act" in a prop step: a mood or clip of its own ("walk", "surprised") for "for" seconds.
