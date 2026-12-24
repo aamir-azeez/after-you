@@ -17,7 +17,7 @@ const S := 1.4
 const HIGH := [-1.3, 5.2, -3.1]
 const CHAIN := [-1.3, 3.05, 0.5]
 ## Where they step to behind the mud, so their muddy heads stand clear of her nose.
-const FRONT := 1.5
+const FRONT := 1.4
 const MUD := "8a5f43"
 
 const DATA := {
@@ -60,7 +60,7 @@ const DATA := {
 	},
 	"steps": [
 		# She comes up to see, paws first.
-		{"do": "camera", "frame": ["carrier", "other", [-1.3, 6.0, -3.1], [-3.6, 0.0, -1.0], [-1.3, 0.0, 1.5]], "margin": 0.5, "time": 1.3},
+		{"do": "camera", "frame": ["carrier", "other", [-1.3, 6.0, -3.1], [-3.6, 0.0, -1.0], [-1.3, 0.0, 1.5]], "margin": 1.2, "time": 1.3},
 		{"do": "face", "who": "carrier", "toward": HER},
 		{"do": "face", "who": "other", "toward": HER},
 		{"do": "prop", "id": "paw_l", "to": HER, "time": 0.45, "ease": "back"},
@@ -144,7 +144,7 @@ const DATA := {
 		{"do": "walk", "who": "other", "to": [CHAIN[0] + 0.34, 0.0, FRONT]},
 		{"do": "face", "who": "carrier", "toward": [2.0, 0.0, 6.0]},
 		{"do": "face", "who": "other", "toward": [2.0, 0.0, 6.0]},
-		{"do": "camera", "frame": ["carrier", "other", [-1.3, 4.0, -2.4], [-4.2, 0.0, -1.0], [1.4, 0.0, -1.0], [-1.3, 0.0, 2.1]], "margin": 0.4, "time": 0.05},
+		{"do": "camera", "frame": ["carrier", "other", [-1.3, 4.0, -2.4], [-4.2, 0.0, -1.0], [1.4, 0.0, -1.0], [-1.3, 0.0, 2.0]], "margin": 1.1, "time": 0.05},
 		{"do": "wait", "time": 0.5},
 		{"do": "tint", "color": MUD, "alpha": 0.0, "time": 0.6},
 		{"do": "prop", "id": "clean", "squash": 0.93, "time": 0.25},
@@ -156,7 +156,7 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		# The bone, at their feet. And there is where the duck went.
 		{"do": "prop", "id": "bone", "show": true},
-		{"do": "prop", "id": "bone", "to": [-1.3, 0.0, FRONT + 0.6], "time": 0.7, "arc": 0.5, "ease": "bounce"},
+		{"do": "prop", "id": "bone", "to": [-1.3, 0.0, FRONT + 0.45], "time": 0.7, "arc": 0.5, "ease": "bounce"},
 		{"do": "wait", "time": 0.5},
 		{"do": "sound", "cue": "ending_latch"},
 		{"do": "pose", "who": "carrier", "face": "joy", "for": 1.4, "hop": 0.4, "cheer": true},
