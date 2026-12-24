@@ -118,7 +118,7 @@ static func skips(sim: RefCounted, boosts: Array, climbs: Array = []) -> Array[S
 				var ends := [str(bridge.from_surface), str(bridge.to_surface)]
 				if ends[0] == ends[1] or not (could.has(ends[0]) and could.has(ends[1])): continue
 				# A boost floor is meant to be reached off a head: that excuses the way onto it, never one on from it.
-				if boost and ends.all(func(end: String) -> bool: return end == str(start.surface_id) or end in boosts): continue
+				if boost and str(bridge.to_surface) in boosts: continue
 				# Which way up matters only where a level climbs.
 				var tall: Array = [] if climbs.is_empty() else _floors(sim, ends)
 				var from := ""
