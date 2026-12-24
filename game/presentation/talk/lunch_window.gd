@@ -25,7 +25,7 @@ const LOOKS := {
 	"crab": {"holds": [0.6, 0.5, 0.6], "loop": true},
 }
 ## Where the "wide" drawing wants each pip's feet, as parts of the frame, and how tall a pip stands there.
-const PIP_FEET := {"p1": Vector2(0.685, 0.775), "p0": Vector2(0.815, 0.79)}
+const PIP_FEET := {"p1": Vector2(0.675, 0.76), "p0": Vector2(0.795, 0.775)}
 const PIP_TALL := 0.24
 const PIP_SIZE := Vector2i(256, 256)
 const PIP_FOV := 28.0
