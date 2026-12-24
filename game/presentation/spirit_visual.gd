@@ -154,6 +154,10 @@ const HOP_REDUCED := 0.3
 ## How high its feet tuck in the air (m); its squat and landing squash are kit/stone_hops.gd FEEL.
 const HOP_TUCK := 0.045
 var facing_target := 0.0
+## The whistle call's shaping (presentation/whistle/whistle_call.gd pose_whistle): a squash (negative stretches)
+## laid over the pose, and how much bigger the body swells as it breathes in.
+var _whistle_squash := 0.0
+var _whistle_swell := 0.0
 ## Where the world's recorded movement has the spirit now, in its parent's
 ## space (a world sets it each frame, from the simulation's tick positions,
 ## before advance_motion; it holds for that frame only), or INF when nothing
@@ -794,7 +798,8 @@ func _apply_pose(amount: float) -> void:
 			squash+=Motion.settle(stop_age,0.09,2.6,7.0)
 			nod=Motion.settle(stop_age,0.14,2.2,5.5)
 		squash+=landing_squash()
-	upper_body.scale=Vector3(1.0+squash*0.45,1.0-squash,1.0+squash*0.45)
+	squash+=_whistle_squash
+	upper_body.scale=Vector3(1.0+squash*0.45,1.0-squash,1.0+squash*0.45)*(1.0+_whistle_swell)
 	var settle := 0.0
 	if release_age>=0.0 and release_age<RELEASE_SETTLE_DURATION and not _reduced_motion:
 		var phase := release_age/RELEASE_SETTLE_DURATION
@@ -1025,6 +1030,17 @@ func advance_carried(delta: float, reduced_motion: bool) -> void:
 	_carried_from=position
 	_carried=true
 	advance_motion(Vector3.ZERO,delta,reduced_motion)
+
+## A frame of blowing the whistle, while the world stands still: turned to `yaw`, shaped by `squash` and
+## `swell`, the face running on. All zero and the old yaw puts it back exactly. Presentation only.
+func pose_whistle(yaw: float, squash: float, swell: float, delta: float) -> void:
+	facing.rotation.y=yaw
+	facing_target=yaw
+	_whistle_squash=squash
+	_whistle_swell=swell
+	motion_blend=move_toward(motion_blend,0.0,delta*8.0)
+	_advance_expression(delta)
+	_apply_pose(motion_blend)
 
 ## Carries something `radius` m across (half its widest side) over the head
 ## from now on: a seed, a lens or any carried item (kit/pieces/carried_item.gd),

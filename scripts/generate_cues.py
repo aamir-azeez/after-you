@@ -506,6 +506,16 @@ def bowl_plop() -> list[float]:
     return one_shot(mellow(out, 3500.0), 6.0)
 
 
+def whistle_toot() -> list[float]:
+    """The wooden whistle: a soft "to-toot", E5 then G5, round pure notes with a slow little wobble and no breath."""
+    out = silence(0.5)
+    for at, f, dur, gain in ((0.0, 659.25, 0.1, 0.8), (0.13, 783.99, 0.3, 1.0)):
+        wobble = lambda t, f=f: f * (1.0 + 0.006 * math.sin(2 * math.pi * 11.0 * t))
+        env = lambda t, dur=dur: soft_onset(t, 0.016) * min(1.0, max(0.0, (dur - t) / 0.06))
+        overlay(out, tone(wobble, dur, env, (1.0, 0.16, 0.04)), at, gain)
+    return one_shot(mellow(out[:int(0.45 * RATE)], 4200.0), 4.0)
+
+
 def award_jingle() -> list[float]:
     """The award letter's jingle: a quick kalimba run on the After You motif (sol do mi) up to a
     held high do, a soft high mi over it, then a small rising sparkle. Pure notes, no top overtone."""
@@ -547,6 +557,7 @@ CUES = {
     "fuel-puff": fuel_puff,
     "award-jingle": award_jingle,
     "bowl-plop": bowl_plop,
+    "whistle-toot": whistle_toot,
     **surface_cues(),
 }
 APPROVED = {
@@ -575,6 +586,7 @@ APPROVED = {
     "fuel-glug": "ddecd8fd383d240b439db9b710fb7e138349cc5909acb0cc144ad385c16c8aca",
     "fuel-puff": "123b42f27a9ded542dc8a269cc63738f827cc2209ad6c42899f551ee7861dcd9",
     "bowl-plop": "0eba14724e8b400d04474325bffcbda09f1f600d42a8386544dd37f2b9ed1cca",
+    "whistle-toot": "c74a0563b0ca95f8792856ddc039d2aec5bbe3da421099e82c9ad97aa8e11081",
     "award-jingle": "0192f577a5e434f8784e4dfc0e5090ff682d8a98e411d0dc18b9da436bdbf5dd",
     "step-wood-1": "c2fb00b9f8d222dddaa6722535deacdd634e04e1c9d56099b7def065783fb62d",
     "step-wood-2": "225d6098b08aed89300e672f62d8ded108b86630e9e0685ce79094e347907da1",
