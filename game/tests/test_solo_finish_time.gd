@@ -104,7 +104,7 @@ func _lines() -> void:
 	_check(ticks == stage_ticks + int(Runs.stage_time(whole).get("ticks", 0)), "The chapter's time is its kept stages', counted as a room's is")
 	_check(_words(FinishTimeLine.solo(Kept.new(whole), Registry.RELAY, false, true)) == [Runs.time_text(ticks)], "A run with catch assistance shows its time alone")
 	_check(not FileAccess.file_exists(folder.path_join("bests.json")), "and sets no best")
-	var plain := _unassisted(whole)
+	var plain: Dictionary = _unassisted(whole)
 	_check(_words(FinishTimeLine.solo(Kept.new(plain), Registry.RELAY, false, true)) == [Runs.time_text(ticks)], "A first finish shows the time alone")
 	# A turn played again is another run: only the take that was kept counts.
 	var faster := _replayed(plain, "faster", -90)
@@ -159,7 +159,7 @@ func _cards() -> void:
 		await _fits(app, "chapter, best %d" % (ticks + offset))
 	app.queue_free()
 	await _settle()
-	await Reaper.drain()
+	while Reaper.pending_count() > 0: await process_frame
 	PollenWallet.use_shared(null)
 	PollenSurfaces.set_shared_for_tests(null)
 
@@ -226,7 +226,7 @@ func _stays_here() -> void:
 	host.queue_free()
 	api.queue_free()
 	await _settle()
-	await Reaper.drain()
+	while Reaper.pending_count() > 0: await process_frame
 
 func _fixture(name: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-" + name + ".json"))
