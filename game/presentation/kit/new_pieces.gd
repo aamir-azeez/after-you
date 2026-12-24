@@ -229,7 +229,13 @@ func build(lantern_spots: Dictionary) -> void:
 					wheel_ids.append(str(control.id))
 			var shores: Array[Vector2] = []
 			for stop: Dictionary in stops: shores.append(_shore(stop))
-			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain, wheels, shores)
+			var raft_style: String = _world._piece_style("raft", str(platform.id))
+			# A set's car on wheels has no line. With no water to stand posts in, a raft's line runs to the cranks that work it,
+			# which shows their link.
+			var drive: Dictionary = {} if _world.has_method("ride_water_under") or Sets.row(raft_style).has("lift") else _drive(platform)
+			for id: String in drive.get("ids", []):
+				for stop: String in entry.stops: _shown.append([id, stop])
+			entry.piece = Raft.build(raft_style, centres, rect.size, _world.terrain, wheels, shores, drive.get("cranks", []))
 			if platform.has("pace_cm"): entry.piece.rate = float(platform.pace_cm) / 100.0
 			# A set's car on wheels: the signal that sends it shows its link, and a letter where it stops would lie on thin air.
 			if Sets.row(entry.piece.style).has("lift"):

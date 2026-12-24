@@ -13,6 +13,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   a space set's kind (content/space/sets.gd): a "lift" one is that model on wheels of its own, with no rope or mast;
 ##       a "raft" one covers the roped raft.
 ##
+## A raft that flies (no water) has its line run to the drum of a "crank" pad that works it from beyond an end, in
+## that end's post's place; that line is re-laid through the mast's ring as the raft travels.
+##
 ## The raft (`root`) stands at the stop the snapshot opens and eases there
 ## from where it is at RATE, the live pip riding it (the simulation moves the
 ## pip at once; the spirit follows). Every stop has the same size, so one raft
@@ -60,15 +63,20 @@ var _level := NAN
 var _waterline: RefCounted
 var _hull := Vector2.ZERO
 var _time := 0.0
+## A line that ends on a crank's drum: its holder, its two ends (parent space) and the mast's ring from `root`.
+var _line: Node3D
+var _ends: Array[Vector3] = []
+var _ring := Vector3.ZERO
 
 ## A raft in `style` over `stops` (each the stop's centre at its walking
 ## height, parent space) of `size` (x, z metres) under `parent`, at stop 0.
 ## `wheels`: the floor spots (parent space) of rope wheels (kit/pieces/selector.gd): a rope end that falls
 ## within WHEEL_NEAR of one winds onto that wheel's drum, which takes the place of the mooring post.
-## `shores`: for each stop, the way (x, z) from it to the floors it lies beside.
-static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = []) -> RefCounted:
+## `shores`: for each stop, the way (x, z) from it to the floors it lies beside. `cranks`: "crank" pads
+## (kit/pieces/pad.gd) that work it.
+static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = [], cranks: Array = []) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/raft.gd").new()
-	piece._make(raft_style if raft_style in STYLES or Sets.fits("raft", raft_style) else "logs", stops, size, parent, wheels, shores)
+	piece._make(raft_style if raft_style in STYLES or Sets.fits("raft", raft_style) else "logs", stops, size, parent, wheels, shores, cranks)
 	return piece
 
 ## Shows the raft at stop `index`: eased there, or at once.
@@ -78,13 +86,27 @@ func set_value(index: int, immediate: bool = false) -> void:
 	_target = _stops[index]
 	if immediate:
 		root.position = _target
-		_foam()
+		_moved()
 
 ## Tells the raft where its water stands (m, the parent's space), now and whenever it moves (the water kit's ride): the
 ## raft's hull foams where it meets the surface, whatever stop it rests at.
 func set_level(level: float) -> void:
 	_level = level
 	_foam()
+
+## The raft has moved: its foam and its threaded line go with it.
+func _moved() -> void:
+	_foam()
+	_thread()
+
+## Lays each half of a crank's line from its end to the mast's ring.
+func _thread() -> void:
+	if _line == null: return
+	for index in 2:
+		var along: Vector3 = root.position + _ring - _ends[index]
+		var bar := _line.get_child(index) as Node3D
+		bar.position = _ends[index] + along * 0.5
+		bar.basis = Basis.looking_at(along, Vector3.UP) * Basis.from_scale(Vector3(1, 1, along.length()))
 
 ## Keeps the hull's ring on the surface under the raft (it travels, and a stop may stand at another height).
 func _foam() -> void:
@@ -101,7 +123,7 @@ func advance(delta: float) -> void:
 	if _waterline != null: _waterline.set_clock(NAN if reduced_motion else _time)
 	if _arriving():
 		root.position = _target + _heading * _arrival_step(delta)
-		_foam()
+		_moved()
 		return
 	var was := root.position
 	root.position = root.position.move_toward(_target, maxf(delta, 0.0) * rate)
@@ -109,12 +131,12 @@ func advance(delta: float) -> void:
 		root.position = _target
 		_heading = (_target - was).normalized()
 		_arrive(OVER)
-	_foam()
+	_moved()
 
 func moving_parts() -> Array[Node3D]:
-	return [root]
+	return [root] if _line == null else [root, _line]
 
-func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = []) -> void:
+func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = [], cranks: Array = []) -> void:
 	style = raft_style
 	_stops = stops
 	_target = stops[0]
@@ -162,9 +184,16 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	# A mooring post beyond each end, its rope wound on and leaving toward the other
 	# post, the line's rope running between the two tails at the ring's height.
 	var ends: Array[Vector3] = []
+	var cranked := false
 	for index in 2:
 		var toward := dir if index == 0 else -dir
 		var foot: Vector3 = (first - dir * (behind + BEYOND) if index == 0 else last + dir * (ahead + BEYOND)) - Vector3(0, MooringPost.TIE.y, 0)
+		var crank: RefCounted = _crank_beyond(cranks, (first - dir * behind) if index == 0 else (last + dir * ahead), -toward)
+		if crank != null:
+			crank.face(last if index == 0 else first)
+			ends.append(crank.rope_point())
+			cranked = true
+			continue
 		var near := _wheel_near(wheels, foot)
 		if near >= 0:
 			var wheel := wheels[near]
@@ -174,9 +203,24 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 			continue
 		MooringPost.build(parent, foot, toward, Parts.TIMBER, Parts.TIMBER_DARK, ROPE)
 		ends.append(MooringPost.tie_point(foot, toward))
+	if cranked:
+		_line = Node3D.new()
+		_line.name = "RaftLine"
+		parent.add_child(_line)
+		_ends = ends
+		_ring = corner + Vector3(0, 0.6, 0)
+		for index in 2: Parts.box(Vector3(ROPE_THICK, ROPE_THICK, 1.0), ROPE, Vector3.ZERO, _line)
+		_thread()
+		return
 	var span: Vector3 = ends[1] - ends[0]
 	var rope := Parts.box(Vector3(ROPE_THICK, ROPE_THICK, span.length()), ROPE, (ends[0] + ends[1]) * 0.5, parent)
 	if span.length() > 0.01: rope.basis = Basis.looking_at(span.normalized(), Vector3.UP if absf(span.normalized().y) < 0.99 else Vector3.RIGHT)
+
+## The first of `cranks` that stands past the raft's end `edge`, going `outward` along the line, else null.
+static func _crank_beyond(cranks: Array, edge: Vector3, outward: Vector3) -> RefCounted:
+	for crank: RefCounted in cranks:
+		if Vector2(crank.at.x - edge.x, crank.at.z - edge.z).dot(Vector2(outward.x, outward.z)) > 0.0: return crank
+	return null
 
 ## The index of the first of `wheels` within WHEEL_NEAR (flat) of `foot`, else -1.
 static func _wheel_near(wheels: Array[Vector3], foot: Vector3) -> int:
