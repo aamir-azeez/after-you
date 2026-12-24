@@ -10,6 +10,7 @@ const WrongTypes = preload("res://tests/wrong_types.gd")
 const Toast = preload("res://presentation/toast.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
+const RedoPrompts = preload("res://services/redo_prompts.gd")
 const OWNER := "AAAAAAAAAAAAAAAAAAAAAA"
 const ROOM := "BBBBBBBBBBBBBBBBBBBBBB"
 const EPOCH := "CCCCCCCCCCCCCCCCCCCCCC"
@@ -182,6 +183,7 @@ func _fixture() -> Dictionary:
 	root.add_child(native); root.add_child(api)
 	var service := Notifications.new()
 	service.categories_path = _categories_path()
+	service.friends_path = service.categories_path + ".friends"
 	service.configure(api, native, state.who, state.read_binding, state.write_binding, state.preference, state.save_preference)
 	service.configure_hosting(state.read_hosting,state.save_hosting)
 	root.add_child(service)
@@ -229,6 +231,8 @@ func _run() -> void:
 	await _test_left_notice()
 	_test_social_shapes()
 	await _test_social_notice()
+	await _test_friend_alerts_opt_in()
+	await _test_new_player_is_asked()
 	for name: String in DirAccess.get_files_at(categories_dir): DirAccess.remove_absolute(categories_dir.path_join(name))
 	DirAccess.remove_absolute(categories_dir)
 	print("TURN NOTIFICATIONS: %d checks, %d failures" % [checks, failures])
@@ -873,6 +877,9 @@ func _test_social_notice() -> void:
 	var f := _fixture()
 	f.state.stored = _bind_value(); f.native.bound = EPOCH
 	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(not f.service.accepts(_social_route("friend_request")), "Turn alerts alone accept no friend alert")
+	f.service.set_friends_enabled(true)
+	await f.service.service(Time.get_ticks_msec(), true, true)
 	var screen := MatchMain.new()
 	screen.api = f.api; screen.turn_notifications = f.service
 	screen.identity_read_state = screen.IdentityReadState.LOADED
@@ -907,6 +914,58 @@ func _test_social_notice() -> void:
 	screen.free()
 	if FileAccess.file_exists("user://notification-social-test.json"): DirAccess.remove_absolute("user://notification-social-test.json")
 	_drop(f)
+
+## Friend alerts start off and go to the server only as their own header, on a registration sent again when they change.
+func _test_friend_alerts_opt_in() -> void:
+	var f := _fixture()
+	f.state.stored = _bind_value(); f.native.bound = EPOCH
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(not f.service.friends_wanted() and _registrations(f) == 1 and f.api.headers.filter(func(item: Dictionary) -> bool: return Notifications.FRIEND_ALERTS_HEADER in item.extra).is_empty(), "Turn alerts register without asking for friend alerts")
+	_check(f.service.set_friends_enabled(true), "Friend alerts can be switched on")
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(_registrations(f) == 2 and Notifications.FRIEND_ALERTS_HEADER in f.api.headers[-1].extra, "Switching them on registers again with their header")
+	var reopened := Notifications.new()
+	reopened.friends_path = f.service.friends_path
+	_check(reopened.friends_wanted(), "The yes survives a restart")
+	reopened.free()
+	f.service.set_friends_enabled(false)
+	var sent: int = f.api.headers.size()
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(_registrations(f) == 3 and f.api.headers.size() - sent == (1 if PlatformSupport.is_ios() else 0), "Switching them off registers again without the header")
+	_drop(f)
+
+func _registrations(f: Dictionary) -> int:
+	return f.api.calls.filter(func(item: Dictionary) -> bool: return item.path == Notifications.REGISTRATION_PATH and item.method == HTTPClient.METHOD_POST).size()
+
+## A new player on Android 12 or older has the phone permission already. Nothing registers until Yes on the card, and Not now is kept.
+func _test_new_player_is_asked() -> void:
+	var path := "user://notification-new-player.json"
+	var prompts_path := "user://notification-new-player-prompts.json"
+	var fresh := Storage.new(path)
+	fresh.load_data(); fresh.settle_settings()
+	var f := _fixture()
+	f.state.desired = fresh.data.settings.turn_notifications
+	f.native.granted = true; f.native.opted = false
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(fresh.fresh and _registrations(f) == 0 and f.native.count("request_permission") == 0, "A new save with the permission already granted registers nothing")
+	var before: RefCounted = RedoPrompts.shared()
+	RedoPrompts.use_shared(RedoPrompts.new(prompts_path))
+	var screen := MatchMain.new()
+	screen.api = f.api; screen.turn_notifications = f.service
+	var page := Control.new(); root.add_child(page)
+	screen.notification_flow.offer_push(page)
+	var card := page.get_node_or_null("PushPrompt")
+	_check(card != null, "The new player is asked")
+	if card != null:
+		card.close(false)
+		await process_frame
+		screen.notification_flow.offer_push(page)
+		await f.service.service(Time.get_ticks_msec(), true, true)
+		_check(page.get_node_or_null("PushPrompt") == null and not f.state.desired and not f.service.friends_wanted() and _registrations(f) == 0, "Not now is kept: no second card and no registration")
+	RedoPrompts.use_shared(before)
+	page.free(); screen.free(); _drop(f)
+	for file: String in [path, prompts_path]:
+		if FileAccess.file_exists(file): DirAccess.remove_absolute(file)
 
 func _left_route(epoch: String = EPOCH, room: String = ROOM) -> Dictionary:
 	return {"schema_version": "1", "event_id": "left_" + room, "kind": "match_partner_left", "room_id": room, "binding_epoch": epoch}

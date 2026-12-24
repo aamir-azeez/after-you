@@ -137,6 +137,12 @@ export async function makeSocialHint(kind: SocialKind, key: string): Promise<Soc
 export const isSocialKind = (kind: PushHint["kind"]): kind is SocialKind => SOCIAL_KINDS.some(item => item === kind);
 /** Thousands always grouped with a comma, whatever the phone's language: the same rule as the apps (4,500). */
 export function pollenAmount(amount: string): string { return amount.replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+/**
+ * "1" on a registration POST when the app's player opted into friend and duel alerts (SocialHint). Its own header, so an app
+ * that never asked (0.9.0 and older) gets turns only, and an older server ignores it.
+ */
+export const FRIEND_ALERTS_HEADER = "X-AfterYou-Friend-Alerts";
+export const friendAlertsOptedIn = (request: Request): boolean => request.headers.get(FRIEND_ALERTS_HEADER) === "1";
 /** Sent only by the iOS app, on a registration POST. Absent means Android, whose row is unchanged. */
 export const PLATFORM_HEADER = "X-AfterYou-Platform";
 /** The iOS app's enabled push categories. iOS shows an alert without running app code, so the server filters. */

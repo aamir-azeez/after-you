@@ -119,6 +119,13 @@ func note_view(server: String, owner: String, value: Variant) -> bool:
 		return false
 	var owned := _checked_levels((part as Dictionary).get("levels"), int(told.max_level))
 	var moved: bool = not bool(scope.on) or scope.rules != told
+	# The server's wardrobe part says which pack it shows others. It replaces what this phone remembers telling it: none
+	# said (an older server) is forgotten, so the worn one is told again, and a reinstall learns of a pack to take back.
+	if value.get("wardrobe") is Dictionary:
+		var shown: Variant = _checked_back((value.wardrobe as Dictionary).get("back"))
+		if scope.get("back_told") != shown:
+			_keep_back_told(scope, shown)
+			moved = true
 	scope.on = true
 	scope.rules = told
 	for id: String in owned:
@@ -204,8 +211,16 @@ func back_told(server: String, owner: String) -> Variant:
 func note_back_told(server: String, owner: String, back: String) -> void:
 	var scope := _scope(server, owner)
 	if scope.is_empty() or scope.get("back_told") == back: return
-	scope["back_told"] = back
+	_keep_back_told(scope, back)
 	_save()
+
+## "<ability>:<level>" or "" as a String, anything else null.
+static func _checked_back(value: Variant) -> Variant:
+	return value if value is String and (value.is_empty() or Outfit.back_ability(value) != "") else null
+
+static func _keep_back_told(scope: Dictionary, back: Variant) -> void:
+	if back == null: scope.erase("back_told")
+	else: scope["back_told"] = back
 
 ## The id worn by this player ("" for none).
 func worn(server: String, owner: String) -> String:
@@ -340,8 +355,7 @@ func _load() -> void:
 			for id: Variant in counted:
 				if valid_id(id) and Typed.whole_number(counted[id]) and float(counted[id]) >= 0.0 and float(counted[id]) <= float(MAX_XP): scope.xp[id] = int(counted[id])
 		if valid_id(value.get("worn")): scope.worn = value.worn
-		var told_back: Variant = value.get("back_told")
-		if told_back is String and (told_back.is_empty() or Outfit.back_ability(told_back) != ""): scope["back_told"] = told_back
+		_keep_back_told(scope, _checked_back(value.get("back_told")))
 		# A file from before level-up moments has no `seen`: what it owns is not news.
 		scope.seen = (scope.levels as Dictionary).duplicate() if not value.get("seen") is Dictionary else _checked_levels(value.get("seen"), top)
 		_scopes[key] = scope

@@ -11,7 +11,7 @@ import { MAX_REGISTRATIONS, pushCategoryAllowed, type FcmSender, type Notificati
 /** The Player's memory of pushes already finished per event and phone, so a repeat sends only to phones that failed. */
 export type FinishedPushes = { finished: (key: string) => boolean; finish: (key: string, sent: SendResult) => void };
 /** A registration row's data (notification-storage.ts validRegistrationKeys has the exact shape). */
-export type PushRegistration = { token: string; device_hash: string; updated_at: number; friend_events?: number; platform?: string; categories?: string };
+export type PushRegistration = { token: string; device_hash: string; updated_at: number; friend_events?: number; friend_alerts?: number; platform?: string; categories?: string };
 /** One stored row, kept byte for byte so a send can tell whether it changed, and its parsed data. */
 export type PushPhone = { binding_epoch: string; data: string; registration: PushRegistration };
 

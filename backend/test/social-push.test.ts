@@ -1,10 +1,12 @@
 import { env } from "cloudflare:workers";
-import { reset } from "cloudflare:test";
+import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { CHAPTERS } from "../src/v2/chapters";
 import { SOCIAL_KINDS, forgetFcmAccess, makeSocialHint, validSocialHint, type SocialKind } from "../src/notifications";
 import { announceDuelNews } from "../src/duels/news";
+import { SOCIAL_PUSH_DAILY } from "../src/social-push";
+import { meterRows } from "./meter";
 import { becameResult, type Duel, type Milestone } from "../src/duels/model";
 import { POLLEN_CLIENT, configJson as baseConfigJson, openCostly } from "./config";
 
@@ -48,8 +50,10 @@ async function ok<T = Record<string, unknown>>(response: Promise<Response>): Pro
   return JSON.parse(text) as T;
 }
 async function create(): Promise<Account> { const answer = await call("/v1/identity", "POST", undefined, {}); expect(answer.status).toBe(201); return answer.json<Account>(); }
-const register = async (account: Account, binding: string, token: string, extra: Record<string, string> = {}) =>
-  expect((await call("/v1/notifications/registration", "POST", account, { schema_version: 1, token, binding_epoch: binding }, extra)).status).toBe(200);
+// The new app with friend alerts on; `OLD` is what 0.9.0, or a new app with the switch off, sends.
+const OLD: Record<string, string> = {}, OPTED = { "X-AfterYou-Friend-Alerts": "1" };
+const register = async (account: Account, binding: string, token: string, extra: Record<string, string> = {}, alerts: Record<string, string> = OPTED) =>
+  expect((await call("/v1/notifications/registration", "POST", account, { schema_version: 1, token, binding_epoch: binding }, { ...extra, ...alerts })).status).toBe(200);
 const iosHeaders = (categories: string) => ({ "X-AfterYou-Platform": "ios", "X-AfterYou-Push-Categories": categories });
 const request = (from: Account, to: Account) => ok<{ request_id: string }>(call("/v1/friends/request", "POST", from, { schema_version: 1, friend_code: to.player_id }));
 const accept = (who: Account, from: Account, request_id: string) => ok(call("/v1/friends/accept", "POST", who, { schema_version: 1, player_id: from.player_id, request_id }));
@@ -117,6 +121,47 @@ describe("friend request and acceptance", () => {
     expect(tokens("friend_request")).toEqual(["synthetic-iphone-turns-0001"]);
     const alert = (of("friend_request")[0]!.apns as { payload: { aps: { alert: unknown } }; headers: Record<string, string> });
     expect(alert.payload.aps.alert).toEqual({ title: "You have a new friend request.", body: "" });
+  });
+
+  it("sends an old registration none of them, on either platform", async () => {
+    const [a, b, c, d] = await Promise.all([create(), create(), create(), create()]);
+    await register(b, "b".repeat(22), "synthetic-android-token-b", {}, OLD);
+    await register(c, "c".repeat(22), "synthetic-iphone-turns-0001", iosHeaders("turns"), OLD);
+    await register(d, "d".repeat(22), "synthetic-android-token-d");
+    const [first, second] = [await request(a, b), await request(a, c)];
+    await accept(b, a, first.request_id); await accept(c, a, second.request_id);
+    await announceDuelNews(env as unknown as Env, [{ duel_id: "d".repeat(32), at: 1, recipients: [b.player_id, c.player_id], result: true }]);
+    expect(pushes).toEqual([]);
+    // Turning them off again takes the opt in back.
+    await register(d, "d".repeat(22), "synthetic-android-token-d", {}, OLD);
+    await request(a, d);
+    expect(pushes).toEqual([]);
+  });
+
+  it("keeps the gap and the daily limit after the object is evicted, at one row per push and none for a skipped one", async () => {
+    const [target, ...askers] = await Promise.all(Array.from({ length: SOCIAL_PUSH_DAILY + 3 }, create));
+    await register(target!, "t".repeat(22), "synthetic-android-token-t");
+    const player = env.PLAYERS.getByName(target!.player_id);
+    const written = async (asker: Account) => (await meterRows({ player }, () => runInDurableObject(player, async instance =>
+      instance.deliverSocialNotification(target!.player_id, await makeSocialHint("friend_request", asker.player_id))), /social_push/)).rows.player!.written;
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+    await written(askers[0]!);
+    expect(pushes.length).toBe(1);
+    await evictDurableObject(player);
+    expect(await written(askers[1]!)).toBe(0);
+    expect(pushes.length).toBe(1);
+    for (let index = 1; index < SOCIAL_PUSH_DAILY; index++) {
+      vi.setSystemTime(Date.now() + 61_000);
+      expect(await written(askers[index]!)).toBe(1);
+    }
+    expect(pushes.length).toBe(SOCIAL_PUSH_DAILY);
+    await evictDurableObject(player);
+    vi.setSystemTime(Date.now() + 61_000);
+    expect(await written(askers[SOCIAL_PUSH_DAILY]!)).toBe(0);
+    expect(pushes.length).toBe(SOCIAL_PUSH_DAILY);
+    vi.setSystemTime(Date.now() + 86_400_000);
+    expect(await written(askers[SOCIAL_PUSH_DAILY + 1]!)).toBe(1);
+    expect(pushes.length).toBe(SOCIAL_PUSH_DAILY + 1);
   });
 
   it("sends nothing with notifications off or no phone registered", async () => {

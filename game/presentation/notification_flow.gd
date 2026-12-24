@@ -168,17 +168,25 @@ func offer_redo_alerts(parent: Control) -> void:
 		if not turn_notifications_on(): set_turn_notifications(true)
 		set_turn_requests(true), PlayerCopy.REDO_NOT_NOW, false, true)
 
+func friend_alerts_on() -> bool:
+	return is_instance_valid(host.turn_notifications) and host.turn_notifications.friends_wanted()
+
+## A sub-option of turn notifications: friend requests, team invites and duel results.
+func set_friend_alerts(value: bool) -> bool:
+	return is_instance_valid(host.turn_notifications) and host.turn_notifications.set_friends_enabled(value)
+
 ## Asked once, at a natural moment (after the first friend room turn, or the first friend added), never at launch:
 ## whether to hear about friends. The card comes first and the phone's own permission question only after Yes
-## (set_turn_notifications asks it). Skipped while notifications are already on and registered, or once answered
-## (any close counts as Not now). Settings keeps the switch.
+## (set_turn_notifications asks it). Skipped while friend alerts are already on, or once answered (any close counts
+## as Not now). A player who already gets turn alerts is asked too: friend alerts start off. Settings keeps the switch.
 func offer_push(parent: Control) -> void:
 	var prompts: RefCounted = RedoPrompts.shared()
-	if not is_instance_valid(parent) or not is_instance_valid(host.turn_notifications) or prompts.push_asked() or host.turn_notifications.registered(): return
+	if not is_instance_valid(parent) or not is_instance_valid(host.turn_notifications) or prompts.push_asked() or host.turn_notifications.friends_enabled(): return
 	prompts.note_push_asked()
 	var modal: Control = InGameModal.open(parent, "PushPrompt", PlayerCopy.PUSH_ASK_TITLE)
 	modal.add_actions(PlayerCopy.PUSH_ASK_YES, func() -> void:
 		if is_instance_valid(modal): modal.close(false)
+		set_friend_alerts(true)
 		set_turn_notifications(true), PlayerCopy.REDO_NOT_NOW, false, true)
 
 ## The service's own line about where notifications stand.

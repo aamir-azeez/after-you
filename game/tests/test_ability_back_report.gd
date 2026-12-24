@@ -121,3 +121,32 @@ func _report() -> void:
 	var count: int = fake.sent.size()
 	await t.client.report_back()
 	_check(fake.sent.size() == count and count > tries, "Nothing more is sent after it")
+	await _server_view()
+
+## The wallet read says which pack the server shows, and that replaces what the phone remembers.
+func _server_view() -> void:
+	var t := _setup()
+	var fake: Fake = t.fake
+	var view: Dictionary = AbilityStateSuite.part({"sleep": 2.0})
+	# A reinstall: the server still shows the old pack and this phone wears none.
+	view["wardrobe"] = {"back": "sleep:2"}
+	t.abilities.note_view(SERVER, ME, view)
+	fake.replies = [{"ok": true, "status": 200, "data": {}}]
+	await t.client.report_back()
+	await process_frame
+	_check(fake.sent.size() == 1 and fake.sent[0].body.back == "", "After a reinstall the server is told no pack is worn")
+	# A server that no longer says (rolled back): what was told is forgotten, and the worn pack is told again.
+	t.abilities.wear(SERVER, ME, "sleep")
+	t.abilities.note_back_told(SERVER, ME, "sleep:2")
+	view["wardrobe"] = {}
+	t.abilities.note_view(SERVER, ME, view)
+	_check(t.abilities.back_told(SERVER, ME) == null, "A view without the pack forgets what was told")
+	view["wardrobe"] = {"back": ""}
+	t.abilities.note_view(SERVER, ME, view)
+	fake.replies = [{"ok": true, "status": 200, "data": {}}]
+	await t.client.report_back()
+	await process_frame
+	_check(fake.sent.size() == 2 and fake.sent[1].body.back == "sleep:2", "A server that lost the pack is told it again")
+	view["wardrobe"] = {"back": 7.0}
+	t.abilities.note_view(SERVER, ME, view)
+	_check(t.abilities.back_told(SERVER, ME) == null, "A pack off the contract reads as none said")

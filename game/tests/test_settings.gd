@@ -487,7 +487,7 @@ func _summaries(app: Node) -> void:
 	await _settle()
 	_check(_summary(app,Flow.EVERYDAY)==PlayerCopy.SETTINGS_EVERYDAY_SUMMARY and _summary(app,Flow.ACCOUNT)==PlayerCopy.SETTINGS_ACCOUNT_SUMMARY,"Fixed summaries read as written")
 	_check(_summary(app,Flow.GRAPHICS)=="Balanced · 60 fps","Graphics shows its live values")
-	_check(_summary(app,Flow.FRIENDS)=="Notifications: On","Friends shows whether notifications are on (a new player starts with them on; the phone's permission is the gate)")
+	_check(_summary(app,Flow.FRIENDS)=="Notifications: Off","Friends shows whether notifications are on")
 	await _open(app,Flow.GRAPHICS)
 	var thirty := _control(app,"Option_30") as Button
 	await _click(app,thirty)
@@ -496,8 +496,6 @@ func _summaries(app: Node) -> void:
 	_check(_summary(app,Flow.GRAPHICS)=="Balanced · 60 fps","and changes back")
 
 func _redo_request_option(app: Node, path: String) -> void:
-	# A new player starts with notifications on; this check is about the redo option behind them being off.
-	app.notification_flow.set_turn_notifications(false)
 	app.settings_flow.show_settings(Flow.FRIENDS)
 	await _settle()
 	var toggle := _control(app,"turn_requests") as CheckButton

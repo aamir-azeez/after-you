@@ -108,6 +108,10 @@ describe("the profile read", () => {
     await inPlayer(b, storage => { storage.sql.exec("UPDATE pollen_wallet SET data=json_set(data,'$.balance',100000) WHERE id=1"); });
     expect((await call("/v1/pollen/spend", "POST", b, { schema_version: 1, idempotency_key: key(), kind: "ability", id: "sleep:1", expected_cost: 5000, xp: 0 }, ABILITIES)).status).toBe(200);
     expect((await report("sleep:1")).status).toBe(200);
+    // The wallet read tells the phone which pack is shown, so it notices one to report again.
+    const shown = async (vars: typeof ABILITIES | typeof ON) => (await (await call("/v1/pollen", "GET", b, undefined, vars)).json<{ wardrobe: { back?: string } }>()).wardrobe.back;
+    expect(await shown(ABILITIES)).toBe("sleep:1");
+    expect(await shown(ON)).toBeUndefined();
     const seen = await read(a, b.player_id, ABILITIES);
     expect(seen.outfit).toEqual({ h: (await digest(lookText({ hat: "daisy" }))).slice(0, 8), ids: { hat: "daisy", back: "sleep:1" } });
     expect((await read(a, b.player_id, ON)).outfit.ids).toEqual({ hat: "daisy" });

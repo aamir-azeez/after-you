@@ -130,7 +130,6 @@ func _test_save_generations() -> void:
 	var store := Storage.new(path)
 	store.load_data()
 	_check(store.fresh and store.data.settings.assistance and not store.read_only and Storage.NEW_PLAYER_SETTINGS.assistance == false,"Missing save starts with complete defaults and is marked fresh for the new player settings")
-	_check(Storage.NEW_PLAYER_SETTINGS.turn_notifications == true and Storage.defaults().settings.turn_notifications == false, "Push is on for a new player (the phone's own permission stays the gate) while the saved-file defaults stay as older apps check them")
 	var quiet: Dictionary = store.data.settings.duplicate(true)
 	quiet.photo_prompts=false
 	_check(store.update_values({"settings":quiet}),"A settings change persisted")

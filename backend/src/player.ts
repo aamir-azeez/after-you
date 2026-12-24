@@ -64,6 +64,7 @@ import type { SpendRequest } from "./pollen/spend";
 import { LIVE_FRIENDS_REFRESH_SECONDS, acceptLiveSocket, liveUnauthorized, closeLiveSockets, liveClosed, liveMessage, liveMessageReceived, liveSockets, sendLive, setLiveAutoResponse, validLiveHint, type LiveHint } from "./live";
 import { roomStub } from "./room-stub";
 import { SafetyPause } from "./safety-pause";
+import { dropSocialPushes, takeSocialPush } from "./social-push";
 import { carriedToken } from "./v2/block-memo";
 import { CLIENT_UPDATE_REQUIRED } from "./platform-gate";
 
@@ -86,8 +87,6 @@ const REGISTRATION_REFRESH_MS = 86_400_000;
 const listCap = (cap: unknown): number => typeof cap === "number" && Number.isSafeInteger(cap) ? Math.min(LARGE_FRIEND_CAP, Math.max(MAX_FRIENDS, cap)) : MAX_FRIENDS;
 /** Remembered finished pushes per Player instance; a few events times five phones. */
 const MAX_FINISHED_PUSHES = 64;
-/** Per kind of social push (deliverSocialNotification): at least this far apart, and at most this many a day. */
-const SOCIAL_PUSH_GAP_MS = 60_000, SOCIAL_PUSH_DAILY = 8;
 /** Keeps the newest 128 retained creation requests; the caller owns the write transaction. */
 function pruneCreationHistory(storage: DurableObjectStorage): void {
   storage.sql.exec("DELETE FROM creations WHERE rowid NOT IN (SELECT rowid FROM creations ORDER BY rowid DESC LIMIT 128)");
@@ -364,7 +363,9 @@ export class Player extends DurableObject<Env> {
     const wardrobe = wardrobeView(this.ctx.storage, mode === "shop", catalogFor(this.env, reach), fruits, faceSinglesOn(this.env, reach));
     // The Fruits part reads in one transaction: its first read may pay what the player's records already earned (achievements.ts).
     const fruitPart = fruits ? this.fruitsPart(now, withLevels) : undefined;
-    return { authorized: true, linked: true, pollen: mode === "shop" ? { ...read, wardrobe, name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now), ...(bundles ? { bundles: bundlesView(this.ctx.storage) } : {}),
+    // The pack other players see, so the phone notices one it has to report again (a reinstall, or a row an older server rewrote).
+    const worn = withAbilities ? { ...wardrobe, back: wornBack(this.ctx.storage) } : wardrobe;
+    return { authorized: true, linked: true, pollen: mode === "shop" ? { ...read, wardrobe: worn, name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now), ...(bundles ? { bundles: bundlesView(this.ctx.storage) } : {}),
       ...(fruitPart ? { fruits: fruitPart } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, undefined, this.levelsOn() ? { ...this.playerLevelView(), ...(this.gatesWaived(identity) ? { gates_waived: true as const } : {}) } : undefined) } : {}) } : { ...read, wardrobe } };
   }
   /** Pays back each retired item the player owns, once; a failure never stops the read it rides on (the next read tries again). */
@@ -1352,7 +1353,7 @@ export class Player extends DurableObject<Env> {
     if (!identity || identity.player_id !== owner || identity.state !== "active") return { friend: false, on: false };
     return { friend: this.social(identity).links.some(link => link.player_id === peer && link.accepted), on: identity.photos === true };
   }
-  registerNotifications(deviceHash: string, token: string, epoch: string, friendEvents = false, ios: IosRegistration | null = null): Outcome<{ registered: true; binding_epoch: string }> {
+  registerNotifications(deviceHash: string, token: string, epoch: string, friendEvents = false, ios: IosRegistration | null = null, friendAlerts = false): Outcome<{ registered: true; binding_epoch: string }> {
     if (!this.authorize(deviceHash)) return fail(401, "invalid_auth");
     if (!validNotificationToken(token) || !BINDING_PATTERN.test(epoch)) return fail(400, "invalid_notification_registration");
     if (!notificationsConfigured(this.env)) return fail(503, "notifications_unavailable");
@@ -1361,12 +1362,12 @@ export class Player extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM notification_registrations WHERE json_extract(data,'$.device_hash')!=? OR json_extract(data,'$.updated_at')<? OR (json_extract(data,'$.token')=? AND binding_epoch!=?)", deviceHash, now - REGISTRATION_TTL_MS, token, epoch);
       const old = this.ctx.storage.sql.exec<{ data: string }>("SELECT data FROM notification_registrations WHERE binding_epoch=?", epoch).toArray();
       if (!old.length && this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM notification_registrations").one().n >= MAX_REGISTRATIONS) return fail(409, "notification_registration_limit");
-      const fields = { token, device_hash: deviceHash, ...(friendEvents ? { friend_events: 2 } : {}), ...(ios ? { platform: ios.platform, categories: ios.categories } : {}) };
+      const fields = { token, device_hash: deviceHash, ...(friendEvents ? { friend_events: 2 } : {}), ...(friendAlerts ? { friend_alerts: 1 } : {}), ...(ios ? { platform: ios.platform, categories: ios.categories } : {}) };
       // The phone registers on every cold start: the same registration writes again only to refresh its age once a day.
       const held = old.length ? JSON.parse(old[0].data) as Record<string, unknown> : null;
       const same = held !== null && typeof held.updated_at === "number" && now - held.updated_at < REGISTRATION_REFRESH_MS &&
         Object.keys(held).length === Object.keys(fields).length + 1 && Object.entries(fields).every(([key, value]) => JSON.stringify(held[key]) === JSON.stringify(value));
-      if (!same) this.ctx.storage.sql.exec("INSERT OR REPLACE INTO notification_registrations VALUES (?,?)", epoch, JSON.stringify({ token, device_hash: deviceHash, updated_at: now, ...(friendEvents ? { friend_events: 2 } : {}), ...(ios ? { platform: ios.platform, categories: ios.categories } : {}) }));
+      if (!same) this.ctx.storage.sql.exec("INSERT OR REPLACE INTO notification_registrations VALUES (?,?)", epoch, JSON.stringify({ ...fields, updated_at: now }));
       pruneNotificationCategories(this.ctx.storage);
       return ok({ registered: true, binding_epoch: epoch });
     });
@@ -1458,24 +1459,21 @@ export class Player extends DurableObject<Env> {
     if (!phones?.length) return;
     await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: hint.kind === "duel_partner_gave_up" ? "gaveup" : "left", hint, authorized: hash => this.authorize(hash) });
   }
-  /** The last social pushes sent here per kind (memory only; a lost entry only lets one more through). */
-  private readonly socialPushed = new Map<string, number[]>();
   /**
    * Binding only (friends-routes.ts, duels/routes.ts, duels/news.ts, once per event): a friend request, its acceptance, a duel
    * team invite or a duel result pushed to this player's own phones of the current device, as deliverMatchNotification sends a found
-   * match: the main notification setting, best effort, one try per phone, never retried. A repeat of the same event is
-   * dropped by the finished-push memory; a burst of one kind is held to SOCIAL_PUSH_GAP_MS apart and SOCIAL_PUSH_DAILY a day, so
-   * a flood of requests never floods a phone. Whoever blocked the sender never gets here: every caller checks blocks first.
+   * match: best effort, one try per phone, never retried. Only a registration that opted into these (`friend_alerts`, sent by an
+   * app whose player said yes to them) gets one: an older app, and any registration without it, keeps to turns. A repeat of the
+   * same event is dropped by the finished-push memory; a burst of one kind is held by takeSocialPush (social-push.ts), so a flood
+   * of requests never floods a phone. Whoever blocked the sender never gets here: every caller checks blocks first.
    */
   async deliverSocialNotification(owner: string, hint: SocialHint): Promise<void> {
     if (!validSocialHint(hint) || !notificationsConfigured(this.env)) return;
     const identity = this.identity(); if (!identity || identity.state !== "active" || identity.player_id !== owner) return;
     const now = Date.now();
-    const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
-    if (!phones?.length) return;
-    const recent = (this.socialPushed.get(hint.kind) ?? []).filter(at => now - at < 86_400_000);
-    if (recent.length >= SOCIAL_PUSH_DAILY || (recent.length && now - recent[recent.length - 1]! < SOCIAL_PUSH_GAP_MS) || phones.every(phone => this.pushMemory.finished(`social:${hint.event_id}:${phone.binding_epoch}:${phone.registration.token}`))) return;
-    this.socialPushed.set(hint.kind, [...recent, now]);
+    const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.friend_alerts === 1 && data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
+    if (!phones?.length || phones.every(phone => this.pushMemory.finished(`social:${hint.event_id}:${phone.binding_epoch}:${phone.registration.token}`))) return;
+    if (!takeSocialPush(this.ctx.storage, hint.kind, now)) return;
     await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: "social", hint, authorized: hash => this.authorize(hash) });
   }
   recover(recoveryHash: string, nextDeviceHash: string, nextRecoveryHash: string, requestHash: string): Outcome<{ player_id: string; recovered: true }> {
@@ -1769,6 +1767,7 @@ export class Player extends DurableObject<Env> {
       dropGrant(this.ctx.storage);
       dropBundles(this.ctx.storage);
       this.safetyPause.drop();
+      dropSocialPushes(this.ctx.storage);
       // The one alarm's marker may name a grant wake a month away; nothing is left to wake for.
       this.ctx.storage.sql.exec("DELETE FROM presence_alarm");
     });
