@@ -212,8 +212,9 @@ func _world() -> Dictionary:
 	root.add_child(world)
 	world.load_level(level)
 	var stage: Dictionary = level.stages[0]
-	world.dressing = world.dressing.merged({"talkers": {STAND_IN: {"*": {"at": [150, 100], "yaw": 30}}}}, true)
 	world.show_stage(stage)
+	world.dressing = world.dressing.merged({"talkers": {STAND_IN: {"*": {"at": [150, 100], "yaw": 30}}}}, true)
+	world._stand_talkers()
 	var checkpoint := Catalog.initial_checkpoint(level)
 	world.present_history(checkpoint)
 	var sim := Simulation.new()
@@ -351,7 +352,10 @@ func _in_play() -> void:
 		_check(pip.hurrah_pose().is_equal_approx(other.hurrah_pose()) and pip.expression_target() == &"yay", "On its own clock it stands as on a scene's")
 		for frame: int in range(roundi(1.0 / step)): pip.advance_motion(Vector3.ZERO, step, false)
 		_check(not pip.hurrahing() and pip.expression_target() != &"yay", "It is over by itself")
-		var thing := Node3D.new()
+		var thing := MeshInstance3D.new()
+		thing.mesh = SphereMesh.new()
+		thing.mesh.radius = 0.13
+		thing.mesh.height = 0.26
 		pip.play_hurrah(false, thing)
 		for frame: int in range(roundi(0.5 / step)): pip.advance_motion(Vector3.ZERO, step, false)
 		_check(thing.get_parent() == pip and thing.position.y > 1.0, "A catch goes up over its head")

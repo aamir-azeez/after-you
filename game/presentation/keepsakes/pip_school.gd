@@ -8,7 +8,7 @@ const SchoolSet = preload("res://presentation/kit/school_set.gd")
 const STAND := {"stone": P.STONE, "wood": P.WOOD, "light": P.WOOD_LIGHT, "roof": P.ROOF}
 ## The bell's hanging point under the stand's arm and its size against the schoolhouse's.
 const HANG := Vector3(0.3, 1.13, 0.0)
-const BELL_SIZE := 0.62
+const BELL_SIZE := 0.48
 ## The rope's own top beside the bell and how far one pull draws it down (m).
 const ROPE_TOP := Vector3(0.52, 1.13, 0.0)
 const ROPE_SIZE := 0.36
