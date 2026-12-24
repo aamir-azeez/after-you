@@ -15,12 +15,12 @@ const DAVIT := [[0, 0, 7, 190]]
 const STAND := [[-56, 0, 10, 142], [56, 0, 10, 142]]
 const KINDS := {
 	# The works: a bag to stand on, the post that holds its wheel, and each works' ropes, from the hall's front edge at its middle.
-	"06_bag": {"half": Vector3(0.75, 0.75, 1.4), "parts": ["sandbag"], "lift": [1.5, 1.5], "hung": [1.42, 1.75]},
-	"06_davit": {"half": Vector3(0.12, 0.12, 1.97), "parts": ["davit"], "solid": DAVIT},
-	"06_davit_left": {"half": Vector3(0.12, 0.12, 1.97), "parts": [{"part": "davit", "flip": true}], "solid": DAVIT},
-	"06_ropes_a": {"half": Vector3(3.6, 2.9, 1.9), "parts": ["rig_a"], "airy": true},
-	"06_ropes_b": {"half": Vector3(3.6, 5.2, 1.9), "parts": ["rig_b"], "airy": true},
-	"06_ropes_c": {"half": Vector3(3.6, 5.2, 1.9), "parts": ["rig_c"], "airy": true},
+	"06_bag": {"half": Vector3(0.75, 0.75, 2.6), "parts": ["sandbag"], "lift": [1.5, 1.5], "hung": [1.42, 1.75]},
+	"06_davit": {"half": Vector3(0.9, 1.02, 1.97), "parts": ["davit"], "solid": DAVIT},
+	"06_davit_left": {"half": Vector3(0.9, 1.02, 1.97), "parts": [{"part": "davit", "flip": true}], "solid": DAVIT},
+	"06_ropes_a": {"half": Vector3(3.6, 2.9, 4.2), "parts": ["rig_a"], "airy": true},
+	"06_ropes_b": {"half": Vector3(3.6, 5.2, 6.9), "parts": ["rig_b"], "airy": true},
+	"06_ropes_c": {"half": Vector3(3.6, 5.2, 6.9), "parts": ["rig_c"], "airy": true},
 	# To climb.
 	"06_trunk": {"half": Vector3(0.46, 0.56, 0.9), "parts": ["trunk"], "solid": [[0, 0, 48, 90]]},
 	"06_trunk_tall": {"half": Vector3(0.46, 0.5, 1.8), "parts": ["trunk_tall"], "solid": [[0, 0, 48, 180]]},
@@ -34,14 +34,15 @@ const KINDS := {
 	# The house.
 	"06_curtain": {"half": Vector3(18.0, 0.3, 6.4), "parts": ["curtain", "curtain_leak"]},
 	"06_curtain_end": {"half": Vector3(18.0, 0.3, 6.4), "parts": ["curtain_end", "curtain_end_leak"]},
-	"06_stalls": {"half": Vector3(5.3, 1.6, 5.0), "parts": [{"part": "stalls_front", "how": {"move": "bob", "reach": 0.05, "angle": 0.012, "rate": 5.0}}, {"part": "stalls_back", "at": [0, 0.75, -1.3], "how": {"move": "bob", "reach": 0.05, "angle": 0.012, "rate": 5.6, "phase": 0.7}}, {"part": "stalls_wall", "at": [0, 0, -2.4]}]},
+	"06_stalls": {"half": Vector3(4.6, 0.45, 1.35), "parts": [{"part": "stalls_front", "how": {"move": "bob", "reach": 0.05, "angle": 0.012, "rate": 5.0}}]},
+	"06_stalls_back": {"half": Vector3(5.3, 2.46, 6.05), "parts": [{"part": "stalls_back", "at": [0, 0.75, -1.3], "how": {"move": "bob", "reach": 0.05, "angle": 0.012, "rate": 5.6, "phase": 0.7}}, {"part": "stalls_wall", "at": [0, 0, -2.4]}]},
 	"06_wing": {"half": Vector3(0.85, 0.1, 3.5), "parts": ["wing"]},
 	"06_rail": {"half": Vector3(0.74, 0.13, 0.61), "parts": ["rail"], "solid": [[-60, 0, 13, 60], [-36, 0, 6, 45], [-12, 0, 6, 45], [12, 0, 6, 45], [36, 0, 6, 45], [60, 0, 13, 60]]},
 	"06_lights": {"half": Vector3(2.65, 0.09, 0.13), "parts": ["lights_mid", "lights_mid_bulbs"]},
 	"06_lights_wide": {"half": Vector3(4.15, 0.09, 0.13), "parts": ["lights_low", "lights_low_bulbs"]},
-	"06_hills": {"half": Vector3(2.76, 0.12, 3.05), "parts": ["scene_hills"]},
-	"06_sea": {"half": Vector3(2.76, 0.12, 3.05), "parts": ["scene_sea"]},
-	"06_palace": {"half": Vector3(2.76, 0.12, 3.05), "parts": ["scene_palace"]},
+	"06_hills": {"half": Vector3(2.76, 0.12, 7.8), "parts": ["scene_hills"]},
+	"06_sea": {"half": Vector3(2.76, 0.12, 7.8), "parts": ["scene_sea"]},
+	"06_palace": {"half": Vector3(2.76, 0.12, 7.8), "parts": ["scene_palace"]},
 	# The horse, in bits, and the wooden one that wears whatever has come back so far.
 	"06_tail": {"half": Vector3(0.22, 0.12, 0.52), "parts": ["horse_tail"], "item": SOFT},
 	"06_back_legs": {"half": Vector3(0.22, 0.19, 0.48), "parts": ["horse_back"], "item": SOFT},

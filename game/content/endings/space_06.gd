@@ -26,13 +26,18 @@ const DATA := {
 		"usher_1": {"shape": "model", "model": MODEL, "part": "penguin", "colors": BIRD, "at": [9.55, 0, -1.35]},
 		"usher_2": {"shape": "model", "model": MODEL, "part": "penguin", "colors": BIRD, "at": [10.1, 0, -1.35]},
 	},
+	# The ropes, the rig and the bits they found go up out of the way.
+	"strikes": {"ids": ["c-rig-left", "c-rig-right", "c-ropes", "c1-left-low", "c1-right-low", "c-top", "third-goal", "first", "second", "third", "fourth"], "up": 9, "at": 0.35, "time": 0.95},
 	"steps": [
 		# The middle starts folded to the gap between the halves.
 		{"do": "prop", "id": "middle", "squash": 0.52, "time": 0.01},
 		# The horse comes down on its ropes in two halves, a pip's length apart.
 		{"do": "camera", "frame": ["carrier", "other", [1.1, 0, LANE], [1.1, 1.4, LANE]], "margin": 1.0, "time": 1.0},
-		{"do": "pose", "who": "carrier", "face": "surprised", "for": 1.4},
-		{"do": "pose", "who": "other", "face": "gasp", "for": 1.4},
+		{"do": "pose", "who": "carrier", "face": "surprised", "for": 2.3},
+		{"do": "pose", "who": "other", "face": "gasp", "for": 2.3},
+		{"do": "wait", "time": 0.35},
+		{"do": "sound", "cue": "rope_creak"},
+		{"do": "wait", "time": 0.75},
 		{"do": "prop", "id": "front", "to": [1.6, 0, LANE], "time": 1.1, "ease": "bounce"},
 		{"do": "prop", "id": "back", "to": [0.6, 0, LANE], "time": 1.1, "ease": "bounce"},
 		{"do": "prop", "id": "middle", "to": [0.84, 0.66, LANE], "time": 1.1, "ease": "bounce"},

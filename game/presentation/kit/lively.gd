@@ -149,7 +149,7 @@ static func _hat(node: Node3D, rest: Transform3D, time: float, since: float, pip
 	while step < HAT.size() and left >= float(HAT[step]):
 		left -= float(HAT[step])
 		step += 1
-	if step >= HAT.size(): return rest
+	if step >= HAT.size(): return rest * Transform3D(Basis(Vector3.BACK, 0.05 * sin(time * 1.3 + rest.origin.x * 4.0)), Vector3.ZERO)
 	var share := left / float(HAT[step])
 	var stand := node.get_parent() as Node3D
 	if step < HAT.size() - 1: stand.set_meta(HAT_OUT, time + 1.0)

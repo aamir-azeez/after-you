@@ -126,11 +126,13 @@ static func _posts(x: int, floor: String, z: int) -> Array:
 	return [{"kind": "06_davit_left", "at": [x - 274, z], "surface": floor}, {"kind": "06_davit", "at": [x + 274, z], "surface": floor}]
 
 static func _house() -> Array:
-	var built: Array = [{"kind": "06_curtain", "at": [0, -795], "surface": "hall"}, {"kind": "06_curtain_end", "at": [0, -795], "surface": "hall", "lifts": "two-chains"}, {"kind": "06_stalls", "at": [1290, -960], "surface": "hall", "y": -40},
+	var built: Array = [{"kind": "06_curtain", "at": [0, -795], "surface": "hall"}, {"kind": "06_curtain_end", "at": [0, -795], "surface": "hall", "lifts": "two-chains"}, {"kind": "06_stalls", "at": [1290, -960], "surface": "hall", "y": -40}, {"kind": "06_stalls_back", "at": [1290, -960], "surface": "hall", "y": -40},
 		{"kind": "06_hills", "at": [A, -735], "surface": "hall", "drops": "the-key-fell-down"}, {"kind": "06_sea", "at": [B - 20, -735], "surface": "hall", "drops": "hold-let-go"}, {"kind": "06_palace", "at": [540, -735], "surface": "hall", "drops": "two-chains"},
-		{"kind": "06_ropes_a", "at": [A, -345], "surface": "hall"}, {"kind": "06_ropes_b", "at": [B, -345], "surface": "hall"}, {"kind": "06_ropes_c", "at": [C, -345], "surface": "hall"},
+		{"kind": "06_ropes_a", "at": [A, -345], "surface": "hall"}, {"kind": "06_ropes_b", "at": [B, -345], "surface": "hall"}, {"kind": "06_ropes_c", "at": [C, -345], "surface": "hall", "id": "c-ropes"},
 		{"kind": "06_lights", "at": [A, -8], "surface": "loft"}, {"kind": "06_lights_wide", "at": [B, 311], "surface": "pit"}, {"kind": "06_lights_wide", "at": [C, 311], "surface": "cellar"}]
 	for x: int in [A, B, C]: built += _posts(x, "hall", -358)
+	built[-2]["id"] = "c-rig-left"
+	built[-1]["id"] = "c-rig-right"
 	return built + _posts(B, "gallery", -168) + _posts(C, "nook", -168)
 
 static var DATA := Kit.dressing({

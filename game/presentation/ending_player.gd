@@ -147,6 +147,9 @@ var _stone_hops := StoneHops.new()
 var _badges: Array[Node3D] = []
 ## The world's own carried item, hidden while the scene's stands in for it.
 var _hidden_items: Array[Node3D] = []
+## What the scene flies out of the way, with where it stands, and how (the data's "strikes").
+var _struck: Dictionary = {}
+var _strikes: Dictionary = {}
 ## An item prop's kit/fade.gd Fade by prop id.
 var _item_fades: Dictionary = {}
 ## An item prop's kit piece by prop id (its radius and middle place it on a pip's carry point).
@@ -203,6 +206,10 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 		if item is Node3D and (item as Node3D).visible:
 			(item as Node3D).visible = false
 			_hidden_items.append(item)
+	var strikes: Dictionary = data.get("strikes", {})
+	if not strikes.is_empty() and world.has_method("struck"):
+		_strikes = strikes
+		for node: Node3D in world.call("struck", strikes.ids): _struck[node] = node.position
 	if is_instance_valid(camera):
 		_held.camera = {"transform": camera.transform, "size": camera.size, "h_offset": camera.h_offset, "v_offset": camera.v_offset, "keep_aspect": camera.keep_aspect, "projection": camera.projection}
 	var at := {"carrier": _local(actors[slots.carrier]), "other": _local(actors[slots.other])}
@@ -390,6 +397,10 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		elif delta > 0.0:
 			var travel := target - before
 			actor.advance_motion(Vector3.ZERO if shown.carried else travel, delta, reduced_motion)
+	if not _struck.is_empty():
+		var gone := clampf((t - float(_strikes.at)) / float(_strikes.time), 0.0, 1.0)
+		for node: Node3D in _struck:
+			if is_instance_valid(node): node.position = _struck[node] + Vector3.UP * float(_strikes.up) * gone * gone
 	if _world.has_method("set_fog_clear"): _world.set_fog_clear(smoothstep(0.0, 1.0, clampf(t / FOG_FADE, 0.0, 1.0)))
 	# The world's own frame is paused (the simulation and the spirits' easing), but what only looks alive keeps going: water, steam, fog drift,
 	# fireflies, and the bridges being pulled taut, all through the world's one ambient step.
@@ -1137,6 +1148,9 @@ func _end(watched: bool, tell: bool = true) -> void:
 	for item: Node3D in _hidden_items:
 		if is_instance_valid(item): item.visible = true
 	_hidden_items.clear()
+	for node: Node3D in _struck:
+		if is_instance_valid(node): node.position = _struck[node]
+	_struck.clear()
 	for fade: RefCounted in _item_fades.values(): fade.restore()
 	_item_fades.clear()
 	if is_instance_valid(_root): _root.queue_free()

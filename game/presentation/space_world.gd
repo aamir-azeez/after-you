@@ -24,6 +24,8 @@ const GIVE_FADE := 5.0
 var _sky_far: Node3D
 var _drifters: Array = []
 var _springs: Dictionary = {}
+## The dressing's own builds that carry an "id": held whole, so an ending can fly them out (struck).
+var _named: Dictionary = {}
 var _solid_props: Dictionary = {}
 var _sky_at := Vector3.ZERO
 var _middle := 0.0
@@ -34,10 +36,12 @@ const ALOFT := 7.0
 const FLIES := 3.2
 
 func show_stage(stage: Dictionary) -> void:
+	if str(stage.get("id", "")) == displayed_stage_id: return
 	_drifters.clear()
 	_springs.clear()
 	_solid_props.clear()
 	_flown.clear()
+	_named.clear()
 	await super.show_stage(stage)
 	_build_sky()
 	_build_rocks()
@@ -53,6 +57,7 @@ const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_
 func _static_keep() -> Array:
 	var kept := super._static_keep()
 	for named: String in GIVING: kept += terrain.find_children(named, "Node3D", true, false)
+	for goal: RefCounted in goal_pieces.values(): kept += _goal_props(goal)
 	return kept
 
 ## The planet behind it all, and its moons, from the dressing's "space": {"planet", "moons"}.
@@ -176,6 +181,7 @@ func _lost() -> Array:
 ## What the level stands or hangs itself, on a floor or off its edge, from the dressing's "space" {"builds": [{"kind", "at" [x, z] cm,
 ## "surface", "y" cm over it, "size"}]}: the rocket, the glasshouse, or any kind of a space set (content/space/sets.gd). "drops" names
 ## a stage: its goal lights and the thing is let down on its ropes, to hang there in every later stage. "lifts" names the one that takes it up.
+## An "id" lets the level's ending fly it out (services/ending_scene.gd "strikes").
 func _build_own() -> void:
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
 		var up := spec.has("lifts")
@@ -199,9 +205,28 @@ func _build_own() -> void:
 				var prop := _loose(spec.merged({"at": [0, 0], "y": 0, "whole": true}, true), root, 0.0, true)
 				if prop != null: _lively.append_array(Lively.found(prop))
 				if SpaceSet.row(str(spec.kind)).has("airy"): root.set_meta("airy", true)
+		if spec.has("id"): _named[str(spec.id)] = root
 		if due != 0: continue
 		_flown.append({"node": root, "from": top if up else top + ALOFT, "to": top + ALOFT if up else top, "left": 1.0, "waits": true})
 		root.position.y = _flown[-1].from
+
+## What an ending flies out of the way: the nodes drawing each of these items, goals, pads, lift stops and named builds.
+func struck(ids: Array) -> Array[Node3D]:
+	var nodes: Array[Node3D] = []
+	var models: Dictionary = new_pieces.models() if new_pieces != null else {}
+	for id: String in ids:
+		var drawn: Array = models.get(id, [])
+		if _item_pieces.has(id): drawn = [_item_pieces[id].root]
+		elif goal_pieces.has(id): drawn = _goal_props(goal_pieces[id])
+		elif pad_pieces.has(id): drawn = [pad_pieces[id].root]
+		elif _named.has(id): drawn = [_named[id]]
+		for node: Variant in drawn:
+			if is_instance_valid(node) and node is Node3D and not nodes.has(node): nodes.append(node)
+	return nodes
+
+## What stands behind a goal's plate: its set's model and its sign.
+func _goal_props(goal: RefCounted) -> Array:
+	return ["SetGoalModel", "GoalNeedSign"].map(func(named: String) -> Node: return goal.root.get_node_or_null(named)).filter(func(node: Variant) -> bool: return node != null)
 
 func _stage_index(id: String) -> int:
 	var stages: Array = chapter_definition.get("stages", [])
