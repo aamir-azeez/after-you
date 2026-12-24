@@ -28,7 +28,7 @@ func chat() -> RefCounted:
 	chat_player.world = host.world
 	chat_player.hud = host.hud
 	chat_player.settings = host.settings
-	chat_player.avoid = _chat_avoid
+	chat_player.avoid = controls_in_the_way
 	chat_player.clear_of = _chat_clear_of
 	return chat_player
 
@@ -43,7 +43,7 @@ func _chat_clear_of(slot: String) -> Array:
 	return [Rect2(Vector2(top.x - 55.0, top.y), Vector2(110.0, maxf(foot.y - top.y, 1.0)))]
 
 ## What a bubble must stay clear of: the HUD's controls and the world's label bubbles, in the HUD's space.
-func _chat_avoid() -> Array:
+func controls_in_the_way() -> Array:
 	var rects: Array = []
 	for node: Variant in [host.controls.pause_button, host.controls.chat_button, host.controls.action_button, host.controls.finish_button, host.controls.ability_button, host.controls.fast_forward_button, host.controls.skip_wait_button, host.controls.turn_progress, host.controls.turn_line, host.controls.objective_panel, host.run_reactions]:
 		if is_instance_valid(node) and (node as Control).is_visible_in_tree(): rects.append(Rect2((node as Control).global_position - host.hud.global_position, (node as Control).size))

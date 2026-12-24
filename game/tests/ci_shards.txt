@@ -542,6 +542,8 @@ subclass_statics 2
 subscription_access 3
 swing_piece 2
 swing_span 3
+talk 1
+talk_level 3
 tap_reliability 1
 tester_switches 2
 tester_switches_screen 2

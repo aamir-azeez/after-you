@@ -42,6 +42,14 @@ static func offered_keys() -> Array[String]:
 		if key not in UNRELEASED: result.append(key)
 	return result
 
+## The file of the chapter's talking characters (services/talk_cues.gd): the descriptor's "talk", or content/talk/<level id>.json
+## when there is one, or "".
+static func talk(key: String) -> String:
+	var named := str(_chapter(key).get("talk", ""))
+	if not named.is_empty(): return named
+	var found: String = LazyScripts.fetch("res://services/talk_script.gd").path(key)
+	return found if FileAccess.file_exists(found) else ""
+
 static func is_cooperative(key: String) -> bool:
 	return bool(_family(key).get("cooperative", false))
 

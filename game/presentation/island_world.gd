@@ -74,6 +74,16 @@ var _firefly_rests: Array[Vector3] = []
 ## Dressing props that bob on their water (a spec's "bob"): each holds its rest
 ## height and a phase in meta, and rides kit/floats.gd's rowboat heave.
 var _bobbing: Array[Node3D] = []
+## The characters standing in the shown stage who are not pips, by id (kit/talker.gd; the dressing's "talkers").
+var talkers: Dictionary = {}
+## More of them, in the same shape, from the level's talk file ("cast"; presentation/level_talk.gd).
+var talk_cast: Dictionary = {}:
+	set(value):
+		talk_cast = value
+		if _dressed_talkers: _stand_talkers()
+## Whether the shown stage's are standing already.
+var _dressed_talkers := false
+const Talker = preload("res://presentation/kit/talker.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -1290,6 +1300,17 @@ func _advance_ambient(delta: float) -> void:
 	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
+	_advance_neighbours(delta)
+
+## Everyone and everything by the path that notices the pips.
+func _advance_neighbours(delta: float) -> void:
+	if talkers.is_empty(): return
+	var pips := PackedVector3Array()
+	for actor: SpiritVisual in actors.values():
+		if actor.visible: pips.append(actor.global_position)
+	for talker: Node3D in talkers.values():
+		talker.advance(delta, pips, reduced_motion)
+		talker.face_to(get_viewport().get_camera_3d())
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose
@@ -2121,6 +2142,8 @@ func _load_dressing() -> void:
 	_fireflies.clear()
 	_firefly_rests.clear()
 	_bobbing.clear()
+	talkers.clear()
+	_dressed_talkers = false
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2139,6 +2162,23 @@ func _ground_style(island_id: String) -> String:
 ## fog cover), or null where the look says nothing.
 func _glow_order() -> Variant:
 	return Look.preset(str(dressing.get("look", ""))).get("glow_order")
+
+## Stands the dressing's characters: "talkers": {id: {stage id or "*": {"at": [x, z] cm, "surface", "y" cm, "yaw" degrees}}}.
+func _stand_talkers() -> void:
+	_dressed_talkers = true
+	for talker: Node3D in talkers.values(): talker.queue_free()
+	talkers.clear()
+	var cast: Dictionary = dressing.get("talkers", {}).merged(talk_cast)
+	for id: String in cast:
+		var spots: Dictionary = cast[id]
+		var spot: Dictionary = spots.get(_dressing_stage_id(), spots.get("*", {}))
+		if spot.is_empty() or not ResourceLoader.exists(Talker.path(id)): continue
+		var surface := str(spot.get("surface", ""))
+		var talker := Talker.new()
+		(_surface_nodes.get(surface, terrain) as Node3D).add_child(talker)
+		talker.position = Vector3(float(spot.at[0]) / 100.0, (0.0 if _surface_nodes.has(surface) else _surface_base(surface)) + float(spot.get("y", 0)) / 100.0, float(spot.at[1]) / 100.0)
+		talker.setup(id, deg_to_rad(float(spot.get("yaw", 0))))
+		talkers[id] = talker
 
 ## Props from the dressing data: visual only, never collision or state. A
 ## staged build gets the frame back between props. Await it.
@@ -2163,6 +2203,7 @@ func _build_dressing() -> void:
 		if str(spec.kind) in FIREFLY_HAUNTS:
 			anchors.append(parent.position + prop.position)
 		_dressed_prop(prop)
+	_stand_talkers()
 	# The dressing's "firefly_air": [{surface, at [x, z] cm, y cm}]: lamp-high lights hung over the play floors.
 	var air: Array[Vector3] = []
 	var spreads: Array[float] = []
