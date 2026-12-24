@@ -1,6 +1,7 @@
 extends RefCounted
 ## Pinned authored chapters for the separate simulation7 ruleset.
 const Canonical = preload("res://core/v2/canonical.gd")
+const StageFloors = preload("res://core/stage_floors.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
@@ -50,6 +51,7 @@ static func stage_definition(level: Dictionary, stage_id: String) -> Dictionary:
 	for stage: Dictionary in level.get("stages",[]):
 		if stage.id!=stage_id: continue
 		var result:=level.duplicate(true)
+		StageFloors.keep(result,stage)
 		result.erase("stages")
 		result.merge(stage,true)
 		result.id=level.id

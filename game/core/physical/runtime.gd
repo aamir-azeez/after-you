@@ -7,6 +7,7 @@ extends RefCounted
 ## inputs through the same code as the live pip.
 const Navigation = preload("res://core/cooperative/navigation.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const StageFloors = preload("res://core/stage_floors.gd")
 const RecordingPrimitives = preload("res://core/physical/recording_primitives.gd")
 const OpenControls = preload("res://core/physical/open_controls.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
@@ -276,6 +277,9 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	stage = stage_by_id(level, stage_id)
 	var solid: Array = level.get("item_spots", []) + stage.get("levers", []) + stage.get("controls", []) + stage.get("scenery", [])
 	_solids = Solid.solids(solid)
+	if stage.has("floors"):
+		_level_digest()
+		StageFloors.keep(level, stage)
 	_low = LowGravity.plan(level, stage, Solid.tops(solid))
 	_jumps = []
 	role = current_role
@@ -1455,7 +1459,7 @@ func state_hash() -> String:
 ## This definition's floor index (core/cooperative/navigation.gd), shared by
 ## every engine on the same definition.
 func _navigation_cells() -> Dictionary:
-	return Navigation.index_for(level, _level_digest())
+	return Navigation.index_for(level, _level_digest() + (str(stage.id) if stage.has("floors") else ""))
 
 func _level_digest() -> String:
 	if _definition_hash.is_empty(): _definition_hash = Canonical.digest(level)
