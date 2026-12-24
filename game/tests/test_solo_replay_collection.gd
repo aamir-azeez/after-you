@@ -6,6 +6,7 @@ const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Archive = preload("res://services/attempt_archive.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Save = preload("res://services/local_save.gd")
+const Recordings = preload("res://core/physical/recording_primitives.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 
 var checks := 0
@@ -76,6 +77,7 @@ func _run() -> void:
 	_check(service.last_error.is_empty(), "Valid current and archive snapshots pass native replay validation")
 	await _memo_and_cancel(rows, before, archive_path, archive_before)
 	await _persisted_trust(archive_path)
+	await _from_before_an_update(first_envelope)
 	var paths: Dictionary = Collection.new()._paths
 	_check(paths.size() == Registry.keys().size(), "The default collection covers every registered chapter")
 	_cleanup()
@@ -204,7 +206,7 @@ func _persisted_trust(archive_path: String) -> void:
 func _per_chapter_trust(paths: Dictionary, trusted_rows: Array[Dictionary]) -> void:
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(verified))
 	_check(saved.get("schema_version") == 2 and saved.size() == 4 and saved.get("chapters") is Dictionary, "Recorded checks name the chapter whose rules made them")
-	_check(saved.get("stamp") == "%d|%s" % [Collection.VERIFIER_VERSION, Engine.get_version_info().string], "The shared stamp holds only the verifier and engine, never the chapter list")
+	_check(saved.get("stamp") == "%d|%d|%s" % [Collection.VERIFIER_VERSION, Collection.MemoryTrace.TRACE_VERSION, Engine.get_version_info().string], "The shared stamp holds only the verifier, the way turns play and the engine, never the chapter list")
 	var owners := {}
 	for entry: Array in saved.keys: owners[entry[1]] = int(owners.get(entry[1], 0)) + 1
 	_check(owners.has(Registry.RELAY) and owners.has(Registry.FIRST_STEPS), "Each chapter's checks are filed under that chapter")
@@ -234,6 +236,18 @@ func _per_chapter_trust(paths: Dictionary, trusted_rows: Array[Dictionary]) -> v
 	await _drain(relay_changed)
 	_check(CountingRelay.calls.has(Registry.RELAY) and not CountingRelay.calls.has(Registry.FIRST_STEPS), "Only the chapter with changed rules is replayed again")
 	_write(verified, saved)
+
+## A journal whose turns were made before the level changed lists nothing and is no error.
+func _from_before_an_update(envelope: Dictionary) -> void:
+	var old := envelope.duplicate(true)
+	var turn: Dictionary = old.relay.pairs[0].b
+	turn.final_state_hash = "0".repeat(64)
+	turn.recording_hash = Recordings.recording_hash(turn)
+	_write(first_path, old)
+	var service := Collection.new({Registry.RELAY: "", Registry.FIRST_STEPS: first_path}, "")
+	await _drain(service)
+	_check(service.items().filter(func(row: Dictionary) -> bool: return row.chapter_key == Registry.FIRST_STEPS).is_empty() and service.last_error.is_empty(), "Old turns are left out without an error: " + service.last_error)
+	_write(first_path, envelope)
 
 func _drain(service: RefCounted) -> void:
 	service.begin_scan()

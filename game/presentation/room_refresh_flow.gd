@@ -93,6 +93,8 @@ func _is_current(generation: int, source: RefCounted, room_context: String, allo
 ## or one of its chat drawer. A redraw would take it away, so it waits.
 func card_over_page() -> bool:
 	if is_instance_valid(host._block_popup): return true
+	# A room whose page is not built yet has nothing over it.
+	if not is_instance_valid(host.overlay): return false
 	return host.overlay.get_children().any(func(child: Node) -> bool: return (child is InGameModal and not child.is_queued_for_deletion()) or (child is TypedChatDrawer and child.card_open()))
 
 func poll_interval_ms() -> int:

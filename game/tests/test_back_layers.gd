@@ -216,5 +216,22 @@ func _screens() -> void:
 	InGameModal.open(shown, "Low", "Low")
 	await _settle()
 	_check(BackLayers.top(shown) == top, "The card drawn on top closes first")
+	top.free()
+	shown.get_node("Low").free()
+	# A card on another screen (its own viewport) lies over nothing here, however high it draws.
+	var other := SubViewport.new()
+	root.add_child(other)
+	var raised := CanvasLayer.new()
+	raised.layer = 9
+	other.add_child(raised)
+	var there := Control.new()
+	raised.add_child(there)
+	var away := InGameModal.open(there, "Away", "Away")
+	await _settle()
+	var backs := shown.backs
+	_check(BackLayers.top(shown, true) == null, "A card on another screen is not over this one")
+	await _press()
+	_check(shown.backs == backs + 1 and is_instance_valid(away) and not away.is_queued_for_deletion(), "so Back reaches the screen and leaves that card open")
+	other.free()
 	shown.free()
 	_check(BackLayers.top(root) == null and not BackLayers.close_top(root), "With nothing open there is nothing to close")
