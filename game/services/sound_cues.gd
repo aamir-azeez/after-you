@@ -509,7 +509,6 @@ const REACTION := {"clip": POP, "db": -4.0, "gain": Vector2(-0.75, 0.75), "range
 ## at `dull_hz`) past `dull`. Anything a player needs picks a range that holds:
 ##   room      a pip's own small doings and controls
 ##   stage     big things that matter across a stage: bridges, water, moving machines
-##   close     scenery heard only from beside it
 ##   landmark  a big thing heard from far off that fades away
 ## `reach`: the range of a cue by what it sounds from, unless its CUES entry names one.
 ## `voices`: how many place sounds (EMITTERS) loop at once, the loudest ones.
@@ -517,23 +516,16 @@ const PLACE := {"pan": 0.6, "pan_steps": 5, "dull_hz": 4500.0, "voices": 3,
 	"ranges": {
 		"room": {"near": 4.0, "far": 16.0, "db": -6.0, "tail": 0.0, "dull": 13.0},
 		"stage": {"near": 8.0, "far": 28.0, "db": -6.0, "tail": 0.0, "dull": 22.0},
-		"close": {"near": 6.0, "far": 14.0, "db": -14.0, "tail": 5.0, "dull": 12.0},
 		"landmark": {"near": 8.0, "far": 28.0, "db": -16.0, "tail": 10.0, "dull": 18.0},
 	},
-	"reach": {"spirit": "room", "control": "room", "pad": "room", "mirror": "room", "bridge": "stage"},
+	"reach": {"spirit": "room", "control": "room", "pad": "room", "mirror": "room", "bridge": "stage", "swing": "stage"},
 }
 
-## Sounds that loop at a place in a level: `db` beside it, `pitch` in semitones, `reach`
-## (a PLACE range, required) and `bus`, the Settings slider it follows ("sound" or
-## "ambience"). A dressing prop sounds one by its kind (PROP_SOUNDS) or by naming it
-## ("sound": name), and "stages": [stage ids] keeps it to those stages. No level code.
-const EMITTERS := {
-	# Borrowed clips until each has its own: the spout's running water, lower, for a
-	# waterfall; the winch reel, far lower, for the mill's big wheel creaking round.
-	"waterfall": {"clip": SPOUT, "db": -16.0, "pitch": -5.0, "reach": "landmark", "bus": "ambience"},
-	"mill_wheel": {"clip": REEL, "db": -17.0, "pitch": -10.0, "reach": "close", "bus": "ambience"},
-}
-const PROP_SOUNDS := {"waterfall": "waterfall", "mill_wheel": "mill_wheel"}
+## Sounds that loop at a place in a level: `clip`, `db` beside it and `reach` (a PLACE
+## range, required); they follow the Sound slider. A dressing prop sounds one by naming
+## it ("sound": name), and "stages": [stage ids] keeps it to those stages. No level code.
+## None yet: the stamp keeper's hum is the first to come (agent-docs/AUDIO.md).
+const EMITTERS := {}
 
 ## The mix every sound plays through (services/audio_mix.gd). Times are seconds,
 ## levels dB, cutoffs Hz.

@@ -1,8 +1,8 @@
 extends Node
 ## The game's one mix: every bus and bus effect is built here, and the eases on
 ## them (muffle, doze, duck, hush, echo, the volume sliders) are driven here.
-## Master <- Music, Ambience, Sfx, Ui; Sfx and Ambience <- their pan buses (SfxPan0..,
-## SfxFar0.., AmbPan0.., AmbFar0..) that placed sounds play through. Numbers are SoundCues.MIX, PLACE and REVERBS.
+## Master <- Music, Ambience, Sfx, Ui; Sfx <- its pan buses (SfxPan0.., SfxFar0..)
+## that placed cues play through. Numbers are SoundCues.MIX, PLACE and REVERBS.
 ##
 ## The state is shared by every Soundscape (the buses are the engine's, one set),
 ## so muffle and doze are requests by owner: the world is muffled while any owner
@@ -21,8 +21,6 @@ const UI := "Ui"
 const WORLD: Array[String] = [MUSIC, AMBIENCE, SFX]
 const PAN_PREFIX := "SfxPan"
 const FAR_PREFIX := "SfxFar"
-const AMB_PAN_PREFIX := "AmbPan"
-const AMB_FAR_PREFIX := "AmbFar"
 const SILENT_DB := -80.0
 ## The three slider levels (Settings: Music volume, Sound volume, Background sounds).
 const MUSIC_LEVEL := "music"
@@ -48,7 +46,7 @@ static var _driver: Node
 ## Builds the buses and their effects once; a bus already there (an older
 ## Music bus) is kept and given what it lacks.
 static func ensure_buses() -> void:
-	if AudioServer.get_bus_index(UI) >= 0 and AudioServer.get_bus_index(bus_for(_pan_steps() - 1, true, true)) >= 0: return
+	if AudioServer.get_bus_index(UI) >= 0 and AudioServer.get_bus_index(FAR_PREFIX + str(_pan_steps() - 1)) >= 0: return
 	_master_effects()
 	for bus in WORLD:
 		var index := _bus(bus, "Master")
@@ -63,9 +61,8 @@ static func ensure_buses() -> void:
 	var place: Dictionary = SoundCues.PLACE
 	for step in range(_pan_steps()):
 		var pan := pan_of(step)
-		for side: Array in [[false, false], [true, false], [false, true], [true, true]]:
-			var far: bool = side[0]
-			var index := _bus(bus_for(step, far, side[1]), AMBIENCE if side[1] else SFX)
+		for far in [false, true]:
+			var index := _bus(bus_for(step, far), SFX)
 			if AudioServer.get_bus_effect_count(index) > 0: continue
 			if far:
 				var dull := AudioEffectLowPassFilter.new()
@@ -128,9 +125,8 @@ static func pan_of(step: int) -> float:
 static func pan_step(x: float) -> int:
 	return roundi((clampf(x, -1.0, 1.0) + 1.0) * 0.5 * float(_pan_steps() - 1))
 
-static func bus_for(step: int, far: bool, ambience: bool = false) -> String:
-	var prefix := (AMB_FAR_PREFIX if far else AMB_PAN_PREFIX) if ambience else (FAR_PREFIX if far else PAN_PREFIX)
-	return prefix + str(step)
+static func bus_for(step: int, far: bool) -> String:
+	return (FAR_PREFIX if far else PAN_PREFIX) + str(step)
 
 # --- Requests ------------------------------------------------------------------
 

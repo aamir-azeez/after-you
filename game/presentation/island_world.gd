@@ -1411,13 +1411,13 @@ var _sound_live_key := ""
 func mark_sound(anchor: String, node: Node3D) -> void:
 	sound_anchors[anchor] = node
 
-## Looping sounds at places in the level (SoundCues.EMITTERS), from the dressing:
+## Looping sounds at places in the level (SoundCues.EMITTERS), from dressing props:
 ## {sound, at (this world's space), stages}. The soundscape reads them as they stand.
 var sound_places: Array[Dictionary] = []
 
 ## Notes the place sound of prop `spec` standing at `at`, when it has one.
 func place_sound(spec: Dictionary, at: Vector3) -> void:
-	var sound := str(spec.get("sound", SoundCues.PROP_SOUNDS.get(str(spec.get("kind", "")), "")))
+	var sound := str(spec.get("sound", ""))
 	if not sound.is_empty(): sound_places.append({"sound": sound, "at": at, "stages": spec.get("stages", [])})
 
 func sound_emitters() -> Array:

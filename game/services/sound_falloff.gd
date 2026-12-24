@@ -50,8 +50,6 @@ static func problems() -> Array[String]:
 		if not held(str(SoundCues.MOTION[kind].get("reach", ""))): found.append("Motion %s needs a range that never goes silent" % kind)
 	for name: String in SoundCues.EMITTERS:
 		found.append_array(emitter_problems(name, SoundCues.EMITTERS[name]))
-	for kind: String in SoundCues.PROP_SOUNDS:
-		if not SoundCues.EMITTERS.has(SoundCues.PROP_SOUNDS[kind]): found.append("Prop %s names an unknown place sound" % kind)
 	return found
 
 static func emitter_problems(name: String, spec: Dictionary) -> Array[String]:
@@ -59,5 +57,4 @@ static func emitter_problems(name: String, spec: Dictionary) -> Array[String]:
 	if not has_range(str(spec.get("reach", ""))): found.append("Place sound %s has no range" % name)
 	if not (spec.get("clip") is AudioStreamWAV): found.append("Place sound %s has no WAV clip" % name)
 	if not (spec.get("db") is float): found.append("Place sound %s has no level" % name)
-	if not spec.get("bus") in ["sound", "ambience"]: found.append("Place sound %s needs a slider: sound or ambience" % name)
 	return found

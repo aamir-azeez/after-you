@@ -15,8 +15,17 @@ const Props = preload("res://presentation/kit/props.gd")
 ## The stamp keeper's own row, as he will sit in content/dressing/the_falls.gd (his prop
 ## kind and spot are his to set) and in SoundCues.EMITTERS. Only this test has him yet.
 const KEEPER := "stamp_keeper"
-const KEEPER_SOUND := {"clip": preload("res://tests/fixtures/stamp_keeper_hum.wav"), "db": -16.0, "pitch": 0.0, "reach": "landmark", "bus": "sound"}
+const KEEPER_SOUND := {"clip": preload("res://tests/fixtures/stamp_keeper_hum.wav"), "db": -16.0, "reach": "landmark"}
 const KEEPER_PROP := {"kind": "stamp_keeper", "sound": "stamp_keeper", "stages": ["the-last-stones"]}
+
+## The Falls with one dressing prop that names the keeper's sound, as his row will.
+class KeeperFalls:
+	extends "res://presentation/the_falls_world.gd"
+	func _load_dressing() -> void:
+		super()
+		var with_him: Dictionary = dressing.duplicate(true)
+		with_him.props["*"] = with_him.props.get("*", []) + [{"kind": "crate", "at": [0, 0], "sound": "stamp_keeper"}]
+		dressing = with_him
 
 class Probe:
 	extends "res://services/soundscape.gd"
@@ -97,7 +106,7 @@ static func dressing_problems(key: String, dressing: Dictionary, stages: Array, 
 	var props: Dictionary = dressing.get("props", {})
 	for stage: String in props:
 		for spec: Dictionary in Props.expand(props[stage]):
-			var sound := str(spec.get("sound", SoundCues.PROP_SOUNDS.get(str(spec.get("kind", "")), "")))
+			var sound := str(spec.get("sound", ""))
 			if sound.is_empty(): continue
 			if not table.has(sound) or not SoundFalloff.has_range(str(table[sound].get("reach", ""))): found.append("%s places %s without a range" % [key, sound])
 			for only: Variant in spec.get("stages", []):
@@ -112,9 +121,9 @@ func _check_levels() -> void:
 		_check(found.is_empty(), str(found))
 		seen += 1
 	_check(seen > 10, "Every registered level was read")
-	var bad := {"props": {"*": [{"kind": "crate", "at": [0, 0], "sound": "nothing"}, {"kind": "waterfall", "at": [0, 0], "stages": ["no-such-stage"]}]}}
-	_check(dressing_problems("x", bad, ["one"], SoundCues.EMITTERS).size() == 2, "A place sound with no range, or a stage that is not there, is caught")
-	_check(not SoundFalloff.emitter_problems("x", {"clip": KEEPER_SOUND.clip, "db": -3.0, "bus": "sound"}).is_empty(), "A place sound with no range is a problem")
+	var bad := {"props": {"*": [{"kind": "crate", "at": [0, 0], "sound": "nothing"}, KEEPER_PROP.merged({"at": [0, 0]})]}}
+	_check(dressing_problems("x", bad, ["one"], {KEEPER: KEEPER_SOUND}).size() == 2, "A place sound with no range, or a stage that is not there, is caught")
+	_check(not SoundFalloff.emitter_problems("x", {"clip": KEEPER_SOUND.clip, "db": -3.0}).is_empty(), "A place sound with no range is a problem")
 	var falls := Registry.definition("the-falls@1")
 	var with_keeper := {"props": {"*": [KEEPER_PROP.merged({"at": [0, 0]})]}}
 	var table := SoundCues.EMITTERS.merged({KEEPER: KEEPER_SOUND})
@@ -211,21 +220,18 @@ func _check_loops() -> void:
 	world.stage = "the-old-mill"
 	_run_for(probe, 1.0)
 	_check(_playing(probe) == 0, "Another stage: silent again")
-	# Three voices for the loudest, one a sound at its nearest place; sliders.
+	# Three voices for the loudest, one a sound at its nearest place; the Sound slider.
+	for name: String in ["near", "next", "third", "far"]: probe.emitter_table[name] = KEEPER_SOUND
 	world.places = [
-		{"sound": "waterfall", "at": Vector3(2, 0, 0), "stages": []}, {"sound": "waterfall", "at": Vector3(90, 0, 0), "stages": []},
-		{"sound": "mill_wheel", "at": Vector3(0, 0, 3), "stages": []}, {"sound": KEEPER, "at": Vector3(1, 0, 1), "stages": []},
-		{"sound": "extra", "at": Vector3(25, 0, 0), "stages": []}]
-	probe.emitter_table["extra"] = SoundCues.EMITTERS.waterfall
+		{"sound": "near", "at": Vector3(1, 0, 0), "stages": []}, {"sound": "near", "at": Vector3(90, 0, 0), "stages": []},
+		{"sound": "next", "at": Vector3(0, 0, 10), "stages": []}, {"sound": "third", "at": Vector3(14, 0, 0), "stages": []},
+		{"sound": "far", "at": Vector3(25, 0, 0), "stages": []}]
 	_run_for(probe, 1.0)
-	_check(_playing(probe) == 3 and _voice(probe, "extra") == null and _voice(probe, "waterfall") != null, "Only the %d loudest place sounds loop" % probe.place_voices.size())
-	_check(str(_voice(probe, "waterfall").bus).begins_with("Amb"), "A waterfall follows the Background sounds slider")
-	AudioMix.set_volumes(1.0, 1.0, 0.0)
+	_check(_playing(probe) == 3 and _voice(probe, "far") == null and _voice(probe, "near") != null, "Only the %d loudest place sounds loop" % probe.place_voices.size())
+	AudioMix.set_volumes(1.0, 0.0, 1.0)
 	probe._sync_places()
-	_check(_voice(probe, "waterfall") == null and _voice(probe, "mill_wheel") == null and _voice(probe, KEEPER) != null, "Background sounds at 0 stops the water and the mill, not the keeper")
+	_check(_playing(probe) == 0, "The Sound slider at 0 stops them")
 	AudioMix.reset()
-	for bus: int in [AudioServer.get_bus_index(AudioMix.bus_for(0, false, true)), AudioServer.get_bus_index(AudioMix.bus_for(0, true, true))]:
-		_check(AudioServer.get_bus_send(bus) == AudioMix.AMBIENCE, "Background place sounds pan under Ambience, so its slider, muffle and doze reach them")
 	for node: Node in made: node.queue_free()
 	await process_frame
 
@@ -233,7 +239,7 @@ func _check_one_shots() -> void:
 	var made := _setup()
 	var probe: Probe = made[0]
 	var world: FakeWorld = made[1]
-	world.points = {"spirit:a": Vector3(14, 0, 0), "spirit:b": Vector3.ZERO, "control:l": Vector3(0, 0, 40), "bridge:x": Vector3(0, 0, 40), "pad:p": Vector3(14, 0, 0)}
+	world.points = {"spirit:a": Vector3(14, 0, 0), "spirit:b": Vector3.ZERO, "control:l": Vector3(0, 0, 40), "bridge:x": Vector3(0, 0, 40), "pad:p": Vector3(14, 0, 0), "swing:s": Vector3(0, 0, 40)}
 	world.own = "spirit:b"
 	probe.begin_turn("the-falls@1", "foot-of-the-falls")
 	var play := func(cue: String, source: String) -> AudioStreamPlayer:
@@ -251,15 +257,24 @@ func _check_one_shots() -> void:
 	var lever: AudioStreamPlayer = await play.call("lever_pulled", "lever:l|lever:l")
 	var full := float(Soundscape.CUE_DB) + float(SoundCues.CUES.lever_pulled.get("db", 0.0))
 	_check(str(lever.bus).begins_with(AudioMix.FAR_PREFIX) and absf(lever.volume_db - full - float(SoundCues.PLACE.ranges.room.db)) <= 1.01, "A far lever is quieter by its range, muffled, and still heard")
+	for swung: Array in [["winch_unwound", "swing_creak:s"], ["seed_thrown", "swing:s"], ["spirit_knocked", "knocked:s"]]:
+		var source := Soundscape.event_source(swung[1], "b")
+		_check(source == "b|" + str(swung[1]) and Soundscape.source_anchor(source) == "swing:s", "%s is heard from the swing, its identity unchanged" % swung[1])
+		var far_swing: AudioStreamPlayer = await play.call(swung[0], source)
+		_check(str(far_swing.bus).begins_with(AudioMix.FAR_PREFIX), "A far swing is muffled: %s" % swung[1])
+	world.own = "swing:s"
+	var in_lane: AudioStreamPlayer = await play.call("seed_thrown", "b|swing:s")
+	_check(str(in_lane.bus) == AudioMix.SFX, "Standing in its lane, the swing is not placed")
 	var pad: AudioStreamPlayer = await play.call("pad_pressed", "pad:p|pad:p")
 	_check(str(pad.bus) != AudioMix.SFX, "A pad is heard from the pad")
 	for node: Node in made: node.queue_free()
 	await process_frame
 
-## The real Falls: its waterfalls and mill are place sounds, heard from the pips.
+## A real world: a dressing prop that names a sound is a place sound once however often the
+## stage changes, and a pip standing in a swing's lane owns that swing.
 func _check_falls_world() -> void:
 	var definition := Registry.definition("the-falls@1")
-	var world: Node3D = Registry.world_script("the-falls@1").new()
+	var world := KeeperFalls.new()
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(2400, 1080)
 	root.add_child(viewport)
@@ -267,13 +282,15 @@ func _check_falls_world() -> void:
 	world.load_level(definition)
 	world.show_stage(definition.stages[0])
 	for frame in range(3): await process_frame
-	var sounds: Array = world.sound_emitters().map(func(emitter: Dictionary) -> String: return emitter.sound)
-	_check(sounds.count("waterfall") == 5 and sounds.count("mill_wheel") == 1, "The Falls places its five waterfalls and its mill: %s" % [sounds])
-	_check(world.sound_stage() == str(definition.stages[0].id), "The world says which stage it shows")
 	for index in [1, 2, 0]:
 		world.show_stage(definition.stages[index])
 		for frame in range(3): await process_frame
-	_check(world.sound_emitters().size() == sounds.size(), "Changing stage never piles up place sounds (%d after three more)" % world.sound_emitters().size())
+		_check(world.sound_emitters().size() == 1 and world.sound_emitters()[0].sound == KEEPER, "Stage %d holds the prop's sound once: %s" % [index, world.sound_emitters()])
+	_check(world.sound_stage() == str(definition.stages[0].id), "The world says which stage it shows")
+	var slot: String = world.actors.keys()[0]
+	world._active_player = slot
+	world.new_pieces._in_lane = {"s": {slot: true}}
+	_check(world.sound_is_own("swing:s") and not world.sound_is_own("swing:other"), "Only the swing whose lane your pip stands in is your own")
 	world.queue_free()
 	viewport.queue_free()
 	await process_frame

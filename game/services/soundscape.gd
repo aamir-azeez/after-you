@@ -443,6 +443,10 @@ const ANCHOR_KINDS := {"lever": "control", "selector": "control", "route": "cont
 ## world's sound_point: "<kind>:<id>" for a piece, "spirit:<role or slot>" for
 ## the pip that caused it, "" for nowhere in particular.
 static func source_anchor(source: String) -> String:
+	# A swinging hazard is heard from where it swings, whoever's turn it is (its cue's
+	# identity, and so its pitch, stays the turn's).
+	var event := source.get_slice("|", 1)
+	if event.get_slice(":", 0) in ["swing", "swing_creak", "knocked"]: return "swing:" + event.get_slice(":", 1)
 	var cause := source.get_slice("|", 0)
 	var head := cause.get_slice(":", 0)
 	var id := cause.get_slice(":", 1)
@@ -887,12 +891,11 @@ func _sync_places() -> void:
 	var emitters: Array = []
 	if not _hushed() and is_instance_valid(_world) and _world.is_visible_in_tree() and _world.has_method("sound_emitters"): emitters = _world.sound_emitters()
 	var camera := _view_camera() if not emitters.is_empty() else null
-	var ears: Variant = _ears(camera) if camera != null else null
+	var ears: Variant = _ears(camera) if camera != null and _sfx_on() else null
 	if ears is Vector3:
 		var stage := str(_world.sound_stage()) if _world.has_method("sound_stage") else turn_stage
 		for name: String in emitter_table:
 			var spec: Dictionary = emitter_table[name]
-			if not (_ambience_on() if spec.bus == "ambience" else _sfx_on()): continue
 			var nearest := INF
 			var at := Vector3.ZERO
 			for emitter: Dictionary in emitters:
@@ -918,10 +921,10 @@ func _sync_places() -> void:
 				voice = _place_names.find("")
 				if voice < 0: continue
 			_aim_place(voice, pick, camera, ears, starting)
-	var instant := _hushed() or not (_sfx_on() or _ambience_on())
+	var instant := _hushed() or not _sfx_on()
 	for index in range(place_voices.size()):
 		if _place_wanted[index] == 1 or _place_names[index].is_empty(): continue
-		if instant or not (_ambience_on() if emitter_table[_place_names[index]].bus == "ambience" else _sfx_on()): _stop_place(index)
+		if instant: _stop_place(index)
 		else: _place_target[index] = SILENT_DB
 	var watch := not instant and is_instance_valid(_world) and _world.has_method("sound_emitters")
 	if _place_check.is_inside_tree():
@@ -952,7 +955,7 @@ func _aim_place(index: int, pick: int, camera: Camera3D, ears: Vector3, starting
 	var voice := place_voices[index]
 	var at := _best_at[pick]
 	var side := AudioMix.pan_step(_screen_x(camera, at))
-	var bus: StringName = AudioMix.bus_for(side, SoundFalloff.dull(spec.reach, SoundFalloff.distance(ears, at)), spec.bus == "ambience")
+	var bus: StringName = AudioMix.bus_for(side, SoundFalloff.dull(spec.reach, SoundFalloff.distance(ears, at)))
 	if voice.bus != bus: voice.bus = bus
 	_place_wanted[index] = 1
 	_place_target[index] = _best_db[pick]
@@ -962,7 +965,6 @@ func _aim_place(index: int, pick: int, camera: Camera3D, ears: Vector3, starting
 	_place_db[index] = _best_db[pick]
 	if not _looped.has(name): _looped[name] = _looping(spec.clip)
 	voice.stream = _looped[name]
-	voice.pitch_scale = semitones_to_pitch(float(spec.get("pitch", 0.0)))
 	voice.volume_db = SILENT_DB
 	voice.play(loop_position(name))
 
@@ -971,7 +973,7 @@ func _aim_place(index: int, pick: int, camera: Camera3D, ears: Vector3, starting
 func loop_position(name: String) -> float:
 	var spec: Dictionary = emitter_table[name]
 	var clip: AudioStreamWAV = spec.clip
-	return fposmod(float(_now_msec()) / 1000.0 * semitones_to_pitch(float(spec.get("pitch", 0.0))), clip.get_length())
+	return fposmod(float(_now_msec()) / 1000.0, clip.get_length())
 
 func _now_msec() -> int:
 	return Time.get_ticks_msec()
