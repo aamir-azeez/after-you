@@ -13,6 +13,7 @@ const Items = preload("res://services/items.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const ThemeRules = preload("res://presentation/control_theme.gd")
 
 const ICON := 34.0
 const FADED := 0.5
@@ -40,6 +41,8 @@ static func paint(button: Button, spec: Dictionary) -> void:
 	var size := int(spec.get("font_size", 20))
 	var ink: Color = spec.get("ink", ShopKit.INK)
 	var state := "busy" if not busy.is_empty() else "blocked" if bool(spec.get("blocked", false)) else "some" if have > 0 else "none"
+	# Busy takes the button's own disabled look, so its words take that look's colour.
+	if state == "busy": ink = button.get_theme_color("font_disabled_color")
 	var row := HBoxContainer.new()
 	row.name = "ItemButton"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -50,8 +53,7 @@ static func paint(button: Button, spec: Dictionary) -> void:
 		spoken = busy
 	elif state == "none":
 		var words := PlayerCopy.ITEM_GET % str(Items.row(id).get("name", id))
-		row.add_child(art(id, ICON))
-		row.add_child(ShopKit.text("+", size + 4, ink, ShopKit.bold_font()))
+		row.add_child(_with_plus(art(id, ICON)))
 		row.add_child(ShopKit.text(words, size, ink, ShopKit.bold_font()))
 		spoken = words
 	else:
@@ -79,7 +81,9 @@ static func paint(button: Button, spec: Dictionary) -> void:
 		stack.add_child(held)
 		row.add_child(stack)
 		spoken = "%s, 1 %s, %s" % [action, str(Items.row(id).get("name", id)), held.text]
-	if state in ["busy", "blocked"]: row.modulate.a = FADED
+	# Blocked greys the button and what it holds; it still takes the tap that says why.
+	if state == "blocked": row.modulate.a = FADED
+	button.self_modulate.a = FADED + 0.1 if state == "blocked" else 1.0
 	var old := button.get_node_or_null("ButtonContent")
 	if old != null:
 		button.remove_child(old)
@@ -90,3 +94,24 @@ static func paint(button: Button, spec: Dictionary) -> void:
 	button.accessibility_name = spoken
 	button.disabled = state == "busy"
 	button.set_meta(STATE, state)
+
+## The picture with a small "+" at its corner: none held, get one.
+static func _with_plus(picture: TextureRect) -> Control:
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(ICON + 8.0, ICON)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.size = Vector2(ICON, ICON)
+	holder.add_child(picture)
+	var badge := PanelContainer.new()
+	badge.name = "ItemPlus"
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_stylebox_override("panel", ThemeRules.rounded(UiTokens.INK, 9))
+	badge.position = Vector2(ICON - 10.0, ICON - 16.0)
+	badge.custom_minimum_size = Vector2(18, 18)
+	var plus := ShopKit.text("+", 15, ShopKit.CREAM, ShopKit.bold_font())
+	plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	plus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_child(plus)
+	holder.add_child(badge)
+	return holder

@@ -542,6 +542,8 @@ func _fill_footer(tab: String, model: Dictionary, beside_first: bool) -> void:
 	# The receipts come from the server: Previous purchases holds offline.
 	OfflineHold.hold(purchases_button)
 	_footer.add_child(purchases_button)
+	# Items are bought with Pollen and Fruits, so the store's price footnote is not theirs.
+	if tab == ITEMS_TAB: return
 	var foot := ShopKit.text(PlayerCopy.for_platform(PlayerCopy.POLLEN_STORE_FOOT, PlayerCopy.POLLEN_STORE_FOOT_IOS), 15, MUTED)
 	foot.name = "PollenStoreFoot"
 	foot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
