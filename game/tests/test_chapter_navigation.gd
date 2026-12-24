@@ -35,7 +35,9 @@ func _home_leg() -> void:
 	while chapter.has_method("building") and chapter.building() and frames < 600:
 		await process_frame
 		frames += 1
-	chapter._leave(false, true)
+	# Every card's Home square goes Home (the save error's here), never where the player came from.
+	chapter._show_error("")
+	(chapter.overlay.find_child("CardHome", true, false) as Button).pressed.emit()
 	var target: String = chapter.leave_target
 	chapter = null
 	if not await _wait_for_scene("res://main.tscn"): return

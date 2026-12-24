@@ -3601,7 +3601,7 @@ func _show_paused(previous: String) -> void:
 	if previous in ["play", "watch", "replay", "bloom"]: _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
 	# Back to the page this came from, and the Home square straight Home: one leave, two landings.
 	# Back is the first square on the title line, Home the second, then the title.
-	_card_home(true)
+	_card_home()
 	if not _solo_replay_only and not _solo_replay_context_error:
 		controls.card_back(_leave, PlayerCopy.CARD_BACK_LOBBY if online_session != null else PlayerCopy.CARD_BACK_CHAPTERS)
 	# Last: the title centres on the full card width, with the squares (one or two) and any Report flag counted.
@@ -3920,12 +3920,12 @@ func _show_deferred_notes() -> void:
 	note.text = "\n".join(_deferred_notes)
 
 ## Report or block on the pause card: the flag at its top right, when this room offers it.
-## A card's way home (ChapterControls.card_home): the Home square at its top
-## left, leaving the chapter as Back did.
-func _card_home(home: bool = false) -> Button:
-	return controls.card_home(_leave.bind(false, true) if home else _leave)
+## A card's Home square at its top left (ChapterControls.card_home): it goes Home from every
+## card; Android Back goes to the page the player came from (services/leave_route.gd).
+func _card_home() -> Button:
+	return controls.card_home(_leave.bind(false, true))
 
-## The room actions' Back on a card: the card's Home square, never a row.
+## The room actions' way out on a card: the card's Home square, never a row.
 func _add_card_home(_parent: Container, _id: String, _facts: Callable, _look: Dictionary) -> Button:
 	_card_home()
 	return null
