@@ -98,8 +98,26 @@ func _run() -> void:
 	_check(not paid_keys.is_empty() and paid_keys.all(func(key: String) -> bool: return not open_without.has(key)), "Without Full Journey every paid level is closed, even after finishing the chain")
 	var picked := QueuePick.start_picked(offered, open_without)
 	_check(not picked.is_empty() and paid_keys.all(func(key: String) -> bool: return not picked.has(key)), "Pick all leaves the paid levels out without Full Journey")
+	await _rules_then_queue()
 	var locked: Array = QueuePick.entries(offered, open_without, func(key: String) -> String: return key).filter(func(item: Dictionary) -> bool: return item.locked)
 	var locked_keys: Array = locked.map(func(item: Dictionary) -> String: return str(item.key))
 	_check(paid_keys.all(func(key: String) -> bool: return locked_keys.has(key)), "The paid levels show locked in the pick")
 	print("QUEUE REPORT: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## Accepting the rules goes on to what was tapped, with no Duels screen open (the room hub's Queue).
+class AcceptingRules extends PublicFlow:
+	func _safety() -> RefCounted: return RefCounted.new()
+	func _rules_entry(_safety_client: RefCounted) -> bool: return true
+
+class ClosedDuels extends Node:
+	func is_open() -> bool: return false
+
+func _rules_then_queue() -> void:
+	var duels := ClosedDuels.new()
+	var flow := AcceptingRules.new(duels)
+	var queued: Array = []
+	_check(flow.rules_stopped({"ok": false, "code": "terms_acceptance_required"}, func() -> void: queued.append(true)), "The rules refusal is taken")
+	await process_frame
+	_check(queued.size() == 1, "Accept and join joins the queue from the room hub")
+	duels.free()

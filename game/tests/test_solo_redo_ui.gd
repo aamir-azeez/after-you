@@ -9,6 +9,7 @@ extends SceneTree
 ## cards. Narrow screens keep the centred card. Online rooms, replay-only
 ## screens, hard runs and a chapter without access get none of it.
 const Preview = preload("res://relay_preview.gd")
+const EndingFlow = preload("res://presentation/ending_flow.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Storage = preload("res://services/local_save.gd")
@@ -38,9 +39,12 @@ func _run() -> void:
 	await _finished_chapter()
 	await _finished_xp()
 	await _finished_xp_by_chapter()
+	await _finish_left_on_review()
+	await _claimed_before_ending()
 	await _start_over()
 	await _narrow_card()
 	await _closed_contexts()
+	await _back_on_held_replay()
 	await _shared_chapter("the-wishing-well@2", "journey/the-wishing-well-v2-")
 	await _shared_chapter("turn-of-the-tide@3", "journey/turn-of-the-tide-v3-")
 	await _premium_access("rolling-home@2")
@@ -262,6 +266,49 @@ func _finished_xp_by_chapter() -> void:
 	PollenWallet.use_shared(null)
 	PollenSurfaces.set_shared_for_tests(null)
 
+## The last turn left on its review card, the app closed: resuming it is still
+## this player's finish, with its ending due and its own id for the reward.
+func _finish_left_on_review() -> void:
+	var path := _seeded("end-resume")
+	var app := _open(Registry.RELAY, path)
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b"]:
+		_check(app.journey.accept_recording(_fixture(name)), "Resume fixture accepts " + name)
+	app._show_ready()
+	app._begin()
+	for input: Dictionary in app.sim.get_script().expand_recording_inputs(_fixture("garden-c")):
+		if app.mode == "watch":
+			while app.mode == "watch": app._physics_process(1.0 / 30.0)
+		if app.mode != "play": break
+		app.advance_input(input)
+	_check(app.sim.snapshot().get("complete", false) and not app.review.is_empty(), "The last turn finishes the chapter: " + str(app.mode))
+	await _close(app)
+	app = _open(Registry.RELAY, path)
+	app._show_ready()
+	app._resume_draft()
+	await _settle()
+	_check(app.mode == "review" and app._ending_due and str(app._finish_id).length() == 16, "The resumed finishing turn is this player's finish: %s %s" % [app.mode, app._ending_due])
+	await _close(app)
+
+## The reward is claimed as the ending starts, so closing the app during it loses nothing.
+class HeldEnding extends EndingFlow:
+	func offered() -> bool: return true
+	func play_once(_then: Callable) -> bool: return true
+
+func _claimed_before_ending() -> void:
+	var app := _open(Registry.RELAY, _seeded("end-claim"))
+	var claimed: Array = []
+	app.solo_finished = func(level: String, _finish: String) -> void: claimed.append(level)
+	app.ending_flow = HeldEnding.new(app)
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
+		_check(app.journey.accept_recording(_fixture(name)), "Claim fixture accepts " + name)
+	app._begin_completion(false)
+	app._show_completed()
+	await _settle()
+	_check(claimed.size() == 1, "Claimed once while the ending still plays: " + str(claimed))
+	app._show_completed()
+	_check(claimed.size() == 1, "and not again")
+	await _close(app)
+
 ## The chapter end on the panel: its two lines, then Play my turn again, Start
 ## over and Replays, and nothing else.
 func _finished_chapter() -> void:
@@ -386,6 +433,24 @@ func _premium_access(key: String) -> void:
 	store.answer(store.requests[-1], true)
 	await _tap(app, AGAIN)
 	_check(app.mode == "ready" and app.role == "a" and app.journey.replacing(), "With access back Play my turn again works")
+	app.ending_flow = PlayingEnding.new(app)
+	app.mode = EndingFlow.MODE
+	store.revoke()
+	_check(app.mode == EndingFlow.MODE, "Access re-checked during an ending leaves the scene up: " + str(app.mode))
+	await _close(app)
+
+class PlayingEnding extends EndingFlow:
+	func playing() -> bool: return true
+
+## Back during the hold at a replay's end (its faces popping) pauses, never leaves.
+func _back_on_held_replay() -> void:
+	var app := _open(Registry.RELAY, _seeded("held-replay"))
+	_check(app.journey.accept_recording(_fixture("relay-a")), "Held replay fixture accepts the first turn")
+	app._show_ready()
+	app.mode = "replay"
+	app.running = false
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_check(app.mode == "paused" and not app._leaving, "Back on a held replay pauses it: " + str(app.mode))
 	await _close(app)
 
 func _open(key: String, path: String) -> Node:

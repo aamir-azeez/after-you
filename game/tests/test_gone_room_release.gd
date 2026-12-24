@@ -33,13 +33,14 @@ func _run() -> void:
 
 func _index_scope() -> String: return "relay-lobby-v2:"+HOST
 
-## Every saved scope except the lobby index, as bytes.
+## Every saved scope except the lobby index and the list of rooms with an unsent turn, as bytes.
 func _journals(store: RefCounted) -> PackedByteArray:
 	return _journals_of(store.saved)
 
 func _journals_of(saved: Dictionary) -> PackedByteArray:
 	var kept: Dictionary = saved.duplicate(true)
 	kept.erase(_index_scope())
+	kept.erase("relay-unsent-v1:"+HOST)
 	return var_to_bytes(kept)
 
 func _room_bytes(store: RefCounted, room_id: String) -> PackedByteArray:
@@ -52,13 +53,12 @@ func _gone_turn(answer: String) -> void:
 	var journals := _journals(c.h.store)
 	var room_bytes := _room_bytes(c.h.store,ORDINARY)
 	var count: int = c.h.calls.size()
-	_check(not await online.open_room(NEXT_ROOM) and c.h.calls.size() == count,answer+": the held turn blocks other rooms before the check")
 	_check(await online.prepare_archived_navigation(),answer+": the check releases the room")
 	_check(c.h.calls.size() == count+1 and c.h.calls.back().method == HTTPClient.METHOD_GET and c.h.calls.back().path == "/v2/rooms/"+ORDINARY,answer+": one GET, and the turn is never sent")
 	_check(online.last_room().is_empty() and online.coordinator == null and online.last_error.is_empty(),answer+": the gone room is no longer the last room")
 	_check(online.take_released_room_note() == PlayerCopy.ROOMS_API_A7ACF38988EE and online.take_released_room_note().is_empty(),answer+": the player is told once that the room was closed")
 	_check(_journals(c.h.store) == journals and not c.h.store.saved[_room_scope(ORDINARY)].pending.is_empty(),answer+": the turn's journal keeps its exact bytes")
-	_check(online.can_leave() and await online.open_room(NEXT_ROOM) and online.last_room() == NEXT_ROOM,answer+": other rooms open again")
+	_check(online.can_leave() and await online.open_room(NEXT_ROOM) and online.last_room() == NEXT_ROOM,answer+": other rooms open")
 	_check(_room_bytes(c.h.store,ORDINARY) == room_bytes,answer+": opening another room leaves the old journal alone")
 	c.h.free()
 
@@ -68,12 +68,11 @@ func _uncertain_turn(answer: String) -> void:
 	var online := _cold(c)
 	var before: Dictionary = c.h.store.saved.duplicate(true)
 	var count: int = c.h.calls.size()
-	_check(not await online.prepare_archived_navigation(),answer+": an answer that is not a definitive gone keeps the hold")
+	_check(await online.prepare_archived_navigation(),answer+": an answer that is not a definitive gone stops nothing")
 	_check(online.last_room() == ORDINARY and online.take_released_room_note().is_empty() and Canonical.same(before,c.h.store.saved),answer+": nothing is released or written")
-	_check(not await online.open_room(NEXT_ROOM) and c.h.calls.size() == count+1,answer+": other rooms stay held, as today")
-	# The retry that follows still works once the server answers.
+	_check(c.h.calls.size() == count+1 and await online.open_room(NEXT_ROOM),answer+": another room opens")
 	c.h.replies.erase("/v2/rooms/"+ORDINARY)
-	_check(await online.prepare_archived_navigation() and online.coordinator != null and not online.coordinator.pending().is_empty(),answer+": a later check of the live room restores its held turn")
+	_check(await online.open_room(ORDINARY) and not online.coordinator.pending().is_empty(),answer+": the room still has its turn once the server answers")
 	c.h.free()
 
 ## Taps and identity changes while the check's read is out.
@@ -131,14 +130,14 @@ func _late_reply() -> void:
 	var online := Online.new(h,h.identity,h.store)
 	online.capabilities = {"mutations_enabled":true}
 	var count: int = h.calls.size()
-	_check(await online.prepare_archived_navigation() and h.calls.size() == count and online.coordinator != null and not online.coordinator.pending().is_empty(),"The held turn is restored from its saved proof")
+	_check(await online.prepare_archived_navigation() and h.calls.size() == count and await online.open_room(ORDINARY) and not online.coordinator.pending().is_empty(),"The held turn is restored from its saved proof")
 	# The friend's phone removes the room; the list drops it and its proof.
 	h.rooms.erase(ORDINARY)
 	h.replies["/v2/capabilities"] = {"ok":true,"data":{"api_version":2,"simulation_version":2,"recording_version":2,"mutations_enabled":true,"validation":"structural_client_replay_required","chapters":[]}}
 	h.replies["/v2/rooms"] = {"ok":true,"data":{"rooms":[h.rooms[NEXT_ROOM]]}}
 	_check(await online.load_lobby() and not online.standalone_room_proven(ORDINARY) and online.room_ids() == [NEXT_ROOM],"The refreshed list no longer has the room")
 	var old: RefCounted = online.coordinator
-	_check(not await online.open_room(NEXT_ROOM) and online.last_room() == ORDINARY,"The bound turn still holds other rooms")
+	_check(online.last_room() == ORDINARY and online.can_leave(),"The bound turn stays with its room and stops nothing")
 	var journals := _journals(h.store)
 	var room_bytes := _room_bytes(h.store,ORDINARY)
 	count = h.calls.size()
@@ -186,7 +185,7 @@ func _two_phones() -> void:
 	var count: int = c.h.calls.size()
 	_check(await first.prepare_archived_navigation() and first.last_room().is_empty(),"The first phone releases the room")
 	_check(c.h.calls.size() == count+1 and c.h.calls.back().method == HTTPClient.METHOD_GET,"It sends only its one read")
-	_check(Canonical.same(other_before,other_store.saved) and second.last_room() == ORDINARY and not await second.open_room(NEXT_ROOM),"The second phone still holds its own turn until it checks")
+	_check(Canonical.same(other_before,other_store.saved) and second.last_room() == ORDINARY,"The second phone still holds its own turn until it checks")
 	_check(await second.prepare_archived_navigation() and await second.open_room(NEXT_ROOM),"Its own check releases it too")
 	_check(_room_bytes(other_store,ORDINARY) == room_bytes and _room_bytes(c.h.store,ORDINARY) == room_bytes,"Both phones keep the turn's journal unchanged")
 	c.h.free()
@@ -204,7 +203,6 @@ func _story_room_left_lists() -> void:
 	var room_bytes := _room_bytes(c.h.store,STORY_ROOM)
 	var online := _cold(c)
 	_check(await online.load_lobby() and not STORY_ROOM in online.room_ids() and online.last_room() == STORY_ROOM,"Story: the list no longer shows the room, which is still the last room")
-	_check(not await online.open_room(NEXT_ROOM),"Story: its held turn holds other rooms until it is checked")
 	var count: int = c.h.calls.size()
 	_check(await online.prepare_archived_navigation() and online.archived_room_kind(STORY_ROOM) == "story" and online.coordinator == null,"Story: the 409 answer releases navigation")
 	_check(c.h.calls.size() == count+1 and c.h.calls.back().method == HTTPClient.METHOD_GET,"Story: one GET, and the turn is never sent")

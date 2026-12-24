@@ -1,5 +1,6 @@
 extends RefCounted
 ## Shared controls for the original islands and authored chapters.
+const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const BackLayers = preload("res://presentation/back_layers.gd")
 const INK := UiTokens.INK
@@ -284,7 +285,7 @@ static func _choice_input(button: OptionButton, event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT:
 		if click.pressed: _begin_choice_press(button)
-		elif _end_choice_press(button) and Rect2(Vector2.ZERO,button.size).has_point(click.position):
+		elif _end_choice_press(button) and TapReach.takes(button,click.position):
 			open_choices(button)
 	elif event.is_action_pressed("ui_accept"):
 		button.accept_event()

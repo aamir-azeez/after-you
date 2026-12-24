@@ -70,6 +70,9 @@ jobs:
       - name: Verify native dependency notices
         shell: pwsh
         run: python ./scripts/test-native-notices.py
+      - name: Check that no text outside the game types a character's name
+        shell: pwsh
+        run: python ./scripts/test-cast-names.py
       - name: Print release notes from the bundled changelog
         shell: pwsh
         run: ./scripts/test-release-notes.ps1

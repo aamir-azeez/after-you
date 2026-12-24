@@ -8,6 +8,7 @@ const SafeArea = preload("res://presentation/safe_area.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FOLDER := "res://assets/talk/window/"
 const FRAME := 384
 const FOODS := ["sandwich", "apple", "pudding"]
@@ -70,7 +71,7 @@ func open(look: String, bell: Rect2, wave: bool, food: String = FOODS[0]) -> voi
 	_food = food
 	_wave = wave and not reduced
 	_bell = bell
-	_sheet = load(sheet_path(look, food))
+	_sheet = LazyScripts.fetch(sheet_path(look, food))
 	_time = 0.0
 	_index = -1
 	_faces.clear()

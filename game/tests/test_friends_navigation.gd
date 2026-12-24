@@ -2,6 +2,7 @@ extends "res://tests/test_relay_online.gd"
 var friend_family := 2
 var shared_friend_room: Variant = null
 var friend_clock := 1000
+const InGameModal = preload("res://presentation/in_game_modal.gd")
 const LEGACY_CODE := "B1B1B1B1B1B1B1B1B1B1"
 
 func _run() -> void:
@@ -125,6 +126,7 @@ func _run() -> void:
 	await _host_from_friends(viewport,app,api)
 	await _direct_room_actions(viewport,app,api)
 	await _notification_entry_points(app,api)
+	await _picture_mode_leaves_home(app)
 	viewport.queue_free()
 	await process_frame
 	await create_timer(0.2).timeout
@@ -132,6 +134,37 @@ func _run() -> void:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(path+suffix)
 	print("FRIENDS NAVIGATION: %d checks, %d failures"%[checks,failures])
 	quit(1 if failures else 0)
+
+## Picture mode never stays over what Main opens next: Friends from a pop-up's View, a room from an alert, a card.
+func _picture_mode_leaves_home(app: Node) -> void:
+	if is_instance_valid(app.relay_child): app.relay_child._leave()
+	app._show_home()
+	await process_frame
+	_check(app._home_free_for_card(),"Home is free for its own cards before picture mode")
+	app._open_picture()
+	var picture: Node=app.picture
+	_check(app._picture_open() and not app._home_free_for_card(),"Home's own cards wait while picture mode is open")
+	await app._show_friends()
+	await process_frame
+	_check(app.friends_flow.is_open() and not app._picture_open() and not is_instance_valid(picture) and not app.ui.visible,"Friends closes picture mode and keeps the screen as it opens it")
+	app.friends_flow.screen.close()
+	await process_frame
+	app._show_home()
+	await process_frame
+	app._open_picture()
+	picture=app.picture
+	_check(app._picture_open(),"Picture mode opens again on Home")
+	await app.notification_flow._open_turn_room(ROOM)
+	await RoomEntry.built(self, app)
+	_check(is_instance_valid(app.relay_child) and not app._picture_open() and not is_instance_valid(picture) and not app.ui.visible,"A room opened from an alert closes picture mode")
+	if is_instance_valid(app.relay_child): app.relay_child._leave()
+	app._show_home()
+	await process_frame
+	app._open_picture()
+	var card: Control=InGameModal.open(app.ui,"PictureCover","Card")
+	_check(not app._picture_open(),"A card over Home closes picture mode")
+	card.close()
+	await process_frame
 
 func _system_back() -> void:
 	# Match Window's parent-first platform notification, then its actual signal

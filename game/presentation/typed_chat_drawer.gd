@@ -51,7 +51,7 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 ## Builds the drawer for `typed_flow` (typed_chat_flow.gd); `partner_name` heads the field's hint. The flow keeps whether it
-## was open and what it had shown, across a page redraw.
+## was open, what it had shown and the words being typed, across a page redraw.
 func build(typed_flow: RefCounted, partner_name: String) -> void:
 	flow = typed_flow
 	partner = partner_name
@@ -94,6 +94,12 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	field.input.resized.connect(func() -> void: field.set_placeholder(_hint()))
 	_panel.clip_contents = true
 	field.submitted.connect(_send)
+	field.input.text = flow.draft
+	field.input.caret_column = flow.draft_caret
+	field.set_busy(flow.sending)
+	field.input.text_changed.connect(func(text: String) -> void: flow.draft = text)
+	field.input.tree_exiting.connect(_keep_typing)
+	flow.send_ended.connect(_sent)
 	field.shield_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(PlayerCopy.TYPED_STRANGER_RULES))
 	field.paused_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(field.paused_note()))
 	_strip = Control.new()
@@ -154,7 +160,18 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	if _open:
 		BackLayers.add(self, close)
 		_mark_seen()
+		# The redraw that just took the field away gives the typing back.
+		if flow.typing_cut_at == Engine.get_process_frames() and field.input.is_visible_in_tree(): field.input.grab_focus()
 	set_process(true)
+
+## The field goes (its page is redrawn, or left): where the caret was, and whether it was being typed in.
+func _keep_typing() -> void:
+	flow.draft_caret = field.input.caret_column
+	flow.typing_cut_at = Engine.get_process_frames() if field.input.has_focus() else -1
+
+## Whether a card of the drawer's own (Report or Block) is up: a page redraw waits for it.
+func card_open() -> bool:
+	return get_children().any(func(child: Node) -> bool: return child is CanvasLayer and not child.is_queued_for_deletion())
 
 ## "Write to <name>", or "Write here" when the name would be cut off in the narrow field.
 func _hint() -> String:
@@ -180,9 +197,12 @@ func panel_height() -> float:
 func _top() -> float:
 	return clampf(size.y * 0.24, 150.0, 300.0)
 
-## Where the panel sits at a slide of 0 (closed: only the tab shows) to 1 (open).
+## Where the panel sits at a slide of 0 (closed: only the tab shows) to 1 (open). Closed it is hidden: beside a camera cutout
+## the page starts further in, and the panel's end would show in the strip. It shows from the moment it starts to open, since
+## a hidden list has no height to scroll to its newest line.
 func _slide_to(slide: float) -> void:
 	var width := panel_width()
+	_panel.visible = _open or slide > 0.0
 	_panel.position = Vector2(-width * (1.0 - slide), _top())
 	_tab.position = Vector2(_panel.position.x + width, _top() + 20.0)
 	_tab.get_node("TabIcon").visible = slide < 0.5
@@ -238,6 +258,7 @@ func _move(target: float) -> void:
 	if reduced_motion or not is_inside_tree():
 		_slide_to(target)
 		return
+	_slide_to(_slide)
 	_tween = create_tween()
 	_tween.tween_method(_slide_to, _slide, target, SLIDE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
@@ -291,6 +312,7 @@ func _process(delta: float) -> void:
 	_poll += delta
 	if _poll < POLL_SECONDS: return
 	_poll = 0.0
+	if _open: flow.ready()
 	_refresh_messages()
 
 func apply_mode() -> void:
@@ -300,9 +322,10 @@ func apply_mode() -> void:
 	field.set_shield(Rules.shielded(flow.tier()))
 	field.set_placeholder(_hint())
 
+## By the friend's newest line: one of theirs may still arrive with a lower id than your own last one.
 func _mark_seen() -> void:
 	var messages: Array = flow.messages()
-	if not messages.is_empty(): _seen = int(messages[-1].id)
+	_seen = maxi(_seen, int(Rules.last_from_friend(messages).get("id", 0)))
 	flow.drawer_seen = _seen
 	_update_dot(messages)
 
@@ -379,7 +402,7 @@ func _scroll_down() -> void:
 	if not is_instance_valid(_scroll): return
 	_scroll_to_end()
 	if not is_inside_tree(): return
-	get_tree().process_frame.connect(_scroll_to_end, CONNECT_ONE_SHOT)
+	if not get_tree().process_frame.is_connected(_scroll_to_end): get_tree().process_frame.connect(_scroll_to_end, CONNECT_ONE_SHOT)
 
 ## A method, not a lambda: a method connection drops itself when the drawer is freed before the frame ends.
 func _scroll_to_end() -> void:
@@ -387,11 +410,9 @@ func _scroll_to_end() -> void:
 
 func _send(text: String) -> void:
 	field.set_busy(true)
-	var result: Dictionary = await flow.send(text, _tab)
-	if not is_instance_valid(field): return
+	flow.send(text, _tab)
+
+func _sent(result: Dictionary) -> void:
 	apply_mode()
-	field.finish(bool(result.get("ok", false)), str(result.get("line", "")))
-	if result.get("ok", false):
-		_refresh_messages()
-		_mark_seen()
-	elif str(result.get("kind", "")) == "restricted": apply_mode()
+	field.finish(result.ok, str(result.get("line", "")), flow.draft)
+	if result.ok: _refresh_messages()

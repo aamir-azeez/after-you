@@ -133,8 +133,8 @@ func _quiet() -> bool:
 	for device: Node in devices:
 		if not device.running(): continue
 		var app: Node = device.app
-		if device.api._queue.busy() or device.api.held > 0: return false
-		if app.relay_session != null and app.relay_session.busy(): return false
+		if device.api._queue.busy() or device.api._turns.busy() or device.api.held > 0: return false
+		if app.relay_session != null and (app.relay_session.busy() or app.relay_session.unsent().sending()): return false
 		if app.room_hub_flow.inbox != null and app.room_hub_flow.inbox.busy: return false
 		# A hosting alert and its quiet retries belong to the step that hosted.
 		if (app.friend_room_events != null and app.friend_room_events.busy) or app.room_sharing.retrying(): return false

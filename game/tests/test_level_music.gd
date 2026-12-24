@@ -35,6 +35,7 @@ class Lobby extends Node:
 	var controls: GDScript = ChapterControls
 	var said: Array[String] = []
 	func _toast(text: String) -> void: said.append(text)
+	func _news(text: String) -> void: said.append(text)
 
 ## A level screen as far as the notice reads it.
 class Screen extends Node:
@@ -63,6 +64,7 @@ func _run() -> void:
 	await _guest()
 	await _missing_and_failing()
 	await _tried_again()
+	await _records_told()
 	await _after_a_restart()
 	await _back_online_and_damaged()
 	await _connection_lost_halfway()
@@ -308,7 +310,7 @@ func _missing_and_failing() -> void:
 		for i in 3:
 			node._retry_in = 0.0
 			await _frames()
-		_check(_toast().is_empty() and toast._queue.is_empty(), how + ": it is not said again for the automatic tries")
+		_check(_toast().is_empty() and toast.waiting_lines().is_empty(), how + ": it is not said again for the automatic tries")
 		# The button on the notice tries again, and says so again if it fails again.
 		var before := asked.size()
 		Notice.current._failed("long-way-home")
@@ -352,6 +354,49 @@ func _tried_again() -> void:
 	_check(await _until(func() -> bool: return probe.music_path == Soundscape.MUSIC_DIR + "long-way-home.ogg" and probe._music_voice.playing), "Ignored, left and reopened: it downloads and plays")
 	_check(await _until(func() -> bool: return LevelMusic.remembered().is_empty()), "Nothing is left wanted")
 	probe.queue_free()
+	await _done(node)
+
+## An owned record that fails with the Wardrobe closed is told like level music: once, with Try again.
+func _records_told() -> void:
+	var node := _node()
+	var records: Array = RecordDownloads.RecordFiles.FILES.keys().slice(0, 2)
+	RecordDownloads.attach(node, func() -> Array: return records, "")
+	var here: Array[String] = [""]
+	Notice.current.said = func(id: String) -> bool: return id == here[0]
+	says = {records[0]: "away", records[1]: "away"}
+	node.scan()
+	_check(await _until(func() -> bool: return _toast() == PlayerCopy.LEVEL_MUSIC_FAILED), "A record that did not download is said with no page open")
+	var toast: Node = Notice.current._own
+	toast.dismiss()
+	for i in 4:
+		node._retry_in = 0.0
+		await _frames()
+	_check(asked.size() >= 4 and records.all(func(id: String) -> bool: return id in asked) and _toast().is_empty() and toast.waiting_lines().is_empty(), "Neither its later tries nor the next record's say it again: %s" % [asked])
+	# Another file landing does not make an old failure new.
+	node.arrived.emit("long-way-home")
+	node.failed.emit(records[0])
+	await _frames()
+	_check(_toast().is_empty(), "A file that lands does not bring an old failure back")
+	# The Wardrobe says it itself while the record is picked there: one line, not two; a new tap hears again.
+	node._queue.clear()
+	here[0] = records[0]
+	node.ask(records[0])
+	node.failed.emit(records[0])
+	await _frames()
+	_check(_toast().is_empty() and Notice.current._failure_told, "Said on the open page, it is not said twice")
+	here[0] = ""
+	node.ask(records[1])
+	node.failed.emit(records[1])
+	_check(await _until(func() -> bool: return _toast() == PlayerCopy.LEVEL_MUSIC_FAILED), "A new tap that fails is said again")
+	# Try again asks for the records too.
+	asked = []
+	says = {records[0]: "gone", records[1]: "gone"}
+	node._active = ""
+	node._queue.clear()
+	Notice.current._retry()
+	_check(await _until(func() -> bool: return records.all(func(id: String) -> bool: return id in asked)), "Try again asks for every record that failed: %s" % [asked])
+	Notice.current.said = Callable()
+	if is_instance_valid(Notice.current._own): Notice.current._own.dismiss()
 	await _done(node)
 
 ## A guest's level (no Full Journey) is wanted again at the next start.

@@ -72,6 +72,7 @@ class ControlsStub extends CanvasLayer:
 	func dim_stick(_dim: bool) -> void: pass
 	func card_home(_action: Callable) -> Button: return null
 	func card_back(_action: Callable, _label: String) -> Button: return null
+	func card_picture(_action: Callable) -> Button: return null
 	func centre_card_title() -> void: pass
 	func show_tries(_tries: int) -> void: pass
 	func show_penalty(_seconds: int) -> void: pass

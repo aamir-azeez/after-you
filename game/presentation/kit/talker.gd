@@ -86,6 +86,8 @@ func say(mood: String, seconds: float) -> void:
 func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0) -> void:
 	_talking = seconds
 	_scene = true
+	# A walk a talk began is the scene's now.
+	_to = Vector3.INF
 	_pace = pace
 	var known: Array = clips.map(func(clip: Variant) -> String: return CLIPS.get(str(clip), str(clip))).filter(func(clip: String) -> bool: return _meta.clips.has(clip))
 	if not known.is_empty(): _play(known[0])

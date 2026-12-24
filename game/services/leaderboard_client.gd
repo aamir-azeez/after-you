@@ -25,6 +25,8 @@ const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PREFIX := "/v1/leaderboards/"
 const POST_PATH := "/v1/leaderboards/post"
+## Post refusals that never change: the room left the server, or its run is not the one this phone holds.
+const GONE := ["room_not_found", "replay_transferred", "room_deleted", "room_closed", "run_mismatch"]
 const VIEW_KEEP_MS := 60_000
 ## The name switch file of 0.9.0 and the 0.9.1 betas; nothing reads it now (forget_owner removes it).
 const LEGACY_CHOICE_PATH := "user://leaderboard-name.json"
@@ -99,7 +101,8 @@ func report(key: String, entry_id: String) -> Dictionary:
 ## leaderboards/routes.ts): {ok, status} where status is "posted",
 ## "not_placed", "not_postable", "off" (the server has the rule off now) or
 ## "platform_required" with `you` and `partner` (whether each has a link);
-## {ok: false, code} when it could not ask.
+## {ok: false, code, retry_helps, gone} when it did not post: `retry_helps` when no
+## answer or a busy server may pass, `gone` when the server has no such room or takes no such run, ever.
 ## `chapter_key`: an open turns chapter's run goes to POST_PATH/<room id> as this
 ## phone's own nested copy of it (WIRE.md section 10), whatever the platform
 ## rule says, since the server keeps only fingerprints.
@@ -108,19 +111,19 @@ func post_room(room_id: String, chapter_key: String = "") -> Dictionary:
 	var body := {"schema_version": 1, "room_id": room_id}
 	if not chapter_key.is_empty() and OpenTurns.pinned(Registry.definition(chapter_key)):
 		var run := OpenTurnStore.new(_owner, room_id).final_run(chapter_key)
-		if run.is_empty(): return {"ok": false, "code": "turns_missing"}
+		if run.is_empty(): return {"ok": false, "code": "turns_missing", "retry_helps": false, "gone": false}
 		path = POST_PATH + "/" + room_id
 		body = {"schema_version": 1, "checkpoint": run}
 	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, path, body)
 	if not response.get("ok", false):
 		if int(response.get("status", 0)) == 404 and str(response.get("code", "")) == "not_found": return {"ok": true, "status": "off"}
-		return {"ok": false, "code": str(response.get("code", ""))}
+		return {"ok": false, "code": str(response.get("code", "")), "retry_helps": RoomsApi.result_retry_helps(response), "gone": str(response.get("code", "")) in GONE}
 	var data: Variant = response.get("data")
-	if not data is Dictionary or not Typed.equal(data.get("schema_version"), 1): return {"ok": false, "code": "invalid_response"}
+	if not data is Dictionary or not Typed.equal(data.get("schema_version"), 1): return {"ok": false, "code": "invalid_response", "retry_helps": false, "gone": false}
 	var status: Variant = data.get("status")
 	if status == "platform_required" and data.get("you") is bool and data.get("partner") is bool: return {"ok": true, "status": status, "you": data.you, "partner": data.partner}
 	if status in ["posted", "not_placed", "not_postable"]: return {"ok": true, "status": status}
-	return {"ok": false, "code": "invalid_response"}
+	return {"ok": false, "code": "invalid_response", "retry_helps": false, "gone": false}
 
 ## {ok, parts, reactions} for the run `row` (a row of board `key`, with a replay_hash) of
 ## chapter `chapter_key`: the viewer's parts, decoded and hash-checked, or {ok: false, code}.

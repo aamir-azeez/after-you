@@ -6,6 +6,7 @@ const Typed = preload("res://services/typed_values.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const Usernames = preload("res://services/usernames.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
+const Items = preload("res://services/items.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
 const BlobCodec = preload("res://services/blob_codec.gd")
 ## One bounded request at a time, in the order asked (services/request_queue.gd).
@@ -71,6 +72,8 @@ var _queue := RequestQueue.new()
 ## Big downloads (a room attempt, a replay transfer) wait in their own lane, so a slow one never
 ## holds a tap or a refresh in the main queue. Writes and every other read stay in the main queue.
 var _downloads := RequestQueue.new()
+## Turns wait in their own lane too: a room's slow turn never holds a tap for another room.
+var _turns := RequestQueue.new()
 ## Main's API tells the app whether the server is reached (services/connectivity.gd); others say nothing.
 var connectivity: RefCounted = null
 ## A request came back 426 client_update_required (a route that refuses this build).
@@ -101,7 +104,7 @@ func _request_json(method: int, path: String, body: Dictionary, extra: PackedStr
 	var asker := player_id
 	var payload := "" if method==HTTPClient.METHOD_GET else JSON.stringify(body)
 	if compressed_supported and compressed_turn_path(method,path):
-		return await _queue.run(func() -> Dictionary: return await _compressed_turn(path,headers,payload,asker),
+		return await _turns.run(func() -> Dictionary: return await _compressed_turn(path,headers,payload,asker),
 			_refused.bind(method,path),_same_identity(still),"")
 	return await _lane(method,path,false).run(func() -> Dictionary: return _result(await _send(method,path,headers,payload),method,path,asker),
 		_refused.bind(method,path),_same_identity(still),_read_key(method,path,headers))
@@ -136,10 +139,12 @@ func request_raw(method: int, path: String, body: PackedByteArray = PackedByteAr
 func drop_unwanted_requests() -> void:
 	_queue.drop_unwanted()
 	_downloads.drop_unwanted()
+	_turns.drop_unwanted()
 
-## The lane a request waits in: reads of bytes and of a replay transfer take the download lane.
+## The lane a request waits in: reads of bytes and of a replay transfer take the download lane, a sent turn its own.
 func _lane(method: int, path: String, raw: bool) -> RequestQueue:
 	if method == HTTPClient.METHOD_GET and (raw or RegEx.create_from_string("^/v2/rooms/[A-Za-z0-9_-]{22}/replay-transfer$").search(path) != null): return _downloads
+	if compressed_turn_path(method,path): return _turns
 	return _queue
 
 ## Credentials are read when the request is asked for, never when its turn comes.
@@ -359,6 +364,8 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	# This build keeps Pollen (services/pollen_wallet.gd): the capability, and a turn's
 	# credit beside its reply. rooms_api takes the credit out of the reply.
 	if pollen_path(method, path): headers.append(PollenWallet.HEADER)
+	# This build draws items (services/items.gd): their counts on the wallet read, buying and using them, and renaming for a name tag.
+	if path.begins_with("/v1/pollen") or path.begins_with("/v1/profile/"): headers.append(Items.HEADER)
 	# This build draws each player's look: the capability, the partner's look and
 	# turns' looks beside a room's reads and turns, and every turn's look beside a
 	# replay transfer. rooms_api takes the looks out of the reply.

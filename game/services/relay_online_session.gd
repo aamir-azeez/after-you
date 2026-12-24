@@ -4,6 +4,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## App adapter: one API owner, durable lobby requests, and one active room.
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
 const Store = preload("res://services/relay_online_store.gd")
+const UnsentTurns = preload("res://services/unsent_turns.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const RetiredMarks = preload("res://services/retired_room_marks.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
@@ -83,6 +84,8 @@ var capabilities: Dictionary = {}:
 		publish_photo_words()
 ## The player's own Photos switch (Main sets it from Settings); photos_on() needs it and the server's switch.
 var photos_setting: Callable
+## () -> bool: a room is up, or on its way in (Main); a turn of that room is its own to send.
+var room_on_screen: Callable
 var _photo_gate: Dictionary = {}
 var _photos_pushed := false
 var _supported_chapters: Array[Dictionary] = []
@@ -97,6 +100,9 @@ var _bound_room := ""
 var _owner := ""
 var _epoch := -1
 var _busy := false
+## The request _busy is for: one let go (let_turn_go) no longer clears it.
+var _call_serial := 0
+var _unsent: RefCounted = UnsentTurns.new(self)
 var _generation := 0
 ## Bumped whenever what archived_room_kind answers can change besides an identity change.
 var _evidence_revision := 0
@@ -147,6 +153,7 @@ func invalidate_identity() -> void:
 	_redo_read_key = ""
 	_redo_read_result = {}
 	_generation += 1
+	_unsent.reset()
 	for reference: WeakRef in _photo_controllers:
 		var controller: RefCounted = reference.get_ref()
 		if controller != null:
@@ -539,6 +546,7 @@ func _load_capabilities(still: Callable) -> bool:
 	var scope := nickname_scope()
 	if not scope.is_empty(): DisplayNames.shared().set_enabled(str(scope.server), str(scope.owner), display_names_supported())
 	if not scope.is_empty(): DisplayNames.shared().set_usernames(str(scope.server), str(scope.owner), usernames_supported())
+	if not scope.is_empty(): DisplayNames.shared().set_two_names(str(scope.server), str(scope.owner), Typed.equal(capabilities.get("two_names_version"), 1.0))
 	# The faces this server takes, for every faces card wherever it shows (services/face_packs.gd).
 	if not scope.is_empty(): FacePacks.note_version(str(scope.server), str(scope.owner), face_version())
 	# Home's rows that follow the server's public switches keep this answer too (services/server_switches.gd).
@@ -660,9 +668,9 @@ func room_title(room_id: String) -> String:
 func chapter_key() -> String:
 	return coordinator.chapter_key() if _ready() and coordinator != null else ""
 
-## Whether another screen may take over now: a durable chapter request kept
-## over a restart must finish first. A local scope read only; it never probes
-## another join endpoint.
+## Whether another screen may take over now: a create or join request kept over
+## a restart must finish first. A room's turn that is not confirmed holds only
+## its own room (services/unsent_turns.gd), as a saved redo request does.
 func can_leave() -> bool:
 	if not _ready() or busy():
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_78B4A09B905D
@@ -670,12 +678,12 @@ func can_leave() -> bool:
 	if not _index.pending.is_empty():
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_800EE194F524
 		return false
-	if not _restore_previous_room(): return false
-	if coordinator != null and (coordinator.read_only or not coordinator.pending().is_empty()):
-		last_error = PlayerCopy.RELAY_ONLINE_SESSION_1BE2F671819A
-		return false
-	# A saved redo request holds only its own room (redo_client.gd keeps it in that room's scope).
 	return true
+
+## Whether the last room holds a turn being played, which a tapped alert or link
+## leaves alone. A finished turn on its way keeps its draft too, and holds nothing.
+func turn_in_play() -> bool:
+	return coordinator != null and coordinator.waiting_request().is_empty() and not coordinator.draft().is_empty()
 
 ## `hard`: a hard room (services/hard_mode.gd), only where the server plays them.
 func create_room(chapter: String = Registry.RELAY, hard: bool = false) -> String:
@@ -798,23 +806,30 @@ func retry_lobby() -> String:
 	# A friend's room from an older app, on an earlier definition of its level
 	# (Registry.retired), never opens here, so the join settles now instead of
 	# holding every other room behind it.
-	if request.path == "/v2/rooms/join" and Registry.retired(room):
-		if not _ready() or not Typed.same(_index.pending, request): return ""
-		var settled := _index.duplicate(true)
-		settled.pending = {}
-		if not _write_index(settled): return ""
-		last_error = PlayerCopy.JOIN_BEFORE_UPDATE
-		return ""
+	if request.path == "/v2/rooms/join" and Registry.retired(room): return _settle_old_join(request)
 	# Creation/join acceptance alone cannot bypass the coordinator's full
 	# native checkpoint validation. Keep the pending key until that read passes.
+	_open_before_update = false
 	if not await open_room(room.room_id):
-		return ""
+		# So does one whose turns were made before the level changed.
+		return _settle_old_join(request) if request.path == "/v2/rooms/join" and _open_before_update else ""
 	if request.path == "/v2/rooms" and (coordinator.chapter_key() != Registry.resolve(request.body) or coordinator.snapshot().get("simulation_version") != request.body.get("simulation_version")):
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_DD6B81F86F45
 		return ""
 	var next := _index.duplicate(true)
 	next.pending = {}
 	return str(room.room_id) if _write_index(next) else ""
+
+## Whether the last open_room was refused for a turn made before its level changed.
+var _open_before_update := false
+
+## Lets go of a join to a room that never opens on this app, and says why.
+func _settle_old_join(request: Dictionary) -> String:
+	if not _ready() or not Typed.same(_index.pending, request): return ""
+	var settled := _index.duplicate(true)
+	settled.pending = {}
+	if _write_index(settled): last_error = PlayerCopy.JOIN_BEFORE_UPDATE
+	return ""
 
 ## Create and join refusals that will answer the same on every retry
 ## (backend v2/routes.ts and v2/room.ts): the invitation is wrong, expired,
@@ -842,13 +857,6 @@ func open_room(room_id: String) -> bool:
 		return false
 	if room_before_update(room_id):
 		last_error = PlayerCopy.ROOM_BEFORE_UPDATE
-		return false
-	if not _restore_previous_room(): return false
-	if coordinator != null and coordinator.read_only and room_id != _bound_room:
-		last_error = PlayerCopy.RELAY_ONLINE_SESSION_28632F597E2A
-		return false
-	if coordinator != null and not coordinator.pending().is_empty() and room_id != _index.last_room:
-		last_error = _turn_still_sending()
 		return false
 	# A room this phone has not proven to be an ordinary chapter room is read
 	# and checked before it is selected.
@@ -916,6 +924,7 @@ func redo_extras_supported() -> bool:
 func _ordinary_coordinator() -> RefCounted:
 	var background_writer: Callable = _store.save_scope if _store.get_script() == Store else Callable()
 	var result := Coordinator.new(transport,_store.load_scope,_store.save_scope,_identity,Callable(),background_writer)
+	if _store.has_method("keep_scope"): result.keep_old_room = _store.keep_scope
 	result.supported_simulation_versions = _simulation_versions()
 	result.accepted_pair_cache = accepted_pair_cache
 	result.partner_name_sink = _note_partner_name
@@ -929,17 +938,34 @@ func _ordinary_coordinator() -> RefCounted:
 	result.recover_replay_operation = recover_transferred_operation
 	return result
 
-func _restore_previous_room() -> bool:
-	if coordinator != null or _index.last_room.is_empty(): return true
-	if archived_room_kind(_index.last_room) == "story": return true
-	if not standalone_room_proven(_index.last_room):
-		last_error = PlayerCopy.MAIN_571E92F64ED1
-		return false
-	coordinator = _ordinary_coordinator()
-	if not _bind_room(_index.last_room):
-		last_error = coordinator.last_error
-		return false
-	return true
+## Turns finished in any room that the server has not confirmed (services/unsent_turns.gd).
+func unsent() -> RefCounted:
+	return _unsent
+
+## Whether `room_id` holds a turn its journal has not settled yet: only the room itself can do that.
+func holds_unsent_turn(room_id: String) -> bool:
+	if not _ready(): return false
+	if coordinator != null and _bound_room == room_id: return not coordinator.waiting_request().is_empty()
+	return _unsent.holds(room_id)
+
+func room_up() -> bool:
+	return room_on_screen.is_valid() and room_on_screen.call()
+
+## A tap for another room (`wanted`, or none yet) finds the turn of the room just
+## left still on its way. The turn is saved in its room, so the session stops
+## waiting for it; unsent() takes the reply.
+func let_turn_go(wanted: String = "") -> void:
+	if coordinator == null or not coordinator.busy() or not _busy or _bound_room == wanted or room_up(): return
+	if _transfer_busy or _opening or _retiring_selection or (_history != null and _history.busy()) or (_redo != null and _redo.busy): return
+	var request: Dictionary = coordinator.waiting_request()
+	if request.is_empty(): return
+	_unsent.note_left(_bound_room)
+	coordinator.invalidate_identity()
+	coordinator = null
+	_bound_room = ""
+	_room_selection_generation += 1
+	_busy = false
+	_call_serial += 1
 
 func _archived_lifetime() -> Dictionary:
 	var identity: Variant = _identity.call() if _identity.is_valid() else null
@@ -956,6 +982,10 @@ func archived_room_kind(room_id: String) -> String:
 	if lifetime.is_empty() or not Typed.same(lifetime,_archived_evidence_lifetime): return ""
 	return str(_archived_room_evidence.get(room_id,""))
 
+## Looks at the last room before another is opened: one from before its level was
+## updated, or gone from the server, stops being the room to go back to. Only a
+## changed player or a failed index save answers false. A room this cannot tell
+## holds nothing: each room is checked when it is opened itself.
 func prepare_archived_navigation() -> bool:
 	if not _ready() or busy(): return false
 	if _index.last_room.is_empty(): return true
@@ -963,12 +993,10 @@ func prepare_archived_navigation() -> bool:
 	# A room from before its level was updated (Registry.retired) never opens here:
 	# it stops being the room to go back to, and its kept bytes stay.
 	if room_before_update(room_id): return _forget_last_room(room_id)
-	if archived_room_kind(room_id) == "story" or standalone_room_proven(room_id):
-		var restored := _restore_previous_room()
-		if restored: last_error = ""
-		return restored
-	# An absent standalone_ids entry is not evidence of Story ownership. Read
-	# the OLD selection first; never load its pending request into the validator.
+	last_error = ""
+	if archived_room_kind(room_id) == "story" or standalone_room_proven(room_id): return true
+	# An absent standalone_ids entry is not evidence of Story ownership. Ask the
+	# server; never load its pending request into the validator.
 	var lease := _ordinary_lease()
 	_opening = true
 	var response := await _call(HTTPClient.METHOD_GET,"/v2/rooms/"+room_id)
@@ -981,18 +1009,9 @@ func prepare_archived_navigation() -> bool:
 		func(_scope: String,_value: Dictionary) -> Dictionary: return {"ok":false},_identity)
 	validator.supported_simulation_versions = _simulation_versions()
 	var kind := _classify_room_answer(room_id,response,validator) if validator.bind_room(room_id) else ""
-	if kind.is_empty():
-		if _room_gone(response): return _release_gone_room(room_id)
-		last_error = PlayerCopy.MAIN_571E92F64ED1
-		return false
-	# Restoring an ordinary cache leaves its original draft and pending bytes
-	# intact. Existing leave/create/open guards then enforce its recovery lock.
-	var restored := _restore_previous_room()
-	if restored: last_error = ""
-	elif response.get("code") == "replay_transferred":
-		# A finished room this phone holds no copy of has nothing to recover.
-		return _forget_last_room(room_id)
-	return restored
+	if kind.is_empty() and _room_gone(response): return _release_gone_room(room_id)
+	last_error = ""
+	return true
 
 ## Reads the server's answer to an ordinary read of a room this phone has not
 ## proven ordinary, and remembers what it proves for this identity: "story" for
@@ -1025,11 +1044,10 @@ static func _room_gone(response: Dictionary) -> bool:
 
 ## A checked read of this room said the server no longer has it (`_room_gone`).
 ## A turn or redo this phone still holds for it, whose reply was lost, can never
-## be accepted now, so the room stops holding every other room: it is no longer
-## the last room, its listed row and any coordinator or redo client bound to it
-## are dropped, and the player gets one note when such a request was held. Its
-## journals stay on disk exactly as they were. False only when the index save
-## fails; the room then stays held as before.
+## be accepted now: it is no longer the last room, its listed row and any
+## coordinator or redo client bound to it are dropped, and the player gets one
+## note when such a request was held. Its journals stay on disk exactly as they
+## were. False only when the index save fails.
 func _release_gone_room(room_id: String) -> bool:
 	var held: bool = _index.last_room == room_id and _room_recovery_pending(room_id)
 	if _index.last_room == room_id and not _forget_last_room(room_id): return false
@@ -1038,6 +1056,7 @@ func _release_gone_room(room_id: String) -> bool:
 	if _redo != null and (_redo.bound_room_id("relay") == room_id or str(_redo.pending().get("source", {}).get("room_id", "")) == room_id): _redo.invalidate()
 	_redo_read_key = ""
 	_redo_read_result = {}
+	_unsent.room_gone(room_id)
 	if held: _released_room_note = PlayerCopy.ROOMS_API_A7ACF38988EE
 	return true
 
@@ -1112,7 +1131,8 @@ func _probe_standalone_owned(room_id: String, lease: Dictionary) -> bool:
 		last_error = PlayerCopy.ROOM_BEFORE_UPDATE
 		return false
 	if kind != "ordinary" and not candidate.verify_room_snapshot(response.get("data")):
-		last_error = PlayerCopy.RELAY_ONLINE_SESSION_C0AD24FCB05A
+		_open_before_update = candidate.before_update()
+		last_error = PlayerCopy.JOIN_BEFORE_UPDATE if _open_before_update else PlayerCopy.RELAY_ONLINE_SESSION_C0AD24FCB05A
 		return false
 	# Finish the fallible native cache work before changing selection. If the
 	# later index save fails, only a verified, unselected cache may remain.
@@ -1165,7 +1185,20 @@ func transport(request: Dictionary) -> Dictionary:
 	if request.method == HTTPClient.METHOD_POST and not mutations_enabled():
 		return {"ok": false, "status": 503, "code": "v2_mutations_disabled"}
 	var headers: Variant = request.get("headers", PackedStringArray())
-	return await _call(request.method, request.path, request.body,headers if headers is PackedStringArray else PackedStringArray())
+	var room_id := _bound_room
+	_unsent.went_out(room_id)
+	var response := await _call(request.method, request.path, request.body,headers if headers is PackedStringArray else PackedStringArray())
+	_unsent.came_back(room_id, str(request.body.get("idempotency_key", "")), response)
+	return response
+
+## One saved turn of a room that is not open, sent as it was saved (services/unsent_turns.gd).
+## The session is not busy with it, so it holds no tap.
+func send_quietly(room_id: String, request: Dictionary) -> Dictionary:
+	if not _ready() or _api.player_id != _owner or str(_api.device_token).is_empty(): return {"ok": false, "ignored": true}
+	var generation := _generation
+	var asked := [_owner, _epoch]
+	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, "/v2/rooms/%s/%s" % [room_id, request.operation], request.body, func() -> bool: return generation == _generation)
+	return _ours(response, generation, asked)
 
 func chapter_pairs() -> Array:
 	if not _ready() or coordinator == null:
@@ -1351,8 +1384,9 @@ func _call(method: int, path: String, body: Dictionary = {}, headers: PackedStri
 	if not _ready() or _busy or _api.player_id != _owner or str(_api.device_token).is_empty():
 		return {"ok": false, "status": 0, "code": "request_busy"}
 	var generation := _generation
-	var owner := _owner
-	var epoch := _epoch
+	var asked := [_owner, _epoch]
+	_call_serial += 1
+	var serial := _call_serial
 	_busy = true
 	# request_json captures these verified headers synchronously before await.
 	var response: Dictionary
@@ -1360,28 +1394,29 @@ func _call(method: int, path: String, body: Dictionary = {}, headers: PackedStri
 	# A room poll's known-room header; an API without extra headers just reads the full room.
 	if not headers.is_empty() and _api.has_method("request_json_with_headers"): response = await _api.request_json_with_headers(method,path,body,headers,still)
 	else: response = await _api.request_json(method,path,body,still)
-	if generation == _generation:
+	if generation == _generation and serial == _call_serial:
 		_busy = false
+	return _ours(response, generation, asked)
+
+## A reply for the player who asked, or one to ignore when that changed meanwhile.
+func _ours(response: Dictionary, generation: int, asked: Array) -> Dictionary:
 	var identity: Dictionary = _identity.call()
-	if generation != _generation or not identity.get("ready", false) or identity.get("player_id") != owner or identity.get("epoch") != epoch:
-		return {"ok": false, "ignored": true, "status": 0, "code": "identity_changed"}
-	return response
+	if generation == _generation and identity.get("ready", false) and [identity.get("player_id"), identity.get("epoch")] == asked: return response
+	return {"ok": false, "ignored": true, "status": 0, "code": "identity_changed"}
 
 ## _call for byte bodies and replies (room attempts).
 func _call_raw(method: int, path: String, body: PackedByteArray) -> Dictionary:
 	if not _ready() or _busy or _api.player_id != _owner or str(_api.device_token).is_empty() or not _api.has_method("request_raw"):
 		return {"ok": false, "status": 0, "code": "request_busy"}
 	var generation := _generation
-	var owner := _owner
-	var epoch := _epoch
+	var asked := [_owner, _epoch]
+	_call_serial += 1
+	var serial := _call_serial
 	_busy = true
 	var response: Dictionary = await _api.request_raw(method, path, body, func() -> bool: return generation == _generation)
-	if generation == _generation:
+	if generation == _generation and serial == _call_serial:
 		_busy = false
-	var identity: Dictionary = _identity.call()
-	if generation != _generation or not identity.get("ready", false) or identity.get("player_id") != owner or identity.get("epoch") != epoch:
-		return {"ok": false, "ignored": true, "status": 0, "code": "identity_changed"}
-	return response
+	return _ours(response, generation, asked)
 
 func _ready() -> bool:
 	var identity: Dictionary = _identity.call()
@@ -1408,20 +1443,9 @@ func _ready() -> bool:
 		return false
 	return true
 
-## The toast for a turn of the current room that has not reached the server yet: it names the room and the way out.
-func _turn_still_sending() -> String:
-	return PlayerCopy.TURN_STILL_SENDING % str(_room_summaries.get(_index.last_room, {}).get("title", RoomChapterTitle.title(str(_room_chapters.get(_index.last_room, "")))))
-
 func _can_lobby_mutate() -> bool:
 	if not _ready() or busy() or not mutations_enabled():
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_D8B61E4543F4
-		return false
-	if not _restore_previous_room(): return false
-	if coordinator != null and coordinator.read_only:
-		last_error = PlayerCopy.RELAY_ONLINE_SESSION_93A87697D639
-		return false
-	if coordinator != null and not coordinator.pending().is_empty():
-		last_error = _turn_still_sending()
 		return false
 	return true
 
@@ -1457,6 +1481,7 @@ func _clear_terminal_redo(room_id: String) -> void:
 func _write_index(next: Dictionary) -> bool:
 	if not _ready() or not _valid_index(next):
 		return false
+	if not _index.last_room.is_empty() and next.last_room != _index.last_room: _unsent.note_left(_index.last_room)
 	var generation := _generation
 	if not _store.save_scope("relay-lobby-v2:" + _owner, next).get("ok", false):
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_E491F4F0F93A

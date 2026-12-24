@@ -219,7 +219,8 @@ func _button_in(node: Node, label: String) -> Button:
 	return null
 
 func _label_in(node: Node, text: String) -> bool:
-	return node.find_children("*","Label",true,false).any(func(label: Label) -> bool: return label.text == text)
+	# A close-up caption stacks its halves on a narrow card.
+	return node.find_children("*","Label",true,false).any(func(label: Label) -> bool: return label.text.replace("\n", " · ") == text)
 
 func _reveal(control: Control) -> void:
 	if control == null: return

@@ -144,6 +144,10 @@ var _energy: RefCounted
 var _rules_due := false
 ## The queue's level pick while it is up, and a Match found card shown now.
 var _queue_picker: Control
+## The levels picked for a new queue when the screen was closed under the pick (a card's way to the Store), so the
+## next pick starts with them.
+var _kept_levels: Array = []
+var _picking_new := false
 var _match_card: Control
 
 func _init(main: Node = null) -> void:
@@ -325,6 +329,7 @@ func open() -> void:
 ## Closes Duels for a screen Main shows instead; Main sets its mode first.
 func close() -> void:
 	if not is_open(): return
+	if _picking_new and Kit.showing(_queue_picker) and _queue_picker.multi != null: _kept_levels = _queue_picker.multi.picked_keys()
 	var page := screen
 	screen = null
 	page.close()
@@ -333,7 +338,6 @@ func _left() -> void:
 	screen = null
 	_queue_picker = null
 	_match_card = null
-	_unanswered.clear()
 	if host.mode == MODE_DUELS:
 		host.ui.visible = true
 		home_requested.emit()
@@ -536,7 +540,8 @@ func _open_queue_pick(changing: Dictionary = {}) -> void:
 	var items := QueuePick.entries(offered, open, func(key: String) -> String: return QueueKit.title_of(key))
 	var party: Dictionary = client().last_lobby().get("party", {})
 	var partner: Variant = party.get("partner") if party.get("intact", false) else null
-	var setup := QueuePick.config(items, QueuePick.start_picked(offered, open, changing.get("levels", [])), func(keys: Array) -> void: _queue_go(keys, changing), _close_queue_pick)
+	_picking_new = changing.is_empty()
+	var setup := QueuePick.config(items, QueuePick.start_picked(offered, open, _kept_levels if _picking_new else changing.get("levels", [])), func(keys: Array) -> void: _queue_go(keys, changing), _close_queue_pick)
 	setup.title = PlayerCopy.QUEUE_PICK_TITLE
 	setup.locked_tap = func(key: String) -> void: host._toast(ChapterUnlocks.reason(key, host._chapter_unlocks()))
 	setup.strip = QueuePick.party_strip(str(host.api.player_id), partner, _name_of, party.get("partner_look", {}), func() -> void: _view_friend(screen, str(partner)))
@@ -569,6 +574,7 @@ func _queue_go(keys: Array, changing: Dictionary) -> void:
 		else: answer = await queue().replace("duel", str(changing.entry_id), keys)
 		if not is_open(): return
 		if answer.get("ok", false):
+			if changing.is_empty(): _kept_levels = []
 			_close_queue_pick()
 			_show_queue()
 			return
@@ -642,12 +648,18 @@ func _open_with(friend: String, board: String) -> Dictionary:
 	return {}
 
 ## Sends `request` with the key kept for `asked` (_unanswered), made on its
-## first tap, and drops that key once the server answers it.
+## first tap, and drops that key once the server answers it. It outlives leaving Duels: a
+## race tapped again after a lost reply is the same race, never a second one and its sprouts.
+## A kept key answered with a duel already over (declined, finished) is done with, and this
+## tap sends once more with a new one.
 func _send_once(asked: String, request: Callable) -> Dictionary:
-	if not _unanswered.has(asked): _unanswered[asked] = DuelsClient.new_key()
+	var kept := _unanswered.has(asked)
+	if not kept: _unanswered[asked] = DuelsClient.new_key()
 	var answer: Dictionary = await request.call(_unanswered[asked])
 	var status := int(answer.get("status", 0))
 	if answer.get("ok", false) or (status >= 400 and status < 500): _unanswered.erase(asked)
+	if kept and answer.get("ok", false) and not str(answer.get("duel", {}).get("status", "running")) in ["challenged", "running"]:
+		return await _send_once(asked, request)
 	return answer
 
 func _open_ghosts() -> void:
@@ -853,7 +865,7 @@ func _wire_people(page) -> void:
 		var id := str(person.id)
 		var seat := int(person.side) * 2 + int(person.slot)
 		return {"friend": not id.is_empty() and friends.is_friend(id),
-			"sent": _asked_ids.has(id) if not id.is_empty() else public().friend_sent(page.view, seat)}
+			"sent": friends.request_out(id, _asked_ids.has(id)) if not id.is_empty() else public().friend_sent(page.view, seat)}
 	page.person_add = func(person: Dictionary) -> bool:
 		var id := str(person.id)
 		if not id.is_empty():

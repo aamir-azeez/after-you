@@ -1,4 +1,4 @@
-extends Button
+extends "res://presentation/kit/tap_button.gd"
 ## "Download music", for registered files of services/file_downloads.gd that are not on the
 ## phone: the level lobby's (presentation/room_page_flow.gd) and a Wardrobe record's
 ## (presentation/wardrobe_page.gd). While they come it is disabled with a loading bar along its

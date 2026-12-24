@@ -285,7 +285,7 @@ func _pending_and_photos() -> void:
 	_check(await c.refresh(), "New intro opens for durable submission test")
 	_check(not await c.commit(_record(0)), "Lost response keeps an actual First Steps A request pending")
 	var saved := Canonical.digest(c.pending())
-	_check(not c.bind_room(OTHER) and Canonical.digest(c.pending())==saved, "Pending First Steps cannot be moved to another chapter")
+	_check(c.bind_room(OTHER) and c.pending().is_empty(), "Another room opens while First Steps still waits to be sent, without its turn")
 	var restarted := _coordinator(b)
 	_check(restarted.bind_room(ROOM) and Canonical.digest(restarted.pending())==saved, "Pending new chapter request survives restart byte-for-byte logically")
 	var req: Dictionary = restarted.pending()

@@ -182,6 +182,7 @@ class FakeMain extends Node:
 	func _friends_client(_create: bool) -> RefCounted: return friends
 	func _friend_display_name(id: String) -> String: return {MAYA: "Maya", FINN: "Finn"}.get(id, "a friend")
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 	func _chapter_unlocks() -> Dictionary: return unlocks
 	func _full_journey_access() -> bool: return false
 	func _paid_content_hidden() -> bool: return false
@@ -211,6 +212,24 @@ func _run() -> void:
 	api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [_view({}, "challenged")]}}
 	# Off: nothing opens and no room is tagged.
 	main.relay_session.on = false
+	var race_keys: Array = []
+	var lost := func(key: String) -> Dictionary:
+		race_keys.append(key)
+		return {"ok": false, "status": 0, "retryable": true}
+	await flow._send_once("ghost|lost", lost)
+	flow._left()
+	await flow._send_once("ghost|lost", lost)
+	_check(race_keys.size() == 2 and race_keys[0] == race_keys[1], "A race tapped again after leaving Duels keeps its key: %s" % [race_keys])
+	# The kept key answered with a duel declined since: the tap asks again with a new one.
+	var asked_keys: Array = []
+	var answered := func(key: String) -> Dictionary:
+		asked_keys.append(key)
+		return {"ok": true, "duel": {"status": "declined" if key == race_keys[0] else "challenged"}}
+	var fresh: Dictionary = await flow._send_once("ghost|lost", answered)
+	_check(asked_keys.size() == 2 and asked_keys[0] == race_keys[0] and asked_keys[1] != asked_keys[0] and fresh.duel.status == "challenged", "A kept key whose duel is over sends once more with a new one: %s" % [asked_keys])
+	asked_keys.clear()
+	await flow._send_once("ghost|lost", answered)
+	_check(asked_keys.size() == 1 and asked_keys[0] != race_keys[0], "An answered key is not kept: %s" % [asked_keys])
 	flow.open()
 	_check(not flow.is_open() and flow.room_kind(ROOM) == "", "duels stay hidden while the server has them off")
 	var ghost_wait := {"kind": "ghost", "mine": 0, "sides": [{"check": "waiting"}, null]}

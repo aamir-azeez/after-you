@@ -180,6 +180,11 @@ func meter(server: String, owner: String) -> Dictionary:
 	var at := now_ms() + int(scope.offset)
 	return meter_at(part, at)
 
+## The server's clock as the kept part gives it, 0 with none.
+func server_now(server: String, owner: String) -> int:
+	var scope := _scope(server, owner)
+	return 0 if scope.is_empty() or (scope.part as Dictionary).is_empty() else now_ms() + int(scope.offset)
+
 ## The meter of a kept `part` at server time `at` (pure: the tests' arithmetic).
 static func meter_at(part: Dictionary, at: int) -> Dictionary:
 	var top := int(part.max)
