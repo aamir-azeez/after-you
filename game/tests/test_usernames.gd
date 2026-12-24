@@ -14,6 +14,9 @@ extends SceneTree
 ## - the flow: opens once a run for a player with none, sends the shown price,
 ##   keeps the name the server confirmed, and closes a card it opened by itself
 ##   when the player turns out to have one;
+## - the names page (a server that takes a display name too): the username fills from the name until the player
+##   writes in it, both are saved in one request and two taps send one, each refusal goes under its own field,
+##   a lost answer is safe to send again, a card left mid-save still keeps the names, and the one Home offer;
 ## - the gate before a first online play (require_username): through at once with a username or with usernames
 ##   off, else the card, a toast when it closes without a name, true once a name is saved.
 const Usernames = preload("res://services/usernames.gd")
@@ -23,6 +26,7 @@ const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const Prompt = preload("res://presentation/display_name_prompt.gd")
 const Flow = preload("res://presentation/display_name_flow.gd")
+const OwnProfile = preload("res://services/own_profile.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const VECTORS := "res://tests/fixtures/display_names/username_vectors.json"
@@ -51,6 +55,11 @@ class Host extends Node:
 	var saves := Saves.new()
 	var toasts: Array = []
 	var soundscape: Node = null
+	var mode := "home"
+	var application_backgrounded := false
+	var ui: Control
+	var free := true
+	func _home_free_for_card() -> bool: return free
 	func _names_scope() -> Dictionary: return {"server": str(api.base_url), "owner": str(api.player_id)}
 	func _toast(text: String) -> void: toasts.append(text)
 
@@ -71,6 +80,8 @@ func _run() -> void:
 	await _edit_old_name()
 	await _typing()
 	await _flow()
+	_from_name()
+	await _names_page()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
@@ -300,7 +311,7 @@ func _tags_before_the_wallet(flow: Node, store: RefCounted, server: Dictionary) 
 	var save: Button = modal.find_child("DisplayNameSave", true, false)
 	_check(save.get_meta(&"item_button_state", "") == "none", "A rename asks for a name tag though no wallet was read")
 	# Off to get a tag (the card closes, and that way can lead to the Store): the next card still has the name.
-	flow._get_tag(null, "Reed.Bank", func() -> void: pass)
+	flow._get_tag(null, ["Reed.Bank", ""], func() -> void: pass)
 	prompt.close_quietly()
 	await _frames(3)
 	flow.edit(page)
@@ -384,6 +395,184 @@ func _typing() -> void:
 	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.username_numbers and not saved[0], "A name of only numbers says so on Save: %s" % prompt._error.text)
 	modal.close()
 	await _frames(2)
+
+func _from_name() -> void:
+	for pair: Array in [["Blue Bean", "BlueBean"], ["Mr. Bean!", "Mr.Bean"], ["José", "Jose"], ["  _Ana_ ", "Ana"], ["a . - b", "a.b"],
+			["Саша", ""], ["李 Wei", "Wei"], ["A very long name indeed", "Averylongnameindee"], ["abcdefghijklmnopq.rs", "abcdefghijklmnopq"]]:
+		_check(Usernames.from_name(pair[0]) == pair[1], "from_name(%s) is %s, got %s" % [pair[0], pair[1], Usernames.from_name(pair[0])])
+
+func _names_page() -> void:
+	var store: RefCounted = DisplayNames.new(_path("names"))
+	DisplayNames.use_shared(store)
+	var api := Api.new()
+	var host := Host.new()
+	host.api = api
+	host.ui = page
+	host.add_child(api)
+	root.add_child(host)
+	var flow := Flow.new(host)
+	host.add_child(flow)
+	var sent: Array = []
+	var server := {"username": null, "display_name": null, "answer": ""}
+	flow.username_transport = func(method: int, _path: String, body: Dictionary) -> Dictionary:
+		if method == HTTPClient.METHOD_PUT: sent.append(body)
+		await process_frame
+		if method == HTTPClient.METHOD_GET:
+			var data := {"schema_version": 1, "username": server.username, "display_name": server.display_name}
+			data.merge(server.get("tags", {}))
+			return {"ok": true, "data": data}
+		if server.answer == "lost":
+			server.answer = ""
+			server.username = body.username
+			server.display_name = body.display_name
+			return {"ok": false, "code": "network"}
+		if server.answer != "": return {"ok": false, "code": server.answer, "status": 409}
+		return {"ok": true, "data": {"schema_version": 1, "username": body.username, "display_name": body.display_name}}
+	store.set_enabled(BASE, ME, true)
+	store.set_usernames(BASE, ME, true)
+	store.set_two_names(BASE, ME, true)
+	var result := {"answer": null}
+	(func() -> void: result.answer = await flow.require_username(page)).call()
+	await _frames(5)
+	var modal: Control = page.find_child("DisplayNameModal", true, false)
+	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
+	_check(prompt.name_field.get_global_rect().position.y < prompt.field.get_global_rect().position.y, "The name sits over the username")
+	_check(prompt.anonymous_row == null and prompt.name_field.has_focus(), "No rows; the empty name field takes the keyboard")
+	_check((modal.find_child("DisplayNameShownLabel", true, false) as Label).text == PlayerCopy.DISPLAY_NAME_FIELD and (modal.find_child("DisplayNameUsernameLabel", true, false) as Label).text == PlayerCopy.USERNAME_FIELD, "Each field has its word over it")
+	prompt.name_field.insert_text_at_caret("Ana May")
+	prompt.name_field.text_changed.emit(prompt.name_field.text)
+	_check(prompt.field.text == "AnaMay" and prompt.tag.text == "Ana May", "The username fills from the name and the tag shows the name")
+	prompt.field.text = "ana.may"
+	prompt.field.text_changed.emit("ana.may")
+	prompt.name_field.text = "Ana June"
+	prompt.name_field.text_changed.emit("Ana June")
+	_check(prompt.field.text == "ana.may", "A username the player wrote stays theirs")
+	server.answer = "username_taken"
+	prompt._save()
+	prompt._save()
+	await _frames(4)
+	_check(sent.size() == 1 and sent[0] == {"schema_version": 1, "username": "ana.may", "display_name": "Ana June"}, "Two taps send one request with both names: %s" % str(sent))
+	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.username_taken and prompt._name_error.text.is_empty(), "Taken goes under the username")
+	_check(store.username(BASE, ME).is_empty() and store.own_name(BASE, ME).is_empty(), "A refused save keeps neither")
+	server.answer = "display_name_refused"
+	prompt._save()
+	await _frames(4)
+	_check(prompt._name_error.text == PlayerCopy.DISPLAY_NAME_ERRORS.display_name_refused and prompt._error.text.is_empty(), "A filtered name goes under the name")
+	server.answer = "lost"
+	prompt._save()
+	await _frames(4)
+	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.network and result.answer == null, "A lost answer keeps the card and says so")
+	prompt._save()
+	await _frames(5)
+	_check(sent.back() == sent[sent.size() - 2] and result.answer == true, "The same save again goes through")
+	_check(store.username(BASE, ME) == "ana.may" and store.own_name(BASE, ME) == "Ana June", "Both names are kept apart")
+	_check(OwnProfile.build(BASE, ME).name == "Ana June", "Your own page offline shows the display name")
+	store.set_username(BASE, ME, "ana.new")
+	_check(store.own_name(BASE, ME) == "Ana June", "A new username never writes over a name of its own")
+	sent.clear()
+	store._scope(BASE, ME).names_asked = false
+	host.mode = "home"
+	flow.home_offer()
+	_check(store.names_asked(BASE, ME) and page.find_child("DisplayNameModal", true, false) == null, "With both names there is nothing to ask, and Home stops looking")
+
+	# Changing one who has both: the username never follows the name.
+	server.username = "ana.new"
+	server.display_name = "Ana June"
+	flow.edit(page)
+	await _frames(5)
+	modal = page.find_child("DisplayNameModal", true, false)
+	prompt = modal.find_child("DisplayNamePrompt", true, false)
+	_check(prompt.name_field.text == "Ana June" and prompt.field.text == "ana.new", "Change opens with both held names")
+	prompt.name_field.text = "Bo"
+	prompt.name_field.text_changed.emit("Bo")
+	_check(prompt.field.text == "ana.new", "A username already held is not refilled")
+	prompt._save()
+	modal.close()
+	await _frames(5)
+	_check(store.own_name(BASE, ME) == "Bo", "Left while saving: the answer is still kept")
+	server.display_name = "Bo"
+	await _names_page_tags(flow, server, sent)
+
+	# Home offers it once to a player still missing a name.
+	store.set_username(BASE, ME, "")
+	server.username = null
+	server.display_name = null
+	host.mode = "game"
+	flow.home_offer()
+	_check(not flow.prompt_open(), "Only over Home")
+	host.mode = "home"
+	host.free = false
+	store._scope(BASE, ME).names_asked = false
+	flow.home_offer()
+	_check(not flow.prompt_open() and not store.names_asked(BASE, ME), "A busy Home puts the offer off without spending it")
+	host.free = true
+	flow.home_offer()
+	await _frames(5)
+	modal = page.find_child("DisplayNameModal", true, false)
+	_check(modal != null and flow.prompt_open(), "Home offers the names page")
+	modal.close()
+	await _frames(3)
+	flow.home_offer()
+	_check(not flow.prompt_open(), "Once only")
+	store._scope(BASE, ME).names_asked = false
+	result.answer = null
+	(func() -> void: result.answer = await flow.require_username(page)).call()
+	await _frames(5)
+	page.find_child("DisplayNameModal", true, false).close()
+	await _frames(3)
+	flow.home_offer()
+	_check(result.answer == false and store.names_asked(BASE, ME) and not flow.prompt_open(), "Closed at the online gate: false, and Home does not offer it again")
+	store.set_two_names(BASE, ME, false)
+	store._scope(BASE, ME).names_asked = false
+	flow.home_offer()
+	_check(not flow.prompt_open(), "A server that takes one name is not offered the names page")
+	host.queue_free()
+	DisplayNames.use_shared(null)
+	await _frames(2)
+
+## Name tags on the names page: the display name alone takes one as a new username does, one Save never more
+## than one, and both typed names come back from the buy card.
+func _names_page_tags(flow: Node, server: Dictionary, sent: Array) -> void:
+	server.tags = {"name_tags": 2, "name_tag_cost": 1, "display_name_tag_cost": 1}
+	flow.edit(page)
+	await _frames(5)
+	var modal: Control = page.find_child("DisplayNameModal", true, false)
+	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
+	_check(prompt.tag_cost() == 0, "The names already set take no tag")
+	prompt.name_field.text = "Cy"
+	prompt.name_field.text_changed.emit("Cy")
+	_check(prompt.tag_cost() == 1 and prompt.save_button.get_meta(&"item_button_state", "") == "some", "A display name changed alone shows its tag on Save")
+	server.answer = "names_hidden"
+	prompt._save()
+	await _frames(4)
+	_check(sent.back() == {"schema_version": 1, "username": "ana.new", "display_name": "Cy", "name_tags": 2}, "Its Save sends the tags shown: %s" % str(sent.back()))
+	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.names_hidden, "Still hidden: the card stays and says why")
+	server.answer = ""
+	prompt.field.text = "cy.new"
+	prompt.field.text_changed.emit("cy.new")
+	_check(prompt.tag_cost() == 1, "Both names in one Save take one tag")
+	# None left: both typed names wait for the way back from the buy card.
+	prompt.set_tag({"have": 0, "cost": 1, "name_cost": 1})
+	# No page to open the buy card over, as in _tags_before_the_wallet.
+	prompt._context.get_tag = func(names: Array) -> void: flow._get_tag(null, names, func() -> void: pass)
+	var count := sent.size()
+	server.tags.name_tags = 0
+	prompt._save()
+	await _frames(3)
+	_check(sent.size() == count, "With no tag Save sends nothing")
+	flow.edit(page)
+	await _frames(5)
+	modal = page.find_child("DisplayNameModal", true, false)
+	prompt = modal.find_child("DisplayNamePrompt", true, false)
+	_check(prompt.name_field.text == "Cy" and prompt.field.text == "cy.new", "Both typed names are still there")
+	# The server's own word for a display name that is free now (a first one).
+	prompt.set_tag({"have": 0, "cost": 1, "name_cost": 0})
+	prompt.field.text = "ana.new"
+	prompt.field.text_changed.emit("ana.new")
+	_check(prompt.tag_cost() == 0, "A free display name takes no tag")
+	modal.close()
+	await _frames(3)
+	server.erase("tags")
 
 func _frames(count: int) -> void:
 	for i in range(count): await process_frame

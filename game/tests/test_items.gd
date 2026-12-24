@@ -178,7 +178,7 @@ func _name_card(online: Online) -> void:
 		"save": func(_choice: String, name: String) -> Dictionary:
 			saved.append(name)
 			return {"closed": true},
-		"tag": {"have": 1, "cost": 1}, "get_tag": func(name: String) -> void: wanted.append(name), "reduced_motion": true}
+		"tag": {"have": 1, "cost": 1}, "get_tag": func(names: Array) -> void: wanted.append(names), "reduced_motion": true}
 	var modal: Control = DisplayNamePrompt.open(page, context)
 	await _frames()
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
@@ -198,7 +198,7 @@ func _name_card(online: Online) -> void:
 	_check(save.get_meta(ItemButton.STATE, "") == "none", "With no tag Save offers one")
 	save.pressed.emit()
 	await _frames()
-	_check(wanted == ["Reed"] and saved.is_empty(), "Its tap asks for a tag with the name kept")
+	_check(wanted == [["Reed", ""]] and saved.is_empty(), "Its tap asks for a tag with the name kept")
 	page.queue_free()
 	await _frames()
 

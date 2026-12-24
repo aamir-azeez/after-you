@@ -108,12 +108,18 @@ export const MAX_HIDDEN_NAMES = 20;
 type NameFields = DisplayNameFields & { username?: string };
 /** The lowercase names a player goes by: the username, and the display name when it differs. */
 const nameKeys = (fields: NameFields): string[] => [...new Set([fields.username, fields.display_name].filter(name => name !== undefined).map(name => name.toLowerCase()))];
-/** After any change of name or username, with the fields as they were `before`: hides a name that was hidden earlier, and starts judging a new one from `now`. */
+/** The name other players see, lowercase: the display name, or the username without one. */
+const seenName = (fields: NameFields): string | undefined => (fields.display_name ?? fields.username)?.toLowerCase();
+/**
+ * After any change of name or username, with the fields as they were `before`: hides a name that was hidden earlier, and
+ * starts judging from `now` when the name others see changes. A change of the other name leaves its reports counting.
+ */
 export function judgeName(before: NameFields, fields: NameFields, now: number): void {
-  const left = nameKeys(before), held = nameKeys(fields), fresh = held.find(key => !left.includes(key));
-  if (before.name_hidden === true && left.length > 0) fields.hidden_names = [...(fields.hidden_names ?? []).filter(key => !left.includes(key)), ...left].slice(-MAX_HIDDEN_NAMES);
+  const left = nameKeys(before), held = nameKeys(fields), seen = seenName(fields);
+  // Recorded once per hide, at its first change: a name taken while the other one still holds the hide was never reported.
+  if (before.name_hidden === true && !left.some(key => fields.hidden_names?.includes(key))) fields.hidden_names = [...(fields.hidden_names ?? []), ...left].slice(-MAX_HIDDEN_NAMES);
   if (held.some(key => fields.hidden_names?.includes(key))) fields.name_hidden = true; else delete fields.name_hidden;
-  if (fresh !== undefined && fields.name_judged?.name !== fresh) fields.name_judged = { name: fresh, from: now };
+  if (seen !== undefined && seen !== seenName(before) && fields.name_judged?.name !== seen) fields.name_judged = { name: seen, from: now };
 }
 /** Marks the name hidden when it was reported by enough players at `reportedAt` and that is about this name. False when it is not hidden. */
 export function hideNameFields(fields: NameFields, reportedAt: number): boolean {
@@ -129,7 +135,8 @@ export function restoreNameFields(fields: NameFields, now: number): boolean {
   const held = nameKeys(fields), kept = (fields.hidden_names ?? []).filter(key => !held.includes(key));
   delete fields.name_hidden;
   if (kept.length > 0) fields.hidden_names = kept; else delete fields.hidden_names;
-  if (held.length > 0) fields.name_judged = { name: held[0], from: now };
+  const seen = seenName(fields);
+  if (seen !== undefined) fields.name_judged = { name: seen, from: now };
   return true;
 }
 /** The display name other players may be served: none while the name is hidden. */
@@ -174,9 +181,10 @@ function state(fields: DisplayNameFields): DisplayNameState {
  * Applies one PUT to the identity's fields in place; `changed` says whether they need writing.
  * Order: an old revision answers the current state; the same name only moves the revision (so a
  * later retry of an older revision cannot win); a lock or the rolling limit refuses a non-null name
- * and changes nothing; null (anonymous) always clears.
+ * and changes nothing; null (anonymous) always clears. `judge` false: the caller changes another name too and runs
+ * judgeName itself (player.ts claimUsername).
  */
-export function applyDisplayName(fields: DisplayNameFields, name: string | null, revision: number, now: number): { outcome: DisplayNameOutcome; changed: boolean } {
+export function applyDisplayName(fields: DisplayNameFields, name: string | null, revision: number, now: number, judge = true): { outcome: DisplayNameOutcome; changed: boolean } {
   if (name !== null && shownName(name) !== name) return { outcome: { ok: false, status: 400, code: "invalid_display_name" }, changed: false };
   // Phones send milliseconds since 1970; one far in the future would make every later change stale.
   if (!Number.isSafeInteger(revision) || revision < 1 || revision > now + MAX_REVISION_AHEAD_MS) return { outcome: { ok: false, status: 400, code: "invalid_display_name" }, changed: false };
@@ -192,7 +200,7 @@ export function applyDisplayName(fields: DisplayNameFields, name: string | null,
     fields.display_name = name;
     fields.display_name_changes = [...recent, now];
   } else if (name === null) delete fields.display_name;
-  if (fields.display_name !== before.display_name) judgeName(before, fields, now);
+  if (judge && fields.display_name !== before.display_name) judgeName(before, fields, now);
   fields.display_name_rev = revision;
   if ((fields.display_name_locked_until ?? Infinity) <= now) delete fields.display_name_locked_until;
   return { outcome: { ok: true, value: state(fields) }, changed: true };

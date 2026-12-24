@@ -142,6 +142,8 @@ const USERNAME_ASK := "What do you want to call your pip?"
 const USERNAME_ASK_NOTE := "Friends add you with it, so they always know it's you."
 const USERNAME_EDIT_TITLE := "Your username"
 const USERNAME_FIELD := "Username"
+## The page that asks both names: its line under the question.
+const NAMES_ASK_NOTE := "Friends see your name and add you with your username."
 ## Under the field: the friend code the name makes. %s is the name in lowercase.
 const USERNAME_CODE := "Your friend code: friend-%s"
 ## After the prompt is closed without a name: where to find it later.
@@ -164,6 +166,7 @@ const USERNAME_ERRORS := {
 	"username_reserved": "That name is kept for the game. Try another.",
 	"username_taken": "Someone already has that name. Try another.",
 	"username_locked": "You can't pick a new name right now. Try again in a few days.",
+	"names_hidden": "Your names are hidden. Change both to show them again.",
 	"pollen_short": "You need more Pollen for this change.",
 	"name_change_price": "The price of a name change just changed. Check it and save again.",
 	"name_price_hidden": DISPLAY_NAME_PRICE_HIDDEN,

@@ -79,3 +79,13 @@ export function nextUsernamePrice(fields: { username_sets?: number; display_name
 export function nextUsernamePriceAfter(fields: { username_sets?: number }, now: number): number {
   return nextUsernamePrice({ username_sets: Math.min(MAX_COUNTED_SETS, (fields.username_sets ?? 0) + 1) }, now);
 }
+
+/**
+ * What one Save on the names page costs (usernames.ts), in Pollen or, for an app that pays with them, in name tags:
+ * a new username is priced as one, its display name included; a display name changed alone is priced as a display
+ * name (`display` null when it stays). display_name_prompt.gd names_priced makes the same choice on the phone.
+ */
+export function renameCost(fields: DisplayNameFields & { username?: string; username_sets?: number }, newUsername: boolean, display: string | null, now: number, tags = false): number {
+  if (newUsername) return tags ? usernameTagCost(fields, now) : nextUsernamePrice(fields, now);
+  return tags ? nameTagCost(fields, display, now) : namePrice(fields, display, now);
+}

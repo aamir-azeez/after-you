@@ -5,7 +5,7 @@ import worker from "../src/index";
 import { DISPLAY_NAMES_HEADER } from "../src/display-names";
 import { USERNAMES_HEADER } from "../src/usernames";
 import { POLLEN_HEADER, ITEMS_HEADER } from "../src/pollen/routes";
-import { ITEMS, itemCount } from "../src/pollen/items";
+import { ITEMS, addItems, itemCount } from "../src/pollen/items";
 import { applyLedger, noteFullJourney, walletBalance } from "../src/pollen/wallet";
 import { purse } from "../src/pollen/currency";
 import { spendEnergy } from "../src/pollen/energy";
@@ -114,6 +114,33 @@ describe("items", () => {
     expect(await code(await claim(account, "tag.three", { name_tags: 5 }))).toEqual({ status: 409, code: "name_change_price" });
     expect(await code(await claim(account, "tag.three", { name_tags: 1 }, NEW, OFF))).toEqual({ status: 409, code: "name_change_price" });
     expect((await claim(account, "tag.three", { name_tags: 1 })).status).toBe(200);
+  });
+  it("take one tag for one save of the names page, whether it changes the display name, the username or both", async () => {
+    const account = await create();
+    const save = (username: string, display_name: string, name_tags: number, vars?: Record<string, unknown>) => claim(account, username, { display_name, name_tags }, NEW, vars);
+    const view = async () => (await call("/v1/profile/username", "GET", account)).json<Record<string, unknown>>();
+    const tags = () => inAccount(account, storage => itemCount(storage, "name_tag"));
+    const give = (count: number) => inAccount(account, storage => { addItems(storage, "name_tag", count); });
+    expect(await view()).toMatchObject({ name_tags: 1, name_tag_cost: 0, display_name_tag_cost: 0 });
+    expect((await save("two.names", "Fern", 1)).status).toBe(200);
+    expect(await view()).toMatchObject({ name_tags: 1, name_tag_cost: 1, display_name_tag_cost: 1 });
+    // The display name alone: shown as free it is refused, then one tag, and the same tap again none.
+    expect(await code(await save("two.names", "Moss", 0))).toEqual({ status: 409, code: "name_change_price" });
+    for (let n = 0; n < 2; n++) expect((await save("two.names", "Moss", 1)).status).toBe(200);
+    expect(await tags()).toBe(0);
+    expect(await code(await save("two.names", "Reed", 0))).toEqual({ status: 402, code: "items_short" });
+    await give(3);
+    expect((await save("both.names", "Reed", 3)).status).toBe(200);
+    expect(await tags()).toBe(2);
+    expect((await save("last.names", "Reed", 2)).status).toBe(200);
+    expect(await tags()).toBe(1);
+    // Still hidden after it: refused before the tag, whichever name it leaves.
+    expect((await env.PLAYERS.getByName(account.player_id).hideName(account.player_id, Date.now())).ok).toBe(true);
+    expect(await code(await save("last.names", "Clover", 1))).toEqual({ status: 409, code: "names_hidden" });
+    expect(await code(await save("other.names", "Reed", 1))).toEqual({ status: 409, code: "names_hidden" });
+    expect(await tags()).toBe(1);
+    expect((await save("other.names", "Clover", 1)).status).toBe(200);
+    expect(await tags()).toBe(0);
   });
   it("leave the older app's renaming as it was: two free, then 1,000 Pollen, no tag touched", async () => {
     const account = await create();

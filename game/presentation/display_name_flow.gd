@@ -33,6 +33,10 @@ extends Node
 ## card (taken, refused, the price); the GET read fills the price and the
 ## suggested name after the card opens. The Friends page then shows the new
 ## friend code at once (friends_flow username_changed).
+##
+## Where the server takes both (DisplayNames.two_names), that card is the names
+## page: a display name over the username, saved together. Home offers it once
+## to a player still missing one (home_offer).
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const DisplayNameClient = preload("res://services/display_name_client.gd")
@@ -49,6 +53,7 @@ const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const WardrobeSheets = preload("res://presentation/wardrobe_sheets.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
+const Connectivity = preload("res://services/connectivity.gd")
 const Usernames = preload("res://services/usernames.gd")
 
 ## The player's own name or where it stands changed (chips redraw).
@@ -62,8 +67,8 @@ var _prompt: WeakRef = null
 var _prompt_price: Dictionary = {}
 ## The name tag cost the open prompt shows ({} while names do not cost tags).
 var _prompt_tag: Dictionary = {}
-## The name typed on a card that left to get a name tag, by player: that way can lead to the Store and back with the
-## card gone, so the next card opens with it until one is saved or closed.
+## The names typed on a card that left to get a name tag ([name, display name]), by player: that way can lead to the
+## Store and back with the card gone, so the next card opens with them until one is saved or closed.
 var _kept_draft: Dictionary = {}
 ## The short of Pollen card opened from the prompt, while it is open.
 var _short: WeakRef = null
@@ -117,6 +122,48 @@ func usernames_on() -> bool:
 	var current := scope()
 	return not current.is_empty() and DisplayNames.shared().usernames_on(current.server, current.owner)
 
+## Whether that card is the names page (the server takes a display name beside the username).
+func two_names() -> bool:
+	var current := scope()
+	return not current.is_empty() and DisplayNames.shared().two_names(current.server, current.owner)
+
+## The display name this player chose, or "" for none.
+func own_name() -> String:
+	var current := scope()
+	return DisplayNames.shared().own_name(current.server, current.owner) if not current.is_empty() else ""
+
+## Whether this player is still to give one of the two names.
+func _names_missing() -> bool:
+	return two_names() and (username().is_empty() or own_name().is_empty())
+
+## The names page once for a player still missing a name, only online and only while Home is free for a card
+## (Main._home_free_for_card). Main asks every frame, so a busy Home only puts it off.
+func home_offer() -> void:
+	if str(host.get("mode")) != "home" or prompt_open(): return
+	var current := scope()
+	if current.is_empty(): return
+	var names: RefCounted = DisplayNames.shared()
+	if not names.two_names(current.server, current.owner) or names.names_asked(current.server, current.owner): return
+	# Nothing to ask: marked too, so Home stops looking.
+	if not _names_missing():
+		names.mark_names_asked(current.server, current.owner)
+		return
+	if not host.has_method("_home_free_for_card") or not host._home_free_for_card() or not Connectivity.shared().online(): return
+	var parent: Variant = host.get("ui")
+	if not parent is Control or not parent.is_inside_tree(): return
+	names.mark_names_asked(current.server, current.owner)
+	_open_username(parent, false, null, true)
+
+## Opens the names card when none is up and waits for it to close. A player who has seen the names page is not
+## offered it again on Home.
+func _ask_and_wait(parent: Control, hint_later: bool) -> void:
+	if prompt_open() or not is_instance_valid(parent) or not parent.is_inside_tree(): return
+	var current := scope()
+	if two_names(): DisplayNames.shared().mark_names_asked(current.server, current.owner)
+	_open_username(parent, false, null, hint_later)
+	var modal: Variant = _prompt.get_ref() if _prompt != null else null
+	if modal is Control and modal.has_signal("closed"): await modal.closed
+
 ## This player's username as the server last confirmed it, or "".
 func username() -> String:
 	var current := scope()
@@ -127,21 +174,18 @@ func username() -> String:
 ## waits for it to close and says true when a username was saved. Closed without one, a toast says why and it is false.
 func require_username(parent: Control) -> bool:
 	if not usernames_on() or not username().is_empty(): return true
-	var shown := not prompt_open() and is_instance_valid(parent) and parent.is_inside_tree()
-	if shown:
-		_open_username(parent, false, null)
-		var modal: Variant = _prompt.get_ref() if _prompt != null else null
-		if modal is Control and modal.has_signal("closed"): await modal.closed
+	await _ask_and_wait(parent, false)
 	var named := not username().is_empty()
 	if not named and host != null and host.has_method("_toast"): host._toast(PlayerCopy.USERNAME_NEEDED)
 	return named
 
-func _open_username(parent: Control, editing: bool, opener: Control, hint_later: bool = false, draft: String = "") -> void:
+func _open_username(parent: Control, editing: bool, opener: Control, hint_later: bool = false) -> void:
 	_prompt_price = {}
 	var current := scope()
 	_prompt_tag = _tag_for(current, -1 if not username().is_empty() else 0)
 	var context := {
 		"username": true,
+		"two_names": two_names(),
 		"edit": editing,
 		"own": _own_username(),
 		"alias": _own_alias(),
@@ -153,8 +197,8 @@ func _open_username(parent: Control, editing: bool, opener: Control, hint_later:
 			if hint_later and host.has_method("_toast"): host._toast(PlayerCopy.USERNAME_LATER_HINT),
 		"price": {},
 		"get_pollen": func(link: Control) -> void: _open_short(parent, link),
-		"draft": _draft(current, draft),
-		"get_tag": func(name: String) -> void: _get_tag(parent, name, func() -> void: _open_username(parent, editing, null, false, name)),
+		"draft": _kept_draft.get(str(current.get("owner", "")), []),
+		"get_tag": func(names: Array) -> void: _get_tag(parent, names, func() -> void: _open_username(parent, editing, null)),
 	}
 	if not _prompt_tag.is_empty(): context["tag"] = _prompt_tag
 	var modal: Control = LazyScripts.fetch(PROMPT_PATH).open(parent, context, opener)
@@ -163,7 +207,7 @@ func _open_username(parent: Control, editing: bool, opener: Control, hint_later:
 
 ## The own username as the prompt prices it: a change of capitals alone is no change.
 func _own_username() -> Dictionary:
-	return {"choice": "typed", "name": username(), "fold": true}
+	return {"choice": "typed", "name": username(), "fold": true, "display": own_name()}
 
 ## The player's short name from the friends page ("" for none), which they may take as a username.
 func _own_alias() -> String:
@@ -187,41 +231,51 @@ func _read_username(modal: Control, editing: bool) -> void:
 		return
 	var held: Variant = data.get("username")
 	if held is String and Usernames.valid_own(held): _keep_username(current, held)
+	var shown: Variant = data.get("display_name")
+	if two_names() and shown is String: _keep_name(current, shown)
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false) if is_instance_valid(modal) and not modal.is_queued_for_deletion() else null
 	if prompt == null: return
-	if held is String and not editing and not prompt.busy():
+	if held is String and not editing and not prompt.busy() and not _names_missing():
 		prompt.close_quietly()
 		return
 	var tag_cost: Variant = data.get("name_tag_cost")
 	# The server sends it only while names cost tags, which may be news here: the wallet may not be read yet.
 	if tag_cost is int or tag_cost is float:
-		_prompt_tag = {"have": int(data.get("name_tags", 0)), "cost": int(tag_cost)}
+		_prompt_tag = {"have": int(data.get("name_tags", 0)), "cost": int(tag_cost), "name_cost": int(data.get("display_name_tag_cost", 0))}
 		prompt.set_tag(_prompt_tag)
 	var priced: Variant = data.get("pollen_price") if _prompt_tag.is_empty() else null
 	var wallet: Dictionary = PollenWallet.shared().wallet(str(current.server), str(current.owner))
 	if (priced is int or priced is float) and not wallet.is_empty():
 		_prompt_price = {"price": int(priced), "balance": int(wallet.balance), "shown": PollenSurfaces.shared().shop_visible(),
-			"next": int(data.get("pollen_price_next", -1)), "offer": Wardrobe.shared().view(str(current.server), str(current.owner)).get("bundles", {})}
+			"next": int(data.get("pollen_price_next", -1)), "name_price": int(data.get("name_price", 0)), "name_next": int(data.get("name_price_next", -1)), "offer": Wardrobe.shared().view(str(current.server), str(current.owner)).get("bundles", {})}
 		prompt.set_price(_prompt_price)
+	prompt.set_held(held if held is String and Usernames.valid_own(held) else "", shown if shown is String and DisplayNames.valid_own(shown) else "")
 	var suggestion: Variant = data.get("suggestion")
 	prompt.set_suggestion(suggestion if suggestion is String and Usernames.problem(suggestion, _own_alias()).is_empty() else "")
 
 ## The prompt's Save in username mode: PUT /v1/profile/username, waiting for
 ## the answer, which the card shows when it is a no.
-func _save_username(_choice: String, name: String) -> Dictionary:
+func _save_username(_choice: String, name: String, display: String = "") -> Dictionary:
 	var current := scope()
 	if current.is_empty(): return {"closed": true}
 	var body := {"schema_version": 1, "username": name}
+	if not display.is_empty(): body["display_name"] = display
 	# While the shop is on, the price shown beside Save goes too, so the server never charges one the player did not see.
 	# With name tags, the count shown beside Save goes instead (0 when none was shown).
-	if not _prompt_tag.is_empty(): body["name_tags"] = _tags_shown(_own_username(), "typed", name)
-	elif Wardrobe.shared().shop(str(current.server), str(current.owner)): body["pollen_price"] = LazyScripts.fetch(PROMPT_PATH).choice_cost(_prompt_price, _own_username(), "typed", name)
+	var prompts: GDScript = LazyScripts.fetch(PROMPT_PATH)
+	if not _prompt_tag.is_empty():
+		var tagged: Array = prompts.names_priced(_prompt_tag, _own_username(), name, display)
+		body["name_tags"] = _tags_shown(tagged[0], tagged[1], "typed", tagged[2])
+	elif Wardrobe.shared().shop(str(current.server), str(current.owner)):
+		var priced: Array = prompts.names_priced(_prompt_price, _own_username(), name, display)
+		body["pollen_price"] = prompts.choice_cost(priced[0], priced[1], "typed", priced[2])
 	var response: Dictionary = await _username_request(HTTPClient.METHOD_PUT, body)
 	if scope() != current: return {"closed": true}
 	var data: Variant = response.get("data")
 	if response.get("ok", false) and data is Dictionary and Usernames.valid_own(data.get("username")):
 		_kept_draft.erase(str(current.owner))
 		_keep_username(current, str(data.username))
+		if data.get("display_name") is String: _keep_name(current, data.display_name)
 		_refresh_wardrobe(true)
 		return {"closed": true}
 	var code := str(response.get("code", ""))
@@ -229,13 +283,17 @@ func _save_username(_choice: String, name: String) -> Dictionary:
 	# A code with no line of its own here (a wait, a busy tap, usernames off, an outage) says its reason
 	# in the shared server-code words, the wait included (RoomsApi.error_message).
 	var said := ""
+	var about_name := not display.is_empty() and code.contains("display_name")
 	if code == "items_short":
 		said = str(PlayerCopy.FRUIT_SPEND_ERRORS[code])
 		code = "network"
+	elif about_name and code == "display_name_locked": said = str(PlayerCopy.USERNAME_ERRORS.username_locked)
+	elif about_name and code != "display_name_limited": pass
 	elif not PlayerCopy.USERNAME_ERRORS.has(code) or code == "username_limited":
 		said = RoomsApi.error_message(code, HTTPClient.METHOD_PUT, Usernames.PATH, int(response.get("status", 0)), int(response.get("retry_after_ms", 0)))
-		code = "network"
-	_refresh_wardrobe(code in ["pollen_short", "name_change_price", "items_short"])
+		# The names page keeps the display name's own code, which says which field the line is under.
+		if not about_name: code = "network"
+	_refresh_wardrobe(refused in ["pollen_short", "name_change_price", "items_short"])
 	# The price shown was out of date (or never read): the open card reads it again.
 	var open: Variant = _prompt.get_ref() if _prompt != null else null
 	if refused in ["name_change_price", "items_short"] and open is Control and is_instance_valid(open): _read_username(open, true)
@@ -251,6 +309,12 @@ func _keep_username(current: Dictionary, name: String) -> void:
 	var friends: Variant = host.get("friends_flow") if host != null else null
 	if friends is Object and is_instance_valid(friends) and friends.has_method("username_changed"): friends.username_changed(name)
 
+## A display name the server holds beside the username: kept, and the chips redraw.
+func _keep_name(current: Dictionary, name: String) -> void:
+	if own_name() == name: return
+	DisplayNames.shared().confirm_name(current.server, current.owner, name)
+	_refresh_chips()
+
 func _refresh_wardrobe(read: bool) -> void:
 	var wardrobe: Variant = host.get("wardrobe_flow") if host != null else null
 	if read and wardrobe is Object and is_instance_valid(wardrobe) and wardrobe.has_method("refresh"): wardrobe.refresh()
@@ -265,7 +329,7 @@ func prompt_open() -> bool:
 
 ## hint_later: closing it with nothing saved says where to find it (when it
 ## opened somewhere other than Friends, whose header shows the name).
-func _open(parent: Control, editing: bool, opener: Control, hint_later: bool = false, draft: String = "") -> void:
+func _open(parent: Control, editing: bool, opener: Control, hint_later: bool = false) -> void:
 	var current := scope()
 	var items: RefCounted = Items.shared()
 	if not items.changed.is_connected(_items_changed): items.changed.connect(_items_changed)
@@ -288,8 +352,8 @@ func _open(parent: Control, editing: bool, opener: Control, hint_later: bool = f
 			if hint_later and host.has_method("_toast"): host._toast(PlayerCopy.DISPLAY_NAME_LATER_HINT),
 		"price": {} if not _prompt_tag.is_empty() else _price_for_prompt(current),
 		"get_pollen": func(link: Control) -> void: _open_short(parent, link),
-		"draft": _draft(current, draft),
-		"get_tag": func(name: String) -> void: _get_tag(parent, name, func() -> void: _open(parent, editing, null, false, name)),
+		"draft": _kept_draft.get(str(current.get("owner", "")), []),
+		"get_tag": func(names: Array) -> void: _get_tag(parent, names, func() -> void: _open(parent, editing, null)),
 	}
 	if not _prompt_tag.is_empty(): context["tag"] = _prompt_tag
 	var modal: Control = LazyScripts.fetch(PROMPT_PATH).open(parent, context, opener)
@@ -299,20 +363,17 @@ func _open(parent: Control, editing: bool, opener: Control, hint_later: bool = f
 	# Flush a send that waited from an earlier visit.
 	_client().flush()
 
-## {have, cost} while a rename costs a name tag (services/items.gd), {} while it does not; `cost` under 0 takes
-## the server's word for the next display name.
+## {have, cost, name_cost} while a rename costs a name tag (services/items.gd), {} while it does not; `cost` under 0
+## takes the server's word for the next display name, which `name_cost` always is.
 static func _tag_for(current: Dictionary, cost: int = -1) -> Dictionary:
 	var items: RefCounted = Items.shared()
 	if current.is_empty() or not items.enabled(str(current.server), str(current.owner)): return {}
-	return {"have": items.count(str(current.server), str(current.owner), Items.NAME_TAG),
-		"cost": items.name_tag_cost(str(current.server), str(current.owner)) if cost < 0 else mini(cost, 1)}
+	var name_cost: int = items.name_tag_cost(str(current.server), str(current.owner))
+	return {"have": items.count(str(current.server), str(current.owner), Items.NAME_TAG), "cost": name_cost if cost < 0 else mini(cost, 1), "name_cost": name_cost}
 
-## The name tags the open card showed beside Save for this choice.
-func _tags_shown(own: Dictionary, choice: String, name: String) -> int:
-	return int(_prompt_tag.get("have", 0)) if int(_prompt_tag.get("cost", 0)) > 0 and LazyScripts.fetch(PROMPT_PATH).is_change(own, choice, name) else 0
-
-func _draft(current: Dictionary, draft: String) -> String:
-	return draft if not draft.is_empty() else str(_kept_draft.get(str(current.get("owner", "")), ""))
+## The name tags the open card showed beside Save for this choice (0 when it took none).
+func _tags_shown(tag: Dictionary, own: Dictionary, choice: String, name: String) -> int:
+	return int(tag.get("have", 0)) if LazyScripts.fetch(PROMPT_PATH).choice_tags(tag, own, choice, name) > 0 else 0
 
 ## The name tags held or the cost changed (a wallet read, a spend): an open display name card follows. The username
 ## card takes both from its own read.
@@ -327,9 +388,9 @@ func _items_changed(server: String, owner: String) -> void:
 	_prompt_tag = tag
 	prompt.set_tag(tag)
 
-## Save with no name tag left: the buy card, and once one is bought the name card again with the name kept.
-func _get_tag(parent: Control, name: String, back: Callable) -> void:
-	_kept_draft[str(scope().get("owner", ""))] = name
+## Save with no name tag left: the buy card, and once one is bought the name card again with what was typed.
+func _get_tag(parent: Control, names: Array, back: Callable) -> void:
+	_kept_draft[str(scope().get("owner", ""))] = names
 	if is_instance_valid(parent): LazyScripts.fetch(ITEM_BUY_PATH).open(parent, host, Items.NAME_TAG, back)
 
 ## What the next name change costs and the balance it comes from, as the prompt
@@ -398,7 +459,8 @@ func _show_chip(made: Control) -> void:
 	var current := scope()
 	if current.is_empty() or not is_instance_valid(made): return
 	var names: RefCounted = DisplayNames.shared()
-	var held: String = names.username(current.server, current.owner)
+	# Where the two are apart the chip shows the display name; the username is the friend code beside it.
+	var held: String = "" if names.shows_own_name(current.server, current.owner) else names.username(current.server, current.owner)
 	if not held.is_empty(): made.show_name(held, names.own(current.server, current.owner), true)
 	else: made.show_name(names.own_shown(current.server, current.owner), names.own(current.server, current.owner))
 
@@ -450,7 +512,7 @@ func _save(choice: String, name: String) -> Dictionary:
 		return {"closed": false, "code": wrong if not wrong.is_empty() else "characters"}
 	var revision := int(DisplayNames.shared().own(current.server, current.owner).revision)
 	_client().note_shown_price(revision, shown)
-	_client().note_shown_tags(revision, _tags_shown(own, choice, name))
+	_client().note_shown_tags(revision, _tags_shown(_prompt_tag, own, choice, name))
 	_refresh_chips()
 	var answer: Dictionary = await _client().send(DisplayNameClient.SAVE_WAIT_MS)
 	_refresh_chips()

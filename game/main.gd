@@ -2499,7 +2499,7 @@ func _service_update_gate() -> void:
 	_show_update_gate()
 
 ## Whether Home is free for a screen or card to come up of its own accord (the
-## update screen, the Pollen card, a leaderboard celebration): Home is up with
+## update screen, the Pollen card, a leaderboard celebration, the names page): Home is up with
 ## nothing over it, no turn, chapter or other screen, no card (What's new, a
 ## confirmation, a celebration) waiting to be read and closed, no finger held on
 ## a Home button, and no walk or pinch on the island in Explore. Online entries
@@ -2708,6 +2708,7 @@ func _process(delta: float) -> void:
 	_service_whats_new()
 	_service_update_gate()
 	_service_grant_card()
+	if not _update_gate_active(): display_name_flow.home_offer()
 	_service_award_letter()
 	fruit_unlock_toasts.service()
 	_service_leaderboard_celebration()

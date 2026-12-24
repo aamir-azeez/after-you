@@ -46,12 +46,14 @@ extends Node
 ##     anonymous and keeping the name are free. `shown` false (a build that shows
 ##     no price, services/pollen_surfaces.gd) names no price: a change that would
 ##     cost waits, with a line that the free change is used, and no link;
-##   tag (Dictionary, optional): {have, cost} while names cost a name tag
-##     (services/items.gd) in place of Pollen: a change that costs one paints Save
+##   tag (Dictionary, optional): {have, cost, name_cost} while names cost a name
+##     tag (services/items.gd) in place of Pollen (`name_cost`: a display name
+##     changed alone on the names page): a change that costs one paints Save
 ##     as the item button (presentation/item_button.gd), greyed offline; with none
 ##     held it says "Get a name tag" and its tap calls get_tag;
-##   get_tag (Callable (name: String), optional): the card closes and the buy card opens;
-##   draft (String, optional): a name typed before the buy card, put back in the field;
+##   get_tag (Callable (names: Array), optional): the card closes and the buy card
+##     opens; `names` is what was typed, [name, the names page's display name or ""];
+##   draft (Array, optional): those names, put back in the fields;
 ##   get_pollen (Callable (opener: Control), optional): the link's tap (the flow
 ##     opens the short of Pollen card, board 5b); without it there is no link;
 ##   username (bool, optional): the username mode (services/usernames.gd): the
@@ -61,6 +63,13 @@ extends Node
 ##     `alias` (String, optional) is the player's own short name, which they may
 ##     take although the game keeps it. Saving needs the server (save answers
 ##     whether the name was free). set_suggestion fills an empty field later.
+##   two_names (bool, optional, with username): the names page. A display name
+##     field sits above the username, both are asked, and the username fills in
+##     from the name until the player writes in it (never one they already
+##     have). `own.display` is the display name held ("" for none), set_held
+##     brings what the server holds, save is awaited as save(choice, username,
+##     display_name), and `price` also has {name_price, name_next} for a
+##     display name changed alone.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -84,6 +93,9 @@ const WIDTH := 860.0
 const PIP_SIZE := Vector2(180, 236)
 ## Save's words beside the grain, on the cream main button.
 const SAVE_SIZE := 20
+## The quiet lines' size: on the names page larger, to read on a phone.
+const SMALL_SIZE := 15
+const NAMES_SMALL_SIZE := 20
 
 var modal: Control
 var field: LineEdit
@@ -138,6 +150,12 @@ const Items = preload("res://services/items.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 var _awaiting_suggestion := false
+## The names page's display name field with its own line (error, counter), and whether the player has written in it.
+var name_field: LineEdit
+var _name_error: Label
+var _name_counter: Label
+var _name_edited := false
+var _name_announced := ""
 const SUGGESTION_WAIT := 1.5
 
 ## Opens the prompt over `parent` and returns the modal (InGameModal).
@@ -146,8 +164,9 @@ static func open(parent: Control, context: Dictionary, opener: Control = null) -
 	prompt.name = "DisplayNamePrompt"
 	prompt._context = context
 	var named := bool(context.get("username", false))
-	var heading := (PlayerCopy.USERNAME_EDIT_TITLE if named else PlayerCopy.DISPLAY_NAME_EDIT_TITLE) if context.get("edit", false) else (PlayerCopy.USERNAME_ASK if named else PlayerCopy.DISPLAY_NAME_ASK)
-	var modal: Control = InGameModal.open(parent, "DisplayNameModal", heading, PlayerCopy.USERNAME_ASK_NOTE if named else PlayerCopy.DISPLAY_NAME_ASK_NOTE, opener)
+	var two := named and bool(context.get("two_names", false))
+	var heading := (PlayerCopy.DISPLAY_NAME_EDIT_TITLE if two else PlayerCopy.USERNAME_EDIT_TITLE if named else PlayerCopy.DISPLAY_NAME_EDIT_TITLE) if context.get("edit", false) else (PlayerCopy.USERNAME_ASK if named else PlayerCopy.DISPLAY_NAME_ASK)
+	var modal: Control = InGameModal.open(parent, "DisplayNameModal", heading, PlayerCopy.NAMES_ASK_NOTE if two else PlayerCopy.USERNAME_ASK_NOTE if named else PlayerCopy.DISPLAY_NAME_ASK_NOTE, opener)
 	modal.add_child(prompt)
 	prompt._build(modal)
 	return modal
@@ -183,6 +202,12 @@ func _build(card: Control) -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_child(column)
+	if _two_names():
+		# Tighter, so each label and line sits with its field.
+		column.add_theme_constant_override("separation", 6)
+		if modal.subtitle_label != null: modal.subtitle_label.add_theme_font_size_override("font_size", NAMES_SMALL_SIZE)
+		_add_name_field(column)
+		_field_label(column, "DisplayNameUsernameLabel", PlayerCopy.USERNAME_FIELD)
 	column.add_child(_field())
 	var under := HBoxContainer.new()
 	under.add_theme_constant_override("separation", 12)
@@ -200,8 +225,8 @@ func _build(card: Control) -> void:
 	_price_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_price_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_price_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_price_note.add_theme_font_size_override("normal_font_size", 15)
-	_price_note.add_theme_font_size_override("bold_font_size", 15)
+	_price_note.add_theme_font_size_override("normal_font_size", _small_size())
+	_price_note.add_theme_font_size_override("bold_font_size", _small_size())
 	_price_note.add_theme_font_override("bold_font", ShopKit.bold_font())
 	_price_note.add_theme_color_override("default_color", MUTED)
 	_price_note.visible = false
@@ -210,7 +235,7 @@ func _build(card: Control) -> void:
 	_counter.name = "DisplayNameCounter"
 	_counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# Its counter shows under it above the on screen keyboard too.
-	KeyboardLift.attach(field, modal.title_label.text, _counter)
+	KeyboardLift.attach(field, field.placeholder_text if _two_names() else modal.title_label.text, _counter)
 	if _username_mode():
 		_code_line = _small("", MUTED, column)
 		_code_line.name = "UsernameCode"
@@ -250,16 +275,28 @@ func _build(card: Control) -> void:
 			else:
 				field.text = str(own.get("name", ""))
 		_: field.text = str(own.get("name", ""))
-	var draft := str(_context.get("draft", ""))
+	var draft: Array = _context.get("draft", [])
 	if not draft.is_empty():
-		field.text = draft
+		field.text = str(draft[0])
 		_choice = "typed"
 		_edited = true
 	# Also when a tag cost arrives later (set_tag).
 	Connectivity.shared().changed.connect(_connection_changed)
 	field.caret_column = field.text.length()
 	_announced = field.text
+	if _two_names():
+		_name_edited = not draft.is_empty() and not str(draft[1]).is_empty()
+		_fill_name(str(draft[1]) if _name_edited else str(own.get("display", "")))
+		_follow_name()
 	_show()
+	if _two_names():
+		if _context.get("edit", false): return
+		# The keyboard waits for what the server holds, as on the username card.
+		if str(own.get("name", "")).is_empty():
+			_awaiting_suggestion = true
+			get_tree().create_timer(SUGGESTION_WAIT).timeout.connect(settle)
+		else: _first_empty().grab_focus.call_deferred()
+		return
 	if _choice == "typed" and not _context.get("edit", false):
 		# A username card waits for its suggestion before the keyboard opens: text put in
 		# under a live keyboard leaves the keyboard's own copy stale, and the next
@@ -302,33 +339,140 @@ func _tag() -> Control:
 	return bubble
 
 func _field() -> LineEdit:
-	field = LineEdit.new()
-	field.name = "DisplayNameField"
-	field.placeholder_text = PlayerCopy.USERNAME_FIELD if _username_mode() else PlayerCopy.DISPLAY_NAME_FIELD
-	field.max_length = _max_length() + 4
-	field.custom_minimum_size.y = 54
-	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	field.caret_blink = true
-	field.accessibility_name = field.placeholder_text
+	field = _box("DisplayNameField", PlayerCopy.USERNAME_FIELD if _username_mode() else PlayerCopy.DISPLAY_NAME_FIELD, _max_length())
 	_paint_field()
-	field.add_theme_color_override("font_color", ThemeRules.CREAM)
-	field.add_theme_color_override("caret_color", ThemeRules.CREAM)
-	field.add_theme_color_override("font_placeholder_color", Color("7f9a92"))
-	field.add_theme_font_size_override("font_size", 22)
 	field.text_changed.connect(_typed)
 	field.focus_entered.connect(func() -> void:
 		if _choice != "typed" and not _busy:
 			_choice = "typed"
 			_show())
 	field.text_submitted.connect(func(_text: String) -> void: _save())
-	# Above the on screen keyboard the field shows large under the card's question.
-	KeyboardLift.attach(field, modal.title_label.text)
+	# Above the on screen keyboard the field shows large under the card's question (on the names page, under its own word).
+	KeyboardLift.attach(field, field.placeholder_text if _two_names() else modal.title_label.text)
 	return field
+
+## A name field in the card's look.
+func _box(node_name: String, words: String, longest: int) -> LineEdit:
+	var made := LineEdit.new()
+	made.name = node_name
+	made.placeholder_text = words
+	made.max_length = longest + 4
+	made.custom_minimum_size.y = 54
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	made.caret_blink = true
+	made.accessibility_name = words
+	made.add_theme_color_override("font_color", ThemeRules.CREAM)
+	made.add_theme_color_override("caret_color", ThemeRules.CREAM)
+	made.add_theme_color_override("font_placeholder_color", Color("7f9a92"))
+	made.add_theme_font_size_override("font_size", 22)
+	# Each caller gives its own title and counter with a second attach.
+	KeyboardLift.attach(made)
+	return made
+
+# --- The names page -----------------------------------------------------------
+
+func _two_names() -> bool:
+	return _username_mode() and bool(_context.get("two_names", false))
+
+## The display name field over the username, with its error and counter line.
+func _add_name_field(column: VBoxContainer) -> void:
+	name_field = _box("DisplayNameShownField", PlayerCopy.DISPLAY_NAME_FIELD, DisplayNames.MAX_LENGTH)
+	_paint(name_field, false)
+	_field_label(column, "DisplayNameShownLabel", PlayerCopy.DISPLAY_NAME_FIELD)
+	column.add_child(name_field)
+	var under := HBoxContainer.new()
+	under.add_theme_constant_override("separation", 12)
+	column.add_child(under)
+	_name_error = _small("", ERROR, under)
+	_name_error.name = "DisplayNameShownError"
+	_name_error.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_name_counter = _small("", MUTED, under)
+	_name_counter.name = "DisplayNameShownCounter"
+	name_field.text_changed.connect(_name_typed)
+	# Return goes on to the username with the keyboard still up.
+	name_field.text_submitted.connect(func(_text: String) -> void: _to_username.call_deferred())
+	KeyboardLift.attach(name_field, "", _name_counter)
+
+## The word over a field on the names page: once both are filled, nothing else says which is which.
+func _field_label(column: VBoxContainer, node_name: String, words: String) -> void:
+	_small(words, ThemeRules.CREAM, column).name = node_name
+
+func _small_size() -> int:
+	return NAMES_SMALL_SIZE if _two_names() else SMALL_SIZE
+
+func _to_username() -> void:
+	if not is_instance_valid(field) or not field.is_inside_tree(): return
+	field.grab_focus()
+	field.edit()
+
+func _first_empty() -> LineEdit:
+	return name_field if name_field.text.is_empty() else field
+
+func _name_typed(text: String) -> void:
+	if text == _name_announced: return
+	_name_announced = text
+	_name_edited = true
+	_name_error.text = ""
+	_follow_name()
+	_show()
+
+## The username fills in from the name, for a player with none who has not written in it.
+func _follow_name() -> void:
+	if _edited or field.has_focus() or not str((_context.get("own", {}) as Dictionary).get("name", "")).is_empty(): return
+	var made := Usernames.from_name(DisplayNames.clean(name_field.text))
+	if made == field.text: return
+	_fill(made)
+	_error.text = ""
+
+## Text put in a field by the card, which the field's next re-announce must not count as typing.
+func _fill(text: String) -> void:
+	field.text = text
+	field.caret_column = text.length()
+	_announced = text
+
+func _fill_name(text: String) -> void:
+	name_field.text = text
+	name_field.caret_column = text.length()
+	_name_announced = text
+
+## What the server holds, read after the card opened ("" for none). It fills only
+## fields the player has not written in and is not writing in.
+func set_held(username: String, display: String) -> void:
+	if not _two_names(): return
+	var own: Dictionary = (_context.get("own", {}) as Dictionary).duplicate()
+	if not username.is_empty(): own.name = username
+	if not display.is_empty(): own.display = display
+	_context.own = own
+	if _busy: return
+	if not display.is_empty() and not _name_edited and not name_field.has_focus(): _fill_name(display)
+	if not username.is_empty() and not _edited and not field.has_focus(): _fill(username)
+	_follow_name()
+	_show()
+
+## What a Save of `username` and `display` costs: [cost, own, name], the name it is measured against and the
+## new one. `cost` is the context's `price` or `tag`: a new username is priced as one, its display name
+## included; a display name changed alone is priced as a display name. The one place on the phone that
+## chooses, as the server's renameCost (pollen/name-price.ts) does.
+static func names_priced(cost: Dictionary, own: Dictionary, username: String, display: String) -> Array:
+	if cost.is_empty() or display.is_empty() or is_change(own, "typed", username): return [cost, own, username]
+	var alone := cost.duplicate()
+	if cost.has("price"): alone.merge({"price": int(cost.get("name_price", 0)), "next": int(cost.get("name_next", -1))}, true)
+	if cost.has("cost"): alone.cost = int(cost.get("name_cost", 0))
+	return [alone, {"choice": "typed", "name": str(own.get("display", ""))}, display]
+
+## [cost, own, choice, name] for the card as it stands, in Pollen ("price") or name tags ("tag").
+func _priced(in_what: String = "price") -> Array:
+	var cost: Dictionary = _context.get(in_what, {})
+	var own: Dictionary = _context.get("own", {})
+	if not _two_names(): return [cost, own, _choice, _chosen_name()]
+	var made := names_priced(cost, own, _typed_name(), DisplayNames.clean(name_field.text))
+	return [made[0], made[1], "typed", made[2]]
 
 func _small(text: String, color: Color, parent: Node) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_font_size_override("font_size", _small_size())
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 	return label
@@ -480,11 +624,14 @@ func _typed(text: String) -> void:
 
 ## The field's border: red while a username holds a character the rules do not allow (Usernames.characters_ok).
 func _paint_field() -> void:
+	_paint(field, _field_bad)
+
+func _paint(edit: LineEdit, bad: bool) -> void:
 	for state: String in ["normal", "focus", "read_only"]:
-		var edge := ERROR if _field_bad else (ThemeRules.CREAM if state == "focus" else Color("4f776d"))
+		var edge := ERROR if bad else (ThemeRules.CREAM if state == "focus" else Color("4f776d"))
 		var style := ThemeRules.rounded(Color("123533"), 12, edge)
-		if state == "focus" or _field_bad: style.set_border_width_all(2)
-		field.add_theme_stylebox_override(state, ThemeRules.padded(style, 16.0, 10.0))
+		if state == "focus" or bad: style.set_border_width_all(2)
+		edit.add_theme_stylebox_override(state, ThemeRules.padded(style, 16.0, 10.0))
 
 func _pick(which: String) -> void:
 	if _busy: return
@@ -539,10 +686,15 @@ func _show() -> void:
 	_counter.add_theme_color_override("font_color", ERROR if typed.length() > _max_length() else MUTED)
 	if _code_line != null:
 		_code_line.text = PlayerCopy.USERNAME_CODE % Usernames.key(typed) if Usernames.shaped(typed) else ""
-		var said := typed if not typed.is_empty() else str((_context.get("own", {}) as Dictionary).get("name", ""))
+		# The tag shows what others will see: on the names page, the display name.
+		var writing := DisplayNames.clean(name_field.text) if _two_names() else typed
+		var said := writing if not writing.is_empty() else str((_context.get("own", {}) as Dictionary).get("display" if _two_names() else "name", ""))
+		if _two_names():
+			_name_counter.text = PlayerCopy.DISPLAY_NAME_COUNTER % [writing.length(), DisplayNames.MAX_LENGTH]
+			_name_counter.add_theme_color_override("font_color", ERROR if writing.length() > DisplayNames.MAX_LENGTH else MUTED)
 		_dots_wait(said.is_empty())
-		if not said.is_empty(): tag.text = said
-		tag.modulate.a = 0.6 if typed.is_empty() and not _dotting else 1.0
+		if not said.is_empty(): tag.text = DisplayNames.short(said)
+		tag.modulate.a = 0.6 if writing.is_empty() and not _dotting else 1.0
 		_paint_tag()
 		_show_price()
 		return
@@ -602,7 +754,8 @@ func set_tag(tag: Dictionary) -> void:
 
 ## How many name tags saving the choice now takes: 0 or 1.
 func tag_cost() -> int:
-	return int((_context.get("tag", {}) as Dictionary).get("cost", 0)) if is_change(_context.get("own", {}), _choice, _chosen_name()) else 0
+	var priced := _priced("tag")
+	return choice_tags(priced[0], priced[1], priced[2], priced[3])
 
 func _connection_changed(_online: bool = true) -> void:
 	_show_price()
@@ -624,7 +777,8 @@ func _show_tag_save() -> void:
 
 ## What saving the choice now costs: 0 for anonymous, the name already set, or a free change.
 func cost() -> int:
-	return choice_cost(_context.get("price", {}), _context.get("own", {}), _choice, _chosen_name())
+	var priced := _priced()
+	return choice_cost(priced[0], priced[1], priced[2], priced[3])
 
 func _chosen_name() -> String:
 	return _platform_name if _choice == "platform" else _typed_name()
@@ -663,12 +817,11 @@ func close_quietly() -> void:
 ## A name the server suggested (the display name, when it passes as a username
 ## and nobody has it): it fills the field only while the player has typed nothing.
 func set_suggestion(name: String) -> void:
-	# Never once the player has typed (an emptied field is theirs) or while the field
-	# has focus (the keyboard holds its own copy of the text).
-	if not _busy and not _edited and not field.has_focus() and field.text.strip_edges().is_empty() and not name.is_empty():
-		field.text = name
-		field.caret_column = name.length()
-		_announced = field.text
+	# Never once the player has typed (an emptied field is theirs; on the names page a
+	# typed name fills it instead) or while the field has focus (the keyboard holds its
+	# own copy of the text).
+	if not _busy and not _edited and not _name_edited and not field.has_focus() and field.text.strip_edges().is_empty() and not name.is_empty():
+		_fill(name)
 		_show()
 	settle()
 
@@ -676,7 +829,9 @@ func set_suggestion(name: String) -> void:
 func settle() -> void:
 	if not _awaiting_suggestion: return
 	_awaiting_suggestion = false
-	if is_instance_valid(field) and field.is_inside_tree() and not _busy: field.grab_focus()
+	if not is_instance_valid(field) or not field.is_inside_tree() or _busy: return
+	if not _two_names(): field.grab_focus()
+	elif not name_field.has_focus() and not field.has_focus(): _first_empty().grab_focus()
 
 ## Whether `choice` with `name` changes the name: not anonymous, not empty, not the name already set.
 ## A username (`own` with fold) changes only when more than its capitals change.
@@ -689,6 +844,10 @@ static func is_change(own: Dictionary, choice: String, name: String) -> bool:
 static func choice_cost(price: Dictionary, own: Dictionary, choice: String, name: String) -> int:
 	if price.is_empty() or not is_change(own, choice, name): return 0
 	return maxi(0, int(price.get("price", 0)))
+
+## The same in name tags: `tag` as in the context.
+static func choice_tags(tag: Dictionary, own: Dictionary, choice: String, name: String) -> int:
+	return maxi(0, int(tag.get("cost", 0))) if is_change(own, choice, name) else 0
 
 ## Whether a change is free now and the next one costs ("Save · free this time").
 ## `next` is the server's price after this change; a server that sends none
@@ -744,7 +903,8 @@ func _show_save(amount: int, short: int) -> void:
 	if amount <= 0 or not _price_shown():
 		_save_shown = []
 		ShopKit.set_button_content(save_button, null)
-		var free := _price_shown() and free_this_time(_context.get("price", {}), _context.get("own", {}), _choice, _chosen_name())
+		var priced := _priced()
+		var free := _price_shown() and free_this_time(priced[0], priced[1], priced[2], priced[3])
 		save_button.text = PlayerCopy.DISPLAY_NAME_SAVE_FREE if free else PlayerCopy.DISPLAY_NAME_SAVE
 		save_button.accessibility_name = save_button.text
 		return
@@ -784,7 +944,7 @@ func _add_get_pollen() -> void:
 	get_pollen_link.underline = LinkButton.UNDERLINE_MODE_ALWAYS
 	get_pollen_link.custom_minimum_size = Vector2(0, 44)
 	get_pollen_link.focus_mode = Control.FOCUS_ALL
-	get_pollen_link.add_theme_font_size_override("font_size", 16)
+	get_pollen_link.add_theme_font_size_override("font_size", maxi(16, _small_size()))
 	get_pollen_link.add_theme_color_override("font_color", Color("cfe7dc"))
 	get_pollen_link.add_theme_color_override("font_hover_color", ThemeRules.CREAM)
 	get_pollen_link.visible = false
@@ -814,6 +974,14 @@ func _save() -> void:
 	var name := ""
 	# Nothing typed and nothing picked: the tag already shows the anonymous
 	# name, so Save keeps that. A username has no such choice.
+	var display := ""
+	if _two_names():
+		display = DisplayNames.clean(name_field.text)
+		var wrong_name := DisplayNames.problem(display)
+		if not wrong_name.is_empty():
+			_name_error.text = str(PlayerCopy.DISPLAY_NAME_ERRORS.get(wrong_name, ""))
+			name_field.grab_focus()
+			return
 	if _username_mode():
 		name = _typed_name()
 		if not Usernames.characters_ok(field.text):
@@ -844,7 +1012,7 @@ func _save() -> void:
 		var get_tag: Variant = _context.get("get_tag")
 		if int(_context.tag.get("have", 0)) < 1 and get_tag is Callable and get_tag.is_valid():
 			close_quietly()
-			get_tag.call(name)
+			get_tag.call([name, display])
 			return
 	var save: Variant = _context.get("save")
 	if not save is Callable or not save.is_valid():
@@ -856,14 +1024,22 @@ func _save() -> void:
 	ShopKit.set_button_content(save_button, null)
 	save_button.text = PlayerCopy.DISPLAY_NAME_SAVING
 	save_button.accessibility_name = save_button.text
-	var answer: Variant = await save.call(_choice, name)
+	_error.text = ""
+	if _two_names(): _name_error.text = ""
+	var sends: Array = [_choice, name]
+	if _two_names(): sends.append(display)
+	var answer: Variant = await save.callv(sends)
 	# The card was closed while it waited (the prompt is the card's child).
 	if not is_inside_tree(): return
 	_busy = false
 	_show_price()
 	if answer is Dictionary and not answer.get("closed", true):
 		# A refusal can bring its own line (a wait, an outage): the shared server-code words.
-		_error.text = str(answer.text) if answer.has("text") else _error_words(str(answer.get("code", "")))
+		# On the names page a refusal of the display name goes under its field.
+		var code := str(answer.get("code", ""))
+		if _two_names() and code.contains("display_name"):
+			_name_error.text = str(answer.text) if answer.has("text") else str(PlayerCopy.DISPLAY_NAME_ERRORS.get(code, PlayerCopy.ERR_UNKNOWN))
+		else: _error.text = str(answer.text) if answer.has("text") else _error_words(code)
 		_show()
 		return
 	_saved = true
