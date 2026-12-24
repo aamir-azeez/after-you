@@ -1,5 +1,6 @@
 import { fail, ok, type Outcome } from "../protocol";
 import { addToPurse, purse, setPurse } from "./currency";
+import { SPROUT_REFILL, addItems } from "./items";
 import { applyLedger, dropLedgerLine, fullJourneyUntil, inLedger } from "./wallet";
 
 /**
@@ -65,6 +66,18 @@ export function refundEnergy(storage: DurableObjectStorage, duelId: string, now:
   return energyView(storage, now);
 }
 
+/** Fills the meter for one sprout refill (items.ts), only below the max. A full meter keeps the refill. */
+export function useRefill(storage: DurableObjectStorage, now: number): Outcome<EnergyView> {
+  const view = energyView(storage, now);
+  if (view.energy >= view.max) return fail(409, "energy_full");
+  if (!addItems(storage, SPROUT_REFILL, -1)) return fail(402, "items_short");
+  return ok(fillEnergy(storage, now));
+}
+function fillEnergy(storage: DurableObjectStorage, now: number): EnergyView {
+  setPurse(storage, "energy", { balance: now, earned: purse(storage, "energy").earned + 1 });
+  return energyView(storage, now);
+}
+
 /** Fills the meter for ENERGY_RULES.refill_fruits Fruits (the spend route's kind "energy"), only below the max. `expected`: the price the phone showed. */
 export function refillEnergy(storage: DurableObjectStorage, expected: number, now: number): Outcome<{ fruit_balance: number; energy: EnergyView }> {
   const fruits = purse(storage, "fruits").balance, view = energyView(storage, now);
@@ -73,6 +86,5 @@ export function refillEnergy(storage: DurableObjectStorage, expected: number, no
   if (expected !== ENERGY_RULES.refill_fruits) return fail(409, "pollen_price_changed");
   if (fruits < ENERGY_RULES.refill_fruits) return fail(402, "fruits_short");
   const balance = addToPurse(storage, "fruits", -ENERGY_RULES.refill_fruits);
-  setPurse(storage, "energy", { balance: now, earned: purse(storage, "energy").earned + 1 });
-  return ok({ fruit_balance: balance, energy: energyView(storage, now) });
+  return ok({ fruit_balance: balance, energy: fillEnergy(storage, now) });
 }

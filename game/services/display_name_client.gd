@@ -8,13 +8,14 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const Presence = preload("res://services/friend_presence.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
+const Items = preload("res://services/items.gd")
 const PATH := "/v1/profile/name"
 ## How long Save waits for the server before it closes and sends later.
 const SAVE_WAIT_MS := 2000
 ## Codes that refuse the name itself. Any other failure is sent again later.
 ## pollen_short and name_change_price come only while the shop is on: the change costs Pollen
 ## (backend src/pollen/name-price.ts) and the balance is short, or the price is not the one sent.
-const REFUSALS := ["invalid_display_name", "display_name_refused", "display_name_limited", "display_name_locked", "pollen_short", "name_change_price"]
+const REFUSALS := ["invalid_display_name", "display_name_refused", "display_name_limited", "display_name_locked", "pollen_short", "name_change_price", "items_short", "items_disabled"]
 
 ## A send came back: {"ok", "code"} as DisplayNames recorded it.
 signal settled(answer: Dictionary)
@@ -30,6 +31,8 @@ var last_line := ""
 ## The name change price the prompt showed for a choice, by its revision. A send carries the price
 ## shown for its own choice, or 0, so it never pays a price the player did not see.
 var _shown := {}
+## The same for name tags (services/items.gd): the count the prompt showed, by revision.
+var _shown_tags := {}
 
 ## transport(method, path, body) -> response, for tests; else the API's queue.
 func _init(api: Node, scope_source: Callable, transport: Callable = Callable(), store: RefCounted = null) -> void:
@@ -68,6 +71,10 @@ func send(wait_ms: int = SAVE_WAIT_MS) -> Dictionary:
 func note_shown_price(revision: int, price: int) -> void:
 	_shown = {revision: maxi(0, price)}
 
+## The name tags the prompt showed beside Save for the choice at `revision` (0 for none).
+func note_shown_tags(revision: int, tags: int) -> void:
+	_shown_tags = {revision: maxi(0, tags)}
+
 ## Sends a choice still waiting, without waiting for it (after a friends read).
 func flush() -> void:
 	var context := scope()
@@ -81,7 +88,9 @@ func _start(context: Dictionary) -> void:
 	var body := {"schema_version": 1, "display_name": null if mine.choice == "anonymous" else str(mine.name), "revision": revision}
 	# While the shop is on, a name carries the change price shown beside Save for this choice (0 when
 	# none was shown), so the server refuses rather than charges a price the player never saw.
-	if mine.choice != "anonymous" and Wardrobe.shared().shop(str(context.server), str(context.owner)): body["pollen_price"] = int(_shown.get(revision, 0))
+	# Where a name costs a name tag instead, the count shown goes, the same way.
+	if mine.choice != "anonymous" and Items.shared().enabled(str(context.server), str(context.owner)): body["name_tags"] = int(_shown_tags.get(revision, 0))
+	elif mine.choice != "anonymous" and Wardrobe.shared().shop(str(context.server), str(context.owner)): body["pollen_price"] = int(_shown.get(revision, 0))
 	var response: Dictionary = await _request(body)
 	_sending = false
 	if scope() != context: return

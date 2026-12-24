@@ -25,6 +25,9 @@ const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const BundleArt = preload("res://presentation/kit/bundle_art.gd")
+const Items = preload("res://services/items.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
+const ItemButton = preload("res://presentation/item_button.gd")
 const ShortCardBuy = preload("res://presentation/short_card_buy.gd")
 const Bundles = preload("res://services/pollen_bundles.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
@@ -157,8 +160,12 @@ static func short(parent: Control, item_name: String, tier: String, cost: int, b
 ##   "fruits") and a plum Get Fruits that closes the card and calls it. Without
 ##   it neither the pack nor the button shows. No item is needed, so Sunshine
 ##   and converting use it as an Orchard item does.
+## - An item (presentation/item_buy.gd, item board 3): item, number, cost, balance, currency, buy (the card's own
+##   "Buy 1 for [mark] 500" while the balance covers it, under "No whistles left") and see_bundles (absent while no
+##   store sells here); short, it is the short card above for that currency, with the item's row and See bundles.
 ## Returns the modal ("WardrobeShort").
 static func short_of(parent: Control, spec: Dictionary) -> Control:
+	if spec.has("item"): return _item_card(parent, spec)
 	if str(spec.get("currency", "")) == FRUITS: return _short_fruits(parent, spec)
 	var item_name := str(spec.get("item_name", ""))
 	var tier := str(spec.get("tier", ""))
@@ -178,6 +185,14 @@ static func short_of(parent: Control, spec: Dictionary) -> Control:
 	need_box.add_child(need)
 	need.add_child(ShopKit.text(PlayerCopy.WARDROBE_SHORT_NEEDED, 16, MUTED))
 	need.add_child(ShopKit.amount(cost - balance, 20, CREAM, "", PlayerCopy.WARDROBE_SHORT_MORE))
+	_earn_line(modal)
+	var bundle := Bundles.cover(cost - balance, offer)
+	if is_instance_valid(buyer) and not tier in NO_BUNDLE_TIERS and not bundle.is_empty(): _suggest(modal, bundle, offer, cost - balance, buyer, credited, in_shop)
+	modal.refresh_focus_order()
+	return modal
+
+## "Keep playing with friends to earn more."
+static func _earn_line(modal: Control) -> void:
 	var earn_box := _box(modal.content, "WardrobeShortEarn")
 	var earn_column := VBoxContainer.new()
 	earn_column.add_theme_constant_override("separation", 4)
@@ -194,8 +209,65 @@ static func short_of(parent: Control, spec: Dictionary) -> Control:
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	earn.add_child(icon)
 	earn.add_child(ShopKit.text(PlayerCopy.WARDROBE_SHORT_EARN, 17, CREAM, ShopKit.bold_font()))
-	var bundle := Bundles.cover(cost - balance, offer)
-	if is_instance_valid(buyer) and not tier in NO_BUNDLE_TIERS and not bundle.is_empty(): _suggest(modal, bundle, offer, cost - balance, buyer, credited, in_shop)
+
+## The item card (short_of's `item` spec).
+static func _item_card(parent: Control, spec: Dictionary) -> Control:
+	var id := str(spec.item)
+	var row := Items.row(id)
+	var number := int(spec.get("number", 1))
+	var cost := int(spec.get("cost", 0))
+	var balance := int(spec.get("balance", 0))
+	var currency := str(spec.get("currency", ""))
+	var fruit := currency == FRUITS
+	var short := balance < cost
+	var thing := str(row.get("name" if number == 1 else "plural", id))
+	var money := PlayerCopy.STORE_TAB_FRUITS if fruit else PlayerCopy.STORE_TAB_POLLEN
+	var title: String = (PlayerCopy.ORCHARD_SHORT_TITLE if fruit else PlayerCopy.WARDROBE_SHORT_TITLE) if short else PlayerCopy.ITEM_NONE_LEFT % str(row.get("plural", id))
+	var note := (PlayerCopy.ITEM_COSTS_ONE % [thing, PollenMoney.grouped(cost), money, PollenMoney.grouped(balance)] if number == 1
+		else PlayerCopy.ITEM_COSTS_MANY % [number, thing, PollenMoney.grouped(cost), money, PollenMoney.grouped(balance)])
+	var modal: Control = InGameModal.open(parent, "WardrobeShort", title, note, spec.get("opener") as Control)
+	modal.widen(600.0)
+	if short:
+		var need_box := _box(modal.content, "WardrobeShortNeed")
+		var need := HBoxContainer.new()
+		need.add_theme_constant_override("separation", 10)
+		need_box.add_child(need)
+		need.add_child(ShopKit.text(PlayerCopy.WARDROBE_SHORT_NEEDED, 16, MUTED))
+		need.add_child(ShopKit.amount(cost - balance, 20, CREAM, "", PlayerCopy.WARDROBE_SHORT_MORE, currency))
+		var offer: Dictionary = spec.get("offer", {})
+		if fruit: _fruit_pack(modal, spec, cost - balance)
+		else:
+			var buyer: Node = spec.get("buyer") as Node
+			var bundle := Bundles.cover(cost - balance, offer)
+			if is_instance_valid(buyer) and not bundle.is_empty(): _suggest(modal, bundle, offer, cost - balance, buyer, spec.get("credited", Callable()), true)
+			_earn_line(modal)
+	else:
+		var box := _box(modal.content, "ItemBuyRow")
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 14)
+		box.add_child(line)
+		line.add_child(ItemButton.art(id, 56.0))
+		var words := ShopKit.text("%d %s" % [number, thing], 20, CREAM, ShopKit.bold_font())
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(words)
+		var content := buy_words(cost, 22, ShopKit.INK, currency, PlayerCopy.ITEM_BUY_FOR % number)
+		var buy := ShopKit.content_button(content, 56)
+		buy.name = "ItemBuy"
+		buy.accessibility_name = "%s %s" % [PlayerCopy.ITEM_BUY_FOR % number, PollenMoney.grouped(cost)]
+		buy.pressed.connect(spec.get("buy", Callable()))
+		ButtonTicks.quiet(buy)
+		OfflineHold.hold(buy)
+		modal.content.add_child(buy)
+	var see: Callable = spec.get("see_bundles", Callable())
+	if see.is_valid():
+		var bundles := Button.new()
+		bundles.name = "ItemSeeBundles"
+		bundles.text = PlayerCopy.ITEM_SEE_BUNDLES
+		bundles.custom_minimum_size.y = 50
+		bundles.add_theme_font_size_override("font_size", 19)
+		ThemeRules.secondary(bundles)
+		bundles.pressed.connect(see)
+		modal.content.add_child(bundles)
 	modal.refresh_focus_order()
 	return modal
 
@@ -216,6 +288,22 @@ static func _short_fruits(parent: Control, spec: Dictionary) -> Control:
 	column.add_child(line)
 	line.add_child(ShopKit.text(PlayerCopy.ORCHARD_SHORT_NEED, 18, CREAM))
 	line.add_child(ShopKit.amount(gap, 18, CREAM, "", PlayerCopy.ORCHARD_SHORT_MORE, FRUITS))
+	_fruit_line(modal, column, line, spec, gap, get_fruits)
+	modal.refresh_focus_order()
+	return modal
+
+## The item card's Fruit half: the pack that covers the gap and Get Fruits, in its own box, only while packs sell.
+static func _fruit_pack(modal: Control, spec: Dictionary, gap: int) -> void:
+	var get_fruits: Callable = spec.get("get_fruits", Callable())
+	if not get_fruits.is_valid(): return
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	_box(modal.content, "WardrobeShortBundle").add_child(column)
+	var line := HFlowContainer.new()
+	column.add_child(line)
+	_fruit_line(modal, column, line, spec, gap, get_fruits)
+
+static func _fruit_line(modal: Control, column: Control, line: Control, spec: Dictionary, gap: int, get_fruits: Callable) -> void:
 	var pack := Bundles.cover(gap, spec.get("offer", {}), FRUITS, spec.get("priced")) if get_fruits.is_valid() else ""
 	if not pack.is_empty():
 		var reach := Bundles.adds(pack, spec.get("offer", {}))
@@ -237,8 +325,6 @@ static func _short_fruits(parent: Control, spec: Dictionary) -> Control:
 			modal.close(false)
 			get_fruits.call())
 		row.add_child(button)
-	modal.refresh_focus_order()
-	return modal
 
 ## The suggested bundle's box: its art, "Get the Basket to buy this." ("to
 ## change your name." for a name change, `item` false; "The Basket gets you

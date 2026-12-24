@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "items": [
+    {"id": "name_tag", "name": "name tag", "plural": "name tags", "model": "res://assets/items/name_tag.png", "currency": "fruits", "prices": {"1": 4, "5": 18, "12": 40}, "start": 1},
+    {"id": "whistle", "name": "whistle", "plural": "whistles", "model": "res://assets/items/whistle.png", "currency": "pollen", "prices": {"1": 500, "5": 2000, "12": 4500}, "start": 3},
+    {"id": "sprout_refill", "name": "sprout refill", "plural": "sprout refills", "model": "res://assets/items/sprout_refill.png", "currency": "fruits", "prices": {"1": 20, "5": 90, "12": 200}, "start": 0}
+  ],
+  "gifts": {"pip_school": {"whistle": 3}}
+}

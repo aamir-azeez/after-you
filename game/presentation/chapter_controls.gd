@@ -10,12 +10,16 @@ signal finish_requested
 signal skip_wait_requested
 ## The ability button was tapped (presentation/ability_button.gd).
 signal ability_requested
+## The Ask Elder Cane button was tapped (show_elder).
+signal elder_requested
 ## The quick chat button was tapped (its availability and the muted state: show_chat).
 signal chat_requested
 ## A card, menu or letter started or stopped covering the level (covering()):
 ## the soundscape muffles the world under it (Soundscape.muffle_under).
 signal cover_changed
 
+const ItemButton = preload("res://presentation/item_button.gd")
+const Items = preload("res://services/items.gd")
 const Joystick = preload("res://presentation/joystick.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -66,6 +70,9 @@ var _chip_room := PlaceholderTexture2D.new()
 var finish_button: Button
 var pause_button: Button
 var chat_button: Button
+## Ask Elder Cane (presentation/ask_elder.gd), made on first use.
+var elder_button: Button
+var _elder_shown := []
 var _chat_muted := false
 var timer_label: Label
 var chapter_label: Label
@@ -172,6 +179,31 @@ func show_ability(view: Dictionary, usable: bool, dozing: bool = false, cancel: 
 		ability_button.visible = false
 		return
 	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing, cancel)
+
+## Ask Elder Cane, level with Pause: the item button for a whistle, `have` held. While it shows, the hint line
+## it stands for is hidden. `ask` runs from its tap.
+func show_elder(available: bool, have: int, ask: Callable) -> void:
+	hint_label.visible = not available
+	if not available:
+		if elder_button != null: elder_button.visible = false
+		return
+	if elder_button == null:
+		elder_button = button_for("elder", func(): elder_requested.emit())
+		elder_button.name = "AskElder"
+		elder_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		elder_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		elder_button.offset_top = 20
+		elder_button.offset_bottom = 70
+		hud.add_child(elder_button)
+		elder_requested.connect(ask)
+	elder_button.visible = true
+	var right := -156.0 - CHAT_GAP - ((CHAT_SIDE + CHAT_GAP) if chat_button.visible else 0.0)
+	elder_button.offset_right = right
+	elder_button.offset_left = right - elder_button.custom_minimum_size.x
+	if _elder_shown == [have]: return
+	_elder_shown = [have]
+	ItemButton.paint(elder_button, {"action": PlayerCopy.ITEM_ASK_ELDER, "item": Items.WHISTLE, "have": have, "font_size": 17,
+		"ink": elder_button.get_theme_color("font_color")})
 
 ## Quick chat: the button shows while the turn is played live in a chat room. `muted` (Show quick chat off)
 ## greys it with a slash; a tap still answers with a toast saying why.

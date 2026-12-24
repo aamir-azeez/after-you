@@ -6,6 +6,7 @@ import { blockedName, nameFilterReady, noteFilterUnavailable } from "./name-filt
 import { resolveFriendAlias } from "./friend-aliases";
 import { syncMemberName } from "./leaderboards/members";
 import { shopOn } from "./pollen/features";
+import { itemsFor } from "./pollen/routes";
 
 /**
  * Usernames: a unique name each player picks ("thebluebeanie"), shown with its capitals and matched without them.
@@ -222,7 +223,7 @@ export function usernamesCapability(request: Request, env: ServerVars): { userna
   return usernamesShown(request, env) ? { usernames_version: USERNAMES_VERSION } : {};
 }
 
-export type UsernameView = { schema_version: 1; username: string | null; suggestion?: string; pollen_price?: number; pollen_price_next?: number };
+export type UsernameView = { schema_version: 1; username: string | null; suggestion?: string; pollen_price?: number; pollen_price_next?: number; name_tags?: number; name_tag_cost?: number };
 
 /**
  * GET and PUT /v1/profile/username, after auth().
@@ -238,8 +239,9 @@ export async function routeUsername(request: Request, playerId: string, env: Env
   if (!usernamesOn(env)) throw new ApiError(503, "usernames_disabled");
   const hash = await bearerDigest(request), player = env.PLAYERS.getByName(playerId), shop = shopOn(env);
   if (request.method === "GET") {
-    const view = unwrap(await player.usernameView(playerId, hash, shop));
-    const answer: UsernameView = { schema_version: 1, username: shownUsername(view.username), ...(view.price !== undefined ? { pollen_price: view.price, pollen_price_next: view.price_next } : {}) };
+    const view = unwrap(await player.usernameView(playerId, hash, shop, itemsFor(request, env)));
+    const answer: UsernameView = { schema_version: 1, username: shownUsername(view.username), ...(view.price !== undefined ? { pollen_price: view.price, pollen_price_next: view.price_next } : {}),
+      ...(view.name_tags !== undefined ? { name_tags: view.name_tags, name_tag_cost: view.name_tag_cost } : {}) };
     const suggestion = view.username === null && view.display_name !== null ? checkUsername(env, playerId, view.display_name) : null;
     if (suggestion?.ok && (await usernameIndex(env, suggestion.key).lookup(suggestion.key)) === null) answer.suggestion = suggestion.name;
     return answer;
@@ -247,11 +249,15 @@ export async function routeUsername(request: Request, playerId: string, env: Env
   if (request.method !== "PUT") throw new ApiError(405, "method_not_allowed");
   const input = await boundedJson(request, 1024);
   const priced = isObject(input) && Object.hasOwn(input, "pollen_price");
-  if (!isObject(input) || Object.keys(input).length !== 2 + Number(priced) || input.schema_version !== 1 || typeof input.username !== "string" ||
-    priced && !(typeof input.pollen_price === "number" && Number.isSafeInteger(input.pollen_price) && input.pollen_price >= 0)) throw new ApiError(400, "invalid_username");
+  const tagged = isObject(input) && Object.hasOwn(input, "name_tags");
+  if (!isObject(input) || Object.keys(input).length !== 2 + Number(priced) + Number(tagged) || priced && tagged || input.schema_version !== 1 || typeof input.username !== "string" ||
+    priced && !(typeof input.pollen_price === "number" && Number.isSafeInteger(input.pollen_price) && input.pollen_price >= 0) ||
+    tagged && !(typeof input.name_tags === "number" && Number.isSafeInteger(input.name_tags) && input.name_tags >= 0)) throw new ApiError(400, "invalid_username");
+  // Items turned off since the card opened: it reads the price again, as after any change of price.
+  if (tagged && !itemsFor(request, env)) throw new ApiError(409, "name_change_price");
   const checked = checkUsername(env, playerId, input.username);
   if (!checked.ok) throw new ApiError(checked.status, checked.code);
-  const outcome = await player.claimUsername(playerId, hash, checked.name, priced ? input.pollen_price as number : undefined, shop);
+  const outcome = await player.claimUsername(playerId, hash, checked.name, priced ? input.pollen_price as number : undefined, shop, tagged ? input.name_tags as number : undefined);
   if (!outcome.ok && "retry_after_seconds" in outcome) throw new ApiError(429, outcome.code, { retry_after_seconds: outcome.retry_after_seconds });
   const answer = unwrap(outcome);
   // Boards that show this player's name take the new one (leaderboards/members.ts); best effort, as for display names.

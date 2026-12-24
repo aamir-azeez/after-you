@@ -138,6 +138,8 @@ export const FLAG_VARS = Object.freeze({
   conservatoryV3Chapter: "CONSERVATORY_V3_CHAPTER_ENABLED",
   /** Creating Long Way Home@4 rooms (long-way-home@4, crossings that let go), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
   longWayHomeV4Chapter: "LONG_WAY_HOME_V4_CHAPTER_ENABLED",
+  /** Items (pollen/items.ts): name tags, whistles and sprout refills, for apps that send X-AfterYou-Items: the counts on the wallet read, the spend route's item kinds and renaming for a name tag. Needs FRUITS, which some are priced in. Off, nothing item is shown, charged or written. */
+  items: "ITEMS_ENABLED",
   /** Internal balancing events (balance-events.ts): points written to the BALANCE Analytics Engine dataset, never read by the game. Off writes nothing. */
   balanceEvents: "BALANCE_EVENTS",
 } as const);

@@ -80,7 +80,7 @@ export const POLLEN_BUNDLE_TABLES: readonly LazyTable[] = Object.freeze([
  * that no refund took back yet), the achievement counters ("count:…") and the one-time achievement check ("swept").
  */
 export const POLLEN_PURSE_TABLES: readonly LazyTable[] = Object.freeze([
-  { name: "currency_purse", schema: "CREATE TABLE currency_purse (kind TEXT PRIMARY KEY, balance INTEGER NOT NULL, earned INTEGER NOT NULL) WITHOUT ROWID", maxRows: 16 }
+  { name: "currency_purse", schema: "CREATE TABLE currency_purse (kind TEXT PRIMARY KEY, balance INTEGER NOT NULL, earned INTEGER NOT NULL) WITHOUT ROWID", maxRows: 32 }
 ]);
 /**
  * Player: the player's stats (player-stats.ts), one row of JSON under 4 KB, written by the credits that already run (PLAYER_STATS).

@@ -20,6 +20,8 @@ extends Control
 ##   Previous purchases; on Fruits "Fruits for playing together" and "Turn
 ##   Fruits into Pollen" (each only while its screen can open) and Previous
 ##   purchases; then the store's footnote.
+## The Items tab (while items are on, services/items.gd; item board 3) is one card per item: its name, "You have
+## N", its picture and a price button for 1, 5 and 12, with only Previous purchases under them.
 ## Buttons that need the server hold while offline (presentation/offline_hold.gd).
 ##
 ## A view only: presentation/pollen_store_flow.gd builds the model and answers
@@ -31,6 +33,8 @@ extends Control
 ## together and convert (bool: those buttons show), contact (the Contact us
 ## reference, "" while no help is needed).
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const ItemButton = preload("res://presentation/item_button.gd")
+const Items = preload("res://services/items.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PageMargin = preload("res://presentation/kit/page_margin.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -78,6 +82,7 @@ const WIDTHS: Array[float] = [1.0, 1.054, 1.108, 1.333]
 ## pack card and the big numbers step down a size so every card keeps its amount.
 const COMPACT_BELOW := 1450.0
 const COMPACT_FIRST_WIDTH := 250.0
+const ITEMS_TAB := "items"
 
 signal back_pressed
 signal bundle_pressed(id: String)
@@ -91,6 +96,7 @@ signal retry_pressed
 signal tab_pressed(tab: String)
 signal together_pressed
 signal convert_pressed
+signal item_pressed(id: String, number: int)
 
 var back_button: Button
 var chip: Control
@@ -172,12 +178,12 @@ func _header() -> Control:
 	tab_frame.add_theme_stylebox_override("panel", ThemeRules.padded(frame_style, 4, 4))
 	tab_frame.add_child(_tabs)
 	header.add_child(tab_frame)
-	for tab: String in [CurrencyMark.POLLEN, CurrencyMark.FRUITS]:
-		var words := ShopKit.text(PlayerCopy.STORE_TAB_FRUITS if tab == CurrencyMark.FRUITS else PlayerCopy.STORE_TAB_POLLEN, 20, CREAM)
+	for tab: String in [CurrencyMark.POLLEN, CurrencyMark.FRUITS, ITEMS_TAB]:
+		var words := ShopKit.text(PlayerCopy.STORE_TAB_ITEMS if tab == ITEMS_TAB else PlayerCopy.STORE_TAB_FRUITS if tab == CurrencyMark.FRUITS else PlayerCopy.STORE_TAB_POLLEN, 20, CREAM)
 		words.name = "TabWords"
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		row.add_child(CurrencyMark.beside(tab, 21))
+		row.add_child(ItemButton.art(Items.NAME_TAG, 26.0) if tab == ITEMS_TAB else CurrencyMark.beside(tab, 21))
 		row.add_child(words)
 		var button := ShopKit.content_button(row, 46.0)
 		button.name = "PollenStoreTab_" + tab
@@ -202,7 +208,7 @@ func _header() -> Control:
 	return header
 
 ## The tabs: the picked one on its own currency's surface (Pollen cream with a
-## gold edge, Fruits the Orchard plum), the other plain.
+## gold edge, Fruits the Orchard plum, Items mint), the others plain.
 func _style_tabs(picked: String) -> void:
 	for tab: String in _tab_buttons:
 		var button: Button = _tab_buttons[tab]
@@ -211,13 +217,14 @@ func _style_tabs(picked: String) -> void:
 		var fill: StyleBox
 		if not on: fill = ThemeRules.rounded(Color.TRANSPARENT, 14)
 		elif tab == CurrencyMark.FRUITS: fill = Orchard.flat(14)
+		elif tab == ITEMS_TAB: fill = ThemeRules.rounded(UiTokens.MINT, 14)
 		else:
 			fill = ThemeRules.rounded(CARD, 14, Color("f0d29a"))
 			(fill as StyleBoxFlat).set_border_width_all(2)
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			button.add_theme_stylebox_override(state, fill if on or state == "normal" else ThemeRules.rounded(Color(1, 1, 1, 0.06), 14))
 		button.add_theme_stylebox_override("focus", ThemeRules.rounded(Color.TRANSPARENT, 14, UiTokens.MINT))
-		words.add_theme_color_override("font_color", INK if on and tab == CurrencyMark.POLLEN else CREAM)
+		words.add_theme_color_override("font_color", INK if on and tab != CurrencyMark.FRUITS else CREAM)
 		words.add_theme_font_override("font", ShopKit.bold_font() if on else ShopKit.body_font())
 		button.set_meta("picked", on)
 
@@ -250,6 +257,8 @@ func render(model: Dictionary) -> void:
 	var tab := str(model.get("tab", CurrencyMark.POLLEN))
 	(_tabs.get_parent() as Control).visible = bool(model.get("tabs", false))
 	_style_tabs(tab)
+	(_tab_buttons[CurrencyMark.FRUITS] as Control).visible = bool(model.get("fruits_tab", true))
+	(_tab_buttons[ITEMS_TAB] as Control).visible = bool(model.get("items_tab", false))
 	var status := str(model.get("status", ""))
 	_status.text = status
 	_status.visible = not status.is_empty()
@@ -262,7 +271,8 @@ func render(model: Dictionary) -> void:
 	var first: Dictionary = model.get("first", {})
 	var bundles: Array = model.get("bundles", [])
 	var beside_first := not first.is_empty() and not bundles.is_empty()
-	var key := var_to_str([tab, first, bundles, _compact])
+	var items: Array = model.get("items", [])
+	var key := var_to_str([tab, first, bundles, items, _compact])
 	if key != _shown_key:
 		_shown_key = key
 		_clear(_cards)
@@ -271,6 +281,7 @@ func render(model: Dictionary) -> void:
 		for index in range(bundles.size()):
 			var at := index + maxi(0, STEPS.size() - bundles.size())
 			_cards.add_child(_step(_card(bundles[index]), STEPS[mini(at, STEPS.size() - 1)], WIDTHS[mini(at, WIDTHS.size() - 1)]))
+		for entry: Dictionary in items: _cards.add_child(_item_card(entry))
 	var footer_key := var_to_str([tab, model.get("together", false), model.get("convert", false), beside_first, _compact])
 	if footer_key != _footer_key:
 		_footer_key = footer_key
@@ -401,19 +412,75 @@ func _card(entry: Dictionary) -> Control:
 	buy.add_theme_font_size_override("font_size", 25)
 	buy.add_theme_font_override("font", ShopKit.bold_font())
 	if plum: Orchard.peach_button(buy, 15)
-	else:
-		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-			var fill := PRICE
-			if state == "hover": fill = PRICE.lightened(0.1)
-			if state in ["pressed", "hover_pressed"]: fill = PRICE.darkened(0.15)
-			if state == "disabled": fill = Color("6f8580")
-			buy.add_theme_stylebox_override(state, ThemeRules.rounded(fill, 15))
-			buy.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM)
+	else: _price_look(buy)
 	buy.pressed.connect(func() -> void: bundle_pressed.emit(str(entry.id)))
 	# Buying needs the server: the price greys while offline.
 	OfflineHold.hold(buy)
 	column.add_child(buy)
 	_buttons[str(entry.id)] = buy
+	return panel
+
+## The dark price button of a cream card.
+static func _price_look(buy: Button) -> void:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		var fill := PRICE
+		if state == "hover": fill = PRICE.lightened(0.1)
+		if state in ["pressed", "hover_pressed"]: fill = PRICE.darkened(0.15)
+		if state == "disabled": fill = Color("6f8580")
+		buy.add_theme_stylebox_override(state, ThemeRules.rounded(fill, 15))
+		buy.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM)
+
+## An item's card: `entry` {id, title, currency, have, prices: {count: cost}}.
+func _item_card(entry: Dictionary) -> Control:
+	var id := str(entry.id)
+	var panel := PanelContainer.new()
+	panel.name = "PollenStoreItem_" + id
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(CARD, CARD_RADIUS), 18, 18))
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 10)
+	panel.add_child(column)
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(head)
+	var title := ShopKit.text(str(entry.title), 24 if _compact else 28, INK, ShopKit.heading_font())
+	title.name = "PollenStoreItemName"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var pill := PanelContainer.new()
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(Color("dcebdd"), 14), 12, 4))
+	var have := ShopKit.text(PlayerCopy.ITEM_YOU_HAVE % PollenMoney.grouped(int(entry.have)), 16, NAME, ShopKit.bold_font())
+	have.name = "PollenStoreItemHave"
+	pill.add_child(have)
+	head.add_child(pill)
+	var art := ItemButton.art(id, 120.0)
+	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	art.size_flags_horizontal = Control.SIZE_FILL
+	column.add_child(art)
+	var packs := HBoxContainer.new()
+	packs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	packs.add_theme_constant_override("separation", 10)
+	column.add_child(packs)
+	for number: int in Items.PACKS:
+		var pack := VBoxContainer.new()
+		pack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pack.add_theme_constant_override("separation", 8)
+		pack.add_child(_centred(PlayerCopy.ITEM_TIMES % number, 23, INK, ShopKit.bold_font()))
+		var cost := int(entry.prices[str(number)])
+		var buy := ShopKit.content_button(ShopKit.amount(cost, 22, CREAM, "", "", str(entry.currency)), 55.0)
+		buy.name = "PollenStoreItemBuy_%s_%d" % [id, number]
+		buy.accessibility_name = "%s %s, %s" % [PlayerCopy.ITEM_TIMES % number, str(entry.title), PollenMoney.grouped(cost)]
+		_price_look(buy)
+		buy.pressed.connect(func() -> void: item_pressed.emit(id, number))
+		OfflineHold.hold(buy)
+		pack.add_child(buy)
+		_buttons["%s:%d" % [id, number]] = buy
+		packs.add_child(pack)
 	return panel
 
 func _first_width() -> float:
@@ -463,7 +530,8 @@ func _fill_footer(tab: String, model: Dictionary, beside_first: bool) -> void:
 		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		under.custom_minimum_size.x = _first_width()
 		_footer.add_child(under)
-	if tab == CurrencyMark.FRUITS:
+	if tab == ITEMS_TAB: pass
+	elif tab == CurrencyMark.FRUITS:
 		if bool(model.get("together", false)): _footer.add_child(_foot_button("PollenStoreTogether", PlayerCopy.FRUIT_STORE_TOGETHER, USERS_ICON, func() -> void: together_pressed.emit()))
 		if bool(model.get("convert", false)):
 			var convert := _foot_button("PollenStoreConvert", PlayerCopy.FRUIT_STORE_CONVERT, SWAP_ICON, func() -> void: convert_pressed.emit())

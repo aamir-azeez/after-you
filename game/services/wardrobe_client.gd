@@ -56,7 +56,7 @@ const EQUIP_PATH := "/v1/pollen/equip"
 ## Sends of one action that got no answer before it gives up (the next tap starts a new one).
 const MAX_SENDS := 3
 ## Answers after which the phone reads the wardrobe again, because what it showed was out of date.
-const STALE := ["already_owned", "pollen_price_changed", "not_for_sale", "not_owned", "pollen_locked", "fruits_short", "fruits_blocked", "sunshine_active", "energy_full", "level_free", "level_unlocks_disabled", "ability_xp_short", "ability_step_locked", "abilities_disabled", "level_required"]
+const STALE := ["already_owned", "pollen_price_changed", "not_for_sale", "not_owned", "pollen_locked", "fruits_short", "fruits_blocked", "sunshine_active", "energy_full", "level_free", "level_unlocks_disabled", "ability_xp_short", "ability_step_locked", "abilities_disabled", "level_required", "items_short", "items_disabled"]
 ## The spend kinds that turn Fruits into Pollen, and that buy Sunshine (the server's spend route).
 const CONVERT := "convert"
 const SUNSHINE := "sunshine"
@@ -201,6 +201,19 @@ func buy_ability(id: String, level: int, price: int) -> Dictionary:
 	if price <= 0 or level < 1: return {"ok": false, "code": "invalid_pollen_spend", "receipt": {}}
 	var fruit_step: bool = not context.is_empty() and str(abilities.next_step(str(context.server), str(context.owner), id).get("currency", "")) == "fruits"
 	return await _spend(ABILITY, "%s:%d" % [id, level], price, fruit_step, {"xp": xp} if level > 1 else {})
+
+## Buys `number` (1, 5 or 12) of item `id` for the price shown (services/items.gd). {ok, code, receipt}.
+func buy_items(id: String, number: int, price: int) -> Dictionary:
+	return await _spend("buy_item", "%s:%d" % [id, number], price, false)
+
+## Uses one of item `id`: a whistle, or a sprout refill (which fills duel energy). A name tag goes with the rename itself.
+func use_item(id: String) -> Dictionary:
+	return await _spend("use_item", id, 0, false)
+
+## Takes the one-time gift `id` of the item table (Pip School's whistles: "pip_school"); once per player, a repeat
+## gives nothing more. {ok, code, receipt}.
+func gift_items(id: String) -> Dictionary:
+	return await _spend("item_gift", id, 0, false)
 
 ## One spend: never queued (it needs an answer, so offline it is refused), one
 ## key for every send of it, the receipt kept in every store it feeds.

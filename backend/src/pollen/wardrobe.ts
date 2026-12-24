@@ -4,10 +4,11 @@ import { CATALOG, isDefaultLook, itemCurrency, itemPrice, offeredItems, offeredP
 import { DEFAULT_SLOTS, openSlots, slotsAllowed, validSlots } from "./reaction-loadout";
 import { purse } from "./currency";
 import { buySunshine, convertFruits, payFruits } from "./fruit-ops";
-import { refillEnergy, type EnergyView } from "./energy";
+import { refillEnergy, useRefill, type EnergyView } from "./energy";
 import { LEVEL_PRICES, unlockLevel } from "./level-unlocks";
 import { ABILITY_RULES, ABILITY_SPEND_ID, MAX_XP, spendAbility, type AbilityRules } from "./abilities";
-import { FRUIT_SPEND_KINDS, charge, quote, setCost, type SpendRequest } from "./spend";
+import { FRUIT_SPEND_KINDS, ITEM_SPEND_KINDS, charge, quote, setCost, type SpendRequest } from "./spend";
+import { SPROUT_REFILL, WHISTLE, addItems, giveGift, itemPack, itemsView, type ItemsView } from "./items";
 import { chapterCleared, payFromWallet, walletBalance } from "./wallet";
 import { boardSource, earnedItems, setEarned } from "./earned";
 
@@ -47,7 +48,7 @@ export type AbilityTerms = { rules?: AbilityRules; player_level?: number };
  * conversion added; `sunshine_left`: the Sunshine turns a purchase gave. A level unlock ("level") names the level in `id`.
  */
 export type SpendReceipt = { schema_version: 1; op: "spend"; kind: SpendRequest["kind"]; id: string; pieces: string[]; cost: number; balance: number;
-  currency?: "pollen" | "fruits"; fruit_balance?: number; pollen?: number; sunshine_left?: number; energy?: EnergyView };
+  currency?: "pollen" | "fruits"; fruit_balance?: number; pollen?: number; sunshine_left?: number; energy?: EnergyView; items?: ItemsView };
 export type LookState = { schema_version: 1; look: Look; revision: number; reactions?: string[] };
 export type EquipReceipt = LookState & { op: "equip" };
 /**
@@ -172,6 +173,7 @@ export function spend(storage: DurableObjectStorage, op: OpKey, request: SpendRe
     if (!active()) return fail(404, "identity_absent");
     const prior = priorOp<SpendReceipt>(storage, op); if (prior) return prior;
     if (request.kind === "ability") return abilitySpend(storage, op, request, expected, now, fruits, abilities);
+    if (ITEM_SPEND_KINDS.has(request.kind)) return itemSpend(storage, op, request, expected, now);
     if (FRUIT_SPEND_KINDS.has(request.kind)) return fruitSpend(storage, op, request, expected, now, fruits, levels);
     const items = owned(storage);
     // A face owned in a pack is owned: it is never sold again on its own.
@@ -203,6 +205,43 @@ function abilitySpend(storage: DurableObjectStorage, op: OpKey, request: SpendRe
   if (!done.ok) return done;
   const receipt: SpendReceipt = { schema_version: 1, op: "spend", kind: "ability", id: request.id, pieces: [], cost: done.value.cost, balance: done.value.balance, currency: done.value.currency,
     ...(done.value.fruit_balance !== undefined ? { fruit_balance: done.value.fruit_balance } : {}) };
+  ensureTables(storage);
+  saveOp(storage, op, now, receipt);
+  return ok(receipt);
+}
+
+/**
+ * Buying a pack of an item ("buy_item", `id` "<item>:<count>"), using one ("use_item", `id` the item; a sprout refill
+ * also fills duel energy, a name tag is used by the rename itself) and a one-time gift ("item_gift", `id` the gift),
+ * receipted like any spend (items.ts). The route lets these through only while items are on.
+ */
+function itemSpend(storage: DurableObjectStorage, op: OpKey, request: SpendRequest, expected: number, now: number): Outcome<SpendReceipt> {
+  const base = { schema_version: 1 as const, op: "spend" as const, kind: request.kind, id: request.id, pieces: [], cost: 0 };
+  let receipt: SpendReceipt;
+  if (request.kind === "buy_item") {
+    const pack = itemPack(request.id);
+    if (!pack) return fail(404, "unknown_item");
+    const inFruits = pack.item.currency === "fruits";
+    const left = charge({ kind: "buy_item", id: request.id, pieces: [], full: pack.price, cost: pack.price, currency: pack.item.currency },
+      inFruits ? purse(storage, "fruits").balance : walletBalance(storage, now), expected);
+    if (!left.ok) return left;
+    const paid = inFruits ? payFruits(storage, pack.price) : payFromWallet(storage, pack.price, now);
+    if (paid === null) return fail(409, "pollen_price_changed");
+    addItems(storage, pack.item.id, pack.count);
+    receipt = { ...base, cost: pack.price, balance: walletBalance(storage, now), ...(inFruits ? { currency: "fruits" as const, fruit_balance: paid } : {}), items: itemsView(storage) };
+  } else if (request.kind === "item_gift") {
+    const given = giveGift(storage, request.id);
+    if (!given.ok) return given;
+    receipt = { ...base, balance: walletBalance(storage, now), items: given.value };
+  } else if (request.id === SPROUT_REFILL) {
+    const filled = useRefill(storage, now);
+    if (!filled.ok) return filled;
+    receipt = { ...base, balance: walletBalance(storage, now), energy: filled.value, items: itemsView(storage) };
+  } else {
+    if (request.id !== WHISTLE) return fail(400, "invalid_pollen_spend");
+    if (!addItems(storage, WHISTLE, -1)) return fail(402, "items_short");
+    receipt = { ...base, balance: walletBalance(storage, now), items: itemsView(storage) };
+  }
   ensureTables(storage);
   saveOp(storage, op, now, receipt);
   return ok(receipt);

@@ -18,13 +18,19 @@ extends RefCounted
 ##   says so.
 ## - the card's Refill opens the shared Fruit confirm through
 ##   presentation/fruit_spend_flow.gd refill_energy, offered only while Fruits
-##   show and the meter is below its max.
+##   show and the meter is below its max. While items are on (services/items.gd) Refill uses one sprout refill
+##   instead, or with none left opens the item buy card (presentation/item_buy.gd) and comes back to this card.
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const EnergyMeter = preload("res://presentation/duels/energy_meter.gd")
 const OutCard = preload("res://presentation/duels/energy_out_card.gd")
 const Kit = preload("res://presentation/duels/duel_kit.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Items = preload("res://services/items.gd")
+const ItemButton = preload("res://presentation/item_button.gd")
+const ItemBuy = preload("res://presentation/item_buy.gd")
+const OrchardSurface = preload("res://presentation/kit/orchard_surface.gd")
+const Soundscape = preload("res://services/soundscape.gd")
 
 const NOTE := "EnergyWaiting"
 
@@ -104,7 +110,11 @@ func out_card(page: CanvasLayer, opener: Control = null) -> Control:
 	var player := scope()
 	var price := 0
 	var spends: Node = host().get("fruit_spend_flow")
-	if spends != null and spends.visible() and store.refill_offered(str(player.server), str(player.owner)):
+	var offered: bool = not player.is_empty() and store.refill_offered(str(player.server), str(player.owner))
+	if offered and Items.shared().enabled(str(player.server), str(player.owner)):
+		return OutCard.open(page, store, player, 0, func(from: Control, card: Control, button: Button) -> void: use_refill(page, from, card, button), opener, Callable(host(), "_toast"),
+			Items.shared().count(str(player.server), str(player.owner), Items.SPROUT_REFILL))
+	if spends != null and spends.visible() and offered:
 		price = int(store.meter(str(player.server), str(player.owner)).refill_fruits)
 	return OutCard.open(page, store, player, price, func(from: Control) -> void: refill(page, from), opener, Callable(host(), "_toast"))
 
@@ -114,6 +124,29 @@ func refill(page: CanvasLayer, opener: Control = null) -> void:
 	if spends == null or not is_instance_valid(page) or not page.alive(): return
 	var modal: Control = spends.refill_energy(page.root, opener)
 	if modal != null: page.hold_modal(modal)
+
+## The item path: one held refill fills the meter (the card stays, busy, until the answer); with none, the buy
+## card takes its place and a purchase brings the out card back for one more tap.
+func use_refill(page: CanvasLayer, opener: Control, card: Control, button: Button) -> void:
+	var player := scope()
+	if player.is_empty() or not is_instance_valid(page) or not page.alive(): return
+	var have: int = Items.shared().count(str(player.server), str(player.owner), Items.SPROUT_REFILL)
+	if have < 1:
+		card.close(false)
+		var buy: Control = ItemBuy.open(page.root, host(), Items.SPROUT_REFILL, func() -> void: out_card(page), opener)
+		if buy != null: page.hold_modal(buy)
+		return
+	var client: RefCounted = host().wardrobe_client()
+	if client.busy():
+		host()._toast(ItemBuy.error_line("busy"))
+		return
+	ItemButton.paint(button, {"item": Items.SPROUT_REFILL, "have": have, "busy": PlayerCopy.ITEM_REFILLING, "ink": OrchardSurface.PEACH_INK, "font_size": 22})
+	var main := host()
+	var answer: Dictionary = await client.use_item(Items.SPROUT_REFILL)
+	if is_instance_valid(card): card.close()
+	if not is_instance_valid(main): return
+	if answer.get("ok", false): Soundscape.play_on(main, "ui_bought")
+	else: main._toast(ItemBuy.error_line(str(answer.get("code", ""))))
 
 ## Reads the wallet for the meter (its stale mark makes the flush read it).
 func _read() -> void:

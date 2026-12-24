@@ -8,6 +8,7 @@ import { blockedName, nameFilterReady, noteFilterUnavailable } from "./name-filt
 import { shopOn } from "./pollen/features";
 import { OPERATOR_TARGET, resolveOperatorPlayer } from "./operator-players";
 import { lookupUsername, usernameIndex, usernameShaped, usernamesOn } from "./usernames";
+import { itemsFor } from "./pollen/routes";
 
 export { blockedName };
 
@@ -255,23 +256,26 @@ export function namesRoomRoute(request: Request, path: string, env: ServerVars):
 /**
  * The PUT body: exactly schema_version 1, display_name (string or null) and revision (safe integer >= 1),
  * and optionally pollen_price: the name change price the phone showed beside Save (a client that knows
- * the shop sends it). Any other shape is 400 invalid_display_name.
+ * the shop sends it), or name_tags: the name tags it showed, from a client that pays with one. Any other shape is 400 invalid_display_name.
  */
-function parseRequest(input: unknown): { name: string | null; revision: number; shown?: number } {
+function parseRequest(input: unknown): { name: string | null; revision: number; shown?: number; tags?: number } {
   const priced = isObject(input) && Object.hasOwn(input, "pollen_price");
-  if (!isObject(input) || Object.keys(input).length !== 3 + Number(priced) || input.schema_version !== 1 || !Object.hasOwn(input, "display_name") ||
+  const tagged = isObject(input) && Object.hasOwn(input, "name_tags");
+  if (!isObject(input) || Object.keys(input).length !== 3 + Number(priced) + Number(tagged) || priced && tagged ||
+    tagged && !(typeof input.name_tags === "number" && Number.isSafeInteger(input.name_tags) && input.name_tags >= 0) || input.schema_version !== 1 || !Object.hasOwn(input, "display_name") ||
     (input.display_name !== null && typeof input.display_name !== "string") || typeof input.revision !== "number" || !Number.isSafeInteger(input.revision) || input.revision < 1 ||
     priced && !(typeof input.pollen_price === "number" && Number.isSafeInteger(input.pollen_price) && input.pollen_price >= 0)) {
     throw new ApiError(400, "invalid_display_name");
   }
-  return { name: input.display_name as string | null, revision: input.revision, ...(priced ? { shown: input.pollen_price as number } : {}) };
+  return { name: input.display_name as string | null, revision: input.revision, ...(priced ? { shown: input.pollen_price as number } : {}), ...(tagged ? { tags: input.name_tags as number } : {}) };
 }
 
 /** PUT /v1/profile/name, after auth(). The flag is checked before the body or the Player is read. */
 export async function routeDisplayName(request: Request, playerId: string, env: Env): Promise<DisplayNameState> {
   if (!flags.displayNames(env)) throw new ApiError(503, "display_names_disabled");
   if (request.method !== "PUT") throw new ApiError(405, "method_not_allowed");
-  const { name, revision, shown } = parseRequest(await boundedJson(request, 1024));
+  const { name, revision, shown, tags } = parseRequest(await boundedJson(request, 1024));
+  if (tags !== undefined && !itemsFor(request, env)) throw new ApiError(409, "name_change_price");
   let cleaned: string | null = null;
   if (name !== null) {
     const result = cleanDisplayName(name);
@@ -280,7 +284,7 @@ export async function routeDisplayName(request: Request, playerId: string, env: 
   }
   // While the shop is on, a change may cost Pollen (pollen/name-price.ts); the Player charges it with the change.
   const pricing = shopOn(env) ? { shown } : undefined;
-  const outcome = await env.PLAYERS.getByName(playerId).setDisplayName(playerId, await bearerDigest(request), cleaned, revision, pricing);
+  const outcome = await env.PLAYERS.getByName(playerId).setDisplayName(playerId, await bearerDigest(request), cleaned, revision, pricing, tags);
   if (!outcome.ok && "retry_after_seconds" in outcome) throw new ApiError(429, outcome.code, { retry_after_seconds: outcome.retry_after_seconds });
   // Going anonymous takes the name out of the player's rooms now, not at their next turn there.
   // It happens at most once per named set, so the 5-a-day limit bounds it. Best effort: a room

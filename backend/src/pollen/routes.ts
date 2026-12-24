@@ -2,8 +2,9 @@ import { ApiError, HASH_PATTERN, IDEMPOTENCY_PATTERN, ID_PATTERN, boundedJson, c
 import { LEDGER, flags, type Reach, type ServerVars } from "../flags";
 import { tallyOf } from "../player-stats";
 import { bearerDigest } from "../http";
-import { stagePayOn, abilitiesOn, anyBundlesOn, appStoreBundlesOn, appStoreFruitPacksOn, bundlesOn, earningOn, energyOn, fruitPacksOn, fruitsOn, grantOn, itemBloomsOn, levelUnlocksOn, shopOn, wardrobeMode, wardrobeOn, type WardrobeMode } from "./features";
+import { stagePayOn, abilitiesOn, itemsOn, anyBundlesOn, appStoreBundlesOn, appStoreFruitPacksOn, bundlesOn, earningOn, energyOn, fruitPacksOn, fruitsOn, grantOn, itemBloomsOn, levelUnlocksOn, shopOn, wardrobeMode, wardrobeOn, type WardrobeMode } from "./features";
 import { LEVEL_ID_PATTERN } from "./level-unlocks";
+import { SPROUT_REFILL } from "./items";
 import { ABILITY_SPEND_ID, MAX_XP } from "./abilities";
 import { ITEM_ID_PATTERN, featuredCodeFor, offeredTagFor, type Look } from "./catalog";
 import { withoutFaces } from "./reaction-loadout";
@@ -16,7 +17,7 @@ import type { HistoryView, PollenReceipt, WalletView } from "./wallet";
 import type { GrantHint } from "./grant";
 import { clientHeader, clientReach, compareVersions } from "../app-status";
 import { parseVersion, type Version } from "../config";
-import { FRUIT_SPEND_KINDS } from "./spend";
+import { FRUIT_SPEND_KINDS, ITEM_SPEND_KINDS } from "./spend";
 
 /**
  * The Worker's side of Pollen (POLLEN_EARN). Everything here is absent while the flag is off: no
@@ -162,6 +163,10 @@ export function energyFor(request: Request, env: ServerVars): boolean { return e
 export function levelsFor(request: Request, env: ServerVars): boolean { return pollenShopClient(request) && levelUnlocksOn(env, clientReach(request)); }
 /** Whether this request's wallet read carries the abilities part (features.ts abilitiesOn), for an app offered the shop. */
 export function abilitiesFor(request: Request, env: ServerVars): boolean { return pollenShopClient(request) && abilitiesOn(env); }
+/** The phone draws items (name tags, whistles, sprout refills). An app that never says so gets the replies it always got. */
+export const ITEMS_HEADER = "X-AfterYou-Items";
+/** Whether this request gets items (features.ts itemsOn), for an app offered the shop that says it draws them. */
+export function itemsFor(request: Request, env: ServerVars): boolean { return request.headers.get(ITEMS_HEADER) === "1" && pollenShopClient(request) && itemsOn(env, clientReach(request)); }
 /** Whether this request gets Fruits (features.ts fruitsOn), for an app offered the shop. */
 export function fruitsFor(request: Request, env: ServerVars): boolean { return pollenShopClient(request) && fruitsOn(env, clientReach(request)); }
 /**
@@ -344,7 +349,8 @@ export async function routePollen(request: Request, path: string, playerId: stri
  * (pollen/fruit-ops.ts, energy.ts, level-unlocks.ts), refused while Fruits are off; "level" also while LEVEL_UNLOCKS is.
  * "ability" (id `<ability>:<level>`, with the phone's `xp`; pollen/abilities.ts) pays Pollen or Fruits by the step, and is refused while ABILITIES_ENABLED is off.
  */
-const SPEND_KINDS = ["item", "set", "pack", "convert", "sunshine", "energy", "level", "ability"] as const;
+const SPEND_KINDS = ["item", "set", "pack", "convert", "sunshine", "energy", "level", "ability", "buy_item", "use_item", "item_gift"] as const;
+const ITEM_SPEND_ID = /^[a-z_]{1,32}(:[0-9]{1,3})?$/;
 /**
  * POST /v1/pollen/equip (POLLEN_WARDROBE) and /spend (POLLEN_SHOP), after auth(). The body is hashed here, as room
  * operations are, so the Player's spend or equip runs in one synchronous transaction.
@@ -364,7 +370,7 @@ async function routeWardrobe(request: Request, path: string, playerId: string, e
   const op = { key: input.idempotency_key, hash: await digest(canonicalJson({ operation: spend ? "spend" : "equip", ...input })) };
   const player = env.PLAYERS.getByName(playerId), device = await bearerDigest(request);
   if (spend) {
-    if (!SPEND_KINDS.includes(input.kind as typeof SPEND_KINDS[number]) || typeof input.id !== "string" || !(input.kind === "level" ? LEVEL_ID_PATTERN : input.kind === "ability" ? ABILITY_SPEND_ID : ITEM_ID_PATTERN).test(input.id) ||
+    if (!SPEND_KINDS.includes(input.kind as typeof SPEND_KINDS[number]) || typeof input.id !== "string" || !(input.kind === "level" ? LEVEL_ID_PATTERN : input.kind === "ability" ? ABILITY_SPEND_ID : ITEM_SPEND_KINDS.has(input.kind as "buy_item") ? ITEM_SPEND_ID : ITEM_ID_PATTERN).test(input.id) ||
       typeof input.expected_cost !== "number" || !Number.isSafeInteger(input.expected_cost) || input.expected_cost < 0 ||
       input.xp !== undefined && (input.kind !== "ability" || typeof input.xp !== "number" || !Number.isSafeInteger(input.xp) || input.xp < 0 || input.xp > MAX_XP)) throw new ApiError(400, code);
     const kind = input.kind as typeof SPEND_KINDS[number];
@@ -373,6 +379,8 @@ async function routeWardrobe(request: Request, path: string, playerId: string, e
     if (kind === "level" && !levelUnlocksOn(env, reach)) throw new ApiError(503, "level_unlocks_disabled");
     if (kind === "energy" && !energyOn(env, reach)) throw new ApiError(503, "energy_disabled");
     if (kind === "ability" && !abilitiesOn(env)) throw new ApiError(503, "abilities_disabled");
+    if (ITEM_SPEND_KINDS.has(kind) && !itemsFor(request, env)) throw new ApiError(503, "items_disabled");
+    if (kind === "use_item" && input.id === SPROUT_REFILL && !energyOn(env, reach)) throw new ApiError(503, "energy_disabled");
     return unwrap(await player.pollenSpend(playerId, device, op, { kind, id: input.id, ...(input.xp === undefined ? {} : { xp: input.xp as number }) }, input.expected_cost, fruits, reach, kind === "level", kind === "ability"));
   }
   if (typeof input.revision !== "number" || !Number.isSafeInteger(input.revision) || input.revision < 1 || !isObject(input.look)) throw new ApiError(400, code);

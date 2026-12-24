@@ -21,7 +21,7 @@ import { DISPLAY_NAME_PATH, displayNamesShown, friendLinkCode, namesRoomRoute, r
 import { leaveRoom, requireInPlay } from "./room-leave";
 import { resolveInvitation } from "./invitation-resolve";
 import { LIVE_PATH, forwardLiveUpgrade } from "./live";
-import { abilitiesFor, energyFor, fruitsFor, grantHint, levelsFor, paidUntil, pollenAuthView, pollenEarning, pollenRoute, pollenMember, pollenMemberRoute, pollenStagesRoute, pollenTurnRoute, routePollen, stagesReply, walletMode } from "./pollen/routes";
+import { abilitiesFor, itemsFor, energyFor, fruitsFor, grantHint, levelsFor, paidUntil, pollenAuthView, pollenEarning, pollenRoute, pollenMember, pollenMemberRoute, pollenStagesRoute, pollenTurnRoute, routePollen, stagesReply, walletMode } from "./pollen/routes";
 import type { PollenMember } from "./pollen/turn-facts";
 import type { HistoryView, PollenReceipt, WalletView } from "./pollen/wallet";
 import { looksDuelRoute, looksMemberRoute, memberLookOf } from "./pollen/looks-routes";
@@ -132,7 +132,7 @@ async function auth(request: Request, env: Env, path: string, deleting = false):
   // A queue join learns the caller's Full Journey end the same way (paid levels, priority; queue/routes.ts).
   const queueJoin = queueJoinRoute(request, path);
   const access: { authorized: boolean; linked: boolean; platform?: boolean; safety_token?: string; display_name?: string | null; fj_until?: number; pollen?: WalletView | HistoryView; look?: Look; owned_faces?: string[]; pollen_stages?: Record<string, PollenReceipt> } = room !== undefined ? await player.authorizeRoom(hash, room, pollenTurnRoute(request, path, env), looks, facePacksTurnRoute(request, path), pollenStagesRoute(request, path, env), request.method !== "GET")
-    : namesRoomRoute(request, path, env) || memberRoute || looks || queueJoin ? await player.authorizeNamed(hash, memberRoute || queueJoin, looks) : view !== null ? await player.authorizeWallet(hash, view, walletMode(request, env), grantHint(request), fruitsFor(request, env), energyFor(request, env), clientReach(request), levelsFor(request, env), abilitiesFor(request, env))
+    : namesRoomRoute(request, path, env) || memberRoute || looks || queueJoin ? await player.authorizeNamed(hash, memberRoute || queueJoin, looks) : view !== null ? await player.authorizeWallet(hash, view, walletMode(request, env), grantHint(request), fruitsFor(request, env), energyFor(request, env), clientReach(request), levelsFor(request, env), abilitiesFor(request, env), itemsFor(request, env))
     : wantsPlatform(request, path, env) ? await player.authorizeAccess(hash, deleting) : { authorized: await player.authorize(hash, deleting), linked: true };
   if (!access.authorized && !(deleting && await env.SAFETY_PROFILES.getByName(id).deletionReceipt(id, hash))) throw new ApiError(401, "invalid_auth");
   await limitPlayer(env, id);

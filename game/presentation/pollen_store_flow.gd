@@ -1,7 +1,8 @@
 extends Node
 ## The store (Fruits boards 9 and 3, after Pollen board 2) with its Pollen tab
 ## and, while Fruits show (services/pollen_surfaces.gd fruits_visible), its
-## Fruits tab: the page, its confirm card, the store's
+## Fruits tab, and an Items tab while items are on (services/items.gd; bought for Pollen or Fruits through
+## Main's wardrobe_client(), no store sheet): the page, its confirm card, the store's
 ## own sheet (Google Play, or the App Store on iPhone), and the receipt. It
 ## sells only while the server has this store's bundles on (POLLEN_BUNDLES on
 ## Play, POLLEN_BUNDLES_APP_STORE on iPhone, never without the shop) and the
@@ -67,6 +68,11 @@ const BundlePurchase = preload("res://presentation/bundle_purchase.gd")
 const BundleArt = preload("res://presentation/kit/bundle_art.gd")
 const PollenChip = preload("res://presentation/kit/pollen_chip.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
+const Items = preload("res://services/items.gd")
+const ItemBuy = preload("res://presentation/item_buy.gd")
+const ItemButton = preload("res://presentation/item_button.gd")
+const CardSheets = preload("res://presentation/wardrobe_sheets.gd")
+const ITEMS_TAB := "items"
 
 const MODE_POLLEN_STORE := "pollen_store"
 ## Its name in Main's back history (presentation/menu_back.gd).
@@ -85,7 +91,7 @@ var wardrobe: RefCounted
 var wallet: RefCounted
 ## The Fruits kept on this phone (services/fruit_wallet.gd); tests set their own.
 var fruits: RefCounted
-## The tab showing: "pollen" or "fruits".
+## The tab showing: "pollen", "fruits" or "items".
 var tab := Bundles.POLLEN
 ## () -> bool, awaited: RevenueCat is set up for the signed-in player. Tests set their own.
 var store_ready: Callable
@@ -130,6 +136,16 @@ func _fruits() -> RefCounted:
 func fruits_shown() -> bool:
 	return _surfaces().fruits_visible(_fruits(), _scope())
 
+## Whether the Items tab shows: items are on for the signed-in player.
+func items_shown() -> bool:
+	var scope := _scope()
+	return not scope.is_empty() and Items.shared().enabled(str(scope.server), str(scope.owner))
+
+## `tab_name` when it shows now, else Pollen.
+func _showing(tab_name: String) -> String:
+	if tab_name == ITEMS_TAB and items_shown(): return ITEMS_TAB
+	return Bundles.FRUITS if tab_name == Bundles.FRUITS and fruits_shown() else Bundles.POLLEN
+
 ## Whether Fruit packs sell here now (the Fruits tab's cards).
 func fruit_packs_sell() -> bool:
 	return _surfaces().fruit_packs_visible(_fruits(), _scope())
@@ -145,12 +161,12 @@ func available() -> bool:
 func is_open() -> bool:
 	return is_instance_valid(_page) and _page.is_inside_tree() and not _page.is_queued_for_deletion()
 
-## Opens the store on `tab_name` ("pollen", or "fruits" while Fruits show) over the screen `from` (Main's back history).
+## Opens the store on `tab_name` ("pollen", "fruits" while Fruits show, "items" while items are on) over the screen `from` (Main's back history).
 ## Offline it says why and asks the server once instead: prices and buying need it.
 func show_store(from: String = "wardrobe", tab_name: String = Bundles.POLLEN) -> void:
 	if not available(): return
 	if OfflineHold.refuse(): return
-	tab = Bundles.FRUITS if tab_name == Bundles.FRUITS and fruits_shown() else Bundles.POLLEN
+	tab = _showing(tab_name)
 	host.mode = MODE_POLLEN_STORE
 	host._clear_overlay()
 	_page = LazyScripts.fetch(PAGE_PATH).new()
@@ -166,6 +182,8 @@ func show_store(from: String = "wardrobe", tab_name: String = Bundles.POLLEN) ->
 	_page.convert_pressed.connect(show_convert)
 	# The chip and the Fruits tab follow the kept Fruits (a claim, a conversion, a read).
 	if not _fruits().changed.is_connected(_on_fruits_changed): _fruits().changed.connect(_on_fruits_changed)
+	if not Items.shared().changed.is_connected(_on_fruits_changed): Items.shared().changed.connect(_on_fruits_changed)
+	_page.item_pressed.connect(tap_item)
 	host.overlay.add_child(_page)
 	# Behind its shade Main draws a still of the world, not the world (_service_world_cover).
 	if "overlay_shade" in host: host.overlay_shade = _page.shade
@@ -187,7 +205,7 @@ func reopen() -> void:
 ## A tab: the Pollen bundles, or the Fruit packs while Fruits show.
 func set_tab(tab_name: String) -> void:
 	if not is_open(): return
-	var wanted := Bundles.FRUITS if tab_name == Bundles.FRUITS and fruits_shown() else Bundles.POLLEN
+	var wanted := _showing(tab_name)
 	if wanted == tab: return
 	tab = wanted
 	_close_sheet()
@@ -314,6 +332,38 @@ func _show_unseen(bought: Dictionary = {}) -> void:
 	Soundscape.play_on(host, "ui_bought")
 	_redraw()
 
+## An item's price button: the confirm card, or the buy card (presentation/item_buy.gd) when the balance is short.
+func tap_item(id: String, number: int) -> void:
+	if not is_open() or not items_shown() or OfflineHold.refuse(_toast): return
+	var scope := _scope()
+	var row := Items.row(id)
+	var currency := str(row.currency)
+	var cost: int = Items.shared().price(str(scope.server), str(scope.owner), id, number)
+	var balance := _fruit_balance() if currency == Bundles.FRUITS else _balance()
+	var button: Button = _page.button("%s:%d" % [id, number])
+	_close_sheet()
+	if balance < cost:
+		var short: Control = ItemBuy.open(host.ui, host, id, Callable(), button, number)
+		if short != null: _sheet = weakref(short)
+		return
+	var thing := "%d %s" % [number, str(row.name if number == 1 else row.plural)]
+	_sheet = weakref(CardSheets.confirm_of(host.ui, {"item_name": thing, "note": "",
+		"cost": cost, "balance": balance, "currency": currency, "art": ItemButton.art(id, 96.0), "opener": button, "buy": func() -> void: buy_item(id, number, cost)}))
+
+## The confirm card's Buy for an item.
+func buy_item(id: String, number: int, cost: int) -> void:
+	if not is_open(): return
+	var client: RefCounted = host.wardrobe_client()
+	if client.busy():
+		_toast(ItemBuy.error_line("busy"))
+		return
+	_close_sheet()
+	var answer: Dictionary = await client.buy_items(id, number, cost)
+	if not is_instance_valid(host): return
+	if answer.get("ok", false): Soundscape.play_on(host, "ui_bought")
+	else: _toast(ItemBuy.error_line(str(answer.get("code", ""))))
+	_redraw()
+
 ## "Earn Pollen free by playing" and the balance on the page's chip: the Pollen
 ## page, whose Back returns here (or, when the Pollen page opened this store,
 ## the history goes back to it). A page that cannot open (Pollen not known on
@@ -353,11 +403,11 @@ func _read_purchases(sheet: Control) -> void:
 ## while Fruit packs sell). The pack with the most for the money carries the
 ## ribbon and its per $1 figure.
 func model() -> Dictionary:
-	if tab == Bundles.FRUITS and not fruits_shown(): tab = Bundles.POLLEN
+	tab = _showing(tab)
 	var fruit := tab == Bundles.FRUITS
 	var percent := Bundles.gift_percent(_offer(tab))
 	var bundles: Array = []
-	if not fruit or fruit_packs_sell():
+	if tab != ITEMS_TAB and (not fruit or fruit_packs_sell()):
 		for id: String in Bundles.ids(tab):
 			var package: Dictionary = purchase.packages.get(id, {})
 			if fruit and package.is_empty(): continue
@@ -365,7 +415,7 @@ func model() -> Dictionary:
 				"first": Bundles.adds(id, _offer(tab)) if percent > 0 else 0, "price": str(package.get("price", "")), "best": false, "ribbon": "", "per": ""})
 	_mark_best(bundles)
 	var first := {}
-	var pictured := BundleArt.first_pack(tab).trim_suffix("_pair")
+	var pictured := BundleArt.first_pack(tab).trim_suffix("_pair") if tab != ITEMS_TAB else ""
 	if percent > 0 and not bundles.is_empty() and pictured in Bundles.ids(tab):
 		var title := (PlayerCopy.FRUIT_STORE_FIRST_DOUBLE if percent == 100 else PlayerCopy.FRUIT_STORE_FIRST % percent) if fruit else PlayerCopy.POLLEN_STORE_FIRST % percent
 		first = {"currency": tab, "title": title, "pair": BundleArt.first_pack(tab), "caption": (PlayerCopy.FRUIT_STORE_FIRST_AS if fruit else PlayerCopy.POLLEN_STORE_FIRST_AS) % Bundles.display_name(pictured),
@@ -382,9 +432,27 @@ func model() -> Dictionary:
 		retry = true
 		failure = claim_code
 	elif _retry: failure = "store_prices"
+	# The store's prices are no part of the Items tab, so neither is their loading line.
+	if tab == ITEMS_TAB and claim_code.is_empty():
+		status = ""
+		retry = false
+		failure = ""
 	var contact := ContactUs.ref_for(failure, _player_id()) if not failure.is_empty() else ""
 	return {"balance": _balance(), "balance_known": _balance_known(), "fruits": PollenChip.fruits_for(_scope(), _surfaces(), _fruits()), "status": status, "retry": retry, "contact": contact,
-		"tabs": fruits_shown(), "tab": tab, "first": first, "bundles": bundles, "together": together, "convert": convert, "gift_percent": percent}
+		"tabs": fruits_shown() or items_shown(), "fruits_tab": fruits_shown(), "items_tab": items_shown(), "items": _item_rows() if tab == ITEMS_TAB else [], "tab": tab, "first": first, "bundles": bundles, "together": together, "convert": convert, "gift_percent": percent}
+
+func _item_rows() -> Array:
+	var scope := _scope()
+	var server := str(scope.get("server", ""))
+	var owner := str(scope.get("owner", ""))
+	var rows: Array = []
+	for row: Dictionary in Items.table():
+		var id := str(row.id)
+		var prices := {}
+		for number: int in Items.PACKS: prices[str(number)] = Items.shared().price(server, owner, id, number)
+		rows.append({"id": id, "title": str(row.plural).left(1).to_upper() + str(row.plural).substr(1), "currency": str(row.currency),
+			"have": Items.shared().count(server, owner, id), "prices": prices})
+	return rows
 
 ## Gives the priced pack with the most for one unit of the store's currency
 ## (the biggest on a tie) the ribbon and its per unit figure.

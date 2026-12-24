@@ -46,6 +46,12 @@ extends Node
 ##     anonymous and keeping the name are free. `shown` false (a build that shows
 ##     no price, services/pollen_surfaces.gd) names no price: a change that would
 ##     cost waits, with a line that the free change is used, and no link;
+##   tag (Dictionary, optional): {have, cost} while names cost a name tag
+##     (services/items.gd) in place of Pollen: a change that costs one paints Save
+##     as the item button (presentation/item_button.gd), greyed offline; with none
+##     held it says "Get a name tag" and its tap calls get_tag;
+##   get_tag (Callable (name: String), optional): the card closes and the buy card opens;
+##   draft (String, optional): a name typed before the buy card, put back in the field;
 ##   get_pollen (Callable (opener: Control), optional): the link's tap (the flow
 ##     opens the short of Pollen card, board 5b); without it there is no link;
 ##   username (bool, optional): the username mode (services/usernames.gd): the
@@ -127,6 +133,10 @@ var _busy := false
 var _saved := false
 ## Whether the player has typed in the field, and whether the keyboard waits for the suggestion.
 var _edited := false
+const ItemButton = preload("res://presentation/item_button.gd")
+const Items = preload("res://services/items.gd")
+const Connectivity = preload("res://services/connectivity.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 var _awaiting_suggestion := false
 const SUGGESTION_WAIT := 1.5
 
@@ -239,6 +249,12 @@ func _build(card: Control) -> void:
 			else:
 				field.text = str(own.get("name", ""))
 		_: field.text = str(own.get("name", ""))
+	var draft := str(_context.get("draft", ""))
+	if not draft.is_empty():
+		field.text = draft
+		_choice = "typed"
+		_edited = true
+	if _context.has("tag"): Connectivity.shared().changed.connect(_connection_changed)
 	field.caret_column = field.text.length()
 	_show()
 	if _choice == "typed" and not _context.get("edit", false):
@@ -575,6 +591,33 @@ func set_price(price: Dictionary) -> void:
 	_context.price = price
 	_show()
 
+## The name tags held or the cost changed while the card is open (the username read).
+func set_tag(tag: Dictionary) -> void:
+	_context.tag = tag
+	_show()
+
+## How many name tags saving the choice now takes: 0 or 1.
+func tag_cost() -> int:
+	return int((_context.get("tag", {}) as Dictionary).get("cost", 0)) if is_change(_context.get("own", {}), _choice, _chosen_name()) else 0
+
+func _connection_changed(_online: bool = true) -> void:
+	_show_price()
+
+## Save for a name that costs a tag, else the plain Save.
+func _show_tag_save() -> void:
+	_price_note.visible = false
+	_error.visible = true
+	_have_line.visible = false
+	save_button.disabled = false
+	_save_shown = []
+	if tag_cost() == 0:
+		ShopKit.set_button_content(save_button, null)
+		save_button.text = PlayerCopy.DISPLAY_NAME_SAVE
+		save_button.accessibility_name = save_button.text
+		return
+	ItemButton.paint(save_button, {"action": PlayerCopy.DISPLAY_NAME_SAVE, "item": Items.NAME_TAG, "have": int(_context.tag.get("have", 0)),
+		"blocked": not Connectivity.shared().online(), "ink": save_button.get_theme_color("font_color")})
+
 ## What saving the choice now costs: 0 for anonymous, the name already set, or a free change.
 func cost() -> int:
 	return choice_cost(_context.get("price", {}), _context.get("own", {}), _choice, _chosen_name())
@@ -671,6 +714,9 @@ func _price_blocks() -> bool:
 ## Save, the price line, the balance line and the link for the choice now (pollen board 6).
 func _show_price() -> void:
 	if save_button == null or _price_note == null or _busy: return
+	if not (_context.get("tag", {}) as Dictionary).is_empty():
+		_show_tag_save()
+		return
 	var amount := cost()
 	var shown := _price_shown()
 	var short := _short_by()
@@ -785,6 +831,16 @@ func _save() -> void:
 					field.grab_focus()
 					return
 			"platform": name = _platform_name
+	if not (_context.get("tag", {}) as Dictionary).is_empty() and tag_cost() > 0:
+		if not Connectivity.shared().online():
+			OfflineHold.say_reason(PlayerCopy.ITEM_NAMES_OFFLINE)
+			Connectivity.shared().check_now()
+			return
+		var get_tag: Variant = _context.get("get_tag")
+		if int(_context.tag.get("have", 0)) < 1 and get_tag is Callable and get_tag.is_valid():
+			close_quietly()
+			get_tag.call(name)
+			return
 	var save: Variant = _context.get("save")
 	if not save is Callable or not save.is_valid():
 		modal.close()

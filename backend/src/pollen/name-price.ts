@@ -44,6 +44,21 @@ export function namePrice(fields: DisplayNameFields, name: string | null, now: n
   return name === null || name === (fields.display_name ?? null) ? 0 : nextNamePrice(fields, now);
 }
 
+/**
+ * The price in name tags (items.ts), for an app that pays with them: a rename costs one. The first name never does,
+ * nor does a change after a moderator's lock passed or away from a name the filter now refuses.
+ */
+export function nameTagCost(fields: DisplayNameFields, name: string | null, now: number): number {
+  if (name === null || name === (fields.display_name ?? null) || setsSoFar(fields) < 1) return 0;
+  if (fields.display_name_locked_until !== undefined && fields.display_name_locked_until <= now) return 0;
+  return fields.display_name !== undefined && shownName(fields.display_name) === null ? 0 : 1;
+}
+/** The same for a username: picking the first one is free, each rename after it costs one name tag. */
+export function usernameTagCost(fields: { username?: string; display_name_locked_until?: number }, now: number): number {
+  if (fields.username === undefined) return 0;
+  return fields.display_name_locked_until !== undefined && fields.display_name_locked_until <= now ? 0 : 1;
+}
+
 /** Counts one more name set, after a change to another non-null name went through. */
 export function countNameSet(fields: DisplayNameFields, before: DisplayNameFields): void {
   fields.display_name_sets = Math.min(MAX_COUNTED_SETS, setsSoFar(before) + 1);
