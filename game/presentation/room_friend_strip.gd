@@ -35,7 +35,9 @@ static func build(friend_id: String, title: String, status: Label, heading_font:
 	# Tests read the friend's status under this name.
 	name.name = "RoomFriendStatus"
 	name.text = title
-	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# A friend's long name ends in an ellipsis; the waiting title wraps.
+	if friend_id.is_empty(): name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else: name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.add_theme_font_override("font", heading_font)
 	name.add_theme_font_size_override("font_size", 26 if avatar_size >= 48.0 else 23)
 	name.add_theme_color_override("font_color", CREAM)

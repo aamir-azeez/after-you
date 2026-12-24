@@ -49,9 +49,7 @@ const PlayChatFlow = preload("res://presentation/play_chat_flow.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const RoomPageFlow = preload("res://presentation/room_page_flow.gd")
 const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
-const XpLine = preload("res://presentation/xp_line.gd")
 const PlayerLevel = preload("res://services/player_level.gd")
-const BreakdownView = preload("res://presentation/pollen_breakdown_view.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
 const RoomFriendStrip = preload("res://presentation/room_friend_strip.gd")
 const RoomPageBuilder = preload("res://presentation/room_page_builder.gd")
@@ -1053,11 +1051,8 @@ func _stage_result() -> Dictionary:
 ## finish paid the friend, which their phone learns from its clear claim, often
 ## after the card is up; it joins the card then.
 var _end_pollen: VBoxContainer = null
-## A wide end panel's right column: the Fruit lines and the XP row move there from the Pollen lines.
-var _end_right: VBoxContainer = null
-func _add_end_pollen(card: Container, right: VBoxContainer = null) -> void:
+func _add_end_pollen(card: Container) -> void:
 	_end_pollen = null
-	_end_right = right
 	if _pollen_scope().is_empty(): return
 	_end_pollen = VBoxContainer.new()
 	_end_pollen.name = "EndPollenLines"
@@ -1081,21 +1076,6 @@ func _fill_end_pollen() -> void:
 		_add_pollen_line(_end_pollen, _solo_receipt())
 		if _end_pollen.get_child_count() == 0: _add_solo_waiting_line()
 	_end_pollen.visible = _end_pollen.get_child_count() > 0
-	if not is_instance_valid(_end_right): return
-	for line: Node in _end_right.get_children():
-		_end_right.remove_child(line)
-		line.queue_free()
-	# The Fruit lines first, then the XP row.
-	var moved: Array[Node] = []
-	var found: Array[Node] = _end_pollen.find_children("*", "Control", true, false)
-	for node: Node in found:
-		if node.has_meta(BreakdownView.FRUIT_ID): moved.append(node)
-	for node: Node in found:
-		if node is XpLine.Beat: moved.append(node)
-	for node: Node in moved:
-		node.get_parent().remove_child(node)
-		_end_right.add_child(node)
-	_end_right.visible = _end_right.get_child_count() > 0
 
 ## A solo finish whose claim has not been answered (offline, or the server refused it for now): the XP it will count, from the
 ## kept rules, saved with the claim and sent when the phone is next online. Never a silent card.
@@ -3439,61 +3419,24 @@ func _draw_completed(finished_now: bool) -> void:
 	var compact := _room_panel_fits()
 	var card: VBoxContainer
 	var top: VBoxContainer
-	# A wide screen draws the end panel in two columns, Pollen beside Fruits and XP, with its buttons pinned under them.
+	# A wide screen pins the end panel's buttons under its scrolling rows.
 	var wide := false
-	var right: VBoxContainer = null
-	var below: VBoxContainer = null
 	if compact:
 		card = room_page.ordinary_card("", "")
 		wide = ui.size.x >= 1100.0
-		var lead: Container = card
-		if wide:
-			# Your friend and the heading share the top row.
-			lead = HBoxContainer.new()
-			lead.add_theme_constant_override("separation", 20)
-			card.add_child(lead)
 		# A room's end keeps its friend strip, as every room page does; a solo game has no friend, so no slot is kept for one.
-		if online_session != null:
-			var friend_box: VBoxContainer = card
-			if wide:
-				friend_box = VBoxContainer.new()
-				friend_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				lead.add_child(friend_box)
-			_add_friend_strip(friend_box, journey.snapshot().get("guest_id") != null)
-		var news_box: VBoxContainer = card
-		if wide:
-			news_box = VBoxContainer.new()
-			news_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			news_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			lead.add_child(news_box)
-		top = RoomPageBuilder.group(news_box, 4)
+		if online_session != null: _add_friend_strip(card, journey.snapshot().get("guest_id") != null)
+		top = RoomPageBuilder.group(card, 4)
 		room_page.add_news(top, {"heading": _end_heading(), "sub": str(chapter.completion_text), "pollen": false})
 		_add_finish_time(top)
-		if wide and online_session != null:
-			var columns := HBoxContainer.new()
-			columns.name = "EndPollenColumns"
-			columns.add_theme_constant_override("separation", 18)
-			card.add_child(columns)
-			var left := VBoxContainer.new()
-			left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			left.size_flags_stretch_ratio = 1.1
-			columns.add_child(left)
-			right = VBoxContainer.new()
-			right.name = "EndPollenRight"
-			right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			right.add_theme_constant_override("separation", 8)
-			columns.add_child(right)
-			below = RoomPageBuilder.group(card, 4)
-			top = left
 	else:
 		card = _card(_end_heading(), str(chapter.completion_text) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
 		top = card
 		_add_finish_time(top)
-	# The turn that finished the chapter earned here, with its first clear. A solo card has no friend to share columns with: its Pollen and XP rows take the whole width.
-	_add_end_pollen(top, right)
-	var rest: VBoxContainer = below if below != null else top
-	_add_board_line(rest)
-	EndReactionScreen.attach_completed(_end_reaction_context(), rest)
+	# The turn that finished the chapter earned here, with its first clear.
+	_add_end_pollen(top)
+	_add_board_line(top)
+	EndReactionScreen.attach_completed(_end_reaction_context(), top)
 	if compact:
 		_set_room_state("complete_panel")
 		if wide:
