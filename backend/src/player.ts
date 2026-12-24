@@ -1,4 +1,5 @@
 import { creditDuelExtra, creditDuelWin, creditGhostWin, duelRoomPay, duelWinPercent, winPercent, type CreditOptions, type DuelExtra, type DuelExtraAnswer, type DuelRoomPay, type DuelWin, type DuelWinAnswer, type GhostWin } from "./pollen/duel-pay";
+import { QUEUE_MODES, queueName } from "./queue/rules";
 import { erasingV2Rooms } from "./public-match-rules";
 import { DurableObject } from "cloudflare:workers";
 import { playerStanding, type Standing } from "./leaderboards/standing";
@@ -544,7 +545,7 @@ export class Player extends DurableObject<Env> {
     return { fj: this.queueFullJourney(identity, Date.now()), levels };
   }
   /**
-   * Full Journey for the match queue, the one definition its join, party and match-time checks share: a noted end still ahead, a gift id, or a
+   * Full Journey for the match queue and a solo clear, the one definition their checks share: a noted end still ahead, a gift id, or a
    * tester (CONFIG list or a redeemed grant) who has no purchase to note. A tester who switched Full Journey off holds none.
    */
   private queueFullJourney(identity: Identity, now: number): boolean {
@@ -632,12 +633,15 @@ export class Player extends DurableObject<Env> {
     return this.withXp(credited, xp);
   }
   /**
-   * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (the stored
-   * fj_until; no provider call), and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo).
+   * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (queueFullJourney;
+   * no provider call) or a level opened with Fruits, and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo).
    */
   creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number, finish?: string): Outcome<PollenReceipt> {
     const done = this.markBalance(owner, "solo_clear", null);
-    const credited = creditSoloClear(this.ctx.storage, levelId, premium, Date.now(), this.pollenActive(owner));
+    const now = Date.now(), identity = this.identity();
+    // A paid level counts for whoever may play it: Full Journey, a gift, a tester or a level opened with Fruits.
+    const open = premium && identity !== null && (this.queueFullJourney(identity, now) || paidLevels(this.ctx.storage).includes(levelId));
+    const credited = creditSoloClear(this.ctx.storage, levelId, premium, now, this.pollenActive(owner), RATES, open);
     // A repeat's Pollen (SOLO_REPEAT_XP) is credited in the same transaction as the stats row that counted its finish id, so one never lands without the other.
     let balance = 0;
     const xp = credited.ok ? this.stats(now => this.ctx.storage.transactionSync(() => {
@@ -1711,6 +1715,8 @@ export class Player extends DurableObject<Env> {
     if (!(await this.env.SAFETY_INBOX.getByName("moderation-v1").eraseReporter(owner)).ok) return fail(503, "safety_cleanup_unavailable");
     // Platform games links (Play Games, Game Center) for this player; a repeat deletes nothing.
     await this.env.PLATFORM_LINKS.getByName(PLATFORM_LINKS_OBJECT).eraseOwner(owner);
+    // Match queue rows naming this player, in both modes; a repeat changes nothing.
+    for (const mode of QUEUE_MODES) await this.env.MATCH_QUEUE.getByName(queueName(mode)).erase(owner, Date.now());
     await this.env.SAFETY_PROFILES.getByName(owner).eraseOwner(owner);
     // The index forgets every name this player claimed (a retired one stays retired); a repeat deletes nothing.
     for (const key of claimedKeys(identity)) await usernameIndex(this.env, key).release(key, owner);

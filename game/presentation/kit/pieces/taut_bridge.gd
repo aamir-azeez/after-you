@@ -88,6 +88,10 @@ const BEND_THIN := 0.7
 const UNROLL_BAND := 0.4
 const ROPE_DROOP := 0.78
 const RopeRig = preload("res://presentation/kit/pieces/rope_rig.gd")
+const StaticBatch = preload("res://presentation/kit/static_batch.gd")
+const Primitives = preload("res://presentation/kit/primitives.gd")
+## Material keys already worked out for this deck's bakes (StaticBatch._material_key).
+var _look_keys: Dictionary = {}
 
 ## The deck this pulls (its node never moves; its parts do).
 var deck: Node3D
@@ -120,8 +124,8 @@ var _bends: Node3D
 ## (a hand rope) finds them again.
 var _children := -1
 ## The deck's parts drawn as a few merged meshes while it stands still (taut or hung): _bake()
-## folds every plank, rail and rope into one mesh (a surface per look), so a deck costs a draw per
-## look, not one per plank; any change unbakes it first. `_hidden` are the parts it hid.
+## folds every plank, rail and rope into one mesh (a surface per look; plain looks differing only in
+## colour share one, as in the scenery fold), so a deck costs a draw per surface, not one per plank; any change unbakes it first. `_hidden` are the parts it hid.
 var _merged: Array = []
 var _hidden: Array = []
 ## Whether the deck is sunk into water and sways, and its baked runs that slide: [{node, run}].
@@ -348,8 +352,7 @@ func _bake() -> void:
 		if mesh == null or not is_instance_valid(mesh) or not mesh.visible or mesh.mesh == null: continue
 		if mesh.mesh.get_surface_count() != 1 or mesh.material_override == null or mesh.material_overlay != null: continue
 		var group := _group(groups, mesh, int(found[1]))
-		var placed := _to_deck(mesh.get_parent()) * mesh.transform
-		(group.tool as SurfaceTool).append_from(mesh.mesh, 0, placed)
+		_append(group, mesh, _to_deck(mesh.get_parent()) * mesh.transform)
 		_hidden.append(mesh)
 	for long: Dictionary in _long:
 		var multi := long.multi as MultiMeshInstance3D
@@ -358,7 +361,7 @@ func _bake() -> void:
 		var base := _to_deck(multi.get_parent()) * multi.transform
 		for length: Dictionary in long.lengths:
 			var group := _group(groups, source, _run_of(float(length.pivot.x if _across_x else length.pivot.z)))
-			(group.tool as SurfaceTool).append_from(source.mesh, 0, base * (length.now as Transform3D))
+			_append(group, source, base * (length.now as Transform3D))
 		_hidden.append(multi)
 	if groups.is_empty(): return
 	# One merged mesh per run of the gap (always one unless the deck sways), a surface per look.
@@ -370,8 +373,13 @@ func _bake() -> void:
 		var merged_mesh := ArrayMesh.new()
 		var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for group: Dictionary in by_run[run]:
-			(group.tool as SurfaceTool).set_material(group.material)
-			(group.tool as SurfaceTool).commit(merged_mesh)
+			var arrays: Array = (group.tool as SurfaceTool).commit_to_arrays()
+			if group.palette:
+				var colors := PackedColorArray()
+				for tone: PackedColorArray in group.tones: colors.append_array(tone)
+				arrays[Mesh.ARRAY_COLOR] = colors
+			merged_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			merged_mesh.surface_set_material(merged_mesh.get_surface_count() - 1, group.material)
 			shadow = group.shadow
 		var merged := MeshInstance3D.new()
 		merged.name = "Baked"
@@ -386,12 +394,25 @@ func _bake() -> void:
 ## The look's group in `groups` for `mesh` in `run` of the gap (always run 0 unless the deck sways).
 func _group(groups: Dictionary, mesh: MeshInstance3D, run: int) -> Dictionary:
 	var which := run if _swaying else 0
-	var key := [mesh.material_override.get_instance_id(), which]
+	var look := mesh.material_override as StandardMaterial3D
+	# Plain looks that differ only in colour (kit/static_batch.gd) share a surface, coloured by vertex.
+	# Only the kit's shared looks, which are never changed in place: a merged surface would miss it.
+	var palette := look != null and Primitives.is_cached(look) and Primitives.is_plain(look) and not look.vertex_color_use_as_albedo and look.albedo_color.a >= 1.0 and look.next_pass == null
+	var key := [StaticBatch._material_key(look, _look_keys, true) if palette else mesh.material_override.get_instance_id(), which]
 	if not groups.has(key):
 		var tool := SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		groups[key] = {"tool": tool, "material": mesh.material_override, "shadow": mesh.cast_shadow, "run": which}
+		groups[key] = {"tool": tool, "material": Primitives.palette_material(look) if palette else mesh.material_override, "shadow": mesh.cast_shadow, "run": which, "palette": palette, "tones": []}
 	return groups[key]
+
+## Adds `mesh`'s shape, placed at `at` (deck space), to its group, with its colour on a shared surface.
+func _append(group: Dictionary, mesh: MeshInstance3D, at: Transform3D) -> void:
+	(group.tool as SurfaceTool).append_from(mesh.mesh, 0, at)
+	if not group.palette: return
+	var tone := PackedColorArray()
+	tone.resize((mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	tone.fill((mesh.material_override as StandardMaterial3D).albedo_color)
+	(group.tones as Array).append(tone)
 
 ## Which run of the gap (0 to SWAY_EDGES.size()) the point `along` (deck-local m) lies in.
 func _run_of(along: float) -> int:

@@ -197,8 +197,7 @@ func _chains() -> void:
 			drawn[0] = true
 			return
 		var sluice: Dictionary = w._sluices.sluice
-		var links: Array = (sluice.chain as Array).slice(w.SLUICE_LINKS).filter(func(link: Node3D) -> bool: return link.visible)
-		gap.append((links[links.size() - 1] as Node3D).global_position.distance_to((sluice.eye as Node3D).global_position + Vector3(0, 0.055 * w.SLUICE_EYE, 0)))
+		gap.append((sluice.chain_end as Vector3).distance_to((sluice.eye as Node3D).global_position + Vector3(0, 0.055 * w.SLUICE_EYE, 0)))
 		plank.append(sluice.plank.position.y)
 		filled.append(float(w._flume.front))
 		if spout_at[0] < 0 and w._spout.visible: spout_at[0] = filled.size() - 1)

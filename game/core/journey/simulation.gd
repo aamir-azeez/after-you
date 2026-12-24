@@ -518,10 +518,6 @@ func _context_for(slot: String) -> Dictionary:
 		if (_open_controls() or control.owner_slot == slot) and Seven.near(_players[slot],control):
 			return _action("selector", "Turn mirror" if control.kind=="mirror" else "Turn switch", true, control.id)
 	var inherited := super._context_for(slot)
-	if inherited.id == "ring" and level.id == "long-way-home": inherited.label = "Light window"
-	if inherited.id == "ring" and level.id == "conservatory": inherited.label = "Light garden"
-	# Stage one of the harbour keeps its bell; only the second stage is a lantern.
-	if inherited.id == "ring" and level.id == "turn-of-the-tide" and stage.id == "slack-water": inherited.label = "Light lantern"
 	if inherited.id == "ring" and not Seven.predicate(stage.goal_policy.get("when", {}),stage,_players,_mechanisms,_optics.signals,_open_controls()):
 		inherited.enabled = false
 	if _carrying and str(inherited.id).is_empty(): return _item_action(slot)

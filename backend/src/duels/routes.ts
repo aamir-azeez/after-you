@@ -241,21 +241,35 @@ async function winBonus(env: Env, player: string, duel: Duel, settled: readonly 
 }
 
 /**
- * The lobby. Requests: 1 (own party) + 1 (partner, when named) + 1 per board holding a duel + a wallet credit per new win + 1 write when pointers change.
+ * The played XP of a friend duel that pays `player` no win bonus (lost, level, or won as the other pair gave up), once
+ * it is over, so it never waits for its result page. A win on time notes it with its bonus (winBonus), a public duel
+ * with its held extra. Only for a side that played in a room. Whether it was noted, to be settled like a paid win.
+ */
+async function notePlayed(env: Env, player: string, duel: Duel, settled: readonly string[]): Promise<boolean> {
+  const mine = sideOf(duel, player), room = mine < 0 ? null : duel.sides[mine as 0 | 1]!.room;
+  if (duel.kind !== "friend" || !room || !isFinal(duel) || !pollenEarning(env) || settled.includes(duel.duel_id)) return false;
+  const won = duel.status === "decided" && duel.result?.winner === mine;
+  if (won && duel.result?.reason === "faster") return false;
+  try { await env.PLAYERS.getByName(player).duelRoomPay(room.room_id, { duel_id: duel.duel_id, won }); return true; } catch { return false; }
+}
+
+/**
+ * The lobby. Requests: 1 (own party) + 1 (partner, when named) + 1 per board holding a duel + a wallet credit per new win or 1 XP note per other new friend duel end + 1 write when pointers change.
  * While looks are on, `party.partner_look` is the partner's look from the row already read ({} for the default).
  */
 async function lobby(env: Env, player: string, now: number, look?: Look): Promise<unknown> {
   const pair = await pairOf(env, player, now, look);
   const shownLooks = looksOn(env);
   const { duels, missing } = await duelsOf(env, pair.state.duels, player);
-  // A result shown long enough goes, and so does a public duel whose seat this player gave back (public.ts).
-  const stale = duels.filter(duel => isFinal(duel) && now - (duel.result?.decided_ms ?? duel.updated_ms) >= RESULT_SHOWN_MS || sideOf(duel, player) < 0).map(duel => duel.duel_id);
-  const shown = duels.filter(duel => !stale.includes(duel.duel_id));
   const settled: string[] = [];
   // Every won duel is paid before its pointer goes, so a winner who stays away a while still gets it; a public duel's
   // held extra too, for every player of it, once. A duel whose row keeps this player's receipt was paid by a read.
   const paid = [...pair.state.settled, ...duels.filter(duel => receiptOf(duel, player)).map(duel => duel.duel_id)];
-  for (const duel of duels) if (duel.public ? await settlePublic(env, player, duel, paid) : (await winBonus(env, player, duel, paid)).answer) settled.push(duel.duel_id);
+  for (const duel of duels) if (duel.public ? await settlePublic(env, player, duel, paid) : (await winBonus(env, player, duel, paid)).answer || await notePlayed(env, player, duel, paid)) settled.push(duel.duel_id);
+  // A result shown long enough goes, and so does a public duel whose seat this player gave back (public.ts). One paid
+  // only by this read stays for it, so a player who was away still sees what they got.
+  const stale = duels.filter(duel => sideOf(duel, player) < 0 || isFinal(duel) && !settled.includes(duel.duel_id) && now - (duel.result?.decided_ms ?? duel.updated_ms) >= RESULT_SHOWN_MS).map(duel => duel.duel_id);
+  const shown = duels.filter(duel => !stale.includes(duel.duel_id));
   const ops: PartyOp[] = [];
   if (missing.length || stale.length) ops.push({ kind: "drop_duels", ids: [...missing, ...stale] });
   if (settled.length) ops.push({ kind: "settle_wins", ids: settled });

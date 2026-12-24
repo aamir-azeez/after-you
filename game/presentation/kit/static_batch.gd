@@ -412,6 +412,9 @@ static func _group_folds(group: Array, container: Variant, job: Dictionary) -> b
 	var to_base := (container as Node3D).global_transform.affine_inverse()
 	for entry: Array in group:
 		if not is_instance_valid(entry[0]) or not (entry[0] as Node).is_inside_tree() or (entry[0] as Node).is_queued_for_deletion(): return false
+		# A fade that began after the walk stamped the leaf (kit/cutaway.gd): a
+		# batch of it would stay faded, or hide the fade, for good.
+		if not (entry[0] as Node).get_meta_list().is_empty() or (entry[0] as GeometryInstance3D).cast_shadow != (group[0][0] as GeometryInstance3D).cast_shadow: return false
 		if _guarded(entry[0], container, job) or not (to_base * (entry[0] as Node3D).global_transform).is_equal_approx(entry[1]): return false
 	return true
 
