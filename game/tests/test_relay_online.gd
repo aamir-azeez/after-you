@@ -19,6 +19,7 @@ const DuelModel = preload("res://services/duel_model.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
+const LeaderboardClient = preload("res://services/leaderboard_client.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
@@ -660,6 +661,7 @@ func _real_ui_flow() -> void:
 	await _check_board_button(app,preview,"public room")
 	DuelsClient._public_rooms.erase(ROOM)
 	_check_hard_card_order(preview)
+	await _check_hard_run_posts(app,preview,api)
 	await _check_finish_time(preview,viewport)
 	preview._show_completed()
 	# Replays on the finished room plays it, even when a focus-out never got its focus-in (a popup over the end card).
@@ -787,6 +789,34 @@ func _check_hard_card_order(preview: Node) -> void:
 	_check(texts.has("New room") and texts.find(PlayerCopy.LEADERBOARDS) > texts.find("New room"),"Leaderboards comes after New room: %s" % [texts])
 	_check(preview.overlay.find_child("FinishTimeValue",true,false) != null,"The Hard end card shows the pair's time")
 	preview.hard = run
+
+## A finished Together Hard run on an open turns level goes to its board through the card, as a normal run does.
+func _check_hard_run_posts(app: Node, preview: Node, api: FakeApi) -> void:
+	Runs.use_path("user://test-hard-post-runs.json")
+	Runs.clear_owner(GUEST)
+	var run: RefCounted = preview.hard
+	preview.hard = HardCardRun.new()
+	preview.hard.together = true
+	preview.hard.session = preview.online_session
+	var capabilities: Dictionary = app.relay_session.capabilities.duplicate()
+	preview._show_completed()
+	var kept := Runs.runs_of(GUEST)
+	_check(kept.size() == 1,"The Hard end card keeps the run the board ranks")
+	if kept.size() == 1:
+		# The fixtures may be recorded with Forgiving catches on, which the board never ranks.
+		kept[0].assisted = false
+		Runs._save(GUEST, kept.duplicate(true))
+		app.relay_session.capabilities["leaderboards_version"] = 1.0
+		var posts := func() -> int: return api.calls.filter(func(call: Dictionary) -> bool: return str(call.path).begins_with(LeaderboardClient.POST_PATH)).size()
+		var before: int = posts.call()
+		preview._show_completed()
+		for frame in 30: await process_frame
+		_check(posts.call() == before + 1,"A Hard open turns run is posted from its end card: %d posts" % [posts.call() - before])
+		_check(preview.overlay.find_child("BoardStatusLine",true,false) != null,"The Hard end card says where its time stands")
+	app.relay_session.capabilities = capabilities
+	preview.hard = run
+	Runs.clear_owner(GUEST)
+	Runs.use_path(Runs.PATH)
 
 ## The finished room's time: the board's own figure, and how it compares with the best earlier run this phone holds.
 func _check_finish_time(preview: Node, viewport: SubViewport) -> void:
