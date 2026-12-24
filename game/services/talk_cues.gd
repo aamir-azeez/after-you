@@ -12,7 +12,8 @@ extends RefCounted
 ## many). read() turns every page into a line of its own, so nothing after it knows about pages.
 ## `on` is "open" (the full talk before the level's very first turn), "done" (the full talk after its ending), "turn" (a live
 ## turn begins), "watch" (the friend's turn starts playing back), "still" (the player has not touched anything for `after`
-## seconds), "walked" (the first step of a turn), "pad:<id>" (the live pip steps on it), "action:<id>" (that action is on
+## seconds), "walked" (the first step of a turn), "floor:<id>" (the live pip has
+## come onto that floor from another), "pad:<id>" (the live pip steps on it), "action:<id>" (that action is on
 ## offer, as "action:throw"), "rests:<spot>" (an item is set down at that spot), "scene:<id>" (the ending's "say" step), or any event of the simulation as it is
 ## ("bridge_opened:plank", "dropped:p0").
 ## Each line in play speaks once per visit to the level. This only watches: it never pauses, steps or reads input for the game.
@@ -30,6 +31,7 @@ var _stage := ""
 var _turn := 0
 var _still := 0
 var _spot := Vector2i.MAX
+var _floor := ""
 var _pads: Dictionary = {}
 var _offered := ""
 var _rests: Dictionary = {}
@@ -92,6 +94,7 @@ func turn_began(state: Dictionary) -> void:
 	if not active(): return
 	_still = 0
 	_spot = Vector2i.MAX
+	_floor = ""
 	_pads = state.get("hold_pads", {}).duplicate()
 	_offered = str(state.get("context_action", {}).get("id", ""))
 	_rests = {}
@@ -104,6 +107,9 @@ func step(state: Dictionary) -> void:
 	for event: Variant in state.get("events", []): _happened(str(event))
 	var player: Dictionary = state.get("players", {}).get(str(state.get("active_slot", "")), {})
 	var spot := Vector2i(int(player.get("x", 0)), int(player.get("z", 0)))
+	var floor := str(player.get("surface_id", ""))
+	if not _floor.is_empty() and floor != _floor: _happened("floor:" + floor)
+	_floor = floor
 	var pads: Dictionary = state.get("hold_pads", {})
 	for id: Variant in pads:
 		if bool(pads[id]) and not bool(_pads.get(id, false)): _happened("pad:%s" % id)

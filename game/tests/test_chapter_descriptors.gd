@@ -93,6 +93,8 @@ func _run() -> void:
 func _fields(key: String, raw: Dictionary) -> void:
 	# A new version of a chapter in the game takes what it leaves out from the one before it.
 	var needed: Array = ["key", "definition", "scene", "local_path", "server"] if raw.has("version_of") else Index.REQUIRED
+	# Played alone only, it never reaches the server's rooms.
+	if bool(raw.get("solo_only", false)): needed = needed.filter(func(field: String) -> bool: return field != "server")
 	for field: String in needed:
 		_check(raw.has(field), "Descriptor %s names its required field %s" % [key, field])
 	for field: Variant in raw:

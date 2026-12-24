@@ -59,6 +59,8 @@ const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.4
 const HUNG := ["ivy", "shelf", "frame", "basket"]
 ## Kinds that are only light lying on whatever is under them.
 const GLOWS := ["light_pool"]
+## Kinds in the air: nothing under them holds them up.
+const FLIES := ["butterfly"]
 ## Kinds set into what the world builds (a falls pouring through the gorge
 ## wall, the wheel turning in the mill's race, the Lighthouse's keep built with its gallery deck): they stand where they are put.
 const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "lighthouse"]

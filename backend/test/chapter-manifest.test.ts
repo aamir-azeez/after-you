@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { RETIRED_FLAGS } from "../src/flags";
 import { canonicalJson, digest } from "../src/protocol";
-import { CHAPTERS, advertisedChapters, chapter, chapterFlag, paid } from "../src/v2/chapters";
+import { CHAPTERS, SOLO_ONLY_LEVELS, advertisedChapters, chapter, chapterFlag, paid } from "../src/v2/chapters";
 import manifest from "../../game/tests/fixtures/golden/chapter_manifest.json";
 import { withConfig } from "./config";
 
@@ -71,6 +71,10 @@ describe("chapter manifest shared with the game", () => {
       const listed = rows.find(entry => entry.level_id === row.adapter.key.level_id && entry.level_version === row.adapter.key.level_version)!;
       expect(row.flag === "", `${row.adapter.key.level_id}@${row.adapter.key.level_version}`).toBe(retired(listed.flag));
     }
+  });
+  it("knows the levels played alone only by their stages, and offers none of them", () => {
+    expect(SOLO_ONLY_LEVELS).toEqual(manifest.solo_only);
+    for (const level of Object.keys(SOLO_ONLY_LEVELS)) expect(rows.some(row => row.level_id === level), level).toBe(false);
   });
   it("advertises exactly the manifest's chapters with every server flag on, in any order", () => {
     expect(CHAPTERS).toHaveLength(rows.length);

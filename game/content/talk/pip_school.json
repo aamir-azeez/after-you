@@ -200,6 +200,16 @@
    ]
   },
   {
+   "id": "hold_it",
+   "on": "floor:yard",
+   "stage": "hold-the-plank",
+   "turn": 2,
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "bubble",
+   "text": "Now hold it open for the other one."
+  },
+  {
    "id": "lunch",
    "on": "turn",
    "stage": "hands-full",

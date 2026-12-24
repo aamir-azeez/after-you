@@ -28,9 +28,14 @@ func _check(value: bool, message: String) -> bool:
 
 func _run() -> void:
 	var chapters: Dictionary = {}
-	for key: String in Registry.keys():
+	var shared: Array = Registry.keys().filter(func(key: String) -> bool: return not Registry.solo_only(key))
+	for key: String in shared:
 		chapters[key] = _row(key)
-	var result := Golden.check(GOLDEN, {"keys": Registry.keys(), "chapters": chapters})
+	# The levels played alone only have no server facts but their stages, which pay their solo clears (chapters.ts SOLO_ONLY_LEVELS).
+	var alone: Dictionary = {}
+	for key: String in Registry.keys():
+		if Registry.solo_only(key): alone[key.get_slice("@", 0)] = Registry.definition(key).stages.map(func(stage: Dictionary) -> String: return str(stage.id))
+	var result := Golden.check(GOLDEN, {"keys": shared, "chapters": chapters, "solo_only": alone})
 	for message: String in result.messages:
 		push_error(message)
 	_check(result.ok, "Chapter manifest matches golden " + GOLDEN)

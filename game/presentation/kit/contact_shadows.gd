@@ -211,6 +211,10 @@ const STILL_MOVES := 2
 const PROP_NONE := {
 	"rug": "lies flat on the floor",
 	"path": "lies flat on the floor",
+	"chalk": "drawn on the floor",
+	"butterfly": "flies",
+	"far_hill": "is ground itself",
+	"sail": "rides the water",
 	"bank": "is ground itself",
 	"tuft": "a few millimetres tall",
 	"shells": "a few millimetres tall",

@@ -62,6 +62,13 @@ func _cues() -> void:
 	cues.turn_began(_state())
 	_same(said.count("hi"), 1, "No line speaks twice")
 	_same(cues.talk("done").map(func(line: Dictionary) -> String: return line.id), ["bye"], "A full talk is its moment's lines")
+	var over := TalkCues.new()
+	var spoke: Array = []
+	over.line_due.connect(func(line: Dictionary) -> void: spoke.append(line.id))
+	over.setup([{"id": "over", "on": "floor:far"}])
+	over.turn_began(_state())
+	for floor: String in ["near", "near", "far", "far", "near", "far"]: over.step(_state({"players": {"p0": {"x": 0, "z": 0, "surface_id": floor}}}))
+	_same(spoke, ["over"], "Coming onto a floor from another speaks once")
 	var paged: Array = TalkCues.pages([{"id": "a", "on": "open", "hook": "ask", "needs_answer": true, "text": ["1 {name}", "2"], "text_without_name": ["1", "2"], "replies": [{"text": "x", "then": [{"id": "r", "text": ["3", "4"]}]}]},
 		{"id": "b", "on": "turn", "text": ["5", "6"], "then": [{"id": "c", "text": "7"}]}])
 	_same(paged.map(func(line: Dictionary) -> String: return line.id), ["a", "a.2", "b"], "Every page of a full talk is a line of its own")

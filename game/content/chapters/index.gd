@@ -16,7 +16,7 @@ extends RefCounted
 ##   "copy":         title, summary, completion, checkpoint_title, checkpoint_text.
 ##                   No title = the definition's title; no checkpoint copy = the family's.
 ##   "thumbnail":    the picker image
-##   "server":       {flag: the backend var gating creation, max_branches}.
+##   "server":       {flag: the backend var gating creation, max_branches}; a "solo_only" chapter has none.
 ## The chapter's one keepsake on Home is its "home_keepsake"
 ## (below); services/home_keepsake_states.gd decides what it shows.
 ## Optional fields, with the value a descriptor gets when it leaves one out:

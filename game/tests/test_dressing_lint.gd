@@ -460,7 +460,7 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 		var spec: Dictionary = prop.get_meta("dressing_spec")
 		var kind := str(spec.get("kind", ""))
 		var shapes: Array = parts.get(prop, [])
-		if kind == "bank" or shapes.is_empty() or kind in Props.HUNG + Props.GLOWS + Props.FIXTURES or bool(spec.get("wall", false)): continue
+		if kind == "bank" or shapes.is_empty() or kind in Props.HUNG + Props.GLOWS + Props.FIXTURES + Props.FLIES or bool(spec.get("wall", false)): continue
 		var label := "%s at %s" % [kind, spec.get("at", [spec.get("from", ""), spec.get("to", "")])]
 		# Where it is set (its surface and "y"): a sunk prop's lowest mesh is far under it.
 		var base := float(levels.get(str(spec.get("surface", "")), 0.0)) + float(spec.get("y", 0)) / 100.0

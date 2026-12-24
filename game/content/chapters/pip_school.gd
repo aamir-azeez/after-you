@@ -66,5 +66,4 @@ const DATA := {
 		},
 		"sounds": {"base": "school_bell"},
 	},
-	"server": {"flag": "PIP_SCHOOL_CHAPTER_ENABLED", "max_branches": 7},
 }

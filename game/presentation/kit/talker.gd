@@ -84,7 +84,7 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	_face.advance(delta, reduced)
 	var lid := 1.0
 	for blink: float in info.blinks:
-		if not reduced and at >= blink and at < blink + 0.13: lid = 0.08
+		if not reduced and at >= blink and at < blink + 0.13: lid = 0.06 if absf(at - blink - 0.065) < 0.033 else 0.5
 	for eye: Node3D in _eyes: eye.scale.y = lid * _face.openness()
 	_face.place_eyes(_eyes, Vector2.ZERO)
 	var turn := _yaw
