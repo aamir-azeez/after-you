@@ -11,6 +11,7 @@ extends RefCounted
 ##   1 Stand at the crank and end the turn there: the wheel keeps going for your friend.
 ##   2 The two wheels touch halfway up: change over there. Wound from the far side they turn the other way, and the wheels
 ##     carry you apart: ride to the very top and fly to the other wheel's lowest cradle.
+##     Both in the blue wheel's lowest cradle with nobody winding: the low raft below the pier is the way back.
 ##   3 The roller is on a roof nobody can climb to, only fall to, from the top. Hands that carry can't jump, so it rides up.
 const Kit = preload("res://content/space/kit.gd")
 const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
@@ -24,12 +25,19 @@ const STAGES := {
 	"top-coat": {"title": "Top Coat", "hint_a": "You can't climb onto the shed. You can fall onto it.", "hint_b": "Nobody can jump with the roller. It can still ride."},
 }
 const PIECES := {"goal-1-winder": "plate_crank", "goal-2-winder": "plate_crank", "goal-3-winder": "plate_crank"}
-## Off a friend's head on the paint crate, by design.
-const BOOSTS := ["terrace"]
+const BOOSTS := {
+	"terrace": "Off the paint crate. The friend still has to be wound up from there.",
+	"one": "Off a friend in another cabin of the same wheel, so somebody has wound it already.",
+	"blue": "Off a friend in another cabin of the same wheel, so somebody has wound it already.",
+	"big": "Off a friend in another cabin of the same wheel, so somebody has wound it already.",
+	"red": "From the crank's roof into a cabin half way up. It goes nowhere until the friend winds it.",
+}
 const TERRACE := 260
 const PLAZA := 520
 const TOP := PLAZA + 600
 const SHED := PLAZA + 330
+## Too low to jump to the blue wheel from, near enough to jump down to from its lowest cradle, with a crate to climb back.
+const RAFT := TERRACE - 180
 const RADIUS := 300
 
 ## A wheel of four cabins over `floor_id`, its lowest at `height`; `winds`: {pad id: way}.
@@ -52,18 +60,19 @@ static func source() -> Dictionary:
 	return {
 		"starts": {"p0": {"position_cm": [-300, 330], "height_cm": 0, "surface_id": "ground"}, "p1": {"position_cm": [-110, 330], "height_cm": 0, "surface_id": "ground"}},
 		"items": [{"id": "roller", "at": "roller-rest"}],
-		"item_spots": [{"id": "roller-rest", "surface_id": "shed", "position_cm": [3260, -690], "height_cm": SHED}],
+		"item_spots": [{"id": "roller-rest", "surface_id": "shed", "position_cm": [3260, -740], "height_cm": SHED}],
 		"islands": [
 			{"id": "ground", "rect_cm": [-620, 80, 390, 440], "height_cm": 0}, {"id": "wing", "rect_cm": [-620, -220, -400, 80], "height_cm": 0},
 			{"id": "terrace", "rect_cm": [390, -260, 750, 440], "height_cm": TERRACE}, {"id": "pier", "rect_cm": [750, 80, 1180, 440], "height_cm": TERRACE},
+			{"id": "raft", "rect_cm": [1180, 120, 1340, 440], "height_cm": RAFT},
 			{"id": "booth", "rect_cm": [430, -430, 690, -260], "height_cm": TERRACE + 160},
-			{"id": "plaza", "rect_cm": [2150, -260, 2550, 440], "height_cm": PLAZA}, {"id": "front", "rect_cm": [2550, 80, 3640, 440], "height_cm": PLAZA}, {"id": "yard", "rect_cm": [3240, -540, 3640, 80], "height_cm": PLAZA},
-			{"id": "perch", "rect_cm": [2190, -640, 2520, -470], "height_cm": PLAZA + 40},
-			{"id": "top", "rect_cm": [2520, -290, 2920, -80], "height_cm": TOP}, {"id": "shed", "rect_cm": [3090, -800, 3430, -540], "height_cm": SHED}],
+			{"id": "plaza", "rect_cm": [2150, -260, 2550, 440], "height_cm": PLAZA}, {"id": "front", "rect_cm": [2550, 80, 3640, 440], "height_cm": PLAZA}, {"id": "yard", "rect_cm": [3240, -590, 3640, 80], "height_cm": PLAZA},
+			{"id": "perch", "rect_cm": [2190, -640, 2520, -260], "height_cm": PLAZA + 40},
+			{"id": "top", "rect_cm": [2520, -290, 2920, -80], "height_cm": TOP}, {"id": "shed", "rect_cm": [3090, -850, 3430, -590], "height_cm": SHED}],
 		"bridges": one.bridges + red.bridges + blue.bridges + big.bridges,
 		"stages": [
 			{"id": "first-coat", "floors": ["ground", "wing", "terrace"], "item_starts": {"roller": "away"}, "blocks": [_crank("crank-1", [-490, -110], "wing", 0)] + one.blocks + _goal("goal-1", [540, -130], "terrace", TERRACE)},
-			{"id": "second-coat", "floors": ["terrace", "pier", "booth", "plaza"], "item_starts": {"roller": "away"}, "blocks": [_crank("crank-2", [500, -345], "booth", TERRACE + 160)] + red.blocks + blue.blocks + _goal("goal-2", [2320, -130], "plaza", PLAZA)},
+			{"id": "second-coat", "floors": ["terrace", "pier", "raft", "booth", "plaza"], "item_starts": {"roller": "away"}, "blocks": [_crank("crank-2", [500, -345], "booth", TERRACE + 160)] + red.blocks + blue.blocks + _goal("goal-2", [2320, -130], "plaza", PLAZA)},
 			{"id": "top-coat", "floors": ["plaza", "front", "yard", "perch", "top", "shed"], "item_starts": {"roller": "roller-rest"}, "blocks": [_crank("crank-3", [2250, -530], "perch", PLAZA + 40)] + big.blocks
 				+ _goal("goal-3", [2660, -190], "top", TOP, {"when": {"item_id": "roller", "carried": true}, "pedestal": [2550, -200]})},
 		]}
@@ -82,7 +91,7 @@ const ROUTE := {
 	"top-coat": {"turns": [
 		[["walk", [2350, -200]], ["jump", [2400, -520], "perch"], ["walk", [2250, -530]], ["wait", 20]],
 		[["walk", [2555, 105]], ["walk", [2800, 75]], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2840, -120]], ["walk", [2692, -190]], ["wait", 20]],
-		[["wait", 115], ["walk", [2400, -480]], ["jump", [2350, -200], "plaza"], ["walk", [2550, 200]], ["walk", [2840, 130]], ["wait", 40], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2890, -270]], ["jump", [3190, -600], "shed"], ["walk", [3280, -664]], ["tap"], ["walk", [3340, -560]], ["walk", [3340, -440]],
+		[["wait", 115], ["walk", [2400, -480]], ["jump", [2350, -200], "plaza"], ["walk", [2550, 200]], ["walk", [2840, 130]], ["wait", 40], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2890, -270]], ["jump", [3160, -625], "shed"], ["walk", [3280, -714]], ["tap"], ["walk", [3340, -610]], ["walk", [3340, -490]],
 			["walk", [3270, 110]], ["walk", [2840, 130]], ["wait", 40], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2840, -110]], ["walk", [2550, -146]], ["tap"], ["walk", [2628, -190]], ["wait", 20]],
 	]},
 }
@@ -97,9 +106,9 @@ static var DATA := Kit.dressing({
 	"space": {"anchors": {"silo": [22.9, 12.0, -9.9]}, "sights": {
 		"first-coat": [{"kind": "wet_paint", "silo": [-4.4, 12.0, -9.9], "band": FIRST, "done": [], "pigeon": 12.0, "legs": [[3.9, -2.6, 7.5, 4.4, 2.35, -2.6]]}],
 		"second-coat": [{"kind": "wet_paint", "silo": [13.8, 12.0, -9.9], "band": SECOND, "done": [FIRST], "pigeon": 8.0,
-			"legs": [[3.9, -2.6, 7.5, 4.4, 2.35, -1.6], [7.5, 0.8, 11.8, 4.4, 2.35, -1.6], [4.3, -4.3, 6.9, -2.6, 3.95, -1.6], [21.5, -2.6, 25.5, 4.4, 4.95, 0.6]]}],
-		"top-coat": [{"kind": "wet_paint", "silo": [22.9, 12.0, -9.9], "band": THIRD, "done": [FIRST, SECOND], "pigeon": 4.0, "shed": [32.6, 8.32, -6.7],
-			"legs": [[21.5, -2.6, 25.5, 4.4, 4.95, 0.6], [25.5, 0.8, 36.4, 4.4, 4.95, 0.6], [21.9, -6.4, 25.2, -4.7, 5.35, 0.6], [25.2, -2.9, 29.2, -1.6, 10.95, 0.6]]}],
+			"legs": [[3.9, -2.6, 7.5, 4.4, 2.35, -1.6], [7.5, 0.8, 11.8, 4.4, 2.35, -1.6], [11.8, 1.2, 13.4, 4.4, 0.55, -1.6], [4.3, -4.3, 6.9, -2.6, 3.95, -1.6], [21.5, -2.6, 25.5, 4.4, 4.95, 0.6]]}],
+		"top-coat": [{"kind": "wet_paint", "silo": [22.9, 12.0, -9.9], "band": THIRD, "done": [FIRST, SECOND], "pigeon": 4.0, "shed": [32.6, 8.32, -7.2],
+			"legs": [[21.5, -2.6, 25.5, 4.4, 4.95, 0.6], [25.5, 0.8, 36.4, 4.4, 4.95, 0.6], [21.9, -6.4, 25.2, -2.6, 5.35, 0.6], [25.2, -2.9, 29.2, -1.6, 10.95, 0.6]]}],
 	}},
 	"props": {
 		"first-coat": [
@@ -121,6 +130,7 @@ static var DATA := Kit.dressing({
 			{"kind": "09_splat", "at": [560, 180], "surface": "terrace", "color": "ff85b6"},
 			{"kind": "09_tin", "at": [880, 400], "surface": "pier", "color": "ef6b56"},
 			{"kind": "09_brush", "at": [1130, 395], "surface": "pier", "color": "f7c844"},
+			{"kind": "09_crate", "at": [1230, 385], "surface": "raft"},
 			{"kind": "09_tin", "at": [650, -390], "surface": "booth", "color": "35b9b2"},
 			{"kind": "09_steps", "at": [2490, 380], "surface": "plaza"},
 			{"kind": "09_splat", "at": [2450, 10], "surface": "plaza", "color": "35b9b2"},

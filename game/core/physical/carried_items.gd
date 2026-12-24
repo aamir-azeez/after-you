@@ -112,6 +112,7 @@ extends RefCounted
 ## Predicate terms (Seven.predicate, the level graph, the server's
 ## protocol-items.ts): {"item_id", "carried": true} while a pip holds it;
 ## {"item_id", "spot_id"} while it rests at that spot.
+## {"item_id", "surface_id"} while it rests anywhere on that floor, at a spot or loose.
 ## Pure static code shared by the engine, the catalogs, the level tools and
 ## the server's mirror; it preloads only open_controls.gd and pieces_rules.gd.
 const OpenControls = preload("res://core/physical/open_controls.gd")
@@ -208,6 +209,7 @@ static func holds(value: Dictionary, mechanisms: Dictionary) -> bool:
 	if not state is Dictionary: return false
 	if value.has("carried"): return (not str(state.holder).is_empty()) == bool(value.carried)
 	if value.has("spot_id"): return str(state.holder).is_empty() and str(state.spot) == str(value.spot_id)
+	if value.has("surface_id"): return str(state.holder).is_empty() and str(state.surface_id) == str(value.surface_id)
 	return false
 
 ## The item `slot` holds, or "".

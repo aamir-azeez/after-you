@@ -9,7 +9,8 @@ extends RefCounted
 ## A jump rises 100 cm and a pip's head is 84 cm up.
 ##   1 Weight in the pan lifts the basket part way, a jump below the balcony; the crank winds it all the way.
 ##   2 The pan is too far from the basket to run it, so the jar is thrown there; and from the basket the roof is only
-##     within a jump off the head of a friend in it.
+##     within a jump off the head of a friend in it. With the jar left on the roof and both down again, its weight
+##     holds the basket half way: one gets in off a head and the other in the pan lifts it the rest.
 ##   3 The sofa stops short of her rock while a crank is held, so the jar is thrown over and the pips jump the last bit.
 const Kit = preload("res://content/space/kit.gd")
 const TITLE := "Who Can Open This?"
@@ -22,8 +23,14 @@ const STAGES := {
 }
 const PIECES := {"pan": "pan", "crank": "crank", "basket": "rope_tower", "far-pan": "pan", "roof-crank": "crank", "tall-basket": "rope_tower",
 	"jetty-crank": "crank", "moon-crank": "crank", "boat": "02_sofa_ride", "lantern": "02_jar", "balcony-lamp": "02_door", "roof-lamp": "02_piano", "hook": "pedestal", "doorstep-stand": "desk"}
-## Up off a friend's head: the drawers and the piano below the balcony, and the basket or the ledge below the roof.
-const BOOSTS := ["balcony", "roof"]
+const BOOSTS := {
+	"balcony": "Off the drawers or the piano. The jar still needs the basket.",
+	"roof": "The only way up there, off a friend in the basket or on the ledge.",
+	"tall-basket": "Off the landing while it hangs half way, for getting back up. The friend below still has to lift it.",
+}
+const CLIMBS := {
+	"ledge": "Throw the jar on the pan and ride the basket: the idea of the stage. The roof above it still takes two.",
+}
 const PILE := "the-big-pile"
 const THROW := "throw-first"
 const MOON := "the-moons-doorstep"
@@ -72,7 +79,7 @@ static func source() -> Dictionary:
 				"blocks": [
 				{"block": "pad", "id": "far-pan", "at": [1050, 170], "surface": "balcony", "owner": "p0", "height": BALCONY},
 				{"block": "pad", "id": "roof-crank", "at": [2020, 30], "surface": "roof", "owner": "p0", "height": ROOF, "style": "crank"},
-				_basket("tall-basket", "tall", "far-pan", "roof-crank"),
+				_basket("tall-basket", "tall", "far-pan", "roof-crank", "roof"),
 				{"block": "ring_bell", "id": "roof-lamp", "at": [2400, -260], "surface": "roof", "owner": "p1", "height": ROOF, "radius": 60, "plate": true, "when": {"item_id": "lantern", "carried": true}}]},
 			{"id": MOON, "floors": ["roof", "jetty", "moon", "step"],
 				"throws": [{"id": "moon-throw", "mark": {"position_cm": [2920, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 86, "catch_cm": 90}],
@@ -88,11 +95,15 @@ static func _floor(id: String, rect: Array, height: int) -> Dictionary:
 static func _stop(id: String, rect: Array, from: String, to: String, height: int) -> Dictionary:
 	return {"id": id, "rect_cm": rect, "from_surface": from, "to_surface": to, "height_cm": height}
 
-## A basket on its rope: low, part way up while something heavy is in `pan`, all the way while `crank` is held.
-static func _basket(id: String, stops: String, pan: String, crank: String) -> Dictionary:
+## A basket on its rope: low, part way up while something heavy is in `pan`, all the way while `crank` is held. The jar
+## set down on floor `over` is as heavy as in the pan, and both at once lift it all the way.
+static func _basket(id: String, stops: String, pan: String, crank: String, over: String = "") -> Dictionary:
 	var heavy := {"any": [{"pad_id": pan}, {"item_id": "lantern", "spot_id": pan}]}
 	var wound := {"pad_id": crank}
-	return {"block": "platform", "id": id, "stops": {stops + "-low": {"all": [{"not": heavy}, {"not": wound}]}, stops + "-half": {"all": [heavy, {"not": wound}]}, stops + "-top": wound}}
+	if over.is_empty(): return {"block": "platform", "id": id, "stops": {stops + "-low": {"all": [{"not": heavy}, {"not": wound}]}, stops + "-half": {"all": [heavy, {"not": wound}]}, stops + "-top": wound}}
+	var up := {"item_id": "lantern", "surface_id": over}
+	return {"block": "platform", "id": id, "stops": {stops + "-low": {"all": [{"not": heavy}, {"not": up}, {"not": wound}]},
+		stops + "-half": {"all": [{"any": [heavy, up]}, {"not": {"all": [heavy, up]}}, {"not": wound}]}, stops + "-top": {"any": [wound, {"all": [heavy, up]}]}}}
 
 const ROUTE := {
 	# Turn 1 takes the lantern to the pan, which lifts a friend who isn't there yet, then waits in the basket. Turn 2 is

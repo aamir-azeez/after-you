@@ -24,9 +24,16 @@ const STAGES := {
 }
 const PIECES := {"dish": "pedestal", "shelf-goal-pedestal": "pedestal", "soap": "07_soap", "tall-soap": "07_soap", "brush": "07_brush", "tall-brush": "07_brush", "bone": "07_bone",
 	"chain": "winch", "tall-chain": "winch", "stool-goal": "07_rail", "shelf-goal": "07_hook"}
-## Up off a friend's head from the treat box, and from the crate by the tall tub: the way up again when the chain is
-## left pulled and both are down.
-const BOOSTS := ["stool", "towels"]
+## The crate by the tall tub is also the way up again when the chain is left pulled and both are down.
+const BOOSTS := {
+	"stool": "Off the treat box. The friend still needs the water, and the chain that keeps it up.",
+	"towels": "Off the crate, with empty hands. The bone still has to float up while a friend pours.",
+	"tall-soap": "Off the crate while it floats high, with empty hands. The bone still has to float up while a friend pours.",
+}
+const CLIMBS := {
+	"towels": "Throw the bone on the brush and float up: the idea of the stage. The bone still has to come up after you.",
+	"shelf": "Throw the bone on the brush and float up: the idea of the stage. The bone still has to come up after you.",
+}
 const STOOL := 310
 const TOWELS := 550
 const SHELF := 640

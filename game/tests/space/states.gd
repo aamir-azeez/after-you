@@ -61,8 +61,9 @@ var _levers: Array = []
 var _reels: Array = []
 var _items: Array = []
 var _item_spots: Array = []
-## {item: {item spot: true}} that gates ask for, and that the goal does.
+## {item: {item spot: true}} that gates ask for, and that the goal does; {item: {top: true}} for a floor a gate asks about.
 var _gate_spots: Dictionary = {}
+var _gate_floors: Dictionary = {}
 var _goal_spots: Dictionary = {}
 ## Items only the goal wants. They change nothing on the way, so each is searched alone with the rest already delivered.
 var _loads: Array = []
@@ -131,6 +132,7 @@ func _spots_asked(when: Variant, found: Dictionary) -> void:
 		for part: Variant in when: _spots_asked(part, found)
 	elif when is Dictionary:
 		if when.has("item_id"): found.get_or_add(str(when.item_id), {})[_spot_index(str(when.get("spot_id", "")))] = true
+		if when.has("item_id") and when.has("surface_id"): _gate_floors.get_or_add(str(when.item_id), {})[_top_of(str(when.surface_id))] = true
 		for part: Variant in when.values(): _spots_asked(part, found)
 
 func _add(id: String, rect: Array, radius: int, top: int, floor: bool) -> void:
@@ -205,6 +207,48 @@ func _carries(a: Rect2, a_round: float, a_top: int, b: Rect2, b_round: float, b_
 ## How far across a pip floats while it comes `down` cm down.
 func _drift(down: int) -> float:
 	return float(LowGravity._fall_ticks(low, down) * LowGravity.SPEED) / 10.0 + LowGravity.TOP_GRIP_CM + Reach.MARGIN_CM
+
+## Whether a pip with full hands may glide from floor `here` down to `there`, each [Rect2, top]: an edge lets go only where one of
+## `under` ([[Rect2, top], ...]) lies just past it, and the pip goes straight out for a moment before it can steer
+## (LowGravity._step_off).
+func _glides(here: Array, there: Array, round: float, under: Array) -> bool:
+	var ticks := LowGravity._fall_ticks(low, int(here[1]) - int(there[1])) + 1
+	var fast := LowGravity.SPEED / 10.0
+	var free := maxi(0, ticks - LowGravity.LOCK_TICKS)
+	# How far back in it gets by steering hard the other way.
+	var at := LowGravity.LOCK_TICKS * fast
+	var back := at
+	for tick in range(free):
+		at += maxf(-fast, (LowGravity.SPEED - LowGravity.STEER * (tick + 1)) / 10.0)
+		back = minf(back, at)
+	var to: Rect2 = there[0].grow(round + LowGravity.TOP_GRIP_CM + Reach.MARGIN_CM)
+	for axis in range(2):
+		for out: float in [-1.0, 1.0]:
+			var from: Rect2 = here[0].grow(-LowGravity.BODY)
+			var edge: float = from.position[axis] if out < 0.0 else from.end[axis]
+			var probe := edge + out * (LowGravity.BODY * 2 + 4)
+			for top: Array in under:
+				var rect: Rect2 = top[0]
+				if int(top[1]) >= int(here[1]) - LowGravity.STEP or probe < rect.position[axis] or probe > rect.end[axis]: continue
+				var least := maxf(from.position[1 - axis], rect.position[1 - axis])
+				var most := minf(from.end[1 - axis], rect.end[1 - axis])
+				if least > most or most + ticks * fast < to.position[1 - axis] or least - ticks * fast > to.end[1 - axis]: continue
+				var one := edge + out * back
+				var two := edge + out * ticks * fast
+				if maxf(one, two) >= to.position[axis] and minf(one, two) <= to.end[axis]: return true
+	return false
+
+## _edge, with _glides for full hands.
+func _goes(a: int, here: Array, b: int, there: Array, mode: int, under: Callable) -> bool:
+	if not _edge(a, here[0], here[1], b, there[0], there[1], mode): return false
+	return mode & 2 == 0 or not _is_floor[a] or int(here[1]) - int(there[1]) <= LowGravity.STEP or _glides(here, there, _round[b], under.call())
+
+## Everything to come down on in `world`, its platforms at `decks`.
+func _under(world: World, decks: Array) -> Array:
+	var found: Array = []
+	for top in range(_still):
+		if not world.shut.has(top): found.append([_rects[top].grow(_round[top]), _tops[top]])
+	return found + decks
 
 ## Whether some straight way of `far` or less from a to b runs into nothing taller than `feet`.
 func _clear(a: Rect2, b: Rect2, feet: int, far: float) -> bool:
@@ -298,13 +342,17 @@ func _put(setting: int, pads: Array, laid: Dictionary) -> void:
 	var held: Dictionary = _settings[setting]
 	sim._mechanisms.levers = held.levers.duplicate()
 	sim._mechanisms.controls = held.reels.duplicate()
-	for id: String in _items: sim._mechanisms.items[id] = CarriedItems.at_spot(_item_spots[laid[id]].spot) if laid.has(id) else CarriedItems.away()
+	for id: String in _items: sim._mechanisms.items[id] = _resting(laid[id]) if laid.has(id) else CarriedItems.away()
 	sim._decks = {}
 	sim._closing = {}
 	for index in range(sim._platforms.size()):
 		for stop in range(sim._platforms[index][1].size()): sim._routes[str(sim._platforms[index][1][stop].id)] = stop == held.stops[index]
 	var free := {"x": 0, "z": 0, "height": 0, "surface_id": ""}
 	for slot in range(2): sim._players[SLOTS[slot]] = _spots[pads[slot]].there.duplicate() if slot < pads.size() else free.duplicate()
+
+## An item lying at `place`: SPOT plus an item spot, or loose on that top.
+func _resting(place: int) -> Dictionary:
+	return CarriedItems.at_spot(_item_spots[place - SPOT].spot) if place >= SPOT else {"holder": "", "spot": "", "x": 0, "z": 0, "height": _tops[place], "surface_id": names[place]}
 
 func _stops_now() -> Array:
 	var found: Array = []
@@ -348,7 +396,7 @@ func _world_key(setting: int, pads: Array, laid: Dictionary) -> int:
 	var held := 0
 	for spot: int in pads: held |= _spots[spot].holds
 	key = key << 16 | held
-	for id: String in _items: key = key << 6 | (int(laid[id]) + 1 if laid.has(id) else 0)
+	for id: String in _items: key = key << 7 | (0 if not laid.has(id) else 64 + int(laid[id]) - SPOT if laid[id] >= SPOT else 1 + int(laid[id]))
 	return key
 
 ## Whether the goal is lit in `world` with every item where `state` has it.
@@ -357,7 +405,7 @@ func _lit(state: Array, world: World) -> bool:
 	var key := str(laid)
 	if not world.goals.has(key):
 		var items := _items_at.duplicate()
-		for id: String in _items: items[id] = CarriedItems.at_spot(_item_spots[laid[id]].spot) if laid.has(id) else CarriedItems.away()
+		for id: String in _items: items[id] = _resting(laid[id]) if laid.has(id) else CarriedItems.away()
 		for id: String in _delivered: items[id] = CarriedItems.at_spot(_item_spots[_delivered[id]].spot)
 		var goal: Dictionary = _spots.back().there
 		var held: Dictionary = _settings[world.setting]
@@ -408,14 +456,15 @@ func _next_to(world: World, mode: int, a: int) -> Array:
 	var known: Dictionary = world.edges[mode]
 	if known.has(a): return known[a]
 	var found: Array = []
+	var here := _where(world, a)
+	var under := func() -> Array: return _under(world, world.decks)
 	if a < _still:
 		for b: int in _still_edges(mode, a):
-			if not world.shut.has(b): found.append(b)
-	var here := _where(world, a)
+			if not world.shut.has(b) and (mode & 2 == 0 or _goes(a, here, b, _where(world, b), mode, under)): found.append(b)
 	for b in range(_still if a < _still else 0, names.size()):
 		if b == a or world.shut.has(b): continue
 		var there := _where(world, b)
-		if _edge(a, here[0], here[1], b, there[0], there[1], mode): found.append(b)
+		if _goes(a, here, b, there, mode, under): found.append(b)
 	known[a] = found
 	return found
 
@@ -467,7 +516,7 @@ func _boards(turn: Turn, mode: int, a: int) -> Dictionary:
 			var there: Array = turn.looks[look][index]
 			# Between two platforms under way: off the one about a flight before.
 			var here := _then(turn, a, maxi(0, look - HOP / LOOK))
-			if _edge(a, here[0], here[1], b, there[0], there[1], mode): looks |= 1 << look
+			if _goes(a, here, b, there, mode, func() -> Array: return _under(turn.to, turn.looks[look])): looks |= 1 << look
 		if looks: found[b] = looks
 	known[a] = found
 	return found
@@ -486,7 +535,7 @@ func _leaves(turn: Turn, mode: int, a: int) -> Dictionary:
 		var looks := 0
 		for look in range(turn.looks.size()):
 			var here: Array = turn.looks[look][a - _still]
-			var gets := _edge(a, here[0], here[1], b, there[0], there[1], mode)
+			var gets := _goes(a, here, b, there, mode, func() -> Array: return _under(turn.to, turn.looks[look]))
 			# Off a platform that takes its jumper along (LowGravity._ride) a flight ends over where the platform is by then.
 			if not gets and mode & 2 == 0:
 				var by: Array = _then(turn, a, look + HOP / LOOK)
@@ -583,12 +632,14 @@ func _pads_of(state: Array) -> Array:
 		if state[slot] >= names.size(): found.append(state[slot] - names.size())
 	return found
 
-## {item: the spot it lies on}: those a gate asks about, or `all`.
+## {item: the place it lies at}: those a gate asks about, or `all` that lie on a spot.
 func _laid_of(state: Array, all: bool = false) -> Dictionary:
 	var found: Dictionary = {}
 	for index in range(_items.size()):
 		var place: int = state[3][index]
-		if place >= SPOT and place < HELD and (all or _gate_spots.get(_items[index], {}).has(place - SPOT)): found[_items[index]] = place - SPOT
+		if place >= HELD: continue
+		var asked: bool = place >= SPOT and (all or _gate_spots.get(_items[index], {}).has(place - SPOT))
+		if asked or _gate_floors.get(_items[index], {}).has(_item_spots[place - SPOT].top if place >= SPOT else place): found[_items[index]] = place
 	return found
 
 func _world_of(state: Array) -> World:
@@ -720,7 +771,10 @@ func _take(found: Array, state: Array, world: World, slot: int, gets: Dictionary
 
 func _lay(found: Array, state: Array, world: World, slot: int, item: int, gets: Dictionary) -> void:
 	for top: int in gets:
-		if _is_floor[top]: found.append([_same(world, false, top), _moved(state[3], item, top), ["lays", slot, _items[item], names[top]]])
+		if not _is_floor[top]: continue
+		var how := ["lays", slot, _items[item], names[top]]
+		if _gate_floors.get(_items[item], {}).has(top): _change(found, state, world, slot, top, _moved(state[3], item, top), _rects[top].get_center(), "", 0, how)
+		else: found.append([_same(world, false, top), _moved(state[3], item, top), how])
 	for index in range(_item_spots.size()):
 		var spot: Dictionary = _item_spots[index]
 		if gets.has(spot.top) and not SPOT + index in state[3]:

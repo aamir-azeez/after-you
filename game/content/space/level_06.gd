@@ -26,8 +26,12 @@ const STAGES := {
 const PIECES := {"a-left": "06_bag", "a-right": "06_bag", "b1-left": "06_bag", "b1-right": "06_bag", "b2-left": "06_bag", "b2-right": "06_bag", "c1-left": "06_bag", "c1-right": "06_bag", "c2-left": "06_bag", "c2-right": "06_bag",
 	"a-top": "crank", "a-foot": "crank", "b-top": "crank", "b-foot": "crank", "c-top": "crank", "c-foot": "crank",
 	"first": "06_tail", "second": "06_back_legs", "third": "06_head", "fourth": "06_front_legs", "first-goal": "06_rack", "second-goal": "06_rack", "third-goal": "06_rack"}
-## Empty hands get up here by jumping, on purpose: only what they carry needs the weights.
-const CLIMBS := ["hall", "loft", "gallery", "nook"]
+const CLIMBS := {
+	"hall": "Empty hands jump up the trunks, on purpose. What they carry needs the bags.",
+	"loft": "Empty hands jump up the trunks, on purpose. What they carry needs the bags.",
+	"gallery": "Empty hands jump up the trunks, on purpose. What they carry needs the bags.",
+	"nook": "Empty hands jump up the trunks, on purpose. What they carry needs the bags.",
+}
 const FLOOR := 270
 const TOP := 540
 ## Each works' middle, along x.

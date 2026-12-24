@@ -10,6 +10,7 @@ extends RefCounted
 ## A bay goes up while somebody stands on its pole's foot and sags once they leave. A jump rises 100 cm and a pip's head is
 ## 84 up, so every step here is over 100 (or 184) until the right bay is up. The guy ropes at the top of a climb ("reins")
 ## lift the same bays, two at once, so whoever got up first does the poles' work for the other.
+## The two high bays of stage 3 stand 354 up: a sure jump from the one that sags beside them, and on to the neck.
 const Kit = preload("res://content/space/kit.gd")
 const TITLE := "How to Put Up a Tent"
 const SUMMARY := "One of you runs underneath with the poles. The other runs along the roof."
@@ -22,8 +23,20 @@ const STAGES := {
 }
 const PIECES := {"claw": "pedestal", "cushion": "none", "pearl": "05_cap", "tail": "canvas", "one": "canvas", "two": "canvas", "three": "canvas", "near-low": "canvas", "near-high": "canvas",
 	"far-high": "canvas", "far-low": "canvas", "first": "canvas", "second": "canvas", "third": "canvas"}
-## Up off a friend's head on a cool box: past the first bay of a climb, or over to the far side.
-const BOOSTS := ["back", "shoulder", "neck", "head"]
+## Up off a friend's head on a cool box, over the first bay of a climb: the other plan of most stages (ALSO).
+const BOOSTS := {
+	"back": "Off the cool box, the other plan of the stage.",
+	"two": "Straight to the second bay off the cool box, the other plan of the stage. The friend still lifts the next one.",
+	"three": "Off a friend on the bay before. Getting onto the shoulder still takes a pole.",
+	"near-high": "How the first pip gets over to the far side.",
+	"far-high": "From the far side, or as it rises from the near one: the other plan of the stage.",
+	"first": "Empty hands only: the pole cap still has to be walked over level canvas.",
+	"second": "Empty hands only: the pole cap still has to be walked over level canvas.",
+	"third": "Empty hands only: the pole cap still has to be walked over level canvas.",
+	"shoulder": "From a bay that hangs low. The friend still has to be lifted from up there.",
+	"neck": "From a bay that hangs low. The friend still has to be lifted from up there.",
+	"head": "Empty hands only: the pole cap still has to be walked over level canvas.",
+}
 const BACK := 264
 const SHOULDER := 896
 const NECK := 1344
@@ -35,8 +48,8 @@ const HUMPS := {
 	"two": [[1160, -620, 1340, -440], BACK + 260, BACK + 360, "back", "shoulder"],
 	"three": [[1460, -620, 1640, -440], BACK + 446, BACK + 546, "back", "shoulder"],
 	"near-low": [[2280, -1040, 2460, -860], SHOULDER + 60, SHOULDER + 180, "shoulder", "neck"],
-	"near-high": [[2560, -1000, 2740, -820], SHOULDER + 260, SHOULDER + 360, "shoulder", "neck"],
-	"far-high": [[2780, -1000, 2960, -820], SHOULDER + 260, SHOULDER + 360, "far-side", "neck"],
+	"near-high": [[2560, -1000, 2740, -820], SHOULDER + 260, SHOULDER + 354, "shoulder", "neck"],
+	"far-high": [[2780, -1000, 2960, -820], SHOULDER + 260, SHOULDER + 354, "far-side", "neck"],
 	"far-low": [[3060, -1040, 3240, -860], SHOULDER + 60, SHOULDER + 180, "far-side", "neck"],
 	"first": [[3040, -1460, 3220, -1300], NECK, NECK + 120, "neck", "head"],
 	"second": [[3220, -1460, 3400, -1300], NECK + 120, NECK + 240, "neck", "head"],
@@ -107,8 +120,8 @@ const ROUTE := {
 	"change-sides": {"turns": [
 		[["walk", [2320, -780]], ["jump", [2435, -800], "05_cool_box"], ["wait", 85], ["walk", [2370, -760]], ["jump", [2370, -950], "near-low-low"], ["wait", 5]],
 		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-low"], ["jump", [3230, -740], "far-side"], ["walk", [3135, -640]], ["wait", 80], ["walk", [3135, -500]], ["wait", 80], ["walk", [3210, -640]], ["walk", [3230, -800]], ["jump", [3200, -950], "far-low-low"], ["wait", 5]],
-		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["wait", 90], ["walk", [2600, -1150]], ["wait", 80], ["walk", [2760, -1075]], ["wait", 60], ["walk", [2732, -1260]]],
-		[["until_height", 1076], ["jump", [2870, -900], "far-high-low"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2788, -1260]]],
+		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1250], ["jump", [2650, -1080], "neck"], ["wait", 90], ["walk", [2600, -1150]], ["wait", 80], ["walk", [2760, -1075]], ["wait", 60], ["walk", [2732, -1260]]],
+		[["until_height", 1076], ["jump", [2870, -900], "far-high-low"], ["until_height", 1250], ["jump", [2850, -1080], "neck"], ["walk", [2788, -1260]]],
 	]},
 	# Turn 1 works the poles slowly enough to walk over. Turn 2 carries the cap up and pulls the ropes. Turn 3 walks up.
 	"the-pearl": {"turns": [
@@ -135,8 +148,8 @@ const ALSO := {
 	# Nobody goes down the far side: the near side's own pole lifts the bay the friend stopped on.
 	"change-sides": [{"name": "nobody goes down the far side: the near side's own pole lifts the bay the friend stopped on", "turns": [
 		[["walk", [2320, -780]], ["jump", [2435, -800], "05_cool_box"], ["wait", 85], ["walk", [2385, -720]], ["walk", [2385, -500]], ["wait", 110], ["walk", [2310, -640]], ["walk", [2310, -800]], ["jump", [2350, -950], "near-low-low"], ["wait", 5]],
-		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-up"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2700, -1120]], ["before_end", 0], ["walk", [2600, -1150]], ["wait", 80], ["walk", [2760, -1075]], ["wait", 60], ["walk", [2788, -1260]]],
-		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["walk", [2732, -1260]]],
+		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-up"], ["until_height", 1250], ["jump", [2850, -1080], "neck"], ["walk", [2700, -1120]], ["before_end", 0], ["walk", [2600, -1150]], ["wait", 80], ["walk", [2760, -1075]], ["wait", 60], ["walk", [2788, -1260]]],
+		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1250], ["jump", [2650, -1080], "neck"], ["walk", [2732, -1260]]],
 	]}],
 	# Up with empty hands first; the heavy thing goes up on the reins.
 	"the-pearl": [{"name": "up with empty hands first; the heavy thing goes up on the reins", "turns": [

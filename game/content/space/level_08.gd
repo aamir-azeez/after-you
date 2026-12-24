@@ -23,7 +23,9 @@ const STAGES := {
 }
 const PIECES := {"egg": "08_pancake", "found": "08_griddle", "wing-goal-pedestal": "08_plate", "nest-goal-pedestal": "08_plate",
 	"bank-ring": "08_pan", "shoulder-ring": "08_pan", "step": "08_table"}
-const BOOSTS := ["shoulder"]
+const BOOSTS := {
+	"shoulder": "The way up there. The friend comes after by the table.",
+}
 const FRIEND := ["far-throw", "over-throw"]
 const BANK := 50
 const WING := 135

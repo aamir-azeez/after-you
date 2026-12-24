@@ -26,8 +26,16 @@ const PIECES := {
 	"ribbon": "ribbon_reel", "ribbon-top": "ribbon_reel", "castle-ribbon": "ribbon_reel", "castle-ribbon-top": "ribbon_reel", "last-ribbon": "ribbon_reel", "last-ribbon-top": "ribbon_reel",
 	"house": "pop_chair", "tree": "pop_brush", "tower": "pop_paste", "swan": "pop_mirror", "left": "pop_tooth", "right-hand": "pop_gold_tooth", "cloud": "pop_tooth", "star": "03_tooth",
 }
-## Reached off a friend's head too, from the mouthwash or from paper that stands halfway.
-const BOOSTS := ["shelf", "last"]
+const BOOSTS := {
+	"house": "One gets on the paper late. The friend below still has to be on it when it is turned again.",
+	"tree": "One gets on the paper late. The friend below still has to be on it when it is turned again.",
+	"tower": "One gets on the paper late. The friend below still has to be on it when it is turned again.",
+	"swan": "One gets on the paper late. The friend below still has to be on it when it is turned again.",
+	"shelf": "From paper that stands half way. The friend is lifted by the reel up there.",
+	"left": "Empty hands only: the tooth still has to be walked over level paper.",
+	"right-hand": "Empty hands only: the tooth still has to be walked over level paper.",
+	"last": "Empty hands only: the tooth still has to be walked over level paper.",
+}
 ## The heights of the pages (cm).
 const TWO := 262
 const THREE := 637
