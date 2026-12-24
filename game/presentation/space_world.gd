@@ -40,13 +40,19 @@ func show_stage(stage: Dictionary) -> void:
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
 		if not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
-## Props that give stay out of the folded scenery.
+## Props that give stay out of the folded scenery, and so does all that drifts.
+const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Prop_quilt_basket", "Drift*"]
+
 func _static_keep() -> Array:
-	return super._static_keep() + terrain.find_children("Prop_tree", "Node3D", true, false) + terrain.find_children("Prop_crate*", "Node3D", true, false) + terrain.find_children("Prop_b*", "Node3D", true, false) + terrain.find_children("Drift*", "Node3D", true, false)
+	var kept := super._static_keep()
+	for named: String in GIVING: kept += terrain.find_children(named, "Node3D", true, false)
+	return kept
 
 ## The planet behind it all, and its moons, from the dressing's "space": {"planet", "moons"}.
 func _build_sky() -> void:
 	if is_instance_valid(_sky_far): _sky_far.queue_free()
+	# A look with a sky of its own (content/dressing/skies.gd) brings its planets with it.
+	if Look.preset(look_name()).has("vista"): return
 	var sky: Dictionary = dressing.get("space", {})
 	var planet: Dictionary = PLANET_LOOK.merged(sky.get("planet", {}), true)
 	_sky_at = Vector3(planet.at[0], planet.at[1], -60.0)
@@ -142,7 +148,7 @@ func _build_drifters() -> void:
 		var root := Node3D.new()
 		root.name = "DriftThing"
 		terrain.add_child(root)
-		for spec: Dictionary in lost.props: Props.build(spec, root, float(spec.get("up", 0.0)), true)
+		for spec: Dictionary in lost.props: Props.build(spec.merged({"whole": true}), root, float(spec.get("up", 0.0)), true)
 		var slide: Array = lost.get("slide", [0.0, 0.0])
 		_drifter(root, Vector3(lost.at[0], lost.at[1], lost.at[2]), float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3(slide[0], 0.0, slide[1]))
 
