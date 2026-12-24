@@ -230,24 +230,25 @@ func _build_selector(control: Dictionary) -> void:
 	_physical_levers[control.id].name = "RouteSwitch_"+str(control.id)
 	bubble.set_anchor(_knob_top(str(control.id)))
 
-## An ending scene puts the selectors' bubbles and the goal's sign away while it plays and brings back the ones it hid.
-var _quiet_bubbles: Array[Node3D] = []
+## An ending scene puts the selectors' bubbles and the goal's need sign (kit/goal_needs.gd) away while it plays and
+## brings back the ones it hid.
+var _quieted: Array[Node3D] = []
 ## A talk inside a scene, or a film inside a talk: whoever asked first keeps it quiet until the last is done.
 var _quiet_for := 0
 func set_ending_quiet(quiet: bool) -> void:
 	_quiet_for = maxi(0, _quiet_for + (1 if quiet else -1))
 	if _quiet_for != (1 if quiet else 0): return
-	if _goal_piece != null and is_instance_valid(_goal_piece.needs.sign_root): _goal_piece.needs.sign_root.visible = not quiet
 	if quiet:
-		for id: String in _journey_switches:
-			var bubble: Node3D = _journey_switches[id].bubble
-			if is_instance_valid(bubble) and bubble.visible:
-				bubble.visible = false
-				_quiet_bubbles.append(bubble)
+		var shown: Array = find_children("GoalNeedSign", "Node3D", true, false)
+		for id: String in _journey_switches: shown.append(_journey_switches[id].bubble)
+		for node: Variant in shown:
+			if is_instance_valid(node) and node.visible:
+				node.visible = false
+				_quieted.append(node)
 	else:
-		for bubble: Node3D in _quiet_bubbles:
-			if is_instance_valid(bubble): bubble.visible = true
-		_quiet_bubbles.clear()
+		for node: Node3D in _quieted:
+			if is_instance_valid(node): node.visible = true
+		_quieted.clear()
 
 ## Every selector's tail to its knob's top, as the levers now tilt: after a
 ## world sets its levers (present) and before bubbles are placed.

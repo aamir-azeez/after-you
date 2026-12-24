@@ -80,6 +80,7 @@ func _run() -> void:
 	_walk()
 	_falls_clearance()
 	_long_frame(setup)
+	_need_sign(setup)
 	await _flow(setup)
 	_seen_store()
 	setup.world.free()
@@ -226,6 +227,17 @@ func _frame_rates(setup: Dictionary, name: String) -> void:
 func _end_places(player: Node) -> Array:
 	var now := EndingScene.state(player.compiled, player.duration())
 	return [now.actors.carrier.position.snapped(Vector3.ONE * 0.0001), now.actors.other.position.snapped(Vector3.ONE * 0.0001), now.camera.center.snapped(Vector3.ONE * 0.0001)]
+
+## The goal's need sign (kit/goal_needs.gd) is away while a scene plays, and back after it.
+func _need_sign(setup: Dictionary) -> void:
+	var sign := Node3D.new()
+	sign.name = "GoalNeedSign"
+	setup.world.add_child(sign)
+	var player := _player(setup, _data("fog_marsh"), false)
+	_check(not sign.visible, "No need sign stands in front of a scene")
+	_done(setup, player)
+	_check(sign.visible, "The sign is back once the scene is gone")
+	sign.free()
 
 ## A long frame moves a scene on by at most a tenth of a second.
 func _long_frame(setup: Dictionary) -> void:
