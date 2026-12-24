@@ -1885,6 +1885,9 @@ const JOURNEY_ON_CLOSING := "Step off the crossing before it shuts."
 # "stowed" and "slip"; the chapter descriptor's "selector_names" maps them.
 const TURN_OF_THE_TIDE_WINCH_STOWED := "Raised"
 const TURN_OF_THE_TIDE_WINCH_SLIP := "Lowered"
+# A pip pushes toward a lowered ramp the water spoils (presentation/kit/ramp_rules.gd): the water stands over it, or too far under it.
+const RAMP_FLOODED := "The bridge is flooded. The water is too high."
+const RAMP_TOO_HIGH := "The bridge is too high above the water. Raise the water."
 # The action button at Slack Water's chain winches and bar bolts (descriptor "lever_actions").
 const TURN_OF_THE_TIDE_PULL_CHAIN := "Pull chain"
 const TURN_OF_THE_TIDE_PULL_BAR := "Pull bar"

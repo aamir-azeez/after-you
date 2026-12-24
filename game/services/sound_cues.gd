@@ -177,6 +177,7 @@ const ABILITY_UP_3 := preload("res://assets/audio/ability-up-3.wav")
 const LEVEL_UP := preload("res://assets/audio/level-up.wav")
 ## The Bell Arch keepsake's fruit landing back in its bowl (scripts/generate_cues.py).
 const BOWL_PLOP := preload("res://assets/audio/bowl-plop.wav")
+const SMALL_CHIME := preload("res://assets/audio/small-chime.wav")
 const FLOURISH_STAGE := preload("res://assets/audio/flourish-stage.wav")
 const FLOURISH_KEEPSAKE := preload("res://assets/audio/flourish-keepsake.wav")
 const FLOURISH_CHAPTER := preload("res://assets/audio/flourish-chapter.wav")
@@ -365,6 +366,8 @@ const CUES := {
 	"slosh": {"clip": SLOSH, "range": Vector2(-2.0, 1.0), "db": -5.0, "fixed": true},
 	# The Bell Arch's fruit dropping back into its bowl: a soft round plop.
 	"bowl_plop": {"clip": BOWL_PLOP, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
+	# A small bell on the Bell Arch's top tier: a soft high chime, a step higher for each bell after the first.
+	"small_chime": {"clip": SMALL_CHIME, "range": Vector2(0.0, 4.0), "db": -8.0, "fixed": true},
 	# Quiet confirmations on screens, each at one exact pitch (a zero-width span):
 	# a pressed button, an item worn or taken off, a purchase the server
 	# confirmed, Pollen arriving, and a leaderboard top 10 by tier.
