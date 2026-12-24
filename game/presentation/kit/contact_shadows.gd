@@ -83,6 +83,17 @@ const GROUP := &"contact_shadow"
 ## Nodes holding posts (post()), and {foot: (radius, height)} on each.
 const POST_GROUP := &"contact_post"
 const POST_META := &"contact_posts"
+## Ropes (rope()) and, on each, its runs ([points in its space]).
+const ROPE_GROUP := &"contact_rope"
+const ROPE_META := &"contact_ropes"
+## A rope's shadow: thin and very soft (half width, how far it fades past it,
+## m), cut into pieces at most ROPE_PIECE long so each lies on the floor under
+## it, ROPE_STRENGTH as dark as a contact shadow and none ROPE_FADE m up.
+const ROPE_HALF := 0.012
+const ROPE_SOFT := 0.09
+const ROPE_PIECE := 0.3
+const ROPE_STRENGTH := 0.4
+const ROPE_FADE := 3.0
 ## Floor tops a still thing can be baked into (ground()).
 const GROUND_GROUP := &"contact_ground"
 ## On a ground: its bounds in its own space (x, z), the rectangles of them
@@ -285,6 +296,16 @@ static func post(parent: Node3D, at: Vector3, radius: float, height: float) -> v
 
 static func unpost(parent: Node3D, at: Vector3) -> void:
 	if (parent.get_meta(POST_META, {}) as Dictionary).erase(at): touch()
+
+## Gives a rope (a long thin link that casts nothing) its soft shadow on the
+## floor below, along `points` (`node`'s space); it follows the node as it
+## moves. None over the water, and none on Low (no sun shadows there).
+static func rope(node: Node3D, points: PackedVector3Array) -> void:
+	var runs: Array = node.get_meta(ROPE_META, [])
+	runs.append(points)
+	node.set_meta(ROPE_META, runs)
+	node.add_to_group(ROPE_GROUP)
+	touch()
 
 ## `seen` as the shadow takes it: a ball's without its turn.
 static func _upright(root: Node3D, seen: Transform3D) -> Transform3D:
@@ -902,6 +923,10 @@ static func overlay_mesh(rect: Rect2, tiles: Array[Rect2]) -> ArrayMesh:
 ## Microseconds the last bake of this world took, all floors (for the probe).
 var bake_usec := 0
 var _draw: MultiMeshInstance3D
+## Per rope node [node, its transform as last drawn], and the ropes' shadow
+## pieces drawn (last in the live MultiMesh): [transform, custom data, strength].
+var _ropes: Array = []
+var _rope_placed: Array = []
 var _quality := GraphicsPolicy.DEFAULT_QUALITY
 var _members := -1
 var _grounds_seen := -1
@@ -1036,7 +1061,7 @@ func _process(delta: float) -> void:
 ## every playing part `step` seconds on.
 func refresh(step: float = 0.0) -> void:
 	if _draw == null or not is_inside_tree(): return
-	var members := get_tree().get_node_count_in_group(GROUP)
+	var members := get_tree().get_node_count_in_group(GROUP) + get_tree().get_node_count_in_group(ROPE_GROUP)
 	var grounds := get_tree().get_node_count_in_group(GROUND_GROUP)
 	if _dirty or members != _members or grounds != _grounds_seen or _touches != _touched:
 		_gather(members, grounds)
@@ -1044,6 +1069,7 @@ func refresh(step: float = 0.0) -> void:
 		if _plays != _played: _replay()
 		_follow()
 	if not _movers.is_empty(): _follow_parts(step)
+	_follow_ropes()
 	if not _to_bake.is_empty(): _bake_some()
 
 func _on_member_shown() -> void:
@@ -1132,6 +1158,83 @@ func _gather(members: int, grounds_count: int) -> void:
 		_queue(ground, "still", entry[0], entry[1], entry[2])
 		_queue_moving(ground)
 	_place_live(live)
+	_ropes.clear()
+	for found: Node in get_tree().get_nodes_in_group(ROPE_GROUP):
+		if not world.is_ancestor_of(found): continue
+		var node := found as Node3D
+		if not node.visibility_changed.is_connected(_on_member_shown): node.visibility_changed.connect(_on_member_shown)
+		if node.is_visible_in_tree(): _ropes.append([node, node.global_transform])
+	_place_ropes()
+
+## Draws the ropes again once one moved (refresh()).
+func _follow_ropes() -> void:
+	var moved := false
+	for entry: Array in _ropes:
+		if not is_instance_valid(entry[0]) or not (entry[0] as Node3D).is_inside_tree():
+			_dirty = true
+			return
+		var now := (entry[0] as Node3D).global_transform
+		if now == entry[1]: continue
+		entry[1] = now
+		moved = true
+	if moved: _place_ropes()
+
+## Lays every rope's shadow: each piece of each run on the highest floor under
+## its middle, slid along the sun as far as it hangs over it.
+func _place_ropes() -> void:
+	var placed: Array = []
+	if GraphicsPolicy.cast_shadows(_quality):
+		var to_layer := global_transform.affine_inverse()
+		for entry: Array in _ropes:
+			var at: Transform3D = entry[1]
+			for run: PackedVector3Array in (entry[0] as Node3D).get_meta(ROPE_META, []):
+				for index in range(run.size() - 1):
+					var from := at * run[index]
+					var to := at * run[index + 1]
+					var pieces := maxi(1, ceili(Vector2(to.x - from.x, to.z - from.z).length() / ROPE_PIECE))
+					for piece in range(pieces):
+						var shade := _rope_piece(from.lerp(to, float(piece) / pieces), from.lerp(to, float(piece + 1) / pieces), to_layer)
+						if not shade.is_empty(): placed.append(shade)
+	var grown := placed.size() != _rope_placed.size()
+	_rope_placed = placed
+	# A new count empties the MultiMesh, so everything in it is drawn again.
+	if grown: _place_parts()
+	else: _write_ropes()
+
+## Writes the ropes' pieces after the live shadows and the playing parts'.
+func _write_ropes() -> void:
+	var many := _draw.multimesh
+	var first := _shown.size() + _movers.size()
+	for index in range(_rope_placed.size()):
+		many.set_instance_transform(first + index, _rope_placed[index][0])
+		many.set_instance_custom_data(first + index, _rope_placed[index][1])
+		many.set_instance_color(first + index, Color(1, 1, 1, _rope_placed[index][2]))
+
+## One rope piece's shadow, [transform, custom data, strength]; [] over no floor.
+func _rope_piece(near: Vector3, far: Vector3, to_layer: Transform3D) -> Array:
+	var middle := (near + far) * 0.5
+	var floor_y := -INF
+	var spot := Vector3.ZERO
+	for ground: Node3D in _grounds:
+		var height := ground.global_position.y
+		if height > middle.y or height <= floor_y: continue
+		var slid := middle + _sun * (middle.y - height)
+		var local := ground.global_transform.affine_inverse() * Vector3(slid.x, height, slid.z)
+		if not holds(ground, Vector2(local.x, local.z)): continue
+		floor_y = height
+		spot = Vector3(slid.x, height, slid.z)
+	if floor_y == -INF: return []
+	var strength := ROPE_STRENGTH * clampf(1.0 - (middle.y - floor_y) / ROPE_FADE, 0.0, 1.0)
+	var from := near + _sun * (near.y - floor_y)
+	var to := far + _sun * (far.y - floor_y)
+	var line := Vector2(to.x - from.x, to.z - from.z)
+	if strength <= 0.0 or line.length() < 0.02: return []
+	# Ends fade into the next piece's, so a run reads as one even line.
+	var half := Vector2(maxf(line.length() * 0.5 - ROPE_SOFT * 0.5, 0.001), ROPE_HALF)
+	var across := line.normalized()
+	var outer := half + Vector2.ONE * ROPE_SOFT
+	var placed := Transform3D(Basis(Vector3(across.x, 0, across.y), Vector3.UP, Vector3(-across.y, 0, across.x)) * Basis.from_scale(Vector3(outer.x, 1.0, outer.y)), to_layer * (spot + Vector3(0, SHADE_TOP, 0)))
+	return [placed, Color(half.x, half.y, ROPE_SOFT, 0.5), strength]
 
 ## Adds every shown post (post()) to the floor under it.
 func _gather_posts(world: Node, grounds: Array[Node3D], on_ground: Dictionary, sun: Vector3) -> void:
@@ -1386,7 +1489,7 @@ func _place_parts() -> void:
 			if is_instance_valid(mover): playing.append([mover, entry.stood])
 	var many := _draw.multimesh
 	many.instance_count = 0
-	many.instance_count = _shown.size() + playing.size()
+	many.instance_count = _shown.size() + playing.size() + _rope_placed.size()
 	for index in range(_shown.size()): _place(index, _shown[index][2])
 	# A playing part's shadow falls along the sun as it rises (none on Low).
 	var sun := to_layer.basis * _sun if GraphicsPolicy.cast_shadows(_quality) else Vector3.ZERO
@@ -1398,6 +1501,7 @@ func _place_parts() -> void:
 		_movers.append({"part": part, "box": part.get_meta(MOVER_META).box, "ground": (to_layer * (entry[1] as Node3D).global_transform).origin.y, "sun": Vector2(sun.x, sun.z),
 			"seen": to_layer * part.global_transform, "strength": was.get(part, 1.0 if part.is_visible_in_tree() else 0.0), "drawn": {}})
 		_place_part(_movers.size() - 1)
+	_write_ropes()
 
 ## Follows every playing part (refresh()): where it stands, and its shadow
 ## easing in or out over PART_FADE as it shows or hides; one that stands still

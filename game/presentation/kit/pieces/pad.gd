@@ -271,6 +271,7 @@ func tie_rope(to: Vector3, parent: Node3D, width: float = ROPE_WIDTH, eye: bool 
 	var bar := Parts.Primitives.bar_between(from, from + Vector3(0, 0, length), width, Parts.Primitives.shared_material(ROPE_COLOR), parent)
 	bar.set_meta("rope_length", length)
 	relay_rope(bar, to)
+	ContactShadows.rope(bar, PackedVector3Array([Vector3(0, 0, -length * 0.5), Vector3(0, 0, length * 0.5)]))
 	if eye: Parts.ball(ROPE_EYE, Parts.BRASS, to, parent)
 	return bar
 

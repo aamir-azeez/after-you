@@ -43,6 +43,7 @@ const Typed = preload("res://services/typed_values.gd")
 ## real links and pipes of a stage are baked once into one mesh (a surface per
 ## material) and never change; only a bead changes, and only while a trip runs,
 ## and a following leg, only while its part moves.
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const LinkRoute = preload("res://presentation/kit/link_route.gd")
 const LinkChooser = preload("res://presentation/kit/link_chooser.gd")
 const LinkSockets = preload("res://presentation/kit/link_sockets.gd")
@@ -1950,7 +1951,10 @@ func _bake(look: Dictionary) -> void:
 			"crank": _crank(parts, link)
 			"pipe": _pipe(parts, link)
 	var node := _mesh_node(parts, look, "Links")
-	if node != null: _holder.add_child(node)
+	if node != null:
+		_holder.add_child(node)
+		for link: Dictionary in _links:
+			if str(link.style) == "crank" and (link.get("follows", []) as Array).is_empty(): ContactShadows.rope(node, PackedVector3Array([link.dpts[0], link.dpts[1]]))
 
 ## `parts` (one _Mesh per SURFACES name) as one mesh node, a surface per material; null when empty.
 static func _mesh_node(parts: Dictionary, look: Dictionary, called: String) -> MeshInstance3D:
@@ -2030,6 +2034,7 @@ func _follow_build(look: Dictionary) -> void:
 			leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_holder.add_child(leg)
 			follow["leg"] = leg
+			if rope: ContactShadows.rope(leg, PackedVector3Array([Vector3.ZERO, Vector3.UP]))
 			_place_leg(follow)
 			_followers.append(follow)
 

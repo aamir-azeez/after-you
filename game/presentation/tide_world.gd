@@ -1166,6 +1166,7 @@ func _build_ramps() -> void:
 			brace.name = "RampBrace"
 		var rope := Primitives.mesh_node(Primitives.cached_box(Vector3(0.03, 0.03, 1.0)), Primitives.shared_material(ROPE.darkened(0.05)), hinge.position, terrain)
 		rope.name = "RampRope"
+		ContactShadows.rope(rope, PackedVector3Array([Vector3(0, 0, -0.5), Vector3(0, 0, 0.5)]))
 		rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var lip := length - RAIL_INSET - 0.05
 		var cleat := box(Vector3(0.10, 0.07, 0.12), PILE, Vector3(lip, 0.07, drum_z), hinge)
