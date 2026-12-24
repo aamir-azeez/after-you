@@ -46,7 +46,9 @@ func _level() -> void:
 	level.islands.append(FAR.duplicate(true))
 	Space._definitions[key] = level
 	# A room names its level by the list, which has no space level until they are released.
-	if key not in Index._keys: Index._keys = (Index._keys + [key]) as Array[String]
+	var listed := Index.keys()
+	if key not in listed: listed.append(key)
+	Index._keys = listed
 	turns = Space.route(key)[str(level.stages[0].id)].turns
 	_check(Registry.definition(key).islands.has(FAR), "The level has a floor its stages do not")
 
