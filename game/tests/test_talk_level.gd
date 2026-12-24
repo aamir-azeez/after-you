@@ -151,6 +151,9 @@ func _played(evidence: Dictionary) -> void:
 	talk.line_due.connect(func(line: Dictionary) -> void: said.append(str(line.id)))
 	var free := func() -> bool: return talk.view == null
 	await _run_until(screen, func() -> bool: return talk.view.panel._more.visible)
+	# The panel is up (no frame runs in here), so the arrow can be seen: unseen it would stand still either way.
+	talk.view.panel._process(1.0)
+	_check(talk.view.panel._more.is_visible_in_tree(), "The arrow is on screen")
 	talk.view.panel._more._process(0.1)
 	_same(talk.view.panel._more._time, 0.0, "Reduce motion: the arrow stands still")
 	talk.view.panel._more.reduced = false
