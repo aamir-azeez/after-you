@@ -13,6 +13,8 @@ extends SceneTree
 ##   the lobby is exactly as before;
 ## - Match found anywhere in the menus (notification_flow.gd match_notice): the shared pop-up on Home, once
 ##   per match across Later, Your rooms and a restart, a second match once, nothing over a level;
+## - nothing moves while a queue waits (owner, 2026-12-20): through no queue, no estimate, every estimate, a hold and
+##   leaving, the main panels and buttons of the Play with a friend row and the Duels card keep their rects at 1280x720 and 960x540;
 ## - Play with a friend: the Public / Host a room switch, the queue row (Levels and a confirmed Leave),
 ##   nothing new while the capability is off; the Match found card.
 const QueueClient = preload("res://services/queue_client.gd")
@@ -174,6 +176,7 @@ func _run() -> void:
 	await _duels_screen()
 	await _chip_dots()
 	await _hub()
+	await _stable_layout()
 	await _match_card()
 	await _check_cross_words()
 	await _match_popup()
@@ -190,7 +193,7 @@ func _entries() -> void:
 	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "bogus", "levels": ["a"]}).is_empty(), "An unknown state is no entry")
 	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "matched", "levels": ["a"]}).is_empty(), "A matched entry needs its match")
 	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "waiting", "levels": ["a"]}).wait_s == -1, "No wait sent reads as unknown")
-	_check(QueueKit.wait_text(180) == "about 3 min" and QueueKit.wait_text(30) == PlayerCopy.QUEUE_WAIT_SHORT and QueueKit.wait_text(-1) == PlayerCopy.QUEUE_WAIT_NONE, "The shortest wait reads in minutes")
+	_check(QueueKit.wait_text(180) == "3 min" and QueueKit.wait_text(30) == PlayerCopy.QUEUE_WAIT_SHORT and QueueKit.wait_text(-1) == PlayerCopy.QUEUE_WAIT_NONE, "The shortest wait reads in minutes")
 	_check(QueueKit.leave_refusal("queue_matching") == PlayerCopy.QUEUE_MATCHING and QueueKit.leave_refusal("") == PlayerCopy.QUEUE_FAILED, "Leave during a match being made says so")
 	_check(QueueKit.join_refusal("queue_full", 5) == PlayerCopy.QUEUE_SERVICE_FULL and QueueKit.join_refusal("duels_busy", 5) == PlayerCopy.QUEUE_SERVICE_FULL, "A full queue service says so")
 
@@ -479,7 +482,7 @@ func _duels_screen() -> void:
 			continue
 		_check(card != null, "Queue on: the card is in Your duels")
 		var words := _text_of(card)
-		_check(words.contains(PlayerCopy.QUEUE_WAITING) and words.contains("4 levels") and words.contains("Shortest wait") and words.contains("about 3 min"), "The card says Waiting for a match, 4 levels and the shortest wait: " + words)
+		_check(words.contains(PlayerCopy.QUEUE_WAITING) and words.contains("4 levels") and words.contains("Shortest wait") and words.contains("3 min"), "The card says Waiting for a match, 4 levels and the shortest wait: " + words)
 		var other := screen.root.find_child("Queue_q2", true, false)
 		_check(other != null and _text_of(other).contains("1 level") and _text_of(other).contains(PlayerCopy.QUEUE_WAIT_NONE), "A queue with no wait known says so")
 		var chip := screen.root.find_child("QueueCountLabel", true, false) as Label
@@ -520,9 +523,16 @@ func _hub() -> void:
 	chapters.append({"key": str(keys[4]), "title": "Level 4", "stage_count": 2, "unlock_reason": "", "locked": true, "lock_reason": "full_journey"})
 	var asked: Array = []
 	var toasts: Array = []
+	var journeys: Array = []
 	for on: bool in [false, true]:
 		var inbox := Inbox.new()
 		inbox.rooms = _hub_rooms(2)
+		# The widest cards a room can have: a Hard room, and an open-turns room on the friend's turn with their reaction.
+		var wide_hard := (inbox.rooms[0] as Dictionary).duplicate()
+		wide_hard.merge({"room_id": "rh", "hard": true})
+		var wide_turn := (inbox.rooms[1] as Dictionary).duplicate()
+		wide_turn.merge({"room_id": "rt", "status": "waiting_for_their_turn", "open_turns": {"turn": 3, "cap": 10, "first_slot": "p1"}, "partner_reaction": {"face": "happy", "color": "mint"}})
+		inbox.rooms.append_array([wide_hard, wide_turn])
 		var hub := Hub.new()
 		hub.client = inbox
 		hub.set_chapters(chapters)
@@ -531,6 +541,7 @@ func _hub() -> void:
 		hub.queue_join_requested.connect(func(levels: Array, _control: Control) -> void: asked.append(["join", levels]))
 		hub.queue_levels_requested.connect(func(entry: Dictionary) -> void: asked.append(["levels", entry.entry_id]))
 		hub.queue_locked_tapped.connect(func(reason: String) -> void: toasts.append(reason))
+		hub.queue_full_journey_tapped.connect(func(chapter_key: String) -> void: journeys.append(chapter_key))
 		hub.queue_leave_requested.connect(func(entry: Dictionary) -> void: asked.append(["leave", entry.entry_id]))
 		hub.set_queue(on, [_entry("q1", [keys[0], keys[1]], 240)], 5, true)
 		# The Energy meter the Duels header shows, at the title's right on the Public side only.
@@ -558,8 +569,8 @@ func _hub() -> void:
 		var fj_tile: Button = hub.queue_picker().multi.tiles[str(keys[4])]
 		fj_tile.pressed.emit()
 		(hub.queue_picker().multi.tiles[str(keys[3])] as Button).pressed.emit()
-		_check(toasts == [PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY, "Finish the level before."] and hub.queue_picker().picked_keys().size() == 3 and asked.is_empty(),
-			"A locked level tap says why (Full Journey, or its own reason) and queues nothing: %s" % [toasts])
+		_check(journeys == [str(keys[4])] and toasts == ["Finish the level before."] and hub.queue_picker().picked_keys().size() == 3 and asked.is_empty(),
+			"A locked Full Journey tap opens the Full Journey screen, another lock toasts its own reason, and nothing queues: %s %s" % [journeys, toasts])
 		go.button_down.emit()
 		_check(asked.size() == 1 and asked[0][0] == "join" and asked[0][1].size() == 3, "Queue asks to join with the picked levels")
 		(hub.find_child("Switch_Host", true, false) as Button).pressed.emit()
@@ -573,10 +584,10 @@ func _hub() -> void:
 			hub.queue_free()
 			continue
 		var row_words := _text_of(row)
-		_check(row_words.contains(PlayerCopy.QUEUE_WAITING) and row_words.contains("2 levels") and row_words.contains("about 4 min") and row_words.contains(PlayerCopy.QUEUE_PUBLIC), "The row says Waiting for a match, 2 levels, the shortest wait and Public: " + row_words)
+		_check(row_words.contains(PlayerCopy.QUEUE_WAITING) and row_words.contains("2 levels") and row_words.contains("4 min") and row_words.contains(PlayerCopy.QUEUE_PUBLIC), "The row says Waiting for a match, 2 levels, the shortest wait and Public: " + row_words)
 		_check(row.get_index() == 0 and (row.get_parent() as Node).get_child(1).name != "Queue_q1", "The queue row is first")
 		var levels := row.find_child("QueueLevelsButton", true, false) as Button
-		_check(levels != null and levels.text == "Levels" and levels.custom_minimum_size == Vector2(132, 50), "The main button reads Levels in the room row's size")
+		_check(levels != null and levels.icon != null and levels.text.is_empty() and levels.accessibility_name == "Levels" and levels.custom_minimum_size == Vector2(50, 50), "The Levels button is a small square pencil, named Levels")
 		var trash := row.find_child("QueueLeave", true, false) as Button
 		_check(trash != null and trash.custom_minimum_size == Vector2(50, 50) and trash.icon != null, "The trash button keeps the row's shape")
 		levels.pressed.emit()
@@ -616,6 +627,121 @@ func _check_cross_words() -> void:
 		if not case[1]: _check(yes.text.is_empty() and yes.size.x < CheckCross.words_width(yes) and yes.size.y == CheckCross.SIZE, "Narrow buttons keep only the icon (%s)" % yes.size)
 		holder.queue_free()
 	await _frames(1)
+
+## Rects (global) of the named nodes under `node`; a missing one is an empty rect, so a missing piece fails the compare.
+func _rects(node: Node, names: Array) -> Dictionary:
+	var found := {}
+	for name: String in names:
+		var control := node.find_child(name, true, false) as Control
+		found[name] = control.get_global_rect() if control != null and control.is_visible_in_tree() else Rect2()
+	return found
+
+## Compares `now` with `first`, naming the state and piece that moved.
+func _same_rects(first: Dictionary, now: Dictionary, state: String) -> void:
+	for name: String in first:
+		var same: bool = (first[name] as Rect2).is_equal_approx(now[name])
+		_check(same and (first[name] as Rect2).size != Vector2.ZERO, "Nothing moves (%s): %s was %s, is %s" % [state, name, first[name], now[name]])
+
+## The right panel (title, Public or Host, every level, Queue, the invitation code) needs no scrolling.
+func _right_fits(hub: Node, state: String) -> void:
+	var scroll: ScrollContainer = hub._right_scroll
+	var need: float = hub._right_column.get_combined_minimum_size().y
+	_check(need <= scroll.size.y + 0.5 and not scroll.get_v_scroll_bar().visible, "The right panel does not scroll (%s): it needs %s of %s" % [state, need, scroll.size.y])
+
+## Nothing on the queue screens moves or resizes between joining, waiting, the estimate arriving or changing,
+## a hold, and leaving: the longest and shortest wait words, one and many levels, at two screen sizes.
+func _stable_layout() -> void:
+	var keys: Array = Registry.keys()
+	# Every current level, as the pick shows them: the last three locked (grey), the rest open.
+	var chapters: Array[Dictionary] = []
+	for index in range(keys.size()):
+		chapters.append({"key": str(keys[index]), "title": str(Registry.descriptor(str(keys[index])).title), "stage_count": 2, "unlock_reason": "Finish the level before." if index >= keys.size() - 3 else ""})
+	# Wait seconds: none, short, one minute, an ordinary and the widest minute counts, an hour; then a hold.
+	var states: Array = [["no estimate", -1, "waiting", 1], ["short", 30, "waiting", 1], ["one minute", 60, "waiting", 2], ["4 min", 240, "waiting", 2], ["59 min", 3540, "waiting", 12],
+		["58 min", 3480, "waiting", 3], ["over an hour", 9000, "waiting", 1], ["hold", 60, "paused", 2], ["many levels", 120, "waiting", 20], ["no estimate again", -1, "waiting", 1]]
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(960, 540)]:
+		root.size = size
+		await _frames(2)
+		# Play with a friend, Public side.
+		var inbox := Inbox.new()
+		inbox.rooms = _hub_rooms(2)
+		# The widest cards a room can have: a Hard room, and an open-turns room on the friend's turn with their reaction.
+		var wide_hard := (inbox.rooms[0] as Dictionary).duplicate()
+		wide_hard.merge({"room_id": "rh", "hard": true})
+		var wide_turn := (inbox.rooms[1] as Dictionary).duplicate()
+		wide_turn.merge({"room_id": "rt", "status": "waiting_for_their_turn", "open_turns": {"turn": 3, "cap": 10, "first_slot": "p1"}, "partner_reaction": {"face": "happy", "color": "mint"}})
+		inbox.rooms.append_array([wide_hard, wide_turn])
+		var hub := Hub.new()
+		hub.client = inbox
+		hub.set_chapters(chapters)
+		hub.display_name = func(_member: String) -> String: return "Sam"
+		root.add_child(hub)
+		hub.set_queue(true, [], 5, true)
+		await _frames(3)
+		var picker_names := ["QueueSwitch", "Switch_Public", "Switch_Host", "QueueGo"]
+		var picker_first := _rects(hub, picker_names)
+		_right_fits(hub, "no queue at %s" % [size])
+		var row_names := ["Queue_q1", "QueueTitle", "PublicTag", "QueueLevels", "QueueWait", "QueueLevelsButton", "QueueLeave"]
+		var row_first := {}
+		for state: Array in states:
+			var levels: Array = []
+			for index in range(int(state[3])): levels.append(keys[index % 3])
+			hub.set_queue(true, [_entry("q1", levels, int(state[1]), str(state[2]))], 5, true)
+			await _frames(3)
+			var now := _rects(hub, row_names)
+			if row_first.is_empty(): row_first = now
+			# The row's own pieces keep their rects; the picker above never shifts either.
+			var held: Dictionary = {}
+			for name: String in ["QueueTitle", "PublicTag", "QueueLevelsButton", "QueueLeave"]: held[name] = row_first[name]
+			_same_rects(held, _rects(hub, held.keys()), "row at %s, %s" % [size, state[0]])
+			# The tags hug their words; the wait chip keeps its line and height, its width follows the words.
+			var wait_chip := hub.find_child("QueueWait", true, false) as Control
+			_check(wait_chip != null and is_equal_approx((row_first["QueueWait"] as Rect2).position.y, (now["QueueWait"] as Rect2).position.y) and is_equal_approx((row_first["QueueWait"] as Rect2).size.y, (now["QueueWait"] as Rect2).size.y) and is_equal_approx((now["QueueWait"] as Rect2).size.x, wait_chip.get_combined_minimum_size().x),
+				"The wait chip hugs its text without moving at %s, %s" % [size, state[0]])
+			# The panel on the right (the pick) stays as wide and where it was with no queue at all.
+			_same_rects(picker_first, _rects(hub, picker_names), "the pick beside the row at %s, %s" % [size, state[0]])
+			var tag_ys := [(now["PublicTag"] as Rect2).position.y, (now["QueueLevels"] as Rect2).position.y, (now["QueueWait"] as Rect2).position.y]
+			var tag_hs := [(now["PublicTag"] as Rect2).size.y, (now["QueueLevels"] as Rect2).size.y, (now["QueueWait"] as Rect2).size.y]
+			_check(is_equal_approx(tag_ys[0], tag_ys[1]) and tag_ys[2] > tag_ys[1] and is_equal_approx(tag_hs[0], tag_hs[1]) and is_equal_approx(tag_hs[1], tag_hs[2]),
+				"The tags share one height, Public and levels one line at %s, %s" % [size, state[0]])
+			_check((row_first["Queue_q1"] as Rect2).size == (now["Queue_q1"] as Rect2).size and (row_first["QueueLevels"] as Rect2).size.x > 0.0,
+				"The row keeps its size at %s, %s" % [size, state[0]])
+			_right_fits(hub, "%s at %s" % [state[0], size])
+			_check(is_equal_approx(hub._rooms_column.size.x, Hub.QUEUE_LEFT_MIN), "Wide room cards never widen the rooms column at %s, %s: %s" % [size, state[0], hub._rooms_column.size.x])
+			var card := hub.find_child("Queue_q1", true, false) as Control
+			_check(card != null and card.get_combined_minimum_size().x <= Hub.QUEUE_LEFT_MIN, "A queue row at its longest words fits the reserved width at %s, %s: %s" % [size, state[0], card.get_combined_minimum_size().x if card != null else -1.0])
+			var right_edge: float = (now["QueueLeave"] as Rect2).end.x
+			_check(right_edge <= (now["Queue_q1"] as Rect2).end.x + 0.5 and (now["QueueWait"] as Rect2).end.x <= (now["QueueLevelsButton"] as Rect2).position.x, "The chips end before the Levels button at %s, %s" % [size, state[0]])
+		hub.set_queue(true, [], 5, true)
+		await _frames(3)
+		_same_rects(picker_first, _rects(hub, picker_names), "the pick after leaving, %s" % [size])
+		_right_fits(hub, "after leaving at %s" % [size])
+		hub.queue_free()
+		# Duels lobby card.
+		var screen := DuelsScreen.new()
+		screen.me = ME
+		screen.name_of = func(id: Variant) -> String: return "Maya" if id == MAYA else ""
+		screen.queue_on = true
+		root.add_child(screen)
+		screen.show_lobby(_lobby())
+		var card_names := ["Queue_q1", "QueueTitle", "Lanes", "QueueWaitSlot", "QueueLeave"]
+		var card_first := {}
+		for state: Array in states:
+			var levels: Array = []
+			for index in range(int(state[3])): levels.append(keys[index % 3])
+			screen.show_queue([_entry("q1", levels, int(state[1]), str(state[2]))], 5)
+			await _frames(3)
+			var now := _rects(screen.root, card_names)
+			if card_first.is_empty(): card_first = now
+			_same_rects(card_first, now, "duel card at %s, %s" % [size, state[0]])
+			var wait := screen.root.find_child("QueueWait", true, false) as Label
+			var slot := screen.root.find_child("QueueWaitSlot", true, false) as Control
+			_check(state[2] == "paused" or (wait != null and wait.get_global_rect().end.x <= slot.get_global_rect().end.x + 0.5), "The wait stays inside its slot at %s, %s" % [size, state[0]])
+		screen.queue_free()
+		await _frames(1)
+	root.size = Vector2i(1280, 720)
+	# The words that change are short and calm: the longest line a row's chip shows.
+	_check(QueueKit.wait_text(-1) == "···" and PlayerCopy.QUEUE_WAIT_LINE % QueueKit.wait_text(-1) == "Wait: ···", "No estimate reads as three quiet dots")
 
 func _match_card() -> void:
 	var holder := Control.new()

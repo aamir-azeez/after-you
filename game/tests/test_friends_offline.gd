@@ -35,13 +35,18 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	state.force(false)
-	var greyed := _buttons_named(["Join","Accept","Host a room","Return to room",RoomActions.SHARE,RoomActions.STOP_SHARING])
+	# Incoming requests live under the Requests tab, which stays open offline.
+	await _open_tab(Screen.TAB_REQUESTS)
+	for description: String in ["Accept","Decline"]:
+		var icon := _icon(description)
+		check(icon != null and icon.disabled and OfflineHold.held(icon),"Offline Requests greys %s" % description)
+	await _open_tab(Screen.TAB_FRIENDS)
+	var greyed := _buttons_named(["Join","Host a room","Return to room",RoomActions.SHARE,RoomActions.STOP_SHARING])
 	for name: String in greyed:
 		var button: Button = greyed[name]
 		check(button.disabled and OfflineHold.held(button) and button.is_visible_in_tree(),"Offline Friends greys %s and keeps it on the page" % name)
-	for description: String in ["Decline","Remove friend"]:
-		var icon := _icon(description)
-		check(icon != null and icon.disabled and OfflineHold.held(icon),"Offline Friends greys %s" % description)
+	var removal := _icon("Remove friend")
+	check(removal != null and removal.disabled and OfflineHold.held(removal),"Offline Friends greys Remove friend")
 	for description: String in ["Back"]:
 		var icon := _icon(description)
 		check(icon != null and not icon.disabled,"Offline Friends keeps %s" % description)
@@ -78,10 +83,14 @@ func _run() -> void:
 	hold._on_input(tap)
 	check(said.has(PlayerCopy.OFFLINE_NEEDS_CONNECTION),"A tap on a greyed action says why in Friends' pop-up")
 	state.note_reached()
-	for name: String in ["Join","Accept","Host a room","Return to room",RoomActions.SHARE,RoomActions.STOP_SHARING,"Add friend"]:
+	for name: String in ["Join","Host a room","Return to room",RoomActions.SHARE,RoomActions.STOP_SHARING,"Add friend"]:
 		var button := find_button(screen,name)
 		check(button != null and not button.disabled,"Online again %s comes back by itself" % name)
-	check(not _icon("Decline").disabled and not _icon("Refresh").disabled,"And the icon actions come back, Refresh too")
+	check(not _icon("Refresh").disabled,"And the icon actions come back, Refresh too")
+	await _open_tab(Screen.TAB_REQUESTS)
+	check(not _icon("Accept").disabled and not _icon("Decline").disabled,"Online again Accept and Decline come back")
+	await _open_tab(Screen.TAB_FRIENDS)
+	field = screen.find_child("FriendCode",true,false)
 	field.text = ""
 	field.text_changed.emit("")
 	check(find_button(screen,"Add friend").disabled,"Online an empty code still keeps Add friend off")
@@ -98,6 +107,10 @@ func _buttons_named(names: Array) -> Dictionary:
 		check(button != null,"Friends shows %s" % name)
 		if button != null: found[name] = button
 	return found
+
+func _open_tab(tab: String) -> void:
+	(screen.find_child("FriendsTab_" + tab,true,false) as Button).pressed.emit()
+	await process_frame
 
 func _icon(description: String) -> Button:
 	for button: Button in screen.find_children("*","Button",true,false):

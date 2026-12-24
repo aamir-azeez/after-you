@@ -29,6 +29,7 @@ extends RefCounted
 ## the next credit clears it.
 ##
 ## Kept per server and player (a scope) in one file written whole with AtomicFile.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Bundles = preload("res://services/pollen_bundles.gd")
@@ -73,7 +74,7 @@ var _scopes: Dictionary = {}
 var _sending := false
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/bundle_claims.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/bundle_claims.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

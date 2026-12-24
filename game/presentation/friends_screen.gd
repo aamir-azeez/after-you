@@ -1,4 +1,5 @@
 extends CanvasLayer
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
@@ -29,9 +30,13 @@ const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
-const CREAM := Color("eceddb")
+const TAB_FRIENDS := "friends"
+const TAB_REQUESTS := "requests"
+## The tabs never move: both are this tall (at least 45 px at 1280x720) and share the card's width.
+const TAB_HEIGHT := 56
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc6be")
-const INK := Color("123936")
+const PAGE := UiTokens.PAGE
 ## Delay before an invite-link confirmation accepts a press.
 const INVITE_CONFIRM_ARM_SEC := 0.4
 ## How long the icon-only Copy shows a tick after copying.
@@ -43,7 +48,7 @@ const SPLIT_RATIO := 1.35
 ## Gap between the code columns once they stack.
 const UTILITY_GAP_STACKED := 24
 ## Panel and field fills, shared with the clipped-code fades that blend into them.
-const CARD_FILL := Color("123936")
+const CARD_FILL := UiTokens.PAGE
 const FIELD_FILL := Color("14312f")
 ## Muted code text, and its slightly brighter hover/press.
 const CODE_INK := MUTED
@@ -97,7 +102,7 @@ var _busy := false
 ## same way says it once.
 var _poll_error := ""
 var _remove: Dictionary = {}
-var _code := ""
+var _code := ShareCodes.FRIEND + "-"
 var _presence_signature := ""
 ## What the page was last drawn from; a refresh that changes none of it keeps
 ## the drawn page (a poll used to rebuild every row every minute).
@@ -164,6 +169,8 @@ class CodeButton extends Button:
 
 ## The friends whose accepted request this screen showed: news no more once it closes.
 var _accepted_shown: Array = []
+## The tab the left card shows: TAB_FRIENDS or TAB_REQUESTS (opening Requests marks its requests seen).
+var _tab := TAB_FRIENDS
 
 func _ready() -> void:
 	tree_exiting.connect(func() -> void:
@@ -182,15 +189,10 @@ func _ready() -> void:
 	_heading_font.base_font = preload("res://assets/fonts/fredoka.ttf")
 	_heading_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):600.0}
 	_root.theme.default_font_size = 20
-	_root.theme.set_color("font_color","Label",Color("eceddb"))
+	_root.theme.set_color("font_color","Label",UiTokens.CREAM)
 	ThemeRules.install_buttons(_root.theme)
 	add_child(_root)
-	var background := ColorRect.new()
-	background.color = Color("123936")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(background)
-	# Under a camera cutout too, like every full-screen dim (SafeArea.bleed).
-	SafeArea.bleed(background)
+	SafeArea.backdrop(_root)
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_margin)
@@ -296,7 +298,10 @@ func _update_countdowns() -> void:
 	# The list refresh keeps Join and Notify live: a tap on them is kept and
 	# runs when the refresh lands, like every other row action.
 	var acting: bool = (_busy or client.busy) and not _refreshing
-	_countdown.text = "Refreshing…" if _busy and client.busy else "Auto-refresh in %ds" % auto_wait
+	# A number of seconds shows only inside the last minute; a longer wait shows nothing.
+	if _busy and client.busy: _countdown.text = "Refreshing…"
+	elif auto_wait < 60: _countdown.text = "Auto-refresh in %ds" % auto_wait
+	else: _countdown.text = ""
 	var join_wait := ceili(float(client.join_wait_ms())/1000.0)
 	for button: Button in _join_buttons:
 		if not is_instance_valid(button): continue
@@ -331,7 +336,7 @@ func _button(value: String, action: Callable, enabled: bool = true, parent: Node
 	button.add_theme_constant_override("icon_max_width",28)
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	for state: String in ["normal","hover","pressed","hover_pressed","focus"]:
-		button.add_theme_color_override("icon_"+state+"_color",INK)
+		button.add_theme_color_override("icon_"+state+"_color",PAGE)
 	button.add_theme_color_override("icon_disabled_color",Color("9aaaa3"))
 	(parent if parent != null else _content).add_child(button)
 	return button
@@ -460,7 +465,8 @@ func _render() -> void:
 	var friends := _card(main,_friends_inset())
 	friends.get_parent().size_flags_stretch_ratio = SPLIT_RATIO
 	friends.get_parent().custom_minimum_size.y = 270 if _compact else 386
-	_label("YOUR FRIENDS",18,friends).add_theme_color_override("font_color",MUTED)
+	var incoming := _incoming(page)
+	_tab_row(incoming,friends)
 	var friend_scroll := ScrollContainer.new()
 	friend_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	friend_scroll.custom_minimum_size.y = 180 if _compact else 300
@@ -473,15 +479,25 @@ func _render() -> void:
 	friend_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	friend_list.add_theme_constant_override("separation",12)
 	friend_scroll.add_child(friend_list)
-	# Put available rooms before requests and the lower code utility panel.
-	for joinable: bool in [true,false]:
-		for peer: Dictionary in page.get("friends",[]):
-			if peer.join_available != joinable: continue
-			_friend_row(peer,friend_list)
-	if page.is_empty():
-		_label("Refreshing…",22,friend_list).add_theme_color_override("font_color",MUTED)
-	elif page.get("friends",[]).is_empty():
-		ThemeRules.empty_state(friend_list,"friends",PlayerCopy.EMPTY_FRIENDS_TITLE,PlayerCopy.EMPTY_FRIENDS_TEXT)
+	if _tab == TAB_REQUESTS:
+		# Incoming requests only; sent ones stay under Friends.
+		for peer: Dictionary in incoming: _friend_row(peer,friend_list)
+		if page.is_empty():
+			_label("Refreshing…",22,friend_list).add_theme_color_override("font_color",MUTED)
+		elif incoming.is_empty():
+			ThemeRules.empty_state(friend_list,"open_a",PlayerCopy.EMPTY_REQUESTS_TITLE,PlayerCopy.EMPTY_REQUESTS_TEXT)
+	else:
+		# Put available rooms before requests and the lower code utility panel.
+		var listed := 0
+		for joinable: bool in [true,false]:
+			for peer: Dictionary in page.get("friends",[]):
+				if peer.join_available != joinable or peer.status == "incoming": continue
+				_friend_row(peer,friend_list)
+				listed += 1
+		if page.is_empty():
+			_label("Refreshing…",22,friend_list).add_theme_color_override("font_color",MUTED)
+		elif listed == 0:
+			ThemeRules.empty_state(friend_list,"friends",PlayerCopy.EMPTY_FRIENDS_TITLE,PlayerCopy.EMPTY_FRIENDS_TEXT)
 	_room_panel(page,main)
 	var utility := _card(_content,_utility_inset())
 	utility.get_parent().name = "FriendCodeUtilities"
@@ -587,7 +603,13 @@ func _render() -> void:
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.add_theme_font_size_override("font_size",18 if _compact else 20)
 	_field_style(field)
-	field.text_changed.connect(func(value: String): _code = value)
+	if not restore_input: field.caret_column = field.text.length()
+	field.text_changed.connect(func(value: String):
+		var tidy := ShareCodes.tidy_input(value)
+		if tidy != value:
+			field.text = tidy
+			field.caret_column = tidy.length()
+		_code = tidy)
 	field.text_submitted.connect(func(_value: String): _act("add"))
 	KeyboardLift.attach(field,code_label.text)
 	add_row.add_child(field)
@@ -595,8 +617,8 @@ func _render() -> void:
 		field.grab_focus()
 		field.caret_column = caret
 		if selection_to > selection_from: field.select(selection_from,selection_to)
-	var add := _online(_button("Add friend",func(): _act("add"),not _busy and not _code.strip_edges().is_empty(),add_row))
-	field.text_changed.connect(func(value: String): OfflineHold.set_enabled(add,not _busy and not value.strip_edges().is_empty()))
+	var add := _online(_button("Add friend",func(): _act("add"),not _busy and _has_code(_code),add_row))
+	field.text_changed.connect(func(value: String): OfflineHold.set_enabled(add,not _busy and _has_code(value)))
 	add.icon = ADD_ICON
 	_secondary(add)
 	_pad_labeled_icon(add)
@@ -608,6 +630,11 @@ func _render() -> void:
 	if not _social_events.is_empty() and not _event_ack_pending:
 		_event_ack_pending = true
 		_ack_visible_events.call_deferred()
+
+## Whether the code box holds more than its starting prefix.
+static func _has_code(value: String) -> bool:
+	var tidy := ShareCodes.tidy_input(value)
+	return not tidy.is_empty() and tidy.to_lower() != ShareCodes.FRIEND + "-"
 
 func _friends_inset() -> int:
 	return 16 if _compact else 18
@@ -721,6 +748,54 @@ func _room_panel(page: Dictionary, parent: Node) -> void:
 	if page.get("shared_room") != null:
 		var unshare := _online(_button(RoomActions.STOP_SHARING,func(): _act("unshare"),not _busy,room))
 		_secondary(unshare)
+
+## The requests waiting for an answer, oldest first as the page lists them.
+func _incoming(page: Dictionary) -> Array[Dictionary]:
+	var waiting: Array[Dictionary] = []
+	for peer: Dictionary in page.get("friends",[]):
+		if peer.status == "incoming": waiting.append(peer)
+	return waiting
+
+## The two tabs at the top of the left card, "Friends | Requests". They never move or change size: a request
+## arriving only puts a gold count on Requests (the one new cue), cleared by opening the tab.
+func _tab_row(incoming: Array[Dictionary], parent: Node) -> void:
+	var ids: Array = incoming.map(func(peer: Dictionary) -> String: return str(peer.request_id))
+	var marks := UnreadMarks.shared()
+	# Asking first seeds a source nobody has read yet; opening the tab then marks what it shows.
+	var unseen: Array = marks.unseen(UnreadSources.FRIEND_REQUESTS,ids,true)
+	if _tab == TAB_REQUESTS and not unseen.is_empty():
+		marks.mark_seen(UnreadSources.FRIEND_REQUESTS,ids)
+		unseen = []
+	var row := HBoxContainer.new()
+	row.name = "FriendsTabs"
+	row.add_theme_constant_override("separation",6)
+	parent.add_child(row)
+	for tab: String in [TAB_FRIENDS,TAB_REQUESTS]:
+		var button := Button.new()
+		button.name = "FriendsTab_" + tab
+		button.text = "Friends" if tab == TAB_FRIENDS else "Requests"
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size = Vector2(0,TAB_HEIGHT)
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size",18 if _compact else 20)
+		button.toggle_mode = false
+		_tab_style(button,tab == _tab)
+		button.pressed.connect(func() -> void:
+			if _tab == tab: return
+			_tab = tab
+			_render())
+		row.add_child(button)
+		if tab != TAB_REQUESTS: continue
+		# Seen requests still count, quietly, in the label; unseen ones are the gold badge.
+		if not incoming.is_empty() and unseen.is_empty(): button.text = "Requests · %d" % incoming.size()
+		UnreadDot.show_on(button,not unseen.is_empty(),unseen.size())
+
+## A tab of the segmented row, as the Wardrobe's All items | Owned: cream when picked, plain otherwise.
+func _tab_style(button: Button, picked: bool) -> void:
+	for state: String in ["normal","hover","pressed","hover_pressed","focus","disabled"]:
+		var fill := CREAM if picked else (Color.TRANSPARENT if state in ["normal","focus","disabled"] else Color("2b5550"))
+		button.add_theme_stylebox_override(state,ThemeRules.rounded(fill,14,Color.TRANSPARENT if picked else Color("466e63")))
+		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state,PAGE if picked else CREAM)
 
 func _friend_row(peer: Dictionary, parent: Node) -> void:
 	# A username shows on every row, a request too, so the player always knows who it is.
@@ -860,8 +935,6 @@ func _friend_row(peer: Dictionary, parent: Node) -> void:
 		var accept := _online(CheckCross.check("Accept","Accept friend request",func(): _act("accept",peer),"Accept"))
 		accept.disabled = _busy
 		actions.add_child(accept)
-		# A request waiting for your answer: the dot sits on the button that answers it.
-		UnreadDot.show_on(accept, true)
 		# Decline asks first, so Block sits beside it on the same card.
 		var decline := _online(CheckCross.cross("Decline","Decline friend request",func(): _remove = peer.duplicate(true); _render(),"Decline"))
 		decline.disabled = _busy
@@ -992,7 +1065,7 @@ func _edit_nickname(peer: Dictionary, opener: Control = null) -> void:
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.caret_blink = true
 	for state: String in ["normal","focus","read_only"]:
-		var style := ThemeRules.rounded(Color("123533"),12,Color("eceddb") if state == "focus" else Color("4f776d"))
+		var style := ThemeRules.rounded(Color("123533"),12,UiTokens.CREAM if state == "focus" else Color("4f776d"))
 		if state == "focus": style.set_border_width_all(2)
 		field.add_theme_stylebox_override(state,ThemeRules.padded(style,16.0,10.0))
 	field.add_theme_color_override("font_color",CREAM)
@@ -1015,7 +1088,7 @@ func _edit_nickname(peer: Dictionary, opener: Control = null) -> void:
 
 func _save_nickname(server: String, owner: String, friend: String, text: String) -> void:
 	if not is_instance_valid(_modal) or not _current(): return
-	if not _nicknames.set_nickname(server,owner,friend,text): _say(str(PlayerCopy.DISPLAY_NAME_ERRORS.display_name_refused) if FriendNicknames.refused(text) else "Nickname could not be saved")
+	if not _nicknames.set_nickname(server,owner,friend,text): _say("Nickname could not be saved")
 	_close_modal(false)
 	_render()
 
@@ -1271,7 +1344,7 @@ func _act(action: String, peer: Dictionary = {}) -> void:
 	var blocked_line := ""
 	match action:
 		"add":
-			if await client.add_friend(_code): _code = ""
+			if await client.add_friend(_code): _code = ShareCodes.FRIEND + "-"
 		"accept": await client.accept_friend(peer)
 		"remove":
 			if await client.remove_friend(peer): _forget_peer(peer)

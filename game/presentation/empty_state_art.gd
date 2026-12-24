@@ -6,7 +6,10 @@ extends RefCounted
 ## A scene is data: rows of [kind, position, options] in a 200 x 120 box
 ## centred on the origin, scaled to fit the picture slot it is drawn into.
 ## Everything is drawn in canvas coordinates, so strokes keep one width.
+## The pen (ci) is a CanvasItem, or, for the spirits and the heart, an
+## ink_mesh.gd pen that keeps them as one mesh.
 
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const PEACH := Look.PEACH
 const MINT := Look.MINT
@@ -14,7 +17,7 @@ const MINT := Look.MINT
 const INK := Color("24433f")
 const HEART := Color("f09a94")
 const GOLD := Color("f4d77b")
-const LINE := Color("eceddb")
+const LINE := UiTokens.CREAM
 const PAPER := Color("f6f1e1")
 const PHOTO := Color("2f5f56")
 const GRASS := Color("bfe3a6")
@@ -100,7 +103,7 @@ static var _circle := PackedVector2Array()
 ## Draws a scene into a slot rect, keeping the scene's aspect. State, read by
 ## the rows that react: "eyes" (the squishing spirits' expression) and
 ## "squish" (0 at rest to 1).
-static func scene(ci: CanvasItem, scene_id: String, slot: Rect2, state: Dictionary = {}) -> void:
+static func scene(ci: Variant, scene_id: String, slot: Rect2, state: Dictionary = {}) -> void:
 	var look: Dictionary = SCENE_LOOKS.get(scene_id, {})
 	var box: Vector2 = look.get("box", BOX)
 	var s := minf(slot.size.x / box.x, slot.size.y / box.y)
@@ -161,7 +164,7 @@ static func _place(pos: Vector2, options: Dictionary) -> Transform2D:
 ## origin (face). Options: color, alpha, eyes (dot, wide, happy, soft, or any
 ## spirit_look expression), look (where the eyes glance), tilt, lean, sit, and
 ## edge (an ink outline this many canvas pixels outside the whole spirit).
-static func spirit(ci: CanvasItem, at: Transform2D, options: Dictionary, face := false) -> void:
+static func spirit(ci: Variant, at: Transform2D, options: Dictionary, face := false) -> void:
 	var color: Color = SPIRITS[options.get("color", "peach")]
 	var alpha: float = options.get("alpha", 1.0)
 	var tilt: float = options.get("tilt", 0.0)
@@ -281,7 +284,7 @@ static func flag(ci: CanvasItem, at: Transform2D, pos: Vector2) -> void:
 	fill(ci, at, PackedVector2Array([pos + Vector2(1, -56), pos + Vector2(26, -48), pos + Vector2(1, -40)]), GOLD)
 
 ## A heart; edge as spirit()'s.
-static func heart(ci: CanvasItem, at: Transform2D, pos: Vector2, size: float, edge := 0.0) -> void:
+static func heart(ci: Variant, at: Transform2D, pos: Vector2, size: float, edge := 0.0) -> void:
 	var parts: Array[PackedVector2Array] = []
 	for side: float in [-1.0, 1.0]: parts.append(ellipse(pos + Vector2(side * 0.5, -0.3) * size, Vector2(0.56, 0.56) * size))
 	parts.append(PackedVector2Array([pos + Vector2(-1.04, -0.1) * size, pos + Vector2(1.04, -0.1) * size, pos + Vector2(0, 1.0) * size]))
@@ -452,7 +455,7 @@ static func round_rect(rect: Rect2, radius: float) -> PackedVector2Array:
 	return points
 
 ## A filled shape with a one-pixel antialiased edge.
-static func fill(ci: CanvasItem, at: Transform2D, points: PackedVector2Array, color: Color) -> void:
+static func fill(ci: Variant, at: Transform2D, points: PackedVector2Array, color: Color) -> void:
 	var placed := at * points
 	ci.draw_colored_polygon(placed, color)
 	placed.append(placed[0])
@@ -460,7 +463,7 @@ static func fill(ci: CanvasItem, at: Transform2D, points: PackedVector2Array, co
 
 ## A shape grown `edge` canvas pixels, round at the corners: drawn under the
 ## shape's own fill, it leaves a thin edge.
-static func edged(ci: CanvasItem, at: Transform2D, points: PackedVector2Array, edge: float, color: Color) -> void:
+static func edged(ci: Variant, at: Transform2D, points: PackedVector2Array, edge: float, color: Color) -> void:
 	for grown: PackedVector2Array in Geometry2D.offset_polygon(at * points, edge, Geometry2D.JOIN_ROUND):
 		fill(ci, Transform2D.IDENTITY, grown, color)
 

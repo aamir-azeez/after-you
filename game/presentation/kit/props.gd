@@ -10,6 +10,8 @@ extends RefCounted
 ## "rot" (degrees about Y), and kind-specific fields. Line kinds (fence, hedge,
 ## row) take "from" and "to" instead of "at".
 
+const Parts = preload("res://presentation/kit/pieces/parts.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
@@ -41,7 +43,7 @@ const ROOF_DARK := Color("8f4b38")
 const POT := Color("b97b5a")
 const PICKET := Color("efe4c8")
 const WINDOW_WARM := Color("ffe0a0")
-const ROPE := Color("d1b98c")
+const ROPE := Parts.ROPE_PALE
 const SOIL := Color("6b5240")
 ## The little lighthouse's red bands and cap.
 const STRIPE := Color("c4574a")
@@ -1059,7 +1061,7 @@ static func _falls_material() -> ShaderMaterial:
 	if _falls_look != null: return _falls_look
 	_falls_look = ShaderMaterial.new()
 	_falls_look.shader = FALLS_WATER
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/props.gd"), "release_falls"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/props.gd"), "release_falls"))
 	return _falls_look
 
 ## The same water for a narrow stream (kit/gorge.gd's trickles): sides that stay
@@ -1070,7 +1072,7 @@ static func _stream_material() -> ShaderMaterial:
 	_stream_look.shader = FALLS_WATER
 	_stream_look.set_shader_parameter("edge_reach", 0.14)
 	_stream_look.set_shader_parameter("edge_wave", 0.25)
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/props.gd"), "release_falls"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/props.gd"), "release_falls"))
 	return _stream_look
 
 ## Lets go of the falls' look (SessionRelease, at shutdown).
@@ -1090,7 +1092,7 @@ const MILL_WHEEL_SPIN := -0.45
 ## scenery; the wheel is one node, "Spin", whose meta "spin" is its turn rate:
 ## the world turns it (presentation/water_world.gd).
 const MILL_MODEL := "res://assets/models/mill_wheel.glb"
-const MILL_COLORS := {"timber": TIMBER, "timber_light": TIMBER_LIGHT, "timber_dark": TIMBER_DARK, "iron": Color("4f5458"), "stone": STONE_DARK}
+const MILL_COLORS := {"timber": TIMBER, "timber_light": TIMBER_LIGHT, "timber_dark": TIMBER_DARK, "iron": Parts.IRON, "stone": STONE_DARK}
 
 static func _mill_wheel(root: Node3D, s: float) -> void:
 	var frame := Models.still(MILL_MODEL, "mill_frame", MILL_COLORS, root)

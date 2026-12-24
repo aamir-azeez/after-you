@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## Room hub presentation. Requests are emitted to the app; this screen never
 ## creates a room, polls a server, or marks activity seen during an open tap.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
@@ -9,6 +11,8 @@ const InboxClient = preload("res://services/room_inbox_client.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const WorldPicker = preload("res://presentation/world_picker.gd")
+## The room visibility buttons, their words to the server's ids.
+const VISIBILITY := {"Friends": "friends", "Invitation only": "invitation_only"}
 const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
@@ -18,6 +22,9 @@ const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RoomCardMenu = preload("res://presentation/room_card_menu.gd")
 const REMOVE_ICON = preload("res://assets/ui/social/trash.svg")
+## The queue row's button that opens its levels again.
+const QUEUE_WAIT_ICON = preload("res://assets/ui/social/clock.svg")
+const QUEUE_LEVELS_ICON = preload("res://assets/ui/social/pencil-simple.svg")
 const MENU_ICON = preload("res://assets/ui/room/dots.svg")
 const HIDE_ICON = preload("res://assets/ui/room/eye-off.svg")
 const LEAVE_ICON = preload("res://assets/ui/room/door-exit.svg")
@@ -28,6 +35,8 @@ const PHONE_ICON = preload("res://assets/ui/room/phone.svg")
 const FOLD_CLOSED_ICON = preload("res://assets/ui/social/chevron-right.svg")
 const FOLD_OPEN_ICON = preload("res://assets/ui/social/chevron-down.svg")
 const Typed = preload("res://services/typed_values.gd")
+const ChatBubble = preload("res://presentation/chat_bubble.gd")
+const ChatLines = preload("res://core/physical/chat_lines.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const TurnLine = preload("res://presentation/kit/turn_line.gd")
 const HardMode = preload("res://services/hard_mode.gd")
@@ -38,7 +47,7 @@ const QueuePick = preload("res://presentation/queue_pick.gd")
 const WARM := Color("f4d77b")
 ## Rooms still in play; closing one ends it for both members.
 const ACTIVE_STATUSES := ["waiting_for_friend","your_turn","waiting_for_their_turn"]
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc6be")
 const PANEL := Color("173f39")
 ## A room card's Open, Continue or Watch replay button width.
@@ -46,6 +55,14 @@ const ROOM_ACTION_WIDTH := 96.0
 ## The two columns' shares: the rooms list is the narrow one, so the levels panel has room.
 const LEFT_RATIO := 1.0
 const RIGHT_RATIO := 1.4
+## With the match queue on, the rooms column is this wide whether or not a queue is waiting (it no longer
+## shares the width), so the levels panel beside it is as wide as it can be and never moves when a queue is
+## joined, changes or is left.
+## test_queue.gd checks a queue row at its longest words is no wider than this.
+const QUEUE_LEFT_MIN := 470.0
+## A queue row's picture, and its title's size.
+const QUEUE_THUMB := Vector2(112,76)
+const QUEUE_TITLE_SIZE := 24
 const SURFACE := Color("1b4941")
 signal closed
 ## Taps pass the control they came from, so the app's busy-tap gate can label it.
@@ -80,11 +97,15 @@ signal queue_join_requested(levels: Array, control: Control)
 signal queue_levels_requested(entry: Dictionary)
 ## A locked level tapped on the Public side's pick: why it is locked (room_hub_flow.gd toasts it).
 signal queue_locked_tapped(reason: String)
+## A Full Journey level tapped on the pick without the Full Journey: the flow opens the same Full Journey screen as hosting one.
+signal queue_full_journey_tapped(chapter_key: String)
 signal queue_leave_requested(entry: Dictionary)
 
 var client: RefCounted
 var chapters: Array[Dictionary] = []
 var display_name: Callable
+## Callable() -> bool: whether Show quick chat is on (the friend's line shows on a row only then).
+var quick_chat: Callable
 ## (display_name is called with the member and its room: a public duel's room names its partner by the duel.)
 ## (room_id) -> "friend", "ghost" or "": a duel's room shows a small Duel tag beside its title.
 var duel_kind: Callable
@@ -195,12 +216,7 @@ func _ready() -> void:
 	_root.theme.set_color("font_color","Label",CREAM)
 	ThemeRules.install_buttons(_root.theme)
 	add_child(_root)
-	var background := ColorRect.new()
-	background.color = Color("123936")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(background)
-	# Under a camera cutout too, like every full-screen dim (SafeArea.bleed).
-	SafeArea.bleed(background)
+	SafeArea.backdrop(_root)
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_margin)
@@ -290,6 +306,7 @@ func _ready() -> void:
 	_build_host_panel(heading_font)
 	SafeArea.watch(self,_layout_safe_area)
 	_layout_safe_area()
+	_fit_rooms_column()
 	_render()
 
 func _build_host_panel(heading_font: FontVariation) -> void:
@@ -369,7 +386,7 @@ func _build_host_panel(heading_font: FontVariation) -> void:
 	var visibility_row := HBoxContainer.new()
 	visibility_row.add_theme_constant_override("separation",8)
 	box.add_child(visibility_row)
-	for option: String in ["Friends","Invitation only"]:
+	for option: String in VISIBILITY:
 		var button := Button.new()
 		button.text = option
 		button.custom_minimum_size = Vector2(0,50)
@@ -475,6 +492,7 @@ func set_queue(on: bool, entries: Array, limit: int, energy: bool = false) -> vo
 	queue_energy = energy
 	if not is_instance_valid(_switch_row): return
 	_switch_row.visible = on
+	_fit_rooms_column()
 	if not changed: return
 	_apply_side()
 	_render()
@@ -534,7 +552,10 @@ func _fill_public() -> void:
 	var items := QueuePick.entries(offered,open,func(key: String) -> String: return str(chapters[_chapter_index(key)].get("title",key)))
 	var setup := QueuePick.config(items,QueuePick.start_picked(offered,open,_queue_changing.get("levels",[])),func(keys: Array) -> void: queue_join_requested.emit(keys,_queue_picker.multi.queue_button),func() -> void: pass)
 	setup.title = PlayerCopy.QUEUE_PICK_FRIEND_TITLE
-	setup.locked_tap = func(key: String) -> void: queue_locked_tapped.emit(_queue_lock_reason(key))
+	setup.locked_tap = func(key: String) -> void:
+		var reason := _queue_lock_reason(key)
+		if reason == PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY: queue_full_journey_tapped.emit(key)
+		else: queue_locked_tapped.emit(reason)
 	setup.inline = true
 	setup.android_back = false
 	setup.energy_cost = queue_energy
@@ -608,6 +629,16 @@ func _fit_hero() -> void:
 		target = minf(target,_right_scroll.size.y - others)
 	_hero.custom_minimum_size.y = clampf(target,110.0,220.0)
 
+## With the queue on the rooms column is QUEUE_LEFT_MIN wide and the levels panel takes the rest (a narrow
+## window shares the width as before, never below that); stacked on a phone it is full width as always.
+func _fit_rooms_column() -> void:
+	if not is_instance_valid(_rooms_column): return
+	var fixed := queue_on and not _stacked
+	_rooms_column.custom_minimum_size.x = QUEUE_LEFT_MIN if fixed else 0.0
+	_rooms_column.size_flags_horizontal = Control.SIZE_FILL if fixed and not _compact else Control.SIZE_EXPAND_FILL
+	# A room card wider than the column scrolls sideways inside it; it never widens the column and moves the levels panel.
+	_rooms_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if fixed else ScrollContainer.SCROLL_MODE_DISABLED
+
 func _layout_safe_area() -> void:
 	if not is_instance_valid(_margin): return
 	var rect := get_viewport().get_visible_rect()
@@ -618,6 +649,7 @@ func _layout_safe_area() -> void:
 	_stacked = stacked
 	_body.vertical = stacked
 	_body.add_theme_constant_override("separation",12 if compact else 22)
+	_fit_rooms_column()
 	var side := SafeArea.centred(safe.size.x,1480,18)
 	# The hub keeps a phone's height on a tall screen; the chapter picker
 	# shares this margin and keeps the full height for more rows.
@@ -755,7 +787,7 @@ func _style_tabs() -> void:
 func _style_visibility() -> void:
 	for option: Variant in _visibility_buttons:
 		var button: Button = _visibility_buttons[option]
-		var selected := _visibility == ("invitation_only" if option == "Invitation only" else "friends")
+		var selected: bool = _visibility == VISIBILITY[option]
 		_clear_button_style(button)
 		if selected: ThemeRules.selected_tab(button)
 		else: ThemeRules.secondary(button)
@@ -1024,9 +1056,14 @@ func _queue_rows() -> bool:
 
 ## The square trash button of a room row and a queue row: the secondary look with its icon kept large.
 func _trash_button(tooltip: String) -> Button:
-	var remove := Button.new()
+	var remove := _square_button(REMOVE_ICON,tooltip)
 	remove.name = "RemoveRoom"
-	remove.icon = REMOVE_ICON
+	return remove
+
+## A 50px square secondary button with only an icon (the name is its tooltip and screen-reader name).
+func _square_button(icon: Texture2D, tooltip: String) -> Button:
+	var remove := Button.new()
+	remove.icon = icon
 	remove.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	remove.expand_icon = true
 	remove.add_theme_constant_override("icon_max_width",22)
@@ -1060,41 +1097,50 @@ func _add_queue_row(entry: Dictionary) -> PanelContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	card.add_child(row)
-	row.add_child(QueueKit.collage(entry.levels,Vector2(154,96),0))
+	var collage := QueueKit.collage(entry.levels,QUEUE_THUMB,10)
+	collage.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(collage)
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	details.add_theme_constant_override("separation",4)
+	details.add_theme_constant_override("separation",5)
+	details.clip_contents = true
 	row.add_child(details)
-	var title_row := HBoxContainer.new()
-	title_row.add_theme_constant_override("separation",10)
-	details.add_child(title_row)
+	# The title keeps the room of its own words; the Public tag and the chips sit under it, stacked, so the
+	# row stays narrow and the levels panel beside it keeps its width.
 	var heading := Label.new()
 	heading.name = "QueueTitle"
 	heading.text = PlayerCopy.QUEUE_WAITING
 	if _heading_font != null: heading.add_theme_font_override("font",_heading_font)
-	heading.add_theme_font_size_override("font_size",24)
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_row.add_child(heading)
-	title_row.add_child(_tag(PlayerCopy.QUEUE_PUBLIC,"PublicTag"))
-	var chips := HBoxContainer.new()
-	chips.add_theme_constant_override("separation",8)
-	details.add_child(chips)
-	chips.add_child(_chip(QueueKit.levels_text(entry.levels.size()),true,"QueueLevels"))
-	chips.add_child(_chip(QueueKit.status_text(entry),false,"QueueWait"))
-	var levels := Button.new()
+	heading.add_theme_font_size_override("font_size",QUEUE_TITLE_SIZE)
+	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	heading.custom_minimum_size.x = ceilf(heading.get_theme_font("font").get_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,QUEUE_TITLE_SIZE).x) + 2.0
+	details.add_child(heading)
+	# Quiet tags of one height: Public and the level count on one line, the wait (clock, minutes) on its own
+	# line under them (all three do not fit the row's width). Each hugs its own words, and the wait changing
+	# moves nothing.
+	var tags := HBoxContainer.new()
+	tags.add_theme_constant_override("separation",6)
+	details.add_child(tags)
+	tags.add_child(_tag(PlayerCopy.QUEUE_PUBLIC,"PublicTag"))
+	tags.add_child(_tag(QueueKit.levels_text(entry.levels.size()),"QueueLevels"))
+	var wait_tag := _tag(QueueKit.status_short(entry),"QueueWait",null if entry.state == "paused" else QUEUE_WAIT_ICON)
+	wait_tag.accessibility_name = QueueKit.status_text(entry)
+	wait_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	details.add_child(wait_tag)
+	# Two small squares in a stack: change the levels (the pencil), leave (the trash).
+	var buttons := VBoxContainer.new()
+	buttons.add_theme_constant_override("separation",6)
+	buttons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(buttons)
+	var levels := _square_button(QUEUE_LEVELS_ICON,PlayerCopy.QUEUE_LEVELS_BUTTON)
 	levels.name = "QueueLevelsButton"
-	levels.text = PlayerCopy.QUEUE_LEVELS_BUTTON
-	levels.custom_minimum_size = Vector2(132,50)
-	levels.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	levels.mouse_filter = Control.MOUSE_FILTER_PASS
-	_secondary(levels)
 	levels.pressed.connect(func(): queue_levels_requested.emit(entry))
-	row.add_child(levels)
+	buttons.add_child(levels)
 	var leave := _trash_button(PlayerCopy.QUEUE_LEAVE)
 	leave.name = "QueueLeave"
 	leave.pressed.connect(func(): _ask_queue_leave(entry,leave))
-	row.add_child(leave)
+	buttons.add_child(leave)
 	return card
 
 ## Leave this queue? The same confirm card as closing a room.
@@ -1108,18 +1154,6 @@ func _ask_queue_leave(entry: Dictionary, opener: Control) -> void:
 	confirm.grab_focus()
 
 ## A small rounded chip: mint (`lit`) or glass.
-func _chip(text: String, lit: bool, node_name: String) -> PanelContainer:
-	var chip := PanelContainer.new()
-	chip.name = node_name
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_stylebox_override("panel",ThemeRules.padded(ThemeRules.rounded(Color("a6d9c4") if lit else Color("204d47"),9,Color.TRANSPARENT if lit else Color("54766a")),10.0,3.0))
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size",18)
-	label.add_theme_color_override("font_color",Color("193d39") if lit else CREAM)
-	chip.add_child(label)
-	return chip
-
 ## The small Duel tag on a duel's room card.
 func _duel_tag() -> PanelContainer:
 	return _tag(PlayerCopy.DUEL_TAG,"DuelTag")
@@ -1157,7 +1191,7 @@ func _hard_tag() -> PanelContainer:
 	return tag
 
 ## A small outlined tag after a room card's title (Duel, Public).
-func _tag(text: String, node_name: String) -> PanelContainer:
+func _tag(text: String, node_name: String, icon: Texture2D = null) -> PanelContainer:
 	var tag := PanelContainer.new()
 	tag.name = node_name
 	var style := ThemeRules.rounded(Color("204d47"), 9, Color("54766a"))
@@ -1168,8 +1202,24 @@ func _tag(text: String, node_name: String) -> PanelContainer:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", Color("eceddb"))
-	tag.add_child(label)
+	label.add_theme_color_override("font_color", UiTokens.CREAM)
+	if icon == null:
+		tag.add_child(label)
+		return tag
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation",4)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var glyph := TextureRect.new()
+	glyph.texture = icon
+	glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	glyph.custom_minimum_size = Vector2(17,17)
+	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	glyph.modulate = UiTokens.CREAM
+	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(glyph)
+	line.add_child(label)
+	tag.add_child(line)
 	return tag
 
 ## The trash button's action on a card that is not finished: "close" for a
@@ -1408,7 +1458,10 @@ func _status_line(room: Dictionary, status: String) -> Control:
 		named.show_line(turn, _friend(room))
 		chip = named
 	var reaction: Variant = room.get("partner_reaction")
-	if not reaction is Dictionary and turn.is_empty(): return chip
+	# Their quick chat line, only while it is your turn: once you open the room the status says it all.
+	var said: Variant = room.get("partner_line")
+	var spoken: Array = ChatLines.parse_code(said.get("line")) if said is Dictionary and status == "your_turn" and (not quick_chat.is_valid() or bool(quick_chat.call())) else []
+	if not reaction is Dictionary and turn.is_empty() and spoken.is_empty(): return chip
 	var line := HBoxContainer.new()
 	line.name = "StatusLine"
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1416,6 +1469,12 @@ func _status_line(room: Dictionary, status: String) -> Control:
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(chip)
 	if reaction is Dictionary: EndReactions.attach(line, {"friend": {"face": str(reaction.get("face","")), "color": str(reaction.get("color","mint")), "name": _friend(room)}, "compact": true})
+	if not spoken.is_empty():
+		var bubble := ChatBubble.make(ChatLines.text_of(spoken), str(said.get("color", "mint")), ChatBubble.TAIL_LEFT, 18)
+		bubble.name = "FriendLine"
+		bubble.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(bubble)
+		ChatBubble.fit_in(line, bubble)
 	return line
 
 func _status_chip(status: String) -> PanelContainer:
@@ -1438,7 +1497,7 @@ func _part_line(room: Dictionary) -> String:
 	for chapter: Dictionary in chapters:
 		if str(chapter.get("key","")) == str(room.get("chapter_key","")): total = int(chapter.get("stage_count",0))
 	# A joined room's chapter may be one this build does not list for hosting.
-	if total <= 0 and str(room.get("chapter_key","")) in ChapterRegistry.offered_keys(): total = int(ChapterArt.entry(str(room.get("chapter_key",""))).stage_count)
+	if total <= 0 and str(room.get("chapter_key","")) in ChapterRegistry.keys(): total = int(ChapterArt.entry(str(room.get("chapter_key",""))).stage_count)
 	var part: int = Typed.as_int(room.get("part"))
 	if part <= 0 and room.has("stage_index"): part = Typed.as_int(room.get("stage_index")) + 1
 	if total <= 0: total = Typed.as_int(room.get("stage_count"))
@@ -1449,7 +1508,7 @@ func _part_line(room: Dictionary) -> String:
 func _catalog_thumbnail(chapter_key: String) -> Variant:
 	# Loaded by resource path to keep this view usable while the catalog asset
 	# package is integrated; catalog owns the chapter-to-thumbnail mapping.
-	var script: Script = load("res://services/chapter_thumbnail_catalog.gd")
+	var script: Script = LazyScripts.fetch("res://services/chapter_thumbnail_catalog.gd")
 	if script == null: return null
 	return script.path(chapter_key)
 
@@ -1487,7 +1546,7 @@ func _request_host() -> void:
 	if _chapter_index(_selected_key) >= 0: host_requested.emit(_selected_key,_visibility,_host)
 
 func _set_visibility(value: String) -> void:
-	_visibility = "invitation_only" if value == "Invitation only" else "friends"
+	_visibility = VISIBILITY.get(value, "friends")
 	_style_visibility()
 	visibility_picked.emit(_visibility)
 

@@ -31,7 +31,10 @@ extends Node
 ## and refresh(). It calls release() when another screen replaces the hub, and
 ## drop() when Friends takes over or the identity changes.
 ## RelayLobbyFlow calls select_chapter() when a chapter's rooms are checked.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const QuickChat = preload("res://services/quick_chat.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
@@ -50,7 +53,7 @@ const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const PartnerFriends = preload("res://services/partner_friends.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const Typed = preload("res://services/typed_values.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 ## Main's mode while the hub (or its no-service card) is up.
 const MODE_ROOMS := "rooms"
 const RefreshClock = preload("res://services/refresh_schedule.gd")
@@ -151,7 +154,7 @@ func show_rooms() -> void:
 		frame.add_child(host._label(PlayerCopy.MAIN_3A4A78824AC3,34,CREAM,true))
 		frame.add_child(host._paragraph(PlayerCopy.MAIN_C372E9DBD93A))
 		frame.add_child(host._list_button("Practice on your own",func(): journey_requested.emit()))
-		frame.add_child(host._back_button("Back",func(): home_requested.emit(),false))
+		frame.add_child(host._back_button("Back",func(): home_requested.emit(),false,host.BACK_LOOK))
 		return
 	if is_instance_valid(screen): return
 	var view: int = host.store_view_generation
@@ -202,12 +205,14 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	host.mode=MODE_ROOMS
 	host.ui.visible=false
 	inbox = rooms_client()
-	screen = load(ROOM_HUB_SCREEN_PATH).new()
+	screen = LazyScripts.fetch(ROOM_HUB_SCREEN_PATH).new()
 	screen.client = inbox
 	screen.restore_choice(selected_chapter,host_visibility)
 	screen.set_chapters(together_chapters())
 	screen.completion_marks = host._chapter_marks()
 	screen.display_name = _member_name
+	# Show quick chat (services/quick_chat.gd): off hides the friend's line on a room row.
+	screen.quick_chat = Callable(QuickChat, "enabled").bind(host.saves.data.settings)
 	# A duel's room carries a small Duel tag (presentation/duels/duels_flow.gd room_kind).
 	screen.duel_kind = host.duels_flow.room_kind if "duels_flow" in host and host.duels_flow != null else Callable()
 	screen.partner_friend = _partner_friend
@@ -230,6 +235,9 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.room_show_requested.connect(_show_room)
 	screen.queue_join_requested.connect(_queue_join)
 	screen.queue_locked_tapped.connect(func(reason: String) -> void: host._toast(reason))
+	screen.queue_full_journey_tapped.connect(func(chapter_key: String) -> void:
+		_leave()
+		hosting_locked_requested.emit(chapter_key))
 	screen.queue_levels_requested.connect(func(entry: Dictionary) -> void: if is_open(): screen.change_queue(entry))
 	screen.queue_leave_requested.connect(_queue_leave)
 	screen.set_held_request.callv(_held_room_request())

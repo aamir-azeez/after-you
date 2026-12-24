@@ -1,0 +1,335 @@
+{
+	"bridges": [
+		{
+			"from_surface": "shore",
+			"height_cm": 0,
+			"id": "lower-causeway",
+			"rect_cm": [
+				-240,
+				64,
+				128,
+				160
+			],
+			"to_surface": "lower-ledge"
+		},
+		{
+			"from_surface": "lower-ledge",
+			"height_cm": 0,
+			"id": "red-passage",
+			"rect_cm": [
+				336,
+				64,
+				736,
+				160
+			],
+			"to_surface": "garden"
+		}
+	],
+	"drops": [
+		{
+			"destination_surface": "lower-ledge",
+			"height_cm": 0,
+			"id": "loft-hole",
+			"rect_cm": [
+				216,
+				-16,
+				264,
+				32
+			],
+			"requires_lever": "loft-lever",
+			"surface_id": "loft"
+		}
+	],
+	"id": "high-and-low",
+	"islands": [
+		{
+			"height_cm": 0,
+			"id": "shore",
+			"rect_cm": [
+				-640,
+				-240,
+				-240,
+				240
+			]
+		},
+		{
+			"height_cm": 160,
+			"id": "loft",
+			"rect_cm": [
+				-80,
+				-240,
+				320,
+				48
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "lower-ledge",
+			"rect_cm": [
+				128,
+				-96,
+				336,
+				192
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "garden",
+			"rect_cm": [
+				736,
+				-176,
+				1088,
+				176
+			]
+		}
+	],
+	"let_go_ticks": 18,
+	"premium": false,
+	"props": [],
+	"schema_version": 6,
+	"simulation_version": 18,
+	"stages": [
+		{
+			"ball_pads": [],
+			"first_player_slot": "p0",
+			"gates": [
+				{
+					"ball_pad_id": "",
+					"lever_id": "shore-lever",
+					"pad_id": "lower-switch",
+					"route_id": "blue-stair"
+				},
+				{
+					"ball_pad_id": "",
+					"lever_id": "stair-top-lever",
+					"pad_id": "",
+					"route_id": "blue-stair"
+				}
+			],
+			"goal": {
+				"id": "loft-bell",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					160,
+					-128
+				],
+				"radius_cm": 60,
+				"surface_id": "loft"
+			},
+			"goal_policy": {
+				"kind": "ring"
+			},
+			"hint_a": "Help your partner reach the loft.",
+			"hint_b": "Reach the bell above.",
+			"id": "upper-path",
+			"kind": "hold_switch",
+			"levers": [
+				{
+					"id": "shore-lever",
+					"position_cm": [
+						-246,
+						56
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "shore"
+				},
+				{
+					"id": "stair-top-lever",
+					"position_cm": [
+						-72,
+						-54
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "loft"
+				}
+			],
+			"pressure_pads": [
+				{
+					"id": "lower-switch",
+					"position_cm": [
+						-292,
+						-52
+					],
+					"radius_cm": 32,
+					"surface_id": "shore"
+				}
+			],
+			"receiver_action_ticks": 1,
+			"receiver_route_cm": [
+				[
+					-288,
+					0
+				],
+				[
+					160,
+					0
+				],
+				[
+					160,
+					-128
+				]
+			],
+			"source_policy": {
+				"kind": "hold_switch",
+				"lever_id": "shore-lever",
+				"minimum_hold_ticks": 15,
+				"pad_id": "lower-switch"
+			},
+			"turn_cap": 10,
+			"version": 1
+		},
+		{
+			"ball_pads": [],
+			"first_player_slot": "p1",
+			"gates": [
+				{
+					"ball_pad_id": "",
+					"lever_id": "",
+					"pad_id": "lower-ledge-switch",
+					"route_id": "lower-causeway"
+				},
+				{
+					"ball_pad_id": "",
+					"lever_id": "",
+					"pad_id": "lower-ledge-switch",
+					"route_id": "red-passage"
+				},
+				{
+					"ball_pad_id": "",
+					"lever_id": "garden-lever",
+					"pad_id": "",
+					"route_id": "red-passage"
+				}
+			],
+			"goal": {
+				"id": "garden-bell",
+				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					912,
+					0
+				],
+				"radius_cm": 60,
+				"surface_id": "garden"
+			},
+			"goal_policy": {
+				"kind": "ring"
+			},
+			"hint_a": "Open a way through the lower islands.",
+			"hint_b": "Reach the garden bell.",
+			"id": "down-and-around",
+			"kind": "hold_switch",
+			"levers": [
+				{
+					"id": "loft-lever",
+					"position_cm": [
+						196,
+						8
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "loft"
+				},
+				{
+					"id": "garden-lever",
+					"position_cm": [
+						742,
+						56
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "garden"
+				}
+			],
+			"pressure_pads": [
+				{
+					"id": "lower-ledge-switch",
+					"position_cm": [
+						232,
+						112
+					],
+					"radius_cm": 32,
+					"surface_id": "lower-ledge"
+				}
+			],
+			"receiver_action_ticks": 1,
+			"receiver_route_cm": [
+				[
+					-448,
+					112
+				],
+				[
+					912,
+					112
+				],
+				[
+					912,
+					0
+				]
+			],
+			"source_policy": {
+				"kind": "hold_switch",
+				"lever_id": "",
+				"minimum_hold_ticks": 15,
+				"pad_id": "lower-ledge-switch"
+			},
+			"turn_cap": 10,
+			"version": 1
+		}
+	],
+	"stairs": [
+		{
+			"axis": "x",
+			"from_height_cm": 0,
+			"from_surface": "shore",
+			"id": "blue-stair",
+			"rect_cm": [
+				-240,
+				-48,
+				-80,
+				48
+			],
+			"to_height_cm": 160,
+			"to_surface": "loft"
+		}
+	],
+	"starts": {
+		"p0": [
+			-528,
+			-128
+		],
+		"p1": [
+			-288,
+			0
+		]
+	},
+	"title": "High and Low",
+	"turn_limits": {
+		"a_ticks": 1800,
+		"b_ticks": 1800
+	},
+	"version": 3
+}

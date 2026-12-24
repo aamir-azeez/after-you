@@ -1,5 +1,5 @@
 import type { InboxRedo } from "./room-inbox";
-import { ApiError, HASH_PATTERN, ID_PATTERN, canonicalJson, digest, fail, isObject, object, ok, type Outcome } from "./protocol";
+import { hasExactKeys, ApiError, HASH_PATTERN, ID_PATTERN, canonicalJson, digest, fail, isObject, object, ok, type Outcome } from "./protocol";
 
 // Advisory state only. Accepted re-recording remains an ordinary archived fork.
 export const REDO_TABLE = { name: "redo_control", schema: "CREATE TABLE redo_control (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)" };
@@ -9,14 +9,13 @@ export type RedoState = { schema_version: 1; source: RedoSource | null; request:
 type Action = "request" | "decline" | "cancel";
 export type RedoMutation = { action: Action; source: RedoSource; request_id: string };
 
-function exact(value: Record<string, unknown>, keys: string[]): boolean { return Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key)); }
 export function validRedoSource(value: unknown): value is RedoSource {
-  return isObject(value) && exact(value, ["room_id", "revision", "branch", "stage_index", "a_hash", "first_player_id", "second_player_id"]) &&
+  return isObject(value) && hasExactKeys(value, ["room_id", "revision", "branch", "stage_index", "a_hash", "first_player_id", "second_player_id"]) &&
     [value.room_id, value.first_player_id, value.second_player_id].every(id => typeof id === "string" && ID_PATTERN.test(id)) && value.first_player_id !== value.second_player_id &&
     typeof value.a_hash === "string" && HASH_PATTERN.test(value.a_hash) && [value.revision, value.branch, value.stage_index].every(n => Number.isSafeInteger(n) && Number(n) >= 0);
 }
 function validRequest(value: unknown): value is RedoRequest {
-  return isObject(value) && exact(value, ["request_id", "source", "status"]) && typeof value.request_id === "string" && HASH_PATTERN.test(value.request_id) &&
+  return isObject(value) && hasExactKeys(value, ["request_id", "source", "status"]) && typeof value.request_id === "string" && HASH_PATTERN.test(value.request_id) &&
     validRedoSource(value.source) && ["pending", "declined", "cancelled", "accepted"].includes(String(value.status));
 }
 export function initializeRedo(storage: DurableObjectStorage): void { storage.sql.exec(REDO_TABLE.schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ")); }
@@ -60,7 +59,7 @@ export function redoState(storage: DurableObjectStorage, source: RedoSource | nu
 }
 export async function parseRedoMutation(value: unknown): Promise<RedoMutation> {
   const input = object(value);
-  if (!exact(input, ["action", "source"]) || !["request", "decline", "cancel"].includes(String(input.action)) || !validRedoSource(input.source)) throw new ApiError(400, "invalid_redo_request");
+  if (!hasExactKeys(input, ["action", "source"]) || !["request", "decline", "cancel"].includes(String(input.action)) || !validRedoSource(input.source)) throw new ApiError(400, "invalid_redo_request");
   return { action: input.action as Action, source: input.source, request_id: await digest(canonicalJson(input.source)) };
 }
 // Called inside the room's transaction, after re-reading its authoritative turn.

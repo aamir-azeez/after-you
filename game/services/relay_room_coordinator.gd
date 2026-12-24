@@ -21,6 +21,8 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const TurnTries = preload("res://services/turn_tries.gd")
 const EndReactionStore = preload("res://services/end_reaction_store.gd")
+const QuickChat = preload("res://services/quick_chat.gd")
+const ChatLines = preload("res://core/physical/chat_lines.gd")
 const RunReactionStore = preload("res://services/run_reaction_store.gd")
 const RunReactionTrack = preload("res://services/run_reaction_track.gd")
 const ReactionCatalog = preload("res://services/reaction_catalog.gd")
@@ -107,6 +109,8 @@ var _room := ""
 ## both members read packed turns, so this phone records its turns packed. A
 ## room never stops being packed; another room starts unknown.
 var _packed_room := false
+## Whether both members read quick chat (the room said `chat_room`, services/rooms_api.gd).
+var _chat_room := false
 var _scope := ""
 var _generation := 0
 var _serial := 0
@@ -226,6 +230,7 @@ func invalidate_identity() -> void:
 	_epoch = -1
 	_room = ""
 	_packed_room = false
+	_chat_room = false
 	_scope = ""
 	read_only = false
 	_remote_hold = false
@@ -249,7 +254,10 @@ func bind_room(room_id: String) -> bool:
 	_owner = identity.player_id
 	_last_refresh_result = {}
 	_epoch = int(identity.epoch)
-	if room_id != _room: _packed_room = false
+	if room_id != _room:
+		_packed_room = false
+		_chat_room = false
+		_chat_probes = 0
 	_room = room_id
 	_scope = "relay-room-v2:" + _owner + ":" + _room
 	_turns = OpenTurnStore.new(_owner, _room, turn_store_root)
@@ -553,6 +561,7 @@ func create_live_simulation(resume_draft: bool = false) -> RefCounted:
 	# Open turns: the turn the room says must finish the stage offers no pass.
 	if room.get("open_turns") is Dictionary and "pass_allowed" in simulation: simulation.pass_allowed = not bool(room.open_turns.get("must_finish", false))
 	if "packed_recordings" in simulation: simulation.packed_recordings = packed_room()
+	if "chat_enabled" in simulation: simulation.chat_enabled = chat_room()
 	_live_simulation = weakref(simulation)
 	_live_context = {"generation": _generation, "owner": _owner, "epoch": _epoch, "room": _room,
 		"origin": room.duplicate(true), "level_ref": simulation.level,
@@ -641,6 +650,7 @@ func refresh() -> bool:
 	if not known.is_empty() and response.get("ok", false) and response.get("data") is Dictionary and response.data.has("unchanged"):
 		if _unchanged_reply(response.data):
 			_note_redo(response)
+			_note_packed(response)
 			return _confirm_unchanged(response)
 		# A small reply that does not match what this phone holds: read the whole room once.
 		response = await _request(HTTPClient.METHOD_GET, _room_path())
@@ -702,6 +712,40 @@ func _note_redo(response: Dictionary) -> void:
 ## (rooms_api.gd takes it out of the room), for the names this phone keeps.
 func _note_packed(response: Dictionary) -> void:
 	if Typed.equal(response.get("packed_recordings"), true) and RoomsApi.packed_supported: _packed_room = true
+	if Typed.equal(response.get("chat_room"), true) and RoomsApi.chat_supported and not _chat_room:
+		_chat_room = true
+		# A queue-made room notes its seats as each phone reads it, so the second seat can land after this turn's simulation was
+		# made: the live turn takes chat from then on (its button and typed bar show without a restart).
+		var live: Variant = _live_simulation.get_ref() if _live_simulation != null else null
+		if live != null and "chat_enabled" in live: live.chat_enabled = true
+
+## A room's first read (the session's probe) says the same as a later poll: what both members read.
+func note_first_read(response: Dictionary) -> void:
+	_note_packed(response)
+
+## A room the match queue made notes each phone's chat seat on that phone's first read, so the first phone to read it can be done
+## reading before the second seat lands, and a phone that sits on the room page or plays its turn does not poll. This asks the
+## room once for its chat word (a small unchanged reply when nothing else moved), at most every CHAT_PROBE_MS and CHAT_PROBES times
+## a room, and says whether the room is a chat room now. It never takes the reply as the room's state.
+const CHAT_PROBE_MS := 4000
+const CHAT_PROBES := 20
+var _chat_probes := 0
+var _chat_probe_at := 0
+func probe_chat_room() -> bool:
+	if _chat_room: return chat_room()
+	if not RoomsApi.chat_supported or _room.is_empty() or _busy != 0 or read_only or _chat_probes >= CHAT_PROBES: return false
+	var now := Time.get_ticks_msec()
+	if now < _chat_probe_at: return false
+	_chat_probe_at = now + CHAT_PROBE_MS
+	_chat_probes += 1
+	var room := _room
+	var response := await _request(HTTPClient.METHOD_GET, _room_path(), {}, _known_room_headers())
+	if room == _room and response.get("ok", false): _note_packed(response)
+	return chat_room()
+
+## Whether this room records quick chat lines: both members' apps read them (core/physical/chat_lines.gd).
+func chat_room() -> bool:
+	return _chat_room and RoomsApi.chat_supported
 
 ## Whether this phone records the room's turns packed (core/v2/recording_codec.gd).
 ## Open turns record packed whatever this says (core/physical/runtime.gd).
@@ -815,6 +859,8 @@ func commit(recording: Dictionary, tries: int = 0, face: String = "", track: Arr
 	if tries > 0: body["tries"] = mini(tries, TurnTries.MAX_TRIES)
 	# A pack face goes only while it can be picked now (services/face_packs.gd).
 	if EndReactionStore.is_face(face) and FacePacks.can_pick(face): body["end_reaction"] = face
+	var line := QuickChat.picked_line(str(recording.get("recording_hash", "")))
+	if chat_room() and not line.is_empty(): body["end_line"] = ChatLines.code_of(line)
 	var reactions := RunReactionTrack.parse(track, int(recording.get("duration_ticks", 0))).filter(func(entry: Dictionary) -> bool: return FacePacks.can_pick(str(entry.id)))
 	if not reactions.is_empty(): body["run_reactions"] = reactions
 	if replacing(): body["replaces"] = str(_memory(_replace.origin).prior.recording_hash)
@@ -1749,6 +1795,9 @@ func _valid_pending(value: Variant) -> bool:
 	if Typed.equal(value.operation, "turns") and body.has("end_reaction"):
 		if not EndReactionStore.is_face(body.end_reaction): return false
 		keys.append("end_reaction")
+	if Typed.equal(value.operation, "turns") and body.has("end_line"):
+		if ChatLines.parse_code(body.end_line).is_empty(): return false
+		keys.append("end_line")
 	if Typed.equal(value.operation, "turns") and body.has("replaces"):
 		if not _pattern(body.replaces, "^[a-f0-9]{64}$") or not body.get("recording") is Dictionary or not Typed.equal(body.recording.get("role"), "a"): return false
 		keys.append("replaces")

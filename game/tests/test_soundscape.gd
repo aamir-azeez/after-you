@@ -1,5 +1,6 @@
 extends SceneTree
 
+const RecordDownloads = preload("res://services/record_downloads.gd")
 const Soundscape = preload("res://services/soundscape.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const Celebration = preload("res://presentation/leaderboard_celebration.gd")
@@ -7,6 +8,7 @@ const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
 const AudioMix = preload("res://services/audio_mix.gd")
 const LocalSave = preload("res://services/local_save.gd")
+const ChapterRegistry = preload("res://services/chapter_registry.gd")
 
 class Probe:
 	extends "res://services/soundscape.gd"
@@ -1354,8 +1356,12 @@ func _check_music_moments() -> void:
 				on_scale = on_scale and absf(note - roundf(note)) < 0.0001 and posmod(roundi(note) - key_pc, 12) in degrees
 	_check(on_scale, "Every tonal cue snaps onto a note of its key's scale for every key")
 	var keys_known := true
-	for place: String in ["home", "first-steps", "relay-isles", "high-and-low", "rolling-home", "a-house-for-two", "conservatory", "the-wishing-well", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide", "the-falls", "fog-marsh"]:
-		keys_known = keys_known and SoundCues.MUSIC_KEYS.has(place) and FileAccess.file_exists("res://assets/audio/music/%s.ogg" % place)
+	var chapters: Array = ChapterRegistry.keys().filter(func(key: String) -> bool: return key not in ChapterRegistry.UNRELEASED)
+	for key: String in ["home"] + chapters:
+		var track := Soundscape.track_of(key.get_slice("@", 0), SoundCues.Index.data(key))
+		var known := SoundCues.MUSIC_KEYS.has(track.get_file().get_basename().trim_suffix(Soundscape.SECOND_TRACK)) and (FileAccess.file_exists(track) or not Soundscape.downloaded_track(track).is_empty())
+		if not known: push_error("No music key or file for %s: %s" % [key, track])
+		keys_known = keys_known and known
 	_check(keys_known, "Every place's track has a key")
 	for chapter: String in ["first-steps@2", "relay-isles@3", "the-falls@1"]:
 		var pitches: Array = []
@@ -1399,8 +1405,8 @@ func _check_records() -> void:
 	var clip := AudioStreamWAV.new()
 	clip.data = PackedByteArray([0, 0, 0, 0])
 	var dir := Soundscape.MUSIC_DIR
-	var rec := Soundscape.RECORDS_DIR + "low_tide.ogg"
-	var other := Soundscape.RECORDS_DIR + "night_porch.ogg"
+	var rec := RecordDownloads.path("low_tide")
+	var other := RecordDownloads.path("night_porch")
 	var have := {dir + "home.ogg": true, dir + "a-walk.ogg": true, rec: true, other: true}
 	probe.music_loader = func(path: String) -> AudioStream: return clip if have.has(path) else null
 	var chosen := [""]
@@ -1413,6 +1419,9 @@ func _check_records() -> void:
 	probe.record_changed.connect(func() -> void: changes[0] += 1)
 	probe.listen_to(world, "home")
 	_check(probe.music_path == dir + "home.ogg" and probe.record_playing().is_empty(), "With no record chosen Home plays home.ogg")
+	chosen[0] = RecordDownloads.path("stargazing")
+	probe.refresh_music()
+	_check(probe.music_path == dir + "home.ogg" and probe.record_playing().is_empty(), "A chosen record that is not on the phone yet leaves Home's track playing")
 	chosen[0] = rec
 	probe.refresh_music()
 	_check(probe.music_path == rec and probe.record_playing() == rec and changes[0] == 1, "A chosen record plays in place of Home's track on Home, and says so")
@@ -1444,7 +1453,7 @@ func _check_records() -> void:
 	probe.configure({"haptics": false})
 	var shown := [0]
 	probe.preview_changed.connect(func() -> void: shown[0] += 1)
-	_check(not probe.play_preview(Soundscape.RECORDS_DIR + "missing.ogg") and probe.preview_path.is_empty(), "A record with no file does not preview")
+	_check(not probe.play_preview(RecordDownloads.dir().path_join("missing.ogg")) and probe.preview_path.is_empty(), "A record with no file does not preview")
 	_check(probe.play_preview(other) and probe.music_path == other and probe.preview_path == other and probe.record_playing() == other and shown[0] == 1, "A preview plays the record over the current music")
 	_check(probe._music_section == 0, "A preview starts at the top")
 	probe.stop_preview()
@@ -1628,7 +1637,7 @@ func _check_two_tracks(probe: Soundscape, have: Dictionary) -> void:
 	var second := dir + "home-2.ogg"
 	_check(Soundscape.partner_of(home) == second and Soundscape.partner_of(second) == home, "The first and second tracks are each other's partner")
 	_check(Soundscape._sections_of(second) == SoundCues.MUSIC_SECTIONS["home"], "The second track shares its place's section times")
-	var missing := SoundCues.MUSIC_SECTIONS.keys().filter(func(place: String) -> bool: return not (ResourceLoader.exists(dir + place + "-2.ogg") and load(dir + place + "-2.ogg") is AudioStreamOggVorbis and not (load(dir + place + "-2.ogg") as AudioStreamOggVorbis).loop))
+	var missing := SoundCues.MUSIC_SECTIONS.keys().filter(func(place: String) -> bool: return Soundscape.downloaded_track(dir + place + "-2.ogg").is_empty() and not (ResourceLoader.exists(dir + place + "-2.ogg") and load(dir + place + "-2.ogg") is AudioStreamOggVorbis and not (load(dir + place + "-2.ogg") as AudioStreamOggVorbis).loop))
 	_check(missing.is_empty(), "Every place with music has a second track, imported with loop off (missing: %s)" % [missing])
 	have[second] = true
 	var starts := []

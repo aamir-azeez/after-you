@@ -9,9 +9,11 @@ extends CanvasLayer
 ##
 ## Rows are {id, title, detail, icon, tone}; tone "danger" draws the row in
 ## soft pink, "muted" in the quiet grey of a row that only informs. Picking a row closes the menu, then emits chosen(id).
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc6be")
 const DANGER_TEXT := Color("f2b8ae")
 const WIDTH := 420.0
@@ -33,7 +35,7 @@ var above := false
 
 static func open(source: Control, entries: Array[Dictionary], use_keyboard: bool = false) -> CanvasLayer:
 	if not is_instance_valid(source) or not source.is_inside_tree() or entries.is_empty(): return null
-	var menu: CanvasLayer = load("res://presentation/room_card_menu.gd").new()
+	var menu: CanvasLayer = LazyScripts.fetch("res://presentation/room_card_menu.gd").new()
 	menu.name = "RoomCardMenu"
 	menu.anchor = source
 	menu.keyboard = use_keyboard

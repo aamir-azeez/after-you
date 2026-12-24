@@ -82,31 +82,30 @@ func _run() -> void:
 	await _click(viewport,_card(app,"high"))
 	_check(_card(app,"low").button_pressed and not _card(app,"high").button_pressed and _checked(app,"low") and not _checked(app,"high") and viewport.msaa_3d==Viewport.MSAA_DISABLED and not _detailed(app),"A failed save restores the old visible card and rendering")
 	app.saves.read_only = false
-	# Custom: six knobs, starting as the card the player was on; any knob keeps the Look on Custom.
+	# Custom: its knobs, starting as the card the player was on; any knob keeps the Look on Custom.
 	await _reveal(_card(app,"custom"))
 	await _click(viewport,_card(app,"custom"))
 	var kept := Save.new(path)
 	kept.load_data()
 	_check(kept.data.settings.graphics_quality == "custom" and kept.data.settings.frame_rate == "30" and Policy.custom_knobs(kept.data.settings) == Policy.KNOBS.low,"Custom keeps what the player saw (Battery's look, 30 fps)")
 	_check(_summary(app) == "Custom · 30 fps" and _checked(app,"custom"),"The rail and the check follow Custom")
-	for id: String in ["look_full_size","look_edges","look_shadows","look_water","look_trails","look_lights"]:
+	for id: String in Policy.KNOB_IDS.map(func(knob: String) -> String: return "look_" + knob):
 		var row := app.overlay.find_child(id,true,false) as Control
 		_check(row != null and row.is_visible_in_tree(),"Custom shows the %s knob" % id)
-	await _tap_row(viewport,app,"look_lights")
+	await _tap_row(viewport,app,"look_far_sky")
 	var lights := Save.new(path)
 	lights.load_data()
-	_check(lights.data.settings.graphics_quality == "custom" and Policy.custom_knobs(lights.data.settings).lights and not Policy.custom_knobs(lights.data.settings).shadows,"A knob is saved on Custom and leaves the others")
-	_check(_detailed(app),"Fireflies and tufts bring the sky's detail back")
-	await _tap_row(viewport,app,"look_lights")
-	_check(not _detailed(app) and not Policy.custom_knobs(app.saves.data.settings).lights,"and turning them off thins it again")
-	await _reveal(_button(app,"Full"))
-	await _click(viewport,_button(app,"Full"))
-	_check(Policy.custom_knobs(app.saves.data.settings).full_size and _button(app,"Full").button_pressed,"Sharpness is a Standard or Full choice")
+	_check(lights.data.settings.graphics_quality == "custom" and Policy.custom_knobs(lights.data.settings).far_sky and not Policy.custom_knobs(lights.data.settings).shadows,"A knob is saved on Custom and leaves the others")
+	_check(_detailed(app),"Faraway sky brings the sky's detail back")
+	await _tap_row(viewport,app,"look_far_sky")
+	_check(not _detailed(app) and not Policy.custom_knobs(app.saves.data.settings).far_sky,"and turning them off thins it again")
+	await _tap_row(viewport,app,"look_full_size")
+	_check(Policy.custom_knobs(app.saves.data.settings).full_size,"Sharpest picture is a switch")
 	await _reveal(_card(app,"balanced"))
 	await _click(viewport,_card(app,"balanced"))
 	_check(app.overlay.find_child("look_shadows",true,false) == null and app.saves.data.settings.frame_rate == "60" and app.saves.data.settings.graphics_quality == "balanced","Picking a card again hides the knobs and sets its frame rate")
 	# From a ready-made card a knob (through the flow) makes it Custom with that card's values changed.
-	_check(app.settings_flow.set_knob("edges",true) and app.saves.data.settings.graphics_quality == "custom" and Policy.custom_knobs(app.saves.data.settings) == {"full_size": false, "edges": true, "shadows": true, "water": true, "trails": true, "lights": true},"A knob on Balanced is Custom with Balanced's values and that change")
+	_check(app.settings_flow.set_knob("edges",true) and app.saves.data.settings.graphics_quality == "custom" and Policy.custom_knobs(app.saves.data.settings) == Policy.KNOBS.balanced.merged({"edges": true}, true),"A knob on Balanced is Custom with Balanced's values and that change")
 	app.settings_flow.refresh()
 	await process_frame
 	await process_frame

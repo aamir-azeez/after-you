@@ -28,6 +28,7 @@ extends Node
 ## Main asks is_open() and drives the screen through close(), hosting_hint(),
 ## refresh() and confirm_invite_link(). refresh() calls the screen's private
 ## _refresh, as Main's alert routing did.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -89,7 +90,7 @@ func open(from_home: bool, overview_host: bool = false) -> void:
 	host.mode = MODE_FRIENDS
 	host._sync_presence()
 	host.ui.visible = false
-	screen = load(FRIENDS_SCREEN_PATH).new()
+	screen = LazyScripts.fetch(FRIENDS_SCREEN_PATH).new()
 	screen.overview_host = overview_host
 	screen.client = client
 	screen.event_client = events
@@ -141,7 +142,7 @@ func _offer_leaderboards(page: CanvasLayer) -> void:
 ## celebration's View board.
 func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	if not is_open() or host.application_backgrounded: return
-	var board = load(LEADERBOARD_SCREEN_PATH).new()
+	var board = LazyScripts.fetch(LEADERBOARD_SCREEN_PATH).new()
 	board.chapter_key = chapter_key
 	board.reduced_motion = bool(host.saves.data.settings.get("reduced_motion", false))
 	board.play_cue = func(cue: String) -> void: Soundscape.play_on(host, cue)
@@ -153,7 +154,7 @@ func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	board.view_player = func(key: String, row: Dictionary, slot: int) -> void: show_board_player(board, key, row, slot)
 	board.notice.connect(host.notification_flow.friends_notice)
 	if from_home: board.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
-	board.watch_requested.connect(func(parts: Array, chapter_key: String) -> void: _watch_replay(board, parts, chapter_key))
+	board.watch_requested.connect(func(parts: Array, chapter_key: String, reactions: Dictionary) -> void: _watch_replay(board, parts, chapter_key, reactions))
 	screen.open_overlay(board)
 
 ## Whether the player has not unlocked the chapter: the level browser's check (Journey's entries).
@@ -276,7 +277,7 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 	if not is_me and not profile_available(): return null
 	if is_instance_valid(_profile_page) and not _profile_page.is_queued_for_deletion() and _profile_page.ref == ref: return null
 	if _profile_client == null: _profile_client = ProfileClient.new(host.api, host._relay_identity)
-	var page = load(PROFILE_PAGE_PATH).new()
+	var page = LazyScripts.fetch(PROFILE_PAGE_PATH).new()
 	# Your own page without server profiles never asks the server: it is built from this phone alone.
 	page.client = _profile_client if not is_me or profiles_on() else null
 	if is_me: page.local_profile = host._own_profile_local
@@ -447,12 +448,13 @@ func _report_friend(page: CanvasLayer, friend: String, seat_report: Dictionary =
 ## A leaderboard run's replay in the shared replay viewer, full screen as Replays
 ## plays one (presentation/shared_replay_launch.gd). Friends and the board hide
 ## meanwhile; leaving shows them again, and closing Friends closes it too.
-func _watch_replay(board: CanvasLayer, parts: Array, chapter_key: String) -> void:
+func _watch_replay(board: CanvasLayer, parts: Array, chapter_key: String, reactions: Dictionary = {}) -> void:
 	if not is_open() or host.application_backgrounded or is_instance_valid(host.shared_replay_child) or parts.is_empty():
 		board.replay_closed()
 		return
 	_replay = SharedReplayLaunch.make(host, parts)
 	_replay.leaderboard_chapter = chapter_key
+	_replay.board_reactions = reactions
 	_replay.closed.connect(func() -> void: _leave_replay(board))
 	screen.visible = false
 	SharedReplayLaunch.show(host, _replay)

@@ -8,6 +8,7 @@ import { partnerBlocks } from "./safety";
 import { memberStateOf } from "./room-leave";
 import { ROOM_INDEX_READS, ROOM_NEXT_HEADER, ROOM_PAGE_HEADER, type RoomIndexRow, type RoomObservation } from "./room-index";
 import type { RoomLobbyV2 } from "./v2/room";
+import { roomStub } from "./room-stub";
 
 /**
  * The indexed inbox, room list and legacy room list: a bounded page chosen by
@@ -30,7 +31,7 @@ export function withNext(response: Response, next: number | null): Response {
 async function observe(env: Env, playerId: string, link: RoomLink): Promise<RoomObservation | null> {
   const version = roomLinkVersion(link);
   try {
-    return version === 1 ? await env.ROOMS.getByName(link.room_id).indexEntry(playerId) : await env.ROOMS_V2.getByName(link.room_id).indexEntry(playerId);
+    return await roomStub(env, version, link.room_id).indexEntry(playerId);
   } catch (error) { logWarning("room_inbox_entry_failed", { api_version: version, reason: errorCode(error) }); return null; }
 }
 
@@ -55,14 +56,14 @@ function stored(row: RoomIndexRow | null): Outcome<RoomInboxProjection> | null {
  * marks `read` are read live and stored, the rest come from their rows, and
  * every entry is built by inboxEntry, as in roomInbox.
  */
-export async function indexedRoomInbox(playerId: string, env: Env, showClosed: ClosedVersion, showLeft: boolean, offset: number, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false, withRequests = false, showHard = false): Promise<{ body: { schema_version: 1; rooms: RoomInboxEntry[]; friend_requests?: number }; next: number | null }> {
+export async function indexedRoomInbox(playerId: string, env: Env, showClosed: ClosedVersion, showLeft: boolean, offset: number, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false, withRequests = false, showHard = false, showChat = false): Promise<{ body: { schema_version: 1; rooms: RoomInboxEntry[]; friend_requests?: number }; next: number | null }> {
   const page = await env.PLAYERS.getByName(playerId).roomIndexPage("inbox", offset, withRequests);
   const live = await readAndRecord(env, playerId, [...page.rooms.filter(room => room.read).map(room => room.link), ...page.recheck]);
   const blocked = partnerBlocks(env, playerId);
   // Rooms shown from their stored row that name a retired version (or the tombstone a partner's retire left) go too.
   await retireRooms(env, playerId, page.rooms.filter(room => !room.read && retiredAnswer(room.row?.outcome ?? null, roomLinkVersion(room.link))).map(room => room.link));
   const entries = await pooled(page.rooms, ROOM_INBOX_CONCURRENCY, room => inboxEntry(room.link,
-    () => room.read ? live.get(room.link.room_id)?.outcome ?? null : stored(room.row), showClosed, showLeft, blocked, showReactions, showNames, facePacks, showRedo, showOpenTurns, showHard));
+    () => room.read ? live.get(room.link.room_id)?.outcome ?? null : stored(room.row), showClosed, showLeft, blocked, showReactions, showNames, facePacks, showRedo, showOpenTurns, showHard, showChat));
   // Only a client that asked (the header) gets the count; it rides the index page call above, so it adds no request.
   return { body: { ...inboxBody(entries), ...(withRequests && page.friend_requests !== undefined ? { friend_requests: page.friend_requests } : {}) }, next: page.next };
 }

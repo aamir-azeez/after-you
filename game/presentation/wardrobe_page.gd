@@ -59,11 +59,13 @@ extends Control
 ## Cards draw still pips (kit/pip_avatar.gd still mode), so a long list shares
 ## the one offscreen renderer; only the big pip is live, and it is made again
 ## only when the switch changes its colour.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PageMargin = preload("res://presentation/kit/page_margin.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
+const PageFrame = preload("res://presentation/kit/page_frame.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const PollenChip = preload("res://presentation/kit/pollen_chip.gd")
@@ -95,7 +97,6 @@ const TAB_FONT := 14
 const Tabs = preload("res://presentation/wardrobe_tabs.gd")
 const EvenRow = preload("res://presentation/kit/even_row.gd")
 const TileGrid = preload("res://presentation/kit/tile_grid.gd")
-const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 
 const CREAM := ShopKit.CREAM
 const MUTED := ShopKit.MUTED
@@ -199,12 +200,15 @@ var _shown_kind := ""
 ## The shop panel and the Orchard's cards, shown in the item grid's place on the Orchard tab.
 var _shop: Control
 var _orchard: Orchard
+var _more: MoreFade
 ## The panel's colours now (LOOK_POLLEN or LOOK_ORCHARD).
 var _look: Dictionary = LOOK_POLLEN
 var _shelf_title: Label
 ## The Abilities tab (presentation/wardrobe_abilities.gd), the shop list's cards while picked.
 var _abilities: Abilities
 var _empty: Control
+## The page's full-screen ground: Main freezes the world behind it (overlay_shade).
+var shade: ColorRect
 var _pip_box: MarginContainer
 var _reduced := false
 var _view := "you"
@@ -222,7 +226,7 @@ func _init(reduced: bool = false, soundscape: Node = null) -> void:
 	tree_exiting.connect(func() -> void: UnreadMarks.shared().commit_glances())
 	theme = ShopKit.page_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
+	shade = ColorRect.new()
 	shade.color = Color(0.03, 0.12, 0.12, 0.97)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	SafeArea.bleed(shade)
@@ -246,15 +250,7 @@ func _header() -> Control:
 	var header := HBoxContainer.new()
 	header.name = "WardrobeHeader"
 	header.add_theme_constant_override("separation", 18)
-	back_button = Button.new()
-	back_button.name = "WardrobeBack"
-	back_button.custom_minimum_size = Vector2(56, 56)
-	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	back_button.tooltip_text = PlayerCopy.WARDROBE_BACK
-	back_button.accessibility_name = PlayerCopy.WARDROBE_BACK
-	back_button.expand_icon = true
-	ThemeRules.danger(back_button, BACK_ICON)
-	back_button.pressed.connect(func() -> void: back_pressed.emit())
+	back_button = PageFrame.back_square("WardrobeBack", PlayerCopy.WARDROBE_BACK, func() -> void: back_pressed.emit())
 	header.add_child(back_button)
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -430,7 +426,14 @@ func _shop_panel() -> Control:
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 12)
 	# The picked Orchard card's ring sits outside its card: the scroll reaches past the list so it is never cut.
-	column.add_child(ThemeRules.with_room(scroll, _list, Orchard.RING_ROOM))
+	var reach := ThemeRules.with_room(scroll, _list, Orchard.RING_ROOM)
+	column.add_child(reach)
+	# The Orchard's plinths take the height this scroll has; where even the least ones overflow, the one vertical scroll
+	# is cued by a fade and chevron under the last visible row (never a half-hidden row with no sign).
+	_more = MoreFade.new(scroll)
+	_more.name = "WardrobeMore"
+	reach.add_child(_more)
+	scroll.resized.connect(_fit_orchard)
 	_list.add_child(_shelf_panel())
 	_kinds = EvenRow.new()
 	_kinds.name = "WardrobeKinds"
@@ -460,6 +463,16 @@ func _shop_panel() -> Control:
 	_abilities.pick_pressed.connect(func(id: String) -> void: ability_pick.emit(id))
 	_list.add_child(_abilities)
 	return panel
+
+## Tells the Orchard how much of the scroll's height is its own: the scroll's, less the room for its ring and whatever
+## else the list shows above it (the Featured shelf and the tab row, which sit exactly where they do on every tab).
+func _fit_orchard() -> void:
+	if not _orchard.visible: return
+	var sep := float(_list.get_theme_constant("separation"))
+	var room := _scroll.size.y - 2.0 * Orchard.RING_ROOM
+	for child: Node in _list.get_children():
+		if child != _orchard and child is Control and (child as Control).visible: room -= (child as Control).get_combined_minimum_size().y + sep
+	_orchard.fit_height(room)
 
 ## Dresses the shop panel in `look` (LOOK_POLLEN or LOOK_ORCHARD); its chips are made again by the next render.
 func _set_look(look: Dictionary) -> void:
@@ -525,6 +538,8 @@ func render(model: Dictionary) -> void:
 	for entry: Dictionary in model.get("items", []) + model.get("sets", []) + model.get("reaction_entries", []): by_id[entry.id] = entry
 	var ability_tab := tab == "abilities"
 	_orchard.visible = orchard
+	_more.active = orchard
+	if orchard: _fit_orchard.call_deferred()
 	_abilities.visible = ability_tab
 	if orchard: _orchard.render(_model)
 	if ability_tab: _abilities.render(model.get("abilities_view", {}))
@@ -869,7 +884,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 		# A record: its sleeve, whole, on the card (content/cosmetics/records.gd).
 		var sleeve := TextureRect.new()
 		sleeve.name = "RecordSleeve"
-		sleeve.texture = load(Catalog.sleeve(str(entry.id))) as Texture2D if ResourceLoader.exists(Catalog.sleeve(str(entry.id))) else null
+		sleeve.texture = LazyScripts.fetch(Catalog.sleeve(str(entry.id))) as Texture2D if ResourceLoader.exists(Catalog.sleeve(str(entry.id))) else null
 		sleeve.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		sleeve.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		sleeve.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1077,3 +1092,36 @@ class Sparkle extends Control:
 			var angle := -PI * 0.5 + TAU * index / 8.0
 			points.append(c + Vector2(cos(angle), sin(angle)) * reach)
 		draw_colored_polygon(points, Color("3f8f68"))
+
+## The Orchard's scroll cue: a fade into the panel's plum and a small chevron at the bottom of the scroll while more lies
+## below, nothing once the end shows. It never takes a tap.
+class MoreFade extends Control:
+	const HEIGHT := 44.0
+	var _scroll: ScrollContainer
+	## On while the Orchard shows (the plum fade would be wrong on the cream shop).
+	var active := false:
+		set(value):
+			active = value
+			queue_redraw()
+
+	func _init(scroll: ScrollContainer) -> void:
+		_scroll = scroll
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bar := scroll.get_v_scroll_bar()
+		bar.value_changed.connect(func(_value: float) -> void: queue_redraw())
+		bar.changed.connect(queue_redraw)
+		scroll.resized.connect(queue_redraw)
+
+	func more() -> bool:
+		var bar := _scroll.get_v_scroll_bar()
+		return active and _scroll.is_visible_in_tree() and bar.max_value - bar.page > _scroll.scroll_vertical + 1.0
+
+	func _draw() -> void:
+		if not more(): return
+		var deep := OrchardSurface.DEEP
+		var base := size.y - Orchard.RING_ROOM
+		for step in range(int(HEIGHT)):
+			var alpha := float(step + 1) / HEIGHT
+			draw_line(Vector2(Orchard.RING_ROOM, base - HEIGHT + step), Vector2(size.x - Orchard.RING_ROOM, base - HEIGHT + step), Color(deep, alpha * 0.9))
+		var mid := Vector2(size.x * 0.5, base - 14.0)
+		draw_polyline(PackedVector2Array([mid + Vector2(-10, -4), mid + Vector2(0, 5), mid + Vector2(10, -4)]), OrchardSurface.PEACH, 3.0, true)

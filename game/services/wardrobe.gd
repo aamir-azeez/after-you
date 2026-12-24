@@ -58,6 +58,7 @@ extends RefCounted
 ## The active scope is the signed-in player's (scope_source, Main's _names_scope):
 ## services/own_look.gd reads the look from it, and its offered items tell the
 ## catalogue what the server releases (services/cosmetic_catalog.gd set_offered).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const UnreadMarks = preload("res://services/unread_marks.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -94,7 +95,7 @@ signal changed
 signal featured_changed
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/wardrobe.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/wardrobe.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

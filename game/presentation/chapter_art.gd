@@ -3,11 +3,13 @@ extends RefCounted
 ## chapter's entry, the order chapters show in, the framed picture, the locked
 ## picture look and the button that opens the world picker from another screen.
 ## The picker itself is presentation/world_picker.gd, the only one.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MINT := Color("a6d9c4")
 const GOLD := Color("f1c48a")
 ## Locked Full Journey art is mostly grey and dimmed toward the navy page, so it
@@ -54,7 +56,7 @@ static func locked_picture_material() -> ShaderMaterial:
 		_locked_material.shader = shader
 		_locked_material.set_shader_parameter("saturation",LOCKED_PICTURE_SATURATION)
 		# The shader is a GPU resource: let it go before the renderer stops.
-		SessionRelease.on_exit(Callable(load("res://presentation/chapter_art.gd"), "release_cached"))
+		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/chapter_art.gd"), "release_cached"))
 	return _locked_material
 
 ## Lets go of the kept locked picture look (SessionRelease calls this at shutdown).
@@ -92,6 +94,24 @@ static func picture_frame(min_size: Vector2, radius: int) -> PanelContainer:
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(picture)
 	return frame
+
+## Centres a picture_frame's covered picture on `focus` of its height (0 top, 1
+## bottom) instead of its middle, never past either edge. 0.5 leaves it as built.
+static func focus_picture(frame: PanelContainer, focus: float) -> void:
+	if is_equal_approx(focus, 0.5): return
+	var picture := frame.get_child(0) as TextureRect
+	var window := Control.new()
+	window.clip_contents = true
+	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.remove_child(picture)
+	frame.add_child(window)
+	frame.move_child(window, 0)
+	window.add_child(picture)
+	window.resized.connect(func() -> void:
+		# The bundled pictures are all 16:9.
+		var tall := maxf(window.size.y, window.size.x * 9.0 / 16.0)
+		picture.size = Vector2(window.size.x, tall)
+		picture.position = Vector2(0.0, clampf(window.size.y * 0.5 - tall * focus, window.size.y - tall, 0.0)))
 
 ## The button that opens a picker from another screen: the current chapter's
 ## title with a chevron, in the outlined secondary look of the old dropdown.

@@ -16,6 +16,9 @@ const RoomHubScreen = preload("res://presentation/room_hub_screen.gd")
 const Replays = preload("res://presentation/replays_flow.gd")
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
+const ChatLines = preload("res://core/physical/chat_lines.gd")
+const ChatBubble = preload("res://presentation/chat_bubble.gd")
+const RoomFriendStrip = preload("res://presentation/room_friend_strip.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
 const HASH_A := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const HASH_B := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -37,6 +40,7 @@ func _run() -> void:
 	_inbox()
 	_replays()
 	await _screen_glue()
+	await _lobby_line()
 	await _solo_screen()
 	await _hard_cards()
 	_clear_default_store()
@@ -462,28 +466,28 @@ func _screen_glue() -> void:
 	ctx.online = true
 	ctx.available = false
 	var host := _host(Vector2(566, 0))
-	_check(EndReactionScreen.attach_ending(ctx, host, fixtures["relay-c"], true) == null, "No picker in a room whose server does not take reactions")
-	Store.pick(str(fixtures["relay-c"].recording_hash), "sad")
-	_check(EndReactionScreen.face_to_send(ctx, fixtures["relay-c"]).is_empty(), "And nothing is sent there")
+	_check(EndReactionScreen.attach_ending(ctx, host, fixtures["relay-b"], true) == null, "No picker in a room whose server does not take reactions")
+	Store.pick(str(fixtures["relay-b"].recording_hash), "sad")
+	_check(EndReactionScreen.face_to_send(ctx, fixtures["relay-b"]).is_empty(), "And nothing is sent there")
 	ctx.available = true
 	ctx.room_id = ROOM
 	ctx.viewer_slot = "p1"
 	ctx.prior = fixtures["relay-a"]
 	Store.new().keep(str(fixtures["relay-a"].recording_hash), "happy")
-	var row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-c"], true)
+	var row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-b"], true)
 	await process_frame
 	await process_frame
 	_check(row != null and row.friend_bubble != null and row.friend_bubble.face == "happy" and is_instance_valid(row.pill), "A second turn's card shows the friend's face on the first turn beside the pill")
 	_check(row.context.note == PlayerCopy.END_REACTIONS_ROOM_NOTE and row.context.color == "mint" and row.friend_bubble.color == "peach", "Its note says the friend sees it, and each face is in its spirit's colour")
 	_check(scape.played.size() == 1 and scape.played[0] == ["relay-isles@3", "relay", "a", str(fixtures["relay-a"].recording_hash), "happy"], "The friend's face pops with its own reaction's sound")
 	row.choose("angry")
-	_check(scape.played.back() == ["relay-isles@3", "relay", "b", str(fixtures["relay-c"].recording_hash), "angry"] and EndReactionScreen.face_to_send(ctx, fixtures["relay-c"]) == "angry", "A pick sounds from its own run and is what Save turn sends")
+	_check(scape.played.back() == ["relay-isles@3", "relay", "b", str(fixtures["relay-b"].recording_hash), "angry"] and EndReactionScreen.face_to_send(ctx, fixtures["relay-b"]) == "angry", "A pick sounds from its own run and is what Save turn sends")
 	host.queue_free()
 	await process_frame
 	host = _host(Vector2(566, 0))
 	ctx.pending = true
 	ctx.pending_face = "angry"
-	row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-c"], true)
+	row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-b"], true)
 	_check(row.chosen == "angry" and row.pill == null, "A turn waiting to send shows its face fixed")
 	ctx.pending_face = ""
 	var bare = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-a"], true)
@@ -497,7 +501,7 @@ func _screen_glue() -> void:
 	# The chapter's finish: both last faces, the viewer's own by slot.
 	Store.new().keep(str(fixtures["garden-a"].recording_hash), "heart")
 	Store.new().keep(str(fixtures["garden-c"].recording_hash), "squeeze")
-	pairs.append({"a": fixtures["relay-a"], "b": fixtures["relay-c"]})
+	pairs.append({"a": fixtures["relay-a"], "b": fixtures["relay-b"]})
 	pairs.append({"a": fixtures["garden-a"], "b": fixtures["garden-c"]})
 	host = _host(Vector2(566, 0))
 	row = EndReactionScreen.attach_completed(ctx, host)
@@ -545,13 +549,113 @@ func _screen_glue() -> void:
 	await process_frame
 	await process_frame
 	_check(popped.position != before, "A rewatch bubble stays over its spirit while the camera moves")
-	var faceless: Dictionary = fixtures["relay-c"].duplicate(true)
+	var faceless: Dictionary = fixtures["relay-b"].duplicate(true)
 	faceless.recording_hash = "d".repeat(64)
 	_check(EndReactionScreen.pop_replay(ctx, [faceless, {}]) == 0.0 and hud.get_child_count() == 2, "A part without faces pops nothing and does not hold")
 	for node: Node in [world, hud, scape]: node.queue_free()
 	await process_frame
 	_clear_default_store()
 
+## The room page's friend strip (relay_preview.gd _friend_strip: the strip, then attach_friend_latest) before the player
+## records: the friend's last face with their end-of-turn line beside it, from what this phone kept of the room (so it
+## shows after a restart and offline). No line, a short one and the longest each show or hide it, and the line never
+## leaves the strip, at the panel's widest and narrowest and in a strip far too small for it.
+func _lobby_line() -> void:
+	_clear_default_store()
+	var ctx := {"online": true, "available": true, "room_id": ROOM, "viewer_slot": "p1", "settings": {"reduced_motion": true}, "friend_name": func() -> String: return "Sam"}
+	var longest: Array = [1]
+	var widest := 0.0
+	var lines: Array = ChatLines.PHRASES.filter(func(entry: Dictionary) -> bool: return int(entry.id) != ChatLines.WAIT_ID).map(func(entry: Dictionary) -> Array: return [int(entry.id)])
+	for step in range(ChatLines.SECONDS.size()): lines.append([ChatLines.WAIT_ID, step])
+	for line: Array in lines:
+		var probe: Control = ChatBubble.make(ChatLines.text_of(line), "peach", ChatBubble.TAIL_LEFT, 22)
+		if probe.custom_minimum_size.x > widest:
+			widest = probe.custom_minimum_size.x
+			longest = line
+		probe.free()
+	for width: float in [840.0, 560.0, 474.0]:
+		for case: Array in [[[], "no line"], [[1], "a short line"], [longest, "the longest line"]]:
+			var line: Array = case[0]
+			var label: String = "%s at %d wide" % [case[1], int(width)]
+			Store.new().note_room(ROOM, {"schema_version": 1, "faces": {}, "partner": "happy", "partner_line": ChatLines.code_of(line)} if not line.is_empty() else {"schema_version": 1, "faces": {}, "partner": "happy"})
+			var panel := Control.new()
+			panel.position = Vector2(100, 100)
+			panel.size = Vector2(width, 150)
+			root.add_child(panel)
+			var column := VBoxContainer.new()
+			column.size = panel.size
+			panel.add_child(column)
+			var strip := RoomFriendStrip.build("F".repeat(22), "Sam", RoomFriendStrip.line("Friend joined"), ThemeDB.fallback_font, 52.0, true)
+			column.add_child(strip)
+			for icon in range(2):
+				var button := Button.new()
+				button.custom_minimum_size = Vector2(48, 48)
+				strip.add_child(button)
+			EndReactionScreen.attach_friend_latest(ctx, strip)
+			for _frame in range(4): await process_frame
+			var bubble: Control = strip.get_node_or_null("FriendLine")
+			_check(Store.new().partner(ROOM) == "happy" and strip.find_children("*", "Control", true, false).any(func(node: Control) -> bool: return node.get("face") == "happy"), "The friend's reaction shows on the room page: " + label)
+			_check((bubble != null) == (not line.is_empty()), "The room page shows the line exactly when there is one: " + label)
+			if bubble != null:
+				_check(bubble.accessibility_name == ChatLines.text_of(line), "The line is the friend's words: " + label)
+				var inside: bool = _within(panel, bubble)
+				_check(inside, "The line stays inside the strip: %s (bubble %s, panel %s)" % [label, str(bubble.get_global_rect()), str(panel.get_global_rect())])
+			for child: Node in strip.get_children():
+				if child is Control and child.visible: _check(_within(panel, child as Control), "Nothing in the strip leaves it: %s (%s)" % [label, child.name])
+			var name_label: Control = strip.find_child("RoomFriendStatus", true, false)
+			for text_label: Control in [name_label, strip.find_child("RoomFriendStatus", true, false).get_parent().get_child(1)]:
+				var one_line: float = text_label.get_theme_font("font").get_string_size(text_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_label.get_theme_font_size("font_size")).y
+				_check(text_label.size.y <= one_line * 1.6, "The friend's name and status stay on one line each: %s (%s %s)" % [label, text_label.text, str(text_label.size)])
+			if width >= 560.0: _check(name_label.size.x >= 80.0, "The friend's name keeps its room beside the line: %s (name %s)" % [label, str(name_label.size)])
+			panel.queue_free()
+	# Not before the player's turn (the waiting page), or with quick chat off: no line, the face stays.
+	Store.new().note_room(ROOM, {"schema_version": 1, "faces": {}, "partner": "happy", "partner_line": "14"})
+	for hidden: Dictionary in [{"line": false}, {"settings": {"quick_chat": false}}]:
+		var gone := HBoxContainer.new()
+		root.add_child(gone)
+		EndReactionScreen.attach_friend_latest(ctx.merged(hidden, true), gone)
+		_check(gone.get_node_or_null("FriendLine") == null and gone.get_child_count() > 0, "No line when %s, the face still shows" % str(hidden.keys()[0]))
+		gone.queue_free()
+	# A line in a strip far too small for it shrinks and wraps instead of spilling.
+	var frame := Control.new()
+	frame.size = Vector2(150, 60)
+	root.add_child(frame)
+	var tiny := HBoxContainer.new()
+	tiny.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.add_child(tiny)
+	var squeezed: Control = ChatBubble.make(ChatLines.text_of(longest), "peach", ChatBubble.TAIL_LEFT, 22)
+	tiny.add_child(squeezed)
+	ChatBubble.fit_in(tiny, squeezed)
+	for _frame in range(3): await process_frame
+	_check(squeezed.custom_minimum_size.x <= 150.0 + 0.5, "A line in a 150 wide row fits it (%s)" % str(squeezed.custom_minimum_size))
+	# A number never splits from its unit or the word before it, on any line, in any surface's bubble.
+	for entry: Array in lines:
+		var glued := ChatBubble.glue_numbers(ChatLines.text_of(entry))
+		_check(not RegEx.create_from_string("\\S \\d|\\d \\S").search(glued), "No plain space beside a number: " + glued.replace("\u00A0", "~"))
+	_check(ChatBubble.glue_numbers("Wait 60 sec") == "Wait\u00A060\u00A0sec" and ChatBubble.glue_numbers("Hi there!") == "Hi there!", "Spaces around a number are no-break, others stay")
+	var wait: Control = ChatBubble.make("Wait 60 sec", "peach", ChatBubble.TAIL_LEFT, 22)
+	wait.fit_width(135.0)
+	_check(not wait._wrapped and wait.font_size < 22 and wait.font_size >= ChatBubble.MIN_SIZE, "A number line shrinks to one line before it wraps (size %d)" % wait.font_size)
+	wait.free()
+	# The room page and the rooms list read the same, newest stored line: an inbox read updates what the room page shows.
+	var inbox_store := Store.new()
+	inbox_store.note_room(ROOM, {"schema_version": 1, "faces": {}, "partner": "happy", "partner_line": "14"})
+	inbox_store.note_inbox_lines([{"room_id": ROOM, "partner_line": {"line": "12:4", "color": "mint"}}])
+	_check(Store.new().partner_line(ROOM) == [12, 4], "A newer line from the rooms list is what the room page reads offline")
+	inbox_store.note_inbox_lines([{"room_id": ROOM, "partner_line": {"line": "12:4", "color": "mint"}}, {"room_id": "other-room"}])
+	_check(Store.new().partner_line(ROOM) == [12, 4] and Store.new().partner_line("other-room").is_empty(), "An unchanged line and a room with none change nothing else")
+	inbox_store.note_inbox_lines([{"room_id": ROOM}])
+	_check(Store.new().partner_line(ROOM).is_empty() and Store.new().partner(ROOM) == "happy", "A list row with no line clears the stored line and keeps the face")
+	frame.queue_free()
+	await process_frame
+	_clear_default_store()
+
+
+## Whether `node` lies inside `panel` across its width (a wrapped line may make the strip taller; it may not make it wider).
+func _within(panel: Control, node: Control) -> bool:
+	var box := panel.get_global_rect()
+	var at := node.get_global_rect()
+	return at.position.x >= box.position.x - 0.5 and at.end.x <= box.end.x + 0.5
 
 ## Hard mode's end cards (presentation/hard_mode_view.gd's hook): your slip's
 ## face is kept with its recording here and never sent; the friend's slip and a
@@ -566,7 +670,7 @@ func _hard_cards() -> void:
 	var ctx := {"online": true, "available": true, "room_id": ROOM, "viewer_slot": "p1", "chapter_key": "relay-isles@3", "definition": level,
 		"settings": {"reduced_motion": true}, "soundscape": scape, "pairs": func() -> Array: return pairs, "friend_name": func() -> String: return "Sam"}
 	var reactions := func() -> Dictionary: return ctx
-	var slip: Dictionary = fixtures["relay-c"]
+	var slip: Dictionary = fixtures["relay-b"]
 	var own := {"kind": "failed", "chapter_key": "relay-isles@3", "together": true, "room_id": ROOM, "number": 1, "reactions": reactions,
 		"run": {"id": "c".repeat(32), "by": "you", "role": "b", "stage_index": 0, "slip": {"recording": slip, "checkpoint": {}, "prior": {}}}}
 	var host := _host(Vector2(566, 0))

@@ -103,7 +103,7 @@ const WINCH_DRUM := "winch_drum"
 ## How far the winch model reaches from its spot on the floor: its far back
 ## corner, 17 cm to a side and 33 cm back.
 const WINCH_REACH := 0.38
-const WINCH_COLORS := {"stone": Color("9a8d76"), "wood": Color("7a5d45"), "wood_dark": Color("5f4a38"), "rope": Color("d1b98c"), "metal": Color("4f5458")}
+const WINCH_COLORS := {"stone": Color("9a8d76"), "wood": Parts.TIMBER, "wood_dark": Color("5f4a38"), "rope": Parts.ROPE_PALE, "metal": Parts.IRON}
 ## How high an item resting at a spot of each "item_spot" style sits (metres).
 const REST := {"pedestal": PEDESTAL_TOP, "planter": PLANTER + 0.02, "nest": NEST_REST, "winch": WINCH_AXLE, "cradle": CRADLE_TOP, "desk": DESK_TOP,
 	"keep_cradle": 0.30, "pad": 0.06}
@@ -127,6 +127,8 @@ const DASH_TOP := 0.006
 const OUTLINE_MARCH := 0.04
 const DASH_TEXELS := 64
 const OUTLINE_GROW := 0.03
+## ghost_outline(): the sides of its loop, enough that the dashes read as a circle.
+const ROUND_SIDES := 32
 ## Its colours: deep ink on the light tops (a pedestal's cream cap, a desk's
 ## boards), cream on the dark ones (a planter's soil, a cradle's slate).
 const OUTLINE_INK := Color("1f2a47")
@@ -241,27 +243,41 @@ static func desk(root: Node3D, spot: Dictionary) -> void:
 ## the colour its spot's `style` shows best on. Returns its node, which the
 ## world hides while the item rests there and pulses (pulse()) while it is missing.
 static func outline(root: Node3D, item_style: String, lift: float, style: String = "") -> Node3D:
+	var size: Vector2 = CarriedItemKit.FOOTPRINTS[item_style] + Vector2.ONE * OUTLINE_GROW
+	var corners := PackedVector2Array([Vector2(-size.x, -size.y) * 0.5, Vector2(size.x, -size.y) * 0.5, Vector2(size.x, size.y) * 0.5, Vector2(-size.x, size.y) * 0.5])
+	return _dotted(root, corners, Vector3(0, lift + 0.008, 0), style in OUTLINE_LIGHT_STYLES)
+
+## The same dotted outline as a ghost of a ball a holder waits for: the round
+## silhouette of a ball `radius` metres across its middle, standing upright with
+## its centre at `centre` under `root` and always facing the camera.
+static func ghost_outline(root: Node3D, radius: float, centre: Vector3) -> Node3D:
+	var loop := PackedVector2Array()
+	var grown := radius + OUTLINE_GROW * 0.5
+	for index in range(ROUND_SIDES): loop.append(Vector2.from_angle(TAU * float(index) / float(ROUND_SIDES)) * grown)
+	return _dotted(root, loop, centre, false, true)
+
+## The dashes in one ribbon round the closed `loop` (m), as outline() draws them:
+## lying flat (x and z), or `upright` (x and y) turned to the camera.
+static func _dotted(root: Node3D, loop: PackedVector2Array, place: Vector3, cream: bool, upright: bool = false) -> Node3D:
 	var node := Node3D.new()
 	node.name = "Outline"
-	node.position = Vector3(0, lift + 0.008, 0)
+	node.position = place
 	root.add_child(node)
-	var size: Vector2 = CarriedItemKit.FOOTPRINTS[item_style] + Vector2.ONE * OUTLINE_GROW
-	var material := Primitives.fresh_material(OUTLINE_CREAM if style in OUTLINE_LIGHT_STYLES else OUTLINE_INK, 1.0)
+	var material := Primitives.fresh_material(OUTLINE_CREAM if cream else OUTLINE_INK, 1.0)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	material.render_priority = OUTLINE_PRIORITY
 	node.set_meta(OUTLINE_MATERIAL_META, material)
-	var corners := [Vector2(-size.x, -size.y), Vector2(size.x, -size.y), Vector2(size.x, size.y), Vector2(-size.x, size.y)]
 	var period := DASH_LENGTH + DASH_GAP
 	var points := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
 	var travelled := 0.0
-	for side in range(4):
-		var from: Vector2 = corners[side] * 0.5
-		var to: Vector2 = corners[(side + 1) % 4] * 0.5
+	for side in range(loop.size()):
+		var from: Vector2 = loop[side]
+		var to: Vector2 = loop[(side + 1) % loop.size()]
 		var along := (to - from).normalized()
 		var across := Vector2(-along.y, along.x) * DASH_WIDTH * 0.5
 		var length := from.distance_to(to)
@@ -271,8 +287,8 @@ static func outline(root: Node3D, item_style: String, lift: float, style: String
 			var u := (travelled + (0.0 if end == 0 else length)) / period
 			for sign in [-1.0, 1.0]:
 				var corner: Vector2 = at + across * sign
-				points.append(Vector3(corner.x, DASH_TOP, corner.y))
-				normals.append(Vector3.UP)
+				points.append(Vector3(corner.x, corner.y, 0.0) if upright else Vector3(corner.x, DASH_TOP, corner.y))
+				normals.append(Vector3.BACK if upright else Vector3.UP)
 				uvs.append(Vector2(u, 0.5 + 0.5 * sign))
 		indices.append_array(PackedInt32Array([first, first + 2, first + 1, first + 1, first + 2, first + 3]))
 		travelled += length
@@ -292,6 +308,7 @@ static func outline(root: Node3D, item_style: String, lift: float, style: String
 	material.albedo_texture = ImageTexture.create_from_image(image)
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.texture_repeat = true
+	if upright: material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	var ribbon := Primitives.mesh_node(mesh, material, Vector3.ZERO, node)
 	ribbon.name = "Dashes"
 	node.set_meta(OUTLINE_DASH_COUNT_META, int(travelled / period))

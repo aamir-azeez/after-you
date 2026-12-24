@@ -8,6 +8,7 @@ extends SceneTree
 ##   piece moves, and the one switch (set_enabled) the Effects setting will call;
 ## - the bridge deck keeps its own measured checks in test_piece_styles.gd (foam within 2 cm of the planks).
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
+const HullOutline = preload("res://presentation/kit/hull_outline.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
 const CarriedItem = preload("res://presentation/kit/pieces/carried_item.gd")
@@ -27,6 +28,7 @@ func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	_component()
+	_hull_outline()
 	_float()
 	_sink()
 	_switch()
@@ -55,6 +57,54 @@ func _component() -> void:
 	foam.commit()
 	_check(instances.visible_instance_count == 0, "A cleared set draws nothing")
 	host.free()
+
+## The OUTLINE: a ring hugs its piece's real cut at the water line (a box's corners, a cylinder's even edge, a prism's point),
+## worked out once per mesh and slice, and falls back to the rounded box where there is nothing to cut.
+func _hull_outline() -> void:
+	var host := Node3D.new()
+	root.add_child(host)
+	var boxy := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.8, 0.2, 0.4)
+	boxy.mesh = box
+	host.add_child(boxy)
+	var round_one := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.3
+	cylinder.bottom_radius = 0.3
+	cylinder.height = 0.2
+	cylinder.radial_segments = 48
+	round_one.mesh = cylinder
+	host.add_child(round_one)
+	var cut: Dictionary = HullOutline.of(boxy, 0.0)
+	var again: Dictionary = HullOutline.of(boxy, 0.0)
+	_check(not cut.is_empty() and cut.row == again.row and cut.size.is_equal_approx(Vector2(0.8, 0.4)), "A box is cut once (cached) and measured: its cut is its footprint")
+	_check(absf(_reach(cut.row, 0) - 0.5) < 0.01 and absf(_reach(cut.row, HullOutline.BINS / 8) - 0.5 * sqrt(2.0)) < 0.02, "A box's outline reaches its sides at half its size and its corners further")
+	var curved: Dictionary = HullOutline.of(round_one, 0.0)
+	var low := 1.0
+	var high := 0.0
+	for bin in HullOutline.BINS:
+		low = minf(low, _reach(curved.row, bin))
+		high = maxf(high, _reach(curved.row, bin))
+	_check(not curved.is_empty() and high - low < 0.03, "A cylinder's outline is even all round")
+	var foam: RefCounted = WaterlineFoam.afloat(boxy, Vector2(0.9, 0.5), 0.3, Vector2.ZERO, 0.0)
+	_check(foam.shape[0] >= WaterlineFoam.HULL and foam._colour(0).a < 0.5 and foam.size[0].is_equal_approx(Vector2(0.8, 0.4)), "A float with a mesh hugs its outline")
+	var flat := MeshInstance3D.new()
+	flat.mesh = PlaneMesh.new()
+	var bare: RefCounted = WaterlineFoam.afloat(flat, Vector2(0.9, 0.5), 0.3, Vector2.ZERO, 0.0)
+	_check(bare.shape[0] < WaterlineFoam.HULL and bare.size[0] == Vector2(0.9, 0.5), "A mesh with nothing to cut falls back to the rounded box")
+	flat.free()
+	var empty := Node3D.new()
+	var none: RefCounted = WaterlineFoam.afloat(empty, Vector2(0.9, 0.5), 0.3, Vector2.ZERO, 0.0)
+	empty.free()
+	_check(is_equal_approx(none.shape[0], 0.3), "A float with no mesh keeps the rounded box")
+	host.free()
+	HullOutline.release_cached()
+
+## The outline's reach (box units) at `bin` of `row`, as the shader decodes it.
+func _reach(row: int, bin: int) -> float:
+	var pixel := HullOutline._image.get_pixel(bin, row)
+	return (pixel.r8 * 256.0 + pixel.g8) / 65535.0
 
 ## A FLOAT: the ring lies on the surface as the hull bobs, at every clock and every water level.
 func _float() -> void:

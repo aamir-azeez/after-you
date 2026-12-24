@@ -1,13 +1,12 @@
 {
-	"checkpoint_hash": "0d2d7eef901161e2315cdbcc227ae8e7ee51cf62166d43c632bb8381778e2439",
+	"checkpoint_hash": "70df6078c2b07130fbb64e62e88ebbaea25af7c66d251784ae34cad4fa104950",
 	"completed_stage_id": "weight-of-a-friend",
 	"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
 	"level_id": "rolling-home",
 	"level_version": 2,
 	"mechanisms": {
 		"latched_bridges": [
-			"middle-far",
-			"shore-middle"
+			"middle-far"
 		],
 		"levers": {
 			"middle-lever": true
@@ -118,9 +117,9 @@
 				"checkpoint_hash": "1268af8d4ff86a3501c8f1c3dac413e1f44130569fa9be5bd3c2f7021d0197ac",
 				"completed": false,
 				"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
-				"duration_ticks": 245.0,
-				"final_state_hash": "d4472d25864e7ce4042a840c3ad3faae06016a0e18131b839779c4814bb08d3e",
-				"handoff_hash": "fad7f185e0b9210d35c3f529f847abeaa4c9877f90edff71777fe556d6a55c71",
+				"duration_ticks": 252.0,
+				"final_state_hash": "07e99c697af1cd43db57b52d3b993e148c6fdcabfaa1ccc81c92965dd6e5dac9",
+				"handoff_hash": "5f980bf4851790b1039e06dc7b5b6333e065252ebfb64a363ea8344c9fb66bfb",
 				"handoff_tick": 0.0,
 				"level_id": "rolling-home",
 				"level_version": 2.0,
@@ -128,9 +127,9 @@
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "ARwGZAACMgAkAJxuZAACGQAQAJwIZAACJgACAJwCAOcCAAADAAAEZAAEAGQGZAACAGQGZAACPwACAGQCAEuQAWQAAjIAKABkAgAySmQAAjIABgCcAgDOYdMP6/Z2hgqJN80v1GajzO97OtgjQ9W8qliN0XCKs/W5Zc7R7zGrmy5FRftfE5paBCRGRsZ/oCcZ+UGHX8SGTMoLox1SV0nliaYFUi/VRU1cdtOBbGDKpw==",
+				"packed": "AR0GZAACMgAkAJx6ZAACSwACGQAQAJwIZAACJgACAJwCAOcCAAADAAAEZAAEAGQGZAACAGQGZAACPwACAGQCAEuQAWQAAjIAKABkAgAySmQAAjIABgCcAgDOYdMP6/Z2hgo2GJqNXxDrUok/S3JY9T2VIk+GwwioG18kI+0qwRQdNmv/iGWPXTPmdhzdwcACTQAelRzEqxW18ntaEF9qYO/hj0t97iTUd8temuLxynSfew==",
 				"player_slot": "p1",
-				"recording_hash": "62b676e080ba4af931d30b7a5adad386bffd5c79bdcb9cad1b976bba84071fdd",
+				"recording_hash": "fad6e7ecbfbb35f1152827226ef2b65bb5e44b1e63033cf5fc7ad447c20459ea",
 				"role": "b",
 				"schema_version": 6.0,
 				"simulation_version": 21.0,
@@ -146,8 +145,8 @@
 				"completed": true,
 				"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
 				"duration_ticks": 181.0,
-				"final_state_hash": "07fc417d592906b5f0b62cf54847a8e9ab8215af1f215996cc545d0b044103eb",
-				"handoff_hash": "9ac608d6f364b9df5bf2863a1b6e830e6b9f1646f17b7849d8b93462e6f80225",
+				"final_state_hash": "5d89aabeb5ebf254c1e34e0680906680f6bd5b63e1954253895ad25833806f6e",
+				"handoff_hash": "2abcaebffc294ea0aa8eb2508e21880f46e903303339ff1dc56f20074dae0270",
 				"handoff_tick": 124.0,
 				"level_id": "rolling-home",
 				"level_version": 2.0,
@@ -155,16 +154,16 @@
 					"objective_complete": true,
 					"source_ready": true
 				},
-				"packed": "AQcEAJwCAM7wAWQAAhkAKgBkRmQAAgCc2eCsuvGtIA6hxj5mAPCeOJVmfQXjGRoiRIcT8DWUbXOYWue26wzKeGsYIMpoEfnHHhQuvig98Kw7jC0w3/yLxmfytILCD465",
+				"packed": "AQcEAJwCAM7wAWQAAhkAKgBkRmQAAgCctFqXxNW+dRVbBM9dJtHMzniEnAz1LH9iCPeSvo1N6ighqpyfpqXZXFdKXp84kMbtwv7CUs2kaFmAENT/6uMBHOIfl8/PcNGY",
 				"player_slot": "p0",
-				"recording_hash": "e8945aab3369b7c18de327b18a526ca5fc36f4530f51b3eca1983d785b01e896",
+				"recording_hash": "77d46e48649dd548b3859c336175de72e97755513e8542d9638e0f21435a7f60",
 				"role": "b",
 				"schema_version": 6.0,
 				"simulation_version": 21.0,
-				"source_recording_hash": "62b676e080ba4af931d30b7a5adad386bffd5c79bdcb9cad1b976bba84071fdd",
+				"source_recording_hash": "fad6e7ecbfbb35f1152827226ef2b65bb5e44b1e63033cf5fc7ad447c20459ea",
 				"stage_id": "weight-of-a-friend",
 				"stage_version": 1.0,
-				"start_hash": "fad7f185e0b9210d35c3f529f847abeaa4c9877f90edff71777fe556d6a55c71",
+				"start_hash": "5f980bf4851790b1039e06dc7b5b6333e065252ebfb64a363ea8344c9fb66bfb",
 				"tick_rate": 30.0
 			}
 		]
@@ -173,7 +172,7 @@
 	"stage_index": 1,
 	"turn_hashes": [
 		"e2ea7952edbb3eeccd1bb2abc45200316d04b8e24c27dbf314af3c254b4518c9",
-		"62b676e080ba4af931d30b7a5adad386bffd5c79bdcb9cad1b976bba84071fdd",
-		"e8945aab3369b7c18de327b18a526ca5fc36f4530f51b3eca1983d785b01e896"
+		"fad6e7ecbfbb35f1152827226ef2b65bb5e44b1e63033cf5fc7ad447c20459ea",
+		"77d46e48649dd548b3859c336175de72e97755513e8542d9638e0f21435a7f60"
 	]
 }

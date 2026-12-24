@@ -7,6 +7,7 @@ extends RefCounted
 ## so it reads from any camera angle. Driven only by a wind-up dictionary
 ## (Abilities.wind_at, or the live aim's wind()), so live, replay and the friend's
 ## pip beside you show the same ring at the same ticks. Visual only.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 
 ## The ring's radius and half width (m); the pip's own ground ring is 0.34 across and as wide.
@@ -148,5 +149,5 @@ static func _arrow_shape() -> ArrayMesh:
 	for corner: Array in [[0, 1, 5], [0, 5, 6], [2, 3, 4]]:
 		for index: int in [corner[0], corner[2], corner[1]]: tool.add_vertex(points[index])
 	_arrow_mesh = tool.commit()
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/throw_ring.gd"), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/throw_ring.gd"), "release_cached"))
 	return _arrow_mesh

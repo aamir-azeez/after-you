@@ -11,7 +11,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const TIDE := "turn-of-the-tide@3"
-const Reaper = preload("res://services/worker_reaper.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const COLD_SCENE := "res://first_steps_v2.tscn"
 const COLD_SCRIPT := "res://relay_preview.gd"
 
@@ -47,25 +47,21 @@ func _run() -> void:
 	print("CHAPTER LOADING CARD: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## An open dropped while its scene still loads on the loader's workers: the
-## load is handed to the reaper, which waits for it when it leaves the tree
-## (as at quit). A load left running into shutdown compiled the chapter screen
-## scripts while the engine tore them down (parse errors after the last check).
-## Runs first, while the chapter screen script is still cold.
+## An open dropped while its scene still loads on the one loader's queue
+## (services/lazy_scripts.gd): the loader lets the scene go, and its release
+## (SessionRelease at quit) waits for the load still running. A load left
+## running into shutdown compiled the chapter screen scripts while the engine
+## tore them down (parse errors after the last check). Runs first, while the
+## chapter screen script is still cold.
 func _dropped_open_load() -> void:
 	_check(not ResourceLoader.has_cached(COLD_SCRIPT), "The chapter screen script is cold at the start")
-	Reaper.ensure()
-	await process_frame
 	var card := Card.new()
 	card.start(self, "dropped-open", true)
 	card.prepare(COLD_SCENE, false)
-	_check(ResourceLoader.load_threaded_get_status(COLD_SCENE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS, "The scene still loads when the open is dropped")
+	_check(LazyScripts.status(COLD_SCENE) == LazyScripts.WAITING, "The scene still loads when the open is dropped")
 	card.cancel()
-	_check(Reaper.holds_load(COLD_SCENE), "A dropped open hands its running load to the reaper")
-	var reaper := root.get_node(Reaper.NODE_NAME)
-	root.remove_child(reaper)
-	_check(not Reaper.holds_load(COLD_SCENE) and ResourceLoader.load_threaded_get_status(COLD_SCENE) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "The reaper waits for and collects the load when it leaves the tree")
-	reaper.free()
+	LazyScripts.release()
+	_check(not LazyScripts.busy() and LazyScripts.status(COLD_SCENE) == LazyScripts.NONE, "The loader's release waits for the load and holds nothing of a dropped open")
 	await process_frame
 
 func _card_alone() -> void:
@@ -199,7 +195,7 @@ func _prepare_keeps_frames() -> void:
 	_check(phases.size() > 1 and not is_equal_approx(phases[0], phases[-1]), "The shimmer moves over those frames")
 	_check(bar.target == Card.BUILDING, "Before the chapter builds the bar waits near its end")
 	_check(not Proofs.recall(Journey.new(path, null, TIDE), state).is_empty(), "The save is remembered for the chapter's own load")
-	_check(ResourceLoader.load_threaded_get_status(scene) == ResourceLoader.THREAD_LOAD_LOADED and card._loading == scene, "The chapter scene is loaded off the main thread")
+	_check(LazyScripts.status(scene) == LazyScripts.LOADED and card._loading == scene, "The chapter scene is loaded off the main thread")
 	card.cancel()
 	await process_frame
 	_check(Card.last_cost_usec("prepare-test") == -1, "A cancelled prepared open records nothing")

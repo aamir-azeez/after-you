@@ -27,28 +27,34 @@ const ICON := 30.0
 ## Room inside a panel's edge: across, and above and below (kept short so the
 ## Full Journey column fits a 720 tall screen with every panel).
 const PAD := Vector2(14.0, 6.0)
+## A monthly gift tile shares the row with its twin, so it keeps less room round
+## its edge and its words (the Pollen title must stay on one line at 1280 wide).
+const TILE_PAD := Vector2(10.0, 6.0)
+const TILE_TITLE_SIZE := 17
+const TILE_GAP := 10
 ## The energy perk's sprouts at its right (spec `sprouts`).
 const SPROUT := 18.0
 const SPROUT_GAP := 3.0
 
 ## A panel for `spec` ({name, icon, title, body, ladder, rich, sprouts}), or a row of
 ## tiles for {name, tiles: [specs]}. `sprouts`: a row of that many full sprouts at the right.
-static func make(spec: Dictionary) -> Control:
+static func make(spec: Dictionary, tile: bool = false) -> Control:
 	if spec.has("tiles"): return _row(spec)
+	var pad := TILE_PAD if tile else PAD
 	var icon_kind := str(spec.get("icon", "room"))
 	var plum := icon_kind == CurrencyMark.FRUITS
 	var panel: PanelContainer
-	if plum: panel = Orchard.card(16, false, PAD)
+	if plum: panel = Orchard.card(16, false, pad)
 	else:
 		panel = PanelContainer.new()
 		var style := ControlTheme.rounded(FILL.get(icon_kind, FILL.room), 16)
-		ControlTheme.padded(style, PAD.x, PAD.y)
+		ControlTheme.padded(style, pad.x, pad.y)
 		panel.add_theme_stylebox_override("panel", style)
 	panel.name = str(spec.get("name", "FullJourneyPanel"))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", TILE_GAP if tile else 12)
 	panel.add_child(row)
 	row.add_child(_icon(icon_kind, float(spec.get("icon_size", ICON))))
 	var column := VBoxContainer.new()
@@ -56,18 +62,18 @@ static func make(spec: Dictionary) -> Control:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 2)
 	row.add_child(column)
-	var title := _text(str(spec.get("title", "")), TITLE_SIZE, Orchard.TEXT if plum else UiTokens.INK, _font(FREDOKA, 600.0))
+	var title := plain_label(str(spec.get("title", "")), TILE_TITLE_SIZE if tile else TITLE_SIZE, Orchard.TEXT if plum else UiTokens.INK, weighted_font(FREDOKA, 600.0))
 	title.name = "PanelTitle"
 	column.add_child(title)
 	var words := str(spec.get("body", ""))
 	if bool(spec.get("rich", false)): column.add_child(_rich(words, Orchard.TEXT_SOFT if plum else BODY, Orchard.RIPE if plum else UiTokens.INK))
 	elif not words.is_empty():
-		var body := _text(words, BODY_SIZE, Orchard.TEXT_SOFT if plum else BODY, null)
+		var body := plain_label(words, BODY_SIZE, Orchard.TEXT_SOFT if plum else BODY, null)
 		body.name = "PanelBody"
 		column.add_child(body)
 	var ladder := str(spec.get("ladder", ""))
 	if not ladder.is_empty():
-		var line := _text(ladder, BODY_SIZE, UiTokens.INK, _font(NUNITO, 800.0))
+		var line := plain_label(ladder, BODY_SIZE, UiTokens.INK, weighted_font(NUNITO, 800.0))
 		line.name = "PanelLadder"
 		column.add_child(line)
 	var sprouts := int(spec.get("sprouts", 0))
@@ -84,7 +90,7 @@ static func _row(spec: Dictionary) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 12)
 	for tile: Dictionary in spec.tiles:
-		var made := make(tile)
+		var made := make(tile, true)
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(made)
 	return row
@@ -102,8 +108,8 @@ static func _rich(words: String, color: Color, strong: Color) -> RichTextLabel:
 	body.get_v_scroll_bar().mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_theme_font_size_override("normal_font_size", BODY_SIZE)
 	body.add_theme_font_size_override("bold_font_size", BODY_SIZE)
-	body.add_theme_font_override("normal_font", _font(NUNITO, 600.0))
-	body.add_theme_font_override("bold_font", _font(NUNITO, 800.0))
+	body.add_theme_font_override("normal_font", weighted_font(NUNITO, 600.0))
+	body.add_theme_font_override("bold_font", weighted_font(NUNITO, 800.0))
 	body.add_theme_color_override("default_color", color)
 	body.text = words.replace("[b]", "[b][color=#%s]" % strong.to_html(false)).replace("[/b]", "[/color][/b]")
 	return body
@@ -128,9 +134,9 @@ static func _icon(kind: String, side: float = ICON) -> Control:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return icon
 
-static func _text(text: String, font_size: int, color: Color, font: Font) -> Label:
+static func plain_label(words: String, font_size: int, color: Color, font: Font) -> Label:
 	var label := Label.new()
-	label.text = text
+	label.text = words
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", font_size)
@@ -140,7 +146,7 @@ static func _text(text: String, font_size: int, color: Color, font: Font) -> Lab
 
 ## A weighted font. Each panel makes its own (two panels on a card), so no
 ## static cache outlives the session.
-static func _font(base: Font, weight: float) -> FontVariation:
+static func weighted_font(base: Font, weight: float) -> FontVariation:
 	var font := FontVariation.new()
 	font.base_font = base
 	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}

@@ -11,6 +11,7 @@ extends RefCounted
 ## A page that shows things for a while `glance`s them; `commit_glances` (leaving the page or the tab)
 ## marks everything glanced as seen, so a dot stays visible while the player looks at it and is gone after.
 ## `changed` fires once per change, so the Home dots and the open screens redraw from one signal.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const PATH := "user://unread-marks.json"
@@ -30,7 +31,7 @@ var _glanced: Dictionary = {}
 signal changed
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/unread_marks.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/unread_marks.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

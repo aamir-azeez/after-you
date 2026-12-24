@@ -1,6 +1,6 @@
 import { ApiError, ID_PATTERN, boundedJson, object, randomToken, text, unwrap } from "./protocol";
 import { bearerDigest } from "./http";
-import { FRIEND_REFRESH_SECONDS, friendCap, sameFriendLink, validSharedFriendRoom, type FriendBlockMemo, type FriendEdge, type FriendLink, type SharedFriendRoom } from "./friends";
+import { FRIEND_REFRESH_SECONDS, OLDER_APP_PAGE_ROWS, fitFriendsPage, friendCap, sameFriendLink, validSharedFriendRoom, type FriendBlockMemo, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
 import { interactionBlocked } from "./safety";
 import { FRIEND_ALIAS_HEADER, aliasShaped, friendAliasFor, resolveFriendAlias } from "./friend-aliases";
 import { announceToFriends } from "./live";
@@ -8,8 +8,9 @@ import { displayNamesShown, shownName } from "./display-names";
 import { limitCostly } from "./limits";
 import { outfitOf } from "./outfit";
 import { lookupUsername, shownUsername, usernameShaped, usernamesOn, usernamesShown } from "./usernames";
+import { roomStub } from "./room-stub";
 
-/** Opt-in request header for the optional `outfit` field ({h, ids}) on the accepted rows of GET /v1/friends; older apps check exact row keys. */
+/** Opt-in request header for the optional `outfit` field ({h, ids}) on the rows of GET /v1/friends (friends and requests); older apps check exact row keys and read at most OLDER_APP_PAGE_ROWS rows. */
 export const FRIEND_OUTFIT_HEADER = "X-AfterYou-Outfits";
 const exact = (v: Record<string, unknown>, keys: string[]) => {
   if (Object.keys(v).length !== keys.length || keys.some(k => !Object.hasOwn(v, k)) || v.schema_version !== 1) throw new ApiError(400, "invalid_friend_request");
@@ -39,7 +40,7 @@ async function allowed(env: Env, owner: string, peer: string): Promise<void> {
 }
 const responseLink = (owner: string, link: FriendLink, accepted = link.accepted) => ({ schema_version: 1, player_id: link.player_id, request_id: link.request_id,
   status: accepted ? "accepted" : link.requested_by === owner ? "outgoing" : "incoming" });
-/** A pending request one side pushed out of a full list (player.ts oldestIncoming) also goes from its sender's list, so it never keeps a slot there. */
+/** A pending request one side pushed out of a list at its link limit (player.ts oldestIncoming) also goes from its sender's list, so it never keeps a slot there. */
 async function clearEvicted(env: Env, holder: string, evicted: FriendLink | null): Promise<void> {
   if (evicted) await env.PLAYERS.getByName(evicted.player_id).friendForget(evicted.player_id, holder, evicted.request_id).catch(() => undefined);
 }
@@ -54,7 +55,7 @@ async function accept(env: Env, owner: string, hash: string, peer: string, reque
   if (a.link.requested_by !== peer) throw new ApiError(409, "friend_request_changed");
   // A repeat of an acceptance both sides already hold answers as it is, with no further calls or writes.
   if (a.link.accepted && b.link.accepted) return responseLink(owner, a.link);
-  unwrap(await env.PLAYERS.getByName(owner).friendApprove(owner, hash, peer, requestId));
+  unwrap(await env.PLAYERS.getByName(owner).friendApprove(owner, hash, peer, requestId, friendCap(env)));
   await allowed(env, owner, peer); await authorized(env, owner, hash);
   const [approved] = await pair(env, owner, peer, requestId);
   if (!approved.link.accepted) throw new ApiError(409, "friend_request_changed");
@@ -87,7 +88,7 @@ function friendBlocks(env: Env, owner: string, memo: FriendBlockMemo) {
 /** Never reserves a slot. The normal join route performs the authoritative join. */
 async function sharedInvite(env: Env, host: string, visitor: string, shared: SharedFriendRoom | null) {
   if (!shared) return null;
-  const result = shared.api_version === 1 ? await env.ROOMS.getByName(shared.room_id).friendInvite(host, visitor) : await env.ROOMS_V2.getByName(shared.room_id).friendInvite(host, visitor);
+  const result = await roomStub(env, shared.api_version, shared.room_id).friendInvite(host, visitor);
   if (!result.ok) return null;
   return { api_version: shared.api_version, ...result.value };
 }
@@ -157,50 +158,56 @@ export async function requestFriend(env: Env, owner: string, hash: string, peer:
   }
 }
 
+/**
+ * GET /v1/friends past its first read. `social` is that read (friendList with `blocks`), which also checked the
+ * device, so the route asks no separate auth() (index.ts).
+ */
+export async function friendsList(request: Request, env: Env, owner: string, hash: string, social: SocialState & { block_memo?: FriendBlockMemo; presence_until?: number }): Promise<unknown> {
+  const player = env.PLAYERS.getByName(owner);
+  // One edge read per friend carries the link, presence, sharing and names; blocks the owner's Player already
+  // checked and still remembers are not asked again (player.ts friendBlocks).
+  const names = displayNamesShown(request, env), usernames = usernamesShown(request, env), outfits = request.headers.get(FRIEND_OUTFIT_HEADER) === "1";
+  const memo = social.block_memo ?? { generation: "", clear: [], hidden: [] };
+  const blocks = friendBlocks(env, owner, memo);
+  const friends = (await Promise.all(social.links.map(async link => {
+    if (blocks.hidden(link.player_id)) return null;
+    const other = await env.PLAYERS.getByName(link.player_id).friendEdge(link.player_id, owner, names, usernames, outfits, social.presence_until ?? 0);
+    // A request can be between its two durable writes. Reads must not remove
+    // one side while delivery is still in flight; pending links expire.
+    if (!other || !sameFriendLink(link, other.link, owner)) {
+      // An accepted edge could only exist after both proposal writes. Its
+      // missing/replaced counterpart is a removal, not in-flight delivery.
+      if (link.accepted) unwrap(await player.friendForget(owner, link.player_id, link.request_id, hash));
+      return null;
+    }
+    const accepted = link.accepted && other.link.accepted;
+    // Recorded turns can be joined while the host is away. Presence only
+    // controls the online indicator; reciprocal consent and sharing grant access.
+    const invite = accepted ? await sharedInvite(env, link.player_id, owner, other.shared_room) : null;
+    if (await blocks.blocked(link.player_id)) return null;
+    const remaining = accepted ? Math.max(0, Math.min(90, Math.ceil((other.presence_expires_at - Date.now()) / 1000))) : 0;
+    return { player_id: link.player_id, request_id: link.request_id, status: accepted ? "accepted" : link.requested_by === owner ? "outgoing" : "incoming",
+      online: remaining > 0, expires_after_seconds: remaining, join_available: invite !== null,
+      ...(names ? { display_name: accepted ? shownName(other.display_name) : null } : {}),
+      // A username shows on every row, a request too, so a player always knows who asked or whom they asked.
+      ...(usernames ? { username: shownUsername(other.username) } : {}),
+      // The worn look of a friend or a request, only for phones that ask (the picture is drawn once per hash on the phone).
+      ...(outfits && other.look ? { outfit: await outfitOf(other.look) } : {}) };
+  }))).filter(x => x !== null);
+  // One batched local recheck replaces twenty same-owner RPCs. It also
+  // reauthorizes the device after all peer/room I/O, honors removals and keeps the block checks this read made.
+  const current = unwrap(await player.friendList(owner, hash, false, names, usernames, blocks.made()));
+  // A block that involved the owner came in during this read: every row is checked again, afresh.
+  const fresh = current.block_memo?.generation === memo.generation ? null : friendBlocks(env, owner, { generation: "", clear: [], hidden: [] });
+  const unblocked = fresh ? await Promise.all(friends.map(row => fresh.blocked(row.player_id).then(blocked => !blocked))) : null;
+  const visible = friends.filter((row, i) => (!unblocked || unblocked[i]) && current.links.some(link => link.player_id === row.player_id && link.request_id === row.request_id && !hiddenOutgoing(link, owner)));
+  // Only clients that ask get the optional alias; older ones require exactly these five keys.
+  const alias = request.headers.get(FRIEND_ALIAS_HEADER) === "2" ? friendAliasFor(env, owner) : undefined;
+  return { schema_version: 1, friend_code: owner, ...(alias ? { friend_alias: alias } : {}), ...(names ? { display_name: shownName(current.display_name) } : {}), ...(usernames ? { username: shownUsername(current.username) } : {}), refresh_after_seconds: FRIEND_REFRESH_SECONDS, shared_room: current.shared_room, friends: outfits ? visible : fitFriendsPage(visible, OLDER_APP_PAGE_ROWS) };
+}
+
 export async function routeFriends(request: Request, path: string, owner: string, env: Env): Promise<unknown> {
   const hash = await bearerDigest(request), player = env.PLAYERS.getByName(owner);
-  if (path === "/v1/friends" && request.method === "GET") {
-    // One edge read per friend carries the link, presence, sharing and names; blocks the owner's Player already
-    // checked under its current safety token are not asked again (player.ts friendBlocks).
-    const names = displayNamesShown(request, env), usernames = usernamesShown(request, env), outfits = request.headers.get(FRIEND_OUTFIT_HEADER) === "1";
-    const social = unwrap(await player.friendList(owner, hash, true, false, false, true)), memo = social.block_memo ?? { generation: "", clear: [], hidden: [] };
-    const blocks = friendBlocks(env, owner, memo);
-    const friends = (await Promise.all(social.links.map(async link => {
-      if (blocks.hidden(link.player_id)) return null;
-      const other = await env.PLAYERS.getByName(link.player_id).friendEdge(link.player_id, owner, names, usernames, outfits, social.presence_until ?? 0);
-      // A request can be between its two durable writes. Reads must not remove
-      // one side while delivery is still in flight; pending links expire.
-      if (!other || !sameFriendLink(link, other.link, owner)) {
-        // An accepted edge could only exist after both proposal writes. Its
-        // missing/replaced counterpart is a removal, not in-flight delivery.
-        if (link.accepted) unwrap(await player.friendForget(owner, link.player_id, link.request_id, hash));
-        return null;
-      }
-      const accepted = link.accepted && other.link.accepted;
-      // Recorded turns can be joined while the host is away. Presence only
-      // controls the online indicator; reciprocal consent and sharing grant access.
-      const invite = accepted ? await sharedInvite(env, link.player_id, owner, other.shared_room) : null;
-      if (await blocks.blocked(link.player_id)) return null;
-      const remaining = accepted ? Math.max(0, Math.min(90, Math.ceil((other.presence_expires_at - Date.now()) / 1000))) : 0;
-      return { player_id: link.player_id, request_id: link.request_id, status: accepted ? "accepted" : link.requested_by === owner ? "outgoing" : "incoming",
-        online: remaining > 0, expires_after_seconds: remaining, join_available: invite !== null,
-        ...(names ? { display_name: accepted ? shownName(other.display_name) : null } : {}),
-        // A username shows on every row, a request too, so a player always knows who asked or whom they asked.
-        ...(usernames ? { username: shownUsername(other.username) } : {}),
-        // The worn look of an accepted friend, only for phones that ask (the picture is drawn once per hash on the phone).
-        ...(outfits && accepted && other.look ? { outfit: await outfitOf(other.look) } : {}) };
-    }))).filter(x => x !== null);
-    // One batched local recheck replaces twenty same-owner RPCs. It also
-    // reauthorizes the device after all peer/room I/O, honors removals and keeps the block checks this read made.
-    const current = unwrap(await player.friendList(owner, hash, false, names, usernames, blocks.made()));
-    // A block that involved the owner came in during this read: every row is checked again, afresh.
-    const fresh = current.block_memo?.generation === memo.generation ? null : friendBlocks(env, owner, { generation: "", clear: [], hidden: [] });
-    const unblocked = fresh ? await Promise.all(friends.map(row => fresh.blocked(row.player_id).then(blocked => !blocked))) : null;
-    const visible = friends.filter((row, i) => (!unblocked || unblocked[i]) && current.links.some(link => link.player_id === row.player_id && link.request_id === row.request_id && !hiddenOutgoing(link, owner)));
-    // Only clients that ask get the optional alias; older ones require exactly these five keys.
-    const alias = request.headers.get(FRIEND_ALIAS_HEADER) === "2" ? friendAliasFor(env, owner) : undefined;
-    return { schema_version: 1, friend_code: owner, ...(alias ? { friend_alias: alias } : {}), ...(names ? { display_name: shownName(current.display_name) } : {}), ...(usernames ? { username: shownUsername(current.username) } : {}), refresh_after_seconds: FRIEND_REFRESH_SECONDS, shared_room: current.shared_room, friends: visible };
-  }
   if (path === "/v1/friends/request" && request.method === "POST") {
     const input = object(await boundedJson(request, 1024)); exact(input, ["schema_version", "friend_code"]);
     const code = await friendCode(env, input.friend_code);
@@ -214,7 +221,7 @@ export async function routeFriends(request: Request, path: string, owner: string
     const input = object(await boundedJson(request, 1024)); exact(input, ["schema_version", "room"]);
     if (input.room !== null && !validSharedFriendRoom(input.room)) throw new ApiError(400, "invalid_friend_request");
     if (input.room !== null) {
-      unwrap(input.room.api_version === 1 ? await env.ROOMS.getByName(input.room.room_id).friendInvite(owner, owner) : await env.ROOMS_V2.getByName(input.room.room_id).friendInvite(owner, owner));
+      unwrap(await roomStub(env, input.room.api_version, input.room.room_id).friendInvite(owner, owner));
     }
     const previous = unwrap(await player.friendList(owner, hash, false));
     // A change reaches every friend (hints and revokes below), so changes are in the costly class; a repeat is free.

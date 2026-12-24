@@ -3,8 +3,10 @@ extends "res://presentation/light_world.gd"
 ## All movement, ownership and gate decisions come from the simulation snapshot.
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
 const CarriedHands = preload("res://core/physical/carried_items.gd")
-const BallRotationBlur = preload("res://presentation/ball_rotation_blur.gd")
+const PushBall = preload("res://presentation/kit/push_ball.gd")
 const Cutaway = preload("res://presentation/kit/cutaway.gd")
+const OpenControls = preload("res://core/physical/open_controls.gd")
+const Navigation = preload("res://core/cooperative/navigation.gd")
 const GoalBeacon = preload("res://presentation/kit/goal_beacon.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 ## Pads, levers and selectors in their styles (content/dressing/piece_styles.gd).
@@ -46,8 +48,6 @@ var _physical_levers: Dictionary = {}
 ## _physical_levers holds its anchor.
 var _lever_pieces: Dictionary = {}
 var _physical_balls: Dictionary = {}
-var _ball_trails: Dictionary = {}
-var _ball_materials: Dictionary = {}
 var _weights: Dictionary = {}
 ## Crossing id -> its pulley post (kit/pieces/pulley.gd); its weight is in _weights.
 var _pulleys: Dictionary = {}
@@ -69,6 +69,9 @@ var _drift_last: Variant = null
 var descriptor_override: Dictionary = {}
 ## Ball id -> radius (m), for the barriers' lock rings (_build_barrier_extras).
 var _ball_radii: Dictionary = {}
+## Holder id -> {"node": the dotted ghost of the ball it waits for, "holder": the
+## ball pad or cradle, "prop": the ball's id}: shown while the holder is empty (_build_ball_outlines).
+var _ball_outlines: Dictionary = {}
 ## This stage's new pieces' looks (kit/new_pieces.gd), or null before a stage.
 var new_pieces: RefCounted
 ## Where the stage's pips have been (kit/turn_paths.gd), for a fog cover that
@@ -89,6 +92,8 @@ var drowning := Drowning.new(self)
 ## A closing crossing's blinking fade (kit/closing_warning.gd): the one every
 ## chapter world shows.
 var closing_warning := ClosingWarning.new(self)
+## Stair id -> its root, for the stairs that shut once let go (_hold_stair).
+var _stairs_that_shut: Dictionary = {}
 
 func load_level(definition: Dictionary) -> void:
 	chapter_definition = definition.duplicate(true)
@@ -105,6 +110,7 @@ func show_stage(stage: Dictionary) -> void:
 	_completion_view = false
 	drowning.forget()
 	closing_warning.forget()
+	_stairs_that_shut.clear()
 	_goal_beacon = null
 	_glance_left = 0.0
 	end_drift()
@@ -117,14 +123,13 @@ func show_stage(stage: Dictionary) -> void:
 	_hand_controls.clear()
 	_hand_values.clear()
 	_physical_balls.clear()
-	_ball_trails.clear()
-	_ball_materials.clear()
 	_weights.clear()
 	_pulleys.clear()
 	_cabled.clear()
 	_hatches.clear()
 	_upper_islands.clear()
 	_ball_radii.clear()
+	_ball_outlines.clear()
 	_clear_stage_marks()
 	# These are presentation defaults for the shared Lighthouse builder.
 	_configure_shared_view(view)
@@ -147,6 +152,7 @@ func show_stage(stage: Dictionary) -> void:
 		var from := _model_from()
 		_build_stair(stair)
 		_model_note(str(stair.id), from)
+		if _lets_go(stair, view): _hold_stair(str(stair.id), int(from[terrain]))
 		await _build_step()
 	for pad: Dictionary in view.get("pressure_pads", []):
 		var from := _model_from()
@@ -173,20 +179,7 @@ func show_stage(stage: Dictionary) -> void:
 		_build_obstacle(obstacle)
 	await _build_step()
 	for prop: Dictionary in physical_props:
-		var ball := sphere(float(prop.radius_cm) / 100.0, Color("d08b56"), _at(prop), terrain)
-		ball.name = str(prop.id)
-		var band := ring(float(prop.radius_cm) / 100.0, Color("344b5c"), Vector3.ZERO, ball)
-		band.scale.y = 2.4
-		band.rotation.z = PI / 2.0
-		_physical_balls[prop.id] = ball
-		# The ball takes its holder's colour in place.
-		_ball_materials[prop.id] = Primitives.own_material(ball)
-		var blur := BallRotationBlur.new()
-		blur.configure(self, ball, float(prop.radius_cm) / 100.0)
-		terrain.add_child(blur)
-		blur.set_quality(_motion_quality)
-		_motion_trails.append(blur)
-		_ball_trails[prop.id] = blur
+		_physical_balls[prop.id] = PushBall.build(str(prop.id), float(prop.radius_cm) / 100.0, _at(prop), terrain)
 	if view.has("handoff"):
 		var mark: Dictionary = view.handoff
 		ring(0.42, CREAM, _at(mark) + Vector3(0, 0.03, 0), terrain)
@@ -195,6 +188,7 @@ func show_stage(stage: Dictionary) -> void:
 		cylinder(0.4, 0.07, Color("6b8984"), at + Vector3(0, 0.035, 0), terrain)
 		ring(0.32, GOLD, at + Vector3(0, 0.085, 0), terrain)
 		for side in [-1, 1]: sphere(0.08, CREAM, at + Vector3(side * 0.34, 0.13, 0), terrain)
+	_build_ball_outlines(view, goal, physical_props)
 	for drop: Dictionary in view.get("drops", []):
 		var rect: Array = drop.rect_cm
 		var center := point([(rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5])
@@ -209,7 +203,7 @@ func show_stage(stage: Dictionary) -> void:
 		for index in range(4):
 			box(Vector3(float(rect[2] - rect[0]) / 100.0, 0.035, 0.035), CREAM, Vector3(0, 0, (float(index) - 1.5) * float(rect[3] - rect[1]) / 400.0), hatch)
 		if str(drop.get("requires_lever", "")).is_empty(): hatch.visible = false
-		else: _hatches[drop.requires_lever] = hatch
+		else: _hatches[drop] = hatch
 		if marked: ring(0.32, TEAL, center + Vector3(0, 0.025, 0), terrain)
 		# Dashes inside the open shaft make its landing legible from above.
 		for index in range(3): sphere(0.035, CREAM, center + Vector3(0, height * float(index + 1) / 4.0, 0), terrain)
@@ -337,6 +331,13 @@ func drift_following() -> String:
 
 func drifting() -> bool:
 	return not _drift_id.is_empty()
+
+## The empty holders' ball outlines pulse gently, as an item pedestal's do.
+func _advance_ambient(delta: float) -> void:
+	super._advance_ambient(delta)
+	for id: String in _ball_outlines:
+		var node: Node3D = _ball_outlines[id].node
+		if node.visible: SocketKit.pulse(node, time, reduced_motion)
 
 ## Hands the camera back to the spirit (it eases back at DRIFT_BACK_EASE).
 func end_drift() -> void:
@@ -696,6 +697,36 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 	pad_pieces[pad.id] = piece
 	_physical_pads[pad.id] = piece.rim
 
+## Every ball holder (each ball pad and a ball home stage's cradle, as the rules hold
+## them: runtime.gd _ball_holders) shows a dotted ghost of the ball it waits for,
+## standing where the ball will rest and facing the camera, in the look of an item
+## pedestal's outline (kit/pieces/socket.gd ghost_outline). Its size and centre come
+## from the drawn ball (_physical_balls), so it follows the ball's model. present()
+## hides it while the ball is in.
+func _build_ball_outlines(view: Dictionary, goal: Dictionary, balls: Array) -> void:
+	var holders: Array = view.get("ball_pads", []).duplicate()
+	if view.goal_policy.kind == "ball_home": holders.append(goal.merged({"prop_id": str(view.goal_policy.prop_id)}))
+	for holder: Dictionary in holders:
+		var id := str(holder.prop_id)
+		if not _physical_balls.has(id) or not balls.any(func(prop: Dictionary) -> bool: return str(prop.id) == id): continue
+		var drawn := _drawn_box(_physical_balls[id])
+		var root := Node3D.new()
+		root.name = "BallOutline_" + str(holder.id)
+		root.position = _at(holder)
+		terrain.add_child(root)
+		var node: Node3D = SocketKit.ghost_outline(root, maxf(drawn.size.x, drawn.size.z) * 0.5, Vector3(0, RouteBarriers.BALL_LIFT, 0) + drawn.get_center())
+		_ball_outlines[str(holder.id)] = {"node": node, "holder": holder, "prop": id}
+
+## The box `node` is drawn in, in its own space: its mesh, else its meshes below it.
+func _drawn_box(node: Node3D) -> AABB:
+	if node is VisualInstance3D: return (node as VisualInstance3D).get_aabb()
+	var box := AABB()
+	for child: Node in node.find_children("*", "VisualInstance3D", true, false):
+		var part := (child as VisualInstance3D)
+		var placed: AABB = node.global_transform.affine_inverse() * part.global_transform * part.get_aabb() if node.is_inside_tree() else part.get_aabb()
+		box = placed if box.size == Vector3.ZERO else box.merge(placed)
+	return box
+
 ## A valve's dial marks for a selector (kit/pieces/selector.gd): per value,
 ## how many bands; one each by default.
 func _look_marks(control: Dictionary) -> Array:
@@ -762,9 +793,9 @@ func _shares_floor(a: Vector3, b: Vector3) -> bool:
 func _route_islands() -> Array:
 	return chapter_definition.get("islands", [])
 
-## The lock ring round each rolling ball, beside the stage's barriers.
+## The push ring round each rolling ball, beside the stage's barriers.
 func _build_barrier_extras() -> void:
-	route_barriers.build_rings(_physical_balls, _ball_radii, terrain)
+	route_barriers.build_rings(_physical_balls, _ball_radii, terrain, {"p0": GOLD, "p1": TEAL})
 
 func _at(value: Dictionary) -> Vector3:
 	return point(value.position_cm) + Vector3(0, _surface_height(str(value.get("surface_id", ""))), 0)
@@ -835,22 +866,27 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	for id: String in _physical_balls:
 		var prop: Dictionary = state.get("props", {}).get(id, {})
 		if prop.is_empty(): continue
-		# A persistent claim authorizes a future push; only native contact means
-		# this spirit is currently using the ball. Snapshots without a cue stay neutral.
-		var holder := str(prop.get("controller_slot", ""))
-		var material := _ball_materials[id] as StandardMaterial3D
-		material.albedo_color = GOLD if holder == "p0" else TEAL if holder == "p1" else CREAM
 		var target := Vector3(float(prop.x) / 100.0, float(prop.get("height", 0)) / 100.0 + RouteBarriers.BALL_LIFT, float(prop.z) / 100.0)
 		if not immediate:
 			var displacement: Vector3 = target - _physical_balls[id].position
 			_physical_balls[id].rotate_x(displacement.z / 0.2)
 			_physical_balls[id].rotate_z(-displacement.x / 0.2)
 		_physical_balls[id].position = target
-		var trail: Node3D = _ball_trails[id]
-		trail.tint = material.albedo_color
-		trail.set_motion_allowed(str(prop.get("status", "")) == "free" and str(prop.get("socket_id", "")).is_empty(), immediate)
+	var held: Dictionary = {}
+	for id: String in _ball_outlines:
+		var entry: Dictionary = _ball_outlines[id]
+		var ball: Dictionary = state.get("props", {}).get(entry.prop, {})
+		var holder: Dictionary = entry.holder
+		var inside := not ball.is_empty() and str(ball.get("surface_id", "")) == str(holder.surface_id) and Vector2(float(ball.x), float(ball.z)).distance_to(Vector2(float(holder.position_cm[0]), float(holder.position_cm[1]))) <= float(holder.radius_cm)
+		entry.node.visible = not inside
+		if inside: held[str(entry.prop)] = true
+	# The ring round a ball, in its pusher's colour: only while a pip pushes it, never at rest or in a holder.
+	for id: String in _physical_balls:
+		var prop: Dictionary = state.get("props", {}).get(id, {})
+		var pusher := "" if held.has(id) or prop.is_empty() else str(prop.get("controller_slot", ""))
+		route_barriers.show_ring(id, pusher, _physical_balls[id].position)
 	for id: String in _lever_pieces: _lever_pieces[id].set_pulled(bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
-	for id: String in _hatches: _set_hatch(_hatches[id], bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
+	for drop: Dictionary in _hatches: _set_hatch(_hatches[drop], Navigation.drop_open(drop, state.get("bridges", {}), state.get("levers", {})), immediate or reduced_motion)
 	for id: String in _physical_pads:
 		var pressed: bool = state.get("hold_pads", {}).get(id, false)
 		_glow(_physical_pads[id], LIGHT_COLOR, 1.0 if pressed else 0.0)
@@ -863,6 +899,8 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	if new_pieces != null: new_pieces.present(state, immediate or reduced_motion)
 	if immediate: _snap_follow()
 	closing_warning.show(state.get("route_progress", {}).get("closing", {}))
+	for id: String in _stairs_that_shut:
+		_stairs_that_shut[id].visible = str(state.get("drowned", {}).get("route", "")) != id or bool(state.get("bridges", {}).get(id, false))
 	_present_drowned(state)
 
 ## What of crossing `id` goes when it shuts, for the closing warning to fade
@@ -876,6 +914,24 @@ func closing_parts(id: String) -> Array:
 	for node: Variant in closing_with.get(id, []):
 		if node is Node3D and is_instance_valid(node): parts.append(node)
 	return parts
+
+## Whether a pip can be on stair `stair` as it shuts: the shared ball's rules
+## (rules 21) and a level that lets go (OpenTurns.let_go), where a crossing is
+## open only while its control holds it.
+func _lets_go(stair: Dictionary, view: Dictionary) -> bool:
+	return (chapter_definition.has(OpenTurns.LET_GO) or int(chapter_definition.get("simulation_version", 0)) >= OpenControls.SHARED_BALL_RULES_VERSION) and view.get("gates", []).any(func(gate: Dictionary) -> bool: return gate.route_id == stair.id)
+
+## Puts what stair `id` was built of (the terrain's children from `first` on)
+## under one root, so the closing warning fades it whole and it goes from under
+## a pip that falls as it shuts. A shut stair stands behind its gates again.
+func _hold_stair(id: String, first: int) -> void:
+	var root := Node3D.new()
+	root.name = "Stair_" + id
+	var parts := terrain.get_children().slice(first)
+	terrain.add_child(root)
+	for part: Node in parts: part.reparent(root, false)
+	closing_with[id] = [root]
+	_stairs_that_shut[id] = root
 
 ## Who drowned or fell, from the snapshot (kit/drowning.gd), shoved over the
 ## edge first when something knocked it off (_knock_shove). The water world

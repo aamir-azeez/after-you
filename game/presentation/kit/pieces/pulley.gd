@@ -19,6 +19,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## and lights a lantern. Every part keeps a few millimetres off its
 ## neighbours' faces, and their widths are odd millimetres, so no face lands on
 ## a wall or floor edge laid on whole centimetres: nothing z-fights at any zoom.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Styles = preload("res://content/dressing/prop_styles.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -45,7 +46,7 @@ const TIMBER := Color("8a6b4e")
 const TIMBER_LIGHT := Color("b08a62")
 const STONE := Color("a3906f")
 const ROOF := Color("b5654a")
-const ROPE := Color("d1b98c")
+const ROPE := Parts.ROPE_PALE
 const LAMP := Color("ffd894")
 const LAMP_OFF := Color("cdbf9a")
 const PLASTER := Color("efe2c4")
@@ -105,7 +106,7 @@ func drop() -> float:
 ## its foot's height (post space x, z); what lies at the foot is laid only
 ## wholly on one of them.
 static func build(pulley_style: String, at: Vector3, parent: Node3D, ground: Array[Rect2] = []) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/pulley.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/pulley.gd").new()
 	piece._make(pulley_style if pulley_style in STYLES else STYLES[0], at, parent, ground)
 	return piece
 

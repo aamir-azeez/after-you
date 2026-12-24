@@ -6,6 +6,7 @@ signal request_result(id: String, operation: String, payload: String)
 signal request_error(id: String, operation: String, code: String, message: String, cancelled: bool)
 signal customer_info_updated(payload: String)
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ReviewAccess = preload("res://services/review_access.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -31,7 +32,7 @@ var _waiting_reads: Array[Dictionary] = []
 static func shared(tree: SceneTree, native: Object) -> Node:
 	var current: Node = _shared.get_ref() if _shared != null else null
 	if is_instance_valid(current): return current
-	current = load("res://services/purchase_session.gd").new()
+	current = LazyScripts.fetch("res://services/purchase_session.gd").new()
 	current._native = native
 	current._connect_native_signals()
 	_shared = weakref(current)

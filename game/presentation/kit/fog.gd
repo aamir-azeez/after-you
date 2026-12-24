@@ -14,6 +14,7 @@ extends RefCounted
 ## control, pad and goal, so no gate, gap, stair or water is ever hidden. It
 ## stays under a pip's knees (TOP). Built once per stage; present() rewrites
 ## the blots only when a lantern changes, drift() moves them a little.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
 const STYLES := ["mist"]
@@ -55,7 +56,7 @@ var _cleared: Array[bool] = []
 ## for "none" or no lantern.
 static func build(fog_style: String, view: Dictionary, lanterns: Dictionary, parent: Node3D) -> RefCounted:
 	if fog_style not in STYLES or lanterns.is_empty(): return null
-	var fog: RefCounted = load("res://presentation/kit/fog.gd").new()
+	var fog: RefCounted = LazyScripts.fetch("res://presentation/kit/fog.gd").new()
 	fog._make(view, lanterns, parent)
 	return fog
 

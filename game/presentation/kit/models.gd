@@ -20,6 +20,7 @@ extends RefCounted
 ## A slot's colour is a Color, or {"color", "roughness", "glow", "energy"} for
 ## a slot that glows (still parts only: a glow cannot ride on vertex colours).
 ## A slot with no colour is drawn magenta and pushes an error.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
@@ -104,7 +105,7 @@ static func painted(path: String, part: String, colors: Dictionary) -> ArrayMesh
 	tool.index()
 	var mesh := tool.commit()
 	_painted[key] = mesh
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/models.gd"), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/models.gd"), "release_cached"))
 	return mesh
 
 ## Lets go of every kept model and painted mesh (SessionRelease calls this).
@@ -138,8 +139,8 @@ static func _model(path: String) -> Dictionary:
 	if _models.has(path): return _models[path]
 	var model: Dictionary = {}
 	_models[path] = model
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/models.gd"), "release_cached"))
-	var scene := load(path) as PackedScene
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/models.gd"), "release_cached"))
+	var scene := LazyScripts.fetch(path) as PackedScene
 	if scene == null:
 		push_error("Models: cannot load %s" % path)
 		return model

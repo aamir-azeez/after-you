@@ -9,6 +9,7 @@ extends RefCounted
 ## "category_<id>"), so code and tests find a row with find_child(id) whatever
 ## its wording. Row and tile text is drawn by labels inside the control, which
 ## ignore the mouse, so the whole row or tile is one touch target.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
@@ -300,6 +301,25 @@ static func info_row(row: Dictionary) -> Control:
 	var title: Label = texts.get_node("Label")
 	if str(row.label).is_empty(): title.visible = false
 	var holder := pad(texts, ROW_PAD, 16)
+	holder.name = str(row.id)
+	return holder
+
+## A group heading over a run of rows: the title face (Fredoka, as the game's other section headings) a size up, with a mint bar beside it and room above. No surface, so it never reads as a row to tap.
+static func heading_row(row: Dictionary) -> Control:
+	var line := _hbox(10)
+	var bar := ColorRect.new()
+	bar.color = TRACK_ON_EDGE
+	bar.custom_minimum_size = Vector2(5, 22)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(bar)
+	var title := label(str(row.label), 24, INK, 600, true)
+	title.name = "Label"
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(title)
+	var holder := pad(line, ROW_PAD, 8)
+	holder.add_theme_constant_override("margin_top", 22)
 	holder.name = str(row.id)
 	return holder
 
@@ -631,7 +651,7 @@ static func _knob(color: Color, side: int) -> Texture2D:
 		knob.height = side
 		_knobs[key] = knob
 		# GPU textures kept in a static: let them go before the renderer stops.
-		SessionRelease.on_exit(Callable(load("res://presentation/settings_kit.gd"), "release_cached"))
+		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/settings_kit.gd"), "release_cached"))
 	return _knobs[key]
 
 ## Lets go of the kept knobs (SessionRelease calls this at shutdown).

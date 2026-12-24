@@ -414,6 +414,14 @@ static func flying(from: Dictionary, to: Dictionary, elapsed: int, duration: int
 	var height := int(from.height) + (int(to.height) - int(from.height)) * elapsed / duration + 4 * THROW_ARC_CM * elapsed * (duration - elapsed) / (duration * duration)
 	return {"holder": "", "spot": "", "x": x, "z": z, "height": height, "surface_id": ""}
 
+## The state of a thrown item `elapsed` of `duration` ticks along its straight slide from
+## `from` to `to` ({x, z, height}): where its arc came down to where it comes to rest.
+static func sliding(from: Dictionary, to: Dictionary, elapsed: int, duration: int) -> Dictionary:
+	var x := int(from.x) + (int(to.x) - int(from.x)) * elapsed / duration
+	var z := int(from.z) + (int(to.z) - int(from.z)) * elapsed / duration
+	var height := int(from.height) + (int(to.height) - int(from.height)) * elapsed / duration
+	return {"holder": "", "spot": "", "x": x, "z": z, "height": height, "surface_id": ""}
+
 ## Whether item state `state` is in flight (resting nowhere, held by nobody).
 static func in_flight(state: Dictionary) -> bool:
 	return str(state.holder).is_empty() and str(state.spot).is_empty() and str(state.surface_id).is_empty()

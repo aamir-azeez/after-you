@@ -23,6 +23,7 @@ extends HBoxContainer
 ## Reduce motion). The chip never works out a gain itself: whoever shows it
 ## knows what the player last saw (presentation/pollen_play_flow.gd for Home).
 ## One tween per gain; nothing runs per frame.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 const Orchard = preload("res://presentation/kit/orchard_surface.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
@@ -71,7 +72,7 @@ var _fruit_row: HBoxContainer
 ## `fruits`: [] hides the Fruit half, [n] shows it with n Fruits, [WAITING] with the
 ## placeholder (fruits_for() says which).
 static func make(balance: int, plus: bool, fruits: Array = []) -> Control:
-	var chip: Control = load("res://presentation/kit/pollen_chip.gd").new()
+	var chip: Control = LazyScripts.fetch("res://presentation/kit/pollen_chip.gd").new()
 	chip._build(balance, plus, fruits)
 	return chip
 

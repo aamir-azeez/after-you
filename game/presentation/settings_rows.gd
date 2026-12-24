@@ -14,7 +14,7 @@ const Typed = preload("res://services/typed_values.gd")
 ## - kind: TOGGLE (on/off, drawn as a tile with its "icon" in a two-column
 ##   grid above the category's other rows), CHOICE (one of "options": [[value, label], ...]),
 ##   LINK (opens another screen: "open"), ACTION (acts in place: "run", or
-##   "inline" which gets the row's Detail box and the row) or INFO (text only).
+##   "inline" which gets the row's Detail box and the row) or INFO (text only), or a group heading with "heading": true).
 ## - label, note: PlayerCopy text, or a Callable for text that changes.
 ## - key: the saved setting it reads and writes (host.saves settings), or
 ##   "get" and "set" (returns whether it was kept) for a value of its own.
@@ -82,7 +82,7 @@ static func rows(host: Node) -> Array[Dictionary]:
 	var account: Node = host.account_flow
 	var games: Node = host.platform_games_flow
 	var state := func(names: Array) -> Callable: return func() -> bool: return account.panel_state() in names
-	return [
+	var all: Array[Dictionary] = [
 		# The three levels; 0 is silent. Saved when the finger lets go.
 		{"id": "music_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_MUSIC_VOLUME, "note": PlayerCopy.SETTINGS_MUSIC_VOLUME_NOTE, "key": "music_volume"},
 		{"id": "sound_volume", "category": EVERYDAY, "kind": SLIDER, "label": PlayerCopy.SETTINGS_SOUND_VOLUME, "note": PlayerCopy.SETTINGS_SOUND_VOLUME_NOTE, "key": "sound_volume"},
@@ -101,6 +101,8 @@ static func rows(host: Node) -> Array[Dictionary]:
 			"get": func() -> bool: return bool(host.saves.data.settings.get("photos", false)),
 			"set": func(on: bool) -> bool: return host.settings_flow.choose_photos(on),
 			"visible_if": func() -> bool: return host.relay_session != null and host.relay_session.photos_available() and host.relay_session.photos_setting_supported()},
+		# Quick chat (services/quick_chat.gd): lines over a pip and the chat button.
+		{"id": "quick_chat", "icon": preload("res://assets/ui/chat.svg"), "category": FRIENDS, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_QUICK_CHAT, "note": PlayerCopy.SETTINGS_QUICK_CHAT_NOTE, "key": "quick_chat"},
 		# The race ghost (presentation/race_ghost_view.gd), on by default; shown while the server has it on.
 		{"id": "race_ghost", "icon": preload("res://assets/ui/settings/race-ghost.svg"), "category": PLAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_RACE_GHOST, "note": PlayerCopy.SETTINGS_RACE_GHOST_NOTE, "key": "race_ghost",
 			"visible_if": func() -> bool: return host.relay_session != null and host.relay_session.race_ghost_supported()},
@@ -110,31 +112,6 @@ static func rows(host: Node) -> Array[Dictionary]:
 			"set": func(value: Variant) -> bool: return host.settings_flow.choose_look(str(value)),
 			"cards": look_cards(), "suggested": func() -> String: return GraphicsPolicy.preset(GraphicsSuggest.saved(host.saves.data.settings)).quality,
 			"options": look_cards().map(func(card: Dictionary) -> Array: return [card.value, card.title])},
-		{"id": "look_full_size", "category": GRAPHICS, "kind": CHOICE, "label": PlayerCopy.SETTINGS_KNOB_FULL_SIZE, "note": PlayerCopy.SETTINGS_KNOB_FULL_SIZE_NOTE,
-			"options": [["standard", PlayerCopy.SETTINGS_KNOB_STANDARD], ["full", PlayerCopy.SETTINGS_KNOB_FULL]],
-			"get": func() -> String: return "full" if GraphicsPolicy.custom_knobs(host.saves.data.settings).full_size else "standard",
-			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("full_size", str(value) == "full"),
-			"visible_if": func() -> bool: return custom_open(host)},
-		{"id": "look_edges", "category": GRAPHICS, "kind": KNOB, "label": PlayerCopy.SETTINGS_KNOB_EDGES,
-			"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings).edges,
-			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("edges", bool(value)),
-			"visible_if": func() -> bool: return custom_open(host)},
-		{"id": "look_shadows", "category": GRAPHICS, "kind": KNOB, "label": PlayerCopy.SETTINGS_KNOB_SHADOWS,
-			"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings).shadows,
-			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("shadows", bool(value)),
-			"visible_if": func() -> bool: return custom_open(host)},
-		{"id": "look_water", "category": GRAPHICS, "kind": KNOB, "label": PlayerCopy.SETTINGS_KNOB_WATER,
-			"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings).water,
-			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("water", bool(value)),
-			"visible_if": func() -> bool: return custom_open(host)},
-		{"id": "look_trails", "category": GRAPHICS, "kind": KNOB, "label": PlayerCopy.SETTINGS_KNOB_TRAILS,
-			"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings).trails,
-			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("trails", bool(value)),
-			"visible_if": func() -> bool: return custom_open(host)},
-		{"id": "look_lights", "category": GRAPHICS, "kind": KNOB, "label": PlayerCopy.SETTINGS_KNOB_LIGHTS,
-			"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings).lights,
-			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("lights", bool(value)),
-			"visible_if": func() -> bool: return custom_open(host)},
 		{"id": "frame_rate", "category": GRAPHICS, "kind": CHOICE, "label": PlayerCopy.SETTINGS_FRAME_RATE, "note": PlayerCopy.SETTINGS_FRAME_RATE_NOTE, "key": "frame_rate",
 			"options": [["30", PlayerCopy.SETTINGS_FPS_30], ["60", PlayerCopy.SETTINGS_FPS_60], ["unlimited", PlayerCopy.SETTINGS_FPS_UNLIMITED]]},
 
@@ -217,6 +194,32 @@ static func rows(host: Node) -> Array[Dictionary]:
 			"visible_if": func() -> bool: return PollenOdds.shown(host._names_scope())},
 		{"id": "licenses", "category": ABOUT, "kind": INFO, "label": PlayerCopy.SETTINGS_LICENSES, "note": PlayerCopy.MAIN_0A022EF54291, "expand": func() -> Array: return license_rows(host)},
 	]
+	var after := all.find_custom(func(row: Dictionary) -> bool: return row.id == "graphics_quality") + 1
+	var knobs := knob_rows(host)
+	for index: int in range(knobs.size()): all.insert(after + index, knobs[index])
+	return all
+
+## Custom's rows under the Look cards: a heading per group, then its switches
+## (services/graphics_policy.gd KNOB_IDS). Each knob is a row: "label" is the
+## player's word for it.
+static func knob_rows(host: Node) -> Array[Dictionary]:
+	var groups := [
+		[PlayerCopy.SETTINGS_GROUP_PICTURE, [["full_size", PlayerCopy.SETTINGS_KNOB_FULL_SIZE], ["edges", PlayerCopy.SETTINGS_KNOB_EDGES]]],
+		[PlayerCopy.SETTINGS_GROUP_LIGHT, [["shadows", PlayerCopy.SETTINGS_KNOB_SHADOWS], ["bounce", PlayerCopy.SETTINGS_KNOB_BOUNCE], ["lamps", PlayerCopy.SETTINGS_KNOB_LAMPS]]],
+		[PlayerCopy.SETTINGS_GROUP_WATER, [["water", PlayerCopy.SETTINGS_KNOB_WATER], ["rings", PlayerCopy.SETTINGS_KNOB_RINGS], ["fog", PlayerCopy.SETTINGS_KNOB_FOG]]],
+		[PlayerCopy.SETTINGS_GROUP_MOVING, [["trails", PlayerCopy.SETTINGS_KNOB_TRAILS], ["footprints", PlayerCopy.SETTINGS_KNOB_FOOTPRINTS], ["fireflies", PlayerCopy.SETTINGS_KNOB_FIREFLIES]]],
+		[PlayerCopy.SETTINGS_GROUP_SCENERY, [["tufts", PlayerCopy.SETTINGS_KNOB_TUFTS], ["far_sky", PlayerCopy.SETTINGS_KNOB_FAR_SKY]]],
+	]
+	var result: Array[Dictionary] = []
+	for group: Array in groups:
+		result.append({"id": "look_group_%s" % group[1][0][0], "category": GRAPHICS, "kind": INFO, "heading": true, "label": group[0], "visible_if": func() -> bool: return custom_open(host)})
+		for knob: Array in group[1]:
+			var id: String = knob[0]
+			result.append({"id": "look_" + id, "category": GRAPHICS, "kind": KNOB, "label": knob[1],
+				"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings)[id],
+				"set": func(value: Variant) -> bool: return host.settings_flow.set_knob(id, bool(value)),
+				"visible_if": func() -> bool: return custom_open(host)})
+	return result
 
 ## Whether Look is on Custom, which shows the knobs.
 static func custom_open(host: Node) -> bool:

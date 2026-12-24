@@ -13,6 +13,7 @@ extends RefCounted
 ##
 ## Cost: one cached mesh for every icon, in the ring's shared cream material,
 ## one small draw each (left out of the static fold, see UNFOLDED_META).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
@@ -119,7 +120,7 @@ static func icon_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	_mesh = ArrayMesh.new()
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/throw_mark.gd"), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/throw_mark.gd"), "release_cached"))
 	return _mesh
 
 ## Lets go of the icon's mesh (SessionRelease calls this at shutdown).

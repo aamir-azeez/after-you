@@ -11,6 +11,7 @@ extends PanelContainer
 ## timer set to the next moment what it shows changes (at most once a minute,
 ## never seconds), only while the meter shows. A meter with nothing kept (or
 ## energy off) hides itself. No red, no sound, no hurry words.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const SproutMark = preload("res://presentation/kit/sprout_mark.gd")
 const DashedBox = preload("res://presentation/kit/dashed_box.gd")
@@ -52,7 +53,7 @@ static func card(energy: RefCounted, player: Dictionary) -> PanelContainer:
 	return _made(energy, player, CARD)
 
 static func _made(energy: RefCounted, player: Dictionary, kind: String) -> PanelContainer:
-	var meter: PanelContainer = load("res://presentation/duels/energy_meter.gd").new()
+	var meter: PanelContainer = LazyScripts.fetch("res://presentation/duels/energy_meter.gd").new()
 	meter.name = "EnergyMeter" if kind == PILL else "EnergyMeterCard"
 	meter.store = energy
 	meter.scope = player

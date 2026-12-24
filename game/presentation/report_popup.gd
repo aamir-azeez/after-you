@@ -11,6 +11,7 @@ extends CanvasLayer
 ##   {"name": "Finn", "send": Callable(reason)}  a sender that keeps its own retries and toast (the public duel card)
 ## The sending, the saved report and its retries stay in services/safety_client.gd. The popup closes first, then the
 ## report goes out and a toast says it was received, or why it was not (the client's last_error).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Modal = preload("res://presentation/in_game_modal.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
@@ -46,7 +47,7 @@ var _root: Control
 ## Opens the pop-up over `parent`; returns it (go_back() closes it, as Android Back does). on_closed runs when it
 ## closes, sent or not.
 static func open(parent: Node, target: Dictionary, toast: Callable = Callable(), on_closed: Callable = Callable()) -> CanvasLayer:
-	var popup: CanvasLayer = load("res://presentation/report_popup.gd").new()
+	var popup: CanvasLayer = LazyScripts.fetch("res://presentation/report_popup.gd").new()
 	popup._target = target
 	popup._toast = toast
 	popup.name = "ReportPopup"

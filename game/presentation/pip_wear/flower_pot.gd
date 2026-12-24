@@ -5,10 +5,11 @@ extends RefCounted
 ## down, a pale rim on the head and a dark matte opening under it. One baked
 ## mesh, one draw call.
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 
 const POT := Color("c68160")
 const POT_RIM := Color("e7b58c")
-const INK := Color("193d39")
+const INK := UiTokens.INK
 
 ## Its outline from bottom to top ([radius, height, colour], kit Parts.lathe).
 const PROFILE := [[0.0, 0.004, INK], [0.135, 0.0, POT_RIM], [0.176, 0.0, POT_RIM], [0.18, 0.052, POT_RIM], [0.152, 0.056, POT], [0.118, 0.215, POT], [0.0, 0.222, POT]]

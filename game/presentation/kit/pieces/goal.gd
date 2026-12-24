@@ -44,6 +44,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## lantern, the lamp or the window pane), `ring`, and `light`, an omni light
 ## the world brightens, stood in the parent's space beside the goal. A window
 ## style also keeps `window` for house_window.gd present.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const WindowVisual = preload("res://presentation/house_window.gd")
 const Look = preload("res://presentation/kit/look.gd")
 const Bell = preload("res://presentation/kit/pieces/bell.gd")
@@ -140,7 +141,7 @@ var _missing := false
 ## A goal in `style` at `at` (parent space, on its floor) under `parent`,
 ## `radius_m` across.
 static func build(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/goal.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/goal.gd").new()
 	piece._make(goal_style if goal_style in STYLES else "bell", at, radius_m, parent)
 	return piece
 

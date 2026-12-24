@@ -33,6 +33,7 @@ extends Node
 ## card (taken, refused, the price); the GET read fills the price and the
 ## suggested name after the card opens. The Friends page then shows the new
 ## friend code at once (friends_flow username_changed).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const DisplayNameClient = preload("res://services/display_name_client.gd")
 const PROMPT_PATH := "res://presentation/display_name_prompt.gd"
@@ -142,7 +143,7 @@ func _open_username(parent: Control, editing: bool, opener: Control, hint_later:
 		"price": {},
 		"get_pollen": func(link: Control) -> void: _open_short(parent, link),
 	}
-	var modal: Control = load(PROMPT_PATH).open(parent, context, opener)
+	var modal: Control = LazyScripts.fetch(PROMPT_PATH).open(parent, context, opener)
 	_prompt = weakref(modal)
 	_read_username(modal, editing)
 
@@ -193,7 +194,7 @@ func _save_username(_choice: String, name: String) -> Dictionary:
 	if current.is_empty(): return {"closed": true}
 	var body := {"schema_version": 1, "username": name}
 	# While the shop is on, the price shown beside Save goes too, so the server never charges one the player did not see.
-	if Wardrobe.shared().shop(str(current.server), str(current.owner)): body["pollen_price"] = load(PROMPT_PATH).choice_cost(_prompt_price, _own_username(), "typed", name)
+	if Wardrobe.shared().shop(str(current.server), str(current.owner)): body["pollen_price"] = LazyScripts.fetch(PROMPT_PATH).choice_cost(_prompt_price, _own_username(), "typed", name)
 	var response: Dictionary = await _username_request(HTTPClient.METHOD_PUT, body)
 	if scope() != current: return {"closed": true}
 	var data: Variant = response.get("data")
@@ -257,7 +258,7 @@ func _open(parent: Control, editing: bool, opener: Control, hint_later: bool = f
 		"price": _price_for_prompt(current),
 		"get_pollen": func(link: Control) -> void: _open_short(parent, link),
 	}
-	var modal: Control = load(PROMPT_PATH).open(parent, context, opener)
+	var modal: Control = LazyScripts.fetch(PROMPT_PATH).open(parent, context, opener)
 	_prompt = weakref(modal)
 	# An offer this session never learned (a launch read that failed) is read again; the card follows it.
 	if platform != null: platform.ensure_started()
@@ -376,7 +377,7 @@ func _save(choice: String, name: String) -> Dictionary:
 	var current := scope()
 	if current.is_empty(): return {"closed": true}
 	var own: Dictionary = DisplayNames.shared().own(current.server, current.owner)
-	var shown: int = load(PROMPT_PATH).choice_cost(_prompt_price, own, choice, name)
+	var shown: int = LazyScripts.fetch(PROMPT_PATH).choice_cost(_prompt_price, own, choice, name)
 	if DisplayNames.shared().choose(current.server, current.owner, choice, name).is_empty():
 		var wrong := DisplayNames.problem(name) if choice != "anonymous" else ""
 		return {"closed": false, "code": wrong if not wrong.is_empty() else "characters"}
@@ -388,6 +389,12 @@ func _save(choice: String, name: String) -> Dictionary:
 		var refusal := {"closed": false, "code": refusal_code(str(answer.get("code", "")))}
 		if not str(answer.get("text", "")).is_empty(): refusal["text"] = answer.text
 		return refusal
+	# A typed or platform name needs the server's word check, so it is not kept without an answer: a send that
+	# failed (offline, or the server's word list not loaded) says why on the card and the name is not saved.
+	if not answer.get("done", false) and choice != "anonymous" and not _client().sending() and not _client().scope().is_empty():
+		DisplayNames.shared().settle(current.server, current.owner, int(DisplayNames.shared().own(current.server, current.owner).revision), {"ok": false, "code": "name_needs_server"})
+		_refresh_chips()
+		return {"closed": false, "code": "name_needs_server"}
 	# Kept on this phone after a send that did not go through: say the friends will see it later.
 	# A send still out (a slow server) says nothing here; a refusal that comes later is said by _settled.
 	if not answer.get("done", false) and not _client().sending() and not _client().scope().is_empty() and host != null and host.has_method("_toast"): host._toast(PlayerCopy.DISPLAY_NAME_SAVED_OFFLINE)

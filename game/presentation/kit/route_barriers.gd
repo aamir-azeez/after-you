@@ -139,7 +139,6 @@ const WIGGLE_LEAN := 0.12
 const WIGGLE_RATE := 42.0
 ## The lock ring round a ball: this far out from it, its tube this thick.
 const BALL_RING_OUT := 0.07
-const BALL_RING_COLOUR := Color("6d6a64")
 ## How high a ball's centre is drawn over its floor (cooperative_world draws it there too).
 const BALL_LIFT := 0.2
 
@@ -160,9 +159,9 @@ var _event_tick := -1
 static var _part_bounds: Dictionary = {}
 const NO_EVENTS := []
 var _reduced_motion := false
-## The ball lock rings: prop id -> node, and each ball's radius (m).
+## The ball push rings: prop id -> node, and each pip slot's ring colour.
 var _rings: Dictionary = {}
-var _ring_radius: Dictionary = {}
+var _ring_colours: Dictionary = {}
 
 func _init(world: Node3D = null) -> void:
 	_world = world
@@ -181,7 +180,7 @@ func clear() -> void:
 	_clock = 0.0
 	_event_tick = -1
 	_rings.clear()
-	_ring_radius.clear()
+	_ring_colours = {}
 
 ## Leaves out the stair gate of `route_id`: the world draws its closed state
 ## itself (`why`, for tests). Owner gates stay.
@@ -644,7 +643,6 @@ static func _cuboid(tool: SurfaceTool, shape: Transform3D, size: Vector3, colour
 ## ring) starts nothing new. Returns the tick's new pushes, for the world to
 ## bump its spirits.
 func present(state: Dictionary) -> Array:
-	_present_rings(state)
 	var tick := int(state.get("tick", -1))
 	var fresh: Array = state.get("refused", NO_EVENTS) if tick != _event_tick else NO_EVENTS
 	var locks: Array = state.get("locked", NO_EVENTS) if tick != _event_tick else NO_EVENTS
@@ -717,31 +715,27 @@ func advance(delta: float) -> void:
 
 # --- The ball's lock ring -------------------------------------------------------------
 
-## A lock ring for each rolling ball (`balls`: prop id -> its node), built
-## hidden beside it under `parent`.
-func build_rings(balls: Dictionary, radii: Dictionary, parent: Node3D) -> void:
+## A push ring for each rolling ball (`balls`: prop id -> its node), built
+## hidden beside it under `parent`; `colours` maps a pip slot to its colour.
+func build_rings(balls: Dictionary, radii: Dictionary, parent: Node3D, colours: Dictionary) -> void:
+	_ring_colours = colours
 	for id: String in balls:
 		var radius := float(radii.get(id, 0.2))
-		var ring := Primitives.mesh_node(Primitives.cached_shape(Primitives.ring_mesh(radius + BALL_RING_OUT)), Primitives.shared_material(BALL_RING_COLOUR), Vector3.ZERO, parent)
+		var ring := Primitives.mesh_node(Primitives.cached_shape(Primitives.ring_mesh(radius + BALL_RING_OUT)), null, Vector3.ZERO, parent)
 		ring.name = "BallLock_" + id
 		ring.visible = false
 		_rings[id] = ring
-		_ring_radius[id] = radius
 
-## Shows a ball's lock ring while it is free: under offer and claim in the
-## second turn, until that pip takes the ball over; on open turns (the shared
-## ball, which either pip pushes in any turn) in every turn from the first.
-func _present_rings(state: Dictionary) -> void:
-	if _rings.is_empty(): return
-	var open_or_second := str(state.get("role", "")) == "b" or state.has("turn_number")
-	for id: String in _rings:
-		var ring: MeshInstance3D = _rings[id]
-		if not is_instance_valid(ring): continue
-		var prop: Variant = state.get("props", {}).get(id)
-		var locked: bool = open_or_second and prop is Dictionary and str(prop.get("status", "")) in ["free", "offered"]
-		ring.visible = locked
-		# Round the ball's middle (the world draws a ball's centre BALL_LIFT up).
-		if locked: ring.position = Vector3(float(prop.x) / 100.0, float(prop.get("height", 0)) / 100.0 + BALL_LIFT, float(prop.z) / 100.0)
+## Shows ball `id`'s ring in pip `slot`'s colour round the ball's middle `centre`
+## (the world draws a ball's centre BALL_LIFT up); an empty `slot` hides it.
+## The world calls this each shown tick: the ring is only there while a pip pushes.
+func show_ring(id: String, slot: String, centre: Vector3) -> void:
+	var ring: MeshInstance3D = _rings.get(id)
+	if ring == null or not is_instance_valid(ring): return
+	ring.visible = _ring_colours.has(slot)
+	if not ring.visible: return
+	ring.material_override = Primitives.shared_material(_ring_colours[slot])
+	ring.position = centre
 
 # --- Reading ----------------------------------------------------------------------
 

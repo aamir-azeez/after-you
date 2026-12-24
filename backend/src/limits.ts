@@ -6,15 +6,17 @@ import { ApiError, digest } from "./protocol";
  * Durable Object request and no row. A refusal is ApiError 429, which errorResponse answers retryable with
  * Retry-After 60. Address keys are a SHA-256 of the address's limiter key (ipKey), never the address.
  *
- * - PUBLIC_LIMITER, 20 a minute per address: routes with no identity (identity creation, recovery, app status,
- *   the friend link name page, operator routes, deletion acknowledgement).
+ * - PUBLIC_LIMITER, 20 a minute per address: routes with no identity (recovery, app status, the friend link
+ *   name page, operator routes, deletion acknowledgement).
+ * - IDENTITY_LIMITER, 10 a minute per address: identity creation only, not also counted against PUBLIC_LIMITER.
+ *   Its refusal is identity_rate_limited with retry_after_seconds, which the app waits out and retries.
  * - AUTH_LIMITER, 600 a minute per address: every signed-in request, before auth() asks the Player whether
  *   its credentials are good, so requests with bad credentials cost no Player request past it. Keyed by
  *   address, never by the claimed player id, so nobody can lock another player out. A phone's busiest minute is about
  *   130 requests (a room's first minute, a history sync and its photos) and photo transfer runs at 54 a minute, so
  *   this leaves room for about four busy phones behind one address (two players in a room on home Wi-Fi, carrier NAT).
  * - PLAYER_LIMITER, 120 a minute per player after auth(); public board reads share it under their own scope.
- * - TESTER_CODE_LIMITER, 5 a minute: platform links (their own scopes), and the costly class:
+ * - TESTER_CODE_LIMITER, 5 a minute: platform links (their own scopes) and the costly class:
  *   the routes in COSTLY_ROUTES, each a scope of its own per player, which fan out to many objects, write rows
  *   or call RevenueCat. None of them is a timer on the phone; each is a tap, a purchase or a hosted room.
  * - PHOTO_ACK_LIMITER and PHOTO_TRANSFER_LIMITER, 60 a minute: photo and transfer routes, per player and room.
@@ -54,8 +56,8 @@ export function ipKey(ip: string | null): string {
 export function addressKey(request: Request, scope = ""): Promise<string> {
   return digest(scope + ipKey(request.headers.get("CF-Connecting-IP")));
 }
-async function check(limiter: RateLimit, key: string, code = "rate_limited"): Promise<void> {
-  if (!(await limiter.limit({ key })).success) throw new ApiError(429, code);
+async function check(limiter: RateLimit, key: string, code = "rate_limited", details?: Record<string, number>): Promise<void> {
+  if (!(await limiter.limit({ key })).success) throw new ApiError(429, code, details);
 }
 
 export async function limitPublic(request: Request, env: Env): Promise<void> { await check(env.PUBLIC_LIMITER, await addressKey(request)); }
@@ -63,6 +65,10 @@ export async function limitAuth(request: Request, env: Env): Promise<void> { awa
 export function limitPlayer(env: Env, player: string): Promise<void> { return check(env.PLAYER_LIMITER, player); }
 export function limitRoomHost(env: Env, player: string): Promise<void> { return check(env.ROOM_HOST_LIMITER, player); }
 export async function limitBoardRead(request: Request, env: Env): Promise<void> { await check(env.PLAYER_LIMITER, "leaderboard:" + await addressKey(request)); }
+/** A new identity writes about 76 rows, so one address makes at most 10 a minute (the binding's period is 60 s). */
+export async function limitIdentity(request: Request, env: Env): Promise<void> {
+  await check(env.IDENTITY_LIMITER, "identity-ip:" + await addressKey(request), "identity_rate_limited", { retry_after_seconds: 60 });
+}
 export async function limitPlatformRestore(request: Request, env: Env): Promise<void> { await check(env.TESTER_CODE_LIMITER, "platform-ip:" + await addressKey(request)); }
 export function limitPlatformLink(env: Env, player: string): Promise<void> { return check(env.TESTER_CODE_LIMITER, "platform-player:" + player); }
 export function limitPhotoTransfer(env: Env, owner: string, acknowledgement: boolean): Promise<void> {
@@ -101,6 +107,8 @@ export const COSTLY_ROUTES = Object.freeze([
   { kind: "turn-claims", method: "POST", path: /^\/v1\/pollen\/turn-claims$/ },
   { kind: "clear-claims", method: "POST", path: /^\/v1\/pollen\/clear-claims$/ },
   { kind: "report", method: "POST", path: /^\/v1\/safety\/report$/ },
+  // A typed chat report (typed-chat-routes.ts): the room, the report inbox and the author's profile, each a tap.
+  { kind: "chat-report", method: "POST", path: /^\/v2\/rooms\/[a-zA-Z0-9_-]{22}\/chat\/report$/ },
   // An open turns run a phone posts from its own copy (leaderboards/routes.ts): the room checks every turn, then the board.
   { kind: "leaderboard-post", method: "POST", path: /^\/v1\/leaderboards\/post\/[a-zA-Z0-9_-]{22}$/ },
   { kind: "block", method: "POST", path: /^\/v1\/safety\/(?:block|blocks\/[A-Za-z0-9_-]{22})$/ }

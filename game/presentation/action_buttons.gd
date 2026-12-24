@@ -1,4 +1,5 @@
 extends RefCounted
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## Shared player-facing actions. Controllers retain callbacks and availability.
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -13,11 +14,12 @@ const ICONS := {
 	"next": preload("res://assets/ui/next.svg"),
 	"record": preload("res://assets/ui/record.svg"),
 	"fast_forward": preload("res://assets/ui/fast-forward.svg"),
+	"chat": preload("res://assets/ui/chat.svg"),
 }
 ## The gap between a button's icon (or pair tag) and its label.
 const ICON_GAP := 10
 ## The white fill of the one primary action on a card.
-const PRIMARY_FILL := Color("eceddb")
+const PRIMARY_FILL := UiTokens.CREAM
 const DEFINITIONS := {
 	"record": {"label": "Record", "icon": "record", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_720AD17C8CC7},
 	"resume": {"label": "Resume", "icon": "play", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_B35F6908BD12},
@@ -27,6 +29,8 @@ const DEFINITIONS := {
 	"finish": {"label": "Finish", "icon": "finish", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_7B0D22BC0FEC},
 	# The Falls finale's one button (presentation/ending_player.gd), in Finish's spot and look.
 	"jump": {"label": "Jump", "icon": "jump", "primary": false, "hint": "Hop across to the raft."},
+	# The HUD's icon-only chat button beside Pause (chapter_controls.gd): its label is for the screen reader.
+	"chat": {"label": "Quick chat", "icon": "chat", "primary": false, "hint": "Say something."},
 	"pause": {"label": "Pause", "icon": "pause", "primary": false, "hint": "Pause the game."},
 	"continue": {"label": "Continue", "icon": "next", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_C3D6912E5E40},
 	"back": {"label": "Back", "icon": "back", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_09F37563336D},

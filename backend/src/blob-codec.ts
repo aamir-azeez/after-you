@@ -1,5 +1,5 @@
 import { deflateSync, inflateSync } from "node:zlib";
-import { readBounded } from "./protocol";
+import { digest, readBounded } from "./protocol";
 
 /**
  * The one format for a stored or sent recording, checkpoint or replay body:
@@ -21,9 +21,7 @@ import { readBounded } from "./protocol";
  */
 export const ENCODING_RAW = 0, ENCODING_DEFLATE = 1;
 
-export async function bytesDigest(bytes: Uint8Array): Promise<string> {
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(b => b.toString(16).padStart(2, "0")).join("");
-}
+export const bytesDigest: (bytes: Uint8Array) => Promise<string> = digest;
 
 /** A corrupt deflate stream errors while it is read; that counts as no body. */
 async function drain(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array | null> {

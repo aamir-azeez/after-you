@@ -10,6 +10,7 @@ extends RefCounted
 ## Presentation only and never sent. One small file, written through
 ## atomic_file.gd; a damaged file reads as empty, which at worst shows a
 ## prompt once more.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const PATH := "user://redo-prompts.json"
@@ -23,7 +24,7 @@ const NUDGE_SECONDS := 300
 static var _shared: RefCounted
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/redo_prompts.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/redo_prompts.gd").new()
 	return _shared
 
 ## Tests point the shared store at their own file.

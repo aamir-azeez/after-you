@@ -11,6 +11,7 @@ extends RefCounted
 ## as "behind the falls". The curtain's water stays within the path's own
 ## length, a little short of each end, so a pip on the floor beside it is never
 ## covered. A path along x pours toward +z; one along z toward +x.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
@@ -56,7 +57,7 @@ static func build(rect: Rect2, height: float, parent: Node3D, pool: float = POOL
 	if not long: place.rotation.y = PI * 0.5
 	parent.add_child(place)
 	var back := -deep * 0.5
-	var Props: Script = load("res://presentation/kit/props.gd")
+	var Props: Script = LazyScripts.fetch("res://presentation/kit/props.gd")
 	var k: float = LIP_TOP / float(Props.FALLS_LIP_TOP)
 	var lip_depth: float = float(Props.FALLS_LIP) * k
 	# --- The rock, for good ---
@@ -88,7 +89,7 @@ static func build(rect: Rect2, height: float, parent: Node3D, pool: float = POOL
 	var core := LIP_TOP - 0.14 - bottom
 	var core_deep := SHELF - 0.02 - CORE_INSET
 	Primitives.mesh_node(Primitives.box_mesh(Vector3(span - CORE_INSET * 2.0, core, core_deep)), Primitives.shared_material(SHELF_STONE), Vector3(0, bottom + core * 0.5, back - 0.02 - core_deep * 0.5), under)
-	var Gorge: Script = load("res://presentation/kit/gorge.gd")
+	var Gorge: Script = LazyScripts.fetch("res://presentation/kit/gorge.gd")
 	var faces := [[Vector3(0, 0, back - SHELF), PI, span], [Vector3(-span * 0.5, 0, back - SHELF * 0.5), -PI * 0.5, SHELF], [Vector3(span * 0.5, 0, back - SHELF * 0.5), PI * 0.5, SHELF]]
 	for index in range(faces.size()):
 		var holder := Node3D.new()

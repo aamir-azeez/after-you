@@ -31,11 +31,13 @@ extends RefCounted
 ##   hanger "yoke": a timber headstock with iron straps (frames with a beam);
 ##   "loop": a crown loop (keepsakes, a bracket);
 ##   "none": the bell stands on its lip (a rung bell set down).
+const Parts = preload("res://presentation/kit/pieces/parts.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 
 const BRASS := Color("c99a4e")
-const IRON := Color("4f5458")
+const IRON := Parts.IRON
 const TIMBER := Color("6e543d")
 ## The largest swing a ring gives (radians), which the fit allows for.
 const SWING := 0.45
@@ -83,7 +85,7 @@ var _age := INF
 ## A bell hung at `at` (parent space) that fits `space` (width, height) under
 ## it. `sideways`: the ring swings it across the width (else along the depth).
 static func build(parent: Node3D, at: Vector3, space: Vector2, hanger: String = "yoke", tint: Color = BRASS, look: Material = null, sideways: bool = false, striker: bool = false) -> RefCounted:
-	var bell: RefCounted = load("res://presentation/kit/pieces/bell.gd").new()
+	var bell: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/bell.gd").new()
 	bell._make(parent, at, fit(space, hanger, sideways, striker), hanger, tint, look)
 	bell.swing.set_meta("sideways", sideways)
 	if striker: bell._hammer(parent, at, hanger, sideways)
@@ -336,7 +338,7 @@ static func _turn(tool: SurfaceTool, points: Array, sides: int, at: Vector3, siz
 
 static func _keep(key: String, mesh: Mesh) -> Mesh:
 	_meshes[key] = mesh
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/pieces/bell.gd"), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/pieces/bell.gd"), "release_cached"))
 	return mesh
 
 static func release_cached() -> void:

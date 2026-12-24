@@ -21,7 +21,7 @@ import { QUEUE_RULES, queueName, type QueueMode } from "../src/queue/rules";
 import { PUBLIC_MATCH_RULES } from "../src/public-match-rules";
 import { sideAnswered, sweepQueues } from "../src/queue/routes";
 import { SpendKept, onceMore } from "../src/duels/energy-charge";
-import type { MatchQueue, QueueEntry, QueueMatch } from "../src/queue/match-queue";
+import { MatchQueue, type QueueEntry, type QueueMatch } from "../src/queue/match-queue";
 import type { Duel, Side } from "../src/duels/model";
 import { POLLEN_CLIENT, configJson } from "./config";
 import { countAllRequests, countingEnv, meterAllRows } from "./meter";
@@ -264,6 +264,17 @@ describe("the match queue", () => {
     expect(await energyOf(a)).toBe(TOP - 1);
   });
 
+  it("makes a friend room on every level, so no level's join rule ever turns the queue's own guest away", async () => {
+    const [a, b] = [await player(), await player()];
+    for (const account of [a, b]) await fullJourney(account);
+    for (const level of [...FREE, ...PAID]) {
+      await ok(join(a, "friend", [level], undefined, FREE_ENERGY));
+      const made = (await ok(join(b, "friend", [level], undefined, FREE_ENERGY))).entries.find(entry => entry.match?.level === level);
+      expect(made?.state, level).toBe("matched");
+      for (const account of [a, b]) for (const entry of (await ok(me(account, "friend", FREE_ENERGY))).entries) await ok(leave(account, "friend", entry.entry_id, FREE_ENERGY));
+    }
+  });
+
   it("makes a full duel from a party and two players, the party on one side", async () => {
     const [a, b, c, d] = [await player(), await player(), await player(), await player()];
     await partner(a, b);
@@ -453,6 +464,59 @@ describe("the match queue", () => {
     // b's queue shows as ended and gives nothing back.
     expect((await ok(me(b, "friend"))).entries).toEqual([expect.objectContaining({ state: "expired", refunded: false })]);
     expect(await energyOf(b)).toBe(TOP - 1);
+  });
+
+  /** Every row of one mode's queue, as text. */
+  const rowsOf = (mode: QueueMode) => runInDurableObject(env.MATCH_QUEUE.getByName(queueName(mode)), async (_, state) =>
+    ["queue_entries", "queue_matches", "queue_recent", "queue_waits", "queue_avoid"].map(table => JSON.stringify(state.storage.sql.exec(`SELECT * FROM ${table}`).toArray())).join("\n"));
+
+  it("takes a deleted account's id out of every queue row, retried when it fails and harmless twice", async () => {
+    const [a, b, p] = [await player(), await player(), await player()];
+    const own = await ok(join(a, "friend"));
+    const theirs = (await ok(join(b, "friend"))).entries[0];
+    expect(theirs.state).toBe("matched");
+    await inQueue("friend", queue => queue.accept(a.player_id, own.entry_id!));
+    // A queued party entry (with p), an ended one of a's own, and an avoided pair.
+    await partner(a, p);
+    const party = await ok(join(a, "duel"));
+    const ended = await ok(join(a, "friend", [FREE[1]], undefined, FREE_ENERGY));
+    await ok(leave(a, "friend", ended.entry_id!, FREE_ENERGY));
+    await runInDurableObject(env.MATCH_QUEUE.getByName(queueName("friend")), async (_, state) => {
+      state.storage.sql.exec("INSERT INTO queue_avoid VALUES (?,?)", [a.player_id, b.player_id].sort().join("|"), Date.now() + DAY);
+    });
+    await evictDurableObject(env.MATCH_QUEUE.getByName(queueName("friend")));
+    for (const mode of ["friend", "duel"] as const) expect(await rowsOf(mode)).toContain(a.player_id);
+
+    const failing = vi.spyOn(MatchQueue.prototype, "erase").mockImplementationOnce(() => { throw new Error("synthetic queue failure"); });
+    expect((await call("/v1/identity", "DELETE", a)).status).not.toBe(200);
+    expect((await call("/v1/identity", "DELETE", a)).status).toBe(200);
+    failing.mockRestore();
+    for (const mode of ["friend", "duel"] as const) {
+      await inQueue(mode, queue => queue.erase(a.player_id, Date.now()));
+      expect(await rowsOf(mode)).not.toContain(a.player_id);
+    }
+    // p's party entry ended with their sprout owed back, and their next read pays it.
+    expect(await storedEntry("duel", party.entry_id!)).toMatchObject({ state: "left", players: [p.player_id] });
+    await ok(me(p, "duel"));
+    expect(await energyOf(p)).toBe(TOP);
+    // b's match stays until it settles; b answered and a is gone, so b waits again.
+    expect((await ok(me(b, "friend"))).entries[0]).toMatchObject({ state: "matched" });
+    expect(await inQueue("friend", queue => queue.settle(theirs.match!.match_id, [b.player_id], Date.now() + QUEUE_RULES.match_ms + 1000))).toBe(true);
+    expect((await storedEntry("friend", theirs.entry_id)).state).toBe("waiting");
+  });
+
+  it("drops a deleted player's id when a claimed group holding them is released", async () => {
+    const [a, b] = [await player(), await player()];
+    const own = await ok(join(a, "friend"));
+    const theirs = (await ok(join(b, "friend"))).entries[0];
+    await inQueue("friend", queue => {
+      rewind(queue, theirs.match!.match_id);
+      queue.erase(a.player_id, Date.now());
+      expect(queue.release(theirs.match!.match_id, { drop: [a.player_id] }, Date.now())).toBe(true);
+    });
+    expect((await storedEntry("friend", theirs.entry_id)).state).toBe("waiting");
+    const entries = await runInDurableObject(env.MATCH_QUEUE.getByName(queueName("friend")), async (_, state) => state.storage.sql.exec<{ entry_id: string }>("SELECT entry_id FROM queue_entries").toArray().map(row => row.entry_id));
+    expect(entries).not.toContain(own.entry_id);
   });
 
   it("ends a match nobody played at the hourly sweep with nothing back", async () => {

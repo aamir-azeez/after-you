@@ -24,6 +24,7 @@ extends Node3D
 ## keepsake's stay (a house, a lantern path). The pip walks on the islands, the
 ## bridges and a keepsake's walkways, and never into a keepsake's solids or
 ## under its low parts (the Rolling Rail's dip, builder.ride_overhead()).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const States = preload("res://services/home_keepsake_states.gd")
 const Parts = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Anim = preload("res://presentation/keepsakes/keepsake_anim.gd")
@@ -38,6 +39,7 @@ const Remodel = preload("res://presentation/keepsakes/home_remodel.gd")
 const Builder = preload("res://presentation/keepsakes/keepsake_builder.gd")
 const Explore = preload("res://presentation/keepsakes/keepsake_explore.gd")
 const Approach = preload("res://presentation/keepsakes/ride_approach.gd")
+const Index = preload("res://content/chapters/index.gd")
 ## Home draws each keepsake this many island metres per prop unit.
 const HOME_SCALE := 1.0
 ## A keepsake faces the Home camera (its +z along the camera's ground
@@ -112,6 +114,25 @@ var _explore := Explore.new(self)
 ## and steps walked() was asked about, for tests that prove a still pip asks nothing.
 var builds := 0
 var steps := 0
+## Asks the one loader (services/lazy_scripts.gd) for every chapter's keepsake
+## builder script, from main.gd's _init, so they load on its worker beside the
+## rest of Main's start: about a second of script loading on a desktop that
+## otherwise ran in the frame Home first draws. Home's first configure() takes
+## each (waiting for the one the worker loads, loading any it has not reached)
+## and lets the rest go. Headless runs (tests, tools) skip it unless `headless`
+## asks.
+static func prefetch_builders(headless: bool = false) -> void:
+	if DisplayServer.get_name() == "headless" and not headless: return
+	for path: String in builder_paths():
+		if not LazyScripts.loaded(path): LazyScripts.request(path)
+
+## Every chapter's keepsake builder script, once each.
+static func builder_paths() -> Array[String]:
+	var paths: Array[String] = []
+	for key: String in Index.keys():
+		var path := str(Index.data(key).home_keepsake.get("builder", ""))
+		if not path.is_empty() and not paths.has(path): paths.append(path)
+	return paths
 
 ## `earned`: the ledger's places (HomeKeepsakes.earned_descriptors()); `hard`:
 ## HardMode.marks(); `free_only`: a build that sells nothing.
@@ -121,7 +142,9 @@ func configure(world: Node3D, earned: Array, hard: Dictionary, together: bool, f
 	together_hard = together
 	name = "HomeKeepsakes"
 	_entries = States.entries(free_only)
-	for entry: Dictionary in _entries: _builders[entry.id] = load(str(entry.keepsake.builder)).new()
+	for entry: Dictionary in _entries: _builders[entry.id] = LazyScripts.take(str(entry.keepsake.builder)).new()
+	# A builder prefetched for no keepsake shown here is not held on.
+	for path: String in builder_paths(): LazyScripts.drop(path)
 	_build_ground()
 	for entry: Dictionary in _entries: _frames[entry.id] = _frame_of(str(entry.id))
 	Scatter.build(_world.terrain, _island_rects, _ground_taken)

@@ -1,4 +1,5 @@
 extends RefCounted
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Typed = preload("res://services/typed_values.gd")
 ## Public, authored keepsake identities. No room, player or friend information.
 ## A registered chapter lists its places in its descriptor ("keepsakes", in
@@ -6,6 +7,8 @@ const Typed = preload("res://services/typed_values.gd")
 const Index = preload("res://content/chapters/index.gd")
 ## Browse order (Index.shown_keys()). An unreleased chapter (released: false) is not on Home: it has no places there yet.
 static var CHAPTERS: Array = _chapters()
+## Every version whose saves earn those places: CHAPTERS and each earlier version one of them took over from.
+static var SOURCES: Array = _sources()
 ## Places of the earlier islands, which are no longer in the game: a ledger
 ## that earned them keeps them as saved, and they are never shown or counted.
 const RETIRED_PREFIX := "earlier/"
@@ -18,6 +21,11 @@ static func _chapters() -> Array:
 	for key: String in Index.shown_keys():
 		if not Index.data(key).released: continue
 		result.append(key)
+	result.make_read_only()
+	return result
+
+static func _sources() -> Array:
+	var result: Array = Index.shown_keys().filter(func(key: String) -> bool: return Index.newest(key) in CHAPTERS)
 	result.make_read_only()
 	return result
 
@@ -68,7 +76,7 @@ static var _paid_known := false
 
 static func _paid_chapters() -> Array:
 	if _paid_known: return _paid_keys
-	var registry: GDScript = load("res://services/chapter_registry.gd")
+	var registry: GDScript = LazyScripts.fetch("res://services/chapter_registry.gd")
 	var result: Array = []
 	for key: String in CHAPTERS:
 		if bool(registry.descriptor(key).get("premium", false)): result.append(key)
@@ -81,16 +89,19 @@ static func by_id(id: String) -> Dictionary:
 		if item.id == id: return item
 	return {}
 
+## A place is the level's, so an earlier version's stage earns the offered version's.
 static func chapter_place(chapter_key: String, stage_id: String) -> String:
+	var offered := Index.newest(chapter_key)
 	for item: Dictionary in all():
-		if item.chapter_key == chapter_key and item.stage_id == stage_id: return item.id
+		if item.chapter_key == offered and item.stage_id == stage_id: return item.id
 	return ""
 
 static func chapter_places(chapter_key: String) -> Array[String]:
+	var offered := Index.newest(chapter_key)
 	var result: Array[String] = []
 	for item: Dictionary in all():
-		if item.chapter_key == chapter_key: result.append(item.id)
+		if item.chapter_key == offered: result.append(item.id)
 	return result
 
 static func local_path(chapter_key: String) -> String:
-	return str(Index.data(chapter_key).local_path) if chapter_key in CHAPTERS else ""
+	return str(Index.data(chapter_key).local_path) if chapter_key in SOURCES else ""

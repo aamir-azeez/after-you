@@ -18,6 +18,7 @@ extends RefCounted
 ##   small index of every chapter's runs (INDEX_PATH) for the Replays rows.
 ##   A run's recordings are read only to watch it. keep_run() writes on a
 ##   worker, so a slip's frame never parses or writes a run file.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -114,7 +115,7 @@ static func eligible_keys() -> Array[String]:
 ## Both hard plays open once the chapter is finished solo or with a friend.
 ## `marks` is ChapterCompletion.chapters(...).
 static func unlocked(marks: Dictionary, chapter_key: String) -> bool:
-	var mark: Variant = marks.get(chapter_key, {})
+	var mark: Variant = marks.get(Registry.latest_key(chapter_key), {})
 	return eligible(chapter_key) and mark is Dictionary and (_true(mark.get("solo")) or _true(mark.get("friend")))
 
 ## A mark's look: LOCKED, OPEN or DONE.
@@ -335,7 +336,7 @@ static func run_record(chapter_key: String, mode: String, kind: String, reason: 
 static func keep_run(record: Dictionary) -> void:
 	_settle_writes(false)
 	if not valid_run(record) or not watchable(record): return
-	_tasks.append(WorkerThreadPool.add_task(Callable(load("res://services/hard_mode.gd"), "save_run").bind(record.duplicate(true)), false, "Keep a hard run"))
+	_tasks.append(WorkerThreadPool.add_task(Callable(LazyScripts.fetch("res://services/hard_mode.gd"), "save_run").bind(record.duplicate(true)), false, "Keep a hard run"))
 
 ## Waits for every run keep_run() is still writing.
 static func wait_writes() -> void:

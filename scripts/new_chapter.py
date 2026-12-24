@@ -175,8 +175,20 @@ def descriptor_files(root: Path) -> dict[str, Path]:
 
 
 def descriptor_field(path: Path, field: str) -> str:
+    """A descriptor's field as written, "" when it has none. One with "version_of"
+    takes every field it leaves out but "released" from that version's descriptor
+    (content/chapters/index.gd)."""
     found = re.search(r'^\t"' + field + r'": (.+),$', path.read_text(encoding="utf-8").replace("\r\n", "\n"), re.M)
-    return found.group(1) if found else ""
+    if found:
+        return found.group(1)
+    earlier = version_before(path) if field not in ("version_of", "released") else None
+    return descriptor_field(earlier, field) if earlier else ""
+
+
+def version_before(path: Path) -> Path | None:
+    """The descriptor file a descriptor's "version_of" names, or None."""
+    earlier = descriptor_field(path, "version_of").strip('"')
+    return next((other for other in sorted(path.parent.glob("*.gd")) if descriptor_field(other, "key") == f'"{earlier}"'), None) if earlier else None
 
 
 def family_config(family: str) -> dict:
@@ -364,10 +376,10 @@ def home_keepsake(v: dict[str, str]) -> list[str]:
     return lines
 
 
-def version_descriptor(earlier: Path, values: dict[str, str]) -> str:
-    """The earlier descriptor's fields with this version's key, definition, scene,
-    save and flag, unreleased and without Home places of its own."""
-    text = earlier.read_text(encoding="utf-8").replace("\r\n", "\n")
+def descriptor_entries(path: Path) -> tuple[str, list[tuple[str, list[str]]]]:
+    """(a descriptor's text above DATA, its fields in order as (name, lines)), with
+    the fields it takes from its "version_of" in their places."""
+    text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
     head, _, rest = text.partition("const DATA := {\n")
     body, _, _ = rest.rpartition("}")
     entries: list[tuple[str, list[str]]] = []
@@ -381,6 +393,19 @@ def version_descriptor(earlier: Path, values: dict[str, str]) -> str:
             pending = []
         elif entries:
             entries[-1][1].append(line)
+    earlier = version_before(path)
+    if earlier:
+        own = dict(entries)
+        head, inherited = descriptor_entries(earlier)
+        names = [name for name, _ in inherited]
+        entries = [(name, own.get(name, lines)) for name, lines in inherited] + [row for row in entries if row[0] not in names and row[0] != "version_of"]
+    return head, entries
+
+
+def version_descriptor(earlier: Path, values: dict[str, str]) -> str:
+    """The earlier descriptor's fields with this version's key, definition, scene,
+    save and flag, unreleased and without Home places of its own."""
+    head, entries = descriptor_entries(earlier)
     replaced = {
         "key": f'\t"key": "{values["KEY"]}",',
         "definition": f'\t"definition": ["{values["CATALOG_RES"]}", "definition"],',
@@ -402,6 +427,17 @@ def version_descriptor(earlier: Path, values: dict[str, str]) -> str:
             out.append('\t"released": false,')
     out += ["}", ""]
     return "\n".join(out)
+
+
+# Per-chapter tables outside the descriptor that are filled by hand (measured data
+# and console ids), each as (file, table): the run prints them as still to fill.
+HAND_TABLES = [
+    ("game/services/sound_cues.gd", "MUSIC_KEYS, the key of the chapter's track"),
+    ("game/services/gl_warmup.gd", "CHAPTERS, the warm sets (test_gl_warmup_coverage)"),
+    ("game/services/platform_games/platform_board_ids.gd", "BOARDS, the Game Center and Play Games ids"),
+    ("backend/src/leaderboards/developer-bests.ts", "DEVELOPER_BESTS"),
+    ("backend/src/pollen/earned.ts", "EVERY_HARD_LEVELS, if the chapter has Hard"),
+]
 
 
 def scaffold(args: argparse.Namespace, root: Path) -> Plan:
@@ -476,8 +512,9 @@ def scaffold(args: argparse.Namespace, root: Path) -> Plan:
         plan.create(f"game/content/chapters/{stem}.gd", version_descriptor(earlier_path, values))
         plan.create(f"game/core/{family}/{stem}_catalog.gd", template("version_catalog.gd.tmpl", values))
         plan.create(f"game/tests/{stem}_witness.gd", template("version_witness.gd.tmpl", values))
-        plan.notes.append(f"{args.version_of} is untouched: only the latest version stays, so delete it by hand (its files, registrations and backend copies) "
-                          f"and move its \"keepsakes\" and \"home_keepsake\" to {key}")
+        plan.notes.append(f"{args.version_of} is untouched. If it was never published, delete it by hand (its files, registrations and backend copies) "
+                          f"and move its \"keepsakes\" and \"home_keepsake\" to {key}. If it was, it stays for its rooms, replays and saves: "
+                          f"name it in {key}'s \"version_of\" and drop the fields that stay the same")
     else:
         stages = (args.stages or f"{level_id}-first,{level_id}-second").split(",")
         if len(stages) != 2 or len(set(stages)) != 2 or not all(STAGE_PATTERN.match(s) for s in stages):
@@ -502,6 +539,8 @@ def scaffold(args: argparse.Namespace, root: Path) -> Plan:
         add_copy(plan, const, title, key, stage_copy)
     add_to_shards(plan, suites, args.shard)
     add_flag(plan, values["FLAG"], camel(level_id) + ("" if version == 1 else f"V{version}") + "Chapter", values["TITLE"], key)
+    for relative, table in HAND_TABLES:
+        plan.notes.append(f"to fill by hand: {relative}: {table}")
     return plan
 
 

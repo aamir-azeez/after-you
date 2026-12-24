@@ -3,6 +3,7 @@ extends RefCounted
 ## Each chapter is one descriptor file under content/chapters/ (listed in order
 ## by content/chapters/index.gd) plus its family's row in
 ## services/chapter_families.gd; every function here reads those.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Emphasis = preload("res://presentation/emphasis.gd")
@@ -18,14 +19,16 @@ const LIGHTHOUSE := "sleeping-lighthouse@3"
 ## The catalog, engine and world scripts chapters and families name, each
 ## loaded the first time something asks for it (_script), so Home loads none of
 ## them. Workers (replay checks, warmers) and the main thread may ask at once:
-## one Mutex guards the table, and the load runs outside it (ResourceLoader
-## gives every caller the same Script), so a worker's load never holds a main
-## thread lookup. prime() loads a chapter's ahead of use; prime_all() every one.
+## one Mutex guards the table, and the load runs outside it, through the one
+## loader (services/lazy_scripts.gd), which keeps loads on two threads apart,
+## so a worker's load never holds a main thread lookup of a loaded script.
+## prime() loads a chapter's ahead of use; prime_all() every one.
 static var _scripts: Dictionary = {}
 static var _scripts_lock := Mutex.new()
 ## Registered chapters held back from the pickers (a descriptor's released:
-## false). An unreleased key stays loadable for saves, replays, rooms and
-## keepsakes; it is only not offered.
+## false, or a version a newer one took over from: Index.newest). An unreleased
+## key stays loadable for saves, replays, rooms and keepsakes; it is only not
+## offered.
 static var UNRELEASED: Array[String] = _unreleased()
 
 static func keys() -> Array[String]:
@@ -45,13 +48,13 @@ static func is_cooperative(key: String) -> bool:
 static func is_journey(key: String) -> bool:
 	return _chapter(key).get("family") == "journey"
 
-## The registered version of `key`'s level when `key` is an earlier version of it
-## (a hard mark kept under a version that is no longer in the game counts for the
-## one that is), else `key`.
+## The version of `key`'s level that is offered when `key` is an earlier version of
+## it, still in the game or not (a hard mark kept under an earlier version counts
+## for the offered one), else `key`.
 static func latest_key(key: String) -> String:
-	if key in keys(): return key
+	if key in keys(): return Index.newest(key)
 	for held: String in keys():
-		if held.get_slice("@", 0) == key.get_slice("@", 0) and int(held.get_slice("@", 1)) > int(key.get_slice("@", 1)): return held
+		if held.get_slice("@", 0) == key.get_slice("@", 0) and int(held.get_slice("@", 1)) > int(key.get_slice("@", 1)): return Index.newest(held)
 	return key
 
 static func solo_scene(key: String) -> String:
@@ -174,12 +177,22 @@ static func retired_version(value: Variant) -> bool:
 	return retired_key("%s@%d" % [value.level_id, int(value.level_version)])
 
 static func simulation_script(key: String) -> Script:
-	return _script(str(_family(key).get("simulation", "")))
+	return _script(simulation_path(key))
+
+## The path of key's family simulation, without loading it; "" for an unknown key.
+static func simulation_path(key: String) -> String:
+	return str(_family(key).get("simulation", ""))
+
+## key's journal path, without working out its descriptor (which loads the
+## family's simulation); "" for an unknown key.
+static func local_path(key: String) -> String:
+	return str(_chapter(key).get("local_path", ""))
 
 ## `chain`: open turns only (core/physical/open_turns.gd), the stage's turns before `prior`.
 static func reset_simulation(simulation: RefCounted, key: String, level: Dictionary, stage_id: String, checkpoint: Dictionary, prior: Dictionary, role: String, recording: Dictionary = {}, chain: Array = []) -> bool:
 	# A replayed turn exports in its own form (core/v2/recording_codec.gd).
 	if not recording.is_empty() and "packed_recordings" in simulation: simulation.packed_recordings = RecordingCodec.is_packed(recording)
+	if not recording.is_empty() and "chat_enabled" in simulation: simulation.chat_enabled = recording.has("chat")
 	if not _chapter(key).is_empty(): # Every family's engine takes the rules to play by.
 		var rules := Typed.as_int(recording.get("simulation_version", prior.get("simulation_version", preferred_rules(key))), -1)
 		return simulation.reset(level, stage_id, checkpoint, prior, role, rules, chain) if not chain.is_empty() else simulation.reset(level, stage_id, checkpoint, prior, role, rules)
@@ -301,7 +314,7 @@ static func _script(path: String) -> Script:
 	var held: Script = _scripts.get(path)
 	_scripts_lock.unlock()
 	if held != null: return held
-	var loaded := load(path) as Script
+	var loaded := LazyScripts.fetch(path) as Script
 	_scripts_lock.lock()
 	if not _scripts.has(path): _scripts[path] = loaded
 	held = _scripts[path]

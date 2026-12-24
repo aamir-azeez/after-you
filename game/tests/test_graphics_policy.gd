@@ -143,11 +143,11 @@ func _policy() -> void:
 	# Low only leaves effects out; Balanced and High keep every one.
 	for quality: String in Policy.QUALITIES:
 		var keeps := quality != "low"
-		_check(Policy.motion_trails(quality) == keeps and Policy.fireflies(quality) == keeps and Policy.detail_dressing(quality) == keeps and Policy.fill_light(quality) == keeps and Policy.lantern_lights(quality) == keeps, quality + ": effect cuts belong to Low alone")
+		_check(Policy.motion_trails(quality) == keeps and Policy.fireflies(quality) == keeps and Policy.detail_dressing(quality) == keeps and Policy.fill_light(quality) == keeps and Policy.lamp_pools(quality) == keeps and Policy.fog_detail(quality) == keeps, quality + ": effect cuts belong to Low alone")
 		_check(Policy.backdrop_detail(quality) == keeps, quality + ": backdrop detail")
 	window_sized.free()
 
-## The Look cards sit on the three saved qualities, and Custom's six knobs each
+## The Look cards sit on the three saved qualities, and Custom's knobs each
 ## move only their own effects.
 func _knobs() -> void:
 	var want := {"battery": ["low", "30"], "balanced": ["balanced", "60"], "pretty": ["high", "60"]}
@@ -170,12 +170,19 @@ func _knobs() -> void:
 	var effects := {
 		"full_size": func(q: String) -> Variant: return Policy.render_scale(q, 2160),
 		"edges": func(q: String) -> Variant: return Policy.antialiasing(q),
-		"shadows": func(q: String) -> Variant: return [Policy.cast_shadows(q), Policy.ground_detail(q), Policy.fill_light(q), Policy.lantern_lights(q), Policy.contact_shadow_strength(q)],
-		"water": func(q: String) -> Variant: return [Policy.water_detail(q), Policy.water_rings(q)],
-		"trails": func(q: String) -> Variant: return [Policy.motion_trails(q), Policy.short_trails(q)],
-		"lights": func(q: String) -> Variant: return [Policy.fireflies(q), Policy.detail_dressing(q), Policy.backdrop_detail(q)],
+		"shadows": func(q: String) -> Variant: return [Policy.cast_shadows(q), Policy.ground_detail(q), Policy.contact_shadow_strength(q)],
+		"bounce": func(q: String) -> Variant: return Policy.fill_light(q),
+		"lamps": func(q: String) -> Variant: return Policy.lamp_pools(q),
+		"water": func(q: String) -> Variant: return Policy.water_detail(q),
+		"rings": func(q: String) -> Variant: return Policy.water_rings(q),
+		"fog": func(q: String) -> Variant: return Policy.fog_detail(q),
+		"trails": func(q: String) -> Variant: return Policy.motion_trails(q),
+		"footprints": func(q: String) -> Variant: return Policy.short_trails(q),
+		"fireflies": func(q: String) -> Variant: return Policy.fireflies(q),
+		"tufts": func(q: String) -> Variant: return Policy.detail_dressing(q),
+		"far_sky": func(q: String) -> Variant: return Policy.backdrop_detail(q),
 	}
-	_check(Policy.KNOB_IDS.size() == 6 and effects.size() == 6, "Custom has six knobs")
+	_check(Policy.KNOB_IDS.size() == 13 and effects.size() == 13, "Custom has thirteen knobs")
 	for flipped: String in Policy.KNOB_IDS:
 		for base: String in ["low", "high"]:
 			var knobs: Dictionary = Policy.KNOBS[base].duplicate()
@@ -191,7 +198,10 @@ func _knobs() -> void:
 	# Saved knobs are read safely: a wrong type is Balanced's value.
 	for junk: Variant in [null, 3, "x", [], {"edges": 1, "shadows": "no", "water": null, "unknown": true}]:
 		_check(Policy.custom_knobs({"graphics_custom": junk}) == Policy.KNOBS.balanced, "Saved knobs %s read as Balanced's" % str(junk))
-	_check(Policy.custom_knobs({"graphics_custom": {"edges": true, "trails": false}}) == {"full_size": false, "edges": true, "shadows": true, "water": true, "trails": false, "lights": true}, "Knobs that are saved apply, the rest are Balanced's")
+	_check(Policy.custom_knobs({"graphics_custom": {"edges": true, "trails": false}}) == {"full_size": false, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": false, "footprints": false, "fireflies": true, "tufts": true, "far_sky": true}, "Knobs that are saved apply, the rest are Balanced's")
+	# A Custom saved before the split keeps drawing as it did: each new knob starts on its old one.
+	var old := Policy.custom_knobs({"graphics_custom": {"shadows": false, "water": false, "trails": false, "lights": false, "edges": true}})
+	_check(not old.bounce and not old.lamps and not old.rings and not old.fog and not old.footprints and not old.fireflies and not old.tufts and not old.far_sky and old.edges, "A Custom saved with the older six knobs reads the same")
 	_check(Policy.sync({"graphics_quality": "high"}) == "high" and Policy.sync({}) == "balanced" and Policy.knobs("custom") == Policy.KNOBS.balanced, "sync gives the quality and resets Custom to Balanced's knobs")
 	# Chapter envelopes stay default-only: Custom's keys are device settings of the main save.
 	_check(not Storage.default_settings_envelope_valid({"graphics_custom": {}}) and not Storage.defaults().settings.has("graphics_custom"), "Custom's knobs are no default")

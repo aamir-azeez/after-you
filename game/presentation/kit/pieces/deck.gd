@@ -42,7 +42,7 @@ const ROPED := ["rope", "plank_walk"]
 ## The "plank_walk" boards: pale, about a quarter metre along the walk, as wide as the crossing (a pip stands on them to the edge).
 const WALK_BOARD := Color("bdc9c1")
 const BOARD_LENGTH := 0.25
-const ROPE := Color("c9b48a")
+const ROPE := Parts.ROPE_TAN
 const SLAT := Color("a98a64")
 const RAIL_HEIGHT := 0.5
 ## The rope bridge's Blender parts (claude tools blender models/rope_bridge_deck.py): planks, rope, strands, posts.
@@ -159,7 +159,7 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 					else:
 						var foot := minf(float(stone.width), float(stone.depth)) * 0.4
 						Parts.disc(foot, drop - look.foot_depth, colors[look.foot], _on(across_x, along, -(look.foot_depth + drop) * 0.5, 0.0), deck, foot * 0.9, 8)
-				WaterlineFoam.stone(foam, _on(across_x, along, 0.0, 0.0), float(stone.width), float(stone.depth), across_x)
+				WaterlineFoam.stone(foam, _on(across_x, along, 0.0, 0.0), float(stone.width), float(stone.depth), across_x, WaterlineFoam.STONE_SHARE, WaterlineFoam.STONE_ROUND, holder)
 
 ## The hand and foot ropes of a roped deck (one mesh, rope_rig.gd, which the deck bends and unrolls with its planks,
 ## taut_bridge.gd) and an upright now and then, over `run` m of planks centred on `middle`, `reach` m out from the middle.

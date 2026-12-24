@@ -11,6 +11,7 @@ extends RefCounted
 ## - replay(): GET .../replay/<entry>, a top 10 run's replay for the viewer
 ##   (services/leaderboard_replay.gd), checked on a worker. Never kept: each
 ##   Watch asks once, and the server answers from its cache.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
@@ -41,7 +42,7 @@ static var _shared: RefCounted
 
 ## One client per signed-in player, so every screen shares the kept boards.
 static func shared(api: Node, owner: String) -> RefCounted:
-	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = load("res://services/leaderboard_client.gd").new(api, owner)
+	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = LazyScripts.fetch("res://services/leaderboard_client.gd").new(api, owner)
 	return _shared
 
 func _init(api: Node, owner: String) -> void:
@@ -121,7 +122,7 @@ func post_room(room_id: String, chapter_key: String = "") -> Dictionary:
 	if status in ["posted", "not_placed", "not_postable"]: return {"ok": true, "status": status}
 	return {"ok": false, "code": "invalid_response"}
 
-## {ok, parts} for the run `row` (a row of board `key`, with a replay_hash) of
+## {ok, parts, reactions} for the run `row` (a row of board `key`, with a replay_hash) of
 ## chapter `chapter_key`: the viewer's parts, decoded and hash-checked, or {ok: false, code}.
 func replay(key: String, chapter_key: String, row: Dictionary) -> Dictionary:
 	if not _hash(row.get("replay_hash")) or not _entry(row.get("entry_id")): return {"ok": false, "code": "no_replay"}
@@ -130,7 +131,7 @@ func replay(key: String, chapter_key: String, row: Dictionary) -> Dictionary:
 	var work := Callable(LeaderboardReplay, "parts").bind(response.get("data"), key, str(row.entry_id), str(row.replay_hash), chapter_key)
 	var parts: Variant = await Reaper.run(work, true)
 	if not parts is Array or parts.is_empty(): return {"ok": false, "code": "invalid_replay"}
-	return {"ok": true, "parts": parts}
+	return {"ok": true, "parts": parts, "reactions": LeaderboardReplay.reactions(response.get("data"))}
 
 ## {ok, blob} for the run `entry_id` of board `key` whose replay is `replay_hash`:
 ## its replay still encoded ({digest, byte_length, body}, services/leaderboard_replay.gd

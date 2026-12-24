@@ -19,6 +19,7 @@ extends Node
 ## which bumps host.store_view_generation. Each await here keeps the generation
 ## it started with and stops if it changed, so a late store answer
 ## never draws over a screen the player has since opened.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PaidThumbnails = preload("res://presentation/paid_level_thumbnails.gd")
@@ -34,6 +35,8 @@ const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const StoreSupport = preload("res://services/store_support.gd")
 const TesterSwitches = preload("res://services/tester_switches.gd")
 const BenefitPanel = preload("res://presentation/kit/benefit_panel.gd")
+const OfferRows = preload("res://presentation/kit/offer_rows.gd")
+const PlanPrice = preload("res://services/plan_price.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const PurchaseErrors = preload("res://services/purchase_errors.gd")
@@ -42,15 +45,17 @@ const ContactButton = preload("res://presentation/kit/contact_button.gd")
 ## The save's mark for a friend code that came back (Play Games / Game Center or recovery) whose
 ## purchases are read again once the store is set up for it: its player id.
 const RESTORE_SYNC_KEY := "restore_purchase_sync"
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const GOLD := Color("f1c48a")
 ## The card's chapter lines sit a size under the paragraphs elsewhere, as board 3 draws them.
-const INTRO_SIZE := 15
+const INTRO_SIZE := 14
 ## The details column's gap between its parts, and the renewal terms' size:
 ## tight enough that the whole column, duel energy perk and all, fits a 720
 ## tall screen without a scroll.
-const DETAILS_GAP := 5
-const TERMS_SIZE := 14
+const DETAILS_GAP := 4
+const TERMS_SIZE := 12
+## The small print sits tighter than a paragraph so the offer fits a 720 tall screen.
+const TERMS_LINE_SPACING := -3
 ## Room the card keeps above and below its details column on a short screen.
 const DETAILS_MARGIN := 60.0
 ## Main's mode while a store card is up, including the locked-hosting page.
@@ -115,7 +120,7 @@ func _add_store_back(card: VBoxContainer) -> void:
 	var view: int = host.store_view_generation
 	var label := "Back to settings" if store_from_settings else "Back to chapters"
 	card.add_child(host._back_button(label,func():
-		if host.mode == MODE_PAYWALL and view == host.store_view_generation: leave_store(),false))
+		if host.mode == MODE_PAYWALL and view == host.store_view_generation: leave_store(),false,host.BACK_LOOK))
 
 func leave_store() -> void:
 	if host.mode != MODE_PAYWALL: return
@@ -173,8 +178,9 @@ func _full_journey_card() -> VBoxContainer:
 		var intro: Label = host._paragraph(line,0)
 		intro.add_theme_font_size_override("font_size",INTRO_SIZE)
 		column.add_child(intro)
-	for panel: Dictionary in benefits.panels:
-		column.add_child(BenefitPanel.make(panel))
+	var perks: Array[Control] = []
+	for panel: Dictionary in benefits.panels: perks.append(BenefitPanel.make(panel))
+	if not perks.is_empty(): column.add_child(OfferRows.group("WhatYouGet",PlayerCopy.FULL_JOURNEY_WHAT_YOU_GET,str(benefits.note),perks))
 	return column
 
 ## The details column at its own height, up to what the screen leaves the card.
@@ -198,9 +204,28 @@ func _benefits() -> Dictionary:
 	var energy: Dictionary = DuelEnergy.shared().perk(server, owner)
 	return Benefits.content(PollenWallet.shared().enabled(server, owner), PollenGrant.shared().enabled(server, owner), PollenGrant.shared().ladder(server, owner), PollenSurfaces.shared().full_journey_visible(), fruits, energy)
 
-## The one subscription offer used by the store card and locked hosting: each
-## store package with its store price and period, the renewal terms, Restore
-## and the privacy policy. Prices always come from the store.
+## The store card's offer (paywall board, option B): "Choose a plan", then a
+## full-width row per store package with its own Subscribe button, the renewal
+## terms, Restore and the privacy policy. Prices always come from the store; the
+## yearly row's per-month figure is the store's yearly price over twelve months
+## in its own currency (services/plan_price.gd), and is left out when that
+## cannot be said exactly.
+func _add_plan_rows(card: VBoxContainer) -> void:
+	var heading := OfferRows.header(PlayerCopy.PLAN_CHOOSE,PlayerCopy.PLAN_BOTH,INTRO_SIZE,CREAM)
+	heading.name = "PlanHeading"
+	card.add_child(heading)
+	for package: Dictionary in purchase_offer.get("packages",[]):
+		var year: bool = package.get("period") == "year"
+		var button: Button = host._button(PlayerCopy.PLAN_SUBSCRIBE,_buy_full_journey.bind(package))
+		button.name = "Subscribe_"+str(package.get("period",""))
+		button.accessibility_name = _subscription_price_text(package)
+		var price: String = PlayerCopy.PLAN_PRICE_YEAR if year else PlayerCopy.PLAN_PRICE_MONTH
+		var per := PlanPrice.per_month(package) if year else ""
+		card.add_child(OfferRows.plan_row("Plan_"+str(package.get("period","")),PlayerCopy.PLAN_YEARLY if year else PlayerCopy.PLAN_MONTHLY,price % str(package.get("price","")),PlayerCopy.PLAN_PRICE_MONTH % per if not per.is_empty() else "",button))
+	_add_subscription_footer(card)
+
+## The subscription offer locked hosting shows: each store package as one
+## button with its store price and period, then the same footer.
 func _add_subscription_choices(card: VBoxContainer) -> void:
 	var choices := HBoxContainer.new()
 	choices.name = "SubscriptionChoices"
@@ -211,9 +236,14 @@ func _add_subscription_choices(card: VBoxContainer) -> void:
 		option.name = "Subscribe_"+str(package.get("period",""))
 		option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		choices.add_child(option)
+	_add_subscription_footer(card)
+
+## The renewal terms, Restore and the privacy policy under either offer.
+func _add_subscription_footer(card: VBoxContainer) -> void:
 	var terms: Label = host._paragraph(_subscription_terms(),0)
 	terms.name = "SubscriptionTerms"
 	terms.add_theme_font_size_override("font_size",TERMS_SIZE)
+	terms.add_theme_constant_override("line_spacing",TERMS_LINE_SPACING)
 	card.add_child(terms)
 	_add_store_links(card)
 
@@ -327,7 +357,7 @@ func _show_store_offer() -> void:
 		_show_full_journey_unlocked()
 		return
 	var card := _full_journey_card()
-	_add_subscription_choices(card)
+	_add_plan_rows(card)
 	_add_store_back(card)
 
 func _show_full_journey_unlocked() -> void:
@@ -382,9 +412,14 @@ func _load_store(force_refresh: bool = false) -> void:
 	_show_store_status(PlayerCopy.MAIN_DD823B20A782)
 	store_read_request=""
 	var view: int = host.store_view_generation
-	if not await host._ensure_identity(Callable(), false):
+	var said := {"text": ""}
+	if not await host._ensure_identity(func(text: String) -> void: said.text = text, false):
 		if host.mode == MODE_PAYWALL and view == host.store_view_generation:
-			_show_store_problem(PlayerCopy.MAIN_5FE98B59E6BA)
+			# Waiting for a friend code: the page says so, and loads again once it is made (identity_wait.gd).
+			var held: bool = "identity_wait" in host and host.identity_wait.holding()
+			_show_store_problem(PlayerCopy.IDENTITY_TOO_MANY_NEW if held else PlayerCopy.MAIN_5FE98B59E6BA)
+			# The status line already says the wait; any other reason still shows as before.
+			if not held and not said.text.is_empty(): host._toast(said.text)
 		return
 	if host.mode != MODE_PAYWALL or view != host.store_view_generation: return
 	# An iPhone opens the store only once this run's read says the server takes App Store purchases.
@@ -584,7 +619,7 @@ func show_tester_switches(message: String = "") -> void:
 	journey.disabled = not host._relay_identity().ready
 	OfflineHold.hold(journey)
 	card.add_child(journey)
-	card.add_child(host._back_button("Back to settings",func(): settings_requested.emit(),false))
+	card.add_child(host._back_button("Back to settings",func(): settings_requested.emit(),false,host.BACK_LOOK))
 
 ## Sets a switch on this phone and says what changed. Full Journey is set on the server first (the
 ## same answer again is harmless); Home, the chapters and the store read the switches when they next draw.

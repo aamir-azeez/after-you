@@ -11,6 +11,7 @@ extends RefCounted
 ## kit/session_release.gd. Materials an item animates (a lamp that brightens
 ## and dims) are made per pip and go with it; a shader material that moves on
 ## its own (TIME) is shared through cached_material.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const Meshes = preload("res://presentation/spirit_meshes.gd")
 const SCRIPT_PATH := "res://presentation/kit/pip_wear_kit.gd"
@@ -35,7 +36,7 @@ static func release_cached() -> void:
 	_halo_texture = null
 
 static func _keep() -> void:
-	SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch(SCRIPT_PATH), "release_cached"))
 
 ## The mesh made by `build` (a Callable returning a Mesh) for `key`, built the
 ## first time and shared after.

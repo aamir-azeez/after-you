@@ -18,12 +18,19 @@ extends RefCounted
 ## which still opens the hatch, so one drops into the hall and holds the
 ## passage while the other rolls the ball through to the sunroom weight. The
 ## hand-off mark is gone (no offer or claim on the shared ball).
+##
+## Every crossing is open only while its step, lever or ball holds it: let go, it
+## warns and shuts, and a pip shut in is the players' to free in later turns.
 const OpenControls = preload("res://core/physical/open_controls.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 ## No crossing is kept owned: no stage can be finished by one pip whatever it reaches.
 const OWNED := []
 ## Turns a stage may take: ten each, as each stage teaches one idea.
 const CAPS := {"open-the-house": 10, "the-room-below": 10}
+## The Room Below starts with every crossing shut: the hatch is its own way down from
+## the loft. Only if the pips left the ball back in the foyer does the entry bridge
+## stay, as that stage has nothing to open it with (stage_catalog.gd carried_crossings).
+const CARRIED := {"open-the-house": {"workshop-entry": ["foyer", "workshop-entry"]}}
 const WORKSHOP_STEP := {"id": "workshop-step", "position_cm": [140, -50], "surface_id": "workshop", "radius_cm": 32}
 const STAIR_LEVER := {"id": "stair-top-lever", "position_cm": [416, -118], "surface_id": "loft", "radius_cm": 28}
 const HALL_STEP := {"id": "hall-step", "position_cm": [442, 50], "surface_id": "lower-hall", "radius_cm": 32}

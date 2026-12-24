@@ -393,8 +393,14 @@ func _client() -> void:
 	var flow: Node = DisplayNameFlow.new(host)
 	flow.client = client
 	replies.append({"ok": false, "code": "connection_interrupted"})
-	var closed: Dictionary = await flow._save("typed", "Quiet")
-	_check(closed.closed and spoken == [PlayerCopy.DISPLAY_NAME_SAVED_OFFLINE], "A save the server has not answered closes and says it is only on this phone")
+	var closed: Dictionary = await flow._save("anonymous", "")
+	_check(closed.closed and spoken == [PlayerCopy.DISPLAY_NAME_SAVED_OFFLINE], "An anonymous choice the server has not answered closes and says it is only on this phone")
+	# A name needs the server's word check, so with no answer it is not kept: the card stays open and says why.
+	spoken.clear()
+	replies.append({"ok": false, "code": "connection_interrupted"})
+	var unchecked: Dictionary = await flow._save("typed", "Quiet")
+	_check(not unchecked.closed and unchecked.code == "name_needs_server" and spoken.is_empty() and PlayerCopy.DISPLAY_NAME_ERRORS.has("name_needs_server"), "A name the server could not check is not saved and the card says why")
+	_check(store.own(api.base_url, ME).state == DisplayNames.REFUSED and store.own_shown(api.base_url, ME) != "Quiet", "and is not shown as this player's name")
 	DisplayNames.use_shared(null)
 	flow.free()
 	host.free()

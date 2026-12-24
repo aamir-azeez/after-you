@@ -23,7 +23,7 @@ func _init(save_path: String = PATH) -> void:
 	path = save_path
 
 static func defaults() -> Dictionary:
-	return {"version": 1, "generation": 0, "settings": {"haptics": true, "reduced_motion": false, "assistance": true, "left_handed": false, "photo_prompts": true, "photos": false, "turn_notifications": false, "turn_request_notifications": false, "share_online_status": true, "graphics_quality": GraphicsPolicy.DEFAULT_QUALITY, "unlimited_frame_rate": false, "frame_rate": GraphicsPolicy.DEFAULT_FRAME_RATE, "skip_waits": false, "race_ghost": true, "record_home": true, "record_menus": true, "music_volume": 1.0, "sound_volume": 1.0, "ambience_volume": 1.0}, "attempts": {}, "completed": {}, "replays": {}, "room": {}}
+	return {"version": 1, "generation": 0, "settings": {"haptics": true, "reduced_motion": false, "assistance": true, "left_handed": false, "photo_prompts": true, "photos": false, "turn_notifications": false, "turn_request_notifications": false, "share_online_status": true, "graphics_quality": GraphicsPolicy.DEFAULT_QUALITY, "unlimited_frame_rate": false, "frame_rate": GraphicsPolicy.DEFAULT_FRAME_RATE, "skip_waits": false, "race_ghost": true, "quick_chat": true, "record_home": true, "record_menus": true, "music_volume": 1.0, "sound_volume": 1.0, "ambience_volume": 1.0}, "attempts": {}, "completed": {}, "replays": {}, "room": {}}
 
 ## Settings a brand new install starts with, over defaults(), applied by Main
 ## to the main save only when it was `fresh`. defaults() stays as it was,

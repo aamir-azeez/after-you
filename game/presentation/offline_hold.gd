@@ -17,6 +17,7 @@ extends Node
 ## reason (busy, nothing typed) stays as the screen left it; a screen that
 ## changes a held button later goes through set_enabled. A screen that makes
 ## its buttons again on each draw holds each new one.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OnlineGate = preload("res://services/online_gate.gd")
@@ -53,7 +54,7 @@ static func hold(button: BaseButton, say: Callable = Callable(), platform: bool 
 		existing._offline = existing._offline or offline
 		existing._apply()
 		return existing
-	var made: Node = load(PATH).new()
+	var made: Node = LazyScripts.fetch(PATH).new()
 	made.name = NAME
 	made._button = button
 	made._say = say

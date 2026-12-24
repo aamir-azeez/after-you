@@ -6,6 +6,7 @@ const DATA := {
 	"code": 12,
 	"slot": "hat",
 	"tier": "fruit_hat",
+	"set": "orchard",
 	"name": PlayerCopy.COSMETIC_BLOSSOM_CROWN,
 	"art": "res://presentation/pip_wear/blossom_crown.gd",
 	## Kept as players own it: the leaf grows where it always does.

@@ -88,19 +88,26 @@ describe("the Fruit rules", () => {
     // Pollen keeps its own 20% gift.
     expect(firstGift("pouch")).toBe(4200);
   });
-  it("prices the Orchard in Fruits (Sprig 20, small 50, hat 100, body 200, the set 295), sold only while Fruits are on, never from a bloom", () => {
+  it("prices the Orchard in Fruits (sprigs 20, leaf 50, hats 100, skin 200, every Orchard item in the set for 465 of 630), sold only while Fruits are on, never from a bloom", () => {
     expect(Object.fromEntries(Object.keys(CATALOG.items).filter(id => itemCurrency(id) === "fruits").map(id => [id, CATALOG.tier_prices[CATALOG.items[id].tier]])))
       .toEqual({ apple_hood: 100, blueberry_hood: 100, blossom_crown: 100, orchard_skin: 200, apple_leaf: 50, sprig_coral: 20, sprig_plum: 20, sprig_sun: 20, sprig_sky: 20,
         rain_on_the_roof: 100, lantern_walk: 80, low_tide: 200, night_porch: 300, morning_kettle: 100, picnic_hill: 100, snow_day: 200, firefly_garden: 80, sleepy_train: 300, autumn_leaves: 100, little_boat: 200, stargazing: 300 });
     expect(sold("apple_hood")).toBe(false);
     expect(sold("apple_hood", CATALOG, true)).toBe(true);
     const owned = { owned: new Set<string>(), cleared: () => false };
-    expect(quote({ kind: "set", id: "orchard" }, owned, CATALOG, true)).toEqual({ ok: true, value: { kind: "set", id: "orchard", pieces: ["apple_hood", "orchard_skin", "apple_leaf"], full: 350, cost: 295, currency: "fruits" } });
-    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["apple_hood"]) }, CATALOG, true)).toMatchObject({ value: { full: 250, cost: 210 } });
-    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["apple_leaf"]) }, CATALOG, true)).toMatchObject({ value: { full: 300, cost: 255 } });
-    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["orchard_skin"]) }, CATALOG, true)).toMatchObject({ value: { full: 150, cost: 125 } });
+    const ALL = ["apple_hood", "blueberry_hood", "blossom_crown", "orchard_skin", "apple_leaf", "sprig_coral", "sprig_plum", "sprig_sun", "sprig_sky"];
+    expect(quote({ kind: "set", id: "orchard" }, owned, CATALOG, true)).toEqual({ ok: true, value: { kind: "set", id: "orchard", pieces: ALL, full: 630, cost: 465, currency: "fruits" } });
+    // Owned pieces are never charged: the missing pieces' full price, 26% off, rounded down to 5.
+    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["orchard_skin"]) }, CATALOG, true)).toMatchObject({ value: { full: 430, cost: 315 } });
+    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["apple_hood", "sprig_sun", "sprig_sky"]) }, CATALOG, true)).toMatchObject({ value: { full: 490, cost: 360 } });
+    // Never more than the missing pieces' full prices, whatever is owned.
+    for (let n = 0; n <= ALL.length - 2; n++) {
+      const got = quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(ALL.slice(0, n)) }, CATALOG, true);
+      if (got.ok) expect(got.value.cost).toBeLessThanOrEqual(got.value.full);
+    }
     // One piece missing costs its own price.
-    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["apple_hood", "orchard_skin"]) }, CATALOG, true)).toMatchObject({ value: { pieces: ["apple_leaf"], full: 50, cost: 50 } });
+    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(ALL.filter(id => id !== "apple_leaf")) }, CATALOG, true)).toMatchObject({ value: { pieces: ["apple_leaf"], full: 50, cost: 50 } });
+    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(ALL.filter(id => id !== "orchard_skin")) }, CATALOG, true)).toMatchObject({ value: { pieces: ["orchard_skin"], full: 200, cost: 200 } });
     expect(quote({ kind: "item", id: "sprig_sun" }, owned)).toMatchObject({ ok: false, code: "not_for_sale" });
     expect(setCost(26000, 3, CATALOG, "pollen")).toBe(22100);
     for (const step of RATES.item_blooms.tiers) expect(droppable(step.tier).some(id => itemCurrency(id) === "fruits"), step.tier).toBe(false);
@@ -587,7 +594,7 @@ describe("the Fruit routes", () => {
     const first = await (await call("/v1/pollen", "GET", account)).json<Read>();
     expect(first.fruits).toMatchObject({ balance: 0, sunshine: { left: 0, turns: 48, price: 20 }, convert: { pollen_per_fruit: 300, step: 10 }, first_pack_gift: true, first_pack_percent: 100 });
     expect(first.fruits!.achievements.length).toBe(22);
-    expect(first.wardrobe).toMatchObject({ fruit_prices: { apple_hood: 100, sprig_sun: 20, orchard_skin: 200 }, fruit_sets: { orchard: ["apple_hood", "orchard_skin", "apple_leaf"] }, fruit_set_costs: { orchard: 295 } });
+    expect(first.wardrobe).toMatchObject({ fruit_prices: { apple_hood: 100, sprig_sun: 20, orchard_skin: 200 }, fruit_sets: { orchard: ["apple_hood", "blueberry_hood", "blossom_crown", "orchard_skin", "apple_leaf", "sprig_coral", "sprig_plum", "sprig_sun", "sprig_sky"] }, fruit_set_costs: { orchard: 465 } });
     expect((first.fruits as Record<string, unknown>).ladder).toEqual({ first: 10, step: 1, every: 1, top: 24, welcome: 10 });
     expect(Object.keys(first.wardrobe!.prices as object)).not.toContain("apple_hood");
     await inAccount(account, storage => { fund(storage, 200); });

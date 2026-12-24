@@ -6,6 +6,7 @@ extends Control
 ## is the cream button and the action itself is coral; coral is for that alone.
 ## The frame values are UiTokens CARD_*; the card rises in and fades out
 ## (rise_in), at once under Reduce motion.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -13,7 +14,7 @@ const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const CloseX = preload("res://presentation/kit/close_x.gd")
 const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc6be")
 
 signal closed
@@ -53,7 +54,7 @@ var _closing := false
 var _lifted := 0.0
 
 static func open(parent: Control, node_name: String, heading: String, subtitle: String = "", opener: Control = null) -> Control:
-	var modal: Control = load("res://presentation/in_game_modal.gd").new()
+	var modal: Control = LazyScripts.fetch("res://presentation/in_game_modal.gd").new()
 	modal.name = node_name
 	modal._opener = opener
 	parent.add_child(modal)

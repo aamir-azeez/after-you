@@ -46,6 +46,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## moored at its end, and only a raft that carries its item away for good
 ## (a leg that loses it) fades into the fog. An immediate present snaps it, so
 ## live play, the memory and a replay show it the same.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -58,7 +59,7 @@ const STYLES := ["ripples", "chevrons", "bucket", "sack"]
 ## The styles that are a hoist, each with the model and part that hangs from
 ## the trolley and the colours of the model's slots.
 const HOISTS := {
-	"bucket": {"model": "res://assets/models/hoist_bucket.glb", "part": "hoist_bucket", "colors": {"bucket_wood": Color("a07850"), "metal": Color("4f5458"), "wood": Color("7a5d45")}},
+	"bucket": {"model": "res://assets/models/hoist_bucket.glb", "part": "hoist_bucket", "colors": {"bucket_wood": Color("a07850"), "metal": Parts.IRON, "wood": Parts.TIMBER}},
 	"sack": {"model": "res://assets/models/hoist_sack.glb", "part": "hoist_sack", "colors": {"sack": Color("b99d6a"), "rope": Color("8a6a43")}},
 }
 ## The styles that lay marks on the water.
@@ -76,8 +77,8 @@ const LIVE_LIFT := 0.012
 
 ## A bucket's model (tools/blender/models/hoist_bucket.py) and its colours.
 const HOIST := "res://assets/models/hoist_bucket.glb"
-const HOIST_COLORS := {"bucket_wood": Color("a07850"), "metal": Color("4f5458"), "wood": Color("7a5d45")}
-const ROPE := Color("d1b98c")
+const HOIST_COLORS := {"bucket_wood": Color("a07850"), "metal": Parts.IRON, "wood": Parts.TIMBER}
+const ROPE := Parts.ROPE_PALE
 ## The line stands this far over the higher of its two floors, the bucket
 ## travels this far over it (clear of the higher floor's edge), and the posts
 ## stand this far beside the line (m).
@@ -146,7 +147,7 @@ var _clock := 0.0
 ## (Callable(Vector3) -> bool, in the parent's space) says where a mark may lie: over open water; an empty one keeps every mark.
 ## `stage` is the stage the legs belong to, read by a bucket's `when` and `stop`.
 static func build(current_style: String, legs: Array, parent: Node3D, keep: Callable = Callable(), stage: Dictionary = {}) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/current.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/current.gd").new()
 	piece._keep = keep
 	piece._stage = stage
 	piece._open = stage.get("pressure_pads", []).any(func(pad: Dictionary) -> bool: return str(pad.get("owner_slot", "")).is_empty())
@@ -429,6 +430,15 @@ func carry(id: String, spot: String, immediate: bool = false) -> Variant:
 				_riders[id] = index
 				return seat(id)
 	_riders.erase(id)
+	return null
+
+## The floor of the bucket an item set in spot `spot` would ride in now (the parent's space),
+## as carry() seats it, without seating anything: null off every hoist's bucket. The Throw's
+## aim marks a landing in a bucket there.
+func spot_seat(spot: String) -> Variant:
+	if not style in HOISTS or spot.is_empty(): return null
+	for leg: Dictionary in _legs:
+		if spot == str(leg.from_id) or (spot == str(leg.to_id) and float(leg.target) >= 1.0 and float(leg.shown) >= 1.0): return (leg.bucket as Node3D).position + Vector3(0, SEAT, 0)
 	return null
 
 ## The floor of the bucket item `id` rides in now (the parent's space), or null.

@@ -3,32 +3,28 @@
 		"a-house-for-two@2": [
 			{
 				"a": [
-					"27 bridge_opened bridge_opened:workshop-entry|bridge_opened:workshop-entry",
-					"27 pad_pressed pad:entry-weight|pad:entry-weight",
-					"101 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
-					"101 lever_pulled lever:workshop-lever|lever:workshop-lever",
-					"151 pad_released pad:entry-weight|pad:entry-weight",
-					"203 pad_pressed pad:entry-weight|pad:entry-weight",
-					"212 pad_released pad:entry-weight|pad:entry-weight",
-					"308 pad_pressed pad:workshop-step|pad:workshop-step",
-					"311 pad_released pad:workshop-step|pad:workshop-step",
-					"316 pad_pressed pad:stair-weight|pad:stair-weight",
-					"329 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs",
-					"329 pad_pressed pad:workshop-step|pad:workshop-step"
+					"29 pad_pressed pad:entry-weight|pad:entry-weight",
+					"30 bridge_opened bridge_opened:workshop-entry|bridge_opened:workshop-entry",
+					"122 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
+					"122 lever_pulled lever:workshop-lever|lever:workshop-lever",
+					"204 pad_released pad:entry-weight|pad:entry-weight",
+					"300 pad_pressed pad:workshop-step|pad:workshop-step",
+					"303 pad_released pad:workshop-step|pad:workshop-step",
+					"309 pad_pressed pad:stair-weight|pad:stair-weight",
+					"324 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs",
+					"324 pad_pressed pad:workshop-step|pad:workshop-step"
 				],
 				"b": [
-					"27 bridge_opened bridge_opened:workshop-entry|bridge_opened:workshop-entry",
-					"27 pad_pressed pad:entry-weight|pad:entry-weight",
-					"101 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
-					"101 lever_pulled lever:workshop-lever|lever:workshop-lever",
-					"151 pad_released pad:entry-weight|pad:entry-weight",
-					"203 pad_pressed pad:entry-weight|pad:entry-weight",
-					"212 pad_released pad:entry-weight|pad:entry-weight",
-					"308 pad_pressed pad:workshop-step|pad:workshop-step",
-					"311 pad_released pad:workshop-step|pad:workshop-step",
-					"316 pad_pressed pad:stair-weight|pad:stair-weight",
-					"329 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs",
-					"329 pad_pressed pad:workshop-step|pad:workshop-step",
+					"29 pad_pressed pad:entry-weight|pad:entry-weight",
+					"30 bridge_opened bridge_opened:workshop-entry|bridge_opened:workshop-entry",
+					"122 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
+					"122 lever_pulled lever:workshop-lever|lever:workshop-lever",
+					"204 pad_released pad:entry-weight|pad:entry-weight",
+					"300 pad_pressed pad:workshop-step|pad:workshop-step",
+					"303 pad_released pad:workshop-step|pad:workshop-step",
+					"309 pad_pressed pad:stair-weight|pad:stair-weight",
+					"324 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs",
+					"324 pad_pressed pad:workshop-step|pad:workshop-step",
 					"1447 lever_pulled lever:stair-top-lever|lever:stair-top-lever",
 					"1478 goal_lit goal:lit|goal_lit"
 				],
@@ -36,24 +32,66 @@
 			},
 			{
 				"a": [
-					"16 lever_pulled lever:loft-lever|lever:loft-lever",
-					"22 seed_landed a|drop",
-					"43 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
-					"43 pad_pressed pad:hall-step|pad:hall-step"
+					"12 lever_pulled lever:loft-lever|lever:loft-lever",
+					"18 seed_landed a|drop",
+					"39 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
+					"39 pad_pressed pad:hall-step|pad:hall-step"
 				],
 				"b": [
-					"16 lever_pulled lever:loft-lever|lever:loft-lever",
-					"22 seed_landed a|drop",
-					"43 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
-					"43 pad_pressed pad:hall-step|pad:hall-step",
-					"2168 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry",
-					"2168 pad_pressed pad:sunroom-weight|pad:sunroom-weight",
-					"2227 goal_lit goal:lit|goal_lit"
+					"12 lever_pulled lever:loft-lever|lever:loft-lever",
+					"18 seed_landed a|drop",
+					"39 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
+					"39 pad_pressed pad:hall-step|pad:hall-step",
+					"165 seed_landed b|drop",
+					"362 pad_pressed pad:sunroom-weight|pad:sunroom-weight",
+					"363 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry",
+					"2238 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "the-room-below"
 			}
 		],
 		"high-and-low@2": [
+			{
+				"a": [
+					"39 pad_pressed pad:lower-switch|pad:lower-switch",
+					"45 pad_released pad:lower-switch|pad:lower-switch",
+					"55 lever_pulled lever:shore-lever|lever:shore-lever",
+					"66 bridge_opened bridge_opened:blue-stair|bridge_opened:blue-stair",
+					"66 pad_pressed pad:lower-switch|pad:lower-switch"
+				],
+				"b": [
+					"39 pad_pressed pad:lower-switch|pad:lower-switch",
+					"45 pad_released pad:lower-switch|pad:lower-switch",
+					"55 lever_pulled lever:shore-lever|lever:shore-lever",
+					"66 bridge_opened bridge_opened:blue-stair|bridge_opened:blue-stair",
+					"66 pad_pressed pad:lower-switch|pad:lower-switch",
+					"100 lever_pulled lever:stair-top-lever|lever:stair-top-lever",
+					"137 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "upper-path"
+			},
+			{
+				"a": [
+					"19 lever_pulled lever:loft-lever|lever:loft-lever",
+					"28 seed_landed a|drop",
+					"41 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
+					"41 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage",
+					"41 pad_pressed pad:lower-ledge-switch|pad:lower-ledge-switch"
+				],
+				"b": [
+					"19 lever_pulled lever:loft-lever|lever:loft-lever",
+					"28 seed_landed a|drop",
+					"41 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
+					"41 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage",
+					"41 pad_pressed pad:lower-ledge-switch|pad:lower-ledge-switch",
+					"42 seed_landed b|drop",
+					"140 lever_pulled lever:garden-lever|lever:garden-lever",
+					"164 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "down-and-around"
+			}
+		],
+		"high-and-low@3": [
 			{
 				"a": [
 					"39 pad_pressed pad:lower-switch|pad:lower-switch",
@@ -103,10 +141,10 @@
 				"b": [
 					"18 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle",
 					"18 pad_pressed pad:shore-step|pad:shore-step",
-					"73 pad_pressed pad:heavy-pad|pad:heavy-pad",
-					"95 bridge_opened bridge_opened:middle-far|bridge_opened:middle-far",
-					"95 lever_pulled lever:middle-lever|lever:middle-lever",
-					"242 goal_lit goal:lit|goal_lit"
+					"75 pad_pressed pad:heavy-pad|pad:heavy-pad",
+					"102 bridge_opened bridge_opened:middle-far|bridge_opened:middle-far",
+					"102 lever_pulled lever:middle-lever|lever:middle-lever",
+					"249 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "weight-of-a-friend"
 			},
@@ -118,7 +156,7 @@
 				"b": [
 					"14 bridge_opened bridge_opened:far-home|bridge_opened:far-home",
 					"14 pad_pressed pad:far-step|pad:far-step",
-					"367 pad_pressed pad:home-pad|pad:home-pad"
+					"369 pad_pressed pad:home-pad|pad:home-pad"
 				],
 				"stage_id": "bring-it-home"
 			}

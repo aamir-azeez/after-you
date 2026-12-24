@@ -1,0 +1,30 @@
+{
+	"digest": "a2e32e74d87cb9987bbf754eeaa1ed87cabb65ddbb4ba38ff667df1c80e181d9",
+	"links": [
+		{
+			"control": "high-light",
+			"gate": "high-stair",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "PUYIwJqZmT16nAvAFK4HwJqZmT3MzAzAuM7Gv5qZmT1w7A3A",
+			"reason": "the line would bend more than once",
+			"row": "court>gallery",
+			"style": "glow",
+			"under": "001",
+			"walls": []
+		},
+		{
+			"control": "garden-light",
+			"gate": "garden-door",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "cPMHQM2MyD9HweO/exSeQJqZmT0K1yM+pHClQJqZmT0K1yM+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "lower-room>garden",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

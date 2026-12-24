@@ -47,7 +47,6 @@ const LOCK_ICON = preload("res://assets/ui/social/lock.svg")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 const REFRESH_ICON = preload("res://assets/ui/refresh.svg")
 const INFO_ICON = preload("res://assets/ui/social/info.svg")
-const BACKGROUND := Color("123936")
 const PANEL_FILL := Color("163f3b")
 const PANEL_EDGE := Color("2d5a53")
 const CHAPTER_FILL := Color("1b4641")
@@ -57,8 +56,8 @@ const ROW_FADE := 0.4
 ## A short line for the app's pop-up (presentation/toast.gd).
 signal notice(text: String, news: bool)
 signal closed
-## A run's replay is ready: the viewer's parts (services/leaderboard_replay.gd) and its chapter key.
-signal watch_requested(parts: Array, chapter_key: String)
+## A run's replay is ready: the viewer's parts and the run's reactions (services/leaderboard_replay.gd) and its chapter key.
+signal watch_requested(parts: Array, chapter_key: String, reactions: Dictionary)
 ## A pip's or name's player overview, over this page: (board, row, slot). The flow opens it, or says why not
 ## (friends_flow.gd show_board_player).
 var view_player: Callable
@@ -130,11 +129,7 @@ func _ready() -> void:
 	_root.theme.set_color("font_color", "Label", UiTokens.CREAM)
 	ThemeRules.install_buttons(_root.theme)
 	add_child(_root)
-	var background := ColorRect.new()
-	background.color = BACKGROUND
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(background)
-	SafeArea.bleed(background)
+	SafeArea.backdrop(_root)
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_margin)
@@ -545,7 +540,7 @@ func _watch(row: Dictionary) -> void:
 		return
 	_replay_state = "watching"
 	visible = false
-	watch_requested.emit(answer.parts, chapter)
+	watch_requested.emit(answer.parts, chapter, answer.get("reactions", {}))
 
 ## The replay closed (or could not open): the board shows again as it was.
 func replay_closed() -> void:

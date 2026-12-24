@@ -398,7 +398,11 @@ export class MatchQueue extends DurableObject<Env> {
       for (const id of match.entries) {
         const entry = this.entries.get(id);
         if (!entry || entry.state !== "proposed") continue;
-        if (entry.players.some(player => drop.has(player))) this.change(entry, { state: "left", match_id: null, ended_at: now, refund_due: [], refunded: false });
+        if (entry.players.some(player => drop.has(player))) {
+          this.change(entry, { state: "left", match_id: null, ended_at: now, refund_due: [], refunded: false });
+          // Dropped players are deleted accounts: their ids go too.
+          for (const player of entry.players) if (drop.has(player)) this.strip(this.entries.get(id)!, player, now);
+        }
         else if (entry.players.some(player => lock.has(player))) this.unlock(entry, now);
         else this.change(entry, { state: entry.players.some(player => pause.has(player)) ? "paused" : "waiting", match_id: null });
       }
@@ -434,7 +438,8 @@ export class MatchQueue extends DurableObject<Env> {
     const chosen = match.entries.map(id => this.entries.get(id)).filter((entry): entry is QueueEntry => !!entry && entry.match_id === matchId && entry.state === "matched");
     const said = [...answered, ...(match.accepted ?? [])];
     const answeredBy = (entry: QueueEntry) => entry.players.every(player => said.includes(player));
-    const everyone = chosen.length > 0 && chosen.every(answeredBy);
+    // An entry a deletion took out (erase) counts as silent, so whoever answered still waits again.
+    const everyone = chosen.length === match.entries.length && chosen.every(answeredBy);
     this.ctx.storage.transactionSync(() => {
       for (const entry of chosen) {
         if (everyone) this.change(entry, { state: "done", ended_at: now });
@@ -445,6 +450,48 @@ export class MatchQueue extends DurableObject<Env> {
       this.dropMatch(matchId);
     });
     return true;
+  }
+
+  // --- Account deletion ---
+
+  /**
+   * A deleted account (Player.finalizeErasure): its id leaves every row. A claim still proposed is left to release(),
+   * which drops the player and lets everyone else wait again. A made match stays for the others until it settles.
+   * A partner in a party entry that was still queued is owed their sprout. Safe to repeat.
+   */
+  erase(player: string, now: number): void {
+    this.ctx.storage.transactionSync(() => {
+      for (const entry of [...this.entries.values()]) if (entry.state !== "proposed" && entry.players.includes(player)) this.strip(entry, player, now);
+      for (const match of [...this.matches.values()]) {
+        if (match.state !== "matched" || !match.players.includes(player)) continue;
+        // The seat stays, empty; without `known` and `labels` the others' cards show neither its id nor its name.
+        this.putMatch({ ...match, players: match.players.map(id => id === player ? "" : id), accepted: match.accepted?.filter(id => id !== player), known: undefined, labels: undefined });
+      }
+      for (const pair of [...this.avoided.keys()]) {
+        if (!pair.split("|").includes(player)) continue;
+        this.avoided.delete(pair);
+        this.ctx.storage.sql.exec("DELETE FROM queue_avoid WHERE pair=?", pair);
+      }
+      this.recent.delete(player);
+      this.ctx.storage.sql.exec("DELETE FROM queue_recent WHERE player=?", player);
+      // From the table, not the in-memory copy, which holds only the newest rows.
+      for (const row of this.ctx.storage.sql.exec<{ player: string; data: string }>("SELECT player, data FROM queue_recent WHERE instr(data, ?) > 0", player).toArray()) {
+        const partners = JSON.parse(row.data) as Record<string, number>;
+        delete partners[player];
+        if (this.recent.has(row.player)) this.recent.set(row.player, partners);
+        this.ctx.storage.sql.exec("UPDATE queue_recent SET data=? WHERE player=?", JSON.stringify(partners), row.player);
+      }
+    });
+  }
+
+  /** Takes `player` out of an entry: alone on it, the entry goes; else the partner keeps it, a queued one ending with their sprout owed back. */
+  private strip(entry: QueueEntry, player: string, now: number): void {
+    const others = entry.players.filter(id => id !== player);
+    if (!others.length) return this.forget(entry.entry_id);
+    const queued = entry.state === "waiting" || entry.state === "paused";
+    this.change(entry, { players: others, ...(queued
+      ? { state: "left", ended_at: now, refund_due: entry.charged ? others : [], refunded: false }
+      : { refund_due: entry.refund_due.filter(id => id !== player) }) });
   }
 
   // --- Shapes ---

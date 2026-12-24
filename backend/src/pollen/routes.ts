@@ -16,6 +16,7 @@ import type { HistoryView, PollenReceipt, WalletView } from "./wallet";
 import type { GrantHint } from "./grant";
 import { clientHeader, clientReach, compareVersions } from "../app-status";
 import { parseVersion, type Version } from "../config";
+import { FRUIT_SPEND_KINDS } from "./spend";
 
 /**
  * The Worker's side of Pollen (POLLEN_EARN). Everything here is absent while the flag is off: no
@@ -368,7 +369,7 @@ async function routeWardrobe(request: Request, path: string, playerId: string, e
       input.xp !== undefined && (input.kind !== "ability" || typeof input.xp !== "number" || !Number.isSafeInteger(input.xp) || input.xp < 0 || input.xp > MAX_XP)) throw new ApiError(400, code);
     const kind = input.kind as typeof SPEND_KINDS[number];
     const reach = clientReach(request), fruits = fruitsOn(env, reach);
-    if ((kind === "convert" || kind === "sunshine" || kind === "energy" || kind === "level") && !fruits) throw new ApiError(503, "fruits_disabled");
+    if (FRUIT_SPEND_KINDS.has(kind) && !fruits) throw new ApiError(503, "fruits_disabled");
     if (kind === "level" && !levelUnlocksOn(env, reach)) throw new ApiError(503, "level_unlocks_disabled");
     if (kind === "energy" && !energyOn(env, reach)) throw new ApiError(503, "energy_disabled");
     if (kind === "ability" && !abilitiesOn(env)) throw new ApiError(503, "abilities_disabled");

@@ -29,6 +29,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## its style's kind, else a raft's): its keel under the water's surface by its
 ## draft, its deck clear of it all through its bob. The root is the only part
 ## that changes, so it is the one moving part.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -104,7 +105,7 @@ static func icon_basis(item_style: String) -> Basis:
 
 ## An item in `item_style` under `parent`, at `at` until the first present.
 static func build(item_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/carried_item.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/carried_item.gd").new()
 	piece._make(item_style if item_style in STYLES else "parcel", at, parent, options)
 	return piece
 
@@ -146,7 +147,7 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 				Parts.box(Vector3(0.05, 0.07, 0.05), Parts.LIGHT, Vector3(sin(angle) * (LENS_RADIUS + 0.03), cos(angle) * (LENS_RADIUS + 0.03), 0), lens)
 		"raft":
 			# The log raft model at the float's 0.8 by 0.72 m, resting on its spot.
-			var raft := Models.moving("res://assets/models/raft.glb", "raft", {"log_a": Parts.TIMBER, "log_b": Parts.TIMBER_LIGHT, "lashing": Color("c9b48a"), "bearer": Parts.TIMBER_DARK}, root)
+			var raft := Models.moving("res://assets/models/raft.glb", "raft", {"log_a": Parts.TIMBER, "log_b": Parts.TIMBER_LIGHT, "lashing": Parts.ROPE_TAN, "bearer": Parts.TIMBER_DARK}, root)
 			raft.transform = Transform3D(Basis.from_scale(Vector3(0.8, 1.0, 0.9)), Vector3(0, 0.169, 0))
 		_:
 			Parts.box(Vector3(0.22, 0.14, 0.18), PAPER, Vector3(0, 0.07, 0), root)
@@ -230,7 +231,7 @@ func _draw_foam() -> void:
 	if is_nan(_water):
 		if _waterline != null: _waterline.show_cut(0, 0.0)
 		return
-	if _waterline == null: _waterline = WaterlineFoam.afloat(root, FOOTPRINTS.get(style, DEFAULT_HULL))
+	if _waterline == null: _waterline = WaterlineFoam.afloat(root, FOOTPRINTS.get(style, DEFAULT_HULL), 0.3, Vector2.ZERO, float(Floats.kind(style).draft))
 	_waterline.show_cut(0, 1.0)
 	_waterline.set_clock(NAN if reduced_motion else _clock)
 	_waterline.lift_to(0, _water - root.position.y + WaterlineFoam.FOAM_LIFT)

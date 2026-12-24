@@ -1,4 +1,5 @@
 extends Control
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## Explicit device transfer. No background upload or automatic camera access.
 const Client = preload("res://services/photo_transfer_client.gd")
@@ -44,14 +45,9 @@ func _ready() -> void:
 	theme = Theme.new()
 	theme.default_font = preload("res://assets/fonts/nunito.ttf")
 	theme.default_font_size = 20
-	theme.set_color("font_color", "Label", Color("eceddb"))
+	theme.set_color("font_color", "Label", UiTokens.CREAM)
 	Controls.install_buttons(theme)
-	var background := ColorRect.new()
-	background.color = Color("123936")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
-	# Under a camera cutout too, like every full-screen dim (SafeArea.bleed).
-	SafeArea.bleed(background)
+	SafeArea.backdrop(self)
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_margin)

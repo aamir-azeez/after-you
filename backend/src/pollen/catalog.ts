@@ -1,4 +1,4 @@
-import { isObject } from "../protocol";
+import { hasExactKeys, isObject } from "../protocol";
 import raw from "./catalog.json";
 import { PACK_FACES, SINGLE_FACES } from "../v2/end-reactions";
 import { CURRENCIES, type Currency } from "./currency";
@@ -22,7 +22,7 @@ import { faceSinglesOn } from "./features";
  *   sold only while FACE_SINGLES is on (catalogFor), whatever CONFIG releases.
  * - code: the item's permanent number (1 to COSMETIC_CODE_MAX, one per item). It never changes and is never
  *   given to another item, even once an item is retired; CONFIG names items by it.
- * - tier_currency: the tiers priced in Fruits (the Orchard: sprig, fruit_small, fruit_hat, fruit_body; the records: fruit_hat, fruit_body, fruit_big, fruit_plain); every other
+ * - tier_currency: the tiers priced in Fruits (the Orchard: sprig, fruit_small; the records: fruit_hat, fruit_body, fruit_big, fruit_plain); every other
  *   tier is Pollen. An Orchard item is sold, offered and drawn only while Fruits are on (the `fruits` argument below),
  *   and never drops from an item bloom (item-blooms.ts takes Pollen tiers only).
  * - sets: an item's `set` names the set it belongs to; buying a set's missing pieces together
@@ -39,7 +39,7 @@ export type CatalogItem = { code: number; slot: string; tier: string; unlock: st
 export type CatalogPack = { released: boolean; faces: readonly string[] };
 export type Catalog = {
   schema_version: 1; slots: readonly string[]; unworn_slots: readonly string[]; tier_prices: Readonly<Record<string, number>>; tier_currency: Readonly<Record<string, "fruits">>;
-  set_discount_percent: number; set_round_down: Readonly<Record<Currency, number>>; set_min_missing: number; pack_price: number;
+  set_discount_percent: Readonly<Record<Currency, number>>; set_round_down: Readonly<Record<Currency, number>>; set_min_missing: number; pack_price: number;
   items: Readonly<Record<string, CatalogItem>>; packs: Readonly<Record<string, CatalogPack>>; retired?: readonly string[];
 };
 /** What a pip wears: one item id per filled slot. {} is the default look. */
@@ -54,7 +54,6 @@ const FACE_ITEM_SLOTS: ReadonlySet<string> = new Set(["rest_face", REACTION_SLOT
 export const ITEM_ID_PATTERN = /^[a-z0-9_]{1,40}$/;
 const LEVEL_PATTERN = /^[a-z0-9-]{1,64}$/;
 const count = (value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
-const exact = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 
 /** Throws on any entry outside the shapes above, so a bad edit fails every test and every deploy check. */
 export function checkedCatalog(value: unknown): Catalog {
@@ -62,19 +61,19 @@ export function checkedCatalog(value: unknown): Catalog {
   if (!isObject(value) || value.schema_version !== 1) bad("schema_version");
   const v = value as Record<string, unknown>;
   const fields = ["schema_version", "slots", "unworn_slots", "tier_prices", "tier_currency", "set_discount_percent", "set_round_down", "set_min_missing", "pack_price", "items", "packs"];
-  if (!exact(v, Object.hasOwn(v, "retired") ? [...fields, "retired"] : fields)) bad("fields");
+  if (!hasExactKeys(v, Object.hasOwn(v, "retired") ? [...fields, "retired"] : fields)) bad("fields");
   if (!Array.isArray(v.slots) || !v.slots.length || !v.slots.every(slot => typeof slot === "string" && ITEM_ID_PATTERN.test(slot)) || new Set(v.slots).size !== v.slots.length) bad("slots");
   if (!Array.isArray(v.unworn_slots) || !v.unworn_slots.every(slot => typeof slot === "string" && ITEM_ID_PATTERN.test(slot) && !(v.slots as string[]).includes(slot)) ||
     new Set(v.unworn_slots).size !== v.unworn_slots.length || ![REACTION_SLOT, UNLOCK_SLOT].every(slot => (v.unworn_slots as string[]).includes(slot))) bad("unworn_slots");
   if (!isObject(v.tier_prices) || !Object.values(v.tier_prices).every(price => count(price)) || v.tier_prices[EARNED_TIER] !== 0) bad("tier_prices");
   if (!isObject(v.tier_currency) || !Object.entries(v.tier_currency).every(([tier, currency]) => currency === "fruits" && tier !== EARNED_TIER && Object.hasOwn(v.tier_prices as object, tier))) bad("tier_currency");
-  const rounding = v.set_round_down as Record<string, unknown>;
-  if (!count(v.set_discount_percent, 0, 99) || !isObject(rounding) || !exact(rounding, CURRENCIES) || !CURRENCIES.every(currency => count(rounding[currency], 1)) || !count(v.set_min_missing, 2) || !count(v.pack_price, 1)) bad("set or pack rules");
+  const rounding = v.set_round_down as Record<string, unknown>, discount = v.set_discount_percent as Record<string, unknown>;
+  if (!isObject(discount) || !hasExactKeys(discount, CURRENCIES) || !CURRENCIES.every(currency => count(discount[currency], 0, 99)) || !isObject(rounding) || !hasExactKeys(rounding, CURRENCIES) || !CURRENCIES.every(currency => count(rounding[currency], 1)) || !count(v.set_min_missing, 2) || !count(v.pack_price, 1)) bad("set or pack rules");
   if (!isObject(v.items) || !isObject(v.packs)) bad("items");
   const slots = [...v.slots as string[], ...v.unworn_slots as string[]], prices = v.tier_prices as Record<string, number>, currencies = v.tier_currency as Record<string, string>;
   const setCurrency = new Map<string, string>(), codes = new Set<number>(), reactionIds = new Set<string>();
   for (const [id, item] of Object.entries(v.items as Record<string, unknown>)) {
-    if (!ITEM_ID_PATTERN.test(id) || !isObject(item) || !exact(item, ["code", "slot", "tier", "unlock", "set", "released"])) bad(id);
+    if (!ITEM_ID_PATTERN.test(id) || !isObject(item) || !hasExactKeys(item, ["code", "slot", "tier", "unlock", "set", "released"])) bad(id);
     const entry = item as Record<string, unknown>;
     if (!count(entry.code, 1, COSMETIC_CODE_MAX) || codes.has(entry.code)) bad(`${id} code`);
     codes.add(entry.code as number);
@@ -90,7 +89,7 @@ export function checkedCatalog(value: unknown): Catalog {
   }
   const packed = new Set<string>();
   for (const [id, pack] of Object.entries(v.packs as Record<string, unknown>)) {
-    if (!ITEM_ID_PATTERN.test(id) || Object.hasOwn(v.items as object, id) || !isObject(pack) || !exact(pack, ["released", "faces"]) || typeof pack.released !== "boolean") bad(id);
+    if (!ITEM_ID_PATTERN.test(id) || Object.hasOwn(v.items as object, id) || !isObject(pack) || !hasExactKeys(pack, ["released", "faces"]) || typeof pack.released !== "boolean") bad(id);
     const faces = (pack as Record<string, unknown>).faces;
     if (!Array.isArray(faces) || !faces.length) bad(id);
     for (const face of faces as unknown[]) {

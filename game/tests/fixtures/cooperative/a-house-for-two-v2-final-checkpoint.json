@@ -1,15 +1,12 @@
 {
-	"checkpoint_hash": "c2ff0c8b12362fa4e7e8b9000a7554069cd1121be6159e8351f8873b9589a65e",
+	"checkpoint_hash": "57d217e52c922ea0792a1f066e708950b5cc701ad9dd03c50b0de8f10bc14b2e",
 	"completed_stage_id": "the-room-below",
 	"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
 	"level_id": "a-house-for-two",
 	"level_version": 2,
 	"mechanisms": {
 		"latched_bridges": [
-			"loft-stairs",
-			"sunroom-entry",
-			"workshop-entry",
-			"workshop-return"
+			"sunroom-entry"
 		],
 		"levers": {
 			"loft-lever": true,
@@ -24,7 +21,7 @@
 				"status": "free",
 				"surface_id": "lower-hall",
 				"x": 792,
-				"z": 6
+				"z": 30
 			}
 		}
 	},
@@ -34,30 +31,26 @@
 		"p0": {
 			"height": 0,
 			"surface_id": "sunroom",
-			"x": 1196,
+			"x": 1164,
 			"z": 100
 		},
 		"p1": {
 			"height": 0,
 			"surface_id": "sunroom",
-			"x": 1220,
+			"x": 1226,
 			"z": 112
 		}
 	},
-	"previous_checkpoint_hash": "44d31e42c3212301d636b4b598c2ee59afb4b2a307cb85041ee2250b2a5c4ea2",
+	"previous_checkpoint_hash": "40be165edd40101b86943be48c3a8a84b010b2efff6bd0ad66a1cba373969c2e",
 	"proof": {
 		"checkpoint": {
-			"checkpoint_hash": "44d31e42c3212301d636b4b598c2ee59afb4b2a307cb85041ee2250b2a5c4ea2",
+			"checkpoint_hash": "40be165edd40101b86943be48c3a8a84b010b2efff6bd0ad66a1cba373969c2e",
 			"completed_stage_id": "open-the-house",
 			"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
 			"level_id": "a-house-for-two",
 			"level_version": 2.0,
 			"mechanisms": {
-				"latched_bridges": [
-					"loft-stairs",
-					"workshop-entry",
-					"workshop-return"
-				],
+				"latched_bridges": [],
 				"levers": {
 					"stair-top-lever": true,
 					"workshop-lever": true
@@ -69,8 +62,8 @@
 						"socket_id": "",
 						"status": "free",
 						"surface_id": "workshop",
-						"x": 256.0,
-						"z": -155.0
+						"x": 270.0,
+						"z": -165.0
 					}
 				}
 			},
@@ -80,14 +73,14 @@
 				"p0": {
 					"height": 160.0,
 					"surface_id": "loft",
-					"x": 688.0,
-					"z": -128.0
+					"x": 652.0,
+					"z": -117.0
 				},
 				"p1": {
 					"height": 160.0,
 					"surface_id": "loft",
 					"x": 704.0,
-					"z": -158.0
+					"z": -128.0
 				}
 			},
 			"previous_checkpoint_hash": "cffb726c443b4dc95e647414e69c09b67af94d86a74e0f71acc511a129823447",
@@ -141,8 +134,8 @@
 						"checkpoint_hash": "cffb726c443b4dc95e647414e69c09b67af94d86a74e0f71acc511a129823447",
 						"completed": false,
 						"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
-						"duration_ticks": 833.0,
-						"final_state_hash": "c080f4f26d7400e76214c67aee7b23c0c9ec6906541cc9ef9311952a7ed94500",
+						"duration_ticks": 828.0,
+						"final_state_hash": "96fda99f49dec8b869091cab672cd0b4f17af4e77776a28b6759428adf455315",
 						"handoff_hash": "8e1cf3ff091585606d3efbae0e0bc6cd274f96f841315aed010961050534c7b0",
 						"handoff_tick": 0.0,
 						"level_id": "a-house-for-two",
@@ -151,9 +144,9 @@
 							"objective_complete": false,
 							"source_ready": true
 						},
-						"packed": "ASw6ZAACPwAMAJwCAM4QZAACGQAMAGQCABlCZAACAJwCAOcCnAACqAAQAJwCANoCAAADAAAEZAAQAGQCACZCnAACAGQCADIYnAAC5wAOAGQCABkYnAAC5wAOAJwCAOemAWQAAlgACABkAgBLCmQAAj8ARACcAgDaBpwAAs4AEgBkAgAm6AcAAP2gZ+YTTcLLANOgxhkus1Qh4Cep1+QvhIPTU9wMNR8e4UCQBqTgYA1mB12/BtpBf/TnDpCONpHAQvFM1B1LVO89W0RUa6PufVI+pkj9GW6QnMMaJJyfS66rwRBYjUXpZqQXDDBHZC+1xT4t0PB0TAy7TVOZRWT0+TiGk4wZumnleW8vSWXW68vVrGJ3+ssyJv8xqZ/G3aQ4KweWw8aMLKk4u88SjkWKaJ+cCnOGixGpSHYzgOdquMqiX4C0PDWxDvZbCMHaqsseQ4rC1B1KIVfHX00B83Vq1p/frxK7G43cOKbQPhdpIFfjfqFYiqnhjv/GPOyoNNRFUUswsPO9GsVkk9+oCtTMhJAVNeHOOBp4/vRDDeTkcpWE4QwdVvf01r8whEkPANeuixsAkW1pIqVKGhuUobi+G5KRwgQPTSYbqCZY+PzZG7xa08Eu7OSUqw==",
+						"packed": "ASlEZAACWAACJgAeAAAMAJwCAM4SZAACWAAMAGQCABk+ZAACMgACAJwCAOcEnAAQAJwCANoCAAADAAAEZAAQAGQCACY+nAACzgAOAJwCAM4YnAAC5wASAGSMAWQACABkAgBLCmQAAksASgCcAgC1BpwAAs4AEgBkAgAZ6AcAAG8ZCYdM8r1YbNq9IEC0Z1suV3qm8jpxOuSP2CT+Ip+178GEPwppLrQDOjEVnyx/+uD/VhzaEfGCfA4/helYv90Z8/3JkNQ7SAUZ8xKqh9uD+J5C5+xtyxPQJx5xoCDSdA4oXUg/y01OIfSV1z6+KZ08yYtfbiRKBKPrbWLJjuoBh/rtwIbK6SUiWb7VfTd7P2bq+cx5Dh3iAqF8IZl1f1k0EKtJV+EjIwmbnGL/3JK1pWzd/hGjHBIrMHc6LZgQTBj2Sy5Isw0NRrrnRuHHsgtNmJ2Yd5t7vt0v+dsxLSkS1o+99ybpKN1AR28J97szpoGyizgCvGGquP9dZpl5+fj3DwHLp/qzqIoHyChtQf9/ci73XGw0rP4ii2ezHBuudO4z4IedPdnm8NM/m/lKS7HGxaHBHi1tDProe6VnKvTet6GiHOIl2+sG49WnJn4PEw==",
 						"player_slot": "p0",
-						"recording_hash": "0a44d8a6a72f09e1857071b8a51104ad3c123a8dde63680679fd4797c1c378fa",
+						"recording_hash": "f273a78d936b28a6310b22aef56c83a52ca4a9a08b32ee9f2af7e67b3f1bf3bc",
 						"role": "a",
 						"schema_version": 6.0,
 						"simulation_version": 21.0,
@@ -169,8 +162,8 @@
 						"completed": false,
 						"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
 						"duration_ticks": 1482.0,
-						"final_state_hash": "ad1d34b69952a670574fbcb86bd1b9614c5460e95b26f536b1ec07bf490b94c3",
-						"handoff_hash": "d598a1a7bed77d6500bf818d30f5900d44258a0435a2af033db43b265f1a2b50",
+						"final_state_hash": "044923f7e91e2b702741eaad3c53936a0b29ae01cee618b67dc653251ebe68bf",
+						"handoff_hash": "b7dd42ef245a2df3db87d68fb8526d51b9d0a61eed0a1dd001454bae25609bd5",
 						"handoff_tick": 0.0,
 						"level_id": "a-house-for-two",
 						"level_version": 2.0,
@@ -178,13 +171,13 @@
 							"objective_complete": false,
 							"source_ready": true
 						},
-						"packed": "AR74BQAAFgCcSGQAGABkAgAyugFkAAJLAAQAnARkAAYAZAJkAAIZAAQAnAKcAAYAnAKcAAQAnAJkAAYAnAJkAAIZAO4NAJwCAAADAAAsZAACSwAGAJwCALUOAGQCAEvZ0764pE+9V3VPkgNIKHt9f0EdnB4nSrWJXyitJusFJgJt8D8j1b1pAxWm1aoft5QLEedgvbMCCj5Z0OK5CGJjqgFF0fbOA1/+X/vrUnjiXfYtVSNlolG3XKuIAGQRO7+bBqJ88RP53P0DQkZ3RT5qTBDnXxMTDmyDqHIIveNaOLndGvkZYFrS7u+IbbqUOc2mae31WGLH/u/Ed5sCDmrjbMQqJvQo6Zf8mNtWx6Ijdp8lqiwvaxL2KC6/PYQ5rW7EEtWyyrTYQs5gPnE9yjEoKdathzCC+F8Z4tfq54XaOIfDhPZL5tPgFM/iab00UBv2J0HaJrg5WKdW2RSgfDSTCYycSAyqrcULQiWDthE+BbeR4WlcKavvrqGXOrs/r20e8G77pvZmBIF6axo9hqxvXc7UOaTmqEkjHynaBLvovnpghZGM78h/Xaa6gBNpwPO8uhqaep8GTmNZOl1P/oEZTpUUFin6QfAiIUBvmSWX/O2Wcq+1BwRpxIlLI2/Xe3ZwfAyS5oQ3SYaQn2f4tHKCG2DL7Iab1FAyKx0AxE+E48hDwzu6Y8J2wxOKD1wpCivyMKVYgQBjD+Q0QEujnFhhlddVzjswVzb7rmMKo2FT3uJo4Tnco6Iu0zf/W+4iTBHXu1wzgJ23RFMGoRJKY3+dfVOSFhcocA0khOFtjHsxCL8jr0jAv0oU/tc3n74ATgxRRwGvqI1cmxyMZqOd9eHhogq3+6Y4o1NQaY2gkdXKm+F0B/fpzoI/+jhGN7xJWaslaWJZD1jVGpGgngyMEucxzbt5tESbnJjX6rwxcEIgPA==",
+						"packed": "AR74BQAAFgCcSGQAGABkAgAyugFkAAJLAAQAnARkAAYAZAJkAAIZAAQAnAKcAAYAnAKcAAQAnAJkAAYAnAJkAAIZAO4NAJwCAAADAAAsZAACSwAGAJwCALUOAGQCAEthaMY/SHladqn59pTmu2X2CS7UiDuVb71hDILsp2x9KVytft+NOKbN0yOmgFBCMPYHJvbb6mT9NR8KPXRlHXm90TGV3aMSfZKZNUVCXsqTlMJvXkyOH1TNzuDv9GU0X6IocK7SrlYcMJGtdCEOf3Jw71TkxODGPNGpa7AX0bvIP+qyjWDQ1l6CHS9msyy8qt+ozqXwvP0eTteWIrOAaPtN4XnO3+Os7+cyEjbrq302xpXX0V/affucIujojBBeE5PshVXFzYEVu4sHRI+1aS2TLoBp28ZpKebxUN69dUVrBDArixRLrPCsrzaEIob3oG5k0nQ0DWZFoUh4U8ZwYYaisYCIBE4G3BPevir/RLbPjMc03ZaQOhQMxmxe6tTKTmSvzQlZOGbqAA1B95oMxd6Wg/CSzdn8WtU5Sm79xYTn4B4G58VlTuC0xf8Uk+0dHvkobIoePBYlsQwaf0hZvbUJHJlerKDvq0RnhM+IrMigM/ODo6yE+2T85Pu+5qGR5eeTwC95YI1IrM/Tn1KSC6e1YzbT1pibAyfa8OeNLfJt6fmrwmyVA2tZYr0h/p3Zwlq7+Tx7n9kv6Q86VzTcJVaXHyXZ7O0FLnjujUc7CQPdFMAo/U/hPVPhr3KrklTbOUsnII2hE/Rn0YZTs4+JjJsm/d/btJhE5jKJ5lvR/njcLC2RY54BXppTCR/n7qwPiaMydQE+F/BfUwsgKYU4axzQzDBja1mNy9bksj5Q2bNknYgR8NGW5rrxk9/n8DKNr2iAvj6p8YR6rMLWWLnzB4a9xNVmjMLqQ2LyjMoVO72eZA==",
 						"player_slot": "p1",
-						"recording_hash": "dae0e377ddac71bcf88dd3e4d6fddd47f30d43f67c24d87bd25687dd48e217e3",
+						"recording_hash": "410ea99b6eb8b0745a7b2f75080ce04e1151326710acdc316797a23e8c921f1c",
 						"role": "b",
 						"schema_version": 6.0,
 						"simulation_version": 21.0,
-						"source_recording_hash": "0a44d8a6a72f09e1857071b8a51104ad3c123a8dde63680679fd4797c1c378fa",
+						"source_recording_hash": "f273a78d936b28a6310b22aef56c83a52ca4a9a08b32ee9f2af7e67b3f1bf3bc",
 						"stage_id": "open-the-house",
 						"stage_version": 1.0,
 						"start_hash": "8e1cf3ff091585606d3efbae0e0bc6cd274f96f841315aed010961050534c7b0",
@@ -195,26 +188,26 @@
 						"checkpoint_hash": "cffb726c443b4dc95e647414e69c09b67af94d86a74e0f71acc511a129823447",
 						"completed": true,
 						"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
-						"duration_ticks": 645.0,
-						"final_state_hash": "fa2e4581016c52d75359bc5e197b5713a0848f6599a8dc41e8162df8d4c92da2",
-						"handoff_hash": "",
-						"handoff_tick": 833.0,
+						"duration_ticks": 694.0,
+						"final_state_hash": "894adc1435c355cb9173f9678033bcd2f106e47c1ead8b96d906521a1c59b377",
+						"handoff_hash": "58a691dd5f2bb2fd65d9a198f90badfebe3ad73b4210d6667c2a1b6eee1b4a08",
+						"handoff_tick": 828.0,
 						"level_id": "a-house-for-two",
 						"level_version": 2.0,
 						"outcome": {
 							"objective_complete": true,
 							"source_ready": true
 						},
-						"packed": "ARYGZAACMgAOAJwCALU0ZAACSwACAMEEZAAGAGQGZAACAGQKZAACAJwCZAACAJwCZAAEAJwaZAACMgACAD8EAJzwCAAAsRvIwLhtR/Zd4HJXTsN7Rv6XxPDBSGykdEEJ2Rk5Dcde9ZGvSoHKef+p9UD6zRU4Ubl/D8r2Wb+GhxucFt+baZwMxYjZyHzwWS5QjJvGffAlCNg4OCkY889eH0y/C7nagbNbdyZWJbGufYJUfk4Fh1wOkgoP4ZZR94kE7jPZeJMVNYa3hArcuQzMlzo6u4a5euqN48RgXcWPvTjjGFXRcR0UtmlQQQChNaA3OVjvkeQZ36/rdB3e/slNQXkGQWKykFxdr1Qc7UtTL0NOq8zsQtLK6NjqJj21U7jgzKRWe91QQX+DVnPjUPwIkVbS0sfMjNlBiyX+iso15Uur555PrXPP25h34kd6",
+						"packed": "ARPiCQAABmQAAjIADgCcAgC1NGQAAksAAgDBBGQABgBkBmQAAgBkCmQAAgCcAmQAAgCcAmQABACcEmQAGCR4TviiYu3GW8U4vB5bIvmdi1aeaMBd4jJgYfrSk5zum2+JgDiKqLC0AUIB4TxLTMacr2oi25xckDi7lL0SO/xADxgbibG+/hhR23wNP2ZeUxX0GQE3R6/aQBLsz8QDUSyHyGoRuUoS5lfJ9sSApenb5EPOhAn5HimwE7GIoGcGi0ks5QdVGbQ9TI7ok0XEJtxuh8rbZKW8Png6fZBAyDE2VmzDszeQ21UdfZU30QD0fCEjuhZHwTpkhIXmxK6/Sg86JuffCDDfGGCZQSJV+PeRsnjuIzCChiV+4nzPnKxmni2XLbzNn4y50QJPr6YvzIxgA6BgubbUtDoYZqW0nQU/j6uHcwLp7qm74ao8UXr6b0/4+Wo2eg==",
 						"player_slot": "p0",
-						"recording_hash": "a4c2686e52710e69488969b5365f4d803ca61483f3f02df4d7d165e48dc6dceb",
+						"recording_hash": "911611906d20c0bb3e14f24d0222a4b3fb36c709271d47d0b2485ef752832508",
 						"role": "b",
 						"schema_version": 6.0,
 						"simulation_version": 21.0,
-						"source_recording_hash": "dae0e377ddac71bcf88dd3e4d6fddd47f30d43f67c24d87bd25687dd48e217e3",
+						"source_recording_hash": "410ea99b6eb8b0745a7b2f75080ce04e1151326710acdc316797a23e8c921f1c",
 						"stage_id": "open-the-house",
 						"stage_version": 1.0,
-						"start_hash": "d598a1a7bed77d6500bf818d30f5900d44258a0435a2af033db43b265f1a2b50",
+						"start_hash": "b7dd42ef245a2df3db87d68fb8526d51b9d0a61eed0a1dd001454bae25609bd5",
 						"tick_rate": 30.0
 					}
 				]
@@ -222,20 +215,20 @@
 			"schema_version": 9.0,
 			"stage_index": 1.0,
 			"turn_hashes": [
-				"0a44d8a6a72f09e1857071b8a51104ad3c123a8dde63680679fd4797c1c378fa",
-				"dae0e377ddac71bcf88dd3e4d6fddd47f30d43f67c24d87bd25687dd48e217e3",
-				"a4c2686e52710e69488969b5365f4d803ca61483f3f02df4d7d165e48dc6dceb"
+				"f273a78d936b28a6310b22aef56c83a52ca4a9a08b32ee9f2af7e67b3f1bf3bc",
+				"410ea99b6eb8b0745a7b2f75080ce04e1151326710acdc316797a23e8c921f1c",
+				"911611906d20c0bb3e14f24d0222a4b3fb36c709271d47d0b2485ef752832508"
 			]
 		},
 		"turns": [
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "44d31e42c3212301d636b4b598c2ee59afb4b2a307cb85041ee2250b2a5c4ea2",
+				"checkpoint_hash": "40be165edd40101b86943be48c3a8a84b010b2efff6bd0ad66a1cba373969c2e",
 				"completed": false,
 				"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
-				"duration_ticks": 497.0,
-				"final_state_hash": "9b3300419752b59795e7fde60d95ac800264ad79d127423d62c363ee6eeddd19",
-				"handoff_hash": "18f17b7bdb8a8f90d6cd0dc40e8f9e2fde2f8481b5f3dbf1aa02a00c686ae982",
+				"duration_ticks": 493.0,
+				"final_state_hash": "9e5d92e9a4bf0a5f491959cf9749f216f7eca99cc4e7b7e77efdf3632b1d764b",
+				"handoff_hash": "c4f91eb9d1503bd2ba396fc80b147143214f31d078499739eed4d645f1651df5",
 				"handoff_tick": 0.0,
 				"level_id": "a-house-for-two",
 				"level_version": 2.0,
@@ -243,26 +236,26 @@
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "AQ8EnAAGAGQCAEsOAGQCABkCAAADAAASnAACtQAGAGQCAEsKnAAWAGQCABmEBwAArxGXuzHoxqLTi4RqpsRNqN/B1HKYS5da/hvxpHKNwMoi0u71+pl9Gb0k8E8EvonwpxZrKJAe4LKaaPxZsaVx9HkePdhYjl8t0fqOpU9gsLZ0FY0aOnF97PYfUvhW+2VDwpNP4G8F80HBLWb9y0vfVgikKN4DWkRQqbg1E37i4EwIv4oK93bE3JWtbgDHNPYFlkXh2o1Jx2BzVPsqmzIblX+lbSklYJAyVAT4wALTbVuaRjomPu8cTqDUlUaYMC9LT5245S182Iw=",
+				"packed": "AQ0EnAAOAGQCABkCAAADAAASnAACtQAGAGQCAEsKnAAWAGQCABmEBwAAG25EiWaufZ8ZViz7lrk3U35lLrY/D4iuXIo6HtSsonNHTz+Kv4V/UdQzjqklsGbd427uE2sd97WaT/tOqmr84PwIwt+5GXRae8uZlfRp1sqZbRHxLNzoPuUpmwAyoY9BV7xZirh09oZslsR6mAzcPQbp4Ce1HcOlXycge2JczuBRfmZNBGX731rdsusiXOuYEzlJ/p2k5yisW3Yuihx7F+K3ImQuRg7/55rICblJqTFrsE6Kz05wB64PARhiAWCwfprsMsm55Uc=",
 				"player_slot": "p1",
-				"recording_hash": "461b3caddb0a1ddbc220fe445c86794d31cfc6815e39a03cdce7987249b3410b",
+				"recording_hash": "2c1eade5dc13fc9ff2793576521b91f11acf668b9f6fc76ab11c288c07d6ad67",
 				"role": "a",
 				"schema_version": 6.0,
 				"simulation_version": 21.0,
 				"source_recording_hash": "",
 				"stage_id": "the-room-below",
 				"stage_version": 1.0,
-				"start_hash": "18f17b7bdb8a8f90d6cd0dc40e8f9e2fde2f8481b5f3dbf1aa02a00c686ae982",
+				"start_hash": "c4f91eb9d1503bd2ba396fc80b147143214f31d078499739eed4d645f1651df5",
 				"tick_rate": 30.0
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "44d31e42c3212301d636b4b598c2ee59afb4b2a307cb85041ee2250b2a5c4ea2",
+				"checkpoint_hash": "40be165edd40101b86943be48c3a8a84b010b2efff6bd0ad66a1cba373969c2e",
 				"completed": false,
 				"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
-				"duration_ticks": 2231.0,
-				"final_state_hash": "ef8c9952897548e113b859d9f5b5f4dbfe046267a18e3361d03bbf753888d1ea",
-				"handoff_hash": "a7084625f057a034639438eadf0732e8f0dc405bde4f402ecfd8fe893aab0b1a",
+				"duration_ticks": 2242.0,
+				"final_state_hash": "09476bb6be16265d007864c1a0d040454bd4f6e00d55e711a31f9f05ff96551a",
+				"handoff_hash": "85d712248f82773bbf8c04692c0a386829a1b4f83e044f55a26525fb728a732f",
 				"handoff_tick": 0.0,
 				"level_id": "a-house-for-two",
 				"level_version": 2.0,
@@ -270,43 +263,43 @@
 					"objective_complete": false,
 					"source_ready": true
 				},
-				"packed": "ASGsAgAAQJwAAs4ABgBkAgAyIJwAAgA/GJwAAs4AAgDBHgCcAgDBDmQALABkAgAyCpwAAsEACgBkAgA/iAFkAAJYAAoAZAIAJgScAAK1ABYAnJAcZAAIAGQCACZUZAAaAGQCAEsKZACHGYYyDFie6dBgbHi8wlMabkmeFRYsYyRKLK29eA460AZFMeDhZ5YXQpV2+b3rPFF+vEBVXnempMFEmLiZ7V42MKZh7+oFdawztyro+AGcVmW54HNnk377w4x7EnDFDVUFlQEu6rxFGV2QgaROldBT04RBT8/n5Pn6V+HYBlxl58ud7za0wy5n4jl4+rTUpZJ5axPWdSjbkznvVK6ujuXbSEUWi5e2wo8VcwjIzDXonqq/ZsvwuO3xa6BYtHipwKM7wplnaUr+rtzZLPYC1JPMJbzxdLnyKMDWq1Lgxy+2gSgdwZiTA0N5nmEqahS3Qz8q82POv/daFfuwNefBsLXi41Gjzv7CfxXonTEnDQ2Z0Jsy8BzE8x5c48AmWfIkkSFaOoYzGE+/tA2nxUkqOwRRU58PGeymCl+7n42X60cxADBDDjMTtgTjJ+PdpHQ5143Rg73QdzULix1pR5Dm9yBjKBP70Xe3NIS+BOhHfCFPCDQfL3YEA3MqOE/shl6Di5VCRYmKN46SsoB7xHEfHT9L9cr/OX/nxL0uRicifWlzRmJHGdjNtwHkxUIP/YA8UbmQVKGSMthoc2PkaaRK7JQAYXglNsuHIUpGNiYwNciRdfA7HSBLQcdSI/4kWLnmLM8v0iruYP0090H4dqCogB8Fk9KH6aj6UslKfpGgs+LHMWfTN+PdKLhJeX8yC5LFfSS9daNwDOKXwxpf+z87oH2Zo5lFHq9fBI5L1L0vd2xKYpARXznH9Jg6rHAg+Smg4FC73AmQT0aHywR5EQuh6BsKohnGjTkCtqEMjkKFvrhN8c3PjSREX4uL2Qpcu0Djem93xO8z8D4j4WGokqkatlidsAgpn6w40StbmSp0UGIlUrzTorWFN7bBDfbhZ/OWlwyz7C32loMWR/Bo+k1JXk773H3+0PxT34uirMwtINmc82nQKyxhFB9upi6NfsUZionFu5d1G1qppa7syVadQqqk1a5foCU9P36H8NosauY72TUpzT1ZzXgfXRQawgQoYJ26YZ0NocnFi5vVBPncl3bgVk2Zr3eN8S0mK+C9360KVuzEHBaRV2esKEQKinzC94o3/kkMghJ2SA8KJrhHoZWCwFI68cSJxdl5gzEuKwXv31LOn4NiM4TOFcNj/ZW3VFHsZj8z/+Bf7PFgZvmL61HpwhPV/VWKuPH8rRCDjV7YxwpOX7giJGyyQuZbA1dYg7QH53Z8UV3mItd/So41gMwl",
+				"packed": "AR6sAgAACpwAAs4AAgCcAgDaGgBkAgAyZpwAMgCcAgDBDmQALABkAgAyCpwAAsEACgBkAgA/hgFkAAoAZAIAJgJYABYAnJAcZAAIAGQCACZSZAACPwAaAGQCAEsKZADB+slwxzJliWFGJpZRJEuS1Q9X/u72oKQ1wTCsr3XcOoE0hoCbLXJajPxo9nU8amB427cjYrCkyjQcWSmikcTJZw2KY5JIiGUW2uUkEkYlIT5oKVEHaUlyaOl5lPaIyLKx1Ug5xHiEPIMMQWVmo86nLku3ARwUfG0QnE51ICic93SyAvFpYGGFGYh3ej1Q1OJVKqD8MLeFkV91oYEyeYjN2qYsXmWulbmQqtAvRTqGB8wtWlOFHbCUxlVbvR9Wvb7lzN1f1v/15BfGeuhMtrpoN9xaOjnRpF4epOP7C+zQKyQ7jEVeUeEeOjcXiK/Tlujlbr4CV0BXdpHSl6adDPRMjPRL9I2Jf80bQx818gvvw6JEwygEtAGGUzDnU9zJSL+eIoc3Q0BznHMGTXHglM6IJpHa44Rm+gfKcFcJSJ+78f7+QCxGVoWDmIiIUt8177nhGwLl+H+Dhhe1u8RJZoumNk9afboqljf2ce9kLpmMWlqq0tYEqrFfygWkvo39i+3dBfOwpg49YkwrCV7s3XqsTSSyW2bnOZyqQW2OLvllEK/ymo2dxBphr512v7dLe2EKJ8yasoU29/mN9GvGxkzW54E4RC/jfd61LMvV7e3YsGW/ndDFH/NXxpu3aEJBZY/EnZ7BnBLnpfu4Og6GOx+TKG9G6Cu0S7AFPQGyg4qJadjS8uuldYP5ea0ingvhnsUSUZcaZm8kDQrGAaPmvZbH9IQ6BjKOsfwGfv8EyM0FR0eS6k4Ioa1Q+Eey8EeMjOgBJ90Tc3gAwubDUdIqmZW629BT2/bv3pMSHYCzHPbQnYnh61kRipn6+wgY+YxDDU/YV4QwZoMcj/CePUG8irKi99RsCfP3eiAko5JJ6jmx1ZrI2ok5KJnHzB/ahcvXEhK+HREdjBTwhGOeOiNg25O+GkSuAxKSAXJIIZ0XCjkZofJurVcUNGG/3bI2ci69bh0J4wT2CtGLscTzmMrUU5CCak47jhfTOVRmkJNH6rRR+Nrhpd63mrAq+Ok3PN42tQzar789Qk5Hbc6QKJDVQrYmpjw5SwErCopjZBrGnPRO/kt4GbZN7n4aueV0d9/PTZRuM+EcEbgwJ6mqxfk1D4EVvri+ETl6zIJBSoK+RjUzRxNSz20AJaeVo0erGj5DgWN3wfSNVH/QcEH/kC87SB1Wr3HVwSmb0usmWRQ3qK4pw8Gbt1EvUyuDtCHqALNW7u9eyhFLJezt8k4Ur/ruLmdy",
 				"player_slot": "p0",
-				"recording_hash": "cd5abff1622228381f8496adce1b954d126dc9ceec28c48e4c9aaa6ac6bca50b",
+				"recording_hash": "6d6a33c66091cd0e0848e7c7f5f42dea3e59611e5200f64c9eee5967f68bde79",
 				"role": "b",
 				"schema_version": 6.0,
 				"simulation_version": 21.0,
-				"source_recording_hash": "461b3caddb0a1ddbc220fe445c86794d31cfc6815e39a03cdce7987249b3410b",
+				"source_recording_hash": "2c1eade5dc13fc9ff2793576521b91f11acf668b9f6fc76ab11c288c07d6ad67",
 				"stage_id": "the-room-below",
 				"stage_version": 1.0,
-				"start_hash": "18f17b7bdb8a8f90d6cd0dc40e8f9e2fde2f8481b5f3dbf1aa02a00c686ae982",
+				"start_hash": "c4f91eb9d1503bd2ba396fc80b147143214f31d078499739eed4d645f1651df5",
 				"tick_rate": 30.0
 			},
 			{
 				"catch_assistance": true,
-				"checkpoint_hash": "44d31e42c3212301d636b4b598c2ee59afb4b2a307cb85041ee2250b2a5c4ea2",
+				"checkpoint_hash": "40be165edd40101b86943be48c3a8a84b010b2efff6bd0ad66a1cba373969c2e",
 				"completed": true,
 				"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
-				"duration_ticks": 1734.0,
-				"final_state_hash": "82ee18c4a3c8f73eb0b89c72071c2bb78cd58e5327be122b397cd77cab63955c",
-				"handoff_hash": "1b37266535a0e8757044e7b12e5c7b6736e8238ece33babe1b13602b63f77e79",
-				"handoff_tick": 497.0,
+				"duration_ticks": 1745.0,
+				"final_state_hash": "3406c07371e4e4e39c8cbeb4b8fcab00a023db67be13ad5e6c49d036fb194250",
+				"handoff_hash": "",
+				"handoff_tick": 493.0,
 				"level_id": "a-house-for-two",
 				"level_version": 2.0,
 				"outcome": {
 					"objective_complete": true,
 					"source_ready": true
 				},
-				"packed": "AQ4GZAACSwACAEsuZAACSwAGAJwCAOeIDmQABACcAgDOkgxkABgAZAIASxBkAJ6l0b4bcPL0zgX3+fx0F3x9MVY4Ai5PO5lhwH/eSDfzkzTx98/FojkEZPjCTyLJXe23CA4Ro/w85BRBof7cuAf2f6AFwOf2XyF37b7ljI5wnfbW6YeO/oBThT0YGBkiUQPflAomCuyyEbJsR7Rk0HoinGDs0ZHrI4pocvaDWV6h+U1oRNG0RmdLrLrgSnVynU6x7JjU4bq0M0FnxU9ypnnyyMhpUuW7dX10RwDtRNorrW72iXzPfBx243PcAY0CtaBINVMKOx3FWhFpBTvmpdHYZSK+IDJ7nZxWlZsfBZFmbi0iqgtAZ5ZPWWCJb3fbTerrUQXres+Xg6oeJM6H6j0dWxIWtPGfqrXkF7/mYl0CTunmduu+vIzYZcws+wlAN+040/JK/apAaqMf/Lj5MvwW3lao7VnvuGmsSDYlSAm56CL8DEdT11lA/8D5w/59P4/31AYy/0G9e7CW2WeTqe9rLGWQCVhaHgQ56Qv73nmhGSOkq/xTHd1NYK+d2atJE1kMuAe84LFue7pJ6uPCFQ0QgUWjnpKvnxpvlv4A5LbMGFA2frrprom4IZRhFHxCMKe/SRjMQdjAUJsqfpwJIgZvALz/UhNat9iKL69px/iEoh/qWtjRrNyHoOzTElhFBM7OidwMyO0zK7t8OKHpvCe4tb1EPutCXp6qoem/Dfjp5rp4pRBA4LiNtJaGyLrED8fHXnAP3G/661kTtL25ZDXVPsDtTKRHf3RYQVKIpGBQYcQCSzf3iuOpUVCuklkRQJNLxaz1qOL74lywvbNfJwYO1uoX+/n+IfN7EKQr7ajAb23x5ohWw/MjXMhHA+UmZzc0bFsJ6PK463WupFPFPIeSO0+k0ewEqsC3I45gDUBwB6X6chDDcM3yzA56MCgT6WZWCRXg6MW+RrVFu4eedCryy+pViGtezr+ETxniaKSbw+fRko1Z5x3NK3/4hSEAOw==",
+				"packed": "AQgUAJySAWQAAhkAIgBkAgBLEGQAAksAxBkAAGgfn0vChmsHZkq8GYQXcr3Aj7fimEa1+6/ULS/6GefzQB/eS8YXxpM6Ps9UqNXLzFmr8rnLB9cxNUj2RZs+KeTBWMb4YTX5yr0aeaiposHVicDQOUbLgqYsASGhf1axRxe0ijvuzOdWU5K8OqBldB3HRoyCcSA8/cYIkxXDN3dhcz0MV2R9IxC9EO5MHQUZG6smk9KvT7kAKJGFGzWN8QHAQrdntqoBi1ZlJX4PtcFOYuHMpUjOcfhGh0JZyPxM9MKgTmNuo6OugT5DIb1abPilAlK6uqk/QhK2vhkuFNquODQTq4hew/+k62yJaAg/8kBAbmB3N/u0vw/M0ZjBFuUx6uN7zCtoPUMZkRGxOCx/M2vWhZLtpvbEOfR0i7segHMbkf6uGxG0o3iCsxPkGdHveXYouLx/NXU5Dmo5K7zkbS3yHLlb2RfQpXcvfMpOMVAkvibYmuueHgFl+cN9XxISDPYNHzeXqZL8mRxD4956q8VyE9b5NTz4KrZM9O1M9LIrLC112SJ3HJkBrX4sI3Jp/Iqjfevjok/fVQXGwG21bpa/tpRutNp+TCEQ/jwfbPEaeF9Ozbc5z3dSGda2E8xiYaWKS2MTp3VEd1JyqPmV7NVPJ81erbjbr3Up94KHEpRsrrNNYR2+3I+ZBDPa9HTPlS5+M88OKz4BbrTsH4zQ8Dkdwqc5MsgzouNw/hY6/2rs6lgtOq4Qt6rFgceAfNj5RWsNRgn0qhYUcOWeLLQuSWyPnghXQi23ctSU0msha9zIpVfpVB6HTrxMNxkjC5Tq5FCUKjFVJZHVYcxXl4K0pXAr03/vF1uHGtSWdryJmlw5ZsJ81AbamvAxC0B67vIrztp9rJVvSS3hJQyi92SjQJuBR0QjI34uUgc4DWYMBwNeqnpU7evhBSnDeEfkTm2n3YLBFNcq9L+e5vORqBSVJSrIfw6OuxW3DQ6hbBNV76T/EgAwZ+qE",
 				"player_slot": "p1",
-				"recording_hash": "f817b6e44bdc4991141f450f640132b07fb550446eee2fcde12888a1e213ba4d",
+				"recording_hash": "98cddec2f9035c5d4833d2252180dea50f3d0fd296d9b77d9a2c80404f8c149c",
 				"role": "b",
 				"schema_version": 6.0,
 				"simulation_version": 21.0,
-				"source_recording_hash": "cd5abff1622228381f8496adce1b954d126dc9ceec28c48e4c9aaa6ac6bca50b",
+				"source_recording_hash": "6d6a33c66091cd0e0848e7c7f5f42dea3e59611e5200f64c9eee5967f68bde79",
 				"stage_id": "the-room-below",
 				"stage_version": 1.0,
-				"start_hash": "a7084625f057a034639438eadf0732e8f0dc405bde4f402ecfd8fe893aab0b1a",
+				"start_hash": "85d712248f82773bbf8c04692c0a386829a1b4f83e044f55a26525fb728a732f",
 				"tick_rate": 30.0
 			}
 		]
@@ -314,8 +307,8 @@
 	"schema_version": 9,
 	"stage_index": 2,
 	"turn_hashes": [
-		"461b3caddb0a1ddbc220fe445c86794d31cfc6815e39a03cdce7987249b3410b",
-		"cd5abff1622228381f8496adce1b954d126dc9ceec28c48e4c9aaa6ac6bca50b",
-		"f817b6e44bdc4991141f450f640132b07fb550446eee2fcde12888a1e213ba4d"
+		"2c1eade5dc13fc9ff2793576521b91f11acf668b9f6fc76ab11c288c07d6ad67",
+		"6d6a33c66091cd0e0848e7c7f5f42dea3e59611e5200f64c9eee5967f68bde79",
+		"98cddec2f9035c5d4833d2252180dea50f3d0fd296d9b77d9a2c80404f8c149c"
 	]
 }

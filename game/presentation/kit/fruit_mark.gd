@@ -12,6 +12,7 @@ extends Control
 ## scaled when drawn. A mark draws once per resize, never per frame, and picks
 ## flat or rendered from the size it is drawn at.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 ## Beside an amount the Fruit is sized as the Pollen grain is
 ## (kit/pollen_mark.gd BESIDE), so the two marks read alike in one row.
 const BESIDE := 0.92
@@ -54,7 +55,7 @@ static func beside(font_size: int) -> Control:
 
 ## A mark `side` pixels square.
 static func make(side: float) -> Control:
-	var mark: Control = load("res://presentation/kit/fruit_mark.gd").new()
+	var mark: Control = LazyScripts.fetch("res://presentation/kit/fruit_mark.gd").new()
 	mark.name = "FruitMark"
 	mark.custom_minimum_size = Vector2(side, side)
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -66,7 +67,7 @@ static func make(side: float) -> Control:
 
 ## The Fruit's render (assets/store/), for art that draws it with draw_render.
 static func render() -> Texture2D:
-	return load(RENDER) as Texture2D
+	return LazyScripts.fetch(RENDER) as Texture2D
 
 ## Whether a mark `side` pixels tall draws the flat Fruit (else the render).
 static func is_flat(side: float) -> bool:

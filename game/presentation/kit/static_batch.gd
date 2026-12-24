@@ -41,6 +41,7 @@ extends RefCounted
 ## milliseconds at a time, so a big world folds over several frames without a
 ## hitch; every batch replaces its leaves in one go, so a half-folded world
 ## draws the same pixels too.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FOLDED_META := "static_batch_folded"
 ## On a batch: [transform in the batch's space, mesh box, colour, mesh] per
 ## folded leaf, for code that measures scenery piece by piece (part_boxes(),
@@ -394,7 +395,7 @@ static func _keep_batch(signature: Variant, mesh: ArrayMesh) -> ArrayMesh:
 	_kept_batches[signature] = mesh
 	_kept_vertices += vertices
 	# Kept meshes go before the renderer stops, not when this script is freed.
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/static_batch.gd"), "release_kept"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/static_batch.gd"), "release_kept"))
 	return mesh
 
 ## Lets go of every kept batch (SessionRelease calls this at shutdown).
@@ -411,6 +412,9 @@ static func _group_folds(group: Array, container: Variant, job: Dictionary) -> b
 	var to_base := (container as Node3D).global_transform.affine_inverse()
 	for entry: Array in group:
 		if not is_instance_valid(entry[0]) or not (entry[0] as Node).is_inside_tree() or (entry[0] as Node).is_queued_for_deletion(): return false
+		# A fade that began after the walk stamped the leaf (kit/cutaway.gd): a
+		# batch of it would stay faded, or hide the fade, for good.
+		if not (entry[0] as Node).get_meta_list().is_empty() or (entry[0] as GeometryInstance3D).cast_shadow != (group[0][0] as GeometryInstance3D).cast_shadow: return false
 		if _guarded(entry[0], container, job) or not (to_base * (entry[0] as Node3D).global_transform).is_equal_approx(entry[1]): return false
 	return true
 

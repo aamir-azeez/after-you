@@ -108,7 +108,7 @@ const SKIP_SIZE := Vector2(210.0, 54.0)
 const SKIP_MARGIN := 16.0
 ## The prompt slides in over this long, and a pip that is not asked acts after this long (seconds).
 const PROMPT_IN := 0.25
-## The prompt is one card in the middle of the safe area (a tap moment must be unmissable), drawn after the Shadow hop board in
+## The prompt is one big card low in the safe area, under the pips it asks about (a tap moment must be unmissable), drawn after the Shadow hop board in
 ## game units: the hopping pip over its ground shadow (the shadow's rim is the timer), "Jump" and its hint under it, both inside
 ## the card. The card is as wide as its text asks and never wider than PROMPT_MAX_WIDTH of the safe area; the hint wraps inside it.
 const PROMPT_ICON := 84.0
@@ -138,7 +138,7 @@ var _ropes: Dictionary = {}
 ## The game's round rope (the mooring post's wound rope, 1.3 times its model radius).
 const ROPE_RADIUS := 0.014
 const ROPE_SIDES := 8
-const ROPE_COLOR := Color("d1b98c")
+const ROPE_COLOR := Parts.ROPE_PALE
 const ROPE_STEPS := 14
 var _faces: Dictionary = {}
 ## The scene's stepping rocks and logs (EndingScene "hops"): the same hop the game draws over its own.
@@ -538,7 +538,7 @@ func _build_props(specs: Dictionary) -> void:
 			rope.name = id
 			rope.set_meta("ending_prop", id)
 			rope.set_meta("yaw", 0.0)
-			rope.material_override = Primitives.fresh_material(Color(str(spec.get("color", "d1b98c"))))
+			rope.material_override = Primitives.fresh_material(Color(str(spec.color)) if spec.has("color") else ROPE_COLOR)
 			rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_root.add_child(rope)
 			_props[id] = rope
@@ -597,7 +597,7 @@ func _hull_of(id: String, spec: Dictionary) -> Dictionary:
 func _float_foam(id: String, spec: Dictionary, hull: Dictionary) -> void:
 	_hull_water[id] = _water_of(id, spec)
 	var centre: Vector3 = hull.centre
-	var foam: RefCounted = WaterlineFoam.afloat(_props[id], hull.footprint, 0.2, Vector2(centre.x, centre.z))
+	var foam: RefCounted = WaterlineFoam.afloat(_props[id], hull.footprint, 0.2, Vector2(centre.x, centre.z), float(Floats.kind(str(spec.floats)).draft) / maxf((_props[id] as Node3D).scale.y, 0.0001))
 	foam.show_cut(0, 0.0)
 	_hull_foam[id] = foam
 
@@ -967,7 +967,7 @@ func _build_layer(overlay: Control) -> void:
 		_layer.add_child(_skip_button)
 		_place_skip()
 
-## The Jump card: the shared "jump" action (action_buttons.gd) grown into one big card in the middle of the safe area, breathing as
+## The Jump card: the shared "jump" action (action_buttons.gd) grown into one big card low in the safe area, breathing as
 ## the fast-forward badge does. The button is the tap target; the icon, the shadow rim and the two lines of text sit inside it.
 func _build_prompt(overlay_layer: Control) -> void:
 	_jump = Actions.create("jump", answer)
@@ -1020,7 +1020,7 @@ func _show_prompt(shown: bool) -> void:
 	if is_instance_valid(_jump): _jump.visible = shown
 	if shown: _draw_prompt()
 
-## Centres the card on the safe area (by position from the top left, never by anchors, which a later layout would undo), sizes it
+## Puts the card at the safe area's bottom, centred (above the Skip button where a wide card would reach it; by position from the top left, never by anchors, which a later layout would undo), sizes it
 ## to its text (the hint wraps to the room left, so it never spills), pops it in, breathes it, and drains the shadow's rim.
 func _draw_prompt() -> void:
 	if not is_instance_valid(_jump) or _hold.is_empty(): return
@@ -1040,7 +1040,9 @@ func _draw_prompt() -> void:
 	var height := maxf(PROMPT_ICON, column) + PROMPT_PAD.y + PROMPT_PAD.w
 	_jump.size = Vector2(chrome + text_width, height)
 	_jump.pivot_offset = _jump.size * 0.5
-	_jump.position = _layer_point(safe.get_center()) - _jump.size * 0.5
+	var bottom := safe.end.y - SKIP_MARGIN
+	if skippable and safe.get_center().x + _jump.size.x * 0.5 * FastForwardBadge.PULSE_SCALE > safe.end.x - SKIP_SIZE.x - SKIP_MARGIN * 2.0: bottom -= SKIP_SIZE.y + SKIP_MARGIN
+	_jump.position = _layer_point(Vector2(safe.get_center().x, bottom - height * 0.5)) - _jump.size * 0.5
 	# The icon sits centred on the left, the two lines centred beside it.
 	_ring.position = Vector2(PROMPT_PAD.x, (height - PROMPT_ICON) * 0.5)
 	var text_left := PROMPT_PAD.x + PROMPT_ICON + PROMPT_GAP

@@ -26,6 +26,7 @@ extends RefCounted
 ## read is a failure, never a partial list. Match found is shown once per match, ever: the
 ## shown mark is kept in the seen file (services/expired_games.gd keep, per player) so Later and a
 ## restart both stay quiet (announce, mark_shown). The entry stays in the list as its room.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Typed = preload("res://services/typed_values.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const WalletReply = preload("res://services/wallet_reply.gd")
@@ -64,8 +65,12 @@ static var _shared: RefCounted
 
 ## One client per signed-in player, so the screens share it.
 static func shared(api: Node, owner: String) -> RefCounted:
-	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = load("res://services/queue_client.gd").new(api, owner)
+	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = LazyScripts.fetch("res://services/queue_client.gd").new(api, owner)
 	return _shared
+
+## Whether the player last seen here waits in any queue.
+static func any_waiting() -> bool:
+	return _shared != null and (_shared.waiting("duel") or _shared.waiting("friend"))
 
 func _init(api: Node, owner: String) -> void:
 	_api = api

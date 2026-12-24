@@ -46,7 +46,7 @@ func show_ability(id: String, rest: float, usable: bool, doze: bool = false, can
 
 ## A tap that needs an item and holds none: the whole button nudges side to side and a small
 ## item badge pulses once on its corner, then both fade (1 just tapped, down to 0). The rule
-## and the cue are the screen's (relay_preview.gd _refuse_without_item); this is only the look.
+## and the cue are the screen's (ability_turn.gd refuse_without_item); this is only the look.
 func hint_item(reduced: bool) -> void:
 	if _hint_tween != null: _hint_tween.kill()
 	_hint_reduced = reduced

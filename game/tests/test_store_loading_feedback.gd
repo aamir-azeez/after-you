@@ -127,5 +127,6 @@ func _store_label(app: Node, value: String) -> bool:
 
 func _store_button(app: Node, value: String) -> Button:
 	for button: Button in app.overlay.find_children("*","Button",true,false):
-		if button.text == value: return button
+		# A plan row's button says Subscribe and reads out its price and period.
+		if button.text == value or button.accessibility_name == value: return button
 	return null

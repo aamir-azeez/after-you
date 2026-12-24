@@ -44,15 +44,15 @@
 				"both_fields": "12eaf3d791501bcad8eb6dabcb180ecbdf818a4d05a494d4ba412a7153860a5e",
 				"final": {
 					"fixture": "cooperative/a-house-for-two-v2-final-checkpoint.json",
-					"fixture_hash": "c2ff0c8b12362fa4e7e8b9000a7554069cd1121be6159e8351f8873b9589a65e",
-					"previous_hash": "44d31e42c3212301d636b4b598c2ee59afb4b2a307cb85041ee2250b2a5c4ea2",
+					"fixture_hash": "57d217e52c922ea0792a1f066e708950b5cc701ad9dd03c50b0de8f10bc14b2e",
+					"previous_hash": "40be165edd40101b86943be48c3a8a84b010b2efff6bd0ad66a1cba373969c2e",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "e10b1f9e6a5b9d97b8cadebddbfbff148a2efc067489b35146b85ce9f7d9d15c"
+					"previous_typed_digest": "dd192cbd48d7f3603e515cb6bbfaf583dcd65034d7ad0f12ad7f88b5d3bafb6a"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "cooperative/a-house-for-two-v2-open-the-house-checkpoint.json",
-					"fixture_hash": "44d31e42c3212301d636b4b598c2ee59afb4b2a307cb85041ee2250b2a5c4ea2",
+					"fixture_hash": "40be165edd40101b86943be48c3a8a84b010b2efff6bd0ad66a1cba373969c2e",
 					"previous_hash": "cffb726c443b4dc95e647414e69c09b67af94d86a74e0f71acc511a129823447",
 					"previous_stage_index": "f:0.000000",
 					"previous_typed_digest": "0d464d09aaa642d78d4a32a287b5b71029193a483adbc21423043f1d3ce5473d"
@@ -272,6 +272,144 @@
 			"supported_rules_text": "[18]",
 			"thumbnail": {
 				"key": "conservatory@2",
+				"texture": "res://assets/paid_levels/conservatory.png"
+			},
+			"world_script": "res://presentation/conservatory_world.gd"
+		},
+		"conservatory@3": {
+			"definition_digest": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
+			"definition_typed_digest": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
+			"descriptor": {
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "Both lights are able to reach the garden.",
+				"definition_hash": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
+				"ending": "",
+				"key": "conservatory@3",
+				"level_id": "conservatory",
+				"level_version": 3,
+				"local_path": "user://conservatory-journey-v3.json",
+				"premium": true,
+				"recording_version": 7,
+				"simulation_version": 18,
+				"stage_count": 2,
+				"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
+				"title": "Conservatory"
+			},
+			"initial_checkpoint_hash": "ac30aa95c0907871ff7923e5fbaefbaab1280cac2d323902e08a758d6971476a",
+			"initial_checkpoint_typed_digest": "dab1697d5f4b84df409d8306254500756b0e1a97702b3b6c8ea9334efc5356c8",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://conservatory-journey-v3.json",
+			"keepsake_places": [
+				"conservatory/a-light-above",
+				"conservatory/the-way-light-returns"
+			],
+			"paid_entry": {
+				"key": "conservatory",
+				"stages": 2,
+				"texture": "res://assets/paid_levels/conservatory.png",
+				"title": "Conservatory",
+				"together": true
+			},
+			"preferred_rules": [
+				18,
+				"int"
+			],
+			"previous_checkpoint": {
+				"both_fields": "dab1697d5f4b84df409d8306254500756b0e1a97702b3b6c8ea9334efc5356c8",
+				"final": {
+					"fixture": "journey/conservatory-v3-final-checkpoint.json",
+					"fixture_hash": "a966cb389c5fa03da6b6a77666edffd425ccb95902f43fb823568f69e08e29d1",
+					"previous_hash": "e36e5bfe3bac834c10e179e8cd79972cabafd48c0202ffd28295757a39eaeac1",
+					"previous_stage_index": "f:1.000000",
+					"previous_typed_digest": "3d966568589eb4a97d019708bd867ecbe0c557c21fe8259b333de3cbf58f84f3"
+				},
+				"initial": {},
+				"mid": {
+					"fixture": "journey/conservatory-v3-a-light-above-checkpoint.json",
+					"fixture_hash": "e36e5bfe3bac834c10e179e8cd79972cabafd48c0202ffd28295757a39eaeac1",
+					"previous_hash": "ac30aa95c0907871ff7923e5fbaefbaab1280cac2d323902e08a758d6971476a",
+					"previous_stage_index": "f:0.000000",
+					"previous_typed_digest": "4ea64b3f8bf9fd306101dfc83416f1bb580b6b7fe2507c7404e6f8fc7af69d26"
+				},
+				"no_proof": {}
+			},
+			"reset_simulation": {
+				"default": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 18,
+					"state_hash": "7a727082a6e29b6e744bdf4a2ef7d56c44ea4e1bccd2198ab57b9e2825c198d3"
+				},
+				"recording_1": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				},
+				"recording_18": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 18,
+					"state_hash": "7a727082a6e29b6e744bdf4a2ef7d56c44ea4e1bccd2198ab57b9e2825c198d3"
+				},
+				"recording_99": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				}
+			},
+			"resolve": {
+				"descriptor": "conservatory@3",
+				"float_version": "conservatory@3",
+				"other_version": "",
+				"tampered_hash": "",
+				"triple": "conservatory@3"
+			},
+			"scene": {
+				"exists": true,
+				"packed": true,
+				"properties": {
+					"chapter_key": "conservatory@3",
+					"script": "res://cooperative_preview.gd"
+				},
+				"root_name": "ConservatoryV3",
+				"root_type": "Node3D"
+			},
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[18]",
+			"solo_scene": "res://conservatory_v3.tscn",
+			"stage_ids": [
+				"a-light-above",
+				"the-way-light-returns"
+			],
+			"stage_presentation": {
+				"a-light-above": {
+					"hint_a": "Point the light at the top steps.",
+					"hint_b": "Reach the garden.",
+					"is_authored_stage": false,
+					"title": "A Light Above",
+					"typed_digest": "c3cc14f916224ec6798fe15df284f1b3dab0032d4218ed1c31a6315063703b6a"
+				},
+				"the-way-light-returns": {
+					"hint_a": "Leave the lower crossing lit and wait in the garden.",
+					"hint_b": "Open the return shutter and bring both lights to the garden.",
+					"is_authored_stage": false,
+					"title": "The Way Light Returns",
+					"typed_digest": "a83cf1d49a5c217fe20d6dbb189102b0b8dc3737199072fada6d3c46792df2ac"
+				}
+			},
+			"supported_rules": [
+				[
+					18,
+					"int"
+				]
+			],
+			"supported_rules_text": "[18]",
+			"thumbnail": {
+				"key": "conservatory@3",
 				"texture": "res://assets/paid_levels/conservatory.png"
 			},
 			"world_script": "res://presentation/conservatory_world.gd"
@@ -680,6 +818,138 @@
 			},
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
+		"high-and-low@3": {
+			"definition_digest": "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c",
+			"definition_typed_digest": "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c",
+			"descriptor": {
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "Your progress is saved.",
+				"definition_hash": "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c",
+				"ending": "",
+				"key": "high-and-low@3",
+				"level_id": "high-and-low",
+				"level_version": 3,
+				"local_path": "user://high-and-low-journey-v3.json",
+				"premium": false,
+				"recording_version": 6,
+				"simulation_version": 18,
+				"stage_count": 2,
+				"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
+				"title": "High and Low"
+			},
+			"initial_checkpoint_hash": "0ba8cd4746b9ac9042e3968d8db9bee8754753d907b7081e38c99966996d7e28",
+			"initial_checkpoint_typed_digest": "2e605ae9398ab61099de9d2a78c82a9814663a0278a140b1d802883ea2bffb6d",
+			"is_cooperative": true,
+			"is_journey": false,
+			"keepsake_local_path": "user://high-and-low-journey-v3.json",
+			"keepsake_places": [
+				"high-and-low/upper-path",
+				"high-and-low/down-and-around"
+			],
+			"paid_entry": {},
+			"preferred_rules": [
+				18,
+				"int"
+			],
+			"previous_checkpoint": {
+				"both_fields": "2e605ae9398ab61099de9d2a78c82a9814663a0278a140b1d802883ea2bffb6d",
+				"final": {
+					"fixture": "cooperative/high-and-low-v3-final-checkpoint.json",
+					"fixture_hash": "b5d500479b0780b227bdfeb1e7e863e78acfbfb8fd365cffdbf12036d9bb2447",
+					"previous_hash": "a2d87f073d86ea7102e8e537313d0a4374fab683fedccf2cc5d2d29132ae81f9",
+					"previous_stage_index": "f:1.000000",
+					"previous_typed_digest": "826914acdfc95968501d490642fa48a67b944da2276458d1bd8e655cd7b4db4b"
+				},
+				"initial": {},
+				"mid": {
+					"fixture": "cooperative/high-and-low-v3-upper-path-checkpoint.json",
+					"fixture_hash": "a2d87f073d86ea7102e8e537313d0a4374fab683fedccf2cc5d2d29132ae81f9",
+					"previous_hash": "0ba8cd4746b9ac9042e3968d8db9bee8754753d907b7081e38c99966996d7e28",
+					"previous_stage_index": "f:0.000000",
+					"previous_typed_digest": "6dcb8800a79edff1c48898422cb3ec08db0f9861cf74cf2c36eeba6812d5ddd2"
+				},
+				"no_proof": {}
+			},
+			"reset_simulation": {
+				"default": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 18,
+					"state_hash": "6f00b2f5bd92db018d6082a33aeaa7b6cefb47145859744dd88cabbaacb01038"
+				},
+				"recording_1": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 6,
+					"state_hash": ""
+				},
+				"recording_18": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 18,
+					"state_hash": "6f00b2f5bd92db018d6082a33aeaa7b6cefb47145859744dd88cabbaacb01038"
+				},
+				"recording_99": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 6,
+					"state_hash": ""
+				}
+			},
+			"resolve": {
+				"descriptor": "high-and-low@3",
+				"float_version": "high-and-low@3",
+				"other_version": "",
+				"tampered_hash": "",
+				"triple": "high-and-low@3"
+			},
+			"scene": {
+				"exists": true,
+				"packed": true,
+				"properties": {
+					"chapter_key": "high-and-low@3",
+					"script": "res://cooperative_preview.gd"
+				},
+				"root_name": "HighAndLowV3",
+				"root_type": "Node3D"
+			},
+			"simulation_script": "res://core/cooperative/simulation.gd",
+			"solo_replay_stamp": "[18]",
+			"solo_scene": "res://high_and_low_v3.tscn",
+			"stage_ids": [
+				"upper-path",
+				"down-and-around"
+			],
+			"stage_presentation": {
+				"down-and-around": {
+					"hint_a": "Open a way through the lower islands.",
+					"hint_b": "Reach the garden bell.",
+					"is_authored_stage": true,
+					"title": null,
+					"typed_digest": "f7724011854316ac6786c3689d3577d67eded6685abf2c9822c59031bbfa23e4"
+				},
+				"upper-path": {
+					"hint_a": "Help your partner reach the loft.",
+					"hint_b": "Reach the bell above.",
+					"is_authored_stage": true,
+					"title": null,
+					"typed_digest": "9d0b55233ab187b748b347541ab8aecea7d8fc549b6a80664f990b9c65870994"
+				}
+			},
+			"supported_rules": [
+				[
+					18,
+					"int"
+				]
+			],
+			"supported_rules_text": "[18]",
+			"thumbnail": {
+				"key": "high-and-low@3",
+				"texture": "res://assets/chapter_thumbnails/high-and-low.png"
+			},
+			"world_script": "res://presentation/cooperative_world.gd"
+		},
 		"long-way-home@3": {
 			"definition_digest": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 			"definition_typed_digest": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
@@ -814,6 +1084,144 @@
 			"supported_rules_text": "[20]",
 			"thumbnail": {
 				"key": "long-way-home@3",
+				"texture": "res://assets/paid_levels/long-way-home.png"
+			},
+			"world_script": "res://presentation/long_way_home_world.gd"
+		},
+		"long-way-home@4": {
+			"definition_digest": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+			"definition_typed_digest": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+			"descriptor": {
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "",
+				"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+				"ending": "",
+				"key": "long-way-home@4",
+				"level_id": "long-way-home",
+				"level_version": 4,
+				"local_path": "user://long-way-home-journey-v4.json",
+				"premium": true,
+				"recording_version": 7,
+				"simulation_version": 20,
+				"stage_count": 2,
+				"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
+				"title": "Long Way Home"
+			},
+			"initial_checkpoint_hash": "89b004f2b1b459386f2edda6647ac4e59f4879cba9e9aaf9cf200ac4c6a9b1b4",
+			"initial_checkpoint_typed_digest": "c49cd2bf8ab49a58eee10358c2a9e0abffefbe74fc60b715dfd15081f686da91",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://long-way-home-journey-v4.json",
+			"keepsake_places": [
+				"long-way-home/the-path-you-leave",
+				"long-way-home/a-place-beside-you"
+			],
+			"paid_entry": {
+				"key": "long-way-home",
+				"stages": 2,
+				"texture": "res://assets/paid_levels/long-way-home.png",
+				"title": "Long Way Home",
+				"together": true
+			},
+			"preferred_rules": [
+				20,
+				"int"
+			],
+			"previous_checkpoint": {
+				"both_fields": "c49cd2bf8ab49a58eee10358c2a9e0abffefbe74fc60b715dfd15081f686da91",
+				"final": {
+					"fixture": "journey/long-way-home-v4-final-checkpoint.json",
+					"fixture_hash": "d7c439ecbcff8654bcb5cce8576c9c6d2b2bae7c2eda9e1a7c017358eda7e620",
+					"previous_hash": "c4ecc3942890ff48a3752141e8374ec9317011dc1c95f13232000f9287b8503f",
+					"previous_stage_index": "f:1.000000",
+					"previous_typed_digest": "ca14ac9c2fdd5fa30f7b1cf1553ef55633c7ec517a184135df3ac36db6335472"
+				},
+				"initial": {},
+				"mid": {
+					"fixture": "journey/long-way-home-v4-the-path-you-leave-checkpoint.json",
+					"fixture_hash": "c4ecc3942890ff48a3752141e8374ec9317011dc1c95f13232000f9287b8503f",
+					"previous_hash": "89b004f2b1b459386f2edda6647ac4e59f4879cba9e9aaf9cf200ac4c6a9b1b4",
+					"previous_stage_index": "f:0.000000",
+					"previous_typed_digest": "6f6aae8c3a9d1a7a5aac11baef95190c80b5b8a35f91075332b4cac926c5c125"
+				},
+				"no_proof": {}
+			},
+			"reset_simulation": {
+				"default": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "3b715f3f14c4cf14636fb96c1461e6f4a42bd227b12c48a499414d856debcdef"
+				},
+				"recording_1": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				},
+				"recording_20": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "3b715f3f14c4cf14636fb96c1461e6f4a42bd227b12c48a499414d856debcdef"
+				},
+				"recording_99": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				}
+			},
+			"resolve": {
+				"descriptor": "long-way-home@4",
+				"float_version": "long-way-home@4",
+				"other_version": "",
+				"tampered_hash": "",
+				"triple": "long-way-home@4"
+			},
+			"scene": {
+				"exists": true,
+				"packed": true,
+				"properties": {
+					"chapter_key": "long-way-home@4",
+					"script": "res://cooperative_preview.gd"
+				},
+				"root_name": "LongWayHomeV4",
+				"root_type": "Node3D"
+			},
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20]",
+			"solo_scene": "res://long_way_home_v4.tscn",
+			"stage_ids": [
+				"the-path-you-leave",
+				"a-place-beside-you"
+			],
+			"stage_presentation": {
+				"a-place-beside-you": {
+					"hint_a": "Wait at the porch window or light the hall lamp and wait at the garden window.",
+					"hint_b": "Follow the trail they left behind. Match the gate to the lamp and light the second window.",
+					"is_authored_stage": false,
+					"title": "A Place Beside You",
+					"typed_digest": "dd9e3e50cca7e8b01369b03dd7af88c5fc53f6404216413d1f48be738756943e"
+				},
+				"the-path-you-leave": {
+					"hint_a": "Leave a trail for your friend and then go to the garden on your own.",
+					"hint_b": "Reach the garden.",
+					"is_authored_stage": false,
+					"title": "The Path You Leave",
+					"typed_digest": "ea45ef514174bab22868f24cceb99e1722e273114da660d2ced80ee7c6de5b25"
+				}
+			},
+			"supported_rules": [
+				[
+					20,
+					"int"
+				]
+			],
+			"supported_rules_text": "[20]",
+			"thumbnail": {
+				"key": "long-way-home@4",
 				"texture": "res://assets/paid_levels/long-way-home.png"
 			},
 			"world_script": "res://presentation/long_way_home_world.gd"
@@ -994,15 +1402,15 @@
 				"both_fields": "fd4765afecb93066f29a651170150713a77d518a32bf2fc945bac8b7fe2b4327",
 				"final": {
 					"fixture": "cooperative/rolling-home-v2-final-checkpoint.json",
-					"fixture_hash": "12c4713baee0607d0a16f461a5040cf75d375595481f76eb338a0cd860614b94",
-					"previous_hash": "0d2d7eef901161e2315cdbcc227ae8e7ee51cf62166d43c632bb8381778e2439",
+					"fixture_hash": "05f6dbf55d00f2c9ccbc574c84da92b835c470a52db69d3937156fa37b07b5a6",
+					"previous_hash": "70df6078c2b07130fbb64e62e88ebbaea25af7c66d251784ae34cad4fa104950",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "d91ec11c43b5c9137e20db794b4bcf67e5d055caec2aea69d7244b5ddd138078"
+					"previous_typed_digest": "73a9b5ee6836d82095f9f1fb9c634d107348bd3fb2b8caa729f8eceb4d202a6c"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "cooperative/rolling-home-v2-weight-of-a-friend-checkpoint.json",
-					"fixture_hash": "0d2d7eef901161e2315cdbcc227ae8e7ee51cf62166d43c632bb8381778e2439",
+					"fixture_hash": "70df6078c2b07130fbb64e62e88ebbaea25af7c66d251784ae34cad4fa104950",
 					"previous_hash": "1268af8d4ff86a3501c8f1c3dac413e1f44130569fa9be5bd3c2f7021d0197ac",
 					"previous_stage_index": "f:0.000000",
 					"previous_typed_digest": "716db800d192aa952f2a7c7f034d9d7ca9a3c5555f101437aadf9aaa601d6230"
@@ -1571,7 +1979,13 @@
 				"turn-of-the-tide/set-the-tide",
 				"turn-of-the-tide/slack-water"
 			],
-			"paid_entry": {},
+			"paid_entry": {
+				"key": "turn-of-the-tide",
+				"stages": 2,
+				"texture": "res://assets/paid_levels/turn-of-the-tide.png",
+				"title": "Turn of the Tide",
+				"together": true
+			},
 			"preferred_rules": [
 				19,
 				"int"
@@ -1887,6 +2301,57 @@
 						"stage_count": 3,
 						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
 						"title": "Fog Marsh"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Your progress is saved.",
+						"definition_hash": "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c",
+						"ending": "",
+						"key": "high-and-low@3",
+						"level_id": "high-and-low",
+						"level_version": 3,
+						"local_path": "user://high-and-low-journey-v3.json",
+						"premium": false,
+						"recording_version": 6,
+						"simulation_version": 18,
+						"stage_count": 2,
+						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
+						"title": "High and Low"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Both lights are able to reach the garden.",
+						"definition_hash": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
+						"ending": "",
+						"key": "conservatory@3",
+						"level_id": "conservatory",
+						"level_version": 3,
+						"local_path": "user://conservatory-journey-v3.json",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 18,
+						"stage_count": 2,
+						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
+						"title": "Conservatory"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "",
+						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+						"ending": "",
+						"key": "long-way-home@4",
+						"level_id": "long-way-home",
+						"level_version": 4,
+						"local_path": "user://long-way-home-journey-v4.json",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 2,
+						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
+						"title": "Long Way Home"
 					}
 				],
 				"error": "",
@@ -1927,6 +2392,11 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"flipped_premium_conservatory@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"flipped_premium_first-steps@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -1942,7 +2412,17 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"flipped_premium_high-and-low@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"flipped_premium_long-way-home@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"flipped_premium_long-way-home@4": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -2233,6 +2713,57 @@
 						"stage_count": 3,
 						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
 						"title": "Fog Marsh"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Your progress is saved.",
+						"definition_hash": "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c",
+						"ending": "",
+						"key": "high-and-low@3",
+						"level_id": "high-and-low",
+						"level_version": 3,
+						"local_path": "user://high-and-low-journey-v3.json",
+						"premium": false,
+						"recording_version": 6,
+						"simulation_version": 18,
+						"stage_count": 2,
+						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
+						"title": "High and Low"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Both lights are able to reach the garden.",
+						"definition_hash": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
+						"ending": "",
+						"key": "conservatory@3",
+						"level_id": "conservatory",
+						"level_version": 3,
+						"local_path": "user://conservatory-journey-v3.json",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 18,
+						"stage_count": 2,
+						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
+						"title": "Conservatory"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "",
+						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+						"ending": "",
+						"key": "long-way-home@4",
+						"level_id": "long-way-home",
+						"level_version": 4,
+						"local_path": "user://long-way-home-journey-v4.json",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 2,
+						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
+						"title": "Long Way Home"
 					}
 				],
 				"error": "",
@@ -2448,6 +2979,57 @@
 						"stage_count": 3,
 						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
 						"title": "Fog Marsh"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Your progress is saved.",
+						"definition_hash": "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c",
+						"ending": "",
+						"key": "high-and-low@3",
+						"level_id": "high-and-low",
+						"level_version": 3,
+						"local_path": "user://high-and-low-journey-v3.json",
+						"premium": false,
+						"recording_version": 6,
+						"simulation_version": 18,
+						"stage_count": 2,
+						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
+						"title": "High and Low"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Both lights are able to reach the garden.",
+						"definition_hash": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
+						"ending": "",
+						"key": "conservatory@3",
+						"level_id": "conservatory",
+						"level_version": 3,
+						"local_path": "user://conservatory-journey-v3.json",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 18,
+						"stage_count": 2,
+						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
+						"title": "Conservatory"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "",
+						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+						"ending": "",
+						"key": "long-way-home@4",
+						"level_id": "long-way-home",
+						"level_version": 4,
+						"local_path": "user://long-way-home-journey-v4.json",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 2,
+						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
+						"title": "Long Way Home"
 					}
 				],
 				"error": "",
@@ -2688,6 +3270,57 @@
 						"stage_count": 3,
 						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
 						"title": "Fog Marsh"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Your progress is saved.",
+						"definition_hash": "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c",
+						"ending": "",
+						"key": "high-and-low@3",
+						"level_id": "high-and-low",
+						"level_version": 3,
+						"local_path": "user://high-and-low-journey-v3.json",
+						"premium": false,
+						"recording_version": 6,
+						"simulation_version": 18,
+						"stage_count": 2,
+						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
+						"title": "High and Low"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Both lights are able to reach the garden.",
+						"definition_hash": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
+						"ending": "",
+						"key": "conservatory@3",
+						"level_id": "conservatory",
+						"level_version": 3,
+						"local_path": "user://conservatory-journey-v3.json",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 18,
+						"stage_count": 2,
+						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
+						"title": "Conservatory"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "",
+						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+						"ending": "",
+						"key": "long-way-home@4",
+						"level_id": "long-way-home",
+						"level_version": 4,
+						"local_path": "user://long-way-home-journey-v4.json",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 2,
+						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
+						"title": "Long Way Home"
 					}
 				],
 				"error": "",
@@ -2918,6 +3551,57 @@
 						"stage_count": 3,
 						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
 						"title": "Fog Marsh"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Your progress is saved.",
+						"definition_hash": "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c",
+						"ending": "",
+						"key": "high-and-low@3",
+						"level_id": "high-and-low",
+						"level_version": 3,
+						"local_path": "user://high-and-low-journey-v3.json",
+						"premium": false,
+						"recording_version": 6,
+						"simulation_version": 18,
+						"stage_count": 2,
+						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
+						"title": "High and Low"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Both lights are able to reach the garden.",
+						"definition_hash": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
+						"ending": "",
+						"key": "conservatory@3",
+						"level_id": "conservatory",
+						"level_version": 3,
+						"local_path": "user://conservatory-journey-v3.json",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 18,
+						"stage_count": 2,
+						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
+						"title": "Conservatory"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "",
+						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+						"ending": "",
+						"key": "long-way-home@4",
+						"level_id": "long-way-home",
+						"level_version": 4,
+						"local_path": "user://long-way-home-journey-v4.json",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 2,
+						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
+						"title": "Long Way Home"
 					}
 				],
 				"error": "",
@@ -2929,6 +3613,11 @@
 				"valid": false
 			},
 			"unsupported_version_conservatory@2": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"unsupported_version_conservatory@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -2948,7 +3637,17 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"unsupported_version_high-and-low@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"unsupported_version_long-way-home@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"unsupported_version_long-way-home@4": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -2993,6 +3692,11 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"wrong_recording_version_conservatory@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"wrong_recording_version_first-steps@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -3008,7 +3712,17 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"wrong_recording_version_high-and-low@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"wrong_recording_version_long-way-home@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"wrong_recording_version_long-way-home@4": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -3048,14 +3762,14 @@
 			"chapters": [
 				"first-steps@2",
 				"relay-isles@3",
-				"high-and-low@2",
+				"high-and-low@3",
 				"the-falls@1",
 				"rolling-home@2",
 				"a-house-for-two@2",
-				"conservatory@2",
+				"conservatory@3",
 				"the-wishing-well@2",
 				"fog-marsh@1",
-				"long-way-home@3",
+				"long-way-home@4",
 				"sleeping-lighthouse@3",
 				"turn-of-the-tide@3"
 			],
@@ -3089,14 +3803,14 @@
 					"title": "The Garden"
 				},
 				{
-					"chapter_key": "high-and-low@2",
+					"chapter_key": "high-and-low@3",
 					"family": "high-and-low",
 					"id": "high-and-low/upper-path",
 					"stage_id": "upper-path",
 					"title": "Upper Path"
 				},
 				{
-					"chapter_key": "high-and-low@2",
+					"chapter_key": "high-and-low@3",
 					"family": "high-and-low",
 					"id": "high-and-low/down-and-around",
 					"stage_id": "down-and-around",
@@ -3145,14 +3859,14 @@
 					"title": "The Room Below"
 				},
 				{
-					"chapter_key": "conservatory@2",
+					"chapter_key": "conservatory@3",
 					"family": "conservatory",
 					"id": "conservatory/a-light-above",
 					"stage_id": "a-light-above",
 					"title": "A Light Above"
 				},
 				{
-					"chapter_key": "conservatory@2",
+					"chapter_key": "conservatory@3",
 					"family": "conservatory",
 					"id": "conservatory/the-way-light-returns",
 					"stage_id": "the-way-light-returns",
@@ -3187,14 +3901,14 @@
 					"title": "Catch the Pipsport"
 				},
 				{
-					"chapter_key": "long-way-home@3",
+					"chapter_key": "long-way-home@4",
 					"family": "long-way-home",
 					"id": "long-way-home/the-path-you-leave",
 					"stage_id": "the-path-you-leave",
 					"title": "The Path You Leave"
 				},
 				{
-					"chapter_key": "long-way-home@3",
+					"chapter_key": "long-way-home@4",
 					"family": "long-way-home",
 					"id": "long-way-home/a-place-beside-you",
 					"stage_id": "a-place-beside-you",
@@ -3270,19 +3984,22 @@
 			"sleeping-lighthouse@3",
 			"turn-of-the-tide@3",
 			"the-falls@1",
-			"fog-marsh@1"
+			"fog-marsh@1",
+			"high-and-low@3",
+			"conservatory@3",
+			"long-way-home@4"
 		],
 		"offered_keys_order": [
 			"first-steps@2",
 			"relay-isles@3",
-			"high-and-low@2",
+			"high-and-low@3",
 			"the-falls@1",
 			"rolling-home@2",
 			"a-house-for-two@2",
-			"conservatory@2",
+			"conservatory@3",
 			"the-wishing-well@2",
 			"fog-marsh@1",
-			"long-way-home@3",
+			"long-way-home@4",
 			"sleeping-lighthouse@3",
 			"turn-of-the-tide@3"
 		],
@@ -3291,7 +4008,8 @@
 			"rolling-home",
 			"a-house-for-two",
 			"conservatory",
-			"long-way-home"
+			"long-way-home",
+			"turn-of-the-tide"
 		],
 		"solo_replay": {
 			"verified_path": "user://solo-replay-verified.json",
@@ -3308,6 +4026,10 @@
 					"key": "conservatory@2",
 					"texture": "res://assets/paid_levels/conservatory.png"
 				},
+				"conservatory@3": {
+					"key": "conservatory@3",
+					"texture": "res://assets/paid_levels/conservatory.png"
+				},
 				"first-steps@2": {
 					"key": "first-steps@2",
 					"texture": "res://assets/chapter_thumbnails/first-steps.png"
@@ -3320,8 +4042,16 @@
 					"key": "high-and-low@2",
 					"texture": "res://assets/chapter_thumbnails/high-and-low.png"
 				},
+				"high-and-low@3": {
+					"key": "high-and-low@3",
+					"texture": "res://assets/chapter_thumbnails/high-and-low.png"
+				},
 				"long-way-home@3": {
 					"key": "long-way-home@3",
+					"texture": "res://assets/paid_levels/long-way-home.png"
+				},
+				"long-way-home@4": {
+					"key": "long-way-home@4",
 					"texture": "res://assets/paid_levels/long-way-home.png"
 				},
 				"relay-isles@3": {
@@ -3366,7 +4096,10 @@
 				"sleeping-lighthouse@3",
 				"turn-of-the-tide@3",
 				"the-falls@1",
-				"fog-marsh@1"
+				"fog-marsh@1",
+				"high-and-low@3",
+				"conservatory@3",
+				"long-way-home@4"
 			]
 		},
 		"unknown_key": {

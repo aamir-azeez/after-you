@@ -21,6 +21,7 @@ extends RefCounted
 ##       (camera_from), so they read from the level's own angle.
 ## The rock folds into the scenery batches (Models.still), so it costs no
 ## draw call of its own; a trickle and a rainbow are one mesh each.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const WalkReach = preload("res://presentation/kit/walk_reach.gd")
@@ -246,7 +247,7 @@ static func _notch(s: Dictionary, k: int, dz: float) -> float:
 ## Rock from the seabed up to each raised pool's own bed, under its rects.
 static func _base(world: Node3D, holder: Node3D) -> void:
 	var seabed: float = world.waters.seabed()
-	var Primitives: Script = load("res://presentation/kit/primitives.gd")
+	var Primitives: Script = LazyScripts.fetch("res://presentation/kit/primitives.gd")
 	for body: Dictionary in world.waters.water.get("bodies", []):
 		var bed := float(body.get("bed", seabed))
 		if bed <= seabed + 0.05: continue

@@ -34,9 +34,10 @@ uniform vec3 band_edge_color[4];
 uniform vec4 stamp_at[8];
 uniform vec4 stamp_style[8];
 uniform vec3 stamp_color[8];
-// A thin seam line down the back: half width (metres, 0 none).
+// The seam: a column of V stitches down the back, its half width (metres, 0 none).
 uniform float seam_half = 0.0;
-uniform vec3 seam_color = vec3(0.5);
+// A multiplier: the stitches are the yarn under them, this much darker.
+uniform vec3 seam_color = vec3(0.8);
 // The eyes' safety ovals (metres): centre x (either side), y, radii x, y.
 // Stamps never draw inside them. 0: no eyes on this surface.
 uniform vec4 safe_eyes = vec4(0.0);
@@ -120,21 +121,21 @@ float pattern_wave(float u, vec4 rows, float kind) {
 	return rows.w * sin(x * 6.28318530718);
 }
 
-// The skin's colour at `p` (surface space, metres from its centre), seen with
-// surface normal `n`, `up` metres up the unrolled surface and `top` how much of
-// the top (0 the front and sides, 1 the top) it is on. Marks keep to their side:
-// a front mark fades out as the surface turns away from the front (so the front's
-// orthographic marks never smear down the sides), a back mark likewise.
-vec3 pattern_at(vec3 p, vec3 n, float up, float top) {
+// The skin's flat marks (fields, bands, the seam) at `p` (surface space, metres
+// from its centre), `up` metres up the unrolled surface and `top` how much of
+// the top (0 the front and sides, 1 the top) it is on. Stamps are drawn on
+// them by pattern_stamps.
+vec3 pattern_marks(vec3 p, float up, float top) {
 	vec2 uv = vec2(p.x / surface_map.x * 0.5 + 0.5 + skin_drift, (surface_map.y - up) / surface_map.z);
-	// Where along the bands: the flat front's own u, or (a turning band, on the
-	// front and sides) the angle round the body. An even number of periods fit
+	// Where along the bands: the flat front's own u, or (a turning band) the
+	// angle round the body, on the sides, back and over the top alike, so a
+	// band runs on round and over with no cut. An even number of periods fit
 	// one round, so taking the angle from whichever way keeps it away from
 	// atan's jump leaves the same wave and no seam for the derivatives to see.
 	float band_u = uv.x;
 	if (band_turn > 0.0) {
 		float round_by = p.z >= 0.0 ? atan(p.x, p.z + 1e-6) : atan(-p.x, -p.z + 1e-6);
-		band_u = mix(0.5 + round_by * band_turn + skin_drift, uv.x, top);
+		band_u = 0.5 + round_by * band_turn + skin_drift;
 	}
 	vec3 c = pattern_base;
 	for (int i = 0; i < 4; i++) {
@@ -151,9 +152,29 @@ vec3 pattern_at(vec3 p, vec3 n, float up, float top) {
 		c = mix(c, band_color[i], pattern_cover(max(top_edge - uv.y, uv.y - bottom_edge)));
 		if (band_style[i].y > 0.0) c = mix(c, band_edge_color[i], pattern_cover(max(top_edge - band_style[i].y - uv.y, uv.y - top_edge)));
 	}
-	// The seam runs down the back (on the head, below the top).
-	float behind = p.z < 0.0 && top < 0.5 ? 1.0 : 0.0;
-	if (seam_half > 0.0) c = mix(c, seam_color, pattern_cover(abs(p.x) - seam_half) * behind);
+	// The seam: a column of small V stitches down the back (on the head,
+	// below the top), in a darker shade of the yarn under it (seam_color
+	// multiplies the colour there).
+	if (seam_half > 0.0) {
+		// Only where the surface still runs straight down (not round the head's top or the torso's foot).
+		float runs = crown_top > 0.5 ? step(p.y, surface_shape.y * 0.55) : step(-surface_shape.y * 0.8, p.y);
+		float behind = p.z < 0.0 && top < 0.5 ? runs : 0.0;
+		float step_by = seam_half * 4.0;
+		float y = (fract(up / step_by) - 0.5) * step_by;
+		float reach = seam_half * 2.4;
+		// Each stitch is a V whose arms run from its point at the bottom up to its top corners, the next stitch's point meeting those corners: a chain.
+		float arm = reach * (0.5 + y / step_by);
+		float v_d = max((abs(abs(p.x) - arm) - seam_half * 0.8) * 0.8, abs(y) - step_by * 0.5);
+		c = mix(c, c * seam_color, pattern_cover(v_d) * behind);
+	}
+	return c;
+}
+
+// Stamps over `c`: their placing is in metres on the unrolled surface (`up`),
+// seen with surface normal `n`. Marks keep to their side: a front mark fades
+// out as the surface turns away from the front (so the front's orthographic
+// marks never smear down the sides), a back mark likewise.
+vec3 pattern_stamps(vec3 c, vec3 p, vec3 n, float up, float top) {
 	vec2 q = vec2(p.x + skin_drift * 2.0 * surface_map.x, up);
 	float clear = 1.0;
 	if (safe_eyes.z > 0.0) {
@@ -175,24 +196,27 @@ vec3 pattern_at(vec3 p, vec3 n, float up, float top) {
 }
 
 // The skin's colour at `p`. The head's top is unrolled (a recipe's v runs on
-// over it): where the surface faces up, the top's marks take over from the
-// front's. Over the front's rim the two meet continuously, so the marks run on
-// over it; everywhere else (the sides and back, where the unrolled height jumps
-// by most of the head) the two sets of marks are blended as colours. Sweeping
-// the height through that jump instead drew every mark between the two as a
-// thin line along the rim (and a front star as a sliver on the back).
+// over it): the fields and bands go on over the top in rings round its centre
+// (the height up the top is the distance in from the rim), which meet the
+// sides' own height at the rim, so they run over the top with no cut, one
+// continuous blend. Stamps keep their own unrolling (front to back over the
+// top): where it jumps by most of the head (the sides and back) the two sets
+// of stamps are blended as colours, so a front star is never a sliver on the
+// back.
 vec3 pattern_color(vec3 p) {
 	vec3 n = sign(p) * pow(abs(p) / surface_shape.xyz, vec3(surface_shape.w - 1.0)) / surface_shape.xyz;
 	n /= max(length(n), 1e-6);
-	if (crown_top < 0.5) return pattern_at(p, n, p.y, 0.0);
+	if (crown_top < 0.5) return pattern_stamps(pattern_marks(p, p.y, 0.0), p, n, p.y, 0.0);
 	float facing_up = p.y > 0.0 ? smoothstep(0.55, 0.85, n.y) : 0.0;
+	float rim = pow(pow(abs(p.x) / surface_shape.x, surface_shape.w) + pow(abs(p.z) / surface_shape.z, surface_shape.w), 1.0 / surface_shape.w);
+	float ring = surface_shape.y + surface_shape.z * max(0.0, 1.0 - rim);
+	vec3 c = pattern_marks(p, mix(p.y, ring, facing_up), facing_up);
 	float on_top = surface_shape.y + max(0.0, surface_shape.z - p.z);
-	float joined = mix(p.y, on_top, facing_up);
 	float apart = smoothstep(0.10, 0.25, on_top - p.y);
-	vec3 swept = pattern_at(p, n, joined, facing_up);
-	vec3 front = pattern_at(p, n, p.y, 0.0);
-	vec3 crown = pattern_at(p, n, on_top, 1.0);
-	// The colour handover is a narrow, crisp step (not the whole ramp), so crown edges stay as sharp as the rest.
+	vec3 swept = pattern_stamps(c, p, n, mix(p.y, on_top, facing_up), facing_up);
+	vec3 front = pattern_stamps(c, p, n, p.y, 0.0);
+	vec3 crown = pattern_stamps(c, p, n, on_top, 1.0);
+	// The stamps' handover is a narrow, crisp step (not the whole ramp), so crown stamps stay as sharp as the rest.
 	float handover = p.y > 0.0 ? smoothstep(0.68, 0.72, n.y) : 0.0;
 	return mix(swept, mix(front, crown, handover), apart);
 }

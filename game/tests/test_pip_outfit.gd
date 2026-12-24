@@ -39,6 +39,7 @@ const Stage = preload("res://presentation/kit/pip_stage.gd")
 const Preview = preload("res://presentation/kit/spirit_preview.gd")
 const FallEffect = preload("res://presentation/kit/fall_effect.gd")
 const FallChecks = preload("res://tests/fixtures/fall_checks.gd")
+const Meshes = preload("res://presentation/spirit_meshes.gd")
 const Orchard = preload("res://presentation/pip_wear/orchard_skin.gd")
 const PLACEHOLDER_BODY = preload("res://tests/fixtures/pip_wear_placeholder_body.gd")
 
@@ -94,6 +95,7 @@ func _run() -> void:
 	_hood_leaf()
 	_hood_clears_body()
 	_petals_clear()
+	_petals_rest_up()
 	_fall_path()
 	_placement()
 	_in_frame()
@@ -359,6 +361,19 @@ func _petals_clear() -> void:
 	_check(in_head == 0 and in_body == 0, "The Orchard skin's petals stay on the head and body, never in them: %d in the head, %d in the body" % [in_head, in_body])
 	spirit.free()
 
+## Every Orchard resting petal lies where the head's surface faces up (within
+## the skin's MAX_TILT), clear of the top's middle where a seed rests, and the
+## top of the head only.
+func _petals_rest_up() -> void:
+	var worst := 0.0
+	var nearest := 9.0
+	for petal: Array in Orchard.HEAD_PETALS:
+		var normal: Vector3 = Meshes.head_surface(petal[0])[1]
+		worst = maxf(worst, normal.angle_to(Vector3.UP))
+		nearest = minf(nearest, Vector2(petal[0].x, petal[0].z).length())
+	_check(Orchard.HEAD_PETALS.size() >= 5 and worst <= Orchard.MAX_TILT, "Every resting petal lies on a surface facing up: worst tilt %.1f degrees over %d petals" % [rad_to_deg(worst), Orchard.HEAD_PETALS.size()])
+	_check(nearest >= 0.15, "Resting petals keep clear of the top's middle (seed spot): nearest %.2f" % nearest)
+
 ## The Orchard skin's falling petals take the shared falling checks
 ## (tests/fixtures/fall_checks.gd) at full density: every fall of every petal
 ## for two pip seeds plus falls drawn at the ends of every range, inside each
@@ -598,7 +613,7 @@ func _animation() -> void:
 		for frame in range(12): orchard.advance_motion(Vector3.ZERO, DT, false)
 		var falling: bool = falls[0].visible
 		for frame in range(30): orchard.advance_motion(Vector3.ZERO, DT, true)
-		_check(falling and not falls[0].visible and orchard.torso.find_children("*", "MeshInstance3D", true, false).size() > 0, "Under Reduce motion only the resting petals show")
+		_check(falling and not falls[0].visible and orchard.head.find_children("*", "MeshInstance3D", true, false).size() > 0, "Under Reduce motion only the resting petals show")
 	lamp.free()
 	other.free()
 	tide.free()

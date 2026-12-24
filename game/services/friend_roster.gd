@@ -6,6 +6,7 @@ extends RefCounted
 ## once, before the next list read confirms it.
 ##
 ## One shared instance (shared()) backs every screen; tests make their own.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const DisplayNames = preload("res://services/display_names.gd")
@@ -26,7 +27,7 @@ var _scopes: Dictionary = {}
 var _hints: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/friend_roster.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/friend_roster.gd").new()
 	return _shared
 
 static func use_shared(store: RefCounted) -> void:
@@ -46,6 +47,10 @@ func status(server: String, owner: String, player: String) -> String:
 ## Whether this phone has read the friends list for this player at least once.
 func known(server: String, owner: String) -> bool:
 	return _scopes.has(_key(server, owner))
+
+## Whether a friend could see this player online: a friend, or a request this player sent, which can be accepted at any time.
+func may_be_seen(server: String, owner: String) -> bool:
+	return _scopes.get(_key(server, owner), {}).values().any(func(value: String) -> bool: return value != "incoming")
 
 ## Whether a count of waiting requests is known: the room list said one this session, or a friends list was read.
 func has_count(server: String, owner: String) -> bool:
@@ -77,7 +82,8 @@ func take_page(server: String, owner: String, page: Dictionary) -> void:
 		if row is Dictionary and row.get("player_id") is String and row.get("status") in STATUSES: rows[row.player_id] = row.status
 	_hints.erase(_key(server, owner))
 	var before: Dictionary = _scopes.get(_key(server, owner), {})
-	if before == rows:
+	# An empty list is kept too: it says this player has no friends (known()).
+	if before == rows and _scopes.has(_key(server, owner)):
 		UnreadMarks.shared().touch()
 		return
 	# A request this player sent that is now a friend is news, once (their Friends row shows a dot).

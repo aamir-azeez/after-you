@@ -147,8 +147,8 @@ func _layout() -> void:
 	_check(card.height == 50 and card.field == 52 and card.line and card.heading and not card.has("icon"), "Every card slot draws plain 50 tall rows, the 52 field, Share's line and the Notifications heading")
 	_check(RoomActions.look("waiting_card", "more", false) == RoomActions.look("ready_card", "invite", false), "Card slots share one look")
 	_check(RoomActions.ACTIONS.alerts.get("heading", false) and RoomActions.label("alerts") == "Notifications" and RoomActions.ACTIONS.share.line == RoomActions.SHARE_SCOPE, "Turn alerts head their card rows; Share's line is its scope")
-	var source := FileAccess.get_file_as_string("res://relay_preview.gd")
-	var body := source.substr(source.find("func _add_room_action("), source.find("## Widget rows") - source.find("func _add_room_action("))
+	var source := FileAccess.get_file_as_string("res://presentation/room_page_flow.gd")
+	var body := source.substr(source.find("func add_room_action("), source.find("## Widget rows") - source.find("func add_room_action("))
 	_check(not body.is_empty() and not body.contains("_room_state ==") and not body.contains("match id") and not body.contains("id =="), "Drawing a row reads the table, with no per-state or per-id branches")
 
 ## Rows apply when their facts hold, read in order and only as far as needed;
@@ -215,12 +215,12 @@ func _facts() -> void:
 	_check(RoomActions.shown("ready_panel", "pair", no_turns).is_empty() and RoomActions.shown("waiting_panel_pending", "pair", pending) == ["replays"], "Replays stays hidden until the room has a turn to watch")
 	var online_done := _facts_from({"online": true, "watchable": true, "safety": true})
 	_check(RoomActions.shown("complete", "turn", online_done) == ["replays", "new_room", "safety", "back"], "A finished room: Replays, New room, Report, Back")
-	var source := FileAccess.get_file_as_string("res://relay_preview.gd")
+	var source := FileAccess.get_file_as_string("res://presentation/room_page_flow.gd")
 	var names := {}
 	for id: String in RoomActions.ACTIONS:
 		for name: String in RoomActions.ACTIONS[id].when: names[name.trim_prefix("!")] = true
 	for name: String in names.keys() + ["my_turn"]:
-		_check(source.contains("\t\t\"%s\": return " % name), "The room screen reads the fact: " + name)
+		_check(source.contains("\t\t\"%s\": return " % name), "The room page reads the fact: " + name)
 
 ## Labels come from the shared buttons or the row.
 ## RoomPageBuilder.divide sets sections apart only where something is drawn on both sides: not first in the
@@ -281,7 +281,7 @@ func _solo_cards() -> void:
 	for frame in range(3): await process_frame
 
 func _table_texts(app: Node, state: String, slots: Array) -> Array:
-	var facts: Callable = app._room_facts()
+	var facts: Callable = app.room_page.room_facts()
 	var texts := []
 	for slot: String in slots:
 		for id: String in RoomActions.shown(state, slot, facts): texts.append(RoomActions.label(id, facts))

@@ -7,7 +7,7 @@ import { buySunshine, convertFruits, payFruits } from "./fruit-ops";
 import { refillEnergy, type EnergyView } from "./energy";
 import { LEVEL_PRICES, unlockLevel } from "./level-unlocks";
 import { ABILITY_RULES, ABILITY_SPEND_ID, MAX_XP, spendAbility, type AbilityRules } from "./abilities";
-import { charge, quote, setCost, type SpendRequest } from "./spend";
+import { FRUIT_SPEND_KINDS, charge, quote, setCost, type SpendRequest } from "./spend";
 import { chapterCleared, payFromWallet, walletBalance } from "./wallet";
 import { boardSource, earnedItems, setEarned } from "./earned";
 
@@ -172,7 +172,7 @@ export function spend(storage: DurableObjectStorage, op: OpKey, request: SpendRe
     if (!active()) return fail(404, "identity_absent");
     const prior = priorOp<SpendReceipt>(storage, op); if (prior) return prior;
     if (request.kind === "ability") return abilitySpend(storage, op, request, expected, now, fruits, abilities);
-    if (request.kind === "convert" || request.kind === "sunshine" || request.kind === "energy" || request.kind === "level") return fruitSpend(storage, op, request, expected, now, fruits, levels);
+    if (FRUIT_SPEND_KINDS.has(request.kind)) return fruitSpend(storage, op, request, expected, now, fruits, levels);
     const items = owned(storage);
     // A face owned in a pack is owned: it is never sold again on its own.
     const quoted = quote(request, { owned: new Set([...items.keys(), ...ownedFaces(items.keys(), catalog)]), cleared: level => chapterCleared(storage, level) }, catalog, fruits);

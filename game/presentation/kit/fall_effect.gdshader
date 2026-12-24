@@ -1,7 +1,7 @@
 shader_type spatial;
 // A pip's falling effect (kit/fall_effect.gd): every shape of the one mesh
-// fades in above the head, flutters down round the pip and fades out by the
-// feet, waits a moment and falls again. Each fall draws its own look from an
+// fades in above the head, flutters down all round the pip (in front, beside
+// and behind it, where the body hides it) and fades out by the feet, waits a moment and falls again. Each fall draws its own look from an
 // integer hash of the shape, the fall's number and the pip's seed; the fall's
 // number wraps every `loop` seconds, so the whole fall loops perfectly. The
 // motion is all here, driven by the pip's own clock (fall_clock, set at the
@@ -18,12 +18,11 @@ uniform float loop = 30.0;
 uniform vec2 slots = vec2(5.0, 6.0);
 uniform float count = 10.0;
 uniform vec2 fall_time = vec2(3.4, 4.6);
-// Share of falls starting in front of the head, a start's turn from straight
-// toward or away from the camera, the drift round the body; then the ranges
-// a fall draws its sway, sways, spin, rock, tip, size and start height from.
-uniform float front = 0.6;
-uniform float sector = 0.35;
-uniform float drift = 2.2;
+// How far round the body a fall circles, either way, and how much farther out
+// than the body it may fall midway; then the ranges a fall draws its sway, sways,
+// spin, rock, tip, size and start height from.
+uniform float drift = 1.6;
+uniform float spread = 0.12;
 uniform vec2 sway_size = vec2(0.15, 0.22);
 uniform vec2 sways = vec2(1.0, 2.0);
 uniform float spin = 0.6;
@@ -36,8 +35,6 @@ uniform float fade_in = 0.12;
 uniform float fade_out = 0.22;
 uniform float ease = -0.7;
 uniform float least_reach = 0.3;
-uniform float open_from = 0.28;
-uniform float open_to = 0.15;
 uniform float bob = 0.01;
 uniform float lean = 1.1;
 uniform float shrink = 0.3;
@@ -108,13 +105,9 @@ void vertex() {
 	float w = u + ease * sin(TAU * u) / TAU;
 	float sway = TAU * mix(sways.x, sways.y, draw(key, 6)) * u + TAU * draw(key, 7);
 	float y = mix(mix(top.x, top.y, draw(key, 12)), bottom, w) + bob * sin(2.0 * sway);
-	float open = 1.0 - smoothstep(open_to, open_from, y);
-	vec3 camera = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
-	vec2 toward = length(camera.xz) > 0.0001 ? camera.xz : vec2(0.0, 1.0);
-	float start = (draw(key, 2) < front ? 0.0 : PI) + mix(-sector, sector, draw(key, 3));
-	float angle = atan(toward.x, toward.y) + start + mix(-drift, drift, draw(key, 4)) * open + mix(sway_size.x, sway_size.y, draw(key, 5)) * sin(sway);
+	float angle = TAU * draw(key, 2) + mix(-drift, drift, draw(key, 4)) * w + mix(sway_size.x, sway_size.y, draw(key, 5)) * sin(sway);
 	vec2 d = vec2(sin(angle), cos(angle));
-	float out_to = max(least_reach, max(reach(y, d, head_center, head_half, head_power), reach(y, d, torso_center, torso_half, torso_power)));
+	float out_to = max(least_reach, max(reach(y, d, head_center, head_half, head_power), reach(y, d, torso_center, torso_half, torso_power))) + spread * draw(key, 3) * sin(PI * w);
 	fade = waiting ? 0.0 : smoothstep(0.0, fade_in, u) * smoothstep(bottom, fade_out, y);
 	float size = waiting ? 0.0 : mix(scale.x, scale.y, draw(key, 11)) * mix(shrink, 1.0, fade);
 	float turning = mix(-spin, spin, draw(key, 8));
@@ -125,6 +118,9 @@ void vertex() {
 }
 
 void fragment() {
+	// Both sides lit alike, so a shape turned away (beside or behind the pip)
+	// never shows as a dark sliver.
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ALBEDO = tint;
 	ROUGHNESS = 0.9;
 	EMISSION = tint * glow;

@@ -12,6 +12,7 @@ extends RefCounted
 ## A phone that lost a turn gets it back from the partner's phone
 ## (services/relay_room_coordinator.gd recover_turns) or a Play Games / Game
 ## Center backup (services/platform_games/cloud_replay_sources.gd).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -427,7 +428,7 @@ func learn_chain(engine: Variant, definition: Dictionary, chapter_key: String, c
 ## open turns one comes back as it is.
 static func nested_for(owner_id: String, room: String, chapter_key: String, value: Dictionary, root_path: String = ROOT) -> Dictionary:
 	if value.has("proof") or Typed.as_int(value.get("stage_index"), -1) < 1: return value.duplicate(true)
-	return load("res://services/open_turn_store.gd").new(owner_id, room, root_path).nested(chapter_key, value)
+	return LazyScripts.fetch("res://services/open_turn_store.gd").new(owner_id, room, root_path).nested(chapter_key, value)
 
 ## The room's final checkpoint once it is finished, kept proved and named, so a
 ## posted run can be rebuilt later (WIRE.md section 10).

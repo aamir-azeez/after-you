@@ -530,15 +530,24 @@ func _queue_card(entry: Dictionary) -> Control:
 	who.add_child(party_name)
 	who.add_child(Kit.pips(Vector2(24, 32), members.slice(0, 2), me, []))
 	inside.add_child(who)
+	# One slot for the wait, as tall as "Shortest wait" over its value, so a hold, an estimate that arrives
+	# and one that changes never move the lane or the Leave button.
+	var slot := VBoxContainer.new()
+	slot.name = "QueueWaitSlot"
+	slot.add_theme_constant_override("separation", 2)
+	slot.clip_contents = true
+	inside.add_child(slot)
+	slot.custom_minimum_size.y = SettingsKit.font(600).get_height(14) + 2.0 + SettingsKit.font(600, true).get_height(24)
 	if entry.state == "paused":
 		var held := Kit.wrapped(PlayerCopy.QUEUE_PAUSED, 15, UiTokens.SOFT)
 		held.name = "QueueHold"
-		inside.add_child(held)
+		slot.add_child(held)
 	else:
-		inside.add_child(Kit.text(PlayerCopy.QUEUE_SHORTEST, 14, UiTokens.SOFT))
-		var wait := Kit.text(QueueKit.wait_text(int(entry.wait_s)), 24 if entry.wait_s >= 0 else 16, UiTokens.CREAM, true)
+		slot.add_child(Kit.text(PlayerCopy.QUEUE_SHORTEST, 14, UiTokens.SOFT))
+		var wait := Kit.text(QueueKit.wait_text(int(entry.wait_s)), 24, UiTokens.CREAM, true)
 		wait.name = "QueueWait"
-		inside.add_child(wait)
+		slot.add_child(wait)
+		QueueKit.reserve(wait, QueueKit.wait_samples())
 	column.add_child(lane)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL

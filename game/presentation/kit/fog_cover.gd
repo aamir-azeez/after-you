@@ -30,6 +30,7 @@ extends RefCounted
 ## (render_priority -1), so bubbles, tags and the values' chips stay on top of
 ## it; lamp light on the ground (a look's "glow_order") is drawn under it.
 ## Low quality takes one fog layer: no fine grain and no deeper layer.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Look = preload("res://presentation/kit/look.gd")
@@ -228,7 +229,7 @@ static func lies_over(look: Material) -> bool:
 static func build(look_name: String, floors: Array, lanterns: Dictionary, parent: Node3D) -> RefCounted:
 	var cover: Dictionary = Look.preset(look_name).get("cover", {})
 	if cover.is_empty() or floors.is_empty(): return null
-	var made: RefCounted = load("res://presentation/kit/fog_cover.gd").new()
+	var made: RefCounted = LazyScripts.fetch("res://presentation/kit/fog_cover.gd").new()
 	made._make(cover, floors, lanterns, parent)
 	return made
 
@@ -248,7 +249,7 @@ func set_clear(share: float) -> void:
 
 ## Low quality: one layer.
 func set_quality(quality: String) -> void:
-	_material.set_shader_parameter("detail", GraphicsPolicy.water_detail(quality))
+	_material.set_shader_parameter("detail", GraphicsPolicy.fog_detail(quality))
 
 ## Opens the fog where `paths` (kit/turn_paths.gd) says the stage has been: a
 ## new turn's history (only what it added, when it still holds all it had),
@@ -599,7 +600,7 @@ func _make(cover: Dictionary, floors: Array, lanterns: Dictionary, parent: Node3
 	_material.set_shader_parameter("reveal_rect", Vector4(_rect.position.x, _rect.position.y, 1.0 / (_size.x * MASK_CELL), 1.0 / (_size.y * MASK_CELL)))
 	_material.set_shader_parameter("reveal_base", _base)
 	# Until the camera is known, the game's own view (ViewFit.CAMERA_FROM's slope).
-	var ViewFit: Script = load("res://presentation/kit/view_fit.gd")
+	var ViewFit: Script = LazyScripts.fetch("res://presentation/kit/view_fit.gd")
 	var from: Vector3 = ViewFit.CAMERA_FROM
 	_slope = Vector2(from.x, from.z) / from.y
 	_start(false)
@@ -609,7 +610,7 @@ static func _cover_shader() -> Shader:
 	if _shader != null: return _shader
 	_shader = Shader.new()
 	_shader.code = SHADER
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/fog_cover.gd"), "release"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/fog_cover.gd"), "release"))
 	return _shader
 
 ## Lets go of the kept shader and noise (SessionRelease, at shutdown).

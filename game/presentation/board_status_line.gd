@@ -9,12 +9,13 @@ extends VBoxContainer
 ## A run the server kept off for want of a platform account (PLATFORM) says
 ## who must sign in, and, when it is this player and this phone offers it, a
 ## Sign in button starts the same sign-in and link as Settings.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const BoardStatus = preload("res://services/board_status.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const GamesProvider = preload("res://services/platform_games/games_provider.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 
 ## Turns Forgiving catches off on this phone; returns whether it was saved.
 var turn_off_assistance: Callable

@@ -7,6 +7,7 @@ extends RefCounted
 ## and when 60 newer spends went out after it: the server keeps only its newest 64
 ## receipts, so an older key would read as a new request (backend storage-schema
 ## pollen_ops). Kept per server and player in one small file (atomic_file).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const PATH := "user://spend-keys.json"
 const VERSION := 1
@@ -20,7 +21,7 @@ var path := PATH
 var _entries: Array = []
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/spend_keys.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/spend_keys.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

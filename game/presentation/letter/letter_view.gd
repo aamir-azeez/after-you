@@ -20,7 +20,7 @@ const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const PEN = preload("res://assets/fonts/pen-date.ttf")
 const NUNITO = preload("res://assets/fonts/nunito.ttf")
 
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const PenFont = preload("res://presentation/letter/pen_font.gd")
 const ENVELOPE := Color("f0e9d8")
 const ENVELOPE_INSIDE := Color("e4dbc6")

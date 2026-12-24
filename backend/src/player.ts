@@ -1,4 +1,5 @@
 import { creditDuelExtra, creditDuelWin, creditGhostWin, duelRoomPay, duelWinPercent, winPercent, type CreditOptions, type DuelExtra, type DuelExtraAnswer, type DuelRoomPay, type DuelWin, type DuelWinAnswer, type GhostWin } from "./pollen/duel-pay";
+import { QUEUE_MODES, queueName } from "./queue/rules";
 import { erasingV2Rooms } from "./public-match-rules";
 import { DurableObject } from "cloudflare:workers";
 import { playerStanding, type Standing } from "./leaderboards/standing";
@@ -6,7 +7,7 @@ import { answerWhileBlank, openLazyStorage } from "./lazy-storage";
 import { FLAG_VARS, LEDGER, flags, gated, type Reach } from "./flags";
 import { isGift, isTester } from "./config";
 import { ApiError, ID_PATTERN, equalHash, fail, isObject, ok, randomToken, type Outcome } from "./protocol";
-import { emptySocial, pendingRequestCount, FRIEND_BLOCK_CLEAR_MS, FRIEND_BLOCK_HIDDEN_MS, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, LARGE_FRIEND_CAP, MAX_FRIENDS, MAX_INCOMING_REQUESTS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
+import { emptySocial, pendingRequestCount, ownLinkCount, roomForLink, FRIEND_BLOCK_CLEAR_MS, FRIEND_BLOCK_HIDDEN_MS, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, LARGE_FRIEND_CAP, MAX_FRIENDS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
 import { initializeSchema } from "./storage-schema";
 import { exportSnapshot, restoreSnapshot, snapshotResult } from "./snapshot";
 import { ROOM_DELETION_BATCH, eraseRoomLinks, roomDeletionDispatcher, roomLinkVersion, validRoomLink, type RoomLink } from "./room-links";
@@ -61,6 +62,10 @@ import { applyUsername, claimIndex, claimedKeys, clearUsernameFields, holdsUsern
 import { catalogFor, type Look } from "./pollen/catalog";
 import type { SpendRequest } from "./pollen/spend";
 import { LIVE_FRIENDS_REFRESH_SECONDS, acceptLiveSocket, liveUnauthorized, closeLiveSockets, liveClosed, liveMessage, liveMessageReceived, liveSockets, sendLive, setLiveAutoResponse, validLiveHint, type LiveHint } from "./live";
+import { roomStub } from "./room-stub";
+import { SafetyPause } from "./safety-pause";
+import { carriedToken } from "./v2/block-memo";
+import { CLIENT_UPDATE_REQUIRED } from "./platform-gate";
 
 type RecoveryReceipt = { previous_recovery_hash: string; request_hash: string };
 /** `full_journey_off`: a tester's own switch (tester-switches.ts): treated as without Full Journey until switched back. Absent otherwise. */
@@ -79,10 +84,6 @@ const MAX_FRESH_PUBLICATIONS_PER_HOUR = 12;
 const REGISTRATION_REFRESH_MS = 86_400_000;
 /** The friend cap the router read (friends.ts friendCap), kept inside the bounds a stored list may have. */
 const listCap = (cap: unknown): number => typeof cap === "number" && Number.isSafeInteger(cap) ? Math.min(LARGE_FRIEND_CAP, Math.max(MAX_FRIENDS, cap)) : MAX_FRIENDS;
-/** The oldest pending request a list holds from someone else, the one a new request takes the place of; null when there is none. */
-function oldestIncoming(links: readonly FriendLink[]): FriendLink | null {
-  return links.filter(link => !link.accepted && link.requested_by === link.player_id).reduce<FriendLink | null>((oldest, link) => oldest === null || link.created_at < oldest.created_at ? link : oldest, null);
-}
 /** Remembered finished pushes per Player instance; a few events times five phones. */
 const MAX_FINISHED_PUSHES = 64;
 /** Keeps the newest 128 retained creation requests; the caller owns the write transaction. */
@@ -308,7 +309,7 @@ export class Player extends DurableObject<Env> {
     const linked = this.ctx.storage.sql.exec("SELECT 1 FROM rooms WHERE room_id=?", roomId).toArray().length > 0;
     // The member's own write may change their row: the inbox reads it live until the write has landed (room-index.ts).
     if (write && linked) markRoomIndexChanged(this.ctx.storage, roomId, ROOM_INDEX_ACTION_SETTLE_MS);
-    return { authorized: true, linked, platform: identity.platform_linked === true, safety_token: this.safetyToken, display_name: publicName(identity) ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks),
+    return { authorized: true, linked, platform: identity.platform_linked === true, safety_token: this.carriedSafetyToken(), display_name: publicName(identity) ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks),
       ...(packs ? { owned_faces: ownedFaceIds(this.ctx.storage) } : {}), ...(stages && linked ? { pollen_stages: stageReceipts(this.ctx.storage, roomId, Date.now()) } : {}) };
   }
   /**
@@ -544,7 +545,7 @@ export class Player extends DurableObject<Env> {
     return { fj: this.queueFullJourney(identity, Date.now()), levels };
   }
   /**
-   * Full Journey for the match queue, the one definition its join, party and match-time checks share: a noted end still ahead, a gift id, or a
+   * Full Journey for the match queue and a solo clear, the one definition their checks share: a noted end still ahead, a gift id, or a
    * tester (CONFIG list or a redeemed grant) who has no purchase to note. A tester who switched Full Journey off holds none.
    */
   private queueFullJourney(identity: Identity, now: number): boolean {
@@ -632,12 +633,15 @@ export class Player extends DurableObject<Env> {
     return this.withXp(credited, xp);
   }
   /**
-   * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (the stored
-   * fj_until; no provider call), and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo).
+   * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (queueFullJourney;
+   * no provider call) or a level opened with Fruits, and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo).
    */
   creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number, finish?: string): Outcome<PollenReceipt> {
     const done = this.markBalance(owner, "solo_clear", null);
-    const credited = creditSoloClear(this.ctx.storage, levelId, premium, Date.now(), this.pollenActive(owner));
+    const now = Date.now(), identity = this.identity();
+    // A paid level counts for whoever may play it: Full Journey, a gift, a tester or a level opened with Fruits.
+    const open = premium && identity !== null && (this.queueFullJourney(identity, now) || paidLevels(this.ctx.storage).includes(levelId));
+    const credited = creditSoloClear(this.ctx.storage, levelId, premium, now, this.pollenActive(owner), RATES, open);
     // A repeat's Pollen (SOLO_REPEAT_XP) is credited in the same transaction as the stats row that counted its finish id, so one never lands without the other.
     let balance = 0;
     const xp = credited.ok ? this.stats(now => this.ctx.storage.transactionSync(() => {
@@ -704,14 +708,27 @@ export class Player extends DurableObject<Env> {
     return answer;
   }
   /**
-   * Changes whenever this player blocks or is blocked, so no room keeps treating the pair as unblocked.
-   * Memory only and random: a new instance, after eviction or a restore, starts with a value no room has seen.
+   * Changes whenever this player blocks or is blocked, so no room keeps treating the pair as unblocked. Memory only and
+   * random: a new instance, after eviction, a restore or a change of Worker version, starts with a value no room has seen.
+   * Storing it would let a block written by an older Worker, which rotates nothing stored, go unseen.
    */
   private safetyToken = randomToken(16);
-  /** Called by SafetyProfile after it stores a block that involves this player. */
-  rotateSafetyToken(): void {
+  private readonly safetyPause = new SafetyPause(this.ctx.storage);
+  /** The token as this answer carries it; none while a block is being stored, so every room checks. */
+  private carriedSafetyToken(): string | undefined { return this.safetyPause.active() ? undefined : carriedToken(this.safetyToken); }
+  private forgetBlockChecks(): void {
     this.onlinePushed.clear();
     this.safetyToken = randomToken(16); this.friendBlocks = { generation: randomToken(16), clear: new Map(), hidden: new Map() };
+  }
+  /** Called by SafetyProfile before it stores a block that involves this player (safety-pause.ts). A Player with no identity has nothing to remember. */
+  pauseSafety(pause: string): void {
+    if (!this.identity()) return;
+    this.safetyPause.begin(pause); this.forgetBlockChecks();
+  }
+  /** Called by SafetyProfile after it stored the block; `pause` is the one it asked for. */
+  rotateSafetyToken(pause?: string): void {
+    this.forgetBlockChecks();
+    if (pause !== undefined) this.safetyPause.end(pause);
     // A block changes this player's list (a name, dot and Join go away), so a cached page is stale: a content-free,
     // non-granting hint, to this player's own open sockets only. The phone reads the list on its own floor.
     const identity = this.identity();
@@ -720,23 +737,27 @@ export class Player extends DurableObject<Env> {
   /**
    * The friends list's block checks (friends-routes.ts) this instance already made: the friends neither of the pair has
    * blocked, and those one of them has, each with when it was checked. A new block involving this player always comes
-   * with rotateSafetyToken, which starts a new generation, so a clear pair stays clear until then (FRIEND_BLOCK_CLEAR_MS
-   * at most). An unblock rotates nothing, so a hidden pair is checked again after FRIEND_BLOCK_HIDDEN_MS. Memory only: a new instance checks every friend once, under a new random generation, so a read that began on an
-   * evicted instance keeps nothing.
+   * with a new generation (forgetBlockChecks), so a clear pair stays clear until then (FRIEND_BLOCK_CLEAR_MS at most).
+   * An unblock changes nothing here, so a hidden pair is checked again after FRIEND_BLOCK_HIDDEN_MS. While a block is
+   * being stored nothing is known or kept. Memory only: a new instance checks every friend once, under a new random
+   * generation, so a read that began on an evicted instance keeps nothing.
    */
   private friendBlocks: { generation: string; clear: Map<string, number>; hidden: Map<string, number> } = { generation: randomToken(16), clear: new Map(), hidden: new Map() };
   /** What the list read's block memo says of one friend now: "clear", "hidden" (one of the pair blocked the other), or "unknown". */
   private friendBlockState(peer: string): "clear" | "hidden" | "unknown" {
+    if (this.safetyPause.active()) return "unknown";
     const now = Date.now(), memo = this.friendBlocks;
     if (now - (memo.hidden.get(peer) ?? -Infinity) < FRIEND_BLOCK_HIDDEN_MS) return "hidden";
     return now - (memo.clear.get(peer) ?? -Infinity) < FRIEND_BLOCK_CLEAR_MS ? "clear" : "unknown";
   }
   private friendBlocksKnown(links: readonly FriendLink[]): FriendBlockMemo {
+    // A generation never seen again: a read that spans the pause checks its rows afresh at the end and keeps nothing.
+    if (this.safetyPause.active()) return { generation: randomToken(16), clear: [], hidden: [] };
     const now = Date.now(), memo = this.friendBlocks, linked = links.map(link => link.player_id);
     return { generation: memo.generation, clear: linked.filter(id => now - (memo.clear.get(id) ?? -Infinity) < FRIEND_BLOCK_CLEAR_MS),
       hidden: linked.filter(id => now - (memo.hidden.get(id) ?? -Infinity) < FRIEND_BLOCK_HIDDEN_MS) };
   }
-  /** Keeps checks made under `seen.generation` for friends still on the list; checks from before a rotation are dropped. */
+  /** Keeps checks made under `seen.generation` for friends still on the list; checks from before a block are dropped. */
   private noteFriendBlocks(seen: FriendBlockMemo, links: readonly FriendLink[]): void {
     const memo = this.friendBlocks;
     if (seen.generation !== memo.generation) return;
@@ -966,8 +987,9 @@ export class Player extends DurableObject<Env> {
     return ok({ rooms: this.listRooms().filter(link => roomLinkVersion(link) === 2).slice(0, MAX_CLEARED_ROOMS).map(link => link.room_id), username: identity.username_cleared ?? null });
   }
   /**
-   * This player's Add. Into a full list it takes the place of the oldest pending incoming request, as a received one
-   * does (`evicted`, for the router to clear on its sender's side), so strangers' requests never stop a player adding.
+   * This player's Add. Incoming requests do not count against the friend cap, so strangers' requests never stop a
+   * player adding; only a list of friends and sent requests at the cap refuses. `evicted`: the oldest pending incoming
+   * request a list at LARGE_FRIEND_CAP links gave up (for the router to clear on its sender's side).
    */
   friendPropose(owner: string, deviceHash: string, peer: string, requestId: string, cap = MAX_FRIENDS): Outcome<{ link: FriendLink; evicted: FriendLink | null }> {
     if (!this.authorize(deviceHash) || this.identity()?.player_id !== owner) return fail(401, "invalid_auth");
@@ -977,17 +999,19 @@ export class Player extends DurableObject<Env> {
     const old = social.links.find(x => x.player_id === peer);
     // An existing link answers as it is: only expired requests dropped here are written, and the list's refresh floor stays.
     if (old) { if (social.links.length !== before) this.writeSocial(identity, social, false); return ok({ link: old, evicted: null }); }
-    const full = social.links.length >= listCap(cap), evicted = full ? oldestIncoming(social.links) : null;
-    if (full && !evicted) { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
+    const room = roomForLink(social.links, listCap(cap), false);
+    if (room === "full") { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
+    const evicted = room.evict;
     if (evicted) social.links = social.links.filter(link => link !== evicted);
     const link: FriendLink = { player_id: peer, request_id: requestId, requested_by: owner, accepted: false, created_at: Date.now() };
     social.links.push(link); this.writeSocial(identity, social); return ok({ link, evicted });
   }
   /**
    * Binding only: router retains the sender's durable proposal across this hop. `consented`: this player chose Add
-   * too (the router then accepts at once), so the incoming cap does not apply. Past MAX_INCOMING_REQUESTS, or into
-   * a full list, it takes the place of the oldest pending incoming request (`evicted`, for the router to clear on its
-   * sender's side); only a list full of friends and outgoing requests refuses it. A stranger's request leaves the
+   * too (the router then accepts at once): it then counts against the friend cap like any friend, and a full list
+   * refuses it. A request that is only received needs no friend-cap room; past MAX_INCOMING_REQUESTS (or
+   * LARGE_FRIEND_CAP links) it takes the place of the oldest pending incoming request (`evicted`, for the router to
+   * clear on its sender's side). A stranger's request leaves the
    * list's refresh floor alone, so it can never make an open Friends page read again; the next read shows it.
    */
   friendReceive(owner: string, peer: string, requestId: string, createdAt: number, consented = false, cap = MAX_FRIENDS): Outcome<{ link: FriendLink; evicted: FriendLink | null }> {
@@ -998,20 +1022,22 @@ export class Player extends DurableObject<Env> {
     social.links = social.links.filter(link => link.accepted || link.created_at + FRIEND_REQUEST_TTL_MS > now);
     const old = social.links.find(x => x.player_id === peer);
     if (old) return old.request_id === requestId && old.requested_by === peer ? ok({ link: old, evicted: null }) : fail(409, "friend_request_changed");
-    const incoming = social.links.filter(link => !link.accepted && link.requested_by === link.player_id).length;
-    const full = social.links.length >= listCap(cap), evicted = full || !consented && incoming >= MAX_INCOMING_REQUESTS ? oldestIncoming(social.links) : null;
-    if (full && !evicted) { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
+    const room = roomForLink(social.links, listCap(cap), !consented);
+    if (room === "full") { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
+    const evicted = room.evict;
     if (evicted) social.links = social.links.filter(link => link !== evicted);
     const link: FriendLink = { player_id: peer, request_id: requestId, requested_by: peer, accepted: false, created_at: createdAt };
     social.links.push(link); this.writeSocial(identity, social, consented); this.pushFriendsChanged(identity, false); return ok({ link, evicted });
   }
-  friendApprove(owner: string, deviceHash: string, peer: string, requestId: string): Outcome<FriendLink> {
+  /** Accepting a request makes a friend, which needs room under the friend cap (friend_list_full when there is none). */
+  friendApprove(owner: string, deviceHash: string, peer: string, requestId: string, cap = MAX_FRIENDS): Outcome<FriendLink> {
     if (!this.authorize(deviceHash) || this.identity()?.player_id !== owner) return fail(401, "invalid_auth");
     const identity = this.identity()!, social = this.social(identity), link = social.links.find(x => x.player_id === peer);
     if (!link || link.request_id !== requestId || link.requested_by !== peer || !link.accepted && link.created_at + FRIEND_REQUEST_TTL_MS <= Date.now()) return fail(409, "friend_request_changed");
     // The accepter's own phones read the list early: only an accepted row carries the new friend's name, and the reply has none.
     // A repeat of an acceptance already made writes nothing and leaves the list's refresh floor alone.
     if (link.accepted) return ok(link);
+    if (ownLinkCount(social.links) >= listCap(cap)) { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
     link.accepted = true; this.writeSocial(identity, social); this.pushFriendsChanged(identity, true); return ok(link);
   }
   /** Binding only, after the recipient's matching approval is read. */
@@ -1152,7 +1178,7 @@ export class Player extends DurableObject<Env> {
     if (!recipientEdge || !hostEdge || !recipientEdge.link.accepted || !hostEdge.link.accepted || recipientEdge.link.request_id !== event.request_id || hostEdge.link.request_id !== event.request_id ||
       !subscription?.enabled || subscription.request_id !== event.request_id || !pending || !publication || publication.publication_epoch !== event.publication_epoch || publication.room.room_id !== event.room.room_id || publication.room.api_version !== event.room.api_version ||
       await interactionBlocked(this.env, event.recipient_id, event.host_id)) return { status: "cancelled" };
-    const available = event.room.api_version === 1 ? await this.env.ROOMS.getByName(event.room.room_id).friendInvite(event.host_id, event.recipient_id) : await this.env.ROOMS_V2.getByName(event.room.room_id).friendInvite(event.host_id, event.recipient_id);
+    const available = await roomStub(this.env, event.room.api_version, event.room.room_id).friendInvite(event.host_id, event.recipient_id);
     if (!available.ok) return { status: "cancelled" };
     // Only a phone whose registration came from a client that reads hosting
     // events (0.6.1+) gets the push; an older one could never acknowledge it.
@@ -1171,7 +1197,7 @@ export class Player extends DurableObject<Env> {
         if (!recipientEdge || !hostEdge || !recipientEdge.link.accepted || !hostEdge.link.accepted || recipientEdge.link.request_id !== event.request_id || hostEdge.link.request_id !== event.request_id ||
           !subscription?.enabled || subscription.request_id !== event.request_id || !pending || !publication || publication.publication_epoch !== event.publication_epoch || publication.room.room_id !== event.room.room_id || publication.room.api_version !== event.room.api_version) return false;
         if (await interactionBlocked(this.env, event.recipient_id, event.host_id) || !current()) return false;
-        const room = event.room.api_version === 1 ? await this.env.ROOMS.getByName(event.room.room_id).friendInvite(event.host_id, event.recipient_id) : await this.env.ROOMS_V2.getByName(event.room.room_id).friendInvite(event.host_id, event.recipient_id);
+        const room = await roomStub(this.env, event.room.api_version, event.room.room_id).friendInvite(event.host_id, event.recipient_id);
         return room.ok && current();
       }
     });
@@ -1201,12 +1227,14 @@ export class Player extends DurableObject<Env> {
    * POST /v1/presence. Writes only when the lease changes: a heartbeat for a lease with more than half its time left
    * answers without writing, and new sessions and offlines past PRESENCE_CHANGES_PER_MINUTE answer the same way.
    */
-  async updatePresence(owner: string, deviceHash: string, session: string, online: boolean): Promise<Outcome<PresencePolicy>> {
+  async updatePresence(owner: string, deviceHash: string, session: string, online: boolean, platformRefusal: string | null = null): Promise<Outcome<PresencePolicy>> {
     if (!PRESENCE_SESSION.test(session) || typeof online !== "boolean") return fail(400, "invalid_presence_request");
     return this.ctx.storage.transaction(async () => {
       const alarm = await this.ctx.storage.getAlarm();
       const identity = this.authorized(deviceHash);
       if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
+      // The platform account rule (platform-gate.ts), checked here because this call is the heartbeat's only identity read.
+      if (platformRefusal && (platformRefusal === CLIENT_UPDATE_REQUIRED || identity.platform_linked !== true)) return fail(403, platformRefusal);
       if (!presenceAlarmOwned(this.ctx.storage, alarm, false, identity)) return fail(503, "presence_unavailable");
       prunePresence(this.ctx.storage);
       const now = Date.now();
@@ -1382,7 +1410,7 @@ export class Player extends DurableObject<Env> {
         // Another member may have deleted the room while our OAuth request ran;
         // their partner's stale room link is not sufficient membership authority.
         // A Relay room answers in one call: still due, a member, and its pair gate with this player's safety token.
-        if (hint.room_family !== "legacy") return await this.env.ROOMS_V2.getByName(hint.room_id).notificationConfirm(identity.player_id, hint, this.safetyToken) && current();
+        if (hint.room_family !== "legacy") return await this.env.ROOMS_V2.getByName(hint.room_id).notificationConfirm(identity.player_id, hint, this.carriedSafetyToken()) && current();
         const pending = await this.env.ROOMS.getByName(hint.room_id).notificationEligible(identity.player_id, hint);
         if (!pending || !current()) return false;
         const members = await this.env.ROOMS.getByName(hint.room_id).safetyMembers(identity.player_id);
@@ -1687,6 +1715,8 @@ export class Player extends DurableObject<Env> {
     if (!(await this.env.SAFETY_INBOX.getByName("moderation-v1").eraseReporter(owner)).ok) return fail(503, "safety_cleanup_unavailable");
     // Platform games links (Play Games, Game Center) for this player; a repeat deletes nothing.
     await this.env.PLATFORM_LINKS.getByName(PLATFORM_LINKS_OBJECT).eraseOwner(owner);
+    // Match queue rows naming this player, in both modes; a repeat changes nothing.
+    for (const mode of QUEUE_MODES) await this.env.MATCH_QUEUE.getByName(queueName(mode)).erase(owner, Date.now());
     await this.env.SAFETY_PROFILES.getByName(owner).eraseOwner(owner);
     // The index forgets every name this player claimed (a retired one stays retired); a repeat deletes nothing.
     for (const key of claimedKeys(identity)) await usernameIndex(this.env, key).release(key, owner);
@@ -1707,6 +1737,7 @@ export class Player extends DurableObject<Env> {
       dropEarned(this.ctx.storage);
       dropGrant(this.ctx.storage);
       dropBundles(this.ctx.storage);
+      this.safetyPause.drop();
       // The one alarm's marker may name a grant wake a month away; nothing is left to wake for.
       this.ctx.storage.sql.exec("DELETE FROM presence_alarm");
     });
@@ -1718,7 +1749,7 @@ export class Player extends DurableObject<Env> {
 
 // A Player nobody created answers the identity check as one without an identity row, and stores nothing.
 answerWhileBlank(Player, { authorize: () => false, authorizeAccess: () => ({ authorized: false, linked: true, platform: false }), notePlatformLink: () => false,
-  authorizeRoom: () => ({ authorized: false, linked: false }), rotateSafetyToken: () => undefined,
+  authorizeRoom: () => ({ authorized: false, linked: false }), pauseSafety: () => undefined, rotateSafetyToken: () => undefined, updatePresence: async () => fail(401, "invalid_auth"), friendList: () => fail(401, "invalid_auth"),
   authorizeNamed: () => ({ authorized: false, linked: true }), authorizeWallet: async () => ({ authorized: false, linked: true }),
   creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditSoloTally: () => false, creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), operatorGrant: () => fail(404, "identity_absent"), hideName: () => fail(404, "identity_absent"), restoreName: () => fail(404, "identity_absent"), publicDisplayName: () => null, matchFacts: () => null,
   operatorUsername: () => fail(404, "identity_absent"), usernameHolds: () => false, usernameView: () => fail(401, "invalid_auth"), claimUsername: async () => fail(401, "invalid_auth"),

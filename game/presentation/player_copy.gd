@@ -126,6 +126,7 @@ const DISPLAY_NAME_ERRORS := {
 	"characters": "Use letters, numbers and spaces.",
 	"invalid_display_name": "Use letters, numbers and spaces.",
 	"display_name_refused": "That name isn't allowed. Try another.",
+	"name_needs_server": "Names are checked online. Connect and try again.",
 	"display_name_limited": "You've changed your name a few times lately. Try again in a little while.",
 	"display_name_locked": "You can't set a name right now. You can still keep your " + CREATURE + " name.",
 	"pollen_short": "You need more Pollen for this change. Keeping your " + CREATURE + " name is always free.",
@@ -425,6 +426,8 @@ const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lif
 const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"
 const ABILITY_NEW_GAME_NOTE := "Your new ability will be equipped when you start a new game."
+## Throw tapped with empty hands (ability_turn.gd refuse_without_item).
+const ABILITY_NEEDS_ITEM := "You have nothing to throw. Pick something up first."
 const ABILITY_XP_MORE := "%s more XP to level up"
 ## What a level gives, built from the catalog's rest numbers (presentation/ability_lines.gd): a rest in seconds, or
 ## how often in turns (every turn, every 2nd, every 3rd).
@@ -482,6 +485,15 @@ const RECORD_ON := "On"
 const RECORD_SWITCH_HOME := "Home"
 const RECORD_SWITCH_MENUS := "Menus"
 const RECORD_PILL := "Playing: %s"
+## A tap on a record whose music is not on the phone yet (services/file_downloads.gd).
+const RECORD_DOWNLOADING := "Downloading this record"
+const RECORD_DOWNLOAD_BACKGROUND := "Download in the background"
+const RECORD_DOWNLOAD_FAILED := "This record didn't download. Tap it to try again."
+## The Full Journey levels' music (presentation/level_music_notice.gd).
+const LEVEL_MUSIC_ALL_DOWNLOADING := "Downloading level music"
+const LEVEL_MUSIC_DOWNLOADING := "Downloading this level's music"
+const LEVEL_MUSIC_FAILED := "Music didn't download"
+const LEVEL_MUSIC_RETRY := "Try again"
 const WARDROBE_STAYS := "Every item stays in the shop"
 const WARDROBE_BUY_FOR := "Buy for"
 const WARDROBE_NOT_FOR_SALE := "Not for sale"
@@ -633,10 +645,8 @@ const ORCHARD_HINT := "Orchard %s · drag to turn your pip"
 ## The sprig row's title, and the price they share ("· 20 each").
 const ORCHARD_SPRIGS := "Sprigs"
 const ORCHARD_EACH := "· %s each"
-## An Orchard set's name (WARDROBE_SET "%s set") and its pieces ("Apple hood, Apple leaf and Orchard skin together").
+## An Orchard set's name (WARDROBE_SET "%s set"): the Orchard set is every Orchard item.
 const ORCHARD_SETS := {"orchard": "Orchard"}
-const ORCHARD_SET_PIECES := "%s together"
-const ORCHARD_AND := "%s and %s"
 ## The short card for Fruits ("You need [Fruit] 20 more."), and its button to the Fruit packs.
 const ORCHARD_SHORT_TITLE := "Not enough Fruits yet"
 const ORCHARD_SHORT_NEED := "You need"
@@ -764,7 +774,7 @@ const ENERGY_TO := "to"
 ## Where the button is, when a start or join waits for the partner's energy.
 const ENERGY_PARTNER_WAITING := "%s is waiting for energy"
 ## The Full Journey card's perk line.
-const ENERGY_FULL_JOURNEY := "Duel energy: %d instead of %d"
+const ENERGY_FULL_JOURNEY := "Duel energy: %d"
 # End of Duel energy.
 
 # End-of-run reactions (presentation/end_reactions.gd).
@@ -946,6 +956,7 @@ const FRIEND_CODE_OWN := "This is your own friend code."
 # The server's friend_list_full (your list) and friend_list_full_peer (theirs) answers to Add friend.
 const FRIEND_LIST_FULL := "Your friend list is full. Remove a friend to add someone new."
 const FRIEND_LIST_FULL_PEER := "Their friend list is full right now."
+const FRIEND_LIST_FULL_ACCEPT := "Your friend list is full. Remove a friend to accept this request."
 
 ## The line for a full friend list answer, "" for any other code.
 static func friend_full_line(code: String) -> String:
@@ -988,6 +999,8 @@ const EMPTY_COMPLETED_TITLE := "Nothing finished yet"
 const EMPTY_COMPLETED_TEXT := "Rooms you finish together are kept here to watch again."
 const EMPTY_FRIENDS_TITLE := "No friends yet"
 const EMPTY_FRIENDS_TEXT := "Share your friend code and they show up here."
+const EMPTY_REQUESTS_TITLE := "No requests"
+const EMPTY_REQUESTS_TEXT := "When someone adds you, they show up here."
 const EMPTY_SOLO_TITLE := "No replays yet"
 const EMPTY_SOLO_TEXT := "Finish your first island to watch it back here."
 const EMPTY_TOGETHER_TITLE := "No shared replays yet"
@@ -1165,22 +1178,31 @@ const SETTINGS_LOOK_BALANCED := "Balanced"
 const SETTINGS_LOOK_BALANCED_NOTE := "60 fps with soft shadows. Fits most phones."
 const SETTINGS_LOOK_BALANCED_ZOOM := "Shadows: soft"
 const SETTINGS_LOOK_PRETTY := "Pretty"
-const SETTINGS_LOOK_PRETTY_NOTE := "60 fps with soft shadows and smooth edges. Runs warmer."
+const SETTINGS_LOOK_PRETTY_NOTE := "60 fps with soft shadows and smooth edges."
 const SETTINGS_LOOK_PRETTY_ZOOM := "Edges: smooth (2x)"
 const SETTINGS_LOOK_CUSTOM := "Custom"
 const SETTINGS_LOOK_CUSTOM_NOTE := "Pick each one yourself."
 const SETTINGS_LOOK_ZOOM_SUFFIX := "3x close-up"
 const SETTINGS_LOOK_FOR_PHONE := "For this phone"
 ## Custom's knobs (services/graphics_policy.gd KNOB_IDS).
-const SETTINGS_KNOB_FULL_SIZE := "Sharpness"
-const SETTINGS_KNOB_FULL_SIZE_NOTE := "Full size draws the most pixels."
-const SETTINGS_KNOB_STANDARD := "Standard"
-const SETTINGS_KNOB_FULL := "Full"
+const SETTINGS_KNOB_FULL_SIZE := "Sharpest picture"
 const SETTINGS_KNOB_EDGES := "Smooth edges"
 const SETTINGS_KNOB_SHADOWS := "Soft shadows"
+const SETTINGS_KNOB_BOUNCE := "Light in the shade"
+const SETTINGS_KNOB_LAMPS := "Lamp glow"
 const SETTINGS_KNOB_WATER := "Water sparkle"
-const SETTINGS_KNOB_TRAILS := "Trails and footprints"
-const SETTINGS_KNOB_LIGHTS := "Fireflies and tufts"
+const SETTINGS_KNOB_RINGS := "Water rings"
+const SETTINGS_KNOB_FOG := "Fog swirls"
+const SETTINGS_KNOB_TRAILS := "Speed trails"
+const SETTINGS_KNOB_FOOTPRINTS := "Footprints"
+const SETTINGS_KNOB_FIREFLIES := "Fireflies"
+const SETTINGS_KNOB_TUFTS := "Grass tufts"
+const SETTINGS_KNOB_FAR_SKY := "Faraway sky"
+const SETTINGS_GROUP_PICTURE := "Picture"
+const SETTINGS_GROUP_LIGHT := "Light"
+const SETTINGS_GROUP_WATER := "Water"
+const SETTINGS_GROUP_MOVING := "Moving bits"
+const SETTINGS_GROUP_SCENERY := "Scenery"
 ## The rail's line under Graphics: the Look card and the frame rate ("Balanced · 60 fps").
 const SETTINGS_LOOK_SUMMARY := "%s · %s"
 const SETTINGS_FRAME_RATE := "Frame rate"
@@ -1483,7 +1505,9 @@ const DUEL_TAG := "Duel"
 const PUBLIC_A_PLAYER := "A player"
 const PUBLIC_FIRST_TITLE := "Play with players you don't know?"
 const PUBLIC_FIRST_LINE := "Public duels pair you with players you don't know."
-const PUBLIC_FIRST_FACES := "No chat. You can send the game's faces, nothing else."
+const PUBLIC_FIRST_FACES := "Quick lines and faces."
+## The same line once the server has typed chat on (RoomsApi.typed_chat_supported).
+const PUBLIC_FIRST_FACES_TYPED := "Quick lines and faces. Players 13 and over can also type, with no links or contact info."
 const PUBLIC_FIRST_REPORT := "Report or block anyone, any time, from their name."
 const PUBLIC_TURN_ON := "Turn on"
 ## The first-time card's go button while the switch is on (public duels are on by default): the rules come next.
@@ -2021,6 +2045,8 @@ const MAIN_5BC549F4B951 := "Close After You and open it again to finish the chan
 const MAIN_29B12DE56EEF := "Your account is still loading. Try again in a moment."
 # Ensure identity — toast / status or error
 const MAIN_21155817127A := "Getting your account ready. Try again in a moment."
+# Ensure identity — too many new players at one address (identity_wait.gd)
+const IDENTITY_TOO_MANY_NEW := "Lots of new players are joining right now. We'll try again in a minute."
 # Ensure identity — toast / status or error
 const MAIN_3E8E7DA4CEE6 := "Online identity storage requires the Android app."
 # Ensure identity — toast / status or error
@@ -3101,12 +3127,11 @@ const COOPERATIVE_HIGH_SUMMARY := "I'm writing this from the deck, where the bre
 const COOPERATIVE_ROLLING_SUMMARY := "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge."
 const COOPERATIVE_CHECKPOINT := "Your friend can carry on from here."
 const COOPERATIVE_COMPLETION := "Your progress is saved."
-const COOPERATIVE_HOST_ACCESS := "Full Journey is only required for the host.\nA friend may join by invitation."
+const COOPERATIVE_HOST_ACCESS := "Only the host needs it; a friend joins free."
 # Full Journey subscription offer, shared by the store card and locked hosting.
-const SUBSCRIPTION_PURPOSE := "Full Journey is a subscription that pays for hosting and server costs. It unlocks every paid chapter for solo play and for hosting a friend."
+const SUBSCRIPTION_PURPOSE := "Pays for hosting and server costs. Unlocks every paid chapter, solo and hosting."
 ## The Full Journey card's two Pollen panels, after the chapters (presentation/full_journey_benefits.gd).
 const FULL_JOURNEY_ROOM_BOOST := "10% more Pollen for everyone in your room"
-const FULL_JOURNEY_ROOM_BOOST_NOTE := "Each Full Journey player in a room adds 10% to both players' base pay, skill bonuses and first chapter clears. A friend on the free version gets it too. Lucky blooms stay the same for everyone."
 const FULL_JOURNEY_GRANT := "%s Pollen a month, growing every month you stay"
 ## A returning subscriber already at the top step.
 const FULL_JOURNEY_GRANT_TOP := "%s Pollen a month, the top step"
@@ -3116,6 +3141,18 @@ const FULL_JOURNEY_GRANT_NOTE := "%s more each month, up to %s. Paid on each mon
 const FULL_JOURNEY_LADDER_NEXT := "Next month: %s"
 const FULL_JOURNEY_LADDER_BY := "By month %d: %s"
 const FULL_JOURNEY_LADDER_TOP := "Top step: %s"
+## The Full Journey card's perk group and plan rows (presentation/kit/offer_rows.gd).
+const FULL_JOURNEY_WHAT_YOU_GET := "What you get"
+const FULL_JOURNEY_GIFTS_NOTE := "Pollen and Fruits come every month"
+const FULL_JOURNEY_POLLEN_NOTE := "Pollen comes every month"
+const PLAN_CHOOSE := "Choose a plan"
+const PLAN_BOTH := "Both plans give everything above."
+const PLAN_MONTHLY := "Monthly"
+const PLAN_YEARLY := "Yearly"
+const PLAN_SUBSCRIBE := "Subscribe"
+## A store price over a month or a year, and the yearly price spread over twelve months.
+const PLAN_PRICE_MONTH := "%s a month"
+const PLAN_PRICE_YEAR := "%s a year"
 const SUBSCRIPTION_MONTHLY := "Subscribe · %s a month"
 const SUBSCRIPTION_YEARLY := "Subscribe · %s a year"
 const SUBSCRIPTION_TERMS_PLAY := "It renews automatically until you cancel. You can cancel any time in Google Play under Payments & subscriptions, and Full Journey stays unlocked until the end of the period you paid for."
@@ -3973,11 +4010,14 @@ const QUEUE_LEVELS := "%d levels"
 const QUEUE_COUNT := "In %d of %d queues"
 const QUEUE_COUNT_UNKNOWN := "Queues"
 const QUEUE_SHORTEST := "Shortest wait"
-const QUEUE_WAIT_MIN := "about %d min"
+const QUEUE_WAIT_MIN := "%d min"
 const QUEUE_WAIT_SHORT := "under a minute"
-const QUEUE_WAIT_NONE := "no wait known yet"
-const QUEUE_WAIT_LINE := "Shortest wait: %s"
+const QUEUE_WAIT_NONE := "···"
+const QUEUE_WAIT_HOUR := "over an hour"
+const QUEUE_WAIT_LINE := "Wait: %s"
 const QUEUE_PAUSED := "On hold: too many games open"
+## The same hold as one short chip on a queue row.
+const QUEUE_HOLD_SHORT := "On hold"
 const QUEUE_LEAVE := "Leave"
 const QUEUE_LEVELS_BUTTON := "Levels"
 const QUEUE_PUBLIC := "Public"
@@ -4088,3 +4128,46 @@ const PEOPLE_VIEW := "View"
 const PEOPLE_PARTNER := "Your partner"
 const PEOPLE_OTHER_PAIR := "Other pair"
 const PEOPLE_FAILED := "That didn't work. Try again in a moment."
+
+# Quick chat (services/quick_chat.gd, presentation/quick_chat_picker.gd).
+const QUICK_CHAT_BUTTON := "Quick chat"
+const QUICK_CHAT_TITLE := "Say something"
+const QUICK_CHAT_WAIT_TITLE := "Wait how long?"
+const QUICK_CHAT_OFF_TOAST := "Quick chat is off. Turn it on in Settings."
+const QUICK_CHAT_COOLDOWN_TOAST := "Wait a moment."
+const QUICK_CHAT_FULL_TOAST := "That's all the lines for this turn."
+const QUICK_CHAT_ADD_LINE := "Add a line"
+const QUICK_CHAT_CLOSE := "Close"
+# Typed chat (presentation/typed_chat_*.gd). Every line here waits for the owner's text pass.
+const TYPED_WRITE_TO := "Write to %s"
+const TYPED_WRITE_SHORT := "Write here"
+const TYPED_REPLYING := "Replying to %s"
+const TYPED_SEND := "Send"
+const TYPED_QUICK_LINES := "Quick lines"
+const TYPED_REPLY_TO := "Reply to %s"
+const TYPED_CHAT_TAB := "Chat"
+const TYPED_CHAT_TAB_UNREAD := "Chat, %d new"
+const TYPED_CANT_SEND := "That message can't be sent. Try other words."
+const TYPED_SLOW_DOWN := "Slow down a little. Try again in a moment."
+const TYPED_UNAVAILABLE := "Typing isn't working right now. Quick lines still work."
+const TYPED_QUICK_ONLY := "Quick lines only in this room."
+const TYPED_PAUSED_FILTER := "Typing is paused after blocked messages. Quick lines still work."
+const TYPED_PAUSED_REPORTS := "Typing is paused after reports. Quick lines still work."
+const TYPED_PAUSED_SAFETY := "Typing is paused to keep everyone safe. Quick lines still work."
+const TYPED_BACK_ON := "Back on %s"
+const TYPED_STRANGER_RULES := "No links or contact info here."
+const TYPED_REPORTED := "Reported. That message is hidden for you."
+const TYPED_REPORT_FAILED := "That report didn't send. Try again in a moment."
+const TYPED_AGE_TITLE := "One quick question"
+const TYPED_AGE_ASK := "What year were you born?"
+const TYPED_AGE_CONTINUE := "Continue"
+const TYPED_AGE_NOT_NOW := "Not now"
+const TYPED_READY_TITLE := "Typed chat is ready"
+const TYPED_READY_FRIENDS := "With friends"
+const TYPED_READY_FRIENDS_NOTE := "Type or use quick chat"
+const TYPED_READY_OTHERS := "With people you don't know"
+const TYPED_READY_OTHERS_TYPE := "Type or use quick chat"
+const TYPED_READY_OTHERS_QUICK := "Quick chat only"
+const TYPED_READY_GOT_IT := "Got it"
+const SETTINGS_QUICK_CHAT := "Show quick chat"
+const SETTINGS_QUICK_CHAT_NOTE := "Lines from other players show over their pip. Turn off to hide them and stop sending."

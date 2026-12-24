@@ -6,6 +6,7 @@ const DATA := {
 	"code": 18,
 	"slot": "leaf",
 	"tier": "sprig",
+	"set": "orchard",
 	"name": PlayerCopy.COSMETIC_SPRIG_SKY,
 	"art": "res://presentation/pip_wear/model_wear.gd",
 }

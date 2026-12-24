@@ -36,6 +36,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## it, at most MAX_CHASE metres a second. Which tick knocks the pip off, and so
 ## every hash, is the simulation's alone. Presentation only: nothing here
 ## feeds the simulation.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Swings = preload("res://core/physical/swings.gd")
 const STYLES := ["crane_bucket"]
@@ -57,7 +58,7 @@ const MAX_CHASE := 4.0
 const TOUCH := 0.03
 const STRAIN_RAMP := 0.5
 const STRAIN_FIRST := 0.25
-const COLORS := {"stone": Color("9a8d76"), "wood": Color("7a5d45"), "wood_dark": Color("5f4a38"), "metal": Color("4f5458"), "rope": Color("d1b98c"), "bucket_wood": Color("a07850")}
+const COLORS := {"stone": Color("9a8d76"), "wood": Parts.TIMBER, "wood_dark": Color("5f4a38"), "metal": Parts.IRON, "rope": Parts.ROPE_PALE, "bucket_wood": Color("a07850")}
 
 ## How far under the mast's top the brake rope ties on (m).
 const TIE_DROP := 0.2
@@ -102,7 +103,7 @@ var _pressed_for: Dictionary = {}
 ## the crane standing at `ground` metres (the floor under its pivot), under
 ## `parent` (the terrain). `_lane_height` is the lane's floor (m).
 static func build(swing_style: String, swing: Dictionary, ground: float, lane_height: float, parent: Node3D) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/swing.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/swing.gd").new()
 	piece._make(swing_style if swing_style in STYLES else STYLES[0], swing, ground, lane_height, parent)
 	return piece
 

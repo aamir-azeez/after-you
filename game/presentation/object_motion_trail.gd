@@ -1,7 +1,7 @@
 extends Node3D
 ## The shared motion blur for a moving object: when to expose it, how fast it
-## moves, and how the exposure eases in and fades out. Every blur (rolling
-## ball, thrown seed, any other object) extends this and takes its look from
+## moves, and how the exposure eases in and fades out. Every blur (thrown
+## seed, any other object) extends this and takes its look from
 ## motion_blur_profile.gd. Presentation only; no particles. This base draws a
 ## soft capsule behind the object; each capsule has its own material, made once.
 const Profile = preload("res://presentation/motion_blur_profile.gd")

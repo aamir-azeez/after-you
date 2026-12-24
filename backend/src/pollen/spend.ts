@@ -9,7 +9,7 @@ import type { Currency } from "./currency";
  *   not released and Orchard items while Fruits are off are never sold.
  * - A Special (an item with `unlock`) is sold only once its chapter is cleared.
  * - A set: its released pieces the player does not own yet. When at least `set_min_missing` are
- *   missing they cost `set_discount_percent` less, rounded down to its currency's `set_round_down`
+ *   missing they cost its currency's `set_discount_percent` less (Pollen 15%, Fruits 26%), rounded down to `set_round_down`
  *   (Pollen 100, Fruits 5); one missing piece costs its own price. Owned pieces are never charged.
  * - A reaction pack costs `pack_price` Pollen, while it sells (catalog.ts offeredPacks: none of its faces sells alone).
  * - Nothing owned is sold again, so a purchase can never charge twice for one thing.
@@ -18,6 +18,8 @@ import type { Currency } from "./currency";
  * charge() then refuses a negative balance in the purchase's currency (it blocks every spend in it), a cost the
  * phone did not show (`expected`), and a balance that is short.
  */
+/** The kinds bought with Fruits through fruitSpend (fruit-ops.ts and friends) and so not priced by quote() here. */
+export const FRUIT_SPEND_KINDS: ReadonlySet<SpendKind> = new Set(["convert", "sunshine", "energy", "level"]);
 export type SpendKind = "item" | "set" | "pack" | "convert" | "sunshine" | "energy" | "level" | "ability";
 /** `xp`: only an ability step carries it (abilities.ts), the phone's XP for that ability. */
 export type SpendRequest = { kind: SpendKind; id: string; xp?: number };
@@ -29,7 +31,7 @@ export type Holdings = { owned: ReadonlySet<string>; cleared: (levelId: string) 
 export function setCost(full: number, missing: number, catalog: Catalog = CATALOG, currency: Currency = "pollen"): number {
   if (missing < catalog.set_min_missing) return full;
   const round = catalog.set_round_down[currency];
-  return Math.floor(full * (100 - catalog.set_discount_percent) / (100 * round)) * round;
+  return Math.floor(full * (100 - catalog.set_discount_percent[currency]) / (100 * round)) * round;
 }
 
 /** `fruits`: Fruits are on, so Orchard items are sold. */

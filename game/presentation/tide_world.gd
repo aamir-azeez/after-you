@@ -74,7 +74,7 @@ const FLUME_UNDER_SILL := 0.08
 const FLUME_OUT := 0.10
 const FLUME_SPEED := 1.2
 const FLUME_WATER := Color(0.42, 0.68, 0.76, 0.9)
-const ROPE := Color("d1b98c")
+const ROPE := Parts.ROPE_PALE
 ## Walls under each tier, by deck height in cm: pale sand, terracotta, honey.
 const WALLS := {0: Color("bca681"), 48: Color("a3705a"), 96: Color("8e6d48")}
 ## Ground when the dressing names none, by deck height in cm.
@@ -723,9 +723,9 @@ func _build_sluice(lever: Dictionary, piece: RefCounted) -> void:
 	plank.add_child(eye)
 	Parts.box(Vector3(0.07, 0.012, 0.05), Parts.IRON, Vector3(0, -0.006, 0), eye)
 	Parts.torus(0.03, 0.008, Parts.IRON, Vector3(0, 0.03, 0), eye, 12, 5).rotation.x = PI / 2.0
-	# Its lift chain: up off the winch's drum to the sheave's top, over it and down to the eye.
-	var chain: Array[MeshInstance3D] = []
-	for index in range(SLUICE_LINKS * 2): chain.append(Parts.torus(0.0175, 0.0065, Parts.IRON, Vector3.ZERO, terrain, 8, 5))
+	# Its lift chain: up off the winch's drum to the sheave's top, over it and down to the eye. Two
+	# runs of links, each one draw (_chain_run).
+	var chain: Array[MultiMeshInstance3D] = [_chain_run(), _chain_run()]
 	# The water let out under the plank: a sheet falling from the sill into the flume and its boil there.
 	var fall := Primitives.mesh_node(Primitives.box_mesh(Vector3(SLUICE_WIDTH - 0.12, 1.0, 0.03)), Primitives.fresh_material(Color(SPOUT, 0.8), 0.2), Vector3(0, SLUICE_SILL, FLUME_OUT - SLUICE_OFF), gate)
 	fall.name = "SluiceWater"
@@ -755,9 +755,9 @@ func _pose_sluice(sluice: Dictionary) -> void:
 	var over: Vector3 = sluice.over
 	var from := coil.global_position + (over - coil.global_position).normalized() * coil.scale.y
 	var eye: Node3D = sluice.eye
-	var chain: Array[MeshInstance3D] = sluice.chain
-	_lay_chain(chain.slice(0, SLUICE_LINKS), from, over)
-	_lay_chain(chain.slice(SLUICE_LINKS), sluice.down, eye.global_position + Vector3(0, 0.055 * SLUICE_EYE, 0))
+	var chain: Array[MultiMeshInstance3D] = sluice.chain
+	_lay_chain(chain[0], from, over)
+	sluice["chain_end"] = _lay_chain(chain[1], sluice.down, eye.global_position + Vector3(0, 0.055 * SLUICE_EYE, 0))
 	var open := pulled > 0.35 and not _flume.is_empty()
 	(sluice.fall as Node3D).visible = open
 	(sluice.boil as Node3D).visible = open
@@ -765,21 +765,58 @@ func _pose_sluice(sluice: Dictionary) -> void:
 		(sluice.fall as Node3D).scale.y = FLUME_UNDER_SILL
 		(sluice.fall as Node3D).position.y = SLUICE_SILL - FLUME_UNDER_SILL * 0.5
 
-## Lays `links` straight from `from` to `to` (global), about one every SLUICE_LINK m, every other one
-## turned a quarter; the spare ones hide.
-func _lay_chain(links: Array[MeshInstance3D], from: Vector3, to: Vector3) -> void:
+## One straight run of a lift chain: SLUICE_LINKS links in one multimesh, laid by _lay_chain.
+func _chain_run() -> MultiMeshInstance3D:
+	var ring := Parts.torus(0.0175, 0.0065, Parts.IRON, Vector3.ZERO, terrain, 8, 5)
+	var links := MultiMesh.new()
+	links.transform_format = MultiMesh.TRANSFORM_3D
+	links.mesh = _long_link(ring.mesh)
+	links.instance_count = SLUICE_LINKS
+	var run := MultiMeshInstance3D.new()
+	run.name = "SluiceChain"
+	run.multimesh = links
+	run.material_override = ring.material_override
+	run.cast_shadow = ring.cast_shadow
+	ring.free()
+	terrain.add_child(run)
+	return run
+
+## A chain link is half again as long as it is wide, along x: stretched in the mesh itself (its
+## normals by the inverse), so every link's own transform is a plain turn and lights right.
+static func _long_link(ring: Mesh) -> ArrayMesh:
+	var arrays := ring.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for index in range(points.size()):
+		points[index] = points[index] * Vector3(1.5, 1, 1)
+		normals[index] = (normals[index] / Vector3(1.5, 1, 1)).normalized()
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TANGENT] = null
+	var link := ArrayMesh.new()
+	link.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return link
+
+## Lays `run`'s links straight from `from` to `to` (global), about one every SLUICE_LINK m, every other
+## one turned a quarter; the spare ones hide. Returns where the last link shown stands (global).
+func _lay_chain(links: MultiMeshInstance3D, from: Vector3, to: Vector3) -> Vector3:
 	var run := to - from
-	var count := clampi(roundi(run.length() / SLUICE_LINK), 2, links.size())
+	var count := clampi(roundi(run.length() / SLUICE_LINK), 2, links.multimesh.instance_count)
 	var along := run.normalized()
 	var axis := Vector3(1, 0, 0) if absf(along.x) < 0.9 else Vector3(0, 1, 0)
 	var flat := (axis - along * along.dot(axis)).normalized()
-	for index in range(links.size()):
-		var link := links[index]
-		link.visible = index < count
-		if not link.visible: continue
+	var to_links := links.global_transform.affine_inverse()
+	links.multimesh.visible_instance_count = count
+	var last := from
+	var rest := Transform3D.IDENTITY
+	for index in range(count):
 		var across := flat if index % 2 == 0 else along.cross(flat).normalized()
-		link.basis = Basis(along * 1.5, across, along.cross(across).normalized())
-		link.global_position = from.lerp(to, (float(index) + 0.5) / float(count))
+		last = from.lerp(to, (float(index) + 0.5) / float(count))
+		rest = Transform3D(Basis(along, across, along.cross(across).normalized()), to_links * last)
+		links.multimesh.set_instance_transform(index, rest)
+	# The spare ones wait on the last link, so the run's box (culling, its lamps) stays on the chain.
+	for index in range(count, links.multimesh.instance_count): links.multimesh.set_instance_transform(index, rest)
+	return last
 
 ## The stone flume a sluice pours into, from under its gate to the pier the drop it feeds lies in:
 ## along the floor's face to the drop, then straight out to that pier's face, where it runs in under

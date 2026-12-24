@@ -83,9 +83,7 @@ const OPTIONAL := {
 	## A Bell sound item: the fixed cue (services/sound_cues.gd CUES) the
 	## player's result screen plays once, or "".
 	"sound": "",
-	## A record: the music file the Soundscape plays, and the sleeve picture on
-	## its card (content/cosmetics/records.gd).
-	"music": "",
+	## A record: the sleeve picture on its card (content/cosmetics/records.gd).
 	"sleeve": "",
 }
 const REQUIRED := ["id", "code", "slot", "tier", "name", "art"]

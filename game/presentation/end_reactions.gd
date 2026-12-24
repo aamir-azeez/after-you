@@ -23,6 +23,8 @@ extends HBoxContainer
 ##   sound      Callable(face): plays the reaction's pop (soundscape.play_reaction)
 ##   on_pick    Callable(face): after each pick
 ##   store      the EndReactionStore to use (tests); a new one otherwise
+##   lines      true: a quick chat room (core/physical/chat_lines.gd): the React pill and an Add a line pill
+##              share the card's width in two equal halves, and the line picked goes with the turn
 ##   local      true: the pick stays on this phone (a solo run), so an owned
 ##              pack's faces may be picked whatever the server takes
 ##              (services/face_packs.gd)
@@ -37,6 +39,7 @@ extends HBoxContainer
 ## the bubble and ends with it, and the faces card is on its own canvas layer
 ## under the pill, closed when the pill leaves the tree. Under Reduce motion a
 ## bubble just appears and stays still.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Store = preload("res://services/end_reaction_store.gd")
@@ -44,6 +47,10 @@ const FacePacks = preload("res://services/face_packs.gd")
 const Art = preload("res://presentation/empty_state_art.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const ChatLines = preload("res://core/physical/chat_lines.gd")
+const QuickChat = preload("res://services/quick_chat.gd")
+const QuickChatPicker = preload("res://presentation/quick_chat_picker.gd")
+const ChatIcon = preload("res://assets/ui/chat.svg")
 const SCRIPT_PATH := "res://presentation/end_reactions.gd"
 ## Every tap target is at least this tall and wide.
 const TARGET := 56.0
@@ -82,6 +89,9 @@ var own_slot: Control
 var own_bubble: Control
 var friend_bubble: Control
 var faces_card: CanvasLayer
+var line_pill: PanelContainer
+var line_opener: Button
+var lines_layer: CanvasLayer
 var _quick_icon: Control
 var _last_sound := -SOUND_GUARD_MS
 ## Friend faces already popped with a sound, so a rebuilt card stays quiet.
@@ -93,7 +103,7 @@ static func attach(container: Node, value: Dictionary) -> Control:
 	if not is_instance_valid(container): return null
 	var friend: Dictionary = value.get("friend", {}) if value.get("friend") is Dictionary else {}
 	if not bool(value.get("pick", false)) and not Store.is_face(value.get("locked")) and not Store.is_face(friend.get("face")): return null
-	var row: Control = load(SCRIPT_PATH).new()
+	var row: Control = LazyScripts.fetch(SCRIPT_PATH).new()
 	# A status line just above (the friend's presence) joins the row, so the two
 	# share one line: status on one side, the React pill on the other.
 	var status := _status_above(container)
@@ -199,6 +209,7 @@ func setup(value: Dictionary) -> void:
 	elif can_pick() and not run.is_empty(): chosen = Store.picked(run)
 	var friend := _friend_part()
 	var own := _own_part()
+	var lines := wants_lines()
 	var spacer: Control = value.get("status") as Label if value.get("status") is Label else Control.new()
 	if spacer is Label:
 		# The status takes the spacer's place: it fills the row's free width,
@@ -212,8 +223,28 @@ func setup(value: Dictionary) -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# The pill sits on the player's hand side; the friend's face on the other.
 	var parts: Array = [own, spacer, friend] if left_handed() else [friend, spacer, own]
+	# Two half pills take the whole width: the status and the friend's face wait above them.
+	if lines and own != null:
+		var stack := VBoxContainer.new()
+		stack.name = "LinesStack"
+		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stack.add_theme_constant_override("separation", 8)
+		if friend != null or spacer is Label:
+			var above := HBoxContainer.new()
+			above.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			above.add_theme_constant_override("separation", 12)
+			for part: Variant in ([spacer, friend] if left_handed() else [friend, spacer]):
+				if part is Control and (part is Label or part == friend): above.add_child(part)
+			stack.add_child(above)
+		stack.add_child(own)
+		parts = [stack]
 	for part: Variant in parts:
 		if part is Control: add_child(part)
+
+## Whether this row offers the Add a line pill beside React: a quick chat room and a pick to make.
+func wants_lines() -> bool:
+	return bool(context.get("lines", false)) and can_pick()
 
 func can_pick() -> bool:
 	return bool(context.get("pick", false)) and not Store.is_face(context.get("locked"))
@@ -311,6 +342,16 @@ func _own_part() -> Control:
 		own_bubble.accessibility_name = PlayerCopy.END_REACTIONS_YOU_NAMED % face_name(chosen)
 		own_bubble.show_face.call_deferred(chosen, false)
 	own_slot.add_child(own_bubble)
+	if wants_lines():
+		part.add_theme_constant_override("separation", 12)
+		part.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var halves := [_pill(), _line_pill()]
+		for half: Control in halves:
+			half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			half.size_flags_stretch_ratio = 1.0
+			part.add_child(half)
+		opener.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		return part
 	var side: Control
 	if can_pick():
 		side = _pill()
@@ -410,6 +451,84 @@ func _pill() -> PanelContainer:
 	opener.pressed.connect(open_faces)
 	for child: Control in [quick, divider, opener]: row.add_child(child)
 	return pill
+
+## The Add a line pill: the React pill's twin, a chat icon and the line (or "Add a line") that opens the quick chat picker.
+## Nothing is picked until the player picks; picking the same line again takes it back.
+func _line_pill() -> PanelContainer:
+	line_pill = PanelContainer.new()
+	line_pill.name = "LinePill"
+	line_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var look := ControlTheme.rounded(PILL_FILL, int(TARGET * 0.5), PILL_BORDER)
+	look.content_margin_left = 4
+	look.content_margin_right = 4
+	line_pill.add_theme_stylebox_override("panel", look)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	line_pill.add_child(row)
+	var badge := Control.new()
+	badge.custom_minimum_size = Vector2(TARGET + 8.0, TARGET)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := TextureRect.new()
+	icon.texture = ChatIcon
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	icon.offset_left = -14.0
+	icon.offset_right = 14.0
+	icon.offset_top = -14.0
+	icon.offset_bottom = 14.0
+	icon.modulate = ControlTheme.CREAM
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(icon)
+	var divider := ColorRect.new()
+	divider.name = "PillDivider"
+	divider.color = Color(ControlTheme.CREAM, 0.35)
+	divider.custom_minimum_size = Vector2(2, 30)
+	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line_opener = _flat_button("OpenLines")
+	line_opener.accessibility_name = PlayerCopy.QUICK_CHAT_ADD_LINE
+	line_opener.custom_minimum_size = Vector2(124, TARGET)
+	line_opener.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line_opener.add_theme_font_size_override("font_size", 20)
+	line_opener.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	line_opener.clip_text = true
+	var style := StyleBoxEmpty.new()
+	style.content_margin_left = 14
+	style.content_margin_right = 34
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]: line_opener.add_theme_stylebox_override(state, style)
+	var chevron := Chevron.new()
+	chevron.anchor_left = 1.0
+	chevron.anchor_right = 1.0
+	chevron.anchor_top = 0.5
+	chevron.anchor_bottom = 0.5
+	chevron.offset_left = -30.0
+	chevron.offset_right = -16.0
+	chevron.offset_top = -5.0
+	chevron.offset_bottom = 5.0
+	line_opener.add_child(chevron)
+	line_opener.pressed.connect(open_lines)
+	for child: Control in [badge, divider, line_opener]: row.add_child(child)
+	_show_line()
+	return line_pill
+
+## The line picked for this run, or [] for none.
+func chosen_line() -> Array:
+	return QuickChat.picked_line(str(context.get("run", "")))
+
+func _show_line() -> void:
+	if not is_instance_valid(line_opener): return
+	var line := chosen_line()
+	line_opener.text = ChatLines.text_of(line) if not line.is_empty() else PlayerCopy.QUICK_CHAT_ADD_LINE
+	line_opener.accessibility_name = PlayerCopy.QUICK_CHAT_ADD_LINE if line.is_empty() else line_opener.text
+
+## Opens the quick chat picker over the screen; a pick is kept for this run and goes with the turn.
+func open_lines() -> void:
+	if not wants_lines() or not is_instance_valid(line_pill) or not line_pill.is_inside_tree() or is_instance_valid(lines_layer): return
+	var modal: Control = QuickChatPicker.open_over(line_pill, func(args: Array) -> void:
+		QuickChat.pick_line(str(context.get("run", "")), args)
+		_show_line(), line_opener)
+	lines_layer = modal.get_parent().get_parent()
 
 func _flat_button(node_name: String) -> Button:
 	var button := Button.new()
@@ -698,14 +817,14 @@ class FacesCard extends CanvasLayer:
 		close_button.add_child(Cross.new())
 		close_button.pressed.connect(close)
 		header.add_child(close_button)
-		slot_faces = load(SCRIPT_PATH).offered_slots(row.context)
-		var packs: Array = load(SCRIPT_PATH).offered_packs(row.context) if slot_faces.is_empty() else []
+		slot_faces = LazyScripts.fetch(SCRIPT_PATH).offered_slots(row.context)
+		var packs: Array = LazyScripts.fetch(SCRIPT_PATH).offered_packs(row.context) if slot_faces.is_empty() else []
 		if not packs.is_empty(): stack.add_child(_tab_strip(packs))
 		grid = GridContainer.new()
 		grid.name = "ReactionGrid"
 		# The slots draw 3 x 2 (Wardrobe board, the React card), four open places
 		# 2 x 2, five 3 and 2; the free faces 4 x 2.
-		grid.columns = 4 if slot_faces.is_empty() else load(SCRIPT_PATH).slot_columns(slot_faces.size())
+		grid.columns = 4 if slot_faces.is_empty() else LazyScripts.fetch(SCRIPT_PATH).slot_columns(slot_faces.size())
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		stack.add_child(grid)

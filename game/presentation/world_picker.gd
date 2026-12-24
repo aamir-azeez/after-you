@@ -14,6 +14,7 @@ extends Control
 ## tick; Hard has its chip and marks. Reduce motion: no fades or wobble.
 const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
+const ChapterIndex = preload("res://content/chapters/index.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
 const UnreadMarks = preload("res://services/unread_marks.gd")
 const UnreadSources = preload("res://services/unread_sources.gd")
@@ -46,7 +47,7 @@ const PAGE := Color("0b2224")
 const RULE := Color("1f4744")
 const MINT := Color("a6d9c4")
 const GOLD := Color("f1c48a")
-const PAPER := Color("eceddb")
+const PAPER := UiTokens.CREAM
 const PAPER_INK := Color("2c3b36")
 const PAPER_MUTED := Color("5d6e66")
 const NIGHT := Color("121c3c")
@@ -852,6 +853,7 @@ func _fill_detail(index: int, detail: VBoxContainer) -> void:
 	var art := frame.get_child(0) as TextureRect
 	art.name = "LevelPicture"
 	ThumbnailShelf.fill(art, Thumbnails.path(str(item.key)))
+	ChapterArt.focus_picture(frame, float(ChapterIndex.data(str(item.key)).get("thumbnail_focus", 0.5)))
 	# A locked chapter's picture is dimmed and mostly grey, never brighter than owned art.
 	if locked:
 		art.self_modulate = ChapterArt.LOCKED_PICTURE_TINT

@@ -4,6 +4,7 @@ extends StyleBox
 ## greyed by the race limit or a check). grey() gives a button this look for
 ## its disabled state, with the theme's greyed ink. Drawn only when the button
 ## redraws, from a few lines; nothing per frame.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 ## Segments per rounded corner.
 const CORNER_STEPS := 5
@@ -16,7 +17,7 @@ var width := 1.5
 
 ## Gives `button` the dashed greyed look while it is disabled.
 static func grey(button: Button, corner: float = 14.0) -> void:
-	var box: StyleBox = load("res://presentation/kit/dashed_box.gd").new()
+	var box: StyleBox = LazyScripts.fetch("res://presentation/kit/dashed_box.gd").new()
 	box.radius = corner
 	box.content_margin_left = 14.0
 	box.content_margin_right = 14.0

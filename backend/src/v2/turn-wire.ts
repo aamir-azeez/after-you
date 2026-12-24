@@ -6,7 +6,7 @@ import { maskedReply, preparedReply } from "../duels/public-mask";
 import { CHAPTERS } from "./chapters";
 import { MAX_V2_BODY_BYTES, exact } from "./protocol";
 import { triesField } from "./turn-tries";
-import { endReactionField } from "./end-reactions";
+import { endLineField, endReactionField } from "./end-reactions";
 import { runReactionField } from "./run-reactions";
 
 /**
@@ -105,6 +105,6 @@ function asciiJson(value: unknown): string {
 export function exactTurnFields(value: Record<string, unknown>): void {
   // An open turns pass (open-turns.ts) is a later turn sent unfinished and without a checkpoint; the room refuses one in a published chapter.
   const recording = object(value.recording), pass = recording.role === "b" && recording.completed === false && value.checkpoint === undefined;
-  exact(value, ["base_revision", "idempotency_key", "branch", "recording", ...(recording.role === "b" && !pass ? ["checkpoint"] : []), ...triesField(value), ...endReactionField(value), ...runReactionField(value),
+  exact(value, ["base_revision", "idempotency_key", "branch", "recording", ...(recording.role === "b" && !pass ? ["checkpoint"] : []), ...triesField(value), ...endReactionField(value), ...endLineField(value), ...runReactionField(value),
     ...(value.replaces === undefined ? [] : ["replaces"])]);
 }

@@ -67,7 +67,7 @@ static func _openings() -> Dictionary:
 
 ## The chapter a board ranks: the offered chapter version with that board, or "".
 static func chapter_of(board: String) -> String:
-	for key: String in Registry.offered_keys():
+	for key: String in Registry.keys():
 		if board_key(key) == board: return key
 	return ""
 

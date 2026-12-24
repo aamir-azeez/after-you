@@ -15,6 +15,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## pip at once; the spirit follows). Every stop has the same size, so one raft
 ## fits them all. It drifts OVER past a stop as it arrives and settles back
 ## (Motion.arrival), then rests exactly on the stop.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const STYLES := ["logs"]
 const Models = preload("res://presentation/kit/models.gd")
 const MooringPost = preload("res://presentation/kit/mooring_post.gd")
@@ -22,7 +23,7 @@ const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const MODEL := "res://assets/models/raft.glb"
 const LOG := Color("8a6a4c")
-const LASHING := Color("c9b48a")
+const LASHING := Parts.ROPE_TAN
 const ROPE := Color("b08a52")
 ## The line rope's thickness (m): 6 cm, so it reads across ten metres of water and fog.
 const ROPE_THICK := 0.06
@@ -60,7 +61,7 @@ var _time := 0.0
 ## within WHEEL_NEAR of one winds onto that wheel's drum, which takes the place of the mooring post.
 ## `shores`: for each stop, the way (x, z) from it to the floors it lies beside.
 static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = []) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/raft.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/raft.gd").new()
 	piece._make(raft_style if raft_style in STYLES else "logs", stops, size, parent, wheels, shores)
 	return piece
 
@@ -82,7 +83,7 @@ func set_level(level: float) -> void:
 ## Keeps the hull's ring on the surface under the raft (it travels, and a stop may stand at another height).
 func _foam() -> void:
 	if is_nan(_level): return
-	if _waterline == null: _waterline = WaterlineFoam.afloat(root, _hull, 0.15)
+	if _waterline == null: _waterline = WaterlineFoam.afloat(root, _hull, 0.15, Vector2.ZERO, _level - root.position.y)
 	_waterline.lift_to(0, _level - root.position.y + WaterlineFoam.FOAM_LIFT)
 
 func moving() -> bool:

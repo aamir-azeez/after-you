@@ -32,13 +32,21 @@ func _may_complete() -> bool:
 ## gates hold on the end state, not one the closing pip merely stood on (a
 ## comfort entry): either pip may play the closing turn, so what it happened
 ## to walk last must not open the next stage. Earlier rules keep them all.
-## The shared ball (21) also keeps the crossing its ball rests on, shut or
-## not, so the next stage never starts with its ball on a crossing that is down.
+## The shared ball (21) carries none into the next stage but a crossing its ball
+## must still come over there (stage_catalog.gd carried_crossings).
 func _kept_open(route_id: String) -> bool:
-	if not _open_turns() or _holds_ball(route_id): return true
+	if not _open_turns(): return super._kept_open(route_id)
+	if _shared_ball() and str(stage.id) != str(level.stages[-1].id):
+		var floors: Array = Catalog.carried_crossings(level, str(stage.id)).get(route_id, [])
+		return level.props.any(func(prop: Dictionary) -> bool: return str(_mechanisms.props[prop.id].surface_id) in floors)
 	for gate: Dictionary in stage.get("gates", []):
 		if str(gate.route_id) == route_id and _gate_open(gate): return true
 	return false
+
+## A level whose crossings let go (_lets_go) does it as every journey level on open
+## turns does: a warning, a grace, then shut. High and Low@2 plays as published.
+func _closes_slowly() -> bool:
+	return _lets_go()
 
 func reset(definition: Dictionary, stage_id: String, checkpoint: Dictionary, prior_a: Dictionary = {}, current_role: String = "a", rules_version: int = 0, chain: Array = []) -> bool:
 	if rules_version == 0:

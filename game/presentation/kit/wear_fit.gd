@@ -32,6 +32,7 @@ extends RefCounted
 ## Measurements are cached per leaf for the session (no GPU
 ## resources, but released with the other wear caches through
 ## kit/session_release.gd so a long session starts clean).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const Meshes = preload("res://presentation/spirit_meshes.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
@@ -86,7 +87,7 @@ static func release_cached() -> void:
 	_reaches.clear()
 
 static func _keep() -> void:
-	SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch(SCRIPT_PATH), "release_cached"))
 
 # --- Leaf size -------------------------------------------------------------
 
@@ -106,7 +107,7 @@ static func leaf_class(key: String, leaf: MeshInstance3D) -> String:
 static func class_for(id: String) -> String:
 	var found: Variant = _leaf_classes.get(id)
 	if found != null: return found
-	var pip: Node3D = load(SPIRIT_PATH).new()
+	var pip: Node3D = LazyScripts.fetch(SPIRIT_PATH).new()
 	if not id.is_empty(): pip.wear({"leaf": id})
 	# A leaf the pip may not wear (not released) is not kept under its id.
 	var worn: bool = id.is_empty() or pip.outfit().get("leaf") == id
@@ -173,7 +174,7 @@ static func reach(id: String) -> float:
 ## How far (metres, about) item `id`'s parts on the head stand out from the
 ## head's curved surface, at most.
 static func _off_head(id: String) -> float:
-	var pip: Node3D = load(SPIRIT_PATH).new()
+	var pip: Node3D = LazyScripts.fetch(SPIRIT_PATH).new()
 	pip.wear(Outfit.of(id, true))
 	var wearing: RefCounted = pip.get("_wearing")
 	var level := 1.0
@@ -191,7 +192,7 @@ static func _off_head(id: String) -> float:
 ## head and body), with its leaf when `with_leaf`: their half width (x), top
 ## (y) and half depth (z), in the pip's own space.
 static func _outline(id: String, with_leaf: bool) -> Vector3:
-	var pip: Node3D = load(SPIRIT_PATH).new()
+	var pip: Node3D = LazyScripts.fetch(SPIRIT_PATH).new()
 	var parts: Array[MeshInstance3D] = []
 	if id.is_empty():
 		for part: MeshInstance3D in solid_meshes(pip):
@@ -230,7 +231,7 @@ static func lift_for(hat_id: String) -> float:
 	var found: Variant = _seats.get(hat_id)
 	if found != null: return found
 	# Measured on a pip wearing the hat alone: dressing it seats the hat (seat_hat) before it asks here.
-	var pip: Node3D = load(SPIRIT_PATH).new()
+	var pip: Node3D = LazyScripts.fetch(SPIRIT_PATH).new()
 	pip.wear({"hat": hat_id})
 	pip.free()
 	return float(_seats.get(hat_id, 0.0))
@@ -294,7 +295,7 @@ static func leaf_roll() -> Vector2:
 		var value := sin(p * TAU * 1.5) * (1.0 - p)
 		jolt = Vector2(minf(jolt.x, value), maxf(jolt.y, value))
 	# Loaded, not preloaded: spirit_visual.gd dresses through pip_outfit.gd, which reads this file.
-	var spirit: Dictionary = (load(SPIRIT_PATH) as Script).get_script_constant_map()
+	var spirit: Dictionary = (LazyScripts.fetch(SPIRIT_PATH) as Script).get_script_constant_map()
 	var walk := float(spirit.LEAF_STEP_ROLL) + float(spirit.SETTLE_SWING) * float(spirit.LEAF_SETTLE)
 	_roll = Vector2(-SpiritIdle.LEAF_SWAY + SpiritIdle.WAKE_LEAF * jolt.x - walk, maxf(SpiritIdle.LEAF_SWAY, SpiritIdle.DOZE_LEAF_DROOP) + SpiritIdle.WAKE_LEAF * jolt.y + walk)
 	return _roll

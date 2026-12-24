@@ -45,6 +45,7 @@ extends RefCounted
 ## hat instead of floating.
 ## Everything is presentation only: no collision shape, simulation value,
 ## recording or hash ever reads it.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const Outfit = preload("res://services/outfit.gd")
 const SpiritFace = preload("res://presentation/spirit_face.gd")
@@ -109,16 +110,16 @@ var _tick := -1
 
 ## Dresses `target` in `worn`, a clean outfit (services/outfit.gd).
 static func dress(target: Node3D, worn: Dictionary) -> RefCounted:
-	var made: RefCounted = load("res://presentation/pip_outfit.gd").new(target, worn)
+	var made: RefCounted = LazyScripts.fetch("res://presentation/pip_outfit.gd").new(target, worn)
 	for id: String in Outfit.items(worn):
 		var path := Catalog.art(id)
 		if path.is_empty() or not ResourceLoader.exists(path) or not Catalog.shows_in(id, target.place): continue
 		made._slot = Catalog.slot(id)
-		made.apply_art(load(path))
+		made.apply_art(LazyScripts.fetch(path))
 	# The ability back item (not a cosmetic slot): shown in every place.
 	if worn.has(Outfit.BACK):
 		made._slot = Outfit.BACK
-		made.apply_art(load(BACK_ART))
+		made.apply_art(LazyScripts.fetch(BACK_ART))
 	made._slot = ""
 	var hat := str(worn.get("hat", ""))
 	if not hat.is_empty():
@@ -142,6 +143,11 @@ func apply_art(art: Script) -> void:
 ## The colour of the pip's body.
 func body_color() -> Color:
 	return spirit.face_art.body
+
+## True for the partner's mint pip: a skin shows its `friend` colour map on it
+## (kit/skin_pattern.gd), in every place this pip is drawn.
+func is_friend() -> bool:
+	return body_color().is_equal_approx(Look.MINT)
 
 # --- For art scripts -----------------------------------------------------
 

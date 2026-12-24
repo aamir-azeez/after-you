@@ -53,6 +53,17 @@ static var compressed_supported := false
 ## or joined that way says `packed_recordings` beside its replies.
 const PACKED_HEADER := "X-AfterYou-Packed-Recordings: 1"
 static var packed_supported := false
+## Quick chat (backend src/v2/chat-rooms.ts, core/physical/chat_lines.gd): this build reads and sends lines, so it says so to the
+## capabilities and, once they say chat_version 1, to every room request and the room list. A room both members made or joined
+## that way says `chat_room` beside its replies, and its list entries and room reads carry the friend's line.
+const CHAT_HEADER := "X-AfterYou-Chat: 1"
+static var chat_supported := false
+## Typed chat (backend src/typed-chat-routes.ts, services/typed_chat.gd): this build reads it, so it says so to the
+## capabilities and, once they say typed_chat_version 1, sends the last message id it holds with each room read and
+## turn, and hands the `typed_chat` beside the reply to TypedChat.
+const TypedChat = preload("res://services/typed_chat.gd")
+const TypedChatKeep = preload("res://services/typed_chat_keep.gd")
+static var typed_chat_supported := false
 var base_url := ""
 var player_id := ""
 var device_token := ""
@@ -86,27 +97,29 @@ func _request_json(method: int, path: String, body: Dictionary, extra: PackedStr
 	var headers := capability_headers(method,path)
 	headers.append_array(extra)
 	_append_credentials(headers)
+	# Who asked, for what is kept under their name from the reply.
+	var asker := player_id
 	var payload := "" if method==HTTPClient.METHOD_GET else JSON.stringify(body)
 	if compressed_supported and compressed_turn_path(method,path):
-		return await _queue.run(func() -> Dictionary: return await _compressed_turn(path,headers,payload),
+		return await _queue.run(func() -> Dictionary: return await _compressed_turn(path,headers,payload,asker),
 			_refused.bind(method,path),_same_identity(still),"")
-	return await _lane(method,path,false).run(func() -> Dictionary: return _result(await _send(method,path,headers,payload),method,path),
+	return await _lane(method,path,false).run(func() -> Dictionary: return _result(await _send(method,path,headers,payload),method,path,asker),
 		_refused.bind(method,path),_same_identity(still),_read_key(method,path,headers))
 
 ## A turn sent as the blob of its JSON. The idempotency key's request hash
 ## covers the JSON, so a resend as JSON is the same request.
-func _compressed_turn(path: String, headers: PackedStringArray, payload: String) -> Dictionary:
+func _compressed_turn(path: String, headers: PackedStringArray, payload: String, asker: String = "") -> Dictionary:
 	var bytes := payload.to_utf8_buffer()
 	var blob_headers := headers.duplicate()
 	blob_headers[0] = "Content-Type: application/octet-stream"
 	blob_headers.append("X-AfterYou-Body-Length: %d" % bytes.size())
 	blob_headers.append("X-AfterYou-Body-Digest: " + BlobCodec.digest(bytes))
-	var result := _result(await _send_raw(HTTPClient.METHOD_POST,path,blob_headers,BlobCodec.encode(bytes)),HTTPClient.METHOD_POST,path)
+	var result := _result(await _send_raw(HTTPClient.METHOD_POST,path,blob_headers,BlobCodec.encode(bytes)),HTTPClient.METHOD_POST,path,asker)
 	if int(result.get("status",0)) != 415 or result.get("code") != "json_required": return result
 	compressed_supported = false
 	var plain := headers.duplicate()
 	plain.erase(COMPRESSED_HEADER)
-	return _result(await _send(HTTPClient.METHOD_POST,path,plain,payload),HTTPClient.METHOD_POST,path)
+	return _result(await _send(HTTPClient.METHOD_POST,path,plain,payload),HTTPClient.METHOD_POST,path,asker)
 
 ## One request whose body and reply are bytes (room attempts), never parsed as JSON
 ## when they succeed. Same headers, queue and error shape as the JSON path.
@@ -164,7 +177,7 @@ func _raw_result(method: int, path: String, response: Array) -> Dictionary:
 		if response[0]==HTTPRequest.RESULT_SUCCESS and status>=200 and status<300 and method == HTTPClient.METHOD_GET: result["ok"] = true
 	return result
 
-func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String = "") -> Dictionary:
+func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String = "", asker: String = "") -> Dictionary:
 	if connectivity != null: connectivity.note_response(response)
 	if response.is_empty():
 		return {"ok":false,"status":0,"error":for_route(PlayerCopy.ROOMS_API_7795AD99E31E,method,path)}
@@ -218,6 +231,16 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 	if payload.has("packed_recordings"):
 		result["packed_recordings"] = Typed.equal(payload["packed_recordings"], true)
 		payload.erase("packed_recordings")
+	# So does a chat room's word that both members read quick chat.
+	if payload.has("chat_room"):
+		result["chat_room"] = Typed.equal(payload["chat_room"], true)
+		payload.erase("chat_room")
+	# So does typed chat, kept per room (services/typed_chat.gd).
+	if payload.has("typed_chat"):
+		if result.ok and typed_chat_path(method, path): TypedChat.absorb(path.get_slice("/", 3), payload["typed_chat"], asker)
+		payload.erase("typed_chat")
+	# Which turn each revision made, so a replay can place the kept lines.
+	if typed_chat_supported and result.ok and typed_chat_path(method, path): TypedChatKeep.note_reply(asker, path.get_slice("/", 3), payload)
 	# So does a poll's redo state (X-AfterYou-Poll-Redo); redo_client.gd checks it.
 	if payload.has("redo") and payload.has("revision"):
 		result["redo"] = payload["redo"]
@@ -376,12 +399,20 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	# This phone keeps room attempts durably, so a finished attempt may leave the server.
 	if history_supported and path.begins_with("/v2/"): headers.append("X-AfterYou-History: 1")
 	if path == "/v2/capabilities" or (packed_supported and path.begins_with("/v2/rooms")): headers.append(PACKED_HEADER)
+	if path == "/v2/capabilities" or (chat_supported and (path.begins_with("/v2/rooms") or path == "/v1/room-inbox")): headers.append(CHAT_HEADER)
+	if path == "/v2/capabilities": headers.append(TypedChat.HEADER + ": 0")
+	elif typed_chat_supported and typed_chat_path(method, path): headers.append(TypedChat.HEADER + ": " + str(TypedChat.cursor(path.get_slice("/", 3))))
 	# This build reads compressed rooms; the server says whether it serves them.
 	if path == "/v2/capabilities" or (compressed_supported and compressed_path(method, path)): headers.append(COMPRESSED_HEADER)
 	# This build's version and channel, so the server can ask an old build to update.
 	var client := ClientIdentity.header_line()
 	if not client.is_empty(): headers.append(client)
 	return headers
+
+## The requests that carry typed chat beside the room: a room's read, its turns and its replay list.
+static func typed_chat_path(method: int, path: String) -> bool:
+	if not path.begins_with("/v2/rooms/") or not TypedChat.valid_id(path.get_slice("/", 3)): return false
+	return (method == HTTPClient.METHOD_GET and (path.count("/") == 3 or (path.count("/") == 4 and path.ends_with("/collection")))) or (method == HTTPClient.METHOD_POST and path.count("/") == 4 and path.ends_with("/turns"))
 
 ## The requests that ask for end reactions: the capability, a room's read, its
 ## turns and the room list.

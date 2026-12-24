@@ -1,4 +1,5 @@
 extends RefCounted
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## App adapter: one API owner, durable lobby requests, and one active room.
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
@@ -22,6 +23,7 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const RoomStages = preload("res://services/room_stages.gd")
 const Typed = preload("res://services/typed_values.gd")
+const TypedChat = preload("res://services/typed_chat.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const DisplayNames = preload("res://services/display_names.gd")
@@ -49,9 +51,11 @@ const JOIN_SIMULATION_VERSIONS := [2, 4, 5, 6, 7, 8, 9, 10]
 ## either pip, core/journey/simulation.gd); 18 and 19 = open controls with
 ## carry-over open turns (core/physical/open_turns.gd); 20 = 19 with the new
 ## pieces (core/physical/pieces_rules.gd); 21 = 18 with the shared ball
-## (core/physical/runtime.gd _shared_ball). With the short list that is 15 of
-## the 16 entries a room-level-2 server accepts (backend MAX_JOIN_VERSIONS).
-const ROOM_LEVEL_JOIN_VERSIONS := [11, 12, 13, 18, 19, 20, 21]
+## (core/physical/runtime.gd _shared_ball); 22 = no rules, only that this app has
+## the versions whose crossings let go (backend open-turns.ts LET_GO_JOIN), so an
+## app without them is told to update. With the short list that is all of the 16
+## entries a room-level-2 server accepts (backend MAX_JOIN_VERSIONS).
+const ROOM_LEVEL_JOIN_VERSIONS := [11, 12, 13, 18, 19, 20, 21, 22]
 
 class RedoStorage:
 	extends RefCounted
@@ -205,6 +209,12 @@ func pending_redo_room() -> String:
 func photo_request_busy() -> bool:
 	# Optional editing waits for this session's own request; the API queues the rest.
 	return busy() or not is_instance_valid(_api)
+
+## The typed chat calls on this session's connection (services/typed_chat.gd), made once.
+var _typed_chat: RefCounted
+func typed_chat() -> RefCounted:
+	if _typed_chat == null and is_instance_valid(_api): _typed_chat = TypedChat.new(_api)
+	return _typed_chat
 
 func _server_key() -> String:
 	return str(_api.base_url).sha256_text() if is_instance_valid(_api) and not str(_api.base_url).is_empty() else ""
@@ -455,6 +465,10 @@ func room_summaries() -> Array[Dictionary]:
 		result.append(summary)
 	return result
 
+## Whether this player is in an online room this phone knows of, or is making one; true when that cannot be told.
+func may_have_room() -> bool:
+	return not _ready() or not _index.get("room_ids", []).is_empty() or not _index.get("pending", {}).is_empty()
+
 func last_room() -> String:
 	return str(_index.get("last_room", "")) if _ready() else ""
 
@@ -519,6 +533,8 @@ func _load_capabilities(still: Callable) -> bool:
 	if photos_setting_supported() and not _photos_pushed: _push_photos_setting.call_deferred()
 	RoomsApi.compressed_supported = Typed.equal(capabilities.get("compressed_rooms_version"), 1.0)
 	RoomsApi.packed_supported = Typed.equal(capabilities.get("packed_recordings_version"), 1.0)
+	RoomsApi.chat_supported = Typed.equal(capabilities.get("chat_version"), 1.0)
+	RoomsApi.typed_chat_supported = Typed.equal(capabilities.get("typed_chat_version"), 1.0)
 	_supported_chapters.assign(checked.chapters)
 	var scope := nickname_scope()
 	if not scope.is_empty(): DisplayNames.shared().set_enabled(str(scope.server), str(scope.owner), display_names_supported())
@@ -1103,6 +1119,7 @@ func _probe_standalone_owned(room_id: String, lease: Dictionary) -> bool:
 	if not candidate.accept_room_snapshot(response.data):
 		last_error = candidate.last_error
 		return false
+	candidate.note_first_read(response)
 	if not _ready() or not Typed.same(lease,_ordinary_lease()) or archived_room_kind(room_id) == "story": return false
 	var next := _index.duplicate(true)
 	next.schema_version = 2
@@ -1477,7 +1494,7 @@ func _valid_index(value: Dictionary) -> bool:
 		if duel_room and (hard_room or not DuelsClient.valid_room_ask(body.duel)): return false
 		return body.size() == (5 if optional_pin else 4) + int(hard_room) + int(duel_room) and body.get("idempotency_key") is String and body.idempotency_key.length() == 36 and not Registry.resolve(body).is_empty() and (not optional_pin or (Typed.whole_number(body.simulation_version) and int(body.simulation_version) in Registry.supported_rules(Registry.resolve(body)) and int(body.simulation_version) != int(Registry.definition(Registry.resolve(body)).simulation_version)))
 	var optional_versions: bool = body.has("supported_simulation_versions")
-	return body.size() == (2 if optional_versions else 1) and body.get("invite_code") is String and body.invite_code.length() == 20 and (not optional_versions or Typed.same(body.supported_simulation_versions, [2, 4, 5]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8, 9]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8, 9, 11]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8, 9, 10, 11]) or Typed.same(body.supported_simulation_versions, JOIN_SIMULATION_VERSIONS) or Typed.same(body.supported_simulation_versions, JOIN_SIMULATION_VERSIONS + ROOM_LEVEL_JOIN_VERSIONS))
+	return body.size() == (2 if optional_versions else 1) and body.get("invite_code") is String and body.invite_code.length() == 20 and (not optional_versions or Typed.same(body.supported_simulation_versions, [2, 4, 5]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8, 9]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8, 9, 11]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8, 9, 10, 11]) or Typed.same(body.supported_simulation_versions, JOIN_SIMULATION_VERSIONS) or Typed.same(body.supported_simulation_versions, JOIN_SIMULATION_VERSIONS + [11, 12, 13, 18, 19, 20, 21]) or Typed.same(body.supported_simulation_versions, JOIN_SIMULATION_VERSIONS + ROOM_LEVEL_JOIN_VERSIONS))
 
 func _failure(response: Dictionary, fallback: String = "") -> bool:
 	if fallback.is_empty() and response.get("code") == "host_unlock_required":
@@ -1648,7 +1665,7 @@ func race_ghost_supported() -> bool:
 
 ## The race ghost's data for this session's player (services/race_ghost.gd), or null while the server has it off.
 func race_ghost() -> RefCounted:
-	return load("res://services/race_ghost.gd").shared(_api, _owner) if race_ghost_supported() and is_instance_valid(_api) and not _owner.is_empty() else null
+	return LazyScripts.fetch("res://services/race_ghost.gd").shared(_api, _owner) if race_ghost_supported() and is_instance_valid(_api) and not _owner.is_empty() else null
 
 ## The server has public duels open (backend PUBLIC_DUELS, duels public routes): the lobby's
 ## Public duels row, Start a duel's Anyone and Settings' switch show only then.

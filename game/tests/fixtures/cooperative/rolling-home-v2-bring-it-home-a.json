@@ -1,11 +1,11 @@
 {
 	"catch_assistance": true,
-	"checkpoint_hash": "0d2d7eef901161e2315cdbcc227ae8e7ee51cf62166d43c632bb8381778e2439",
+	"checkpoint_hash": "70df6078c2b07130fbb64e62e88ebbaea25af7c66d251784ae34cad4fa104950",
 	"completed": false,
 	"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
 	"duration_ticks": 818,
-	"final_state_hash": "3f4bde36d9f88b5d7948137268c9da7cdc4d66b80f06e45f026e14620f797b7a",
-	"handoff_hash": "7975defef0905654efc02d4634c1ca3c549b495f1cb3de5754338b3aaeb41224",
+	"final_state_hash": "0a1722156bf724c2c33d576ba738bf457979a8cc693f0995bc96425905ba4830",
+	"handoff_hash": "fa6fd516acda1ee4502bf34c564f364351fef10aa19d9ee77b37063857ac62a3",
 	"handoff_tick": 0,
 	"level_id": "rolling-home",
 	"level_version": 2,
@@ -13,15 +13,15 @@
 		"objective_complete": false,
 		"source_ready": true
 	},
-	"packed": "AQQCGQAgAJwCAOfADAAArzJAPFcIbLIMf1lc9ETEQxz6pmHhJ8gfmf/9Q1vdRXmHcPPW16Uh0Wcpf1WTmkBfp7NAeTfmZ1VzPNP7gCLke/JM47vAevlt4KdlO5RuEbSSpq85Ikg2HcmpRdJ4DFN3UZN1XUr2cKHsxhpvF46nESB2TtGqwgUBnAgiXOwJH018OIt7OM+Tu6XA96aSqhq6aop1ZXIZ2DF6wX8p7CSeV6hDCMvjB1kkRKL2dmkN2veCt0HG45zVXqYG7av3AbJAnHsMvpK9UHwXaBJNRLNz3o+ltEUem1PKBrD2h6jFV6OvEeEbGIaWspkbOH+Q5/oVoHH9OmpfFvZF8Evjnuvzn1vDLt1fuTOhwxdGsLkqfD+bcrDMBlUU93V2wAN0xqxcb9MOo+XnZ/MpqB2EXKSTb1dg6T1FVlRMZvs/63BlXS4J6CYK0muut1iJjEWH0gai",
+	"packed": "AQQCGQAgAJwCAOfADAAAiWglTuys33DyHpucQABn2pZbfCaHHfo83vj0ce+AENVfvkEmVtFIFDlHvEebn0Pg6dJ+InJdHjlIwLZ2ao53sD8rLeLXm278rv09LYE4kvnq4Z3qYhJuLckZh+IiftlqwqZifi1GcP4uE38whsfmkWgQ+ve3HNuU0SlQ9q43PXpPxSTMS2axcw2LEksHAYcSrvo0NcqcRGTHytWouWeVtTbl5jPWwuGumlSwU3+Z1mI3ixKTezyp8P509n7uVM2cn1z3mOV83RbjAvjJ/OiyGrL7q4tqPQKk9iP5t6+N2bGhRUQUAJvOQ/Btg31sgOS5dExKVD39EcwWHinUbHRWaNKJTwFUB//o15aYZteJJsCGdvzrvxaXUokGzd9rUAR0aTKC3+r0E/l8ETSHmTdQsaHgxRJEykzr4wfSRPSqIrC/QGtRzMtd5njPMqzE0ypo",
 	"player_slot": "p1",
-	"recording_hash": "a69d3ad90fd6547cda6293c32e056b14b0901fd64f2c367dc5023737cbd9f9fc",
+	"recording_hash": "40a532fa1f200190737be4da5a0f2c3fb0006b5ffaf7e2f165b893c522f9f512",
 	"role": "a",
 	"schema_version": 6,
 	"simulation_version": 21,
 	"source_recording_hash": "",
 	"stage_id": "bring-it-home",
 	"stage_version": 1,
-	"start_hash": "7975defef0905654efc02d4634c1ca3c549b495f1cb3de5754338b3aaeb41224",
+	"start_hash": "fa6fd516acda1ee4502bf34c564f364351fef10aa19d9ee77b37063857ac62a3",
 	"tick_rate": 30
 }

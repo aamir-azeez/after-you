@@ -32,6 +32,16 @@ extends RefCounted
 const Catalog = preload("res://services/ability_catalog.gd")
 
 const RECORD_KEY := "ability"
+## Throw by build: a record from 0.9.0 names Throw by the catalog's own code (3) and its
+## throws fly that build's flight (simulation.gd _published_flight); from 0.9.1 on a record
+## names it THROW_ARC_CODE (the catalog reads both as Throw) and its throws fly throw_arc.
+## expand_frames marks a 0.9.0 record's worn ({FLIGHT: PUBLISHED_FLIGHT}) and each of its
+## throws (a third arg, PUBLISHED_FLIGHT), so its turn replays, hands off mid-turn and proves
+## exactly as it was played, and played again it records the same header (header()).
+## A live pip never sends either mark: it always throws the current flight.
+const THROW_ARC_CODE := 5
+const FLIGHT := "flight"
+const PUBLISHED_FLIGHT := 1
 const WORN := "worn"
 const USE := "ability"
 const STATE_KEYS := ["id", "level", "cool", "ready", "armed", "safe"]
@@ -58,14 +68,15 @@ const SIN_MILLI := [0, 17, 35, 52, 70, 87, 105, 122, 139, 156, 174, 191, 208, 22
 
 ## Whether `value` is a worn input: {"id": a catalog id, "level": 1 to 3}.
 static func valid_worn(value: Variant) -> bool:
-	if not value is Dictionary or value.size() != 2 or not value.get("id") is String: return false
+	if not value is Dictionary or not value.get("id") is String: return false
+	if value.size() != 2 and not (value.size() == 3 and str(value.id) == Catalog.THROW and value.get(FLIGHT) is int and int(value.get(FLIGHT)) == PUBLISHED_FLIGHT): return false
 	return Catalog.has(str(value.id)) and _whole(value.get("level"), 1, Catalog.MAX_LEVEL)
 
 ## Whether `value` is a use input: [] or [power, dir].
 static func valid_use(value: Variant) -> bool:
 	if not value is Array: return false
 	if value.is_empty(): return true
-	return value.size() == 2 and _whole(value[0], 0, 100) and _whole(value[1], 0, 359)
+	return (value.size() == 2 or value.size() == 3 and _whole(value[2], PUBLISHED_FLIGHT, PUBLISHED_FLIGHT)) and _whole(value[0], 0, 100) and _whole(value[1], 0, 359)
 
 ## A use input as whole numbers.
 static func use_args(value: Array) -> Array:
@@ -139,7 +150,7 @@ static func wind_at(frames: Array, next_tick: int) -> Dictionary:
 		if index < 0: continue
 		if index >= frames.size(): break
 		var use: Variant = frames[index].get(USE)
-		if not (use is Array and use.size() == 2): continue
+		if not (use is Array and use.size() >= 2): continue
 		var power := int(use[0])
 		var dir := int(use[1])
 		if ahead < WIND_AIM_TICKS: return {"phase": "aim", "power": power, "dir": dir, "fill": 1.0}
@@ -189,8 +200,10 @@ static func cos_milli(degrees: int) -> int:
 ## by ",", every number plain decimal ("" for none). "40,900:80:135".
 static func header(worn: Dictionary, uses: Array) -> Dictionary:
 	var parts: PackedStringArray = []
-	for use: Array in uses: parts.append(":".join(use.map(func(each: Variant) -> String: return str(int(each)))))
-	return {"code": Catalog.code(str(worn.id)), "level": int(worn.level), "uses": ",".join(parts)}
+	for use: Array in uses: parts.append(":".join(use.slice(0, 3).map(func(each: Variant) -> String: return str(int(each)))))
+	var code := Catalog.code(str(worn.id))
+	if str(worn.id) == Catalog.THROW and not worn.has(FLIGHT): code = THROW_ARC_CODE
+	return {"code": code, "level": int(worn.level), "uses": ",".join(parts)}
 
 ## The uses of a header's "uses" string as [tick, args...], or [] when it is
 ## not in its one exact form (header()).
@@ -210,12 +223,15 @@ static func parse_uses(text: Variant) -> Array:
 static func expand_frames(record: Dictionary, frames: Array) -> Array:
 	var value: Variant = record.get(RECORD_KEY)
 	if not value is Dictionary or frames.is_empty(): return frames
-	var id := Catalog.of_code(int(value.get("code", 0)))
+	var code := int(value.get("code", 0))
+	var id := Catalog.of_code(code)
 	if id.is_empty(): return frames
+	var published := id == Catalog.THROW and code != THROW_ARC_CODE
 	frames[0][WORN] = {"id": id, "level": int(value.get("level", 1))}
+	if published: frames[0][WORN][FLIGHT] = PUBLISHED_FLIGHT
 	for use: Array in parse_uses(value.get("uses", "")):
 		var at := int(use[0])
-		if at >= 0 and at < frames.size(): frames[at][USE] = use.slice(1)
+		if at >= 0 and at < frames.size(): frames[at][USE] = use.slice(1) + ([PUBLISHED_FLIGHT] if published and use.size() == 3 else [])
 	return frames
 
 ## Why `value` (a record's RECORD_KEY) is malformed for a turn `duration` ticks long, or "".

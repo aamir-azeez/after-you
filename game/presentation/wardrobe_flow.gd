@@ -100,6 +100,7 @@ extends Node
 ## being dropped, so the first tap always registers.
 ## Back goes through Main's back history (menu_opened, when Main has it:
 ## presentation/menu_back.gd), told which screen the Wardrobe opened over.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
@@ -109,6 +110,8 @@ const Soundscape = preload("res://services/soundscape.gd")
 const Outfit = preload("res://services/outfit.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Records = preload("res://services/records.gd")
+const FileDownloads = preload("res://services/file_downloads.gd")
+const DownloadToast = preload("res://presentation/download_toast.gd")
 const WearFit = preload("res://presentation/kit/wear_fit.gd")
 const FeaturedShelf = preload("res://services/featured_shelf.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
@@ -215,7 +218,7 @@ func show_wardrobe(from: String = "settings") -> void:
 	host.mode = MODE_WARDROBE
 	host._clear_overlay()
 	var reduced: bool = bool(host.saves.data.settings.get("reduced_motion", false)) if host.get("saves") != null else false
-	_page = load(PAGE_PATH).new(reduced, _soundscape())
+	_page = LazyScripts.fetch(PAGE_PATH).new(reduced, _soundscape())
 	_page.back_pressed.connect(func() -> void: back_requested.emit())
 	_page.tab_chosen.connect(set_tab)
 	_page.kind_chosen.connect(set_kind)
@@ -239,6 +242,8 @@ func show_wardrobe(from: String = "settings") -> void:
 	_page.pollen_pressed.connect(func() -> void: pollen_requested.emit())
 	_page.fruits_pressed.connect(func() -> void: fruits_requested.emit())
 	host.overlay.add_child(_page)
+	# Behind its shade Main draws a still of the world, not the world (_service_world_cover).
+	if "overlay_shade" in host: host.overlay_shade = _page.shade
 	_gate = BusyTapGate.new(_page)
 	if host.has_method("_mark_screen_back"): host._mark_screen_back(_page.back_button)
 	if host.has_method("menu_opened"): host.menu_opened(MENU_SCREEN, from, _page.back_button)
@@ -416,7 +421,45 @@ func _soundscape() -> Node:
 func _play_preview(id: String) -> void:
 	var sound := _soundscape()
 	if sound == null or sound.preview_path == Catalog.music(id): return
-	sound.play_preview(Catalog.music(id))
+	if not sound.play_preview(Catalog.music(id)): _say_record_missing(id)
+	elif download_toast != null and download_toast.following() != id: download_toast.close()
+
+## The pop-up for the picked record while its music is on its way (presentation/download_toast.gd).
+var download_toast: DownloadToast
+## The record that starts to play when it lands: the tapped one, until the player puts its pop-up away.
+var _awaited := ""
+
+func _download_pop_up() -> DownloadToast:
+	if download_toast == null:
+		download_toast = DownloadToast.new()
+		download_toast.dismissed.connect(func(_id: String) -> void: _awaited = "")
+		add_child(download_toast)
+	var ui: Variant = host.get("ui")
+	download_toast.theme = (ui as Control).theme if ui is Control else null
+	var saves: Variant = host.get("saves")
+	download_toast.reduced_motion = saves != null and bool(saves.data.settings.get("reduced_motion", false))
+	return download_toast
+
+## A record whose music is not on the phone: it is asked for, and the tap says why nothing plays.
+func _say_record_missing(id: String) -> void:
+	var downloads: Node = FileDownloads.current
+	if downloads == null: return
+	_awaited = id
+	match downloads.ask(id):
+		FileDownloads.State.OFFLINE:
+			_download_pop_up().close()
+			_toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
+		FileDownloads.State.LOADING: _download_pop_up().follow(PlayerCopy.RECORD_DOWNLOADING, id, PlayerCopy.RECORD_DOWNLOAD_BACKGROUND, downloads)
+
+## A download failed: said while its record is still picked on the open page.
+func record_failed(id: String) -> void:
+	if is_open() and _selected == id: _toast(PlayerCopy.RECORD_DOWNLOAD_FAILED)
+
+## A download landed: the record still picked on the open page starts to play.
+func record_arrived(id: String) -> void:
+	if not is_open() or _selected != id or _awaited != id: return
+	_play_preview(id)
+	_redraw()
 
 ## The record's play square: stops record `id` while it plays, else plays it over the current music.
 func toggle_record(id: String) -> void:
@@ -439,6 +482,9 @@ func _page_leaving() -> void:
 var _leaving := false
 
 func _stop_preview() -> void:
+	# Another pick, another chip or the page going: its download carries on by itself.
+	_awaited = ""
+	if download_toast != null: download_toast.close()
 	var sound := _soundscape()
 	if sound != null: sound.stop_preview()
 
@@ -693,7 +739,7 @@ func model() -> Dictionary:
 	# The Orchard's sets: buy offers under All items, the sets the player completed under Owned (the one filter every card goes through).
 	var sets: Array = _orchard_sets(view, owned, offered, look).filter(func(entry: Dictionary) -> bool: return bool(entry.owned) == (chips_tab == "owned")) if fruits_on else []
 	var kinds: Array = []
-	var page_script: Script = load(PAGE_PATH)
+	var page_script: Script = LazyScripts.fetch(PAGE_PATH)
 	for chip: String in Catalog.chips():
 		if items.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == chip and page_script.in_tab(entry, chips_tab)): kinds.append(chip)
 	# The reaction slots and faces, while the server keeps slots.
@@ -867,7 +913,7 @@ func wear_ability(id: String) -> void:
 ## for it (services/wardrobe.gd set_cost; no cost, no card); one with every
 ## piece owned is a completed set, owned and priceless. The model lists the
 ## first under All items and the second under Owned: {id,
-## set, name, pieces (names, in name order), outfit (every piece worn), price,
+## set, name, outfit (every piece worn), price,
 ## full, currency, owned, sold, worn, locked, tier, slot}.
 ## The preview's outfit: a leaf being looked at shows, so a hat that would
 ## hide it comes off the preview (kit/wear_fit.gd shown_with).
@@ -882,10 +928,10 @@ func _orchard_sets(view: Dictionary, owned: Array, offered: Array, look: Diction
 		var complete: bool = not pieces.is_empty() and pieces.all(func(id: String) -> bool: return id in owned)
 		if (cost.is_empty() and not complete) or (not cost.is_empty() and cost.currency != FRUITS) or not pieces.all(func(id: String) -> bool: return id in offered and Catalog.has(id) and not Catalog.slot(id).is_empty()): continue
 		var outfit := {}
-		for id: String in pieces: outfit[Catalog.slot(id)] = id
-		var names: Array = pieces.map(func(id: String) -> String: return Catalog.display_name(id))
-		names.sort()
-		sets.append({"id": set_id, "set": true, "name": PlayerCopy.WARDROBE_SET % str(PlayerCopy.ORCHARD_SETS.get(set_id, set_id.capitalize())), "pieces": names, "outfit": outfit,
+		# One hat, body and leaf to wear: the first piece in each slot (the Apple hood, the Orchard skin, the Apple leaf).
+		for id: String in pieces:
+			if not outfit.has(Catalog.slot(id)): outfit[Catalog.slot(id)] = id
+		sets.append({"id": set_id, "set": true, "name": PlayerCopy.WARDROBE_SET % str(PlayerCopy.ORCHARD_SETS.get(set_id, set_id.capitalize())), "outfit": outfit,
 			"price": 0 if complete else int(cost.cost), "full": 0 if complete else int(cost.full), "currency": FRUITS, "owned": complete, "sold": not complete, "locked": false,
 			"worn": outfit.keys().all(func(slot: String) -> bool: return look.get(slot) == outfit[slot]), "tier": "set", "slot": ""})
 	return sets

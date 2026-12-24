@@ -36,11 +36,15 @@ const Wardrobe = preload("res://services/wardrobe.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 
 const SIZE := Vector2i(1600, 738)
+## The screens the offer must fit without scrolling (paywall board).
+const FIT_SIZES := [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(2400, 1080), Vector2i(1334, 750)]
+const PlanPrice = preload("res://services/plan_price.gd")
 const TESTER_ONLY := {"purchase_mode": "tester_only", "entitlement_id": "full_journey", "revenuecat_public_key": ""}
 const GOOGLE_PLAY := {"purchase_mode": "google_play", "entitlement_id": "full_journey_play", "revenuecat_public_key": "goog_synthetic_key"}
-const OFFER := {"offering_id": "default", "packages": [{"id": "monthly", "offering_id": "default", "period": "month", "price": "$0.99"}, {"id": "yearly", "offering_id": "default", "period": "year", "price": "$9.99"}]}
+const OFFER := {"offering_id": "default", "packages": [{"id": "monthly", "offering_id": "default", "period": "month", "price": "$0.99", "price_micros": 990000}, {"id": "yearly", "offering_id": "default", "period": "year", "price": "$9.99", "price_micros": 9990000}]}
 # Synthetic ids only.
 const PLAYER := "PPPPPPPPPPPPPPPPPPPPPP"
 
@@ -118,6 +122,7 @@ func _run() -> void:
 
 	await _card_states(app, wallet, grant, scope, viewport)
 	await _fruit_tiles(app, fruits, scope, viewport)
+	await _plans(app, fruits, scope, viewport)
 	await _grant_over_home(app, grant, scope, viewport)
 	await _wardrobe_paid(app, grant, scope)
 	await _fruit_grant_card(app, grant, fruits, scope, viewport)
@@ -142,6 +147,7 @@ func _ladder() -> void:
 	_check(Benefits.ladder_line({"months": 10, "next": 7000, "top": 12000}) == "Next month: 7,250 · Top step: 12,000", "Month 12 is not named once it is next or past")
 	_check(Benefits.ladder_line({"months": 29, "next": 11750, "top": 12000}) == "Next month: 12,000 · Top step: 12,000", "Next month never passes the top step")
 	_check(Benefits.ladder_line({"months": 40, "next": 12000, "top": 12000}) == "Top step: 12,000", "At the top step only the top step")
+	_plan_prices()
 	var model := Benefits.content(true, true, {}, false)
 	_check(model.panels.is_empty() and model.intro.size() == 2, "A build that names no Full Journey Pollen keeps the chapter lines and shows no panel")
 
@@ -163,7 +169,7 @@ func _card_states(app: Node, wallet: RefCounted, grant: RefCounted, scope: Dicti
 	_check(texts == ["4,500 Pollen a month, growing every month you stay", "250 more each month, up to 12,000. Paid on each monthly anniversary on both plans. It never expires.", "Next month: 4,750 · By month 12: 7,250 · Top step: 12,000"], "The monthly Pollen panel says the board's words: " + str(texts))
 	var boost: Control = app.overlay.find_child("FullJourneyBoost", true, false)
 	var boost_texts: Array = boost.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text) if boost != null else []
-	_check(boost_texts == [PlayerCopy.FULL_JOURNEY_ROOM_BOOST, PlayerCopy.FULL_JOURNEY_ROOM_BOOST_NOTE], "The room boost panel: " + str(boost_texts))
+	_check(boost_texts == [PlayerCopy.FULL_JOURNEY_ROOM_BOOST], "The room boost panel is its title only: " + str(boost_texts))
 	var takes_input := false
 	for name: String in ["FullJourneyBoost", "FullJourneyGrant"]:
 		var node: Control = app.overlay.find_child(name, true, false)
@@ -209,9 +215,10 @@ func _open_card(app: Node) -> Dictionary:
 	var intro_seen := 0
 	if details != null:
 		for child: Node in details.get_children():
-			if str(child.name).begins_with("FullJourney"):
-				names.append(str(child.name))
+			if child.name == "WhatYouGet":
 				if intro_seen < 2: after_intro = false
+				for panel: Node in child.get_child(0).get_children():
+					if str(panel.name).begins_with("FullJourney"): names.append(str(panel.name))
 			elif child is Label and (child as Label).text in [PlayerCopy.SUBSCRIPTION_PURPOSE, PlayerCopy.COOPERATIVE_HOST_ACCESS]:
 				intro_seen += 1
 	var card: Control = _card_of(details) if details != null else null
@@ -278,6 +285,71 @@ func _fruit_tiles(app: Node, fruits: RefCounted, scope: Dictionary, viewport: Su
 	fruits.set_enabled(server, owner, false)
 	seen = await _open_card(app)
 	_check(seen.panels == ["FullJourneyBoost", "FullJourneyGrant"] and app.overlay.find_child("FullJourneyFruits", true, false) == null, "Fruits off: today's Pollen panel and no Fruit tile")
+
+## The yearly price over twelve months, in the store's own writing, or nothing.
+func _plan_prices() -> void:
+	var cases := [["$9.99", 9990000, "$0.83"], ["9,99 \u20ac", 9990000, "0,83 \u20ac"], ["\u20ac 1.299,00", 1299000000, "\u20ac 108,25"], ["\u00a51,200", 1200000000, "\u00a5100"], ["\u00a512,000", 12000000000, "\u00a51,000"],
+		["Rp 129.000", 129000000000, "Rp 10.750"], ["US$ 9.99", 9990000, "US$ 0.83"], ["$10", 10000000, "$1"], ["$120.00", 120000000, "$10.00"]]
+	for item: Array in cases:
+		_check(PlanPrice.per_month({"period": "year", "price": item[0], "price_micros": item[1]}) == item[2], "%s a year is %s a month: %s" % [item[0], item[2], PlanPrice.per_month({"period": "year", "price": item[0], "price_micros": item[1]})])
+	for item: Dictionary in [{"period": "year", "price": "$9.99", "price_micros": 8990000}, {"period": "year", "price": "$9.99"}, {"period": "month", "price": "$0.99", "price_micros": 990000}, {"period": "year", "price": "2 for $9.99", "price_micros": 9990000}, {"period": "year", "price": "$9.99 + $1.00", "price_micros": 9990000}, {"period": "year", "price": "Free", "price_micros": 9990000}]:
+		_check(PlanPrice.per_month(item) == "", "No per-month line when the store's text and amount do not agree: " + str(item))
+
+## Paywall board option B at the four screens it must fit without scrolling:
+## the perks group, the two plan rows and everything under them.
+func _plans(app: Node, fruits: RefCounted, scope: Dictionary, viewport: SubViewport) -> void:
+	var server := str(scope.server)
+	var owner := str(scope.owner)
+	fruits.set_enabled(server, owner, true)
+	fruits.note_view(server, owner, {"fruits": {"schema_version": 1.0, "balance": 0.0, "earned": 0.0, "achievements": [], "ladder": {"first": 10.0, "step": 1.0, "every": 1.0, "top": 25.0, "welcome": 0.0}, "grant": {"next": 11.0, "top": 25.0, "welcome": 0.0, "welcome_paid": true}}})
+	var energy: RefCounted = DuelEnergy.new()
+	energy.set_enabled(server, owner, true)
+	energy.note_view(server, owner, {"energy": {"schema_version": 1.0, "energy": 5.0, "max": 5.0, "full_at": 0.0, "step_ms": 600000.0, "now": 0.0, "refill_fruits": 20.0, "base_max": 7.0, "full_journey_max": 10.0}})
+	DuelEnergy.use_shared(energy)
+	for store: String in ["google_play", "app_store"]:
+		if store == "app_store":
+			PlatformSupport.override_platform = PlatformSupport.IOS
+			app.config.merge({"purchase_mode": "app_store", "entitlement_id": "full_journey_play", "revenuecat_public_key": "appl_synthetic_key"}, true)
+		for screen: Vector2i in FIT_SIZES:
+			viewport.size = screen
+			await process_frame
+			var seen := await _open_card(app)
+			var scroll: ScrollContainer = app.overlay.find_child("FullJourneyDetailsScroll", true, false)
+			var must: Array[Control] = []
+			for name: String in ["WhatYouGet", "PlanHeading", "Plan_month", "Plan_year", "Subscribe_month", "Subscribe_year", "SubscriptionTerms", "StoreLinks"]:
+				must.append(app.overlay.find_child(name, true, false))
+			var backs: Array = scroll.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text == "Back to chapters") if scroll != null else []
+			must.append(backs[0] if not backs.is_empty() else null)
+			var inside := scroll != null and _card_of(scroll) != null and Rect2(Vector2.ZERO, Vector2(screen)).encloses(_card_of(scroll).get_global_rect()) and scroll.get_v_scroll_bar().max_value <= scroll.size.y + 1.0
+			for control: Control in must:
+				inside = inside and control != null and scroll.get_global_rect().grow(2.0).encloses(control.get_global_rect())
+			_check(seen.panels == ["FullJourneyEnergy", "FullJourneyBoost", "FullJourneyGifts"] and inside, "Option B (%s) fits %s with nothing to scroll: column %s in %s, card %s" % [store, screen, scroll.get_v_scroll_bar().max_value if scroll != null else -1.0, scroll.size.y if scroll != null else -1.0, seen.rect])
+	PlatformSupport.override_platform = PlatformSupport.ANDROID
+	app.config.merge(GOOGLE_PLAY, true)
+	viewport.size = SIZE
+	await process_frame
+	await _open_card(app)
+	var perks: Control = app.overlay.find_child("WhatYouGet", true, false)
+	var gifts_note := _words(perks.find_child("HeadingNote", true, false))
+	_check(_words(perks.find_child("HeadingTitle", true, false)) == ["What you get"] and gifts_note == ["Pollen and Fruits come every month"], "The group says what you get and that Pollen and Fruits come monthly: " + str(gifts_note))
+	_check(_words(app.overlay.find_child("FullJourneyEnergy", true, false)) == ["Duel energy: 10"] and _words(app.overlay.find_child("FullJourneyBoost", true, false)) == ["10% more Pollen for everyone in your room"], "Energy and the room boost are titles, no explainer")
+	var heading: Node = app.overlay.find_child("PlanHeading", true, false)
+	_check(_words(heading) == ["Choose a plan", "Both plans give everything above."], "The plan heading: " + str(_words(heading)))
+	var month: Control = app.overlay.find_child("Plan_month", true, false)
+	var year: Control = app.overlay.find_child("Plan_year", true, false)
+	_check(_words(month) == ["Monthly", "$0.99 a month"] and _words(year) == ["Yearly", "$9.99 a year", "$0.83 a month"] and month.find_child("Subscribe_month", true, false) != null and year.find_child("Subscribe_year", true, false) != null, "Monthly and Yearly rows, the yearly with its per-month figure: %s %s" % [_words(month), _words(year)])
+	_check(month.get_global_rect().position.y < year.get_global_rect().position.y and absf(month.size.x - year.size.x) < 0.5 and month.size.x > 400.0, "Two full-width rows stacked, monthly first")
+	var per: Label = year.find_child("PlanPerMonth", true, false)
+	_check(per != null and per.get_theme_color("font_color") == UiTokens.MUTED, "The per-month figure is muted, not gold")
+	# A store amount the text does not agree with hides the line; nothing else changes.
+	var odd: Dictionary = OFFER.duplicate(true)
+	odd.packages[1].price_micros = 0
+	app.store_flow.purchase_offer = odd
+	app.store_flow._show_store_offer()
+	for i in range(4): await process_frame
+	_check(app.overlay.find_child("PlanPerMonth", true, false) == null and app.overlay.find_child("Subscribe_year", true, false) != null, "Without a reliable amount the per-month line is hidden")
+	DuelEnergy.use_shared(null)
+	fruits.set_enabled(server, owner, false)
 
 ## Board 5b: the monthly card with both gifts while Fruits show, today's card otherwise.
 func _fruit_grant_card(app: Node, kept_grant: RefCounted, fruits: RefCounted, scope: Dictionary, viewport: SubViewport) -> void:
@@ -419,6 +491,7 @@ func _grant_over_home(app: Node, grant: RefCounted, scope: Dictionary, viewport:
 	_check(with_wardrobe != null and with_wardrobe.find_child("PollenGrantWardrobe", true, false) != null, "With the Wardrobe on, the card offers it")
 	if with_wardrobe != null: await _tap(viewport, with_wardrobe.find_child("PollenGrantWardrobe", true, false))
 	_check(app.wardrobe_flow.is_open(), "One tap opens the Wardrobe")
+	_check(app.overlay_shade != null and app.overlay_shade == app.wardrobe_flow._page.shade, "Main sees the Wardrobe's shade and freezes the world behind it")
 	app.wardrobe_flow.back_requested.emit()
 	await process_frame
 	_check(app.mode == "home", "Its Back comes home, where it opened: " + str(app.mode))

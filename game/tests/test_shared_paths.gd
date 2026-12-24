@@ -155,6 +155,13 @@ extends SceneTree
 ##     one tick, one path), shows the wait row with the controls' show_playback and takes the
 ##     Skip button's skip_wait_requested. Each such screen is in PLAYBACK_SURFACES.
 ##     test_preview_skip.gd, which must stay in CI, plays a turn every way and compares them.
+## (ai) loads: services/lazy_scripts.gd alone loads a resource by path once the game runs
+##     (fetch, and request for background loads), one load at a time, so two threads never load at once
+##     (overlapping loads deadlock in Godot 4.7.2). No other game script calls load(),
+##     ResourceLoader.load, the threaded loading calls (load_threaded_request, _get,
+##     _get_status) or change_scene_to_file, so a worker loads through it too; preload()
+##     stays free. test_lazy_scripts.gd, which must stay in CI, drives
+##     overlapping loads through it.
 ##
 ## Every allow-list entry says why. An entry that no longer matches anything
 ## fails, so the lists shrink as code moves. KNOWN_FAILURES holds the checks
@@ -230,6 +237,8 @@ const ONLINE_CLIENTS := ["duels_client", "queue_client", "public_duels_client", 
 const OFFLINE_EXEMPT := {
 	"res://presentation/board_feedback_flow.gd": "no button: Home's background board watch",
 	"res://presentation/bundle_purchase.gd": "refuses offline itself before a purchase starts; the store page holds its buttons",
+	"res://presentation/play_chat_flow.gd": "no server button: it reads the typed chat switch; typed_chat_game.gd sends",
+	"res://presentation/room_page_flow.gd": "reads the typed chat switch; its rows run the screen's handlers, held there (relay_preview.gd)",
 	"res://presentation/settings_rows.gd": "declares rows online: true; settings_flow.gd holds each one",
 }
 
@@ -246,6 +255,8 @@ const ROOM_NAME_SURFACES := ["res://relay_preview.gd", "res://presentation/room_
 ## The room surfaces that read or show a partner's presence: each asks room_partner_names.gd presence_shown first, so a
 ## public duel's room neither shows it nor spends a read on it.
 const ROOM_PRESENCE_SURFACES := ["res://main.gd", "res://relay_preview.gd"]
+## The scripts that draw the room screen's presence badge.
+const PRESENCE_BADGE_SCREENS := ["res://relay_preview.gd", "res://presentation/room_page_flow.gd"]
 
 ## (f) Constants holding a count that is never Pollen, though they read like an amount.
 const POLLEN_COUNTS := {"POLLEN_BANK_REFILL": "turns the bank gains each Monday"}
@@ -284,6 +295,7 @@ const WRITES := {
 	"res://services/leaderboard_client.gd": [2, "unkeyed: a report names its entry; a room's run post names its room and the board takes a run once (known)"],
 	"res://services/photo_transfer_client.gd": [3, "keyed: sessions and restore acks"],
 	"res://services/platform_games/platform_link_client.gd": [5, "keyed: link and restore; unlink sets a state"],
+	"res://services/typed_chat.gd": [4, "keyed: a message carries its client id and a report its idempotency_key; the age answer keeps the first answer and ready sets a state"],
 	"res://services/pollen_client.gd": [2, "unkeyed: each claim names its room and recording, which pay once"],
 	"res://services/redo_client.gd": [3, "keyed: fork and redo; Cancel request withdraws its own request by source, which repeats safely"],
 	"res://services/relay_online_session.gd": [2, "keyed: room create and duel rooms; the Photos switch PUT sets a state"],
@@ -496,6 +508,7 @@ const PIECE_BASES := ["res://presentation/island_world.gd", "res://presentation/
 const SPACE_BACKDROP := "res://presentation/kit/space_backdrop.gd"
 ## Scripts that build an Environment themselves, with why.
 const OWN_ENVIRONMENTS := {
+	"res://presentation/kit/crossed_item.gd": "a carried item shown alone on a clear background, as a sign's picture",
 	"res://presentation/kit/pip_stage.gd": "a pip shown alone on a clear background, no world behind it",
 }
 
@@ -588,6 +601,7 @@ func _initialize() -> void:
 	_recovery()
 	_leaderboard_icon()
 	_close_x()
+	_page_colors()
 	_report_popup()
 	_block_popup()
 	_card_frame()
@@ -619,6 +633,7 @@ func _initialize() -> void:
 	_coop_keepsakes()
 	_playback_controls()
 	_suites()
+	_loads()
 	for id: String in KNOWN_FAILURES:
 		_check(_known_seen.has(id), "KNOWN_FAILURES names '%s', which no check reached: delete it" % id)
 	print("SHARED PATHS: %d checks, %d failures, %d known (KNOWN_FAILURES)" % [checks, failures, known])
@@ -694,6 +709,13 @@ func _close_x() -> void:
 	for path: String in _sources:
 		if path != "res://presentation/kit/close_x.gd" and str(_sources[path]).contains("name = \"ModalClose\""):
 			_check(false, "%s draws its own ModalClose: use CloseX.make or CloseX.pin" % path)
+
+## The page colour and the ink on cream are named once (UiTokens PAGE and INK).
+func _page_colors() -> void:
+	for path: String in _sources:
+		if path == "res://presentation/ui_tokens.gd" or path.begins_with("res://tests/") or path.begins_with("res://addons/"): continue
+		var source := str(_sources[path]).to_lower()
+		_check(not source.contains("123936") and not source.contains("193d39"), "%s types a shared colour: use UiTokens.PAGE or UiTokens.INK" % path)
 
 ## Every card wears the one shared frame (UiTokens CARD_*): the card builders read the tokens and keep no
 ## radius, fill, border, dim or title size of their own. Cancel is the quiet teal; coral Cancel or coral
@@ -914,10 +936,11 @@ func _names() -> void:
 	for path: String in ROOM_PRESENCE_SURFACES:
 		_check(str(_sources.get(path, "")).contains("RoomPartnerNames.presence_shown("), "%s reads or shows a room partner's presence without services/room_partner_names.gd presence_shown: a public duel's room would read a stranger's" % path)
 	# Every presence badge the room screen builds is behind its gate, on the same line or the one before.
-	var lines: PackedStringArray = str(_sources.get("res://relay_preview.gd", "")).split("\n")
-	for index in lines.size():
-		if lines[index].contains("_presence_badge()") and not lines[index].strip_edges().begins_with("func "):
-			_check(lines[index].contains("_presence_available()") or (index > 0 and lines[index - 1].contains("_presence_available()")), "relay_preview.gd builds a presence badge without _presence_available(): a public duel's room would show a stranger's status (line %d)" % (index + 1))
+	for path: String in PRESENCE_BADGE_SCREENS:
+		var lines: PackedStringArray = str(_sources.get(path, "")).split("\n")
+		for index in lines.size():
+			if lines[index].contains("_presence_badge()") and not lines[index].strip_edges().begins_with("func "):
+				_check(lines[index].contains("_presence_available()") or (index > 0 and lines[index - 1].contains("_presence_available()")), "%s builds a presence badge without _presence_available(): a public duel's room would show a stranger's status (line %d)" % [path, index + 1])
 
 # (f) Pollen amounts ---------------------------------------------------------
 
@@ -1375,7 +1398,6 @@ func _players() -> void:
 ## imports with the texture importer and mipmaps (CompressedTexture2D), never as a
 ## DPITexture; claude-20261010/tools/ui-icon-import.py reads this list and skips them.
 const WORLD_ICONS := {
-	"res://assets/ui/hands.svg": "the both-hands sign at a crossing's foot (presentation/kit/hands_signs.gd, kit/label_bubble.gd build_icon)",
 }
 
 func _ui_icons() -> void:
@@ -1468,14 +1490,11 @@ func _contact_shadows() -> void:
 
 ## The one script that owns the music voices, the Music bus and the track folder.
 const MUSIC_OWNER := "res://services/soundscape.gd"
-## The records' table names each record's file as data; only the Soundscape plays them
-## (play_preview, record_source), and a test pins every file to services/soundscape.gd RECORDS_DIR.
-const MUSIC_DATA := "res://content/cosmetics/records.gd"
 
 func _music() -> void:
 	var touches := RegEx.create_from_string("assets/audio/music|MUSIC_BUS|\\.bus\\s*=\\s*\"Music\"|AudioServer\\.add_bus")
 	for path: String in _sources:
-		if path == MUSIC_OWNER or path == MUSIC_DATA or path == MIX_OWNER: continue
+		if path == MUSIC_OWNER or path == MIX_OWNER: continue
 		_rule("music:" + path, touches.search(_sources[path]) == null, "%s plays music or builds the Music bus itself: only services/soundscape.gd has the music voices (its track comes from a chapter's \"music\" or MUSIC_DIR)" % path)
 	var owner: String = _sources.get(MUSIC_OWNER, "")
 	_check(owner.contains("MUSIC_BUS") and owner.contains("_sync_music"), "The soundscape owns the music voices")
@@ -1675,6 +1694,27 @@ func _unread_dots() -> void:
 		_check(_sources.get(path, "").contains("preload(\"" + kit + "\")"), "%s shows unread news without the kit dot" % path)
 	_check(users >= 6, "The unread dot has its screens")
 
+# (ai) Loads ----------------------------------------------------------------------
+
+const LOADER := "res://services/lazy_scripts.gd"
+func _loads() -> void:
+	# A bare load( call: not a method (.load), not preload, reload or another *load.
+	var calls := "(?<![\\w.])load\\(|ResourceLoader\\.load(?:_threaded_\\w+)?\\(|change_scene_to_file\\("
+	_check(_found(calls, "x = load(p)\nResourceLoader.load_threaded_request(p)\ntree.change_scene_to_file(p)\n") == 3, "A load, a threaded request and a scene change by path are found")
+	_check(_found(calls, "const A = preload(\"res://a.gd\")\nnode.reload()\nLazyScripts.fetch(p)\njournal.load_data()\n") == 0, "preload, other *load calls and the loader's own calls are not")
+	for path: String in _sources:
+		if path == LOADER: continue
+		var source := _strings_out(str(_sources[path]))
+		for match: RegExMatch in RegEx.create_from_string(calls).search_all(source):
+			_check(false, "%s loads by path itself (line %d): load through services/lazy_scripts.gd fetch(), or request() for a background load" % [path, source.substr(0, match.get_start()).count("\n") + 1])
+	var loader: String = _sources.get(LOADER, "")
+	_check(loader.contains("static var _inflight := \"\"") and _found("ResourceLoader\\.load\\(", loader) == 2 and loader.contains("if _inflight.is_empty() or _starter == id:"), "The loader runs one load at a time; only a load inside a load runs on its own thread")
+
+## `source` with the text of every string literal emptied, so a path or a
+## message that names load( never counts as a call.
+static func _strings_out(source: String) -> String:
+	return RegEx.create_from_string("\"(?:[^\"\\\\\\n]|\\\\.)*\"").sub(source, "\"\"", true)
+
 # (ah) Check and cross buttons ----------------------------------------------------
 
 ## A simple yes/no prompt wears the kit's check and cross (presentation/kit/check_cross.gd): nothing else draws
@@ -1737,6 +1777,7 @@ func _coop_keepsakes() -> void:
 func _hands() -> void:
 	var carried: String = _sources.get("res://core/physical/carried_items.gd", "")
 	_check(_found("(?m)^static func hands_routes\\(", carried) == 1 and _found("\\bget\\(\\s*\"hands\"", carried) == 1, "carried_items.gd hands_routes reads a crossing's \"hands\" flag alone")
+	_check(_found("icons\\.texture\\(", _sources.get("res://presentation/kit/hands_signs.gd", "")) >= 2, "Every sign's picture comes from the crossed item builder (icons.texture)")
 	_check(_found("CarriedItems\\.hands_routes\\(", _sources.get("res://presentation/kit/hands_signs.gd", "")) == 1 and _found("CarriedItems\\.hands_routes\\(", _sources.get("res://core/journey/simulation.gd", "")) == 1, "The hands sign and the drop both read CarriedItems.hands_routes")
 	for path: String in _sources:
 		if path.begins_with("res://tests/") or path == "res://core/physical/carried_items.gd": continue
@@ -1744,6 +1785,8 @@ func _hands() -> void:
 		_check(_found("\\bget\\(\\s*\"hands\"|\\.has\\(\\s*\"hands\"", source) == 0, "%s reads a crossing's \"hands\" flag itself: ask CarriedItems.hands_routes" % path)
 		_check(path == "res://core/journey/simulation.gd" or _found("\\b_drop_on_hands\\(", source) == 0, "%s drops a carried item on a crossing itself: simulation.gd _drop_on_hands is the one drop" % path)
 		_check(path == "res://presentation/journey_world.gd" or _found("\\bHandsSigns\\.new\\(", source) == 0, "%s places the two hands sign itself: journey_world builds one for every crossing that takes both hands" % path)
+		_check(path == "res://presentation/kit/hands_signs.gd" or path == "res://presentation/kit/crossed_item.gd" or _found("crossed_item\\.gd|\\bCrossedItem\\b", source) == 0, "%s draws the crossed-out item itself: kit/hands_signs.gd asks kit/crossed_item.gd, the one picture of a carried item that can't go there" % path)
+		_check(_found("hands\\.svg", source) == 0, "%s names the old two hands icon: the sign shows the crossed-out item now" % path)
 	for entry: Array in [["res://core/journey/the_falls_catalog.gd", "the-falls"], ["res://core/journey/fog_marsh_catalog.gd", "fog-marsh"]]:
 		var level: Dictionary = load(entry[0]).definition()
 		var hands: Dictionary = CarriedItemsScript.hands_routes(level)

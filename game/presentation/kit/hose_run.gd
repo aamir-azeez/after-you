@@ -21,6 +21,7 @@ extends RefCounted
 ## prop: the pipe is solid, and its steam and glow draw at the look's "glow_order" (the spec's,
 ## island_world.gd), under the cover as a lamp's light on the ground does.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const SHADER := preload("res://presentation/kit/hose_run.gdshader")
@@ -184,7 +185,7 @@ static func look() -> ShaderMaterial:
 	if _look != null: return _look
 	_look = ShaderMaterial.new()
 	_look.shader = SHADER
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/hose_run.gd"), "release"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/hose_run.gd"), "release"))
 	return _look
 
 ## The steam's look and the glow's (added light: halos, pulse and drips), one shared copy for
@@ -203,7 +204,7 @@ static func _shared(looks: Dictionary, shader: Shader, order: Variant) -> Shader
 		look.shader = shader
 		look.render_priority = priority
 		if shader == FX_SHADER: look.set_shader_parameter("glow_color", FLUID)
-		SessionRelease.on_exit(Callable(load("res://presentation/kit/hose_run.gd"), "release"))
+		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/hose_run.gd"), "release"))
 		looks[priority] = look
 	return looks[priority]
 

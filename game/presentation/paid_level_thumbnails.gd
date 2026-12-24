@@ -1,7 +1,9 @@
 extends RefCounted
 ## Static actual-world pictures. No admission, preview, purchase or network path.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Catalog = preload("res://services/paid_level_catalog.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("a6c7bc")
 
 static func row(key: String) -> PanelContainer:
@@ -33,7 +35,7 @@ static func row(key: String) -> PanelContainer:
 	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not item.is_empty() and ResourceLoader.exists(item.texture):
-		picture.texture = load(item.texture)
+		picture.texture = LazyScripts.fetch(item.texture)
 	line.add_child(picture)
 	var body := VBoxContainer.new()
 	body.name = "LevelDetails"

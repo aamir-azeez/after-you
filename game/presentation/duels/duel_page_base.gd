@@ -48,11 +48,7 @@ func _ready() -> void:
 	root.theme.set_color("font_color", "Label", UiTokens.CREAM)
 	ThemeRules.install_buttons(root.theme)
 	add_child(root)
-	var background := ColorRect.new()
-	background.color = Kit.BACKGROUND
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_child(background)
-	SafeArea.bleed(background)
+	SafeArea.backdrop(root)
 	var behind := backdrop()
 	if behind != null: root.add_child(behind)
 	_margin = MarginContainer.new()

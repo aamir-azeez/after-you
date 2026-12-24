@@ -34,6 +34,11 @@ import { checkBytes, checkTicks, isPacked } from "./recording-codec";
  * alternate across stages; the first stage starts with the host's pip.
  */
 export const DEFAULT_TURN_CAP = 10;
+/** The join list entry of the apps that hold the levels whose crossings let go (the client's relay_online_session.gd ROOM_LEVEL_JOIN_VERSIONS);
+ * no level plays under it as rules. An app before them would join the room, never open it, and wait on that join: it is told to update instead. */
+export const LET_GO_JOIN = 22;
+/** The join marker a definition asks for. */
+export function letGoJoin(definition: object): { join_marker?: number } { return Object.hasOwn(definition, "let_go_ticks") ? { join_marker: LET_GO_JOIN } : {}; }
 /**
  * The longest turn these rules take: ten minutes, where older rules stop at 9,000 ticks. Every turn is packed, and
  * the widest one this long is about 82,000 characters, under MAX_PACKED_CHARS (131,072) with room to spare

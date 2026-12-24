@@ -1,4 +1,5 @@
 extends CanvasLayer
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## Explicit community rules and unblocking. Back stays available. Reporting is the shared pop-up (report_popup.gd).
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -49,7 +50,7 @@ func _ready() -> void:
 	_heading_font.base_font = preload("res://assets/fonts/fredoka.ttf")
 	_heading_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):600.0}
 	_root.theme.default_font_size = 20
-	_root.theme.set_color("font_color", "Label", Color("eceddb"))
+	_root.theme.set_color("font_color", "Label", UiTokens.CREAM)
 	ThemeRules.install_buttons(_root.theme)
 	add_child(_root)
 	if terms_only:
@@ -64,12 +65,7 @@ func _ready() -> void:
 		_render()
 		if not _owner_context.is_empty(): await _load()
 		return
-	var background := ColorRect.new()
-	background.color = Color("123936")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(background)
-	# Under a camera cutout too, like every full-screen dim (SafeArea.bleed).
-	SafeArea.bleed(background)
+	SafeArea.backdrop(_root)
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_margin)
