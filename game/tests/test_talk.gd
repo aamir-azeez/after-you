@@ -230,11 +230,10 @@ func _looks() -> void:
 	_check(inside.encloses(moved) and not taken.any(func(each: Rect2) -> bool: return each.intersects(moved)), "It steps off the clock and a friend's chat (%s)" % moved)
 	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside), spot, "With no room anywhere it stays on its speaker")
 
-## Until the words are final no level of the game talks, and none of them is in the game's files.
+## A level's words go in the game's files only once they are final: so far Pip School's.
 func _shipped() -> void:
-	_check(not LevelTalk.ON, "Talks are off")
-	for key: String in Registry.keys():
-		_same(Registry.talk(key), "", "%s has no words in the game yet" % key)
+	var talking: Array = Registry.keys().filter(func(key: String) -> bool: return not Registry.talk(key).is_empty())
+	_same([LevelTalk.ON, talking], [true, ["pip-school@1"]], "The levels that talk")
 
 func _same(actual: Variant, expected: Variant, label: String) -> void:
 	_check(actual == expected, "%s: %s, not %s" % [label, actual, expected])
