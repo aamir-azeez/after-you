@@ -271,6 +271,18 @@
 		}
 	],
 	"let_go_ticks": 18,
+	"obstacles": [
+		{
+			"id": "front-bed",
+			"rect_cm": [
+				1372,
+				250,
+				1678,
+				320
+			],
+			"surface_id": "home-room"
+		}
+	],
 	"premium": true,
 	"props": [],
 	"schema_version": 7,
@@ -812,11 +824,11 @@
 				],
 				[
 					1312,
-					272
+					224
 				],
 				[
 					1568,
-					272
+					224
 				],
 				[
 					1568,

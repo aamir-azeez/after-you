@@ -85,6 +85,8 @@ var talk_cast: Dictionary = {}:
 ## Whether the shown stage's are standing already.
 var _dressed_talkers := false
 const Talker = preload("res://presentation/kit/talker.gd")
+## The dressing's living props (a prop's "alive" meta: kit/gull.gd).
+var _alive: Array[Node3D] = []
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -536,6 +538,7 @@ func show_keepsake_landmark(stage_id: String) -> void:
 	keepsake_landmark.name = "IslandKeepsake"
 	keepsake_landmark.position = Vector3(best.x/100.0,height,best.y/100.0)
 	terrain.add_child(keepsake_landmark)
+	ContactShadows.mark(keepsake_landmark)
 	cylinder(0.43,0.16,Color("a8a38a"),Vector3(0,0.08,0),keepsake_landmark)
 	var prop := Node3D.new()
 	prop.name = "Keepsake_" + str(descriptor.family).replace("-", "_")
@@ -554,6 +557,15 @@ func _keepsake_points(value: Variant, result: Array[Vector2]) -> void:
 			result.append(Vector2(float(value[0]),float(value[1])))
 		else:
 			for child: Variant in value: _keepsake_points(child,result)
+
+## How far a spirit whose feet are at `at` (global) stands over its floor: the
+## top of the pad under it, a goal's too (kit/pieces/pad.gd footing).
+func footing_at(at: Vector3) -> float:
+	var rise := 0.0
+	if not is_inside_tree(): return rise
+	for found: Node in get_tree().get_nodes_in_group(PadKit.FOOTING_GROUP):
+		if is_ancestor_of(found): rise = maxf(rise, found.get_meta(PadKit.FOOTING_META).footing(at))
+	return rise
 
 func point(coords: Array) -> Vector3:
 	return Vector3(float(coords[0])/100.0,0,float(coords[1])/100.0)
@@ -774,9 +786,7 @@ func _create_garden(leaf_height: float = 0.16) -> void:
 		var petal := Node3D.new()
 		petal.name = "Petal%d" % index
 		radial.add_child(petal)
-		var leaf := sphere(0.25, Color("82927c"), Vector3(0, 0, 0.18), petal)
-		leaf.name = "Leaf"
-		leaf.scale = Vector3(0.65, 0.26, 1.0)
+		SocketKit.sprout_leaf(petal, Color("82927c")).position = Vector3(0, 0, 0.18)
 		garden_petals.append(petal)
 	# A broad, low bed remains after the celebration. It never conceals the
 	# goal or becomes collision, and its perimeter follows the authored island.
@@ -1272,6 +1282,7 @@ func _process(delta: float) -> void:
 		var ridden := actor.position-previous
 		actor.position=actor.position.lerp(target,weight)
 		stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
+		actor.footing=lerpf(actor.footing,footing_at(actor.global_position),weight)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()
@@ -1304,6 +1315,7 @@ func _advance_ambient(delta: float) -> void:
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
 	_advance_neighbours(delta)
+	_advance_alive()
 
 ## Everyone by the path that notices the pips.
 func _advance_neighbours(delta: float) -> void:
@@ -2189,6 +2201,7 @@ func _load_dressing() -> void:
 	_bobbing.clear()
 	talkers.clear()
 	_dressed_talkers = false
+	_alive.clear()
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2374,6 +2387,13 @@ func _advance_fireflies() -> void:
 		multi.set_instance_transform(index, moved)
 		if glow != null and index < glow.instance_count: glow.set_instance_transform(index, moved)
 
+## Living props move only while on screen, and stand still under Reduce motion.
+func _advance_alive() -> void:
+	for bird: Node3D in _alive:
+		if not is_instance_valid(bird) or not bird.is_inside_tree(): continue
+		if reduced_motion: bird.rest()
+		elif not is_instance_valid(camera) or camera.is_position_in_frustum(bird.global_position): bird.pose_at(time)
+
 ## Where the dressing prop whose "anchor" is `anchor_name` stands (its foot,
 ## in the world's space): an ending scene's origin (services/ending_scene.gd).
 ## null when the shown stage's dressing names none.
@@ -2392,6 +2412,7 @@ func _dressed_prop(prop: Node3D) -> void:
 		prop.set_meta("rest_y", prop.position.y)
 		prop.set_meta("phase", float(prop.position.x) * 0.9)
 		_bobbing.append(prop)
+	if prop.has_meta("alive"): _alive.append(prop.get_meta("alive"))
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water
 ## world floats a boat that stands over water); false builds it as a prop.

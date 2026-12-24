@@ -182,6 +182,7 @@ graphics_policy 3
 graphics_settings 3
 graphics_suggest 3
 grass_steps 2
+gull 1
 hand_reach 3
 hands_full 1
 hard_clarity 1
@@ -232,6 +233,7 @@ keepsake_held 1
 keepsake_leave 3
 keepsake_prefetch 3
 keepsake_props 1
+keepsake_seats 1
 keyboard_lift 3
 keyboard_lift_wired 1
 label_bubble_sync 2

@@ -28,6 +28,7 @@ extends RefCounted
 ##       water (shut) they are gone.
 ## Every part stays inside the crossing's rectangle and at or under its walk,
 ## except the handrails, which stand on its long edges.
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
@@ -188,6 +189,7 @@ static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float
 	parent.add_child(ends)
 	for side: int in [-1, 1]:
 		for end: float in [low - post_out.x, high + post_out.y]: Models.still(MODEL, "bridge_post", ROPE_LOOK, ends, false).position = _on(across_x, end, 0.0, float(side) * rail_side(span))
+	ContactShadows.raised(ends)
 	return ends
 
 ## How far (m) to each side of the middle the hand, middle and foot ropes and the end posts stand, in a

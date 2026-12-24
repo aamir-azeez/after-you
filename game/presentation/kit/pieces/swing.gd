@@ -123,7 +123,10 @@ func _make(swing_style: String, swing: Dictionary, ground: float, _lane_height: 
 	root.rotation.y = out * PI / 2.0 if across == 0 else (0.0 if out > 0.0 else PI)
 	_near = (float(ends[0]) - foot) * out / 100.0
 	_far = (float(ends[1]) - foot) * out / 100.0
-	_mast_tie = _tie_on(Models.still(CRANE, "crane_mast", COLORS, root))
+	var mast := Models.still(CRANE, "crane_mast", COLORS, root)
+	_mast_tie = _tie_on(mast)
+	# The mast stands in the air over its pit; the bucket swings on and casts none.
+	ContactShadows.raised(mast)
 	hanger = Node3D.new()
 	hanger.name = "SwingHanger"
 	hanger.transform = Models.transform(CRANE, "crane_bucket")

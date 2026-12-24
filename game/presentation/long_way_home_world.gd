@@ -71,16 +71,36 @@ func _surface_built(island: Dictionary, surface: Node3D) -> void:
 	_greeting_light.omni_range = 3.0
 	surface.add_child(_greeting_light)
 
-## The completion garden grows in a front planter outside the house, not
-## indoors. The planter is not an island, so give the garden bed its walls: plants keep
-## a margin inside the box (the bed point margin is 0.48 m).
+## A level with a "front-bed" obstacle has a low soil bed let into the front of the
+## deck: the obstacle less the 22 cm a pip is drawn past its collision circle, this
+## deep from its far side. long-way-home@3 has none and keeps its planter off the deck.
+const BED_MARGIN_CM := 22
+const BED_DEPTH := 0.66
+const OFF_DECK_BED := Vector3(13.65, 0, 4.00)
+
+## The front bed's rect (m) from the level's obstacle; empty without one.
+func _front_bed() -> Rect2:
+	for obstacle: Dictionary in chapter_definition.get("obstacles", []):
+		if obstacle.id != "front-bed": continue
+		var r: Array = obstacle.rect_cm
+		return Rect2(float(r[0]+BED_MARGIN_CM)/100.0, float(r[1]+BED_MARGIN_CM)/100.0, float(r[2]-r[0]-2*BED_MARGIN_CM)/100.0, BED_DEPTH)
+	return Rect2()
+
+func _bed_centre() -> Vector3:
+	var bed := _front_bed()
+	if bed.has_area(): return Vector3(bed.get_center().x, 0, bed.get_center().y)
+	return OFF_DECK_BED+Vector3(_home_along(),0,0)
+
+## The completion garden grows in that bed, not indoors. The bed is not an island, so give
+## the garden bed its walls: plants keep a margin inside it (the bed point margin is 0.48 m).
 func _find_garden_bounds() -> void:
 	super._find_garden_bounds()
-	_garden_bed_bounds = Rect2(13.65+_home_along()-1.53,4.00-0.73,3.06,1.46)
+	var centre := _bed_centre()
+	_garden_bed_bounds = Rect2(centre.x-1.53,centre.z-0.73,3.06,1.46)
 	_garden_has_bounds = true
 
 func _completion_garden_position(_goal: Dictionary) -> Vector3:
-	return Vector3(13.65+_home_along(),0,4.00)
+	return _bed_centre()
 
 ## How far the house stands east of HOME_WEST_CM (m), for the
 ## things this world places by hand, since the floors are spread out.
@@ -90,10 +110,30 @@ func _home_along() -> float:
 	return 0.0
 
 func _completion_garden_scale_vector() -> Vector3:
-	return Vector3(0.80,0.75,0.26)
+	return Vector3(0.80,0.75,0.21 if _front_bed().has_area() else 0.26)
 
+## The front planter is the completion garden's bed.
+func _completion_bed() -> void:
+	if not _front_bed().has_area(): super._completion_bed()
+
+## The sprout stays in that bed, on its soil, instead of being pulled back onto the floor.
+func _garden_on_floor(at: Vector3, scale: Vector3, goal: Dictionary) -> Vector3:
+	if not _front_bed().has_area(): return super._garden_on_floor(at, scale, goal)
+	return at + Vector3(0,0.05,0)
+
+## The front bed is drawn wherever the level makes it solid, on every stage.
+func _build_obstacle(obstacle: Dictionary) -> void:
+	if obstacle.id != "front-bed":
+		super._build_obstacle(obstacle)
+		return
+	# The shared raised bed, only a lip high.
+	var bed := _front_bed()
+	Props.planter_box(terrain, _bed_centre(), bed.size.x, bed.size.y, 0.07)
+
+## long-way-home@3's planter off the deck.
 func _front_planter() -> void:
-	var at := Vector3(13.65+_home_along(),0,4.00)
+	if _front_bed().has_area(): return
+	var at := _bed_centre()
 	box(Vector3(2.62,0.36,1.02),Color("6b5134"),at+Vector3(0,-0.18,0),terrain)
 	for z: float in [-0.48,0.48]: box(Vector3(2.62,0.10,0.07),POST,at+Vector3(0,0.05,z),terrain)
 	for x: float in [-1.28,1.28]: box(Vector3(0.07,0.10,1.02),POST,at+Vector3(x,0.05,0),terrain)
