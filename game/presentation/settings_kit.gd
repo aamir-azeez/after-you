@@ -413,12 +413,25 @@ static func look_row(row: Dictionary, selected: String, suggested: String, stack
 		grid.add_child(button)
 		paint_look(button)
 		button.toggled.connect(func(_on: bool): paint_look(button))
+	_make_room_for_tag(grid)
 	var column := _vbox(4)
 	column.add_child(texts)
 	column.add_child(track)
 	var holder := pad(column, ROW_PAD, 4)
 	holder.name = str(row.id) + "Row"
 	return holder
+
+## Where the For this phone tag takes a line of its own, every picture gives
+## that line back, so the row stays as tall as before.
+static func _make_room_for_tag(grid: GridContainer) -> void:
+	var tag := grid.find_child("Suggested", true, false) as Control
+	if tag == null: return
+	var flow := tag.get_parent() as HFlowContainer
+	var pictures := grid.find_children("Closeup", "", true, false)
+	flow.sort_children.connect(func() -> void:
+		var taken := tag.size.y + flow.get_theme_constant("v_separation") if flow.get_line_count() > 1 else 0.0
+		for picture: Control in pictures:
+			picture.custom_minimum_size.y = float(picture.get_meta("height")) - taken)
 
 const LOOK_GAP := 12
 ## The close-up share of its full card width: the Look row fits the Graphics page without scrolling.
@@ -508,6 +521,7 @@ static func _look_card(card: Dictionary, suggested: bool, card_width: float) -> 
 		chip.offset_bottom = -7
 		zoom.chip = chip
 		zoom.custom_minimum_size.y = roundf(LOOK_ZOOM_SHARE * (card_width - 24.0) * float(card.zoom.get_height()) / float(card.zoom.get_width()))
+		zoom.set_meta("height", zoom.custom_minimum_size.y)
 		stack.add_child(zoom)
 	var inner := pad(stack, 12, 6)
 	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
