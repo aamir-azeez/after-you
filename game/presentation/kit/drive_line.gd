@@ -65,10 +65,12 @@ const NOSE_R := 0.112
 ## Where the wheel rests (its low stop) the pawl's nose sits this share of a tooth past the tooth's steep face.
 const SEATED := 0.08
 ## The pawl's pivot, this far (m) in from under the shaft (toward the pad) and below its axis; the pull rod takes
-## it PAWL_ROD out from the pivot; a held pad turns it by PAWL_PULL (radians), its nose clear of the teeth.
+## it in the eye PAWL_ROD out from the pivot and PAWL_EYE under it; a held pad turns it by PAWL_PULL (radians), its
+## nose clear of the teeth.
 const PAWL_IN := 0.15
 const PAWL_DOWN := 0.17
 const PAWL_ROD := 0.13
+const PAWL_EYE := 0.015
 const PAWL_PULL := 0.28
 ## The pad's lever pivots this far in from its frame's edge and up (the model's hinge); its tail's eye is LEVER_TAIL
 ## out from the pivot, over the plate its rod goes down through; a held pad tilts it by LEVER_TILT (radians).
@@ -282,8 +284,12 @@ func _pose_pawl() -> void:
 	var ride := maxf(0.0, lerpf(TOOTH_R0, TOOTH_R1, past) - NOSE_R) / PAWL_IN
 	var angle := maxf(ride, PAWL_PULL * _pressed)
 	_pawl.rotation = Vector3(angle, 0, 0)
-	# The rod's top is the pawl's eye, PAWL_ROD out from the pivot.
-	_pawl_rod.scale = Vector3(1, FOOT_UNDER + HI - PAWL_DOWN - PAWL_ROD * sin(angle), 1)
+	# The rod's top stays in the eye as the pawl turns: the rod leans in and drops with it.
+	var pivot := _pawl.get_parent() as Node3D
+	var eye := Basis(Vector3.RIGHT, angle) * Vector3(0, -PAWL_EYE, PAWL_ROD)
+	var rod := _pawl_rod.get_parent() as Node3D
+	rod.position = Vector3(pivot.position.x, rod.position.y, pivot.position.z) + pivot.basis.z * eye.z
+	_pawl_rod.scale = Vector3(1, FOOT_UNDER + HI - PAWL_DOWN + eye.y, 1)
 
 ## The hoist rope: from the gear's side that goes down as the wheel lifts (so it winds the rope in), straight up to a
 ## sheave the axle post carries, over it and straight onto the hoist's line at its wheel `at`, where the line leaves it.

@@ -191,9 +191,9 @@ func _check_catch(line: RefCounted, lift: RefCounted, pieces: RefCounted, shaft:
 		var tail: Vector3 = line._lever.global_transform * Vector3(DriveLine.LEVER_TAIL, 0, 0)
 		var top: Vector3 = line._lever_rod.global_transform * Vector3.UP
 		_check(top.distance_to(tail) < 0.005, "Pressed %.0f, the lever's rod meets its tail (%s, %s)" % [share, top, tail])
-		var eye: Vector3 = line._pawl.global_transform * Vector3(0, -0.015, DriveLine.PAWL_ROD)
+		var eye: Vector3 = line._pawl.global_transform * Vector3(0, -DriveLine.PAWL_EYE, DriveLine.PAWL_ROD)
 		top = line._pawl_rod.global_transform * Vector3.UP
-		_check(top.distance_to(eye) < 0.03, "Pressed %.0f, the pawl's rod meets its eye (%s, %s)" % [share, top, eye])
+		_check(top.distance_to(eye) < 0.005, "Pressed %.0f, the pawl's rod meets its eye (%s, %s)" % [share, top, eye])
 	_check(float(reach.call()) > DriveLine.TOOTH_R1 + 0.006, "A held pad draws the pawl clear of the teeth (%.3f m from the axis)" % reach.call())
 	_check(line._lever.rotation.z > rest_lever + 0.05, "A pressed pad dips the lever")
 	_check(shaft.rotation.x == rest_shaft and collar.rotation.x == rest_collar, "The pad itself turns neither the shaft nor its collar")
