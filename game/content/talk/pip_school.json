@@ -219,7 +219,7 @@
          "place": "panel",
          "text": [
           "How to be in two places at once.",
-          "And not to lick the bell. We've had trouble."
+          "I've never managed it. Some days I can barely do one."
          ]
         }
        ],
@@ -229,8 +229,11 @@
        "leads_to": [
         {
          "speaker": "elder",
-         "mood": "surprised",
+         "mood": "mad",
          "place": "panel",
+         "listeners": {
+          "orange": "startled"
+         },
          "text": [
           "TORTOISE.",
           "Are you an onion?"
@@ -238,7 +241,7 @@
         },
         {
          "speaker": "orange",
-         "mood": "surprised",
+         "mood": "mad",
          "place": "panel",
          "text": [
           "No!"
@@ -391,7 +394,7 @@
     },
     {
      "speaker": "orange",
-     "mood": "surprised",
+     "mood": "startled",
      "place": "bubble",
      "text": [
       "It MOVED."
@@ -720,38 +723,6 @@
      ]
     },
     {
-     "speaker": "blue",
-     "mood": "thinking",
-     "place": "panel",
-     "text": [
-      "Couldn't you just eat FASTER?"
-     ]
-    },
-    {
-     "speaker": "elder",
-     "mood": "normal",
-     "place": "panel",
-     "text": [
-      "I tried that. I got a whole egg in before the bell went."
-     ]
-    },
-    {
-     "speaker": "orange",
-     "mood": "joy",
-     "place": "panel",
-     "text": [
-      "So it WORKED!"
-     ]
-    },
-    {
-     "speaker": "elder",
-     "mood": "sad",
-     "place": "panel",
-     "text": [
-      "It was still in there on the Thursday."
-     ]
-    },
-    {
      "choice": "orange",
      "options": [
       {
@@ -808,6 +779,20 @@
        "leads_to": [
         {
          "speaker": "elder",
+         "mood": "normal",
+         "place": "panel",
+         "text": [
+          "I tried that. I got a whole egg in before the bell went.",
+          "It was still in there on the Thursday."
+         ]
+        }
+       ],
+       "text": "Can't you eat FASTER?"
+      },
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
          "mood": "surprised",
          "place": "panel",
          "text": [
@@ -837,6 +822,12 @@
      ]
     },
     {
+     "picture": {
+      "kind": "film",
+      "look": "pip_school_lick"
+     }
+    },
+    {
      "speaker": "elder",
      "mood": "normal",
      "place": "panel",
@@ -854,7 +845,7 @@
     },
     {
      "speaker": "blue",
-     "mood": "normal",
+     "mood": "sad",
      "place": "panel",
      "text": [
       "…"

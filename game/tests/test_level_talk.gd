@@ -13,6 +13,7 @@ const Witness = preload("res://tests/chapter_witness.gd")
 var checks := 0
 var failures := 0
 var directory := ""
+var _licks := 0
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -179,11 +180,34 @@ func _tap(screen: Node) -> void:
 	press.pressed = true
 	screen.level_talk._layer_input(press)
 
+## A film in a talk: Elder's story goes on while blue licks the school bell, and nobody's tongue shows outside that.
+func _watch_film(screen: Node) -> void:
+	var film: Node = screen.ending_flow._player
+	var blue: Node3D = screen.world.actors.p1
+	var home := blue.position
+	_licks += 1
+	var shown := 0
+	var rang := false
+	for _frame in range(900):
+		if not screen.ending_flow.playing(): break
+		film.advance(1.0 / 30.0)
+		if blue._tongue != null and blue._tongue.visible:
+			shown += 1
+			rang = rang or absf(screen.world.find_child("SchoolBell", true, false).rotation.z) > 0.02
+		_check(screen.world.actors.p0._tongue == null, "Orange keeps its tongue in")
+	await process_frame
+	_check(shown > 10 and shown < 45 and rang, "Blue licks the bell and the bell moves (%d frames)" % shown)
+	_check(not blue._tongue.visible and blue.position.is_equal_approx(home), "And stands where it stood, tongue away")
+	_check(screen.mode == LevelTalk.MODE and screen.level_talk.talking() and "licked the bell" in str(screen.level_talk.run.line().text), "Elder asks about it next (%s)" % screen.level_talk.run.line())
+
 ## Taps a full talk through, taking the first reply of every question.
 func _talk_through(screen: Node) -> int:
 	var taps := 0
 	while screen.level_talk.talking() and taps < 200:
 		taps += 1
+		if screen.ending_flow.playing():
+			await _watch_film(screen)
+			continue
 		var row: Node = screen.level_talk._layer.get_node_or_null("TalkReplies")
 		if row != null and not row.is_queued_for_deletion(): (row.get_child(0) as Button).pressed.emit()
 		else: _tap(screen)
@@ -197,7 +221,7 @@ func _played(key: String) -> void:
 	var said: Array = []
 	screen.level_talk.line_due.connect(func(line: Dictionary) -> void: said.append(line.get("id", "")))
 	_check(screen.level_talk.talking() and not screen.overlay.visible, "%s opens with its talk instead of a card" % key)
-	_check(_talk_through(screen) >= 3 and screen.mode == "play", "%s: the talk over, the first turn is on, with no card between (%s)" % [key, screen.mode])
+	_check(await _talk_through(screen) >= 3 and screen.mode == "play", "%s: the talk over, the first turn is on, with no card between (%s)" % [key, screen.mode])
 	for pair: Dictionary in evidence.pairs:
 		for recorded: Dictionary in pair.turns:
 			if screen.mode == "ready": screen._begin()
@@ -228,7 +252,9 @@ func _played(key: String) -> void:
 		if not screen.ending_flow.playing(): break
 		screen.ending_flow._player.advance(1.0 / 30.0)
 	for line: Dictionary in screen.level_talk.cues.talk("scene:dong"): _check(line.id in said, "%s: the ending says %s" % [key, line.id])
-	_talk_through(screen)
+	_licks = 0
+	await _talk_through(screen)
+	_check(_licks == 1, "%s: its film is in the closing talk, once" % key)
 	_check(screen.mode == "complete" and screen.overlay.visible, "%s: the end card follows the closing talk" % key)
 	await _close(screen)
 

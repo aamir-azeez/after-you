@@ -3,7 +3,8 @@ extends RefCounted
 ## story script as it is, and what sets each of its scenes off:
 ##   "scenes": [{"trigger", "lines": [...]}], each line {"speaker", "mood", "place" ("bubble", "panel" or "moment"), "text": [pages]},
 ##   with "text_without_name" (as many pages) when "text" uses {name}, or "variants" {personality: [pages]} for "text";
-##   {"choice", "options": [{"text", "leads_to": [lines]}]}, the replies to the line before it; {"picture"}: a note for the art;
+##   {"choice", "options": [{"text", "leads_to": [lines]}]}, the replies to the line before it; {"picture"}: a note for the art, or a
+##   film shown there in a full talk ({"kind": "film", "look": a film of content/endings});
 ##   "cues": {trigger: what sets it off}, by default the trigger itself: "on" (below), "stage": only in that stage, "turn": only on
 ##   that turn of the stage, "after": seconds (for "still"), "before": an event that makes a "still" line pointless once it has
 ##   happened, "while": "at_goal" (the live pip stands at the lit goal), a true flag of the snapshot, a pad held ("pad:<id>") or an action on
@@ -78,7 +79,9 @@ static func _said_lines(source: Array, id: String, leaves: String) -> Array:
 				var reply := {"text": words, "then": _said_lines(option.get("leads_to", []), "%s:%s" % [line_id, words], leaves)}
 				if words == leaves: reply.does = "leave"
 				return reply)
-		elif not line.has("picture"):
+		elif line.has("picture"):
+			if line.picture is Dictionary: result.append({"id": line_id, "picture": line.picture, "text": ""})
+		else:
 			var said := {"id": line_id, "speaker": line.speaker, "mood": line.mood, "place": line.place, "text": _worded(line, str(line.speaker))}
 			if line.has("text_without_name"): said.text_without_name = line.text_without_name
 			result.append(said)
