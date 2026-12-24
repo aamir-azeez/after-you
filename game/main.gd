@@ -547,8 +547,10 @@ func _ready() -> void:
 	_refresh_safe_area.call_deferred()
 	_apply_settings()
 	_show_home()
-	# Back from a solo chapter opens the chapter list it started from (services/leave_route.gd).
-	if ScreenSwitch.take_arrival() == LeaveRoute.JOURNEY: journey_flow.show_journey()
+	# Back from a solo chapter opens the list it started from (services/leave_route.gd).
+	match ScreenSwitch.take_arrival():
+		LeaveRoute.JOURNEY: journey_flow.show_journey()
+		LeaveRoute.REPLAYS: replays_flow.show_after_replay()
 	StartupTrace.mark("home_shown")
 	# Then the online session, which the capabilities read soon after: asked any earlier, its
 	# load holds the one loader while Home's own loads wait for it (startup-ab: +1 s to home_shown).
@@ -1162,7 +1164,7 @@ func _open_premium_chapter(scene: String, replay_context: Dictionary = {}, hard:
 		# has already failed. This does not grant access from the cached label.
 		store_flow.show_paywall()
 		return
-	_open_chapter_preview(scene,replay_context,hard)
+	await _open_chapter_preview(scene,replay_context,hard)
 
 ## A chapter or a room screen is about to build: Home's keepsake check stops
 ## after its current stage, so it does not compete with the build, and its
@@ -1193,6 +1195,8 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 	# A capabilities read out (a tap during Home's launch read) lands first, on the card.
 	if not is_inside_tree() or not await until_capabilities_read() or mode != view or _chapter_open_busy():
 		opening.cancel()
+		# Still on the screen of the tap: say why nothing opened.
+		if is_inside_tree() and mode == view and not application_backgrounded: _toast(PlayerCopy.MAIN_A776CD47C8D9)
 		return
 	if is_instance_valid(friend_presence): friend_presence.monitor_room("", "")
 	_presence_gate.reset()

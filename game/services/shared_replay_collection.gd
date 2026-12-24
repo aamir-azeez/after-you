@@ -77,6 +77,10 @@ var _local_verified: Dictionary = {}
 var _local_total := 0
 var _local_complete: Dictionary = {}
 var _local_failed: Dictionary = {}
+## What went wrong with a room of the local check (local_error()).
+var _local_error := ""
+## Rooms the last refresh_rooms found finished with nothing of them on this phone.
+var _elsewhere: Dictionary = {}
 ## Set when a finished local check changed what the library lists (a room, its
 ## rows or an error); taken by local_load_changed(). A room whose saved
 ## replays were already listed as they are changes nothing.
@@ -126,10 +130,16 @@ func invalidate_identity() -> void:
 	_local_total = 0
 	_local_complete.clear()
 	_local_failed.clear()
+	_local_error = ""
+	_elsewhere.clear()
 
 func busy() -> bool: return _busy or local_loading()
 
 func local_loading() -> bool: return _local_worker != null or not _local_queue.is_empty()
+
+## What went wrong with a room of the last local check, or "". That room is not
+## listed, so only a page with no room to show says it.
+func local_error() -> String: return _local_error
 
 ## Whether the last finished local check changed anything listed, once.
 func local_load_changed() -> bool:
@@ -151,12 +161,17 @@ func _finish_local_progress(key: String) -> void:
 	_local_failed.erase(key)
 	_local_complete[key] = true
 
-func begin_local_load() -> bool:
+## `first`: the room to check before the others; the rest go newest first, so
+## the first room that can open is the one the page is for.
+func begin_local_load(first: String = "") -> bool:
 	_index_loaded = false
 	if not _ready_owner(): return false
 	if local_loading() and (_local_job.is_empty() or (_local_job.owner == _owner and _local_job.epoch == _epoch and _local_job.generation == _generation)): return false
 	_local_complete.clear()
 	_local_failed.clear()
+	_local_error = ""
+	# A new visit: what an earlier read could not do says nothing about this one.
+	if not _cache_hold: last_error = ""
 	# Index metadata is enough to draw the first screen. Replay validation is
 	# performed one room at a time on an isolated worker, with no transport.
 	var lobby: Dictionary = _online.load_scope("relay-lobby-v2:" + _owner)
@@ -166,6 +181,13 @@ func begin_local_load() -> bool:
 			if _id(room_id) and not _local_queue.has("chapter:" + room_id): _local_queue.append("chapter:" + room_id)
 	for key: String in _rooms:
 		if not _local_queue.has(key) and not _memories.has(key): _local_queue.append(key)
+	_load_times()
+	var order := {}
+	for index in range(_local_queue.size()): order[_local_queue[index]] = index
+	_local_queue.sort_custom(func(a: String, b: String) -> bool:
+		if a == first or b == first: return a == first and b != first
+		var at := int(_times.get(a, 0)); var bt := int(_times.get(b, 0))
+		return at > bt if at != bt else order[a] < order[b])
 	_local_total = _local_queue.size()
 	return true
 
@@ -176,10 +198,10 @@ func advance_local_load() -> bool:
 		var job := _local_job
 		_local_worker = null
 		_local_job = {}
-		var listed_error := last_error
+		var listed_error := last_error + _local_error
 		var listed_rooms := _rooms.size()
 		var finished := _advance_finished_room(job, result)
-		if last_error != listed_error or _rooms.size() != listed_rooms: _local_changed = true
+		if last_error + _local_error != listed_error or _rooms.size() != listed_rooms: _local_changed = true
 		return finished
 	if _local_queue.is_empty() or not _ready_owner(): return false
 
@@ -197,7 +219,7 @@ func advance_local_load() -> bool:
 		_local_worker = null
 		_local_job = {}
 		_local_failed[key] = true
-		_error(PlayerCopy.SHARED_REPLAY_COLLECTION_358437D8CCC9)
+		_local_error = PlayerCopy.SHARED_REPLAY_COLLECTION_358437D8CCC9
 		_local_changed = true
 		return true
 	return false
@@ -207,7 +229,7 @@ func _advance_finished_room(job: Dictionary, result: Dictionary) -> bool:
 	if not _ready_owner(false) or job.owner != _owner or job.epoch != _epoch or job.generation != _generation: return true
 	_local_failed[job.key] = true
 	if not result.get("ok", false):
-		_error(PlayerCopy.SHARED_REPLAY_COLLECTION_358437D8CCC9)
+		_local_error = PlayerCopy.SHARED_REPLAY_COLLECTION_358437D8CCC9
 		return true
 	# A second collection can save while this worker is running. Never
 	# replace a newer generation with the captured one; rescan it instead.
@@ -409,9 +431,30 @@ func refresh_rooms() -> bool:
 	if not values is Array or values.size() > 128:
 		_error(PlayerCopy.SHARED_REPLAY_COLLECTION_6599B5A786DB)
 		return false
+	_elsewhere.clear()
 	for value: Variant in values:
-		if not value is Dictionary or not _remember_room(value): complete = false
+		# A room of a level that has changed since, and one whose replay both phones took
+		# (the server keeps its facts alone), have nothing to add to what is saved here.
+		if Registry.retired(value): continue
+		if value is Dictionary and Typed.equal(value.get("replay_transfer_version"), 1):
+			var kept := "chapter:" + str(value.get("room_id"))
+			if _rooms.has(kept): _remember_time(kept, value)
+			continue
+		if not value is Dictionary or not _remember_room(value):
+			complete = false
+			continue
+		var key := "chapter:" + str(value.room_id)
+		if Typed.equal(value.get("active_role"), "complete") and not _held_here(key, value.completed_pair_ids): _elsewhere[key] = true
 	return complete
+
+## Whether this phone keeps a part of the room, or its player removed them all.
+func _held_here(key: String, ids: Array) -> bool:
+	if not memories(key).is_empty(): return true
+	var removed := _read_removals(key)
+	return not removed.get("ok", false) or removed.entries.has_all(ids)
+
+## Whether the last refresh_rooms found the room finished with nothing of it on this phone.
+func elsewhere(room_key: String) -> bool: return _elsewhere.has(room_key) and _rooms.has(room_key) and memories(room_key, true).is_empty()
 
 func memories(room_key: String, cached_only: bool = false) -> Array:
 	if not _ready_owner() or not _rooms.has(room_key): return []
@@ -420,8 +463,13 @@ func memories(room_key: String, cached_only: bool = false) -> Array:
 	var rows: Array = []
 	for entry: Dictionary in _memories[room_key].values():
 		rows.append(summary(entry, true))
-	rows.sort_custom(func(a: Dictionary, b: Dictionary): return a.id < b.id)
+	rows.sort_custom(_part_before)
 	return rows
+
+## Parts in the order they were played: by redo, then stage, as numbers ("p10-0" comes after "p9-0").
+static func _part_before(a: Dictionary, b: Dictionary) -> bool:
+	var a_branch := int(str(a.id).substr(1).get_slice("-", 0)); var b_branch := int(str(b.id).substr(1).get_slice("-", 0))
+	return a_branch < b_branch if a_branch != b_branch else int(str(a.id).get_slice("-", 1)) < int(str(b.id).get_slice("-", 1))
 
 ## Every part of one finished run of the chapter, first stage first: the
 ## newest final pair and, one stage back at a time, the single cached pair
@@ -631,6 +679,7 @@ func refresh_memories(room_key: String) -> Array:
 
 func _refresh_memory_rows(room_key: String) -> Array:
 	if not _ready_owner() or not _rooms.has(room_key): return []
+	last_error = ""
 	var room: Dictionary = _rooms[room_key]
 	var generation := _generation
 	var response := await _request_get(_room_path(room) + "/collection", str(room.room_id) if room.family == "chapter" else "")
@@ -671,7 +720,7 @@ func listed(room_key: String) -> Array:
 	for row: Dictionary in rows: saved[row.id] = true
 	for row: Dictionary in _remote_rows.get(room_key, []):
 		if not saved.has(row.id): rows.append(row.duplicate(true))
-	rows.sort_custom(func(a: Dictionary, b: Dictionary): return a.id < b.id)
+	rows.sort_custom(_part_before)
 	return rows
 
 func open_memory(room_key: String, memory_id: String, expected: Dictionary = {}) -> Dictionary:
@@ -716,7 +765,11 @@ func open_memory(room_key: String, memory_id: String, expected: Dictionary = {})
 func _remember_room(snapshot: Dictionary, verified: bool = false, cache_pairs: bool = true) -> bool:
 	if not verified:
 		var checker := Coordinator.new(Callable(), func(_scope_value: String): return {"ok": true, "found": false}, _reject_game_save, _identity)
-		if not checker.bind_room(str(snapshot.get("room_id", ""))) or not checker._valid_snapshot(snapshot): return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_6AC2E1B2141C)
+		if not checker.bind_room(str(snapshot.get("room_id", ""))): return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_6AC2E1B2141C)
+		if not checker._valid_snapshot(snapshot):
+			# Played on another phone: only its turns are missing here, so the room is known by its facts.
+			if checker._missing_turns.is_empty(): return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_6AC2E1B2141C)
+			cache_pairs = false
 	var room := {"family": "chapter", "room_id": snapshot.get("room_id"), "host_id": snapshot.get("host_id"), "guest_id": snapshot.get("guest_id"), "chapter_key": Registry.resolve(snapshot), "title": RoomChapterTitle.title(Registry.resolve(snapshot), "Shared chapter")}
 	if not _valid_room(room, _owner): return false
 	var key := _room_key(room)

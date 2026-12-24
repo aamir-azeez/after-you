@@ -7,8 +7,10 @@ extends RefCounted
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
+const RelayJourney = preload("res://services/relay_journey.gd")
 const PATH := "user://solo-replay-playback.json"
-const MAX_BYTES := 2097152
+## Room for every part of the largest journal, with this file's own few fields.
+const MAX_BYTES := RelayJourney.MAX_SAVE_BYTES + 65536
 static var _requested := false
 
 ## Writes the context for the scene about to open and marks the open as a replay.
