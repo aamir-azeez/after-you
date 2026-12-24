@@ -18,7 +18,7 @@ const STAGES := {
 	"catch": {"title": "Catch", "hint_a": "Nobody jumps with the egg. Throw it, then run after it.", "hint_b": "The long throw is too far to run. Someone has to be there."},
 	"over-her-back": {"title": "Over Her Back", "hint_a": "Your friend's head is a good first step.", "hint_b": "Be there before the egg is."},
 }
-const PIECES := {}
+const PIECES := {"bank-ring": "bounce", "shoulder-ring": "bounce"}
 const BOOSTS := ["shoulder"]
 const FRIEND := ["far-throw", "over-throw"]
 const BANK := 50
@@ -80,7 +80,7 @@ const ROUTE := {
 	]},
 	"over-her-back": {"turns": [
 		[["walk", [1910, -90]], ["walk", [1892, 20]], ["tap"], ["walk", [1990, 80]], ["tap"], ["walk", [2134, -60]]],
-		[["walk", [2040, -110]], ["before_end", 1], ["jump", [2134, -60], "on:p0"], ["wait", 2], ["jump", [2220, -70], "shoulder"], ["walk", [2320, -110]], ["until_held"], ["walk", [2225, -10]], ["tap"], ["walk", [2330, 10]]],
+		[["walk", [2040, -110]], ["before_end", 1], ["jump", [2134, -60], "on:p0"], ["wait", 2], ["jump", [2220, -70], "shoulder"], ["walk", [2320, -110]], ["until_held"], ["walk", [2245, -30]], ["tap"], ["walk", [2330, 10]]],
 		[["wait", 200], ["walk", [2130, 110]], ["jump", [2215, 110], "step"], ["wait", 2], ["jump", [2240, 20], "shoulder"], ["walk", [2580, -150]], ["jump", [2800, -200], "back"], ["walk", [3040, -200]], ["jump", [3290, -150], "tail"], ["walk", [3690, 100]]],
 		[["tap"], ["walk", [2580, -150]], ["jump", [2800, -200], "back"], ["walk", [3040, -200]], ["jump", [3290, -150], "tail"], ["walk", [3380, -80]]],
 		[["until_held"], ["walk", [3470, 50]], ["tap"], ["walk", [3430, -40]]],

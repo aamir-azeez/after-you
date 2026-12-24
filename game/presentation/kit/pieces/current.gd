@@ -18,6 +18,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       the same hoist with a burlap sling (models/hoist_sack.py) hung from
 ##       the trolley's iron hook, and a hook post at the start: the sack lift
 ##       the old mill's winding board and gate board haul.
+##   "bounce": nothing is drawn. What lands at a wound leg's start hops back to its
+##       end in BOUNCES soft bounces, as a throw nobody caught goes home.
 ##
 ## Each marks leg is a row of marks from its start to its end, laid on the water
 ## only: never on a floor, a crossing or a wall it passes over (the world's
@@ -55,13 +57,17 @@ const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
-const STYLES := ["ripples", "chevrons", "bucket", "sack"]
+const STYLES := ["ripples", "chevrons", "bucket", "sack", "bounce"]
 ## The styles that are a hoist, each with the model and part that hangs from
 ## the trolley and the colours of the model's slots.
 const HOISTS := {
 	"bucket": {"model": "res://assets/models/hoist_bucket.glb", "part": "hoist_bucket", "colors": {"bucket_wood": Color("a07850"), "metal": Parts.IRON, "wood": Parts.TIMBER}},
 	"sack": {"model": "res://assets/models/hoist_sack.glb", "part": "hoist_sack", "colors": {"sack": Color("b99d6a"), "rope": Color("8a6a43")}},
+	"bounce": {},
 }
+## A bounced item's hops from its leg's start to its end, and how high the first goes (m; each next one lower).
+const BOUNCES := 3
+const BOUNCE := 1.1
 ## The styles that lay marks on the water.
 const MARKS := ["ripples", "chevrons"]
 ## How far apart the marks stand along a leg (m), and how far in from its ends.
@@ -228,6 +234,13 @@ func _hoist(index: int, leg: Dictionary, entry: Dictionary) -> Dictionary:
 	var line_y := maxf(start.y, end.y) + LINE_OVER
 	entry.merge({"when": leg.get("when", {}), "stop": leg.get("stop", {}), "from_id": str(leg.get("from_id", "")), "to_id": str(leg.get("to_id", "")),
 		"start": start, "end": end, "line": line_y, "travel": maxf(start.y, end.y) + TRAVEL_OVER, "shown": 0.0, "target": 0.0, "ticks": int(leg.get("ticks", 0))})
+	if style == "bounce":
+		var seat_at := Node3D.new()
+		seat_at.name = "Bounce%d" % index
+		root.add_child(seat_at)
+		entry["bucket"] = seat_at
+		_pose(entry)
+		return entry
 	var rig := Node3D.new()
 	rig.name = "Hoist%d" % index
 	root.add_child(rig)
@@ -480,6 +493,12 @@ func _path(leg: Dictionary) -> Vector3:
 ## Puts a bucket leg's trolley, rope and bucket where `shown` has them: wound
 ## up off the start, run across, set down on the end, each run eased.
 func _pose(leg: Dictionary) -> void:
+	if style == "bounce":
+		# Long low hops: each covers as much ground as the last, the height dying away.
+		var hops := float(leg.shown) * BOUNCES
+		var hop := mini(floori(hops), BOUNCES - 1)
+		(leg.bucket as Node3D).position = (leg.start as Vector3).lerp(leg.end, float(leg.shown)) + Vector3(0, sin(PI * (hops - hop)) * BOUNCE * (BOUNCES - hop) / BOUNCES, 0)
+		return
 	var runs_m := _path(leg)
 	var walked := float(leg.shown) * maxf(runs_m.x + runs_m.y + runs_m.z, 0.01)
 	var start: Vector3 = leg.start
