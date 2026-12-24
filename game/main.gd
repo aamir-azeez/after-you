@@ -428,6 +428,7 @@ func _ready() -> void:
 	add_child(capabilities_refresh,false,Node.INTERNAL_MODE_BACK)
 	# Each answer, or a run of failures, redraws Home's rows that wait on it.
 	capabilities_refresh.changed.connect(_refresh_home_pollen)
+	capabilities_refresh.changed.connect(send_unsent_turns)
 	pollen_client=PollenClient.new(api,_names_scope)
 	DisplayNames.shared().scope_source=_names_scope
 	WaitingSaves.ensure(get_tree())
@@ -1881,8 +1882,19 @@ func _friend_display_name(friend: String) -> String:
 	if friend_nicknames == null: return FriendNicknames.FALLBACK
 	return friend_nicknames.display_name(str(api.base_url),str(api.player_id),friend)
 
+## Lets a tap for another room (`wanted`) go on while the turn of the room just
+## left is still on its way (services/relay_online_session.gd let_turn_go).
+func let_turn_go(wanted: String = "") -> void:
+	if relay_session != null and relay_session.has_method("let_turn_go"): relay_session.let_turn_go(wanted)
+
+## Turns finished in rooms that are not open go out again (services/unsent_turns.gd):
+## after the launch and resume read, back online, and on the rooms page.
+func send_unsent_turns(back_online: bool = false) -> void:
+	if relay_session != null and relay_session.has_method("unsent") and not application_backgrounded: relay_session.unsent().send(back_online)
+
 ## What a hub tap that opens or makes a chapter room waits for: the room session.
-func _room_session_idle() -> bool:
+func _room_session_idle(wanted: String = "") -> bool:
+	let_turn_go(wanted)
 	return relay_session == null or not relay_session.busy()
 
 ## Duels from Home's row, while the server has them on (presentation/duels/duels_flow.gd).
@@ -1898,6 +1910,7 @@ func _show_duels(report: Callable = Callable()) -> void:
 	if not await _ensure_identity(report): return
 	if not current.call(): return
 	ensure_relay_session()
+	let_turn_go()
 	if relay_session.capabilities.is_empty() or not duels_flow.supported():
 		# A busy session would refuse the read and drop what it knows: the tap says so instead.
 		# A capabilities read out (Home's launch read) is no refusal: the read below takes its answer.
@@ -1978,6 +1991,8 @@ func _new_relay_session() -> RefCounted:
 	session.replay_history_cache = shared_replays.cache_history_pairs
 	# The player's Photos switch (Settings, off by default), which the session follows with the server's own photo switches.
 	session.photos_setting = func() -> bool: return bool(saves.data.settings.get("photos", false))
+	session.room_on_screen = func() -> bool: return is_instance_valid(relay_child) or mode == RelayLobbyFlow.MODE_LOBBY
+	session.unsent().changed.connect(room_hub_flow.unsent_changed)
 	return session
 
 ## Android backs up when the phone is idle; the list it follows is refreshed whenever
@@ -2145,6 +2160,7 @@ func _leave_online_relay() -> void:
 func _deliver_then_refresh_hub() -> void:
 	await replays_flow.deliver_completed_replay()
 	if room_hub_flow.is_open() and mode == RoomHubFlow.MODE_ROOMS: room_hub_flow.refresh()
+	else: send_unsent_turns()
 
 ## A friend code on this phone, made or brought back if needed. `platform`: also the server's
 ## platform account rule (platform_games_flow.gd require_platform) for an online tap; the identity's
@@ -2487,6 +2503,7 @@ func _connectivity_changed(online: bool) -> void:
 	_refresh_home_pollen()
 	# A bundle claim that failed offline is resent now, not at the next resume.
 	if online and pollen_client != null: pollen_client.flush()
+	if online: send_unsent_turns(true)
 
 func _live_health_changed(healthy: bool) -> void:
 	if healthy: Connectivity.shared().note_reached()
@@ -2899,7 +2916,7 @@ func _photo_resume_safe() -> bool:
 	if is_instance_valid(_whats_new_card) or _top_modal() != null: return false # One Home card at a time; this one waits.
 	if _update_gate_active(): return false # The room cannot open until this build is updated.
 	if not _relay_identity().ready: return false
-	return relay_session == null or not (relay_session.busy() or not relay_session.can_leave() or (relay_session.coordinator != null and not relay_session.coordinator.draft().is_empty()))
+	return relay_session == null or not (relay_session.busy() or not relay_session.can_leave() or relay_session.turn_in_play())
 
 ## True once the room is open. `automatic`: no tap asked for it, so a refusal says nothing,
 ## the caller asks on Home instead, and anything the player did meanwhile wins.
@@ -2953,8 +2970,7 @@ func _invite_link_received(result: Dictionary) -> void:
 func _invite_link_occupied() -> bool:
 	if mode not in INVITE_LINK_MODES: return true
 	if is_instance_valid(relay_child) or is_instance_valid(shared_replay_child) or is_instance_valid(photo_transfer_child) or is_instance_valid(safety_screen): return true
-	if relay_session != null and relay_session.coordinator != null and not relay_session.coordinator.draft().is_empty(): return true
-	return false
+	return relay_session != null and relay_session.turn_in_play()
 
 ## Short-lived work (requests, refreshes, identity reads) that only delays the link.
 func _invite_link_settling() -> bool:
@@ -3190,6 +3206,7 @@ func _prepare_ordinary_navigation(report: Callable = Callable()) -> bool:
 	if relay_session == null:
 		_report(report,PlayerCopy.MAIN_21155817127A)
 		return false
+	let_turn_go()
 	var session: RefCounted = relay_session
 	if not await until_capabilities_read(): return false
 	# The session refuses while busy (a replay save can outlive its screen) and has no reason of its own to give.

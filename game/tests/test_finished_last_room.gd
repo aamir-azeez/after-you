@@ -34,7 +34,7 @@ func _case(case: String) -> void:
 	match case:
 		"transferred":
 			_check(prepared and cold.online.last_error.is_empty(),"A room whose replay both players saved lets navigation go on: "+cold.online.last_error)
-			_check(index.last_room == ORDINARY and cold.online.coordinator != null,"Its saved copy stays the last room, ready for a replay or a redo")
+			_check(index.last_room == ORDINARY and Canonical.same(h.store.saved.get(room_scope),journal),"Its saved copy stays the last room, ready for a replay or a redo")
 		"transferred_no_copy":
 			_check(prepared and cold.online.last_error.is_empty(),"A finished room with no copy on this phone does not block either: "+cold.online.last_error)
 		"left","closed":
@@ -42,7 +42,7 @@ func _case(case: String) -> void:
 			_check(index.last_room == "" and cold.online.coordinator == null,case+": the stale last-room pointer is cleared")
 			if journal != null: _check(Canonical.same(h.store.saved.get(room_scope),journal),case+": the room's own journal is kept untouched")
 		"offline","outage":
-			_check(not prepared and cold.online.last_error == preload("res://presentation/player_copy.gd").MAIN_571E92F64ED1,case+": a real failure still says the service could not be checked")
+			_check(prepared and cold.online.last_error.is_empty(),case+": a failed check of the old room stops no other room: "+cold.online.last_error)
 			_check(index.last_room == ORDINARY,case+": nothing is cleared when the server could not answer")
 		"live":
 			_check(prepared and index.last_room == ORDINARY,"A live room is unchanged")

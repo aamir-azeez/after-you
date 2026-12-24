@@ -258,15 +258,14 @@ func _adapter_holds() -> void:
 	session = Session.new(api,identity.get_value,store)
 	_check(await session.load_lobby(),"Lobby can load while last room remains unreadable")
 	var creations := api.creation_keys.size()
-	_check((await session.create_room()).is_empty(),"First create attempt observes unreadable prior room lock")
-	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations,"Repeated create cannot bypass a read-only coordinator")
-	_check(not await session.open_room("Z".repeat(22)),"Room switching cannot bypass an unknown saved submission")
+	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations+1,"An unreadable prior room does not stop a create; this one answers with that same room, which cannot open")
+	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations+1,"The create that is not settled yet is not doubled")
 	store.fail_read_scope = ""
 	_check(await session.open_room(ROOM),"Explicit same-room open retries a recovered disk read")
 	store.values[scope]["schema_version"] = 99
 	session = Session.new(api,identity.get_value,store)
 	_check(await session.load_lobby() and not await session.open_room(ROOM),"Unsupported saved room is held")
-	_check((await session.create_room()).is_empty() and not await session.open_room("Z".repeat(22)),"Repeated actions preserve an unsupported room rather than discard its possible lock")
+	_check((await session.create_room()).is_empty(),"Repeated actions preserve an unsupported room")
 	_check(store.values[scope].schema_version==99,"Unsupported saved bytes were not replaced")
 	store.values[scope] = saved
 	_check(await session.open_room(ROOM),"Restored compatible room can be reread explicitly")
@@ -282,8 +281,8 @@ func _adapter_holds() -> void:
 	store.fail_read_scope = "relay-room-v2:"+HOST+":"+other_room
 	_check(not await session.open_room(other_room) and session.last_room()==other_room,"Unreadable selected target is recorded before opening it")
 	session = Session.new(api,identity.get_value,store)
-	_check(await session.load_lobby() and (await session.create_room()).is_empty() and session.last_room()==other_room,"Restart preserves the newly selected room's unknown submission hold")
-	_check(not await session.open_room(ROOM),"Restart cannot silently escape the unreadable selected target")
+	_check(await session.load_lobby() and session.last_room()==other_room,"Restart keeps the newly selected room")
+	_check(await session.open_room(ROOM) and session.last_room()==ROOM,"A room that cannot be read holds only itself")
 	identity.player = GUEST
 	identity.epoch += 1
 	api.player_id = GUEST

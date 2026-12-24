@@ -251,6 +251,7 @@ func hosting_view_ready(_events: Array) -> void:
 
 ## True when a tapped alert may change the screen now.
 func route_safe(route: Dictionary) -> bool:
+	host.let_turn_go(str(route.get("room_id", "")))
 	# Home for monthly Pollen; never from the lobby, whose own Back closes it.
 	if route.get("kind") == TurnNotifications.POLLEN_KIND: return host.mode != RelayLobbyFlow.MODE_LOBBY and _can_leave(false) and host.turn_notifications.accepts(route)
 	if route.get("kind") in [TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND, TurnNotifications.LEFT_KIND]: return _can_leave(false) and host.turn_notifications.accepts(route)
@@ -266,7 +267,7 @@ func _can_leave(friends_ok: bool) -> bool:
 	if not host._relay_identity().ready: return false
 	if host.relay_session != null:
 		if host.relay_session.busy() or not host.relay_session.can_leave(): return false
-		if host.relay_session.coordinator != null and not host.relay_session.coordinator.draft().is_empty(): return false
+		if host.relay_session.turn_in_play(): return false
 	return true
 
 ## A line from the open Friends screen. Its news needs no View: the row it
