@@ -122,7 +122,7 @@ func _budget(game: Node, stage_id: String) -> void:
 		var mesh := (node as MeshInstance3D).mesh
 		if mesh == null or not (node as MeshInstance3D).is_visible_in_tree(): continue
 		pieces += mesh.get_surface_count()
-		var group := str(game.world.get_path_to(node)).get_slice("/", 1).rstrip("0123456789")
+		var group := "/".join(Array(str(game.world.get_path_to(node)).split("/").slice(1, 4)).map(func(part: String) -> String: return part.rstrip("0123456789")))
 		most[group] = int(most.get(group, 0)) + mesh.get_surface_count()
 		for surface in range(mesh.get_surface_count()):
 			var arrays := mesh.surface_get_arrays(surface)

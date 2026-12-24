@@ -40,7 +40,7 @@ const KINDS := {
 	"moth": {"half": Vector3(0.24, 0.16, 0.9), "tint": "fruit", "parts": [{"part": "moth_body", "at": [0, 0.75, 0], "how": {"move": "flit", "reach": 0.34, "near": 0.9, "again": 5.0},
 		"kids": {"WingR": {"part": "moth_wing", "at": [0.02, 0.01, 0]}, "WingL": {"part": "moth_wing", "at": [-0.02, 0.01, 0], "flip": true}}}]},
 	"glass_garden": {"half": Vector3(0.56, 0.56, 0.95), "tint": "leaf", "parts": ["glass_garden", {"part": "glass_garden_dome", "glass": true}]},
-	"wash_line": {"half": Vector3(1.08, 0.16, 1.45), "tint": "pink", "parts": ["wash_line",
+	"wash_line": {"half": Vector3(1.13, 0.16, 1.45), "tint": "pink", "parts": ["wash_line",
 		{"part": "wash_blanket", "at": [-0.5, 1.255, 0], "how": {"move": "sway", "axis": "x", "angle": 0.09, "rate": 1.3, "near": 0.8, "again": 2.5}},
 		{"part": "wash_sheet", "at": [0.17, 1.24, 0], "how": {"move": "sway", "axis": "x", "angle": 0.11, "rate": 1.5, "phase": 1.1, "near": 0.8, "again": 2.5}},
 		{"part": "wash_sock", "at": [0.56, 1.25, 0], "how": {"move": "sway", "axis": "x", "angle": 0.16, "rate": 2.1, "phase": 0.4, "near": 0.7, "again": 2.0}}]},

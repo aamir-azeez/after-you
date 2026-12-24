@@ -58,8 +58,8 @@ const STYLES := {
 	# A plank pier on round logs, no rock below.
 	"moon_dock": {"top": Color("cfa274"), "trim": Color("8a6148"), "skirt": Color("7d5743"), "band": Color("6a4a3c"), "rock": Color("8d7f9c"), "lines": "x", "line": Color("936c4e"), "spacing": 0.3, "alt": Color("bd9066"), "joints": 1.4, "rockless": true, "logs": Color("8a6148")},
 	# A mattress as big as a floor, and a plain table top: furniture for a floor, no rock below.
-	"mattress": {"top": Color("f3e6cf"), "trim": Color("6fb1ab"), "skirt": Color("e6d2b2"), "band": Color("6fb1ab"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("d8c4a2"), "spacing": 0.8, "rockless": true},
-	"tabletop": {"top": Color("b9774e"), "trim": Color("8f5638"), "skirt": Color("7a4a32"), "band": Color("653b29"), "rock": Color("8d7f9c"), "lines": "", "rockless": true},
+	"mattress": {"top": Color("d3bfa4"), "trim": Color("6fb1ab"), "skirt": Color("e6d2b2"), "band": Color("6fb1ab"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("ae967c"), "spacing": 0.8, "rockless": true},
+	"tabletop": {"top": Color("93684f"), "trim": Color("74493a"), "skirt": Color("6b4335"), "band": Color("57362b"), "rock": Color("8d7f9c"), "lines": "x", "line": Color("7a523f"), "spacing": 0.72, "rockless": true},
 	# Thick greenhouse glass in a brass frame: the sky shows through it.
 	"star_glass": {"top": Color(0.74, 0.92, 0.95, 0.34), "trim": Color("e0b45e"), "skirt": Color("c9964a"), "band": Color("a8783c"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("e9c67c"), "spacing": 1.2, "rockless": true, "glass": true},
 }

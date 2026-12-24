@@ -9,7 +9,7 @@ extends Node3D
 ## A thing built from a model may have "limbs", parts that move by themselves: [{"parts": [a part, or {"part", "at" (m from the
 ## joint), "rot" (degrees)}], "at": its joint (m, the model's space), "swing": degrees it nods about x to and fro, "rate": how fast}].
 ## It always starts a stage exactly at "at" and never slides off the screen (HOLD), but on the stage that reaches the real one
-## "leaves": [from, to] lets it sink out of sight as the camera has gone that far (screen heights).
+## "real": {"at": [x, y, z] m, "from": m, "to": m} sinks it out of sight as the real one comes that near to the middle of the screen.
 ##
 ## Everything is placed in screen heights round the camera, so a far thing keeps its size on screen at every zoom. Each is one
 ## mesh baked once (colours on its vertices, kept until SessionRelease) and one draw call. The pose is a function of the
@@ -153,7 +153,9 @@ func advance(clock: float, camera: Camera3D) -> void:
 		if spec.get("landmark", false): slid = Vector2(HOLD * tanh(slid.x / HOLD), HOLD * tanh(slid.y / HOLD))
 		var at := Vector2(float(spec.at[0]), float(spec.at[1])) - slid
 		at.y += float(spec.get("bob", 0.0)) * sin(clock * 0.5 + phase)
-		if spec.has("leaves"): at.y -= 1.2 * smoothstep(float(spec.leaves[0]), float(spec.leaves[1]), (pan - _from).length())
+		if spec.has("real"):
+			var off := Vector3(spec.real.at[0], spec.real.at[1], spec.real.at[2]) - middle
+			at.y -= 1.2 * smoothstep(-float(spec.real.from), -float(spec.real.to), -Vector2(off.dot(basis.x), off.dot(basis.y)).length())
 		if spec.has("drift"): at.x = fposmod(at.x + clock * float(spec.drift) + ROUND * 0.5, ROUND) - ROUND * 0.5
 		var size := float(spec.get("size", 0.2)) * tall
 		var lean: Array = spec.get("tilt", [0.0, 0.0, 0.0])
