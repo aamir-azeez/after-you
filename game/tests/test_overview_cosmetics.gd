@@ -51,6 +51,8 @@ func _run() -> void:
 				_check(widest <= title.size.x + 0.5, "%s at %d: a word of the name is wider than its line (%f > %f)" % [id, int(width), widest, title.size.x])
 				_check(title.get_line_count() <= 2, "%s at %d: the name wraps past two lines" % [id, int(width)])
 				_check(title.get_global_rect().end.x <= card.get_global_rect().end.x + 0.5, "%s at %d: the name leaves the card" % [id, int(width)])
+			for label: Node in card.find_children("*", "Label", true, false):
+				_check(card.get_global_rect().grow(0.5).encloses((label as Label).get_global_rect()), "%s at %d: the words '%s' leave the card" % [id, int(width), (label as Label).text])
 			# The picture (a pip preview, a face or a sleeve) sits wholly inside the card.
 			for child: Node in card.find_children("*", "Control", true, false):
 				if child is Label or not (child is TextureRect or child.get_class() == "Control" or child.has_method("wear")): continue
