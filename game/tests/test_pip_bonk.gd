@@ -222,6 +222,13 @@ func _steps_aside() -> void:
 		_check(heard == ["bonk:aside:p1"], "The friend's walk into you is one bonk (%s)" % [heard])
 		_check(_at(second, "p0") == played[2] and second._drowned.is_empty() and not second.finished, "The friend walks its whole way and you never fall")
 		_check(absi(_at(second, "p1").y - LANE) >= PipContact.BODY_CM and absi(_at(second, "p1").y - LANE) < PipContact.BODY_CM + 4 and _at(second, "p1").x == -450, "You end a whole body clear of its way (%s)" % _at(second, "p1"))
+	# Something slim on the way, its far side free: you take the other side, not half of that one.
+	var slim := _level()
+	slim["obstacles"] = slim.get("obstacles", []) + [{"id": "slim", "surface_id": str(_opening(slim, [-600, LANE], [-450, LANE]).players.p1.surface_id), "rect_cm": [-452, LANE + 20, -448, LANE + 22]}]
+	var round := _friend_turn(slim, [-600, LANE], [-450, LANE + 80], EAST, 20, 30)
+	var blocked := _begin(slim, round[0], [round[1]])
+	blocked._players.p1.z = LANE
+	_check(_hold(blocked, {}, 50) == ["bonk:aside:p1"] and _at(blocked, "p0") == round[2] and _at(blocked, "p1").y <= LANE - PipContact.BODY_CM, "A slim thing on one side sends you to the other (%s)" % _at(blocked, "p1"))
 	# Against the island's edge the free side is the other one.
 	var played := _friend_turn(level, [-600, -200], [-450, 0], EAST, 20, 30)
 	var edge := _begin(level, played[0], [played[1]])
@@ -290,7 +297,7 @@ func _aqueduct() -> void:
 ## Where every side is closed in nobody falls: the friend squeezes past, on its whole way, and
 ## the pips part once it has stopped (the well's floor under its ladder; the aqueduct's low end).
 func _closed_in() -> void:
-	for place: Array in [["the-wishing-well@2", "well-floor", [1160, 34], [1160, -28], NORTH, 8, [900, -100], "cliff"], ["turn-of-the-tide@3", "aq-span", [560, 288], [630, 288], EAST, 13, [400, 288], "aq-span"]]:
+	for place: Array in [["the-wishing-well@2", "well-floor", [1160, 34], [1160, -28], NORTH, 8, [900, -100], "cliff", 0], ["turn-of-the-tide@3", "aq-span", [560, 288], [630, 288], EAST, 13, [400, 288], "aq-span", 0], ["turn-of-the-tide@3", "aq-feeder", [384, 180], [380, 252], SOUTH, 16, [600, 288], "aq-span", 1]]:
 		var level := Registry.definition(place[0])
 		var first := _stage(place[0], level, 0, place[2], place[1], place[6], [], 0, place[7])
 		_check(first.active_slot == "p0", "The friend is the first pip")
@@ -300,6 +307,9 @@ func _closed_in() -> void:
 		var second := _stage(place[0], level, 0, place[2], place[1], place[6], [_turn(first)], 0, place[7])
 		second._players.p1.merge({"x": place[3][0], "z": place[3][1], "height": first._players.p0.height, "surface_id": place[1]}, true)
 		var heard := _hold(second, {}, 60)
+		# Walled in on every side: with no bank in reach nothing is searched, and with one in reach
+		# that has no spot for you it is searched once, however long the friend closes in.
+		_check(second.bank_scans == place[8], "On %s a bank is searched for %d times (%d)" % [place[1], place[8], second.bank_scans])
 		_check(heard == ["bonk:aside:p1"] and second._drowned.is_empty() and not second.finished, "On %s your friend squeezes past (%s, %s)" % [place[1], heard, second._drowned])
 		_check(_at(second, "p0") == _at(first, "p0") and _at(second, "p0").distance_to(_at(second, "p1")) >= PipContact.BODY_CM and str(second._players.p1.surface_id) == place[1], "It walks its whole way there and you end apart (%s, %s, %s)" % [_at(first, "p0"), _at(second, "p0"), second._players.p1])
 
