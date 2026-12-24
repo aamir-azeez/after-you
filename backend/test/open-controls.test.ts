@@ -6,7 +6,7 @@ import { canonicalJson, digest } from "../src/protocol";
 import { chapter, checkpointV2, initialCheckpoint, recordingV2, acceptedRecording } from "../src/v2/protocol";
 import { conservatoryV2, conservatoryV3, longWayHomeV3, longWayHomeV4, turnOfTheTideV3, CONSERVATORY_V2_HASH, CONSERVATORY_V3_HASH, LONG_WAY_HOME_V3_HASH, LONG_WAY_HOME_V4_HASH, TURN_OF_THE_TIDE_V3_HASH } from "../src/v2/protocol-journey";
 import { advertisedChapters, chapterFlag, creatable } from "../src/v2/chapters";
-import { COMFORT_RULES, OPEN_TURNS_RULES, openControls, openTurns, piecesRules, sharedBall, tideRules, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "../src/v2/chapter-types";
+import { BONKS, bonkRules, COMFORT_RULES, OPEN_TURNS_RULES, openControls, openTurns, piecesRules, playedRules, sharedBall, tideRules, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "../src/v2/chapter-types";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import homeDefinition from "../../game/tests/fixtures/journey/long-way-home-v3-definition.json";
 import homeInitial from "../../game/tests/fixtures/journey/long-way-home-v3-initial-checkpoint.json";
@@ -179,28 +179,36 @@ async function stageOne(chain: Chain): Promise<ChapterCheckpoint> {
 }
 afterEach(async () => { await reset(); });
 
-describe("open controls and open turns (rules 18 to 21)", () => {
+describe("open controls and open turns (rules 18 to 21, and 23 to 26 where pips bonk)", () => {
   it("numbers the open rules", () => {
-    expect(OPEN_TURNS_RULES).toEqual([18, 19, 20, 21]);
+    expect(OPEN_TURNS_RULES).toEqual([18, 19, 20, 21, 23, 24, 25, 26]);
     for (const version of OPEN_TURNS_RULES) { expect(COMFORT_RULES).toContain(version); expect(openControls(version)).toBe(true); expect(openTurns(version)).toBe(true); }
-    expect(OPEN_TURNS_RULES.map(tideRules)).toEqual([false, true, true, false]);
-    expect(OPEN_TURNS_RULES.map(piecesRules)).toEqual([false, false, true, false]);
+    const pinned = [18, 19, 20, 21];
+    expect(pinned.map(tideRules)).toEqual([false, true, true, false]);
+    expect(pinned.map(piecesRules)).toEqual([false, false, true, false]);
     // 21 is 18 with the shared ball: open turns, no tide.
-    expect(OPEN_TURNS_RULES.map(sharedBall)).toEqual([false, false, false, true]);
+    expect(pinned.map(sharedBall)).toEqual([false, false, false, true]);
+    // 23 to 26 are the same where pips bonk, and a level that pins one plays under either.
+    for (const version of pinned) {
+      const bonks = BONKS[version];
+      expect([bonkRules(version), bonkRules(bonks)]).toEqual([false, true]); expect(playedRules(version)).toEqual([version, bonks]);
+      for (const has of [tideRules, piecesRules, sharedBall]) expect(has(bonks)).toBe(has(version));
+    }
+    expect(playedRules(22)).toEqual([22]); expect(playedRules(13)).toEqual([13]);
   });
   for (const chain of CHAINS) {
     it(`${chain.name}: bundles its native definition, pins rules ${chain.rules}, and is only created behind its flag`, async () => {
       expect(chain.bundled).toEqual(chain.definition); expect(chain.bundledInitial).toEqual(chain.initial);
       expect(await digest(canonicalJson(chain.definition))).toBe(chain.hash);
       expect((chain.definition as { simulation_version: number }).simulation_version).toBe(chain.rules);
-      expect(chain.adapter).toMatchObject({ simulation_version: chain.rules, supported_simulation_versions: [chain.rules], require_supported_simulation_on_join: true });
+      expect(chain.adapter).toMatchObject({ simulation_version: chain.rules, supported_simulation_versions: [chain.rules, BONKS[chain.rules]], require_supported_simulation_on_join: true });
       expect(chapter(chain.adapter.key)).toBe(chain.adapter);
       expect(chapterFlag(chain.adapter)).toBe(chain.flag);
       expect(creatable(chain.adapter, withConfig({ ...env }) as Env)).toBe(false);
       expect(advertisedChapters(withConfig({ ...env }) as Env, 2).some(item => item.level_id === chain.adapter.key.level_id && item.level_version === chain.adapter.key.level_version)).toBe(false);
       const on = withConfig({ ...env, [chain.flag]: "true" }) as Env;
       expect(creatable(chain.adapter, on)).toBe(true);
-      expect(advertisedChapters(on, 2).find(item => item.level_id === chain.adapter.key.level_id && item.level_version === chain.adapter.key.level_version)).toMatchObject({ ...chain.adapter.key, supported_simulation_versions: [chain.rules] });
+      expect(advertisedChapters(on, 2).find(item => item.level_id === chain.adapter.key.level_id && item.level_version === chain.adapter.key.level_version)).toMatchObject({ ...chain.adapter.key, supported_simulation_versions: [chain.rules, BONKS[chain.rules]] });
       // No control in it names an owner.
       for (const stage of (chain.definition as { stages: Record<string, { owner_slot?: string }[]>[] }).stages)
         for (const kind of ["controls", "levers", "pressure_pads"]) for (const item of stage[kind] ?? []) expect(item, `${kind} ${JSON.stringify(item)}`).not.toHaveProperty("owner_slot");
@@ -301,5 +309,37 @@ describe("open controls and open turns (rules 18 to 21)", () => {
       const six = await submit(five.room, second, nextC, nextEnd, flags);
       expect(six.room).toMatchObject({ stage_index: 2, active_role: "complete", checkpoint: nextEnd });
     }
+  });
+  it("keeps the rules a room was made under: a room where pips bonk asks for an app that has them, and one without plays as before", async () => {
+    const chain = CHAINS[1], bonks = BONKS[chain.rules], flags = { [chain.flag]: "true" }, host = await account(), guest = await account();
+    await grantFullJourney(host);
+    const make = async (rules?: number) => call("/v2/rooms", "POST", host, { ...chain.adapter.key, idempotency_key: key(), ...(rules === undefined ? {} : { simulation_version: rules }) }, flags);
+    const join = async (room: RoomSnapshotV2, versions: number[]) => call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: versions }, flags);
+    // The same turns as `chain`'s first stage, relabelled: the server checks both alike.
+    const relabel = async (turn: unknown, source: string): Promise<Record<string, unknown>> => {
+      const body: Record<string, unknown> = { ...turn as Record<string, unknown>, simulation_version: bonks, source_recording_hash: source }; delete body.recording_hash;
+      return { ...body, recording_hash: await digest(canonicalJson(body)) };
+    };
+    const [setA, setB, setC, setEnd] = chain.stages[0], a = await relabel(setA, ""), b = await relabel(setB, a.recording_hash as string), c = await relabel(setC, b.recording_hash as string);
+    const end = await rehash({ ...setEnd as unknown as Record<string, unknown>, turn_hashes: [a, b, c].map(turn => turn.recording_hash) });
+    const refused = async (response: Response) => { expect(response.status).toBe(422); expect(await response.json()).toMatchObject({ error: { code: "unsupported_simulation_version" } }); };
+    // Another level's number is not this one's.
+    await refused(await make(23));
+    const made = await make(bonks); expect(made.status).toBe(200);
+    const room = await made.json<RoomSnapshotV2>(); expect(room.simulation_version).toBe(bonks);
+    for (const versions of [...OLD_CLIENTS, BEFORE_LET_GO]) await refused(await join(room, versions));
+    const joined = await join(room, NEW_CLIENT); expect(joined.status).toBe(200);
+    const open = await joined.json<RoomSnapshotV2>();
+    await refused(await call(`/v2/rooms/${room.room_id}/turns`, "POST", host, { base_revision: open.revision, branch: open.branch, idempotency_key: key(), recording: setA }, flags));
+    const one = await submit(open, host, a, undefined, flags), two = await submit(one.room, guest, b, undefined, flags), three = await submit(two.room, host, c, end, flags);
+    expect(three.room).toMatchObject({ stage_index: 1, simulation_version: bonks, checkpoint: { checkpoint_hash: end.checkpoint_hash } });
+    // Turns of two rules never prove one stage.
+    await expect(checkpointV2(end, initialCheckpoint(chain.adapter.key) as ChapterCheckpoint, await recordingV2(a, chain.adapter.key) as ChapterRecording, await recordingV2(setC, chain.adapter.key) as ChapterRecording, [await recordingV2(b, chain.adapter.key) as ChapterRecording])).rejects.toBeDefined();
+    // A room made without the number, by an app from before or by the queue, takes the live app's old turns and its joins.
+    const before = await (await make()).json<RoomSnapshotV2>(); expect(before.simulation_version).toBeUndefined();
+    const old = await join(before, BEFORE_LET_GO); expect(old.status).toBe(200);
+    const then = await old.json<RoomSnapshotV2>();
+    await refused(await call(`/v2/rooms/${before.room_id}/turns`, "POST", host, { base_revision: then.revision, branch: then.branch, idempotency_key: key(), recording: a }, flags));
+    await submit(then, host, setA, undefined, flags);
   });
 });

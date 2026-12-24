@@ -47,7 +47,7 @@ import { looksCapability, looksShown } from "../pollen/looks-routes";
 import { leaderboardsCapability } from "../leaderboards/routes";
 import { profilesCapability } from "../profile";
 import { postPreparedRun } from "../leaderboards/submit";
-import { claimDuelRoom, duelsCapability, parseDuelAsk, prepareDuelRoom } from "../duels/routes";
+import { claimDuelRoom, duelsCapability, duelRoomOpen, parseDuelAsk, prepareDuelRoom } from "../duels/routes";
 import { queueCapability } from "../queue/routes";
 import { duelsOn, sendDuelNote } from "../duels/turn-hook";
 import { MAX_TURN_BODY_BYTES, compressedAsked, compressedCapability, readTurnBody, replyResponse } from "./turn-wire";
@@ -175,16 +175,19 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     // A duel's room (duels/routes.ts): its own chapter, never hard, and only for a player who has reached it.
     const duelAsk = input.duel === undefined ? null : parseDuelAsk(input.duel);
     if (duelAsk && mode) throw new ApiError(422, "invalid_duel_room");
-    const duel = duelAsk ? await prepareDuelRoom(env, playerId, duelAsk, selected.key) : undefined;
+    const prepared = duelAsk ? await prepareDuelRoom(env, playerId, duelAsk, selected.key) : undefined, duel = prepared?.link;
     if (duel && !chapterOpen(selected.key.level_id, openChapters(request))) throw new ApiError(403, CHAPTER_NOT_OPEN);
     if (input.simulation_version !== undefined && (!Number.isInteger(input.simulation_version) || input.simulation_version === selected.simulation_version || !(selected.supported_simulation_versions ?? []).includes(input.simulation_version as number))) throw new ApiError(422, "unsupported_simulation_version");
+    // A duel's rules are the duel's, the same for both teams; only a friend's room takes the ones its host's app asks for.
+    if (prepared && input.simulation_version !== undefined && input.simulation_version !== prepared.simulation_version) throw new ApiError(422, "unsupported_simulation_version");
+    const rules = prepared ? prepared.simulation_version : input.simulation_version as number | undefined;
     const key = text(input.idempotency_key, IDEMPOTENCY_PATTERN);
     // A retained intent is already admitted. A create whose reply was lost gets
     // its room again from it, even once its chapter was switched off, and
     // without another purchase check. The intent is read only when a check
     // below would otherwise refuse or charge.
     const chapterOff = !creatable(selected, env);
-    const previous = chapterOff || paid(selected) ? unwrap(await player.chapterCreation(key, selected.key, input.simulation_version as number | undefined)) : null;
+    const previous = chapterOff || paid(selected) ? unwrap(await player.chapterCreation(key, selected.key, rules)) : null;
     if (chapterOff && !previous) throw new ApiError(503, "chapter_creation_disabled");
     if (paid(selected) && !previous) {
       const { until } = await checkedWithEnd(onGrant => requireHostAccess(playerId, env, onGrant), pollen !== undefined);
@@ -193,7 +196,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     }
     const invite_code = newInvite();
     const proposed: RoomLink = { room_id: await inviteRoomId(invite_code, 2), invite_code, host: true, api_version: 2 };
-    const intent = unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.reserveChapterRoom(key, proposed, selected.key, input.simulation_version as number | undefined, settled), settleFromRoomIndex));
+    const intent = unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.reserveChapterRoom(key, proposed, selected.key, rules, settled), settleFromRoomIndex));
     const link = intent.link;
     // Both members of a pair may open their duel at once: the first room claimed is the pair's, and the other phone joins it.
     if (duel) {
@@ -337,7 +340,10 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   if (request.method !== "DELETE") await requireInteraction(env, playerId, "relay", id, safetyToken);
   if (!operation && request.method === "DELETE") {
     await requireInPlay(request, () => room.memberRoomState(playerId));
-    const { match_partner: partner, ...deleted } = unwrap(await room.eraseForPlayer(playerId)); await player.removeRoom(id, 2);
+    let erased = await room.eraseForPlayer(playerId, false, false, true);
+    // A duel's room whose run is not done closes only once the duel no longer wants it (old apps still offer Close).
+    if (!erased.ok && erased.code === "duel_room_open" && !await duelRoomOpen(env, id, playerId, await room.duelLinkOf())) erased = await room.eraseForPlayer(playerId);
+    const { match_partner: partner, ...deleted } = unwrap(erased); await player.removeRoom(id, 2);
     // A queue room's other player is told, and the close counts toward the hold on new games (public-match-rules.ts).
     if (partner) await publicRoomLeft(env, { room_id: id, player: playerId, partner }, "closed", Date.now());
     return json(deleted);

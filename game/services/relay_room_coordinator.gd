@@ -56,11 +56,6 @@ const JOURNAL_NODES_PER_TWO_STAGES := 140000
 ## 1.5 MiB). The widest Turn of the Tide pair is about 823 KB and 87.5k values.
 const MAX_PAIR_BYTES := 2097152
 const MAX_PAIR_NODES := 220000
-## Highest room rules number this build understands (9 = comfort alias,
-## 11 = no chapter plays it now but it stays listed, 12 and 13 = open controls, 18 and 19 = carry-over
-## open turns, 20 = the new pieces, 21 = the shared ball). A room is still held
-## to its chapter's own rules.
-const MAX_SIMULATION_VERSION := 21
 const MAX_HELD := 4
 const STATE_KEYS := ["schema_version", "api_version", "owner_player_id", "room_id", "snapshot", "draft", "held_drafts", "pending", "last_receipt", "auth_required"]
 ## Beside them once the room played every ability (_note_packed), so a restart still knows before the first read.
@@ -1634,7 +1629,7 @@ func _valid_snapshot(value: Variant) -> bool:
 		if not Typed.equal(value.duel, true): return false
 	if value.has("simulation_version"):
 		keys.append("simulation_version")
-		if not _range(value.simulation_version, 1, MAX_SIMULATION_VERSION) or int(value.simulation_version) not in Registry.supported_rules(chapter): return false
+		if not Registry.plays(chapter, value.simulation_version): return false
 	# Open turns (core/physical/open_turns.gd): exactly the chapters that play them say how far the stage has gone.
 	var open: bool = OpenTurns.rules(int(value.get("simulation_version", level.get("simulation_version", 0))))
 	if open:
@@ -2030,7 +2025,7 @@ static func _journal_bounded(value: Variant) -> bool:
 	var chapter := Registry.resolve(room) if room is Dictionary else ""
 	var level := Registry.definition(chapter)
 	var rules: Variant = room.get("simulation_version", level.get("simulation_version")) if room is Dictionary else null
-	var comfort: bool = _range(rules, 8, MAX_SIMULATION_VERSION) and int(rules) in Registry.supported_rules(chapter) and checkpoint is Dictionary and _range(checkpoint.get("schema_version"),6,7)
+	var comfort: bool = Registry.plays(chapter, rules) and int(rules) >= 8 and checkpoint is Dictionary and _range(checkpoint.get("schema_version"),6,7)
 	return _bounded_nodes(value, MAX_BYTES, COMFORT_JOURNAL_NODES if comfort else journal_nodes(level))
 
 ## The node cap of a non-comfort journal for this chapter definition.

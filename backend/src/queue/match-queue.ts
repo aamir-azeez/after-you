@@ -65,7 +65,7 @@ export type ShownEntry = { entry_id: string; state: "waiting" | "paused" | "matc
 export type QueueView = { entries: ShownEntry[]; limit: number; paused: boolean; dirty: boolean; refunds: QueueRefund[]; settles: QueueSettle[] };
 export type LeaveAnswer = { status: "left" | "gone" | "matching" | "unknown"; refunds: QueueRefund[]; entries: ShownEntry[]; limit: number };
 /** `lock`: players without Full Journey now, whose queues lose their paid levels (an entry with none left ends, its sprout owed back). No note at all: the group is let go and not grouped again for QUEUE_RULES.retry_avoid_ms. */
-export type ReleaseNote = { avoid?: [string, string][]; pause?: string[]; drop?: string[]; lock?: string[] };
+export type ReleaseNote = { avoid?: [string, string][]; pause?: string[]; drop?: string[]; lock?: string[]; split?: string[] };
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS queue_entries (entry_id TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID",
@@ -260,12 +260,24 @@ export class MatchQueue extends DurableObject<Env> {
     if (!entry || !entry.players.includes(player)) return answer("unknown");
     if (entry.state === "proposed") return answer("matching");
     if (entry.state === "waiting" || entry.state === "paused") {
-      const due = entry.charged ? [...entry.players] : [];
-      this.change(entry, { state: "left", ended_at: now, refund_due: due, refunded: false });
-      return answer("left", due.map(id => ({ entry_id: entryId, player: id, energy_key: entry.energy_key })));
+      return answer("left", this.end(entry, now));
     }
     if (entry.state === "matched" && !entry.dismissed) this.change(entry, { dismissed: true });
     return answer("gone", entry.refund_due.map(id => ({ entry_id: entryId, player: id, energy_key: entry.energy_key })));
+  }
+
+  /** A queued entry ends with its sprouts owed back. */
+  private end(entry: QueueEntry, now: number): QueueRefund[] {
+    const due = entry.charged ? [...entry.players] : [];
+    this.change(entry, { state: "left", match_id: null, ended_at: now, refund_due: due, refunded: false });
+    return due.map(id => ({ entry_id: entry.entry_id, player: id, energy_key: entry.energy_key }));
+  }
+
+  /** The two are no party any more (left, unfriended or blocked): their queued entry ends like a leave. A proposed one is let go by its match's own check. */
+  split(a: string, b: string, now: number): QueueRefund[] {
+    this.tidy(now);
+    return [...this.entries.values()].filter(entry => (entry.state === "waiting" || entry.state === "paused") && entry.players.includes(a) && entry.players.includes(b))
+      .flatMap(entry => this.end(entry, now));
   }
 
   /** Accept on a matched entry's card: the player counts as having answered at the settle. Repeats change nothing. */
@@ -375,15 +387,16 @@ export class MatchQueue extends DurableObject<Env> {
 
   /**
    * The group can't be made now: blocked pairs are noted (and not grouped again), players at a games cap have their
-   * queues paused, players who are gone lose theirs, and everyone else waits again, looked at afresh.
+   * queues paused, players who are gone lose theirs, a party that no longer counts (`split`) leaves with its sprouts
+   * owed back, and everyone else waits again, looked at afresh.
    */
   release(matchId: string, note: ReleaseNote, now: number): boolean {
     const match = this.matches.get(matchId);
     if (!match || match.state !== "proposed") return false;
-    const pause = new Set(note.pause ?? []), drop = new Set(note.drop ?? []), lock = new Set(note.lock ?? []);
+    const pause = new Set(note.pause ?? []), drop = new Set(note.drop ?? []), lock = new Set(note.lock ?? []), split = new Set(note.split ?? []);
     const avoid: [string, string, number][] = (note.avoid ?? []).map(([a, b]) => [a, b, now + QUEUE_RULES.avoid_ms]);
     // No cause named: the group's own pairs sit out a while, so the next request does not claim the same group again.
-    if (!avoid.length && !pause.size && !drop.size && !lock.size) {
+    if (!avoid.length && !pause.size && !drop.size && !lock.size && !split.size) {
       const sides = match.entries.map(id => this.entries.get(id)?.players ?? []);
       sides.forEach((one, index) => sides.slice(index + 1).forEach(other => one.forEach(a => other.forEach(b => avoid.push([a, b, now + QUEUE_RULES.retry_avoid_ms])))));
     }
@@ -405,6 +418,7 @@ export class MatchQueue extends DurableObject<Env> {
           // Dropped players are deleted accounts: their ids go too.
           for (const player of entry.players) if (drop.has(player)) this.strip(this.entries.get(id)!, player, now);
         }
+        else if (split.has(id)) this.end(entry, now);
         else if (entry.players.some(player => lock.has(player))) this.unlock(entry, now);
         else this.change(entry, { state: entry.players.some(player => pause.has(player)) ? "paused" : "waiting", match_id: null });
       }
@@ -419,7 +433,7 @@ export class MatchQueue extends DurableObject<Env> {
   private unlock(entry: QueueEntry, now: number): void {
     const keep = entry.boards.map((_, index) => index).filter(index => { const adapter = boardChapter(entry.boards[index]); return !adapter || !paid(adapter); });
     if (keep.length) this.change(entry, { state: "waiting", match_id: null, boards: keep.map(index => entry.boards[index]), levels: keep.map(index => entry.levels[index]) });
-    else this.change(entry, { state: "left", match_id: null, ended_at: now, refund_due: entry.charged ? [...entry.players] : [], refunded: false });
+    else this.end(entry, now);
   }
 
   /** `player` is under the cap again: their paused queues wait again. */

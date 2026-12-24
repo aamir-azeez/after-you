@@ -11,9 +11,11 @@ extends RefCounted
 ##   TRAIL: the Throw's flight: a soft trail of little stars left along the item's
 ##         arc (a few pooled stars, each swelling and shrinking where it was left),
 ##         which follows the item node until `release`;
-##   DUST: where a throw comes down on ground: a small cream puff of soft dots
-##         drifting out and fading. Where it is lost in water the shared
-##         SplashBurst (kit/splash_burst.gd) is the splash instead.
+##   DUST: where something comes down on ground (kit/impacts.gd plays it): a small
+##         cream puff of soft dots drifting out and fading. A throw lost in water
+##         makes the shared SplashBurst (kit/splash_burst.gd) instead.
+##   BONK: two pips bumping into each other (kit/pip_bonk.gd): four small stars in
+##         the trail's creams popping up and out from between them.
 ##   THROW RING: the Throw's wind-up on the ground under the pip (throw_rings):
 ##         a soft ring filling while it charges, turning into a small arrow at the
 ##         aim, gone on release; read from the recorded throw, so live, replay and
@@ -31,12 +33,14 @@ const SWAP := &"swap"
 const POP := &"pop"
 const TRAIL := &"trail"
 const DUST := &"dust"
+const BONK := &"bonk"
 ## How long each lasts, in seconds (a trail lasts until released, then its last star's life).
-const LIFE := {SWAP: 0.85, POP: 0.7, DUST: 0.5}
+const LIFE := {SWAP: 0.85, POP: 0.7, DUST: 0.5, BONK: 0.5}
 ## The swap's star colours (the pips' peach and mint, and cream) and the pop's (the ring's red and cream).
 const SWAP_COLORS: Array[Color] = [Color("f4c38d"), Color("91d6c6"), Color("fff3dc")]
 const POP_COLORS: Array[Color] = [Color("e5584a"), Color("fff3e2")]
 const STARS := 6
+const BONK_STARS := 4
 const DOTS := 12
 ## A star's size (its half width, metres, times the burst's size) and how far it spirals and rises.
 const STAR_SIZE := 0.09
@@ -66,17 +70,23 @@ const TRAIL_COLORS: Array[Color] = [Color("fff3dc"), Color("ffd98a"), Color("f4c
 ## The dust puff: soft dots (a phone's cap), the cream they are, how far they drift out and rise, their size and strength.
 const PUFFS := 7
 const PUFFS_STILL := 3
-const DUST_COLOR := Color("efe3cc")
-const DUST_OUT := 0.5
+const DUST_COLOR := Color("fbf3e4")
+const DUST_OUT := 0.65
+## The share of that it starts at, so the puff shows round what landed, not inside it.
+const DUST_FROM := 0.35
 const DUST_RISE := 0.12
-const DUST_SIZE := 0.16
-const DUST_ALPHA := 0.7
+const DUST_SIZE := 0.32
+const DUST_ALPHA := 0.85
 
 var root: Node3D
 var _kind: StringName = SWAP
 var _age := 0.0
 var _size := 0.5
 var _reduced := false
+## A kept burst (kept_dust) hides when it is over, to be played again, instead of going.
+var _kept := false
+## Whether any of it still shows.
+var busy := true
 var _bits: Array[MeshInstance3D] = []
 var _ring: MeshInstance3D
 ## The trail's item node, where it was last seen, when its next star is due, the star after this one, and whether it let go.
@@ -93,6 +103,25 @@ static func start(kind: StringName, parent: Node3D, at: Vector3, size: float, re
 	burst._build(kind, parent, at, maxf(size, 0.1), reduced)
 	return burst
 
+## A DUST puff its owner keeps and plays again (kit/impacts.gd).
+static func kept_dust(parent: Node3D, at: Vector3, size: float, reduced: bool) -> RefCounted:
+	var burst := start(DUST, parent, at, size, reduced)
+	burst._kept = true
+	# Its first frame is drawn before its owner advances it.
+	burst.advance(0.0)
+	return burst
+
+## Plays a kept burst from its start at another spot (its parent's space), `size` m across.
+func again(at: Vector3, size: float) -> void:
+	_age = 0.0
+	_size = maxf(size, 0.1)
+	root.position = at
+	root.visible = true
+	advance(0.0)
+
+func reduced() -> bool:
+	return _reduced
+
 ## The Throw's trail under `parent`, following `item` (a node of `parent`) until
 ## release(); its stars are `size` m across at most.
 static func trail(parent: Node3D, item: Node3D, size: float, reduced: bool) -> RefCounted:
@@ -103,8 +132,8 @@ static func trail(parent: Node3D, item: Node3D, size: float, reduced: bool) -> R
 	return burst
 
 ## What a tick's `events` ask of the Throw's flight: a thrown item starts its trail
-## (kept in `trails`, item id to trail), a landing ends it with a dust puff where it
-## came down, a lost item with the shared splash. `item_of` gives an item id's node
+## (kept in `trails`, item id to trail), a landing ends it (its dust is the world's,
+## kit/impacts.gd), a lost item too, with the shared splash. `item_of` gives an item id's node
 ## (or null). Returns the new bursts to advance. Only ids a trail was started for
 ## land or are lost, so a stage's own throws and catches draw nothing here.
 static func throw_bursts(events: Array, trails: Dictionary, item_of: Callable, reduced: bool) -> Array:
@@ -124,12 +153,8 @@ static func throw_bursts(events: Array, trails: Dictionary, item_of: Callable, r
 			trails.erase(id)
 			var lost := tag.begins_with("item_lost:")
 			var parent := flight.root.get_parent() as Node3D if is_instance_valid(flight.root) else null
-			var at: Vector3 = flight.spot()
-			if not lost and item != null and item.is_inside_tree() and item.get_parent() == parent:
-				at = parent.to_local(item.global_position)
 			flight.release()
-			if parent != null:
-				made.append(SplashBurst.start(parent, at, 0.5, reduced) if lost else start(DUST, parent, at, 0.5, reduced))
+			if lost and parent != null: made.append(SplashBurst.start(parent, flight.spot(), 0.5, reduced))
 	return made
 
 ## Plain stand-ins until the Squirter's water, the Fishing rod's float and its ten catches have their models
@@ -189,17 +214,20 @@ func release() -> void:
 ## One frame of `delta` seconds. True while any of it is still showing.
 func advance(delta: float) -> bool:
 	# The world (the root's parent) can be freed mid-effect, taking the stars with it.
-	if not is_instance_valid(root): return false
+	if not is_instance_valid(root):
+		busy = false
+		return false
 	_age += maxf(delta, 0.0)
 	if _kind == TRAIL: return _trail(delta)
 	var life := _age / float(LIFE[_kind])
 	var live := life < 1.0
 	if live:
-		if _kind == SWAP: _swirl(life)
+		if _kind == SWAP or _kind == BONK: _swirl(life)
 		elif _kind == DUST: _puff(life)
 		else: _pop(life)
-	elif is_instance_valid(root):
-		root.queue_free()
+	elif _kept: root.visible = false
+	else: root.queue_free()
+	busy = live
 	return live
 
 func _swirl(life: float) -> void:
@@ -226,10 +254,10 @@ func _pop(life: float) -> void:
 ## One frame of the dust puff: dots drifting out and up, swelling a little and fading together.
 func _puff(life: float) -> void:
 	var grown: float = 0.6 if _reduced else Motion.ease("out", life)
-	(_bits[0].material_override as StandardMaterial3D).albedo_color.a = DUST_ALPHA * (1.0 - life) * (1.0 - life)
+	(_bits[0].material_override as StandardMaterial3D).albedo_color.a = DUST_ALPHA * (1.0 - life)
 	for bit in _bits:
 		var turn: float = bit.get_meta("angle")
-		var out := _size * DUST_OUT * float(bit.get_meta("reach")) * grown
+		var out := _size * DUST_OUT * float(bit.get_meta("reach")) * lerpf(DUST_FROM, 1.0, grown)
 		bit.position = Vector3(cos(turn) * out, _size * DUST_RISE * grown, sin(turn) * out)
 		bit.scale = Vector3.ONE * (_size * DUST_SIZE * float(bit.get_meta("vary")) * lerpf(0.7, 1.2, grown))
 
@@ -267,13 +295,14 @@ func _build(kind: StringName, parent: Node3D, at: Vector3, size: float, reduced:
 	root.name = "AbilityFx"
 	root.position = at
 	parent.add_child(root)
-	if kind == SWAP:
-		for index in range(STARS):
+	if kind == SWAP or kind == BONK:
+		var colors := SWAP_COLORS if kind == SWAP else TRAIL_COLORS
+		for index in range(STARS if kind == SWAP else BONK_STARS):
 			var vary := 0.7 + 0.3 * fposmod(float(index) * 0.618034, 1.0)
 			var star := MeshInstance3D.new()
-			star.name = "SwapStar"
+			star.name = "SwapStar" if kind == SWAP else "BonkStar"
 			star.mesh = SparkleStar.star()
-			star.material_override = SparkleStar.look(SWAP_COLORS[index % SWAP_COLORS.size()])
+			star.material_override = SparkleStar.look(colors[index % colors.size()])
 			star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			star.set_meta("angle", float(index) * 2.399963)
 			star.set_meta("reach", 0.55 + 0.45 * fposmod(float(index) * 0.381966, 1.0))
@@ -298,8 +327,8 @@ func _build(kind: StringName, parent: Node3D, at: Vector3, size: float, reduced:
 		var dot := SphereMesh.new()
 		dot.radius = 0.5
 		dot.height = 1.0
-		dot.radial_segments = 6
-		dot.rings = 3
+		dot.radial_segments = 12
+		dot.rings = 5
 		var look := _flat(DUST_COLOR, true)
 		for index in range(PUFFS_STILL if reduced else PUFFS):
 			var puff := MeshInstance3D.new()

@@ -208,6 +208,7 @@ func _build_mirror(control: Dictionary) -> void:
 		var wheel := ring(0.14,grip,Vector3.ZERO,hand)
 		wheel.rotation.x = PI/2.0
 		box(Vector3(0.035,0.26,0.035),CREAM,Vector3.ZERO,hand)
+	ContactShadows.raised(hand)
 	_journey_handles[control.id] = hand
 	_hand_controls[control.id] = control
 	mark_sound("control:%s" % control.id, hand)
@@ -750,6 +751,7 @@ func _press_swings(delta: float) -> void:
 ## for (kit/new_pieces.gd shove), from where the snapshot has it; one a wheel
 ## ride's car tipped off, past the car's end (tip_shove).
 func _knock_shove(knocked: Dictionary) -> Variant:
+	if knocked.has("bonked"): return super._knock_shove(knocked)
 	var slot := str(knocked.get("slot", ""))
 	if new_pieces == null or not actor_targets.has(slot): return null
 	if knocked.has("tipped"): return new_pieces.tip_shove(str(knocked.tipped), actor_targets[slot])

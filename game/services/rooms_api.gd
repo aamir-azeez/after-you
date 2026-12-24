@@ -391,6 +391,8 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	if path == "/v1/room-inbox": headers.append("X-AfterYou-Open-Turns: 1")
 	# A Hard room then carries hard: true, for the room cards' Hard pill.
 	if path == "/v1/room-inbox": headers.append("X-AfterYou-Room-Hard: 1")
+	# A duel's room then carries duel: true, so a phone that never played it leaves it to Duels too.
+	if path == "/v1/room-inbox": headers.append("X-AfterYou-Room-Duel: 1")
 	# Its first page then lists the friends asking this player into their duel party (duel_invites), for Home's card.
 	if path == "/v1/room-inbox": headers.append("X-AfterYou-Duel-Invites: 1")
 	# Its first page then counts the friend requests waiting (friend_requests), for Home's Friends row.

@@ -2,7 +2,8 @@ extends SceneTree
 ## A published level's new version takes over from the one before it ("version_of",
 ## content/chapters/index.gd): every surface offers only the new one, everything a
 ## player made on the old one still counts and still plays, and the two differ only
-## in the rules that let crossings go (core/physical/open_turns.gd let_go).
+## in the rules that let crossings go (core/physical/open_turns.gd let_go), and in
+## long-way-home@4 the solid front bed, which its partner walks behind.
 const Index = preload("res://content/chapters/index.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
@@ -11,6 +12,7 @@ const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
+const LongWayHomeV4 = preload("res://core/journey/long_way_home_v4_catalog.gd")
 const SoloRunWaiting = preload("res://services/solo_run_waiting.gd")
 const VERSIONS := {"high-and-low@2": "high-and-low@3", "conservatory@2": "conservatory@3", "long-way-home@3": "long-way-home@4"}
 ## What a new version's descriptor may say differently from the old one's.
@@ -55,6 +57,11 @@ func _same_level(old: String, new: String) -> void:
 		for stage: Dictionary in level.stages:
 			stage.erase("entry_latch_routes")
 			stage.gates = stage.gates.filter(func(gate: Dictionary) -> bool: return gate.route_id != "balcony-hatch")
+	if new == "long-way-home@4":
+		_check(not was.has("obstacles") and Canonical.same(now.obstacles, [LongWayHomeV4.FRONT_BED]), "%s adds only the front bed" % new)
+		now.erase("obstacles")
+		for point: Array in was.stages[1].receiver_route_cm:
+			if int(point[1]) == 272: point[1] = 224
 	_check(Canonical.same(was, now), "%s is %s in every other way" % [new, old])
 
 ## What the old version earned is the level's: places, the hard gate, its board and its journal.

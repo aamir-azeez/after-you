@@ -53,7 +53,11 @@ var _pumping := false
 ## from its code ("request_cancelled" or "request_queue_full").
 func run(work: Callable, refused: Callable, still: Callable = Callable(), coalesce: String = "") -> Dictionary:
 	if not coalesce.is_empty():
-		for waiting: Entry in _waiting:
+		# Newest first, and never past an entry with no key (a write): a read asked after a
+		# write must not be answered by one that goes out before it.
+		for index in range(_waiting.size() - 1, -1, -1):
+			var waiting: Entry = _waiting[index]
+			if waiting.key.is_empty(): break
 			if waiting.key != coalesce: continue
 			waiting.checks.append(still)
 			return await _result_of(waiting)

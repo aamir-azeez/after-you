@@ -29,6 +29,7 @@ extends RefCounted
 ## Presentation only: nothing here feeds the simulation.
 
 const Models = preload("res://presentation/kit/models.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FloorSpots = preload("res://presentation/kit/floor_spots.gd")
 const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
 const Props = preload("res://presentation/kit/props.gd")
@@ -342,6 +343,7 @@ func place(id: String, spot: Dictionary, look: Dictionary) -> Node3D:
 	else:
 		root = Models.still(MODEL, PART, colors, terrain)
 		root.position = spot.at
+		ContactShadows.mark(root)
 	_count += 1
 	root.name = "Anchor_%s_%d" % [id, _count]
 	_posts[root.get_instance_id()] = {"id": id, "rect": spot.rect, "y": float(spot.get("y", (spot.at as Vector3).y))}

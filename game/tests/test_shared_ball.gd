@@ -60,7 +60,7 @@ func _check(ok: bool, message: String) -> bool:
 
 func _numbers() -> void:
 	var level := Registry.definition(KEY)
-	_check(OpenControls.SHARED_BALL_RULES == [21] and 21 in OpenControls.OPEN_TURNS_RULES and 21 not in OpenControls.TIDE_RULES and OpenTurns.rules(21), "21 is open turns with the shared ball, without the tide")
+	_check(OpenControls.SHARED_BALL_RULES == [21, 26] and 21 in OpenControls.OPEN_TURNS_RULES and 21 not in OpenControls.TIDE_RULES and OpenTurns.rules(21), "21, and 26 where pips bonk, is open turns with the shared ball, without the tide")
 	_check(int(level.simulation_version) == 21 and int(Registry.definition("a-house-for-two@2").simulation_version) == 21 and int(Registry.definition("high-and-low@2").simulation_version) == 18, "A level with a ball pins 21 on open turns, one without keeps 18")
 	_check(not Cooperative.rules_allowed(level, 18), "The shared ball plays only on its own rules")
 	_check(Cooperative._record_version({"simulation_version": 21.0}) == 21, "A record names the shared ball rules, JSON floats included")

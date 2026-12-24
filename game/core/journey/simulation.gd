@@ -119,7 +119,7 @@ static func _proof(version: int = CURRENT_SIMULATION_VERSION) -> RefCounted:
 
 static func rules_allowed(definition: Dictionary, rules_version: int) -> bool:
 	var pinned := pinned_rules(definition)
-	return (rules_version == pinned if pinned > 0 else rules_version in [CURRENT_SIMULATION_VERSION, COMFORT_VERSION]) and turn_limits_valid(definition, rules_version)
+	return (rules_version in OpenControls.played(pinned) if pinned > 0 else rules_version in [CURRENT_SIMULATION_VERSION, COMFORT_VERSION]) and turn_limits_valid(definition, rules_version)
 
 static func pinned_rules(definition: Dictionary) -> int:
 	var declared: Variant = definition.get("simulation_version")
@@ -129,6 +129,7 @@ static func _record_version(record: Dictionary) -> int:
 	# JSON numbers arrive as floats.
 	var declared: Variant = record.get("simulation_version")
 	if declared is int or declared is float:
+		if int(declared) in OpenControls.BONK_RULES: return int(declared)
 		if declared == COMFORT_VERSION: return COMFORT_VERSION
 		if declared == COMFORT_ALIAS_VERSION: return COMFORT_ALIAS_VERSION
 		if declared == TIDE_RULES_VERSION: return TIDE_RULES_VERSION
@@ -285,6 +286,18 @@ func _deck_meets(surface: String, height: int) -> bool:
 	var deck := _deck_now(entry, stop)
 	var corner := _corner(stop)
 	return absi(int(deck[0]) - int(corner[0])) <= Navigation.STEP_CM and absi(int(deck[1]) - int(corner[1])) <= Navigation.STEP_CM and absi(int(deck[2]) - height) <= Navigation.STEP_CM
+
+## Pips bonk: the platforms carry pips, so nobody is knocked off one.
+func _rides(surface: String) -> bool:
+	return _stops.has(surface)
+
+func _rides_apart(a: Dictionary, b: Dictionary) -> bool:
+	if _decks.is_empty() or str(a.surface_id) == str(b.surface_id): return false
+	return [a, b].any(func(pip: Dictionary) -> bool: return _stops.has(str(pip.surface_id)) and _decks.has(str(_platforms[int(_stops[str(pip.surface_id)])][0].id)))
+
+## Pips bonk: a pip is never moved into a swing's lane.
+func _safe_spot(spot: Dictionary) -> bool:
+	return not _swing_plan.any(func(swing: Dictionary) -> bool: return Swings.in_lane(swing, spot))
 
 ## `player` (a pip, or an item resting loose) moved from platform stop `from`
 ## to the same spot on stop `to`: turned `turn` quarters about `pivot` on a

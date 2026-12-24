@@ -727,9 +727,7 @@ func create_duel_room(chapter: String, duel_id: String, board: String) -> String
 		return ""
 	var chosen := Registry.descriptor(chapter)
 	var body := {"idempotency_key": RoomsApi.new_key(), "level_id": chosen.level_id, "level_version": chosen.level_version, "definition_hash": chosen.definition_hash, "duel": ask}
-	var requested_rules := int(_simulation_versions().get(chapter, Registry.definition(chapter).simulation_version))
-	if requested_rules != int(Registry.definition(chapter).simulation_version):
-		body["simulation_version"] = requested_rules
+	# Both teams of a duel play the rules the server chose as the duel was made (backend v2/matched-rules.ts), so it asks for none.
 	var made := await _start_lobby("/v2/rooms", body)
 	# A public duel's room is known as one from the moment it is made (its partner is a stand-in).
 	if not made.is_empty(): DuelsClient.note_duel_room(duel_id, made)
@@ -815,7 +813,7 @@ func retry_lobby() -> String:
 	if not await open_room(room.room_id):
 		# So does one whose turns were made before the level changed.
 		return _settle_old_join(request) if request.path == "/v2/rooms/join" and _open_before_update else ""
-	if request.path == "/v2/rooms" and (coordinator.chapter_key() != Registry.resolve(request.body) or coordinator.snapshot().get("simulation_version") != request.body.get("simulation_version")):
+	if request.path == "/v2/rooms" and (coordinator.chapter_key() != Registry.resolve(request.body) or (not request.body.has("duel") and coordinator.snapshot().get("simulation_version") != request.body.get("simulation_version"))):
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_DD6B81F86F45
 		return ""
 	var next := _index.duplicate(true)
@@ -1519,7 +1517,7 @@ func _valid_index(value: Dictionary) -> bool:
 		# A duel's room (create_duel_room) names its duel; never a hard room.
 		var duel_room: bool = body.has("duel")
 		if duel_room and (hard_room or not DuelsClient.valid_room_ask(body.duel)): return false
-		return body.size() == (5 if optional_pin else 4) + int(hard_room) + int(duel_room) and body.get("idempotency_key") is String and body.idempotency_key.length() == 36 and not Registry.resolve(body).is_empty() and (not optional_pin or (Typed.whole_number(body.simulation_version) and int(body.simulation_version) in Registry.supported_rules(Registry.resolve(body)) and int(body.simulation_version) != int(Registry.definition(Registry.resolve(body)).simulation_version)))
+		return body.size() == (5 if optional_pin else 4) + int(hard_room) + int(duel_room) and body.get("idempotency_key") is String and body.idempotency_key.length() == 36 and not Registry.resolve(body).is_empty() and (not optional_pin or (Registry.plays(Registry.resolve(body), body.simulation_version) and int(body.simulation_version) != int(Registry.definition(Registry.resolve(body)).simulation_version)))
 	var optional_versions: bool = body.has("supported_simulation_versions")
 	return body.size() == (2 if optional_versions else 1) and body.get("invite_code") is String and body.invite_code.length() == 20 and (not optional_versions or Typed.same(body.supported_simulation_versions, [2, 4, 5]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8, 9]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8, 9, 11]) or Typed.same(body.supported_simulation_versions, [2, 4, 5, 6, 7, 8, 9, 10, 11]) or Typed.same(body.supported_simulation_versions, JOIN_SIMULATION_VERSIONS) or Typed.same(body.supported_simulation_versions, JOIN_SIMULATION_VERSIONS + [11, 12, 13, 18, 19, 20, 21]) or Typed.same(body.supported_simulation_versions, JOIN_SIMULATION_VERSIONS + ROOM_LEVEL_JOIN_VERSIONS))
 
