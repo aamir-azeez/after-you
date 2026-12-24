@@ -20,7 +20,8 @@ const STAGES := {
 	"change-sides": {"title": "Crossed Poles", "hint_a": "The poles cross over. Your side holds up the other side.", "hint_b": "Somebody has to go over first."},
 	"the-pearl": {"title": "The Heavy Bit", "hint_a": "No jumping with the cap. Walk across when the canvas is level.", "hint_b": "You could always go up and get the ropes first."},
 }
-const PIECES := {"claw": "pedestal", "cushion": "pedestal"}
+const PIECES := {"claw": "pedestal", "cushion": "pedestal", "tail": "canvas", "one": "canvas", "two": "canvas", "three": "canvas", "near-low": "canvas", "near-high": "canvas",
+	"far-high": "canvas", "far-low": "canvas", "first": "canvas", "second": "canvas", "third": "canvas"}
 ## Up off a friend's head on a cool box: past the first bay of a climb, or over to the far side.
 const BOOSTS := ["back", "shoulder", "neck"]
 const BACK := 264
@@ -76,7 +77,7 @@ static func source() -> Dictionary:
 		"stages": [
 			{"id": "the-tail", "floors": ["yard", "back"], "blocks": [_board("tail-pole", 590, 160, "yard", 0), _board("tail-rein", 790, -340, "back", BACK), _hump("tail", ["tail-pole", "tail-rein"]), _goal("tail-lamp", 920, -200, "back", BACK)]},
 			{"id": "the-dance", "floors": ["back", "shoulder"], "blocks": [_board("pole-one", 950, -250, "back", BACK), _board("pole-two", 1250, -250, "back", BACK), _board("pole-three", 1550, -250, "back", BACK),
-				_board("odd-rein", 1850, -780, "shoulder", SHOULDER), _board("even-rein", 1850, -560, "shoulder", SHOULDER),
+				_board("odd-rein", 1840, -800, "shoulder", SHOULDER), _board("even-rein", 1840, -670, "shoulder", SHOULDER),
 				_hump("one", ["pole-one", "odd-rein"]), _hump("two", ["pole-two", "even-rein"]), _hump("three", ["pole-three", "odd-rein"]), _goal("shoulder-lamp", 2060, -680, "shoulder", SHOULDER)]},
 			{"id": "change-sides", "floors": ["shoulder", "far-side", "neck"], "blocks": [_board("west-low", 2385, -640, "shoulder", SHOULDER), _board("west-high", 2385, -500, "shoulder", SHOULDER), _board("east-low", 3135, -640, "far-side", SHOULDER), _board("east-high", 3135, -500, "far-side", SHOULDER),
 				_board("low-rein", 2600, -1140, "neck", NECK), _board("high-rein", 2920, -1140, "neck", NECK),
@@ -98,8 +99,8 @@ const ROUTE := {
 	# Turn 3 goes up on that.
 	"the-dance": {"turns": [
 		[["wait", 60], ["walk", [950, -250]], ["wait", 85], ["walk", [1250, -250]], ["wait", 50], ["walk", [1550, -250]], ["wait", 65], ["walk", [1200, -200]], ["walk", [980, -300]], ["walk", [980, -390]], ["jump", [950, -530], "one-low"], ["wait", 5]],
-		[["walk", [900, -390]], ["jump", [950, -530], "one-up"], ["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1850, -700]], ["before_end", 0], ["walk", [1850, -780]], ["wait", 80], ["walk", [1850, -560]], ["wait", 50], ["walk", [1850, -780]], ["wait", 60], ["walk", [2032, -680]]],
-		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-up"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2088, -680]]],
+		[["walk", [900, -390]], ["jump", [950, -530], "one-up"], ["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1840, -735]], ["before_end", 0], ["walk", [1840, -800]], ["wait", 80], ["walk", [1840, -670]], ["wait", 75], ["walk", [1840, -800]], ["wait", 60], ["walk", [2032, -680]]],
+		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2088, -680]]],
 	]},
 	# Turn 1 is a step on the cool box, then gets on the near bay. Turn 2 goes over its head to the far side, lifts the near
 	# bays and gets on the far one. Turn 3 rides up and lifts the far bays by the ropes. Turn 4 rides those.
@@ -128,8 +129,8 @@ const OTHER := {
 	# The step first, then only the second and third poles.
 	"the-dance": {"turns": [
 		[["walk", [1000, -330]], ["jump", [1122, -380], "crate"], ["wait", 115], ["walk", [1150, -330]], ["walk", [1250, -250]], ["wait", 50], ["walk", [1550, -250]], ["wait", 65], ["walk", [1200, -200]], ["walk", [980, -300]], ["walk", [980, -390]], ["jump", [950, -530], "one-low"], ["wait", 5]],
-		[["walk", [980, -340]], ["wait", 35], ["jump", [1070, -380], "crate"], ["jump", [1122, -380], "on:p1"], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-up"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1850, -700]], ["before_end", 0], ["walk", [1850, -780]], ["wait", 80], ["walk", [1850, -560]], ["wait", 50], ["walk", [1850, -780]], ["wait", 60], ["walk", [2032, -680]]],
-		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-up"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2088, -680]]],
+		[["walk", [980, -340]], ["wait", 35], ["jump", [1070, -380], "crate"], ["jump", [1122, -380], "on:p1"], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-up"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1840, -735]], ["before_end", 0], ["walk", [1840, -800]], ["wait", 80], ["walk", [1840, -670]], ["wait", 75], ["walk", [1840, -800]], ["wait", 60], ["walk", [2032, -680]]],
+		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2088, -680]]],
 	]},
 	# Nobody goes down the far side: the near side's own pole lifts the bay the friend stopped on.
 	"change-sides": {"turns": [
@@ -148,8 +149,8 @@ const OTHER := {
 static var DATA := Kit.dressing({
 	"look": "lantern_night", "ground": {"*": "moon_dock"},
 	"props": {"*": [
-		{"kind": "crate", "at": [780, 50], "surface": "yard", "size": 2.82},
-		{"kind": "crate", "at": [1100, -385], "surface": "back", "size": 2.82},
-		{"kind": "crate", "at": [2410, -800], "surface": "shoulder", "size": 2.82},
+		{"kind": "crate", "at": [780, 62], "surface": "yard", "size": 2.82},
+		{"kind": "crate", "at": [1100, -360], "surface": "back", "size": 2.82},
+		{"kind": "crate", "at": [2400, -798], "surface": "shoulder", "size": 2.82},
 	]},
 })
