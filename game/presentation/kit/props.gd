@@ -175,7 +175,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 			var walk := Rect2(path[0], Vector2.ZERO)
 			for point: Vector2 in path: walk = walk.expand(point)
 			return {"rect": walk.grow(0.09), "height": 0.0, "base": float(spec.get("y", 0)) / 100.0, "flat": true}
-		"stamp_keeper": half = Vector2(0.5, 0.55) * s; height = 1.25 * s
+		"stamp_keeper": half = Vector2(0.5, 0.7) * s; height = 1.25 * s
 		"story_bit":
 			var box := Models.bounds(_bit_path(spec), _bit_part(spec))
 			half = Vector2(maxf(absf(box.position.x), absf(box.end.x)), maxf(absf(box.position.z), absf(box.end.z))) * s; height = box.end.y * s

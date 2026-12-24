@@ -21,10 +21,10 @@ const WORK := "work"
 const COLORS := {"desk": Color("a9754a"), "desk_leg": Color("855a39"), "tin": Color("8d9aa0"), "ink": InkCircle.INK,
 	"paper": Color("f4ecd8"), "crate": Color("b8925f"), "crate_band": Color("8a6a44")}
 ## Where the desk's things stand from his feet (metres): [part, x, y, z, turn in degrees].
-const SET := [["desk", 0.0, 0.0, 0.395, 0.0], ["inkpad", 0.302, 0.193, 0.37, -6.0], ["pile", -0.294, 0.193, 0.378, 0.0], ["sheet", 0.008, 0.193, 0.378, 4.0]]
+const SET := [["desk", 0.0, 0.0, 0.479, 0.0], ["inkpad", 0.302, 0.126, 0.445, -6.0], ["pile", -0.294, 0.126, 0.462, 0.0], ["sheet", 0.008, 0.126, 0.462, 4.0]]
 ## The circles he has already made: on the sheet under the stamp and on his pile
 ## [x, y, z, radius, variant].
-const PRINTED := [[0.008, 0.2, 0.378, 0.05, 1], [-0.31, 0.27, 0.34, 0.046, 2], [-0.26, 0.27, 0.43, 0.046, 3]]
+const PRINTED := [[0.008, 0.133, 0.462, 0.05, 1], [-0.31, 0.204, 0.425, 0.046, 2], [-0.26, 0.204, 0.5, 0.046, 3]]
 
 var clip := WORK
 var _meta: Dictionary = {}
