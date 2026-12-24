@@ -38,7 +38,7 @@ const DATA := {
 	"home_keepsake": {
 		"builder": "res://presentation/keepsakes/glasshouse.gd",
 		"island": "journey_left",
-		"slot": [0.0, 0.8],
+		"slot": [0.0, 1.0],
 		"copy": {
 			"name": PlayerCopy.KEEPSAKE_GLASSHOUSE_NAME,
 			"action": PlayerCopy.KEEPSAKE_GLASSHOUSE_ACTION,

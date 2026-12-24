@@ -345,6 +345,14 @@ static func raised(node: Node3D, spins: bool = false) -> void:
 	node.add_to_group(RAISED_GROUP)
 	touch()
 
+## As raised(), for a thing whose mesh casts the wrong shape (a car's wheels,
+## sides and back all in one box): one flat `plate` in `node`'s space casts,
+## whole, so the shadow keeps the thing's outline and turns and tips with it.
+static func raised_plate(node: Node3D, plate: AABB) -> void:
+	node.set_meta(RAISED_META, [{"box": plate, "xform": Transform3D.IDENTITY, "ring": -1, "strength": 1.0, "whole": true}])
+	node.add_to_group(RAISED_GROUP)
+	touch()
+
 static func _raise_under(node: Node, to_node: Transform3D, spins: bool, parts: Array) -> void:
 	for child: Node in node.get_children():
 		if not child is Node3D or child.is_in_group(GROUP) or child.is_in_group(RAISED_GROUP) or not (child as Node3D).visible: continue
@@ -370,7 +378,7 @@ static func _raised_casts(part: Dictionary, at: Transform3D, grounds: Array[Node
 	var spans := Vector3(box.size.x * xform.basis.x.length(), box.size.y * xform.basis.y.length(), box.size.z * xform.basis.z.length())
 	var long := ring if ring >= 0 else spans.max_axis_index()
 	var along_world := xform.basis[long].normalized()
-	var count := maxi(1, ceili(spans[long] * Vector2(along_world.x, along_world.z).length() / RAISED_PIECE))
+	var count := 1 if part.has("whole") else maxi(1, ceili(spans[long] * Vector2(along_world.x, along_world.z).length() / RAISED_PIECE))
 	for piece in range(count):
 		var sub := box
 		sub.size[long] = box.size[long] / count
@@ -827,6 +835,10 @@ static func _light(look: ShaderMaterial) -> void:
 	look.set_shader_parameter("sun_cast", Vector4(fall.x, fall.y, PIP_CAST_RADIUS, PIP_CAST_SOFT))
 	look.set_shader_parameter("sun_strength", PIP_CAST_STRENGTH if fall != Vector2.ZERO else 0.0)
 
+## How far along the floor a height's sun shadow slides, per metre.
+static func pip_slide() -> Vector3:
+	return _pip_sun
+
 ## Turns every pip's sun shadow along `offset` (the floor offset per metre of
 ## height; zero for none).
 static func _light_pips(offset: Vector3) -> void:
@@ -1219,6 +1231,9 @@ func refresh(step: float = 0.0) -> void:
 	if _draw == null or not is_inside_tree(): return
 	var members := get_tree().get_node_count_in_group(GROUP) + get_tree().get_node_count_in_group(ROPE_GROUP) + get_tree().get_node_count_in_group(RAISED_GROUP)
 	var grounds := get_tree().get_node_count_in_group(GROUND_GROUP)
+	# Something started or stopped playing: what stands raised is cast where it
+	# is now, however little it moved since the last cast.
+	var played := _plays != _played
 	if _dirty or members != _members or grounds != _grounds_seen or _touches != _touched:
 		_gather(members, grounds)
 	else:
@@ -1226,7 +1241,7 @@ func refresh(step: float = 0.0) -> void:
 		_follow()
 	if not _movers.is_empty(): _follow_parts(step)
 	_follow_ropes()
-	_follow_raised()
+	_follow_raised(played)
 	if not _to_bake.is_empty(): _bake_some()
 
 func _on_member_shown() -> void:
@@ -1352,7 +1367,7 @@ func _lay_raised() -> void:
 
 ## Once a raised node moved (a cage riding, a crank turning), its floors bake
 ## again round what changed.
-func _follow_raised() -> void:
+func _follow_raised(exact: bool = false) -> void:
 	var moved := false
 	for entry: Array in _raised:
 		if not is_instance_valid(entry[0]) or not (entry[0] as Node3D).is_inside_tree():
@@ -1360,7 +1375,7 @@ func _follow_raised() -> void:
 			return
 		var now := (entry[0] as Node3D).global_transform
 		var was: Transform3D = entry[1]
-		if now.origin.distance_to(was.origin) < RAISED_MOVE and now.basis.x.distance_to(was.basis.x) < RAISED_TURN and now.basis.y.distance_to(was.basis.y) < RAISED_TURN and now.basis.z.distance_to(was.basis.z) < RAISED_TURN: continue
+		if now == was or not exact and now.origin.distance_to(was.origin) < RAISED_MOVE and now.basis.x.distance_to(was.basis.x) < RAISED_TURN and now.basis.y.distance_to(was.basis.y) < RAISED_TURN and now.basis.z.distance_to(was.basis.z) < RAISED_TURN: continue
 		entry[1] = now
 		_cast_raised(entry)
 		moved = true
