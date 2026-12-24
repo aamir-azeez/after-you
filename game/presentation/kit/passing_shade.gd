@@ -13,7 +13,7 @@ const SLIDE := 2.6
 const DRIFT := 0.12
 ## The toss: when it starts, how fast it goes up (m/s), how fast that wears off, its flips a second and how long it is seen (s).
 const TOSS := 0.5
-const UP := 14.0
+const UP := 6.0
 const SLOWS := 1.3
 const FLIPS := 1.6
 const GONE := 1.9
@@ -31,10 +31,13 @@ var _tossed: Node3D
 var _hand := Vector3.ZERO
 var _size := 1.0
 var _toss := 1000.0
+var _cue := ""
+## Sounds it (space_world.gd play_cue).
+var _play := Callable()
 var _floors: Array = []
 
 ## `spec`: "floors" [[x0, z0, x1, z1, height] cm, ...], "from" and "to" [x, z] m its middle as it comes and as it stays, "radius" m,
-## "bite" true for one with a bite out of it, "tossed" {"model", "part", "colors", "at" [x, height, z] m}.
+## "bite" true for one with a bite out of it, "tossed" {"model", "part", "colors", "at" [x, height, z] m, "cue" (what it sounds like as it goes)}.
 static func build(spec: Dictionary, parent: Node3D) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/passing_shade.gd").new()
 	piece._make(spec, parent)
@@ -66,6 +69,7 @@ func _make(spec: Dictionary, parent: Node3D) -> void:
 		_tossed = Node3D.new()
 		root.add_child(_tossed)
 		_size = float(spec.tossed.get("size", 1.0))
+		_cue = str(spec.tossed.get("cue", ""))
 		Models.moving(str(spec.tossed.model), str(spec.tossed.part), colors, _tossed)
 	_pose(0.0)
 
@@ -91,13 +95,15 @@ func present(finished: bool, immediate: bool) -> void:
 
 func advance(delta: float, clock: float, _pips: PackedVector3Array, still: bool) -> void:
 	_age = 1000.0 if still else _age + delta
+	if not still and _play.is_valid() and _toss < TOSS and _toss + delta >= TOSS: _play.call(_cue)
 	_toss = 1000.0 if still else _toss + delta
 	for node: Node3D in _crowd: Lively.hold(node, _finished or _toss < TOSS + GONE + 0.8, clock)
 	_pose(0.0 if still else clock)
 
 ## The stage opens: up it goes.
-func rise() -> void:
+func rise(play: Callable = Callable()) -> void:
 	_toss = 0.0
+	_play = play if not _cue.is_empty() else Callable()
 
 func _pose(clock: float) -> void:
 	var there := 1.0 - pow(1.0 - clampf(_age / SLIDE, 0.0, 1.0), 3.0) if _finished else 0.0

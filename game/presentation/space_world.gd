@@ -186,6 +186,8 @@ func _lost() -> Array:
 const SIGHTS := {"passing_shade": "res://presentation/kit/passing_shade.gd"}
 var _sights: Array[RefCounted] = []
 var _sight_names: Array[String] = []
+## How a sight sounds (soundscape play_fixed_cue), given by the screen that plays the level.
+var play_cue := Callable()
 func _build_sights(stage_id: String) -> void:
 	_sights.clear()
 	_sight_names.clear()
@@ -251,7 +253,7 @@ func glance_at_goal() -> float:
 	_follow_center = _whole_view().center
 	_follow_size = _whole_view().size
 	for sight: RefCounted in _sights:
-		if sight.has_method("rise"): sight.rise()
+		if sight.has_method("rise"): sight.rise(play_cue)
 	_frame_camera()
 	return _glance_left
 

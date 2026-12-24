@@ -789,6 +789,7 @@ func _marks_drops() -> bool:
 	return true
 
 func _build_gate_links(view: Dictionary) -> void:
+	_tie_tables(view)
 	var on_floor := str(dressing.get("cables", "")) == "floor"
 	for gate: Dictionary in view.get("gates", []):
 		var route: Dictionary = {}
@@ -802,6 +803,23 @@ func _build_gate_links(view: Dictionary) -> void:
 			if str(mechanism.id) not in PairTags.references(gate): continue
 			var start := _at(mechanism) + Vector3(0, LINK_LIFT, 0)
 			if not on_floor or (_shares_floor(start, Vector3(end.x, start.y, start.z)) and _shares_floor(Vector3(end.x, start.y, start.z), end)): _cabled[str(route.id)] = true
+
+## The [lever, crossing] pairs a fold table ties with its own rope (kit/pieces/fold_table.gd stay).
+var _tied: Array = []
+
+func _tie_tables(view: Dictionary) -> void:
+	_tied.clear()
+	for gate: Dictionary in view.get("gates", []):
+		var table: Variant = crossing_pieces.get(str(gate.route_id))
+		if not table is FoldTable: continue
+		for lever: Dictionary in view.get("levers", []):
+			if str(lever.id) not in PairTags.references(gate): continue
+			table.stay((_decks[str(gate.route_id)] as Node3D).transform.affine_inverse() * _at(lever))
+			_tied.append([str(lever.id), str(gate.route_id)])
+
+## What this world's own pieces already link, so no pipe is laid (kit/control_links.gd shown_by).
+func shown_links() -> Array:
+	return _tied
 
 ## Both points lie on one walkable island at the same height.
 func _shares_floor(a: Vector3, b: Vector3) -> bool:
