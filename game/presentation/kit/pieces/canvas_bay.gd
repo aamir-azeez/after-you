@@ -6,8 +6,8 @@ extends RefCounted
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 ## The stripes on top (pale, so either pip shows on them), the scallops, the cord round the edge.
-const TOP := [Color("f4e7cb"), Color("8fb4d3")]
-const EDGE := [Color("e8803c"), Color("3f6ea3")]
+const TOP := [Color("f6c08c"), Color("8fb4d3")]
+const EDGE := [Color("f0914a"), Color("4f86b5")]
 const CORD := Color("fbf3e0")
 const SLACK := Color("d9c6a2")
 const POLE := Color("e2b877")
