@@ -551,7 +551,7 @@ func _shore(island: Dictionary, _color: Color) -> void:
 	for drop: Dictionary in current_level.get("drops", []):
 		if drop.surface_id == island.id: hole = drop
 	# A drop keeps a real opening in its floor; no decal covers it.
-	Surfaces.build(island, style, raised, false, _floor_shape(island, hole.get("rect_cm", [])))
+	Surfaces.build(island, style, raised, false, _floor_shape(island, hole.get("rect_cm", [])), [], _floor_slots(island))
 	if str(island.id) in waters.water.get("piers", []):
 		# A floor on piers: water runs under it, so it gets no walls.
 		raised.set_meta("tide_occluder", true)

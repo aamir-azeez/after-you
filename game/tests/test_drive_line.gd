@@ -211,6 +211,8 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 			flush += 1
 			_check(float(part.high) <= line._base + DriveLine.FLUSH, "%s lies flush in the floor (%.3f m over it, most %.2f)" % [part.name, float(part.high) - line._base, DriveLine.FLUSH])
 			continue
+		# The hoist rope runs slantwise, so it is checked along its line below.
+		if part.name == "DriveRope": continue
 		# The rope's end off its sheave and the toggle on it are a thread.
 		if part.name in ["DriveRopeDrop", "drive_toggle"]: continue
 		for space: Dictionary in PropRules.walkable(view):
@@ -218,9 +220,30 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 			if float(part.low) > top + PIP_TOP or float(part.high) < float(space.y): continue
 			stood += 1
 			_check(not (space.rect as Rect2).grow(body).intersects(rect.grow(-0.005)), "%s at %s stands clear of %s" % [part.name, rect, space.name])
+	# The crank, up and pressed, by its own corners: it swings, so a level box round it says too much.
+	for share: float in [0.0, 1.0]:
+		line.set_press(share)
+		var rect := _footprint(line._crank)
+		for space: Dictionary in PropRules.walkable(view): _check(not (space.rect as Rect2).grow(body).intersects(rect.grow(-0.005)), "The crank, pressed %.0f, at %s stands clear of %s" % [share, rect, space.name])
+	line.set_press(0.0)
+	# The hoist rope goes over every pip's head.
+	var rope: Node3D = line.root.get_node("DriveRope")
+	for step: int in range(41):
+		var at: Vector3 = rope.position + rope.basis.y.normalized() * line.rope_length * (float(step) / 40.0 - 0.5)
+		for space: Dictionary in PropRules.walkable(view):
+			if (space.rect as Rect2).grow(body).has_point(Vector2(at.x, at.z)): _check(at.y > float(space.y) + float(space.rise) + PIP_TOP, "The hoist rope at %s passes over a pip's head on %s" % [at, space.name])
 	_check(on_board == 1, "The pad has its own lever on its board")
 	_check(flush >= 5, "The hood, the channel, the rod and the collars were found (%d) and lie flush" % flush)
 	_check(stood >= 4, "The drive's floor posts were found (%d) to be checked" % stood)
+
+## The level rectangle (m) the meshes under `node` cover, by their own corners.
+func _footprint(node: Node3D) -> Rect2:
+	var found := Rect2()
+	for mesh: MeshInstance3D in [node] + node.find_children("*", "MeshInstance3D", true, false) if node is MeshInstance3D else node.find_children("*", "MeshInstance3D", true, false):
+		for corner: Vector3 in mesh.mesh.get_faces():
+			var at := mesh.global_transform * corner
+			found = Rect2(at.x, at.z, 0, 0) if found == Rect2() else found.expand(Vector2(at.x, at.z))
+	return found
 
 func _check(ok: bool, what: String) -> void:
 	checks += 1

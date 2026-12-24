@@ -58,8 +58,8 @@ const CRANK_AT := 0.12
 ## and the crank's arm is ARM long from the shaft's axis to its pin; the pad's lever pivots this far in from its frame's
 ## edge and up (the model's hinge), the rod's pad-end eye rests this far out of the edge, the hood is this long, and the
 ## channel stops this far short of the shaft (the lip's edge).
-const ROD_Y := 0.02
-const ARM := 0.79
+const ROD_Y := 0.011
+const ARM := 0.80
 const LEVER_IN := 0.03
 const LEVER_UP := 0.07
 const ROD_START := 0.08
@@ -236,7 +236,6 @@ func _pad_link(run: Dictionary) -> void:
 	_crank = _mover("drive_crank", Transform3D(Basis(along, out.cross(along), out), run.axis))
 	set_press(0.0, true)
 	_note("drive_rod", _rod.get_parent())
-	_note("drive_crank", _crank.get_parent())
 
 ## The crank's lean (radians) from straight down with the pad pressed `share` of the way.
 static func crank_lean(share: float) -> float:
