@@ -23,9 +23,9 @@ const COLORS := {
 ## kind -> "half": half its footprint (x, z) and its height, m at size 1; "parts": [{"part", "at" [x, y, z], "size", "rot", "how"}]
 ## (a plain string is a still part at the foot); "tint": the slot "color" paints; "foot": the share of the footprint on the floor.
 const KINDS := {
-	"moon_lamp": {"half": Vector3(0.2, 0.2, 1.62), "parts": ["moon_lamp", {"part": "moon_lamp_light"}]},
+	"moon_lamp": {"half": Vector3(0.45, 0.18, 1.62), "parts": ["moon_lamp", {"part": "moon_lamp_light"}]},
 	"star_lamp": {"half": Vector3(0.12, 0.12, 0.9), "parts": ["star_lamp", {"part": "star_lamp_light"}]},
-	"moon_tree": {"half": Vector3(0.52, 0.45, 1.62), "tint": "leaf", "variants": [["moon_tree_a"], ["moon_tree_b"]]},
+	"moon_tree": {"half": Vector3(0.58, 0.55, 1.62), "tint": "leaf", "variants": [["moon_tree_a"], ["moon_tree_b"]]},
 	"moss_puff": {"half": Vector3(0.42, 0.3, 0.52), "tint": "pink", "parts": ["moss_puff"]},
 	"star_flowers": {"half": Vector3(0.32, 0.22, 0.15), "tint": "petal", "parts": ["star_flowers"]},
 	"cheese_rock": {"half": Vector3(0.44, 0.36, 0.5), "parts": ["cheese_rock"]},
@@ -61,7 +61,7 @@ const KINDS := {
 	"cogs": {"half": Vector3(0.52, 0.2, 1.1), "tint": "gold", "parts": ["cog_post", {"part": "cog_big", "at": [0, 0.62, 0], "how": {"move": "spin", "rate": 0.5, "near": 0.9, "again": 3.0}},
 		{"part": "cog_small", "at": [0.42, 0.88, 0], "how": {"move": "spin", "rate": -0.857}}]},
 	"star_jar": {"half": Vector3(0.19, 0.19, 0.6), "parts": ["star_jar", {"part": "star_jar_light"}, {"part": "star_jar_glass", "glass": true}]},
-	"leaf_bough": {"half": Vector3(0.95, 0.35, 0.45), "hangs": 0.65, "tint": "leaf", "parts": ["leaf_bough", {"part": "hung_lantern", "at": [0.62, 0.04, 0.16], "how": {"move": "sway", "angle": 0.09, "rate": 1.2}, "kids": {"Light": {"part": "hung_lantern_light"}}}]},
+	"leaf_bough": {"half": Vector3(1.45, 0.35, 0.45), "hangs": 0.65, "tint": "leaf", "parts": ["leaf_bough", {"part": "hung_lantern", "at": [0.62, 0.04, 0.16], "how": {"move": "sway", "angle": 0.09, "rate": 1.2}, "kids": {"Light": {"part": "hung_lantern_light"}}}]},
 }
 ## Drawn along "from" to "to" (cm): "section" [part, its length, m], and "end" the last post.
 const LINES := {"star_fence": {"section": ["star_fence", 0.5], "end": "star_post", "tint": "gold"}}

@@ -224,6 +224,7 @@ static func every_key() -> Array[String]:
 	return result
 
 static func _space_data(key: String) -> Dictionary:
+	Space.file(key)
 	_space_lock.lock()
 	if not _space.has(key):
 		var data: Dictionary = OPTIONAL.duplicate(true)
