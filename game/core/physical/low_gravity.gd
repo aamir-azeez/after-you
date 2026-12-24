@@ -29,6 +29,7 @@ const HopPath = preload("res://core/physical/hop_path.gd")
 const Navigation = preload("res://core/cooperative/navigation.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const PipContact = preload("res://core/physical/pip_contact.gd")
+const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const KEY := "gravity"
 ## The input and the record's optional header: the presses' ticks, increasing, joined by ",".
 const PRESS := "jump"
@@ -44,6 +45,8 @@ const STEER := 4
 ## A press this many ticks before landing jumps again at once.
 const BUFFER_TICKS := 6
 const LOCK_TICKS := 8
+## How far a deck lifts a pip while it squats, at most.
+const SQUAT_LIFT_CM := HopPath.SQUAT_TICKS * maxi(PiecesRules.LIFT_CM_A_SECOND, PiecesRules.RAFT_CM_A_SECOND) / PiecesRules.TICKS_A_SECOND + 1
 const BODY := Solid.BODY_CM
 const STEP := Navigation.STEP_CM
 ## A pip's head: how high over its feet, and how far from its middle another pip still stands on it.
@@ -97,12 +100,27 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 		floors.append({"id": str(island.id), "rect": island.rect_cm, "top": int(island.height_cm)})
 		lowest = mini(lowest, int(island.height_cm))
 	var stops: Dictionary = {}
+	# Every top a jump may come down on, wherever this turn's world has it (longest_ticks): a platform at its lowest, over all its way.
+	var landings: Array = floors.duplicate()
 	for platform: Dictionary in stage.get("platforms", []):
-		for id: Variant in platform.stops: stops[str(id)] = true
+		var sweep: Dictionary = {}
+		for id: Variant in platform.stops: stops[str(id)] = sweep
 	var decks: Array = []
 	var bridges: Array = []
 	for bridge: Dictionary in level.get("bridges", []):
-		(decks if stops.has(str(bridge.id)) else bridges).append({"id": str(bridge.id), "rect": bridge.rect_cm, "top": int(bridge.height_cm)})
+		var top := {"id": str(bridge.id), "rect": bridge.rect_cm, "top": int(bridge.height_cm)}
+		if not stops.has(top.id):
+			bridges.append(top)
+			landings.append(top)
+			continue
+		var sweep: Dictionary = stops[top.id]
+		if sweep.is_empty():
+			sweep.merge({"rect": top.rect, "top": top.top, "high": top.top})
+			landings.append(sweep)
+		sweep.rect = [mini(sweep.rect[0], top.rect[0]), mini(sweep.rect[1], top.rect[1]), maxi(sweep.rect[2], top.rect[2]), maxi(sweep.rect[3], top.rect[3])]
+		sweep.top = mini(sweep.top, top.top)
+		sweep.high = maxi(sweep.high, top.top)
+		decks.append(top.merged({"sweep": sweep}))
 	var boxes: Array = []
 	for box: Dictionary in level.get("obstacles", []):
 		var stands := box.has("top_cm")
@@ -110,7 +128,9 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 	var drums: Array = []
 	for solid: Dictionary in solids:
 		drums.append({"id": str(solid.id), "x": int(solid.position_cm[0]), "z": int(solid.position_cm[1]), "radius": int(solid.solid.radius_cm), "canopy": bool(solid.solid.get("canopy", false)), "top": int(heights.get(str(solid.get("surface_id", "")), 0)) + Solid.top_cm(solid)})
-	return {"rise": HOP_CM * 100 / percent, "ticks": HOP_TICKS * 100 / percent / 2 * 2, "floors": floors, "bridges": bridges, "decks": decks, "boxes": boxes, "drums": drums, "lowest": lowest}
+	landings.append_array(boxes.filter(func(box: Dictionary) -> bool: return box.stands))
+	for drum: Dictionary in drums: landings.append({"rect": [drum.x - drum.radius, drum.z - drum.radius, drum.x + drum.radius, drum.z + drum.radius], "top": drum.top})
+	return {"rise": HOP_CM * 100 / percent, "ticks": HOP_TICKS * 100 / percent / 2 * 2, "floors": floors, "bridges": bridges, "decks": decks, "boxes": boxes, "drums": drums, "landings": landings, "lowest": lowest}
 
 ## How far over its take-off a pip is `tick` ticks into a flight (below it, past the end).
 static func rise(low: Dictionary, tick: int) -> int:
@@ -144,12 +164,58 @@ static func move(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 static func may_jump(sim: RefCounted, slot: String) -> bool:
 	return sim._drowned.is_empty() and not sim.holds_item(slot)
 
-## Whether the turn is over before a jump from here comes down again: no turn ends in the air.
+## Whether the turn may be over before a jump from here comes down: no turn ends in the air. The friend's replay is refused
+## where its own turn was (or with no time for any jump), whatever moved since.
 static func jump_late(sim: RefCounted, slot: String) -> bool:
-	return _runs_out(sim, slot, HopPath.SQUAT_TICKS + int(sim._low.ticks))
+	if _runs_out(sim, slot, HopPath.SQUAT_TICKS + int(sim._low.ticks)): return true
+	if slot != sim.active_slot: return sim._friend_cuts.has(_late_key(sim.handoff_tick + sim.tick))
+	return _runs_out(sim, slot, longest_ticks(sim, slot))
+
+static func _late_key(tick: int) -> String:
+	return "late:%d" % tick
 
 static func _may_leap(sim: RefCounted, slot: String) -> bool:
-	return may_jump(sim, slot) and not jump_late(sim, slot)
+	if not may_jump(sim, slot): return false
+	if not jump_late(sim, slot): return true
+	if slot == sim.active_slot: sim._cuts[_late_key(sim.tick)] = true
+	return false
+
+## The ticks from a press here to the latest landing its jump can have: on the lowest top the stick can still take it to.
+## In the air, from what it is about to come down on.
+static func longest_ticks(sim: RefCounted, slot: String) -> int:
+	var low: Dictionary = sim._low
+	var at := actual(sim, slot)
+	if flying(sim._players[slot]):
+		var below: Variant = ground(sim, slot)
+		if below != null: at.y = below
+	for deck: Dictionary in low.decks:
+		if deck.id == str(sim._players[slot].surface_id): at.y += clampi(int(deck.sweep.high) - at.y, 0, SQUAT_LIFT_CM)
+	var here := Vector2i(at.x, at.z)
+	var island: Dictionary = {}
+	for floor: Dictionary in low.floors:
+		if int(floor.top) <= at.y and _apart(here, floor.rect) == 0 and (island.is_empty() or int(floor.top) > int(island.top)): island = floor
+	var lowest := at.y
+	for landing: Dictionary in low.landings:
+		if int(landing.top) < lowest and _reaches(low, here, at.y, landing, island): lowest = int(landing.top)
+	return HopPath.SQUAT_TICKS + int(low.ticks) / 2 + _fall_ticks(low, int(low.rise) + at.y - lowest)
+
+## Whether a jump from `here`, `height` cm up, may come down on `landing`. One lower than the `island` under it is met only
+## past the island's edge, and only where the jump is over that edge before it is back down on the island.
+static func _reaches(low: Dictionary, here: Vector2i, height: int, landing: Dictionary, island: Dictionary) -> bool:
+	var reach := reach_cm(low, int(landing.top) - height)
+	var rect: Array = landing.rect
+	if island.is_empty() or int(landing.top) >= int(island.top): return _apart(here, rect) <= reach * reach
+	var own: Array = island.rect
+	var edge := mini(mini(here.x - int(own[0]), int(own[2]) - here.x), mini(here.y - int(own[1]), int(own[3]) - here.y))
+	if edge > reach_cm(low, int(island.top) - height): return false
+	for axis in range(2):
+		var before := rect.duplicate()
+		before[axis + 2] = mini(int(rect[axis + 2]), int(own[axis]))
+		var past := rect.duplicate()
+		past[axis] = maxi(int(rect[axis]), int(own[axis + 2]))
+		for side: Array in [before, past]:
+			if int(side[axis]) < int(side[axis + 2]) and _apart(here, side) <= reach * reach: return true
+	return false
 
 ## Whether `slot`'s own turn has `ticks` or less to go (the friend's replay is further into its own).
 static func _runs_out(sim: RefCounted, slot: String, ticks: int) -> bool:
@@ -254,12 +320,10 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var was := Vector2i(int(player.x), int(player.z))
 	if not _slide(sim, slot, whole, clear):
 		# Against a wall it only keeps the speed along it.
-		for axis in range(2):
-			var into := Vector2i.ZERO
-			into[axis] = signi(whole[axis])
-			if _open(sim, slot, into, clear): continue
-			air[2 + axis] = 0
-		if sim._low_bumped: _set_speed(air, Vector2i.ZERO)
+
+		if not _open(sim, slot, Vector2i(signi(whole.x), 0), clear): air[2] = 0
+		if not _open(sim, slot, Vector2i(0, signi(whole.y)), clear): air[3] = 0
+		if _bumped(sim, slot): _set_speed(air, Vector2i.ZERO)
 	_keep_cut(sim, slot, was)
 	var from := int(player.height)
 	var to := int(air[1]) + rise(low, tick)
@@ -285,9 +349,13 @@ static func abreast(sim: RefCounted) -> bool:
 		if str(sim._players[slot].surface_id) == ON + sim._other(slot): return false
 	return absi(actual(sim, "p0").y - actual(sim, "p1").y) < OVER_CM
 
+## Whether `slot`'s own way was stopped at the other's body this tick: only ever the live pip's, the friend's replay goes on.
+static func _bumped(sim: RefCounted, slot: String) -> bool:
+	return sim._low_bumped and slot == sim.active_slot
+
 ## The live pip's turn keeps what a bonk made of its tick ([x, z] it went, then its speed), so that turn's replay goes just as far.
 static func _keep_cut(sim: RefCounted, slot: String, was: Vector2i) -> void:
-	if not sim._low_bumped or slot != sim.active_slot: return
+	if not _bumped(sim, slot): return
 	var player: Dictionary = sim._players[slot]
 	var air: Array = player.get("air", [0, 0, 0, 0])
 	sim._cuts[sim.tick] = [int(player.x) - was.x, int(player.z) - was.y, int(air[2]), int(air[3])]
