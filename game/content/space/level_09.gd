@@ -20,7 +20,7 @@ const COMPLETION := "Missed a bit."
 const ENDING := "wet_paint"
 const STAGES := {
 	"first-coat": {"title": "First Coat", "hint_a": "The wheel only turns while somebody winds it.", "hint_b": "You can end your turn at the crank."},
-	"second-coat": {"title": "Second Coat", "hint_a": "The two wheels meet halfway up.", "hint_b": "Too far? Try from higher up."},
+	"second-coat": {"title": "Second Coat", "hint_a": "The two wheels meet halfway up.", "hint_b": "Missed it? Stay on, or fly from the top."},
 	"top-coat": {"title": "Top Coat", "hint_a": "You can't climb onto the shed. You can fall onto it.", "hint_b": "Nobody can jump with the roller. It can still ride."},
 }
 const PIECES := {"goal-1-winder": "plate_crank", "goal-2-winder": "plate_crank", "goal-3-winder": "plate_crank"}
@@ -64,7 +64,7 @@ static func source() -> Dictionary:
 		"stages": [
 			{"id": "first-coat", "floors": ["ground", "wing", "terrace"], "item_starts": {"roller": "away"}, "blocks": [_crank("crank-1", [-490, -110], "wing", 0)] + one.blocks + _goal("goal-1", [540, -130], "terrace", TERRACE)},
 			{"id": "second-coat", "floors": ["terrace", "pier", "booth", "plaza"], "item_starts": {"roller": "away"}, "blocks": [_crank("crank-2", [500, -345], "booth", TERRACE + 160)] + red.blocks + blue.blocks + _goal("goal-2", [2320, -130], "plaza", PLAZA)},
-			{"id": "top-coat", "floors": ["plaza", "front", "yard", "perch", "top", "shed"], "item_starts": {"roller": "roller-rest"}, "blocks": [_crank("crank-3", [2430, -560], "perch", PLAZA + 40)] + big.blocks
+			{"id": "top-coat", "floors": ["plaza", "front", "yard", "perch", "top", "shed"], "item_starts": {"roller": "roller-rest"}, "blocks": [_crank("crank-3", [2250, -530], "perch", PLAZA + 40)] + big.blocks
 				+ _goal("goal-3", [2660, -190], "top", TOP, {"when": {"item_id": "roller", "carried": true}, "pedestal": [2550, -200]})},
 		]}
 
@@ -80,7 +80,7 @@ const ROUTE := {
 		[["wait", 170], ["walk", [720, -200]], ["walk", [760, 200]], ["walk", [1000, 130]], ["wait", 40], ["walk", [1000, 0]], ["until_height", 858], ["walk", [1068, 0]], ["wait", 30], ["jump", [1760, 0]], ["until_height", 555], ["walk", [2230, 0]], ["walk", [2352, -130]], ["wait", 20]],
 	]},
 	"top-coat": {"turns": [
-		[["walk", [2350, -200]], ["jump", [2400, -520], "perch"], ["walk", [2430, -560]], ["wait", 20]],
+		[["walk", [2350, -200]], ["jump", [2400, -520], "perch"], ["walk", [2250, -530]], ["wait", 20]],
 		[["walk", [2555, 105]], ["walk", [2800, 75]], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2840, -120]], ["walk", [2692, -190]], ["wait", 20]],
 		[["wait", 115], ["walk", [2400, -480]], ["jump", [2350, -200], "plaza"], ["walk", [2550, 200]], ["walk", [2840, 130]], ["wait", 40], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2890, -270]], ["jump", [3190, -600], "shed"], ["walk", [3280, -664]], ["tap"], ["walk", [3340, -560]], ["walk", [3340, -440]],
 			["walk", [3270, 110]], ["walk", [2840, 130]], ["wait", 40], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2840, -110]], ["walk", [2550, -146]], ["tap"], ["walk", [2628, -190]], ["wait", 20]],
