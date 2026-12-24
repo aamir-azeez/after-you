@@ -112,6 +112,9 @@ jobs:
         run: |
           set -euo pipefail
           cp -a game "$RUNNER_TEMP/after-you-game"
+          # Tests read the downloaded music at res://../backend/public, as in a checkout.
+          mkdir -p "$RUNNER_TEMP/backend"
+          cp -a backend/public "$RUNNER_TEMP/backend/public"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
