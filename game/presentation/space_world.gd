@@ -4,6 +4,7 @@ extends "res://presentation/journey_world.gd"
 ## lands on gives a little. A level's dressing says how all of it looks under "space". Everything here is presentation.
 const Models = preload("res://presentation/kit/models.gd")
 const Kit = preload("res://content/space/kit.gd")
+const Sets = preload("res://content/space/sets.gd")
 const FogMarshEnding = preload("res://content/endings/fog_marsh.gd")
 const ROCKET := "res://assets/models/marsh_rocket.glb"
 const ROCKET_SCALE := 0.3
@@ -46,6 +47,8 @@ const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_
 func _static_keep() -> Array:
 	var kept := super._static_keep()
 	for named: String in GIVING: kept += terrain.find_children(named, "Node3D", true, false)
+	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
+		if Sets.row(str(prop.get_meta("dressing_spec", {}).get("kind", ""))).has("loose"): kept.append(prop)
 	return kept
 
 ## The planet behind it all, and its moons, from the dressing's "space": {"planet", "moons"}.
@@ -166,7 +169,26 @@ func _lost() -> Array:
 	return [{"props": [{"kind": "boat", "at": [0, 0]}, {"kind": "lantern", "at": [38, 0], "size": 0.55, "up": 0.14}], "at": [bounds.position.x + bounds.size.x * 0.4, 1.9, bounds.position.y - 2.6], "bob": 0.14, "turn": 0.05, "slide": [0.1, 0.0]},
 		{"props": [{"kind": "crate", "at": [0, 0], "size": 0.9}], "at": [bounds.position.x + bounds.size.x * 0.72, 2.9, bounds.position.y - 0.6], "turn": 0.22}]
 
+## Things piled up where no pip stands, like the furniture that holds a floor up: the dressing's "space" {"stacks": {stage or "*":
+## [{props as in a dressing, "at" from the stack's foot, "up" m}, ...], "at": [x, height, z] m, "rot"}, ...]}}.
+func _build_stacks() -> void:
+	var stacks: Dictionary = dressing.get("space", {}).get("stacks", {})
+	for stack: Dictionary in stacks.get("*", []) + stacks.get(_dressing_stage_id(), []):
+		var root := Node3D.new()
+		root.name = "Stack"
+		terrain.add_child(root)
+		root.position = Vector3(stack.at[0], stack.at[1], stack.at[2])
+		root.rotation.y = deg_to_rad(float(stack.get("rot", 0.0)))
+		for spec: Dictionary in stack.props:
+			var holder := Node3D.new()
+			root.add_child(holder)
+			var lean: Array = spec.get("lean", [0, 0, 0])
+			holder.position = Vector3(float(spec.at[0]) / 100.0, float(spec.get("up", 0.0)), float(spec.at[1]) / 100.0)
+			holder.rotation_degrees = Vector3(lean[0], lean[1], lean[2])
+			_loose(spec.merged({"at": [0, 0]}, true), holder, 0.0, true)
+
 func _build_own() -> void:
+	_build_stacks()
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
 		var top := 0.0
 		for island: Dictionary in _ground():

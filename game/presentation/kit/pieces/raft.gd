@@ -16,10 +16,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## fits them all. It drifts OVER past a stop as it arrives and settles back
 ## (Motion.arrival), then rests exactly on the stop.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
-const STYLES := ["logs", "sofa"]
-## The sofa style: an old sofa on the rope, its seat the deck (tools/blender/models/pile_bits.py, 1.8 by 1.6 m).
-const SOFA := "res://assets/models/pile_bits.glb"
-const SOFA_COLORS := {"sofa": Color("d98a4e"), "sofa_dark": Color("b0653a"), "wood_dark": Color("7a5c43"), "teal": Color("63b0a8")}
+const STYLES := ["logs"]
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const MooringPost = preload("res://presentation/kit/mooring_post.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
@@ -65,7 +64,7 @@ var _time := 0.0
 ## `shores`: for each stop, the way (x, z) from it to the floors it lies beside.
 static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = []) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/raft.gd").new()
-	piece._make(raft_style if raft_style in STYLES else "logs", stops, size, parent, wheels, shores)
+	piece._make(raft_style if raft_style in STYLES or Sets.fits("raft", raft_style) else "logs", stops, size, parent, wheels, shores)
 	return piece
 
 ## Shows the raft at stop `index`: eased there, or at once.
@@ -120,10 +119,17 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	anchor = root
 	# The log raft model (built 1.0 by 0.8 m, logs along x), stretched to the
 	# stop with its logs along the stop's long side.
-	var across_x := size.x <= size.y and style != "sofa"
-	var deck := Models.moving(SOFA, "sofa_ride", SOFA_COLORS, root) if style == "sofa" else Models.moving(MODEL, "raft", {"log_a": LOG, "log_b": LOG.darkened(0.07), "lashing": LASHING, "bearer": Parts.TIMBER_DARK}, root)
-	deck.scale = Vector3(size.x / 1.8, 1.0, size.y / 1.6) if style == "sofa" else Vector3(maxf(size.x, size.y) / 1.0, 1.0, minf(size.x, size.y) / 0.8)
-	if across_x: deck.rotation.y = PI / 2.0
+	var across_x := size.x <= size.y
+	if style in STYLES:
+		var deck := Models.moving(MODEL, "raft", {"log_a": LOG, "log_b": LOG.darkened(0.07), "lashing": LASHING, "bearer": Parts.TIMBER_DARK}, root)
+		deck.scale = Vector3(maxf(size.x, size.y) / 1.0, 1.0, minf(size.x, size.y) / 0.8)
+		if across_x: deck.rotation.y = PI / 2.0
+	else:
+		var own := Node3D.new()
+		root.add_child(own)
+		SpaceSet.build(own, {"kind": style, "whole": true}, 1.0, true)
+		var covers: Array = Sets.row(style).raft
+		own.scale = Vector3(size.x / float(covers[0]), 1.0, size.y / float(covers[1]))
 	# The mast at the corner away from the shores, and the rope between two
 	# posts just beyond the raft at the first and last stops, through its ring.
 	var side := _far_side(shores)

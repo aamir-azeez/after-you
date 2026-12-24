@@ -21,7 +21,7 @@ const STAGES := {
 	"the-moons-doorstep": {"title": "Ask Nicely", "hint_a": "The sofa comes home when nobody holds a crank.", "hint_b": "Throw the jar over before you jump."},
 }
 const PIECES := {"pan": "pan", "crank": "crank", "basket": "rope_tower", "far-pan": "pan", "roof-crank": "crank", "tall-basket": "rope_tower",
-	"jetty-crank": "crank", "moon-crank": "crank", "boat": "sofa", "lantern": "pickle_jar", "hook": "pedestal", "doorstep-stand": "desk"}
+	"jetty-crank": "crank", "moon-crank": "crank", "boat": "02_sofa_ride", "lantern": "02_jar", "balcony-lamp": "02_door", "roof-lamp": "02_piano", "hook": "pedestal", "doorstep-stand": "desk"}
 ## Up off a friend's head: the drawers and the piano below the balcony, and the basket or the ledge below the roof.
 const BOOSTS := ["balcony", "roof"]
 const PILE := "the-big-pile"
@@ -52,29 +52,29 @@ static func source() -> Dictionary:
 			{"id": "net", "surface_id": "moon", "position_cm": [4140, -250], "height_cm": MOON_TOP},
 			{"id": "doorstep-stand", "surface_id": "moon", "position_cm": [4330, -390], "height_cm": MOON_TOP, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}}],
 		"islands": [
-			_floor("yard", [-640, 40, 400, 460], 0, [PILE]), _floor("apron", [400, 260, 1080, 460], 0, [PILE]), _floor("porch", [-640, -320, -200, 40], PORCH, [PILE]),
-			_floor("balcony", [560, -300, 1140, 260], BALCONY, [PILE, THROW]),
-			_floor("landing", [1140, -160, 1740, 260], LANDING, [THROW]), _floor("ledge", [1960, 200, 2220, 420], LEDGE, [THROW]),
-			_floor("roof", [1900, -460, 2600, 100], ROOF, [THROW, MOON]),
-			_floor("jetty", [2600, -460, 3360, -40], JETTY, [MOON]), _floor("moon", [3990, -460, 4610, -20], MOON_TOP, [MOON]), _floor("step", [4210, -1060, 4610, -460], STEP, [MOON])],
+			_floor("yard", [-640, 40, 400, 460], 0), _floor("apron", [400, 260, 1080, 460], 0), _floor("porch", [-640, -320, -200, 40], PORCH),
+			_floor("balcony", [560, -300, 1140, 260], BALCONY),
+			_floor("landing", [1140, -160, 1740, 260], LANDING), _floor("ledge", [1960, 200, 2220, 420], LEDGE),
+			_floor("roof", [1900, -460, 2600, 100], ROOF),
+			_floor("jetty", [2600, -460, 3360, -40], JETTY), _floor("moon", [3990, -460, 4610, -20], MOON_TOP), _floor("step", [4210, -1060, 4610, -460], STEP)],
 		"bridges": [
 			_stop("basket-low", BASKET, "yard", "balcony", 0), _stop("basket-half", BASKET, "yard", "balcony", HALF), _stop("basket-top", BASKET, "yard", "balcony", BALCONY),
 			_stop("tall-low", TALL, "landing", "roof", LANDING), _stop("tall-half", TALL, "landing", "roof", LANDING + HALF), _stop("tall-top", TALL, "landing", "roof", ROOF),
 			_stop("boat-home", [3360, -340, 3540, -180], "jetty", "moon", JETTY), _stop("boat-out", [3580, -340, 3760, -180], "jetty", "moon", JETTY)],
 		"stages": [
-			{"id": PILE, "item_starts": {"lantern": "hook"}, "blocks": [
+			{"id": PILE, "floors": ["yard", "apron", "porch", "balcony"], "item_starts": {"lantern": "hook"}, "blocks": [
 				{"block": "pad", "id": "pan", "at": [-60, 330], "surface": "yard", "owner": "p0", "height": 0},
 				{"block": "pad", "id": "crank", "at": [800, 170], "surface": "balcony", "owner": "p0", "height": BALCONY, "style": "crank"},
 				_basket("basket", "basket", "pan", "crank"),
 				{"block": "ring_bell", "id": "balcony-lamp", "at": [1000, -130], "surface": "balcony", "owner": "p1", "height": BALCONY, "radius": 60, "plate": true, "when": {"item_id": "lantern", "carried": true}}]},
-			{"id": THROW,
+			{"id": THROW, "floors": ["balcony", "landing", "ledge", "roof"],
 				"throws": [{"id": "lantern-throw", "mark": {"position_cm": [1640, 170], "surface_id": "landing", "height_cm": LANDING, "radius_cm": 34}, "to": "far-pan", "flight_ticks": 55, "catch_cm": 60}],
 				"blocks": [
 				{"block": "pad", "id": "far-pan", "at": [1050, 170], "surface": "balcony", "owner": "p0", "height": BALCONY},
 				{"block": "pad", "id": "roof-crank", "at": [2020, 30], "surface": "roof", "owner": "p0", "height": ROOF, "style": "crank"},
 				_basket("tall-basket", "tall", "far-pan", "roof-crank"),
 				{"block": "ring_bell", "id": "roof-lamp", "at": [2400, -260], "surface": "roof", "owner": "p1", "height": ROOF, "radius": 60, "plate": true, "when": {"item_id": "lantern", "carried": true}}]},
-			{"id": MOON,
+			{"id": MOON, "floors": ["roof", "jetty", "moon", "step"],
 				"throws": [{"id": "moon-throw", "mark": {"position_cm": [3240, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 80, "catch_cm": 90}],
 				"blocks": [
 				{"block": "pad", "id": "jetty-crank", "at": [3270, -400], "surface": "jetty", "owner": "p0", "height": JETTY, "style": "crank"},
@@ -82,8 +82,8 @@ static func source() -> Dictionary:
 				{"block": "platform", "id": "boat", "stops": {"boat-home": {"not": {"any": [{"pad_id": "jetty-crank"}, {"pad_id": "moon-crank"}]}}, "boat-out": {"any": [{"pad_id": "jetty-crank"}, {"pad_id": "moon-crank"}]}}},
 				{"block": "ring_bell", "id": "doorstep", "at": [4410, -600], "surface": "step", "owner": "p1", "height": STEP, "radius": 60, "plate": true, "when": {"item_id": "lantern", "spot_id": "doorstep-stand"}}]}]}
 
-static func _floor(id: String, rect: Array, height: int, stages: Array) -> Dictionary:
-	return {"id": id, "rect_cm": rect, "height_cm": height, "stages": stages}
+static func _floor(id: String, rect: Array, height: int) -> Dictionary:
+	return {"id": id, "rect_cm": rect, "height_cm": height}
 
 static func _stop(id: String, rect: Array, from: String, to: String, height: int) -> Dictionary:
 	return {"id": id, "rect_cm": rect, "from_surface": from, "to_surface": to, "height_cm": height}
@@ -113,14 +113,14 @@ const ROUTE := {
 	# catches it, then winds the boat out. Turn 3 is pulled over by that.
 	"the-moons-doorstep": {"turns": [
 		[["walk", [2580, -250]], ["walk", [2750, -300]], ["walk", [3180, -400]], ["wait", 75], ["walk", [3270, -400]], ["wait", 70], ["walk", [3290, -270]], ["wait", 45], ["walk", [3450, -260]], ["wait", 10]],
-		[["walk", [2345, -150]], ["tap"], ["walk", [2350, -75]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 60], ["jump", [4120, -250], "moon"], ["wait", 22], ["walk", [4282, -375]], ["tap"], ["walk", [4080, -390]], ["wait", 70], ["walk", [4210, -300]], ["walk", [4450, -390]], ["jump", [4440, -580], "step"], ["walk", [4440, -600]]],
+		[["walk", [2345, -150]], ["tap"], ["walk", [2350, -75]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 42], ["walk", [3735, -260]], ["wait", 6], ["jump", [4040, -255], "moon"], ["walk", [4130, -250]], ["wait", 22], ["walk", [4282, -375]], ["tap"], ["walk", [4080, -390]], ["wait", 70], ["walk", [4210, -300]], ["walk", [4450, -390]], ["jump", [4440, -580], "step"], ["walk", [4440, -600]]],
 		[["wait", 60], ["walk", [3735, -260]], ["wait", 8], ["jump", [4030, -260], "moon"], ["walk", [4260, -300]], ["walk", [4400, -340]], ["walk", [4400, -420]], ["jump", [4380, -580], "step"], ["walk", [4380, -600]]],
 	]},
 }
 
-const PILE_MODEL := "res://assets/models/pile_bits.glb"
+const PILE_MODEL := "res://assets/models/space/02/pile.glb"
 
-const SHELL := {"shell": "5b4a86", "shell_dark": "3f3463", "shell_light": "8c78b8", "belt": "d0503f", "brass": "e3b04f", "puff": "ffffff", "ink": "3b3330"}
+const SHELL := {"shell": "3f9468", "shell_dark": "2c6b57", "shell_light": "b5d68c", "belt": "d0503f", "brass": "e3b04f", "puff": "ffffff", "ink": "3b3330"}
 const JAR := {"brine": "c9d47a", "pickle": "6f9a4a", "pickle_light": "8fb85c", "cream": "fff1d6", "lid": "d0503f", "lid_dark": "a83a34"}
 const SHED := {"teal": "63b0a8", "wood": "b08a62", "wood_dark": "7a5c43", "cream": "fff1d6", "lid_dark": "a83a34", "brass": "e3b04f"}
 ## The last scene (services/ending_scene.gd), in metres from the beetle's foot: she puts the shed down, takes the jar, strains
@@ -267,40 +267,64 @@ const ENDING := {
 static func _beetle(lifts: String, size: float, at: Array, haze: float) -> Dictionary:
 	return {"at": at, "size": size, "haze": haze, "limbs": [{"parts": ["beetle_head", {"part": lifts, "at": [0.0, 1.12, 0.05]}], "at": [0.0, 1.42, 0.12], "swing": 13.0, "rate": 0.9}]}
 
+const FAR_COLORS := {"shell": "3f9468", "shell_dark": "2c6b57", "shell_light": "b5d68c", "belt": "d0503f", "brass": "e3b04f", "puff": "ffffff", "ink": "3b3330", "rock": "c9a48f", "rock_dark": "a2788a", "rug": "63b0a8", "cream": "fff1d6",
+	"wood": "b08a62", "wood_dark": "7a5c43", "wood_light": "d0a878", "ivory": "fff6e2"}
+
+## What holds a floor up: furniture stacked from `foot` (m) to the floor's underside `top` (m), at x, z (m).
+static func _under(x: float, top: float, z: float, rot: float, kinds: Array) -> Dictionary:
+	var props: Array = []
+	var at := top - 0.3
+	for index in range(kinds.size()):
+		at -= float(TALL_AS[kinds[index]])
+		props.append({"kind": kinds[index], "at": [(index % 2) * 14 - 7, 0], "up": at, "lean": [0, (index * 47) % 50 - 25, 0]})
+	return {"at": [x, 0.0, z], "rot": rot, "props": props}
+const TALL_AS := {"02_wardrobe": 1.47, "02_piano": 0.9, "02_drawers": 0.77, "02_shed": 1.55, "02_sofa": 0.84, "02_table": 0.69}
+
 static var DATA := Kit.dressing({
 	"look": "sunset_dust",
 	"goal": "crest",
-	"far": {"leave_out": ["moon_cheese", "far_balloon"], "landmark": {"model": PILE_MODEL, "parts": ["beetle_rock", "beetle_body"], "tilt": [8, -38, 0], "stages": {
-		PILE: _beetle("wardrobe", 0.34, [0.42, 0.16], 0.25), THROW: _beetle("piano", 0.5, [0.42, 0.12], 0.14), MOON: {"hidden": true}}}},
-	"ground": {"*": "moon_dock", "yard": "grass", "apron": "grass", "porch": "grass", "moon": "moon_dust", "step": "moon_dust"},
+	"far": {"leave_out": ["moon_cheese", "far_kite"], "landmark": {"model": PILE_MODEL, "parts": ["beetle_rock", "beetle_body"], "colors": FAR_COLORS, "tilt": [8, -38, 0], "stages": {
+		PILE: _beetle("wardrobe", 0.30, [0.40, 0.03], 0.2), THROW: _beetle("piano", 0.42, [0.40, 0.0], 0.1), MOON: {"hidden": true}}}},
+	"ground": {"*": "moon_dock", "yard": "grass", "apron": "grass", "porch": "grass", "landing": "mattress", "ledge": "tabletop", "jetty": "tabletop", "moon": "moon_dust", "step": "moon_dust"},
+	"space": {
+		"rocks": [[-7.6, -0.6, 0.4, 1.8], [-5.2, -1.4, 6.2, 1.5], [3.4, 1.9, -5.2, 1.7], [8.0, -1.6, 6.4, 1.6], [13.6, 0.6, 5.4, 1.5], [15.4, 3.6, -5.4, 1.8], [24.0, 2.4, 6.0, 1.6], [29.0, 2.2, 2.6, 1.7], [35.0, 6.4, -8.4, 1.6], [37.4, 2.6, 1.6, 1.8], [48.6, 4.4, -4.0, 1.9]],
+		"drift": [{"props": [{"kind": "02_shed", "at": [0, 0], "size": 0.8}], "at": [-3.0, 3.2, -6.4], "bob": 0.12, "turn": 0.05}, {"props": [{"kind": "02_table", "at": [0, 0]}], "at": [16.4, 5.6, -4.6], "turn": 0.16}, {"props": [{"kind": "02_spoon", "at": [0, 0]}], "at": [30.4, 6.6, -7.2], "turn": 0.2}],
+		"stacks": {
+			PILE: [_under(6.6, 2.65, -2.2, 0, ["02_drawers", "02_wardrobe"]), _under(10.6, 2.65, -2.2, 0, ["02_piano", "02_shed"]), _under(10.7, 2.65, 2.0, 0, ["02_drawers", "02_piano", "02_sofa"]), _under(6.4, 2.65, 2.0, 0, ["02_wardrobe", "02_drawers"])],
+			THROW: [_under(6.6, 2.65, 1.9, 0, ["02_wardrobe", "02_drawers", "02_shed"]), _under(10.0, 2.65, 1.9, 0, ["02_piano", "02_sofa", "02_wardrobe"]), _under(12.4, 2.05, 1.9, 0, ["02_drawers", "02_wardrobe"]), _under(16.4, 2.05, 1.9, 0, ["02_piano", "02_shed"]),
+				_under(20.9, 4.35, 3.4, 0, ["02_wardrobe", "02_piano", "02_shed"]), _under(20.0, 5.45, 0.3, 0, ["02_drawers", "02_wardrobe", "02_sofa", "02_shed"]), _under(25.2, 5.45, 0.3, 0, ["02_shed", "02_piano", "02_wardrobe", "02_drawers"])],
+			MOON: [_under(20.0, 5.45, 0.3, 0, ["02_drawers", "02_wardrobe", "02_sofa"]), _under(25.0, 5.45, 0.3, 0, ["02_shed", "02_piano", "02_wardrobe"]), _under(28.4, 4.85, -1.1, 0, ["02_wardrobe", "02_drawers"]), _under(32.6, 4.85, -1.1, 0, ["02_piano", "02_shed"])],
+		},
+	},
 	"props": {
 		PILE: [
-			{"kind": "piano", "at": [915, 335], "surface": "apron"},
-			{"kind": "drawers", "at": [1025, 325], "surface": "apron"},
+			{"kind": "02_piano", "at": [915, 335], "surface": "apron"},
+			{"kind": "02_drawers", "at": [1025, 325], "surface": "apron"},
 			{"kind": "cottage", "at": [-520, -210], "surface": "porch", "width": 150, "depth": 100, "size": 0.85},
 			{"kind": "tree", "at": [-590, 420], "surface": "yard", "size": 0.95},
 			{"kind": "wash_line", "at": [-420, 425], "surface": "yard"},
-			{"kind": "dented_door", "at": [-560, 110], "surface": "yard", "rot": 20},
-			{"kind": "bent_spoon", "at": [-420, 190], "surface": "yard"},
-			{"kind": "flat_hammer", "at": [-330, 300], "surface": "yard", "rot": 15},
-			{"kind": "sofa", "at": [190, 415], "surface": "yard", "rot": -8},
+			{"kind": "02_door", "at": [-560, 110], "surface": "yard", "rot": 20},
+			{"kind": "02_spoon", "at": [-420, 190], "surface": "yard"},
+			{"kind": "02_hammer", "at": [-330, 300], "surface": "yard", "rot": 15},
+			{"kind": "02_sofa", "at": [190, 415], "surface": "yard", "rot": -8},
 			{"kind": "bush", "at": [370, 430], "surface": "yard", "size": 0.9},
-			{"kind": "wardrobe", "at": [650, -240], "surface": "balcony"},
-			{"kind": "drawers", "at": [765, -255], "surface": "balcony", "rot": -6},
+			{"kind": "02_wardrobe", "at": [650, -240], "surface": "balcony"},
+			{"kind": "02_drawers", "at": [765, -255], "surface": "balcony", "rot": -6},
 		],
 		THROW: [
-			{"kind": "wardrobe", "at": [650, -240], "surface": "balcony"},
-			{"kind": "drawers", "at": [765, -255], "surface": "balcony", "rot": -6},
-			{"kind": "piano", "at": [1400, -110], "surface": "landing"},
-			{"kind": "sofa", "at": [2100, -390], "surface": "roof"},
-			{"kind": "wash_line", "at": [2480, 60], "surface": "roof"},
+			{"kind": "02_wardrobe", "at": [650, -240], "surface": "balcony"},
+			{"kind": "02_drawers", "at": [765, -255], "surface": "balcony", "rot": -6},
+			{"kind": "02_piano", "at": [1400, -110], "surface": "landing"},
+			{"kind": "02_sofa", "at": [2020, -300], "surface": "roof", "rot": 40},
+			{"kind": "wash_line", "at": [2250, -410], "surface": "roof"},
+			{"kind": "02_spoon", "at": [2540, 40], "surface": "roof"},
 		],
 		MOON: [
-			{"kind": "sofa", "at": [2100, -390], "surface": "roof"},
-			{"kind": "wardrobe", "at": [2860, -420], "surface": "jetty"},
-			{"kind": "cushions", "at": [4070, -80], "surface": "moon"},
-			{"kind": "side_table", "at": [4330, -390], "surface": "moon", "solid": []},
-			{"kind": "beetle_lifting", "at": [4410, -900], "surface": "step", "anchor": "beetle"},
+			{"kind": "02_sofa", "at": [2020, -300], "surface": "roof", "rot": 40},
+			{"kind": "02_wardrobe", "at": [2860, -420], "surface": "jetty"},
+			{"kind": "02_cushions", "at": [4070, -80], "surface": "moon"},
+			{"kind": "02_table", "at": [4330, -390], "surface": "moon", "solid": []},
+			{"kind": "02_beetle", "at": [4410, -900], "surface": "step", "anchor": "beetle"},
 		],
 	},
 })

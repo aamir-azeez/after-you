@@ -6,7 +6,7 @@ type="PackedScene"
 
 [deps]
 
-source_file="res://assets/models/pile_bits.glb"
+source_file="res://assets/models/space/02/pile.glb"
 
 [params]
 
