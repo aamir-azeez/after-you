@@ -135,7 +135,9 @@ static func build(root: Node3D, spec: Dictionary, s: float) -> void:
 ## Elder's lunch basket with its lid.
 static func basket(root: Node3D) -> void:
 	Models.moving(BITS, "lunch_basket", BASKET_COLORS, root)
-	Models.moving(BITS, "lunch_basket_lid", BASKET_COLORS, root).name = LID
+	var lid := Models.moving(BITS, "lunch_basket_lid", BASKET_COLORS, root)
+	lid.name = LID
+	lid.set_meta("lid", true)   # it turns: never folded into the scenery (kit/static_batch.gd)
 
 
 static func _boat_colors(part: String) -> Dictionary:
