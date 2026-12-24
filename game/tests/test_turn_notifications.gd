@@ -843,7 +843,7 @@ func _test_match_route() -> void:
 	screen.toast = Toast.new()
 	screen.add_child(screen.toast)
 	await screen.notification_flow._decline_match("duel", duel_id)
-	_check(f.api.calls.size() == 1 and screen.toast.text == PlayerCopy.QUEUE_MATCH_GONE, "A match that is gone says so and leaves nothing: " + screen.toast.text)
+	_check(f.api.calls.size() == 1 and screen.toast.text == PlayerCopy.QUEUE_MATCH_GONE, "A match that is gone says so and leaves nothing: %s %s" % [screen.toast.text, f.api.calls])
 	f.state.desired = false
 	_check(not f.service.accepts(_match_route()), "With notifications off, a match alert is refused")
 	screen.free()
