@@ -1141,6 +1141,46 @@ func _platform_rule() -> void:
 	home.service_home()
 	await _frames(4)
 	_check(not host.api.requests.any(func(request: Array) -> bool: return request[0] == "POST"), "once a session")
+	# A run whose room left the server, or that the server never takes, is let go: nothing posts it again.
+	for refusal: Dictionary in [{"ok": false, "status": 410, "code": "replay_transferred"}, {"ok": false, "status": 404, "code": "room_not_found"}, {"ok": false, "status": 422, "code": "run_mismatch"}]:
+		Runs.set_refused(OWNER, entry_one, Runs.REFUSED_YOU, room_one)
+		host.api.requests.clear()
+		host.api.replies["POST " + Client.POST_PATH] = refusal
+		var gone := Flow.new(host)
+		gone.service_home()
+		await _frames(4)
+		gone._next_check = 0
+		gone.service_home()
+		await _frames(4)
+		_check(host.api.requests.filter(func(request: Array) -> bool: return request[0] == "POST").size() == 1 and Runs.refused_by_me(OWNER).is_empty(), "%s ends the reposts: %s" % [refusal.code, host.api.requests])
+	# Another refusal (a page that is not the server's, an update needed) keeps the run for the next start and asks no more now.
+	for refusal: Dictionary in [{"ok": false, "status": 404, "code": "invalid_response"}, {"ok": false, "status": 403, "code": "client_update_required"}]:
+		Runs.set_refused(OWNER, entry_one, Runs.REFUSED_YOU, room_one)
+		host.api.requests.clear()
+		host.api.replies["POST " + Client.POST_PATH] = refusal
+		var held := Flow.new(host)
+		held.service_home()
+		await _frames(4)
+		held._next_check = 0
+		held.service_home()
+		await _frames(4)
+		_check(host.api.requests.filter(func(request: Array) -> bool: return request[0] == "POST").size() == 1 and Runs.refused_by_me(OWNER).size() == 1, "%s waits for the next start: %s" % [refusal.code, host.api.requests])
+	# No answer: the run goes again, only after a wait.
+	host.api.requests.clear()
+	host.api.replies["POST " + Client.POST_PATH] = {"ok": false, "status": 0, "code": "connection_interrupted"}
+	var unreached := Flow.new(host)
+	unreached.service_home()
+	await _frames(4)
+	unreached._next_check = 0
+	unreached.service_home()
+	await _frames(4)
+	_check(host.api.requests.filter(func(request: Array) -> bool: return request[0] == "POST").size() == 1, "no answer is not asked again at the next look: %s" % [host.api.requests])
+	unreached._next_check = 0
+	unreached._next_sweep = 0
+	host.api.replies["POST " + Client.POST_PATH] = {"ok": true, "data": {"schema_version": 1, "status": "posted"}}
+	unreached.service_home()
+	await _frames(4)
+	_check(Runs.refused_by_me(OWNER).is_empty(), "after the wait it posts")
 	# A tester plays with no link: the server takes their runs anyway, so their refused run goes again with no sign-in.
 	games.is_linked = false
 	games.exempt = true
