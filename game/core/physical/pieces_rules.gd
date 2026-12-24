@@ -25,6 +25,11 @@ extends RefCounted
 ##   and it gets there at SWING_DEGREES_A_SECOND the shorter way round
 ##   (swing_ticks; a half turn goes the way whose quarter pose stands clear of
 ##   every floor, swing_way). Nobody steps on or off until it is there.
+## - A cabin on a wheel, a platform with "rim": {"centre_cm": [x, height], "turn"}: its stops hang on one circle that stands
+##   upright along x, and its deck follows the circle between them, always level. "turn" 1 is the way from +x up over
+##   the top, -1 the other, 0 whichever is shorter. It gets there at RIM_CM_A_SECOND along the circle, slowly at both
+##   ends (rim_ticks, rim_done); set off again on its way, it rolls on without slowing. A big wheel is one such platform
+##   a cabin, all with the same centre and turn, so they keep their places on it whenever it is turned.
 ## - Sinking stones, the stage's "sinking": [bridge ids]: a stone holds one
 ##   pip; the second to step on pushes it under and the turn ends drowned.
 ## - One way stairs, a stair with "one_way": "up" (the pull-up rope
@@ -66,6 +71,16 @@ const RAFT_CM_A_SECOND := 160
 ## How fast a swing span turns on its post, degrees a second. The world turns
 ## its deck at the same pace (kit/pieces/swing_span.gd).
 const SWING_DEGREES_A_SECOND := 90
+## How fast a cabin rides its wheel's rim, cm a second along it, and the ticks it takes to get going and to stop.
+const RIM_CM_A_SECOND := 130
+const RIM_EASE_TICKS := 20
+## Cosines of 0 to 90 degrees in ten thousandths: whole numbers, so every phone puts a cabin at the same cm.
+const COSINES := [10000, 9998, 9994, 9986, 9976, 9962, 9945, 9925, 9903, 9877, 9848, 9816, 9781, 9744, 9703, 9659,
+	9613, 9563, 9511, 9455, 9397, 9336, 9272, 9205, 9135, 9063, 8988, 8910, 8829, 8746, 8660, 8572,
+	8480, 8387, 8290, 8192, 8090, 7986, 7880, 7771, 7660, 7547, 7431, 7314, 7193, 7071, 6947, 6820,
+	6691, 6561, 6428, 6293, 6157, 6018, 5878, 5736, 5592, 5446, 5299, 5150, 5000, 4848, 4695, 4540,
+	4384, 4226, 4067, 3907, 3746, 3584, 3420, 3256, 3090, 2924, 2756, 2588, 2419, 2250, 2079, 1908,
+	1736, 1564, 1392, 1219, 1045, 872, 698, 523, 349, 175, 0]
 ## The simulation's ticks a second (runtime.gd TICK_RATE).
 const TICKS_A_SECOND := 30
 
@@ -125,6 +140,7 @@ static func problems(level: Dictionary) -> Array:
 				continue
 			var size: Variant = null
 			var swing: bool = platform.has("pivot_cm")
+			if platform.has("rim"): found.append_array(_rim_problems(platform, bridges).map(func(problem: String) -> String: return "%s: %s" % [stage.id, problem]))
 			if swing and not (platform.pivot_cm is Array and platform.pivot_cm.size() == 2):
 				found.append("%s: platform %s pivot_cm must be [x, z]" % [stage.id, platform.get("id", "")])
 				continue
@@ -216,6 +232,99 @@ static func deck_at(from: Array, to: Array, done: int, ticks: int) -> Array:
 	var at: Array = []
 	for axis in range(3): at.append(int(from[axis]) + (int(to[axis]) - int(from[axis])) * done / ticks)
 	return at
+
+# --- A cabin on a wheel ("rim"). Angles are hundredths of a degree from +x, up over the top. ---
+
+## The middle of deck `rect` at `height`, [x, height] cm from the wheel's centre.
+static func rim_offset(rim: Dictionary, rect: Array, height: int) -> Vector2i:
+	return Vector2i((int(rect[0]) + int(rect[2])) / 2 - int(rim.centre_cm[0]), height - int(rim.centre_cm[1]))
+
+## The wheel's radius to `stop`, whole cm.
+static func rim_radius(rim: Dictionary, stop: Dictionary) -> int:
+	var off := rim_offset(rim, stop.rect_cm, int(stop.height_cm))
+	return roundi(sqrt(float(off.length_squared())))
+
+## The whole degree at which `stop` hangs on the wheel.
+static func rim_angle(rim: Dictionary, stop: Dictionary) -> int:
+	var off := rim_offset(rim, stop.rect_cm, int(stop.height_cm))
+	var radius := rim_radius(rim, stop)
+	var best := 0
+	var nearest := 1 << 40
+	for degree in range(360):
+		var apart := (rim_point(radius, degree * 100) - off).length_squared()
+		if apart >= nearest: continue
+		nearest = apart
+		best = degree * 100
+	return best
+
+## The point of a wheel of `radius` cm at `angle`, [x, height] cm from its centre.
+static func rim_point(radius: int, angle: int) -> Vector2i:
+	return Vector2i(_rounded(radius * _cosine(angle)), _rounded(radius * _cosine(angle - 9000)))
+
+static func _rounded(value: int) -> int:
+	return (value + (5000 if value >= 0 else -5000)) / 10000
+
+## The cosine of `angle` in ten thousandths, straight between whole degrees.
+static func _cosine(angle: int) -> int:
+	var at := posmod(angle, 36000)
+	if at > 18000: at = 36000 - at
+	if at > 9000: return -_cosine(18000 - at)
+	var degree := at / 100
+	if degree >= 90: return 0
+	return int(COSINES[degree]) + (int(COSINES[degree + 1]) - int(COSINES[degree])) * (at - degree * 100) / 100
+
+## The way round from angle `from` to `to` on a wheel that turns `turn` (1, -1, or 0 for the shorter way), signed.
+static func rim_sweep(from: int, to: int, turn: int) -> int:
+	var ahead := posmod(to - from, 36000)
+	if turn > 0 or (turn == 0 and ahead <= 18000): return ahead
+	return ahead - 36000 if ahead > 0 else 0
+
+## Ticks to go round `sweep` at `radius`; `rolling`: it is on its way already, and needs no time to get going.
+static func rim_ticks(sweep: int, radius: int, rolling: bool) -> int:
+	var length := deg_to_rad(absf(float(sweep)) / 100.0) * float(radius)
+	return maxi(ceili(length * TICKS_A_SECOND / RIM_CM_A_SECOND) + (RIM_EASE_TICKS / 2 if rolling else RIM_EASE_TICKS), RIM_EASE_TICKS * 2)
+
+## Where a ride of `sweep` is after `done` of its `ticks`: how much of it lies behind.
+static func rim_done(sweep: int, done: int, ticks: int, rolling: bool) -> int:
+	if done >= ticks: return sweep
+	var lead := 0 if rolling else RIM_EASE_TICKS
+	var whole := 2 * RIM_EASE_TICKS * ticks - RIM_EASE_TICKS * (lead + RIM_EASE_TICKS)
+	var gone := done * done
+	if done >= lead: gone = RIM_EASE_TICKS * lead + 2 * RIM_EASE_TICKS * (done - lead)
+	if done > ticks - RIM_EASE_TICKS: gone = whole - (ticks - done) * (ticks - done)
+	return sweep * gone / whole
+
+## The ride of a cabin from stop `before` to `at`, where `deck` is the ride it is still on ({} at rest):
+## {"angle": where it sets off, "sweep", "rolling", "done", "ticks"}.
+static func rim_ride(rim: Dictionary, before: Dictionary, at: Dictionary, deck: Dictionary) -> Dictionary:
+	var angle := rim_angle(rim, before)
+	if not deck.is_empty(): angle = int(deck.angle) + rim_done(int(deck.sweep), int(deck.done), int(deck.ticks), bool(deck.rolling))
+	var sweep := rim_sweep(angle, rim_angle(rim, at), int(rim.get("turn", 0)))
+	var rolling := not deck.is_empty()
+	return {"angle": posmod(angle, 36000), "sweep": sweep, "rolling": rolling, "done": 0, "ticks": rim_ticks(sweep, rim_radius(rim, at), rolling)}
+
+## Where a cabin on its ride `deck` to `stop` hangs now, [x, z, height] cm of its deck's corner.
+static func rim_deck(rim: Dictionary, stop: Dictionary, deck: Dictionary) -> Array:
+	var off := rim_offset(rim, stop.rect_cm, int(stop.height_cm))
+	if int(deck.done) >= int(deck.ticks): return [int(stop.rect_cm[0]), int(stop.rect_cm[1]), int(stop.height_cm)]
+	var point := rim_point(rim_radius(rim, stop), int(deck.angle) + rim_done(int(deck.sweep), int(deck.done), int(deck.ticks), bool(deck.rolling)))
+	return [int(stop.rect_cm[0]) + point.x - off.x, int(stop.rect_cm[1]), int(stop.height_cm) + point.y - off.y]
+
+static func _rim_problems(platform: Dictionary, bridges: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	var rim: Variant = platform.rim
+	var id := str(platform.get("id", ""))
+	if not rim is Dictionary or not rim.get("centre_cm") is Array or rim.centre_cm.size() != 2 or not int(rim.get("turn", 0)) in [-1, 0, 1]:
+		found.append("platform %s rim must be {\"centre_cm\": [x, height], \"turn\": 1, -1 or 0}" % id)
+		return found
+	if platform.has("pivot_cm") or platform.has("tips"): found.append("platform %s is on a rim, so it neither turns on a post nor tips" % id)
+	var stops: Array = platform.stops.filter(func(stop: Variant) -> bool: return bridges.has(str(stop))).map(func(stop: Variant) -> Dictionary: return bridges[str(stop)])
+	for stop: Dictionary in stops:
+		var off := rim_offset(rim, stop.rect_cm, int(stop.height_cm))
+		var radius := rim_radius(rim, stops[0])
+		if int(stop.rect_cm[1]) != int(stops[0].rect_cm[1]): found.append("platform %s stop %s is not in the wheel's plane" % [id, stop.id])
+		elif radius < 1 or (rim_point(radius, rim_angle(rim, stop)) - off).length_squared() > 1: found.append("platform %s stop %s is not on its rim, at a whole degree" % [id, stop.id])
+	return found
 
 ## The platform `route` is a stop of on `stage`, or {}.
 static func platform_of(stage: Dictionary, route: String) -> Dictionary:

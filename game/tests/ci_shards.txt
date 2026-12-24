@@ -462,6 +462,7 @@ request_queue 2
 resume_child_sound 3
 retired_versions 1
 review_access 3
+rim_ride 2
 rolling_home_v2 1
 rolling_home_v2_world 2
 room_action_hooks 3

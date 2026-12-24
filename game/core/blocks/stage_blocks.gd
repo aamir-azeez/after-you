@@ -59,7 +59,9 @@ extends RefCounted
 ##   weight_pan            J  "pad" (a pan: a pip, or one of "items" resting in
 ##                            it) holds each of "routes" open
 ##   platform              J  a moving platform "id" whose "stops" {route:
-##                            when} it stands at while that when holds
+##                            when} it stands at while that when holds; with "rim"
+##                            {"centre_cm": [x, height], "turn"} it is a cabin on a
+##                            wheel and goes round between them (pieces_rules.gd)
 ##   weight_lift           J  platform "id" at "high" while something heavy
 ##                            sits in one of "pads" (a pip, or one of "items")
 ##                            or "also" holds, and none in "top_pads"; at "low"
@@ -389,7 +391,7 @@ static func _emit(level: Dictionary, stage: Dictionary, block: Dictionary, famil
 			var heavy := _pan(level, stage, block.pad, block.get("items", []), family)
 			for route: String in block.routes: _add(level, stage, "gates", {"route_id": route, "when": heavy.duplicate(true)})
 		"platform":
-			_platform(level, stage, str(block.id), block.stops)
+			_platform(level, stage, str(block.id), block.stops, "", {"rim": block.rim} if block.has("rim") else {})
 		"weight_lift":
 			var heavy: Array = []
 			for pad: Variant in block.pads: heavy.append(_pan(level, stage, pad, block.get("items", []), family))
@@ -536,6 +538,35 @@ static func _pan(level: Dictionary, stage: Dictionary, pad: Variant, items: Arra
 	var terms: Array = [{"pad_id": id}]
 	for item: Variant in items: terms.append({"item_id": str(item), "spot_id": id})
 	return _any_of(terms)
+
+## A big wheel, for a level's source: {"bridges", "blocks"} to add to it, one "platform" block with a "rim" for each cabin
+## and one crossing for each place a cabin stops. `spec`: {"id", "centre": [x, z], "height" (the axle's), "radius",
+## "size": [across, deep], "count" cabins evenly round it, "first": the degrees cabin 0 hangs at to begin with (270 is
+## the bottom), "turn": 1 or -1, "dials": [selector ids], "from", "to": the floors it joins}. One tap of any of the dials
+## (each with the values "0" to "count - 1") takes every cabin to the next one's place. Cabin i after t taps stands on
+## "<id>-<i>-<t>".
+static func big_wheel(spec: Dictionary) -> Dictionary:
+	var found := {"bridges": [], "blocks": []}
+	var count := int(spec.count)
+	var rim := {"centre_cm": [int(spec.centre[0]), int(spec.height)], "turn": int(spec.turn)}
+	for cabin in range(count):
+		var stops: Dictionary = {}
+		for taps in range(count):
+			var angle := deg_to_rad(float(spec.first) + float(int(spec.turn) * (cabin + taps) * 360) / float(count))
+			var x := int(spec.centre[0]) + roundi(cos(angle) * float(spec.radius)) - int(spec.size[0]) / 2
+			var z := int(spec.centre[1]) - int(spec.size[1]) / 2
+			var id := "%s-%d-%d" % [spec.id, cabin, taps]
+			found.bridges.append({"id": id, "rect_cm": [x, z, x + int(spec.size[0]), z + int(spec.size[1])], "from_surface": str(spec.from), "to_surface": str(spec.to), "height_cm": int(spec.height) + roundi(sin(angle) * float(spec.radius))})
+			stops[id] = _taps(spec.dials, count, taps)
+		found.blocks.append({"block": "platform", "id": "%s-%d" % [spec.id, cabin], "stops": stops, "rim": rim.duplicate(true)})
+	return found
+
+## Holds while `dials` have been tapped `taps` times in all, round and round `count` values.
+static func _taps(dials: Array, count: int, taps: int) -> Dictionary:
+	if dials.size() == 1: return {"control_id": str(dials[0]), "value": str(taps)}
+	var ways: Array = []
+	for value in range(count): ways.append({"all": [{"control_id": str(dials[0]), "value": str(value)}, _taps(dials.slice(1), count, posmod(taps - value, count))]})
+	return {"any": ways}
 
 ## A moving platform (rules 20): a gate for each stop, in order, and the
 ## stage's "platforms" entry naming them.

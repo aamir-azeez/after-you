@@ -78,7 +78,7 @@ var _stops: Dictionary = {}
 ## The pieces rules: each deck still on its way to the stop its platform
 ## stands at, by platform id: {"from": [x, z, height] cm where it set off,
 ## "done": ticks travelled, "ticks": the whole way} (PiecesRules.deck_ticks).
-## A deck at its stop has none.
+## A deck at its stop has none. A cabin on a wheel's rim keeps its ride round it instead (PiecesRules.rim_ride).
 var _decks: Dictionary = {}
 ## The pieces rules' wheel ride cars (PiecesRules, a platform's "tips"), by
 ## platform id, each {"stay": ticks a pip has stood on the car at rest at its
@@ -226,7 +226,7 @@ func _refresh_routes() -> void:
 ## When it moves, every pip on the old stop rides along to the same spot on
 ## the new one, both pips alike, and so does every item put down on it, while
 ## the deck sets off from wherever it is (_decks). A swing span ("pivot_cm")
-## turns them about its post instead, and its deck takes the turn's time.
+## turns them about its post instead, and its deck takes the turn's time. A cabin ("rim") goes round its wheel.
 func _move_platforms(was: Dictionary) -> void:
 	for entry: Array in _platforms:
 		var stops: Array = entry[1]
@@ -237,28 +237,31 @@ func _move_platforms(was: Dictionary) -> void:
 		var at: Dictionary = holding[0] if holding.size() == 1 else before if not before.is_empty() else holding[0] if not holding.is_empty() else stops[0]
 		for stop: Dictionary in stops: _routes[stop.id] = stop.id == at.id
 		if before.is_empty() or before.id == at.id: continue
+		var id := str(entry[0].id)
 		var from := _deck_now(entry, before)
 		var pivot: Array = entry[0].get("pivot_cm", [])
 		var turn := PiecesRules.quarters(pivot, before.rect_cm, at.rect_cm) if not pivot.is_empty() else 0
 		var ticks := PiecesRules.swing_ticks(turn) if not pivot.is_empty() else PiecesRules.deck_ticks(from, _corner(at), bool(entry[2]))
-		if ticks > 0: _decks[str(entry[0].id)] = {"from": from, "done": 0, "ticks": ticks}
-		else: _decks.erase(str(entry[0].id))
+		if entry[0].has("rim"): _decks[id] = PiecesRules.rim_ride(entry[0].rim, before, at, _decks.get(id, {}))
+		elif ticks > 0: _decks[id] = {"from": from, "done": 0, "ticks": ticks}
+		else: _decks.erase(id)
 		var rode := false
 		for slot: String in ["p0", "p1"]:
 			if str(_players[slot].surface_id) != str(before.id): continue
 			_players[slot] = _shifted(_players[slot], before, at, pivot, turn)
 			rode = true
-		for id: String in _item_order:
-			var item: Dictionary = _mechanisms.items[id]
+		for item_id: String in _item_order:
+			var item: Dictionary = _mechanisms.items[item_id]
 			if not str(item.holder).is_empty() or str(item.surface_id) != str(before.id): continue
-			_mechanisms.items[id] = _shifted(item, before, at, pivot, turn)
+			_mechanisms.items[item_id] = _shifted(item, before, at, pivot, turn)
 			rode = true
-		if rode: _events.append("rode:" + str(entry[0].id))
+		if rode: _events.append("rode:" + id)
 
 ## Where the deck of platform `entry` stands now, [x, z, height] cm of its
 ## corner: on its way to stop `at` (the stop it stands at), or there.
 func _deck_now(entry: Array, at: Dictionary) -> Array:
 	var deck: Dictionary = _decks.get(str(entry[0].id), {})
+	if entry[0].has("rim") and not deck.is_empty(): return PiecesRules.rim_deck(entry[0].rim, at, deck)
 	return _corner(at) if deck.is_empty() else PiecesRules.deck_at(deck.from, _corner(at), int(deck.done), int(deck.ticks))
 
 static func _corner(stop: Dictionary) -> Array:
@@ -633,6 +636,11 @@ func snapshot() -> Dictionary:
 			var swings: Dictionary = {}
 			for swing: Dictionary in _swing_plan: swings[str(swing.id)] = Swings.view(swing, int(_swing_counts[str(swing.id)]), bool(_swing_braked.get(str(swing.id), false)))
 			value["swings"]=swings
+		# The pieces rules: each cabin still on its way round its wheel, so the screen hangs it where it is.
+		if _platforms.any(func(entry: Array) -> bool: return entry[0].has("rim")):
+			value["rims"]={}
+			for entry: Array in _platforms:
+				if entry[0].has("rim") and _decks.has(str(entry[0].id)): value.rims[str(entry[0].id)]=_decks[str(entry[0].id)].duplicate()
 		# The pieces rules: how far each wheel ride car has gone over its top.
 		if _tips_plan(): value["tips"]=_tips.duplicate(true)
 		# The pieces rules: where each wound carrier is along its path.
