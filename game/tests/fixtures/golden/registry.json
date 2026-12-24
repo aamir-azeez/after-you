@@ -1226,6 +1226,156 @@
 			},
 			"world_script": "res://presentation/long_way_home_world.gd"
 		},
+		"pip-school@1": {
+			"definition_digest": "5ee7e8fcd2cf2303577050a36fdd13bcdf675eb57aa534eab6da334443fb7521",
+			"definition_typed_digest": "5ee7e8fcd2cf2303577050a36fdd13bcdf675eb57aa534eab6da334443fb7521",
+			"descriptor": {
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "Elder Cane has his lunch, and everyone heard the bell.",
+				"definition_hash": "5ee7e8fcd2cf2303577050a36fdd13bcdf675eb57aa534eab6da334443fb7521",
+				"ending": "pip_school",
+				"key": "pip-school@1",
+				"level_id": "pip-school",
+				"level_version": 1,
+				"local_path": "user://pip-school-journey-v1.json",
+				"premium": false,
+				"recording_version": 7,
+				"simulation_version": 20,
+				"stage_count": 4,
+				"summary": "Elder Cane's lunch is at the wrong end of school. Walk it over, throw it over the water, and catch it.",
+				"title": "Pip School"
+			},
+			"initial_checkpoint_hash": "c0827878f9e29bcdf21ee1b40307ef097e684398d9e865dd7687beb08a4b5d0f",
+			"initial_checkpoint_typed_digest": "20875083a46a7ad02553e9dcda4eacbc1b4fb0261e8144796657bd6fefd47ca8",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://pip-school-journey-v1.json",
+			"keepsake_places": [
+				"pip-school/first-walk",
+				"pip-school/hold-the-plank",
+				"pip-school/hands-full",
+				"pip-school/the-school-bell"
+			],
+			"paid_entry": {},
+			"preferred_rules": [
+				20,
+				"int"
+			],
+			"previous_checkpoint": {
+				"both_fields": "20875083a46a7ad02553e9dcda4eacbc1b4fb0261e8144796657bd6fefd47ca8",
+				"final": {
+					"fixture": "journey/pip-school-final-checkpoint.json",
+					"fixture_hash": "87175787e25fe0f34441e2dbf864bdf24ce3c5e31fe0c441c7e080440ca6c661",
+					"previous_hash": "c4060247c34b3b044b714fed3b4508d17bbc8205420617bae0bfbfb0b036d81e",
+					"previous_stage_index": "f:3.000000",
+					"previous_typed_digest": "6d000bbb8c7e140da22e0363484c70231209ed67a7fcd0016e43e0a42f1af402"
+				},
+				"initial": {},
+				"mid": {
+					"fixture": "journey/first-walk-checkpoint.json",
+					"fixture_hash": "505d9bbd8fc1215874d61035e72b16cc19851b459b6fdb4ac07ac4d2213ffe4a",
+					"previous_hash": "c0827878f9e29bcdf21ee1b40307ef097e684398d9e865dd7687beb08a4b5d0f",
+					"previous_stage_index": "f:0.000000",
+					"previous_typed_digest": "1fec1bf7de930f5c6c5d5480006656690c3e2f8c162130ab6195ec808f75aadb"
+				},
+				"no_proof": {}
+			},
+			"reset_simulation": {
+				"default": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "6b0cbeb68d13d0532546a2df9c3f245f7eb9c8c0f1341c7570f973fc0410271a"
+				},
+				"recording_1": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				},
+				"recording_20": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "6b0cbeb68d13d0532546a2df9c3f245f7eb9c8c0f1341c7570f973fc0410271a"
+				},
+				"recording_99": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				}
+			},
+			"resolve": {
+				"descriptor": "pip-school@1",
+				"float_version": "pip-school@1",
+				"other_version": "",
+				"tampered_hash": "",
+				"triple": "pip-school@1"
+			},
+			"scene": {
+				"exists": true,
+				"packed": true,
+				"properties": {
+					"chapter_key": "pip-school@1",
+					"script": "res://cooperative_preview.gd"
+				},
+				"root_name": "PipSchool",
+				"root_type": "Node3D"
+			},
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20]",
+			"solo_scene": "res://pip_school.tscn",
+			"stage_ids": [
+				"first-walk",
+				"hold-the-plank",
+				"hands-full",
+				"the-school-bell"
+			],
+			"stage_presentation": {
+				"first-walk": {
+					"hint_a": "Walk to the glowing ring.",
+					"hint_b": "Now walk your other pip to the ring.",
+					"is_authored_stage": false,
+					"title": "First walk",
+					"typed_digest": "3a8d135c6ddd197de1543d151e47cd34103a87f9c98a25232d94226844865703"
+				},
+				"hands-full": {
+					"hint_a": "Pick up the basket and throw it over the water.",
+					"hint_b": "Hop over the stones and catch the basket.",
+					"is_authored_stage": false,
+					"title": "Elder's lunch",
+					"typed_digest": "e9eba959876e56fef3ded1f7985149f4d60265da0f25985335c2a3e4e1caf069"
+				},
+				"hold-the-plank": {
+					"hint_a": "Stand on the plate. The plank comes down.",
+					"hint_b": "Cross while the plank is down, then hold the next plate.",
+					"is_authored_stage": false,
+					"title": "Hold the plank",
+					"typed_digest": "ab06519dcebf8462f324b5d34a697ebf2767bad1c8abbd295f519d6e6dc0e9b9"
+				},
+				"the-school-bell": {
+					"hint_a": "Hold the plate so the plank stays down.",
+					"hint_b": "Take the basket to Elder's bench.",
+					"is_authored_stage": false,
+					"title": "The school bell",
+					"typed_digest": "022f1ba446b6bc9d31ebc0b04c1d0d187648cac602e2ff60661872ea7bbf72a0"
+				}
+			},
+			"supported_rules": [
+				[
+					20,
+					"int"
+				]
+			],
+			"supported_rules_text": "[20]",
+			"thumbnail": {
+				"key": "pip-school@1",
+				"texture": "res://assets/chapter_thumbnails/pip-school.png"
+			},
+			"world_script": "res://presentation/pip_school_world.gd"
+		},
 		"relay-isles@3": {
 			"definition_digest": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 			"definition_typed_digest": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
@@ -2093,7 +2243,7 @@
 		"capabilities": {
 			"duplicate_chapter": {
 				"chapters": [],
-				"error": "The service listed the same chapter more than once.",
+				"error": "This service has an unsupported online chapter protocol. Saved rooms are kept.",
 				"valid": false
 			},
 			"exact": {
@@ -2352,6 +2502,23 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Elder Cane has his lunch, and everyone heard the bell.",
+						"definition_hash": "5ee7e8fcd2cf2303577050a36fdd13bcdf675eb57aa534eab6da334443fb7521",
+						"ending": "pip_school",
+						"key": "pip-school@1",
+						"level_id": "pip-school",
+						"level_version": 1,
+						"local_path": "user://pip-school-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 4,
+						"summary": "Elder Cane's lunch is at the wrong end of school. Walk it over, throw it over the water, and catch it.",
+						"title": "Pip School"
 					}
 				],
 				"error": "",
@@ -2423,6 +2590,11 @@
 				"valid": false
 			},
 			"flipped_premium_long-way-home@4": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"flipped_premium_pip-school@1": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -2764,6 +2936,23 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Elder Cane has his lunch, and everyone heard the bell.",
+						"definition_hash": "5ee7e8fcd2cf2303577050a36fdd13bcdf675eb57aa534eab6da334443fb7521",
+						"ending": "pip_school",
+						"key": "pip-school@1",
+						"level_id": "pip-school",
+						"level_version": 1,
+						"local_path": "user://pip-school-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 4,
+						"summary": "Elder Cane's lunch is at the wrong end of school. Walk it over, throw it over the water, and catch it.",
+						"title": "Pip School"
 					}
 				],
 				"error": "",
@@ -3030,6 +3219,23 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Elder Cane has his lunch, and everyone heard the bell.",
+						"definition_hash": "5ee7e8fcd2cf2303577050a36fdd13bcdf675eb57aa534eab6da334443fb7521",
+						"ending": "pip_school",
+						"key": "pip-school@1",
+						"level_id": "pip-school",
+						"level_version": 1,
+						"local_path": "user://pip-school-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 4,
+						"summary": "Elder Cane's lunch is at the wrong end of school. Walk it over, throw it over the water, and catch it.",
+						"title": "Pip School"
 					}
 				],
 				"error": "",
@@ -3321,6 +3527,23 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Elder Cane has his lunch, and everyone heard the bell.",
+						"definition_hash": "5ee7e8fcd2cf2303577050a36fdd13bcdf675eb57aa534eab6da334443fb7521",
+						"ending": "pip_school",
+						"key": "pip-school@1",
+						"level_id": "pip-school",
+						"level_version": 1,
+						"local_path": "user://pip-school-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 4,
+						"summary": "Elder Cane's lunch is at the wrong end of school. Walk it over, throw it over the water, and catch it.",
+						"title": "Pip School"
 					}
 				],
 				"error": "",
@@ -3347,265 +3570,9 @@
 				"valid": false
 			},
 			"unknown_chapter": {
-				"chapters": [
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The loft is open and the garden is growing.",
-						"definition_hash": "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03",
-						"ending": "",
-						"key": "first-steps@2",
-						"level_id": "first-steps",
-						"level_version": 2,
-						"local_path": "user://first-steps-journey-v2.json",
-						"premium": false,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 2,
-						"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
-						"title": "First Steps"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Three islands are awake and the garden is growing.",
-						"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
-						"ending": "",
-						"key": "relay-isles@3",
-						"level_id": "relay-isles",
-						"level_version": 3,
-						"local_path": "user://relay-isles-journey-v3.json",
-						"premium": false,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 2,
-						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
-						"title": "The Relay Isles"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Your progress is saved.",
-						"definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
-						"ending": "",
-						"key": "high-and-low@2",
-						"level_id": "high-and-low",
-						"level_version": 2,
-						"local_path": "user://high-and-low-journey-v2.json",
-						"premium": false,
-						"recording_version": 6,
-						"simulation_version": 18,
-						"stage_count": 2,
-						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
-						"title": "High and Low"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Your progress is saved.",
-						"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
-						"ending": "",
-						"key": "rolling-home@2",
-						"level_id": "rolling-home",
-						"level_version": 2,
-						"local_path": "user://rolling-home-journey-v2.json",
-						"premium": true,
-						"recording_version": 6,
-						"simulation_version": 21,
-						"stage_count": 2,
-						"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
-						"title": "Rolling Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The shutters are open.",
-						"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
-						"ending": "",
-						"key": "a-house-for-two@2",
-						"level_id": "a-house-for-two",
-						"level_version": 2,
-						"local_path": "user://a-house-for-two-journey-v2.json",
-						"premium": true,
-						"recording_version": 6,
-						"simulation_version": 21,
-						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
-						"title": "A House for Two"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
-						"ending": "",
-						"key": "conservatory@2",
-						"level_id": "conservatory",
-						"level_version": 2,
-						"local_path": "user://conservatory-journey-v2.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 18,
-						"stage_count": 2,
-						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
-						"title": "Conservatory"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "You're both out of the well.",
-						"definition_hash": "d5663eeadef0ac4e72b3d6d8521320d24e691345240ccc4fbb3822bfe5aa35b4",
-						"ending": "",
-						"key": "the-wishing-well@2",
-						"level_id": "the-wishing-well",
-						"level_version": 2,
-						"local_path": "user://the-wishing-well-journey-v2.json",
-						"premium": false,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 2,
-						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
-						"title": "The Wishing Well"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "",
-						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
-						"ending": "",
-						"key": "long-way-home@3",
-						"level_id": "long-way-home",
-						"level_version": 3,
-						"local_path": "user://long-way-home-journey-v3.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 2,
-						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
-						"title": "Long Way Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
-						"ending": "sleeping_lighthouse",
-						"key": "sleeping-lighthouse@3",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 3,
-						"local_path": "user://sleeping-lighthouse-journey-v3.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 6,
-						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
-						"title": "Sleeping Lighthouse"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e",
-						"ending": "",
-						"key": "turn-of-the-tide@3",
-						"level_id": "turn-of-the-tide",
-						"level_version": 3,
-						"local_path": "user://turn-of-the-tide-journey-v3.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 19,
-						"stage_count": 2,
-						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
-						"title": "Turn of the Tide"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at the top of the falls.",
-						"definition_hash": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
-						"ending": "the_falls",
-						"key": "the-falls@1",
-						"level_id": "the-falls",
-						"level_version": 1,
-						"local_path": "user://the-falls-journey-v1.json",
-						"premium": false,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 4,
-						"summary": "The falls are so loud today that I've shouted at you for ten minutes, and you'd never hear me from there, so I'm writing instead. The wheel is turning, the stones in the pool keep hiding, and there's a raft tied up at the bottom. I think it's for us. Bring the pipsport, and keep a good grip on it.",
-						"title": "The Falls"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The pipsport is stamped.",
-						"definition_hash": "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812",
-						"ending": "fog_marsh",
-						"key": "fog-marsh@1",
-						"level_id": "fog-marsh",
-						"level_version": 1,
-						"local_path": "user://fog-marsh-journey-v1.json",
-						"premium": false,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 3,
-						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
-						"title": "Fog Marsh"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Your progress is saved.",
-						"definition_hash": "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c",
-						"ending": "",
-						"key": "high-and-low@3",
-						"level_id": "high-and-low",
-						"level_version": 3,
-						"local_path": "user://high-and-low-journey-v3.json",
-						"premium": false,
-						"recording_version": 6,
-						"simulation_version": 18,
-						"stage_count": 2,
-						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
-						"title": "High and Low"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
-						"ending": "",
-						"key": "conservatory@3",
-						"level_id": "conservatory",
-						"level_version": 3,
-						"local_path": "user://conservatory-journey-v3.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 18,
-						"stage_count": 2,
-						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
-						"title": "Conservatory"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "",
-						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
-						"ending": "",
-						"key": "long-way-home@4",
-						"level_id": "long-way-home",
-						"level_version": 4,
-						"local_path": "user://long-way-home-journey-v4.json",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 2,
-						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
-						"title": "Long Way Home"
-					}
-				],
-				"error": "",
-				"valid": true
+				"chapters": [],
+				"error": "This service has an unsupported online chapter protocol. Saved rooms are kept.",
+				"valid": false
 			},
 			"unsupported_version_a-house-for-two@2": {
 				"chapters": [],
@@ -3648,6 +3615,11 @@
 				"valid": false
 			},
 			"unsupported_version_long-way-home@4": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"unsupported_version_pip-school@1": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -3727,6 +3699,11 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"wrong_recording_version_pip-school@1": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"wrong_recording_version_relay-isles@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -3771,7 +3748,8 @@
 				"fog-marsh@1",
 				"long-way-home@4",
 				"sleeping-lighthouse@3",
-				"turn-of-the-tide@3"
+				"turn-of-the-tide@3",
+				"pip-school@1"
 			],
 			"rows": [
 				{
@@ -3969,6 +3947,34 @@
 					"id": "turn-of-the-tide/slack-water",
 					"stage_id": "slack-water",
 					"title": "Slack Water"
+				},
+				{
+					"chapter_key": "pip-school@1",
+					"family": "pip-school",
+					"id": "pip-school/first-walk",
+					"stage_id": "first-walk",
+					"title": "First walk"
+				},
+				{
+					"chapter_key": "pip-school@1",
+					"family": "pip-school",
+					"id": "pip-school/hold-the-plank",
+					"stage_id": "hold-the-plank",
+					"title": "Hold the plank"
+				},
+				{
+					"chapter_key": "pip-school@1",
+					"family": "pip-school",
+					"id": "pip-school/hands-full",
+					"stage_id": "hands-full",
+					"title": "Elder's lunch"
+				},
+				{
+					"chapter_key": "pip-school@1",
+					"family": "pip-school",
+					"id": "pip-school/the-school-bell",
+					"stage_id": "the-school-bell",
+					"title": "The school bell"
 				}
 			]
 		},
@@ -3987,7 +3993,8 @@
 			"fog-marsh@1",
 			"high-and-low@3",
 			"conservatory@3",
-			"long-way-home@4"
+			"long-way-home@4",
+			"pip-school@1"
 		],
 		"offered_keys_order": [
 			"first-steps@2",
@@ -4001,7 +4008,8 @@
 			"fog-marsh@1",
 			"long-way-home@4",
 			"sleeping-lighthouse@3",
-			"turn-of-the-tide@3"
+			"turn-of-the-tide@3",
+			"pip-school@1"
 		],
 		"paid_levels": [
 			"sleeping-lighthouse",
@@ -4054,6 +4062,10 @@
 					"key": "long-way-home@4",
 					"texture": "res://assets/paid_levels/long-way-home.png"
 				},
+				"pip-school@1": {
+					"key": "pip-school@1",
+					"texture": "res://assets/chapter_thumbnails/pip-school.png"
+				},
 				"relay-isles@3": {
 					"key": "relay-isles@3",
 					"texture": "res://assets/chapter_thumbnails/relay-isles.png"
@@ -4099,7 +4111,8 @@
 				"fog-marsh@1",
 				"high-and-low@3",
 				"conservatory@3",
-				"long-way-home@4"
+				"long-way-home@4",
+				"pip-school@1"
 			]
 		},
 		"unknown_key": {
