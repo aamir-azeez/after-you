@@ -290,7 +290,7 @@ func _elder() -> Dictionary:
 	var bottom := get_viewport().get_visible_rect().end.y
 	var hidden := Vector2(spot.position.x, bottom + 8.0)
 	# High enough that the biscuit and the chewing show.
-	var half := Vector2(spot.position.x, bottom - spot.size.y * 0.72)
+	var half := Vector2(spot.position.x, bottom - spot.size.y * 0.8)
 	if _short:
 		var k := Motion.ease("back", _span(t, peek, ready))
 		return {"at": hidden.lerp(spot.position, k), "squash": 0.0, "roll": 0.0, "look": "normal"}
@@ -298,7 +298,7 @@ func _elder() -> Dictionary:
 		# Two heaves up, the way an old tortoise gets anywhere, then chewing, a swallow, and he notices.
 		var first := Motion.ease("inout", _span(t, peek, peek + 0.24))
 		var second := Motion.ease("inout", _span(t, peek + 0.34, peek + 0.6))
-		var at := hidden.lerp(half, first * 0.55 + second * 0.45)
+		var at := hidden.lerp(half, first * 0.85 + second * 0.15)
 		var noticed := t >= float(cue.notice)
 		var chew := -1.0 if noticed else fmod(maxf(t - peek, 0.0) / 0.34, 1.0)
 		var squash := 0.0 if noticed else maxf(sin(chew * TAU), 0.0) * 0.05
