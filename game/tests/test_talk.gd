@@ -101,6 +101,19 @@ func _cues() -> void:
 	_same(up.slice(2), ["held item_taken:lamp"], "A talk that holds the level is due once, whole")
 	cues.turn_began(_state({"stage_id": "a-place-to-grow"}))
 	_same(up.slice(3), ["turn:a-place-to-grow"], "A stage's first turn speaks")
+	var hint := [{"id": "late", "on": "still", "after": 0.1, "before": "walked", "talk": "late", "text": "x"}]
+	cues.setup(hint)
+	cues.turn_began(_state())
+	cues.step(_state())
+	cues.step(_state({"players": {"p0": {"x": 100, "z": 0, "surface_id": "near"}}}))
+	var did: Array = cues.waited_seen()
+	_same(did, ["walked"], "What makes a hint pointless is known")
+	cues.setup(hint)
+	cues._seen = {}
+	cues.goes_on(_state(), did)
+	up.clear()
+	for _tick in 10: cues.step(_state())
+	_same(up, [], "and no such hint comes up when the turn is gone on with")
 
 ## The longest talks are about fifty lines.
 func _long() -> void:

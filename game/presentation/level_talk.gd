@@ -20,6 +20,7 @@ const TalkScript = preload("res://services/talk_script.gd")
 const TalkNotes = preload("res://services/talk_notes.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const Personality = preload("res://services/personality.gd")
+const TurnTries = preload("res://services/turn_tries.gd")
 const TalkView = preload("res://presentation/talk/talk_view.gd")
 const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const TalkStock = preload("res://presentation/talk/talk_stock.gd")
@@ -64,6 +65,8 @@ var _live := "p0"
 var _said: Array = []
 var _shown := {}
 var _turn := ""
+## The turn's slot: what it said and did is kept there while it is unfinished.
+var _slot := ""
 ## The friend's turn being watched, and what came up in it.
 var _watched := ""
 var _watch_said: Array = []
@@ -78,6 +81,7 @@ func _init(screen: Node) -> void:
 	cues.line_due.connect(_due)
 	# Methods, never lambdas: a lambda that names this object keeps it, and what it holds, alive for good.
 	cues.talk_due.connect(_talk_due)
+	cues.waited_for.connect(_leave_note)
 	run.line_up.connect(_line_up)
 	run.hook_due.connect(_hook_due)
 	run.ended.connect(_ended)
@@ -164,6 +168,7 @@ func turn_began(state: Dictionary) -> void:
 	_live_turn(turn, state)
 	for id: String in _shown: cues.again(id)
 	cues.turn_began(state)
+	_leave_note()
 
 ## A turn is played on from its middle: after a pause nothing has changed, but a turn saved by an earlier visit, or one
 ## another was watched in between, needs to know its stage, its speakers and what stands where.
@@ -172,17 +177,27 @@ func turn_goes_on(state: Dictionary) -> void:
 	var turn := _turn_of(state)
 	if turn == _turn and not _away: return
 	clear()
-	if turn != _turn:
-		_shown = {}
-		_said = []
+	var other := turn != _turn
 	_live_turn(turn, state)
-	cues.goes_on(state)
+	var left := notes.left(_slot) if other else {}
+	if other:
+		# Gone on with in a new screen: what was said before leaving stays with the turn, and is not said again once heard.
+		_shown = {}
+		_said = left.get("said", []).filter(func(entry: Array) -> bool: return int(entry[0]) <= int(state.get("tick", 0)))
+		for entry: Array in _said:
+			if not run.due(_id(str(entry[1]))): _shown[str(entry[1])] = true
+	cues.goes_on(state, left.get("did", []))
+
+## Kept as it comes, for a turn that is left before it is done. The friend's turn being watched is not this one.
+func _leave_note() -> void:
+	if not _slot.is_empty() and _watched.is_empty() and not cues.story_only: notes.leave(_slot, _said, cues.waited_seen())
 
 static func _turn_of(state: Dictionary) -> String:
 	return "%s:%d" % [state.get("stage_id", ""), int(state.get("turn_number", 1))]
 
 func _live_turn(turn: String, state: Dictionary) -> void:
 	_turn = turn
+	_slot = TurnTries.slot_for(host.journey, host.chapter_key, host.online_session != null)
 	_away = false
 	_again = []
 	_noted = false
@@ -355,7 +370,10 @@ func _due(line: Dictionary) -> void:
 	if not talk.is_empty():
 		# A retried turn meets it again: it stays in the turn's note and is not said twice.
 		if not _shown.has(talk) and not run.due(_id(talk)): return
-		(_said if _watched.is_empty() else _watch_said).append([int(host.sim.get("tick")) if host.sim != null else 0, talk])
+		var entries := _said if _watched.is_empty() else _watch_said
+		if not entries.any(func(entry: Array) -> bool: return entry[1] == talk):
+			entries.append([int(host.sim.get("tick")) if host.sim != null else 0, talk])
+			_leave_note()
 		if _shown.has(talk): return
 		_shown[talk] = true
 	_say(line)

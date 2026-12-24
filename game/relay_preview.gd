@@ -2074,7 +2074,10 @@ func _resume_draft() -> void:
 	_fast_forward(draft)
 	_wait().show(sim.snapshot(), true)
 	if sim.finished:
+		# No play screen on the way to its review: the talk learns of the turn here.
+		level_talk.turn_goes_on(sim.snapshot())
 		review = draft
+		_review_said = level_talk.said()
 		_show_review()
 	else:
 		_start_play()

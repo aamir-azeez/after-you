@@ -24,6 +24,8 @@ const TalkScript = preload("res://services/talk_script.gd")
 signal line_due(line: Dictionary)
 ## A talk that holds the level is due while the level plays: its id for talk().
 signal talk_due(id: String)
+## Something a "before" line waits for happened for the first time in this stage (waited_seen()).
+signal waited_for
 const TICK_RATE := 30.0
 const MOVED := 2
 ## The moments of a full talk; every other cue is a line in play.
@@ -128,14 +130,22 @@ func turn_began(state: Dictionary) -> void:
 	raise("turn", str(state.get("stage_id", "")), int(state.get("turn_number", 1)))
 
 ## A turn goes on from its middle (a saved one, or after a replay was watched): nothing starts, and only what changes from
-## here is news.
-func goes_on(state: Dictionary) -> void:
+## here is news. `did`: what had already happened when the turn was left (waited_seen()).
+func goes_on(state: Dictionary, did: Array = []) -> void:
 	if not active(): return
 	rest(state)
 	var stage := str(state.get("stage_id", ""))
 	if stage != _stage: _seen = {}
 	_stage = stage
 	_turn = int(state.get("turn_number", 1))
+	for event: Variant in did: _seen[str(event)] = true
+
+## What has happened in this stage that makes a line pointless.
+func waited_seen() -> Array:
+	return _seen.keys().filter(_waited)
+
+func _waited(event: String) -> bool:
+	return _cues.any(func(cue: Dictionary) -> bool: return str(cue.get("before", "")) == event)
 
 ## What already is as a turn (played or watched) starts, so only what changes from here is news.
 func rest(state: Dictionary) -> void:
@@ -191,7 +201,9 @@ func _holds(what: String, state: Dictionary) -> bool:
 func _happened(event: String) -> void:
 	for index in _cues.size():
 		if str(_cues[index].on) == event: _try(index)
+	if _seen.has(event): return
 	_seen[event] = true
+	if _waited(event): waited_for.emit()
 
 func _try(index: int, state: Dictionary = {}) -> void:
 	if _said.has(index): return

@@ -153,6 +153,10 @@ func _played(evidence: Dictionary) -> void:
 	await _run_until(screen, func() -> bool: return talk.view.panel._more.visible)
 	talk.view.panel._more._process(0.1)
 	_same(talk.view.panel._more._time, 0.0, "Reduce motion: the arrow stands still")
+	talk.view.panel._more.reduced = false
+	talk.view.panel._more._process(0.1)
+	_check(talk.view.panel._more._time > 0.0, "and bobs without it")
+	talk.view.panel._more.reduced = true
 	await _run_until(screen, free)
 	_same(screen.mode, "play", "The talk over, the first turn is on")
 	_same(talk.stock.gathered, 1, "A big moment looks nothing up")
@@ -238,6 +242,7 @@ func _goes_on(turns: Array) -> void:
 		await process_frame
 	await _to_turn(screen)
 	for frame: Dictionary in frames.call(turns[1]).slice(0, 20): screen.advance_input(frame)
+	screen.level_talk._due(screen.level_talk.cues.talk("item_taken:seed")[0])
 	_check(screen.mode == "play" and screen._persist_draft(), "The blue pip's turn is left in the middle")
 	await _close(screen)
 	screen = await _open("goes-on")
@@ -246,6 +251,7 @@ func _goes_on(turns: Array) -> void:
 	var talk: RefCounted = screen.level_talk
 	var state: Dictionary = screen.sim.snapshot()
 	_same([screen.mode, int(state.tick)], ["play", 20], "The turn goes on")
+	_same(talk.said().map(func(entry: Array) -> String: return str(entry[1])), ["item_taken:seed"], "What was said before leaving stays with the turn")
 	_same([talk.cues._stage, talk._live, talk.who("pip"), talk._tempers.p1], [str(state.stage_id), "p1", "p1", "curious"], "with its stage and the pip whose turn it is")
 	var resting := {}
 	for id: Variant in state.mechanisms.items: resting[id] = str(state.mechanisms.items[id].get("spot", ""))
