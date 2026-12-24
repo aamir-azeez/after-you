@@ -213,6 +213,7 @@ func show_stage(stage: Dictionary) -> void:
 		if marked: ring(0.32, TEAL, center + Vector3(0, 0.025, 0), terrain)
 		# Dashes inside the open shaft make its landing legible from above.
 		for index in range(3): sphere(0.035, CREAM, center + Vector3(0, height * float(index + 1) / 4.0, 0), terrain)
+	_tie_tables(view)
 	_build_gate_links(view)
 	await _hang_pulleys(view)
 	_build_goal_beacon(view)
@@ -789,7 +790,6 @@ func _marks_drops() -> bool:
 	return true
 
 func _build_gate_links(view: Dictionary) -> void:
-	_tie_tables(view)
 	var on_floor := str(dressing.get("cables", "")) == "floor"
 	for gate: Dictionary in view.get("gates", []):
 		var route: Dictionary = {}
