@@ -182,7 +182,7 @@ func _taps() -> void:
 	elder.tapped.connect(func(cue: String) -> void: heard.append([cue, snappedf(elder._age, 0.1)]))
 	var act := func(mood: String, reduced: bool) -> Array:
 		heard.clear()
-		elder.say(mood, 0.4)
+		elder.feel(mood, 0.4, true)
 		for _tick in 150: elder.advance(1.0 / 30.0, PackedVector3Array(), reduced)
 		return heard.duplicate(true)
 	_same(act.call("thinking", false), [["cane_tap", 1.5], ["cane_tap", 2.0], ["cane_tap", 2.5]], "Three taps, each as the foot lands")
