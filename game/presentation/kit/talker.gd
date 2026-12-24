@@ -16,6 +16,8 @@ const EYES := {"thinking": Look.HUH, "thinkingside": Look.HUH}
 ## It turns to a pip this near (m), at most this far round from the way it faces (radians).
 const NOTICE := 4.5
 const TURN := 0.9
+## Its walk, metres a second.
+const WALK := 1.1
 
 ## The face for a camera looking down on it (the model's one blend shape, "steep"): none of it up to STEEP_FROM degrees (a
 ## close talk), all of it from STEEP_FULL (the usual level camera, kit/view_fit.gd), part way between.
@@ -36,6 +38,10 @@ var _pace := 1.0
 var _yaw := 0.0
 var _posed := false
 var _steep := 0.0
+## A spot it looks at while a talk goes on (presentation/talk/talk_shot.gd), Vector3.INF for none.
+var attend := Vector3.INF
+var _to := Vector3.INF
+var _speed := 0.0
 ## The eyes' height with none of the steep face.
 var _eye_rest := 0.0
 
@@ -93,17 +99,41 @@ func show_parts(parts: Dictionary) -> void:
 func stands_facing() -> float:
 	return _yaw
 
+## Walks (or runs, when it has a clip for it and `speed` asks) from where it stands to `point`, then stands there.
+func walk_to(point: Vector3, speed: float = WALK) -> void:
+	_to = point
+	_speed = speed
+	_talking = 0.0
+	_scene = false
+	_pace = 1.0
+	_play("run" if speed > WALK * 1.5 and _meta.clips.has("run") else "walk")
+
+func walking() -> bool:
+	return _to != Vector3.INF
+
+func height() -> float:
+	return float(_meta.height_m)
+
+func _step(delta: float) -> void:
+	var away := _to - global_position
+	if away.length_squared() > 0.0001: _yaw = atan2(away.x, away.z)
+	global_position = global_position.move_toward(_to, _speed * delta)
+	if global_position.distance_to(_to) > 0.01: return
+	_to = Vector3.INF
+	_play("idle")
+
 ## From now on it stands as it is turned (a scene has walked it somewhere).
 func stand() -> void:
 	_yaw = rotation.y
 
 ## Its next moment. Standing still (Reduce motion, a held world) it keeps its first pose and only its face moves.
 func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
+	if walking(): _step(delta)
 	_talking = maxf(0.0, _talking - delta)
 	_age += delta * _pace
 	var info: Dictionary = _meta.clips[_clip]
 	if _age >= float(info.length) and not bool(info.loop): _play("talk" if _talking > 0.0 and not _scene else "idle")
-	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop): _play("idle")
+	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop) and not walking(): _play("idle")
 	info = _meta.clips[_clip]
 	if not reduced or not _posed: _player.advance(0.0 if reduced else delta * _pace)
 	_posed = true
@@ -120,7 +150,8 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	_face.place_eyes(_eyes, Vector2.ZERO)
 	var turn := _yaw
 	var nearest := NOTICE
-	for pip: Vector3 in pips:
+	if attend != Vector3.INF: turn = _yaw + clampf(wrapf(atan2(attend.x - global_position.x, attend.z - global_position.z) - _yaw, -PI, PI), -TURN, TURN)
+	for pip: Vector3 in ([] if attend != Vector3.INF or walking() else Array(pips)):
 		var away := pip - global_position
 		var far := Vector2(away.x, away.z).length()
 		if far >= nearest or far < 0.05: continue

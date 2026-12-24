@@ -81,6 +81,10 @@ func answering(slot: String, on: bool) -> void:
 	out.tween_callback((bubble as Node).queue_free)
 	(bubble as Node).set_meta("fade", out)
 
+## Where the lines on screen are, in the HUD's space.
+func rects() -> Array:
+	return _shown.values().filter(func(bubble: Variant) -> bool: return is_instance_valid(bubble)).map(func(bubble: Control) -> Rect2: return Rect2(bubble.position, bubble.size))
+
 func clear(slot: String = "") -> void:
 	for key: Variant in (_shown.keys() if slot.is_empty() else [slot]):
 		var bubble: Variant = _shown.get(key)

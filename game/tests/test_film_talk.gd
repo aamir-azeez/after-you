@@ -1,0 +1,139 @@
+extends SceneTree
+## Talks and films together on a real level's screen (presentation/ending_flow.gd with presentation/level_talk.gd): a short film
+## as a picture inside the opening talk, and an ending that stops for the level's talks, with the words of its own talk file.
+const Preview = preload("res://relay_preview.gd")
+const Journey = preload("res://services/relay_journey.gd")
+const LevelTalk = preload("res://presentation/level_talk.gd")
+const TalkScript = preload("res://services/talk_script.gd")
+const EndingFlow = preload("res://presentation/ending_flow.gd")
+const EndingScene = preload("res://services/ending_scene.gd")
+const EndingSeen = preload("res://services/ending_seen.gd")
+const KEY := "first-steps@2"
+const FRAME := 1.0 / 30.0
+const CAST := {"holds": "", "fallback": "p0"}
+const ELDER := {"elder": {"shape": "placed", "talker": "elder"}}
+const WAVE := {"cast": CAST, "film": true, "props": ELDER, "steps": [{"do": "camera", "who": "other", "size": 3.0, "time": 0.4}, {"do": "actor", "id": "elder", "clip": "joy", "for": 0.8}, {"do": "wait", "time": 0.8}]}
+const ENDING := {"cast": CAST, "props": ELDER, "steps": [{"do": "talk", "id": "before_ending"}, {"do": "wait", "time": 0.4}, {"do": "talk", "id": "desk"}, {"do": "hurrah", "who": "both"}, {"do": "wait", "time": 1.7}]}
+const WORDS := {"id": "first-steps", "cast": {"elder": {"*": {"at": [-350, -175], "yaw": 17}}}, "scenes": [
+	{"trigger": "open", "lines": [{"speaker": "elder", "mood": "joy", "place": "panel", "text": ["One."]}, {"picture": {"kind": "film", "look": "wave"}}, {"speaker": "elder", "mood": "joy", "place": "panel", "text": ["Two."]}]},
+	{"trigger": "desk", "lines": [{"speaker": "elder", "mood": "joy", "place": "moment", "text": ["Desk."]}]},
+	{"trigger": "before_ending", "lines": [{"speaker": "elder", "mood": "joy", "place": "panel", "text": ["Before."]}]},
+	{"trigger": "done", "lines": [{"speaker": "elder", "mood": "joy", "place": "panel", "text": ["After."]}]}]}
+var checks := 0
+var failures := 0
+var directory := "user://film-talk-%s" % Crypto.new().generate_random_bytes(8).hex_encode()
+
+## The flow with its films from here.
+class Flow extends EndingFlow:
+	var films := {}
+	func _read(name: String) -> Dictionary: return films.get(name, {})
+
+func _initialize() -> void: _run.call_deferred()
+
+func _run() -> void:
+	root.size = Vector2i(1600, 720)
+	DirAccess.make_dir_recursive_absolute(directory)
+	LevelTalk.forced = true
+	TalkScript.folder = directory.path_join("")
+	var file := FileAccess.open(TalkScript.path(KEY), FileAccess.WRITE)
+	file.store_string(JSON.stringify(WORDS))
+	file.close()
+	for reduced: bool in [false, true]: await _level(reduced)
+	TalkScript.folder = TalkScript.FOLDER
+	LevelTalk.forced = false
+	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
+	DirAccess.remove_absolute(directory)
+	print("FILM TALK: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+func _open(reduced: bool) -> Node:
+	var name := "reduced" if reduced else "moving"
+	var screen: Node = Preview.new()
+	screen.chapter_key = KEY
+	screen.journey = Journey.new(directory.path_join(name + ".json"), null, KEY)
+	screen.settings = {"haptics": false, "reduced_motion": reduced, "assistance": true, "left_handed": false}
+	screen.level_talk.run.seen.path = directory.path_join(name + "-seen.json")
+	screen.level_talk.notes.path = directory.path_join(name + "-notes.json")
+	var flow := Flow.new(screen)
+	flow.seen = EndingSeen.new(directory.path_join(name + "-watched.json"))
+	flow.films = {"wave": WAVE, "end": ENDING}
+	screen.ending_flow = flow
+	root.add_child(screen)
+	screen.set_process(false)
+	for _frame in 600:
+		if screen.mode != "loading": break
+		await process_frame
+		screen._poll_journal_load()
+	return screen
+
+func _level(reduced: bool) -> void:
+	_check(EndingScene.check(WAVE).is_empty() and EndingScene.check(ENDING).is_empty(), "Good scenes: %s %s" % [EndingScene.check(WAVE), EndingScene.check(ENDING)])
+	var screen: Node = await _open(reduced)
+	var talk: RefCounted = screen.level_talk
+	var flow: RefCounted = screen.ending_flow
+	var camera: Camera3D = screen.world.camera
+	var stood := [camera.transform, camera.size]
+	_check(talk.talking() and str(talk.run.line().get("id", "")) == "open.0", "It opens with its talk")
+	_talk_until(talk, func() -> bool: return flow.playing())
+	var lens: Camera3D = talk.shot.camera if talk.shot.get("camera") is Camera3D else null
+	_check(flow.playing() and talk.talking() and not talk.view.visible and screen.mode == EndingFlow.MODE, "The picture is the film, the talk's words put by")
+	_film_until(flow, func() -> bool: return flow._player.t > 0.5)
+	_check(camera.current and not is_equal_approx(camera.size, stood[1]), "The film has the level's camera")
+	_film_until(flow, func() -> bool: return false)
+	_check(not flow.playing() and screen.mode == LevelTalk.MODE and talk.view.visible and str(talk.run.line().get("id", "")) == "open.2", "Then the talk goes on where it was (%s, %s)" % [screen.mode, talk.run.line().get("id", "")])
+	_check(not camera.current and (lens == null or lens.current) and camera.transform.is_equal_approx(stood[0]) and is_equal_approx(camera.size, stood[1]), "through its own camera, the level's back in its place")
+	_talk_until(talk, func() -> bool: return not talk.talking())
+	_check(screen.mode == "play" and camera.current, "The talk over, the turn starts (%s)" % screen.mode)
+	screen.chapter = screen.chapter.duplicate()
+	screen.chapter.ending = "end"
+	screen.mode = "complete"
+	var over: Array = []
+	_check(flow.play(func() -> void: over.append(true)), "The ending plays")
+	_film_until(flow, func() -> bool: return talk.talking())
+	_check(talk.run.line().get("id", "") == "before_ending.0" and screen.mode == LevelTalk.MODE and talk.view.visible and not flow.back() and flow.playing(), "It stops for the talk before it")
+	_check(flow._player._layer.get_index() < talk.view.get_index() and flow._player._layer.get_parent() == talk.view.get_parent(), "The scene's bars lie under the talk's words")
+	var held: float = flow._player.t
+	for _frame in 10: flow._player.advance(FRAME)
+	_check(is_equal_approx(flow._player.t, held), "Its clock stands still meanwhile")
+	screen._pause()
+	_check(screen.mode == "paused" and screen.overlay.visible, "The talk can be paused in it")
+	talk.resume()
+	_talk_until(talk, func() -> bool: return not talk.talking())
+	_check(screen.mode == EndingFlow.MODE and screen.overlay.visible and not screen.hud.visible and not talk.due("before_ending"), "The talk over, the scene is back (%s)" % screen.mode)
+	_film_until(flow, func() -> bool: return talk.talking())
+	_check(talk.run.line().get("id", "") == "desk.0", "The next talk comes where the scene has it")
+	talk.skip()
+	_talk_until(talk, func() -> bool: return not talk.talking())
+	_film_until(flow, func() -> bool: return flow._player.t > held + 1.0)
+	_check(flow.playing() and screen.world.actors.p0.hurrahing() and screen.world.actors.p1.hurrahing(), "Skipped, the scene goes on with what comes after it")
+	_film_until(flow, func() -> bool: return false)
+	_check(over == [true] and screen.mode == "complete" and camera.current and talk.due("done"), "It ends once, with the closing talk still to come")
+	root.remove_child(screen)
+	screen.free()
+	await process_frame
+
+func _film_until(flow: RefCounted, until: Callable) -> void:
+	for _frame in 900:
+		if not flow.playing() or until.call(): return
+		flow._player.set_process(false)
+		flow._player.advance(FRAME)
+	_check(false, "The film goes on")
+
+func _talk_until(talk: RefCounted, until: Callable) -> void:
+	for _step in 900:
+		if until.call(): return
+		if talk.view != null:
+			var press := InputEventMouseButton.new()
+			press.button_index = MOUSE_BUTTON_LEFT
+			press.pressed = true
+			talk.view._gui_input(press)
+			if until.call(): return
+			if talk.view != null: talk.view._process(0.1)
+		if is_instance_valid(talk.shot): talk.shot._process(0.1)
+	_check(false, "The talk goes on")
+
+func _check(okay: bool, label: String) -> void:
+	checks += 1
+	if not okay:
+		failures += 1
+		push_error(label)

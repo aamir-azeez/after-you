@@ -161,10 +161,12 @@ var run_reactions: Button
 var run_player := RunReactionPlayer.new()
 ## Quick and typed chat during a level (presentation/play_chat_flow.gd).
 var play_chat := PlayChatFlow.new(self)
-## The level's characters talking (presentation/level_talk.gd): the chapter's "talk".
+## The level's characters talking (presentation/level_talk.gd): the level's talk file.
 var level_talk := LevelTalk.new(self)
 ## The finished turn's own reactions, kept with it when it is saved or sent.
 var _review_track: Array = []
+## What the characters said over it (level_talk.gd said()).
+var _review_said: Array = []
 var ui: Control
 var refresh_schedule := RefreshClock.new()
 var online_sync_status: Label
@@ -839,7 +841,8 @@ func _show_ready() -> void:
 		ending_flow.opening(_show_ready)
 		return
 	if level_talk.opens():
-		level_talk.opening(_begin)
+		# Solo goes straight on into the turn; a room comes back to its own card.
+		level_talk.opening(_begin if online_session == null else _show_ready)
 		return
 	room_page.ready_card()
 	# A tap still waiting keeps its label on the redrawn button.
@@ -1751,7 +1754,7 @@ func _watch_turn(shown: Dictionary, closing: bool) -> bool:
 	_watch_state = sim.snapshot()
 	_wait().show(_watch_state, true)
 	_update_hud(_watch_state)
-	level_talk.watch_began(str(shown.stage_id))
+	level_talk.watch_began(str(shown.stage_id), watched, _watch_state)
 	return true
 
 ## One physics tick of the playback: Skip to end, Hold to fast-forward or
@@ -1776,14 +1779,21 @@ func _advance_watch(_input: Dictionary) -> void:
 	ability_turn.note_sleep(state)
 	play_chat.chat().note_state(state)
 	play_chat.typed_note(state)
+	level_talk.watched(state, memory_wait.skipping)
 
 ## The playback is over: this turn's own live simulation, built at the
 ## hand-off, takes over in that same world. The friend's pip becomes the
 ## memory beside this one's, which turns live.
 func _hand_off() -> void:
+	level_talk.watch_over()
 	if _watch.get("closing", false):
-		_closing_watched()
+		level_talk.stage_over(str(_watch.stage), _closing_watched)
 		return
+	# A stage they finished is talked about in its own world, before the next one comes.
+	if str(_watch.get("stage", "")) != journey.stage_id(): level_talk.stage_over(str(_watch.get("stage", "")), _take_over)
+	else: _take_over()
+
+func _take_over() -> void:
 	var stage_changed: bool = str(_watch.get("stage", "")) != journey.stage_id()
 	sim = _watch.live
 	_watch = {}
@@ -1912,7 +1922,7 @@ func _run_turn_tap(action: String) -> void:
 ## Whether the pips' steps and hops sound: in a turn being played, replayed or
 ## watched, and through an ending scene, whose pips walk and hop on their own.
 func _pips_heard() -> bool:
-	return mode == EndingFlow.MODE or (running and mode in ["play", "replay", "watch"])
+	return mode in [EndingFlow.MODE, LevelTalk.MODE] or (running and mode in ["play", "replay", "watch"])
 
 func _turn_key() -> String:
 	var room: Dictionary = journey.snapshot() if online_session != null else {}
@@ -2195,7 +2205,8 @@ func advance_input(input: Dictionary) -> void:
 	ability_turn.note_sleep(state)
 	play_chat.chat().note_state(state)
 	play_chat.typed_note(state)
-	if mode == "play": level_talk.step(state)
+	if mode == "replay": level_talk.replay_step(int(state.tick))
+	elif mode == "play" and not state.finished: level_talk.step(state)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:
@@ -2604,6 +2615,7 @@ func _end_reaction_context() -> Dictionary:
 func _take_review() -> void:
 	review = sim.export_recording()
 	_review_track = run_player.live.track()
+	_review_said = level_talk.said()
 
 ## Reactions during a run (presentation/run_reaction_player.gd): a turn starts
 ## on tick zero. `live`: the player plays it (their spirit can react); else
@@ -2831,6 +2843,12 @@ func _accept() -> void:
 
 
 func _after_accept() -> void:
+	level_talk.keep(str(review.get("recording_hash", "")), _review_said)
+	# The turn is saved or sent before anyone talks about it, so the friend never waits for that.
+	if bool(sim.snapshot().get("complete", false)): level_talk.stage_over(str(review.get("stage_id", "")), _after_talk)
+	else: _after_talk()
+
+func _after_talk() -> void:
 	if _show_turn_saved(): return
 	_after_turn_saved()
 
@@ -3099,6 +3117,7 @@ func _start_replay(recording: Dictionary, start: Dictionary, source: Dictionary)
 	_begin_sound_turn()
 	_begin_memory_wait(str(recording.role), source)
 	_begin_run_reactions(false, recording, source)
+	level_talk.replaying(recording)
 	sim.catch_assistance = bool(recording.get("catch_assistance", true))
 	checkpoint = start
 	_dress([recording, source], true)
@@ -3318,9 +3337,13 @@ func _show_completed() -> void:
 		world.present(sim.snapshot(), true)
 	mode = "complete"
 	# A chapter finished just now plays its ending first, then its card.
-	# One left in the middle of either plays both from the top.
-	if (_ending_due or level_talk.due("done")) and ending_flow.play_once(_finish_talk.bind(true)): return
-	_finish_talk(finished_now)
+	# One left in the middle of its ending or its closing talk plays both from the top.
+	if not _ending_due and not level_talk.left_off(): _draw_completed(finished_now)
+	elif ending_flow.has_talk("before_ending"): _play_ending(finished_now)
+	else: level_talk.before_ending(_play_ending.bind(finished_now))
+
+func _play_ending(finished_now: bool) -> void:
+	if not ending_flow.play_once(_finish_talk.bind(true)): _finish_talk(finished_now)
 
 ## The level's closing talk, then the finished chapter's card.
 func _finish_talk(finished_now: bool) -> void:
@@ -3800,7 +3823,7 @@ func _process(delta: float) -> void:
 	if (mode == "replay" or (mode == "bloom" and _completion_is_replay)) and not _replay_ready():
 		if is_instance_valid(world): world.set_process(false)
 		return
-	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning"])
+	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE])
 	# The ready and waiting cards hold the world still but let its spirits
 	# breathe, a few times a second (island_world.advance_idle).
 	if is_instance_valid(world) and not backgrounded and not _world_covered and mode in ["ready", "online_waiting"] and world.has_method("advance_idle"): world.advance_idle(delta)
@@ -3840,7 +3863,7 @@ func _service_world_cover() -> void:
 func frame_demand() -> String:
 	if _world_building: return Frames.LOADING
 	if mode == "loading": return Frames.ACTIVE
-	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning"]: return Frames.ACTIVE
+	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE]: return Frames.ACTIVE
 	return Frames.CALM
 
 

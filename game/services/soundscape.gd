@@ -17,6 +17,7 @@ const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const AudioMix = preload("res://services/audio_mix.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
+const TalkVoice = preload("res://services/talk_voice.gd")
 ## Cue name -> clip and pitch range (semitones), both from sound_cues.gd.
 static var CLIPS: Dictionary = _cue_table("clip")
 static var CUE_RANGES: Dictionary = _cue_table("range")
@@ -184,6 +185,10 @@ var _world_check: Timer
 ## on, the timer to the next call, and the last call's variant and pitch.
 var call_voice: AudioStreamPlayer
 var calling := ""
+## A character's words (services/talk_voice.gd): one player for every small hit, made with the first word and kept.
+var talk_voice: AudioStreamPlayer
+const TALK_HITS := 10
+var _talk_clips := {}
 var _call_timer: Timer
 var _last_call := -1
 var _call_pitch := NO_PITCH
@@ -342,6 +347,31 @@ func set_dozing(on: bool) -> void:
 ## then comes back slowly (SoundCues.MIX.duck; its own hold when not given).
 func duck(seconds: float = -1.0) -> void:
 	if _sfx_on() and not backgrounded: AudioMix.duck(seconds)
+
+## One small hit of a character's voice (`blip`: services/talk_voice.gd plan().blips), with the music down under it.
+func say_blip(who: String, blip: Array) -> void:
+	if not _sfx_on() or _hushed(): return
+	if talk_voice == null:
+		talk_voice = AudioStreamPlayer.new()
+		talk_voice.stream = AudioStreamPolyphonic.new()
+		talk_voice.stream.polyphony = TALK_HITS
+		talk_voice.bus = AudioMix.SFX
+		add_child(talk_voice)
+	if not talk_voice.playing: talk_voice.play()
+	(talk_voice.get_stream_playback() as AudioStreamPlaybackPolyphonic).play_stream(_talk_clip(who, int(blip[1])), 0.0, float(blip[3]), semitones_to_pitch(float(blip[2])))
+	duck()
+
+## Loads a speaker's hits before the first word, so none is late.
+func warm_talk(who: String) -> void:
+	for index: int in int(TalkVoice.VOICES.get(who, TalkVoice.QUIET).hits): _talk_clip(who, index)
+
+func _talk_clip(who: String, index: int) -> AudioStream:
+	var path := TalkVoice.clip_path(who, index)
+	if not _talk_clips.has(path): _talk_clips[path] = load(path)
+	return _talk_clips[path]
+
+func stop_talk() -> void:
+	if is_instance_valid(talk_voice): talk_voice.stop()
 
 ## The echo of the place on screen (SoundCues.REVERBS), set by the screen heard.
 func _sync_reverb() -> void:
@@ -706,6 +736,7 @@ func _stop_effects(keep_cues: bool = false) -> void:
 		for voice in voices:
 			voice.stop()
 		if is_instance_valid(long_voice): long_voice.stop()
+		stop_talk()
 	for voice in step_voices:
 		voice.stop()
 	if is_instance_valid(call_voice): call_voice.stop()

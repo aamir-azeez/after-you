@@ -27,6 +27,7 @@ extends Node
 ## A "talk" step stops it the same way (talk_due) for a whole talk that is somebody else's to show: the clock stands still, the
 ## world breathes on, whoever talks may turn to each other, and it goes on once the talk is over. Started while a talk's own
 ## camera is on (a film inside a talk), it glides from there to the world's and back again.
+const Badges = preload("res://presentation/kit/badges.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
@@ -224,11 +225,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	world.set_process(false)
 	# A world with speech bubbles over its controls puts them away while the scene plays.
 	if world.has_method("set_ending_quiet"): world.call("set_ending_quiet", true)
-	for slot: String in [slots.carrier, slots.other]:
-		for badge: Node in (actors[slot] as Node).find_children("*", "Label3D", true, false):
-			if badge.has_meta("replay_role_badge") and (badge as Node3D).visible:
-				(badge as Node3D).visible = false
-				_badges.append(badge)
+	_badges = Badges.put_away([actors[slots.carrier], actors[slots.other]])
 	var holds := str(data.get("cast", {}).get("holds", ""))
 	if not holds.is_empty() and world.has_method("item_node"):
 		var item: Variant = world.call("item_node", holds)
@@ -1365,9 +1362,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 	if _world.has_method("set_fog_clear"): _world.set_fog_clear(0.0)
 	_world.set_process(bool(_held.get("processing", true)))
 	if _world.has_method("set_ending_quiet"): _world.call("set_ending_quiet", false)
-	for badge: Node3D in _badges:
-		if is_instance_valid(badge): badge.visible = true
-	_badges.clear()
+	Badges.bring_back(_badges)
 	for item: Node3D in _hidden_items:
 		if is_instance_valid(item): item.visible = true
 	_hidden_items.clear()
