@@ -37,7 +37,6 @@ func _run() -> void:
 		for name: String in colors: _check(slots.has(name), "%s has no colour for a slot the part lacks: %s" % [id, name])
 		_check(part.begins_with(slot + "_"), "%s's part is named for its slot: %s" % [id, part])
 		_check(Catalog.art(id) == ART, "%s is drawn by the model art" % id)
-		if look.has("tint"): _check(ModelWear.tint(id, Color.BLACK) == Color(str(colors.get(look.tint, ""))), "%s's flat drawing takes its worn colour" % id)
 		if look.has("turn"):
 			# Shown alone: the centre slot sits at the origin, its flat side toward +z.
 			var alone: MeshInstance3D = ModelWear.emblem(id)

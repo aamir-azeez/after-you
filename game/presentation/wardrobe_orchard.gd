@@ -34,8 +34,6 @@ const FRUITS := "fruits"
 ## The plinth's cream and the ring of the picked card.
 const PLINTH := Color("f3efdf")
 const RIPE := OrchardSurface.PEACH
-## A sprig tile's leaf where the sprig has no colour of its own.
-const LEAF_LIGHT := Color("93b874")
 ## The selector's and the set card's dark glass on plum, and the set card's rim.
 const GLASS := Color(0.078, 0.031, 0.086, 0.45)
 const SET_RIM := Color(0.949, 0.718, 0.612, 0.35)
@@ -273,7 +271,7 @@ func _tile(entry: Dictionary) -> Control:
 	plinth.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tile.add_child(plinth)
 	var leaf := Leaf.new()
-	leaf.colour = ModelWear.tint(str(entry.id), LEAF_LIGHT)
+	leaf.id = str(entry.id)
 	plinth.add_child(leaf)
 	_ring(plinth, 16)
 	if bool(entry.owned):
@@ -351,38 +349,41 @@ func _restyle() -> void:
 			var ring: Node = node.find_child("OrchardRing", true, false)
 			if ring != null: (ring as Control).visible = on
 
-## A leaf (the boards' leaf: a pointed oval with its midrib and a soft shine),
-## in a unit frame built once and only moved and scaled when drawn.
-class LeafArt extends RefCounted:
-	static var outline: PackedVector2Array = _outline()
-
-	static func _outline() -> PackedVector2Array:
-		var points := PackedVector2Array()
-		var curves := [[Vector2(-0.7, 0.7), Vector2(-0.8, -0.2), Vector2(0, -0.85), Vector2(0.8, -0.8)], [Vector2(0.8, -0.8), Vector2(0.75, 0), Vector2(0.2, 0.75), Vector2(-0.7, 0.7)]]
-		for curve: Array in curves:
-			for step in range(12):
-				var t := step / 12.0
-				var u := 1.0 - t
-				points.append(curve[0] * u * u * u + curve[1] * 3.0 * u * u * t + curve[2] * 3.0 * u * t * t + curve[3] * t * t * t)
-		return points
-
-	## Draws a leaf `side` pixels across round `centre`, turned `degrees`, into `canvas`.
-	static func draw(canvas: CanvasItem, centre: Vector2, side: float, degrees: float, colour: Color) -> void:
-		var at := Transform2D(deg_to_rad(degrees), Vector2(side, side) * 0.5, 0.0, centre)
-		canvas.draw_colored_polygon(at * outline, colour)
-		canvas.draw_line(at * Vector2(-0.6, 0.6), at * Vector2(0.7, -0.7), Color(0.16, 0.24, 0.12, 0.45), maxf(1.0, side * 0.03), true)
-		canvas.draw_set_transform(at * Vector2(-0.1, -0.3), deg_to_rad(degrees - 40.0), Vector2(side * 0.11, side * 0.04))
-		canvas.draw_circle(Vector2.ZERO, 1.0, Color(1, 1, 1, 0.4))
-		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-## A sprig tile's leaf: drawn once per resize.
+## A sprig tile's leaf, the worn leaf's own shape seen flat, its faces drawn back to front with their edges smoothed;
+## drawn once per resize.
 class Leaf extends Control:
-	var colour := Color.WHITE
+	var id := ""
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	func _draw() -> void:
-		LeafArt.draw(self, size * 0.5, minf(size.x, size.y) * 0.64, 0.0, colour)
+		var mesh := ModelWear.flat(id)
+		var arrays := mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var box := mesh.get_aabb()
+		var fit := minf(size.x, size.y) * 0.68 / maxf(box.size.x, box.size.y)
+		var tilt := Transform2D(deg_to_rad(20.0), size * 0.5)
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var faces: Array = []
+		for first in range(0, index.size(), 3):
+			faces.append([verts[index[first]].z + verts[index[first + 1]].z + verts[index[first + 2]].z, first])
+		faces.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for face: Array in faces:
+			var points := PackedVector2Array()
+			for corner in range(3):
+				var at: Vector3 = verts[index[face[1] + corner]] - box.get_center()
+				points.append(tilt * (Vector2(at.x, -at.y) * fit))
+			if absf((points[1] - points[0]).cross(points[2] - points[0])) < 0.5: continue
+			var first_vertex := index[face[1]]
+			var shade := 0.86 + 0.14 * absf(normals[first_vertex].z)
+			var colour := colours[first_vertex]
+			var shaded := Color(colour.r * shade, colour.g * shade, colour.b * shade)
+			draw_colored_polygon(points, shaded)
+			# A polygon has hard edges: a smoothed line round each face, in its colour, rounds off the leaf's outline.
+			points.append(points[0])
+			draw_polyline(points, shaded, 1.0, true)
 
 ## The item cards in as few rows as keep each at least CARD_LEAST wide, left to
 ## right, top to bottom. `room` is the width and the height they may fill (0 high:
