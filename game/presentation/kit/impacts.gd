@@ -118,9 +118,11 @@ func big_change(kind: String, id: String, direction: int, gain: float, seconds: 
 	if kind in BigChange.RUMBLES:
 		play(&"rumble", null, gain, {"seed": seed, "seconds": clampf(last, 0.5, BigChange.SHAKE.max_seconds)})
 		return
+	# A light piece (0.3) still moves the view a pixel or two; the weights' order stays.
+	var felt := sqrt(clampf(gain, 0.0, 1.0))
 	# Felt wherever the piece is, off screen too.
-	play(&"soft", spots, gain, {"seed": seed, "dust": false, "buzz": false, "far": START_FAR})
-	play(&"slam" if gain >= BigChange.SLAM_HEFT else &"thud", spots, gain, {"seed": seed ^ 0x5bd1, "after": last, "dust": direction > 0})
+	play(&"soft", spots, felt, {"seed": seed, "dust": false, "buzz": false, "far": START_FAR})
+	play(&"slam" if gain >= BigChange.SLAM_HEFT else &"thud", spots, felt, {"seed": seed ^ 0x5bd1, "after": last, "dust": direction > 0})
 
 ## A tick as the world shows it: its events land, and the pieces that moved in it are settled as the live
 ## pip's (`own`) or the memory's. `watching`: the friend's turn is played back. `buzzed`: the tick's press
