@@ -30,7 +30,7 @@ func _level(key: String) -> void:
 	for stage: Dictionary in Registry.definition(key).stages:
 		var turns: Array = Space.route(key).get(str(stage.id), {}).get("turns", [])
 		for number in range(turns.size()):
-			var problem: String = await hands.turn(turns[number], number == turns.size() - 1)
+			var problem: String = await hands.take_turn(turns[number], number == turns.size() - 1)
 			_check(problem.is_empty(), "%s %s turn %d played by hand: %s" % [key, stage.id, number + 1, problem])
 			if not problem.is_empty(): break
 			print("  %s %s turn %d: %d ticks by hand" % [key, stage.id, number + 1, int(hands.sim.tick)])

@@ -1,7 +1,7 @@
 extends "res://tests/space/play.gd"
 ## Plays a space level's ROUTE by hand: the same steps as play.gd, but every tick is a thumb on the real play screen's
 ## stick and a second finger on its Jump and action buttons, through the engine's own touch input, then one physics tick
-## of the game (relay_preview.gd). turn() also taps the cards between turns.
+## of the game (relay_preview.gd). take_turn() also taps the cards between turns.
 const TICK := 1.0 / 30.0
 const THUMB := 0
 const FINGER := 1
@@ -59,7 +59,7 @@ func tick() -> void:
 
 ## The next turn from the card on screen to the card after it: taps it open, sits through the friend's replay, plays
 ## `list`, and taps Finish and Save. Why it could not, or "".
-func turn(list: Array, last: bool) -> String:
+func take_turn(list: Array, last: bool) -> String:
 	if not await _cards(["play"]): return "the turn never started: %s" % game.mode
 	sim = game.sim
 	var problem := follow(list)
