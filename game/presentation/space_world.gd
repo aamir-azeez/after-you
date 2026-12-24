@@ -106,7 +106,7 @@ func _bounds() -> Rect2:
 		found = rect if found.size == Vector2.ZERO else found.merge(rect)
 	return Rect2(found.position / 100.0, found.size / 100.0)
 
-func _ground() -> Array: return chapter_definition.get("islands", [])
+func _ground() -> Array: return current_level.get("islands", [])
 
 ## A kit prop that is no part of the level's dressing: nothing places it, checks its footing or stands on it.
 static func _loose(spec: Dictionary, parent: Node3D, height: float, lit: bool) -> Node3D:
