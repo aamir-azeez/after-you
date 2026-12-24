@@ -76,6 +76,9 @@ const CRANK_OFFSET := 0.54
 const FOOTING_GROUP := &"spirit_footing"
 const FOOTING_META := &"spirit_footing_piece"
 const FOOTING_UNDER := 0.2
+## Past a top's edge a spirit still stands on it: a goal's centre lies on the
+## seam of its two halves, and neither may round it out.
+const FOOTING_SLACK := 0.02
 const BOARD_TOP := 0.06
 const BOARD_SINK := 0.025
 ## Board: its rim's middle height on the board, the frame's height, and the
@@ -236,7 +239,7 @@ func footing(point: Vector3) -> float:
 	var local := root.global_transform.affine_inverse() * point
 	var height := top()
 	if local.y < height - FOOTING_UNDER or local.y >= height: return 0.0
-	if not covers(Vector3.ZERO, radius, half_size, Vector3(local.x, 0, local.z), 0.0, 1.0, shape): return 0.0
+	if not covers(Vector3.ZERO, radius, half_size, Vector3(local.x, 0, local.z), FOOTING_SLACK, 1.0, shape): return 0.0
 	return maxf((root.global_transform * Vector3(local.x, height, local.z)).y - point.y, 0.0)
 
 ## A "crank" pad's stand turns to face `to` (parent space): its rope leaves

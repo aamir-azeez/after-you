@@ -53,6 +53,7 @@ func _run() -> void:
 	await _check_layer()
 	_check_playing()
 	_check_pip()
+	_check_goal_footing()
 	print("CONTACT SHADOWS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -549,3 +550,19 @@ func _check_pip() -> void:
 	var shape: Vector4 = (shadow.material_override as ShaderMaterial).get_shader_parameter("shape")
 	_check(is_finite(shape.x) and is_finite(shape.y) and shape.z > 0.0 and is_finite(shape.w), "A pip's shadow shape is finite with a real fade: %s" % shape)
 	pip.free()
+
+## A pip on a goal's centre stands on the seam of its two pads: each half still
+## lifts it (First Steps' garden crest), and so does the disc past the pads.
+func _check_goal_footing() -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var at := Vector3(-4.5, 0, 1.3)
+	var goal: RefCounted = Goal.build("crest", at, 0.6, holder)
+	var top: float = float(Goal.DISC_TOPS.crest) - Goal.PAD_SINK + Pad.BOARD_TOP
+	for slot: String in goal.pads:
+		var rise: float = goal.pads[slot].footing(at)
+		_check(is_equal_approx(rise, top), "The %s half lifts a pip on the goal's centre: %f" % [slot, rise])
+	var back := at + Vector3(0, 0, -Goal.base_extent(0.6, "crest").y + 0.01)
+	_check(is_equal_approx(goal.footing(back), float(Goal.DISC_TOPS.crest)), "The goal's disc lifts a pip past its pads")
+	_check(goal.footing(at + Vector3(1.0, 0, 0)) == 0.0, "No lift off the goal")
+	holder.free()
