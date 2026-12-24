@@ -117,14 +117,19 @@ static func _name(spec: Dictionary) -> String:
 func _budget(game: Node, stage_id: String) -> void:
 	var pieces := 0
 	var triangles := 0
+	var most: Dictionary = {}
 	for node: Node in game.world.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (node as MeshInstance3D).mesh
 		if mesh == null or not (node as MeshInstance3D).is_visible_in_tree(): continue
 		pieces += mesh.get_surface_count()
+		var group := str(game.world.get_path_to(node)).get_slice("/", 1).rstrip("0123456789")
+		most[group] = int(most.get(group, 0)) + mesh.get_surface_count()
 		for surface in range(mesh.get_surface_count()):
 			var arrays := mesh.surface_get_arrays(surface)
 			triangles += (arrays[Mesh.ARRAY_INDEX].size() if arrays[Mesh.ARRAY_INDEX] != null else arrays[Mesh.ARRAY_VERTEX].size()) / 3
-	print("  %s %s: %d pieces, %d triangles drawn" % [_key, stage_id, pieces, triangles])
+	var groups := most.keys()
+	groups.sort_custom(func(a: String, b: String) -> bool: return most[a] > most[b])
+	print("  %s %s: %d pieces, %d triangles drawn; most in %s" % [_key, stage_id, pieces, triangles, ", ".join(groups.slice(0, 12).map(func(group: String) -> String: return "%s %d" % [group, most[group]]))])
 	_check(pieces <= MOST_PIECES and triangles <= MOST_TRIANGLES, "%s stays in the draw budget: %d pieces of %d, %d triangles of %d" % [stage_id, pieces, MOST_PIECES, triangles, MOST_TRIANGLES])
 
 func _check(okay: bool, label: String) -> void:
