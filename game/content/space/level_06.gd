@@ -84,12 +84,12 @@ const ROUTE := {
 		[["until_height", 540], ["walk", [-1340, -420]], ["walk", [-1170, -575]], ["tap"], ["walk", [-1120, -500]], ["walk", [-1032, -610]]],
 	]},
 	"hold-let-go": {"turns": [
-		[["walk", [-150, -430]], ["jump", [-150, -200], "gallery"], ["walk", [-100, -40]], ["walk", [-100, 80]], ["walk", [100, 270]], ["walk", [220, 270]], ["tap"], ["walk", [-330, 100]], ["walk", [-355, -75]], ["wait", 5]],
+		[["walk", [-150, -430]], ["jump", [-150, -200], "gallery"], ["walk", [-100, -40]], ["walk", [-100, 80]], ["walk", [100, 270]], ["walk", [235, 262]], ["tap"], ["walk", [-330, 100]], ["walk", [-355, -75]], ["wait", 5]],
 		[["before_end", 60], ["walk", [0, -450]], ["wait", 180], ["walk", [32, -610]], ["wait", 100]],
 		[["until_height", 270], ["walk", [-240, -75]], ["walk", [-240, -265]], ["walk", [-355, -265]], ["until_height", 540], ["walk", [-340, -420]], ["walk", [-170, -575]], ["tap"], ["walk", [-120, -500]], ["walk", [-32, -610]]],
 	]},
 	"two-chains": {"turns": [
-		[["walk", [850, -430]], ["jump", [850, -200], "nook"], ["walk", [900, -40]], ["walk", [900, 80]], ["walk", [830, 230]], ["tap"], ["walk", [670, 100]], ["walk", [645, -75]], ["wait", 5]],
+		[["walk", [850, -430]], ["jump", [850, -200], "nook"], ["walk", [900, -40]], ["walk", [900, 80]], ["walk", [815, 238]], ["tap"], ["walk", [670, 100]], ["walk", [645, -75]], ["wait", 5]],
 		[["before_end", 60], ["walk", [1000, -450]], ["wait", 130], ["walk", [930, -400]], ["jump", [930, -200], "nook"], ["walk", [950, 80]], ["walk", [1000, 170]], ["wait", 110]],
 		[["until_height", 270], ["walk", [760, -75]], ["walk", [760, -265]], ["walk", [645, -265]], ["until_height", 540], ["walk", [660, -420]], ["walk", [830, -575]], ["tap"], ["walk", [880, -500]], ["walk", [968, -610]]],
 		[["walk", [1130, 250]], ["jump", [1130, 170], "crate"], ["jump", [1130, 50], "crate"], ["jump", [1040, -80], "nook"], ["walk", [1130, -80]], ["jump", [1130, -170], "crate"], ["jump", [1130, -290], "crate"], ["jump", [1090, -420], "hall"], ["walk", [1032, -610]]],
@@ -98,7 +98,7 @@ const ROUTE := {
 
 ## The two steps up from a floor to the next, 90 cm each.
 static func _climb(x: int, floor: String, near: int) -> Array:
-	return [{"kind": "crate", "at": [x + 130, near + 170], "surface": floor, "size": 2.8}, {"kind": "crate", "at": [x + 130, near + 50], "surface": floor, "size": 2.8, "stack": true}]
+	return [{"kind": "crate", "at": [x + 130, near + 170], "surface": floor, "size": 2.8}, {"kind": "crate", "at": [x + 130, near + 50], "surface": floor, "size": 3.1, "stack": true, "solid": [[0, 0, 48, 180]]}]
 
 static var DATA := Kit.dressing({
 	"look": "lantern_night", "ground": {"*": "moon_dock"},
