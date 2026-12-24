@@ -125,6 +125,8 @@ func _over_layers() -> void:
 		else: app._show_duels()
 		await process_frame
 		_check(flow.is_open() and not app.ui.visible, "%s is up over the menus" % layer)
+		# The layer asked a server that does not exist; the card's tap is an online one.
+		Connectivity.shared().force(true)
 		app.open_store("items")
 		await process_frame
 		_check(app.pollen_store_flow.is_open() and app.ui.visible and not flow.is_open(), "From %s the Store opens where it can be seen" % layer)
