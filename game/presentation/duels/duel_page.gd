@@ -159,7 +159,7 @@ func _side_card(index: int) -> Control:
 	rule.custom_minimum_size.x = 1
 	row.add_child(rule)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 230 if compact else 270
+	right.custom_minimum_size.x = 240 if compact else 270
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	right.add_theme_constant_override("separation", 6)
 	row.add_child(right)
@@ -168,7 +168,7 @@ func _side_card(index: int) -> Control:
 	var pill := Kit.pill(turn, lit, 20)
 	# The pill's own padding is 14 a side: a long name trims only past the column's width.
 	Kit.fitted(pill.get_child(0), 0.0, right.custom_minimum_size.x - 28.0)
-	pill.custom_minimum_size.x = 230
+	pill.custom_minimum_size.x = right.custom_minimum_size.x if compact else 230.0
 	right.add_child(pill)
 	# The pair ahead shows its time after as many turns as the pair behind, and says so (DuelModel.lane).
 	var lane := DuelModel.lane(view, index)

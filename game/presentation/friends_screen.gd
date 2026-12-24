@@ -1,4 +1,5 @@
 extends CanvasLayer
+const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -165,7 +166,7 @@ var share_text: Callable = func(text: String) -> bool: return InviteShare.native
 class CodeButton extends Button:
 	var hit_height := 44.0
 	func _has_point(point: Vector2) -> bool:
-		return Rect2(Vector2.ZERO, Vector2(size.x, maxf(size.y, hit_height))).has_point(point)
+		return Rect2(Vector2.ZERO, Vector2(size.x, maxf(size.y, hit_height))).has_point(point) or TapReach.covers(self, point)
 
 ## The friends whose accepted request this screen showed: news no more once it closes.
 var _accepted_shown: Array = []

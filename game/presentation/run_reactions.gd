@@ -20,6 +20,7 @@ extends Button
 ## shows it beside Explore with the same rules. Nothing runs per frame: the
 ## screen's reaction player calls show_cooldown() (show_pill) as its turn, or
 ## Home's clock, is stepped, and the pill only redraws when what it shows changes.
+const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const Store = preload("res://services/end_reaction_store.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -235,3 +236,6 @@ class Back extends Control:
 		var width := minf(size.x * (1.0 - ratio), size.x - 2.0)
 		if width < RADIUS: return
 		draw_style_box(_sweep_edge if width < size.x - RADIUS else _sweep, Rect2(Vector2(1, 1), Vector2(width, size.y - 2.0)))
+
+func _has_point(point: Vector2) -> bool:
+	return TapReach.covers(self, point)

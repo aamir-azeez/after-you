@@ -5,6 +5,7 @@ extends Button
 ## its own set of fingers and the mouse, and lets go of all of them when it is
 ## hidden or disabled, so a hold can never stick on.
 
+const TapReach = preload("res://presentation/kit/tap_reach.gd")
 var _touches: Dictionary = {}
 var _mouse := false
 
@@ -25,3 +26,6 @@ func release() -> void:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_VISIBILITY_CHANGED, NOTIFICATION_EXIT_TREE, NOTIFICATION_DISABLED]: release()
+
+func _has_point(point: Vector2) -> bool:
+	return TapReach.covers(self, point)

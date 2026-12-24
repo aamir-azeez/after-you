@@ -486,6 +486,7 @@ safety_photos 2
 safety_screen 3
 scene_prewarm 1
 screen_frames 3
+screen_sizes 1
 scroll_lists 3
 scrolling_camera 3
 seed_spin 1

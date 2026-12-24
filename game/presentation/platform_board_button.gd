@@ -16,6 +16,7 @@ extends Button
 ## (.github/actions/setup-godot-ios) writes it into ios_only/, which every other export preset
 ## leaves out. Without the file (Android, desktop, a build without the secret) the button shows
 ## the name only.
+const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
@@ -85,3 +86,6 @@ func _open() -> void:
 	if _service == null or board.is_empty() or _service.board_showing(): return
 	var still := func() -> bool: return is_inside_tree() and is_visible_in_tree()
 	await _service.show_board(board, still)
+
+func _has_point(point: Vector2) -> bool:
+	return TapReach.covers(self, point)
