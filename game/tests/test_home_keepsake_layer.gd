@@ -488,7 +488,9 @@ func _check_triggers() -> void:
 		if layer.riding():
 			# A ride: the stick waits, the pip is carried and lands on open ground.
 			stage._stick.value = Vector2(1, 0)
-			var until := Time.get_ticks_msec() + 6000
+			var ride := tween as Tween
+			ride.pause()
+			var steps_left := 6 * 60
 			var moved := false
 			var start := spirit.position
 			var landings := [0]
@@ -497,8 +499,9 @@ func _check_triggers() -> void:
 			var sat := 0.0
 			var hopped := false
 			var smiled := false
-			while layer.riding() and Time.get_ticks_msec() < until:
-				await process_frame
+			while layer.riding() and steps_left > 0:
+				steps_left -= 1
+				if ride.is_valid(): ride.custom_step(1.0 / 60.0)
 				stage._process(1.0 / 60.0)
 				moved = moved or spirit.position.distance_to(start) > 0.3
 				sat = maxf(sat, float(spirit._ride_sit))
