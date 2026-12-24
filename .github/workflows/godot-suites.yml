@@ -111,7 +111,7 @@ jobs:
             local name=$1 started=$SECONDS status=0 log="$RUNNER_TEMP/suite-logs/$1.log"
             if [ "$name" = "@new_chapter_scaffold" ]; then
               # Scaffolds chapters in a temporary copy of the imported game, then runs their suites there.
-              python3 scripts/test_new_chapter.py --godot "$GODOT" --game "$RUNNER_TEMP/after-you-game" > "$log" 2>&1 || status=$?
+              timeout 1500s python3 -u scripts/test_new_chapter.py --godot "$GODOT" --game "$RUNNER_TEMP/after-you-game" > "$log" 2>&1 || status=$?
             elif [ "$name" = "@native_wrappers" ]; then
               XDG_DATA_HOME="$RUNNER_TEMP/godot-native-wrappers" timeout 120s "$GODOT" --headless \
                 --path "$RUNNER_TEMP/after-you-game" --script "$GITHUB_WORKSPACE/native/tests/test_wrappers.gd" > "$log" 2>&1 || status=$?

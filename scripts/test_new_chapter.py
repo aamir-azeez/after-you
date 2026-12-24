@@ -45,6 +45,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 from chapter_tools.godot import copy_game as copy_offline_game, run as run_godot
 from chapter_tools.turn_limits import Rules
@@ -179,14 +180,23 @@ def check_scaffold(repo: Path, before: dict[str, bytes]) -> list[str]:
     return suites
 
 
+def timed(label: str, started: float) -> None:
+    print(f"TIME {label}: {time.monotonic() - started:.0f} s", flush=True)
+
+
 def godot(binary: str, game: Path, state: Path, args: list[str], timeout: int = 400) -> tuple[bool, str]:
-    return run_godot(binary, game, state, args, timeout)
+    started = time.monotonic()
+    result = run_godot(binary, game, state, args, timeout)
+    timed(" ".join(args), started)
+    return result
 
 
 def tool(binary: str, repo: Path, script: str, args: list[str]) -> tuple[bool, str]:
     """Runs one of the chapter scripts on the copy, in its imported game/."""
+    started = time.monotonic()
     result = subprocess.run([sys.executable, str(SCRIPTS / script), "--root", str(repo), "--in-place", "--godot", binary, *args],
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200)
+    timed(f"{script} {' '.join(args)}", started)
     return result.returncode == 0, result.stdout + result.stderr
 
 
@@ -272,7 +282,9 @@ def main(argv: list[str]) -> int:
         for folder in ("backend", "scripts"):
             shutil.copytree(ROOT / folder, repo / folder, ignore=IGNORED)
         before = snapshot(repo)
+        started = time.monotonic()
         suites = check_scaffold(repo, before)
+        timed("scaffold checks", started)
         if args.godot:
             check_godot(args.godot, repo, before, suites)
         else:
