@@ -7,7 +7,9 @@ extends RefCounted
 ##   "colors" {slot: colour}: its own over the set's, so one model gives several kinds
 ##   "solid"  its shape to stand on, as content/space/kit.gd SOLIDS gives it; [] is walked through
 ##   "goal"   {"back" (m behind the plate), "sign" (m up)}: its name is a goal style, stood behind the plate
-##   "item"   {"material" (the sound it makes), "foot" [x, z] m}: its name is a carried item's style
+##   "item"   {"material" (the sound it makes), "foot" [x, z] m, "size"}: its name is a carried item's style
+##   "raft"   [x, z] m: its name is a raft style; its foot is the deck, stretched over the raft's own size
+##   "loose"  true: it gives as a pip lands on it, or an ending puts it away, so it stays out of the folded scenery
 ##   "lift"   [x, z] m: its name is a lift style; its top is the deck, stretched over the lift's own rect
 const FILE := "res://content/space/set_%02d.gd"
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -35,7 +37,7 @@ static func row(kind: String) -> Dictionary:
 	var held := of(kind)
 	return held.KINDS.get(kind, {}) if held != null else {}
 
-## Whether `kind` can be the style of `slot` ("goal", "carried_item" or "lift").
+## Whether `kind` can be the style of `slot` ("goal", "carried_item", "lift" or "raft").
 static func fits(slot: String, kind: String) -> bool:
 	var field := "item" if slot == "carried_item" else slot
-	return field in ["goal", "item", "lift"] and row(kind).has(field)
+	return field in ["goal", "item", "lift", "raft"] and row(kind).has(field)

@@ -1671,12 +1671,14 @@ func _camera_center() -> Vector3:
 	if _completion_view:
 		var left := target.x
 		var right := target.x
+		var deep := 0.0
 		for actor: Node3D in actors.values():
 			left = minf(left, actor.position.x)
 			right = maxf(right, actor.position.x)
+			deep += actor.position.z / actors.size()
 		if is_instance_valid(garden): right = maxf(right, garden.position.x + 1.0)
 		target.x = (left + right) * 0.5
-		target.z = 0
+		target.z = clampf(deep, minf(_follow_limits()[0].y, 0.0), 0.0) if str(_follow_data().get("axes", "x")) == "xz" else 0.0
 	else:
 		var limits := _follow_limits()
 		target.x = clampf(target.x, limits[0].x, limits[1].x)

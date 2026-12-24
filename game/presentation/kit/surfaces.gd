@@ -57,6 +57,9 @@ const STYLES := {
 		"patches": [Color("eddfe9"), Color("d5bdd8")], "craters": 4, "crater_rim": Color("f3e8ef"), "crater_dish": Color("c4a8cc")},
 	# A plank pier on round logs, no rock below.
 	"moon_dock": {"top": Color("cfa274"), "trim": Color("8a6148"), "skirt": Color("7d5743"), "band": Color("6a4a3c"), "rock": Color("8d7f9c"), "lines": "x", "line": Color("936c4e"), "spacing": 0.3, "alt": Color("bd9066"), "joints": 1.4, "rockless": true, "logs": Color("8a6148")},
+	# A mattress as big as a floor, and a plain table top: furniture for a floor, no rock below.
+	"mattress": {"top": Color("d3bfa4"), "trim": Color("6fb1ab"), "skirt": Color("e6d2b2"), "band": Color("6fb1ab"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("ae967c"), "spacing": 0.8, "rockless": true},
+	"tabletop": {"top": Color("93684f"), "trim": Color("74493a"), "skirt": Color("6b4335"), "band": Color("57362b"), "rock": Color("8d7f9c"), "lines": "x", "line": Color("7a523f"), "spacing": 0.72, "rockless": true},
 	# Thick greenhouse glass in a brass frame: the sky shows through it.
 	"star_glass": {"top": Color(0.74, 0.92, 0.95, 0.34), "trim": Color("e0b45e"), "skirt": Color("c9964a"), "band": Color("a8783c"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("e9c67c"), "spacing": 1.2, "rockless": true, "glass": true},
 }
@@ -67,7 +70,7 @@ static func has_style(name: String) -> bool:
 ## What each style's ground sounds like underfoot (SoundCues.STEP_SURFACES): wood, stone, grass or sand.
 const STEP_OF := {"grass": "grass", "reed_bank": "grass", "deck": "wood", "timber": "wood", "boardwalk": "wood", "sand": "sand",
 	"tile": "stone", "sandstone": "stone", "harbour": "stone", "terracotta": "stone", "honey_cobble": "stone", "mossy_flags": "stone", "river_stone": "stone",
-	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "star_glass": "stone"}
+	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "mattress": "grass", "tabletop": "wood", "star_glass": "stone"}
 
 ## The step surface of the ground `at` (world space) stands on, "" on none (a crossing, water): the
 ## registered ground whose top is at its height and whose drawn pieces hold the point.

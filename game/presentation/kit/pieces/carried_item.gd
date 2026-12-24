@@ -127,7 +127,7 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 	_rest_at = at
 	_place = at
 	match item_style:
-		_ when Sets.fits("carried_item", item_style): SpaceSet.build(root, {"kind": item_style, "whole": true}, 1.0, true)
+		_ when Sets.fits("carried_item", item_style): SpaceSet.build(root, {"kind": item_style, "whole": true}, float(Sets.row(item_style).item.get("size", 1.0)), true)
 		"pipsport":
 			Parts.box(Vector3(0.16, 0.035, 0.22), NAVY, Vector3(0, 0.02, 0), root)
 			Parts.box(Vector3(0.012, 0.047, 0.232), NAVY.lightened(0.25), Vector3(-0.078, 0.02, 0), root)
