@@ -216,5 +216,8 @@ func _adopt_journal(target: Dictionary, entry: Dictionary, replace: bool = false
 	var good: bool = not journey.read_only and journey.pairs().size() == int(entry.stages)
 	journey = null
 	AtomicFile.remove(staged)
+	# A journal that no longer plays here was put aside beside the staging copy; the cloud still has it.
+	for filename: String in DirAccess.get_files_at(staging):
+		if filename.begins_with(staged.get_file()): DirAccess.remove_absolute(staging.path_join(filename))
 	if not good or (_exists(target.path) and not replace): return false
 	return AtomicFile.write_text(target.path, text, replace)

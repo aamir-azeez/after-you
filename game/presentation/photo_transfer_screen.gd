@@ -1,5 +1,6 @@
 extends Control
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## Explicit device transfer. No background upload or automatic camera access.
 const Client = preload("res://services/photo_transfer_client.gd")
@@ -258,7 +259,7 @@ func _close() -> void:
 
 ## Android Back does what the screen's Back (or Pause & return) does.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST: _close()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and BackLayers.reaches(self): _close()
 
 func _exit_tree() -> void:
 	_thumbnails = {}

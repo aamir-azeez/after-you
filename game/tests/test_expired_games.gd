@@ -37,6 +37,10 @@ func _initialize() -> void:
 	_check(not ExpiredGames.note("p1", "made_up", "x", {}, PATH) and not ExpiredGames.note("", ExpiredGames.INVITE, "x", {}, PATH), "An unknown case or no player shows nothing")
 	for index in range(ExpiredGames.MAX_SEEN + 10): ExpiredGames.note("p3", ExpiredGames.QUEUE_FRIEND, "e%d" % index, {}, PATH)
 	_check(ExpiredGames._read(PATH).p3.size() == ExpiredGames.MAX_SEEN and ExpiredGames.seen("p3", ExpiredGames.QUEUE_FRIEND, "e%d" % (ExpiredGames.MAX_SEEN + 9), PATH) and not ExpiredGames.seen("p3", ExpiredGames.QUEUE_FRIEND, "e0", PATH), "The seen set is capped, oldest first")
+	# A busy case (friend turns) never pushes out another case's key: the closed room is not told again.
+	ExpiredGames.note("p4", ExpiredGames.QUEUE_ROOM_LEFT, "room", {}, PATH)
+	for index in range(ExpiredGames.MAX_SEEN + 1): ExpiredGames.keep("p4", "turn_toast", "t%d" % index, PATH)
+	_check(ExpiredGames.seen("p4", ExpiredGames.QUEUE_ROOM_LEFT, "room", PATH) and not ExpiredGames.seen("p4", "turn_toast", "t0", PATH) and not ExpiredGames.note("p4", ExpiredGames.QUEUE_ROOM_LEFT, "room", {}, PATH), "Each case has its own cap")
 	ExpiredGames.listener = Callable()
 
 	var toast := Toast.new()
