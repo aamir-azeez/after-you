@@ -2,6 +2,7 @@ extends "res://tests/test_replay_loading_feedback.gd"
 ## The Replays page as a player uses it, solo and Together, on the real Main:
 ## many attempts of one level, a part removed, a tap while the list is still
 ## checked, coming back from a replay, and rooms that arrive, empty or fail.
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const LeaveRoute = preload("res://services/leave_route.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
 const SoloReplayLaunch = preload("res://services/solo_replay_launch.gd")
@@ -52,13 +53,16 @@ func _run() -> void:
 	await process_frame
 	await _attempts(app)
 	await _removed_part(app)
+	await _row_play(app)
 	await _tap_while_checking(app)
 	await _back_from_replay(app)
 	_hand_off()
+	await _inside_a_replay()
 	await _together_rooms(app)
 	await _together_parts(app)
 	await _together_refresh(app)
 	await _together_errors(app)
+	await _back_from_hard_run(app)
 	viewport.queue_free()
 	await process_frame
 	print("HOME REPLAYS: %d checks, %d failures" % [checks, failures])
@@ -189,6 +193,72 @@ func _removed_part(app: Node) -> void:
 	_button(app.overlay, "Part 3").pressed.emit()
 	await flow._play_solo_entry(flow._selected_solo_attempt, int(flow._selected_solo_attempt.part))
 	_check(app.opened.size() == 1 and int(app.opened[0].context.selected_stage_index) == 2, "Part 3 plays stage 3")
+
+## A row's Play plays the whole attempt, passing over a part that was removed, and leaves the picked part as it was.
+func _row_play(app: Node) -> void:
+	var flow: Node = app.replays_flow
+	_open_solo(app, PassingSolo.new(_attempt_paths, ""), "row-play")
+	await _finish_scan(app)
+	await _frames(3)
+	var entry: Dictionary = flow._solo_collection_entries()[0]
+	var count := int(entry.parts)
+	_check(flow.solo_replay_visibility.hide(entry.rows[1]), "A middle part is removed")
+	flow.show_collection()
+	await _frames(3)
+	entry = flow._solo_collection_entries()[0]
+	flow._selected_solo_attempt = entry.duplicate()
+	flow._selected_solo_attempt["part"] = 1
+	app.opened.clear()
+	_buttons(app.overlay).filter(func(button: Button) -> bool: return button.text == "Play")[0].pressed.emit()
+	await _frames(6)
+	_check(app.opened.size() == 1, "The row's Play opens the replay")
+	if app.opened.size() == 1:
+		var context: Dictionary = app.opened[0].context
+		_check(int(context.start_stage_index) == 0 and int(context.selected_stage_index) == count - 1, "It plays from the first part to the last: %s to %s" % [context.start_stage_index, context.selected_stage_index])
+		_check(context.skipped_stage_indexes == [1], "The removed part is passed over: " + str(context.skipped_stage_indexes))
+	_check(int(flow._selected_solo_attempt.part) == 1, "The part picked on the page stays picked")
+
+## In the replay itself: the removed part is passed over, and its pause card has a way back to Replays.
+func _inside_a_replay() -> void:
+	var key: String = Registry.keys().filter(func(chapter: String) -> bool: return Registry.definition(chapter).stages.size() >= 4)[0]
+	var context := {"schema_version": 1, "chapter_key": key, "selected_stage_index": 2, "start_stage_index": 0,
+		"skipped_stage_indexes": [1], "accepted_pairs": _pairs(key).slice(0, 3), "visibility_key": "x"}
+	_check(SoloReplayLaunch.write(context), "A replay is handed to its chapter")
+	var scene: Node = load(Registry.solo_scene(key)).instantiate()
+	scene.chapter_key = key
+	viewport.add_child(scene)
+	scene.set_process(false)
+	scene.set_physics_process(false)
+	await _frames(3)
+	_check(scene.mode == "replay" and scene.replay_pair_index == 0, "The replay starts at its first part: %s %d" % [scene.mode, scene.replay_pair_index])
+	scene._replay_ended()
+	_check(scene.replay_pair_index == 2, "The removed part is not played: part %d follows" % (scene.replay_pair_index + 1))
+	scene._pause()
+	var back := scene.overlay.find_child("CardBack", true, false) as Button
+	_check(back != null and back.accessibility_name == PlayerCopy.CARD_BACK_REPLAYS and scene.overlay.find_child("CardHome", true, false) != null, "The pause card offers Replays as well as Home")
+	viewport.remove_child(scene)
+	scene.queue_free()
+	await process_frame
+
+## Back from a Hard run watched on Together: the same tab, room and part.
+func _back_from_hard_run(app: Node) -> void:
+	_seed_rooms(app)
+	_open_together(app)
+	await _finish_load(app)
+	var flow: Node = app.replays_flow
+	var room := "chapter:" + OTHER
+	flow.show_shared_replay_room(room)
+	flow._shared_preview_id = "p0-1"
+	flow._draw_shared_replay_memories(app.shared_replays.listed(room))
+	app.opened.clear()
+	await flow.launch_hard_run({"chapter_key": Registry.RELAY, "id": "synthetic", "parts": 1}, 0)
+	_check(app.opened.size() == 1 and app.opened[0].hard.get("kind") == "watch", "A Hard run opens to watch")
+	app._show_home()
+	flow.shared_replay_room = ""
+	flow._shared_preview_id = ""
+	flow.show_after_replay()
+	await _finish_load(app)
+	_check(app.mode == "shared_memories" and flow.shared_replay_room == room and flow._shared_preview_id == "p0-1", "Back from it: Together, the same room and part (%s %s %s)" % [app.mode, flow.shared_replay_room, flow._shared_preview_id])
 
 ## A Play tap on a row still being checked is answered: it plays as soon as its check ends.
 func _tap_while_checking(app: Node) -> void:

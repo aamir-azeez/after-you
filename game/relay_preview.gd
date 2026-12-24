@@ -199,6 +199,8 @@ var _replay_chain: Array = []
 var replay_pair_index := -1
 var _replay_collection: Array = []
 var _solo_replay_only := false
+## Stages a "Watch all parts" passes over: parts removed from Replays.
+var _replay_skip: Array[int] = []
 ## A friend's redo request on this screen: the chip in play, the nudge, the room page's rows.
 var redo_flow := RedoFlow.new(self)
 ## (parent: Control) -> void: asks once whether to hear about redo requests (notification_flow.gd).
@@ -425,6 +427,7 @@ func _ready() -> void:
 	elif injected.get("status") == "consumed":
 		_solo_replay_only = true
 		_replay_collection = injected.context.accepted_pairs.duplicate(true)
+		for skipped: Variant in injected.context.get("skipped_stage_indexes", []): _replay_skip.append(int(skipped))
 		replay_pair_index = int(injected.context.get("start_stage_index", injected.context.selected_stage_index))
 	_claim_hard()
 	var staged: bool = staged_room_open if online_session != null else (not scene_file_path.is_empty() and _staged_request == scene_file_path)
@@ -3222,6 +3225,7 @@ func _replay_ended() -> void:
 	running = false
 	if replay_pair_index >= 0:
 		replay_pair_index += 1
+		while replay_pair_index in _replay_skip: replay_pair_index += 1
 		if replay_pair_index < _pairs().size():
 			_play_collection_pair(true)
 		elif _solo_replay_only:
@@ -3750,7 +3754,9 @@ func _show_paused(previous: String) -> void:
 	# Back to the page this came from, and the Home square straight Home: one leave, two landings.
 	# Back is the first square on the title line, Home the second, then the title.
 	_card_home()
-	if not _solo_replay_only and not _solo_replay_context_error:
+	if _solo_replay_only:
+		controls.card_back(_leave, PlayerCopy.CARD_BACK_REPLAYS)
+	elif not _solo_replay_context_error:
 		controls.card_back(_leave, PlayerCopy.CARD_BACK_LOBBY if online_session != null else PlayerCopy.CARD_BACK_CHAPTERS)
 	# Last: the title centres on the full card width, with the squares (one or two) and any Report flag counted.
 	controls.centre_card_title()

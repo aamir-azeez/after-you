@@ -855,7 +855,8 @@ func _solo_collection_row(entry: Dictionary, selected: bool, wide: bool) -> Cont
 	var card := _replay_row_card(str(entry.get("chapter_key","")),str(entry.get("title","Replay")),_solo_part_subtitle(int(entry.get("parts",1))),selected,open)
 	var panel: PanelContainer=card.panel
 	var rowbox: HBoxContainer=card.rowbox
-	var play := _solo_watch_button("Play",entry,0,false,true)
+	# The row is the whole attempt, so its Play plays every part.
+	var play := _solo_watch_button("Play",entry,int(entry.get("parts",1))-1,false,true,true)
 	play.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	rowbox.add_child(play)
 	return panel
@@ -907,7 +908,7 @@ func _fill_solo_preview(preview: VBoxContainer) -> void:
 	preview.add_child(secondary)
 	_fit_replay_preview.call_deferred(preview)
 
-## `from_first`: play every listed part from the first, ending with `part`.
+## `from_first`: play every listed part from the first to the last, whatever `part` says.
 func _play_solo_entry(entry: Dictionary, part: int, from_first: bool = false) -> void:
 	var rows: Array=entry.get("rows",[])
 	if rows.is_empty(): return
@@ -922,8 +923,11 @@ func _play_solo_entry(entry: Dictionary, part: int, from_first: bool = false) ->
 		entry=checked
 		rows=entry.rows
 		chosen=entry.part
+	# A play of every part leaves the part picked on the page as it was.
+	var picked := int(_selected_solo_attempt.get("part",0)) if _selected_solo_attempt.get("key")==entry.get("key") else 0
+	if from_first: chosen=rows.size()-1
 	_selected_solo_attempt=entry.duplicate(true)
-	_selected_solo_attempt["part"]=chosen
+	_selected_solo_attempt["part"]=picked if from_first else chosen
 	await _launch_modern_solo_replay(rows[chosen],int(rows[0].get("stage_index",0)) if from_first else -1)
 
 ## The view whose Watch/Play tap waits for its row's check (service_solo_collection goes on with the scan).
@@ -1128,7 +1132,10 @@ func _launch_modern_solo_replay(selected: Dictionary, start: int = -1) -> void:
 		host._toast(PlayerCopy.REPLAY_OLD_VERSION)
 		return
 	_note_opened_from()
-	if start >= 0 and start <= int(context.selected_stage_index): context["start_stage_index"] = start
+	if start >= 0 and start <= int(context.selected_stage_index):
+		context["start_stage_index"] = start
+		# A removed part is not played; the parts after it still start from what it left.
+		context["skipped_stage_indexes"] = _selected_solo_attempt.get("playback_rows",[]).filter(solo_replay_visibility.is_hidden).map(func(row: Dictionary) -> int: return int(row.stage_index))
 	var scene: String = ChapterRegistry.solo_scene(chapter_key)
 	if scene.is_empty():
 		host._toast(PlayerCopy.REPLAY_OLD_VERSION)
