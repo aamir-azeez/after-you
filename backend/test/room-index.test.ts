@@ -445,8 +445,7 @@ describe("room index at 500 links", () => {
     expect(erased.filter(data => data !== '{"deleted":true}')).toEqual([]);
     expect((await call("/v1/identity", "DELETE", owner)).status).toBe(200);
     expect((await ack()).status).toBe(200);
-    // Nothing is left to delete, so a late retry is told it is done.
-    expect((await call("/v1/identity", "DELETE", owner)).status).toBe(200);
+    expect((await call("/v1/identity", "DELETE", owner)).status).toBe(401);
   }, 1_200_000);
 });
 

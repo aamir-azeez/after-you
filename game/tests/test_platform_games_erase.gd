@@ -39,6 +39,35 @@ class FakeProvider extends "res://services/platform_games/games_provider.gd":
 		if answer.ok: deleted.append(name)
 		return answer.duplicate()
 
+## Keeps slots like the platform does (an open makes the slot) and holds an open back until `gate`.
+class SlowProvider extends FakeProvider:
+	signal gate
+	var slots := {}
+	var open_name := ""
+	func snapshot_open(name: String) -> Dictionary:
+		opens += 1
+		await gate
+		open_name = name
+		if not slots.has(name): slots[name] = PackedByteArray()
+		return {"ok": true, "handle": "1", "data": slots[name]}
+	func snapshot_commit(_handle: String, bytes: PackedByteArray, _description: String) -> Dictionary:
+		slots[open_name] = bytes
+		return {"ok": true}
+	func snapshot_discard(_handle: String) -> Dictionary: return {"ok": true}
+	func snapshot_delete(name: String) -> Dictionary:
+		slots.erase(name)
+		return await super(name)
+
+class Progress extends RefCounted:
+	func ready() -> bool: return true
+	func at_home() -> bool: return true
+	func stamp() -> String: return "one"
+	func collect() -> Dictionary:
+		var bundle: Dictionary = SaveBundle.empty()
+		bundle.completed["first-light"] = true
+		return bundle
+	func apply(_merged: Dictionary) -> bool: return true
+
 class FakeAccount extends RefCounted:
 	var identity := "ready"
 	var player := OWNER
@@ -98,6 +127,7 @@ func _run() -> void:
 	_dir = "user://erase-test-%d" % Time.get_ticks_usec()
 	DirAccess.make_dir_recursive_absolute(_dir)
 	await _every_slot()
+	await _backup_still_running()
 	await _failures_and_retry()
 	await _signed_out_then_back()
 	await _crossed_calls()
@@ -127,6 +157,26 @@ func _every_slot() -> void:
 
 ## One slot fails and the rest still go; a network or sign-in code stops the round. A repeat
 ## clears only what is left.
+## A backup the platform is slow to answer when the account goes, and still under way once the wait is over: nothing is
+## cleared behind it, it writes nothing back, and the next sign-in clears the slots.
+func _backup_still_running() -> void:
+	var provider := SlowProvider.new()
+	provider.slots[SaveBundle.SLOT] = PackedByteArray()
+	var service := _service(provider, FakeAccount.new(), "running")
+	service.erase_wait_ms = 0
+	service.cloud.set_sources(Progress.new())
+	service.cloud.run()
+	await process_frame
+	_check(service.cloud.busy and provider.opens == 1, "The backup waits on the platform")
+	await service.erase_backups(OWNER)
+	_check(provider.deleted.is_empty() and _left(service) == _all_slots(), "No slot is cleared while a backup could still write it")
+	provider.gate.emit()
+	while service.cloud.busy: await process_frame
+	_check(provider.slots[SaveBundle.SLOT].is_empty() and service.cloud.last_code == "held" and not service.cloud.due(), "The running backup stops without writing")
+	await service._run_erase()
+	_check(provider.slots.is_empty() and provider.deleted == _all_slots() and _left(service).is_empty(), "The next go clears every slot, and none comes back")
+	service.free()
+
 func _failures_and_retry() -> void:
 	var provider := FakeProvider.new()
 	var service := _service(provider, FakeAccount.new(), "fail")

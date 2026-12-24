@@ -300,6 +300,8 @@ func _test_identity_and_entitlement() -> void:
 	app.purchases._configuration = {"purchase_mode":"google_play","entitlement_id":"full_journey_play"}
 	app.set_process(false)
 	app.set_physics_process(false)
+	await process_frame
+	_check(root.has_node("WaitingSaves"),"Main starts what saves waiting claims as the app goes away, in a solo level too")
 	app.config["revenuecat_public_key"]=""
 	var fake := FakeApi.new()
 	app.add_child(fake)

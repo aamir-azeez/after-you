@@ -28,12 +28,16 @@ const DEBOUNCE_MS := 20000
 const BACKOFF_CAP_MS := 30 * 60 * 1000
 ## A conflict resolution can itself meet a newer conflict; give up after this many rounds.
 const MAX_RESOLVE_ROUNDS := 3
+## A run that stopped because Saved Games are held back (_stopped).
+const HELD := {"ok": false, "code": "held"}
 
 ## The slot's description in the platform's saved games list.
 var description := ""
 var slot := SLOT
 ## The sync of the slot that takes what this one cannot hold, or null.
 var overflow: RefCounted
+## Whether Saved Games are held back now; Platform games sets it (erase_blocks_cloud).
+var hold := Callable()
 ## How many journals fitted no slot at all at the last sync, -1 before one; Platform games tells the
 ## player (backup_limit.gd).
 var left_out := -1
@@ -128,7 +132,7 @@ func run() -> Dictionary:
 	last_code = str(outcome.get("code", ""))
 	if outcome.ok:
 		_failures = 0
-	elif last_code in ["unavailable", "not_configured", "cloud_unreadable"]:
+	elif last_code in ["unavailable", "not_configured", "cloud_unreadable", "held"]:
 		_force = false # Until the next sign-in (flush with pull) or a new note.
 	elif last_code in ["not_ready", "changed"]:
 		_force = _force or forced
@@ -159,6 +163,7 @@ func _hand_over(journals: Dictionary) -> Dictionary:
 	var handed := Handed.new(bundle)
 	_sources = handed
 	var outcome := await _sync(handed, "")
+	_sources = null
 	# A slot from a newer build is left alone; the next one takes them.
 	if outcome.get("code", "") == "cloud_unreadable" and overflow != null:
 		outcome = await overflow._hand_over(journals)
@@ -186,10 +191,19 @@ func _must_move(left: Dictionary, held: Dictionary, elsewhere: bool) -> bool:
 	if overflow.left_out > 0: return false
 	return left.keys().any(func(name: String) -> bool: return not held.journals.has(name) or int(held.journals[name].stages) < int(left[name].stages))
 
+## True once Saved Games are held back (an account deletion): a run that is under way stops before its next native write
+## and settles nothing. An opened slot is let go.
+func _stopped(handle: String = "") -> bool:
+	if not hold.is_valid() or not hold.call(): return false
+	if not handle.is_empty(): await _provider.snapshot_discard(handle)
+	return true
+
 func _pass(sources: RefCounted, stamp: String, held: Dictionary) -> Dictionary:
 	var who: Variant = sources.owner() if sources.has_method("owner") else null
 	var local: Dictionary = await sources.collect()
 	if local.is_empty(): return {"ok": false, "code": "not_ready"}
+	# Opening makes a slot that is not there.
+	if await _stopped(): return HELD
 	var opened: Dictionary = await _provider.snapshot_open(slot)
 	var codec_script := codec
 	if not opened.ok: return opened
@@ -225,6 +239,7 @@ func _pass(sources: RefCounted, stamp: String, held: Dictionary) -> Dictionary:
 		if _must_move(resolved.left, held, resolved.elsewhere):
 			await _provider.snapshot_discard(handle)
 			return {"move": resolved.left}
+		if await _stopped(handle): return HELD
 		opened = await _provider.snapshot_resolve(handle, resolved.bytes)
 		if not opened.ok: return opened
 		handle = opened.handle
@@ -254,6 +269,7 @@ func _pass(sources: RefCounted, stamp: String, held: Dictionary) -> Dictionary:
 	if _must_move(plan.left, held, plan.elsewhere):
 		await _provider.snapshot_discard(handle)
 		return {"move": plan.left}
+	if await _stopped(handle): return HELD
 	if overflow == null: left_out = plan.left.size()
 	# Progress saved while this run waited is not in `local`: apply nothing over it now, still write
 	# the joined copy (it holds nothing older than the cloud had), and come back for the rest.
@@ -265,6 +281,7 @@ func _pass(sources: RefCounted, stamp: String, held: Dictionary) -> Dictionary:
 	var after: String = await sources.stamp() if sources.ready() else ""
 	var wrote := false
 	if plan.writes:
+		if await _stopped(handle): return HELD
 		var committed: Dictionary = await _provider.snapshot_commit(handle, plan.bytes, description)
 		if not committed.ok: return committed
 		wrote = true

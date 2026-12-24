@@ -135,8 +135,10 @@ async function auth(request: Request, env: Env, path: string, deleting = false):
     : namesRoomRoute(request, path, env) || memberRoute || looks || queueJoin ? await player.authorizeNamed(hash, memberRoute || queueJoin, looks) : view !== null ? await player.authorizeWallet(hash, view, walletMode(request, env), grantHint(request), fruitsFor(request, env), energyFor(request, env), clientReach(request), levelsFor(request, env), abilitiesFor(request, env))
     : wantsPlatform(request, path, env) ? await player.authorizeAccess(hash, deleting) : { authorized: await player.authorize(hash, deleting), linked: true };
   // A retried deletion whose first answer never reached the phone: its receipt says it is done, and once that has
-  // expired (safety.ts ERASURE_RECEIPT_DAYS) the erased player does, so the phone can still clear its own copy.
-  const erased = !access.authorized && deleting && (await env.SAFETY_PROFILES.getByName(id).deletionReceipt(id, hash) || await player.identityErased());
+  // expired (safety.ts ERASURE_RECEIPT_DAYS) the erased mark does, to the same credential only (leaderboards/member.ts erasedBy),
+  // so the phone can still clear its own copy. Anyone else gets the 401 of an id nobody had.
+  const erased = !access.authorized && deleting && (await env.SAFETY_PROFILES.getByName(id).deletionReceipt(id, hash)
+    || await env.LEADERBOARD_MEMBERS.getByName(id).erasedBy(hash) && await player.identityErased());
   if (!access.authorized && !erased) throw new ApiError(401, "invalid_auth");
   await limitPlayer(env, id);
   if (!access.linked) throw new ApiError(404, "room_not_found");
@@ -205,7 +207,9 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
         if (!authorization?.startsWith("Bearer ") || !SECRET_PATTERN.test(authorization.slice(7))) throw new ApiError(401, "invalid_auth");
         const input = object(await boundedJson(request, 1024)); exactKeys(input, ["schema_version"]);
         if (Object.keys(input).length !== 1 || input.schema_version !== 1) throw new ApiError(400, "invalid_safety_request");
-        return result(await env.SAFETY_PROFILES.getByName(owner).acknowledgeDeletion(owner, await digest(authorization.slice(7))));
+        const deviceHash = await digest(authorization.slice(7)), acknowledged = await env.SAFETY_PROFILES.getByName(owner).acknowledgeDeletion(owner, deviceHash);
+        if (acknowledged.ok) await env.LEADERBOARD_MEMBERS.getByName(owner).confirmErased(deviceHash);
+        return result(acknowledged);
       }
       // The two timer reads of a signed-in phone ask their Player once: the call that does the work checks the device.
       if (path === "/v1/presence" && request.method === "POST") return await presenceHeartbeat(request, path, env);
@@ -290,8 +294,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
         // Every leaderboard forgets the player first; a retried deletion runs it again. While leaderboards
         // are off only a player who ever touched them is forgotten (a blank member's read stores nothing),
         // and a failure here never holds up the deletion.
-        if (flags.leaderboards(env)) await forgetLeaderboardPlayer(env, playerId);
-        else await forgetLeaderboardPlayerIfKnown(env, playerId).catch(() => undefined);
+        if (flags.leaderboards(env)) await forgetLeaderboardPlayer(env, playerId, deviceHash);
+        else await forgetLeaderboardPlayerIfKnown(env, playerId, deviceHash).catch(() => undefined);
         const dispatcher = roomDeletionDispatcher(env.ROOMS, erasingV2Rooms(env));
         return result(await deleteLinkedIdentity(playerId, player, dispatcher, deviceHash));
       }

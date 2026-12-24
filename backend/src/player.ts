@@ -1717,7 +1717,7 @@ export class Player extends DurableObject<Env> {
     const identity = this.identity();
     return identity?.state === "deleting" && identity.player_id === owner && equalHash(identity.device_hash, deviceHash);
   }
-  /** Whether this player was here and has been deleted: its storage stays, its identity is gone. An id nobody ever had answers false (answerWhileBlank below). */
+  /** Whether this player was here and its deletion finished: its storage stays, its identity is gone. Only asked for the credential that deleted it (index.ts auth). */
   identityErased(): boolean { return this.identity() === null; }
   deletionInProgress(owner: string): boolean { const identity = this.identity(); return identity?.state === "deleting" && identity.player_id === owner; }
   /** With `username`: also only while this player holds that name (a friend code that named it; friends-routes.ts). */

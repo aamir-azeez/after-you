@@ -82,8 +82,11 @@ const LINK_ERROR := "error"
 const START_DELAY_MS := 4000
 ## The cloud-state key of the deletion marker: {"owner", "left": slot names still to clear}.
 const ERASE_KEY := "erase"
-## A sync already running when the deletion starts gets this long to end before the slots go.
+## A sync already running when the deletion starts stops at its next step (CloudSync.hold); this long covers the native
+## call it waits on (NativeProvider.SNAPSHOT_TIMEOUT_MS).
 const ERASE_WAIT_MS := 60000
+## Tests shorten it.
+var erase_wait_ms := ERASE_WAIT_MS
 ## How long an online tap on a phone with no friend code waits for the account check.
 const NEW_IDENTITY_WAIT_MS := 12000
 ## Check failures that only mean "not reachable now": no new friend code is made on them.
@@ -190,10 +193,12 @@ func _open_state(path: String) -> void:
 		var sync: RefCounted = CloudSync.new(provider, null, state, SaveBundle.slot_name(index), SaveBundle, "" if index == 0 else "o%d_" % index)
 		sync.description = PlayerCopy.PLATFORM_GAMES_SAVE_DESCRIPTION
 		sync.overflow = cloud
+		sync.hold = erase_blocks_cloud
 		cloud = sync
 	replays = []
 	for index: int in ReplayBundle.SLOTS:
 		var sync: RefCounted = CloudSync.new(provider, null, state, ReplayBundle.slot_name(index), ReplayBundle, "r%d_" % (index + 1))
+		sync.hold = erase_blocks_cloud
 		sync.description = PlayerCopy.PLATFORM_GAMES_SAVE_DESCRIPTION
 		replays.append(sync)
 	_set_cloud_sources(_account)
@@ -270,8 +275,12 @@ func _erase_account_ok(held: Dictionary) -> bool:
 func _run_erase() -> void:
 	if _erasing or not erase_pending(): return
 	_erasing = true
-	var deadline := Time.get_ticks_msec() + ERASE_WAIT_MS
+	var deadline := Time.get_ticks_msec() + erase_wait_ms
 	while _sync_busy() and Time.get_ticks_msec() < deadline: await get_tree().process_frame
+	# Still under way: a slot cleared now could be written back. The next sign-in clears them.
+	if _sync_busy():
+		_erasing = false
+		return
 	var held: Dictionary = state.cloud(ERASE_KEY) if erase_pending() else {}
 	var left: Array = held.get("left", []).duplicate()
 	for slot_name: String in held.get("left", []):

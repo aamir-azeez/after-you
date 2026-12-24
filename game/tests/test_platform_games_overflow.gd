@@ -12,6 +12,9 @@ class Account extends "res://services/platform_games/games_provider.gd":
 	var open_name := ""
 	var handle := 0
 	var log: Array = []
+	## Saved Games are held back while the native call of this number is under way (0: never).
+	var hold_at := 0
+	func held() -> bool: return hold_at > 0 and log.size() >= hold_at
 	func _answer() -> Dictionary:
 		handle += 1
 		var out := {"ok": true, "handle": str(handle), "data": slots.get(open_name, PackedByteArray())}
@@ -156,6 +159,26 @@ func _run() -> void:
 	var crowded := _sync(full, phone, "e.json", 1)
 	ran = await crowded.run()
 	_check(ran.ok and full.chapters().size() == 4 and crowded.left_out == 1, "A chapter no slot can take is counted, never dropped unseen")
+
+	# The account is deleted while a sync is under way: whichever native call it is in, that one is the last.
+	var steps := 0
+	while true:
+		var leaving := Account.new()
+		leaving.slots[Bundle.SLOT] = Bundle.encode(mine)
+		leaving.conflicts[Bundle.SLOT] = Bundle.encode(theirs)
+		leaving.hold_at = steps + 1
+		var stopping := _sync(leaving, Phone.new(), "h%d.json" % steps, 1)
+		var next := stopping
+		while next != null:
+			next.hold = leaving.held
+			next = next.overflow
+		ran = await stopping.run()
+		if leaving.log.size() <= steps: break
+		steps += 1
+		_check(leaving.log.size() == steps, "Nothing is opened or written after the hold: %s" % [leaving.log.slice(steps)])
+		if ran.ok: _check(leaving.log.back() == "commit " + Bundle.SLOT, "Only a sync that was in its last write still ends")
+		else: _check(ran.code == "held" and not stopping.due(), "The sync stops and is not due again")
+	_check(steps >= 6, "The hold was tried at every step: %d" % steps)
 
 	for file: String in DirAccess.get_files_at(dir): DirAccess.remove_absolute(dir.path_join(file))
 	DirAccess.remove_absolute(dir)
