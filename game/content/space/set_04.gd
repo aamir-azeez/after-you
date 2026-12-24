@@ -16,7 +16,7 @@ const KINDS := {
 	"04_tug_nose": {"half": Vector3(0.88, 0.8, 1.65), "parts": ["tug_nose"], "lift": [1.6, 1.6]},
 	"04_suitcase": {"half": Vector3(0.52, 0.2, 0.53), "colors": SUITCASE, "parts": ["case", {"part": "sock", "at": [0.27, 0.38, 0.05]}], "item": {"material": "cloth", "foot": [0.64, 0.34]}},
 	# Drawn big: it is carried, and has to read on a phone.
-	"04_suitcase_sock": {"half": Vector3(0.86, 0.26, 0.69), "colors": SUITCASE, "parts": [{"part": "case", "size": 1.3}, {"part": "sock", "at": [0.35, 0.49, 0.065], "size": 2.2}], "item": {"material": "cloth", "foot": [0.83, 0.44], "overhead": 0.38}},
+	"04_suitcase_sock": {"half": Vector3(0.86, 0.26, 0.69), "colors": SUITCASE, "parts": [{"part": "case", "size": 1.3}, {"part": "sock", "at": [0.35, 0.49, 0.065], "size": 2.2}], "item": {"material": "cloth", "foot": [0.83, 0.44], "overhead": 0.46}},
 	"04_scale": {"half": Vector3(0.48, 0.3, 1.67), "tint": "red", "parts": ["scale", {"part": "scale_needle", "at": [0, 1.22, -0.012], "how": {"move": "sway", "angle": 0.4, "rate": 2.2, "near": 1.0, "again": 1.8}}], "goal": {"back": 0.75, "sign": 2.0}, "solid": [[-22, 0, 24, 16], [22, 0, 24, 16], [0, -14, 20, 166]]},
 	"04_paddle_post": {"half": Vector3(0.42, 0.24, 2.0), "tint": "orange", "parts": ["paddle_post", {"part": "paddle", "at": [0.12, 1.36, 0.02], "works": WAVE}, {"part": "paddle", "at": [-0.12, 1.36, 0.02], "rot": 180, "works": WAVE}], "pad": {"beside": [0.45, -0.42]}, "solid": [[0, 0, 13, 166]]},
 	"04_barrier": {"half": Vector3(0.2, 2.85, 0.9), "parts": ["gate_post", {"part": "booth_arm", "at": [0, 0.72, 0.1], "size": 1.36, "rot": -90, "works": {"off": -0.95, "on": 1.15}}], "lever": {"beside": [0.42, 0.62]}, "solid": [[0, 0, 12, 82]]},
