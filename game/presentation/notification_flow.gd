@@ -251,6 +251,7 @@ func hosting_view_ready(_events: Array) -> void:
 
 ## True when a tapped alert may change the screen now.
 func route_safe(route: Dictionary) -> bool:
+	host.let_turn_go(str(route.get("room_id", "")))
 	# Home for monthly Pollen; never from the lobby, whose own Back closes it.
 	if route.get("kind") == TurnNotifications.POLLEN_KIND: return host.mode != RelayLobbyFlow.MODE_LOBBY and _can_leave(false) and host.turn_notifications.accepts(route)
 	if route.get("kind") in [TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND, TurnNotifications.LEFT_KIND]: return _can_leave(false) and host.turn_notifications.accepts(route)
@@ -266,13 +267,20 @@ func _can_leave(friends_ok: bool) -> bool:
 	if not host._relay_identity().ready: return false
 	if host.relay_session != null:
 		if host.relay_session.busy() or not host.relay_session.can_leave(): return false
-		if host.relay_session.coordinator != null and not host.relay_session.coordinator.draft().is_empty(): return false
+		if host.relay_session.turn_in_play(): return false
 	return true
 
 ## A line from the open Friends screen. Its news needs no View: the row it
 ## names is on the page.
 func friends_notice(text: String, news: bool) -> void:
-	if is_instance_valid(host.toast): host.toast.post(text, Toast.FRIENDS_ICON if news else null)
+	if not is_instance_valid(host.toast): return
+	# A line that is no news answers a tap on Friends, so it shows at once.
+	if news: host.toast.post(text, Toast.FRIENDS_ICON)
+	else: host.toast.say(text)
+
+## A friends read nobody asked for failed: it waits its turn.
+func friends_poll_failed(text: String) -> void:
+	host.toast.post(text)
 
 ## Friends news that arrived on another screen, a room included: the pop-up
 ## offers View (it waits its turn behind any line showing, presentation/toast.gd).
@@ -424,15 +432,29 @@ static func _to_friends(route: Dictionary) -> bool:
 	return str(route.get("kind")) in ["friend_request", "friend_accepted"]
 
 ## An alert for a social event that arrived while the app is open: the shared pop-up with View, not on the screen it
-## names (Friends and Duels read their own live hints). A request shows the same line the Friends read does, so
-## the pop-up queue keeps one.
+## names (Friends and Duels read their own live hints). A request and a team invite carry no name here and their own
+## read tells them by name, so the alert only asks for that read: one event, one pop-up.
 func _social_toast(route: Dictionary) -> void:
 	if not is_instance_valid(host.toast): return
 	var friends := _to_friends(route)
 	if (host.friends_flow.is_open() if friends else host.duels_flow.is_open()): return
+	if route.kind == "friend_request":
+		_friends_hint = true
+		return
+	if route.kind == "duel_invite":
+		_read_invites()
+		return
 	var line: String = PlayerCopy.PUSH_TOASTS[str(route.kind)]
 	if friends: _friends_news(line)
 	else: host.toast.post(line, Toast.FRIENDS_ICON, PlayerCopy.FRIENDS_VIEW, view_duels.bind(_identity_key()), duels_ready)
+
+## One read of the shared room list, which names a new team invite: take_read tells it, or Home's own card does.
+func _read_invites() -> void:
+	var client: RefCounted = host.room_hub_flow.rooms_client()
+	# A read under way may have left before the invite was made.
+	if client.busy: await client.settled
+	await client.refresh()
+	host.redo_home_card.show_card()
 
 ## Whether a pop-up's View may open Duels now.
 func duels_ready() -> bool:

@@ -1,9 +1,10 @@
 extends RefCounted
-## The idempotency key of a purchase the server has not answered for sure
+## The idempotency key of a purchase that has no receipt yet
 ## (services/wardrobe_client.gd _spend). A send that got no answer, or an app that
 ## closed mid send, may have been committed, so the next tap for the same request
 ## sends the same key and the server answers the first receipt instead of
-## converting again. The key goes when the server answers (a receipt or a refusal),
+## converting again. A refusal keeps the key too: it may come before the server looks
+## the key up, or before an earlier send lands. The key goes with its receipt,
 ## and when 60 newer spends went out after it: the server keeps only its newest 64
 ## receipts, so an older key would read as a new request (backend storage-schema
 ## pollen_ops). Kept per server and player in one small file (atomic_file).
@@ -11,7 +12,7 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const PATH := "user://spend-keys.json"
 const VERSION := 1
-const MAX_ENTRIES := 16
+const MAX_ENTRIES := 64
 ## Spends sent after an unresolved one before its key is let go (the server keeps 64).
 const MAX_NEWER := 60
 
@@ -52,7 +53,7 @@ func key_for(server: String, owner: String, request: String, make: Callable) -> 
 	_save()
 	return {"key": key, "reused": false}
 
-## The server answered for sure: the key is spent, a tap now is a new request.
+## The server sent the receipt: the key is spent, a tap now is a new request.
 func settle(server: String, owner: String, request: String) -> void:
 	var left: Array = _entries.filter(func(entry: Dictionary) -> bool: return entry.server != server or entry.owner != owner or entry.request != request)
 	if left.size() == _entries.size(): return

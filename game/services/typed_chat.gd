@@ -24,13 +24,18 @@ const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const SafetyStore = preload("res://services/safety_store.gd")
 const Keep = preload("res://services/typed_chat_keep.gd")
+const PollBackoff = preload("res://services/poll_backoff.gd")
+## A ready mark that did not go through is asked again after this long at first, and never less often than READY_CAP_MS.
+const READY_RETRY_MS := 10000
+const READY_CAP_MS := 300000
 ## Where the age answer is kept on this phone; tests point it at a scratch file.
 static var store_path := "user://typed_chat.cfg"
 
 ## Every report reason but a name's (backend CHAT_REPORT_REASONS): the shared list, SafetyStore.REASONS.
 static func report_reasons() -> Array:
 	return SafetyStore.REASONS.filter(func(reason: String) -> bool: return reason != "bad_name")
-## room id -> {"tier": String, "seat_ready": bool, "messages": Array (sorted by id), "hidden": Dictionary, "owner": String}
+## room id -> {"tier": String, "seat_ready": bool, "messages": Array (sorted by id), "hidden": Dictionary, "owner": String,
+## "read_to": the newest id a room read brought (cursor)}
 static var _rooms: Dictionary = {}
 
 var last_code := ""
@@ -38,6 +43,9 @@ var last_code := ""
 var restricted: Dictionary = {}
 var _api: Object
 var _sending: Dictionary = {}
+## Rooms whose ready mark is on its way, and room id -> {"backoff", "until"} for one that failed: screens ask on every look.
+var _readying: Dictionary = {}
+var _ready_wait: Dictionary = {}
 
 func _init(api: Object) -> void:
 	_api = api
@@ -88,10 +96,11 @@ static func valid_view(value: Variant) -> bool:
 	return value.messages.size() <= KEEP and value.messages.all(valid_message)
 
 ## Takes in a view a room read, turn reply or ready mark carried. False (and nothing kept) when it is not one.
-## `owner`: the player the server served this view ("" keeps nothing on disk).
-static func absorb(room_id: String, view: Variant, owner: String = "") -> bool:
+## `owner`: the player the server served this view ("" keeps nothing on disk). `read`: the view holds everything after the
+## cursor it was asked with; a send's own message does not, since the friend's may have landed just before it.
+static func absorb(room_id: String, view: Variant, owner: String = "", read: bool = true) -> bool:
 	if not valid_id(room_id) or not valid_view(view): return false
-	var room: Dictionary = _rooms.get(room_id, {"tier": "", "seat_ready": false, "messages": [], "hidden": {}})
+	var room: Dictionary = _rooms.get(room_id, {"tier": "", "seat_ready": false, "messages": [], "hidden": {}, "read_to": 0})
 	room.tier = "" if view.tier == null else str(view.tier)
 	room.seat_ready = bool(view.seat_ready)
 	var by_id := {}
@@ -102,6 +111,7 @@ static func absorb(room_id: String, view: Variant, owner: String = "") -> bool:
 		kept.id = int(kept.id)
 		kept.at = int(kept.at)
 		by_id[kept.id] = kept
+		if read: room.read_to = maxi(room.read_to, kept.id)
 		# A report still on its way keeps its message off the disk.
 		if not room.hidden.has(kept.id): served.append(kept)
 	if not owner.is_empty():
@@ -113,10 +123,9 @@ static func absorb(room_id: String, view: Variant, owner: String = "") -> bool:
 	_rooms[room_id] = room
 	return true
 
-## The last message id this phone holds for a room (HEADER's value): 0 for none.
+## The last message id a room read brought (HEADER's value), 0 for none: the next read brings everything after it.
 static func cursor(room_id: String) -> int:
-	var room: Dictionary = _rooms.get(room_id, {})
-	return int(room.messages[-1].id) if not room.is_empty() and not room.messages.is_empty() else 0
+	return int(_rooms.get(room_id, {}).get("read_to", 0))
 
 ## The room's messages to show, oldest first, without any this phone reported.
 static func messages(room_id: String) -> Array:
@@ -148,10 +157,10 @@ static func is_replay_line(message: Dictionary, revision: int) -> bool:
 	var place: Variant = message.get("place")
 	return place is Dictionary and place.has("tick") and int(place.revision) == revision
 
-## The friend's lines of turn `revision` placed at or before `tick`, in the order they were sent (hidden ones left out).
-static func replay_lines(room_id: String, revision: int, tick: int) -> Array:
+## The friend's lines of turn `revision` placed from tick `from` to `tick`, in the order they were sent (hidden ones left out).
+static func replay_lines(room_id: String, revision: int, from: int, tick: int) -> Array:
 	return messages(room_id).filter(func(message: Dictionary) -> bool:
-		return not bool(message.get("mine", false)) and is_replay_line(message, revision) and int(message.place.tick) <= tick)
+		return not bool(message.get("mine", false)) and is_replay_line(message, revision) and int(message.place.tick) >= from and int(message.place.tick) <= tick)
 
 static func forget(room_id: String) -> void:
 	_rooms.erase(room_id)
@@ -244,17 +253,25 @@ func send(room_id: String, text: String, client_id: String = "", place: Dictiona
 		return response
 	var data: Variant = response.get("data")
 	if not data is Dictionary or not valid_message(data.get("message")) or data.get("tier") not in TIERS: return _refused({"code": "unsupported_typed_chat_response"})
-	absorb(room_id, {"schema_version": 1, "tier": data.tier, "seat_ready": true, "messages": [data.message]}, owner)
+	absorb(room_id, {"schema_version": 1, "tier": data.tier, "seat_ready": true, "messages": [data.message]}, owner, false)
 	return {"ok": true, "message": data.message.duplicate(true), "tier": str(data.tier), "client_id": id}
 
-## POST /v2/rooms/<id>/chat/ready: this seat reads typed chat; answers every message it may see.
+## POST /v2/rooms/<id>/chat/ready: this seat reads typed chat; answers every message it may see. One at a time a room, and
+## after a failure not again before its wait is over ("request_busy"), so a screen may ask as often as it looks.
 func ready(room_id: String) -> Dictionary:
 	if not valid_id(room_id): return _refused({"code": "invalid_chat_request"})
+	if _readying.has(room_id) or Time.get_ticks_msec() < int(_ready_wait.get(room_id, {}).get("until", 0)): return {"ok": false, "code": "request_busy"}
+	_readying[room_id] = true
 	var owner := _player()
 	var response := await _call(HTTPClient.METHOD_POST, "/v2/rooms/%s/chat/ready" % room_id)
-	if not response.get("ok", false): return response
-	if not absorb(room_id, response.get("data"), owner): return _refused({"code": "unsupported_typed_chat_response"})
-	return {"ok": true}
+	_readying.erase(room_id)
+	if response.get("ok", false) and not absorb(room_id, response.get("data"), owner): response = _refused({"code": "unsupported_typed_chat_response"})
+	if response.get("ok", false) and seat_ready(room_id):
+		_ready_wait.erase(room_id)
+		return {"ok": true}
+	var backoff: RefCounted = _ready_wait[room_id].backoff if _ready_wait.has(room_id) else PollBackoff.new(READY_RETRY_MS, READY_CAP_MS, READY_RETRY_MS)
+	_ready_wait[room_id] = {"backoff": backoff, "until": Time.get_ticks_msec() + int(backoff.next_ms(false))}
+	return response
 
 ## POST /v2/rooms/<id>/chat/report: hidden here at once, then sent. `key`: a report sent before with no answer.
 func report(room_id: String, message_id: int, reason: String, key: String = "") -> Dictionary:

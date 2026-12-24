@@ -1,6 +1,7 @@
 extends MarginContainer
 ## Ordinary online room presentation; the caller retains all turn/session actions.
 const ThemeRules = preload("res://presentation/control_theme.gd")
+const ToastSpot = preload("res://presentation/toast_spot.gd")
 const BACK = preload("res://assets/ui/social/arrow-left.svg")
 ## The shade behind the title and hint: the page colour, and how far below
 ## the hint it fades out.
@@ -73,6 +74,7 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	panel.add_theme_stylebox_override("panel",ThemeRules.rounded(Color("163c36"),20,Color("54766a")))
 	columns.add_child(panel)
+	ToastSpot.keep_clear(panel)
 	var inset := MarginContainer.new()
 	inset.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var padding := 20 if short_layout else 28
@@ -169,6 +171,14 @@ func _label(value: String, font_size: int) -> Label:
 	label.add_theme_font_size_override("font_size",font_size)
 	return label
 
-## The chapter's envelope at the page's bottom left, under the scene.
-func add_letter(button: Button) -> void:
-	introduction.add_child(button)
+## The page's bottom left, under the scene: the chapter's envelope, and beside it
+## "Download music" while the level's music is missing. Either may be null.
+func add_foot(envelope: Button, download: Button) -> void:
+	var into: Container = introduction
+	if download != null:
+		into = HBoxContainer.new()
+		into.name = "RoomFoot"
+		into.add_theme_constant_override("separation", 16)
+		introduction.add_child(into)
+	for button: Button in [envelope, download]:
+		if button != null: into.add_child(button)

@@ -54,7 +54,6 @@ const COSMETIC_FEATHER := "Feather"
 const COSMETIC_MAPLE := "Maple"
 const COSMETIC_TWIN_SPROUT := "Twin sprout"
 const COSMETIC_WARM_TIP := "Warm tip"
-const COSMETIC_POND_BUD := "Pond bud"
 # End of Pollen hats and leaves.
 # Pollen skins, trails and little extras (content/cosmetics/): each item's name.
 const COSMETIC_KNIT := "Knit"
@@ -116,6 +115,8 @@ const DISPLAY_NAME_CHANGE_FOR := "Change your name, now %s"
 ## Under the name in the Friends header while it waits to be sent, or after the
 ## server said no (the reason is said once, as a pop-up).
 const DISPLAY_NAME_PENDING := "Not sent yet"
+## The same words on a room card whose turn has not reached the server (room_hub_screen.gd).
+const ROOM_TURN_NOT_SENT := DISPLAY_NAME_PENDING
 const DISPLAY_NAME_NOT_SAVED := "Not saved. Tap Change."
 ## The card closed before the server answered.
 const DISPLAY_NAME_SAVED_OFFLINE := "Saved on this phone. Your friends will see it when you are back online."
@@ -491,8 +492,11 @@ const RECORD_SWITCH_MENUS := "Menus"
 const RECORD_PILL := "Playing: %s"
 ## A tap on a record whose music is not on the phone yet (services/file_downloads.gd).
 const RECORD_DOWNLOADING := "Downloading this record"
+const RECORDS_DOWNLOADING := "Downloading your records"
 const RECORD_DOWNLOAD_BACKGROUND := "Download in the background"
 const RECORD_DOWNLOAD_FAILED := "This record didn't download. Tap it to try again."
+## Music that is not on the phone (presentation/kit/download_music_button.gd).
+const DOWNLOAD_MUSIC := "Download music"
 ## The Full Journey levels' music (presentation/level_music_notice.gd).
 const LEVEL_MUSIC_ALL_DOWNLOADING := "Downloading level music"
 const LEVEL_MUSIC_DOWNLOADING := "Downloading this level's music"
@@ -875,6 +879,11 @@ const HARD_HOST_UNAVAILABLE := "Hard rooms aren't open yet."
 # opening one this phone had, and joining a friend's from an older app.
 const ROOM_BEFORE_UPDATE := "This room is from before this level was updated. Host a new room to play it again."
 const JOIN_BEFORE_UPDATE := "This room is from an older version of the game. Once your friend updates, host a new room together."
+# Saves and replays made before a level changed (two_pair_proof.gd "outdated"):
+# a solo save put aside, an unfinished turn dropped, a replay that no longer plays.
+const SAVE_BEFORE_UPDATE := "Your saved game is from before this level was updated and can't continue. The old save stays on this phone."
+const DRAFT_BEFORE_UPDATE := "Your unfinished turn is from before this level was updated and can't continue."
+const REPLAY_BEFORE_UPDATE := "This replay is from before this level was updated and can't play any more."
 # Chapter unlocks (services/chapter_unlocks.gd): a locked chapter's card, and
 # the line a tap on it shows. %s is the chapter before it.
 const CHAPTER_LOCKED_NOTE := "Finish %s to open this chapter"
@@ -928,6 +937,14 @@ const HARD_READ_FAILED := "Couldn't fetch your friend's slip, so it won't be in 
 ## Export this run in Replays (the owner only: services/run_export.gd), and its note when no file could be offered.
 const EXPORT_RUN := "Export this run"
 const EXPORT_RUN_FAILED := "Couldn't export this run."
+## Picture mode (presentation/picture_mode.gd).
+const PICTURE_TAKE := "Take a picture"
+const PICTURE_FAILED := "Couldn't take the picture."
+const PICTURE_SHARE_FAILED := "Couldn't open sharing on this device."
+const PICTURE_SHARE := "Share"
+const PICTURE_AGAIN := "Take another"
+## The small name on a shared picture's border.
+const PICTURE_NAME := "After You"
 # A hard room with no room left for another run: the host, then the friend.
 const HARD_ROOM_FULL_TITLE := "This room is full of slips"
 const HARD_ROOM_FULL_BODY := "There's no space here for another hard run. Start a new room for your next try. Your last few slips stay in Replays."
@@ -1207,8 +1224,6 @@ const SETTINGS_GROUP_LIGHT := "Light"
 const SETTINGS_GROUP_WATER := "Water"
 const SETTINGS_GROUP_MOVING := "Moving bits"
 const SETTINGS_GROUP_SCENERY := "Scenery"
-## The rail's line under Graphics: the Look card and the frame rate ("Balanced · 60 fps").
-const SETTINGS_LOOK_SUMMARY := "%s · %s"
 const SETTINGS_FRAME_RATE := "Frame rate"
 const SETTINGS_FRAME_RATE_NOTE := "30 saves battery and keeps the phone cooler. Unlimited uses your screen's full refresh rate."
 const SETTINGS_FPS_30 := "30 fps"
@@ -1737,7 +1752,6 @@ const REDO_ANSWER_OK := "OK"
 ## The same news as a pop-up toast anywhere else in the app (notification_flow.gd).
 const REDO_YES_TOAST := "%s said yes to your redo"
 const REDO_NO_TOAST := "%s kept their turn"
-## A room whose turn is still sending holds only itself: other rooms say which one and what to do.
 ## The rooms page's note for a room whose redo request never settled: a note, never a lock (room_hub_screen.gd).
 const REDO_HELD_NOTE := "Your redo request in %s is still sending. Open it to retry or cancel."
 const REDO_HELD_OPEN := "Open room"
@@ -1750,7 +1764,6 @@ const NOTICES_MANY := "%d new things are waiting for you."
 const FRIEND_WANTS_TOAST := "%s wants to be friends"
 const FRIEND_REQUESTS_MANY := "%d people want to be friends"
 const FRIEND_REQUEST_SOME := "Someone wants to be friends"
-const TURN_STILL_SENDING := "Your turn in %s is still sending. Open it to send it again."
 const REDO_AGAIN_NOTE := "Your turn again"
 const REDO_ALERTS_TITLE := "Tell you when a friend asks for a redo?"
 const REDO_ALERTS_YES := "Tell me"
@@ -1885,6 +1898,9 @@ const JOURNEY_ON_CLOSING := "Step off the crossing before it shuts."
 # "stowed" and "slip"; the chapter descriptor's "selector_names" maps them.
 const TURN_OF_THE_TIDE_WINCH_STOWED := "Raised"
 const TURN_OF_THE_TIDE_WINCH_SLIP := "Lowered"
+# A pip pushes toward a lowered ramp the water spoils (presentation/kit/ramp_rules.gd): the water stands over it, or too far under it.
+const RAMP_FLOODED := "The bridge is flooded. The water is too high."
+const RAMP_TOO_HIGH := "The bridge is too high above the water. Raise the water."
 # The action button at Slack Water's chain winches and bar bolts (descriptor "lever_actions").
 const TURN_OF_THE_TIDE_PULL_CHAIN := "Pull chain"
 const TURN_OF_THE_TIDE_PULL_BAR := "Pull bar"
@@ -2615,7 +2631,6 @@ const RELAY_ONLINE_SESSION_78B4A09B905D := "Finishing something in your room fir
 # Online chapter room status and errors — Status or error (can leave the room)
 const RELAY_ONLINE_SESSION_800EE194F524 := "Finishing your last room tap first. Try again in a moment."
 # Online chapter room status and errors — Status or error (can leave the room)
-const RELAY_ONLINE_SESSION_1BE2F671819A := "Your last turn is still being checked. Try again in a moment."
 # Online chapter room status and errors — Status or error (create room)
 const RELAY_ONLINE_SESSION_7805B3DE8AEB := "This chapter is not enabled by the service. Existing rooms and local practice are kept."
 # Online chapter room status and errors — Status or error (create room)
@@ -2644,7 +2659,6 @@ const RELAY_ONLINE_SESSION_A9B9B58DCC87 := "This is a room list that requires a 
 # Online chapter room status and errors — Status or error (can lobby mutate)
 const RELAY_ONLINE_SESSION_D8B61E4543F4 := "Online chapter creation and submissions are currently unavailable. Existing rooms and solo practice are kept."
 # Online chapter room status and errors — Status or error (can lobby mutate)
-const RELAY_ONLINE_SESSION_93A87697D639 := "The current room's save could not be read. Before starting or joining another room, reopen the same room."
 # Online chapter room status and errors — Status or error (can lobby mutate)
 # Online chapter room status and errors — Status or error (write index)
 const RELAY_ONLINE_SESSION_E491F4F0F93A := "Couldn't save this room on your phone. Free up some space and try again."
@@ -2655,7 +2669,6 @@ const RELAY_ROOM_COORDINATOR_D83FB37B5CFC := "Complete loading/recovery of ident
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
 const RELAY_ROOM_COORDINATOR_86B1462AD35E := "The identity should be prepared and the room should be valid."
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
-const RELAY_ROOM_COORDINATOR_244F104F48A5 := "Before changing rooms, verify the status of the saved submission."
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
 const RELAY_ROOM_COORDINATOR_51FA87EA6C7A := "Wait for the current room request."
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
@@ -3601,7 +3614,6 @@ const TEXT := {
 	"relay_online_session.edc8e84089ef": RELAY_ONLINE_SESSION_EDC8E84089EF,
 	"relay_online_session.78b4a09b905d": RELAY_ONLINE_SESSION_78B4A09B905D,
 	"relay_online_session.800ee194f524": RELAY_ONLINE_SESSION_800EE194F524,
-	"relay_online_session.1be2f671819a": RELAY_ONLINE_SESSION_1BE2F671819A,
 	"relay_online_session.7805b3de8aeb": RELAY_ONLINE_SESSION_7805B3DE8AEB,
 	"relay_online_session.8c3ac7311985": RELAY_ONLINE_SESSION_8C3AC7311985,
 	"relay_online_session.da1fb43c8998": RELAY_ONLINE_SESSION_DA1FB43C8998,
@@ -3615,12 +3627,10 @@ const TEXT := {
 	"relay_online_session.89150fd11b4c": RELAY_ONLINE_SESSION_89150FD11B4C,
 	"relay_online_session.a9b9b58dcc87": RELAY_ONLINE_SESSION_A9B9B58DCC87,
 	"relay_online_session.d8b61e4543f4": RELAY_ONLINE_SESSION_D8B61E4543F4,
-	"relay_online_session.93a87697d639": RELAY_ONLINE_SESSION_93A87697D639,
 	"relay_online_session.e491f4f0f93a": RELAY_ONLINE_SESSION_E491F4F0F93A,
 	"relay_online_session.9c59acb8fc3a": RELAY_ONLINE_SESSION_9C59ACB8FC3A,
 	"relay_room_coordinator.d83fb37b5cfc": RELAY_ROOM_COORDINATOR_D83FB37B5CFC,
 	"relay_room_coordinator.86b1462ad35e": RELAY_ROOM_COORDINATOR_86B1462AD35E,
-	"relay_room_coordinator.244f104f48a5": RELAY_ROOM_COORDINATOR_244F104F48A5,
 	"relay_room_coordinator.51fa87ea6c7a": RELAY_ROOM_COORDINATOR_51FA87EA6C7A,
 	"relay_room_coordinator.c4afe12fc876": RELAY_ROOM_COORDINATOR_C4AFE12FC876,
 	"relay_room_coordinator.604a0bacd534": RELAY_ROOM_COORDINATOR_604A0BACD534,
@@ -4126,7 +4136,6 @@ const PROFILE_BLOCK_BODY := "You won't be put together again, and they come off 
 const PROFILE_BLOCK_BODY_STRANGER := "You won't be put together again."
 const PROFILE_BLOCK_KEEP := "Keep"
 const PROFILE_BLOCKED := "Blocked."
-const PROFILE_BLOCK_FAILED := "That didn't work. Try again in a moment."
 const PROFILE_REPORT_NEEDS_MATCH := "You can report players you've played with in the last month."
 const PROFILE_SLOT_WORDS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trail", "rest_face": "Face", "record": "Record", "back": "Ability pack"}
 
@@ -4140,7 +4149,6 @@ const PEOPLE_OTHER_PAIR := "Other pair"
 const PEOPLE_FAILED := "That didn't work. Try again in a moment."
 
 # Quick chat (services/quick_chat.gd, presentation/quick_chat_picker.gd).
-const QUICK_CHAT_BUTTON := "Quick chat"
 const QUICK_CHAT_TITLE := "Say something"
 const QUICK_CHAT_WAIT_TITLE := "Wait how long?"
 const QUICK_CHAT_OFF_TOAST := "Quick chat is off. Turn it on in Settings."
@@ -4154,7 +4162,6 @@ const TYPED_WRITE_SHORT := "Write here"
 const TYPED_REPLYING := "Replying to %s"
 const TYPED_SEND := "Send"
 const TYPED_QUICK_LINES := "Quick lines"
-const TYPED_REPLY_TO := "Reply to %s"
 const TYPED_CHAT_TAB := "Chat"
 const TYPED_CHAT_TAB_UNREAD := "Chat, %d new"
 const TYPED_CANT_SEND := "That message can't be sent. Try other words."
@@ -4181,3 +4188,14 @@ const TYPED_READY_OTHERS_QUICK := "Quick chat only"
 const TYPED_READY_GOT_IT := "Got it"
 const SETTINGS_QUICK_CHAT := "Show quick chat"
 const SETTINGS_QUICK_CHAT_NOTE := "Lines from other players show over their pip. Turn off to hide them and stop sending."
+
+# Talks (presentation/level_talk.gd): the buttons and who is speaking. The words themselves are the level's data.
+const TALK_SKIP := "Skip"
+const TALK_GO_ON := "Tap to continue"
+const TALK_ELDER := "Elder Cane"
+const TALK_OTTER := "Otter"
+const TALK_KEEPER := "Stamp keeper"
+const TALK_CRAB := "Crab"
+const TALK_ORANGE := "Orange pip"
+const TALK_BLUE := "Blue pip"
+const TALK_BOTH := "Both pips"

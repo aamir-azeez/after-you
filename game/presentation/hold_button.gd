@@ -1,4 +1,4 @@
-extends Button
+extends "res://presentation/kit/tap_button.gd"
 ## A button that acts while it is held, by any finger. A plain Button hears
 ## only the first finger (the one Android also turns into a mouse), so a press
 ## made while another finger steers the stick would be missed. This one keeps
@@ -25,3 +25,4 @@ func release() -> void:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_VISIBILITY_CHANGED, NOTIFICATION_EXIT_TREE, NOTIFICATION_DISABLED]: release()
+

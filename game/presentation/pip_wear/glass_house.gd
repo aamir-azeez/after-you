@@ -1,14 +1,15 @@
 extends RefCounted
 ## Glass house (hat): a small greenhouse on the head's top beside the leaf, as
 ## the hats board draws it: opaque matte mint panels (no glass shader, nothing
-## see-through) in a cream frame with a gable roof, and two broad coral petal
-## shapes on its front. It leans away from the leaf and sits clear of it
-## ("pokes_through"). One baked mesh, one draw call.
+## see-through) in a cream frame with a gable roof, and two flowers growing
+## inside, one red and one blue, drawn on its front panel. It leans away from
+## the leaf and sits clear of it ("pokes_through"). One baked mesh, one draw call.
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
 
 const FRAME := Color("eee9d4")
 const PANEL := Color("9fd8c4")
-const PETAL := Color("e8ad9b")
+const STEM := Color("5f9a4a")
+const HEART := Color("f2b54e")
 ## Where the house's floor sits on the head and its turn (head space).
 const AT := Vector3(0.17, 0.24, -0.03)
 const TURN := Vector3(0.0, 0.42, -0.16)
@@ -20,10 +21,20 @@ const RIDGE := 0.085
 const INSET := 0.006
 const BAR := 0.009
 const BASE := 0.022
-## The petals on the front: each [centre (x, y), half length, half width,
-## lean (radians)], lying on the front panel.
-const PETALS := [[Vector2(-0.055, 0.105), 0.05, 0.03, 0.35], [Vector2(0.045, 0.095), 0.045, 0.027, -0.45]]
-const PETAL_SIDES := 8
+## The flowers on the front: each [x across the panel, height of the head,
+## petal colour, lean (radians)]. Each grows from the floor on a stem with two
+## leaves, its head five flat round petals round a gold heart.
+const FLOWERS := [[-0.075, 0.165, Color("d9382f"), 0.12], [0.07, 0.15, Color("3f6fd4"), -0.1]]
+const PETALS := 5
+const PETAL_AT := 0.026
+const PETAL_SIZE := Vector2(0.024, 0.021)
+const HEART_SIZE := Vector2(0.02, 0.02)
+const LEAF_SIZE := Vector2(0.03, 0.011)
+const STEM_RADIUS := 0.0055
+## Points round a flat shape's edge.
+const EDGE := 6
+## How far the drawing stands off the front panel.
+const FACE := 0.004
 
 ## Metres a carried seed or lens sits higher while it is worn, just clear of
 ## the hat itself (a leaf may touch it; pip_outfit.gd lift_seed).
@@ -70,18 +81,9 @@ static func _build() -> Mesh:
 			parts.rod(FRAME, Vector3(w.x * side, high, w.z * front), Vector3(w.x * side, top, 0.0), BAR, 4)
 	parts.rod(FRAME, Vector3(0.0, low, w.z), Vector3(0.0, top - RIDGE * 0.02, w.z * 0.02), BAR * 0.85, 4)
 	parts.rod(FRAME, Vector3(-w.x, (low + high) * 0.5, w.z), Vector3(w.x, (low + high) * 0.5, w.z), BAR * 0.85, 4)
-	# The coral petals, lying on the front panel.
-	for petal: Array in PETALS:
-		var at: Vector2 = petal[0]
-		var fan := PackedVector3Array()
-		var middle := Vector3(at.x, at.y, w.z + 0.004)
-		for corner in range(PETAL_SIDES):
-			var angles := [TAU * float(corner) / float(PETAL_SIDES), TAU * float(corner + 1) / float(PETAL_SIDES)]
-			fan.append(middle)
-			for angle: float in angles:
-				var point := Vector2(sin(angle) * float(petal[2]), cos(angle) * float(petal[1]) * (1.0 + 0.25 * cos(angle))).rotated(float(petal[3]))
-				fan.append(middle + Vector3(point.x, point.y, 0.0))
-		parts.facets(PETAL, fan, middle - Vector3(0.0, 0.0, 0.05))
+	# The two flowers, lying on the front panel.
+	for flower: Array in FLOWERS:
+		_flower(parts, w.z + FACE, flower[0], flower[1], flower[2], flower[3])
 	parts.pop()
 	return parts.commit()
 
@@ -90,3 +92,28 @@ static func _box(parts: RefCounted, colour: Color, at: Vector3, half: Vector3) -
 	var box := BoxMesh.new()
 	box.size = half * 2.0
 	parts.add(box, colour, Transform3D(Basis(), at))
+
+## One flower: a stem up from the floor (leaning `lean`), two leaves, and a head of petals round a heart, flat on the panel.
+static func _flower(parts: RefCounted, z: float, x: float, top: float, colour: Color, lean: float) -> void:
+	var foot := Vector3(x - sin(lean) * (top - BASE), BASE, z)
+	var head := Vector3(x, top, z)
+	parts.rod(STEM, foot, head, STEM_RADIUS, 4)
+	for side: float in [-1.0, 1.0]:
+		var at := foot.lerp(head, 0.38 if side < 0.0 else 0.55) + Vector3(0.026 * side, 0.01, 0.0)
+		parts.facets(STEM, _disc(at, LEAF_SIZE, side * 0.6), at - Vector3(0.0, 0.0, 0.05))
+	for petal in range(PETALS):
+		var angle := TAU * float(petal) / float(PETALS)
+		var at := head + Vector3(sin(angle), cos(angle), 0.0) * PETAL_AT
+		parts.facets(colour, _disc(at, PETAL_SIZE, -angle), at - Vector3(0.0, 0.0, 0.05))
+	var heart := head + Vector3(0.0, 0.0, 0.002)
+	parts.facets(HEART, _disc(heart, HEART_SIZE, 0.0), heart - Vector3(0.0, 0.0, 0.05))
+
+## A flat ellipse of half sizes `half` turned by `roll` about +z, as a fan of triangles.
+static func _disc(at: Vector3, half: Vector2, roll: float) -> PackedVector3Array:
+	var fan := PackedVector3Array()
+	for corner in range(EDGE):
+		fan.append(at)
+		for angle: float in [TAU * float(corner) / float(EDGE), TAU * float(corner + 1) / float(EDGE)]:
+			var point := Vector2(sin(angle) * half.x, cos(angle) * half.y).rotated(roll)
+			fan.append(at + Vector3(point.x, point.y, 0.0))
+	return fan

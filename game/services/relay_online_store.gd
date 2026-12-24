@@ -9,6 +9,8 @@ const CAMPAIGN_MAX_BYTES := 65536
 const CAMPAIGN_VALUE_BYTES := 49152
 const TERMINAL_ADMISSION_MAX_BYTES := 262144
 const TERMINAL_ADMISSION_VALUE_BYTES := 196608
+## The recovery label of a scope's file kept before something old left it (keep_scope).
+const RETIRED := ".retired-"
 var directory := "user://relay-online"
 var _stores: Dictionary = {}
 var _mutex := Mutex.new()
@@ -116,9 +118,18 @@ func _save_scope_locked(scope: String, value: Dictionary) -> Dictionary:
 	var storage: RefCounted = _stores[scope]
 	return {"ok": storage.update_values({"relay_online_scope": scope, "relay_online_value": value.duplicate(true)})}
 
+## Keeps a whole copy of the scope's file as it is now, under a name nothing
+## here reads (LocalSave.keep_copy). It holds the scope's envelope, so account
+## deletion finds its owner (deleted_identity_cache_cleanup.gd).
+func keep_scope(scope: String) -> bool:
+	_mutex.lock()
+	var kept: bool = (_stores.has(scope) or _load_scope_locked(scope).get("ok", false)) and _stores[scope].keep_copy(RETIRED)
+	_mutex.unlock()
+	return kept
+
 static func _valid_scope(scope: String) -> bool:
 	var pattern := RegEx.new()
-	pattern.compile("^relay-((room-v2|campaign-v1|campaign-redo-v1|redo-(legacy|relay)-v1|hard-v1):[A-Za-z0-9_-]{22}:[A-Za-z0-9_-]{22}|(lobby-v2|campaign-lobby-v1|campaign-terminal-v1|campaign-admission-terminal-v1):[A-Za-z0-9_-]{22})$")
+	pattern.compile("^relay-((room-v2|campaign-v1|campaign-redo-v1|redo-(legacy|relay)-v1|hard-v1):[A-Za-z0-9_-]{22}:[A-Za-z0-9_-]{22}|(lobby-v2|unsent-v1|campaign-lobby-v1|campaign-terminal-v1|campaign-admission-terminal-v1):[A-Za-z0-9_-]{22})$")
 	return scope.length() <= 80 and pattern.search(scope) != null
 
 static func _file_limit(scope: String) -> int:

@@ -56,7 +56,7 @@ const SPEND_PATH := "/v1/pollen/spend"
 const EQUIP_PATH := "/v1/pollen/equip"
 ## Tells the server which ability the pip wears on its back, for other players' view of the profile.
 const BACK_PATH := "/v1/pollen/back"
-## Sends of one action that got no answer before it gives up (the next tap starts a new one).
+## Sends of one action that got no answer before it gives up.
 const MAX_SENDS := 3
 ## Answers after which the phone reads the wardrobe again, because what it showed was out of date.
 const STALE := ["already_owned", "pollen_price_changed", "not_for_sale", "not_owned", "pollen_locked", "fruits_short", "fruits_blocked", "sunshine_active", "energy_full", "level_free", "level_unlocks_disabled", "ability_xp_short", "ability_step_locked", "abilities_disabled", "level_required"]
@@ -89,7 +89,7 @@ var energy: RefCounted
 var abilities: RefCounted
 ## The player level kept from the same reads (services/player_level.gd).
 var levels: RefCounted
-## The keys of purchases the server has not answered for sure, kept on disk (services/spend_keys.gd).
+## The keys of purchases with no receipt yet, kept on disk (services/spend_keys.gd).
 var keys: RefCounted
 var _api: Node
 ## () -> {server, owner} of the signed-in player, or {} (Main's _names_scope).
@@ -204,6 +204,18 @@ func refill_energy() -> Dictionary:
 	var price := 0
 	if not context.is_empty(): price = int(energy.meter(str(context.server), str(context.owner)).get("refill_fruits", 0))
 	if not context.is_empty() and price <= 0: return {"ok": false, "code": "invalid_pollen_spend", "receipt": {}}
+	var sent_at := 0 if context.is_empty() else int(energy.server_now(str(context.server), str(context.owner)))
+	var answer := await _spend(ENERGY, ENERGY, price, true)
+	# A kept key may be answered with the receipt of an earlier tap whose replies were all lost: one made
+	# before this send. It bought nothing now, so this tap goes on to buy while the meter is still not full.
+	if not answer.ok or not answer.get("reused", false) or scope() != context: return answer
+	var made: Dictionary = DuelEnergy.checked(answer.receipt.get("energy"))
+	if made.is_empty() or int(made.now) >= sent_at: return answer
+	answer.old = true
+	var meter: Dictionary = energy.meter(str(context.server), str(context.owner))
+	if meter.is_empty() or int(meter.energy) >= int(meter.max): return answer
+	# Without the read after it, the meter is not known well enough to spend again.
+	if not answer.read.ok: return {"ok": false, "code": answer.read.code, "receipt": {}}
 	return await _spend(ENERGY, ENERGY, price, true)
 
 ## Opens level `level_id` for `price` Fruits, the price its card showed (the
@@ -246,7 +258,7 @@ func _spend(kind: String, id: String, cost: int, fruit_only: bool, extra: Dictio
 	if not online(): return {"ok": false, "code": "offline", "receipt": {}}
 	if _busy: return {"ok": false, "code": "busy", "receipt": {}}
 	_busy = true
-	# The key of a request the server has not answered for sure comes back with it, so a
+	# The key of a request with no receipt yet comes back with it, so a
 	# committed spend whose reply was lost is answered, never made twice (services/spend_keys.gd).
 	var request := SpendKeys.signature(kind, id, cost, extra)
 	var kept: Dictionary = keys.key_for(str(context.server), str(context.owner), request, new_key)
@@ -254,8 +266,10 @@ func _spend(kind: String, id: String, cost: int, fruit_only: bool, extra: Dictio
 	body.merge(extra)
 	var response := await _send(SPEND_PATH, body)
 	var answer := _answer(response)
-	# Any answer below 500 is the server's last word on this key; no answer keeps it for the next tap.
-	if response.get("ok", false) or (int(response.get("status", 0)) > 0 and int(response.get("status", 0)) < 500):
+	# Only the receipt spends the key. A refusal keeps it: the request limit, the sign-in and a login page on
+	# the way answer before the server looks for the key's receipt, and an earlier send may still land after
+	# any refusal. Sent again it buys once either way. A key the server holds for another request goes.
+	if answer.ok or answer.code == "idempotency_key_reused":
 		keys.settle(str(context.server), str(context.owner), request)
 	if answer.ok and scope() == context:
 		# A receipt the server replays may be older than what shows: the balances it carries are
@@ -267,7 +281,9 @@ func _spend(kind: String, id: String, cost: int, fruit_only: bool, extra: Dictio
 	_busy = false
 	# A reply that came but is no receipt may still have charged: the wallet is read.
 	if not answer.ok and (answer.code in STALE or response.get("ok", false)): await refresh()
-	elif answer.ok and kept.reused: await refresh()
+	elif answer.ok and kept.reused:
+		answer.reused = true
+		answer.read = await refresh()
 	else: _sync_later()
 	return answer
 

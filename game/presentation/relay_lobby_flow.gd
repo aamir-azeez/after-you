@@ -108,6 +108,7 @@ func draw_progress(message: String) -> void:
 func lobby_action(action: String, value: String = "", hard: bool = false, duel: Dictionary = {}) -> void:
 	if action in ["create", "join", "duel"] and not await name_first():
 		return
+	host.let_turn_go(value if action == "open" else "")
 	if host.relay_session == null or host.session_busy() or not host._relay_identity().ready or not await host._prepare_ordinary_navigation():
 		host._settle_room_flow()
 		return

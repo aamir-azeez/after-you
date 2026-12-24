@@ -60,19 +60,20 @@ var _headless := DisplayServer.get_name() == "headless"
 ## an item it can't wear never makes a second picture), pixel size, facing and
 ## the place it is drawn for (pip_outfit.gd PLACES: some items show only in
 ## some places).
-static func key(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, place: StringName = PipOutfit.STUDIO, face: StringName = Stage.REST_FACE, fixed_fov := 0.0) -> String:
+static func key(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, place: StringName = PipOutfit.STUDIO, face: StringName = Stage.REST_FACE, fixed_fov := 0.0, flat := false) -> String:
 	var worn := Outfit.from(outfit)
 	# Only an item that shows in some places makes the place matter (one picture otherwise).
 	var base := "%s|%s|%dx%d|%.4f|%s" % [color.to_html(), Outfit.digest(worn), size.x, size.y, yaw, place if Outfit.place_bound(worn) else PipOutfit.STUDIO]
 	# A resting face keeps the key it always had; another face is its own picture.
 	var faced := base if face == Stage.REST_FACE else "%s|%s" % [base, face]
 	# A fixed view (Stage.frame fixed_fov) is its own picture.
-	return faced if fixed_fov <= 0.0 else "%s|fov%.2f" % [faced, fixed_fov]
+	var viewed := faced if fixed_fov <= 0.0 else "%s|fov%.2f" % [faced, fixed_fov]
+	return viewed + "|flat" if flat else viewed
 
 ## The pip's texture now if it is drawn, else null, and `done(key, texture)`
-## is called once it is.
-static func request(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, done: Callable, place: StringName = PipOutfit.STUDIO, face: StringName = Stage.REST_FACE, fixed_fov := 0.0) -> Texture2D:
-	var id := key(color, outfit, size, yaw, place, face, fixed_fov)
+## is called once it is. `flat`: with no shade on it, for a sticker (Stage.light).
+static func request(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, done: Callable, place: StringName = PipOutfit.STUDIO, face: StringName = Stage.REST_FACE, fixed_fov := 0.0, flat := false) -> Texture2D:
+	var id := key(color, outfit, size, yaw, place, face, fixed_fov, flat)
 	var found: Texture2D = _cache.get(id)
 	if found != null:
 		# Most recently used goes last.
@@ -81,7 +82,7 @@ static func request(color: Color, outfit: Dictionary, size: Vector2i, yaw: float
 		return found
 	if not _waiters.has(id):
 		_waiters[id] = []
-		_specs[id] = {"key": id, "color": color, "outfit": Outfit.from(outfit), "size": size, "yaw": yaw, "place": place, "face": face, "fixed_fov": fixed_fov}
+		_specs[id] = {"key": id, "color": color, "outfit": Outfit.from(outfit), "size": size, "yaw": yaw, "place": place, "face": face, "fixed_fov": fixed_fov, "flat": flat}
 		_queue.append(id)
 	_waiters[id].append(done)
 	_renderer()
@@ -157,6 +158,7 @@ func _start(spec: Dictionary) -> void:
 	_build()
 	var size: Vector2i = spec.size
 	_view.size = size
+	Stage.light(_view, bool(spec.get("flat", false)))
 	if is_instance_valid(_pip): _pip.free()
 	_pip = Stage.pip(spec.color, spec.outfit, spec.get("place", PipOutfit.STUDIO), spec.get("face", Stage.REST_FACE))
 	_pip.facing_target = spec.yaw

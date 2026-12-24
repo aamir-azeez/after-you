@@ -56,6 +56,7 @@ class Host extends Node:
 	var said: Array = []
 	var api: Node = null
 	func _toast(text: String) -> void: said.append(text)
+	func _news(text: String) -> void: said.append(text)
 
 func _initialize() -> void:
 	_run.call_deferred()

@@ -32,6 +32,7 @@ func _run() -> void:
 	_json_read()
 	_candidates()
 	_remove_all()
+	_recovery_copies()
 	print("ATOMIC FILE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -179,3 +180,22 @@ func _remove_all() -> void:
 	_check(AtomicFile.remove(path), "Removing reports success")
 	_check(not FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".tmp") and not FileAccess.file_exists(path + ".backup"), "The file and every copy beside it are gone")
 	_check(AtomicFile.remove(path), "Removing nothing is still a success")
+
+## Recovery copies (keep_copy, move_aside): a copy an older try left cut off
+## part way never blocks a new one.
+func _recovery_copies() -> void:
+	var path := DIR + "/kept.json"
+	_write_raw(path, "the whole save")
+	var aside := path + ".old-" + "the whole save".sha256_text() + ".json"
+	_write_raw(aside, "the who")
+	_write_raw(aside + ".tmp", "the")
+	_check(AtomicFile.keep_copy(path, path + ".old-") and _read(aside) == "the whole save" and _read(path) == "the whole save", "A copy cut off part way is replaced by a whole one")
+	_check(not FileAccess.file_exists(aside + ".tmp") and AtomicFile.keep_copy(path, path + ".old-"), "Nothing else is left, and a whole copy is used again")
+	_write_raw(aside, "the who")
+	_check(AtomicFile.move_aside(path, path + ".old-") and _read(aside) == "the whole save" and not FileAccess.file_exists(path), "A move replaces one too")
+	DirAccess.remove_absolute(aside)
+	_write_raw(path, "the whole save")
+	DirAccess.make_dir_absolute(aside)
+	_check(not AtomicFile.keep_copy(path, path + ".old-") and not FileAccess.file_exists(aside + ".tmp") and _read(path) == "the whole save", "A copy that cannot take its name leaves no half of one")
+	DirAccess.remove_absolute(aside)
+	_clear(path)

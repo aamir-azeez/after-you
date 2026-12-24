@@ -116,7 +116,6 @@ func open_picker() -> void:
 	config.direct = true
 	_picker = WorldPicker.new(config)
 	root.add_child(_picker)
-	hold_back(_picker)
 
 func close_picker() -> void:
 	if not is_instance_valid(_picker): return
