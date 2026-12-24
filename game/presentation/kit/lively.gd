@@ -12,6 +12,8 @@ extends RefCounted
 ##   "duck"   a mouse in its hole: peeps up and down by "reach" m, and drops out of sight for a while when a pip comes close
 ##   "turn"   looks round by itself by "angle" (radians) about y, and turns that far towards a pip that comes close
 ##   "bob"    rides up and down by "reach" m and leans by "angle"; a pip close by sets it swinging
+##   "hat"    drops off its peg onto the head of a pip that walks by, rides along askew, slides off and hops back up;
+##            one of a stand's hats at a time
 ##   "near"   m: a pip this close sets it off, "again" seconds apart at least (0 or none: it takes no notice)
 ##   "phase"  seconds its clock runs ahead, so two of a kind never move together
 const META := &"lively"
@@ -25,6 +27,12 @@ const HOP_STAY := 2.4
 const HOP_TIME := 0.55
 ## A mouse stays down this long (s).
 const DUCK_STAY := 2.6
+## A hat's way (s): down onto the head, along for the ride, off to the floor, lying there, back up to its peg. A head is this high (m).
+const HAT := [0.32, 2.6, 0.45, 0.9, 0.55]
+const HAT_HEAD := 0.78
+const HAT_OUT := &"lively_hat_out"
+const HAT_AT := &"lively_hat_at"
+const WHO := &"lively_who"
 
 ## Marks `node` as lively in the way `how` says, at its present pose.
 static func mark(node: Node3D, how: Dictionary) -> void:
@@ -44,7 +52,7 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 		if not is_instance_valid(node): continue
 		var how: Dictionary = node.get_meta(META)
 		var clock := time + float(how.get("phase", 0.0))
-		_notice(node, how, clock, pips)
+		if str(how.move) != "hat" or time >= float(node.get_parent().get_meta(HAT_OUT, LONG_AGO)): _notice(node, how, clock, pips)
 		var since := clock - float(node.get_meta(WOKEN, LONG_AGO))
 		var rest: Transform3D = node.get_meta(REST)
 		match str(how.move):
@@ -57,6 +65,7 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 				node.transform = rest * Transform3D(Basis(Vector3.BACK, turned), Vector3.ZERO)
 			"flit": _flit(node, how, rest, clock, since)
 			"hop": _hop(node, how, rest, clock, since)
+			"hat": node.transform = _hat(node, rest, time, clock - float(node.get_meta(WOKEN, LONG_AGO)), pips)
 			"squash":
 				var press := float(how.get("angle", 0.22)) * exp(-4.2 * since) * cos(since * 15.0) + 0.018 * sin(clock * 1.6)
 				node.transform = rest * Transform3D(Basis.from_scale(Vector3(1.0 + press * 0.55, 1.0 - press, 1.0 + press * 0.55)), Vector3.ZERO)
@@ -89,9 +98,11 @@ static func _notice(node: Node3D, how: Dictionary, clock: float, pips: PackedVec
 	var near := float(how.get("near", 0.0))
 	if near <= 0.0 or clock - float(node.get_meta(WOKEN, LONG_AGO)) < float(how.get("again", 4.0)): return
 	var at := node.global_position
-	for pip: Vector3 in pips:
+	for index in range(pips.size()):
+		var pip := pips[index]
 		if Vector2(pip.x - at.x, pip.z - at.z).length() > near: continue
 		node.set_meta(WOKEN, clock)
+		node.set_meta(WHO, index)
 		node.set_meta(SIDE, -1.0 if pip.x > at.x else 1.0)
 		return
 
@@ -126,3 +137,25 @@ static func _hop(node: Node3D, how: Dictionary, rest: Transform3D, clock: float,
 	var cycle := fposmod(clock, 4.6)
 	if off == 0.0 and cycle < 1.2: basis = basis * Basis(Vector3.RIGHT, 0.55 * maxf(sin(cycle / 0.4 * TAU), 0.0))
 	node.transform = Transform3D(basis, rest.origin + Vector3(side * off * float(how.get("reach", 0.4)), lift, 0))
+
+static func _hat(node: Node3D, rest: Transform3D, time: float, since: float, pips: PackedVector3Array) -> Transform3D:
+	var step := 0
+	var left := since
+	while step < HAT.size() and left >= float(HAT[step]):
+		left -= float(HAT[step])
+		step += 1
+	if step >= HAT.size(): return rest
+	var share := left / float(HAT[step])
+	var stand := node.get_parent() as Node3D
+	if step < HAT.size() - 1: stand.set_meta(HAT_OUT, time + 1.0)
+	var who := int(node.get_meta(WHO, 0))
+	var side := float(node.get_meta(SIDE, 1.0))
+	if step < 2 and who < pips.size(): node.set_meta(HAT_AT, stand.to_local(pips[who]) + Vector3(0, HAT_HEAD, 0))
+	var head: Vector3 = node.get_meta(HAT_AT, rest.origin)
+	var lies := Vector3(head.x + side * 0.5, head.y - HAT_HEAD + 0.02, head.z + 0.1)
+	match step:
+		0: return Transform3D(rest.basis, rest.origin.lerp(head, share * share))
+		1: return Transform3D(rest.basis * Basis(Vector3.BACK, 0.12 + 0.16 * sin(time * 7.0)), head)
+		2: return Transform3D(rest.basis * Basis(Vector3.BACK, -side * 1.2 * share), Vector3(lerpf(head.x, lies.x, share), lerpf(head.y, lies.y, share * share), lerpf(head.z, lies.z, share)))
+		3: return Transform3D(rest.basis * Basis(Vector3.BACK, -side * 1.2 * (1.0 - share)), lies)
+	return Transform3D(rest.basis, lies.lerp(rest.origin, smoothstep(0.0, 1.0, share)) + Vector3(0, sin(share * PI) * 0.35, 0))

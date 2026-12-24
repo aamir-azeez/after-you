@@ -1,27 +1,31 @@
 extends RefCounted
-## Space level 6, The Star Clock: down is a long slow fall, up again needs a friend.
+## Space level 6, Front Half, Back Half: backstage, a minute before the show, the pantomime horse has fallen down the trapdoor in
+## bits. Down is a long slow fall, up again needs a friend on the ropes.
 ##
-##   hall (540)     ====================================   the lanterns' floor, along the back
-##   loft, gallery, nook (270)    ==A==    ==B==    ==C==  one under each works
+##   hall (540)     ====================================   the back of the stage, along the curtain
+##   loft, gallery, nook (270)    ==A==    ==B==    ==C==  a shelf under each works
 ##   pit, cellar (0)                       ==B==    ==C==
 ##
-## Two weights hang from one chain: when one goes up the other comes down. A foot step holds them swapped, letting go
-## swaps them back. Empty hands jump up the steps from floor to floor, full hands can't, so what is lost rides the weights.
-##   1 One pair: a friend on the step lifts you.
-##   2 Two pairs on one chain, one over the other: the first goes up as the step is held, the second as it is let go.
-##   3 Two chains, each worked from its far end: the friend holds the top step, falls all the way down and holds the other.
-##     Two things to bring up, and a weight carries what lies on it as well as who stands on it.
+## Two sandbags with flat tops hang from one rope: when one goes up the other comes down. A foot board holds them swapped, letting
+## go swaps them back. Empty hands jump up the trunks from floor to floor, full hands can't, so the horse's bits ride the bags.
+##   1 One pair: a friend on the board lifts you.
+##   2 Two pairs on one rope, one over the other: the first goes up as the board is held, the second as it is let go.
+##   3 Two ropes, each worked from its far end: the friend holds the top board, falls all the way down and holds the other.
+##     Two things to bring up, and a bag carries what lies on it as well as who stands on it.
 ## Every works runs on every stage, so nobody is ever stuck in one.
 const Kit = preload("res://content/space/kit.gd")
-const TITLE := "The Star Clock"
-const SUMMARY := "Falling to the bottom is easy. Coming back up takes a friend."
-const COMPLETION := "The clock is going again."
+const TITLE := "Front Half, Back Half"
+const SUMMARY := "The horse fell through the trapdoor in bits, and the show starts in a minute."
+const COMPLETION := "Best horse in the show. Only horse in the show."
+const ENDING := "space_06"
 const STAGES := {
-	"the-key-fell-down": {"title": "The Key Fell Down", "hint_a": "Step off. You fall slowly here.", "hint_b": "One weight goes up, the other comes down."},
-	"hold-let-go": {"title": "Hold, Let Go", "hint_a": "Hold the step, then let go.", "hint_b": "Change to the weight that just came down."},
-	"two-chains": {"title": "Two Chains", "hint_a": "Each chain is worked from its far end.", "hint_b": "Empty hands can jump all the way up."},
+	"the-key-fell-down": {"title": "The Tail End", "hint_a": "Step off. You fall slowly here.", "hint_b": "One bag goes up, the other comes down."},
+	"hold-let-go": {"title": "Legs in the Cellar", "hint_a": "Hold the board, then let go.", "hint_b": "Change to the bag that just came down."},
+	"two-chains": {"title": "Keep Your Head", "hint_a": "Each rope is worked from its far end.", "hint_b": "Empty hands can jump all the way up."},
 }
-const PIECES := {}
+const PIECES := {"a-left": "06_bag", "a-right": "06_bag", "b1-left": "06_bag", "b1-right": "06_bag", "b2-left": "06_bag", "b2-right": "06_bag", "c1-left": "06_bag", "c1-right": "06_bag", "c2-left": "06_bag", "c2-right": "06_bag",
+	"a-top": "crank", "a-foot": "crank", "b-top": "crank", "b-foot": "crank", "c-top": "crank", "c-foot": "crank",
+	"first": "06_tail", "second": "06_back_legs", "third": "06_head", "fourth": "06_front_legs", "first-goal": "06_rack", "second-goal": "06_rack_tail", "third-goal": "06_rack_back"}
 ## Empty hands get up here by jumping, on purpose: only what they carry needs the weights.
 const CLIMBS := ["hall", "loft", "gallery", "nook"]
 const FLOOR := 270
@@ -115,9 +119,26 @@ const ALSO := {
 
 ## The two steps up from a floor to the next, 90 cm each.
 static func _climb(x: int, floor: String, near: int) -> Array:
-	return [{"kind": "crate", "at": [x + 130, near + 170], "surface": floor, "size": 2.8}, {"kind": "crate", "at": [x + 130, near + 50], "surface": floor, "size": 3.1, "stack": true, "solid": [[0, 0, 48, 180]]}]
+	return [{"kind": "06_trunk", "at": [x + 130, near + 170], "surface": floor}, {"kind": "06_trunk_tall", "at": [x + 130, near + 50], "surface": floor}]
+
+## The posts of a pair on `floor`, whose bags hang 93 cm in front of `z`.
+static func _posts(x: int, floor: String, z: int) -> Array:
+	return [{"kind": "06_davit_left", "at": [x - 274, z], "surface": floor}, {"kind": "06_davit", "at": [x + 274, z], "surface": floor}]
+
+static func _house() -> Array:
+	var built: Array = [{"kind": "06_curtain", "at": [0, -795], "surface": "hall"}, {"kind": "06_curtain_end", "at": [0, -795], "surface": "hall", "lifts": "two-chains"}, {"kind": "06_stalls", "at": [1290, -960], "surface": "hall", "y": -40},
+		{"kind": "06_hills", "at": [A, -735], "surface": "hall", "drops": "the-key-fell-down"}, {"kind": "06_sea", "at": [B - 20, -735], "surface": "hall", "drops": "hold-let-go"}, {"kind": "06_palace", "at": [540, -735], "surface": "hall", "drops": "two-chains"},
+		{"kind": "06_ropes_a", "at": [A, -345], "surface": "hall"}, {"kind": "06_ropes_b", "at": [B, -345], "surface": "hall"}, {"kind": "06_ropes_c", "at": [C, -345], "surface": "hall"},
+		{"kind": "06_lights", "at": [A, -8], "surface": "loft"}, {"kind": "06_lights_wide", "at": [B, 311], "surface": "pit"}, {"kind": "06_lights_wide", "at": [C, 311], "surface": "cellar"}]
+	for x: int in [A, B, C]: built += _posts(x, "hall", -358)
+	return built + _posts(B, "gallery", -168) + _posts(C, "nook", -168)
 
 static var DATA := Kit.dressing({
 	"look": "lantern_night", "ground": {"*": "moon_dock"},
-	"props": {"*": _climb(A, "loft", -340) + _climb(B, "gallery", -340) + _climb(C, "nook", -340) + _climb(B, "pit", 0) + _climb(C, "cellar", 0)},
+	"space": {"builds": _house(), "drift": [], "rocks": [[-6.2, -1.4, 1.2, 1.5], [5.1, -1.9, 1.6, 1.8], [-14.6, 0.4, 0.8, 1.6], [15.8, 1.2, 0.4, 1.7]]},
+	"props": {"*": _climb(A, "loft", -340) + _climb(B, "gallery", -340) + _climb(C, "nook", -340) + _climb(B, "pit", 0) + _climb(C, "cellar", 0) + [
+		{"kind": "06_rail", "at": [-500, -354], "surface": "hall"}, {"kind": "06_rail", "at": [500, -354], "surface": "hall", "anchor": "wings"},
+		{"kind": "06_mirror", "at": [-1400, -655], "surface": "hall"}, {"kind": "06_hats", "at": [-700, -640], "surface": "hall"}, {"kind": "06_penguin", "at": [-560, -600], "surface": "hall"},
+		{"kind": "06_trunk_open", "at": [330, -640], "surface": "hall"}, {"kind": "06_thunder", "at": [680, -640], "surface": "hall"}, {"kind": "06_penguin", "at": [1370, -610], "surface": "hall"},
+		{"kind": "06_trunk_open", "at": [-350, 250], "surface": "pit"}, {"kind": "06_hats", "at": [1330, 255], "surface": "cellar"}]},
 })

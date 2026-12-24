@@ -12,6 +12,7 @@ extends RefCounted
 ##   const ALSO := {stage id: [{"name", "turns"}]}  (optional) other ways through, checked like ROUTE
 ##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
 ##   const CLIMBS := [surface ids]      (optional) floors empty hands are meant to jump up to: the goal then needs an item, as full hands can't jump
+##   const ENDING                       (optional) its ending scene, a file name under content/endings/
 ##   const WORLD, THUMBNAIL             (optional) its own world or picture
 ##
 ## They are offered only when content/chapters/space.gd is released, as the test build makes it. The editor (tests and
@@ -76,7 +77,7 @@ static func descriptor(key: String) -> Dictionary:
 		"copy": {"title": _own(key, "TITLE", ""), "summary": _own(key, "SUMMARY", ""), "completion": _own(key, "COMPLETION", "")},
 		"stage_copy": _own(key, "STAGES", {}), "piece_styles": _own(key, "PIECES", {}).duplicate(),
 		"thumbnail": _own(key, "THUMBNAIL", "res://assets/chapter_thumbnails/space.png"),
-		"dressing": FILE % slot, "server": {"flag": "", "max_branches": 7},
+		"dressing": FILE % slot, "server": {"flag": "", "max_branches": 7}, "ending": _own(key, "ENDING", ""),
 		"letter": {"stamp": "daisy", "address": [_own(key, "TITLE", ""), "Space"], "postmark": "Space", "signoff": PlayerCopy.LETTER_SEE_YOU_SOON},
 	}
 

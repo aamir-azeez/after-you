@@ -26,11 +26,17 @@ var _springs: Dictionary = {}
 var _solid_props: Dictionary = {}
 var _sky_at := Vector3.ZERO
 var _middle := 0.0
+## Builds that come down or go up on their ropes as the goal lights: {"node", "from", "to" (m), "left" (the share of the way still to go), "waits"}.
+var _flown: Array = []
+## How far up out of sight they go, and how fast (the way left shrinks by this share a second).
+const ALOFT := 7.0
+const FLIES := 3.2
 
 func show_stage(stage: Dictionary) -> void:
 	_drifters.clear()
 	_springs.clear()
 	_solid_props.clear()
+	_flown.clear()
 	await super.show_stage(stage)
 	_build_sky()
 	_build_rocks()
@@ -166,19 +172,40 @@ func _lost() -> Array:
 	return [{"props": [{"kind": "boat", "at": [0, 0]}, {"kind": "lantern", "at": [38, 0], "size": 0.55, "up": 0.14}], "at": [bounds.position.x + bounds.size.x * 0.4, 1.9, bounds.position.y - 2.6], "bob": 0.14, "turn": 0.05, "slide": [0.1, 0.0]},
 		{"props": [{"kind": "crate", "at": [0, 0], "size": 0.9}], "at": [bounds.position.x + bounds.size.x * 0.72, 2.9, bounds.position.y - 0.6], "turn": 0.22}]
 
+## What the level stands or hangs itself, on a floor or off its edge, from the dressing's "space" {"builds": [{"kind", "at" [x, z] cm,
+## "surface", "y" cm over it, "size"}]}: the rocket, the glasshouse, or any kind of a space set (content/space/sets.gd). "drops" names
+## a stage: its goal lights and the thing is let down on its ropes, to hang there in every later stage. "lifts" names the one that takes it up.
 func _build_own() -> void:
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
-		var top := 0.0
+		var up := spec.has("lifts")
+		var due := _stage_index(str(spec.get("lifts", spec.get("drops", "")))) - _stage_index(displayed_stage_id) if up or spec.has("drops") else -1
+		if (due < 0 and up) or (due > 0 and not up): continue
+		var top := float(spec.get("y", 0)) / 100.0
 		for island: Dictionary in _ground():
-			if str(island.id) == str(spec.surface): top = float(island.height_cm) / 100.0
+			if str(island.id) == str(spec.surface): top += float(island.height_cm) / 100.0
 		var root := Node3D.new()
 		root.name = str(spec.kind).to_pascal_case()
 		terrain.add_child(root)
 		root.position = Vector3(float(spec.at[0]) / 100.0, top, float(spec.at[1]) / 100.0)
-		root.scale = Vector3.ONE * float(spec.get("size", 1.0))
 		match str(spec.kind):
-			"rocket": _build_rocket(root)
-			"glasshouse": _build_glasshouse(root)
+			"rocket":
+				root.scale = Vector3.ONE * float(spec.get("size", 1.0))
+				_build_rocket(root)
+			"glasshouse":
+				root.scale = Vector3.ONE * float(spec.get("size", 1.0))
+				_build_glasshouse(root)
+			_:
+				var prop := _loose(spec.merged({"at": [0, 0], "y": 0, "whole": true}, true), root, 0.0, true)
+				if prop != null: _lively.append_array(Lively.found(prop))
+		if due != 0: continue
+		_flown.append({"node": root, "from": top if up else top + ALOFT, "to": top + ALOFT if up else top, "left": 1.0, "waits": true})
+		root.position.y = _flown[-1].from
+
+func _stage_index(id: String) -> int:
+	var stages: Array = chapter_definition.get("stages", [])
+	for index in range(stages.size()):
+		if str(stages[index].id) == id: return index
+	return 0
 
 func _build_rocket(holder: Node3D) -> void:
 	var root := Node3D.new()
@@ -227,6 +254,11 @@ func _build_glasshouse(root: Node3D) -> void:
 
 func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(state, immediate)
+	for flown: Dictionary in _flown:
+		flown.waits = not GoalPiece.lit(state)
+		if not immediate and not reduced_motion: continue
+		flown.left = 1.0 if flown.waits else 0.0
+		flown.node.position.y = lerpf(float(flown.to), float(flown.from), float(flown.left))
 	for event: Variant in state.get("events", []):
 		if not str(event).begins_with("landed:"): continue
 		var on := str(state.players[str(event).get_slice(":", 1)].surface_id)
@@ -245,6 +277,10 @@ func _advance_ambient(delta: float) -> void:
 		var beat: float = clock * 0.55 + drifter.phase
 		drifter.node.position = drifter.at + Vector3(0, sin(beat) * drifter.bob, 0) + drifter.slide * (fposmod(clock + 20.0, 90.0) - 20.0)
 		drifter.node.rotation = Vector3(sin(beat * 0.7) * 0.09, clock * drifter.turn, cos(beat * 0.6) * 0.09)
+	for flown: Dictionary in _flown:
+		if flown.waits or flown.left <= 0.0 or not is_instance_valid(flown.node): continue
+		flown.left = maxf(float(flown.left) - (0.06 + float(flown.left) * FLIES) * delta, 0.0)
+		flown.node.position.y = lerpf(float(flown.to), float(flown.from), float(flown.left))
 	for prefix: String in _springs.keys():
 		_springs[prefix] = float(_springs[prefix]) + delta
 		var age: float = _springs[prefix]
