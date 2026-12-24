@@ -99,6 +99,8 @@ const GREETING_DURATION := 1.2
 ## floors' baked shade lies at the same height (ContactShadows.SHADE_TOP).
 const SHADOW_RADIUS := 0.30
 const SHADOW_FADE := 0.18
+## How far past it the quad reaches for the pip's sun shadow.
+const SUN_REACH := 0.62
 const SHADOW_TOP := ContactShadows.SHADE_TOP
 ## The player ring's height over where the pip stands (m).
 const RING_TOP := 0.035
@@ -306,8 +308,8 @@ func _init(color: Color=Look.PEACH) -> void:
 	# The same soft look as every contact shadow (kit/contact_shadows.gd).
 	ground_shadow=MeshInstance3D.new()
 	ground_shadow.name="GroundShadow"
-	ground_shadow.mesh=ContactShadows.pip_quad(SHADOW_RADIUS)
-	ground_shadow.material_override=ContactShadows.single_material(Vector2.ONE*(SHADOW_RADIUS-SHADOW_FADE),SHADOW_FADE,1.0)
+	ground_shadow.mesh=ContactShadows.pip_quad(SHADOW_RADIUS+SUN_REACH)
+	ground_shadow.material_override=ContactShadows.sunlit(ContactShadows.single_material(Vector2.ONE*(SHADOW_RADIUS-SHADOW_FADE),SHADOW_FADE,1.0))
 	ground_shadow.position=Vector3(0,SHADOW_TOP,0)
 	ground_shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ground_shadow)

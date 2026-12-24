@@ -539,7 +539,7 @@ func _check_pip() -> void:
 	var pip: Node3D = SpiritVisual.new()
 	root.add_child(pip)
 	var shadow: MeshInstance3D = pip.ground_shadow
-	_check((shadow.material_override as ShaderMaterial).shader == ContactShadows.SHADER and is_equal_approx((shadow.mesh as PlaneMesh).size.x, SpiritVisual.SHADOW_RADIUS * 2.0), "A pip's shadow is the contact shadows' look, as wide as before")
+	_check((shadow.material_override as ShaderMaterial).shader == ContactShadows.SHADER and is_equal_approx((shadow.mesh as PlaneMesh).size.x, (SpiritVisual.SHADOW_RADIUS + SpiritVisual.SUN_REACH) * 2.0) and is_equal_approx(((shadow.material_override as ShaderMaterial).get_shader_parameter("shape") as Vector4).x + SpiritVisual.SHADOW_FADE, SpiritVisual.SHADOW_RADIUS), "A pip's shadow is the contact shadows' look, its contact spot as wide as before")
 	# GL Compatibility reads instance uniforms from one shared texture by a
 	# per-draw offset; on phones a pip rebuilt in a later turn read garbage
 	# there and drew black or pink blocks inside its ring. Plain uniforms only,

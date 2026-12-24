@@ -94,6 +94,19 @@ const ROPE_SOFT := 0.09
 const ROPE_PIECE := 0.3
 const ROPE_STRENGTH := 0.4
 const ROPE_FADE := 3.0
+## A pip's own sun shadow: it falls as if from this high on it (m), this round
+## and soft (m), this dark (none on Low).
+const PIP_CAST_RISE := 0.75
+const PIP_CAST_RADIUS := 0.16
+const PIP_CAST_SOFT := 0.18
+const PIP_CAST_STRENGTH := 0.24
+## A live root at least this tall (a character) casts the sun's shadow too:
+## this share of its body round, up to CHARACTER_RADIUS m, this dark against
+## its contact shadow.
+const CHARACTER_TALL := 0.45
+const CHARACTER_SHARE := 0.6
+const CHARACTER_RADIUS := 0.35
+const CHARACTER_STRENGTH := 0.4
 ## Floor tops a still thing can be baked into (ground()).
 const GROUND_GROUP := &"contact_ground"
 ## On a ground: its bounds in its own space (x, z), the rectangles of them
@@ -259,6 +272,9 @@ static var _touches := 0
 ## redoes only its playing things' changing parts, never a whole gather.
 static var _plays := 0
 static var _material: ShaderMaterial
+## The pips' shared looks that also cast the sun's shadow, and how it falls now.
+static var _sunlit: Array[ShaderMaterial] = []
+static var _pip_sun := Vector3.ZERO
 static var _singles: Dictionary = {}
 static var _quads: Dictionary = {}
 ## A model mesh's bottom outline, by instance id: [Rect2 (x, z), round].
@@ -683,6 +699,26 @@ static func material() -> ShaderMaterial:
 		SessionRelease.on_exit(_release)
 	return _material
 
+## `look` (a single_material) casts a pip's sun shadow too from now on: its
+## quad reaches PIP_CAST_QUAD metres past the contact shadow's.
+static func sunlit(look: ShaderMaterial) -> ShaderMaterial:
+	if not _sunlit.has(look):
+		_sunlit.append(look)
+		_light(look)
+	return look
+
+static func _light(look: ShaderMaterial) -> void:
+	var fall := Vector2(_pip_sun.x, _pip_sun.z) * PIP_CAST_RISE
+	look.set_shader_parameter("sun_cast", Vector4(fall.x, fall.y, PIP_CAST_RADIUS, PIP_CAST_SOFT))
+	look.set_shader_parameter("sun_strength", PIP_CAST_STRENGTH if fall != Vector2.ZERO else 0.0)
+
+## Turns every pip's sun shadow along `offset` (the floor offset per metre of
+## height; zero for none).
+static func _light_pips(offset: Vector3) -> void:
+	if offset == _pip_sun: return
+	_pip_sun = offset
+	for look: ShaderMaterial in _sunlit: _light(look)
+
 ## A single shadow's look in metres (a pip's): half sizes, fade, roundness;
 ## one material per shape, shared.
 static func single_material(half: Vector2, fade: float, round: float) -> ShaderMaterial:
@@ -713,6 +749,7 @@ static func _unit_quad() -> PlaneMesh:
 static func _release() -> void:
 	_material = null
 	_singles.clear()
+	_sunlit.clear()
 	_quads.clear()
 	_bottoms.clear()
 
@@ -1109,6 +1146,7 @@ func _gather(members: int, grounds_count: int) -> void:
 	var sun := _sun_offset()
 	_grounds = grounds
 	_sun = sun
+	_light_pips(sun if GraphicsPolicy.cast_shadows(_quality) else Vector3.ZERO)
 	_mover_roots.clear()
 	for found: Node in get_tree().get_nodes_in_group(GROUP):
 		if not world.is_ancestor_of(found): continue
@@ -1119,6 +1157,8 @@ func _gather(members: int, grounds_count: int) -> void:
 		var its_feet := feet(root, kept if kept != null else {})
 		if root.has_meta(LIVE_META):
 			for foot: Array in its_feet: live.append([root, foot, (foot[1] as Vector2).x * (foot[1] as Vector2).y])
+			var cast := _character_cast(root) if GraphicsPolicy.cast_shadows(_quality) and sun != Vector3.ZERO else []
+			if not cast.is_empty(): live.append([root, cast, (cast[1] as Vector2).x * (cast[1] as Vector2).y])
 			continue
 		var stood: Node3D = null
 		var off: Array = []
@@ -1256,6 +1296,20 @@ func _gather_posts(world: Node, grounds: Array[Node3D], on_ground: Dictionary, s
 			(on_ground[ground][2] as Array).append([local, size])
 			var cast := _cast([centre, half, 0.0, size.y, 1.0], Transform3D.IDENTITY, ground.global_transform.basis.inverse() * sun)
 			if not cast.is_empty(): (on_ground[ground][1] as Array).append(cast)
+
+## A character's sun shadow as a live foot (its eighth entry the height it
+## falls from); [] for anything lower than CHARACTER_TALL.
+static func _character_cast(root: Node3D) -> Array:
+	var casters: Array = root.get_meta(CASTERS_META, [])
+	var tall := 0.0
+	var low := INF
+	for caster: Array in casters:
+		tall = maxf(tall, float(caster[3]) - float(caster[2]))
+		low = minf(low, float(caster[2]))
+	if tall < CHARACTER_TALL: return []
+	var body: Array = casters[0]
+	var radius := minf(maxf((body[1] as Vector2).x, (body[1] as Vector2).y) * CHARACTER_SHARE, CHARACTER_RADIUS)
+	return [body[0], Vector2.ONE * radius, low, 1.0, Vector2.RIGHT, CHARACTER_STRENGTH, false, tall * PIP_CAST_RISE]
 
 ## Queues one of a floor's textures (KINDS) to bake when what it holds
 ## (`made_of`: what each stamp is) changed since it was last baked; a moving
@@ -1571,6 +1625,14 @@ func _place(index: int, seen: Transform3D) -> void:
 	var outer := half + Vector2.ONE * fade
 	var across: Vector2 = ground_foot[3]
 	var turned := Basis(Vector3(across.x, 0, across.y), Vector3.UP, Vector3(-across.y, 0, across.x))
+	# A character's sun shadow: drawn out along the sun, whichever way it faces.
+	if foot.size() > 7:
+		var fall := global_transform.basis.inverse() * _sun * float(foot[7])
+		var along := _unit(Vector2(fall.x, fall.z))
+		half = Vector2(half.x + Vector2(fall.x, fall.z).length() * 0.5, half.x)
+		outer = half + Vector2.ONE * fade
+		turned = Basis(Vector3(along.x, 0, along.y), Vector3.UP, Vector3(-along.y, 0, along.x))
+		centre += Vector3(fall.x, 0, fall.z) * 0.5
 	var placed := Transform3D(turned * Basis.from_scale(Vector3(outer.x, 1.0, outer.y)), Vector3(centre.x, ground + SHADE_TOP, centre.z))
 	var strength := clampf(1.0 - (centre.y - ground) / LIFT_FADE, 0.0, 1.0)
 	shown_one[4] = {"transform": placed, "strength": strength, "half": half}
