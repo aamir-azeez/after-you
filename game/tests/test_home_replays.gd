@@ -426,8 +426,9 @@ func _together_refresh(app: Node) -> void:
 	var bare := _room(THIRD, "2026-09-16T12:00:00.000Z")
 	bare.checkpoint = KnownCheckpoints.flat(bare.checkpoint)
 	# And one still in play there: no replay to list yet, and nothing wrong.
+	var relay := ChapterChain.read(Registry.RELAY)
 	var playing := _room("VVVVVVVVVVVVVVVVVVVVVV", "2026-09-17T12:00:00.000Z")
-	playing.merge({"stage_index": 1, "active_role": "a", "completed_pair_ids": ["p0-0"], "checkpoint": KnownCheckpoints.flat(ChapterChain.read(Registry.FIRST_STEPS).checkpoints[1])}, true)
+	playing.merge({"stage_index": 1, "active_role": "a", "completed_pair_ids": ["p0-0"], "checkpoint": KnownCheckpoints.flat(relay.checkpoints[1]), "level_id": relay.definition.id, "level_version": relay.definition.version, "definition_hash": Canonical.digest(relay.definition)}, true)
 	api.replies["/v2/rooms"].data.rooms = [bare, playing]
 	api.replies["/v2/rooms/%s/collection" % THIRD] = {"ok": true, "status": 200, "data": {"pairs": [{"pair_id": "p0-0", "branch": 0, "stage_index": 0, "a_hash": "a".repeat(64), "b_hash": "b".repeat(64), "checkpoint_hash": "c".repeat(64)}]}}
 	_open_together(app)
