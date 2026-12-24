@@ -204,6 +204,18 @@ func refill_energy() -> Dictionary:
 	var price := 0
 	if not context.is_empty(): price = int(energy.meter(str(context.server), str(context.owner)).get("refill_fruits", 0))
 	if not context.is_empty() and price <= 0: return {"ok": false, "code": "invalid_pollen_spend", "receipt": {}}
+	var sent_at := 0 if context.is_empty() else int(energy.server_now(str(context.server), str(context.owner)))
+	var answer := await _spend(ENERGY, ENERGY, price, true)
+	# A kept key may be answered with the receipt of an earlier tap whose replies were all lost: one made
+	# before this send. It bought nothing now, so this tap goes on to buy while the meter is still not full.
+	if not answer.ok or not answer.get("reused", false) or scope() != context: return answer
+	var made: Dictionary = DuelEnergy.checked(answer.receipt.get("energy"))
+	if made.is_empty() or int(made.now) >= sent_at: return answer
+	answer.old = true
+	var meter: Dictionary = energy.meter(str(context.server), str(context.owner))
+	if meter.is_empty() or int(meter.energy) >= int(meter.max): return answer
+	# Without the read after it, the meter is not known well enough to spend again.
+	if not answer.read.ok: return {"ok": false, "code": answer.read.code, "receipt": {}}
 	return await _spend(ENERGY, ENERGY, price, true)
 
 ## Opens level `level_id` for `price` Fruits, the price its card showed (the
@@ -269,7 +281,9 @@ func _spend(kind: String, id: String, cost: int, fruit_only: bool, extra: Dictio
 	_busy = false
 	# A reply that came but is no receipt may still have charged: the wallet is read.
 	if not answer.ok and (answer.code in STALE or response.get("ok", false)): await refresh()
-	elif answer.ok and kept.reused: await refresh()
+	elif answer.ok and kept.reused:
+		answer.reused = true
+		answer.read = await refresh()
 	else: _sync_later()
 	return answer
 
