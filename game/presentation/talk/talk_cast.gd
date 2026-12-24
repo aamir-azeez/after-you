@@ -1,15 +1,17 @@
 extends RefCounted
 ## Who can speak in a talk: the name on their tag, the tag's paint and their name's colour in a big moment. The voices are
 ## services/talk_voice.gd's and the stickers assets/talk/<id>/<look>_<n>.webp, by the same id; one without either still talks.
+## A character's name is services/cast_names.gd's, by the same id.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Look = preload("res://presentation/spirit_look.gd")
+const CastNames = preload("res://services/cast_names.gd")
 const Personality = preload("res://services/personality.gd")
 const WHO := {
-	"elder": {"name": PlayerCopy.TALK_ELDER, "tag": Color("4d7a3a"), "light": Color("a9d47c")},
-	"otter": {"name": PlayerCopy.TALK_OTTER, "tag": Color("a2603a"), "light": Color("eda071")},
-	"keeper": {"name": PlayerCopy.TALK_KEEPER, "tag": Color("a8473c"), "light": Color("f0958a")},
-	"crab": {"name": PlayerCopy.TALK_CRAB, "tag": Color("b8552f"), "light": Color("f7a27c")},
+	"elder": {"tag": Color("4d7a3a"), "light": Color("a9d47c")},
+	"otter": {"tag": Color("a2603a"), "light": Color("eda071")},
+	"keeper": {"tag": Color("a8473c"), "light": Color("f0958a")},
+	"crab": {"tag": Color("b8552f"), "light": Color("f7a27c")},
 	"p0": {"name": PlayerCopy.TALK_ORANGE, "tag": Color("c67a3c"), "light": Color("ffc58f")},
 	"p1": {"name": PlayerCopy.TALK_BLUE, "tag": Color("2f8577"), "light": Color("8fdcc9")},
 	"both": {"name": PlayerCopy.TALK_BOTH, "tag": Color("8a7b3c"), "light": Color("ffe39a")}}
@@ -30,7 +32,8 @@ const PLAIN := {"face": Look.NORMAL, "yaw": -12.0, "lean": 0.0, "tall": 1.0}
 
 ## `id`: a character, a pip by its slot, or "both".
 static func who(id: String) -> Dictionary:
-	return WHO.get(id, NOBODY)
+	var row: Dictionary = WHO.get(id, NOBODY)
+	return row if row.has("name") else row.merged({"name": CastNames.tag(id)})
 
 static func voices(id: String) -> Array:
 	return PIP_VOICES.get(id, [id])

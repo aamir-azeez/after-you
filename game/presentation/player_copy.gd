@@ -3,6 +3,7 @@ extends RefCounted
 ## Never replace strings inside canonical catalogs or recording/checkpoint data.
 const PlatformSupport = preload("res://services/platform_support.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
+const CastNames = preload("res://services/cast_names.gd")
 
 ## "Friend request sent to Maya." for a room partner's name, or the line with
 ## no name when this phone has none to give (the "a friend" fallback).
@@ -12,6 +13,7 @@ static func add_friend_sent(name: String) -> String:
 # The player characters' name in running text, lowercase. Every line that
 # names them is built from these two, so a rename is one edit here.
 const CREATURE := "pip"
+# The other characters are called what content/cast_names.json says: a line writes {elder}, never a name (services/cast_names.gd).
 
 # Pip cosmetics (content/cosmetics/): each item's name.
 const COSMETIC_DAISY := "Daisy"
@@ -3897,7 +3899,7 @@ static func for_platform(android_text: String, ios_text: String) -> String:
 
 static func text(key: String) -> String:
 	assert(TEXT.has(key), "Unknown presentation copy key: " + key)
-	return str(TEXT.get(key, key))
+	return CastNames.fill(str(TEXT.get(key, key)))
 
 ## The editable line for a canonical value. solo: the player's partner is
 ## their own memory, so a line with a SOLO wording reads that instead. A value
@@ -3930,7 +3932,7 @@ static func _solo_lines() -> Dictionary:
 	if _solo_by_line.is_empty():
 		for key: String in TEXT:
 			# Two keys sharing one line would share its solo wording too.
-			if TEXT.has(key + SOLO): _solo_by_line[TEXT[key]] = TEXT[key + SOLO]
+			if TEXT.has(key + SOLO): _solo_by_line[text(key)] = text(key + SOLO)
 	return _solo_by_line
 
 # Ordered formatting tokens are part of the call-site contract.
@@ -4188,13 +4190,9 @@ const TYPED_READY_GOT_IT := "Got it"
 const SETTINGS_QUICK_CHAT := "Show quick chat"
 const SETTINGS_QUICK_CHAT_NOTE := "Lines from other players show over their pip. Turn off to hide them and stop sending."
 
-# Talks (presentation/level_talk.gd): the buttons and who is speaking. The words themselves are the level's data.
+# Talks (presentation/level_talk.gd): the buttons, and the name tags of the pips. The words themselves are the level's data.
 const TALK_SKIP := "Skip"
 const TALK_GO_ON := "Tap to continue"
-const TALK_ELDER := "Elder Cane"
-const TALK_OTTER := "Otter"
-const TALK_KEEPER := "Stamp keeper"
-const TALK_CRAB := "Crab"
 const TALK_ORANGE := "Orange pip"
 const TALK_BLUE := "Blue pip"
 const TALK_BOTH := "Both pips"

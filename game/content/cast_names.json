@@ -1,0 +1,6 @@
+{
+ "elder": {"name": "Elder Cane", "short": "Elder"},
+ "keeper": {"name": "the stamp keeper", "short": "the keeper"},
+ "otter": {"name": "the otter"},
+ "crab": {"name": "the crab"}
+}
