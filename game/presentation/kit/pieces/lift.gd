@@ -41,6 +41,7 @@ const STYLES := ["plain", "rope_tower", "wheel", "rock"]
 ## links out, asked through shows_link).
 const SHOWS_LINK := ["rope_tower", "rock"]
 const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const LiftWorks = preload("res://presentation/kit/pieces/lift_works.gd")
 const Sets = preload("res://content/space/sets.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
@@ -117,6 +118,8 @@ var _tip := 0.0
 var _tip_to := 0.0
 var _sways := false
 var _clock := 0.0
+## What a space set's lift is worked by (kit/pieces/lift_works.gd), null without any.
+var _works: RefCounted
 
 ## A lift in `style` over `rect` (metres, x and z in parent space), riding
 ## from `bottom` to `top`. `options`: "drive" (Vector3, the power spot a
@@ -130,7 +133,7 @@ static func build(lift_style: String, rect: Rect2, bottom: float, top: float, pa
 
 ## Whether a lift in `lift_style` draws its own rope to the spots that power it.
 static func shows_link(lift_style: String) -> bool:
-	return lift_style in SHOWS_LINK
+	return lift_style in SHOWS_LINK or Sets.row(lift_style).get("works", {}).has("line")
 
 ## Shows the deck at `height` (m, parent space).
 func set_height(height: float) -> void:
@@ -139,6 +142,7 @@ func set_height(height: float) -> void:
 		_over = 0.0
 	_height = height
 	_place(height + _over)
+	if _works != null: _works.show(height)
 
 ## The ride has ended going `direction` (up positive): the deck bobs past its
 ## stop and settles. 0 ends any bob at once.
@@ -163,9 +167,14 @@ func set_sway(on: bool) -> void:
 	if not _sways: _place(_height + _over)
 
 func moving() -> bool:
-	return _arriving() or _sways or not is_equal_approx(_tip, _tip_to)
+	return _arriving() or _sways or not is_equal_approx(_tip, _tip_to) or (_works != null and _works.moving())
+
+## A frame of what works it, whether the deck rides or stands.
+func work(delta: float) -> void:
+	if _works != null: _works.advance(delta)
 
 func advance(delta: float) -> void:
+	work(delta)
 	_over = _arrival_step(delta)
 	if style == "wheel":
 		_clock += maxf(delta, 0.0)
@@ -219,6 +228,9 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 		var deck: Array = Sets.row(lift_style).lift
 		SpaceSet.build(root, {"kind": lift_style, "whole": true}, 1.0, true)
 		root.scale = Vector3((rect.size.x - CAR_INSET * 2.0) / float(deck[0]), 1.0, (rect.size.y - CAR_INSET * 2.0) / float(deck[1]))
+		if Sets.row(lift_style).has("works"):
+			_works = LiftWorks.new(Sets.row(lift_style).works, Sets.of(lift_style).MODEL, SpaceSet.COLORS.merged(Sets.of(lift_style).COLORS, true), center, top, options.get("lines", []), parent)
+			_parts.append_array(_works.moving_parts())
 	else: _plain(rect, parent)
 
 ## The wheel ride (`options` "toward": the z side, -1 or 1, the higher floor

@@ -57,6 +57,8 @@ const STYLES := {
 		"patches": [Color("eddfe9"), Color("d5bdd8")], "craters": 4, "crater_rim": Color("f3e8ef"), "crater_dish": Color("c4a8cc")},
 	# A plank pier on round logs, no rock below.
 	"moon_dock": {"top": Color("cfa274"), "trim": Color("8a6148"), "skirt": Color("7d5743"), "band": Color("6a4a3c"), "rock": Color("8d7f9c"), "lines": "x", "line": Color("936c4e"), "spacing": 0.3, "alt": Color("bd9066"), "joints": 1.4, "rockless": true, "logs": Color("8a6148")},
+	# A folded bath towel, woven stripes across it, for a floor that is a pile of them: the pile is a prop.
+	"towel": {"top": Color("f8efe2"), "trim": Color("f3a39a"), "skirt": Color("ee8f86"), "band": Color("e07f78"), "rock": Color("e07f78"), "lines": "x", "line": Color("efdccb"), "spacing": 0.58, "alt": Color("f6c4bb"), "rockless": true},
 	# Thick greenhouse glass in a brass frame: the sky shows through it.
 	"star_glass": {"top": Color(0.74, 0.92, 0.95, 0.34), "trim": Color("e0b45e"), "skirt": Color("c9964a"), "band": Color("a8783c"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("e9c67c"), "spacing": 1.2, "rockless": true, "glass": true},
 }
@@ -67,7 +69,7 @@ static func has_style(name: String) -> bool:
 ## What each style's ground sounds like underfoot (SoundCues.STEP_SURFACES): wood, stone, grass or sand.
 const STEP_OF := {"grass": "grass", "reed_bank": "grass", "deck": "wood", "timber": "wood", "boardwalk": "wood", "sand": "sand",
 	"tile": "stone", "sandstone": "stone", "harbour": "stone", "terracotta": "stone", "honey_cobble": "stone", "mossy_flags": "stone", "river_stone": "stone",
-	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "star_glass": "stone"}
+	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "towel": "sand", "star_glass": "stone"}
 
 ## The step surface of the ground `at` (world space) stands on, "" on none (a crossing, water): the
 ## registered ground whose top is at its height and whose drawn pieces hold the point.
