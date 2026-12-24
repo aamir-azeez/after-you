@@ -7,11 +7,11 @@ const Typed = preload("res://services/typed_values.gd")
 ## - It draws above every screen (Friends is layer 50, the room hub 60) and below
 ##   the version badge (100). Only its action button takes input, so the page
 ##   or chapter under it keeps every tap and drag.
-## - post() shows a line at once when nothing is up. While one is up (or fading
-##   out) a new line waits in a short queue and shows PAUSE_SEC after the one
-##   before has gone, in the order it came. The same line twice waits once, and
-##   at most QUEUE_MAX wait (the oldest extra is dropped). A line that is the one
-##   showing only starts its time over. A waiting line keeps its View.
+## - post() shows a line when the spot gives it its turn (presentation/toast_spot.gd, one
+##   card at a time for every pop-up). No posted line is dropped; the same line twice waits once.
+##   A line that is the one showing only starts its time over. A waiting line keeps its View.
+## - say() is the answer to a tap (why it was refused): it shows at once, ahead of the queue,
+##   and takes the place of every older answer, showing or waiting.
 ## - A line with an icon gets it in a disc at its left and a bar that drains
 ##   while it shows: friend news its picture, and a currency line (a Fruit goal)
 ##   its currency's own mark (kit/currency_mark.gd), the same mark the chips
@@ -20,13 +20,11 @@ const Typed = preload("res://services/typed_values.gd")
 ##   such as during play, is kept and runs on the first frame it can, so a View
 ##   never pulls the player out of a room, a replay or a chapter (when_free).
 ##   One is kept at a time; a newer one replaces it and drop_actions forgets it.
-## - It sits inside the safe area. While `in_header` says so (Friends is up) it
-##   sits in the page's header row, so the page under it never moves.
+## - It sits on the one toast spot (presentation/toast_spot.gd).
 ## - With Reduce motion it shows and goes at once and the bar stays hidden;
 ##   otherwise it fades in and out over FADE_SEC.
-## Main owns the one instance (Main.toast) and sets `theme`, `reduced_motion`
-## and `in_header`.
-const SafeArea = preload("res://presentation/safe_area.gd")
+## Main owns the one instance (Main.toast) and sets `theme` and `reduced_motion`.
+const ToastSpot = preload("res://presentation/toast_spot.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const FRIENDS_ICON = preload("res://assets/ui/social/users.svg")
@@ -40,24 +38,13 @@ const BAR := Color("86c2ac")
 const ICON_DISC := Color("d2e4da")
 ## The pair of icon buttons a line with a decline wears (match found, your turn) is the kit's check and cross.
 const SHOW_SEC := 6.0
-## The gap between one line going and the next one showing.
-const PAUSE_SEC := 0.45
-## Lines that may wait behind the one showing.
-const QUEUE_MAX := 3
 const FADE_SEC := 0.18
 const FONT_SIZE := 18
 ## A line that asks (match found, your turn) is bigger: its words and its check and cross, still inside WIDTH.
 const ASK_FONT_SIZE := 26
 const ASK_BUTTON := 84.0
-## Width and distance from the top of the safe area, in the default spot and in a header row.
 const WIDTH := 700.0
-const TOP := 112.0
-const HEADER_WIDTH := 520.0
-const HEADER_TOP := 22.0
 const HEIGHT := 60.0
-const SIDE_GAP := 16.0
-## The card's gap below a rect it moved down to clear.
-const CLEAR_GAP := 8.0
 const ICON_SIZE := 36.0
 ## A currency's mark in the disc.
 const MARK_SIZE := 24.0
@@ -76,12 +63,6 @@ var theme: Theme:
 		if is_instance_valid(_root): _root.theme = value
 ## Returns true while the player asked for less motion.
 var reduced_motion: Callable
-## Returns true while the screen up has a header row the pop-up sits in.
-var in_header: Callable
-## Returns the viewport rect the card must not cover (Home's avatar badge), or an empty Rect2 for none. A card that
-## would cover it sits just below it instead; it is asked each frame, so the card follows a layout that moves.
-var keep_clear: Callable
-var _last_clear := Rect2()
 ## The card; exposed for layout checks.
 var card: Panel
 var label: Label
@@ -96,15 +77,17 @@ var _bar: ColorRect
 var _mark: Control
 ## {text, icon, action_text, action, ready, left, total}; empty while nothing shows.
 var _current: Dictionary = {}
-## Entries waiting their turn, oldest first.
-var _queue: Array[Dictionary] = []
-## Seconds left of the pause before the next waiting line shows.
-var _gap := 0.0
 ## {action, ready}: a View tapped while it could not run, kept until it can.
 var _wanted: Dictionary = {}
-var _header := false
 ## Fade direction: 1 while appearing, -1 while going, 0 at rest.
 var _fade := 0
+
+## A freed pop-up takes its lines (and their pictures) out of the queue with it.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE: return
+	# The card may be gone already: then placing drops what it held.
+	if is_instance_valid(card): ToastSpot.forget(card)
+	else: ToastSpot.arrange()
 
 ## The pop-up's cream card, for another pop-up to wear (presentation/download_toast.gd).
 static func card_style() -> StyleBoxFlat:
@@ -194,31 +177,49 @@ func _init() -> void:
 	card.add_child(_bar)
 
 func _ready() -> void:
-	SafeArea.watch(self, _place)
-	_place()
+	ToastSpot.arrange()
 
-## Shows `line` now. `icon` is a picture (friend news) or a currency's name
+## Shows `line` in its turn. `icon` is a picture (friend news) or a currency's name
 ## (CurrencyMark.FRUITS, CurrencyMark.POLLEN) for its mark. `action_text` with
 ## `action` adds a button that closes the pop-up and runs `action` through
 ## when_free with `ready`.
 func post(line: String, icon: Variant = null, action_text: String = "", action: Callable = Callable(), ready: Callable = Callable(), decline: Callable = Callable(), decline_text: String = "") -> void:
-	if line.is_empty(): return
-	var entry := {"text": line, "icon": icon, "action_text": action_text if action.is_valid() else "", "action": action, "ready": ready, "decline": decline if action.is_valid() else Callable(), "decline_text": decline_text, "left": SHOW_SEC, "total": SHOW_SEC}
-	if not showing() and _queue.is_empty():
-		_show(entry)
+	_post(ToastSpot.NORMAL, {"text": line, "icon": icon, "action_text": action_text if action.is_valid() else "", "action": action, "ready": ready, "decline": decline if action.is_valid() else Callable(), "decline_text": decline_text, "left": SHOW_SEC, "total": SHOW_SEC})
+
+## Why a tap was refused: shown at once, as it is only useful right then.
+func say(line: String) -> void:
+	_post(ToastSpot.URGENT, {"text": line, "icon": null, "action_text": "", "action": Callable(), "ready": Callable(), "decline": Callable(), "decline_text": "", "left": SHOW_SEC, "total": SHOW_SEC})
+
+func _post(rank: int, entry: Dictionary) -> void:
+	if entry.text.is_empty(): return
+	if _showing() and _current.text == entry.text:
+		_current.merge(entry, true)
+		_show(_current)
 		return
-	if _showing() and _current.text == line:
-		_show(entry)
-		return
-	for waiting_entry: Dictionary in _queue:
-		if waiting_entry.text == line: return
-	_queue.append(entry)
-	if _queue.size() > QUEUE_MAX: _queue.remove_at(0)
+	for ticket: Dictionary in ToastSpot.waiting(card):
+		if ticket.entry.text != entry.text: continue
+		if rank != ToastSpot.URGENT: return
+		ToastSpot.unqueue(ticket)
+	ToastSpot.ask({"card": card, "rank": rank, "answer": rank == ToastSpot.URGENT, "entry": entry, "show": _show.bind(entry), "hide": _step_aside, "fit": _fit})
+
+## The lines waiting for the spot, the next one first.
+func waiting_lines() -> Array[Dictionary]:
+	var lines: Array[Dictionary] = []
+	for ticket: Dictionary in ToastSpot.waiting(card): lines.append(ticket.entry)
+	return lines
 
 ## Closes the pop-up at once and forgets every waiting line.
 func dismiss() -> void:
-	_queue.clear()
+	ToastSpot.forget(card)
 	_close()
+
+## Another card takes the spot; this line keeps the time it has left and comes back.
+func _step_aside(_urgent: bool) -> bool:
+	var again := _showing()
+	_current = {}
+	_fade = 0
+	visible = false
+	return again
 
 ## Hands over the plain line showing now and stops showing it; the next waiting
 ## line shows after the pause. "" when the line showing has an action or none shows.
@@ -228,13 +229,13 @@ func take_plain() -> String:
 	_close()
 	return line
 
-## Hides the line showing and starts the pause before the next waiting one.
+## Hides the line showing and gives up the spot.
 func _close() -> void:
 	_current = {}
 	_fade = 0
 	_root.modulate.a = 1.0
 	visible = false
-	_gap = PAUSE_SEC
+	ToastSpot.done(card)
 
 ## Runs `action` now when `ready` says it may (or says nothing), else keeps it
 ## and runs it on the first frame it may, in place of any kept before.
@@ -254,7 +255,8 @@ func waiting() -> bool:
 ## the player who got them is no longer the one signed in. Plain lines stay.
 func drop_actions() -> void:
 	_wanted = {}
-	_queue = _queue.filter(func(entry: Dictionary) -> bool: return entry.action_text.is_empty())
+	for ticket: Dictionary in ToastSpot.waiting(card):
+		if not ticket.entry.action_text.is_empty(): ToastSpot.unqueue(ticket)
 	if showing() and not _current.action_text.is_empty(): _close()
 
 ## True while a line shows (or fades out).
@@ -297,7 +299,7 @@ func _show(entry: Dictionary) -> void:
 	if icons:
 		_yes.accessibility_name = CheckCross.spoken(entry.action_text, entry.text)
 		_no.accessibility_name = CheckCross.spoken(entry.decline_text, entry.text)
-	_place()
+	ToastSpot.arrange()
 
 func _act() -> void:
 	if not _showing(): return
@@ -331,12 +333,10 @@ func _run_wanted() -> void:
 func _reduced() -> bool:
 	return reduced_motion.is_valid() and Typed.equal(reduced_motion.call(), true)
 
-## Sizes the card for its line and sets it in the safe area.
-func _place() -> void:
-	if not is_inside_tree() or _current.is_empty(): return
-	var safe := SafeArea.rect(get_viewport())
-	_header = in_header.is_valid() and Typed.equal(in_header.call(), true)
-	var width := minf(HEADER_WIDTH, safe.size.x * 0.42) if _header else minf(WIDTH, safe.size.x - SIDE_GAP * 2.0)
+## Sizes the card for its line.
+func _fit() -> void:
+	if _current.is_empty(): return
+	var width := ToastSpot.width(get_viewport(), WIDTH)
 	var news := _icon_disc.visible
 	var left := 12.0 if news else 20.0
 	var icons := _yes.visible
@@ -352,11 +352,6 @@ func _place() -> void:
 	var text_height := ceilf(font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, text_width, font_size).y)
 	var height := maxf(maxf(HEIGHT, text_height + 24.0), ASK_BUTTON + 16.0 if icons else 0.0)
 	card.size = Vector2(width, height)
-	var x := safe.position.x + roundf((safe.size.x - width) * 0.5)
-	var y := safe.position.y + (HEADER_TOP if _header else TOP)
-	_last_clear = _keep_clear_rect()
-	if _last_clear.has_area() and Rect2(x, y, width, height).intersects(_last_clear): y = _last_clear.end.y + CLEAR_GAP
-	card.position = Vector2(x, y)
 	# Placed by hand, not by a container. A wrapping label keeps the height it
 	# measured at its last width as its minimum, so it gets the new width and
 	# measures again before its height is set.
@@ -374,11 +369,6 @@ func _place() -> void:
 		_no.position = _action.position + Vector2(ASK_BUTTON + CheckCross.GAP, 0.0)
 	_draw_bar()
 
-## The rect the card keeps clear of now (empty for none).
-func _keep_clear_rect() -> Rect2:
-	var rect: Variant = keep_clear.call() if keep_clear.is_valid() else null
-	return rect if rect is Rect2 else Rect2()
-
 func _draw_bar() -> void:
 	var drains: bool = not _current.is_empty() and _current.icon != null and not _reduced()
 	_bar.visible = drains
@@ -389,12 +379,7 @@ func _draw_bar() -> void:
 
 func _process(delta: float) -> void:
 	_run_wanted()
-	if _current.is_empty():
-		if not _queue.is_empty():
-			_gap -= delta
-			if _gap <= 0.0: _show(_queue.pop_front())
-		return
-	if not visible: return
+	if _current.is_empty() or not visible: return
 	if _fade != 0:
 		if _reduced():
 			_root.modulate.a = 1.0 if _fade > 0 else 0.0
@@ -406,7 +391,6 @@ func _process(delta: float) -> void:
 			return
 	if _fade < 0: return
 	_current.left -= delta
-	if _header != (in_header.is_valid() and Typed.equal(in_header.call(), true)) or _keep_clear_rect() != _last_clear: _place()
 	_draw_bar()
 	if _current.left > 0.0: return
 	if _reduced():
