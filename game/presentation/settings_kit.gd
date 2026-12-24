@@ -9,7 +9,7 @@ extends RefCounted
 ## "category_<id>"), so code and tests find a row with find_child(id) whatever
 ## its wording. Row and tile text is drawn by labels inside the control, which
 ## ignore the mouse, so the whole row or tile is one touch target.
-const TapReach = preload("res://presentation/kit/tap_reach.gd")
+const TapButton = preload("res://presentation/kit/tap_button.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -905,9 +905,7 @@ class Switch extends Control:
 
 ## A Look card: a button as tall as the content laid out inside it (a button
 ## does not size itself from children, so the height follows the content).
-class LookCard extends Button:
-	func _has_point(point: Vector2) -> bool:
-		return TapReach.covers(self, point)
+class LookCard extends TapButton:
 
 	var inner: Control
 

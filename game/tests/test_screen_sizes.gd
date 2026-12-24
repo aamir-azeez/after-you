@@ -11,6 +11,10 @@ const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Measure = preload("res://tests/screen_measure.gd")
+const Connectivity = preload("res://services/connectivity.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
+const ControlTheme = preload("res://presentation/control_theme.gd")
+const DownloadMusicButton = preload("res://presentation/kit/download_music_button.gd")
 const TapReach = preload("res://presentation/kit/tap_reach.gd")
 ## Text that is meant to end in an ellipsis where it is long: codes and
 ## players' names.
@@ -135,6 +139,10 @@ func _run() -> void:
 	app.queue_free()
 	await _settle()
 	await _taps()
+	await _releases()
+	await _neighbours()
+	_screen_reads()
+	_button_scripts()
 	TapReach.simulate(0.0)
 	SafeArea.simulate(Rect2())
 	await create_timer(0.15).timeout
@@ -175,6 +183,103 @@ func _taps() -> void:
 			push_error("A press at %.0f went to '%s', not '%s'" % [press[0], got, press[1]])
 	layer.queue_free()
 	await _settle()
+
+## A finger in the wider area counts on release too, and on a button that brings
+## its own script.
+func _releases() -> void:
+	await _size(SIZES[0])
+	TapReach.simulate(0.8)
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	root.add_child(layer)
+	var offline: RefCounted = Connectivity.new()
+	Connectivity.use_shared(offline)
+	offline.force(false)
+	var said: Array[String] = []
+	var greyed := Button.new()
+	var choice := OptionButton.new()
+	var download: Button = DownloadMusicButton.new(30.0)
+	var y := 100.0
+	for button: Button in [greyed, choice, download]:
+		button.position = Vector2(400, y)
+		layer.add_child(button)
+		button.size = Vector2(160, 30)
+		y += 120.0
+	OfflineHold.hold(greyed, func(text: String) -> void: said.append(text))
+	choice.add_item("One")
+	ControlTheme.choice_button(choice)
+	await _settle()
+	# 10 units under each 30 unit button: outside the drawing, inside 55 units.
+	for button: Button in [greyed, choice]:
+		for down: bool in [true, false]:
+			_mouse(button.position + Vector2(80, 40), down)
+		await process_frame
+	_expect(said.size() == 1, "A greyed button says why when tapped in its margin")
+	_expect(ControlTheme.choice_list(choice) != null, "A dropdown tapped in its margin opens")
+	_expect(TapReach.takes(download, Vector2(80, 40)), "A button with its own script takes taps in the margin")
+	Connectivity.use_shared(null)
+	layer.queue_free()
+	await _settle()
+
+## Two buttons further apart than one reach, nearer than two, share the gap.
+func _neighbours() -> void:
+	TapReach.simulate(0.8)
+	var layer := CanvasLayer.new()
+	root.add_child(layer)
+	var pair: Array[Button] = []
+	for y: float in [200.0, 248.0]:
+		var button := Button.new()
+		button.position = Vector2(400, y)
+		layer.add_child(button)
+		button.size = Vector2(160, 30)
+		pair.append(button)
+	await _settle()
+	# 18 units between them; each would grow 12.5.
+	var upper := TapReach.rect(pair[0])
+	var lower := TapReach.rect(pair[1])
+	_expect(pair[0].position.y + upper.end.y <= pair[1].position.y + lower.position.y + 0.01, "Two neighbours' areas do not overlap")
+	layer.queue_free()
+	await _settle()
+
+## Picking runs on every tap and drag motion: the screen is read once a size.
+func _screen_reads() -> void:
+	TapReach.simulate(0.0)
+	var reads: Array[int] = [0]
+	TapReach.simulate_screen(func() -> float:
+		reads[0] += 1
+		return 0.8)
+	var button := Button.new()
+	root.add_child(button)
+	button.size = Vector2(30, 30)
+	for x in range(20): TapReach.covers(button, Vector2(x + 25, 10))
+	_expect(reads[0] == 1, "Taps and drags read the screen once, not %d times" % reads[0])
+	root.size += Vector2i(2, 0)
+	TapReach.covers(button, Vector2(35, 10))
+	_expect(reads[0] == 2, "A resize reads the screen again")
+	button.free()
+	TapReach.simulate_screen(Callable())
+
+## The autoload leaves a button's own script alone, so that script must build on
+## the shared one.
+func _button_scripts(folder := "res://presentation") -> void:
+	for sub: String in DirAccess.get_directories_at(folder): _button_scripts(folder.path_join(sub))
+	for file: String in DirAccess.get_files_at(folder):
+		if not file.ends_with(".gd") or file == "tap_button.gd": continue
+		var found := RegEx.create_from_string("(?m)^(class \\w+ )?extends (Button|CheckButton|CheckBox|OptionButton|MenuButton)\\b").search(FileAccess.get_file_as_string(folder.path_join(file)))
+		_expect(found == null, "%s: a button script extends kit/tap_button.gd" % file)
+
+func _expect(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(what)
+
+func _mouse(at: Vector2, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	event.position = at
+	root.push_input(event, true)
 
 func _size(size: Array) -> void:
 	root.size = size[1]

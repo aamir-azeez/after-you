@@ -1,4 +1,4 @@
-extends Button
+extends "res://presentation/kit/tap_button.gd"
 ## The button in the leaderboard screen's chapter title row that opens the same chapter's board in
 ## Google Play Games (Android) or Game Center (iPhone), board 1 of the platform boards concept
 ## (claude-20261011 platform-boards). Everything it shows comes from PlatformGames
@@ -16,7 +16,6 @@ extends Button
 ## (.github/actions/setup-godot-ios) writes it into ios_only/, which every other export preset
 ## leaves out. Without the file (Android, desktop, a build without the secret) the button shows
 ## the name only.
-const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
@@ -87,5 +86,3 @@ func _open() -> void:
 	var still := func() -> bool: return is_inside_tree() and is_visible_in_tree()
 	await _service.show_board(board, still)
 
-func _has_point(point: Vector2) -> bool:
-	return TapReach.covers(self, point)

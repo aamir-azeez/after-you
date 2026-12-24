@@ -1,10 +1,9 @@
-extends Button
+extends "res://presentation/kit/tap_button.gd"
 ## The HUD's one ability button (presentation/chapter_controls.gd): a round
 ## button in the stick's look with the worn ability's mark, and its rest as a
 ## dark sweep that shrinks back to ready (show_ability). Drawn, so it needs no
 ## art per ability; a lifesaver only shows whether it is ready (it is never
 ## tapped: it saves the pip by itself).
-const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const Catalog = preload("res://services/ability_catalog.gd")
 const SIDE := 72.0
 const KNOB := Color("dce8cb")
@@ -130,5 +129,3 @@ func _head(tip: Vector2, along: Vector2, length: float, ink: Color) -> void:
 	var side := along.orthogonal() * length * 0.6
 	draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), ink)
 
-func _has_point(point: Vector2) -> bool:
-	return TapReach.covers(self, point)
