@@ -482,6 +482,7 @@ const PIECE_BUILDERS := {
 	"res://presentation/wishing_well_scenery.gd": "lays the way out of the well as the shared rope deck and taut bridge pieces along its sloped climb (island_world lays level crossings only), registered with the world crossings",
 	"res://presentation/cooperative_world.gd": "builds every pad, lever, selector and pulley post in the style its piece resolves to",
 	"res://presentation/island_world.gd": "builds every island world's pads from its family's layout in the style each resolves to (_build_pad), every goal in the style it resolves to (_build_goal), and its crossings as the bridge kit draws them (_build_crossings)",
+	"res://presentation/keepsakes/rolling_rail.gd": "builds nothing: paints its coaster car the pulley's red",
 	"res://presentation/keepsakes/home_bridges.gd": "lays Home's bridges as the shared rope deck and taut bridge pieces (one rule for the level's gap and every keepsake isle)",
 	"res://presentation/kit/new_pieces.gd": "builds the new pieces' decks, moving platforms, rope ladders and swings (rules 20) in the styles they resolve to, for cooperative_world",
 	"res://presentation/kit/prop_rules.gd": "builds nothing: reads how wide each pad and goal style is drawn (drawn_radius), so the level checker keeps pieces apart as drawn",

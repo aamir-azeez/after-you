@@ -827,6 +827,10 @@ static func _light(look: ShaderMaterial) -> void:
 	look.set_shader_parameter("sun_cast", Vector4(fall.x, fall.y, PIP_CAST_RADIUS, PIP_CAST_SOFT))
 	look.set_shader_parameter("sun_strength", PIP_CAST_STRENGTH if fall != Vector2.ZERO else 0.0)
 
+## How far along the floor a height's sun shadow slides, per metre.
+static func pip_slide() -> Vector3:
+	return _pip_sun
+
 ## Turns every pip's sun shadow along `offset` (the floor offset per metre of
 ## height; zero for none).
 static func _light_pips(offset: Vector3) -> void:

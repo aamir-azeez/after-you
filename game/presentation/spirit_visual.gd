@@ -231,6 +231,10 @@ var _ride_sit := 0.0
 ## A tipped or seated ride (set_ride_turn, set_ride_facing): how it stood before
 ## ([basis, shadow shown, ring shown]), and whether its facing is held.
 var _ride_stood: Array = []
+## The floor a ride says is under the carried pip (set_ride_ground()), and
+## whether its shadow showed before; NAN while no ride says.
+var _ride_ground := NAN
+var _ride_shadow := true
 var _ride_held := false
 var _ride_lean := Vector3.ZERO
 ## The face a ride put on (cleared when the ride lets go).
@@ -743,7 +747,7 @@ func _apply_pose(amount: float) -> void:
 		lean=Vector2.ZERO
 	# The whole pip leaves the ground on a hop (the feet are in the facing pivot too); the shadow stays.
 	facing.position.y=footing+hop_lift*(HOP_REDUCED if _reduced_motion else 1.0)
-	ground_shadow.position.y=SHADOW_TOP+footing
+	if is_nan(_ride_ground): ground_shadow.position.y=SHADOW_TOP+footing
 	ground_ring.position.y=RING_TOP+footing
 	upper_body.position=Vector3(sway*0.055,hop*0.072+launch*0.27+reunion*0.11+absf(sin(dance_phase))*dance*0.10,0)
 	# Positive X pitch leans +Z; negative Z roll leans +X in the facing pivot.
@@ -1017,6 +1021,20 @@ func set_ride_turn(turn: Basis) -> void:
 	ground_shadow.visible=false
 	ground_ring.visible=false
 
+## A ride carries the pip over a floor `height` high (its parent's space): the
+## shadow stays on that floor, slid along the sun as far as the pip is above
+## it, however the pip is tipped. INF for none (it sits in something that
+## casts its own). end_ride() puts it back under its feet.
+func set_ride_ground(height: float) -> void:
+	if is_nan(_ride_ground): _ride_shadow=ground_shadow.visible if _ride_stood.is_empty() else bool(_ride_stood[1])
+	_ride_ground=height
+	ground_shadow.visible=_ride_shadow and is_finite(height)
+	if not is_finite(height): return
+	var above := position.y-height
+	var at := ContactShadows.pip_slide()*maxf(above,0.0)+Vector3(0,SHADOW_TOP-above,0)
+	var back := basis.inverse()
+	ground_shadow.transform=Transform3D(back,back*at)
+
 ## A seated rider looks `toward` (its parent's space, before any tip) and holds
 ## that way: being carried does not turn it.
 func set_ride_facing(toward: Vector3) -> void:
@@ -1056,6 +1074,10 @@ func end_ride(linger: float = 0.0) -> void:
 		ground_shadow.visible=_ride_stood[1]
 		ground_ring.visible=_ride_stood[2]
 		_ride_stood=[]
+	if not is_nan(_ride_ground):
+		_ride_ground=NAN
+		ground_shadow.transform=Transform3D(Basis(),Vector3(0,SHADOW_TOP+footing,0))
+		ground_shadow.visible=_ride_shadow
 
 ## A frame of being carried by a ride (which moves the spirit itself): the
 ## spirit turns toward where it has been carried since the last frame, and its

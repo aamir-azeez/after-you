@@ -192,6 +192,20 @@ func turn_to(toward: Vector3, at: float, time: float) -> void:
 		node.set_ride_facing(Vector3(sin(yaw), 0, cos(yaw)))
 	tween.tween_method(turn, 0.0, 1.0, maxf(time, 0.01)).set_delay(start + at)
 
+## Keeps the carried pip's shadow on the floor under it from `at` for `time`
+## seconds: `floor_of` takes where it is (the keepsake's frame) and how far
+## through, and gives that floor's height, INF for none. Ask for it after the
+## moves it follows, so it reads where they left the pip.
+func ride_ground(floor_of: Callable, at: float, time: float) -> void:
+	if reduced or tween == null or rider == null or not rider.has_method(&"set_ride_ground"): return
+	var node := rider
+	var follow := func(u: float) -> void:
+		if not is_instance_valid(node): return
+		var here: Vector3 = rider_frame.affine_inverse() * node.position
+		var height: float = floor_of.call(here, u)
+		node.set_ride_ground((rider_frame * Vector3(here.x, height, here.z)).y if is_finite(height) else INF)
+	tween.tween_method(follow, 0.0, 1.0, maxf(time, 0.01)).set_delay(start + at)
+
 ## Calls the pip's own ride hook `method` (presentation/spirit_visual.gd:
 ## play_hop, play_carry_release) at `at`. Nothing without a rider that has it,
 ## and nothing under Reduce motion, where the pip simply lands.

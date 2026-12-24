@@ -22,6 +22,7 @@ const Bell = preload("res://presentation/kit/pieces/bell.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Pulley = preload("res://presentation/kit/pieces/pulley.gd")
 const Track = preload("res://presentation/keepsakes/rail_curve.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 ## The two tracks, stair and car (models/keepsake_rail.py).
 const MODEL := "res://assets/models/keepsake_rail.glb"
 const LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK, "tread": P.STEP,
@@ -37,6 +38,13 @@ const CUP_SEAT := Vector3(1.75, 0.12, 0.2)
 const CUP_OUT := Vector3(1.75, 0, 1.08)
 ## Where the gold bell's beam holds it, over the way out.
 const BELL := Vector3(1.48, 2.5, 0.22)
+## The shade lines' measures, as modelled (models/keepsake_rail.py and _up.py):
+## each rail's offset, the ties, and the tops of the loop's and the bell's posts.
+const GAUGE := 0.14
+const TIE_EVERY := 0.24
+const TIE_HALF := 0.21
+const HOOP := Vector3(1.09, 2.26, -0.96)
+const BELL_POST := Vector3(1.48, 2.5, -0.86)
 ## The pip's face from landing in the seat until it is down (keepsake_anim.gd ride_face).
 const RIDE_FACE := &"joy"
 ## Where the pip sits in the car, from the car's origin on the rails: its body
@@ -249,13 +257,14 @@ static func _over(from: Vector3, to: Vector3, height: float) -> Callable:
 
 func build(root: Node3D, state: Dictionary) -> Dictionary:
 	var hard: bool = state.get("hard", false)
-	Models.still(MODEL, "rail_track_hard" if hard else "rail_track", LOOK, root)
+	# The track's sun shadow is laid line by line (_shade), never its box's.
+	_open(Models.still(MODEL, "rail_track_hard" if hard else "rail_track", LOOK, root))
 	Models.still(MODEL, "rail_stand", LOOK, root)
 	var cart := P.pivot(root, Vector3.ZERO, "Cart")
 	cart.transform = _pose(_points(hard), REST_AT)
-	Models.moving(MODEL, "rail_cart", LOOK, cart, false)
+	_open(Models.moving(MODEL, "rail_cart", LOOK, cart, false))
 	var bar := P.pivot(cart, BAR_PIVOT, "LapBar")
-	Models.moving(MODEL, "rail_bar", LOOK, bar, false)
+	_open(Models.moving(MODEL, "rail_bar", LOOK, bar, false))
 	var chain := MultiMeshInstance3D.new()
 	chain.name = "Chain"
 	chain.multimesh = MultiMesh.new()
@@ -273,12 +282,47 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		var cup := P.pivot(root, CUP, "Cup")
 		Models.moving(UP_MODEL, "rail_cup", UP_LOOK, cup, false)
 		parts["cup"] = cup
-	if hard: Models.still(UP_MODEL, "rail_hoop", UP_LOOK, root).name = "Footing"
+	_shade(root, cart, hard)
+	if hard:
+		var hoop := Models.still(UP_MODEL, "rail_hoop", UP_LOOK, root)
+		hoop.name = "Footing"
+		_open(hoop)
+		_post_shade(root, HOOP, 0.1, [Vector3(Track.LOOP_CENTER.x, HOOP.y, 0)])
 	if state.get("top", false):
-		Models.still(UP_MODEL, "rail_top", UP_LOOK, root)
+		_open(Models.still(UP_MODEL, "rail_top", UP_LOOK, root))
+		_post_shade(root, BELL_POST, 0.1, [Vector3(BELL.x, BELL_POST.y, BELL.z)])
 		var bell := P.pivot(root, BELL, "GoldBell")
 		Bell.hold(parts, "bell", Bell.build(bell, Vector3(0, -0.03, 0), Vector2(0.6, 0.38), "loop", P.GOLD_DEEP, P.gold(), true, true))
 	return parts
+
+## Thin and open parts take no shadow from their box: they are shaded by the
+## shared rope and post shadows (kit/contact_shadows.gd), under the same sun.
+static func _open(node: Node) -> void:
+	for found: Node in ([node] if node is MeshInstance3D else []) + node.find_children("*", "MeshInstance3D", true, false):
+		(found as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+static func _post_shade(root: Node3D, top: Vector3, radius: float, arm: Array) -> void:
+	ContactShadows.post(root, Vector3(top.x, 0, top.z), radius, top.y)
+	ContactShadows.rope(root, PackedVector3Array([top] + arm))
+
+## The rails, their ties and their posts, and the car's body, which keeps its
+## shape and its place under the car wherever that goes.
+static func _shade(root: Node3D, cart: Node3D, hard: bool) -> void:
+	var points := _points(hard)
+	for side: float in [-GAUGE, GAUGE]:
+		var line := PackedVector3Array()
+		for point: Vector3 in points: line.append(point + Vector3(0, 0, side))
+		ContactShadows.rope(root, line)
+	var length := _length(points)
+	var ties := int(length / TIE_EVERY)
+	for index in range(ties):
+		var under := _at(points, (index + 0.5) * length / ties) + Vector3(0, -0.045, 0)
+		ContactShadows.rope(root, PackedVector3Array([under - Vector3(0, 0, TIE_HALF), under + Vector3(0, 0, TIE_HALF)]))
+	for top: Vector3 in (Track.LOOP_POSTS if hard else Track.BASE_POSTS):
+		ContactShadows.post(root, Vector3(top.x, 0, top.z), 0.07, top.y - 0.09)
+	for side: float in [-0.2, 0.0, 0.2]:
+		ContactShadows.rope(cart, PackedVector3Array([Vector3(-0.38, 0.3, side), Vector3(0.38, 0.3, side)]))
+	ContactShadows.rope(cart, PackedVector3Array([Vector3(-0.42, 0.62, -0.22), Vector3(-0.42, 0.62, 0.22)]))
 
 ## To the stair's foot, up it and into the seat.
 const BOARDING_TIME := FIRST_TURN + STEP_TIME * 5 + FOOT_TURN + BOARD_TIME
@@ -322,7 +366,9 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.ride_face(RIDE_FACE, t + Anim.FACE_LEAD)
 			anim.rider_call(&"play_hop", [BOARD_TIME, 1.0], t)
 			anim.carry(_over(STEPS[STEPS.size() - 1], seat, BOARD_HEIGHT), t, BOARD_TIME)
+			var boarding := t
 			t = t + BOARD_TIME if anim.rider != null else 0.3
+			var seated := t
 			anim.ride_seat(ride, SEAT, LOOK_AHEAD, t, time)
 			_lean(anim, hard, t)
 			# On Hard the chain throws the car down the drop, and runs with it to the loop.
@@ -349,6 +395,14 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 				var s := lerpf(run.to, REST_AT, _pulled(u, HOME_EASE / home))
 				if is_instance_valid(chain): _run_chain(chain, points, s - REST_AT)
 				return _pose(points, s), t + JOLT_TIME + 0.05, home)
+			# The pip's shadow: on what it climbs and lands on, none of its own
+			# while it sits in the car, which casts one for both.
+			var stop := t
+			var whole := float(beats(state)[0].time)
+			anim.ride_ground(func(here: Vector3, u: float) -> float:
+				var at := u * whole
+				if (at >= seated and at <= stop) or (at >= boarding and at < seated and here.z < 0.0): return INF
+				return _floor_under(here, state), 0.0, whole)
 		"together":
 			# A look the way out, then over the rim onto the grass.
 			anim.turn_to(CUP_OUT - CUP_SEAT, 0.0, 0.2)
@@ -357,6 +411,7 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.rider_call(&"play_hop", [out, Anim.HOP_CONTACT], 0.2)
 			anim.carry(_out_of_cup(_flight(state).to), 0.2, out)
 			anim.halo(anim.fx, CUP + Vector3(0, 0.55, 0), 0.4, P.MINT, 0.2, 0.25, 0.2)
+			anim.ride_ground(func(here: Vector3, _u: float) -> float: return _floor_under(here, state), 0.0, UPGRADE_TIMES.together)
 			anim.sound(str(sounds.get("together", "")), 0.0)
 		"hard":
 			anim.burst(anim.fx, Track.LOOP_CENTER, 8, Track.LOOP_RADIUS, 0.0, 0.4)
@@ -365,6 +420,14 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			var bell: Node3D = parts.bell
 			brighten(anim, bell, 0.0)
 			anim.sound(str(sounds.get("top", "")), Bell.ring(anim, bell, 0.0))
+
+## The floor under a pip carried about this keepsake: a stair tread, the cup's
+## cushion, or the grass.
+static func _floor_under(here: Vector3, state: Dictionary) -> float:
+	for step: Vector3 in STEPS:
+		if absf(here.x - step.x) <= 0.12 and absf(here.z - step.z) < 0.24 and here.y > step.y - 0.35: return step.y
+	if state.get("together", false) and Vector2(here.x - CUP.x, here.z - CUP.z).length() < 0.45 and here.y > CUP_SEAT.y - 0.1: return CUP_SEAT.y
+	return 0.0
 
 ## Over the cup's rim from where it landed: up first, then across, down onto the grass.
 static func _out_of_cup(from: Vector3) -> Callable:
