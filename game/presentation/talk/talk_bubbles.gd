@@ -1,0 +1,141 @@
+extends RefCounted
+## Characters' bubbles while a level plays on: one on screen at a time, each long enough to read, over whoever says it, with
+## its voice. A small Skip stands beside Pause while a story's bubbles are up. The level's screen and a shared replay show them
+## through this one; it holds nothing up and never takes a touch but Skip's.
+const Bubble = preload("res://presentation/talk/talk_bubble.gd")
+const ChatBubble = preload("res://presentation/chat_bubble.gd")
+const Cast = preload("res://presentation/talk/talk_cast.gd")
+const TalkVoice = preload("res://services/talk_voice.gd")
+const EndReactions = preload("res://presentation/end_reactions.gd")
+## Over a pip the line starts above its name, where a friend's chat does.
+const PIP_TALL := ChatBubble.HEIGHT
+## A line stays its own length, and this much longer, and a little more for each letter.
+const AFTER := 1.1
+const PER_LETTER := 0.03
+## The last bubble of `talk` is gone.
+signal over(talk: String)
+
+var world: Node3D
+var layer: Control
+var settings := {}
+var soundscape: Node
+var sounds := {}
+var avoid: Callable
+## (id) -> the Node3D that says it.
+var figure: Callable
+## () -> a new talk_sticker.gd that knows the pips here.
+var sticker: Callable
+## () -> a Skip button that calls skip(), or no button when it is not set.
+var skip_button: Callable
+## () -> where Skip ends, from the right edge: left of whatever shows there, which may come and go while bubbles are up.
+var skip_end: Callable
+var _queue: Array[Dictionary] = []
+var _up: Dictionary = {}
+var _teller: Node
+var _skip: Button
+
+## `cue`: the sound the line is, in place of a voice.
+func add(who: String, text: String, mood: String, talk: String, cue := "") -> void:
+	_queue.append({"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue})
+
+func busy() -> bool:
+	return not _up.is_empty() or not _queue.is_empty()
+
+## What is on screen now, "" for nothing.
+func text() -> String:
+	return str(_up.get("text", ""))
+
+func show_next() -> void:
+	if not _up.is_empty() or _queue.is_empty() or not is_instance_valid(layer): return
+	var next: Dictionary = _queue.pop_front()
+	var stands: Node3D = figure.call(next.who)
+	_up = next
+	next.plan = TalkVoice.plan(str(Cast.voices(next.who)[0]), next.text, next.mood, sounds) if str(next.cue).is_empty() else TalkVoice.silent()
+	if is_instance_valid(soundscape) and not str(next.cue).is_empty(): soundscape.play_fixed_cue(next.cue)
+	next.age = 0.0
+	next.blip = 0
+	next.stay = float(next.plan.length) + AFTER + PER_LETTER * str(next.text).length()
+	if stands == null:
+		next.stay = 0.0
+	else:
+		var tall: float = stands.height() * 1.08 if stands.has_method("height") else PIP_TALL
+		var bubble := Bubble.new(next.who, next.text, next.mood, sticker.call())
+		bubble.name = "TalkBubble"
+		bubble.reduced = bool(settings.get("reduced_motion", false))
+		if avoid.is_valid(): bubble.avoid = _taken
+		bubble.words.visible_characters = 0
+		bubble.follow = func() -> Variant: return EndReactions.point_above(layer.get_viewport().get_camera_3d(), stands, layer, tall) if is_instance_valid(stands) and is_instance_valid(layer) else null
+		layer.add_child(bubble)
+		next.bubble = bubble
+		if stands.has_method("say"): stands.say(next.mood, float(next.plan.length))
+		elif Cast.FACES.has(next.mood) and stands.has_method("show_expression"): stands.show_expression(Cast.face(next.mood), next.stay)
+	if not is_instance_valid(_teller):
+		_teller = Teller.new()
+		_teller.owner_ = self
+		layer.add_child(_teller)
+	if skip_button.is_valid() and not str(next.talk).is_empty() and not is_instance_valid(_skip): _add_skip()
+
+func _add_skip() -> void:
+	_skip = skip_button.call()
+	_skip.name = "TalkBubbleSkip"
+	layer.add_child(_skip)
+	_skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_place_skip()
+
+func _place_skip() -> void:
+	if not is_instance_valid(_skip): return
+	_skip.offset_right = skip_end.call()
+	_skip.offset_left = _skip.offset_right - 110.0
+	_skip.offset_top = 20.0
+	_skip.offset_bottom = 70.0
+
+## What a bubble keeps off, Skip included.
+func _taken() -> Array:
+	return avoid.call() + ([Rect2(_skip.position, _skip.size)] if is_instance_valid(_skip) else [])
+
+## Skip: this talk's bubbles are over, and count as heard.
+func skip() -> void:
+	var talk := str(_up.get("talk", ""))
+	_queue = _queue.filter(func(line: Dictionary) -> bool: return line.talk != talk)
+	if is_instance_valid(soundscape) and soundscape.has_method("stop_talk"): soundscape.stop_talk()
+	_done()
+
+## Gone at once, unheard (a new turn, a card, the screen leaving).
+func clear() -> void:
+	_queue.clear()
+	if is_instance_valid(_up.get("bubble")): _up.bubble.queue_free()
+	_up = {}
+	_settle()
+
+func _done() -> void:
+	var talk := str(_up.get("talk", ""))
+	if is_instance_valid(_up.get("bubble")): _up.bubble.close()
+	_up = {}
+	if not _queue.any(func(line: Dictionary) -> bool: return line.talk == talk): over.emit(talk)
+	show_next()
+	if _up.is_empty(): _settle()
+
+func _settle() -> void:
+	if is_instance_valid(_teller): _teller.queue_free()
+	_teller = null
+	if is_instance_valid(_skip): _skip.queue_free()
+	_skip = null
+
+func advance(delta: float) -> void:
+	_place_skip()
+	if _up.is_empty(): return
+	_up.age += delta
+	var plan: Dictionary = _up.plan
+	var bubble: Variant = _up.get("bubble")
+	if is_instance_valid(bubble):
+		bubble.words.visible_characters = TalkVoice.shown(plan, _up.text, _up.age) if _up.age < plan.length else -1
+		while _up.blip < plan.blips.size() and _up.age >= float(plan.blips[_up.blip][0]):
+			if is_instance_valid(soundscape) and soundscape.has_method("say_blip"): soundscape.say_blip(str(Cast.voices(_up.who)[0]), plan.blips[_up.blip])
+			_up.blip += 1
+	if _up.age >= _up.stay: _done()
+
+## The bubbles' clock while any is up: it stops with the screen they hang on.
+class Teller extends Node:
+	var owner_: RefCounted
+	func _process(delta: float) -> void:
+		if get_parent().is_visible_in_tree(): owner_.advance(delta)

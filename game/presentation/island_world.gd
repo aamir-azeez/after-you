@@ -77,6 +77,13 @@ var _firefly_rests: Array[Vector3] = []
 var _bobbing: Array[Node3D] = []
 ## The characters standing in the shown stage who are not pips, by id (kit/talker.gd; the dressing's "talkers").
 var talkers: Dictionary = {}
+## More of them, in the same shape, from the level's talk file ("cast"; presentation/level_talk.gd).
+var talk_cast: Dictionary = {}:
+	set(value):
+		talk_cast = value
+		if _dressed_talkers: _stand_talkers()
+## Whether the shown stage's are standing already.
+var _dressed_talkers := false
 const Talker = preload("res://presentation/kit/talker.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
@@ -1295,10 +1302,10 @@ func _advance_ambient(delta: float) -> void:
 	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
-	_advance_talkers(delta)
+	_advance_neighbours(delta)
 
-## The characters by the path breathe and turn to the pips.
-func _advance_talkers(delta: float) -> void:
+## Everyone by the path that notices the pips.
+func _advance_neighbours(delta: float) -> void:
 	if talkers.is_empty(): return
 	var pips := PackedVector3Array()
 	for actor: SpiritVisual in actors.values():
@@ -2176,6 +2183,7 @@ func _load_dressing() -> void:
 	_firefly_rests.clear()
 	_bobbing.clear()
 	talkers.clear()
+	_dressed_talkers = false
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2197,8 +2205,12 @@ func _glow_order() -> Variant:
 
 ## Stands the dressing's characters: "talkers": {id: {stage id or "*": {"at": [x, z] cm, "surface", "y" cm, "yaw" degrees}}}.
 func _stand_talkers() -> void:
-	for id: String in dressing.get("talkers", {}):
-		var spots: Dictionary = dressing.talkers[id]
+	_dressed_talkers = true
+	for talker: Node3D in talkers.values(): talker.queue_free()
+	talkers.clear()
+	var cast: Dictionary = dressing.get("talkers", {}).merged(talk_cast)
+	for id: String in cast:
+		var spots: Dictionary = cast[id]
 		var spot: Dictionary = spots.get(_dressing_stage_id(), spots.get("*", {}))
 		if spot.is_empty() or not ResourceLoader.exists(Talker.path(id)): continue
 		var surface := str(spot.get("surface", ""))

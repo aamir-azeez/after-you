@@ -1,13 +1,14 @@
 extends Node3D
 ## World kit: a character who is not a pip and stands in a level (Elder Cane), where the dressing's "talkers" puts it. The
 ## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
-## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"); a new model is a new file there and nothing else. Its
+## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"); a clip with "taps" [seconds] and a "tap" cue says so as
+## each one lands (tapped). A new model is a new file there and nothing else. Its
 ## face suits the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns
 ## to the pip near it and acts out what it says (say()); the words are presentation/level_talk.gd's.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SpiritFace = preload("res://presentation/spirit_face.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
-const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FOLDER := "res://assets/characters/"
 ## How a talk file's mood is acted: the clip, when it is not the mood's own name.
 const CLIPS := {"normal": "talk", "": "talk"}
@@ -16,11 +17,16 @@ const EYES := {"thinking": Look.HUH, "thinkingside": Look.HUH}
 ## It turns to a pip this near (m), at most this far round from the way it faces (radians).
 const NOTICE := 4.5
 const TURN := 0.9
+## Its walk, metres a second.
+const WALK := 1.1
 
 ## The face for a camera looking down on it (the model's one blend shape, "steep"): none of it up to STEEP_FROM degrees (a
 ## close talk), all of it from STEEP_FULL (the usual level camera, kit/view_fit.gd), part way between.
 const STEEP_FROM := 18.0
 const STEEP_FULL := 51.0
+
+## A tap of its clip lands: `cue` (services/sound_cues.gd) is its sound. Whoever shows the talk plays it.
+signal tapped(cue: String)
 
 var _meta: Dictionary = {}
 var _player: AnimationPlayer
@@ -36,6 +42,10 @@ var _pace := 1.0
 var _yaw := 0.0
 var _posed := false
 var _steep := 0.0
+## A spot it looks at while a talk goes on (presentation/talk/talk_shot.gd), Vector3.INF for none.
+var attend := Vector3.INF
+var _to := Vector3.INF
+var _speed := 0.0
 ## The eyes' height with none of the steep face.
 var _eye_rest := 0.0
 
@@ -62,17 +72,22 @@ func setup(id: String, yaw: float) -> void:
 
 ## Acts out a line said for `seconds` in `mood` (a talk file's).
 func say(mood: String, seconds: float) -> void:
-	_talking = seconds
 	_scene = false
 	_pace = 1.0
 	var clip: String = CLIPS.get(mood, mood)
-	_play(clip if _meta.clips.has(clip) else "talk")
+	if not _meta.clips.has(clip): clip = "talk"
+	# A short line still gets its taps.
+	var taps: Array = _meta.clips[clip].get("taps", [])
+	_talking = seconds if taps.is_empty() else maxf(seconds, float(taps.back()) + 0.1)
+	_play(clip)
 
 ## A scene's moment (presentation/ending_player.gd): the first of `clips` (a mood's or its own) it has, for `seconds`, played
 ## `pace` times as fast; then, or with none, it only stands there. `since` 0 or more puts it that far into it at once (a skip).
 func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0) -> void:
 	_talking = seconds
 	_scene = true
+	# A walk a talk began is the scene's now.
+	_to = Vector3.INF
 	_pace = pace
 	var known: Array = clips.map(func(clip: Variant) -> String: return CLIPS.get(str(clip), str(clip))).filter(func(clip: String) -> bool: return _meta.clips.has(clip))
 	if not known.is_empty(): _play(known[0])
@@ -93,17 +108,43 @@ func show_parts(parts: Dictionary) -> void:
 func stands_facing() -> float:
 	return _yaw
 
+## Walks (or runs, when it has a clip for it and `speed` asks) from where it stands to `point`, then stands there.
+func walk_to(point: Vector3, speed: float = WALK) -> void:
+	_to = point
+	_speed = speed
+	_talking = 0.0
+	_scene = false
+	_pace = 1.0
+	_play("run" if speed > WALK * 1.5 and _meta.clips.has("run") else "walk")
+
+func walking() -> bool:
+	return _to != Vector3.INF
+
+func height() -> float:
+	return float(_meta.height_m)
+
+func _step(delta: float) -> void:
+	var away := _to - global_position
+	if away.length_squared() > 0.0001: _yaw = atan2(away.x, away.z)
+	global_position = global_position.move_toward(_to, _speed * delta)
+	if global_position.distance_to(_to) > 0.01: return
+	_to = Vector3.INF
+	_play("idle")
+
 ## From now on it stands as it is turned (a scene has walked it somewhere).
 func stand() -> void:
 	_yaw = rotation.y
 
 ## Its next moment. Standing still (Reduce motion, a held world) it keeps its first pose and only its face moves.
 func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
+	if walking(): _step(delta)
 	_talking = maxf(0.0, _talking - delta)
 	_age += delta * _pace
 	var info: Dictionary = _meta.clips[_clip]
+	for tap: float in ([] if reduced else info.get("taps", [])):
+		if floorf((_age - tap) / float(info.length)) > floorf((_age - delta * _pace - tap) / float(info.length)): tapped.emit(str(info.tap))
 	if _age >= float(info.length) and not bool(info.loop): _play("talk" if _talking > 0.0 and not _scene else "idle")
-	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop): _play("idle")
+	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop) and not walking(): _play("idle")
 	info = _meta.clips[_clip]
 	if not reduced or not _posed: _player.advance(0.0 if reduced else delta * _pace)
 	_posed = true
@@ -120,7 +161,8 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	_face.place_eyes(_eyes, Vector2.ZERO)
 	var turn := _yaw
 	var nearest := NOTICE
-	for pip: Vector3 in pips:
+	if attend != Vector3.INF: turn = _yaw + clampf(wrapf(atan2(attend.x - global_position.x, attend.z - global_position.z) - _yaw, -PI, PI), -TURN, TURN)
+	for pip: Vector3 in ([] if attend != Vector3.INF or walking() else Array(pips)):
 		var away := pip - global_position
 		var far := Vector2(away.x, away.z).length()
 		if far >= nearest or far < 0.05: continue
