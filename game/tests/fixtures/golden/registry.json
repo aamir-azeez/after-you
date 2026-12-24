@@ -44,15 +44,15 @@
 				"both_fields": "12eaf3d791501bcad8eb6dabcb180ecbdf818a4d05a494d4ba412a7153860a5e",
 				"final": {
 					"fixture": "cooperative/a-house-for-two-v2-final-checkpoint.json",
-					"fixture_hash": "ebb6a92dcc0905f9018d3bb130a6c2f8d26fc1c9b42b279924b673dd582cfdcd",
-					"previous_hash": "262fc96548c25c5eabf3d154d8587adf6fc3484b0e556e2cdcb613a61bcc6776",
+					"fixture_hash": "57d217e52c922ea0792a1f066e708950b5cc701ad9dd03c50b0de8f10bc14b2e",
+					"previous_hash": "40be165edd40101b86943be48c3a8a84b010b2efff6bd0ad66a1cba373969c2e",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "bcae0b245beb2405354a77333857d2c0ff1b55278517b2edc8c192cd967e9631"
+					"previous_typed_digest": "dd192cbd48d7f3603e515cb6bbfaf583dcd65034d7ad0f12ad7f88b5d3bafb6a"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "cooperative/a-house-for-two-v2-open-the-house-checkpoint.json",
-					"fixture_hash": "262fc96548c25c5eabf3d154d8587adf6fc3484b0e556e2cdcb613a61bcc6776",
+					"fixture_hash": "40be165edd40101b86943be48c3a8a84b010b2efff6bd0ad66a1cba373969c2e",
 					"previous_hash": "cffb726c443b4dc95e647414e69c09b67af94d86a74e0f71acc511a129823447",
 					"previous_stage_index": "f:0.000000",
 					"previous_typed_digest": "0d464d09aaa642d78d4a32a287b5b71029193a483adbc21423043f1d3ce5473d"
@@ -994,15 +994,15 @@
 				"both_fields": "fd4765afecb93066f29a651170150713a77d518a32bf2fc945bac8b7fe2b4327",
 				"final": {
 					"fixture": "cooperative/rolling-home-v2-final-checkpoint.json",
-					"fixture_hash": "e7b21a8ad27f840eec2568510aab6be46d828ce37d316aac7610ddf3f97cc0ed",
-					"previous_hash": "c1520d9903e4485a73552ed58a09bf6597b77312323454ed3a01713a38c6121d",
+					"fixture_hash": "05f6dbf55d00f2c9ccbc574c84da92b835c470a52db69d3937156fa37b07b5a6",
+					"previous_hash": "70df6078c2b07130fbb64e62e88ebbaea25af7c66d251784ae34cad4fa104950",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "2cfc92662c8c2f8e66ba07bbadaf3a6451c46b587fe375d3ddbf9dce6831cb46"
+					"previous_typed_digest": "73a9b5ee6836d82095f9f1fb9c634d107348bd3fb2b8caa729f8eceb4d202a6c"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "cooperative/rolling-home-v2-weight-of-a-friend-checkpoint.json",
-					"fixture_hash": "c1520d9903e4485a73552ed58a09bf6597b77312323454ed3a01713a38c6121d",
+					"fixture_hash": "70df6078c2b07130fbb64e62e88ebbaea25af7c66d251784ae34cad4fa104950",
 					"previous_hash": "1268af8d4ff86a3501c8f1c3dac413e1f44130569fa9be5bd3c2f7021d0197ac",
 					"previous_stage_index": "f:0.000000",
 					"previous_typed_digest": "716db800d192aa952f2a7c7f034d9d7ca9a3c5555f101437aadf9aaa601d6230"

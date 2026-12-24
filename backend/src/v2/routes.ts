@@ -338,7 +338,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     if (partner) await publicRoomLeft(env, { room_id: id, player: playerId, partner }, "closed", Date.now());
     return json(deleted);
   }
-  if (operation === "collection" && !item && request.method === "GET") return json(unwrap(await room.collection(playerId)));
+  if (operation === "collection" && !item && request.method === "GET") return json(unwrap(await room.collection(playerId, typedChatSince(request, env))));
   if (operation === "photo-operations" && item && request.method === "GET") return json(unwrap(await room.photoOperation(playerId, text(item, IDEMPOTENCY_PATTERN))));
   if (operation === "reaction-operations" && item && request.method === "GET") return json(unwrap(await room.reactionOperation(playerId, text(item, IDEMPOTENCY_PATTERN))));
   if (operation === "reactions" && item) {

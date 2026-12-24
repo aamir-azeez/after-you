@@ -145,7 +145,7 @@ func _plumbing() -> void:
 	RoomsApi.typed_chat_supported = true
 	TypedChat.absorb(ROOM, _view([_message(41, "x")]))
 	_check(RoomsApi.capability_headers(HTTPClient.METHOD_GET, path).has("X-AfterYou-Typed-Chat: 41") and RoomsApi.capability_headers(HTTPClient.METHOD_POST, path + "/turns").has("X-AfterYou-Typed-Chat: 41"), "Room reads and turns send the last id held")
-	_check(not RoomsApi.typed_chat_path(HTTPClient.METHOD_GET, path + "/collection") and not RoomsApi.typed_chat_path(HTTPClient.METHOD_POST, path + "/chat") and not RoomsApi.typed_chat_path(HTTPClient.METHOD_GET, "/v2/rooms/short"), "Only reads and turns carry it")
+	_check(RoomsApi.typed_chat_path(HTTPClient.METHOD_GET, path + "/collection") and not RoomsApi.typed_chat_path(HTTPClient.METHOD_GET, path + "/pairs/p0-0") and not RoomsApi.typed_chat_path(HTTPClient.METHOD_POST, path + "/chat") and not RoomsApi.typed_chat_path(HTTPClient.METHOD_GET, "/v2/rooms/short"), "Only reads, turns and the replay list carry it")
 	var api := RoomsApi.new()
 	var reply := {"schema_version": 1, "room_id": ROOM, "revision": 3, "typed_chat": _view([_message(42, "new one")])}
 	var result: Dictionary = api._result([HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(reply).to_utf8_buffer()], HTTPClient.METHOD_GET, path)
