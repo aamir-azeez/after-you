@@ -198,7 +198,7 @@ func build(lantern_spots: Dictionary) -> void:
 			var lift_style: String = _world._piece_style("lift", str(platform.id))
 			var drive := _drive(platform)
 			drive["toward"] = _higher_side(stops[0])
-			if lift_style == "canvas": drive.merge(_pulls(platform, _rect(stops[0].rect_cm)), true)
+			if lift_style == "canvas": drive.merge(_canvas_pulls(platform, _rect(stops[0].rect_cm)), true)
 			entry.piece = Lift.build(lift_style, rect, heights.min(), heights.max(), _world.terrain, drive)
 			# Its own rope to those spots shows their link (shown_links).
 			if Lift.shows_link(lift_style):

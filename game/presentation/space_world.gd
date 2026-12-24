@@ -36,6 +36,7 @@ func show_stage(stage: Dictionary) -> void:
 	_drifters.clear()
 	_springs.clear()
 	_solid_props.clear()
+	_whole = {}
 	await super.show_stage(stage)
 	_build_sky()
 	_build_rocks()
@@ -188,7 +189,9 @@ func _build_sights(stage_id: String) -> void:
 func ending_hides(names: Array) -> Array[Node3D]:
 	var found: Array[Node3D] = []
 	for index in range(_sights.size()):
-		if _sight_names[index] in names: found.append(_sights[index].root)
+		if _sight_names[index] not in names: continue
+		var canvas: Variant = _sights[index].get("canvas")
+		found.append(canvas if canvas is Node3D else _sights[index].root)
 	if "goal" in names:
 		for piece: RefCounted in goal_pieces.values(): found.append(piece.root)
 		if _goal_piece != null and _goal_piece.root not in found: found.append(_goal_piece.root)
@@ -223,7 +226,7 @@ func _whole_view() -> Dictionary:
 		var at := Vector2(spot.dot(facing.x), spot.dot(facing.y))
 		seen = seen.expand(at) if any else Rect2(at, Vector2.ZERO)
 		any = true
-	if not any: return {"center": Vector3.ZERO, "size": _scroll_done_size()}
+	if not any: return {"center": Vector3.ZERO, "size": super._scroll_done_size()}
 	var view := get_viewport().get_visible_rect().size
 	var middle := seen.get_center()
 	_whole = {"center": facing.x * middle.x + facing.y * middle.y, "size": maxf(maxf(seen.size.y, seen.size.x * view.y / maxf(view.x, 1.0)) * WHOLE_AIR, super._scroll_size() * WHOLE_VIEW)}
