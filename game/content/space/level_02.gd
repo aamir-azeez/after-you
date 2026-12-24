@@ -50,7 +50,7 @@ static func source() -> Dictionary:
 			{"id": "pan", "surface_id": "yard", "position_cm": [-60, 330], "height_cm": 0},
 			{"id": "far-pan", "surface_id": "balcony", "position_cm": [1050, 170], "height_cm": BALCONY},
 			{"id": "net", "surface_id": "moon", "position_cm": [4030, -250], "height_cm": MOON_TOP},
-			{"id": "doorstep-stand", "surface_id": "moon", "position_cm": [4220, -390], "height_cm": MOON_TOP}],
+			{"id": "doorstep-stand", "surface_id": "moon", "position_cm": [4220, -390], "height_cm": MOON_TOP, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}}],
 		"islands": [
 			_floor("yard", [-640, 40, 400, 460], 0, [PILE]), _floor("apron", [400, 260, 1080, 460], 0, [PILE]), _floor("porch", [-640, -320, -200, 40], PORCH, [PILE]),
 			_floor("balcony", [560, -300, 1140, 260], BALCONY, [PILE, THROW]),
@@ -113,8 +113,8 @@ const ROUTE := {
 	# catches it, then winds the boat out. Turn 3 is pulled over by that.
 	"the-moons-doorstep": {"turns": [
 		[["walk", [2580, -250]], ["walk", [2750, -300]], ["walk", [3180, -400]], ["wait", 75], ["walk", [3270, -400]], ["wait", 70], ["walk", [3290, -270]], ["wait", 45], ["walk", [3450, -260]], ["wait", 10]],
-		[["walk", [2345, -150]], ["tap"], ["walk", [2350, -75]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 60], ["jump", [4010, -250], "moon"], ["wait", 60], ["walk", [4165, -370]], ["tap"], ["walk", [3970, -300]], ["before_end", 0], ["walk", [3970, -390]], ["wait", 70], ["walk", [4100, -300]], ["walk", [4340, -390]], ["jump", [4330, -600], "step"]],
-		[["wait", 45], ["jump", [3940, -260], "moon"], ["walk", [4300, -390]], ["jump", [4270, -600], "step"]],
+		[["walk", [2345, -150]], ["tap"], ["walk", [2350, -75]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 60], ["jump", [4010, -250], "moon"], ["wait", 22], ["walk", [4172, -375]], ["tap"], ["walk", [3970, -390]], ["wait", 70], ["walk", [4100, -300]], ["walk", [4340, -390]], ["jump", [4330, -600], "step"]],
+		[["wait", 90], ["jump", [3940, -260], "moon"], ["walk", [4300, -390]], ["jump", [4270, -600], "step"]],
 	]},
 }
 
