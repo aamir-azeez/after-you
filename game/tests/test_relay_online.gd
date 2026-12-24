@@ -593,7 +593,7 @@ func _real_ui_flow() -> void:
 	await _check_waiting_layout(preview,viewport,"host waiting before the friend joins")
 	var creams: Array = _visible_buttons(preview).filter(_is_cream).map(func(button: Button): return button.text)
 	_check(creams == ["Share current room"],"Before the friend joins, Share holds the waiting panel's one cream action %s" % [str(creams)])
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Notify me when my friend returns"],"The host's waiting panel before the friend joins: Copy, Share current room, Notify as their own buttons (no Photo row while photos are off), with no Room options or Your rooms row %s" % [str(_panel_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Notify me about my friends"],"The host's waiting panel before the friend joins: Copy, Share current room, Notify as their own buttons (no Photo row while photos are off), with no Room options or Your rooms row %s" % [str(_panel_texts(preview))])
 	var waiting_copy: Label = preview.overlay.find_child("RelayCopyStatus",true,false)
 	preview.clipboard_copy = func(_text: String): return true
 	if waiting_copy != null: preview._copy_invitation(waiting_copy)

@@ -115,7 +115,7 @@ func _test_round_trip() -> void:
 		"The chapter starts with its authored camera instead of inherited home exploration")
 	camera = null
 	var old_chapter: WeakRef = weakref(chapter)
-	chapter._leave()
+	chapter._leave(false, true)
 	chapter = null
 	if not await _wait_for_scene("res://main.tscn"): return
 	_check(old_chapter.get_ref() == null, "Returning home frees the chapter scene")
@@ -134,7 +134,7 @@ func _test_round_trip() -> void:
 	app = null
 	stage = null
 	if not await _wait_for_scene("res://relay_isles_v3.tscn"): return
-	current_scene._leave()
+	current_scene._leave(false, true)
 	if not await _wait_for_scene("res://main.tscn"): return
 	stage = current_scene.overlay.get_child(0)
 	_check(stage.zoom_target == default_size and stage._exploration.pan == Vector2.ZERO and not stage._reset.visible,
