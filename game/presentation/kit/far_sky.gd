@@ -40,12 +40,23 @@ var _shown: Array = []
 ## The camera's pan as the stage began.
 var _from: Variant = null
 
+## The landmark leaves the sky as the level's ending begins ("lands": true): it grows and slides off the top of the screen, so the
+## ending can bring it down for real. When it set off (its clock), or -1.
+const LEAVE := 3.0
+var _left := -1.0
+var _clock := 0.0
+
+func send_off() -> void:
+	for thing: Dictionary in _things:
+		if thing.spec.get("landmark", false) and thing.spec.get("lands", false): _left = _clock
+
 ## Stands up what `vista` and the dressing's `far` name for `stage`; again only when that changes.
 func dress(vista: String, far: Dictionary, stage: String, detailed: bool) -> void:
 	var wanted := [vista, far, stage, detailed]
 	if wanted == _shown: return
 	_shown = wanted
 	_from = null
+	_left = -1.0
 	for thing: Dictionary in _things: thing.node.queue_free()
 	_things.clear()
 	var sky := Skies.sky(vista)
@@ -128,6 +139,7 @@ func _toy(sky: Dictionary, haze: float) -> ShaderMaterial:
 
 ## Poses every far thing for `camera` at `clock` (s).
 func advance(clock: float, camera: Camera3D) -> void:
+	_clock = clock
 	if _things.is_empty() or not is_instance_valid(camera) or not camera.is_inside_tree(): return
 	var pan := SpaceBackdrop.pan_shift(camera)
 	if _from == null: _from = pan
@@ -144,6 +156,10 @@ func advance(clock: float, camera: Camera3D) -> void:
 		at.y += float(spec.get("bob", 0.0)) * sin(clock * 0.5 + phase)
 		if spec.has("drift"): at.x = fposmod(at.x + clock * float(spec.drift) + ROUND * 0.5, ROUND) - ROUND * 0.5
 		var size := float(spec.get("size", 0.2)) * tall
+		if _left >= 0.0 and spec.get("landmark", false):
+			var gone := clampf((clock - _left) / LEAVE, 0.0, 1.0)
+			size *= 1.0 + 1.6 * gone
+			at.y += 1.4 * gone * gone
 		var lean: Array = spec.get("tilt", [0.0, 0.0, 0.0])
 		var turn := Basis.from_euler(Vector3(deg_to_rad(lean[0]), deg_to_rad(lean[1]), deg_to_rad(float(lean[2]) + float(spec.get("rock", 0.0)) * sin(clock * 0.37 + phase))))
 		if spec.has("spin"): turn = turn * Basis(Vector3.UP, deg_to_rad(float(spec.spin)) * clock)
@@ -180,7 +196,7 @@ static func release_cached() -> void:
 static func _mesh(spec: Dictionary) -> Mesh:
 	var shown := {}
 	for field: Variant in spec:
-		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden"]: shown[field] = spec[field]
+		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden", "lands"]: shown[field] = spec[field]
 	return _kept(shown.duplicate(true), func() -> Mesh: return _bake(_built(shown)))
 
 ## The thing as the kit builds it, off the tree.

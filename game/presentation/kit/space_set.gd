@@ -24,13 +24,13 @@ const COLORS := {
 ## kind -> "half": half its footprint (x, z) and its height, m at size 1; "parts": [{"part", "at" [x, y, z], "size", "rot", "how"}]
 ## (a plain string is a still part at the foot); "tint": the slot "color" paints; "foot": the share of the footprint on the floor.
 const KINDS := {
-	"moon_tree": {"half": Vector3(0.58, 0.55, 1.62), "tint": "leaf", "variants": [["moon_tree_a"], ["moon_tree_b"]]},
+	"moon_tree": {"half": Vector3(0.64, 0.55, 1.62), "tint": "leaf", "variants": [["moon_tree_a"], ["moon_tree_b"]]},
 	"moss_puff": {"half": Vector3(0.42, 0.3, 0.52), "tint": "pink", "parts": ["moss_puff"]},
 	"star_flowers": {"half": Vector3(0.32, 0.22, 0.15), "tint": "petal", "parts": ["star_flowers"]},
 	"cheese_rock": {"half": Vector3(0.44, 0.36, 0.5), "parts": ["cheese_rock"]},
 	"moon_rock": {"half": Vector3(0.46, 0.34, 0.45), "parts": ["moon_rock"]},
 	"crater": {"half": Vector3(0.62, 0.62, 0.12), "parts": ["crater"]},
-	"shrooms": {"half": Vector3(0.44, 0.34, 0.5), "tint": "cap", "parts": [
+	"shrooms": {"half": Vector3(0.5, 0.36, 0.5), "tint": "cap", "parts": [
 		{"part": "shroom", "at": [-0.05, 0, -0.06], "size": 1.15, "how": {"move": "squash", "near": 0.95, "again": 1.2}},
 		{"part": "shroom", "at": [0.24, 0, 0.1], "size": 0.75, "rot": 40, "how": {"move": "squash", "near": 0.95, "again": 1.2, "phase": 0.12}},
 		{"part": "shroom", "at": [-0.27, 0, 0.13], "size": 0.55, "rot": -30, "how": {"move": "squash", "near": 0.95, "again": 1.2, "phase": 0.24}}]},

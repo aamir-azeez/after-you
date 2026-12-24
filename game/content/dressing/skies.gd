@@ -13,6 +13,7 @@ extends RefCounted
 ##   "haze"    0 its own colours, 1 lost in the sky; "tilt" [x, y, z] degrees; "colors" {slot: hex} over the usual ones
 ##   "spin"    degrees a second round its own upright; "bob" how far it rides up and down; "rock" degrees it leans to and fro
 ##   "drift"   screen heights a second it sails across (it comes round again); "detail" true: left out on Low graphics
+##   "lands"   on the landmark: as the ending begins it slides up out of the sky, for a scene that brings it down
 ## Later things in a list stand nearer.
 
 const SKIES := {

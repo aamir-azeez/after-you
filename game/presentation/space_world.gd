@@ -233,6 +233,10 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		for prefix: String in _solid_props:
 			if on.begins_with("on:" + prefix): _springs[prefix] = 0.0
 
+func set_ending_quiet(quiet: bool) -> void:
+	super.set_ending_quiet(quiet)
+	if quiet and far_sky != null: far_sky.send_off()
+
 func _process(delta: float) -> void:
 	super._process(delta)
 	if is_instance_valid(_sky_far) and is_instance_valid(camera): _sky_far.position = _sky_at - Vector3(camera.global_position.x - _middle - 6.0, 0, 0) * PLANET_PARALLAX

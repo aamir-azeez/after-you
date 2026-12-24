@@ -28,6 +28,7 @@ const KINDS := {
 	"08_butter": {"half": Vector3(0.13, 0.11, 0.11), "solid": [], "parts": [{"part": "butter_pat", "how": {"move": "skate", "reach": 0.75, "near": 0.42, "again": 3.4}}]},
 	"08_jug": {"half": Vector3(0.34, 0.27, 0.82), "solid": [[0, 0, 26, 68]], "tint": "syrup", "parts": ["syrup_jug"]},
 	"08_flour": {"half": Vector3(0.31, 0.31, 0.66), "solid": [[0, 0, 29, 58]], "parts": ["flour_sack"]},
+	"08_box": {"half": Vector3(0.95, 0.43, 0.25), "solid": [[-55, 0, 32, 25], [0, 0, 34, 25], [55, 0, 32, 25]], "parts": ["winner_box"]},
 	"08_start": {"half": Vector3(1.0, 0.2, 0.0), "solid": [], "parts": ["start_line"]},
 	"08_dash": {"half": Vector3(0.25, 0.05, 0.0), "solid": [], "parts": ["chalk_dash"]},
 }
