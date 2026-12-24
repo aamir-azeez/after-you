@@ -239,10 +239,10 @@ func _watch_wait(app: Node, paths: Dictionary) -> void:
 	app.replays_flow._solo_collection_dirty = true
 	app.replays_flow.service_solo_collection()
 	_check(app.overlay.find_children("ReplayLaunchWait", "", true, false).size() == 1 and watch.disabled, "List redraws hold off while the launch is waiting")
-	# The launch is refused (transport busy): the same screen gets its controls back.
-	api.busy = true
+	# The launch is refused (the account is busy): the same screen gets its controls back.
+	app.identity_busy = true
 	await _frames(4)
-	api.busy = false
+	app.identity_busy = false
 	_check(is_instance_valid(watch) and not watch.disabled and app.overlay.find_children("ReplayLaunchWait", "", true, false).is_empty() and app.replays_flow._replay_launch_view == -1, "A refused launch restores the controls on the same screen")
 	_check(app.mode == "collection" and not FileAccess.file_exists(context_path), "A refused launch writes no playback context")
 	app.replays_flow._solo_collection_dirty = false
