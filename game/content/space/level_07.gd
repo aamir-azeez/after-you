@@ -113,8 +113,8 @@ const ALSO := {
 		[["walk", [1756, -186]], ["before_end", 0], ["tap"], ["jump", [1450, -150], "stool"], ["jump", [1368, -310], "crate"]],
 		[["tap"], ["before_end", 0], ["expect", {"open": "tall-high", "mine": "stool", "friend": "on:scenery-crate"}], ["walk", [1250, -200]], ["walk", [1480, -200]], ["walk", [1488, -305]], ["jump", [1432, -310], "crate"], ["jump", [1368, -310], "on:p0"], ["jump", [1580, -170], "tall-high"], ["walk", [1756, -186]], ["tap"], ["expect", {"open": "tall-low"}]],
 		[["before_end", 0], ["walk", [1100, -200]], ["tap"], ["walk", [1400, -170]], ["walk", [1590, -170]]],
-		[["before_end", 0], ["tap"], ["jump", [1850, -320], "shelf"], ["walk", [2048, -470]]],
-		[["until_height", 550], ["walk", [1790, -110]], ["tap"], ["jump", [1850, -380], "shelf"], ["wait", 40], ["walk", [2040, -390]], ["tap"], ["walk", [2112, -470]]],
+		[["before_end", 0], ["tap"], ["jump", [1850, -320], "shelf"], ["walk", [2112, -470]]],
+		[["until_height", 550], ["walk", [1790, -110]], ["tap"], ["jump", [1850, -380], "shelf"], ["wait", 40], ["walk", [2040, -390]], ["tap"], ["walk", [2048, -470]]],
 	]}],
 }
 
