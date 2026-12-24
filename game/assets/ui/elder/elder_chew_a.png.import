@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bn3604sdvj1hd"
-path="res://.godot/imported/elder_thinking.png-7c4d18d061949ec78385589558959210.ctex"
+uid="uid://co3ay7aphbg7x"
+path="res://.godot/imported/elder_chew_a.png-6de0736477bd59c3d468368257145462.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/elder/elder_thinking.png"
-dest_files=["res://.godot/imported/elder_thinking.png-7c4d18d061949ec78385589558959210.ctex"]
+source_file="res://assets/ui/elder/elder_chew_a.png"
+dest_files=["res://.godot/imported/elder_chew_a.png-6de0736477bd59c3d468368257145462.ctex"]
 
 [params]
 

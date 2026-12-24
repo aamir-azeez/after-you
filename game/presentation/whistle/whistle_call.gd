@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## A pip blows its wooden whistle and Elder Cane, who is slow, answers: his sticker heaves up from the bottom
-## edge still chewing a leaf, swallows, notices, and settles where the talk panel draws the speaker.
+## edge still chewing his biscuit, swallows, notices, and settles where the talk panel draws the speaker.
 ## Picture only: the host holds the turn clock and the world still, nothing here reads or writes the sim or the
 ## recording, and only the calling pip's drawn pose is touched (put back when it is done).
 ##
@@ -14,14 +14,13 @@ const Meshes = preload("res://presentation/spirit_meshes.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const STICKERS := {
-	"chewing": preload("res://assets/ui/elder/elder_thinking.png"),
+	"chew_a": preload("res://assets/ui/elder/elder_chew_a.png"),
+	"chew_b": preload("res://assets/ui/elder/elder_chew_b.png"),
 	"normal": preload("res://assets/ui/elder/elder_normal.png"),
 }
 const MODEL := "res://assets/models/whistle.glb"
 const COLORS := {"wood": Color("c98d55"), "wood_dark": Color("8a5a36"), "slot_dark": Color("3d2817"),
 	"wood_light": Color("e9c28c"), "cord": Color("e58f86")}
-const LEAF := Color("7fae4a")
-const LEAF_RIB := Color("5d8736")
 ## The talk panel's sticker: its side, and its left and bottom gaps in the 720 tall layout.
 const SIDE := 236.0
 const LEFT := 162.0
@@ -279,22 +278,22 @@ func _note(at: Vector2, side: float, turn: float, alpha: float, pair: bool) -> v
 		else: _art.draw_polyline(PackedVector2Array([heads[0] + Vector2(6, -28), heads[0] + Vector2(17, -19), heads[0] + Vector2(15, -9)]), color, 5.0 + rim * 2.0, true)
 	_art.draw_set_transform(Vector2.ZERO)
 
-## Where the sticker is now: {top left, squash, roll, look, chew (0 to 1, -1 none)}.
+## Where the sticker is now: {top left, squash, roll, look}.
 func _elder() -> Dictionary:
 	var peek := float(cue.peek)
 	var settle := float(cue.settle)
 	var ready := float(cue.ready)
 	var t := minf(time, ready + 2.0)
-	var done := {"at": spot.position, "squash": Motion.settle(t - ready, 0.07, 2.4, 7.0) + (0.0 if reduced else sin((time - ready) * 2.6) * 0.012), "roll": 0.0, "look": "normal", "chew": -1.0}
+	var done := {"at": spot.position, "squash": Motion.settle(t - ready, 0.07, 2.4, 7.0) + (0.0 if reduced else sin((time - ready) * 2.6) * 0.012), "roll": 0.0, "look": "normal"}
 	if t >= ready or reduced: return done if t >= peek else {}
 	if t < peek: return {}
 	var bottom := get_viewport().get_visible_rect().end.y
 	var hidden := Vector2(spot.position.x, bottom + 8.0)
-	# High enough that the leaf and the chewing show.
+	# High enough that the biscuit and the chewing show.
 	var half := Vector2(spot.position.x, bottom - spot.size.y * 0.72)
 	if _short:
 		var k := Motion.ease("back", _span(t, peek, ready))
-		return {"at": hidden.lerp(spot.position, k), "squash": 0.0, "roll": 0.0, "look": "normal", "chew": -1.0}
+		return {"at": hidden.lerp(spot.position, k), "squash": 0.0, "roll": 0.0, "look": "normal"}
 	if t < settle:
 		# Two heaves up, the way an old tortoise gets anywhere, then chewing, a swallow, and he notices.
 		var first := Motion.ease("inout", _span(t, peek, peek + 0.24))
@@ -307,10 +306,10 @@ func _elder() -> Dictionary:
 		if noticed:
 			squash = Motion.settle(t - float(cue.notice), -0.09, 3.0, 8.0)
 			at.y -= Motion.kick(t - float(cue.notice), 0.18) * 12.0
-		return {"at": at, "squash": squash, "roll": roll, "look": "normal" if noticed else "chewing", "chew": chew}
+		return {"at": at, "squash": squash, "roll": roll, "look": "normal" if noticed else ("chew_a" if chew < 0.5 else "chew_b")}
 	var u := _span(t, settle, ready)
 	var up := half.lerp(spot.position, Motion.ease("back", u))
-	return {"at": up, "squash": -sin(u * PI) * 0.06, "roll": 0.0, "look": "normal", "chew": -1.0}
+	return {"at": up, "squash": -sin(u * PI) * 0.06, "roll": 0.0, "look": "normal"}
 
 func _draw_elder() -> void:
 	var now := _elder()
@@ -320,26 +319,4 @@ func _draw_elder() -> void:
 	_art.draw_set_transform(foot, float(now.roll), Vector2(scale_.x, scale_.y))
 	var rect := Rect2(-spot.size.x * 0.5, -spot.size.y, spot.size.x, spot.size.y)
 	_art.draw_texture_rect(STICKERS[now.look], rect, false)
-	if float(now.chew) >= 0.0: _leaf(rect, float(now.chew))
 	_art.draw_set_transform(Vector2.ZERO)
-
-## The leaf he has not finished, poking from the side of his beard and working with the chew.
-func _leaf(rect: Rect2, chew: float) -> void:
-	var side := rect.size.x
-	var root := rect.position + Vector2(0.53, 0.505) * side
-	var angle := 0.28 + sin(chew * TAU) * 0.3
-	var along := Vector2.from_angle(angle)
-	var across := along.orthogonal()
-	var long := side * 0.27
-	var leaf := PackedVector2Array()
-	for i in 9:
-		var u := i / 8.0
-		leaf.append(root + along * long * u + across * sin(u * PI) * side * 0.062)
-	for i in range(7, 0, -1):
-		var u := i / 8.0
-		leaf.append(root + along * long * u - across * sin(u * PI) * side * 0.062)
-	var rim := leaf.duplicate()
-	rim.append(leaf[0])
-	_art.draw_polyline(rim, Color.WHITE, side * 0.035, true)
-	_art.draw_colored_polygon(leaf, LEAF)
-	_art.draw_line(root, root + along * long * 0.8, LEAF_RIB, side * 0.012, true)
