@@ -620,7 +620,8 @@ static func _step_off(sim: RefCounted, frame: Dictionary, slot: String, before: 
 static func places(sim: RefCounted) -> Dictionary:
 	return {"p0": actual(sim, "p0"), "p1": actual(sim, "p1")}
 
-## After both pips moved: a pip on the other's head goes where that pip went, and one coming down on a head lands on it.
+## After both pips moved: a pip on the other's head goes where that pip went, and one coming down on a head with empty
+## hands lands on it.
 static func settle(sim: RefCounted, slot: String, was: Dictionary) -> void:
 	if not sim._drowned.is_empty(): return
 	var player: Dictionary = sim._players[slot]
@@ -630,7 +631,7 @@ static func settle(sim: RefCounted, slot: String, was: Dictionary) -> void:
 	if str(player.surface_id) == ON + other:
 		var from := Vector2i(int(player.x), int(player.z))
 		var to := Vector2i(head.x + int(player.off[0]), head.z + int(player.off[1]))
-		if to != from and _walled(_walls(sim, to, head.y, 0), from, to):
+		if sim.holds_item(slot) or (to != from and _walled(_walls(sim, to, head.y, 0), from, to)):
 			_float_off(sim, slot, Vector2i.ZERO, 0)
 			return
 		player.x = to.x
@@ -639,7 +640,8 @@ static func settle(sim: RefCounted, slot: String, was: Dictionary) -> void:
 		return
 	var off := Vector2i(int(player.x) - head.x, int(player.z) - head.z)
 	var falls: bool = player.has("air") and int(player.air[0]) * 2 > int(sim._low.ticks) and str(sim._players[other].surface_id) != ON + slot
-	if falls and not _lands_on_you(sim, slot): falls = false
+	# Full hands never stay on a head (no ride past a jump): the pip slips down beside its friend.
+	if falls and (sim.holds_item(slot) or not _lands_on_you(sim, slot)): falls = false
 	if not falls or off.length_squared() > HEAD_REACH_CM * HEAD_REACH_CM or int(was[slot].y) < int(was[other].y) + OVER_CM or int(player.height) > head.y:
 		_slip(sim, slot)
 		return

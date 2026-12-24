@@ -64,6 +64,7 @@ func _level(key: String) -> void:
 				game.world._process(1.0 / 30.0)
 			game._update_hud(game.sim.snapshot())
 		_check(game.sim.complete, "Its ROUTE ends %s on the screen" % stage_id)
+		await _folded(game)
 		await _budget(game, stage_id)
 	game.queue_free()
 	await process_frame
@@ -74,6 +75,12 @@ func _once(game: Node, level: Dictionary) -> void:
 	var before: Array = drifting.call()
 	await _show_stage(game, level, str(level.stages[0].id))
 	_check(not before.is_empty() and drifting.call() == before, "Showing the stage again builds nothing twice")
+
+## The scenery folds over real frames, which a test plays through in none: what is counted is what a player's screen draws.
+func _folded(game: Node) -> void:
+	while game.world.scenery_folding():
+		game.world._process(0.0)
+		await process_frame
 
 func _show_stage(game: Node, level: Dictionary, stage_id: String) -> void:
 	for stage: Dictionary in level.stages:

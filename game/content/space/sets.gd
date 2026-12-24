@@ -6,7 +6,8 @@ extends RefCounted
 ## A set gives MODEL (its GLB, "" when all its parts are paper), COLORS (slot colours over the space kit's own) and KINDS (space_set.gd says a row's fields). Here a row may also say:
 ##   "colors" {slot: colour}: its own over the set's, so one model gives several kinds
 ##   "solid"  its shape to stand on, as content/space/kit.gd SOLIDS gives it; [] is walked through
-##   "goal"   {"back" (m behind the plate), "sign" (m up)}: its name is a goal style, stood behind the plate
+##   "goal"   {"back" (m behind the plate), "sign" (m up), "sign_back"? (the need sign's own m behind it, "back" by default)}: its name
+##            is a goal style, stood behind the plate
 ##   "item"   {"material" (the sound it makes), "foot" [x, z] m, "size", "overhead"?: the most its half width is over a head, m}: its name is a carried item's style
 ##   "raft"   [x, z] m: its name is a raft style, a cover over the roped raft; its foot is the deck, stretched over the raft's own size
 ##   "loose"  true: it gives as a pip lands on it, or an ending puts it away, so it stays out of the folded scenery
@@ -25,6 +26,8 @@ extends RefCounted
 ##            pan at a wound leg's start that flips what lands in it back to the leg's end (presentation/kit/pieces/current.gd)
 ##   "fold"   {"size" [along its hinge, out from it] m, "strut" (its part), "foot" [down, out] m}: its name is a deck style, a table that
 ##            folds down off a higher floor's side (presentation/kit/pieces/fold_table.gd)
+##   "airy"   true: ropes and the like, that mostly cross thin air (tests/test_dressing_lint.gd)
+##   "hung"   [ring over the deck, wheel over the top stop] m: a lift on a rope up to a wheel (kit/pieces/lift.gd); it shows its own link
 const FILE := "res://content/space/set_%02d.gd"
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 

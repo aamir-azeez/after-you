@@ -44,6 +44,9 @@ extends RefCounted
 ##             over the game's own stepping stones and logs (kit/stone_hops.gd,
 ##             laid on the body by presentation/ending_player.gd), whatever walks
 ##             it there: no second hop look, and no per-step arcs for stones.
+##   "strikes": {"ids": [the world's own items, goals, pads, lift stops and builds with an "id"], "up": metres, "at", "time": seconds}:
+##             the crew flies them up out of the picture as the scene opens (a world with struck(), presentation/space_world.gd).
+##             They are back in place when it ends.
 ##   "steps":  in order. Each starts at the cursor; only "wait" moves the
 ##             cursor on, so the steps between two waits run together.
 ##     wait:    {"time"}

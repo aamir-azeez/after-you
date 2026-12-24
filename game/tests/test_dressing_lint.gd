@@ -438,6 +438,8 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 	var walls: Array = []
 	var parts := {}
 	var skip: Array = world.actors.values() if "actors" in world else []
+	# Ropes over a stage: their one box holds all the air they cross.
+	skip.append_array(world.terrain.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node.has_meta("airy")))
 	for node: Node in world.terrain.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		if mesh.mesh == null or not mesh.is_visible_in_tree() or _look(mesh) == "" or _under_any(mesh, skip): continue

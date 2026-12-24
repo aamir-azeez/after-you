@@ -5,6 +5,7 @@ extends "res://presentation/journey_world.gd"
 const Models = preload("res://presentation/kit/models.gd")
 const Kit = preload("res://content/space/kit.gd")
 const Paper = preload("res://presentation/kit/paper.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const FogMarshEnding = preload("res://content/endings/fog_marsh.gd")
 const ROCKET := "res://assets/models/marsh_rocket.glb"
 const ROCKET_SCALE := 0.3
@@ -34,10 +35,17 @@ const FLY_OFF := 1.3
 var _sky_far: Node3D
 var _drifters: Array = []
 var _springs: Dictionary = {}
+## The dressing's own builds that carry an "id": held whole, so an ending can fly them out (struck).
+var _named: Dictionary = {}
 var _solid_props: Dictionary = {}
 var _sky_at := Vector3.ZERO
 var _middle := 0.0
 var _landmark_leaves := false
+## Builds that come down or go up on their ropes as the goal lights: {"node", "from", "to" (m), "left" (the share of the way still to go), "waits"}.
+var _flown: Array = []
+## How far up out of sight they go, and how fast (the way left shrinks by this share a second).
+const ALOFT := 7.0
+const FLIES := 3.2
 
 func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id", "")) == displayed_stage_id: return
@@ -47,6 +55,8 @@ func show_stage(stage: Dictionary) -> void:
 	_whole = {}
 	_opening = false
 	_free_cover()
+	_flown.clear()
+	_named.clear()
 	await super.show_stage(stage)
 	_build_sky()
 	_build_rocks()
@@ -76,6 +86,7 @@ func _static_keep() -> Array:
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
 		if Sets.row(str(prop.get_meta("dressing_spec", {}).get("kind", ""))).has("loose"): kept.append(prop)
 	# What a last scene may put away stays whole, or hiding it would hide nothing.
+	for goal: RefCounted in goal_pieces.values(): kept += _goal_props(goal)
 	return kept + _anchored()
 
 ## The dressing's props with a name of their own ("anchor"), one of `names` when given.
@@ -360,23 +371,63 @@ func _build_ribbons() -> void:
 		paper.band(points, RIBBON_WIDE, Color(str(ribbon.get("color", "d8453e"))), Color(str(ribbon.get("stitch", "f4a08e"))))
 		paper.done(terrain, "Ribbon")
 
+## What the level stands or hangs itself, on a floor or off its edge, from the dressing's "space" {"builds": [{"kind", "at" [x, z] cm,
+## "surface", "y" cm over it, "size"}]}: the rocket, the glasshouse, or any kind of a space set (content/space/sets.gd). "drops" names
+## a stage: its goal lights and the thing is let down on its ropes, to hang there in every later stage. "lifts" names the one that takes it up.
+## An "id" lets the level's ending fly it out (services/ending_scene.gd "strikes").
 func _build_own() -> void:
 	_build_stacks()
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
+		var up := spec.has("lifts")
+		var due := _stage_index(str(spec.get("lifts", spec.get("drops", "")))) - _stage_index(displayed_stage_id) if up or spec.has("drops") else -1
+		if (due < 0 and up) or (due > 0 and not up): continue
 		var top := NAN
 		for island: Dictionary in _ground():
-			if str(island.id) == str(spec.surface): top = float(island.height_cm) / 100.0
+			if str(island.id) == str(spec.surface): top = float(island.height_cm + int(spec.get("y", 0))) / 100.0
 		# Its floor is not on this stage.
 		if is_nan(top): continue
 		var root := Node3D.new()
 		root.name = str(spec.kind).to_pascal_case()
 		terrain.add_child(root)
 		root.position = Vector3(float(spec.at[0]) / 100.0, top, float(spec.at[1]) / 100.0)
-		root.scale = Vector3.ONE * float(spec.get("size", 1.0))
 		match str(spec.kind):
-			"rocket": _build_rocket(root)
-			"glasshouse": _build_glasshouse(root)
-			_: _loose({"kind": spec.kind, "at": [0, 0]}, root, 0.0, true)
+			"rocket":
+				root.scale = Vector3.ONE * float(spec.get("size", 1.0))
+				_build_rocket(root)
+			"glasshouse":
+				root.scale = Vector3.ONE * float(spec.get("size", 1.0))
+				_build_glasshouse(root)
+			_:
+				var prop := _loose(spec.merged({"at": [0, 0], "y": 0, "whole": true}, true), root, 0.0, true)
+				if prop != null: _lively.append_array(Lively.found(prop))
+				if SpaceSet.row(str(spec.kind)).has("airy"): root.set_meta("airy", true)
+		if spec.has("id"): _named[str(spec.id)] = root
+		if due != 0: continue
+		_flown.append({"node": root, "from": top if up else top + ALOFT, "to": top + ALOFT if up else top, "left": 1.0, "waits": true})
+		root.position.y = _flown[-1].from
+
+## What an ending flies out of the way: the nodes drawing each of these items, goals, pads, lift stops and named builds.
+func struck(ids: Array) -> Array[Node3D]:
+	var nodes: Array[Node3D] = []
+	for id: String in ids:
+		var drawn: Array = new_pieces.whole(id) if new_pieces != null else []
+		if _item_pieces.has(id): drawn = [_item_pieces[id].root]
+		elif goal_pieces.has(id): drawn = _goal_props(goal_pieces[id])
+		elif pad_pieces.has(id): drawn = [pad_pieces[id].root]
+		elif _named.has(id): drawn = [_named[id]]
+		for node: Variant in drawn:
+			if is_instance_valid(node) and node is Node3D and not nodes.has(node): nodes.append(node)
+	return nodes
+
+## What stands behind a goal's plate: its set's model and its sign.
+func _goal_props(goal: RefCounted) -> Array:
+	return ["SetGoalModel", "GoalNeedSign"].map(func(named: String) -> Node: return goal.root.get_node_or_null(named)).filter(func(node: Variant) -> bool: return node != null)
+
+func _stage_index(id: String) -> int:
+	var stages: Array = chapter_definition.get("stages", [])
+	for index in range(stages.size()):
+		if str(stages[index].id) == id: return index
+	return 0
 
 func _build_rocket(holder: Node3D) -> void:
 	var root := Node3D.new()
@@ -429,6 +480,11 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		sight.present(bool(state.get("complete", false)), immediate)
 		if not immediate and state.get("events", []).any(func(event: Variant) -> bool: return str(event).begins_with("selector:")) and sight.has_method("flinch"): sight.flinch()
 	if far_sky != null: far_sky.win(bool(state.get("complete", false)), immediate or reduced_motion)
+	for flown: Dictionary in _flown:
+		flown.waits = not GoalPiece.lit(state)
+		if not immediate and not reduced_motion: continue
+		flown.left = 1.0 if flown.waits else 0.0
+		flown.node.position.y = lerpf(float(flown.to), float(flown.from), float(flown.left))
 	for event: Variant in state.get("events", []):
 		if not str(event).begins_with("landed:"): continue
 		var on := str(state.players[str(event).get_slice(":", 1)].surface_id)
@@ -493,6 +549,12 @@ func _advance_ambient(delta: float) -> void:
 		var beat: float = clock * 0.55 + drifter.phase
 		drifter.node.position = drifter.at + Vector3(0, sin(beat) * drifter.bob, 0) + drifter.slide * (fposmod(clock + 20.0, 90.0) - 20.0)
 		drifter.node.rotation = Vector3(sin(beat * 0.7) * drifter.tilt, clock * drifter.turn, cos(beat * 0.6) * drifter.tilt)
+	for flown: Dictionary in _flown:
+		if flown.waits or flown.left <= 0.0 or not is_instance_valid(flown.node): continue
+		if flown.left == 1.0: Soundscape.play_on(get_parent(), "rope_creak")
+		flown.left = maxf(float(flown.left) - (0.06 + float(flown.left) * FLIES) * delta, 0.0)
+		flown.node.position.y = lerpf(float(flown.to), float(flown.from), float(flown.left))
+		if flown.left == 0.0 and flown.to < flown.from: Soundscape.play_on(get_parent(), "ending_stamp")
 	for prefix: String in _springs.keys():
 		_springs[prefix] = float(_springs[prefix]) + delta
 		var age: float = _springs[prefix]

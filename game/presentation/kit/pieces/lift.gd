@@ -139,7 +139,7 @@ static func build(lift_style: String, rect: Rect2, bottom: float, top: float, pa
 
 ## Whether a lift in `lift_style` draws its own rope to the spots that power it.
 static func shows_link(lift_style: String) -> bool:
-	return lift_style in SHOWS_LINK or Sets.row(lift_style).get("works", {}).has("line")
+	return lift_style in SHOWS_LINK or Sets.row(lift_style).get("works", {}).has("line") or Sets.row(lift_style).has("hung")
 
 ## Shows the deck at `height` (m, parent space).
 func set_height(height: float) -> void:
@@ -203,7 +203,9 @@ func _place(height: float) -> void:
 		for wheel: Node3D in _wheels: wheel.rotation.z = -(height - _bottom) / WHEEL
 		for crank: RefCounted in _cranks: crank.spin((height - _bottom) / DRUM)
 		return
-	if style != "rope_tower": return
+	if style != "rope_tower":
+		if _rope != null: _hoist(height)
+		return
 	var hook := height + HOOK_OVER
 	var wheel_y := _top + TOWER_OVER - WHEEL
 	var length := maxf(wheel_y - hook, 0.05)
@@ -245,6 +247,7 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 		if Sets.row(lift_style).has("works"):
 			_works = LiftWorks.new(Sets.row(lift_style).works, Sets.of(lift_style).MODEL, SpaceSet.COLORS.merged(Sets.of(lift_style).COLORS, true), center, top, options.get("lines", []), parent)
 			_parts.append_array(_works.moving_parts())
+		if Sets.row(lift_style).has("hung"): _hang_set(center, Sets.row(lift_style).hung, parent)
 	else: _plain(rect, parent)
 
 ## The wheel ride (`options` "toward": the z side, -1 or 1, the higher floor
@@ -433,6 +436,26 @@ func _winch(spot: Vector3, to: Vector3, parent: Node3D) -> void:
 	# Off the top of the drum, one taut line up over the tower's corner wheel,
 	# high over the floor: the pull reads from the winch to the wheels.
 	_bar(at + Vector3(0, Parts.WINCH_TOP, 0), to, DRIVE_ROPE, ROPE, parent)
+
+## A space set's deck on a rope (its row's "hung": [the ring over the deck, the wheel's axle over the top stop], m): the rope from
+## its ring up to a small wheel that turns with the ride. What holds the wheel up, and the rope on from it, is the level's own prop.
+func _hang_set(center: Vector3, hung: Array, parent: Node3D) -> void:
+	var wheel := _wheel(Vector3(center.x, _top + float(hung[1]), center.z), parent)
+	wheel.scale = Vector3.ONE * 0.5
+	_wheels.append(wheel)
+	_parts.append(wheel)
+	_rope = Node3D.new()
+	_rope.name = "SetRope"
+	_rope.position = wheel.position
+	_rope.set_meta("ring", float(hung[0]))
+	parent.add_child(_rope)
+	Parts.cylinder(ROPE_WIDTH * 0.6, 1.0, ROPE, Vector3(0, -0.5, 0), _rope)
+	_parts.append(_rope)
+	_hoist(_bottom)
+
+func _hoist(height: float) -> void:
+	_rope.scale = Vector3(1, maxf(_rope.position.y - height - float(_rope.get_meta("ring")), 0.05), 1)
+	for wheel: Node3D in _wheels: wheel.rotation.z = -(height - _bottom) / WHEEL
 
 ## A "crank" pad's own stand: turned to face the tower's corner wheel `to`,
 ## then its rope runs from the pad's drum up to that wheel.

@@ -11,10 +11,10 @@ extends RefCounted
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
 ##   const ALSO := {stage id: [{"name", "turns"}]}  (optional) other ways through, checked like ROUTE
 ##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
+##   const CLIMBS := [surface ids]      (optional) floors empty hands are meant to jump up to: the goal then needs an item, as full hands can't jump
 ##   const ENDING                       (optional) its last scene (services/ending_scene.gd): the data itself, or the name of
 ##                                      a file under content/endings
 ##   const WORLD, THUMBNAIL             (optional) its own world or picture
-##   const ENDING                       (optional) its ending scene, a file name in content/endings
 ##
 ## They are offered only when content/chapters/space.gd is released, as the test build makes it. The editor (tests and
 ## tools) opens them by key all the same; a player's build never loads one.
@@ -170,3 +170,4 @@ static func also(key: String) -> Dictionary:
 
 static func _newest() -> Dictionary: return {"rules": OpenControls.played(OpenControls.PIECES_RULES_VERSION).back()}
 static func boosts(key: String) -> Array: return _own(key, "BOOSTS", [])
+static func climbs(key: String) -> Array: return _own(key, "CLIMBS", [])

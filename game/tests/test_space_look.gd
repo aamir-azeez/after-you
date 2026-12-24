@@ -147,8 +147,11 @@ func _check_lively(kind: String, prop: Node3D) -> void:
 	var met: Array = nodes.map(func(node: Node3D) -> Transform3D: return node.transform)
 	for node: Node3D in nodes: node.remove_meta(Lively.WOKEN)
 	Lively.advance(nodes, 3.2, PackedVector3Array())
+	# A stand's hats take turns, so one of them is enough.
+	var hats := range(nodes.size()).filter(func(index: int) -> bool: return str(nodes[index].get_meta(Lively.META).move) == "hat")
+	_check(hats.is_empty() or hats.any(func(index: int) -> bool: return nodes[index].transform != met[index]), "%s drops a hat on a pip" % kind)
 	for index in range(nodes.size()):
-		if float(nodes[index].get_meta(Lively.META).get("near", 0.0)) > 0.0: _check(nodes[index].transform != met[index], "%s notices a pip" % kind)
+		if not index in hats and float(nodes[index].get_meta(Lively.META).get("near", 0.0)) > 0.0: _check(nodes[index].transform != met[index], "%s notices a pip" % kind)
 
 func _box(prop: Node3D) -> AABB:
 	var found := AABB()
