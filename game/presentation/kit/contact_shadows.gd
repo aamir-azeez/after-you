@@ -1223,6 +1223,9 @@ func refresh(step: float = 0.0) -> void:
 	if _draw == null or not is_inside_tree(): return
 	var members := get_tree().get_node_count_in_group(GROUP) + get_tree().get_node_count_in_group(ROPE_GROUP) + get_tree().get_node_count_in_group(RAISED_GROUP)
 	var grounds := get_tree().get_node_count_in_group(GROUND_GROUP)
+	# Something started or stopped playing: what stands raised is cast where it
+	# is now, however little it moved since the last cast.
+	var played := _plays != _played
 	if _dirty or members != _members or grounds != _grounds_seen or _touches != _touched:
 		_gather(members, grounds)
 	else:
@@ -1230,7 +1233,7 @@ func refresh(step: float = 0.0) -> void:
 		_follow()
 	if not _movers.is_empty(): _follow_parts(step)
 	_follow_ropes()
-	_follow_raised()
+	_follow_raised(played)
 	if not _to_bake.is_empty(): _bake_some()
 
 func _on_member_shown() -> void:
@@ -1356,7 +1359,7 @@ func _lay_raised() -> void:
 
 ## Once a raised node moved (a cage riding, a crank turning), its floors bake
 ## again round what changed.
-func _follow_raised() -> void:
+func _follow_raised(exact: bool = false) -> void:
 	var moved := false
 	for entry: Array in _raised:
 		if not is_instance_valid(entry[0]) or not (entry[0] as Node3D).is_inside_tree():
@@ -1364,7 +1367,7 @@ func _follow_raised() -> void:
 			return
 		var now := (entry[0] as Node3D).global_transform
 		var was: Transform3D = entry[1]
-		if now.origin.distance_to(was.origin) < RAISED_MOVE and now.basis.x.distance_to(was.basis.x) < RAISED_TURN and now.basis.y.distance_to(was.basis.y) < RAISED_TURN and now.basis.z.distance_to(was.basis.z) < RAISED_TURN: continue
+		if now == was or not exact and now.origin.distance_to(was.origin) < RAISED_MOVE and now.basis.x.distance_to(was.basis.x) < RAISED_TURN and now.basis.y.distance_to(was.basis.y) < RAISED_TURN and now.basis.z.distance_to(was.basis.z) < RAISED_TURN: continue
 		entry[1] = now
 		_cast_raised(entry)
 		moved = true
