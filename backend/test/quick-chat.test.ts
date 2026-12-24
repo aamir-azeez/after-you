@@ -107,13 +107,19 @@ describe("chat rooms", () => {
     expect(await (await read(room.room_id, guest, CHAT)).json()).not.toHaveProperty("chat_room");
   });
 
-  it("refuse a recording with the chat key anywhere else (422 chat_not_allowed), and the key anywhere is checked as a record", async () => {
+  it("refuse a recording with the chat key anywhere else (422 chat_not_allowed), and take it in a chat room whose flag went off", async () => {
     const { host, room } = await joined(true, false);
     const refused = await send(room, host, { ...firstA, chat: "10:1" });
     expect(refused.status).toBe(422); expect((await refused.json<{ error: { code: string } }>()).error.code).toBe("chat_not_allowed");
-    // A chat room whose flag is off refuses it too.
-    const chat = await joined(); features = [];
-    expect((await (await send(chat.room, chat.host, { ...firstA, chat: "10:1" })).json<{ error: { code: string } }>()).error.code).toBe("chat_not_allowed");
+    // Both phones of a chat room read the key: the record goes on to its own checks (this chapter takes no key at all).
+    const chat = await joined(), record = { ...firstA, chat: "10:1" };
+    const refusal = async () => (await (await send(chat.room, chat.host, record, { end_line: "5" }, ASK)).json<{ error: { code: string } }>()).error.code;
+    const on = await refusal(); features = [];
+    expect(on).not.toBe("chat_not_allowed");
+    expect(await refusal()).toBe(on);
+    // The flag still stops the end line.
+    expect((await send(chat.room, chat.host, firstA, { end_line: "5" }, ASK)).status).toBe(200);
+    expect(await sql(chat.room.room_id, "SELECT name FROM sqlite_master WHERE name='end_reactions'")).toEqual([]);
   });
 });
 

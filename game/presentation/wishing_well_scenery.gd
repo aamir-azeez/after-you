@@ -402,6 +402,7 @@ func build_bucket(pad: Dictionary) -> void:
 	bucket.position = at
 	w.terrain.add_child(bucket)
 	_bucket = bucket
+	w.mark_sound("motion:bucket", bucket)
 	_bucket_rest = at
 	_bucket_pad = str(pad.id)
 	w.cylinder(BUCKET_RADIUS, BUCKET_FLOOR, TIMBER.darkened(0.15), Vector3(0, BUCKET_FLOOR * 0.5, 0), bucket)
@@ -614,6 +615,7 @@ func build_stair(stair: Dictionary) -> void:
 	# Folded, it leans just off the face rather than through it.
 	_folds[stair.id] = {"pivot": pivot, "open": 0.0, "target": 0.0, "fold": atan2(run, top_y) - 0.07, "z": top_z, "free": Vector3(0, -top_y + 0.05, run), "half": width * 0.5 + 0.02, "folded": folded, "opened": opened}
 	pivot.rotation.x = _folds[stair.id].fold
+	w.mark_sound("motion:%s" % stair.id, pivot)
 	pivot.position.z = top_z + FOLD_OFF
 	_stair_marks[stair.id] = {"anchor": Vector3(pivot.position.x, 0.0, foot_z), "away": Vector3.BACK, "kind": &"stair"}
 

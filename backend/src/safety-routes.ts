@@ -126,8 +126,7 @@ export async function routeSafety(request: Request, path: string, owner: string,
       if (!delivery.photo || delivery.photo.owner_player_id !== target || delivery.photo.photo_revision !== body.photo.photo_revision || delivery.photo.sha256 !== body.photo.sha256) throw new ApiError(409, "reported_photo_changed");
     }
     const report: SafetyReport = { ...body, reporter_id: owner, target_id: target, request_hash: hash, report_id: await digest(owner + ":" + body.idempotency_key), created_at: Date.now(), resolved_at: null };
-    // The router (index.ts auth) already checked this bearer against the Player for every /v1 call, so the by-id report, which names no room, needs no second check.
-    if (!friend && !seatReport && !await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
+    // The inbox checks this bearer against the Player itself, before and after it stores the report.
     const receipt = unwrap(await inbox.submit(report, deviceHash));
     // A reported photo is hidden from the reporter at once, here and on the phone (v2/photos.ts hidden_for).
     if (body.photo) await env.ROOMS_V2.getByName(body.room_id).hidePhoto(owner, body.photo.turn_id, body.photo.photo_revision, body.photo.sha256);

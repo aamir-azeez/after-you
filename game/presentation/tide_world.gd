@@ -11,6 +11,8 @@ extends "res://presentation/water_world.gd"
 ## gates, spout, foreshore, ramps and lamps through its hooks (its
 ## moored boats and a drowning are the water world's).
 const RampRules = preload("res://presentation/kit/ramp_rules.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Runtime = preload("res://core/physical/runtime.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const WaterLook = preload("res://presentation/kit/water_look.gd")
 const Deck = preload("res://presentation/kit/pieces/deck.gd")
@@ -29,6 +31,10 @@ const DRUM_RADIUS := 0.11
 const BRASS_PEG := Color("c9a24a")
 ## How far the ramp's side rails stop short of each end (m).
 const RAIL_INSET := 0.30
+## A ramp the water spoils (kit/ramp_rules.gd hindrance) shows its deck as a dotted outline this far (m) over where
+## the deck lies, and a little inside the walls it spans.
+const GHOST_LIFT := 0.03
+const GHOST_INSET := Vector2(0.06, 0.04)
 ## How far the drum turns for each radian the ramp swings.
 const DRUM_TURNS := 8.0
 ## A closing crossing's warning and a drowning are every world's
@@ -183,6 +189,8 @@ func _forget_stage() -> void:
 	_spout_streaks.clear()
 	_history_tide = ""
 	_ramps.clear()
+	_ramp_ghosts.clear()
+	_ramp_hindered.clear()
 	_ramp_on.clear()
 	_whole_decks.clear()
 	_sluices.clear()
@@ -1041,6 +1049,7 @@ func _build_spout() -> void:
 		_spout.name = "SpoutWater"
 		_spout.position = spill.at
 		terrain.add_child(_spout)
+		mark_sound("motion:spout", _spout)
 		var width := FLUME_WIDTH + 0.02
 		var fall := Primitives.mesh_node(Primitives.box_mesh(Vector3(width, 1.0, 0.10)), Primitives.fresh_material(Color(SPOUT, 0.80), 0.2), Vector3.ZERO, _spout)
 		fall.name = "SpoutRibbon"
@@ -1175,6 +1184,14 @@ func _build_ramps() -> void:
 		hinge.rotation.z = RAMP_RAISED
 		hinge.set_meta("target", RAMP_RAISED)
 		_ramps[id] = hinge
+		# Its deck's dotted outline, shown while the water spoils the crossing (_aim_ramps), flat where the deck lies down.
+		var ghost := Node3D.new()
+		ghost.name = "RampGhost_" + id
+		ghost.position = hinge.position + Vector3(length * 0.5, 0.035, 0)
+		ghost.visible = false
+		terrain.add_child(ghost)
+		ghost.set_meta("outline", SocketKit.rect_outline(ghost, Vector2(length, lane) - GHOST_INSET * 2.0, GHOST_LIFT, true))
+		_ramp_ghosts[id] = ghost
 		# While its crossing closes, the ramp blinks with it (kit/closing_warning.gd).
 		closing_with[id] = [hinge]
 		_place_ramp_rope(hinge)
@@ -1186,6 +1203,10 @@ func _build_ramps() -> void:
 var _ramp_controls: Dictionary = {}
 var _ramp_held: Dictionary = {}
 var _ramp_bridges: Dictionary = {}
+## Each ramp's dotted deck outline (a Node3D holding it, meta "outline"), and each ramp's RampRules hindrance
+## in the last snapshot shown: what a push into its deck says (refusal_note).
+var _ramp_ghosts: Dictionary = {}
+var _ramp_hindered: Dictionary = {}
 
 ## Where each ramp heads from the snapshot's controls and held pads, by the
 ## shared ramp rules (kit/ramp_rules.gd), which the sound map hears too. A ramp
@@ -1199,6 +1220,12 @@ func _aim_ramps(controls: Dictionary, held: Dictionary, bridges: Dictionary, imm
 		var hinge: Node3D = _ramps[id]
 		var lowered := RampRules.lowered(id, _ramp_on[id], chapter_definition, current_level, waters.water, controls, held, bridges)
 		var target := 0.0 if lowered else RAMP_RAISED
+		var spoiled := RampRules.hindrance(id, _ramp_on[id], chapter_definition, current_level, waters.water, controls, held, bridges)
+		_ramp_hindered[id] = spoiled
+		if _ramp_ghosts.has(id):
+			var ghost: Node3D = _ramp_ghosts[id]
+			ghost.visible = spoiled != RampRules.CLEAR
+			SocketKit.pulse(ghost.get_meta("outline"), time, reduced_motion)
 		var was := float(hinge.get_meta("target"))
 		hinge.set_meta("target", target)
 		if not is_equal_approx(was, target):
@@ -1209,7 +1236,21 @@ func _aim_ramps(controls: Dictionary, held: Dictionary, bridges: Dictionary, imm
 			hinge.rotation.z = target
 			_place_ramp_rope(hinge)
 
+## What a push into a ramp the water spoils says, as a line to show: `event` is a "refused" edge of `state` (the
+## pip's step was cut at a drop) and its pip pushes into the deck of a lowered ramp whose water is wrong. "" otherwise.
+func refusal_note(state: Dictionary, event: Dictionary) -> String:
+	if str(event.get("kind", "")) != str(RouteBarriers.EDGE): return ""
+	var player: Variant = state.get("players", {}).get(str(event.get("slot", "")))
+	if not player is Dictionary: return ""
+	for id: String in _ramp_hindered:
+		var why: StringName = _ramp_hindered[id]
+		if why == RampRules.CLEAR or not RampRules.faces(_route(id), player, event.get("push", Vector2.ZERO), Runtime.PLAYER_RADIUS, Runtime.MOVE_PER_TICK): continue
+		return PlayerCopy.RAMP_FLOODED if why == RampRules.FLOODED else PlayerCopy.RAMP_TOO_HIGH
+	return ""
+
 func _swing_ramps(delta: float) -> void:
+	for ghost: Node3D in _ramp_ghosts.values():
+		if is_instance_valid(ghost) and ghost.visible: SocketKit.pulse(ghost.get_meta("outline"), time, reduced_motion)
 	for hinge: Node3D in _ramps.values():
 		if not is_instance_valid(hinge): continue
 		var target := float(hinge.get_meta("target"))
@@ -1378,6 +1419,7 @@ func _static_keep() -> Array:
 	keep.append_array(_chamber_lamps)
 	keep.append_array(_sea_gates)
 	keep.append_array(_ramps.values())
+	keep.append_array(_ramp_ghosts.values())
 	for hinge: Node3D in _ramps.values():
 		if is_instance_valid(hinge) and hinge.has_meta("rope"): keep.append_array([hinge.get_meta("rope"), hinge.get_meta("drum_node")])
 	keep.append_array(_spout_streaks)

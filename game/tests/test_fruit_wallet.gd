@@ -519,18 +519,32 @@ func _unresolved_convert() -> void:
 	fake.replies = [_ok({"kind": "convert", "currency": "fruits", "balance": 12000.0, "fruit_balance": 0.0, "pollen": 3000.0})]
 	var third: Dictionary = await again.client.convert(10)
 	_check(third.ok and fake.sent.size() == 1 and fake.sent[0].body.idempotency_key != key, "Once answered, a deliberate second convert is a new request")
-	# A refusal is an answer too: the key goes.
+	# No refusal lets the key go, whatever order the answers come in: the server may refuse before it looks
+	# the receipt up (the request limit, the sign-in), and a page that is no receipt says nothing at all.
+	var refusals := [{"ok": false, "status": 429, "code": "rate_limited"}, {"ok": false, "status": 401, "code": "invalid_auth"}, {"ok": false, "status": 403, "code": "client_update_required"},
+		{"ok": false, "status": 404, "code": "not_found"}, {"ok": false, "status": 409, "code": "pollen_price_changed"}, {"ok": true, "status": 200, "data": "a login page"}]
+	for refusal: Dictionary in refusals:
+		var charged := _client(fake)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(charged.client.keys.path))
+		charged.client.keys = SpendKeys.new(charged.client.keys.path)
+		fake.sent.clear()
+		fake.replies = [lost, refusal, _ok(answer(part(40.0)))]
+		await charged.client.convert(10)
+		var paid: String = fake.sent[0].body.idempotency_key
+		fake.sent.clear()
+		fake.replies = [_ok({"kind": "convert", "currency": "fruits", "balance": 12000.0, "fruit_balance": 30.0, "pollen": 3000.0}), _ok(answer(part(30.0)))]
+		var tapped: Dictionary = await charged.client.convert(10)
+		_check(tapped.ok and fake.sent[0].body.idempotency_key == paid, "A lost reply, then %s, then a tap sends the first key again" % [refusal.get("code", "no receipt")])
+	# A key the server holds for another request would be refused for good: it goes.
+	var reused := _client(fake)
+	fake.sent.clear()
+	fake.replies = [{"ok": false, "status": 409, "code": "idempotency_key_reused"}]
+	await reused.client.convert(10)
+	var held: String = fake.sent[0].body.idempotency_key
 	fake.sent.clear()
 	fake.replies = [lost, lost, lost]
-	await again.client.buy("item", "daisy", 1000)
-	var key5: String = fake.sent[0].body.idempotency_key
-	fake.sent.clear()
-	fake.replies = [{"ok": false, "status": 409, "code": "pollen_price_changed"}, _ok(answer(part(1.0)))]
-	await again.client.buy("item", "daisy", 1000)
-	fake.sent.clear()
-	fake.replies = [lost, lost, lost]
-	await again.client.buy("item", "daisy", 1000)
-	_check(fake.sent[0].body.idempotency_key != key5, "A definite refusal lets the key go")
+	await reused.client.convert(10)
+	_check(fake.sent[0].body.idempotency_key != held, "A key taken by another request is not sent again")
 
 func _spend_refusals() -> void:
 	for code: String in ["fruits_short", "fruits_blocked", "sunshine_active", "pollen_price_changed"]:

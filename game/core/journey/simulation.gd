@@ -35,6 +35,7 @@ const OPEN_RULES := OpenControls.OPEN_RULES
 ## DROWNED_FRIEND, FELL_YOU, FELL_FRIEND, DROPPED_YOU, DROPPED_FRIEND and FLOATED.
 ## A turn that would end with a spirit left high on a stone.
 const LEFT_HIGH := "A pip is stuck up on the stones."
+const IN_FLIGHT := "Wait until you land."
 var _entry_latches: Dictionary = {}
 ## Tide rules: slot -> where that spirit stood, left high on a stone, as the
 ## last tick ended. (Who drowned or fell is runtime.gd's _drowned, with
@@ -95,6 +96,7 @@ var _swing_counts: Dictionary = {}
 var _swing_braked: Dictionary = {}
 ## Low gravity: how high each pip was as the tick began.
 var _low_was: Dictionary = {}
+var _low_bumped := false
 
 func _init() -> void:
 	simulation_version = CURRENT_SIMULATION_VERSION
@@ -191,7 +193,8 @@ func _reset_mechanics() -> void:
 ## The pieces rules: each pip's surface as the tick began (who stepped onto a
 ## stone last), and each travelling deck a tick further along.
 func _before_moves() -> void:
-	if not _low.is_empty(): _low_was = LowGravity.heights(self)
+	if not _low.is_empty(): _low_was = LowGravity.places(self)
+	_low_bumped = false
 	if not _pieces_rules(): return
 	_surfaces_before = {"p0": str(_players.p0.surface_id), "p1": str(_players.p1.surface_id)}
 	for id: String in _decks.keys():
@@ -311,6 +314,15 @@ func _deck_meets(surface: String, height: int) -> bool:
 func _rides(surface: String) -> bool:
 	return _stops.has(surface)
 
+## Low gravity: a pip in the air or on a prop meets the other's body wherever they are at one height.
+func _level_with(a: Dictionary, b: Dictionary) -> bool:
+	if not _low.is_empty() and (LowGravity.aloft(a) or LowGravity.aloft(b)): return LowGravity.abreast(self)
+	return super._level_with(a, b)
+
+## There the live pip slips aside by itself (LowGravity.settle).
+func _give_way(heading: Vector2i) -> void:
+	if _low.is_empty() or not LowGravity.aloft(_players[active_slot]): super._give_way(heading)
+
 func _rides_apart(a: Dictionary, b: Dictionary) -> bool:
 	if _decks.is_empty() or str(a.surface_id) == str(b.surface_id): return false
 	return [a, b].any(func(pip: Dictionary) -> bool: return _stops.has(str(pip.surface_id)) and _decks.has(str(_platforms[int(_stops[str(pip.surface_id)])][0].id)))
@@ -367,6 +379,8 @@ func _check_hazards() -> void:
 	if not _swing_plan.is_empty(): _advance_swings()
 	if _tips_plan() and _drowned.is_empty(): _advance_tips()
 	if _carrying and not _hands.is_empty() and _drowned.is_empty(): _drop_on_hands()
+	# Low gravity: a turn whose time runs out in the air ends in a fall, never in a saved flight.
+	if not _low.is_empty() and _drowned.is_empty() and tick + 1 >= duration_limit() and LowGravity.flying(_players[active_slot]): _lose_footing(active_slot, "")
 	if not _tide_rules() or not _drowned.is_empty(): return
 	for slot: String in ["p0", "p1"]:
 		var surface := str(_players[slot].surface_id)
@@ -507,9 +521,12 @@ func _may_complete() -> bool:
 	return not _on_closing() and _high.is_empty() and _source_holds() and _flights.is_empty()
 
 ## Open turns: a turn never passes with a spirit on a closing crossing, left
-## high or drowned.
+## high, in flight or drowned.
 func _may_pass() -> bool:
-	return not _on_closing() and _high.is_empty() and _drowned.is_empty()
+	return not _on_closing() and _high.is_empty() and _drowned.is_empty() and not LowGravity.flying(_players[active_slot])
+
+func can_end_early() -> bool:
+	return super.can_end_early() and not LowGravity.flying(_players[active_slot])
 
 ## Open turns: the goal holds for a pip only while the goal's light holds.
 func _at_goal(slot: String) -> bool:
@@ -586,6 +603,7 @@ func commit_reason() -> String:
 	if not lost.is_empty(): return lost
 	if _on_closing(): return ON_CLOSING
 	if not _high.is_empty(): return LEFT_HIGH
+	if not _low.is_empty() and LowGravity.flying(_players[active_slot]): return IN_FLIGHT
 	if level.get("id", "") == "turn-of-the-tide" and error.is_empty() and role == "a" and not can_commit() and not _ready_branch.is_empty() and _hold_start >= 0 and _hold_start + source_budget_ticks() >= receiver_deadline():
 		return "Try again with more time left for your partner."
 	return super.commit_reason()
@@ -640,7 +658,7 @@ func source_budget_ticks() -> int:
 	return budget
 
 func can_commit() -> bool:
-	if level.is_empty() or not error.is_empty() or tick==0 or not _drowned.is_empty() or _on_closing() or not _high.is_empty(): return false
+	if level.is_empty() or not error.is_empty() or tick==0 or not _drowned.is_empty() or _on_closing() or not _high.is_empty() or LowGravity.flying(_players[active_slot]): return false
 	if role=="b": return complete
 	# Open turns: a first turn may end at any time (runtime.gd can_commit).
 	return _open_turns() or _source_ready()
@@ -677,6 +695,8 @@ func snapshot() -> Dictionary:
 		# Low gravity: what each pip would come down on (null over nothing), for its landing shadow.
 		if not _low.is_empty():
 			for slot: String in value.players: value.players[slot]["ground"]=LowGravity.ground(self,slot)
+			# Finish says to land first, where the turn could end but for the flight.
+			value["lands_first"]=LowGravity.flying(_players[active_slot]) and not finished and (role=="a" or tick<replay_ticks() or pass_allowed)
 	return value
 
 func _state_body() -> Dictionary:
@@ -1300,6 +1320,9 @@ func _swap_extra() -> void:
 	var high: Dictionary = {}
 	for slot: String in _high: high[_other(slot)] = _high[slot]
 	_high = high
+	# Whoever stood on the other's head still does.
+	for slot: String in SLOTS:
+		if str(_players[slot].surface_id) == LowGravity.ON + slot: _players[slot].surface_id = LowGravity.ON + _other(slot)
 
 ## Lifesaver: a saved pip is no longer left high on a stone.
 func _after_lifesaved(slot: String) -> void:

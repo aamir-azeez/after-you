@@ -1,5 +1,6 @@
 extends SceneTree
 
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Registry = preload("res://services/chapter_registry.gd")
