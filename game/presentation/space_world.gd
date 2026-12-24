@@ -204,6 +204,23 @@ func ending_anchor(name: String) -> Variant:
 		if str(island.id) == name: return to_local(terrain.to_global(Vector3(float(island.rect_cm[0] + island.rect_cm[2]) * 0.005, float(island.height_cm) * 0.01, float(island.rect_cm[1] + island.rect_cm[3]) * 0.005)))
 	return null
 
+## A floor fades only when it stands between the camera and a pip, not merely over its part of the map.
+func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
+	var seen: Array = state.players.values() if _completion_view else [state.players[_active_player]]
+	return seen.any(_hides.bind(raised))
+
+func _hides(player: Dictionary, raised: Node3D) -> bool:
+	var at := Vector3(float(player.x), float(player.height), float(player.z)) / 100.0 + Vector3(0, 0.45, 0)
+	if at.y > raised.position.y - 0.5: return false
+	var bounds: Array = raised.get_meta("bounds")
+	var floor_rect := Rect2(float(bounds[0]), float(bounds[1]), float(bounds[2]) - float(bounds[0]), float(bounds[3]) - float(bounds[1]))
+	var toward := camera_from().normalized()
+	# The deck and the rock under it.
+	for under: float in [0.0, 0.6, 1.2]:
+		var far := (raised.position.y - under - at.y) / toward.y
+		if far > 0.0 and floor_rect.grow(25.0).has_point(Vector2(at.x + toward.x * far, at.z + toward.z * far) * 100.0): return true
+	return false
+
 # --- the whole stage in view -----------------------------------------------------
 
 var _opened := ""

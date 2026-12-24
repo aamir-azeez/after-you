@@ -84,6 +84,7 @@ func _stages(key: String) -> void:
 		if index >= level.stages.size(): break
 		var stage_id := str(level.stages[index].id)
 		if Space.other(key).has(stage_id): _other(key, level, stage_id, played.checkpoints[index].duplicate(true))
+		if Space._own(key, "STUCK", {}).has(stage_id): _stuck(key, stage_id, played.checkpoints[index])
 		if index < played.pairs.size(): _replays(level, stage_id, played.checkpoints[index], played.pairs[index].turns)
 		var skipped: Array = Reach.skips(Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim, Space.boosts(key))
 		_check(skipped.is_empty(), "No jump skips anything on %s: %s" % [stage_id, "; ".join(skipped)])
@@ -92,6 +93,20 @@ func _stages(key: String) -> void:
 func _other(key: String, level: Dictionary, stage_id: String, begin: Dictionary) -> void:
 	var played: Dictionary = Witness._stage(key, level, stage_id, begin, Space.other(key)[stage_id])
 	_check(played.error.is_empty(), "The other plan finishes %s: %s" % [stage_id, played.error])
+
+## A level's STUCK plan: from the stage's start into the corner it names, and out again.
+func _stuck(key: String, stage_id: String, begin: Dictionary) -> void:
+	var plan: Dictionary = Space._own(key, "STUCK", {})[stage_id]
+	var turns: Array = []
+	for list: Array in plan.turns:
+		var play: RefCounted = Play.turn(key, stage_id, turns, begin.duplicate(true))
+		var problem: String = Play.steps(play.sim, list)
+		_check(problem.is_empty() and play.sim.can_commit(), "%s turn %d of the way out of a corner plays: %s" % [stage_id, turns.size() + 1, problem])
+		if not problem.is_empty(): return
+		turns.append(play.sim.export_recording())
+		var on: Array = play.sim.snapshot().players.values().map(func(player: Dictionary) -> String: return str(player.surface_id))
+		if turns.size() == int(plan.at): _check(on.all(func(id: String) -> bool: return id == str(plan.on)), "%s reaches the corner, both on %s: %s" % [stage_id, plan.on, on])
+		if turns.size() == plan.turns.size(): _check(on.all(func(id: String) -> bool: return id == str(plan.out)), "%s gets back out, both on %s: %s" % [stage_id, plan.out, on])
 
 func _replays(level: Dictionary, stage_id: String, begin: Dictionary, made: Array) -> void:
 	var turns: Array = made.map(func(turn: Dictionary) -> Dictionary: return JSON.parse_string(JSON.stringify(turn)))

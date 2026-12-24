@@ -630,7 +630,7 @@ func _drive(platform: Dictionary) -> Dictionary:
 	return options
 
 ## Every pad that lifts canvas bay `platform` over `rect`: {"pulls": [{"at": the pad, "foot": where its floor's edge is
-## nearest the bay}], "ids"}. Each has a pole or a rope of its own (kit/pieces/canvas_bay.gd).
+## nearest the bay}], "ids", "tint": which of the stage's bays this is}. Each has a pole or a rope of its own (kit/pieces/canvas_bay.gd).
 func _canvas_pulls(platform: Dictionary, rect: Rect2) -> Dictionary:
 	var found := {"pads": [], "levers": []}
 	for gate: Dictionary in _view.get("gates", []):
@@ -647,7 +647,8 @@ func _canvas_pulls(platform: Dictionary, rect: Rect2) -> Dictionary:
 			if rect.position.x >= edge.end.x - 0.01: foot = Vector3(edge.end.x, at.y, at.z)
 			elif rect.end.x <= edge.position.x + 0.01: foot = Vector3(edge.position.x, at.y, at.z)
 			pulls.append({"at": at, "foot": foot})
-	return {"pulls": pulls, "ids": found.pads}
+	var bays: Array = _view.get("platforms", []).map(func(other: Dictionary) -> String: return str(other.id))
+	return {"pulls": pulls, "ids": found.pads, "tint": bays.find(str(platform.id))}
 
 ## The [control, crossing] pairs a piece already shows a physical link for (a
 ## lift's own rope to its power spots): kit/control_links.gd draws no pipe for them.
