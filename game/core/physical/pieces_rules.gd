@@ -60,7 +60,7 @@ const OpenControls = preload("res://core/physical/open_controls.gd")
 const Swings = preload("res://core/physical/swings.gd")
 ## Loaded where used, so a catalog preloading this still loads only the two above.
 const LIGHT_PIECES := "res://core/physical/light_pieces.gd"
-const RULES := [OpenControls.PIECES_RULES_VERSION]
+const RULES := OpenControls.PIECES_RULES
 ## How fast a deck travels, cm a second: a lift (its stops share a rectangle)
 ## and a raft. The world draws its decks at the same pace (kit/new_pieces.gd).
 const LIFT_CM_A_SECOND := 80

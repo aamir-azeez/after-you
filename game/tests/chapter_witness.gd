@@ -86,7 +86,9 @@ static func _stage(chapter_key: String, level: Dictionary, stage_id: String, che
 		result.error = "no routes for this stage in " + routes_path(chapter_key)
 		return result
 	var simulation: Script = Registry.simulation_script(chapter_key)
-	var rules := {"simulation_version": int(route.rules)} if route.has("rules") else {}
+	# A route plays the rules its level pins, so the fixtures stay what players recorded; one that names
+	# its own (routes/bonk/: the same level where pips bonk) plays those.
+	var rules := {"simulation_version": int(route.rules) if route.has("rules") else Registry.pinned_rules(chapter_key)}
 	var unassisted: Array = route.get("no_catch_assistance", [])
 	var a: RefCounted = simulation.new()
 	if not Registry.reset_simulation(a, chapter_key, level, stage_id, checkpoint, {}, "a", rules):

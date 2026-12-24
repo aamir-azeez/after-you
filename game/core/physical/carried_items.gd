@@ -117,7 +117,7 @@ extends RefCounted
 const OpenControls = preload("res://core/physical/open_controls.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Solid = preload("res://core/solid_footprint.gd")
-const RULES := [OpenControls.PIECES_RULES_VERSION]
+const RULES := OpenControls.PIECES_RULES
 ## How near a pip's centre must be to an item to pick it up (cm).
 const PICK_REACH_CM := 40
 ## How near two pips' centres must be to hand an item over on one floor, and
