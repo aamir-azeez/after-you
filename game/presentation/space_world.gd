@@ -36,12 +36,13 @@ func show_stage(stage: Dictionary) -> void:
 	_build_rocks()
 	_build_drifters()
 	_build_own()
+	_build_sights(str(stage.get("id", "")))
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
 ## Props that give stay out of the folded scenery, and so does all that drifts.
-const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*"]
+const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*", "WetPaint"]
 
 func _static_keep() -> Array:
 	var kept := super._static_keep()
@@ -166,6 +167,21 @@ func _lost() -> Array:
 	return [{"props": [{"kind": "boat", "at": [0, 0]}, {"kind": "lantern", "at": [38, 0], "size": 0.55, "up": 0.14}], "at": [bounds.position.x + bounds.size.x * 0.4, 1.9, bounds.position.y - 2.6], "bob": 0.14, "turn": 0.05, "slide": [0.1, 0.0]},
 		{"props": [{"kind": "crate", "at": [0, 0], "size": 0.9}], "at": [bounds.position.x + bounds.size.x * 0.72, 2.9, bounds.position.y - 0.6], "turn": 0.22}]
 
+## The big things a level's stages stand before, from the dressing's "space": {"sights": {stage id: [{"kind", ...}]}}: each kind
+## a kit script that builds from its spec and follows the stage (present, advance, flinch).
+const SIGHTS := {"wet_paint": "res://presentation/kit/wet_paint.gd"}
+var _sights: Array[RefCounted] = []
+func _build_sights(stage_id: String) -> void:
+	_sights.clear()
+	for spec: Dictionary in dressing.get("space", {}).get("sights", {}).get(stage_id, []): _sights.append(LazyScripts.fetch(SIGHTS[str(spec.kind)]).build(spec, terrain))
+
+func _advance_sights(delta: float) -> void:
+	if _sights.is_empty(): return
+	var pips := PackedVector3Array()
+	for actor: SpiritVisual in actors.values():
+		if actor.visible: pips.append(actor.global_position)
+	for sight: RefCounted in _sights: sight.advance(delta, time, pips, reduced_motion)
+
 func _build_own() -> void:
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
 		var top := 0.0
@@ -227,6 +243,7 @@ func _build_glasshouse(root: Node3D) -> void:
 
 func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(state, immediate)
+	for sight: RefCounted in _sights: sight.present(bool(state.get("complete", false)), immediate)
 	for event: Variant in state.get("events", []):
 		if not str(event).begins_with("landed:"): continue
 		var on := str(state.players[str(event).get_slice(":", 1)].surface_id)
@@ -239,6 +256,7 @@ func _process(delta: float) -> void:
 
 func _advance_ambient(delta: float) -> void:
 	super._advance_ambient(delta)
+	_advance_sights(delta)
 	var clock := 0.0 if reduced_motion else time
 	for drifter: Dictionary in _drifters:
 		if not is_instance_valid(drifter.node): continue
