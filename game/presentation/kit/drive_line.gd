@@ -34,6 +34,7 @@ extends RefCounted
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 
 const MODEL := "res://assets/models/drive_line.glb"
 ## The shaft's height over the floor (the axle's own height there), a pip's head under it.
@@ -186,6 +187,7 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	_run(supports[0] - into * TAIL, supports[0], -rate)
 	_catch(_pad_run(data, pad, ctx.pad_half), -rate)
 	reach = Vector2(hub.x, hub.z).distance_to(Vector2(pad.x, pad.z))
+	ContactShadows.raised(root)
 
 ## An upright shaft from `top` down through the floor's lip, turning `rate` about up, in its collar; `inland` is the
 ## level way from it to the floor.
@@ -309,6 +311,8 @@ func tie_hoist(at: Vector3) -> void:
 		last = next
 	_stick("DriveRopeRun", last, at)
 	rope_length = side.distance_to(top) + last.distance_to(at)
+	# The mast, yoke and rope cast with the rest of the line.
+	ContactShadows.raised(root)
 	_turn_parts()
 
 ## A square timber from `a` to `b`.
@@ -371,6 +375,8 @@ func _part(part: String, at: Vector3, basis: Basis, axis: String, rate: float, r
 	var node := Models.moving(MODEL, part, _colors, pivot, false)
 	_spin.append({"part": part, "node": node, "axis": axis, "rate": rate, "rest": rest})
 	_note(part, pivot)
+	# A gear or cog casts as the disc it turns in.
+	if axis == "z": ContactShadows.raised(pivot, true)
 	return node
 
 ## Notes where `node` (placed under the drive's root) stands: the box its meshes fill.
