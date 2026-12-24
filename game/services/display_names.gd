@@ -44,6 +44,8 @@ static var _shared: RefCounted = null
 static var _words: PackedStringArray = PackedStringArray()
 
 var path := PATH
+## The signed-in player as {server, owner} (main.gd _names_scope), for own_current.
+var scope_source: Callable
 var _scopes: Dictionary = {}
 
 static func shared() -> RefCounted:
@@ -220,6 +222,11 @@ func own_shown(server: String, owner: String) -> String:
 	if mine.state == REFUSED: return str(mine.confirmed) if not str(mine.confirmed).is_empty() else anonymous_name(owner)
 	if mine.choice in ["typed", "platform"] and not str(mine.name).is_empty(): return str(mine.name)
 	return anonymous_name(owner)
+
+## The signed-in player's own shown name, or "" while there is none.
+func own_current() -> String:
+	var scope: Variant = scope_source.call() if scope_source.is_valid() else null
+	return own_shown(str(scope.server), str(scope.owner)) if scope is Dictionary and not scope.is_empty() else ""
 
 ## Records a new choice, waiting to be sent. Returns the record, or {} for a
 ## choice or name the rules refuse.

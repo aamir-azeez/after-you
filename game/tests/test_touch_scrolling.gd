@@ -9,6 +9,7 @@ extends SceneTree
 ## Input.emulate_touch_from_mouse makes this headless display report a
 ## touchscreen, which enables ScrollContainer's native drag handling.
 
+const BackLayers = preload("res://presentation/back_layers.gd")
 const Changelog = preload("res://services/changelog.gd")
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
@@ -258,7 +259,7 @@ func _hub() -> void:
 	_check(not page.visible and hub._layout.visible, "ui_cancel closes the picker")
 	await _tap(root, choice.get_global_rect().get_center())
 	await _settle()
-	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	BackLayers.close_top(root)
 	await _settle()
 	_check(not page.visible and picked.size() == 1 and is_instance_valid(hub), "Android Back closes the picker without choosing and keeps the hub")
 	# Keyboard and gamepad: accept opens it with focus on the current chapter,

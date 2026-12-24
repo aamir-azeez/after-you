@@ -20,6 +20,7 @@ const CarriedItems = preload("res://core/physical/carried_items.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const Refusals = preload("res://presentation/barrier_refusals.gd")
+const Journey = preload("res://services/relay_journey.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
 const Routes = preload("res://tests/pip_bonk_routes.gd")
 const KEY := "relay-isles@3"
@@ -36,7 +37,9 @@ var failures := 0
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
+	Registry.new_runs_bonk = true # chapter_witness.gd keeps the recorded fixtures' rules (recorded_rules.gd).
 	_widths()
+	_solo_rules()
 	_walks_into_friend()
 	_steps_aside()
 	_wide_bridge()
@@ -51,6 +54,26 @@ func _run() -> void:
 	_earlier_versions()
 	print("PIP BONK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## A solo run started before keeps its rules on the updated app; a new one, or a start over, bonks.
+func _solo_rules() -> void:
+	var level := Registry.definition(KEY)
+	var old := int(level.simulation_version)
+	var path := "user://pip-bonk-solo-%s.json" % Crypto.new().generate_random_bytes(8).hex_encode()
+	Registry.new_runs_bonk = false
+	var before := Journey.new(path, null, KEY)
+	before.load_data()
+	var turn: Dictionary = Witness._json(JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-relay-a.json")))
+	_check(before.simulation_version() == old and before.accept_recording(turn), "A run from before saves its turn (%s)" % before.last_error)
+	Registry.new_runs_bonk = true
+	var after := Journey.new(path, null, KEY)
+	after.load_data()
+	_check(not after.read_only and after.simulation_version() == old and after.create_live_simulation().simulation_version == old, "The updated app plays it on under the rules it began with")
+	_check(after.fork_from_stage(0) and after.simulation_version() == _rules(level), "Started over, it bonks")
+	var fresh := Journey.new(path + ".new", null, KEY)
+	fresh.load_data()
+	_check(fresh.simulation_version() == _rules(level), "A new run bonks")
+	DirAccess.remove_absolute(path)
 
 func _check(ok: bool, message: String) -> void:
 	checks += 1

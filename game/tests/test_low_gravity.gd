@@ -19,6 +19,7 @@ var level: Dictionary
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
+	Registry.new_runs_bonk = true # A level of now, not a recorded one (tests/recorded_rules.gd).
 	level = Registry.definition(KEY)
 	_data()
 	_far()
