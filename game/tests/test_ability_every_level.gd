@@ -65,8 +65,13 @@ func _fishes(key: String, definition: Dictionary, entry: Dictionary, named: Stri
 	var slot := str(sim.active_slot)
 	_wear(sim, Catalog.FISHING_ROD, 1)
 	var walked: bool = sim.ability_refusal() == &""
+	# A stage may open with its item in the pip's hands: it is put down first.
+	var held: String = sim._held_item(slot)
+	if not held.is_empty():
+		_check(sim.ability_refusal() == Abilities.HANDS_FULL, "%s: full hands cast nothing" % named)
+		sim._item_back(held, slot, sim._players[slot])
 	if not walked: _to_an_edge(sim, slot, definition)
-	_check(sim.ability_refusal() == &"", "%s: some edge takes a line" % named)
+	_check(sim.ability_refusal() == &"", "%s: some edge takes a line (%s)" % [named, sim.ability_refusal()])
 	if sim.ability_refusal() != &"": return
 	var at := int(sim.tick)
 	_check(_use(sim) and sim.ability_view()[slot].has("cast"), "%s: it casts" % named)
