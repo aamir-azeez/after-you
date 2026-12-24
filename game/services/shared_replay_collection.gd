@@ -423,6 +423,7 @@ func refresh_rooms() -> bool:
 	if not _ready_owner(): return false
 	var generation := _generation
 	var complete := true
+	last_error = ""
 	var response := await _request_get("/v2/rooms")
 	if generation != _generation: return false
 	if not response.get("ok", false): return false
@@ -441,10 +442,10 @@ func refresh_rooms() -> bool:
 			if _rooms.has(kept): _remember_time(kept, value)
 			continue
 		if not value is Dictionary or not _remember_room(value):
-			complete = false
+			complete = complete and value is Dictionary and last_error.is_empty()
 			continue
 		var key := "chapter:" + str(value.room_id)
-		if Typed.equal(value.get("active_role"), "complete") and not _held_here(key, value.completed_pair_ids): _elsewhere[key] = true
+		if Typed.equal(value.get("active_role"), "complete") and value.get("completed_pair_ids") is Array and not _held_here(key, value.completed_pair_ids): _elsewhere[key] = true
 	return complete
 
 ## Whether this phone keeps a part of the room, or its player removed them all.
@@ -769,6 +770,8 @@ func _remember_room(snapshot: Dictionary, verified: bool = false, cache_pairs: b
 		if not checker._valid_snapshot(snapshot):
 			# Played on another phone: only its turns are missing here, so the room is known by its facts.
 			if checker._missing_turns.is_empty(): return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_6AC2E1B2141C)
+			# Still in play there: no replay to list yet, and nothing wrong.
+			if not Typed.equal(snapshot.get("active_role"), "complete"): return false
 			cache_pairs = false
 	var room := {"family": "chapter", "room_id": snapshot.get("room_id"), "host_id": snapshot.get("host_id"), "guest_id": snapshot.get("guest_id"), "chapter_key": Registry.resolve(snapshot), "title": RoomChapterTitle.title(Registry.resolve(snapshot), "Shared chapter")}
 	if not _valid_room(room, _owner): return false
