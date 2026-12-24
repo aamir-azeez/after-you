@@ -269,6 +269,21 @@ func _hard_pill() -> PanelContainer:
 	row.add_child(words)
 	return pill
 
+## The "Start here" mark beside a new player's first level: the page pill's shape, filled so it is seen first.
+func _start_here() -> PanelContainer:
+	var pill := PanelContainer.new()
+	pill.name = "StartHere"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var style := _flat(MINT, Color.TRANSPARENT, 16)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	pill.add_theme_stylebox_override("panel", style)
+	pill.add_child(_text(PlayerCopy.START_HERE, 17, Color("123a34"), HEADING))
+	return pill
+
 ## The Hard chip while on, as the board draws it: the selected pill with a lit edge and the peak.
 func _light_hard_chip(chip: Button) -> void:
 	for state_name: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
@@ -657,6 +672,7 @@ func _row(index: int, done: bool) -> PanelContainer:
 		news.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(news)
 		UnreadMarks.shared().glance(UnreadSources.CHAPTERS, [chain_key])
+	if bool(item.get("start_here", false)): line.add_child(_start_here())
 	# A locked chapter keeps its lock beside the name; the opened line says why.
 	if locked:
 		var lock := TextureRect.new()
@@ -787,6 +803,8 @@ func refresh_marks(chapter_marks: Dictionary) -> void:
 		var complete := bool(done.get(str(item.key), false))
 		var row := rows[index]
 		(row.find_child("ChapterDone", true, false) as Control).visible = complete
+		var start := row.find_child("StartHere", true, false) as Control
+		if start != null: start.visible = not complete
 		var dots := row.find_child("Dots", true, false) as StageDots
 		dots.filled = dots.count if complete else 0
 		dots.queue_redraw()

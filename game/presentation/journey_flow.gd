@@ -28,6 +28,7 @@ const WorldPicker = preload("res://presentation/world_picker.gd")
 const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const HardMode = preload("res://services/hard_mode.gd")
+const FirstOpeningFlow = preload("res://presentation/first_opening_flow.gd")
 const SoloRunWaiting = preload("res://services/solo_run_waiting.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 ## Main's mode on this page.
@@ -180,7 +181,9 @@ func entries(owned: bool, hard_on: bool = false) -> Array[Dictionary]:
 		if own_solo_card(key): result.append(ChapterArt.entry(key))
 	if host._paid_content_hidden(): result = result.filter(func(item: Dictionary) -> bool: return not item.premium)
 	var unlocks: Dictionary = host._chapter_unlocks()
+	var opening := ChapterRegistry.opening_key() if not FirstOpeningFlow.finished_any(host._chapter_marks()) else ""
 	for item: Dictionary in result:
+		item.start_here = str(item.key) == opening
 		item.locked = item.premium and not owned
 		ChapterUnlocks.lock_entry(item, unlocks)
 	return HardMode.picker_entries(result, host._chapter_marks()) if hard_on else result

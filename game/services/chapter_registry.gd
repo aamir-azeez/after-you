@@ -53,6 +53,12 @@ static func shared_keys() -> Array[String]:
 static func solo_only(key: String) -> bool:
 	return bool(_chapter(key).get("solo_only", false))
 
+## The level a brand new player's first opening ends in (a descriptor's opens_game; services/first_opening.gd), or "".
+static func opening_key() -> String:
+	for key: String in offered_keys():
+		if bool(_chapter(key).get("opens_game", false)): return key
+	return ""
+
 ## Whether a turn of the chapter shows its clock (a descriptor's turn_clock).
 static func turn_clock(key: String) -> bool:
 	return bool(_chapter(key).get("turn_clock", true))
@@ -129,7 +135,7 @@ static func _descriptor(key: String) -> Dictionary:
 		"stage_count": level.stages.size(), "local_path": _chapter(key).local_path,
 		"summary": Emphasis.plain(str(words.get("summary", ""))),
 		"checkpoint_title": words.get("checkpoint_title", ""), "checkpoint_text": words.get("checkpoint_text", ""),
-		"completion_text": words.get("completion", ""), "ending": str(_chapter(key).get("ending", ""))}
+		"completion_text": words.get("completion", ""), "ending": str(_chapter(key).get("ending", "")), "talk": str(_chapter(key).get("talk", ""))}
 
 ## The chapter's letter for About this chapter: {"greeting", "body" (the
 ## summary with its *emphasis* markup), "signoff", "address", "postmark",

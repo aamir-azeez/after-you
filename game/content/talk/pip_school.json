@@ -1,0 +1,228 @@
+{
+ "lines": [
+  {
+   "id": "hello",
+   "on": "open",
+   "speaker": "elder",
+   "mood": "joy",
+   "place": "panel",
+   "text": "Hello. I'm Elder Cane. Am I late? I left yesterday."
+  },
+  {
+   "id": "name_question",
+   "on": "open",
+   "hook": "ask_for_name",
+   "needs_answer": true,
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "panel",
+   "text": "What do they call you?"
+  },
+  {
+   "id": "after_name",
+   "on": "open",
+   "speaker": "elder",
+   "mood": "joy",
+   "place": "panel",
+   "text": "{name}, my lunch is a long way from my bench.",
+   "text_without_name": "My lunch is a long way from my bench."
+  },
+  {
+   "id": "skip_offer",
+   "on": "open",
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "panel",
+   "text": "Got time for Pip School before lunch?",
+   "replies": [
+    {
+     "text": "Let's start school!",
+     "then": [
+      {
+       "speaker": "elder",
+       "mood": "joy",
+       "text": "Off you go. I'll catch up."
+      }
+     ]
+    },
+    {
+     "text": "Skip school for now",
+     "does": "leave",
+     "then": [
+      {
+       "speaker": "elder",
+       "mood": "normal",
+       "text": "I'll be right here, {name}. I usually am.",
+       "text_without_name": "I'll be right here. I usually am."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "walk",
+   "on": "still",
+   "stage": "first-walk",
+   "turn": 1,
+   "after": 2.0,
+   "before": "walked",
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "bubble",
+   "text": "Drag to walk, {name}.",
+   "text_without_name": "Drag your finger to walk."
+  },
+  {
+   "id": "finish",
+   "on": "still",
+   "stage": "first-walk",
+   "turn": 1,
+   "after": 2.0,
+   "while": "can_commit",
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "bubble",
+   "text": "Tap Finish when you're ready."
+  },
+  {
+   "id": "replay",
+   "on": "turn",
+   "stage": "first-walk",
+   "turn": 2,
+   "speaker": "elder",
+   "mood": "thinking",
+   "place": "bubble",
+   "text": "Two of you. Which one do I mark late?"
+  },
+  {
+   "id": "plate",
+   "on": "still",
+   "stage": "hold-the-plank",
+   "turn": 1,
+   "after": 3.0,
+   "before": "pad:near-plate",
+   "speaker": "elder",
+   "mood": "thinking",
+   "place": "bubble",
+   "text": "Stand on that plate a moment."
+  },
+  {
+   "id": "plank",
+   "on": "bridge_opened:plank",
+   "stage": "hold-the-plank",
+   "turn": 2,
+   "speaker": "orange",
+   "mood": "normal",
+   "place": "bubble",
+   "text": "I've got an itch. Be quick."
+  },
+  {
+   "id": "lunch",
+   "on": "turn",
+   "stage": "hands-full",
+   "turn": 1,
+   "speaker": "elder",
+   "mood": "thinking",
+   "place": "bubble",
+   "text": "Gently with that basket. It's my lunch."
+  },
+  {
+   "id": "pickup",
+   "on": "still",
+   "stage": "hands-full",
+   "after": 3.0,
+   "before": "item_taken:basket",
+   "while": "action:take",
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "bubble",
+   "text": "Try the action button."
+  },
+  {
+   "id": "throw",
+   "on": "action:throw",
+   "stage": "hands-full",
+   "speaker": "elder",
+   "mood": "surprised",
+   "place": "bubble",
+   "text": "Just how gently can you throw my lunch?"
+  },
+  {
+   "id": "drop",
+   "on": "dropped:p0",
+   "stage": "hands-full",
+   "speaker": "elder",
+   "mood": "surprised",
+   "place": "bubble",
+   "text": "Never mind. I've had wetter lunches."
+  },
+  {
+   "id": "catch",
+   "on": "turn",
+   "stage": "hands-full",
+   "turn": 2,
+   "speaker": "blue",
+   "mood": "surprised",
+   "place": "bubble",
+   "text": "I've never caught lunch before."
+  },
+  {
+   "id": "bench",
+   "on": "rests:bench",
+   "stage": "the-school-bell",
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "bubble",
+   "text": "I always eat at the far end. Quieter."
+  },
+  {
+   "id": "lunch_spot",
+   "on": "done",
+   "speaker": "elder",
+   "mood": "thinking",
+   "place": "panel",
+   "text": "Where can I eat and still hear myself chew?",
+   "replies": [
+    {
+     "text": "We'll find a spot!",
+     "then": [
+      {
+       "speaker": "blue",
+       "mood": "joy",
+       "text": "I'll check there's room for your shell."
+      }
+     ]
+    },
+    {
+     "text": "How far can you walk?",
+     "then": [
+      {
+       "speaker": "elder",
+       "mood": "thinking",
+       "text": "Miles, {name}. Which day is lunch?",
+       "text_without_name": "Oh, miles. Which day is lunch?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "whistles",
+   "on": "done",
+   "hook": "give_hint_items",
+   "speaker": "elder",
+   "mood": "joy",
+   "place": "panel",
+   "text": "Take a few whistles, {name}.",
+   "text_without_name": "Here are a few whistles for you to keep."
+  },
+  {
+   "id": "call",
+   "on": "done",
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "panel",
+   "text": "Stuck? Use one to call me. I'd better set off now."
+  }
+ ]
+}

@@ -50,6 +50,7 @@ const ExpiredGames = preload("res://services/expired_games.gd")
 const PlatformGamesFlow = preload("res://presentation/platform_games_flow.gd")
 const IdentityWait = preload("res://presentation/identity_wait.gd")
 const DisplayNameFlow = preload("res://presentation/display_name_flow.gd")
+const FirstOpeningFlow = preload("res://presentation/first_opening_flow.gd")
 const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
 const PollenPlayFlow = preload("res://presentation/pollen_play_flow.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
@@ -308,6 +309,8 @@ var fruit_unlock_toasts: FruitUnlockToasts = _host_fruit_unlock_toasts()
 # End of Fruits page and play.
 ## Play Solo: the Chapters page and which chapter a card opens.
 var journey_flow: JourneyFlow = _host_journey_flow()
+## A brand new player's first opening, before Home.
+var first_opening := FirstOpeningFlow.new(self)
 ## Adding a room partner as a friend (the room list's menu).
 var partner_friends: RefCounted = PartnerFriends.new(_names_scope, _friends_client)
 ## Sends Pollen claims that wait and reads the wallet when this phone has none
@@ -388,6 +391,7 @@ func _ready() -> void:
 	StartupTrace.mark("saves")
 	home_keepsakes.load_data()
 	home_keepsakes.activate()
+	first_opening.decide()
 	StartupTrace.mark("keepsakes")
 	if soundscape==null:
 		soundscape=Soundscape.new()
@@ -834,6 +838,7 @@ func _show_home() -> void:
 	# Reads the screen just left no longer wants stop waiting (RequestQueue.drop_unwanted).
 	if api != null and api.has_method("drop_unwanted_requests"): api.drop_unwanted_requests()
 	redo_home_card.home_shown()
+	first_opening.home_shown()
 
 ## Home's Wardrobe row and the monthly Pollen card: the Wardrobe, whose Back returns to Home.
 ## Before this run's first capabilities answer the row shows as if it works

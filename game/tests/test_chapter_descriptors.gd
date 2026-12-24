@@ -394,7 +394,7 @@ func _home_keepsakes() -> void:
 		_check(slot is Array and slot.size() == 2 and slot.all(func(value: Variant) -> bool: return value is float or value is int), "The keepsake slot of %s is [x, z]" % key)
 		var words := _sorted(keepsake.get("copy", {}).keys())
 		words.erase("held_action")
-		_same(words, ["action", "hard", "name", "together", "top"], "Keepsake copy of " + key)
+		_same(words, ["action", "name"] if Index.data(key).solo_only else ["action", "hard", "name", "together", "top"], "Keepsake copy of " + key)
 		if keepsake.get("copy", {}).has("held_action"): _check(str(keepsake.copy.held_action) != "" and load(str(keepsake.builder)).new().press_again() == "switch", "Only a keepsake switched off by the next press has words for while it is on: " + key)
 		for word: Variant in keepsake.get("copy", {}).values(): _check(word is String and not str(word).is_empty() and not str(word).contains("-"), "Keepsake copy of %s is plain text without dashes: %s" % [key, word])
 		for beat: Variant in keepsake.get("sounds", {}):

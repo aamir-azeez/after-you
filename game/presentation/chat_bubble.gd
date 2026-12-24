@@ -256,7 +256,7 @@ func _draw() -> void:
 		draw_line(points[0] + inset, points[2] - inset, FILL, 3.0)
 	var dot_center := Vector2(body.position.x + _pad.x + _dot * 0.5, body.get_center().y)
 	draw_circle(dot_center, _dot * 0.5 + 1.5, EDGE)
-	draw_circle(dot_center, _dot * 0.5, Art.SPIRITS.get(color, Art.PEACH))
+	draw_circle(dot_center, _dot * 0.5, Art.SPIRITS.get(color, Color.from_string(color, Art.PEACH)))
 	var at := Vector2(dot_center.x + _dot * 0.5 + 8.0, body.get_center().y + float(font_size) * 0.36)
 	if _wrapped:
 		var top := body.get_center().y - _text_size.y * 0.5 + _nunito().get_ascent(font_size)

@@ -8,8 +8,9 @@ const DATA := {
 	"world": "res://presentation/pip_school_world.gd",
 	"scene": "res://pip_school.tscn",
 	"local_path": "user://pip-school-journey-v1.json",
-	"released": false,
 	"solo_only": true,
+	"opens_game": true,
+	"leads_picker": true,
 	"turn_clock": false,
 	"copy": {
 		"title": PlayerCopy.PIP_SCHOOL_TITLE,
@@ -40,11 +41,15 @@ const DATA := {
 			"hint_b": PlayerCopy.PIP_SCHOOL_STAGE_4_HINT_B,
 		},
 	},
+	# Elder Cane's words and when each is due (services/talk_cues.gd).
+	"talk": "res://content/talk/pip_school.json",
 	"block_source": ["res://core/journey/pip_school_catalog.gd", "source"],
 	"thumbnail": "res://assets/chapter_thumbnails/pip-school.png",
 	"keepsakes": [
 		{"stage_id": "first-walk", "title": PlayerCopy.PIP_SCHOOL_STAGE_1_TITLE},
 		{"stage_id": "hold-the-plank", "title": PlayerCopy.PIP_SCHOOL_STAGE_2_TITLE},
+		{"stage_id": "hands-full", "title": PlayerCopy.PIP_SCHOOL_STAGE_3_TITLE},
+		{"stage_id": "the-school-bell", "title": PlayerCopy.PIP_SCHOOL_STAGE_4_TITLE},
 	],
 	# The chapter's keepsake on Home (presentation/keepsakes/).
 	"home_keepsake": {
@@ -54,11 +59,8 @@ const DATA := {
 		"copy": {
 			"name": PlayerCopy.PIP_SCHOOL_KEEPSAKE_NAME,
 			"action": PlayerCopy.PIP_SCHOOL_KEEPSAKE_ACTION,
-			"together": PlayerCopy.PIP_SCHOOL_KEEPSAKE_TOGETHER,
-			"hard": PlayerCopy.PIP_SCHOOL_KEEPSAKE_HARD,
-			"top": PlayerCopy.PIP_SCHOOL_KEEPSAKE_TOP,
 		},
-		"sounds": {"base": "garden_opened", "together": "lift_ready", "hard": "bell_rung", "top": "island_bloomed"},
+		"sounds": {"base": "bell_rung"},
 	},
 	"server": {"flag": "PIP_SCHOOL_CHAPTER_ENABLED", "max_branches": 7},
 }

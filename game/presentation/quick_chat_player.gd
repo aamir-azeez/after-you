@@ -47,22 +47,24 @@ func show_line(slot: String, args: Array) -> void:
 ## `text` over the pip in `slot` as the same bubble. A friend's typed line passes `on_reply`: its bubble then ends in a reply
 ## arrow and a tap on it calls it (the in-game bar opens marked "Replying to <name>"), and it stays a little longer to be tapped.
 func show_text(slot: String, text: String, on_reply: Callable = Callable(), on_hold: Callable = Callable()) -> void:
-	if text.is_empty() or not QuickChat.enabled(settings) or not is_instance_valid(world) or not is_instance_valid(hud): return
+	if text.is_empty() or not QuickChat.enabled(settings) or not is_instance_valid(world): return
 	var actors: Variant = world.get("actors")
-	var actor: Variant = actors.get(slot) if actors is Dictionary else null
-	var camera: Variant = world.get("camera")
-	if not actor is Node3D or not camera is Camera3D: return
-	clear(slot)
-	var color := str(Look.SLOT_COLOR_NAMES.get(slot, "peach"))
+	show_over(actors.get(slot) if actors is Dictionary else null, slot, str(Look.SLOT_COLOR_NAMES.get(slot, "peach")), text, ChatBubble.SECONDS if not on_reply.is_valid() else REPLY_SECONDS, on_reply, on_hold)
+
+## The bubble itself over any figure standing in the world, whoever speaks: one at a time per `key`, `seconds` long.
+func show_over(actor: Variant, key: String, color: String, text: String, seconds: float, on_reply: Callable = Callable(), on_hold: Callable = Callable()) -> void:
+	var camera: Variant = world.get("camera") if is_instance_valid(world) else null
+	if text.is_empty() or not is_instance_valid(hud) or not actor is Node3D or not camera is Camera3D: return
+	clear(key)
 	var refs := [weakref(camera), weakref(actor), weakref(hud)]
 	var holder := [null]
 	var follow := func() -> Variant: return _placed(EndReactions.point_above(refs[0], refs[1], refs[2], ChatBubble.HEIGHT), holder[0], EndReactions.point_above(refs[0], refs[1], refs[2], ChatBubble.HEAD))
 	var at: Variant = EndReactions.point_above(camera, actor, hud, ChatBubble.HEIGHT)
 	if not at is Vector2: return
-	var bubble: Control = ChatBubble.pop(hud, at, text, color, settings, ChatBubble.SECONDS if not on_reply.is_valid() else REPLY_SECONDS, follow, on_reply, on_hold)
+	var bubble: Control = ChatBubble.pop(hud, at, text, color, settings, seconds, follow, on_reply, on_hold)
 	holder[0] = bubble
-	if bubble != null: bubble.set_meta("slot", slot)
-	_shown[slot] = bubble
+	if bubble != null: bubble.set_meta("slot", key)
+	_shown[key] = bubble
 
 ## Keeps the bubble over `slot` on screen and glowing while its reply is written (on), or lets it fade out again (off).
 func answering(slot: String, on: bool) -> void:

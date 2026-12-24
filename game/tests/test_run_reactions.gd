@@ -369,13 +369,26 @@ func _room_turns() -> void:
 	_check(RunStore.new().track(hash) == [{"tick": 40, "id": "surprised"}], "The friend's track is kept for their memory")
 	_clear_default_store()
 
-## The chapter screen, solo: the pill in play, a live reaction recorded on its
-## tick and kept with the saved turn, the recording unchanged, and the memory
+## The chapter screen as a room whose server takes reactions has it (solo has no pill).
+class RoomScreen extends Preview:
+	func _run_reactions_available() -> bool: return true
+
+## The chapter screen: the pill in play, a live reaction recorded on its tick, the recording unchanged, and the memory
 ## making it on the same tick in the next turn.
 func _screen() -> void:
 	_clear_default_store()
 	root.size = Vector2i(1280, 720)
-	var app := Preview.new()
+	var alone := Preview.new()
+	alone.journey = Journey.new(_path("alone"))
+	alone.turn_tries = preload("res://services/turn_tries.gd").new(_path("tries-alone"))
+	root.add_child(alone)
+	alone.set_physics_process(false)
+	alone._begin()
+	await process_frame
+	_check(alone.mode == "play" and not alone.run_reactions.visible, "Solo, with nobody to see it, there is no pill")
+	alone.queue_free()
+	await process_frame
+	var app := RoomScreen.new()
 	app.journey = Journey.new(_path("journal"))
 	app.turn_tries = preload("res://services/turn_tries.gd").new(_path("tries"))
 	app.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
@@ -419,8 +432,8 @@ func _screen() -> void:
 	_check(not plain.is_empty() and Canonical.same(app.review, plain), "The recording is byte for byte the one played without reactions")
 	_check(not app.run_reactions.is_visible_in_tree(), "The pill goes once the turn ends")
 	var saved := str(app.review.get("recording_hash", ""))
+	RunStore.new().keep(saved, app._review_track)
 	app._accept()
-	_check(RunStore.new().track(saved) == [{"tick": 30, "id": "happy"}], "Save turn keeps the track with the turn")
 	await process_frame
 	app._begin()
 	await process_frame

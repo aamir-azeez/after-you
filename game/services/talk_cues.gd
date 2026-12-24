@@ -1,0 +1,113 @@
+extends RefCounted
+## When a level's characters speak. A chapter's descriptor names its talk file ("talk", under content/talk/):
+## {"lines": [...]}, in order, each line whole with its words, its replies and what sets it off:
+##   "id", "speaker", "mood", "place" ("bubble", "panel" or "big_moment"), "text", "text_without_name" (when "text" uses
+##   {name}) and "replies" (services/talk_run.gd);
+##   "on": what sets it off, "stage": only in that stage, "turn": only on that turn of the stage, "after": seconds (for
+##   "still"), "before": an event that makes a "still" line pointless once it has happened, "while": a true flag of the
+##   snapshot ("objective_done") or an action on offer ("action:take"), "hook": what to ask the game for before the line
+##   (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something.
+## `on` is "open" (the full talk before the level's very first turn), "done" (the full talk after its ending), "turn" (a live
+## turn begins), "watch" (the friend's turn starts playing back), "still" (the player has not touched anything for `after`
+## seconds), "walked" (the first step of a turn), "pad:<id>" (the live pip steps on it), "action:<id>" (that action is on
+## offer, as "action:throw"), "rests:<spot>" (an item is set down at that spot), or any event of the simulation as it is
+## ("bridge_opened:plank", "dropped:p0").
+## Each line in play speaks once per visit to the level. This only watches: it never pauses, steps or reads input for the game.
+signal line_due(line: Dictionary)
+const TICK_RATE := 30.0
+const MOVED := 2
+var _cues: Array = []
+var _said: Dictionary = {}
+var _seen: Dictionary = {}
+var _stage := ""
+var _turn := 0
+var _still := 0
+var _spot := Vector2i.MAX
+var _pads: Dictionary = {}
+var _offered := ""
+var _rests: Dictionary = {}
+
+func setup(lines: Array) -> void:
+	_cues = lines
+
+## The lines of a talk file, [] when it does not load.
+static func read(path: String) -> Array:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if not path.is_empty() else null
+	return parsed.lines if parsed is Dictionary and parsed.get("lines") is Array else []
+
+## The lines of the full talk at `moment` ("open" or "done"), in order.
+func talk(moment: String) -> Array:
+	return _cues.filter(func(cue: Dictionary) -> bool: return str(cue.on) == moment)
+
+func active() -> bool:
+	return not _cues.is_empty()
+
+## A moment the screen knows ("watch").
+func raise(event: String, stage: String = "", turn: int = 0) -> void:
+	if not stage.is_empty() and stage != _stage: _seen = {}
+	if not stage.is_empty(): _stage = stage
+	if turn > 0: _turn = turn
+	_happened(event)
+
+## A live turn is at its first tick.
+func turn_began(state: Dictionary) -> void:
+	if not active(): return
+	_still = 0
+	_spot = Vector2i.MAX
+	_pads = state.get("hold_pads", {}).duplicate()
+	_offered = str(state.get("context_action", {}).get("id", ""))
+	_rests = {}
+	for id: Variant in state.get("mechanisms", {}).get("items", {}): _rests[id] = str(state.mechanisms.items[id].get("spot", ""))
+	raise("turn", str(state.get("stage_id", "")), int(state.get("turn_number", 1)))
+
+## One shown tick of the live turn.
+func step(state: Dictionary) -> void:
+	if not active(): return
+	for event: Variant in state.get("events", []): _happened(str(event))
+	var player: Dictionary = state.get("players", {}).get(str(state.get("active_slot", "")), {})
+	var spot := Vector2i(int(player.get("x", 0)), int(player.get("z", 0)))
+	var pads: Dictionary = state.get("hold_pads", {})
+	for id: Variant in pads:
+		if bool(pads[id]) and not bool(_pads.get(id, false)): _happened("pad:%s" % id)
+	_pads = pads.duplicate()
+	var items: Dictionary = state.get("mechanisms", {}).get("items", {})
+	for id: Variant in items:
+		var spot_id := str(items[id].get("spot", ""))
+		if not spot_id.is_empty() and spot_id != str(_rests.get(id, "")): _happened("rests:" + spot_id)
+		_rests[id] = spot_id
+	var action: Dictionary = state.get("context_action", {})
+	var offer := str(action.get("id", "")) if bool(action.get("enabled", false)) else ""
+	if offer != _offered and not offer.is_empty(): _happened("action:" + offer)
+	_offered = offer
+	if _spot != Vector2i.MAX and (spot - _spot).length() >= MOVED:
+		_still = 0
+		_happened("walked")
+	else: _still += 1
+	_spot = spot
+	for index in _cues.size():
+		var cue: Dictionary = _cues[index]
+		if str(cue.on) == "still" and _still >= int(float(cue.get("after", 3.0)) * TICK_RATE): _try(index, state)
+
+func _holds(what: String, state: Dictionary) -> bool:
+	return "action:" + _offered == what if what.begins_with("action:") else bool(state.get(what, false))
+
+func _happened(event: String) -> void:
+	for index in _cues.size():
+		if str(_cues[index].on) == event: _try(index)
+	_seen[event] = true
+
+func _try(index: int, state: Dictionary = {}) -> void:
+	if _said.has(index): return
+	var cue: Dictionary = _cues[index]
+	if cue.has("stage") and str(cue.stage) != _stage: return
+	if cue.has("turn") and int(cue.turn) != _turn: return
+	if cue.has("before") and _seen.has(str(cue.before)): return
+	if cue.has("while") and not _holds(str(cue["while"]), state): return
+	_said[index] = true
+	line_due.emit(cue)
+
+## `line`'s words for a player called `name`, or for one with no name to use.
+static func words(line: Dictionary, name: String) -> String:
+	var text := str(line.get("text", ""))
+	if not text.contains("{name}"): return text
+	return text.replace("{name}", name) if not name.is_empty() else str(line.get("text_without_name", ""))

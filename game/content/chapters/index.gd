@@ -53,9 +53,15 @@ const OPTIONAL := {
 	## chain, so it neither opens a chapter nor waits for one
 	## (services/chapter_registry.gd shared_keys()).
 	"solo_only": false,
+	## true for the level a brand new player is taken to before Home (services/first_opening.gd), marked "Start here" in
+	## Play Solo until any level is finished.
+	"opens_game": false,
 	## false shows no turn clock: the turns are as long as the rules allow and the
 	## player is never told to hurry.
 	"turn_clock": true,
+	## The level's talking characters: a file under content/talk/, every line with its replies and when it is due
+	## (services/talk_cues.gd). "" for a level where nobody talks.
+	"talk": "",
 	## Journey stages' {stage_id: {title, hint_a, hint_b}}, and optionally
 	## goal_a or goal_b: where that turn ends, shown on the goal card.
 	"stage_copy": {},
@@ -78,7 +84,8 @@ const OPTIONAL := {
 	## "action" (the Explore button's words), optionally "held_action" (its
 	## words while it is on, for a keepsake that holds its end state and is
 	## switched off by the next press: the Lighthouse's lamp), and the
-	## names of its "together", "hard" and "top" pieces} as PlayerCopy constants,
+	## names of its "together", "hard" and "top" pieces, none for a "solo_only" chapter, whose keepsake never
+	## changes} as PlayerCopy constants,
 	## "sounds": {beat ("base", "together", "hard", "top"): a cue name of
 	## services/sound_cues.gd CUES}}. {} for none.
 	"home_keepsake": {},

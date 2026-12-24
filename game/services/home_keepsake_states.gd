@@ -31,7 +31,8 @@ static var _entries: Dictionary = {}
 ## nothing) keeps the free ones.
 ## Each: {"id": level id, "key": the chapter key holding its home_keepsake,
 ## "keepsake": that field, "title": the chapter's title, "paid", "places": its
-## keepsake ledger place ids, "hard": it has Hard plays}.
+## keepsake ledger place ids, "hard": it has Hard plays,
+## "upgrades": it can be upgraded at all (a solo only chapter's never is)}.
 ## Worked out once per build kind; read-only.
 static func entries(free_only: bool = false) -> Array:
 	if _entries.has(free_only): return _entries[free_only]
@@ -49,7 +50,7 @@ static func entries(free_only: bool = false) -> Array:
 		if free_only and is_paid: continue
 		var keepsake: Dictionary = Index.data(key).home_keepsake
 		(paid if is_paid else free).append({"id": level, "key": key, "keepsake": keepsake, "title": str(Registry.descriptor(key).get("title", "")),
-			"paid": is_paid, "places": places, "hard": HardMode.eligible(key)})
+			"paid": is_paid, "places": places, "hard": HardMode.eligible(key), "upgrades": not Registry.solo_only(key)})
 	var result: Array = free
 	result.append_array(paid)
 	for entry: Dictionary in result: entry.make_read_only()
@@ -110,7 +111,7 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 		item.hard = hard_mark.get("solo", false)
 		item.top = hard_mark.get("together", false)
 		item.base = all_solo or all_friend or item.hard or item.top
-		item.together = all_friend or item.top
+		item.together = entry.get("upgrades", true) and (all_friend or item.top)
 		if item.base: item.look = "keepsake"
 		elif any_stage: item.look = "started"
 		elif not next_found:
@@ -120,7 +121,7 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 		counts.keepsakes[1] += 1
 		counts.keepsakes[0] += int(item.base)
 		var top_counts: bool = entry.hard and together_hard
-		counts.upgrades[1] += 1 + int(entry.hard) + int(top_counts)
+		counts.upgrades[1] += int(entry.get("upgrades", true)) + int(entry.hard) + int(top_counts)
 		counts.upgrades[0] += int(item.together) + int(item.hard) + int(item.top and top_counts)
 		if entry.hard:
 			counts.hard[1] += 1
