@@ -66,17 +66,17 @@ func _make(kind: String, pulled: Node3D, hinge: Vector3, out: Vector3, size: Vec
 	var own := Sets.of(kind)
 	var fold: Dictionary = Sets.row(kind).fold
 	deck = pulled
-	root = pulled
-	roots.append(pulled)
+	# Its table is the crossing's own deck: it marks that deck's shadow itself, below.
+	_root("FoldTable", Vector3.ZERO, pulled, false)
 	anchor = pulled
 	_across_x = across_x
 	_span = Vector2(low, high)
 	_size = Vector2(float(fold.size[0]), float(fold.size[1]))
 	var frame := Node3D.new()
-	frame.name = "FoldTable"
+	frame.name = "Hinge"
 	frame.position = hinge
 	frame.basis = Basis(Vector3.UP, atan2(out.x, out.z)) * Basis.from_scale(Vector3(size.x / float(fold.size[0]), 1.0, size.y / float(fold.size[1])))
-	pulled.add_child(frame)
+	root.add_child(frame)
 	_table = Node3D.new()
 	frame.add_child(_table)
 	SpaceSet.build(_table, {"kind": kind, "whole": true}, 1.0, true)
@@ -88,7 +88,7 @@ func _make(kind: String, pulled: Node3D, hinge: Vector3, out: Vector3, size: Vec
 	ContactShadows.mark(pulled, true)
 	_stay = Node3D.new()
 	_stay.name = "Stay"
-	pulled.add_child(_stay)
+	root.add_child(_stay)
 	_pose()
 
 ## Ties the table to the control standing at `at` (deck-local m, on its floor); pips step onto it from the floor whose

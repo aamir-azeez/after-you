@@ -92,8 +92,8 @@ static func _box(top: Dictionary) -> Rect2:
 
 ## What jumping skips on this stage as it starts, as messages: a shut crossing whose two floors one pip gets to anyway,
 ## alone or off its friend's head (unless all it reaches there beyond its own floor is in `boosts`, the level's word that it is meant), and a goal
-## both pips get to alone with nothing opened, which leaves no puzzle. Between floors of two heights only the way up
-## counts: falling down is free. `climbs`: floors empty hands are meant to jump up to; a goal on one must need an item
+## both pips get to alone with nothing opened, which leaves no puzzle. Where a level has `climbs`, only the way up between
+## floors of two heights counts: falling down is free. `climbs`: floors empty hands are meant to jump up to; a goal on one must need an item
 ## (full hands never jump).
 static func skips(sim: RefCounted, boosts: Array, climbs: Array = []) -> Array[String]:
 	var found: Array[String] = []
@@ -119,9 +119,10 @@ static func skips(sim: RefCounted, boosts: Array, climbs: Array = []) -> Array[S
 				if ends[0] == ends[1] or not (could.has(ends[0]) and could.has(ends[1])): continue
 				# A boost floor is meant to be reached off a head: that excuses the way onto it, never one on from it.
 				if boost and ends.all(func(end: String) -> bool: return end == str(start.surface_id) or end in boosts): continue
-				var tall := _floors(sim, ends)
+				# Which way up matters only where a level climbs.
+				var tall: Array = [] if climbs.is_empty() else _floors(sim, ends)
 				var from := ""
-				if int(tall[0].top) != int(tall[1].top):
+				if not tall.is_empty() and int(tall[0].top) != int(tall[1].top):
 					if int(tall[0].top) > int(tall[1].top): ends.reverse()
 					if ends[1] in climbs or not closure(sim, [ends[0]], boost).has(ends[1]): continue
 					from = ends[0]

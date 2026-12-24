@@ -101,7 +101,7 @@ func advance(delta: float, clock: float, _pips: PackedVector3Array, still: bool)
 	_pose(clock, still)
 
 ## The stage opens: the canvas is still in the air.
-func rise() -> void:
+func rise(_play: Callable = Callable()) -> void:
 	if _thrown: _drop = 0.0
 
 ## The corners of what goes up on this stage, and of canvas still to come down, for a view that holds it.

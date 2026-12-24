@@ -5,6 +5,7 @@ extends RefCounted
 ## floor under the bay by a rail along the floor to a tent pole that slides out of its sleeve at the floor's edge, one on a
 ## floor over it by a guy rope from a peg at that edge. Each bay of a stage has a colour of its own ("tint"), worn by its
 ## hem and by everything that pulls it, from the plug at the pad to the knob on the canvas.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 ## The stripes on top (soft, so either pip shows on them) and on the walls (the street's own orange and blue).
@@ -35,7 +36,7 @@ var _links: Array = []
 var _center := Vector2.ZERO
 
 static func build(rect: Rect2, bottom: float, top: float, deck: Node3D, parent: Node3D, pulls: Array, tint: int) -> RefCounted:
-	var bay: RefCounted = load("res://presentation/kit/pieces/canvas_bay.gd").new()
+	var bay: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/canvas_bay.gd").new()
 	bay._make(rect, bottom, top, deck, parent, pulls, TINTS[tint % TINTS.size()])
 	return bay
 

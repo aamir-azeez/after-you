@@ -25,6 +25,8 @@ const PIECES := {"flat": "04_cart_flat", "van": "04_cart_cage", "coach": "04_car
 const ENDING := "lost_luggage"
 ## Off a friend's head on the tug's bonnet the first dock is in reach: no hint says so.
 const BOOSTS := ["quay-one"]
+## The case waits in a net until it is picked up.
+const RESTS := ["throw-over", "throw-up"]
 const QUAY := 265
 const BOX := 270
 ## The train, tail to nose: each car's length, height and how far its tail is from the train's (cm).

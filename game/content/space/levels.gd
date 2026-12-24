@@ -11,6 +11,7 @@ extends RefCounted
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
 ##   const ALSO := {stage id: [{"name", "turns"}]}  (optional) other ways through, checked like ROUTE
 ##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
+##   const RESTS := [throw ids]        (optional) throws that wait where they land, so nobody has to catch them
 ##   const CLIMBS := [surface ids]      (optional) floors empty hands are meant to jump up to: the goal then needs an item, as full hands can't jump
 ##   const ENDING                       (optional) its last scene (services/ending_scene.gd): the data itself, or the name of
 ##                                      a file under content/endings

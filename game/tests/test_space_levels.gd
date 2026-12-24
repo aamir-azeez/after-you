@@ -102,6 +102,8 @@ const SLACK := 20
 
 func _throws(level: Dictionary, stage: Dictionary, stage_id: String, checkpoint: Dictionary) -> void:
 	for thrown: Dictionary in stage.get("throws", []):
+		# One a level's RESTS names waits where it lands, in a net: nobody has to catch it.
+		if str(thrown.id) in Space._own(_key, "RESTS", []): continue
 		var sim: RefCounted = Play.turn(_key, stage_id, [], checkpoint.duplicate(true)).sim
 		for id: Variant in sim._routes: sim._routes[id] = true
 		var mark: Dictionary = thrown.mark

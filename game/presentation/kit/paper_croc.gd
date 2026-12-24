@@ -220,7 +220,7 @@ func present(finished: bool, immediate: bool) -> void:
 		_pose()
 
 ## Folded flat, then up as the page over him turns.
-func rise() -> void:
+func rise(_play: Callable = Callable()) -> void:
 	_from = {"stand": -0.6, "open": 0.0}
 	_now = _from.duplicate()
 	_goal = _poses[0].duplicate()
