@@ -21,6 +21,34 @@ class Phone extends "res://main.gd":
 		_open_chapter_preview(scene, replay_context, hard)
 	func _toast(text: String) -> void:
 		said.append(text)
+	## Set before it enters the tree: _ready then reads the account from it.
+	var keychain: Node
+	func _setup_turn_notifications() -> void:
+		if keychain != null:
+			secrets.free()
+			secrets = keychain
+			add_child(secrets)
+			secrets.completed.connect(_secret_completed)
+		super()
+
+## A secure store that answers only once released, so the account is still being read.
+class Keychain extends Node:
+	signal completed(id: String, operation: String, payload: Dictionary)
+	signal failed(id: String, operation: String, code: String)
+	var values: Dictionary = {}
+	var held: Array = []
+	var released := false
+	func is_available() -> bool: return true
+	func get_secret(name: String) -> String:
+		var id := "read-" + name
+		held.append([id, {"found": values.has(name), "value": values.get(name)}])
+		if released: release.call_deferred()
+		return id
+	func release() -> void:
+		released = true
+		while not held.is_empty():
+			var answer: Array = held.pop_front()
+			completed.emit(answer[0], "get", answer[1])
 
 ## Every saved attempt passes, so attempts can differ without a recording for each.
 class Passing extends Journey:
@@ -67,8 +95,9 @@ func _run() -> void:
 	print("HOME REPLAYS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-func _phone() -> Node:
+func _phone(keychain: Node = null) -> Node:
 	var app := Phone.new()
+	app.keychain = keychain
 	app.saves = Storage.new(directory + "/save.json")
 	app.saves.data.settings.haptics = false
 	viewport.add_child(app)
@@ -256,10 +285,22 @@ func _back_from_hard_run(app: Node) -> void:
 	app.opened.clear()
 	await flow.launch_hard_run({"chapter_key": Registry.RELAY, "id": "synthetic", "parts": 1}, 0)
 	_check(app.opened.size() == 1 and app.opened[0].hard.get("kind") == "watch", "A Hard run opens to watch")
-	app._show_home()
-	flow.shared_replay_room = ""
-	flow._shared_preview_id = ""
-	flow.show_after_replay()
+	# The viewer is another scene: Back builds a new Home, which has yet to read the account.
+	app.queue_free()
+	await process_frame
+	var keychain := Keychain.new()
+	keychain.values["player_identity"] = JSON.stringify({"player_id": HOST, "device_token": "synthetic-token"})
+	ScreenSwitch._arrival = LeaveRoute.REPLAYS
+	app = _phone(keychain)
+	flow = app.replays_flow
+	app.shared_replays = Shared.new(api, app._relay_identity, _cache, _online)
+	_check(app.identity_loading and app.mode == "shared_replays" and is_instance_valid(flow._shared_replay_loading_bar) and not _has_text(app.overlay, PlayerCopy.MAIN_1E12325B0B49), "Back from it on a new Home: Together waits for the account (%s)" % app.mode)
+	keychain.release()
+	var guard := 0
+	while app.identity_loading and guard < 100:
+		guard += 1
+		await process_frame
+	flow.service_shared_replays()
 	await _finish_load(app)
 	_check(app.mode == "shared_memories" and flow.shared_replay_room == room and flow._shared_preview_id == "p0-1", "Back from it: Together, the same room and part (%s %s %s)" % [app.mode, flow.shared_replay_room, flow._shared_preview_id])
 

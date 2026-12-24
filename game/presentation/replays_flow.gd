@@ -592,7 +592,7 @@ func _replay_row_title(title: Button) -> void:
 	for state: String in ["hover","pressed","hover_pressed"]:
 		title.add_theme_color_override("font_"+state+"_color",MINT)
 
-func _replay_row_card(thumb_key: String, title_text: String, caption_text: String, selected: bool, open: Callable, enabled: bool=true, below: Control=null) -> Dictionary:
+func _replay_row_card(thumb_key: String, title_text: String, caption_text: String, selected: bool, open: Callable, below: Control=null) -> Dictionary:
 	## Shared Solo/Together replay row. The whole card is one tap target: an
 	## invisible full-card button sits under the art, title and caption, which
 	## let presses through, so the caption, art and padding select the row like
@@ -614,7 +614,6 @@ func _replay_row_card(thumb_key: String, title_text: String, caption_text: Strin
 	hit.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	if _replay_hit_style == null: _replay_hit_style=StyleBoxEmpty.new()
 	for state: String in ["normal","hover","pressed","hover_pressed","disabled","focus"]: hit.add_theme_stylebox_override(state,_replay_hit_style)
-	hit.disabled=not enabled
 	hit.pressed.connect(open)
 	panel.add_child(hit)
 	var pad := MarginContainer.new()
@@ -640,7 +639,6 @@ func _replay_row_card(thumb_key: String, title_text: String, caption_text: Strin
 	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.custom_minimum_size.y=48
 	_replay_row_title(title)
-	title.disabled=not enabled
 	textcol.add_child(title)
 	var caption: Label = host._paragraph(caption_text,260)
 	caption.add_theme_font_size_override("font_size",17)
@@ -653,7 +651,7 @@ func _replay_row_card(thumb_key: String, title_text: String, caption_text: Strin
 		textcol.add_child(gap)
 		textcol.add_child(below)
 	rowbox.add_child(textcol)
-	return {"panel":panel,"rowbox":rowbox,"title":title,"hit":hit}
+	return {"panel":panel,"rowbox":rowbox}
 
 ## Try counts for the list being drawn (services/turn_tries.gd), read once a draw.
 var _turn_tries: RefCounted
@@ -1555,7 +1553,7 @@ func _shared_memory_row(row: Dictionary, part: int, selected: bool, wide: bool) 
 			if not row.get("cached",false): _save_shared_memory(key,row)
 		else:
 			_open_shared_memory(key,row)
-	var card := _replay_row_card(_shared_room_thumb_key(),str(row.get("title","Replay")),"Part %d · %s" % [part,"Saved offline" if row.get("cached",false) else "Download replay"],selected,open,true,_tries_row(_shared_turns(row)))
+	var card := _replay_row_card(_shared_room_thumb_key(),str(row.get("title","Replay")),"Part %d · %s" % [part,"Saved offline" if row.get("cached",false) else "Download replay"],selected,open,_tries_row(_shared_turns(row)))
 	var panel: PanelContainer=card.panel
 	var rowbox: HBoxContainer=card.rowbox
 	var play := _shared_watch_button("Play",key,row,false,true)
