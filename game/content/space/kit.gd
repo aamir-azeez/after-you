@@ -47,12 +47,16 @@ const SOLIDS := {
 	"sunflower": [[0, 0, 8, 80]],
 	"cogs": [[0, 0, 16, 70]],
 	"star_jar": [[0, 0, 15, 45]],
+	"paper_lolly": [[0, 0, 9, 95], [0, 0, 30, 130, 1]],
+	"mouthwash": [[0, 0, 24, 90]],
+	"apple_core": [[0, 0, 19, 45]],
+	"no_biting": [[0, 0, 8, 80]],
 	"glasshouse": [[0, 0, 52, 34], [0, 0, 40, 54], [0, 0, 24, 66], [0, 0, 10, 70]],
 }
 ## Lines ("from", "to"), as a row of circles: [half the width, top].
 const LINES := {"hedge": [18, 48], "stone_wall": [14, 30], "fence": [5, 37], "star_fence": [5, 40]}
 ## Walked through, over or under: nothing to stand on.
-const SOFT := ["flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass", "star_flowers", "crater", "moon_hen", "moth", "lantern_string", "paper_plane", "leaf_bough"]
+const SOFT := ["flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass", "star_flowers", "crater", "moon_hen", "moth", "lantern_string", "paper_plane", "leaf_bough", "paper_sweet"]
 ## Kinds the space world builds itself (presentation/space_world.gd), listed under "space": {"builds"}.
 const BUILDS := ["rocket", "glasshouse"]
 

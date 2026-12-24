@@ -55,6 +55,7 @@ const PRESETS := {
 	"sunset_dust": {"vista": "sunset_dust", "sky": Color("c76f77"), "ambient": Color("f2d0c4"), "ambient_energy": 0.38, "sun": Color("ffe0b0"), "sun_energy": 0.72, "bounce": Color("c98aa8"), "bounce_energy": 0.28, "stars": Color("fff0c8")},
 	"glow_shell": {"vista": "glow_shell", "sky": Color("a87a94"), "ambient": Color("f3dcd0"), "ambient_energy": 0.40, "sun": Color("ffe9cc"), "sun_energy": 0.66, "bounce": Color("d3a0b4"), "bounce_energy": 0.30, "stars": Color("fff6da")},
 	"lantern_night": {"vista": "lantern_night", "sky": Color("57428c"), "ambient": Color("cfc0e6"), "ambient_energy": 0.40, "sun": Color("ffe8c8"), "sun_energy": 0.68, "bounce": Color("a58ad6"), "bounce_energy": 0.32, "stars": Color("fff2cf")},
+	"mint_paper": {"vista": "mint_paper", "sky": Color("bfe8d6"), "ambient": Color("eaf5ec"), "ambient_energy": 0.42, "sun": Color("fff3dc"), "sun_energy": 0.70, "bounce": Color("b4dccb"), "bounce_energy": 0.26, "stars": Color("ffffff")},
 	"golden_sun": {"vista": "golden_sun", "sky": Color("f1d7a4"), "ambient": Color("f7ead2"), "ambient_energy": 0.40, "sun": Color("fff0c4"), "sun_energy": 0.72, "bounce": Color("e6c49a"), "bounce_energy": 0.24, "stars": Color("ffffff")},
 }
 

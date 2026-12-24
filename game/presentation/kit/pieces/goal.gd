@@ -15,6 +15,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       (presentation/house_window.gd); lit, its shutters swing open.
 ##   "walled_window": the window set in a short plaster wall, so it never
 ##       stands free inside a room.
+##   "rinse_cup": the paper cup by a dentist's chair, two toothbrushes in the
+##       two pips' colours standing in it (kit/paper_art.gd), behind the plate.
 ##   "planter": the garden planter a seed is planted in (kit/pieces/socket.gd
 ##       planter()), its soil wide enough for the plate; the soil glows as
 ##       the goal lights.
@@ -45,6 +47,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## the world brightens, stood in the parent's space beside the goal. A window
 ## style also keeps `window` for house_window.gd present.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const PaperArt = preload("res://presentation/kit/paper_art.gd")
 const WindowVisual = preload("res://presentation/house_window.gd")
 const Look = preload("res://presentation/kit/look.gd")
 const Bell = preload("res://presentation/kit/pieces/bell.gd")
@@ -88,7 +91,7 @@ const PLANTER_RIM := 0.04
 ## PAD_SINK into it, so a pad's rim stays low enough to stand in (kit/
 ## prop_rules.gd STEP_ON) and a pressed board's top stays above the disc.
 ## A planter's is its soil's top (PLANTER_DRUM + 0.0325).
-const DISC_TOPS := {"bell": 0.065, "harbour_lantern": 0.05, "crest": 0.044, "window": 0.0475, "walled_window": 0.0475, "planter": PLANTER_DRUM + 0.0325}
+const DISC_TOPS := {"bell": 0.065, "harbour_lantern": 0.05, "crest": 0.044, "window": 0.0475, "walled_window": 0.0475, "rinse_cup": 0.044, "planter": PLANTER_DRUM + 0.0325}
 const PAD_SINK := 0.02
 ## Where each style's need sign hangs (its centre, goal space) and whether it
 ## needs a post of its own: over the tallest part (the bell's beam, the
@@ -102,6 +105,7 @@ const NEED_SIGNS := {
 	"walled_window": {"at": Vector3(0, 1.85, -0.44), "post": false},
 	"crest": {"at": Vector3(0, 1.45, -0.45), "post": true},
 	"planter": {"at": Vector3(0, 1.45, -0.45), "post": true},
+	"rinse_cup": {"at": Vector3(0, 1.75, -0.78), "post": true},
 }
 ## The bell style's frame, modelled in Blender (tools/blender/models/bell_frame.py).
 const FRAME := "res://assets/models/bell_frame.glb"
@@ -111,12 +115,12 @@ const BELL_FRAME_HALF := 0.55
 const HARBOUR := "res://assets/models/harbour_more.glb"
 ## A lit goal's light, before the look's lamp scale (kit/look.gd lamp_energy).
 const LIGHT_ENERGY := 1.2
-const STYLES := ["bell", "harbour_lantern", "crest", "window", "walled_window", "planter"]
+const STYLES := ["bell", "harbour_lantern", "crest", "window", "walled_window", "planter", "rinse_cup"]
 ## Styles whose cradle carries its owner's mark (kit/owner_mark.gd): the ones a
 ## spirit lights from in front, where the mark stands clear of the ornament.
 const MARKED := ["harbour_lantern", "window", "walled_window"]
 ## Root node names, one per style.
-const NAMES := {"bell": "CourtBell", "harbour_lantern": "HarbourLanternGoal", "crest": "GardenLightCrest", "window": "ArrivalWindowGoal", "walled_window": "ArrivalWindowGoal", "planter": "GardenPlanter"}
+const NAMES := {"bell": "CourtBell", "harbour_lantern": "HarbourLanternGoal", "crest": "GardenLightCrest", "window": "ArrivalWindowGoal", "walled_window": "ArrivalWindowGoal", "planter": "GardenPlanter", "rinse_cup": "RinseCupGoal"}
 const BELL_LIGHT := Color("ffd9a2")
 const SLATE := Color("6b8984")
 ## The plaster wall's plane, just behind the window's frame.
@@ -324,6 +328,7 @@ func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> 
 		"crest": _make_crest(radius_m)
 		"window", "walled_window": _make_window(radius_m)
 		"planter": _make_planter(radius_m)
+		"rinse_cup": _make_rinse_cup(radius_m)
 		_: _make_bell(radius_m)
 	parent.add_child(light)
 	for slot: String in PAD_SLOTS:
@@ -390,6 +395,21 @@ func _make_crest(radius_m: float) -> void:
 	var lamp := float(DISC_TOPS.crest) - PAD_SINK + PadKit.BOARD_TOP + CREST_OVER - float(DISC_TOPS.crest)
 	bell = Parts.cylinder(CREST_LAMP, lamp, Parts.LIGHT, Vector3(0, float(DISC_TOPS.crest) + lamp * 0.5, -plate_half(radius_m)), root)
 	_light(Parts.GOLD, 4.0, Vector3(0, 0.8, 0))
+
+func _make_rinse_cup(radius_m: float) -> void:
+	_base(radius_m, 0.044, Color("9ed9c3"))
+	ring = _ring(radius_m, Parts.CREAM, 0.06)
+	var stand := Node3D.new()
+	stand.name = "RinseCup"
+	stand.position = Vector3(0, 0, -0.80)
+	stand.scale = Vector3.ONE * 1.45
+	root.add_child(stand)
+	for brush: Array in [["brush_a", -0.06, 0.16], ["brush_b", 0.07, -0.14]]:
+		var stick := PaperArt.build(str(brush[0]), Parts.CREAM, false, stand)
+		stick.position = Vector3(float(brush[1]), 0.10, -0.02 * signf(float(brush[1])))
+		stick.rotation.z = float(brush[2])
+	bell = PaperArt.build("cup", Color("8fc3ea"), true, stand).get_child(0) as MeshInstance3D
+	_light(Parts.LIGHT, 4.0, Vector3(0, 1.1, -0.4))
 
 func _make_window(radius_m: float) -> void:
 	_base(radius_m, 0.045, Color("748e87"))

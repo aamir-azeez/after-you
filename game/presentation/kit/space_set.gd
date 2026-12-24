@@ -6,6 +6,7 @@ extends RefCounted
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Lively = preload("res://presentation/kit/lively.gd")
+const PaperArt = preload("res://presentation/kit/paper_art.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const BITS := "res://assets/models/space_bits.glb"
@@ -62,6 +63,12 @@ const KINDS := {
 		{"part": "cog_small", "at": [0.42, 0.88, 0], "how": {"move": "spin", "rate": -0.857}}]},
 	"star_jar": {"half": Vector3(0.19, 0.19, 0.6), "parts": ["star_jar", {"part": "star_jar_light"}, {"part": "star_jar_glass", "glass": true}]},
 	"leaf_bough": {"half": Vector3(1.45, 0.35, 0.45), "hangs": 0.65, "tint": "leaf", "parts": ["leaf_bough", {"part": "hung_lantern", "at": [0.62, 0.04, 0.16], "how": {"move": "sway", "angle": 0.09, "rate": 1.2}, "kids": {"Light": {"part": "hung_lantern_light"}}}]},
+	# Cut out of paper (kit/paper_art.gd), for the pages of a pop-up book.
+	"paper_lolly": {"half": Vector3(0.36, 0.36, 1.30), "tint": "paper", "parts": [{"paper": "lolly_stick", "across": true}, {"paper": "lolly_head", "at": [0, 0.98, 0], "how": {"move": "spin", "rate": 0.0, "near": 0.9, "again": 2.5}}]},
+	"paper_sweet": {"half": Vector3(0.37, 0.37, 0.34), "tint": "paper", "parts": [{"paper": "sweet", "across": true, "how": {"move": "hop", "reach": 0.35, "near": 0.75, "again": 3.5}}]},
+	"mouthwash": {"half": Vector3(0.26, 0.26, 0.92), "parts": [{"paper": "mouthwash", "across": true, "how": {"move": "squash", "angle": 0.16, "near": 0.8, "again": 1.6}}]},
+	"apple_core": {"half": Vector3(0.22, 0.22, 0.56), "parts": [{"paper": "apple_core", "across": true, "how": {"move": "sway", "angle": 0.05, "rate": 1.1, "near": 0.8, "again": 2.0}}]},
+	"no_biting": {"half": Vector3(0.33, 0.1, 1.32), "parts": [{"paper": "no_biting", "how": {"move": "sway", "angle": 0.03, "rate": 1.0, "near": 0.9, "again": 2.0}}]},
 }
 ## Drawn along "from" to "to" (cm): "section" [part, its length, m], and "end" the last post.
 const LINES := {"star_fence": {"section": ["star_fence", 0.5], "end": "star_post", "tint": "gold"}}
@@ -104,19 +111,23 @@ static func _line(root: Node3D, row: Dictionary, from: Vector2, to: Vector2, col
 
 static func _part(root: Node3D, entry: Dictionary, colors: Dictionary, s: float, salt: float, own_node := false) -> Node3D:
 	var how: Dictionary = entry.get("how", {})
+	if entry.has("paper"): return _placed(PaperArt.build(str(entry.paper), colors.get("paper", Color("e8705c")), entry.has("across"), root), entry, how, s, salt)
 	# A part that moves is one painted mesh; one with a glow or under glass keeps its own look, so it stays a still part in a node of its own.
 	var glows := entry.has("glass") or Models.slots(BITS, str(entry.part)).any(func(slot: String) -> bool: return colors[slot] is Dictionary)
 	var node: Node3D = Models.still(BITS, str(entry.part), colors, root) if glows or not (own_node or not how.is_empty()) else Models.moving(BITS, str(entry.part), colors, root)
 	if entry.has("glass"):
 		for leaf: MeshInstance3D in node.get_children(): leaf.material_override = _glass()
+	for name: String in entry.get("kids", {}):
+		var kid: Node3D = _part(node, entry.kids[name], colors, 1.0, salt, true)
+		kid.name = name
+	return _placed(node, entry, how, s, salt)
+
+static func _placed(node: Node3D, entry: Dictionary, how: Dictionary, s: float, salt: float) -> Node3D:
 	var at: Array = entry.get("at", [0, 0, 0])
 	var k := s * float(entry.get("size", 1.0))
 	node.position = Vector3(at[0], at[1], at[2]) * s + node.position * k
 	node.rotation.y = deg_to_rad(float(entry.get("rot", 0)))
 	node.scale = Vector3(-k if entry.has("flip") else k, k, k)
-	for name: String in entry.get("kids", {}):
-		var kid: Node3D = _part(node, entry.kids[name], colors, 1.0, salt, true)
-		kid.name = name
 	if not how.is_empty():
 		var kept := how.duplicate()
 		kept["phase"] = float(how.get("phase", 0.0)) + fmod(salt, 9.0)

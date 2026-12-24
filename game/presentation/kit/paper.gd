@@ -42,6 +42,53 @@ func wall(from: Vector2, to: Vector2, foot: float, head: float, color: Color) ->
 	var d := Vector3(from.x, foot, from.y)
 	for corner: Vector3 in [a, b, c, a, c, d]: _put(corner, out, color)
 
+## A picture cut out of paper, standing upright and seen from both sides: `shapes` are [colour, outline (x right, y up, m)],
+## each a hair in front of the last, and all of them together have a white cut edge `edge` wide. A shape whose third part
+## is true is only printed on the others, with no edge of its own.
+func cut_out(shapes: Array, z := 0.0, edge := 0.04) -> void:
+	for shape: Array in shapes:
+		if shape.size() > 2 and bool(shape[2]): continue
+		for outline: PackedVector2Array in Geometry2D.offset_polygon(_round(shape[1]), edge, Geometry2D.JOIN_ROUND) if edge > 0.0 else [_round(shape[1])]:
+			_upright(outline, z - 0.004, CUT, true)
+	for index in range(shapes.size()): _upright(_round(shapes[index][1]), z + 0.0022 * float(index), shapes[index][0], false)
+
+## Outlines run one way round, which offset_polygon and triangulate_polygon both need.
+static func _round(outline: PackedVector2Array) -> PackedVector2Array:
+	if not Geometry2D.is_polygon_clockwise(outline): return outline
+	var turned := outline.duplicate()
+	turned.reverse()
+	return turned
+
+func _upright(outline: PackedVector2Array, z: float, color: Color, both: bool) -> void:
+	var corners := Geometry2D.triangulate_polygon(outline)
+	for index in range(0, corners.size(), 3):
+		var at: Array = [outline[corners[index]], outline[corners[index + 1]], outline[corners[index + 2]]]
+		if (at[1] - at[0]).cross(at[2] - at[0]) > 0.0: at.reverse()
+		for corner: Vector2 in at: _put(Vector3(corner.x, corner.y, z), Vector3.BACK, color)
+		at.reverse()
+		if both:
+			for corner: Vector2 in at: _put(Vector3(corner.x, corner.y, z), Vector3.FORWARD, color)
+
+## Outlines for cut_out.
+static func oval(x: float, y: float, wide: float, tall: float, turn := 0.0, sides := 20) -> PackedVector2Array:
+	var found := PackedVector2Array()
+	for index in range(sides): found.append(Vector2(x, y) + (Vector2.from_angle(TAU * float(index) / float(sides)) * Vector2(wide, tall)).rotated(deg_to_rad(turn)))
+	return found
+
+## A box with soft corners of radius `soft`, from its low corner to its high one.
+static func card(x0: float, y0: float, x1: float, y1: float, soft := 0.0) -> PackedVector2Array:
+	var r := minf(soft, minf(absf(x1 - x0), absf(y1 - y0)) * 0.499)
+	if r <= 0.0: return PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)])
+	var found := PackedVector2Array()
+	for corner: Array in [[x1 - r, y1 - r, 0.0], [x0 + r, y1 - r, 90.0], [x0 + r, y0 + r, 180.0], [x1 - r, y0 + r, 270.0]]:
+		for step in range(5): found.append(Vector2(corner[0], corner[1]) + Vector2.from_angle(deg_to_rad(float(corner[2]) + 22.5 * float(step))) * r)
+	return found
+
+static func points(flat: Array) -> PackedVector2Array:
+	var found := PackedVector2Array()
+	for index in range(0, flat.size(), 2): found.append(Vector2(flat[index], flat[index + 1]))
+	return found
+
 ## A flat band through `points`, `wide` across, seen from both sides, with a stitch down each edge.
 func band(points: Array, wide: float, color: Color, stitch: Color) -> void:
 	var across := Vector3.RIGHT

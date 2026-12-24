@@ -27,7 +27,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "rock": a small floating rock with a plank deck strapped on, for low gravity: light enough that one rope at its
 ##       back corner lifts it. The rope hangs from a short post on the higher floor's edge and runs on, over its
 ##       wheel, to the drum of the "crank" pad that powers it. Nothing stands over the deck or under it, so a pip can jump on and off.
-##   "pop_house" and the other "pop_" styles: paper that pops up out of a book's page and folds flat again (kit/pieces/pop_up.gd).
+##   "pop_chair" and the other "pop_" styles: paper that pops up out of a book's page and folds flat again (kit/pieces/pop_up.gd).
 ##
 ## The deck (`root`) is the simulation's walking surface; every part of the
 ## structure stays outside the walkable rectangle, under the deck or high over

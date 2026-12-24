@@ -1,31 +1,32 @@
 extends RefCounted
-## Space level 3, The Pop-Up Book: three pages, one a stage. Pulling the ribbon turns the page, and every flat piece of
-## paper on it stands up, or folds down, with whoever is on it. The ribbon has two ends, one down on the page and one up
-## on the books behind, and both turn the same page, so whoever gets up first turns it for the other.
+## Space level 3, Open Wide: a pop-up book about a crocodile's teeth, three pages, one a stage. Turning the reel pulls the
+## floss through the fold and turns the page, and every flat piece of paper on it stands up, or folds down, with whoever is
+## on it. The floss has a reel at each end, one down on the page and one up on the books behind, and both turn the same
+## page, so whoever gets up first turns it for the other.
 ##
-## Heights over each stage's page, by the ribbon's page (cm):
-##   1 Turn the Page      house 0, 180                                          the books: 262
-##   2 The Castle Page    tree 0, 180, 90   tower 150, 0, 285   swan 285, 0, 90  the books: 375
-##   3 The Last Page      left 0, 180, 90   right 270, 180, 0   cloud 270, 0, 90  the books: 270
+## Heights over each stage's page, by the reel's page (cm):
+##   1 Take a Seat       chair 0, 180                                                 the books: 262
+##   2 Brush Up          brush 0, 180, 90   toothpaste 150, 0, 285   mirror 285, 0, 90  the books: 375
+##   3 One Loose Tooth   left 0, 180, 90    right 270, 180, 0        far one 270, 0, 90  the books: 270
 ##
-## A jump rises 100 cm, 184 off a friend's head. The one at the ribbon is always too far off to be on the paper as it
-## rises, so nobody gets up alone. On stage 2 the tower is tallest on the page after it is flat: be on it when it looks
-## useless. On stage 3 hands are full of star and can't jump, so it is walked over paper that stands level: the way up
-## goes down first. Each stage stands on its own floors only ("floors"): the page before is over.
+## A jump rises 100 cm, 184 off a friend's head. The one at the reel is always too far off to be on the paper as it rises,
+## so nobody gets up alone. On stage 2 the toothpaste is tallest on the page after it is flat: be on it when it looks
+## useless. On stage 3 hands are full of tooth and can't jump, so it is walked over paper that stands level: the way up goes
+## down first. Each stage stands on its own floors only ("floors"): the page before is over.
 const Kit = preload("res://content/space/kit.gd")
-const TITLE := "The Pop-Up Book"
-const SUMMARY := "Pull the ribbon and the paper stands up, with you on it."
-const COMPLETION := "You both made it to the last page."
+const TITLE := "Open Wide"
+const SUMMARY := "A pop-up book about a crocodile's teeth, and you're in it."
+const COMPLETION := "All his own teeth."
 const STAGES := {
-	"turn-the-page": {"title": "Turn the Page", "hint_a": "Pull the ribbon and watch the flat paper.", "hint_b": "Stand on the flat paper before the page turns."},
-	"the-castle-page": {"title": "The Castle Page", "hint_a": "Everything on the page moves at once. Watch all three.", "hint_b": "The tower is flat before it is tall."},
-	"the-last-page": {"title": "The Last Page", "hint_a": "No jumping with the star. Walk where the paper is level.", "hint_b": "Sometimes the way up goes down first."},
+	"turn-the-page": {"title": "Take a Seat", "hint_a": "Turn the reel and see what the paper does.", "hint_b": "Get on the chair while it's still flat."},
+	"the-castle-page": {"title": "Brush Up", "hint_a": "Every page puts everything at a new height.", "hint_b": "The toothpaste is flat before it's tall."},
+	"the-last-page": {"title": "One Loose Tooth", "hint_a": "You can't jump holding his tooth. Walk where the paper is level.", "hint_b": "Sometimes the way up goes down first."},
 }
 const PIECES := {
 	"ribbon": "ribbon_reel", "ribbon-top": "ribbon_reel", "castle-ribbon": "ribbon_reel", "castle-ribbon-top": "ribbon_reel", "last-ribbon": "ribbon_reel", "last-ribbon-top": "ribbon_reel",
-	"house": "pop_house", "tree": "pop_tree", "tower": "pop_tower", "swan": "pop_swan", "left": "pop_tree", "right-hand": "pop_gold", "cloud": "pop_cloud",
+	"house": "pop_chair", "tree": "pop_brush", "tower": "pop_paste", "swan": "pop_mirror", "left": "pop_tooth", "right-hand": "pop_gold_tooth", "cloud": "pop_tooth",
 }
-## Reached off a friend's head too, from the ink bottle or from paper that stands halfway.
+## Reached off a friend's head too, from the mouthwash or from paper that stands halfway.
 const BOOSTS := ["shelf", "last"]
 ## The heights of the pages (cm).
 const TWO := 262
@@ -90,15 +91,53 @@ const ROUTE := {
 	]},
 }
 
+const FLOSS := {"color": "7fd3b8", "stitch": "f3fff9"}
 static var DATA := Kit.dressing({
+	"goal": "rinse_cup", "look": "mint_paper", "fireflies": 0,
 	"ground": {"*": "book_page", "shelf": "book_page_teal", "last": "book_page_gold"},
-	"props": {"*": []},
-	"space": {
-		# Each ribbon runs along the fold of its page and up to the reel at its other end.
-		"ribbons": [
-			{"control": "ribbon", "points": [[220, 1, 60], [220, 1, 10], [980, 1, 10], [980, 1, 3], [980, 264, 3], [980, 264, -60]]},
-			{"control": "castle-ribbon", "points": [[800, 263, -290], [800, 263, -325], [1262, 263, -325], [1674, 640, -372], [1750, 638, -372], [1750, 638, -540]]},
-			{"control": "last-ribbon", "points": [[1760, 638, -730], [1760, 638, -765], [2200, 638, -765], [2574, 910, -800], [2660, 908, -800], [2660, 908, -960]]},
+	"props": {
+		"turn-the-page": [
+			{"kind": "mouthwash", "at": [1160, 60], "surface": "right"},
+			{"kind": "paper_lolly", "at": [170, 395], "surface": "page", "color": "e8705c"},
+			{"kind": "paper_lolly", "at": [1215, 385], "surface": "right", "color": "f4bd4a", "size": 1.15},
+			{"kind": "paper_sweet", "at": [560, 395], "surface": "page", "color": "6fa8dc"},
+			{"kind": "paper_sweet", "at": [905, 330], "surface": "right", "color": "e8705c"},
+			{"kind": "apple_core", "at": [1035, 400], "surface": "right"},
+			{"kind": "no_biting", "at": [610, -290], "surface": "books"},
+			{"kind": "paper_lolly", "at": [1210, -285], "surface": "books", "color": "6fa8dc"},
+			{"kind": "paper_sweet", "at": [1110, -190], "surface": "books", "color": "f4bd4a"},
 		],
+		"the-castle-page": [
+			{"kind": "no_biting", "at": [610, -290], "surface": "books"},
+			{"kind": "paper_lolly", "at": [1210, -285], "surface": "books", "color": "6fa8dc"},
+			{"kind": "paper_sweet", "at": [1110, -190], "surface": "books", "color": "f4bd4a"},
+			{"kind": "paper_sweet", "at": [680, -60], "surface": "books", "color": "e8705c"},
+			{"kind": "mouthwash", "at": [960, -300], "surface": "books"},
+			{"kind": "apple_core", "at": [2150, -390], "surface": "shelf"},
+			{"kind": "paper_lolly", "at": [2150, -735], "surface": "shelf", "color": "e8705c"},
+		],
+		"the-last-page": [
+			{"kind": "apple_core", "at": [2150, -390], "surface": "shelf"},
+			{"kind": "paper_lolly", "at": [1725, -385], "surface": "shelf", "color": "f4bd4a"},
+			{"kind": "paper_sweet", "at": [1890, -400], "surface": "shelf", "color": "6fa8dc"},
+			{"kind": "no_biting", "at": [2150, -740], "surface": "shelf"},
+			{"kind": "paper_lolly", "at": [3075, -975], "surface": "last", "color": "e8705c", "size": 1.15},
+			{"kind": "paper_sweet", "at": [3050, -560], "surface": "last", "color": "6fa8dc"},
+			{"kind": "mouthwash", "at": [2840, -985], "surface": "last"},
+		],
+	},
+	"space": {
+		# The floss runs along the fold of its page and up to the reel at its other end.
+		"ribbons": [
+			FLOSS.merged({"control": "ribbon", "points": [[220, 1, 60], [220, 1, 10], [980, 1, 10], [980, 1, 3], [980, 264, 3], [980, 264, -60]]}),
+			FLOSS.merged({"control": "castle-ribbon", "points": [[800, 263, -290], [800, 263, -325], [1262, 263, -325], [1674, 640, -372], [1750, 638, -372], [1750, 638, -540]]}),
+			FLOSS.merged({"control": "last-ribbon", "points": [[1760, 638, -730], [1760, 638, -765], [2200, 638, -765], [2574, 910, -800], [2660, 908, -800], [2660, 908, -960]]}),
+		],
+		"sights": {
+			"turn-the-page": [{"kind": "paper_croc", "at": [2.75, -0.1, -1.3], "size": 0.84, "stand": 0.42, "after": {"stand": 1.0}}],
+			"the-castle-page": [{"kind": "paper_croc", "at": [13.6, 2.0, -4.2], "size": 0.95, "after": {"open": 0.8}}],
+			"the-last-page": [{"kind": "paper_croc", "at": [22.6, 5.9, -8.2], "size": 1.0, "open": 0.8, "gap": 4, "after": {"open": 0.12}}],
+		},
+		"rocks": [[0.0, -30.0, 0.0, 0.1]], "drift": [],
 	},
 })

@@ -20,7 +20,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       control itself: a spoked wheel on a timber post, facing the camera,
 ##       rope wound on its drum and a handle knob in the owner's colour on its
 ##       rim; it turns a half turn to each next value.
-##   "ribbon_reel": a fat reel of ribbon on a stand, facing the camera, turning a third of the way on at each next value and
+##   "ribbon_reel": a fat reel of ribbon (or floss) on a stand, facing the camera, turning a third of the way on at each next value and
 ##       never back; the level lays its ribbon ("space": {"ribbons"}, presentation/space_world.gd).
 ##   "tiller": a swing span's control (kit/pieces/swing_span.gd): nothing drawn, the span's
 ##       capstan is it. Only an anchor over the post for the bubble's tail; the world builds
@@ -109,7 +109,7 @@ const REEL_AT := Vector3(0, 0.40, 0)
 const REEL_R := 0.30
 const REEL_WIDE := 0.20
 const REEL_TOP := 0.86
-const RIBBON := Color("d8453e")
+const RIBBON := Color("7fd3b8")
 
 var _lever: RefCounted
 var _values: Array = []
