@@ -45,6 +45,8 @@ const TIE_EVERY := 0.24
 const TIE_HALF := 0.21
 const HOOP := Vector3(1.09, 2.26, -0.96)
 const BELL_POST := Vector3(1.48, 2.5, -0.86)
+## The car's floor plan, which casts its shadow.
+const CAR_PLATE := AABB(Vector3(-0.42, 0.28, -0.29), Vector3(0.84, 0.04, 0.58))
 ## The pip's face from landing in the seat until it is down (keepsake_anim.gd ride_face).
 const RIDE_FACE := &"joy"
 ## Where the pip sits in the car, from the car's origin on the rails: its body
@@ -262,11 +264,8 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	Models.still(MODEL, "rail_stand", LOOK, root)
 	var cart := P.pivot(root, Vector3.ZERO, "Cart")
 	cart.transform = _pose(_points(hard), REST_AT)
-	var body := Models.moving(MODEL, "rail_cart", LOOK, cart, false)
-	# The car's own shape under the sun, following it wherever it goes; taken
-	# before _open() keeps its box off the floor's feet.
-	ContactShadows.raised(cart)
-	_open(body)
+	_open(Models.moving(MODEL, "rail_cart", LOOK, cart, false))
+	ContactShadows.raised_plate(cart, CAR_PLATE)
 	var bar := P.pivot(cart, BAR_PIVOT, "LapBar")
 	_open(Models.moving(MODEL, "rail_bar", LOOK, bar, false))
 	var chain := MultiMeshInstance3D.new()

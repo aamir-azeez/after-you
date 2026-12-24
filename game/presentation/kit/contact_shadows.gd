@@ -345,6 +345,14 @@ static func raised(node: Node3D, spins: bool = false) -> void:
 	node.add_to_group(RAISED_GROUP)
 	touch()
 
+## As raised(), for a thing whose mesh casts the wrong shape (a car's wheels,
+## sides and back all in one box): one flat `plate` in `node`'s space casts,
+## whole, so the shadow keeps the thing's outline and turns and tips with it.
+static func raised_plate(node: Node3D, plate: AABB) -> void:
+	node.set_meta(RAISED_META, [{"box": plate, "xform": Transform3D.IDENTITY, "ring": -1, "strength": 1.0, "whole": true}])
+	node.add_to_group(RAISED_GROUP)
+	touch()
+
 static func _raise_under(node: Node, to_node: Transform3D, spins: bool, parts: Array) -> void:
 	for child: Node in node.get_children():
 		if not child is Node3D or child.is_in_group(GROUP) or child.is_in_group(RAISED_GROUP) or not (child as Node3D).visible: continue
@@ -370,7 +378,7 @@ static func _raised_casts(part: Dictionary, at: Transform3D, grounds: Array[Node
 	var spans := Vector3(box.size.x * xform.basis.x.length(), box.size.y * xform.basis.y.length(), box.size.z * xform.basis.z.length())
 	var long := ring if ring >= 0 else spans.max_axis_index()
 	var along_world := xform.basis[long].normalized()
-	var count := maxi(1, ceili(spans[long] * Vector2(along_world.x, along_world.z).length() / RAISED_PIECE))
+	var count := 1 if part.has("whole") else maxi(1, ceili(spans[long] * Vector2(along_world.x, along_world.z).length() / RAISED_PIECE))
 	for piece in range(count):
 		var sub := box
 		sub.size[long] = box.size[long] / count
