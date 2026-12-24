@@ -48,6 +48,7 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Squircle = preload("res://presentation/kit/squircle.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Sets = preload("res://content/space/sets.gd")
 const SetWorks = preload("res://presentation/kit/pieces/set_works.gd")
 const STYLES := ["board", "crank_board", "crank", "pan", "bellows"]
@@ -126,6 +127,8 @@ const CRANK_TURNS := 1.5
 ## A gate board's gate plank: how far it slides up (Parts.sluice_gate).
 const GATE_LIFT := 0.24
 ## The dipping part's held height, which its dip springs back to.
+## How big a space set's pad is built.
+var _set_size := 1.0
 var _dip_rest := 0.0
 ## The rim's height over the floor while the pad is free.
 var _rim_rest := 0.0
@@ -189,6 +192,10 @@ static func build(pad_style: String, at: Vector3, radius_m: float, parent: Node3
 	piece._make(made if heavy else (pad_style if pad_style in STYLES or Sets.fits("pad", pad_style) else DEFAULT_STYLE), at, radius_m, parent, options, heavy)
 	return piece
 
+## A space set's "pad" row for `pad_style` (content/space/sets.gd), {} for every other style.
+static func _set_row(pad_style: String) -> Dictionary:
+	return Sets.row(pad_style).get("pad", {})
+
 func set_held(on: bool, immediate: bool = false) -> void:
 	if on == _held and not immediate: return
 	var pressed := on and not _held
@@ -227,7 +234,7 @@ func rest_rim() -> Vector3:
 ## of its board or dish, sunk with it while held, so it never sinks into the
 ## pad.
 func top() -> float:
-	return _dish.position.y + (DISH_Y + DISH_THICK / 2.0 if style == "pan" else BELLOWS_TOP if style == "bellows" else 0.0 if style in BALL_STYLES else BOARD_TOP)
+	return _dish.position.y + (DISH_Y + DISH_THICK / 2.0 if style == "pan" else BELLOWS_TOP if style == "bellows" else 0.0 if style in BALL_STYLES else float(_set_row(style).top) * _set_size if _set_row(style).has("top") else BOARD_TOP)
 
 ## A "crank" pad's stand turns to face `to` (parent space): its rope leaves
 ## the drum towards it.
@@ -316,12 +323,29 @@ func _make(pad_style: String, at_point: Vector3, radius_m: float, parent: Node3D
 	if pad_style in BALL_STYLES: _make_ball_pad(pad_style, color)
 	elif pad_style == "pan": _make_pan(radius_m, color)
 	elif pad_style == "bellows": _make_bellows(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
+	elif _set_row(pad_style).has("wide"): _make_set_pad(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
 	elif options.has("squircle"): _make_squircle_board(options.squircle, color)
 	else: _make_board(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
-	if Sets.fits("pad", pad_style): _works = SetWorks.new(pad_style, Sets.row(pad_style).pad.beside, root)
+	if _set_row(pad_style).has("beside"): _works = SetWorks.new(pad_style, _set_row(pad_style).beside, root)
 	_rim_rest = rim.position.y
 	# The planks (or the dish) draw as one batch under the part that sinks.
 	StaticBatch.fold(_dish, [self])
+
+## A space set's pad: its model at the size that makes its head the board's, the pad's lit rim round the head's top.
+func _make_set_pad(size: Vector2, color: Color) -> void:
+	var how: Dictionary = Sets.row(style).pad
+	half_size = size * 0.5
+	_set_size = size.x / float(how.wide)
+	_dish = Node3D.new()
+	root.add_child(_dish)
+	SpaceSet.build(_dish, {"kind": style, "whole": true}, _set_size, true)
+	var frame := (half_size - Vector2.ONE * RIM_EDGE) * 2.0
+	rim = Parts.Primitives.mesh_node(Parts.Primitives.frame_mesh(frame, rim_tube(half_size) * 2.0, RIM_HEIGHT), Parts.Primitives.shared_material(color), Vector3(0, top() + 0.01, 0), _dish)
+
+## Where a lift's line ties on (parent space): a set pad's "line", else the middle of its top.
+func line_point() -> Vector3:
+	var tie: Array = _set_row(style).get("line", [0, BOARD_TOP, 0])
+	return at + Vector3(tie[0], tie[1], tie[2]) * _set_size
 
 ## A board that is the `squircle` half (see build): one timber slab, its rim a
 ## frame along its curved and straight edges, lit while held.

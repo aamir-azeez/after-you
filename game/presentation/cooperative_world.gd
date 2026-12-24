@@ -517,6 +517,8 @@ func _build_obstacle(obstacle: Dictionary) -> void:
 	if str(dressing.get("obstacles", "")) == "post":
 		_post(r, at)
 		return
+	# The dressing's own props stand on it.
+	if str(dressing.get("obstacles", "")) == "props": return
 	box(Vector3(float(r[2] - r[0]) / 100.0, 0.35, float(r[3] - r[1]) / 100.0), Color("718b79"), at + Vector3(0, 0.175, 0), terrain)
 	for x in range(int(r[0]) + 18, int(r[2]), 35):
 		var tuft := sphere(0.21, Color("8dad95"), Vector3(float(x) / 100.0, at.y + 0.4, at.z), terrain)

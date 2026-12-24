@@ -143,6 +143,7 @@ static func _glass() -> StandardMaterial3D:
 		_pane = Primitives.fresh_material(Color(0.78, 0.93, 0.95, 0.24), 0.1)
 		_pane.rim_enabled = true
 		_pane.rim = 0.9
+		_pane.set_meta(Primitives.SHARED_META, true)
 		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/space_set.gd"), "release_cached"))
 	return _pane
 

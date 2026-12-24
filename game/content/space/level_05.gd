@@ -119,31 +119,31 @@ const ROUTE := {
 }
 
 ## The other plan of each stage, played from the same start.
-const OTHER := {
+const ALSO := {
 	# A tower of two on the cool box instead of the pole.
-	"the-tail": {"turns": [
+	"the-tail": [{"name": "a tower of two on the cool box instead of the pole", "turns": [
 		[["walk", [720, 150]], ["jump", [800, 45], "05_cool_box"], ["wait", 95], ["walk", [745, 90]], ["walk", [690, 160]], ["walk", [640, 70]], ["jump", [620, -90], "tail-low"], ["wait", 5]],
 		[["walk", [690, 160]], ["wait", 10], ["jump", [748, 60], "05_cool_box"], ["jump", [800, 45], "on:p0"], ["jump", [860, -110], "back"], ["walk", [800, -250]], ["before_end", 0], ["walk", [790, -340]], ["wait", 70], ["walk", [948, -200]]],
 		[["until_height", 180], ["jump", [790, -150], "back"], ["walk", [892, -200]]],
-	]},
+	]}],
 	# The step first, then only the second and third poles.
-	"the-dance": {"turns": [
+	"the-dance": [{"name": "the step first, then only the second and third poles", "turns": [
 		[["walk", [1000, -330]], ["jump", [1122, -380], "05_cool_box"], ["wait", 100], ["walk", [1150, -330]], ["walk", [1250, -250]], ["wait", 75], ["walk", [1550, -250]], ["wait", 65], ["walk", [1200, -200]], ["walk", [980, -300]], ["walk", [980, -390]], ["jump", [950, -530], "one-low"], ["wait", 5]],
 		[["walk", [980, -340]], ["wait", 35], ["jump", [1070, -380], "05_cool_box"], ["jump", [1098, -371], "on:p1"], ["jump", [1230, -530], "two-up"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1840, -735]], ["before_end", 0], ["walk", [1840, -800]], ["wait", 80], ["walk", [1840, -670]], ["wait", 75], ["walk", [1840, -800]], ["wait", 60], ["walk", [2032, -680]]],
 		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2000, -600]], ["walk", [2088, -600]], ["walk", [2088, -660]]],
-	]},
+	]}],
 	# Nobody goes down the far side: the near side's own pole lifts the bay the friend stopped on.
-	"change-sides": {"turns": [
+	"change-sides": [{"name": "nobody goes down the far side: the near side's own pole lifts the bay the friend stopped on", "turns": [
 		[["walk", [2320, -780]], ["jump", [2435, -800], "05_cool_box"], ["wait", 85], ["walk", [2385, -720]], ["walk", [2385, -500]], ["wait", 110], ["walk", [2310, -640]], ["walk", [2310, -800]], ["jump", [2350, -950], "near-low-low"], ["wait", 5]],
 		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-up"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2700, -1120]], ["before_end", 0], ["walk", [2600, -1140]], ["wait", 80], ["walk", [2920, -1140]], ["wait", 60], ["walk", [2788, -1260]]],
 		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["walk", [2732, -1260]]],
-	]},
+	]}],
 	# Up with empty hands first; the heavy thing goes up on the reins.
-	"the-pearl": {"turns": [
+	"the-pearl": [{"name": "up with empty hands first; the heavy thing goes up on the reins", "turns": [
 		[["walk", [2770, -1165]], ["walk", [3130, -1200]], ["wait", 10], ["walk", [3130, -1120]], ["wait", 85], ["walk", [3310, -1120]], ["wait", 80], ["walk", [3490, -1120]], ["wait", 80], ["walk", [3000, -1200]], ["walk", [2600, -1346]], ["tap"], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["wait", 5]],
 		[["walk", [2800, -1360]], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3650, -1420]], ["walk", [3770, -1540]], ["before_end", 0], ["walk", [3690, -1560]], ["wait", 85], ["walk", [3690, -1710]], ["wait", 80], ["walk", [3690, -1560]], ["wait", 80], ["walk", [3860, -1560]], ["walk", [4008, -1540]], ["walk", [4008, -1500]]],
 		[["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3700, -1420]], ["walk", [3862, -1478]], ["tap"], ["walk", [3900, -1400]], ["walk", [3952, -1500]]],
-	]},
+	]}],
 }
 
 static func _cool_box(at: Array, surface: String, turn := 0) -> Dictionary:

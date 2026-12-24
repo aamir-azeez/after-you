@@ -62,6 +62,8 @@ const LIFT_RATE := PiecesRules.LIFT_CM_A_SECOND / 100.0
 const HURRY := 4.0
 ## How near a stair's foot (m) a pip lets its ladder down.
 const FOOT_REACH := 0.8
+## How high up a lever a lift's line ties on (m).
+const LEVER_LINE := 0.5
 
 var _world: Node3D
 var _view: Dictionary
@@ -198,6 +200,7 @@ func build(lantern_spots: Dictionary) -> void:
 		if lift:
 			var lift_style: String = _world._piece_style("lift", str(platform.id))
 			var drive := _drive(platform)
+			if Sets.row(lift_style).get("works", {}).has("line"): _tie_lines(platform, drive)
 			drive["toward"] = _higher_side(stops[0])
 			if lift_style == "canvas": drive.merge(_canvas_pulls(platform, _rect(stops[0].rect_cm)), true)
 			entry.piece = Lift.build(lift_style, rect, heights.min(), heights.max(), _world.terrain, drive)
@@ -435,6 +438,7 @@ func advance(delta: float) -> void:
 			var was := float(entry.shown)
 			entry.shown = move_toward(was, float(entry.target), maxf(delta, 0.0) * LIFT_RATE * pace)
 			entry.piece.set_height(entry.shown)
+			entry.piece.work(delta)
 			if float(entry.shown) == float(entry.target):
 				entry.hurry = false
 				entry.piece.arrive(float(entry.target) - was)
@@ -657,6 +661,23 @@ func _canvas_pulls(platform: Dictionary, rect: Rect2) -> Dictionary:
 			elif rect.end.x <= edge.position.x + 0.01: foot = Vector3(edge.position.x, at.y, at.z)
 			pulls.append({"at": at, "foot": foot})
 	return {"pulls": pulls, "ids": found.pads}
+
+## Where a space set's lift ties a line to each pad and lever that raises it (kit/pieces/lift_works.gd): "lines", and their
+## ids with the rest.
+func _tie_lines(platform: Dictionary, options: Dictionary) -> void:
+	var found := {"pads": [], "levers": []}
+	for gate: Dictionary in _view.get("gates", []):
+		if str(gate.route_id) == str(platform.stops[platform.stops.size() - 1]): _terms(gate.get("when", {}), found, false)
+	var lines: Array = []
+	for pad: Dictionary in _view.get("pressure_pads", []):
+		if str(pad.id) not in found.pads or not _world.pad_pieces.has(pad.id): continue
+		lines.append({"from": _world.pad_pieces[pad.id].line_point(), "hung": true})
+		if str(pad.id) not in options.ids: options.ids.append(str(pad.id))
+	for lever: Dictionary in _view.get("levers", []):
+		if str(lever.id) not in found.levers: continue
+		lines.append({"from": _world._at(lever) + Vector3(0, LEVER_LINE, 0), "hung": false})
+		options.ids.append(str(lever.id))
+	options["lines"] = lines
 
 ## The [control, crossing] pairs a piece already shows a physical link for (a
 ## lift's own rope to its power spots): kit/control_links.gd draws no pipe for them.

@@ -13,6 +13,8 @@ const KEEP := "cutaway_keep"
 ## (a floor's baked shade, kit/contact_shadows.gd), so it never hangs over a
 ## see-through floor.
 const HIDE := "cutaway_hide"
+## How see-through a faded mesh was before, when it was.
+const CLEAR := "cutaway_clear"
 
 ## Fades (or restores) every mesh under node. Shared scenery materials are
 ## copied first, so fading one floor never fades the same prop elsewhere.
@@ -38,8 +40,12 @@ static func fade_mesh(node: MeshInstance3D, faded: bool) -> bool:
 	if faded: node.set_meta("cutaway", true)
 	else: node.remove_meta("cutaway")
 	var mat := Primitives.own_material(node)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if faded else BaseMaterial3D.TRANSPARENCY_DISABLED
-	mat.albedo_color.a = FADED_ALPHA if faded else 1.0
+	# Glass and bubbles are see-through to begin with, and come back that way.
+	if faded and mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: node.set_meta(CLEAR, mat.albedo_color.a)
+	var clear := float(node.get_meta(CLEAR, 1.0))
+	if not faded and node.has_meta(CLEAR): node.remove_meta(CLEAR)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if faded or clear < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
+	mat.albedo_color.a = minf(FADED_ALPHA, clear) if faded else clear
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if faded else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return true
 

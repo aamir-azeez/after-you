@@ -8,7 +8,10 @@ uniform vec3 shade : source_color = vec3(0.5, 0.48, 0.7);
 // How much of its own colour is left, 0 to 1.
 uniform float keep = 0.7;
 varying vec3 tint;
-void vertex() { tint = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)); }
+void vertex() {
+	tint = COLOR.rgb;
+	if (!OUTPUT_IS_SRGB) tint = mix(tint / 12.92, pow((tint + 0.055) / 1.055, vec3(2.4)), step(0.04045, tint));
+}
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	float lit = smoothstep(-0.45, 0.85, dot(n, vec3(-0.52, 0.62, 0.59)));

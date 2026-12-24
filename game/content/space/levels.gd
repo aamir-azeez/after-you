@@ -9,7 +9,7 @@ extends RefCounted
 ##   static func source() -> Dictionary the level in puzzle blocks (core/blocks/stage_blocks.gd); "gravity" is "low" unless it says otherwise
 ##   static var DATA := Kit.dressing({...})  its scenery (content/space/kit.gd)
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
-##   const OTHER := {stage id: {"turns"}}  (optional) a second plan of a stage, played from the same start
+##   const ALSO := {stage id: [{"name", "turns"}]}  (optional) other ways through, checked like ROUTE
 ##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
 ##   const ENDING                       (optional) its last scene (services/ending_scene.gd): the data itself, or the name of
 ##                                      a file under content/endings
@@ -129,7 +129,7 @@ static func _signals(stage: Dictionary, pieces: Dictionary) -> Array:
 	for slot: Array in [["pad", stage.get("pressure_pads", [])], ["lever", stage.get("levers", [])]]:
 		for piece: Dictionary in slot[1]:
 			var kind := str(pieces.get(str(piece.id), ""))
-			if not Sets.fits(slot[0], kind): continue
+			if not Sets.row(kind).get(slot[0], {}).has("beside"): continue
 			var beside: Array = Sets.row(kind)[slot[0]].beside
 			var spec := {"kind": kind, "surface": str(piece.surface_id), "at": [int(piece.position_cm[0]) + roundi(float(beside[0]) * 100.0), int(piece.position_cm[1]) + roundi(float(beside[1]) * 100.0)]}
 			spec["solid"] = Kit.solid(spec)
@@ -158,10 +158,15 @@ static func _rock_posts(level: Dictionary, stage: Dictionary, pieces: Dictionary
 	return found
 
 ## Each stage's steps, played by the rules a new run takes (pips bonk).
-static func route(key: String) -> Dictionary: return _played(key, "ROUTE")
-static func other(key: String) -> Dictionary: return _played(key, "OTHER")
-static func _played(key: String, name: String) -> Dictionary:
-	var stages: Dictionary = _own(key, name, {}).duplicate()
-	for id: String in stages: stages[id] = stages[id].merged({"rules": OpenControls.played(OpenControls.PIECES_RULES_VERSION).back()})
+static func route(key: String) -> Dictionary:
+	var stages: Dictionary = _own(key, "ROUTE", {}).duplicate()
+	for id: String in stages: stages[id] = stages[id].merged(_newest())
 	return stages
+
+static func also(key: String) -> Dictionary:
+	var stages: Dictionary = _own(key, "ALSO", {}).duplicate()
+	for id: String in stages: stages[id] = stages[id].map(func(way: Dictionary) -> Dictionary: return way.merged(_newest()))
+	return stages
+
+static func _newest() -> Dictionary: return {"rules": OpenControls.played(OpenControls.PIECES_RULES_VERSION).back()}
 static func boosts(key: String) -> Array: return _own(key, "BOOSTS", [])

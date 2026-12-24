@@ -13,6 +13,8 @@ extends RefCounted
 ##   "turn"   looks round by itself by "angle" (radians) about y, and turns that far towards a pip that comes close
 ##   "slide"  slips "reach" m out along its own z as a pip comes close, stays a while and slips back (a drawer, which never quite shuts by itself)
 ##   "bob"    rides up and down by "reach" m and leans by "angle"; a pip close by sets it swinging
+##   "pop"    a soap bubble: hangs swaying by "reach" m, bursts when a pip comes close and blows up again a while later
+##   "twirl"  spins flat on the floor "turns" times round when a pip bumps it, and settles: a dish
 ##   "near"   m: a pip this close sets it off, "again" seconds apart at least (0 or none: it takes no notice)
 ##   "phase"  seconds its clock runs ahead, so two of a kind never move together
 const META := &"lively"
@@ -28,6 +30,10 @@ const HOP_TIME := 0.55
 const DUCK_STAY := 2.6
 ## A drawer stays out this long (s).
 const SLIDE_STAY := 2.0
+## A burst bubble is gone this long (s), then blows up again over BLOW.
+const BURST := 0.09
+const GONE := 2.2
+const BLOW := 1.3
 
 ## Marks `node` as lively in the way `how` says, at its present pose.
 static func mark(node: Node3D, how: Dictionary) -> void:
@@ -78,6 +84,17 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 			"bob":
 				var swing := float(how.get("angle", 0.05)) * (sin(clock * float(how.get("rate", 0.9))) + 4.0 * exp(-1.2 * since) * sin(since * 4.0))
 				node.transform = Transform3D(rest.basis * Basis(_axis(str(how.get("axis", "z"))), swing), rest.origin + Vector3(0, float(how.get("reach", 0.05)) * sin(clock * float(how.get("rate", 0.9)) * 0.83 + 1.0), 0))
+			"pop":
+				var size := 1.0 + 0.04 * sin(clock * 3.1)
+				if since < BURST: size += 0.5 * since / BURST
+				elif since < GONE: size = 0.001
+				elif since < GONE + BLOW: size *= smoothstep(0.0, 1.0, (since - GONE) / BLOW)
+				var sway := float(how.get("reach", 0.08))
+				node.transform = Transform3D(rest.basis.scaled(Vector3.ONE * maxf(size, 0.001)), rest.origin + Vector3(sway * sin(clock * 0.7), sway * sin(clock * 1.1 + 1.0), 0))
+			"twirl":
+				var round := float(how.get("turns", 3.0)) * TAU * (1.0 - exp(-1.6 * since)) if since < 30.0 else 0.0
+				var tip := 0.13 * exp(-1.6 * since) * sin(since * 13.0) + 0.012 * sin(clock * 0.9)
+				node.transform = rest * Transform3D(Basis(Vector3.RIGHT, tip) * Basis(Vector3.UP, round * -float(node.get_meta(SIDE, 1.0))), Vector3.ZERO)
 			"drift":
 				var share := fposmod(clock / float(how.period), 1.0)
 				node.position = Vector3(lerpf(float(how.from), float(how.to), share), rest.origin.y + 0.025 * sin(clock * 1.1), rest.origin.z)

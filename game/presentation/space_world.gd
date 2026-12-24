@@ -140,7 +140,7 @@ static func _loose(spec: Dictionary, parent: Node3D, height: float, lit: bool) -
 ## them laid out from the floors, the same every time.
 func _build_rocks() -> void:
 	var rocks: Array = dressing.get("space", {}).get("rocks", [])
-	if rocks.is_empty(): rocks = _ring()
+	if not dressing.get("space", {}).has("rocks"): rocks = _ring()
 	for index in range(rocks.size()):
 		var rock: Array = rocks[index]
 		var holder := Node3D.new()
@@ -336,9 +336,11 @@ func _build_ribbons() -> void:
 func _build_own() -> void:
 	_build_stacks()
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
-		var top := 0.0
+		var top := NAN
 		for island: Dictionary in _ground():
 			if str(island.id) == str(spec.surface): top = float(island.height_cm) / 100.0
+		# Its floor is not on this stage.
+		if is_nan(top): continue
 		var root := Node3D.new()
 		root.name = str(spec.kind).to_pascal_case()
 		terrain.add_child(root)
@@ -347,6 +349,7 @@ func _build_own() -> void:
 		match str(spec.kind):
 			"rocket": _build_rocket(root)
 			"glasshouse": _build_glasshouse(root)
+			_: _loose({"kind": spec.kind, "at": [0, 0]}, root, 0.0, true)
 
 func _build_rocket(holder: Node3D) -> void:
 	var root := Node3D.new()
@@ -398,11 +401,18 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	for sight: RefCounted in _sights:
 		sight.present(bool(state.get("complete", false)), immediate)
 		if not immediate and state.get("events", []).any(func(event: Variant) -> bool: return str(event).begins_with("selector:")) and sight.has_method("flinch"): sight.flinch()
+	if far_sky != null: far_sky.win(bool(state.get("complete", false)))
 	for event: Variant in state.get("events", []):
 		if not str(event).begins_with("landed:"): continue
 		var on := str(state.players[str(event).get_slice(":", 1)].surface_id)
 		for prefix: String in _solid_props:
 			if on.begins_with("on:" + prefix): _springs[prefix] = 0.0
+
+## What eyes on the far landmark follow: the level's own item, else a pip.
+func _eye_catcher() -> Variant:
+	for piece: RefCounted in _item_pieces.values(): return piece.root.global_position
+	for actor: Node3D in actors.values(): return actor.global_position
+	return null
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -442,6 +452,7 @@ func _advance_ambient(delta: float) -> void:
 	if _landmark_leaves and far_sky != null: far_sky.gone += delta * FLY_OFF
 	super._advance_ambient(delta)
 	_advance_sights(delta)
+	if far_sky != null: far_sky.look_at_spot(_eye_catcher())
 	var clock := 0.0 if reduced_motion else time
 	for drifter: Dictionary in _drifters:
 		if not is_instance_valid(drifter.node): continue

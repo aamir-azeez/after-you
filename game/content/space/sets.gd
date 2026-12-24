@@ -11,9 +11,12 @@ extends RefCounted
 ##   "raft"   [x, z] m: its name is a raft style, a cover over the roped raft; its foot is the deck, stretched over the raft's own size
 ##   "loose"  true: it gives as a pip lands on it, or an ending puts it away, so it stays out of the folded scenery
 ##   "lift"   [x, z] m: its name is a lift style, or a sliding platform's own car on wheels (the "raft" slot, no rope); its top is
-##            the deck, stretched over the lift's own rect
-##   "pad"    {"beside" [x, z] m}: its name is a pad style, a plain board with this beside it; the parts with "works"
-##            (kit/pieces/set_works.gd) turn while a pip stands on the board. It is the board's link to what it moves.
+##            the deck, stretched over the lift's own rect. "works" beside it says what stands round it, tips, pours and ties
+##            it to its controls (presentation/kit/pieces/lift_works.gd)
+##   "pad"    its name is a pad style, one of two kinds. {"beside" [x, z] m}: a plain board with this beside it; the parts
+##            with "works" (kit/pieces/set_works.gd) turn while a pip stands on the board, its link to what it moves.
+##            {"wide" (m its head is across), "top" (m its head stands), "line" [x, y, z] (where a lift's line ties on)}:
+##            the whole model is the pad and sinks under a pip
 ##   "stand"  {"rest" (how high an item set there lies, m), "reach" (how far it is drawn, m)}: its name is an item spot style
 ##   "lever"  {"beside" [x, z] m}: the same beside a plain lever, turned while it is pulled
 const FILE := "res://content/space/set_%02d.gd"

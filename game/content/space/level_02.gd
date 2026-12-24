@@ -265,7 +265,7 @@ const ENDING := {
 
 ## The strongest neighbour, far off on her rock, lifting what the pile sends up: `lifts` nods up and down on her horn.
 static func _beetle(lifts: String, size: float, at: Array, haze: float) -> Dictionary:
-	return {"at": at, "size": size, "haze": haze, "limbs": [{"parts": ["beetle_head", {"part": lifts, "at": [0.0, 1.12, 0.05]}], "at": [0.0, 1.42, 0.12], "swing": 13.0, "rate": 0.9}]}
+	return {"at": at, "size": size, "haze": haze, "moves": [{"parts": ["beetle_head", {"part": lifts, "at": [0.0, 1.12, 0.05]}], "how": "sway", "loose": true, "at": [0.0, 1.42, 0.12], "axis": "x", "angle": 13.0, "rate": 0.9}]}
 
 const FAR_COLORS := {"shell": "5fbf85", "shell_dark": "46967a", "shell_light": "d2eea6", "lid_dark": "c4524a", "sofa": "e8a03c", "teal": "7cc9c0", "belt": "d0503f", "brass": "e3b04f", "puff": "ffffff", "ink": "3b3330", "rock": "c9a48f", "rock_dark": "a2788a", "rug": "63b0a8", "cream": "fff1d6",
 	"wood": "d3a878", "wood_dark": "a07a58", "wood_light": "ecc794", "ivory": "fff6e2"}

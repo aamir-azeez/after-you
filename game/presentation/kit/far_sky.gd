@@ -6,8 +6,11 @@ extends Node3D
 ## The landmark is any kit prop or Blender model, drawn from the game's own angle and hazed. "stages" {stage id: {fields}}
 ## changes it stage by stage, so it can grow as the pips come nearer:
 ##   {"kind": "windmill", "at": [0.45, 0.1], "size": 0.35, "haze": 0.4, "stages": {"last-hill": {"size": 0.7, "haze": 0.2}}}
-## A thing built from a model may have "limbs", parts that move by themselves: [{"parts": [a part, or {"part", "at" (m from the
-## joint), "rot" (degrees)}], "at": its joint (m, the model's space), "swing": degrees it nods about x to and fro, "rate": how fast}].
+## A thing built from a model may have "moves", parts of the same model that move on it: [{"parts", "how": "watch", "reach"
+## (m)}], eyes that follow what the world says to look at (look_at_spot), or {"parts", "how": "sway", "at" [x, y, z] m its
+## hinge, "axis", "angle" degrees, "rate"}. With "loose" true a swaying part is modelled about its own hinge and set there:
+## its parts are [a part, or {"part", "at" (m from the hinge), "rot" (degrees)}].
+## "won" {fields} is what it turns into as the stage is finished (win()), with a happy hop ("ducks": then drops out of sight, for an ending that has it close by); "stages" can each have their own.
 ## It always starts a stage exactly at "at" and never slides off the screen (HOLD), but on the stage that reaches the real one
 ## "real": {"at": [x, y, z] m, "from": m, "to": m} sinks it out of sight as the real one comes that near to the middle of the screen.
 ##
@@ -40,6 +43,14 @@ static var _baked: Dictionary = {}
 ## One far thing: {node, spec, unit (its scale for a height of one screen), share, clocked (a material that takes the clock)}
 var _things: Array[Dictionary] = []
 var _shown: Array = []
+var _shown_stage := ""
+var _won := false
+## The backdrop's clock when the stage was finished.
+var _won_at := -100.0
+var _clock := 0.0
+## What a "watch" part looks at (global), null for nothing: then it looks about.
+var _spot: Variant = null
+var _look := Vector2.ZERO
 ## The camera's pan as the stage began.
 var _from: Variant = null
 ## How long the landmark has been flying off to the left (screen heights at first, then faster): a last scene brings it near.
@@ -47,10 +58,11 @@ var gone := 0.0
 
 ## Stands up what `vista` and the dressing's `far` name for `stage`; again only when that changes.
 func dress(vista: String, far: Dictionary, stage: String, detailed: bool) -> void:
-	var wanted := [vista, far, stage, detailed]
+	var wanted := [vista, far, stage, detailed, _won]
 	if wanted == _shown: return
 	_shown = wanted
-	_from = null
+	if _shown_stage != stage: _from = null
+	_shown_stage = stage
 	for thing: Dictionary in _things: thing.node.queue_free()
 	_things.clear()
 	var sky := Skies.sky(vista)
@@ -59,17 +71,27 @@ func dress(vista: String, far: Dictionary, stage: String, detailed: bool) -> voi
 	var landmark: Dictionary = far.get("landmark", {})
 	if not landmark.is_empty():
 		landmark = landmark.merged((landmark.get("stages", {}) as Dictionary).get(stage, {}), true)
+		if _won: landmark = landmark.merged(landmark.get("won", {}), true)
 		if not bool(landmark.get("hidden", false)): specs.append(landmark.merged({"landmark": true, "share": 0.05, "haze": 0.35}))
 	specs = specs + far.get("items", [])
 	for spec: Dictionary in specs:
 		if not detailed and bool(spec.get("detail", false)): continue
 		_stand(spec, sky, STEP * _things.size())
 
+## The stage is finished (or, started again, not yet): the landmark takes its "won" look.
+func win(won: bool) -> void:
+	if won == _won: return
+	_won = won
+	_won_at = _clock if won else -100.0
+	if _shown.size() == 5: dress(_shown[0], _shown[1], _shown[2], _shown[3])
+
+func look_at_spot(spot: Variant) -> void: _spot = spot
+
 func _stand(spec: Dictionary, sky: Dictionary, nearer: float) -> void:
 	var holder := Node3D.new()
 	holder.name = "FarLandmark" if spec.get("landmark", false) else "Far%d" % _things.size()
 	add_child(holder)
-	var thing := {"node": holder, "spec": spec, "nearer": nearer, "unit": 1.0, "clocked": [], "limbs": []}
+	var thing := {"node": holder, "spec": spec, "nearer": nearer, "unit": 1.0, "clocked": [], "moves": []}
 	if spec.has("planet"): _giant(thing, sky)
 	else:
 		var mesh := _mesh(spec)
@@ -84,14 +106,15 @@ func _stand(spec: Dictionary, sky: Dictionary, nearer: float) -> void:
 		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(body)
 		thing.unit = 1.0 / maxf(box.size.y, 0.001)
-		for limb: Dictionary in spec.get("limbs", []):
-			var arm := MeshInstance3D.new()
-			arm.mesh = _mesh({"model": spec.model, "parts": limb.parts, "colors": spec.get("colors", {}), "loose": true})
-			arm.material_override = body.material_override
-			arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			arm.position = Vector3(limb.at[0], limb.at[1], limb.at[2]) - box.get_center()
-			holder.add_child(arm)
-			thing.limbs.append({"node": arm, "swing": deg_to_rad(float(limb.get("swing", 10.0))), "rate": float(limb.get("rate", 0.8))})
+		for move: Dictionary in spec.get("moves", []):
+			var loose := bool(move.get("loose", false))
+			var part := MeshInstance3D.new()
+			part.mesh = _mesh({"model": spec.model, "parts": move.parts, "colors": spec.get("colors", {}), "loose": loose})
+			part.material_override = body.material_override
+			part.position = body.position + (Vector3(move.at[0], move.at[1], move.at[2]) if loose else Vector3.ZERO)
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(part)
+			thing.moves.append({"node": part, "how": move, "rest": part.position})
 	_things.append(thing)
 
 ## A banded ball, 1 across, and its ring.
@@ -141,6 +164,8 @@ func _toy(sky: Dictionary, haze: float) -> ShaderMaterial:
 
 ## Poses every far thing for `camera` at `clock` (s).
 func advance(clock: float, camera: Camera3D) -> void:
+	var passed := clampf(clock - _clock, 0.0, 0.1)
+	_clock = clock
 	if _things.is_empty() or not is_instance_valid(camera) or not camera.is_inside_tree(): return
 	var pan := SpaceBackdrop.pan_shift(camera)
 	if _from == null: _from = pan
@@ -160,6 +185,10 @@ func advance(clock: float, camera: Camera3D) -> void:
 			var off := Vector3(spec.real.at[0], spec.real.at[1], spec.real.at[2]) - middle
 			at.y -= 1.2 * smoothstep(-float(spec.real.from), -float(spec.real.to), -Vector2(off.dot(basis.x), off.dot(basis.y)).length())
 		if spec.has("drift"): at.x = fposmod(at.x + clock * float(spec.drift) + ROUND * 0.5, ROUND) - ROUND * 0.5
+		if spec.get("landmark", false):
+			var since := clock - _won_at
+			if spec.get("ducks", false): at.y -= 1.4 * smoothstep(0.9, 1.7, since)
+			if since < 3.0: at.y += 0.035 * absf(sin(since * 7.0)) * exp(-1.3 * since)
 		var size := float(spec.get("size", 0.2)) * tall
 		var lean: Array = spec.get("tilt", [0.0, 0.0, 0.0])
 		var turn := Basis.from_euler(Vector3(deg_to_rad(lean[0]), deg_to_rad(lean[1]), deg_to_rad(float(lean[2]) + float(spec.get("rock", 0.0)) * sin(clock * 0.37 + phase))))
@@ -167,8 +196,24 @@ func advance(clock: float, camera: Camera3D) -> void:
 		# The landmark is seen from the game's own angle, as the real one is; the rest face the screen.
 		var stand := Basis.IDENTITY if spec.get("landmark", false) and not spec.has("tilt") else basis
 		node.global_transform = Transform3D((stand * turn).scaled_local(Vector3.ONE * size * float(thing.unit)), middle + basis.x * at.x * tall + basis.y * at.y * tall - basis.z * (DEPTH - float(thing.nearer)))
-		for limb: Dictionary in thing.limbs: limb.node.rotation.x = limb.swing * sin(clock * limb.rate)
+		_move(thing, camera, node.global_position, clock, passed)
 		for material: ShaderMaterial in thing.clocked: material.set_shader_parameter("clock", clock)
+
+func _move(thing: Dictionary, camera: Camera3D, stands: Vector3, clock: float, passed: float) -> void:
+	for move: Dictionary in thing.moves:
+		var how: Dictionary = move.how
+		var node: Node3D = move.node
+		if str(how.how) == "sway":
+			var hinge := Vector3.ZERO if bool(how.get("loose", false)) else Vector3(how.at[0], how.at[1], how.at[2])
+			var turn := Basis(Vector3.RIGHT if str(how.get("axis", "z")) == "x" else Vector3.BACK, deg_to_rad(float(how.get("angle", 4.0))) * sin(clock * float(how.get("rate", 1.1)) + float(how.get("phase", 0.0))))
+			node.transform = Transform3D(turn, (move.rest as Vector3) + hinge - turn * hinge)
+			continue
+		var to := Vector2(sin(clock * 0.31), 0.5 * sin(clock * 0.23) - 0.3)
+		if _spot is Vector3:
+			var away: Vector3 = camera.global_basis.inverse() * ((_spot as Vector3) - stands)
+			to = (Vector2(away.x, away.y) / maxf(camera.size * 0.35, 0.1)).limit_length(1.0)
+		_look = _look.lerp(to, 1.0 - exp(-6.0 * passed)) if passed > 0.0 else to
+		node.position = (move.rest as Vector3) + Vector3(_look.x, _look.y, 0.0) * float(how.get("reach", 0.05))
 
 ## The share of the screen (its height by `aspect` times it) the landmark's own box covers now, for a level's checks.
 func landmark_share(camera: Camera3D, aspect: float) -> float:
@@ -198,7 +243,7 @@ static func release_cached() -> void:
 static func _mesh(spec: Dictionary) -> Mesh:
 	var shown := {}
 	for field: Variant in spec:
-		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden", "limbs"]: shown[field] = spec[field]
+		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden", "moves", "won", "ducks"]: shown[field] = spec[field]
 	return _kept(shown.duplicate(true), func() -> Mesh: return _bake(_built(shown)))
 
 ## The thing as the kit builds it, off the tree.
