@@ -34,7 +34,7 @@ const WATER_CUES := ["drip", "slosh"]
 ## (kit/pieces/bell.gd) sounds each at its strike, the n-th bell one pitch
 ## step on, and the Bell Arch's seed plops back into each bowl: its cues as [cue, variant], in time order.
 const BELLS_HEARD := {
-	"first-steps": [["bell_rung", 0], ["bell_rung", 1], ["bowl_plop", 0], ["bowl_plop", 1], ["lift_ready", 0], ["small_chime", 0], ["small_chime", 1], ["island_bloomed", 0]],
+	"first-steps": [["bell_rung", 0], ["bell_rung", 1], ["bowl_plop", 0], ["bowl_plop", 1], ["lift_ready", 0], ["tower_bell", 0], ["tower_bell", 1], ["island_bloomed", 0]],
 }
 ## Every beat earned: each water keepsake's water as [cue, variant], in time order.
 const WATER_HEARD := {

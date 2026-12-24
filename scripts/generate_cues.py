@@ -506,15 +506,6 @@ def bowl_plop() -> list[float]:
     return one_shot(mellow(out, 3500.0), 6.0)
 
 
-def small_chime() -> list[float]:
-    """A small bell's cute chime (the Bell Arch's top tier): one high pure note, E6, with a soft octave over it,
-    quick and gentle. Sines only."""
-    out = silence(0.5)
-    overlay(out, note(1318.51, 0.13, 0.45, (1.0, 0.0, 0.0)), 0.0, 1.0)
-    overlay(out, note(2637.02, 0.06, 0.3, (1.0, 0.0, 0.0)), 0.0, 0.18)
-    return one_shot(mellow(out, 5000.0), 6.0)
-
-
 def award_jingle() -> list[float]:
     """The award letter's jingle: a quick kalimba run on the After You motif (sol do mi) up to a
     held high do, a soft high mi over it, then a small rising sparkle. Pure notes, no top overtone."""
@@ -556,7 +547,6 @@ CUES = {
     "fuel-puff": fuel_puff,
     "award-jingle": award_jingle,
     "bowl-plop": bowl_plop,
-    "small-chime": small_chime,
     **surface_cues(),
 }
 APPROVED = {
@@ -584,7 +574,6 @@ APPROVED = {
     "flourish-chapter": "0924eaf8be7eccbec84554e8df63b14cff933207bc9c3c3173d9fba268bc3eb7",
     "fuel-glug": "ddecd8fd383d240b439db9b710fb7e138349cc5909acb0cc144ad385c16c8aca",
     "fuel-puff": "123b42f27a9ded542dc8a269cc63738f827cc2209ad6c42899f551ee7861dcd9",
-    "small-chime": "8800c20e97390bf2094a029d0612588d0b07d9b7e9880a322cc99d4eea403ea7",
     "bowl-plop": "0eba14724e8b400d04474325bffcbda09f1f600d42a8386544dd37f2b9ed1cca",
     "award-jingle": "0192f577a5e434f8784e4dfc0e5090ff682d8a98e411d0dc18b9da436bdbf5dd",
     "step-wood-1": "c2fb00b9f8d222dddaa6722535deacdd634e04e1c9d56099b7def065783fb62d",
