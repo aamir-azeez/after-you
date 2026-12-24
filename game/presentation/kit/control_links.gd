@@ -55,7 +55,6 @@ const DressingCatalog = preload("res://content/dressing/catalog.gd")
 const PropStyles = preload("res://content/dressing/prop_styles.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
-const Parts = preload("res://presentation/kit/pieces/parts.gd")
 
 ## The look of each style of the "link" slot: the rope, the iron of rods and
 ## caps, the timber of sheave posts, the brass of eyes, the clearance

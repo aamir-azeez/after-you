@@ -29,6 +29,7 @@ extends RefCounted
 ## against its own), so the line turns exactly while the wheel does, in play, in the memory and in a
 ## replay, and never otherwise. A run is one mesh (its tiles baked end to end) that turns about its own
 ## length; the posts, bracket and toggle are still parts and fold into the scenery.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 
@@ -119,7 +120,7 @@ static func colors_of(look: Dictionary) -> Dictionary:
 
 ## A drive laid from `data` under `parent`. `ctx`: "pad" (the pad's floor point), "pad_half" (half its board, m), "mount" (the wheel's axle_mount()).
 static func build(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary) -> RefCounted:
-	var line: RefCounted = load("res://presentation/kit/drive_line.gd").new()
+	var line: RefCounted = LazyScripts.fetch("res://presentation/kit/drive_line.gd").new()
 	line._make(data, ctx, parent, colors)
 	return line
 
