@@ -23,8 +23,8 @@ const DATA := {
 		"front_leg_2": {"shape": "model", "model": MODEL, "part": "half_leg", "colors": HORSE, "at": [1.46, 7.42, -1.76], "ride": "front"},
 		"back_leg_1": {"shape": "model", "model": MODEL, "part": "half_leg", "colors": HORSE, "at": [0.76, 7.42, -1.44], "ride": "back"},
 		"back_leg_2": {"shape": "model", "model": MODEL, "part": "half_leg", "colors": HORSE, "at": [0.44, 7.42, -1.76], "ride": "back"},
-		"usher_1": {"shape": "model", "model": MODEL, "part": "penguin", "colors": BIRD, "at": [9.6, 0, -1.35]},
-		"usher_2": {"shape": "model", "model": MODEL, "part": "penguin", "colors": BIRD, "at": [9.95, 0, -1.35]},
+		"usher_1": {"shape": "model", "model": MODEL, "part": "penguin", "colors": BIRD, "at": [9.55, 0, -1.35]},
+		"usher_2": {"shape": "model", "model": MODEL, "part": "penguin", "colors": BIRD, "at": [10.1, 0, -1.35]},
 	},
 	"steps": [
 		# The middle starts folded to the gap between the halves.
@@ -118,8 +118,8 @@ const DATA := {
 		{"do": "prop", "id": "front_leg_2", "sway": {"amp": 22, "rate": 4, "for": 1.5, "peak": 0.3}},
 		{"do": "prop", "id": "back_leg_1", "sway": {"amp": 22, "rate": 4.2, "for": 1.5, "peak": 0.3}},
 		{"do": "prop", "id": "back_leg_2", "sway": {"amp": 22, "rate": 4.5, "for": 1.5, "peak": 0.3}},
-		{"do": "prop", "id": "usher_1", "to": [5.35, 0, -1.35], "time": 1.4, "ease": "out"},
-		{"do": "prop", "id": "usher_2", "to": [8.7, 0, -1.35], "time": 1.4, "ease": "out"},
+		{"do": "prop", "id": "usher_1", "to": [8.75, 0, -1.35], "time": 1.4, "ease": "out"},
+		{"do": "prop", "id": "usher_2", "to": [9.35, 0, -1.35], "time": 1.4, "ease": "out"},
 		{"do": "sound", "cue": "ending_clear"},
 		{"do": "wait", "time": 0.4},
 		{"do": "sound", "cue": "ending_clear"},
