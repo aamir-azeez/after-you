@@ -360,6 +360,9 @@ const WARDROBE_TITLE := "Wardrobe"
 const WARDROBE_BACK := "Back"
 ## The Home square beside Back on the menu screens (presentation/kit/home_square.gd).
 const MENU_HOME := "Home"
+## The Back square on a chapter's pause card (relay_preview.gd _show_paused): a room goes to the lobby, a solo chapter to its list.
+const CARD_BACK_LOBBY := "Back to lobby"
+const CARD_BACK_CHAPTERS := "Back to chapters"
 const WARDROBE_NOTE := "Customize your little pip!"
 const WARDROBE_FEATURED := "Featured this week"
 const WARDROBE_ALL := "All items"
@@ -1753,6 +1756,11 @@ const TURN_STILL_SENDING := "Your turn in %s is still sending. Open it to send i
 const REDO_AGAIN_NOTE := "Your turn again"
 const REDO_ALERTS_TITLE := "Tell you when a friend asks for a redo?"
 const REDO_ALERTS_YES := "Tell me"
+# Friend and duel alerts (services/turn_notifications.gd social kinds, presentation/notification_flow.gd). The pop-up lines are the
+# words of the phone alerts. The question comes once, after the first friend room turn or the first friend added.
+const PUSH_ASK_TITLE := "Want a nudge when a friend plays, asks you something or a duel ends?"
+const PUSH_ASK_YES := "Yes, nudge me"
+const PUSH_TOASTS := {"friend_request": "New friend request", "friend_accepted": "Your friend request was accepted", "duel_invite": "A friend asked you to team up", "duel_result": "Your duel result is ready"}
 # Start over in Together rooms (presentation/redo_flow.gd): one asks, the friend
 # agrees and the room goes back to its first stage. %s is the friend's name.
 const START_OVER_ASK := "Start over"
@@ -3207,6 +3215,7 @@ const SNAPSHOT_FRIEND_8 := "Your friend requires additional time in the light."
 const SNAPSHOT_FRIEND_9 := "Throw earlier so your friend has time to catch and deliver the seed."
 
 # Notifications screen: the optional alert when a friend asks you to redo your turn.
+const FRIEND_ALERTS := "Also tell me about friend requests and duels"
 const TURN_REQUEST_NOTIFICATIONS := "Also tell me when my friend asks for a redo"
 const TURN_REQUEST_NOTIFICATIONS_NEEDS_TURNS := "Turn on notifications first."
 

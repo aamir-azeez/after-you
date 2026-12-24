@@ -47,6 +47,8 @@ func _run() -> void:
 	Outfit.show_unreleased = true
 	await _live()
 	await _moving_cards()
+	await _smooth()
+	_head_view()
 	await _still_shares_one_render()
 	await _still_one_a_frame()
 	await _skips_and_idles()
@@ -90,13 +92,61 @@ func _live() -> void:
 	pip.wear({})
 	_check(is_equal_approx(camera.position.distance_to(Stage.LOOK_AT), near), "Taken off, the view comes back")
 	Outfit.show_unreleased = false
-	pip.wear({"hat": "lighthouse_lamp"})
+	pip.wear({"hat": "no_such_hat"})
 	_check(pip._spirit._wearing == null and is_equal_approx(camera.position.distance_to(Stage.LOOK_AT), near), "An item the pip can't wear never moves the view")
-	_check(Snapshots.key(Look.PEACH, {"hat": "lighthouse_lamp"}, Vector2i(10, 10), 0.0) == Snapshots.key(Look.PEACH, {}, Vector2i(10, 10), 0.0), "nor makes a second still picture")
+	_check(Snapshots.key(Look.PEACH, {"hat": "no_such_hat"}, Vector2i(10, 10), 0.0) == Snapshots.key(Look.PEACH, {}, Vector2i(10, 10), 0.0), "nor makes a second still picture")
 	Outfit.show_unreleased = true
 	pip.wear({})
 	pip.queue_free()
 	await process_frame
+
+## A big preview (smooth) draws every frame while on screen; a small one keeps the idle rate; a hidden one draws nothing; Reduce motion settles it.
+func _smooth() -> void:
+	var big := _add(PipAvatar.new(false, PipAvatar.PEACH, Vector2(150, 200)))
+	big.smooth = true
+	var small := _add(PipAvatar.new(false, PipAvatar.PEACH, PipAvatar.MIN_SIZE))
+	await process_frame
+	big.set_process(false)
+	small.set_process(false)
+	_check(_draws(big, 60) >= 59, "A big preview draws every frame while it shows")
+	var hz := int(IslandWorld.IDLE_CARD_HZ)
+	var idle := _draws(small, 60)
+	_check(idle >= hz - 2 and idle <= hz + 1, "a small one keeps the idle rate: %d in 1 s" % idle)
+	big.hide()
+	_check(_draws(big, 60) == 0, "a hidden big preview draws nothing")
+	big.show()
+	big.position = Vector2(100000, 100000)
+	_check(_draws(big, 60) == 0, "nor does one off screen")
+	big.position = Vector2.ZERO
+	big.set_reduced(true)
+	big._settled = true
+	_check(_draws(big, 60) == 0, "Reduce motion settles it")
+	big.queue_free()
+	small.queue_free()
+	await process_frame
+
+## The head view looks at the head, close, the same for every outfit, and is its own still picture.
+func _head_view() -> void:
+	var whole := Camera3D.new()
+	var head := Camera3D.new()
+	root.add_child(whole)
+	root.add_child(head)
+	Stage.frame(whole, {}, &"wardrobe", false, 19.0)
+	Stage.frame(head, {}, &"wardrobe", false, Stage.HEAD_FOV)
+	var worn := Camera3D.new()
+	root.add_child(worn)
+	Stage.frame(worn, Outfit.of("daisy", true), &"wardrobe", false, Stage.HEAD_FOV)
+	_check(head.global_transform.is_equal_approx(worn.global_transform), "The head view frames every outfit the same")
+	_check(head.global_position.y > whole.global_position.y and is_equal_approx(head.fov, Stage.HEAD_FOV), "and looks higher, at the head")
+	_check(Snapshots.key(Look.PEACH, {}, Vector2i(10, 10), 0.0, &"wardrobe", Stage.REST_FACE, Stage.HEAD_FOV) != Snapshots.key(Look.PEACH, {}, Vector2i(10, 10), 0.0, &"wardrobe"), "and is its own still picture")
+	var entry := {"id": "daisy", "name": "Daisy", "slot": "hat", "tier": "common", "worn": false, "owned": true, "sold": false, "price": 0}
+	var narrow: Control = WardrobePage.card_for(entry, false, true, true, false, false, Callable(), "", 1.0, 0.0, true)
+	var wide: Control = WardrobePage.card_for(entry, false, true, true, false, false, Callable())
+	_check(narrow.custom_minimum_size.x < wide.custom_minimum_size.x, "A Hat card is narrower than a Body card")
+	var narrow_pip: Control = narrow.find_child("PipAvatar", true, false)
+	var wide_pip: Control = wide.find_child("PipAvatar", true, false)
+	_check(narrow_pip != null and is_equal_approx(narrow_pip.fixed_fov, Stage.HEAD_FOV) and wide_pip != null and wide_pip.fixed_fov == 0.0, "and frames the head, where the other card keeps the whole pip")
+	for node: Node in [whole, head, worn, narrow, wide]: node.free()
 
 func _moving_cards() -> void:
 	var views := _live_views()

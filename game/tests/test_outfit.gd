@@ -29,7 +29,7 @@ func _cleaning() -> void:
 	_check(not Outfit.show_unreleased, "The game never shows unreleased items")
 	_check(Outfit.from(null).is_empty() and Outfit.from("daisy").is_empty() and Outfit.from([]).is_empty(), "Anything not a Dictionary is the default look")
 	_check(Outfit.from({}).is_empty() and Outfit.is_empty(Outfit.EMPTY), "{} is the default look")
-	_check(Outfit.from({"hat": "daisy"}).is_empty(), "An unreleased item is dropped for a player's pip")
+	_check(Outfit.from({"hat": "daisy"}) == {"hat": "daisy"}, "An item this build has the model for is kept whether or not it is released (the shop keeps that gate)")
 	_check(Outfit.from({"hat": "daisy"}, true) == {"hat": "daisy"}, "and kept when asked (art tools, tests)")
 	_check(Outfit.from({"hat": "nothing", "body": "tide"}, true) == {"body": "tide"}, "An unknown id is dropped, the rest kept")
 	_check(Outfit.from({"badge": "daisy", "hat": "lantern"}, true) == {"hat": "lantern"}, "A slot it does not know is dropped")
