@@ -100,7 +100,7 @@ const ALSO := {
 	# The friend pours for the bone and is fetched up after it.
 	EARS: [{"name": "the bone goes first", "turns": [
 		[["walk", [1258, -108]], ["tap"], ["walk", [1400, -90]], ["walk", [1590, -170]]],
-		[["walk", [800, -350]], ["wait", 150], ["walk", [1400, -170]], ["walk", [1590, -170]]],
+		[["walk", [800, -350]], ["wait", 150], ["walk", [1400, -170]], ["walk", [1530, -170]]],
 		[["until_height", 550], ["walk", [1790, -110]], ["tap"], ["jump", [1850, -380], "shelf"], ["wait", 40], ["walk", [2040, -390]], ["tap"], ["walk", [2000, -290]], ["walk", [1900, -200]], ["walk", [1775, -192]], ["before_end", 0], ["tap"], ["jump", [1850, -320], "shelf"], ["walk", [2048, -470]]],
 		[["until_height", 550], ["jump", [1760, -330], "shelf"], ["walk", [2060, -290]], ["walk", [2160, -380]], ["walk", [2112, -470]]],
 	]}],
