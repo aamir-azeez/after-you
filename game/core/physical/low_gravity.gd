@@ -211,7 +211,7 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	if tick * 2 <= int(low.ticks): return
 	# While it is locked it comes down only on what it nears, never on the floor it leaves; as the lock runs out, on
 	# whatever it was stopped over.
-	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, most if lock == 1 else mini(from + STEP, most), true, was if lock > 1 else null)
+	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, most if lock > 0 else mini(from + STEP, most), true, was if lock > 1 else null)
 	if not found.is_empty(): _land(sim, slot, found)
 	elif to < int(low.lowest) - FALL_CM: sim._lose_footing(slot, "")
 

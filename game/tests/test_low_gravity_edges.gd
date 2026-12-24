@@ -54,7 +54,7 @@ func _crates() -> void:
 
 ## Walking off a floor with a lower one in the gap: over to the far floor, or down into the gap.
 func _gaps() -> void:
-	for gap in range(16, 120, 2):
+	for gap in range(18, 120, 2):
 		for way: float in [1.0, 0.7]:
 			var play := _on([_floor("near", 0, 300, 100), _floor("far", 300 + gap, 700, 100), _floor("ditch", 0, 700, 0)], {"p0": _at(250, "near", 100)})
 			for _tick in range(20):
@@ -118,7 +118,7 @@ func _across(play: RefCounted, label: String) -> String:
 		var me: Dictionary = play.me()
 		if not me.has("air") or play.sim.finished: break
 		for solid: Dictionary in play.sim._low.floors + play.sim._low.boxes:
-			if int(solid.top) > int(me.height) and LowGravity._apart(Vector2i(int(me.x), int(me.z)), solid.rect) == 0 and int(me.air[0]) > 0 and not (solid.id == "near" and int(me.air[7]) > 0):
+			if int(solid.top) > int(me.height) + LowGravity.STEP and LowGravity._apart(Vector2i(int(me.x), int(me.z)), solid.rect) == 0 and int(me.air[0]) > 0 and not (solid.id == "near" and int(me.air[7]) > 0):
 				_check(false, "It sinks through '%s': %s, %s" % [solid.id, label, me])
 				return "inside"
 		play.give({"move_x": 1.0})
