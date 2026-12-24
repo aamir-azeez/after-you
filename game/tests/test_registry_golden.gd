@@ -294,6 +294,7 @@ func _capabilities() -> Dictionary:
 func _caps() -> Dictionary:
 	var chapters: Array = []
 	for key: String in Golden.GOLDEN_KEYS:
+		if Registry.solo_only(key): continue      # the service never lists those
 		var d := Registry.descriptor(key)
 		var item := {"level_id": d.level_id, "level_version": d.level_version, "definition_hash": d.definition_hash,
 			# The server advertises the published definition's flag, so a full_journey chapter answers false.
