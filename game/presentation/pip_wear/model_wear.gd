@@ -36,7 +36,7 @@ static func emblem(id: String) -> MeshInstance3D:
 	var unturned := Basis.from_euler(spec.turn).inverse()
 	var middle := _slot_middle(spec, colors, str(spec.centre))
 	var hang := unturned * (_slot_middle(spec, colors, str(spec.tail)) - middle)
-	var upright := Basis(Vector3.BACK, Vector2(hang.x, hang.y).angle_to(Vector2.DOWN)) * unturned
+	var upright := Basis(Vector3.BACK, Vector2(hang.x, hang.y).angle_to(Vector2(0.0, -1.0))) * unturned
 	var node := MeshInstance3D.new()
 	node.mesh = Models.painted(str(spec.model), str(spec.part), colors)
 	node.material_override = _material()
