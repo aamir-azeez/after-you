@@ -221,8 +221,8 @@ func _watch_wait(app: Node, paths: Dictionary) -> void:
 		app.replays_flow.service_solo_collection()
 		guard += 1
 		await process_frame
-	var row: Button = _chapter_rows(app)[0]
-	row.pressed.emit()
+	var free := _chapter_rows(app).filter(func(button: Button) -> bool: return button.text.begins_with("First Steps"))
+	free[0].pressed.emit()
 	var watch := _button(app.overlay, "Watch replay")
 	_check(watch != null and watch.has_meta("replay_launch") and not watch.disabled, "A chapter attempt offers a Watch replay launch")
 	if watch == null: return
@@ -273,16 +273,16 @@ func _snapshot(app: Node, paths: Dictionary) -> void:
 	await _finish_scan(app)
 	_check(_chapter_rows(app).size() == 2, "Visibility removals apply to the verified rows too")
 	app.replays_flow.solo_replay_visibility = Visibility.new(directory + "/visibility-reset.json")
-	# A source that disappeared is dropped when its chapter is checked.
+	# A source that disappeared has nothing left to check, so it is not listed again.
 	var archive := ""
 	for name: String in DirAccess.get_files_at(directory):
 		if ".attempt-" in name: archive = directory + "/" + name
 	var archive_bytes := FileAccess.get_file_as_bytes(archive)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(archive))
 	await _cold_open(app, paths, index_path)
-	_check(_chapter_rows(app).size() == 3, "The snapshot still lists the vanished attempt while it is checked")
+	_check(_chapter_rows(app).size() == 2, "A vanished attempt is not listed while the others are checked")
 	await _finish_scan(app)
-	_check(_chapter_rows(app).size() == 2 and Index.new(index_path).rows().size() == 4, "A vanished attempt is removed after the scan and from the snapshot")
+	_check(_chapter_rows(app).size() == 2 and Index.new(index_path).rows().size() == 4, "A vanished attempt leaves the snapshot after the scan")
 	var restored := FileAccess.open(archive, FileAccess.WRITE)
 	restored.store_buffer(archive_bytes)
 	restored.close()

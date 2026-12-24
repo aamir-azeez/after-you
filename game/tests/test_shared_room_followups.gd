@@ -39,6 +39,7 @@ class Inbox extends RefCounted:
 		return true
 
 class Replays extends RefCounted:
+	var last_error := ""
 	var sequence: Array = []
 	var rows: Array = [{"id": "p0-0", "cached": true}, {"id": "p0-1", "cached": false}]
 	var refreshed := 0
