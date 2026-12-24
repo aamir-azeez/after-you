@@ -7,6 +7,7 @@ const LowGravity = preload("res://core/physical/low_gravity.gd")
 const PipContact = preload("res://core/physical/pip_contact.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const Catalog = preload("res://services/ability_catalog.gd")
+const Simulation = preload("res://core/journey/simulation.gd")
 const KEY := "space-01@1"
 ## Where the bare floors begin, far from the level's own.
 const X := 4000
@@ -28,6 +29,7 @@ func _run() -> void:
 	_no_end_in_the_air()
 	_lower_down()
 	_lifesaved()
+	_thrown_at_a_wall()
 	print("LOW GRAVITY EDGES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -281,6 +283,58 @@ func _lifesaved() -> void:
 	_check(saved and str(play.me().surface_id) == "low" and not play.me().has("air"), "The Lifesaver puts it back standing: %s" % [play.me()])
 	for _tick in range(60): play.give({"move_x": 1.0})
 	_check(not play.sim.finished and str(play.me().surface_id) == "low", "And it does not jump again by itself: %s" % [play.me()])
+
+## A thrown thing comes down only on a floor its arc was above: at a higher one's side it drops at the foot, never into a
+## spot up there either, and under a crossing it flies on. With the ground's gravity it lands as it always has.
+func _thrown_at_a_wall() -> void:
+	# Off a loft at 270 toward a hall that begins 270 cm away: level 6's own throw, power 80 toward 290 degrees.
+	var from := {"x": X + 380, "z": -70, "height": 270, "surface_id": "loft"}
+	var target := Abilities.throw_target(from.x, from.z, 80, 290)
+	var steps := maxi(absi(target.x - int(from.x)), absi(target.y - int(from.z)))
+	var enters := 0
+	while _along(from, target, enters, steps).y > -340: enters += 1
+	var edge: int = Simulation.throw_arc(270, enters - 1, steps)
+	_check(edge > 400 and edge < 430, "The arc is at %d cm where the hall begins" % edge)
+	for top: int in [540, edge + 1, edge, edge - 1, 300]:
+		for low: bool in [true, false]:
+			var sim: RefCounted = _hall(top, low, from).sim
+			var plan: Dictionary = sim._throw_outcome(from, 80, 290)
+			var up := top < edge or not low
+			_check(str(plan.rest.surface_id) == ("hall" if up else "loft") and bool(plan.bonk) != up, "At %d cm the hall %s, low gravity %s: %s" % [top, "catches it" if up else "is a wall", low, plan])
+			if up: continue
+			_check(int(plan.rest.z) >= -340 + Simulation.THROW_ITEM_CM and int(plan.rest.z) < -300 and int(plan.rest.height) == 270 and str(plan.rest.spot).is_empty(), "It drops at the hall's foot: %s" % [plan.rest])
+	# The throw itself, tick by tick, ends there too, and played back as well.
+	var play := _hall(540, true, from)
+	play.sim._mechanisms.items.parcel = {"holder": "p0", "spot": "", "x": from.x, "z": from.z, "height": 270, "surface_id": ""}
+	var path: Dictionary = play.sim.throw_path("p0", 80, 290)
+	play.give({Abilities.WORN: {"id": Catalog.THROW, "level": 3}})
+	play.give({Abilities.USE: [80, 290]})
+	_check(not play.sim.holds_item("p0"), "It is thrown")
+	play.idle(path.points.size() + 2)
+	var parcel: Dictionary = play.sim._mechanisms.items.parcel
+	_check(str(parcel.surface_id) == "loft" and int(parcel.z) == int(path.rest.z) and not play.sim.finished, "The parcel lies at the foot, where the aim showed it: %s" % [parcel])
+	# An open crossing over the way is no wall and no floor from below.
+	var under := _hall(-1, true, from, true)
+	var plan: Dictionary = under.sim._throw_outcome(from, 80, 290)
+	_check(str(plan.rest.get("surface_id", "")) == "yard-below" and not plan.bonk, "It flies on under a crossing to the floor below: %s" % [plan])
+
+static func _along(from: Dictionary, target: Vector2i, step: int, steps: int) -> Vector2i:
+	return Simulation._along(Vector2i(int(from.x), int(from.z)), target, step, steps)
+
+## The loft, and past it the hall at `top` with a holder by its edge; or a crossing over a lower floor in its place.
+func _hall(top: int, low: bool, from: Dictionary, crossing: bool = false) -> RefCounted:
+	var level: Dictionary = Registry.definition(KEY).duplicate(true)
+	if not low: level.erase(LowGravity.KEY)
+	level.islands.append({"id": "loft", "rect_cm": [X + 200, -340, X + 760, 0], "height_cm": 270})
+	if crossing:
+		level.islands.append({"id": "yard-below", "rect_cm": [X, -900, X + 2960, -340], "height_cm": 0})
+		level.bridges.append({"id": "over", "rect_cm": [X, -900, X + 2960, -340], "from_surface": "loft", "to_surface": "yard-below", "height_cm": 540})
+	else:
+		level.islands.append({"id": "hall", "rect_cm": [X, -700, X + 2960, -340], "height_cm": top})
+		if low: level.item_spots.append({"id": "rack", "surface_id": "hall", "position_cm": [X + 480, -370], "height_cm": top})
+	var play := Play.turn(KEY, "", [], {}, {"p0": from, "p1": {"x": X + 700, "z": -50, "height": 270, "surface_id": "loft"}}, level)
+	if crossing: play.sim._routes["over"] = true
+	return play
 
 ## Holds the stick right until the pip is down: where. It is never inside a floor or a crate under its top.
 func _across(play: RefCounted, label: String) -> String:

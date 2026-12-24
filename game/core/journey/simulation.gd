@@ -1048,7 +1048,7 @@ func _advance_ability_throw(id: String, flight: Dictionary) -> void:
 	if int(flight.left) > 0: return
 	_flights.erase(id)
 	var rest: Dictionary = flight.get("rest", {})
-	if not flight.has("rest") or not _rest_holds(rest): rest = _throw_landing_at(Vector2i(int(flight.at[0]), int(flight.at[1])), Vector2i(int(flight.from.x), int(flight.from.z))).rest
+	if not flight.has("rest") or not _rest_holds(rest): rest = _throw_landing_at(Vector2i(int(flight.at[0]), int(flight.at[1])), Vector2i(int(flight.from.x), int(flight.from.z)), int(flight.get("touch", flight.to).height)).rest
 	if not rest.is_empty():
 		_mechanisms.items[id] = rest.duplicate()
 		_events.append("item_landed:" + id)
@@ -1079,6 +1079,8 @@ const THROW_ITEM_CM := 12
 const THROW_EDGE_CM := 20
 ## Throw: no floor under a point of the arc (_throw_floor_under).
 const THROW_NO_FLOOR := -1000000
+## Throw: higher than any floor.
+const THROW_ANY_FLOOR := 1000000
 
 ## Where the throw of `player` (power, dir) comes down, by throw_arc along the aimed line,
 ## whole centimetres, the same every time: {"at", "step" (of "steps" to the aimed reach
@@ -1090,6 +1092,8 @@ const THROW_NO_FLOOR := -1000000
 ## onto a ledge lands where it comes down. A tall prop it meets lower than its top
 ## (Solid.top_cm) stops it, and it drops at the prop's foot on the thrower's side
 ## ("bonk"). Over no floor it is lost once it falls to the water (_water_height).
+## Low gravity: it comes down only on a floor it was above the step before. Lower than an island's top it meets the
+## island's side and drops at its foot ("bonk"); lower than a crossing or a deck it flies on under it.
 func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 	var start := Vector2i(int(player.x), int(player.z))
 	var feet := int(player.height)
@@ -1107,45 +1111,54 @@ func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 		var at := Vector2i(int(prop.position_cm[0]), int(prop.position_cm[1]))
 		if _overlaps([at.x - keep, at.y - keep, at.x + keep, at.y + keep], box): props.append({"at": at, "keep": keep, "top": _floor_height(str(prop.get("surface_id", ""))) + Solid.top_cm(prop)})
 	var plan := {"target": target, "steps": steps, "bonk": false}
+	var light := LowGravity.on(level)
+	var walls: Array = floors.filter(func(floor: Dictionary) -> bool: return floor.island) if light else []
 	for step in range(1, last + 1):
 		var point := _along(start, target, step, steps)
 		var height := throw_arc(feet, step, steps)
 		for prop: Dictionary in props:
-			if point.distance_squared_to(prop.at) < prop.keep * prop.keep and height < int(prop.top): return plan.merged(_throw_bonk(start, target, step, steps, feet, props), true)
+			if point.distance_squared_to(prop.at) < prop.keep * prop.keep and height < int(prop.top): return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
 		# Past the arc's top (its exact step, in whole numbers, so cm rounding never reads as falling).
 		if step * 8 * CarriedItems.THROW_ARC_CM <= steps * (4 * CarriedItems.THROW_ARC_CM - CarriedItems.THROW_LIFT_CM): continue
-		var floor := _throw_floor_under(point, floors)
+		var was := throw_arc(feet, step - 1, steps) if light else THROW_ANY_FLOOR
+		if _throw_floor_under(point, walls) >= was: return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
+		var floor := _throw_floor_under(point, floors, was)
 		if floor != THROW_NO_FLOOR and height <= floor: return plan.merged({"at": point, "step": step, "touch": floor}, true)
 		if floor == THROW_NO_FLOOR and height <= low: return plan.merged({"at": point, "step": step, "touch": low}, true)
 	return plan.merged({"at": end, "step": last, "touch": low}, true)
 
 ## Throw: a throw that met a prop at `step` stops at the first point back along its line
-## clear of every prop by a gap, in the air at its arc's height there.
-static func _throw_bonk(start: Vector2i, target: Vector2i, step: int, steps: int, feet: int, props: Array) -> Dictionary:
+## clear of every prop by a gap, in the air at its arc's height there. `walls` (low gravity): the islands it must be as clear
+## of, the one it met and any it is no higher than; it is under the top of the one it met.
+static func _throw_bonk(start: Vector2i, target: Vector2i, step: int, steps: int, feet: int, props: Array, walls: Array) -> Dictionary:
+	var met: Array = walls.filter(func(wall: Dictionary) -> bool: return int(wall.height) >= throw_arc(feet, step - 1, steps) and Navigation.inside(_along(start, target, step, steps), wall.rect))
+	var most := THROW_ANY_FLOOR
+	for wall: Dictionary in met: most = mini(most, int(wall.height) - 1)
 	for back in range(step, -1, -1):
 		var foot := _along(start, target, back, steps)
-		if props.all(func(other: Dictionary) -> bool: return foot.distance_squared_to(other.at) >= (other.keep + THROW_BONK_GAP_CM) * (other.keep + THROW_BONK_GAP_CM)): return {"at": foot, "step": back, "touch": throw_arc(feet, back, steps), "bonk": true}
-	return {"at": start, "step": 0, "touch": throw_arc(feet, 0, steps), "bonk": true}
+		if walls.any(func(wall: Dictionary) -> bool: return (wall in met or int(wall.height) >= throw_arc(feet, back, steps)) and Navigation._circle_rect(foot, THROW_ITEM_CM + THROW_BONK_GAP_CM, wall.rect)): continue
+		if props.all(func(other: Dictionary) -> bool: return foot.distance_squared_to(other.at) >= (other.keep + THROW_BONK_GAP_CM) * (other.keep + THROW_BONK_GAP_CM)): return {"at": foot, "step": back, "touch": mini(most, throw_arc(feet, back, steps)), "bonk": true}
+	return {"at": start, "step": 0, "touch": mini(most, throw_arc(feet, 0, steps)), "bonk": true}
 
 ## Throw: the floors under plan box `box` a throw can come down on now ({rect, height, route
-## (a slope's, else {}), drops (its open drops)}): every island, every open crossing or slope
+## (a slope's, else {}), island (whether it is one), drops (its open drops)}): every island, every open crossing or slope
 ## that is not a deck away from its stop, and every deck at its stop.
 func _throw_floors(box: Array) -> Array:
 	var standing := _standing_stops(true)
 	var floors: Array = []
 	for island: Dictionary in level.get("islands", []):
-		if _overlaps(island.rect_cm, box): floors.append({"id": str(island.id), "rect": island.rect_cm, "height": int(island.height_cm), "route": {}})
+		if _overlaps(island.rect_cm, box): floors.append({"id": str(island.id), "rect": island.rect_cm, "height": int(island.height_cm), "route": {}, "island": true})
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		var id := str(route.id)
 		if not bool(_routes.get(id, false)) or (_stops.has(id) and not standing.has(id)) or not _overlaps(route.rect_cm, box): continue
-		floors.append({"id": id, "rect": route.rect_cm, "height": int(route.get("height_cm", 0)), "route": route if route.has("axis") else {}})
+		floors.append({"id": id, "rect": route.rect_cm, "height": int(route.get("height_cm", 0)), "route": route if route.has("axis") else {}, "island": false})
 	for floor: Dictionary in floors:
 		floor["drops"] = level.get("drops", []).filter(func(drop: Dictionary) -> bool: return str(drop.surface_id) == str(floor.id) and Navigation.drop_open(drop, _routes, _mechanisms.levers))
 	return floors
 
 ## Throw: the height (cm) of the highest of `floors` (_throw_floors) under `point`, an open
-## drop there taking it down to the drop's floor; THROW_NO_FLOOR over none.
-static func _throw_floor_under(point: Vector2i, floors: Array) -> int:
+## drop there taking it down to the drop's floor; THROW_NO_FLOOR over none. Only those lower than `under`, and slopes.
+static func _throw_floor_under(point: Vector2i, floors: Array, under: int = THROW_ANY_FLOOR) -> int:
 	var top := THROW_NO_FLOOR
 	for floor: Dictionary in floors:
 		if not Navigation.inside(point, floor.rect): continue
@@ -1154,7 +1167,7 @@ static func _throw_floor_under(point: Vector2i, floors: Array) -> int:
 			if Navigation.inside(point, drop.rect_cm):
 				height = int(drop.height_cm)
 				break
-		top = maxi(top, height)
+		if height < under or not (floor.route as Dictionary).is_empty(): top = maxi(top, height)
 	return top
 
 static func _overlaps(rect: Array, box: Array) -> bool:
@@ -1183,14 +1196,14 @@ func throw_landing(slot: String, power: int, dir: int) -> Dictionary:
 ## "steps", "target", "bonk") and _throw_landing_at's rest from there.
 func _throw_outcome(player: Dictionary, power: int, dir: int) -> Dictionary:
 	var plan := _throw_plan(player, power, dir)
-	return _throw_landing_at(plan.at, Vector2i(int(player.x), int(player.z))).merged(plan)
+	return _throw_landing_at(plan.at, Vector2i(int(player.x), int(player.z)), int(plan.touch)).merged(plan)
 
 ## Throw: where an item coming down at `at`, thrown from `from`, ends up now: {"rest" (its
 ## item state, {} when lost), "x", "z", "height", "lost"}. A lost item comes down at `at`
 ## on the water's face (_water_height), never at the thrower's own height, so the marker
-## and the flight end where the splash is.
-func _throw_landing_at(at: Vector2i, from: Vector2i) -> Dictionary:
-	var rest := _throw_rest(at, from)
+## and the flight end where the splash is. `touch`: its height as it comes down there.
+func _throw_landing_at(at: Vector2i, from: Vector2i, touch: int = THROW_ANY_FLOOR) -> Dictionary:
+	var rest := _throw_rest(at, from, touch if LowGravity.on(level) else THROW_ANY_FLOOR)
 	if rest.is_empty(): return {"rest": rest, "x": at.x, "z": at.y, "height": _water_height(), "lost": true}
 	return {"rest": rest, "x": int(rest.x), "z": int(rest.z), "height": int(rest.height), "lost": false}
 
@@ -1209,15 +1222,15 @@ func _water_height() -> int:
 ## and beds pips walk round): it settles on the nearest free floor spot along its
 ## arc, stepping back from `at` toward `from` (the throw's start). One that settles
 ## in an open drop (a hole, like the well's mouth) falls through it to the floor
-## below, as a pip would (Navigation.at).
-func _throw_rest(at: Vector2i, from: Vector2i) -> Dictionary:
+## below, as a pip would (Navigation.at). Nothing higher than `most` holds it (low gravity: it never goes up a wall).
+func _throw_rest(at: Vector2i, from: Vector2i, most: int) -> Dictionary:
 	var stops := _standing_stops(true)
 	var gone := _carriers_away()
 	var best: Dictionary = {}
 	var best_away := 0
 	for found: Dictionary in level.get("item_spots", []):
 		var surface := str(found.get("surface_id", ""))
-		if gone.has(str(found.id)) or not (_island(surface) or stops.has(surface)) or _spot_taken(str(found.id)): continue
+		if gone.has(str(found.id)) or not (_island(surface) or stops.has(surface)) or _spot_taken(str(found.id)) or _floor_height(surface) > most: continue
 		var reach := int(found.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) + Abilities.THROW_SPOT_SLACK_CM
 		var away := at.distance_squared_to(Vector2i(int(found.position_cm[0]), int(found.position_cm[1])))
 		if away > reach * reach or (not best.is_empty() and away >= best_away): continue
@@ -1226,10 +1239,10 @@ func _throw_rest(at: Vector2i, from: Vector2i) -> Dictionary:
 	if not best.is_empty(): return CarriedItems.at_spot(best)
 	var ground: Dictionary = {}
 	for island: Dictionary in level.get("islands", []):
-		if Navigation.inside(at, island.rect_cm) and (ground.is_empty() or int(island.height_cm) > int(ground.height)): ground = {"surface_id": str(island.id), "height": int(island.height_cm), "rect": island.rect_cm}
+		if int(island.height_cm) <= most and Navigation.inside(at, island.rect_cm) and (ground.is_empty() or int(island.height_cm) > int(ground.height)): ground = {"surface_id": str(island.id), "height": int(island.height_cm), "rect": island.rect_cm}
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		var id := str(route.id)
-		if not ground.is_empty() or not bool(_routes.get(id, false)) or not Navigation.inside(at, route.rect_cm): continue
+		if not ground.is_empty() or not bool(_routes.get(id, false)) or not Navigation.inside(at, route.rect_cm) or (int(route.get("height_cm", 0)) > most and not route.has("axis")): continue
 		if stops.has(id): ground = {"surface_id": id, "height": int(route.get("height_cm", 0)), "rect": route.rect_cm}
 		# A stop whose deck is still on its way holds nothing yet: open air.
 		elif not _stops.has(id): return CarriedItems.dropped_at(level, id, {"x": at.x, "z": at.y, "height": 0, "surface_id": id}, "")
