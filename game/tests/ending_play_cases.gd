@@ -59,6 +59,9 @@ const GUARD := 20000
 var solo_cases: Array = []
 var with_room := false
 var room_again := false
+var with_lost := false
+var lost_turn := false
+var lost_closing := false
 var checks := 0
 var failures := 0
 var directory := ""
@@ -103,6 +106,11 @@ func _run() -> void:
 	_descriptors()
 	for index: int in solo_cases: await _solo(CASES[index], index)
 	if with_room: await _room()
+	if with_lost:
+		for closing: bool in [false, true]:
+			lost_closing = closing
+			lost_turn = not closing
+			await _room()
 	print("ENDING PLAY: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -272,15 +280,19 @@ func _room() -> void:
 		sessions[player] = await _session(server, player)
 		if sessions[player] == null: return
 	var closing: Dictionary = stages[-1][-1]
+	# The turns left for the screens (room_lost leaves one more, sent by hand).
+	var left := 2 if lost_turn else 1
 	for stage in range(stages.size()):
 		for turn in range(stages[stage].size()):
-			if stage == stages.size() - 1 and turn == stages[stage].size() - 1: continue
+			if stage == stages.size() - 1 and turn >= stages[stage].size() - left: continue
 			var recorded: Dictionary = stages[stage][turn]
 			var mover: RefCounted = sessions[HOST if recorded.player_slot == "p0" else GUEST].coordinator
 			if not _check(await mover.refresh() and mover.my_turn() and await mover.commit(recorded), "room: stage %d turn %d is taken (%s)" % [stage + 1, turn + 1, mover.last_code]): return
 	var closer: String = HOST if closing.player_slot == "p0" else GUEST
 	var friend: String = GUEST if closer == HOST else HOST
-	if room_again:
+	if lost_turn or lost_closing:
+		await _room_lost(server, sessions, closer, friend, stages[-1])
+	elif room_again:
 		var mover: RefCounted = sessions[closer].coordinator
 		if not _check(await mover.refresh() and mover.my_turn() and await mover.commit(closing), "room: the closing turn is taken (%s)" % mover.last_code): return
 		await sessions[friend].coordinator.refresh()
@@ -315,6 +327,28 @@ func _room_closing(closer: RefCounted, friend: RefCounted, closing: Dictionary) 
 	_check(Canonical.same(waiting.sim.snapshot().get("players", {}), playing.sim.snapshot().get("players", {})), "room: both phones end on the same world")
 	await _watch_again_and_leave(waiting, "room friend")
 	await _watch_again_and_leave(playing, "room closer")
+
+## A turn whose reply was lost, the room opened again and Check status tapped
+## once the room is finished. lost_turn: the turn before the closing one, which
+## the friend then played, so it plays back first. lost_closing: the closing
+## turn itself, this player's own finish, with nothing to play back.
+func _room_lost(server: RefCounted, sessions: Dictionary, closer: String, friend: String, turns: Array) -> void:
+	var sender: String = closer if lost_closing else friend
+	var mover: RefCounted = sessions[sender].coordinator
+	if not _check(await mover.refresh() and mover.my_turn(), "lost reply: the sender's turn (%s)" % mover.last_code): return
+	server.lose_reply = true
+	await mover.commit(turns[-1] if lost_closing else turns[-2])
+	if not _check(not mover.pending().is_empty(), "lost reply: the turn is kept as still sending"): return
+	var screen := await _open_screen(FOG, null, sessions[sender], "room-lost")
+	_check(screen.mode == "online_waiting", "lost reply: the room opens on its waiting card (%s)" % screen.mode)
+	if not lost_closing:
+		var other: RefCounted = sessions[closer].coordinator
+		if not _check(await other.refresh() and other.my_turn() and await other.commit(turns[-1]), "lost reply: the friend closes the room (%s)" % other.last_code): return
+	_check(await screen.journey.reconcile() and screen.journey.chapter_complete(), "lost reply: Check status reads the finished room (%s)" % mover.last_code)
+	screen._show_ready()
+	if lost_closing: _check(screen.mode != "watch" and screen._ending_due, "lost reply: the closing turn is the sender's own finish, not played back (%s)" % screen.mode)
+	else: _check(screen.mode == "watch", "lost reply: the friend's closing turn plays back first (%s)" % screen.mode)
+	await _close(screen)
 
 ## The finished room opened again later, and its replays watched: the ending
 ## waits for its button.

@@ -258,15 +258,14 @@ func _adapter_holds() -> void:
 	session = Session.new(api,identity.get_value,store)
 	_check(await session.load_lobby(),"Lobby can load while last room remains unreadable")
 	var creations := api.creation_keys.size()
-	_check((await session.create_room()).is_empty(),"First create attempt observes unreadable prior room lock")
-	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations,"Repeated create cannot bypass a read-only coordinator")
-	_check(not await session.open_room("Z".repeat(22)),"Room switching cannot bypass an unknown saved submission")
+	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations+1,"An unreadable prior room does not stop a create; this one answers with that same room, which cannot open")
+	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations+1,"The create that is not settled yet is not doubled")
 	store.fail_read_scope = ""
 	_check(await session.open_room(ROOM),"Explicit same-room open retries a recovered disk read")
 	store.values[scope]["schema_version"] = 99
 	session = Session.new(api,identity.get_value,store)
 	_check(await session.load_lobby() and not await session.open_room(ROOM),"Unsupported saved room is held")
-	_check((await session.create_room()).is_empty() and not await session.open_room("Z".repeat(22)),"Repeated actions preserve an unsupported room rather than discard its possible lock")
+	_check((await session.create_room()).is_empty(),"Repeated actions preserve an unsupported room")
 	_check(store.values[scope].schema_version==99,"Unsupported saved bytes were not replaced")
 	store.values[scope] = saved
 	_check(await session.open_room(ROOM),"Restored compatible room can be reread explicitly")
@@ -282,8 +281,8 @@ func _adapter_holds() -> void:
 	store.fail_read_scope = "relay-room-v2:"+HOST+":"+other_room
 	_check(not await session.open_room(other_room) and session.last_room()==other_room,"Unreadable selected target is recorded before opening it")
 	session = Session.new(api,identity.get_value,store)
-	_check(await session.load_lobby() and (await session.create_room()).is_empty() and session.last_room()==other_room,"Restart preserves the newly selected room's unknown submission hold")
-	_check(not await session.open_room(ROOM),"Restart cannot silently escape the unreadable selected target")
+	_check(await session.load_lobby() and session.last_room()==other_room,"Restart keeps the newly selected room")
+	_check(await session.open_room(ROOM) and session.last_room()==ROOM,"A room that cannot be read holds only itself")
 	identity.player = GUEST
 	identity.epoch += 1
 	api.player_id = GUEST
@@ -499,8 +498,7 @@ func _real_ui_flow() -> void:
 		var gate_posts := func() -> int: return api.calls.filter(func(call: Dictionary) -> bool: return call.method==HTTPClient.METHOD_POST and str(call.path).begins_with("/v2/rooms")).size()
 		var gate_before: int = gate_posts.call()
 		var gate_calls: int = api.calls.size()
-		app.toast._queue.clear()
-		app.toast._current = {}
+		app.toast.dismiss()
 		# A friend duel's room is made by Play's own step (duels_flow._make_room), so that real path is what runs here.
 		if gated[0] == "duel": app.duels_flow._make_room(gated[2],gated[1])
 		else: app.relay_lobby_flow.lobby_action(gated[0],gated[1],false,gated[2])
@@ -514,7 +512,7 @@ func _real_ui_flow() -> void:
 		var gate_sent: Array = api.calls.slice(gate_calls).filter(func(call: Dictionary) -> bool: return call.path!=Usernames.PATH)
 		_check(gate_sent.is_empty(),"%s with the card closed makes no online call besides the card's own read (sent %s)" % [gated[0], str(gate_sent.map(func(call: Dictionary) -> String: return str(call.path)))])
 		var gate_lines: Array = [] if not app.toast.showing() else [str(app.toast._current.get("text",""))]
-		for waiting: Dictionary in app.toast._queue: gate_lines.append(str(waiting.text))
+		for waiting: Dictionary in app.toast.waiting_lines(): gate_lines.append(str(waiting.text))
 		_check(gate_lines==[PlayerCopy.USERNAME_NEEDED],"%s with the card closed shows exactly the username toast, once (saw %s)" % [gated[0], str(gate_lines)])
 	DisplayNames.use_shared(null)
 	for gate_suffix in ["", ".tmp", ".backup"]:

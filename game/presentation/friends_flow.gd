@@ -102,6 +102,7 @@ func open(from_home: bool, overview_host: bool = false) -> void:
 	screen.hosting_view_ready.connect(hosting_view_ready.emit)
 	screen.room_shared.connect(host.room_sharing.send_owed_alert)
 	screen.notice.connect(host.notification_flow.friends_notice)
+	screen.poll_failed.connect(host.notification_flow.friends_poll_failed)
 	screen.shareable_room = shareable
 	screen.room_title = title
 	screen.shared_room_title = _shared_room_title

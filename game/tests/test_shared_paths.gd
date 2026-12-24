@@ -298,7 +298,7 @@ const WRITES := {
 	"res://services/typed_chat.gd": [4, "keyed: a message carries its client id and a report its idempotency_key; the age answer keeps the first answer and ready sets a state"],
 	"res://services/pollen_client.gd": [2, "unkeyed: each claim names its room and recording, which pay once"],
 	"res://services/redo_client.gd": [3, "keyed: fork and redo; Cancel request withdraws its own request by source, which repeats safely"],
-	"res://services/relay_online_session.gd": [2, "keyed: room create and duel rooms; the Photos switch PUT sets a state"],
+	"res://services/relay_online_session.gd": [3, "keyed: room create and duel rooms, a saved turn sent again; the Photos switch PUT sets a state"],
 	"res://services/relay_room_coordinator.gd": [4, "keyed: turns and stage moves; open turns copies (want, send back, ack) are keyed by recording hash and repeat safely"],
 	"res://services/replay_transfer.gd": [2, "unkeyed: ack and restore name their manifest"],
 	"res://services/safety_client.gd": [6, "keyed: reports; terms, room block, Friends row block, unblock and a public duel unblock set a state"],

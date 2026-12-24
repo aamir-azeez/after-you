@@ -344,7 +344,7 @@ func _waiting(run: Dictionary, view: Dictionary) -> bool:
 ## "Your time is being checked", once a session for each run.
 func _post_note(run: Dictionary) -> void:
 	_noted[run.entry_id] = true
-	host._toast(PlayerCopy.BOARD_HOME_CHECKING % Runs.time_text(int(run.ticks)))
+	host._news(PlayerCopy.BOARD_HOME_CHECKING % Runs.time_text(int(run.ticks)))
 
 func _note_settled(run: Dictionary, status: Dictionary) -> void:
 	if status.state in [BoardStatus.RANKED, BoardStatus.NOT_LISTED]: _settled[run.entry_id] = true

@@ -133,10 +133,10 @@ func _run() -> void:
 	# checked once before anything else. A check that times out keeps it held.
 	api.replies["/v2/rooms/"+ROOM]={"ok":false,"status":0,"code":"request_timeout"}
 	_check(await session.load_lobby() and session.room_ids()==[OTHER] and session.pending_redo_room()==ROOM,"Cold omitted room whose check times out retains an explicit validated recovery target")
-	_check(not await session.open_room(OTHER) and session.pending_redo_room()==ROOM,"List omission and a timeout never discard uncertain acceptance")
+	_check(session.pending_redo_room()==ROOM and journals==_journals(store,[redo_scope,room_scope]),"List omission and a timeout never discard uncertain acceptance")
 	calls=api.calls.size()
-	_check(not await session.open_room(ROOM) and session.pending_redo_room()==ROOM and api.calls.size()==calls,"An unproven omitted room is never opened unchecked")
-	_check(not await session.prepare_archived_navigation() and session.pending_redo_room()==ROOM and not await session.open_room(OTHER),"A check that times out keeps the uncertain redo and holds other rooms")
+	_check(not await session.open_room(ROOM) and session.pending_redo_room()==ROOM and api.calls.size()==calls+1,"An unproven omitted room is never opened unchecked")
+	_check(await session.prepare_archived_navigation() and session.pending_redo_room()==ROOM and session.can_leave(),"A check that times out keeps the uncertain redo and holds no other room")
 	_check(session.take_released_room_note().is_empty() and journals==_journals(store,[redo_scope,room_scope]),"A timeout releases and writes nothing")
 	api.replies.clear()
 	calls=api.calls.size()
@@ -189,7 +189,8 @@ func _warm_gone_redo() -> void:
 	_check(not await first_client.accept() and not first_client.pending().is_empty(),"Warm: the accept's reply is lost")
 	var session := Session.new(api,identity.current,store)
 	var calls := api.calls.size()
-	_check(await session.load_lobby() and await session.prepare_archived_navigation() and api.calls.size()==calls+2 and session.coordinator!=null,"Warm: a later start restores the room from its saved proof, with no room read")
+	_check(await session.load_lobby() and await session.prepare_archived_navigation() and api.calls.size()==calls+2 and session.pending_redo_room()==ROOM,"Warm: a later start knows the room's redo from its saved proof, with no room read")
+	_check(await session.open_room(ROOM),"Warm: the room opens")
 	var client: RefCounted = session.redo_client()
 	_check(client.bind_room("relay",session.coordinator.snapshot()) and client.pending().action=="accept","Warm: its redo client loads the lost-reply accept")
 	var journals := _journals(store,["relay-redo-relay-v1:"+HOST+":"+ROOM,"relay-room-v2:"+HOST+":"+ROOM])

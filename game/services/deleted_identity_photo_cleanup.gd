@@ -1,6 +1,7 @@
 class_name DeletedIdentityPhotoCleanup
 extends Node
-## Called only after the server confirms explicit account deletion. No network,
+## Called only after the server confirms explicit account deletion, or refuses a
+## retry of one the player asked for (deleted_identity_ask.gd). No network,
 ## credential removal, sign-out hooks, or automatic invocation on capture exit.
 const Capture = preload("res://services/optional_photo_capture.gd")
 const PhotoStore = preload("res://services/turn_photo_store.gd")

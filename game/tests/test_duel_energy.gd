@@ -74,10 +74,16 @@ class Online extends RefCounted:
 class Server extends RefCounted:
 	var answer: Dictionary = {}
 	var sent: Array = []
+	## Answers given in turn before `answer`.
+	var next: Array = []
 	func call_it(method: int, path: String, body: Dictionary) -> Dictionary:
 		await Engine.get_main_loop().process_frame
 		sent.append([method, path, body.duplicate(true)])
-		return answer.duplicate(true)
+		return (next.pop_front() if not next.is_empty() else answer).duplicate(true)
+
+class Cues extends Node:
+	var played: Array = []
+	func play_fixed_cue(key: String, _variant: int = 0) -> void: played.append(key)
 
 class FakeApi extends Node:
 	var base_url := SERVER
@@ -107,6 +113,7 @@ class FakeMain extends Node:
 	var fruit_spend_flow: Node
 	var said: Array = []
 	func _toast(text: String) -> void: said.append(text)
+	func _news(text: String) -> void: said.append(text)
 
 class FakeFlow extends Node:
 	var host: Node
@@ -114,7 +121,10 @@ class FakeFlow extends Node:
 class Host extends Node:
 	var said: Array = []
 	var api: Node = null
+	var soundscape: Node = Cues.new()
+	func _init() -> void: add_child(soundscape)
 	func _toast(text: String) -> void: said.append(text)
+	func _news(text: String) -> void: said.append(text)
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -158,6 +168,7 @@ func _run() -> void:
 	_reads()
 	await _replies()
 	await _refill_spend()
+	await _refill_lost()
 	await _lobby()
 	await _header_meter()
 	await _pages()
@@ -335,6 +346,65 @@ func _refill_spend() -> void:
 	server.sent.clear()
 	answer = await _wardrobe_client("spend_off", fruits, off, server).refill_energy()
 	_check(answer.code == "energy_disabled" and server.sent.is_empty(), "Energy off: nothing is sent")
+
+## Every reply of a refill that committed is lost; the next tap comes much later, under the kept key.
+func _refill_lost() -> void:
+	const NOTHING_WORN := {"look_revision": 0.0, "items": [], "packs": [], "offered": [], "look": {}}
+	var clock := Clock.new()
+	var receipt := {"ok": true, "status": 200, "data": {"schema_version": 1.0, "currency": "fruits", "balance": 24000.0, "fruit_balance": 81.0, "energy": part(5, 5, T0 + 100, T0 + 100)}}
+	for spent_since: bool in [true, false]:
+		clock.ms = T0
+		var name := "lost_%s" % spent_since
+		var energy := _store(clock, part(1, 5, T0 + 4 * STEP))
+		var fruits := _fruits(name, 101)
+		var server := Server.new()
+		var client := _wardrobe_client(name, fruits, energy, server)
+		server.answer = {"ok": false, "status": 0, "code": "connection_interrupted"}
+		var answer: Dictionary = await client.refill_energy()
+		var lost_key: String = server.sent[0][2].idempotency_key
+		_check(not answer.ok and client.keys.unresolved(SERVER, ME) == 1, "No reply: the key is kept")
+		clock.ms = T0 + 1000
+		var now_part := part(2, 5, T0 + 3 * STEP, T0 + 900) if spent_since else part(5, 5, T0 + 100, T0 + 900)
+		energy.note_view(SERVER, ME, {"energy": now_part})
+		var read := {"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 24000.0, "earned": 24000.0, "bank": 15.0, "wardrobe": NOTHING_WORN, "energy": now_part}}
+		var bought := receipt.duplicate(true)
+		bought.data.energy = part(5, 5, T0 + 1100, T0 + 1100)
+		server.sent.clear()
+		server.next = [receipt, read, bought]
+		answer = await client.refill_energy()
+		var posts: Array = server.sent.filter(func(sent: Array) -> bool: return sent[0] == HTTPClient.METHOD_POST)
+		_check(not posts.is_empty() and posts[0][2].idempotency_key == lost_key, "The next tap asks under the kept key first")
+		if spent_since:
+			_check(posts.size() == 2 and posts[1][2].idempotency_key != lost_key, "Spent since: the old receipt bought nothing now, so the same tap buys: %s" % [server.sent])
+			_check(answer.ok and not answer.get("old", false) and energy.meter(SERVER, ME).energy == 5, "and that refill is the one that shows")
+		else:
+			_check(posts.size() == 1 and answer.ok and answer.get("old", false), "Still full: nothing more is bought: %s" % [server.sent])
+		_check(client.keys.unresolved(SERVER, ME) == 0, "No key is left over")
+	# Still full, from the card: the old receipt is quiet.
+	clock.ms = T0
+	var host := Host.new()
+	root.add_child(host)
+	var spend: Node = SpendFlow.new(host)
+	host.add_child(spend)
+	var energy := _store(clock, part(1, 5, T0 + 4 * STEP))
+	var server := Server.new()
+	spend.client = _wardrobe_client("lost_quiet", _fruits("lost_quiet", 101), energy, server)
+	server.answer = {"ok": false, "status": 0, "code": "connection_interrupted"}
+	var page := Control.new()
+	host.add_child(page)
+	await spend._refill(page, null)
+	clock.ms = T0 + 1000
+	server.next = [receipt, {"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 24000.0, "earned": 24000.0, "bank": 15.0, "wardrobe": NOTHING_WORN, "energy": part(5, 5, T0 + 100, T0 + 900)}}]
+	await spend._refill(page, null)
+	_check(host.soundscape.played.is_empty(), "An earlier tap's receipt plays no buy sound: %s" % [host.soundscape.played])
+	server.next = []
+	energy.note_view(SERVER, ME, {"energy": part(1, 5, T0 + 4 * STEP, T0 + 950)})
+	server.answer = receipt.duplicate(true)
+	server.answer.data.energy = part(5, 5, T0 + 1100, T0 + 1100)
+	await spend._refill(page, null)
+	_check(host.soundscape.played == ["ui_bought"], "A refill bought now does: %s" % [host.soundscape.played])
+	host.queue_free()
+	await _frames(2)
 
 # --- The lobby and the chips -------------------------------------------------
 

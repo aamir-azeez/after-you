@@ -89,7 +89,7 @@ func _test_purge() -> void:
 	var own: Array[String] = []
 	var others: Dictionary = {}
 	for owner: String in [OWNER, PEER]:
-		for scope: String in ["relay-lobby-v2:" + owner, "relay-room-v2:" + owner + ":" + ROOM]:
+		for scope: String in ["relay-lobby-v2:" + owner, "relay-unsent-v1:" + owner, "relay-room-v2:" + owner + ":" + ROOM]:
 			check(relay.save_scope(scope, {"schema_version": 1, "pending": {"proof": "retained"}}).ok, "Real Relay store fixture")
 			check(relay.save_scope(scope, {"schema_version": 1, "pending": {"proof": "latest"}}).ok, "Real recoverable Relay backup")
 			var path: String = cleanup.relay_directory.path_join(scope.sha256_text() + ".json")

@@ -20,8 +20,6 @@ var toast: Toast
 var access: Callable
 ## () -> Reduce motion is on; kept the same way.
 var reduced: Callable
-## () -> Rect2: where the loading bar belongs on the screen up now (Home's island side).
-var area: Callable
 ## (id) -> bool: Main's Wardrobe said itself that record `id`, picked on its open page, did not come.
 var said: Callable
 ## The loading bar, up before play and put away when a turn begins.
@@ -67,10 +65,7 @@ func main_left(host_toast: Toast) -> void:
 	toast = null
 	access = Callable()
 	reduced = Callable()
-	area = Callable()
 	said = Callable()
-	pop_up.keep_clear = Callable()
-	pop_up.area = Callable()
 
 ## A screen with a level on it began or ended a turn (its `running`).
 static func playing(screen: Node) -> void:
@@ -132,8 +127,6 @@ func _coming(line: String, tracks: Array[String], ahead: bool = true) -> void:
 
 func _show_coming(line: String, tracks: Array[String]) -> void:
 	pop_up.reduced_motion = _still
-	pop_up.keep_clear = toast.keep_clear if is_instance_valid(toast) else Callable()
-	pop_up.area = area
 	pop_up.follow_all(line, tracks, PlayerCopy.RECORD_DOWNLOAD_BACKGROUND, get_parent())
 
 func _failed(id: String) -> void:
@@ -199,8 +192,6 @@ func _popup() -> Toast:
 	if not is_instance_valid(_own):
 		_own = Toast.new()
 		_own.theme = _font()
-		# On a level it sits in the header row, clear of the turn's buttons.
-		_own.in_header = func() -> bool: return true
 		# Main's answer, kept from while it was up.
 		_own.reduced_motion = func() -> bool: return _still
 		add_child(_own)

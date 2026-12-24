@@ -9,6 +9,7 @@ extends "res://tests/ability_witness.gd"
 ##   phone touch is one tap, a pause freezes the aim, and Pause keeps its own taps;
 ## - the cue under a pip is a ring while it charges, the arrow pointing at the aim
 ##   (turned with the world), and nothing after release; Reduce motion swaps at once.
+const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const Aim = preload("res://presentation/throw_aim.gd")
@@ -165,6 +166,11 @@ func _live_aim() -> void:
 	pause.size = Vector2(50, 50)
 	aim.pass_through = [pause]
 	_check(not aim._has_point(Vector2(30, 30)) and aim._has_point(Vector2(300, 300)), "A tap on Pause is Pause's; anywhere else it is the aim's")
+	# A small phone: the margin of Pause's reach is Pause's too.
+	pause.size = Vector2(30, 30)
+	TapReach.simulate(0.8)
+	_check(not aim._has_point(Vector2(44, 25)) and aim._has_point(Vector2(60, 25)), "A tap just beside Pause, inside its reach, throws nothing")
+	TapReach.simulate(0.0)
 	aim._gui_input(touch)
 	_check(thrown.size() == before + 1 and not aim.aiming(), "and the next tap throws")
 	pause.free()

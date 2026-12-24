@@ -15,19 +15,33 @@ extends RefCounted
 ## joining, fingerprints and encoding run on a worker thread. A cloud copy this version cannot
 ## read (a newer app) is left untouched, so an older build never overwrites it. Progress made
 ## while a run waits on the network is not marked synced: the run is due again.
+##
+## Overflow: journals that no longer fit the slot are written to the `overflow` sync's slot first,
+## and only then left out of this one, so the account always holds every chapter. The platforms keep
+## one slot open at a time, so a pass that finds some to move closes its slot, moves them and starts
+## over. The overflow slots are read only while the first slot says it left something out.
 const Bundle = preload("res://services/platform_games/cloud_save_bundle.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 
-const SLOT := "after-you-progress"
+const SLOT := Bundle.SLOT
 const DEBOUNCE_MS := 20000
 const BACKOFF_CAP_MS := 30 * 60 * 1000
 ## A conflict resolution can itself meet a newer conflict; give up after this many rounds.
 const MAX_RESOLVE_ROUNDS := 3
+## A run that stopped because Saved Games are held back (_stopped).
+const HELD := {"ok": false, "code": "held"}
 
 ## The slot's description in the platform's saved games list.
 var description := ""
 var slot := SLOT
-## decode, merge, encode, fingerprint, adds_to and warm, as cloud_save_bundle.gd has them.
+## The sync of the slot that takes what this one cannot hold, or null.
+var overflow: RefCounted
+## Whether Saved Games are held back now; Platform games sets it (erase_blocks_cloud).
+var hold := Callable()
+## How many journals fitted no slot at all at the last sync, -1 before one; Platform games tells the
+## player (backup_limit.gd).
+var left_out := -1
+## decode, merge, pack, elsewhere, fingerprint, adds_to and warm, as cloud_save_bundle.gd has them.
 var codec: GDScript = Bundle
 ## Prefix of this slot's keys in the platform games state ("" for the progress slot).
 var key_prefix := ""
@@ -53,6 +67,18 @@ func _init(provider: RefCounted, sources: RefCounted, state: RefCounted, slot_na
 	codec.warm()
 	# Workers start later; the reaper is in the tree before any can be running at quit.
 	Reaper.ensure()
+
+## What an overflow slot joins with: journals handed over by the slot before it.
+class Handed extends RefCounted:
+	var bundle: Dictionary
+	func _init(value: Dictionary) -> void: bundle = value
+	func ready() -> bool: return true
+	func at_home() -> bool: return true
+	func stamp() -> String: return ""
+	func collect() -> Dictionary: return bundle
+	func apply(merged: Dictionary) -> bool:
+		bundle = merged
+		return true
 
 func set_sources(sources: RefCounted) -> void:
 	_sources = sources
@@ -106,7 +132,7 @@ func run() -> Dictionary:
 	last_code = str(outcome.get("code", ""))
 	if outcome.ok:
 		_failures = 0
-	elif last_code in ["unavailable", "not_configured", "cloud_unreadable"]:
+	elif last_code in ["unavailable", "not_configured", "cloud_unreadable", "held"]:
 		_force = false # Until the next sign-in (flush with pull) or a new note.
 	elif last_code in ["not_ready", "changed"]:
 		_force = _force or forced
@@ -129,10 +155,55 @@ func _later(code: String, delay_ms: int) -> Dictionary:
 static func _offload(work: Callable) -> Variant:
 	return await Reaper.run(work, true)
 
+## Adds these journals to this slot and the ones after it. {"ok", "code"?, "held": all of them
+## joined with what those slots had}.
+func _hand_over(journals: Dictionary) -> Dictionary:
+	var bundle: Dictionary = codec.empty()
+	bundle.journals = journals
+	var handed := Handed.new(bundle)
+	_sources = handed
+	var outcome := await _sync(handed, "")
+	_sources = null
+	# A slot from a newer build is left alone; the next one takes them.
+	if outcome.get("code", "") == "cloud_unreadable" and overflow != null:
+		outcome = await overflow._hand_over(journals)
+		left_out = overflow.left_out
+		return outcome
+	return {"ok": true, "held": handed.bundle} if outcome.ok else outcome
+
 func _sync(sources: RefCounted, stamp: String) -> Dictionary:
+	# What the overflow slots hold, once read.
+	var held := {}
+	left_out = 0
+	for _round in range(MAX_RESOLVE_ROUNDS + 1):
+		var outcome := await _pass(sources, stamp, held)
+		if not outcome.has("move"): return outcome
+		var moved: Dictionary = await overflow._hand_over(outcome.move)
+		if not moved.ok: return moved
+		held = moved.held
+		left_out = overflow.left_out
+	return {"ok": false, "code": "conflict_unresolved"}
+
+## Whether the overflow slots must be written (or first read) before this slot is.
+func _must_move(left: Dictionary, held: Dictionary, elsewhere: bool) -> bool:
+	if overflow == null: return false
+	if held.is_empty(): return elsewhere or not left.is_empty()
+	if overflow.left_out > 0: return false
+	return left.keys().any(func(name: String) -> bool: return not held.journals.has(name) or int(held.journals[name].stages) < int(left[name].stages))
+
+## True once Saved Games are held back (an account deletion): a run that is under way stops before its next native write
+## and settles nothing. An opened slot is let go.
+func _stopped(handle: String = "") -> bool:
+	if not hold.is_valid() or not hold.call(): return false
+	if not handle.is_empty(): await _provider.snapshot_discard(handle)
+	return true
+
+func _pass(sources: RefCounted, stamp: String, held: Dictionary) -> Dictionary:
 	var who: Variant = sources.owner() if sources.has_method("owner") else null
 	var local: Dictionary = await sources.collect()
 	if local.is_empty(): return {"ok": false, "code": "not_ready"}
+	# Opening makes a slot that is not there.
+	if await _stopped(): return HELD
 	var opened: Dictionary = await _provider.snapshot_open(slot)
 	var codec_script := codec
 	if not opened.ok: return opened
@@ -149,12 +220,13 @@ func _sync(sources: RefCounted, stamp: String) -> Dictionary:
 	var rounds := 0
 	while opened.has("conflict"):
 		var conflict_data: PackedByteArray = opened.conflict.data
-		var held := merged
+		var so_far := merged
 		var resolved: Dictionary = await _offload(func() -> Dictionary:
 			var other: Dictionary = codec_script.decode(conflict_data)
 			if other.is_empty(): return {}
-			var next: Dictionary = codec_script.merge(held, other)
-			return {"merged": next, "bytes": codec_script.encode(next)})
+			var next: Dictionary = codec_script.merge(so_far, other)
+			var packed: Dictionary = codec_script.pack(next)
+			return {"merged": next, "bytes": packed.bytes, "left": packed.left, "elsewhere": codec_script.elsewhere(next)})
 		if resolved.is_empty():
 			# Never resolve over a copy this build cannot read: leave the conflict for a newer build.
 			await _provider.snapshot_discard(handle)
@@ -164,6 +236,10 @@ func _sync(sources: RefCounted, stamp: String) -> Dictionary:
 		if rounds > MAX_RESOLVE_ROUNDS:
 			await _provider.snapshot_discard(handle)
 			return {"ok": false, "code": "conflict_unresolved"}
+		if _must_move(resolved.left, held, resolved.elsewhere):
+			await _provider.snapshot_discard(handle)
+			return {"move": resolved.left}
+		if await _stopped(handle): return HELD
 		opened = await _provider.snapshot_resolve(handle, resolved.bytes)
 		if not opened.ok: return opened
 		handle = opened.handle
@@ -181,18 +257,31 @@ func _sync(sources: RefCounted, stamp: String) -> Dictionary:
 	var final_cloud := cloud
 	var resolved_any := rounds > 0
 	var plan: Dictionary = await _offload(func() -> Dictionary:
-		var writes: bool = resolved_any or codec_script.fingerprint(final_merged) != codec_script.fingerprint(final_cloud)
-		return {"adds": codec_script.adds_to(final_merged, local), "writes": writes, "bytes": codec_script.encode(final_merged) if writes else PackedByteArray()})
+		var everything: Dictionary = final_merged if held.is_empty() else codec_script.merge(final_merged, held)
+		var out := {"merged": everything, "adds": codec_script.adds_to(everything, local), "elsewhere": codec_script.elsewhere(final_merged), "left": {}, "writes": resolved_any, "bytes": PackedByteArray()}
+		var cloud_print: String = codec_script.fingerprint(final_cloud)
+		if resolved_any or codec_script.fingerprint(final_merged) != cloud_print:
+			var packed: Dictionary = codec_script.pack(final_merged)
+			out.left = packed.left
+			out.bytes = packed.bytes
+			out.writes = resolved_any or codec_script.fingerprint(packed.kept) != cloud_print
+		return out)
+	if _must_move(plan.left, held, plan.elsewhere):
+		await _provider.snapshot_discard(handle)
+		return {"move": plan.left}
+	if await _stopped(handle): return HELD
+	if overflow == null: left_out = plan.left.size()
 	# Progress saved while this run waited is not in `local`: apply nothing over it now, still write
 	# the joined copy (it holds nothing older than the cloud had), and come back for the rest.
 	if sources.has_method("invalidate"): sources.invalidate()
 	var changed_meanwhile: bool = sources != _sources or not sources.ready() or await sources.stamp() != stamp
 	var applied := false
 	if plan.adds and not changed_meanwhile and sources.at_home():
-		applied = await sources.apply(merged)
+		applied = await sources.apply(plan.merged)
 	var after: String = await sources.stamp() if sources.ready() else ""
 	var wrote := false
 	if plan.writes:
+		if await _stopped(handle): return HELD
 		var committed: Dictionary = await _provider.snapshot_commit(handle, plan.bytes, description)
 		if not committed.ok: return committed
 		wrote = true

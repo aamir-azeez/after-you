@@ -58,16 +58,14 @@ static func build(view: SubViewport, pip: Node3D, outfit: Dictionary) -> Camera3
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_CLEAR_COLOR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("ffe6c8")
-	environment.ambient_light_energy = 0.42
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	view.add_child(world)
 	var sun := DirectionalLight3D.new()
-	sun.light_energy = 0.8
 	sun.light_color = Color("ffeedd")
 	sun.rotation = Vector3(deg_to_rad(-38.0), deg_to_rad(28.0), 0.0)
 	view.add_child(sun)
+	light(view)
 	view.add_child(pip)
 	var camera := Camera3D.new()
 	camera.fov = FOV
@@ -76,6 +74,14 @@ static func build(view: SubViewport, pip: Node3D, outfit: Dictionary) -> Camera3
 	frame(camera, outfit, place if place is StringName else PipOutfit.STUDIO)
 	camera.current = true
 	return camera
+
+## The studio's light in `view`: its warm sun, or `flat` with no shade at all (a sticker).
+static func light(view: SubViewport, flat := false) -> void:
+	for child: Node in view.get_children():
+		if child is DirectionalLight3D: child.light_energy = 0.0 if flat else 0.8
+		elif child is WorldEnvironment:
+			child.environment.ambient_light_color = Color.WHITE if flat else Color("ffe6c8")
+			child.environment.ambient_light_energy = 1.0 if flat else 0.42
 
 ## A pip for the studio, in `color`, wearing `outfit`, drawn for `place`
 ## (pip_outfit.gd PLACES: a picture of a pip unless a room, result or

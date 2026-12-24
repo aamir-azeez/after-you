@@ -252,7 +252,8 @@ func _refill(parent: Control, opener: Control) -> void:
 	var code := str(answer.get("code", ""))
 	if answer.get("ok", false):
 		# The meter fills from the receipt (services/wallet_reply.gd): it shows the refill, no line says it.
-		Soundscape.play_on(host, "ui_bought")
+		# An earlier tap's receipt (services/wardrobe_client.gd) bought nothing now: no sound.
+		if not answer.get("old", false): Soundscape.play_on(host, "ui_bought")
 		spent.emit(WardrobeClient.ENERGY)
 	elif code == "fruits_short" and is_instance_valid(parent) and parent.is_inside_tree():
 		var scope := _scope()

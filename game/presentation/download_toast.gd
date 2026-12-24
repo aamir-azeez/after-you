@@ -6,23 +6,17 @@ extends CanvasLayer
 ##
 ## follow() shows it only if the file is still missing about a second later, at once while
 ## it is already up. It closes by itself when the file lands or fails, so its user says what
-## comes next. It wears the pop-up's card (presentation/toast.gd) and sits in the header row,
-## between a page's title and its balances, so it covers nothing on the page and only its
-## button takes input. While nothing is known about the size, a light sweeps the bar; with
+## comes next. It wears the pop-up's card (presentation/toast.gd) on the one toast spot
+## (presentation/toast_spot.gd), where it slides out for any other card and comes back after it,
+## and only its button takes input. While nothing is known about the size, a light sweeps the bar; with
 ## Reduce motion the bar waits for the first real progress.
 const Toast = preload("res://presentation/toast.gd")
 const LoadingBar = preload("res://presentation/replay_loading_bar.gd")
-const SafeArea = preload("res://presentation/safe_area.gd")
+const ToastSpot = preload("res://presentation/toast_spot.gd")
 
 ## A file that lands this soon just arrives, with no pop-up.
 const SHOW_AFTER_SECONDS := 1.0
-const TOP := 14.0
-const MIN_WIDTH := 420.0
 const MAX_WIDTH := 720.0
-## Room left at the two sides of the header row for the page's title and balances.
-const SIDE_ROOM := 640.0
-## Room left at the two sides inside an area.
-const AREA_ROOM := 48.0
 const BUTTON_HEIGHT := 56.0
 
 ## The player put the pop-up away; the download goes on.
@@ -33,11 +27,6 @@ var wait: Callable = func() -> void: await get_tree().create_timer(SHOW_AFTER_SE
 ## (id) -> float, 0 to 1; "" uses the downloader's own. Captures set it.
 var progress_of: Callable
 var theme: Theme
-## As the pop-up's own (presentation/toast.gd keep_clear): the card sits just below this rect.
-var keep_clear: Callable
-## () -> Rect2: the part of the screen it centres in and sits at the top of, when not the
-## whole safe width (Home: the island beside the menu). An empty rect means the whole.
-var area: Callable
 var reduced_motion := false
 ## Built while up.
 var card: PanelContainer
@@ -47,12 +36,12 @@ var label: Label
 var _ids: Array[String] = []
 var _downloads: Node
 var _turn := 0
+var _slide: Tween
+## It slid out for another card, so it slides back.
+var _away := false
 
 func _init() -> void:
 	layer = Toast.LAYER - 1
-
-func _ready() -> void:
-	SafeArea.watch(self, _place)
 
 ## The file it is up or waiting for, "" for none.
 func following() -> String:
@@ -101,6 +90,9 @@ func close() -> void:
 	_turn += 1
 	_ids.clear()
 	if is_instance_valid(card):
+		ToastSpot.forget(card)
+		offset.y = 0.0
+		_away = false
 		remove_child(card.get_parent())
 		card.get_parent().queue_free()
 	card = null
@@ -119,14 +111,13 @@ func _failed(id: String) -> void:
 	if id in _ids: close()
 
 func _build(line: String, button_text: String) -> void:
-	if is_instance_valid(card):
-		remove_child(card.get_parent())
-		card.get_parent().queue_free()
+	var before: Control = card if is_instance_valid(card) else null
 	var root := Control.new()
 	root.name = "DownloadToast"
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = theme
+	root.visible = false
 	add_child(root)
 	card = PanelContainer.new()
 	card.name = "DownloadCard"
@@ -138,8 +129,6 @@ func _build(line: String, button_text: String) -> void:
 	style.content_margin_bottom = 8
 	card.add_theme_stylebox_override("panel", style)
 	root.add_child(card)
-	# A wrapping line asks for a tall card until it has its width.
-	card.minimum_size_changed.connect(_place)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 16)
@@ -172,26 +161,54 @@ func _build(line: String, button_text: String) -> void:
 	button.pressed.connect(_put_away)
 	row.add_child(button)
 	_update_bar()
-	_place()
+	var ticket := {"card": card, "rank": ToastSpot.YIELDS, "show": _reveal, "hide": _step_aside, "fit": _fit}
+	if before == null:
+		ToastSpot.ask(ticket)
+		return
+	ToastSpot.swap(before, ticket)
+	remove_child(before.get_parent())
+	before.get_parent().queue_free()
+
+## Its turn on the spot: at once the first time, sliding back after it stepped out.
+func _reveal() -> void:
+	if _slide != null: _slide.kill()
+	(card.get_parent() as Control).visible = true
+	offset.y = -_way() if _away and not reduced_motion else 0.0
+	_away = false
+	if offset.y != 0.0:
+		_slide = create_tween()
+		_slide.tween_property(self, "offset:y", 0.0, ToastSpot.SLIDE_SEC)
+
+## Another card takes the spot: out it goes, at once for a refusal.
+func _step_aside(urgent: bool) -> bool:
+	if _slide != null: _slide.kill()
+	_away = true
+	var root := card.get_parent() as Control
+	if urgent or reduced_motion or not is_inside_tree():
+		offset.y = 0.0
+		root.visible = false
+		return true
+	_slide = create_tween()
+	_slide.tween_property(self, "offset:y", -_way(), ToastSpot.SLIDE_SEC)
+	_slide.tween_callback(root.hide)
+	return true
+
+## How far up takes the card off the screen.
+func _way() -> float:
+	return card.global_position.y + card.size.y + 16.0
+
+## Whether the card is on the spot now (up, it may be waiting for another one).
+func on_spot() -> bool:
+	return showing() and ToastSpot.holds(card)
 
 func _put_away() -> void:
 	var id := following()
 	close()
 	dismissed.emit(id)
 
-func _place() -> void:
-	if not is_inside_tree() or not is_instance_valid(card): return
-	var safe := SafeArea.rect(get_viewport())
-	var side_room := SIDE_ROOM
-	var room: Variant = area.call() if area.is_valid() else null
-	if room is Rect2 and room.has_area():
-		safe = safe.intersection(room)
-		side_room = AREA_ROOM
-	var width := clampf(safe.size.x - side_room, minf(MIN_WIDTH, safe.size.x), MAX_WIDTH)
-	card.size = Vector2(width, 0.0)
-	card.position = Vector2(safe.position.x + roundf((safe.size.x - width) * 0.5), safe.position.y + TOP)
-	var clear: Variant = keep_clear.call() if keep_clear.is_valid() else null
-	if clear is Rect2 and clear.has_area() and card.get_rect().intersects(clear): card.position.y = clear.end.y + Toast.CLEAR_GAP
+## Sizes the card for the room (a wrapping line asks for a tall card until it has its width).
+func _fit() -> void:
+	card.size = Vector2(ToastSpot.width(get_viewport(), MAX_WIDTH), 0.0)
 
 func _update_bar() -> void:
 	if not is_instance_valid(bar): return
@@ -202,4 +219,3 @@ func _update_bar() -> void:
 
 func _process(_delta: float) -> void:
 	_update_bar()
-	if keep_clear.is_valid() or area.is_valid(): _place()
