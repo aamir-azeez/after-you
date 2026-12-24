@@ -929,6 +929,11 @@ func _ordinary_coordinator() -> RefCounted:
 	result.recover_replay_operation = recover_transferred_operation
 	return result
 
+## Whether `room_id` is the room holding a turn the server has not confirmed.
+func holds_unsent_turn(room_id: String) -> bool:
+	if not _ready() or room_id != str(_index.get("last_room", "")) or not _restore_previous_room(): return false
+	return coordinator != null and not coordinator.pending().is_empty()
+
 func _restore_previous_room() -> bool:
 	if coordinator != null or _index.last_room.is_empty(): return true
 	if archived_room_kind(_index.last_room) == "story": return true

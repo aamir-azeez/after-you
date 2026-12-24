@@ -145,6 +145,8 @@ var _ending_due := false
 ## A room this screen showed unfinished: a completion it reads later landed
 ## while it was open, so the friend's closing turn plays back here first.
 var _saw_unfinished := false
+## A turn of this player's was on its way to the room when this screen last looked.
+var _sent_unconfirmed := false
 ## The worn Bell sound has played on this screen (_ring_bell_sound), and
 ## how long after the end card it rings (seconds).
 var _bell_rung := false
@@ -804,6 +806,7 @@ func _show_ready() -> void:
 	# A turn refused after a hard room started again belongs to the old run.
 	hard_flow.settle_held()
 	if online_session != null and not journey.pending().is_empty():
+		_sent_unconfirmed = true
 		_show_online_waiting()
 		return
 	if _ordinary_redo_available() and not redo_flow.replacing():
@@ -817,6 +820,9 @@ func _show_ready() -> void:
 		_show_completed()
 		return
 	_saw_unfinished = true
+	# An earlier stage's finish is not the chapter's, and nothing sent is still unconfirmed.
+	_ending_due = false
+	_sent_unconfirmed = false
 	if online_session != null and not journey.my_turn():
 		_show_online_waiting()
 		return
@@ -2053,6 +2059,8 @@ func _resume_draft() -> void:
 	_wait().show(sim.snapshot(), true)
 	if sim.finished:
 		review = draft
+		# A finishing turn left on its review card, maybe by closing the app, is still this player's finish.
+		if sim.snapshot().get("complete", false): _note_own_finish()
 		_show_review()
 	else:
 		_start_play()
@@ -2543,14 +2551,19 @@ func _finish() -> void:
 	else:
 		_after_visible_wait(_show_review)
 
+## This player's own turn finishes the stage on this visit: the ending is due if it
+## is the chapter's last, and a solo finish gets its own id for the reward.
+func _note_own_finish() -> void:
+	_completion_live = true
+	_ending_due = true
+	_finish_id = Crypto.new().generate_random_bytes(8).hex_encode()
+	_finish_claimed = false
+	_finish_as_chapter = false
+
 func _begin_completion(from_replay: bool) -> void:
 	# The chapter finishes on this visit, played or watched as a memory: its end card rings the Bell sound.
 	_completion_live = true
-	if not from_replay:
-		_ending_due = true
-		_finish_id = Crypto.new().generate_random_bytes(8).hex_encode()
-		_finish_claimed = false
-		_finish_as_chapter = false
+	if not from_replay: _note_own_finish()
 	running = false
 	mode = "bloom"
 	_update_run_pill(Journey.tick_of(sim))
@@ -3272,7 +3285,10 @@ func _show_completed() -> void:
 	# A room the friend finished while this screen had it open finished on this
 	# visit too: their closing turn plays back first (when it can), then the
 	# ending, as on the phone that played it.
-	if online_session != null and _saw_unfinished and not _ending_due and ending_flow.offered():
+	# Its own turn that was still sending when the room opened finished it: no playing it back as theirs.
+	if online_session != null and _sent_unconfirmed and not _ending_due:
+		_note_own_finish()
+	elif online_session != null and _saw_unfinished and not _ending_due and ending_flow.offered():
 		_completion_live = true
 		_ending_due = true
 		if _watch_turn(_closing_playback(), true): return
@@ -3311,9 +3327,19 @@ func _show_completed() -> void:
 		_present_stage_history(definition.stages[-1],start)
 		world.present(sim.snapshot(), true)
 	mode = "complete"
+	# The reward is claimed before the ending, so closing the app during it loses nothing.
+	if _ending_due: _claim_solo_finish()
 	# A chapter finished just now plays its ending first, then its card.
 	if _ending_due and ending_flow.play_once(_draw_completed.bind(true)): return
 	_draw_completed(finished_now)
+
+## A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
+func _claim_solo_finish() -> void:
+	if online_session != null or not solo_finished.is_valid() or _finish_claimed: return
+	_hand_solo_time()
+	var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
+	_finish_as_chapter = kept is String and str(kept).is_empty()
+	_finish_claimed = not _finish_id.is_empty()
 
 ## The finished chapter's card (after its ending scene, when it has one).
 func _draw_completed(finished_now: bool) -> void:
@@ -3321,12 +3347,7 @@ func _draw_completed(finished_now: bool) -> void:
 		if is_instance_valid(soundscape): soundscape.play_fixed_cue("flourish_chapter")
 		_ring_bell_sound()
 		soundscape.duck(Soundscape.CARD_DUCK)
-	# A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
-	if online_session == null and solo_finished.is_valid() and not _finish_claimed:
-		_hand_solo_time()
-		var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
-		_finish_as_chapter = kept is String and str(kept).is_empty()
-		_finish_claimed = not _finish_id.is_empty()
+	_claim_solo_finish()
 	if hard_flow.complete(): return
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
@@ -3748,6 +3769,11 @@ func _exit_tree() -> void:
 		reaction_photos.invalidate()
 
 
+## Back pauses whatever is in motion. A replay held on its last picture for its faces
+## (_hold_replay_end) is still the replay: it pauses too, never leaves.
+func _back_pauses() -> bool:
+	return running or mode in ["replay", "bloom", "drowning"]
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if is_instance_valid(_redo_screen): return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -3757,7 +3783,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if _photo_back(): return
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
-			else: _pause() if running or mode in ["bloom", "drowning"] else _leave()
+			else: _pause() if _back_pauses() else _leave()
 
 
 func _process(delta: float) -> void:
@@ -3826,7 +3852,7 @@ func _service_world_cover() -> void:
 func frame_demand() -> String:
 	if _world_building: return Frames.LOADING
 	if mode == "loading": return Frames.ACTIVE
-	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning"]: return Frames.ACTIVE
+	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", EndingFlow.MODE]: return Frames.ACTIVE
 	return Frames.CALM
 
 
@@ -3868,7 +3894,7 @@ func _notification(what: int) -> void:
 		if is_instance_valid(stick):
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
-			else: _pause() if running or mode in ["bloom", "drowning"] else _leave()
+			else: _pause() if _back_pauses() else _leave()
 
 
 func update_notification_offer() -> void:

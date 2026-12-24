@@ -641,13 +641,17 @@ func _match_toast(route: Dictionary) -> void:
 func _decline_match(mode: String, target_id: String) -> void:
 	if target_id.is_empty() or not mode in QueueClient.MODES: return
 	var kept := _match_queue()
-	for item: Dictionary in kept.entries(mode):
-		var found: Dictionary = item.get("match", {})
-		if item.state != "matched" or not target_id in [str(found.get("room_id", "")), str(found.get("duel_id", ""))]: continue
-		var answer: Dictionary = await kept.leave(mode, str(item.entry_id))
-		if not answer.get("ok", false): host._toast(PlayerCopy.QUEUE_MATCHING if str(answer.get("code", "")) == "queue_matching" else PlayerCopy.QUEUE_FAILED)
-		elif answer.get("refunded", false): host._toast(PlayerCopy.QUEUE_REFUND)
-		return
+	var item: Dictionary = kept.matched(mode, target_id)
+	# Nothing reads the queue inside a room, so the alert's match may not be kept yet.
+	if item.is_empty():
+		var read: Dictionary = await kept.read(mode)
+		item = kept.matched(mode, target_id)
+		if item.is_empty():
+			host._toast(PlayerCopy.QUEUE_MATCH_GONE if read.get("ok", false) else PlayerCopy.QUEUE_FAILED)
+			return
+	var answer: Dictionary = await kept.leave(mode, str(item.entry_id))
+	if not answer.get("ok", false): host._toast(PlayerCopy.QUEUE_MATCHING if str(answer.get("code", "")) == "queue_matching" else PlayerCopy.QUEUE_FAILED)
+	elif answer.get("refunded", false): host._toast(PlayerCopy.QUEUE_REFUND)
 
 func _play_match_from_room(route: Dictionary) -> void:
 	if _route_busy or not is_instance_valid(host.relay_child): return
