@@ -24,7 +24,7 @@ const DATA := {
 		"leaves": {"shape": "motes", "mode": "rise", "count": 12, "rate": 0.32, "size": [0.05], "height": 1.5, "spread": [0.8, 0.5], "drift": [0.7, 0.5], "wobble": 0.12, "color": "ffe08a", "glow": 0.6, "alpha": 0.0, "at": [0.0, 2.9, 0.5]},
 		"warmth": {"shape": "cloud", "size": [0.5], "count": 5, "spread": [0.25, 0.3, 0.1], "color": "ffe2a0", "glow": 0.5, "alpha": 0.0, "at": [0.0, 0.7, 0.8]},
 		# The strokes that jump out either side of the bell as it strikes: they ride "strike", which grows and shrinks them all.
-		"strike": {"shape": "sphere", "size": [0.01], "alpha": 0.0, "at": [0.0, 3.6, 0.7]},
+		"strike": {"shape": "sphere", "size": [0.01, 0.02], "alpha": 0.0, "at": [0.0, 3.6, 0.7]},
 		"stroke_l1": {"shape": "box", "size": [0.34, 0.09, 0.05], "color": "fff1b8", "glow": 0.7, "ride": "strike", "at": [-0.87, 4.06, 0.7], "rot": [0, 0, -28]},
 		"stroke_l2": {"shape": "box", "size": [0.34, 0.09, 0.05], "color": "fff1b8", "glow": 0.7, "ride": "strike", "at": [-0.98, 3.60, 0.7], "rot": [0, 0, 0]},
 		"stroke_l3": {"shape": "box", "size": [0.34, 0.09, 0.05], "color": "fff1b8", "glow": 0.7, "ride": "strike", "at": [-0.87, 3.14, 0.7], "rot": [0, 0, 28]},
