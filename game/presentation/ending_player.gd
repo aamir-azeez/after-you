@@ -555,7 +555,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 	if is_instance_valid(camera):
 		var center: Vector3 = now.camera.center
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		camera.position = center + Basis(Vector3.UP, deg_to_rad(float(now.camera.get("orbit", 0.0)))) * _from()
+		camera.position = center + EndingScene.view_from(_from(), float(now.camera.get("orbit", 0.0)), float(now.camera.get("tilt", 0.0)))
 		camera.look_at(_world.to_global(center))
 		camera.keep_aspect = Camera3D.KEEP_HEIGHT
 		camera.size = ViewFit.viewport(float(now.camera.size), _world)

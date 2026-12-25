@@ -72,7 +72,9 @@ extends RefCounted
 ##              "bob": {"amp": metres, "rate": per second, "for"}}
 ##     camera:  {"at": a point, or "who": a role, "size": metres of view
 ##              height, "time", "ease", "orbit": degrees the view turns
-##              round the point over the time (a slow circle; it stays turned)};
+##              round the point over the time (a slow circle; it stays turned),
+##              "tilt": degrees the view comes down from the game's own, towards
+##              level (to see in under a roof; it stays there till the next tilt)};
 ##              {"home": true, "time", "ease"} glides back to the game's own
 ##              view (where the camera stood when the scene began, unturned),
 ##              so the world comes back without a jump;
@@ -443,7 +445,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	var actors := {}
 	for role: String in ROLES:
 		actors[role] = {"start": at[role], "moves": [], "faces": [], "rests": [], "wobbles": [], "bobs": [], "facings": [], "hides": [], "alphas": [], "hurrahs": [], "licks": []}
-	var camera := {"start": at.camera, "moves": [], "start_size": float(at.camera_size), "sizes": [], "orbits": [], "shakes": []}
+	var camera := {"start": at.camera, "moves": [], "start_size": float(at.camera_size), "sizes": [], "orbits": [], "tilts": [], "shakes": []}
 	var aspect := float(at.get("aspect", ViewFit.BASE.x / ViewFit.BASE.y))
 	var view: Vector3 = at.get("view", ViewFit.CAMERA_FROM)
 	var screen := {"bars": [], "tints": [], "tint_colors": []}
@@ -521,6 +523,8 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				if step.has("orbit") or home:
 					var turned: float = _track(camera.orbits, 0.0, cursor)
 					_append(camera.orbits, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": 0.0 if home else turned + float(step.orbit)}, turned)
+				if step.has("tilt") or home:
+					_append(camera.tilts, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": 0.0 if home else float(step.tilt)}, _track(camera.tilts, 0.0, cursor))
 				var move := {"at": cursor, "time": time, "ease": ease, "arc": 0.0}
 				var size: float = float(camera.start_size) if home else float(step.get("size", 0.0))
 				if home: move.to = camera.start
@@ -529,7 +533,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 					for item: Variant in step.frame:
 						if str(item) in ROLES: points.append_array([position_of(compiled, str(item), cursor), position_of(compiled, str(item), cursor) + Vector3.UP * FOLLOW_LIFT])
 						else: points.append(origin + _point(item))
-					var fitted := frame(points, float(step.get("margin", FRAME_MARGIN)), _track(camera.orbits, 0.0, cursor + time), aspect, view)
+					var fitted := frame(points, float(step.get("margin", FRAME_MARGIN)), _track(camera.orbits, 0.0, cursor + time), aspect, view_from(view, 0.0, _track(camera.tilts, 0.0, cursor + time)))
 					move.to = fitted.center
 					size = fitted.size
 				elif bool(step.get("track", false)):
@@ -615,10 +619,11 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 		ends = maxf(ends, cursor + time)
 	compiled.duration = maxf(cursor, ends)
 	var back: float = compiled.duration
-	if bool(data.get("film", false)) and not (camera_center(compiled, back).is_equal_approx(camera.start) and is_equal_approx(_track(camera.sizes, camera.start_size, back), camera.start_size) and is_zero_approx(_track(camera.orbits, 0.0, back))):
+	if bool(data.get("film", false)) and not (camera_center(compiled, back).is_equal_approx(camera.start) and is_equal_approx(_track(camera.sizes, camera.start_size, back), camera.start_size) and is_zero_approx(_track(camera.orbits, 0.0, back)) and is_zero_approx(_track(camera.tilts, 0.0, back))):
 		_append(camera.moves, {"at": back, "time": FILM_BACK, "ease": "inout", "arc": 0.0, "to": camera.start}, camera_center(compiled, back))
 		_append(camera.sizes, {"at": back, "time": FILM_BACK, "ease": "inout", "arc": 0.0, "to": camera.start_size}, _track(camera.sizes, camera.start_size, back))
 		_append(camera.orbits, {"at": back, "time": FILM_BACK, "ease": "inout", "arc": 0.0, "to": 0.0}, _track(camera.orbits, 0.0, back))
+		_append(camera.tilts, {"at": back, "time": FILM_BACK, "ease": "inout", "arc": 0.0, "to": 0.0}, _track(camera.tilts, 0.0, back))
 		compiled.duration += FILM_BACK
 	# A prop that tilts, sways or squashes (and whatever rides it, through any chain) is posed: the player sets its whole turn and stretch.
 	for id: String in props:
@@ -711,6 +716,7 @@ static func _restore(compiled: Dictionary, at: float, now: float) -> void:
 	_append(camera.moves, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": camera_center(compiled, at)}, camera_center(compiled, now))
 	_append(camera.sizes, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(camera.sizes, camera.start_size, at)}, _track(camera.sizes, camera.start_size, now))
 	_append(camera.orbits, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(camera.orbits, 0.0, at)}, _track(camera.orbits, 0.0, now))
+	_append(camera.tilts, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(camera.tilts, 0.0, at)}, _track(camera.tilts, 0.0, now))
 	var screen: Dictionary = compiled.screen
 	_append(screen.bars, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(screen.bars, 0.0, at)}, _track(screen.bars, 0.0, now))
 	_append(screen.tints, {"at": now, "time": 0.0, "ease": "linear", "arc": 0.0, "to": _track(screen.tints, 0.0, at)}, _track(screen.tints, 0.0, now))
@@ -815,10 +821,16 @@ static func frame(points: Array, margin: float, orbit: float, aspect: float, fro
 	var shown := maxf(FRAME_LEAST, maxf(span.y, span.x / maxf(aspect, 0.01)))
 	return {"center": center, "size": shown / ViewFit.fit(1.0, aspect)}
 
+## Where the camera stands from what it looks at: `from`, turned `orbit`
+## degrees round the point and brought `tilt` degrees down towards level.
+static func view_from(from: Vector3, orbit: float, tilt: float = 0.0) -> Vector3:
+	var turned := Basis(Vector3.UP, deg_to_rad(orbit)) * from
+	return turned if is_zero_approx(tilt) else turned.rotated(Vector3.UP.cross(turned).normalized(), deg_to_rad(tilt))
+
 ## The camera's own axes in a view turned `orbit` degrees: x across the
 ## screen, y up it (as look_at builds them from ViewFit.CAMERA_FROM).
 static func view_axes(orbit: float, from: Vector3 = ViewFit.CAMERA_FROM) -> Basis:
-	var back := (Basis(Vector3.UP, deg_to_rad(orbit)) * from).normalized()
+	var back := view_from(from, orbit).normalized()
 	var across := Vector3.UP.cross(back).normalized()
 	return Basis(across, back.cross(across), back)
 
@@ -948,7 +960,7 @@ static func _wave(items: Array, t: float) -> float:
 ## "carried" (moved without walking), "face" (&"" for none), "rest", "lean"
 ## (Vector3 for set_ride_pose), "facing" (radians, or null to follow its walk), "heading" (the way it ends up
 ## facing: that, or its last walk's way, null before any), "hurrah" (seconds into one, -1 without) and "hurrah_for", "lick" and "lick_for" alike;
-## the camera's "center", "size", "orbit" and "shake" (shake_at); per prop "position", "shown", "alpha", "level", "act" (a character's: {at, until, clips, pace}, or null), "parts",
+## the camera's "center", "size", "orbit", "tilt" and "shake" (shake_at); per prop "position", "shown", "alpha", "level", "act" (a character's: {at, until, clips, pace}, or null), "parts",
 ## "spin" (radians about y), "afloat_age" (seconds afloat, -1 while not); and the "caption" ("" for none).
 static func state(compiled: Dictionary, t: float) -> Dictionary:
 	t = clampf(t, 0.0, float(compiled.duration))
@@ -981,7 +993,7 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 			"hurrah": t - float(cheer.at) if cheering else -1.0, "hurrah_for": float(cheer.until) - float(cheer.at) if cheering else 0.0,
 			"lick": t - float(lick.at) if licking else -1.0, "lick_for": float(lick.until) - float(lick.at) if licking else 0.0}
 	result.camera = {"center": camera_center(compiled, t), "size": _track(compiled.camera.sizes, compiled.camera.start_size, t),
-		"orbit": _track(compiled.camera.get("orbits", []), 0.0, t), "shake": shake_at(compiled, t)}
+		"orbit": _track(compiled.camera.get("orbits", []), 0.0, t), "tilt": _track(compiled.camera.get("tilts", []), 0.0, t), "shake": shake_at(compiled, t)}
 	var screen: Dictionary = compiled.get("screen", {})
 	var tint: Variant = _latest(screen.get("tint_colors", []), t)
 	result.screen = {"bars": _track(screen.get("bars", []), 0.0, t), "tint": tint.color if tint != null else Color.BLACK, "tint_alpha": _track(screen.get("tints", []), 0.0, t)}
