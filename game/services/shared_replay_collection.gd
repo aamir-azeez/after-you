@@ -2,6 +2,7 @@ extends RefCounted
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
+const ReplayRun = preload("res://services/replay_run.gd")
 ## Participant-bound replay cache. All remote work is GET-only. The active room,
 ## lobby, pending request and rehearsal stores are never changed by this service.
 const Store = preload("res://services/shared_replay_store.gd")
@@ -494,6 +495,25 @@ func local_sequence(room_key: String) -> Array:
 			sequence.push_front(current.duplicate(true))
 		if int(current.pair.stage_index) == 0: return sequence
 	return []
+
+## The saved parts among `ids`, in play order, from the first one on for as long as each
+## starts where the one before it ended: what a viewer can play straight through.
+func sequence_of(room_key: String, ids: Array) -> Array:
+	if not _ready_owner() or not _memories.has(room_key) or not _load_memories(room_key): return []
+	var sequence: Array = []
+	for id: String in ids:
+		var entry: Dictionary = _memories[room_key].get(id, {})
+		if entry.is_empty() or _known_outdated(entry, _owner): break
+		if not sequence.is_empty() and not Typed.same(sequence[-1].pair.checkpoint, Registry.previous_checkpoint(entry.room.chapter_key, entry.pair.checkpoint)): break
+		sequence.append(entry.duplicate(true))
+	return sequence
+
+## How long each saved part took, by its id (services/room_runs.gd).
+func part_ticks(room_key: String) -> Dictionary:
+	if not _ready_owner() or not _memories.has(room_key) or not _load_memories(room_key): return {}
+	var ticks := {}
+	for entry: Dictionary in _memories[room_key].values(): ticks[str(entry.pair.pair_id)] = ReplayRun.stage_ticks(entry.pair)
+	return ticks
 
 func local_entries(room_key: String) -> Array:
 	if not _ready_owner() or not _memories.has(room_key) or not _load_memories(room_key): return []

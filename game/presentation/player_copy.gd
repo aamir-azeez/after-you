@@ -997,8 +997,6 @@ const HARD_RUN_FAILED := "%s · Hard run"
 const HARD_RUN_DONE := "%s · Hard run done"
 const HARD_RUN_SOLO := "Solo"
 const HARD_RUN_TOGETHER := "With %s"
-const HARD_PART_STAGE := "Stage %d"
-const HARD_PART_SLIP := "The slip"
 const HARD_ROOM_TAG := "Hard"
 
 # Typed share codes and invite links. FRIEND_CODE_INVALID is the existing add-friend error.
@@ -2043,7 +2041,6 @@ const MAIN_A931AA250D92 := "Shared rooms are up to date."
 # Shared replay stage list — heading / label
 const MAIN_C8F7A8FDC485 := "Moments you made together"
 # Shared replay stage list — body text
-const MAIN_4CACA12BCD58 := "Select a completed stage. Watching a replay never changes your room or unfinished turn."
 # Shared replay stage list — body text
 const MAIN_DE8FFD26387B := "No completed stages are saved here yet. Refresh to look for earlier shared memories."
 # Shared memory — toast / status or error
@@ -3365,7 +3362,6 @@ const TEXT := {
 	"main.2cedb8f94036": MAIN_2CEDB8F94036,
 	"main.a931aa250d92": MAIN_A931AA250D92,
 	"main.c8f7a8fdc485": MAIN_C8F7A8FDC485,
-	"main.4caca12bcd58": MAIN_4CACA12BCD58,
 	"main.de8ffd26387b": MAIN_DE8FFD26387B,
 	"main.2bca37f28163": MAIN_2BCA37F28163,
 	"main.27c2299c47ee": MAIN_27C2299C47EE,
