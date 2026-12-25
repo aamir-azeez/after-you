@@ -26,6 +26,9 @@ uniform float stream = 0.0;
 // fades it where it falls away.
 uniform float stream_length = 6.0;
 uniform vec3 wake = vec3(0.0);
+// Metres along at which a current goes over its edge; past it the water is
+// falling. Its vertex green is half the strip's width there.
+uniform float lip = 1000.0;
 // Where this mesh's vertices sit in the terrain's plan (a flood's centre).
 uniform vec2 offset_xz = vec2(0.0);
 // Metres from the seabed to the water's surface, and 1 while the seabed shows.
@@ -164,6 +167,22 @@ void fragment() {
 		float lift = max(pale * 0.33, arc * wake.z * 0.25);
 		col = mix(col, vec3(0.86, 0.96, 0.94), lift);
 		alpha = max(alpha, lift);
+		// Over the edge: a rounded white crest, then uneven threads rushing
+		// down, foamy at both sides and breaking into spray low down.
+		float x = along_across.x - lip;
+		if (x > -0.3) {
+			float a = along_across.y;
+			float crest = exp(-pow((x - 0.02 - 0.03 * sin(a * 11.0 + clock * 3.0)) / 0.1, 2.0));
+			float fall = smoothstep(0.0, 0.25, x);
+			float run_down = x - clock * 1.8;
+			float thread = pow(0.5 + 0.5 * sin(a * 23.0 + sin(a * 9.0) * 2.0), 3.0);
+			thread *= 0.55 + 0.45 * sin(run_down * 3.1 + sin(a * 13.0) * 4.0);
+			float side = smoothstep(COLOR.g - 0.12, COLOR.g, abs(a) + 0.035 * sin(run_down * 7.0 + a * 5.0));
+			float spray = smoothstep(1.2, 3.0, x) * (0.6 + 0.4 * sin(a * 17.0 + run_down * 5.0));
+			float white = max(crest * 0.85, fall * max(max(thread * 0.6, side * 0.65), spray * 0.8));
+			col = mix(col, vec3(0.93, 0.99, 0.97), white);
+			alpha = max(alpha, white);
+		}
 	}
 	ALBEDO = col;
 	ROUGHNESS = 0.28;

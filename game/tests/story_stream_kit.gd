@@ -17,7 +17,7 @@ const WIDEST := 0.47  # half width in the middle of the bend
 const BOOK_PINK := Color("f79ab0")
 const CREAM := Color("fbf0d2")
 ## Out from the water's edge and up from the water: one bank, outside to bed.
-const BANK := [[0.22, -0.26], [0.22, 0.02], [0.15, 0.11], [0.03, 0.09], [-0.03, -0.14]]
+const BANK := [[0.22, -0.26], [0.22, 0.01], [0.15, 0.06], [0.03, 0.035], [-0.03, -0.14]]
 
 ## floor: the island's top (m); edge: the island's right side (m), the water
 ## leaves it there; run: the run's corners, spring first.
@@ -55,8 +55,8 @@ static func build(world: Node3D, holder: Node3D, key: String) -> void:
 	updates.append(func(t: float, water: ShaderMaterial) -> void:
 		var d := 1.0 + fposmod(1.3 + t * SPEED, run - 1.6)
 		var here := _at(line, d)
-		book.position = Vector3(here[0].x, level + 0.085 + 0.025 * sin(t * 1.6), here[0].y)
-		book.rotation = Vector3(0.42 + 0.05 * sin(t * 1.6 + 1.0), -0.35 + 0.5 * sin(t * 0.7), 0.07 * sin(t * 1.1))
+		book.position = Vector3(here[0].x, level + 0.01 + 0.02 * sin(t * 1.6), here[0].y)
+		book.rotation = Vector3(0.2 + 0.05 * sin(t * 1.6 + 1.0), -0.35 + 0.5 * sin(t * 0.7), 0.07 * sin(t * 1.1))
 		water.set_shader_parameter("wake", Vector3(d, 0.0, 1.0)))
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = solid.commit()
@@ -77,24 +77,20 @@ static func build(world: Node3D, holder: Node3D, key: String) -> void:
 		elif node is MultiMeshInstance3D: triangles += (node as MultiMeshInstance3D).multimesh.instance_count * 2
 	print("KIT stream %s triangles=%d" % [key, triangles])
 
-## The pink booklet: two covers, cream pages showing on three sides, a spine
-## and a plain round emblem. 1.3 times the last board's size.
+## The pink booklet: two covers round a thick block of cream pages, a darker
+## spine, a title label and a ribbon out of the pages.
 static func _booklet(piece: Node3D) -> Node3D:
 	var root := Node3D.new()
 	root.scale = Vector3.ONE * 2.28
 	piece.add_child(root)
-	Parts.box(Vector3(0.16, 0.01, 0.22), BOOK_PINK, Vector3(0, 0.006, 0), root)
-	Parts.box(Vector3(0.148, 0.022, 0.204), CREAM, Vector3(0.001, 0.022, 0), root)
-	Parts.box(Vector3(0.16, 0.01, 0.22), BOOK_PINK, Vector3(0, 0.038, 0), root)
-	Parts.box(Vector3(0.016, 0.042, 0.22), BOOK_PINK.darkened(0.08), Vector3(-0.077, 0.022, 0), root)
-	for ring: Array in [[0.052, 0.0445, CREAM], [0.033, 0.047, Color("f2b84b")]]:
-		var disc := MeshInstance3D.new()
-		disc.mesh = Primitives.cylinder_mesh(ring[0], 0.004, -1.0, 14)
-		var paint := StandardMaterial3D.new()
-		paint.albedo_color = ring[2]
-		disc.material_override = paint
-		disc.position = Vector3(0.006, ring[1], -0.01)
-		root.add_child(disc)
+	Parts.box(Vector3(0.16, 0.012, 0.22), BOOK_PINK.darkened(0.12), Vector3(0, 0.006, 0), root)
+	Parts.box(Vector3(0.144, 0.046, 0.204), CREAM, Vector3(0.001, 0.035, 0), root)
+	Parts.box(Vector3(0.16, 0.012, 0.22), BOOK_PINK, Vector3(0, 0.064, 0), root)
+	Parts.box(Vector3(0.02, 0.07, 0.22), BOOK_PINK.darkened(0.28), Vector3(-0.078, 0.035, 0), root)
+	Parts.box(Vector3(0.092, 0.003, 0.07), CREAM, Vector3(0.01, 0.071, -0.04), root)
+	for z: float in [-0.052, -0.03]:
+		Parts.box(Vector3(0.06, 0.003, 0.008), BOOK_PINK.darkened(0.45), Vector3(0.01, 0.0725, z), root)
+	Parts.box(Vector3(0.018, 0.006, 0.09), Color("f2b84b"), Vector3(0.035, 0.038, 0.135), root)
 	# It floats and moves: no floor shadow left behind where it was built.
 	ContactShadows.set_off(root, true)
 	return root
@@ -141,15 +137,18 @@ static func _quad(solid: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vec
 	_tri(solid, a, b, c, color)
 	_tri(solid, b, d, c, color)
 
-static func _stone(solid: SurfaceTool, at: Vector3, size: float, color: Color) -> void:
-	var ball := SphereMesh.new()
-	ball.radial_segments = 6
-	ball.rings = 2
-	ball.radius = size * 0.5
-	ball.height = size * 0.72
-	var faces := ball.get_faces()
-	for i in range(0, faces.size(), 3):
-		_tri(solid, at + faces[i], at + faces[i + 1], at + faces[i + 2], color)
+## A faceted stone, ten triangles: a squashed five-sided double point.
+static func _stone(solid: SurfaceTool, at: Vector3, size: float, color: Color, turn: float) -> void:
+	var ring: Array = []
+	for k in range(5):
+		var a := turn + TAU * k / 5.0
+		var out := size * 0.5 * (1.0 + 0.22 * sin(k * 2.3 + turn))
+		ring.append(at + Vector3(cos(a) * out, size * 0.04 * sin(k * 1.9), sin(a) * out))
+	var top := at + Vector3(size * 0.08, size * 0.36, 0)
+	var foot := at + Vector3(0, -size * 0.3, 0)
+	for k in range(5):
+		_tri(solid, ring[k], ring[(k + 1) % 5], top, color)
+		_tri(solid, ring[(k + 1) % 5], ring[k], foot, color.darkened(0.15))
 
 ## Half the water's width `d` metres along: widest in the bend.
 static func _half(d: float, bend: float) -> float:
@@ -243,16 +242,20 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 	var forward: Vector2 = _at(line, run)[1]
 	var across_end: Vector2 = last.across
 	var lip_half: float = last.half
-	# Rocks in the water's edge, each with its own lick of foam.
-	var rocks: Array = [[joint + 0.55, 1.0, 0.15], [middle + 0.5, -1.0, 0.17], [run - 1.0, 1.0, 0.13]]
-	for rock: Array in rocks:
+	# Rocks in the water's edge, in uneven clusters that break the bank's line:
+	# [along, side, size].
+	var rocks: Array = [[joint + 0.35, 1.0, 0.2], [from + 0.3, -1.0, 0.16], [middle - 0.35, 1.0, 0.13],
+		[middle + 0.55, -1.0, 0.24], [to - 0.1, 1.0, 0.19], [run - 1.05, -1.0, 0.15], [run - 0.8, 1.0, 0.22]]
+	for i in range(rocks.size()):
+		var rock: Array = rocks[i]
 		var here := _at(line, rock[0])
 		var n: Vector2 = (here[1] as Vector2).rotated(PI * 0.5) * float(rock[1])
 		var half := _half(rock[0], middle)
-		_stone(solid, _v(here[0] + n * (half + 0.01), level + 0.05), rock[2], Color("b7ae96"))
-		_stone(solid, _v(here[0] + n * (half + 0.07) + (here[1] as Vector2) * 0.11, level + 0.08), float(rock[2]) * 0.6, Color("8e8a7c"))
-	for rock: Array in [[1.0, 0.1, 0.19], [-1.0, 0.1, 0.17]]:
-		_stone(solid, _v((last.p as Vector2) + across_end * float(rock[0]) * (lip_half + 0.06) - forward * float(rock[1]), level + 0.02), rock[2], Color("a89f89"))
+		_stone(solid, _v(here[0] + n * (half + 0.02), level + 0.03), rock[2], Color("b7ae96"), i * 1.3)
+		_stone(solid, _v(here[0] + n * (half + 0.09) + (here[1] as Vector2) * 0.13, level + 0.06), float(rock[2]) * 0.65, Color("8e8a7c"), i * 2.1)
+		if i % 2 == 0: _stone(solid, _v(here[0] + n * (half - 0.01) - (here[1] as Vector2) * 0.12, level + 0.01), float(rock[2]) * 0.45, Color("a89f89"), i * 0.7)
+	for rock: Array in [[1.0, 0.1, 0.22], [-1.0, 0.1, 0.2]]:
+		_stone(solid, _v((last.p as Vector2) + across_end * float(rock[0]) * (lip_half + 0.07) - forward * float(rock[1]), level + 0.02), rock[2], Color("a89f89"), rock[0])
 	_spring(piece, solid, site, level, line, corners, updates)
 	# The water: down the run, then on over the lip in one sheet, curving as it
 	# goes and fading only low down. [left, right, along, alpha]
@@ -263,12 +266,12 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 		sheet_rows.append([_v((row.p as Vector2) - w, level), _v((row.p as Vector2) + w, level), row.d, 1.0])
 	var along := run
 	var before := _v(last.p, level)
-	for u: float in [0.07, 0.14, 0.22, 0.32, 0.45, 0.6, 0.72, 0.86, 1.0]:
-		var centre := _v((last.p as Vector2) + forward * (0.04 + 0.7 * u), level - 3.8 * u * u)
+	for u: float in [0.06, 0.12, 0.2, 0.3, 0.42, 0.55, 0.7, 0.85, 1.0]:
+		var centre := _v((last.p as Vector2) + forward * (1.15 * u), level - 3.0 * u * u)
 		along += before.distance_to(centre)
 		before = centre
-		var w := _v(across_end * (lip_half + 0.01) * lerpf(1.0, 0.82, u), 0.0)
-		sheet_rows.append([centre - w, centre + w, along, 1.0 - smoothstep(0.68, 1.0, u)])
+		var w := _v(across_end * (lip_half + 0.01) * lerpf(1.0, 1.12, u), 0.0)
+		sheet_rows.append([centre - w, centre + w, along, 1.0 - smoothstep(0.55, 1.0, u)])
 	var z_dense := 0.0
 	while z_dense < run + 0.8:
 		var p: Vector2 = _at(line, minf(z_dense, run))[0] + forward * maxf(z_dense - run, 0.0)
@@ -287,7 +290,7 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 			var point: Vector3 = row[v[1]]
 			var half: float = (row[0] as Vector3).distance_to(row[1]) * 0.5
 			sheet.set_normal(Vector3.UP)
-			sheet.set_color(Color(1, 1, 1, row[3]))
+			sheet.set_color(Color(1, half, 1, row[3]))
 			sheet.set_uv(Vector2(row[2], half if v[1] == 1 else -half))
 			sheet.add_vertex(point)
 	var node := MeshInstance3D.new()
@@ -295,11 +298,12 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 	piece.add_child(node)
 	var water := _water(world, node, site, level, wet)
 	water.set_shader_parameter("stream_length", along)
+	water.set_shader_parameter("lip", run)
 	piece.set_meta("water", water)
 	var splash: Vector2 = corners[0] + _at(line, 0.0)[1] * 0.26
 	water.set_shader_parameter("rings", PackedVector4Array([Vector4(splash.x, splash.y, 0.0, 0.5)]))
 	water.set_shader_parameter("ring_count", 1)
-	# Foam only at the rocks, round the outside of the bend and at the lip.
+	# Foam only at the rocks; the lip's white water is the shader's.
 	var foam: RefCounted = WaterlineFoam.build(node, "StreamFoam")
 	var cut := func(start: float, side: float, length: float, share: float) -> void:
 		var a_at := _at(line, start)
@@ -307,14 +311,7 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 		var a: Vector2 = (a_at[0] as Vector2) + (a_at[1] as Vector2).rotated(PI * 0.5) * side * (_half(start, middle) - 0.03)
 		var b: Vector2 = (b_at[0] as Vector2) + (b_at[1] as Vector2).rotated(PI * 0.5) * side * (_half(start + length, middle) - 0.03)
 		foam.line(_v((a + b) * 0.5, level + WaterlineFoam.FOAM_LIFT), a.distance_to(b), share, 0.0, atan2(-(b - a).y, (b - a).x))
-	for rock: Array in rocks: cut.call(float(rock[0]) - 0.11, rock[1], 0.22, 0.7)
-	var bank := from + 0.25
-	while bank < to - 0.25:
-		cut.call(bank, -1.0, 0.17, 0.55)
-		bank += 0.42
-	for k in range(4):
-		var q: Vector2 = (last.p as Vector2) + across_end * lip_half * (k - 1.5) * 0.52 + forward * (0.02 + 0.03 * (k % 2))
-		foam.line(_v(q, level + WaterlineFoam.FOAM_LIFT), lip_half * 0.4, 0.7, 0.0, atan2(-across_end.y, across_end.x))
+	for rock: Array in rocks: cut.call(float(rock[0]) - 0.13, rock[1], 0.26, 0.8)
 	foam.commit()
 	_greenery(piece, level, line, middle, run)
 	updates.append(func(t: float, _w: ShaderMaterial) -> void:
@@ -322,17 +319,15 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 		foam.set_clock(t))
 	return run
 
-## Sleeping Lighthouse's own flowers and grass tufts on the banks:
-## [along, side, size, flowers].
+## Sleeping Lighthouse's own grass tufts on the banks: [along, side, size].
 static func _greenery(piece: Node3D, level: float, line: Array, middle: float, run: float) -> void:
-	for one: Array in [[middle - 0.7, -1.0, 0.5, true], [middle + 1.25, -1.0, 1.6, false], [run - 1.5, -1.0, 1.3, false]]:
+	for one: Array in [[middle - 0.7, -1.0, 1.7], [middle + 1.25, -1.0, 2.0], [run - 1.5, -1.0, 1.6]]:
 		var here := _at(line, one[0])
 		var n: Vector2 = (here[1] as Vector2).rotated(PI * 0.5) * float(one[1])
 		var root := Node3D.new()
 		root.position = _v(here[0] + n * (_half(one[0], middle) + 0.13), level + 0.09)
 		piece.add_child(root)
-		if one[3]: Props._flowers(root, one[2], {"at": [one[0] * 100.0, 0]})
-		else: Props._tuft(root, one[2])
+		Props._tuft(root, one[2])
 
 ## The spring at the head: a block with a pipe pouring over the water.
 static func _spring(piece: Node3D, solid: SurfaceTool, site: Dictionary, level: float, line: Array, corners: Array, updates: Array[Callable]) -> void:
