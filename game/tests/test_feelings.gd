@@ -100,9 +100,11 @@ func _character(id: String) -> void:
 		var fresh: Node3D = Talker.new()
 		root.add_child(fresh)
 		fresh.setup(id, 0.0)
+		# From another clip, so both start idle afresh; past its blend.
 		for each: Node3D in [who, fresh]:
+			each._play("talk")
 			each._play("idle")
-			each.advance(STEP, PackedVector3Array(), false)
+			for _index in int(1.0 / STEP): each.advance(STEP, PackedVector3Array(), false)
 		for group: String in who._parts:
 			for index in who._parts[group].size():
 				var part: Node3D = who._parts[group][index]
