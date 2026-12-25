@@ -16,6 +16,11 @@ const HURRY := 3.0
 const PITCH := 14.0
 ## The talk panel covers the foot of the screen, so the view everyone shares looks this share of its height lower.
 const OVER_PANEL := 0.12
+## It covers this share; whoever talks stands above it, with room under its feet for its ring and over its head for a jump
+## (feelings.gd), in metres.
+const UNDER_PANEL := 0.26
+const UNDER_FEET := 0.15
+const OVER_HEAD := 0.35
 const MOMENT_PITCH := 6.0
 ## How far round from the level's own camera a big moment may be seen from (degrees), the first that shows the speaker whole.
 const MOMENT_TURNS := [16.0, 4.0, 32.0, 48.0]
@@ -71,8 +76,21 @@ func _view_of(ids: Array, walks: Dictionary) -> Dictionary:
 	var spread := Vector2(box.size.x, box.size.z).length()
 	if spread > TOGETHER: return {}
 	var yaw := rad_to_deg(float(TalkCamera.of_ortho(_own).yaw))
-	var high := maxf(2.52, (spread + 1.8) / (_aspect() * 0.8))
-	return TalkCamera.view(box.get_center() + Vector3(0, 0.36 - high * OVER_PANEL, 0), yaw, PITCH, high)
+	# The screen's up, and how far along it the lowest feet and the highest head are from the middle of them all.
+	var lean := deg_to_rad(PITCH)
+	var up := Vector3(-sin(deg_to_rad(yaw)) * sin(lean), cos(lean), -cos(deg_to_rad(yaw)) * sin(lean))
+	var centre := box.get_center()
+	var low := INF
+	var top := -INF
+	for id: String in ids:
+		var from: Vector3 = walks.get(id, _figures[id].global_position) - centre
+		low = minf(low, from.dot(up) - UNDER_FEET)
+		top = maxf(top, (from + Vector3(0, _tall(id) + OVER_HEAD, 0)).dot(up))
+	var high := maxf(maxf(2.52, (spread + 1.8) / (_aspect() * 0.8)), (top - low) / (1.0 - UNDER_PANEL))
+	var aim := centre + Vector3(0, 0.36 - high * OVER_PANEL, 0)
+	var off := (aim - centre).dot(up)
+	aim += up * (clampf(off, top - high * 0.5, low + high * (0.5 - UNDER_PANEL)) - off)
+	return TalkCamera.view(aim, yaw, PITCH, high)
 
 func _aspect() -> float:
 	var room: Vector2 = world.get_viewport().get_visible_rect().size
