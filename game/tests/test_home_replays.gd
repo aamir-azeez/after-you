@@ -540,9 +540,8 @@ func _together_refresh(app: Node) -> void:
 	_check(app.shared_replays.last_error.is_empty() and app.shared_replays.elsewhere("chapter:" + THIRD), "A room played on another phone is found, with nothing wrong: " + app.shared_replays.last_error)
 	_check(not app.shared_replays.rooms().any(func(room: Dictionary) -> bool: return room.room_id == playing.room_id), "A room still in play on another phone is not among the finished ones")
 	_check(_rows(app).size() >= 2 and app.replays_flow.shared_replay_room != "chapter:" + THIRD, "A saved room stays open with the others' cards beside it")
-	if pickers.size() == 1:
-		for index in range(pickers[0].item_count):
-			if str(pickers[0].get_item_metadata(index)) == "chapter:" + THIRD: pickers[0].item_selected.emit(index)
+	var keys: Array = app.replays_flow._listed_shared_rooms(true).map(func(room: Dictionary) -> String: return Shared._room_key(room))
+	_rows(app)[keys.find("chapter:" + THIRD)].pressed.emit()
 		await _frames(6)
 		_check(app.replays_flow.shared_replay_room == "chapter:" + THIRD and _rows(app).size() == 1, "Choosing it lists the parts the server knows, to download (%d)" % _rows(app).size())
 
