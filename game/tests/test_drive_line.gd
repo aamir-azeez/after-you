@@ -7,7 +7,7 @@ extends SceneTree
 ## clear and each upright turns with the cog on its top, that the pawl holds the toothed collar while the pad is up
 ## (rides its teeth as the wheel runs back, never through them) and stands clear while it is held, without turning
 ## the line, that no run goes bare further than SPAN_MAX, that the windlass's drum turns just while the sack moves
-## whichever board lifts it, rubbed round by the lifter only while the wheel turns too, that its one rope runs up its
+## whichever board lifts it, the lifter turning with it while the gate board is held, that its one rope runs up its
 ## mast and onto the hoist's line, over the pips' heads and clear of the goal's stand on screen, that a drive reaching further than REACH_MAX says
 ## why and is on the list below, that nothing but floor plates lies on the floor, and that no part of it, nor the
 ## wheel's own axle post, stands where a pip can walk (it has no collision: the published level's simulation must
@@ -20,6 +20,7 @@ const Placement = preload("res://content/dressing/placement.gd")
 const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const LevelLayout = preload("res://services/level_layout.gd")
 const Pad = preload("res://presentation/kit/pieces/pad.gd")
+const CurrentKit = preload("res://presentation/kit/pieces/current.gd")
 const Runtime = preload("res://core/physical/runtime.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
@@ -201,16 +202,20 @@ func _check_catch(line: RefCounted, lift: RefCounted, pieces: RefCounted, shaft:
 	_check(shaft.rotation.x == rest_shaft and collar.rotation.x == rest_collar, "The pad itself turns neither the shaft nor its collar")
 	line.set_press(0.0)
 
-## The windlass's drum turns just as the sack does, whichever board is held; the lifter is up against its disc only while
-## the held gate board's wheel is on its way, and rubs it the way it turns; the winding board alone leaves the wheel still.
+## The windlass's drum turns just as the sack does, whichever board is held, and so does the wheel on its mast, the way
+## its rope runs; the lifter is up against its disc while the gate board is held and turns with it until the sack lands,
+## past the wheel's own stop; the winding board alone leaves the wheel still. The sack starts quickly and coasts, and its
+## stone rises as it goes.
 func _check_windlass(world: Node3D, line: RefCounted, lift: RefCounted, pieces: RefCounted) -> void:
 	var drum: Node3D = world.pad_pieces["winding-board"].pull_part()
 	var leg: Dictionary = world._current_piece._legs[0]
-	var lifters := _turning(line, "drive_lifter")
 	var disc: Node3D = drum.find_child("drive_disc", true, false)
-	_check(lifters.size() == 1 and disc != null, "The windlass has its disc and one lifter")
-	if lifters.size() != 1 or disc == null: return
-	var lifter: Node3D = lifters[0]
+	var lifter: Node3D = line._lifter
+	_check(lifter != null and disc != null and leg.has("mast") and leg.has("weight"), "The windlass has its disc, its lifter, its mast's wheel and its stone")
+	if lifter == null or disc == null or not leg.has("mast") or not leg.has("weight"): return
+	var mast: Node3D = leg.mast.node
+	var stone: Node3D = leg.weight.stone
+	_check(mast.find_child("drive_disc", true, false) != null, "The mast's wheel is the drum's own disc")
 	var gap := func() -> float: return disc.global_position.y - DriveLine.DISC_R - lifter.global_position.y
 	var sack := func(share: float) -> Vector3:
 		world._current_piece.present({"hoists": {"hook": roundi(share * int(leg.ticks))}})
@@ -223,19 +228,29 @@ func _check_windlass(world: Node3D, line: RefCounted, lift: RefCounted, pieces: 
 	var was: Vector3 = sack.call(0.0)
 	var turned := drum.rotation.x
 	var apart := 0
+	var mast_was := mast.rotation.z
+	var stone_was := stone.position.y
+	var quick := 0.0
 	for step: int in range(1, 41):
 		var at: Vector3 = sack.call(step / 40.0)
 		if (at.distance_to(was) > 0.0005) != (drum.rotation.x - turned > 0.0005): apart += 1
+		# Winding in, the top of the mast's wheel goes back from the hoist, as its rope does, and as far.
+		var rolled := (mast.rotation.z - mast_was) * CurrentKit.MAST_ROLL * signf(leg.end.x - drum.global_position.x)
+		if absf(rolled - (drum.rotation.x - turned) * Pad.coil_radius()) > 0.0005 or stone.position.y <= stone_was: apart += 1
+		mast_was = mast.rotation.z
+		stone_was = stone.position.y
 		was = at
 		turned = drum.rotation.x
-	_check(apart == 0 and drum.rotation.x > TAU, "The drum turns on just while the sack moves (%d steps apart, %.2f turns)" % [apart, drum.rotation.x / TAU])
+		if step == 20: quick = turned
+	_check(apart == 0 and drum.rotation.x > TAU, "The drum, the mast's wheel and the stone go on just while the sack moves (%d steps apart, %.2f turns)" % [apart, drum.rotation.x / TAU])
+	_check(quick > drum.rotation.x * 0.65, "Halfway through its time the sack is well past half its way (%.2f)" % (quick / drum.rotation.x))
 	_check(lift.rim_turn() == wheel and lifter.rotation.y == under and float(gap.call()) > 0.03, "Wound by its own board, the wheel stands still and the lifter hangs clear (%.3f m)" % gap.call())
 	sack.call(1.0)
 	var full := drum.rotation.x
 	world.pad_pieces["winding-board"].set_held(true)
 	world.pad_pieces["winding-board"].set_held(false)
 	_check(drum.rotation.x == full, "The pad itself does not turn the drum")
-	# The gate board: up against the disc while the wheel turns, clear once it stops, the sack rolling on.
+	# The gate board: up against the disc and turning with it, on past the wheel's stop, until the sack lands.
 	sack.call(0.2)
 	world.pad_pieces["gate-board"].set_held(true, true)
 	_stand(lift, pieces, 3.8)
@@ -249,11 +264,13 @@ func _check_windlass(world: Node3D, line: RefCounted, lift: RefCounted, pieces: 
 	var b: Vector3 = lifter.global_transform * on_lifter - touch
 	_check(a.z * b.z > 0.0 and absf(b.x) < absf(b.z), "The lifter rubs the disc the way the drum winds in (%s, %s)" % [a, b])
 	_stand(lift, pieces, 4.4)
-	_check(float(gap.call()) > 0.03, "At the wheel's stop the lifter drops clear (%.3f m)" % gap.call())
-	_stand(lift, pieces, 3.8)
-	sack.call(1.0)
-	_check(float(gap.call()) > 0.03, "So it does with the sack already up (%.3f m)" % gap.call())
+	for share: float in [0.5, 0.75, 1.0]:
+		var lifter_was := lifter.rotation.y
+		sack.call(share)
+		_check(absf(gap.call()) < 0.002 and not is_equal_approx(lifter.rotation.y, lifter_was), "With the wheel at its stop the lifter still turns with the drum, %.2f of the way (%.3f m)" % [share, gap.call()])
 	world.pad_pieces["gate-board"].set_held(false, true)
+	_stand(lift, pieces, 4.4)
+	_check(float(gap.call()) > 0.03, "Let go, it drops clear (%.3f m)" % gap.call())
 	sack.call(0.0)
 	_check(is_zero_approx(drum.rotation.x), "Back down, the drum has unwound")
 	_stand(lift, pieces, 3.2)

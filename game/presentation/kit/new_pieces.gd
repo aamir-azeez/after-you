@@ -294,7 +294,7 @@ func tie_drives(current: RefCounted) -> void:
 	for drive: Dictionary in _drives:
 		var hoist: Dictionary = current.join(drive.winder, drive.line)
 		if hoist.is_empty(): continue
-		drive.line.tie_windlass(_world.pad_pieces[drive.winder], hoist.way)
+		drive.line.tie_windlass(_world.pad_pieces[drive.winder], hoist)
 		_shown.append([drive.from, "current:" + str(hoist.spot)])
 
 ## Every drive line turns with the wheel it is geared to.

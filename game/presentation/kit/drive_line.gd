@@ -10,10 +10,10 @@ extends RefCounted
 ## plate (drive_collar): nothing lies across the floor between them, and nothing of the line stands where a pip
 ## can walk. The wheel lifts a hoist's load too, through that hoist's own windlass (a crank board's, its "winder"):
 ## the wheel's axle runs on into the higher floor, and beside the windlass an upright comes up through a plate with
-## a flat wooden disc on top (drive_lifter). While the wheel turns for a held pad the disc stands up against the
-## one on the windlass's drum and rubs it round; else it hangs clear, so the windlass winds with the wheel standing
-## still, and runs on when the wheel has reached its stop. It is a rubbing disc, never a toothed one: the drum turns
-## just as the load moves (wind), whatever the wheel does. All of it is Blender parts
+## a flat wooden disc on top (drive_lifter). While the pad is held the disc stands up against the one on the windlass's
+## drum, and the two turn together until the load lands: the wheel's shove at first, then the drum's own run on once
+## the wheel is at its stop (the load coasts, kit/pieces/current.gd). Let go, it hangs clear, so the windlass winds by
+## its own board with the wheel standing still. It is a rubbing disc, never a toothed one. All of it is Blender parts
 ## (assets/models/drive_line.glb, tools/blender/models/drive_line.py) in the colours of the wheel's timber and
 ## iron (the "link" look's "drive" palette, kit/control_links.gd LOOKS), so another level picks another look
 ## by picking another "link" look.
@@ -91,14 +91,11 @@ const REACH_MAX := 6.0
 ## The longest bare run (m) between supports.
 const SPAN_MAX := 3.4
 ## The windlass's disc (model drive_disc) stands this far (m) out from its drum's middle, its radius and the
-## lifter's; the lifter's upright stands DISC_BITE short of the disc's middle, and hangs this far under it when clear.
+## lifter's; the lifter's upright stands DISC_BITE past the disc's middle, and hangs LIFTER_DROP under it when clear.
 const DISC_OUT := 0.235
 const DISC_R := 0.11
 const DISC_BITE := 0.08
 const LIFTER_DROP := 0.045
-## The share of the wheel's ride, and of the load's way, at which the lifter starts to drop clear: it is down by the end.
-const WHEEL_DONE := 0.88
-const LOAD_DONE := 0.94
 
 var root: Node3D
 ## The pad's lever and its rod, the pawl and its rod, the floor's height under each, and how far the pad is pressed (0 to 1).
@@ -111,12 +108,13 @@ var _movers: Array[Node3D] = []
 ## The toothed collar's entry in _spin, and the wheel's turn at its low stop.
 var _ratchet: Dictionary = {}
 var _home := 0.0
-## The wheel's turn at its high stop, the lifter at the windlass (none without a winder), its place when it bites, and how
-## far the load has gone (0 to 1).
-var _stop := 0.0
+## The lifter at the windlass (none without a winder), its place when it bites, the drum it rubs, that drum's last turn,
+## and the lifter's turn for each of the drum's.
 var _lifter: Node3D
 var _lifter_at := Vector3.ZERO
-var _gone := 0.0
+var _drum: Node3D
+var _drum_turn := 0.0
+var _rub := 0.0
 ## The longest reach this drive has (m), the pad to the gear.
 var reach := 0.0
 ## The longest bare run of shaft (m) between two supports.
@@ -153,7 +151,6 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	var out: Vector3 = ctx.mount.out
 	var hub: Vector3 = ctx.mount.at
 	_home = ctx.mount.rest
-	_stop = ctx.mount.top
 	var feed: Array[Vector3] = []
 	for point: Array in data.get("feed", []): feed.append(Vector3(float(point[0]) / 100.0, _base + HI, float(point[1]) / 100.0))
 	if feed.size() < 2: return
@@ -288,33 +285,39 @@ func _pose_pawl() -> void:
 	_pawl_rod.scale = Vector3(1, FOOT_UNDER + HI - PAWL_DOWN + eye.y, 1)
 
 ## The wheel's end at the windlass of `winder` (kit/pieces/pad.gd, a crank board): a disc on its drum's axle, past the post
-## on the side away from its hoist (`way`, -1 or 1 along x, is toward the hoist), and under it the lifter, up through its
-## plate.
-func tie_windlass(winder: RefCounted, way: float) -> void:
+## on the side away from its hoist (`hoist`, kit/pieces/current.gd join), and under it the lifter, up through its plate.
+## The wheel on the windlass's mast is the same disc, so the drum's turn shows over a pip on the board.
+func tie_windlass(winder: RefCounted, hoist: Dictionary) -> void:
+	var way: float = hoist.way
 	var drum: Vector3 = winder.windlass()
 	var floor_y: float = winder.at.y
-	Models.moving(MODEL, "drive_disc", _colors, winder.pull_part(), false).position = Vector3(-way * DISC_OUT, 0, 0)
+	_drum = winder.pull_part()
+	_drum_turn = _drum.rotation.x
+	Models.moving(MODEL, "drive_disc", _colors, _drum, false).position = Vector3(-way * DISC_OUT, 0, 0)
+	if hoist.mast != null:
+		Models.moving(MODEL, "drive_disc", _colors, hoist.mast, false).rotation.y = PI / 2.0
+		ContactShadows.raised(hoist.mast, true)
 	_lifter_at = drum + Vector3(-way * (DISC_OUT + DISC_BITE), -DISC_R, 0)
 	var plate := Models.still(MODEL, "drive_collar", _colors, root, false)
 	plate.transform = Transform3D(_flat(Vector3(-way, 0, 0)), Vector3(_lifter_at.x, floor_y, _lifter_at.z))
 	_note("drive_collar", plate)
-	# Its side under the drum's disc runs back from the board as the wheel lifts, the way the drum winds in.
-	_part("drive_lifter", _lifter_at, Basis(), "y", RATIO * way)
-	_lifter = _spin.back().node
+	# Its rim under the drum's disc runs the way that disc's foot does.
+	_rub = way * DISC_R / DISC_BITE
+	_lifter = _mover("drive_lifter", Transform3D(Basis(), _lifter_at))
+	_note("drive_lifter", _lifter.get_parent())
 	ContactShadows.raised(root)
-	_turn_parts()
-
-## The load the windlass winds has gone `share` of its way (kit/pieces/current.gd join).
-func wind(share: float) -> void:
-	_gone = share
 	_pose_lifter()
 
-## The lifter up against the drum's disc while the held pad's wheel is on its way and the load is too, else hanging clear.
+## The windlass's drum has turned (kit/pieces/current.gd join, after the drum itself): the lifter turns with it while the
+## two touch.
+func wind(_share: float) -> void:
+	if _drum == null: return
+	if _pressed > 0.99: _lifter.rotation.y = wrapf(_lifter.rotation.y + _rub * (_drum.rotation.x - _drum_turn), -PI, PI)
+	_drum_turn = _drum.rotation.x
+
+## The lifter up against the drum's disc while the pad is held, else hanging clear.
 func _pose_lifter() -> void:
-	if _lifter == null: return
-	var way := 0.0 if is_nan(_turn) else (_turn - _home) / (_stop - _home)
-	var bites := _pressed * (1.0 - smoothstep(WHEEL_DONE, 1.0, way)) * (1.0 - smoothstep(LOAD_DONE, 1.0, _gone))
-	_lifter.position.y = -LIFTER_DROP * (1.0 - bites)
+	if _lifter != null: _lifter.position.y = -LIFTER_DROP * (1.0 - _pressed)
 
 ## A bearing post by a run along `dir` at `at` (the shaft's own line). It is an edge stanchion: its foot stands
 ## SADDLE_OUT back from the shaft toward the floor (the side `floor_at` lies on), so the data lays the shaft just
@@ -353,7 +356,7 @@ func _run(a: Vector3, b: Vector3, rate: float, part: String = "drive_shaft") -> 
 	_note(part, pivot)
 	_spin.append({"part": part, "node": node, "axis": "x", "rate": rate, "rest": 0.0})
 
-## A turning model part (a gear, a cog, the lifter) at `at`, its pivot turned by `basis`; `rest` as in _spin.
+## A turning model part (a gear, a cog) at `at`, its pivot turned by `basis`; `rest` as in _spin.
 func _part(part: String, at: Vector3, basis: Basis, axis: String, rate: float, rest: float = 0.0) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = part
@@ -393,14 +396,13 @@ func set_turn(turn: float) -> void:
 	_turn = turn
 	_turn_parts()
 
-## Every turning part at the wheel's turn, the pawl on the collar's teeth and the lifter up or clear.
+## Every turning part at the wheel's turn, and the pawl on the collar's teeth.
 func _turn_parts() -> void:
 	if is_nan(_turn): return
 	for spin: Dictionary in _spin:
 		var angle: float = float(spin.rest) + _turn * float(spin.rate)
 		spin.node.rotation = {"x": Vector3(angle, 0, 0), "y": Vector3(0, angle, 0), "z": Vector3(0, 0, angle)}[spin.axis]
 	_pose_pawl()
-	_pose_lifter()
 
 ## Every node that turns, kept whole by the static fold.
 func moving_parts() -> Array[Node3D]:

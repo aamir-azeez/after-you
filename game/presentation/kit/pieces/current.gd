@@ -17,7 +17,10 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       the start. An item resting in it rides with it (carry). "sack" is
 ##       the same hoist with a burlap sling (models/hoist_sack.py) hung from
 ##       the trolley's iron hook, and a hook post at the start: the sack lift
-##       the old mill's winding board and gate board haul.
+##       the old mill's winding board and gate board haul. Either starts quickly
+##       and coasts the rest of the way (coast). Where a crank's rope pulls it
+##       out, that same rope runs on over its start to a stone on the start's
+##       post, which rises as it goes and draws it home when let go.
 ##
 ## Each marks leg is a row of marks from its start to its end, laid on the water
 ## only: never on a floor, a crossing or a wall it passes over (the world's
@@ -56,6 +59,8 @@ const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
 const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
+const StaticBatch = preload("res://presentation/kit/static_batch.gd")
+const DriveLine = preload("res://presentation/kit/drive_line.gd")
 const STYLES := ["ripples", "chevrons", "bucket", "sack"]
 ## The styles that are a hoist, each with the model and part that hangs from
 ## the trolley and the colours of the model's slots.
@@ -89,9 +94,15 @@ const POST_SIDE := 0.5
 const POST := 0.09
 ## The steps a rope's quarter turn round a wheel is laid in.
 const BEND := 4
-## The turns of rope lying on a masted windlass's drum, and how far apart they lie (m).
-const COIL := 3
-const COIL_PITCH := 0.026
+## The wheel on a windlass's mast is the drive line's disc (kit/drive_line.gd tie_windlass): the rope's middle round it (m).
+const MAST_ROLL := DriveLine.DISC_R + ROPE_RADIUS
+## The share of its time a hoist takes to get up to speed; from there it slows down all the way to its end.
+const PUSH := 0.15
+## How round its path turns from going up to going across (m).
+const TURN := 0.25
+## The stone that draws a hoist home: its size and how far it stays over its post's foot and under its wheel (m).
+const WEIGHT := Vector3(0.2, 0.24, 0.2)
+const WEIGHT_CLEAR := 0.05
 ## Where the bucket's rope ties on: its bail's top over its foot, and the
 ## trolley's hook under the line (m, models/hoist_bucket.py).
 const BAIL_TOP := 0.36
@@ -131,9 +142,9 @@ const LOST_FADE := 2.0
 ## [{"control", "value", "live": Node3D, "faint": Node3D}] per marks leg;
 ## [{"control", "value", "when", "stop", "from_id", "to_id", "start", "end",
 ## "line", "travel", "trolley", "bucket", "rope", "shown", "target", "ticks",
-## "wheels", "winders"}] per bucket leg ("ticks": a wound leg's path in sim ticks,
+## "wheels", "winders", "side"}] per bucket leg ("ticks": a wound leg's path in sim ticks,
 ## else 0; "wheels": the wheel at each end of its line; "winders": pad id -> the
-## pieces whose wind() follows the bucket, tie_winders and join).
+## pieces whose wind() follows the bucket, tie_winders and join; "side": the way from its line to its posts; with a mast also "mast", with a stone "weight").
 var _legs: Array = []
 ## A bucket style's stage (Seven.predicate reads its pads and controls) and
 ## whether its controls are open to either pip.
@@ -260,6 +271,7 @@ func _hoist(index: int, leg: Dictionary, entry: Dictionary) -> Dictionary:
 	# across the screen, behind it, so neither hides the bucket.
 	var side := Vector3(-along.z, 0, along.x)
 	if side.x - side.z < 0.0: side = -side
+	entry.side = side
 	for point: Vector3 in [start, end]:
 		var foot := point + side * POST_SIDE
 		var tall := line_y + 0.1 - point.y
@@ -315,11 +327,13 @@ func tie_winders(pads: Dictionary) -> void:
 			var pad: Variant = pads.get(id)
 			if pad == null or pad.style not in ["crank", "crank_board"]: continue
 			var top: Vector3 = pad.rope_point()
-			pad.drive()
+			# To the wheel at the end of the line nearer the crank: at the hoist's end the drum pulls it there, at its
+			# start the drum lets it go.
+			var near: Vector3 = leg.end if Vector2(leg.end.x - top.x, leg.end.z - top.z).length() <= Vector2(leg.start.x - top.x, leg.start.z - top.z).length() else leg.start
+			pad.drive(1.0 if near == leg.end else -1.0)
 			leg.winders[id] = [pad]
 			pad.wind(0.0)
-			# To the wheel at the end of the line nearer the crank.
-			var near: Vector3 = leg.end if Vector2(leg.end.x - top.x, leg.end.z - top.z).length() <= Vector2(leg.start.x - top.x, leg.start.z - top.z).length() else leg.start
+			if near == leg.end and not leg.has("weight"): _hang_weight(leg)
 			# It lands where the line leaves that wheel (the wheel's underside), so
 			# drum, wheel, line, trolley and the rope down to the bail read as one rope.
 			var wheel := Vector3(near.x, float(leg.line), near.z)
@@ -331,7 +345,7 @@ func tie_winders(pads: Dictionary) -> void:
 			rope.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
 
 ## A crank board's rope to the `near` end of `leg`'s line by way of a mast: the windlass's post on the hoist's side
-## goes on up to a wheel, the rope rises off the drum's front, over it, level over the pips' heads, and round the
+## goes on up to a wheel that turns with the drum, the rope rises off the drum's front, over it, level over the pips' heads, and round the
 ## line's own end wheel, laid flat past the line's end, onto the line. False (nothing built) when the line does not
 ## run square to the drum, or ends too near the rope for that wheel.
 func _mast(id: String, leg: Dictionary, near: Vector3, pad: RefCounted) -> bool:
@@ -339,17 +353,20 @@ func _mast(id: String, leg: Dictionary, near: Vector3, pad: RefCounted) -> bool:
 	var far: Vector3 = leg.start if near == leg.end else leg.end
 	var on := Vector3(near.x - far.x, 0, near.z - far.z).normalized()
 	var drum: Vector3 = pad.windlass()
-	var rope_z: float = drum.z + pad.WINDLASS_DRUM + ROPE_RADIUS
+	var rope_z: float = drum.z + pad.coil_radius()
 	if absf(on.x) > 0.001 or (rope_z - near.z) * on.z < ROLL + WHEEL_RADIUS: return false
 	var way := signf(near.x - drum.x)
-	var over := Vector3(drum.x + way * pad.WINDLASS_POST, line_y - ROLL, rope_z)
+	var over := Vector3(drum.x + way * pad.WINDLASS_POST, line_y - MAST_ROLL, rope_z)
 	var rig := Node3D.new()
 	rig.name = "Mast_" + id
 	root.add_child(rig)
 	var foot: float = pad.at.y + pad.WINDLASS_TALL
 	Parts.box(Vector3(0.05, line_y + 0.05 - foot, 0.05), Parts.TIMBER_DARK, Vector3(over.x, (line_y + 0.05 + foot) / 2.0, drum.z), rig)
-	_wheel(over, Vector3.BACK, rig)
-	Parts.rod(0.014, rope_z - drum.z + 0.03, Parts.IRON, Vector3(over.x, over.y, (rope_z + drum.z + 0.03) / 2.0), rig).basis = Basis(Quaternion(Vector3.UP, Vector3.BACK))
+	var turning := Node3D.new()
+	turning.name = "MastWheel_" + id
+	turning.position = over
+	root.add_child(turning)
+	leg.mast = {"node": turning, "drum": pad.pull_part(), "rate": way * pad.coil_radius() / MAST_ROLL}
 	# The line's end wheel, on an arm out past the line's end.
 	var turn := Vector3(near.x - way * ROLL, line_y, rope_z - on.z * ROLL)
 	var wheel: Node3D = leg.wheels[1 if near == leg.end else 0]
@@ -357,14 +374,14 @@ func _mast(id: String, leg: Dictionary, near: Vector3, pad: RefCounted) -> bool:
 	wheel.basis = Basis()
 	Parts.box(Vector3(0.06, 0.06, absf(turn.z - near.z) + 0.05), Parts.TIMBER_DARK, Vector3(turn.x, line_y + 0.06, (turn.z + near.z + on.z * 0.05) / 2.0), rig)
 	Parts.rod(0.014, 0.08, Parts.IRON, turn + Vector3(0, 0.02, 0), rig).basis = Basis()
-	# Its first turns lie round the drum, away from the post.
+	# It comes up out of the turns lying on the drum.
 	var points := PackedVector3Array()
-	for step: int in range(COIL * 12, -1, -1):
-		var angle := TAU * step / 12.0
-		points.append(Vector3(over.x - way * (ROLL + COIL_PITCH * step / 12.0), drum.y - sin(angle) * (rope_z - drum.z), drum.z + cos(angle) * (rope_z - drum.z)))
+	for step: int in range(pad.COIL_TUCK, -1, -1):
+		var angle: float = TAU * step / pad.COIL_STEPS
+		points.append(Vector3(over.x - way * MAST_ROLL, drum.y, drum.z) + Vector3(0, -sin(angle), cos(angle)) * pad.coil_radius(float(step) / pad.COIL_TUCK))
 	for step: int in range(BEND + 1):
 		var angle := PI / 2.0 * step / BEND
-		points.append(over + Vector3(-way * cos(angle), sin(angle), 0) * ROLL)
+		points.append(over + Vector3(-way * cos(angle), sin(angle), 0) * MAST_ROLL)
 	for step: int in range(BEND + 1):
 		var angle := PI / 2.0 * step / BEND
 		points.append(turn + Vector3(way * sin(angle), 0, on.z * cos(angle)) * ROLL)
@@ -374,15 +391,53 @@ func _mast(id: String, leg: Dictionary, near: Vector3, pad: RefCounted) -> bool:
 	ContactShadows.raised(rig)
 	return true
 
+## A hoist's stone: the line runs on past its start, along the arm to a wheel at the start's post and down to a banded
+## stone that rides that post. The crank lifts it as it pulls the hoist out; let go, it comes down and draws the hoist home.
+func _hang_weight(leg: Dictionary) -> void:
+	var line_y := float(leg.line)
+	var side: Vector3 = leg.side
+	var from := Vector3(leg.start.x, line_y, leg.start.z)
+	var along := Vector3(leg.end.x - from.x, 0, leg.end.z - from.z).normalized()
+	var down: Vector3 = from + side * (POST_SIDE - POST / 2.0 - 0.025)
+	var wheel := down - side * ROLL - Vector3(0, ROLL, 0)
+	var rig := Node3D.new()
+	rig.name = "WeightRig"
+	root.add_child(rig)
+	_wheel(wheel, along, rig)
+	# Its strap up to the arm, on the axle.
+	Parts.box(Vector3(0.03, 0.14, 0.03), Parts.IRON, wheel + along * 0.032 + Vector3(0, 0.055, 0), rig)
+	var points := PackedVector3Array()
+	for step: int in range(BEND + 1):
+		var angle := PI / 2.0 * step / BEND
+		points.append(from + (along * (1.0 - sin(angle)) + side * (1.0 - cos(angle))) * ROLL)
+	for step: int in range(BEND + 1):
+		var angle := PI / 2.0 * step / BEND
+		points.append(wheel + (side * sin(angle) + Vector3(0, cos(angle), 0)) * ROLL)
+	Primitives.mesh_node(LazyScripts.fetch("res://presentation/kit/control_links.gd").rope_mesh(points, ROPE_RADIUS), Primitives.shared_material(ROPE), Vector3.ZERO, rig).name = "WeightLine"
+	var stone := Node3D.new()
+	stone.name = "HoistWeight"
+	root.add_child(stone)
+	Parts.box(WEIGHT, Parts.STONE, Vector3.ZERO, stone)
+	for y: float in [-0.07, 0.07]: Parts.box(Vector3(WEIGHT.x + 0.012, 0.028, WEIGHT.z + 0.012), Parts.IRON, Vector3(0, y, 0), stone)
+	StaticBatch.fold(stone, [])
+	var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", ROPE_RADIUS, 1.0, ROPE_RADIUS), Primitives.shared_material(ROPE), Vector3.ZERO, root)
+	rope.name = "HoistWeightRope"
+	var foot: Vector3 = leg.start + side * POST_SIDE
+	leg.weight = {"stone": stone, "rope": rope, "top": Vector3(down.x, wheel.y, down.z),
+		"low": foot + Vector3(0, 0.06 + WEIGHT_CLEAR + WEIGHT.y / 2.0, 0), "high": Vector3(foot.x, wheel.y - WHEEL_RADIUS - WEIGHT_CLEAR - WEIGHT.y / 2.0, foot.z)}
+	_pose(leg)
+	for part: Node3D in [stone, rope, rig]: ContactShadows.raised(part)
+
 ## `winder` (its wind(share)) turns with the hoist that crank pad `pad_id` winds, as the pad's own drum does.
-## Returns {"spot": that hoist's start spot, "way": -1 or 1, the way along x from the pad to it}, empty when the pad winds none.
+## Returns {"spot": that hoist's start spot, "way": -1 or 1, the way along x from the pad to it, "mast": the node its mast's
+## wheel goes on, or null}, empty when the pad winds none.
 func join(pad_id: String, winder: RefCounted) -> Dictionary:
 	for leg: Dictionary in _legs:
 		if not leg.get("winders", {}).has(pad_id): continue
 		var pad: RefCounted = leg.winders[pad_id][0]
 		(leg.winders[pad_id] as Array).append(winder)
 		_pose(leg)
-		return {"spot": str(leg.from_id), "way": signf(leg.end.x - pad.at.x)}
+		return {"spot": str(leg.from_id), "way": signf(leg.end.x - pad.at.x), "mast": leg.mast.node if leg.has("mast") else null}
 	return {}
 
 ## The raft's moorings (end spot id -> where it rests, the parent's space);
@@ -568,20 +623,30 @@ func _path(leg: Dictionary) -> Vector3:
 	var end: Vector3 = leg.end
 	return Vector3(float(leg.travel) - start.y, Vector2(end.x - start.x, end.z - start.z).length(), float(leg.travel) - end.y)
 
-## Puts a bucket leg's trolley, rope and bucket where `shown` has them: wound
-## up off the start, run across, set down on the end, each run eased.
+## How far along its path a hoist is drawn when it is `share` of its time along: up to speed in PUSH of it, then slowing
+## down evenly until it stands at the end, so it coasts home; on the way back it gathers speed.
+static func coast(share: float) -> float:
+	return share * share / PUSH if share < PUSH else 1.0 - (1.0 - share) * (1.0 - share) / (1.0 - PUSH)
+
+## Puts a bucket leg's trolley, rope and bucket where `shown` has them (coast): wound
+## up off the start, round onto the line and across, set down on the end.
 func _pose(leg: Dictionary) -> void:
 	var runs_m := _path(leg)
-	var walked := float(leg.shown) * maxf(runs_m.x + runs_m.y + runs_m.z, 0.01)
+	var gone := coast(float(leg.shown))
+	var walked := gone * maxf(runs_m.x + runs_m.y + runs_m.z, 0.01)
 	var start: Vector3 = leg.start
 	var end: Vector3 = leg.end
 	var across := 0.0
 	var foot := float(leg.travel)
-	if walked < runs_m.x: foot = lerpf(start.y, float(leg.travel), smoothstep(0.0, 1.0, walked / maxf(runs_m.x, 0.001)))
-	elif walked < runs_m.x + runs_m.y: across = smoothstep(0.0, 1.0, (walked - runs_m.x) / maxf(runs_m.y, 0.001))
+	var bend := minf(TURN, minf(runs_m.x, runs_m.y) / 2.0)
+	if walked < runs_m.x - bend: foot = start.y + walked
+	elif walked < runs_m.x + bend:
+		var round_it := (walked - runs_m.x + bend) / maxf(2.0 * bend, 0.001)
+		foot -= bend * (1.0 - round_it) * (1.0 - round_it)
+		across = bend * round_it * round_it / maxf(runs_m.y, 0.001)
 	else:
-		across = 1.0
-		foot = lerpf(float(leg.travel), end.y, smoothstep(0.0, 1.0, (walked - runs_m.x - runs_m.y) / maxf(runs_m.z, 0.001)))
+		across = minf((walked - runs_m.x) / maxf(runs_m.y, 0.001), 1.0)
+		foot -= clampf(walked - runs_m.x - runs_m.y, 0.0, runs_m.z)
 	var over := Vector3(lerpf(start.x, end.x, across), float(leg.line), lerpf(start.z, end.z, across))
 	(leg.trolley as Node3D).position = over
 	(leg.bucket as Node3D).position = Vector3(over.x, foot, over.z)
@@ -590,10 +655,17 @@ func _pose(leg: Dictionary) -> void:
 	var rope := leg.rope as Node3D
 	rope.scale = Vector3(1, maxf(top - low, 0.01), 1)
 	rope.position = Vector3(over.x, (top + low) / 2.0, over.z)
-	# What winds it turns as far as the bucket itself has gone.
-	var gone := absf(foot - start.y) if across <= 0.0 else runs_m.x + across * runs_m.y + float(leg.travel) - foot
+	# What winds it turns as far as the bucket itself has gone, and its stone rises as far.
 	for winders: Array in leg.winders.values():
-		for winder: RefCounted in winders: winder.wind(gone / maxf(runs_m.x + runs_m.y + runs_m.z, 0.01))
+		for winder: RefCounted in winders: winder.wind(gone)
+	if leg.has("mast"): (leg.mast.node as Node3D).rotation.z = float(leg.mast.rate) * (leg.mast.drum as Node3D).rotation.x
+	if leg.has("weight"):
+		var weight: Dictionary = leg.weight
+		var at: Vector3 = (weight.low as Vector3).lerp(weight.high, gone)
+		(weight.stone as Node3D).position = at
+		var hang: float = weight.top.y - at.y
+		(weight.rope as Node3D).scale = Vector3(1, hang, 1)
+		(weight.rope as Node3D).position = weight.top - Vector3(0, hang / 2.0, 0)
 
 ## One raft for each of `ids` (the items), hidden until it first carries one; a
 ## bucket style has none.
@@ -669,5 +741,7 @@ func moving_parts() -> Array[Node3D]:
 	for leg: Dictionary in _legs:
 		for key: String in ["live", "faint", "trolley", "bucket", "rope"]:
 			if leg.has(key): parts.append(leg[key])
+		if leg.has("mast"): parts.append(leg.mast.node)
+		if leg.has("weight"): parts.append_array([leg.weight.stone, leg.weight.rope])
 		if leg.has("plank"): parts.append(leg.plank)
 	return parts

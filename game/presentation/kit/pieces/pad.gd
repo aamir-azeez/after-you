@@ -122,8 +122,9 @@ var _rod: Node3D
 var _held := false
 ## Whether a crank board's rope goes up a mast over its windlass before it runs to its hoist (kit/pieces/current.gd).
 var masted := false
-## Whether the drum follows wind() and not the held pad.
+## Whether the drum follows wind() and not the held pad, and the way it turns then (1 winds its rope in, -1 lets it out).
 var _driven := false
+var _way := 1.0
 ## How many turns a driven crank makes while its bridge pulls taut.
 const CRANK_TURNS := 1.5
 ## A crank board's windlass (m): its drum's middle over the floor and behind the board's edge, the drum's radius,
@@ -133,6 +134,17 @@ const WINDLASS_BACK := 0.1
 const WINDLASS_DRUM := 0.07
 const WINDLASS_POST := 0.165
 const WINDLASS_TALL := 0.42
+## The drum's timber staves, how thick each is (m), and the gap between two.
+const STAVES := 8
+const STAVE := 0.02
+const STAVE_GAP := 0.011
+## The turns of rope lying on the drum, how far apart they lie, and the rope's radius (m). They turn with the drum, and
+## both ends go down between the staves (COIL_TUCK steps of COIL_STEPS a turn).
+const COIL := 5
+const COIL_PITCH := 0.026
+const COIL_STEPS := 12
+const COIL_TUCK := 2
+const COIL_ROPE := 0.012
 ## The dipping part's held height, which its dip springs back to.
 var _dip_rest := 0.0
 ## The rim's height over the floor while the pad is free.
@@ -212,13 +224,15 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	if pressed and not immediate and style not in BALL_STYLES: _arrive(-DIP)
 
 ## What this crank winds turns its drum from then on (a lift by spin(), a hoist by
-## wind()); any other crank turns a quarter while it is held.
-func drive() -> void:
+## wind()); any other crank turns a quarter while it is held. `way` is -1 for a drum
+## that lets its rope out as what it works goes.
+func drive(way: float = 1.0) -> void:
 	_driven = true
+	_way = way
 
 ## Turns a driven crank board's drum to `share` (0 to 1) of its way round.
 func wind(share: float) -> void:
-	if _drum != null and _driven: _drum.rotation.x = wound(share)
+	if _drum != null and _driven: _drum.rotation.x = _way * wound(share)
 
 ## A driven drum's turn (radians) at `share` of its way.
 static func wound(share: float) -> float:
@@ -421,5 +435,24 @@ func _make_board(size: Vector2, color: Color) -> void:
 	_drum = Node3D.new()
 	_drum.position = Vector3(0, WINDLASS_UP, frame_z)
 	root.add_child(_drum)
-	Parts.rod(WINDLASS_DRUM, 0.30, Parts.TIMBER, Vector3.ZERO, _drum)
-	Parts.box(Vector3(0.32, 0.02, 0.15), Parts.ROPE_TAN, Vector3.ZERO, _drum)
+	_make_drum()
+
+## A crank board's drum: dark staves round a darker core, as one mesh, and the rope's turns lying on them.
+func _make_drum() -> void:
+	Parts.rod(WINDLASS_DRUM - STAVE, 0.30, Parts.TIMBER_DARK.darkened(0.45), Vector3.ZERO, _drum)
+	var wide := TAU * WINDLASS_DRUM / STAVES - STAVE_GAP
+	for index: int in range(STAVES):
+		var turn := Basis(Vector3.RIGHT, TAU * index / STAVES)
+		Parts.box(Vector3(0.30, STAVE, wide), Parts.TIMBER_DARK.darkened(0.12 * float(index % 2)), turn * Vector3(0, WINDLASS_DRUM - STAVE / 2.0, 0), _drum).basis = turn
+	StaticBatch.fold(_drum, [])
+	var points := PackedVector3Array()
+	var last := COIL * COIL_STEPS
+	for step: int in range(-COIL_TUCK, last + COIL_TUCK + 1):
+		var angle := TAU * step / COIL_STEPS
+		var tucked := float(maxi(-step, step - last)) / COIL_TUCK
+		points.append(Vector3(COIL_PITCH * (clampi(step, 0, last) / float(COIL_STEPS) - COIL / 2.0), 0, 0) + Vector3(0, -sin(angle), cos(angle)) * coil_radius(tucked))
+	Parts.Primitives.mesh_node(LazyScripts.fetch("res://presentation/kit/control_links.gd").rope_mesh(points, COIL_ROPE), Parts.Primitives.shared_material(Parts.ROPE_PALE), Vector3.ZERO, _drum).name = "Coil"
+
+## How far the rope's middle lies from the drum's, `tucked` (0 on the staves to 1 down between them) of the way in (m).
+static func coil_radius(tucked: float = 0.0) -> float:
+	return WINDLASS_DRUM + COIL_ROPE - maxf(tucked, 0.0) * (STAVE + COIL_ROPE)

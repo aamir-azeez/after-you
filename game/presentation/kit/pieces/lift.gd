@@ -238,10 +238,10 @@ func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 
 ## The wheel ride's hub, for a drive line (kit/drive_line.gd) to bolt its gear on: {"at": the
 ## wheel's middle on its axle (parent space), "out": the way the axle's free end points, away from
-## the far wall, "rest" and "top": the wheel's turn at its low and its high stop}. Empty for any other style.
+## the far wall, "rest": the wheel's turn at its low stop}. Empty for any other style.
 func axle_mount() -> Dictionary:
 	if style != "wheel" or _rim == null: return {}
-	return {"at": _hub, "out": _axle_out, "rest": _turn_at(_bottom), "top": _turn_at(_top)}
+	return {"at": _hub, "out": _axle_out, "rest": _turn_at(_bottom)}
 
 ## The wheel's turn (radians) with the bucket at `height`.
 func _turn_at(height: float) -> float:

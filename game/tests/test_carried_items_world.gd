@@ -195,7 +195,7 @@ func _hoist(holder: Node3D) -> void:
 	_check(bucket.position.is_equal_approx(end) and not piece.moving(), "Presented at once with the wheel right, the bucket stands at the end")
 	piece.present({"controls": {"pool": "LOW"}})
 	_check(piece.moving() and bucket.position.is_equal_approx(end), "Turned back, it starts down from where it stood")
-	piece.advance(0.02)
+	piece.advance(0.2)
 	_check(bucket.position.x == end.x and bucket.position.y > end.y + 0.01 and bucket.position.y <= end.y + CurrentKit.TRAVEL_OVER + 0.001, "It lifts off the end first, over the higher floor")
 	for _frame in range(600):
 		if not piece.moving(): break
