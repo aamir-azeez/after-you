@@ -294,10 +294,24 @@ func _aqueduct() -> void:
 		before._players[you].merge({"x": way[3][0], "z": way[3][1]}, true)
 		_check(_hold(before, way[0], 12).is_empty() and before._drowned.is_empty() and _at(before, friend) == _at(first, friend), "Under the rules from before pips pass there")
 
+	_steps_back(key, level)
+
+## With a bank in reach you step back onto it instead: from the top of the aqueduct's feeder
+## onto the terrace, asking the floor for one spot.
+func _steps_back(key: String, level: Dictionary) -> void:
+	var first := _stage(key, level, 0, [384, 250], "aq-feeder", [600, 288], [], 0, "aq-span")
+	_hold(first, {}, 20)
+	_hold(first, NORTH, 16)
+	var second := _stage(key, level, 0, [384, 250], "aq-feeder", [600, 288], [_turn(first)], 0, "aq-span")
+	second._players.p1.merge({"x": 384, "z": 136, "height": first._players.p0.height, "surface_id": "aq-feeder"}, true)
+	var heard: Array = []
+	while heard.is_empty() and second.tick < 60: heard = _hold(second, {}, 1)
+	_check(heard == ["bonk:off:p1"] and second._drowned.is_empty() and not second.finished and str(second._players.p1.surface_id) == "m-terrace" and _at(second, "p1") == Vector2i(384, 116) and second.bank_tries == 1, "You step back onto the bank (%s, %s, %d tries)" % [heard, second._players.p1, second.bank_tries])
+
 ## Where every side is closed in nobody falls: the friend squeezes past, on its whole way, and
 ## the pips part once it has stopped (the well's floor under its ladder; the aqueduct's low end).
 func _closed_in() -> void:
-	for place: Array in [["the-wishing-well@2", "well-floor", [1160, 34], [1160, -28], NORTH, 8, [900, -100], "cliff", 0], ["turn-of-the-tide@3", "aq-span", [560, 288], [630, 288], EAST, 13, [400, 288], "aq-span", 0], ["turn-of-the-tide@3", "aq-feeder", [384, 180], [380, 252], SOUTH, 16, [600, 288], "aq-span", 1]]:
+	for place: Array in [["the-wishing-well@2", "well-floor", [1160, 34], [1160, -28], NORTH, 8, [900, -100], "cliff", 0], ["turn-of-the-tide@3", "aq-span", [560, 288], [630, 288], EAST, 13, [400, 288], "aq-span", 0], ["turn-of-the-tide@3", "aq-feeder", [384, 180], [380, 252], SOUTH, 16, [600, 288], "aq-span", 7]]:
 		var level := Registry.definition(place[0])
 		var first := _stage(place[0], level, 0, place[2], place[1], place[6], [], 0, place[7])
 		_check(first.active_slot == "p0", "The friend is the first pip")
@@ -307,9 +321,9 @@ func _closed_in() -> void:
 		var second := _stage(place[0], level, 0, place[2], place[1], place[6], [_turn(first)], 0, place[7])
 		second._players.p1.merge({"x": place[3][0], "z": place[3][1], "height": first._players.p0.height, "surface_id": place[1]}, true)
 		var heard := _hold(second, {}, 60)
-		# Walled in on every side: with no bank in reach nothing is searched, and with one in reach
-		# that has no spot for you it is searched once, however long the friend closes in.
-		_check(second.bank_scans == place[8], "On %s a bank is searched for %d times (%d)" % [place[1], place[8], second.bank_scans])
+		# Walled in on every side: with no island in reach no spot is tried, and with one in reach
+		# that has no spot for you only its nearest few are, each time the friend closes in.
+		_check(second.bank_tries == place[8], "On %s %d spots are tried for a bank (%d)" % [place[1], place[8], second.bank_tries])
 		_check(heard == ["bonk:aside:p1"] and second._drowned.is_empty() and not second.finished, "On %s your friend squeezes past (%s, %s)" % [place[1], heard, second._drowned])
 		_check(_at(second, "p0") == _at(first, "p0") and _at(second, "p0").distance_to(_at(second, "p1")) >= PipContact.BODY_CM and str(second._players.p1.surface_id) == place[1], "It walks its whole way there and you end apart (%s, %s, %s)" % [_at(first, "p0"), _at(second, "p0"), second._players.p1])
 
