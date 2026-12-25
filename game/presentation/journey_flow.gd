@@ -88,7 +88,7 @@ func show_journey() -> void:
 	config.on_continue = continue_run
 	config.row_pictures = true
 	config.show_bests = true
-	config.bests = FinishTimeLine.solo_bests(shown.map(func(item: Dictionary) -> String: return str(item.key)), hard)
+	config.bests = FinishTimeLine.page_bests(shown.map(func(item: Dictionary) -> String: return str(item.key)), hard)
 	_resume_drawn = continue_card(shown)
 	config.resume = _resume_drawn
 	config.start = page

@@ -121,8 +121,8 @@ func _bests() -> void:
 	var board := Runs.board_key(key)
 	SoloBests.note(SoloBests.slot(board, -1, false), "a", 60 * Runs.TICK_RATE)
 	SoloBests.note(SoloBests.slot(board, 0, true), "b", Runs.TICK_RATE)
-	_check(FinishTimeLine.solo_bests([key], false) == {key: "1:00.0"}, "The whole chapter's best is read")
-	_check(FinishTimeLine.solo_bests([key], true).is_empty(), "A stage's best or the other mode's is not shown")
+	_check(FinishTimeLine.page_bests([key], false) == {key: "1:00.0"}, "The whole chapter's best is read")
+	_check(FinishTimeLine.page_bests([key], true).is_empty(), "A stage's best or the other mode's is not shown")
 
 func _journal(key: String, pairs: int) -> void:
 	var path := str(Registry.descriptor(key).local_path)

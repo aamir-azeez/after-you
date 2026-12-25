@@ -723,11 +723,9 @@ func _row(index: int, done: bool) -> PanelContainer:
 
 ## A line's small picture: the chapter's own, loaded by the thumbnail shelf.
 func _row_picture(key: String, locked: bool) -> Control:
+	# Drawn far below its size: the pictures import with mipmaps so it does not shimmer.
 	var frame := picture(key, ROW_PICTURE, 8, locked)
 	frame.name = "RowPictureFrame"
-	var art := frame.find_child("RowPicture", true, false) as TextureRect
-	# Drawn far below its size: the mipmaps keep it from shimmering.
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return frame
 
 ## A framed chapter picture, filled by the shelf; a locked chapter's is greyed.

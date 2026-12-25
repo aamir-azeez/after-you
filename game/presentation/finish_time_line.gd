@@ -77,7 +77,7 @@ static func keep_solo(journey: RefCounted, chapter_key: String, hard: bool, whol
 
 ## This phone's best whole-chapter times for Play Solo's lines, as they are
 ## written: {key: "1:37.6"}. A chapter with none is left out.
-static func solo_bests(keys: Array, hard: bool) -> Dictionary:
+static func page_bests(keys: Array, hard: bool) -> Dictionary:
 	var held := SoloBests.all()
 	var result := {}
 	for key: String in keys:
