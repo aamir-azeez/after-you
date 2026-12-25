@@ -1,7 +1,7 @@
 extends RefCounted
 ## World kit: one big loose sheet of a book. "loose_page" lies on a floor hinged along its fold, breathing a little, and holds
 ## still while a pip is near (a space level's "sights", presentation/space_world.gd). turn() is a page or a cover lying over
-## the whole stage that turns over to the left, off it, as a stage opens. Show only.
+## the whole stage that turns over to the left, off it, as a stage opens, and slips into its fold. Show only.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Paper = preload("res://presentation/kit/paper.gd")
 const PaperArt = preload("res://presentation/kit/paper_art.gd")
@@ -12,6 +12,8 @@ const BREATH := 0.035
 ## A page turning: how long it lies there first and how long it takes to go over (s).
 const REST := 0.45
 const OVER := 1.35
+## How long a turned page takes to slip into its fold (s): left lying there it was a blank sheet beside the stage.
+const AWAY := 0.4
 
 var root: Node3D
 var _sheet: Node3D
@@ -62,3 +64,6 @@ func turn_on(delta: float) -> void:
 	_age += delta
 	var share := clampf((_age - REST) / OVER, 0.0, 1.0)
 	_sheet.rotation.z = PI * Motion.ease("inout", share)
+	var gone := clampf((_age - REST - OVER) / AWAY, 0.0, 1.0)
+	_sheet.scale.x = maxf(1.0 - Motion.ease("inout", gone), 0.001)
+	_sheet.visible = gone < 1.0

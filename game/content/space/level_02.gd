@@ -50,7 +50,7 @@ const TALL := [1740, -60, 1900, 100]
 static func source() -> Dictionary:
 	return {
 		"turn_limits": {"a_ticks": 3000, "b_ticks": 3000},
-		"starts": {"p0": {"position_cm": [-40, 170], "height_cm": 0, "surface_id": "yard"}, "p1": {"position_cm": [90, 230], "height_cm": 0, "surface_id": "yard"}},
+		"starts": {"p0": {"position_cm": [-150, 150], "height_cm": 0, "surface_id": "yard"}, "p1": {"position_cm": [90, 230], "height_cm": 0, "surface_id": "yard"}},
 		"items": [{"id": "lantern", "at": "hook"}],
 		"item_spots": [
 			{"id": "hook", "surface_id": "porch", "position_cm": [-270, -90], "height_cm": PORCH},
