@@ -19,6 +19,13 @@ const PAPER_PAGE := "res://presentation/kit/paper_page.gd"
 const OPENING := 3.4
 const WHOLE_VIEW := 2.0
 const WHOLE_AIR := 1.06
+## The HUD's title, turns badge and timer lie over the top of the view: a pip's name tag stands at most HUD_TAG view heights
+## above the middle and a bubble by the pips at most HUD_BUBBLE, both measured to HUD_NEAR (m) from the live pip.
+const HUD_TAG := 0.25
+const HUD_BUBBLE := 0.36
+const HUD_NEAR := 4.5
+## The most of a whole view's height under its middle that the floors take.
+const WHOLE_UNDER := 0.47
 ## How far the planet slides against the camera: nearly not at all.
 const PLANET_PARALLAX := 0.06
 const PLANET_LOOK := {"at": [3.6, 1.35], "size": 2.05, "light": "e0a173", "dark": "b8657a", "bands": 5.0, "ring": "default"}
@@ -276,11 +283,36 @@ func _whole_view() -> Dictionary:
 	if not any: return {"center": Vector3.ZERO, "size": super._scroll_done_size()}
 	var view := get_viewport().get_visible_rect().size
 	var middle := seen.get_center()
-	_whole = {"center": facing.x * middle.x + facing.y * middle.y, "size": maxf(maxf(seen.size.y, seen.size.x * view.y / maxf(view.x, 1.0)) * WHOLE_AIR, super._scroll_size() * WHOLE_VIEW)}
+	var size := maxf(maxf(seen.size.y, seen.size.x * view.y / maxf(view.x, 1.0)) * WHOLE_AIR, super._scroll_size() * WHOLE_VIEW)
+	var top := -INF
+	for actor: Node3D in actors.values():
+		if actor.visible: top = maxf(top, (actor.position + Vector3.UP * Badges.ANCHOR_Y).dot(facing.y))
+	size = maxf(size, (top - seen.position.y) / (HUD_TAG + WHOLE_UNDER))
+	middle.y = maxf(middle.y, top - HUD_TAG * size)
+	_whole = {"center": facing.x * middle.x + facing.y * middle.y, "size": size}
 	return _whole
 
+## The follow view moves up only as far as the HUD needs: the name tags and the bubbles by the live pip stay under it.
+func _follow_frame() -> Array:
+	var frame := super._follow_frame()
+	if _completion_view or _wide() or not actors.has(_camera_slot(_active_player)): return frame
+	var up := Basis.looking_at(-camera_from(), Vector3.UP).y
+	var center: Vector3 = frame[0]
+	var size: float = frame[1]
+	var feet: Vector3 = actors[_camera_slot(_active_player)].position
+	var over := 0.0
+	for actor: Node3D in actors.values():
+		if actor.visible and actor.position.distance_to(feet) <= HUD_NEAR: over = maxf(over, (actor.position + Vector3.UP * Badges.ANCHOR_Y - center).dot(up) - HUD_TAG * size)
+	for bubble: LabelBubble in _bubbles:
+		if not is_instance_valid(bubble) or not bubble.visible: continue
+		if to_local((bubble.get_parent() as Node3D).to_global(bubble.anchor)).distance_to(feet) > HUD_NEAR: continue
+		over = maxf(over, -bubble.plane_rect(true).position.y - to_global(center).dot(up) - HUD_BUBBLE * size)
+	# The live pip itself never leaves by the bottom.
+	over = minf(over, maxf((feet - center).dot(up) + KEEP_BELOW * size, 0.0))
+	return [center + up * over, size]
+
 ## A floor fades only while it stands between the camera and a pip: the camera looks in low from the front, so a pip before a
-## tall floor has nothing over it.
+## tall floor has nothing over it, even within PIP_ROOM of its near edge (the other worlds keep the kit's wider rule).
 const PIP_ROOM := 0.35
 func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
 	if not super._should_cutaway(raised, state): return false
@@ -290,6 +322,7 @@ func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
 		if slot != str(state.active_slot) and not _completion_view: continue
 		var player: Dictionary = state.players[slot]
 		var at := Vector3(float(player.x), float(player.height), float(player.z)) / 100.0
+		if at.z >= float(r[3]) / 100.0: continue
 		if at.y < raised.position.y - 0.5 and body.intersects_segment(at, at + camera_from().normalized() * 60.0): return true
 	return false
 
