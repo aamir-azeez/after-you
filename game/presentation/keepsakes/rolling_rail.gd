@@ -25,7 +25,7 @@ const Track = preload("res://presentation/keepsakes/rail_curve.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 ## The two tracks, stair and car (models/keepsake_rail.py).
 const MODEL := "res://assets/models/keepsake_rail.glb"
-const LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK, "tread": P.STEP,
+const LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK,
 	"body": Pulley.RED, "trim": P.CREAM, "cushion": P.MINT}
 ## The upgrades (models/keepsake_rail_up.py): the loop's post, the Together cup, the bell post.
 const UP_MODEL := "res://assets/models/keepsake_rail_up.glb"
@@ -513,7 +513,7 @@ func ride_overhead(_state: Dictionary) -> Array[Rect2]:
 
 func solids(state: Dictionary) -> Array[Rect2]:
 	var hard: bool = state.get("hard", false)
-	var result: Array[Rect2] = [Rect2(-1.66, -0.02, 0.98, 0.48)]
+	var result: Array[Rect2] = [Rect2(-1.66, -0.02, 1.0, 0.54)]
 	for post: Vector3 in (Track.LOOP_POSTS if hard else Track.BASE_POSTS): result.append(Rect2(post.x - 0.09, post.z - 0.09, 0.18, 0.18))
 	if state.get("together", false): result.append_array(round_solid(Vector2(CUP.x, CUP.z), 0.55))
 	if hard: result.append(Rect2(0.95, -1.1, 0.28, 0.28))
