@@ -192,7 +192,6 @@ static var DATA := Kit.dressing({
 		},
 		"drift": [
 			{"props": [{"kind": "05_mallet"}], "at": [12.0, 5.5, -1.0], "bob": 0.3, "turn": 0.25, "tilt": 0.9},
-			{"props": [{"kind": "05_chair"}], "at": [-2.0, 3.6, -6.0], "bob": 0.3, "turn": -0.2, "tilt": 0.9},
 			{"props": [{"kind": "05_pole"}], "at": [27.0, 8.0, -3.0], "bob": 0.35, "turn": 0.3},
 			{"props": [{"kind": "05_cool_box"}], "at": [33.0, 16.0, -14.0], "bob": 0.3, "turn": 0.15},
 			{"props": [{"kind": "cloud"}], "at": [6.0, -2.5, 6.5], "bob": 0.15, "slide": [0.05, 0]},
