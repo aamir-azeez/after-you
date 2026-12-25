@@ -45,6 +45,11 @@ const TIE_EVERY := 0.24
 const TIE_HALF := 0.21
 const HOOP := Vector3(1.09, 2.26, -0.96)
 const BELL_POST := Vector3(1.48, 2.5, -0.86)
+## A tread about its step point, and the tops of the stair's back leg and post
+## (models/keepsake_rail.py).
+const TREAD_PLATE := AABB(Vector3(-0.135, -0.05, -0.24), Vector3(0.27, 0.05, 0.48))
+const STAIR_LEG := Vector3(-0.725, 1.07, 0.04)
+const STAIR_POST := Vector3(-0.705, 1.34, 0.475)
 ## The car's floor plan, which casts its shadow.
 const CAR_PLATE := AABB(Vector3(-0.42, 0.28, -0.29), Vector3(0.84, 0.04, 0.58))
 ## The pip's face from landing in the seat until it is down (keepsake_anim.gd ride_face).
@@ -259,7 +264,8 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	var hard: bool = state.get("hard", false)
 	# The track's sun shadow is laid line by line (_shade), never its box's.
 	_open(Models.still(MODEL, "rail_track_hard" if hard else "rail_track", LOOK, root))
-	Models.still(MODEL, "rail_stand", LOOK, root)
+	_open(Models.still(MODEL, "rail_stand", LOOK, root))
+	_stair_shade(root)
 	var cart := P.pivot(root, Vector3.ZERO, "Cart")
 	cart.transform = _pose(_points(hard), REST_AT)
 	_open(Models.moving(MODEL, "rail_cart", LOOK, cart, false))
@@ -305,6 +311,14 @@ static func _open(node: Node) -> void:
 static func _post_shade(root: Node3D, top: Vector3, radius: float, arm: Array) -> void:
 	ContactShadows.post(root, Vector3(top.x, 0, top.z), radius, top.y)
 	ContactShadows.rope(root, PackedVector3Array([top] + arm))
+
+## The open stair: each tread casts its own shadow, and the back leg and the
+## post by the top tread stand on round feet (models/keepsake_rail.py).
+static func _stair_shade(root: Node3D) -> void:
+	for step: Vector3 in STEPS:
+		ContactShadows.raised_plate(P.pivot(root, step, "TreadShade"), TREAD_PLATE)
+	for foot: Vector3 in [STAIR_LEG, STAIR_POST]:
+		ContactShadows.post(root, Vector3(foot.x, 0, foot.z), 0.045, foot.y)
 
 ## The rails, their ties and their posts.
 static func _shade(root: Node3D, hard: bool) -> void:
