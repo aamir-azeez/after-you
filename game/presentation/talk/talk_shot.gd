@@ -16,7 +16,7 @@ const HURRY := 3.0
 const PITCH := 14.0
 ## The talk panel covers the foot of the screen, so the view everyone shares looks this share of its height lower.
 const OVER_PANEL := 0.12
-## It covers this share; whoever talks stands above it, with room under its feet for its ring and over its head for a jump
+## It covers this share; whoever talks, and a pip that only stands by, is above it, with room under its feet for its ring and over its head for a jump
 ## (feelings.gd), in metres.
 const UNDER_PANEL := 0.26
 const UNDER_FEET := 0.15
@@ -82,10 +82,15 @@ func _view_of(ids: Array, walks: Dictionary) -> Dictionary:
 	var centre := box.get_center()
 	var low := INF
 	var top := -INF
-	for id: String in ids:
-		var from: Vector3 = walks.get(id, _figures[id].global_position) - centre
+	var stands: Array = ids.map(func(id: String) -> Array: return [walks.get(id, _figures[id].global_position), _tall(id)])
+	# A pip near enough to be in the picture stays whole in it too, speaker or not.
+	for slot: String in world.actors:
+		var pip: Node3D = world.actors[slot]
+		if not slot in ids and pip.visible and pip.global_position.distance_to(centre) < TOGETHER * 0.5: stands.append([pip.global_position, PIP_TALL])
+	for each: Array in stands:
+		var from: Vector3 = each[0] - centre
 		low = minf(low, from.dot(up) - UNDER_FEET)
-		top = maxf(top, (from + Vector3(0, _tall(id) + OVER_HEAD, 0)).dot(up))
+		top = maxf(top, (from + Vector3(0, float(each[1]) + OVER_HEAD, 0)).dot(up))
 	var high := maxf(maxf(2.52, (spread + 1.8) / (_aspect() * 0.8)), (top - low) / (1.0 - UNDER_PANEL))
 	var aim := centre + Vector3(0, 0.36 - high * OVER_PANEL, 0)
 	var off := (aim - centre).dot(up)
