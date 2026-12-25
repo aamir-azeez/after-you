@@ -23,10 +23,11 @@ const WIDTHS := [[0.0, 0.36], [0.2, 0.38], [0.5, 0.82], [0.8, 0.5], [1.0, 0.43]]
 const STEP := 0.52
 const LIFT := 0.17  # water over the floor: it clears the glasshouse's side rib (15 cm)
 ## The book: the game's pipsport, only its size and pose are this kit's.
-const BOOK_SIZE := 2.9
+const BOOK_SIZE := 3.2
 const PINK := Color("e2779c")
 const LOOP := 12.0
 const FALL_TIME := 1.0
+const BED := Color("26343c")  # dark under the water, as Turn of the Tide's deep harbour reads
 const EMPTY := 0.7  # the water runs on alone before the book comes up again
 const BOOK_FROM := 0.8
 const ARC := 1.9  # the fall drops ARC times the square of how far out it is
@@ -40,11 +41,11 @@ static func _tile() -> Dictionary: return Surfaces.STYLES["tile"]
 static func _site(key: String) -> Dictionary:
 	if key.begins_with("conservatory"):
 		return {"floor": 1.6, "edge": 6.72, "spring": Vector2(6.25, -3.55), "bank": "edging",
-			"rim": Color("b97b5a"), "top": Color("6b5240"), "bed": Color("5b4a3c"),
-			"rock": [[0.30, 0.97, Color("b07a55")], [0.85, 0.80, Color("b49a76").darkened(0.12)]],
-			"deep": [1.55, 1.15, 0.42, Color("b49a76").darkened(0.2)], "tuck": 1.1}
+			"rim": Color("b97b5a"), "top": Color("6b5240"),
+			"rock": [[0.30, 0.97, Color("b07a55")], [0.95, 0.90, Color("b49a76").darkened(0.12)]],
+			"deep": [1.75, 1.4, 0.52, Color("b49a76").darkened(0.2)], "tuck": 1.1}
 	return {"floor": 1.6, "edge": 23.36, "spring": Vector2(22.95, -0.55), "bank": "blocks",
-		"rim": WellScenery.STONE_LIGHT, "top": WellScenery.STONE_LIGHT.lightened(0.12), "bed": WellScenery.STONE_DARK.darkened(0.2),
+		"rim": WellScenery.STONE_LIGHT, "top": WellScenery.STONE_LIGHT.lightened(0.12),
 		"rock": [[0.44, 0.98, WellScenery.STONE], [0.465, 0.98, WellScenery.STONE_DARK], [0.84, 0.95, WellScenery.STONE], [0.865, 0.95, WellScenery.STONE_DARK]],
 		"deep": [3.05, 1.35, 0.72, WellScenery.STONE], "tuck": 0.2}
 
@@ -70,7 +71,7 @@ static func build(world: Node3D, holder: Node3D, key: String, held: float = -1.0
 	var rows := _rows(line, run, level, site)
 	var solid := SurfaceTool.new()
 	solid.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_bed(solid, rows, level, site)
+	_bed(solid, rows, level)
 	if site.bank == "blocks": _blocks(solid, rows, level, site)
 	else: _edging(solid, rows, level, site)
 	_rock(solid, rows, line, run, level, site)
@@ -178,11 +179,14 @@ static func _quad(solid: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vec
 	_tri(solid, a, b, c, color)
 	_tri(solid, b, d, c, color)
 
-static func _bed(solid: SurfaceTool, rows: Array, level: float, site: Dictionary) -> void:
-	for i in range(rows.size() - 1):
-		var last: bool = i == rows.size() - 2
-		_quad(solid, _side(rows[i], 0, 0.02, level - 0.15), _side(rows[i + 1], 0, 0.02, level - (0.05 if last else 0.15)),
-			_side(rows[i], 1, 0.02, level - 0.15), _side(rows[i + 1], 1, 0.02, level - (0.05 if last else 0.15)), site.bed)
+## The bed: just under the water where the glasshouse's side rib crosses it, deep
+## in the pool, up again at the lip.
+static func _bed(solid: SurfaceTool, rows: Array, level: float) -> void:
+	var line: Array = []
+	for i in range(rows.size()):
+		var y := level - (0.012 if i <= 2 else 0.05 if i == rows.size() - 1 else 0.15)
+		line.append([_side(rows[i], 0, 0.02, y), _side(rows[i], 1, 0.02, y)])
+	for i in range(rows.size() - 1): _quad(solid, line[i][0], line[i + 1][0], line[i][1], line[i + 1][1], BED)
 
 ## How far down a bank's outer face goes: to the floor on the island, else just
 ## over the top of the rock.
@@ -262,9 +266,9 @@ static func _rock(solid: SurfaceTool, rows: Array, line: Array, run: float, leve
 		_quad(solid, rings[i].back()[0], rings[i + 1].back()[0], rings[i].back()[1], rings[i + 1].back()[1], (site.deep[3] as Color).darkened(0.25))
 	var front: Array = rings.back()
 	var end: Dictionary = rows.back()
-	_quad(solid, _side(end, 0, 0.02, level - 0.05), _side(end, 1, 0.02, level - 0.05), front[0][0], front[0][1], (site.deep[3] as Color).darkened(0.1))
+	_quad(solid, _side(end, 0, 0.02, level - 0.05), _side(end, 1, 0.02, level - 0.05), front[0][0], front[0][1], BED)
 	for k in range(bands.size()):
-		_quad(solid, front[k][0], front[k][1], front[k + 1][0], front[k + 1][1], bands[k][3] if k == bands.size() - 1 else bands[k][2])
+		_quad(solid, front[k][0], front[k][1], front[k + 1][0], front[k + 1][1], ((bands[k][3] if k == bands.size() - 1 else bands[k][2]) as Color).darkened(0.4))  # wet
 
 ## The spring: a block at the head and a wide pipe out of it.
 static func _spring(solid: SurfaceTool, line: Array, level: float, site: Dictionary) -> void:
@@ -366,7 +370,7 @@ static func _falls(piece: Node3D, line: Array, run: float, level: float) -> Shad
 	_strip(surface, pour, 0.8, 1.6)
 	var splash := _v((line[0] as Vector2) + head * (PIPE_OUT + 0.17), level + 0.014)
 	Props._falls_foam(surface, splash, Vector2(0.26, 0.26))
-	for i in range(6): Props._falls_quad(surface, splash + Vector3(0.04 * (i % 3 - 1), 0.0, 0.05 * (i % 2)), fposmod(i * 0.618, 1.0), 0.6, 0.035, Vector2(0.16, 0.16))
+	for i in range(6): _drop(surface, splash + Vector3(0.1 * cos(i * 2.4), 0.0, 0.1 * sin(i * 2.4)), fposmod(i * 0.618, 1.0))
 	# The fall: on the run's last stretch it fades in over the tide water, then
 	# goes over the lip on one curve.
 	var end := _at(line, run)
@@ -395,12 +399,22 @@ static func _falls(piece: Node3D, line: Array, run: float, level: float) -> Shad
 	var look := Props._stream_material().duplicate() as ShaderMaterial
 	var tint: Color = (Tide.DATA.bodies[0].color as Color).lerp(Looks.PASTEL_TINT, Looks.PASTEL)
 	look.set_shader_parameter("water_color", Color(tint.r * 0.72, tint.g * 0.74, tint.b * 0.74, 0.94))
-	look.set_shader_parameter("foam_color", Color(0.86, 0.95, 0.94))
-	look.set_shader_parameter("edge_reach", 0.3)
-	look.set_shader_parameter("edge_wave", 0.8)
+	look.set_shader_parameter("foam_color", Color(0.76, 0.88, 0.89))
+	look.set_shader_parameter("edge_reach", 0.14)
+	look.set_shader_parameter("edge_wave", 0.6)
 	node.material_override = look
 	piece.add_child(node)
 	return look
+
+## A droplet thrown up off the splash (falls_water.gdshader's), wound to face the
+## camera so it is lit as white as the foam under it.
+static func _drop(surface: SurfaceTool, at: Vector3, phase: float) -> void:
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		surface.set_color(Color(0, phase, 0.03, 0.6))
+		surface.set_uv(corner)
+		surface.set_uv2(Vector2(0.18, 0.12))
+		surface.set_normal(Vector3.UP)
+		surface.add_vertex(at)
 
 ## Running water in falls_water.gdshader's terms down `rows` of [middle, across
 ## (plan), width, falling, sheet]. `from`: metres it has already run (it fades in
