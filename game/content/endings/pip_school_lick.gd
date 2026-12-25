@@ -26,10 +26,10 @@ const DATA := {
 		{"do": "move", "who": "other", "to": [-0.36, 2.56, 1.1], "time": 1.2, "ease": "inout", "carried": true},
 		{"do": "wait", "time": 1.2},
 		{"do": "move", "who": "other", "to": [-0.8, 2.5, 0.1], "time": 0.36, "arc": 0.24, "ease": "linear", "carried": true},
-		{"do": "camera", "at": [-0.4, 3.0, 0.2], "orbit": 25, "tilt": 38, "size": 2.0, "time": 0.8},
+		{"do": "camera", "at": [-0.4, 3.0, 0.2], "orbit": 30, "tilt": 38, "size": 1.8, "time": 0.8},
 		{"do": "wait", "time": 0.36},
 		# One lick.
-		{"do": "face", "who": "other", "toward": [0.0, 2.5, 0.4]},
+		{"do": "face", "who": "other", "toward": [0.0, 2.5, 0.25]},
 		{"do": "pose", "who": "other", "face": "curious", "for": 0.9},
 		{"do": "wait", "time": 0.75},
 		{"do": "lick", "who": "other", "for": 1.4},
