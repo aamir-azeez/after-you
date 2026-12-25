@@ -76,25 +76,29 @@ func _view_of(ids: Array, walks: Dictionary) -> Dictionary:
 	var spread := Vector2(box.size.x, box.size.z).length()
 	if spread > TOGETHER: return {}
 	var yaw := rad_to_deg(float(TalkCamera.of_ortho(_own).yaw))
-	# The screen's up, and how far along it the lowest feet and the highest head are from the middle of them all.
+	# The screen's up and across. A pip that is in the picture anyway stays whole in it too, speaker or not.
 	var lean := deg_to_rad(PITCH)
-	var up := Vector3(-sin(deg_to_rad(yaw)) * sin(lean), cos(lean), -cos(deg_to_rad(yaw)) * sin(lean))
+	var turn := deg_to_rad(yaw)
+	var up := Vector3(-sin(turn) * sin(lean), cos(lean), -cos(turn) * sin(lean))
+	var across := Vector3(cos(turn), 0, -sin(turn))
 	var centre := box.get_center()
-	var low := INF
-	var top := -INF
+	var high := maxf(2.52, (spread + 1.8) / (_aspect() * 0.8))
 	var stands: Array = ids.map(func(id: String) -> Array: return [walks.get(id, _figures[id].global_position), _tall(id)])
-	# A pip near enough to be in the picture stays whole in it too, speaker or not.
 	for slot: String in world.actors:
 		var pip: Node3D = world.actors[slot]
-		if not slot in ids and pip.visible and pip.global_position.distance_to(centre) < TOGETHER * 0.5: stands.append([pip.global_position, PIP_TALL])
+		var off := pip.global_position - centre
+		if not slot in ids and pip.visible and absf(off.dot(across)) < high * _aspect() * 0.5 and absf(off.dot(up)) < high * 0.6: stands.append([pip.global_position, PIP_TALL])
+	# How far along the screen's up the lowest feet and the highest head are from the middle.
+	var low := INF
+	var top := -INF
 	for each: Array in stands:
 		var from: Vector3 = each[0] - centre
 		low = minf(low, from.dot(up) - UNDER_FEET)
 		top = maxf(top, (from + Vector3(0, float(each[1]) + OVER_HEAD, 0)).dot(up))
-	var high := maxf(maxf(2.52, (spread + 1.8) / (_aspect() * 0.8)), (top - low) / (1.0 - UNDER_PANEL))
+	high = maxf(high, (top - low) / (1.0 - UNDER_PANEL))
 	var aim := centre + Vector3(0, 0.36 - high * OVER_PANEL, 0)
-	var off := (aim - centre).dot(up)
-	aim += up * (clampf(off, top - high * 0.5, low + high * (0.5 - UNDER_PANEL)) - off)
+	var at_now := (aim - centre).dot(up)
+	aim += up * (clampf(at_now, top - high * 0.5, low + high * (0.5 - UNDER_PANEL)) - at_now)
 	return TalkCamera.view(aim, yaw, PITCH, high)
 
 func _aspect() -> float:
