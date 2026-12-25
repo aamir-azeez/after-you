@@ -240,6 +240,10 @@ func _jumps(world: Node3D) -> void:
 	var due: Array = world.impacts._due
 	_check(due.size() == 2 and due[0].extra.dust == false and due[1].extra.body == [world.actors.p1], "On the friend's head the friend gives and no dust flies")
 	_settle(world)
+	world.impacts.note(up, true)
+	world.impacts.note({"active_slot": "p0", "players": up.players, "events": ["boosted:p0"]}, true)
+	_check(world.impacts._due.size() == 1 and world.impacts._due[0].feel == &"thud" and world.impacts._due[0].extra.body == [world.actors.p1], "A jump off a friend in the air pushes the friend down: %s" % [world.impacts._due])
+	_settle(world)
 
 func _rest(world: Node3D) -> void:
 	var puff := Impacts.AbilityFx.kept_dust(world.terrain, Vector3.ZERO, 0.5, false)

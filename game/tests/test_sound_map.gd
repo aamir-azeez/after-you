@@ -183,7 +183,7 @@ func _check_world_moments() -> void:
 	var items := {"key": {"holder": "", "spot": "", "x": 0, "z": 0, "height": 0, "surface_id": "shore"}}
 	var moments := {"item_given:key": "item_given", "rode:lift": "platform_rode", "sank:stone": "stone_sank",
 		"knocked:swing": "spirit_knocked", "tipping:wheel": "spirit_teeter", "stepped_back:p0": "spirit_teeter",
-		"ability:sleep:p0": "ability_sleep", "swapped": "swap_sparkle", "lifesaved:p0": "lifesaver_pop", "item_lost:key": "item_lost"}
+		"ability:sleep:p0": "ability_sleep", "swapped": "swap_sparkle", "lifesaved:p0": "lifesaver_pop", "item_lost:key": "item_lost", "boosted:p0": "swap_sparkle"}
 	for event: String in moments:
 		var heard := ChapterSoundMap.cues(key, {"role": "a", "mechanisms": {"items": items}, "events": [event]})
 		_check(heard.cues == [moments[event]] and heard.sources.size() == 1, "%s sounds %s once: %s" % [event, moments[event], heard])
