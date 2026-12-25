@@ -547,8 +547,6 @@ func _ready() -> void:
 	_refresh_safe_area.call_deferred()
 	_apply_settings()
 	_show_home()
-	# Back from a solo chapter opens the chapter list it started from (services/leave_route.gd).
-	if ScreenSwitch.take_arrival() == LeaveRoute.JOURNEY: journey_flow.show_journey()
 	StartupTrace.mark("home_shown")
 	# Then the online session, which the capabilities read soon after: asked any earlier, its
 	# load holds the one loader while Home's own loads wait for it (startup-ab: +1 s to home_shown).
@@ -566,6 +564,11 @@ func _ready() -> void:
 		_news(saves.last_error)
 	if secrets.is_available():
 		_load_saved_identity()
+	# Back from a solo chapter opens the list it started from (services/leave_route.gd).
+	# After the account read starts: Together waits for it and redraws when it ends.
+	match ScreenSwitch.take_arrival():
+		LeaveRoute.JOURNEY: journey_flow.show_journey()
+		LeaveRoute.REPLAYS: replays_flow.show_after_replay()
 	platform_games_flow.attach()
 	ReportWarning.listener = func(owner: String, warned_at: int) -> void: ReportWarningCard.show_over(ui, owner, warned_at)
 	ExpiredGames.listener = _show_expired_game
@@ -1162,7 +1165,7 @@ func _open_premium_chapter(scene: String, replay_context: Dictionary = {}, hard:
 		# has already failed. This does not grant access from the cached label.
 		store_flow.show_paywall()
 		return
-	_open_chapter_preview(scene,replay_context,hard)
+	await _open_chapter_preview(scene,replay_context,hard)
 
 ## A chapter or a room screen is about to build: Home's keepsake check stops
 ## after its current stage, so it does not compete with the build, and its
@@ -1193,6 +1196,8 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 	# A capabilities read out (a tap during Home's launch read) lands first, on the card.
 	if not is_inside_tree() or not await until_capabilities_read() or mode != view or _chapter_open_busy():
 		opening.cancel()
+		# Still on the screen of the tap: say why nothing opened.
+		if is_inside_tree() and mode == view and not application_backgrounded: _toast(PlayerCopy.MAIN_A776CD47C8D9)
 		return
 	if is_instance_valid(friend_presence): friend_presence.monitor_room("", "")
 	_presence_gate.reset()
@@ -1216,7 +1221,7 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 	opening.follow_scene_change(self)
 
 func _chapter_open_busy() -> bool:
-	return identity_loading or identity_busy or session_busy()
+	return identity_loading or identity_busy or session_holds_tap()
 
 static func _write_solo_replay_context(context: Dictionary) -> bool:
 	return SoloReplayLaunch.write(context)
@@ -1247,7 +1252,7 @@ func _open_photo_transfer() -> void:
 	if not _relay_identity().ready:
 		_toast(PlayerCopy.MAIN_2BCA37F28163)
 		return
-	if session_busy():
+	if session_holds_tap():
 		_toast(PlayerCopy.MAIN_27C2299C47EE)
 		return
 	if is_instance_valid(photo_transfer_child): return
@@ -3016,7 +3021,7 @@ func _invite_link_occupied() -> bool:
 func _invite_link_settling() -> bool:
 	if application_backgrounded or identity_loading or identity_busy: return true
 	if identity_read_state in [IdentityReadState.UNCHECKED, IdentityReadState.LOADING]: return true
-	return relay_session != null and relay_session.busy()
+	return not _room_session_idle()
 
 ## At least as strict as NotificationFlow.route_safe. A link never creates an identity:
 ## without one it waits until the player opens Friends themselves.
@@ -3077,7 +3082,7 @@ func _drop_invite_link(line: String = PlayerCopy.INVITE_LINK_RAN_OUT) -> void:
 
 func _open_safety(return_to: String = "settings") -> void:
 	if is_instance_valid(safety_screen) or not await until_capabilities_read() or is_instance_valid(safety_screen): return
-	if session_busy():
+	if session_holds_tap():
 		_toast(PlayerCopy.MAIN_8D6F750820DC)
 		return
 	lifecycle_generation += 1
@@ -3232,6 +3237,12 @@ func _room_context_factory() -> RefCounted:
 ## or a screen's) is waited for instead (until_capabilities_read).
 func session_busy() -> bool:
 	return relay_session != null and relay_session.busy() and not (relay_session.has_method("reading_capabilities_only") and relay_session.reading_capabilities_only())
+
+## Whether a tap that leaves the last room alone (or goes for `wanted`) must be
+## refused: the turn of a room already left goes on by itself and holds nothing.
+func session_holds_tap(wanted: String = "") -> bool:
+	let_turn_go(wanted)
+	return session_busy()
 
 ## A tap that finds a capabilities read out, even from a screen already left,
 ## waits for it to land and then goes on, so first taps register. False when the

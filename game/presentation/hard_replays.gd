@@ -65,7 +65,7 @@ static func _row(flow: Object, run: Dictionary) -> Control:
 	var shown: Array[Button] = []
 	var tapped := func() -> void:
 		if not shown.is_empty() and is_instance_valid(shown[0]): shown[0].pressed.emit()
-	var card: Dictionary = flow._replay_row_card(str(run.chapter_key), title(run), caption(run), false, tapped, true, chips)
+	var card: Dictionary = flow._replay_row_card(str(run.chapter_key), title(run), caption(run), false, tapped, chips)
 	var watch: Button = flow._replay_launch_button("Watch", launch.bind(parts - 1), false, true)
 	shown.append(watch)
 	watch.name = "HardRunWatch"
