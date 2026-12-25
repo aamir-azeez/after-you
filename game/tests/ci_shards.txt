@@ -266,6 +266,7 @@ light_pieces 3
 lighthouse_v2_join 2
 link_pipes 1
 live_connection 2
+lobby_card 3
 long_way_home_v3 1
 long_way_home_v3_world 1
 long_way_home_v4 3
@@ -391,6 +392,7 @@ pip_bonk_routes_1 1
 pip_bonk_routes_2 2
 pip_bonk_routes_3 3
 pip_bonk_routes_4 1
+pip_bonk_walls 2
 pip_outfit 1
 platform_achievements 1
 platform_boards 3
@@ -535,6 +537,7 @@ sleeping_lighthouse_v3 1
 sleeping_lighthouse_v3_world 3
 solid_footprint 1
 solo_draft_writer 3
+solo_finish_time 3
 solo_redo 2
 solo_redo_ui 3
 solo_replay_collection 1

@@ -185,11 +185,12 @@ func apply_frame() -> void:
 	camera.size = authored_size * zoom_ratio
 	apply_pan(camera, authored_size)
 	# Like the pan, on top of the authored frame, so restore_frame takes it off.
-	_apply_sway(authored_size)
+	_apply_sway(camera.size)
 	frame_applied.emit()
 
-func _apply_sway(authored_size: float) -> void:
-	var sway := _sway() * authored_size
+## A share of the view as shown, so a kick looks the same at every zoom.
+func _apply_sway(view_size: float) -> void:
+	var sway := _sway() * view_size
 	if sway != Vector2.ZERO: camera.position += camera.basis.x * sway.x + camera.basis.y * sway.y
 
 ## Whether the view takes a kick now: explored, or the world running unexplored

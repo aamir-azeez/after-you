@@ -379,7 +379,7 @@ func replacing() -> bool:
 ## Leaving it unsaved keeps the saved turn.
 func replace(control: Control = null) -> void:
 	if solo():
-		# Solo: the page shows Your turn again with Record, as the board draws it.
+		# Solo: the page shows Your turn again with Play, as the board draws it.
 		if not _solo_tap_open() or not can_replace(): return
 		var journey: RefCounted = host.journey
 		var plan: Dictionary = journey.redo_plan()

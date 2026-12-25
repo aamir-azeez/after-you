@@ -32,7 +32,7 @@ func _run() -> void:
 
 func _shared_buttons() -> void:
 	# These words are the public vocabulary, not a copy of icon/style internals.
-	var expected := {"retry": "Try again", "resume": "Resume", "preview": "Preview", "save": "Save turn", "record": "Record", "finish": "Finish", "pause": "Pause", "continue": "Continue", "back": "Back", "retry_save": "Retry save"}
+	var expected := {"retry": "Try again", "resume": "Resume", "preview": "Preview", "save": "Save turn", "record": "Play", "finish": "Finish", "pause": "Pause", "continue": "Continue", "back": "Back", "retry_save": "Retry save"}
 	for action_id: String in expected:
 		var button: Button = Actions.create(action_id, func(): pass)
 		_check(button.text == expected[action_id], "The shared action has its short text label: " + action_id)
