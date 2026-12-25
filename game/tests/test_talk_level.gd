@@ -38,6 +38,7 @@ func _run() -> void:
 	await _long_list()
 	await _beside_chat()
 	await _beside_elder()
+	await _one_spot()
 	await _access_checked()
 	TalkScript.folder = TalkScript.FOLDER
 	LevelTalk.forced = false
@@ -213,7 +214,6 @@ func _played(evidence: Dictionary) -> void:
 	var stands := {}
 	for id: String in talk.shot._all: stands[id] = [talk.shot._spot(id), talk.shot._tall(id)]
 	_same(Room.hidden(stands, looked.yaw, looked.pitch), [], "Nobody hides anybody in the talk's picture")
-	_check(screen.world.actor_targets != targets, "A pip that hid someone at the start has stepped aside")
 	# The panel is up (no frame runs in here), so the arrow can be seen: unseen it would stand still either way.
 	talk.view.panel._process(1.0)
 	_check(talk.view.panel._more.is_visible_in_tree(), "The arrow is on screen")
@@ -412,6 +412,28 @@ func _beside_elder() -> void:
 			_check(skip.get_global_rect().position.x >= 0.0, "Skip stays on screen at %s" % size)
 		await _close(screen)
 	root.size = was
+
+## Both pips on one spot as a talk starts: the live one steps aside for the picture, and the turn never knows.
+func _one_spot() -> void:
+	var screen: Node = await _open("one-spot", false)
+	await _skip_talk(screen)
+	var talk: RefCounted = screen.level_talk
+	var world: Node3D = screen.world
+	var home: Vector3 = world.actor_targets.p0
+	world.actor_targets.p1 = home
+	world.actors.p1.global_position = world.actors.p0.global_position
+	var floored: String = screen.sim.state_hash()
+	talk.tell("done", Callable())
+	_check(not talk.shot.there(), "The pip is still on its way, so the first line waits")
+	_same(talk.view.panel.words.visible_characters, 0, "with no words yet")
+	await _run_until(screen, func() -> bool: return talk.view.panel._more.visible)
+	var live := str(screen.sim.get("active_slot"))
+	var other := "p1" if live == "p0" else "p0"
+	_check(world.actor_targets[live].distance_to(home) > 0.3 and world.actor_targets[other].is_equal_approx(home), "The live pip stepped aside and only it (%s)" % [world.actor_targets])
+	_check(screen.sim.walkable_at(roundi(world.actor_targets[live].x * 100.0), roundi(world.actor_targets[live].z * 100.0), live), "onto floor it can stand on")
+	await _run_until(screen, func() -> bool: return talk.view == null)
+	_same([world.actor_targets[live], screen.sim.state_hash()], [home, floored], "and is back, with the turn as it was")
+	await _close(screen)
 
 ## A Full Journey level put away in a talk checks its access again: the talk waits under that card and goes on to what follows it.
 func _access_checked() -> void:

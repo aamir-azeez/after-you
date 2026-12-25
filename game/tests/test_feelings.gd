@@ -103,8 +103,10 @@ func _character(id: String) -> void:
 		for each: Node3D in [who, fresh]:
 			each._play("idle")
 			each.advance(STEP, PackedVector3Array(), false)
-		for part: String in who._parts:
-			_check((who._parts[part] as Node3D).transform.is_equal_approx((fresh._parts[part] as Node3D).transform), "%s's %s is as before after %s" % [id, part, feeling])
+		for group: String in who._parts:
+			for index in who._parts[group].size():
+				var part: Node3D = who._parts[group][index]
+				_check(part.transform.is_equal_approx((fresh._parts[group][index] as Node3D).transform), "%s's %s is as before after %s" % [id, part.name, feeling])
 		fresh.free()
 	who.feel("mad", 0.2, true, true)
 	who.advance(STEP, PackedVector3Array(), true)
