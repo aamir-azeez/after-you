@@ -912,6 +912,10 @@ const REPLAY_BEFORE_UPDATE := "This replay is from before this level was updated
 const CHAPTER_LOCKED_NOTE := "Finish %s to open this chapter"
 ## Under the last chapter of the world picker (presentation/world_picker.gd).
 const CHAPTERS_COMING_SOON := "More chapters coming soon."
+## The card over Play Solo's lines (presentation/world_picker_continue.gd).
+const CONTINUE_TITLE := "Continue"
+const CONTINUE_NEXT := "Up next"
+const CONTINUE_STAGE := "Stage %d of %d"
 const CHAPTER_LOCKED := "Finish %s to open this chapter."
 const CHAPTER_LOCKED_FULL_JOURNEY := "This chapter is part of the Full Journey."
 # A chapter a free player opens once with Fruits (descriptor "unlock",

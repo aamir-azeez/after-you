@@ -1,7 +1,7 @@
 extends RefCounted
 ## The best solo times, kept on this phone only: never sent, never on a
 ## leaderboard or profile, and in no cloud save or backup list (services/backup_plan.gd).
-## Only presentation/finish_time_line.gd reads or writes them
+## Only presentation/finish_time_line.gd reads or writes them, Play Solo's page's included
 ## (tests/test_shared_paths.gd holds that).
 ##
 ## One entry per chapter version (its board key), stage or whole chapter, and
@@ -36,7 +36,11 @@ static func note(key: String, run: String, ticks: int) -> int:
 		AtomicFile.write_text(_path, JSON.stringify({"schema_version": VERSION, "bests": bests}))
 	return earlier
 
-## Read on every call: a finish card is the only reader.
+## Every best held, {slot(): {ticks, run, before}}, read once for a page of them.
+static func all() -> Dictionary:
+	return _load()
+
+## Read on every call: finish cards and Play Solo's page are the readers.
 static func _load() -> Dictionary:
 	var parsed: Variant = AtomicFile.read_json(_path, func(value: Variant) -> bool:
 		return value is Dictionary and Typed.equal(value.get("schema_version"), VERSION) and value.get("bests") is Dictionary)

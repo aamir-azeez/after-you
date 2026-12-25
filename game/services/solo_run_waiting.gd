@@ -14,11 +14,39 @@ const HARD := "hard"
 ## The biggest journal read (the journey's own cap, relay_journey.gd MAX_SAVE_BYTES).
 const MAX_BYTES := 3670016
 
+## Journals newest() has read, by path, with the file's time and size then.
+static var _read: Dictionary = {}
+
 ## {"mode", "stage", "stages"} for `chapter_key`'s run waiting in `mode` (NORMAL or HARD),
 ## the stage being played counted from 1; {} when there is none (no journal, nothing
 ## started, or every stage done).
 static func waiting(chapter_key: String, mode: String) -> Dictionary:
 	return in_journal(_path(chapter_key, mode), int(Registry.descriptor(chapter_key).get("stage_count", 0)), mode)
+
+## The run touched last among `keys` in `mode`: {"key", "stage", "stages"}, or {}
+## for none. Journals are read newest first and only until one is waiting; one
+## unchanged since it was read is not read again.
+static func newest(keys: Array, mode: String) -> Dictionary:
+	var found: Array[Dictionary] = []
+	for key: String in keys:
+		var version := version_of_run(key, mode)
+		for candidate: String in AtomicFile.read_candidates(_path(version, mode)):
+			if not FileAccess.file_exists(candidate): continue
+			found.append({"at": FileAccess.get_modified_time(candidate), "key": key, "version": version, "file": candidate})
+			break
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at > b.at)
+	for journal: Dictionary in found:
+		var file := FileAccess.open(journal.file, FileAccess.READ)
+		if file == null: continue
+		var stamp := [journal.at, file.get_length()]
+		file.close()
+		var held: Dictionary = _read.get(journal.file, {})
+		if held.get("stamp") != stamp:
+			held = {"stamp": stamp, "run": waiting(journal.version, mode)}
+			_read[journal.file] = held
+		var run: Dictionary = held.run
+		if not run.is_empty(): return {"key": journal.key, "stage": run.stage, "stages": run.stages}
+	return {}
 
 ## The version of an offered chapter its card opens in `mode`: an earlier one whose
 ## run is still waiting there, while the offered one has never been started, so a
