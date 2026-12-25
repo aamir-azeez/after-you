@@ -64,6 +64,7 @@ func _run() -> void:
 	_timeline()
 	_poses()
 	_cast()
+	_never_through()
 	var setup := _world()
 	for name: String in SCENES:
 		_frame_rates(setup, name)
@@ -90,6 +91,23 @@ func _run() -> void:
 
 static func _data(name: String) -> Dictionary:
 	return load("res://content/endings/%s.gd" % name).DATA
+
+## Pip School's ending sends a pip each way: wherever the two finished on the last ring, neither is ever inside the other.
+func _never_through() -> void:
+	var data := _data("pip_school")
+	var ring := Vector3(1.6, -0.14, 5.04)
+	var closest := INF
+	for degrees in range(0, 360, 15):
+		for apart: float in [0.55, 0.9]:
+			var half := Vector3(cos(deg_to_rad(degrees)), 0.0, sin(deg_to_rad(degrees))) * apart * 0.5
+			var players := {"p0": {"x": (ring + half).x * 100.0, "z": (ring + half).z * 100.0}, "p1": {"x": (ring - half).x * 100.0, "z": (ring - half).z * 100.0}}
+			var cast := EndingScene.cast(data, {"players": players})
+			var places := {"p0": ring + half, "p1": ring - half}
+			var compiled := EndingScene.compile(data, {"carrier": places[cast.carrier], "other": places[cast.other], "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 12.0})
+			for tick in range(0, int(compiled.duration * 30.0) + 1):
+				var t := tick / 30.0
+				closest = minf(closest, EndingScene.position_of(compiled, "carrier", t).distance_to(EndingScene.position_of(compiled, "other", t)))
+	_check(closest >= 0.45, "The two pips never walk through each other going there or home (closest %.2f m)" % closest)
 
 ## Every file in content/endings is a valid scene, and both chapters' are there.
 func _files() -> void:
