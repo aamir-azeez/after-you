@@ -916,6 +916,9 @@ const CHAPTERS_COMING_SOON := "More chapters coming soon."
 const CONTINUE_TITLE := "Continue"
 const CONTINUE_NEXT := "Up next"
 const CONTINUE_STAGE := "Stage %d of %d"
+
+static func stage_count(stages: int) -> String:
+	return "%d stage%s" % [stages, "" if stages == 1 else "s"]
 const CHAPTER_LOCKED := "Finish %s to open this chapter."
 const CHAPTER_LOCKED_FULL_JOURNEY := "This chapter is part of the Full Journey."
 # A chapter a free player opens once with Fruits (descriptor "unlock",

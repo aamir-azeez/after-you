@@ -11,6 +11,9 @@ const Runs = preload("res://services/leaderboard_runs.gd")
 const FinishTimeLine = preload("res://presentation/finish_time_line.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const Shelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
+const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
+const SoloRunWaiting = preload("res://services/solo_run_waiting.gd")
+const WAITING := "user://test-solo-picker-waiting.json"
 const BESTS := "user://test-solo-picker-bests.json"
 var checks := 0
 var failures := 0
@@ -28,6 +31,8 @@ func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
+	DirAccess.remove_absolute(WAITING)
+	SoloRunWaiting.use_path(WAITING)
 	await _rows()
 	await _card()
 	_bests()
@@ -35,6 +40,8 @@ func _run() -> void:
 	for path: String in written: DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(BESTS)
 	SoloBests.use_path(SoloBests.PATH)
+	DirAccess.remove_absolute(WAITING)
+	SoloRunWaiting.use_path(SoloRunWaiting.KEPT_PATH)
 	print("solo_picker: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -67,7 +74,9 @@ func _rows() -> void:
 	_check(art != null and host.rows[0].find_child("Dots", true, false) != null and host.rows[0].find_child("BestTime", true, false) == null, "Hosting has a picture on each line, its stage dots and no times")
 	while shelf.busy(): await process_frame
 	_check(art.texture != null and art.modulate.a == 1.0, "The shelf fills the small picture, with no fade under Reduce motion")
-	_check(art.texture.get_image().has_mipmaps(), "The pictures carry mipmaps for drawing small")
+	_check(art.texture.get_width() == 216 and art.texture.get_image().has_mipmaps() and art.get_parent().clip_children == CanvasItem.CLIP_CHILDREN_DISABLED, "A line draws the small copy, with no clip pass")
+	for item: Dictionary in WorldPicker.registry_entries():
+		_check(ResourceLoader.exists(Thumbnails.small_path(str(item.key))), "%s ships a small picture: run chapter-thumbnail-small.py" % item.key)
 	host.free()
 	shelf.free()
 	var long_name := "A very long chapter name that could never sit on one line of a small phone, not even nearly"
@@ -151,6 +160,15 @@ func _chooses() -> void:
 	var later: Dictionary = shown[2]
 	_journal(str(later.key), 1)
 	_check(flow.continue_card(shown) == {"key": str(later.key), "stage": 2, "stages": int(later.stage_count)}, "A run left unfinished comes first")
+	var parsed := SoloRunWaiting.parses
+	SoloRunWaiting.use_path(WAITING)
+	flow.continue_card(shown)
+	_check(SoloRunWaiting.parses == parsed, "An unchanged journal is not parsed again, even after a restart")
+	_journal(str(later.key), int(later.stage_count))
+	flow.continue_card(shown)
+	flow.continue_card(shown)
+	_check(SoloRunWaiting.parses == parsed + 1, "A changed journal is parsed once, and nothing waiting is remembered")
+	_journal(str(later.key), 1)
 	later.locked = true
 	_check(flow.continue_card(shown).key == str(shown[1].key), "A run in a chapter that cannot be opened is passed over")
 	later.locked = false

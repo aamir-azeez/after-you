@@ -727,25 +727,27 @@ func _row(index: int, done: bool) -> PanelContainer:
 	_name_line(row, index, done)
 	return row
 
-## A line's small picture: the chapter's own, loaded by the thumbnail shelf.
+## A line's small picture, loaded by the thumbnail shelf. Its corners are baked
+## into the file, so a scrolling list clips nothing; a locked chapter's is greyed.
 func _row_picture(key: String, locked: bool) -> Control:
-	# Drawn far below its size: the pictures import with mipmaps so it does not shimmer.
-	var frame := picture(key, ROW_PICTURE, 8, locked)
+	var frame := Panel.new()
 	frame.name = "RowPictureFrame"
-	return frame
-
-## A framed chapter picture, filled by the shelf; a locked chapter's is greyed.
-## The TextureRect is named "RowPicture" until the caller renames it.
-func picture(key: String, min_size: Vector2, radius: int, locked: bool) -> PanelContainer:
-	var frame := ChapterArt.picture_frame(min_size, radius)
-	frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color.TRANSPARENT, radius))
-	var art := frame.get_child(0) as TextureRect
+	frame.custom_minimum_size = ROW_PICTURE
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Seen only until the picture arrives.
+	frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color.TRANSPARENT, 8))
+	var art := TextureRect.new()
 	art.name = "RowPicture"
-	ThumbnailShelf.fill(art, Thumbnails.path(key), not reduced_motion)
-	ChapterArt.focus_picture(frame, float(ChapterIndex.data(key).get("thumbnail_focus", 0.5)))
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ThumbnailShelf.fill(art, Thumbnails.small_path(key), not reduced_motion)
 	if locked:
 		art.self_modulate = ChapterArt.LOCKED_PICTURE_TINT
 		art.material = ChapterArt.locked_picture_material()
+	frame.add_child(art)
 	return frame
 
 ## A long name takes a second line where the screen is too narrow for it.
@@ -1090,7 +1092,7 @@ func _access(item: Dictionary) -> String:
 ## The opened line's caption: access, stage count and done.
 func _caption(item: Dictionary, done: bool) -> String:
 	var stages := maxi(int(item.get("stage_count", 1)), 1)
-	return "%s%s  ·  %d stage%s%s" % [_access(item), str(item.get("tag", "")), stages, "" if stages == 1 else "s", "  ·  done" if done else ""]
+	return "%s%s  ·  %s%s" % [_access(item), str(item.get("tag", "")), PlayerCopy.stage_count(stages), "  ·  done" if done else ""]
 
 func _play_selected() -> void:
 	if selected >= 0 and config.play.is_valid(): config.play.call(str(entries[selected].key))

@@ -4,6 +4,10 @@ extends RefCounted
 ## sets). Its Play is the chapter line's Play (config.play).
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const ChapterArt = preload("res://presentation/chapter_art.gd")
+const ChapterIndex = preload("res://content/chapters/index.gd")
+const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
+const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const PLAY_ICON = preload("res://assets/ui/play-circle.svg")
 const PICTURE_HEIGHT := 224.0
 
@@ -19,7 +23,7 @@ static func build(picker: Control) -> Control:
 	var stage := int(resume.get("stage", 0))
 	var stages := maxi(int(resume.get("stages", 1)), 1)
 	var heading := PlayerCopy.CONTINUE_TITLE if stage > 0 else PlayerCopy.CONTINUE_NEXT
-	var where := PlayerCopy.CONTINUE_STAGE % [stage, stages] if stage > 0 else "%d stage%s" % [stages, "" if stages == 1 else "s"]
+	var where := PlayerCopy.CONTINUE_STAGE % [stage, stages] if stage > 0 else PlayerCopy.stage_count(stages)
 	var card := PanelContainer.new()
 	card.name = "ContinueCard"
 	card.set_meta("chapter_key", key)
@@ -31,13 +35,17 @@ static func build(picker: Control) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_theme_constant_override("separation", 30)
 	card.add_child(row)
-	var frame: PanelContainer = picker.picture(key, Vector2(0, PICTURE_HEIGHT), 12, false)
+	var frame := ChapterArt.picture_frame(Vector2(0, PICTURE_HEIGHT), 12)
+	frame.add_theme_stylebox_override("panel", picker._flat(Color("142e2d"), Color.TRANSPARENT, 12))
+	var art := frame.get_child(0) as TextureRect
+	art.name = "ContinuePicture"
+	ThumbnailShelf.fill(art, Thumbnails.path(key), not picker.reduced_motion)
+	ChapterArt.focus_picture(frame, float(ChapterIndex.data(key).get("thumbnail_focus", 0.5)))
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.size_flags_stretch_ratio = 0.62
 	# 16:9 where the card is narrow, so a tablet does not crop the level's sides.
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	frame.resized.connect(func() -> void: frame.custom_minimum_size.y = minf(PICTURE_HEIGHT, roundf(frame.size.x * 9.0 / 16.0)))
-	(frame.find_child("RowPicture", true, false) as Node).name = "ContinuePicture"
 	row.add_child(frame)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_PASS

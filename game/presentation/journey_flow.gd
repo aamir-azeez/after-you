@@ -215,6 +215,7 @@ func thumbnail_paths() -> Array[String]:
 	var paths: Array[String] = []
 	for item: Dictionary in ChapterArt.shown_order(entries(host._full_journey_access())):
 		paths.append(ChapterThumbnailCatalog.path(str(item.key)))
+		paths.append(ChapterThumbnailCatalog.small_path(str(item.key)))
 	return paths
 
 ## The chapter the player most likely opens next: the first card the Chapters
