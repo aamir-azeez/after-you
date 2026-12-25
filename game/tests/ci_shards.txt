@@ -303,6 +303,8 @@ online_scenarios_more 1
 online_scenarios_restarts 3
 online_scenarios_unsent 1
 online_scenarios_unsent_2 2
+online_scenarios_unsent_3 3
+online_scenarios_unsent_4 3
 online_staged_open 2
 online_unlocks 2
 open_controls 1

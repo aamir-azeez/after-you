@@ -1221,7 +1221,7 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 	opening.follow_scene_change(self)
 
 func _chapter_open_busy() -> bool:
-	return identity_loading or identity_busy or session_busy()
+	return identity_loading or identity_busy or session_holds_tap()
 
 static func _write_solo_replay_context(context: Dictionary) -> bool:
 	return SoloReplayLaunch.write(context)
@@ -1252,7 +1252,7 @@ func _open_photo_transfer() -> void:
 	if not _relay_identity().ready:
 		_toast(PlayerCopy.MAIN_2BCA37F28163)
 		return
-	if session_busy():
+	if session_holds_tap():
 		_toast(PlayerCopy.MAIN_27C2299C47EE)
 		return
 	if is_instance_valid(photo_transfer_child): return
@@ -3021,7 +3021,7 @@ func _invite_link_occupied() -> bool:
 func _invite_link_settling() -> bool:
 	if application_backgrounded or identity_loading or identity_busy: return true
 	if identity_read_state in [IdentityReadState.UNCHECKED, IdentityReadState.LOADING]: return true
-	return relay_session != null and relay_session.busy()
+	return not _room_session_idle()
 
 ## At least as strict as NotificationFlow.route_safe. A link never creates an identity:
 ## without one it waits until the player opens Friends themselves.
@@ -3082,7 +3082,7 @@ func _drop_invite_link(line: String = PlayerCopy.INVITE_LINK_RAN_OUT) -> void:
 
 func _open_safety(return_to: String = "settings") -> void:
 	if is_instance_valid(safety_screen) or not await until_capabilities_read() or is_instance_valid(safety_screen): return
-	if session_busy():
+	if session_holds_tap():
 		_toast(PlayerCopy.MAIN_8D6F750820DC)
 		return
 	lifecycle_generation += 1
@@ -3237,6 +3237,12 @@ func _room_context_factory() -> RefCounted:
 ## or a screen's) is waited for instead (until_capabilities_read).
 func session_busy() -> bool:
 	return relay_session != null and relay_session.busy() and not (relay_session.has_method("reading_capabilities_only") and relay_session.reading_capabilities_only())
+
+## Whether a tap that leaves the last room alone (or goes for `wanted`) must be
+## refused: the turn of a room already left goes on by itself and holds nothing.
+func session_holds_tap(wanted: String = "") -> bool:
+	let_turn_go(wanted)
+	return session_busy()
 
 ## A tap that finds a capabilities read out, even from a screen already left,
 ## waits for it to land and then goes on, so first taps register. False when the

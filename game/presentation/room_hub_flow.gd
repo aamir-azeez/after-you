@@ -189,8 +189,7 @@ func open_from_home(source: Control) -> void:
 ## What Play waits for: the session free, or out only for a capabilities read,
 ## which show_rooms then waits for (Main._prepare_ordinary_navigation).
 func _session_settled() -> bool:
-	host.let_turn_go()
-	return not host.session_busy()
+	return not host.session_holds_tap()
 
 ## True while a tap on Play waits for the busy session or runs.
 func tap_pending() -> bool:
