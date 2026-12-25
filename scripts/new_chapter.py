@@ -242,8 +242,11 @@ def add_to_family_catalog(plan: Plan, family: str, key: str, level_id: str, vers
     check_free(plan, relative, f'"{key}"', f"the key {key}")
     keys = catalog.find(r"^const KEYS := \[.*\]$")
     last_preload = catalog.find_last(r"^const \w+ = preload\(")
-    start = catalog.find(r"^static func definition\(")
-    end = catalog.find(r"^\treturn \{\}$", start) if start >= 0 else -1
+    # A family that wraps what it authors (with_hands) keeps its keys in _authored(), which may end on its levels' own
+    # loader rather than on {}.
+    start = catalog.find(r"^static func _authored\(")
+    start = start if start >= 0 else catalog.find(r"^static func definition\(")
+    end = catalog.find(r"^\treturn (\{\}|\w+\.definition\(key\))$", start) if start >= 0 else -1
     if keys < 0 or last_preload < 0 or end < 0:
         raise Refused(f"{relative} has no KEYS line, preload constants or definition() to extend")
     plan.insert(relative, last_preload + 1, [f'const {const} = preload("{catalog_res}")'])
