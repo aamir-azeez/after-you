@@ -281,19 +281,21 @@ func _build_drives() -> void:
 		var mount: Dictionary = entry.piece.axle_mount()
 		if mount.is_empty(): continue
 		var line: RefCounted = DriveLine.build(data, {"pad": pad.at, "pad_half": Pad.board_half(pad.radius), "mount": mount}, _world.terrain, DriveLine.colors_of(ControlLinks.look_of(_world)))
-		_drives.append({"line": line, "lift": entry.piece, "pad": pad, "from": str(data.from), "hoist": str(data.get("hoist", ""))})
+		_drives.append({"line": line, "lift": entry.piece, "pad": pad, "from": str(data.from), "winder": str(data.get("winder", ""))})
+		# The windlass it turns too stands clear of pips: its rope goes up a mast.
+		if _world.pad_pieces.has(_drives.back().winder): _world.pad_pieces[_drives.back().winder].masted = true
 		# The drive is the pad's link to the wheel: no pipe is drawn for it.
 		for stop: String in entry.stops: _shown.append([str(data.from), stop])
 	_turn_drives()
 
-## Each drive's rope runs onto the line of the hoist its wheel winds (`current`, kit/pieces/current.gd):
-## that rope is the pad's link to the hoist.
+## Each drive's end at a windlass follows the hoist that windlass winds (`current`, kit/pieces/current.gd): it is the
+## pad's link to that hoist.
 func tie_drives(current: RefCounted) -> void:
 	for drive: Dictionary in _drives:
-		var at: Variant = current.line_start(drive.hoist)
-		if at == null: continue
-		drive.line.tie_hoist(at)
-		_shown.append([drive.from, "current:" + str(drive.hoist)])
+		var hoist: Dictionary = current.join(drive.winder, drive.line)
+		if hoist.is_empty(): continue
+		drive.line.tie_windlass(_world.pad_pieces[drive.winder], hoist.way)
+		_shown.append([drive.from, "current:" + str(hoist.spot)])
 
 ## Every drive line turns with the wheel it is geared to.
 func _turn_drives() -> void:

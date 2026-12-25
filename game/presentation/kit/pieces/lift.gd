@@ -50,9 +50,8 @@ const WHEEL_PIN := 0.2
 const WHEEL_ARM := 0.2
 const WHEEL_ARM_MIN := 0.11
 const WHEEL_AXLE := 0.865
-## The axle's post: the far wall to it is WHEEL_AXLE, so it stands on the lower floor's lip beyond where pips walk,
-## and its leg this far (m) to the side of the axle (model ride_wheel.py).
-const WHEEL_LEG := 0.16
+## The axle's post: the far wall to it is WHEEL_AXLE, so it stands on the lower floor's lip beyond where pips walk
+## (its slim leg to the side of the axle, model ride_wheel.py).
 ## The axle stands this high over the lower floor (the post's bearing).
 const WHEEL_AXLE_UP := 0.8
 ## The bucket's sway on its plate: how far it rocks (rad) and how fast (rad/s).
@@ -101,7 +100,6 @@ var _arm: Node3D
 var _hub := Vector3.ZERO
 ## The way the wheel's axle points out of its post's bearing (away from the higher floor's wall).
 var _axle_out := Vector3.BACK
-var _post_foot := Vector3.ZERO
 var _plate_x := 0.0
 ## The bucket hung on its plate (it sways and tips about the pin), how far over
 ## the top the car has gone (0 to 1, shown and wanted), whether it sways and the
@@ -236,15 +234,14 @@ func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	post.rotation.y = 0.0 if toward < 0.0 else PI
 	ContactShadows.raised(post)
 	_axle_out = Vector3(0, 0, -toward)
-	_post_foot = post.position + Basis(Vector3.UP, post.rotation.y) * Vector3(-WHEEL_LEG, 0, 0)
 	_turn_wheel(_bottom)
 
 ## The wheel ride's hub, for a drive line (kit/drive_line.gd) to bolt its gear on: {"at": the
 ## wheel's middle on its axle (parent space), "out": the way the axle's free end points, away from
-## the far wall, "post": the foot of the axle post's leg, "rest": the wheel's turn at its low stop}. Empty for any other style.
+## the far wall, "rest" and "top": the wheel's turn at its low and its high stop}. Empty for any other style.
 func axle_mount() -> Dictionary:
 	if style != "wheel" or _rim == null: return {}
-	return {"at": _hub, "out": _axle_out, "post": _post_foot, "rest": _turn_at(_bottom)}
+	return {"at": _hub, "out": _axle_out, "rest": _turn_at(_bottom), "top": _turn_at(_top)}
 
 ## The wheel's turn (radians) with the bucket at `height`.
 func _turn_at(height: float) -> float:

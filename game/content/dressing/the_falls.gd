@@ -35,14 +35,14 @@ const DATA := {
 	"water_driven": ["gate-board"],
 	# ... and the same board turns the mill wheel through a timber line shaft (kit/drive_line.gd): on stanchions along
 	# the lip of the deck's east edge, outside where pips walk, down under the deck at the wheel's end and up again by the wheel
-	# to the peg gear on its hub. The board draws the pawl out of the shaft's toothed collar, and the gear winds the sack lift's
-	# rope onto the hoist's line, so the sack lifts because the wheel turns. The wheel is 8.6 m from the board and the rope
-	# runs 10 m to the hoist: a long drive.
+	# to the peg gear on its hub. The board draws the pawl out of the shaft's toothed collar, and the wheel's
+	# axle runs on under the loft to the winding board's windlass, whose one rope lifts the sack whichever board is held.
+	# The wheel is 8.6 m from the board: a long drive.
 	"drives": [{
 		"from": "gate-board", "axle": "wheel",
 		"long": "the old mill's one line shaft: the board is 8.6 m from the wheel, with the pad and the wheel both fixed by the layout",
 		"feed": [[5760, 545], [5760, 340], [5760, 110], [5760, -160]],
-		"hoist": "hook",
+		"winder": "winding-board",
 	}],
 	"carried_item": "pipsport",
 	"current": "ripples",

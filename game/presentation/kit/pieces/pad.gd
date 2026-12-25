@@ -8,8 +8,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       lights, in the owner's colour. Held, it sinks a little into the floor.
 ##   "crank_board": the board with a windlass beside it (a crank board that
 ##       keeps a rope bridge tight): its drum turns over while held, or, with
-##       the option "driven", as far as its owner winds it (wind(), Home's
-##       cranks turn with the bridge they pull).
+##       the option "driven" or once a hoist takes it (drive()), as far as its
+##       owner winds it (wind(), Home's cranks turn with the bridge they pull,
+##       a hoist's with its sack).
 ##   "crank": the board with a hand winch standing beside it (the lift's own,
 ##       Parts.hand_winch): the rope up to what it pulls is a real one, drawn
 ##       by that piece (the lift, kit/pieces/lift.gd, turns the stand to face
@@ -119,10 +120,19 @@ var faced := false
 var _bellows: Node3D
 var _rod: Node3D
 var _held := false
+## Whether a crank board's rope goes up a mast over its windlass before it runs to its hoist (kit/pieces/current.gd).
+var masted := false
 ## Whether the drum follows wind() and not the held pad.
 var _driven := false
 ## How many turns a driven crank makes while its bridge pulls taut.
 const CRANK_TURNS := 1.5
+## A crank board's windlass (m): its drum's middle over the floor and behind the board's edge, the drum's radius,
+## how far each of its two posts stands to the side of its middle, and how tall they are.
+const WINDLASS_UP := 0.36
+const WINDLASS_BACK := 0.1
+const WINDLASS_DRUM := 0.07
+const WINDLASS_POST := 0.165
+const WINDLASS_TALL := 0.42
 ## The dipping part's held height, which its dip springs back to.
 var _dip_rest := 0.0
 ## The rim's height over the floor while the pad is free.
@@ -201,14 +211,18 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	_dip_rest = _dish.position.y
 	if pressed and not immediate and style not in BALL_STYLES: _arrive(-DIP)
 
-## A lift's own winch drives this "crank" pad's drum (spin()) from then on; any other
-## crank turns a quarter while it is held.
+## What this crank winds turns its drum from then on (a lift by spin(), a hoist by
+## wind()); any other crank turns a quarter while it is held.
 func drive() -> void:
 	_driven = true
 
 ## Turns a driven crank board's drum to `share` (0 to 1) of its way round.
 func wind(share: float) -> void:
-	if _drum != null and _driven: _drum.rotation.x = clampf(share, 0.0, 1.0) * CRANK_TURNS * TAU
+	if _drum != null and _driven: _drum.rotation.x = wound(share)
+
+## A driven drum's turn (radians) at `share` of its way.
+static func wound(share: float) -> float:
+	return clampf(share, 0.0, 1.0) * CRANK_TURNS * TAU
 
 ## Whether the pad shows held.
 func held() -> bool:
@@ -248,8 +262,12 @@ func face(to: Vector3) -> void:
 ## Where a crank pad's rope leaves its drum (parent space); a "crank" pad after face().
 func rope_point() -> Vector3:
 	# A crank board's windlass sits at its north edge, its drum's top 0.43 m up.
-	if _stand == null: return at + Vector3(0, 0.43, -half_size.y - 0.1)
+	if _stand == null: return windlass() + Vector3(0, WINDLASS_DRUM, 0)
 	return at + _stand.position + Vector3(0, Parts.WINCH_TOP, 0)
+
+## The middle of a crank board's drum (parent space); it lies along x.
+func windlass() -> Vector3:
+	return at + Vector3(0, WINDLASS_UP, -half_size.y - WINDLASS_BACK)
 
 ## The one rope every "crank" pad ties to what it pulls (a lift's wheel, a folding
 ## stair's eye, a crane's mast): its look and width (m), and the brass eye a
@@ -397,11 +415,11 @@ func _make_board(size: Vector2, color: Color) -> void:
 		_drum = winch.drum
 		return
 	if style != "crank_board": return
-	var frame_z := -size.y * 0.5 - 0.1
+	var frame_z := -size.y * 0.5 - WINDLASS_BACK
 	# The posts stand 1.5 cm in, so their outer faces clear the deck's planks.
-	for x: float in [-0.165, 0.165]: Parts.box(Vector3(0.05, 0.42, 0.05), Parts.TIMBER_DARK, Vector3(x, 0.21, frame_z), root)
+	for x: float in [-WINDLASS_POST, WINDLASS_POST]: Parts.box(Vector3(0.05, WINDLASS_TALL, 0.05), Parts.TIMBER_DARK, Vector3(x, WINDLASS_TALL / 2.0, frame_z), root)
 	_drum = Node3D.new()
-	_drum.position = Vector3(0, 0.36, frame_z)
+	_drum.position = Vector3(0, WINDLASS_UP, frame_z)
 	root.add_child(_drum)
-	Parts.rod(0.07, 0.30, Parts.TIMBER, Vector3.ZERO, _drum)
+	Parts.rod(WINDLASS_DRUM, 0.30, Parts.TIMBER, Vector3.ZERO, _drum)
 	Parts.box(Vector3(0.32, 0.02, 0.15), Parts.ROPE_TAN, Vector3.ZERO, _drum)

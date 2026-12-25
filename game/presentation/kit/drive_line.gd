@@ -8,25 +8,27 @@ extends RefCounted
 ## shaft's tail is held by a pawl; the pad's lever pulls a rod that runs under the floor to the lip and draws
 ## the pawl out of the teeth. Wherever the line or the rod goes through the floor stands the same iron edged
 ## plate (drive_collar): nothing lies across the floor between them, and nothing of the line stands where a pip
-## can walk. Round the gear's edge the wheel winds the hoist's rope: up from the gear's side, over a sheave
-## carried by the wheel's axle post, and straight, over the pips' heads, onto the hoist's own line at the wheel
-## the sack starts under (tie_hoist), so the sack lifts because the wheel turns. All of it is Blender parts
+## can walk. The wheel lifts a hoist's load too, through that hoist's own windlass (a crank board's, its "winder"):
+## the wheel's axle runs on into the higher floor, and beside the windlass an upright comes up through a plate with
+## a flat wooden disc on top (drive_lifter). While the wheel turns for a held pad the disc stands up against the
+## one on the windlass's drum and rubs it round; else it hangs clear, so the windlass winds with the wheel standing
+## still, and runs on when the wheel has reached its stop. It is a rubbing disc, never a toothed one: the drum turns
+## just as the load moves (wind), whatever the wheel does. All of it is Blender parts
 ## (assets/models/drive_line.glb, tools/blender/models/drive_line.py) in the colours of the wheel's timber and
 ## iron (the "link" look's "drive" palette, kit/control_links.gd LOOKS), so another level picks another look
 ## by picking another "link" look.
 ##
 ## One drive in the dressing:
 ##   {"from": pad id, "axle": the wheel ride's platform id,
-##    "feed": waypoints from the pad's end to the bend, "hoist": the item spot the hoist leg starts at,
+##    "feed": waypoints from the pad's end to the bend, "winder": the crank board whose windlass it turns too,
 ##    "long": why a reach over REACH_MAX is allowed (the guard lists it)}
 ## A feed waypoint is [x_cm, z_cm]: the line's start at the pad's end, the posts on the way, and last the bend
 ## (which has its own post). Every post is an edge stanchion (SADDLE_OUT), so the data lays the shaft
 ## out past a floor's drawn edge, clear of the head of a pip standing at it (the test guards it).
-## The kit lays the posts, runs, cogs and rope, and nothing here moves a pip or feeds the simulation.
+## The kit lays the posts, runs and cogs, and nothing here moves a pip or feeds the simulation.
 ##
 ## The shafts, cogs and gears turn with the wheel's own shown turn (set_turn: the line runs RATIO times
-## as fast as the wheel, the pinion's pegs against the gear's; the rope's sheave the winding's radius
-## against its own), so the line turns exactly while the wheel does, in play, in the memory and in a
+## as fast as the wheel, the pinion's pegs against the gear's), so the line turns exactly while the wheel does, in play, in the memory and in a
 ## replay. The pawl shows the pad (set_press): held, it stands clear; let go, its tooth rides over the
 ## collar's teeth as the wheel runs back and catches against them the other way. Meshing gears turn
 ## opposite ways, and an upright turns with the cog on its top. A run is one mesh
@@ -88,19 +90,15 @@ const TILE := 1.0
 const REACH_MAX := 6.0
 ## The longest bare run (m) between supports.
 const SPAN_MAX := 3.4
-## The winding's radius round the gear, the sheave's radius, how far out from the wheel's middle the winding is,
-## and how much farther out the sheave stands (clear of the wheel's fins), and the rope's radius (m).
-const COIL_R := 0.517
-const SHEAVE_R := 0.1
-const COIL_OUT := 0.219
-const SHEAVE_LEAN := 0.06
-## The sheave's yoke hangs from an arm this high (m) over its pin; the wheel's axle post is slim up to MAST_LOW
-## (over the floor, a pip's head past it; model ride_wheel.py) and the rope's square mast goes on above.
-const YOKE_UP := 0.17
-const MAST_LOW := 1.05
-const ROPE_R := 0.02
-## The longest the hoist rope runs (m), bare and straight from the spool to the sheave.
-const ROPE_MAX := 12.0
+## The windlass's disc (model drive_disc) stands this far (m) out from its drum's middle, its radius and the
+## lifter's; the lifter's upright stands DISC_BITE short of the disc's middle, and hangs this far under it when clear.
+const DISC_OUT := 0.235
+const DISC_R := 0.11
+const DISC_BITE := 0.08
+const LIFTER_DROP := 0.045
+## The share of the wheel's ride, and of the load's way, at which the lifter starts to drop clear: it is down by the end.
+const WHEEL_DONE := 0.88
+const LOAD_DONE := 0.94
 
 var root: Node3D
 ## The pad's lever and its rod, the pawl and its rod, the floor's height under each, and how far the pad is pressed (0 to 1).
@@ -113,21 +111,21 @@ var _movers: Array[Node3D] = []
 ## The toothed collar's entry in _spin, and the wheel's turn at its low stop.
 var _ratchet: Dictionary = {}
 var _home := 0.0
-## The wheel's middle and the way its axle points, and the foot of the axle post's leg (axle_mount).
-var _hub := Vector3.ZERO
-var _out := Vector3.BACK
-var _post_foot := Vector3.ZERO
+## The wheel's turn at its high stop, the lifter at the windlass (none without a winder), its place when it bites, and how
+## far the load has gone (0 to 1).
+var _stop := 0.0
+var _lifter: Node3D
+var _lifter_at := Vector3.ZERO
+var _gone := 0.0
 ## The longest reach this drive has (m), the pad to the gear.
 var reach := 0.0
 ## The longest bare run of shaft (m) between two supports.
 var longest_run := 0.0
-## The hoist rope's length (m), the gear to the hoist's line.
-var rope_length := 0.0
 ## Where each part stands, in the drive's own space: {"name", "rect" (its footprint, Rect2 over x and z,
 ## m), "low" and "high" (the part's lowest and highest point, m)}. The test checks the ones that reach
 ## the floor against where pips walk.
 var stands: Array[Dictionary] = []
-## What turns: {"part": its model part, "node": it, "axis": "x" or "z", "rate": turns of the part per turn of the wheel, "rest": its angle
+## What turns: {"part": its model part, "node": it, "axis": "x", "y" or "z", "rate": turns of the part per turn of the wheel, "rest": its angle
 ## (radians) while the wheel's is 0}.
 var _spin: Array[Dictionary] = []
 var _turn := NAN
@@ -135,12 +133,9 @@ var _colors: Dictionary = {}
 var _base := 0.0
 
 ## The colours of the model's slots from a "link" look (kit/control_links.gd LOOKS): its "drive" palette
-## (the wheel's timber and iron) and its rope.
+## (the wheel's timber and iron).
 static func colors_of(look: Dictionary) -> Dictionary:
-	var colors: Dictionary = (look.drive as Dictionary).duplicate()
-	# A shade darker than the hoist cable, so the two read apart at the post.
-	colors["rope"] = (look.rope as Color).darkened(0.25)
-	return colors
+	return look.drive
 
 ## A drive laid from `data` under `parent`. `ctx`: "pad" (the pad's floor point), "pad_half" (half its board, m), "mount" (the wheel's axle_mount()).
 static func build(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary) -> RefCounted:
@@ -157,10 +152,8 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	_base = pad.y
 	var out: Vector3 = ctx.mount.out
 	var hub: Vector3 = ctx.mount.at
-	_hub = hub
-	_out = out
-	_post_foot = ctx.mount.post
 	_home = ctx.mount.rest
+	_stop = ctx.mount.top
 	var feed: Array[Vector3] = []
 	for point: Array in data.get("feed", []): feed.append(Vector3(float(point[0]) / 100.0, _base + HI, float(point[1]) / 100.0))
 	if feed.size() < 2: return
@@ -270,6 +263,7 @@ func set_press(share: float, force: bool = false) -> void:
 	share = clampf(share, 0.0, 1.0)
 	if is_equal_approx(share, _pressed) and not force: return
 	_pressed = share
+	_pose_lifter()
 	if _lever == null: return
 	_lever.rotation = Vector3(0, 0, LEVER_TILT * share)
 	_lever_rod.scale = Vector3(1, FOOT_UNDER + LEVER_UP + LEVER_TAIL * sin(LEVER_TILT * share), 1)
@@ -291,49 +285,34 @@ func _pose_pawl() -> void:
 	rod.position = Vector3(pivot.position.x, rod.position.y, pivot.position.z) + pivot.basis.z * eye.z
 	_pawl_rod.scale = Vector3(1, FOOT_UNDER + HI - PAWL_DOWN + eye.y, 1)
 
-## The hoist rope: from the gear's side that goes down as the wheel lifts (so it winds the rope in), straight up to a
-## sheave the axle post carries, over it and straight onto the hoist's line at its wheel `at`, where the line leaves it.
-func tie_hoist(at: Vector3) -> void:
-	var side := _hub + _out * COIL_OUT + Vector3(-COIL_R, 0, 0)
-	var radius := SHEAVE_R - 0.005
-	var top := Vector3(side.x, at.y - radius, _hub.z + _out.z * (COIL_OUT + SHEAVE_LEAN))
-	var toward := Vector3(at.x - top.x, 0.0, at.z - top.z).normalized()
-	var pin := top + toward * radius
-	_part("drive_sheave", pin, _about(atan2(toward.z, -toward.x)), "z", -COIL_R / radius)
-	var yoke := Models.still(MODEL, "drive_yoke", _colors, root, false)
-	yoke.transform = Transform3D(_about(atan2(toward.z, -toward.x)), pin)
-	_note("drive_yoke", yoke)
-	# The mast on the axle post, from just under its top (MAST_LOW, past a pip's head) to the arm the yoke hangs from.
-	var head := Vector3(_post_foot.x, pin.y + YOKE_UP, _post_foot.z)
-	_beam(_post_foot + Vector3(0, MAST_LOW - 0.01, 0), head)
-	_beam(head, Vector3(pin.x, head.y, pin.z))
-	_stick("DriveRope", side, top)
-	# Over the sheave, from its side to its top.
-	var last := top
-	for step: int in range(1, 4):
-		var angle := PI / 6.0 * step
-		var next := pin - toward * radius * cos(angle) + Vector3(0, radius * sin(angle), 0)
-		_stick("DriveRopeArc%d" % step, last, next)
-		last = next
-	_stick("DriveRopeRun", last, at)
-	rope_length = side.distance_to(top) + last.distance_to(at)
-	# The mast, yoke and rope cast with the rest of the line.
+## The wheel's end at the windlass of `winder` (kit/pieces/pad.gd, a crank board): a disc on its drum's axle, past the post
+## on the side away from its hoist (`way`, -1 or 1 along x, is toward the hoist), and under it the lifter, up through its
+## plate.
+func tie_windlass(winder: RefCounted, way: float) -> void:
+	var drum: Vector3 = winder.windlass()
+	var floor_y: float = winder.at.y
+	Models.moving(MODEL, "drive_disc", _colors, winder.pull_part(), false).position = Vector3(-way * DISC_OUT, 0, 0)
+	_lifter_at = drum + Vector3(-way * (DISC_OUT + DISC_BITE), -DISC_R, 0)
+	var plate := Models.still(MODEL, "drive_collar", _colors, root, false)
+	plate.transform = Transform3D(_flat(Vector3(-way, 0, 0)), Vector3(_lifter_at.x, floor_y, _lifter_at.z))
+	_note("drive_collar", plate)
+	# Its side under the drum's disc runs back from the board as the wheel lifts, the way the drum winds in.
+	_part("drive_lifter", _lifter_at, Basis(), "y", RATIO * way)
+	_lifter = _spin.back().node
 	ContactShadows.raised(root)
 	_turn_parts()
 
-## A square timber from `a` to `b`.
-func _beam(a: Vector3, b: Vector3) -> void:
-	var beam := Models.still(MODEL, "drive_beam", _colors, root, false)
-	beam.transform = Transform3D(_along((b - a).normalized()) * Basis.from_scale(Vector3(a.distance_to(b), 1, 1)), (a + b) / 2.0)
-	_note("drive_beam", beam)
+## The load the windlass winds has gone `share` of its way (kit/pieces/current.gd join).
+func wind(share: float) -> void:
+	_gone = share
+	_pose_lifter()
 
-## A straight rope from `a` to `b`.
-func _stick(node_name: String, a: Vector3, b: Vector3) -> void:
-	var span := b - a
-	var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", ROPE_R, span.length(), ROPE_R), Primitives.shared_material(_colors.rope), a + span / 2.0, root)
-	rope.name = node_name
-	rope.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
-	_note(node_name, rope)
+## The lifter up against the drum's disc while the held pad's wheel is on its way and the load is too, else hanging clear.
+func _pose_lifter() -> void:
+	if _lifter == null: return
+	var way := 0.0 if is_nan(_turn) else (_turn - _home) / (_stop - _home)
+	var bites := _pressed * (1.0 - smoothstep(WHEEL_DONE, 1.0, way)) * (1.0 - smoothstep(LOAD_DONE, 1.0, _gone))
+	_lifter.position.y = -LIFTER_DROP * (1.0 - bites)
 
 ## A bearing post by a run along `dir` at `at` (the shaft's own line). It is an edge stanchion: its foot stands
 ## SADDLE_OUT back from the shaft toward the floor (the side `floor_at` lies on), so the data lays the shaft just
@@ -372,7 +351,7 @@ func _run(a: Vector3, b: Vector3, rate: float, part: String = "drive_shaft") -> 
 	_note(part, pivot)
 	_spin.append({"part": part, "node": node, "axis": "x", "rate": rate, "rest": 0.0})
 
-## A turning model part (a gear, a cog, a sheave) at `at`, its pivot turned by `basis`; `rest` as in _spin.
+## A turning model part (a gear, a cog, the lifter) at `at`, its pivot turned by `basis`; `rest` as in _spin.
 func _part(part: String, at: Vector3, basis: Basis, axis: String, rate: float, rest: float = 0.0) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = part
@@ -412,13 +391,14 @@ func set_turn(turn: float) -> void:
 	_turn = turn
 	_turn_parts()
 
-## Every turning part at the wheel's turn, and the pawl on the collar's teeth.
+## Every turning part at the wheel's turn, the pawl on the collar's teeth and the lifter up or clear.
 func _turn_parts() -> void:
 	if is_nan(_turn): return
 	for spin: Dictionary in _spin:
 		var angle: float = float(spin.rest) + _turn * float(spin.rate)
-		spin.node.rotation = Vector3(angle, 0, 0) if spin.axis == "x" else Vector3(0, 0, angle)
+		spin.node.rotation = {"x": Vector3(angle, 0, 0), "y": Vector3(0, angle, 0), "z": Vector3(0, 0, angle)}[spin.axis]
 	_pose_pawl()
+	_pose_lifter()
 
 ## Every node that turns, kept whole by the static fold.
 func moving_parts() -> Array[Node3D]:

@@ -2234,6 +2234,19 @@ static func _frame(tangent: Vector3, hint: Vector3) -> Array:
 	side = side.normalized()
 	return [side, tangent.cross(side).normalized()]
 
+## A bare rope along `pts`, as one mesh with no gap or cut end at its bends.
+static func rope_mesh(pts: PackedVector3Array, radius: float) -> ArrayMesh:
+	var into := _Mesh.new()
+	_tube(into, pts, radius)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = into.verts
+	arrays[Mesh.ARRAY_NORMAL] = into.norms
+	arrays[Mesh.ARRAY_INDEX] = into.idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
 static func _tube(into: _Mesh, pts: PackedVector3Array, radius: float) -> void:
 	var base := into.verts.size()
 	var side := Vector3.ZERO
