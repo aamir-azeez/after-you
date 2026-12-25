@@ -18,8 +18,8 @@ const WellScenery = preload("res://presentation/wishing_well_scenery.gd")
 
 ## The run on the plan from the spring (m), and half the water's width along it
 ## [share of the run, m]: narrow at the pipe, a pool in the bend, narrow at the lip.
-const PATH := [Vector2(0, 0), Vector2(1.5, 0), Vector2(3.1, 0.25), Vector2(4.6, 0.95), Vector2(5.5, 2.0), Vector2(5.75, 2.75)]
-const WIDTHS := [[0.0, 0.36], [0.2, 0.38], [0.52, 0.68], [0.76, 0.56], [1.0, 0.43]]
+const PATH := [Vector2(0, 0), Vector2(1.4, 0), Vector2(2.9, 0.05), Vector2(4.3, 0.65), Vector2(5.2, 1.75), Vector2(5.4, 2.5)]
+const WIDTHS := [[0.0, 0.36], [0.2, 0.38], [0.5, 0.82], [0.8, 0.5], [1.0, 0.43]]
 const STEP := 0.52
 const LIFT := 0.17  # water over the floor: it clears the glasshouse's side rib (15 cm)
 ## The book: the game's pipsport, only its size and pose are this kit's.
@@ -42,7 +42,7 @@ static func _site(key: String) -> Dictionary:
 		return {"floor": 1.6, "edge": 6.72, "spring": Vector2(6.25, -3.55), "bank": "edging",
 			"rim": Color("b97b5a"), "top": Color("6b5240"), "bed": Color("5b4a3c"),
 			"rock": [[0.30, 0.97, Color("b07a55")], [0.85, 0.80, Color("b49a76").darkened(0.12)]],
-			"deep": [1.55, 0.95, 0.36, Color("b49a76").darkened(0.2)], "tuck": 1.1}
+			"deep": [1.55, 1.15, 0.42, Color("b49a76").darkened(0.2)], "tuck": 1.1}
 	return {"floor": 1.6, "edge": 23.36, "spring": Vector2(22.95, -0.55), "bank": "blocks",
 		"rim": WellScenery.STONE_LIGHT, "top": WellScenery.STONE_LIGHT.lightened(0.12), "bed": WellScenery.STONE_DARK.darkened(0.2),
 		"rock": [[0.44, 0.98, WellScenery.STONE], [0.465, 0.98, WellScenery.STONE_DARK], [0.84, 0.95, WellScenery.STONE], [0.865, 0.95, WellScenery.STONE_DARK]],
@@ -144,14 +144,17 @@ static func _rows(line: Array, run: float, _level: float, site: Dictionary) -> A
 	while off < run and _at(line, off)[0].x < site.edge: off += 0.02
 	var cuts: Array = [0.0, off]
 	var count := roundi((run - off) / STEP)
-	for i in range(1, count + 1): cuts.append(off + (run - off) * i / count)
+	for i in range(1, count): cuts.append(off + (run - off) * i / count)
+	cuts.append_array([run - 0.2, run])
 	var rows: Array = []
 	for d: float in cuts:
 		var here := _at(line, d)
 		var widths: Array = []
 		for side: float in [-1.0, 1.0]:
 			var wide := 0.27 + 0.10 * sin(d * 1.9 + side * 2.2) + 0.05 * sin(d * 5.1 + side)
-			widths.append(0.17 if d <= off + 0.001 else maxf(wide, 0.17))
+			# The far bank swells round the pool; both round off into the lip.
+			if side < 0.0: wide += 0.22 * exp(-pow((d / run - 0.6) / 0.16, 2.0))
+			widths.append(0.17 if d <= off + 0.001 else maxf(wide, 0.17) * lerpf(0.4, 1.0, sqrt(clampf((run - d) / 0.4, 0.0, 1.0))))
 		rows.append({"d": d, "p": here[0], "way": here[1], "across": (here[1] as Vector2).rotated(PI * 0.5), "half": _half(d / run), "wide": widths, "island": d <= off + 0.001, "off": off})
 	return rows
 
@@ -178,8 +181,8 @@ static func _quad(solid: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vec
 static func _bed(solid: SurfaceTool, rows: Array, level: float, site: Dictionary) -> void:
 	for i in range(rows.size() - 1):
 		var last: bool = i == rows.size() - 2
-		_quad(solid, _side(rows[i], 0, 0.02, level - 0.15), _side(rows[i + 1], 0, 0.02, level - (0.03 if last else 0.15)),
-			_side(rows[i], 1, 0.02, level - 0.15), _side(rows[i + 1], 1, 0.02, level - (0.03 if last else 0.15)), site.bed)
+		_quad(solid, _side(rows[i], 0, 0.02, level - 0.15), _side(rows[i + 1], 0, 0.02, level - (0.05 if last else 0.15)),
+			_side(rows[i], 1, 0.02, level - 0.15), _side(rows[i + 1], 1, 0.02, level - (0.05 if last else 0.15)), site.bed)
 
 ## How far down a bank's outer face goes: to the floor on the island, else just
 ## over the top of the rock.
@@ -213,6 +216,7 @@ static func _blocks(solid: SurfaceTool, rows: Array, level: float, site: Diction
 			var p: Array = [_side(a, s, 0.0, 0.0) + gap, _side(b, s, 0.0, 0.0) - gap, _side(a, s, wide, 0.0) + gap, _side(b, s, wide, 0.0) - gap]
 			var up := Vector3.UP * top
 			var foot := Vector3.UP * (level - 0.15)
+			if i == rows.size() - 2: up = Vector3.UP * (level + 0.05)
 			var skirt := Vector3.UP * _skirt(b if not a.island or i > 0 else a, level, site)
 			var shade: Color = (site.top as Color).darkened(0.05 * fposmod(i * 0.618 + s * 0.4, 1.0))
 			_quad(solid, p[0] + up, p[1] + up, p[2] + up, p[3] + up, shade)
@@ -232,19 +236,21 @@ static func _rock(solid: SurfaceTool, rows: Array, line: Array, run: float, leve
 	var rings: Array = []
 	for row: Dictionary in coarse:
 		var share := clampf((float(row.d) - off) / (run - off), 0.0, 1.0)
-		var ring: Array = [[_side(row, 0, float(row.wide[0]) - 0.04, level - 0.2), _side(row, 1, float(row.wide[1]) - 0.04, level - 0.2)]]
+		# Clear inside the banks' outer faces, and under the lip clear of the fall.
+		var back := _v(-(row.way as Vector2) * (0.16 if row == coarse.back() else 0.0), level - 0.2)
+		var ring: Array = [[_side(row, 0, float(row.wide[0]) - TUCKED, 0.0) + back, _side(row, 1, float(row.wide[1]) - TUCKED, 0.0) + back]]
 		for k in range(bands.size()):
 			var last: bool = k == bands.size() - 1
 			var deep: float = lerpf(site.deep[0], site.deep[1], pow(share, 0.8)) if last else float(bands[k][0])
 			var keep: float = site.deep[2] if last else float(bands[k][1])
-			if site.bank == "edging": deep *= 1.0 + 0.09 * sin(float(row.d) * 3.1 + k)
+			if site.bank == "edging": deep *= 1.0 + 0.14 * sin(float(row.d) * 3.1 + k)
 			# Back under the island at the start, back from the fall at the lip.
 			var slide := Vector2.ZERO
 			if row == coarse[0]: slide = -(row.way as Vector2) * deep * float(site.tuck)
-			elif row == coarse.back(): slide = -(row.way as Vector2) * deep * 0.42
+			elif row == coarse.back(): slide = -(row.way as Vector2) * (0.16 + deep * 0.3)
 			var pair: Array = []
 			for s in range(2):
-				var reach: float = (float(row.half) + float(row.wide[s]) - 0.04) * keep
+				var reach: float = (float(row.half) + float(row.wide[s]) - TUCKED) * keep
 				pair.append(_v((row.p as Vector2) + (row.across as Vector2) * (-1.0 if s == 0 else 1.0) * reach + slide, float(site.floor) - deep))
 			ring.append(pair)
 		rings.append(ring)
@@ -256,7 +262,7 @@ static func _rock(solid: SurfaceTool, rows: Array, line: Array, run: float, leve
 		_quad(solid, rings[i].back()[0], rings[i + 1].back()[0], rings[i].back()[1], rings[i + 1].back()[1], (site.deep[3] as Color).darkened(0.25))
 	var front: Array = rings.back()
 	var end: Dictionary = rows.back()
-	_quad(solid, _side(end, 0, 0.0, level - 0.03), _side(end, 1, 0.0, level - 0.03), front[0][0], front[0][1], site.rim)
+	_quad(solid, _side(end, 0, 0.02, level - 0.05), _side(end, 1, 0.02, level - 0.05), front[0][0], front[0][1], (site.deep[3] as Color).darkened(0.1))
 	for k in range(bands.size()):
 		_quad(solid, front[k][0], front[k][1], front[k + 1][0], front[k + 1][1], bands[k][3] if k == bands.size() - 1 else bands[k][2])
 
@@ -276,15 +282,16 @@ static func _spring(solid: SurfaceTool, line: Array, level: float, site: Diction
 	# [radius, along, radius, along, colour]: barrel, collar's back, collar, rim, inside, the dark.
 	for part: Array in [[0.155, 0.0, 0.155, 0.2, clay], [0.155, 0.2, 0.2, 0.2, clay], [0.2, 0.2, 0.2, PIPE_OUT, clay.lightened(0.08)], [0.2, PIPE_OUT, 0.135, PIPE_OUT, clay.lightened(0.16)],
 		[0.135, PIPE_OUT, 0.135, 0.08, Color("5a3a2a")], [0.135, 0.08, 0.0, 0.08, Color("33241d")]]:
-		for k in range(10):
+		for k in range(8):
 			var points: Array = []
 			for ring: int in [0, 2]:
 				for turn: int in [k, k + 1]:
-					var a := TAU * turn / 10.0
+					var a := TAU * turn / 8.0
 					points.append(_v(at + head * float(part[ring + 1]) + side * cos(a) * float(part[ring]), middle + sin(a) * float(part[ring])))
 			if part[2] == 0.0: _tri(solid, points[0], points[1], points[2], part[4])
 			else: _quad(solid, points[0], points[1], points[2], points[3], part[4])
 
+const TUCKED := 0.09  # the rock starts this far inside the banks' outer faces
 const PIPE_UP := 0.30
 const PIPE_OUT := 0.3
 
@@ -292,13 +299,13 @@ const PIPE_OUT := 0.3
 ## by the lip and in the bend.
 static func _dressing(piece: Node3D, line: Array, run: float, level: float, site: Dictionary) -> void:
 	var grey := {"stone": Color("7d8079"), "stone_light": Color("a3a59c")}
-	var rocks: Array = [[0.965, -1.0, 0.62], [0.55, -1.0, 0.8]] if site.bank == "blocks" else [[0.965, -1.0, 0.62]]
+	var rocks: Array = [[0.93, -1.0, 0.7], [0.36, 1.0, 0.5]] if site.bank == "blocks" else [[0.93, -1.0, 0.7]]
 	for one: Array in rocks:
-		var node := Props._model(_spot(piece, line, run, level + 0.0, one[0], one[1], 0.07), "wild_bits", "rock", grey, Vector3.ONE * float(one[2]))
+		var node := Props._model(_spot(piece, line, run, level - 0.02, one[0], one[1], -0.06), "wild_bits", "rock", grey, Vector3.ONE * float(one[2]))
 		node.rotation.y = float(one[0]) * 9.0
 	if site.bank == "blocks": return
-	for one: Array in [[0.42, -1.0, 0.95], [0.72, -1.0, 0.8]]:
-		Props._fern(_spot(piece, line, run, level + 0.05, one[0], one[1], 0.17), one[2], false)
+	for one: Array in [[0.5, -1.0, 1.0], [0.68, -1.0, 0.85]]:
+		Props._fern(_spot(piece, line, run, level + 0.05, one[0], one[1], 0.22), one[2], false)
 
 static func _spot(piece: Node3D, line: Array, run: float, y: float, share: float, side: float, out: float) -> Node3D:
 	var here := _at(line, share * run)
@@ -354,12 +361,12 @@ static func _falls(piece: Node3D, line: Array, run: float, level: float) -> Shad
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var head: Vector2 = _at(line, 0.0)[1]
 	var pour: Array = []
-	for one: Array in [[0.12, 0.0, 0.2, 0.0], [PIPE_OUT, 0.0, 0.22, 0.0], [PIPE_OUT + 0.05, 0.03, 0.23, 1.0], [PIPE_OUT + 0.1, 0.1, 0.25, 1.0], [PIPE_OUT + 0.14, 0.2, 0.28, 1.0], [PIPE_OUT + 0.16, PIPE_UP - 0.06, 0.32, 1.0]]:
+	for one: Array in [[0.12, 0.0, 0.2, 0.0], [PIPE_OUT, 0.0, 0.22, 0.0], [PIPE_OUT, 0.0, 0.22, 1.0], [PIPE_OUT + 0.05, 0.03, 0.23, 1.0], [PIPE_OUT + 0.1, 0.1, 0.25, 1.0], [PIPE_OUT + 0.14, 0.2, 0.28, 1.0], [PIPE_OUT + 0.16, PIPE_UP - 0.06, 0.32, 1.0]]:
 		pour.append([_v((line[0] as Vector2) + head * float(one[0]), level + PIPE_UP - 0.06 - float(one[1])), head.rotated(PI * 0.5), one[2], one[3], 0.0])
 	_strip(surface, pour, 0.8, 1.6)
 	var splash := _v((line[0] as Vector2) + head * (PIPE_OUT + 0.17), level + 0.014)
-	Props._falls_foam(surface, splash, Vector2(0.3, 0.3))
-	Props._falls_spray(surface, splash, 0.26, 0.0)
+	Props._falls_foam(surface, splash, Vector2(0.26, 0.26))
+	for i in range(6): Props._falls_quad(surface, splash + Vector3(0.04 * (i % 3 - 1), 0.0, 0.05 * (i % 2)), fposmod(i * 0.618, 1.0), 0.6, 0.035, Vector2(0.16, 0.16))
 	# The fall: on the run's last stretch it fades in over the tide water, then
 	# goes over the lip on one curve.
 	var end := _at(line, run)
@@ -369,11 +376,13 @@ static func _falls(piece: Node3D, line: Array, run: float, level: float) -> Shad
 	var main: Array = []
 	for d: float in [run - 0.7, run - 0.35, run]:
 		var here := _at(line, d)
-		main.append([_v(here[0], level + 0.006), (here[1] as Vector2).rotated(PI * 0.5), (_half(d / run)) * 1.96, 0.0, 0.0])
-	for x: float in [0.03, 0.14, 0.27, 0.41, 0.55, 0.69, 0.82]:
-		main.append([_v((end[0] as Vector2) + way * x, level + 0.006 - ARC * x * x), across, half * lerpf(1.96, 1.25, x / 0.82), 1.0, 1.0])
+		main.append([_v(here[0], level + 0.006), (here[1] as Vector2).rotated(PI * 0.5), (_half(d / run)) * 2.06, 0.0, 0.0])
+	# The flat row and the first falling one lie on the same line, so the crest
+	# never draws as a white stripe.
+	for x: float in [0.0, 0.14, 0.27, 0.41, 0.55, 0.69, 0.82]:
+		main.append([_v((end[0] as Vector2) + way * x, level + 0.006 - ARC * x * x), across, half * lerpf(2.06, 1.2, x / 0.82), 1.0, lerpf(0.15, 0.9, x / 0.82)])
 	_strip(surface, main, 0.0, 0.0)
-	for strand: Array in [[-0.2, 0.17, 1.02], [0.03, 0.22, 1.12], [0.23, 0.13, 0.96]]:
+	for strand: Array in [[-0.2, 0.17, 0.95], [0.03, 0.22, 1.04], [0.23, 0.13, 0.9]]:
 		var points: Array = []
 		for k in range(5):
 			var x := lerpf(0.42, float(strand[2]), k / 4.0)
@@ -385,7 +394,7 @@ static func _falls(piece: Node3D, line: Array, run: float, level: float) -> Shad
 	# The Falls' look in the harbour's tint, as the tide water shows it.
 	var look := Props._stream_material().duplicate() as ShaderMaterial
 	var tint: Color = (Tide.DATA.bodies[0].color as Color).lerp(Looks.PASTEL_TINT, Looks.PASTEL)
-	look.set_shader_parameter("water_color", Color(tint.r * 0.72, tint.g * 0.74, tint.b * 0.74, 0.8))
+	look.set_shader_parameter("water_color", Color(tint.r * 0.72, tint.g * 0.74, tint.b * 0.74, 0.94))
 	look.set_shader_parameter("foam_color", Color(0.86, 0.95, 0.94))
 	look.set_shader_parameter("edge_reach", 0.3)
 	look.set_shader_parameter("edge_wave", 0.8)
