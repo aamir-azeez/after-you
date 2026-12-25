@@ -1156,11 +1156,11 @@ const KEEPSAKE_WISHING_WELL_ACTION := "Toss a coin"
 const KEEPSAKE_WISHING_WELL_TOGETHER := "mint bucket"
 const KEEPSAKE_WISHING_WELL_HARD := "coil of rope"
 const KEEPSAKE_WISHING_WELL_TOP := "gold star"
-const KEEPSAKE_TIDE_POOL_NAME := "Tide Pool"
-const KEEPSAKE_TIDE_POOL_ACTION := "Turn the tide"
-const KEEPSAKE_TIDE_POOL_TOGETHER := "rock pool"
-const KEEPSAKE_TIDE_POOL_HARD := "tide post"
-const KEEPSAKE_TIDE_POOL_TOP := "gold lantern"
+const KEEPSAKE_SLIPWAY_NAME := "Slipway"
+const KEEPSAKE_SLIPWAY_ACTION := "Ride the slip"
+const KEEPSAKE_SLIPWAY_TOGETHER := "mint boat"
+const KEEPSAKE_SLIPWAY_HARD := "tall slip"
+const KEEPSAKE_SLIPWAY_TOP := "harbour lamps"
 # What's new: the Home button and Settings row, the card's version line, its link
 # to every release's notes, its close button, and the tip under the Home button
 # after an update. Earlier versions opens the list of every version before this

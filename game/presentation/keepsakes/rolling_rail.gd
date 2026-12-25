@@ -404,7 +404,7 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			# A look the way out, then over the rim onto the grass.
 			anim.turn_to(CUP_OUT - CUP_SEAT, 0.0, 0.2)
 			var out := UPGRADE_TIMES.together - 0.2
-			_sit(anim, 1.0, 0.0, 0.1, 0.12)
+			anim.sit(1.0, 0.0, 0.1, 0.12)
 			anim.rider_call(&"play_hop", [out, Anim.HOP_CONTACT], 0.2)
 			anim.carry(_out_of_cup(_flight(state).to), 0.2, out)
 			anim.halo(anim.fx, CUP + Vector3(0, 0.55, 0), 0.4, P.MINT, 0.2, 0.25, 0.2)
@@ -431,16 +431,9 @@ static func _out_of_cup(from: Vector3) -> Callable:
 	var over := _over(from, CUP_OUT, 1.0)
 	return func(t: float) -> Vector3: return over.call(minf(t / Anim.HOP_CONTACT, 1.0))
 
-## The pip settles into (`to` 1) or gets up out of a seat pose over `time`.
-func _sit(anim: RefCounted, from: float, to: float, at: float, time: float) -> void:
-	var pip: Node3D = anim.rider
-	if anim.reduced or anim.tween == null or pip == null or not pip.has_method(&"set_ride_pose"): return
-	anim.tween.tween_method(func(u: float) -> void:
-		if is_instance_valid(pip): pip.set_ride_pose(u, Vector3.ZERO), from, to, time).set_delay(anim.start + at)
-
 ## The cup takes the pip: it gives, rocks and settles, and puffs.
 func _catch(anim: RefCounted, cup: Node3D, at: float) -> void:
-	_sit(anim, 0.0, 1.0, at, 0.12)
+	anim.sit(0.0, 1.0, at, 0.12)
 	anim.move(cup, "scale", Vector3(1.03, 0.9, 1.03), at, 0.07, Tween.TRANS_SINE, Tween.EASE_OUT)
 	anim.move(cup, "scale", Vector3.ONE, at + 0.07, 0.2, Tween.TRANS_BACK, Tween.EASE_OUT)
 	var swing := [0.06, -0.04, 0.02, 0.0]

@@ -40,7 +40,7 @@ const BELLS_HEARD := {
 ## Every beat earned: each water keepsake's water as [cue, variant], in time order.
 const WATER_HEARD := {
 	"conservatory": [["drip", 0], ["drip", 1], ["drip", 2], ["drip", 3], ["drip", 4], ["drip", 5], ["drip", 6]],
-	"turn-of-the-tide": [["drip", 0], ["drip", 1], ["drip", 2], ["drip", 3], ["slosh", 0], ["slosh", 0]],
+	"turn-of-the-tide": [["slosh", 0]],
 	"the-wishing-well": [["drip", 0], ["drip", 1], ["drip", 2], ["drip", 3], ["drip", 4]],
 	"the-falls": [["slosh", 0]],
 	"fog-marsh": [["drip", 0]],
@@ -1036,7 +1036,7 @@ func _check_lighthouse_walk() -> void:
 const RIDES := {
 	"high-and-low": {"action": PlayerCopy.KEEPSAKE_GIANT_STEPS_ACTION, "high": 1.1, "far": Rect2(-9, -9, 18, 8.5)},
 	"rolling-home": {"action": PlayerCopy.KEEPSAKE_ROLLING_RAIL_ACTION, "high": 1.5, "far": Rect2(-9, -9, 18, 8.7)},
-	"turn-of-the-tide": {"action": PlayerCopy.KEEPSAKE_TIDE_POOL_ACTION, "high": 0.4, "far": Rect2(1.0, -9, 8, 18)},
+	"turn-of-the-tide": {"action": PlayerCopy.KEEPSAKE_SLIPWAY_ACTION, "high": 0.4, "far": Rect2(1.0, -9, 8, 18)},
 	"the-falls": {"action": PlayerCopy.THE_FALLS_KEEPSAKE_ACTION, "high": 1.3, "far": Rect2(-9, 0.7, 7.3, 9)},
 	"fog-marsh": {"action": PlayerCopy.FOG_MARSH_KEEPSAKE_ACTION, "high": 0.2, "far": Rect2(1.2, -9, 8, 18)},
 }

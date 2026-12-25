@@ -48,6 +48,7 @@ var _drops: Array[MeshInstance3D] = []
 var _foam: Array[MeshInstance3D] = []
 var _rings: Array[MeshInstance3D] = []
 var look: StandardMaterial3D
+const CLIP := preload("res://presentation/kit/splash_clip.gdshader")
 
 ## Starts a burst under `parent` at `at` (parent's space, the water's surface),
 ## for a thing `size` m across. Returns it; its advance() says while it lasts.
@@ -55,6 +56,39 @@ static func start(parent: Node3D, at: Vector3, size: float, reduced: bool) -> Re
 	var burst := new()
 	burst._build(parent, at, maxf(size, 0.1), reduced)
 	return burst
+
+## Draws nothing of the burst outside `box` (min x, min z, max x, max z) in
+## `frame`'s own plan: a splash into a walled pool stays in it. Call before the
+## first advance(); returns the looks it draws with (for the GL warm-up).
+func keep_inside(frame: Node3D, box: Vector4) -> Array[Material]:
+	var looks: Array[Material] = []
+	var shared: ShaderMaterial
+	for part: Node in root.get_children():
+		var mesh := part as MeshInstance3D
+		var source := mesh.material_override as StandardMaterial3D
+		var clipped := shared if source == look else null
+		if clipped == null:
+			clipped = ShaderMaterial.new()
+			clipped.shader = CLIP
+			clipped.set_shader_parameter("into_frame", (frame.global_transform if frame.is_inside_tree() else Transform3D.IDENTITY).affine_inverse())
+			clipped.set_shader_parameter("box", box)
+			if source.albedo_texture != null: clipped.set_shader_parameter("shape", source.albedo_texture)
+			clipped.set_shader_parameter("alpha", source.albedo_color.a)
+			if source == look: shared = clipped
+			looks.append(clipped)
+		mesh.material_override = clipped
+	return looks
+
+## The drops, for a caller that throws them its own way: each flies from its
+## "from" meta at its "velocity" meta.
+func drops() -> Array[MeshInstance3D]:
+	return _drops
+
+## Sets how strongly a piece is drawn.
+func _alpha(part: MeshInstance3D, value: float) -> void:
+	var clipped := part.material_override as ShaderMaterial
+	if clipped != null: clipped.set_shader_parameter("alpha", value)
+	else: (part.material_override as StandardMaterial3D).albedo_color.a = value
 
 ## One frame of `delta` seconds. True while any of it is still showing.
 func advance(delta: float) -> bool:
@@ -69,7 +103,7 @@ func advance(delta: float) -> bool:
 		var grown: float = 1.0 if _reduced else Motion.ease("out", life)
 		var width := _size * lerpf(RING_FROM, RING_TO, grown)
 		ring.scale = Vector3(width, width, 1.0)
-		(ring.material_override as StandardMaterial3D).albedo_color.a = RING_ALPHA * (1.0 - life) * (1.0 - life * 0.5)
+		_alpha(ring, RING_ALPHA * (1.0 - life) * (1.0 - life * 0.5))
 	if not _reduced:
 		live = _fly_drops() or live
 		live = _spread_foam() or live
@@ -80,6 +114,7 @@ func _fly_drops() -> bool:
 	var live := false
 	var fade := clampf(1.0 - (_age - DROP_LIFE * 0.55) / (DROP_LIFE * 0.45), 0.0, 1.0)
 	look.albedo_color.a = 0.85 * fade
+	if not _drops.is_empty(): _alpha(_drops[0], look.albedo_color.a)
 	for index in range(_drops.size()):
 		var drop := _drops[index]
 		var velocity: Vector3 = drop.get_meta("velocity")
@@ -103,7 +138,7 @@ func _spread_foam() -> bool:
 		patch.position = (patch.get_meta("from") as Vector3) + Vector3(cos(angle) * out, 0.0, sin(angle) * out)
 		var width := _size * float(patch.get_meta("width")) * lerpf(0.7, 1.3, spread)
 		patch.scale = Vector3(width, width, 1.0)
-		(patch.material_override as StandardMaterial3D).albedo_color.a = FOAM_ALPHA * (1.0 - life) * (1.0 - life)
+		_alpha(patch, FOAM_ALPHA * (1.0 - life) * (1.0 - life))
 	return live
 
 func _build(parent: Node3D, at: Vector3, size: float, reduced: bool) -> void:

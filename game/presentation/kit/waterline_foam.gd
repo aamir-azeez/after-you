@@ -108,6 +108,17 @@ func hull(origin: Vector3, outline: Dictionary, stretch: Vector2, yaw: float, ho
 	var moved := Vector3(cos(yaw) * centre.x + sin(yaw) * centre.y, 0.0, -sin(yaw) * centre.x + cos(yaw) * centre.y)
 	return _add(origin + moved, (outline.size as Vector2) * stretch, how_shown, 0.0, HULL + float(outline.row), yaw)
 
+## Puts cut `index` round a new outline (as hull() takes it) and draws it: a
+## hull that moves through the water is cut afresh.
+func rehull(index: int, origin: Vector3, outline: Dictionary) -> void:
+	var centre: Vector2 = outline.centre
+	at[index] = origin + Vector3(centre.x, 0.0, centre.y)
+	size[index] = outline.size
+	shape[index] = HULL + float(outline.row)
+	shown[index] = 1.0
+	if node != null: node.multimesh.set_instance_color(index, _colour(index))
+	place(index)
+
 func _add(place: Vector3, wide: Vector2, how_shown: float, sway_lag: float, form: float, turned: float) -> int:
 	var index := count
 	if index >= at.size(): _grow(index + 1)

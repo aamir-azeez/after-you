@@ -23,7 +23,6 @@ const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const Isles = preload("res://presentation/keepsakes/home_isles.gd")
 const House = preload("res://presentation/keepsakes/little_house.gd")
-const TidePool = preload("res://presentation/keepsakes/tide_pool.gd")
 const HomeLayout = preload("res://presentation/home_layout.gd")
 const Main = preload("res://main.gd")
 ## Room each side of the pip's middle along every way: two solids stand at
@@ -367,20 +366,6 @@ func _check_slide() -> void:
 		drift = maxf(drift, spirit.position.distance_to(held))
 	stage._stick.value = Vector2.ZERO
 	_check(drift < 0.01, "Pushed straight into the Conservatory, the pip stands still: %.3f" % drift)
-	# Round the Turn of the Tide's round rim.
-	var pool: Transform3D = layer.slot_transform("turn-of-the-tide")
-	var rim := TidePool.RADIUS + 0.08 + Layer.WALK_CLEARANCE + 0.03
-	# From its left, clear of its weight, slanting in and back.
-	start = pool * Vector3(-rim, 0, 0)
-	spirit.position = start
-	stage._explore_last = start
-	stage._stick.value = _push_toward(pool.basis * Vector3(1, 0, -0.6).normalized())
-	never_in = true
-	for frame in range(20):
-		_frames(stage, 1)
-		never_in = never_in and not layer.blocks(spirit.position, Layer.WALK_CLEARANCE - 0.005)
-	stage._stick.value = Vector2.ZERO
-	_check(never_in and spirit.position.distance_to(start) > 0.3, "Pushed at a slant into the round tide pool, the pip runs round it: %.2f" % spirit.position.distance_to(start))
 	stage._explore_back.pressed.emit()
 	await _close(home)
 

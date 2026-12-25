@@ -170,6 +170,11 @@ func follow(_visit: Node3D, _parts: Dictionary, _state: Dictionary, _at: Vector2
 func depart(_parts: Dictionary, _state: Dictionary) -> void:
 	pass
 
+## A tap is over, however it ended, and every part is back at rest (or kept):
+## put back what the layer cannot (a shader's or a multimesh's own values).
+func rest(_parts: Dictionary) -> void:
+	pass
+
 ## The height the pip stands at, at `at` inside the stay.
 func floor(_state: Dictionary, _at: Vector2) -> float:
 	return 0.0

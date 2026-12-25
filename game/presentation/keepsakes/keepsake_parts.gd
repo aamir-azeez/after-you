@@ -48,6 +48,8 @@ const STEP := Color("efe6c9")
 const PLANK := Color("c4b090")
 const POST := Color("8b7964")
 ## A Hard plinth's height: a keepsake on one stands this much higher.
+## The Slipway's splash drops, once thrown (slipway.gd): a subclass script keeps no static var.
+static var drop_throws := {}
 const PLINTH_TOP := 0.24
 
 static var _tori: Dictionary = {}
@@ -270,3 +272,20 @@ static func outline(root: Node3D, builder: RefCounted, key: String, stages: Arra
 		var x := (index - (stages.size() - 1) * 0.5) * 0.17
 		cyl(root, 0.055, 0.02, color, Vector3(x, 0.012, 0.6)).name = "StageDot"
 	return veil
+
+## A sagging string of little lamps between two points, on a dark cord: the
+## lamps, each to be lit (they keep out of Home's batches).
+static func lamp_string(parent: Node3D, from: Vector3, to: Vector3, count: int, cord: Color) -> Array[MeshInstance3D]:
+	var lamps: Array[MeshInstance3D] = []
+	var last := from
+	for index in range(1, count + 2):
+		var share := float(index) / (count + 1)
+		var at := from.lerp(to, share) + Vector3(0, -0.16 * sin(share * PI), 0)
+		bar(parent, last, at, 0.012, cord).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		last = at
+		if index > count: break
+		var lamp := sph(parent, 0.055, SNOW, at + Vector3(0, -0.055, 0))
+		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lamp.set_meta("lamp", index - 1)
+		lamps.append(lamp)
+	return lamps

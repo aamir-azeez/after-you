@@ -380,20 +380,26 @@ func _make_bell(radius_m: float) -> void:
 	bell = chime.body
 	_light(BELL_LIGHT, 4.0, Vector3(0, 1.6, 0))
 
+## The harbour lantern on its post, standing at `base`: returns its lamp.
+static func harbour_post(parent: Node3D, base: Vector3) -> MeshInstance3D:
+	# The plinth, pole, frame and roof (assets/models/harbour_more.glb); the panes
+	# and the lit lantern stay kit parts.
+	Models.still(HARBOUR, "harbour_lantern", {"stone": Parts.STONE, "pole": Parts.TIMBER.darkened(0.2), "frame": Parts.TIMBER.darkened(0.25), "brass": Parts.BRASS}, parent).position = base
+	var head := base + Vector3(0, 1.78, 0)
+	for side: Vector3 in [Vector3(0, 0, 0.16), Vector3(0, 0, -0.16), Vector3(0.16, 0, 0), Vector3(-0.16, 0, 0)]:
+		var pane := Parts.box(Vector3(0.012 if side.x != 0.0 else 0.30, 0.40, 0.012 if side.z != 0.0 else 0.30), Color(1.0, 0.92, 0.72, 0.42), head + side, parent)
+		pane.name = "LanternPane"
+		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lamp := Parts.sphere(0.10, Color("e6c98a"), head, parent)
+	lamp.name = "HarbourLantern"
+	return lamp
+
 func _make_lantern(radius_m: float) -> void:
 	_base(radius_m, 0.05, SLATE)
 	ring = _ring(radius_m, Parts.CREAM, 0.06)
 	var base := Vector3(0, 0, -0.85)
-	# The plinth, pole, frame and roof (assets/models/harbour_more.glb); the panes
-	# and the lit lantern stay kit parts.
-	Models.still(HARBOUR, "harbour_lantern", {"stone": Parts.STONE, "pole": Parts.TIMBER.darkened(0.2), "frame": Parts.TIMBER.darkened(0.25), "brass": Parts.BRASS}, root).position = base
-	var head := base + Vector3(0, 1.78, 0)
-	for side: Vector3 in [Vector3(0, 0, 0.16), Vector3(0, 0, -0.16), Vector3(0.16, 0, 0), Vector3(-0.16, 0, 0)]:
-		var pane := Parts.box(Vector3(0.012 if side.x != 0.0 else 0.30, 0.40, 0.012 if side.z != 0.0 else 0.30), Color(1.0, 0.92, 0.72, 0.42), head + side, root)
-		pane.name = "LanternPane"
-		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bell = Parts.sphere(0.10, Color("e6c98a"), head, root)
-	bell.name = "HarbourLantern"
+	bell = harbour_post(root, base)
+	var head := bell.position
 	_light(Parts.LIGHT, 4.5, head + Vector3(0, 0, 0.2))
 
 ## Low enough to stay clear of the completion bed's discs around it; a round

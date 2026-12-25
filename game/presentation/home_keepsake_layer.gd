@@ -491,6 +491,7 @@ func _end_play(finished: bool = false) -> void:
 		else: _free_part(part)
 	if not keeping.is_empty(): _kept[str(_play.id)] = {"rest": held_rest, "spawned": held_parts, "fx": anim.fx, "made": anim.made, "spins": anim.spins}
 	else: _free_part(anim.fx)
+	if _set.get("props", {}).has(_play.id): _builders[_play.id].rest(_set.props[_play.id].parts)
 	_play = {}
 	_sync_spins()
 

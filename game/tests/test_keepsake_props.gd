@@ -44,13 +44,16 @@ const TOTAL_MAX := 5.65
 ## a bigger loop that really loops, and has not confirmed the longer tap yet);
 ## every other keepsake keeps the first limits: a base beat of at most
 ## USUAL_BASE, a tap of USUAL_TOTAL.
-const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory", "rolling-home"]
+const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory", "rolling-home", "turn-of-the-tide"]
 ## The Rolling Rail's ride may run longer still: the pip turns at the stair, the
 ## car keeps the speed its track gives it, the pip drops into the cup and hops
 ## out, and the chain pulls the car home at an easy pace.
 const RAIL_BASE := 5.3
 const RAIL_TOTAL := 6.6
 const Rail = preload("res://presentation/keepsakes/rolling_rail.gd")
+## The Slipway's haul, splash and the boat's drift home run as long as the rail
+## (the owner picked it from its video).
+const LONG_RIDES := ["rolling-home", "turn-of-the-tide"]
 const USUAL_BASE := 2.5
 const USUAL_TOTAL := 4.5
 var checks := 0
@@ -90,8 +93,8 @@ func _run() -> void:
 		var total := 0.0
 		for beat: Dictionary in beats:
 			total += float(beat.time)
-			_check(float(beat.time) <= ((RAIL_BASE if entry.id == "rolling-home" else Builder.BASE_MAX) if beat.beat == "base" else Builder.UPGRADE_MAX), "%s's %s beat is short enough: %.2f" % [entry.id, beat.beat, beat.time])
-		_check(beats[0].beat == "base" and total + Builder.SETTLE <= (RAIL_TOTAL if entry.id == "rolling-home" else TOTAL_MAX), "%s plays every upgrade and settles within %.1f s: %.2f" % [entry.id, TOTAL_MAX, total + Builder.SETTLE])
+			_check(float(beat.time) <= ((RAIL_BASE if entry.id in LONG_RIDES else Builder.BASE_MAX) if beat.beat == "base" else Builder.UPGRADE_MAX), "%s's %s beat is short enough: %.2f" % [entry.id, beat.beat, beat.time])
+		_check(beats[0].beat == "base" and total + Builder.SETTLE <= (RAIL_TOTAL if entry.id in LONG_RIDES else TOTAL_MAX), "%s plays every upgrade and settles within %.1f s: %.2f" % [entry.id, TOTAL_MAX, total + Builder.SETTLE])
 		if not entry.id in LONG_TAPS:
 			var bases: Array = [{}, full].map(func(state: Dictionary) -> float: return float(builder.beats(state)[0].time))
 			_check(bases.max() <= USUAL_BASE and total + Builder.SETTLE <= USUAL_TOTAL, "%s keeps the usual limits, a %.1f s base and a %.1f s tap: %s, %.2f" % [entry.id, USUAL_BASE, USUAL_TOTAL, bases, total + Builder.SETTLE])

@@ -56,17 +56,17 @@ const DATA := {
 	],
 	# The chapter's keepsake on Home (presentation/keepsakes/).
 	"home_keepsake": {
-		"builder": "res://presentation/keepsakes/tide_pool.gd",
+		"builder": "res://presentation/keepsakes/slipway.gd",
 		"island": "tide",
 		"slot": [-0.4, -2.4],
 		"copy": {
-			"name": PlayerCopy.KEEPSAKE_TIDE_POOL_NAME,
-			"action": PlayerCopy.KEEPSAKE_TIDE_POOL_ACTION,
-			"together": PlayerCopy.KEEPSAKE_TIDE_POOL_TOGETHER,
-			"hard": PlayerCopy.KEEPSAKE_TIDE_POOL_HARD,
-			"top": PlayerCopy.KEEPSAKE_TIDE_POOL_TOP,
+			"name": PlayerCopy.KEEPSAKE_SLIPWAY_NAME,
+			"action": PlayerCopy.KEEPSAKE_SLIPWAY_ACTION,
+			"together": PlayerCopy.KEEPSAKE_SLIPWAY_TOGETHER,
+			"hard": PlayerCopy.KEEPSAKE_SLIPWAY_HARD,
+			"top": PlayerCopy.KEEPSAKE_SLIPWAY_TOP,
 		},
-		"sounds": {"base": "water_rise", "together": "water_fall", "hard": "bridge_closed_water", "top": "bell_rung"},
+		"sounds": {"base": "winch_wound", "together": "water_fall", "hard": "rope_creak", "top": "receivers_joined"},
 	},
 	"server": {"flag": "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED", "max_branches": 7},
 }

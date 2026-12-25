@@ -686,7 +686,7 @@ func _dressing(level: Dictionary) -> void:
 func _keepsakes() -> void:
 	# The corner keepsake of both Tide stages is the chapter's Tide Pool.
 	var home: Dictionary = ChapterIndex.home_keepsake("turn-of-the-tide")
-	_check(str(home.get("keepsake", {}).get("builder", "")).ends_with("tide_pool.gd"), "The Tide's keepsake is the Tide Pool")
+	_check(str(home.get("keepsake", {}).get("builder", "")).ends_with("slipway.gd"), "The Tide's keepsake is the Slipway")
 	var keepsake := Node3D.new()
 	load(str(home.keepsake.builder)).new().build(keepsake, {})
 	_check(keepsake.find_children("*", "MeshInstance3D", true, false).size() > 4, "The Tide Pool has its own shape, not the fallback ball")
