@@ -112,6 +112,13 @@ const RAISED_PIECE := 0.35
 ## A part thinner than this both ways (a rope) casts this dark.
 const THIN := 0.08
 const THIN_STRENGTH := 0.65
+## An open upright wheel or ring (open_ring()) casts a soft band round its
+## rim, never the disc its box would: its rim's middle is at HOOP_RIM of its
+## half width (paddles stand out past it), the band HOOP_HALF either side.
+const HOOP_RIM := 0.9
+const HOOP_HALF := 0.07
+## A round mesh: no vertex further from its middle than this share of its half width.
+const HOOP_ROUND := 1.15
 ## Eight points round a circle (no trigonometry in a bake's inputs).
 const RING: Array[Vector2] = [Vector2(1, 0), Vector2(0.7071, 0.7071), Vector2(0, 1), Vector2(-0.7071, 0.7071), Vector2(-1, 0), Vector2(-0.7071, -0.7071), Vector2(0, -1), Vector2(0.7071, -0.7071)]
 ## A pip's own sun shadow: it falls as if from this high on it (m), this round
@@ -299,6 +306,8 @@ static var _singles: Dictionary = {}
 static var _quads: Dictionary = {}
 ## A model mesh's bottom outline, by instance id: [Rect2 (x, z), round].
 static var _bottoms: Dictionary = {}
+## Whether a mesh is an open ring (open_ring()), by instance id.
+static var _open_rings: Dictionary = {}
 
 ## Marks root for a contact shadow (its world's layer measures it). A `live`
 ## root moves (a carried item): it gets a quad, never a bake.
@@ -336,7 +345,8 @@ static func unpost(parent: Node3D, at: Vector3) -> void:
 ## Casts the sun's shadow of `node`'s solid meshes, however high they are
 ## (RAISED_GROUP); they are read now, so a fold may take them after. A node
 ## that moves takes its shadow with it. `spins`: each is a wheel turning on
-## its own z, so its shadow is its disc's and never changes as it turns.
+## its own z, so its shadow never changes as it turns: a solid one's is its
+## disc's, an open one's (open_ring()) the band round its rim.
 static func raised(node: Node3D, spins: bool = false) -> void:
 	var parts: Array = []
 	if node is MeshInstance3D: _raise(node as MeshInstance3D, Transform3D.IDENTITY, spins, parts)
@@ -366,12 +376,17 @@ static func _raise(mesh: MeshInstance3D, xform: Transform3D, spins: bool, parts:
 	var ring := 2 if spins else (1 if mesh.mesh is CylinderMesh or mesh.mesh is SphereMesh else -1)
 	var size := Vector3(box.size.x * xform.basis.x.length(), box.size.y * xform.basis.y.length(), box.size.z * xform.basis.z.length())
 	var thin := size[size.min_axis_index()] < THIN and size.x + size.y + size.z - size[size.max_axis_index()] < THIN * 2.0
-	parts.append({"box": box, "xform": xform, "ring": ring, "strength": THIN_STRENGTH if thin else 1.0})
+	var part := {"box": box, "xform": xform, "ring": ring, "strength": THIN_STRENGTH if thin else 1.0}
+	if open_ring(mesh.mesh): part.hoop = _hoop_of(box, xform)
+	parts.append(part)
 
 ## The sun's shadows of one raised part (RAISED_META, at `at` in the world) on
 ## the floors, added to `casts` (ground: [cast]); `sun` the floor offset per
 ## metre of height.
 static func _raised_casts(part: Dictionary, at: Transform3D, grounds: Array[Node3D], sun: Vector3, casts: Dictionary) -> void:
+	if part.has("hoop"):
+		_hoop_on_floors(part.hoop, at, grounds, sun, float(part.strength), casts)
+		return
 	var box: AABB = part.box
 	var xform: Transform3D = at * (part.xform as Transform3D)
 	var ring: int = part.ring
@@ -435,6 +450,78 @@ static func _raised_casts(part: Dictionary, at: Transform3D, grounds: Array[Node
 			var soft := lerpf(CAST_SOFT.x, CAST_SOFT.y, clampf(middle.y - height, 0.0, 2.0) * 0.5)
 			if not casts.has(ground): casts[ground] = []
 			(casts[ground] as Array).append([along * mid.x + across * mid.y, along, half.max(Vector2.ONE * 0.02), soft, part.strength])
+
+## Whether a mesh is a wheel or ring you can see through, flat along its own z:
+## round (a square frame is not) and open seen face on (fill()).
+static func open_ring(mesh: Mesh) -> bool:
+	var id := mesh.get_instance_id()
+	if _open_rings.has(id): return _open_rings[id]
+	var box := mesh.get_aabb()
+	var half := box.size.x * 0.5
+	var found := box.size.z <= box.size.x * FILL_FLAT and absf(box.size.y - box.size.x) <= box.size.x * 0.1 and fill(mesh, Transform3D.IDENTITY, box) < 1.0
+	if found:
+		var middle := Vector2(box.get_center().x, box.get_center().y)
+		for point: Vector3 in mesh.get_faces():
+			if Vector2(point.x, point.y).distance_to(middle) > half * HOOP_ROUND:
+				found = false
+				break
+	_open_rings[id] = found
+	return found
+
+## An open ring's rim circle, [centre, axle (unit), radius], in `xform`'s outer space.
+static func _hoop_of(box: AABB, xform: Transform3D) -> Array:
+	return [xform * box.get_center(), xform.basis.z.normalized(), box.size.x * 0.5 * xform.basis.x.length() * HOOP_RIM]
+
+## Sixteen points round a rim's circle. They start from the level, not from the
+## wheel's own turn, so a turning wheel's shadow holds still.
+static func _hoop_points(centre: Vector3, axle: Vector3, radius: float) -> PackedVector3Array:
+	var side := axle.cross(Vector3.UP)
+	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+	var other := axle.cross(side).normalized()
+	var points := PackedVector3Array()
+	for index in range(RING.size()):
+		for spot: Vector2 in [RING[index], (RING[index] + RING[(index + 1) % RING.size()]).normalized()]:
+			points.append(centre + (side * spot.x + other * spot.y) * radius)
+	return points
+
+## The piece of a rim from `a` to `b` that stands over the floor at `floor_y`,
+## slid down the sun onto it: [from, to, its height over the floor], or [] when
+## it is all below (what is under a floor's top shades nothing on it).
+static func _over_floor(a: Vector3, b: Vector3, floor_y: float, sun: Vector3) -> Array:
+	if maxf(a.y, b.y) <= floor_y + 0.03: return []
+	if a.y < floor_y: a = a.lerp(b, (floor_y - a.y) / (b.y - a.y))
+	if b.y < floor_y: b = b.lerp(a, (floor_y - b.y) / (a.y - b.y))
+	return [a + sun * (a.y - floor_y), b + sun * (b.y - floor_y), (a.y + b.y) * 0.5 - floor_y]
+
+## One soft piece of a rim's band between two spots on a floor.
+static func _band(from: Vector2, to: Vector2, height: float, strength: float) -> Array:
+	var along := (to - from).normalized() if to.distance_to(from) > 0.001 else Vector2.RIGHT
+	var soft := lerpf(CAST_SOFT.x, CAST_SOFT.y, clampf(height, 0.0, 2.0) * 0.5)
+	return [(from + to) * 0.5, along, Vector2(from.distance_to(to) * 0.5 + HOOP_HALF, HOOP_HALF), soft, strength]
+
+## A raised rim's band: each piece on the highest floor its shadow reaches,
+## none where it falls past every floor (the water, a gap).
+static func _hoop_on_floors(hoop: Array, at: Transform3D, grounds: Array[Node3D], sun: Vector3, strength: float, casts: Dictionary) -> void:
+	var points := _hoop_points(at * (hoop[0] as Vector3), (at.basis * (hoop[1] as Vector3)).normalized(), float(hoop[2]) * at.basis.x.length())
+	for index in range(points.size()):
+		var best: Node3D = null
+		var span: Array = []
+		for ground: Node3D in grounds:
+			var height := ground.global_position.y
+			if best != null and height <= best.global_position.y: continue
+			var over := _over_floor(points[index], points[(index + 1) % points.size()], height, sun)
+			if over.is_empty(): continue
+			var middle: Vector3 = ((over[0] as Vector3) + (over[1] as Vector3)) * 0.5
+			var local := ground.global_transform.affine_inverse() * Vector3(middle.x, height, middle.z)
+			if not holds(ground, Vector2(local.x, local.z)): continue
+			best = ground
+			span = over
+		if best == null: continue
+		var to_ground := best.global_transform.affine_inverse()
+		var from: Vector3 = to_ground * (span[0] as Vector3)
+		var to: Vector3 = to_ground * (span[1] as Vector3)
+		if not casts.has(best): casts[best] = []
+		(casts[best] as Array).append(_band(Vector2(from.x, from.z), Vector2(to.x, to.z), span[2], strength))
 
 ## Gives a rope (a long thin link that casts nothing) its soft shadow on the
 ## floor below, along `points` (`node`'s space); it follows the node as it
@@ -604,7 +691,10 @@ static func _measure(parts: Array, ground_y: float, look: String) -> Array:
 	var soft := look == "soft"
 	for part: Array in parts:
 		var box: AABB = part[0]
-		if box.end.y - ground_y >= CAST_HEIGHT and not tiny: casters.append([Vector2(box.get_center().x, box.get_center().z), Vector2(box.size.x, box.size.z) * 0.5, maxf(box.position.y, ground_y), box.end.y, fill(part[1], part[2], box)])
+		if box.end.y - ground_y >= CAST_HEIGHT and not tiny:
+			var caster := [Vector2(box.get_center().x, box.get_center().z), Vector2(box.size.x, box.size.z) * 0.5, maxf(box.position.y, ground_y), box.end.y, fill(part[1], part[2], box)]
+			if open_ring(part[1]): caster.append(_hoop_of((part[1] as Mesh).get_aabb(), part[2]))
+			casters.append(caster)
 		if box.position.y > ground_y + BAND or box.end.y < ground_y: continue
 		var foot := _foot(part[1], part[2])
 		if (foot[1] as Vector2).x < 0.0025 or (foot[1] as Vector2).y < 0.0025: continue
@@ -1315,8 +1405,7 @@ func _gather(members: int, grounds_count: int) -> void:
 		var to_stood := stood.global_transform.affine_inverse() * root.global_transform
 		if not (root.get_meta(MOVERS_META, {}).get("movers", []) as Array).is_empty(): _mover_roots.append(_mover_entry(root, stood))
 		for caster: Array in root.get_meta(CASTERS_META, []):
-			var cast := _cast(caster, to_stood, (stood.global_transform.basis.inverse() * sun))
-			if not cast.is_empty(): (on_ground[stood][1] as Array).append(cast)
+			(on_ground[stood][1] as Array).append_array(_casts(caster, to_stood, (stood.global_transform.basis.inverse() * sun)))
 		still.append([root, stood, to_stood])
 	_still = still
 	_gather_posts(world, grounds, on_ground, sun)
@@ -1529,8 +1618,7 @@ func _mover_entry(root: Node3D, stood: Node3D) -> Dictionary:
 		(entry.feet as Array).append([ground, _ground_foot(foot, to_ground), [root.get_instance_id(), to_ground, foot]])
 	var to_stood := stood.global_transform.affine_inverse() * root.global_transform
 	for caster: Array in settled[1]:
-		var cast := _cast(caster, to_stood, (stood.global_transform.basis.inverse() * _sun))
-		if not cast.is_empty(): (entry.casts as Array).append(cast)
+		(entry.casts as Array).append_array(_casts(caster, to_stood, (stood.global_transform.basis.inverse() * _sun)))
 	return entry
 
 ## A thing started or stopped playing (set_playing()): only the changing
@@ -1589,6 +1677,21 @@ static func _ground_foot(foot: Array, to_ground: Transform3D) -> Array:
 ## A foot's strength (0..1) at `index` of its array, 1 when it gives none.
 static func _strength(foot: Array, index: int) -> float:
 	return clampf(float(foot[index]), 0.0, 1.0) if foot.size() > index else 1.0
+
+## A caster's casts on its ground: one soft shape (_cast()), or for an open
+## ring the band round its rim.
+static func _casts(caster: Array, to_ground: Transform3D, sun: Vector3) -> Array:
+	var one := _cast(caster, to_ground, sun)
+	if one.is_empty(): return []
+	if caster.size() <= 5: return [one]
+	var hoop: Array = caster[5]
+	var points := _hoop_points(to_ground * (hoop[0] as Vector3), (to_ground.basis * (hoop[1] as Vector3)).normalized(), float(hoop[2]) * to_ground.basis.x.length())
+	var floor_y := (to_ground * Vector3((caster[0] as Vector2).x, 0, (caster[0] as Vector2).y)).y
+	var found: Array = []
+	for index in range(points.size()):
+		var over := _over_floor(points[index], points[(index + 1) % points.size()], floor_y, sun)
+		if not over.is_empty(): found.append(_band(Vector2(over[0].x, over[0].z), Vector2(over[1].x, over[1].z), over[2], _strength(caster, 4)))
+	return found
 
 ## A caster's soft shadow on its ground, cast along `sun` (the floor offset
 ## per metre of height, in the ground's space): [centre, along, half, soft].

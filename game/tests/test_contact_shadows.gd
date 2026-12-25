@@ -552,7 +552,49 @@ func _check_raised() -> void:
 	beam.position.x = 8.0
 	await _settle(layer)
 	_check(cast.call(0.5) == 0.0, "Over no floor it casts none")
+	beam.free()
+	await _check_open_wheel(world, layer)
 	world.free()
+
+## An open upright wheel casts its rim, never a disc: nothing in the middle of
+## its shadow or on the sunny side, and the same whichever way it has turned.
+func _check_open_wheel(world: Node3D, layer: Node3D) -> void:
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.9
+	rim.outer_radius = 1.1
+	rim.rings = 24
+	rim.ring_segments = 8
+	var flat := SurfaceTool.new()
+	flat.append_from(rim, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO))
+	var mesh := flat.commit()
+	_check(ContactShadows.open_ring(mesh), "An upright ring is an open one")
+	var disc := CylinderMesh.new()
+	disc.height = 0.1
+	disc.top_radius = 1.0
+	disc.bottom_radius = 1.0
+	var solid := SurfaceTool.new()
+	solid.append_from(disc, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO))
+	_check(not ContactShadows.open_ring(solid.commit()), "A solid disc is not")
+	var wheel := MeshInstance3D.new()
+	wheel.mesh = mesh
+	wheel.position = Vector3(-1.0, 1.0, 0)
+	# Its axle along the sun, so its whole circle shows on the floor.
+	wheel.basis = Basis(Vector3.UP, PI / 2.0)
+	world.add_child(wheel)
+	ContactShadows.raised(wheel, true)
+	await _settle(layer)
+	var found: Array = layer.overlays()
+	var image := found[0].moving as Image
+	var at := func(x: float, z: float) -> float: return image.get_pixel(int((x + 3.0) / ContactShadows.TEXEL), int((z + 3.0) / ContactShadows.TEXEL)).b
+	# The hub falls at x -0.5, the rim half a metre either side along the sun
+	# and a metre either side across it.
+	_check(at.call(0.0, 0.0) > 0.5 and at.call(-1.0, 0.0) > 0.5 and at.call(-0.5, 0.97) > 0.5, "Its shadow is the rim's band: %.2f %.2f %.2f" % [at.call(0.0, 0.0), at.call(-1.0, 0.0), at.call(-0.5, 0.97)])
+	_check(at.call(-0.5, 0.0) == 0.0 and at.call(-1.5, 0.0) == 0.0 and at.call(0.5, 0.0) == 0.0, "Open inside, nothing past it")
+	var before := image.get_data()
+	wheel.basis = Basis(Vector3.UP, PI / 2.0) * Basis(Vector3.BACK, 0.7)
+	await _settle(layer)
+	_check((found[0].moving as Image).get_data() == before, "Turning, its shadow holds still")
+	wheel.free()
 
 ## Frames until the layer has baked everything waiting.
 func _settle(layer: Node3D) -> void:
