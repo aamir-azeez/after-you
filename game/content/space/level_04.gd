@@ -27,6 +27,10 @@ const PIECES := {"flat": "04_cart_flat", "van": "04_cart_cage", "coach": "04_car
 const ENDING := "lost_luggage"
 const BOOSTS := {
 	"quay-one": "Off the tug's bonnet. The friend left behind still needs the train sent back.",
+	"signal-box": "Skill: Over the shut barrier. The friend left behind still needs the train and the signal.",
+	"quay-two": "Skill: On from the signal box. The friend left behind still needs the train and the signal.",
+	"low-quay": "Skill: Over the water with no train. The sack still has to ride it.",
+	"ring-post": "Skill: Up from the low quay. The sack still has to ride the train.",
 }
 const CLIMBS := {
 	"signal-box": "Step off the board and hop on as the train comes back past. The striped arm still stops it there.",

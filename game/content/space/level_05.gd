@@ -36,6 +36,8 @@ const BOOSTS := {
 	"shoulder": "From a bay that hangs low. The friend still has to be lifted from up there.",
 	"neck": "From a bay that hangs low. The friend still has to be lifted from up there.",
 	"head": "Empty hands only: the pole cap still has to be walked over level canvas.",
+	"far-side": "Skill: From the shoulder with no pole up. The friend still has to be lifted over.",
+	"far-low": "Skill: From the shoulder with no pole up. The friend still has to be lifted over.",
 }
 const BACK := 264
 const SHOULDER := 896

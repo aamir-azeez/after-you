@@ -29,6 +29,7 @@ const BOOSTS := {
 	"stool": "Off the treat box. The friend still needs the water, and the chain that keeps it up.",
 	"towels": "Off the crate, with empty hands. The bone still has to float up while a friend pours.",
 	"tall-soap": "Off the crate while it floats high, with empty hands. The bone still has to float up while a friend pours.",
+	"shelf": "Skill: Up past the soap. The bone still has to float up while a friend pours.",
 }
 const CLIMBS := {
 	"towels": "Throw the bone on the brush and float up: the idea of the stage. The bone still has to come up after you.",

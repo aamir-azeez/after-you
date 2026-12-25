@@ -25,6 +25,8 @@ const PIECES := {"egg": "08_pancake", "found": "08_griddle", "wing-goal-pedestal
 	"bank-ring": "08_pan", "shoulder-ring": "08_pan", "step": "08_table"}
 const BOOSTS := {
 	"shoulder": "The way up there. The friend comes after by the table.",
+	"back": "Skill: Off the flag on her wing, past her shoulder. The pancake still has to be thrown over.",
+	"tail": "Skill: Off the flag on her wing, past her shoulder. The pancake still has to be thrown over.",
 }
 const FRIEND := ["far-throw", "over-throw"]
 const BANK := 50

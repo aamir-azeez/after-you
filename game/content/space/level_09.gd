@@ -31,6 +31,9 @@ const BOOSTS := {
 	"blue": "Off a friend in another cabin of the same wheel, so somebody has wound it already.",
 	"big": "Off a friend in another cabin of the same wheel, so somebody has wound it already.",
 	"red": "From the crank's roof into a cabin half way up. It goes nowhere until the friend winds it.",
+	"plaza": "Skill: Out of a low cabin. The friend still has to be wound up from there.",
+	"shed": "Skill: Off the crate. The roller still has to ride up.",
+	"top": "Skill: From the shed. The roller still has to ride up.",
 }
 const TERRACE := 260
 const PLAZA := 520

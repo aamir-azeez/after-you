@@ -35,6 +35,8 @@ const BOOSTS := {
 	"left": "Empty hands only: the tooth still has to be walked over level paper.",
 	"right-hand": "Empty hands only: the tooth still has to be walked over level paper.",
 	"last": "Empty hands only: the tooth still has to be walked over level paper.",
+	"books": "Skill: Past the page before it is turned. The friend left below still needs the paper lifted.",
+	"cloud": "Skill: From the shelf onto the cloud as it goes by. The tooth still has to be walked over level paper.",
 }
 ## The heights of the pages (cm).
 const TWO := 262

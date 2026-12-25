@@ -11,6 +11,8 @@ extends RefCounted
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
 ##   const ALSO := {stage id: [{"name", "turns"}]}  (optional) other ways through, checked like ROUTE
 ##   const BOOSTS := {floor id: why}    (optional) floors a pip is meant to reach off its friend's head
+##                                      (184 cm up); a reason that starts "Skill: " is only for off a friend in the air (284 cm), a short
+##                                      cut for good timing (core/physical/low_gravity.gd), never the only way
 ##   const CLIMBS := {floor id: why}    (optional) floors one pip is meant to get up to with no help
 ##   const STUCK := {stage id: {"out", "turns"} and "from" or "at", "on"}  (optional) a corner two pips can get into, and the way out,
 ##                                      played: "from" {"players", "items": {id: [x, z, floor]}} puts them in it, else they play into it by turn "at"
