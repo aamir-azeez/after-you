@@ -537,7 +537,13 @@ func _chips(active: String) -> void:
 	space.name = "ChipSpace"
 	space.custom_minimum_size.y = 42
 	space.icon = LOCK_ICON
-	space.add_theme_stylebox_override("normal", _flat(space.get_theme_stylebox("normal").bg_color, NIGHT_EDGE, 16, 2))
+	# Its lock takes room from the word, so it keeps the same padding on both sides.
+	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		var tab := space.get_theme_stylebox(state_name) as StyleBoxFlat
+		tab.content_margin_right = tab.content_margin_left
+	var rim := space.get_theme_stylebox("normal") as StyleBoxFlat
+	rim.border_color = NIGHT_EDGE
+	rim.set_border_width_all(2)
 	space.button_down.connect(open_world.bind(SPACE))
 	chips.add_child(space)
 	if config.hard_chip and config.has_hard() and active == FLORA:
