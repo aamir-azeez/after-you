@@ -5,6 +5,10 @@ extends SceneTree
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
 const TalkRun = preload("res://services/talk_run.gd")
+const Room = preload("res://presentation/talk/talk_room.gd")
+const TalkShot = preload("res://presentation/talk/talk_shot.gd")
+const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
+const GoOn = preload("res://presentation/talk/talk_go_on.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const TalkNotes = preload("res://services/talk_notes.gd")
 const Personality = preload("res://services/personality.gd")
@@ -30,6 +34,8 @@ func _initialize() -> void:
 	_taps()
 	_holder()
 	_looks()
+	_room()
+	_framing()
 	_shipped()
 	for end: String in ["-seen.json", "-notes.json"]:
 		if FileAccess.file_exists(file + end): DirAccess.remove_absolute(file + end)
@@ -240,6 +246,41 @@ func _looks() -> void:
 	var moved: Rect2 = Bubble._clear(spot, taken, inside)
 	_check(inside.encloses(moved) and not taken.any(func(each: Rect2) -> bool: return each.intersects(moved)), "It steps off the clock and a friend's chat (%s)" % moved)
 	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside), spot, "With no room anywhere it stays on its speaker")
+
+## Nobody hides anybody as a talk starts: who steps aside and where, or how far round the camera goes.
+func _room() -> void:
+	var yaw := 0.0
+	var pitch := deg_to_rad(14.0)
+	var floored := func(_id: String, _spot: Vector3) -> bool: return true
+	var apart := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(1.0, 0, 0), 1.0]}
+	_same([Room.hidden(apart, yaw, pitch), Room.steps(apart, ["p0", "p1"], yaw, pitch, floored)], [[], {}], "Two side by side stay put")
+	for behind: Array in [["p1", Vector3.ZERO, 1.0], ["p1", Vector3(0.1, 0, -1.2), 1.0], ["elder", Vector3(0.1, 0, -0.8), 1.8]]:
+		var stands := {"p0": [Vector3.ZERO, 1.0], str(behind[0]): [behind[1], behind[2]]}
+		_same(Room.hidden(stands, yaw, pitch).size(), 1, "%s at %s hides or is hidden" % [behind[0], behind[1]])
+		var moved := Room.steps(stands, ["p0", "p1"], yaw, pitch, floored)
+		_same(moved.keys(), ["p0"], "The live pip steps, and only it")
+		stands.p0 = [moved.get("p0", Vector3.ZERO), 1.0]
+		_same(Room.hidden(stands, yaw, pitch), [], "and nobody is hidden then")
+	var pair := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3.ZERO, 1.0]}
+	var left := Room.steps(pair, ["p0", "p1"], yaw, pitch, func(_id: String, spot: Vector3) -> bool: return spot.x <= 0.0 and absf(spot.z) < 0.01)
+	_check(left.has("p0") and left.p0.x < 0.0 and is_zero_approx(left.p0.z), "It steps only where there is floor (%s)" % [left])
+	_same(Room.steps(pair, ["p0", "p1"], yaw, pitch, func(_id: String, spot: Vector3) -> bool: return absf(spot.x) > 0.3), {}, "and never across a gap")
+	var line := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(0, 0, -1.0), 1.0]}
+	var round_ := Room.turned(line, yaw, pitch)
+	_check(not is_equal_approx(round_, yaw) and Room.hidden(line, round_, pitch).is_empty(), "With nowhere to step the camera goes round (%.0f)" % rad_to_deg(round_))
+	_same(Room.turned(apart, yaw, pitch), yaw, "and stays where nobody is hidden")
+
+## A big moment keeps its speaker's head under Skip and Pause and counts what stands in front of it; the small hint is no smaller
+## than a turn's.
+func _framing() -> void:
+	var high: float = TalkShot.MOMENT_HIGH
+	_check((high * 0.5 - (1.2 - TalkShot.MOMENT_AIM)) / high * 720.0 >= 70.0, "A head with its hat is under the buttons")
+	var view := TalkCamera.view(Vector3(0, 0.6, 0), 0.0, 6.0, 1.5)
+	var piece := func(at: Vector3, size: Vector3) -> Array: return [AABB(at, size), Transform3D.IDENTITY, AABB(at, size)]
+	var taken := func(pieces: Array) -> float: return TalkShot._in_front(pieces, view, 1.0, Vector3.ZERO, 2.2)
+	_check(taken.call([piece.call(Vector3(-0.8, 0, 0.8), Vector3(0.1, 2.0, 0.1))]) > 0.0, "A post in front of the speaker's side counts")
+	_same(taken.call([piece.call(Vector3(-0.8, 0, -1.5), Vector3(0.1, 2.0, 0.1)), piece.call(Vector3(-2, -0.2, -2), Vector3(4, 0.2, 4)), piece.call(Vector3(1.2, 0, 0.8), Vector3(0.1, 2.0, 0.1))]), 0.0, "One behind it, the floor and one on the words' side do not")
+	_check(GoOn.SIZE >= 26, "Tap to continue can be read on a small phone")
 
 ## Until the words are final no level of the game talks, and none of them is in the game's files.
 func _shipped() -> void:

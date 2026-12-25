@@ -30,12 +30,12 @@ var _heading := Cast.heading()
 var _up := 0.0
 var _open := false
 var _wide := WIDE_ALONE
+var _asked := false
 
 func _init(sticker_: Control) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(1600, 720)
 	sticker = sticker_
-	sticker.changed.connect(_put)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	_root.add_child(_plank)
@@ -67,30 +67,18 @@ func _init(sticker_: Control) -> void:
 
 func say(id: String, mood: String, text: String, replies: Array) -> void:
 	var who := Cast.who(id)
-	# Coming up from out of sight it has nobody to put away first: the one from before a big moment never shows.
-	if not _open: sticker.who = ""
 	_open = true
+	# The name, the face and the first words change together.
 	sticker.show_speaker(id, mood)
-	_coming = [who, text, not replies.is_empty()]
+	_asked = not replies.is_empty()
 	_more.visible = false
 	answers.close()
-	if _up <= 0.0: _wide = _wide_to(not replies.is_empty())
-	_put()
-
-var _asked := false
-var _coming: Array = []
-
-## The name, the face and the first words change together: until the sticker has the new speaker, the last line stays.
-func _put() -> void:
-	if _coming.is_empty() or sticker.changing(): return
-	var who: Dictionary = _coming[0]
+	if _up <= 0.0: _wide = _wide_to(_asked)
 	_tab.recolour(Plank.paint(who.tag))
 	_tab_text.text = who.name
 	_tab.visible = not str(who.name).is_empty()
-	words.text = _coming[1]
+	words.text = text
 	words.visible_characters = 0
-	_asked = _coming[2]
-	_coming = []
 	_fit()
 
 func ask(replies: Array) -> void:

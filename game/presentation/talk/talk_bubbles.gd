@@ -112,7 +112,10 @@ func clear() -> void:
 
 func _done() -> void:
 	var talk := str(_up.get("talk", ""))
-	if is_instance_valid(_up.get("bubble")): _up.bubble.close()
+	# With another line waiting it goes at once: two planks never lie on each other, not even as one fades.
+	if is_instance_valid(_up.get("bubble")):
+		if _queue.is_empty(): _up.bubble.close()
+		else: _up.bubble.free()
 	_up = {}
 	if not _queue.any(func(line: Dictionary) -> bool: return line.talk == talk): over.emit(talk)
 	show_next()

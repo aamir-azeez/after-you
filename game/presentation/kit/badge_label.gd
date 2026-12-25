@@ -67,6 +67,13 @@ func _stands_over(other: Label3D, below: float, line: float) -> bool:
 		other._over[me] = true
 	return over
 
+## Where its line is on screen, in the viewport's pixels.
+func screen_rect(camera: Camera3D) -> Rect2:
+	var per := pixel_size / 2.0 * get_viewport().get_visible_rect().size.y
+	var foot := camera.unproject_position(global_position) - Vector2(0, offset.y * per)
+	var size := Vector2(_width(self), LINE) * per
+	return Rect2(foot - Vector2(size.x * 0.5, size.y), size)
+
 static func _shown(badge: Label3D) -> bool:
 	return badge.is_visible_in_tree() and not badge.text.is_empty() and badge.font != null
 

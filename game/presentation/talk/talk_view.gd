@@ -44,6 +44,9 @@ var _out := false
 var _waiting := false
 var _held := false
 var _closing := false
+## () -> whether the line may start (talk_shot.gd there()); a tap before then brings its words all at once when it does.
+var there: Callable
+var _tapped := false
 
 func _init() -> void:
 	name = "TalkView"
@@ -133,11 +136,11 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 		_plans.append(TalkVoice.plan(voice, text, mood, sounds) if cue.is_empty() else TalkVoice.silent())
 		_blip.append(0)
 	_at = -FIRST_LETTER if place == "panel" else -0.1
-	# Changing speakers, the words start the moment the new face is there.
-	if _look == panel and sticker.changing(): _at = 0.0
 	_word = -1
 	_out = false
 	_waiting = false
+	_tapped = false
+	moment.hold_words(not _may_start())
 	if cue.is_empty(): return
 	if soundscape != null: soundscape.play_fixed_cue(cue)
 	sticker.beat()
@@ -146,8 +149,12 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 ## A tap: the rest of the letters at once, then the next line. A question waits for its answer.
 func tapped() -> void:
 	if _held or _closing: return
-	if not _out: _all_out()
+	if not _out and not _may_start(): _tapped = true
+	elif not _out: _all_out()
 	elif _replies.is_empty(): _next()
+
+func _may_start() -> bool:
+	return not there.is_valid() or there.call()
 
 func hold(on: bool) -> void:
 	_held = on
@@ -175,7 +182,6 @@ func _next() -> void:
 	go_on.emit()
 
 func _all_out() -> void:
-	if _look == panel: sticker.hurry()
 	_out = true
 	_waiting = true
 	if _label != null: _label.visible_characters = -1
@@ -194,7 +200,13 @@ func _drop_bubble() -> void:
 	_bubble = null
 
 func _process(delta: float) -> void:
-	if _held or _closing or _label == null or (_look == panel and sticker.changing()): return
+	if _held or _closing or _label == null: return
+	if not _out:
+		if not _may_start(): return
+		moment.hold_words(false)
+		if _tapped:
+			_all_out()
+			return
 	_at += delta
 	if _out:
 		if _auto and _waiting:

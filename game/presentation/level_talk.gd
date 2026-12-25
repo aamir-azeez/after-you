@@ -25,6 +25,8 @@ const TalkView = preload("res://presentation/talk/talk_view.gd")
 const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const TalkStock = preload("res://presentation/talk/talk_stock.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
+const TalkRoom = preload("res://presentation/talk/talk_room.gd")
+const BadgeLabel = preload("res://presentation/kit/badge_label.gd")
 const TalkBubbles = preload("res://presentation/talk/talk_bubbles.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
@@ -426,7 +428,26 @@ func _skip_button() -> Button:
 	return host.controls.button(PlayerCopy.TALK_SKIP, bubbles.skip, false)
 
 func _in_the_way() -> Array:
-	return host.play_chat.controls_in_the_way() + host.play_chat.chat_player.rects()
+	return host.play_chat.controls_in_the_way() + host.play_chat.chat_player.rects() + _figure_rects()
+
+## Where everyone standing here is on screen, and each pip's name over it, in the bubbles' own space: no plank lies on them.
+func _figure_rects() -> Array:
+	var camera: Camera3D = host.world.get_viewport().get_camera_3d() if is_instance_valid(host.world) else null
+	var layer := _play_layer()
+	if camera == null or not is_instance_valid(layer): return []
+	var into := layer.get_global_transform_with_canvas().affine_inverse()
+	var found: Array = []
+	var talkers: Variant = host.world.get("talkers")
+	for stands: Node3D in host.world.actors.values() + (talkers.values() if talkers is Dictionary else []):
+		if not stands.is_visible_in_tree() or camera.is_position_behind(stands.global_position): continue
+		var tall: float = stands.height() if stands.has_method("height") else TalkShot.PIP_TALL
+		var feet := camera.unproject_position(stands.global_position)
+		var head := camera.unproject_position(stands.global_position + Vector3(0, tall, 0))
+		var wide := absf(feet.y - head.y) * TalkRoom.HALF * 2.0
+		found.append(into * Rect2(minf(feet.x, head.x) - wide * 0.5, head.y, wide + absf(feet.x - head.x), feet.y - head.y).abs())
+		for badge: Node in stands.find_children("*", "Label3D", true, false):
+			if badge is BadgeLabel and badge.is_visible_in_tree() and not badge.text.is_empty(): found.append(into * badge.screen_rect(camera))
+	return found
 
 ## The talk's last bubble went (or was skipped).
 func _bubbles_over(talk: String) -> void:
@@ -504,10 +525,15 @@ func _open(lines: Array) -> void:
 	var walks := {}
 	for speaker: String in lines[0].get("walk", {}): walks[who(speaker)] = _floor(lines[0].walk[speaker])
 	_listen()
-	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks)
+	view.there = shot.there
+	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks, _can_stand, _live)
 
 func _floor(spot: Array) -> Vector3:
 	return host.world._floor_point([spot[0], spot[1]], str(spot[2]) if spot.size() > 2 else "")
+
+## Whether pip `slot` can stand at `spot` (m) as the turn has the level. Only asked, for a pip that steps aside to be seen.
+func _can_stand(slot: String, spot: Vector3) -> bool:
+	return host.sim != null and host.sim.has_method("walkable_at") and host.sim.walkable_at(roundi(spot.x * 100.0), roundi(spot.z * 100.0), slot)
 
 ## What stands about in `stage`, for the big moments: looked up behind the loading card and as a stage's turn starts, and
 ## as a talk opens only when neither came first.

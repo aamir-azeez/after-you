@@ -95,6 +95,8 @@ func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) 
 		var taps: Array = _meta.clips[clip].get("taps", [])
 		if aloud and not taps.is_empty(): _talking = maxf(seconds, float(taps.back()) + 0.1)
 		_play(clip)
+	# A looping clip of its own runs its time for one who only listens, too.
+	if own and not aloud and bool(_meta.clips[clip].loop): _talking = seconds
 	if own: _calm()
 	elif asked == _feeling and _felt >= 0.0: _stays = _felt + Feelings.stay(seconds)
 	else:

@@ -30,6 +30,8 @@ var _more := GoOn.new()
 var _amount := 0.0
 var _open := false
 var _side := 1.0
+## The camera is still on its way: no name and no words yet.
+var _waiting := false
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -67,6 +69,10 @@ func say(id: String, text: String, side: float) -> void:
 	(shade.material as ShaderMaterial).set_shader_parameter("side", side)
 	_place()
 
+func hold_words(on: bool) -> void:
+	_waiting = on
+	_place()
+
 func ask(replies: Array) -> void:
 	answers.reduced = reduced
 	answers.ask(replies)
@@ -79,6 +85,8 @@ func close() -> void:
 	_open = false
 	_more.visible = false
 	answers.close()
+	# The big words are gone before whoever speaks next comes up; only the shade fades.
+	_place()
 
 func shown() -> bool:
 	return _open
@@ -93,6 +101,8 @@ func _place() -> void:
 	(shade.material as ShaderMaterial).set_shader_parameter("amount", smoothstep(0.0, 1.0, _amount))
 	modulate.a = _amount
 	var x := RIGHT if _side > 0.0 else LEFT
+	_name.visible = _open and not _waiting
+	words.visible = _name.visible
 	_name.position = Vector2(x, TOP)
 	_name.size = Vector2(COLUMN, 44)
 	words.position = Vector2(x, TOP + 52.0)

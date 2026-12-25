@@ -11,6 +11,7 @@ const TalkScript = preload("res://services/talk_script.gd")
 const TalkView = preload("res://presentation/talk/talk_view.gd")
 const TalkSticker = preload("res://presentation/talk/talk_sticker.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
+const Room = preload("res://presentation/talk/talk_room.gd")
 const Witness = preload("res://tests/first_steps_v2_witness.gd")
 const AccessTests = preload("res://tests/test_chapter_access.gd")
 const KEY := "first-steps@2"
@@ -158,21 +159,25 @@ func _speakers_change() -> void:
 			for _step in 20: step.call()
 			continue
 		said[id] = text
-		if not last.is_empty():
-			_check(view.sticker.who == last and together.call(), "Before %s is there, %s's name, face and words stay" % [id, last])
-		var steps := 0
-		while view.sticker.who != id and steps < 20:
-			step.call()
-			steps += 1
-			_check(together.call(), "%s to %s: name, face and words are one speaker's" % [last, id])
-		_check(view.sticker.who == id and together.call(), "%s comes with their name and words" % id)
+		_check(view.sticker.who == id and together.call(), "%s to %s: name, face and words change at once" % [last, id])
+		step.call()
+		_check(view.sticker._pictures.all(func(picture: TextureRect) -> bool: return is_equal_approx(view.sticker.modulate.a, 1.0) and is_equal_approx(picture.modulate.a, 1.0)), "and no sticker is ever half there")
 		for _step in 8: step.call()
 		_check(view.panel.words.visible_characters > 0, "and %s's first words come with the face" % id)
 		last = id
-	said["elder"] = "Tapped on the way."
-	view.say({"place": "panel"}, "elder", said["elder"], 1.0, Callable())
+	# A big moment's words wait for the camera, and are gone the moment the next speaker's panel is up.
+	var arrived := [false]
+	view.there = func() -> bool: return arrived[0]
+	view.say({"place": "moment"}, "elder", "Placeholder, a big moment.", 1.0, Callable())
+	for _step in 6: step.call()
+	_check(not view.moment.words.visible and not view.moment._name.visible and view.moment.words.visible_characters == 0, "No name and no words while the camera is on its way")
 	view.tapped()
-	_check(view.sticker.who == "elder" and together.call() and view.panel.words.visible_characters == -1, "A tap on the way brings all three at once")
+	_check(not view.moment.words.visible, "A tap on the way shows nothing early")
+	arrived[0] = true
+	step.call()
+	_check(view.moment.words.visible and view.moment._name.visible and view.moment.words.visible_characters == -1, "and brings all of them as it arrives")
+	view.say({"place": "panel"}, "p0", "Placeholder next.", 1.0, Callable())
+	_check(not view.moment.words.visible and not view.moment._name.visible, "The big words are gone before the next panel comes up")
 	root.remove_child(view)
 	view.free()
 
@@ -200,7 +205,15 @@ func _played(evidence: Dictionary) -> void:
 	var said: Array = []
 	talk.line_due.connect(func(line: Dictionary) -> void: said.append(str(line.id)))
 	var free := func() -> bool: return talk.view == null
+	var floored: String = screen.sim.state_hash()
+	var targets: Dictionary = screen.world.actor_targets.duplicate()
 	await _run_until(screen, func() -> bool: return talk.view.panel._more.visible)
+	_check(talk.shot.there(), "Whoever stepped aside has arrived before the first words are out")
+	var looked: Dictionary = talk.shot._wide
+	var stands := {}
+	for id: String in talk.shot._all: stands[id] = [talk.shot._spot(id), talk.shot._tall(id)]
+	_same(Room.hidden(stands, looked.yaw, looked.pitch), [], "Nobody hides anybody in the talk's picture")
+	_check(screen.world.actor_targets != targets, "A pip that hid someone at the start has stepped aside")
 	# The panel is up (no frame runs in here), so the arrow can be seen: unseen it would stand still either way.
 	talk.view.panel._process(1.0)
 	_check(talk.view.panel._more.is_visible_in_tree(), "The arrow is on screen")
@@ -211,6 +224,7 @@ func _played(evidence: Dictionary) -> void:
 	_check(talk.view.panel._more._time > 0.0, "and bobs without it")
 	talk.view.panel._more.reduced = true
 	await _run_until(screen, free)
+	_same([screen.world.actor_targets, screen.sim.state_hash()], [targets, floored], "Stepping aside is only for show: everyone is back and the turn is untouched")
 	_same(screen.mode, "play", "The talk over, the first turn is on")
 	_same(talk.stock.gathered, 1, "A big moment looks nothing up")
 	_check("open.2.0.0" in said and "open.2.1" not in said, "The answer picked is the one that is followed: %s" % [said])

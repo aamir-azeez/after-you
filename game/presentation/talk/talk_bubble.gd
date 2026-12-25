@@ -5,6 +5,7 @@ extends Control
 const LOOK = preload("res://presentation/talk/talk_bubble_plank.gd")
 const POP := 0.24
 const EDGE := 10.0
+const STAYS := 90.0
 ## After every camera writer, as chat_bubble.gd's.
 const FOLLOW_PRIORITY := 200
 
@@ -18,6 +19,7 @@ var _look: Control
 var _age := 0.0
 var _gone := -1.0
 var _scale := 1.0
+var _aside := Vector2.INF
 
 ## `sticker`: a new talk_sticker.gd for the look to use, or to free.
 func _init(id: String, text: String, mood: String, sticker: Control) -> void:
@@ -58,7 +60,15 @@ func place(at: Vector2) -> void:
 	var inside := Rect2(Vector2(EDGE, EDGE), Vector2(maxf(room.x - EDGE * 2.0, box.x), maxf(room.y - EDGE * 2.0, box.y)))
 	var spot := _within(Rect2(at - Vector2(out.x + size.x * _scale * 0.5, box.y), box), inside)
 	if avoid.is_valid():
-		spot = _clear(spot, avoid.call(), inside)
+		var taken: Array = avoid.call()
+		var free := _clear(spot, taken, inside)
+		# Where it stood aside last stays its place while that is still free, so it never hops about as pips walk.
+		if free == spot: _aside = Vector2.INF
+		else:
+			var kept := Rect2(spot.position + _aside, spot.size)
+			if _aside != Vector2.INF and inside.encloses(kept) and not taken.any(func(each: Rect2) -> bool: return each.intersects(kept)) and _aside.length() < (free.position - spot.position).length() + STAYS: free = kept
+			_aside = free.position - spot.position
+			spot = free
 	var body := spot.position + Vector2(out.x, out.y)
 	var tip := (at - body) / _scale
 	pivot_offset = Vector2(clampf(tip.x, 0.0, size.x), size.y)

@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/thinking_0.webp-b4f5af933a9db2ff628f70fd42eaa
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

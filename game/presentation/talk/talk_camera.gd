@@ -32,6 +32,10 @@ func go(state: Dictionary, seconds: float) -> void:
 	_age = 0.0
 	_dur = seconds
 
+## The last move is over.
+func arrived() -> bool:
+	return _dur <= 0.0 or _age >= _dur
+
 func _process(delta: float) -> void:
 	if _dur <= 0.0: return
 	_age = minf(_age + delta, _dur)

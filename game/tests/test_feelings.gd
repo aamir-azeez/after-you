@@ -96,6 +96,16 @@ func _character(id: String) -> void:
 		_check(faces.has(Feelings.LIST[feeling].face), "%s shows %s on its face" % [id, feeling])
 		_check(who._body.transform == Transform3D.IDENTITY and who._feeling.is_empty(), "%s stands as before after %s" % [id, feeling])
 		if feeling == "startled": _check(high > 0.25, "%s jumps (%s m)" % [id, high])
+		# And so do its parts: one the clips never turn must not keep what the feeling added to it.
+		var fresh: Node3D = Talker.new()
+		root.add_child(fresh)
+		fresh.setup(id, 0.0)
+		for each: Node3D in [who, fresh]:
+			each._play("idle")
+			each.advance(STEP, PackedVector3Array(), false)
+		for part: String in who._parts:
+			_check((who._parts[part] as Node3D).transform.is_equal_approx((fresh._parts[part] as Node3D).transform), "%s's %s is as before after %s" % [id, part, feeling])
+		fresh.free()
 	who.feel("mad", 0.2, true, true)
 	who.advance(STEP, PackedVector3Array(), true)
 	who.advance(STEP, PackedVector3Array(), true)

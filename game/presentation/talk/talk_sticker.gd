@@ -1,8 +1,8 @@
 extends Control
 ## The speaker's sticker: a feeling's held drawings in a loop (presentation/feelings.gd), flat with a white rim. A character's
 ## are drawn beforehand (assets/talk/<id>/<feeling>_<n>.webp); a pip's is that very pip in what it wears now
-## (kit/pip_snapshots.gd), so a hat is never missing, with the feeling's marks behind it (assets/talk/pip/). A change of speaker dips out of sight behind the plank and
-## the new one springs up; Reduce motion holds one drawing and fades.
+## (kit/pip_snapshots.gd), so a hat is never missing, with the feeling's marks behind it (assets/talk/pip/). A new speaker is
+## there at once and springs up, never faded: half seen over the dark plank it reads as a brown ghost. Reduce motion holds one drawing.
 const Stock = preload("res://presentation/talk/talk_stock.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
@@ -12,7 +12,7 @@ const Feelings = preload("res://presentation/feelings.gd")
 const PIP := "pip"
 const BLINK_EVERY := 3.0
 const BLINK := 0.13
-const SWAP := 0.36
+const SWAP := 0.2
 const DROP := 46.0
 ## A metre of a feeling's hop, as a share of the sticker.
 const HOP := 0.62
@@ -31,9 +31,6 @@ void fragment() {
 	COLOR = vec4(mix(vec3(1.0), c.rgb, c.a), a);
 }"""
 
-## The speaker asked for is the one drawn from now on.
-signal changed
-
 var reduced := false
 ## Slot -> its pip (presentation/spirit_visual.gd), for its colour and what it wears.
 var pips: Callable
@@ -45,7 +42,6 @@ var rim := 0.026
 var stock := Stock.new()
 var who := ""
 var mood := "normal"
-var _next: Array = []
 var _swap := 1.0
 var _time := 0.0
 var _beat := 9.0
@@ -85,39 +81,15 @@ func warm(id: String, look: String) -> void:
 		ask(stock, id, look)
 
 func show_speaker(id: String, look: String) -> void:
-	if who.is_empty() or id == who:
-		_swap = 0.5 if who.is_empty() else (_swap if mood == look else 0.6)
-		if mood != look or who.is_empty(): _felt = 0.0
-		who = id
-		mood = look
-		_next = []
-	else:
-		_next = [id, look]
-		_swap = minf(_swap, 0.0) if _swap >= 1.0 else _swap
-	if reduced: _settle()
-
-## Still showing the last speaker while the one asked for is on the way.
-func changing() -> bool:
-	return not _next.is_empty()
-
-## Takes the one on the way at once.
-func hurry() -> void:
-	if changing(): _settle()
+	if id != who or look != mood:
+		_swap = 0.0
+		_felt = 0.0
+	who = id
+	mood = look
+	if reduced: _swap = 1.0
 
 func beat() -> void:
 	_beat = 0.0
-
-func _settle() -> void:
-	_change()
-	_swap = 1.0
-
-func _change() -> void:
-	if _next.is_empty(): return
-	who = _next[0]
-	mood = _next[1]
-	_next = []
-	_felt = 0.0
-	changed.emit()
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
@@ -126,7 +98,6 @@ func _process(delta: float) -> void:
 	_felt += delta
 	if _swap < 1.0:
 		_swap = minf(_swap + delta / SWAP, 1.0)
-		if _swap >= 0.5: _change()
 	_draw_now()
 
 func _slots(id: String) -> Array:
@@ -135,16 +106,7 @@ func _slots(id: String) -> Array:
 func _draw_now() -> void:
 	var slots := _slots(who) if has(who) else []
 	var squash := 1.0 if reduced else 1.0 + 0.03 * sin(clampf(_beat / 0.16, 0.0, 1.0) * PI)
-	var y := 0.0
-	modulate.a = 1.0
-	if _swap < 0.5:
-		var k := _swap / 0.5
-		y = k * k * DROP
-		modulate.a = 1.0 - k * k
-	elif _swap < 1.0:
-		var k := (_swap - 0.5) / 0.5
-		y = -(2.6 * pow(k - 1.0, 3) + 1.6 * pow(k - 1.0, 2)) * DROP
-		modulate.a = minf(k * 3.0, 1.0)
+	var y := -(2.6 * pow(_swap - 1.0, 3) + 1.6 * pow(_swap - 1.0, 2)) * DROP
 	for index in _pictures.size():
 		var picture := _pictures[index]
 		picture.visible = index < slots.size()

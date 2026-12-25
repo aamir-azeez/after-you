@@ -1,0 +1,84 @@
+extends RefCounted
+## Who hides whom as a talk's camera sees them, and where a pip steps aside so nobody does. Only for show: it works on spots
+## in the world and asks the turn nothing but where there is floor. No nodes, so it is checked without pictures.
+## `stands`: id -> [where its feet are (m), how tall it is].
+## A figure is this much of its height to each side.
+const HALF := 0.32
+## Two hide each other when they share more than this much of the smaller one.
+const HIDDEN := 0.2
+## Nobody steps closer to anybody than this (m).
+const APART := 0.55
+const STEPS := [0.45, 0.6, 0.75, 0.9, 1.1]
+## Sideways first, then toward the camera: [share across, share toward].
+const WAYS := [[1.0, 0.0], [-1.0, 0.0], [0.7, 0.7], [-0.7, 0.7], [0.0, 1.0]]
+## How far round the camera goes when nobody can step (degrees).
+const TURNS := [20.0, -20.0, 35.0, -35.0, 50.0, -50.0, 65.0, -65.0]
+## A way is walked in looks this far apart (m), so a step never crosses a gap.
+const STRIDE := 0.1
+
+## What a figure covers in the camera's own plane (m): across, and up the screen.
+static func covers(at: Vector3, tall: float, yaw: float, pitch: float) -> Rect2:
+	var across := Vector3(cos(yaw), 0, -sin(yaw))
+	var up := Vector3(-sin(yaw) * sin(pitch), cos(pitch), -cos(yaw) * sin(pitch))
+	return Rect2(at.dot(across) - tall * HALF, at.dot(up), tall * HALF * 2.0, tall * cos(pitch))
+
+static func shared(a: Rect2, b: Rect2) -> float:
+	var both := a.intersection(b)
+	return both.get_area() / maxf(minf(a.get_area(), b.get_area()), 0.001)
+
+static func _hides(stands: Dictionary, a: String, b: String, yaw: float, pitch: float) -> bool:
+	return shared(covers(stands[a][0], stands[a][1], yaw, pitch), covers(stands[b][0], stands[b][1], yaw, pitch)) > HIDDEN
+
+## Every pair that hides one another, as [id, id].
+static func hidden(stands: Dictionary, yaw: float, pitch: float) -> Array:
+	var found: Array = []
+	var ids := stands.keys()
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			if _hides(stands, ids[i], ids[j], yaw, pitch): found.append([ids[i], ids[j]])
+	return found
+
+## id -> the spot it steps to. `movable`: who may step, the first asked first (the live pip). `floor_at`: (id, spot) -> whether
+## it can stand there. Whoever no spot frees stays put.
+static func steps(stands: Dictionary, movable: Array, yaw: float, pitch: float, floor_at: Callable) -> Dictionary:
+	var now := stands.duplicate()
+	var moved := {}
+	for id: String in movable:
+		if not now.has(id) or not hidden(now, yaw, pitch).any(func(pair: Array) -> bool: return id in pair): continue
+		var to: Variant = _spot(now, id, yaw, pitch, floor_at)
+		if to == null: continue
+		moved[id] = to
+		now[id] = [to, now[id][1]]
+	return moved
+
+static func _spot(stands: Dictionary, id: String, yaw: float, pitch: float, floor_at: Callable) -> Variant:
+	var at: Vector3 = stands[id][0]
+	var across := Vector3(cos(yaw), 0, -sin(yaw))
+	var toward := Vector3(sin(yaw), 0, cos(yaw))
+	for far: float in STEPS:
+		for way: Array in WAYS:
+			var to := at + (across * float(way[0]) + toward * float(way[1])).normalized() * far
+			if stands.keys().any(func(other: String) -> bool: return other != id and (Vector2(to.x, to.z) - Vector2(stands[other][0].x, stands[other][0].z)).length() < APART): continue
+			var free := true
+			for other: String in stands:
+				if other != id and shared(covers(to, stands[id][1], yaw, pitch), covers(stands[other][0], stands[other][1], yaw, pitch)) > HIDDEN: free = false
+			if free and _walkable(id, at, to, floor_at): return to
+	return null
+
+static func _walkable(id: String, from: Vector3, to: Vector3, floor_at: Callable) -> bool:
+	var looks := int(ceil(from.distance_to(to) / STRIDE))
+	for index in range(1, looks + 1):
+		if not floor_at.call(id, from.lerp(to, float(index) / looks)): return false
+	return true
+
+## The camera's yaw with nobody hidden, or with the fewest: its own when that is as good as any.
+static func turned(stands: Dictionary, yaw: float, pitch: float) -> float:
+	var best := yaw
+	var least := hidden(stands, yaw, pitch).size()
+	for turn: float in TURNS:
+		if least == 0: break
+		var count := hidden(stands, yaw + deg_to_rad(turn), pitch).size()
+		if count < least:
+			least = count
+			best = yaw + deg_to_rad(turn)
+	return best
