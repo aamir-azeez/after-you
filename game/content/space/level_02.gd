@@ -27,6 +27,8 @@ const BOOSTS := {
 	"balcony": "Off the drawers or the piano. The jar still needs the basket.",
 	"roof": "The only way up there, off a friend in the basket or on the ledge.",
 	"tall-basket": "Off the landing while it hangs half way, for getting back up. The friend below still has to lift it.",
+	"ledge": "Skill: Straight up beside the basket. The roof still takes the basket or a friend's head, and the jar the pan.",
+	"moon": "Skill: Over the gap with no boat, by a hair. The jar still has to be thrown and the friend still needs the boat.",
 }
 const CLIMBS := {
 	"ledge": "Throw the jar on the pan and ride the basket: the idea of the stage. The roof above it still takes two.",
@@ -52,6 +54,7 @@ static func source() -> Dictionary:
 		"turn_limits": {"a_ticks": 3000, "b_ticks": 3000},
 		"starts": {"p0": {"position_cm": [-150, 150], "height_cm": 0, "surface_id": "yard"}, "p1": {"position_cm": [90, 230], "height_cm": 0, "surface_id": "yard"}},
 		"items": [{"id": "lantern", "at": "hook"}],
+		# The jar's stands (a goal's "pedestal") are beside the pips, not in front of them as a stage opens.
 		"item_spots": [
 			{"id": "hook", "surface_id": "porch", "position_cm": [-270, -90], "height_cm": PORCH},
 			{"id": "pan", "surface_id": "yard", "position_cm": [-60, 330], "height_cm": 0},
@@ -73,14 +76,14 @@ static func source() -> Dictionary:
 				{"block": "pad", "id": "pan", "at": [-60, 330], "surface": "yard", "owner": "p0", "height": 0},
 				{"block": "pad", "id": "crank", "at": [800, 170], "surface": "balcony", "owner": "p0", "height": BALCONY, "style": "crank"},
 				_basket("basket", "basket", "pan", "crank"),
-				{"block": "ring_bell", "id": "balcony-lamp", "at": [1000, -130], "surface": "balcony", "owner": "p1", "height": BALCONY, "radius": 60, "plate": true, "when": {"item_id": "lantern", "carried": true}}]},
+				{"block": "ring_bell", "id": "balcony-lamp", "at": [1000, -130], "surface": "balcony", "owner": "p1", "height": BALCONY, "radius": 60, "plate": true, "pedestal": [895, -85], "when": {"item_id": "lantern", "carried": true}}]},
 			{"id": THROW, "floors": ["balcony", "landing", "ledge", "roof"],
 				"throws": [{"id": "lantern-throw", "mark": {"position_cm": [1640, 170], "surface_id": "landing", "height_cm": LANDING, "radius_cm": 34}, "to": "far-pan", "flight_ticks": 55, "catch_cm": 60}],
 				"blocks": [
 				{"block": "pad", "id": "far-pan", "at": [1050, 170], "surface": "balcony", "owner": "p0", "height": BALCONY},
 				{"block": "pad", "id": "roof-crank", "at": [2020, 30], "surface": "roof", "owner": "p0", "height": ROOF, "style": "crank"},
 				_basket("tall-basket", "tall", "far-pan", "roof-crank", "roof"),
-				{"block": "ring_bell", "id": "roof-lamp", "at": [2400, -260], "surface": "roof", "owner": "p1", "height": ROOF, "radius": 60, "plate": true, "when": {"item_id": "lantern", "carried": true}}]},
+				{"block": "ring_bell", "id": "roof-lamp", "at": [2400, -260], "surface": "roof", "owner": "p1", "height": ROOF, "radius": 60, "plate": true, "pedestal": [2295, -215], "when": {"item_id": "lantern", "carried": true}}]},
 			{"id": MOON, "floors": ["roof", "jetty", "moon", "step"],
 				"throws": [{"id": "moon-throw", "mark": {"position_cm": [2920, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 86, "catch_cm": 90}],
 				"blocks": [
@@ -111,20 +114,20 @@ const ROUTE := {
 	"the-big-pile": {"turns": [
 		[["walk", [-150, 110]], ["jump", [-235, -20], "porch"], ["walk", [-252, -62]], ["tap"], ["walk", [-235, 20]], ["walk", [-200, 160]], ["walk", [-60, 330]], ["wait", 120], ["walk", [280, 250]], ["wait", 60], ["walk", [330, 160]], ["walk", [470, 150]], ["wait", 15]],
 		[["walk", [480, 140]], ["until_height", 175], ["jump", [640, 130], "balcony"], ["walk", [730, 90]], ["before_end", 0], ["walk", [800, 170]], ["wait", 190], ["walk", [900, 20]], ["walk", [1030, -130]]],
-		[["until_height", 265], ["walk", [640, 110]], ["walk", [900, 20]], ["walk", [945, -25]], ["tap"], ["walk", [930, -80]], ["walk", [970, -130]]],
+		[["until_height", 265], ["walk", [640, 110]], ["walk", [900, 20]], ["walk", [896, -36]], ["tap"], ["walk", [950, -60]], ["walk", [970, -130]]],
 	]},
 	# Turn 1 throws the lantern at the far pan and is in the basket before it lands. Turn 2 gets in too, jumps to the roof
 	# off that friend's head, and winds. Turn 3 fetches the lantern and is wound up with it.
 	"throw-first": {"turns": [
-		[["walk", [945, -30]], ["tap"], ["walk", [945, 40]], ["walk", [1090, 60]], ["walk", [1250, 100]], ["walk", [1640, 170]], ["tap"], ["walk", [1700, 40]], ["walk", [1785, -15]], ["wait", 150]],
-		[["walk", [1100, 20]], ["walk", [1250, 40]], ["walk", [1690, 50]], ["walk", [1855, 55]], ["until_height", 380], ["jump", [1785, -15], "on:p1"], ["wait", 4], ["jump", [1950, -40], "roof"], ["before_end", -420], ["walk", [2020, 30]], ["wait", 260], ["walk", [2100, -180]], ["walk", [2370, -260]]],
-		[["wait", 60], ["walk", [1600, 20]], ["walk", [1250, 60]], ["jump", [1110, 100], "balcony"], ["walk", [1066, 146]], ["tap"], ["walk", [1110, 100]], ["walk", [1250, 60]], ["walk", [1690, 20]], ["walk", [1820, 20]], ["until_height", 545], ["walk", [1940, -20]], ["walk", [2345, -150]], ["tap"], ["walk", [2330, -200]], ["walk", [2430, -260]]],
+		[["walk", [945, -30]], ["walk", [896, -36]], ["tap"], ["walk", [945, 40]], ["walk", [1090, 60]], ["walk", [1250, 100]], ["walk", [1640, 170]], ["tap"], ["walk", [1700, 40]], ["walk", [1785, -15]], ["wait", 150]],
+		[["walk", [1100, 20]], ["walk", [1250, 40]], ["walk", [1690, 50]], ["walk", [1855, 55]], ["until_height", 380], ["jump", [1785, -15], "on:p1"], ["wait", 4], ["jump", [1950, -40], "roof"], ["before_end", -420], ["walk", [2020, 30]], ["wait", 260], ["walk", [2100, -180]], ["walk", [2250, -290]], ["walk", [2370, -260]]],
+		[["wait", 60], ["walk", [1600, 20]], ["walk", [1250, 60]], ["jump", [1110, 100], "balcony"], ["walk", [1066, 146]], ["tap"], ["walk", [1110, 100]], ["walk", [1250, 60]], ["walk", [1690, 20]], ["walk", [1820, 20]], ["until_height", 545], ["walk", [1940, -20]], ["walk", [2296, -166]], ["tap"], ["walk", [2360, -180]], ["walk", [2430, -200]], ["walk", [2430, -260]]],
 	]},
 	# Turn 1 holds the crank for an empty boat, then waits in it. Turn 2 throws the lantern over, rides, jumps after it and
 	# catches it, then winds the boat out. Turn 3 is pulled over by that.
 	"the-moons-doorstep": {"turns": [
 		[["walk", [2370, -340]], ["walk", [2500, -340]], ["walk", [2750, -300]], ["walk", [2860, -340]], ["wait", 75], ["walk", [2950, -340]], ["wait", 90], ["walk", [2970, -270]], ["wait", 45], ["walk", [3130, -260]], ["wait", 10]],
-		[["walk", [2458, -155]], ["tap"], ["walk", [2480, -80]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [2920, -120]], ["tap"], ["walk", [2980, -260]], ["walk", [3180, -260]], ["wait", 34], ["walk", [3415, -260]], ["wait", 6], ["jump", [3720, -255], "moon"], ["walk", [3810, -250]], ["wait", 22], ["walk", [3962, -375]], ["tap"], ["walk", [3760, -340]], ["wait", 150], ["walk", [3890, -300]], ["walk", [4130, -390]], ["jump", [4120, -580], "step"], ["walk", [4120, -600]]],
+		[["walk", [2430, -190]], ["walk", [2360, -160]], ["walk", [2296, -166]], ["tap"], ["walk", [2480, -80]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [2920, -120]], ["tap"], ["walk", [2980, -260]], ["walk", [3180, -260]], ["wait", 34], ["walk", [3415, -260]], ["wait", 6], ["jump", [3720, -255], "moon"], ["walk", [3810, -250]], ["wait", 22], ["walk", [3962, -375]], ["tap"], ["walk", [3760, -340]], ["wait", 150], ["walk", [3890, -300]], ["walk", [4130, -390]], ["jump", [4120, -580], "step"], ["walk", [4120, -600]]],
 		[["wait", 60], ["walk", [3415, -260]], ["wait", 8], ["jump", [3710, -260], "moon"], ["walk", [3940, -300]], ["walk", [4080, -340]], ["walk", [4080, -420]], ["jump", [4060, -580], "step"], ["walk", [4060, -600]]],
 	]},
 }
