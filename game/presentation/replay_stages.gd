@@ -18,6 +18,8 @@ const GAP := 6
 const RADIUS := 10
 const NAME_SIZE := 18
 const NAME_LINES := 3
+## A wrapped name's lines sit close, so the bar stays low over the level.
+const NAME_LINE_SPACING := -6
 ## A stage that is not on this phone yet is drawn faded.
 const MISSING_FADE := 0.45
 
@@ -103,6 +105,7 @@ func _tile(chapter_key: String, stage: int, missing: bool) -> Button:
 	words.max_lines_visible = NAME_LINES
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_theme_font_size_override("font_size", NAME_SIZE)
+	words.add_theme_constant_override("line_spacing", NAME_LINE_SPACING)
 	words.add_theme_color_override("font_color", UiTokens.CREAM)
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(words)

@@ -1332,15 +1332,21 @@ func _shared_watch_button(text: String, key: String, run: Dictionary, part: int,
 	if not run.rows[part].get("cached",false): return _replay_launch_button(text,launch,primary,list_row)
 	return host._list_button(text,launch,primary) if list_row else host._button(text,launch,primary)
 
-## Plays a run from its `part` on, as far as this phone holds the stages after it.
+## Plays a run from its `part` on. Every stage beside it that this phone holds comes
+## along, so the bar can jump back as well as on.
 func _play_shared_run(key: String, run: Dictionary, part: int) -> void:
 	if host.shared_replays==null: return
 	if key!=shared_replay_room: show_shared_replay_room(key,run.branch)
 	var row: Dictionary=run.rows[part]
-	var sequence: Array=host.shared_replays.sequence_of(key,run.rows.slice(part).map(func(saved: Dictionary) -> String: return str(saved.id))) if row.get("cached",false) else []
+	if row.get("cached",false):
+		var ids: Array=run.rows.map(func(saved: Dictionary) -> String: return str(saved.id))
+		for first: int in part+1:
+			var sequence: Array=host.shared_replays.sequence_of(key,ids.slice(first))
+			if sequence.size()<=part-first: continue
+			_play_shared_entries(sequence,part-first)
+			return
 	# A part that is not saved, or no longer plays, opens alone or says why it does not.
-	if sequence.is_empty(): await _open_shared_memory(key,row)
-	else: _play_shared_entries(sequence)
+	await _open_shared_memory(key,row)
 
 ## Export this run: the whole attempt as one file (services/run_export.gd),
 ## offered to the share sheet. Shown for the owner only.
@@ -1675,13 +1681,14 @@ func _open_shared_memory(key: String, row: Dictionary) -> void:
 		_shared_photo_checked.erase(key)
 		_fetch_missing_shared_photos(key)
 
-func _play_shared_entries(entries: Array) -> void:
+func _play_shared_entries(entries: Array, start: int=0) -> void:
 	if entries.is_empty() or host.mode != MODE_SHARED_MEMORIES or not host._relay_identity().ready or is_instance_valid(host.shared_replay_child) or not _replay_key_allowed(shared_replay_room): return
 	_leave_list()
 	host.lifecycle_generation+=1
 	host.mode=MODE_SHARED_REPLAY
 	host.ui.visible=false
 	var view: Node3D=SharedReplayLaunch.make(host,entries)
+	view.start_part=start
 	view.context_factory=host._room_context_factory()
 	view.friend_name=_room_partner_nickname(_current_shared_room())
 	view.closed.connect(_leave_shared_replay)

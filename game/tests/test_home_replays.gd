@@ -488,10 +488,27 @@ func _together_parts(app: Node) -> void:
 	_check(app._bounded_card_scroll.scroll_vertical == kept, "Back from a replay is the same place in the list (%d of %d)" % [app._bounded_card_scroll.scroll_vertical, kept])
 	viewport.size = LIST_SIZE
 	await _frames(4)
+	# Watched from its second stage: the first comes along to jump back to, when this phone has it.
+	_check(await _watched_from(app, "chapter:" + ROOM, 1) == [[0, 1], 1], "The whole run opens, playing from the stage picked")
+	_check(await _watched_from(app, key, 1) == [[1], 0], "A run whose first stage is missing opens with the one it has")
+	app.replays_flow.show_shared_replay_room(key)
+	await _frames(2)
 	# A run with many redos keeps its newest part last.
 	app.shared_replays._remote_rows[key] = ["p10-1", "p9-1"].map(func(id: String) -> Dictionary: return {"id": id, "stage_index": 1, "cached": false})
 	_check(app.shared_replays.listed(key).map(func(row: Dictionary) -> String: return row.id) == ["p0-1", "p9-1", "p10-1"], "Parts are listed by redo then stage, by number")
 	app.shared_replays._remote_rows.erase(key)
+
+## The stages a room's run opens with when watched from `part`, and where it starts.
+func _watched_from(app: Node, key: String, part: int) -> Array:
+	app.replays_flow.show_shared_replay_room(key)
+	await _frames(2)
+	app.replays_flow._play_shared_run(key, app.replays_flow._together_runs(app.shared_replays.listed(key))[key][0], part)
+	var view: Node = app.shared_replay_child
+	if view == null: return []
+	var opened := [view.sequence.map(func(saved: Dictionary) -> int: return int(saved.pair.stage_index)), view.start_part]
+	app.replays_flow._leave_shared_replay()
+	await _frames(2)
+	return opened
 
 ## Both stages are pictured, the first one faded as this phone does not have it.
 func _missing_stage(app: Node) -> bool:

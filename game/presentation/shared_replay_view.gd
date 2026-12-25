@@ -44,6 +44,8 @@ var replay_chat := ReplayChat.new()
 var _ends: Dictionary = {}
 var entry: Dictionary = {}
 var sequence: Array = []
+## Where in `sequence` it starts playing.
+var start_part := 0
 var _part_index := 0
 ## Open turns: the stretch of the part's stage being watched (_stretches),
 ## and the tick it ends on.
@@ -329,7 +331,7 @@ static func _valid_parts(values: Array, verify: Callable, progress: RefCounted) 
 	return valid
 
 func _start() -> void:
-	_part_index = 0
+	_part_index = clampi(start_part, 0, sequence.size() - 1)
 	_stretch = 0
 	_start_part()
 
