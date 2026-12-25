@@ -101,7 +101,7 @@ func _card() -> void:
 	var go := picker.find_child("WorldContinue", true, false) as Button
 	_check(card != null and (card.find_child("ContinueStage", true, false) as Label).text == "Stage 2 of 2" and card.find_child("ContinuePicture", true, false) != null, "The card shows the picture and the stage")
 	_check(card.get_global_rect().end.y <= picker.rows[0].get_global_rect().position.y, "The card sits over the lines")
-	_check(go.text == "Play" and go.accessibility_name.begins_with("Continue · ") and go.accessibility_name.contains("Stage 2 of 2"), "Its Play names the chapter for a screen reader")
+	_check((go.find_child("PlayWord", true, false) as Label).text == "Play" and go.accessibility_name.begins_with("Continue · ") and go.accessibility_name.contains("Stage 2 of 2"), "Its Play names the chapter for a screen reader")
 	go.pressed.emit()
 	_check(played == [str(picker.entries[2].key)], "Its Play opens that chapter")
 	picker.open_world(WorldPicker.SPACE)
