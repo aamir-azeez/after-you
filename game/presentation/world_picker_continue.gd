@@ -34,11 +34,14 @@ static func build(picker: Control) -> Control:
 	var frame: PanelContainer = picker.picture(key, Vector2(0, PICTURE_HEIGHT), 12, false)
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.size_flags_stretch_ratio = 0.62
+	# 16:9 where the card is narrow, so a tablet does not crop the level's sides.
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.resized.connect(func() -> void: frame.custom_minimum_size.y = minf(PICTURE_HEIGHT, roundf(frame.size.x * 9.0 / 16.0)))
 	(frame.find_child("RowPicture", true, false) as Node).name = "ContinuePicture"
 	row.add_child(frame)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_PASS
-	column.alignment = BoxContainer.ALIGNMENT_END
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 2)
 	row.add_child(column)
