@@ -117,10 +117,9 @@ var _solo_scan_found := false
 var _solo_collection_shown := ""
 var _solo_collection_dirty := false
 var _solo_collection_redraw_at := 0
-## The open Solo list as drawn, so a check that only makes rows playable can
-## update them where they are instead of rebuilding the screen.
+## The open Solo list as drawn, so a check that only makes rows playable leaves
+## the screen as it is.
 var _solo_drawn_layout := ""
-var _solo_row_views: Dictionary = {}
 var _solo_entries_by_key: Dictionary = {}
 var _solo_preview_box: VBoxContainer
 var _solo_refresh_button: Button
@@ -175,7 +174,7 @@ func release_workers() -> void:
 
 func show_collection(message: String="") -> void:
 	# Redrawing the open list (scan results, selection) keeps its scroll offset.
-	var kept_scroll: int=host._bounded_card_scroll.scroll_vertical if host.mode == MODE_COLLECTION and is_instance_valid(host._bounded_card_scroll) else 0
+	var kept_scroll := _list_scroll("solo",host.mode == MODE_COLLECTION)
 	if host.mode != MODE_COLLECTION: _hard_runs={}
 	host.mode=MODE_COLLECTION
 	_solo_collection_message=message
@@ -193,7 +192,6 @@ func show_collection(message: String="") -> void:
 	var shell := _begin_replay_split("solo")
 	var wide: bool=shell.wide
 	var left: VBoxContainer=shell.left
-	_solo_row_views={}
 	_solo_entries_by_key={}
 	_solo_preview_box=null
 	_solo_refresh_button=null
@@ -245,8 +243,8 @@ func _solo_layout(entries: Array, scanning: bool, wide: bool) -> String:
 	for entry: Dictionary in entries: parts.append("%s|%s|%d" % [entry.get("key",""),entry.get("title",""),int(entry.get("parts",1))])
 	return "\n".join(parts)
 
-## Applies a scan step to the open list. Rows already on screen become
-## playable where they are; only a changed layout redraws the screen.
+## Applies a scan step to the open list. Rows already on screen stay where they
+## are; only a changed layout redraws the screen.
 func _refresh_solo_collection() -> void:
 	var scanning: bool=solo_replays.scan_pending()
 	var entries := _solo_collection_entries()
@@ -267,20 +265,6 @@ func _refresh_solo_collection() -> void:
 		_solo_entries_by_key[key]=entry
 		if bool(was.get("checking",false))==bool(entry.get("checking",false)): continue
 		if key==previous_key: preview_changed=true
-		var view: Dictionary=_solo_row_views.get(key,{})
-		if view.is_empty() or not is_instance_valid(view.play): continue
-		var enabled: bool=wide or not entry.get("checking",false)
-		view.title.disabled=not enabled
-		view.hit.disabled=not enabled
-		var play := _solo_watch_button("Play",entry,0,false,true)
-		play.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		var slot: int=view.play.get_index()
-		var rowbox: Node=view.play.get_parent()
-		rowbox.remove_child(view.play)
-		view.play.queue_free()
-		rowbox.add_child(play)
-		rowbox.move_child(play,slot)
-		view.play=play
 	if preview_changed and is_instance_valid(_solo_preview_box):
 		for child: Node in _solo_preview_box.get_children():
 			_solo_preview_box.remove_child(child)
@@ -330,8 +314,56 @@ func _solo_scan_progress() -> Dictionary:
 	if _solo_scan_found: progress["label"]=SOLO_COLLECTION_SCANNING
 	return progress
 
+## Puts a new list where the last one was. Its rows get their height over the next frames.
 func _restore_replay_scroll(scroll: ScrollContainer, value: int) -> void:
-	if is_instance_valid(scroll) and scroll.is_inside_tree(): scroll.scroll_vertical=value
+	for _frame in range(4):
+		if not is_instance_valid(scroll) or not scroll.is_inside_tree(): return
+		scroll.scroll_vertical=value
+		if scroll.scroll_vertical==value: return
+		await host.get_tree().process_frame
+
+## The list a card, the part list or a replay opened over: {"page","scroll"}
+## ("solo" or the shared room's key), for the next draw of that page.
+var _left_list: Dictionary = {}
+
+func _leave_list() -> void:
+	if host.mode in [MODE_COLLECTION,MODE_SHARED_MEMORIES]:
+		_left_list={"page":"solo" if host.mode==MODE_COLLECTION else shared_replay_room,"scroll":_drawn_scroll()}
+
+func _drawn_scroll() -> int:
+	return host._bounded_card_scroll.scroll_vertical if is_instance_valid(host._bounded_card_scroll) else 0
+
+## Where a list starts: where it is now when it is only redrawn, where it was
+## left when coming back to it, else the top.
+func _list_scroll(page: String, redrawn: bool) -> int:
+	var left := _left_list
+	_left_list={}
+	if redrawn: return _drawn_scroll()
+	# A fresh visit from Home starts at the top, unless a replay just led back here.
+	return int(left.scroll) if left.get("page")==page and (host.mode!="home" or left.get("replay",false)) else 0
+
+## The page a solo replay or a watched Hard run was opened from. It opens
+## another scene and Home is built again after it, so this outlives the flow.
+static var _opened_from: Dictionary = {}
+
+func _note_opened_from() -> void:
+	_opened_from={"together":host.mode in [MODE_SHARED_REPLAYS,MODE_SHARED_MEMORIES],"key":str(_selected_solo_attempt.get("key","")),"part":int(_selected_solo_attempt.get("part",0)),"room":shared_replay_room,"part_id":_shared_preview_id,"scroll":int(_left_list.get("scroll",0)) if host.mode==MODE_SOLO_REPLAY_ATTEMPT else _drawn_scroll()}
+
+## Back from a replay that opened another scene (Main, on LeaveRoute.REPLAYS):
+## the same tab, room or attempt, part and place in the list.
+func show_after_replay() -> void:
+	var from := _opened_from
+	_opened_from={}
+	if from.get("together",false):
+		shared_replay_room=from.room
+		_shared_preview_id=from.part_id
+		_left_list={"page":shared_replay_room,"scroll":from.scroll,"replay":true}
+		show_shared_replays()
+		return
+	if not from.is_empty():
+		_selected_solo_attempt={"key":from.key,"part":from.part}
+		_left_list={"page":"solo","scroll":from.scroll,"replay":true}
+	show_collection()
 
 func _solo_collection_entries() -> Array:
 	# Flat, ordered list of saved solo recordings: every discovered chapter
@@ -349,28 +381,51 @@ func _solo_collection_entries() -> Array:
 		var pending: Dictionary=solo_replays.pending_chapters()
 		for row: Dictionary in solo_replay_index.rows():
 			if pending.has(str(row.chapter_key)): scanned.append(row)
-	# A removed part is not listed, but a later part still plays from it.
 	var groups: Dictionary={}
-	var every_row: Dictionary={}
 	for row: Dictionary in scanned:
 		var group_key := str(row.get("chapter_key",""))+":"+str(row.get("attempt_id",row.get("source_id","")))
-		if not every_row.has(group_key): every_row[group_key]=[]
-		every_row[group_key].append(row)
-		if solo_replay_visibility.is_hidden(row): continue
 		if not groups.has(group_key): groups[group_key]=[]
 		groups[group_key].append(row)
-	var ordered_groups: Array=[]
-	for group_key: String in groups: ordered_groups.append({"key":group_key,"rows":groups[group_key],"playback_rows":every_row[group_key]})
-	ordered_groups.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return str(a.key)<str(b.key))
-	var attempt_numbers: Dictionary={}
-	for item: Dictionary in ordered_groups:
-		var rows: Array=item.rows
-		rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.stage_index)<int(b.stage_index))
-		var chapter_key := str(rows[0].chapter_key)
-		attempt_numbers[chapter_key]=int(attempt_numbers.get(chapter_key,0))+1
-		var checking: bool=rows.any(func(row: Dictionary) -> bool: return row.get("checking",false))
-		entries.append({"family":"chapter","key":"chapter:"+str(item.key),"rows":rows,"playback_rows":item.playback_rows,"title":"%s · Attempt %d" % [str(rows[0].chapter_title),int(attempt_numbers[chapter_key])],"attempt":int(attempt_numbers[chapter_key]),"chapter_key":chapter_key,"parts":rows.size(),"checking":checking})
+	var attempts: Array=[]
+	for group_key: String in groups:
+		var every_row: Array=groups[group_key]
+		every_row.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.stage_index)<int(b.stage_index))
+		attempts.append({"key":group_key,"rows":every_row,"contents":every_row.map(func(row: Dictionary) -> String: return str(row.content_id)),"at":int(every_row[0].get("updated_at",0)),"current":not every_row[0].get("archived",false)})
+	# Oldest first while they are numbered, the one still being played last of all.
+	attempts.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if a.at!=b.at: return a.at<b.at
+		return b.current if a.current!=b.current else a.key<b.key)
+	var by_chapter: Dictionary={}
+	for item: Dictionary in attempts:
+		var chapter_key := str(item.rows[0].chapter_key)
+		if not by_chapter.has(chapter_key): by_chapter[chapter_key]=[]
+		by_chapter[chapter_key].append(item)
+	for chapter_key: String in by_chapter:
+		var number := 0
+		var played: Array=by_chapter[chapter_key]
+		for index in range(played.size()):
+			var item: Dictionary=played[index]
+			if _inside_another(item.contents,played,index): continue
+			number+=1
+			# A removed part is not listed, but a later part still plays from it.
+			var rows: Array=item.rows.filter(func(row: Dictionary) -> bool: return not solo_replay_visibility.is_hidden(row))
+			if rows.is_empty(): continue
+			var checking: bool=rows.any(func(row: Dictionary) -> bool: return row.get("checking",false))
+			entries.append({"family":"chapter","key":"chapter:"+str(item.key),"rows":rows,"playback_rows":item.rows,"title":"%s · Attempt %d" % [str(rows[0].chapter_title),number],"attempt":number,"chapter_key":chapter_key,"parts":rows.size(),"checking":checking,"at":item.at})
+	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if a.at!=b.at: return a.at>b.at
+		return a.attempt>b.attempt if a.chapter_key==b.chapter_key else a.chapter_key<b.chapter_key)
 	return entries
+
+## Whether another attempt holds these same parts and maybe more: trying a later
+## stage again keeps the whole attempt and plays on from a copy of its start.
+static func _inside_another(contents: Array, attempts: Array, own: int) -> bool:
+	for index in range(attempts.size()):
+		var other: Array=attempts[index].contents
+		if index==own or other.size()<contents.size() or other.slice(0,contents.size())!=contents: continue
+		# Of two alike, the later one is listed.
+		if other.size()>contents.size() or index>own: return true
+	return false
 
 func _select_solo_entry(entries: Array) -> void:
 	# Keep the previewed recording selected across redraws; default to the first
@@ -398,10 +453,13 @@ func launch_hard_run(run: Dictionary, part: int) -> void:
 	if host.mode not in [MODE_COLLECTION,MODE_SHARED_REPLAYS,MODE_SHARED_MEMORIES]: return
 	var chapter_key := str(run.get("chapter_key",""))
 	var scene := ChapterRegistry.solo_scene(chapter_key)
-	if scene.is_empty(): return
+	if scene.is_empty():
+		host._toast(PlayerCopy.REPLAY_OLD_VERSION)
+		return
+	_note_opened_from()
 	var request := {"chapter_key":chapter_key,"kind":"watch","id":str(run.get("id","")),"part":part}
 	if ChapterRegistry.descriptor(chapter_key).premium: await host._open_premium_chapter(scene,{},request)
-	else: host._open_chapter_preview(scene,{},request)
+	else: await host._open_chapter_preview(scene,{},request)
 
 func _solo_part_subtitle(parts: int) -> String:
 	return "%d %s · Saved offline" % [parts,"part" if parts==1 else "parts"]
@@ -534,7 +592,7 @@ func _replay_row_title(title: Button) -> void:
 	for state: String in ["hover","pressed","hover_pressed"]:
 		title.add_theme_color_override("font_"+state+"_color",MINT)
 
-func _replay_row_card(thumb_key: String, title_text: String, caption_text: String, selected: bool, open: Callable, enabled: bool=true, below: Control=null) -> Dictionary:
+func _replay_row_card(thumb_key: String, title_text: String, caption_text: String, selected: bool, open: Callable, below: Control=null) -> Dictionary:
 	## Shared Solo/Together replay row. The whole card is one tap target: an
 	## invisible full-card button sits under the art, title and caption, which
 	## let presses through, so the caption, art and padding select the row like
@@ -556,7 +614,6 @@ func _replay_row_card(thumb_key: String, title_text: String, caption_text: Strin
 	hit.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	if _replay_hit_style == null: _replay_hit_style=StyleBoxEmpty.new()
 	for state: String in ["normal","hover","pressed","hover_pressed","disabled","focus"]: hit.add_theme_stylebox_override(state,_replay_hit_style)
-	hit.disabled=not enabled
 	hit.pressed.connect(open)
 	panel.add_child(hit)
 	var pad := MarginContainer.new()
@@ -582,7 +639,6 @@ func _replay_row_card(thumb_key: String, title_text: String, caption_text: Strin
 	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.custom_minimum_size.y=48
 	_replay_row_title(title)
-	title.disabled=not enabled
 	textcol.add_child(title)
 	var caption: Label = host._paragraph(caption_text,260)
 	caption.add_theme_font_size_override("font_size",17)
@@ -595,7 +651,7 @@ func _replay_row_card(thumb_key: String, title_text: String, caption_text: Strin
 		textcol.add_child(gap)
 		textcol.add_child(below)
 	rowbox.add_child(textcol)
-	return {"panel":panel,"rowbox":rowbox,"title":title,"hit":hit}
+	return {"panel":panel,"rowbox":rowbox}
 
 ## Try counts for the list being drawn (services/turn_tries.gd), read once a draw.
 var _turn_tries: RefCounted
@@ -786,19 +842,26 @@ func _solo_collection_row(entry: Dictionary, selected: bool, wide: bool) -> Cont
 	var key := str(entry.get("key",""))
 	var open := func():
 		# The row may have been checked since it was drawn.
-		_selected_solo_attempt=_solo_entries_by_key.get(key,entry).duplicate()
+		var tapped: Dictionary=_solo_entries_by_key.get(key,entry).duplicate()
+		if not wide and tapped.get("checking",false):
+			host._toast(PlayerCopy.REPLAY_CANT_PLAY_NOW)
+			return
+		_selected_solo_attempt=tapped
 		_selected_solo_attempt["part"]=0
 		if wide: show_collection()
 		else: _show_solo_replay_attempt()
-	# A row still being checked opens nothing that could play it.
-	var card := _replay_row_card(str(entry.get("chapter_key","")),str(entry.get("title","Replay")),_solo_part_subtitle(int(entry.get("parts",1))),selected,open,wide or not entry.get("checking",false))
+	var card := _replay_row_card(str(entry.get("chapter_key","")),str(entry.get("title","Replay")),_solo_part_subtitle(int(entry.get("parts",1))),selected,open)
 	var panel: PanelContainer=card.panel
 	var rowbox: HBoxContainer=card.rowbox
-	var play := _solo_watch_button("Play",entry,0,false,true)
+	# The row is the whole attempt, so its Play plays every part.
+	var play := _solo_watch_button("Play",entry,int(entry.get("parts",1))-1,false,true,true)
 	play.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	rowbox.add_child(play)
-	_solo_row_views[key]={"title":card.title,"hit":card.hit,"play":play}
 	return panel
+
+## A solo part's number is its stage's, so the parts left keep theirs when one is removed.
+static func _solo_part_number(rows: Array, part: int) -> int:
+	return int(rows[part].stage_index)+1 if part<rows.size() else part+1
 
 func _fill_solo_preview(preview: VBoxContainer) -> void:
 	var entry := _selected_solo_attempt
@@ -814,7 +877,7 @@ func _fill_solo_preview(preview: VBoxContainer) -> void:
 		chips.add_theme_constant_override("h_separation",8)
 		chips.add_theme_constant_override("v_separation",6)
 		for index in range(parts):
-			chips.add_child(_part_chip("Part %d" % (index+1),index==part,func(selected_index=index): _selected_solo_attempt["part"]=selected_index; show_collection()))
+			chips.add_child(_part_chip("Part %d" % _solo_part_number(entry.rows,index),index==part,func(selected_index=index): _selected_solo_attempt["part"]=selected_index; show_collection()))
 		preview.add_child(chips)
 		var part_rows: Array=entry.get("rows",[])
 		if part<part_rows.size():
@@ -824,7 +887,7 @@ func _fill_solo_preview(preview: VBoxContainer) -> void:
 	else:
 		var part_rows: Array=entry.get("rows",[])
 		var line_turns: Array=_solo_turns(part_rows[part]) if part<part_rows.size() else []
-		preview.add_child(_part_line(host._label("Part %d / %d" % [part+1,parts],17,MUTED),line_turns,_part_title(part_rows[part]) if part<part_rows.size() else "",_solo_turn_watch.bind(entry,part)))
+		preview.add_child(_part_line(host._label("Part %d / %d" % [_solo_part_number(part_rows,part),RoomStages.count(ChapterRegistry.definition(str(entry.get("chapter_key",""))))],17,MUTED),line_turns,_part_title(part_rows[part]) if part<part_rows.size() else "",_solo_turn_watch.bind(entry,part)))
 	preview.add_child(_solo_watch_button("Watch replay",entry,part,true))
 	var secondary := HBoxContainer.new()
 	secondary.add_theme_constant_override("separation",10)
@@ -843,15 +906,45 @@ func _fill_solo_preview(preview: VBoxContainer) -> void:
 	preview.add_child(secondary)
 	_fit_replay_preview.call_deferred(preview)
 
-## `from_first`: play every listed part from the first, ending with `part`.
+## `from_first`: play every listed part from the first to the last, whatever `part` says.
 func _play_solo_entry(entry: Dictionary, part: int, from_first: bool = false) -> void:
-	if entry.get("checking",false): return
 	var rows: Array=entry.get("rows",[])
 	if rows.is_empty(): return
 	var chosen := clampi(part,0,rows.size()-1)
+	if entry.get("checking",false):
+		var view: int=host.store_view_generation
+		var checked := await _checked_solo_entry(entry,rows[chosen])
+		if view!=host.store_view_generation: return
+		if checked.is_empty():
+			host._toast(PlayerCopy.REPLAY_CANT_PLAY_NOW)
+			return
+		entry=checked
+		rows=entry.rows
+		chosen=entry.part
+	# A play of every part leaves the part picked on the page as it was.
+	var picked := int(_selected_solo_attempt.get("part",0)) if _selected_solo_attempt.get("key")==entry.get("key") else 0
+	if from_first: chosen=rows.size()-1
 	_selected_solo_attempt=entry.duplicate(true)
-	_selected_solo_attempt["part"]=chosen
+	_selected_solo_attempt["part"]=picked if from_first else chosen
 	await _launch_modern_solo_replay(rows[chosen],int(rows[0].get("stage_index",0)) if from_first else -1)
+
+## The view whose Watch/Play tap waits for its row's check (service_solo_collection goes on with the scan).
+var _solo_check_wait := -1
+
+## `entry` once its level's recordings are checked, with `row`'s place as
+## "part"; {} when the check does not list that part, or the page moved on.
+func _checked_solo_entry(entry: Dictionary, row: Dictionary) -> Dictionary:
+	var view: int=host.store_view_generation
+	_solo_check_wait=view
+	while host.is_inside_tree() and view==host.store_view_generation and solo_replays.scan_pending() and solo_replays.pending_chapters().has(entry.chapter_key):
+		await host.get_tree().process_frame
+	if not host.is_inside_tree() or view!=host.store_view_generation: return {}
+	_solo_check_wait=-1
+	for fresh: Dictionary in _solo_collection_entries():
+		if fresh.key!=entry.key or fresh.checking: continue
+		for index in range(fresh.rows.size()):
+			if fresh.rows[index].id==row.id: return fresh.merged({"part":index})
+	return {}
 
 ## A button in the All turns menu that plays the part, whatever the turn tapped.
 func _solo_turn_watch(text: String, entry: Dictionary, part: int) -> Button:
@@ -873,12 +966,8 @@ func _squeezable(button: Button) -> void:
 
 func _solo_watch_button(text: String, entry: Dictionary, part: int, primary: bool, row: bool=false, from_first: bool=false) -> Button:
 	## Chapter replays open another scene, so their wait shows before it loads.
-	var launch := func(): await _play_solo_entry(entry,part,from_first)
-	if entry.get("checking",false):
-		var waiting: Button = host._list_button(text,launch,primary) if row else host._button(text,launch,primary)
-		waiting.disabled=true
-		return waiting
-	return _replay_launch_button(text,launch,primary,row)
+	## A row still being checked opens once its check ends, with the same wait.
+	return _replay_launch_button(text,func(): await _play_solo_entry(_solo_entries_by_key.get(str(entry.get("key","")),entry),part,from_first),primary,row)
 
 func _replay_launch_button(text: String, launch: Callable, primary: bool, row: bool=false) -> Button:
 	var button: Button = host._list_button(text,launch,primary) if row else host._button(text,launch,primary)
@@ -945,7 +1034,8 @@ func cancel_solo_collection_scan() -> void:
 func service_solo_collection() -> void:
 	if host.mode != MODE_COLLECTION: return
 	# A Watch/Play wait owns the screen until the replay opens or is refused.
-	if solo_replays == null or _replay_launch_view == host.store_view_generation: return
+	var launching: bool=_replay_launch_view == host.store_view_generation
+	if solo_replays == null or (launching and _solo_check_wait != host.store_view_generation): return
 	if solo_replays.scan_pending():
 		var finished: bool=not solo_replays.advance_scan()
 		var progress: Dictionary=_solo_scan_progress()
@@ -961,7 +1051,7 @@ func service_solo_collection() -> void:
 			# the app still opens the full list next time.
 			_store_solo_snapshot()
 	var now := Time.get_ticks_msec()
-	if not _solo_collection_dirty: return
+	if launching or not _solo_collection_dirty: return
 	# Do not change rows under a press or drag on the list; a stuck pointer
 	# state can hold them back only briefly. A press on a button always waits.
 	if TouchInput.press_held(host.overlay): return
@@ -971,6 +1061,7 @@ func service_solo_collection() -> void:
 func _show_solo_replay_attempt() -> void:
 	# From the list, or back from removing one of its parts.
 	if host.mode not in [MODE_COLLECTION,MODE_CONFIRM_DELETE] or _selected_solo_attempt.is_empty() or _selected_solo_attempt.get("checking",false): return
+	_leave_list()
 	host.mode=MODE_SOLO_REPLAY_ATTEMPT
 	_turn_tries=TurnTries.new()
 	_faces=EndReactionStore.new()
@@ -1038,7 +1129,11 @@ func _launch_modern_solo_replay(selected: Dictionary, start: int = -1) -> void:
 	if context.is_empty():
 		host._toast(PlayerCopy.REPLAY_OLD_VERSION)
 		return
-	if start >= 0 and start <= int(context.selected_stage_index): context["start_stage_index"] = start
+	_note_opened_from()
+	if start >= 0 and start <= int(context.selected_stage_index):
+		context["start_stage_index"] = start
+		# A removed part is not played; the parts after it still start from what it left.
+		context["skipped_stage_indexes"] = _selected_solo_attempt.get("playback_rows",[]).filter(solo_replay_visibility.is_hidden).map(func(row: Dictionary) -> int: return int(row.stage_index))
 	var scene: String = ChapterRegistry.solo_scene(chapter_key)
 	if scene.is_empty():
 		host._toast(PlayerCopy.REPLAY_OLD_VERSION)
@@ -1046,12 +1141,13 @@ func _launch_modern_solo_replay(selected: Dictionary, start: int = -1) -> void:
 	if ChapterRegistry.descriptor(chapter_key).premium:
 		await host._open_premium_chapter(scene,context)
 	else:
-		host._open_chapter_preview(scene,context)
+		await host._open_chapter_preview(scene,context)
 
 func _confirm_remove_solo_part(row: Dictionary) -> void:
 	# From a part list (narrow) or the list's preview card (wide).
 	if host.mode not in [MODE_COLLECTION,MODE_SOLO_REPLAY_ATTEMPT] or solo_replay_visibility.is_hidden(row): return
 	var from_parts: bool=host.mode==MODE_SOLO_REPLAY_ATTEMPT
+	_leave_list()
 	host.mode=MODE_CONFIRM_DELETE
 	var card: VBoxContainer = host._card(700)
 	card.add_child(host._label("Remove this replay?",32,CREAM,true))
@@ -1122,14 +1218,17 @@ func show_shared_replays(wanted: String = "") -> void:
 	host.shared_replays.configure_context_factory(host._room_context_factory())
 	# Queue the local check before the only draw, so the first frame already
 	# carries its loading bar rather than an empty state.
-	host.shared_replays.begin_local_load()
+	host.shared_replays.begin_local_load(shared_replay_room)
 	_open_default_shared_room()
 
-func _listed_shared_rooms() -> Array:
-	# Rooms whose local verification still retains at least one saved replay and
-	# that the player is allowed to open here.
+## Rooms whose local verification still retains at least one saved replay and
+## that the player is allowed to open here. The picker also offers the room on
+## screen and finished rooms a refresh found that this phone holds nothing of.
+func _listed_shared_rooms(picker: bool = false) -> Array:
 	if host.shared_replays == null: return []
-	var rooms: Array = host.shared_replays.rooms().filter(func(room: Dictionary): return not host.shared_replays.memories(SharedReplays._room_key(room),true).is_empty()).filter(_replay_room_allowed)
+	var rooms: Array = host.shared_replays.rooms().filter(func(room: Dictionary) -> bool:
+		var key: String = SharedReplays._room_key(room)
+		return not host.shared_replays.memories(key,true).is_empty() or (picker and (key == shared_replay_room or host.shared_replays.elsewhere(key)))).filter(_replay_room_allowed)
 	# Newest first; rooms this phone has no time for keep their order after them.
 	var order: Array = []
 	for index in range(rooms.size()): order.append([host.shared_replays.updated_at(rooms[index]),index])
@@ -1137,9 +1236,11 @@ func _listed_shared_rooms() -> Array:
 	return order.map(func(item: Array) -> Dictionary: return rooms[item[1]])
 
 func _default_shared_replay_key() -> String:
-	# Prefer the room viewed earlier this session; otherwise the first listed
-	# room. Returns "" when nothing can be shown yet (still loading or empty).
+	# Prefer the room viewed earlier this session; otherwise the newest saved
+	# room, then one a refresh found. Returns "" when nothing can be shown yet
+	# (still loading or empty).
 	var rooms := _listed_shared_rooms()
+	if rooms.is_empty(): rooms = host.shared_replays.rooms().filter(func(room: Dictionary) -> bool: return host.shared_replays.elsewhere(SharedReplays._room_key(room))).filter(_replay_room_allowed)
 	if rooms.is_empty(): return ""
 	for room: Dictionary in rooms:
 		if SharedReplays._room_key(room) == shared_replay_room: return shared_replay_room
@@ -1253,7 +1354,9 @@ func _draw_shared_replay_empty(message: String="", settled: bool=true) -> void:
 	left.add_child(host._label("Together",24,MINT,true))
 	left.add_child(host._paragraph(PlayerCopy.MAIN_529CFAE68DF1,630))
 	_add_shared_replay_loading_bar(left,shell.wide)
-	var status: String=message if not message.is_empty() else host.shared_replays.last_error
+	var status: String=message
+	for line: String in [host.shared_replays.last_error,host.shared_replays.local_error()]:
+		if status.is_empty(): status=line
 	var refresh: Button = host._button("Refresh shared rooms",func(): _shared_refresh_tap(_refresh_shared_replay_rooms),false)
 	refresh.disabled=host.shared_replays.busy()
 	if host.shared_replays.local_loading():
@@ -1302,7 +1405,9 @@ func show_shared_replay_room(key: String) -> void:
 	if host.shared_replays==null or not host._relay_identity().ready or not _replay_key_allowed(key): return
 	if key!=shared_replay_room: _shared_preview_id=""
 	shared_replay_room=key
-	_draw_shared_replay_memories(host.shared_replays.memories(key, host.shared_replays.local_loading()))
+	# A room saved since the last check is read now; while rooms are checked, only what is.
+	if not host.shared_replays.local_loading(): host.shared_replays.memories(key)
+	_draw_shared_replay_memories(host.shared_replays.listed(key))
 	_check_shared_room_parts(key)
 	_fetch_missing_shared_photos(key)
 
@@ -1357,7 +1462,7 @@ func _shared_replay_key_for_room(room_id: String) -> String:
 func _draw_shared_replay_memories(rows: Array, message: String="") -> void:
 	if not _replay_key_allowed(shared_replay_room): return
 	# A redraw of the same room (a checked room arriving) keeps the scroll offset.
-	var kept_scroll: int=host._bounded_card_scroll.scroll_vertical if host.mode == MODE_SHARED_MEMORIES and _shared_drawn_room == shared_replay_room and is_instance_valid(host._bounded_card_scroll) else 0
+	var kept_scroll := _list_scroll(shared_replay_room,host.mode == MODE_SHARED_MEMORIES and _shared_drawn_room == shared_replay_room)
 	_shared_drawn_room=shared_replay_room
 	_turn_tries=TurnTries.new()
 	_faces=EndReactionStore.new()
@@ -1400,9 +1505,9 @@ func _draw_shared_replay_memories(rows: Array, message: String="") -> void:
 	if kept_scroll>0: _restore_replay_scroll.call_deferred(shell.scroll,kept_scroll)
 
 func _add_shared_room_selector(left: VBoxContainer) -> void:
-	# "Choose another room" lists every shared room that still has a saved
-	# replay by chapter title and partner, so switching stays on this view.
-	var rooms: Array=_listed_shared_rooms()
+	# "Choose another room" lists every shared room by chapter title and
+	# partner, so switching stays on this view.
+	var rooms: Array=_listed_shared_rooms(true)
 	if rooms.size()<=1: return
 	var option := OptionButton.new()
 	# A selector is a secondary control; Watch replay stays the one cream action.
@@ -1448,7 +1553,7 @@ func _shared_memory_row(row: Dictionary, part: int, selected: bool, wide: bool) 
 			if not row.get("cached",false): _save_shared_memory(key,row)
 		else:
 			_open_shared_memory(key,row)
-	var card := _replay_row_card(_shared_room_thumb_key(),str(row.get("title","Replay")),"Part %d · %s" % [part,"Saved offline" if row.get("cached",false) else "Download replay"],selected,open,true,_tries_row(_shared_turns(row)))
+	var card := _replay_row_card(_shared_room_thumb_key(),str(row.get("title","Replay")),"Part %d · %s" % [part,"Saved offline" if row.get("cached",false) else "Download replay"],selected,open,_tries_row(_shared_turns(row)))
 	var panel: PanelContainer=card.panel
 	var rowbox: HBoxContainer=card.rowbox
 	var play := _shared_watch_button("Play",key,row,false,true)
@@ -1630,7 +1735,10 @@ func _can_delete_shared_memory(key: String) -> bool:
 	return host.shared_replays != null and not host.shared_replays.busy() and not _shared_photo_sync and not _shared_archive_sync and (host.relay_session == null or not host.relay_session.busy()) and not host.application_backgrounded and host._relay_identity().ready and key == shared_replay_room and _replay_key_allowed(key)
 
 func _confirm_delete_shared_memory(key: String, row: Dictionary) -> void:
-	if host.mode != MODE_SHARED_MEMORIES or not row.get("cached",false) or not _can_delete_shared_memory(key): return
+	if host.mode != MODE_SHARED_MEMORIES or not row.get("cached",false): return
+	if not _can_delete_shared_memory(key):
+		host._toast(PlayerCopy.REFUSED_UNAVAILABLE)
+		return
 	var expected: Dictionary = {}
 	for entry: Dictionary in host.shared_replays.local_entries(key):
 		if SharedReplays.summary(entry) == row:
@@ -1638,6 +1746,7 @@ func _confirm_delete_shared_memory(key: String, row: Dictionary) -> void:
 			break
 	if expected.is_empty(): return
 	var owner: Dictionary = host._relay_identity()
+	_leave_list()
 	host.mode=MODE_CONFIRM_DELETE
 	var card: VBoxContainer = host._card(700)
 	card.add_child(host._label("Delete replay?",32,CREAM,true))
@@ -1648,7 +1757,10 @@ func _confirm_delete_shared_memory(key: String, row: Dictionary) -> void:
 		var current_card: Variant = card_reference.get_ref()
 		return is_instance_valid(current_card) and current_card.is_inside_tree() and host.mode == MODE_CONFIRM_DELETE
 	card.add_child(host._button("Delete",func():
-		if not current.call() or owner != host._relay_identity() or not _can_delete_shared_memory(key): return
+		if not current.call() or owner != host._relay_identity(): return
+		if not _can_delete_shared_memory(key):
+			host._toast(PlayerCopy.REFUSED_UNAVAILABLE)
+			return
 		var removed: bool = host.shared_replays.remove_memory(key,str(row.id),expected)
 		_draw_shared_replay_memories(host.shared_replays.listed(key),"Replay deleted" if removed else host.shared_replays.last_error),false,host.DELETE_LOOK))
 	host._retry_cancel = func():
@@ -1666,12 +1778,18 @@ func _check_shared_room_parts(key: String) -> void:
 	# The replay collection may be saving a part for this room: wait for it
 	# briefly rather than skip the check until the player refreshes by hand.
 	_shared_parts_checked[key] = false
-	var deadline := Time.get_ticks_msec() + 10000
-	while host.shared_replays.busy() and Time.get_ticks_msec() < deadline and key == shared_replay_room and host.mode == MODE_SHARED_MEMORIES:
-		await host.get_tree().create_timer(0.1).timeout
-	if key == shared_replay_room and host.mode == MODE_SHARED_MEMORIES and await _refresh_shared_replay_memories(): _shared_parts_checked[key] = true
+	if await _shared_replays_idle(key) and await _refresh_shared_replay_memories(): _shared_parts_checked[key] = true
 	else: _shared_parts_checked.erase(key)
 
+## Waits, at most 10 s, for the collection to end what it is doing (checking the
+## saved rooms, saving a part). False when it did not or the room was left.
+func _shared_replays_idle(key: String) -> bool:
+	var here := func() -> bool: return host.is_inside_tree() and key == shared_replay_room and host.mode == MODE_SHARED_MEMORIES
+	var deadline := Time.get_ticks_msec() + 10000
+	while here.call() and host.shared_replays.busy() and Time.get_ticks_msec() < deadline: await host.get_tree().create_timer(0.1).timeout
+	return here.call() and not host.shared_replays.busy()
+
+## True when the server answered; a check that failed is made again on the next visit.
 func _refresh_shared_replay_memories() -> bool:
 	if host._update_gate_active(): return false
 	if host.shared_replays==null or host.shared_replays.busy() or not host._relay_identity().ready or not _replay_key_allowed(shared_replay_room): return false
@@ -1679,11 +1797,12 @@ func _refresh_shared_replay_memories() -> bool:
 	var key: String = context.key
 	# A finger on the page lifts first; then the checks above hold again or nothing starts.
 	if not await TouchInput.redraw_when_released(host.overlay,func() -> bool: return _shared_room_current(context) and not host.shared_replays.busy(),
-		func() -> void: _draw_shared_room_status(context,host.shared_replays.memories(key),"Checking completed stages…")): return false
-	var rows: Array=await host.shared_replays.refresh_memories(key)
+		func() -> void: _draw_shared_room_status(context,host.shared_replays.listed(key),"Checking completed stages…")): return false
+	await host.shared_replays.refresh_memories(key)
+	var answered: bool = host.shared_replays.last_error.is_empty()
 	_shared_refresh_gap.done(Time.get_ticks_msec())
-	if _shared_room_current(context): await _redraw_shared_room(context,"",func() -> Array: return rows)
-	return true
+	if _shared_room_current(context): await _redraw_shared_room(context)
+	return answered
 
 ## The Together page as one task found it, captured once as
 ## _friends_route_context does for Friends: its room, its view and the player.
@@ -1703,11 +1822,11 @@ func _draw_shared_room_status(context: Dictionary, rows: Array, message: String)
 ## Automatic Together-page redraws (parts or photos that landed, a task that
 ## ended) wait for a finger on the page to lift, then redraw only while the page
 ## is still the context's and `still` holds, so a row never rebuilds under a tap.
-## rows defaults to the room's listed parts. False when the page moved on.
-func _redraw_shared_room(context: Dictionary, message: String = "", rows: Callable = Callable(), still: Callable = Callable()) -> bool:
+## False when the page moved on.
+func _redraw_shared_room(context: Dictionary, message: String = "", still: Callable = Callable()) -> bool:
 	var key: String = context.key
 	return await TouchInput.redraw_when_released(host.overlay,func() -> bool: return _shared_room_current(context) and (not still.is_valid() or still.call()),
-		func() -> void: _draw_shared_replay_memories(rows.call() if rows.is_valid() else host.shared_replays.listed(key),message))
+		func() -> void: _draw_shared_replay_memories(host.shared_replays.listed(key),message))
 
 func _sync_shared_photos() -> void:
 	if host._update_gate_active(): return
@@ -1730,7 +1849,7 @@ func _fetch_missing_shared_photos(key: String) -> void:
 	var result := await _fetch_shared_room_photos(key, true)
 	if int(result.get("fetched",0)) == 0 or context.owner != host._relay_identity(): return
 	if is_instance_valid(host.shared_replay_child): host.shared_replay_child.refresh_photos()
-	else: await _redraw_shared_room(context,"",Callable(),func() -> bool: return not _shared_archive_sync and not _shared_photo_sync)
+	else: await _redraw_shared_room(context,"",func() -> bool: return not _shared_archive_sync and not _shared_photo_sync)
 
 ## The one path that brings a friend's turn photos for a Together room into this
 ## phone's photo library. With missing_only it asks only for the friend's turns
@@ -1789,15 +1908,28 @@ func _sync_shared_archive() -> void:
 
 ## Downloads and saves one listed part without playing it, then shows it saved.
 func _save_shared_memory(key: String, row: Dictionary) -> void:
-	if host.shared_replays==null or host.shared_replays.busy() or not host._relay_identity().ready or not _replay_key_allowed(key): return
+	if host.shared_replays==null or not host._relay_identity().ready or not _replay_key_allowed(key): return
+	if not await _shared_part_turn(key): return
 	var context := _shared_room_context()
-	context.key = key
 	var entry: Dictionary=await host.shared_replays.open_memory(key,str(row.id),row)
 	if not _shared_room_current(context): return
 	if entry.is_empty(): _toast_open_failed(); return
 	await _redraw_shared_room(context)
 	_shared_photo_checked.erase(key)
 	_fetch_missing_shared_photos(key)
+
+## The tap on a part not saved yet that still counts: the last one on this page.
+var _shared_part_tap := 0
+
+## Its download waits for what the collection is doing. False when it can't
+## start, which it says, or when the page was left or another part was tapped.
+func _shared_part_turn(key: String) -> bool:
+	_shared_part_tap += 1
+	var tap := _shared_part_tap
+	var idle := await _shared_replays_idle(key)
+	if tap != _shared_part_tap or key != shared_replay_room or host.mode != MODE_SHARED_MEMORIES: return false
+	if not idle: host._toast(PlayerCopy.REPLAY_CANT_PLAY_NOW)
+	return idle
 
 ## A part that did not open says why when the collection knows, and never nothing.
 func _toast_open_failed() -> void:
@@ -1806,9 +1938,10 @@ func _toast_open_failed() -> void:
 
 func _open_shared_memory(key: String, row: Dictionary) -> void:
 	if host.shared_replays==null or is_instance_valid(host.shared_replay_child) or not _replay_key_allowed(key): return
-	if (host.shared_replays.busy() and not row.get("cached",false)) or not host._relay_identity().ready:
+	if not host._relay_identity().ready:
 		host._toast(PlayerCopy.REPLAY_CANT_PLAY_NOW)
 		return
+	if not row.get("cached",false) and not await _shared_part_turn(key): return
 	var view: int = host.store_view_generation
 	var owner: Dictionary = host._relay_identity()
 	var entry: Dictionary=await host.shared_replays.open_memory(key,str(row.id),row)
@@ -1822,6 +1955,7 @@ func _open_shared_memory(key: String, row: Dictionary) -> void:
 
 func _play_shared_entries(entries: Array) -> void:
 	if entries.is_empty() or host.mode != MODE_SHARED_MEMORIES or not host._relay_identity().ready or is_instance_valid(host.shared_replay_child) or not _replay_key_allowed(shared_replay_room): return
+	_leave_list()
 	host.lifecycle_generation+=1
 	host.mode=MODE_SHARED_REPLAY
 	host.ui.visible=false

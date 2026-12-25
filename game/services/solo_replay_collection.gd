@@ -116,6 +116,9 @@ var _trusted_dirty := false
 var _total := 0
 var _done := 0
 var last_error := ""
+## When a saved file last changed (Unix seconds): what puts attempts in the
+## order they were played. Tests set their own.
+var modified_time: Callable = func(path: String) -> int: return FileAccess.get_modified_time(path)
 
 func _init(source_paths: Dictionary = {}, verified_path: String = VERIFIED_PATH) -> void:
 	_verified_path = verified_path
@@ -207,7 +210,7 @@ func advance_scan() -> bool:
 			_verified[snapshot.key] = known
 			_trust(snapshot.key, str(job.chapter))
 			_done += 1
-			_adopt(job, known)
+			_adopt(job, known, _updated_at(snapshot))
 		elif not _read_snapshot(snapshot):
 			_done += 1
 		else:
@@ -269,6 +272,7 @@ func _post(job: Dictionary, snapshot: Dictionary) -> void:
 			return
 	var posted := job.duplicate(true)
 	posted.key = snapshot.key
+	posted.updated_at = _updated_at(snapshot)
 	_posted.append(posted)
 	_channel.post([snapshot, _validator(job), _trusted.has(snapshot.key)])
 
@@ -282,7 +286,7 @@ func _take_results() -> void:
 		_taken += 1
 		_done += 1
 		_remember(job, result)
-		_adopt(job, result)
+		_adopt(job, result, int(job.updated_at))
 
 static func _verify_queue(channel: Channel) -> void:
 	while true:
@@ -323,12 +327,19 @@ func _reap_retired() -> bool:
 	_retired_from = 0
 	return true
 
-func _adopt(_job: Dictionary, result: Variant) -> void:
+func _updated_at(snapshot: Dictionary) -> int:
+	return snapshot.files.map(func(file: Dictionary) -> int: return modified_time.call(file.path)).max()
+
+func _adopt(_job: Dictionary, result: Variant, updated_at: int) -> void:
 	# Rows arrive built by the worker; they are shared, never mutated, and
-	# copied only when read through items() or settled_items().
+	# copied whole only when read through items() or settled_items(). The time
+	# is the file's, not its bytes', so each listed row carries it beside them.
 	if result is Dictionary and result.get("ok", false):
 		for row: Variant in result.get("rows", []):
-			if row is Dictionary: _rows.append(row)
+			if not row is Dictionary: continue
+			var listed: Dictionary = row.duplicate()
+			listed["updated_at"] = updated_at
+			_rows.append(listed)
 	elif result is Dictionary and result.get("hold", false):
 		last_error = "Some saved replays could not be checked."
 
@@ -501,8 +512,10 @@ static func _rows_for(job: Dictionary, pairs: Variant) -> Array[Dictionary]:
 	# identity to the first accepted contribution, while each part also carries
 	# its own verified content digest. Adding a later pair does not rename the
 	# earlier parts; restarting with different actions produces a new identity.
+	# An archived attempt never changes, and trying a later stage again archives
+	# several with the same first part: each is its own file's attempt.
 	var first_pair: Variant = pairs[0]
-	var attempt_id := Canonical.digest({"chapter":str(job.chapter),"source_family":str(job.source_kind),"first_pair":first_pair})
+	var attempt_id: String = str(job.source_id) if job.source_kind == "archive" else Canonical.digest({"chapter":str(job.chapter),"source_family":str(job.source_kind),"first_pair":first_pair})
 	var definition := Registry.definition(str(job.chapter))
 	var stages: Array = definition.get("stages", [])
 	var chapter_title := str(Registry.descriptor(str(job.chapter)).get("title", ""))
