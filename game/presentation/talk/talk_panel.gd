@@ -66,11 +66,12 @@ func _init(sticker_: Control) -> void:
 	_place()
 
 func say(id: String, mood: String, text: String, replies: Array) -> void:
+	var who := Cast.who(id)
 	# Coming up from out of sight it has nobody to put away first: the one from before a big moment never shows.
 	if not _open: sticker.who = ""
 	_open = true
 	sticker.show_speaker(id, mood)
-	_coming = [id, text, not replies.is_empty()]
+	_coming = [who, text, not replies.is_empty()]
 	_more.visible = false
 	answers.close()
 	if _up <= 0.0: _wide = _wide_to(not replies.is_empty())
@@ -82,7 +83,7 @@ var _coming: Array = []
 ## The name, the face and the first words change together: until the sticker has the new speaker, the last line stays.
 func _put() -> void:
 	if _coming.is_empty() or sticker.changing(): return
-	var who := Cast.who(_coming[0])
+	var who: Dictionary = _coming[0]
 	_tab.recolour(Plank.paint(who.tag))
 	_tab_text.text = who.name
 	_tab.visible = not str(who.name).is_empty()
