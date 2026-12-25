@@ -1265,16 +1265,21 @@ func _recover_transferred_pending() -> Dictionary:
 	return result
 
 
+## Joining changes the initial room revision even if the host is already
+## recording A. Only an ordinary first turn from before any friend was in can be
+## made again over the room as it is after the join.
+static func made_before_join(request: Dictionary, owner: String) -> bool:
+	if request.is_empty() or request.operation != "turns": return false
+	var origin: Dictionary = request.origin
+	return request.body.base_revision == 0 and request.body.branch == 0 and request.body.recording.role == "a" and origin.revision == 0 and origin.branch == 0 and origin.stage_index == 0 and origin.host_id == owner and origin.guest_id == null and origin.active_player_id == owner and origin.active_role == "a" and origin.a_turn_id == null and origin.recording_a == null and origin.completed_pair_ids.is_empty()
+
+
 func _pending_guest_join_recovery() -> bool:
-	# Joining changes the initial room revision even if the host is already
-	# recording A. Only a definitively rejected ordinary first turn can rebase;
-	# an uncertain delivery must always keep its exact request and key.
+	# An uncertain delivery must always keep its exact request and key.
 	if not _guard() or read_only or _state.auth_required or _state.pending.is_empty():
 		return false
 	var request: Dictionary = _state.pending
-	if not request.held or request.error_code != "stale_revision" or request.operation != "turns": return false
-	var origin: Dictionary = request.origin
-	return request.body.base_revision == 0 and request.body.branch == 0 and request.body.recording.role == "a" and origin.revision == 0 and origin.branch == 0 and origin.stage_index == 0 and origin.host_id == _owner and origin.guest_id == null and origin.active_player_id == _owner and origin.active_role == "a" and origin.a_turn_id == null and origin.recording_a == null and origin.completed_pair_ids.is_empty()
+	return request.held and request.error_code == "stale_revision" and made_before_join(request, _owner)
 
 
 func _recover_guest_join() -> bool:
@@ -1287,15 +1292,33 @@ func _recover_guest_join() -> bool:
 	if not _valid_snapshot(room):
 		_remote_hold = true
 		return _error("invalid_snapshot", _refused_room())
-	if room.revision != 1 or room.guest_id == null: return false
+	return rebase_on_join(room) and await _send_pending(false)
+
+
+## Saves the first turn the server turned back as the new request `room` takes,
+## its read just after the friend joined. For a room that is not open,
+## services/unsent_turns.gd asks once the server has refused it.
+func rebase_on_join(room: Dictionary) -> bool:
+	if read_only or _busy != 0: return false
+	var next := rebased_on_join(room)
+	if next.is_empty() or not _persist(next): return false
+	_remote_hold = false
+	_gone = false
+	return true
+
+
+## The room's state with that new request, {} when more than the join changed. It saves nothing.
+func rebased_on_join(room: Dictionary) -> Dictionary:
+	if not _guard() or not made_before_join(_state.pending, _owner) or not _valid_snapshot(room) or room.revision != 1 or room.guest_id == null: return {}
+	var rejected: Dictionary = _state.pending
 	var joined: Dictionary = rejected.origin.duplicate(true)
 	joined.revision = 1
 	joined.guest_id = room.guest_id
 	joined.updated_at = room.updated_at
-	if not Typed.same(joined, room): return false
+	if not Typed.same(joined, room): return {}
 	# A later refresh may already have verified a turn or fork while the held
 	# request remained recoverable. An old join projection cannot roll it back.
-	if not Typed.same(_state.snapshot, rejected.origin) and not Typed.same(_state.snapshot, room): return false
+	if not Typed.same(_state.snapshot, rejected.origin) and not Typed.same(_state.snapshot, room): return {}
 	# Keep the rejected request intact until its replacement is durably written.
 	# Recording bytes and gameplay context do not change; a new key binds the
 	# new revision so later lost-response recovery can still retry exactly.
@@ -1303,13 +1326,10 @@ func _recover_guest_join() -> bool:
 	var body: Dictionary = rejected.body.duplicate(true)
 	body.base_revision = 1
 	body.idempotency_key = _new_key()
-	if body.idempotency_key == rejected.body.idempotency_key: return false
+	if body.idempotency_key == rejected.body.idempotency_key: return {}
 	next.snapshot = room.duplicate(true)
 	next.pending = {"operation":"turns", "body":body, "request_hash":_request_hash("turns", body), "origin":room.duplicate(true), "held":false, "error_code":""}
-	if not _valid_pending(next.pending) or not _persist(next): return false
-	_remote_hold = false
-	_gone = false
-	return await _send_pending(false)
+	return next if _valid_pending(next.pending) else {}
 
 
 func _accept_receipt(value: Variant) -> bool:
@@ -1522,6 +1542,10 @@ func _settle_gone_room(code: String) -> bool:
 	_remote_hold = true
 	_retire_live()
 	return _error(code, PlayerCopy.ROOMS_API_A7ACF38988EE)
+
+## Whether the room's file still holds something old this state left out (_without_outdated).
+func leaves_old_out() -> bool:
+	return _old_room_unkept
 
 ## Whether the room's file may be written over: always, but for one something
 ## old was left out of, which is copied first.

@@ -64,6 +64,8 @@ const HEAD_TICKS := 12
 const TOP_TICKS := 4
 const CLEAN_TICKS := 30
 const BOOSTS_IN_A_ROW := 2
+## What a pip keeps as it steps aside.
+const KEPT: Array[String] = ["air", "boosts"]
 ## Not in the air (flights()).
 const STANDS := -1000
 ## How far past a prop's edge a pip's middle still stands on it, and past a floor's edge it is still caught.

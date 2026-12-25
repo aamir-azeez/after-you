@@ -87,6 +87,7 @@ func _run() -> void:
 		api.player_id = HOST
 		api.device_token = "synthetic-limit-test-only"
 		await _http_caps(server)
+		await _turn_outlives_its_screen(server)
 	else:
 		_check(false, "A local-only HTTP fixture can bind a test port")
 	await process_frame
@@ -177,6 +178,22 @@ func _http_caps(server: Server) -> void:
 	server.reply(_body(Api.MAX_RESPONSE_BYTES + 1))
 	var manifest: Dictionary = await api.request_json(HTTPClient.METHOD_GET, TRANSFER + "/manifest")
 	_check(not manifest.ok and server.paths.size() == 7 and server.paths[-1] == TRANSFER + "/manifest", "The manifest read beside it keeps 4 MiB")
+
+## A solo level replaces the whole screen: a turn already on its way still arrives, a read goes with the screen.
+func _turn_outlives_its_screen(server: Server) -> void:
+	var before := server.paths.size()
+	var leaving := Api.new()
+	root.add_child(leaving)
+	leaving.base_url = api.base_url
+	leaving.request_json(HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/turns", {"idempotency_key": "synthetic"})
+	leaving.request_json(HTTPClient.METHOD_GET, "/v2/capabilities")
+	leaving.free()
+	var carried := func() -> bool: return root.get_children().any(func(node: Node) -> bool: return node is HTTPRequest)
+	_check(carried.call(), "The turn goes on without its screen")
+	server.reply(_body(16))
+	var deadline := Time.get_ticks_msec() + 15000
+	while carried.call() and Time.get_ticks_msec() < deadline: await process_frame
+	_check(server.paths.slice(before) == ["/v2/rooms/" + ROOM + "/turns"] and not carried.call(), "It arrives, alone, and leaves nothing behind (%s)" % [server.paths.slice(before)])
 
 ## A request timer started at the end of a long frame would see that frame's
 ## whole time at once; let two short frames pass first.

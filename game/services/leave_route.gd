@@ -9,9 +9,12 @@ const JOURNEY := "journey"
 ## where a duel's room is listed with its Duel tag.
 const ROOMS := "rooms"
 
-## `online`: a room; `home`: the Home button;
-## `replay_only`: a solo replay opened from Replays, which has no list behind it.
+## A solo replay or a watched Hard run: the Replays list it was opened from
+## (presentation/replays_flow.gd show_after_replay).
+const REPLAYS := "replays"
+
+## `online`: a room; `home`: the Home button; `replay_only`: a replay opened from Replays.
 static func target(online: bool, home: bool, replay_only: bool = false) -> String:
 	if home: return HOME
 	if online: return ROOMS
-	return HOME if replay_only else JOURNEY
+	return REPLAYS if replay_only else JOURNEY

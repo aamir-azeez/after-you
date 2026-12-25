@@ -488,6 +488,7 @@ const PIECE_BUILDERS := {
 	"res://presentation/keepsakes/rolling_rail.gd": "builds nothing: paints its coaster car the pulley's red",
 	"res://presentation/keepsakes/home_bridges.gd": "lays Home's bridges as the shared rope deck and taut bridge pieces (one rule for the level's gap and every keepsake isle)",
 	"res://presentation/kit/new_pieces.gd": "builds the new pieces' decks, moving platforms, rope ladders and swings (rules 20) in the styles they resolve to, for cooperative_world",
+	"res://presentation/kit/drowning.gd": "builds nothing: reads how high a crossing's hand ropes stand (RAIL_HEIGHT), so a pip bonked off goes over them",
 	"res://presentation/kit/prop_rules.gd": "builds nothing: reads how wide each pad and goal style is drawn (drawn_radius), so the level checker keeps pieces apart as drawn",
 	"res://presentation/kit/goal_needs.gd": "builds the small copy of a lever, selector or pad on a goal's need sign, by the kit and style the world resolves for that piece",
 	"res://presentation/tide_world.gd": "lays its stepping stone crossings through the deck kit (kit/pieces/deck.gd), in the hop look the dressing names, so a level's rows are drawn by one rule",
@@ -602,6 +603,7 @@ func _initialize() -> void:
 	_names()
 	_pollen()
 	_saves()
+	_solo_bests()
 	_writes()
 	_taps()
 	_recovery()
@@ -1009,6 +1011,12 @@ func _saves() -> void:
 		_check(false, "%s writes a file itself (line %d): write it through services/atomic_file.gd (write_text, or ConfigFile.encode_to_text into write_text)" % [path, lines[0]])
 	for path: String in SAVE_EXEMPT:
 		_check(seen.has(path), "SAVE_EXEMPT names %s, which writes nothing itself now: delete it" % path)
+
+## Solo best times stay on the phone: only the finish card's line reads them, so no request,
+## cloud save bundle or profile can carry one (services/solo_bests.gd).
+func _solo_bests() -> void:
+	var users: Array = _sources.keys().filter(func(path: String) -> bool: return path != "res://services/solo_bests.gd" and (_sources[path].contains("solo_bests") or _sources[path].contains("solo-bests")))
+	_check(users == ["res://presentation/finish_time_line.gd"], "Only the finish time line reaches the solo best times: %s" % [users])
 
 ## Lines where `source` writes a file without AtomicFile.
 static func _writers(source: String) -> Array[int]:

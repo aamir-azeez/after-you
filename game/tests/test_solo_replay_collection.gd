@@ -173,7 +173,7 @@ func _persisted_trust(archive_path: String) -> void:
 	var bumped := Counting.new(paths, verified)
 	_check(bumped._trusted.is_empty(), "A verifier version change invalidates every recorded check")
 	await _drain(bumped)
-	_check(not CountingRelay.calls.is_empty() and Canonical.same(bumped.items(), trusted_rows), "Sources are replayed again after a version change")
+	_check(not CountingRelay.calls.is_empty() and _same_rows(bumped.items(), trusted_rows), "Sources are replayed again after a version change")
 	var damaged := FileAccess.open(verified, FileAccess.WRITE)
 	damaged.store_string("{not json")
 	damaged.close()
@@ -222,7 +222,7 @@ func _per_chapter_trust(paths: Dictionary, trusted_rows: Array[Dictionary]) -> v
 	var grown := Counting.new(paths, verified)
 	_check(grown._trusted.size() == digests.size(), "Loading checks recorded before a chapter was added keeps all of them")
 	await _drain(grown)
-	_check(CountingRelay.calls.is_empty() and Canonical.same(grown.items(), trusted_rows), "Adding a chapter never replays another chapter's recorded checks")
+	_check(CountingRelay.calls.is_empty() and _same_rows(grown.items(), trusted_rows), "Adding a chapter never replays another chapter's recorded checks")
 	# Only the chapter whose rules changed is checked again.
 	var changed_rules := saved.duplicate(true)
 	changed_rules.chapters[Registry.RELAY] = "[2]"
@@ -282,6 +282,14 @@ func _cleanup() -> void:
 	for filename: String in directory.get_files():
 		if filename.begins_with(prefix) and filename.ends_with(".json"):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path.get_base_dir().path_join(filename)))
+
+## The same recordings listed the same way; the first journal has been written again since.
+func _same_rows(rows: Array, before: Array) -> bool:
+	var timeless := func(row: Dictionary) -> Dictionary:
+		var copy := row.duplicate()
+		copy.erase("updated_at")
+		return copy
+	return Canonical.same(rows.map(timeless), before.map(timeless))
 
 func _check(condition: bool, message: String) -> void:
 	checks += 1

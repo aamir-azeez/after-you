@@ -103,7 +103,7 @@ func _run() -> void:
 	print("REPLAY LOADING FEEDBACK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## Completed First Steps and Relay journals plus a Relay archive, in a private
+## Completed First Steps and Relay journals plus a Lighthouse archive, in a private
 ## directory. Every other chapter path is left missing.
 func _seed_solo() -> Dictionary:
 	var paths := {}
@@ -127,10 +127,12 @@ func _seed_solo() -> Dictionary:
 		envelope.generation = 1
 		envelope["relay"] = complete
 		_write(str(paths[chapter]), envelope)
-		if chapter == Registry.RELAY and not complete.is_empty():
-			var prefix := complete.duplicate(true)
-			prefix.pairs = [complete.pairs[0]]
-			_check(Archive.save(str(paths[chapter]), "relay", prefix, Journey.MAX_SAVE_BYTES, Journey.MAX_ARCHIVED_ATTEMPTS).is_empty(), "An archived earlier Relay attempt is available")
+	var lighthouse := Registry.definition(Registry.LIGHTHOUSE)
+	var first: Dictionary = ChapterChain.read(Registry.LIGHTHOUSE).pairs[0]
+	var kept := {"a": first.a, "b": first.b}
+	if first.turns.size() > 2: kept["passes"] = first.turns.slice(1, first.turns.size() - 1)
+	var stopped := {"schema_version": lighthouse.schema_version, "simulation_version": int(first.a.simulation_version), "level_id": lighthouse.id, "level_version": lighthouse.version, "definition_hash": Canonical.digest(lighthouse), "pairs": [kept], "a": {}, "draft": {}}
+	_check(Archive.save(str(paths[Registry.LIGHTHOUSE]), "relay", stopped, Journey.MAX_SAVE_BYTES, Journey.MAX_ARCHIVED_ATTEMPTS).is_empty(), "An earlier Lighthouse attempt is kept")
 	return paths
 
 func _solo_scan(app: Node, paths: Dictionary) -> void:
@@ -177,8 +179,7 @@ func _solo_scan(app: Node, paths: Dictionary) -> void:
 	await _frames(2)
 	_check(app.mode == "collection" and not is_instance_valid(app.replays_flow._solo_scan_bar) and app.replays_flow._solo_scan_bar == null, "The bar goes away when the scan finishes")
 	var titles: Array = _chapter_rows(app).map(func(button: Button) -> String: return button.text)
-	var relay_title := str(Registry.descriptor(Registry.RELAY).title)
-	_check(titles.has("First Steps · Attempt 1") and titles.has(relay_title + " · Attempt 1") and titles.has(relay_title + " · Attempt 2"), "Finished results appear on the open screen without leaving it: " + str(titles))
+	_check(titles.size() == 3 and [Registry.FIRST_STEPS, Registry.RELAY, Registry.LIGHTHOUSE].all(func(key: String) -> bool: return titles.has(str(Registry.descriptor(key).title) + " · Attempt 1")), "Finished results appear on the open screen without leaving it: " + str(titles))
 	_check(not _has_text(app.overlay, ReplaysFlow.EMPTY_SOLO_COLLECTION), "A populated finished scan never shows the empty message")
 	var settled: int = app.replays_flow._solo_collection_entries().size()
 	app.replays_flow.service_solo_collection()
@@ -220,8 +221,8 @@ func _watch_wait(app: Node, paths: Dictionary) -> void:
 		app.replays_flow.service_solo_collection()
 		guard += 1
 		await process_frame
-	var row: Button = _chapter_rows(app)[0]
-	row.pressed.emit()
+	var free := _chapter_rows(app).filter(func(button: Button) -> bool: return button.text.begins_with("First Steps"))
+	free[0].pressed.emit()
 	var watch := _button(app.overlay, "Watch replay")
 	_check(watch != null and watch.has_meta("replay_launch") and not watch.disabled, "A chapter attempt offers a Watch replay launch")
 	if watch == null: return
@@ -238,10 +239,10 @@ func _watch_wait(app: Node, paths: Dictionary) -> void:
 	app.replays_flow._solo_collection_dirty = true
 	app.replays_flow.service_solo_collection()
 	_check(app.overlay.find_children("ReplayLaunchWait", "", true, false).size() == 1 and watch.disabled, "List redraws hold off while the launch is waiting")
-	# The launch is refused (transport busy): the same screen gets its controls back.
-	api.busy = true
+	# The launch is refused (the account is busy): the same screen gets its controls back.
+	app.identity_busy = true
 	await _frames(4)
-	api.busy = false
+	app.identity_busy = false
 	_check(is_instance_valid(watch) and not watch.disabled and app.overlay.find_children("ReplayLaunchWait", "", true, false).is_empty() and app.replays_flow._replay_launch_view == -1, "A refused launch restores the controls on the same screen")
 	_check(app.mode == "collection" and not FileAccess.file_exists(context_path), "A refused launch writes no playback context")
 	app.replays_flow._solo_collection_dirty = false
@@ -258,10 +259,9 @@ func _snapshot(app: Node, paths: Dictionary) -> void:
 	_check(is_instance_valid(app.replays_flow._solo_scan_bar) and not _has_text(app.overlay, ReplaysFlow.EMPTY_SOLO_COLLECTION), "Snapshot rows show with the loading bar and no empty message")
 	_check(app.replays_flow._solo_scan_bar.status.text.begins_with("Loading saved replays"), "While every listed row is still being checked the bar keeps the general loading text")
 	var plays: Array = _buttons(app.overlay).filter(func(button: Button) -> bool: return button.text in ["Play", "Watch replay", "Watch all parts"])
-	_check(not plays.is_empty() and plays.all(func(button: Button) -> bool: return button.disabled), "Every Play and Watch control of an unchecked row is disabled")
-	for button: Button in plays: button.pressed.emit()
-	app.replays_flow._play_solo_entry(entries[0], 0)
-	_check(app.mode == "collection" and app.overlay.find_children("ReplayLaunchWait", "", true, false).is_empty() and not FileAccess.file_exists("user://solo-replay-playback.json"), "An unchecked row can never start playback")
+	_check(not plays.is_empty() and plays.all(func(button: Button) -> bool: return not button.disabled), "Every Play and Watch control of an unchecked row can be tapped (test_home_replays plays one)")
+	app.replays_flow._launch_modern_solo_replay(entries[0].rows[0])
+	_check(app.mode == "collection" and not FileAccess.file_exists("user://solo-replay-playback.json"), "An unchecked row can never start playback")
 	await _finish_scan(app)
 	_check(app.replays_flow._solo_collection_entries().all(func(entry: Dictionary) -> bool: return not entry.get("checking", false)) and _chapter_rows(app).size() == 3, "Checked rows become playable on the same screen")
 	_check(_buttons(app.overlay).filter(func(button: Button) -> bool: return button.text == "Play").all(func(button: Button) -> bool: return not button.disabled), "Play is enabled once the row is verified")
@@ -273,16 +273,16 @@ func _snapshot(app: Node, paths: Dictionary) -> void:
 	await _finish_scan(app)
 	_check(_chapter_rows(app).size() == 2, "Visibility removals apply to the verified rows too")
 	app.replays_flow.solo_replay_visibility = Visibility.new(directory + "/visibility-reset.json")
-	# A source that disappeared is dropped when its chapter is checked.
+	# A source that disappeared has nothing left to check, so it is not listed again.
 	var archive := ""
 	for name: String in DirAccess.get_files_at(directory):
 		if ".attempt-" in name: archive = directory + "/" + name
 	var archive_bytes := FileAccess.get_file_as_bytes(archive)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(archive))
 	await _cold_open(app, paths, index_path)
-	_check(_chapter_rows(app).size() == 3, "The snapshot still lists the vanished attempt while it is checked")
+	_check(_chapter_rows(app).size() == 2, "A vanished attempt is not listed while the others are checked")
 	await _finish_scan(app)
-	_check(_chapter_rows(app).size() == 2 and Index.new(index_path).rows().size() == 4, "A vanished attempt is removed after the scan and from the snapshot")
+	_check(_chapter_rows(app).size() == 2 and Index.new(index_path).rows().size() == 4, "A vanished attempt leaves the snapshot after the scan")
 	var restored := FileAccess.open(archive, FileAccess.WRITE)
 	restored.store_buffer(archive_bytes)
 	restored.close()

@@ -323,6 +323,9 @@ func _level_with(a: Dictionary, b: Dictionary) -> bool:
 func _give_way(heading: Vector2i) -> void:
 	if _low.is_empty() or not LowGravity.aloft(_players[active_slot]): super._give_way(heading)
 
+func _make_room(frames: Dictionary) -> void:
+	if _low.is_empty() or not (LowGravity.aloft(_players[active_slot]) or LowGravity.aloft(_players[memory_slot])): super._make_room(frames)
+
 func _rides_apart(a: Dictionary, b: Dictionary) -> bool:
 	if _decks.is_empty() or str(a.surface_id) == str(b.surface_id): return false
 	return [a, b].any(func(pip: Dictionary) -> bool: return _stops.has(str(pip.surface_id)) and _decks.has(str(_platforms[int(_stops[str(pip.surface_id)])][0].id)))

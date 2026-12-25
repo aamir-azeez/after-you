@@ -367,6 +367,7 @@ const MENU_HOME := "Home"
 ## The Back square on a chapter's pause card (relay_preview.gd _show_paused): a room goes to the lobby, a solo chapter to its list.
 const CARD_BACK_LOBBY := "Back to lobby"
 const CARD_BACK_CHAPTERS := "Back to chapters"
+const CARD_BACK_REPLAYS := "Back to Replays"
 const WARDROBE_NOTE := "Customize your little pip!"
 const WARDROBE_FEATURED := "Featured this week"
 const WARDROBE_ALL := "All items"
@@ -1296,6 +1297,10 @@ const LEADERBOARD_GOLD_LEAF := "Gold leaf"
 const LEADERBOARD_YOUR_BEST := "Your best"
 ## Beside the time on a finished friend room's card when it beat the earlier best.
 const FINISH_NEW_BEST := "New best"
+## The lobby's time for the level so far, between turns.
+const STAGE_SO_FAR := "So far %s"
+## The kept stage's time on the card that follows it.
+const STAGE_LAST := "Last stage %s"
 const LEADERBOARD_BACK := "Back"
 const LEADERBOARD_CHAPTERS := "Chapters"
 ## The board's column headings.
@@ -2355,8 +2360,8 @@ const BEAM_FIELD_040A3B136A0E := "Active overrides must be a bounded object."
 const BEAM_FIELD_9D3F80045721 := "Overrides must be based on existing optical IDs."
 # Additional source scan; review surrounding UI flow
 const BEAM_FIELD_2BA97C2AA40E := "Unsupported active property of this optical entity."
-# Shared action buttons — record action; tooltip
-const ACTION_BUTTONS_720AD17C8CC7 := "Begin making a recording of this turn."
+# Shared action buttons — play action; tooltip
+const ACTION_BUTTONS_720AD17C8CC7 := "Play your turn."
 # Shared action buttons — resume action; tooltip
 const ACTION_BUTTONS_B35F6908BD12 := "Pick up where you left off."
 # Shared action buttons — retry action; tooltip

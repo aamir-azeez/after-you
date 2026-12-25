@@ -1192,11 +1192,22 @@ func transport(request: Dictionary) -> Dictionary:
 ## One saved turn of a room that is not open, sent as it was saved (services/unsent_turns.gd).
 ## The session is not busy with it, so it holds no tap.
 func send_quietly(room_id: String, request: Dictionary) -> Dictionary:
+	return await _quietly(func(still: Callable) -> Dictionary: return await _api.request_json(HTTPClient.METHOD_POST, "/v2/rooms/%s/%s" % [room_id, request.operation], request.body, still))
+
+## The room as the server has it now, asked the same way.
+func read_quietly(room_id: String) -> Dictionary:
+	return await _quietly(func(still: Callable) -> Dictionary: return await _api.read_room_quietly(room_id, still))
+
+func _quietly(ask: Callable) -> Dictionary:
 	if not _ready() or _api.player_id != _owner or str(_api.device_token).is_empty(): return {"ok": false, "ignored": true}
 	var generation := _generation
 	var asked := [_owner, _epoch]
-	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, "/v2/rooms/%s/%s" % [room_id, request.operation], request.body, func() -> bool: return generation == _generation)
+	var response: Dictionary = await ask.call(func() -> bool: return generation == _generation)
 	return _ours(response, generation, asked)
+
+## Whether a room is being read and checked before it is selected: its journal is that read's to write.
+func opening() -> bool:
+	return _opening
 
 func chapter_pairs() -> Array:
 	if not _ready() or coordinator == null:
