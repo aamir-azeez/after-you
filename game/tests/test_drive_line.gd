@@ -344,10 +344,10 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 	var flush := 0
 	for part: Dictionary in line.stands:
 		var rect: Rect2 = part.rect
-		if part.name in ["drive_pad_lever", "drive_pad_hinge", "drive_pull"] and board.grow(0.15).intersects(rect):
-			# The pad's own link hugs its frame: the lever lies on the board and its tail and rod reach just past it.
+		if part.name in ["drive_pad_lever", "drive_pad_hinge", "drive_pull"] and board.grow(0.18).intersects(rect):
+			# The pad's own link hugs its frame: the lever reaches in under the board and its tail and rod reach just past it.
 			if part.name == "drive_pad_lever": on_board += 1
-			_check(board.grow(0.15).encloses(rect) and float(part.high) <= line._base + 0.12, "The pad's %s stays low against its frame %s (%s)" % [part.name, board, rect])
+			_check(board.grow(0.18).encloses(rect) and float(part.high) <= line._base + 0.12, "The pad's %s stays low against its frame %s (%s)" % [part.name, board, rect])
 			continue
 		if part.name == "drive_collar":
 			# The plates are sunk flush in the floor: nothing of them stands higher than a hair over it.

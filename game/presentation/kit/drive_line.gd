@@ -74,12 +74,12 @@ const PAWL_DOWN := 0.17
 const PAWL_ROD := 0.13
 const PAWL_EYE := 0.015
 const PAWL_PULL := 0.28
-## The pad's lever pivots this far in from its frame's edge and up (the model's hinge); its tail's eye is LEVER_TAIL
-## out from the pivot, over the plate its rod goes down through; a held pad tilts it by LEVER_TILT (radians).
-const LEVER_IN := 0.03
-const LEVER_UP := 0.07
-const LEVER_TAIL := 0.13
-const LEVER_TILT := 0.113
+## The pad's lever pivots this far out from its frame's edge and up (the model's hinge), its short arm in under the
+## board's rim, which presses it down; its tail's eye is LEVER_TAIL out from the pivot, over the plate its rod goes down through; a held pad tilts it by LEVER_TILT (radians).
+const LEVER_OUT := 0.045
+const LEVER_UP := 0.045
+const LEVER_TAIL := 0.11
+const LEVER_TILT := 0.35
 ## No plate stands higher over the floor than this (m): they are flush, pips walk over them.
 const FLUSH := 0.03
 ## A post's saddle stands this far (m) out of its leg, toward the side its model faces (model drive_line.py).
@@ -218,10 +218,10 @@ func _catch(run: Dictionary, rate: float) -> void:
 	var hinge := Models.still(MODEL, "drive_pad_hinge", _colors, root, false)
 	hinge.transform = Transform3D(yaw, edge)
 	_note("drive_pad_hinge", hinge)
-	_lever = _mover("drive_pad_lever", Transform3D(yaw, edge - out * LEVER_IN + Vector3(0, LEVER_UP, 0)))
+	_lever = _mover("drive_pad_lever", Transform3D(yaw, edge + out * LEVER_OUT + Vector3(0, LEVER_UP, 0)))
 	_note("drive_pad_lever", _lever.get_parent())
 	# The two plates the rod goes through, each running on from its hole: away from the board, and in to the lip.
-	var at_pad := edge + out * (LEVER_TAIL - LEVER_IN)
+	var at_pad := edge + out * (LEVER_TAIL + LEVER_OUT)
 	var at_lip := Vector3(axis.x, _base, axis.z) - out * (PAWL_IN - PAWL_ROD)
 	_plate(at_pad, out)
 	_plate(at_lip, -out)
@@ -267,6 +267,8 @@ func set_press(share: float, force: bool = false) -> void:
 	if _lever == null: return
 	_lever.rotation = Vector3(0, 0, LEVER_TILT * share)
 	_lever_rod.scale = Vector3(1, FOOT_UNDER + LEVER_UP + LEVER_TAIL * sin(LEVER_TILT * share), 1)
+	# Its top stays in the eye as that swings in a little.
+	_lever_rod.position.x = LEVER_TAIL * (cos(LEVER_TILT * share) - 1.0)
 	_pose_pawl()
 
 ## The pawl at the pad's share and the collar's turn: clear of the teeth while held, else resting in them and

@@ -89,6 +89,9 @@ const POST_SIDE := 0.5
 const POST := 0.09
 ## The steps a rope's quarter turn round a wheel is laid in.
 const BEND := 4
+## The turns of rope lying on a masted windlass's drum, and how far apart they lie (m).
+const COIL := 3
+const COIL_PITCH := 0.026
 ## Where the bucket's rope ties on: its bail's top over its foot, and the
 ## trolley's hook under the line (m, models/hoist_bucket.py).
 const BAIL_TOP := 0.36
@@ -354,7 +357,11 @@ func _mast(id: String, leg: Dictionary, near: Vector3, pad: RefCounted) -> bool:
 	wheel.basis = Basis()
 	Parts.box(Vector3(0.06, 0.06, absf(turn.z - near.z) + 0.05), Parts.TIMBER_DARK, Vector3(turn.x, line_y + 0.06, (turn.z + near.z + on.z * 0.05) / 2.0), rig)
 	Parts.rod(0.014, 0.08, Parts.IRON, turn + Vector3(0, 0.02, 0), rig).basis = Basis()
-	var points := PackedVector3Array([Vector3(over.x - way * ROLL, drum.y, rope_z)])
+	# Its first turns lie round the drum, away from the post.
+	var points := PackedVector3Array()
+	for step: int in range(COIL * 12, -1, -1):
+		var angle := TAU * step / 12.0
+		points.append(Vector3(over.x - way * (ROLL + COIL_PITCH * step / 12.0), drum.y - sin(angle) * (rope_z - drum.z), drum.z + cos(angle) * (rope_z - drum.z)))
 	for step: int in range(BEND + 1):
 		var angle := PI / 2.0 * step / BEND
 		points.append(over + Vector3(-way * cos(angle), sin(angle), 0) * ROLL)
