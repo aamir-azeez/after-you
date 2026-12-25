@@ -231,6 +231,7 @@ item_spot_polish 2
 item_throws 2
 items 1
 journey_proofs 2
+keeper_ink 1
 keepsake_held 1
 keepsake_leave 3
 keepsake_prefetch 3
