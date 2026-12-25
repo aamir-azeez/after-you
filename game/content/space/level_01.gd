@@ -18,7 +18,10 @@ const SUMMARY := "A garden on floating rocks, where one hop goes a long way."
 const COMPLETION := "You both made it to the lookout."
 const STAGES := {"the-high-shelf": {"title": "The High Shelf", "hint_a": "Press Jump to float up. You can stand on nearly everything.", "hint_b": "Press Jump to float up. You can stand on your friend too."}}
 const PIECES := {"rock": "rock", "post": "pedestal"}
-const BOOSTS := {"shelf": "Standing on your friend is the way up this level teaches."}
+const BOOSTS := {
+	"shelf": "Standing on your friend is the way up this level teaches.",
+	"lookout": "Skill: Straight over the shelf. The parcel still has to ride up and be thrown over.",
+}
 const PORCH := 60
 const SHELF := 175
 const LOOKOUT := 240
