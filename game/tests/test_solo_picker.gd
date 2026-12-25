@@ -104,6 +104,11 @@ func _card() -> void:
 	_check((go.find_child("PlayWord", true, false) as Label).text == "Play" and go.accessibility_name.begins_with("Continue · ") and go.accessibility_name.contains("Stage 2 of 2"), "Its Play names the chapter for a screen reader")
 	go.pressed.emit()
 	_check(played == [str(picker.entries[2].key)], "Its Play opens that chapter")
+	var kept: Control = picker.rows[0]
+	picker.refresh_resume({"key": str(picker.entries[0].key), "stage": 0, "stages": 2})
+	await _settle()
+	var next := picker.find_child("ContinueCard", true, false) as Control
+	_check(next != null and str(next.get_meta("chapter_key")) == str(picker.entries[0].key) and picker.rows[0] == kept and next.get_index() == 0, "A changed card takes the old one's place, keeping the lines")
 	picker.open_world(WorldPicker.SPACE)
 	_check(picker.find_child("ContinueCard", true, false) == null, "Space has no card")
 	picker.free()

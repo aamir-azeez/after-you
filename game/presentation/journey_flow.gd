@@ -250,8 +250,13 @@ func refresh_marks() -> void:
 	if signature == _marks_drawn: return
 	_marks_drawn = signature
 	var shown := entries(_grid_access_drawn,hard)
-	if _locked(shown) == _locks_drawn and continue_card(shown) == _resume_drawn: return
 	var drawn := picker
+	if _locked(shown) == _locks_drawn:
+		var resume := continue_card(shown)
+		if resume != _resume_drawn:
+			_resume_drawn = resume
+			await TouchInput.redraw_when_released(host.overlay,func() -> bool: return host.mode == MODE_JOURNEY and picker == drawn,func() -> void: drawn.refresh_resume(resume))
+		return
 	await TouchInput.redraw_when_released(host.overlay,func() -> bool: return host.mode == MODE_JOURNEY and picker == drawn,show_journey)
 
 static func _locked(shown: Array[Dictionary]) -> Array[String]:

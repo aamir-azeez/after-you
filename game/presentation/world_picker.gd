@@ -857,6 +857,21 @@ func refresh_marks(chapter_marks: Dictionary) -> void:
 		var play := row.find_child("WorldPlay", true, false) as Button
 		if play != null: play.set_meta("chapter_complete", complete)
 
+## A changed Continue card takes the old one's place; the lines are kept.
+func refresh_resume(resume: Dictionary) -> void:
+	if resume == config.resume: return
+	config.resume = resume
+	if state != FLORA or not is_instance_valid(_scroll): return
+	var list := _scroll.get_child(0).get_child(0) as VBoxContainer
+	var old := list.get_node_or_null("ContinueCard")
+	if old != null:
+		list.remove_child(old)
+		old.queue_free()
+	var card := ContinueCard.build(self)
+	if card == null: return
+	list.add_child(card)
+	list.move_child(card, 0)
+
 ## Hard marks from HardMode.states(), restyled in place.
 func refresh_hard(states: Dictionary) -> void:
 	config.hard_states = states.duplicate(true)
