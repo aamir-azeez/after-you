@@ -20,7 +20,10 @@ extends RefCounted
 ## A pip knocked off (show()'s `shoved`, a point past its floor's edge, such
 ## as a swinging bucket's shove, kit/pieces/swing.gd) is first shoved over
 ## the edge, toppling that way (SHOVE), and falls away, drowns or lands from
-## there, so it never drops through the floor it stood on.
+## there, so it never drops through the floor it stood on. One its friend
+## bonked off (the record's "bonked") hops up and over whatever stands along
+## the side first, a crossing's ropes or a wall that holds the water (OVER),
+## and comes down clear of what stands beyond it (landing).
 ## A dropped item (the drowned record with "dropped": a pip carrying something
 ## stepped onto a crossing needing both hands) keeps the pip where it stands,
 ## startled, with the camera on it; the item itself is let go and lands at
@@ -35,6 +38,9 @@ extends RefCounted
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
+const Deck = preload("res://presentation/kit/pieces/deck.gd")
+const PipContact = preload("res://core/physical/pip_contact.gd")
+const WalkReach = preload("res://presentation/kit/walk_reach.gd")
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 ## How far under the water a drowned spirit sinks (metres).
 const DEPTH := 0.55
@@ -74,6 +80,18 @@ const AWAY_FADE := 0.3
 const SHOVE := 0.3
 const SHOVE_HOP := 0.12
 const SHOVE_TIP := 0.9
+## A bonk off the side (s, m, share of it): how long the hop up and over takes, how far over the
+## top of what stands there the pip goes, and when in it the pip starts across.
+const OVER := 0.42
+const OVER_CLEAR := 0.16
+const OVER_FROM := 0.3
+## Where it comes down it slides along the side, further out or, last, nearer in (m) to fall
+## clear of every wall and floor beside it (landing); half as wide as DOWN_HALF, a little inside
+## its body, so a tight pocket of water still takes it.
+const SLIDES := [0.0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36, 0.48, -0.48, 0.6, -0.6]
+const FURTHER := [0.0, 0.16, 0.32, 0.48, -0.13]
+const DOWN_HALF := 0.21
+const ENDS_WITHIN := 1.2
 ## The puff where it went: [x offset, y offset, z offset, radius] in metres,
 ## fixed so every replay blooms alike; it grows this much over its life (s).
 const PUFF := [[0.0, 0.0, 0.0, 0.11], [0.12, 0.04, 0.03, 0.08], [-0.11, 0.05, -0.02, 0.085], [0.04, 0.11, -0.06, 0.07], [-0.05, -0.06, 0.07, 0.075]]
@@ -110,6 +128,10 @@ var _landed := false
 var _away := false
 ## Where a knocked pip is shoved to before it falls (its place when not shoved).
 var _shoved := Vector3.ZERO
+## How high over its floor a bonked off pip goes over the side (0 for any other shove).
+var _lift := 0.0
+## How far a knocked pip drifts on as it falls.
+var _drift := FALL_DRIFT
 ## How far the pip was already rolled (radians) when it fell, a car's tip: the shove's topple starts from there.
 var _rolled := 0.0
 ## A dropped item: whether the spirit shown is startled by its drop.
@@ -150,15 +172,18 @@ func show(drowned: Dictionary, shoved: Variant = null) -> void:
 		_show_dropped(drowning)
 		return
 	# A world with no water to go into shows any loss as a fall away.
+	if slot != drowning:
+		_lift = 0.0
+		_drift = FALL_DRIFT
 	if drowned.has("sky") or not "waters" in _world:
-		_show_fall_away(drowning, shoved)
+		_show_fall_away(drowning, shoved, drowned.has("bonked"), str(drowned.get("route", "")))
 		return
 	var surface := _surface_of(str(drowned.get("route", "")), drowning)
 	if drowned.has("fell"):
 		_show_fall(drowning, surface)
 		return
 	if shoved is Vector3 and not _world.reduced_motion:
-		_show_knocked(drowning, surface, shoved)
+		_show_knocked(drowning, surface, shoved, drowned.has("bonked"), str(drowned.get("route", "")))
 		return
 	var target: Vector3 = _world.actor_targets[drowning]
 	if shoved is Vector3: target = Vector3(shoved.x, target.y, shoved.z)
@@ -184,7 +209,7 @@ func show(drowned: Dictionary, shoved: Variant = null) -> void:
 ## below (the height it falls from sets how long), splashes in and sinks, the ring
 ## and bubbles then as for any drowning. advance plays it from its age, so a
 ## replay and the live turn show the same.
-func _show_knocked(falling: String, surface: float, shoved: Vector3) -> void:
+func _show_knocked(falling: String, surface: float, shoved: Vector3, bonked: bool, route: String) -> void:
 	if slot == falling and _knocked:
 		_place_knocked()
 		return
@@ -195,7 +220,8 @@ func _show_knocked(falling: String, surface: float, shoved: Vector3) -> void:
 	_age = 0.0
 	_top = _world.actor_targets[falling]
 	_shoved = Vector3(shoved.x, _top.y, shoved.z)
-	_fall_time = sqrt(2.0 * maxf(_shoved.y - surface, 0.1) / FALL_PULL)
+	if bonked: _go_over(route)
+	_fall_time = sqrt(2.0 * maxf(_shoved.y + _lift - surface, 0.1) / FALL_PULL)
 	_sunk = Vector3(_shoved.x, minf(_shoved.y, surface) - DEPTH, _shoved.z)
 	var spirit: Node3D = _world.actors[falling]
 	if spirit.pose() == &"doze": spirit.set_pose(&"rest", {}, true)
@@ -212,22 +238,93 @@ func _place_knocked() -> void:
 	var push := _shoved - _top
 	var way := push.normalized() if push.length() > 0.01 else Vector3.ZERO
 	var at := _top
-	if _age < SHOVE:
-		var share := _age / SHOVE
-		var eased := 1.0 - (1.0 - share) * (1.0 - share)
-		at = _top + push * eased + Vector3(0.0, SHOVE_HOP * sin(PI * share), 0.0)
-		spirit.rotation = _tip(push, SHOVE_TIP * eased) if way != Vector3.ZERO else Vector3.ZERO
+	if _age < _shove_time():
+		var across := _shove_across()
+		at = _shove_at(push, across)
+		spirit.rotation = _tip(push, SHOVE_TIP * across) if way != Vector3.ZERO else Vector3.ZERO
 	else:
-		var drop := _age - SHOVE
+		var drop := _age - _shove_time()
 		var share := clampf(drop / _fall_time, 0.0, 1.0)
-		at = _shoved + way * FALL_DRIFT * share
-		at.y = _shoved.y - (_shoved.y - _surface) * share * share
+		at = _shoved + way * _drift * share
+		at.y = lerpf(_shoved.y + _lift, _surface, share * share)
 		spirit.rotation = (_tip(push, SHOVE_TIP + FALL_ROLL * share * share) if way != Vector3.ZERO else Vector3.ZERO) + Vector3(0.0, AWAY_TURN * share, 0.0)
 		if drop >= _fall_time:
 			at.y = lerpf(_surface, _sunk.y, clampf((drop - _fall_time) / SINK, 0.0, 1.0))
 			if not ring.visible: _land_knocked(at)
 	spirit.position = at
 	_world.actor_targets[slot] = at
+
+func _shove_time() -> float:
+	return OVER if _lift > 0.0 else SHOVE
+
+## How much of the way over the edge the shove has gone at `_age`.
+func _shove_across() -> float:
+	var share := _age / _shove_time()
+	return smoothstep(OVER_FROM, 1.0, share) if _lift > 0.0 else 1.0 - (1.0 - share) * (1.0 - share)
+
+## Where the pip is then: over what stands along the side it is up before it is across.
+func _shove_at(push: Vector3, across: float) -> Vector3:
+	var share := _age / _shove_time()
+	var left := maxf(1.0 - 2.0 * share, 0.0)
+	return _top + push * across + Vector3(0.0, _lift * (1.0 - left * left) if _lift > 0.0 else SHOVE_HOP * sin(PI * share), 0.0)
+
+## A bonked off pip's way over the side of the floor `route`, from `_top`: where it comes down,
+## and how high it goes. Where walls stand all over that side it takes the other, or an end of
+## the floor no further than ENDS_WITHIN, if that is clear.
+func _go_over(route: String) -> void:
+	var walls := _walls()
+	var solid: Array[Rect2] = []
+	for wall: AABB in walls: solid.append(Rect2(wall.position.x, wall.position.z, wall.size.x, wall.size.z))
+	var level: Dictionary = _world.chapter_definition
+	var ways: Array[Vector3] = [_shoved]
+	for floor: Dictionary in level.get("islands", []) + level.get("bridges", []) + level.get("stairs", []):
+		var rect: Array = floor.rect_cm
+		var box := Rect2(float(rect[0]) / 100.0, float(rect[1]) / 100.0, float(rect[2] - rect[0]) / 100.0, float(rect[3] - rect[1]) / 100.0)
+		solid.append(box.grow(WalkReach.REACH_CM / 100.0))
+		if str(floor.id) != route: continue
+		var past := box.grow(PipContact.OVER_CM / 100.0)
+		var sides: Array[Vector3] = [Vector3(past.position.x, _top.y, _top.z), Vector3(past.end.x, _top.y, _top.z), Vector3(_top.x, _top.y, past.position.y), Vector3(_top.x, _top.y, past.end.y)]
+		if absf(_shoved.x - _top.x) < absf(_shoved.z - _top.z): sides = [sides[2], sides[3], sides[0], sides[1]]
+		ways.append_array(sides.slice(0, 2))
+		ways.append_array(sides.slice(2).filter(func(end: Vector3) -> bool: return end.distance_to(_top) <= ENDS_WITHIN))
+	var down: Array = []
+	for to: Vector3 in ways:
+		if down.is_empty(): down = landing(_top, to, solid)
+	if not down.is_empty():
+		_shoved = down[0]
+		_drift = down[1]
+	_lift = lift_over(_top, _shoved, walls)
+
+## [where a pip going over from `from` toward `to` comes down, how far it drifts on]: the nearest
+## spot to `to` where its body falls past none of `solid` (m, from above); [] where there is none.
+static func landing(from: Vector3, to: Vector3, solid: Array[Rect2]) -> Array:
+	var way := (to - from).normalized()
+	var along := Vector3(-way.z, 0.0, way.x)
+	var most := Rect2(to.x, to.z, 0.0, 0.0).grow(DOWN_HALF + 1.0)
+	var near := solid.filter(func(box: Rect2) -> bool: return box.intersects(most))
+	for drift: float in [FALL_DRIFT, 0.0]:
+		for further: float in FURTHER:
+			for slide: float in SLIDES:
+				var at := to + along * slide + way * further
+				var end := at + (at - from).normalized() * drift
+				var body := Rect2(minf(at.x, end.x), minf(at.z, end.z), absf(end.x - at.x), absf(end.z - at.z)).grow(DOWN_HALF)
+				if not near.any(func(box: Rect2) -> bool: return box.intersects(body)): return [at, drift]
+	return []
+
+## How high over its floor a pip bonked from `from` past the side to `to` goes: over a crossing's
+## hand ropes, and over the top of every one of `walls` (terrain space) in its way.
+static func lift_over(from: Vector3, to: Vector3, walls: Array[AABB]) -> float:
+	var half := PipContact.BODY_HALF_CM / 100.0
+	var way := Rect2(minf(from.x, to.x), minf(from.z, to.z), absf(to.x - from.x), absf(to.z - from.z)).grow(half)
+	var top := Deck.RAIL_HEIGHT
+	for wall: AABB in walls:
+		if way.intersects(Rect2(wall.position.x, wall.position.z, wall.size.x, wall.size.z)): top = maxf(top, wall.end.y - from.y)
+	return top + OVER_CLEAR
+
+## The walls that hold the world's water (kit/water_bodies.gd).
+func _walls() -> Array[AABB]:
+	var none: Array[AABB] = []
+	return _world.waters.standing_walls() if "waters" in _world and _world.waters != null else none
 
 ## It reaches the water: the burst, the knocked-out face, the ring and bubbles.
 func _land_knocked(at: Vector3) -> void:
@@ -277,7 +374,7 @@ func _show_fall(falling: String, surface: float) -> void:
 ## A fall away: it starts where its snapshot has it, startled (shoved over
 ## the edge to `shoved` first when knocked off); advance plays the rest (a
 ## fade in place under Reduce motion).
-func _show_fall_away(falling: String, shoved: Variant = null) -> void:
+func _show_fall_away(falling: String, shoved: Variant = null, bonked: bool = false, route: String = "") -> void:
 	if slot == falling and _away:
 		_place_away()
 		return
@@ -287,6 +384,7 @@ func _show_fall_away(falling: String, shoved: Variant = null) -> void:
 	_age = 0.0
 	_top = _world.actor_targets[falling]
 	_shoved = Vector3(shoved.x, _top.y, shoved.z) if shoved is Vector3 else _top
+	if bonked and shoved is Vector3: _go_over(route)
 	var spirit: Node3D = _world.actors[falling]
 	_rolled = absf(spirit.rotation.z)
 	if spirit.pose() == &"doze": spirit.set_pose(&"rest", {}, true)
@@ -318,15 +416,14 @@ func _place_away() -> void:
 	if reduced:
 		fade = clampf(_age / AWAY_FADE, 0.0, 1.0)
 		spirit.rotation = Vector3.ZERO
-	elif shoved and _age < SHOVE:
+	elif shoved and _age < _shove_time():
 		# Shoved over the edge, toppling that way as it goes.
-		var share := _age / SHOVE
-		var eased := 1.0 - (1.0 - share) * (1.0 - share)
-		at = _top + push * eased + Vector3(0.0, SHOVE_HOP * sin(PI * share), 0.0)
-		spirit.rotation = _tip(push, lerpf(_rolled, SHOVE_TIP, eased))
+		var across := _shove_across()
+		at = _shove_at(push, across)
+		spirit.rotation = _tip(push, lerpf(_rolled, SHOVE_TIP, across))
 	elif shoved:
-		at = _shoved
-		var share := clampf((_age - SHOVE) / AWAY_TUMBLE, 0.0, 1.0)
+		at = _shoved + Vector3(0.0, _lift, 0.0)
+		var share := clampf((_age - _shove_time()) / AWAY_TUMBLE, 0.0, 1.0)
 		at += push.normalized() * AWAY_OUT * share + Vector3(0.0, -AWAY_DROP * share * share, 0.0)
 		spirit.rotation = _tip(push, SHOVE_TIP + AWAY_ROLL * share * share) + Vector3(0.0, AWAY_TURN * share, 0.0)
 		size = 1.0 - 0.85 * share * share
@@ -347,7 +444,7 @@ func _place_away() -> void:
 	_faded.set_alpha(1.0 - fade)
 	# The puff blooms as the pip fades out, where it is then.
 	var bloomed: bool = not puff.is_empty() and puff[0].visible
-	var since := _age - (AWAY_FADE if reduced else (SHOVE if shoved else AWAY_WOBBLE) + AWAY_TUMBLE * (1.0 - AWAY_FADE_SHARE * 0.5))
+	var since := _age - (AWAY_FADE if reduced else (_shove_time() if shoved else AWAY_WOBBLE) + AWAY_TUMBLE * (1.0 - AWAY_FADE_SHARE * 0.5))
 	for index in range(puff.size()):
 		var ball := puff[index]
 		var spec: Array = PUFF[index]

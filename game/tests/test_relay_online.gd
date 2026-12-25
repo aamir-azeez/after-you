@@ -407,7 +407,7 @@ func _check_waiting_viewer(preview, api: FakeApi, store: MemoryStore, viewer: St
 	var saved := Canonical.digest(store.values)
 	var writes := store.writes
 	var calls := api.calls.size()
-	_check(preview.mode=="online_waiting" and not preview.running and _button_named(preview,"Record")==null,"Waiting identity labels do not enable a recording: "+context)
+	_check(preview.mode=="online_waiting" and not preview.running and _button_named(preview,"Play")==null,"Waiting identity labels do not enable a recording: "+context)
 	var display: RefCounted = Registry.simulation_script(Registry.RELAY).new()
 	var newest: Variant = room.open_turns.newest
 	var reset := Registry.reset_simulation(display,Registry.RELAY,level,room.stage_id,room.checkpoint,newest if newest is Dictionary else {},room.active_role)
@@ -547,7 +547,7 @@ func _real_ui_flow() -> void:
 	_check(app.soundscape.covered and not app.soundscape.ambience.playing and not preview.soundscape.backgrounded,"Android resume keeps retained parent's audio suspended while child owns sound")
 	_check(not app.world.is_processing(),"Android resume keeps the hidden parent world suspended")
 	_check(preview.journey==app.relay_session.coordinator and preview.mode=="ready","Online presentation uses tested room coordinator instead of solo save")
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Record"] and _header_texts(preview) == ["[icon] Back"],"The host's ready panel before the friend joins: Copy, Share current room, Record, with only Back in the header %s %s" % [str(_panel_texts(preview)), str(_header_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Play"] and _header_texts(preview) == ["[icon] Back"],"The host's ready panel before the friend joins: Copy, Share current room, Play, with only Back in the header %s %s" % [str(_panel_texts(preview)), str(_header_texts(preview))])
 	await _check_panel_fits(preview,viewport,"host's turn before the friend joins")
 	var clipboard := {"calls":0,"text":"unchanged","works":true}
 	preview.clipboard_copy = func(text: String):
@@ -578,7 +578,7 @@ func _real_ui_flow() -> void:
 	_check(Session.verified_invitation(wrong_invite,HOST).is_empty() and Session.verified_invitation(preview.journey.snapshot(),GUEST).is_empty(),"Mismatched room and non-host values cannot become clipboard invitations")
 	await _recent_room_recovery(app, api, store)
 	preview = await RoomEntry.built(self, app)
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Resume", "Record again"],"A saved rehearsal adds Resume beside Record again %s" % [str(_panel_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Resume", "Restart turn"],"A saved rehearsal adds Resume beside Restart turn %s" % [str(_panel_texts(preview))])
 	await _check_panel_fits(preview,viewport,"host's turn with a saved rehearsal before the friend joins")
 	api.drop_next = true
 	await _play(preview,"relay-a")

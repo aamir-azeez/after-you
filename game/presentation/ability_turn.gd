@@ -56,7 +56,7 @@ func kept_ability_id() -> String:
 	var kept: Variant = kept_ability()
 	return str(kept.get("id", "")) if kept is Dictionary else ""
 
-## The first Record after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
+## The first Play after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
 func note_ability_change() -> void:
 	if kept_ability() == null or not AbilityEquip.change_note_due(_ability_level_key()): return
 	host._toast(PlayerCopy.ABILITY_NEW_GAME_NOTE)

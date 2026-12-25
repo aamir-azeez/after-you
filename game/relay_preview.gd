@@ -301,6 +301,8 @@ var _retry_cancel: Callable
 const VISIBLE_WAIT_USEC := 150000
 ## How long a drowned spirit is seen going under before the review card.
 const DROWN_BEAT_FRAMES := 45
+## And how much longer for one its friend bonked over the side: its hop over (kit/drowning.gd OVER).
+const BONKED_BEAT_FRAMES := 18
 var _drown_frames := 0
 ## The turn ending being shown (turn_endings.gd), or {}.
 var _ending: Dictionary = {}
@@ -900,8 +902,8 @@ func _enable_turn_notifications() -> void:
 	enable_turn_notifications.call()
 	update_notification_offer()
 
-func _turn_title(stage_index: int, for_role: String) -> String:
-	return "%d / %d  ·  %s" % [stage_index + 1, definition.stages.size(), "Leave a path" if for_role == "a" else "Follow the recording"]
+func _turn_title(for_role: String) -> String:
+	return "Leave a path" if for_role == "a" else "Follow the recording"
 
 func _room_panel_fits() -> bool:
 	# Wide screens use the side panel; narrow ones keep the centred card.
@@ -1620,10 +1622,10 @@ func _partner_view(room: Dictionary) -> Callable:
 
 ## The stage the room panel is on, as its title row says it.
 func _room_stage_title() -> String:
-	if mode == "ready": return _turn_title(int(checkpoint.stage_index), role)
+	if mode == "ready": return _turn_title(role)
 	var room: Dictionary = journey.snapshot()
 	if room.is_empty() or int(room.get("stage_index", definition.stages.size())) >= definition.stages.size(): return ""
-	return _turn_title(int(room.stage_index), "a" if _viewer_is_first(room) else "b")
+	return _turn_title("a" if _viewer_is_first(room) else "b")
 
 ## The invitation code row (RoomPageBuilder.invitation_code_row).
 func _add_invitation_code_row(card: Container, _id: String, _facts: Callable, look: Dictionary) -> Button:
@@ -2273,7 +2275,7 @@ func _begin_drown_beat() -> void:
 	if not _persist_draft("review"): return
 	mode = "drowning"
 	_ending = TurnEndings.of(sim.snapshot(), online_session == null, world)
-	_drown_frames = DROWN_BEAT_FRAMES + int(_ending.get("beat", 0))
+	_drown_frames = DROWN_BEAT_FRAMES + (BONKED_BEAT_FRAMES if sim.snapshot().get("drowned", {}).has("bonked") else 0) + int(_ending.get("beat", 0))
 	_update_hud(sim.snapshot())
 
 func _advance_drown_beat() -> void:
@@ -2520,13 +2522,13 @@ func _update_hud(state: Dictionary) -> void:
 	# Open turns: the turn line under the timer says which turn this is, so the line drops it once turns pass back and forth.
 	var open := _open_turns_view()
 	if not open.is_empty() and int(open.turn) >= 2: turn = ""
-	var title := "%s · %d / %d · %s" % [chapter.title, index+1, definition.stages.size(), turn]
+	var title := "%s · %s" % [chapter.title, turn]
 	var display := state
 	match Registry.stage_hud(chapter_key):
 		"stage_copy":
 			var presentation := Registry.stage_presentation(chapter_key,definition.stages[index])
 			var displayed_role := str(state.get("role",role))
-			title = "%s · %d / %d · %s" % [presentation.title, index+1, definition.stages.size(), turn]
+			title = "%s · %s" % [presentation.title, turn]
 			display = state.duplicate()
 			display.message = presentation["hint_"+displayed_role]
 	display = _name_goal_place(display)
@@ -2901,6 +2903,7 @@ func _accept() -> void:
 			_show_save_problem(journey.last_error, "commit")
 			return
 		turn_tries.close(slot)
+		for whole: bool in [false, true]: FinishTimeLine.keep_solo(journey, chapter_key, hard_flow.on(), whole)
 		EndReactionScreen.keep_solo(review)
 		RunReactionStore.new().keep(str(review.get("recording_hash", "")), _review_track)
 	_after_accept()
@@ -3448,10 +3451,11 @@ func _draw_completed(finished_now: bool) -> void:
 	var below: VBoxContainer = null
 	if compact:
 		card = room_page.ordinary_card("", "")
-		wide = _room_ready_panel.widen()
+		wide = ui.size.x >= 1100.0
 		var lead: Container = card
 		if wide:
 			# Your friend and the heading share the top row.
+			if online_session != null: _room_ready_panel.show_results()
 			lead = HBoxContainer.new()
 			lead.add_theme_constant_override("separation", 20)
 			card.add_child(lead)
@@ -3509,10 +3513,20 @@ func _draw_completed(finished_now: bool) -> void:
 	room_page.add_room_actions(card, "complete", "turn", room_page.room_facts())
 	room_page.add_chapter_letter(card)
 
-## A finished friend room's time and how it compares (presentation/finish_time_line.gd).
-func _add_finish_time(box: Container) -> void:
-	if online_session == null or journey == null or not journey.has_method("snapshot"): return
-	var line := FinishTimeLine.build(journey.snapshot(), chapter_key)
+## The lobby's line between turns: the level's time so far (presentation/finish_time_line.gd so_far). A turn still on its way is not counted yet.
+func _add_stage_time(box: Container) -> void:
+	if journey == null or _solo_replay_only or journey.chapter_complete() or redo_flow.replacing(): return
+	if online_session != null and not journey.pending().is_empty(): return
+	var line := FinishTimeLine.so_far(journey, chapter_key, online_session != null)
+	if line != null: box.add_child(line)
+
+## A finished card's time and how it compares (presentation/finish_time_line.gd): the pair's for a
+## finished room; solo, the whole chapter's or (`whole` off) the newest kept stage's.
+func _add_finish_time(box: Container, whole: bool = true) -> void:
+	if journey == null or _solo_replay_only: return
+	var line: Control = null
+	if online_session == null: line = FinishTimeLine.solo(journey, chapter_key, hard_flow.on(), whole)
+	elif whole and journey.has_method("snapshot"): line = FinishTimeLine.build(journey.snapshot(), chapter_key)
 	if line != null: box.add_child(line)
 
 ## A finished friend room's place on its leaderboard (presentation/board_feedback_flow.gd line_for, which also posts the run).
