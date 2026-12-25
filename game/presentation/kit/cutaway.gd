@@ -49,10 +49,9 @@ static func fade_mesh(node: MeshInstance3D, faded: bool) -> bool:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if faded else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return true
 
-## A player stands under this raised floor's span, or behind it: one in front of its near edge is never hidden by it.
+## A player stands under this raised floor's span.
 static func below_raised(raised: Node3D, player: Dictionary) -> bool:
 	var bounds: Array = raised.get_meta("bounds")
-	if int(player.get("z", bounds[1])) >= int(bounds[3]): return false
 	return float(player.height)/100.0 < raised.position.y-0.5 and int(player.x) >= int(bounds[0])-200 and int(player.x) <= int(bounds[2])+100
 
 ## During the shared celebration both spirits stay visible: fade the floor if

@@ -280,7 +280,7 @@ func _whole_view() -> Dictionary:
 	return _whole
 
 ## A floor fades only while it stands between the camera and a pip: the camera looks in low from the front, so a pip before a
-## tall floor has nothing over it.
+## tall floor has nothing over it, even within PIP_ROOM of its near edge (the other worlds keep the kit's wider rule).
 const PIP_ROOM := 0.35
 func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
 	if not super._should_cutaway(raised, state): return false
@@ -290,6 +290,7 @@ func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
 		if slot != str(state.active_slot) and not _completion_view: continue
 		var player: Dictionary = state.players[slot]
 		var at := Vector3(float(player.x), float(player.height), float(player.z)) / 100.0
+		if at.z >= float(r[3]) / 100.0: continue
 		if at.y < raised.position.y - 0.5 and body.intersects_segment(at, at + camera_from().normalized() * 60.0): return true
 	return false
 
