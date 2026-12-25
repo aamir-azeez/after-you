@@ -1,0 +1,1 @@
+{"args": ["--audio-driver", "Dummy", "--fixed-fps", "60"], "groups": [{"name": "keepsake", "size": "720x720", "spec": {"out": "@OUT@", "shots": [{"name": "up-base", "load": "keepsake", "id": "rolling-home", "state": {"look": "base"}, "camera": {"size": 5.0, "lift": 1.2}, "size": "720x720", "clip": {"every": 0.03333333333333333, "from": 0.0, "to": 7.4}, "stall_seconds": 960}]}}]}

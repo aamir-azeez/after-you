@@ -1,0 +1,78 @@
+name: Captures
+
+# Draws pictures of the game. Each job reads .capture/jobs/<name>.json and leaves what it drew as an artifact.
+# This file is only ever on the throwaway draw/ branch that starts it.
+on:
+  push:
+    branches: ["draw/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  draw:
+    name: Draw ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event.head_commit.message) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The engine and the cache key are those of godot-suites.yml: change them together.
+      GODOT_VERSION: "4.7.2-stable"
+      GODOT_SHA256: "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+      GODOT_SILENCE_ROOT_WARNING: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Get the engine and the software graphics driver
+        run: |
+          set -euo pipefail
+          { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xvfb libgl1 libgl1-mesa-dri libglx-mesa0 libxcursor1 libxinerama1 libxrandr2 libxi6; } > "$RUNNER_TEMP/apt.log" 2>&1 &
+          apt=$!
+          archive="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl --fail --location --retry 2 --connect-timeout 15 --max-time 180 \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/${archive}" --output "$RUNNER_TEMP/$archive"
+          printf '%s  %s\n' "$GODOT_SHA256" "$RUNNER_TEMP/$archive" | sha256sum --check --strict
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT=%s\n' "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+          wait $apt || { tail -20 "$RUNNER_TEMP/apt.log"; exit 1; }
+      - name: Prepare a game copy with no live services
+        run: |
+          set -euo pipefail
+          cp -a game "$RUNNER_TEMP/after-you-game"
+          cp -a .capture "$RUNNER_TEMP/after-you-game/_capture"
+          python3 - <<'PY'
+          import json, os
+          path = os.environ["RUNNER_TEMP"] + "/after-you-game/app_config.json"
+          config = json.load(open(path, encoding="utf-8"))
+          config.update(api_base_url="", revenuecat_public_key="")
+          json.dump(config, open(path, "w", encoding="utf-8"), indent=2)
+          PY
+      - name: Restore the import cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/after-you-game/.godot
+          key: godot-import-${{ env.GODOT_VERSION }}-${{ hashFiles('game/project.godot', 'game/**/*.import', 'game/**/*.png', 'game/**/*.svg', 'game/**/*.wav', 'game/**/*.ttf', 'game/**/*.gdshader*') }}
+          restore-keys: godot-import-${{ env.GODOT_VERSION }}-
+      - name: Import
+        run: |
+          set -euo pipefail
+          XDG_DATA_HOME="$RUNNER_TEMP/import" timeout 600s "$GODOT" --headless --path "$RUNNER_TEMP/after-you-game" --editor --import --quit > "$RUNNER_TEMP/import.log" 2>&1 \
+            || { tail -40 "$RUNNER_TEMP/import.log"; exit 1; }
+      - name: Draw
+        run: python3 .capture/draw.py ${{ matrix.name }}
+      - name: Hand over the pictures
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: drawn-${{ matrix.name }}
+          path: ${{ runner.temp }}/drawn
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
