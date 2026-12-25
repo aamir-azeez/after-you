@@ -195,7 +195,7 @@ func _taps() -> void:
 	elder.tapped.connect(func(cue: String) -> void: heard.append([cue, snappedf(elder._age, 0.1)]))
 	var act := func(mood: String, reduced: bool) -> Array:
 		heard.clear()
-		elder.say(mood, 0.4)
+		elder.feel(mood, 0.4, true)
 		for _tick in 150: elder.advance(1.0 / 30.0, PackedVector3Array(), reduced)
 		return heard.duplicate(true)
 	_same(act.call("thinking", false), [["cane_tap", 1.5], ["cane_tap", 2.0], ["cane_tap", 2.5]], "Three taps, each as the foot lands")
@@ -233,8 +233,6 @@ func _holder() -> void:
 		phone.free()
 
 func _looks() -> void:
-	_same(Cast.TEMPERS.keys(), Personality.LIST, "Every personality has its own face and pose")
-	_same([Cast.stance("normal", Personality.GRUMBLY).face, Cast.stance("joy", Personality.GRUMBLY).face, Cast.stance("normal", "").face], [Cast.TEMPERS.grumbly.face, Cast.FACES.joy, Cast.Look.NORMAL], "It shows while the pip feels nothing else")
 	var inside := Rect2(10, 10, 1580, 700)
 	var spot := Rect2(700, 60, 200, 60)
 	_same(Bubble._clear(spot, [Rect2(0, 0, 100, 50)], inside), spot, "A bubble with nothing in its way stays over its speaker")

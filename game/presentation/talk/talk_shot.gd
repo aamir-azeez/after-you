@@ -14,6 +14,8 @@ const PIP_TALL := 1.0
 const PIP_WALK := 1.7
 const HURRY := 3.0
 const PITCH := 14.0
+## The talk panel covers the foot of the screen, so the view everyone shares looks this share of its height lower.
+const OVER_PANEL := 0.12
 const MOMENT_PITCH := 6.0
 ## How far round from the level's own camera a big moment may be seen from (degrees), the first that shows the speaker whole.
 const MOMENT_TURNS := [16.0, 4.0, 32.0, 48.0]
@@ -69,7 +71,8 @@ func _view_of(ids: Array, walks: Dictionary) -> Dictionary:
 	var spread := Vector2(box.size.x, box.size.z).length()
 	if spread > TOGETHER: return {}
 	var yaw := rad_to_deg(float(TalkCamera.of_ortho(_own).yaw))
-	return TalkCamera.view(box.get_center() + Vector3(0, 0.36, 0), yaw, PITCH, maxf(2.52, (spread + 1.8) / (_aspect() * 0.8)))
+	var high := maxf(2.52, (spread + 1.8) / (_aspect() * 0.8))
+	return TalkCamera.view(box.get_center() + Vector3(0, 0.36 - high * OVER_PANEL, 0), yaw, PITCH, high)
 
 func _aspect() -> float:
 	var room: Vector2 = world.get_viewport().get_visible_rect().size

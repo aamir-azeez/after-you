@@ -129,6 +129,7 @@ face_packs 3
 face_recipes 2
 fall_effect 2
 featured_shelf 3
+feelings 2
 film_parts 3
 film_props 1
 final_scene 3

@@ -30,6 +30,6 @@
    {"speaker": "orange", "mood": "normal", "place": "panel", "text": ["Placeholder, the last line."]}]}
  ],
  "cues": {"first_near_the_plate": {"on": "spot", "at": [-300, -130], "near": 70, "stage": "a-little-lift"}},
- "cast": {"elder": {"a-little-lift": {"at": [-350, -175], "yaw": 17}}},
+ "cast": {"elder": {"a-little-lift": {"at": [-355, -222], "yaw": 17}}},
  "sounds": {"placeholder": "251f17271a231f1316"}
 }

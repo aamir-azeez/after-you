@@ -8,6 +8,9 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const TalkScript = preload("res://services/talk_script.gd")
+const TalkView = preload("res://presentation/talk/talk_view.gd")
+const TalkSticker = preload("res://presentation/talk/talk_sticker.gd")
+const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Witness = preload("res://tests/first_steps_v2_witness.gd")
 const AccessTests = preload("res://tests/test_chapter_access.gd")
 const KEY := "first-steps@2"
@@ -23,6 +26,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	LevelTalk.forced = true
 	TalkScript.folder = "res://tests/fixtures/talk/"
+	_speakers_change()
 	await _left_and_paused()
 	var evidence: Dictionary = Witness.new().chapter()
 	_check(str(evidence.error).is_empty(), "The level plays through: %s" % evidence.error)
@@ -130,6 +134,48 @@ func _left_and_paused() -> void:
 	_check(Snapshots.cached_count() + Snapshots.pending() >= 2, "Both pips are drawn for their stickers as the level loads, with no talk open")
 	await _close(screen)
 
+## Whoever speaks next, the name, the face and the words change on the same step, by hand so the steps are always the same.
+func _speakers_change() -> void:
+	var view: Control = TalkView.new()
+	root.add_child(view)
+	view.open(func() -> Control: return TalkSticker.new(), [] as Array[Button])
+	var step := func() -> void:
+		view._process(0.05)
+		view.panel._process(0.05)
+		view.sticker._process(0.05)
+	var said := {}
+	var together := func() -> bool:
+		var face := str(view.sticker.who)
+		return view.panel._tab_text.text == Cast.who(face).name and view.panel.words.text == said.get(face)
+	var last := ""
+	for turn: Array in [["p0", "panel"], ["elder", "panel"], ["otter", "panel"], ["p1", "panel"], ["elder", "bubble"], ["keeper", "panel"], ["elder", "moment"], ["p0", "panel"]]:
+		var id := str(turn[0])
+		var place := str(turn[1])
+		var text := "Placeholder words for %s, long enough to still be coming." % id
+		view.say({"place": place}, id, text, 1.0, Callable())
+		if place != "panel":
+			last = ""
+			for _step in 20: step.call()
+			continue
+		said[id] = text
+		if not last.is_empty():
+			_check(view.sticker.who == last and together.call(), "Before %s is there, %s's name, face and words stay" % [id, last])
+		var steps := 0
+		while view.sticker.who != id and steps < 20:
+			step.call()
+			steps += 1
+			_check(together.call(), "%s to %s: name, face and words are one speaker's" % [last, id])
+		_check(view.sticker.who == id and together.call(), "%s comes with their name and words" % id)
+		for _step in 8: step.call()
+		_check(view.panel.words.visible_characters > 0, "and %s's first words come with the face" % id)
+		last = id
+	said["elder"] = "Tapped on the way."
+	view.say({"place": "panel"}, "elder", said["elder"], 1.0, Callable())
+	view.tapped()
+	_check(view.sticker.who == "elder" and together.call() and view.panel.words.visible_characters == -1, "A tap on the way brings all three at once")
+	root.remove_child(view)
+	view.free()
+
 ## Whoever holds the phone is "orange" and gets the answers, in the blue pip too, unless a picture says which pip it was.
 func _seats(talk: RefCounted) -> void:
 	var asked := func() -> Array: return talk._spoken(talk.cues.talk("open")).filter(func(line: Dictionary) -> bool: return line.has("replies")).map(func(line: Dictionary) -> String: return str(line.by))
@@ -145,7 +191,7 @@ func _played(evidence: Dictionary) -> void:
 	var screen: Node = await _open("played")
 	var talk: RefCounted = screen.level_talk
 	_check(talk.stock.gathered == 1 and not talk.stock._things.is_empty(), "What stands about is looked up as the level opens (%d)" % talk.stock._things.size())
-	_same(talk.stock._pictures.size() + talk.stock._asked.size(), 8, "and the drawings of its looks are on their way")
+	_same(talk.stock._pictures.size() + talk.stock._asked.size(), 12, "and the drawings of its looks are on their way")
 	var one: Control = talk._sticker()
 	var other: Control = talk._sticker()
 	_check(one._drawn("elder", "joy", 0) != null and one.stock == other.stock and one.stock.edge(one.RIM, 0.026) == other.stock.edge(other.RIM, 0.026), "Every sticker draws from the same ones")

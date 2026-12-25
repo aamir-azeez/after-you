@@ -35,6 +35,7 @@ func _init(sticker_: Control) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(1600, 720)
 	sticker = sticker_
+	sticker.changed.connect(_put)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	_root.add_child(_plank)
@@ -70,18 +71,27 @@ func say(id: String, mood: String, text: String, replies: Array) -> void:
 	if not _open: sticker.who = ""
 	_open = true
 	sticker.show_speaker(id, mood)
-	_tab.recolour(Plank.paint(who.tag))
-	_tab_text.text = who.name
-	_tab.visible = not str(who.name).is_empty()
-	words.text = text
-	words.visible_characters = 0
+	_coming = [who, text, not replies.is_empty()]
 	_more.visible = false
 	answers.close()
 	if _up <= 0.0: _wide = _wide_to(not replies.is_empty())
-	_asked = not replies.is_empty()
-	_fit()
+	_put()
 
 var _asked := false
+var _coming: Array = []
+
+## The name, the face and the first words change together: until the sticker has the new speaker, the last line stays.
+func _put() -> void:
+	if _coming.is_empty() or sticker.changing(): return
+	var who: Dictionary = _coming[0]
+	_tab.recolour(Plank.paint(who.tag))
+	_tab_text.text = who.name
+	_tab.visible = not str(who.name).is_empty()
+	words.text = _coming[1]
+	words.visible_characters = 0
+	_asked = _coming[2]
+	_coming = []
+	_fit()
 
 func ask(replies: Array) -> void:
 	answers.reduced = reduced
@@ -111,7 +121,7 @@ func _fit() -> void:
 
 ## With no sticker (a card on the wall) the words start at the plank's own edge.
 func _text_left() -> float:
-	return 200.0 if sticker.has(sticker.who if sticker._next.is_empty() else str(sticker._next[0])) else 54.0
+	return 200.0 if sticker.has(sticker.who) else 54.0
 
 func _process(delta: float) -> void:
 	_up = move_toward(_up, 1.0 if _open else 0.0, delta / (0.12 if reduced else (RISE if _open else FALL)))

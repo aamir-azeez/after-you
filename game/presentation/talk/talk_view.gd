@@ -133,6 +133,8 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 		_plans.append(TalkVoice.plan(voice, text, mood, sounds) if cue.is_empty() else TalkVoice.silent())
 		_blip.append(0)
 	_at = -FIRST_LETTER if place == "panel" else -0.1
+	# Changing speakers, the words start the moment the new face is there.
+	if _look == panel and sticker.changing(): _at = 0.0
 	_word = -1
 	_out = false
 	_waiting = false
@@ -173,6 +175,7 @@ func _next() -> void:
 	go_on.emit()
 
 func _all_out() -> void:
+	if _look == panel: sticker.hurry()
 	_out = true
 	_waiting = true
 	if _label != null: _label.visible_characters = -1
@@ -191,7 +194,7 @@ func _drop_bubble() -> void:
 	_bubble = null
 
 func _process(delta: float) -> void:
-	if _held or _closing or _label == null: return
+	if _held or _closing or _label == null or (_look == panel and sticker.changing()): return
 	_at += delta
 	if _out:
 		if _auto and _waiting:
