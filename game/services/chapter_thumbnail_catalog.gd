@@ -26,7 +26,7 @@ static func path(key: String) -> String:
 	return str(chapter.thumbnail) if not chapter.is_empty() else str(OTHER_THUMBNAILS.get(key, ""))
 
 ## The small copy a picker line draws, corners already round
-## (claude tools chapter-thumbnail-small.py makes it beside the big one).
+## (scripts/chapter_small_pictures.py makes it beside the big one).
 static func small_path(key: String) -> String:
 	var big := path(key)
 	return "" if big.is_empty() else big.get_base_dir().path_join("small").path_join(big.get_file())

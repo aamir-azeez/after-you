@@ -76,7 +76,9 @@ func _rows() -> void:
 	_check(art.texture != null and art.modulate.a == 1.0, "The shelf fills the small picture, with no fade under Reduce motion")
 	_check(art.texture.get_width() == 216 and art.texture.get_image().has_mipmaps() and art.get_parent().clip_children == CanvasItem.CLIP_CHILDREN_DISABLED, "A line draws the small copy, with no clip pass")
 	for item: Dictionary in WorldPicker.registry_entries():
-		_check(ResourceLoader.exists(Thumbnails.small_path(str(item.key))), "%s ships a small picture: run chapter-thumbnail-small.py" % item.key)
+		var key := str(item.key)
+		_check(ResourceLoader.exists(Thumbnails.small_path(key)), "%s ships a small picture: run python scripts/chapter_small_pictures.py" % key)
+		_check(_small_matches_big(key), "%s's small picture is made from its current big picture: run python scripts/chapter_small_pictures.py" % key)
 	host.free()
 	shelf.free()
 	var long_name := "A very long chapter name that could never sit on one line of a small phone, not even nearly"
@@ -184,6 +186,18 @@ func _chooses() -> void:
 	_check(flow.continue_card(shown).key == str(shown[1].key), "On Hard it offers the next not finished on Hard")
 	flow.free()
 	host.free()
+
+## Whether a key's small picture is the one made from its current big picture
+## (scripts/chapter_small_pictures.py writes the sidecar with the big file's SHA-256).
+func _small_matches_big(key: String) -> bool:
+	var big := Thumbnails.path(key)
+	var sidecar := Thumbnails.small_path(key) + ".sha256"
+	if not FileAccess.file_exists(big) or not FileAccess.file_exists(sidecar):
+		return false
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(FileAccess.get_file_as_bytes(big))
+	return hashing.finish().hex_encode() == FileAccess.get_file_as_string(sidecar).strip_edges()
 
 func _check(value: bool, label: String) -> void:
 	checks += 1
