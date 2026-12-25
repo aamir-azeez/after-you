@@ -36,6 +36,7 @@ func _bar() -> void:
 	controls.settings = {"reduced_motion": true}
 	viewport.add_child(controls)
 	controls.hud.visible = true
+	controls.overlay.visible = false
 	var deck: ReplayDeck = ReplayDeck.attach(controls)
 	# Its clock is moved by hand below.
 	deck.set_process(false)
@@ -130,11 +131,11 @@ func _screen() -> void:
 	flow.go_to(1, true)
 	_check(game.replay_pair_index == 1, "A stage already worked out follows at once")
 	game._pause()
-	_check(game.mode == "paused" and not flow.deck.visible, "The pause card covers no bar")
+	_check(game.mode == "paused" and not flow.deck.is_visible_in_tree(), "The pause card covers no bar")
 	flow._chose(0)
 	_check(game.replay_pair_index == 1, "and nothing jumps under it")
 	game._resume_replay()
-	_check(game.mode == "replay" and flow.deck.visible, "Resume brings it back")
+	_check(game.mode == "replay" and flow.deck.is_visible_in_tree(), "Resume brings it back")
 	# Older runs.
 	var row := func(index: int) -> Dictionary: return {"stage_index": index, "pair": pairs[index]}
 	flow._older = [ReplayRun.of(key, pairs.slice(0, 1), {"attempt": 1, "rows": [row.call(0)], "playback_rows": [row.call(0)], "current": false})]

@@ -105,7 +105,8 @@ func standing() -> bool:
 
 ## Each frame: a stage waited for, and the search for other runs.
 func service() -> void:
-	if _asked >= 0 and _on_replay() and not host.backgrounded and (_starts == null or _starts.ready(_asked)):
+	# Away, a solo stage still starts, on its pause card; a room's waits for the player to be back (_start_replay).
+	if _asked >= 0 and _on_replay() and (not host.backgrounded or host.online_session == null) and (_starts == null or _starts.ready(_asked)):
 		var index := _asked
 		_forget_asked()
 		# Whatever was due when the stage before it ended is due no longer.

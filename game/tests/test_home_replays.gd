@@ -219,7 +219,7 @@ func _removed_part(app: Node) -> void:
 	app.opened.clear()
 	_strip(app).tile(2).pressed.emit()
 	await flow._play_solo_entry(flow._selected_solo_attempt, int(flow._selected_solo_attempt.part))
-	_check(app.opened.size() == 1 and int(app.opened[0].context.selected_stage_index) == 2, "The third stage's picture plays stage 3")
+	_check(app.opened.size() == 1 and int(app.opened[0].context.start_stage_index) == 2, "The third stage's picture plays stage 3")
 
 ## A row's Play plays the whole attempt, passing over a part that was removed, and leaves the picked part as it was.
 func _row_play(app: Node) -> void:
@@ -539,8 +539,7 @@ func _together_refresh(app: Node) -> void:
 	await app.replays_flow._refresh_shared_replay_rooms()
 	_check(app.shared_replays.last_error.is_empty() and app.shared_replays.elsewhere("chapter:" + THIRD), "A room played on another phone is found, with nothing wrong: " + app.shared_replays.last_error)
 	_check(not app.shared_replays.rooms().any(func(room: Dictionary) -> bool: return room.room_id == playing.room_id), "A room still in play on another phone is not among the finished ones")
-	var pickers: Array = app.overlay.find_children("*", "OptionButton", true, false)
-	_check(pickers.size() == 1 and app.replays_flow.shared_replay_room != "chapter:" + THIRD, "A saved room stays open and the picker offers the others")
+	_check(_rows(app).size() >= 2 and app.replays_flow.shared_replay_room != "chapter:" + THIRD, "A saved room stays open with the others' cards beside it")
 	if pickers.size() == 1:
 		for index in range(pickers[0].item_count):
 			if str(pickers[0].get_item_metadata(index)) == "chapter:" + THIRD: pickers[0].item_selected.emit(index)

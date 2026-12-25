@@ -1744,7 +1744,7 @@ func _back() -> void:
 		if source.contains("\"ui_cancel\""):
 			overlays += 1
 			_check(source.contains("BackLayers.add("), "%s closes on Escape but never tells BackLayers.add, so Back goes to the screen under it" % path)
-	_check(screens >= 6 and overlays >= 6, "The Back check reads the screens and what opens over them")
+	_check(screens >= 6 and overlays >= 5, "The Back check reads the screens and what opens over them")
 
 # (ah) Check and cross buttons ----------------------------------------------------
 

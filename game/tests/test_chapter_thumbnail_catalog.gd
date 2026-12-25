@@ -21,5 +21,14 @@ func _initialize() -> void:
 			continue
 		var size := image.get_size()
 		assert(size.x >= 640 and size.y >= 360 and is_equal_approx(size.x / size.y, 16.0 / 9.0), "Image is at least 640x360 and 16:9: " + key)
+	# A replay's stage bar has a picture of its own for every stage of a released level's newest version.
+	var newest := {}
+	for key: String in Registry.keys():
+		var level := key.get_slice("@", 0)
+		if Registry.descriptor(key).get("released", true) and int(key.get_slice("@", 1)) >= int(str(newest.get(level, "@0")).get_slice("@", 1)): newest[level] = key
+	for key: String in newest.values():
+		for stage: Dictionary in Registry.definition(key).stages:
+			var path := Catalog.stage_path(key, str(stage.id))
+			assert(path != str(Catalog.entry(key).texture) and ResourceLoader.exists(path), "Stage picture exists: %s %s" % [key, stage.id])
 	print("CHAPTER THUMBNAIL CATALOG: %d chapters" % expected.size())
 	quit(0)
