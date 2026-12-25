@@ -3474,7 +3474,7 @@ func _draw_completed(finished_now: bool) -> void:
 			news_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			lead.add_child(news_box)
 		top = RoomPageBuilder.group(news_box, 4)
-		room_page.add_news(top, {"heading": _end_heading(), "sub": str(chapter.completion_text), "pollen": false})
+		room_page.add_news(top, {"heading": _end_heading(), "sub": PlayerCopy.from_canonical(str(chapter.completion_text), online_session == null), "pollen": false})
 		_add_finish_time(top)
 		if wide and online_session != null:
 			var columns := HBoxContainer.new()
@@ -3493,7 +3493,7 @@ func _draw_completed(finished_now: bool) -> void:
 			below = RoomPageBuilder.group(card, 4)
 			top = left
 	else:
-		card = _card(_end_heading(), str(chapter.completion_text) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
+		card = _card(_end_heading(), PlayerCopy.from_canonical(str(chapter.completion_text), online_session == null) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
 		top = card
 		_add_finish_time(top)
 	# The turn that finished the chapter earned here, with its first clear. A solo card has no friend to share columns with: its Pollen and XP rows take the whole width.

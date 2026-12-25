@@ -156,7 +156,7 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	# Open turns (they alone count turn_number) have no bell, so no card for it under a level's own name either.
 	# Hidden here: the snapshot keeps these words, which the replay goldens record.
 	if state.has("turn_number") and str(objective.get("label", "")) in BELL_CARD_NAMES: objective = {}
-	objective_panel.show_objective(objective, str(state.get("progress_message", "")))
+	objective_panel.show_objective(objective, str(state.get("progress_message", "")), solo)
 	var action: Dictionary = state.get("context_action", {})
 	action_button.text = PlayerCopy.from_canonical(str(action.get("label", "Interact")))
 	action_button.disabled = not bool(action.get("enabled", false))

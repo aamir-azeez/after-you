@@ -46,9 +46,9 @@ func _label(font_size: int) -> Label:
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return result
 
-func show_objective(data: Dictionary, fallback: String = "") -> void:
-	label.text = PlayerCopy.from_canonical(str(data.get("label", fallback)))
-	detail_label.text = PlayerCopy.from_canonical(str(data.get("detail", "")))
+func show_objective(data: Dictionary, fallback: String = "", solo: bool = false) -> void:
+	label.text = PlayerCopy.from_canonical(str(data.get("label", fallback)), solo)
+	detail_label.text = PlayerCopy.from_canonical(str(data.get("detail", "")), solo)
 	detail_label.visible = not detail_label.text.is_empty()
 	var current := float(data.get("current", 0.0))
 	var required := float(data.get("required", 0.0))

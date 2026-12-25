@@ -3260,6 +3260,25 @@ const FRIEND_ALERTS := "Also tell me about friend requests and duels"
 const TURN_REQUEST_NOTIFICATIONS := "Also tell me when my friend asks for a redo"
 const TURN_REQUEST_NOTIFICATIONS_NEEDS_TURNS := "Turn on notifications first."
 
+# Solo wordings: one person plays both pips, so there is no friend to name (TEXT, SOLO).
+const FIRST_STEPS_LIFT_HINT_A_SOLO := "The lift goes up while someone stands on a spot. Send the other pip up."
+const FIRST_STEPS_LIFT_HINT_B_SOLO := "Ride up, then stand on the loft's spot to bring the other pip up too. Meet at the bell."
+const LONG_WAY_HOME_PATH_HINT_A_SOLO := "Leave a trail for the other pip and then go to the garden on your own."
+const LONG_WAY_HOME_V2_PLACE_HINT_B_SOLO := "Follow the trail the other pip left. Match the gate to the lamp and light the second window."
+const SLEEPING_LIGHTHOUSE_BORROWED_HINT_B_SOLO := "Turn the mirrors toward the bridge. Leave a light on for the other pip."
+const FOG_MARSH_STAGE_2_HINT_A_SOLO := "One pip holds the plank board while the other crosses. Turn the current wheel and see where the pipsport drifts."
+const WISHING_WELL_COMPLETION_SOLO := "Both pips are out of the well."
+const THE_FALLS_COMPLETION_SOLO := "Both pips are at the top of the falls."
+const TURN_OF_THE_TIDE_SET_HINT_A_SOLO := "Turn the tide for the other pip, then hold a plate by the crossing."
+const WISHING_WELL_BACK_HINT_A_SOLO := "The other pip is still holding on. Bring the ladder down."
+const COOPERATIVE_UPPER_PATH_A_SOLO := "Help the other pip up to the loft."
+const COOPERATIVE_WEIGHT_OF_A_FRIEND_A_SOLO := "Use the ball's weight to help the other pip cross."
+const COOPERATIVE_BRING_IT_HOME_A_SOLO := "Bring the ball back to the other pip."
+const COOPERATIVE_FINISH_ROUTE_SOLO := "Get both pips to the end."
+const COOPERATIVE_LEAVE_BALL_SOLO := "Leave the ball on the marker.\nThe other pip takes it from there."
+const COOPERATIVE_KEEP_CROSSING_SOLO := "Keep the crossing open for the other pip."
+const COOPERATIVE_MORE_TIME_SOLO := "Try again and leave more time for the other pip."
+
 ## A TEXT key with this suffix is the solo wording of the key before it: what
 ## the line says when the "friend" is the player's own memory.
 const SOLO := ".solo"
@@ -3279,6 +3298,31 @@ const TEXT := {
 	"turn_of_the_tide.slack_water_b": TURN_OF_THE_TIDE_SLACK_HINT_B,
 	"turn_of_the_tide_v2.slack_water_b": TURN_OF_THE_TIDE_V2_SLACK_HINT_B,
 	"turn_of_the_tide_v2.slack_water_b" + SOLO: TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SOLO,
+	"first_steps.lift_a": FIRST_STEPS_LIFT_HINT_A,
+	"first_steps.lift_a" + SOLO: FIRST_STEPS_LIFT_HINT_A_SOLO,
+	"first_steps.lift_b": FIRST_STEPS_LIFT_HINT_B,
+	"first_steps.lift_b" + SOLO: FIRST_STEPS_LIFT_HINT_B_SOLO,
+	"long_way_home.path_a": LONG_WAY_HOME_PATH_HINT_A,
+	"long_way_home.path_a" + SOLO: LONG_WAY_HOME_PATH_HINT_A_SOLO,
+	"long_way_home.place_b": LONG_WAY_HOME_V2_PLACE_HINT_B,
+	"long_way_home.place_b" + SOLO: LONG_WAY_HOME_V2_PLACE_HINT_B_SOLO,
+	"sleeping_lighthouse.borrowed_b": SLEEPING_LIGHTHOUSE_BORROWED_HINT_B,
+	"sleeping_lighthouse.borrowed_b" + SOLO: SLEEPING_LIGHTHOUSE_BORROWED_HINT_B_SOLO,
+	"fog_marsh.stage_2_a": FOG_MARSH_STAGE_2_HINT_A,
+	"fog_marsh.stage_2_a" + SOLO: FOG_MARSH_STAGE_2_HINT_A_SOLO,
+	"wishing_well.completion": WISHING_WELL_COMPLETION,
+	"wishing_well.completion" + SOLO: WISHING_WELL_COMPLETION_SOLO,
+	"the_falls.completion": THE_FALLS_COMPLETION,
+	"the_falls.completion" + SOLO: THE_FALLS_COMPLETION_SOLO,
+	"turn_of_the_tide.set_the_tide_a" + SOLO: TURN_OF_THE_TIDE_SET_HINT_A_SOLO,
+	"wishing_well.back_for_you_a" + SOLO: WISHING_WELL_BACK_HINT_A_SOLO,
+	"cooperative.upper_path_a" + SOLO: COOPERATIVE_UPPER_PATH_A_SOLO,
+	"cooperative.weight_of_a_friend_a" + SOLO: COOPERATIVE_WEIGHT_OF_A_FRIEND_A_SOLO,
+	"cooperative.bring_it_home_a" + SOLO: COOPERATIVE_BRING_IT_HOME_A_SOLO,
+	"cooperative.finish_route" + SOLO: COOPERATIVE_FINISH_ROUTE_SOLO,
+	"cooperative.leave_ball" + SOLO: COOPERATIVE_LEAVE_BALL_SOLO,
+	"cooperative.keep_crossing" + SOLO: COOPERATIVE_KEEP_CROSSING_SOLO,
+	"cooperative.more_time" + SOLO: COOPERATIVE_MORE_TIME_SOLO,
 	"journey.drowned_you": JOURNEY_DROWNED_YOU,
 	"journey.drowned_friend": JOURNEY_DROWNED_FRIEND,
 	"journey.drowned_friend" + SOLO: JOURNEY_DROWNED_MEMORY,
