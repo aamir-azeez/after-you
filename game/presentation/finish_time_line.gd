@@ -75,6 +75,16 @@ static func keep_solo(journey: RefCounted, chapter_key: String, hard: bool, whol
 	var earlier := 0 if bool(time.assisted) else SoloBests.note(key, "\n".join(hashes).sha256_text(), int(time.ticks))
 	return {"ticks": int(time.ticks), "earlier": earlier}
 
+## This phone's best whole-chapter times for Play Solo's lines, as they are
+## written: {key: "1:37.6"}. A chapter with none is left out.
+static func page_bests(keys: Array, hard: bool) -> Dictionary:
+	var held := SoloBests.all()
+	var result := {}
+	for key: String in keys:
+		var entry: Variant = held.get(SoloBests.slot(Runs.board_key(key), -1, hard))
+		if entry is Dictionary: result[key] = Runs.time_text(int(entry.ticks))
+	return result
+
 static func _line(ticks: int, earlier: int) -> Control:
 	var line := HBoxContainer.new()
 	line.name = "FinishTime"

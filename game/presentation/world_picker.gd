@@ -12,6 +12,8 @@ extends Control
 ## the screen hands it a WorldPickerConfig for its mode, chapters, progress, Play
 ## and Hard. Locked chapters carry a lock and say why; a done chapter shows a
 ## tick; Hard has its chip and marks. Reduce motion: no fades or wobble.
+## A screen turns on the other parts (world_picker_config.gd): a small picture on
+## each line, this phone's best times and the Continue card (world_picker_continue.gd).
 const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
 const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
@@ -39,6 +41,7 @@ const LetterView = preload("res://presentation/letter/letter_view.gd")
 const CoverArt = preload("res://presentation/kit/world_cover_art.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const WorldPickerMulti = preload("res://presentation/world_picker_multi.gd")
+const ContinueCard = preload("res://presentation/world_picker_continue.gd")
 
 const FLORA := "flora"
 const SPACE := "space"
@@ -61,6 +64,8 @@ const HARD_TITLE := Color("8fb7a9")
 const RUN_STRIP := Color(0.04, 0.13, 0.13, 0.84)
 const MARGIN := 22
 const ROW_HEIGHT := 74.0
+## The small picture on a line, 16:9 like the pictures.
+const ROW_PICTURE := Vector2(104, 58)
 ## Icons on a button never draw larger than this, whatever size their texture is.
 const ICON_SIZE := 22
 
@@ -532,7 +537,13 @@ func _chips(active: String) -> void:
 	space.name = "ChipSpace"
 	space.custom_minimum_size.y = 42
 	space.icon = LOCK_ICON
-	space.add_theme_stylebox_override("normal", _flat(space.get_theme_stylebox("normal").bg_color, NIGHT_EDGE, 16, 2))
+	# Its lock takes room from the word, so it keeps the same padding on both sides.
+	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		var tab := space.get_theme_stylebox(state_name) as StyleBoxFlat
+		tab.content_margin_right = tab.content_margin_left
+	var rim := space.get_theme_stylebox("normal") as StyleBoxFlat
+	rim.border_color = NIGHT_EDGE
+	rim.set_border_width_all(2)
 	space.button_down.connect(open_world.bind(SPACE))
 	chips.add_child(space)
 	if config.hard_chip and config.has_hard() and active == FLORA:
@@ -566,6 +577,8 @@ func _build_contents() -> void:
 	list.add_theme_constant_override("separation", 0)
 	gutter.add_child(list)
 	var done := finished(entries, marks, config.variant())
+	var card := ContinueCard.build(self)
+	if card != null: list.add_child(card)
 	var part := ""
 	for i in range(entries.size()):
 		var paid := bool(entries[i].get("premium", false))
@@ -645,6 +658,7 @@ func _row(index: int, done: bool) -> PanelContainer:
 	number.custom_minimum_size.x = 46
 	number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(number)
+	if config.row_pictures: line.add_child(_row_picture(str(item.key), locked))
 	var title := _text(str(item.get("title", item.key)), 24, PAPER, HEADING)
 	title.name = "Title"
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -684,15 +698,23 @@ func _row(index: int, done: bool) -> PanelContainer:
 	leader.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	leader.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(leader)
-	var dots := StageDots.new()
-	dots.name = "Dots"
-	dots.count = maxi(int(item.get("stage_count", 1)), 1)
-	dots.filled = dots.count if done else 0
-	dots.color = GOLD if paid else MINT
-	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dots.custom_minimum_size = Vector2(dots.count * 15.0, 16)
-	dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(dots)
+	var best := str(config.bests.get(str(item.key), "")) if config.show_bests else ""
+	if not config.show_bests:
+		var dots := StageDots.new()
+		dots.name = "Dots"
+		dots.count = maxi(int(item.get("stage_count", 1)), 1)
+		dots.filled = dots.count if done else 0
+		dots.color = GOLD if paid else MINT
+		dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dots.custom_minimum_size = Vector2(dots.count * 15.0, 16)
+		dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(dots)
+	elif not best.is_empty():
+		var time := _text(best, 24, MINT, HEADING)
+		time.name = "BestTime"
+		time.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(time)
+	line.resized.connect(_fit_title.bind(line))
 	if locked: line.modulate.a = 0.6
 	var detail := VBoxContainer.new()
 	detail.name = "Detail"
@@ -702,7 +724,55 @@ func _row(index: int, done: bool) -> PanelContainer:
 	column.add_child(detail)
 	_details[index] = detail
 	_hard_mark(row, str(item.key))
+	_name_line(row, index, done)
 	return row
+
+## A line's small picture, loaded by the thumbnail shelf. Its corners are baked
+## into the file, so a scrolling list clips nothing; a locked chapter's is greyed.
+func _row_picture(key: String, locked: bool) -> Control:
+	var frame := Panel.new()
+	frame.name = "RowPictureFrame"
+	frame.custom_minimum_size = ROW_PICTURE
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Seen only until the picture arrives.
+	frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color.TRANSPARENT, 8))
+	var art := TextureRect.new()
+	art.name = "RowPicture"
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ThumbnailShelf.fill(art, Thumbnails.small_path(key), not reduced_motion)
+	if locked:
+		art.self_modulate = ChapterArt.LOCKED_PICTURE_TINT
+		art.material = ChapterArt.locked_picture_material()
+	frame.add_child(art)
+	return frame
+
+## A long name takes a second line where the screen is too narrow for it.
+func _fit_title(line: HBoxContainer) -> void:
+	var title := line.get_node("Title") as Label
+	var taken := 0.0
+	var shown := 0
+	for child: Control in line.get_children():
+		if not child.visible: continue
+		shown += 1
+		if child != title: taken += child.get_combined_minimum_size().x
+	var natural := title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
+	var room := line.size.x - taken - line.get_theme_constant("separation") * (shown - 1)
+	title.custom_minimum_size.x = clampf(ceilf(natural) + 1.0, 0.0, maxf(room, 120.0))
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+## What a screen reader says for a line, whose labels sit on one bare button.
+func _name_line(row: PanelContainer, index: int, done: bool) -> void:
+	var item := entries[index]
+	var words: Array[String] = [str(item.get("title", item.key))]
+	if bool(item.get("locked", false)): words.append(_access(item))
+	if done: words.append("done")
+	var time := row.find_child("BestTime", true, false) as Label
+	if time != null: words.append("%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, time.text])
+	(row.find_child("ChapterLine", true, false) as Button).accessibility_name = " · ".join(words)
 
 func _row_style(open: bool) -> StyleBoxFlat:
 	var style := _flat(SELECTED_ROW if open else Color.TRANSPARENT)
@@ -786,12 +856,29 @@ func refresh_marks(chapter_marks: Dictionary) -> void:
 		var row := rows[index]
 		(row.find_child("ChapterDone", true, false) as Control).visible = complete
 		var dots := row.find_child("Dots", true, false) as StageDots
-		dots.filled = dots.count if complete else 0
-		dots.queue_redraw()
+		if dots != null:
+			dots.filled = dots.count if complete else 0
+			dots.queue_redraw()
+		_name_line(row, index, complete)
 		var caption := row.find_child("Caption", true, false) as Label
 		if caption != null: caption.text = _caption(item, complete)
 		var play := row.find_child("WorldPlay", true, false) as Button
 		if play != null: play.set_meta("chapter_complete", complete)
+
+## A changed Continue card takes the old one's place; the lines are kept.
+func refresh_resume(resume: Dictionary) -> void:
+	if resume == config.resume: return
+	config.resume = resume
+	if state != FLORA or not is_instance_valid(_scroll): return
+	var list := _scroll.get_child(0).get_child(0) as VBoxContainer
+	var old := list.get_node_or_null("ContinueCard")
+	if old != null:
+		list.remove_child(old)
+		old.queue_free()
+	var card := ContinueCard.build(self)
+	if card == null: return
+	list.add_child(card)
+	list.move_child(card, 0)
 
 ## Hard marks from HardMode.states(), restyled in place.
 func refresh_hard(states: Dictionary) -> void:
@@ -832,8 +919,11 @@ func _set_open(index: int, open: bool) -> void:
 	var line := head.get_child(0) as HBoxContainer
 	(line.get_node("Number") as Label).add_theme_color_override("font_color", GOLD if open else Color("7fa89c"))
 	(line.get_node("Title") as Label).add_theme_font_size_override("font_size", 30 if open else 24)
-	(line.get_node("Dots") as Control).visible = not open
-	(line.get_node("Leader") as Control).visible = not open
+	var dots := line.get_node_or_null("Dots") as Control
+	if dots != null: dots.visible = not open
+	# A best time stays at the line's end, so its leader stays with it.
+	(line.get_node("Leader") as Control).visible = not open or line.has_node("BestTime")
+	_fit_title(line)
 	if open and detail.get_child_count() == 0: _fill_detail(index, detail)
 	detail.visible = open
 	if open and not reduced_motion:
@@ -1002,7 +1092,7 @@ func _access(item: Dictionary) -> String:
 ## The opened line's caption: access, stage count and done.
 func _caption(item: Dictionary, done: bool) -> String:
 	var stages := maxi(int(item.get("stage_count", 1)), 1)
-	return "%s%s  ·  %d stage%s%s" % [_access(item), str(item.get("tag", "")), stages, "" if stages == 1 else "s", "  ·  done" if done else ""]
+	return "%s%s  ·  %s%s" % [_access(item), str(item.get("tag", "")), PlayerCopy.stage_count(stages), "  ·  done" if done else ""]
 
 func _play_selected() -> void:
 	if selected >= 0 and config.play.is_valid(): config.play.call(str(entries[selected].key))

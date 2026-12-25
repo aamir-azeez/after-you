@@ -22,6 +22,8 @@ const GROUP := "chapter_thumbnail_shelf"
 const IDLE_SECONDS := 0.5
 const FADE_SECONDS := 0.15
 const PATH_META := "thumbnail_path"
+## A rect that wants its picture without the fade (Reduce motion).
+const STILL_META := "thumbnail_still"
 
 ## True while the player is at Home with nothing opening; set by the owner.
 var idle: Callable
@@ -55,8 +57,9 @@ func _init() -> void:
 ## Shows the picture at path in rect once rect is in a tree: at once when that
 ## tree's shelf keeps it, else when the shelf has loaded it. With no shelf in
 ## the tree, loads it at once, as cards did before.
-static func fill(rect: TextureRect, path: String) -> void:
+static func fill(rect: TextureRect, path: String, fade: bool = true) -> void:
 	if path.is_empty() or not ResourceLoader.exists(path): return
+	rect.set_meta(STILL_META, not fade)
 	rect.set_meta(PATH_META, path)
 	if rect.is_inside_tree(): _fill_in_tree(rect, path)
 	else: rect.tree_entered.connect(func(): _fill_in_tree(rect, path), CONNECT_ONE_SHOT)
@@ -145,7 +148,7 @@ func _arrive(path: String, texture: Texture2D) -> void:
 		var rect := instance_from_id(id) as TextureRect
 		if not is_instance_valid(rect) or rect.texture != null or str(rect.get_meta(PATH_META, "")) != path: continue
 		rect.texture = texture
-		if texture == null or not rect.is_inside_tree(): continue
+		if texture == null or not rect.is_inside_tree() or rect.get_meta(STILL_META, false): continue
 		rect.modulate.a = 0.0
 		rect.create_tween().tween_property(rect, "modulate:a", 1.0, fade_seconds)
 	_waiting.erase(path)

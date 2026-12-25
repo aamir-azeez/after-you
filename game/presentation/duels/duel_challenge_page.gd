@@ -114,6 +114,7 @@ func open_picker() -> void:
 	config.start = WorldPicker.FLORA
 	config.open_key = _chapter
 	config.direct = true
+	config.row_pictures = true
 	_picker = WorldPicker.new(config)
 	root.add_child(_picker)
 
