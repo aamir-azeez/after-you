@@ -11,7 +11,8 @@ extends RefCounted
 ## (_turn), so every kind of platform counts, at every height it stops at or passes.
 ##
 ## Two answers to each "can it get there?", by Reach's margin: `sure` false finds what may happen, true what always works.
-## A state is found by what may happen; its way out must always work.
+## A state is found by what may happen; its way out must always work. A jump off a friend in the air (LowGravity, "Off a friend in the
+## air") takes skill, so it may happen and is never a way out.
 const LowGravity = preload("res://core/physical/low_gravity.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
@@ -25,6 +26,8 @@ const HOP := 36
 const FAST := 8.0
 const SURE := 5.0
 const MOST_STATES := 60000
+## A BOOSTS reason that begins so allows a floor only off a friend in the air: a plain jump off a head onto it is still a skip.
+const SKILL := "Skill: "
 ## An item's place in a state: a top's number, or one of these plus a spot's, a pip's.
 const SPOT := 1000
 const HELD := 2000
@@ -328,6 +331,7 @@ class Turn:
 	var down: Array = [{}, {}, {}, {}]
 	var still: Array = [{}, {}, {}, {}]
 	var ends: Dictionary = {}
+	var passed: Dictionary = {}
 
 ## What is pulled, turned and where the platforms stand, as one number.
 func _setting(levers: Dictionary, reels: Dictionary, stops: Array) -> int:
@@ -560,9 +564,9 @@ func _keeps_to(turn: Turn, mode: int, a: int) -> Dictionary:
 	return got
 
 ## Where a pip can be once `turn` is over. `ready`: it was free to stand anywhere first ({top: true}); else it only sets
-## off from `at` on `start` as the turn begins, `lead` ticks ahead of it.
-func _rides(turn: Turn, mode: int, ready: Dictionary, start: int = -1, at := Vector2.ZERO, lead: int = 0) -> Dictionary:
-	var there: Dictionary = {}
+## off from `at` on `start` as the turn begins, `lead` ticks ahead of it; or it is on each of `aboard` ({platform top: look}) from then on.
+func _rides(turn: Turn, mode: int, ready: Dictionary, start: int = -1, at := Vector2.ZERO, lead: int = 0, aboard: Dictionary = {}) -> Dictionary:
+	var there: Dictionary = aboard.duplicate()
 	var late := start >= 0
 	if late:
 		for top: int in _keeps_to(turn, mode, start): there[top] = 0
@@ -672,11 +676,17 @@ func _steps(state: Array, sure: bool, slots: Array = [0, 1]) -> Array:
 			var after := [state[0], state[1], state[2], step[1]]
 			after[slot] = step[0]
 			if step.size() == 3: found.append([after, step[2]])
-			else: _both(found, after, world, step[3], slot, step[4], step[5], sure, step[2])
+			else:
+				_both(found, after, world, step[3], slot, step[4], step[5], sure, step[2])
+				if not sure and _idle < 0:
+					for rider: int in slots: _passing(found, after, world, step[3], slot, step[4], step[5], step[2], rider)
 		if slot != _idle: _caught(found, state, world, slot, sure)
 	# What goes on by itself.
 	var turn := _turn(world, _pads_of(state), _laid_of(state))
-	if turn != null: _both(found, state, world, turn, -1, null, 0, sure, ["waits"])
+	if turn != null:
+		_both(found, state, world, turn, -1, null, 0, sure, ["waits"])
+		if not sure and _idle < 0:
+			for rider: int in slots: _passing(found, state, world, turn, -1, null, 0, ["waits"], rider)
 	if _idle < 0: _heads(found, state, world, sure)
 	return found
 
@@ -728,10 +738,15 @@ func _change(found: Array, state: Array, world: World, slot: int, place: int, it
 	else: found.append([place, items, how, turn, at, lead])
 
 ## Where both pips can be once `turn` is over: the one that began it runs, its friend was wherever it liked. What going there
-## before or after makes just as well is left to those steps.
-func _both(found: Array, after: Array, before: World, turn: Turn, slot: int, at: Variant, lead: int, sure: bool, how: Array) -> void:
+## before or after makes just as well is left to those steps. `rider` got onto each of `aboard` on its way ({platform top: look}).
+func _both(found: Array, after: Array, before: World, turn: Turn, slot: int, at: Variant, lead: int, sure: bool, how: Array, aboard: Dictionary = {}, rider: int = -1) -> void:
 	var ends: Array = [[], []]
 	for each in range(2):
+		if each == rider:
+			var kept: Dictionary = {}
+			for top: int in _rides(turn, int(sure), {}, -1, Vector2.ZERO, 0, aboard): kept[_same(turn.to, false, top)] = true
+			ends[each] = kept.keys()
+			continue
 		if after[each] >= names.size():
 			ends[each] = [after[each]]
 			continue
@@ -812,23 +827,55 @@ func _drifts(state: Array, item: int, index: int) -> int:
 
 # --- Off a friend's head ---
 
-## Jumps off a friend's head as steps. Only empty hands stand on a head, and only one whose pip stands is jumped off
-## (test_low_gravity_edges.gd).
+## Jumps off a friend's head as steps, whether it stands or is in the air. Only empty hands stand on a head.
 func _heads(found: Array, state: Array, world: World, sure: bool) -> void:
 	for slot in range(2):
 		var other := 1 - slot
 		if state[slot] >= names.size() or _full(state, slot) >= 0: continue
 		for way: Array in _ways_off(state, world, slot, sure):
 			var after := _with(state, slot, way[1])
+			var how := ["boosted", slot, way[0], way[1], way[2]]
 			if state[other] < names.size(): after[other] = _homes[way[0]]
-			found.append([_tidy(after, world), ["boosted", slot, way[0], way[1]]])
+			elif way[2]:
+				# It jumped off its pad for that, which may set something moving.
+				after[other] = way[0]
+				var turn := _turn(world, _pads_of(after), _laid_of(after))
+				if turn != null:
+					_both(found, after, world, turn, -1, null, 0, sure, how)
+					continue
+			found.append([_tidy(after, world), how])
+
+## Platforms on their way in `turn`, which `slot` (-1: nobody) sets going, that `rider` gets onto off a friend in the air.
+func _passing(found: Array, after: Array, world: World, turn: Turn, slot: int, at: Variant, lead: int, how: Array, rider: int) -> void:
+	var other := 1 - rider
+	if turn.moving.is_empty() or after[rider] >= names.size() or after[other] >= names.size() or _full(after, rider) >= 0 or _full(after, other) >= 0: return
+	var key := "%d %d" % [after[rider], after[other]]
+	if not turn.passed.has(key):
+		var aboard: Dictionary = {}
+		var mine := _gets(world, 0, after[rider])
+		var alone := _rides(turn, 0, mine)
+		for top: int in _gets(turn.to, 0, after[other]):
+			if top - _still in turn.moving: continue
+			var head: int = int(_where(turn.to, top)[1]) + LowGravity.HEAD_CM
+			var wanted: Array = turn.moving.filter(func(index: int) -> bool: return not alone.has(_still + index))
+			if wanted.is_empty(): break
+			for zone: Rect2 in _tops_of_flights(turn.to, top, _where(turn.to, top)[0]):
+				if not _boards_flier(world, mine, top, _where(turn.to, top)[0], zone): continue
+				for index: int in wanted:
+					for look in range(turn.looks.size()):
+						if look >= int(aboard.get(_still + index, 1 << 20)): break
+						var there: Array = turn.looks[look][index]
+						if _jumps(zone, 0.0, head + int(low.rise), there[0], 0.0, there[1], false): aboard[_still + index] = look
+		turn.passed[key] = aboard
+	if turn.passed[key].is_empty(): return
+	_both(found, after, world, turn, slot, at, lead, false, ["passing", rider, how], turn.passed[key], rider)
 
 func _ways_off(state: Array, world: World, slot: int, sure: bool) -> Array:
 	var key := "%d %d %d %s %s" % [slot, state[slot], state[1 - slot], _full(state, 1 - slot) >= 0, sure]
 	if not world.boosts.has(key): world.boosts[key] = _off_heads(state, world, slot, sure)
 	return world.boosts[key]
 
-## What `slot` gets to off its friend's head and not by itself: [[the top the friend is on, the top it gets to]].
+## What `slot` gets to off its friend's head and not by itself: [[the top the friend is on, the top it gets to, off a friend in the air]].
 func _off_heads(state: Array, world: World, slot: int, sure: bool) -> Array:
 	var other := 1 - slot
 	var mine := _gets(world, int(sure), state[slot])
@@ -847,7 +894,47 @@ func _off_heads(state: Array, world: World, slot: int, sure: bool) -> Array:
 			var there := _where(world, top)
 			if not _jumps(step[1], _round[step[0]], head, there[0], _round[top], there[1], sure): continue
 			known[top] = true
-			found.append([step[0], top])
+			found.append([step[0], top, false])
+	if sure or _full(state, other) >= 0: return found
+	for step: Array in steps:
+		var head: int = int(_where(world, step[0])[1]) + LowGravity.HEAD_CM
+		var beyond := range(names.size()).filter(func(top: int) -> bool: return not (mine.has(top) or might.has(top) or known.has(top) or world.shut.has(top)) and int(_where(world, top)[1]) <= head + int(low.rise) * 2 + Reach.MARGIN_UP_CM)
+		if beyond.is_empty(): continue
+		for zone: Rect2 in _tops_of_flights(world, step[0], step[1]):
+			if not _boards_flier(world, mine, step[0], step[1], zone): continue
+			for top: int in beyond:
+				if known.has(top) or not _jumps(zone, 0.0, head + int(low.rise), _where(world, top)[0], _round[top], _where(world, top)[1], false): continue
+				known[top] = true
+				found.append([step[0], top, true])
+	return found
+
+## Whether a pip gets from one of `mine` onto the head of a friend who jumps from `at` on `top` and is somewhere in `zone` at the top of
+## that: before the friend is past it, and from below soon after it set off, for the head only gets higher on the way.
+func _boards_flier(world: World, mine: Dictionary, top: int, at: Rect2, zone: Rect2) -> bool:
+	var head: int = int(_where(world, top)[1]) + LowGravity.HEAD_CM
+	for from: int in mine:
+		var here := _where(world, from)
+		var most: int = int(low.ticks) / 2 + LowGravity.TOP_TICKS
+		var last := most
+		while last > 0 and LowGravity.rise(low, mini(last, int(low.ticks) / 2)) > int(here[1]) + int(low.rise) + Reach.MARGIN_UP_CM - head: last -= 1
+		var met := at.grow(_round[top] + last * LowGravity.SPEED / 10.0).intersection(zone.grow((most - last) * LowGravity.SPEED / 10.0))
+		if _jumps(here[0], _round[from], here[1], met, 0.0, head, false): return true
+	return false
+
+## Where a pip that jumps from `at` on `top` can be while the jump is one its friend jumps off, for each top it can come down on: as
+## far as it gets by then, and no farther from where it lands than it still flies. The friend is taken along while it squats.
+func _tops_of_flights(world: World, top: int, at: Rect2) -> Array:
+	var half: int = int(low.ticks) / 2
+	var pace := LowGravity.SPEED / 10.0
+	var late := LowGravity.TOP_TICKS + LowGravity.HopPath.SQUAT_TICKS
+	var out := at.grow(_round[top] + (half + late) * pace + Reach.MARGIN_CM)
+	# There and back, turning on the way.
+	var found: Array = [at.grow(_round[top] + (half - LowGravity.SPEED / LowGravity.STEER) * pace + LowGravity.SPEED / LowGravity.STEER * pace / 2.0 + Reach.MARGIN_CM)]
+	for to: int in _next_to(world, 0, top):
+		var there := _where(world, to)
+		var left := LowGravity._fall_ticks(low, int(low.rise) + int(_where(world, top)[1]) - int(there[1])) + late
+		var zone: Rect2 = out.intersection(there[0].grow(_round[to] + left * pace + Reach.MARGIN_CM))
+		if zone.has_area() and not found.any(func(known: Rect2) -> bool: return known.encloses(zone)): found.append(zone)
 	return found
 
 # --- The search ---
@@ -1010,9 +1097,9 @@ func _look(state: Array, world: World, index: int) -> void:
 		world.looked[key] = true
 		for way: Array in _ways_off(state, world, slot, false):
 			# On from a floor BOOSTS names is the level's own way.
-			if _allows(_homes[way[1]]): continue
-			var onto: Array = _gets(world, 0, way[1]).keys().filter(func(top: int) -> bool: return _is_floor[top] and not _gets(world, 0, state[slot]).has(top) and not (_begun.has(top) or _allows(top)))
-			_note("head %s" % _family(_homes[way[1]]), {"kind": "head", "index": index, "world": world, "step": way[0], "b": way[1], "slot": slot}, onto)
+			if _allows(_homes[way[1]], way[2]): continue
+			var onto: Array = _gets(world, 0, way[1]).keys().filter(func(top: int) -> bool: return _is_floor[top] and not _gets(world, 0, state[slot]).has(top) and not (_begun.has(top) or _allows(top, way[2])))
+			_note("%s %s" % ["air" if way[2] else "head", _family(_homes[way[1]])], {"kind": "air" if way[2] else "head", "index": index, "world": world, "step": way[0], "b": way[1], "slot": slot}, onto)
 
 func _look_close(state: Array, world: World, index: int, slot: int) -> void:
 	var surely := _gets(world, 1, state[slot])
@@ -1028,7 +1115,7 @@ func _look_close(state: Array, world: World, index: int, slot: int) -> void:
 			_note("close %d %d %d %d" % [a, b, up, gap], {"kind": "close", "index": index, "world": world, "a": a, "b": b, "slot": slot, "up": up, "gap": gap}, onto)
 
 ## Keeps one note for each way, with every floor it leads to.
-func _allows(top: int) -> bool: return allowed.has(_family(top))
+func _allows(top: int, in_air: bool) -> bool: return allowed.has(_family(top)) and (in_air or not str(allowed[_family(top)]).begins_with(SKILL))
 
 ## A floor's or a platform's own name; the cabins of one wheel ("one-0" to "one-3") share theirs.
 func _family(top: int) -> String:
@@ -1074,18 +1161,25 @@ func skipped() -> Array[String]:
 		var onto := ", ".join(skip.onto.keys().filter(func(top: int) -> bool: return top != skip.b).map(func(top: int) -> String: return names[top]))
 		var there: String = skip.after
 		if skip.kind == "close": found.append("a jump too close to call from %s (%d up, %d across) gets onto %s%s. Real tries: %s. After: %s" % [_name(skip.world, skip.a), skip.up, skip.gap, _name(skip.world, skip.b), "" if onto.is_empty() else " and so to " + onto, _tries(skip.world, skip.a, skip.b), there])
-		else: found.append("%s off its friend's head on %s gets onto %s%s, which BOOSTS doesn't allow. After: %s" % [SLOTS[skip.slot], _name(skip.world, skip.step), _name(skip.world, skip.b), "" if onto.is_empty() else " and so to " + onto, there])
+		else: found.append("%s off its friend%s on %s gets onto %s%s, which BOOSTS doesn't allow%s. After: %s" % [SLOTS[skip.slot], " in the air, from a jump" if skip.kind == "air" else "'s head", _name(skip.world, skip.step), _name(skip.world, skip.b), "" if onto.is_empty() else " and so to " + onto, " but by skill. Real tries: %s" % _boosted(skip.world, skip.step, skip.b) if skip.kind == "air" else "", there])
 	return found
 
 func _tries(world: World, a: int, b: int) -> String:
-	var held: Dictionary = _settings[world.setting]
+	_settle(world)
+	return "%d of %d" % Reach.tries(sim, _as_top(world, a), _as_top(world, b), _surface(world, a), [_surface(world, b)])
+
+func _boosted(world: World, a: int, b: int) -> String:
+	_settle(world)
+	return "%d of %d" % Reach.boosted(sim, _as_top(world, a), _as_top(world, b), _surface(world, a), [_surface(world, b)], _next_to(world, 0, a).map(func(top: int) -> Array: return _as_top(world, top)))
+
+func _settle(world: World) -> void:
 	_put(world.setting, world.pads, world.laid)
 	sim._refresh_routes()
 	sim._decks = {}
-	var here := _where(world, a)
-	var there := _where(world, b)
-	var done := Reach.tries(sim, [here[0], _round[a], here[1]], [there[0], _round[b], there[1]], _surface(world, a), [_surface(world, b)])
-	return "%d of %d" % [done[0], done[1]]
+
+func _as_top(world: World, top: int) -> Array:
+	var here := _where(world, top)
+	return [here[0], _round[top], here[1]]
 
 ## The surface id a pip on `top` has: a platform's is its stop's.
 func _surface(world: World, top: int) -> String:
@@ -1131,7 +1225,8 @@ func _tell(how: Array, state: Array) -> String:
 		"lays": return "%s puts %s on %s%s" % [who, how[2], how[3], ends]
 		"throws": return "%s throws %s to %s%s" % [who, how[2], how[3], ends]
 		"caught": return "%s throws %s, %s catches it" % [who, how[2], SLOTS[how[3]]]
-		"boosted": return "%s jumps off its friend's head on %s onto %s" % [who, _name(world, how[2]), _name(world, how[3])]
+		"boosted": return "%s jumps off its friend%s on %s onto %s" % [who, " in the air, from a jump" if how[4] else "'s head", _name(world, how[2]), _name(world, how[3])]
+		"passing": return "%s, and %s jumps off its friend in the air onto what moves" % [_tell(how[2] + [state[0], state[1]], state), who]
 	return "both wait%s" % ends
 
 func _place(world: World, place: int, who: String) -> String:
