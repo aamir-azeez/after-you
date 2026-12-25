@@ -542,8 +542,9 @@ func _together_refresh(app: Node) -> void:
 	_check(_rows(app).size() >= 2 and app.replays_flow.shared_replay_room != "chapter:" + THIRD, "A saved room stays open with the others' cards beside it")
 	var keys: Array = app.replays_flow._listed_shared_rooms(true).map(func(room: Dictionary) -> String: return Shared._room_key(room))
 	_rows(app)[keys.find("chapter:" + THIRD)].pressed.emit()
-		await _frames(6)
-		_check(app.replays_flow.shared_replay_room == "chapter:" + THIRD and _rows(app).size() == 1, "Choosing it lists the parts the server knows, to download (%d)" % _rows(app).size())
+	await _frames(6)
+	var known: Array = app.shared_replays.listed("chapter:" + THIRD)
+	_check(app.replays_flow.shared_replay_room == "chapter:" + THIRD and known.size() == 1 and not known[0].get("cached", false) and _button(app.overlay, "Watch replay") != null, "Choosing it offers the stage the server knows, to download (%d)" % known.size())
 
 ## What went wrong with one room, or once, is not shown on every room from then on.
 func _together_errors(app: Node) -> void:
