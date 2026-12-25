@@ -57,10 +57,10 @@ const END_MOST := 3.0
 const SLOTS := 6
 ## The shake: its size as a share of the view's height (so it is the same on
 ## any screen and zoom; what a kick of strength 1 reaches), the most all kicks
-## together sway the view, how many times a second an ending's sways, and the most
+## together sway the view (one full slam's peak), how many times a second an ending's sways, and the most
 ## an ending's lasts. It eases in and
 ## fades out, mostly up and down like something heavy settling.
-const SHAKE := {"size": 0.0035, "most": 0.006, "hz": 11.0, "max_seconds": 1.5, "ease_in": 0.06}
+const SHAKE := {"size": 0.0035, "most": 0.0096, "hz": 11.0, "max_seconds": 1.5, "ease_in": 0.06}
 ## A move with no length of its own (a drawbridge that eases into place).
 const SECONDS := 0.4
 
