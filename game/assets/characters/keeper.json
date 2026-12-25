@@ -1,11 +1,15 @@
 {
  "character": "keeper",
- "scale": 0.42,
+ "variant": "cute",
+ "scale": 0.29,
  "head_color": "fbe5b8",
  "eye_nodes": [
   "EyeL",
   "EyeR"
  ],
+ "faces": {
+  "thinking": "glance"
+ },
  "godot_import": "animation/remove_immutable_tracks=false",
  "clips": {
   "idle": {
@@ -117,7 +121,7 @@
    ]
   },
   "smash": {
-   "length": 3.2,
+   "length": 4.2,
    "loop": false,
    "eyes": [
     [
@@ -140,6 +144,38 @@
    "hits": [
     1.68
    ],
+   "blinks": []
+  },
+  "mad": {
+   "length": 2.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "angry"
+    ]
+   ],
+   "hits": [],
+   "blinks": []
+  },
+  "startled": {
+   "length": 1.9,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.067,
+     "surprised"
+    ],
+    [
+     1.6,
+     "normal"
+    ]
+   ],
+   "hits": [],
    "blinks": []
   },
   "turn_stamp": {
@@ -255,7 +291,7 @@
    "blinks": []
   },
   "smash_face": {
-   "length": 3.2,
+   "length": 4.2,
    "loop": false,
    "eyes": [
     [
@@ -281,6 +317,16 @@
    "blinks": []
   }
  },
- "triangles": 3410,
- "height_m": 1.294
+ "triangles": 3484,
+ "meshes": {
+  "Head": 1500,
+  "Cap": 784,
+  "Spots": 180,
+  "StampMesh": 740,
+  "ArmR": 80,
+  "HandR": 60,
+  "ArmL": 80,
+  "HandL": 60
+ },
+ "height_m": 0.894
 }

@@ -57,7 +57,7 @@ static func build(root: Node3D, spec: Dictionary) -> void:
 				var turn: Array = prop.get("rot", [0, 0, 0])
 				node.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 				node.scale = Vector3.ONE * float(prop.get("scale", 1.0))
-			"dock": _dock(root, id, prop, at)
+			"dock": pier(root, id, Vector2(float((prop.size as Array)[0]), float((prop.size as Array)[1])), at, float((prop.get("rot", [0, 0, 0]) as Array)[1]), at.y - float(prop.get("bed", -0.6)))
 
 ## The footprint (metres, the dressing prop's space), height and base the
 ## dressing lint measures the set by: everything the set stands, about its origin.
@@ -75,18 +75,20 @@ static func extent(spec: Dictionary) -> Dictionary:
 	if found.is_empty(): return {"rect": Rect2(origin, Vector2.ZERO), "height": 0.0, "base": float(spec.get("y", 0)) / 100.0, "flat": true, "wall": false}
 	return {"rect": Rect2(origin + low, high - low), "height": 0.3, "base": float(spec.get("y", 0)) / 100.0, "flat": false, "wall": false}
 
-static func _dock(root: Node3D, id: String, prop: Dictionary, at: Vector3) -> void:
-	var length := float((prop.size as Array)[0])
-	var width := float((prop.size as Array)[1])
+## A plank jetty on piles, `size` [length along its own x, width] m, its walking top at `at` under `root`, turned `turn`
+## degrees, its piles running `deep` m down from the top: the ending's dock, and any prop of kind "pier" (kit/props.gd).
+static func pier(root: Node3D, id: String, size: Vector2, at: Vector3, turn: float, deep: float) -> void:
+	var length := size.x
+	var width := size.y
 	var deck := Node3D.new()
 	deck.name = id
-	deck.position = Vector3(at.x, at.y, at.z)
-	deck.rotation.y = deg_to_rad(float(prop.get("rot", [0, 0, 0])[1]))
+	deck.position = at
+	deck.rotation.y = deg_to_rad(turn)
 	root.add_child(deck)
 	# The boardwalk planks (the marsh jetty's own), laid in the deck's own space from its corner.
 	var rect_cm := [roundi(-length * 50.0), roundi(-width * 50.0), roundi(length * 50.0), roundi(width * 50.0)]
 	Surfaces.build({"id": id, "rect_cm": rect_cm}, "boardwalk", deck, false)
-	var bed := float(prop.get("bed", -0.6)) - at.y
+	var bed := -deep
 	var top := -0.1
 	# Piles at the corners and the middle of each side, down to the bed, and a beam under each long side.
 	var rows := maxi(2, int(length / 1.1) + 1)

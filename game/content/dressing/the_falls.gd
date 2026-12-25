@@ -49,6 +49,29 @@ const DATA := {
 		# The ending's pool set (stepping rocks, the dock off the lookout, the rope post on its rock): the level stands it
 		# all the time, from the ending's own data (content/endings/the_falls.gd, the props marked "standing"), at the same anchor.
 		{"kind": "ending_set", "ending": "the_falls", "at": [14010, -500], "y": 900},
+		# The far side of the pool, scenery only, a wide stretch of open water past the last stepping stone: the stamp keeper's
+		# platform (his desk stands on it) and its walkway off to the next shore, which goes on past every camera's right edge.
+		{"kind": "pier", "at": [14220, -50], "y": 926, "length": 150, "width": 140},
+		{"kind": "pier", "at": [14440, -70], "y": 926, "length": 290, "width": 70},
+		{"kind": "boat", "at": [14425, 32], "y": 898, "rot": 8, "size": 0.9},
+		{"kind": "bank", "rect": [14555, -440, 15310, 800], "y": 900, "height": 20, "deep": 500, "side": "7d7460", "top": "8fa56c"},
+		{"kind": "bank", "rect": [14690, -905, 15310, -150], "y": 900, "height": 52, "deep": 500, "side": "7d7460", "top": "8fa56c"},
+		{"kind": "bank", "rect": [14490, 130, 14640, 420], "y": 900, "height": 14, "deep": 86, "side": "7d7460", "top": "8fa56c"},
+		{"kind": "bank", "rect": [14525, 420, 14640, 640], "y": 900, "height": 9, "deep": 86, "side": "7d7460", "top": "8fa56c"},
+		{"kind": "tree", "at": [14760, -260], "y": 953, "size": 1.5},
+		{"kind": "tree", "at": [14700, 150], "y": 921, "size": 1.3, "variant": 2},
+		{"kind": "lantern", "at": [14600, -125], "y": 921, "size": 1.6},
+		{"kind": "fern", "pot": false, "at": [14725, -185], "y": 953, "size": 1.2},
+		{"kind": "fern", "pot": false, "at": [14590, 20], "y": 921, "size": 1.15},
+		{"kind": "fern", "pot": false, "at": [14570, 385], "y": 915, "size": 1.2},
+		{"kind": "fern", "pot": false, "at": [14640, 330], "y": 921, "size": 1.0},
+		{"kind": "rock", "moss": true, "at": [14552, -250], "y": 893, "size": 1.5},
+		{"kind": "rock", "moss": true, "at": [14500, 118], "y": 893, "size": 1.2},
+		{"kind": "rock", "moss": true, "at": [14478, 300], "y": 893, "size": 1.7},
+		{"kind": "rock", "moss": true, "at": [14520, 455], "y": 893, "size": 1.35},
+		{"kind": "reeds", "at": [14530, 70], "y": 880, "size": 1.15},
+		{"kind": "reeds", "at": [14480, 195], "y": 880, "size": 1.15},
+		{"kind": "reeds", "at": [14500, 560], "y": 880, "size": 1.2},
 		# The mill's big wheel turning behind the mill, in the pool it sets.
 		{"slot": "landmark", "style": "mill", "at": [558, -605], "y": -36, "size": 1.35},
 		# The red post box the pipsport starts in, on the little island's west

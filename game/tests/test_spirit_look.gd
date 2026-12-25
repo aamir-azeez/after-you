@@ -63,7 +63,7 @@ func _anchor(index: int) -> Vector2:
 	return Vector2(-Look.EYE_X if index == 0 else Look.EYE_X, Look.EYE_Y)
 
 func _test_table() -> void:
-	_check(Look.EXPRESSIONS.size() == 15 + Look.REACTION_FACES.size() + Look.REST_FACES.size() and Look.EXPRESSIONS.has(Look.NORMAL) and Look.EXPRESSIONS.has(Look.SQUEEZE) and Look.EXPRESSIONS.has(Look.KNOCKED_OUT) and Look.KNOCKED_OUT == &"knocked_out" and Look.EXPRESSIONS.has(Look.JOY) and Look.JOY == &"joy", "Ten expressions, the five pack faces, the single faces and the resting faces, knocked_out and joy among them")
+	_check(Look.EXPRESSIONS.size() == 15 + Look.REACTION_FACES.size() + Look.REST_FACES.size() + Look.CAST_FACES.size() and Look.EXPRESSIONS.has(Look.NORMAL) and Look.EXPRESSIONS.has(Look.SQUEEZE) and Look.EXPRESSIONS.has(Look.KNOCKED_OUT) and Look.KNOCKED_OUT == &"knocked_out" and Look.EXPRESSIONS.has(Look.JOY) and Look.JOY == &"joy", "Ten expressions, the five pack faces, the single faces, the resting faces and the cast's two, knocked_out and joy among them")
 	var complete := true
 	for expression: StringName in Look.EXPRESSIONS:
 		for index in range(2):

@@ -65,8 +65,8 @@ const HUNG := ["ivy", "shelf", "frame", "basket"]
 ## Kinds that are only light lying on whatever is under them.
 const GLOWS := ["light_pool"]
 ## Kinds set into what the world builds (a falls pouring through the gorge
-## wall, the wheel turning in the mill's race, the Lighthouse's keep built with its gallery deck): they stand where they are put.
-const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "lighthouse"]
+## wall, the wheel turning in the mill's race, the Lighthouse's keep built with its gallery deck, a jetty over the water): they stand where they are put.
+const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "pier", "lighthouse"]
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
 const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1}
@@ -121,7 +121,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"tuft": radius = 0.08 * s; height = 0.012
 		"bank":
 			var r: Array = spec.rect
-			return {"rect": Rect2(Vector2(float(r[0]), float(r[1])) / 100.0, Vector2(float(r[2] - r[0]), float(r[3] - r[1])) / 100.0), "height": float(spec.get("height", 12)) / 100.0 + 0.3, "base": float(spec.get("y", 0)) / 100.0 - 0.3, "flat": false}
+			return {"rect": Rect2(Vector2(float(r[0]), float(r[1])) / 100.0, Vector2(float(r[2] - r[0]), float(r[3] - r[1])) / 100.0), "height": (float(spec.get("height", 12)) + float(spec.get("deep", 30))) / 100.0, "base": (float(spec.get("y", 0)) - float(spec.get("deep", 30))) / 100.0, "flat": false}
 		"rock": radius = 0.3 * s; height = 0.2 * s
 		"lantern": radius = 0.2 * s; height = 0.9 * s
 		"lamp_post": radius = 0.16 * s; height = 1.45 * s
@@ -161,6 +161,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"hose_run": return HoseRun.extent(spec)
 		"pipe_oddity": half = PipeOddity.half(spec); height = PipeOddity.height(spec)
 		"ending_set": return EndingSet.extent(spec)
+		"pier": half = Vector2(float(spec.get("length", PIER.x)), float(spec.get("width", PIER.y))) / 200.0; height = 0.0
 		"mill_wheel": half = Vector2(MILL_WHEEL_RADIUS + 0.12, 0.25) * s; height = (MILL_WHEEL_RADIUS * 2.0 + 0.2) * s
 		"windmill": radius = 2.0 * s; height = 5.45 * s
 		"stilt_hut": half = Vector2(1.21, 1.46) * s; height = 3.65 * s
@@ -176,7 +177,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 			var walk := Rect2(path[0], Vector2.ZERO)
 			for point: Vector2 in path: walk = walk.expand(point)
 			return {"rect": walk.grow(0.09), "height": 0.0, "base": float(spec.get("y", 0)) / 100.0, "flat": true}
-		"stamp_keeper": half = Vector2(0.5, 0.7) * s; height = 1.25 * s
+		"stamp_keeper": half = Vector2(0.36, 0.5) * s; height = 0.95 * s
 		"story_bit":
 			var box := Models.bounds(_bit_path(spec), _bit_part(spec))
 			half = Vector2(maxf(absf(box.position.x), absf(box.end.x)), maxf(absf(box.position.z), absf(box.end.z))) * s; height = box.end.y * s
@@ -335,6 +336,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"hose_run": HoseRun.build(root, spec)
 		"pipe_oddity": PipeOddity.build(root, spec)
 		"ending_set": EndingSet.build(root, spec)
+		"pier": _pier(root, spec)
 		"windmill": _windmill(root, s)
 		"stilt_hut": Models.still(LANDMARKS + "stilt_hut.glb", "stilt_hut", LANDMARK_COLORS, root).scale = Vector3.ONE * s
 		"sunken_boat": Models.still(LANDMARKS + "sunken_boat.glb", "sunken_boat", LANDMARK_COLORS, root).scale = Vector3.ONE * s
@@ -747,6 +749,13 @@ static func _hedge(root: Node3D, from: Vector2, to: Vector2, s: float) -> void:
 		bloom.position = Vector3(at.x, (size.y - s) * 0.5, at.y)
 		bloom.rotation.y = turn
 
+## A plank jetty on piles standing in water, its walking top at the prop's own height: "length" along its x, "width" and
+## "deep", how far down its piles go (cm). The planks of the Falls ending's dock (kit/ending_set.gd).
+const PIER := Vector2(200, 80)
+static func _pier(root: Node3D, spec: Dictionary) -> void:
+	var size := Vector2(float(spec.get("length", PIER.x)), float(spec.get("width", PIER.y))) / 100.0
+	EndingSet.pier(root, "Pier", size, Vector3.ZERO, 0.0, float(spec.get("deep", 86)) / 100.0)
+
 ## A low planted bank or trough just outside a floor's edge: never walkable,
 ## it gives edge props real ground to stand on. It reaches down past the floor.
 static func _bank(root: Node3D, spec: Dictionary) -> void:
@@ -757,7 +766,9 @@ static func _bank(root: Node3D, spec: Dictionary) -> void:
 	var center := Vector3(float(r[0] + r[2]) / 200.0, 0, float(r[1] + r[3]) / 200.0)
 	var side := Color(str(spec.get("side", "8a6b4e")))
 	var top := Color(str(spec.get("top", "7fa36a")))
-	_box(Vector3(width, height + 0.30, depth), side, center + Vector3(0, (height - 0.30) * 0.5, 0), root)
+	# "deep" (cm): how far its side goes on under its base, for a bank standing in water.
+	var deep := float(spec.get("deep", 30)) / 100.0
+	_box(Vector3(width, height + deep, depth), side, center + Vector3(0, (height - deep) * 0.5, 0), root)
 	_box(Vector3(width - 0.02, BANK_LAYER, depth - 0.02), top, center + Vector3(0, height, 0), root)
 	# A bank is ground: what stands on it is baked into it (kit/contact_shadows.gd).
 	ContactShadows.ground(root, Rect2(center.x - width / 2.0, center.z - depth / 2.0, width, depth), height, true).set_meta(ContactShadows.GROUND_STEP_META, "grass")

@@ -51,6 +51,11 @@ const PEEKABOO := &"peekaboo"
 const YAY := &"yay"
 const STARRY := &"starry"
 const FLOWER := &"flower"
+## Looks only a character's model asks for (assets/characters/<id>.json "faces"): eyes shut in one thick curve, as a blink
+## seen close, and both eyes alike, glancing up to one side.
+const SHUT := &"shut"
+const GLANCE := &"glance"
+const CAST_FACES: Array[StringName] = [SHUT, GLANCE]
 ## The resting faces (content/cosmetics/faces.gd slot "rest_face"): worn like a
 ## hat, each stands in for NORMAL on the pip that wears it (SpiritFace rest).
 ## Classic, the face every pip has, is NORMAL itself. Each id is its item id.
@@ -65,10 +70,10 @@ const REST_FACES: Array[StringName] = [REST_BUTTON, REST_BEAN, REST_ROUND, REST_
 const ANIMATED: Array[StringName] = [GIGGLE, CURIOUS, NERVOUS, DROWSY, GASP, PEEKABOO, YAY, STARRY, FLOWER]
 const EXPRESSIONS: Array[StringName] = [NORMAL, HAPPY, ANNOYED, SAD, ANGRY, SURPRISED, SLEEPY, SQUEEZE, KNOCKED_OUT, JOY, PROUD, WINK, WOW, CRYING, DIZZY,
 	AWW, SHY, HUH, PLEASE, TOUCHED, LUCKY, GIGGLE, CURIOUS, NERVOUS, DROWSY, GASP, PEEKABOO, YAY, STARRY, FLOWER,
-	REST_BUTTON, REST_BEAN, REST_ROUND, REST_WIDE, REST_SPROUT]
+	REST_BUTTON, REST_BEAN, REST_ROUND, REST_WIDE, REST_SPROUT, SHUT, GLANCE]
 ## The expressions that never blink: those drawn as dark strokes only, with no
 ## cream, and those that hold an eye shut (Wink, Smitten).
-const STROKED: Array[StringName] = [SLEEPY, SQUEEZE, KNOCKED_OUT, JOY, PROUD, WINK, CRYING, DIZZY, GIGGLE, PEEKABOO, YAY]
+const STROKED: Array[StringName] = [SLEEPY, SQUEEZE, KNOCKED_OUT, JOY, PROUD, WINK, CRYING, DIZZY, GIGGLE, PEEKABOO, YAY, SHUT]
 ## A moving face's loop, in seconds of its clock (captures and tests sample
 ## along it; eye_at itself needs no loop).
 const MOTION_LOOP := {GIGGLE: 0.9, CURIOUS: 2.4, NERVOUS: 0.6, DROWSY: 3.0, GASP: 2.4, PEEKABOO: 2.6, YAY: 1.5, STARRY: 2.0, FLOWER: 3.5}
@@ -363,6 +368,17 @@ static func eye(expression: StringName, index: int) -> Dictionary:
 			e.pupil_phase = calm_phase
 			var cheek: Vector2 = at.call(0.046, -0.094)
 			e.blush = Vector4(0.064, 0.040, cheek.x, cheek.y)
+		SHUT:
+			# Proud's arc, bolder and with no cheeks.
+			e.mode = 1
+			e.stroke = Vector4(0, 0.046, 0.068, 1.12)
+			e.stroke_end = Vector4(0, 0, 0.023, 5)
+		GLANCE:
+			# Wide, the pupils up and to the same side in both.
+			e.outer = Vector4(0.094, 0.104, 0, 0.004)
+			e.pupil = Vector4(0.058, 0.064, 0.022, 0.032)
+			e.pupil_wave = Vector4(0.02, 0.015, 0, 0)
+			e.pupil_phase = calm_phase
 		HUH:
 			# One eye wide with a small pupil, the other narrowed under a
 			# level lid.

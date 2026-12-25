@@ -264,6 +264,7 @@ const PROP_NONE := {
 	"ink_steps": "is ink on the floor",
 	"stamp_keeper": "shades his own parts",
 	"bank": "is ground itself",
+	"pier": "is ground itself",
 	"tuft": "a few millimetres tall",
 	"shells": "a few millimetres tall",
 	"ivy": "hangs on a wall",
