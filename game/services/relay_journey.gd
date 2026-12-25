@@ -932,6 +932,10 @@ func _keep_replacing_draft(next: Dictionary) -> void:
 	_state = next
 	last_error = ""
 
+## The file its attempts are archived beside (services/attempt_archive.gd).
+func save_path() -> String:
+	return _path
+
 func archived_attempts() -> Array[Dictionary]:
 	_ensure_loaded()
 	if read_only: return []

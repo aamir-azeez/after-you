@@ -11,6 +11,7 @@ const AtomicFile = preload("res://services/atomic_file.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const RelayJourney = preload("res://services/relay_journey.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
+const ReplayRun = preload("res://services/replay_run.gd")
 const Typed = preload("res://services/typed_values.gd")
 const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const Index = preload("res://services/solo_replay_index.gd")
@@ -116,6 +117,8 @@ var _trusted_dirty := false
 var _total := 0
 var _done := 0
 var last_error := ""
+## The levels a scan looks through: every one, unless its owner lists fewer.
+var chapters: Array = Registry.keys()
 ## When a saved file last changed (Unix seconds): what puts attempts in the
 ## order they were played. Tests set their own.
 var modified_time: Callable = func(path: String) -> int: return FileAccess.get_modified_time(path)
@@ -143,7 +146,7 @@ func begin_scan() -> bool:
 	_jobs.clear()
 	_rows.clear()
 	last_error = ""
-	for chapter: String in Registry.keys():
+	for chapter: String in chapters:
 		_enqueue_chapter(chapter)
 		_enqueue_archives(chapter)
 	_total = _jobs.size()
@@ -529,6 +532,6 @@ static func _rows_for(job: Dictionary, pairs: Variant) -> Array[Dictionary]:
 		var item_id := str(job.source_kind) + ":" + str(job.chapter) + ":" + attempt_id + ":" + str(index) + ":" + content_id
 		rows.append({"id": item_id, "visibility_key": item_id, "chapter_key": str(job.chapter), "chapter_title": chapter_title,
 			"stage_id": stage_id, "stage_index": index, "title": stage_title, "source_id": attempt_id, "attempt_id": attempt_id,
-			"source_family": str(job.source_kind), "content_id": content_id,
+			"source_family": str(job.source_kind), "content_id": content_id, "ticks": ReplayRun.stage_ticks(pair),
 			"archived": job.source_kind == "archive", "pair": pair.duplicate(true)})
 	return rows

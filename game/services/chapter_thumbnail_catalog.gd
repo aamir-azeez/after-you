@@ -25,6 +25,13 @@ static func path(key: String) -> String:
 	var chapter := Index.data(key)
 	return str(chapter.thumbnail) if not chapter.is_empty() else str(OTHER_THUMBNAILS.get(key, ""))
 
+## A stage's own small picture, kept by level and stage id so every version
+## of a level shares them; a stage without one shows its level's picture.
+const STAGE_PICTURES := "res://assets/stage_pictures/%s.%s.webp"
+static func stage_path(key: String, stage_id: String) -> String:
+	var own := STAGE_PICTURES % [key.get_slice("@", 0), stage_id]
+	return own if ResourceLoader.exists(own) else path(key)
+
 ## Whether key has a bundled picture, without loading it.
 static func has_picture(key: String) -> bool:
 	var resource_path := path(key)

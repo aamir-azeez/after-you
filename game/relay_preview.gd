@@ -88,6 +88,7 @@ const SpiritLook = preload("res://presentation/spirit_look.gd")
 const TurnLine = preload("res://presentation/kit/turn_line.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardRunFlow = preload("res://presentation/hard_run_flow.gd")
+const RunReplayFlow = preload("res://presentation/run_replay_flow.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
 const RoomRefreshFlow = preload("res://presentation/room_refresh_flow.gd")
 # Short status labels for the shared waiting panel (concept 06).
@@ -216,6 +217,8 @@ var _replay_hold := 0
 ## and how the screen shows it (presentation/hard_run_flow.gd).
 var hard: RefCounted = null
 var hard_flow: RefCounted = HardRunFlow.new(self)
+## Watching saved runs: the stage bar, going to a stage and Older runs (presentation/run_replay_flow.gd).
+var run_replays: RefCounted = RunReplayFlow.new(self)
 ## The chapter's ending scene, played before the card of a chapter finished just now.
 var ending_flow: RefCounted = EndingFlow.new(self)
 var refresh_flow: RefCounted = RoomRefreshFlow.new(self)
@@ -423,7 +426,8 @@ func _ready() -> void:
 	_simulation = Registry.simulation_script(chapter_key)
 	sim = _simulation.new()
 	# Only an open Main made as a solo replay reads the context; never online.
-	var injected := SoloReplayLaunch.consume(solo_replay_rules(chapter_key, definition, _simulation)) if SoloReplayLaunch.claim(online_session != null) else {"status": "none"}
+	var starts: Array = []
+	var injected := SoloReplayLaunch.consume(solo_replay_rules(chapter_key, definition, _simulation, starts)) if SoloReplayLaunch.claim(online_session != null) else {"status": "none"}
 	if injected.get("status") == "error":
 		_solo_replay_context_error = true
 	elif injected.get("status") == "consumed":
@@ -431,6 +435,7 @@ func _ready() -> void:
 		_replay_collection = injected.context.accepted_pairs.duplicate(true)
 		for skipped: Variant in injected.context.get("skipped_stage_indexes", []): _replay_skip.append(int(skipped))
 		replay_pair_index = int(injected.context.get("start_stage_index", injected.context.selected_stage_index))
+		run_replays.reset(starts)
 	_claim_hard()
 	var staged: bool = staged_room_open if online_session != null else (not scene_file_path.is_empty() and _staged_request == scene_file_path)
 	_staged_request = ""
@@ -648,8 +653,9 @@ func _poll_journal_load() -> void:
 	_tell_note()
 
 ## What a solo replay hand-off must hold for this chapter (services/solo_replay_launch.gd):
-## every accepted pair rebuilds its stage's checkpoint from the chapter's start.
-static func solo_replay_rules(chapter: String, level: Dictionary, simulation_script: Script) -> Dictionary:
+## every accepted pair rebuilds its stage's checkpoint from the chapter's start. `starts` takes
+## each stage's start as it is rebuilt, so the replay need not work them out again.
+static func solo_replay_rules(chapter: String, level: Dictionary, simulation_script: Script, starts: Array = []) -> Dictionary:
 	var stage_ids: Array = []
 	for stage: Variant in level.get("stages", []):
 		stage_ids.append(str(stage.get("id", stage.get("stage_id", ""))) if stage is Dictionary else "")
@@ -657,6 +663,7 @@ static func solo_replay_rules(chapter: String, level: Dictionary, simulation_scr
 		var checkpoint: Dictionary = Registry.initial_checkpoint(chapter)
 		if checkpoint.is_empty(): return false
 		for pair: Dictionary in pairs:
+			starts.append(checkpoint)
 			var derived: Dictionary = CheckpointPairs.derive(simulation_script, level, checkpoint, pair)
 			if not derived.get("valid", false) or not derived.get("checkpoint") is Dictionary: return false
 			checkpoint = derived.checkpoint
@@ -823,6 +830,9 @@ func _show_ready() -> void:
 		return
 	_clear_reaction_view()
 	_replay_collection = []
+	_replay_skip.clear()
+	run_replays.reset()
+	run_replays.forget_older()
 	mode = "ready"
 	replay_pair_index = -1
 	if journey.read_only:
@@ -886,7 +896,9 @@ func _play_replays() -> void:
 	# A tap proves the app is in front: a focus-out that never got its focus-in (a system popup over the end card) must not block it.
 	backgrounded = false
 	var before := mode
+	run_replays.reset()
 	replay_pair_index = 0
+	while replay_pair_index in _replay_skip: replay_pair_index += 1
 	_play_collection_pair()
 	# A start that bailed without a card or a replay still tells the player why.
 	if mode == before and not running:
@@ -2547,6 +2559,7 @@ func _update_hud(state: Dictionary) -> void:
 	ability_turn.show_ability(state)
 	play_chat.show_chat()
 	_update_run_pill(int(state.tick))
+	run_replays.sync()
 
 ## A stage_copy chapter may name where a turn ends ("goal_a", "goal_b"): the
 ## goal card shows it under its count.
@@ -3226,11 +3239,12 @@ func _retire_replay() -> void:
 
 func _replay_ended() -> void:
 	running = false
+	if run_replays.standing(): return
 	if replay_pair_index >= 0:
 		replay_pair_index += 1
 		while replay_pair_index in _replay_skip: replay_pair_index += 1
 		if replay_pair_index < _pairs().size():
-			_play_collection_pair(true)
+			run_replays.go_to(replay_pair_index, true)
 		elif _solo_replay_only:
 			_leave()
 		else:
@@ -3245,16 +3259,11 @@ func _play_collection_pair(continue_collection: bool = false) -> void:
 		_show_error(PlayerCopy.RELAY_PREVIEW_3DB2A54BEB93)
 		return
 	var pair: Dictionary = pairs[replay_pair_index]
-	# A pair may carry its own start (a kept hard run's slip); otherwise it
-	# starts where the pairs before it end.
-	var own_start: bool = pair.get("start") is Dictionary
-	var start: Dictionary = pair.start if own_start else Registry.initial_checkpoint(chapter_key)
-	for index in range(0 if own_start else replay_pair_index):
-		var derived: Dictionary = CheckpointPairs.derive(_simulation, definition, start, pairs[index])
-		if not derived.get("valid", false):
-			_show_error(str(derived.get("error", PlayerCopy.RELAY_PREVIEW_ED3A094D0041)))
-			return
-		start = derived.checkpoint
+	var from: Dictionary = run_replays.start_of(pairs, replay_pair_index)
+	if not from.has("start"):
+		_show_error(str(from.error) if not str(from.error).is_empty() else PlayerCopy.RELAY_PREVIEW_ED3A094D0041)
+		return
+	var start: Dictionary = from.start
 	# Keep the existing subclass admission hook and its three-argument API.
 	# The continuation flag spans only this synchronous call.
 	_continue_replay_context = continue_collection
@@ -3271,6 +3280,7 @@ func _play_collection_pair(continue_collection: bool = false) -> void:
 		_replay_chain = []
 	else: _play_stretch()
 	_continue_replay_context = false
+	if mode in ["replay", "paused"]: run_replays.playing(replay_pair_index)
 	_load_replay_photos()
 
 ## Carry-over turns: a stage replay's stretches (OpenTurnStore.timeline), the
@@ -3342,7 +3352,8 @@ func _resume_replay() -> void:
 	mode = "replay"
 	overlay.visible = false
 	hud.visible = true
-	running = true
+	# Between two stages nothing runs until the next one is ready.
+	running = not run_replays.standing()
 	_load_replay_photos()
 
 func _add_replay_photo_action(card: VBoxContainer) -> void:
@@ -3616,45 +3627,15 @@ func _started_final_turn(last: Dictionary) -> bool:
 func _holds_final_turn(last: Dictionary, simulation: RefCounted) -> bool:
 	return simulation != null and str(simulation.get("error")).is_empty() and simulation.get("role") == "b" and Canonical.same(simulation.export_recording(), last.get("b", {})) and str(journey.checkpoint().get("next_stage_id", "x")).is_empty()
 
+## Replays on a solo card (presentation/run_replay_flow.gd): the run just played, at once.
 func _show_local_replays() -> void:
-	if online_session != null: return
-	var archives: Array = journey.archived_attempts()
-	if archives.is_empty():
-		_watch_local_pairs(journey.pairs())
-		return
-	mode = "replay_collection"
-	var card := _card("Replays", PlayerCopy.LIGHTHOUSE_PREVIEW_E569853CE1C8)
-	if not journey.pairs().is_empty():
-		_add_replay_rows(card, journey.pairs())
-	for attempt: Dictionary in archives:
-		var saved: Array = journey.archived_pairs(str(attempt.id))
-		# An attempt from before the level changed is put aside and left out.
-		if saved.is_empty() and journey.last_error.is_empty(): continue
-		if saved.is_empty(): _show_error(journey.last_error)
-		else: _add_replay_rows(card, saved)
-	card.add_child(_action_button("back", _show_ready))
+	if online_session == null: run_replays.play_own()
 
-## One row per turn, "Stage N · Turn M" in play order; a row plays its stage
-## and the stages after it.
-static func replay_row_labels(pairs: Array) -> Array[String]:
-	var labels: Array[String] = []
-	for stage in range(pairs.size()):
-		for turn in range(OpenTurns.pair_turns(pairs[stage]).size()):
-			labels.append(PlayerCopy.REPLAY_STAGE_TURN % [stage + 1, turn + 1])
-	return labels
-
-func _add_replay_rows(card: Control, pairs: Array) -> void:
-	var labels := replay_row_labels(pairs)
-	var label := 0
-	for stage in range(pairs.size()):
-		for turn in range(OpenTurns.pair_turns(pairs[stage]).size()):
-			card.add_child(_button(labels[label], func(): _watch_local_pairs(pairs, stage)))
-			label += 1
-
-func _watch_local_pairs(pairs: Array, from_stage: int = 0) -> void:
+## Plays `pairs` from their first stage, passing over the ones in `skip` (removed parts).
+func _watch_local_pairs(pairs: Array, skip: Array = []) -> void:
 	_replay_collection = pairs.duplicate(true)
-	replay_pair_index = from_stage
-	_play_collection_pair()
+	_replay_skip.assign(skip)
+	_play_replays()
 
 ## New room waits in a busy-tap gate, as Begin does, while the finished card's
 ## room read is out: a room cannot be made while the session is busy, and the
@@ -3941,7 +3922,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_request_action()
 		elif event.physical_keycode == KEY_ESCAPE:
 			if _close_picture() or _photo_back(): return
-			if mode == "confirm_retry":
+			if mode in ["confirm_retry", RunReplayFlow.MODE]:
 				if _retry_cancel.is_valid(): _retry_cancel.call()
 			else: _pause() if _back_pauses() else _leave()
 
@@ -3952,6 +3933,7 @@ func _process(delta: float) -> void:
 	_service_world_cover()
 	_poll_prefetch()
 	_poll_turn_check()
+	run_replays.service()
 	if mode == "loading":
 		_poll_journal_load()
 		return
@@ -4052,7 +4034,7 @@ func _notification(what: int) -> void:
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and ending_flow.back(): return
 		_finish_ready_due()
 		if is_instance_valid(stick):
-			if mode == "confirm_retry":
+			if mode in ["confirm_retry", RunReplayFlow.MODE]:
 				if _retry_cancel.is_valid(): _retry_cancel.call()
 			else: _pause() if _back_pauses() else _leave()
 
