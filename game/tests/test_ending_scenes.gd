@@ -29,6 +29,8 @@ const BigChange = preload("res://presentation/kit/big_change.gd")
 const Backdrop = preload("res://presentation/kit/space_backdrop.gd")
 const KEY := "turn-of-the-tide@3"
 const SCENES := ["the_falls", "fog_marsh"]
+## Where Elder Cane stands before Pip School's ending, from the schoolhouse (content/dressing/pip_school.gd).
+const LUNCH_FROM := Vector3(-4.0, 0.0, 0.9)
 ## Frame patterns a scene is played with: 30 and 60 a second, and uneven ones.
 const PATTERNS := [[1.0 / 30.0], [1.0 / 60.0], [0.011, 0.047, 0.023, 0.1, 0.004, 0.033]]
 
@@ -92,11 +94,16 @@ func _run() -> void:
 static func _data(name: String) -> Dictionary:
 	return load("res://content/endings/%s.gd" % name).DATA
 
-## Pip School's ending sends a pip each way: wherever the two finished on the last ring, neither is ever inside the other.
+## Pip School's ending sends a pip each way: wherever the two finished on the last ring, neither is ever inside the other, the
+## bench or Elder Cane. He eats by the clock: no biscuit in sight to start with, half of one and its crumbs from the bite on.
 func _never_through() -> void:
 	var data := _data("pip_school")
 	var ring := Vector3(1.6, -0.14, 5.04)
+	# The bench and the basket on it, with a pip's own half width round them.
+	var bench := Rect2(-1.2, 6.0, 0.0, 0.0).grow_individual(0.62, 0.37, 0.62, 0.33)
 	var closest := INF
+	var elder := INF
+	var crossed := 0
 	for degrees in range(0, 360, 15):
 		for apart: float in [0.55, 0.9]:
 			var half := Vector3(cos(deg_to_rad(degrees)), 0.0, sin(deg_to_rad(degrees))) * apart * 0.5
@@ -106,8 +113,20 @@ func _never_through() -> void:
 			var compiled := EndingScene.compile(data, {"carrier": places[cast.carrier], "other": places[cast.other], "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 12.0})
 			for tick in range(0, int(compiled.duration * 30.0) + 1):
 				var t := tick / 30.0
-				closest = minf(closest, EndingScene.position_of(compiled, "carrier", t).distance_to(EndingScene.position_of(compiled, "other", t)))
+				var pips: Array = [EndingScene.position_of(compiled, "carrier", t), EndingScene.position_of(compiled, "other", t)]
+				closest = minf(closest, pips[0].distance_to(pips[1]))
+				for pip: Vector3 in pips:
+					elder = minf(elder, pip.distance_to(LUNCH_FROM + EndingScene.prop_position(compiled, "elder", t)))
+					if bench.has_point(Vector2(pip.x, pip.z)): crossed += 1
 	_check(closest >= 0.45, "The two pips never walk through each other going there or home (closest %.2f m)" % closest)
+	_check(crossed == 0, "They go round the bench (%d moments on it)" % crossed)
+	_check(elder >= 0.7, "Nor do they walk through Elder Cane (closest %.2f m)" % elder)
+	var lunch := EndingScene.compile(data, _start_at())
+	var shown := func(t: float) -> Array: return ["Biscuit", "BiscuitHalf", "Crumbs"].map(func(part: String) -> bool: return bool(EndingScene.state(lunch, t).props.elder.parts[part]))
+	var seen: Array = []
+	for tick in range(0, int(lunch.duration * 30.0) + 1):
+		if seen.is_empty() or seen.back() != shown.call(tick / 30.0): seen.append(shown.call(tick / 30.0))
+	_check(seen == [[false, false, false], [true, false, false], [false, true, true]], "A whole biscuit, then half of it and crumbs, and it stays so: %s" % [seen])
 
 ## Every file in content/endings is a valid scene, and both chapters' are there.
 func _files() -> void:

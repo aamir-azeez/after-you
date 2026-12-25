@@ -1,8 +1,8 @@
 extends Node3D
 ## World kit: a character who is not a pip and stands in a level (Elder Cane), where the dressing's "talkers" puts it. The
 ## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
-## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"); a clip with "taps" [seconds] and a "tap" cue says so as
-## each one lands (tapped). A new model is a new file there and nothing else. Its
+## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise", "hidden": the parts only a scene shows); a clip with
+## "taps" [seconds] and a "tap" cue says so as each one lands (tapped). A new model is a new file there and nothing else. Its
 ## face suits the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns
 ## to the pip near it and acts out what it says (say()); the words are presentation/level_talk.gd's.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -67,6 +67,8 @@ func setup(id: String, yaw: float) -> void:
 	_eyes.assign([body.find_child("EyeL", true, false), body.find_child("EyeR", true, false)])
 	_eye_rest = _eyes[0].position.y
 	ContactShadows.mark(body, true)
+	# What it only has at times (a biscuit, the crumbs of it) is out of sight until a scene shows it.
+	for part: String in _meta.get("hidden", []): show_parts({part: false})
 	_play("idle")
 	advance(0.0, PackedVector3Array(), true)
 
