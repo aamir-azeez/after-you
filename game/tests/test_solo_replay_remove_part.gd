@@ -1,9 +1,8 @@
 extends SceneTree
-## Removing one part of a chapter replay from Your replays, on the wide list
-## (every phone in landscape) and the narrow one: the trash icon asks first,
-## Cancel and Android Back go back where they came from, and the parts left
-## still play. Before, the wide icon did nothing, the narrow Cancel did
-## nothing, and a part after a removed one would not open.
+## Removing one stage of a replay from Your replays: the trash icon asks first,
+## Cancel and Android Back go back where they came from, and the stages left
+## still play. Before, the icon did nothing, and a stage after a removed one
+## would not open.
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -34,7 +33,6 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	var paths := _seed()
 	await _wide(paths)
-	await _narrow(paths)
 	print("SOLO REPLAY REMOVE PART: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -83,29 +81,6 @@ func _wide(paths: Dictionary) -> void:
 	viewport.queue_free()
 	await process_frame
 
-func _narrow(paths: Dictionary) -> void:
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(900, 600)
-	root.add_child(viewport)
-	var app := await _app(viewport, paths, "narrow")
-	var row: Button = _chapter_rows(app)[0] if not _chapter_rows(app).is_empty() else null
-	_check(row != null, "The narrow list shows the attempt")
-	if row == null:
-		viewport.queue_free()
-		return
-	row.pressed.emit()
-	_check(app.mode == ReplaysFlow.MODE_SOLO_REPLAY_ATTEMPT, "A row opens its parts")
-	_delete_icon(app.overlay).pressed.emit()
-	_check(app.mode == ReplaysFlow.MODE_CONFIRM_DELETE, "A part's Remove icon asks first")
-	var cancel := _button(app.overlay, "Cancel")
-	if cancel != null: cancel.pressed.emit()
-	_check(app.mode == ReplaysFlow.MODE_SOLO_REPLAY_ATTEMPT, "Cancel goes back to the parts: " + str(app.mode))
-	_delete_icon(app.overlay).pressed.emit()
-	app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	_check(app.mode == ReplaysFlow.MODE_SOLO_REPLAY_ATTEMPT, "Android Back goes back to the parts: " + str(app.mode))
-	viewport.queue_free()
-	await process_frame
-
 func _app(viewport: SubViewport, paths: Dictionary, name: String) -> Node:
 	var app := SpyMain.new()
 	app.saves = Storage.new(directory + "/save-%s.json" % name)
@@ -139,7 +114,7 @@ func _rescan(app: Node, paths: Dictionary) -> void:
 	await _frames(2)
 
 func _parts(app: Node) -> int:
-	return int(app.replays_flow._selected_solo_attempt.get("parts", 0))
+	return app.replays_flow._selected_solo_attempt.get("rows", []).size()
 
 ## One completed two-stage Relay journal; every other chapter is missing.
 func _seed() -> Dictionary:
@@ -166,9 +141,6 @@ func _seed() -> Dictionary:
 	file.store_string(JSON.stringify(envelope))
 	file.close()
 	return paths
-
-func _chapter_rows(app: Node) -> Array:
-	return _buttons(app.overlay).filter(func(button: Button) -> bool: return button.has_meta("replay_row") and " · Attempt " in button.text)
 
 func _delete_icon(node: Node) -> Button:
 	for button: Button in _buttons(node):

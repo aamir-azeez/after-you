@@ -48,12 +48,6 @@ class NicknameStub extends RefCounted:
 	func display_name(_server: String, _owner: String, friend: String, _fallback: String = "") -> String: return "Pal " + friend.substr(0, 2)
 	func nickname(_server: String, _owner: String, _friend: String) -> String: return ""
 
-class SharedStub extends RefCounted:
-	var listed: Array = []
-	func rooms() -> Array: return listed
-	func memories(_key: String, _local: bool = false) -> Array: return [{"id": "kept"}]
-	func updated_at(_room: Dictionary) -> int: return 0
-
 var checks := 0
 var failures := 0
 
@@ -483,7 +477,6 @@ func _app() -> void:
 	await _settings(app, viewport)
 	await _settings_tiles(app, viewport)
 	await _licenses(app, viewport)
-	await _room_selector(app, viewport)
 	_check(FileAccess.get_file_as_string(path) == saved_bytes, "Gestures never modify the isolated save on disk")
 	viewport.queue_free()
 	await _settle()
@@ -635,64 +628,6 @@ func _licenses(app: Node, viewport: SubViewport) -> void:
 	await _settle()
 	await _tap(viewport, row.get_global_rect().get_center())
 	_check(app.mode == "license_text", "A short tap still opens a license")
-
-
-func _room_selector(app: Node, viewport: SubViewport) -> void:
-	# "Choose another room" uses the same themed selector. It is built here in a
-	# scrolling card with enough rows to overflow; its own room switch is
-	# replaced by a counter so only the gesture is observed.
-	var shared := SharedStub.new()
-	# Chapter rooms are listed for a signed-in player.
-	app.identity_read_state = app.IdentityReadState.LOADED
-	app.api.player_id = "H".repeat(22)
-	app.api.device_token = "synthetic-token"
-	for index: int in range(12):
-		shared.listed.append({"family": "chapter", "room_id": "R%021d" % index, "title": "Room %d" % index, "host_id": "host", "guest_id": "guest"})
-	app.shared_replays = shared
-	app.replays_flow.replay_partner_label = func(_friend: String) -> String: return "Sam"
-	var list: VBoxContainer = app._scroll_list(app._card(700))
-	app.replays_flow._add_shared_room_selector(list)
-	var fillers := [0]
-	for index: int in range(6):
-		list.add_child(app._button("Filler %d" % index, func(): fillers[0] += 1, false))
-	await _settle()
-	var options: Array[Node] = list.find_children("*", "OptionButton", true, false)
-	_check(options.size() == 1, "The room selector is built")
-	if options.size() != 1: return
-	var option := options[0] as OptionButton
-	for connection: Dictionary in option.item_selected.get_connections(): option.item_selected.disconnect(connection.callable)
-	var chosen: Array[int] = []
-	option.item_selected.connect(func(index: int): chosen.append(index))
-	var scroll := list.get_parent() as ScrollContainer
-	_check(scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page, "The selector's card list overflows")
-	await _drag(viewport, option.get_global_rect().get_center(), Vector2(0, -100))
-	_check(scroll.scroll_vertical > 0 and Controls.choice_list(option) == null and not option.get_popup().visible, "A drag from Choose another room scrolls its list and opens nothing")
-	await _rest(scroll)
-	scroll.scroll_vertical = 0
-	await _settle()
-	await _tap(viewport, option.get_global_rect().get_center())
-	var choices := Controls.choice_list(option)
-	_check(choices != null and choices.rows.size() == 12, "A tap opens every room in the in-page list")
-	if choices == null: return
-	_check(choices.layer > 1, "The room list draws above the app's interface layer")
-	await _settle()
-	await _drag(viewport, choices.rows[1].get_global_rect().get_center(), Vector2(0, -100))
-	_check(choices.scroll.scroll_vertical > 0 and chosen.is_empty() and Controls.choice_list(option) == choices, "A drag over the room list scrolls it and chooses nothing")
-	await _rest(choices.scroll)
-	var target := _visible_row(choices, option.selected)
-	_check(target != null, "A different room row is fully visible")
-	if target != null:
-		var index := int(target.get_meta("choice_index"))
-		await _tap(viewport, target.get_global_rect().get_center())
-		_check(chosen == [index] and option.selected == index and Controls.choice_list(option) == null, "A short tap chooses that room once")
-	_check(fillers[0] == 0, "No gesture pressed a neighbouring action")
-
-
-func _visible_row(list: Controls.ChoiceList, skip: int = -1) -> Button:
-	var view := list.scroll.get_global_rect().grow(0.5)
-	for row: Button in list.rows:
-		if int(row.get_meta("choice_index")) != skip and view.encloses(row.get_global_rect()): return row
-	return null
 
 
 func _find_button(node: Node, text: String) -> Button:

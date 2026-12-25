@@ -197,25 +197,19 @@ func _releases() -> void:
 	offline.force(false)
 	var said: Array[String] = []
 	var greyed := Button.new()
-	var choice := OptionButton.new()
 	var download: Button = DownloadMusicButton.new(30.0)
 	var y := 100.0
-	for button: Button in [greyed, choice, download]:
+	for button: Button in [greyed, download]:
 		button.position = Vector2(400, y)
 		layer.add_child(button)
 		button.size = Vector2(160, 30)
 		y += 120.0
 	OfflineHold.hold(greyed, func(text: String) -> void: said.append(text))
-	choice.add_item("One")
-	ControlTheme.choice_button(choice)
 	await _settle()
-	# 10 units under each 30 unit button: outside the drawing, inside 55 units.
-	for button: Button in [greyed, choice]:
-		for down: bool in [true, false]:
-			_mouse(button.position + Vector2(80, 40), down)
-		await process_frame
+	# 10 units under a 30 unit button: outside the drawing, inside 55 units.
+	for down: bool in [true, false]: _mouse(greyed.position + Vector2(80, 40), down)
+	await process_frame
 	_expect(said.size() == 1, "A greyed button says why when tapped in its margin")
-	_expect(ControlTheme.choice_list(choice) != null, "A dropdown tapped in its margin opens")
 	_expect(TapReach.takes(download, Vector2(80, 40)), "A button with its own script takes taps in the margin")
 	Connectivity.use_shared(null)
 	layer.queue_free()

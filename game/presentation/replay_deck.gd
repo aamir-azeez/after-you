@@ -41,12 +41,16 @@ var _awake := false
 var _touching := false
 var _idle := 0.0
 var _waited := -1.0
+## The stage just tapped, -1 for none, and whether a frame has shown it picked: building
+## a stage takes a moment, and the tap is answered before that.
+var _chosen := -1
+var _seen := false
 var _slide: Tween
 ## 0 tucked away, 1 in its place.
 var _shown := 0.0
 
 static func attach(controls: CanvasLayer) -> Control:
-	var deck: Control = load("res://presentation/replay_deck.gd").new()
+	var deck: Control = new()
 	deck._controls = controls
 	controls.hud.add_child(deck)
 	return deck
@@ -61,7 +65,7 @@ func _init() -> void:
 	bar.add_theme_stylebox_override("panel", ControlTheme.padded(ControlTheme.rounded(Color(UiTokens.BOX, 0.94), 18, UiTokens.PANEL_EDGE), PAD, PAD))
 	strip = ReplayStages.new()
 	strip.focusable = false
-	strip.chosen.connect(func(stage: int) -> void: stage_chosen.emit(stage))
+	strip.chosen.connect(_choose)
 	bar.add_child(strip)
 	add_child(bar)
 	bar.minimum_size_changed.connect(_place)
@@ -92,6 +96,11 @@ func show_run(chapter_key: String, stages: Array) -> void:
 	_place.call_deferred()
 	_wake()
 
+func _choose(stage: int) -> void:
+	strip.mark(stage)
+	_chosen = stage
+	_seen = false
+
 ## The stage that plays now.
 func mark(stage: int) -> void:
 	strip.mark(stage)
@@ -110,6 +119,7 @@ func set_on(on: bool) -> void:
 	if on: _wake()
 	else:
 		set_waiting(false)
+		_chosen = -1
 		_show_at(0.0)
 		_awake = false
 
@@ -142,6 +152,12 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	# A card over the level is no time spent watching.
 	if not is_visible_in_tree(): return
+	if _chosen >= 0:
+		if _seen:
+			var stage := _chosen
+			_chosen = -1
+			stage_chosen.emit(stage)
+		_seen = true
 	if _waited >= 0.0:
 		_waited += delta
 		if _waited >= WAIT_SECONDS:

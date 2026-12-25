@@ -161,12 +161,12 @@ func _solo_scan(app: Node, paths: Dictionary) -> void:
 			redraws += 1
 			previous = app.replays_flow._solo_scan_bar
 		if is_instance_valid(app.replays_flow._solo_scan_bar) and app.replays_flow._solo_scan_bar.bar.value > ReplayBar.MIN_FILL and not app.replays_flow._solo_scan_bar.bar.indeterminate: progress_moved = true
-		if app.replays_flow.solo_replays.scan_pending() and not _chapter_rows(app).is_empty():
+		if app.replays_flow.solo_replays.scan_pending() and not _rows(app).is_empty():
 			if not partial_seen:
 				partial_seen = true
 				await _frames(2)
 				_check(is_instance_valid(app.replays_flow._solo_scan_bar) and app.replays_flow._solo_scan_bar.is_visible_in_tree(), "Partial results keep the loading bar beside the rows")
-				_check(_chapter_rows(app).all(func(button: Button) -> bool: return button.text.begins_with("First Steps")), "Only fully checked chapters are listed while others are still checked")
+				_check(_rows(app).all(func(button: Button) -> bool: return button.text == "First Steps"), "Only fully checked chapters are listed while others are still checked")
 				for _source in range(8): held_scan.gate.post()
 		_check(app.mode == "collection" and not _has_text(app.overlay, ReplaysFlow.EMPTY_SOLO_COLLECTION), "No empty state appears at any point of the scan")
 		guard += 1
@@ -178,8 +178,8 @@ func _solo_scan(app: Node, paths: Dictionary) -> void:
 	app.replays_flow.service_solo_collection()
 	await _frames(2)
 	_check(app.mode == "collection" and not is_instance_valid(app.replays_flow._solo_scan_bar) and app.replays_flow._solo_scan_bar == null, "The bar goes away when the scan finishes")
-	var titles: Array = _chapter_rows(app).map(func(button: Button) -> String: return button.text)
-	_check(titles.size() == 3 and [Registry.FIRST_STEPS, Registry.RELAY, Registry.LIGHTHOUSE].all(func(key: String) -> bool: return titles.has(str(Registry.descriptor(key).title) + " · Attempt 1")), "Finished results appear on the open screen without leaving it: " + str(titles))
+	var titles: Array = _rows(app).map(func(button: Button) -> String: return button.text)
+	_check(titles.size() == 3 and [Registry.FIRST_STEPS, Registry.RELAY, Registry.LIGHTHOUSE].all(func(key: String) -> bool: return titles.has(str(Registry.descriptor(key).title))), "Finished results appear on the open screen without leaving it: " + str(titles))
 	_check(not _has_text(app.overlay, ReplaysFlow.EMPTY_SOLO_COLLECTION), "A populated finished scan never shows the empty message")
 	var settled: int = app.replays_flow._solo_collection_entries().size()
 	app.replays_flow.service_solo_collection()
@@ -221,7 +221,7 @@ func _watch_wait(app: Node, paths: Dictionary) -> void:
 		app.replays_flow.service_solo_collection()
 		guard += 1
 		await process_frame
-	var free := _chapter_rows(app).filter(func(button: Button) -> bool: return button.text.begins_with("First Steps"))
+	var free := _rows(app).filter(func(button: Button) -> bool: return button.text == "First Steps")
 	free[0].pressed.emit()
 	var watch := _button(app.overlay, "Watch replay")
 	_check(watch != null and watch.has_meta("replay_launch") and not watch.disabled, "A chapter attempt offers a Watch replay launch")
@@ -255,23 +255,23 @@ func _snapshot(app: Node, paths: Dictionary) -> void:
 	# A cold launch: nothing remembered in this process, no recorded checks.
 	await _cold_open(app, paths, index_path)
 	var entries: Array = app.replays_flow._solo_collection_entries()
-	_check(_chapter_rows(app).size() == 3 and entries.all(func(entry: Dictionary) -> bool: return entry.get("checking", false)), "Rows from the snapshot are listed at once, before any check")
+	_check(_rows(app).size() == 3 and entries.all(func(entry: Dictionary) -> bool: return entry.get("checking", false)), "Rows from the snapshot are listed at once, before any check")
 	_check(is_instance_valid(app.replays_flow._solo_scan_bar) and not _has_text(app.overlay, ReplaysFlow.EMPTY_SOLO_COLLECTION), "Snapshot rows show with the loading bar and no empty message")
 	_check(app.replays_flow._solo_scan_bar.status.text.begins_with("Loading saved replays"), "While every listed row is still being checked the bar keeps the general loading text")
-	var plays: Array = _buttons(app.overlay).filter(func(button: Button) -> bool: return button.text in ["Play", "Watch replay", "Watch all parts"])
+	var plays: Array = _buttons(app.overlay).filter(func(button: Button) -> bool: return button.text in ["Play", "Watch replay"])
 	_check(not plays.is_empty() and plays.all(func(button: Button) -> bool: return not button.disabled), "Every Play and Watch control of an unchecked row can be tapped (test_home_replays plays one)")
-	app.replays_flow._launch_modern_solo_replay(entries[0].rows[0])
+	app.replays_flow._launch_modern_solo_replay(entries[0].rows[0], 0)
 	_check(app.mode == "collection" and not FileAccess.file_exists("user://solo-replay-playback.json"), "An unchecked row can never start playback")
 	await _finish_scan(app)
-	_check(app.replays_flow._solo_collection_entries().all(func(entry: Dictionary) -> bool: return not entry.get("checking", false)) and _chapter_rows(app).size() == 3, "Checked rows become playable on the same screen")
+	_check(app.replays_flow._solo_collection_entries().all(func(entry: Dictionary) -> bool: return not entry.get("checking", false)) and _rows(app).size() == 3, "Checked rows become playable on the same screen")
 	_check(_buttons(app.overlay).filter(func(button: Button) -> bool: return button.text == "Play").all(func(button: Button) -> bool: return not button.disabled), "Play is enabled once the row is verified")
 	# A removed part stays removed even while only the snapshot knows it.
 	var single: Dictionary = stored.filter(func(row: Dictionary) -> bool: return row.archived)[0]
 	_check(app.replays_flow.solo_replay_visibility.hide(single), "One snapshot part can be removed on this device")
 	await _cold_open(app, paths, index_path)
-	_check(_chapter_rows(app).size() == 2, "Visibility removals apply to snapshot rows")
+	_check(_rows(app).size() == 2, "Visibility removals apply to snapshot rows")
 	await _finish_scan(app)
-	_check(_chapter_rows(app).size() == 2, "Visibility removals apply to the verified rows too")
+	_check(_rows(app).size() == 2, "Visibility removals apply to the verified rows too")
 	app.replays_flow.solo_replay_visibility = Visibility.new(directory + "/visibility-reset.json")
 	# A source that disappeared has nothing left to check, so it is not listed again.
 	var archive := ""
@@ -280,9 +280,9 @@ func _snapshot(app: Node, paths: Dictionary) -> void:
 	var archive_bytes := FileAccess.get_file_as_bytes(archive)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(archive))
 	await _cold_open(app, paths, index_path)
-	_check(_chapter_rows(app).size() == 2, "A vanished attempt is not listed while the others are checked")
+	_check(_rows(app).size() == 2, "A vanished attempt is not listed while the others are checked")
 	await _finish_scan(app)
-	_check(_chapter_rows(app).size() == 2 and Index.new(index_path).rows().size() == 4, "A vanished attempt leaves the snapshot after the scan")
+	_check(_rows(app).size() == 2 and Index.new(index_path).rows().size() == 4, "A vanished attempt leaves the snapshot after the scan")
 	var restored := FileAccess.open(archive, FileAccess.WRITE)
 	restored.store_buffer(archive_bytes)
 	restored.close()
@@ -291,9 +291,9 @@ func _snapshot(app: Node, paths: Dictionary) -> void:
 	damaged.store_string("{\"schema_version\":1,\"rows\":[{\"id\":\"forged\"}]}")
 	damaged.close()
 	await _cold_open(app, paths, directory + "/index-damaged.json")
-	_check(_chapter_rows(app).is_empty() and is_instance_valid(app.replays_flow._solo_scan_bar) and not _has_text(app.overlay, ReplaysFlow.EMPTY_SOLO_COLLECTION), "A damaged snapshot is ignored and the scan shows only its bar")
+	_check(_rows(app).is_empty() and is_instance_valid(app.replays_flow._solo_scan_bar) and not _has_text(app.overlay, ReplaysFlow.EMPTY_SOLO_COLLECTION), "A damaged snapshot is ignored and the scan shows only its bar")
 	await _finish_scan(app)
-	_check(_chapter_rows(app).size() == 3, "The scan still lists every verified attempt")
+	_check(_rows(app).size() == 3, "The scan still lists every verified attempt")
 	_check(_hashes() == before, "Snapshot reads and writes never touch a journal or archive")
 
 ## The owner's sequence: open Solo with nothing recorded, leave before the
@@ -328,9 +328,9 @@ func _reopen_after_leaving(app: Node, paths: Dictionary) -> void:
 	app.replays_flow.solo_replays = Solo.new(paths, verified)
 	app.replays_flow._solo_collection_started = false
 	app.replays_flow.show_collection()
-	_check(_chapter_rows(app).size() == app.replays_flow._solo_collection_entries().filter(func(entry: Dictionary) -> bool: return entry.family == "chapter").size() and not _chapter_rows(app).is_empty(), "A relaunch after leaving early lists the checked chapters at once")
+	_check(_rows(app).size() == app.replays_flow._solo_collection_entries().size() and not _rows(app).is_empty(), "A relaunch after leaving early lists the checked chapters at once")
 	await _finish_scan(app)
-	var all := _chapter_rows(app).size()
+	var all := _rows(app).size()
 	_check(all == 3 and Index.new(index_path).rows().size() == 5, "Finishing the scan keeps every row in the snapshot")
 	# Warm relaunch: every row in the first frame, then playable in place.
 	Solo._verified.clear()
@@ -340,9 +340,9 @@ func _reopen_after_leaving(app: Node, paths: Dictionary) -> void:
 	app.replays_flow._solo_collection_started = false
 	app.replays_flow._selected_solo_attempt = {}
 	app.replays_flow.show_collection()
-	var first: Array = _chapter_rows(app)
+	var first: Array = _rows(app)
 	var scroll: ScrollContainer = app._bounded_card_scroll
-	_check(first.size() == all and app.replays_flow._solo_collection_entries().all(func(entry: Dictionary) -> bool: return entry.family != "chapter" or entry.checking), "Every row is listed in the first frame, checking")
+	_check(first.size() == all and app.replays_flow._solo_collection_entries().all(func(entry: Dictionary) -> bool: return entry.checking), "Every row is listed in the first frame, checking")
 	var threads := {}
 	guard = 0
 	while (app.replays_flow.solo_replays.scan_pending() or app.replays_flow._solo_collection_dirty) and guard < 4000:
@@ -352,7 +352,7 @@ func _reopen_after_leaving(app: Node, paths: Dictionary) -> void:
 		await process_frame
 	_check(threads.size() <= 1, "Sources with recorded checks share one verifier (%d started)" % threads.size())
 	_check(guard <= 12, "Rows with recorded checks turn playable within a few frames (%d)" % guard)
-	var same: bool = app._bounded_card_scroll == scroll and first.all(func(button: Variant) -> bool: return is_instance_valid(button)) and _chapter_rows(app) == first
+	var same: bool = app._bounded_card_scroll == scroll and first.all(func(button: Variant) -> bool: return is_instance_valid(button)) and _rows(app) == first
 	_check(same, "Rows turn playable in place: the same list and row controls stay on screen")
 	if not same: return
 	var plays: Array = _buttons(app.overlay).filter(func(button: Button) -> bool: return button.text == "Play")
@@ -393,7 +393,7 @@ func _reopen_after_leaving(app: Node, paths: Dictionary) -> void:
 	_check(app.mode == "collection" and app.replays_flow.solo_replays.scan_pending() and app.replays_flow.solo_replays._worker == worker, "A refused launch on the same screen leaves the scan and its verifier going")
 	for _source in range(8): held_scan.gate.post()
 	await _finish_scan(app)
-	_check(_chapter_rows(app).size() == 3 and not worker.is_started(), "The scan still lists every attempt and joins its verifier")
+	_check(_rows(app).size() == 3 and not worker.is_started(), "The scan still lists every attempt and joins its verifier")
 	# One stale row (a chapter this build does not list) drops alone.
 	var mixed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(index_path))
 	var stale: Dictionary = mixed.rows[0].duplicate(true)
@@ -499,11 +499,11 @@ func _together(app: Node) -> void:
 	# Reopen while the active room is re-checked, then switch rooms meanwhile.
 	app.replays_flow.show_shared_replays()
 	_check(app.shared_replays.local_loading() and app.mode == "shared_memories" and is_instance_valid(app.replays_flow._shared_replay_loading_bar) and _rows(app).size() == 2, "Reopening shows the saved rows together with the bar")
-	var selector: OptionButton = app.overlay.find_children("*", "OptionButton", true, false)[0]
-	var target := 1 - selector.selected
-	selector.select(target)
-	selector.item_selected.emit(target)
-	_check(app.replays_flow.shared_replay_room == str(selector.get_item_metadata(target)) and app.shared_replays.local_loading() and is_instance_valid(app.replays_flow._shared_replay_loading_bar) and not _has_text(app.overlay, PlayerCopy.MAIN_DE8FFD26387B), "Choosing another room during the check keeps the bar and no empty text")
+	# Each room has its card, so the other room's is a tap away.
+	var keys: Array = app.replays_flow._listed_shared_rooms().map(func(room: Dictionary) -> String: return Shared._room_key(room))
+	var other: String = keys.filter(func(key: String) -> bool: return key != app.replays_flow.shared_replay_room)[0]
+	_rows(app)[keys.find(other)].pressed.emit()
+	_check(app.replays_flow.shared_replay_room == other and app.shared_replays.local_loading() and is_instance_valid(app.replays_flow._shared_replay_loading_bar) and not _has_text(app.overlay, PlayerCopy.MAIN_DE8FFD26387B), "Picking the other room keeps the bar until its own check is done")
 	guard = 0
 	while app.shared_replays.local_loading() and guard < 4000:
 		app.replays_flow.service_shared_replays()
@@ -511,11 +511,12 @@ func _together(app: Node) -> void:
 		await process_frame
 	_check(app.mode == "shared_memories" and app.replays_flow._shared_replay_loading_bar == null and _rows(app).size() == 2, "The switched room finishes without the bar")
 
-func _chapter_rows(app: Node) -> Array:
-	return _rows(app).filter(func(button: Button) -> bool: return " · Attempt " in button.text)
-
 func _rows(app: Node) -> Array:
 	return _buttons(app.overlay).filter(func(button: Button) -> bool: return button.has_meta("replay_row"))
+
+## The stage pictures of the run picked on the page, null when it has one stage.
+func _strip(app: Node) -> Node:
+	return app.overlay.find_child("ReplayStages", true, false)
 
 func _buttons(node: Node) -> Array:
 	var result: Array = []

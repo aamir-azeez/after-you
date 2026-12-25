@@ -140,7 +140,7 @@ func _frames() -> void:
 
 ## One name per colour: every alias reads the shared token.
 func _test_tokens() -> void:
-	_check(ControlTheme.INK == UiTokens.INK and ControlTheme.CREAM == UiTokens.CREAM and ControlTheme.CHOICE_DISABLED == UiTokens.DISABLED_TEXT, "Control theme colours are the shared tokens")
+	_check(ControlTheme.INK == UiTokens.INK and ControlTheme.CREAM == UiTokens.CREAM, "Control theme colours are the shared tokens")
 	_check(Main.INK == UiTokens.INK and Main.CREAM == UiTokens.CREAM and Main.MINT == UiTokens.MINT and Main.MUTED == UiTokens.MUTED, "Main's colours are the shared tokens")
 	_check(EmptyState.CREAM == UiTokens.CREAM and EmptyState.MUTED == UiTokens.SOFT, "Empty state colours are the shared tokens")
 	_check(HomeStage.PAGE_FILL == UiTokens.PAGE_FILL and HomeStage.PAGE_BORDER == UiTokens.PAGE_BORDER and HomeStage.KeepsakeCard.TOGETHER_LIT == UiTokens.TOGETHER, "Home stage colours are the shared tokens")

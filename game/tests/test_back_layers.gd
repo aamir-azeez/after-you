@@ -130,12 +130,6 @@ func _step_into_wait(page: Control) -> void:
 	_script("quick_chat_picker")._steps(picker, body, func(_args: Array) -> void: pass)
 
 func _lists_and_faces() -> void:
-	await _sheet("A drop-down list", func(page: Control) -> void:
-		var button := OptionButton.new()
-		for item: String in ["One", "Two"]: button.add_item(item)
-		page.add_child(button)
-		await process_frame
-		_script("control_theme").open_choices(button))
 	await _sheet("A room's menu", func(page: Control) -> void:
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(60, 60)

@@ -103,7 +103,7 @@ func _layouts() -> void:
 		for case: int in range(AREAS.size() * 2):
 			var area := AREAS[case % AREAS.size()]
 			var text := PlayerCopy.EMPTY_ROOMS_TEXT if case < AREAS.size() else LONG_TEXT
-			# Replays is the only list with a wide layout, from 1000 px (REPLAY_SPLIT_MIN_WIDTH).
+			# Replays is the only list with a wide layout, wherever its columns have the room.
 			var wide: bool = Art.CARDS[EmptyState.SPOTS[art].card].get("preview", false) and area.x >= 956.0
 			var context := "%s in %s%s" % [art, area, " (long text)" if case >= AREAS.size() else ""]
 			var scroll := ScrollContainer.new()

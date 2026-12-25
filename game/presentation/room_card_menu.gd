@@ -1,8 +1,7 @@
 extends CanvasLayer
 ## A small menu for one room card, opened from its "..." button. It sits on its
 ## own canvas layer just above the hub, directly under the button with its right
-## edge on the button's right edge and a small pointer up to the button. It
-## looks like the chapter choice list (control_theme.gd ChoiceList): dark panel,
+## edge on the button's right edge and a small pointer up to the button: a dark panel,
 ## light-green outline, rounded rows lit on focus. The rest of the screen dims;
 ## a tap outside, Escape or Android Back closes it. Rows take focus
 ## only when the menu was opened from the keyboard or keys are used after a tap.

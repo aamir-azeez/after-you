@@ -3,8 +3,7 @@ extends "res://tests/test_solo_replay_remove_part.gd"
 ## - the capabilities read (asked with X-AfterYou-Run-Export) is what turns it
 ##   on, kept per player so a launch knows it, and nothing else does;
 ## - without it the preview row is as before ("Options" keeps its label); with
-##   it "Export this run" sits between Watch all parts and the "…" Options icon,
-##   on the wide preview and the narrow parts card;
+##   it "Export this run" sits under Watch replay, before the "…" Options icon;
 ## - a solo attempt leaves as every part in the blob format, a Together attempt
 ##   as the exact bytes this phone keeps, named after the chapter and attempt;
 ## - a double tap opens one sheet, and no file or no sheet says so.
@@ -54,7 +53,6 @@ func _run() -> void:
 	await _capabilities_gate()
 	var paths := _seed()
 	await _solo_wide(paths)
-	await _solo_narrow(paths)
 	await _together(paths)
 	Switches.use_shared(null)
 	print("RUN EXPORT: %d checks, %d failures" % [checks, failures])
@@ -129,7 +127,7 @@ func _solo_wide(paths: Dictionary) -> void:
 		return
 	var row: Array = export.get_parent().get_children().filter(func(node: Node) -> bool: return node is Button)
 	var dots: Button = row[row.find(export) + 1] if row.find(export) + 1 < row.size() else null
-	_check(row.size() == 4 and row[0].text == "Watch all parts" and row[1] == export and row[3].tooltip_text.begins_with("Delete replay:"), "The row reads Watch all parts, Export this run, the Options icon, delete")
+	_check(row.size() == 3 and row[0] == export and row[2].tooltip_text.begins_with("Delete replay:"), "The row under Watch replay reads Export this run, the Options icon, delete")
 	_check(dots != null and dots.text.is_empty() and dots.icon != null and dots.accessibility_name == "Options" and dots.tooltip_text == "Options", "Options is the dots icon beside it, still named Options")
 	_check(str(export.get_meta("export_file_name", "")) == "relay-isles-attempt-1.afteryou", "The file is named after the chapter and attempt")
 	var entry: Dictionary = flow._selected_solo_attempt
@@ -161,29 +159,6 @@ func _solo_wide(paths: Dictionary) -> void:
 	_check(spy.calls.size() == 2 and app.toast.text == PlayerCopy.EXPORT_RUN_FAILED, "A run with no file says so too")
 	empty.free()
 	_check(RunExport.solo_blob(Registry.RELAY, [entry.playback_rows[1]]).is_empty(), "An attempt missing its first part exports nothing")
-	viewport.queue_free()
-	await process_frame
-
-func _solo_narrow(paths: Dictionary) -> void:
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(900, 600)
-	root.add_child(viewport)
-	switches.note_run_export(SERVER, ME, true)
-	var app := await _app(viewport, paths, "export-narrow")
-	_own_scope()
-	app.replays_flow.show_collection()
-	var row: Button = _chapter_rows(app)[0] if not _chapter_rows(app).is_empty() else null
-	_check(row != null, "The narrow list shows the attempt")
-	if row != null:
-		row.pressed.emit()
-		var export := _export(app.overlay)
-		_check(app.mode == ReplaysFlow.MODE_SOLO_REPLAY_ATTEMPT and export != null and str(export.get_meta("export_file_name", "")) == "relay-isles-attempt-1.afteryou", "The narrow parts card offers Export this run too")
-	switches.note_run_export(SERVER, ME, false)
-	app.replays_flow.show_collection()
-	row = _chapter_rows(app)[0] if not _chapter_rows(app).is_empty() else null
-	if row != null:
-		row.pressed.emit()
-		_check(_export(app.overlay) == null, "and only with the capability")
 	viewport.queue_free()
 	await process_frame
 

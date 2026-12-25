@@ -89,7 +89,6 @@ func _on_replay() -> bool:
 
 func _chose(stage: int) -> void:
 	if not _on_replay() or host.backgrounded: return
-	deck.mark(stage)
 	go_to(_stages.find(stage))
 
 ## Plays pair `index` as soon as its start is worked out: at once, or once the worker has it.

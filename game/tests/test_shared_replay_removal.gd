@@ -55,7 +55,7 @@ func _run() -> void:
 	remainder.erase(scope)
 	_check(Canonical.same(remainder, protected_values) and cache.values.has(scope), "Only the removal marker and selected browsing-cache pair change; photos and full recovery archive remain intact")
 	_check(Canonical.digest(online.values) == journal_before and online.writes == journal_writes and api.calls.is_empty(), "Deletion leaves active progress, pending requests and lobby bytes unchanged and sends no network request")
-	_check(collection.memories(key).size() == 1 and collection.local_sequence(key).is_empty(), "The deleted part disappears and cannot be stitched into Watch all parts")
+	_check(collection.memories(key).size() == 1 and collection.local_sequence(key).is_empty(), "The deleted part disappears and cannot be stitched into the run")
 	_check((await collection.open_memory(key, "p0-0")).is_empty() and api.calls.is_empty(), "Opening a removed ID cannot redownload it")
 	_check(not (await collection.open_memory(key, "p0-1")).is_empty(), "The other saved part remains playable")
 	var reopened := Collection.new(api, owner.identity, cache, online)

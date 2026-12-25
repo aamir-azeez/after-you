@@ -200,7 +200,7 @@ var _replay_chain: Array = []
 var replay_pair_index := -1
 var _replay_collection: Array = []
 var _solo_replay_only := false
-## Stages a "Watch all parts" passes over: parts removed from Replays.
+## Stages the replay passes over: ones the player removed from Replays.
 var _replay_skip: Array[int] = []
 ## A friend's redo request on this screen: the chip in play, the nudge, the room page's rows.
 var redo_flow := RedoFlow.new(self)

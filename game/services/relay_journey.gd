@@ -942,22 +942,6 @@ func archived_attempts() -> Array[Dictionary]:
 	var current := Canonical.digest(_level)
 	return Archive.list_attempts(_path, "relay", MAX_SAVE_BYTES).filter(func(attempt: Dictionary) -> bool: return str(attempt.get("definition_hash", "")) == current)
 
-func archived_pairs(id: String) -> Array:
-	_ensure_loaded()
-	if read_only: return []
-	var state := Archive.load_attempt(_path, "relay", id, MAX_SAVE_BYTES)
-	var checked := _validate_state(state)
-	# An attempt from before the level changed goes aside, and the list goes on without it.
-	if checked.get("outdated", false) and AtomicFile.move_aside(_path + ".attempt-" + id + ".json", _path + RETIRED_ATTEMPT):
-		last_error = ""
-		return []
-	if not checked.valid:
-		last_error = str(checked.error)
-		return []
-	last_error = ""
-	return state.pairs.duplicate(true)
-
-
 func _write_verified_state(next: Dictionary, derived_checkpoint: Dictionary) -> bool:
 	# The accepted role/checkpoint changes only after the recoverable transport
 	# succeeds. A failed write leaves the current A/draft and checkpoint intact.

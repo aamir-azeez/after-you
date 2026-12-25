@@ -6,6 +6,7 @@ const RoomEntry = preload("res://tests/room_entry.gd")
 ## never represented as Android touches or independent-player acceptance.
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
+const Archive = preload("res://services/attempt_archive.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Main = preload("res://main.gd")
@@ -125,7 +126,7 @@ func _preview_flow() -> void:
 	var archive: String = app.journey._path+".attempt-"+Canonical.digest(old_state)+".json"
 	paths.append(archive)
 	_check(_find_button(app.overlay,"Replays")!=null,"The old First Steps replay remains reachable before a new contribution")
-	_check(Canonical.same(app.journey.archived_pairs(Canonical.digest(old_state)),old_state.pairs),"Archived First Steps recordings remain exact and validated")
+	_check(Canonical.same(Archive.load_attempt(app.journey.save_path(),"relay",Canonical.digest(old_state),Journey.MAX_SAVE_BYTES).get("pairs"),old_state.pairs),"Archived First Steps recordings remain exact")
 	app.queue_free()
 	await process_frame
 	await process_frame

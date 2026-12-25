@@ -77,8 +77,9 @@ static func stages_text(run: Dictionary) -> String:
 	if whole(run): return PlayerCopy.RUN_ALL_STAGES % int(run.stage_count)
 	return PlayerCopy.RUN_GOT_TO_STAGE % [int(run.stages.max()) + 1, int(run.stage_count)]
 
+## A run that never got to the end has no time to compare.
 static func time_text(run: Dictionary) -> String:
-	return LeaderboardRuns.time_text(int(run.ticks)) if int(run.get("ticks", 0)) > 0 else ""
+	return LeaderboardRuns.time_text(int(run.ticks)) if int(run.get("ticks", 0)) > 0 and whole(run) else ""
 
 ## A stage's name: its own, else its level's words for it, else its id as words (High and Low names none).
 static func stage_title(chapter_key: String, index: int) -> String:

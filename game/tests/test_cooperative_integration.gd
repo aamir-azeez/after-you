@@ -2,6 +2,7 @@ extends SceneTree
 ## New chapter evidence traverses the same durable local and online boundaries.
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
+const Archive = preload("res://services/attempt_archive.gd")
 const Storage = preload("res://services/local_save.gd")
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
@@ -102,7 +103,7 @@ func _local(key: String, item: Dictionary) -> void:
 	_check(journal.chapter_complete() and Canonical.same(journal.checkpoint(), item.checkpoints[-1]), "Completion keeps exact native-generated physical proof: " + key)
 	_check(journal.fork_from_stage(1) and journal.pairs().size() == 1, "Retrying the second stage preserves the independently completed first stage")
 	var archives: Array = journal.archived_attempts()
-	_check(archives.size() == 1 and Canonical.same(journal.archived_pairs(archives[0].id), completed), "A retry retains the previous complete attempt for replay")
+	_check(archives.size() == 1 and Canonical.same(Archive.load_attempt(journal.save_path(), "relay", str(archives[0].id), Journey.MAX_SAVE_BYTES).get("pairs"), completed), "A retry retains the previous complete attempt for replay")
 
 func _online(key: String, item: Dictionary) -> void:
 	var boundary := Boundaries.Boundary.new()
