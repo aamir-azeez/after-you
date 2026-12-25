@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_opaque, cull_back, specular_schlick_ggx;
 // Every body of water's look (presentation/kit/water_look.gd, values from
 // content/water/looks.gd). Soft ripples from two panning reads of one small
 // tiling slope texture, a shade darker as it deepens,
@@ -18,17 +18,6 @@ uniform vec4 edge_rect = vec4(0.0, 0.0, 1.0, 1.0);
 // Ripple slopes in RG (0.5 = flat), tiling.
 uniform sampler2D ripples : filter_linear_mipmap, repeat_enable;
 uniform float clock = 0.0;
-// A current: metres a second along a strip whose UV.x is metres along and
-// UV.y across, the ripples drawn out with it. 0 is standing water.
-uniform float stream = 0.0;
-// A current only: the strip's length (its pale streaks wrap on it) and what
-// trails a ripple (metres along and across, then strength). Its vertex alpha
-// fades it where it falls away.
-uniform float stream_length = 6.0;
-uniform vec3 wake = vec3(0.0);
-// Metres along at which a current goes over its edge; past it the water is
-// falling. Its vertex green is half the strip's width there.
-uniform float lip = 1000.0;
 // Where this mesh's vertices sit in the terrain's plan (a flood's centre).
 uniform vec2 offset_xz = vec2(0.0);
 // Metres from the seabed to the water's surface, and 1 while the seabed shows.
@@ -51,13 +40,11 @@ uniform float deep_alpha = 0.9;
 
 varying vec2 plan;
 varying float top;
-varying vec2 along_across;
 
 float hash12(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 
 void vertex() {
 	plan = VERTEX.xz + offset_xz;
-	along_across = UV;
 	top = NORMAL.y > 0.5 ? 1.0 : 0.0;
 }
 
@@ -81,17 +68,15 @@ void fragment() {
 	vec3 shallow = mix(base, vec3(0.72, 0.90, 0.86), 0.30) * deep_shade * 1.08;
 	vec3 col = mix(shallow, base * deep_shade, smoothstep(0.02, 0.22, d));
 	col *= mix(0.95, 1.06, big);
-	// Two ripple layers panning across each other; in a current, drawn out
-	// along it and carried downstream.
-	vec2 r = stream > 0.0 ? vec2((along_across.x - clock * stream) * 0.45, along_across.y * 1.5) : p;
-	vec2 na = texture(ripples, r * 0.30 + vec2(clock * 0.020, clock * 0.012)).rg * 2.0 - 1.0;
-	vec2 nb = detail > 0.5 ? texture(ripples, r * 0.47 + vec2(-clock * 0.016, clock * 0.021)).rg * 2.0 - 1.0 : vec2(-na.y, na.x) * 0.8;
+	// Two ripple layers panning across each other.
+	vec2 na = texture(ripples, p * 0.30 + vec2(clock * 0.020, clock * 0.012)).rg * 2.0 - 1.0;
+	vec2 nb = detail > 0.5 ? texture(ripples, p * 0.47 + vec2(-clock * 0.016, clock * 0.021)).rg * 2.0 - 1.0 : vec2(-na.y, na.x) * 0.8;
 	vec2 slope = (na + nb) * 0.5 * 0.55;
 	vec3 n = normalize(vec3(slope.x, 1.0, slope.y));
 	// Soft lighter streaks where the two layers agree.
 	float along = abs(slope.x + slope.y);
 	float lines = smoothstep(0.18, 0.32, along) * (1.0 - smoothstep(0.32, 0.5, along));
-	col = mix(col, col * 1.2 + 0.04, lines * (stream > 0.0 ? 0.3 : 0.45) * smoothstep(0.05, 0.2, d));
+	col = mix(col, col * 1.2 + 0.04, lines * 0.45 * smoothstep(0.05, 0.2, d));
 	float sparkle = smoothstep(0.30, 0.42, dot(na, nb)) * smoothstep(0.35, 0.8, big) * smoothstep(0.1, 0.2, d);
 	float alpha = base_color.a;
 	// What lies under thin water still shows, but always through the water's own
@@ -151,43 +136,10 @@ void fragment() {
 			alpha = max(alpha, clamp(star, 0.0, 1.0));
 		}
 	}
-	// Three long soft streaks carried down a current, and one ripple trailing
-	// what floats.
-	if (stream > 0.0 && top > 0.5) {
-		float pale = 0.0;
-		for (int i = 0; i < 3; i++) {
-			float f = float(i);
-			float at = mod((f / 3.0 + 0.08) * stream_length + clock * stream, stream_length);
-			float u = (along_across.x - at) / (0.9 + 0.25 * f);
-			float v = along_across.y - (f - 1.0) * 0.17 - 0.035 * sin(along_across.x * 1.7 + f * 2.0);
-			pale = max(pale, exp(-v * v / 0.0022) * pow(max(1.0 - u * u, 0.0), 2.0));
-		}
-		vec2 w = along_across - wake.xy;
-		float arc = (1.0 - smoothstep(0.02, 0.06, abs(length(w) - 0.36))) * (1.0 - smoothstep(-0.2, 0.02, w.x));
-		float lift = max(pale * 0.33, arc * wake.z * 0.25);
-		col = mix(col, vec3(0.86, 0.96, 0.94), lift);
-		alpha = max(alpha, lift);
-		// Over the edge: a rounded white crest, then uneven threads rushing
-		// down, foamy at both sides and breaking into spray low down.
-		float x = along_across.x - lip;
-		if (x > -0.3) {
-			float a = along_across.y;
-			float crest = exp(-pow((x - 0.02 - 0.03 * sin(a * 11.0 + clock * 3.0)) / 0.1, 2.0));
-			float fall = smoothstep(0.0, 0.25, x);
-			float run_down = x - clock * 1.8;
-			float thread = pow(0.5 + 0.5 * sin(a * 23.0 + sin(a * 9.0) * 2.0), 3.0);
-			thread *= 0.55 + 0.45 * sin(run_down * 3.1 + sin(a * 13.0) * 4.0);
-			float side = smoothstep(COLOR.g - 0.12, COLOR.g, abs(a) + 0.035 * sin(run_down * 7.0 + a * 5.0));
-			float spray = smoothstep(1.2, 3.0, x) * (0.6 + 0.4 * sin(a * 17.0 + run_down * 5.0));
-			float white = max(crest * 0.85, fall * max(max(thread * 0.6, side * 0.65), spray * 0.8));
-			col = mix(col, vec3(0.93, 0.99, 0.97), white);
-			alpha = max(alpha, white);
-		}
-	}
 	ALBEDO = col;
 	ROUGHNESS = 0.28;
 	SPECULAR = 0.35;
 	if (top > 0.5) NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	EMISSION = (vec3(1.0) * sparkle * 0.9 + glints * 1.4) * top + col * 0.06;
-	ALPHA = alpha * (stream > 0.0 ? COLOR.a : 1.0);
+	ALPHA = alpha;
 }

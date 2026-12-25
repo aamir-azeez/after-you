@@ -24,9 +24,10 @@ static func capture(world: Node3D, key: String, _stage_id: String, kit: Dictiona
 	holder.set_meta("story_places", true)
 	holder.name = "StoryPlaces"
 	world.terrain.add_child(holder)
+	print("KIT camera %s %.3f m tall" % [key, world.get_viewport().get_camera_3d().size])
 	match str(kit.what):
 		"ropes": _ropes(world)
-		"stream": load("res://tests/story_stream_kit.gd").build(world, holder, key)
+		"stream": load("res://tests/story_stream_kit.gd").build(world, holder, key, float(kit.get("time", -1.0)))
 		"sea": _sea(holder)
 		"pink": _pink(world)
 	return holder
