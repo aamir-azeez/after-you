@@ -439,7 +439,6 @@ const ABILITY_NEW_GAME_NOTE := "Your new ability will be equipped when you start
 ## Throw tapped with empty hands (ability_turn.gd refuse_without_item).
 const JUMP_NO_TIME := "There's no time left for a jump."
 const JUMP_HANDS_FULL := "Your hands are full. Put it down or throw it first."
-const JUMP_FRIEND_IN_AIR := "Wait for your friend to land first."
 const ABILITY_NEEDS_ITEM := "You have nothing to throw. Pick something up first."
 const ABILITY_XP_MORE := "%s more XP to level up"
 ## What a level gives, built from the catalog's rest numbers (presentation/ability_lines.gd): a rest in seconds, or

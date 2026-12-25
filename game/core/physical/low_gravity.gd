@@ -24,6 +24,8 @@ extends RefCounted
 ##          tenths left over; lock counts the ticks a step off an edge ignores the edge it left. surface_id is "" in flight.
 ##          Off a car (a platform's deck: a wagon, a raft) three more, [..., platform, x, z]: where its corner was last
 ##          tick. The pip goes as far as the car goes each tick, moving, stopped or turned back, so it stays over it.
+##   "boosts": [jumps off a flying friend in a row, ticks until a press is clean again, whether the last one was]: only from a press
+##          in the air or on a flying friend's head until it lands on anything else (see "Off a friend in the air").
 ##   surface_id "on:<id>": standing on a solid's or an obstacle's top, or "on:p0"/"on:p1" on that pip's head
 ##          with "off": [dx, dz] from its middle, carried wherever that pip goes.
 const HopPath = preload("res://core/physical/hop_path.gd")
@@ -57,6 +59,13 @@ const HEAD_REACH_CM := 22
 const OVER_CM := HEAD_CM - STEP
 ## How far off its own turn's tick (either way) the friend's replay still comes down on the live pip's head.
 const HEAD_TICKS := 12
+## Off a friend in the air, the skilled jump: only this many ticks either side of the top of the friend's flight, only with a press that
+## has no other in the CLEAN_TICKS before it (a mashed button never does it), and only so many in a row.
+const TOP_TICKS := 4
+const CLEAN_TICKS := 30
+const BOOSTS_IN_A_ROW := 2
+## Not in the air (flights()).
+const STANDS := -1000
 ## How far past a prop's edge a pip's middle still stands on it, and past a floor's edge it is still caught.
 const TOP_GRIP_CM := 8
 ## On a prop's top a pip walks up or down this much (a roof's slope); more is a jump or a float down.
@@ -153,6 +162,10 @@ static func reach_cm(low: Dictionary, up: int, carried: int = 0) -> int:
 static func move(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var player: Dictionary = sim._players[slot]
 	var pressed := frame.has(PRESS)
+	if player.has("boosts"): player.boosts[1] = maxi(0, int(player.boosts[1]) - 1)
+	if pressed and (player.has("air") or _on_flier(sim, slot)):
+		var boosts: Array = player.get("boosts", [0, 0, true])
+		player["boosts"] = [boosts[0], CLEAN_TICKS, int(boosts[1]) == 0]
 	if player.has("air"):
 		if pressed: player.air[6] = BUFFER_TICKS
 		_fly(sim, frame, slot)
@@ -168,27 +181,50 @@ static func move(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 static func may_jump(sim: RefCounted, slot: String) -> bool:
 	return sim._drowned.is_empty() and not sim.holds_item(slot)
 
-## Whether the turn may be over before a jump from here comes down: no turn ends in the air. The friend's replay is refused
-## where its own turn was (or with no time for any jump), whatever moved since.
+## Whether the turn may be over before a jump from here comes down: no turn ends in the air.
 static func jump_late(sim: RefCounted, slot: String) -> bool:
-	if _runs_out(sim, slot, HopPath.SQUAT_TICKS + int(sim._low.ticks)): return true
-	if slot != sim.active_slot: return sim._friend_cuts.has(_late_key(sim.handoff_tick + sim.tick))
-	return _runs_out(sim, slot, longest_ticks(sim, slot))
+	return _runs_out(sim, slot, HopPath.SQUAT_TICKS + int(sim._low.ticks)) or slot == sim.active_slot and _runs_out(sim, slot, longest_ticks(sim, slot))
 
-static func _late_key(tick: int) -> String:
-	return "late:%d" % tick
+static func _refused_key(tick: int) -> String:
+	return "refused:%d" % tick
 
-## Whether `slot`'s pip is on the head of a friend who is off the ground: a head is a step only while its pip stands. (A
-## friend whose own press came this tick or the last still stands: whose pip moves first makes no difference.)
-static func on_flier(sim: RefCounted, slot: String) -> bool:
-	var other: String = sim._other(slot)
-	return str(sim._players[slot].surface_id) == ON + other and int(sim._players[other].get("air", [-HopPath.SQUAT_TICKS])[0]) > -HopPath.SQUAT_TICKS
-
+## Whether a press leaps now. The friend's replay is refused where its own turn was, whatever moved since.
 static func _may_leap(sim: RefCounted, slot: String) -> bool:
-	if not may_jump(sim, slot) or on_flier(sim, slot): return false
-	if not jump_late(sim, slot): return true
-	if slot == sim.active_slot: sim._cuts[_late_key(sim.tick)] = true
+	if not may_jump(sim, slot): return false
+	var lives: bool = slot == sim.active_slot
+	if not jump_late(sim, slot) and (not _on_flier(sim, slot) or _boosts(sim, slot)) and (lives or not sim._friend_cuts.has(_refused_key(sim.handoff_tick + sim.tick))): return true
+	if lives: sim._cuts[_refused_key(sim.tick)] = true
 	return false
+
+# --- Off a friend in the air ---
+# A friend who stands is a step like any other. One in the air is a step only at the top of its flight, for a clean press, twice in
+# a row; any other press does nothing, and the pip rides on.
+
+## How far into its flight each pip is, STANDS on its feet: taken as the tick begins (places()), so it makes no difference whose pip moves first.
+static func flights(sim: RefCounted) -> Dictionary:
+	var found: Dictionary = {}
+	for slot: String in ["p0", "p1"]: found[slot] = int(sim._players[slot].get("air", [STANDS])[0])
+	return found
+
+## Whether `slot`'s pip is on the head of a friend who is off the ground, or about to be.
+static func _on_flier(sim: RefCounted, slot: String) -> bool:
+	return str(sim._players[slot].surface_id) == ON + sim._other(slot) and _flies(sim, sim._other(slot))
+
+static func _flies(sim: RefCounted, slot: String) -> bool:
+	return _flight(sim, slot) > STANDS
+
+## How far into its flight `slot`'s pip was as the tick began.
+static func _flight(sim: RefCounted, slot: String) -> int:
+	return int(sim._low_was.get("flights", {}).get(slot, STANDS))
+
+static func _boosts(sim: RefCounted, slot: String) -> bool:
+	var boosts: Array = sim._players[slot].get("boosts", [0, 0, false])
+	return bool(boosts[2]) and int(boosts[0]) < BOOSTS_IN_A_ROW and absi(_flight(sim, sim._other(slot)) - int(sim._low.ticks) / 2) <= TOP_TICKS
+
+## `made`, the pip `player` is now, still on the count it was on.
+static func _counting(player: Dictionary, made: Dictionary) -> Dictionary:
+	if player.has("boosts"): made["boosts"] = player.boosts
+	return made
 
 ## The ticks from a press here to the latest landing its jump can have: on the lowest top the stick can still take it to.
 ## In the air, from what it is about to come down on.
@@ -204,21 +240,26 @@ static func longest_ticks(sim: RefCounted, slot: String) -> int:
 	var island: Dictionary = {}
 	for floor: Dictionary in low.floors:
 		if int(floor.top) <= at.y and _apart(here, floor.rect) == 0 and (island.is_empty() or int(floor.top) > int(island.top)): island = floor
+	# A flying friend takes it along while it squats, and up to the top at most.
+	var along := 0
+	if _on_flier(sim, slot):
+		along = HopPath.SQUAT_TICKS * SPEED / 10
+		at.y += int(low.rise) - rise(low, int(low.ticks) / 2 - TOP_TICKS)
 	var lowest := at.y
 	var carried := _carried_cm(sim, slot)
 	for landing: Dictionary in low.landings:
-		if int(landing.top) < lowest and _reaches(low, here, at.y, landing, island, carried): lowest = int(landing.top)
+		if int(landing.top) < lowest and _reaches(low, here, at.y, landing, island, carried, along): lowest = int(landing.top)
 	return HopPath.SQUAT_TICKS + int(low.ticks) / 2 + _fall_ticks(low, int(low.rise) + at.y - lowest)
 
 ## Whether a jump from `here`, `height` cm up, may come down on `landing`. One lower than the `island` under it is met only
 ## past the island's edge, and only where the jump is over that edge before it is back down on the island.
-static func _reaches(low: Dictionary, here: Vector2i, height: int, landing: Dictionary, island: Dictionary, carried: int) -> bool:
-	var reach := reach_cm(low, int(landing.top) - height, carried)
+static func _reaches(low: Dictionary, here: Vector2i, height: int, landing: Dictionary, island: Dictionary, carried: int, along: int = 0) -> bool:
+	var reach := reach_cm(low, int(landing.top) - height, carried) + along
 	var rect: Array = landing.rect
 	if island.is_empty() or int(landing.top) >= int(island.top): return _apart(here, rect) <= reach * reach
 	var own: Array = island.rect
 	var edge := mini(mini(here.x - int(own[0]), int(own[2]) - here.x), mini(here.y - int(own[1]), int(own[3]) - here.y))
-	if edge > reach_cm(low, int(island.top) - height, carried): return false
+	if edge > reach_cm(low, int(island.top) - height, carried) + along: return false
 	for axis in range(2):
 		var before := rect.duplicate()
 		before[axis + 2] = mini(int(rect[axis + 2]), int(own[axis]))
@@ -262,8 +303,13 @@ static func _deck_off(sim: RefCounted, surface: String) -> Vector3i:
 	return Vector3i.ZERO
 
 static func _squat(sim: RefCounted, slot: String) -> void:
-	sim._players[slot]["air"] = [-HopPath.SQUAT_TICKS, 0, 0, 0, 0, 0, 0, 0]
+	var player: Dictionary = sim._players[slot]
+	player["air"] = [-HopPath.SQUAT_TICKS, 0, 0, 0, 0, 0, 0, 0]
 	sim._events.append("jump:" + slot)
+	if _on_flier(sim, slot):
+		player.boosts[0] = int(player.boosts[0]) + 1
+		sim._events.append("boosted:" + slot)
+	else: player.erase("boosts")
 
 ## The car (a platform's deck) that `slot`'s pip stands on, or its friend does under it, as the last three of its "air":
 ## [platform, x, z] where that deck's corner is, so the flight goes wherever the car goes; [] off anything else.
@@ -310,7 +356,7 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var aim := _aim(frame)
 	if tick == 0:
 		var at := actual(sim, slot)
-		sim._players[slot] = {"x": at.x, "z": at.z, "height": at.y, "surface_id": "", "air": [0, at.y, aim.x, aim.y, 0, 0, int(air[6]), 0] + _ride(sim, slot)}
+		sim._players[slot] = _counting(player, {"x": at.x, "z": at.z, "height": at.y, "surface_id": "", "air": [0, at.y, aim.x, aim.y, 0, 0, int(air[6]), 0] + _ride(sim, slot)})
 		sim._events.append("leapt:" + slot)
 		return
 	var lock := int(air[7])
@@ -596,7 +642,7 @@ static func _stand(sim: RefCounted, slot: String, before: Vector2i, aim: Vector2
 static func _float_off(sim: RefCounted, slot: String, across: Vector2i, lock: int) -> void:
 	var player: Dictionary = sim._players[slot]
 	var half := int(sim._low.ticks) / 2
-	sim._players[slot] = {"x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": "", "air": [half, int(player.height) - int(sim._low.rise), across.x, across.y, 0, 0, 0, lock] + _ride(sim, slot)}
+	sim._players[slot] = _counting(player, {"x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": "", "air": [half, int(player.height) - int(sim._low.rise), across.x, across.y, 0, 0, 0, lock] + _ride(sim, slot)})
 	sim._events.append("leapt:" + slot)
 
 ## A walk stopped at an edge floats off it where something stands below to land on; over nothing the edge holds, as in every level.
@@ -622,9 +668,9 @@ static func _step_off(sim: RefCounted, frame: Dictionary, slot: String, before: 
 		_float_off(sim, slot, aim, LOCK_TICKS)
 		return
 
-## Before the pips move: where each is, for who comes down on whose head.
+## Before the pips move: where each is, for who comes down on whose head, and how far into its flight.
 static func places(sim: RefCounted) -> Dictionary:
-	return {"p0": actual(sim, "p0"), "p1": actual(sim, "p1")}
+	return {"p0": actual(sim, "p0"), "p1": actual(sim, "p1"), "flights": flights(sim)}
 
 ## After both pips moved: a pip on the other's head goes where that pip went, and one coming down on a head with empty
 ## hands lands on it.
@@ -643,6 +689,7 @@ static func settle(sim: RefCounted, slot: String, was: Dictionary) -> void:
 		player.x = to.x
 		player.z = to.y
 		player.height = head.y
+		if not _flies(sim, other): player.erase("boosts")
 		return
 	var off := Vector2i(int(player.x) - head.x, int(player.z) - head.z)
 	var falls: bool = player.has("air") and int(player.air[0]) * 2 > int(sim._low.ticks) and str(sim._players[other].surface_id) != ON + slot
@@ -652,7 +699,8 @@ static func settle(sim: RefCounted, slot: String, was: Dictionary) -> void:
 		_slip(sim, slot)
 		return
 	var again := int(player.air[6]) > 0
-	sim._players[slot] = {"x": int(player.x), "z": int(player.z), "height": head.y, "surface_id": ON + other, "off": [off.x, off.y]}
+	var landed := {"x": int(player.x), "z": int(player.z), "height": head.y, "surface_id": ON + other, "off": [off.x, off.y]}
+	sim._players[slot] = _counting(player, landed) if _flies(sim, other) else landed
 	sim._events.append("landed:" + slot)
 	sim._events.append("on_head:" + slot)
 	if slot == sim.active_slot: sim._cuts[_head_key(sim.tick)] = true

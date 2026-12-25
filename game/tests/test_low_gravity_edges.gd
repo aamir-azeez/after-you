@@ -28,6 +28,9 @@ func _run() -> void:
 	_swapped()
 	_full_hands()
 	_off_a_friend()
+	_mashed()
+	_twice_in_a_row()
+	_boosted_in_time()
 	_no_end_in_the_air()
 	_lower_down()
 	_lifesaved()
@@ -272,16 +275,16 @@ static func _between_cm(play: RefCounted) -> int:
 	var b := LowGravity.actual(play.sim, "p1")
 	return int(Vector2(a.x - b.x, a.z - b.z).length())
 
-## A friend's head is jumped off only while that friend stands: whenever either presses, live or played back, nobody gets
-## higher than the head and a jump. Once the friend has landed the head is a step again.
+## A friend who stands is a step; one in the air is a step only at the top of its flight: 9 ticks of its 64. Pressed any other time
+## the pip rides on, whether it is played or played back, whichever pip it is.
 func _off_a_friend() -> void:
 	var low := [_floor("low", 0, 1200, 0)]
-	var most := LowGravity.HEAD_CM + 100
+	var head := LowGravity.HEAD_CM + 100
 	for rider_plays: bool in [true, false]:
-		var pips := {"p0": _at(400, "low"), "p1": _at(400, "low")}
-		pips["p1" if rider_plays else "p0"] = {"x": X + 400, "z": 200, "height": LowGravity.HEAD_CM, "surface_id": "on:p0" if rider_plays else "on:p1", "off": [0, 0]}
-		var jumped := 0
-		for late in range(-8, 76, 2):
+		var rider := "p1" if rider_plays else "p0"
+		var pips := _on_top(rider)
+		var boosted: Array = []
+		for late: int in [-8, 0, 1, 10, 24] + range(30, 43) + [52, 66, 71, 75]:
 			var first := _on(low, pips)
 			first.idle(20 if rider_plays else 20 + late)
 			first.jump(Vector2(X + 400, 200))
@@ -289,26 +292,88 @@ func _off_a_friend() -> void:
 			var play := _on(low, pips, [], [first.sim.export_recording()])
 			play.idle(20 + late if rider_plays else 20)
 			play.give({"jump": true})
-			var rider := "p1" if rider_plays else "p0"
 			var highest := 0
-			for _tick in range(160):
+			for _tick in range(170):
 				play.give({})
 				highest = maxi(highest, int(play.sim._players[rider].height))
-			_check(highest <= most, "Pressed %d ticks after its friend's jump, the one on top (%s) gets %d cm up" % [late, "live" if rider_plays else "played back", highest])
-			if highest == most: jumped += 1
-			if late < 0 or late > 70: _check(highest == most, "Off a friend who stands it jumps, %d ticks after: %d" % [late, highest])
-		_check(jumped > 0, "Some jump off")
-	# The screen asks before it takes the press, and says why not.
-	var under := _on(low, {"p0": _at(400, "low"), "p1": {"x": X + 400, "z": 200, "height": LowGravity.HEAD_CM, "surface_id": "on:p0", "off": [0, 0]}}, [], [_jumper(low)])
-	under.idle(15)
-	_check(not LowGravity.on_flier(under.sim, "p1"), "The friend stands")
-	under.idle(20)
-	_check(LowGravity.on_flier(under.sim, "p1"), "The friend is in the air")
+			if highest > head: boosted.append(late)
+			_check(highest <= head + 100, "Pressed %d ticks after its friend, the one on top (%s) gets %d cm up" % [late, "live" if rider_plays else "played back", highest])
+			if late <= 0 or late > 70: _check(highest == head, "Off a friend who stands it jumps as ever, %d ticks after: %d" % [late, highest])
+		var top := LowGravity.HopPath.SQUAT_TICKS + int(LowGravity.plan(Registry.definition(KEY), {}, []).ticks) / 2 + 1
+		_check(boosted == range(top - LowGravity.TOP_TICKS, top + LowGravity.TOP_TICKS + 1), "Only at the top of the friend's flight is a flying head a step: %s" % [boosted])
+		_check(boosted.size() == 9, "For 0.3 seconds")
 
-func _jumper(floors: Array) -> Dictionary:
-	var play := _on(floors, {"p0": _at(400, "low"), "p1": {"x": X + 400, "z": 200, "height": LowGravity.HEAD_CM, "surface_id": "on:p0", "off": [0, 0]}})
+## A button held or mashed never does it: a press counts only with a second of quiet before it.
+func _mashed() -> void:
+	var one := _hopping(1)
+	for every: int in [1, 6, 10, 16, LowGravity.CLEAN_TICKS - 1]:
+		for begins in range(1, LowGravity.HopPath.SQUAT_TICKS + 28, 3):
+			var play := _on([_floor("low", 0, 1200, 0)], _on_top("p1"), [], [one])
+			play.idle(20)
+			var boosted := false
+			for tick in range(66):
+				play.give({"jump": true} if tick >= begins and (tick - begins) % every == 0 else {})
+				boosted = boosted or "boosted:p1" in play.sim.snapshot().events
+			_check(not boosted, "A press every %d ticks from tick %d on does nothing" % [every, begins])
+
+## Twice in a row, a third press does nothing, and coming down on something that stands (the floor, or the friend once it is
+## down) starts the count again. Played back and checked: test_low_gravity.gd _boosted.
+func _twice_in_a_row() -> void:
+	var floors := [_floor("low", 0, 1200, 0)]
+	var play := _on(floors, _on_top("p1"), [], [_hopping(7)])
+	var did := _at_every_top(play, 6)
+	_check(did.map(func(top: Array) -> bool: return top[0]) == [true, true, false, true, true, false], "Two, not a third, then two again: %s" % [did])
+	_check(did.all(func(top: Array) -> bool: return int(top[1]) == (LowGravity.HEAD_CM + 200 if top[0] else LowGravity.HEAD_CM + 100) or top[0] and int(top[1]) > LowGravity.HEAD_CM + 194), "The second goes as high as the first: %s" % [did])
+	# Down on the floor beside its friend and back on its head.
+	var off := _on(floors, _on_top("p1"), [], [_hopping(9)])
+	_at_every_top(off, 2)
+	for _tick in range(200):
+		if str(off.me().surface_id) == "low": break
+		off.give({"move_x": 1.0})
+	_check(str(off.me().surface_id) == "low" and not off.me().has("boosts"), "The floor starts the count again: %s" % [off.me()])
+
+## Presses at the top of each of the next `tops` flights of the friend, once `play`'s pip is on its head: [[whether it leapt, how high it got], ...].
+func _at_every_top(play: RefCounted, tops: int) -> Array:
+	var did: Array = []
+	for _tick in range(tops * 90):
+		var friend: Dictionary = play.friend()
+		var top: bool = friend.has("air") and int(friend.air[0]) == int(play.sim._low.ticks) / 2 and str(play.me().surface_id) == "on:p0"
+		if top and did.size() == tops: break
+		play.give({"jump": true} if top else {})
+		if top: did.append(["boosted:p1" in play.sim.snapshot().events, 0])
+		if not did.is_empty(): did.back()[1] = maxi(did.back()[1], int(play.me().height))
+	return did
+
+## A press at the top as the clock runs down is taken only when its landing still fits.
+func _boosted_in_time() -> void:
+	var taken := 0
+	var refused := 0
+	var floors := [_floor("low", 0, 1200, 0)]
+	var limit := int(_on(floors, _on_top("p1")).sim.duration_limit())
+	for left: int in [90, 99, 100, 101, 102, 103, 110]:
+		var first := _on(floors, _on_top("p1"))
+		first.until(limit - left - 35)
+		first.jump(Vector2(X + 400, 200))
+		var play := _on(floors, _on_top("p1"), [], [first.sim.export_recording()])
+		play.until(limit - left)
+		play.give({"jump": true})
+		var leapt: bool = "boosted:p1" in play.sim.snapshot().events
+		taken += int(leapt)
+		refused += int(not leapt)
+		for _tick in range(left - 1): play.give({"move_x": 1.0} if leapt else {})
+		_check(play.sim.finished and play.sim.snapshot().drowned.is_empty() and not play.me().has("air"), "With %d ticks left the turn ends on its feet: %s" % [left, play.me()])
+	_check(taken > 0 and refused > 0, "Some fit and some don't: %d, %d" % [taken, refused])
+
+static func _on_top(rider: String) -> Dictionary:
+	var under := "p0" if rider == "p1" else "p1"
+	return {under: _at(400, "low"), rider: _at(400, "on:" + under, LowGravity.HEAD_CM).merged({"off": [0, 0]})}
+
+## Turn 1: waits, then jumps so many times where it stands, again as soon as it is down.
+func _hopping(times: int) -> Dictionary:
+	var play := _on([_floor("low", 0, 1200, 0)], _on_top("p1"))
 	play.idle(20)
-	play.jump(Vector2(X + 400, 200))
+	for _time in range(times): play.jump(Vector2(X + 400, 200))
+	play.idle(40)
 	return play.sim.export_recording()
 
 ## No turn ends in flight: Finish waits for the landing, a jump that would outlast the clock is refused, and a flight the
@@ -452,6 +517,7 @@ func _on(floors: Array, players: Dictionary, crates: Array = [], turns: Array = 
 	var level: Dictionary = Registry.definition(KEY).duplicate(true)
 	level.islands.append_array(floors)
 	level.obstacles.append_array(crates)
+	level.turn_limits = {"a_ticks": 900, "b_ticks": 900} # Half a minute, for the checks that wait for the end of it.
 	return Play.turn(KEY, "", turns, {}, players, level)
 
 static func _floor(id: String, from: int, to: int, height: int) -> Dictionary:
