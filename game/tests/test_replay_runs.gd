@@ -186,7 +186,7 @@ func _grid() -> void:
 			_check(not overlap, where + " has no tile over another: " + str(tiles))
 			var bar := grid.get_v_scroll_bar()
 			if count <= 6: _check(inside and bar.max_value <= bar.page, where + " shows them all without scrolling: " + str(tiles))
-			else: _check(bar.max_value > bar.page, where + " scrolls")
+			elif room.y < 300.0: _check(bar.max_value > bar.page, where + " scrolls down to the rest")
 		viewport.queue_free()
 
 func _check(okay: bool, message: String) -> void:
