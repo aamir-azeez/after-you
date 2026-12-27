@@ -267,7 +267,7 @@ func present_pips(players: Dictionary, immediate: bool = false) -> void:
 func present(state: Dictionary, immediate: bool, reduced: bool) -> void:
 	present_pips(state.get("players", {}), immediate)
 	needs.present(state)
-	present_missing(state, reduced)
+	present_missing(state, reduced, immediate)
 
 ## How hard the missing red glows while lit, dim and steady (Reduce motion).
 const MISSING_LIT := 1.6
@@ -280,7 +280,7 @@ const MISSING_STEADY := 1.1
 ## half its pip is not on, and each need's token not met. Off at once when
 ## that part is done or nobody is on the plate. From the snapshot alone, so
 ## live play, a memory and the friend's screen blink alike.
-func present_missing(state: Dictionary, reduced: bool) -> void:
+func present_missing(state: Dictionary, reduced: bool, immediate: bool = false) -> void:
 	var players: Dictionary = state.get("players", {})
 	var anyone := false
 	for slot: String in players:
@@ -289,7 +289,7 @@ func present_missing(state: Dictionary, reduced: bool) -> void:
 	var was := _missing
 	_missing = anyone and not _lit
 	# Nothing blinks or stops blinking: present_pips and the needs show the rest.
-	if not _missing and not was: return
+	if not _missing and not was and not immediate: return
 	var beat := int(state.get("tick", 0)) % (ClosingWarning.BLINK * 2) < ClosingWarning.BLINK
 	var energy := MISSING_STEADY if reduced else (MISSING_LIT if beat else MISSING_DIM)
 	for pad: RefCounted in pads.values():

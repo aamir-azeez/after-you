@@ -754,7 +754,7 @@ func _note_routes(state: Dictionary, immediate: bool) -> bool:
 ## How many pieces the crossings have, with what is laid on their decks: more once a staged build adds one.
 func _route_parts() -> int:
 	var parts := crossing_pieces.size()
-	for deck: Node3D in _decks.values(): parts += 1 + deck.get_child_count()
+	for id: String in _decks: parts += 1 + (_decks[id] as Node3D).get_child_count()
 	return parts
 
 func present(state: Dictionary, immediate: bool = false) -> void:
