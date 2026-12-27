@@ -81,7 +81,7 @@ func _check(value: bool, message: String) -> bool:
 
 func _run() -> void:
 	for key: String in Catalog.keys():
-		_check(key in Registry.keys(), "Dressing is filed under a registered chapter key: " + key)
+		_check(key in ChapterIndex.every_key(), "Dressing is filed under a registered chapter key: " + key)
 		var data := Catalog.for_key(key)
 		for stage: Variant in data.get("props", {}).keys():
 			_check(stage == "*" or stage in _stage_ids(key), "Dressing stage exists in %s: %s" % [key, stage])
@@ -438,6 +438,8 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 	var walls: Array = []
 	var parts := {}
 	var skip: Array = world.actors.values() if "actors" in world else []
+	# Ropes over a stage: their one box holds all the air they cross.
+	skip.append_array(world.terrain.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node.has_meta("airy")))
 	for node: Node in world.terrain.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		if mesh.mesh == null or not mesh.is_visible_in_tree() or _look(mesh) == "" or _under_any(mesh, skip): continue
@@ -495,6 +497,8 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 				if PropRules.in_kept(_bounds(shape.outline), space): continue
 				# A nook prop stands on its own floor in a dead corner, clear of every other walking space.
 				if bool(footing.nook) and PropRules.nook_fits(footing, space): continue
+				# A space level's scenery stands where pips jump, and is stood on.
+				if PropRules.carries(footing, space): continue
 				var room := {"outline": _corners((space.rect as Rect2).grow(-PropRules.EDGE_GRACE)), "low": float(space.y) - SLAB, "high": float(space.y) + float(space.rise) + PropRules.SPIRIT}
 				if _cuts(shape, room): cuts["walking space " + str(space.name)] = true
 			for place: Dictionary in places:

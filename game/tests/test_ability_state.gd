@@ -81,7 +81,7 @@ static func rules() -> Dictionary:
 	return {"max_level": 3.0, "xp": {"2": 20.0, "3": 60.0},
 		"steps": {"common": [pollen.call(5000.0), pollen.call(10000.0), fruits.call(50.0)], "epic": [fruits.call(100.0), pollen.call(25000.0), fruits.call(100.0)],
 			"special": [fruits.call(200.0), pollen.call(50000.0), fruits.call(200.0)]},
-		"abilities": {"sleep": "common", "swap": "epic", "throw": "special", "lifesaver": "epic"}}
+		"abilities": {"sleep": "common", "swap": "epic", "throw": "special", "lifesaver": "epic", "squirter": "common", "fishingrod": "common", "yoyo": "epic"}}
 
 static func part(levels: Dictionary = {}) -> Dictionary:
 	return {"abilities": {"rules": rules(), "levels": levels}}
@@ -94,7 +94,7 @@ func _state(stem: String = "state") -> RefCounted:
 func _rules() -> void:
 	var kept := AbilityState.checked_rules(rules())
 	_check(not kept.is_empty() and kept.max_level == 3 and kept.xp["3"] == 60 and kept.steps.epic[0].price == 100, "The server's rules are kept")
-	_check(kept.abilities.keys().size() == 4 and AbilityCatalog.ids().all(func(id: String) -> bool: return kept.abilities.has(id) and kept.abilities[id] == AbilityCatalog.rarity(id)), "The catalog's four ids and rarities match the server's")
+	_check(kept.abilities.size() == AbilityCatalog.ids().size() and AbilityCatalog.ids().all(func(id: String) -> bool: return kept.abilities.has(id) and kept.abilities[id] == AbilityCatalog.rarity(id)), "The catalog's ids and rarities match the server's")
 	var bad := rules()
 	bad.steps.common[1].price = 0.0
 	_check(AbilityState.checked_rules(bad).is_empty(), "A step with no price is off the contract")

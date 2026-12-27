@@ -44,7 +44,7 @@ const TOTAL_MAX := 5.65
 ## a bigger loop that really loops, and has not confirmed the longer tap yet);
 ## every other keepsake keeps the first limits: a base beat of at most
 ## USUAL_BASE, a tap of USUAL_TOTAL.
-const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory", "rolling-home"]
+const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory", "rolling-home", "turn-of-the-tide"]
 ## The Rolling Rail's ride may run longer still: the pip turns at the stair, the
 ## car keeps the speed its track gives it, the pip drops into the cup and hops
 ## out, and the chain pulls the car home at an easy pace.
@@ -103,6 +103,9 @@ func _run() -> void:
 		_check_pieces_apart(stage, entry, builder, full)
 		# Warm-up: every look it draws is a feature key the GL warm-up compiles.
 		for look: Material in builder.materials():
+			if look is ShaderMaterial:
+				_check(GlWarmup.shaders().has((look as ShaderMaterial).shader), "%s draws a shader the warm-up compiles: %s" % [entry.id, (look as ShaderMaterial).shader.resource_path])
+				continue
 			var key := GlWarmup.material_key(look as BaseMaterial3D)
 			_check(warm.has(key), "%s draws a look the warm-up compiles: %s" % [entry.id, key])
 		# Outline: one draw, the shared veil.

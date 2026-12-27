@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/surprised_1.webp-5d6107cd73314efc092a869d6879
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

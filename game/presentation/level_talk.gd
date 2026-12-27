@@ -20,10 +20,14 @@ const TalkScript = preload("res://services/talk_script.gd")
 const TalkNotes = preload("res://services/talk_notes.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const Personality = preload("res://services/personality.gd")
+const TurnTries = preload("res://services/turn_tries.gd")
 const TalkView = preload("res://presentation/talk/talk_view.gd")
 const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const TalkStock = preload("res://presentation/talk/talk_stock.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
+const TalkRoom = preload("res://presentation/talk/talk_room.gd")
+const WaitFraming = preload("res://presentation/wait_framing.gd")
+const BadgeLabel = preload("res://presentation/kit/badge_label.gd")
 const TalkBubbles = preload("res://presentation/talk/talk_bubbles.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
@@ -33,6 +37,8 @@ const DisplayNames = preload("res://services/display_names.gd")
 const ON := false
 ## The screen's mode while a talk holds the level.
 const MODE := "talk"
+## The screen's mode while the last bubbles of a finished turn are read, before its card.
+const TAIL_MODE := "bubble_tail"
 const HOOKS := {"ask_for_name": &"ask_for_name", "give_hint_items": &"give_hint_items"}
 ## Tests and the debug scene turn it on for themselves.
 static var forced := false
@@ -64,6 +70,8 @@ var _live := "p0"
 var _said: Array = []
 var _shown := {}
 var _turn := ""
+## The turn's slot: what it said and did is kept there while it is unfinished.
+var _slot := ""
 ## The friend's turn being watched, and what came up in it.
 var _watched := ""
 var _watch_said: Array = []
@@ -78,6 +86,7 @@ func _init(screen: Node) -> void:
 	cues.line_due.connect(_due)
 	# Methods, never lambdas: a lambda that names this object keeps it, and what it holds, alive for good.
 	cues.talk_due.connect(_talk_due)
+	cues.waited_for.connect(_leave_note)
 	run.line_up.connect(_line_up)
 	run.hook_due.connect(_hook_due)
 	run.ended.connect(_ended)
@@ -98,7 +107,21 @@ func setup() -> void:
 	var lines := TalkCues.of(level)
 	cues.setup(lines)
 	if "talk_cast" in host.world: host.world.talk_cast = level.get("cast", {})
-	for look: Array in _looks(lines): Sticker.ask(stock, look[0], look[1])
+	# By who they are here ("orange" is a pip), so a pip's marks are loaded ahead too.
+	for look: Array in _looks(lines): Sticker.ask(stock, who(look[0]), look[1])
+	warm()
+
+## Has both pips drawn for their stickers while the level loads, as soon as they are in the world: the very first drawing of
+## a pip can take long enough to stop a talk in the middle of its first line.
+func warm() -> void:
+	if not cues.active() or host.world.actors.is_empty(): return
+	_cast()
+	for slot: String in Cast.PIP_COLOURS:
+		if _pip(slot) != null: Sticker.pip_picture(_pip(slot), slot, "normal", str(_tempers.get(slot, "")), _warmed)
+
+## The picture is kept by kit/pip_snapshots.gd for whoever asks next.
+func _warmed(_key: String, _texture: Texture2D) -> void:
+	pass
 
 func _talk_due(id: String) -> void:
 	_hold_for([id], Callable())
@@ -164,6 +187,7 @@ func turn_began(state: Dictionary) -> void:
 	_live_turn(turn, state)
 	for id: String in _shown: cues.again(id)
 	cues.turn_began(state)
+	_leave_note()
 
 ## A turn is played on from its middle: after a pause nothing has changed, but a turn saved by an earlier visit, or one
 ## another was watched in between, needs to know its stage, its speakers and what stands where.
@@ -172,17 +196,27 @@ func turn_goes_on(state: Dictionary) -> void:
 	var turn := _turn_of(state)
 	if turn == _turn and not _away: return
 	clear()
-	if turn != _turn:
-		_shown = {}
-		_said = []
+	var other := turn != _turn
 	_live_turn(turn, state)
-	cues.goes_on(state)
+	var left := notes.left(_slot) if other else {}
+	if other:
+		# Gone on with in a new screen: what was said before leaving stays with the turn, and is not said again once heard.
+		_shown = {}
+		_said = left.get("said", []).filter(func(entry: Array) -> bool: return int(entry[0]) <= int(state.get("tick", 0)))
+		for entry: Array in _said:
+			if not run.due(_id(str(entry[1]))): _shown[str(entry[1])] = true
+	cues.goes_on(state, left.get("did", []))
+
+## Kept as it comes, for a turn that is left before it is done. The friend's turn being watched is not this one.
+func _leave_note() -> void:
+	if not _slot.is_empty() and _watched.is_empty() and not cues.story_only: notes.leave(_slot, _said, cues.waited_seen())
 
 static func _turn_of(state: Dictionary) -> String:
 	return "%s:%d" % [state.get("stage_id", ""), int(state.get("turn_number", 1))]
 
 func _live_turn(turn: String, state: Dictionary) -> void:
 	_turn = turn
+	_slot = TurnTries.slot_for(host.journey, host.chapter_key, host.online_session != null)
 	_away = false
 	_again = []
 	_noted = false
@@ -355,7 +389,10 @@ func _due(line: Dictionary) -> void:
 	if not talk.is_empty():
 		# A retried turn meets it again: it stays in the turn's note and is not said twice.
 		if not _shown.has(talk) and not run.due(_id(talk)): return
-		(_said if _watched.is_empty() else _watch_said).append([int(host.sim.get("tick")) if host.sim != null else 0, talk])
+		var entries := _said if _watched.is_empty() else _watch_said
+		if not entries.any(func(entry: Array) -> bool: return entry[1] == talk):
+			entries.append([int(host.sim.get("tick")) if host.sim != null else 0, talk])
+			_leave_note()
 		if _shown.has(talk): return
 		_shown[talk] = true
 	_say(line)
@@ -367,10 +404,16 @@ func _say(line: Dictionary) -> void:
 	for next: Dictionary in _spoken([line], false):
 		for each: Dictionary in [next] + next.get("then", []):
 			line_due.emit(each)
-			bubbles.add(who(str(each.speaker)), TalkCues.words(each, checked_name()), str(each.get("mood", "normal")), str(line.get("talk", "")), str(each.get("cue", "")))
+			bubbles.add(who(str(each.speaker)), TalkCues.words(each, checked_name()), str(each.get("mood", "normal")), str(line.get("talk", "")), str(each.get("cue", "")), _listeners(each))
 	_fixed = held
 	_listen()
 	_show_bubbles()
+
+## Who else a line moves, by the figure: {id: feeling}.
+func _listeners(line: Dictionary) -> Dictionary:
+	var found := {}
+	for speaker: String in line.get("listeners", {}): found[who(speaker)] = str(line.listeners[speaker])
+	return found
 
 func _show_bubbles() -> void:
 	bubbles.world = host.world
@@ -389,7 +432,36 @@ func _skip_button() -> Button:
 	return host.controls.button(PlayerCopy.TALK_SKIP, bubbles.skip, false)
 
 func _in_the_way() -> Array:
-	return host.play_chat.controls_in_the_way() + host.play_chat.chat_player.rects()
+	return host.play_chat.controls_in_the_way() + host.play_chat.chat_player.rects() + _figure_rects(_play_layer())
+
+## Where everyone standing here is on screen, and each pip's name over it, in the bubbles' own space: no plank lies on them.
+func _figure_rects(layer: Control) -> Array:
+	var camera: Camera3D = host.world.get_viewport().get_camera_3d() if is_instance_valid(host.world) else null
+	if camera == null or not is_instance_valid(layer): return []
+	var into := layer.get_global_transform_with_canvas().affine_inverse()
+	var found: Array = []
+	var talkers: Variant = host.world.get("talkers")
+	for stands: Node3D in host.world.actors.values() + (talkers.values() if talkers is Dictionary else []):
+		if not stands.is_visible_in_tree() or camera.is_position_behind(stands.global_position): continue
+		var tall: float = stands.height() if stands.has_method("height") else TalkShot.PIP_TALL
+		var feet := camera.unproject_position(stands.global_position)
+		var head := camera.unproject_position(stands.global_position + Vector3(0, tall, 0))
+		var wide := absf(feet.y - head.y) * TalkRoom.HALF * 2.0
+		found.append(into * Rect2(minf(feet.x, head.x) - wide * 0.5, head.y, wide + absf(feet.x - head.x), feet.y - head.y).abs())
+		for badge: Node in stands.find_children("*", "Label3D", true, false):
+			if badge is BadgeLabel and badge.is_visible_in_tree() and not badge.text.is_empty(): found.append(into * badge.screen_rect(camera))
+	return found
+
+## Calls `then` once every bubble of the finished turn has been typed out and read, with the screen held meanwhile (the turn
+## itself is over: nothing of it waits). With none up, or with the play screen hidden, at once.
+func after_bubbles(then: Callable) -> void:
+	if not bubbles.busy() or not is_instance_valid(host.hud) or not host.hud.visible:
+		then.call()
+		return
+	host.mode = TAIL_MODE
+	host.running = false
+	host.stick.release()
+	bubbles.wrap_up(func() -> void: if host.mode == TAIL_MODE: then.call())
 
 ## The talk's last bubble went (or was skipped).
 func _bubbles_over(talk: String) -> void:
@@ -452,6 +524,7 @@ func _open(lines: Array) -> void:
 	var pausing: Button = host.controls.button_for("pause", host._pause)
 	pausing.name = "TalkPause"
 	view.open(_sticker, [pausing, skipping] as Array[Button])
+	view.avoid = _figure_rects.bind(view)
 	view.go_on.connect(run.go_on)
 	view.picked.connect(run.reply)
 	var cast := {}
@@ -467,10 +540,15 @@ func _open(lines: Array) -> void:
 	var walks := {}
 	for speaker: String in lines[0].get("walk", {}): walks[who(speaker)] = _floor(lines[0].walk[speaker])
 	_listen()
-	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks)
+	view.there = shot.there
+	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks, _can_stand, _live)
 
 func _floor(spot: Array) -> Vector3:
 	return host.world._floor_point([spot[0], spot[1]], str(spot[2]) if spot.size() > 2 else "")
+
+## Whether pip `slot` can stand at `spot` (m) as the turn has the level. Only asked, for a pip that steps aside to be seen.
+func _can_stand(slot: String, spot: Vector3) -> bool:
+	return host.sim != null and host.sim.has_method("walkable_at") and host.sim.walkable_at(roundi(spot.x * 100.0), roundi(spot.z * 100.0), slot)
 
 ## What stands about in `stage`, for the big moments: looked up behind the loading card and as a stage's turn starts, and
 ## as a talk opens only when neither came first.
@@ -518,7 +596,10 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 		shown = line.duplicate()
 		shown.place = "panel"
 	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)))
-	_act(id, mood, float(TalkVoice.plan(Cast.voices(id)[0], text, mood, _sounds).length) if not line.has("cue") else 0.0)
+	var seconds := float(TalkVoice.plan(Cast.voices(id)[0], text, mood, _sounds).length) if not line.has("cue") else 0.0
+	_act(id, mood, seconds, true)
+	var listeners := _listeners(line)
+	for each: String in listeners: _act(each, listeners[each], seconds, false)
 
 func _tall(id: String) -> float:
 	var stands := figure(id)
@@ -534,13 +615,11 @@ func _listen() -> void:
 func _tapped(cue: String) -> void:
 	if is_instance_valid(host.soundscape) and (run.running or bubbles.busy()): host.soundscape.play_fixed_cue(cue)
 
-## Whoever says a line acts it out in the world too.
-func _act(id: String, mood: String, seconds: float) -> void:
+## Whoever says a line shows how it feels in the world too, and so does whoever it makes jump ("listeners").
+func _act(id: String, mood: String, seconds: float, aloud: bool) -> void:
 	for each: String in (["p0", "p1"] if id == "both" else [id]):
 		var stands := figure(each)
-		if stands == null: continue
-		if stands.has_method("say"): stands.say(mood, seconds)
-		elif Cast.FACES.has(mood) and stands.has_method("show_expression"): stands.show_expression(Cast.face(mood), seconds + 0.8)
+		if stands != null and stands.has_method("feel"): stands.feel(mood, seconds, aloud, bool(host.settings.get("reduced_motion", false)))
 
 ## A card is up over the talk; Resume shows the same line again, or lets the camera go on home when the last one was said.
 func pause() -> void:
@@ -571,6 +650,9 @@ func _over() -> void:
 	# Another card has the screen (an error, a room that is gone): it stays, and nothing goes on under it.
 	if host.mode != MODE: return
 	_restore()
+	# A card that follows eases on from the view the talk ended on, instead of jumping to its own framing.
+	if "_shown_framing" in host and is_instance_valid(host.world.get("camera")):
+		host._shown_framing = {"frame": Engine.get_process_frames(), "framing": WaitFraming.of(host.world.camera)}
 	if then.is_valid(): then.call()
 
 var _skipped := false

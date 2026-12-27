@@ -7,7 +7,7 @@ import { duelWinXp, duelXpGain, noteClear, noteDuel, noteSolo, noteTurn, playerX
 import { creditDuelWin, duelWinPercent, winPercent } from "../src/pollen/duel-pay";
 import { RATES } from "../src/pollen/rates";
 import { PLAYER_LEVEL_RULES, addXp, gateLevel, levelCost, levelOf, maxXp, xpForLevel } from "../src/pollen/player-level";
-import { ABILITY_RULES, spendAbility } from "../src/pollen/abilities";
+import { ABILITY_RULES, BACK_ITEM_RULES, spendAbility } from "../src/pollen/abilities";
 import { unlockLevel } from "../src/pollen/level-unlocks";
 import { FRUIT_PREFIX } from "../src/pollen/currency";
 import { applyLedger, walletBalance } from "../src/pollen/wallet";
@@ -51,14 +51,14 @@ describe("the curve", () => {
     expect(addXp(8265, 40)).toBe(8265);
   });
   it("keeps the owner's gates and amounts in one frozen table", () => {
-    expect(PLAYER_LEVEL_RULES.gates).toEqual({ sleep: 1, swap: 3, ability_tier_2: 4, lifesaver: 6, throw: 9, ability_tier_3: 10, world_space: 12 });
+    expect(PLAYER_LEVEL_RULES.gates).toEqual({ sleep: 1, squirter: 2, swap: 3, ability_tier_2: 4, fishingrod: 5, lifesaver: 6, yoyo: 8, throw: 9, ability_tier_3: 10, world_space: 12 });
     expect(PLAYER_LEVEL_RULES.xp).toEqual({ new_stage: 40, replay: 10, first_of_day: 30, duel: 25, duel_win: 50 });
     expect(PLAYER_LEVEL_RULES.max_level).toBe(30);
     expect(Object.isFrozen(PLAYER_LEVEL_RULES) && Object.isFrozen(PLAYER_LEVEL_RULES.gates)).toBe(true);
     expect(gateLevel("nothing")).toBe(1);
     expect(FLAG_VARS.playerLevels).toBe("PLAYER_LEVELS");
     // Every ability has a gate.
-    for (const id of Object.keys(ABILITY_RULES.abilities)) expect(Object.hasOwn(PLAYER_LEVEL_RULES.gates, id), id).toBe(true);
+    for (const id of Object.keys(BACK_ITEM_RULES.abilities)) expect(Object.hasOwn(PLAYER_LEVEL_RULES.gates, id), id).toBe(true);
   });
 });
 

@@ -32,16 +32,17 @@ import { purse } from "./pollen/currency";
 import type { ProfileSource } from "./profile";
 import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
 import { applyDisplayName, clearDisplayNameFields, hideNameFields, judgeName, publicName, publicUsername, restoreNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
-import { creditClear, creditRepeatPollen, creditSoloClear, creditTurn, dropWallet, keepClaimXp, stageReceipts, turnClaimKey, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
+import type { SoloFish } from "./pollen/fishing";
+import { creditClear, creditRepeatPollen, creditSoloClear, creditSoloFish, creditTurn, dropWallet, keepClaimXp, stageReceipts, turnClaimKey, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
 import { dropStats, duelWinXp, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
 import type { TurnFacts } from "./pollen/turn-facts";
 import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, setBack, spend, wardrobeView, wornBack, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
 import { dropEarned, validEarnedItems } from "./pollen/earned";
-import { abilitiesOn as abilitiesFlagOn, anyBundlesOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
+import { abilitiesOn as abilitiesFlagOn, anyBundlesOn, backItemsOn, fishPayOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
 import { fruitHistoryView, fruitsView, type FruitsView } from "./pollen/fruits-view";
-import { abilitiesView, type AbilitiesView } from "./pollen/abilities";
+import { abilitiesView, abilityLevels, abilityRules, type AbilitiesView } from "./pollen/abilities";
 import { duelMoment, settleAchievements, settleStartedAchievements, type Moment } from "./pollen/achievements";
 import { spendSunshineTurn } from "./pollen/fruit-ops";
 import { operatorGrant, type GrantInput, type GrantReply } from "./pollen/operator-grant";
@@ -367,7 +368,7 @@ export class Player extends DurableObject<Env> {
     // The pack other players see, so the phone notices one it has to report again (a reinstall, or a row an older server rewrote).
     const worn = withAbilities ? { ...wardrobe, back: wornBack(this.ctx.storage) } : wardrobe;
     return { authorized: true, linked: true, pollen: mode === "shop" ? { ...read, wardrobe: worn, name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now), ...(bundles ? { bundles: bundlesView(this.ctx.storage) } : {}),
-      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withItems ? { items: { ...itemsView(this.ctx.storage), name_tag_cost: nameTagCost(identity, "", now) } } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, undefined, this.levelsOn() ? { ...this.playerLevelView(), ...(this.gatesWaived(identity) ? { gates_waived: true as const } : {}) } : undefined) } : {}) } : { ...read, wardrobe } };
+      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withItems ? { items: { ...itemsView(this.ctx.storage), name_tag_cost: nameTagCost(identity, "", now) } } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, abilityRules(backItemsOn(this.env)), this.levelsOn() ? { ...this.playerLevelView(), ...(this.gatesWaived(identity) ? { gates_waived: true as const } : {}) } : undefined) } : {}) } : { ...read, wardrobe } };
   }
   /** Pays back each retired item the player owns, once; a failure never stops the read it rides on (the next read tries again). */
   private refundRetired(): void {
@@ -524,7 +525,7 @@ export class Player extends DurableObject<Env> {
     const gate = (request.kind === "ability" || request.kind === "level") && this.levelsOn() && !this.gatesWaived(identity) ? { player_level: this.playerLevelView().level } : {};
     const levels = request.kind === "level" && levelsOn ? { fullJourney: this.roomFullJourneyUntil(identity) > now, ...gate } : null;
     const done = this.markBalance(owner, request.kind, { kind: request.kind, id: request.id });
-    const outcome = spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? gate : null);
+    const outcome = spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? { ...gate, rules: abilityRules(backItemsOn(this.env)) } : null);
     done();
     return outcome;
   }
@@ -570,7 +571,7 @@ export class Player extends DurableObject<Env> {
   pollenBack(owner: string, deviceHash: string, back: unknown, revision: unknown): Outcome<{ schema_version: 1; back: string; revision: number }> {
     const identity = this.authorized(deviceHash);
     if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
-    return setBack(this.ctx.storage, back, revision, Date.now(), this.pollenActive(owner));
+    return setBack(this.ctx.storage, back, revision, Date.now(), this.pollenActive(owner), abilityRules(backItemsOn(this.env)));
   }
   /**
    * Binding only: what one leaderboard gives the player now (pollen/wardrobe.ts noteBoardRewards), from the
@@ -647,28 +648,33 @@ export class Player extends DurableObject<Env> {
   }
   /**
    * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (queueFullJourney;
-   * no provider call) or a level opened with Fruits, and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo).
+   * no provider call) or a level opened with Fruits, and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo). `fish`: the run's catches (FISH_POLLEN), sold with it to a player who owns the Fishing rod.
    */
-  creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number, finish?: string): Outcome<PollenReceipt> {
+  creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number, finish?: string, fish?: SoloFish): Outcome<PollenReceipt> {
     const done = this.markBalance(owner, "solo_clear", null);
     const now = Date.now(), identity = this.identity();
     // A paid level counts for whoever may play it: Full Journey, a gift, a tester or a level opened with Fruits.
     const open = premium && identity !== null && (this.queueFullJourney(identity, now) || paidLevels(this.ctx.storage).includes(levelId));
     const credited = creditSoloClear(this.ctx.storage, levelId, premium, now, this.pollenActive(owner), RATES, open);
+    // Catches sell only to a player who has the rod; the run's history line is then theirs to write (creditSoloFish).
+    const selling = credited.ok && fish && finish !== undefined && fishPayOn(this.env) && abilityLevels(this.ctx.storage).fishingrod ? { fish, finish } : null;
     // A repeat's Pollen (SOLO_REPEAT_XP) is credited in the same transaction as the stats row that counted its finish id, so one never lands without the other.
     let balance = 0;
     const xp = credited.ok ? this.stats(now => this.ctx.storage.transactionSync(() => {
       const noted = noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}), ...(finish !== undefined ? { finish } : {}) }, now, this.levelsOn(), flags.soloRepeatXp(this.env));
       if (noted?.pollen) {
-        const paid = creditRepeatPollen(this.ctx.storage, noted.pollen, now, this.pollenActive(owner));
+        const paid = creditRepeatPollen(this.ctx.storage, noted.pollen, now, this.pollenActive(owner), selling || finish === undefined ? undefined : { run: finish, level_id: levelId });
         if (!paid.ok) throw new Error(paid.code);
         balance = paid.value;
       }
       return noted;
     })) : null;
+    const sold = selling ? creditSoloFish(this.ctx.storage, selling.fish, selling.finish, { level_id: levelId, repeat: xp?.pollen ?? 0 }, now, this.pollenActive(owner)) : null;
     done();
     const out = this.withXp(credited, xp);
-    return out.ok && xp?.pollen ? ok({ ...out.value, earned: out.value.earned + xp.pollen, balance }) : out;
+    if (!out.ok) return out;
+    const paid = xp?.pollen ? { ...out.value, earned: out.value.earned + xp.pollen, balance } : out.value;
+    return ok(sold?.ok ? { ...paid, earned: paid.earned + sold.value.fish.earned, balance: sold.value.balance, fish: sold.value.fish } : paid);
   }
   /** Binding only: the phone's solo tally (player-stats.ts noteTally), counted once per seq. Nothing is paid; PLAYER_STATS off ignores it. */
   creditSoloTally(owner: string, tally: Tally): boolean {

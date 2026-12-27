@@ -12,6 +12,7 @@ extends RefCounted
 const Models = preload("res://presentation/kit/models.gd")
 const Outfit = preload("res://services/outfit.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const Primitives = preload("res://presentation/kit/primitives.gd")
 
 ## Where the pack sits, in the upper body's space: high on the back like a little
 ## backpack, just behind the torso's top and the head's lower back, and SCALE times
@@ -46,6 +47,36 @@ const COLORS := {
 	},
 }
 
+## While an item is in use, the part of its pack named TOOL (the slingshot, the water gun, the yo-yo, the rod and its
+## bobber) leaves the back and floats just in front of the pip towards what it is used on, so there are never two of it;
+## the rest (basket, pail, tank) stays on. One rule for every back item: a model only has to name that part.
+const TOOL := "tool"
+## Where it floats, from the pip's feet: how far out its near side is, just off the body, and how high its middle (m).
+const USE_REACH := 0.37
+const USE_HEIGHT := 0.36
+
+## Puts `pip`'s tool out towards `toward` (the pip's own space; straight ahead when flat zero), or back on the pack.
+static func use(pip: Node3D, on: bool, toward := Vector3.ZERO) -> void:
+	var body := pip.get("upper_body") as Node3D
+	var tool := body.get_node_or_null(NODE_NAME + "/" + TOOL) as Node3D if body != null else null
+	if tool == null: return
+	if not on:
+		if tool.has_meta("rest"):
+			tool.transform = tool.get_meta("rest")
+			tool.remove_meta("rest")
+		return
+	if not tool.has_meta("rest"): tool.set_meta("rest", tool.transform)
+	var flat := Vector3(toward.x, 0.0, toward.z)
+	if flat.is_zero_approx(): flat = (pip.get("facing") as Node3D).basis.z
+	flat = flat.normalized()
+	# The back of the model faces out from the pip on its back, so it faces what it is used on out here.
+	var turned := Basis(Vector3.UP, atan2(flat.x, flat.z) + PI) * Basis.from_scale(Vector3.ONE * SCALE)
+	var box := Primitives.bounds(tool)
+	var out := USE_REACH + box.size.z * SCALE * 0.5
+	var there := Transform3D(turned, flat * out + Vector3.UP * USE_HEIGHT - turned * box.get_center())
+	var body_in_pip := pip.global_transform.affine_inverse() * body.global_transform
+	tool.transform = (body_in_pip * (tool.get_parent() as Node3D).transform).affine_inverse() * there
+
 ## Sleep: the eye mask ("mask") and earplugs ("plugs") ride on the pack; while the pip dozes they go
 ## to its face and ears: the file's "face" and "ears" parts, drawn in the upper body's space. make()
 ## puts those in the same holder, counter-scaled and hidden, so everything dresses, comes off and
@@ -73,7 +104,7 @@ static func make(id: String, level: int) -> Dictionary:
 	holder.position = ANCHOR
 	holder.scale = Vector3.ONE * SCALE
 	var parts: Dictionary = {}
-	var palette: Dictionary = (COLORS[id] as Dictionary)[level]
+	var palette: Dictionary = (COLORS[AbilityCatalog.look_of(id)] as Dictionary)[level]
 	for part: String in Models.parts(path):
 		parts[part] = Models.still(path, part, palette, holder)
 	for head: String in HEAD_PARTS:

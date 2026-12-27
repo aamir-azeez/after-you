@@ -30,5 +30,7 @@ func _initialize() -> void:
 		for stage: Dictionary in Registry.definition(key).stages:
 			var path := Catalog.stage_path(key, str(stage.id))
 			assert(path != Catalog.small_path(key) and ResourceLoader.exists(path), "Stage picture exists: %s %s" % [key, stage.id])
+			var large := Catalog.large_stage_path(key, str(stage.id))
+			assert(large != Catalog.path(key) and ResourceLoader.exists(large), "Large stage picture exists: %s %s" % [key, stage.id])
 	print("CHAPTER THUMBNAIL CATALOG: %d chapters" % expected.size())
 	quit(0)

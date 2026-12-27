@@ -7,7 +7,6 @@ const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Panel_ = preload("res://presentation/talk/talk_panel.gd")
 const Moment = preload("res://presentation/talk/talk_moment.gd")
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
-const GoOn = preload("res://presentation/talk/talk_go_on.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const BOX := Vector2(1600, 720)
@@ -27,7 +26,8 @@ var sticker: Control
 var _make: Callable
 var _box := Control.new()
 var _bubble: Control
-var _bubble_more := GoOn.new()
+## () -> what a bubble keeps off (everyone standing here and their names), in this control's space.
+var avoid: Callable
 var _buttons: Array[Button] = []
 var _label: Label
 var _look: Control
@@ -44,6 +44,9 @@ var _out := false
 var _waiting := false
 var _held := false
 var _closing := false
+## () -> whether the line may start (talk_shot.gd there()); a tap before then brings its words all at once when it does.
+var there: Callable
+var _tapped := false
 
 func _init() -> void:
 	name = "TalkView"
@@ -65,9 +68,6 @@ func open(make: Callable, buttons: Array[Button]) -> void:
 	add_child(_box)
 	_box.add_child(moment)
 	_box.add_child(panel)
-	_bubble_more.reduced = reduced
-	_box.add_child(_bubble_more)
-	_bubble_more.position = Vector2(1440, 676)
 	panel.answers.picked.connect(_picked)
 	moment.answers.picked.connect(_picked)
 	_buttons = buttons
@@ -104,7 +104,6 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 	_auto = bool(line.get("picked", false))
 	_text = text
 	_drop_bubble()
-	_bubble_more.visible = false
 	if place != "panel": panel.close()
 	if place != "moment": moment.close()
 	match place:
@@ -113,9 +112,11 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 			_look = moment
 			_label = moment.words
 		"bubble":
-			_bubble = Bubble.new(who, text, mood, _make.call())
+			_bubble = Bubble.new(who, text, mood, _make.call(), true)
 			_bubble.reduced = reduced
-			_bubble.follow = head
+			# Not over its speaker until the camera is there.
+			_bubble.follow = func() -> Variant: return head.call() if _closing or _may_start() else null
+			if avoid.is_valid(): _bubble.avoid = func() -> Array: return avoid.call() + _buttons.map(func(button: Button) -> Rect2: return Rect2(button.position, button.size))
 			_bubble.words.visible_characters = 0
 			add_child(_bubble)
 			move_child(_bubble, _box.get_index())
@@ -132,10 +133,13 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 	for voice: String in _who:
 		_plans.append(TalkVoice.plan(voice, text, mood, sounds) if cue.is_empty() else TalkVoice.silent())
 		_blip.append(0)
-	_at = -FIRST_LETTER if place == "panel" else -0.1
+	_hold_looks(not _may_start())
+	# Up already, the plank never stands there empty.
+	_at = -FIRST_LETTER if place == "panel" and not panel.landed() else 0.0
 	_word = -1
 	_out = false
 	_waiting = false
+	_tapped = false
 	if cue.is_empty(): return
 	if soundscape != null: soundscape.play_fixed_cue(cue)
 	sticker.beat()
@@ -144,8 +148,17 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 ## A tap: the rest of the letters at once, then the next line. A question waits for its answer.
 func tapped() -> void:
 	if _held or _closing: return
-	if not _out: _all_out()
+	if not _out and not _may_start(): _tapped = true
+	elif not _out: _all_out()
 	elif _replies.is_empty(): _next()
+
+func _may_start() -> bool:
+	return not there.is_valid() or there.call()
+
+## No plank and no big words while the camera is still on its way.
+func _hold_looks(on: bool) -> void:
+	moment.hold_words(on)
+	panel.hold(on)
 
 func hold(on: bool) -> void:
 	_held = on
@@ -159,7 +172,6 @@ func close() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.close()
 	moment.close()
-	_bubble_more.visible = false
 	if is_instance_valid(_bubble): _bubble.close()
 	for button: Button in _buttons: button.visible = false
 	if soundscape != null and soundscape.has_method("stop_talk"): soundscape.stop_talk()
@@ -181,7 +193,7 @@ func _all_out() -> void:
 		(_look if _look != null else panel).ask(_replies)
 	elif _auto: _at = maxf(_at, 0.0)
 	elif _look != null: _look.wait_for_tap(true)
-	else: _bubble_more.visible = true
+	elif is_instance_valid(_bubble): _bubble.wait_for_tap(true)
 
 func _answerer() -> String:
 	return str(sticker.who) if not str(sticker.who).is_empty() else "p0"
@@ -192,6 +204,13 @@ func _drop_bubble() -> void:
 
 func _process(delta: float) -> void:
 	if _held or _closing or _label == null: return
+	# A line that is a sound is all out at once, and its words still wait for the camera.
+	if _may_start(): _hold_looks(false)
+	if not _out:
+		if not _may_start(): return
+		if _tapped:
+			_all_out()
+			return
 	_at += delta
 	if _out:
 		if _auto and _waiting:

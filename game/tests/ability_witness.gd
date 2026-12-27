@@ -312,7 +312,7 @@ func _throw_hint() -> void:
 	_wear(held, Catalog.THROW, 1)
 	_fetch(held)
 	app.sim = held
-	_check(held.holds_item("p0") and not app.ability_turn.refuse_without_item() and app.soundscape.cues.size() == 2, "With an item in hand there is no refusal")
+	_check(held.holds_item("p0") and not app.ability_turn.refused() and app.soundscape.cues.size() == 2, "With an item in hand there is no refusal")
 	var button := AbilityButton.new()
 	root.add_child(button)
 	button.hint_item(false)

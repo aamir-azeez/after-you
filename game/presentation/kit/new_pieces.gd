@@ -39,6 +39,7 @@ const Deck = preload("res://presentation/kit/pieces/deck.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Swings = preload("res://core/physical/swings.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
 const DriveLine = preload("res://presentation/kit/drive_line.gd")
@@ -53,6 +54,7 @@ const Swing = preload("res://presentation/kit/pieces/swing.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
 const Pad = preload("res://presentation/kit/pieces/pad.gd")
+const RimWheel = preload("res://presentation/kit/pieces/rim_wheel.gd")
 ## A brake rope's colour, radius and the brass eye it ties on (m).
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 ## The water in a filled pan.
@@ -64,6 +66,8 @@ const LIFT_RATE := PiecesRules.LIFT_CM_A_SECOND / 100.0
 const HURRY := 4.0
 ## How near a stair's foot (m) a pip lets its ladder down.
 const FOOT_REACH := 0.8
+## How high up a lever a lift's line ties on (m).
+const LEVER_LINE := 0.5
 
 var _world: Node3D
 var _view: Dictionary
@@ -81,6 +85,10 @@ var _pulls: Dictionary = {}
 var _platforms: Array = []
 ## The drive lines geared to a wheel: [{"line", "lift", "ride" (its _platforms entry), "pad", and the hoist its windlass winds: "current", "hoist" (its start spot)}].
 var _drives: Array = []
+## The wheels a belt joins already: [x, x cm, way].
+var _belted: Array = []
+## Whether the last snapshot was of a finished stage.
+var _done := false
 ## Stair id -> {"piece", "rect" (m), "foot" (m)}.
 var _ladders: Dictionary = {}
 ## Path id -> the falls' water hung over it while shut.
@@ -202,7 +210,9 @@ func build(lantern_spots: Dictionary) -> void:
 		if lift:
 			var lift_style: String = _world._piece_style("lift", str(platform.id))
 			var drive := _drive(platform)
+			if Sets.row(lift_style).get("works", {}).has("line"): _tie_lines(platform, drive)
 			drive["toward"] = _higher_side(stops[0])
+			if lift_style == "canvas": drive.merge(_canvas_pulls(platform, _rect(stops[0].rect_cm)), true)
 			entry.piece = Lift.build(lift_style, rect, heights.min(), heights.max(), _world.terrain, drive)
 			# Its own rope to those spots shows their link (shown_links).
 			if Lift.shows_link(lift_style):
@@ -210,6 +220,7 @@ func build(lantern_spots: Dictionary) -> void:
 					for stop: String in entry.stops: _shown.append([id, stop])
 			entry.piece.set_height(heights[0])
 			_fill_pans(platform, lantern_spots)
+		elif platform.has("rim"): _hang(entry, platform, stops)
 		elif span:
 			entry.piece = SwingSpan.build(_world._piece_style("span", str(platform.id)), {"pivot_cm": platform.pivot_cm, "height": heights[0], "stops": stops.map(func(stop: Dictionary) -> Array: return stop.rect_cm), "floors": _view.get("islands", []).map(func(island: Dictionary) -> Array: return island.rect_cm), "knob": _knob_of(platform), "tiller": platform.has("tiller")}, _world.terrain)
 		else:
@@ -223,7 +234,17 @@ func build(lantern_spots: Dictionary) -> void:
 					wheel_ids.append(str(control.id))
 			var shores: Array[Vector2] = []
 			for stop: Dictionary in stops: shores.append(_shore(stop))
-			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain, wheels, shores)
+			var raft_style: String = _world._piece_style("raft", str(platform.id))
+			# A set's car on wheels has no line. With no water to stand posts in, a raft's line runs to the cranks that work it,
+			# which shows their link.
+			var drive: Dictionary = {} if _world.has_method("ride_water_under") or Sets.row(raft_style).has("lift") else _drive(platform)
+			for id: String in drive.get("ids", []):
+				for stop: String in entry.stops: _shown.append([id, stop])
+			entry.piece = Raft.build(raft_style, centres, rect.size, _world.terrain, wheels, shores, drive.get("cranks", []))
+			if platform.has("pace_cm"): entry.piece.rate = float(platform.pace_cm) / 100.0
+			# A set's car on wheels: the signal that sends it shows its link, and a letter where it stops would lie on thin air.
+			if Sets.row(entry.piece.style).has("lift"):
+				for stop: String in entry.stops: _world.pair_tags.skip("", stop)
 			# A wheel the raft's own rope winds onto is that rope's link to every stop (shown_links).
 			for index: int in entry.piece.wound:
 				for stop: String in entry.stops: _shown.append([wheel_ids[index], stop])
@@ -246,8 +267,15 @@ func build(lantern_spots: Dictionary) -> void:
 
 ## Every other "crank" pad (a lift's and a swing's turn their own) has its winch turned to face
 ## the middle of the first crossing its gate wants it held for: its rope, which
-## kit/control_links.gd draws, runs off the drum that way.
+## kit/control_links.gd draws, runs off the drum that way. A level whose ropes are its own scenery says where each winch faces
+## instead, in the dressing's "crank_aims" {pad id: [x, z] cm}: the point its rope leaves for.
 func _face_cranks() -> void:
+	var aims: Dictionary = _world.dressing.get("crank_aims", {})
+	for id: String in aims:
+		var pad: Variant = _world.pad_pieces.get(id)
+		if pad == null or pad.style != "crank": continue
+		pad.face(Vector3(float(aims[id][0]) / 100.0, pad.at.y, float(aims[id][1]) / 100.0))
+		pad.loose = true
 	var rects: Dictionary = {}
 	for kind: String in ["bridges", "stairs"]:
 		for route: Dictionary in _view.get(kind, []): rects[str(route.id)] = _rect(route.rect_cm)
@@ -311,6 +339,45 @@ func _turn_drives() -> void:
 		# The pad's board sinks while it is held: the drive's lever, rod and crank follow it.
 		drive.line.set_press((Pad.BOARD_TOP - float(drive.pad.top())) / Pad.BOARD_SINK)
 
+
+## A cabin on a big wheel ("rim"): the first on each wheel stands the wheel too, tied to every "crank" pad that winds it. A
+## pad that winds more than one has its rope to the nearest, and belts take it on from there.
+func _hang(entry: Dictionary, platform: Dictionary, stops: Array) -> void:
+	var on := _platforms.filter(func(other: Dictionary) -> bool: return other.has("rim") and other.rim == platform.rim.centre_cm)
+	var cranks: Array = []
+	var belts: Array = []
+	for wind: Dictionary in platform.rim.get("winds", []):
+		var found := {"pads": [], "levers": []}
+		_terms(wind.when, found, false)
+		for id: String in found.pads:
+			var pad: Variant = _world.pad_pieces.get(id)
+			if not on.is_empty() or pad == null or pad.style not in ["crank", "plate_crank"]: continue
+			var near: Array = _nearest_wheel(id, pad.at)
+			if near[0] == platform.rim.centre_cm: cranks.append(pad)
+			else:
+				var way := 1 if signi(int(near[1])) == signi(int(wind.turn)) else -1
+				var pair := [mini(near[0][0], platform.rim.centre_cm[0]), maxi(near[0][0], platform.rim.centre_cm[0]), way]
+				if pair in _belted: continue
+				_belted.append(pair)
+				belts.append([near[0][0], near[0][1], way])
+	entry.rim = platform.rim.centre_cm
+	entry.piece = RimWheel.build(_world._piece_style("rim", str(platform.id)), platform, stops, on.size(), _world.terrain, {"wheel": on.is_empty(), "cranks": cranks, "belts": belts})
+	entry.piece.reduced_motion = _world.reduced_motion
+
+## [the middle (cm) of the wheel nearest `at` that pad `id` winds, the way it winds it].
+func _nearest_wheel(id: String, at: Vector3) -> Array:
+	var best: Array = []
+	var closest := INF
+	for platform: Dictionary in _view.get("platforms", []):
+		for wind: Dictionary in platform.get("rim", {}).get("winds", []):
+			var found := {"pads": [], "levers": []}
+			_terms(wind.when, found, false)
+			var off := absf(float(platform.rim.centre_cm[0]) / 100.0 - at.x)
+			if id in found.pads and off < closest:
+				closest = off
+				best = [platform.rim.centre_cm, int(wind.turn)]
+	return best
+
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).
 func present(state: Dictionary, immediate: bool) -> void:
@@ -335,7 +402,11 @@ func present(state: Dictionary, immediate: bool) -> void:
 				entry.piece.set_height(entry.shown)
 				entry.piece.arrive(0.0)
 				if entry.piece.style == "wheel": entry.piece.turn_on(INF, 0.0)
+		elif entry.has("rim"):
+			entry.piece.set_ride(index, state.get("rims", {}).get(entry.id, {}), immediate)
+			if bool(state.get("complete", false)) and not _done and not immediate: entry.piece.celebrate()
 		else: entry.piece.set_value(index, immediate)
+	_done = bool(state.get("complete", false))
 	for id: String in _curtains: _curtains[id].visible = not bool(routes.get(id, false))
 	for fill: Dictionary in _fills: fill.node.visible = bool(state.get("levers", {}).get(fill.lever, false))
 	for id: String in _ladders:
@@ -458,6 +529,8 @@ static func carried(root: Node3D, was: Transform3D, at: Vector3) -> Vector3:
 func ride_off(root: Node3D) -> Array:
 	for entry: Dictionary in _platforms:
 		if entry.piece.root != root: continue
+		# A cabin is drawn where the simulation has it, so whoever steps off is off.
+		if entry.has("rim"): return []
 		var anchor: Vector3 = entry.anchors[int(entry.at)]
 		var away: bool = float(entry.shown) != float(entry.target) if entry.lift else not root.position.is_equal_approx(anchor)
 		if not away: return []
@@ -479,6 +552,7 @@ func advance(delta: float) -> void:
 			var was := float(entry.shown)
 			entry.shown = move_toward(was, float(entry.target), maxf(delta, 0.0) * LIFT_RATE * pace)
 			entry.piece.set_height(entry.shown)
+			entry.piece.work(delta)
 			if float(entry.shown) == float(entry.target):
 				entry.hurry = false
 				entry.piece.arrive(float(entry.target) - was)
@@ -515,7 +589,22 @@ func advance_cover(delta: float, seconds: float) -> void:
 
 func set_quality(quality: String) -> void:
 	if cover != null: cover.set_quality(quality)
+## Everything the lift or raft with stop `id` draws apart from the scenery: its roots, and the wheels and ropes it hangs beside
+## them. [] for an id that is no stop.
+func whole(id: String) -> Array:
+	for entry: Dictionary in _platforms:
+		if id not in entry.stops: continue
+		var nodes: Array = (entry.piece.roots as Array).duplicate()
+		for part: Node3D in entry.piece.moving_parts():
+			if not nodes.any(func(node: Node3D) -> bool: return node == part or node.is_ancestor_of(part)): nodes.append(part)
+		return nodes
+	return []
+
 ## Every node that moves or changes after the build, kept whole by the static fold.
+## Every platform as built: {"id", "stops", "piece", ...}.
+func platforms() -> Array:
+	return _platforms
+
 ## The drawn model of each lift's and raft's stops, by stop id (its piece's roots),
 ## for the control links' sockets (island_world link_models).
 func models() -> Dictionary:
@@ -648,17 +737,17 @@ func _fill_pans(platform: Dictionary, lantern_spots: Dictionary) -> void:
 				_world.terrain.add_child(water)
 				_fills.append({"node": water, "lever": lever})
 
-## A lift's options: its winch rope runs to the first pad its rising gate
-## wants held (the power spot) that is not a "crank" pad, when it has one; a
+## A lift's options: its winch rope runs to the first pad a gate that raises it (every
+## stop's but the first) wants held (the power spot) that is not a "crank" pad, when it has one; a
 ## "crank" pad it wants has its own winch and rope to the tower ("cranks").
 ## A pad under a "not" in that gate (the pan at the top, which sends the cage
 ## down) has its own winch too ("also"), where the dressing sets "pan_winches". "ids" names every pad the lift's ropes reach.
 func _drive(platform: Dictionary) -> Dictionary:
-	var high := str(platform.stops[platform.stops.size() - 1])
+	var raised: Array = platform.stops.slice(1).map(func(id: Variant) -> String: return str(id))
 	var options := {"ids": []}
 	var cranks: Array = []
 	for gate: Dictionary in _view.get("gates", []):
-		if str(gate.route_id) != high: continue
+		if str(gate.route_id) not in raised: continue
 		var found := {"pads": [], "levers": []}
 		_terms(gate.get("when", {}), found, false)
 		var against := {"pads": [], "levers": []}
@@ -680,6 +769,44 @@ func _drive(platform: Dictionary) -> Dictionary:
 				options.ids.append(str(pad.id))
 	if not cranks.is_empty(): options["cranks"] = cranks
 	return options
+
+## Every pad that lifts canvas bay `platform` over `rect`: {"pulls": [{"at": the pad, "foot": where its floor's edge is
+## nearest the bay}], "ids", "tint": which of the stage's bays this is}. Each has a pole or a rope of its own (kit/pieces/canvas_bay.gd).
+func _canvas_pulls(platform: Dictionary, rect: Rect2) -> Dictionary:
+	var found := {"pads": [], "levers": []}
+	for gate: Dictionary in _view.get("gates", []):
+		if str(gate.route_id) == str(platform.stops[platform.stops.size() - 1]): _terms(gate.get("when", {}), found, false)
+	var pulls: Array = []
+	for pad: Dictionary in _view.get("pressure_pads", []):
+		if str(pad.id) not in found.pads: continue
+		var at: Vector3 = _world._at(pad)
+		for island: Dictionary in _view.get("islands", []):
+			if str(island.id) != str(pad.surface_id): continue
+			var edge := _rect(island.rect_cm)
+			# Straight from the board to the side that faces the bay, so the lines along a floor never cross.
+			var foot := Vector3(clampf(at.x, rect.position.x, rect.end.x), at.y, edge.position.y if rect.get_center().y < at.z else edge.end.y)
+			if rect.position.x >= edge.end.x - 0.01: foot = Vector3(edge.end.x, at.y, at.z)
+			elif rect.end.x <= edge.position.x + 0.01: foot = Vector3(edge.position.x, at.y, at.z)
+			pulls.append({"at": at, "foot": foot})
+	var bays: Array = _view.get("platforms", []).map(func(other: Dictionary) -> String: return str(other.id))
+	return {"pulls": pulls, "ids": found.pads, "tint": bays.find(str(platform.id))}
+
+## Where a space set's lift ties a line to each pad and lever that raises it (kit/pieces/lift_works.gd): "lines", and their
+## ids with the rest.
+func _tie_lines(platform: Dictionary, options: Dictionary) -> void:
+	var found := {"pads": [], "levers": []}
+	for gate: Dictionary in _view.get("gates", []):
+		if str(gate.route_id) == str(platform.stops[platform.stops.size() - 1]): _terms(gate.get("when", {}), found, false)
+	var lines: Array = []
+	for pad: Dictionary in _view.get("pressure_pads", []):
+		if str(pad.id) not in found.pads or not _world.pad_pieces.has(pad.id): continue
+		lines.append({"from": _world.pad_pieces[pad.id].line_point(), "hung": true})
+		if str(pad.id) not in options.ids: options.ids.append(str(pad.id))
+	for lever: Dictionary in _view.get("levers", []):
+		if str(lever.id) not in found.levers: continue
+		lines.append({"from": _world._at(lever) + Vector3(0, LEVER_LINE, 0), "hung": false})
+		options.ids.append(str(lever.id))
+	options["lines"] = lines
 
 ## The [control, crossing] pairs a piece already shows a physical link for (a
 ## lift's own rope to its power spots): kit/control_links.gd draws no pipe for them.

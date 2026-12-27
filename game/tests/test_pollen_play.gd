@@ -89,6 +89,7 @@ func _run() -> void:
 	await _flow()
 	await _home_slot()
 	_purchase_history()
+	_solo_history()
 	await _purchase_card()
 	await _purchase_flow()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CURRENCY_PATH))
@@ -314,6 +315,13 @@ static func _with_purchases(lines: Array = PURCHASES, spent: Variant = 1999.0) -
 	var value := {"schema_version": 1.0, "entries": [], "first_clears": [], "purchases": lines}
 	if spent != null: value.spent_usd_cents = spent
 	return value
+
+## What a solo run paid beyond its first clear sits among the turns, at its level, saying so.
+func _solo_history() -> void:
+	var lines: Array = PollenHistory.checked({"schema_version": 1.0, "entries": [{"kind": "solo", "amount": 23.0, "at": 4.0, "level_id": "first-steps"},
+		{"kind": "solo", "amount": 0.0, "at": 3.0, "level_id": "first-steps"}, {"kind": "solo", "amount": 5.0, "at": 2.0, "level_id": "not-here"}]}).turns
+	_check(lines.size() == 1 and lines[0].amount == 23 and TurnsView.turn_note(lines[0]) == PlayerCopy.POLLEN_TURN_SOLO and TurnsView.place(lines[0]) == PollenHistory.chapter_title("first-steps"),
+		"A solo line shows its level and says it was played solo: " + str(lines))
 
 func _purchase_history() -> void:
 	var kept := PollenHistory.checked(_with_purchases())

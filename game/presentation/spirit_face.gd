@@ -2,7 +2,10 @@ extends RefCounted
 ## A spirit's face: the head's material, which paints the eyes
 ## (spirit_face.gdshader), and the expression it shows. A change of expression
 ## closes the eyes, swaps the shape while they are shut and opens them again;
-## a placement or Reduce motion swaps at once. The face keeps its own small
+## a placement or Reduce motion swaps at once. A face drawn as strokes
+## (spirit_look.gd STROKED) has its eyes shut already and is never squashed,
+## which would break its strokes into dashes: it swaps straight to the next
+## face, and one swapping in shows at once. The face keeps its own small
 ## clock, advanced only by the spirit, so a replay shows the same face at the
 ## same moment.
 ##
@@ -22,6 +25,9 @@ const SHADER = preload("res://presentation/spirit_face.gdshader")
 const SWAP_CLOSE := 0.07
 const SWAP_OPEN := 0.11
 const SWAP_DONE := SWAP_CLOSE + SWAP_OPEN
+## How far shut open eyes get before a stroked face takes over: flatter than
+## this they read as dashes.
+const STROKES_FROM := 0.4
 ## The shader parameters each expression sets (spirit_look.gd eye()).
 const SHAPE_KEYS: Array[String] = ["outer", "outer_wave", "outer_phase", "pupil", "pupil_wave", "pupil_phase", "cut", "tear", "tear_pupil", "stroke", "stroke_end", "blush", "eye_shape", "tear_stream", "tear_stream_end", "shine", "shine_size", "mark", "mark_spin"]
 
@@ -102,7 +108,7 @@ func moving() -> bool:
 ## Asks for `expression`. With `immediate` it is drawn at once; otherwise the
 ## eyes close, swap and reopen. Asking again for the target does nothing.
 func request(expression: StringName, immediate: bool) -> void:
-	if immediate:
+	if immediate or (shown in Look.STROKED and expression != shown):
 		target = expression
 		_swap_age = SWAP_DONE
 		if shown != target:
@@ -123,9 +129,10 @@ func advance(delta: float, reduced: bool = false) -> void:
 	if _swap_age < SWAP_DONE:
 		_swap_age = minf(SWAP_DONE, _swap_age + maxf(delta, 0.0))
 		# Shut (or past it) with the wrong shape: swap now.
-		if _swap_age >= SWAP_CLOSE and shown != target:
+		if shown != target and (_swap_age >= SWAP_CLOSE or (target in Look.STROKED and openness() < STROKES_FROM)):
 			shown = target
 			_upload(shown)
+			if shown in Look.STROKED: _swap_age = SWAP_DONE
 	if not _moving: return
 	if reduced:
 		if face_time == 0.0: return
@@ -190,8 +197,8 @@ func _animate() -> void:
 ## frame), worked out once.
 static func _shape(expression: StringName) -> Dictionary:
 	if not _shapes.has(expression):
-		var left := Look.still(expression, 0)
-		var right := Look.still(expression, 1)
+		var left := Look.on_head(expression, 0)
+		var right := Look.on_head(expression, 1)
 		var shape := {}
 		for key: String in SHAPE_KEYS: shape[key] = PackedVector4Array([left[key], right[key]])
 		_shapes[expression] = shape

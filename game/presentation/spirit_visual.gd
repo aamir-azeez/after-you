@@ -16,6 +16,7 @@ const SparkleStar = preload("res://presentation/kit/sparkle_star.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const Outfit = preload("res://services/outfit.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const Feelings = preload("res://presentation/feelings.gd")
 
 signal stepped
 ## Set before each `stepped`: true when the contact is a hop coming down (play_hop), false for a stride.
@@ -158,6 +159,8 @@ signal hop_landed(kind: String)
 ## True from a hop's take-off through the frame it comes down (kit/stone_hops.gd sets it each frame): the stride's
 ## contacts stay silent, so a hop sounds once, as its landing (hop_landed), and never as footsteps.
 var hop_busy := false
+## A jump in low gravity (kit/low_hops.gd): its height is the pip's real one, so Reduce motion keeps all of it.
+var hop_true := false
 ## A landing squash this young (s) is not cut short by a lighter one.
 const SQUASH_HOLD := 0.2
 ## How much of the hop Reduce motion keeps: a tiny lift, no squash.
@@ -263,6 +266,10 @@ const BONK_FACE := 0.7
 var _bonk_age := BONK_DURATION
 ## The way it hops (x, z, in the parent's space), scaled by how hard it was hit.
 var _bonk_away := Vector2.ZERO
+## What it feels in a talk (feelings.gd), since when (before 0 it has not noticed yet) and for how long.
+var _feeling := {}
+var _felt := 0.0
+var _feel_stays := 0.0
 ## A teeter at a drop it may not walk off (play_teeter): it tips out over the
 ## edge with a little stretch, rocks side to side with the leaf flailing, then
 ## pulls back and plops steady. TEETER_TIP seconds to tip out, TEETER_LEAN
@@ -302,6 +309,14 @@ var _press_face := false
 const HURRAH_DURATION := 1.6
 const HURRAH_RISE := 0.22
 const HURRAH_LOWER := 0.25
+## How far a thing only the hurrah holds goes on up as it leaves (m).
+const HURRAH_AWAY := 0.25
+## What is held up shows bigger than it is, this far over the head (m).
+const HURRAH_GROW := 1.5
+const HURRAH_GAP := 0.32
+## The play camera looks down, so a thing is lifted by this much of its depth too (a book lying flat most of all),
+## or its near edge would sit on the head.
+const HURRAH_TILT := 0.8
 const HURRAH_HOPS := [[0.08, 0.38, 0.17], [0.56, 0.26, 0.07]]
 const HURRAH_LAND := 0.16
 ## Seconds into it, -1 for none, and its length; _hurrah_set when a scene's clock has set it for this frame (set_hurrah).
@@ -311,6 +326,7 @@ var _hurrah_set := false
 ## What only the hurrah holds (a catch, say), gone after it, and its box.
 var _hurrah_thing: Node3D
 var _hurrah_box := AABB()
+var _hurrah_scale := Vector3.ONE
 ## A lick (play_lick): it leans in, a small round tongue comes out of the front of its face, goes up what it is facing once and is
 ## gone again. One animation for every lick: an ending (services/ending_scene.gd "lick"), later a level or the Wardrobe. The
 ## tongue is made at the first one and hidden outside it, sits on the head under the eyes, and no hat reaches it.
@@ -450,6 +466,7 @@ func reset_motion(reduced_motion: bool = _reduced_motion) -> void:
 	hop_crouch=0.0
 	hop_squat=false
 	hop_busy=false
+	hop_true=false
 	throw_age=THROW_DURATION
 	release_age=RELEASE_SETTLE_DURATION
 	reunion_age=REUNION_DURATION
@@ -457,6 +474,7 @@ func reset_motion(reduced_motion: bool = _reduced_motion) -> void:
 	_celebration_complete=false
 	_bump_age=BUMP_DURATION
 	_bonk_age=BONK_DURATION
+	_feeling={}
 	_teeter_age=TEETER_DURATION
 	_end_hurrah()
 	_lick_age=-1.0
@@ -663,6 +681,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	_wake_age=minf(SpiritIdle.WAKE_DURATION,_wake_age+delta)
 	_bump_age=minf(BUMP_DURATION,_bump_age+delta)
 	_bonk_age=minf(BONK_DURATION,_bonk_age+delta)
+	if not _feeling.is_empty(): _advance_feeling(delta)
 	_teeter_age=minf(TEETER_DURATION,_teeter_age+delta)
 	_press_time=_press_time+delta if _press>0.0 else 0.0
 	if _hurrah_age>=0.0 and not _hurrah_set:
@@ -825,7 +844,7 @@ func _apply_pose(amount: float) -> void:
 		lean=Vector2.ZERO
 	# The whole pip leaves the ground on a hop (the feet are in the facing pivot too); the shadow stays.
 	var cheer := hurrah_pose()
-	facing.position.y=footing+hop_lift*(HOP_REDUCED if _reduced_motion else 1.0)+cheer.y*(1.0-amount)
+	facing.position.y=footing+hop_lift*(HOP_REDUCED if _reduced_motion and not hop_true else 1.0)+cheer.y*(1.0-amount)
 	if is_nan(_ride_ground): ground_shadow.position.y=SHADOW_TOP+footing
 	ground_ring.position.y=RING_TOP+footing
 	upper_body.position=Vector3(sway*0.055,hop*0.072+launch*0.27+reunion*0.11+absf(sin(dance_phase))*dance*0.10,0)
@@ -894,12 +913,20 @@ func _apply_pose(amount: float) -> void:
 			squash+=_press*PRESS_SQUASH
 			flail+=press_rock*2.4
 	var nod := 0.0
+	var felt_tilt := 0.0
+	if not _feeling.is_empty() and not _reduced_motion:
+		var felt := Feelings.body(_feeling,_felt,_feel_stays)
+		facing.position.y+=felt.hop
+		upper_body.rotation.z+=deg_to_rad(felt.roll)
+		squash+=1.0-felt.sq
+		nod=deg_to_rad(felt.nod)
+		felt_tilt=deg_to_rad(felt.tilt)
 	if not _reduced_motion:
 		squash+=Motion.kick(start_age,START_CROUCH)*0.1-Motion.kick(start_age-START_CROUCH,START_STRETCH)*0.06
 		# Past MOTION_EVENT_END the wobble is far below a pixel: rest is exact.
 		if stop_age<MOTION_EVENT_END:
 			squash+=Motion.settle(stop_age,0.09,2.6,7.0)
-			nod=Motion.settle(stop_age,0.14,2.2,5.5)
+			nod+=Motion.settle(stop_age,0.14,2.2,5.5)
 		squash+=landing_squash()
 	upper_body.scale=Vector3(1.0+squash*0.45,1.0-squash,1.0+squash*0.45)
 	var settle := 0.0
@@ -908,6 +935,7 @@ func _apply_pose(amount: float) -> void:
 		settle=sin(phase*TAU*1.5)*SETTLE_SWING*pow(1.0-phase,2.0)
 	var tilt := (_look.x*0.06+sin(_expression_time*0.91+expression_phase)*0.018*idle)*(1.0-amount*0.65)+settle-sway*0.08
 	if _reduced_motion: tilt=0.0
+	tilt+=felt_tilt
 	var rest := _sample_pose(idle)
 	_eyes_closed=rest.eyes_closed
 	face_art.request(_expression_target(),_reduced_motion or _placing)
@@ -1047,6 +1075,29 @@ func play_hop(duration: float, contact: float = 0.8) -> void:
 	_hop_age=0.0
 	_hop_landed=false
 
+## Shows `feeling` (feelings.gd) with a line it says for `seconds`, or with one it only hears (`aloud` false): its face, and
+## a small move of the body that Reduce motion leaves out. Walking on ends the move.
+func feel(feeling: String, seconds: float, aloud: bool, reduced: bool) -> void:
+	var asked := Feelings.entry(feeling)
+	# The next page of the same line goes on with it.
+	if asked==_feeling and _felt>=0.0:
+		_feel_stays=_felt+Feelings.stay(seconds)
+		_show_feeling()
+		return
+	_feeling=asked
+	_feel_stays=Feelings.stay(seconds)
+	_felt=0.0 if aloud or reduced else -Feelings.REACT
+	if _felt>=0.0: _show_feeling()
+
+func _show_feeling() -> void:
+	if _feeling.face!=Look.NORMAL: show_expression(_feeling.face,_feel_stays)
+
+func _advance_feeling(delta: float) -> void:
+	var unseen := _felt<0.0
+	_felt+=delta
+	if unseen and _felt>=0.0: _show_feeling()
+	if _felt>=_feel_stays or motion_blend>0.5: _feeling={}
+
 ## A small bump against a barrier it may not pass (a shut gate, a rope, a
 ## stair's chain): the body jolts back and squashes, and the face starts.
 ## Called for a refusal found from recorded input, so a replay bumps alike.
@@ -1121,6 +1172,7 @@ func play_hurrah(reduced: bool, thing: Node3D = null) -> void:
 	if thing==null: return
 	_hurrah_thing=thing
 	_hurrah_box=Primitives.bounds(thing)
+	_hurrah_scale=thing.scale
 	add_child(thing)
 	_hold_hurrah_thing()
 
@@ -1139,17 +1191,26 @@ func _end_hurrah() -> void:
 	if is_instance_valid(_hurrah_thing): _hurrah_thing.queue_free()
 	_hurrah_thing=null
 
-## Up from in front of it to over its head, the thing's middle over the pip's, turned the way the pip faces.
+## Clearly over its head from the first frame to the last, never on the way through it (pips have no arms): it grows where
+## it is held, HURRAH_GROW times its size, its middle over the pip's and turned the way the pip faces, then goes on up as it
+## shrinks away.
 func _hold_hurrah_thing() -> void:
 	if not is_instance_valid(_hurrah_thing): return
-	var up := 1.0-pow(1.0-hurrah_pose().x,2.0)
-	var middle := facing.transform*(upper_body.transform*Vector3(0.0,0.3,0.4).lerp(Vector3(0.0,_hurrah_height(_hurrah_box.size.y*0.5),0.0),up))
+	var size := 1.0-pow(1.0-hurrah_pose().x,2.0)
+	_hurrah_thing.visible=size>0.0
+	if size<=0.0: return
+	var away := 1.0-size if _hurrah_age>_hurrah_length*0.5 else 0.0
+	# The half height is added outside the body, so a squash at a landing never dips the thing towards the head.
+	var half := _hurrah_box.size.y+_hurrah_box.size.z*HURRAH_TILT
+	var middle := facing.transform*(upper_body.transform*Vector3(0.0,_hurrah_height(0.0),0.0))+Vector3(0.0,half*0.5*HURRAH_GROW+HURRAH_AWAY*away,0.0)
+	_hurrah_thing.scale=_hurrah_scale*size*HURRAH_GROW
 	_hurrah_thing.rotation.y=facing.rotation.y
 	_hurrah_thing.position=middle-_hurrah_thing.basis*_hurrah_box.get_center()
 
-## How high the middle of a thing sits held up, `half` its height (m): its underside just over the head, or the hat on it.
+## How high the middle of a thing sits held up, `half` its height (m): its underside HURRAH_GAP over where a carried thing's
+## would be, clear of the head or the hat on it.
 func _hurrah_height(half: float) -> float:
-	return carry_height(0.0)+_seed_lift+half
+	return carry_height(0.0)+_seed_lift+HURRAH_GAP+half
 
 func hurrahing() -> bool:
 	return _hurrah_age>=0.0
@@ -1282,14 +1343,14 @@ func advance_carried(delta: float, reduced_motion: bool) -> void:
 ## Carries something `radius` m across (half its widest side) over the head
 ## from now on: a seed, a lens or any carried item (kit/pieces/carried_item.gd),
 ## until the world sets carrying_seed false. Returns the scale to draw it at:
-## 1, or less for anything wider than CARRY_RADIUS_MOST. `height`: how tall it is, when that is less than across (a hurrah
+## 1, or less for anything wider than `most`, and more while a hurrah holds it up (HURRAH_GROW). `height`: how tall it is, when that is less than across (a hurrah
 ## holds it that much closer).
-func hold_overhead(radius: float, height: float = INF) -> float:
+func hold_overhead(radius: float, height: float = INF, most: float = CARRY_RADIUS_MOST) -> float:
 	carrying_seed=true
-	carried_radius=minf(radius,CARRY_RADIUS_MOST)
+	carried_radius=minf(radius,most)
 	var size := carried_radius/radius if radius>0.0 else 1.0
 	_carried_half=height*0.5*size
-	return size
+	return size*lerpf(1.0,HURRAH_GROW,hurrah_pose().x)
 
 ## Where the middle of what it carries over its head sits now, in its
 ## parent's space (the one place every world holds a carried thing).
@@ -1301,7 +1362,7 @@ func carry_anchor_position() -> Vector3:
 	var wobble := Vector3.ZERO
 	if carrying_seed and not _reduced_motion:
 		wobble=Vector3(sin(stride_phase+expression_phase)*0.022*motion_blend+sin(_expression_time*1.8+expression_phase)*0.004*_idle_blend,0,cos(stride_phase+expression_phase)*0.012*motion_blend)
-	return facing.transform*(upper_body.transform*(Vector3(0,lerpf(carry_height(carried_radius)+_seed_lift,_hurrah_height(minf(_carried_half,carried_radius)),hurrah_pose().x),0)+wobble))+Vector3(0,seed_hop,0)
+	return facing.transform*(upper_body.transform*(Vector3(0,lerpf(carry_height(carried_radius)+_seed_lift,_hurrah_height(minf(_carried_half,carried_radius)*HURRAH_GROW),hurrah_pose().x),0)+wobble))+Vector3(0,seed_hop,0)
 
 ## How high a carried seed or lens of `radius` sits over the upper body's
 ## origin. The wider Lighthouse lens also clears the sprout beside the head.

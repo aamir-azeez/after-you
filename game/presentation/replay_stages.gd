@@ -1,8 +1,12 @@
 extends ScrollContainer
-## A run's stages side by side, each its picture over its name, and a tap picks one.
-## The replay's bar (presentation/replay_deck.gd) and the Replays page's preview both
-## show this one. Only whole tiles show, sized to the width there is; more stages than fit
-## scroll sideways a tile at a time, the picked one kept in view.
+## A run's stages, each its picture over its name, and a tap picks one. The replay's bar
+## (presentation/replay_deck.gd) and the Replays page's preview both show this one.
+## The bar is one row: only whole tiles show, sized to the width there is; more stages than
+## fit scroll sideways a tile at a time, the picked one kept in view.
+## The preview's is a grid (ReplayStages.new(true)) that fills the room it is given: the
+## number of stages picks the columns, the tiles share the whole width, their pictures are
+## cropped to the height there is (16:9 at most), each name takes one line, and past
+## GRID_ROWS rows it scrolls down.
 signal chosen(stage: int)
 
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -27,10 +31,22 @@ const NAME_LINES := 3
 const NAME_LINE_SPACING := -6
 ## A stage that is not on this phone yet is drawn faded.
 const MISSING_FADE := 0.45
+## Tighter than the bar's: two rows of names must fit a phone's card.
+const GRID_GAP := 8
+const GRID_PAD := 4
+const GRID_NAME_GAP := 2
+const GRID_ROWS := 2
+const GRID_SHAPE := 9.0 / 16.0
+## Sets the lowest a grid's picture gets (that of this width); a shorter room scrolls outside it.
+const GRID_MIN_PICTURE := 96.0
 
 ## Keyboard focus: off over a playing level, where the arrow keys are not for menus.
 var focusable := true
-var _row := HBoxContainer.new()
+## A grid's line for the marked stage's name, for when its tile cuts it.
+var full_name: Label
+var _grid := false
+## The tiles' parent: the bar's row, or the grid's plain board.
+var _row: Control
 var _tiles := {}
 var _marked := -1
 var _picture_look: ShaderMaterial
@@ -38,17 +54,38 @@ var _picture_look: ShaderMaterial
 var _wide := TILE_WIDTH
 var _slots := 1
 
-func _init() -> void:
+func _init(grid := false) -> void:
 	name = "ReplayStages"
-	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_grid = grid
+	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if grid else ScrollContainer.SCROLL_MODE_DISABLED
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if grid else ScrollContainer.SCROLL_MODE_AUTO
 	follow_focus = true
-	_row.add_theme_constant_override("separation", GAP)
+	if grid:
+		_row = Control.new()
+		_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	else:
+		_row = HBoxContainer.new()
+		_row.add_theme_constant_override("separation", GAP)
 	_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_row)
 	ControlTheme.touch_scroll(self)
 	resized.connect(_fit)
-	gui_input.connect(_wheel)
+	if not grid: gui_input.connect(_wheel)
+
+## How many stages a grid puts side by side.
+static func grid_columns(count: int) -> int:
+	if count == 4: return 2
+	return clampi(count, 1, 3)
+
+## The size of a grid's pictures for `count` stages in `room`, each over a `name_height` name.
+static func grid_picture(count: int, room: Vector2, name_height: float) -> Vector2:
+	var columns := grid_columns(count)
+	var rows := clampi(ceili(float(count) / columns), 1, GRID_ROWS)
+	var across := (room.x - (columns - 1) * GRID_GAP) / columns - GRID_PAD * 2
+	var down := (room.y - (rows - 1) * GRID_GAP) / rows - GRID_PAD * 2 - GRID_NAME_GAP - name_height
+	var wide := maxf(floorf(across), GRID_MIN_PICTURE)
+	return Vector2(wide, floorf(maxf(minf(wide * GRID_SHAPE, down), GRID_MIN_PICTURE * GRID_SHAPE)))
 
 ## Draws the level's `stages` (their numbers from 0). `missing` ones are faded.
 func show_stages(chapter_key: String, stages: Array, missing: Array = []) -> void:
@@ -62,6 +99,10 @@ func show_stages(chapter_key: String, stages: Array, missing: Array = []) -> voi
 		_tiles[stage] = tile
 		_row.add_child(tile)
 	_wide = 0.0
+	if _grid:
+		var rows := clampi(ceili(float(_tiles.size()) / grid_columns(_tiles.size())), 1, GRID_ROWS)
+		var least := GRID_PAD * 2 + GRID_NAME_GAP + floorf(GRID_MIN_PICTURE * GRID_SHAPE) + _name_height()
+		custom_minimum_size.y = rows * least + (rows - 1) * GRID_GAP
 	_fit()
 
 func stages() -> Array:
@@ -78,6 +119,7 @@ func mark(stage: int) -> void:
 	if stage == _marked or not _tiles.has(stage): return
 	_marked = stage
 	for index: int in _tiles: _dress(_tiles[index], index == stage)
+	if _grid: _tell_full_name()
 	_bring.call_deferred(stage)
 
 ## The width that shows every tile.
@@ -86,12 +128,18 @@ func full_width() -> float:
 
 func _bring(stage: int) -> void:
 	if not _tiles.has(stage): return
+	if _grid:
+		ensure_control_visible(_tiles[stage])
+		return
 	# In the middle where there is room, so the stages either side show it scrolls.
 	scroll_horizontal = int(clampi(_tiles.keys().find(stage) - _slots / 2, 0, _tiles.size() - _slots) * (_wide + GAP))
 
 ## Sizes the tiles so a whole number of them fills the width, none cut at a side.
 func _fit() -> void:
 	if _tiles.is_empty(): return
+	if _grid:
+		_fit_grid()
+		return
 	var room := size.x if size.x > 0.0 else full_width()
 	_slots = clampi(floori((room + GAP) / (MIN_TILE_WIDTH + GAP)), 1, _tiles.size())
 	var wide := minf(TILE_WIDTH, floorf((room - (_slots - 1) * GAP) / _slots))
@@ -109,6 +157,46 @@ func _fit() -> void:
 	get_h_scroll_bar().step = wide + GAP
 	_bring.call_deferred(_marked)
 
+func _name_height() -> float:
+	return ceilf(get_theme_font("font", "Label").get_height(NAME_SIZE))
+
+## Centres the rows in the room, a short last row too, with the same gap everywhere.
+func _fit_grid() -> void:
+	if size.x <= 0.0 or size.y <= 0.0: return
+	var count := _tiles.size()
+	var columns := grid_columns(count)
+	var rows := ceili(float(count) / columns)
+	var room := size
+	if rows > GRID_ROWS: room.x -= get_v_scroll_bar().get_combined_minimum_size().x
+	var name_height := _name_height()
+	var picture := grid_picture(count, room, name_height)
+	if _picture_look != null: _picture_look.set_shader_parameter("size", picture)
+	var tile_size := Vector2(picture.x + GRID_PAD * 2, GRID_PAD * 2 + picture.y + GRID_NAME_GAP + name_height)
+	var block := rows * tile_size.y + (rows - 1) * GRID_GAP
+	_row.custom_minimum_size.y = block if rows > GRID_ROWS else 0.0
+	var top := maxf(0.0, floorf((room.y - block) / 2.0))
+	var index := 0
+	for tile: Button in _tiles.values():
+		var row := index / columns
+		var in_row := mini(columns, count - row * columns)
+		var left := floorf((room.x - in_row * tile_size.x - (in_row - 1) * GRID_GAP) / 2.0)
+		tile.get_node("Column/Picture").custom_minimum_size = picture
+		tile.get_node("Column/Name").custom_minimum_size = Vector2(picture.x, name_height)
+		tile.position = Vector2(left + (index % columns) * (tile_size.x + GRID_GAP), top + row * (tile_size.y + GRID_GAP))
+		tile.size = tile_size
+		index += 1
+	_tell_full_name()
+	_bring.call_deferred(_marked)
+
+## Fills `full_name`: there while any tile's name is cut, with the marked stage's if its own is.
+func _tell_full_name() -> void:
+	if full_name == null: return
+	var font := get_theme_font("font", "Label")
+	var cut := func(tile: Button) -> bool:
+		return font.get_string_size(tile.accessibility_name, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x > tile.get_node("Column/Picture").custom_minimum_size.x
+	full_name.visible = _tiles.values().any(cut)
+	full_name.text = _tiles[_marked].accessibility_name if _tiles.has(_marked) and cut.call(_tiles[_marked]) else ""
+
 ## A wheel notch moves one tile.
 func _wheel(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
@@ -123,7 +211,7 @@ func _tile(chapter_key: String, stage: int, missing: bool) -> Button:
 	var button := Button.new()
 	button.name = "Stage%d" % (stage + 1)
 	button.accessibility_name = stage_name
-	button.custom_minimum_size.x = TILE_WIDTH
+	button.custom_minimum_size.x = 0.0 if _grid else TILE_WIDTH
 	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	button.mouse_filter = Control.MOUSE_FILTER_PASS
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -131,37 +219,39 @@ func _tile(chapter_key: String, stage: int, missing: bool) -> Button:
 	button.pressed.connect(func() -> void: chosen.emit(stage))
 	var column := VBoxContainer.new()
 	column.name = "Column"
-	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, PAD)
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, GRID_PAD if _grid else PAD)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 4)
+	column.add_theme_constant_override("separation", GRID_NAME_GAP if _grid else 4)
 	button.add_child(column)
 	column.add_child(_picture(chapter_key, stage))
 	var words := Label.new()
 	words.name = "Name"
 	words.text = stage_name
-	words.custom_minimum_size.x = PICTURE.x
-	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.custom_minimum_size.x = 0.0 if _grid else PICTURE.x
+	words.autowrap_mode = TextServer.AUTOWRAP_OFF if _grid else TextServer.AUTOWRAP_WORD_SMART
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	words.max_lines_visible = NAME_LINES
+	words.max_lines_visible = 1 if _grid else NAME_LINES
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_theme_font_size_override("font_size", NAME_SIZE)
 	words.add_theme_constant_override("line_spacing", NAME_LINE_SPACING)
 	words.add_theme_color_override("font_color", UiTokens.CREAM)
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(words)
+	if missing: column.modulate.a = MISSING_FADE
+	_dress(button, false)
+	# A grid lays each tile out itself (_fit_grid).
+	if _grid: return button
 	# With lines set close, a label asks for one spacing less than it needs to draw its last line.
 	words.minimum_size_changed.connect(func() -> void: words.custom_minimum_size.y = words.get_minimum_size().y - NAME_LINE_SPACING)
 	# A button takes no height from what is drawn on it, and a wrapped name's height is known only once it is laid out.
 	column.minimum_size_changed.connect(func() -> void: button.custom_minimum_size.y = column.get_combined_minimum_size().y + PAD * 2)
 	button.custom_minimum_size.y = PICTURE.y + PAD * 2
-	if missing: column.modulate.a = MISSING_FADE
-	_dress(button, false)
 	return button
 
 func _picture(chapter_key: String, stage: int) -> Control:
 	var frame := Control.new()
 	frame.name = "Picture"
-	frame.custom_minimum_size = PICTURE
+	frame.custom_minimum_size = Vector2.ZERO if _grid else PICTURE
 	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var under := Panel.new()
@@ -169,6 +259,7 @@ func _picture(chapter_key: String, stage: int) -> Control:
 	var picture := TextureRect.new()
 	picture.name = "Art"
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	if _grid: picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	if _picture_look == null:
 		_picture_look = ShaderMaterial.new()
 		_picture_look.shader = RoundedPicture
@@ -187,8 +278,9 @@ func _picture(chapter_key: String, stage: int) -> Control:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(part)
 	# Loaded here, not on the picture shelf: the shelf loads nothing while a replay plays
-	# over Main, and a stage picture is a few kilobytes.
-	picture.texture = LazyScripts.fetch(Pictures.stage_path(chapter_key, ReplayRun.stage_id(chapter_key, stage))) as Texture2D
+	# over Main, and a stage picture is some tens of kilobytes at most.
+	var stage_id := ReplayRun.stage_id(chapter_key, stage)
+	picture.texture = LazyScripts.fetch(Pictures.large_stage_path(chapter_key, stage_id) if _grid else Pictures.stage_path(chapter_key, stage_id)) as Texture2D
 	return frame
 
 static func _dress(button: Button, picked: bool) -> void:

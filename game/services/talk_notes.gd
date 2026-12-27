@@ -4,13 +4,18 @@ extends RefCounted
 ## is never changed; one with no note (an old one, another phone's) simply plays without bubbles. Talks that hold the level are
 ## never noted: a replay leaves them out.
 ##   {"tempers": {"p0": one, "p1": one}, "me": the slot of "orange", "said": [[tick, talk id], ...]}
+## A turn left before its recording has its hash keeps what was said and done so far in a file beside it, by its turn slot
+## (services/turn_tries.gd): {"said": [...], "did": [event, ...]}.
+## Both change while a level plays, so both are written on a worker (services/later_write.gd).
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Personality = preload("res://services/personality.gd")
+const LaterWrite = preload("res://services/later_write.gd")
 const FILE_PATH := "user://talk_notes.json"
 const VERSION := 1
 const MAX_KEPT := 256
 const MAX_SAID := 32
+const MAX_LEFT := 64
 
 var path := FILE_PATH
 
@@ -28,15 +33,43 @@ func keep(recording_hash: String, note: Dictionary) -> void:
 	if notes.has(recording_hash): return
 	notes[recording_hash] = note
 	while notes.size() > MAX_KEPT: notes.erase(notes.keys()[0])
-	AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "notes": notes}, "", false))
+	LaterWrite.write(path, JSON.stringify({"schema_version": VERSION, "notes": notes}, "", false))
+
+## What the unfinished turn of `slot` had said and done, {} when it keeps nothing.
+func left(slot: String) -> Dictionary:
+	var note: Variant = _load_left().get(slot.sha256_text())
+	return note if note is Dictionary and note.get("said") is Array and note.get("did") is Array else {}
+
+## Keeps it, or forgets the slot when there is nothing to keep.
+func leave(slot: String, said: Array, did: Array) -> void:
+	var turns := _load_left()
+	var key := slot.sha256_text()
+	if not turns.erase(key) and said.is_empty() and did.is_empty(): return
+	if not said.is_empty() or not did.is_empty(): turns[key] = {"said": said.slice(0, MAX_SAID), "did": did}
+	while turns.size() > MAX_LEFT: turns.erase(turns.keys()[0])
+	LaterWrite.write(_left_path(), JSON.stringify({"schema_version": VERSION, "turns": turns}, "", false))
+
+func _left_path() -> String:
+	return path.get_basename() + "-left.json"
+
+func _load_left() -> Dictionary:
+	var data: Variant = _read(_left_path(), func(value: Variant) -> bool: return value is Dictionary and Typed.equal(value.get("schema_version"), VERSION) and value.get("turns") is Dictionary)
+	return data.turns if data is Dictionary else {}
 
 func _load() -> Dictionary:
-	var data: Variant = AtomicFile.read_json(path, func(value: Variant) -> bool: return value is Dictionary and Typed.equal(value.get("schema_version"), VERSION) and value.get("notes") is Dictionary)
+	var data: Variant = _read(path, func(value: Variant) -> bool: return value is Dictionary and Typed.equal(value.get("schema_version"), VERSION) and value.get("notes") is Dictionary)
 	var notes := {}
 	if not data is Dictionary: return notes
 	for key: Variant in data.notes:
 		if _hash(key) and _valid(data.notes[key]): notes[key] = data.notes[key]
 	return notes
+
+## A file's JSON value as it will be once everything handed to the worker is written.
+static func _read(file: String, fits: Callable) -> Variant:
+	var waiting: Variant = LaterWrite.waiting(file)
+	if not waiting is String: return AtomicFile.read_json(file, fits)
+	var value: Variant = JSON.parse_string(waiting)
+	return value if fits.call(value) else null
 
 static func _hash(value: Variant) -> bool:
 	return value is String and value.length() == 64 and value.is_valid_hex_number()
