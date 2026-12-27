@@ -26,8 +26,8 @@ const REACT := 0.14
 
 ## A pose at rest. sq: height (the width makes up for it); roll: leaning to the viewer's left, tilt: only the head; nod:
 ## the head forward; arm and arm_r: the viewer's left and right arm, minus is up; brow: cross, inner ends down (all degrees);
-## brow_lift and hop: metres.
-const POSE := {"sq": 1.0, "roll": 0.0, "hop": 0.0, "nod": 0.0, "tilt": 0.0, "arm": 0.0, "arm_r": 0.0, "brow": 0.0, "brow_lift": 0.0}
+## lean: the body forward, spin: round to its own left (degrees too); brow_lift, hop and back (a step away): metres.
+const POSE := {"sq": 1.0, "roll": 0.0, "hop": 0.0, "nod": 0.0, "tilt": 0.0, "arm": 0.0, "arm_r": 0.0, "brow": 0.0, "brow_lift": 0.0, "lean": 0.0, "back": 0.0, "spin": 0.0}
 
 const LIST := {
 	"normal": {"name": "Normal", "face": Look.NORMAL, "clip": "talk", "still_clip": "idle",
@@ -135,7 +135,7 @@ static func parts(model: Node) -> Dictionary:
 ## Lays `pose` over a character's model as its clip has just left it (`parts_`: parts()).
 static func lay(model: Node3D, parts_: Dictionary, pose: Dictionary) -> void:
 	var sq := float(pose.sq)
-	model.transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(float(pose.roll))) * Basis.from_scale(Vector3(1.0 / sqrt(sq), sq, 1.0 / sqrt(sq))), Vector3(0, float(pose.hop), 0))
+	model.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(float(pose.lean)), deg_to_rad(float(pose.spin)), 0.0)) * Basis(Vector3.BACK, deg_to_rad(float(pose.roll))) * Basis.from_scale(Vector3(1.0 / sqrt(sq), sq, 1.0 / sqrt(sq))), Vector3(0, float(pose.hop), -float(pose.back)))
 	var head := Basis(Vector3.RIGHT, deg_to_rad(float(pose.nod))) * Basis(Vector3.BACK, deg_to_rad(float(pose.tilt)))
 	for group: String in ["head", "bare_head"]: _turn(model, parts_.get(group, []), head, 0.0)
 	_turn(model, parts_.get("both", []), Basis(Vector3.RIGHT, deg_to_rad((float(pose.arm) + float(pose.arm_r)) * 0.5 * BOTH)), 0.0)

@@ -4,11 +4,16 @@ extends Camera3D
 ## The lens of every close view: long, so a head standing out in front of its body never balloons.
 ## How much a view shows is its `tall`; the camera stands back as far as that takes.
 const LENS := 14.0
+const BigChange = preload("res://presentation/kit/big_change.gd")
+const KICK_SECONDS := 0.35
 var now := {}
 var _from := {}
 var _to := {}
 var _age := 0.0
 var _dur := 0.0
+## How strong the shake is, and since when.
+var _kick := 0.0
+var _kicked := KICK_SECONDS
 
 ## The level camera as a state: the point it looks at (at height h), its angles, the height of its view there.
 static func of_ortho(ortho: Camera3D, h: float = 0.3) -> Dictionary:
@@ -38,8 +43,16 @@ func go(state: Dictionary, seconds: float) -> void:
 func arrived() -> bool:
 	return _dur <= 0.0 or _age >= _dur
 
+func kick(gain: float) -> void:
+	_kick = gain
+	_kicked = 0.0
+
 func _process(delta: float) -> void:
-	if _dur <= 0.0: return
+	var kicked := _kicked < KICK_SECONDS
+	_kicked = minf(_kicked + delta, KICK_SECONDS)
+	if _dur <= 0.0:
+		if kicked: _apply()
+		return
 	_age = minf(_age + delta, _dur)
 	var x := _age / _dur
 	var k := x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
@@ -65,5 +78,7 @@ func _apply() -> void:
 	fov = now.fov
 	var dist := _back_of(now)
 	look_at_from_position(stands(now), now.aim)
+	var sway := BigChange.kick(_kicked, KICK_SECONDS, _kick, 0) * float(now.tall)
+	if sway != Vector2.ZERO: position += basis.x * sway.x + basis.y * sway.y
 	near = clampf(dist - 40.0, 0.05, 400.0)
 	far = dist + 300.0

@@ -7,6 +7,13 @@
   "EyeR"
  ],
  "godot_import": "animation/remove_immutable_tracks=false",
+ "actions": {
+  "paw_rub": {"mood": "joy", "until": "happy"},
+  "paws_up": {"turn": true, "until": "surprised"},
+  "belly_pat": {"mood": "joy", "until": "happy"},
+  "tail_hug": {"until": "sad"},
+  "tippy_toes": {"turn": true, "until": "surprised"}
+ },
  "clips": {
   "idle": {
    "length": 4.0,

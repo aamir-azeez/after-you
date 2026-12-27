@@ -28,6 +28,8 @@ var avoid: Callable
 var figure: Callable
 ## () -> a new talk_sticker.gd that knows the pips here.
 var sticker: Callable
+## The actions of the bubble up (talk_acts.gd).
+var acts: RefCounted
 ## () -> a Skip button that calls skip(), or no button when it is not set.
 var skip_button: Callable
 ## () -> where Skip ends, from the right edge: left of whatever shows there, which may come and go while bubbles are up.
@@ -38,9 +40,9 @@ var _teller: Node
 var _skip: Button
 var _after: Callable
 
-## `cue`: the sound the line is, in place of a voice. `listeners`: {id: the feeling the line gives them}.
-func add(who: String, text: String, mood: String, talk: String, cue := "", listeners: Dictionary = {}) -> void:
-	_queue.append({"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue, "listeners": listeners})
+## `cue`: the sound the line is, in place of a voice. `listeners`: {id: the feeling the line gives them}. `does`: its actions.
+func add(who: String, text: String, mood: String, talk: String, cue := "", listeners: Dictionary = {}, does: Array = []) -> void:
+	_queue.append({"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue, "listeners": listeners, "does": does})
 
 func busy() -> bool:
 	return not _up.is_empty() or not _queue.is_empty()
@@ -74,6 +76,7 @@ func show_next() -> void:
 		next.bubble = bubble
 		_feel(stands, next.mood, true)
 		for id: String in next.listeners: _feel(figure.call(id), next.listeners[id], false)
+		if acts != null: acts.line(next.does, next.who)
 	if not is_instance_valid(_teller):
 		_teller = Teller.new()
 		_teller.owner_ = self
@@ -106,6 +109,7 @@ func skip() -> void:
 	var talk := str(_up.get("talk", ""))
 	_queue = _queue.filter(func(line: Dictionary) -> bool: return line.talk != talk)
 	if is_instance_valid(soundscape) and soundscape.has_method("stop_talk"): soundscape.stop_talk()
+	if acts != null: acts.stop()
 	_done()
 
 ## The turn is over: what is up and what waits still comes up letter by letter and stays readable, a little shorter, and then
@@ -120,6 +124,7 @@ static func _wrapped(text: String) -> float:
 ## Gone at once, unheard (a new turn, a card, the screen leaving).
 func clear() -> void:
 	_queue.clear()
+	if acts != null: acts.stop()
 	_after = Callable()
 	if is_instance_valid(_up.get("bubble")): _up.bubble.queue_free()
 	_up = {}
@@ -141,6 +146,7 @@ func _done() -> void:
 	if then.is_valid(): then.call()
 
 func _settle() -> void:
+	if acts != null: acts.line([], "")
 	if is_instance_valid(_teller): _teller.queue_free()
 	_teller = null
 	if is_instance_valid(_skip): _skip.queue_free()
@@ -153,7 +159,9 @@ func advance(delta: float) -> void:
 	var plan: Dictionary = _up.plan
 	var bubble: Variant = _up.get("bubble")
 	if is_instance_valid(bubble):
-		bubble.words.visible_characters = TalkVoice.shown(plan, _up.text, _up.age) if _up.age < plan.length else -1
+		var letters := TalkVoice.shown(plan, _up.text, _up.age) if _up.age < plan.length else str(_up.text).length()
+		bubble.words.visible_characters = letters if _up.age < plan.length else -1
+		if acts != null: acts.reached(letters)
 		while _up.blip < plan.blips.size() and _up.age >= float(plan.blips[_up.blip][0]):
 			if is_instance_valid(soundscape) and soundscape.has_method("say_blip"): soundscape.say_blip(str(Cast.voices(_up.who)[0]), plan.blips[_up.blip])
 			_up.blip += 1
