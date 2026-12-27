@@ -564,16 +564,14 @@ func _look() -> ShaderMaterial:
 ## the pairs' tiles side by side.
 func _plaque(plate: Dictionary) -> void:
 	var under: Node3D = plate.parent
-	var foot: Vector3 = plate.at
-	var post_size: Dictionary = plate.post
 	var facing := _camera_from().normalized()
-	var lean := atan2(Vector2(facing.x, facing.z).length(), facing.y)
-	var side := _size(plate.pairs.size(), _columns(plate.pairs.size())) + Vector2(PLAQUE_MARGIN, PLAQUE_MARGIN) * 2.0
-	var radius := float(post_size.radius)
-	var out := radius + side.y * 0.5 * cos(lean) + 0.02
+	var lean := _lean()
+	var side := _side(plate)
+	var radius := float(plate.post.radius)
+	var out := _out(plate)
 	var mount := Node3D.new()
 	mount.name = "PairTagPlaque_" + str(plate.name)
-	mount.position = foot + Vector3(0, clampf(float(post_size.top) - foot.y - PLAQUE_BELOW_TOP, PLAQUE_LOW, float(post_size.get("up", PLAQUE_UP))), 0)
+	mount.position = _hung(plate)
 	# Its arm points toward the camera across the floor.
 	mount.rotation.y = atan2(facing.x, facing.z) - (0.0 if under == _world.get("terrain") else under.rotation.y)
 	under.add_child(mount)
@@ -598,6 +596,32 @@ func _plaque(plate: Dictionary) -> void:
 	tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	board.add_child(tile)
 	ContactShadows.raised(mount)
+
+## How far a plate leans back to face the camera, its board's size, how far out from the post it hangs, and where on it.
+func _lean() -> float:
+	var from := _camera_from()
+	return atan2(Vector2(from.x, from.z).length(), from.y)
+
+static func _side(plate: Dictionary) -> Vector2:
+	return _size(plate.pairs.size(), _columns(plate.pairs.size())) + Vector2(PLAQUE_MARGIN, PLAQUE_MARGIN) * 2.0
+
+func _out(plate: Dictionary) -> float:
+	return float(plate.post.radius) + _side(plate).y * 0.5 * cos(_lean()) + 0.02
+
+static func _hung(plate: Dictionary) -> Vector3:
+	return plate.at + Vector3(0, clampf(float(plate.post.top) - float(plate.at.y) - PLAQUE_BELOW_TOP, PLAQUE_LOW, float(plate.post.get("up", PLAQUE_UP))), 0)
+
+## Each plate's board as a thing over the floor it hides (FloorSpots.hidden).
+func _boards() -> Array:
+	var terrain: Variant = _world.get("terrain")
+	if not terrain is Node3D: return []
+	var flat := _flat(_camera_from()).normalized()
+	return _plates().map(func(plate: Dictionary) -> Dictionary:
+		var at: Vector3 = (terrain as Node3D).global_transform.affine_inverse() * ((plate.parent as Node3D).global_transform * _hung(plate))
+		var side := _side(plate)
+		var middle := _flat(at) + flat * _out(plate)
+		var up := side.y * 0.5 * sin(_lean())
+		return {"rect": Rect2(middle - Vector2(side.x, 0.1) * 0.5, Vector2(side.x, 0.1)), "low": at.y - up, "high": at.y + up})
 
 ## Every tile the stage shows: {control, letter, band, index, sides (CONTROL
 ## and or GATE), gates (route ids), at (terrain space, the floor under its
@@ -877,8 +901,8 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 		var reach := _reach_of(place.pairs.size())
 		for end: Vector3 in place.ends: near.append(Rect2(_flat(end) - Vector2(reach, reach), Vector2(reach, reach) * 2.0))
 	var things := _avoid(view, FloorSpots.merged(near))
-	var avoid := FloorSpots.by_square(things)
-	var behind := FloorSpots.by_square(FloorSpots.hidden(things, floors, _camera_from()))
+	var avoid := FloorSpots.by_square(things.filter(func(thing: Dictionary) -> bool: return not thing.has("over")))
+	var behind := FloorSpots.by_square(FloorSpots.hidden(things + _boards(), floors, _camera_from()))
 	for row: Dictionary in merged: row.pairs.sort()
 	var fresh := merged.map(func(row: Dictionary) -> Dictionary: return row.duplicate(true))
 	var done := _place_rows(merged, floors, avoid, behind)

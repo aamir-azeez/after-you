@@ -67,7 +67,7 @@ static func tops(view: Dictionary) -> Array:
 ## (a raised cap, a grass tuft, a winch base, a gate's sill) would hide it;
 ## clash() counts one only when its span reaches the spot's own LIFT. Meshes
 ## lying under a tile (the floor's own planks and trims) or over it (an
-## overhead deck, which tops() covers) never do. Spirits and their shadows
+## overhead deck, which tops() covers) never do; what stands or hangs up to HIDE_HIGH over a floor comes too ("over"), for hidden(). Spirits and their shadows
 ## move over tiles by design and the kit's own tiles are not scenery. Taken
 ## once the world has built its scenery, from its terrain.
 static func drawn(world: Object, floors: Array, near: Array) -> Array:
@@ -92,26 +92,36 @@ static func drawn(world: Object, floors: Array, near: Array) -> Array:
 			for part: Array in node.get_meta(StaticBatch.PARTS_META):
 				var place: Transform3D = at * (part[0] as Transform3D)
 				var box: AABB = place * (part[1] as AABB)
-				if _reaches(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): pieces.append([box, part[3] if part.size() > 3 else mesh, place if part.size() > 3 else at])
+				if _shows(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): pieces.append([box, part[3] if part.size() > 3 else mesh, place if part.size() > 3 else at])
 		else:
 			var box: AABB = at * node.get_aabb()
-			if _reaches(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): pieces.append([box, mesh, at])
+			if _shows(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): pieces.append([box, mesh, at])
 		if pieces.is_empty() or not node.is_visible_in_tree() or _soft(node, terrain, known): continue
 		var what := "the world's " + str(node.name)
 		for piece: Array in pieces:
 			var box: AABB = piece[0]
 			# A big mesh's box says little (a rail round a gallery covers all of
 			# it): its own triangles tell where it stands.
-			if box.size.x > BIG_BOX or box.size.z > BIG_BOX: found.append_array(_cells(piece[1], piece[2], heights, near, what))
-			else: found.append({"rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z), "low": box.position.y, "high": box.end.y, "what": what})
+			var reaches := _reaches(box.position.y, box.end.y, heights)
+			if box.size.x > BIG_BOX or box.size.z > BIG_BOX:
+				if reaches: found.append_array(_cells(piece[1], piece[2], heights, near, what))
+				continue
+			found.append({"rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z), "low": box.position.y, "high": box.end.y, "what": what})
+			if not reaches: found.back()["over"] = true
 	return found
 
 ## How high (m) a thing's view over the floor behind it is counted, in slices of HIDE_SLICE, from HIDE_LOW up.
 const HIDE_LOW := 0.12
-const HIDE_HIGH := 1.2
-const HIDE_SLICE := 0.27
+const HIDE_HIGH := 1.6
+const HIDE_SLICE := 0.4
 
-## The floor that what stands on it (`things`, as drawn()) hides from a camera standing `from` what it looks at, as things
+## Whether a span from `low` to `high` lies in the first HIDE_HIGH over a floor at any of `heights`.
+static func _shows(low: float, high: float, heights: Array) -> bool:
+	for y: float in heights:
+		if low < y + HIDE_HIGH and high > y: return true
+	return false
+
+## The floor that what stands or hangs over it (`things`, as drawn()) hides from a camera standing `from` what it looks at, as things
 ## with a "y": for find()'s "hidden", which a spot goes round where it can. A big mesh (a "cell" of one) is a rail or a rock
 ## face more than a post, and counts for none.
 static func hidden(things: Array, floors: Array, from: Vector3) -> Array:
@@ -123,9 +133,8 @@ static func hidden(things: Array, floors: Array, from: Vector3) -> Array:
 	for thing: Dictionary in things:
 		if not thing.has("high") or thing.has("cell"): continue
 		for y: float in heights:
-			if not spans(thing.low, thing.high, y): continue
 			var tall := minf(float(thing.high) - y, HIDE_HIGH)
-			var at := 0.0
+			var at := maxf(float(thing.low) - y, 0.0)
 			while tall > HIDE_LOW and at < tall - 0.001:
 				var to := minf(at + HIDE_SLICE, tall)
 				var rect: Rect2 = thing.rect
@@ -286,7 +295,7 @@ static func scenery(view: Dictionary, world: Object, handoff_reach: float, cover
 ## sight, hidden(): a spot steps up to HIDDEN_COST further to be seen)}. Returns {at (floor point of
 ## its centre), rect, clash (Array of what it runs into; empty when clear)}.
 const HIDDEN_COST := 1.5
-## A spot this share hidden is as good as all hidden: its letter is cut through.
+## A spot this share of one tile hidden is as good as all hidden: its letter is cut through.
 const HIDDEN_FULL := 0.25
 
 static func find(spec: Dictionary, floors: Array, things: Array, taken: Array) -> Dictionary:
@@ -343,7 +352,8 @@ static func _covered(rect: Rect2, y: float, behind: Array) -> float:
 	var area := 0.0
 	for thing: Dictionary in behind:
 		if absf(float(thing.y) - y) < 0.06: area += rect.intersection(thing.rect).get_area()
-	return minf(1.0, area / (rect.get_area() * HIDDEN_FULL))
+	var one := minf(rect.size.x, rect.size.y)
+	return minf(1.0, area / (one * one * HIDDEN_FULL))
 
 ## `things` by the SQUARE squares of the floor they lie over, so a search for many spots looks only at what is by each
 ## (nearby): {"things", "cells": square -> indices}.
