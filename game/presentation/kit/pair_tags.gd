@@ -161,6 +161,8 @@ const NEAR_HEIGHT_CM := 40
 ## STEP in eight directions, out to RINGS steps.
 const STEP := 0.12
 const RINGS := 12
+## The steps looked at first: most rows have room this near.
+const CLOSE_RINGS := 5
 ## A control with no room on its own floor shows its tile on a floor this near, and a moved
 ## thing over water on the nearest shore within ASHORE.
 const BESIDE := 1.0
@@ -904,15 +906,16 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	var avoid := FloorSpots.by_square(things.filter(func(thing: Dictionary) -> bool: return not thing.has("over")))
 	var behind := FloorSpots.by_square(FloorSpots.hidden(things + _boards(), floors, _camera_from()))
 	for row: Dictionary in merged: row.pairs.sort()
+	# The longest rows go first: they need the most room, and a lone tile still fits in what they leave. Where that still
+	# finds no clear place for one, the rows in the order their controls come.
 	var fresh := merged.map(func(row: Dictionary) -> Dictionary: return row.duplicate(true))
-	var done := _place_rows(merged, floors, avoid, behind)
-	if not done.any(func(row: Dictionary) -> bool: return row.squeezed): return done
-	# Where a row found no clear place, the longest rows go first: they need
-	# the most room, and a lone tile still fits in what they leave.
-	var order := range(fresh.size())
-	order.sort_custom(func(a: int, b: int) -> bool: return fresh[a].pairs.size() > fresh[b].pairs.size() or (fresh[a].pairs.size() == fresh[b].pairs.size() and a < b))
-	var longest := _place_rows(order.map(func(index: int) -> Dictionary: return fresh[index]), floors, avoid, behind)
-	return longest if longest.filter(func(row: Dictionary) -> bool: return row.squeezed).size() < done.filter(func(row: Dictionary) -> bool: return row.squeezed).size() else done
+	var order := range(merged.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return merged[a].pairs.size() > merged[b].pairs.size() or (merged[a].pairs.size() == merged[b].pairs.size() and a < b))
+	var done := _place_rows(order.map(func(index: int) -> Dictionary: return merged[index]), floors, avoid, behind)
+	var squeezed := func(rows: Array) -> int: return rows.filter(func(row: Dictionary) -> bool: return row.squeezed).size()
+	if squeezed.call(done) == 0: return done
+	var plain := _place_rows(fresh, floors, avoid, behind)
+	return plain if squeezed.call(plain) < squeezed.call(done) else done
 
 ## Adds `route`'s place at `ends` (nearest first) for `pair`, or joins it to the place already there.
 func _gate_place(places: Array[Dictionary], pair: Dictionary, route: Dictionary, ends: Array, lift: String, floors: Array) -> void:
@@ -976,25 +979,32 @@ func _join(place: Dictionary, index: int, side: StringName, gate: String) -> voi
 func _place(row: Dictionary, floors: Array, avoid: Dictionary, behind: Dictionary, done: Array[Dictionary]) -> void:
 	var taken: Array = done.map(func(other: Dictionary) -> Dictionary: return {"rect": other.rect, "y": (other.at as Vector3).y, "what": "tags of " + ", ".join((other.pairs as Array).map(func(i: int) -> String: return str(_pairs[i].control)))})
 	var spec := {"ends": row.get("ends", [row.at]), "surfaces": row.surfaces, "on_crossing": row.kind == CONTROL, "gap": GAP, "step": STEP, "rings": RINGS}
-	# One line, or where that has no room a narrower stack.
+	# Most rows have room right by their first end, with only what lies there to look at.
 	var count: int = row.pairs.size()
-	var ends: Array = spec.ends
-	var reach := _reach_of(count)
-	var round_ends := ends.map(func(end: Vector3) -> Rect2: return Rect2(_flat(end) - Vector2.ONE * reach, Vector2.ONE * reach * 2.0))
-	var things := FloorSpots.nearby(avoid, round_ends)
-	spec["hidden"] = FloorSpots.nearby(behind, round_ends)
-	var spot: Dictionary = {}
-	for columns: int in range(_columns(count), 0, -1):
-		spec["size"] = _size(count, columns)
-		var found := FloorSpots.find(spec, floors, things, taken)
-		if spot.is_empty() or (found.clash as Array).is_empty():
-			spot = found
-			row["columns"] = columns
-		if (spot.clash as Array).is_empty(): break
+	row["columns"] = _columns(count)
+	var spot := _seek(spec, floors, avoid, behind, taken, _size(count, row.columns), CLOSE_RINGS, 1)
+	# Else any end, near or far, in one line or where that has no room a narrower stack.
+	if not (spot.clash as Array).is_empty() or float(spot.cost) >= STEP * float(CLOSE_RINGS + 1):
+		spot = {}
+		for columns: int in range(_columns(count), 0, -1):
+			var found := _seek(spec, floors, avoid, behind, taken, _size(count, columns), RINGS, spec.ends.size())
+			if spot.is_empty() or (found.clash as Array).is_empty():
+				spot = found
+				row["columns"] = columns
+			if (spot.clash as Array).is_empty(): break
 	row.at = spot.at
 	row.rect = spot.rect
 	row.clash = spot.clash
 	row.squeezed = not (spot.clash as Array).is_empty()
+
+## FloorSpots.find() of `spec` for a row of `size` within `rings` of its first `ends` ends, among what lies there.
+static func _seek(spec: Dictionary, floors: Array, avoid: Dictionary, behind: Dictionary, taken: Array, size: Vector2, rings: int, ends: int) -> Dictionary:
+	var asked := spec.duplicate()
+	asked.merge({"size": size, "rings": rings, "ends": (spec.ends as Array).slice(0, ends)}, true)
+	var reach := maxf(size.x, size.y) * 0.5 + STEP * float(rings) + GAP
+	var squares: Array = (asked.ends as Array).map(func(end: Vector3) -> Rect2: return Rect2(_flat(end) - Vector2.ONE * reach, Vector2.ONE * reach * 2.0))
+	asked["hidden"] = FloorSpots.nearby(behind, squares)
+	return FloorSpots.find(asked, floors, FloorSpots.nearby(avoid, squares), taken)
 
 ## What a tile keeps clear of: stairs, obstacles, drops, every control's
 ## disc, the goal, the handoff, every ownership mark, every floor or deck

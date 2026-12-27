@@ -28,7 +28,7 @@ const LIFT := Surfaces.RELIEF_TOP + 0.004
 ## A mesh whose top is within this of a tile's counts as lying under it.
 const SPAN_TOLERANCE := 0.003
 ## The squares (m) by_square() sorts things into.
-const SQUARE := 2.0
+const SQUARE := 1.0
 ## A drawn mesh whose box is wider than this is read by its triangles, in cells this wide.
 const BIG_BOX := 1.0
 const CELL := 0.1
@@ -293,7 +293,7 @@ static func scenery(view: Dictionary, world: Object, handoff_reach: float, cover
 ## surfaces: Array of floor ids also allowed, on_crossing: bool (the crossing
 ## under a place may hold it), gap, step, rings, fine (sixteen directions, not eight), hidden (floor out of the camera's
 ## sight, hidden(): a spot steps up to HIDDEN_COST further to be seen)}. Returns {at (floor point of
-## its centre), rect, clash (Array of what it runs into; empty when clear)}.
+## its centre), rect, clash (Array of what it runs into; empty when clear), cost (how far it stepped and what it could not avoid)}.
 const HIDDEN_COST := 1.5
 ## A spot this share of one tile hidden is as good as all hidden: its letter is cut through.
 const HIDDEN_FULL := 0.25
@@ -345,7 +345,7 @@ static func find(spec: Dictionary, floors: Array, things: Array, taken: Array) -
 			if cost < float(best.cost): best = {"cost": cost, "at": Vector3(centre.x, y, centre.y), "rect": rect, "clash": found}
 			if found.is_empty() and behind.is_empty(): break
 		if (best.clash as Array).is_empty(): break
-	return {"at": best.at, "rect": best.rect, "clash": best.clash}
+	return {"at": best.at, "rect": best.rect, "clash": best.clash, "cost": best.cost}
 
 ## How much of a spot `rect` at `y` the things of hidden() cover, 1 from HIDDEN_FULL of it up.
 static func _covered(rect: Rect2, y: float, behind: Array) -> float:
