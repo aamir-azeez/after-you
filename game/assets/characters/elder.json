@@ -165,26 +165,18 @@
    "blinks": []
   },
   "cane_point": {
-   "length": 2.208,
+   "length": 2.583,
    "loop": false,
    "eyes": [
     [
      0.0,
-     "normal"
-    ],
-    [
-     0.417,
-     "annoyed"
-    ],
-    [
-     1.833,
      "normal"
     ]
    ],
    "blinks": []
   },
   "cane_tap": {
-   "length": 1.208,
+   "length": 1.792,
    "loop": false,
    "eyes": [
     [
@@ -214,7 +206,7 @@
    "blinks": []
   },
   "cane_lean": {
-   "length": 2.5,
+   "length": 3.0,
    "loop": false,
    "eyes": [
     [
@@ -226,14 +218,14 @@
      "joy"
     ],
     [
-     1.917,
+     2.333,
      "normal"
     ]
    ],
    "blinks": []
   },
   "beard_stroke": {
-   "length": 2.417,
+   "length": 2.917,
    "loop": false,
    "eyes": [
     [
@@ -241,19 +233,19 @@
      "normal"
     ],
     [
-     0.417,
+     0.375,
      "thinking"
     ],
     [
-     1.333,
+     1.458,
      "thinkingside"
     ],
     [
-     1.75,
+     2.083,
      "thinking"
     ],
     [
-     2.0,
+     2.458,
      "normal"
     ]
    ],
@@ -302,7 +294,7 @@
    "blinks": []
   },
   "brush_crumbs": {
-   "length": 2.208,
+   "length": 2.5,
    "loop": false,
    "eyes": [
     [
@@ -310,11 +302,11 @@
      "normal"
     ],
     [
-     1.5,
-     "thinkingside"
+     1.625,
+     "joy"
     ],
     [
-     1.958,
+     2.208,
      "normal"
     ]
    ],
@@ -378,20 +370,20 @@
    "blinks": []
   }
  },
- "triangles": 4844,
+ "triangles": 5058,
  "meshes": {
-  "Torso": 2020,
+  "Torso": 2198,
   "Head": 1050,
   "BrowL": 110,
   "BrowR": 110,
   "Beard": 350,
   "FootL": 150,
   "FootR": 150,
-  "Cane": 336,
+  "Cane": 372,
   "ArmL": 284,
   "ArmR": 284
  },
  "height_m": 1.121,
- "bytes": 705960,
+ "bytes": 733136,
  "eye_rise": 0.05761
 }
