@@ -717,6 +717,7 @@ func _fill_picker() -> void:
 	config.open_key = _selected_key
 	config.direct = true
 	config.embedded = true
+	config.row_pictures = true
 	_picker = WorldPicker.new(config)
 	_picker.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
