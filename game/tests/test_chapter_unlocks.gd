@@ -14,6 +14,9 @@ const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const KeepsakeStates = preload("res://services/home_keepsake_states.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Fixture = preload("res://tests/unlock_fixture.gd")
+## The record of what the old order had open, for these checks.
+const KEPT := "user://test-chapters-kept.json"
+const BackupPlan = preload("res://services/backup_plan.gd")
 
 var checks := 0
 var failures := 0
@@ -34,6 +37,9 @@ func _run() -> void:
 	_every_chapter()
 	_list_order()
 	_nobody_loses()
+	_new_walk()
+	_old_later()
+	_record()
 	_next_keepsake()
 	_happened_earlier()
 	_new_player()
@@ -116,9 +122,14 @@ func _list_order() -> void:
 		var said := PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY if paid else PlayerCopy.CHAPTER_LOCKED % Unlocks.title(Unlocks.opens_after(key))
 		_check(Unlocks.reason(key, fresh) == said and (paid or not Registry.descriptor(Unlocks.opens_after(key)).premium), "A player without Full Journey is never told to finish a paid chapter: %s" % level)
 
-## Every set of cleared chapters, without and with Full Journey (a purchase
-## partway) and with and without the Fruit unlock, against the rule as it was:
-## nothing open then is closed now.
+## The record as keep() would leave it for a player with none yet.
+func _update(state: Dictionary) -> Dictionary:
+	DirAccess.remove_absolute(KEPT)
+	return Unlocks.keep(state, "", true, KEPT)
+
+## Every set of chapters cleared before the update, without and with Full
+## Journey and the Fruit unlock, against the rule as it was: nothing open then
+## is closed at the update, after a restart or after buying.
 func _nobody_loses() -> void:
 	var before: Array = BEFORE.map(_key)
 	var paid: Array = before.map(func(key: String) -> bool: return Registry.descriptor(key).premium)
@@ -134,14 +145,20 @@ func _nobody_loses() -> void:
 		var headers := {}
 		for bought: bool in [false, true]:
 			for fruits: Array in [[], BEFORE]:
-				var state := Unlocks.progress([], {}, {}, bought, cleared, {"on": true, "open": fruits})
-				headers[Unlocks.join_header(state)] = true
+				var fresh := func(owns: bool) -> Dictionary: return Unlocks.progress([], {}, {}, owns, cleared, {"on": true, "open": fruits})
+				var updated := _update(fresh.call(bought))
+				headers[Unlocks.join_header(updated)] = true
+				var restarted := Unlocks.keep(fresh.call(bought), "", true, KEPT)
+				var after_buying := Unlocks.keep(fresh.call(true), "", true, KEPT)
 				for index in before.size():
 					var key: String = before[index]
 					var was: bool = index <= frontier + 1
 					var was_open: bool = was and (bought or not paid[index]) and (Unlocks.price(key) <= 0 or bought or BEFORE[index] in fruits)
-					if (was and not Unlocks.reached(key, state)) or (was_open and not Unlocks.open(key, state)): lost.append("%s %s %s" % [cleared, bought, key])
-					if paid[index] and not bought and Unlocks.open(key, state): lost.append("open unpaid " + key)
+					for state: Dictionary in [updated, restarted, after_buying]:
+						if (was and not Unlocks.reached(key, state)) or (was_open and not Unlocks.open(key, state)): lost.append("%s %s %s" % [cleared, bought, key])
+					if was and not Unlocks.open(key, after_buying): lost.append("after buying %s %s" % [cleared, key])
+					if paid[index] and not bought and Unlocks.open(key, updated): lost.append("open unpaid " + key)
+					if Unlocks.reached(key, after_buying) != Unlocks.reached(key, updated): lost.append("buying changed %s %s" % [cleared, key])
 		# Friends with the same clears hold the same chapters, the one after the
 		# furthest included, whoever has paid.
 		var furthest := -1
@@ -150,9 +167,84 @@ func _nobody_loses() -> void:
 		if headers.size() != 1 or not next in str(headers.keys()[0]).get_slice(": ", 1).split(","): apart.append(str(cleared))
 		# A chapter only been in stays open too.
 		var been: String = before[mask % before.size()]
-		if not Unlocks.reached(been, Unlocks.progress([], {}, {been: true}, true)): lost.append("been in " + been)
+		if not Unlocks.reached(been, _update(Unlocks.progress([], {}, {been: true}, true))): lost.append("been in " + been)
 	_check(lost.is_empty(), "Nobody loses a chapter or gets a paid one unpaid: %d, such as %s" % [lost.size(), lost.slice(0, 3)])
 	_check(apart.is_empty(), "A free and a paying friend in step join each other: %d, such as %s" % [apart.size(), apart.slice(0, 3)])
+	DirAccess.remove_absolute(KEPT)
+
+## The levels the new list allows after `cleared` (level ids): each opened by the
+## one before it, a free one by the free one before it.
+func _allowed(cleared: Array) -> Array:
+	var furthest := -1
+	for level: String in cleared: furthest = maxi(furthest, ORDER.find(level))
+	var result: Array = []
+	for index in ORDER.size():
+		var leader := index - 1
+		if not Registry.descriptor(_key(ORDER[index])).premium:
+			while leader >= 0 and Registry.descriptor(_key(ORDER[leader])).premium: leader -= 1
+		if leader <= furthest: result.append(ORDER[index])
+	return result
+
+func _reached_levels(state: Dictionary) -> Array:
+	return ORDER.filter(func(level: String) -> bool: return Unlocks.reached(_key(level), state))
+
+## A new player walking the list, free and with Full Journey: after every clear
+## exactly what the new list allows is reached, and nothing else.
+func _new_walk() -> void:
+	for bought: bool in [false, true]:
+		DirAccess.remove_absolute(KEPT)
+		var cleared: Array = []
+		var walk := ORDER.filter(func(level: String) -> bool: return bought or not Registry.descriptor(_key(level)).premium)
+		for level: String in [""] + walk:
+			if not level.is_empty(): cleared.append(level)
+			var state := Unlocks.keep(Unlocks.progress([], {}, {}, bought, cleared.map(_key)), "", true, KEPT)
+			_check(_reached_levels(state) == _allowed(cleared), "New player (%s) after %s: %s" % [bought, cleared, _reached_levels(state)])
+			var open := _allowed(cleared).filter(func(item: String) -> bool: return bought or not Registry.descriptor(_key(item)).premium)
+			_check(ORDER.filter(func(item: String) -> bool: return Unlocks.open(_key(item), state)) == open, "And open: %s after %s" % [bought, cleared])
+		_check(FileAccess.get_file_as_string(KEPT) == JSON.stringify({"levels": []}), "A new player's record is empty")
+	DirAccess.remove_absolute(KEPT)
+
+## A player who updated, clearing more: the new list plus the record, no more.
+func _old_later() -> void:
+	for furthest in BEFORE.size():
+		var old: Array = BEFORE.slice(0, furthest + 1)
+		var record: Array = BEFORE.slice(0, furthest + 2).filter(func(level: String) -> bool: return not level in _allowed(old))
+		var wrong: Array[String] = []
+		_update(Unlocks.progress([], {}, {}, true, old.map(_key)))
+		var cleared := old.duplicate()
+		for level: String in [""] + ORDER:
+			if not level.is_empty() and not level in cleared: cleared.append(level)
+			var state := Unlocks.keep(Unlocks.progress([], {}, {}, true, cleared.map(_key)), "", true, KEPT)
+			var expected := ORDER.filter(func(item: String) -> bool: return item in _allowed(cleared) or item in record)
+			if _reached_levels(state) != expected: wrong.append("%s: %s" % [level, _reached_levels(state)])
+		_check(wrong.is_empty(), "Updated at %s, later clears open the new list and the record %s: %s" % [BEFORE[furthest], record, wrong.slice(0, 2)])
+	DirAccess.remove_absolute(KEPT)
+
+## The record missing, damaged, not yet savable, and left alone while the ledger
+## is held or a tester's view shows.
+func _record() -> void:
+	_check(Unlocks.KEPT_PATH.get_file() in BackupPlan.FIXED, "Android backup keeps the record")
+	DirAccess.remove_absolute(KEPT)
+	var old: Array = BEFORE.slice(0, 6).map(_key)
+	var state := Unlocks.progress([], {}, {}, true, old)
+	var lighthouse := _key("sleeping-lighthouse")
+	_check(not Unlocks.reached(lighthouse, state), "The clears alone no longer open it")
+	for view: String in ["all", "fresh"]:
+		_check(Unlocks.keep(state, view, true, KEPT) == state and not FileAccess.file_exists(KEPT), "A tester's %s view makes no record" % view)
+	var held := Unlocks.unsettled(true)
+	_check(Unlocks.keep(held, "", true, KEPT) == held and not FileAccess.file_exists(KEPT), "A held ledger makes no record")
+	_check(Unlocks.reached(lighthouse, Unlocks.keep(state, "", false, KEPT)) and not FileAccess.file_exists(KEPT), "Before the rooms are known it answers and saves nothing")
+	Unlocks.keep(Unlocks.progress([], {}, {}, true), "", true, KEPT)
+	_check(not FileAccess.file_exists(KEPT), "With no clear yet nothing is saved")
+	_check(Unlocks.reached(lighthouse, Unlocks.keep(state, "", true, KEPT)) and FileAccess.file_exists(KEPT), "Progress restored later makes it")
+	_check(not Unlocks.reached(lighthouse, Unlocks.keep(state, "fresh", true, KEPT)), "A tester's view does not use the real record")
+	for damaged: String in ["", "{", "[]", "{\"levels\": 3}"]:
+		var file := FileAccess.open(KEPT, FileAccess.WRITE)
+		file.store_string(damaged)
+		file.close()
+		_check(Unlocks.reached(lighthouse, Unlocks.keep(state, "", true, KEPT)), "A damaged record is made again: %s" % damaged)
+		_check(Unlocks.reached(lighthouse, Unlocks.keep(Unlocks.progress([], {}, {}, true), "", true, KEPT)), "And saved")
+	DirAccess.remove_absolute(KEPT)
 
 ## Home's next keepsake follows the list, past Full Journey ones without it.
 func _next_keepsake() -> void:

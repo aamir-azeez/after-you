@@ -1,8 +1,9 @@
 extends RefCounted
 ## Chapter unlocks: one chain, in the Chapters page order, that every way to
 ## play a chapter asks: solo, hosting or joining a room with a friend, and
-## duels. Nothing here is saved: progress is worked out from what the player
-## already has, so a rebuilt keepsake ledger or a new phone gives the same answer.
+## duels. Progress is worked out from what the player already has, so a rebuilt
+## keepsake ledger or a new phone gives the same answer. The one thing saved is
+## what the order before this one had open (keep()).
 ##
 ## - The chain: every offered chapter with its own solo screen, in the one order
 ##   every list shows them (Index.shown_keys(), moved by "shown_after"), free
@@ -17,8 +18,9 @@ extends RefCounted
 ##   `finished_elsewhere`). A clear further along opens every chapter before it,
 ##   so the rule is one comparison against the furthest cleared chapter (the
 ##   frontier).
-## - What the order before this one (BEFORE) opened stays open, by the same
-##   rule it had: everything up to one past its furthest clear.
+## - The order before this one (BEFORE) counts once: what it had open that the
+##   chain does not is saved as level ids, and only that record, the chain and
+##   touched() count from then on (keep()).
 ## - A chapter the player has already been in stays open: its keepsake started
 ##   (a stage mark), its journal on this phone, or a room for it (touched()).
 ##   Being in one does not open the next.
@@ -48,6 +50,9 @@ const KeepsakeStates = preload("res://services/home_keepsake_states.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const AtomicFile = preload("res://services/atomic_file.gd")
+## {"levels": [level ids]}: see keep(). Android backup copies it (services/backup_plan.gd).
+const KEPT_PATH := "user://chapters-kept-v1.json"
 ## The order chapters opened in before it followed the list: history, never edited.
 const BEFORE: Array[String] = ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh",
 	"sleeping-lighthouse", "rolling-home", "a-house-for-two", "conservatory", "long-way-home", "turn-of-the-tide"]
@@ -104,17 +109,44 @@ static func progress(earned: Array, hard: Dictionary = {}, touched_keys: Diction
 		var counted := chain_key(str(key))
 		if not counted.is_empty(): opened[counted] = true
 	var frontier := -1
-	var before := -1
-	for key: String in cleared:
-		frontier = maxi(frontier, _chain.find(key))
-		before = maxi(before, BEFORE.find(key.get_slice("@", 0)))
-	return {"frontier": frontier, "before": before, "cleared": cleared, "touched": opened, "full_journey": full_journey, "fruit_levels": fruit_levels}
+	for key: String in cleared: frontier = maxi(frontier, _chain.find(key))
+	return {"frontier": frontier, "cleared": cleared, "touched": opened, "full_journey": full_journey, "fruit_levels": fruit_levels}
+
+## `state` with the record of what the order before this one had open ("kept").
+## The record is made from the first clears there are: a player who updates has
+## theirs at once, and a new one has only First Steps, where both orders agree,
+## so theirs is empty. With no clear yet nothing is saved, so progress restored
+## later (cloud save, account recovery) still makes it. A missing or unreadable
+## record is made again. `settled` false (the player's rooms are not known yet)
+## answers without saving; unsettled marks and a tester's `view`
+## (services/tester_switches.gd) neither read nor save it.
+static func keep(state: Dictionary, view: String = "", settled: bool = true, path: String = KEPT_PATH) -> Dictionary:
+	if not view.is_empty() or state.get("unsettled", false): return state
+	var saved: Variant = AtomicFile.read_json(path, func(value: Variant) -> bool: return value is Dictionary and value.get("levels") is Array)
+	var levels: Array = saved.levels if saved != null else _opened_before(state)
+	if saved == null and settled and not (state.cleared as Dictionary).is_empty():
+		AtomicFile.write_text(path, JSON.stringify({"levels": levels}))
+	var result := state.duplicate()
+	result.kept = levels
+	return result
+
+## The level ids BEFORE had open for these clears (everything up to one past its
+## furthest) that the chain does not.
+static func _opened_before(state: Dictionary) -> Array:
+	var furthest := -1
+	for key: String in state.cleared: furthest = maxi(furthest, BEFORE.find(key.get_slice("@", 0)))
+	var result: Array = []
+	for key: String in _chain:
+		var level := key.get_slice("@", 0)
+		var was := BEFORE.find(level)
+		if was >= 0 and was <= furthest + 1 and _chain.find(opens_after(key)) > int(state.frontier): result.append(level)
+	return result
 
 ## Progress while the keepsake marks cannot be trusted yet: every chapter
 ## reached, Full Journey as given, and no join header.
 static func unsettled(full_journey: bool = false, fruit_levels: Dictionary = {}) -> Dictionary:
 	_build()
-	return {"frontier": _chain.size(), "before": -1, "cleared": {}, "touched": {}, "full_journey": full_journey, "unsettled": true,
+	return {"frontier": _chain.size(), "cleared": {}, "touched": {}, "full_journey": full_journey, "unsettled": true,
 		"fruit_levels": fruit_levels}
 
 ## Whether the chain has reached the chapter for this player. Full Journey is
@@ -122,9 +154,8 @@ static func unsettled(full_journey: bool = false, fruit_levels: Dictionary = {})
 static func reached(key: String, state: Dictionary) -> bool:
 	var counted := chain_key(key)
 	if counted.is_empty(): return true
-	if state.get("touched", {}).has(counted) or _chain.find(opens_after(counted)) <= int(state.get("frontier", -1)): return true
-	var was := BEFORE.find(counted.get_slice("@", 0))
-	return was >= 0 and was <= int(state.get("before", -1)) + 1
+	return state.get("touched", {}).has(counted) or _chain.find(opens_after(counted)) <= int(state.get("frontier", -1)) \
+		or counted.get_slice("@", 0) in state.get("kept", [])
 
 ## Whether it is a Full Journey chapter and the player has no Full Journey.
 static func paywalled(key: String, state: Dictionary) -> bool:

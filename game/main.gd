@@ -1140,7 +1140,9 @@ func _unlock_progress() -> Dictionary:
 	if view.is_empty() and (home_keepsakes.read_only or home_keepsakes.backfill_pending()): return ChapterUnlocks.unsettled(_full_journey_access(), fruit_levels)
 	var earned := _keepsake_earned()
 	var rooms: Dictionary = room_hub_flow.known_rooms()
-	var stamp := [hash(earned), FileAccess.get_modified_time(HardMode.MARKS_PATH), hash(rooms), _full_journey_access(), TesterSwitches.shared().generation, hash(fruit_levels)]
+	# Rooms from before are read by player id: the record of what was open waits for it (ChapterUnlocks.keep).
+	var known := identity_read_state in [IdentityReadState.MISSING, IdentityReadState.LOADED]
+	var stamp := [hash(earned), FileAccess.get_modified_time(HardMode.MARKS_PATH), hash(rooms), _full_journey_access(), TesterSwitches.shared().generation, hash(fruit_levels), known]
 	if _unlocks_kept.size() == 2 and _unlocks_kept[0] == stamp: return _unlocks_kept[1]
 	# A fresh view opens what its own marks open, and the chapters of rooms and duels the player
 	# is in, so a friend waiting on a turn is never locked out. Journals and finished rooms from
@@ -1148,6 +1150,7 @@ func _unlock_progress() -> Dictionary:
 	var fresh: bool = view == TesterSwitches.FRESH
 	# A duel's room is an ordinary room, so a duel's clear is among rooms.finished.
 	var progress := ChapterUnlocks.progress(earned, _hard_marks(), ChapterUnlocks.touched(rooms.chapters, not fresh), stamp[3], [] if fresh else rooms.finished, fruit_levels)
+	progress = ChapterUnlocks.keep(progress, view, known)
 	_unlocks_kept = [stamp, progress]
 	return progress
 
