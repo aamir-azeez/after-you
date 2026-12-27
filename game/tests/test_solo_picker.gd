@@ -35,6 +35,7 @@ func _run() -> void:
 	SoloRunWaiting.use_path(WAITING)
 	await _rows()
 	await _card()
+	await _parts()
 	_bests()
 	_chooses()
 	for path: String in written: DirAccess.remove_absolute(path)
@@ -129,6 +130,16 @@ func _card() -> void:
 	await _settle()
 	_check(locked.find_child("ContinueCard", true, false) == null, "No card for a chapter that cannot be opened")
 	locked.free()
+
+## Free and paid chapters are headed as two parts, unless the list is in story order.
+func _parts() -> void:
+	for story_order: bool in [false, true]:
+		var picker := _picker(func(config: WorldPickerConfig) -> void:
+			for item: Dictionary in config.entries: item.story_order = story_order)
+		await _settle()
+		var headed := picker.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.text.to_lower().begins_with("part "))
+		_check(headed.size() == (0 if story_order else 2), "Part headings with story order %s: %d" % [story_order, headed.size()])
+		picker.free()
 
 func _bests() -> void:
 	SoloBests.use_path(BESTS)

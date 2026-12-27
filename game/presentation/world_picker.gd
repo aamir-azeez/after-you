@@ -583,7 +583,8 @@ func _build_contents() -> void:
 	for i in range(entries.size()):
 		var paid := bool(entries[i].get("premium", false))
 		var wanted := "paid" if paid else "free"
-		if wanted != part:
+		# A list in story order mixes free and paid, so it has no parts to head.
+		if wanted != part and not entries[i].get("story_order", false):
 			part = wanted
 			list.add_child(_part_header(paid, i > 0))
 		var row := _row(i, bool(done.get(str(entries[i].key), false)))
