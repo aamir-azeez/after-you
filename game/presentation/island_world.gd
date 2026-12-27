@@ -1168,6 +1168,8 @@ func _fold_slice_usec() -> int:
 	return FOLD_FRAME_USEC if is_processing() else _fold_held_usec
 
 var _fold_job: Dictionary = {}
+## The terrain the fold last waited a frame for (its instance id).
+var _fold_seen := 0
 
 ## Nodes whose children are looked up or walked one by one after the build;
 ## they and everything under them stay as built. The route
@@ -1243,6 +1245,10 @@ func _fold_static_scenery() -> Dictionary:
 	if not _fold_job.is_empty() and (not is_instance_valid(terrain) or int(_fold_job.root_id) != terrain.get_instance_id()): _fold_job = {}
 	if _fold_job.is_empty():
 		if not is_instance_valid(terrain) or terrain.has_meta(StaticBatch.FOLDED_META) or not _folds_static_scenery(): return {}
+		# Over frames, a new terrain's first one goes to its shadows, which measure what stands on it (kit/contact_shadows.gd).
+		if fold_over_frames and _fold_seen != terrain.get_instance_id():
+			_fold_seen = terrain.get_instance_id()
+			return {}
 		# The screen holding this world may name its nodes as well. Only the
 		# nearest scripted holder: further up sit Main and its saves, whose
 		# journals and recordings would take seconds to look through and hold

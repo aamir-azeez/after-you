@@ -725,10 +725,11 @@ func _advance_water(delta: float) -> void:
 ## look (the wide one and the narrow stream's).
 func _gather_flows() -> void:
 	_flows_gathered = true
-	var shared: Array = [Props._falls_material(), Props._stream_material()]
+	var falls: Material = Props._falls_material()
+	var stream: Material = Props._stream_material()
 	for node: Node in terrain.find_children("*", "MeshInstance3D", true, false):
 		var used: Material = (node as MeshInstance3D).material_override
-		if used not in shared: continue
+		if used != falls and used != stream: continue
 		if not _flow_looks.has(used): _flow_looks[used] = used.duplicate()
 		(node as MeshInstance3D).material_override = _flow_looks[used]
 
