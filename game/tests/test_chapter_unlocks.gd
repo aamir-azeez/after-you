@@ -99,7 +99,7 @@ func _list_order() -> void:
 	for index in free.size() - 1:
 		cleared.append(_key(free[index]))
 		var state := Unlocks.progress([], {}, {}, false, cleared)
-		_check(Unlocks.opens_after(_key(free[index + 1])) == _key(free[index]) and Unlocks.open(_key(free[index + 1]), state), "Without Full Journey %s opens %s" % [free[index], free[index + 1]])
+		_check(Unlocks.opens_after(_key(free[index + 1])) == _key(free[index]) and Unlocks.reached(_key(free[index + 1]), state), "Without Full Journey %s opens %s" % [free[index], free[index + 1]])
 		_check(Unlocks.join_refusal(state) == PlayerCopy.CHAPTER_JOIN_NOT_REACHED % Unlocks.title(_key(free[index + 1])), "And a refused join names it")
 	var falls := Unlocks.progress([], {}, {}, true, chain.slice(0, 4))
 	_check(Unlocks.open(_key("rolling-home"), falls) and Unlocks.open(_key("the-wishing-well"), falls), "After The Falls both the next free and the next paid chapter are open")
