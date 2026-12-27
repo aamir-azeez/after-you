@@ -33,6 +33,7 @@ static func stage_path(key: String, stage_id: String) -> String:
 	return own if ResourceLoader.exists(own) else small_path(key)
 
 ## The stage's picture drawn large (the Replays page); without one, the level's big picture.
+## A level's first is the largest: a run of one stage, which shows it alone across the card, is nearly always that one.
 const LARGE_STAGE_PICTURES := "res://assets/stage_pictures/large/%s.%s.webp"
 static func large_stage_path(key: String, stage_id: String) -> String:
 	var own := LARGE_STAGE_PICTURES % [key.get_slice("@", 0), stage_id]
