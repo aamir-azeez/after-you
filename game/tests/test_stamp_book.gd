@@ -342,7 +342,7 @@ func _first_talk() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	var level: String = StampBook.RULE.opens_after
 	var file := FileAccess.open(folder + level.replace("-", "_") + ".json", FileAccess.WRITE)
-	file.store_string(JSON.stringify({"scenes": [{"trigger": StampBook.RULE.scene, "lines": [{"speaker": "keeper", "mood": "normal", "place": "panel", "text": ["One."]}, {"picture": "something drawn"}]}]}))
+	file.store_string(JSON.stringify({"scenes": [{"trigger": StampBook.RULE.scene, "lines": [{"speaker": "keeper", "mood": "normal", "place": "panel", "text": ["<stamp_check> One.", "Two."]}, {"picture": "something drawn"}]}]}))
 	file.close()
 	TalkScript.folder = folder
 	var page := Control.new()
@@ -354,6 +354,9 @@ func _first_talk() -> void:
 	_check(first.open(page, null, true, skip), "The talk opens the first time")
 	await _frames()
 	_check(first.run.running and first.view != null, "It is up over the page")
+	_check(first.run.line().get("text") == "One.", "A page at a time, without the action tag")
+	first.run.go_on()
+	_check(first.run.line().get("text") == "Two.", "The next page follows")
 	first.run.skip()
 	await _frames()
 	_check(page.get_child_count() == 0, "Skip takes it away")

@@ -26,7 +26,8 @@ func open(page: Control, soundscape: Node, reduced: bool, skip: Callable) -> boo
 	if words.is_empty(): return false
 	var cues := TalkCues.new()
 	cues.setup(TalkCues.of(words))
-	var lines := cues.talk(trigger)
+	# A story line keeps its pages until it is said, as in a level's talk.
+	var lines := TalkCues.pages(TalkScript.spoken(cues.talk(trigger), {}))
 	if lines.is_empty(): return false
 	_reduced = reduced
 	view = TalkView.new()
