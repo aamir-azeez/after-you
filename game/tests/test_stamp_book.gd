@@ -164,9 +164,12 @@ func _landing() -> void:
 		card.size = Vector2(540, 450)
 		holder.add_child(card)
 		var landing := StampLanding.new("long-way-home", ThemeDB.fallback_font, fresh, true, null)
+		var thumps := [0]
+		landing.landed.connect(func() -> void: thumps[0] += 1)
 		holder.add_child(landing)
 		await _frames(4)
 		var page: Control = landing.find_child("StampPage", false, false)
+		_check(thumps[0] == int(fresh), "Only a fresh landing counts as landed (fresh %s)" % fresh)
 		_check(page != null and landing.down and page.accessibility_name == PlayerCopy.STAMP_NEW, "The stamp is down (fresh %s)" % fresh)
 		if page != null:
 			_check(page.position.x + page.size.x < card.position.x and page.position.x > 0, "It stands left of the card (fresh %s)" % fresh)

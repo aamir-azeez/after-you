@@ -16,6 +16,9 @@ const WAIT := 0.55
 const DROP := 0.22
 const CUE := "ending_stamp"
 
+## The thump of a fresh landing: only now has the player seen it land.
+signal landed
+
 var _page: Control
 var _lines: Control
 var _k := UNIT
@@ -102,6 +105,7 @@ func _place() -> void:
 func _thump() -> void:
 	_lines.visible = true
 	down = true
+	landed.emit()
 	if not is_instance_valid(_soundscape): return
 	_soundscape.play_fixed_cue(CUE)
 	if _soundscape.has_method("tap_haptic"): _soundscape.tap_haptic()

@@ -3598,17 +3598,20 @@ func _room_id() -> String:
 	if online_session == null or journey == null or not journey.has_method("snapshot"): return ""
 	return str(journey.snapshot().get("room_id", ""))
 
-## Whether this visit's finish card has the level's new picture stamp beside it: it lands once, and stays with the card.
+## Whether this visit's finish card has the level's new picture stamp beside it: once landed, it stays with the card.
 var _stamp_here := false
 
+## A card drawn again before the thump starts the landing over, so it is never lost half way.
 func _add_stamp() -> void:
-	if mode != "complete" or not is_instance_valid(overlay) or overlay.has_node("StampLanding"): return
+	var held := overlay.get_node_or_null("StampLanding") if is_instance_valid(overlay) else null
+	if mode != "complete" or not is_instance_valid(overlay) or (held != null and not held.is_queued_for_deletion()): return
 	var fresh := not _solo_replay_only and StampBook.due(chapter_key)
-	if fresh:
+	if not fresh and not _stamp_here: return
+	var landing := StampLanding.new(chapter_key.get_slice("@", 0), title_font, fresh, bool(settings.get("reduced_motion", false)), soundscape)
+	landing.landed.connect(func() -> void:
 		_stamp_here = true
-		StampBook.landed(chapter_key)
-	if not _stamp_here: return
-	overlay.add_child(StampLanding.new(chapter_key.get_slice("@", 0), title_font, fresh, bool(settings.get("reduced_motion", false)), soundscape))
+		StampBook.landed(chapter_key))
+	overlay.add_child(landing)
 
 ## The player's worn Bell sound (services/outfit.gd bell_sound), once per
 ## visit to this screen, BELL_AFTER seconds after the end card of a chapter
