@@ -32,6 +32,12 @@ static func stage_path(key: String, stage_id: String) -> String:
 	var own := STAGE_PICTURES % [key.get_slice("@", 0), stage_id]
 	return own if ResourceLoader.exists(own) else path(key)
 
+## The small copy a picker line draws, corners already round
+## (claude tools chapter-thumbnail-small.py makes it beside the big one).
+static func small_path(key: String) -> String:
+	var big := path(key)
+	return "" if big.is_empty() else big.get_base_dir().path_join("small").path_join(big.get_file())
+
 ## Whether key has a bundled picture, without loading it.
 static func has_picture(key: String) -> bool:
 	var resource_path := path(key)
