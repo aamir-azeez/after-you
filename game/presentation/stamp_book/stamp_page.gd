@@ -39,7 +39,8 @@ var _stamps: Array[Control] = []
 var _names: Array[Label] = []
 var _grain: Texture2D
 var _title_font: Font
-var _outer: Control
+## The page without its backdrop: what rises in and sinks away. No container holds it (one would undo the motion).
+var _sheet: Control
 var _soundscape: Node
 var _closing := false
 ## How many times the book was painted (a test reads it: never while nothing changes).
@@ -53,9 +54,9 @@ func _init(title_font: Font, levels: Array, back: Callable, soundscape: Node = n
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	SafeArea.backdrop(self).draw.connect(_stars)
 	var margin := PageMargin.new(22, 16)
+	_sheet = margin
 	add_child(margin)
 	var outer := VBoxContainer.new()
-	_outer = outer
 	outer.add_theme_constant_override("separation", 12)
 	margin.add_child(outer)
 	var header := HBoxContainer.new()
@@ -67,13 +68,18 @@ func _init(title_font: Font, levels: Array, back: Callable, soundscape: Node = n
 	title.name = "StampBookTitle"
 	if title_font != null: title.add_theme_font_override("font", title_font)
 	header.add_child(title)
+	# The pages spread inside this room: a container would undo their scale.
+	var room := Control.new()
+	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer.add_child(room)
 	_book = Control.new()
 	_book.name = "StampBookPages"
-	_book.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_book.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_book.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_book.draw.connect(_paint)
 	_book.resized.connect(_lay_out)
-	outer.add_child(_book)
+	room.add_child(_book)
 	for entry: Dictionary in _levels:
 		var label := Label.new()
 		label.name = "Name_" + str(entry.level).replace("-", "_")
@@ -94,7 +100,7 @@ func _init(title_font: Font, levels: Array, back: Callable, soundscape: Node = n
 func _ready() -> void:
 	_cue("ui_letter_unfold")
 	if not InGameModal.motion_on(): return
-	InGameModal.rise_in(_outer)
+	InGameModal.rise_in(_sheet)
 	_book.scale.x = FOLDED
 	create_tween().tween_property(_book, "scale:x", 1.0, SPREAD).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
@@ -108,8 +114,8 @@ func _leave(back: Callable) -> void:
 		return
 	var fold := create_tween()
 	fold.tween_property(_book, "scale:x", FOLDED, SPREAD).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	fold.parallel().tween_property(_outer, "modulate:a", 0.0, UiTokens.CARD_IN_FADE).set_delay(SPREAD - UiTokens.CARD_IN_FADE)
-	fold.parallel().tween_property(_outer, "position:y", UiTokens.CARD_RISE, SPREAD).set_ease(Tween.EASE_IN)
+	fold.parallel().tween_property(_sheet, "modulate:a", 0.0, UiTokens.CARD_IN_FADE).set_delay(SPREAD - UiTokens.CARD_IN_FADE)
+	fold.parallel().tween_property(_sheet, "position:y", UiTokens.CARD_RISE, SPREAD).set_ease(Tween.EASE_IN)
 	fold.tween_callback(back)
 
 func _cue(key: String) -> void:

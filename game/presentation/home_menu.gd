@@ -46,6 +46,8 @@ const AVATAR_PER_WORDMARK := 1.09
 const RIGHT := 32.0
 const PICTURE_SIDE := 48.0
 const STAMPS_TALL := 72.0
+## How much of that height is only taps, above the chip, so the chip stays clear of the keepsake box on a 16:9 screen.
+const STAMPS_SLACK := 16.0
 ## The camera's gap to the screen's right and bottom edges.
 const PICTURE_EDGE := Vector2(24, 8)
 const PLAY_ICON_SIZE := Vector2(72, 58)
@@ -627,8 +629,8 @@ func _camera(action: Callable) -> Button:
 	button.offset_bottom = -PICTURE_EDGE.y
 	return button
 
-## The stamp book, on the camera's chip with its name, just left of the camera: a main way in, so a full
-## centimetre tall (STAMPS_TALL).
+## The stamp book, on the camera's chip with its name, just left of the camera: a main way in, so it takes taps a
+## full centimetre tall (STAMPS_TALL).
 func _stamps(action: Callable) -> Button:
 	var button := Button.new()
 	button.name = "HomeStamps"
@@ -637,18 +639,20 @@ func _stamps(action: Callable) -> Button:
 	button.expand_icon = false
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_constant_override("icon_max_width", 30)
+	button.add_theme_constant_override("icon_max_width", 26)
 	button.add_theme_constant_override("h_separation", 12)
 	button.add_theme_font_override("font", _heading_font)
-	button.add_theme_font_size_override("font_size", 28)
+	button.add_theme_font_size_override("font_size", 27)
 	var fills := {"normal": UiTokens.NIGHT_GLASS, "hover": UiTokens.SECONDARY, "pressed": UiTokens.SELECTED, "hover_pressed": UiTokens.SELECTED, "disabled": UiTokens.NIGHT_GLASS}
 	for state: String in fills:
 		var style := ControlTheme.rounded(fills[state], 14, UiTokens.SECONDARY_BORDER)
 		style.set_border_width_all(2)
-		button.add_theme_stylebox_override(state, ControlTheme.padded(style, 16.0, 0.0))
+		style.expand_margin_top = -STAMPS_SLACK
+		button.add_theme_stylebox_override(state, _lowered(ControlTheme.padded(style, 16.0, 0.0)))
 	var ring := ControlTheme.rounded(Color.TRANSPARENT, 14, UiTokens.MINT)
 	ring.set_border_width_all(2)
-	button.add_theme_stylebox_override("focus", ControlTheme.padded(ring, 16.0, 0.0))
+	ring.expand_margin_top = -STAMPS_SLACK
+	button.add_theme_stylebox_override("focus", _lowered(ControlTheme.padded(ring, 16.0, 0.0)))
 	for key: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(key, UiTokens.CREAM)
 	if action.is_valid(): button.pressed.connect(action)
@@ -660,6 +664,11 @@ func _stamps(action: Callable) -> Button:
 	button.offset_top = -PICTURE_EDGE.y - STAMPS_TALL
 	button.offset_bottom = -PICTURE_EDGE.y
 	return button
+
+## `style` with its words centred on the chip it draws, under the slack.
+static func _lowered(style: StyleBox) -> StyleBox:
+	style.content_margin_top = STAMPS_SLACK
+	return style
 
 ## Shows the stamp book's button once the book is there.
 func show_stamps(available: bool) -> bool:
