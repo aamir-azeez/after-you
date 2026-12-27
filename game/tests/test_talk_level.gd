@@ -90,6 +90,8 @@ func _run_until(screen: Node, until: Callable, tap := true) -> void:
 ## One step of the camera's own clock, none while it is held.
 func _camera(talk: RefCounted) -> void:
 	if is_instance_valid(talk.shot) and talk.shot.is_processing(): talk.shot._process(0.1)
+	# Its lens too, or a line never sees it arrive.
+	if is_instance_valid(talk.shot) and is_instance_valid(talk.shot._lens) and talk.shot._lens.is_processing(): talk.shot._lens._process(0.1)
 
 func _tap(view: Control) -> void:
 	var press := InputEventMouseButton.new()
@@ -209,7 +211,7 @@ func _played(evidence: Dictionary) -> void:
 	var floored: String = screen.sim.state_hash()
 	var targets: Dictionary = screen.world.actor_targets.duplicate()
 	await _run_until(screen, func() -> bool: return talk.view.panel._more.visible)
-	_check(talk.shot.there(), "Whoever stepped aside has arrived before the first words are out")
+	_check(talk.shot.there(), "Whoever stepped aside, and the camera, have arrived before the first words are out")
 	var looked: Dictionary = talk.shot._wide
 	var stands := {}
 	for id: String in talk.shot._all: stands[id] = [talk.shot._spot(id), talk.shot._tall(id)]
