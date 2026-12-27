@@ -242,9 +242,9 @@ func build(lantern_spots: Dictionary) -> void:
 				for stop: String in entry.stops: _shown.append([id, stop])
 			entry.piece = Raft.build(raft_style, centres, rect.size, _world.terrain, wheels, shores, drive.get("cranks", []))
 			if platform.has("pace_cm"): entry.piece.rate = float(platform.pace_cm) / 100.0
-			# A set's car on wheels: the signal that sends it shows its link, and a letter where it stops would lie on thin air.
+			# A set's car on wheels: the signal that sends it shows its link.
 			if Sets.row(entry.piece.style).has("lift"):
-				for stop: String in entry.stops: _world.pair_tags.skip("", stop)
+				for stop: String in entry.stops: _world.control_links.skip("", stop)
 			# A wheel the raft's own rope winds onto is that rope's link to every stop (shown_links).
 			for index: int in entry.piece.wound:
 				for stop: String in entry.stops: _shown.append([wheel_ids[index], stop])

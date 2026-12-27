@@ -548,9 +548,9 @@ func _status_lamp(at: Vector3, size: float, lamp_name: String) -> MeshInstance3D
 
 func _build_gate_links(view: Dictionary) -> void:
 	_skip_water_links()
-	# A ramp's winch is joined to its ramp by the drum's own rope (_build_ramps): no pipe, no tag.
+	# A ramp's winch is joined to its ramp by the drum's own rope (_build_ramps): no pipe.
 	var ramps := _ramp_routes()
-	for ramp_id: String in ramps: pair_tags.skip(str(ramps[ramp_id][0]), ramp_id)
+	for ramp_id: String in ramps: control_links.skip(str(ramps[ramp_id][0]), ramp_id)
 	for gate: Dictionary in view.get("gates", []):
 		var route: Dictionary = {}
 		for candidate: Dictionary in view.bridges + view.get("stairs", []):
@@ -558,10 +558,9 @@ func _build_gate_links(view: Dictionary) -> void:
 		if route.is_empty(): continue
 		var when: Dictionary = gate.get("when", {})
 		var references := PairTags.predicate_references(when)
-		# A crossing over the water needs no tag from the tide's wheel: the water itself shows
-		# when the tide opens it (stones above it, a jetty floated up, the sand bar dry). Only a
-		# step off a floor that no water reaches shares the wheel's letter.
-		if not (_is_stub(route) and waters.body_of(route.rect_cm).is_empty()): pair_tags.skip("tide", str(route.id))
+		# A crossing over the water needs no pipe from the tide's wheel: the water itself joins
+		# them (stones above it, a jetty floated up, the sand bar dry).
+		if not (_is_stub(route) and waters.body_of(route.rect_cm).is_empty()): control_links.skip("tide", str(route.id))
 		if when.has("any") and "basin" in references and "tide" in references:
 			_catwalks.append(str(route.id))
 			_build_slack_mark(route)
@@ -574,7 +573,7 @@ func _build_gate_links(view: Dictionary) -> void:
 				if not sea.is_empty(): _build_post_mark(route, sea)
 			elif str(route.id) not in _catwalks and "basin" in references and "tide" not in references:
 				_build_dry_mark(route)
-			pair_tags.skip("", str(route.id))
+			control_links.skip("", str(route.id))
 			continue
 		# The sea gate out waits on the key from the mill: a large key sign over
 		# the gate, facing the chamber and the gate in.

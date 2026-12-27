@@ -255,19 +255,18 @@ func _gate(leg: Dictionary, entry: Dictionary) -> void:
 			# whose origin is the surface.
 			var foam := WaterlineFoam.build(gate, "GateFoam")
 			foam.line(Vector3(0.0, WaterlineFoam.FOAM_LIFT, 0.0), GATE_WIDTH - 0.12, 0.0)
-			entry.merge({"stop": leg.stop, "gate": gate, "plank": Parts.sluice_gate(GATE_WIDTH, Vector3.ZERO, gate, GATE_TALL), "foam": foam, "gate_shown": 0.0, "gate_target": 0.0})
+			entry.merge({"from_id": str(leg.get("from_id", "")), "stop": leg.stop, "gate": gate, "plank": Parts.sluice_gate(GATE_WIDTH, Vector3.ZERO, gate, GATE_TALL), "foam": foam, "gate_shown": 0.0, "gate_target": 0.0})
 			_pose_gate(entry)
 			return
 		reach += 0.1
 
-## Each sluice gate with what holds it: {control, node, at, post} (one of its
-## posts, in the gate's space), for the control's plaque (kit/pair_tags.gd).
-func gate_posts() -> Array:
+## Every post a letter can hang on, for kit/pair_tags.gd: {ids (what it stands for: "stop:<spot>" for a sluice
+## gate's, "current:<spot>" for the one a hoist's load leaves from), node, at (its foot, in the node's space), post}.
+func letter_posts() -> Array:
 	var found: Array = []
 	for leg: Dictionary in _legs:
-		if not leg.has("gate"): continue
-		for id: String in PairTags.predicate_references(leg.stop):
-			found.append({"control": id, "node": leg.gate, "at": Vector3(GATE_WIDTH * 0.5 - 0.03, 0, 0), "post": {"top": GATE_TALL, "radius": 0.03}})
+		if leg.has("gate"): found.append({"ids": ["stop:" + str(leg.from_id)], "node": leg.gate, "at": Vector3(GATE_WIDTH * 0.5 - 0.03, 0, 0), "post": {"top": GATE_TALL, "radius": 0.03}})
+		if leg.has("trolley"): found.append({"ids": ["current:" + str(leg.from_id)], "node": root, "at": leg.start + leg.side * POST_SIDE, "post": {"top": float(leg.line), "radius": POST * 0.5}})
 	return found
 
 ## Puts a leg's gate plank where `gate_shown` has it.

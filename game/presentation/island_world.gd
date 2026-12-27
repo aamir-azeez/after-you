@@ -1870,6 +1870,7 @@ func _clear_stage_marks() -> void:
 	owner_marks.clear()
 	pair_tags.clear()
 	control_links.clear()
+	control_links.forget_skips()
 	crossing_anchors.clear()
 	route_barriers.clear()
 

@@ -73,8 +73,6 @@ const DATA := {
 	"ground": {"*": "boardwalk", "path": "reed_bank", "reeds": "reed_bank", "bank": "reed_bank", "office": "timber"},
 	"picks": {"lamp": "lantern", "shrub": "green", "bank": "moss", "fence": "picket", "trim": "flowers", "clutter": "barrel"},
 	"tag": "wooden_plaque",
-	# Every control also keeps its letter tile at its foot, as its crossing does at its end.
-	"foot_tiles": true,
 	# The cover is the whole fog; no low banks (kit/fog.gd) over it.
 	"fog": "none",
 	# The pan at the top of the lift gets its own winch and rope (kit/new_pieces.gd _drive).

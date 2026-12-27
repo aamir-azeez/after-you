@@ -128,7 +128,7 @@ func show_stage(stage: Dictionary) -> void:
 	await Gorge.build(self, dressing.get("gorge", {}))
 
 ## A control the dressing lists in "water_driven" (a sluice, a gate the water
-## itself moves) has no drawn link: no pipe, no tag.
+## itself moves) has no pipe; its letter stays at both ends (kit/pair_tags.gd).
 func _build_gate_links(view: Dictionary) -> void:
 	_skip_water_links()
 	super(view)
@@ -136,7 +136,7 @@ func _build_gate_links(view: Dictionary) -> void:
 ## What the water itself shows needs no drawn link (_build_gate_links); a world that draws its
 ## own gate links (tide_world) calls this too.
 func _skip_water_links() -> void:
-	for id: Variant in dressing.get("water_driven", []): pair_tags.skip(str(id))
+	for id: Variant in dressing.get("water_driven", []): control_links.skip(str(id))
 
 ## A lever the dressing's "drained_by" lists works a sluice: water stands over
 ## every crossing a gate holds shut on it while it is off, and drains away to show

@@ -938,7 +938,7 @@ func _build_items(stage: Dictionary) -> void:
 		_current_piece = CurrentKit.build(look if not look.is_empty() else _piece_style("current", str(first.get("control_id", ""))), legs, terrain, _current_water.bind(view), view)
 		_current_piece.tie_winders(pad_pieces)
 		if new_pieces != null: new_pieces.tie_drives(_current_piece)
-		for held: Dictionary in _current_piece.gate_posts(): pair_tags.tag(held.control, PairTags.POST, held.at, held.node, held.post)
+		for held: Dictionary in _current_piece.letter_posts(): pair_tags.post(held.ids, held.at, held.node, held.post)
 		_ride_current(legs)
 		_current_piece.add_rafts(_item_pieces.keys(), terrain)
 	await _build_step()

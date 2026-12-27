@@ -1,40 +1,41 @@
 extends RefCounted
 ## World kit: pair tags, the small lettered tiles that tie a control (a pad, a
-## lever, a selector, a receiver) to each gate it works. The pairs come from
-## the stage's own control-to-gate wiring (its gates' pad_id, lever_id,
-## second_lever_id, ball_pad_id and `when` references): each wired control
-## gets the next letter A to J and a muted colour, shown on a tile at every
-## gate it works (the outputs). An input a pip walks up to and works (a lever,
-## a selector, a pressure pad: PROMPTED) has no floor tile: its letter shows in
-## the play screen's action pop-up while the live pip is at it (prompt(), drawn
-## by kit/pair_chip.gd, lit while the control is on). A ball pad keeps a tile
-## beside it, as no pop-up carries its letter. A light receiver is a result,
-## not an input: its letter is on a plaque on its own lamp post (no floor tile
-## beside it), which lights only while one of its gates stands open, and its
-## inputs are what a pip works to light it (_light_inputs: the mirrors and
-## selectors on its paths, the pads and levers that light their lamps), which
-## carry its letter in the pop-up and show its pair near. A gate several controls work
-## shows their tiles side by side in one short row; a control whose tile and
-## gate tile would touch shows it once, and every row is placed on its own
-## floor clear of the controls, the ownership marks, the decks and other rows,
-## by the gate's entrance or, without room there, by its far end. A world overrides with skip() (a control or gate it shows some other
-## way) and tag() (a tile on a sign it builds itself, or a plaque on a post of
-## something it moves that is no crossing: a current's sluice gate); it supplies the floor
+## lever, a selector, a receiver) to everything it moves. The pairs come from the
+## stage's own wiring (pairs_of): its gates' pad_id, lever_id, second_lever_id,
+## ball_pad_id and `when` references, and what is no crossing: a hoist, a basket or a
+## raft on a current's leg, the sluice that stops one, a hatch a lever unbolts, a crane
+## a board brakes. Each wired control gets the next letter A to J and a muted colour,
+## shown at the control itself and at everything it moves, in every level, in full
+## colour all the time: one letter an end, the same at both. A thing several controls
+## move shows their letters side by side. While the live pip is at an input its letter
+## is in the play screen's action pop-up too (prompt(), drawn by kit/pair_chip.gd).
+##
+## Where a letter sits:
+## - on the model, where it has a post for one (post(): a hoist's, the mill wheel's, a
+##   sluice's; a light receiver's own lamp post, _plaque): a plate facing the camera;
+## - else on a tile flat on the floor: beside the control, and at the crossing's entrance
+##   or, without room there, its far end, before the barrier that shuts it. A control that
+##   stands at what it moves (SHARED) has one tile for the two of them.
+## Every row lies on its own floor clear of the controls, the ownership marks, the decks
+## and other rows. A receiver is a result, not an input: its plate lights only while one of
+## its gates stands open, and its inputs are what a pip works to light it (_light_inputs:
+## the mirrors and selectors on its paths, the pads and levers that light their lamps),
+## which carry its letter in the pop-up and on a tile beside them, and show its pair near.
+## A world overrides with skip() (only a control that stands on the very thing it moves)
+## and tag() (a tile on a sign it builds itself); it supplies the floor
 ## point of a control (_pair_control_anchor), of a gate's crossing's ends,
 ## the entrance first (_pair_gate_anchors), a receiver's lamp post
 ## (_pair_receiver_post: {top, radius}) and anything else of its own a tile keeps clear of
 ## (_pair_keep_clear: discs {centre, radius} or {rect}, with an optional y).
 ##
-## States, from the snapshot alone and per tile: faint (a soft wash of the
-## colour and a whisper of the letter), near (full colour, a lighter face, a
-## solid letter) while either spirit stands within NEAR_CM of one of the
+## States, from the snapshot alone and per tile: at rest (the whole colour, an ink letter),
+## near (a lighter face) while either spirit stands within NEAR_CM of one of the
 ## pair's inputs on its floor, and lit (a bright glowing fill, its ink letter,
 ## and a pool of warm light around the tile): a lever's or pad's tiles while
 ## it is on or held; a selector's or receiver's tile at a gate only while that
 ## gate stands open at a value it asks of the selector, so a selector lights
-## the one gate end its value opens; a receiver's plaque while any of its
-## gates is open. On a plaque's metal the faint state shows a little more
-## (PLAQUE_FAINT_ALPHA), so its letter still reads. The world
+## the one gate end its value opens; a receiver's plate while any of its
+## gates is open. The world
 ## hands the stage over with prepare() and the tiles are laid out when first
 ## shown or read, after every world has built its own scenery.
 ## Past ten pairs the letters start again with a band down the tile's edge
@@ -49,8 +50,8 @@ extends RefCounted
 ## Presentation only: built from the hashed stage and fed the snapshot;
 ## nothing here feeds the simulation, a recording or a checkpoint, so a replay
 ## shows what play showed. Cost: one mesh and one material per stage (a sign
-## tile adds one small mesh; plaques share a second material, each a small
-## mesh and four shared-material parts); present() works out the states, a few distance
+## tile adds one small mesh, a post's plate a small mesh and four
+## shared-material parts); present() works out the states, a few distance
 ## checks, and sets the material only when they change. What lights a
 ## receiver is traced once per stage, every way its mirrors and selectors can turn. The letter meshes, the
 ## pop-up's font and the shader are made once a session and let go through
@@ -68,10 +69,16 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const SHADER := preload("res://presentation/kit/pair_tags.gdshader")
 ## A tile is TAG across; tiles keep GAP from each other and from what they avoid.
-const TAG := 0.28
+const TAG := 0.42
 const GAP := 0.05
-## Tags whose places are closer than this (same floor) join one row.
-const CLUSTER := 0.34
+## The places of one pair closer than this (same floor) join one row, and a control's own
+## place joins what it moves from SHARED away: it stands at it, so one letter does for both.
+## Crossings the same controls move, their entrances under NEIGHBOURS apart, share one row.
+const CLUSTER := 0.48
+const SHARED := 0.9
+const NEIGHBOURS := 1.4
+## A row of more tiles than this folds into two lines.
+const LINE_MAX := 3
 ## Every layer (rim, face, bands, letter) lies this far over the floor: over
 ## everything a floor draws on its walking surface (its seams, planks and
 ## trims, Surfaces.RELIEF_TOP) by more than the depth buffer tells apart, and
@@ -81,11 +88,11 @@ const LIFT := FloorSpots.LIFT
 ## The token: its coloured face is FACE of the tile across, a rounded square
 ## set a little up in its frame, whose darker edge shows EDGE below it so the
 ## frame looks raised. The letter is LETTER_SHARE of the face tall.
-const FACE := 0.72
+const FACE := 0.82
 const FACE_ROUND := 0.16
-const FACE_UP := 0.006
-const EDGE := 0.007
-const LETTER_SHARE := 0.58
+const FACE_UP := 0.007
+const EDGE := 0.011
+const LETTER_SHARE := 0.72
 const LETTER_HEIGHT := TAG * FACE * LETTER_SHARE
 ## The game's rounded UI letter, made flat once per letter.
 const FONT := preload("res://assets/fonts/fredoka.ttf")
@@ -100,46 +107,40 @@ const FRAMES := {
 const DEFAULT_FRAME := &"painted_tile"
 ## A chipped stone outline, as shares of the tile from its centre, clockwise from above.
 const CHIPPED := [Vector2(-0.442, -0.467), Vector2(0.392, -0.475), Vector2(0.475, -0.392), Vector2(0.467, 0.408), Vector2(0.375, 0.475), Vector2(-0.408, 0.467), Vector2(-0.475, 0.375), Vector2(-0.467, -0.408)]
-const BAND := 0.012
+const BAND := 0.018
 const LETTERS := "ABCDEFGHIJ"
 ## Ten muted colours, each at least 20 (CIE76) from the others and from the
 ## owners' gold and teal (tests/test_pair_tags.gd measures it).
 const PALETTE := [Color("c8806a"), Color("8fa87a"), Color("6f8fb0"), Color("c9a443"), Color("9c7aa3"), Color("4f8a8c"), Color("d99fac"), Color("7a7438"), Color("8a6a52"), Color("c2b6e6")]
 const INK := Color("2f3534")
 ## The three states' look: every number the shader (pair_tags.gdshader) uses,
-## checked apart by tests/test_pair_tags.gd. Faint: alphas per layer (rim,
-## face, letter). Near: the tile at full strength, its face NEAR_LIGHTEN toward
-## PALE, its letter solid ink. Lit: the fill LIT_LIGHTEN toward WARM and
+## checked apart by tests/test_pair_tags.gd. At rest: the pair's own colour. Near: its
+## face NEAR_LIGHTEN toward PALE. Lit: the fill LIT_LIGHTEN toward WARM and
 ## glowing at LIT_GLOW, the letter still ink, and a pool of GLOW light HALO
 ## times the tile across under it, GLOW_ALPHA strong at its centre. The pool
 ## stops half way to any other tile on its floor (glow_reach), so a glow never
 ## lies under a neighbour and an unlit tile beside a lit one stays unlit.
-const FAINT_ALPHA := Vector3(0.18, 0.2, 0.14)
-const NEAR_LIGHTEN := 0.1
+const NEAR_LIGHTEN := 0.3
 const PALE := Color("fff8e0")
 const LIT_LIGHTEN := 0.45
 const LIT_GLOW := 0.5
 const WARM := Color("ffdc94")
 const GLOW := Color("ffe696")
-const HALO := 3.6
+const HALO := 2.4
 const GLOW_ALPHA := 0.9
 ## Tiles this near in height share a floor for the pool's reach.
 const GLOW_FLOOR := 0.3
-## A receiver's plaque: a metal plate on a short arm, clamped to its lamp post
-## PLAQUE_UP over its floor (on a shorter post PLAQUE_BELOW_TOP under its lamp
-## head, never under PLAQUE_LOW), turned to face the camera. Its tile is
-## PLAQUE_SCALE times a floor tile, so its letter reads at phone size, on a
-## plate PLAQUE_MARGIN of it across with a darker rim and clamp. Faint, its
-## layers (rim, face, letter) show PLAQUE_FAINT_ALPHA strong over the metal.
+## A post's plate: metal, on a short arm, clamped to the post
+## PLAQUE_UP over its foot (on a shorter post PLAQUE_BELOW_TOP under its
+## top, never under PLAQUE_LOW), turned to face the camera, PLAQUE_MARGIN wider than its
+## tiles all round with a darker rim and clamp.
 const PLAQUE_UP := 1.1
 const PLAQUE_BELOW_TOP := 0.45
 const PLAQUE_LOW := 0.3
-const PLAQUE_SCALE := 1.45
-const PLAQUE_MARGIN := 1.12
+const PLAQUE_MARGIN := 0.025
 const PLAQUE_METAL := Color("697a88")
-const PLAQUE_FAINT_ALPHA := Vector3(0.34, 0.38, 0.55)
 ## The shader's uniforms, by name (pair_tags.gdshader).
-const LOOK := {&"faint_alpha": FAINT_ALPHA, &"near_lighten": NEAR_LIGHTEN, &"pale": PALE, &"lit_lighten": LIT_LIGHTEN, &"lit_glow": LIT_GLOW, &"warm": WARM, &"glow": GLOW, &"glow_alpha": GLOW_ALPHA}
+const LOOK := {&"near_lighten": NEAR_LIGHTEN, &"pale": PALE, &"lit_lighten": LIT_LIGHTEN, &"lit_glow": LIT_GLOW, &"warm": WARM, &"glow": GLOW, &"glow_alpha": GLOW_ALPHA}
 ## The shader keeps a state for this many tiles (a pair's tile in a row, or on
 ## a sign); past MAX_PAIRS (three bands) a stage warns, and tiles from the last
 ## slot on share its state.
@@ -155,21 +156,22 @@ const NEAR_HEIGHT_CM := 40
 ## Where a row may go from its place, nearest first: its place, then steps of
 ## STEP in eight directions, out to RINGS steps.
 const STEP := 0.12
-const RINGS := 10
-## A control with no room on its own floor shows its tile on a floor this near.
+const RINGS := 12
+## A control with no room on its own floor shows its tile on a floor this near, and a moved
+## thing over water on the nearest shore within ASHORE.
 const BESIDE := 1.0
+const ASHORE := 4.0
 ## Which end of a pair a hand-placed tile marks.
 const CONTROL := &"control"
 const GATE := &"gate"
 const SIGN := &"sign"
-const POST := &"post"
 ## Gate keys that name a control, besides a `when` tree.
 const GATE_KEYS := ["pad_id", "lever_id", "second_lever_id", "ball_pad_id"]
 ## The stage lists an input may come from (the receivers from its optics).
 const GROUPS := ["pressure_pads", "ball_pads", "levers", "controls", "receivers"]
-## Inputs whose letter the action pop-up carries, so they have no floor tile:
+## Inputs whose letter the action pop-up carries as well:
 ## levers and selectors (worked with the action button) and pressure pads (a
-## pip stands on them). Ball pads keep their tile; receivers show a plaque.
+## pip stands on them).
 const PROMPTED := ["levers", "controls", "pressure_pads"]
 const PLAQUED := "receivers"
 ## The pop-up's chip, in the play screen's canvas pixels (1280 by 720 at the
@@ -191,13 +193,13 @@ static var _chip_font: FontVariation
 var _world: Node3D
 var _skips: Array = []
 var _signs: Array = []
+## The posts the world's pieces offer (post()): [{ids, at, parent, post}].
+var _posts: Array = []
 var _pairs: Array[Dictionary] = []
 var _rows: Array[Dictionary] = []
 ## Every tile drawn, by its state slot: {pair (index), gates (route ids)}.
 var _tiles: Array[Dictionary] = []
 var _material: ShaderMaterial
-## The plaques' material: the same states, a stronger faint.
-var _plaque_material: ShaderMaterial
 var _node: MeshInstance3D
 ## Every node the kit drew this stage (the tiles, signs' tiles and plaques),
 ## taken down by clear().
@@ -222,11 +224,11 @@ func clear() -> void:
 	_made.clear()
 	_skips.clear()
 	_signs.clear()
+	_posts.clear()
 	_pairs.clear()
 	_rows.clear()
 	_tiles.clear()
 	_material = null
-	_plaque_material = null
 	_node = null
 	_states = PackedVector2Array()
 	_view = {}
@@ -235,22 +237,32 @@ func clear() -> void:
 func made() -> Array[Node]:
 	return _made.duplicate()
 
-## Leaves out control `control_id` (every gate when `gate_id` is ""), or every
-## control of gate `gate_id` when `control_id` is "".
+## Leaves out control `control_id` (everything it moves when `gate_id` is ""), or every
+## control of what `gate_id` names when `control_id` is "": only for a control that stands on the
+## very thing it moves (PAIR_TAG_OVERRIDES, tests/test_shared_paths.gd).
 func skip(control_id: String, gate_id: String = "") -> void:
 	_skips.append([control_id, gate_id])
 
-## A tile the world places itself: on a sign it builds (side SIGN, `at` in
-## `parent`'s space, lying in the parent's x and z), or on a plaque facing the
-## camera on a post it builds (side POST: `at` its foot and `post` {top, radius}
-## in `parent`'s space).
-func tag(control_id: String, side: StringName, at: Vector3, parent: Node3D, post: Dictionary = {}) -> void:
-	if side in [SIGN, POST]: _signs.append({"control": control_id, "side": side, "at": at, "parent": parent, "post": post})
+## A tile the world places itself, on a sign it builds (side SIGN): `at` in
+## `parent`'s space, lying in the parent's x and z.
+func tag(control_id: String, side: StringName, at: Vector3, parent: Node3D) -> void:
+	if side == SIGN: _signs.append({"control": control_id, "at": at, "parent": parent})
+
+## A post of something that moves (`ids`: the crossings it stands for, or a move's id, _moves),
+## where the letters of whatever moves it hang on one plate facing the camera: `at` its foot and `post`
+## {top, radius} in `parent`'s space. It takes the place of the tiles those would have.
+func post(ids: Array, at: Vector3, parent: Node3D, post_size: Dictionary) -> void:
+	_posts.append({"ids": ids, "at": at, "parent": parent, "post": post_size})
+
+## Whether a post carries the letters of what `id` names.
+func posted(id: String) -> bool:
+	return _posts.any(func(entry: Dictionary) -> bool: return id in entry.ids and is_instance_valid(entry.parent))
 
 ## The stage's pairs, from `view`'s wiring: {control, entity, kind (lever,
 ## pad or other), group (the GROUPS list it comes from), prompted (its letter
-## shows in the action pop-up, not on the floor), gates (route dictionaries),
-## values (route id -> the values a gate needs of a selector, [] for any),
+## shows in the action pop-up too), gates (route dictionaries), moves (what it moves that is
+## no crossing, _moves),
+## values (route or move id -> the values a gate needs of a selector, [] for any),
 ## inputs (what a pip works for it: [{id, entity, group}], the control itself,
 ## or what lights a receiver), index}, in the order the gates meet them.
 static func pairs_of(view: Dictionary, skips: Array = []) -> Array[Dictionary]:
@@ -260,29 +272,80 @@ static func pairs_of(view: Dictionary, skips: Array = []) -> Array[Dictionary]:
 	for route: Dictionary in view.get("bridges", []) + view.get("stairs", []): routes[str(route.id)] = route
 	var found: Array[Dictionary] = []
 	var by_control: Dictionary = {}
+	var pair_of := func(control: String) -> Dictionary:
+		if not by_control.has(control):
+			by_control[control] = {"control": control, "entity": entities[control], "kind": _kind(view, control), "group": groups[control], "prompted": groups[control] in PROMPTED, "gates": [], "moves": [], "values": {}, "index": found.size()}
+			found.append(by_control[control])
+		return by_control[control]
 	for gate: Dictionary in view.get("gates", []):
 		var route_id := str(gate.get("route_id", ""))
 		if not routes.has(route_id): continue
 		for control: String in references(gate):
 			if not entities.has(control) or skipped(skips, control, route_id): continue
-			if not by_control.has(control):
-				by_control[control] = {"control": control, "entity": entities[control], "kind": _kind(view, control), "group": groups[control], "prompted": groups[control] in PROMPTED, "gates": [], "values": {}, "index": found.size()}
-				found.append(by_control[control])
-			if routes[route_id] not in by_control[control].gates: by_control[control].gates.append(routes[route_id])
-			by_control[control].values[route_id] = _values(gate.get("when", {}), control)
-	# A current's stop is a drawn sluice gate, no crossing: what holds it shut
-	# has a letter too, on the gate's post (tag(), POST).
-	for leg: Dictionary in view.get("current_legs", []):
-		for control: String in predicate_references(leg.get("stop", {})):
-			if not entities.has(control) or by_control.has(control) or skipped(skips, control, ""): continue
-			by_control[control] = {"control": control, "entity": entities[control], "kind": _kind(view, control), "group": groups[control], "prompted": groups[control] in PROMPTED, "gates": [], "values": {}, "index": found.size()}
-			found.append(by_control[control])
+			var pair: Dictionary = pair_of.call(control)
+			if routes[route_id] not in pair.gates: pair.gates.append(routes[route_id])
+			pair.values[route_id] = _values(gate.get("when", {}), control)
+	for move: Dictionary in _moves(view):
+		for control: String in move.by:
+			if not entities.has(control) or skipped(skips, control, move.id): continue
+			var pair: Dictionary = pair_of.call(control)
+			if not pair.values.has(move.id): pair.moves.append(move)
+			pair.values[move.id] = pair.values.get(move.id, []) + move.by[control]
 	var lights := _light_inputs(view)
 	for pair: Dictionary in found:
 		# A receiver nothing a pip works lights (a fixed beam) is read at itself.
 		var ids: Array = lights.get(pair.control, [pair.control]) if pair.group == "receivers" else [pair.control]
 		pair["inputs"] = ids.filter(func(id: String) -> bool: return entities.has(id)).map(func(id: String) -> Dictionary: return {"id": id, "entity": entities[id], "group": groups[id]})
 	return found
+
+## What the stage's controls move that is no crossing: [{id, at (its place, terrain space), by (control id ->
+## the values it asks of a selector, [] for any)}]:
+## - "stop:<spot>", the sluice gate across a current's leg from an item spot;
+## - "current:<spot>", what a leg carries off that spot (a hoist's sack, a basket, the stream's raft). A
+##   control that works the leg's sluice too shows on the sluice alone;
+## - "drop:<id>", a hatch a lever unbolts;
+## - "swing:<id>", a crane a board brakes.
+static func _moves(view: Dictionary) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var spots: Dictionary = {}
+	for spot: Dictionary in view.get("item_spots", []): spots[str(spot.id)] = _place_of(spot.position_cm, float(spot.get("height_cm", 0)) / 100.0)
+	var add := func(id: String, at: Vector3, by: Dictionary) -> void:
+		for move: Dictionary in found:
+			if move.id != id: continue
+			for control: String in by: move.by[control] = move.by.get(control, []) + by[control]
+			return
+		if not by.is_empty(): found.append({"id": id, "at": at, "by": by})
+	var stops: Dictionary = {}
+	for leg: Dictionary in view.get("current_legs", []):
+		for control: String in predicate_references(leg.get("stop", {})):
+			add.call("stop:" + str(leg.from), spots.get(str(leg.from), Vector3.INF), {control: []})
+			stops[control + ">" + str(leg.from)] = true
+	for leg: Dictionary in view.get("current_legs", []):
+		var by: Dictionary = {}
+		if leg.has("control_id"): by[str(leg.control_id)] = [str(leg.value)] if leg.has("value") else []
+		for control: String in predicate_references(leg.get("when", {})):
+			if not by.has(control) and not stops.has(control + ">" + str(leg.from)): by[control] = _values(leg.when, control)
+		add.call("current:" + str(leg.from), spots.get(str(leg.from), Vector3.INF), by)
+	for drop: Dictionary in view.get("drops", []):
+		if str(drop.get("requires_lever", "")).is_empty(): continue
+		var height := 0.0
+		for island: Dictionary in view.get("islands", []):
+			if str(island.id) == str(drop.get("surface_id", "")): height = float(island.get("height_cm", 0)) / 100.0
+		for bridge: Dictionary in view.get("bridges", []):
+			if str(bridge.id) == str(drop.get("surface_id", "")): height = float(bridge.get("height_cm", 0)) / 100.0
+		var r: Array = drop.rect_cm
+		add.call("drop:" + str(drop.id), _place_of([(r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5], height), {str(drop.requires_lever): []})
+	for swing: Dictionary in view.get("swings", []):
+		var under := -INF
+		for floor: Dictionary in FloorSpots.floors_of(view):
+			if (floor.rect as Rect2).grow(BESIDE).has_point(Vector2(swing.pivot_cm[0], swing.pivot_cm[1]) / 100.0): under = maxf(under, float(floor.y))
+		var by: Dictionary = {}
+		for control: String in predicate_references(swing.get("brake", {})): by[control] = []
+		add.call("swing:" + str(swing.id), _place_of(swing.pivot_cm, under), by)
+	return found
+
+static func _place_of(cm: Array, height: float) -> Vector3:
+	return Vector3(float(cm[0]) / 100.0, height, float(cm[1]) / 100.0)
 
 ## Per receiver, what a pip works to light it (LightPieces' rules, traced by
 ## BeamField, the game's own rule), in the stage's order: the turnable
@@ -424,10 +487,9 @@ func build(view: Dictionary) -> void:
 	if not FRAMES.has(_frame): _frame = DEFAULT_FRAME
 	_states.resize(MAX_STATES)
 	_states.fill(Vector2.ZERO)
-	var plaqued := _pairs.filter(func(pair: Dictionary) -> bool: return pair.group == PLAQUED)
-	if _rows.reduce(func(sum: int, row: Dictionary) -> int: return sum + row.pairs.size(), 0) + _signs.size() + plaqued.size() > MAX_STATES: push_warning("PairTags: more tiles than the shader's %d states; the last ones share one" % MAX_STATES)
-	_plaque_material = null
-	_material = _look(FAINT_ALPHA)
+	var plates := _plates()
+	if _tiles.size() + _signs.size() + plates.reduce(func(sum: int, plate: Dictionary) -> int: return sum + plate.pairs.size(), 0) > MAX_STATES: push_warning("PairTags: more tiles than the shader's %d states; the last ones share one" % MAX_STATES)
+	_material = _look()
 	if not _rows.is_empty():
 		_node = MeshInstance3D.new()
 		_node.name = "PairTags"
@@ -436,75 +498,94 @@ func build(view: Dictionary) -> void:
 		_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Measured row by row, like a folded batch: one mesh spanning floors at
 		# several heights is still only flat tiles to code that looks for scenery.
-		_node.set_meta(StaticBatch.PARTS_META, _rows.map(func(row: Dictionary) -> Array: return [Transform3D(Basis.IDENTITY, row.at), AABB(Vector3(-(row.rect as Rect2).size.x * 0.5, 0, -TAG * 0.5), Vector3((row.rect as Rect2).size.x, LIFT, TAG))]))
+		_node.set_meta(StaticBatch.PARTS_META, _rows.map(func(row: Dictionary) -> Array: return [Transform3D(Basis.IDENTITY, row.at), AABB(Vector3(-(row.rect as Rect2).size.x * 0.5, 0, -(row.rect as Rect2).size.y * 0.5), Vector3((row.rect as Rect2).size.x, LIFT, (row.rect as Rect2).size.y))]))
 		_world.get("terrain").add_child(_node)
 		_made.append(_node)
 	for sign: Dictionary in _signs:
 		var pair := _pair(str(sign.control))
 		if pair.is_empty() or not is_instance_valid(sign.parent): continue
-		if sign.side == POST:
-			_plaque(pair, sign.parent, sign.at, sign.post)
-			continue
 		var node := MeshInstance3D.new()
 		node.name = "PairTagSign"
 		# A sign's tile glows on its own face: no pool of light in the air.
 		node.mesh = _bake([{"at": sign.at, "pairs": [pair.index], "slots": {pair.index: _tiles.size()}}], false)
-		_tiles.append({"pair": pair.index, "gates": pair.gates.map(func(route: Dictionary) -> String: return str(route.id))})
+		_tiles.append({"pair": pair.index, "gates": _ids_of(pair)})
 		node.material_override = _material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(sign.parent as Node3D).add_child(node)
 		_made.append(node)
-	for pair: Dictionary in plaqued: _plaque(pair, _world.get("terrain"), pair.anchor, _world.call(&"_pair_receiver_post", pair.entity))
+	for plate: Dictionary in plates: _plaque(plate)
 
-## The tiles' material: the kit's LOOK, faint at `faint` (alphas per layer),
-## reading the stage's states.
-func _look(faint: Vector3) -> ShaderMaterial:
+## Every plate on a post: {name, parent, at, post, pairs (indices left to right), gates (index -> what of the pair's
+## it stands for)}: each receiver's on its lamp post, and each post a piece offers whose thing a control moves.
+func _plates() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for pair: Dictionary in _pairs:
+		if pair.group == PLAQUED: found.append({"name": str(pair.control), "parent": _world.get("terrain"), "at": pair.anchor, "post": _world.call(&"_pair_receiver_post", pair.entity), "pairs": [pair.index], "gates": {pair.index: _ids_of(pair)}})
+	for entry: Dictionary in _posts:
+		if not is_instance_valid(entry.parent): continue
+		var plate := {"name": str(entry.ids[0]).validate_node_name(), "parent": entry.parent, "at": entry.at, "post": entry.post, "pairs": [], "gates": {}}
+		for pair: Dictionary in _pairs:
+			var moved := _ids_of(pair).filter(func(id: String) -> bool: return id in entry.ids)
+			if moved.is_empty(): continue
+			plate.pairs.append(pair.index)
+			plate.gates[pair.index] = moved
+		if not plate.pairs.is_empty(): found.append(plate)
+	return found
+
+## The ids of everything `pair` moves: its crossings, then its moves.
+static func _ids_of(pair: Dictionary) -> Array:
+	return (pair.gates as Array).map(func(route: Dictionary) -> String: return str(route.id)) + (pair.moves as Array).map(func(move: Dictionary) -> String: return str(move.id))
+
+## The tiles' material: the kit's LOOK, reading the stage's states.
+func _look() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
 	# Under the spirits' ground shadows, which are see-through too.
 	material.render_priority = -1
 	for uniform: StringName in LOOK:
 		material.set_shader_parameter(uniform, LOOK[uniform])
-	material.set_shader_parameter(&"faint_alpha", faint)
 	material.set_shader_parameter(&"states", _states)
 	return material
 
-## `pair`'s plaque on a post under `under` (PLAQUE_UP over its foot `foot`; a
-## receiver's lamp post, or one the world tagged), facing the camera:
+## A plate on its post (_plates), PLAQUE_UP over the post's foot, facing the camera:
 ## an arm out from a clamp round the post, a plate with a darker rim leaning
 ## back until it faces the camera, its top edge clear of the post, and on it
-## the pair's tile, lit for every gate the receiver works.
-func _plaque(pair: Dictionary, under: Node3D, foot: Vector3, post: Dictionary) -> void:
-	if _plaque_material == null: _plaque_material = _look(PLAQUE_FAINT_ALPHA)
+## the pairs' tiles side by side.
+func _plaque(plate: Dictionary) -> void:
+	var under: Node3D = plate.parent
+	var foot: Vector3 = plate.at
+	var post_size: Dictionary = plate.post
 	var facing: Vector3 = (_world.call(&"camera_from") if _world.has_method(&"camera_from") else ViewFit.CAMERA_FROM).normalized()
 	var lean := atan2(Vector2(facing.x, facing.z).length(), facing.y)
-	var side := TAG * PLAQUE_SCALE * PLAQUE_MARGIN
-	var radius := float(post.radius)
-	var out := radius + side * 0.5 * cos(lean) + 0.02
+	var side := _size(plate.pairs.size()) + Vector2(PLAQUE_MARGIN, PLAQUE_MARGIN) * 2.0
+	var radius := float(post_size.radius)
+	var out := radius + side.y * 0.5 * cos(lean) + 0.02
 	var mount := Node3D.new()
-	mount.name = "PairTagPlaque_" + str(pair.control)
-	mount.position = foot + Vector3(0, clampf(float(post.top) - foot.y - PLAQUE_BELOW_TOP, PLAQUE_LOW, PLAQUE_UP), 0)
+	mount.name = "PairTagPlaque_" + str(plate.name)
+	mount.position = foot + Vector3(0, clampf(float(post_size.top) - foot.y - PLAQUE_BELOW_TOP, PLAQUE_LOW, float(post_size.get("up", PLAQUE_UP))), 0)
 	# Its arm points toward the camera across the floor.
 	mount.rotation.y = atan2(facing.x, facing.z) - (0.0 if under == _world.get("terrain") else under.rotation.y)
 	under.add_child(mount)
 	_made.append(mount)
 	Primitives.mesh_node(Primitives.cached_box(Vector3(0.035, 0.035, out)), Primitives.shared_material(PLAQUE_METAL.darkened(0.15)), Vector3(0, 0, out * 0.5), mount)
 	Primitives.mesh_node(Primitives.cached_shape(Primitives.cylinder_mesh(radius + 0.025, 0.06)), Primitives.shared_material(PLAQUE_METAL.darkened(0.25)), Vector3(0, 0.07, 0), mount)
-	var plate := Node3D.new()
-	plate.position = Vector3(0, 0, out)
-	plate.rotation.x = lean
-	mount.add_child(plate)
-	Primitives.mesh_node(Primitives.cached_box(Vector3(side, 0.022, side)), Primitives.shared_material(PLAQUE_METAL), Vector3(0, -0.012, 0), plate)
-	Primitives.mesh_node(Primitives.cached_box(Vector3(side + 0.035, 0.03, side + 0.035)), Primitives.shared_material(PLAQUE_METAL.darkened(0.3)), Vector3(0, -0.03, 0), plate)
+	var board := Node3D.new()
+	board.position = Vector3(0, 0, out)
+	board.rotation.x = lean
+	mount.add_child(board)
+	Primitives.mesh_node(Primitives.cached_box(Vector3(side.x, 0.022, side.y)), Primitives.shared_material(PLAQUE_METAL), Vector3(0, -0.012, 0), board)
+	Primitives.mesh_node(Primitives.cached_box(Vector3(side.x + 0.035, 0.03, side.y + 0.035)), Primitives.shared_material(PLAQUE_METAL.darkened(0.3)), Vector3(0, -0.03, 0), board)
+	var row := {"at": Vector3.ZERO, "pairs": plate.pairs, "slots": {}}
+	for index: int in plate.pairs:
+		row.slots[index] = _tiles.size()
+		_tiles.append({"pair": index, "gates": plate.gates[index]})
 	var tile := MeshInstance3D.new()
 	tile.name = "PairTagPlaqueTile"
-	tile.scale = Vector3.ONE * PLAQUE_SCALE
-	# The tile glows on its own face: no pool of light in the air.
-	tile.mesh = _bake([{"at": Vector3.ZERO, "pairs": [pair.index], "slots": {pair.index: _tiles.size()}}], false)
-	_tiles.append({"pair": pair.index, "gates": pair.gates.map(func(route: Dictionary) -> String: return str(route.id))})
-	tile.material_override = _plaque_material
+	# The tiles glow on their own faces: no pool of light in the air.
+	tile.mesh = _bake([row], false)
+	tile.material_override = _material
 	tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	plate.add_child(tile)
+	board.add_child(tile)
 	ContactShadows.raised(mount)
 
 ## Every tile the stage shows: {control, letter, band, index, sides (CONTROL
@@ -588,18 +669,16 @@ func present(state: Dictionary) -> void:
 	var players: Dictionary = state.get("players", {})
 	var near: Array[bool] = []
 	for pair: Dictionary in _pairs: near.append(_spirit_near(pair, players))
-	var clear := _foot_tiles()
 	for index in range(_tiles.size()):
 		var tile: Dictionary = _tiles[index]
 		var slot := mini(index, MAX_STATES - 1)
 		var lit := _tile_lit(_pairs[tile.pair], tile.gates, state)
-		_next[slot] = Vector2(maxf(_next[slot].x, 1.0 if near[tile.pair] or lit or clear else 0.0), maxf(_next[slot].y, 1.0 if lit else 0.0))
+		_next[slot] = Vector2(maxf(_next[slot].x, 1.0 if near[tile.pair] or lit else 0.0), maxf(_next[slot].y, 1.0 if lit else 0.0))
 	if _next == _states: return
 	var shown := _states
 	_states = _next
 	_next = shown
 	_material.set_shader_parameter(&"states", _states)
-	if _plaque_material != null: _plaque_material.set_shader_parameter(&"states", _states)
 
 ## Whether either spirit stands near one of the pair's inputs.
 func _spirit_near(pair: Dictionary, players: Dictionary) -> bool:
@@ -618,6 +697,8 @@ func _tile_lit(pair: Dictionary, gates: Array, state: Dictionary) -> bool:
 	var value := str(state.get("controls", {}).get(str(pair.control), ""))
 	for route: String in gates:
 		var asked: Array = pair.values.get(route, [])
+		# What is no crossing goes while its control stands at a value it asks.
+		if route.contains(":") and value in asked: return true
 		if bool(open.get(route, false)) and (asked.is_empty() or value in asked): return true
 	return false
 
@@ -727,13 +808,6 @@ static func _entities(view: Dictionary, groups: Dictionary) -> Dictionary:
 
 # --- Layout -----------------------------------------------------------------------
 
-## Whether a level's prompted inputs also keep a tile at their foot (its dressing's "foot_tiles"), so a lever far from what it moves shows
-## its letter beside it as well as in the pop-up. Such a level's tiles all read at full colour, never faint: a tile is the
-## only pairing a far lever has.
-func _foot_tiles() -> bool:
-	var dressing: Variant = _world.get("dressing") if _world != null else null
-	return dressing is Dictionary and bool(dressing.get("foot_tiles", false))
-
 ## Rows: {at (floor point of the row's centre), pairs (indices left to right),
 ## sides and gates per index, rect, squeezed, clash}.
 func _layout(view: Dictionary) -> Array[Dictionary]:
@@ -746,20 +820,19 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 		# The near state reads every input's floor point, tile or not.
 		for input: Dictionary in pair.inputs:
 			input["anchor"] = anchor if input.id == pair.control else _world.call(&"_pair_control_anchor", input.entity)
-		# A prompted input's letter is in the action pop-up, a receiver's on its
-		# plaque (_plaque), not on the floor.
-		if (pair.prompted and not _foot_tiles()) or pair.group == PLAQUED: continue
-		# Beside the control on its floor, else on the nearest floor beside it
-		# (a bucket hanging in a shaft shows its tile on the rim above).
-		var ends: Array = [anchor]
-		for f: Dictionary in floors:
-			if f.crossing or absf(float(f.y) - anchor.y) < 0.06: continue
-			var rect: Rect2 = f.rect
-			var nearest := Vector2(clampf(anchor.x, rect.position.x, rect.end.x), clampf(anchor.z, rect.position.y, rect.end.y))
-			if nearest.distance_to(_flat(anchor)) <= BESIDE: ends.append(Vector3(nearest.x, float(f.y), nearest.y))
-		places.append({"kind": CONTROL, "at": anchor, "ends": ends, "pairs": [pair.index], "sides": {pair.index: [CONTROL]}, "gates": {pair.index: []}, "surfaces": []})
+			# A receiver's own letter is on its lamp post (_plates); what lights it has a tile.
+			if input.group == PLAQUED: continue
+			var known := places.filter(func(place: Dictionary) -> bool: return (place.at as Vector3).is_equal_approx(input.anchor))
+			if not known.is_empty():
+				_join(known[0], pair.index, CONTROL, "")
+				continue
+			# Beside the control on its floor, else on the nearest floor beside it
+			# (a bucket hanging in a shaft shows its tile on the rim above).
+			places.append({"kind": CONTROL, "at": input.anchor, "ends": [input.anchor] + _beside(input.anchor, floors, BESIDE), "pairs": [pair.index], "sides": {pair.index: [CONTROL]}, "gates": {pair.index: []}, "surfaces": []})
+	var lifts := _lifts(view)
 	for pair: Dictionary in _pairs:
 		for route: Dictionary in pair.gates:
+			if posted(str(route.id)): continue
 			var ends: Array = _world.call(&"_pair_gate_anchors", route)
 			if ends.is_empty(): continue
 			var joined := false
@@ -768,8 +841,10 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 			# crossing that joins the same two floors for the same control.
 			var homeless := not ends.any(func(end: Vector3) -> bool: return floors.any(func(f: Dictionary) -> bool: return not f.crossing and absf(float(f.y) - end.y) < 0.06 and (f.rect as Rect2).grow(0.05).has_point(_flat(end))))
 			var between := [str(route.get("from_surface", "")), str(route.get("to_surface", ""))]
+			# A lift is one thing at every stop it makes.
+			var lift := str(lifts.get(str(route.id), ""))
 			for place: Dictionary in places:
-				if place.kind == GATE and (place.at as Vector3).is_equal_approx(ends[0]):
+				if place.kind == GATE and ((place.at as Vector3).is_equal_approx(ends[0]) or (not lift.is_empty() and place.get("lift", "") == lift)):
 					_join(place, pair.index, GATE, str(route.id))
 					joined = true
 			for place: Dictionary in places:
@@ -779,14 +854,20 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 					joined = true
 			# A gate's tiles lie on the floors its crossing joins, by its entrance
 			# or, where that has no room, by its far end.
-			if not joined: places.append({"kind": GATE, "at": ends[0], "ends": ends, "pairs": [pair.index], "sides": {pair.index: [GATE]}, "gates": {pair.index: [str(route.id)]}, "surfaces": [str(route.get("from_surface", "")), str(route.get("to_surface", ""))]})
+			if not joined: places.append({"kind": GATE, "at": ends[0], "ends": ends, "pairs": [pair.index], "sides": {pair.index: [GATE]}, "gates": {pair.index: [str(route.id)]}, "surfaces": between, "lift": lift})
+		for move: Dictionary in pair.moves:
+			if posted(move.id) or not (move.at as Vector3).is_finite(): continue
+			var known := places.filter(func(place: Dictionary) -> bool: return place.kind == GATE and (place.at as Vector3).is_equal_approx(move.at))
+			if not known.is_empty(): _join(known[0], pair.index, GATE, move.id)
+			else: places.append({"kind": GATE, "at": move.at, "ends": [move.at] + _beside(move.at, floors, ASHORE), "pairs": [pair.index], "sides": {pair.index: [GATE]}, "gates": {pair.index: [move.id]}, "surfaces": []})
 	# A pair whose control's place and gate's place would touch shows once,
 	# in one row; other rows step apart as they are placed.
 	var merged: Array[Dictionary] = []
 	for place: Dictionary in places:
 		var into: Dictionary = {}
 		for row: Dictionary in merged:
-			if absf((row.at as Vector3).y - (place.at as Vector3).y) < 0.06 and _flat(row.at).distance_to(_flat(place.at)) < CLUSTER and (row.pairs as Array).any(func(index: int) -> bool: return index in place.pairs): into = row
+			var reach := SHARED if row.kind != place.kind else (NEIGHBOURS if row.kind == GATE and _same(row.pairs, place.pairs) else CLUSTER)
+			if absf((row.at as Vector3).y - (place.at as Vector3).y) < 0.06 and _flat(row.at).distance_to(_flat(place.at)) < reach and (row.pairs as Array).any(func(index: int) -> bool: return index in place.pairs): into = row
 		if into.is_empty():
 			merged.append(place)
 			continue
@@ -794,10 +875,12 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 			for side: StringName in place.sides[index]: _join(into, index, side, "")
 			for gate: String in place.gates[index]: _join(into, index, GATE, gate)
 		into.surfaces.append_array(place.surfaces)
+		# A control at what it moves has its letter there, by the thing itself.
+		if into.kind == CONTROL and place.kind == GATE: into.merge({"kind": GATE, "at": place.at, "ends": place.ends}, true)
 	# Only what lies within reach of a place can meet a row found from it (FloorSpots.find).
 	var near: Array = []
 	for place: Dictionary in places:
-		var reach := _width(place.pairs.size()) + STEP * float(RINGS) + 1.0
+		var reach := _size(place.pairs.size()).x + STEP * float(RINGS) + 1.0
 		for end: Vector3 in place.ends: near.append(Rect2(_flat(end) - Vector2(reach, reach), Vector2(reach, reach) * 2.0))
 	var avoid := _avoid(view, FloorSpots.merged(near))
 	for row: Dictionary in merged: row.pairs.sort()
@@ -810,6 +893,20 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	order.sort_custom(func(a: int, b: int) -> bool: return fresh[a].pairs.size() > fresh[b].pairs.size() or (fresh[a].pairs.size() == fresh[b].pairs.size() and a < b))
 	var longest := _place_rows(order.map(func(index: int) -> Dictionary: return fresh[index]), floors, avoid)
 	return longest if longest.filter(func(row: Dictionary) -> bool: return row.squeezed).size() < done.filter(func(row: Dictionary) -> bool: return row.squeezed).size() else done
+
+## Which lift each stop belongs to: route id -> platform id, for the platforms whose stops lie one over the other.
+static func _lifts(view: Dictionary) -> Dictionary:
+	var rects: Dictionary = {}
+	for bridge: Dictionary in view.get("bridges", []): rects[str(bridge.id)] = bridge.rect_cm
+	var found: Dictionary = {}
+	for platform: Dictionary in view.get("platforms", []):
+		var stops: Array = Array(platform.get("stops", [])).map(func(id: Variant) -> String: return str(id))
+		if stops.any(func(id: String) -> bool: return rects.get(id) != rects.get(stops[0])): continue
+		for id: String in stops: found[id] = str(platform.id)
+	return found
+
+static func _same(a: Array, b: Array) -> bool:
+	return a.size() == b.size() and a.all(func(index: int) -> bool: return index in b)
 
 ## Places `rows` in order, each clear of those before it.
 func _place_rows(rows: Array, floors: Array, avoid: Array) -> Array[Dictionary]:
@@ -832,7 +929,7 @@ func _join(place: Dictionary, index: int, side: StringName, gate: String) -> voi
 ## (kit/floor_spots.gd).
 func _place(row: Dictionary, floors: Array, avoid: Array, done: Array[Dictionary]) -> void:
 	var taken: Array = done.map(func(other: Dictionary) -> Dictionary: return {"rect": other.rect, "y": (other.at as Vector3).y, "what": "tags of " + ", ".join((other.pairs as Array).map(func(i: int) -> String: return str(_pairs[i].control)))})
-	var spec := {"size": Vector2(_width(row.pairs.size()), TAG), "ends": row.get("ends", [row.at]), "surfaces": row.surfaces, "on_crossing": row.kind == CONTROL, "gap": GAP, "step": STEP, "rings": RINGS}
+	var spec := {"size": _size(row.pairs.size()), "ends": row.get("ends", [row.at]), "surfaces": row.surfaces, "on_crossing": row.kind == CONTROL, "gap": GAP, "step": STEP, "rings": RINGS}
 	var spot := FloorSpots.find(spec, floors, avoid, taken)
 	row.at = spot.at
 	row.rect = spot.rect
@@ -850,12 +947,32 @@ func _avoid(view: Dictionary, near: Array) -> Array:
 	if marks != null: found.append_array(marks.discs())
 	return found
 
-static func _width(count: int) -> float:
-	return float(count) * TAG + float(maxi(count - 1, 0)) * GAP
+## The floors within `reach` (m) of `at`, the nearest first: its nearest point on each, at that floor's height.
+static func _beside(at: Vector3, floors: Array, reach: float) -> Array:
+	var found: Array = []
+	for f: Dictionary in floors:
+		if f.crossing: continue
+		var rect: Rect2 = f.rect
+		var nearest := Vector2(clampf(at.x, rect.position.x, rect.end.x), clampf(at.z, rect.position.y, rect.end.y))
+		var away := nearest.distance_to(_flat(at))
+		if away <= reach and (away > 0.0 or absf(float(f.y) - at.y) >= 0.06): found.append(Vector3(nearest.x, float(f.y), nearest.y))
+	found.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
+	return found
+
+## The lines and columns `count` tiles lie in: one line, or two past LINE_MAX.
+static func _columns(count: int) -> int:
+	return count if count <= LINE_MAX else ceili(count / 2.0)
+
+static func _size(count: int) -> Vector2:
+	var columns := _columns(count)
+	return Vector2(columns, ceili(count / float(maxi(columns, 1)))) * (TAG + GAP) - Vector2(GAP, GAP)
 
 static func _slot_at(row: Dictionary, slot: int) -> Vector3:
 	var count: int = row.pairs.size()
-	return row.at + Vector3((float(slot) - float(count - 1) * 0.5) * (TAG + GAP), 0, 0)
+	var columns := _columns(count)
+	var from := (Vector2(TAG, TAG) - _size(count)) * 0.5
+	@warning_ignore("integer_division")
+	return row.at + Vector3(from.x + float(slot % columns) * (TAG + GAP), 0, from.y + float(slot / columns) * (TAG + GAP))
 
 static func _flat(at: Vector3) -> Vector2:
 	return FloorSpots.flat(at)
@@ -880,7 +997,7 @@ func _bake(rows: Array, glows: bool = true) -> ArrayMesh:
 		for slot in range(count):
 			var index: int = row.pairs[slot]
 			var state: int = row.slots[index]
-			var at: Vector3 = row.at + Vector3((float(slot) - float(count - 1) * 0.5) * (TAG + GAP), 0, 0)
+			var at := _slot_at(row, slot)
 			var floor_at := at + Vector3(0, LIFT, 0)
 			_token(tool, floor_at, _frame, index, state)
 			# Past J: upright bands down the face's edges, left then right, clear of the letter.
