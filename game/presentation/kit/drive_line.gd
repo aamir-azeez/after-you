@@ -6,7 +6,7 @@ extends RefCounted
 ## second upright comes down to a pinion on the big peg gear on the wheel's hub. The pad does not turn the line: the
 ## running wheel does, and the pad lets it. A toothed collar on the shaft's tail is held by a pawl; the pad's lever pulls
 ## a rod that runs under the floor to the lip and draws the pawl out of the teeth. Where the rod goes through the floor
-## stands an iron edged plate (drive_collar): nothing lies across the floor between the two, and nothing of the line
+## stands an iron edged plate (drive_collar), and one flush cover joins the two, for pips to walk over: nothing of the line
 ## stands where a pip can walk. The wheel lifts a hoist's load too, through that hoist's own windlass (a crank board's,
 ## its "winder"): a pair of cogs on the overhead shaft turns a branch that runs straight to the wheel on the windlass's
 ## mast, the one the hoist's rope goes over. A disc on the branch's end slides up against the disc on that wheel while
@@ -82,6 +82,12 @@ const LEVER_TAIL := 0.11
 const LEVER_TILT := 0.35
 ## No plate stands higher over the floor than this (m): they are flush, pips walk over them.
 const FLUSH := 0.03
+## A plate runs on this far (m) past its rod's hole; the cover between two plates laps under each end by COVER_LAP.
+const PLATE_REACH := 0.3
+const COVER_LAP := 0.02
+const COVER_WIDE := 0.16
+const COVER_EDGE := 0.02
+const COVER_HIGH := 0.02
 ## A post's saddle stands this far (m) out of its leg, toward the side its model faces (model drive_line.py).
 const SADDLE_OUT := 0.14
 ## One shaft tile laid per this many metres (the model is one metre, stretched to fit).
@@ -272,6 +278,7 @@ func _catch(run: Dictionary, rate: float) -> void:
 	var at_lip := Vector3(axis.x, _base, axis.z) - out * (PAWL_IN - PAWL_ROD)
 	_plate(at_pad, out)
 	_plate(at_lip, -out)
+	_cover(at_pad, at_lip)
 	_lever_rod = _mover("drive_pull", Transform3D(yaw, at_pad - Vector3(0, FOOT_UNDER, 0)))
 	_pawl_rod = _mover("drive_pull", Transform3D(yaw, at_lip - Vector3(0, FOOT_UNDER, 0)))
 	# The pawl (x along the shaft, z out from the pad) on its stake, which stands on the lip's plate.
@@ -293,6 +300,20 @@ func _plate(at: Vector3, toward: Vector3) -> void:
 	var plate := Models.still(MODEL, "drive_collar", _colors, root, false)
 	plate.transform = Transform3D(_flat(toward), at)
 	_note("drive_collar", plate)
+
+## The cover over the rod's slot between the two plates: a board between two iron strips, flush in the floor as they are,
+## so the pad and the shaft are seen to be joined.
+func _cover(at_pad: Vector3, at_lip: Vector3) -> void:
+	var way := at_lip - at_pad
+	var bare := way.length() - (PLATE_REACH - COVER_LAP) * 2.0
+	if bare <= COVER_LAP * 2.0: return
+	var cover := Node3D.new()
+	cover.name = "drive_cover"
+	cover.transform = Transform3D(_flat(way.normalized()), (at_pad + at_lip) * 0.5)
+	root.add_child(cover)
+	Parts.box(Vector3(bare, COVER_HIGH, COVER_WIDE), _colors.wood, Vector3(0, COVER_HIGH * 0.5, 0), cover)
+	for side: float in [-0.5, 0.5]: Parts.box(Vector3(bare, COVER_HIGH + 0.003, COVER_EDGE), _colors.metal, Vector3(0, (COVER_HIGH + 0.003) * 0.5, side * COVER_WIDE), cover)
+	_note("drive_cover", cover)
 
 ## A model part that moves on its own (the lever, the pawl, their rods): its inner node placed at `at`, kept whole by the fold.
 func _mover(part: String, at: Transform3D) -> Node3D:

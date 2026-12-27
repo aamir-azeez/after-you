@@ -331,6 +331,14 @@ func tie_drives(current: RefCounted) -> void:
 		drive.merge({"current": current, "hoist": hoist.spot})
 		if drive.line.tie_windlass(_world.pad_pieces[drive.winder], hoist): _shown.append([drive.from, "current:" + str(hoist.spot)])
 
+## Every post of these pieces a letter can hang on (kit/pair_tags.gd post()): a wheel ride's and a crane's.
+func letter_posts() -> Array:
+	var found: Array = []
+	for platform: Dictionary in _platforms:
+		if platform.lift: found.append(platform.piece.letter_post(platform.stops, _world.terrain))
+	for id: String in _swings: found.append(_swings[id].letter_post(id))
+	return found.filter(func(post: Dictionary) -> bool: return not post.is_empty())
+
 ## Every drive line turns with the wheel it is geared to.
 func _turn_drives() -> void:
 	for drive: Dictionary in _drives:

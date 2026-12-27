@@ -19,7 +19,7 @@ extends RefCounted
 
 const Surfaces = preload("res://presentation/kit/surfaces.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
-## A floor's edge trims and strips run this far in from its rectangle.
+## A floor's edge trims and strips run this far in from its rectangle (its "inset" where it says).
 const FLOOR_INSET := 0.045
 ## A flat tile lies this far over its floor: over everything the floor draws on
 ## its walking surface (Surfaces.RELIEF_TOP) by more than the depth buffer tells
@@ -112,7 +112,7 @@ static func drawn(world: Object, floors: Array, near: Array) -> Array:
 
 ## How high (m) a thing's view over the floor behind it is counted, in slices of HIDE_SLICE, from HIDE_LOW up.
 const HIDE_LOW := 0.12
-const HIDE_HIGH := 1.6
+const HIDE_HIGH := 2.7
 const HIDE_SLICE := 0.4
 
 ## Whether a span from `low` to `high` lies in the first HIDE_HIGH over a floor at any of `heights`.
@@ -292,7 +292,8 @@ static func scenery(view: Dictionary, world: Object, handoff_reach: float, cover
 ## `spec.ends` that has one. spec: {size: Vector2, ends: Array of Vector3,
 ## surfaces: Array of floor ids also allowed, on_crossing: bool (the crossing
 ## under a place may hold it), gap, step, rings, fine (sixteen directions, not eight), hidden (floor out of the camera's
-## sight, hidden(): a spot steps up to HIDDEN_COST further to be seen), best (a spot already found, to beat)}. Returns {at (floor point of
+## sight, hidden(): a spot steps up to HIDDEN_COST further to be seen), best (a spot already found, to beat), by ({at, reach}:
+## what the spot belongs to, which one of its tiles must lie within reach of)}. Returns {at (floor point of
 ## its centre), rect, clash (Array of what it runs into; empty when clear), cost (how far it stepped and what it could not avoid)}.
 const HIDDEN_COST := 1.5
 ## A spot this share of one tile hidden is as good as all hidden: its letter is cut through.
@@ -339,13 +340,21 @@ static func find(spec: Dictionary, floors: Array, things: Array, taken: Array) -
 			for f: Dictionary in home:
 				if (f.rect as Rect2).has_point(centre): y = float(f.y)
 			if not level.has(y): level[y] = [home.filter(func(f: Dictionary) -> bool: return absf(float(f.y) - y) < 0.06), close_all.filter(func(thing: Dictionary) -> bool: return _at_height(thing, y))]
+			var astray := spec.has("by") and _astray(rect, spec.by)
+			if astray and offset.length() + float(end) * 10.0 + 100.0 >= float(best.cost): continue
 			var found := clash(rect, y, level[y][0], level[y][1], gap, ceili(float(best.cost) / 100.0) if is_finite(float(best.cost)) else 1 << 30)
+			if astray: found.append("%.1f m from what it belongs to" % float(spec.by.reach))
 			var cost := float(found.size()) * 100.0 + offset.length() + float(end) * 10.0
 			if cost < float(best.cost) and not behind.is_empty(): cost += HIDDEN_COST * _covered(rect, y, behind)
 			if cost < float(best.cost): best = {"cost": cost, "at": Vector3(centre.x, y, centre.y), "rect": rect, "clash": found}
 			if found.is_empty() and behind.is_empty(): break
 		if (best.clash as Array).is_empty(): break
 	return {"at": best.at, "rect": best.rect, "clash": best.clash, "cost": best.cost}
+
+## Whether every tile of a spot `rect` (a row of squares) lies further from `by` than its reach, centre to centre.
+static func _astray(rect: Rect2, by: Dictionary) -> bool:
+	var middles := rect.grow(-minf(rect.size.x, rect.size.y) * 0.5)
+	return (by.at as Vector2).distance_to((by.at as Vector2).clamp(middles.position, middles.end)) > float(by.reach)
 
 ## How much of a spot `rect` at `y` the things of hidden() cover, 1 from HIDDEN_FULL of it up.
 static func _covered(rect: Rect2, y: float, behind: Array) -> float:
@@ -388,7 +397,7 @@ static func clash(rect: Rect2, y: float, home: Array, things: Array, gap: float,
 	for corner: Vector2 in [rect.position, rect.position + Vector2(rect.size.x, 0), rect.end, rect.position + Vector2(0, rect.size.y)]:
 		var on := false
 		for f: Dictionary in home:
-			if (f.rect as Rect2).grow(-FLOOR_INSET).has_point(corner): on = true
+			if (f.rect as Rect2).grow(-float(f.get("inset", FLOOR_INSET))).has_point(corner): on = true
 		if not on: inside = false
 	if not inside: found.append("off its floor" if not home.is_empty() else "off its floor (no floor at %.2f m here)" % y)
 	var wide := rect.grow(gap)

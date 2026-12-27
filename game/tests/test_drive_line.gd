@@ -497,13 +497,16 @@ func _check_axle_post(line: RefCounted, lift: RefCounted, pieces: RefCounted, le
 	_check(steps.any(func(part: Dictionary) -> bool: return absf(float(part.low) - lift.axle_mount().post.y) < 0.001) and absf(corners.map(func(at: Vector3) -> float: return at.y).max() - lift.axle_mount().post.y) < 0.002, "The step stands on the axle post's top")
 	holder.queue_free()
 
-## Nothing of the drive lies along the floor: the plates it goes down through are all there is on it.
+## Nothing of the drive lies along the floor but the plates it goes down through and the cover that joins them.
 func _check_floor(line: RefCounted) -> void:
 	var plates: Array = line.stands.filter(func(part: Dictionary) -> bool: return part.name == "drive_collar")
 	_check(plates.size() == 2, "A plate at the pad and at the lip (%d)" % plates.size())
+	# One unbroken strip from the pad to the shaft: the cover laps under both plates.
+	var covers: Array = line.stands.filter(func(part: Dictionary) -> bool: return part.name == "drive_cover")
+	_check(covers.size() == 1 and plates.all(func(plate: Dictionary) -> bool: return (plate.rect as Rect2).intersects(covers[0].rect) and float(covers[0].high) < float(plate.high)), "One cover joins the pad's plate to the lip's: %s, %s" % [covers, plates])
 	for part: Dictionary in line.stands:
 		var rect: Rect2 = part.rect
-		if float(part.high) <= line._base + 0.1 and part.name != "drive_collar": _check(maxf(rect.size.x, rect.size.y) < 0.5, "%s at %s does not run along the floor" % [part.name, rect])
+		if float(part.high) <= line._base + 0.1 and part.name not in ["drive_collar", "drive_cover"]: _check(maxf(rect.size.x, rect.size.y) < 0.5, "%s at %s does not run along the floor" % [part.name, rect])
 
 ## No part of the drive stands where a pip can walk: the footprint of every part (the gear and the uprights too) that
 ## reaches a walkable floor (wheel platform and decks too, and whatever crosses one below a pip's height) is clear of the drawn pip, head and body, wherever it can stand on every walking space of the stage (PropRules.walkable, the plan's
@@ -527,8 +530,8 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 			if part.name == "drive_pad_lever": on_board += 1
 			_check(board.grow(0.18).encloses(rect) and float(part.high) <= line._base + 0.12, "The pad's %s stays low against its frame %s (%s)" % [part.name, board, rect])
 			continue
-		if part.name == "drive_collar":
-			# The plates are sunk flush in the floor: nothing of them stands higher than a hair over it.
+		if part.name in ["drive_collar", "drive_cover"]:
+			# The plates and their cover are sunk flush in the floor: nothing of them stands higher than a hair over it.
 			flush += 1
 			var over: float = float(part.high) - line._base
 			_check(over <= DriveLine.FLUSH, "%s lies flush in the floor (%.3f m over it, most %.2f)" % [part.name, over, DriveLine.FLUSH])
@@ -547,7 +550,7 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 			_check(hit.is_empty(), "The pawl, pressed %.0f, stands clear of a pip on %s (%s)" % [share, space.name, hit.slice(0, 3)])
 	line.set_press(0.0)
 	_check(on_board == 1, "The pad has its own lever on its board")
-	_check(flush == 2, "The two plates were found (%d) and lie flush" % flush)
+	_check(flush == 3, "The two plates and their cover were found (%d) and lie flush" % flush)
 	_check(stood >= 4, "The drive's floor posts were found (%d) to be checked" % stood)
 
 ## What the drawn pip reaches (m) between heights `low` and `high` wherever it can stand on `space`: its middle stays

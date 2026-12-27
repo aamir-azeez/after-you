@@ -78,6 +78,9 @@ const WHEEL_AXLE := 0.865
 const WHEEL_AXLE_UP := 0.8
 ## The top of the axle post's leg, from the floor point under its bearing (model ride_wheel.py ride_post).
 const WHEEL_POST_TOP := Vector3(-0.16, 1.05, 0.0)
+## Its letters' plate (kit/pair_tags.gd) hangs on that leg this high over the floor, out past the hub's gear (m).
+const WHEEL_LETTER_UP := 0.5
+const WHEEL_LETTER_ARM := Vector2(-0.62, 0.0)
 ## The bucket's sway on its plate: how far it rocks (rad) and how fast (rad/s).
 const SWAY := 0.035
 const SWAY_RATE := 2.3
@@ -309,6 +312,11 @@ func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 func axle_mount() -> Dictionary:
 	if style != "wheel" or _rim == null: return {}
 	return {"at": _hub, "out": _axle_out, "rest": _turn_at(_bottom), "post": _post_top}
+
+## The post a wheel ride's letters hang on, for kit/pair_tags.gd post() ({} for any other style).
+func letter_post(ids: Array, parent: Node3D) -> Dictionary:
+	if axle_mount().is_empty(): return {}
+	return {"ids": ids, "node": parent, "at": Vector3(_post_top.x, _bottom, _post_top.z), "post": {"top": _post_top.y, "radius": 0.04, "up": WHEEL_LETTER_UP, "arm": WHEEL_LETTER_ARM}}
 
 ## The wheel's turn (radians) with the bucket at `height`.
 func _turn_at(height: float) -> float:

@@ -363,7 +363,8 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 		var tiles := placed.filter(func(tile: Dictionary) -> bool: return tile.control == pair.control)
 		var beside := tiles.any(func(tile: Dictionary) -> bool: return PairTags.CONTROL in tile.sides)
 		if pair.group == PairTags.PLAQUED: _check(beside == pair.inputs.any(func(input: Dictionary) -> bool: return input.id != pair.control), "%s: what lights the receiver %s shows its tile" % [where, pair.control])
-		else: _check(beside, "%s: %s shows its tile beside it" % [where, pair.control])
+		else: _check(beside or tags.posted(str(pair.control)), "%s: %s shows its tile beside it" % [where, pair.control])
+		_by_control(world, where, pair, placed)
 		for id: String in PairTags._ids_of(pair):
 			_check(states.any(func(tile: Dictionary) -> bool: return tile.control == pair.control and id in tile.gates), "%s: %s shows its letter at %s" % [where, pair.control, id])
 		var looks := tiles.map(func(tile: Dictionary) -> String: return "%s%d" % [tile.letter, tile.band])
@@ -463,6 +464,21 @@ func _complete(world: Node3D, where: String, view: Dictionary, wired: Array[Dict
 				_check(pair.size() == 1, "%s: %s works something in %s and has a letter" % [where, control, section])
 				if pair.size() == 1 and what.has(section): _check(PairTags._ids_of(pair[0]).any(func(id: String) -> bool: return id == what[section] or id.get_slice(":", 1) == what[section]), "%s: %s's letter goes to %s %s" % [where, control, section, what[section]])
 
+## Every control's own letter lies right by it (PairTags.reach_to: SHARED, about 0.9 m), nearer than any other letter, so
+## no pip reads its neighbour's or finds it only across a bridge. A control with no room beside it wears it on a post.
+func _by_control(world: Node3D, where: String, pair: Dictionary, placed: Array[Dictionary]) -> void:
+	for input: Dictionary in pair.inputs:
+		if input.group == PairTags.PLAQUED or world.pair_tags.posted(str(input.id)): continue
+		var at: Vector3 = world._pair_control_anchor(input.entity)
+		var own := INF
+		var other := INF
+		for tile: Dictionary in placed:
+			var away := Vector2((tile.at as Vector3).x - at.x, (tile.at as Vector3).z - at.z).length()
+			if tile.control == pair.control: own = minf(own, away)
+			elif absf((tile.at as Vector3).y - at.y) < 0.06 and tile.row != placed.filter(func(each: Dictionary) -> bool: return each.control == pair.control)[0].row: other = minf(other, away)
+		_check(own <= PairTags.reach_to(input) + 0.001, "%s: %s has its own letter %s by it: %.2f m away, at most %.2f" % [where, input.id, PairTags.letter_of(pair.index), own, PairTags.reach_to(input)])
+		_check(own <= other, "%s: the nearest letter to %s is its own: %.2f m, another %.2f m" % [where, input.id, own, other])
+
 ## The ids of `known` controls anywhere in `value`.
 static func _named(value: Variant, known: Dictionary, into: Array) -> void:
 	if value is Dictionary:
@@ -476,7 +492,7 @@ static func _named(value: Variant, known: Dictionary, into: Array) -> void:
 func _plates(world: Node3D, where: String, wired: Array[Dictionary]) -> void:
 	var facing: Vector3 = world.camera_from().normalized() if world.has_method("camera_from") else PairTags.ViewFit.CAMERA_FROM.normalized()
 	for plate: Dictionary in world.pair_tags._plates():
-		var movers := wired.filter(func(pair: Dictionary) -> bool: return PairTags._ids_of(pair).any(func(id: String) -> bool: return plate.gates.values().any(func(ids: Array) -> bool: return id in ids)))
+		var movers := wired.filter(func(pair: Dictionary) -> bool: return plate.gates.get(pair.index) == [] or PairTags._ids_of(pair).any(func(id: String) -> bool: return plate.gates.values().any(func(ids: Array) -> bool: return id in ids)))
 		if wired.any(func(pair: Dictionary) -> bool: return pair.control == plate.name): continue
 		_check(movers.map(func(pair: Dictionary) -> int: return pair.index) == plate.pairs, "%s: the plate at %s carries every letter that moves it" % [where, plate.name])
 		var mounts: Array = (plate.parent as Node3D).find_children("PairTagPlaque_" + plate.name, "Node3D", false, false)

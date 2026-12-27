@@ -179,6 +179,7 @@ func show_stage(stage: Dictionary) -> void:
 	for lever: Dictionary in view.get("levers", []):
 		if _piece_style("lever", str(lever.id)) == "lantern": lanterns[str(lever.id)] = _at(lever)
 	new_pieces.build(lanterns)
+	hang_letters(new_pieces.letter_posts())
 	new_pieces.set_quality(graphics_quality())
 	new_pieces.show_paths(turn_paths)
 	for obstacle: Dictionary in view.get("obstacles", []):

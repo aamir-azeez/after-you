@@ -11,11 +11,13 @@ extends RefCounted
 ## is in the play screen's action pop-up too (prompt(), drawn by kit/pair_chip.gd).
 ##
 ## Where a letter sits:
-## - on the model, where it has a post for one (post(): a hoist's, the mill wheel's, a
-##   sluice's; a light receiver's own lamp post, _plaque): a plate facing the camera;
+## - on the model, where it has a post for one (post(): a hoist's, a wheel ride's, a crane's, a
+##   sluice's; a light receiver's own lamp post, _plaque): a plate facing the camera, off to the
+##   side where a mirror stands before the post;
 ## - else on a tile flat on the floor: beside the control, and at the crossing's entrance
-##   or, without room there, its far end, before the barrier that shuts it; a LONG one, or one that climbs a STOREY, at both. A control that
-##   stands at what it moves (SHARED) has one tile for the two of them.
+##   or, without room there, its far end, before the barrier that shuts it; a LONG one, or one letter's that climbs a
+##   STOREY, at both (a receiver's plate at an entrance does for the tile there). A control's own letter is always within
+##   SHARED of it, and a control that stands at what it alone moves has one tile for the two of them.
 ## Every row lies on its own floor clear of the controls, the ownership marks, the decks
 ## and other rows. A receiver is a result, not an input: its plate lights only while one of
 ## its gates stands open, and its inputs are what a pip works to light it (_light_inputs:
@@ -72,14 +74,16 @@ const SHADER := preload("res://presentation/kit/pair_tags.gdshader")
 const TAG := 0.42
 const GAP := 0.05
 ## The places of one pair closer than this (same floor) join one row, and a control's own
-## place joins what it moves from SHARED away: it stands at it, so one letter does for both.
+## place joins what it alone moves from SHARED away: it stands at it, so one letter does for both, as long as that letter
+## lies within SHARED of the control. Where several controls work a thing each keeps its own tile beside the row.
 ## Crossings the same controls move, their entrances under NEIGHBOURS apart, share one row.
 const CLUSTER := 0.48
 const SHARED := 0.9
 const NEIGHBOURS := 1.4
 ## A crossing longer than this shows its letters at both ends: from one the other is out of sight.
 const LONG := 8.0
-## So does one whose ends lie this much (m) over each other: each has its own floor and its own barrier.
+## So does one letter's crossing whose ends lie this much (m) over each other: each has its own floor and its own
+## barrier. A row of several is said once, at the foot: a shorter climb's ends are both in view.
 const STOREY := 0.6
 ## A row of more tiles than this folds into two lines.
 const LINE_MAX := 3
@@ -142,6 +146,9 @@ const PLAQUE_UP := 1.1
 const PLAQUE_BELOW_TOP := 0.45
 const PLAQUE_LOW := 0.3
 const PLAQUE_MARGIN := 0.025
+## A mirror hides a plate less than this (m) behind it, this far to either side of its middle.
+const MIRROR_BEFORE := 1.6
+const MIRROR_HALF := 0.2
 const PLAQUE_METAL := Color("697a88")
 ## The shader's uniforms, by name (pair_tags.gdshader).
 const LOOK := {&"near_lighten": NEAR_LIGHTEN, &"pale": PALE, &"lit_lighten": LIT_LIGHTEN, &"lit_glow": LIT_GLOW, &"warm": WARM, &"glow": GLOW, &"glow_alpha": GLOW_ALPHA}
@@ -166,6 +173,8 @@ const CLOSE_RINGS := 5
 ## A control with no room on its own floor shows its tile on a floor this near, and a moved
 ## thing over water on the nearest shore within ASHORE.
 const BESIDE := 1.0
+## A pad wider than this (m, its radius) takes up its floor: its letter lies within SHARED of its edge, not its middle.
+const WIDE := 0.4
 const ASHORE := 4.0
 ## A platform is drawn up to this far (m) past its stop.
 const PLATFORM_OVER := 0.11
@@ -203,6 +212,8 @@ var _skips: Array = []
 var _signs: Array = []
 ## The posts the world's pieces offer (post()): [{ids, at, parent, post}].
 var _posts: Array = []
+## Where the stage's mirrors stand, across the floor (_arm).
+var _mirrors: Array = []
 var _pairs: Array[Dictionary] = []
 var _rows: Array[Dictionary] = []
 ## The rows before a place was found for each (_layout), which the places baked are good for.
@@ -265,11 +276,13 @@ func tag(control_id: String, side: StringName, at: Vector3, parent: Node3D) -> v
 
 ## A post of something that moves (`ids`: the crossings it stands for, or a move's id, _moves),
 ## where the letters of whatever moves it hang on one plate facing the camera: `at` its foot and `post`
-## {top, radius} in `parent`'s space. It takes the place of the tiles those would have.
+## {top, radius, up (how high the plate hangs, else PLAQUE_UP), arm (which way it hangs, else _arm)} in `parent`'s
+## space. It takes the place of the tiles those would have. A control's id is its own letter, for one with no room
+## on a floor beside it (a bucket down a well).
 func post(ids: Array, at: Vector3, parent: Node3D, post_size: Dictionary) -> void:
 	_posts.append({"ids": ids, "at": at, "parent": parent, "post": post_size})
 
-## Whether a post carries the letters of what `id` names.
+## Whether a post carries the letters of what `id` names, or the control `id`'s own.
 func posted(id: String) -> bool:
 	return _posts.any(func(entry: Dictionary) -> bool: return id in entry.ids and is_instance_valid(entry.parent))
 
@@ -482,6 +495,7 @@ func _ensure_built() -> void:
 ## world's terrain, now.
 func build(view: Dictionary) -> void:
 	_pairs = pairs_of(view, _skips)
+	_mirrors = view.get("controls", []).filter(func(control: Dictionary) -> bool: return str(control.get("kind", "")) == "mirror").map(func(control: Dictionary) -> Vector2: return _flat(_world.call(&"_pair_control_anchor", control)))
 	_seen_gates = []
 	if _pairs.size() > MAX_PAIRS: push_warning("PairTags: %d pairs on one stage; past %d their tiles share a state and their bands crowd the letter" % [_pairs.size(), MAX_PAIRS])
 	_rows = _layout(view)
@@ -537,7 +551,8 @@ func build(view: Dictionary) -> void:
 	for plate: Dictionary in plates: _plaque(plate)
 
 ## Every plate on a post: {name, parent, at, post, pairs (indices left to right), gates (index -> what of the pair's
-## it stands for)}: each receiver's on its lamp post, and each post a piece offers whose thing a control moves.
+## it stands for), arm (_arm)}: each receiver's on its lamp post, and each post a piece offers whose thing a control
+## moves.
 func _plates() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for pair: Dictionary in _pairs:
@@ -547,11 +562,32 @@ func _plates() -> Array[Dictionary]:
 		var plate := {"name": str(entry.ids[0]).validate_node_name(), "parent": entry.parent, "at": entry.at, "post": entry.post, "pairs": [], "gates": {}}
 		for pair: Dictionary in _pairs:
 			var moved := _ids_of(pair).filter(func(id: String) -> bool: return id in entry.ids)
-			if moved.is_empty(): continue
+			if moved.is_empty() and pair.control not in entry.ids: continue
 			plate.pairs.append(pair.index)
 			plate.gates[pair.index] = moved
 		if not plate.pairs.is_empty(): found.append(plate)
+	for plate: Dictionary in found: plate["arm"] = _arm(plate)
 	return found
+
+## Which way `plate`'s board hangs off its post, and how far (m across the floor): toward the camera, or off to the side
+## that a mirror standing before the post leaves clear.
+func _arm(plate: Dictionary) -> Vector2:
+	if plate.post.has("arm"): return plate.post.arm
+	var toward := _flat(_camera_from()).normalized()
+	var across := Vector2(toward.y, -toward.x)
+	var wide := _side(plate).x * 0.5
+	var aside := across * (float(plate.post.radius) + wide + 0.02)
+	var best := toward * _out(plate)
+	var least := INF
+	for arm: Vector2 in [best, aside, -aside] if plate.parent == _world.get("terrain") else []:
+		var hid := 0.0
+		for mirror: Vector2 in _mirrors:
+			var off := mirror - _flat(plate.at) - arm
+			if off.dot(toward) > 0.0 and off.dot(toward) < MIRROR_BEFORE: hid += maxf(0.0, wide + MIRROR_HALF - absf(off.dot(across)))
+		if hid < least - 0.001:
+			least = hid
+			best = arm
+	return best
 
 ## The ids of everything `pair` moves: its crossings, then its moves.
 static func _ids_of(pair: Dictionary) -> Array:
@@ -578,18 +614,20 @@ func _plaque(plate: Dictionary) -> void:
 	var lean := _lean()
 	var side := _side(plate)
 	var radius := float(plate.post.radius)
-	var out := _out(plate)
+	# Where the board hangs, in the mount's space: its z runs toward the camera, its x across.
+	var turn := atan2(facing.x, facing.z)
+	var hang := (plate.arm as Vector2).rotated(turn)
+	var out := hang.length()
 	var mount := Node3D.new()
 	mount.name = "PairTagPlaque_" + str(plate.name)
 	mount.position = _hung(plate)
-	# Its arm points toward the camera across the floor.
-	mount.rotation.y = atan2(facing.x, facing.z) - (0.0 if under == _world.get("terrain") else under.rotation.y)
+	mount.rotation.y = turn - (0.0 if under == _world.get("terrain") else under.rotation.y)
 	under.add_child(mount)
 	_made.append(mount)
-	Primitives.mesh_node(Primitives.cached_box(Vector3(0.035, 0.035, out)), Primitives.shared_material(PLAQUE_METAL.darkened(0.15)), Vector3(0, 0, out * 0.5), mount)
+	Primitives.mesh_node(Primitives.cached_box(Vector3(0.035, 0.035, out)), Primitives.shared_material(PLAQUE_METAL.darkened(0.15)), Vector3(hang.x, 0, hang.y) * 0.5, mount).rotation.y = atan2(hang.x, hang.y)
 	Primitives.mesh_node(Primitives.cached_shape(Primitives.cylinder_mesh(radius + 0.025, 0.06)), Primitives.shared_material(PLAQUE_METAL.darkened(0.25)), Vector3(0, 0.07, 0), mount)
 	var board := Node3D.new()
-	board.position = Vector3(0, 0, out)
+	board.position = Vector3(hang.x, 0, hang.y)
 	board.rotation.x = lean
 	mount.add_child(board)
 	Primitives.mesh_node(Primitives.cached_box(Vector3(side.x, 0.022, side.y)), Primitives.shared_material(PLAQUE_METAL), Vector3(0, -0.012, 0), board)
@@ -625,12 +663,11 @@ static func _hung(plate: Dictionary) -> Vector3:
 func _boards() -> Array:
 	var terrain: Variant = _world.get("terrain")
 	if not terrain is Node3D: return []
-	var flat := _flat(_camera_from()).normalized()
 	return _plates().map(func(plate: Dictionary) -> Dictionary:
 		var at: Vector3 = (terrain as Node3D).global_transform.affine_inverse() * ((plate.parent as Node3D).global_transform * _hung(plate))
 		# Its board leans back: as deep across the floor as it leans, with the frame and a gap round it.
 		var side := _side(plate) + Vector2.ONE * (0.035 + GAP * 2.0)
-		var middle := _flat(at) + flat * _out(plate)
+		var middle: Vector2 = _flat(at) + plate.arm
 		var up := side.y * 0.5 * sin(_lean())
 		var deep := side.y * cos(_lean())
 		return {"rect": Rect2(middle - Vector2(side.x, deep) * 0.5, Vector2(side.x, deep)), "low": at.y - up, "high": at.y + up})
@@ -871,6 +908,10 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	# Each place a tile belongs: beside its control, and at each gate it works.
 	var places: Array[Dictionary] = []
 	var floors := FloorSpots.floors_of(view)
+	for island: Dictionary in view.get("islands", []):
+		# A floor drawn past its walkable edge has its trims out there.
+		for f: Dictionary in floors:
+			if f.id == str(island.id) and FloorSpots.rect_of(_world.call(&"drawn_rect", island)).encloses((f.rect as Rect2).grow(FloorSpots.FLOOR_INSET)): f["inset"] = 0.0
 	for pair: Dictionary in _pairs:
 		var anchor: Vector3 = _world.call(&"_pair_control_anchor", pair.entity)
 		pair["anchor"] = anchor
@@ -878,22 +919,25 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 		for input: Dictionary in pair.inputs:
 			input["anchor"] = anchor if input.id == pair.control else _world.call(&"_pair_control_anchor", input.entity)
 			# A receiver's own letter is on its lamp post (_plates); what lights it has a tile.
-			if input.group == PLAQUED: continue
+			if input.group == PLAQUED or posted(input.id): continue
 			var known := places.filter(func(place: Dictionary) -> bool: return (place.at as Vector3).is_equal_approx(input.anchor))
 			if not known.is_empty():
 				_join(known[0], pair.index, CONTROL, "")
 				continue
 			# Beside the control on its floor, else on the nearest floor beside it
 			# (a bucket hanging in a shaft shows its tile on the rim above).
-			places.append({"kind": CONTROL, "at": input.anchor, "ends": [input.anchor] + _beside(input.anchor, floors, BESIDE), "pairs": [pair.index], "sides": {pair.index: [CONTROL]}, "gates": {pair.index: []}, "surfaces": []})
+			places.append({"kind": CONTROL, "at": input.anchor, "ends": [input.anchor] + _beside(input.anchor, floors, BESIDE), "by": {"at": _flat(input.anchor), "reach": reach_to(input), "owner": str(input.id)}, "pairs": [pair.index], "sides": {pair.index: [CONTROL]}, "gates": {pair.index: []}, "surfaces": []})
 	var lifts := _lifts(view)
 	for pair: Dictionary in _pairs:
 		for route: Dictionary in pair.gates:
 			if posted(str(route.id)): continue
 			var ends: Array = _world.call(&"_pair_gate_anchors", route)
 			if ends.is_empty(): continue
-			_gate_place(places, pair, route, ends, str(lifts.get(str(route.id), "")), floors)
-			if two_ended(ends): _gate_place(places, pair, route, [ends[-1]], "", floors)
+			var alone := _pairs.all(func(other: Dictionary) -> bool: return other == pair or route not in other.gates)
+			# A receiver whose lamp post stands at an entrance has its letter there, on the plate.
+			var plated := func(end: Vector3) -> bool: return alone and pair.group == PLAQUED and absf(end.y - pair.anchor.y) < 0.06 and _flat(end).distance_to(_flat(pair.anchor)) < NEIGHBOURS
+			if not plated.call(ends[0]): _gate_place(places, pair, route, ends, str(lifts.get(str(route.id), "")), floors)
+			if two_ended(ends, alone) and not plated.call(ends[-1]): _gate_place(places, pair, route, [ends[-1]], "", floors)
 		for move: Dictionary in pair.moves:
 			if posted(move.id) or not (move.at as Vector3).is_finite(): continue
 			var known := places.filter(func(place: Dictionary) -> bool: return place.kind == GATE and (place.at as Vector3).is_equal_approx(move.at))
@@ -905,17 +949,18 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	for place: Dictionary in places:
 		var into: Dictionary = {}
 		for row: Dictionary in merged:
+			# Several controls' row is no one control's own letter.
+			if row.kind != place.kind and (row.has("halves") or not _same(row.pairs, place.pairs)): continue
 			var reach := SHARED if row.kind != place.kind else (NEIGHBOURS if row.kind == GATE and _same(row.pairs, place.pairs) else CLUSTER)
 			if absf((row.at as Vector3).y - (place.at as Vector3).y) < 0.06 and _flat(row.at).distance_to(_flat(place.at)) < reach and (row.pairs as Array).any(func(index: int) -> bool: return index in place.pairs): into = row
 		if into.is_empty():
 			merged.append(place)
 			continue
-		for index: int in place.pairs:
-			for side: StringName in place.sides[index]: _join(into, index, side, "")
-			for gate: String in place.gates[index]: _join(into, index, GATE, gate)
-		into.surfaces.append_array(place.surfaces)
-		# A control at what it moves has its letter there, by the thing itself.
-		if into.kind == CONTROL and place.kind == GATE: into.merge({"kind": GATE, "at": place.at, "ends": place.ends}, true)
+		# A control at what it moves has its letter there, by the thing itself; its halves are for where no one tile does
+		# for both (_place_rows).
+		if into.has("halves"): _take(into.halves[1], place)
+		elif into.kind != place.kind: into.merge({"kind": GATE, "at": place.at, "ends": place.ends, "halves": [into.duplicate(true), place.duplicate(true)]}, true)
+		_take(into, place)
 	for row: Dictionary in merged: row.pairs.sort()
 	_asked = merged.duplicate(true)
 	# Finding each a clear place reads every mesh drawn round it (35 to 180 ms on a big stage), so the places come
@@ -932,17 +977,21 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	var things := _avoid(view, FloorSpots.merged(near))
 	var avoid := FloorSpots.by_square(things.filter(func(thing: Dictionary) -> bool: return not thing.has("over")))
 	var behind := FloorSpots.by_square(FloorSpots.hidden(things + _boards(), floors, _camera_from()))
-	# The longest rows go first: they need the most room, and a lone tile still fits in what they leave. Where that still
-	# finds no clear place for one, the rows in the order their controls come.
-	var fresh := merged.map(func(row: Dictionary) -> Dictionary: return row.duplicate(true))
-	var order := range(merged.size())
-	order.sort_custom(func(a: int, b: int) -> bool: return merged[a].pairs.size() > merged[b].pairs.size() or (merged[a].pairs.size() == merged[b].pairs.size() and a < b))
-	var done := _place_rows(order.map(func(index: int) -> Dictionary: return merged[index]), floors, avoid, behind)
-	var squeezed := func(rows: Array) -> int: return rows.filter(func(row: Dictionary) -> bool: return row.squeezed).size()
-	var tight: int = squeezed.call(done)
-	if tight == 0: return _folded(done)
-	var plain := _place_rows(fresh, floors, avoid, behind, tight)
-	return _folded(plain if plain.size() == done.size() else done)
+	# The controls' own letters go first, each has to lie by its control; then the longest rows: they need the most room,
+	# and a lone tile still fits in what they leave. Where that finds no clear place for one, the longest first whatever
+	# they are, then the rows in the order their controls come.
+	var best: Array[Dictionary] = []
+	var tight := 1 << 30
+	for rank: Callable in [func(index: int) -> Array: return [not merged[index].has("by"), -merged[index].pairs.size(), index], func(index: int) -> Array: return [-merged[index].pairs.size(), index], func(index: int) -> Array: return [index]]:
+		var order := range(merged.size())
+		order.sort_custom(func(a: int, b: int) -> bool: return rank.call(a) < rank.call(b))
+		var done := _place_rows(order.map(func(index: int) -> Dictionary: return merged[index].duplicate(true)), floors, avoid, behind, tight)
+		var squeezed := done.filter(func(row: Dictionary) -> bool: return row.squeezed).size()
+		if done.is_empty() or squeezed >= tight: continue
+		best = done
+		tight = squeezed
+		if tight == 0: break
+	return _folded(best)
 
 ## `rows` with one tile where a control's and its moved thing's came to lie side by side (SHARED) once placed.
 func _folded(rows: Array[Dictionary]) -> Array[Dictionary]:
@@ -979,9 +1028,9 @@ func _gate_place(places: Array[Dictionary], pair: Dictionary, route: Dictionary,
 	# or, where that has no room, by its far end.
 	if not joined: places.append({"kind": GATE, "at": ends[0], "ends": ends, "pairs": [pair.index], "sides": {pair.index: [GATE]}, "gates": {pair.index: [str(route.id)]}, "surfaces": between, "lift": lift})
 
-## Whether a crossing with these `ends` shows its letters at both.
-static func two_ended(ends: Array) -> bool:
-	return _flat(ends[0]).distance_to(_flat(ends[-1])) > LONG or absf((ends[0] as Vector3).y - (ends[-1] as Vector3).y) > STOREY
+## Whether a crossing with these `ends` shows its letters at both: `alone`, only one control moves it.
+static func two_ended(ends: Array, alone: bool = true) -> bool:
+	return _flat(ends[0]).distance_to(_flat(ends[-1])) > LONG or (alone and absf((ends[0] as Vector3).y - (ends[-1] as Vector3).y) > STOREY)
 
 ## Which lift each stop belongs to: route id -> platform id, for the platforms whose stops lie one over the other.
 static func _lifts(view: Dictionary) -> Dictionary:
@@ -1002,15 +1051,37 @@ func laid() -> Dictionary:
 	_ensure_built()
 	return {"asked": _asked, "rows": _rows}
 
-## Places `rows` in order, each clear of those before it. Stops short once `tight` of them found no clear place.
+## Places `rows` in order, each clear of those before it; none once `tight` of them found no clear place.
 func _place_rows(rows: Array, floors: Array, avoid: Dictionary, behind: Dictionary, tight: int = 1 << 30) -> Array[Dictionary]:
 	var done: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		_place(row, floors, avoid, behind, done)
-		if row.squeezed: tight -= 1
-		if tight <= 0: break
-		done.append(row)
+		var halves: Array[Dictionary] = []
+		halves.assign(row.get("halves", []))
+		row.erase("halves")
+		# One tile that lies clear and by its control does for both; else each has its own.
+		if halves.is_empty() or not row.squeezed: halves = [row]
+		else:
+			var before := done.duplicate()
+			for half: Dictionary in halves:
+				_place(half, floors, avoid, behind, before)
+				before.append(half)
+		tight -= halves.filter(func(half: Dictionary) -> bool: return half.squeezed).size()
+		if tight <= 0: return []
+		done.append_array(halves)
 	return done
+
+## How far (m) from `input`'s middle its own letter may lie.
+static func reach_to(input: Dictionary) -> float:
+	var radius := float(input.entity.get("radius_cm", 0)) / 100.0 if input.group in ["pressure_pads", "ball_pads"] else 0.0
+	return SHARED + (radius if radius > WIDE else 0.0)
+
+## Joins `place`'s letters and floors to the row `into`.
+func _take(into: Dictionary, place: Dictionary) -> void:
+	for index: int in place.pairs:
+		for side: StringName in place.sides[index]: _join(into, index, side, "")
+		for gate: String in place.gates[index]: _join(into, index, GATE, gate)
+	into.surfaces.append_array(place.surfaces)
 
 func _join(place: Dictionary, index: int, side: StringName, gate: String) -> void:
 	if index not in place.pairs:
@@ -1026,6 +1097,7 @@ func _join(place: Dictionary, index: int, side: StringName, gate: String) -> voi
 func _place(row: Dictionary, floors: Array, avoid: Dictionary, behind: Dictionary, done: Array[Dictionary]) -> void:
 	var taken: Array = done.map(func(other: Dictionary) -> Dictionary: return {"rect": other.rect, "y": (other.at as Vector3).y, "what": "tags of " + ", ".join((other.pairs as Array).map(func(i: int) -> String: return str(_pairs[i].control)))})
 	var spec := {"ends": row.get("ends", [row.at]), "surfaces": row.surfaces, "on_crossing": row.kind == CONTROL, "gap": GAP, "step": STEP, "rings": RINGS}
+	if row.has("by"): spec.merge({"by": row.by, "fine": true})
 	# Most rows have room right by their first end, with only what lies there to look at.
 	var count: int = row.pairs.size()
 	row["columns"] = _columns(count)
@@ -1054,7 +1126,10 @@ static func _seek(spec: Dictionary, floors: Array, avoid: Dictionary, behind: Di
 	var reach := maxf(size.x, size.y) * 0.5 + STEP * float(rings) + GAP
 	var squares: Array = (asked.ends as Array).map(func(end: Vector3) -> Rect2: return Rect2(_flat(end) - Vector2.ONE * reach, Vector2.ONE * reach * 2.0))
 	asked["hidden"] = FloorSpots.nearby(behind, squares)
-	return FloorSpots.find(asked, floors, FloorSpots.nearby(avoid, squares), taken)
+	var things := FloorSpots.nearby(avoid, squares)
+	# A control's own letter may lie right up to it.
+	if spec.has("by"): things = things.map(func(thing: Dictionary) -> Dictionary: return thing if thing.get("owner", "") != spec.by.owner else thing.merged({"radius": float(thing.radius) - GAP}, true))
+	return FloorSpots.find(asked, floors, things, taken)
 
 ## What a tile keeps clear of: stairs, obstacles, drops, every control's
 ## disc, the goal, the handoff, every ownership mark, every floor or deck

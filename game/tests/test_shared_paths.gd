@@ -430,7 +430,8 @@ const OWNER_MARK_OVERRIDES := {
 const PAIR_TAG_OVERRIDES := {
 	"res://presentation/cooperative_world.gd": "a swing span's tiller stands on the span it turns (skip)",
 	"res://presentation/tide_world.gd": "the sea key's tile stands on its sign (tag); gate tiles start at a stub's mouth and keep clear of the gauges and mouth marks (hooks)",
-	"res://presentation/journey_world.gd": "a control without a floor of its own stands on the highest island under it (_pair_control_anchor); a hoist and a sluice wear their letters on their posts (post)",
+	"res://presentation/journey_world.gd": "a control without a floor of its own stands on the highest island under it (_pair_control_anchor)",
+	"res://presentation/island_world.gd": "hangs letters on the posts a piece offers (hang_letters: hoists, sluices, wheel rides, cranes, the well's windlass)",
 }
 ## The scripts that leave a control's letters out (pair_tags.skip()), with why. The one true reason is a control that
 ## stands on the very thing it moves; everything else shows its letter at both ends (test_pair_tags.gd).

@@ -1860,6 +1860,10 @@ func _pair_keep_clear() -> Array:
 func _pair_control_anchor(entity: Dictionary) -> Vector3:
 	return _at(entity)
 
+## Offers the pair tags a piece's posts to hang letters on (its letter_posts(): [{ids, node, at, post}]).
+func hang_letters(posts: Array) -> void:
+	for held: Dictionary in posts: pair_tags.post(held.ids, held.at, held.node, held.post)
+
 ## The shown stage's ownership marks (kit/owner_mark.gd) and pair tags
 ## (kit/pair_tags.gd, from its control-to-gate wiring): every world keeps
 ## them here, beside its route barriers.
