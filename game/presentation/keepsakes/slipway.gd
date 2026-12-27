@@ -287,7 +287,6 @@ func _lamps(root: Node3D, parts: Dictionary) -> void:
 	var string := P.lamp_string(lamps, corner + Vector3(-0.02, 1.65, 0), post, STRING_LAMPS, TIMBER_DARK)
 	for bead: MeshInstance3D in string: bead.material_override = P.mat(LAMP_DARK)
 	parts["lamps"] = lamps
-	parts["glass"] = glass
 	parts["lantern"] = holder
 	parts.geo["glass"] = glass
 	parts.geo["panes"] = panes
