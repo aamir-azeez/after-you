@@ -1176,14 +1176,14 @@ func _after_lifesaved(_slot: String) -> void:
 
 ## Open turns: each pip's ability as the screen shows it, by slot: {"id",
 ## "level", "resting" (0 ready to 1 just used), "armed"}, with "shot" (where a squirter's water is now) and
-## "cast" (where a line is in the water) while one is going.
+## "cast" (where a line is in the water and what is on it) while one is going.
 func ability_view() -> Dictionary:
 	var view: Dictionary = {}
 	for slot: String in _abilities:
 		var state: Dictionary = _abilities[slot]
 		view[slot] = {"id": str(state.id), "level": int(state.level), "resting": Abilities.resting(state, _own_turn(slot)), "armed": bool(state.armed)}
 		if state.has("shot"): view[slot]["shot"] = _shot_at(state.shot)
-		if state.has("cast"): view[slot]["cast"] = {"x": int(state.cast.x), "z": int(state.cast.z), "left": int(state.cast.left)}
+		if state.has("cast"): view[slot]["cast"] = {"x": int(state.cast.x), "z": int(state.cast.z), "left": int(state.cast.left), "catch": int(state.cast.catch)}
 	return view
 
 ## The record's ability key as the live pip has played so far ({} when it wears none).

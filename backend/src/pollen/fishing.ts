@@ -1,3 +1,4 @@
+import table from "../../../game/content/fishing_catches.json";
 import { ABILITY_KEY } from "../v2/protocol-physical-recording";
 import { isObject } from "../protocol";
 import { utcDay } from "./player-level";
@@ -15,11 +16,11 @@ import { utcDay } from "./player-level";
  *   capabilities hand it: so the numbers live only here.
  */
 /**
- * The one place the numbers are set. `prices`: the Pollen each thing sells for, by its number (player_copy.gd ABILITY_CATCHES
- * lists the same ten). `stage`, `game` (a room, or a solo run from its first turn) and `day` (UTC): the most a player's catches
+ * `prices`: the Pollen each thing sells for, by its number, from the one list of catches the game reads too
+ * (game/content/fishing_catches.json). The limits are set here only. `stage`, `game` (a room, or a solo run from its first turn) and `day` (UTC): the most a player's catches
  * pay in each.
  */
-export const FISH_PAY = Object.freeze({ prices: Object.freeze([1, 1, 1, 2, 2, 2, 3, 3, 4, 5]), stage: 20, game: 50, day: 200 });
+export const FISH_PAY = Object.freeze({ prices: Object.freeze(table.catches.map(thing => thing.pollen)), stage: 20, game: 50, day: 200 });
 /** The capability while the catches pay (FISH_POLLEN), for a phone that reads the second set of abilities. */
 export function fishCapability(asked: boolean, on: boolean): { fish_pay?: typeof FISH_PAY } { return asked && on ? { fish_pay: FISH_PAY } : {}; }
 export const FISHING_ROD_CODE = 7;

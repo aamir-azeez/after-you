@@ -66,11 +66,13 @@ const THROW_SPOT_SLACK_CM := 20
 ## Squirter: how near (cm) the other pip stands to where the water lands to get soaked, and how far off in height.
 const SPLASH_CM := 60
 const SPLASH_RISE_CM := 60
-## Fishing rod: how far (cm) past the pip the line goes in, how long (ticks) it reels, and how many different things it
-## can bring up (player_copy.gd ABILITY_CATCHES; the server's prices are by the same number).
+## Fishing rod: how far (cm) past the pip the line goes in and how long (ticks) it reels.
 const CAST_CM := 110
 const REEL_TICKS := 60
-const CATCH_COUNT := 10
+## The one list of what it brings up, by number: each {id, said (the toast's words), pollen}. The server prices a catch
+## from the same file (backend/src/pollen/fishing.ts).
+const CATCHES_PATH := "res://content/fishing_catches.json"
+static var _catches: Array = []
 ## Why a tap on the worn ability is turned down (runtime.gd ability_refusal), each with its own words.
 const RESTING := &"resting"
 const ARMED := &"armed"
@@ -166,10 +168,14 @@ static func held_back(state: Dictionary, frame: Dictionary) -> Dictionary:
 static func splashes(touch: Dictionary, player: Dictionary) -> bool:
 	return absi(int(player.height) - int(touch.height)) <= SPLASH_RISE_CM and Vector2i(int(player.x), int(player.z)).distance_squared_to(Vector2i(int(touch.x), int(touch.z))) <= SPLASH_CM * SPLASH_CM
 
-## Fishing rod: what a cast on `turn_tick` of `slot`'s own turn brings up, 0 to CATCH_COUNT - 1. From the record alone, so
+static func catches() -> Array:
+	if _catches.is_empty(): _catches = JSON.parse_string(FileAccess.get_file_as_string(CATCHES_PATH)).catches
+	return _catches
+
+## Fishing rod: what a cast on `turn_tick` of `slot`'s own turn brings up, a number in catches(). From the record alone, so
 ## the friend's replay shows the same and the server (backend/src/pollen/fishing.ts catchOf) pays for the same.
 static func catch_of(checkpoint_hash: String, slot: String, turn_tick: int) -> int:
-	return (checkpoint_hash.substr(0, 6).hex_to_int() + turn_tick * 7 + (5 if slot == "p1" else 0)) % CATCH_COUNT
+	return (checkpoint_hash.substr(0, 6).hex_to_int() + turn_tick * 7 + (5 if slot == "p1" else 0)) % catches().size()
 
 ## Throw: where an item thrown from (x, z) at `power` toward `dir` comes down.
 static func throw_target(x: int, z: int, power: int, dir: int) -> Vector2i:
