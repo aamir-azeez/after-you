@@ -25,7 +25,7 @@ const Track = preload("res://presentation/keepsakes/rail_curve.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 ## The two tracks, stair and car (models/keepsake_rail.py).
 const MODEL := "res://assets/models/keepsake_rail.glb"
-const LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK, "tread": P.STEP,
+const LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK,
 	"body": Pulley.RED, "trim": P.CREAM, "cushion": P.MINT}
 ## The upgrades (models/keepsake_rail_up.py): the loop's post, the Together cup, the bell post.
 const UP_MODEL := "res://assets/models/keepsake_rail_up.glb"
@@ -45,6 +45,13 @@ const TIE_EVERY := 0.24
 const TIE_HALF := 0.21
 const HOOP := Vector3(1.09, 2.26, -0.96)
 const BELL_POST := Vector3(1.48, 2.5, -0.86)
+## A tread about its step point, and the tops of the stair's back leg, post and
+## the foot of its near side board
+## (models/keepsake_rail.py).
+const TREAD_PLATE := AABB(Vector3(-0.135, -0.05, -0.24), Vector3(0.27, 0.05, 0.48))
+const STAIR_LEG := Vector3(-0.725, 1.07, 0.04)
+const STAIR_POST := Vector3(-0.705, 1.34, 0.475)
+const STAIR_FOOT := Vector3(-1.57, 0.23, 0.39)
 ## The car's floor plan, which casts its shadow.
 const CAR_PLATE := AABB(Vector3(-0.42, 0.28, -0.29), Vector3(0.84, 0.04, 0.58))
 ## The pip's face from landing in the seat until it is down (keepsake_anim.gd ride_face).
@@ -259,7 +266,8 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	var hard: bool = state.get("hard", false)
 	# The track's sun shadow is laid line by line (_shade), never its box's.
 	_open(Models.still(MODEL, "rail_track_hard" if hard else "rail_track", LOOK, root))
-	Models.still(MODEL, "rail_stand", LOOK, root)
+	_open(Models.still(MODEL, "rail_stand", LOOK, root))
+	_stair_shade(root)
 	var cart := P.pivot(root, Vector3.ZERO, "Cart")
 	cart.transform = _pose(_points(hard), REST_AT)
 	_open(Models.moving(MODEL, "rail_cart", LOOK, cart, false))
@@ -305,6 +313,14 @@ static func _open(node: Node) -> void:
 static func _post_shade(root: Node3D, top: Vector3, radius: float, arm: Array) -> void:
 	ContactShadows.post(root, Vector3(top.x, 0, top.z), radius, top.y)
 	ContactShadows.rope(root, PackedVector3Array([top] + arm))
+
+## The open stair: each tread casts its own shadow, and the back leg and the
+## post by the top tread and the side board's foot stand on round feet (models/keepsake_rail.py).
+static func _stair_shade(root: Node3D) -> void:
+	for step: Vector3 in STEPS:
+		ContactShadows.raised_plate(P.pivot(root, step, "TreadShade"), TREAD_PLATE)
+	for foot: Vector3 in [STAIR_LEG, STAIR_POST, STAIR_FOOT]:
+		ContactShadows.post(root, Vector3(foot.x, 0, foot.z), 0.045, foot.y)
 
 ## The rails, their ties and their posts.
 static func _shade(root: Node3D, hard: bool) -> void:
@@ -513,7 +529,7 @@ func ride_overhead(_state: Dictionary) -> Array[Rect2]:
 
 func solids(state: Dictionary) -> Array[Rect2]:
 	var hard: bool = state.get("hard", false)
-	var result: Array[Rect2] = [Rect2(-1.66, -0.02, 0.98, 0.48)]
+	var result: Array[Rect2] = [Rect2(-1.66, -0.02, 1.0, 0.54)]
 	for post: Vector3 in (Track.LOOP_POSTS if hard else Track.BASE_POSTS): result.append(Rect2(post.x - 0.09, post.z - 0.09, 0.18, 0.18))
 	if state.get("together", false): result.append_array(round_solid(Vector2(CUP.x, CUP.z), 0.55))
 	if hard: result.append(Rect2(0.95, -1.1, 0.28, 0.28))
