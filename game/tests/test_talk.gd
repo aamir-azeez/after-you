@@ -46,15 +46,16 @@ func _initialize() -> void:
 func _level() -> Dictionary:
 	return TalkScript.read(FIXTURES + "first_steps.json")
 
-## The crab's feet are keyed to a ground speed of their own: it walks at that, and hurries feet and ground together.
+## The crab's feet are keyed to a ground speed of their own: it walks at that, and hurries on the clip its file names, feet and ground together.
 func _walker() -> void:
 	var crab := Talker.new()
 	crab.setup("crab", 0.0)
 	root.add_child(crab)
-	var own := float(crab._meta.clips.walk.speed)
 	for hurry: float in [1.0, 2.0]:
 		crab.walk_to(Vector3(5, 0, 0), Talker.WALK * hurry)
-		_check(is_equal_approx(crab._speed, own * hurry) and is_equal_approx(crab._pace, hurry), "The crab covers the ground its feet do, hurried %.0f times" % hurry)
+		var clip := "walk" if hurry == 1.0 else "scuttle"
+		var own := float(crab._meta.clips[clip].speed)
+		_check(crab._clip == clip and is_equal_approx(crab._speed, own * hurry) and is_equal_approx(crab._pace, hurry), "The crab covers the ground its feet do, hurried %.0f times" % hurry)
 	crab.free()
 
 func _script() -> void:

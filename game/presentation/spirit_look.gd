@@ -51,8 +51,8 @@ const PEEKABOO := &"peekaboo"
 const YAY := &"yay"
 const STARRY := &"starry"
 const FLOWER := &"flower"
-## Two of the feelings a talk shows (presentation/feelings.gd): cross with red cheeks, softer than Angry, and wide with the
-## pupils down to a dot.
+## Two of the feelings a talk shows (presentation/feelings.gd): cross with red cheeks, softer than Angry, and wider than
+## Surprised.
 const MAD := &"mad"
 const STARTLED := &"startled"
 ## The resting faces (content/cosmetics/faces.gd slot "rest_face"): worn like a
@@ -269,9 +269,10 @@ static func eye(expression: StringName, index: int) -> Dictionary:
 			var cheek: Vector2 = at.call(0.056, -0.108)
 			e.blush = Vector4(0.062, 0.044, cheek.x, cheek.y)
 		STARTLED:
-			# Surprised, wider, with next to no pupil left.
+			# Surprised, wider: more cream showing all round the dark.
 			e.outer = Vector4(0.114, 0.124, 0, 0.008)
-			e.pupil = Vector4(0.017, 0.019, 0, 0.004)
+			e.pupil = Vector4(0.072, 0.080, 0, 0.006)
+			e.shine = Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)
 		SAD:
 			# Round cream eyes, strongly blobby pupils, and one tear lobe: the
 			# viewer's right eye only, at its lower outer corner.
@@ -288,11 +289,11 @@ static func eye(expression: StringName, index: int) -> Dictionary:
 				e.tear = Vector4(lobe.x, lobe.y, 0.039, 0)
 				e.tear_pupil = Vector4(tip.x, tip.y, 0.015, 0.0105)
 		SURPRISED:
-			# Wide round eyes with small centred pupils.
+			# Wide round eyes, dark with a cream rim all round: from the level's camera
+			# a small pupil left them reading as two pale discs.
 			e.outer = Vector4(0.100, 0.104, 0, 0.004)
-			e.pupil = Vector4(0.030, 0.032, 0, 0.002)
-			e.pupil_wave = Vector4(0.05, 0.03, 0, 0)
-			e.pupil_phase = calm_phase
+			e.pupil = Vector4(0.072, 0.076, 0, 0.003)
+			e.shine = Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)
 		SLEEPY:
 			# Closed: one short dark dash, no cream.
 			e.mode = 1
@@ -622,6 +623,7 @@ static func _eye_cached(expression: StringName, index: int) -> Dictionary:
 			e = eye(SURPRISED, index)
 			e.outer = Vector4(0.086, 0.090, 0, 0)
 			e.pupil = Vector4(0.040, 0.044, -0.010, 0)
+			e.shine = Vector4.ZERO
 		else: e = eye(expression, index)
 		_eyes[key] = e
 	return _eyes[key]
