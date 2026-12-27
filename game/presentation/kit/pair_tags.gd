@@ -195,6 +195,10 @@ var _pairs: Array[Dictionary] = []
 var _rows: Array[Dictionary] = []
 ## The rows before a place was found for each (_layout), which the places baked are good for.
 var _asked: Array = []
+## What the tiles were last worked out from (present): the gates and controls, where the spirits stood, and which tiles glow.
+var _seen_gates: Array = []
+var _seen_spots: Array = []
+var _lit: Array = []
 ## Every tile drawn, by its state slot: {pair (index), gates (route ids)}.
 var _tiles: Array[Dictionary] = []
 var _material: ShaderMaterial
@@ -402,6 +406,7 @@ func _ensure_built() -> void:
 ## world's terrain, now.
 func build(view: Dictionary) -> void:
 	_pairs = pairs_of(view, _skips)
+	_seen_gates = []
 	if _pairs.size() > MAX_PAIRS: push_warning("PairTags: %d pairs on one stage; past %d their tiles share a state and their bands crowd the letter" % [_pairs.size(), MAX_PAIRS])
 	_rows = _layout(view)
 	# One state slot per tile, so each lights for its own gates.
@@ -586,16 +591,25 @@ func tile_states() -> Array[Dictionary]:
 func present(state: Dictionary) -> void:
 	_ensure_built()
 	if _pairs.is_empty() or _material == null: return
+	# Most ticks nothing a tile glows for changed, and often nobody walked: each half is worked out again only when it did.
+	var gates := [state.get("bridges"), state.get("controls"), state.get("levers"), state.get("hold_pads")]
+	var players: Dictionary = state.get("players", {})
+	var spots: Array = players.values().map(func(player: Variant) -> Array: return [player.get("x"), player.get("z"), player.get("height")] if player is Dictionary else [])
+	var same_gates: bool = _seen_gates == gates
+	if same_gates and _seen_spots == spots: return
+	if not same_gates:
+		_seen_gates = gates.duplicate(true)
+		_lit = _tiles.map(func(tile: Dictionary) -> bool: return _tile_lit(_pairs[tile.pair], tile.gates, state))
+	_seen_spots = spots
 	if _next.size() != MAX_STATES: _next.resize(MAX_STATES)
 	_next.fill(Vector2.ZERO)
-	var players: Dictionary = state.get("players", {})
 	var near: Array[bool] = []
 	for pair: Dictionary in _pairs: near.append(_spirit_near(pair, players))
 	var clear := _foot_tiles()
 	for index in range(_tiles.size()):
 		var tile: Dictionary = _tiles[index]
 		var slot := mini(index, MAX_STATES - 1)
-		var lit := _tile_lit(_pairs[tile.pair], tile.gates, state)
+		var lit: bool = _lit[index]
 		_next[slot] = Vector2(maxf(_next[slot].x, 1.0 if near[tile.pair] or lit or clear else 0.0), maxf(_next[slot].y, 1.0 if lit else 0.0))
 	if _next == _states: return
 	var shown := _states
