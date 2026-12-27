@@ -148,7 +148,6 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"net_rack": half = Vector2(0.5, 0.06) * s; height = 0.7 * s
 		"driftwood": half = Vector2(0.27, 0.12) * s; height = 0.2 * s
 		"starfish": radius = 0.07 * s; height = 0.02
-		"crab": radius = 0.1 * s; height = 0.1 * s
 		"gull": half = Vector2(0.09, 0.19) * s; height = 0.3 * s
 		"tide_pool": radius = 0.36 * s; height = 0.12 * s
 		"beach_grass": radius = 0.15 * s; height = 0.45 * s
@@ -311,7 +310,6 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"net_rack": _seaside(root, "net_rack", SEASIDE_COLORS, s)
 		"driftwood": _seaside(root, "driftwood", SEASIDE_COLORS, s)
 		"starfish": _seaside(root, "starfish", SEASIDE_COLORS, s)
-		"crab": _seaside(root, "crab", SEASIDE_COLORS, s)
 		"gull": _gull(root, s, spec)
 		"tide_pool": _seaside(root, "tide_pool", SEASIDE_COLORS, s)
 		"beach_grass": _seaside(root, "beach_grass", SEASIDE_COLORS, s)
@@ -630,7 +628,7 @@ const SEASIDE_COLORS := {
 	"shell": Color("f1ebdc"), "band": STRIPE, "ring": Color("3f4448"),
 	"pole": TIMBER, "net": Color("c9c1ad"), "cork": Color("d9a45b"),
 	"wood_pale": Color("d6c8a8"), "starfish": Color("e58a6d"),
-	"claw": Color("d9604a"), "eye": Color("2a2a2a"),
+	"eye": Color("2a2a2a"),
 	"feather": Color("f4f1e8"), "wing": Color("a9b2b6"), "beak": Color("e8b03c"), "leg": Color("d98a3a"),
 	"stone": STONE_DARK, "stone_light": STONE, "water": Color("8ccdcb"),
 	"grass": Color("8fae5f"), "grass_dry": Color("cdbd7c"),
