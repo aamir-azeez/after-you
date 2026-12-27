@@ -7,6 +7,7 @@ const POP := 0.24
 const EDGE := 18.0
 ## Standing below its speaker costs this much of the way (px): over the head reads first.
 const BELOW := 60.0
+const OVER := 50.0
 const STAYS := 90.0
 ## After every camera writer, as chat_bubble.gd's.
 const FOLLOW_PRIORITY := 200
@@ -87,9 +88,10 @@ static func _within(spot: Rect2, inside: Rect2) -> Rect2:
 ## `spot` when it covers none of `taken`, else the free place beside, over or under them that is nearest to `at`, its speaker.
 static func _clear(spot: Rect2, taken: Array, inside: Rect2, at: Vector2) -> Rect2:
 	const GAP := 6.0
-	if not taken.any(func(each: Rect2) -> bool: return each.intersects(spot)): return spot
+	var free := not taken.any(func(each: Rect2) -> bool: return each.intersects(spot))
+	if free and _between(spot, taken, at) == 0.0: return spot
 	var best := spot
-	var least := INF
+	var least := _score(spot, taken, at) if free else INF
 	var xs := [spot.position.x, at.x - 40.0, at.x - spot.size.x + 40.0]
 	var ys := [spot.position.y]
 	for each: Rect2 in taken:
@@ -98,8 +100,21 @@ static func _clear(spot: Rect2, taken: Array, inside: Rect2, at: Vector2) -> Rec
 	for x: float in xs:
 		for y: float in ys:
 			var tried := Rect2(Vector2(x, y), spot.size)
-			var far := at.distance_to(at.clamp(tried.position, tried.end)) + absf(tried.get_center().x - at.x) * 0.2 + (BELOW if tried.position.y > at.y else 0.0)
-			if far >= least or not inside.encloses(tried) or taken.any(func(each: Rect2) -> bool: return each.intersects(tried)): continue
+			if not inside.encloses(tried) or taken.any(func(each: Rect2) -> bool: return each.intersects(tried)): continue
+			var far := _score(tried, taken, at)
+			if far >= least: continue
 			best = tried
 			least = far
 	return best
+
+## How far from its speaker a bubble at `box` reads: the gap, and more for one below or with somebody in between.
+static func _score(box: Rect2, taken: Array, at: Vector2) -> float:
+	return at.distance_to(at.clamp(box.position, box.end)) + absf(box.get_center().x - at.x) * 0.2 + (BELOW if box.position.y > at.y else 0.0) + _between(box, taken, at)
+
+## Somebody between a bubble and its speaker makes the tail seem to be theirs: OVER for each.
+static func _between(box: Rect2, taken: Array, at: Vector2) -> float:
+	var from := at.clamp(box.position, box.end)
+	var found := 0.0
+	for each: Rect2 in taken:
+		if not each.grow(2.0).has_point(at) and range(1, 8).any(func(step: int) -> bool: return each.has_point(from.lerp(at, step / 8.0))): found += OVER
+	return found

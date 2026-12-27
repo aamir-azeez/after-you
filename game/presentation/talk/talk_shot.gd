@@ -230,6 +230,8 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 	var best := {}
 	var least := INF
 	var tries: Array = []
+	# Further back and off the quarter: only looked at when somebody is cut off in every usual view.
+	var more: Array = []
 	var seen := AABB(at - Vector3(tall, 0, tall) * 0.5, Vector3(tall, tall, tall))
 	for far: float in MOMENT_HIGHS:
 		var high := tall * far
@@ -239,22 +241,32 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 				for shift: float in MOMENT_SHIFTS:
 					var across := Vector3(cos(yaw), 0, -sin(yaw)) * high * _aspect() * shift * side
 					var view := TalkCamera.view(at + Vector3(0, tall * MOMENT_AIM, 0) + across, rad_to_deg(yaw), MOMENT_PITCH, high)
-					tries.append({"view": view, "side": side, "yaw": yaw, "far": far + (0.0 if shift == MOMENT_SHIFTS[0] else 0.01)})
+					(tries if far == MOMENT_HIGHS[0] and shift == MOMENT_SHIFTS[0] else more).append({"view": view, "side": side, "yaw": yaw, "far": far + (0.0 if shift == MOMENT_SHIFTS[0] else 0.01)})
 					seen = seen.expand(TalkCamera.stands(view))
 	var pieces := stock.near(seen)
-	for each: Dictionary in tries:
-		# The speaker whole comes first; then nobody cut off or half in the dark; then the least standing in front of it on
-		# its side of the screen, and the closest view.
-		var score := _partly(speaking, at, tall, each.view, each.side) * 100.0 + float(each.far - MOMENT_HIGHS[0])
-		if score >= least: continue
-		score += _hidden(pieces, speaking, at, tall, each.yaw, TalkCamera.stands(each.view), (least - score) / 10000.0) * 10000.0
-		if score >= least: continue
-		score += _in_front(pieces, each.view, each.side, at, _aspect())
-		if score >= least: continue
-		least = score
-		best = each
-		if score == 0.0: break
-	print("NOTE MOMENT ", speaking, " score=", least, " partly=", _partly(speaking, at, tall, best.view, best.side), " far=", best.far)
+	# The speaker whole comes first; then nobody cut off or half in the dark; then the least standing in front of it on its
+	# side of the screen, and the closest view. The part that is cheap to tell goes first, so most views need no more.
+	var spoiled := false
+	for group: Array in [tries, more]:
+		if group == more and not spoiled: break
+		var ranked: Array = []
+		for index in group.size():
+			var each: Dictionary = group[index]
+			ranked.append([_partly(speaking, at, tall, each.view, each.side) * 100.0 + float(each.far - MOMENT_HIGHS[0]), index])
+		ranked.sort()
+		for rank: Array in ranked:
+			var each: Dictionary = group[rank[1]]
+			var score: float = rank[0]
+			if score >= least: break
+			var covered := _hidden(pieces, speaking, at, tall, each.yaw, TalkCamera.stands(each.view), (least - score) / 10000.0)
+			score += covered * 10000.0
+			if score >= least: continue
+			score += _in_front(pieces, each.view, each.side, at, _aspect())
+			if score >= least: continue
+			least = score
+			best = each
+			spoiled = covered > 0.0 or rank[0] >= 100.0
+			if score == 0.0: break
 	return best
 
 ## How many of the others a big moment's `view` would neither show whole and clear of the speaker, nor leave out.
