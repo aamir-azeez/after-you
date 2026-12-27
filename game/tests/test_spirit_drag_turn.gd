@@ -230,7 +230,8 @@ func _spirit_draws() -> void:
 	_mouse(spirit, 20.0, true)
 	_check(spirit._spirit.expression_target() == Look.SQUEEZE, "A press squeezes its eyes shut")
 	var swap := _frames(spirit, 15)
-	_check(swap >= 10 and spirit._spirit.expression() == Look.SQUEEZE, "It draws each frame of the eyes' swap: %d" % swap)
+	# A stroked face takes over before the eyes are shut (spirit_face.gd STROKES_FROM), so the swap is only a few frames.
+	_check(swap >= 4 and spirit._spirit.expression() == Look.SQUEEZE, "It draws each frame of the eyes' swap: %d" % swap)
 	_check(_frames(spirit, 10) <= 2, "A finger held still draws no more than the idle rate")
 	_motion(spirit, 20.0 + spirit.size.x * 0.3)
 	_check(_frames(spirit, 1) == 1, "A move draws on the next frame")
