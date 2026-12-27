@@ -19,10 +19,10 @@ float noise(vec2 at) {
 void fragment() {
 	// In the print's own units (presentation/letter/stamp_art.gd PRINT).
 	vec2 at = UV * 112.0 + vec2(seed * 31.0, seed * 17.0);
-	vec2 wobble = vec2(noise(at * 0.11), noise(at * 0.11 + vec2(41.0, 7.0))) - 0.5;
-	vec4 ink = texture(TEXTURE, UV + wobble * 2.6 / 112.0);
+	vec2 wobble = vec2(noise(at * 0.09), noise(at * 0.09 + vec2(41.0, 7.0))) - 0.5;
+	vec4 ink = texture(TEXTURE, UV + wobble * 1.7 / 112.0);
 	float patches = noise(at * 0.055) * 0.7 + noise(at * 0.14) * 0.3;
 	ink.a *= smoothstep(0.14, 0.44, patches) * 0.75 + 0.25;
-	ink.a *= 1.0 - smoothstep(0.66, 0.92, noise(at * 0.85)) * 0.7;
+	ink.a *= 1.0 - smoothstep(0.7, 0.95, noise(at * 0.7)) * 0.5;
 	COLOR = ink;
 }

@@ -77,8 +77,8 @@ static func _ring(level: String) -> String:
 	var radius := 35 + mix[2] % 5
 	var width := 4.5 + (mix[3] % 7) * 0.5
 	var ring := _arc(Vector2(50, 50), radius, turn, 3.6 * (100 - gap), width, 1.0)
-	if mix[4] % 3 == 0: ring += _arc(Vector2(50 + mix[5] % 9 - 4, 53 + mix[6] % 2), radius, turn + 40, 137.0, 2.0, 0.75)
-	elif mix[4] % 3 == 1: ring += '<path fill="none" stroke="INK" stroke-linecap="round" stroke-width="%.1f" opacity="0.4" d="M%.0f %.0fq12 2 18-7"/>' % [width + 4.0, 50.0 + radius * 0.62, 50.0 + radius * 0.7]
+	if mix[4] % 4 == 0: ring += _arc(Vector2(50 + mix[5] % 9 - 4, 53 + mix[6] % 2), radius, turn + 40, 137.0, 2.0, 0.75)
+	elif mix[4] % 4 == 1: ring += '<path fill="none" stroke="INK" stroke-linecap="round" stroke-width="%.1f" opacity="0.4" d="M%.0f %.0fq12 2 18-7"/>' % [width + 4.0, 50.0 + radius * 0.62, 50.0 + radius * 0.7]
 	return ring
 
 static func _arc(middle: Vector2, radius: float, from: float, sweep: float, width: float, opacity: float) -> String:

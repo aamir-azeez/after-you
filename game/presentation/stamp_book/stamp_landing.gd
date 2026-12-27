@@ -49,9 +49,10 @@ func _place() -> void:
 	var card := _card_rect()
 	var free := (card.position.x if card.has_area() else size.x) - 16.0
 	var needed := (PAGE.x + AROUND * 2.0) * UNIT
-	_k = UNIT * clampf(free / needed, 0.55, 1.0)
+	# Smaller on a squarer screen, where the level comes closer to the card.
+	_k = UNIT * clampf(free / needed, 0.55, 1.0 if size.x >= size.y * 2.0 else 0.85)
 	var span := PAGE * _k
-	var middle := Vector2(maxf(span.x * 0.5 + 8.0, free - span.x * 0.5 - AROUND * _k), clampf(size.y * 0.34, span.y * 0.5 + 8.0, size.y - span.y * 0.5 - 8.0))
+	var middle := Vector2(maxf(span.x * 0.5 + 8.0, free - span.x * 0.5 - AROUND * _k), clampf(size.y * (0.34 if size.x >= size.y * 2.0 else 0.28), span.y * 0.5 + AROUND * _k, size.y - span.y * 0.5 - 8.0))
 	_page = Control.new()
 	_page.name = "StampPage"
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,7 +64,7 @@ func _place() -> void:
 	_page.draw.connect(_paint_page)
 	add_child(_page)
 	var sharp := get_viewport().get_screen_transform().get_scale().x
-	var stamp := Look.stamp(_level, true, 102.0 * _k, sharp)
+	var stamp := Look.stamp(_level, true, 102.0 * _k * 100.0 / StampArt.PRINT, sharp)
 	stamp.position = Vector2(63, 62) * _k - stamp.size * 0.5
 	stamp.rotation_degrees = 7.0 - float(StampArt.PRINTS.get(_level, [0])[0])
 	_page.add_child(stamp)

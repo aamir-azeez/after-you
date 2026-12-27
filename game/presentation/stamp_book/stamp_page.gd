@@ -8,6 +8,7 @@ const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const StampBook = preload("res://services/stamp_book.gd")
+const StampArt = preload("res://presentation/letter/stamp_art.gd")
 const Look = preload("res://presentation/stamp_book/stamp_look.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
@@ -117,7 +118,7 @@ func _lay_out() -> void:
 		var kind: String = label.get_meta(&"stamp")
 		var corner := _cell(index, grid)
 		if kind != StampBook.EMPTY:
-			var stamp := Look.stamp(entry.level, kind == StampBook.PICTURE, side * k, sharp)
+			var stamp := Look.stamp(entry.level, kind == StampBook.PICTURE, side * k * 100.0 / StampArt.PRINT, sharp)
 			stamp.name = "Stamp_" + str(entry.level).replace("-", "_")
 			var middle: Vector2 = corner + Vector2(cell.x * 0.5, side * 0.5) + JITTER[(index * 5) % JITTER.size()]
 			stamp.position = fit.at + middle * k - stamp.size * 0.5
@@ -139,7 +140,7 @@ func _paint() -> void:
 	Look.paper(_book, place.call(8, 6, 374, 300), k, -1)
 	Look.paper(_book, place.call(382, 6, 374, 300), k, 1)
 	if _grain == null: _grain = _make_grain()
-	_book.draw_texture_rect(_grain, place.call(10, 8, 744, 296), true, Color(0.45, 0.38, 0.22, 0.09))
+	_book.draw_texture_rect(_grain, place.call(10, 8, 744, 296), true, Color(0.45, 0.38, 0.22, 0.045))
 	# The fold down the middle.
 	var fold: Rect2 = place.call(366, 6, 32, 300)
 	var shade := Color(0.31, 0.235, 0.098, 0.22)
