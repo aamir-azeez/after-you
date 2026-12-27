@@ -15,6 +15,8 @@ const LeverPiece = preload("res://presentation/kit/pieces/lever.gd")
 const SelectorPiece = preload("res://presentation/kit/pieces/selector.gd")
 ## The pulley post by a missing crossing, in its style (_hang_pulleys).
 const PulleyPiece = preload("res://presentation/kit/pieces/pulley.gd")
+const Sets = preload("res://content/space/sets.gd")
+const FoldTable = preload("res://presentation/kit/pieces/fold_table.gd")
 ## The new pieces' looks (rules 20): decks, platforms, ladders and fog.
 const NewPieces = preload("res://presentation/kit/new_pieces.gd")
 const Drowning = preload("res://presentation/kit/drowning.gd")
@@ -211,6 +213,7 @@ func show_stage(stage: Dictionary) -> void:
 		if marked: ring(0.32, TEAL, center + Vector3(0, 0.025, 0), terrain)
 		# Dashes inside the open shaft make its landing legible from above.
 		for index in range(3): sphere(0.035, CREAM, center + Vector3(0, height * float(index + 1) / 4.0, 0), terrain)
+	_tie_tables(view)
 	_build_gate_links(view)
 	await _hang_pulleys(view)
 	_build_goal_beacon(view)
@@ -527,6 +530,8 @@ func _build_obstacle(obstacle: Dictionary) -> void:
 	if str(dressing.get("obstacles", "")) == "post":
 		_post(r, at)
 		return
+	# The dressing's own props stand on it.
+	if str(dressing.get("obstacles", "")) == "props": return
 	var first := terrain.get_child_count()
 	if str(dressing.get("obstacles", "")) == "flowerbed":
 		_flowerbed(r, at)
@@ -627,7 +632,23 @@ func _stepping_stones() -> Array:
 ## the path behind the falls and a platform's stops show their own cause.
 func _pulls_deck(definition: Dictionary) -> bool:
 	var style: String = new_pieces.deck_style(str(definition.id)) if new_pieces != null else "plank"
-	return style in ["plank", "rope", "plank_walk"]
+	return style in ["plank", "rope", "plank_walk"] or Sets.fits("deck", style)
+
+## A set's table folds down off the higher floor it hangs on (kit/pieces/fold_table.gd).
+func _crossing_piece(definition: Dictionary, across_x: bool, low: float, high: float) -> RefCounted:
+	var style: String = new_pieces.deck_style(str(definition.id)) if new_pieces != null else ""
+	if not Sets.fits("deck", style): return super._crossing_piece(definition, across_x, low, high)
+	var hung: Array = FoldTable.hung_from(definition, chapter_definition.get("islands", []))
+	if hung.is_empty(): return super._crossing_piece(definition, across_x, low, high)
+	var out: Vector3 = hung[1]
+	var lies: Array = drawn_rect(definition)
+	var cliff: Array = drawn_rect(hung[0])
+	# From the higher floor's drawn face out to the crossing's far edge.
+	var side := 0 if out.x != 0.0 else 1
+	var face := float(cliff[side + 2] if out.x + out.z > 0.0 else cliff[side])
+	var reach := absf(float(lies[side + 2] if out.x + out.z > 0.0 else lies[side]) - face)
+	var hinge := point([(lies[0] + lies[2]) * 0.5 if side == 1 else face, face if side == 1 else (lies[1] + lies[3]) * 0.5]) - point([(lies[0] + lies[2]) * 0.5, (lies[1] + lies[3]) * 0.5])
+	return FoldTable.build(style, _deck, hinge, out, Vector2(float(lies[3 - side] - lies[1 - side]), reach) / 100.0, across_x, low, high)
 
 ## A new piece lays its own deck (kit/new_pieces.gd); every other crossing
 ## keeps the Lighthouse planks.
@@ -809,6 +830,33 @@ func _build_gate_links(view: Dictionary) -> void:
 			if str(mechanism.id) not in PairTags.references(gate): continue
 			var start := _at(mechanism) + Vector3(0, LINK_LIFT, 0)
 			if not on_floor or (_shares_floor(start, Vector3(end.x, start.y, start.z)) and _shares_floor(Vector3(end.x, start.y, start.z), end)): _cabled[str(route.id)] = true
+
+## The [lever, crossing] pairs a fold table ties with its own rope (kit/pieces/fold_table.gd stay).
+var _tied: Array = []
+
+func _tie_tables(view: Dictionary) -> void:
+	_tied.clear()
+	for gate: Dictionary in view.get("gates", []):
+		var table: Variant = crossing_pieces.get(str(gate.route_id))
+		if not table is FoldTable: continue
+		for lever: Dictionary in view.get("levers", []):
+			if str(lever.id) not in PairTags.references(gate): continue
+			var to_deck := (_decks[str(gate.route_id)] as Node3D).transform.affine_inverse()
+			table.stay(to_deck * _at(lever), to_deck * _way_on(view, str(gate.route_id)))
+			_tied.append([str(lever.id), str(gate.route_id)])
+
+## The middle of the floor crossing `id` is walked onto from.
+func _way_on(view: Dictionary, id: String) -> Vector3:
+	for route: Dictionary in view.bridges:
+		if str(route.id) != id: continue
+		for island: Dictionary in _route_islands():
+			var r: Array = island.rect_cm
+			if str(island.id) == str(route.from_surface): return point([(r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5])
+	return Vector3.ZERO
+
+## What this world's own pieces already link, so no pipe is laid (kit/control_links.gd shown_by).
+func shown_links() -> Array:
+	return _tied
 
 ## Both points lie on one walkable island at the same height.
 func _shares_floor(a: Vector3, b: Vector3) -> bool:

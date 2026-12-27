@@ -7,6 +7,7 @@ extends RefCounted
 ## inputs through the same code as the live pip.
 const Navigation = preload("res://core/cooperative/navigation.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const StageFloors = preload("res://core/stage_floors.gd")
 const RecordingPrimitives = preload("res://core/physical/recording_primitives.gd")
 const OpenControls = preload("res://core/physical/open_controls.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
@@ -18,6 +19,7 @@ const PipContact = preload("res://core/physical/pip_contact.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const ChatLines = preload("res://core/physical/chat_lines.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
@@ -240,6 +242,9 @@ var _friend_met := Vector2i.ZERO
 ## Quick chat (chat_lines.gd): whether this room records lines (every member's app reads them), and the live pip's lines this turn as [tick, id(, step)].
 var chat_enabled := false
 var _chat_uses: Array = []
+## Low gravity (low_gravity.gd): this level's flights and tops ({} on every other level), and the live pip's presses this turn.
+var _low: Dictionary = {}
+var _jumps: Array = []
 
 ## `chain`: open turns only, the stage's turns before `prior_a` (the friend's
 ## latest turn), oldest first. The turn starts from prior_a's hand-off world
@@ -287,7 +292,13 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_definition_hash = ""
 	_hop_ready = false
 	stage = stage_by_id(level, stage_id)
-	_solids = Solid.solids(level.get("item_spots", []) + stage.get("levers", []) + stage.get("controls", []) + stage.get("scenery", []))
+	var solid: Array = level.get("item_spots", []) + stage.get("levers", []) + stage.get("controls", []) + stage.get("scenery", [])
+	_solids = Solid.solids(solid)
+	if stage.has("floors"):
+		_level_digest()
+		StageFloors.keep(level, stage)
+	_low = LowGravity.plan(level, stage, Solid.tops(solid))
+	_jumps = []
 	role = current_role
 	# Open turns: the stage's first pip comes from the checkpoint (the host's on a first stage).
 	first_player_slot = OpenTurns.first_slot(checkpoint) if _open_turns() else stage.first_player_slot
@@ -381,7 +392,7 @@ func _tick(input: Dictionary = {}) -> void:
 	var previous_routes := _routes.duplicate()
 	var frame := quantize_input(input)
 	_append_frame(frame)
-	if int(frame.x) != 0 or int(frame.z) != 0 or bool(frame.action): _live_moved = true
+	if int(frame.x) != 0 or int(frame.z) != 0 or bool(frame.action) or frame.has(LowGravity.PRESS): _live_moved = true
 	if _open_turns(): _play_both(frame)
 	else:
 		if role == "b": _advance_source()
@@ -533,7 +544,9 @@ func _clear_spot(slot: String, apart: int, quick: bool = false, keep: bool = fal
 ## How many of a walk's `steps` this tick the friend's replay takes: those its own turn took.
 func _friend_reach(slot: String, steps: int) -> int:
 	if slot != memory_slot or role != "b": return steps
-	var cut := int(_friend_cuts.get(handoff_tick + tick, steps))
+	# A bonk in the air keeps a list (low_gravity.gd), for a pip in the air.
+	var kept: Variant = _friend_cuts.get(handoff_tick + tick)
+	var cut: int = kept if kept is int else steps
 	# The friend bonked here in its own turn: it shows while the live pip still stands there.
 	if cut < steps and PipContact.near(_players[slot], _players[active_slot], PipContact.BODY_CM + MOVE_PER_TICK): _bonk("into", slot)
 	return cut
@@ -546,7 +559,7 @@ func _walks_into(slot: String, unit: Vector2i, heading: Vector2i) -> bool:
 	var other: Dictionary = _players[_other(slot)]
 	var from := PipContact.at(pip)
 	if not _hop_cache.is_empty() and _hops_into(from + unit, unit, pip, other): return true
-	return PipContact.meets(from, from + unit, heading, PipContact.at(other)) and PipContact.level_with(pip, other, _slopes) and not _rides_apart(pip, other)
+	return PipContact.meets(from, from + unit, heading, PipContact.at(other)) and _level_with(pip, other) and not _rides_apart(pip, other)
 
 ## Whether a step to `to` leaves a stone (or the bank) on a hop whose landing the other pip
 ## stands on or hops to, or that it comes the other way along.
@@ -720,6 +733,8 @@ func _step_to(to: Vector2i, far: int = PipContact.ASIDE_CM) -> bool:
 	for index in range(1, mini(count, far) + 1):
 		var spot := _aside_at(active_slot, here + Vector2i(roundi(float(step.x * index) / count), roundi(float(step.y * index) / count)))
 		if spot.is_empty(): return false
+		for key: String in LowGravity.KEPT:
+			if _players[active_slot].has(key): spot[key] = _players[active_slot][key]
 		_players[active_slot] = spot
 	return true
 
@@ -744,6 +759,10 @@ func _aside_at(slot: String, to: Vector2i, keep: bool = true) -> Dictionary:
 ## bridge): nobody is knocked off one. None here.
 func _rides(_surface: String) -> bool:
 	return false
+
+## Whether two pips stand at one height, so their bodies meet.
+func _level_with(a: Dictionary, b: Dictionary) -> bool:
+	return PipContact.level_with(a, b, _slopes)
 
 ## Whether one of two pips is on a deck still on its way, out of the other's reach.
 func _rides_apart(_a: Dictionary, _b: Dictionary) -> bool:
@@ -972,11 +991,15 @@ func _ability_cast(slot: String) -> Dictionary:
 		if _throw_floor_under(at, floors) == THROW_NO_FLOOR: return {"x": at.x, "z": at.y}
 	return {}
 
+## Ticks an arc of `power` takes to its aimed reach.
+func _flight_pace(power: int) -> int:
+	return Abilities.throw_ticks(power)
+
 ## The flight along throw_arc that `plan` (_throw_plan) gives `player`: "from" over its head, the aimed line ("aim", "steps",
 ## "pace" ticks to the aimed reach), "feet" its floor, and "ticks" to "touch", where the arc comes down. A throw adds its rest.
 func _arc_flight(player: Dictionary, power: int, plan: Dictionary) -> Dictionary:
 	var steps := int(plan.steps)
-	var pace := Abilities.throw_ticks(power)
+	var pace := _flight_pace(power)
 	var ticks := maxi(1, (int(plan.step) * pace + steps - 1) / steps)
 	var feet := int(player.height)
 	var from := {"x": int(player.x), "z": int(player.z), "height": feet + CarriedItems.THROW_LIFT_CM}
@@ -1012,6 +1035,8 @@ const THROW_BONK_GAP_CM := 8
 const THROW_ITEM_CM := 12
 ## Throw: no floor under a point of the arc (_throw_floor_under).
 const THROW_NO_FLOOR := -1000000
+## Throw: higher than any floor.
+const THROW_ANY_FLOOR := 1000000
 
 ## Where the throw of `player` (power, dir) comes down, by throw_arc along the aimed line,
 ## whole centimetres, the same every time: {"at", "step" (of "steps" to the aimed reach
@@ -1023,6 +1048,8 @@ const THROW_NO_FLOOR := -1000000
 ## onto a ledge lands where it comes down. A tall prop it meets lower than its top
 ## (Solid.top_cm) stops it, and it drops at the prop's foot on the thrower's side
 ## ("bonk"). Over no floor it is lost once it falls to the water (_water_height).
+## Low gravity: it comes down only on a floor it was above the step before. Lower than an island's top, going up too,
+## it meets the island's side and drops at its foot ("bonk"); lower than a crossing or a deck it flies on under it.
 func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 	var start := Vector2i(int(player.x), int(player.z))
 	var feet := int(player.height)
@@ -1040,45 +1067,56 @@ func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 		var at := Vector2i(int(prop.position_cm[0]), int(prop.position_cm[1]))
 		if _overlaps([at.x - keep, at.y - keep, at.x + keep, at.y + keep], box): props.append({"at": at, "keep": keep, "top": _floor_height(str(prop.get("surface_id", ""))) + Solid.top_cm(prop)})
 	var plan := {"target": target, "steps": steps, "bonk": false}
+	var light := LowGravity.on(level)
+	var walls: Array = floors.filter(func(floor: Dictionary) -> bool: return floor.island) if light else []
 	for step in range(1, last + 1):
 		var point := _along(start, target, step, steps)
 		var height := throw_arc(feet, step, steps)
 		for prop: Dictionary in props:
-			if point.distance_squared_to(prop.at) < prop.keep * prop.keep and height < int(prop.top): return plan.merged(_throw_bonk(start, target, step, steps, feet, props), true)
-		# Past the arc's top (its exact step, in whole numbers, so cm rounding never reads as falling).
-		if step * 8 * CarriedItems.THROW_ARC_CM <= steps * (4 * CarriedItems.THROW_ARC_CM - CarriedItems.THROW_LIFT_CM): continue
-		var floor := _throw_floor_under(point, floors)
+			if point.distance_squared_to(prop.at) < prop.keep * prop.keep and height < int(prop.top): return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
+		# Up to the arc's top (its exact step, in whole numbers, so cm rounding never reads as falling).
+		var rising := step * 8 * CarriedItems.THROW_ARC_CM <= steps * (4 * CarriedItems.THROW_ARC_CM - CarriedItems.THROW_LIFT_CM)
+		var was := throw_arc(feet, step - 1, steps) if light else THROW_ANY_FLOOR
+		# A wall (low gravity only) is met under its top: on the way up by where it is now, down by where it was.
+		if _throw_floor_under(point, walls) >= (height if rising else was): return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
+		if rising: continue
+		var floor := _throw_floor_under(point, floors, was)
 		if floor != THROW_NO_FLOOR and height <= floor: return plan.merged({"at": point, "step": step, "touch": floor}, true)
 		if floor == THROW_NO_FLOOR and height <= low: return plan.merged({"at": point, "step": step, "touch": low}, true)
 	return plan.merged({"at": end, "step": last, "touch": low}, true)
 
 ## Throw: a throw that met a prop at `step` stops at the first point back along its line
-## clear of every prop by a gap, in the air at its arc's height there.
-static func _throw_bonk(start: Vector2i, target: Vector2i, step: int, steps: int, feet: int, props: Array) -> Dictionary:
+## clear of every prop by a gap, in the air at its arc's height there. `walls` (low gravity): the islands it must be as clear
+## of, the one it met and any it is no higher than; it is under the top of the one it met.
+static func _throw_bonk(start: Vector2i, target: Vector2i, step: int, steps: int, feet: int, props: Array, walls: Array) -> Dictionary:
+	var met: Array = walls.filter(func(wall: Dictionary) -> bool: return int(wall.height) >= throw_arc(feet, step - 1, steps) and Navigation.inside(_along(start, target, step, steps), wall.rect))
+	var most := THROW_ANY_FLOOR
+	for wall: Dictionary in met: most = mini(most, int(wall.height) - 1)
 	for back in range(step, -1, -1):
 		var foot := _along(start, target, back, steps)
-		if props.all(func(other: Dictionary) -> bool: return foot.distance_squared_to(other.at) >= (other.keep + THROW_BONK_GAP_CM) * (other.keep + THROW_BONK_GAP_CM)): return {"at": foot, "step": back, "touch": throw_arc(feet, back, steps), "bonk": true}
-	return {"at": start, "step": 0, "touch": throw_arc(feet, 0, steps), "bonk": true}
+		if walls.any(func(wall: Dictionary) -> bool: return (wall in met or int(wall.height) >= throw_arc(feet, back, steps)) and Navigation._circle_rect(foot, THROW_ITEM_CM + THROW_BONK_GAP_CM, wall.rect)): continue
+		if props.all(func(other: Dictionary) -> bool: return foot.distance_squared_to(other.at) >= (other.keep + THROW_BONK_GAP_CM) * (other.keep + THROW_BONK_GAP_CM)): return {"at": foot, "step": back, "touch": mini(most, throw_arc(feet, back, steps)), "bonk": true}
+	return {"at": start, "step": 0, "touch": mini(most, throw_arc(feet, 0, steps)), "bonk": true}
 
 ## Throw: the floors under plan box `box` a throw can come down on now ({rect, height, route
-## (a slope's, else {}), drops (its open drops)}): every island, every open crossing or slope
+## (a slope's, else {}), island (whether it is one), drops (its open drops)}): every island, every open crossing or slope
 ## that is not a deck away from its stop, and every deck at its stop.
 func _throw_floors(box: Array) -> Array:
 	var away := _decks_away()
 	var floors: Array = []
 	for island: Dictionary in level.get("islands", []):
-		if _overlaps(island.rect_cm, box): floors.append({"id": str(island.id), "rect": island.rect_cm, "height": int(island.height_cm), "route": {}})
+		if _overlaps(island.rect_cm, box): floors.append({"id": str(island.id), "rect": island.rect_cm, "height": int(island.height_cm), "route": {}, "island": true})
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		var id := str(route.id)
 		if not bool(_routes.get(id, false)) or away.has(id) or not _overlaps(route.rect_cm, box): continue
-		floors.append({"id": id, "rect": route.rect_cm, "height": int(route.get("height_cm", 0)), "route": route if route.has("axis") else {}})
+		floors.append({"id": id, "rect": route.rect_cm, "height": int(route.get("height_cm", 0)), "route": route if route.has("axis") else {}, "island": false})
 	for floor: Dictionary in floors:
 		floor["drops"] = level.get("drops", []).filter(func(drop: Dictionary) -> bool: return str(drop.surface_id) == str(floor.id) and Navigation.drop_open(drop, _routes, _mechanisms.levers))
 	return floors
 
 ## Throw: the height (cm) of the highest of `floors` (_throw_floors) under `point`, an open
-## drop there taking it down to the drop's floor; THROW_NO_FLOOR over none.
-static func _throw_floor_under(point: Vector2i, floors: Array) -> int:
+## drop there taking it down to the drop's floor; THROW_NO_FLOOR over none. Only those lower than `under`, and slopes.
+static func _throw_floor_under(point: Vector2i, floors: Array, under: int = THROW_ANY_FLOOR) -> int:
 	var top := THROW_NO_FLOOR
 	for floor: Dictionary in floors:
 		if not Navigation.inside(point, floor.rect): continue
@@ -1087,7 +1125,7 @@ static func _throw_floor_under(point: Vector2i, floors: Array) -> int:
 			if Navigation.inside(point, drop.rect_cm):
 				height = int(drop.height_cm)
 				break
-		top = maxi(top, height)
+		if height < under or not (floor.route as Dictionary).is_empty(): top = maxi(top, height)
 	return top
 
 static func _overlaps(rect: Array, box: Array) -> bool:
@@ -2049,6 +2087,8 @@ func export_recording() -> Dictionary:
 	# Open turns: the live pip's ability and its uses, only when it wore one.
 	record.merge(ability_record())
 	# Open turns: the live pip's quick chat lines, only when it said any.
+	# Low gravity: the live pip's jump presses, only when it pressed.
+	if not _jumps.is_empty(): record[LowGravity.RECORD_KEY] = LowGravity.header(_jumps)
 	if _open_turns() and not _chat_uses.is_empty(): record[ChatLines.RECORD_KEY] = ChatLines.header(_chat_uses)
 	if packed_recordings or _open_turns(): record = RecordingCodec.packed_form(record)
 	record["recording_hash"] = recording_hash(record)
@@ -2060,7 +2100,7 @@ func state_hash() -> String:
 ## This definition's floor index (core/cooperative/navigation.gd), shared by
 ## every engine on the same definition.
 func _navigation_cells() -> Dictionary:
-	return Navigation.index_for(level, _level_digest())
+	return Navigation.index_for(level, _level_digest() + (str(stage.id) if stage.has("floors") else ""))
 
 func _level_digest() -> String:
 	if _definition_hash.is_empty(): _definition_hash = Canonical.digest(level)
@@ -2198,6 +2238,7 @@ func _keep_footing(was: Dictionary) -> void:
 	var cells := _navigation_cells()
 	for slot: String in SLOTS:
 		var player: Dictionary = _players[slot]
+		if not _low.is_empty() and LowGravity.aloft(player): continue
 		var surface := str(player.surface_id)
 		var shut := _routes.has(surface) and not bool(_routes[surface])
 		var here := Navigation.at(level, _routes, _mechanisms.levers, player, int(player.x), int(player.z), slot, PLAYER_RADIUS, false, cells)

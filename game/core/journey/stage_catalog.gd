@@ -1,6 +1,7 @@
 extends RefCounted
 ## Pinned authored chapters for the separate simulation7 ruleset.
 const Canonical = preload("res://core/v2/canonical.gd")
+const StageFloors = preload("res://core/stage_floors.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
@@ -15,6 +16,8 @@ const TheFallsCatalog = preload("res://core/journey/the_falls_catalog.gd")
 const FogMarshCatalog = preload("res://core/journey/fog_marsh_catalog.gd")
 const TheWishingWellV2Catalog = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
 const SleepingLighthouseV3Catalog = preload("res://core/journey/sleeping_lighthouse_v3_catalog.gd")
+## The space levels, by slot; none in a player's build.
+const Space = preload("res://content/space/levels.gd")
 const KEYS := ["long-way-home@3","long-way-home@4","turn-of-the-tide@3","conservatory@2","conservatory@3","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3"]
 
 ## Every chapter's definition as it plays: its catalog's, with the hand
@@ -35,7 +38,7 @@ static func _authored(key: String) -> Dictionary:
 		"fog-marsh@1": return FogMarshCatalog.definition()
 		"the-wishing-well@2": return TheWishingWellV2Catalog.definition()
 		"sleeping-lighthouse@3": return SleepingLighthouseV3Catalog.definition()
-	return {}
+	return Space.definition(key)
 
 ## A definition is checked against its own id@version.
 static func known(value: Dictionary) -> bool:
@@ -48,6 +51,7 @@ static func stage_definition(level: Dictionary, stage_id: String) -> Dictionary:
 	for stage: Dictionary in level.get("stages",[]):
 		if stage.id!=stage_id: continue
 		var result:=level.duplicate(true)
+		StageFloors.keep(result,stage)
 		result.erase("stages")
 		result.merge(stage,true)
 		result.id=level.id

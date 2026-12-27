@@ -73,6 +73,10 @@ static func _centre(entity: Dictionary) -> Vector2i:
 
 ## Those of `entities` that have a solid footprint.
 static func solids(entities: Array) -> Array:
+	return tops(entities).filter(func(entity: Dictionary) -> bool: return not of(entity).get("canopy", false))
+
+## Those of `entities` a pip can stand on in low gravity: the solid ones and the canopies.
+static func tops(entities: Array) -> Array:
 	return entities.filter(func(entity: Variant) -> bool: return entity is Dictionary and not of(entity).is_empty())
 
 ## `level` with every hand control that fits on its floor made solid (HAND).
@@ -112,17 +116,23 @@ static func scenery(props: Array) -> Array:
 		var index := 0
 		for circle: Array in spec.solid:
 			found.append({"id": "scenery-%s-%d-%d-%d" % [spec.kind, int(at[0]), int(at[1]), index], "surface_id": str(spec.surface), "height_cm": 0,
-				"position_cm": [int(at[0]) + int(circle[0]), int(at[1]) + int(circle[1])], "radius_cm": int(circle[2]), "solid": {"radius_cm": int(circle[2]), "reach_cm": 0}})
+				"position_cm": [int(at[0]) + int(circle[0]), int(at[1]) + int(circle[1])], "radius_cm": int(circle[2]), "solid": {"radius_cm": int(circle[2]), "reach_cm": 0}.merged({"top_cm": int(circle[3])} if circle.size() > 3 else {}).merged({"canopy": true} if circle.size() > 4 and bool(circle[4]) else {})})
 			index += 1
 	return found
 
 ## How tall (cm above its floor) a solid scenery circle stands, for what flies over it
 ## (a thrown item, core/journey/simulation.gd). By the prop kind named in its id
 ## ("scenery-<kind>-..."); an unknown kind is tall. Worked out here, never stored
-## in the definition, so no level's fingerprint moves.
+## in the definition, so no level's fingerprint moves. A solid that gives its own
+## "top_cm" (a dressing circle's fourth number) stands exactly that tall: low
+## gravity levels say it for every prop, since pips stand on them. A fifth number,
+## 1, makes the circle a "canopy" (a tree's crown, a lamp's head, an awning): a
+## pip stands on it from above, and walks or rises through it from below.
 const TOPS := {"fern": 40, "pot": 50, "lobster_pot": 45, "net_rack": 70, "barrel": 110, "boat": 60, "crate": 200}
 const TALL_CM := 200
 static func top_cm(entity: Dictionary) -> int:
+	var solid := of(entity)
+	if solid.has("top_cm"): return int(solid.top_cm)
 	var parts := str(entity.get("id", "")).split("-")
 	return int(TOPS.get(parts[1], TALL_CM)) if parts.size() > 1 and parts[0] == "scenery" else 0
 

@@ -107,6 +107,8 @@ const WINCH_DRUM := "winch_drum"
 ## corner, 17 cm to a side and 33 cm back.
 const WINCH_REACH := 0.38
 const WINCH_COLORS := {"stone": Color("9a8d76"), "wood": Parts.TIMBER, "wood_dark": Color("5f4a38"), "rope": Parts.ROPE_PALE, "metal": Parts.IRON}
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
 ## How high an item resting at a spot of each "item_spot" style sits (metres).
 const REST := {"pedestal": PEDESTAL_TOP, "planter": PLANTER + 0.02, "nest": NEST_REST, "winch": WINCH_AXLE, "cradle": CRADLE_TOP, "desk": DESK_TOP,
 	"keep_cradle": 0.30, "pad": 0.06}
@@ -247,7 +249,10 @@ static func item_spot(style: String, root: Node3D, spot: Dictionary, item_style:
 		"cradle": cradle(root, float(spot.get("radius_cm", 30)) / 100.0, Parts.CREAM)
 		"desk": desk(root, spot)
 		"keep_cradle": holder(root, style)
-	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.FOOTPRINTS.has(item_style) and style != "none" else null
+		_ when Sets.fits("item_spot", style):
+			ContactShadows.mark(root)
+			SpaceSet.build(root, {"kind": style}, 1.0, true)
+	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.footprint(item_style) != Vector2.ZERO and style != "none" else null
 
 ## The reach of a solid spot (m): its circle, a pip's body and its reach.
 static func reach(spot: Dictionary) -> float:
@@ -266,7 +271,7 @@ static func desk(root: Node3D, spot: Dictionary) -> void:
 ## the colour its spot's `style` shows best on. Returns its node, which the
 ## world hides while the item rests there and pulses (pulse()) while it is missing.
 static func outline(root: Node3D, item_style: String, lift: float, style: String = "") -> Node3D:
-	return rect_outline(root, CarriedItemKit.FOOTPRINTS[item_style] + Vector2.ONE * OUTLINE_GROW, lift, style in OUTLINE_LIGHT_STYLES)
+	return rect_outline(root, CarriedItemKit.footprint(item_style) + Vector2.ONE * OUTLINE_GROW, lift, style in OUTLINE_LIGHT_STYLES)
 
 ## The same dotted outline round a flat rectangle of `size` (m, x by z) centred
 ## under `root`, `lift` metres up: the one look for "something belongs here".
@@ -376,6 +381,7 @@ static func drawn_radius(style: String, spot: Dictionary) -> float:
 		"winch": return WINCH_REACH
 		"cradle": return maxf(CRADLE_DRUM, radius + 0.025)
 		"keep_cradle": return float(HOLDERS[style][2])
+		_ when Sets.fits("item_spot", style): return float(Sets.row(style).stand.reach)
 		"desk": return (float(int(Solid.of(spot).get("radius_cm", 0)) + Solid.BODY_CM) / 100.0 + reach(spot)) * 0.5 + RING_TUBE
 	return 0.0
 
@@ -385,7 +391,7 @@ static func landing_radius(radius: float = LANDING) -> float:
 
 ## How high an item resting at a spot of `style` sits over its floor (metres).
 static func rest_height(style: String) -> float:
-	return float(REST.get(style, 0.0))
+	return float(REST[style]) if REST.has(style) else float(Sets.row(style).get("stand", {}).get("rest", 0.0))
 
 ## The landing mark under `root` (the node the world moves to each landing),
 ## its ring `radius` across (a thrown item's landing spot's own radius).
