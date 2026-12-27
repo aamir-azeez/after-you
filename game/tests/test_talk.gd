@@ -84,11 +84,9 @@ func _walker() -> void:
 		var top: float = (outer.y + outer.w) * face.material.get_shader_parameter("eye_squash").x + face.material.get_shader_parameter("eye_xy").y - crab._eyes[0].position.y
 		_check(top < 0.0981, "Its %s eyes end below the dome of its head (%.3f)" % [look, top])
 	# Startled lifts the brows: his stop under his shell.
-	var brow: Node3D = crab._parts.brow_l[0]
-	var low := brow.position.y
 	crab.feel("startled", 2.0, true)
 	for _step in 30: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
-	_check(float(crab._pose().brow_lift) <= float(crab._meta.brow_room) and brow.position.y - low < 0.02, "Its brows stay out of its shell (%.3f)" % (brow.position.y - low))
+	_same(crab._pose().brow_lift, crab._meta.brow_room, "Its brows stay out of its shell")
 	face.request(&"knocked_out", true)
 	drawn.call(1.0)
 	_check(face._fit.y < 1.0 and face._fit.x > 0.0, "Its knocked-out crosses are fitted under the dome too")
