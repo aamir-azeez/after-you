@@ -202,6 +202,162 @@
     ]
    ],
    "blinks": []
+  },
+  "paw_rub": {
+   "length": 2.417,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.583,
+     "joy"
+    ],
+    [
+     1.875,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "paws_up": {
+   "length": 2.292,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.458,
+     "surprised"
+    ],
+    [
+     0.958,
+     "thinkingside"
+    ],
+    [
+     1.708,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "belly_pat": {
+   "length": 2.417,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.667,
+     "joy"
+    ],
+    [
+     1.875,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "tail_hug": {
+   "length": 2.5,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.875,
+     "joy"
+    ],
+    [
+     1.875,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "tippy_toes": {
+   "length": 2.208,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.583,
+     "surprised"
+    ],
+    [
+     1.75,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "nod": {
+   "length": 1.208,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.375,
+     "joy"
+    ],
+    [
+     0.958,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "shake_head": {
+   "length": 1.417,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.167,
+     "sleepy"
+    ],
+    [
+     1.167,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "shrug": {
+   "length": 2.0,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.417,
+     "thinkingside"
+    ],
+    [
+     1.5,
+     "normal"
+    ]
+   ],
+   "blinks": []
   }
  },
  "triangles": 3962,
@@ -217,6 +373,6 @@
   "ArmR": 160
  },
  "height_m": 0.868,
- "bytes": 449484,
+ "bytes": 615860,
  "eye_rise": 0.07761
 }
