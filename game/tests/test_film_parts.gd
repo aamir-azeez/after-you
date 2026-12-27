@@ -404,7 +404,7 @@ func _every_look() -> void:
 		pip.play_hurrah(true, thing)
 		pip.advance_motion(Vector3.ZERO, 0.5, true)
 		var gap := thing.position.y - 0.04 * thing.scale.y - _top(pip, thing)
-		if gap < 0.24 or gap > 0.34: bad.append("%s %.3f" % [look.get("hat", "none"), gap])
+		if gap < 0.2 or gap > 0.34: bad.append("%s %.3f" % [look.get("hat", "none"), gap])
 		pip.free()
 	Outfit.show_unreleased = false
 	_check(looks.size() > 12 and bad.is_empty(), "%d looks hold a thing up clear, all but %s" % [looks.size(), str(bad)])

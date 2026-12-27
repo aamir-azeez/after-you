@@ -52,7 +52,7 @@ const COLORS := {
 ## the rest (basket, pail, tank) stays on. One rule for every back item: a model only has to name that part.
 const TOOL := "tool"
 ## Where it floats, from the pip's feet: how far out its near side is, just off the body, and how high its middle (m).
-const USE_REACH := 0.34
+const USE_REACH := 0.37
 const USE_HEIGHT := 0.36
 
 ## Puts `pip`'s tool out towards `toward` (the pip's own space; straight ahead when flat zero), or back on the pack.
