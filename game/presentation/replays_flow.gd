@@ -702,18 +702,30 @@ func _fill_run_preview(preview: VBoxContainer, run: Dictionary, stage: int, view
 	preview.add_child(above_scroll)
 	var above := VBoxContainer.new()
 	above.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	above.add_theme_constant_override("separation",8)
+	above.add_theme_constant_override("separation",4)
+	above.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	above_scroll.add_child(above)
 	above.add_child(_preview_title(view.title))
 	above.add_child(view.about)
-	var strip := ReplayStages.new()
+	var full_name: Label = host._label("",17,CREAM)
+	full_name.autowrap_mode=TextServer.AUTOWRAP_OFF
+	full_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	full_name.visible=false
+	above.add_child(full_name)
+	var strip := ReplayStages.new(true)
 	strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	strip.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	strip.full_name=full_name
 	above.add_child(strip)
 	strip.show_stages(str(run.chapter_key),run.stages,view.missing)
 	strip.mark(stage)
 	strip.chosen.connect(view.choose)
+	# The turns' line keeps its height when there are none, so the pictures never change size.
+	var turns_line := MarginContainer.new()
+	turns_line.custom_minimum_size.y=40
+	above.add_child(turns_line)
 	var chips := _turn_chips(view.turns)
-	if not chips.is_empty(): above.add_child(_chips_line(host._label("Turns",17,MUTED),chips,view.turns,view.stage,view.turn_watch))
+	if not chips.is_empty(): turns_line.add_child(_chips_line(host._label("Turns",17,MUTED),chips,view.turns,view.stage,view.turn_watch))
 	preview.add_child(view.watch)
 	var secondary := HBoxContainer.new()
 	secondary.add_theme_constant_override("separation",10)
@@ -894,7 +906,7 @@ func _launch_modern_solo_replay(selected: Dictionary, start: int) -> void:
 	_note_opened_from()
 	context["start_stage_index"] = clampi(start,0,int(context.selected_stage_index))
 	# A removed part is not played; the parts after it still start from what it left.
-	context["skipped_stage_indexes"] = _selected_solo_attempt.get("playback_rows",[]).filter(solo_replay_visibility.is_hidden).map(func(row: Dictionary) -> int: return int(row.stage_index))
+	context["skipped_stage_indexes"] = _selected_solo_attempt.get("playback_rows",[]).filter(func(row: Dictionary) -> bool: return not row in _selected_solo_attempt.rows).map(func(row: Dictionary) -> int: return int(row.stage_index))
 	var scene: String = ChapterRegistry.solo_scene(chapter_key)
 	if scene.is_empty():
 		host._toast(PlayerCopy.REPLAY_OLD_VERSION)
