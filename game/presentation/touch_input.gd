@@ -51,8 +51,14 @@ static func apply(scroll: ScrollContainer) -> void:
 ## that would free that button must wait for the release, or the tap is lost:
 ## a button that leaves the tree drops its press and the new copy never saw it.
 ## Toggle buttons report their toggle state instead, so they are not counted.
+## A picker with its list open is in use the same way: freeing it closes the list.
 static func press_held(node: Node) -> bool:
-	return held_button(node) != null
+	return held_button(node) != null or list_open(node)
+
+## Whether a picker (OptionButton) inside `node` has its list open.
+static func list_open(node: Node) -> bool:
+	if not is_instance_valid(node) or not node.is_inside_tree(): return false
+	return node.find_children("*", "OptionButton", true, false).any(func(picker: OptionButton) -> bool: return picker.get_popup().visible)
 
 ## The button inside `node` that a finger or mouse is pressing now, or null. A
 ## change that would move it can wait for that button's button_up.
@@ -64,12 +70,13 @@ static func held_button(node: Node) -> BaseButton:
 	return null
 
 ## Waits until no finger or mouse is pressing a button inside `node`, for at
-## most `limit_ms` so a poll can never stall behind a lost release. Returns at
-## once when nothing is pressed, so callers redraw in the same frame then.
+## most `limit_ms` so a poll can never stall behind a lost release, and until no
+## picker's list is open. Returns at once when nothing is pressed or open, so
+## callers redraw in the same frame then.
 ## Callers check their own state again afterwards: the screen may have changed.
 static func until_released(node: Node, limit_ms: int = 5000) -> void:
 	var deadline := Time.get_ticks_msec() + limit_ms
-	while press_held(node) and Time.get_ticks_msec() < deadline:
+	while list_open(node) or (held_button(node) != null and Time.get_ticks_msec() < deadline):
 		await node.get_tree().process_frame
 
 ## The one rule for a redraw that was not tapped (a poll, a download or a task

@@ -205,6 +205,7 @@ home_keepsake_states 1
 home_keepsakes 3
 home_menu 2
 home_pollen_refresh 2
+home_replays 3
 home_scene_navigation 1
 home_stage 2
 home_switches 3
@@ -303,6 +304,8 @@ online_scenarios_more 1
 online_scenarios_restarts 3
 online_scenarios_unsent 1
 online_scenarios_unsent_2 2
+online_scenarios_unsent_3 3
+online_scenarios_unsent_4 3
 online_staged_open 2
 online_unlocks 2
 open_controls 1
@@ -539,6 +542,7 @@ sleeping_lighthouse_v3_world 3
 solid_footprint 1
 solo_draft_writer 3
 solo_finish_time 3
+solo_picker 3
 solo_redo 2
 solo_redo_ui 3
 solo_replay_collection 1

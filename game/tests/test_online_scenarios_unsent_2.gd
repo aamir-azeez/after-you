@@ -100,7 +100,7 @@ func _two_phones() -> void:
 	await h.finish()
 
 ## The friend joined before the first turn arrived: the server wants it as a new
-## request, which its own room makes when it opens.
+## request, which the list makes, so the friend waits for nobody to open the room.
 func _friend_joined_first() -> void:
 	await _begin("friend joined before the turn arrived")
 	await h.step("host opens the hub", func(): h.open_hub(host))
@@ -117,16 +117,19 @@ func _friend_joined_first() -> void:
 	await h.step("guest joins", func():
 		_fail_turns(host, room, OUTAGE)
 		h.join_room(guest, code), [host])
+	var posts := _posts(host, room)
 	UnsentTurns.test_ahead_ms += UnsentTurns.WAIT_MS
 	await h.step("the list refreshes", func(): h.nudge(host))
-	h.check(not _says_unsent(host, room), "the card says it is your turn, as the server does")
-	var posts := _posts(host, room)
+	h.check(h.server.accepted(room).size() == 1, "the turn arrives from the list alone")
+	h.check(_posts(host, room) == posts + 2, "as it was, then as the new request (%d)" % (_posts(host, room) - posts))
+	h.check(not _says_unsent(host, room), "the card says nothing more")
+	await h.step("the friend's phone looks", func(): h.nudge(guest))
+	h.check(guest.app.relay_session.coordinator.my_turn(), "it is the friend's turn (at %s)" % guest.where())
+	posts = _posts(host, room)
 	UnsentTurns.test_ahead_ms += UnsentTurns.WAIT_MAX_MS
 	await h.step("the list refreshes later", func(): h.nudge(host))
-	h.check(_posts(host, room) == posts, "it is not sent again as it is")
-	await h.step("host opens the room", func(): h.open_room_card(host, room))
-	await h.step("time passes", func(): h.elapse(host))
-	h.check(h.server.accepted(room).size() == 1 and host.app.relay_session.coordinator.pending().is_empty(), "opening the room sends it (at %s)" % host.where())
+	h.check(_posts(host, room) == posts, "it is not sent again")
+	await _confirm_on_open(host, room)
 	await h.step("host leaves again", func(): h.back(host))
 	h.check(not _says_unsent(host, room), "the card is back to its own state")
 	await h.finish()
