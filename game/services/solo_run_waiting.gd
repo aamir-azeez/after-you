@@ -13,12 +13,47 @@ const NORMAL := "normal"
 const HARD := "hard"
 ## The biggest journal read (the journey's own cap, relay_journey.gd MAX_SAVE_BYTES).
 const MAX_BYTES := 3670016
+## What each journal held when last parsed, "nothing waiting" included, by its
+## path: {"stamp": [time, size, stages], "stage"} (stage 0 for none). Kept in a
+## small file, so a journal is parsed again only once it has changed.
+const KEPT_PATH := "user://solo-waiting.json"
+
+static var _kept_path := KEPT_PATH
+static var _kept: Variant = null
+## Journals parsed so far (tests).
+static var parses := 0
+
+## Tests use their own file.
+static func use_path(path: String) -> void:
+	_kept_path = path
+	_kept = null
 
 ## {"mode", "stage", "stages"} for `chapter_key`'s run waiting in `mode` (NORMAL or HARD),
 ## the stage being played counted from 1; {} when there is none (no journal, nothing
 ## started, or every stage done).
 static func waiting(chapter_key: String, mode: String) -> Dictionary:
 	return in_journal(_path(chapter_key, mode), int(Registry.descriptor(chapter_key).get("stage_count", 0)), mode)
+
+## The run touched last among `keys` in `mode`: {"key", "stage", "stages"}, or {}
+## for none. Journals are read newest first and only until one is waiting; one
+## unchanged since it was read is not read again.
+static func newest(keys: Array, mode: String) -> Dictionary:
+	var found: Array[Dictionary] = []
+	for key: String in keys:
+		var version := version_of_run(key, mode)
+		var journal := _first(_path(version, mode))
+		if not journal.is_empty(): found.append({"at": FileAccess.get_modified_time(journal), "key": key, "version": version})
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at > b.at)
+	for entry: Dictionary in found:
+		var run := waiting(entry.version, mode)
+		if not run.is_empty(): return {"key": entry.key, "stage": run.stage, "stages": run.stages}
+	return {}
+
+## The first copy of a journal on disk, or "".
+static func _first(path: String) -> String:
+	for candidate: String in AtomicFile.read_candidates(path):
+		if FileAccess.file_exists(candidate): return candidate
+	return ""
 
 ## The version of an offered chapter its card opens in `mode`: an earlier one whose
 ## run is still waiting there, while the offered one has never been started, so a
@@ -35,12 +70,36 @@ static func _path(chapter_key: String, mode: String) -> String:
 ## The same read from a journal file's path, for a given stage count.
 static func in_journal(path: String, stages: int, mode: String) -> Dictionary:
 	if path.is_empty() or stages <= 0: return {}
+	var journal := _first(path)
+	if journal.is_empty(): return {}
+	var file := FileAccess.open(journal, FileAccess.READ)
+	if file == null: return {}
+	var stamp := "%d %d %d" % [FileAccess.get_modified_time(journal), file.get_length(), stages]
+	file.close()
+	var kept := _all()
+	var held: Variant = kept.get(path)
+	if not held is Dictionary or held.get("stamp") != stamp:
+		held = {"stamp": stamp, "stage": _stage(path, stages)}
+		kept[path] = held
+		AtomicFile.write_text(_kept_path, JSON.stringify(kept))
+	var stage := int(held.get("stage", 0))
+	return {} if stage <= 0 else {"mode": mode, "stage": stage, "stages": stages}
+
+static func _all() -> Dictionary:
+	if _kept == null:
+		var parsed: Variant = AtomicFile.read_json(_kept_path, func(value: Variant) -> bool: return value is Dictionary)
+		_kept = parsed if parsed is Dictionary else {}
+	return _kept
+
+## The stage waiting in the journal, read whole, or 0.
+static func _stage(path: String, stages: int) -> int:
+	parses += 1
 	var relay := _relay(path)
-	if relay.is_empty(): return {}
+	if relay.is_empty(): return 0
 	var pairs: Variant = relay.get("pairs")
-	if not pairs is Array or pairs.size() >= stages: return {}
+	if not pairs is Array or pairs.size() >= stages: return 0
 	var started: bool = pairs.size() > 0 or _filled(relay.get("a")) or _filled(relay.get("draft"))
-	return {"mode": mode, "stage": pairs.size() + 1, "stages": stages} if started else {}
+	return pairs.size() + 1 if started else 0
 
 static func _filled(value: Variant) -> bool:
 	return value is Dictionary and not value.is_empty()
