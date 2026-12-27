@@ -236,6 +236,7 @@ var _bake_file := ""
 ## Whether the last build took its pipes from the bake, and its digest.
 var from_bake := false
 var digest := ""
+var _tags: Array = []
 ## The bake file and the stage the last build was asked for (a test reloads from them).
 var file := ""
 var _built_view: Dictionary = {}
@@ -280,6 +281,7 @@ func clear() -> void:
 	_view = {}
 	_bake_file = ""
 	from_bake = false
+	_tags = []
 	file = ""
 	_holder = null
 	_seen = []
@@ -473,9 +475,15 @@ func build(view: Dictionary, bake_file := "") -> void:
 		_settle(view, router, radius, pairs)
 		timing["pairs"] = Time.get_ticks_msec() - clock - int(timing.router)
 		timing["spent"] = router.spent
-	_attach(view, pairs)
-	_keep_posts()
-	_join_touching()
+		# Drawn as a stage opened from its bake is: every way settled first, then each end plugged in once.
+		for link: Dictionary in _links: _drop_post(link)
+		var routes: Dictionary = JSON.parse_string(_routes_text())
+		_links = []
+		_skipped = []
+		_read_bake(routes, radius, view)
+	if not _attach(view, pairs):
+		_keep_posts()
+		_join_touching()
 	if _links.is_empty(): return
 	_holder = Node3D.new()
 	_holder.name = "ControlLinks"
@@ -488,10 +496,11 @@ func build(view: Dictionary, bake_file := "") -> void:
 ## Each laid link's two ends not yet plugged in: the control it runs into (the
 ## middle of its footprint, `foot` m across) and the crossing or spot it opens
 ## (`target`), whether it was routed now or read from its bake, each docked
-## into its socket (_dock).
-func _attach(view: Dictionary, pairs: Array[Dictionary]) -> void:
-	for link: Dictionary in _links:
-		if link.has("sockets"): continue
+## into its socket (_dock). Links read from a bake take the ends baked with them, all or none
+## (_plug_baked); true when they did.
+func _attach(view: Dictionary, pairs: Array[Dictionary]) -> bool:
+	var fresh := _links.filter(func(link: Dictionary) -> bool: return not link.has("sockets"))
+	for link: Dictionary in fresh:
 		for pair: Dictionary in pairs:
 			if str(pair.control) != str(link.control): continue
 			for route: Dictionary in pair.gates:
@@ -500,7 +509,9 @@ func _attach(view: Dictionary, pairs: Array[Dictionary]) -> void:
 				link["foot"] = foot_of(pair)
 				link["target"] = target_of(view, route)
 				link["route"] = route
-		_dock(link)
+	if _plug_baked(fresh): return true
+	for link: Dictionary in fresh: _dock(link)
+	return false
 
 ## Plugs the two ends of a drawn `link` into sockets on its own models (the
 ## world's link_models): link.sockets {"a" on the control's, "b" on the
@@ -745,7 +756,7 @@ func _socket_end(link: Dictionary, end: String, region: AABB, froms: Array, aims
 		var rect: Rect2 = spot.rect
 		var box_of: AABB = spot.get("box", AABB(Vector3(rect.position.x, float((spot.at as Vector3).y) - 0.2, rect.position.y), Vector3(rect.size.x, 0.8, rect.size.y)).grow(0.1))
 		var held: Dictionary = link.get("posts", {})
-		held[end] = {"id": post.get_instance_id(), "box": box_of}
+		held[end] = {"id": post.get_instance_id(), "box": box_of, "spot": spot}
 		link["posts"] = held
 		# A bracket's leg aims at its ring first.
 		var aims := aims_of
@@ -1882,6 +1893,10 @@ static func _pack64(values: PackedFloat64Array) -> String:
 ## The laid pipes and the pairs left out, as the bake file's text (what a bake
 ## is rewritten from).
 func bake_text() -> String:
+	return _routes_text(true)
+
+## The bake file's text: the pipes' ways, and with `ends` where each is plugged in and the letter tiles.
+func _routes_text(ends := false) -> String:
 	var links: Array = []
 	for link: Dictionary in _links:
 		var flat := PackedFloat32Array()
@@ -1896,16 +1911,129 @@ func bake_text() -> String:
 			var kept := {"k": int(wall.k), "down": bool(wall.down), "v": _pack64(PackedFloat64Array([edge.x, edge.y, n.x, n.y, column.x, column.y, wall.top, wall["in"], wall.bottom]))}
 			if wall.has("step"): kept["step"] = true
 			walls.append(kept)
-		links.append({"control": link.control, "gate": link.gate, "group": str(link.group), "kind": str(link.kind), "row": link.row, "style": str(link.style), "reason": str(link.reason), "pts": _pack32(flat), "under": under, "walls": walls}.merged({"apart": true} if bool(link.get("end_post_only", false)) else {}))
-	return JSON.stringify({"digest": digest, "links": links, "skipped": _skipped}, "\t", true) + "\n"
+		links.append({"control": link.control, "gate": link.gate, "group": str(link.group), "kind": str(link.kind), "row": link.row, "style": str(link.style), "reason": str(link.reason), "pts": _pack32(flat), "under": under, "walls": walls}.merged({"ends": Marshalls.variant_to_base64(_ends_of(link))} if ends else {}).merged({"apart": true} if bool(link.get("end_post_only", false)) else {}))
+	return JSON.stringify({"digest": digest, "links": links, "skipped": _skipped}.merged({"tags": Marshalls.variant_to_base64(_world.pair_tags.rows())} if ends else {}), "\t", true) + "\n"
 
-## Whether two bake texts hold the same pipes: the same names and walls, every
+## The rows of letter tiles baked with this stage's links (kit/pair_tags.gd rows()), once they are laid from the
+## bake; [] when they were not, and the tags look for their own places.
+func baked_tags() -> Array:
+	return _tags
+
+## What a docked link keeps of its search for sockets, besides the nodes it found.
+const ENDS := ["dpts", "dunder", "dlength", "radius", "full_radius", "line", "rope"]
+
+## Where `link` plugs in, for its bake: the line drawn (ENDS), each socket, the posts built for it
+## (their spots, kit/crossing_anchors.gd) and each end that rides a moving part, its node told by _way_to. Searching
+## the drawn triangles for these again took 45 to 1,100 ms at every stage's first view.
+func _ends_of(link: Dictionary) -> Dictionary:
+	var kept := {"sockets": {}, "posts": {}, "follows": []}
+	for key: String in ENDS:
+		if link.has(key): kept[key] = link[key]
+	for end: String in (link.get("sockets", {}) as Dictionary):
+		kept.sockets[end] = (link.sockets[end] as Dictionary).duplicate()
+		kept.sockets[end].erase("node")
+	var anchors: Variant = _anchors()
+	for end: String in (link.get("posts", {}) as Dictionary):
+		var post := instance_from_id(int(link.posts[end].id))
+		if anchors != null and anchors.post_of(post) != null: kept.posts[end] = link.posts[end].spot
+	for follow: Dictionary in link.get("follows", []):
+		var told := {}
+		for key: String in ["end", "local", "at", "from"]:
+			if follow.has(key): told[key] = follow[key]
+		var node := follow.node as MeshInstance3D
+		told["way"] = _way_to(node, str(link.gate if follow.end == "b" else link.control))
+		told["box"] = node.get_aabb()
+		told["stood"] = node.global_transform
+		kept.follows.append(told)
+	return kept
+
+## The way from model `id`'s roots (the world's link_models) down to `node`: the root's index, then each
+## child's. Empty when it is not under them.
+func _way_to(node: Node, id: String) -> PackedInt32Array:
+	var roots: Array = (_world.call(&"link_models") as Dictionary).get(id, {}).get("nodes", [])
+	var way := PackedInt32Array()
+	var at := node
+	while at != null and at != _world.terrain:
+		var root := roots.find(at)
+		way.append(root if root >= 0 else at.get_index())
+		if root >= 0:
+			way.reverse()
+			return way
+		at = at.get_parent()
+	return PackedInt32Array()
+
+## The mesh `way` leads to from `roots` (_way_to), or null when the model is no longer built so (`box` was its bounds).
+static func _at_way(roots: Array, way: PackedInt32Array, box: AABB) -> MeshInstance3D:
+	if way.is_empty() or way[0] >= roots.size(): return null
+	var at: Node = roots[way[0]]
+	for index: int in way.slice(1):
+		if index >= at.get_child_count(): return null
+		at = at.get_child(index)
+	var mesh := at as MeshInstance3D
+	return mesh if mesh != null and mesh.get_aabb().is_equal_approx(box) else null
+
+## Plugs `links` into the ends baked with them (_ends_of), posts and all. False, with nothing plugged, when one of
+## them has none or rides a part its model no longer has: every end is then searched for again (_dock).
+func _plug_baked(links: Array) -> bool:
+	if links.is_empty() or not links.all(func(link: Dictionary) -> bool: return link.has("ends")): return false
+	var models: Dictionary = {}
+	for link: Dictionary in links:
+		for told: Dictionary in link.ends.follows:
+			if models.is_empty(): models = _world.call(&"link_models")
+			told["node"] = _at_way(models.get(str(link.gate if told.end == "b" else link.control), {}).get("nodes", []), told.way, told.box)
+			if told.node == null: return false
+	var anchors: Variant = _anchors()
+	for link: Dictionary in links:
+		var ends: Dictionary = link.ends
+		for key: String in ENDS:
+			if ends.has(key): link[key] = ends[key]
+		link["sockets"] = ends.sockets
+		link["follows"] = []
+		for end: String in ends.posts:
+			var post: Node3D = anchors.place(str(link.gate if end == "b" else link.control), ends.posts[end], LOOKS[_style])
+			link["posts"] = (link.get("posts", {}) as Dictionary).merged({end: {"id": post.get_instance_id(), "spot": ends.posts[end]}})
+		for told: Dictionary in ends.follows:
+			var follow := {}
+			for key: String in ["end", "node", "local", "at", "from"]:
+				if told.has(key): follow[key] = told[key]
+			link.follows.append(follow)
+			var socket: Dictionary = link.sockets[told.end]
+			socket["node"] = told.node
+			# Its part may stand elsewhere now than when it was baked: the end (a rope's eye, two points) stands there with it.
+			var moved: Transform3D = (told.node as Node3D).global_transform * (told.stood as Transform3D).affine_inverse()
+			if moved.is_equal_approx(Transform3D.IDENTITY): continue
+			socket["pos"] = moved * (socket.pos as Vector3)
+			socket["normal"] = (moved.basis * (socket.normal as Vector3)).normalized()
+			var drawn: PackedVector3Array = link.dpts
+			for index: int in ([0] if told.end == "a" else range(drawn.size() - (2 if told.has("at") else 1), drawn.size())): drawn[index] = moved * drawn[index]
+			link["dpts"] = drawn
+		link.erase("ends")
+	return true
+
+## _alike for two values as a bake file tells them (null: not told).
+static func _alike_told(a: Variant, b: Variant) -> bool:
+	if a == null or b == null: return a == b
+	return _alike(Marshalls.base64_to_variant(str(a)), Marshalls.base64_to_variant(str(b)))
+
+## Whether two baked values are alike, every number within BAKE_TOLERANCE.
+static func _alike(a: Variant, b: Variant) -> bool:
+	if typeof(a) != typeof(b): return false
+	match typeof(a):
+		TYPE_DICTIONARY: return a.size() == b.size() and a.keys().all(func(key: Variant) -> bool: return b.has(key) and _alike(a[key], b[key]))
+		TYPE_ARRAY, TYPE_PACKED_VECTOR3_ARRAY: return a.size() == b.size() and range(a.size()).all(func(index: int) -> bool: return _alike(a[index], b[index]))
+		TYPE_FLOAT: return absf(a - b) <= BAKE_TOLERANCE
+		TYPE_VECTOR2, TYPE_VECTOR3: return a.distance_to(b) <= BAKE_TOLERANCE
+		TYPE_RECT2, TYPE_AABB: return _alike(a.position, b.position) and _alike(a.size, b.size)
+	return a == b
+
+## Whether two bake texts hold the same pipes: the same names, walls and ends, every
 ## number within BAKE_TOLERANCE.
 static func bakes_match(a_text: String, b_text: String) -> bool:
 	var a: Variant = JSON.parse_string(a_text)
 	var b: Variant = JSON.parse_string(b_text)
 	if not (a is Dictionary and b is Dictionary): return false
 	if a.get("digest") != b.get("digest") or JSON.stringify(a.get("skipped"), "", true) != JSON.stringify(b.get("skipped"), "", true): return false
+	if not _alike_told(a.get("tags"), b.get("tags")): return false
 	var left: Array = a.get("links", [])
 	var right: Array = b.get("links", [])
 	if left.size() != right.size(): return false
@@ -1914,6 +2042,7 @@ static func bakes_match(a_text: String, b_text: String) -> bool:
 		var y: Dictionary = right[index]
 		for key: String in ["control", "gate", "group", "kind", "row", "under", "style", "reason"]:
 			if x.get(key) != y.get(key): return false
+		if not _alike_told(x.get("ends"), y.get("ends")): return false
 		if not _close(Marshalls.base64_to_raw(x.pts).to_float32_array(), Marshalls.base64_to_raw(y.pts).to_float32_array()): return false
 		if (x.walls as Array).size() != (y.walls as Array).size(): return false
 		for at in range((x.walls as Array).size()):
@@ -1959,6 +2088,12 @@ func _load_bake(path: String, radius: float, view: Dictionary) -> bool:
 			_unbaked[path] = true
 			print("Control links: no current bake at %s; routing from the plan." % path)
 		return false
+	_read_bake(baked, radius, view)
+	from_bake = true
+	return true
+
+## The pipes and gaps a bake tells (_routes_text), as links with their ends still to plug in.
+func _read_bake(baked: Dictionary, radius: float, view: Dictionary) -> void:
 	var floors := _floors(view)
 	for entry: Dictionary in baked.links:
 		var line := PackedVector3Array()
@@ -1974,10 +2109,9 @@ func _load_bake(path: String, radius: float, view: Dictionary) -> bool:
 			var kept := {"k": int(wall.k), "down": bool(wall.down), "edge": Vector2(v[0], v[1]), "n": Vector2(v[2], v[3]), "column": Vector2(v[4], v[5]), "top": v[6], "in": v[7], "bottom": v[8]}
 			if wall.has("step"): kept["step"] = true
 			walls.append(kept)
-		_links.append({"control": str(entry.control), "gate": str(entry.gate), "pts": line, "under": under, "length": length, "group": str(entry.group), "kind": str(entry.kind), "radius": radius, "row": str(entry.row), "walls": walls, "floors": floors, "style": str(entry.get("style", LinkChooser.GLOW)), "reason": str(entry.get("reason", ""))}.merged({"min_line": APART_LINE, "end_post_only": true} if bool(entry.get("apart", false)) else {}))
+		_links.append({"control": str(entry.control), "gate": str(entry.gate), "pts": line, "under": under, "length": length, "group": str(entry.group), "kind": str(entry.kind), "radius": radius, "row": str(entry.row), "walls": walls, "floors": floors, "style": str(entry.get("style", LinkChooser.GLOW)), "reason": str(entry.get("reason", ""))}.merged({"min_line": APART_LINE, "end_post_only": true} if bool(entry.get("apart", false)) else {}).merged({"ends": Marshalls.base64_to_variant(str(entry.ends))} if entry.has("ends") else {}))
 	for gap: Dictionary in baked.skipped: _skipped.append(gap)
-	from_bake = true
-	return true
+	if baked.has("tags"): _tags = Marshalls.base64_to_variant(str(baked.tags))
 
 # --- Meshes -----------------------------------------------------------------
 

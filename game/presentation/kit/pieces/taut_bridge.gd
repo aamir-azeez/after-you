@@ -92,6 +92,8 @@ const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 ## Material keys already worked out for this deck's bakes (StaticBatch._material_key).
 var _look_keys: Dictionary = {}
+## How many vertices each shape of the deck has, by the shape's instance id.
+var _vertices: Dictionary = {}
 
 ## The deck this pulls (its node never moves; its parts do).
 var deck: Node3D
@@ -415,7 +417,10 @@ func _append(group: Dictionary, mesh: MeshInstance3D, at: Transform3D) -> void:
 	(group.tool as SurfaceTool).append_from(mesh.mesh, 0, at)
 	if not group.palette: return
 	var tone := PackedColorArray()
-	tone.resize((mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	# Planks share a few shapes, and reading one's vertices back copies it.
+	var shape := mesh.mesh.get_instance_id()
+	if not _vertices.has(shape): _vertices[shape] = (mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	tone.resize(int(_vertices[shape]))
 	tone.fill((mesh.material_override as StandardMaterial3D).albedo_color)
 	(group.tones as Array).append(tone)
 

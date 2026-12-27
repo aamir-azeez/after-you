@@ -23,6 +23,7 @@ extends RefCounted
 
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
+const DefinitionGeometry = preload("res://presentation/kit/definition_geometry.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const SHADER := preload("res://presentation/kit/hose_run.gdshader")
 const STEAM_SHADER := preload("res://presentation/kit/hose_steam.gdshader")
@@ -129,10 +130,21 @@ static func _dive(control: Array[Vector3]) -> void:
 		if end == 0: control.push_front(past)
 		else: control.append(past)
 
-## Builds the run under `root` (its foot at the prop's origin).
+## Builds the run under `root` (its foot at the prop's origin). Its meshes are kept for the
+## session: a level shows most of its runs again on every later stage.
 static func build(root: Node3D, spec: Dictionary) -> void:
+	var key := ["hose", spec.get("at"), spec.get("pts"), spec.get("radius"), spec.get("glow"), spec.get("windows"), spec.get("vents")]
+	var made: Dictionary = DefinitionGeometry.kept(key) if DefinitionGeometry.has(key) else DefinitionGeometry.keep(key.duplicate(true), _meshes(spec))
+	if made.is_empty(): return
+	_add(root, "Hose", made.hose, look())
+	foot_discs(root, made.feet)
+	_add(root, "Fx", made.fx, fx_look(spec.get("glow_order")))
+	if made.has("steam"): _add(root, "Steam", made.steam, steam_look(spec.get("glow_order")))
+
+## A run's meshes: {"hose", "feet" (its stakes' foot_discs), "fx", "steam" (with a vent)}; {} for a run of no length.
+static func _meshes(spec: Dictionary) -> Dictionary:
 	var path := line(spec)
-	if path.size() < 2: return
+	if path.size() < 2: return {}
 	var cumulative := _cumulative(path)
 	var seed := absi(hash("%s,%s" % [spec.get("at", [0, 0])[0], spec.get("at", [0, 0])[1]]))
 	var radius := float(spec.get("radius", RADIUS)) / 100.0
@@ -147,20 +159,19 @@ static func build(root: Node3D, spec: Dictionary) -> void:
 	var mouths: Array = []
 	for vent: Dictionary in vents:
 		mouths.append(_riser(body, stations, float(vent.get("at", 0.5)) * length, float(vent.get("height", 60)) / 100.0, seed))
-	_add(root, "Hose", body.commit(), look())
 	var marks: Array = []
 	for foot: Vector3 in feet: marks.append(Vector3(foot.x, foot.z, STAKE_FOOT))
-	foot_discs(root, marks)
 	var fx := SurfaceTool.new()
 	fx.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_fx(fx, path, cumulative, stations, radius, glow, seed)
-	_add(root, "Fx", fx.commit(), fx_look(spec.get("glow_order")))
-	if mouths.is_empty(): return
+	var made := {"hose": body.commit(), "feet": marks, "fx": fx.commit()}
+	if mouths.is_empty(): return made
 	var steam := SurfaceTool.new()
 	steam.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index in range(mouths.size()):
 		_puffs(steam, mouths[index], float((vents[index] as Dictionary).get("steam", glow)), seed + index * 31)
-	_add(root, "Steam", steam.commit(), steam_look(spec.get("glow_order")))
+	made["steam"] = steam.commit()
+	return made
 
 ## A puff of steam off a stack: one "Steam" node under `root` with its vent at `mouth`
 ## (the owning world gives it the steam look's clock and gain, as for a run's own vents).
@@ -352,51 +363,77 @@ static func _tube(surface: SurfaceTool, stations: Array[Dictionary], glow: float
 		var a: Dictionary = stations[index]
 		var b: Dictionary = stations[index + 1]
 		var window := 10.0 if a.kind == "glass" and b.kind == "glass" else 0.0
+		var from: _Ring = rings[index]
+		var to: _Ring = rings[index + 1]
 		for stave in range(STAVES):
 			for half in range(2):
 				var near := stave * 3 + half
 				var far := near + 1
-				var quad: Array = [rings[index][near], rings[index][far], rings[index + 1][far], rings[index + 1][near]]
-				for corner: int in [0, 1, 2, 0, 2, 3]:
-					var vertex: Dictionary = quad[corner]
-					surface.set_color(vertex.color)
-					surface.set_uv(Vector2(float(vertex.u), float(vertex.v)))
-					surface.set_uv2(Vector2(window + offset, glow if vertex.glows else 0.0))
-					surface.set_normal(vertex.normal)
-					surface.add_vertex(vertex.pos)
+				_ring_vertex(surface, from, near, window + offset, glow)
+				_ring_vertex(surface, from, far, window + offset, glow)
+				_ring_vertex(surface, to, far, window + offset, glow)
+				_ring_vertex(surface, from, near, window + offset, glow)
+				_ring_vertex(surface, to, far, window + offset, glow)
+				_ring_vertex(surface, to, near, window + offset, glow)
 
-## The points round one ring: [{pos, normal, color, u, v, glows}], three a
-## stave (its two edges and middle).
-static func _ring_points(station: Dictionary, seed: int) -> Array:
+static func _ring_vertex(surface: SurfaceTool, ring: _Ring, column: int, share: float, glow: float) -> void:
+	surface.set_color(ring.colors[column])
+	surface.set_uv(ring.uvs[column])
+	surface.set_uv2(Vector2(share, glow if ring.glows else 0.0))
+	surface.set_normal(ring.normals[column])
+	surface.add_vertex(ring.spots[column])
+
+## The points round one ring, three a stave (its two edges and middle).
+class _Ring:
+	var spots := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var glows := false
+
+static func _ring_points(station: Dictionary, seed: int) -> _Ring:
 	var frame := _frame(station.along)
-	var points: Array = []
+	var right := frame[0]
+	var up := frame[1]
+	var ring := _Ring.new()
 	var kind: String = station.kind
-	for column in range(STAVES * 3):
-		var stave := column / 3
-		var part := column - stave * 3
-		# Each stave is a touch rounder in the middle than at its edges.
-		var across := float(stave) + (0.0 if part == 0 else 0.5 if part == 1 else 1.0)
-		var angle := TAU * across / float(STAVES)
-		var out: Vector3 = frame[0] * cos(angle) + frame[1] * sin(angle)
-		var push := 1.04 if part == 1 and kind == "wood" else 1.0
-		var pos: Vector3 = station.pos + out * float(station.radius) * push
-		points.append({"pos": pos, "normal": out, "color": _color(kind, stave, float(station.u), out.y, pos.y, seed), "u": station.u, "v": across / float(STAVES), "glows": kind != "iron"})
-	return points
+	var centre: Vector3 = station.pos
+	var radius := float(station.radius)
+	var u := float(station.u)
+	ring.glows = kind != "iron"
+	for stave in range(STAVES):
+		var tone := _tone(kind, stave, u, seed)
+		var moss := _moss(stave, u, seed) if kind == "wood" else 0.0
+		for part in range(3):
+			# Each stave is a touch rounder in the middle than at its edges.
+			var across := float(stave) + (0.0 if part == 0 else 0.5 if part == 1 else 1.0)
+			var angle := TAU * across / float(STAVES)
+			var out := right * cos(angle) + up * sin(angle)
+			var push := 1.04 if part == 1 and kind == "wood" else 1.0
+			var pos := centre + out * radius * push
+			var shade := tone
+			# Moss creeps over the top of the wood, slime lies under the waterline.
+			if kind == "wood":
+				shade = shade.lerp(MOSS, clampf(smoothstep(0.0, 0.8, out.y) * moss, 0.0, 0.8))
+				if pos.y < -0.02: shade = shade.lerp(SLIME, 0.7)
+			shade.a = 1.0
+			ring.spots.append(pos)
+			ring.normals.append(out)
+			ring.colors.append(shade.srgb_to_linear())
+			ring.uvs.append(Vector2(u, across / float(STAVES)))
+	return ring
 
-## The vertex colour of the wood: each stave its own tone and length, moss
-## creeping over the top, slime under the waterline.
-static func _color(kind: String, stave: int, u: float, top: float, y: float, seed: int) -> Color:
-	var shade: Color
+## A stave's own tone at `u` metres along: every board of the wood is its own length and shade.
+static func _tone(kind: String, stave: int, u: float, seed: int) -> Color:
 	match kind:
-		"iron": shade = IRON.lerp(RUST, 0.4 * _seeded(seed, int(u * 40.0) + stave))
-		"glass": shade = GLASS
-		_:
-			shade = WOOD.lerp(WOOD_PALE, 0.55 * _seeded(seed + stave * 7, int(u / 1.7)))
-			var patch := _seeded(seed, int(u * 2.5) * 13 + stave) * 0.7 + 0.3 * sin(u * 0.8 + float(stave))
-			shade = shade.lerp(MOSS, clampf(smoothstep(0.0, 0.8, top) * (0.3 + patch * 0.6), 0.0, 0.8))
-			if y < -0.02: shade = shade.lerp(SLIME, 0.7)
-	shade.a = 1.0
-	return shade.srgb_to_linear()
+		"iron": return IRON.lerp(RUST, 0.4 * _seeded(seed, int(u * 40.0) + stave))
+		"glass": return GLASS
+	return WOOD.lerp(WOOD_PALE, 0.55 * _seeded(seed + stave * 7, int(u / 1.7)))
+
+## How thick the moss may grow on a stave's top at `u` metres along.
+static func _moss(stave: int, u: float, seed: int) -> float:
+	var patch := _seeded(seed, int(u * 2.5) * 13 + stave) * 0.7 + 0.3 * sin(u * 0.8 + float(stave))
+	return 0.3 + patch * 0.6
 
 # --- Stakes, risers and steam -------------------------------------------------
 
