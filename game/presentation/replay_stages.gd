@@ -109,6 +109,8 @@ func _tile(chapter_key: String, stage: int, missing: bool) -> Button:
 	words.add_theme_color_override("font_color", UiTokens.CREAM)
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(words)
+	# A label rounds its height down and then finds no room for its last line.
+	words.minimum_size_changed.connect(func() -> void: words.custom_minimum_size.y = words.get_minimum_size().y + 1.0)
 	# A button takes no height from what is drawn on it, and a wrapped name's height is known only once it is laid out.
 	column.minimum_size_changed.connect(func() -> void: button.custom_minimum_size.y = column.get_combined_minimum_size().y + PAD * 2)
 	button.custom_minimum_size.y = PICTURE.y + PAD * 2
