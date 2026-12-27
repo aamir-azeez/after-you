@@ -400,9 +400,7 @@ func _ensure_built() -> void:
 func build(view: Dictionary) -> void:
 	_pairs = pairs_of(view, _skips)
 	if _pairs.size() > MAX_PAIRS: push_warning("PairTags: %d pairs on one stage; past %d their tiles share a state and their bands crowd the letter" % [_pairs.size(), MAX_PAIRS])
-	_anchor_pairs()
-	_rows = _baked_rows()
-	if _rows.is_empty(): _rows = _layout(view)
+	_rows = _layout(view)
 	# One state slot per tile, so each lights for its own gates.
 	_tiles.clear()
 	var centres: Array = []
@@ -736,26 +734,6 @@ func _foot_tiles() -> bool:
 	var dressing: Variant = _world.get("dressing") if _world != null else null
 	return dressing is Dictionary and bool(dressing.get("foot_tiles", false))
 
-## Each pair's floor point, and each of its inputs': the near state reads them, tile or not.
-func _anchor_pairs() -> void:
-	for pair: Dictionary in _pairs:
-		pair["anchor"] = _world.call(&"_pair_control_anchor", pair.entity)
-		for input: Dictionary in pair.inputs:
-			input["anchor"] = pair.anchor if input.id == pair.control else _world.call(&"_pair_control_anchor", input.entity)
-
-## The rows as laid, for the stage's bake (kit/control_links.gd bake_text).
-func rows() -> Array:
-	_ensure_built()
-	return _rows
-
-## The rows baked with the stage's links: finding a clear place for each reads every mesh drawn round it, 35 to
-## 180 ms at a big stage's first view. [] when there is no current bake.
-func _baked_rows() -> Array[Dictionary]:
-	var links: Variant = _world.get("control_links")
-	var kept: Array[Dictionary] = []
-	if links != null: kept.assign((links.baked_tags() as Array).duplicate(true))
-	return kept
-
 ## Rows: {at (floor point of the row's centre), pairs (indices left to right),
 ## sides and gates per index, rect, squeezed, clash}.
 func _layout(view: Dictionary) -> Array[Dictionary]:
@@ -763,7 +741,11 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	var places: Array[Dictionary] = []
 	var floors := FloorSpots.floors_of(view)
 	for pair: Dictionary in _pairs:
-		var anchor: Vector3 = pair.anchor
+		var anchor: Vector3 = _world.call(&"_pair_control_anchor", pair.entity)
+		pair["anchor"] = anchor
+		# The near state reads every input's floor point, tile or not.
+		for input: Dictionary in pair.inputs:
+			input["anchor"] = anchor if input.id == pair.control else _world.call(&"_pair_control_anchor", input.entity)
 		# A prompted input's letter is in the action pop-up, a receiver's on its
 		# plaque (_plaque), not on the floor.
 		if (pair.prompted and not _foot_tiles()) or pair.group == PLAQUED: continue

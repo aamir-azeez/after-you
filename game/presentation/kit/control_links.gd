@@ -236,7 +236,6 @@ var _bake_file := ""
 ## Whether the last build took its pipes from the bake, and its digest.
 var from_bake := false
 var digest := ""
-var _tags: Array = []
 ## The bake file and the stage the last build was asked for (a test reloads from them).
 var file := ""
 var _built_view: Dictionary = {}
@@ -281,7 +280,6 @@ func clear() -> void:
 	_view = {}
 	_bake_file = ""
 	from_bake = false
-	_tags = []
 	file = ""
 	_holder = null
 	_seen = []
@@ -1895,7 +1893,7 @@ static func _pack64(values: PackedFloat64Array) -> String:
 func bake_text() -> String:
 	return _routes_text(true)
 
-## The bake file's text: the pipes' ways, and with `ends` where each is plugged in and the letter tiles.
+## The bake file's text: the pipes' ways, and with `ends` where each is plugged in.
 func _routes_text(ends := false) -> String:
 	var links: Array = []
 	for link: Dictionary in _links:
@@ -1912,12 +1910,7 @@ func _routes_text(ends := false) -> String:
 			if wall.has("step"): kept["step"] = true
 			walls.append(kept)
 		links.append({"control": link.control, "gate": link.gate, "group": str(link.group), "kind": str(link.kind), "row": link.row, "style": str(link.style), "reason": str(link.reason), "pts": _pack32(flat), "under": under, "walls": walls}.merged({"ends": Marshalls.variant_to_base64(_ends_of(link))} if ends else {}).merged({"apart": true} if bool(link.get("end_post_only", false)) else {}))
-	return JSON.stringify({"digest": digest, "links": links, "skipped": _skipped}.merged({"tags": Marshalls.variant_to_base64(_world.pair_tags.rows())} if ends else {}), "\t", true) + "\n"
-
-## The rows of letter tiles baked with this stage's links (kit/pair_tags.gd rows()), once they are laid from the
-## bake; [] when they were not, and the tags look for their own places.
-func baked_tags() -> Array:
-	return _tags
+	return JSON.stringify({"digest": digest, "links": links, "skipped": _skipped}, "\t", true) + "\n"
 
 ## What a docked link keeps of its search for sockets, besides the nodes it found.
 const ENDS := ["dpts", "dunder", "dlength", "radius", "full_radius", "line", "rope"]
@@ -2033,7 +2026,6 @@ static func bakes_match(a_text: String, b_text: String) -> bool:
 	var b: Variant = JSON.parse_string(b_text)
 	if not (a is Dictionary and b is Dictionary): return false
 	if a.get("digest") != b.get("digest") or JSON.stringify(a.get("skipped"), "", true) != JSON.stringify(b.get("skipped"), "", true): return false
-	if not _alike_told(a.get("tags"), b.get("tags")): return false
 	var left: Array = a.get("links", [])
 	var right: Array = b.get("links", [])
 	if left.size() != right.size(): return false
@@ -2111,7 +2103,6 @@ func _read_bake(baked: Dictionary, radius: float, view: Dictionary) -> void:
 			walls.append(kept)
 		_links.append({"control": str(entry.control), "gate": str(entry.gate), "pts": line, "under": under, "length": length, "group": str(entry.group), "kind": str(entry.kind), "radius": radius, "row": str(entry.row), "walls": walls, "floors": floors, "style": str(entry.get("style", LinkChooser.GLOW)), "reason": str(entry.get("reason", ""))}.merged({"min_line": APART_LINE, "end_post_only": true} if bool(entry.get("apart", false)) else {}).merged({"ends": Marshalls.base64_to_variant(str(entry.ends))} if entry.has("ends") else {}))
 	for gap: Dictionary in baked.skipped: _skipped.append(gap)
-	if baked.has("tags"): _tags = Marshalls.base64_to_variant(str(baked.tags))
 
 # --- Meshes -----------------------------------------------------------------
 
