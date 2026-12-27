@@ -112,9 +112,9 @@ func _make_room(walks: Dictionary, floor_at: Callable, live: String) -> void:
 		for id: String in _stepping: there[id] = _walks[id].to
 		_wide = _view_of(_figures.keys(), there, rad_to_deg(yaw))
 
-## Whether the line may start: everyone has stepped aside, and in a big moment the camera has arrived.
+## Whether the line may start: everyone has stepped aside and the camera has arrived.
 func there() -> bool:
-	return _stepping.is_empty() and (not _close_up or _lens == null or _lens.arrived())
+	return _stepping.is_empty() and (_lens == null or _lens.arrived())
 
 ## The view that shows everyone who talks, {} when they stand too far apart for one.
 func _view_of(ids: Array, walks: Dictionary, yaw: float = NAN) -> Dictionary:

@@ -27,6 +27,8 @@ func cut(state: Dictionary) -> void:
 	_apply()
 
 func go(state: Dictionary, seconds: float) -> void:
+	# Already there or on its way: the move goes on as it was, and the next line does not wait for it again.
+	if state == _to: return
 	_from = now.duplicate()
 	_to = state
 	_age = 0.0
