@@ -583,7 +583,7 @@ func _beads(world: Node3D, kit: RefCounted, where: String) -> void:
 	for laid: Dictionary in kit.links(): _check((laid.style == "pipe") == (laid.get("strip") is Node3D), "%s: only a pipe carries a bead (%s to %s)" % [where, laid.control, laid.gate])
 	var tiles: Array[Dictionary] = world.pair_tags.tile_states()
 	for laid: Dictionary in unlined:
-		var marked := tiles.any(func(tile: Dictionary) -> bool: return tile.control == laid.control and str(laid.gate) in tile.gates)
+		var marked := tiles.any(func(tile: Dictionary) -> bool: return tile.control == laid.control and (str(laid.gate) in tile.gates or str(laid.gate).replace("current:", "stop:") in tile.gates))
 		_check(marked, "%s: %s to %s draws no line, so its letter at what it moves is its only tie" % [where, laid.control, laid.gate])
 	_pipes(kit, where)
 

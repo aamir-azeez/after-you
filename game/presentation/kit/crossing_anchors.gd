@@ -245,6 +245,10 @@ static func _beside(parts: Array, lane: Rect2, out: Vector2, end: Vector3) -> Ar
 		var from := rect.position.x if along_x else rect.position.y
 		var to := rect.end.x if along_x else rect.end.y
 		if from > edge + END_REACH or to < edge - END_REACH: continue
+		# A rock or a cheek off to the side of the way is no part of its end.
+		var near_side := rect.position.y if along_x else rect.position.x
+		var far_side := rect.end.y if along_x else rect.end.x
+		if near_side > (lane.end.y if along_x else lane.end.x) + SIZE or far_side < (lane.position.y if along_x else lane.position.x) - SIZE: continue
 		plan = rect if not any else plan.merge(rect)
 		any = true
 	if not any: return found

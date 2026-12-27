@@ -14,7 +14,7 @@ extends RefCounted
 ## - on the model, where it has a post for one (post(): a hoist's, the mill wheel's, a
 ##   sluice's; a light receiver's own lamp post, _plaque): a plate facing the camera;
 ## - else on a tile flat on the floor: beside the control, and at the crossing's entrance
-##   or, without room there, its far end, before the barrier that shuts it; a LONG one at both. A control that
+##   or, without room there, its far end, before the barrier that shuts it; a LONG one, or one that climbs a STOREY, at both. A control that
 ##   stands at what it moves (SHARED) has one tile for the two of them.
 ## Every row lies on its own floor clear of the controls, the ownership marks, the decks
 ## and other rows. A receiver is a result, not an input: its plate lights only while one of
@@ -79,6 +79,8 @@ const SHARED := 0.9
 const NEIGHBOURS := 1.4
 ## A crossing longer than this shows its letters at both ends: from one the other is out of sight.
 const LONG := 8.0
+## So does one whose ends lie this much (m) over each other: each has its own floor and its own barrier.
+const STOREY := 0.6
 ## A row of more tiles than this folds into two lines.
 const LINE_MAX := 3
 ## Every layer (rim, face, bands, letter) lies this far over the floor: over
@@ -564,7 +566,7 @@ func _plaque(plate: Dictionary) -> void:
 	var under: Node3D = plate.parent
 	var foot: Vector3 = plate.at
 	var post_size: Dictionary = plate.post
-	var facing: Vector3 = (_world.call(&"camera_from") if _world.has_method(&"camera_from") else ViewFit.CAMERA_FROM).normalized()
+	var facing := _camera_from().normalized()
 	var lean := atan2(Vector2(facing.x, facing.z).length(), facing.y)
 	var side := _size(plate.pairs.size(), _columns(plate.pairs.size())) + Vector2(PLAQUE_MARGIN, PLAQUE_MARGIN) * 2.0
 	var radius := float(post_size.radius)
@@ -846,7 +848,7 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 			var ends: Array = _world.call(&"_pair_gate_anchors", route)
 			if ends.is_empty(): continue
 			_gate_place(places, pair, route, ends, str(lifts.get(str(route.id), "")), floors)
-			if _flat(ends[0]).distance_to(_flat(ends[-1])) > LONG: _gate_place(places, pair, route, [ends[-1]], "", floors)
+			if two_ended(ends): _gate_place(places, pair, route, [ends[-1]], "", floors)
 		for move: Dictionary in pair.moves:
 			if posted(move.id) or not (move.at as Vector3).is_finite(): continue
 			var known := places.filter(func(place: Dictionary) -> bool: return place.kind == GATE and (place.at as Vector3).is_equal_approx(move.at))
@@ -874,16 +876,18 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	for place: Dictionary in places:
 		var reach := _reach_of(place.pairs.size())
 		for end: Vector3 in place.ends: near.append(Rect2(_flat(end) - Vector2(reach, reach), Vector2(reach, reach) * 2.0))
-	var avoid := FloorSpots.by_square(_avoid(view, FloorSpots.merged(near)))
+	var things := _avoid(view, FloorSpots.merged(near))
+	var avoid := FloorSpots.by_square(things)
+	var behind := FloorSpots.by_square(FloorSpots.hidden(things, floors, _camera_from()))
 	for row: Dictionary in merged: row.pairs.sort()
 	var fresh := merged.map(func(row: Dictionary) -> Dictionary: return row.duplicate(true))
-	var done := _place_rows(merged, floors, avoid)
+	var done := _place_rows(merged, floors, avoid, behind)
 	if not done.any(func(row: Dictionary) -> bool: return row.squeezed): return done
 	# Where a row found no clear place, the longest rows go first: they need
 	# the most room, and a lone tile still fits in what they leave.
 	var order := range(fresh.size())
 	order.sort_custom(func(a: int, b: int) -> bool: return fresh[a].pairs.size() > fresh[b].pairs.size() or (fresh[a].pairs.size() == fresh[b].pairs.size() and a < b))
-	var longest := _place_rows(order.map(func(index: int) -> Dictionary: return fresh[index]), floors, avoid)
+	var longest := _place_rows(order.map(func(index: int) -> Dictionary: return fresh[index]), floors, avoid, behind)
 	return longest if longest.filter(func(row: Dictionary) -> bool: return row.squeezed).size() < done.filter(func(row: Dictionary) -> bool: return row.squeezed).size() else done
 
 ## Adds `route`'s place at `ends` (nearest first) for `pair`, or joins it to the place already there.
@@ -908,6 +912,10 @@ func _gate_place(places: Array[Dictionary], pair: Dictionary, route: Dictionary,
 	# or, where that has no room, by its far end.
 	if not joined: places.append({"kind": GATE, "at": ends[0], "ends": ends, "pairs": [pair.index], "sides": {pair.index: [GATE]}, "gates": {pair.index: [str(route.id)]}, "surfaces": between, "lift": lift})
 
+## Whether a crossing with these `ends` shows its letters at both.
+static func two_ended(ends: Array) -> bool:
+	return _flat(ends[0]).distance_to(_flat(ends[-1])) > LONG or absf((ends[0] as Vector3).y - (ends[-1] as Vector3).y) > STOREY
+
 ## Which lift each stop belongs to: route id -> platform id, for the platforms whose stops lie one over the other.
 static func _lifts(view: Dictionary) -> Dictionary:
 	var rects: Dictionary = {}
@@ -923,10 +931,10 @@ static func _same(a: Array, b: Array) -> bool:
 	return a.size() == b.size() and a.all(func(index: int) -> bool: return index in b)
 
 ## Places `rows` in order, each clear of those before it.
-func _place_rows(rows: Array, floors: Array, avoid: Dictionary) -> Array[Dictionary]:
+func _place_rows(rows: Array, floors: Array, avoid: Dictionary, behind: Dictionary) -> Array[Dictionary]:
 	var done: Array[Dictionary] = []
 	for row: Dictionary in rows:
-		_place(row, floors, avoid, done)
+		_place(row, floors, avoid, behind, done)
 		done.append(row)
 	return done
 
@@ -939,16 +947,18 @@ func _join(place: Dictionary, index: int, side: StringName, gate: String) -> voi
 	if not gate.is_empty() and gate not in place.gates[index]: place.gates[index].append(gate)
 
 ## Puts `row` at the nearest spot to its place that lies on its floor and keeps
-## GAP from everything in `avoid` and from the rows already placed
+## GAP from everything in `avoid` and from the rows already placed, in sight past what `behind` hides
 ## (kit/floor_spots.gd).
-func _place(row: Dictionary, floors: Array, avoid: Dictionary, done: Array[Dictionary]) -> void:
+func _place(row: Dictionary, floors: Array, avoid: Dictionary, behind: Dictionary, done: Array[Dictionary]) -> void:
 	var taken: Array = done.map(func(other: Dictionary) -> Dictionary: return {"rect": other.rect, "y": (other.at as Vector3).y, "what": "tags of " + ", ".join((other.pairs as Array).map(func(i: int) -> String: return str(_pairs[i].control)))})
 	var spec := {"ends": row.get("ends", [row.at]), "surfaces": row.surfaces, "on_crossing": row.kind == CONTROL, "gap": GAP, "step": STEP, "rings": RINGS}
 	# One line, or where that has no room a narrower stack.
 	var count: int = row.pairs.size()
 	var ends: Array = spec.ends
 	var reach := _reach_of(count)
-	var things := FloorSpots.nearby(avoid, ends.map(func(end: Vector3) -> Rect2: return Rect2(_flat(end) - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)))
+	var round_ends := ends.map(func(end: Vector3) -> Rect2: return Rect2(_flat(end) - Vector2.ONE * reach, Vector2.ONE * reach * 2.0))
+	var things := FloorSpots.nearby(avoid, round_ends)
+	spec["hidden"] = FloorSpots.nearby(behind, round_ends)
 	var spot: Dictionary = {}
 	for columns: int in range(_columns(count), 0, -1):
 		spec["size"] = _size(count, columns)
@@ -971,12 +981,18 @@ func _avoid(view: Dictionary, near: Array) -> Array:
 	var found := FloorSpots.scenery(view, _world, OwnerMark.reach_of("p1")) + FloorSpots.tops(view) + FloorSpots.drawn(_world, FloorSpots.floors_of(view), near)
 	var marks: Variant = _world.get("owner_marks")
 	if marks != null: found.append_array(marks.discs())
+	var barriers: Variant = _world.get("route_barriers")
+	if barriers != null: found.append_array(barriers.hides(_camera_from()))
 	# A raft or a lift reaches a little past its stop's walkable edge, over the shore's lip.
 	var stops: Array = []
 	for platform: Dictionary in view.get("platforms", []): stops.append_array(platform.get("stops", []))
 	for bridge: Dictionary in view.get("bridges", []):
 		if bridge.id in stops: found.append({"rect": FloorSpots.rect_of(bridge.rect_cm).grow(PLATFORM_OVER), "y": float(bridge.get("height_cm", 0)) / 100.0, "what": "platform " + str(bridge.id)})
 	return found
+
+## Where the camera stands from what it looks at.
+func _camera_from() -> Vector3:
+	return _world.call(&"camera_from") if _world.has_method(&"camera_from") else ViewFit.CAMERA_FROM
 
 ## The floors within `reach` (m) of `at`, the nearest first: its nearest point on each, at that floor's height.
 static func _beside(at: Vector3, floors: Array, reach: float) -> Array:

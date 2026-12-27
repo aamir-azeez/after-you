@@ -833,3 +833,13 @@ func discs() -> Array:
 		var high := Vector2(maxf(a.x, b.x), maxf(a.z, b.z))
 		found.append({"rect": Rect2(low, high - low).grow(0.03), "y": a.y, "what": "the edge of zone %s" % span.zone})
 	return found
+
+## The floor each shut gate's bar hides from a camera standing `from` what it looks at: a letter there would show through
+## the stripes (kit/pair_tags.gd). As discs().
+func hides(from: Vector3) -> Array:
+	var over := -Vector2(from.x, from.z) / from.y * (BAR_HEIGHT + BAR * 0.5)
+	var found: Array = []
+	for mouth: Dictionary in _layout.get("mouths", []):
+		for rect: Rect2 in leaf_rects(mouth, SHUT):
+			found.append({"rect": rect.merge(Rect2(rect.position + over, rect.size)), "y": (mouth.at as Vector3).y, "what": "the view past the gate at %s" % mouth.route})
+	return found
