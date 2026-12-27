@@ -217,7 +217,7 @@ func _acts() -> void:
 	_check(here.crab.acting() and to == [["crab", "p1"]], "Then at whoever spoke before: %s" % [to])
 	acts.reached(10)
 	_same(to.size(), 1, "and once")
-	for _step in 60: here.crab.advance(STEP, PackedVector3Array(), false)
+	for _step in 90: here.crab.advance(STEP, PackedVector3Array(), false)
 	_same([heard.cues, shaken], [["item_down_shell_1", "item_down_shell_1"], [0.5, 0.5]], "It is heard and felt as it lands")
 	_check(here.p1._bonk_age < Spirit.BONK_DURATION and here.p1._bonk_away.x > 0.5, "and the pip it snaps at flinches, away from it")
 	_check(here.p0._bonk_age >= Spirit.BONK_DURATION, "The other one does not")
@@ -236,7 +236,7 @@ func _acts() -> void:
 	here.p1._bonk_age = Spirit.BONK_DURATION
 	line.call("crab", "<claw_snap> Off!")
 	acts.reached(0)
-	for _step in 60: here.crab.advance(STEP, PackedVector3Array(), true)
+	for _step in 90: here.crab.advance(STEP, PackedVector3Array(), true)
 	_check(heard.cues.is_empty() and here.p1._bonk_age >= Spirit.BONK_DURATION, "Reduce motion: no snap, no flinch, no sound")
 	acts.reduced = false
 	line.call("elder", "<cane_tap> Hm.")
