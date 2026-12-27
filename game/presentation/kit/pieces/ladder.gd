@@ -191,6 +191,8 @@ func _make(rect: Rect2, foot: float, head: float, along_x: bool, rising: bool, p
 		var rung := Models.still(MODEL, "ladder_rung", COLORS, root, false)
 		rung.transform = Transform3D(frame.scaled_local(Vector3(half * 2.0 + RAIL_WIDTH, 1.0, 1.0)), bottom + slope * (along * length) - Vector3(0, 0.03, 0))
 		_parts.append({"node": rung, "u": total - along * length, "full": rung.transform})
+	# A plain ladder never moves: nothing names its parts, so they fold with the scenery (kit/static_batch.gd).
+	if not pull_up: _parts.clear()
 	if pull_up:
 		_smooth = true
 		_along_x = along_x

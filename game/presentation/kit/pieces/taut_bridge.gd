@@ -60,6 +60,8 @@ const RAISED := 0.6
 ## its first few centimetres of sag, so a part at a bank stays flush), so a deck that shuts level
 ## with the water's surface sinks under it instead of z-fighting with it.
 const SLACK_DROP := 0.008
+## How far each side (a share of the gap) the curve is read for its slope.
+const SLOPE_STEP := 0.002
 ## A bent length that would hang less than this (m) stays level as laid, so none is left a hair under a plane it lies on.
 const HUNG_MIN := 0.0065
 ## A part this thin or thinner (m, a strip laid on a plank) stands off the plank THIN_LIFT (m) more
@@ -92,6 +94,8 @@ const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 ## Material keys already worked out for this deck's bakes (StaticBatch._material_key).
 var _look_keys: Dictionary = {}
+## How many vertices each shape of the deck has, by the shape's instance id.
+var _vertices: Dictionary = {}
 
 ## The deck this pulls (its node never moves; its parts do).
 var deck: Node3D
@@ -109,7 +113,7 @@ var _settling := false
 var _taut := 0.0
 var _target := 0.0
 ## The deck's short parts: {node, rest (its own transform), to_deck (its
-## parent's transform in the deck), pivot (its middle, deck space), squeeze (its
+## parent's transform in the deck), from_deck (its inverse), pivot (its middle, deck space), squeeze (its
 ## thickness over its length along the crossing), lift (m)}.
 var _parts: Array = []
 ## The deck's long parts and the lengths each bends in while it sags:
@@ -142,12 +146,17 @@ var _waterline: RefCounted
 ## each one's run and the slide it stands at (NAN: still) are kept here. Grown once and reused on every re-place.
 var _cut_run := PackedInt32Array()
 var _cut_slid := PackedFloat32Array()
-## The heights one part's curve is sampled at, and the curve's drop and slope at each sample (both kept, so
-## re-placing the foam each frame allocates no array).
-var _cut_heights := PackedFloat32Array()
+## The curve's drop and slope at each of the foam's samples (kept, so re-placing the foam each frame allocates no array),
+## and the places along the gap already worked out (_kept_place).
 var _cut_hangs := PackedVector2Array()
-## The sway clock last given to sway_to (NAN: still), so a re-placed cut stands where the deck's runs do.
-var _slid_now := NAN
+var _places: Dictionary = {}
+## How far (m) each run of the gap has slid as sway_to last put it, so a re-placed cut stands where the deck's runs do.
+var _run_slid := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+## Whether sway_to last put them back where they are laid, with no foam placed since.
+var still := false
+## Counts each change of how deep the deck hangs, so what stands round it need not ask again while it is still.
+var poses := 0
+var _posed := NAN
 ## The sag the parts were last put at (NAN: as laid, unplaced), so a
 ## snapshot that changes nothing moves nothing.
 var _shown := NAN
@@ -263,15 +272,37 @@ func sag() -> float:
 func drop_at(along: float) -> Vector2:
 	# Sinking whole: every part the same depth, level, the ends too.
 	if _whole >= 0.0: return Vector2(sag(), 0.0)
-	var length := _high - _low
-	var share := clampf((along - _low) / length, 0.0, 1.0)
-	if share <= 0.0 or share >= 1.0: return Vector2.ZERO
+	return _drop_of(_place_of(along))
+
+## What drop_at reads of the place `along`, which never changes: its share of the gap and those a step ahead and behind
+## (for the slope), each with the sag's shape there (_bowl). Empty at the ends and past them.
+func _place_of(along: float) -> PackedFloat64Array:
+	var share := clampf((along - _low) / (_high - _low), 0.0, 1.0)
+	if share <= 0.0 or share >= 1.0: return PackedFloat64Array()
+	var ahead := minf(share + SLOPE_STEP, 1.0)
+	var behind := maxf(share - SLOPE_STEP, 0.0)
+	return PackedFloat64Array([share, _bowl(share), ahead, _bowl(ahead), behind, _bowl(behind)])
+
+## _place_of for the few places the deck's own parts and the foam's samples lie at, kept: a moving deck asks for each every frame.
+func _kept_place(along: float) -> PackedFloat64Array:
+	if not _places.has(along): _places[along] = _place_of(along)
+	return _places[along]
+
+## drop_at at a place (_place_of): _hanging at its three shares, worked out together.
+func _drop_of(place: PackedFloat64Array) -> Vector2:
+	if _whole >= 0.0: return Vector2(sag(), 0.0)
+	if place.is_empty(): return Vector2.ZERO
 	var bounce := Motion.arrival(_arrival_age, _arrival_size) if _arriving() else 0.0
+	var deep := slack()
+	var front := _taut * (1.0 + UNROLL_BAND)
+	var pulled := clampf((front - place[0]) / UNROLL_BAND, 0.0, 1.0)
+	var here := place[1] * (deep * (1.0 - pulled * pulled * (3.0 - 2.0 * pulled)) - bounce)
+	pulled = clampf((front - place[2]) / UNROLL_BAND, 0.0, 1.0)
+	var ahead := place[3] * (deep * (1.0 - pulled * pulled * (3.0 - 2.0 * pulled)) - bounce)
+	pulled = clampf((front - place[4]) / UNROLL_BAND, 0.0, 1.0)
+	var behind := place[5] * (deep * (1.0 - pulled * pulled * (3.0 - 2.0 * pulled)) - bounce)
 	# The slope from the curve itself (a centred difference), so the tilt always matches the drop.
-	var step := 0.002
-	var ahead := _hanging(minf(share + step, 1.0), bounce)
-	var behind := _hanging(maxf(share - step, 0.0), bounce)
-	return Vector2(_hanging(share, bounce), -(ahead - behind) / (2.0 * step * length))
+	return Vector2(here, -(ahead - behind) / (2.0 * SLOPE_STEP * (_high - _low)))
 
 ## How far (m) the deck hangs at `share` (0..1 along the gap) with `bounce` m of overshoot.
 func _hanging(share: float, bounce: float) -> float:
@@ -300,6 +331,9 @@ func _apply() -> void:
 	# A gate's "depth" is how far (radians) its halves stand turned up; the bounce is a hanging deck's.
 	var depth := RAISED * (1.0 - Motion.ease("inout", _taut)) if _raised else sag()
 	var laid := is_zero_approx(depth)
+	if depth != _posed:
+		_posed = depth
+		poses += 1
 	if (laid and is_nan(_shown)) or depth == _shown:
 		if not _is_baked() and not moving(): _bake()
 		return
@@ -310,7 +344,7 @@ func _apply() -> void:
 		(long.multi as Node3D).visible = not laid
 	for part: Dictionary in _parts:
 		var node: Node3D = part.node
-		node.transform = part.rest if laid else (part.to_deck as Transform3D).affine_inverse() * (_swung(part.pivot, depth) if _raised else _hung(part.pivot, depth, false, float(part.squeeze), float(part.lift))) * (part.to_deck as Transform3D) * (part.rest as Transform3D)
+		node.transform = part.rest if laid else (part.from_deck as Transform3D) * (_swung(part.pivot, depth) if _raised else _hung(part.pivot, depth, false, float(part.squeeze), float(part.lift))) * (part.to_deck as Transform3D) * (part.rest as Transform3D)
 	for rig: Dictionary in _rigs:
 		var lines: MeshInstance3D = rig.node
 		lines.visible = true
@@ -415,7 +449,10 @@ func _append(group: Dictionary, mesh: MeshInstance3D, at: Transform3D) -> void:
 	(group.tool as SurfaceTool).append_from(mesh.mesh, 0, at)
 	if not group.palette: return
 	var tone := PackedColorArray()
-	tone.resize((mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	# Planks share a few shapes, and reading one's vertices back copies it.
+	var shape := mesh.mesh.get_instance_id()
+	if not _vertices.has(shape): _vertices[shape] = (mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	tone.resize(int(_vertices[shape]))
 	tone.fill((mesh.material_override as StandardMaterial3D).albedo_color)
 	(group.tones as Array).append(tone)
 
@@ -441,15 +478,17 @@ func is_sunk() -> bool:
 ## Slides a sunk deck's middle runs to where the world's clock `seconds` puts them (NAN: back where they
 ## are laid): a slow slide across the crossing, each run a little behind the one before it. Nothing else moves.
 func sway_to(seconds: float) -> void:
-	_slid_now = seconds
+	if is_nan(seconds) and still: return
+	still = is_nan(seconds)
+	for run in range(1, SWAY_EDGES.size()): _run_slid[run] = _slide(run, seconds)
 	if _waterline != null:
 		_waterline.set_clock(seconds)
 		for index in range(_waterline.count):
-			if not is_equal_approx(_slide(_cut_run[index], seconds), _cut_slid[index]): _set_cut(index, seconds)
+			if not is_equal_approx(_run_slid[_cut_run[index]], _cut_slid[index]): _set_cut(index)
 	for slide: Dictionary in _slides:
 		var node: Node3D = slide.node
 		if not is_instance_valid(node): continue
-		var slid := _slide(int(slide.run), seconds)
+		var slid := _run_slid[slide.run]
 		var to := Vector3(0.0, 0.0, slid) if _across_x else Vector3(slid, 0.0, 0.0)
 		if not node.position.is_equal_approx(to): node.position = to
 
@@ -466,28 +505,26 @@ func set_waterline(drop: float) -> void:
 ## deck is re-placed, so the foam never leads or trails the planks.
 func _place_foam() -> void:
 	if _waterline == null: _waterline = WaterlineFoam.build(_bends, "Waterline", SWAY_SECONDS)
+	still = false
 	_waterline.clear()
 	if not is_nan(_water_drop) and not _raised and not _contacts.is_empty():
 		var length := _high - _low
 		var level := -_water_drop
 		_reserve_cuts(2 * _contacts.size())
-		_cut_heights.resize(FOAM_SAMPLES + 1)
 		_cut_hangs.resize(FOAM_SAMPLES + 1)
-		for step in range(FOAM_SAMPLES + 1): _cut_hangs[step] = drop_at(_low + length * float(step) / float(FOAM_SAMPLES))
+		for step in range(FOAM_SAMPLES + 1): _cut_hangs[step] = _drop_of(_kept_place(_low + length * float(step) / float(FOAM_SAMPLES)))
 		for contact: Dictionary in _contacts:
 			var lowest := INF
-			for step in range(FOAM_SAMPLES + 1):
-				var height := _cut_height(contact, float(step) / float(FOAM_SAMPLES), _cut_hangs[step])
-				_cut_heights[step] = height
-				lowest = minf(lowest, height)
-			# How far under the surface the part's lowest point hangs: the foam fades in with it.
-			var under := level - lowest
 			var from_low := -1
 			var from_high := -1
 			for step in range(FOAM_SAMPLES + 1):
-				if _cut_heights[step] <= level:
+				var height := _cut_height(contact, float(step) / float(FOAM_SAMPLES), _cut_hangs[step])
+				lowest = minf(lowest, height)
+				if height <= level:
 					if from_low < 0: from_low = step
 					from_high = step
+			# How far under the surface the part's lowest point hangs: the foam fades in with it.
+			var under := level - lowest
 			if under <= FOAM_FROM or from_low <= 0 or from_high >= FOAM_SAMPLES: continue
 			var width: float = float(contact.hi) - float(contact.lo)
 			var centre := (float(contact.lo) + float(contact.hi)) * 0.5
@@ -510,7 +547,7 @@ func _place_foam() -> void:
 				_cut_slid[index] = NAN
 	# Every cut is drawn where its run stands in the sway now (_set_cut), so the foam never leads or trails the planks.
 	_waterline.commit(false)
-	for index in range(_waterline.count): _set_cut(index, _slid_now)
+	for index in range(_waterline.count): _set_cut(index)
 
 ## Grows the cut buffers to hold `count` cuts (only the first time a deck needs that many: a re-place allocates nothing).
 func _reserve_cuts(count: int) -> void:
@@ -535,8 +572,8 @@ func waterline_cuts() -> Array[Vector3]:
 	return placed
 
 ## Puts the `index`th cut where it is drawn, slid as far as `seconds` into the sway puts its run (NAN: still).
-func _set_cut(index: int, seconds: float) -> void:
-	var slid := _slide(_cut_run[index], seconds)
+func _set_cut(index: int) -> void:
+	var slid := _run_slid[_cut_run[index]]
 	_cut_slid[index] = slid
 	var shift := Vector3(0.0, 0.0, slid) if _across_x else Vector3(slid, 0.0, 0.0)
 	_waterline.place(index, shift)
@@ -560,8 +597,7 @@ func unbake() -> void:
 ## curve: dropped, tilted to the slope about its middle and, for a bent length
 ## (`stretch`), drawn out so the lengths still meet along the slope.
 func _hung(pivot: Vector3, depth: float, stretch: bool, squeeze: float = 0.0, lift: float = 0.0) -> Transform3D:
-	var along := pivot.x if _across_x else pivot.z
-	var hang := drop_at(along)
+	var hang := _drop_of(_kept_place(pivot.x if _across_x else pivot.z))
 	# A bent length (a rail, an edge strip) that would hang under HUNG_MIN, in the first few centimetres at a bank, stays
 	# exactly as laid: hung a few millimetres or tilted a hair, it would share a plane with the spirit shadow laid on
 	# the deck and with a board's end.
@@ -651,7 +687,7 @@ func _find_parts() -> void:
 			if middle > _low and middle < _high and box.end.y <= BAND_TOP:
 				band_thick = maxf(band_thick, box.end.y - box.get_center().y)
 				band = Vector3(minf(band.x, box.position.z if _across_x else box.position.x), maxf(band.y, box.end.z if _across_x else box.end.x), maxf(band.z, box.end.y))
-			_parts.append({"node": mesh, "rest": rest, "to_deck": to_deck, "pivot": box.get_center(), "squeeze": minf(box.size.y / maxf(size, 0.01), 0.6), "lift": THIN_LIFT if box.size.y <= THIN else 0.0})
+			_parts.append({"node": mesh, "rest": rest, "to_deck": to_deck, "from_deck": to_deck.affine_inverse(), "pivot": box.get_center(), "squeeze": minf(box.size.y / maxf(size, 0.01), 0.6), "lift": THIN_LIFT if box.size.y <= THIN else 0.0})
 	if band.x < band.y: _contacts.push_front({"lo": band.x, "hi": band.y, "h": band.z, "r": band_thick})
 	_place_foam()
 
