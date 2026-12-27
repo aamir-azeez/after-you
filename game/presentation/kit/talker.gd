@@ -2,7 +2,7 @@ extends Node3D
 ## World kit: a character who is not a pip and stands in a level (Elder Cane), where the dressing's "talkers" puts it. The
 ## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
 ## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"; "marks", ink that is a part of its own, with
-## "marks_shown", which of it is there); a clip with "taps" [seconds] and a "tap" cue says so as each one lands (tapped). A
+## "marks_shown", which of it is there; "brow_room", how far up its brows can go before they are in what is over them); a clip with "taps" [seconds] and a "tap" cue says so as each one lands (tapped). A
 ## new model is a new file there and nothing else. Its
 ## face suits the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns
 ## to the pip near it and shows a feeling as it speaks or listens (feel()); the words are presentation/level_talk.gd's.
@@ -307,7 +307,9 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 func _pose() -> Dictionary:
 	var pose := Feelings.POSE if _feeling.is_empty() else Feelings.body(_feeling, _felt, _stays)
 	if _given > 0.0: pose = Feelings.blend(pose, Feelings.POSE.merged({"brow": pose.brow, "brow_lift": pose.brow_lift}, true), _given)
-	return pose if _doing.has("clip") else Feelings.add(pose, Feelings.act(_doing, _did))
+	if not _doing.has("clip"): pose = Feelings.add(pose, Feelings.act(_doing, _did))
+	var room := float(_meta.get("brow_room", INF))
+	return pose if float(pose.brow_lift) <= room else pose.merged({"brow_lift": room}, true)
 
 ## Suits its face to `camera`: called each frame, it writes only when the angle has changed (a turn or a nod never does it).
 func face_to(camera: Camera3D) -> void:

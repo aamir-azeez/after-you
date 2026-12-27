@@ -18,6 +18,7 @@
   "old"
  ],
  "hurry": "scuttle",
+ "brow_room": 0.012,
  "actions": {
   "point": {
    "clip": "claw_point",
