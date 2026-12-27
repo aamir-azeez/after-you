@@ -70,7 +70,7 @@ func _place() -> void:
 	var words := Label.new()
 	words.text = PlayerCopy.STAMP_NEW
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	words.add_theme_color_override("font_color", Color("193d39"))
+	words.add_theme_color_override("font_color", UiTokens.INK)
 	words.add_theme_font_size_override("font_size", int(13.0 * _k))
 	if _title_font != null: words.add_theme_font_override("font", _title_font)
 	words.position = Vector2(5, 114) * _k
