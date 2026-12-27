@@ -274,8 +274,6 @@ func _picture(chapter_key: String, stage: int) -> Control:
 	# Loaded here, not on the picture shelf: the shelf loads nothing while a replay plays
 	# over Main, and a stage picture is some tens of kilobytes at most.
 	var stage_id := ReplayRun.stage_id(chapter_key, stage)
-	# The grid's tiles are large and of many sizes: the sharp copy, smoothed where it shrinks.
-	if _grid: picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	picture.texture = LazyScripts.fetch(Pictures.large_stage_path(chapter_key, stage_id) if _grid else Pictures.stage_path(chapter_key, stage_id)) as Texture2D
 	return frame
 

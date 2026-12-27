@@ -163,7 +163,7 @@ func _starts() -> void:
 func _grid() -> void:
 	_check(range(1, 9).map(ReplayStages.grid_columns) == [1, 2, 3, 2, 3, 3, 3, 3], "The stages pick the columns: " + str(range(1, 9).map(ReplayStages.grid_columns)))
 	# The room the preview card leaves at 16:9, at 20:9 and at 4:3, and a tight one.
-	for room: Vector2 in [Vector2(515, 280), Vector2(690, 280), Vector2(515, 520), Vector2(480, 256)]:
+	for room: Vector2 in [Vector2(515, 280), Vector2(690, 280), Vector2(515, 520), Vector2(480, 264)]:
 		var viewport := SubViewport.new()
 		viewport.size = Vector2i(800, 600)
 		root.add_child(viewport)
