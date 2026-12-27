@@ -62,6 +62,7 @@ const DATA := {
 		"sounds": {"base": "water_rise", "together": "winch_wound", "hard": "bridge_opened", "top": "receivers_joined"},
 	},
 	"dressing": "res://content/dressing/the_falls.gd",
+	"story": "res://content/story/the_falls.gd",
 	"water": "res://content/water/the_falls.gd",
 	"water_levels": {"pool": ["LOW", "HIGH"], "stream": ["LOW", "MID", "HIGH"]},
 	"beds": ["water_near", "layer_the_falls"],

@@ -1,0 +1,211 @@
+extends SceneTree
+## The story as a layer (content/story/layer.gd): off, every level is as if it had none; on, everything a level's story file
+## names is really in the level, whoever stands there is in nobody's way, and no rule changes. It checks the state it is
+## started in, and tests/test_story_on.gd starts it again with the story on.
+const Index = preload("res://content/chapters/index.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const Dressing = preload("res://content/dressing/catalog.gd")
+const Layer = preload("res://content/story/layer.gd")
+const EndingScene = preload("res://services/ending_scene.gd")
+const TalkScript = preload("res://services/talk_script.gd")
+const TalkCues = preload("res://services/talk_cues.gd")
+const StoryRun = preload("res://tests/story_run.gd")
+const CarriedItems = preload("res://core/physical/carried_items.gd")
+## The levels with a story, each in every version.
+const LEVELS := ["first-steps", "relay-isles", "high-and-low", "the-falls", "rolling-home", "a-house-for-two", "conservatory", "the-wishing-well", "fog-marsh", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide"]
+## How far a character on a floor keeps from everything a pip comes there for (cm).
+const CLEAR := 60
+## Half of what a pip or a character takes up (cm).
+const HALF := 30
+var checks := 0
+var failures := 0
+
+func _initialize() -> void:
+	_layer()
+	_pictures()
+	_cues()
+	_check(not Index.STORY, "The game ships with the story off")
+	var told: Array = []
+	for key: String in Registry.keys():
+		var file := _file(key)
+		if file.is_empty(): continue
+		told.append(key.get_slice("@", 0))
+		_switched(key, file)
+		_story(key, Registry.definition(key), load(file).DATA)
+		_words(key, Registry.definition(key))
+	_check(LEVELS.all(func(level: String) -> bool: return level in told), "Every level with a story names it: %s" % [told])
+	for line: String in StoryRun.rules(): print(line)
+	print("STORY LAYER: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+## The story file a chapter's descriptors name, whether the story is on or not.
+static func _file(key: String) -> String:
+	var written := {}
+	for script: Script in Index.CHAPTERS: written[script.DATA.key] = script.DATA
+	while written.has(key):
+		if written[key].has("story"): return written[key].story
+		key = str(written[key].get("version_of", ""))
+	return ""
+
+func _check(okay: bool, label: String) -> void:
+	checks += 1
+	if okay: return
+	failures += 1
+	push_error(label)
+	print("FAIL: " + label)
+
+func _same(actual: Variant, expected: Variant, label: String) -> void:
+	_check(actual == expected, "%s: %s, not %s" % [label, actual, expected])
+
+func _layer() -> void:
+	var dressing := {"look": "dusk", "talkers": {"gull": {"*": {"at": [0, 0]}}}, "props": {"*": [{"kind": "a"}], "one": [{"kind": "b"}]}}
+	dressing.make_read_only()
+	_check(is_same(Layer.laid(dressing, {}), dressing), "No story leaves the dressing itself")
+	var laid := Layer.laid(dressing, {"talkers": {"elder": {"one": {"at": [1, 2]}}}, "props": {"one": [{"kind": "c"}], "two": [{"kind": "d"}]}})
+	_same(laid, {"look": "dusk", "talkers": {"gull": {"*": {"at": [0, 0]}}, "elder": {"one": {"at": [1, 2]}}},
+		"props": {"*": [{"kind": "a"}], "one": [{"kind": "b"}, {"kind": "c"}], "two": [{"kind": "d"}]}}, "A story adds to the dressing")
+	_same(dressing.props.one.size(), 1, "and leaves it alone")
+	_check(is_same(Layer.laid(dressing, {"places": {"here": {"on": "drop"}}, "pictures": {}}), dressing), "One with words alone changes nothing that stands there")
+
+func _pictures() -> void:
+	var talk := {"scenes": [{"trigger": "open", "lines": [{"choice": "orange", "options": [{"text": "a", "leads_to": [{"picture": "x"}]}]}, {"picture": "y"}, {"speaker": "elder", "text": ["z"]}]}, {"trigger": "done", "lines": [{"picture": "w"}]}]}
+	var told := Layer.told(talk, {"pictures": {"open": [{}, {"kind": "film", "look": "run"}, {"kind": "window", "look": "lid", "variant": 1}]}})
+	var lines := TalkScript.lines(told)
+	_same(lines[0].replies[0].then[1].picture, {"kind": "", "look": ""}, "The first picture in reading order is the answer's, which nothing draws")
+	_same(lines[1].picture, {"kind": "film", "look": "run"}, "then the talk's own")
+	_same(lines[3].picture, {"kind": "window", "look": "lid", "variant": 1}, "and one more than the script has comes last")
+	_same(lines[4].picture, {"kind": "", "look": ""}, "Another talk's stay as they are")
+	_check(not talk.scenes[0].lines[1].has("kind") and talk.scenes[0].lines.size() == 3, "The words themselves are not changed")
+
+func _state(x: int, more: Dictionary = {}) -> Dictionary:
+	return {"stage_id": "one", "turn_number": 1, "active_slot": "p0", "players": {"p0": {"x": x, "z": 0, "surface_id": "a"}, "p1": {"x": 500, "z": 0, "surface_id": "a"}}, "events": []}.merged(more, true)
+
+## The cues a story's places use, each due exactly when it should be.
+func _cues() -> void:
+	var up: Array = []
+	var cues := TalkCues.new()
+	cues.line_due.connect(func(line: Dictionary) -> void: up.append(line.id))
+	var play := func(cue: Dictionary, states: Array) -> int:
+		up.clear()
+		cues.setup([cue.merged({"id": "x", "text": "x"})])
+		cues.turn_began(states[0])
+		for state: Dictionary in states: cues.step(state)
+		return up.size()
+	var two := {"on": "spot", "at": [[0, 0], [300, 0]], "near": 50}
+	_same([play.call(two, [_state(150)]), play.call(two, [_state(10)]), play.call(two, [_state(290)])], [0, 1, 1], "A cue may have two places")
+	var both := {"on": "spot", "at": [400, 0], "near": 120, "both": true}
+	_same([play.call(both, [_state(100)]), play.call(both, [_state(390)]), play.call(both, [_state(390, {"players": {"p0": {"x": 390, "z": 0}, "p1": {"x": 900, "z": 0}}})])], [0, 1, 0], "One for both pips waits for the friend's")
+	var still := {"on": "still", "at": [0, 0], "near": 50, "after": 0.1}
+	_same([play.call(still, range(6).map(func(_i: int) -> Dictionary: return _state(200))), play.call(still, range(6).map(func(_i: int) -> Dictionary: return _state(20)))], [0, 1], "Standing still counts only at its place")
+	var later := {"on": "turn", "from_turn": 3}
+	_same([play.call(later, [_state(0)]), play.call(later, [_state(0, {"turn_number": 3})])], [0, 1], "A later turn's cue waits for it")
+	_same(play.call({"on": "selector:*"}, [_state(0), _state(0, {"events": ["selector:mirror"]}), _state(0, {"events": ["selector:other"]})]), 1, "Any event of a kind, once")
+	var ball := func(x: int) -> Dictionary: return _state(0, {"props": {"ball": {"x": x, "z": 0}}})
+	_same([play.call({"on": "ball:rolled"}, [ball.call(5), ball.call(5)]), play.call({"on": "ball:rolled"}, [ball.call(5), ball.call(6), ball.call(7)])], [0, 1], "A ball that moves has rolled")
+
+## The one switch turns all of a level's story on or off.
+func _switched(key: String, file: String) -> void:
+	var data := Index.data(key)
+	var story: Dictionary = load(file).DATA
+	if Index.story_on():
+		_same([data.story, Dressing.STORIES.get(key)], [file, story], "%s has its story" % key)
+		for scene: String in ["opening", "ending"]:
+			if story.has(scene): _same(data[scene], story[scene], "%s plays its story's %s" % [key, scene])
+		return
+	_same([data.story, Dressing.STORIES.has(key), Registry.talk(key)], ["", false, ""], "%s shows nothing of its story" % key)
+	_check(is_same(Dressing.raw(key), Dressing.FILES[key].DATA), "%s is dressed as its dressing says" % key)
+	for scene: String in ["opening", "ending"]: _check(not story.has(scene) or data[scene] != story[scene], "%s keeps its own %s" % [key, scene])
+
+func _story(key: String, level: Dictionary, story: Dictionary) -> void:
+	for field: String in story: _check(field in Layer.FIELDS, "%s's story has an unknown field %s" % [key, field])
+	var stages: Array = level.stages.map(func(stage: Dictionary) -> String: return stage.id)
+	for field: String in ["talkers", "props"]:
+		var by_stage: Array = [story.get("props", {})] if field == "props" else story.get("talkers", {}).values()
+		for entry: Dictionary in by_stage:
+			for stage: String in entry: _check(stage == "*" or stage in stages, "%s's %s name a stage it has not: %s" % [key, field, stage])
+	for id: String in story.get("talkers", {}):
+		for stage: Dictionary in level.stages:
+			var spot: Dictionary = story.talkers[id].get(stage.id, story.talkers[id].get("*", {}))
+			if not spot.is_empty(): _same(in_the_way(level, stage, spot), "", "%s, %s: %s stands clear" % [key, stage.id, id])
+	for trigger: String in story.get("places", {}):
+		_due(key, level, trigger, story.places[trigger])
+		_same(too_near(level, story.places[trigger]), "", "%s: %s comes before its item is taken" % [key, trigger])
+	for scene: String in ["opening", "ending"]:
+		if story.has(scene): _same(EndingScene.check(load("res://content/endings/%s.gd" % story[scene]).DATA), "", "%s's %s plays" % [key, scene])
+	for trigger: String in story.get("pictures", {}):
+		_due(key, level, trigger, story.get("places", {}).get(trigger, TalkScript.cue(trigger)))
+		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or (look.kind in ["film", "window"] and not look.look.is_empty()), "%s, %s: a picture is a film or a window" % [key, trigger])
+
+## Whether what sets `trigger` off can happen in the level.
+func _due(key: String, level: Dictionary, trigger: String, cue: Dictionary) -> void:
+	var label := "%s, %s: nothing in the level is %s" % [key, trigger, cue]
+	var stages: Array = level.stages.filter(func(stage: Dictionary) -> bool: return str(cue.get("stage", stage.id)) == stage.id)
+	_check(not stages.is_empty(), label)
+	var on := str(cue.on)
+	var id := on.get_slice(":", 1)
+	var has := func(lists: Array) -> bool:
+		return ([level] + stages).any(func(part: Dictionary) -> bool: return lists.any(func(list: String) -> bool: return part.get(list, []).any(func(piece: Dictionary) -> bool: return id == "*" or str(piece.id) == id)))
+	var floors := ["islands", "bridges", "stairs"]
+	if cue.has("surface"): _check(level.islands.any(func(floor: Dictionary) -> bool: return floor.id == cue.surface), label)
+	match on.get_slice(":", 0):
+		"open", "stage_open", "stage_done", "before_ending", "done", "turn": pass
+		"spot", "still": _check(cue.has("at") or on == "still", label)
+		"drop": _check(has.call(["drops"]) or not level.get("drops", []).is_empty(), label)
+		"floor": _check(has.call(floors), label)
+		"pad": _check(has.call(["pressure_pads", "ball_pads"]), label)
+		"selector": _check(has.call(["controls"]), label)
+		"rode": _check(has.call(["platforms"]), label)
+		"rests": _check(has.call(["item_spots"]), label)
+		"item_taken": _check(has.call(["items"]), label)
+		"ball": _check(not level.get("props", []).is_empty(), label)
+		_: _check(false, label)
+
+## The level's words, when this copy of the game has them: every talk has something to set it off, unless a page or an ending
+## asks for it by its id ("asked"), and every place and picture has its talk.
+func _words(key: String, level: Dictionary) -> void:
+	var file := Registry.talk(key)
+	if file.is_empty(): return
+	var story: Dictionary = Dressing.STORIES[key]
+	var talk := Layer.told(TalkScript.read(file), story)
+	var ids: Array = talk.scenes.map(func(scene: Dictionary) -> String: return scene.trigger)
+	for scene: Dictionary in talk.scenes:
+		if not scene.get("asked", false): _due(key, level, scene.trigger, TalkScript.cue(scene.trigger).merged(talk.cues.get(scene.trigger, {}), true))
+	for trigger: String in talk.cues.keys() + story.get("pictures", {}).keys(): _check(trigger in ids, "%s has something for a talk there is not: %s" % [key, trigger])
+
+## What a character at `spot` is in the way of, "": nothing. Off the floors is best; on one it keeps clear of all a pip comes for.
+static func in_the_way(level: Dictionary, stage: Dictionary, spot: Dictionary) -> String:
+	var at := Vector2(spot.at[0], spot.at[1])
+	var part := func(list: String) -> Array: return stage.get(list, []) + level.get(list, [])
+	for route: Dictionary in part.call("bridges") + part.call("stairs"):
+		if _reaches(route.rect_cm, at, HALF): return str(route.id)
+	if not part.call("islands").any(func(floor: Dictionary) -> bool: return _reaches(floor.rect_cm, at, HALF)): return ""
+	var starts: Dictionary = stage.get("starts", level.get("starts", {}))
+	for slot: String in starts:
+		if at.distance_to(_at(starts[slot])) < CLEAR: return "%s's start" % slot
+	for list: String in ["pressure_pads", "ball_pads", "controls", "item_spots", "goals", "props"]:
+		for piece: Dictionary in part.call(list):
+			if _near(piece, at): return str(piece.get("id", list))
+	return "the goal" if stage.get("goal") is Dictionary and _near(stage.goal, at) else ""
+
+static func _near(piece: Dictionary, at: Vector2) -> bool:
+	if piece.has("rect_cm"): return _reaches(piece.rect_cm, at, CLEAR)
+	return piece.has("position_cm") and at.distance_to(_at(piece)) < CLEAR
+
+static func _at(piece: Dictionary) -> Vector2:
+	return Vector2(piece.position_cm[0], piece.position_cm[-1])
+
+static func _reaches(rect: Array, at: Vector2, margin: float) -> bool:
+	return Rect2(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]).grow(margin).has_point(at)
+
+## A talk at a spot that comes "before" an item is taken starts where no pip can take it yet: how far short it falls, or "".
+static func too_near(level: Dictionary, cue: Dictionary) -> String:
+	if str(cue.on) != "spot" or not str(cue.get("before", "")).begins_with("item_taken:"): return ""
+	var item := str(cue.before).get_slice(":", 1)
+	for stage: Dictionary in level.stages:
+		if str(cue.get("stage", stage.id)) != stage.id: continue
+		var start := str(stage.get("item_starts", {}).get(item, ""))
+		for spot: Dictionary in level.get("item_spots", []) + stage.get("item_spots", []):
+			if spot.id != start: continue
+			var needs := Vector2(cue.at[0], cue.at[1]).distance_to(_at(spot)) + CarriedItems.PICK_REACH_CM
+			return "" if float(cue.near) >= needs else "%s can be taken %d cm away" % [item, ceili(needs)]
+	return "%s has no place there" % item

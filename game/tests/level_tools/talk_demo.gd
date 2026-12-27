@@ -1,11 +1,10 @@
 extends Node
-## A level with its talks turned on (presentation/level_talk.gd ON is off): run talk_demo.tscn as the main scene of an editor
+## A level with its talks (presentation/level_talk.gd), which players do not have yet: run talk_demo.tscn as the main scene of an editor
 ## build. Without arguments it is First Steps with the placeholder words of tests/fixtures/talk;
 ## `-- --level=<chapter@version> --talks=<folder>` plays another level from another folder of talk files.
 ## Every start is a new game that has heard no talk yet. Under tests/, so no export has it, and it starts only
 ## where live play may (live_game.gd refusal()): never on a player's saves.
 const LiveGame = preload("res://tests/level_tools/live_game.gd")
-const LevelTalk = preload("res://presentation/level_talk.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Preview = preload("res://relay_preview.gd")
@@ -22,7 +21,6 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--level="): key = argument.trim_prefix("--level=")
 		elif argument.begins_with("--talks="): TalkScript.folder = argument.trim_prefix("--talks=").trim_suffix("/") + "/"
-	LevelTalk.forced = true
 	var screen: Node = Preview.new()
 	screen.chapter_key = key
 	# The spare copies beside them too, or the last run's level comes back out of its backup.

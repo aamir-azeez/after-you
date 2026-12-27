@@ -25,7 +25,6 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	root.size = Vector2i(1600, 720)
 	DirAccess.make_dir_recursive_absolute(directory)
-	LevelTalk.forced = true
 	TalkScript.folder = "res://tests/fixtures/talk/"
 	_speakers_change()
 	await _left_and_paused()
@@ -42,7 +41,6 @@ func _run() -> void:
 	await _does_things()
 	await _access_checked()
 	TalkScript.folder = TalkScript.FOLDER
-	LevelTalk.forced = false
 	await _quiet()
 	await _lets_go()
 	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
@@ -540,7 +538,6 @@ func _quiet() -> void:
 ## A closed level takes its talk with it, with talks off (every level has one) and with one still going.
 func _lets_go() -> void:
 	for on: bool in [false, true]:
-		LevelTalk.forced = on
 		TalkScript.folder = "res://tests/fixtures/talk/" if on else TalkScript.FOLDER
 		var screen: Node = await _open("let-go-%s" % on)
 		_same(screen.level_talk.talking(), on, "Talks on: %s" % on)
@@ -549,7 +546,6 @@ func _lets_go() -> void:
 		await process_frame
 		_same(kept.map(func(each: WeakRef) -> bool: return each.get_ref() == null), [true, true, true, true, true], "Nothing of the talk is left behind")
 	TalkScript.folder = TalkScript.FOLDER
-	LevelTalk.forced = false
 
 func _same(actual: Variant, expected: Variant, label: String) -> void:
 	_check(actual == expected, "%s: %s, not %s" % [label, actual, expected])

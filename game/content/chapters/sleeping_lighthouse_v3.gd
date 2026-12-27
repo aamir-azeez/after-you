@@ -47,6 +47,7 @@ const DATA := {
 	},
 	"thumbnail": "res://assets/paid_levels/sleeping-lighthouse.png",
 	"dressing": "res://content/dressing/sleeping_lighthouse_v3.gd",
+	"story": "res://content/story/sleeping_lighthouse.gd",
 	"beds": ["water_far", "shore"],
 	"reverb": "room",
 	# The court and tower bells keep their bells, the crests where the light

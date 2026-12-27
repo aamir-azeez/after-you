@@ -1,5 +1,5 @@
 extends RefCounted
-## When a level's characters speak. A chapter's descriptor names its talk file ("talk", under content/talk/):
+## When a level's characters speak. Its talk file (services/talk_script.gd):
 ## {"lines": [...]}, in order, each line whole with its words, its replies and what sets it off:
 ##   "id", "speaker", "mood", "place" ("bubble", "panel" or "big_moment"), "text", "text_without_name" (when "text" uses
 ##   {name}) and "replies" (services/talk_run.gd);
@@ -17,7 +17,9 @@ extends RefCounted
 ## come onto that floor from another), "pad:<id>" (the live pip steps on it), "action:<id>" (that action is on
 ## offer, as "action:throw"), "rests:<spot>" (an item is set down at that spot), "scene:<id>" (the ending's "say" step), or any event of the simulation as it is
 ## ("bridge_opened:plank", "dropped:p0").
-## "spot" (the live pip comes within "near" cm of "at" [x, z] cm, on "surface" when that is given).
+## "spot" (the live pip comes within "near" cm of "at" [x, z] cm, or of any of a list of them, on "surface" when that is given;
+## with "both" the friend's pip is there too). A "still" with an "at" waits for a pip standing still there. "ball:rolled" is the
+## first push that moves a ball, "<kind>:*" any event of that kind ("selector:*"), "from_turn": not before that turn of the stage.
 ## A story script (services/talk_script.gd) gives its cues here too: each names its "talk", and a line that is "full" is part
 ## of a talk that holds the level, whatever sets it off.
 ## Each line in play speaks once per visit to the level. This only watches: it never pauses, steps or reads input for the game.
@@ -48,6 +50,7 @@ var _floor := ""
 var _pads: Dictionary = {}
 var _offered := ""
 var _rests: Dictionary = {}
+var _balls: Dictionary = {}
 
 func setup(lines: Array) -> void:
 	_cues = lines
@@ -166,12 +169,18 @@ func rest(state: Dictionary) -> void:
 	_pads = state.get("hold_pads", {}).duplicate()
 	_offered = str(state.get("context_action", {}).get("id", ""))
 	_rests = {}
+	_balls = _places(state)
 	for id: Variant in state.get("mechanisms", {}).get("items", {}): _rests[id] = str(state.mechanisms.items[id].get("spot", ""))
 
 ## One shown tick of the live turn.
 func step(state: Dictionary) -> void:
 	if not active(): return
-	for event: Variant in state.get("events", []): _happened(str(event))
+	for event: Variant in state.get("events", []):
+		_happened(str(event))
+		if str(event).contains(":"): _happened(str(event).get_slice(":", 0) + ":*")
+	var balls := _places(state)
+	if balls != _balls: _happened("ball:rolled")
+	_balls = balls
 	var player: Dictionary = state.get("players", {}).get(str(state.get("active_slot", "")), {})
 	var spot := Vector2i(int(player.get("x", 0)), int(player.get("z", 0)))
 	var floor := str(player.get("surface_id", ""))
@@ -197,13 +206,23 @@ func step(state: Dictionary) -> void:
 	_spot = spot
 	for index in _cues.size():
 		var cue: Dictionary = _cues[index]
-		if str(cue.on) == "spot": _reached(index, spot, floor)
-		elif str(cue.on) == "still" and _still >= int(float(cue.get("after", 3.0)) * TICK_RATE): _try(index, state)
+		if str(cue.on) == "spot":
+			if _there(cue, spot, floor) and (not cue.get("both", false) or _friend_there(cue, state)): _try(index)
+		elif str(cue.on) == "still" and _still >= int(float(cue.get("after", 3.0)) * TICK_RATE) and (not cue.has("at") or _there(cue, spot, floor)): _try(index, state)
 
-func _reached(index: int, spot: Vector2i, floor: String) -> void:
-	var cue: Dictionary = _cues[index]
-	if _said.has(index) or (cue.has("surface") and str(cue.surface) != floor): return
-	if (spot - Vector2i(int(cue.at[0]), int(cue.at[1]))).length() <= float(cue.get("near", NEAR)): _try(index)
+## Whether a pip at `spot` on `floor` is where `cue` says.
+static func _there(cue: Dictionary, spot: Vector2i, floor: String) -> bool:
+	if cue.has("surface") and str(cue.surface) != floor: return false
+	return (cue.at if cue.at[0] is Array else [cue.at]).any(func(at: Array) -> bool: return (spot - Vector2i(int(at[0]), int(at[1]))).length() <= float(cue.get("near", NEAR)))
+
+static func _friend_there(cue: Dictionary, state: Dictionary) -> bool:
+	var pips: Dictionary = state.get("players", {})
+	return pips.keys().any(func(slot: String) -> bool: return slot != str(state.get("active_slot", "")) and _there(cue, Vector2i(int(pips[slot].x), int(pips[slot].z)), str(pips[slot].get("surface_id", ""))))
+
+static func _places(state: Dictionary) -> Dictionary:
+	var found := {}
+	for id: Variant in state.get("props", {}): found[id] = Vector2i(int(state.props[id].x), int(state.props[id].z))
+	return found
 
 func _holds(what: String, state: Dictionary) -> bool:
 	if what == "at_goal": return at_goal.is_valid() and bool(at_goal.call())
@@ -222,6 +241,7 @@ func _try(index: int, state: Dictionary = {}) -> void:
 	if story_only and not cue.has("talk"): return
 	if cue.has("stage") and str(cue.stage) != _stage: return
 	if cue.has("turn") and int(cue.turn) != _turn: return
+	if cue.has("from_turn") and _turn < int(cue.from_turn): return
 	if cue.has("before") and _seen.has(str(cue.before)): return
 	if cue.has("while") and not _holds(str(cue["while"]), state): return
 	_said[index] = true
