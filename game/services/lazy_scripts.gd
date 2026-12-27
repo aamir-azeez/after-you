@@ -22,6 +22,13 @@ extends RefCounted
 ## waiter's result or left it hanging for good (4.7.2, test_chapter_loading_card).
 ## A load asked for inside a load (a script's static setup loading another)
 ## runs on that thread as part of it.
+##
+## The engine's cache is no proof that a resource is loaded: the binary loader
+## (every imported model, sound and font, every scene and resource of an
+## exported game) puts a resource there before it sets its values
+## (ResourceLoaderBinary::load, 4.7.2). So while another load runs, only what
+## was made before it began counts as loaded (_whole); anything newer waits for
+## that load like a cold path.
 ## test_shared_paths.gd (ai) keeps load() and the threaded loading calls out of
 ## every other game script; test_lazy_scripts.gd drives overlapping loads.
 ##
@@ -55,6 +62,10 @@ static var _lock := Mutex.new()
 ## queued load).
 static var _inflight := ""
 static var _starter := 0
+## Loads running now (the slot's, and any inside or beside it) and how old a
+## resource is that was made just before the first of them began (_age).
+static var _loads := 0
+static var _mark := 0
 ## Paths queued by request(), first first.
 static var _queue: Array[String] = []
 ## What a queued load brought and nobody took yet, by path (null: it failed).
@@ -95,7 +106,7 @@ static func fetch(path: String) -> Variant:
 	if held != null: return held
 	# Inside a load (a static setup), here or on a pool task of the queued load in flight: part
 	# of that load's work. Any other pool task takes its turn like a thread.
-	if _in_engine() or (WorkerThreadPool.get_caller_task_id() != -1 and _queued_in_flight()): return ResourceLoader.load(path)
+	if _in_engine() or (WorkerThreadPool.get_caller_task_id() != -1 and _queued_in_flight()): return _load_inside(path)
 	# Any other thread loads through the queue, never on its own: its load can need the main
 	# thread (a script's setup making shapes), and the main thread may be waiting for its turn
 	# (test_chapter_loading_card hung so). The main thread collects queued loads in the engine.
@@ -122,6 +133,7 @@ static func fetch(path: String) -> Variant:
 			if own:
 				_inflight = path
 				_starter = id
+				_begin_load()
 			if ahead and not asked: _queue.erase(path)
 			_lock.unlock()
 			var result := ResourceLoader.load(path)
@@ -309,6 +321,7 @@ static func _run_queue() -> void:
 		var path: String = _queue.pop_front()
 		_inflight = path
 		_starter = 0
+		_begin_load()
 		_requested = false
 		_collector = 0
 		_collected = null
@@ -321,6 +334,7 @@ static func _run_queue() -> void:
 		if not _unwanted.has(path): _done[path] = result
 		_unwanted.erase(path)
 		_inflight = ""
+		_loads -= 1
 		_lock.unlock()
 
 ## The runner's side of a queued load: polls it, never waiting in the engine
@@ -350,14 +364,48 @@ static func _end_own() -> void:
 	_lock.lock()
 	_inflight = ""
 	_starter = 0
+	_loads -= 1
 	_lock.unlock()
 
+## A load inside a load, or beside it on another pool task: the engine waits
+## there for whatever part of it another thread is loading.
+static func _load_inside(path: String) -> Variant:
+	_lock.lock()
+	_begin_load()
+	_lock.unlock()
+	var result := ResourceLoader.load(path)
+	_lock.lock()
+	_loads -= 1
+	_lock.unlock()
+	return result
+
+## Counts a load that starts now. Under the lock.
+static func _begin_load() -> void:
+	if _loads == 0: _mark = _age(RefCounted.new())
+	_loads += 1
+
 ## The resource at path when it is loaded and complete, else null. A script
-## still being set up is not complete.
+## still being set up is not complete (it is cached only once compiled).
 static func _complete(path: String) -> Resource:
 	var held := ResourceLoader.get_cached_ref(path)
-	if held is Script and not (held as Script).can_instantiate(): return null
-	return held
+	if held == null: return null
+	if held is Script: return held if (held as Script).can_instantiate() else null
+	return held if _whole(held) else null
+
+## Whether a resource taken from the cache just now has all its values: no
+## other thread loads anything, or it was made before those loads began.
+static func _whole(held: Resource) -> bool:
+	_lock.lock()
+	var others := _loads - (1 if _starter == OS.get_thread_caller_id() else 0)
+	var result := others == 0 or _age(held) < _mark
+	_lock.unlock()
+	return result
+
+## When an object was made, as a count that only grows: the engine numbers
+## every object in turn, in the 39 bits of its id above the 24 of its slot
+## (ObjectDB::add_instance).
+static func _age(object: Object) -> int:
+	return (object.get_instance_id() >> 24) & 0x7FFFFFFFFF
 
 ## load_threaded_get, marking this thread as waiting in the engine meanwhile.
 static func _engine_get(path: String) -> Variant:

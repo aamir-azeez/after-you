@@ -11,6 +11,8 @@ extends SceneTree
 ##   the load in flight and no other.
 ## - A chapter scene loading ahead, which needs the main loop while it loads,
 ##   is waited for by the main thread without a stall.
+## - A resource the engine shows before its values are in (every imported model,
+##   sound and font, held open here mid load) is never handed over half loaded.
 ## - Overlapping cold scripts and scenes loaded at once on six threads, the
 ##   queue and the main thread all finish.
 ## test_shared_paths.gd (ai) keeps every other load out of the game's scripts.
@@ -33,6 +35,7 @@ func _run() -> void:
 	await _worker_queue()
 	await _tapped_first()
 	await _scene_ahead()
+	await _half_loaded()
 	await _overlapping_loads()
 	LazyScripts.release()
 	_remove_dir()
@@ -194,6 +197,79 @@ func _scene_ahead() -> void:
 	LazyScripts.drop("res://the_falls.tscn")
 	LazyScripts.release()
 	_check(not LazyScripts.busy() and LazyScripts.status("res://the_falls.tscn") == LazyScripts.NONE, "release() waits for a dropped load and holds nothing")
+
+## A binary resource (what every imported model, sound and font is) that stops
+## between its two values while it loads and `hold` is set.
+func _half_resource(name: String, kind: Script) -> String:
+	var resource: Resource = kind.new()
+	resource.first = 1
+	resource.second = 2
+	var path := _dir.path_join(name + ".res")
+	ResourceSaver.save(resource, path)
+	return path
+
+## Lets the held load go once the main thread waits for it, or has its (wrong) answer already.
+static func _release_once_waited(gate: Dictionary) -> void:
+	while true:
+		LazyScripts._lock.lock()
+		var waited: bool = LazyScripts._collector == 2
+		LazyScripts._lock.unlock()
+		gate.mutex.lock()
+		waited = waited or gate.has("returned")
+		gate.mutex.unlock()
+		if waited: break
+		OS.delay_msec(1)
+	gate.release.post()
+
+## The engine puts a binary resource in its cache before it sets the values
+## (ResourceLoaderBinary::load, 4.7.2): a model asked for just then came back
+## with no nodes and the level built without it.
+func _half_loaded() -> void:
+	var gate := _new_gate()
+	var kind := LazyScripts.fetch(_write("halves.gd", """extends Resource
+@export var first := 0:
+	set(value):
+		first = value
+		var gate: Dictionary = Engine.get_meta("%s")
+		if not gate.has("hold"): return
+		gate.entered.post()
+		gate.release.wait()
+@export var second := 0
+""" % GATE_META)) as Script
+	var itself := _half_resource("itself", kind)
+	var inside := _half_resource("inside", kind)
+	var before := _half_resource("before", kind)
+	var whole: Resource = LazyScripts.fetch(before)
+	var around := _write("around.tres", """[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Resource" path="%s" id="1"]
+
+[resource]
+metadata/part = ExtResource("1")
+""" % inside)
+	# In flight itself, then as a part of the resource in flight.
+	for pair: Array in [[itself, itself], [around, inside]]:
+		var wanted: String = pair[1]
+		gate = _new_gate()
+		gate.hold = true
+		LazyScripts.request(pair[0])
+		gate.entered.wait()
+		var shown := ResourceLoader.get_cached_ref(wanted)
+		_check(shown != null and int(shown.get("second")) == 0, "The engine shows %s half loaded" % wanted.get_file())
+		_check(not LazyScripts.loaded(wanted), "%s does not count as loaded yet" % wanted.get_file())
+		_check(whole != null and LazyScripts.loaded(before), "One loaded before still comes at once")
+		var releaser := Thread.new()
+		releaser.start(_release_once_waited.bind(gate))
+		var got: Resource = LazyScripts.fetch(wanted)
+		var second := int(got.get("second")) if got != null else -1
+		gate.mutex.lock()
+		gate.returned = true
+		gate.mutex.unlock()
+		releaser.wait_to_finish()
+		_check(second == 2, "fetch() hands %s over whole (its last value is %d)" % [wanted.get_file(), second])
+		await _until(func() -> bool: return not LazyScripts.busy())
+		_check(LazyScripts.loaded(wanted) and LazyScripts.take(pair[0]) != null, "It counts as loaded after")
+	LazyScripts.release()
 
 ## Scripts and scenes that preload each other in overlapping trees, none
 ## loaded yet, loaded all at once from every side.
