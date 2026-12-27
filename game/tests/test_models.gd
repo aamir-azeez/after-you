@@ -18,6 +18,8 @@ extends SceneTree
 const Models = preload("res://presentation/kit/models.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
+const StoryBits = preload("res://presentation/kit/story_bits.gd")
+const Props = preload("res://presentation/kit/props.gd")
 const SAMPLE := "res://tests/fixtures/models/kit_sample.glb"
 const GARDEN := {"wood": Color("8a6b4e"), "metal": Color("e2b25e"), "rope": Color("d1b98c")}
 ## Import settings every model GLB keeps (its .import file).
@@ -44,6 +46,8 @@ func _run() -> void:
 	_still_folds()
 	_moving()
 	_every_model()
+	_story_bits()
+	_bits_by_name()
 	Models.release_cached()
 	_check(Models.parts(SAMPLE) == ["sample_post", "sample_rim"], "a released model reads again the same")
 	print("MODELS: %d checks, %d failures" % [checks, failures])
@@ -149,6 +153,35 @@ func _every_model() -> void:
 			_check(scenes.size() == 1, "%s holds one scene: %s" % [file, scenes.map(func(scene: Dictionary) -> String: return str(scene.get("name", "")))])
 			_check(nodes == parts and (gltf.get("meshes", []) as Array).size() == parts.size(), "%s holds only its parts: %s" % [file, nodes])
 	_check(found >= 1, "the model folders hold the sample at least")
+
+## Every slot of the shared set of small props has its colour, and no bit is heavy.
+func _story_bits() -> void:
+	var parts := Models.parts(StoryBits.MODEL)
+	_check(not parts.is_empty(), "the set of small props reads")
+	for part: String in parts:
+		for slot: String in Models.slots(StoryBits.MODEL, part): _check(StoryBits.COLORS.has(slot), "%s has a colour for %s" % [part, slot])
+		var holder := Node3D.new()
+		var triangles := 0
+		for leaf: MeshInstance3D in Models.still(StoryBits.MODEL, part, StoryBits.COLORS, holder).find_children("*", "MeshInstance3D", true, false):
+			triangles += leaf.mesh.get_faces().size() / 3
+		_check(triangles > 0 and triangles <= 600, "%s is at most 600 triangles: %d" % [part, triangles])
+		holder.free()
+
+## A level places a part of the set by its name alone and it draws in the set's own colours; a row's colours go over them.
+func _bits_by_name() -> void:
+	var holder := Node3D.new()
+	for part: String in Models.parts(StoryBits.MODEL):
+		var wrong := _off_color(Props.build({"kind": "story_bit", "model": Props.BIT_SET, "part": part, "at": [0, 0]}, holder, 0.0, true), StoryBits.COLORS)
+		_check(wrong.is_empty(), "%s draws in its own colours: %s" % [part, wrong])
+	var painted := Props.build({"kind": "story_bit", "model": Props.BIT_SET, "part": "cup", "at": [0, 0], "colors": {"china": "336699"}}, holder, 0.0, true)
+	_check(_off_color(painted, StoryBits.COLORS.merged({"china": Color("336699")}, true)).is_empty(), "A row paints its own bit")
+	holder.free()
+
+## The slots of a built prop whose colour is not that of `colors`; ["nothing"] when it draws nothing.
+func _off_color(prop: Node3D, colors: Dictionary) -> Array:
+	var leaves := prop.find_children("*", "MeshInstance3D", true, false)
+	if leaves.is_empty(): return ["nothing"]
+	return leaves.filter(func(leaf: MeshInstance3D) -> bool: return not (leaf.material_override as StandardMaterial3D).albedo_color.is_equal_approx(colors[str(leaf.name)])).map(func(leaf: MeshInstance3D) -> String: return str(leaf.name))
 
 ## A GLB's JSON chunk: its length at byte 12, the JSON from byte 20.
 func _gltf_json(path: String) -> Dictionary:

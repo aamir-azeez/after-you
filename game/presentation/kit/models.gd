@@ -37,6 +37,13 @@ static var _painted: Dictionary = {}
 static func transform(path: String, part: String) -> Transform3D:
 	return _part(path, part).get("xform", Transform3D.IDENTITY)
 
+## The box round a part's meshes, turned and scaled as the model has it, about the part's own origin.
+static func bounds(path: String, part: String) -> AABB:
+	var box := AABB()
+	for mesh: Mesh in (_part(path, part).get("slots", {}) as Dictionary).values():
+		box = mesh.get_aabb() if box.size == Vector3.ZERO else box.merge(mesh.get_aabb())
+	return Transform3D(transform(path, part).basis, Vector3.ZERO) * box
+
 ## Every part a model has, sorted.
 static func parts(path: String) -> Array[String]:
 	var names: Array[String] = []
@@ -143,7 +150,8 @@ static func _color(colors: Dictionary, slot: String, path: String, part: String,
 static func _part(path: String, part: String) -> Dictionary:
 	var model := _model(path)
 	if not model.has(part):
-		push_error("Models: %s has no part %s" % [path, part])
+		# A model that is not there said so once (_model).
+		if not model.is_empty() or not _models.has(path): push_error("Models: %s has no part %s" % [path, part])
 		return {}
 	return model[part]
 
@@ -154,6 +162,9 @@ static func _model(path: String) -> Dictionary:
 	var scene := LazyScripts.fetch(path) as PackedScene
 	if scene == null:
 		push_error("Models: cannot load %s" % path)
+		# No such file is a real miss, kept so it is not looked for again (a gull poses every frame). A file that
+		# is there but did not load is read again.
+		if not ResourceLoader.exists(path): _models[path] = model
 		return model
 	var root := scene.instantiate()
 	if root == null:

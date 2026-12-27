@@ -213,8 +213,9 @@ func _check_cues() -> void:
 		var voice := _last_cue(probe)
 		var step := _semitones(voice.pitch_scale)
 		var span: Vector2 = Soundscape.CUE_RANGES[key]
-		var family: String = Soundscape.CLIPS[key].resource_path
-		allowed = allowed and voice.stream == Soundscape.CLIPS[key] and step >= span.x - 0.0001 and step <= span.y + 0.0001
+		var clip := SoundCues.clip(SoundCues.CUES[key])
+		var family: String = clip.resource_path
+		allowed = allowed and voice.stream == clip and step >= span.x - 0.0001 and step <= span.y + 0.0001
 		close = close or (last.has(family) and absf(step - last[family]) < Soundscape.CUE_MIN_MOVE - 0.0001)
 		last[family] = step
 		if not heard.has(key): heard[key] = []
@@ -1271,6 +1272,13 @@ func _check_mix() -> void:
 	at.call(30.0 + float(mix.doze["in"]) + float(mix.doze.out) + 0.02)
 	_check(is_equal_approx(dozed, float(mix.doze.db)) and is_equal_approx(dozed_hz, float(mix.doze.hz)), "A dozing pip dulls the world to %d Hz, %.1f dB" % [int(mix.doze.hz), float(mix.doze.db)])
 	_check(is_equal_approx(db.call(AudioMix.SFX), 0.0) and cutoff.call(AudioMix.MUSIC) == INF, "Waking pops it back within %.2f s" % float(mix.doze.out))
+	# A quiet moment: no music or ambience at all, and the rest as it was.
+	AudioMix.set_quiet(probe, true)
+	at.call(32.0 + float(mix.quiet["in"]))
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index(AudioMix.MUSIC)) and AudioServer.is_bus_mute(AudioServer.get_bus_index(AudioMix.AMBIENCE)) and is_equal_approx(db.call(AudioMix.SFX), 0.0), "A quiet moment has neither music nor ambience")
+	AudioMix.set_quiet(probe, false)
+	at.call(36.0 + float(mix.quiet["in"]) + float(mix.quiet.out))
+	_check(is_equal_approx(db.call(AudioMix.MUSIC), 0.0) and is_equal_approx(db.call(AudioMix.AMBIENCE), 0.0), "and they come back after it")
 	# The big finish: music and ambience hush for a breath, then swell back.
 	at.call(40.0)
 	probe.start_scene_music("the-wishing-well@2")

@@ -59,6 +59,8 @@ func show_next() -> void:
 	next.plan = TalkVoice.plan(str(Cast.voices(next.who)[0]), next.text, next.mood, sounds) if str(next.cue).is_empty() else TalkVoice.silent()
 	if is_instance_valid(soundscape) and not str(next.cue).is_empty(): soundscape.play_fixed_cue(next.cue)
 	next.age = 0.0
+	if stands != null and acts != null: next.age = -acts.line(next.does, next.who, next.plan if str(next.cue).is_empty() else {}, next.text, _tell.bind(next.listeners))
+	elif stands != null: _tell(next.listeners)
 	next.blip = 0
 	next.stay = float(next.plan.length) + AFTER + PER_LETTER * str(next.text).length()
 	if _after.is_valid(): next.stay = minf(next.stay, float(next.plan.length) + _wrapped(next.text))
@@ -71,20 +73,24 @@ func show_next() -> void:
 		bubble.reduced = bool(settings.get("reduced_motion", false))
 		if avoid.is_valid(): bubble.avoid = _taken
 		bubble.words.visible_characters = 0
-		bubble.follow = func() -> Variant: return EndReactions.point_above(layer.get_viewport().get_camera_3d(), stands, layer, tall) if is_instance_valid(stands) and is_instance_valid(layer) else null
+		# Not up before its first word.
+		bubble.follow = func() -> Variant: return EndReactions.point_above(layer.get_viewport().get_camera_3d(), stands, layer, tall) if is_instance_valid(stands) and is_instance_valid(layer) and float(next.age) >= 0.0 else null
 		layer.add_child(bubble)
 		next.bubble = bubble
-		_feel(stands, next.mood, true)
-		for id: String in next.listeners: _feel(figure.call(id), next.listeners[id], false)
-		if acts != null: acts.line(next.does, next.who)
+		# A sound is not said, so whoever makes it goes on with what they were doing ("*CRUNCH*" mid bite).
+		if str(next.cue).is_empty(): _feel(stands, next.mood, true)
 	if not is_instance_valid(_teller):
 		_teller = Teller.new()
 		_teller.owner_ = self
 		layer.add_child(_teller)
 	if skip_button.is_valid() and not str(next.talk).is_empty() and not is_instance_valid(_skip): _add_skip()
 
+## What the line up gives those who only hear it.
+func _tell(listeners: Dictionary) -> void:
+	for id: String in listeners: _feel(figure.call(id), listeners[id], false)
+
 func _feel(stands: Node3D, feeling: String, aloud: bool) -> void:
-	if stands != null and stands.has_method("feel"): stands.feel(feeling, float(_up.plan.length), aloud, bool(settings.get("reduced_motion", false)))
+	if stands != null and stands.has_method("feel"): stands.feel(feeling, float(_up.plan.length) - (minf(_up.age, 0.0) if aloud else 0.0), aloud, bool(settings.get("reduced_motion", false)))
 
 func _add_skip() -> void:
 	_skip = skip_button.call()
@@ -161,7 +167,7 @@ func advance(delta: float) -> void:
 	if is_instance_valid(bubble):
 		var letters := TalkVoice.shown(plan, _up.text, _up.age) if _up.age < plan.length else str(_up.text).length()
 		bubble.words.visible_characters = letters if _up.age < plan.length else -1
-		if acts != null: acts.reached(letters)
+		if acts != null: acts.reached(_up.age if _up.age < plan.length else INF)
 		while _up.blip < plan.blips.size() and _up.age >= float(plan.blips[_up.blip][0]):
 			if is_instance_valid(soundscape) and soundscape.has_method("say_blip"): soundscape.say_blip(str(Cast.voices(_up.who)[0]), plan.blips[_up.blip])
 			_up.blip += 1

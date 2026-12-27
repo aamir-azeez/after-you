@@ -6,14 +6,17 @@ extends RefCounted
 ## A story file declares `const DATA := {...}`, every field optional:
 ##   "opening", "ending": the descriptor's fields of that name with the story on, in place of its own (files of content/endings/)
 ##   "talkers": who stands where, as in a dressing (content/dressing/catalog.gd); an id the dressing has too is this one's
-##   "props":   {"*" or stage id: [kit/props.gd specs]}, added after the dressing's own
+##   "props":   {"*" or stage id: [kit/props.gd specs]}, added after the dressing's own; one with the "anchor" of a prop of the
+##              dressing stands in its place
 ##   "places":  {trigger of the level's talk: what sets it off}, for a trigger that is no event by itself: the fields of a cue
 ##              (services/talk_cues.gd), as {"on": "spot", "at": [x, z] cm, "near": cm, "surface", "stage"} or {"on": "floor:loft"}
 ##   "pictures": {trigger: [{"kind", "look"}, ...]}: what draws each picture of that talk, in the order the script has them ({} for one the
 ##              level or its ending draws itself). "kind" "film" is a short film, content/endings/<look>.gd; "window" is a small round
 ##              picture, with its "variant" when it has more than one. One more than the script has comes after the talk's last
 ##              line. One nobody can draw yet is passed over.
-const FIELDS := ["opening", "ending", "talkers", "props", "places", "pictures"]
+##   "airs":    {trigger: [{"from": n, "tint": hex, "alpha": 0..1, "quiet": bool}, ...]}: what is in the air of that talk from its nth line
+##              or picture on (0 the first, answers not counted): a tint over the level, no music or ambience (presentation/talk/talk_air.gd)
+const FIELDS := ["opening", "ending", "talkers", "props", "places", "pictures", "airs"]
 ## What stands in the level, laid over its dressing. The rest stays out of that: the pipes are baked for the dressing as it is
 ## (presentation/kit/control_links.gd), and words are no part of it.
 const LAID := ["talkers", "props"]
@@ -24,13 +27,21 @@ static func laid(dressing: Dictionary, story: Dictionary) -> Dictionary:
 	var result := dressing.duplicate()
 	for field: String in LAID:
 		if story.has(field): result[field] = dressing.get(field, {}).merged(story[field], true)
-	for stage: String in story.get("props", {}): result.props[stage] = dressing.get("props", {}).get(stage, []) + story.props[stage]
+	if not story.has("props"): return result
+	var anchors := {}
+	for props: Array in story.props.values():
+		for prop: Dictionary in props:
+			if prop.has("anchor"): anchors[prop.anchor] = true
+	for stage: String in result.props:
+		var own: Array = dressing.get("props", {}).get(stage, []).filter(func(prop: Dictionary) -> bool: return not anchors.has(prop.get("anchor")))
+		result.props[stage] = own + story.props.get(stage, [])
 	return result
 
-## A talk file's content with the places and pictures of `story` in it.
+## A talk file's content with the places, pictures and airs of `story` in it.
 static func told(talk: Dictionary, story: Dictionary) -> Dictionary:
 	if talk.is_empty(): return talk
 	var result := talk.merged({"cues": talk.get("cues", {}).merged(story.get("places", {}), true)}, true)
+	if story.has("airs"): result.airs = story.airs
 	var pictures: Dictionary = story.get("pictures", {})
 	if pictures.is_empty(): return result
 	result.scenes = talk.get("scenes", []).map(func(scene: Dictionary) -> Dictionary:

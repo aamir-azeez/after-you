@@ -10,6 +10,8 @@ const EndingScene = preload("res://services/ending_scene.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
 const StoryRun = preload("res://tests/story_run.gd")
+const Props = preload("res://presentation/kit/props.gd")
+const Seats = preload("res://content/story/seats.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 ## The levels with a story, each in every version.
 const LEVELS := ["first-steps", "relay-isles", "high-and-low", "the-falls", "rolling-home", "a-house-for-two", "conservatory", "the-wishing-well", "fog-marsh", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide"]
@@ -22,6 +24,7 @@ var failures := 0
 
 func _initialize() -> void:
 	_layer()
+	_seats()
 	_pictures()
 	_cues()
 	_check(not Index.STORY, "The game ships with the story off")
@@ -66,6 +69,17 @@ func _layer() -> void:
 		"props": {"*": [{"kind": "a"}], "one": [{"kind": "b"}, {"kind": "c"}], "two": [{"kind": "d"}]}}, "A story adds to the dressing")
 	_same(dressing.props.one.size(), 1, "and leaves it alone")
 	_check(is_same(Layer.laid(dressing, {"places": {"here": {"on": "drop"}}, "pictures": {}}), dressing), "One with words alone changes nothing that stands there")
+	var desks := Layer.laid({"props": {"*": [{"kind": "a", "anchor": "desk"}, {"kind": "b", "anchor": "door"}], "one": [{"kind": "c", "anchor": "desk"}]}}, {"props": {"one": [{"kind": "d", "anchor": "desk"}]}})
+	_same(desks.props, {"*": [{"kind": "b", "anchor": "door"}], "one": [{"kind": "d", "anchor": "desk"}]}, "One at an anchor takes the place of the dressing's there")
+
+## Where someone who moves on stands.
+func _seats() -> void:
+	var spots := [{"at": [1, 0], "items": {"book": "desk"}}, {"at": [2, 0], "turn": 1}, {"at": [2, 0], "from_turn": 3, "parts": {"sock": true}}, {"at": [3, 0]}]
+	var at := func(turn: int, lies: String) -> Array: return Seats.pick(spots, {"turn_number": turn, "mechanisms": {"items": {"book": {"spot": lies}}}}).at
+	_same([at.call(1, ""), at.call(2, ""), at.call(3, ""), at.call(2, "desk")], [[2, 0], [3, 0], [2, 0], [1, 0]], "The first spot that fits is the one")
+	_same(Seats.pick([{"at": [1, 0], "turn": 2}], {}), {}, "Nowhere when none fits")
+	_same(Seats.pick(Seats.here({"*": {"at": [5, 0]}}, "one"), {}), {"at": [5, 0]}, "One spot is that spot")
+	_check(Seats.same_place(spots[1], spots[2]) and not Seats.same_place(spots[1], spots[3]), "Two spots at one place differ in parts alone")
 
 func _pictures() -> void:
 	var talk := {"scenes": [{"trigger": "open", "lines": [{"choice": "orange", "options": [{"text": "a", "leads_to": [{"picture": "x"}]}]}, {"picture": "y"}, {"speaker": "elder", "text": ["z"]}]}, {"trigger": "done", "lines": [{"picture": "w"}]}]}
@@ -123,18 +137,38 @@ func _story(key: String, level: Dictionary, story: Dictionary) -> void:
 		var by_stage: Array = [story.get("props", {})] if field == "props" else story.get("talkers", {}).values()
 		for entry: Dictionary in by_stage:
 			for stage: String in entry: _check(stage == "*" or stage in stages, "%s's %s name a stage it has not: %s" % [key, field, stage])
+	if Index.story_on(): _same(_left_out(key, story, stages), [], "%s shows every prop of its story: one that rests on nothing, or in another, is left out" % key)
 	for id: String in story.get("talkers", {}):
 		for stage: Dictionary in level.stages:
-			var spot: Dictionary = story.talkers[id].get(stage.id, story.talkers[id].get("*", {}))
-			if not spot.is_empty(): _same(in_the_way(level, stage, spot), "", "%s, %s: %s stands clear" % [key, stage.id, id])
+			var here: Variant = Seats.here(story.talkers[id], stage.id)
+			for spot: Dictionary in (here if here is Array else [here]):
+				if not spot.is_empty(): _same(in_the_way(level, stage, spot), "", "%s, %s: %s stands clear" % [key, stage.id, id])
 	for trigger: String in story.get("places", {}):
-		_due(key, level, trigger, story.places[trigger])
-		_same(too_near(level, story.places[trigger]), "", "%s: %s comes before its item is taken" % [key, trigger])
+		var cue: Dictionary = TalkScript.cue(trigger).merged(story.places[trigger], true)
+		_due(key, level, trigger, cue)
+		_same(too_near(level, cue), "", "%s: %s comes before its item is taken" % [key, trigger])
 	for scene: String in ["opening", "ending"]:
 		if story.has(scene): _same(EndingScene.check(load("res://content/endings/%s.gd" % story[scene]).DATA), "", "%s's %s plays" % [key, scene])
 	for trigger: String in story.get("pictures", {}):
-		_due(key, level, trigger, story.get("places", {}).get(trigger, TalkScript.cue(trigger)))
+		_due(key, level, trigger, TalkScript.cue(trigger).merged(story.get("places", {}).get(trigger, {}), true))
 		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or (look.kind in ["film", "window"] and not look.look.is_empty()), "%s, %s: a picture is a film or a window" % [key, trigger])
+
+## The props of the story that placing left out of the level (content/dressing/placement.gd settle()), as "stage: kind at".
+static func _left_out(key: String, story: Dictionary, stages: Array) -> Array:
+	var found: Array = []
+	for stage: String in story.get("props", {}):
+		for shown: String in (stages if stage == "*" else [stage]):
+			var there: Array = Dressing.stage_props(Dressing.for_key(key), shown)
+			for prop: Dictionary in Props.expand(story.props[stage]):
+				if prop.get("kind", "bank") != "bank" and not there.any(func(other: Dictionary) -> bool: return _same_prop(prop, other)): found.append("%s: %s at %s" % [shown, prop.kind, prop.get("at", prop.get("from", prop.get("points")))])
+	return found
+
+## `other` is `prop`, moved at most as far as placing moves one.
+static func _same_prop(prop: Dictionary, other: Dictionary) -> bool:
+	if other.kind != prop.kind: return false
+	for field: String in ["at", "from"]:
+		if prop.has(field): return other.has(field) and Vector2(prop[field][0], prop[field][1]).distance_to(Vector2(other[field][0], other[field][1])) <= 150.0
+	return other.get("points") == prop.get("points")
 
 ## Whether what sets `trigger` off can happen in the level.
 func _due(key: String, level: Dictionary, trigger: String, cue: Dictionary) -> void:

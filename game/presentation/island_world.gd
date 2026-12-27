@@ -21,6 +21,11 @@ const LowHops = preload("res://presentation/kit/low_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const CameraExploration = preload("res://presentation/camera_exploration.gd")
 const KeepsakeCatalog = preload("res://services/home_keepsake_catalog.gd")
+const KeepsakeParts = preload("res://presentation/keepsakes/keepsake_parts.gd")
+## The corner keepsake's stand reaches this far past it.
+const KEEPSAKE_LIP := 1.06
+## The widest that stand may be (m, its radius), clear of a pip beside it; a wider keepsake is drawn smaller.
+const KEEPSAKE_STAND_MOST := 0.5
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const TrailKit = preload("res://presentation/kit/trail_kit.gd")
@@ -562,14 +567,17 @@ func show_keepsake_landmark(stage_id: String) -> void:
 	keepsake_landmark.position = Vector3(best.x/100.0,height,best.y/100.0)
 	terrain.add_child(keepsake_landmark)
 	ContactShadows.mark(keepsake_landmark)
-	cylinder(0.43,0.16,Color("a8a38a"),Vector3(0,0.08,0),keepsake_landmark)
+	var builder: RefCounted = LazyScripts.fetch(str(home.keepsake.builder)).new()
+	# The stand is as round as the keepsake needs, a little lip past it.
+	var stand: Vector3 = KeepsakeParts.stand(builder)
+	# Home's keepsakes are drawn large; the corner shows one as small as it fits.
+	var size := minf(builder.landmark_scale(), KEEPSAKE_STAND_MOST/(stand.y*KEEPSAKE_LIP))
+	cylinder(stand.y*size*KEEPSAKE_LIP,0.16,Color("a8a38a"),Vector3(0,0.08,0),keepsake_landmark)
 	var prop := Node3D.new()
 	prop.name = "Keepsake_" + str(descriptor.family).replace("-", "_")
-	var builder: RefCounted = LazyScripts.fetch(str(home.keepsake.builder)).new()
 	builder.build(prop, {})
-	prop.position.y = 0.17
-	# Home's keepsakes are drawn large; the corner shows one as small as it fits.
-	prop.scale = Vector3.ONE*builder.landmark_scale()
+	prop.position = Vector3(-stand.x*size,0.17,-stand.z*size)
+	prop.scale = Vector3.ONE*size
 	keepsake_landmark.add_child(prop)
 
 func _keepsake_points(value: Variant, result: Array[Vector2]) -> void:
@@ -1508,8 +1516,9 @@ func place_sound(spec: Dictionary, at: Vector3) -> void:
 	var sound := str(spec.get("sound", ""))
 	if not sound.is_empty(): sound_places.append({"sound": sound, "at": at, "stages": spec.get("stages", [])})
 
+## A character's (Talker.at_work) is there only while it does what makes it.
 func sound_emitters() -> Array:
-	return sound_places
+	return sound_places if talkers.is_empty() else sound_places.filter(func(place: Dictionary) -> bool: return not place.has("by") or (is_instance_valid(place.by) and place.by.at_work()))
 
 ## The stage on screen, for a place sound kept to some stages.
 func sound_stage() -> String:
@@ -2333,22 +2342,52 @@ func _ground_style(island_id: String) -> String:
 func _glow_order() -> Variant:
 	return Look.preset(str(dressing.get("look", ""))).get("glow_order")
 
-## Stands the dressing's characters: "talkers": {id: {stage id or "*": {"at": [x, z] cm, "surface", "y" cm, "yaw" degrees}}}.
+## Stands the dressing's characters: "talkers" (content/dressing/catalog.gd).
 func _stand_talkers() -> void:
 	_dressed_talkers = true
-	for talker: Node3D in talkers.values(): talker.queue_free()
-	talkers.clear()
+	for id: String in talkers.keys(): _seat(id, {})
+	_moves_on.clear()
 	var cast: Dictionary = dressing.get("talkers", {}).merged(talk_cast)
 	for id: String in cast:
-		var spots: Dictionary = cast[id]
-		var spot: Dictionary = spots.get(_dressing_stage_id(), spots.get("*", {}))
-		if spot.is_empty() or not ResourceLoader.exists(Talker.path(id)): continue
-		var surface := str(spot.get("surface", ""))
-		var talker := Talker.new()
-		(_surface_nodes.get(surface, terrain) as Node3D).add_child(talker)
-		talker.position = Vector3(float(spot.at[0]) / 100.0, (0.0 if _surface_nodes.has(surface) else _surface_base(surface)) + float(spot.get("y", 0)) / 100.0, float(spot.at[1]) / 100.0)
-		talker.setup(id, deg_to_rad(float(spot.get("yaw", 0))))
-		talkers[id] = talker
+		var here: Variant = Seats.here(cast[id], _dressing_stage_id())
+		if here is Array: _moves_on[id] = here
+		_seat(id, Seats.pick(here, {}))
+
+## The spots of the characters who stand elsewhere as the level goes on (content/story/seats.gd), by id.
+var _moves_on := {}
+const Seats = preload("res://content/story/seats.gd")
+
+## Everyone with more than one spot stands where `state` has them.
+func _reseat(state: Dictionary) -> void:
+	for id: String in _moves_on:
+		var spot := Seats.pick(_moves_on[id], state)
+		var stands: Node3D = talkers.get(id)
+		if spot.is_empty() if stands == null else is_same(spot, stands.get_meta(&"spot")): continue
+		if stands != null and Seats.same_place(spot, stands.get_meta(&"spot")):
+			stands.show_parts(spot.get("parts", {}))
+			stands.set_meta(&"spot", spot)
+		else: _seat(id, spot)
+
+## Stands character `id` at `spot` in place of where it stood; {}: nowhere.
+func _seat(id: String, spot: Dictionary) -> void:
+	if talkers.has(id):
+		sound_places = sound_places.filter(func(place: Dictionary) -> bool: return not is_same(place.get("by"), talkers[id]))
+		talkers[id].hide()
+		talkers[id].queue_free()
+		talkers.erase(id)
+	# One gone and one come is as many as before: the shadows would keep the old one's.
+	ContactShadows.touch()
+	if spot.is_empty() or not ResourceLoader.exists(Talker.path(id)): return
+	var surface := str(spot.get("surface", ""))
+	var talker := Talker.new()
+	(_surface_nodes.get(surface, terrain) as Node3D).add_child(talker)
+	talker.position = Vector3(float(spot.at[0]) / 100.0, (0.0 if _surface_nodes.has(surface) else _surface_base(surface)) + float(spot.get("y", 0)) / 100.0, float(spot.at[1]) / 100.0)
+	talker.setup(id, deg_to_rad(float(spot.get("yaw", 0))))
+	talker.set_meta(&"spot", spot)
+	talker.show_parts(spot.get("parts", {}))
+	talkers[id] = talker
+	if spot.has("does"): talker.rest(str(spot.does), spot.has("sound"))
+	if spot.has("sound"): sound_places.append({"sound": str(spot.sound), "at": (talker.get_parent() as Node3D).position + talker.position, "stages": [], "by": talker})
 
 ## Props from the dressing data: visual only, never collision or state. A
 ## staged build gets the frame back between props. Await it.

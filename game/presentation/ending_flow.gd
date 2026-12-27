@@ -156,9 +156,24 @@ func opening(then: Callable) -> void:
 	seen.mark(level() + OPENING)
 	if not play_film(str(host.chapter.opening), then): then.call()
 
-## A talk's picture (level_talk.gd picture_due): taken when it is a film, and `done` is called after it.
+## A talk's picture (level_talk.gd picture_due): taken when it is a film, or one the ending it is had in draws itself, and `done`
+## is called after it.
 func picture(look: Variant, done: Callable, taken: Array) -> void:
-	if look is Dictionary and str(look.get("kind", "")) == "film" and play_film(str(look.get("look", "")), done): taken[0] = true
+	if not look is Dictionary: return
+	match str(look.get("kind", "")):
+		"film": taken[0] = play_film(str(look.get("look", "")), done)
+		"": taken[0] = _draw(done)
+
+func _draw(done: Callable) -> bool:
+	if not playing() or not _player.draws(): return false
+	_cover()
+	var mode: String = host.mode
+	host.mode = MODE
+	_player.draw_picture(func() -> void:
+		host.mode = mode
+		_uncover()
+		done.call())
+	return true
 
 ## Plays the film content/endings/<name>.gd over what is shown, always skippable, and puts everything back as it was before
 ## `then`. False (and `then` is not called) when there is no such film.

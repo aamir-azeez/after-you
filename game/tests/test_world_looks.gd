@@ -25,6 +25,9 @@ const MOST_DRAWS := 580
 ## Tide's second stage: 213,204).
 const MOST_TRIANGLES := 240000
 
+const StoryRun = preload("res://tests/story_run.gd")
+const ChapterIndex = preload("res://content/chapters/index.gd")
+
 func _suite() -> String:
 	return "world_looks"
 
@@ -33,7 +36,12 @@ func _run() -> void:
 		var definition := Registry.definition(key)
 		if definition.is_empty() or definition.get("stages", []).is_empty(): continue
 		for index in range(definition.stages.size()):
-			await _census(key, definition, index)
+			if StoryRun.checks_stage(key, str(definition.stages[index].id)): await _census(key, definition, index)
+	# No story changes what this replay draws (tests/test_story_looks.gd runs this again).
+	if ChapterIndex.story_on():
+		print("WORLD LOOKS: %d checks, %d failures" % [checks, failures])
+		quit(1 if failures else 0)
+		return
 	var key := "turn-of-the-tide@3"
 	var stages := _snapshots(key)
 	_check(stages.size() == 2, key + ": both stages replay from their fixtures")
@@ -67,6 +75,8 @@ func _census(key: String, definition: Dictionary, index: int) -> void:
 	_check(shadows != null and shadows.find_children("*", "MultiMeshInstance3D", true, false).size() == 1 and baked > 0 and overlays > 0, label + ": bakes what stands on its floors (%d roots on %d floors) and draws what moves in one MultiMesh" % [baked, overlays])
 	_check(_floors_grounded(world, stage, definition).is_empty(), label + ": every floor is a ground its things are baked into: %s" % [_floors_grounded(world, stage, definition)])
 	print("LOOKS|%s|draws %d|triangles %d|baked %d|floors %d|live %d" % [label, cost.draws, cost.triangles, baked, overlays, shadows.shown() if shadows != null else 0])
+	# One bad corner in a batch and the whole batch is never drawn.
+	_check(cost.broken.is_empty(), label + ": every mesh it draws has a size: %s" % [cost.broken])
 	_check(cost.draws <= MOST_DRAWS, label + ": draws at most %d meshes (%d)" % [MOST_DRAWS, cost.draws])
 	_check(cost.triangles <= MOST_TRIANGLES, label + ": draws at most %d triangles (%d)" % [MOST_TRIANGLES, cost.triangles])
 	viewport.free()
@@ -96,12 +106,13 @@ func _floors_grounded(world: Node3D, stage: Dictionary, definition: Dictionary) 
 	return missing
 
 ## What a world draws a frame, everything shown in view or not: {draws,
-## triangles}. An upper bound on the renderer's own count, which leaves out
+## triangles, broken: names of meshes whose box is no number}. An upper bound on the renderer's own count, which leaves out
 ## what is off screen.
 static func drawn(world: Node) -> Dictionary:
 	var draws := 0
 	var triangles := 0
 	var shapes: Dictionary = {}
+	var broken: Array[String] = []
 	for node: Node in world.find_children("*", "GeometryInstance3D", true, false):
 		var geometry := node as GeometryInstance3D
 		if not geometry.is_visible_in_tree(): continue
@@ -109,6 +120,7 @@ static func drawn(world: Node) -> Dictionary:
 		if node is MeshInstance3D:
 			var mesh := (node as MeshInstance3D).mesh
 			if mesh == null: continue
+			if not (mesh.get_aabb().position.is_finite() and mesh.get_aabb().size.is_finite()): broken.append(str(node.name))
 			draws += mesh.get_surface_count()
 			triangles += _triangles(mesh, shapes)
 		elif node is MultiMeshInstance3D:
@@ -118,7 +130,7 @@ static func drawn(world: Node) -> Dictionary:
 			var count := many.visible_instance_count if many.visible_instance_count >= 0 else many.instance_count
 			triangles += _triangles(many.mesh, shapes) * count
 		else: draws += 1
-	return {"draws": draws, "triangles": triangles}
+	return {"draws": draws, "triangles": triangles, "broken": broken}
 
 ## A mesh's triangles, counted once per mesh in shapes.
 static func _triangles(mesh: Mesh, shapes: Dictionary) -> int:

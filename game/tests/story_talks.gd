@@ -5,6 +5,7 @@ extends "res://tests/test_talk_level.gd"
 const Index = preload("res://content/chapters/index.gd")
 const Dressing = preload("res://content/dressing/catalog.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
+const FilmProps = preload("res://tests/test_film_props.gd")
 
 func _run() -> void:
 	root.size = Vector2i(1600, 720)
@@ -46,8 +47,13 @@ func _told(key: String) -> void:
 		return spots.has(stage) or spots.has("*"))
 	_check(here.all(func(id: String) -> bool: return ResourceLoader.exists(Talker.path(id)) and screen.world.talkers.has(id)), "%s: they all stand in its first stage: %s" % [key, here])
 	await _run_until(screen, func() -> bool: return talk.view == null)
+	var shown := 0
 	for id: String in ids:
 		if id == "open": continue
+		# Its films move who stands there, so it is told in its own stage.
+		var stage_index := FilmProps.stage_of(id, Dressing.STORIES[key], screen.definition)
+		if stage_index != shown: await screen.world.show_stage(screen.definition.stages[stage_index])
+		shown = stage_index
 		var lines: Array = talk.cues.talk(id)
 		_check(not lines.is_empty(), "%s has its talk %s" % [key, id])
 		if lines.is_empty(): continue
@@ -59,6 +65,15 @@ func _told(key: String) -> void:
 		talk.tell(id, func() -> void: over[0] = true)
 		await _run_until(screen, func() -> bool: return over[0])
 	await _close(screen)
+
+## Its pictures go on by the same hand: a film to its end, jump and all, and a window until it was seen.
+func _camera(talk: RefCounted) -> void:
+	super(talk)
+	if is_instance_valid(talk._window): talk._window._process(0.1)
+	var film: Node = talk.host.ending_flow._player
+	if not is_instance_valid(film) or not film.playing: return
+	if film.holding(): film.answer()
+	film.advance(0.1)
 
 ## One line for every talk the level's story knows of, in a folder of its own.
 func _stand_in(key: String) -> void:

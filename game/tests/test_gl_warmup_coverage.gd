@@ -11,8 +11,8 @@ extends "res://tests/test_world_fingerprint.gd"
 ##   one item per drawn frame and finishes; a touch or leaving Home frees its
 ##   viewport at once and a later idle run goes on from there; once done it
 ##   marks this install and a new run skips it.
-## The chapters are split over two suites to stay inside CI's 120 s (this one
-## and test_gl_warmup_coverage_journey.gd, by world fingerprint suite); each
+## The chapters are split over this base suite and three journey parts (PARTS,
+## test_gl_warmup_coverage_journey_<a|b|c>.gd) to stay inside CI's 120 s; each
 ## reports, without failing, listed keys its chapters never drew.
 ## AFTER_YOU_GL_WARMUP_DUMP=1 prints the keys found, ready to paste.
 const Warmup = preload("res://services/gl_warmup.gd")
@@ -22,50 +22,97 @@ var _labels: Array[Dictionary] = []
 var _shaders: Dictionary = {}
 var _where: Dictionary = {}
 var _by_chapter: Dictionary = {}
+var _codes: Array = []
 
-func _suite() -> String:
-	return "gl_warmup_coverage"
+const BASE := "gl_warmup_coverage"
 
-## Which world fingerprint suites' chapters each coverage suite walks.
-const SPLIT := {
-	"gl_warmup_coverage": ["world_fingerprint"],
-	"gl_warmup_coverage_journey": ["world_fingerprint_physical", "world_fingerprint_journey", "world_fingerprint_falls", "world_fingerprint_marsh"],
+## The journey parts: the chapters each walks. A chapter no list names (a new
+## one) goes to the part with the fewest chapters, so it is walked unlisted.
+const PARTS := {
+	"gl_warmup_coverage_journey_a": ["the-falls@1", "a-house-for-two@2", "high-and-low@2"],
+	"gl_warmup_coverage_journey_b": ["fog-marsh@1", "rolling-home@2", "conservatory@3", "high-and-low@3"],
+	"gl_warmup_coverage_journey_c": ["conservatory@2", "long-way-home@3", "long-way-home@4", "sleeping-lighthouse@3"],
 }
 
-## The world fingerprint suites whose chapters this suite walks.
-func _groups() -> Array:
-	return SPLIT[_suite()]
+func _suite() -> String:
+	return BASE
 
-## Whether this suite also walks chapters no fingerprint suite pins, and
-## checks the keys the warm-up makes and the service.
-func _owns_the_rest() -> bool:
-	return true
+## The base suite's chapters: the world fingerprint group.
+func _base_keys() -> Array:
+	return SUITES["world_fingerprint"]
+
+## Every chapter key the fingerprint suites pin (each has a fixture replay).
+func _pinned_keys() -> Array:
+	var result: Array = []
+	for suite: String in SUITES: result.append_array(SUITES[suite])
+	return result
+
+## Each chapter key -> the coverage suite that walks it: the base group, then
+## PARTS' lists, then every other key (a new chapter) to the part with the fewest.
+static func split_chapters(keys: Array, parts: Dictionary, base_keys: Array) -> Dictionary:
+	var result: Dictionary = {}
+	for key: String in base_keys: result[key] = BASE
+	var counts: Dictionary = {}
+	for part: String in parts:
+		counts[part] = 0
+		for key: String in parts[part]:
+			result[key] = part
+			counts[part] += 1
+	var names: Array = parts.keys()
+	names.sort()
+	for key: String in keys:
+		if result.has(key): continue
+		var fewest: String = names[0]
+		for part: String in names:
+			if counts[part] < counts[fewest]: fewest = part
+		result[key] = fewest
+		counts[fewest] += 1
+	return result
+
+## The chapters this coverage suite walks.
+func _chapters_of(suite: String) -> Array:
+	var result: Array = []
+	var walked := split_chapters(Registry.keys(), PARTS, _base_keys())
+	for key: String in walked:
+		if walked[key] == suite: result.append(key)
+	return result
 
 func _run() -> void:
-	var pinned: Dictionary = {}
-	for suite: String in SUITES:
-		for key: String in SUITES[suite]:
-			pinned[key] = true
-			if suite not in _groups(): continue
-			var stages := _snapshots(key)
-			_passes(key, false, stages)
-	if _owns_the_rest():
-		for key: String in Registry.keys():
-			if not pinned.has(key): _built_stages(key)
+	for key: String in _chapters_of(_suite()):
+		var started := Time.get_ticks_msec()
+		if key in _pinned_keys(): _passes(key, false, _snapshots(key))
+		else: _built_stages(key)
+		print("%s %s %d ms" % [_suite(), key, Time.get_ticks_msec() - started])
 	_check_covered()
 	_check_chapters()
 	_report_unseen()
-	if _owns_the_rest():
-		var split: Array = []
-		for suite: String in SPLIT: split.append_array(SPLIT[suite])
-		split.sort()
-		var pinned_suites: Array = SUITES.keys()
-		pinned_suites.sort()
-		_check(split == pinned_suites, "The coverage suites walk every world fingerprint suite's chapters, each once (SPLIT)")
+	if _suite() == BASE:
+		_check_partition()
 		_check_made()
 		await _service()
 	print("%s: %d checks, %d failures" % [_suite().to_upper().replace("_", " "), checks, failures])
 	quit(1 if failures else 0)
+
+## Every chapter is walked by exactly one coverage suite, listed or not, and a
+## chapter nobody lists is still picked up by one of the journey parts.
+func _check_partition() -> void:
+	var every: Array = Registry.keys()
+	var listed: Array = _base_keys().duplicate()
+	for part: String in PARTS: listed.append_array(PARTS[part])
+	var once := {}
+	for key: String in listed:
+		_check(not once.has(key), "Each chapter is listed once in gl_warmup_coverage's base group or PARTS: " + key)
+		_check(key in every, "PARTS names a chapter that exists: " + key)
+		once[key] = true
+	var walked: Array = []
+	for suite: String in [BASE] + PARTS.keys(): walked.append_array(_chapters_of(suite))
+	walked.sort()
+	var sorted_every := every.duplicate()
+	sorted_every.sort()
+	_check(walked == sorted_every, "Every chapter is walked by exactly one coverage suite")
+	var probe := "probe-new-chapter@1"
+	var placed := split_chapters(every + [probe], PARTS, _base_keys())
+	_check(placed.get(probe, "") in PARTS.keys(), "A chapter no list names is picked up by one of the journey parts: " + probe)
 
 ## A chapter with no fixture replay: each stage as built.
 func _built_stages(key: String) -> void:
@@ -130,8 +177,10 @@ func _drew(chapter: String, kind: String, index: int) -> void:
 	if not _by_chapter.has(chapter): _by_chapter[chapter] = {"m": [], "s": [], "l": []}
 	if index not in _by_chapter[chapter][kind]: _by_chapter[chapter][kind].append(index)
 
+## The shaders' code, built once per run (building the list makes materials).
 func _shader_codes() -> Array:
-	return Warmup.shaders().map(func(shader: Shader) -> String: return shader.code)
+	if _codes.is_empty(): _codes = Warmup.shaders().map(func(shader: Shader) -> String: return shader.code)
+	return _codes
 
 ## Every chapter this suite walked has its CHAPTERS entry, exactly.
 func _check_chapters() -> void:
@@ -159,9 +208,8 @@ func _check_covered() -> void:
 		_check(item in Warmup.MATERIALS, "The GL warm-up draws material key %s (first drawn in %s); list it in gl_warmup.gd MATERIALS" % [str(item), _where[str(item)]])
 	for item: Dictionary in _labels:
 		_check(item in Warmup.LABELS, "The GL warm-up draws label key %s (first drawn in %s); list it in gl_warmup.gd LABELS" % [str(item), _where[str(item)]])
-	var codes: Array = Warmup.shaders().map(func(shader: Shader) -> String: return shader.code)
 	for code: String in _shaders:
-		_check(code in codes, "The GL warm-up draws the ShaderMaterial shader first drawn in %s; add it to gl_warmup.gd shaders()" % _shaders[code])
+		_check(code in _shader_codes(), "The GL warm-up draws the ShaderMaterial shader first drawn in %s; add it to gl_warmup.gd shaders()" % _shaders[code])
 	_check(not _materials.is_empty() and not _labels.is_empty() and not _shaders.is_empty(), "The walk found materials, labels and shaders")
 
 ## Listed keys none of this suite's chapters drew: drop one neither suite reports as drawn.

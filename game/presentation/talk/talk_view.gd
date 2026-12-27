@@ -98,8 +98,8 @@ func warm(who: String, mood: String) -> void:
 		for voice: String in Cast.voices(who): soundscape.warm_talk(voice)
 
 ## Shows `line` said by `who` (a character, a slot, "both") in `text`. `side` places a big moment's words; `head` is where a
-## bubble hangs.
-func say(line: Dictionary, who: String, text: String, side: float, head: Callable) -> void:
+## bubble hangs. `wait`: seconds before the first letter (talk_acts.gd line()).
+func say(line: Dictionary, who: String, text: String, side: float, head: Callable, wait: float = 0.0) -> void:
 	var mood := str(line.get("mood", "normal"))
 	var place := str(line.get("place", "panel"))
 	_replies = line.get("replies", []) if line.get("replies") is Array else []
@@ -137,7 +137,7 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 		_blip.append(0)
 	_hold_looks(not _may_start())
 	# Up already, the plank never stands there empty.
-	_at = -FIRST_LETTER if place == "panel" and not panel.landed() else 0.0
+	_at = minf(-FIRST_LETTER if place == "panel" and not panel.landed() else 0.0, -wait)
 	_word = -1
 	_out = false
 	_waiting = false
@@ -145,14 +145,14 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 	if cue.is_empty(): return
 	if soundscape != null: soundscape.play_fixed_cue(cue)
 	sticker.beat()
-	_acts_to(text.length())
+	_acts_to(0.0)
 	_all_out()
 
 ## A tap: the rest of the letters at once, then the next line. A question waits for its answer.
 func tapped() -> void:
 	if _held or _closing: return
 	if not _out and not _may_start(): _tapped = true
-	elif not _out: _all_out()
+	elif not _out: _through()
 	elif _replies.is_empty(): _next()
 
 func _may_start() -> bool:
@@ -179,6 +179,21 @@ func close() -> void:
 	for button: Button in _buttons: button.visible = false
 	if soundscape != null and soundscape.has_method("stop_talk"): soundscape.stop_talk()
 
+## No words up, for a picture the talk stops at; a tap goes on.
+func rest() -> void:
+	panel.close()
+	moment.close()
+	_drop_bubble()
+	_label = null
+	_look = null
+	_replies = []
+	_out = true
+	_waiting = true
+
+## Where its buttons and its plank are: nothing else opens there.
+func taken() -> Array:
+	return [_box.get_transform() * panel.place()] + _buttons.map(func(button: Button) -> Rect2: return button.get_rect())
+
 func _picked(index: int) -> void:
 	if not _held and not _closing: picked.emit(index)
 
@@ -187,10 +202,15 @@ func _next() -> void:
 	_waiting = false
 	go_on.emit()
 
+## The rest of the letters at once.
+func _through() -> void:
+	if acts != null: acts.through()
+	_all_out()
+
+## Every letter is up. An action still waiting for the one before it has its turn yet (_process()).
 func _all_out() -> void:
 	_out = true
 	_waiting = true
-	if acts != null: acts.through()
 	if _label != null: _label.visible_characters = -1
 	if not _replies.is_empty():
 		if _look == null: panel.say(_answerer(), "normal", "", _replies)
@@ -213,10 +233,11 @@ func _process(delta: float) -> void:
 	if not _out:
 		if not _may_start(): return
 		if _tapped:
-			_all_out()
+			_through()
 			return
 	_at += delta
 	if _out:
+		_acts_to(INF)
 		if _auto and _waiting:
 			_hold_left -= delta
 			if _hold_left <= 0.0: _next()
@@ -236,11 +257,11 @@ func _process(delta: float) -> void:
 	var letters := TalkVoice.shown(_plans[0], _text, _at)
 	_label.visible_characters = letters
 	var over := _at >= float(_plans[0].length) - 0.05
-	if _at >= 0.0: _acts_to(_text.length() if over else letters)
+	_acts_to(INF if over else _at)
 	if over: _all_out()
 
-func _acts_to(letters: int) -> void:
-	if acts != null: acts.reached(letters)
+func _acts_to(at: float) -> void:
+	if acts != null: acts.reached(at)
 
 var _hold_left := 0.0
 

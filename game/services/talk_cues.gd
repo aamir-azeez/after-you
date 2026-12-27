@@ -9,7 +9,7 @@ extends RefCounted
 ##   (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
 ##   "then": the lines that answer a bubble at once, each a line like any other without an "on".
 ## "text" may be a list of pages: one tap each in a full talk, one bubble after another in play ("text_without_name" has as
-## many). read() turns every page into a line of its own, so nothing after it knows about pages, and takes the action tags out
+## many). pages() turns every page into a line of its own, so nothing after it knows about pages, and takes the action tags out
 ## of its words (services/talk_actions.gd): they are the line's "acts" from there on (acts()).
 ## `on` is "open" (the full talk before the level's very first turn), "done" (the full talk after its ending), "turn" (a live
 ## turn begins), "watch" (the friend's turn starts playing back), "still" (the player has not touched anything for `after`
@@ -55,10 +55,6 @@ var _balls: Dictionary = {}
 func setup(lines: Array) -> void:
 	_cues = lines
 	_said = {}
-
-## The lines of a talk file, [] when it does not load.
-static func read(path: String) -> Array:
-	return of(TalkScript.read(path))
 
 ## The cue lines of a talk file's content: a story script keeps its pages until it is said, since each personality has its own.
 static func of(parsed: Dictionary) -> Array:

@@ -4,6 +4,7 @@ extends SceneTree
 ## still on it. A part made to move (kit/models.gd moving()) never folds; one made to stand (still()) does, and a film naming
 ## that fails here, as does one naming nothing there is.
 const Registry = preload("res://services/chapter_registry.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Index = preload("res://content/chapters/index.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
 const Dressing = preload("res://content/dressing/catalog.gd")
@@ -89,23 +90,33 @@ func _rule() -> void:
 	Models.still(MODEL, part, colors, world.terrain)
 	var specs := {"moves": {"shape": "placed", "node": "FilmMoves"}, "stands": {"shape": "placed", "node": "FilmStands"}, "nothing": {"shape": "placed", "node": "FilmNothing"}}
 	var lost := ", ".join(_lost(world, specs))
+	# Somebody who moves on to another spot takes their shadow along.
+	world._seat("elder", {"at": [0, 0], "y": 0})
+	var first: Node3D = world.talkers.elder
+	var asked := ContactShadows._touches
+	world._seat("elder", {"at": [100, 0], "y": 0})
+	_check(ContactShadows._touches > asked and not first.visible and world.talkers.elder != first, "One who moves on is gone from the old spot at once, shadow and all")
 	_check(lost == "stands is folded into the scenery, nothing is not there", "A part made to move outlives the fold; a standing one and a name of nothing are caught (%s)" % lost)
 	world.free()
 
 ## [{film, stage}]: what `key` shows, each in the stage it plays in.
 func _shown(key: String, level: Dictionary) -> Array:
 	var last: int = level.stages.size() - 1
-	var ids: Array = level.stages.map(func(stage: Dictionary) -> String: return str(stage.id))
 	var shown: Array = [{"film": str(Index.data(key).get("opening", "")), "stage": 0}, {"film": str(Index.data(key).get("ending", "")), "stage": last}]
 	var story: Dictionary = Dressing.STORIES.get(key, {})
 	for talk: String in story.get("pictures", {}):
-		var when: Dictionary = story.get("places", {}).get(talk, TalkScript.cue(talk))
 		for picture: Dictionary in story.pictures[talk]:
 			# One that is still to be made is passed over in the game too.
 			if str(picture.get("kind", "")) != "film" or not ResourceLoader.exists(ENDINGS + str(picture.look) + ".gd"): continue
-			var at := ids.find(str(when.get("stage", "")))
-			shown.append({"film": str(picture.look), "stage": at if at >= 0 else 0 if str(when.on) == "open" else last})
+			shown.append({"film": str(picture.look), "stage": stage_of(talk, story, level)})
 	return shown.filter(func(each: Dictionary) -> bool: return not str(each.film).is_empty())
+
+## The index of the stage a talk is told in.
+static func stage_of(talk: String, story: Dictionary, level: Dictionary) -> int:
+	var when: Dictionary = story.get("places", {}).get(talk, TalkScript.cue(talk))
+	var ids: Array = level.stages.map(func(stage: Dictionary) -> String: return str(stage.id))
+	var at := ids.find(str(when.get("stage", "")))
+	return at if at >= 0 else 0 if str(when.on) == "open" else ids.size() - 1
 
 func _places(film: String) -> Dictionary:
 	var props: Dictionary = load(ENDINGS + film + ".gd").DATA.get("props", {})
@@ -125,6 +136,9 @@ func _films() -> void:
 			var lost := _lost(world, placed)
 			_check(lost.is_empty(), "%s in %s stage %d: %s" % [each.film, key, int(each.stage) + 1, ", ".join(lost)])
 			world.free()
+	# The films only a story shows wait for it (tests/test_story_on.gd).
 	for file: String in DirAccess.get_files_at(ENDINGS):
 		var film := file.trim_suffix(".gd")
-		if file.ends_with(".gd") and not _places(film).is_empty(): _check(seen.has(film), "%s moves a level's props, so a level shows it" % film)
+		if not file.ends_with(".gd") or _places(film).is_empty(): continue
+		if load(ENDINGS + file).DATA.get("film", false) and not Index.story_on(): continue
+		_check(seen.has(film), "%s moves a level's props, so a level shows it" % film)

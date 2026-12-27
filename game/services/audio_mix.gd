@@ -1,6 +1,6 @@
 extends Node
 ## The game's one mix: every bus and bus effect is built here, and the eases on
-## them (muffle, doze, duck, hush, echo, the volume sliders) are driven here.
+## them (muffle, doze, quiet, duck, hush, echo, the volume sliders) are driven here.
 ## Master <- Music, Ambience, Sfx, Ui; Sfx <- its pan buses (SfxPan0.., SfxFar0..)
 ## that placed cues play through. Numbers are SoundCues.MIX, PLACE and REVERBS.
 ##
@@ -29,12 +29,14 @@ const AMBIENCE_LEVEL := "ambience"
 
 ## () -> seconds: the clock eases run on. Tests set a fake one.
 static var clock: Callable
-## Owners (instance ids) asking for the muffle, and for the doze.
+## Owners (instance ids) asking for the muffle, for the doze, and for no music and ambience at all.
 static var _muffles := {}
 static var _dozes := {}
+static var _quiets := {}
 ## 0 to 1 eases: from, to, start, length (seconds).
 static var _muffle := {"from": 0.0, "to": 0.0, "start": 0.0, "length": 0.0}
 static var _doze := {"from": 0.0, "to": 0.0, "start": 0.0, "length": 0.0}
+static var _quiet := {"from": 0.0, "to": 0.0, "start": 0.0, "length": 0.0}
 ## Dips with an attack, a hold and a release: level when struck, struck at, held until.
 static var _duck := {"from": 0.0, "start": -INF, "until": -INF}
 static var _hush := {"from": 0.0, "start": -INF, "until": -INF}
@@ -141,6 +143,13 @@ static func set_muffled(who: Object, on: bool) -> void:
 static func set_dozing(who: Object, on: bool) -> void:
 	_request(_dozes, _doze, who, on, SoundCues.MIX.doze)
 
+## `who`'s moment has neither music nor ambience in it: they fade right out, and come back after it. Voices and cues stay.
+static func set_quiet(who: Object, on: bool) -> void:
+	_request(_quiets, _quiet, who, on, SoundCues.MIX.quiet)
+
+static func quiet() -> bool:
+	return not _quiets.is_empty()
+
 static func muffled() -> bool:
 	return not _muffles.is_empty()
 
@@ -151,6 +160,7 @@ static func dozing() -> bool:
 static func release(who: Object) -> void:
 	set_muffled(who, false)
 	set_dozing(who, false)
+	set_quiet(who, false)
 
 static func _request(owners: Dictionary, ramp: Dictionary, who: Object, on: bool, spec: Dictionary) -> void:
 	if who == null: return
@@ -227,7 +237,8 @@ static func reverb() -> String:
 static func reset() -> void:
 	_muffles.clear()
 	_dozes.clear()
-	for ramp: Dictionary in [_muffle, _doze]:
+	_quiets.clear()
+	for ramp: Dictionary in [_muffle, _doze, _quiet]:
 		ramp.from = 0.0
 		ramp.to = 0.0
 		ramp.length = 0.0
@@ -264,7 +275,7 @@ static func levels(now: float) -> Dictionary:
 	var dull := muffle * float(mix.muffle.db) + doze * float(mix.doze.db)
 	var open := float(mix.open_hz)
 	var hz := minf(_toward(open, float(mix.muffle.hz), muffle), _toward(open, float(mix.doze.hz), doze))
-	var dip := hushed * float(mix.hush.db)
+	var dip := hushed * float(mix.hush.db) + slider_db(1.0 - _eased(_quiet, now))
 	return {
 		MUSIC: {"db": slider_db(_volumes[MUSIC_LEVEL]) + dull + ducked * float(mix.duck.music_db) + dip, "hz": hz},
 		AMBIENCE: {"db": slider_db(_volumes[AMBIENCE_LEVEL]) + dull + ducked * float(mix.duck.ambience_db) + dip, "hz": hz},
@@ -296,7 +307,7 @@ static func apply(now: float = NAN) -> void:
 ## True while any ease or dip is still moving at `now`.
 static func moving(now: float) -> bool:
 	var mix: Dictionary = SoundCues.MIX
-	for ramp: Dictionary in [_muffle, _doze]:
+	for ramp: Dictionary in [_muffle, _doze, _quiet]:
 		if float(ramp.length) > 0.0 and now < float(ramp.start) + float(ramp.length): return true
 	return now < float(_duck.until) + float(mix.duck.release) or now < float(_hush.until) + float(mix.hush.release)
 

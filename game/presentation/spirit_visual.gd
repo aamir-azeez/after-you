@@ -1136,6 +1136,9 @@ func let_go() -> void:
 func acting() -> bool:
 	return not _doing.is_empty()
 
+func landing() -> bool:
+	return TalkActions.busy(_doing,_did)
+
 func _advance_action(delta: float) -> void:
 	var was := _did
 	_did+=delta

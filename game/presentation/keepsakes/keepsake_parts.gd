@@ -226,6 +226,42 @@ static func grown(parent: Node3D, size: float) -> Node3D:
 	part.scale = Vector3.ONE * size
 	return part
 
+# --- the stand in a level's corner ----------------------------------------------------
+
+## path of the builder -> stand()
+static var _stands: Dictionary = {}
+
+## The round stand a keepsake's base look needs, in its own frame: (x, radius,
+## z), the circle round everything it shows as seen from above.
+static func stand(builder: RefCounted) -> Vector3:
+	var key: String = (builder.get_script() as Script).resource_path
+	if _stands.has(key): return _stands[key]
+	var model := Node3D.new()
+	builder.build(model, {})
+	var points := PackedVector2Array()
+	var area := Rect2()
+	for found: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var part := found as MeshInstance3D
+		if part.mesh == null or not part.visible: continue
+		var relative := part.transform
+		var parent := part.get_parent() as Node3D
+		while parent != model and parent.visible:
+			relative = parent.transform * relative
+			parent = parent.get_parent() as Node3D
+		if parent != model: continue
+		for surface in range(part.mesh.get_surface_count()):
+			for vertex: Vector3 in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				var at := relative * vertex
+				var point := Vector2(at.x, at.z)
+				area = Rect2(point, Vector2.ZERO) if points.is_empty() else area.expand(point)
+				points.append(point)
+	model.free()
+	var middle := area.get_center()
+	var reach := 0.0
+	for point: Vector2 in points: reach = maxf(reach, point.distance_to(middle))
+	_stands[key] = Vector3(middle.x, reach, middle.y)
+	return _stands[key]
+
 # --- the started outline --------------------------------------------------------------
 
 ## The keepsake's base look (`state`, usually {}) merged into one mesh, built

@@ -13,7 +13,10 @@ extends RefCounted
 ##   "clip"    another clip of the model          "act"    poses in place of one, [[second, pose]] (presentation/feelings.gd)
 ##   "until"   while the clip is not made yet, the clip or the plain action (PLAIN) it plays instead
 ##   "turn"    it turns to its target first       "hold"   it stays in the last pose until the line is over
-##   "hit"     [seconds] it lands at, for: "sound" (a cue), "shake" (0 to 1, of the view), "makes" (what its target does)
+##   "sweep"   [from, to] seconds in which it goes on from the first of two targets (both) to the second; else it is at the
+##             middle between them     "reach"   how far ahead (m) its clip goes: with somebody closer than that it draws
+##             back so far, or plays the clip "near" instead
+##   "hit"     [seconds] it lands at, the first on the word after its tag (presentation/talk/talk_acts.gd), for: "sound" (a cue), "shake" (0 to 1, of the view), "makes" (what its target does)
 ##   "mood"    the face it is done with, on its sticker too (presentation/feelings.gd LIST)
 ##   "play"    a move the pip has already ("bonk")
 ## The PLAIN names work for everyone: a character's own row or clip, else the pips' pose laid on its model.
@@ -101,6 +104,14 @@ static func waiting(id: String) -> Array[String]:
 ## The seconds a posed row takes.
 static func length(act: Array) -> float:
 	return float(act.back()[0]) if not act.is_empty() else 0.0
+
+## An action that lands nowhere is seen this long before the same one's next (s).
+const SEEN := 0.5
+
+## Whether a row `now` seconds in still has something to show before the next one may take its place: its last hit, or for one
+## without any a moment of it.
+static func busy(row_: Dictionary, now: float) -> bool:
+	return not row_.is_empty() and now < float(row_.hit.back() if row_.has("hit") else SEEN)
 
 ## How many of a row's hits lie after `was` and up to `now`.
 static func hits(row_: Dictionary, was: float, now: float) -> int:

@@ -8,6 +8,9 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const TalkScript = preload("res://services/talk_script.gd")
+const TalkCues = preload("res://services/talk_cues.gd")
+const StoryLayer = preload("res://content/story/layer.gd")
+const AudioMix = preload("res://services/audio_mix.gd")
 const TalkView = preload("res://presentation/talk/talk_view.gd")
 const TalkSticker = preload("res://presentation/talk/talk_sticker.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
@@ -39,6 +42,7 @@ func _run() -> void:
 	await _beside_elder()
 	await _one_spot()
 	await _does_things()
+	await _pictures()
 	await _access_checked()
 	TalkScript.folder = TalkScript.FOLDER
 	await _quiet()
@@ -453,7 +457,14 @@ func _does_things() -> void:
 		if elder.acting(): break
 		talk.view._process(0.05)
 	var letters: int = talk.view.panel.words.visible_characters
-	_check(elder.acting() and letters >= 17 and letters < 24, "Elder taps as his line gets there (%d letters)" % letters)
+	_check(elder.acting() and letters < 17, "Elder lifts his cane before his line gets there (%d letters)" % letters)
+	var lands: float = elder._doing.hit[0]
+	for _step in 100:
+		if elder._did >= lands: break
+		talk.view._process(0.02)
+		elder.advance(0.02, PackedVector3Array(), false)
+	letters = talk.view.panel.words.visible_characters
+	_check(elder._did >= lands and letters >= 17 and letters < 22, "so it lands on the word after the tag (%d letters)" % letters)
 	_check(not talk.view.panel.words.text.contains("<"), "and the plank never shows the tag")
 	screen._pause()
 	var did: float = elder._did
@@ -477,6 +488,45 @@ func _does_things() -> void:
 	_check(talk.figure(talk._live).acting(), "and its pip hops")
 	talk.clear()
 	_check(not talk.figure(talk._live).acting(), "until a new turn clears it")
+	await _close(screen)
+
+## What a story file adds to a talk: a window over it, and a tint and no music under it. The talk goes on by itself once the
+## window was seen, it stays while somebody who isn't here speaks, and all of it is gone with the talk.
+func _pictures() -> void:
+	var screen: Node = await _open("pictures", false)
+	await _skip_talk(screen)
+	var talk: RefCounted = screen.level_talk
+	var level := StoryLayer.told({"scenes": [{"trigger": "done", "lines": [{"speaker": "elder", "text": "One."}, {"picture": "a"}, {"speaker": "keeper", "text": "Two."}, {"speaker": "elder", "text": "Three."}]}]},
+		{"pictures": {"done": [{"kind": "window", "look": "window_1"}]}, "airs": {"done": [{"tint": "c9d4d6", "alpha": 0.9}, {"from": 2, "tint": "101820", "alpha": 0.4, "quiet": true}]}})
+	talk.cues.setup(TalkCues.of(level))
+	talk._airs = level.airs
+	var over: Array = []
+	var planks: Array = []
+	var picture := func(_look: Dictionary, _done: Callable, _taken: Array) -> void: planks.append(talk.view.panel._open)
+	talk.picture_due.connect(picture)
+	talk.tell("done", func() -> void: over.append(true))
+	var air: ColorRect = talk._air
+	_check(air.get_parent() == talk.view.get_parent() and air.get_index() < talk.view.get_index() and air.color.a <= 0.0, "The air lies under the talk and starts clear")
+	air._process(air.EASE)
+	_check(is_equal_approx(air.color.a, 0.9) and not AudioMix.quiet(), "and thickens")
+	await _run_until(screen, func() -> bool: return is_instance_valid(talk._window))
+	var window: Control = talk._window
+	_same(planks, [false], "The plank is on its way down before any picture covers it")
+	talk.picture_due.disconnect(picture)
+	for _step in 100:
+		if talk.shot.there(): break
+		_camera(talk)
+	window._process(0.1)
+	_check(window.visible and not talk.view.panel._open and not talk._figure_rects(talk.view).any(func(rect: Rect2) -> bool: return rect.intersection(window._window).get_area() > 0.0), "The window is up, no plank under it and nobody behind it")
+	window._process(9.0)
+	_same([talk.run.line().id, window._shut], ["done.2", -1.0], "Once it was seen the talk goes on, and it stays up for who is in it")
+	air._process(air.EASE)
+	_check(is_equal_approx(air.color.a, 0.4) and AudioMix.quiet(), "The air changes with the line")
+	await _run_until(screen, func() -> bool: return str(talk.run.line().get("id", "")) == "done.3")
+	_check(window._shut >= 0.0 and talk._window == null, "Somebody here speaks, and it shuts")
+	await _run_until(screen, func() -> bool: return talk.view == null)
+	air._process(air.EASE)
+	_check(over.size() == 1 and air.is_queued_for_deletion() and air.color.a <= 0.0 and not AudioMix.quiet(), "The talk over, the air clears and the music is back")
 	await _close(screen)
 
 ## A Full Journey level put away in a talk checks its access again: the talk waits under that card and goes on to what follows it.

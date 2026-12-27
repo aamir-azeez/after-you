@@ -97,6 +97,16 @@ static func shown(plan_: Dictionary, text: String, at: float) -> int:
 		from = start + words[i].length()
 	return text.length()
 
+## The seconds into `plan_` at which `letter` of `text` comes out (its length: when the last one has).
+static func due(plan_: Dictionary, text: String, letter: int) -> float:
+	var words := text.split(" ", false)
+	var from := 0
+	for i in words.size():
+		var start := text.find(words[i], from)
+		from = start + words[i].length()
+		if letter < from: return lerpf(plan_.marks[i], plan_.ends[i], maxf(0.0, letter - start) / words[i].length())
+	return plan_.ends[-1] if not words.is_empty() else 0.0
+
 ## A word's speech sounds: the list's, or what its letters say.
 static func speech(word: String, sounds: Dictionary) -> Array[String]:
 	var result: Array[String] = []

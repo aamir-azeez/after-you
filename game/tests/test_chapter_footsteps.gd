@@ -100,7 +100,7 @@ func _recorded_pitches(screen: Node, key: String) -> void:
 		var fits := false
 		for name: String in Soundscape.CUE_RANGES:
 			var span: Vector2 = Soundscape.CUE_RANGES[name]
-			fits = fits or (Soundscape.CLIPS[name] == Soundscape.CLIPS[cue[0]] and semitones >= span.x - 0.0001 and semitones <= span.y + 0.0001)
+			fits = fits or (is_same(Soundscape.CLIPS[name], Soundscape.CLIPS[cue[0]]) and semitones >= span.x - 0.0001 and semitones <= span.y + 0.0001)
 		ranged = ranged and fits
 	_check(ranged, "Every recorded cue pitch stays inside a range for its clip: " + key)
 
@@ -130,7 +130,7 @@ static func _first_difference(live: Array, other: Array) -> void:
 
 static func _cue_name(stream: AudioStream) -> String:
 	for cue: String in Soundscape.CLIPS:
-		if Soundscape.CLIPS[cue] == stream: return cue
+		if Soundscape.SoundCues.clip(Soundscape.SoundCues.CUES[cue]) == stream: return cue
 	return ""
 
 func _contacts(screen: Node, reduced: bool) -> void:

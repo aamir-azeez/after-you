@@ -472,6 +472,8 @@ static func settle(specs: Array, view: Dictionary) -> Array:
 		laid.append_array(banks[index])
 	stage["banks"] = laid
 	var grounds := PropRules.grounds(view, laid.map(func(bank: Dictionary) -> Dictionary: return PropRules.bank_ground(bank, stage.heights)))
+	for spec: Dictionary in all:
+		if str(spec.get("kind", "")) == "pier": grounds.append(PropRules.pier_ground(spec, stage.heights))
 	var result: Array = []
 	var taken: Array = []
 	for index in range(all.size()):

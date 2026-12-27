@@ -67,6 +67,10 @@ func _init(sticker_: Control) -> void:
 	sticker.position = Vector2(LEFT - 48.0, 720.0 - BOTTOM - 14.0 - STICKER)
 	_place()
 
+## Where the plank and the sticker on it are when they are up.
+func place() -> Rect2:
+	return Rect2(sticker.position, sticker.size).merge(Rect2(LEFT, 720.0 - BOTTOM - TALL, WIDE_ALONE, TALL))
+
 func say(id: String, mood: String, text: String, replies: Array) -> void:
 	var who := Cast.who(id)
 	_open = true

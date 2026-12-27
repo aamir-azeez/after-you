@@ -229,9 +229,11 @@ func _spirit_draws() -> void:
 	_check(idle >= hz - 2 and idle <= hz + 1, "Still, it draws at its idle rate: %d in 1 s" % idle)
 	_mouse(spirit, 20.0, true)
 	_check(spirit._spirit.expression_target() == Look.SQUEEZE, "A press squeezes its eyes shut")
-	var swap := _frames(spirit, 15)
-	# A stroked face takes over before the eyes are shut (spirit_face.gd STROKES_FROM), so the swap is only a few frames.
-	_check(swap >= 4 and spirit._spirit.expression() == Look.SQUEEZE, "It draws each frame of the eyes' swap: %d" % swap)
+	# The eyes close over three frames of DT before the stroked squeeze takes over (spirit_face.gd SWAP_CLOSE,
+	# STROKES_FROM), each one drawn. With no swap animation it is done after one frame.
+	var drawn: Array[int] = []
+	for _frame in range(3): drawn.append_array([_frames(spirit, 1), int(spirit._spirit.face_art.swapping())])
+	_check(drawn == [1, 1, 1, 1, 1, 0] and spirit._spirit.expression() == Look.SQUEEZE, "It draws each of the 3 frames of the eyes' swap: %s" % [drawn])
 	_check(_frames(spirit, 10) <= 2, "A finger held still draws no more than the idle rate")
 	_motion(spirit, 20.0 + spirit.size.x * 0.3)
 	_check(_frames(spirit, 1) == 1, "A move draws on the next frame")
