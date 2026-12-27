@@ -915,9 +915,10 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	order.sort_custom(func(a: int, b: int) -> bool: return merged[a].pairs.size() > merged[b].pairs.size() or (merged[a].pairs.size() == merged[b].pairs.size() and a < b))
 	var done := _place_rows(order.map(func(index: int) -> Dictionary: return merged[index]), floors, avoid, behind)
 	var squeezed := func(rows: Array) -> int: return rows.filter(func(row: Dictionary) -> bool: return row.squeezed).size()
-	if squeezed.call(done) == 0: return _folded(done)
-	var plain := _place_rows(fresh, floors, avoid, behind)
-	return _folded(plain if squeezed.call(plain) < squeezed.call(done) else done)
+	var tight: int = squeezed.call(done)
+	if tight == 0: return _folded(done)
+	var plain := _place_rows(fresh, floors, avoid, behind, tight)
+	return _folded(plain if plain.size() == done.size() else done)
 
 ## `rows` with one tile where a control's and its moved thing's came to lie side by side (SHARED) once placed.
 func _folded(rows: Array[Dictionary]) -> Array[Dictionary]:
@@ -972,11 +973,13 @@ static func _lifts(view: Dictionary) -> Dictionary:
 static func _same(a: Array, b: Array) -> bool:
 	return a.size() == b.size() and a.all(func(index: int) -> bool: return index in b)
 
-## Places `rows` in order, each clear of those before it.
-func _place_rows(rows: Array, floors: Array, avoid: Dictionary, behind: Dictionary) -> Array[Dictionary]:
+## Places `rows` in order, each clear of those before it. Stops short once `tight` of them found no clear place.
+func _place_rows(rows: Array, floors: Array, avoid: Dictionary, behind: Dictionary, tight: int = 1 << 30) -> Array[Dictionary]:
 	var done: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		_place(row, floors, avoid, behind, done)
+		if row.squeezed: tight -= 1
+		if tight <= 0: break
 		done.append(row)
 	return done
 
@@ -1000,9 +1003,12 @@ func _place(row: Dictionary, floors: Array, avoid: Dictionary, behind: Dictionar
 	var spot := _seek(spec, floors, avoid, behind, taken, _size(count, row.columns), CLOSE_RINGS, 1)
 	# Else any end, near or far, in one line or where that has no room a narrower stack.
 	if not (spot.clash as Array).is_empty() or float(spot.cost) >= STEP * float(CLOSE_RINGS + 1):
+		# Nothing worse than what the near search found is worth a look.
+		spec["best"] = spot
 		spot = {}
 		for columns: int in range(_columns(count), 0, -1):
 			var found := _seek(spec, floors, avoid, behind, taken, _size(count, columns), RINGS, spec.ends.size())
+			spec.erase("best")
 			if spot.is_empty() or (found.clash as Array).is_empty():
 				spot = found
 				row["columns"] = columns

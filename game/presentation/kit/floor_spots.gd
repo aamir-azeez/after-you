@@ -292,7 +292,7 @@ static func scenery(view: Dictionary, world: Object, handoff_reach: float, cover
 ## `spec.ends` that has one. spec: {size: Vector2, ends: Array of Vector3,
 ## surfaces: Array of floor ids also allowed, on_crossing: bool (the crossing
 ## under a place may hold it), gap, step, rings, fine (sixteen directions, not eight), hidden (floor out of the camera's
-## sight, hidden(): a spot steps up to HIDDEN_COST further to be seen)}. Returns {at (floor point of
+## sight, hidden(): a spot steps up to HIDDEN_COST further to be seen), best (a spot already found, to beat)}. Returns {at (floor point of
 ## its centre), rect, clash (Array of what it runs into; empty when clear), cost (how far it stepped and what it could not avoid)}.
 const HIDDEN_COST := 1.5
 ## A spot this share of one tile hidden is as good as all hidden: its letter is cut through.
@@ -304,7 +304,7 @@ static func find(spec: Dictionary, floors: Array, things: Array, taken: Array) -
 	var step := float(spec.get("step", 0.12))
 	var rings := int(spec.get("rings", 10))
 	var surfaces: Array = spec.get("surfaces", [])
-	var best := {"cost": INF}
+	var best: Dictionary = spec.get("best", {"cost": INF})
 	var ends: Array = spec.ends
 	for end in range(ends.size()):
 		var at: Vector3 = ends[end]
