@@ -4,13 +4,21 @@ extends RefCounted
 ##
 ## Host contract (relay_preview.gd): sim, world, settings, controls, mode, running, backgrounded, soundscape,
 ## memory_wait, journey, online_session, chapter_key, _room_context_lost, _facing_move; calls _toast(), _update_hud(),
-## _pairs() and _hard_on().
+## _pairs(), _hard_on() and _pollen_scope().
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const AbilityEquip = preload("res://services/ability_equip.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const AbilityRules = preload("res://core/physical/abilities.gd")
 const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
+const AbilityBack = preload("res://presentation/pip_wear/ability_back.gd")
+const YOYO_OUT := 1.0
+const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
+const PollenRise = preload("res://presentation/kit/pollen_rise.gd")
+const FishPay = preload("res://services/fish_pay.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
+const PollenWallet = preload("res://services/pollen_wallet.gd")
+const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 
 var host: Node
 ## Open turns: an ability use for the next live tick (with_ability), null for
@@ -27,6 +35,16 @@ var _throw_rings: Dictionary = {}
 var _throw_winds: Dictionary = {}
 ## The slots whose pip dozes from a recorded Sleep right now (note_sleep), by slot.
 var _recorded_dozes: Dictionary = {}
+## The Squirter's water in the air and the Fishing rod's float, "shot:<slot>" or "cast:<slot>" to its node (_place_ability_props).
+var _ability_props: Dictionary = {}
+## Slot to the seconds its yo-yo is still out after bringing something back.
+var _yoyo_out: Dictionary = {}
+## Why this room plays without the level's ability (held_out), as this screen last said it.
+var _held_out_said := ""
+## What this game's catches sold before this turn (_fish_game), worked out once a turn; {} until then.
+var _fish: Dictionary = {}
+## The reasons a catch sold for nothing that this screen has said, each once ("stage" once a stage).
+var _unsold_said: Dictionary = {}
 var sleep_due := false
 
 func _init(screen: Node) -> void:
@@ -37,14 +55,26 @@ func _init(screen: Node) -> void:
 func with_ability(input: Dictionary) -> Dictionary:
 	if not host.sim.has_method("wears_abilities") or not host.sim.wears_abilities(): return input
 	var worn: Dictionary = kept_ability() if Journey.tick_of(host.sim) == 0 else {}
+	# Read now, before the pip moves, rather than as the catch comes up.
+	if worn.get("id") == AbilityCatalog.FISHING_ROD: _fish_game()
 	if worn.is_empty() and ability_press == null: return input
 	if not worn.is_empty(): input[AbilityRules.WORN] = worn
 	if ability_press != null: input[AbilityRules.USE] = ability_press
 	ability_press = null
 	return input
 
-## The ability this level keeps (AbilityEquip.in_level), the one the rules, the ability button and the pip's back item all use.
+## The ability this level plays with, the one the rules, the ability button and the pip's back item all use: the one it
+## keeps, or none ({}) in a room whose other app can't play it yet.
 func kept_ability() -> Variant:
+	var kept: Variant = _level_ability()
+	return {} if held_out(kept) else kept
+
+## Whether `kept` is an ability this room can't play: a friend's older app would refuse the whole turn (services/rooms_api.gd).
+func held_out(kept: Variant) -> bool:
+	return kept is Dictionary and "ability_set" in host.sim and AbilityCatalog.set_of(str(kept.get("id", ""))) > int(host.sim.ability_set)
+
+## The ability this level keeps (AbilityEquip.in_level).
+func _level_ability() -> Variant:
 	if host.sim == null or not host.sim.has_method("wears_abilities") or not host.sim.wears_abilities(): return null
 	var key := _ability_level_key()
 	if not _ability_level_seen:
@@ -56,8 +86,13 @@ func kept_ability_id() -> String:
 	var kept: Variant = kept_ability()
 	return str(kept.get("id", "")) if kept is Dictionary else ""
 
-## The first Play after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
+## The first Play in a room that can't play the level's ability yet says why, once a screen for each reason (no friend here, or an older app); the first after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
 func note_ability_change() -> void:
+	var kept: Variant = _level_ability()
+	if held_out(kept):
+		var why := PlayerCopy.ABILITY_NO_FRIEND_YET if host.journey.snapshot().get("guest_id") == null else PlayerCopy.ABILITY_ROOM_TOO_OLD
+		if why != _held_out_said: host._toast(why % _named(str(kept.id)))
+		_held_out_said = why
 	if kept_ability() == null or not AbilityEquip.change_note_due(_ability_level_key()): return
 	host._toast(PlayerCopy.ABILITY_NEW_GAME_NOTE)
 
@@ -78,8 +113,8 @@ func _ability_level_key() -> String:
 	return host.chapter_key + "|" + run
 
 ## The ability button: Sleep dozes through the friend's replay (and a tap
-## while dozing wakes), Swap is armed for the hand-over, Throw opens its aim.
-## A lifesaver is never tapped.
+## while dozing wakes), Swap is armed for the hand-over, Throw and Squirter open
+## their aim, and the Fishing rod casts. A tap it turns down says why (refused).
 func request_ability() -> void:
 	if not host.running or host.backgrounded or host.mode != "play" or host._room_context_lost: return
 	if host.memory_wait.sleeping():
@@ -89,19 +124,18 @@ func request_ability() -> void:
 	if throw_aiming():
 		host.controls.throw_aim.cancel()
 		return
-	if host.memory_wait.waiting() or ability_press != null or not host.sim.has_method("ability_ready") or not host.sim.ability_ready(): return
-	if refuse_without_item(): return
+	if ability_press != null or not host.sim.has_method("ability_refusal") or refused() or not host.sim.ability_ready(): return
 	var slot := str(host.sim.get("active_slot"))
 	match str(host.sim.ability_view().get(slot, {}).get("id", "")):
 		AbilityCatalog.SLEEP:
 			ability_press = []
 			sleep_due = true
-		AbilityCatalog.SWAP:
+		AbilityCatalog.SWAP, AbilityCatalog.FISHING_ROD:
 			ability_press = []
-		AbilityCatalog.THROW:
+		AbilityCatalog.THROW, AbilityCatalog.SQUIRTER:
 			var actors: Variant = host.world.get("actors")
 			if not actors is Dictionary or not actors.has(slot): return
-			host.controls.throw_aim.path_of = throw_path.bind(slot)
+			host.controls.throw_aim.path_of = aim_path.bind(slot)
 			host.controls.throw_aim.start(host.world, host.world.camera, actors[slot], _aim_facing(actors[slot]))
 			host._update_hud(host.sim.snapshot())
 
@@ -113,26 +147,40 @@ func _aim_facing(actor: Node) -> int:
 	if not yaw is float: return int(round(rad_to_deg(host._facing_move.angle())))
 	return posmod(int(round(rad_to_deg(atan2(cos(yaw), sin(yaw))))), 360)
 
-## An ability that takes an item, tapped with empty hands: the locked cue, the button's
-## item hint and a toast that says why, and nothing else (no aim, no charge, no recorded
-## use). True when it did.
-func refuse_without_item() -> bool:
-	var slot := str(host.sim.get("active_slot"))
-	if not AbilityCatalog.needs_item(str(host.sim.ability_view().get(slot, {}).get("id", ""))) or not host.sim.has_method("holds_item") or host.sim.holds_item(slot): return false
+## A tap the ability can't take now (runtime.gd ability_refusal, or the pip waits for its friend): the locked cue and a
+## toast that says why, with the button's item hint when it wants an item, and nothing else (no aim, no charge, no
+## recorded use). True when it did.
+func refused() -> bool:
+	var why: StringName = host.sim.ability_refusal()
+	var words := PlayerCopy.ABILITY_WAITING if is_instance_valid(host.memory_wait) and host.memory_wait.waiting() else ""
+	var id := str(host.sim.ability_view().get(str(host.sim.get("active_slot")), {}).get("id", ""))
+	match why if words.is_empty() else &"":
+		AbilityRules.RESTING: words = (PlayerCopy.ABILITY_RESTING if AbilityCatalog.cooldown_unit(id) == AbilityCatalog.UNIT_SECONDS else PlayerCopy.ABILITY_RESTING_TURNS) % _named(id)
+		AbilityRules.ARMED: words = PlayerCopy.ABILITY_ARMED
+		AbilityRules.AUTOMATIC: words = str(PlayerCopy.ABILITY_AUTOMATIC.get(id, ""))
+		AbilityRules.HANDS_EMPTY:
+			words = PlayerCopy.ABILITY_NEEDS_ITEM
+			host.controls.hint_item(bool(host.settings.get("reduced_motion", false)))
+		AbilityRules.HANDS_FULL: words = PlayerCopy.ABILITY_HANDS_FULL
+		AbilityRules.NO_EDGE: words = PlayerCopy.ABILITY_NO_EDGE
+	if words.is_empty(): return false
 	if is_instance_valid(host.soundscape): host.soundscape.play_fixed_cue("control_locked")
-	host.controls.hint_item(bool(host.settings.get("reduced_motion", false)))
-	host._toast(PlayerCopy.ABILITY_NEEDS_ITEM)
+	host._toast(words)
 	return true
+
+func _named(id: String) -> String:
+	return str(PlayerCopy.ABILITY_NAMES.get(id, id.capitalize()))
 
 ## The aim's own blips and swish, on this room's soundscape (the thrower hears them; no recording has them).
 func throw_aim_sounded(cue: String, lift: int) -> void:
 	if is_instance_valid(host.soundscape): host.soundscape.play_fixed_cue(cue, 0, lift)
 
-## The flight `slot`'s throw (power, dir) would make now, for the aim to draw: the
-## simulation's own flight (simulation.gd throw_path, the one the throw flies by) where
-## this world draws the item on it (journey_world.gd throw_path_points).
-func throw_path(power: int, dir: int, slot: String) -> Dictionary:
-	return host.world.throw_path_points(host.sim.throw_path(slot, power, dir))
+## The flight `slot`'s throw or squirt (power, dir) would make now, for the aim to draw: the
+## simulation's own flight (simulation.gd throw_path and squirt_path, the ones they fly by) where
+## this world draws it (cooperative_world.gd throw_path_points).
+func aim_path(power: int, dir: int, slot: String) -> Dictionary:
+	var squirts: bool = str(host.sim.ability_view().get(slot, {}).get("id", "")) == AbilityCatalog.SQUIRTER
+	return host.world.throw_path_points(host.sim.squirt_path(slot, power, dir) if squirts else host.sim.throw_path(slot, power, dir))
 
 ## An aimed throw a tick did not take (the pip dozes or the friend's turn runs fast): it
 ## never fires later from somewhere else. Sleep's and Swap's presses ([]) keep.
@@ -144,7 +192,11 @@ func drop_throw_press() -> void:
 ## drawn: they are the flight from where the pip stands in the rules. A deck or a shove can
 ## still carry it while it aims, and the aim, asked again every frame, goes with it.
 func throw_still(move: Vector2) -> Vector2:
-	return Vector2.ZERO if throw_aiming() or throw_due() else move
+	return Vector2.ZERO if throw_aiming() or throw_due() or _cast_due() else move
+
+## Whether a cast waits for the next tick: the pip stands still for it, so the edge it was checked at is the one it casts from.
+func _cast_due() -> bool:
+	return ability_press != null and kept_ability_id() == AbilityCatalog.FISHING_ROD
 
 ## Whether an aimed throw waits for the next tick (its use goes on that tick's input).
 func throw_due() -> bool:
@@ -168,12 +220,15 @@ func actor_spots() -> Dictionary:
 	return spots
 
 ## The tick's ability moments (kit/ability_fx.gd): the swap's sparkle where each pip
-## left and where it arrived, the lifesaver's pop round the pip it saved, the hurrah of a pip that got something. Shown in every
+## left and where it arrived, the lifesaver's and yo-yo's pop round the pip they saved, a squirt's splash and the pip it
+## wets, and a catch held up in the hurrah. Shown in every
 ## mode the event happens in (live, a friend's replay, the memory), never part of the rules.
 func ability_effects(state: Dictionary, before: Dictionary) -> void:
 	if before.is_empty(): return
 	var actors: Dictionary = host.world.get("actors")
 	var reduced := bool(host.settings.get("reduced_motion", false))
+	var caught: Dictionary = {}
+	_place_ability_props(state, actors)
 	for event: Variant in state.get("events", []):
 		var tag := str(event)
 		if tag == "swapped":
@@ -181,22 +236,159 @@ func ability_effects(state: Dictionary, before: Dictionary) -> void:
 				var pip := actors[slot] as Node3D
 				for at: Vector3 in [before[slot], pip.position]:
 					_ability_bursts.append(AbilityFx.start(AbilityFx.SWAP, pip.get_parent(), at, 0.5, reduced))
-		elif tag.begins_with("lifesaved:"):
+		elif tag.begins_with("splashed:"):
+			var spot := tag.split(":")
+			var near := actors.get(spot[1]) as Node3D
+			if near != null: _ability_bursts.append(SplashBurst.start(near.get_parent(), _world_spot(near, {"x": int(spot[2]), "z": int(spot[3]), "height": int(spot[4])}), 0.35, reduced))
+		elif tag.begins_with("soaked:"):
+			if actors.has(tag.get_slice(":", 1)): actors[tag.get_slice(":", 1)].play_bump(reduced)
+		elif tag.begins_with("caught:"):
+			caught[tag.get_slice(":", 1)] = int(tag.get_slice(":", 2))
+			if host.mode == "play" and tag.get_slice(":", 1) == str(state.get("active_slot", "")): _sell(int(tag.get_slice(":", 2)), actors.get(tag.get_slice(":", 1)), reduced)
+		elif tag.begins_with("hurrah:"):
+			var glad := tag.get_slice(":", 1)
+			if actors.has(glad) and is_instance_valid(actors[glad]): actors[glad].play_hurrah(reduced, AbilityFx.catch_stand_in(int(caught[glad])) if caught.has(glad) else null)
+		elif tag.begins_with("lifesaved:") or tag.begins_with("yoyoed:"):
 			var slot := tag.get_slice(":", 1)
 			if actors.has(slot) and is_instance_valid(actors[slot]):
 				var pip := actors[slot] as Node3D
+				if tag.begins_with("yoyoed:"): _yoyo_out[slot] = YOYO_OUT
 				_ability_bursts.append(AbilityFx.start(AbilityFx.POP, pip.get_parent(), pip.position, 0.5, reduced))
-		elif tag.begins_with("hurrah:"):
-			var slot := tag.get_slice(":", 1)
-			if actors.has(slot) and is_instance_valid(actors[slot]): actors[slot].play_hurrah(reduced)
 
 	if host.sim.has_method("wears_abilities") and host.sim.wears_abilities() and host.world.has_method("item_node"):
 		_ability_bursts.append_array(AbilityFx.throw_bursts(state.get("events", []), _throw_trails, Callable(host.world, "item_node"), reduced))
+
+## Where a rules' spot {x, z, height} (cm) is in `near`'s own parent's space.
+func _world_spot(near: Node3D, at: Dictionary) -> Vector3:
+	var shown: PackedVector3Array = host.world.throw_path_points({"points": [at.merged({"holder": "", "spot": "", "surface_id": ""})]}).points
+	return (near.get_parent() as Node3D).to_local(shown[0])
+
+## The Squirter's water and the Fishing rod's float while the snapshot has them ("shot" and "cast" in its abilities view).
+func _place_ability_props(state: Dictionary, actors: Dictionary) -> void:
+	var now: Dictionary = {}
+	var view: Dictionary = {} if state.get("finished", false) else state.get("abilities", {})
+	for slot: String in view:
+		var pip := actors.get(slot) as Node3D
+		if pip == null: continue
+		for kind: String in ["shot", "cast"]:
+			if not view[slot].has(kind): continue
+			var key := kind + ":" + slot
+			now[key] = true
+			if not is_instance_valid(_ability_props.get(key)): _ability_props[key] = AbilityFx.prop_stand_in(kind, pip.get_parent())
+			var at: Dictionary = view[slot][kind]
+			(_ability_props[key] as Node3D).position = _world_spot(pip, {"x": at.x, "z": at.z, "height": at.get("height", AbilityFx.FLOAT_CM)})
+	clear_props(now)
+
+## A turn starts, or starts again: nothing in the air, and its game's catches are read again.
+func reset_turn() -> void:
+	clear_props()
+	_yoyo_out = {}
+	_fish = {}
+
+## Lets go of the props not in `kept`.
+func clear_props(kept: Dictionary = {}) -> void:
+	for key: String in _ability_props.keys():
+		if kept.has(key): continue
+		if is_instance_valid(_ability_props[key]): (_ability_props[key] as Node).queue_free()
+		_ability_props.erase(key)
+
+## The player's own catch came up: what it is, and "+N" over the pip once it puts the catch away. What it sells for comes from
+## the record so far (services/fish_pay.gd), the same number the server pays with the stage or the solo finish, with no request.
+## A catch that sells for nothing says why, once for each reason.
+func _sell(index: int, pip: Variant, reduced: bool) -> void:
+	var sale := _fish_sale()
+	var said: String = str(sale.why) + (str(_fish.get("stage", "")) if sale.why in [FishPay.STAGE, FishPay.PAID] else "")
+	var words := PlayerCopy.ABILITY_CAUGHT
+	if not str(sale.why).is_empty() and not _unsold_said.has(said):
+		_unsold_said[said] = true
+		words = str(PlayerCopy.ABILITY_CAUGHT_UNSOLD[sale.why])
+	host._toast(words % PlayerCopy.ABILITY_CATCHES[index])
+	if int(sale.amount) <= 0 or not pip is Node3D or not is_instance_valid(host.hud): return
+	var refs := [weakref(host.world.get("camera")), weakref(pip), weakref(host.hud)]
+	var sound := func() -> void: if is_instance_valid(host.soundscape): host.soundscape.play_fixed_cue("ui_pollen")
+	PollenRise.start(host.hud, int(sale.amount), func() -> Variant: return PollenRise.above_badge(refs[0], refs[1], refs[2]), pip.HURRAH_DURATION, reduced, sound)
+
+## What the catch that just came up sells for: {amount, why} (fish_pay.gd sale), {0, ""} where catches don't sell.
+func _fish_sale() -> Dictionary:
+	var game := _fish_game()
+	if not game.has("rules"): return {"amount": 0, "why": ""}
+	if game.done: return {"amount": 0, "why": FishPay.PAID}
+	var turn: Dictionary = {"checkpoint_hash": str(host.sim._checkpoint.checkpoint_hash), "player_slot": str(host.sim.active_slot), "duration_ticks": Journey.tick_of(host.sim)}.merged(host.sim.ability_record())
+	var now := FishPay.worth([turn], game.rules)
+	turn.duration_ticks -= 1
+	var before := FishPay.worth([turn], game.rules)
+	return FishPay.sale(game.rules, game, int(game.sold) + before, now - before)
+
+## This game's catches before this turn, as fish_pay.gd sale takes them, with `rules`, `stage` (its index), `sold` (this stage's
+## earlier turns that sell for this player) and `done` (this stage paid already: a room's pays once). No rules where catches don't sell.
+func _fish_game() -> Dictionary:
+	if not _fish.is_empty(): return _fish
+	_fish = {"stage": ""}
+	var scope: Dictionary = host._pollen_scope()
+	if scope.is_empty() or host.journey == null or not PollenSurfaces.shared().earning_visible(): return _fish
+	var wallet: RefCounted = PollenWallet.shared()
+	var server := str(scope.server)
+	var owner := str(scope.owner)
+	var rules: Dictionary = wallet.fish_pay(server, owner)
+	# Solo they are sold with the finish's own claim, which only a server that counts finishes takes.
+	if rules.is_empty() or (host.online_session == null and not wallet.solo_repeat(server, owner)): return _fish
+	var turns: Array = (host.journey.memory_chain() + [host.journey.prior_recording()]).filter(func(turn: Dictionary) -> bool: return not turn.is_empty())
+	_fish = {"rules": rules, "day": wallet.fish_day_left(server, owner), "done": false}
+	if host.online_session != null:
+		var room: Dictionary = host.journey.snapshot()
+		var room_id := str(room.get("room_id", ""))
+		var index := int(room.get("stage_index", 0))
+		var paid: int = wallet.fish_paid(server, owner, room_id)
+		_fish.merge({"stage": index, "closed": paid, "paid": paid, "done": wallet.stages_paid(server, owner, room_id) > index}, true)
+		turns = turns.filter(func(turn: Dictionary) -> bool: return turn.player_slot == str(host.sim.active_slot))
+	else:
+		var pairs: Array = host.journey.pairs()
+		var opened: Dictionary = OpenTurns.pair_turns(pairs[0])[0] if not pairs.is_empty() else turns[0] if not turns.is_empty() else {}
+		_fish.merge({"stage": pairs.size(), "closed": FishPay.stages_worth(pairs, rules), "paid": wallet.fish_paid(server, owner, FishPay.solo_game(opened)) if not opened.is_empty() else 0})
+	_fish["sold"] = FishPay.worth(turns, rules)
+	return _fish
+
+## A finished solo run's catches for its finish claim (fish_pay.gd solo_claim), or {}.
+func solo_catches() -> Dictionary:
+	var scope: Dictionary = host._pollen_scope()
+	var rules: Dictionary = PollenWallet.shared().fish_pay(str(scope.server), str(scope.owner)) if not scope.is_empty() else {}
+	return FishPay.solo_claim(host.journey.pairs(), rules) if not rules.is_empty() else {}
 
 func advance_ability_bursts(delta: float) -> void:
 	for index in range(_ability_bursts.size() - 1, -1, -1):
 		if not _ability_bursts[index].advance(delta): _ability_bursts.remove_at(index)
 	_advance_throw_rings(delta)
+	_show_tools(delta)
+
+## The Throw's wind-ups showing now, with the live pip's own aim.
+func _shown_winds() -> Dictionary:
+	if not host.running: return {}
+	var winds := _throw_winds.duplicate()
+	# The controls are built a frame after the scene (_controls_due), so the first frames have none.
+	if host.mode == "play" and is_instance_valid(host.controls) and host.controls.throw_aim.aiming(): winds[str(host.sim.get("active_slot"))] = host.controls.throw_aim.wind()
+	return winds
+
+## Which pips have their back item in use this frame, and each tool put there (pip_wear/ability_back.gd use): while a
+## throw or squirt is wound up, while its water or line is out, and for a moment after a yo-yo brought something back.
+func _show_tools(delta: float) -> void:
+	var actors: Variant = host.world.get("actors") if is_instance_valid(host.world) else null
+	if not actors is Dictionary or actors.is_empty(): return
+	var using: Dictionary = {}
+	var winds := _shown_winds()
+	for slot: String in actors:
+		var pip := actors[slot] as Node3D
+		if pip == null or not is_instance_valid(pip) or not pip.is_inside_tree(): continue
+		if _yoyo_out.has(slot):
+			_yoyo_out[slot] = float(_yoyo_out[slot]) - delta
+			if float(_yoyo_out[slot]) > 0.0: using[slot] = Vector3.ZERO
+			else: _yoyo_out.erase(slot)
+		if winds.has(slot):
+			var degrees := deg_to_rad(float(winds[slot].get("dir", 0)))
+			using[slot] = pip.global_basis.inverse() * ((host.world as Node3D).global_basis * Vector3(cos(degrees), 0.0, sin(degrees)))
+		for kind: String in ["shot", "cast"]:
+			var prop: Variant = _ability_props.get(kind + ":" + slot)
+			if is_instance_valid(prop): using[slot] = pip.global_basis.inverse() * ((prop as Node3D).global_position - pip.global_position)
+		AbilityBack.use(pip, using.has(slot), using.get(slot, Vector3.ZERO))
 
 ## The Throw's wind-up the tick `state` reached, by slot (Abilities.wind_at): a pip playing
 ## a recording (a friend's turn watched, a replay) from its recorded frames, and the friend's
@@ -239,12 +431,8 @@ func note_sleep(state: Dictionary) -> void:
 				if is_instance_valid(host.soundscape) and not host.memory_wait.skipping: host.soundscape.play_fixed_cue("spirit_woke")
 
 func _advance_throw_rings(delta: float) -> void:
-	# The controls are built a frame after the scene (_controls_due), so the first frames have none.
-	var aiming: bool = is_instance_valid(host.controls) and host.controls.throw_aim.aiming()
-	if _throw_rings.is_empty() and _throw_winds.is_empty() and not aiming: return
-	var winds := _throw_winds.duplicate()
-	if host.running and host.mode == "play" and aiming: winds[str(host.sim.get("active_slot"))] = host.controls.throw_aim.wind()
-	if not host.running: winds = {}
+	var winds := _shown_winds()
+	if _throw_rings.is_empty() and winds.is_empty(): return
 	var actors: Variant = host.world.get("actors") if is_instance_valid(host.world) else null
 	if not actors is Dictionary: return
 	var reduced := bool(host.settings.get("reduced_motion", false))
@@ -266,13 +454,10 @@ func show_ability(state: Dictionary) -> void:
 	if view.is_empty():
 		# A pause keeps an open aim for the resume; a turn that is over ends it.
 		if host.mode != "paused": close_throw_aim()
-		host.controls.show_ability({}, false)
+		host.controls.show_ability({})
 		return
 	var dozing: bool = host.memory_wait.sleeping()
-	var id := str(view.get("id", ""))
-	var cancel := throw_aiming()
-	var usable: bool = dozing or cancel or (not host.memory_wait.waiting() and ability_press == null and host.sim.ability_ready() and id != AbilityCatalog.LIFESAVER)
-	host.controls.show_ability(view, usable, dozing, cancel)
+	host.controls.show_ability(view, dozing, throw_aiming())
 
 ## The action button (Put down and the rest) and Finish grey out through their shared
 ## state (context_action "enabled", and can_commit, can_pass and can_end_early) for the

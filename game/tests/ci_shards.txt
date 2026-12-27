@@ -7,7 +7,10 @@
 a_house_for_two_v2 2
 a_house_for_two_v2_world 3
 ability_back 1
+ability_back_items 1
 ability_back_report 2
+ability_back_screen 1
+ability_every_level 3
 ability_lifesaver 1
 ability_record 2
 ability_replay 1
@@ -136,6 +139,7 @@ first_steps_photo_world 2
 first_steps_ui 1
 first_steps_v2 2
 first_steps_v2_world 2
+fish_pay 1
 fog_marsh 2
 fog_marsh_desk 2
 fog_marsh_world 2

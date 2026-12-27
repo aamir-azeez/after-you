@@ -12,7 +12,8 @@ extends RefCounted
 ##              359, 0 along +x and 90 along +z, the pip's facing plus the aim),
 ##              and [] for a throw's aim backed out of: nothing flies, the item
 ##              stays held, and the full rest starts as for a throw (a record's
-##              use with no numbers, just its tick)
+##              use with no numbers, just its tick); squirter aims and cancels
+##              just the same, and the fishing rod casts with []
 ## A use the rules refuse (resting, nothing held, not worn this turn) does
 ## nothing and is not recorded. A live pip that wears nothing at its tick 0
 ## takes its ability off, rest and all.
@@ -28,6 +29,10 @@ extends RefCounted
 ## turn a turns ability may be used again (a pip's own turns are every other
 ## turn number, so N turns on is 2N numbers on). "armed": a swap waits for the
 ## hand-over. "safe": where a lifesaver pops the pip back to.
+## Some abilities add a key of their own, so every other ability's hash stays:
+## squirter "shot" (the water in the air), the fishing rod "cast" (the line out),
+## the yo-yo "item" (the last item it held and where it stood) and "hold" (the way
+## its pip was walking when it was pulled back).
 ## A stage starts with nothing worn: its checkpoint carries no abilities.
 const Catalog = preload("res://services/ability_catalog.gd")
 
@@ -58,6 +63,21 @@ const THROW_CM_A_TICK := 16
 const THROW_MIN_TICKS := 12
 ## Throw: how much further (cm) than its ring an item spot catches a throw.
 const THROW_SPOT_SLACK_CM := 20
+## Squirter: how near (cm) the other pip stands to where the water lands to get soaked, and how far off in height.
+const SPLASH_CM := 60
+const SPLASH_RISE_CM := 60
+## Fishing rod: how far (cm) past the pip the line goes in, how long (ticks) it reels, and how many different things it
+## can bring up (player_copy.gd ABILITY_CATCHES; the server's prices are by the same number).
+const CAST_CM := 110
+const REEL_TICKS := 60
+const CATCH_COUNT := 10
+## Why a tap on the worn ability is turned down (runtime.gd ability_refusal), each with its own words.
+const RESTING := &"resting"
+const ARMED := &"armed"
+const AUTOMATIC := &"automatic"
+const HANDS_EMPTY := &"hands_empty"
+const HANDS_FULL := &"hands_full"
+const NO_EDGE := &"no_edge"
 ## Throw: the wind-up the screens show before a recorded throw (ticks of charge,
 ## then of aim). Only the use is recorded, so the sweep is read back from it.
 const WIND_CHARGE_TICKS := 24
@@ -84,7 +104,9 @@ static func use_args(value: Array) -> Array:
 
 ## A slot's state on putting on `id` at `level`, standing at `player`.
 static func fresh(id: String, level: int, player: Dictionary) -> Dictionary:
-	return {"id": id, "level": level, "cool": 0, "ready": 0, "armed": false, "safe": _footing(player)}
+	var state := {"id": id, "level": level, "cool": 0, "ready": 0, "armed": false, "safe": _footing(player)}
+	if id == Catalog.YOYO: state.merge({"item": {}, "hold": []})
+	return state
 
 ## `state` after its pip puts on `id` at `level` at its turn's start: the same
 ## ability keeps its rest (a new level changes only the next rest); another
@@ -126,6 +148,28 @@ static func _footing(player: Dictionary) -> Dictionary:
 	var spot := player.duplicate(true)
 	spot.erase("hop")
 	return spot
+
+## Yo-yo: `frame` as its pip walks it. Pulled back, it stays put while the stick still points the way it was going
+## (within 60 degrees of "hold"), so a held stick never walks it straight back onto the crossing.
+static func held_back(state: Dictionary, frame: Dictionary) -> Dictionary:
+	var hold: Array = state.get("hold", [])
+	if hold.is_empty(): return frame
+	var x := int(frame.x)
+	var z := int(frame.z)
+	var along := x * int(hold[0]) + z * int(hold[1])
+	if along <= 0 or 4 * along * along <= (x * x + z * z) * (int(hold[0]) * int(hold[0]) + int(hold[1]) * int(hold[1])):
+		state.hold = []
+		return frame
+	return frame.merged({"x": 0, "z": 0}, true)
+
+## Squirter: whether water landing at `touch` ({x, z, height}) soaks `player`.
+static func splashes(touch: Dictionary, player: Dictionary) -> bool:
+	return absi(int(player.height) - int(touch.height)) <= SPLASH_RISE_CM and Vector2i(int(player.x), int(player.z)).distance_squared_to(Vector2i(int(touch.x), int(touch.z))) <= SPLASH_CM * SPLASH_CM
+
+## Fishing rod: what a cast on `turn_tick` of `slot`'s own turn brings up, 0 to CATCH_COUNT - 1. From the record alone, so
+## the friend's replay shows the same and the server (backend/src/pollen/fishing.ts catchOf) pays for the same.
+static func catch_of(checkpoint_hash: String, slot: String, turn_tick: int) -> int:
+	return (checkpoint_hash.substr(0, 6).hex_to_int() + turn_tick * 7 + (5 if slot == "p1" else 0)) % CATCH_COUNT
 
 ## Throw: where an item thrown from (x, z) at `power` toward `dir` comes down.
 static func throw_target(x: int, z: int, power: int, dir: int) -> Vector2i:
