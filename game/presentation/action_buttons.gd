@@ -12,7 +12,7 @@ const ICONS := {
 	"save": preload("res://assets/ui/check.svg"),
 	"back": preload("res://assets/ui/back.svg"),
 	"next": preload("res://assets/ui/next.svg"),
-	"record": preload("res://assets/ui/record.svg"),
+	"history": preload("res://assets/ui/social/clock.svg"),
 	"fast_forward": preload("res://assets/ui/fast-forward.svg"),
 	"chat": preload("res://assets/ui/chat.svg"),
 }
@@ -21,7 +21,7 @@ const ICON_GAP := 10
 ## The white fill of the one primary action on a card.
 const PRIMARY_FILL := UiTokens.CREAM
 const DEFINITIONS := {
-	"record": {"label": "Record", "icon": "record", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_720AD17C8CC7},
+	"record": {"label": "Play", "icon": "play", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_720AD17C8CC7},
 	"resume": {"label": "Resume", "icon": "play", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_B35F6908BD12},
 	"retry": {"label": "Try again", "icon": "retry", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_E434AB682F32},
 	"preview": {"label": "Preview", "icon": "play", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_7AD5ED12D806},
@@ -44,7 +44,7 @@ const DEFINITIONS := {
 	"leave_unsaved": {"label": "Leave without saving", "icon": "back", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_46C4ED81FF3A},
 	"check_saved": {"label": "Check status", "icon": "retry", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_2C04AA881C37},
 	"replay": {"label": "Replay", "icon": "play", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_AFC0AFCCC64C},
-	"replays": {"label": "Replays", "icon": "play", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_6ABB187E5B3A},
+	"replays": {"label": "Replays", "icon": "history", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_6ABB187E5B3A},
 	"review": {"label": "Review", "icon": "next", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_2EA711DFB723},
 	"cancel": {"label": "Cancel", "icon": "back", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_D425C3411671},
 	# While a finished spirit waits for its friend's memory.

@@ -63,6 +63,16 @@ var reduced_motion := false
 ## A picker laid inside another screen's margin draws none of its own.
 var embedded := false
 
+## Parts a screen turns on. A small picture on each line (every flow but the queue).
+var row_pictures := false
+## Play Solo only, as best times never leave the phone: this phone's best beside
+## each finished line, `bests` = {key: "1:37.6"}, in place of the stage dots, and
+## the Continue card over the list, `resume` = {"key", "stage", "stages"} (stage 0
+## for a chapter not started) or {} for none.
+var show_bests := false
+var bests: Dictionary = {}
+var resume: Dictionary = {}
+
 ## QUEUE mode. `entries` are the levels (a "locked" one is grey and cannot be picked); `picked` the
 ## keys that start picked; `queue` is called with the picked keys when the big button is pressed.
 var picked: Array[String] = []

@@ -171,7 +171,7 @@ func _nothing_to_retry_and_second_start() -> void:
 ## The chapter's kept runs once every write in flight has landed.
 ## A later stage's first turn on Turn of the Tide @3 watches the friend's turn
 ## to its hand-off, where the live turn waits for its first tick: a pause there
-## then Resume, or a pause, close and Record again, goes on as the same first
+## then Resume, or a pause, close and Restart turn, goes on as the same first
 ## try and the turn's clock starts.
 func _hand_off_pause() -> void:
 	var key := TIDE
@@ -276,7 +276,7 @@ func _pause_and_kill() -> void:
 	app = _screen()
 	await process_frame
 	var texts := _visible_texts(app.overlay)
-	_check("Resume" in texts and "Record" not in texts, "After the app closed, a hard run offers only Resume (%s)" % ", ".join(texts))
+	_check("Resume" in texts and "Play" not in texts, "After the app closed, a hard run offers only Resume (%s)" % ", ".join(texts))
 	app._resume_draft()
 	await process_frame
 	_check(app.mode == "play" and app._live_tries == 1, "Resuming the draft is the same try")
@@ -298,7 +298,7 @@ func _pause_and_kill() -> void:
 	app = _screen()
 	await process_frame
 	texts = _visible_texts(app.overlay)
-	_check(app.journey.has_draft() and "Resume" in texts and "Record" not in texts, "A turn's first tick is saved at once, so a closed app offers Resume (%s)" % ", ".join(texts))
+	_check(app.journey.has_draft() and "Resume" in texts and "Play" not in texts, "A turn's first tick is saved at once, so a closed app offers Resume (%s)" % ", ".join(texts))
 	app._resume_draft()
 	await process_frame
 	_check(app.mode == "play" and app._live_tries == 1, "The early turn resumes as the same try")

@@ -33,11 +33,19 @@ func _run() -> void:
 func _tables() -> void:
 	for name: StringName in Impacts.FEELS:
 		var feel: Dictionary = Impacts.FEELS[name]
-		_check(float(feel.shake) * float(BigChange.SHAKE.size) <= float(BigChange.SHAKE.most) and float(feel.seconds) <= 1.0 and int(feel.ms) <= 50 and float(feel.amplitude) <= 0.5, "%s stays small and quick" % name)
+		_check(_peak(feel) <= float(BigChange.SHAKE.most) and float(feel.seconds) <= 1.0 and int(feel.ms) <= 50 and float(feel.amplitude) <= 0.5, "%s stays small and quick" % name)
+	_check(float(BigChange.SHAKE.most) <= _peak(Impacts.FEELS.slam) * 1.01, "Impacts close together sway no more than one slam: %s" % _peak(Impacts.FEELS.slam))
 	_check(Impacts.FEELS.soft.shake < Impacts.FEELS.thud.shake and Impacts.FEELS.thud.shake < Impacts.FEELS.slam.shake, "A slam is more than a thud, a thud more than a soft one")
 	for event: String in Impacts.EVENTS:
 		var row: Dictionary = Impacts.EVENTS[event]
 		_check(Impacts.FEELS.has(row.feel) and str(row.at) in ["item", "pip", "live", "victim", "friend"] and float(row.strength) > 0.0 and float(row.strength) <= 1.0, "%s lands as a named impact" % event)
+
+## The most one impact of `feel` sways the view at full strength (view heights).
+func _peak(feel: Dictionary) -> float:
+	var most := 0.0
+	for seed in 16:
+		for step in 500: most = maxf(most, BigChange.kick(float(step) * 0.001, float(feel.seconds), float(feel.shake), seed).length())
+	return most
 
 func _falloff() -> void:
 	_check(Impacts.share(0.0, 0.2) == 1.0 and Impacts.share(Impacts.NEAR, 0.2) == 1.0, "In the middle of the view an impact is whole")

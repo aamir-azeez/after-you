@@ -7,15 +7,19 @@ const BACK = preload("res://assets/ui/social/arrow-left.svg")
 ## the hint it fades out.
 const SHADE := Color(0.055, 0.17, 0.16, 0.8)
 const SHADE_FADE := 72.0
+## The card's one width on every room page, whatever it holds: long text wraps or shortens inside.
+const WIDTH := 520.0
+## The one exception: a finished friend room's results, two columns side by side on a wide screen, so nothing scrolls.
+const RESULTS_WIDTH := 920.0
 var scene_space: Control
 var actions: VBoxContainer
 ## The actions pinned under the scrolling content, at the panel's bottom (the finished chapter's buttons).
 var footer: VBoxContainer
 var header: HBoxContainer
+var _panel: PanelContainer
 ## The page's left column: the stage text, the scene and the envelope under it.
 var introduction: VBoxContainer
 var short_layout := false
-var _panel: PanelContainer
 
 func build(chapter: String, turn: String, hint: String, heading_font: Font, back: Callable) -> VBoxContainer:
 	# Empty turn/hint text omits those rows.
@@ -51,7 +55,6 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	page.add_child(columns)
 	introduction = VBoxContainer.new()
 	introduction.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	introduction.size_flags_stretch_ratio = 1.25
 	introduction.add_theme_constant_override("separation",16)
 	columns.add_child(introduction)
 	if not turn.is_empty():
@@ -67,8 +70,7 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	var panel := PanelContainer.new()
 	_panel = panel
 	panel.name = "RoomActionsPanel"
-	panel.custom_minimum_size.x = 380
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size.x = WIDTH
 	# Hug the actions and sit at the top of the row; the scroll viewport caps the
 	# height and owns any overflow, so no empty space trails the last action.
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -123,12 +125,9 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	fit.call_deferred()
 	return actions
 
-## Gives the panel more of the row (the finished chapter's two columns), leaving the scene the rest.
-## False on a screen too narrow to spare it.
-func widen() -> bool:
-	if get_viewport_rect().size.x < 1100.0: return false
-	_panel.size_flags_stretch_ratio = 2.2
-	return true
+## Gives the card the results width (RESULTS_WIDTH).
+func show_results() -> void:
+	_panel.custom_minimum_size.x = RESULTS_WIDTH
 
 ## A soft shade behind the title and hint rows, so they stay readable when the
 ## room camera brings the scene up under them. It reaches the screen's top and

@@ -86,7 +86,7 @@ func kept_ability_id() -> String:
 	var kept: Variant = kept_ability()
 	return str(kept.get("id", "")) if kept is Dictionary else ""
 
-## The first Record in a room that can't play the level's ability yet says why, once a screen for each reason (no friend here, or an older app); the first after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
+## The first Play in a room that can't play the level's ability yet says why, once a screen for each reason (no friend here, or an older app); the first after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
 func note_ability_change() -> void:
 	var kept: Variant = _level_ability()
 	if held_out(kept):

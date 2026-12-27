@@ -6,11 +6,11 @@ extends RefCounted
 const Registry = preload("res://services/chapter_registry.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
-const SCHEMA := 1
+const SCHEMA := 2
 const DEFAULT_PATH := "user://solo-replay-index.json"
 const MAX_BYTES := 524288
 const MAX_ROWS := 1024
-const FIELDS := ["id", "content_id", "attempt_id", "chapter_key", "chapter_title", "stage_index", "stage_id", "title", "source_family", "archived"]
+const FIELDS := ["id", "content_id", "attempt_id", "chapter_key", "chapter_title", "stage_index", "stage_id", "title", "source_family", "archived", "updated_at"]
 
 var path := DEFAULT_PATH
 var _rows: Array[Dictionary] = []
@@ -63,6 +63,7 @@ static func _valid(row: Dictionary) -> bool:
 	if not _digest(row.content_id) or not _digest(row.attempt_id) or not row.get("archived") is bool: return false
 	var index: Variant = row.get("stage_index")
 	if not (index is int or index is float) or float(index) != floor(float(index)) or index < 0 or index > 63: return false
+	if not Typed.whole_number(row.get("updated_at")) or row.updated_at < 0: return false
 	if not Registry.keys().has(row.chapter_key): return false
 	if row.source_family not in ["current", "archive"] or row.archived != (row.source_family == "archive"): return false
 	# The identity a scan would give this exact part; anything else is ignored.
@@ -93,6 +94,7 @@ func _load() -> void:
 		if not row is Dictionary or not _valid(row): continue
 		var copy: Dictionary = row.duplicate(true)
 		copy.stage_index = int(copy.stage_index)
+		copy.updated_at = int(copy.updated_at)
 		loaded.append(copy)
 	_rows = loaded
 	_signature = text

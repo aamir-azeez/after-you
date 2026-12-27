@@ -28,6 +28,8 @@ const FADE_SECONDS := 0.3
 ## The friend's id, for the look their pip wears (services/turn_looks.gd).
 var friend_id := ""
 var reduced := false
+## The most width the name may take before it ends in an ellipsis (0: whole), for a card of fixed width.
+var name_width := 0.0
 var _size := 16
 var _view: Dictionary = {}
 var _who := ""
@@ -135,6 +137,10 @@ func show_line(value: Dictionary, who: String = "") -> bool:
 	var now := words(value, who)
 	_style(str(now.state))
 	_name.text = str(now.name)
+	if name_width > 0.0:
+		var whole := _name.get_theme_font("font").get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size).x
+		_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if whole > name_width else TextServer.OVERRUN_NO_TRIMMING
+		_name.custom_minimum_size.x = name_width if whole > name_width else 0.0
 	_bar.visible = int(now.count) >= 0
 	_roller.get_parent().visible = _bar.visible
 	_unit.text = str(now.unit)
