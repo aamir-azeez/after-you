@@ -219,15 +219,11 @@ func _solo_seams() -> void:
 func _chip(counts: RefCounted, turn: Array) -> TryPill:
 	var flow := Replays.new()
 	flow._turn_tries = counts
-	var row: Control = flow._tries_row([turn])
+	var chips: Array[Control] = flow._turn_chips([turn])
 	flow.free()
-	if row == null or row.get_child_count() != 1:
-		if row != null: row.free()
-		return null
-	var pill: TryPill = row.get_child(0)
-	row.remove_child(pill)
-	row.free()
-	return pill
+	if chips.size() == 1: return chips[0]
+	for chip: Node in chips: chip.free()
+	return null
 
 func _room_send() -> void:
 	var boundary := Boundary.new()
@@ -275,20 +271,19 @@ func _replays_pills() -> void:
 	var flow := Replays.new()
 	flow._turn_tries = TurnTries.new(counts)
 	var row := {"pair": {"a": {"recording_hash": HASH_A}, "b": {"recording_hash": first}}}
-	var pills: Control = flow._tries_row(Replays._solo_turns(row))
-	_check(pills != null and pills.get_child_count() == 2 and (pills.get_child(0) as TryPill).label.text == PlayerCopy.TRY_COUNT % [PlayerCopy.TRY_FIRST_TURN, 3] and not (pills.get_child(0) as TryPill).first_try(), "A solo part shows the retried turn's count")
-	var chip: TryPill = pills.get_child(1) if pills != null and pills.get_child_count() > 1 else null
+	var pills: Array[Control] = flow._turn_chips(Replays._solo_turns(row))
+	_check(pills.size() == 2 and (pills[0] as TryPill).label.text == PlayerCopy.TRY_COUNT % [PlayerCopy.TRY_FIRST_TURN, 3] and not (pills[0] as TryPill).first_try(), "A solo part shows the retried turn's count")
+	var chip: TryPill = pills[1] if pills.size() > 1 else null
 	_check(chip != null and chip.first_try() and chip.label.text == PlayerCopy.TRY_FIRST % PlayerCopy.TRY_SECOND_TURN, "and the First try chip for the turn that took one")
 	if chip != null:
 		var look: StyleBoxFlat = chip.get_theme_stylebox("panel")
 		_check(look.bg_color == TryPill.FIRST_FILL and chip.label.get_theme_color("font_color") == ControlTheme.INK and not chip._icon.visible, "The chip is mint with ink words and a check in place of the retry mark")
-	_check(flow._tries_row(Replays._solo_turns({"pair": {"a": {"recording_hash": older}, "b": {}}})) == null, "A turn from a build that kept no count shows nothing")
-	var one: Control = flow._tries_row([["You", first]])
-	_check(one != null and one.get_child_count() == 1 and (one.get_child(0) as TryPill).first_try() and (one.get_child(0) as TryPill).label.text == "You · First try", "A shared turn on its first try names its player")
-	if one != null: one.free()
-	_check(flow._tries_row(Replays._solo_turns({})) == null, "A part still being checked shows nothing")
-	var both: Control = flow._tries_row([["You", HASH_A], ["Sam", HASH_B]])
-	_check(both.get_child_count() == 2 and (both.get_child(1) as TryPill).label.text == "Sam · 7 tries", "A shared part names each player's count")
+	_check(flow._turn_chips(Replays._solo_turns({"pair": {"a": {"recording_hash": older}, "b": {}}})).is_empty(), "A turn from a build that kept no count shows nothing")
+	var one: Array[Control] = flow._turn_chips([["You", first]])
+	_check(one.size() == 1 and (one[0] as TryPill).first_try() and (one[0] as TryPill).label.text == "You · First try", "A shared turn on its first try names its player")
+	_check(flow._turn_chips(Replays._solo_turns({})).is_empty(), "A part still being checked shows nothing")
+	var both: Array[Control] = flow._turn_chips([["You", HASH_A], ["Sam", HASH_B]])
+	_check(both.size() == 2 and (both[1] as TryPill).label.text == "Sam · 7 tries", "A shared part names each player's count")
 	_check(Replays._turn_owners("p0", true, "Sam", HASH_A, HASH_B) == [["You", HASH_A, "peach", true], ["Sam", HASH_B, "mint", false]] and Replays._turn_owners("p0", false, "Sam", HASH_A, HASH_B) == [["Sam", HASH_A, "peach", false], ["You", HASH_B, "mint", true]], "A stage the host starts: the host's first turn, the guest's second, each in its spirit's colour")
 	_check(Replays._turn_owners("p1", false, "Sam", HASH_A, HASH_B) == [["You", HASH_A, "mint", true], ["Sam", HASH_B, "peach", false]] and Replays._turn_owners("p1", true, "Sam", HASH_A, HASH_B) == [["Sam", HASH_A, "mint", false], ["You", HASH_B, "peach", true]], "A stage the guest starts: the guest's first turn, the host's second, each in its spirit's colour")
 	_check(Replays._turn_owners("", true, "Sam", HASH_A, HASH_B).is_empty(), "A stage without a first slot names nobody")
@@ -311,5 +306,5 @@ func _replays_pills() -> void:
 	_check(line.shown_count() == chips.size() and not (line.get_node("AllTurns") as Button).visible, "A line with room shows every chip and no button")
 	_check(flow._turn_line_text(many[0]) == "Turn 1 · 3 tries" and flow._turn_line_text(many[1]) == "Turn 2", "The menu names each turn's count, or just the turn when none was kept")
 	line.free()
-	for pill: Node in [pills, both]: pill.free()
+	for pill: Node in pills + one + both: pill.free()
 	flow.free()

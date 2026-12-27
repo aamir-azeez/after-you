@@ -42,6 +42,8 @@ func _run() -> void:
 	_hoist(holder)
 	_drift_raft(holder)
 	for style: String in PadKit.STYLES:
+		# Its goal plate is what a pip stands on (pad.gd).
+		if style == "plate_crank": continue
 		for held: bool in [false, true]:
 			var pad: RefCounted = PadKit.build(style, Vector3(1, 0.5, 2), 0.3, holder)
 			pad.set_held(held, true)

@@ -26,6 +26,7 @@ const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const TalkStock = preload("res://presentation/talk/talk_stock.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
 const TalkRoom = preload("res://presentation/talk/talk_room.gd")
+const WaitFraming = preload("res://presentation/wait_framing.gd")
 const BadgeLabel = preload("res://presentation/kit/badge_label.gd")
 const TalkBubbles = preload("res://presentation/talk/talk_bubbles.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
@@ -36,6 +37,8 @@ const DisplayNames = preload("res://services/display_names.gd")
 const ON := false
 ## The screen's mode while a talk holds the level.
 const MODE := "talk"
+## The screen's mode while the last bubbles of a finished turn are read, before its card.
+const TAIL_MODE := "bubble_tail"
 const HOOKS := {"ask_for_name": &"ask_for_name", "give_hint_items": &"give_hint_items"}
 ## Tests and the debug scene turn it on for themselves.
 static var forced := false
@@ -104,7 +107,8 @@ func setup() -> void:
 	var lines := TalkCues.of(level)
 	cues.setup(lines)
 	if "talk_cast" in host.world: host.world.talk_cast = level.get("cast", {})
-	for look: Array in _looks(lines): Sticker.ask(stock, look[0], look[1])
+	# By who they are here ("orange" is a pip), so a pip's marks are loaded ahead too.
+	for look: Array in _looks(lines): Sticker.ask(stock, who(look[0]), look[1])
 	warm()
 
 ## Has both pips drawn for their stickers while the level loads, as soon as they are in the world: the very first drawing of
@@ -428,12 +432,11 @@ func _skip_button() -> Button:
 	return host.controls.button(PlayerCopy.TALK_SKIP, bubbles.skip, false)
 
 func _in_the_way() -> Array:
-	return host.play_chat.controls_in_the_way() + host.play_chat.chat_player.rects() + _figure_rects()
+	return host.play_chat.controls_in_the_way() + host.play_chat.chat_player.rects() + _figure_rects(_play_layer())
 
 ## Where everyone standing here is on screen, and each pip's name over it, in the bubbles' own space: no plank lies on them.
-func _figure_rects() -> Array:
+func _figure_rects(layer: Control) -> Array:
 	var camera: Camera3D = host.world.get_viewport().get_camera_3d() if is_instance_valid(host.world) else null
-	var layer := _play_layer()
 	if camera == null or not is_instance_valid(layer): return []
 	var into := layer.get_global_transform_with_canvas().affine_inverse()
 	var found: Array = []
@@ -448,6 +451,17 @@ func _figure_rects() -> Array:
 		for badge: Node in stands.find_children("*", "Label3D", true, false):
 			if badge is BadgeLabel and badge.is_visible_in_tree() and not badge.text.is_empty(): found.append(into * badge.screen_rect(camera))
 	return found
+
+## Calls `then` once every bubble of the finished turn has been typed out and read, with the screen held meanwhile (the turn
+## itself is over: nothing of it waits). With none up, or with the play screen hidden, at once.
+func after_bubbles(then: Callable) -> void:
+	if not bubbles.busy() or not is_instance_valid(host.hud) or not host.hud.visible:
+		then.call()
+		return
+	host.mode = TAIL_MODE
+	host.running = false
+	host.stick.release()
+	bubbles.wrap_up(func() -> void: if host.mode == TAIL_MODE: then.call())
 
 ## The talk's last bubble went (or was skipped).
 func _bubbles_over(talk: String) -> void:
@@ -510,6 +524,7 @@ func _open(lines: Array) -> void:
 	var pausing: Button = host.controls.button_for("pause", host._pause)
 	pausing.name = "TalkPause"
 	view.open(_sticker, [pausing, skipping] as Array[Button])
+	view.avoid = _figure_rects.bind(view)
 	view.go_on.connect(run.go_on)
 	view.picked.connect(run.reply)
 	var cast := {}
@@ -635,6 +650,9 @@ func _over() -> void:
 	# Another card has the screen (an error, a room that is gone): it stays, and nothing goes on under it.
 	if host.mode != MODE: return
 	_restore()
+	# A card that follows eases on from the view the talk ended on, instead of jumping to its own framing.
+	if "_shown_framing" in host and is_instance_valid(host.world.get("camera")):
+		host._shown_framing = {"frame": Engine.get_process_frames(), "framing": WaitFraming.of(host.world.camera)}
 	if then.is_valid(): then.call()
 
 var _skipped := false

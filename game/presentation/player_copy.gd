@@ -232,7 +232,16 @@ const TRY_FIRST_TURN := "First turn"
 const TRY_SECOND_TURN := "Second turn"
 ## An open turns part's turns, numbered.
 const TRY_TURN := "Turn %d"
-const REPLAY_STAGE_TURN := "Stage %d · Turn %d"
+## A saved run's card (presentation/run_card.gd): the one just played, the stages it holds, the fastest.
+const RUN_THIS := "This run"
+const RUN_ALL_STAGES := "All %d stages"
+const RUN_BOTH_STAGES := "Both stages"
+const RUN_GOT_TO_STAGE := "Got to stage %d of %d"
+const RUN_BEST := "Best"
+## A run with no date is told apart by its number.
+const RUN_ATTEMPT := "Attempt %d"
+## The replay's button for the player's other runs of the level.
+const REPLAY_OLDER_RUNS := "Older runs"
 ## Replays preview: the button that lists every turn of a part when its chips do not all fit.
 const TURNS_ALL := "All turns"
 
@@ -279,6 +288,8 @@ const POLLEN_LATE_STAGE := "This stage was from an earlier week, so it pays a li
 const POLLEN_ROW_DUEL_HELD := "Duel bonus +%s, paid when the duel ends"
 const POLLEN_ROW_FIRST_CLEAR := "First clear"
 const POLLEN_ROW_FIRST_HARD_CLEAR := "First Hard clear"
+const POLLEN_ROW_CATCHES := "Fishing"
+const POLLEN_CATCHES_FULL := "You've sold all the catches you can today."
 const POLLEN_ROW_EARNED := "Pollen earned"
 ## Under an item bloom's tag: where the item went and its tier ("Added to your Wardrobe. Common.").
 const POLLEN_ITEM_ADDED := "Added to your Wardrobe. %s."
@@ -316,6 +327,7 @@ const POLLEN_TURN_PLACE := "%s, stage %d"
 const POLLEN_TURN_REPEAT := "You've already earned full Pollen for this part this week."
 const POLLEN_TURN_BANK_EMPTY := "Your bank was empty, so it paid a little."
 const POLLEN_TURN_LATE := "From an earlier week, so it paid a little."
+const POLLEN_TURN_SOLO := "Played solo"
 const POLLEN_TURN_BONUS_JOIN := " · "
 const POLLEN_TURNS_NONE := "No turns yet. A turn with a friend earns Pollen."
 const POLLEN_CLEARS_TITLE := "First chapter clears"
@@ -433,12 +445,35 @@ const WARDROBE_ERROR := "That didn't go through. Try again."
 ## The Wardrobe's Abilities tab (presentation/wardrobe_abilities.gd): worn on the pip's back, levels 1 to 3.
 const ABILITIES_TAB := "Abilities"
 const ABILITIES_NOTE := "Takes effect on a new game."
-const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lifesaver": "Lifesaver"}
+const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lifesaver": "Lifesaver", "squirter": "Squirter", "fishingrod": "Fishing rod", "yoyo": "Yo-yo"}
 const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"
 const ABILITY_NEW_GAME_NOTE := "Your new ability will be equipped when you start a new game."
 ## Throw tapped with empty hands (ability_turn.gd refuse_without_item).
+const JUMP_NO_TIME := "There's no time left for a jump."
+const JUMP_HANDS_FULL := "Your hands are full. Put it down or throw it first."
+## The ability button tapped when it can't be used, by why (core/physical/abilities.gd RESTING and the rest; ability_turn.gd refused).
 const ABILITY_NEEDS_ITEM := "You have nothing to throw. Pick something up first."
+const ABILITY_HANDS_FULL := "Put down what you're holding first."
+const ABILITY_NO_EDGE := "Stand near an edge to fish."
+const ABILITY_RESTING := "%s is resting. Give it a moment."
+const ABILITY_RESTING_TURNS := "%s is resting. It will be ready on a later turn."
+const ABILITY_ARMED := "Swap is set. You two trade places on the next turn."
+const ABILITY_AUTOMATIC := {"lifesaver": "Lifesaver works by itself. It saves you when you fall.", "yoyo": "Yo-yo works by itself. It brings back an item you lose."}
+const ABILITY_WAITING := "You can't use this while you wait for your friend."
+## The level's ability is one this room can't play yet (ability_turn.gd held_out): no friend is in it, or the friend's app is older.
+const ABILITY_NO_FRIEND_YET := "%s works here once your friend joins with the newest After You."
+const ABILITY_ROOM_TOO_OLD := "%s works here once you both have the newest After You."
+## The Fishing rod: what a cast can bring up, by number (core/physical/abilities.gd catch_of; the prices are the server's,
+## backend/src/pollen/fishing.ts, cheapest first), and what the toast says; once for each reason when a catch sells for nothing (services/fish_pay.gd sale).
+const ABILITY_CATCHES: Array[String] = ["an old boot", "a soggy sock", "a tin can", "a rubber duck", "a teacup", "a small fish", "a kettle", "a big fish", "a toy boat", "a golden fish"]
+const ABILITY_CAUGHT := "You caught %s!"
+const ABILITY_CAUGHT_UNSOLD := {
+	"stage": "You caught %s! You've sold all you can in this stage.",
+	"game": "You caught %s! You've sold all you can in this game.",
+	"day": "You caught %s! You've sold all you can today.",
+	"paid": "You caught %s! This stage's catches are already sold.",
+}
 const ABILITY_XP_MORE := "%s more XP to level up"
 ## What a level gives, built from the catalog's rest numbers (presentation/ability_lines.gd): a rest in seconds, or
 ## how often in turns (every turn, every 2nd, every 3rd).
@@ -471,6 +506,8 @@ const LEVEL_XP_GAIN := "+%s XP"
 const LEVEL_XP_GAIN_HARD := "+%s XP (Hard)"
 ## The XP row's small note on a solo repeat clear, and when the day's repeat limit is reached (no XP given).
 const LEVEL_XP_REPEAT := "Repeat clear"
+## Under a solo finish still waiting to be claimed: what its catches will add.
+const SOLO_FISH_WAITING := "+%s Pollen from fishing saved too."
 const LEVEL_XP_CAP := "Daily repeat limit reached"
 ## The XP row's small note when the gain holds the first-of-the-day bonus.
 const LEVEL_XP_DAY := "+%s first game today"
@@ -996,8 +1033,6 @@ const HARD_RUN_FAILED := "%s · Hard run"
 const HARD_RUN_DONE := "%s · Hard run done"
 const HARD_RUN_SOLO := "Solo"
 const HARD_RUN_TOGETHER := "With %s"
-const HARD_PART_STAGE := "Stage %d"
-const HARD_PART_SLIP := "The slip"
 const HARD_ROOM_TAG := "Hard"
 
 # Typed share codes and invite links. FRIEND_CODE_INVALID is the existing add-friend error.
@@ -1163,11 +1198,11 @@ const KEEPSAKE_WISHING_WELL_ACTION := "Toss a coin"
 const KEEPSAKE_WISHING_WELL_TOGETHER := "mint bucket"
 const KEEPSAKE_WISHING_WELL_HARD := "coil of rope"
 const KEEPSAKE_WISHING_WELL_TOP := "gold star"
-const KEEPSAKE_TIDE_POOL_NAME := "Tide Pool"
-const KEEPSAKE_TIDE_POOL_ACTION := "Turn the tide"
-const KEEPSAKE_TIDE_POOL_TOGETHER := "rock pool"
-const KEEPSAKE_TIDE_POOL_HARD := "tide post"
-const KEEPSAKE_TIDE_POOL_TOP := "gold lantern"
+const KEEPSAKE_SLIPWAY_NAME := "Slipway"
+const KEEPSAKE_SLIPWAY_ACTION := "Ride the boat"
+const KEEPSAKE_SLIPWAY_TOGETHER := "mint boat"
+const KEEPSAKE_SLIPWAY_HARD := "tall ramp"
+const KEEPSAKE_SLIPWAY_TOP := "harbour lamps"
 # What's new: the Home button and Settings row, the card's version line, its link
 # to every release's notes, its close button, and the tip under the Home button
 # after an update. Earlier versions opens the list of every version before this
@@ -1929,6 +1964,7 @@ const CARRIED_ITEM_NAMES := {"pipsport": "pipsport", "seed": "seed", "handle": "
 # Crossings that need both hands, by kind, as the dropped line names them.
 const HANDS_CROSSING_NAMES := {"ladder": "ladder", "rope_ladder": "rope ladder", "wheel": "wheel", "rope_bridge": "rope bridge", "stones": "stepping stones"}
 const JOURNEY_LEFT_HIGH := "A pip is stuck up on the stones."
+const JOURNEY_IN_FLIGHT := "Wait until you land."
 # Finish is held while a spirit stands on a crossing that is closing.
 const JOURNEY_ON_CLOSING := "Step off the crossing before it shuts."
 # The winch's two settings as its lever's bubble names them. The catalog keeps
@@ -2014,7 +2050,6 @@ const LETTER_LIGHTHOUSE_LINE := "Across the Water"
 # Lighthouse chapter — show collection
 const LIGHTHOUSE_PREVIEW_7F3B08F42FED := "The lighthouse is on."
 # Lighthouse chapter — show collection
-const LIGHTHOUSE_PREVIEW_E569853CE1C8 := "Replay both parts of your saved stages."
 # Lighthouse chapter — confirm checkpoint
 const LIGHTHOUSE_PREVIEW_E1352BA6D9BA := "Record another route?"
 # Lighthouse chapter — show error
@@ -2043,7 +2078,6 @@ const MAIN_A931AA250D92 := "Shared rooms are up to date."
 # Shared replay stage list — heading / label
 const MAIN_C8F7A8FDC485 := "Moments you made together"
 # Shared replay stage list — body text
-const MAIN_4CACA12BCD58 := "Select a completed stage. Watching a replay never changes your room or unfinished turn."
 # Shared replay stage list — body text
 const MAIN_DE8FFD26387B := "No completed stages are saved here yet. Refresh to look for earlier shared memories."
 # Shared memory — toast / status or error
@@ -3298,6 +3332,7 @@ const TEXT := {
 	"journey.dropped_friend": JOURNEY_DROPPED_FRIEND,
 	"journey.dropped_friend" + SOLO: JOURNEY_DROPPED_MEMORY,
 	"journey.left_high": JOURNEY_LEFT_HIGH,
+	"journey.in_flight": JOURNEY_IN_FLIGHT,
 	"journey.on_closing": JOURNEY_ON_CLOSING,
 	"cooperative.high_summary": COOPERATIVE_HIGH_SUMMARY,
 	"cooperative.rolling_summary": COOPERATIVE_ROLLING_SUMMARY,
@@ -3352,7 +3387,6 @@ const TEXT := {
 	"lighthouse_preview.1453a93a9bd0": LIGHTHOUSE_PREVIEW_1453A93A9BD0,
 	"lighthouse_preview.8215c097b885": LIGHTHOUSE_PREVIEW_8215C097B885,
 	"lighthouse_preview.7f3b08f42fed": LIGHTHOUSE_PREVIEW_7F3B08F42FED,
-	"lighthouse_preview.e569853ce1c8": LIGHTHOUSE_PREVIEW_E569853CE1C8,
 	"lighthouse_preview.e1352ba6d9ba": LIGHTHOUSE_PREVIEW_E1352BA6D9BA,
 	"lighthouse_preview.ce5202bed332": LIGHTHOUSE_PREVIEW_CE5202BED332,
 	"lighthouse_preview.dc7ede5d9a53": LIGHTHOUSE_PREVIEW_DC7EDE5D9A53,
@@ -3366,7 +3400,6 @@ const TEXT := {
 	"main.2cedb8f94036": MAIN_2CEDB8F94036,
 	"main.a931aa250d92": MAIN_A931AA250D92,
 	"main.c8f7a8fdc485": MAIN_C8F7A8FDC485,
-	"main.4caca12bcd58": MAIN_4CACA12BCD58,
 	"main.de8ffd26387b": MAIN_DE8FFD26387B,
 	"main.2bca37f28163": MAIN_2BCA37F28163,
 	"main.27c2299c47ee": MAIN_27C2299C47EE,
@@ -3853,6 +3886,7 @@ const CANONICAL_KEYS := {
 	"Your pip fell! Try again?": "journey.fell_you",
 	"Your friend fell! Try again?": "journey.fell_friend",
 	"A pip is stuck up on the stones.": "journey.left_high",
+	"Wait until you land.": "journey.in_flight",
 	"Step off the crossing before it shuts.": "journey.on_closing",
 	"Help your partner reach the loft.": "cooperative.upper_path_a",
 	"Reach the bell above.": "cooperative.upper_path_b",

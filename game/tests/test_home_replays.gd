@@ -1,8 +1,9 @@
 extends "res://tests/test_replay_loading_feedback.gd"
 ## The Replays page as a player uses it, solo and Together, on the real Main:
-## many attempts of one level, a part removed, a tap while the list is still
+## many attempts of one level, a run removed, a tap while the list is still
 ## checked, coming back from a replay, and rooms that arrive, empty or fail.
 const LeaveRoute = preload("res://services/leave_route.gd")
+const ReplayRun = preload("res://services/replay_run.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
 const SoloReplayLaunch = preload("res://services/solo_replay_launch.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
@@ -79,7 +80,7 @@ func _run() -> void:
 	var app := _phone()
 	await process_frame
 	await _attempts(app)
-	await _removed_part(app)
+	await _removed_run(app)
 	await _row_play(app)
 	await _tap_while_checking(app)
 	await _back_from_replay(app)
@@ -174,7 +175,7 @@ func _attempts(app: Node) -> void:
 	await _finish_scan(app)
 	var entries: Array = app.replays_flow._solo_collection_entries()
 	_check(entries.size() == 5, "Every attempt has its own row and none is listed twice (%d)" % entries.size())
-	_check(entries.all(func(entry: Dictionary) -> bool: return int(entry.parts) <= Registry.definition(str(entry.chapter_key)).stages.size()), "No row holds more parts than its level")
+	_check(entries.all(func(entry: Dictionary) -> bool: return entry.stages.size() <= Registry.definition(str(entry.chapter_key)).stages.size()), "No row holds more parts than its level")
 	var titles: Array = entries.map(func(entry: Dictionary) -> String: return "%s %d" % [str(entry.chapter_key).get_slice("@", 0), int(entry.attempt)])
 	var name := long.get_slice("@", 0)
 	_check(titles == [name + " 4", "first-steps 1", name + " 3", name + " 2", name + " 1"], "The newest attempt comes first, and attempts are numbered in the order they were played: " + str(titles))
@@ -182,7 +183,7 @@ func _attempts(app: Node) -> void:
 	app.said.clear()
 	var tried := 0
 	for entry: Dictionary in entries:
-		for part in range(int(entry.parts)):
+		for part in range(entry.rows.size()):
 			tried += 1
 			await app.replays_flow._play_solo_entry(entry, part)
 	_check(app.opened.size() == tried and app.said.is_empty(), "Every part of every attempt plays (%d of %d)" % [app.opened.size(), tried])
@@ -190,13 +191,26 @@ func _attempts(app: Node) -> void:
 func _labels(node: Node) -> Array:
 	return node.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text)
 
-## A removed part leaves the others under their own stage's number, and the list where it was.
-func _removed_part(app: Node) -> void:
+## Every run's card has the same places; its trash takes the whole run, and the list stays where it was.
+func _removed_run(app: Node) -> void:
 	var flow: Node = app.replays_flow
 	await _frames(3)
 	var entries: Array = flow._solo_collection_entries()
+	var places := {}
+	for entry: Dictionary in entries:
+		flow._selected_solo_attempt = entry.duplicate()
+		flow._selected_solo_attempt["part"] = 0
+		flow.show_collection()
+		await _frames(3)
+		places[_button(app.overlay, "Watch replay").get_global_rect()] = true
+		var strip: ScrollContainer = _strip(app)
+		var cut: Array = strip.stages().filter(func(stage: int) -> bool:
+			var tile: Rect2 = strip.tile(stage).get_global_rect()
+			var shown: Rect2 = strip.get_global_rect()
+			return tile.intersects(shown.grow(-1)) and not shown.grow(1).encloses(Rect2(tile.position.x, shown.position.y, tile.size.x, shown.size.y)))
+		_check(cut.is_empty(), "No stage is cut at a side (%s)" % str(cut))
+	_check(places.size() == 1, "Watch replay is in the same place for every run: " + str(places.keys()))
 	var last: Dictionary = entries[-1]
-	var stages: int = Registry.definition(str(last.chapter_key)).stages.size()
 	flow._selected_solo_attempt = last.duplicate()
 	flow._selected_solo_attempt["part"] = 0
 	flow.show_collection()
@@ -206,21 +220,22 @@ func _removed_part(app: Node) -> void:
 	await _frames(2)
 	var kept := scroll.scroll_vertical
 	_check(kept > 0, "The list is long enough to scroll")
-	flow._confirm_remove_solo_part(last.rows[0])
+	flow._confirm_remove_solo_run(last)
+	_check(_has_text(app.overlay, str(last.rows[0].chapter_title) + " · " + ReplayRun.when(last)), "The confirm names the level and date")
 	_button(app.overlay, "Cancel").pressed.emit()
+	# A redraw or a Play before the list has its height still reads the place it is going to.
+	flow.show_collection()
+	_check(flow._drawn_scroll() == kept, "A second redraw keeps the place (%d of %d)" % [flow._drawn_scroll(), kept])
 	await _frames(3)
 	_check(app._bounded_card_scroll.scroll_vertical == kept, "Cancel comes back to the same place in the list (%d of %d)" % [app._bounded_card_scroll.scroll_vertical, kept])
-	flow._confirm_remove_solo_part(last.rows[0])
+	app.said.clear()
+	flow._confirm_remove_solo_run(last)
 	_button(app.overlay, "Remove").pressed.emit()
 	await _frames(3)
-	_check(str(flow._selected_solo_attempt.get("key", "")) == str(last.key), "Removing a part keeps its attempt selected")
-	_check(app._bounded_card_scroll.scroll_vertical > 0, "Removing a part keeps the place in the list")
-	var chips: Array = _buttons(app.overlay).map(func(button: Button) -> String: return button.text).filter(func(text: String) -> bool: return text.begins_with("Part "))
-	_check(chips == range(2, stages + 1).map(func(number: int) -> String: return "Part %d" % number), "The parts left keep their stage's number: " + str(chips))
-	app.opened.clear()
-	_button(app.overlay, "Part 3").pressed.emit()
-	await flow._play_solo_entry(flow._selected_solo_attempt, int(flow._selected_solo_attempt.part))
-	_check(app.opened.size() == 1 and int(app.opened[0].context.selected_stage_index) == 2, "Part 3 plays stage 3")
+	var left: Array = flow._solo_collection_entries()
+	_check(left.size() == entries.size() - 1 and not left.any(func(entry: Dictionary) -> bool: return entry.key == last.key), "The whole run goes, and only it (%d of %d)" % [left.size(), entries.size()])
+	_check(app.said == ["Replay removed"], "The toast says so: " + str(app.said))
+	_check(app._bounded_card_scroll.scroll_vertical > 0, "Removing a run keeps the place in the list")
 
 ## A row's Play plays the whole attempt, passing over a part that was removed, and leaves the picked part as it was.
 func _row_play(app: Node) -> void:
@@ -231,9 +246,9 @@ func _row_play(app: Node) -> void:
 	var entries: Array = flow._solo_collection_entries()
 	var at := 0
 	for index in range(entries.size()):
-		if int(entries[index].parts) > int(entries[at].parts): at = index
+		if entries[index].rows.size() > entries[at].rows.size(): at = index
 	var entry: Dictionary = entries[at]
-	var count := int(entry.parts)
+	var count: int = entry.rows.size()
 	_check(flow.solo_replay_visibility.hide(entry.rows[1]), "A middle part is removed")
 	flow.show_collection()
 	await _frames(3)
@@ -283,7 +298,7 @@ func _back_from_hard_run(app: Node) -> void:
 	flow._shared_preview_id = "p0-1"
 	flow._draw_shared_replay_memories(app.shared_replays.listed(room))
 	app.opened.clear()
-	await flow.launch_hard_run({"chapter_key": Registry.RELAY, "id": "synthetic", "parts": 1}, 0)
+	await flow.launch_hard_run({"chapter_key": Registry.RELAY, "id": "synthetic"}, 0)
 	_check(app.opened.size() == 1 and app.opened[0].hard.get("kind") == "watch", "A Hard run opens to watch")
 	# The viewer is another scene: Back builds a new Home, which has yet to read the account.
 	app.queue_free()
@@ -432,38 +447,24 @@ func _finish_load(app: Node) -> void:
 func _together_rooms(app: Node) -> void:
 	_seed_rooms(app)
 	_open_together(app)
-	# Its first room opens; the picker is then opened while the others are still checked.
+	# Its first room opens while the others are still checked.
 	var guard := 0
 	while app.mode != "shared_memories" and guard < 4000:
 		app.replays_flow.service_shared_replays()
 		guard += 1
 		await process_frame
 	_check(app.replays_flow.shared_replay_room == "chapter:" + THIRD, "Together opens on the newest room")
-	while app.shared_replays._local_queue.size() > 0 and app.overlay.find_children("*", "OptionButton", true, false).is_empty() and guard < 4000:
-		app.replays_flow.service_shared_replays()
-		guard += 1
-		await process_frame
-	var pickers: Array = app.overlay.find_children("*", "OptionButton", true, false)
-	_check(pickers.size() == 1 and app.shared_replays.local_loading(), "The room picker shows while rooms are still checked")
-	if pickers.size() == 1:
-		var picker: OptionButton = pickers[0]
-		picker.show_popup()
-		for _step in range(200):
-			app.replays_flow.service_shared_replays()
-			await process_frame
-			if not is_instance_valid(picker) or not picker.is_inside_tree(): break
-		_check(is_instance_valid(picker) and picker.is_inside_tree() and picker.get_popup().visible, "An open room picker stays open while rooms are checked")
-		if is_instance_valid(picker): picker.get_popup().hide()
 	await _finish_load(app)
 	_check(app.replays_flow.shared_replay_room == "chapter:" + THIRD and app.replays_flow._listed_shared_rooms().size() == 3, "The page stays on that room when every room is checked")
-	# Every part of a room deleted: the picker still names the room shown and reaches the others.
+	# Every stage of a room deleted: its card stays the picked one, beside the others.
 	for id: String in ["p0-0", "p0-1"]:
 		var key := "chapter:" + THIRD
 		for entry: Dictionary in app.shared_replays.local_entries(key):
 			if entry.pair.pair_id == id: _check(app.shared_replays.remove_memory(key, id, entry), "A part is deleted")
 	app.replays_flow._draw_shared_replay_memories(app.shared_replays.listed("chapter:" + THIRD), "Replay deleted")
-	var after: OptionButton = app.overlay.find_children("*", "OptionButton", true, false)[0]
-	_check(str(after.get_item_metadata(after.selected)) == "chapter:" + THIRD and after.item_count == 3, "An emptied room is the one its picker shows")
+	await _frames(2)
+	var cards: Array = _rows(app)
+	_check(cards.size() == 3 and _strip(app) == null and _button(app.overlay, "Watch replay") == null, "An emptied room keeps its card and has nothing to watch (%d cards)" % cards.size())
 
 ## Parts the friend's phone has and this one lacks stay listed after a look elsewhere, in stage order.
 func _together_parts(app: Node) -> void:
@@ -479,15 +480,14 @@ func _together_parts(app: Node) -> void:
 	await _finish_load(app)
 	_check(app.replays_flow.shared_replay_room == key, "The room with a part missing is open")
 	await _frames(6)
-	var titles: Array = _rows(app).map(func(button: Button) -> String: return button.text)
-	_check(titles.size() == 2 and titles[0].begins_with("1 ·") and titles[1].begins_with("2 ·"), "The missing part is listed at its stage: " + str(titles))
+	_check(_missing_stage(app), "The missing stage has its faded picture in its place")
 	# Offline from here on: only what the phone knows can show it.
 	api.replies.clear()
 	app.replays_flow.show_collection()
 	app.replays_flow.show_shared_replays()
-	_check(_rows(app).size() == 2, "The missing part is still listed on the first frame after a look at Solo")
+	_check(_missing_stage(app), "The missing stage is still there on the first frame after a look at Solo")
 	await _finish_load(app)
-	_check(_rows(app).size() == 2, "The missing part is still listed once the rooms are checked again")
+	_check(_missing_stage(app), "The missing stage is still there once the rooms are checked again")
 	# Back from the viewer: the same place in the list.
 	viewport.size = Vector2i(1280, 480)
 	await _frames(4)
@@ -496,7 +496,7 @@ func _together_parts(app: Node) -> void:
 	app._bounded_card_scroll.scroll_vertical = 100000
 	await _frames(2)
 	var kept: int = app._bounded_card_scroll.scroll_vertical
-	_check(kept > 0, "The part list is long enough to scroll")
+	_check(kept > 0, "The list of runs is long enough to scroll")
 	app.replays_flow._play_shared_entries(app.shared_replays.local_entries(key))
 	_check(app.mode == "shared_replay", "The replay plays")
 	app.replays_flow._leave_shared_replay()
@@ -504,10 +504,32 @@ func _together_parts(app: Node) -> void:
 	_check(app._bounded_card_scroll.scroll_vertical == kept, "Back from a replay is the same place in the list (%d of %d)" % [app._bounded_card_scroll.scroll_vertical, kept])
 	viewport.size = LIST_SIZE
 	await _frames(4)
+	# Watched from its second stage: the first comes along to jump back to, when this phone has it.
+	_check(await _watched_from(app, "chapter:" + ROOM, 1) == [[0, 1], 1], "The whole run opens, playing from the stage picked")
+	_check(await _watched_from(app, key, 1) == [[1], 0], "A run whose first stage is missing opens with the one it has")
+	app.replays_flow.show_shared_replay_room(key)
+	await _frames(2)
 	# A run with many redos keeps its newest part last.
 	app.shared_replays._remote_rows[key] = ["p10-1", "p9-1"].map(func(id: String) -> Dictionary: return {"id": id, "stage_index": 1, "cached": false})
 	_check(app.shared_replays.listed(key).map(func(row: Dictionary) -> String: return row.id) == ["p0-1", "p9-1", "p10-1"], "Parts are listed by redo then stage, by number")
 	app.shared_replays._remote_rows.erase(key)
+
+## The stages a room's run opens with when watched from `part`, and where it starts.
+func _watched_from(app: Node, key: String, part: int) -> Array:
+	app.replays_flow.show_shared_replay_room(key)
+	await _frames(2)
+	app.replays_flow._play_shared_run(key, app.replays_flow._together_runs(app.replays_flow._listed_shared_rooms(true), app.shared_replays.listed(key))[key][0], part)
+	var view: Node = app.shared_replay_child
+	if view == null: return []
+	var opened := [view.sequence.map(func(saved: Dictionary) -> int: return int(saved.pair.stage_index)), view.start_part]
+	app.replays_flow._leave_shared_replay()
+	await _frames(2)
+	return opened
+
+## Both stages are pictured, the first one faded as this phone does not have it.
+func _missing_stage(app: Node) -> bool:
+	var strip := _strip(app)
+	return strip != null and strip.stages() == [0, 1] and strip.tile(0).get_node("Column").modulate.a < 1.0 and strip.tile(1).get_node("Column").modulate.a == 1.0
 
 ## Refresh: a finished room whose replay left the server, and one on a retired
 ## level version, are no error; a finished room this phone lacks is offered.
@@ -550,13 +572,12 @@ func _together_refresh(app: Node) -> void:
 	await app.replays_flow._refresh_shared_replay_rooms()
 	_check(app.shared_replays.last_error.is_empty() and app.shared_replays.elsewhere("chapter:" + THIRD), "A room played on another phone is found, with nothing wrong: " + app.shared_replays.last_error)
 	_check(not app.shared_replays.rooms().any(func(room: Dictionary) -> bool: return room.room_id == playing.room_id), "A room still in play on another phone is not among the finished ones")
-	var pickers: Array = app.overlay.find_children("*", "OptionButton", true, false)
-	_check(pickers.size() == 1 and app.replays_flow.shared_replay_room != "chapter:" + THIRD, "A saved room stays open and the picker offers the others")
-	if pickers.size() == 1:
-		for index in range(pickers[0].item_count):
-			if str(pickers[0].get_item_metadata(index)) == "chapter:" + THIRD: pickers[0].item_selected.emit(index)
-		await _frames(6)
-		_check(app.replays_flow.shared_replay_room == "chapter:" + THIRD and _rows(app).size() == 1, "Choosing it lists the parts the server knows, to download (%d)" % _rows(app).size())
+	_check(_rows(app).size() >= 2 and app.replays_flow.shared_replay_room != "chapter:" + THIRD, "A saved room stays open with the others' cards beside it")
+	var keys: Array = app.replays_flow._listed_shared_rooms(true).map(func(room: Dictionary) -> String: return Shared._room_key(room))
+	_rows(app)[keys.find("chapter:" + THIRD)].pressed.emit()
+	await _frames(6)
+	var known: Array = app.shared_replays.listed("chapter:" + THIRD)
+	_check(app.replays_flow.shared_replay_room == "chapter:" + THIRD and known.size() == 1 and not known[0].get("cached", false) and _button(app.overlay, "Watch replay") != null, "Choosing it offers the stage the server knows, to download (%d)" % known.size())
 
 ## What went wrong with one room, or once, is not shown on every room from then on.
 func _together_errors(app: Node) -> void:

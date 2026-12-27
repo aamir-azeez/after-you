@@ -1,5 +1,6 @@
 class_name RelayJourney
 extends RefCounted
+const StageFloors = preload("res://core/stage_floors.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## Local v2 progression. The v1 journey and Android identity vault are untouched.
 
@@ -522,7 +523,7 @@ static func _draft_state(job: Dictionary) -> Dictionary:
 	# application code; all values are copied before they reach storage.
 	# Open turns: a turn over a pass plays over that pass (_memory), not turn 1.
 	var memory := _memory(state)
-	if not str(simulation.get("error")).is_empty() or simulation.get("role") != job.role or not Typed.same(simulation.get("level"), level) or not Typed.same(simulation.get("stage"), family.stage_by_id(level, str(checkpoint.next_stage_id))) or not Typed.same(simulation.get("_checkpoint"), checkpoint) or not Typed.same(simulation.get("_prior"), memory):
+	if not str(simulation.get("error")).is_empty() or simulation.get("role") != job.role or not StageFloors.plays(simulation, level, family.stage_by_id(level, str(checkpoint.next_stage_id))) or not Typed.same(simulation.get("_checkpoint"), checkpoint) or not Typed.same(simulation.get("_prior"), memory):
 		return {"ok": false, "error": PlayerCopy.LIGHTHOUSE_JOURNEY_A3F995624F41}
 	var recording: Dictionary = simulation.export_recording()
 	if recording.get("simulation_version") != state.simulation_version:
@@ -932,27 +933,15 @@ func _keep_replacing_draft(next: Dictionary) -> void:
 	_state = next
 	last_error = ""
 
+## The file its attempts are archived beside (services/attempt_archive.gd).
+func save_path() -> String:
+	return _path
+
 func archived_attempts() -> Array[Dictionary]:
 	_ensure_loaded()
 	if read_only: return []
 	var current := Canonical.digest(_level)
 	return Archive.list_attempts(_path, "relay", MAX_SAVE_BYTES).filter(func(attempt: Dictionary) -> bool: return str(attempt.get("definition_hash", "")) == current)
-
-func archived_pairs(id: String) -> Array:
-	_ensure_loaded()
-	if read_only: return []
-	var state := Archive.load_attempt(_path, "relay", id, MAX_SAVE_BYTES)
-	var checked := _validate_state(state)
-	# An attempt from before the level changed goes aside, and the list goes on without it.
-	if checked.get("outdated", false) and AtomicFile.move_aside(_path + ".attempt-" + id + ".json", _path + RETIRED_ATTEMPT):
-		last_error = ""
-		return []
-	if not checked.valid:
-		last_error = str(checked.error)
-		return []
-	last_error = ""
-	return state.pairs.duplicate(true)
-
 
 func _write_verified_state(next: Dictionary, derived_checkpoint: Dictionary) -> bool:
 	# The accepted role/checkpoint changes only after the recoverable transport

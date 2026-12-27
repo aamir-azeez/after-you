@@ -174,6 +174,13 @@ func ride_seat(where: Callable, seat: Vector3, look: Vector3, at: float, time: f
 		node.set_ride_pose(u, Vector3.ZERO)
 	tween.tween_method(sit, 0.0, 1.0, minf(0.15, time)).set_delay(start + at)
 
+## The pip settles into (`to` 1) or gets up out of (0) its seat pose over `time`.
+func sit(from: float, to: float, at: float, time: float) -> void:
+	if reduced or tween == null or rider == null or not rider.has_method(&"set_ride_pose"): return
+	var node := rider
+	tween.tween_method(func(u: float) -> void:
+		if is_instance_valid(node): node.set_ride_pose(u, Vector3.ZERO), from, to, time).set_delay(start + at)
+
 ## Turns the carried pip from how it looks at `at` toward `toward` (the
 ## keepsake's frame) over `time` seconds, the short way round, and holds it: from
 ## here the ride says where it looks, not the way it is carried. Nothing under

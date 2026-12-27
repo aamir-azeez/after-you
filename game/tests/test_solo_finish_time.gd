@@ -131,7 +131,7 @@ func _cards() -> void:
 	app.set_process(false)
 	app.set_physics_process(false)
 	app.pollen_scope = func() -> Dictionary: return {"server": SERVER, "owner": OWNER}
-	app.solo_finished = func(_level: String, _finish: String) -> void: pass
+	app.solo_finished = func(_level: String, _finish: String, _catches: Variant) -> void: pass
 	for name: String in STAGE_ONE: _check(app.journey.accept_recording(_fixture(name)), "Accepts " + name)
 	app._show_ready()
 	await _settle()

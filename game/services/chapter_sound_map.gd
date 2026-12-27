@@ -53,10 +53,10 @@ const ITEM_THROWS := {"item_thrown": "seed_thrown", "item_caught": "seed_caught"
 ## Cues for the journey engine's world events, keyed by the event's name before
 ## its colon (core/journey/simulation.gd, core/physical/runtime.gd): an item
 ## handed over, a platform setting off with a rider, a stone going
-## under, a swing's knock, two pips bonking, a wheel car tipping and a pip stepped back from a
+## under, a swing's knock, two pips bonking, a pip off a friend in the air (the swap's sparkle), a wheel car tipping and a pip stepped back from a
 ## drop (the same reaction pop as a teeter). item_taken and item_put are _item_cue's.
 const WORLD_EVENTS := {"item_given": "item_given", "rode": "platform_rode", "sank": "stone_sank",
-	"knocked": "spirit_knocked", "item_bonked": "spirit_knocked", "bonk": "pips_bonk", "tipping": "spirit_teeter", "stepped_back": "spirit_teeter"}
+	"knocked": "spirit_knocked", "item_bonked": "spirit_knocked", "bonk": "pips_bonk", "boosted": "swap_sparkle", "tipping": "spirit_teeter", "stepped_back": "spirit_teeter"}
 ## A goal's pedestal item spot is named "<goal id>-pedestal" (core/blocks/stage_blocks.gd).
 const PEDESTAL := "-pedestal"
 ## No chapter cues or water levels: shared and never written.
@@ -138,6 +138,11 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		elif event == "swapped": cue = "swap_sparkle"
 		elif event.begins_with("lifesaved:"): cue = "lifesaver_pop"
 		elif event.begins_with("item_lost:"): cue = "item_lost"
+		# Squirter, Fishing rod and Yo-yo: the nearest cues there are, until they get their own.
+		elif event.begins_with("ability:squirter:") or event.begins_with("ability:fishingrod:"): cue = "seed_thrown"
+		elif event.begins_with("splashed:"): cue = "item_lost"
+		elif event.begins_with("caught:"): cue = "swap_sparkle"
+		elif event.begins_with("yoyoed:"): cue = "lifesaver_pop"
 		elif event.begins_with("item_put:"): cue = _put_cue(chapter, dressing, seen, state, event.get_slice(":", 1))
 		elif event.begins_with("item_taken:"): cue = _item_cue(chapter, dressing, seen, event.get_slice(":", 1), true)
 		elif event.contains(":") and WORLD_EVENTS.has(event.get_slice(":", 0)): cue = WORLD_EVENTS[event.get_slice(":", 0)]

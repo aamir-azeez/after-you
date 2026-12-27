@@ -1,6 +1,6 @@
 extends RefCounted
-## Hides exact verified replay parts from this device's library without
-## touching the gameplay journal that contains them.
+## Hides deleted runs from this device's library without touching the gameplay journal
+## that contains them. Older versions hid single parts; those stay hidden.
 const Canonical = preload("res://core/v2/canonical.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -41,6 +41,18 @@ func hide(row: Dictionary) -> bool:
 	_hidden_content[content_id] = true
 	_from_primary = true
 	return true
+
+## A run is deleted by what it holds, so its parts stay in every other run that shares them.
+func hide_run(rows: Array) -> bool:
+	return hide(_run_row(rows))
+
+func is_run_hidden(rows: Array) -> bool:
+	var run := _run_row(rows)
+	return _hidden.has(run.visibility_key)
+
+static func _run_row(rows: Array) -> Dictionary:
+	var digest := Canonical.digest(rows.map(func(row: Dictionary) -> String: return str(row.get("content_id", ""))))
+	return {"visibility_key": "run:" + digest, "content_id": digest}
 
 func _key(row: Dictionary) -> String:
 	var key: Variant = row.get("visibility_key")

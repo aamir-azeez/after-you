@@ -38,6 +38,7 @@ const ControlTheme = preload("res://presentation/control_theme.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const PaperArt = preload("res://presentation/kit/paper_art.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Actions = preload("res://presentation/action_buttons.gd")
@@ -159,6 +160,9 @@ var _stone_hops := StoneHops.new()
 var _badges: Array[Node3D] = []
 ## The world's own carried item, hidden while the scene's stands in for it.
 var _hidden_items: Array[Node3D] = []
+## What the scene flies out of the way, with where it stands, and how (the data's "strikes").
+var _struck: Dictionary = {}
+var _strikes: Dictionary = {}
 ## An item prop's kit/fade.gd Fade by prop id.
 var _item_fades: Dictionary = {}
 ## An item prop's kit piece by prop id (its radius and middle place it on a pip's carry point).
@@ -232,6 +236,18 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 		if item is Node3D and (item as Node3D).visible:
 			(item as Node3D).visible = false
 			_hidden_items.append(item)
+	for prop: Node in world.find_children("Prop_*", "Node3D", true, false):
+		if str(prop.get_meta("dressing_spec", {}).get("anchor", "")) in data.get("hides", []) and (prop as Node3D).visible:
+			(prop as Node3D).visible = false
+			_hidden_items.append(prop)
+	if world.has_method("ending_hides"):
+		for big: Node3D in world.call("ending_hides", data.get("hides", [])):
+			big.visible = false
+			_hidden_items.append(big)
+	var strikes: Dictionary = data.get("strikes", {})
+	if not strikes.is_empty() and world.has_method("struck"):
+		_strikes = strikes
+		for node: Node3D in world.call("struck", strikes.ids): _struck[node] = node.position
 	if is_instance_valid(camera):
 		_held.camera = {"transform": camera.transform, "size": camera.size, "h_offset": camera.h_offset, "v_offset": camera.v_offset, "keep_aspect": camera.keep_aspect, "projection": camera.projection}
 	var at := {"carrier": _local(actors[slots.carrier]), "other": _local(actors[slots.other])}
@@ -536,6 +552,10 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			actor.set_hurrah(float(shown.hurrah), float(shown.hurrah_for))
 			actor.set_lick(float(shown.lick), float(shown.lick_for))
 			actor.advance_motion(Vector3.ZERO if shown.carried else travel, delta, reduced_motion)
+	if not _struck.is_empty():
+		var gone := clampf((t - float(_strikes.at)) / float(_strikes.time), 0.0, 1.0)
+		for node: Node3D in _struck:
+			if is_instance_valid(node): node.position = _struck[node] + Vector3.UP * float(_strikes.up) * gone * gone
 	if _world.has_method("set_fog_clear"): _world.set_fog_clear(smoothstep(0.0, 1.0, clampf(t / FOG_FADE, 0.0, 1.0)))
 	if not talking(): _act_all(now, immediate)
 	_turned_at += delta
@@ -569,7 +589,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var held: Dictionary = now.props[id]
 		var piece: RefCounted = _pieces[id]
 		var holder: Node3D = _world.actors[slots[holder_role]]
-		var factor: float = holder.hold_overhead(piece.radius, piece.height)
+		var factor: float = holder.hold_overhead(piece.radius, piece.height, piece.overhead())
 		var size: float = float(held.scale) * factor
 		var yaw := Basis(Vector3.UP, holder.facing.rotation.y)
 		var settle := smoothstep(0.0, 1.0, clampf((t - float(held.carried_since)) / CARRY_SETTLE, 0.0, 1.0))
@@ -676,6 +696,15 @@ func _build_props(specs: Dictionary) -> void:
 		if str(spec.shape) == "model":
 			_props[id] = _model_prop(id, spec)
 			continue
+		if str(spec.shape) == "paper":
+			var sheet: Node3D = PaperArt.build(str(spec.part), Color(str(spec.get("color", "ffffff"))), bool(spec.get("across", false)), _root)
+			var lean: Array = spec.get("rot", [0, 0, 0])
+			sheet.name = id
+			sheet.rotation_degrees = Vector3(float(lean[0]), float(lean[1]), float(lean[2]))
+			sheet.set_meta("ending_prop", id)
+			sheet.set_meta("yaw", sheet.rotation.y)
+			_props[id] = sheet
+			continue
 		if str(spec.shape) == "cloud":
 			_props[id] = _cloud_prop(id, spec)
 			continue
@@ -747,7 +776,7 @@ func _ring_floats() -> void:
 func _hull_of(id: String, spec: Dictionary) -> Dictionary:
 	var node: Node3D = _props[id]
 	if str(spec.shape) == "item":
-		return {"footprint": CarriedItemKit.FOOTPRINTS.get(str(spec.style), CarriedItemKit.DEFAULT_HULL), "centre": Vector3.ZERO}
+		return {"footprint": CarriedItemKit.footprint(str(spec.style), CarriedItemKit.DEFAULT_HULL), "centre": Vector3.ZERO}
 	var body_mesh := node as MeshInstance3D if node is MeshInstance3D else node.get_child(0) as MeshInstance3D
 	if body_mesh == null: return {}
 	var box := body_mesh.get_aabb()
@@ -875,7 +904,7 @@ func _build_item(id: String, spec: Dictionary) -> void:
 	var node: Node3D = piece.root
 	node.name = id
 	_pieces[id] = piece
-	_carry_factors[id] = minf(piece.radius, Spirit.CARRY_RADIUS_MOST) / piece.radius if piece.radius > 0.0 else 1.0
+	_carry_factors[id] = minf(piece.radius, piece.overhead()) / piece.radius if piece.radius > 0.0 else 1.0
 	node.set_meta("ending_prop", id)
 	# A scene's item moves through the air: no shadow stuck down under it.
 	ContactShadows.set_off(node, true)
@@ -1370,6 +1399,9 @@ func _end(watched: bool, tell: bool = true) -> void:
 	for item: Node3D in _hidden_items:
 		if is_instance_valid(item): item.visible = true
 	_hidden_items.clear()
+	for node: Node3D in _struck:
+		if is_instance_valid(node): node.position = _struck[node]
+	_struck.clear()
 	for fade: RefCounted in _item_fades.values(): fade.restore()
 	_item_fades.clear()
 	_leave_placed()

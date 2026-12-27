@@ -8,6 +8,8 @@ signal action_requested
 signal finish_requested
 ## Skip to end, while the live spirit waits for its friend's memory.
 signal skip_wait_requested
+## The Jump button went down (presentation/jump_button.gd).
+signal jump_requested
 ## The ability button was tapped (presentation/ability_button.gd).
 signal ability_requested
 ## The Ask Elder Cane button was tapped (show_elder).
@@ -44,6 +46,7 @@ const SpiritLook = preload("res://presentation/spirit_look.gd")
 const HomeSquare = preload("res://presentation/kit/home_square.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
 const AbilityButton = preload("res://presentation/ability_button.gd")
+const JumpButton = preload("res://presentation/jump_button.gd")
 const ThrowAim = preload("res://presentation/throw_aim.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -90,6 +93,8 @@ var modal_shade: ColorRect
 var _covered := false
 var _cover_due := false
 var modal_scroll: ScrollContainer
+## A button kept under a card's scrolling rows (pin_below), else null.
+var _pinned: Control
 var modal_stack: VBoxContainer
 var _card_title: Label
 ## Shown once the player has pinched or panned the chapter view, as on Home.
@@ -114,6 +119,8 @@ var skip_wait_button: Button
 var fast_forward_badge: FastForwardBadge
 ## Open turns: the worn ability, over the action button, and the Throw's aim over the world.
 var ability_button: AbilityButton
+## Built the first time a level with low gravity shows it (show_jump).
+var jump_button: JumpButton
 var throw_aim: ThrowAim
 var _memory_wait := false
 ## Whether the wait shows Skip to end (a Sleep ability doze has Fast-forward only).
@@ -161,7 +168,7 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	action_button.text = PlayerCopy.from_canonical(str(action.get("label", "Interact")))
 	action_button.disabled = not bool(action.get("enabled", false))
 	# Open turns (core/physical/open_turns.gd): a later turn may end at any time; it passes once its memory is over.
-	finish_button.disabled = not (bool(state.get("can_commit", false)) or bool(state.get("can_pass", false)) or bool(state.get("can_end_early", false)))
+	finish_button.disabled = not (bool(state.get("can_commit", false)) or bool(state.get("can_pass", false)) or bool(state.get("can_end_early", false)) or bool(state.get("lands_first", false)))
 	stick.visible = interactive or _watching
 	action_button.visible = interactive and not action_button.text.is_empty() and not _memory_wait
 	finish_button.visible = interactive and not _memory_wait
@@ -171,15 +178,33 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	_show_replay_mark(state)
 
 ## Open turns: the live pip's worn ability (its entry in the snapshot's
-## "abilities" view: id, resting) and whether a tap does something now
+## "abilities" view: id, resting) and what a tap does now
 ## (`dozing`: a tap wakes a Sleep; `cancel`: a Throw's aim is open and the button is
 ## its cancel); {} hides the button. A turn that ends closes an open aim
 ## (ability_turn.gd close_throw_aim).
-func show_ability(view: Dictionary, usable: bool, dozing: bool = false, cancel: bool = false) -> void:
+func show_ability(view: Dictionary, dozing: bool = false, cancel: bool = false) -> void:
 	if view.is_empty():
 		ability_button.visible = false
 		return
-	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing, cancel)
+	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), dozing, cancel)
+
+## Low gravity: the Jump button, on levels that have one; `full`: the pip's hands are full. The ability button moves
+## over beside it.
+func show_jump(available: bool, full: bool = false) -> void:
+	if jump_button == null:
+		if not available: return
+		jump_button = JumpButton.new()
+		jump_button.pressed.connect(func() -> void: jump_requested.emit())
+		ButtonTicks.quiet(jump_button)
+		hud.add_child(jump_button)
+		throw_aim.pass_through.append(jump_button)
+		var left: bool = settings.get("left_handed", false)
+		var preset := Control.PRESET_BOTTOM_LEFT if left else Control.PRESET_BOTTOM_RIGHT
+		_anchor_rect(jump_button, preset, Rect2(28.0 if left else -30.0 - JumpButton.SIDE, -302, JumpButton.SIDE, JumpButton.SIDE))
+		var beside := JumpButton.SIDE + 14.0
+		_anchor_rect(ability_button, preset, Rect2(28.0 + beside if left else -30.0 - beside - AbilityButton.SIDE, -280, AbilityButton.SIDE, AbilityButton.SIDE))
+	jump_button.visible = available
+	jump_button.show_full(full)
 
 ## Where the next small button of the top right row ends: left of Pause, of Chat and of Ask Elder while they show.
 func row_end() -> float:
@@ -807,6 +832,7 @@ func card(title: String, body: String) -> VBoxContainer:
 	modal_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	modal_scroll.follow_focus = true
 	margin.add_child(modal_scroll)
+	_pinned = null
 	modal_scroll.add_child(stack)
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_stack = stack
@@ -828,6 +854,18 @@ func card(title: String, body: String) -> VBoxContainer:
 	stack.add_child(paragraph)
 	_layout_card.call_deferred()
 	return stack
+
+## Keeps `control` under the open card's rows, on screen while they scroll.
+func pin_below(control: Control) -> void:
+	var margin := modal_scroll.get_parent()
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	margin.remove_child(modal_scroll)
+	margin.add_child(column)
+	column.add_child(modal_scroll)
+	column.add_child(control)
+	_pinned = control
+	_layout_card.call_deferred()
 
 func _single_primary(stack: Variant) -> void:
 	if is_instance_valid(stack) and stack.is_inside_tree(): Actions.single_primary(stack)
@@ -1022,5 +1060,6 @@ func _layout_card() -> void:
 	# Long checkpoint lists scroll inside the card instead of pushing the
 	# final button beyond the safe display area.
 	var limit := maxf(120.0, ui.size.y - 84.0)
+	if is_instance_valid(_pinned): limit -= _pinned.get_combined_minimum_size().y + 12.0
 	var required := modal_stack.get_combined_minimum_size().y
 	modal_scroll.custom_minimum_size = Vector2(566.0, minf(required, limit))

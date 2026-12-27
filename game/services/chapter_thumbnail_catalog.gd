@@ -25,6 +25,19 @@ static func path(key: String) -> String:
 	var chapter := Index.data(key)
 	return str(chapter.thumbnail) if not chapter.is_empty() else str(OTHER_THUMBNAILS.get(key, ""))
 
+## A stage's own small picture, kept by level and stage id so every version
+## of a level shares them; a stage without one shows its level's small picture.
+const STAGE_PICTURES := "res://assets/stage_pictures/%s.%s.webp"
+static func stage_path(key: String, stage_id: String) -> String:
+	var own := STAGE_PICTURES % [key.get_slice("@", 0), stage_id]
+	return own if ResourceLoader.exists(own) else small_path(key)
+
+## The stage's picture drawn large (the Replays page); without one, the level's big picture.
+const LARGE_STAGE_PICTURES := "res://assets/stage_pictures/large/%s.%s.webp"
+static func large_stage_path(key: String, stage_id: String) -> String:
+	var own := LARGE_STAGE_PICTURES % [key.get_slice("@", 0), stage_id]
+	return own if ResourceLoader.exists(own) else path(key)
+
 ## The small copy a picker line draws, corners already round
 ## (scripts/chapter_small_pictures.py makes it beside the big one).
 static func small_path(key: String) -> String:

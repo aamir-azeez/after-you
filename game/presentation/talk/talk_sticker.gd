@@ -18,6 +18,9 @@ const DROP := 46.0
 const HOP := 0.62
 const PIP_SIZE := Vector2i(384, 384)
 const PIP_FOV := 28.0
+## "both": each pip's share of the square, and how far apart they stand in shares of that: side by side, both faces whole.
+const PAIR := 0.7
+const APART := 0.56
 const RIM := """shader_type canvas_item;
 uniform float wide = 0.026;
 void fragment() {
@@ -119,9 +122,9 @@ func _draw_now() -> void:
 		var pose := Feelings.held(feeling, held)
 		if not pip: pose = Feelings.POSE.merged({"hop": pose.hop}, true)
 		if not reduced: pose = Feelings.add(pose, Feelings.act(feeling, _felt))
-		var side := Vector2.ONE * size.y * (0.86 if slots.size() > 1 else 1.0)
+		var side := Vector2.ONE * size.y * (PAIR if slots.size() > 1 else 1.0)
 		picture.size = side
-		picture.position = Vector2((size.x - side.x) * 0.5 + (0.0 if slots.size() == 1 else (float(index) - 0.5) * side.x * 0.42), size.y - side.y + y - float(pose.hop) * HOP * side.y)
+		picture.position = Vector2((size.x - side.x) * 0.5 + (0.0 if slots.size() == 1 else (float(index) - 0.5) * side.x * APART), size.y - side.y + y - float(pose.hop) * HOP * side.y)
 		picture.pivot_offset = Vector2(side.x * 0.5, side.y)
 		var tall := squash * float(pose.sq)
 		picture.scale = Vector2(1.0 / sqrt(tall), tall)
