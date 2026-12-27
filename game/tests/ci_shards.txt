@@ -428,6 +428,8 @@ pollen_store 3
 pollen_surfaces 3
 pollen_wallet 3
 premium_open_cost 1
+present_skips 1
+present_skips_marsh 2
 preview_skip 2
 profile_page 2
 proof_warmup 2

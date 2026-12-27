@@ -258,9 +258,8 @@ var _sink := 0.0
 var fits := 0
 var _inputs_now: Array = []
 var _inputs_fitted: Array = []
-## Each label's backing pill, in label order, and where the bubble stood when its tail was last fitted.
+## Each label's backing pill, in label order.
 var _pills: Array[MeshInstance3D] = []
-var _tail_from := Vector3(NAN, NAN, NAN)
 var _look: ShaderMaterial
 var _worn: ShaderMaterial
 
@@ -516,7 +515,6 @@ func _place() -> void:
 ## changed.
 func _fit_tail() -> void:
 	if not is_instance_valid(body): return
-	_tail_from = position
 	var offset := anchor - position - body.position
 	var code := TAIL_CODE + offset.dot(_right)
 	if absf(body.scale.z - code) > 0.00001: body.scale.z = code
@@ -664,10 +662,7 @@ func sync() -> void:
 	if labels.is_empty() or not is_instance_valid(body): return
 	# Nothing the fit reads moved: the pills, body, tail and look are already right.
 	_read_inputs(_inputs_now)
-	if _inputs_now == _inputs_fitted:
-		# The whole bubble moved (the bob does it every frame): only its tail follows.
-		if position != _tail_from: _fit_tail()
-		return
+	if _inputs_now == _inputs_fitted: return
 	fits += 1
 	# The fixed journey view, never the live camera: placement must not depend
 	# on the viewport, the platform or how many frames ran before framing.
@@ -708,7 +703,8 @@ func sync() -> void:
 	_read_inputs(_inputs_fitted)
 
 ## Everything the fit reads, in `into` (kept between frames, so it allocates nothing). Where the whole bubble
-## stands is not in it: only the tail reads that (sync).
+## stands is not in it: only the tail reads that, and _place, which alone moves the bubble (its bob does every frame),
+## fits the tail.
 func _read_inputs(into: Array) -> void:
 	into.resize(6 + labels.size() * 6)
 	into[0] = view
