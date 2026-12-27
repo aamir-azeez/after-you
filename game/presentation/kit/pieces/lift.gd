@@ -44,7 +44,7 @@ const RIDE := "res://assets/models/ride_wheel.glb"
 const RAIL := 0.32
 ## The wheel ride's model (assets/models/ride_wheel.glb, metres): the paddle fin's
 ## middle radius, the bucket's floor size, where its arm's strap plate and the
-## post's axle stand, and how far the arm reaches at its shortest.
+## post's axle stand, and how far the arm reaches at its shortest (a fin turning past the bucket clears it).
 const WHEEL_FIN := float(PiecesRules.WHEEL_RIM_CM) / 100.0
 const WHEEL_CABIN := Vector2(1.34, 1.40)
 const WHEEL_PLATE := 0.685
@@ -52,7 +52,7 @@ const WHEEL_PLATE := 0.685
 const FIN_TURN := TAU / 8.0
 const WHEEL_PIN := 0.2
 const WHEEL_ARM := 0.2
-const WHEEL_ARM_MIN := 0.11
+const WHEEL_ARM_MIN := 0.14
 const WHEEL_AXLE := 0.865
 ## The axle's post: the far wall to it is WHEEL_AXLE, so it stands on the lower floor's lip beyond where pips walk
 ## (its slim leg to the side of the axle, model ride_wheel.py).
@@ -102,8 +102,9 @@ var _over := 0.0
 var _rim: Node3D
 var _arm: Node3D
 var _hub := Vector3.ZERO
-## How far the wheel has turned on by itself, past the bucket (radians).
+## How far the wheel has turned on by itself, past the bucket, and is to (radians).
 var _on := 0.0
+var _on_to := 0.0
 ## The way the wheel's axle points out of its post's bearing (away from the higher floor's wall).
 var _axle_out := Vector3.BACK
 var _plate_x := 0.0
@@ -253,14 +254,16 @@ func axle_mount() -> Dictionary:
 func _turn_at(height: float) -> float:
 	return asin(clampf((height + WHEEL_PIN - _hub.y) / WHEEL_FIN, -1.0, 1.0))
 
-## Turns the wheel on by itself while `on`, at the pace a ride turns it: the bucket waits at its stop. Then the wheel comes
-## to rest with its nearest fin at the bucket's arm (every fin is alike).
-func turn_on(delta: float, on: bool) -> void:
+## Turns the wheel on by itself for the `left` seconds its load still needs, by as many whole fins as come nearest the pace
+## a ride turns it: the bucket waits at its stop, and as the load lands the next fin stands at its arm (every fin is alike).
+## With nothing `left` it settles on its nearest fin.
+func turn_on(delta: float, left: float) -> void:
 	if _rim == null: return
-	var rest := snappedf(_on, FIN_TURN)
-	if not on and _on == rest: return
-	var step := delta * (_turn_at(_top) - _turn_at(_bottom)) * float(PiecesRules.LIFT_CM_A_SECOND) / 100.0 / (_top - _bottom)
-	_on = _on + step if on else move_toward(_on, rest, step)
+	var pace := (_turn_at(_top) - _turn_at(_bottom)) * float(PiecesRules.LIFT_CM_A_SECOND) / 100.0 / (_top - _bottom)
+	if left <= 0.0: _on_to = snappedf(_on, FIN_TURN)
+	elif _on == _on_to: _on_to += roundf(pace * left / FIN_TURN) * FIN_TURN
+	if _on == _on_to: return
+	_on = move_toward(_on, _on_to, delta * pace if left <= 0.0 else (_on_to - _on) * minf(delta / left, 1.0))
 	_place(_height + _over)
 
 ## How far the wheel has turned (radians): what a drive line's shafts and gears follow.

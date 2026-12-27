@@ -90,7 +90,7 @@ const ROPE := Parts.ROPE_PALE
 ## The line stands this far over the higher of its two floors (a pip passes under it with an item over its head), the bucket
 ## travels this far over it (clear of the higher floor's edge), and the posts
 ## stand this far beside the line (m).
-const LINE_OVER := 1.45
+const LINE_OVER := 1.5
 const TRAVEL_OVER := CarriedItems.HOIST_OVER_CM / 100.0
 const POST_SIDE := 0.5
 const POST := 0.09
@@ -512,9 +512,11 @@ func join(pad_id: String, winder: RefCounted) -> Dictionary:
 		return {"spot": str(leg.from_id), "way": signf(leg.end.x - pad.at.x), "mast": leg.mast.node if leg.has("mast") else null}
 	return {}
 
-## Whether the hoist from `spot` has reached its end.
-func landed(spot: String) -> bool:
-	return _legs.any(func(leg: Dictionary) -> bool: return str(leg.from_id) == spot and float(leg.get("shown", 1.0)) >= 1.0)
+## The seconds a wound hoist from `spot` still needs to its end.
+func left(spot: String) -> float:
+	for leg: Dictionary in _legs:
+		if str(leg.from_id) == spot and leg.has("ticks"): return (1.0 - float(leg.shown)) * int(leg.ticks) / CarriedItems.PiecesRules.TICKS_A_SECOND
+	return 0.0
 
 ## The raft's moorings (end spot id -> where it rests, the parent's space);
 ## empty for a hoist.

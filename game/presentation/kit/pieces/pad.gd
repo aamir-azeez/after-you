@@ -136,7 +136,7 @@ const QUARTER_SECONDS := 0.3
 ## how far each of its two posts stands to the side of its middle, and how tall they are. It stands far enough back
 ## that a pip on the board, turned any way, keeps its head off the rope that rises from the drum's front.
 const WINDLASS_UP := 0.36
-const WINDLASS_BACK := 0.22
+const WINDLASS_BACK := 0.25
 const WINDLASS_DRUM := 0.07
 const WINDLASS_POST := 0.165
 const WINDLASS_TALL := 0.42

@@ -286,7 +286,7 @@ func _check_windlass(world: Node3D, line: RefCounted, lift: RefCounted, pieces: 
 	_check(is_zero_approx(drum.rotation.x), "Back down, the drum has unwound")
 	_stand(lift, pieces, 3.2)
 
-## With the gate board held the wheel turns on past the ride's end, the way it was going and at the ride's own pace, until
+## With the gate board held the wheel turns on past the ride's end, the way it was going and near the ride's own pace, until
 ## the sack lands; then it stands still with a fin at the bucket's arm. The winding board alone leaves it still. All the way
 ## round no fin comes into the bucket.
 func _check_drive_on(world: Node3D, line: RefCounted, lift: RefCounted, pieces: RefCounted) -> void:
@@ -306,16 +306,21 @@ func _check_drive_on(world: Node3D, line: RefCounted, lift: RefCounted, pieces: 
 	_check(lift.rim_turn() == stop, "Wound by its own board alone, the sack leaves the wheel still")
 	board.set_held(true, true)
 	var still := 0
-	for step: int in range(8):
+	# The sack has this many ticks to go when the ride is up.
+	var ridden_ticks := ceili((top - lift._bottom) * 100.0 * PiecesRules.TICKS_A_SECOND / PiecesRules.LIFT_CM_A_SECOND)
+	for tick: int in range(ridden_ticks, ticks):
+		current.present({"hoists": {"hook": tick}})
 		var was: float = lift.rim_turn()
 		var shaft_was := shaft.rotation.x
-		pieces.advance(0.2)
+		pieces.advance(1.0 / PiecesRules.TICKS_A_SECOND)
 		if lift.rim_turn() <= was or is_equal_approx(shaft.rotation.x, shaft_was): still += 1
-	var pace: float = (lift.rim_turn() - stop) / 1.6
-	var ridden: float = (lift._turn_at(top) - lift._turn_at(lift._bottom)) / ((top - lift._bottom) * float(PiecesRules.LIFT_CM_A_SECOND) / 100.0)
-	_check(still == 0 and pace > 0.2, "Held, the wheel and its line turn on until the sack lands (%d still steps, %.2f rad/s)" % [still, pace])
+	var pace: float = (lift.rim_turn() - stop) * PiecesRules.TICKS_A_SECOND / (ticks - ridden_ticks)
+	var ridden: float = (lift._turn_at(top) - lift._turn_at(lift._bottom)) / ((top - lift._bottom) * 100.0 / PiecesRules.LIFT_CM_A_SECOND)
+	_check(still == 0 and pace > ridden * 0.5 and pace < ridden * 1.5, "Held, the wheel and its line turn on until the sack lands (%d still steps, %.2f rad/s, a ride %.2f)" % [still, pace, ridden])
 	current.present({"hoists": {"hook": ticks}})
+	var landed: float = lift.rim_turn()
 	for _step: int in range(20): pieces.advance(0.1)
+	_check(absf(lift.rim_turn() - landed) < 0.001, "and stand still from then on")
 	var on: float = lift.rim_turn() - stop
 	_check(is_equal_approx(on, snappedf(on, Lift.FIN_TURN)) and on > 0.0, "The sack landed, the wheel rests with a fin at the bucket's arm (%.3f rad on)" % on)
 	var rest: float = lift.rim_turn()
@@ -346,7 +351,7 @@ func _check_drive_on(world: Node3D, line: RefCounted, lift: RefCounted, pieces: 
 	_check(worst > 0.0, "Turning on, no fin comes into the bucket (%.3f m)" % worst)
 	ride.shown = kept[0]
 	ride.target = kept[1]
-	lift.turn_on(INF, false)
+	lift.turn_on(INF, 0.0)
 	current.present({"hoists": {"hook": 0}})
 	_stand(lift, pieces, 3.2)
 
@@ -374,8 +379,10 @@ func _check_hoists(world: Node3D, stage: String) -> void:
 			var low: Array = points.filter(func(at: Vector3) -> bool: return Vector2(at.x - drum.x, at.z - drum.z).length() > 0.3 and at.y < pad.at.y + _pip().top)
 			_check(low.is_empty(), "%s: %s's rope passes over a pip with an item over its head (%s)" % [stage, id, low.slice(0, 2)])
 
+## Hats that hang out on one side of the head: they touch the rope only with that side turned to it.
+const SIDE_HATS := ["seashell", "lantern", "tea_cup"]
 var _pip_size := {}
-## A pip as far as any hat makes it reach: "round" (how far its head or hat reaches from its middle, turned any way, at a rope's heights) and "top" (over its
+## A pip as far as any hat but SIDE_HATS makes it reach: "round" (how far its head or hat reaches from its middle, turned any way, at a rope's heights) and "top" (over its
 ## floor, the pipsport over its head at the highest of its hop), m.
 func _pip() -> Dictionary:
 	if not _pip_size.is_empty(): return _pip_size
@@ -402,7 +409,7 @@ func _pip() -> Dictionary:
 		top = maxf(top, spirit.carry_anchor_position().y + item.radius + 0.08)
 	holder.free()
 	Outfit.show_unreleased = false
-	var widest: String = round_by.keys().reduce(func(a: String, b: String) -> String: return a if round_by[a] >= round_by[b] else b)
+	var widest: String = round_by.keys().filter(func(id: String) -> bool: return id not in SIDE_HATS).reduce(func(a: String, b: String) -> String: return a if round_by[a] >= round_by[b] else b)
 	_pip_size = {"round": round_by[widest], "bare": round_by[""], "top": top}
 	var sorted: Array = round_by.keys()
 	sorted.sort_custom(func(a: String, b: String) -> bool: return round_by[a] > round_by[b])

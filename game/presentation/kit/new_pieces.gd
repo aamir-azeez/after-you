@@ -292,7 +292,7 @@ func _build_drives() -> void:
 func _drive_on(delta: float) -> void:
 	for drive: Dictionary in _drives:
 		var ride: Dictionary = drive.ride
-		drive.lift.turn_on(delta, drive.has("hoist") and drive.pad.held() and float(ride.shown) >= float(ride.heights.max()) and not drive.current.landed(drive.hoist))
+		drive.lift.turn_on(delta, drive.current.left(drive.hoist) if drive.has("hoist") and drive.pad.held() and float(ride.shown) >= float(ride.heights.max()) else 0.0)
 
 ## Each drive's end at a windlass follows the hoist that windlass winds (`current`, kit/pieces/current.gd): it is the
 ## pad's link to that hoist.
@@ -334,7 +334,7 @@ func present(state: Dictionary, immediate: bool) -> void:
 				entry.shown = entry.target
 				entry.piece.set_height(entry.shown)
 				entry.piece.arrive(0.0)
-				if entry.piece.style == "wheel": entry.piece.turn_on(INF, false)
+				if entry.piece.style == "wheel": entry.piece.turn_on(INF, 0.0)
 		else: entry.piece.set_value(index, immediate)
 	for id: String in _curtains: _curtains[id].visible = not bool(routes.get(id, false))
 	for fill: Dictionary in _fills: fill.node.visible = bool(state.get("levers", {}).get(fill.lever, false))
