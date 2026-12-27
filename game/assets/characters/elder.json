@@ -107,12 +107,6 @@
   "thinking": {
    "length": 4.0,
    "loop": true,
-   "taps": [
-    1.458,
-    1.958,
-    2.458
-   ],
-   "tap": "cane_tap",
    "eyes": [
     [
      0.0,
@@ -129,7 +123,13 @@
    ],
    "blinks": [
     3.4
-   ]
+   ],
+   "taps": [
+    1.458,
+    1.958,
+    2.458
+   ],
+   "tap": "cane_tap"
   },
   "wave": {
    "length": 2.3,
@@ -173,22 +173,227 @@
     ]
    ],
    "blinks": []
+  },
+  "cane_point": {
+   "length": 2.583,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "cane_tap": {
+   "length": 1.792,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "cane_shake": {
+   "length": 2.083,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.333,
+     "annoyed"
+    ],
+    [
+     1.75,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "cane_lean": {
+   "length": 3.0,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.958,
+     "joy"
+    ],
+    [
+     2.333,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "beard_stroke": {
+   "length": 2.917,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.375,
+     "thinking"
+    ],
+    [
+     1.458,
+     "thinkingside"
+    ],
+    [
+     2.083,
+     "thinking"
+    ],
+    [
+     2.458,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "doze": {
+   "length": 2.5,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.375,
+     "sleepy"
+    ],
+    [
+     1.792,
+     "surprised"
+    ],
+    [
+     2.208,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "belly_laugh": {
+   "length": 2.417,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.333,
+     "joy"
+    ],
+    [
+     2.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "brush_crumbs": {
+   "length": 2.5,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     1.625,
+     "joy"
+    ],
+    [
+     2.208,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "nod": {
+   "length": 1.292,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.417,
+     "joy"
+    ],
+    [
+     1.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "shake_head": {
+   "length": 1.583,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.167,
+     "sleepy"
+    ],
+    [
+     1.333,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "shrug": {
+   "length": 1.792,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.333,
+     "thinkingside"
+    ],
+    [
+     1.458,
+     "normal"
+    ]
+   ],
+   "blinks": []
   }
  },
- "triangles": 4844,
+ "triangles": 5058,
  "meshes": {
-  "Torso": 2020,
+  "Torso": 2198,
   "Head": 1050,
   "BrowL": 110,
   "BrowR": 110,
   "Beard": 350,
   "FootL": 150,
   "FootR": 150,
-  "Cane": 336,
+  "Cane": 372,
   "ArmL": 284,
   "ArmR": 284
  },
  "height_m": 1.121,
- "bytes": 446960,
+ "bytes": 733136,
  "eye_rise": 0.05761
 }
