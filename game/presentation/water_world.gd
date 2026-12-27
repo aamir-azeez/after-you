@@ -325,7 +325,7 @@ func _track_sunk_decks() -> void:
 		var deck: Node3D = piece.deck
 		var body := waters.body_under(Vector2(deck.position.x, deck.position.z) * 100.0)
 		if body.is_empty() or waters.levels_of(body).is_empty(): continue
-		_sunk[id] = {"piece": piece, "deck": deck, "level": NAN, "shown": Vector3(NAN, NAN, NAN), "id": id}
+		_sunk[id] = {"piece": piece, "deck": deck, "level": NAN, "poses": -1, "wet": false, "walled": id in waters.walled, "sunk": false, "shown": Vector3(NAN, NAN, NAN), "id": id}
 		waters.ride(body, _deck_level.bind(id))
 
 ## Calls `follow` with the level (m) of the water under `at` (the terrain's space), now and whenever it changes: anything
@@ -354,22 +354,29 @@ func _sway_sunk_decks() -> void:
 	for id: String in _sunk:
 		var entry: Dictionary = _sunk[id]
 		var piece: RefCounted = entry.piece
-		if is_nan(float(entry.level)) or piece.raised(): continue
-		_refresh_sunk(entry)
-		piece.sway_to(NAN if reduced_motion or not piece.is_sunk() else time)
+		if is_nan(entry.level): continue
+		# A deck that has not been put anywhere since is as it was told (moving water tells it itself, _deck_level).
+		if piece.poses != entry.poses or (entry.walled and _deck_wet(id) != entry.wet): _refresh_sunk(entry)
+		if entry.sunk and not reduced_motion: piece.sway_to(time)
+		elif not piece.still: piece.sway_to(NAN)
 
 ## Works out whether the deck is sunk (its middle hanging under the surface) and tells it where the water
 ## stands, when its sag or its water has moved since last time.
 func _refresh_sunk(entry: Dictionary) -> void:
 	var piece: RefCounted = entry.piece
+	# A gate never hangs into its water.
+	if piece.raised(): entry.level = NAN
 	var level: float = entry.level
-	if is_nan(level) or piece.raised(): return
-	var wet := _deck_wet(str(entry.id))
+	if is_nan(level): return
+	var wet := _deck_wet(entry.id)
+	entry.poses = piece.poses
+	entry.wet = wet
 	var now := Vector3(piece.sag(), level, 1.0 if wet else 0.0)
 	if now.is_equal_approx(entry.shown): return
 	entry.shown = now
 	var drop: float = (entry.deck as Node3D).position.y - level
-	piece.set_sunk(piece.sag() > drop + SUNK_BY)
+	entry.sunk = piece.sag() > drop + SUNK_BY
+	piece.set_sunk(entry.sunk)
 	# Foam only where the surface is seen: a walled crossing is a dry pit unless its flood shows (while shut).
 	piece.set_waterline(drop if wet else NAN)
 
