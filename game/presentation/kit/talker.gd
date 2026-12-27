@@ -307,7 +307,10 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 func _pose() -> Dictionary:
 	var pose := Feelings.POSE if _feeling.is_empty() else Feelings.body(_feeling, _felt, _stays)
 	if _given > 0.0: pose = Feelings.blend(pose, Feelings.POSE.merged({"brow": pose.brow, "brow_lift": pose.brow_lift}, true), _given)
-	if not _doing.has("clip"): pose = Feelings.add(pose, Feelings.act(_doing, _did))
+	return fitted(pose if _doing.has("clip") else Feelings.add(pose, Feelings.act(_doing, _did)))
+
+## `pose` with what this character has no room for held back (its brows, under a shell).
+func fitted(pose: Dictionary) -> Dictionary:
 	var room := float(_meta.get("brow_room", INF))
 	return pose if float(pose.brow_lift) <= room else pose.merged({"brow_lift": room}, true)
 
