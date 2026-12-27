@@ -205,5 +205,8 @@ const DATA := {
 		{"do": "sound", "cue": "ending_burp"},
 		{"do": "prop", "id": "ring_goose", "sway": {"amp": 9.0, "rate": 2.6, "for": 1.6, "peak": 0.2}},
 		{"do": "wait", "time": 2.2},
+		# The results card stands over the last dock, not the empty sky below it.
+		{"do": "camera", "at": [2.0, 0.0, 0.0], "size": 7.0, "time": 1.4},
+		{"do": "wait", "time": 1.4},
 	],
 }
