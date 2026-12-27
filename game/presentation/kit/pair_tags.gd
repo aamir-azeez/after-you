@@ -620,10 +620,12 @@ func _boards() -> Array:
 	var flat := _flat(_camera_from()).normalized()
 	return _plates().map(func(plate: Dictionary) -> Dictionary:
 		var at: Vector3 = (terrain as Node3D).global_transform.affine_inverse() * ((plate.parent as Node3D).global_transform * _hung(plate))
-		var side := _side(plate)
+		# Its board leans back: as deep across the floor as it leans, with the frame and a gap round it.
+		var side := _side(plate) + Vector2.ONE * (0.035 + GAP * 2.0)
 		var middle := _flat(at) + flat * _out(plate)
 		var up := side.y * 0.5 * sin(_lean())
-		return {"rect": Rect2(middle - Vector2(side.x, 0.1) * 0.5, Vector2(side.x, 0.1)), "low": at.y - up, "high": at.y + up})
+		var deep := side.y * cos(_lean())
+		return {"rect": Rect2(middle - Vector2(side.x, deep) * 0.5, Vector2(side.x, deep)), "low": at.y - up, "high": at.y + up})
 
 ## Every tile the stage shows: {control, letter, band, index, sides (CONTROL
 ## and or GATE), gates (route ids), at (terrain space, the floor under its
