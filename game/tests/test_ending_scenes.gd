@@ -171,6 +171,11 @@ func _cast() -> void:
 	_check(EndingScene.cast(data, {"players": {"p0": {"carrying": ""}, "p1": {"carrying": "pipsport"}}}) == {"carrier": "p1", "other": "p0"}, "Teal carrying the pipsport is the one who slips")
 	_check(EndingScene.cast(data, {"players": {"p0": {"carrying": "pipsport"}, "p1": {"carrying": ""}}}) == {"carrier": "p0", "other": "p1"}, "Gold carrying it is the one who slips")
 	_check(EndingScene.cast(data, {}) == {"carrier": "p0", "other": "p1"}, "With no pipsport held, the fallback slot carries")
+	var apart := {"cast": {"fallback": "left"}, "steps": [{"do": "move", "who": "carrier", "to": "home", "by": [-1, 0, 0], "time": 1.0}, {"do": "move", "who": "other", "to": "home", "by": [1, 0, 0], "time": 1.0}, {"do": "wait", "time": 1.0}]}
+	_check(EndingScene.cast(apart, {"players": {"p0": {"x": 50, "z": 0}, "p1": {"x": -50, "z": 0}}}) == {"carrier": "p1", "other": "p0"}, "Sent one each way, the pip on the left is the first")
+	var went := EndingScene.compile(apart, _start_at())
+	_check(EndingScene.position_of(went, "carrier", 1.0).is_equal_approx(_start_at().carrier + Vector3.LEFT), "A move may be told from where the pip stood")
+	_check(EndingScene.check(apart).is_empty() and not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "move", "who": "carrier", "to": [0, 0, 0], "by": [1, 0, 0]}]}).is_empty(), "and only from there")
 
 func _world() -> Dictionary:
 	var level := Registry.definition(KEY)
@@ -800,6 +805,11 @@ func _screen(setup: Dictionary) -> void:
 	var away := EndingScene.state(homed, 1.0)
 	_check(back.camera.center == _start_at().camera and is_equal_approx(float(back.camera.size), float(_start_at().camera_size)) and is_equal_approx(float(back.camera.orbit), 0.0), "the camera glides home: the game's own view, unturned")
 	_check(float(away.camera.orbit) > 30.0 and float(away.camera.size) < 5.0, "it was away before it went home")
+	var low := EndingScene.compile({"cast": {"fallback": "p0"}, "steps": [{"do": "camera", "at": [1, 0, 1], "size": 4.0, "time": 1.0, "tilt": 30}, {"do": "wait", "time": 1.0}, {"do": "camera", "home": true, "time": 1.0}, {"do": "wait", "time": 1.0}]}, _start_at())
+	var game := Vector3(3, 13, 10)
+	var lower := EndingScene.view_from(game, 0.0, float(EndingScene.state(low, 1.0).camera.tilt))
+	_check(is_equal_approx(lower.length(), game.length()) and is_equal_approx(rad_to_deg(game.angle_to(lower)), 30.0) and lower.y < game.y, "a tilt brings the view 30 degrees down, as far off as before")
+	_check(is_zero_approx(float(EndingScene.state(low, float(low.duration)).camera.tilt)), "home takes the tilt off again")
 	for bad: Dictionary in [{"do": "bars", "time": 0.5}, {"do": "tint", "color": "nope", "alpha": 0.5}, {"do": "tint", "color": "ffffff", "alpha": 2.0}]:
 		_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [bad, {"do": "wait", "time": 1.0}]}).is_empty(), "a bad %s step is refused" % bad.do)
 	var overlay := Control.new()

@@ -77,7 +77,8 @@ func show_next() -> void:
 		bubble.follow = func() -> Variant: return EndReactions.point_above(layer.get_viewport().get_camera_3d(), stands, layer, tall) if is_instance_valid(stands) and is_instance_valid(layer) and float(next.age) >= 0.0 else null
 		layer.add_child(bubble)
 		next.bubble = bubble
-		_feel(stands, next.mood, true)
+		# A sound is not said, so whoever makes it goes on with what they were doing ("*CRUNCH*" mid bite).
+		if str(next.cue).is_empty(): _feel(stands, next.mood, true)
 	if not is_instance_valid(_teller):
 		_teller = Teller.new()
 		_teller.owner_ = self

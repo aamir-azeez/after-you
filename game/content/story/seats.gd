@@ -1,0 +1,29 @@
+extends RefCounted
+## Where a character of a level stands ("talkers", content/dressing/catalog.gd): one spot a stage, or a list of them, of which the
+## first that fits what is shown is its own. A spot fits when all it asks for holds, so the last one asks for nothing, or the
+## character is not there at all:
+##   "turn": n, "from_turn": n   that turn of the stage, or that one and every later one (as a cue's, services/talk_cues.gd)
+##   "items": {item: spot}       those carried items lie at those spots
+## It is read from the state the world is shown alone, so live play, playback, replay and both phones agree. Between two spots
+## at the same place only the "parts" change.
+
+## The spots of the stage: one, a list, or {}.
+static func here(spots: Dictionary, stage: String) -> Variant:
+	return spots.get(stage, spots.get("*", {}))
+
+static func pick(spots: Variant, state: Dictionary) -> Dictionary:
+	if spots is Dictionary: return spots
+	for spot: Dictionary in spots:
+		if fits(spot, state): return spot
+	return {}
+
+static func fits(spot: Dictionary, state: Dictionary) -> bool:
+	var turn := int(state.get("turn_number", 1))
+	if turn != int(spot.get("turn", turn)) or turn < int(spot.get("from_turn", 1)): return false
+	var items: Dictionary = state.get("mechanisms", {}).get("items", {})
+	for id: String in spot.get("items", {}):
+		if items.has(id) and str(items[id].get("spot", "")) != str(spot.items[id]): return false
+	return true
+
+static func same_place(spot: Dictionary, other: Dictionary) -> bool:
+	return ["at", "y", "yaw", "surface", "does", "sound"].all(func(field: String) -> bool: return spot.get(field) == other.get(field))

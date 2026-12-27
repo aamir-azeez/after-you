@@ -55,6 +55,6 @@ static func problems() -> Array[String]:
 static func emitter_problems(name: String, spec: Dictionary) -> Array[String]:
 	var found: Array[String] = []
 	if not has_range(str(spec.get("reach", ""))): found.append("Place sound %s has no range" % name)
-	if not (spec.get("clip") is AudioStreamWAV): found.append("Place sound %s has no WAV clip" % name)
+	if not (SoundCues.clip(spec) is AudioStreamWAV): found.append("Place sound %s has no WAV clip" % name)
 	if not (spec.get("db") is float): found.append("Place sound %s has no level" % name)
 	return found

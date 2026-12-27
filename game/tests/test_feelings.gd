@@ -4,6 +4,7 @@ extends SceneTree
 const Feelings = preload("res://presentation/feelings.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const Personality = preload("res://services/personality.gd")
+const TalkWindow = preload("res://presentation/talk/talk_window.gd")
 const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
@@ -50,6 +51,7 @@ func _curves() -> void:
 
 func _stickers() -> void:
 	for id: String in DirAccess.get_directories_at(Sticker.FOLDER):
+		if TalkWindow.FOLDER == Sticker.FOLDER + id + "/": continue
 		for feeling: String in Feelings.LIST:
 			var entry: Dictionary = Feelings.LIST[feeling]
 			if id == Sticker.PIP and not entry.has("marks"): continue
@@ -93,7 +95,8 @@ func _character(id: String) -> void:
 			who.advance(STEP, PackedVector3Array(), false)
 			high = maxf(high, who._body.position.y)
 			faces[who._face.shown] = true
-		_check(faces.has(Feelings.LIST[feeling].face), "%s shows %s on its face" % [id, feeling])
+		var own: String = who._meta.get("faces", {}).get(String(Feelings.LIST[feeling].face), Feelings.LIST[feeling].face)
+		_check(faces.has(StringName(own)), "%s shows %s on its face" % [id, feeling])
 		_check(who._body.transform == Transform3D.IDENTITY and who._feeling.is_empty(), "%s stands as before after %s" % [id, feeling])
 		if feeling == "startled": _check(high > 0.25, "%s jumps (%s m)" % [id, high])
 		# And so do its parts: one the clips never turn must not keep what the feeling added to it.

@@ -277,7 +277,10 @@ const STILL_MOVES := 2
 const PROP_NONE := {
 	"rug": "lies flat on the floor",
 	"path": "lies flat on the floor",
+	"ink_circle": "is ink on a surface",
+	"ink_steps": "is ink on the floor",
 	"bank": "is ground itself",
+	"pier": "is ground itself",
 	"tuft": "a few millimetres tall",
 	"shells": "a few millimetres tall",
 	"ivy": "hangs on a wall",

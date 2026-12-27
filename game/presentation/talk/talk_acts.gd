@@ -73,7 +73,7 @@ func line(acts: Array, speaker: String, plan: Dictionary = {}, text: String = ""
 	return wait
 
 ## The line is `at` seconds past its first word, before 0 while its words wait. Told on after its end too: whoever still has
-## an action of theirs to land starts the next one only then.
+## an action of theirs to land, or only just begun, starts the next one after it.
 func reached(at: float) -> void:
 	var held: Array[String] = []
 	var next := 0
@@ -88,7 +88,7 @@ func reached(at: float) -> void:
 			next += 1
 	if at >= 0.0 and not _on_hit: _heard()
 
-## The rest of the line came at once: what was still to come is not made up for, whoever would have ended in a pose stands in it.
+## The rest of the line came at once, by a tap: what was still to come is not made up for, whoever would have ended in a pose stands in it.
 func through() -> void:
 	var last := {}
 	for act: Dictionary in _left: last[act.who] = act
@@ -123,7 +123,7 @@ func _ids(act: Dictionary) -> Array:
 	return ["p0", "p1"] if who == "both" else [who]
 
 func _landing(id: String) -> bool:
-	if id not in _started: return false
+	if reduced or id not in _started: return false
 	var stands := _stands(id)
 	return stands != null and stands.has_method("landing") and stands.landing()
 

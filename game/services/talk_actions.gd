@@ -105,6 +105,14 @@ static func waiting(id: String) -> Array[String]:
 static func length(act: Array) -> float:
 	return float(act.back()[0]) if not act.is_empty() else 0.0
 
+## An action that lands nowhere is seen this long before the same one's next (s).
+const SEEN := 0.5
+
+## Whether a row `now` seconds in still has something to show before the next one may take its place: its last hit, or for one
+## without any a moment of it.
+static func busy(row_: Dictionary, now: float) -> bool:
+	return not row_.is_empty() and now < float(row_.hit.back() if row_.has("hit") else SEEN)
+
 ## How many of a row's hits lie after `was` and up to `now`.
 static func hits(row_: Dictionary, was: float, now: float) -> int:
 	return row_.get("hit", []).filter(func(at: float) -> bool: return at > was and at <= now).size()

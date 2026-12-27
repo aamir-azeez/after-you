@@ -472,6 +472,7 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 			walls.append(shape)
 			continue
 		if str(prop.get_meta("dressing_kind")) == "bank": grounds.append(shape.merged({"bank": prop}))
+		if str(prop.get_meta("dressing_kind")) == "pier": grounds.append(shape)
 		if not parts.has(prop): parts[prop] = []
 		parts[prop].append(shape)
 	var found: Array[String] = []

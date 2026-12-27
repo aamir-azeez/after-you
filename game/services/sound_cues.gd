@@ -7,6 +7,7 @@ extends RefCounted
 ## holds only players and the rules that pick a pitch.
 
 const Index = preload("res://content/chapters/index.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 ## A place with no bed: shared and never written.
 const NO_BEDS := []
 ## Where each music track may start, in seconds, keyed by the track file's base
@@ -269,6 +270,10 @@ const CUES := {
 	"lever_pulled": {"clip": LEVER, "range": Vector2(-1.0, 1.0), "priority": 2},
 	"switch_set": {"clip": SWITCH, "range": Vector2(-1.0, 1.0), "priority": 2},
 	"handoff_offered": {"clip": THROW, "range": Vector2(-2.0, 2.0), "priority": 2},
+	# The stamp keeper: one stamp, the handle in the ink, the big one, for films. A clip that is a path is loaded the first time it sounds (clip()).
+	"keeper_thump": {"clip": "res://assets/audio/keeper-thump.wav", "range": Vector2(-1.0, 1.0), "fixed": true},
+	"keeper_dip": {"clip": "res://assets/audio/keeper-dip.wav", "range": Vector2(-1.0, 1.0), "fixed": true},
+	"keeper_smash": {"clip": "res://assets/audio/keeper-smash.wav", "range": Vector2(-1.0, 1.0), "fixed": true, "priority": 3},
 	# The Lighthouse tower bell: the same bell, a fourth or so lower.
 	"tower_bell": {"clip": BELL, "range": Vector2(-5.0, -3.0), "voice": "long", "priority": 3, "clear": true},
 	"ball_home": {"clip": READY, "range": Vector2(0.0, 3.0)},
@@ -531,8 +536,11 @@ const PLACE := {"pan": 0.6, "pan_steps": 5, "dull_hz": 4500.0, "voices": 3,
 ## Sounds that loop at a place in a level: `clip`, `db` beside it and `reach` (a PLACE
 ## range, required); they follow the Sound slider. A dressing prop sounds one by naming
 ## it ("sound": name), and "stages": [stage ids] keeps it to those stages. No level code.
-## None yet: the stamp keeper's hum is the first to come (agent-docs/AUDIO.md).
-const EMITTERS := {}
+## A character sounds one while it rests (a "talkers" spot's "sound"). "stamp_keeper" is his hum with
+## the three thumps in its gaps, on the clock he works to (presentation/kit/talker.gd rest()).
+const EMITTERS := {
+	"stamp_keeper": {"clip": "res://assets/audio/stamp-keeper-work.wav", "db": -16.0, "reach": "landmark"},
+}
 
 ## The mix every sound plays through (services/audio_mix.gd). Times are seconds,
 ## levels dB, cutoffs Hz.
@@ -552,6 +560,7 @@ const MIX := {
 	"master": {"threshold_db": -6.0, "ratio": 2.0, "attack_us": 20000.0, "release_ms": 250.0, "ceiling_db": -1.0},
 	"muffle": {"hz": 600.0, "db": -4.0, "in": 0.25, "out": 0.25},
 	"doze": {"hz": 1600.0, "db": -2.5, "in": 0.6, "out": 0.12},
+	"quiet": {"in": 1.6, "out": 1.2},
 	"duck": {"music_db": -6.0, "ambience_db": -2.5, "attack": 0.06, "hold": 0.4, "release": 0.8},
 	"hush": {"db": -12.0, "attack": 0.15, "hold": 1.0, "release": 1.2},
 	"card": 0.6,
@@ -705,12 +714,17 @@ static func beds(place: String) -> Array:
 	var chapter := Index.data(place)
 	return chapter.beds if not chapter.is_empty() else BEDS.get(place, NO_BEDS)
 
+## The sound of a cue or a place sound: its "clip", loaded now when that is a path.
+static func clip(entry: Dictionary) -> AudioStream:
+	var own: Variant = entry.get("clip")
+	return LazyScripts.fetch(own) if own is String else own
+
 ## Problems with the tables, for the soundscape test.
 static func problems() -> Array[String]:
 	var found: Array[String] = []
 	for key: String in CUES:
 		var cue: Dictionary = CUES[key]
-		if not (cue.get("clip") is AudioStream): found.append("Cue %s has no clip" % key)
+		if not (clip(cue) is AudioStream): found.append("Cue %s has no clip" % key)
 		if not (cue.get("range") is Vector2) or cue.range.x > cue.range.y: found.append("Cue %s has no pitch range" % key)
 		if cue.has("voice") and cue.voice != "long": found.append("Cue %s names an unknown voice" % key)
 		if cue.has("gain") and not (cue.gain is Vector2): found.append("Cue %s has a bad gain span" % key)

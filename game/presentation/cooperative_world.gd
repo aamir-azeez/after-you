@@ -925,6 +925,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 			if authored.id == state.get("stage_id", ""): show_stage(authored)
 	if not state.has("players"): return
 	note_tick(state)
+	if not _moves_on.is_empty(): _reseat(state)
 	_active_player = str(state.active_slot)
 	for slot: String in state.players: _floors[slot] = str(state.players[slot].get("surface_id", ""))
 	# Placed at once, a spirit is where its deck is: nothing to take along.

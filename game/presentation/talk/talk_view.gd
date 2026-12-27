@@ -152,7 +152,7 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 func tapped() -> void:
 	if _held or _closing: return
 	if not _out and not _may_start(): _tapped = true
-	elif not _out: _all_out()
+	elif not _out: _through()
 	elif _replies.is_empty(): _next()
 
 func _may_start() -> bool:
@@ -179,6 +179,21 @@ func close() -> void:
 	for button: Button in _buttons: button.visible = false
 	if soundscape != null and soundscape.has_method("stop_talk"): soundscape.stop_talk()
 
+## No words up, for a picture the talk stops at; a tap goes on.
+func rest() -> void:
+	panel.close()
+	moment.close()
+	_drop_bubble()
+	_label = null
+	_look = null
+	_replies = []
+	_out = true
+	_waiting = true
+
+## Where its buttons and its plank are: nothing else opens there.
+func taken() -> Array:
+	return [_box.get_transform() * panel.place()] + _buttons.map(func(button: Button) -> Rect2: return button.get_rect())
+
 func _picked(index: int) -> void:
 	if not _held and not _closing: picked.emit(index)
 
@@ -187,10 +202,15 @@ func _next() -> void:
 	_waiting = false
 	go_on.emit()
 
+## The rest of the letters at once.
+func _through() -> void:
+	if acts != null: acts.through()
+	_all_out()
+
+## Every letter is up. An action still waiting for the one before it has its turn yet (_process()).
 func _all_out() -> void:
 	_out = true
 	_waiting = true
-	if acts != null: acts.through()
 	if _label != null: _label.visible_characters = -1
 	if not _replies.is_empty():
 		if _look == null: panel.say(_answerer(), "normal", "", _replies)
@@ -213,7 +233,7 @@ func _process(delta: float) -> void:
 	if not _out:
 		if not _may_start(): return
 		if _tapped:
-			_all_out()
+			_through()
 			return
 	_at += delta
 	if _out:

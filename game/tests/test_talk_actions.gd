@@ -358,8 +358,42 @@ func _turns() -> void:
 	acts.reached(0.0)
 	_same(told.size(), 1, "then hear it")
 	acts.stop()
+	# The snap winds up longer than the one word before it: the shake is seen first all the same.
+	line.call("crab", "<claw_shake> Bim <claw_snap> bom.")
+	var shook := 0.0
+	for _step in 240:
+		step.call()
+		if here.crab._clip == "claw_shake": shook += STEP
+	_check(shook >= TalkActions.SEEN - STEP, "One that lands nowhere is seen before the next (%.2f s)" % shook)
+	_same(heard.cues, snap, "which still lands")
+	acts.stop()
+	for each: Array in [["panel", true], ["moment", true], ["panel", false]]: _on_the_plank(here, acts, heard, each[0], each[1], clack + snap if each[1] else clack)
 	for id: String in here: here[id].free()
 	heard.free()
+
+## Two actions in a line said through the talk's own view, the first still to land as the last letter comes: the second has its
+## turn after it, unless a tap brought the rest.
+func _on_the_plank(here: Dictionary, acts: RefCounted, heard: Node, place: String, waits: bool, lands: Array) -> void:
+	heard.cues.clear()
+	var view: Control = TalkView.new()
+	root.add_child(view)
+	view.open(func() -> Control: return TalkSticker.new(), [] as Array[Button])
+	view.acts = acts
+	var read := TalkActions.take("<claw_clack> Bim. <claw_snap> Bom.")
+	view.say({"place": place}, "crab", read.text, 1.0, Callable(), acts.line(read.acts, "crab", TalkVoice.plan("crab", read.text, "normal"), read.text))
+	var out := false
+	for step in 300:
+		view._process(STEP)
+		if not out and view._label.visible_characters > 0 and not waits: view.tapped()
+		if view._out and not out:
+			out = true
+			_check(here.crab.landing() or not waits, "The words are out before the first one landed")
+		here.crab.advance(STEP, PackedVector3Array(), false)
+	_same([out, heard.cues], [true, lands], "%s: %s" % [place, "the second has its turn after the first" if waits else "a tap through does not make up for the second"])
+	acts.stop()
+	view.acts = null
+	root.remove_child(view)
+	view.free()
 
 class Told extends RefCounted:
 	var times: Array = []
@@ -415,9 +449,34 @@ func _camera() -> void:
 	_check(most > 0.0005 and most < 0.03, "A small shake (%.4f m)" % most)
 	_check(lens.position.is_equal_approx(home), "and the view is back where it was")
 	lens.free()
+	_high_up()
+
+## On a deck high over the level's lowest floor the camera goes straight to the speaker and back: never by way of what is under it.
+func _high_up() -> void:
+	var own := Camera3D.new()
+	own.size = 9.0
+	root.add_child(own)
+	own.look_at_from_position(Vector3(12, 34, 20), Vector3(0, 9, 0))
+	var level := TalkCamera.of_ortho(own)
+	var close := TalkCamera.view(Vector3(1, 9.8, 0), 10.0, 14.0, 2.5)
+	var lens: Camera3D = TalkCamera.new()
+	root.add_child(lens)
+	lens.cut(level)
+	for goal: Dictionary in [close, level]:
+		lens.go(goal, 1.0)
+		var off := 0.0
+		for _step in 20:
+			lens._process(0.05)
+			off = maxf(off, absf(lens.now.aim.y - 9.8))
+		_check(lens.arrived() and off < 0.01, "It looks at the deck all the way (%.2f m off)" % off)
+	var off_axis: float = (lens.now.aim - own.position).cross(own.basis.z).length()
+	_check(off_axis < 0.01 and is_equal_approx(lens.now.tall, own.size), "and ends on the level camera's own line, as wide as it (%.3f m off)" % off_axis)
+	lens.free()
+	own.free()
 
 ## No clip of a character goes farther ahead than its row says: then it is the "near" one, which stays closer.
 func _reach() -> void:
+	var measured: Array[String] = []
 	for id: String in ["elder", "crab", "otter"]:
 		var talker: Node3D = Talker.new()
 		root.add_child(talker)
@@ -425,12 +484,14 @@ func _reach() -> void:
 		for action: String in TalkActions.table(id):
 			var row := TalkActions.row(id, action)
 			if not row.has("reach"): continue
+			measured.append(id + " " + action)
 			var far := _farthest(talker, row)
 			_check(far <= float(row.reach), "%s %s goes %.2f m ahead, its row says %.2f" % [id, action, far, row.reach])
 			var near := _farthest(talker, row.merged({"clip": row.near} if row.has("near") else {"room": 0.4}, true))
 			_check(near < far - 0.3, "and close to somebody only %.2f" % near)
 			_check(talker._body.transform.is_equal_approx(Transform3D.IDENTITY), "standing where it stood after it")
 		talker.free()
+	_check("crab point" in measured and "crab claw_point" in measured, "The crab's pointing claw is measured under both its names")
 
 func _farthest(talker: Node3D, row: Dictionary) -> float:
 	var most := 0.0

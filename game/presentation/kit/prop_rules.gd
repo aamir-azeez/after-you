@@ -217,16 +217,16 @@ static func faults(spec: Dictionary, stage: Dictionary) -> Array:
 	return found
 
 ## A prop as the overlap rule sees it ({} for one nothing stands in: flat
-## props and banks): {rect, round, low, high}.
+## props and banks): {rect, round, low, high}. A pier ends at its planks: its rail is beside what stands on them.
 static func solid(spec: Dictionary, floor_heights: Dictionary) -> Dictionary:
 	var extent := Props.extent(spec)
 	if bool(extent.flat) or str(spec.get("kind", "")) == "bank": return {}
 	var base := float(floor_heights.get(str(spec.get("surface", "")), 0.0)) + float(extent.base)
-	return {"rect": extent.rect, "round": str(spec.get("kind", "")) not in SQUARE_KINDS, "low": base, "high": base + float(extent.height)}
+	return {"rect": extent.rect, "round": str(spec.get("kind", "")) not in SQUARE_KINDS, "low": base, "high": float(pier_ground(spec, floor_heights).top) if str(spec.get("kind", "")) == "pier" else base + float(extent.height)}
 
 ## --- Resting on the ground ------------------------------------------------------
 ## Every prop rests on ground (a floor with its lip LIP past its rectangle, a
-## crossing's deck, a bank, or ground a world lays as data: the view's
+## crossing's deck, a bank, a pier, or ground a world lays as data: the view's
 ## "grounds"), or stands in water down to its bed. A prop resting on nothing
 ## floats over the void or the water past an island's edge. The placer settles
 ## every prop onto ground (content/dressing/placement.gd settle()) and the lint
@@ -266,6 +266,10 @@ static func grounds(view: Dictionary, banks: Array = []) -> Array:
 ## A bank's ground: its top layer's top over its rectangle.
 static func bank_ground(spec: Dictionary, floor_heights: Dictionary) -> Dictionary:
 	return {"rect": Props.extent(spec).rect, "top": float(floor_heights.get(str(spec.get("surface", "")), 0.0)) + Props.bank_top(spec) / 100.0}
+
+## A pier's: its planks.
+static func pier_ground(spec: Dictionary, floor_heights: Dictionary) -> Dictionary:
+	return {"rect": Props.extent(spec).rect, "top": float(floor_heights.get(str(spec.get("surface", "")), 0.0)) + float(spec.get("y", 0)) / 100.0, "name": "pier"}
 
 ## Points over where a prop rests (kit/props.gd FOOT_SHARE of its footprint,
 ## a line along its length), metres; empty for a prop that rests on no floor

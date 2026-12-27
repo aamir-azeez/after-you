@@ -9,6 +9,7 @@ const Room = preload("res://presentation/talk/talk_room.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
 const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
 const GoOn = preload("res://presentation/talk/talk_go_on.gd")
+const TalkWindow = preload("res://presentation/talk/talk_window.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const TalkNotes = preload("res://services/talk_notes.gd")
 const Personality = preload("res://services/personality.gd")
@@ -19,6 +20,7 @@ const Bubble = preload("res://presentation/talk/talk_bubble.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
+const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const FIXTURES := "res://tests/fixtures/talk/"
 var checks := 0
 var failures := 0
@@ -39,10 +41,48 @@ func _initialize() -> void:
 	_room()
 	_framing()
 	_shipped()
+	_windows()
+	_window_pips()
 	for end: String in ["-seen.json", "-notes.json"]:
 		if FileAccess.file_exists(file + end): DirAccess.remove_absolute(file + end)
 	print("TALK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## Every window drawn so far has its drawings and their times, and opens over nobody.
+func _windows() -> void:
+	for name: String in ResourceLoader.list_directory(TalkWindow.FOLDER):
+		if name.get_extension() != "webp": continue
+		var look := {"look": name.get_basename()}
+		var rows := TalkWindow.rows(look)
+		var sheet: Texture2D = load(TalkWindow.sheet(look))
+		_check(sheet.get_width() == sheet.get_height() * rows.holds.size() and int(rows.get("rang", 0)) < rows.holds.size(), "%s has a time for each drawing" % name)
+		_check(TalkWindow.drawing(rows, 0.0, false) == 0 and TalkWindow.drawing(rows, 0.0, true) == rows.holds.size() - 1, "%s starts with the first, and shows the last under Reduce motion" % name)
+	_check(TalkWindow.drawing({"holds": [1.0, 1.0]}, 9.0, false) == 1 and TalkWindow.drawing({"holds": [1.0, 1.0], "loop": true}, 9.5, false) == 1 and TalkWindow.drawing({"holds": [1.0, 1.0], "loop": true}, 8.5, false) == 0, "One goes round, the other stays")
+	_check(TalkWindow.sheet({"look": "window_1", "variant": 9}) == TalkWindow.sheet({"look": "window_1"}) and TalkWindow.sheet({"look": "nobody"}).is_empty(), "A variant nobody drew is the plain one, a look nobody drew is none")
+	var safe := Rect2(40, 0, 1200, 720)
+	var bell := Rect2(700, 260, 90, 120)
+	for taken: Array in [[], [Rect2(500, 200, 160, 200)], [Rect2(500, 200, 160, 200), Rect2(820, 200, 160, 200)]]:
+		var here := TalkWindow.spot(bell, safe, taken)
+		_check(safe.encloses(here) and not here.intersects(bell) and not taken.any(func(rect: Rect2) -> bool: return rect.intersects(here)), "A window opens beside the bell and over nobody: %s" % here)
+	_check(safe.encloses(TalkWindow.spot(Rect2(), safe, [])), "and with no bell in sight it still has a place")
+
+class StillPip extends Node3D:
+	func outfit() -> Dictionary:
+		return {}
+
+## A window draws every frame, and asks for each pip's picture only once while it waits.
+func _window_pips() -> void:
+	Snapshots.release_cached()
+	var window := TalkWindow.new()
+	var pip := StillPip.new()
+	window.pips = func(_slot: String) -> Node3D: return pip
+	for _frame in 3:
+		for slot: String in ["p0", "p1"]: window._pip(slot)
+	_same(Snapshots._waiters.values().map(func(waiting: Array) -> int: return waiting.size()), [1, 1], "A window asks for each pip's picture once")
+	Snapshots.release_cached()
+	if Snapshots.renderer() != null: Snapshots.renderer().free()
+	window.free()
+	pip.free()
 
 func _level() -> Dictionary:
 	return TalkScript.read(FIXTURES + "first_steps.json")
