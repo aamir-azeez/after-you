@@ -28,6 +28,8 @@ const FACES := 0.3
 const TURN_FIRST := 0.45
 const LOOPED := 1.6
 const GIVE := 0.2
+## It draws back for room (services/talk_actions.gd "reach") in this many seconds.
+const DRAWS_BACK := 0.3
 
 ## The face for a camera looking down on it (the model's one blend shape, "steep"): none of it up to STEEP_FROM degrees (a
 ## close talk), all of it from STEEP_FULL (the usual level camera, kit/view_fit.gd), part way between.
@@ -98,15 +100,17 @@ func setup(id: String, yaw: float) -> void:
 	advance(0.0, PackedVector3Array(), true)
 
 ## Shows `feeling` (presentation/feelings.gd) with a line it says for `seconds`, or with one it only hears (`aloud` false):
-## the model's own clip for it when it has one, else its face and a move of the body.
+## the model's own clip for it when it has one, else its face and a move of the body. One who only hears it while doing an
+## action goes on with that, and shows it in the face and body.
 func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) -> void:
-	end_action()
+	var busy := acting() and not aloud
+	if not busy: end_action()
 	_scene = false
 	_pace = 1.0
 	_talking = seconds if aloud else 0.0
 	var asked := Feelings.entry(feeling)
 	var clip := str(asked.get("clip", ""))
-	var own: bool = _meta.clips.has(clip) and (aloud or clip != "talk")
+	var own: bool = not busy and _meta.clips.has(clip) and (aloud or clip != "talk")
 	if own or aloud:
 		if not own: clip = "talk"
 		# A short line still gets its taps.
@@ -154,6 +158,28 @@ func let_go() -> void:
 func acting() -> bool:
 	return not _doing.is_empty()
 
+## Its action has a hit still to come.
+func landing() -> bool:
+	return _doing.has("hit") and _did / (_stretch(_doing.clip) if _doing.has("clip") else 1.0) < float(_doing.hit.back())
+
+## The seconds from do_action(row, aim) to its first hit, its turn there included; 0 for an action that never lands.
+func lead(row: Dictionary, aim: Vector3) -> float:
+	if not row.has("hit"): return 0.0
+	var turn := 0.0
+	if aim != Vector3.INF: turn = clampf(log(absf(wrapf(_toward(aim) - rotation.y, -PI, PI)) / FACES) / QUICK, 0.0, TURN_FIRST)
+	return turn + float(row.hit[0]) * (_stretch(row.clip) if row.has("clip") else 1.0)
+
+## It has gone from the first it was aimed at to the "next" (services/talk_actions.gd "sweep").
+func swept() -> bool:
+	return _sweep() > 0.5
+
+func _sweep() -> float:
+	if not _doing.has("next") or _did < 0.0: return 0.0
+	return smoothstep(float(_doing.sweep[0]), float(_doing.sweep[1]), _did / (_stretch(_doing.clip) if _doing.has("clip") else 1.0))
+
+func _toward(point: Vector3) -> float:
+	return atan2(point.x - global_position.x, point.z - global_position.z)
+
 func _rests() -> String:
 	return "talk" if _talking > 0.0 and not _scene else "idle"
 
@@ -174,8 +200,7 @@ func _go_on(delta: float, reduced: bool) -> void:
 	if reduced: return
 	if _did < 0.0:
 		_did += delta
-		var away := _aim - global_position
-		if _did >= 0.0 or absf(wrapf(atan2(away.x, away.z) - rotation.y, -PI, PI)) < FACES: _begin()
+		if _did >= 0.0 or absf(wrapf(_toward(_aim) - rotation.y, -PI, PI)) < FACES: _begin()
 		return
 	var was := _did
 	_did += delta
@@ -282,7 +307,9 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	for change: Array in info.eyes:
 		if float(change[0]) <= at + 0.001: eyes = str(change[1])
 	var face: StringName = EYES.get(eyes, StringName(eyes))
-	if _felt > 0.0 and not _feeling.is_empty() and _feeling.face != Look.NORMAL: face = _feeling.face
+	# An action's own clip has its own eyes; where it leaves them as they are, and else, what it feels shows.
+	var own: bool = acting() and _doing.get("clip", "") == _clip and eyes != "normal"
+	if not own and _felt > 0.0 and not _feeling.is_empty() and _feeling.face != Look.NORMAL: face = _feeling.face
 	if _did >= 0.0 and _doing.has("mood") and not _doing.has("clip"): face = Feelings.entry(_doing.mood).face
 	_face.request(face, reduced)
 	_face.advance(delta, reduced)
@@ -300,13 +327,15 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 		if far >= nearest or far < 0.05: continue
 		nearest = far
 		turn = _yaw + clampf(wrapf(atan2(away.x, away.z) - _yaw, -PI, PI), -TURN, TURN)
-	if _aim != Vector3.INF: turn = atan2(_aim.x - global_position.x, _aim.z - global_position.z)
+	if _aim != Vector3.INF: turn = lerp_angle(_toward(_aim), _toward(_doing.get("next", _aim)), _sweep())
 	rotation.y = turn if reduced else lerp_angle(rotation.y, turn, 1.0 - exp(-delta * (4.0 if _aim == Vector3.INF else QUICK)))
 
 ## The pose laid over its clip now. An action's own clip moves the body by itself: of what it feels only the brows stay.
 func _pose() -> Dictionary:
 	var pose := Feelings.POSE if _feeling.is_empty() else Feelings.body(_feeling, _felt, _stays)
 	if _given > 0.0: pose = Feelings.blend(pose, Feelings.POSE.merged({"brow": pose.brow, "brow_lift": pose.brow_lift}, true), _given)
+	# Somebody is too close ahead for it: it draws back by as much, and comes home as it ends.
+	if _doing.has("room"): pose = pose.merged({"back": float(pose.back) + float(_doing.room) * smoothstep(0.0, DRAWS_BACK, _did) * smoothstep(0.0, DRAWS_BACK, _long() - _did)}, true)
 	return fitted(pose if _doing.has("clip") else Feelings.add(pose, Feelings.act(_doing, _did)))
 
 ## `pose` with what this character has no room for held back (its brows, under a shell).

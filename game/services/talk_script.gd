@@ -149,7 +149,7 @@ static func _ask(line: Dictionary) -> void:
 	if str(line.get("speaker", "")) not in PIPS or str(line.get("mood", "normal")) != "normal": return
 	var text: Variant = line.get("text", "")
 	var said := str(text.back()) if text is Array and not text.is_empty() else str(text)
-	if said.ends_with("?"): line.mood = "thinking"
+	if TalkActions.take(said).text.ends_with("?"): line.mood = "thinking"
 
 static func _word(line: Dictionary, temper: String) -> void:
 	if not line.get("variants") is Dictionary: return

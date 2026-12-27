@@ -411,11 +411,16 @@ func _face() -> void:
 		if not is_instance_valid(figure) or not figure.visible or _walks.has(id): continue
 		var to := _looks_at(id)
 		if to == Vector3.INF: continue
-		var turn := TURN_CLOSE if _close_up and _speaker in [id, "both"] else TURN
-		var away := to - figure.global_position
-		var yaw := _ahead + clampf(wrapf(atan2(away.x, away.z) - _ahead, -PI, PI), -turn, turn)
-		if "attend" in figure: figure.attend = figure.global_position + Vector3(sin(yaw), 0, cos(yaw)) * 2.0
-		elif "facing_target" in figure: figure.facing_target = yaw
+		var seen := seen_from(id, figure.global_position, to)
+		if "attend" in figure: figure.attend = seen
+		elif "facing_target" in figure: figure.facing_target = atan2(seen.x - figure.global_position.x, seen.z - figure.global_position.z)
+
+## Where `id` at `from` turns to for `to`: as far away, and never so far round that its face is lost to the camera.
+func seen_from(id: String, from: Vector3, to: Vector3) -> Vector3:
+	var turn := TURN_CLOSE if _close_up and _speaker in [id, "both"] else TURN
+	var away := to - from
+	var yaw := _ahead + clampf(wrapf(atan2(away.x, away.z) - _ahead, -PI, PI), -turn, turn)
+	return from + Vector3(sin(yaw), 0, cos(yaw)) * Vector2(away.x, away.z).length()
 
 func _looks_at(id: String) -> Vector3:
 	if looks.has(id): return looks[id]

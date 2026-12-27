@@ -8,7 +8,7 @@
  ],
  "godot_import": "animation/remove_immutable_tracks=false",
  "actions": {
-  "cane_point": {"turn": true, "until": "point"},
+  "cane_point": {"turn": true, "sweep": [1.05, 1.5], "near": "cane_point_near", "reach": 1.16, "until": "point"},
   "cane_tap": {"hit": [0.54, 1.05], "sound": "cane_tap", "until": "nod"},
   "cane_shake": {"turn": true, "mood": "mad", "until": "point"},
   "cane_lean": {"until": "nod"},
@@ -185,6 +185,17 @@
    ],
    "blinks": []
   },
+  "cane_point_near": {
+   "length": 2.583,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
   "cane_tap": {
    "length": 1.792,
    "loop": false,
@@ -243,19 +254,11 @@
      "normal"
     ],
     [
-     0.375,
-     "thinking"
+     0.333,
+     "drowsy"
     ],
     [
-     1.458,
-     "thinkingside"
-    ],
-    [
-     2.083,
-     "thinking"
-    ],
-    [
-     2.458,
+     2.5,
      "normal"
     ]
    ],
@@ -394,6 +397,6 @@
   "ArmR": 284
  },
  "height_m": 1.121,
- "bytes": 419076,
+ "bytes": 436320,
  "eye_rise": 0.05761
 }
