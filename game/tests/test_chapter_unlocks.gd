@@ -199,7 +199,7 @@ func _new_walk() -> void:
 			if not level.is_empty(): cleared.append(level)
 			var state := Unlocks.keep(Unlocks.progress([], {}, {}, bought, cleared.map(_key)), "", true, KEPT)
 			_check(_reached_levels(state) == _allowed(cleared), "New player (%s) after %s: %s" % [bought, cleared, _reached_levels(state)])
-			var open := _allowed(cleared).filter(func(item: String) -> bool: return bought or not Registry.descriptor(_key(item)).premium)
+			var open := _allowed(cleared).filter(func(item: String) -> bool: return bought or not (Registry.descriptor(_key(item)).premium or Unlocks.price(_key(item)) > 0))
 			_check(ORDER.filter(func(item: String) -> bool: return Unlocks.open(_key(item), state)) == open, "And open: %s after %s" % [bought, cleared])
 		_check(FileAccess.get_file_as_string(KEPT) == JSON.stringify({"levels": []}), "A new player's record is empty")
 	DirAccess.remove_absolute(KEPT)
