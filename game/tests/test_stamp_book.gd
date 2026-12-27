@@ -192,7 +192,7 @@ func _backups() -> void:
 	_check(BackupPlan.entries(root_folder).any(func(entry: Dictionary) -> bool: return entry.path == StampBook.PATH.get_file()), "The phone's backup lists the stamp book")
 	DirAccess.remove_absolute(root_folder.path_join(StampBook.PATH.get_file()))
 	DirAccess.remove_absolute(root_folder)
-	var cloud := Bundle.decode(Bundle.encode(Bundle.collect({}, 0, {}, {}, {}, held)))
+	var cloud := Bundle.decode(Bundle.encode(Bundle.collect({}, 0, {}, {}, {}, null, held)))
 	_check(Bundle.stamp_marks(cloud) == held, "The cloud copy carries them")
 	var older := Bundle.decode(Bundle.encode(Bundle.collect({}, 0, {}, {})))
 	_check(not older.is_empty() and Bundle.stamp_marks(older).is_empty(), "A copy without any reads as one with none")
