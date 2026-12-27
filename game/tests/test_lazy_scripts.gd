@@ -13,6 +13,8 @@ extends SceneTree
 ##   is waited for by the main thread without a stall.
 ## - A resource the engine shows before its values are in (every imported model,
 ##   sound and font, held open here mid load) is never handed over half loaded.
+## - A queued load that connects resources to each other ends while the main
+##   thread waits for it and draws no frame, and its connections are made.
 ## - Overlapping cold scripts and scenes loaded at once on six threads, the
 ##   queue and the main thread all finish.
 ## test_shared_paths.gd (ai) keeps every other load out of the game's scripts.
@@ -36,6 +38,7 @@ func _run() -> void:
 	await _tapped_first()
 	await _scene_ahead()
 	await _half_loaded()
+	await _connected()
 	await _overlapping_loads()
 	LazyScripts.release()
 	_remove_dir()
@@ -273,6 +276,37 @@ metadata/part = ExtResource("1")
 
 ## Scripts and scenes that preload each other in overlapping trees, none
 ## loaded yet, loaded all at once from every side.
+## The engine makes connections between resources loaded on a pool thread on the main thread's next
+## deferred calls, and its load_threaded_get on any other thread waits for that. A main thread waiting
+## for the load runs none, so the queue must end without them. The main thread never claims the load
+## here (status() only looks), as when the queue sees it end first.
+func _connected() -> void:
+	var paths: Array[String] = []
+	for index in 3:
+		paths.append(_write("connected_%d.tres" % index, """[gd_resource type="GradientTexture1D" load_steps=2 format=3]
+
+[sub_resource type="Gradient" id="1"]
+
+[resource]
+gradient = SubResource("1")
+"""))
+		LazyScripts.request(paths[index])
+	var until := Time.get_ticks_msec() + 5000
+	while LazyScripts.busy() and Time.get_ticks_msec() < until: OS.delay_usec(200)
+	var ended := not LazyScripts.busy()
+	_check(ended, "Loads that connect their resources end with no frame drawn")
+	# Stuck without the fix: frames let it go, so the run ends and says so.
+	while LazyScripts.busy(): await process_frame
+	if not ended: return
+	for path: String in paths:
+		var texture := LazyScripts.take(path) as GradientTexture1D
+		_check(texture != null and texture.gradient.changed.get_connections().size() == 1, "A taken texture hears its gradient change")
+	_check(LazyScripts._owing == 0, "Nothing is left to collect")
+	# Loaded again after it was let go: the engine kept no old token of it.
+	LazyScripts.request(paths[0])
+	while LazyScripts.busy() and Time.get_ticks_msec() < until + 5000: OS.delay_usec(200)
+	_check(LazyScripts.fetch(paths[0]) is GradientTexture1D and LazyScripts.take(paths[0]) is GradientTexture1D, "It loads again the same way")
+
 func _overlapping_loads() -> void:
 	var leaves: Array[String] = []
 	for index in range(12): leaves.append(_write("leaf_%d.gd" % index, _body("extends Node\n", index)))
