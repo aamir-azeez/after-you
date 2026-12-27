@@ -25,6 +25,9 @@ const MOST_DRAWS := 580
 ## Tide's second stage: 213,204).
 const MOST_TRIANGLES := 240000
 
+const StoryRun = preload("res://tests/story_run.gd")
+const ChapterIndex = preload("res://content/chapters/index.gd")
+
 func _suite() -> String:
 	return "world_looks"
 
@@ -33,7 +36,12 @@ func _run() -> void:
 		var definition := Registry.definition(key)
 		if definition.is_empty() or definition.get("stages", []).is_empty(): continue
 		for index in range(definition.stages.size()):
-			await _census(key, definition, index)
+			if StoryRun.checks_stage(key, str(definition.stages[index].id)): await _census(key, definition, index)
+	# No story changes what this replay draws (tests/test_story_looks.gd runs this again).
+	if ChapterIndex.story_on():
+		print("WORLD LOOKS: %d checks, %d failures" % [checks, failures])
+		quit(1 if failures else 0)
+		return
 	var key := "turn-of-the-tide@3"
 	var stages := _snapshots(key)
 	_check(stages.size() == 2, key + ": both stages replay from their fixtures")

@@ -540,11 +540,17 @@ step_seats 15.8
 sticker_maker 8.8
 stone_hops 2
 store_loading_feedback 11.4
+story_layer 4
+story_lint 8
+story_looks 7
+story_on 23
+story_talks 22
 string_line_breaks 4
 subclass_statics 0.6
 subscription_access 10.6
 swing_piece 7.2
 swing_span 0.8
+talk_actions 2
 tap_reliability 18.6
 tester_switches 2.8
 tester_switches_screen 10.2

@@ -23,6 +23,7 @@ const Placement = preload("res://content/dressing/placement.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
+const StoryRun = preload("res://tests/story_run.gd")
 ## Two same-facing faces closer than this (metres) z-fight on some depth
 ## buffers at the chapter camera's distance; real gaps are a few millimetres.
 ## A chapter whose camera has coarser depth steps needs more (min_gap()).
@@ -81,17 +82,21 @@ func _check(value: bool, message: String) -> bool:
 
 func _run() -> void:
 	for key: String in Catalog.keys():
+		if ChapterIndex.story_on() and _checked_stages(key).is_empty(): continue
 		_check(key in ChapterIndex.every_key(), "Dressing is filed under a registered chapter key: " + key)
 		var data := Catalog.for_key(key)
 		for stage: Variant in data.get("props", {}).keys():
 			_check(stage == "*" or stage in _stage_ids(key), "Dressing stage exists in %s: %s" % [key, stage])
-		for stage_id: String in _stage_ids(key):
+		for stage_id: String in _checked_stages(key):
 			_lint(key, stage_id, _stage_view(key, stage_id), data)
-		_check_water_dressing(key, data)
-	_check_extents()
+		if not ChapterIndex.story_on(): _check_water_dressing(key, data)
 	_check_built_worlds()
 	_check_coplanar_worlds()
-	_check_world_text_kit()
+	# What no story adds to is checked once, with the story off (tests/test_story_lint.gd runs this again).
+	if not ChapterIndex.story_on():
+		_check_extents()
+		_check_tall_body()
+		_check_world_text_kit()
 	print("DRESSING LINT: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -107,6 +112,18 @@ func _check_water_dressing(key: String, data: Dictionary) -> void:
 
 func _stage_ids(key: String) -> Array:
 	return Placement.stage_ids(key)
+
+func _checked_stages(key: String) -> Array:
+	return _stage_ids(key).filter(func(stage_id: String) -> bool: return StoryRun.checks_stage(key, stage_id))
+
+## A tall box over a whole pad has no face standing on the pad, yet stands there.
+func _check_tall_body() -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3(1.4, 2.4, 1.4)
+	var pad := {"at": Vector2.ZERO, "y": 0.0, "radius": 0.45}
+	_check(_face_stands_in(box, Transform3D(Basis(), Vector3(0, 1.2, 0)), pad), "A tall body covering a whole pad stands in it")
+	_check(not _face_stands_in(box, Transform3D(Basis(), Vector3(0, 3.6, 0)), pad), "One wholly over a pip's head does not")
+	_check(not _face_stands_in(box, Transform3D(Basis(), Vector3(3.0, 1.2, 0)), pad), "One beside it does not")
 
 func _stage_view(key: String, stage_id: String) -> Dictionary:
 	return Placement.stage_view(key, stage_id)
@@ -190,9 +207,11 @@ func _check_extents() -> void:
 ## Builds each dressed world and proves the scenery has no physics.
 func _check_built_worlds() -> void:
 	for key: String in Catalog.keys():
+		var stages := _checked_stages(key)
+		if stages.is_empty(): continue
 		var world := dressed_world(root, key)
 		var views := Placement.chapter_views(key, _stage_ids(key))
-		for stage_id: String in _stage_ids(key):
+		for stage_id: String in stages:
 			show_dressed_stage(world, key, stage_id)
 			var dressed: Array = world.terrain.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node.has_meta("dressing_kind"))
 			var expected := Props.expand(Catalog.stage_props(Catalog.for_key(key), stage_id)).size()
@@ -221,12 +240,14 @@ func _check_built_worlds() -> void:
 ## order.
 func _check_coplanar_worlds() -> void:
 	for key: String in Registry.keys():
+		var stages := _checked_stages(key)
+		if stages.is_empty(): continue
 		var world: Node3D = Registry.world_script(key).new()
 		root.add_child(world)
 		world.set_process(false)
 		world.load_level(Registry.definition(key))
 		var reported: Dictionary = {}
-		for stage_id: String in _stage_ids(key):
+		for stage_id: String in stages:
 			for stage: Dictionary in Registry.definition(key).stages:
 				if stage.id == stage_id: world.show_stage(stage)
 			var gap := min_gap(world)
@@ -256,6 +277,7 @@ func _check_coplanar_worlds() -> void:
 				else: _check(false, message)
 			_check(world.terrain.find_children("*", "MeshInstance3D", true, false).size() > 20, "The coplanar sweep sees the built scenery: %s %s" % [key, stage_id])
 		world.free()
+	if ChapterIndex.story_on(): return
 	for key: String in STEP_ON_KNOWN:
 		for body: String in STEP_ON_KNOWN[key]:
 			_check(step_on_seen.has(key + " " + body), "A known body where a pip must stand no longer stands there, drop it from STEP_ON_KNOWN: %s %s" % [key, body])
@@ -651,7 +673,15 @@ static func _face_stands_in(mesh: Mesh, placed: Transform3D, spot: Dictionary) -
 		var low := Vector2(face.position.x, face.position.z) - Vector2.ONE * small
 		var high := Vector2(face.end.x, face.end.z) + Vector2.ONE * small
 		if PropRules.stands_in(PackedVector2Array([low, Vector2(high.x, low.y), high, Vector2(low.x, high.y)]), face.position.y, face.end.y, spot): return true
-	return false
+	return _holds(faces, Vector3(spot.at.x, float(spot.y) + (PropRules.STEP_ON + PropRules.STEP_HEAD) / 2.0, spot.at.y))
+
+## Whether `point` is inside the closed shape of `faces` (a tall body over a whole spot has no face in it): a
+## ray from it crosses an odd number of them. It leans a little, so it never runs along an edge.
+static func _holds(faces: PackedVector3Array, point: Vector3) -> bool:
+	var crossed := 0
+	for index in range(0, faces.size(), 3):
+		if Geometry3D.ray_intersects_triangle(point, Vector3(1.0, 0.0137, 0.0071), faces[index], faces[index + 1], faces[index + 2]) != null: crossed += 1
+	return crossed % 2 == 1
 
 ## A node's own name, or "~" for an engine-numbered anonymous one.
 static func _label(node: Node) -> String:

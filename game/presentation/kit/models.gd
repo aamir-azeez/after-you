@@ -143,7 +143,8 @@ static func _color(colors: Dictionary, slot: String, path: String, part: String,
 static func _part(path: String, part: String) -> Dictionary:
 	var model := _model(path)
 	if not model.has(part):
-		push_error("Models: %s has no part %s" % [path, part])
+		# A model that is not there said so once (_model).
+		if not model.is_empty() or not _models.has(path): push_error("Models: %s has no part %s" % [path, part])
 		return {}
 	return model[part]
 
@@ -154,6 +155,9 @@ static func _model(path: String) -> Dictionary:
 	var scene := LazyScripts.fetch(path) as PackedScene
 	if scene == null:
 		push_error("Models: cannot load %s" % path)
+		# No such file is a real miss, kept so it is not looked for again (a gull poses every frame). A file that
+		# is there but did not load is read again.
+		if not ResourceLoader.exists(path): _models[path] = model
 		return model
 	var root := scene.instantiate()
 	if root == null:

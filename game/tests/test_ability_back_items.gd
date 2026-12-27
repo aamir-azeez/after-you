@@ -24,12 +24,14 @@ func _backitems() -> void:
 	_yoyo_limits()
 	_refusals()
 
+const RoomsApi = preload("res://services/rooms_api.gd")
+
 func _catalog_rows() -> void:
 	_check([Catalog.code("squirter"), Catalog.code("fishingrod"), Catalog.code("yoyo")] == [6, 7, 8], "Their codes are 6, 7 and 8, never Throw's second one")
 	for id: String in ["squirter", "fishingrod"]:
 		_check(Catalog.rarity(id) == "common" and [1, 2, 3].map(func(at: int) -> int: return Catalog.cooldown(id, at)) == [60, 45, 30] and Catalog.cooldown_unit(id) == Catalog.UNIT_SECONDS, "%s is common and rests 60, 45 and 30 s" % id)
 	_check(Catalog.rarity("yoyo") == "epic" and [1, 2, 3].map(func(at: int) -> int: return Catalog.cooldown("yoyo", at)) == [3, 2, 1] and Catalog.cooldown_unit("yoyo") == Catalog.UNIT_TURNS, "The yo-yo is epic and ready every 3rd, 2nd and every turn")
-	_check(Catalog.BACK_ITEMS_READY or (Catalog.for_sale() == ["sleep", "swap", "throw", "lifesaver"] and Catalog.reads_set() == Catalog.FIRST_SET), "Until the models land no shop shows them and the app does not say it reads them")
+	_check(Catalog.BACK_ITEMS_READY or (Catalog.for_sale() == ["sleep", "swap", "throw", "lifesaver"] and not RoomsApi.capability_headers(HTTPClient.METHOD_GET, "/v2/capabilities").has(RoomsApi.ABILITY_SET_HEADER)), "Until the models land no shop shows them and the app does not say it reads them")
 	# The same numbers as backend/test/fishing.test.ts.
 	_check([Abilities.catch_of("0a1b2c" + "0".repeat(58), "p0", 0), Abilities.catch_of("0a1b2c" + "0".repeat(58), "p1", 41), Abilities.catch_of("ffffff" + "0".repeat(58), "p0", 900)] == [4, 0, 3], "A catch is one whole number sum of the record (%s)" % str([Abilities.catch_of("0a1b2c" + "0".repeat(58), "p0", 0), Abilities.catch_of("0a1b2c" + "0".repeat(58), "p1", 41), Abilities.catch_of("ffffff" + "0".repeat(58), "p0", 900)]))
 

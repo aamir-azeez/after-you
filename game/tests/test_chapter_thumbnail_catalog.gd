@@ -32,5 +32,8 @@ func _initialize() -> void:
 			assert(path != Catalog.small_path(key) and ResourceLoader.exists(path), "Stage picture exists: %s %s" % [key, stage.id])
 			var large := Catalog.large_stage_path(key, str(stage.id))
 			assert(large != Catalog.path(key) and ResourceLoader.exists(large), "Large stage picture exists: %s %s" % [key, stage.id])
+			# A run of one stage draws its picture across the whole card.
+			if stage.id == Registry.definition(key).stages[0].id:
+				assert((load(large) as Texture2D).get_width() >= 960, "A first stage's large picture stays sharp alone: " + key)
 	print("CHAPTER THUMBNAIL CATALOG: %d chapters" % expected.size())
 	quit(0)

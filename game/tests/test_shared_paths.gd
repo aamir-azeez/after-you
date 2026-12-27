@@ -1723,6 +1723,12 @@ func _loads() -> void:
 		var source := _strings_out(str(_sources[path]))
 		for match: RegExMatch in RegEx.create_from_string(calls).search_all(source):
 			_check(false, "%s loads by path itself (line %d): load through services/lazy_scripts.gd fetch(), or request() for a background load" % [path, source.substr(0, match.get_start()).count("\n") + 1])
+	# A queued load by path that preloads a resource which joins its own parts can hang a main thread that waits
+	# for it inside a deferred call (lazy_scripts.gd _owed): no script preloads such a kind.
+	var joined := "preload\\(\"[^\"]+\\.(glb|gltf|obj|tscn|scn|tres|res|material|theme)\"\\)"
+	_check(_found(joined, "const A = preload(\"res://a.glb\")\nconst B = preload(\"res://b.tres\")\nconst C = preload(\"res://c.gd\")\n") == 2, "A preloaded model or resource is found")
+	for path: String in _sources:
+		if not path.begins_with("res://tests/"): _check(_found(joined, str(_sources[path])) == 0, "%s preloads a model, scene or resource: fetch it through services/lazy_scripts.gd" % path)
 	var loader: String = _sources.get(LOADER, "")
 	_check(loader.contains("static var _inflight := \"\"") and _found("ResourceLoader\\.load\\(", loader) == 2 and loader.contains("if _inflight.is_empty() or _starter == id:"), "The loader runs one load at a time; only a load inside a load runs on its own thread")
 
