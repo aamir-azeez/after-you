@@ -232,7 +232,16 @@ const TRY_FIRST_TURN := "First turn"
 const TRY_SECOND_TURN := "Second turn"
 ## An open turns part's turns, numbered.
 const TRY_TURN := "Turn %d"
-const REPLAY_STAGE_TURN := "Stage %d · Turn %d"
+## A saved run's card (presentation/run_card.gd): the one just played, the stages it holds, the fastest.
+const RUN_THIS := "This run"
+const RUN_ALL_STAGES := "All %d stages"
+const RUN_BOTH_STAGES := "Both stages"
+const RUN_GOT_TO_STAGE := "Got to stage %d of %d"
+const RUN_BEST := "Best"
+## A run with no date is told apart by its number.
+const RUN_ATTEMPT := "Attempt %d"
+## The replay's button for the player's other runs of the level.
+const REPLAY_OLDER_RUNS := "Older runs"
 ## Replays preview: the button that lists every turn of a part when its chips do not all fit.
 const TURNS_ALL := "All turns"
 
@@ -1021,8 +1030,6 @@ const HARD_RUN_FAILED := "%s · Hard run"
 const HARD_RUN_DONE := "%s · Hard run done"
 const HARD_RUN_SOLO := "Solo"
 const HARD_RUN_TOGETHER := "With %s"
-const HARD_PART_STAGE := "Stage %d"
-const HARD_PART_SLIP := "The slip"
 const HARD_ROOM_TAG := "Hard"
 
 # Typed share codes and invite links. FRIEND_CODE_INVALID is the existing add-friend error.
@@ -2039,7 +2046,6 @@ const LETTER_LIGHTHOUSE_LINE := "Across the Water"
 # Lighthouse chapter — show collection
 const LIGHTHOUSE_PREVIEW_7F3B08F42FED := "The lighthouse is on."
 # Lighthouse chapter — show collection
-const LIGHTHOUSE_PREVIEW_E569853CE1C8 := "Replay both parts of your saved stages."
 # Lighthouse chapter — confirm checkpoint
 const LIGHTHOUSE_PREVIEW_E1352BA6D9BA := "Record another route?"
 # Lighthouse chapter — show error
@@ -2068,7 +2074,6 @@ const MAIN_A931AA250D92 := "Shared rooms are up to date."
 # Shared replay stage list — heading / label
 const MAIN_C8F7A8FDC485 := "Moments you made together"
 # Shared replay stage list — body text
-const MAIN_4CACA12BCD58 := "Select a completed stage. Watching a replay never changes your room or unfinished turn."
 # Shared replay stage list — body text
 const MAIN_DE8FFD26387B := "No completed stages are saved here yet. Refresh to look for earlier shared memories."
 # Shared memory — toast / status or error
@@ -3377,7 +3382,6 @@ const TEXT := {
 	"lighthouse_preview.1453a93a9bd0": LIGHTHOUSE_PREVIEW_1453A93A9BD0,
 	"lighthouse_preview.8215c097b885": LIGHTHOUSE_PREVIEW_8215C097B885,
 	"lighthouse_preview.7f3b08f42fed": LIGHTHOUSE_PREVIEW_7F3B08F42FED,
-	"lighthouse_preview.e569853ce1c8": LIGHTHOUSE_PREVIEW_E569853CE1C8,
 	"lighthouse_preview.e1352ba6d9ba": LIGHTHOUSE_PREVIEW_E1352BA6D9BA,
 	"lighthouse_preview.ce5202bed332": LIGHTHOUSE_PREVIEW_CE5202BED332,
 	"lighthouse_preview.dc7ede5d9a53": LIGHTHOUSE_PREVIEW_DC7EDE5D9A53,
@@ -3391,7 +3395,6 @@ const TEXT := {
 	"main.2cedb8f94036": MAIN_2CEDB8F94036,
 	"main.a931aa250d92": MAIN_A931AA250D92,
 	"main.c8f7a8fdc485": MAIN_C8F7A8FDC485,
-	"main.4caca12bcd58": MAIN_4CACA12BCD58,
 	"main.de8ffd26387b": MAIN_DE8FFD26387B,
 	"main.2bca37f28163": MAIN_2BCA37F28163,
 	"main.27c2299c47ee": MAIN_27C2299C47EE,

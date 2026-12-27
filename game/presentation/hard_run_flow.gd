@@ -39,8 +39,7 @@ func on() -> bool:
 
 ## _ready: a solo hard open (Main's HardMode.hand_over) or a kept run to watch;
 ## a room screen's run is a hard run while its room is a hard room. A watch
-## starts at its last part, the slip, with the parts before it after it in
-## Replays' part chips.
+## starts at its last part, the slip; the replay's stage bar has the ones before it.
 func claim() -> void:
 	# Claimed once: the premium screen claims before its access check.
 	if host.hard != null: return

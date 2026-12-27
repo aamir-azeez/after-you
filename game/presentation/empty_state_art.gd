@@ -50,7 +50,7 @@ const FOOT_REACH := 24.0
 ## Each list's real card, copied by hand (update both together):
 ## room_hub_screen._add_room_card (154x96 thumbnail, 132x50 action, 14/12 pad),
 ## friends_screen._friend_row (116 tall, 64 px avatar, 16 pad) and
-## replays_flow._replay_row_card (128x72 thumbnail, 28/20 pad). "slot" is the
+## run_card.build (128x72 thumbnail, 28/20 pad). "slot" is the
 ## picture (thumbnail or avatar); "preview" adds the wide Replays preview card.
 const CARDS := {
 	"room": {"height": 120.0, "radius": 16.0, "pad": Vector2(14, 12), "slot": Vector2(154, 96), "slot_radius": 8.0, "button": Vector2(132, 50)},
