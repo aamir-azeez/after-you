@@ -152,7 +152,7 @@ func _character() -> void:
 	var elder: Node3D = Talker.new()
 	root.add_child(elder)
 	elder.setup("elder", 0.0)
-	var point := TalkActions.row("elder", "cane_point")
+	var point := TalkActions.row("elder", "cane_point").merged({"hold": true})
 	elder.do_action(point, side, Callable(), false, true)
 	elder.advance(STEP, PackedVector3Array(), false)
 	_check(elder.acting() and elder._clip == point.clip and elder._did >= elder._long(), "Tapped through, a held pose is there at once")
