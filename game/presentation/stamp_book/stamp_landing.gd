@@ -103,7 +103,7 @@ func _build() -> void:
 func _come_down() -> void:
 	_place()
 	_holder.visible = true
-	InGameModal.rise_in(_page)
+	InGameModal.rise(_page)
 	var made := StampTool.new()
 	_holder.add_child(made)
 	_tool = _plain(TextureRect.new(), _holder) as TextureRect
