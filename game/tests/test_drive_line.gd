@@ -380,12 +380,12 @@ func _check_hoists(world: Node3D, stage: String) -> void:
 			world._current_piece.present({"hoists": {}})
 			var low: Array = points.filter(func(at: Vector3) -> bool: return Vector2(at.x - drum.x, at.z - drum.z).length() > 0.3 and at.y < pad.at.y + _pip().top)
 			var clear := pad.at.y + float(_pip().top)
-				var lowest: float = low.reduce(func(least: float, at: Vector3) -> float: return minf(least, at.y), INF)
-				# A level fault left as it is (no level piece moves for it): the check says when it is gone.
-				if stage in LOW_ROPES:
-					print("DRIVE LINE known: %s's %s rope hangs %.2f m under a pip with an item over its head" % [stage, id, clear - lowest])
-					_check(not low.is_empty(), "%s's rope clears a pip now: drop it from LOW_ROPES" % stage)
-				else: _check(low.is_empty(), "%s: %s's rope passes over a pip with an item over its head (%s)" % [stage, id, low.slice(0, 2)])
+			var lowest: float = low.reduce(func(least: float, at: Vector3) -> float: return minf(least, at.y), INF)
+			# A level fault left as it is (no level piece moves for it): the check says when it is gone.
+			if stage in LOW_ROPES:
+				print("DRIVE LINE known: %s's %s rope hangs %.2f m under a pip with an item over its head" % [stage, id, clear - lowest])
+				_check(not low.is_empty(), "%s's rope clears a pip now: drop it from LOW_ROPES" % stage)
+			else: _check(low.is_empty(), "%s: %s's rope passes over a pip with an item over its head (%s)" % [stage, id, low.slice(0, 2)])
 
 ## Hats that hang out on one side of the head: they touch the rope only with that side turned to it.
 const SIDE_HATS := ["seashell", "lantern", "tea_cup"]
