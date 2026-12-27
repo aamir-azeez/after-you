@@ -48,6 +48,13 @@ def small_bytes(big: bytes) -> bytes:
     return out.getvalue()
 
 
+def stage_bytes(big: bytes) -> bytes:
+    """A stage's WEBP picture from a big picture's bytes (a new chapter's placeholder)."""
+    out = io.BytesIO()
+    Image.open(io.BytesIO(big)).convert("RGB").save(out, format="WEBP")
+    return out.getvalue()
+
+
 def sidecar_bytes(big: bytes) -> bytes:
     """The SHA-256 of the big picture, written beside its small copy."""
     return hashlib.sha256(big).hexdigest().encode("ascii")
