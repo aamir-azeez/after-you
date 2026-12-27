@@ -19,7 +19,7 @@ const HOP := 0.62
 const PIP_SIZE := Vector2i(384, 384)
 const PIP_FOV := 28.0
 ## "both": each pip's share of the square, and how far apart they stand in shares of that: side by side, both faces whole.
-const PAIR := 0.86
+const PAIR := 0.7
 const APART := 0.56
 const RIM := """shader_type canvas_item;
 uniform float wide = 0.026;

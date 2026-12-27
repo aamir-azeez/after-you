@@ -12,6 +12,8 @@ const GLIDE := 1.1
 const CLOSE_IN := 0.8
 const BACK := 0.9
 const PIP_TALL := 1.0
+## The farthest two can stand from each other and share a big moment (m).
+const APART := 1.6
 const PIP_WALK := 1.7
 const HURRY := 3.0
 const PITCH := 14.0
@@ -197,18 +199,18 @@ func _to(state: Dictionary, seconds: float) -> void:
 func speak(id: String, moment: bool) -> float:
 	_speaker = id
 	_close_up = false
-	if not moment:
-		if _lens != null: _to(_wide if not _wide.is_empty() else TalkCamera.of_ortho(_own), CLOSE_IN)
-		return 0.0
 	var ids: Array = ["p0", "p1"] if id == "both" else [id]
 	ids = ids.filter(func(each: String) -> bool: return _figures.has(each))
+	# Two too far apart to be close to both stay in the view of the talk, and the panel says it.
+	if not moment or (ids.size() > 1 and _spot(ids[0]).distance_to(_spot(ids[1])) > APART):
+		if _lens != null: _to(_wide if not _wide.is_empty() else TalkCamera.of_ortho(_own), CLOSE_IN)
+		return 0.0
 	if ids.is_empty() or _own == null: return 0.0
 	var at := Vector3.ZERO
 	var tall := 0.0
 	for each: String in ids:
 		at += _spot(each) / ids.size()
 		tall = maxf(tall, _tall(each))
-	if ids.size() > 1 and _spot(ids[0]).distance_to(_spot(ids[1])) > 1.6: at = _spot(ids[0])
 	var seen := _moment_view(ids, at, tall)
 	_close_up = true
 	_to(seen.view, CLOSE_IN)
