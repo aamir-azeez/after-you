@@ -160,11 +160,22 @@ func _run() -> void:
 	var after_retry := _save_bytes(path)
 	_press(app, "Replays")
 	_check(app.mode == "replay_collection", "Replays remains accessible before completing the first new stage")
-	_press(app, "Stage 1 · Turn 1")
+	var waited := 0
+	while app.run_replays._scan != null and app.run_replays._scan.scan_pending() and waited < 4000:
+		app.run_replays.service()
+		waited += 1
+		await process_frame
+	var older: Button = app.overlay.find_child("RunTitle", true, false)
+	_check(older != null and app.overlay.find_children("RunTitle", "Button", true, false).size() == 1, "The run before this one has a card")
+	if older != null: older.pressed.emit()
 	_check(app.mode == "replay", "Selecting an archived attempt opens its exact replay")
 	replay_ticks = 0
 	while app.mode in ["replay", "bloom"] and replay_ticks < 1250:
-		if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
+		# The next stage waits for its start to be worked out.
+		if app.run_replays.standing():
+			app.run_replays.service()
+			await process_frame
+		elif app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 		else: app._physics_process(1.0 / 30.0)
 		replay_ticks += 1
 	_check(app.mode == "ready" and app.journey.stage_id() == "relay", "Archived replay returns to the new attempt")

@@ -93,6 +93,8 @@ var modal_shade: ColorRect
 var _covered := false
 var _cover_due := false
 var modal_scroll: ScrollContainer
+## A button kept under a card's scrolling rows (pin_below), else null.
+var _pinned: Control
 var modal_stack: VBoxContainer
 var _card_title: Label
 ## Shown once the player has pinched or panned the chapter view, as on Home.
@@ -830,6 +832,7 @@ func card(title: String, body: String) -> VBoxContainer:
 	modal_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	modal_scroll.follow_focus = true
 	margin.add_child(modal_scroll)
+	_pinned = null
 	modal_scroll.add_child(stack)
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_stack = stack
@@ -851,6 +854,18 @@ func card(title: String, body: String) -> VBoxContainer:
 	stack.add_child(paragraph)
 	_layout_card.call_deferred()
 	return stack
+
+## Keeps `control` under the open card's rows, on screen while they scroll.
+func pin_below(control: Control) -> void:
+	var margin := modal_scroll.get_parent()
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	margin.remove_child(modal_scroll)
+	margin.add_child(column)
+	column.add_child(modal_scroll)
+	column.add_child(control)
+	_pinned = control
+	_layout_card.call_deferred()
 
 func _single_primary(stack: Variant) -> void:
 	if is_instance_valid(stack) and stack.is_inside_tree(): Actions.single_primary(stack)
@@ -1045,5 +1060,6 @@ func _layout_card() -> void:
 	# Long checkpoint lists scroll inside the card instead of pushing the
 	# final button beyond the safe display area.
 	var limit := maxf(120.0, ui.size.y - 84.0)
+	if is_instance_valid(_pinned): limit -= _pinned.get_combined_minimum_size().y + 12.0
 	var required := modal_stack.get_combined_minimum_size().y
 	modal_scroll.custom_minimum_size = Vector2(566.0, minf(required, limit))
