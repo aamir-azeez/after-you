@@ -35,6 +35,7 @@ const OPEN_RULES := OpenControls.OPEN_RULES
 ## DROWNED_FRIEND, FELL_YOU, FELL_FRIEND, DROPPED_YOU, DROPPED_FRIEND and FLOATED.
 ## A turn that would end with a spirit left high on a stone.
 const LEFT_HIGH := "A pip is stuck up on the stones."
+const IN_FLIGHT := "Wait until you land."
 var _entry_latches: Dictionary = {}
 ## Tide rules: slot -> where that spirit stood, left high on a stone, as the
 ## last tick ended. (Who drowned or fell is runtime.gd's _drowned, with
@@ -78,7 +79,7 @@ var _stops: Dictionary = {}
 ## The pieces rules: each deck still on its way to the stop its platform
 ## stands at, by platform id: {"from": [x, z, height] cm where it set off,
 ## "done": ticks travelled, "ticks": the whole way} (PiecesRules.deck_ticks).
-## A deck at its stop has none.
+## A deck at its stop has none. A cabin on a wheel's rim keeps its ride round it instead (PiecesRules.rim_ride).
 var _decks: Dictionary = {}
 ## The pieces rules' wheel ride cars (PiecesRules, a platform's "tips"), by
 ## platform id, each {"stay": ticks a pip has stood on the car at rest at its
@@ -93,6 +94,9 @@ var _surfaces_before: Dictionary = {}
 var _swing_plan: Array = []
 var _swing_counts: Dictionary = {}
 var _swing_braked: Dictionary = {}
+## Low gravity: how high each pip was as the tick began.
+var _low_was: Dictionary = {}
+var _low_bumped := false
 
 func _init() -> void:
 	simulation_version = CURRENT_SIMULATION_VERSION
@@ -189,11 +193,13 @@ func _reset_mechanics() -> void:
 ## The pieces rules: each pip's surface as the tick began (who stepped onto a
 ## stone last), and each travelling deck a tick further along.
 func _before_moves() -> void:
+	if not _low.is_empty(): _low_was = LowGravity.places(self)
+	_low_bumped = false
 	if not _pieces_rules(): return
 	_surfaces_before = {"p0": str(_players.p0.surface_id), "p1": str(_players.p1.surface_id)}
 	for id: String in _decks.keys():
 		_decks[id].done = int(_decks[id].done) + 1
-		if int(_decks[id].done) >= int(_decks[id].ticks): _decks.erase(id)
+		if int(_decks[id].done) >= int(_decks[id].ticks) + int(_decks[id].get("rest", 0)): _decks.erase(id)
 
 func _advance_source() -> void:
 	super._advance_source()
@@ -224,7 +230,7 @@ func _refresh_routes() -> void:
 ## When it moves, every pip on the old stop rides along to the same spot on
 ## the new one, both pips alike, and so does every item put down on it, while
 ## the deck sets off from wherever it is (_decks). A swing span ("pivot_cm")
-## turns them about its post instead, and its deck takes the turn's time.
+## turns them about its post instead, and its deck takes the turn's time. A cabin ("rim") goes round its wheel.
 func _move_platforms(was: Dictionary) -> void:
 	for entry: Array in _platforms:
 		var stops: Array = entry[1]
@@ -233,30 +239,46 @@ func _move_platforms(was: Dictionary) -> void:
 		for stop: Dictionary in stops:
 			if bool(was.get(stop.id, false)): before = stop
 		var at: Dictionary = holding[0] if holding.size() == 1 else before if not before.is_empty() else holding[0] if not holding.is_empty() else stops[0]
+		var turn_way := int(entry[0].get("rim", {}).get("turn", 0))
+		if entry[0].get("rim", {}).has("winds"):
+			turn_way = _wound(entry)
+			at = stops[0] if before.is_empty() else stops[posmod(stops.find(before) + turn_way, stops.size())]
 		for stop: Dictionary in stops: _routes[stop.id] = stop.id == at.id
 		if before.is_empty() or before.id == at.id: continue
+		var id := str(entry[0].id)
 		var from := _deck_now(entry, before)
 		var pivot: Array = entry[0].get("pivot_cm", [])
 		var turn := PiecesRules.quarters(pivot, before.rect_cm, at.rect_cm) if not pivot.is_empty() else 0
-		var ticks := PiecesRules.swing_ticks(turn) if not pivot.is_empty() else PiecesRules.deck_ticks(from, _corner(at), bool(entry[2]))
-		if ticks > 0: _decks[str(entry[0].id)] = {"from": from, "done": 0, "ticks": ticks}
-		else: _decks.erase(str(entry[0].id))
+		var ticks := PiecesRules.swing_ticks(turn) if not pivot.is_empty() else PiecesRules.deck_ticks(from, _corner(at), bool(entry[2]), int(entry[0].get("pace_cm", 0)))
+		if entry[0].has("rim"): _decks[id] = PiecesRules.rim_ride(entry[0].rim, before, at, _decks.get(id, {}), turn_way)
+		elif ticks > 0: _decks[id] = {"from": from, "done": 0, "ticks": ticks}
+		else: _decks.erase(id)
 		var rode := false
 		for slot: String in ["p0", "p1"]:
 			if str(_players[slot].surface_id) != str(before.id): continue
 			_players[slot] = _shifted(_players[slot], before, at, pivot, turn)
 			rode = true
-		for id: String in _item_order:
-			var item: Dictionary = _mechanisms.items[id]
+		for item_id: String in _item_order:
+			var item: Dictionary = _mechanisms.items[item_id]
 			if not str(item.holder).is_empty() or str(item.surface_id) != str(before.id): continue
-			_mechanisms.items[id] = _shifted(item, before, at, pivot, turn)
+			_mechanisms.items[item_id] = _shifted(item, before, at, pivot, turn)
 			rode = true
-		if rode: _events.append("rode:" + str(entry[0].id))
+		if rode: _events.append("rode:" + id)
+
+## Which way a wound wheel takes its cabin `entry` on this tick: 1 to its next stop, -1 to the one before, 0 while it is
+## on its way, waits, or nobody winds it (PiecesRules, "winds").
+func _wound(entry: Array) -> int:
+	if _decks.has(str(entry[0].id)): return 0
+	var way := 0
+	for wind: Dictionary in entry[0].rim.winds:
+		if Seven.predicate(wind.when, stage, _players, _mechanisms, _optics.signals, _open_controls()): way += int(wind.turn)
+	return signi(way)
 
 ## Where the deck of platform `entry` stands now, [x, z, height] cm of its
 ## corner: on its way to stop `at` (the stop it stands at), or there.
 func _deck_now(entry: Array, at: Dictionary) -> Array:
 	var deck: Dictionary = _decks.get(str(entry[0].id), {})
+	if entry[0].has("rim") and not deck.is_empty(): return PiecesRules.rim_deck(entry[0].rim, at, deck)
 	return _corner(at) if deck.is_empty() else PiecesRules.deck_at(deck.from, _corner(at), int(deck.done), int(deck.ticks))
 
 static func _corner(stop: Dictionary) -> Array:
@@ -291,6 +313,18 @@ func _deck_meets(surface: String, height: int) -> bool:
 ## Pips bonk: the platforms carry pips, so nobody is knocked off one.
 func _rides(surface: String) -> bool:
 	return _stops.has(surface)
+
+## Low gravity: a pip in the air or on a prop meets the other's body wherever they are at one height.
+func _level_with(a: Dictionary, b: Dictionary) -> bool:
+	if not _low.is_empty() and (LowGravity.aloft(a) or LowGravity.aloft(b)): return LowGravity.abreast(self)
+	return super._level_with(a, b)
+
+## There the live pip slips aside by itself (LowGravity.settle).
+func _give_way(heading: Vector2i) -> void:
+	if _low.is_empty() or not LowGravity.aloft(_players[active_slot]): super._give_way(heading)
+
+func _make_room(frames: Dictionary) -> void:
+	if _low.is_empty() or not (LowGravity.aloft(_players[active_slot]) or LowGravity.aloft(_players[memory_slot])): super._make_room(frames)
 
 func _rides_apart(a: Dictionary, b: Dictionary) -> bool:
 	if _decks.is_empty() or str(a.surface_id) == str(b.surface_id): return false
@@ -348,6 +382,8 @@ func _check_hazards() -> void:
 	if not _swing_plan.is_empty(): _advance_swings()
 	if _tips_plan() and _drowned.is_empty(): _advance_tips()
 	if _carrying and not _hands.is_empty() and _drowned.is_empty(): _drop_on_hands()
+	# Low gravity: a turn whose time runs out in the air ends in a fall, never in a saved flight.
+	if not _low.is_empty() and _drowned.is_empty() and tick + 1 >= duration_limit() and LowGravity.flying(_players[active_slot]): _lose_footing(active_slot, "")
 	if not _tide_rules() or not _drowned.is_empty(): return
 	for slot: String in ["p0", "p1"]:
 		var surface := str(_players[slot].surface_id)
@@ -454,6 +490,20 @@ func _left_high(id: String) -> bool:
 func _stands_fast(slot: String) -> bool:
 	return _tide_rules() and _left_high(str(_players[slot].surface_id))
 
+## Low gravity (core/physical/low_gravity.gd): a level that has it moves its pips there; a press is kept on the
+## record as it comes, presses closer than PRESS_GAP_TICKS as one.
+func _move(frame: Dictionary, slot: String = "") -> void:
+	if slot.is_empty(): slot = active_slot
+	if _low.is_empty():
+		super._move(frame, slot)
+		return
+	if slot == active_slot and frame.has(LowGravity.PRESS):
+		if not _jumps.is_empty() and tick < int(_jumps[-1]) + LowGravity.PRESS_GAP_TICKS:
+			frame = frame.duplicate()
+			frame.erase(LowGravity.PRESS)
+		else: _jumps.append(tick)
+	LowGravity.move(self, frame, slot)
+
 ## Whether `slot` walks this tick: the live pip by its input, the friend's by
 ## its recorded one (a step _move would take): on open turns the friend's
 ## replay from the hand-off, before them the memory's own turn.
@@ -474,9 +524,12 @@ func _may_complete() -> bool:
 	return not _on_closing() and _high.is_empty() and _source_holds() and _flights.is_empty()
 
 ## Open turns: a turn never passes with a spirit on a closing crossing, left
-## high or drowned.
+## high, in flight or drowned.
 func _may_pass() -> bool:
-	return not _on_closing() and _high.is_empty() and _drowned.is_empty()
+	return not _on_closing() and _high.is_empty() and _drowned.is_empty() and not LowGravity.flying(_players[active_slot])
+
+func can_end_early() -> bool:
+	return super.can_end_early() and not LowGravity.flying(_players[active_slot])
 
 ## Open turns: the goal holds for a pip only while the goal's light holds.
 func _at_goal(slot: String) -> bool:
@@ -510,6 +563,7 @@ func _refresh_optics() -> void:
 ## `slot`: the pip that walked; open turns latch for either pip in every turn.
 func _after_move(slot: String = "") -> void:
 	if slot.is_empty(): slot = active_slot
+	if not _low.is_empty(): LowGravity.settle(self, slot, _low_was)
 	if role != "b" and not _open_turns(): return
 	var player: Dictionary = _players[slot]
 	var point := Vector2i(player.x, player.z)
@@ -529,7 +583,7 @@ func _context_for(slot: String) -> Dictionary:
 	if level.is_empty(): return _action("", "", false, "")
 	for control: Dictionary in stage.get("controls", []):
 		if (_open_controls() or control.owner_slot == slot) and Seven.near(_players[slot],control):
-			return _action("selector", "Turn mirror" if control.kind=="mirror" else "Turn switch", true, control.id)
+			return _action("selector", "Turn mirror" if control.kind=="mirror" else "Turn "+str(control.get("word","switch")), true, control.id)
 	var inherited := super._context_for(slot)
 	if inherited.id == "ring" and not Seven.predicate(stage.goal_policy.get("when", {}),stage,_players,_mechanisms,_optics.signals,_open_controls()):
 		inherited.enabled = false
@@ -552,6 +606,7 @@ func commit_reason() -> String:
 	if not lost.is_empty(): return lost
 	if _on_closing(): return ON_CLOSING
 	if not _high.is_empty(): return LEFT_HIGH
+	if not _low.is_empty() and LowGravity.flying(_players[active_slot]): return IN_FLIGHT
 	if level.get("id", "") == "turn-of-the-tide" and error.is_empty() and role == "a" and not can_commit() and not _ready_branch.is_empty() and _hold_start >= 0 and _hold_start + source_budget_ticks() >= receiver_deadline():
 		return "Try again with more time left for your partner."
 	return super.commit_reason()
@@ -570,6 +625,9 @@ func _interact(slot: String = "") -> void:
 	var values: Array = control.values
 	var index := values.find(_mechanisms.controls[control.id])
 	_mechanisms.controls[control.id] = values[(index+1)%values.size()]
+	if control.has("joined"):
+		for other: Dictionary in stage.controls:
+			if str(other.get("joined", "")) == str(control.joined): _mechanisms.controls[other.id] = _mechanisms.controls[control.id]
 	_events.append("selector:"+control.id)
 
 func _update_source_readiness() -> void:
@@ -606,7 +664,7 @@ func source_budget_ticks() -> int:
 	return budget
 
 func can_commit() -> bool:
-	if level.is_empty() or not error.is_empty() or tick==0 or not _drowned.is_empty() or _on_closing() or not _high.is_empty(): return false
+	if level.is_empty() or not error.is_empty() or tick==0 or not _drowned.is_empty() or _on_closing() or not _high.is_empty() or LowGravity.flying(_players[active_slot]): return false
 	if role=="b": return complete
 	# Open turns: a first turn may end at any time (runtime.gd can_commit).
 	return _open_turns() or _source_ready()
@@ -628,6 +686,11 @@ func snapshot() -> Dictionary:
 			var swings: Dictionary = {}
 			for swing: Dictionary in _swing_plan: swings[str(swing.id)] = Swings.view(swing, int(_swing_counts[str(swing.id)]), bool(_swing_braked.get(str(swing.id), false)))
 			value["swings"]=swings
+		# The pieces rules: each cabin still on its way round its wheel, so the screen hangs it where it is.
+		if _platforms.any(func(entry: Array) -> bool: return entry[0].has("rim")):
+			value["rims"]={}
+			for entry: Array in _platforms:
+				if entry[0].has("rim") and _decks.has(str(entry[0].id)): value.rims[str(entry[0].id)]=_decks[str(entry[0].id)].duplicate()
 		# The pieces rules: how far each wheel ride car has gone over its top.
 		if _tips_plan(): value["tips"]=_tips.duplicate(true)
 		# The pieces rules: where each wound carrier is along its path.
@@ -635,6 +698,11 @@ func snapshot() -> Dictionary:
 		# The pieces rules: what each pip carries on its back.
 		if _carrying:
 			for slot: String in value.players: value.players[slot]["carrying"]=CarriedItems.held_by(_mechanisms.items,slot)
+		# Low gravity: what each pip would come down on (null over nothing), for its landing shadow.
+		if not _low.is_empty():
+			for slot: String in value.players: value.players[slot]["ground"]=LowGravity.ground(self,slot)
+			# Finish says to land first, where the turn could end but for the flight.
+			value["lands_first"]=LowGravity.flying(_players[active_slot]) and not finished and (role=="a" or tick<replay_ticks() or pass_allowed)
 	return value
 
 func _state_body() -> Dictionary:
@@ -795,7 +863,7 @@ func _throw(id: String, slot: String) -> bool:
 	var thrown := CarriedItems.throw_at(stage, _players[slot])
 	if thrown.is_empty(): return false
 	var from := {"x": int(_players[slot].x), "z": int(_players[slot].z), "height": int(_players[slot].height) + CarriedItems.THROW_LIFT_CM}
-	_flights[id] = {"throw": str(thrown.id), "from": from, "left": int(thrown.flight_ticks)}
+	_flights[id] = {"throw": str(thrown.id), "from": from, "left": LowGravity.slowed(level, int(thrown.flight_ticks))}
 	_mechanisms.items[id] = CarriedItems.flying(from, from, 0, 1)
 	_legs_taken.erase(id)
 	_events.append("item_thrown:" + id)
@@ -828,7 +896,7 @@ func _advance_flights() -> void:
 			continue
 		var thrown: Dictionary = _throws[flight.throw]
 		var landing := CarriedItems.spot(level, str(thrown.to))
-		var duration := int(thrown.flight_ticks)
+		var duration := LowGravity.slowed(level, int(thrown.flight_ticks))
 		flight.left = int(flight.left) - 1
 		var to := {"x": int(landing.position_cm[0]), "z": int(landing.position_cm[1]), "height": int(landing.get("height_cm", 0))}
 		_mechanisms.items[id] = CarriedItems.flying(flight.from, to, duration - int(flight.left), duration)
@@ -889,7 +957,7 @@ func _throw_flight(slot: String, power: int, dir: int) -> Dictionary:
 	var at: Vector2i = outcome.at
 	var target: Vector2i = outcome.target
 	var steps := int(outcome.steps)
-	var pace := Abilities.throw_ticks(power)
+	var pace := LowGravity.slowed(level, Abilities.throw_ticks(power))
 	var ticks := maxi(1, (int(outcome.step) * pace + steps - 1) / steps)
 	var feet := int(player.height)
 	var from := {"x": int(player.x), "z": int(player.z), "height": feet + CarriedItems.THROW_LIFT_CM}
@@ -1007,7 +1075,7 @@ func _advance_ability_throw(id: String, flight: Dictionary) -> void:
 	if int(flight.left) > 0: return
 	_flights.erase(id)
 	var rest: Dictionary = flight.get("rest", {})
-	if not flight.has("rest") or not _rest_holds(rest): rest = _throw_landing_at(Vector2i(int(flight.at[0]), int(flight.at[1])), Vector2i(int(flight.from.x), int(flight.from.z))).rest
+	if not flight.has("rest") or not _rest_holds(rest): rest = _throw_landing_at(Vector2i(int(flight.at[0]), int(flight.at[1])), Vector2i(int(flight.from.x), int(flight.from.z)), int(flight.get("touch", flight.to).height)).rest
 	if not rest.is_empty():
 		_mechanisms.items[id] = rest.duplicate()
 		_events.append("item_landed:" + id)
@@ -1038,6 +1106,8 @@ const THROW_ITEM_CM := 12
 const THROW_EDGE_CM := 20
 ## Throw: no floor under a point of the arc (_throw_floor_under).
 const THROW_NO_FLOOR := -1000000
+## Throw: higher than any floor.
+const THROW_ANY_FLOOR := 1000000
 
 ## Where the throw of `player` (power, dir) comes down, by throw_arc along the aimed line,
 ## whole centimetres, the same every time: {"at", "step" (of "steps" to the aimed reach
@@ -1049,6 +1119,8 @@ const THROW_NO_FLOOR := -1000000
 ## onto a ledge lands where it comes down. A tall prop it meets lower than its top
 ## (Solid.top_cm) stops it, and it drops at the prop's foot on the thrower's side
 ## ("bonk"). Over no floor it is lost once it falls to the water (_water_height).
+## Low gravity: it comes down only on a floor it was above the step before. Lower than an island's top, going up too,
+## it meets the island's side and drops at its foot ("bonk"); lower than a crossing or a deck it flies on under it.
 func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 	var start := Vector2i(int(player.x), int(player.z))
 	var feet := int(player.height)
@@ -1066,45 +1138,56 @@ func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 		var at := Vector2i(int(prop.position_cm[0]), int(prop.position_cm[1]))
 		if _overlaps([at.x - keep, at.y - keep, at.x + keep, at.y + keep], box): props.append({"at": at, "keep": keep, "top": _floor_height(str(prop.get("surface_id", ""))) + Solid.top_cm(prop)})
 	var plan := {"target": target, "steps": steps, "bonk": false}
+	var light := LowGravity.on(level)
+	var walls: Array = floors.filter(func(floor: Dictionary) -> bool: return floor.island) if light else []
 	for step in range(1, last + 1):
 		var point := _along(start, target, step, steps)
 		var height := throw_arc(feet, step, steps)
 		for prop: Dictionary in props:
-			if point.distance_squared_to(prop.at) < prop.keep * prop.keep and height < int(prop.top): return plan.merged(_throw_bonk(start, target, step, steps, feet, props), true)
-		# Past the arc's top (its exact step, in whole numbers, so cm rounding never reads as falling).
-		if step * 8 * CarriedItems.THROW_ARC_CM <= steps * (4 * CarriedItems.THROW_ARC_CM - CarriedItems.THROW_LIFT_CM): continue
-		var floor := _throw_floor_under(point, floors)
+			if point.distance_squared_to(prop.at) < prop.keep * prop.keep and height < int(prop.top): return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
+		# Up to the arc's top (its exact step, in whole numbers, so cm rounding never reads as falling).
+		var rising := step * 8 * CarriedItems.THROW_ARC_CM <= steps * (4 * CarriedItems.THROW_ARC_CM - CarriedItems.THROW_LIFT_CM)
+		var was := throw_arc(feet, step - 1, steps) if light else THROW_ANY_FLOOR
+		# A wall (low gravity only) is met under its top: on the way up by where it is now, down by where it was.
+		if _throw_floor_under(point, walls) >= (height if rising else was): return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
+		if rising: continue
+		var floor := _throw_floor_under(point, floors, was)
 		if floor != THROW_NO_FLOOR and height <= floor: return plan.merged({"at": point, "step": step, "touch": floor}, true)
 		if floor == THROW_NO_FLOOR and height <= low: return plan.merged({"at": point, "step": step, "touch": low}, true)
 	return plan.merged({"at": end, "step": last, "touch": low}, true)
 
 ## Throw: a throw that met a prop at `step` stops at the first point back along its line
-## clear of every prop by a gap, in the air at its arc's height there.
-static func _throw_bonk(start: Vector2i, target: Vector2i, step: int, steps: int, feet: int, props: Array) -> Dictionary:
+## clear of every prop by a gap, in the air at its arc's height there. `walls` (low gravity): the islands it must be as clear
+## of, the one it met and any it is no higher than; it is under the top of the one it met.
+static func _throw_bonk(start: Vector2i, target: Vector2i, step: int, steps: int, feet: int, props: Array, walls: Array) -> Dictionary:
+	var met: Array = walls.filter(func(wall: Dictionary) -> bool: return int(wall.height) >= throw_arc(feet, step - 1, steps) and Navigation.inside(_along(start, target, step, steps), wall.rect))
+	var most := THROW_ANY_FLOOR
+	for wall: Dictionary in met: most = mini(most, int(wall.height) - 1)
 	for back in range(step, -1, -1):
 		var foot := _along(start, target, back, steps)
-		if props.all(func(other: Dictionary) -> bool: return foot.distance_squared_to(other.at) >= (other.keep + THROW_BONK_GAP_CM) * (other.keep + THROW_BONK_GAP_CM)): return {"at": foot, "step": back, "touch": throw_arc(feet, back, steps), "bonk": true}
-	return {"at": start, "step": 0, "touch": throw_arc(feet, 0, steps), "bonk": true}
+		if walls.any(func(wall: Dictionary) -> bool: return (wall in met or int(wall.height) >= throw_arc(feet, back, steps)) and Navigation._circle_rect(foot, THROW_ITEM_CM + THROW_BONK_GAP_CM, wall.rect)): continue
+		if props.all(func(other: Dictionary) -> bool: return foot.distance_squared_to(other.at) >= (other.keep + THROW_BONK_GAP_CM) * (other.keep + THROW_BONK_GAP_CM)): return {"at": foot, "step": back, "touch": mini(most, throw_arc(feet, back, steps)), "bonk": true}
+	return {"at": start, "step": 0, "touch": mini(most, throw_arc(feet, 0, steps)), "bonk": true}
 
 ## Throw: the floors under plan box `box` a throw can come down on now ({rect, height, route
-## (a slope's, else {}), drops (its open drops)}): every island, every open crossing or slope
+## (a slope's, else {}), island (whether it is one), drops (its open drops)}): every island, every open crossing or slope
 ## that is not a deck away from its stop, and every deck at its stop.
 func _throw_floors(box: Array) -> Array:
 	var standing := _standing_stops(true)
 	var floors: Array = []
 	for island: Dictionary in level.get("islands", []):
-		if _overlaps(island.rect_cm, box): floors.append({"id": str(island.id), "rect": island.rect_cm, "height": int(island.height_cm), "route": {}})
+		if _overlaps(island.rect_cm, box): floors.append({"id": str(island.id), "rect": island.rect_cm, "height": int(island.height_cm), "route": {}, "island": true})
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		var id := str(route.id)
 		if not bool(_routes.get(id, false)) or (_stops.has(id) and not standing.has(id)) or not _overlaps(route.rect_cm, box): continue
-		floors.append({"id": id, "rect": route.rect_cm, "height": int(route.get("height_cm", 0)), "route": route if route.has("axis") else {}})
+		floors.append({"id": id, "rect": route.rect_cm, "height": int(route.get("height_cm", 0)), "route": route if route.has("axis") else {}, "island": false})
 	for floor: Dictionary in floors:
 		floor["drops"] = level.get("drops", []).filter(func(drop: Dictionary) -> bool: return str(drop.surface_id) == str(floor.id) and Navigation.drop_open(drop, _routes, _mechanisms.levers))
 	return floors
 
 ## Throw: the height (cm) of the highest of `floors` (_throw_floors) under `point`, an open
-## drop there taking it down to the drop's floor; THROW_NO_FLOOR over none.
-static func _throw_floor_under(point: Vector2i, floors: Array) -> int:
+## drop there taking it down to the drop's floor; THROW_NO_FLOOR over none. Only those lower than `under`, and slopes.
+static func _throw_floor_under(point: Vector2i, floors: Array, under: int = THROW_ANY_FLOOR) -> int:
 	var top := THROW_NO_FLOOR
 	for floor: Dictionary in floors:
 		if not Navigation.inside(point, floor.rect): continue
@@ -1113,7 +1196,7 @@ static func _throw_floor_under(point: Vector2i, floors: Array) -> int:
 			if Navigation.inside(point, drop.rect_cm):
 				height = int(drop.height_cm)
 				break
-		top = maxi(top, height)
+		if height < under or not (floor.route as Dictionary).is_empty(): top = maxi(top, height)
 	return top
 
 static func _overlaps(rect: Array, box: Array) -> bool:
@@ -1142,14 +1225,14 @@ func throw_landing(slot: String, power: int, dir: int) -> Dictionary:
 ## "steps", "target", "bonk") and _throw_landing_at's rest from there.
 func _throw_outcome(player: Dictionary, power: int, dir: int) -> Dictionary:
 	var plan := _throw_plan(player, power, dir)
-	return _throw_landing_at(plan.at, Vector2i(int(player.x), int(player.z))).merged(plan)
+	return _throw_landing_at(plan.at, Vector2i(int(player.x), int(player.z)), int(plan.touch)).merged(plan)
 
 ## Throw: where an item coming down at `at`, thrown from `from`, ends up now: {"rest" (its
 ## item state, {} when lost), "x", "z", "height", "lost"}. A lost item comes down at `at`
 ## on the water's face (_water_height), never at the thrower's own height, so the marker
-## and the flight end where the splash is.
-func _throw_landing_at(at: Vector2i, from: Vector2i) -> Dictionary:
-	var rest := _throw_rest(at, from)
+## and the flight end where the splash is. `touch`: its height as it comes down there.
+func _throw_landing_at(at: Vector2i, from: Vector2i, touch: int = THROW_ANY_FLOOR) -> Dictionary:
+	var rest := _throw_rest(at, from, touch if LowGravity.on(level) else THROW_ANY_FLOOR)
 	if rest.is_empty(): return {"rest": rest, "x": at.x, "z": at.y, "height": _water_height(), "lost": true}
 	return {"rest": rest, "x": int(rest.x), "z": int(rest.z), "height": int(rest.height), "lost": false}
 
@@ -1168,15 +1251,15 @@ func _water_height() -> int:
 ## and beds pips walk round): it settles on the nearest free floor spot along its
 ## arc, stepping back from `at` toward `from` (the throw's start). One that settles
 ## in an open drop (a hole, like the well's mouth) falls through it to the floor
-## below, as a pip would (Navigation.at).
-func _throw_rest(at: Vector2i, from: Vector2i) -> Dictionary:
+## below, as a pip would (Navigation.at). Nothing higher than `most` holds it (low gravity: it never goes up a wall).
+func _throw_rest(at: Vector2i, from: Vector2i, most: int) -> Dictionary:
 	var stops := _standing_stops(true)
 	var gone := _carriers_away()
 	var best: Dictionary = {}
 	var best_away := 0
 	for found: Dictionary in level.get("item_spots", []):
 		var surface := str(found.get("surface_id", ""))
-		if gone.has(str(found.id)) or not (_island(surface) or stops.has(surface)) or _spot_taken(str(found.id)): continue
+		if gone.has(str(found.id)) or not (_island(surface) or stops.has(surface)) or _spot_taken(str(found.id)) or _floor_height(surface) > most: continue
 		var reach := int(found.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) + Abilities.THROW_SPOT_SLACK_CM
 		var away := at.distance_squared_to(Vector2i(int(found.position_cm[0]), int(found.position_cm[1])))
 		if away > reach * reach or (not best.is_empty() and away >= best_away): continue
@@ -1185,10 +1268,10 @@ func _throw_rest(at: Vector2i, from: Vector2i) -> Dictionary:
 	if not best.is_empty(): return CarriedItems.at_spot(best)
 	var ground: Dictionary = {}
 	for island: Dictionary in level.get("islands", []):
-		if Navigation.inside(at, island.rect_cm) and (ground.is_empty() or int(island.height_cm) > int(ground.height)): ground = {"surface_id": str(island.id), "height": int(island.height_cm), "rect": island.rect_cm}
+		if int(island.height_cm) <= most and Navigation.inside(at, island.rect_cm) and (ground.is_empty() or int(island.height_cm) > int(ground.height)): ground = {"surface_id": str(island.id), "height": int(island.height_cm), "rect": island.rect_cm}
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		var id := str(route.id)
-		if not ground.is_empty() or not bool(_routes.get(id, false)) or not Navigation.inside(at, route.rect_cm): continue
+		if not ground.is_empty() or not bool(_routes.get(id, false)) or not Navigation.inside(at, route.rect_cm) or (int(route.get("height_cm", 0)) > most and not route.has("axis")): continue
 		if stops.has(id): ground = {"surface_id": id, "height": int(route.get("height_cm", 0)), "rect": route.rect_cm}
 		# A stop whose deck is still on its way holds nothing yet: open air.
 		elif not _stops.has(id): return CarriedItems.dropped_at(level, id, {"x": at.x, "z": at.y, "height": 0, "surface_id": id}, "")
@@ -1258,6 +1341,9 @@ func _swap_extra() -> void:
 	var high: Dictionary = {}
 	for slot: String in _high: high[_other(slot)] = _high[slot]
 	_high = high
+	# Whoever stood on the other's head still does.
+	for slot: String in SLOTS:
+		if str(_players[slot].surface_id) == LowGravity.ON + slot: _players[slot].surface_id = LowGravity.ON + _other(slot)
 
 ## Lifesaver: a saved pip is no longer left high on a stone.
 func _after_lifesaved(slot: String) -> void:

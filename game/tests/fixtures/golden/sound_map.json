@@ -29,6 +29,7 @@
 		"bolt_shot",
 		"bolt_drawn",
 		"valve_turned",
+		"page_turned",
 		"lantern_lit",
 		"lantern_out",
 		"barrier_rattle",

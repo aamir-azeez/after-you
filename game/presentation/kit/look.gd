@@ -35,6 +35,8 @@ const PRESETS := {
 	"meadow": {"sky": Color("1c4744"), "ambient": Color("e3e2c8"), "ambient_energy": 0.34, "sun": Color("fff0cb"), "sun_energy": 0.72, "bounce": Color("a6c4b0"), "bounce_energy": 0.24, "stars": Color("efe2b0"), "accent": "petals", "accent_color": Color("f6cdd3")},
 	# Golden hour: lamps and windows glow, the sky is a warm plum dusk.
 	"golden": {"sky": Color("2f2a40"), "ambient": Color("d8ccc0"), "ambient_energy": 0.40, "sun": Color("f7ddc2"), "sun_energy": 0.68, "bounce": Color("9b97c6"), "bounce_energy": 0.28, "stars": Color("f2c98e"), "accent": "dust", "accent_color": Color("f4dcae"), "glints": 1.0},
+	# Space levels (low gravity): warm sunlight on small green worlds under a deep violet sky.
+	"orbit": {"sky": Color("201d44"), "ambient": Color("cfc9ea"), "ambient_energy": 0.38, "sun": Color("fff0d2"), "sun_energy": 0.74, "bounce": Color("9a8fd0"), "bounce_energy": 0.32, "stars": Color("f3e3c0"), "accent": "dust", "accent_color": Color("cfc0ff")},
 	# The Falls: a cool green day in the spray, deep green behind the cliffs.
 	# Its accent is pale spray drifting up past the edges.
 	"spray": {"sky": Color("1f3a33"), "ambient": Color("d4e3d4"), "ambient_energy": 0.36, "sun": Color("fff3d6"), "sun_energy": 0.70, "bounce": Color("9fc2b8"), "bounce_energy": 0.26, "stars": Color("e8f2ee"), "accent": "dust", "accent_color": Color("e8f2ee")},
@@ -45,6 +47,17 @@ const PRESETS := {
 	# fog's own pale blue-grey, so no dark shows past the marsh. Lamp light on
 	# the ground draws under the cover ("glow_order", kit/soft_mist.gd).
 	"fog": {"cover": {"color": Color("f2f6f4"), "deep": Color("c4d4d1"), "density": 0.95, "edge": 0.6}, "glow_order": -2, "sky": Color("c3d4d2"), "ambient": Color("dfe7e3"), "ambient_energy": 0.46, "sun": Color("f2eedc"), "sun_energy": 0.54, "bounce": Color("b0c6c2"), "bounce_energy": 0.30, "stars": Color("eef4ec"), "accent": "dust", "accent_color": Color("eef4ec")},
+	# The space levels. "vista" names their sky (content/dressing/skies.gd): its own shader and far things stand in for the
+	# space backdrop's islands; "sky" is only what stands behind before it is drawn.
+	"moon_dawn": {"vista": "moon_dawn", "sky": Color("d9a5bd"), "ambient": Color("f0d9e2"), "ambient_energy": 0.38, "sun": Color("fff0d6"), "sun_energy": 0.68, "bounce": Color("c9a4cf"), "bounce_energy": 0.26, "stars": Color("fff6e4")},
+	"ringed_giant": {"vista": "ringed_giant", "sky": Color("35539a"), "ambient": Color("c3cdec"), "ambient_energy": 0.40, "sun": Color("fff0d6"), "sun_energy": 0.70, "bounce": Color("8f98dc"), "bounce_energy": 0.30, "stars": Color("fff1cf")},
+	"aurora": {"vista": "aurora", "sky": Color("1d5f66"), "ambient": Color("c4e8dc"), "ambient_energy": 0.40, "sun": Color("eefbe0"), "sun_energy": 0.66, "bounce": Color("7fc4c0"), "bounce_energy": 0.32, "stars": Color("e9fff0")},
+	"sunset_dust": {"vista": "sunset_dust", "sky": Color("c76f77"), "ambient": Color("f2d0c4"), "ambient_energy": 0.38, "sun": Color("ffe0b0"), "sun_energy": 0.72, "bounce": Color("c98aa8"), "bounce_energy": 0.28, "stars": Color("fff0c8")},
+	"glow_shell": {"vista": "glow_shell", "sky": Color("a87a94"), "ambient": Color("f3dcd0"), "ambient_energy": 0.40, "sun": Color("ffe9cc"), "sun_energy": 0.66, "bounce": Color("d3a0b4"), "bounce_energy": 0.30, "stars": Color("fff6da")},
+	"lantern_night": {"vista": "lantern_night", "sky": Color("57428c"), "ambient": Color("cfc0e6"), "ambient_energy": 0.40, "sun": Color("ffe8c8"), "sun_energy": 0.68, "bounce": Color("a58ad6"), "bounce_energy": 0.32, "stars": Color("fff2cf")},
+	"mint_paper": {"vista": "mint_paper", "sky": Color("bfe8d6"), "ambient": Color("eaf5ec"), "ambient_energy": 0.36, "sun": Color("fff3dc"), "sun_energy": 0.56, "bounce": Color("b4dccb"), "bounce_energy": 0.24, "stars": Color("ffffff")},
+	"bubble_bath": {"vista": "bubble_bath", "sky": Color("b8dfea"), "ambient": Color("eaf1f4"), "ambient_energy": 0.40, "sun": Color("fff3e0"), "sun_energy": 0.70, "bounce": Color("f0c4d0"), "bounce_energy": 0.26, "stars": Color("ffffff")},
+	"golden_sun": {"vista": "golden_sun", "sky": Color("f1d7a4"), "ambient": Color("f7ead2"), "ambient_energy": 0.40, "sun": Color("fff0c4"), "sun_energy": 0.72, "bounce": Color("e6c49a"), "bounce_energy": 0.24, "stars": Color("ffffff")},
 }
 
 static func preset(name: String) -> Dictionary:
