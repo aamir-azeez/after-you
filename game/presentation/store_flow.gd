@@ -368,13 +368,15 @@ func _show_full_journey_unlocked() -> void:
 	card.add_child(host._label("Full Journey unlocked.",34,CREAM,true))
 	if _manage_subscription_available():
 		card.add_child(host._paragraph(PlayerCopy.for_platform(PlayerCopy.SUBSCRIPTION_ACTIVE,PlayerCopy.SUBSCRIPTION_ACTIVE_IOS),620))
-	# The Lighthouse leads the Full Journey part of the chapter chain: until the
-	# player reaches it, the card says what opens it and leads to their chapters.
+	# Until the player reaches the Lighthouse the card leads to their chapters, and
+	# until they reach their first Full Journey chapter it says what opens that.
 	var unlocks: Dictionary = host._chapter_unlocks()
 	if ChapterUnlocks.reached(ChapterRegistry.LIGHTHOUSE,unlocks):
 		card.add_child(host._button("Enter the Lighthouse",func(): lighthouse_requested.emit()))
 	else:
-		card.add_child(host._paragraph(PlayerCopy.FULL_JOURNEY_NOT_REACHED % [ChapterUnlocks.title(ChapterUnlocks.opens_after(ChapterRegistry.LIGHTHOUSE)),ChapterUnlocks.title(ChapterRegistry.LIGHTHOUSE)],620))
+		var first := ChapterUnlocks.first_paid()
+		if not ChapterUnlocks.reached(first,unlocks):
+			card.add_child(host._paragraph(PlayerCopy.FULL_JOURNEY_NOT_REACHED % [ChapterUnlocks.title(ChapterUnlocks.opens_after(first)),ChapterUnlocks.title(first)],620))
 		card.add_child(host._button(PlayerCopy.FULL_JOURNEY_TO_CHAPTERS,func(): chapters_requested.emit()))
 	_add_store_links(card)
 	_add_store_back(card)

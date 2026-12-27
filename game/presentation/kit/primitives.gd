@@ -18,6 +18,8 @@ const SHARED_META := &"kit_shared_material"
 static var _materials: Dictionary = {}
 ## The instance ids of the cached materials, for is_cached().
 static var _material_ids: Dictionary = {}
+## Each cached look's palette look, by the look's instance id (palette_material).
+static var _palettes: Dictionary = {}
 ## Per cached material (by key): its stored values when it was made.
 static var _material_prints: Dictionary = {}
 ## Stored property names per material class, read once (_material_print).
@@ -70,6 +72,14 @@ static func shared_material(color: Color, roughness: float = 0.9, glow: Color = 
 ## scenery of any number of colours in one batch (kit/static_batch.gd).
 ## Shared like any cached look: never changed in place.
 static func palette_material(source: StandardMaterial3D) -> StandardMaterial3D:
+	# A cached look never changes, so its palette look is found once.
+	var known: StandardMaterial3D = _palettes.get(source.get_instance_id()) if is_cached(source) else null
+	if known != null: return known
+	var found := _palette_of(source)
+	if is_cached(source): _palettes[source.get_instance_id()] = found
+	return found
+
+static func _palette_of(source: StandardMaterial3D) -> StandardMaterial3D:
 	var look := source.duplicate() as StandardMaterial3D
 	look.albedo_color = Color.WHITE
 	look.vertex_color_use_as_albedo = true
@@ -89,6 +99,7 @@ static func palette_material(source: StandardMaterial3D) -> StandardMaterial3D:
 static func release_cached() -> void:
 	_materials.clear()
 	_material_ids.clear()
+	_palettes.clear()
 	_material_prints.clear()
 	_meshes.clear()
 	_shapes.clear()

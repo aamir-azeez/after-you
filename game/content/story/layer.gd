@@ -14,9 +14,11 @@ extends RefCounted
 ##              level or its ending draws itself). "kind" "film" is a short film, content/endings/<look>.gd; "window" is a small round
 ##              picture, with its "variant" when it has more than one. One more than the script has comes after the talk's last
 ##              line. One nobody can draw yet is passed over.
+##   "before":  a level id whose events come after this level's, for telling a player who cleared that one first
+##              (services/chapter_unlocks.gd happened_earlier). A hook only: no card shows it, its words are not approved.
 ##   "airs":    {trigger: [{"from": n, "tint": hex, "alpha": 0..1, "quiet": bool}, ...]}: what is in the air of that talk from its nth line
 ##              or picture on (0 the first, answers not counted): a tint over the level, no music or ambience (presentation/talk/talk_air.gd)
-const FIELDS := ["opening", "ending", "talkers", "props", "places", "pictures", "airs"]
+const FIELDS := ["opening", "ending", "talkers", "props", "places", "pictures", "airs", "before"]
 ## What stands in the level, laid over its dressing. The rest stays out of that: the pipes are baked for the dressing as it is
 ## (presentation/kit/control_links.gd), and words are no part of it.
 const LAID := ["talkers", "props"]

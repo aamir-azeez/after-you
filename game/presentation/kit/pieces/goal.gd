@@ -140,6 +140,9 @@ var pads: Dictionary = {}
 ## What else the goal waits for (kit/goal_needs.gd), a token each.
 var needs := GoalNeeds.new()
 var _radius := 0.0
+## What footing() measures against, worked out once: a planter's soil, any other goal's base.
+var _foot_radius := 0.0
+var _foot_extent := Vector2.ZERO
 ## A set's model behind the plate, and how long ago it lit (s).
 var _model: Node3D
 var _cheer := CHEER
@@ -166,8 +169,8 @@ func footing(point: Vector3) -> float:
 	if local.y < height - PadKit.FOOTING_UNDER or local.y >= height: return 0.0
 	var offset := Vector2(local.x, local.z)
 	if style == "planter":
-		if offset.length() > base_radius(_radius, style): return 0.0
-	elif not Squircle.inside(offset, base_extent(_radius, style)): return 0.0
+		if offset.length() > _foot_radius: return 0.0
+	elif not Squircle.inside(offset, _foot_extent): return 0.0
 	return maxf((root.global_transform * Vector3(local.x, height, local.z)).y - point.y, 0.0)
 
 ## Lights the goal once the stage's objective is done (the snapshot's
@@ -361,6 +364,8 @@ static func drawn_radius(goal_style: String, radius_m: float) -> float:
 func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> void:
 	style = goal_style
 	_radius = radius_m
+	_foot_radius = base_radius(radius_m, goal_style)
+	_foot_extent = base_extent(radius_m, goal_style)
 	_root(str(NAMES.get(goal_style, "SetGoal")), at, parent)
 	anchor = root
 	root.add_to_group(PadKit.FOOTING_GROUP)

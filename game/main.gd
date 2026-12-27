@@ -1121,11 +1121,11 @@ func hard_states(together: Variant = null) -> Dictionary:
 ## when the marks file or the switch changed.
 func _set_home_hard(stage: Control) -> void:
 	_home_hard_stamp = _home_hard_now()
-	stage.set_hard(_hard_marks(), hard_together())
+	stage.set_hard(_hard_marks(), hard_together(), _full_journey_access())
 
-## What _set_home_hard depends on: the marks file (its write count), the together Hard switch and the tester switches.
+## What _set_home_hard depends on: the marks file (its write count), the together Hard switch, the tester switches and Full Journey.
 func _home_hard_now() -> Array:
-	return [HardMode.revision, hard_together(), TesterSwitches.shared().generation]
+	return [HardMode.revision, hard_together(), TesterSwitches.shared().generation, _full_journey_access()]
 
 ## The keepsake marks Home, the chapter chain and the Hard picker read: the ledger's, unless a
 ## tester's switch changed the view (services/tester_switches.gd). Cloud save and Pollen
@@ -1183,7 +1183,9 @@ func _unlock_progress() -> Dictionary:
 	if view.is_empty() and (home_keepsakes.read_only or home_keepsakes.backfill_pending()): return ChapterUnlocks.unsettled(_full_journey_access(), fruit_levels)
 	var earned := _keepsake_earned()
 	var rooms: Dictionary = room_hub_flow.known_rooms()
-	var stamp := [hash(earned), FileAccess.get_modified_time(HardMode.MARKS_PATH), hash(rooms), _full_journey_access(), TesterSwitches.shared().generation, hash(fruit_levels)]
+	# Rooms from before are read by player id: the record of what was open waits for it (ChapterUnlocks.keep).
+	var known := identity_read_state in [IdentityReadState.MISSING, IdentityReadState.LOADED]
+	var stamp := [hash(earned), FileAccess.get_modified_time(HardMode.MARKS_PATH), hash(rooms), _full_journey_access(), TesterSwitches.shared().generation, hash(fruit_levels), known, FileAccess.get_modified_time(ChapterUnlocks.KEPT_PATH)]
 	if _unlocks_kept.size() == 2 and _unlocks_kept[0] == stamp: return _unlocks_kept[1]
 	# A fresh view opens what its own marks open, and the chapters of rooms and duels the player
 	# is in, so a friend waiting on a turn is never locked out. Journals and finished rooms from
@@ -1191,6 +1193,7 @@ func _unlock_progress() -> Dictionary:
 	var fresh: bool = view == TesterSwitches.FRESH
 	# A duel's room is an ordinary room, so a duel's clear is among rooms.finished.
 	var progress := ChapterUnlocks.progress(earned, _hard_marks(), ChapterUnlocks.touched(rooms.chapters, not fresh), stamp[3], [] if fresh else rooms.finished, fruit_levels)
+	progress = ChapterUnlocks.keep(progress, view, known)
 	_unlocks_kept = [stamp, progress]
 	return progress
 

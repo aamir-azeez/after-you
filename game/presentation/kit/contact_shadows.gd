@@ -259,6 +259,8 @@ const TILE := 0.5
 ## floor: about 2 ms on a desktop, so the busiest chapter bakes in about 25
 ## frames.
 const BAKE_STAMPS := 16
+## Raised nodes cast a frame after a gather, before their floors' moving textures bake: work, never time, as above.
+const RAISED_CASTS := 4
 ## A bake's inputs snap to 1/SNAP metres (a power of two, so exact), so the
 ## last bit of a transform never changes a texel between platforms.
 const SNAP := 4096.0
@@ -750,8 +752,9 @@ static func _measure(parts: Array, ground_y: float, look: String) -> Array:
 	# The biggest shadow first (a tall post before a low wide plinth, so an
 	# arch's shadow keeps its legs); equal ones by where they stand, so the
 	# same few win whatever order the parts were found in.
-	casters.sort_custom(func(a: Array, b: Array) -> bool: return _before([-_q(_cast_size(a)), _q((a[0] as Vector2).x), _q((a[0] as Vector2).y), _q(float(a[3]))], [-_q(_cast_size(b)), _q((b[0] as Vector2).x), _q((b[0] as Vector2).y), _q(float(b[3]))]))
-	return [result, casters.slice(0, CASTS_MOST)]
+	var ranked := casters.map(func(caster: Array) -> Array: return [[-_q(_cast_size(caster)), _q((caster[0] as Vector2).x), _q((caster[0] as Vector2).y), _q(float(caster[3]))], caster])
+	ranked.sort_custom(func(a: Array, b: Array) -> bool: return _before(a[0], b[0]))
+	return [result, ranked.slice(0, CASTS_MOST).map(func(each: Array) -> Array: return each[1])]
 
 ## root's changing parts where they stand now, at rest: [feet, casters] in its
 ## space, measured once until it plays again (set_playing()). A hidden part
@@ -1233,6 +1236,8 @@ var _raised: Array = []
 ## What every raised node's casts were worked out for: [the floors (_stood), the sun, whether the quality casts], [] once
 ## they differ from node to node.
 var _cast_for: Array = []
+## Those of _raised still to be cast after a gather (_cast_some).
+var _to_cast: Array = []
 var _raised_on: Dictionary = {}
 var _rope_placed: Array = []
 var _quality := GraphicsPolicy.DEFAULT_QUALITY
@@ -1359,7 +1364,7 @@ func overlays() -> Array:
 
 ## Whether every floor waiting to bake has baked.
 func settled() -> bool:
-	return not _dirty and _to_bake.is_empty()
+	return not _dirty and _to_cast.is_empty() and _to_bake.is_empty()
 
 func _process(delta: float) -> void:
 	refresh(delta)
@@ -1382,6 +1387,7 @@ func refresh(step: float = 0.0) -> void:
 	if not _movers.is_empty(): _follow_parts(step)
 	_follow_ropes()
 	_follow_raised(played)
+	if not _to_cast.is_empty(): _cast_some()
 	if not _to_bake.is_empty(): _bake_some()
 
 func _on_member_shown() -> void:
@@ -1474,6 +1480,7 @@ func _gather(members: int, grounds_count: int) -> void:
 			if is_instance_valid(entry[0]): cast[entry[0]] = entry
 	_cast_for = cast_for
 	_raised.clear()
+	_to_cast.clear()
 	for found: Node in get_tree().get_nodes_in_group(RAISED_GROUP):
 		if not world.is_ancestor_of(found): continue
 		var node := found as Node3D
@@ -1483,13 +1490,13 @@ func _gather(members: int, grounds_count: int) -> void:
 		if not was.is_empty() and was[1] == node.global_transform and is_same(was[3], node.get_meta(RAISED_META)): _raised.append(was)
 		else:
 			_raised.append([node, node.global_transform, {}, null])
-			_cast_raised(_raised[-1], cast_for[0])
-	_lay_raised()
+			_to_cast.append(_raised[-1])
+	if _to_cast.is_empty(): _lay_raised()
 	for ground: Node3D in grounds:
 		_shade_quality(ground)
 		var entry: Array = on_ground[ground]
 		_queue(ground, "still", entry[0], entry[1], entry[2])
-		_queue_moving(ground)
+		if _to_cast.is_empty(): _queue_moving(ground)
 	_place_live(live)
 	_ropes.clear()
 	for found: Node in get_tree().get_nodes_in_group(ROPE_GROUP):
@@ -1506,6 +1513,16 @@ func _cast_raised(entry: Array, floors: Array) -> void:
 	if GraphicsPolicy.cast_shadows(_quality) and _sun != Vector3.ZERO:
 		for part: Dictionary in entry[3]: _raised_casts(part, entry[1], floors, _sun, casts)
 	entry[2] = casts
+
+## Casts the next few raised nodes a gather found new or moved; once all have, their floors' moving textures bake.
+func _cast_some() -> void:
+	var floors: Array = _cast_for[0] if not _cast_for.is_empty() else _stood(_grounds)
+	for entry: Array in _to_cast.slice(0, RAISED_CASTS):
+		if is_instance_valid(entry[0]): _cast_raised(entry, floors)
+	_to_cast = _to_cast.slice(RAISED_CASTS)
+	if not _to_cast.is_empty(): return
+	_lay_raised()
+	for ground: Node3D in _grounds: _queue_moving(ground)
 
 ## Every raised node's casts, per floor, in their order.
 func _lay_raised() -> void:

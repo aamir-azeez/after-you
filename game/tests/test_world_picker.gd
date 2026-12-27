@@ -42,12 +42,6 @@ func _lists() -> void:
 	sorted_listed.sort()
 	_check(sorted_listed == wanted, "Flora and Fauna lists each chapter the registry offers once, however many versions it has")
 	_check(worlds[1].chapters.is_empty() and not worlds[1].open and worlds[0].open, "Space has no chapters and is not open")
-	var free_seen_after_paid := false
-	var paid := false
-	for item: Dictionary in entries:
-		if bool(item.premium): paid = true
-		elif paid: free_seen_after_paid = true
-	_check(not free_seen_after_paid, "Free chapters come before the Full Journey")
 
 func _open(reduced: bool) -> Control:
 	var config := WorldPickerConfig.new()

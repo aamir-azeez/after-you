@@ -633,6 +633,15 @@ static func plane_point(world: Vector3, view: Vector3 = VIEW) -> Vector2:
 	if view != _plane_view: _take_plane(view)
 	return Vector2(world.dot(_plane_right), -world.dot(_plane_up))
 
+## What a world box covers of that plane: its eight corners' points, from the one corner furthest each way.
+static func plane_box(box: AABB, view: Vector3 = VIEW) -> Rect2:
+	if view != _plane_view: _take_plane(view)
+	var low := Vector2(_far_corner(box, -_plane_right).dot(_plane_right), -_far_corner(box, _plane_up).dot(_plane_up))
+	return Rect2(low, Vector2(_far_corner(box, _plane_right).dot(_plane_right), -_far_corner(box, -_plane_up).dot(_plane_up)) - low)
+
+static func _far_corner(box: AABB, way: Vector3) -> Vector3:
+	return Vector3(box.end.x if way.x > 0.0 else box.position.x, box.end.y if way.y > 0.0 else box.position.y, box.end.z if way.z > 0.0 else box.position.z)
+
 ## The journey camera's screen-up direction in world space.
 static func screen_up(view: Vector3 = VIEW) -> Vector3:
 	if view != _plane_view: _take_plane(view)

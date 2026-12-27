@@ -62,6 +62,7 @@ var shown := PackedFloat32Array()
 var lag := PackedFloat32Array()
 var shape := PackedFloat32Array()
 var turn := PackedFloat32Array()
+var _bases: Array[Basis] = []
 var _parent: Node3D
 var _name := "Waterline"
 var _sway := 7.0
@@ -116,6 +117,7 @@ func rehull(index: int, origin: Vector3, outline: Dictionary) -> void:
 	size[index] = outline.size
 	shape[index] = HULL + float(outline.row)
 	shown[index] = 1.0
+	_lie(index)
 	if node != null: node.multimesh.set_instance_color(index, _colour(index))
 	place(index)
 
@@ -128,6 +130,7 @@ func _add(place: Vector3, wide: Vector2, how_shown: float, sway_lag: float, form
 	lag[index] = sway_lag
 	shape[index] = form
 	turn[index] = turned
+	_lie(index)
 	count += 1
 	return index
 
@@ -139,6 +142,7 @@ func _grow(cuts: int) -> void:
 	lag.resize(cuts)
 	shape.resize(cuts)
 	turn.resize(cuts)
+	_bases.resize(cuts)
 
 ## Draws the placed cuts (colour and place of every one; `placed` false leaves each cut's place to the caller's
 ## place(index, shift), for a piece that slides its cuts). Call after the cuts are filled; an empty set hides the foam.
@@ -160,6 +164,10 @@ func _colour(index: int) -> Color:
 ## Puts cut `index` where it is drawn, moved `shift` from where it was placed (a slid run).
 func place(index: int, shift: Vector3 = Vector3.ZERO) -> void:
 	if node == null: return
+	node.multimesh.set_instance_transform(index, Transform3D(_bases[index], at[index] + shift))
+
+## How the `index`th cut is turned and stretched, worked out as it is filled in: a swaying deck places its cuts every frame.
+func _lie(index: int) -> void:
 	var angle := turn[index]
 	var along := Vector3(cos(angle), 0.0, -sin(angle))
 	var over := Vector3(sin(angle), 0.0, cos(angle))
@@ -167,7 +175,7 @@ func place(index: int, shift: Vector3 = Vector3.ZERO) -> void:
 	var basis: Basis
 	if shape[index] < 0.0: basis = Basis(along * (wide.x + LINE_PAD * 2.0), Vector3.UP, over * FOAM_REACH * 2.0)
 	else: basis = Basis(along * (wide.x + FOAM_REACH * 2.0), Vector3.UP, over * (wide.y + FOAM_REACH * 2.0))
-	node.multimesh.set_instance_transform(index, Transform3D(basis, at[index] + shift))
+	_bases[index] = basis
 
 ## Moves cut `index` to height `y` (the piece's space) and draws it: a float's ring follows the surface as the hull bobs.
 func lift_to(index: int, y: float) -> void:
