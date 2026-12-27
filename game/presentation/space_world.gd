@@ -36,6 +36,15 @@ const GIVE_RATE := 17.0
 const GIVE_FADE := 5.0
 ## How far a drifting thing rocks (radians).
 const TILT := 0.09
+## A prop or a car in front of a pip fades like a floor does: looked for this far toward the camera (m), in front of these
+## heights over the pip's feet. A shape thinner than SCREEN_THIN across both ways (a rope, a pole) hides nobody.
+const SCREEN_REACH := 8.0
+const SCREEN_AT := [0.3, 0.65]
+const SCREEN_THIN := 0.15
+## A solid prop at least this high (cm) could hide a pip, so it stays out of the folded scenery to fade on its own.
+const SCREEN_TOP := 40
+## A floor's deck is this thick (m): what hangs under it can fade while the deck itself stays solid.
+const DECK_THICK := 0.3
 ## How fast the far landmark flies off once a last scene brings its near double (screen heights a second).
 const FLY_OFF := 1.3
 
@@ -46,6 +55,13 @@ var _springs: Dictionary = {}
 var _named: Dictionary = {}
 ## {a raised floor: what the level built on it}: a pile that holds a floor up hides a pip as well as the floor does.
 var _built_on: Dictionary = {}
+## {a raised floor: whether its deck, not only what is under it, stands before a pip} and {a raised floor: how it is cut now}.
+var _deck_hides: Dictionary = {}
+var _cut: Dictionary = {}
+## The props and cars that can fade ({"node", "meshes", "stops": the floors it is while ridden}) and which are faded.
+var _screens: Array = []
+var _screened: Dictionary = {}
+var _quiet := false
 var _solid_props: Dictionary = {}
 var _sky_at := Vector3.ZERO
 var _middle := 0.0
@@ -67,6 +83,10 @@ func show_stage(stage: Dictionary) -> void:
 	_flown.clear()
 	_named.clear()
 	_built_on.clear()
+	_deck_hides.clear()
+	_cut.clear()
+	_screens.clear()
+	_screened.clear()
 	await super.show_stage(stage)
 	_build_sky()
 	_build_rocks()
@@ -80,6 +100,42 @@ func show_stage(stage: Dictionary) -> void:
 		var wet := float(Sets.row(str(spec.get("kind", ""))).get("wet", 0.0))
 		if wet > 0.0: footprints.wet.append({"at": (prop as Node3D).global_position, "radius": wet, "color": Color(str(spec.color))})
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
+		if _can_hide(spec): _screen(prop as Node3D, [])
+	if new_pieces != null:
+		for entry: Dictionary in new_pieces.platforms(): _screen(entry.piece.root, entry.stops)
+
+static func _can_hide(spec: Dictionary) -> bool:
+	return not spec.is_empty() and not spec.has("from") and Kit.solid(spec).any(func(circle: Array) -> bool: return circle.size() > 3 and int(circle[3]) >= SCREEN_TOP)
+
+func _screen(node: Node3D, stops: Variant) -> void:
+	_screens.append({"node": node, "stops": stops, "meshes": node.find_children("*", "MeshInstance3D", true, false)})
+
+## Fades whatever prop or car stands between the camera and a pip, and brings it back once the pip is clear.
+func _advance_screens() -> void:
+	var toward := camera_from().normalized() * SCREEN_REACH
+	for screen: Dictionary in _screens:
+		var node: Variant = screen.node
+		if not is_instance_valid(node): continue
+		var hides := not _quiet and _hides_a_pip(screen, toward)
+		if hides == _screened.has(node): continue
+		if hides: _screened[node] = true
+		else: _screened.erase(node)
+		Cutaway.set_faded(node, hides)
+
+func _hides_a_pip(screen: Dictionary, toward: Vector3) -> bool:
+	for slot: String in actors:
+		var actor: Node3D = actors[slot]
+		if not actor.visible or str(_floors.get(slot, "")) in screen.stops: continue
+		var feet := actor.global_position
+		if feet.distance_squared_to((screen.node as Node3D).global_position) > SCREEN_REACH * SCREEN_REACH: continue
+		for mesh: Variant in screen.meshes:
+			if not is_instance_valid(mesh) or not (mesh as MeshInstance3D).is_visible_in_tree(): continue
+			var box: AABB = (mesh as MeshInstance3D).global_transform * (mesh as MeshInstance3D).get_aabb()
+			if maxf(box.size.x, box.size.z) < SCREEN_THIN or minf(box.size.x, box.size.z) < SCREEN_THIN and box.size.y < SCREEN_THIN: continue
+			for over: float in SCREEN_AT:
+				var from := feet + Vector3.UP * over
+				if box.intersects_segment(from, from + toward): return true
+	return false
 
 ## Every crossing at its own height: the shared deck builder lays each at the ground.
 func _build_bridge(definition: Dictionary) -> void:
@@ -94,7 +150,8 @@ func _static_keep() -> Array:
 	var kept := super._static_keep()
 	for named: String in GIVING: kept += terrain.find_children(named, "Node3D", true, false)
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
-		if Sets.row(str(prop.get_meta("dressing_spec", {}).get("kind", ""))).has("loose"): kept.append(prop)
+		var spec: Dictionary = prop.get_meta("dressing_spec", {})
+		if Sets.row(str(spec.get("kind", ""))).has("loose") or _can_hide(spec): kept.append(prop)
 	# What a last scene may put away stays whole, or hiding it would hide nothing.
 	for goal: RefCounted in goal_pieces.values(): kept += _goal_props(goal)
 	return kept + _anchored()
@@ -320,18 +377,34 @@ const PIP_ROOM := 0.35
 func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
 	if not super._should_cutaway(raised, state): return false
 	var r: Array = raised.get_meta("bounds")
+	var deck := AABB(Vector3(float(r[0]) / 100.0, raised.position.y - DECK_THICK, float(r[1]) / 100.0), Vector3(float(r[2] - r[0]) / 100.0, DECK_THICK, float(r[3] - r[1]) / 100.0))
+	var found := false
+	_deck_hides[raised] = false
 	var body := AABB(Vector3(float(r[0]) / 100.0, raised.position.y - 60.0, float(r[1]) / 100.0), Vector3(float(r[2] - r[0]) / 100.0, 60.0, float(r[3] - r[1]) / 100.0)).grow(PIP_ROOM)
 	for slot: String in state.players:
 		if slot != str(state.active_slot) and not _completion_view: continue
 		var player: Dictionary = state.players[slot]
 		var at := Vector3(float(player.x), float(player.height), float(player.z)) / 100.0
 		if at.z >= float(r[3]) / 100.0: continue
-		if at.y < raised.position.y - 0.5 and body.intersects_segment(at, at + camera_from().normalized() * 60.0): return true
-	return false
+		if at.y >= raised.position.y - 0.5 or not body.intersects_segment(at, at + camera_from().normalized() * 60.0): continue
+		found = true
+		var chest := at + Vector3.UP * float(SCREEN_AT[0])
+		if deck.intersects_segment(chest, chest + camera_from().normalized() * 60.0): _deck_hides[raised] = true
+	return found
 
+## A raised floor's deck stays solid while only what is under it stands before the pip, so a floor still to be reached
+## never turns to glass for the cliff below it.
 func _set_cutaway(node: Node, faded: bool) -> void:
-	super._set_cutaway(node, faded)
-	for built: Node3D in _built_on.get(node, []): super._set_cutaway(built, faded)
+	if node not in _upper_islands:
+		super._set_cutaway(node, faded)
+		return
+	var how := 0 if not faded else (2 if _deck_hides.get(node, false) else 1)
+	if int(_cut.get(node, 0)) == how: return
+	_cut[node] = how
+	for root: Node3D in [node] + _built_on.get(node, []):
+		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			var under := (node as Node3D).to_local(mesh.global_transform * mesh.get_aabb().get_center()).y < -0.1
+			super._set_cutaway(mesh, how == 2 or (how == 1 and under))
 
 ## A stage's first glance shows the whole of it, its "opening" page turning over to uncover it; later turns glance at the goal.
 func glance_at_goal() -> float:
@@ -567,6 +640,9 @@ func ending_hides(names: Array) -> Array[Node3D]:
 
 func set_ending_quiet(quiet: bool) -> void:
 	super.set_ending_quiet(quiet)
+	# A last scene's camera looks from elsewhere: nothing stays faded under it.
+	_quiet = quiet
+	if quiet: _advance_screens()
 	if quiet:
 		if far_sky != null: far_sky.send_off()
 		return
@@ -586,6 +662,7 @@ func _advance_ambient(delta: float) -> void:
 	if _landmark_leaves and far_sky != null: far_sky.gone += delta * FLY_OFF
 	super._advance_ambient(delta)
 	_advance_sights(delta)
+	_advance_screens()
 	if far_sky != null: far_sky.look_at_spot(_eye_catcher())
 	var clock := 0.0 if reduced_motion else time
 	for drifter: Dictionary in _drifters:
