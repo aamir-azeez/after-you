@@ -568,6 +568,9 @@ func _check_open_wheel(world: Node3D, layer: Node3D) -> void:
 	flat.append_from(rim, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO))
 	var mesh := flat.commit()
 	_check(ContactShadows.open_ring(mesh), "An upright ring is an open one")
+	var small := SurfaceTool.new()
+	small.append_from(rim, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * 0.035, Vector3.ZERO))
+	_check(not ContactShadows.open_ring(small.commit()), "A lantern's hanging ring is too small for one")
 	var disc := CylinderMesh.new()
 	disc.height = 0.1
 	disc.top_radius = 1.0

@@ -117,6 +117,9 @@ const THIN_STRENGTH := 0.65
 ## half width (paddles stand out past it), the band HOOP_HALF either side.
 const HOOP_RIM := 0.9
 const HOOP_HALF := 0.07
+## A ring narrower than this (m), like a lantern's hanging ring, keeps its one
+## small shape: the band would be wider than the ring itself.
+const HOOP_MIN := 0.2
 ## A round mesh: no vertex further from its middle than this share of its half width.
 const HOOP_ROUND := 1.15
 ## Eight points round a circle (no trigonometry in a bake's inputs).
@@ -458,7 +461,7 @@ static func open_ring(mesh: Mesh) -> bool:
 	if _open_rings.has(id): return _open_rings[id]
 	var box := mesh.get_aabb()
 	var half := box.size.x * 0.5
-	var found := box.size.z <= box.size.x * FILL_FLAT and absf(box.size.y - box.size.x) <= box.size.x * 0.1 and fill(mesh, Transform3D.IDENTITY, box) < 1.0
+	var found := box.size.x >= HOOP_MIN and box.size.z <= box.size.x * FILL_FLAT and absf(box.size.y - box.size.x) <= box.size.x * 0.1 and fill(mesh, Transform3D.IDENTITY, box) < 1.0
 	if found:
 		var middle := Vector2(box.get_center().x, box.get_center().y)
 		for point: Vector3 in mesh.get_faces():
