@@ -18,7 +18,8 @@ const EYES := {"thinking": Look.HUH, "thinkingside": Look.HUH}
 ## It turns to a pip this near (m), at most this far round from the way it faces (radians).
 const NOTICE := 4.5
 const TURN := 0.9
-## Its walk, metres a second.
+## Its walk, metres a second. A walk clip with a "speed" of its own (a short-legged walker's) covers that
+## instead, so its planted feet don't slide.
 const WALK := 1.1
 ## For an action it turns this much quicker, all the way round if need be, and starts once it nearly faces its target or after
 ## TURN_FIRST seconds; a clip that loops is an action for this long; and a feeling's pose makes way for a clip in GIVE seconds.
@@ -109,7 +110,7 @@ func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) 
 		if not own: clip = "talk"
 		# A short line still gets its taps.
 		var taps: Array = _meta.clips[clip].get("taps", [])
-		if aloud and not taps.is_empty(): _talking = maxf(seconds, float(taps.back()) + 0.1)
+		if aloud and not taps.is_empty(): _talking = maxf(seconds, float(taps.back()) * _stretch(clip) + 0.1)
 		_play(clip)
 	# A looping clip of its own runs its time for one who only listens, too.
 	if own and not aloud and bool(_meta.clips[clip].loop): _talking = seconds
@@ -166,7 +167,7 @@ func _begin() -> void:
 func _long() -> float:
 	if not _doing.has("clip"): return TalkActions.length(_doing.get("act", []))
 	var info: Dictionary = _meta.clips[_doing.clip]
-	return LOOPED if bool(info.loop) else float(info.length)
+	return LOOPED if bool(info.loop) else float(info.length) * _stretch(_doing.clip)
 
 func _go_on(delta: float, reduced: bool) -> void:
 	if reduced: return
@@ -177,7 +178,8 @@ func _go_on(delta: float, reduced: bool) -> void:
 		return
 	var was := _did
 	_did += delta
-	for _hit in TalkActions.hits(_doing, was, _did):
+	var stretch := _stretch(_doing.clip) if _doing.has("clip") else 1.0
+	for _hit in TalkActions.hits(_doing, was / stretch, _did / stretch):
 		if _landed.is_valid(): _landed.call()
 	if _did >= _long() and not bool(_doing.get("hold", false)): end_action()
 
@@ -200,8 +202,8 @@ func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0) -
 	if not known.is_empty(): _play(known[0])
 	elif _clip != "idle": _play("idle")
 	if since < 0.0: return
-	var info: Dictionary = _meta.clips[_clip]
-	_age = fmod(since * pace, float(info.length)) if bool(info.loop) else minf(since * pace, float(info.length))
+	var length := _player.get_animation(_clip).length
+	_age = fmod(since * pace, length) if bool(_meta.clips[_clip].loop) else minf(since * pace, length)
 	_player.play(_clip, 0.0)
 	_player.seek(_age, true)
 
@@ -215,16 +217,21 @@ func show_parts(parts: Dictionary) -> void:
 func stands_facing() -> float:
 	return _yaw
 
-## Walks (or runs, when it has a clip for it and `speed` asks) from where it stands to `point`, then stands there.
+## Walks (or hurries, when `speed` asks and it has a clip for that: "hurry" in its file, "run" without one) from where it stands
+## to `point`, then stands there.
 func walk_to(point: Vector3, speed: float = WALK) -> void:
 	end_action()
+	var hurry := str(_meta.get("hurry", "run"))
+	var clip := hurry if speed > WALK * 1.5 and _meta.clips.has(hurry) else "walk"
+	var own := float((_meta.clips.get(clip, {}) as Dictionary).get("speed", 0.0))
+	# `speed` asks for a hurry against WALK; a walker with its own speed hurries its feet by as much.
 	_to = point
-	_speed = speed
+	_speed = own * speed / WALK if own > 0.0 else speed
 	_talking = 0.0
 	_scene = false
-	_pace = 1.0
+	_pace = speed / WALK if own > 0.0 else 1.0
 	_calm()
-	_play("run" if speed > WALK * 1.5 and _meta.clips.has("run") else "walk")
+	_play(clip)
 
 func walking() -> bool:
 	return _to != Vector3.INF
@@ -238,6 +245,7 @@ func _step(delta: float) -> void:
 	global_position = global_position.move_toward(_to, _speed * delta)
 	if global_position.distance_to(_to) > 0.01: return
 	_to = Vector3.INF
+	_pace = 1.0
 	_play("idle")
 
 ## From now on it stands as it is turned (a scene has walked it somewhere).
@@ -253,17 +261,22 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	if _felt >= _stays: _calm()
 	if acting(): _go_on(delta, reduced)
 	var info: Dictionary = _meta.clips[_clip]
+	var length := float(info.length)
+	# The file's times in the clip's own, then as the model plays it.
+	var stretch := _stretch(_clip)
+	var at_listed := _age / stretch
 	for tap: float in ([] if reduced else info.get("taps", [])):
-		if floorf((_age - tap) / float(info.length)) > floorf((_age - delta * _pace - tap) / float(info.length)): tapped.emit(str(info.tap))
+		if floorf((at_listed - tap) / length) > floorf((at_listed - delta * _pace / stretch - tap) / length): tapped.emit(str(info.tap))
 	if acting() and _doing.get("clip", "") == _clip: pass
-	elif _age >= float(info.length) and not bool(info.loop): _play(_rests())
+	elif at_listed >= length and not bool(info.loop): _play(_rests())
 	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop) and not walking(): _play("idle")
 	info = _meta.clips[_clip]
 	if not reduced or not _posed: _player.advance(0.0 if reduced else delta * _pace)
 	_posed = true
 	_given = move_toward(_given, 1.0 if acting() and _did >= 0.0 and _doing.has("clip") else 0.0, delta / GIVE)
 	if not reduced and (not _feeling.is_empty() or acting()): Feelings.lay(_body, _parts, _pose())
-	var at := fmod(_age, float(info.length)) if bool(info.loop) else minf(_age, float(info.length))
+	var at := _age / _stretch(_clip)
+	at = fmod(at, float(info.length)) if bool(info.loop) else minf(at, float(info.length))
 	var eyes := "normal"
 	for change: Array in info.eyes:
 		if float(change[0]) <= at + 0.001: eyes = str(change[1])
@@ -308,6 +321,11 @@ func face_to(camera: Camera3D) -> void:
 		if mesh.get_blend_shape_count() > 0: mesh.set_blend_shape_value(0, weight)
 	for eye: Node3D in _eyes: eye.position.y = _eye_rest + weight * float(_meta.get("eye_rise", 0.0))
 	_face.place_eyes(_eyes, Vector2.ZERO)
+
+## How much longer the model's clip runs than its file lists it (a model exported at another frame rate): the file's times
+## are stretched by it, so no clip is cut short and its eyes and taps keep their moments.
+func _stretch(clip: String) -> float:
+	return _player.get_animation(clip).length / float(_meta.clips[clip].length)
 
 func _play(clip: String) -> void:
 	if clip == _clip and bool(_meta.clips[clip].loop): return

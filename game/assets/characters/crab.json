@@ -1,6 +1,6 @@
 {
  "character": "crab",
- "look": "lid",
+ "look": "cushion",
  "scale": 0.86,
  "head_color": "ee7458",
  "eye_nodes": [
@@ -14,6 +14,7 @@
   "claw": "MarkClaw",
   "stamp": "MarkStamp"
  },
+ "hurry": "scuttle",
  "marks_shown": [
   "old"
  ],
@@ -91,7 +92,7 @@
    "blinks": []
   },
   "scuttle": {
-   "length": 0.6,
+   "length": 0.4,
    "loop": true,
    "eyes": [
     [
@@ -99,7 +100,8 @@
      "normal"
     ]
    ],
-   "blinks": []
+   "blinks": [],
+   "speed": 0.602
   },
   "walk": {
    "length": 0.6,
@@ -110,7 +112,8 @@
      "normal"
     ]
    ],
-   "blinks": []
+   "blinks": [],
+   "speed": 0.373
   },
   "float": {
    "length": 4.0,
@@ -124,28 +127,32 @@
    "blinks": []
   }
  },
- "triangles": 2028,
+ "triangles": 4300,
  "meshes": {
-  "Head": 360,
-  "Shell": 440,
+  "Head": 850,
+  "Shell": 780,
   "MarkOld": 48,
   "MarkWet": 72,
   "MarkStamp": 116,
   "BrowL": 42,
   "BrowR": 42,
-  "LegL1": 48,
-  "LegL2": 48,
-  "LegL3": 48,
-  "LegR1": 48,
-  "LegR2": 48,
-  "LegR3": 48,
-  "ArmL": 32,
-  "ClawL": 372,
-  "ArmR": 32,
-  "ClawR": 372,
-  "MarkClaw": 36
+  "LegL1": 98,
+  "LegL2": 98,
+  "LegL3": 98,
+  "LegR1": 98,
+  "LegR2": 98,
+  "LegR3": 98,
+  "ArmL": 126,
+  "ForeL": 126,
+  "ClawL": 396,
+  "ThumbL": 327,
+  "ArmR": 126,
+  "ForeR": 126,
+  "ClawR": 396,
+  "ThumbR": 327,
+  "MarkClaw": 58
  },
- "height_m": 0.615,
- "eye_rise": 0.09078,
- "bytes": 372320
+ "height_m": 0.649,
+ "eye_rise": 0.09002,
+ "bytes": 552944
 }

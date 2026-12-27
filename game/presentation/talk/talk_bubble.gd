@@ -4,7 +4,9 @@ extends Control
 ## script to swap for another look.
 const LOOK = preload("res://presentation/talk/talk_bubble_plank.gd")
 const POP := 0.24
-const EDGE := 10.0
+const EDGE := 18.0
+## Standing below its speaker costs this much of the way (px): over the head reads first.
+const BELOW := 60.0
 const STAYS := 90.0
 ## After every camera writer, as chat_bubble.gd's.
 const FOLLOW_PRIORITY := 200
@@ -22,14 +24,17 @@ var _scale := 1.0
 var _aside := Vector2.INF
 
 ## `sticker`: a new talk_sticker.gd for the look to use, or to free.
-func _init(id: String, text: String, mood: String, sticker: Control) -> void:
+func _init(id: String, text: String, mood: String, sticker: Control, taps := false) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_priority = FOLLOW_PRIORITY
-	_look = LOOK.new(id, text, mood, sticker)
+	_look = LOOK.new(id, text, mood, sticker, taps)
 	size = _look.size
 	words = _look.words
 	add_child(_look)
 	visible = false
+
+func wait_for_tap(on: bool) -> void:
+	_look.wait_for_tap(on, reduced)
 
 func close() -> void:
 	if _gone < 0.0: _gone = 0.0
@@ -61,7 +66,7 @@ func place(at: Vector2) -> void:
 	var spot := _within(Rect2(at - Vector2(out.x + size.x * _scale * 0.5, box.y), box), inside)
 	if avoid.is_valid():
 		var taken: Array = avoid.call()
-		var free := _clear(spot, taken, inside)
+		var free := _clear(spot, taken, inside, at)
 		# Where it stood aside last stays its place while that is still free, so it never hops about as pips walk.
 		if free == spot: _aside = Vector2.INF
 		else:
@@ -73,19 +78,19 @@ func place(at: Vector2) -> void:
 	var tip := (at - body) / _scale
 	pivot_offset = Vector2(clampf(tip.x, 0.0, size.x), size.y)
 	position = body - pivot_offset * (1.0 - _scale)
-	_look.point(tip.x if tip.y > size.y - 6.0 and tip.x > 0.0 and tip.x < size.x else -1.0)
+	_look.point(tip)
 
 static func _within(spot: Rect2, inside: Rect2) -> Rect2:
 	spot.position = spot.position.clamp(inside.position, inside.end - spot.size)
 	return spot
 
-## The nearest place to `spot` that covers none of `taken`: beside, over or under whatever is in the way.
-static func _clear(spot: Rect2, taken: Array, inside: Rect2) -> Rect2:
+## `spot` when it covers none of `taken`, else the free place beside, over or under them that is nearest to `at`, its speaker.
+static func _clear(spot: Rect2, taken: Array, inside: Rect2, at: Vector2) -> Rect2:
 	const GAP := 6.0
 	if not taken.any(func(each: Rect2) -> bool: return each.intersects(spot)): return spot
 	var best := spot
 	var least := INF
-	var xs := [spot.position.x]
+	var xs := [spot.position.x, at.x - 40.0, at.x - spot.size.x + 40.0]
 	var ys := [spot.position.y]
 	for each: Rect2 in taken:
 		xs.append_array([each.position.x - spot.size.x - GAP, each.end.x + GAP])
@@ -93,7 +98,7 @@ static func _clear(spot: Rect2, taken: Array, inside: Rect2) -> Rect2:
 	for x: float in xs:
 		for y: float in ys:
 			var tried := Rect2(Vector2(x, y), spot.size)
-			var far := tried.position.distance_squared_to(spot.position)
+			var far := at.distance_to(at.clamp(tried.position, tried.end)) + absf(tried.get_center().x - at.x) * 0.2 + (BELOW if tried.position.y > at.y else 0.0)
 			if far >= least or not inside.encloses(tried) or taken.any(func(each: Rect2) -> bool: return each.intersects(tried)): continue
 			best = tried
 			least = far

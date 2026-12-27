@@ -18,14 +18,12 @@ extends RefCounted
 ## other's counts.
 ##
 ## The open counts change on taps (Begin, Retry), so their file is written
-## on a worker, never in the tap's frame (a whole small-file write and
-## read-back held the Begin frame 6 to 10 ms on a desktop). One worker at a
-## time writes a file, always the newest counts, and until they are written
-## every holder reads them instead of the file. The kept counts are written as
-## before.
+## on a worker, never in the tap's frame (services/later_write.gd), and until
+## they are written every holder reads them instead of the file. The kept
+## counts are written as before.
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
-const Reaper = preload("res://services/worker_reaper.gd")
+const LaterWrite = preload("res://services/later_write.gd")
 const FILE_PATH := "user://turn-tries.json"
 const VERSION := 1
 const MAX_TRIES := 999
@@ -40,11 +38,6 @@ var open_path := ""
 var _open: Dictionary = {}
 var _kept: Dictionary = {}
 var _reads: Dictionary = {}
-## Open counts not written yet, as the file's text by its path, and the paths
-## a worker is writing. Shared with the workers: only under _lock.
-static var _soon: Dictionary = {}
-static var _writing: Dictionary = {}
-static var _lock := Mutex.new()
 
 func _init(storage_path: String = FILE_PATH) -> void:
 	path = storage_path
@@ -159,9 +152,7 @@ static func _count(value: Variant, least: int) -> bool:
 	return Typed.whole_number(value) and int(value) >= least and int(value) <= MAX_TRIES
 
 func _load_open() -> void:
-	_lock.lock()
-	var waiting: Variant = _soon.get(open_path)
-	_lock.unlock()
+	var waiting: Variant = LaterWrite.waiting(open_path)
 	# Counts the worker has not written yet are newer than the file's.
 	var accepted: Array = [_parse_open(JSON.parse_string(waiting)) if waiting is String else null]
 	if not waiting is String:
@@ -201,48 +192,16 @@ static func _parse_kept(value: Variant) -> Variant:
 	_trim(reads, MAX_READS)
 	return {"kept": kept, "reads": reads}
 
-## Hands the open counts to the file's worker (see the top). Without a
-## worker they are written here.
+## Hands the open counts to the file's worker (see the top).
 func _save_open() -> void:
-	_lock.lock()
-	_soon[open_path] = _open_text()
-	var start := not _writing.has(open_path)
-	if start: _writing[open_path] = true
-	_lock.unlock()
-	# A worker still running writes these counts before it ends.
-	if not start: return
-	Reaper.ensure()
-	var thread := Thread.new()
-	if thread.start(Callable(get_script(), "_write_open").bind(open_path)) == OK:
-		Reaper.adopt(thread)
-	else:
-		_write_open(open_path)
+	LaterWrite.write(open_path, _open_text())
 
 func _open_text() -> String:
 	return JSON.stringify({"schema_version": VERSION, "open": _open}, "", false)
 
-## The worker: writes the newest waiting counts of file until none are left.
-static func _write_open(file: String) -> void:
-	while true:
-		_lock.lock()
-		var text: Variant = _soon.get(file)
-		if not text is String:
-			_writing.erase(file)
-			_lock.unlock()
-			return
-		_lock.unlock()
-		AtomicFile.write_text(file, text)
-		_lock.lock()
-		# Newer counts handed over meanwhile stay waiting for the next pass.
-		if _soon.get(file) == text: _soon.erase(file)
-		_lock.unlock()
-
 ## Whether open counts of file are still waiting to be written.
 static func writing(file: String) -> bool:
-	_lock.lock()
-	var busy := _writing.has(file) or _soon.has(file)
-	_lock.unlock()
-	return busy
+	return LaterWrite.busy(file)
 
 func _save_kept() -> bool:
 	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "kept": _kept, "reads": _reads}, "", false))

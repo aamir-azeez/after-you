@@ -51,8 +51,8 @@ const PEEKABOO := &"peekaboo"
 const YAY := &"yay"
 const STARRY := &"starry"
 const FLOWER := &"flower"
-## Two of the feelings a talk shows (presentation/feelings.gd): cross with red cheeks, softer than Angry, and wide with the
-## pupils down to a dot.
+## Two of the feelings a talk shows (presentation/feelings.gd): cross with red cheeks, softer than Angry, and wider than
+## Surprised.
 const MAD := &"mad"
 const STARTLED := &"startled"
 ## The resting faces (content/cosmetics/faces.gd slot "rest_face"): worn like a
@@ -588,6 +588,16 @@ static func eye_at(expression: StringName, index: int, t: float) -> Dictionary:
 ## holds, still pictures show and flat icons draw), else eye().
 static func still(expression: StringName, index: int) -> Dictionary:
 	return eye_at(expression, index, 0.0) if expression in ANIMATED else eye(expression, index)
+
+## still() as a head paints it.
+static func on_head(expression: StringName, index: int) -> Dictionary:
+	var found := still(expression, index)
+	return found.merged(ON_A_HEAD[expression], true) if ON_A_HEAD.has(expression) else found
+
+## On a head, seen from the level's camera, wide eyes with small pupils read as two pale discs: there they are dark with a
+## cream rim all round (the flat icons keep their faces).
+const ON_A_HEAD := {SURPRISED: {"pupil": Vector4(0.072, 0.076, 0, 0.003), "pupil_wave": Vector4.ZERO, "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)},
+	STARTLED: {"pupil": Vector4(0.072, 0.080, 0, 0.006), "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)}}
 
 static func is_animated(expression: StringName) -> bool:
 	return expression in ANIMATED
