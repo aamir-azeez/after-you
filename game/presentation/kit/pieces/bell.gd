@@ -79,8 +79,9 @@ var hammer: Node3D
 var clapper: Node3D
 ## The whole bell's height from the hang point (as fitted).
 var height := 0.0
-## How long ago a place's bell was rung (INF: still).
+## How long ago a place's bell was rung (INF: still), and the age its parts were last posed at.
 var _age := INF
+var _posed := NAN
 
 ## A bell hung at `at` (parent space) that fits `space` (width, height) under
 ## it. `sideways`: the ring swings it across the width (else along the depth).
@@ -135,7 +136,7 @@ func set_rung(on: bool, immediate: bool = false) -> void:
 	swing.set_meta("rung", on)
 	if on != was: _age = 0.0 if on and not immediate else INF
 	elif immediate: _age = INF
-	_pose(_age)
+	if _age != _posed: _pose(_age)
 
 func moving() -> bool:
 	return _age < RING_TIME
@@ -188,6 +189,7 @@ static func _nodes(bell: Node, hit: Node, hinge: Node) -> Dictionary:
 ## Sets every moving node to where the ring has it `t` seconds in (still
 ## before 0 and after RING_TIME).
 func _pose(t: float) -> void:
+	_posed = t
 	var angles := {}
 	var keys := _keys(_nodes(swing, hammer, clapper))
 	for key: Array in keys: angles[key[0]] = 0.0

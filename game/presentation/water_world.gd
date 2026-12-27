@@ -75,6 +75,8 @@ var _floating: Array = []
 ## Stepping stones (crossings standing in the water): id -> {"deck", "rest"
 ## (its open height), "water" (body id), "down", "tall", "y" (shown height)}.
 var _stones: Dictionary = {}
+## The water's moves (WaterBodies.moves) every stone was last seen at rest at, -1 while one may still move.
+var _stones_rest := -1
 ## Slack decks that can sink into their water (a crossing hanging slack through it): id -> {"piece", "deck",
 ## "level" (the water's shown level, m), "shown" (the state last worked out)}.
 var _sunk: Dictionary = {}
@@ -100,6 +102,7 @@ func show_stage(stage: Dictionary) -> void:
 	_boats.clear()
 	_floating.clear()
 	_stones.clear()
+	_stones_rest = -1
 	_sunk.clear()
 	_ring_marks.clear()
 	_drain_pools.clear()
@@ -475,11 +478,16 @@ func _present_stones(state: Dictionary, immediate: bool) -> void:
 	for id: String in _stones:
 		var stone: Dictionary = _stones[id]
 		if not is_instance_valid(stone.deck): continue
-		stone.down = not bool(routes.get(id, false)) or id == sunk
-		stone.tall = stone.down and id != sunk and JourneyCatalog.left_high(chapter_definition, id, controls)
+		var down := not bool(routes.get(id, false)) or id == sunk
+		var tall := down and id != sunk and JourneyCatalog.left_high(chapter_definition, id, controls)
+		if down != stone.down or tall != stone.tall or immediate: _stones_rest = -1
+		stone.down = down
+		stone.tall = tall
 		stone.deck.visible = true
 		if immediate or reduced_motion:
-			stone.y = _stone_target(stone)
+			var y := _stone_target(stone)
+			if y != stone.y: _stones_rest = -1
+			stone.y = y
 			stone.deck.position.y = stone.y
 
 ## The length of a stone built once (m), from its top down to its foot: from
@@ -512,6 +520,8 @@ func _stone_level(stone: Dictionary) -> float:
 	return float(body.get_meta("shown")) if is_instance_valid(body) and body.has_meta("shown") else float(stone.rest)
 
 func _sink_stones(delta: float) -> void:
+	if _stones_rest == waters.moves: return
+	_stones_rest = waters.moves
 	for stone: Dictionary in _stones.values():
 		if not is_instance_valid(stone.deck): continue
 		var target := _stone_target(stone)
@@ -519,11 +529,12 @@ func _sink_stones(delta: float) -> void:
 		if moving:
 			stone.y = target if reduced_motion else move_toward(float(stone.y), target, STONE_RATE * maxf(delta, 0.0))
 			stone.deck.position.y = stone.y
+			_stones_rest = -1
 		_foam_stone(stone, moving)
 
 ## A stone's waterline foam (kit/waterline_foam.gd): its rings stand on its water and show by how far the stone's top
 ## breaks the surface, so a stone sinking or rising foams only while it does. The shared sinking path for every row of
-## stones (a tide's logs, the falls' stones); a stone at rest costs one compare, and the foam's clock runs only while it moves.
+## stones (a tide's logs, the falls' stones); the foam's clock runs only while a stone moves.
 func _foam_stone(stone: Dictionary, moving: bool) -> void:
 	var foam: RefCounted = stone.foam
 	if foam == null: return

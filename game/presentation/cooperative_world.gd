@@ -969,15 +969,12 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		var pusher := "" if held.has(id) or prop.is_empty() else str(prop.get("controller_slot", ""))
 		route_barriers.show_ring(id, pusher, _physical_balls[id].position)
 	for id: String in _lever_pieces: _lever_pieces[id].set_pulled(bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
-	for drop: Dictionary in _hatches: _set_hatch(_hatches[drop], Navigation.drop_open(drop, state.get("bridges", {}), state.get("levers", {})), immediate or reduced_motion)
+	if _routes_moved: _present_route_works(state, immediate)
 	for id: String in _physical_pads:
 		var pressed: bool = state.get("hold_pads", {}).get(id, false)
 		_glow(_physical_pads[id], LIGHT_COLOR, 1.0 if pressed else 0.0)
 		if pad_pieces.has(id): pad_pieces[id].set_held(pressed, immediate or reduced_motion)
 	_present_barriers(state)
-	for id: String in _weights:
-		_weights[id].position.y = float(_weights[id].get_meta("rest_y")) - (float(_weights[id].get_meta("drop")) if state.get("bridges", {}).get(id, false) else 0.0)
-	for id: String in _pulleys: _pulleys[id].set_laid(bool(state.get("bridges", {}).get(id, false)))
 	if is_instance_valid(_goal_beacon): _goal_beacon.present(state)
 	if new_pieces != null: new_pieces.present(state, immediate or reduced_motion)
 	if immediate: _snap_follow()
@@ -986,6 +983,17 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		_stairs_that_shut[id].visible = str(state.get("drowned", {}).get("route", "")) != id or bool(state.get("bridges", {}).get(id, false))
 	pip_bonk.present(state, immediate)
 	_present_drowned(state)
+
+## What opens and shuts with a crossing beside its deck: the hatches, weights and pulleys, only when a crossing or a
+## lever changed (light_world _note_routes).
+func _present_route_works(state: Dictionary, immediate: bool) -> void:
+	for drop: Dictionary in _hatches: _set_hatch(_hatches[drop], Navigation.drop_open(drop, state.get("bridges", {}), state.get("levers", {})), immediate or reduced_motion)
+	for id: String in _weights:
+		_weights[id].position.y = float(_weights[id].get_meta("rest_y")) - (float(_weights[id].get_meta("drop")) if state.get("bridges", {}).get(id, false) else 0.0)
+	for id: String in _pulleys: _pulleys[id].set_laid(bool(state.get("bridges", {}).get(id, false)))
+
+func _route_parts() -> int:
+	return super._route_parts() + _hatches.size() + _weights.size() + _pulleys.size()
 
 ## Both pips made it: the stage's end lands under both, the chapter's whole (kit/impacts.gd). They hop for joy by
 ## themselves (set_celebration); a squash too would let the goal's lamp, inside their heads, shine out.

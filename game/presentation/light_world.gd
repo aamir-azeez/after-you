@@ -82,6 +82,7 @@ func load_level(definition: Dictionary) -> void:
 	_cable.clear()
 	_badges.clear()
 	_decks.clear()
+	_routes_seen = {}
 	closing_with.clear()
 	stone_hops.clear()
 	low_hops.clear()
@@ -735,6 +736,27 @@ func _hop_kind(player: Dictionary) -> String:
 		if x >= int(rect[0]) and z >= int(rect[1]) and x <= int(rect[2]) and z <= int(rect[3]): return str(bridge[HopRow.KIND])
 	return "stone"
 
+## Whether anything a crossing, hatch, weight or pulley shows itself by is new since it was last shown: which stand
+## open, which are kept, the levers, Reduce motion, and the crossings themselves (one laid, or something put on its
+## deck, since). A snapshot shown at once always shows them all.
+var _routes_moved := true
+var _routes_seen := {}
+
+func _note_routes(state: Dictionary, immediate: bool) -> bool:
+	var parts := _route_parts()
+	var kept: Array = state.get("route_progress", {}).get("kept_bridges", [])
+	var levers: Dictionary = state.get("levers", {})
+	if not immediate and not _routes_seen.is_empty() and parts == _routes_seen.parts and reduced_motion == _routes_seen.reduced and state.bridges == _routes_seen.bridges and levers == _routes_seen.levers and kept == _routes_seen.kept and _latched_bridge_ids == _routes_seen.latched: return false
+	# Copies: a caller may go on writing into the same snapshot.
+	_routes_seen = {"parts": parts, "reduced": reduced_motion, "bridges": state.bridges.duplicate(), "levers": levers.duplicate(), "kept": kept.duplicate(), "latched": _latched_bridge_ids.duplicate()}
+	return true
+
+## How many pieces the crossings have, with what is laid on their decks: more once a staged build adds one.
+func _route_parts() -> int:
+	var parts := crossing_pieces.size()
+	for deck: Node3D in _decks.values(): parts += 1 + deck.get_child_count()
+	return parts
+
 func present(state: Dictionary, immediate: bool = false) -> void:
 	if immediate: reset_camera_exploration()
 	if not is_instance_valid(terrain) or not state.has("players"):
@@ -753,12 +775,14 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	# Discrete orientation and beam redirect change together. Interpolating the
 	# mirror would temporarily depict a reflection the simulation never made.
 	# A pulled deck pulls taut and sags itself (_present_crossings).
-	_present_crossings(state.bridges, immediate)
-	for id: String in _decks:
-		var open := bool(state.bridges.get(id, false))
-		if not crossing_pieces.has(id): _decks[id].visible = open
+	_routes_moved = _note_routes(state, immediate)
+	if _routes_moved:
+		_present_crossings(state.bridges, immediate)
 		var kept_now: Array = state.get("route_progress", {}).get("kept_bridges", [])
-		_memory_markers[id].visible = open and (id in _latched_bridge_ids or id in kept_now)
+		for id: String in _decks:
+			var open := bool(state.bridges.get(id, false))
+			if not crossing_pieces.has(id): _decks[id].visible = open
+			_memory_markers[id].visible = open and (id in _latched_bridge_ids or id in kept_now)
 	for id: String in _mirror_nodes:
 		var orientation: String = state.get("mirrors", {}).get(id, state.mirror_orientation)
 		_mirror_target = PI / 4.0 if orientation == "slash" else -PI / 4.0

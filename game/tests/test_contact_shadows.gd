@@ -607,15 +607,17 @@ func _check_rim_at_a_ledge() -> void:
 	var lower := Node3D.new()
 	upper.set_meta(ContactShadows.GROUND_PIECES_META, [Rect2(-0.5, -0.5, 1.0, 1.0)] as Array[Rect2])
 	lower.set_meta(ContactShadows.GROUND_PIECES_META, [Rect2(-5.0, -5.0, 10.0, 10.0)] as Array[Rect2])
+	upper.set_meta(ContactShadows.GROUND_RECT_META, Rect2(-0.5, -0.5, 1.0, 1.0))
+	lower.set_meta(ContactShadows.GROUND_RECT_META, Rect2(-5.0, -5.0, 10.0, 10.0))
 	root.add_child(upper)
 	root.add_child(lower)
 	upper.position.y = 1.0
 	var grounds: Array[Node3D] = [upper, lower]
 	var casts: Dictionary = {}
-	ContactShadows._hoop_on_floors([Vector3(0, 1.8, 0), Vector3.BACK, 0.7], Transform3D.IDENTITY, grounds, Vector3.ZERO, 1.0, casts)
+	ContactShadows._hoop_on_floors([Vector3(0, 1.8, 0), Vector3.BACK, 0.7], Transform3D.IDENTITY, ContactShadows._stood(grounds), Vector3.ZERO, 1.0, casts)
 	_check(casts.has(upper) and not casts.has(lower), "Nothing of it drops past the ledge")
 	casts.clear()
-	ContactShadows._hoop_on_floors([Vector3(2, 1.8, 0), Vector3.BACK, 0.7], Transform3D.IDENTITY, grounds, Vector3.ZERO, 1.0, casts)
+	ContactShadows._hoop_on_floors([Vector3(2, 1.8, 0), Vector3.BACK, 0.7], Transform3D.IDENTITY, ContactShadows._stood(grounds), Vector3.ZERO, 1.0, casts)
 	_check(casts.has(lower) and not casts.has(upper), "Beside the ledge, it reaches the floor below")
 	upper.free()
 	lower.free()

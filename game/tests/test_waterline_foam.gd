@@ -262,10 +262,12 @@ func _sunk_stone(world: Node3D, stone: Dictionary, key: String) -> void:
 	stone.tall = false
 	world.reduced_motion = false
 	stone.y = stone.rest
+	world._stones_rest = -1
 	world._sink_stones(0.0)
 	var standing: float = foam.shown[0] if foam.count > 0 else -1.0
 	var water: float = world._stone_level(stone)
 	stone.down = true
+	world._stones_rest = -1
 	var between := 0
 	for step in range(400):
 		world._sink_stones(0.02)
@@ -273,6 +275,7 @@ func _sunk_stone(world: Node3D, stone: Dictionary, key: String) -> void:
 		if how > 0.0 and how < 1.0: between += 1
 	var sunk: float = foam.shown[0]
 	stone.down = false
+	world._stones_rest = -1
 	for step in range(400): world._sink_stones(0.02)
 	var back: float = foam.shown[0]
 	var over: bool = float(stone.rest) > water
