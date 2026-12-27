@@ -30,8 +30,8 @@ describe("a catch", () => {
   const start = "0a1b2c" + "0".repeat(58);
   const turn = (uses: string, extra: Record<string, unknown> = {}, level = 3) => ({ checkpoint_hash: start, player_slot: "p0", duration_ticks: 5000, ability: { code: 7, level, uses }, ...extra }) as never;
   it("is the game's own sum (game/tests/test_ability_back_items.gd has the same numbers) and sells for 1 to 5", () => {
-    expect([catchOf(start, "p0", 0), catchOf(start, "p1", 41), catchOf("f".repeat(64), "p0", 900)]).toEqual([6, 8, 5]);
-    expect(FISH_PAY).toEqual({ prices: [1, 1, 1, 2, 2, 2, 3, 3, 4, 5], stage: 20, game: 50, day: 200 });
+    expect([catchOf(start, "p0", 0), catchOf(start, "p1", 41), catchOf("f".repeat(64), "p0", 900)]).toEqual([4, 0, 3]);
+    expect(FISH_PAY).toEqual({ prices: [1, 1, 2, 2, 3, 3, 4, 5], stage: 20, game: 50, day: 200 });
   });
   it("counts once reeled in, at the pace the rod allows, and only for the rod", () => {
     const at = (tick: number) => FISH_PAY.prices[catchOf(start, "p0", tick)];

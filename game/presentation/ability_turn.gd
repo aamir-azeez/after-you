@@ -11,6 +11,7 @@ const AbilityEquip = preload("res://services/ability_equip.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const AbilityRules = preload("res://core/physical/abilities.gd")
 const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
+const FishingCast = preload("res://presentation/kit/fishing_cast.gd")
 const AbilityBack = preload("res://presentation/pip_wear/ability_back.gd")
 const YOYO_OUT := 1.0
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
@@ -35,7 +36,7 @@ var _throw_rings: Dictionary = {}
 var _throw_winds: Dictionary = {}
 ## The slots whose pip dozes from a recorded Sleep right now (note_sleep), by slot.
 var _recorded_dozes: Dictionary = {}
-## The Squirter's water in the air and the Fishing rod's float, "shot:<slot>" or "cast:<slot>" to its node (_place_ability_props).
+## The Squirter's water in the air and the Fishing rod's line, "shot:<slot>" or "cast:<slot>" to its node (_place_ability_props).
 var _ability_props: Dictionary = {}
 ## Slot to the seconds its yo-yo is still out after bringing something back.
 var _yoyo_out: Dictionary = {}
@@ -247,7 +248,7 @@ func ability_effects(state: Dictionary, before: Dictionary) -> void:
 			if host.mode == "play" and tag.get_slice(":", 1) == str(state.get("active_slot", "")): _sell(int(tag.get_slice(":", 2)), actors.get(tag.get_slice(":", 1)), reduced)
 		elif tag.begins_with("hurrah:"):
 			var glad := tag.get_slice(":", 1)
-			if actors.has(glad) and is_instance_valid(actors[glad]): actors[glad].play_hurrah(reduced, AbilityFx.catch_stand_in(int(caught[glad])) if caught.has(glad) else null)
+			if actors.has(glad) and is_instance_valid(actors[glad]): actors[glad].play_hurrah(reduced, FishingCast.catch_model(int(caught[glad])) if caught.has(glad) else null)
 		elif tag.begins_with("lifesaved:") or tag.begins_with("yoyoed:"):
 			var slot := tag.get_slice(":", 1)
 			if actors.has(slot) and is_instance_valid(actors[slot]):
@@ -263,7 +264,7 @@ func _world_spot(near: Node3D, at: Dictionary) -> Vector3:
 	var shown: PackedVector3Array = host.world.throw_path_points({"points": [at.merged({"holder": "", "spot": "", "surface_id": ""})]}).points
 	return (near.get_parent() as Node3D).to_local(shown[0])
 
-## The Squirter's water and the Fishing rod's float while the snapshot has them ("shot" and "cast" in its abilities view).
+## The Squirter's water and the Fishing rod's line while the snapshot has them ("shot" and "cast" in its abilities view).
 func _place_ability_props(state: Dictionary, actors: Dictionary) -> void:
 	var now: Dictionary = {}
 	var view: Dictionary = {} if state.get("finished", false) else state.get("abilities", {})
@@ -274,9 +275,13 @@ func _place_ability_props(state: Dictionary, actors: Dictionary) -> void:
 			if not view[slot].has(kind): continue
 			var key := kind + ":" + slot
 			now[key] = true
-			if not is_instance_valid(_ability_props.get(key)): _ability_props[key] = AbilityFx.prop_stand_in(kind, pip.get_parent())
+			if not is_instance_valid(_ability_props.get(key)):
+				_ability_props[key] = FishingCast.new() if kind == "cast" else AbilityFx.shot_stand_in(pip.get_parent())
+				if kind == "cast": pip.get_parent().add_child(_ability_props[key])
 			var at: Dictionary = view[slot][kind]
-			(_ability_props[key] as Node3D).position = _world_spot(pip, {"x": at.x, "z": at.z, "height": at.get("height", AbilityFx.FLOAT_CM)})
+			var spot := _world_spot(pip, {"x": at.x, "z": at.z, "height": at.get("height", FishingCast.FLOAT_CM)})
+			if kind == "cast": (_ability_props[key] as FishingCast).show_at(pip.position, spot, int(at.catch), int(at.left))
+			else: (_ability_props[key] as Node3D).position = spot
 	clear_props(now)
 
 ## A turn starts, or starts again: nothing in the air, and its game's catches are read again.
@@ -302,7 +307,7 @@ func _sell(index: int, pip: Variant, reduced: bool) -> void:
 	if not str(sale.why).is_empty() and not _unsold_said.has(said):
 		_unsold_said[said] = true
 		words = str(PlayerCopy.ABILITY_CAUGHT_UNSOLD[sale.why])
-	host._toast(words % PlayerCopy.ABILITY_CATCHES[index])
+	host._toast(words % AbilityRules.catches()[index].said)
 	if int(sale.amount) <= 0 or not pip is Node3D or not is_instance_valid(host.hud): return
 	var refs := [weakref(host.world.get("camera")), weakref(pip), weakref(host.hud)]
 	var sound := func() -> void: if is_instance_valid(host.soundscape): host.soundscape.play_fixed_cue("ui_pollen")

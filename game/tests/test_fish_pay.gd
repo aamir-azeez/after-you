@@ -15,7 +15,7 @@ const ME := "aaaaaaaaaaaaaaaaaaaaaa"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
 const LEVEL := "first-steps"
 ## The server's capability (backend/src/pollen/fishing.ts FISH_PAY), numbers as JSON gives them.
-const TOLD := {"prices": [1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 4.0, 5.0], "stage": 20.0, "game": 50.0, "day": 200.0}
+const TOLD := {"prices": [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 5.0], "stage": 20.0, "game": 50.0, "day": 200.0}
 
 var checks := 0
 var failures := 0
@@ -54,7 +54,7 @@ func _busy(count: int) -> String:
 	return ",".join(range(count).map(func(index: int) -> String: return str(index * 900)))
 
 func _rules() -> void:
-	_check(rules == {"prices": [1, 1, 1, 2, 2, 2, 3, 3, 4, 5], "stage": 20, "game": 50, "day": 200}, "The capability is kept as whole numbers (%s)" % str(rules))
+	_check(rules == {"prices": [1, 1, 2, 2, 3, 3, 4, 5], "stage": 20, "game": 50, "day": 200}, "The capability is kept as whole numbers (%s)" % str(rules))
 	for bad: Variant in [null, true, {}, TOLD.merged({"prices": [1.0]}, true), TOLD.merged({"day": -1.0}, true), TOLD.merged({"stage": "20"}, true), TOLD.merged({"game": null}, true)]:
 		_check(FishPay.checked_rules(bad).is_empty(), "%s is no rules" % str(bad))
 
@@ -63,8 +63,8 @@ func _casts() -> void:
 	_check(FishPay.casts(_turn("0,900,2000")) == [0, 900, 2000] and FishPay.casts(_turn("0,899,900")) == [0, 900] and FishPay.casts(_turn("0,900", "p0", 1)) == [0], "Casts closer than the rest don't count")
 	_check(FishPay.casts(_turn("4940", "p0", 3, 7, 5000)) == [4940] and FishPay.casts(_turn("4941", "p0", 3, 7, 5000)).is_empty(), "Only a cast reeled in by the last tick counts")
 	_check(FishPay.casts(_turn("0", "p0", 1, 1)).is_empty() and FishPay.casts({}).is_empty() and FishPay.casts(_turn("0:50:90")).is_empty(), "Only the rod's casts count")
-	# Catch 6 of 0a1b2c at tick 0 for p0, 8 at tick 41 for p1 (fishing.test.ts catchOf).
-	_check(FishPay.worth([_turn("0"), _turn("41", "p1")], rules) == 3 + 4, "Each sells at its own price")
+	# Catch 4 of 0a1b2c at tick 0 for p0, 0 at tick 41 for p1 (fishing.test.ts catchOf).
+	_check(FishPay.worth([_turn("0"), _turn("41", "p1")], rules) == 3 + 1, "Each sells at its own price")
 
 func _limits() -> void:
 	var game := {"closed": 0, "paid": 0, "day": 200}
@@ -134,22 +134,22 @@ func _solo_wallet() -> void:
 	_check(client.note_solo_clear(LEVEL, one, claim) == one, "The finish takes its catches along")
 	store = PollenWallet.new(_path)
 	_check(store.solo_repeat(SERVER, ME) and store.clear_claims(SERVER, ME) == [{"key": key, "claim": {"level_id": LEVEL, "finish": one, "fish": claim}}], "They wait in the one claim, offline and after a restart (%s)" % str(store.clear_claims(SERVER, ME)))
-	_check(store.fish_waiting(SERVER, ME, key) == 7 and store.fish_day_left(SERVER, ME) == 193 and store.fish_paid(SERVER, ME, claim.game) == 7, "What they add counts already")
+	_check(store.fish_waiting(SERVER, ME, key) == 4 and store.fish_day_left(SERVER, ME) == 196 and store.fish_paid(SERVER, ME, claim.game) == 4, "What they add counts already")
 	# The same run finished again adds nothing.
 	var two := "solo:%s:%s" % [LEVEL, "fedcba9876543210"]
 	store.queue_clear(SERVER, ME, two, claim)
-	_check(store.fish_waiting(SERVER, ME, two) == 0 and store.fish_day_left(SERVER, ME) == 193, "The same catches are never counted twice")
+	_check(store.fish_waiting(SERVER, ME, two) == 0 and store.fish_day_left(SERVER, ME) == 196, "The same catches are never counted twice")
 	store.note_fish_pay(SERVER, ME, null)
 	_check(not store.clear_claims(SERVER, ME)[0].claim.has("fish"), "A server that doesn't buy them never sees the field")
 	store.note_fish_pay(SERVER, ME, TOLD)
 	client = Client.new(null, func() -> Dictionary: return {}, Callable(), store)
-	var fish := {"earned": 7.0, "left": 193.0, "game": 7.0, "day": float(_today())}
-	client._settle_clears({"server": SERVER, "owner": ME}, store.clear_claims(SERVER, ME, 1), {"ok": true, "data": {"results": [{"level_id": LEVEL, "finish": one, "status": "credited", "receipt": _receipt(27, fish, {"xp": {"gain": 10.0, "total": 110.0, "level": 2.0, "note": "repeat"}})}]}})
-	_check(store.fish_waiting(SERVER, ME, key) == 0 and store.fish_day_left(SERVER, ME) == 193 and store.fish_paid(SERVER, ME, claim.game) == 7, "Settled, the server's own numbers stand")
+	var fish := {"earned": 4.0, "left": 196.0, "game": 4.0, "day": float(_today())}
+	client._settle_clears({"server": SERVER, "owner": ME}, store.clear_claims(SERVER, ME, 1), {"ok": true, "data": {"results": [{"level_id": LEVEL, "finish": one, "status": "credited", "receipt": _receipt(24, fish, {"xp": {"gain": 10.0, "total": 110.0, "level": 2.0, "note": "repeat"}})}]}})
+	_check(store.fish_waiting(SERVER, ME, key) == 0 and store.fish_day_left(SERVER, ME) == 196 and store.fish_paid(SERVER, ME, claim.game) == 4, "Settled, the server's own numbers stand")
 	var kept: Dictionary = store.result_for(SERVER, ME, PollenWallet.SOLO_ROOM, PollenWallet.SOLO_CLEAR + one)
-	_check(_shown(kept) == ["Fishing 7", PlayerCopy.LEVEL_XP_REPEAT + " 20", PlayerCopy.POLLEN_ROW_EARNED + " 27"], "The solo card lists both and their sum (%s)" % str(_shown(kept)))
-	store.settle_clear(SERVER, ME, two, {"status": "credited", "receipt": _receipt(307, fish, {"clears": [{"kind": "clear", "total": 300.0, "boost_percent": 0.0}], "xp": {"gain": 60.0, "total": 170.0, "level": 2.0}})})
-	_check(_shown(store.result_for(SERVER, ME, PollenWallet.SOLO_ROOM, PollenWallet.SOLO_CLEAR + "fedcba9876543210")) == ["Fishing 7"], "A first clear's card shows its catches alone")
+	_check(_shown(kept) == ["Fishing 4", PlayerCopy.LEVEL_XP_REPEAT + " 20", PlayerCopy.POLLEN_ROW_EARNED + " 24"], "The solo card lists both and their sum (%s)" % str(_shown(kept)))
+	store.settle_clear(SERVER, ME, two, {"status": "credited", "receipt": _receipt(304, fish, {"clears": [{"kind": "clear", "total": 300.0, "boost_percent": 0.0}], "xp": {"gain": 60.0, "total": 170.0, "level": 2.0}})})
+	_check(_shown(store.result_for(SERVER, ME, PollenWallet.SOLO_ROOM, PollenWallet.SOLO_CLEAR + "fedcba9876543210")) == ["Fishing 4"], "A first clear's card shows its catches alone")
 
 func _shown(receipt: Dictionary) -> Array:
 	return Breakdown.rows(receipt).map(func(row: Dictionary) -> String: return "%s %s" % [row.label, row.value])

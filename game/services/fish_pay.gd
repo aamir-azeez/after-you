@@ -15,7 +15,7 @@ const PAID := "paid"
 
 ## The server's `fish_pay` as kept: {prices, stage, game, day}, or {} when it is not that.
 static func checked_rules(value: Variant) -> Dictionary:
-	if not value is Dictionary or not value.get("prices") is Array or value.prices.size() != Abilities.CATCH_COUNT: return {}
+	if not value is Dictionary or not value.get("prices") is Array or value.prices.size() != Abilities.catches().size(): return {}
 	for number: Variant in value.prices + [value.get(STAGE), value.get(GAME), value.get(DAY)]:
 		if not Typed.whole_number(number) or float(number) < 0.0 or float(number) > 100000.0: return {}
 	return {"prices": value.prices.map(func(price: Variant) -> int: return Typed.as_int(price)), STAGE: Typed.as_int(value[STAGE]), GAME: Typed.as_int(value[GAME]), DAY: Typed.as_int(value[DAY])}

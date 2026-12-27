@@ -13,7 +13,7 @@ Versions published before this change keep the MIT license they were published w
 - Icons drawn for After You: the SVG files directly in game/assets/ui and those in game/assets/ui/settings and game/assets/ui/whats_new, except the files named under Third-party files.
 - Sound: every file in game/assets/audio except the music in game/assets/audio/music, which is named under Third-party files.
 - Level and chapter content and design: game/content/chapters, game/content/dressing, game/content/cosmetics, game/content/campaigns, game/content/compatibility, game/content/water_locks and the chapter definition files (.json) in backend/src/v2.
-- Player-facing text: game/presentation/player_copy.gd, game/content/changelog.json, game/content/changelog_archive.json, game/content/anonymous_names.json and backend/src/public-policy.ts.
+- Player-facing text: game/presentation/player_copy.gd, game/content/changelog.json, game/content/changelog_archive.json, game/content/anonymous_names.json, game/content/fishing_catches.json and backend/src/public-policy.ts.
 - 3D models and textures: the models in game/assets/characters and any model or texture file added later. The rest of the characters and scenery is built in code under game/presentation, and that code is under LICENSE.
 
 The files and folders listed above are excluded from the AGPL-3.0 code license as a whole, even where they are written as source code.

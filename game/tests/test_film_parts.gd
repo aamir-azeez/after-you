@@ -9,7 +9,7 @@ const EndingPlayer = preload("res://presentation/ending_player.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const AbilityTurn = preload("res://presentation/ability_turn.gd")
-const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
+const FishingCast = preload("res://presentation/kit/fishing_cast.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
@@ -413,11 +413,11 @@ func _every_look() -> void:
 ## from the first frame to the last, hops and all: a catch, and a carried thing (a pipsport) raised from where it is carried.
 func _clear_of_head() -> void:
 	var bad: Array = []
-	for index: int in range(Abilities.CATCH_COUNT):
+	for index: int in range(Abilities.catches().size()):
 		for reduced: bool in [false, true]:
 			var pip: Node3D = Spirit.new()
 			root.add_child(pip)
-			var thing: Node3D = AbilityFx.catch_stand_in(index)
+			var thing: Node3D = FishingCast.catch_model(index)
 			var box: AABB = Primitives.bounds(thing)
 			pip.play_hurrah(reduced, thing)
 			var frames := 0

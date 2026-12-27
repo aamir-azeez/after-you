@@ -464,9 +464,7 @@ const ABILITY_WAITING := "You can't use this while you wait for your friend."
 ## The level's ability is one this room can't play yet (ability_turn.gd held_out): no friend is in it, or the friend's app is older.
 const ABILITY_NO_FRIEND_YET := "%s works here once your friend joins with the newest After You."
 const ABILITY_ROOM_TOO_OLD := "%s works here once you both have the newest After You."
-## The Fishing rod: what a cast can bring up, by number (core/physical/abilities.gd catch_of; the prices are the server's,
-## backend/src/pollen/fishing.ts, cheapest first), and what the toast says; once for each reason when a catch sells for nothing (services/fish_pay.gd sale).
-const ABILITY_CATCHES: Array[String] = ["an old boot", "a soggy sock", "a tin can", "a rubber duck", "a teacup", "a small fish", "a kettle", "a big fish", "a toy boat", "a golden fish"]
+## The Fishing rod: what the toast says of a catch (%s is its words in content/fishing_catches.json); once for each reason when a catch sells for nothing (services/fish_pay.gd sale).
 const ABILITY_CAUGHT := "You caught %s!"
 const ABILITY_CAUGHT_UNSOLD := {
 	"stage": "You caught %s! You've sold all you can in this stage.",
