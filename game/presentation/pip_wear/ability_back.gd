@@ -51,9 +51,9 @@ const COLORS := {
 ## bobber) leaves the back and floats just in front of the pip towards what it is used on, so there are never two of it;
 ## the rest (basket, pail, tank) stays on. One rule for every back item: a model only has to name that part.
 const TOOL := "tool"
-## Where it floats, from the pip's feet: how far out, and how high (m).
-const USE_REACH := 0.55
-const USE_HEIGHT := 0.42
+## Where it floats, from the pip's feet: how far out its near side is, just off the body, and how high its middle (m).
+const USE_REACH := 0.34
+const USE_HEIGHT := 0.36
 
 ## Puts `pip`'s tool out towards `toward` (the pip's own space; straight ahead when flat zero), or back on the pack.
 static func use(pip: Node3D, on: bool, toward := Vector3.ZERO) -> void:
@@ -71,7 +71,9 @@ static func use(pip: Node3D, on: bool, toward := Vector3.ZERO) -> void:
 	flat = flat.normalized()
 	# The back of the model faces out from the pip on its back, so it faces what it is used on out here.
 	var turned := Basis(Vector3.UP, atan2(flat.x, flat.z) + PI) * Basis.from_scale(Vector3.ONE * SCALE)
-	var there := Transform3D(turned, flat * USE_REACH + Vector3.UP * USE_HEIGHT - turned * Primitives.bounds(tool).get_center())
+	var box := Primitives.bounds(tool)
+	var out := USE_REACH + box.size.z * SCALE * 0.5
+	var there := Transform3D(turned, flat * out + Vector3.UP * USE_HEIGHT - turned * box.get_center())
 	var body_in_pip := pip.global_transform.affine_inverse() * body.global_transform
 	tool.transform = (body_in_pip * (tool.get_parent() as Node3D).transform).affine_inverse() * there
 
