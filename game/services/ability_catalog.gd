@@ -37,7 +37,7 @@ const FISHING_ROD := "fishingrod"
 const YOYO := "yoyo"
 
 ## The second set of abilities (Squirter, Fishing rod, Yo-yo): their rules are in, their models are not. While this is
-## false no shop shows them (for_sale) and this app never tells a server it reads them (reads_set), so no turn can use
+## false no shop shows them (for_sale) and this app never tells a server it reads them (services/rooms_api.gd), so no turn can use
 ## one. Turn it on with the models: from then on their rules are published and may not change under the same code.
 const BACK_ITEMS_READY := false
 const BACK_ITEMS: Array[String] = [SQUIRTER, FISHING_ROD, YOYO]
@@ -80,10 +80,6 @@ static func ids() -> Array[String]:
 ## The abilities the shops may show, in catalog order: every one, less BACK_ITEMS until they are ready.
 static func for_sale() -> Array[String]:
 	return ids().filter(func(id: String) -> bool: return BACK_ITEMS_READY or id not in BACK_ITEMS)
-
-## The set this app says it reads (FIRST_SET, BACK_ITEMS_SET).
-static func reads_set() -> int:
-	return BACK_ITEMS_SET if BACK_ITEMS_READY else FIRST_SET
 
 ## The set `id` belongs to: a room that reads a lower one plays without it.
 static func set_of(id: String) -> int:

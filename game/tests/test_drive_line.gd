@@ -375,7 +375,6 @@ func _check_hoists(world: Node3D, stage: String) -> void:
 			world._current_piece.present({"hoists": {str(leg.from_id): int(leg.ticks)}})
 			_check(pad._drum.rotation.x > from + TAU, "%s: %s's drum winds in as its hoist goes out" % [stage, id])
 			world._current_piece.present({"hoists": {}})
-			if stage == "foot-of-the-falls": continue
 			var low: Array = points.filter(func(at: Vector3) -> bool: return Vector2(at.x - drum.x, at.z - drum.z).length() > 0.3 and at.y < pad.at.y + _pip().top)
 			_check(low.is_empty(), "%s: %s's rope passes over a pip with an item over its head (%s)" % [stage, id, low.slice(0, 2)])
 

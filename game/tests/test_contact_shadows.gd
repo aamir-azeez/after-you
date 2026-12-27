@@ -578,6 +578,11 @@ func _check_open_wheel(world: Node3D, layer: Node3D) -> void:
 	var solid := SurfaceTool.new()
 	solid.append_from(disc, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO))
 	_check(not ContactShadows.open_ring(solid.commit()), "A solid disc is not")
+	# The Falls' keepsake wheel is deeper than it looks (buckets and an axle out the back), and still a wheel.
+	var prop := Node3D.new()
+	var parts: Dictionary = load("res://presentation/keepsakes/the_falls.gd").new().build(prop, {})
+	_check(ContactShadows.open_ring((parts.wheel.get_child(0) as MeshInstance3D).mesh), "The Falls keepsake's wheel casts its rim")
+	prop.free()
 	var wheel := MeshInstance3D.new()
 	wheel.mesh = mesh
 	wheel.position = Vector3(-1.0, 1.0, 0)

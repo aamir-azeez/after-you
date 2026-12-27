@@ -21,6 +21,9 @@ const LowHops = preload("res://presentation/kit/low_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const CameraExploration = preload("res://presentation/camera_exploration.gd")
 const KeepsakeCatalog = preload("res://services/home_keepsake_catalog.gd")
+const KeepsakeParts = preload("res://presentation/keepsakes/keepsake_parts.gd")
+## The corner keepsake's stand reaches this far past it.
+const KEEPSAKE_LIP := 1.06
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const TrailKit = preload("res://presentation/kit/trail_kit.gd")
@@ -562,14 +565,17 @@ func show_keepsake_landmark(stage_id: String) -> void:
 	keepsake_landmark.position = Vector3(best.x/100.0,height,best.y/100.0)
 	terrain.add_child(keepsake_landmark)
 	ContactShadows.mark(keepsake_landmark)
-	cylinder(0.43,0.16,Color("a8a38a"),Vector3(0,0.08,0),keepsake_landmark)
+	var builder: RefCounted = LazyScripts.fetch(str(home.keepsake.builder)).new()
+	# Home's keepsakes are drawn large; the corner shows one as small as it fits.
+	var size: float = builder.landmark_scale()
+	# The stand is as round as the keepsake needs, a little lip past it.
+	var stand: Vector3 = KeepsakeParts.stand(builder)
+	cylinder(stand.y*size*KEEPSAKE_LIP,0.16,Color("a8a38a"),Vector3(0,0.08,0),keepsake_landmark)
 	var prop := Node3D.new()
 	prop.name = "Keepsake_" + str(descriptor.family).replace("-", "_")
-	var builder: RefCounted = LazyScripts.fetch(str(home.keepsake.builder)).new()
 	builder.build(prop, {})
-	prop.position.y = 0.17
-	# Home's keepsakes are drawn large; the corner shows one as small as it fits.
-	prop.scale = Vector3.ONE*builder.landmark_scale()
+	prop.position = Vector3(-stand.x*size,0.17,-stand.z*size)
+	prop.scale = Vector3.ONE*size
 	keepsake_landmark.add_child(prop)
 
 func _keepsake_points(value: Variant, result: Array[Vector2]) -> void:

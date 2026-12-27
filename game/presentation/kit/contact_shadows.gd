@@ -122,6 +122,9 @@ const HOOP_HALF := 0.07
 const HOOP_MIN := 0.2
 ## A round mesh: no vertex further from its middle than this share of its half width.
 const HOOP_ROUND := 1.15
+## A wheel may be this deep for its width (deep buckets, an axle out the back);
+## fill()'s FILL_FLAT alone would call it solid.
+const HOOP_FLAT := 0.45
 ## Eight points round a circle (no trigonometry in a bake's inputs).
 const RING: Array[Vector2] = [Vector2(1, 0), Vector2(0.7071, 0.7071), Vector2(0, 1), Vector2(-0.7071, 0.7071), Vector2(-1, 0), Vector2(-0.7071, -0.7071), Vector2(0, -1), Vector2(0.7071, -0.7071)]
 ## A pip's own sun shadow: it falls as if from this high on it (m), this round
@@ -461,7 +464,7 @@ static func open_ring(mesh: Mesh) -> bool:
 	if _open_rings.has(id): return _open_rings[id]
 	var box := mesh.get_aabb()
 	var half := box.size.x * 0.5
-	var found := box.size.x >= HOOP_MIN and box.size.z <= box.size.x * FILL_FLAT and absf(box.size.y - box.size.x) <= box.size.x * 0.1 and fill(mesh, Transform3D.IDENTITY, box) < 1.0
+	var found := box.size.x >= HOOP_MIN and box.size.z <= box.size.x * HOOP_FLAT and absf(box.size.y - box.size.x) <= box.size.x * 0.1 and fill(mesh, Transform3D.IDENTITY, box, HOOP_FLAT) < 1.0
 	if found:
 		var middle := Vector2(box.get_center().x, box.get_center().y)
 		for point: Vector3 in mesh.get_faces():
@@ -744,10 +747,10 @@ static func _settled(root: Node3D) -> Array:
 ## shade, never a solid block. Only a flat part is judged: its silhouette seen
 ## face on along its thinner horizontal side: the area its triangles cover facing one way, over the
 ## box's face, snapped to 1/16 so every machine agrees.
-static func fill(mesh: Mesh, xform: Transform3D, box: AABB) -> float:
+static func fill(mesh: Mesh, xform: Transform3D, box: AABB, flat: float = FILL_FLAT) -> float:
 	if mesh is PrimitiveMesh: return 1.0
 	var along_x := box.size.x <= box.size.z
-	if minf(box.size.x, box.size.z) > maxf(box.size.x, box.size.z) * FILL_FLAT: return 1.0
+	if minf(box.size.x, box.size.z) > maxf(box.size.x, box.size.z) * flat: return 1.0
 	var face := (box.size.z if along_x else box.size.x) * box.size.y
 	if face < 0.0001: return 1.0
 	var points := mesh.get_faces()

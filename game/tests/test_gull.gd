@@ -5,6 +5,7 @@ extends SceneTree
 ## stands it as built.
 const Props = preload("res://presentation/kit/props.gd")
 const Gull = preload("res://presentation/kit/gull.gd")
+const Models = preload("res://presentation/kit/models.gd")
 
 var failures := 0
 var holder := Node3D.new()
@@ -66,5 +67,9 @@ func _run() -> void:
 		break
 	bird.rest()
 	_check(_pose(bird) == built, "rest stands it as built")
+	# A model that is not there is looked for once (a gull asks every frame); it says so once.
+	var missing := "res://assets/models/no_such_model.glb"
+	_check(Models.transform(missing, "gull") == Transform3D.IDENTITY and Models._models.has(missing), "A model that is not there is remembered as missing")
+	Models._models.erase(missing)
 	print("PASS gull" if failures == 0 else "FAIL gull: %d" % failures)
 	quit(1 if failures > 0 else 0)

@@ -276,21 +276,35 @@ static func center_icon_label(button: Button, min_inset: float = 16.0) -> void:
 	if not button.has_meta("center_icon_label_wired"):
 		button.set_meta("center_icon_label_wired", true)
 		button.resized.connect(func(): _recenter_icon_label(button))
-		button.tree_entered.connect(func(): _watch_icon_label_parent(button))
+		button.tree_entered.connect(_watch_icon_label_parent.bind(button))
+		button.tree_exiting.connect(_unwatch_icon_label_parent.bind(button))
 		if button.is_inside_tree(): _watch_icon_label_parent(button)
 	_recenter_icon_label(button)
 
 ## Every container above `button` is watched: the one right around it cannot shrink while the button holds its old width up
 ## (its minimum is the button's), so it is a narrower ancestor that tells.
+## Watched only while the button is in the tree (_unwatch_icon_label_parent), so an ancestor that outlives it keeps
+## no connection to a button that is gone.
 static func _watch_icon_label_parent(button: Button) -> void:
 	var ancestor := button.get_parent() as Control
 	var seen: Dictionary = button.get_meta("center_icon_label_seen", {})
+	var watches: Array = button.get_meta("center_icon_label_watches", [])
 	while ancestor != null:
 		if not seen.has(ancestor.get_instance_id()):
 			seen[ancestor.get_instance_id()] = ancestor.size.x
-			ancestor.resized.connect(func() -> void: _relax_icon_label(button, ancestor))
+			var watch := _relax_icon_label.bind(button, ancestor)
+			ancestor.resized.connect(watch)
+			watches.append([ancestor.get_instance_id(), watch])
 		ancestor = ancestor.get_parent() as Control
 	button.set_meta("center_icon_label_seen", seen)
+	button.set_meta("center_icon_label_watches", watches)
+
+static func _unwatch_icon_label_parent(button: Button) -> void:
+	for entry: Array in button.get_meta("center_icon_label_watches", []):
+		var ancestor := instance_from_id(entry[0]) as Control
+		if ancestor != null and ancestor.resized.is_connected(entry[1]): ancestor.resized.disconnect(entry[1])
+	button.remove_meta("center_icon_label_watches")
+	button.remove_meta("center_icon_label_seen")
 
 ## An ancestor of `button` got narrower: the margins go back to the natural inset (the button may now get less width than its
 ## centred margins held up), then the group is centred again on the next frame, after the container's own layout. Wider or the same: nothing.
@@ -315,7 +329,7 @@ static func _relax_icon_label(button_ref: Variant, ancestor_ref: Variant) -> voi
 		style.content_margin_right = inset
 		button.add_theme_stylebox_override(state, style)
 	# The next frame: the container has taken the smaller minimum and laid the button out by then.
-	if button.is_inside_tree(): button.get_tree().process_frame.connect(func() -> void: _recenter_icon_label_later(button), CONNECT_ONE_SHOT)
+	if button.is_inside_tree(): button.get_tree().process_frame.connect(_recenter_icon_label_later.bind(button), CONNECT_ONE_SHOT)
 
 static func _recenter_icon_label_later(button: Variant) -> void:
 	if is_instance_valid(button) and (button as Node).is_inside_tree(): await (button as Node).get_tree().process_frame

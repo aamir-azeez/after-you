@@ -4,6 +4,7 @@ extends SceneTree
 const Index = preload("res://content/chapters/index.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const Dressing = preload("res://content/dressing/catalog.gd")
 var checks := 0
 var failures := 0
 
@@ -32,6 +33,15 @@ func _check(okay: bool, label: String) -> void:
 	failures += 1
 	push_error(label)
 	print("FAIL: " + label)
+
+## Whether a lint or budget suite has this stage to look at: every stage, but with the story on only one whose
+## scenery the story adds to (the suite itself covers the rest with the story off).
+static func checks_stage(key: String, stage_id: String) -> bool:
+	if not Index.story_on(): return true
+	var story: Dictionary = Dressing.STORIES.get(key, {})
+	var props: Dictionary = story.get("props", {})
+	if props.has("*") or props.has(stage_id): return true
+	return story.get("talkers", {}).values().any(func(spots: Dictionary) -> bool: return spots.has("*") or spots.has(stage_id))
 
 ## One line for each stage as the rules know it: what a stage plays by and the level it belongs to.
 static func rules() -> PackedStringArray:
