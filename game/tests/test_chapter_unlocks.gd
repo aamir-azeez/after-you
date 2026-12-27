@@ -9,6 +9,7 @@ const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const WorldPicker = preload("res://presentation/world_picker.gd")
+const UnreadSources = preload("res://services/unread_sources.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const KeepsakeStates = preload("res://services/home_keepsake_states.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -104,6 +105,10 @@ func _list_order() -> void:
 	var falls := Unlocks.progress([], {}, {}, true, chain.slice(0, 4))
 	_check(Unlocks.open(_key("rolling-home"), falls) and Unlocks.open(_key("the-wishing-well"), falls), "After The Falls both the next free and the next paid chapter are open")
 	_check(Unlocks.join_refusal(falls) == PlayerCopy.CHAPTER_JOIN_NOT_REACHED % Unlocks.title(_key("rolling-home")), "With Full Journey a refused join names the next in the list")
+	var free_falls := Unlocks.progress([], {}, {}, false, chain.slice(0, 4))
+	var news: Array = UnreadSources.chapter_ids(free_falls).ids
+	_check(_key("the-wishing-well") in news and not _key("rolling-home") in news, "A chapter behind Full Journey is not news to a player without it")
+	_check(_key("rolling-home") in UnreadSources.chapter_ids(falls).ids, "It is once they have it")
 	var fresh := _from([])
 	for level: String in ORDER.slice(1):
 		var key := _key(level)

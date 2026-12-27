@@ -126,10 +126,15 @@ static func reached(key: String, state: Dictionary) -> bool:
 	var was := BEFORE.find(counted.get_slice("@", 0))
 	return was >= 0 and was <= int(state.get("before", -1)) + 1
 
+## Whether it is a Full Journey chapter and the player has no Full Journey.
+static func paywalled(key: String, state: Dictionary) -> bool:
+	_build()
+	return _premium.get(chain_key(key), false) and not bool(state.get("full_journey", false))
+
 ## Whether the player can play the chapter now, in any mode: solo, with a
 ## friend or in a duel.
 static func open(key: String, state: Dictionary) -> bool:
-	return reached(key, state) and (not _premium.get(chain_key(key), false) or bool(state.get("full_journey", false))) and not fruit_locked(key, state)
+	return reached(key, state) and not paywalled(key, state) and not fruit_locked(key, state)
 
 ## The Fruits a free player pays once to open the chapter (its offered
 ## version's descriptor "unlock"), or 0 when it has no price.
@@ -157,7 +162,7 @@ static func fruit_offered(key: String, state: Dictionary) -> bool:
 static func reason(key: String, state: Dictionary, note: bool = false) -> String:
 	if not reached(key, state):
 		# Without Full Journey no finish opens a Full Journey chapter for this player: its card names it as that.
-		if _premium.get(chain_key(key), false) and not bool(state.get("full_journey", false)):
+		if paywalled(key, state):
 			return "" if note else PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY
 		return (PlayerCopy.CHAPTER_LOCKED_NOTE if note else PlayerCopy.CHAPTER_LOCKED) % title(opens_after(key))
 	if open(key, state): return ""
