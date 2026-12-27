@@ -9,7 +9,8 @@ extends RefCounted
 ##   (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
 ##   "then": the lines that answer a bubble at once, each a line like any other without an "on".
 ## "text" may be a list of pages: one tap each in a full talk, one bubble after another in play ("text_without_name" has as
-## many). read() turns every page into a line of its own, so nothing after it knows about pages.
+## many). read() turns every page into a line of its own, so nothing after it knows about pages, and takes the action tags out
+## of its words (services/talk_actions.gd): they are the line's "acts" from there on (acts()).
 ## `on` is "open" (the full talk before the level's very first turn), "done" (the full talk after its ending), "turn" (a live
 ## turn begins), "watch" (the friend's turn starts playing back), "still" (the player has not touched anything for `after`
 ## seconds), "walked" (the first step of a turn), "floor:<id>" (the live pip has
@@ -21,6 +22,7 @@ extends RefCounted
 ## of a talk that holds the level, whatever sets it off.
 ## Each line in play speaks once per visit to the level. This only watches: it never pauses, steps or reads input for the game.
 const TalkScript = preload("res://services/talk_script.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
 signal line_due(line: Dictionary)
 ## A talk that holds the level is due while the level plays: its id for talk().
 signal talk_due(id: String)
@@ -81,10 +83,12 @@ static func pages(lines: Array) -> Array:
 				for key: String in ["hook", "needs_answer", "listeners"]: part.erase(key)
 				part.id = "%s.%d" % [line.get("id", ""), index + 1]
 				part.page_of = line.get("id", "")
+			_untag(part)
 			parts.append(part)
 		if line.has("replies"):
 			parts[-1].replies = line.replies.map(func(reply: Dictionary) -> Dictionary:
 				var picked := reply.duplicate()
+				picked.text = TalkActions.take(str(reply.get("text", ""))).text
 				picked.then = pages(reply.get("then", []))
 				return picked)
 		# In play the first page is the cue and the rest follow it; a full talk is simply one line after another.
@@ -94,6 +98,13 @@ static func pages(lines: Array) -> Array:
 			parts[0].then = parts.slice(1) + follow
 			result.append(parts[0])
 	return result
+
+static func _untag(part: Dictionary) -> void:
+	for key: String in ["text", "text_without_name"]:
+		if not str(part.get(key, "")).contains("<"): continue
+		var read := TalkActions.take(str(part[key]))
+		part[key] = read.text
+		part["acts" if key == "text" else "acts_without_name"] = read.acts
 
 ## The lines of the full talk at `moment` ("open" or "done", or a story talk's id), in order.
 func talk(moment: String) -> Array:
@@ -226,3 +237,9 @@ static func words(line: Dictionary, name: String) -> String:
 	var text := str(line.get("text", ""))
 	if not text.contains("{name}"): return text
 	return text.replace("{name}", name) if not name.is_empty() else str(line.get("text_without_name", ""))
+
+## What `line` asks for as it is said with words(line, name): services/talk_actions.gd take().
+static func acts(line: Dictionary, name: String) -> Array:
+	var text := str(line.get("text", ""))
+	if text.contains(TalkActions.NAME) and name.is_empty(): return line.get("acts_without_name", [])
+	return TalkActions.moved(line.get("acts", []), text, name)

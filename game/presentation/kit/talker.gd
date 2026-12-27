@@ -2,7 +2,7 @@ extends Node3D
 ## World kit: a character who is not a pip and stands in a level (Elder Cane), where the dressing's "talkers" puts it. The
 ## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
 ## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"; "marks", ink that is a part of its own, with
-## "marks_shown", which of it is there); a clip with "taps" [seconds] and a "tap" cue says so as each one lands (tapped). A
+## "marks_shown", which of it is there; "brow_room", how far up its brows can go before they are in what is over them); a clip with "taps" [seconds] and a "tap" cue says so as each one lands (tapped). A
 ## new model is a new file there and nothing else. Its
 ## face suits the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns
 ## to the pip near it and shows a feeling as it speaks or listens (feel()); the words are presentation/level_talk.gd's.
@@ -11,6 +11,7 @@ const SpiritFace = preload("res://presentation/spirit_face.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Feelings = preload("res://presentation/feelings.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
 const FOLDER := "res://assets/characters/"
 ## The model's eye names the pips' face has no shape for.
 const EYES := {"thinking": Look.HUH, "thinkingside": Look.HUH}
@@ -20,6 +21,13 @@ const TURN := 0.9
 ## Its walk, metres a second. A walk clip with a "speed" of its own (a short-legged walker's) covers that
 ## instead, so its planted feet don't slide.
 const WALK := 1.1
+## For an action it turns this much quicker, all the way round if need be, and starts once it nearly faces its target or after
+## TURN_FIRST seconds; a clip that loops is an action for this long; and a feeling's pose makes way for a clip in GIVE seconds.
+const QUICK := 11.0
+const FACES := 0.3
+const TURN_FIRST := 0.45
+const LOOPED := 1.6
+const GIVE := 0.2
 
 ## The face for a camera looking down on it (the model's one blend shape, "steep"): none of it up to STEEP_FROM degrees (a
 ## close talk), all of it from STEEP_FULL (the usual level camera, kit/view_fit.gd), part way between.
@@ -51,6 +59,13 @@ var _posed := false
 var _steep := 0.0
 ## A spot it looks at while a talk goes on (presentation/talk/talk_shot.gd), Vector3.INF for none.
 var attend := Vector3.INF
+## The action it plays (services/talk_actions.gd row()), {} for none; what it is turned to; who is told as it lands; since when
+## it goes on, below 0 while it turns first; and how much of a feeling's pose has made way.
+var _doing := {}
+var _aim := Vector3.INF
+var _landed: Callable
+var _did := 0.0
+var _given := 0.0
 var _to := Vector3.INF
 var _speed := 0.0
 ## The eyes' height with none of the steep face.
@@ -74,6 +89,7 @@ func setup(id: String, yaw: float) -> void:
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_face = SpiritFace.new(Color(str(_meta.head_color)))
+	_face.from_above()
 	(body.find_child("Head", true, false) as MeshInstance3D).material_override = _face.material
 	_eyes.assign([body.find_child("EyeL", true, false), body.find_child("EyeR", true, false)])
 	_eye_rest = _eyes[0].position.y
@@ -84,6 +100,7 @@ func setup(id: String, yaw: float) -> void:
 ## Shows `feeling` (presentation/feelings.gd) with a line it says for `seconds`, or with one it only hears (`aloud` false):
 ## the model's own clip for it when it has one, else its face and a move of the body.
 func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) -> void:
+	end_action()
 	_scene = false
 	_pace = 1.0
 	_talking = seconds if aloud else 0.0
@@ -105,6 +122,68 @@ func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) 
 		_felt = 0.0 if aloud else -Feelings.REACT
 		_stays = Feelings.stay(seconds)
 
+## Plays the action `row` once, turned to `aim` first (Vector3.INF: as it stands), then goes on talking or standing. `landed` is
+## called at each of its hits. `over`: its line was tapped through, so only the pose it ends in counts. Reduce motion only turns.
+func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, over := false) -> void:
+	if walking(): return
+	end_action()
+	_scene = false
+	_aim = aim
+	_landed = landed
+	_doing = {"hold": true} if reduced else row
+	_did = 0.0 if aim == Vector3.INF or over else -TURN_FIRST
+	if not reduced and (over or _did == 0.0): _begin()
+	if not over: return
+	_did = _long()
+	_age = _did
+	if _doing.has("clip"): _player.seek(_did, true)
+
+## Lets go of the action, a held pose too: the body goes back to talking or standing.
+func end_action() -> void:
+	if _doing.is_empty(): return
+	var clip := str(_doing.get("clip", ""))
+	_doing = {}
+	_aim = Vector3.INF
+	if _feeling.is_empty(): _body.transform = Transform3D.IDENTITY
+	if _clip == clip: _play(_rests())
+
+## The line is over: a held pose goes, one that is still going finishes.
+func let_go() -> void:
+	if bool(_doing.get("hold", false)): end_action()
+
+func acting() -> bool:
+	return not _doing.is_empty()
+
+func _rests() -> String:
+	return "talk" if _talking > 0.0 and not _scene else "idle"
+
+func _begin() -> void:
+	_did = 0.0
+	_pace = 1.0
+	if not _doing.has("clip"): return
+	# The same clip again starts over, one that loops goes on.
+	if _clip == _doing.clip and not bool(_meta.clips[_clip].loop): _player.seek(0.0, true)
+	_play(_doing.clip)
+
+func _long() -> float:
+	if not _doing.has("clip"): return TalkActions.length(_doing.get("act", []))
+	var info: Dictionary = _meta.clips[_doing.clip]
+	return LOOPED if bool(info.loop) else float(info.length) * _stretch(_doing.clip)
+
+func _go_on(delta: float, reduced: bool) -> void:
+	if reduced: return
+	if _did < 0.0:
+		_did += delta
+		var away := _aim - global_position
+		if _did >= 0.0 or absf(wrapf(atan2(away.x, away.z) - rotation.y, -PI, PI)) < FACES: _begin()
+		return
+	var was := _did
+	_did += delta
+	var stretch := _stretch(_doing.clip) if _doing.has("clip") else 1.0
+	for _hit in TalkActions.hits(_doing, was / stretch, _did / stretch):
+		if _landed.is_valid(): _landed.call()
+	if _did >= _long() and not bool(_doing.get("hold", false)): end_action()
+
 func _calm() -> void:
 	if _feeling.is_empty(): return
 	_feeling = {}
@@ -114,6 +193,7 @@ func _calm() -> void:
 ## `pace` times as fast; then, or with none, it only stands there. `since` 0 or more puts it that far into it at once (a skip).
 func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0) -> void:
 	_talking = seconds
+	end_action()
 	_scene = true
 	_calm()
 	# A walk a talk began is the scene's now.
@@ -141,6 +221,7 @@ func stands_facing() -> float:
 ## Walks (or hurries, when `speed` asks and it has a clip for that: "hurry" in its file, "run" without one) from where it stands
 ## to `point`, then stands there.
 func walk_to(point: Vector3, speed: float = WALK) -> void:
+	end_action()
 	var hurry := str(_meta.get("hurry", "run"))
 	var clip := hurry if speed > WALK * 1.5 and _meta.clips.has(hurry) else "walk"
 	var own := float((_meta.clips.get(clip, {}) as Dictionary).get("speed", 0.0))
@@ -179,6 +260,7 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	_age += delta * _pace
 	_felt += delta
 	if _felt >= _stays: _calm()
+	if acting(): _go_on(delta, reduced)
 	var info: Dictionary = _meta.clips[_clip]
 	var length := float(info.length)
 	# The file's times in the clip's own, then as the model plays it.
@@ -186,18 +268,22 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	var at_listed := _age / stretch
 	for tap: float in ([] if reduced else info.get("taps", [])):
 		if floorf((at_listed - tap) / length) > floorf((at_listed - delta * _pace / stretch - tap) / length): tapped.emit(str(info.tap))
-	if at_listed >= length and not bool(info.loop): _play("talk" if _talking > 0.0 and not _scene else "idle")
+	if acting() and _doing.get("clip", "") == _clip: pass
+	elif at_listed >= length and not bool(info.loop): _play(_rests())
 	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop) and not walking(): _play("idle")
 	info = _meta.clips[_clip]
 	if not reduced or not _posed: _player.advance(0.0 if reduced else delta * _pace)
 	_posed = true
-	if not reduced and not _feeling.is_empty(): Feelings.lay(_body, _parts, Feelings.body(_feeling, _felt, _stays))
-	var at := fmod(_age / _stretch(_clip), float(info.length))
+	_given = move_toward(_given, 1.0 if acting() and _did >= 0.0 and _doing.has("clip") else 0.0, delta / GIVE)
+	if not reduced and (not _feeling.is_empty() or acting()): Feelings.lay(_body, _parts, _pose())
+	var at := _age / _stretch(_clip)
+	at = fmod(at, float(info.length)) if bool(info.loop) else minf(at, float(info.length))
 	var eyes := "normal"
 	for change: Array in info.eyes:
 		if float(change[0]) <= at + 0.001: eyes = str(change[1])
 	var face: StringName = EYES.get(eyes, StringName(eyes))
 	if _felt > 0.0 and not _feeling.is_empty() and _feeling.face != Look.NORMAL: face = _feeling.face
+	if _did >= 0.0 and _doing.has("mood") and not _doing.has("clip"): face = Feelings.entry(_doing.mood).face
 	_face.request(face, reduced)
 	_face.advance(delta, reduced)
 	var lid := 1.0
@@ -214,7 +300,19 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 		if far >= nearest or far < 0.05: continue
 		nearest = far
 		turn = _yaw + clampf(wrapf(atan2(away.x, away.z) - _yaw, -PI, PI), -TURN, TURN)
-	rotation.y = turn if reduced else lerp_angle(rotation.y, turn, 1.0 - exp(-delta * 4.0))
+	if _aim != Vector3.INF: turn = atan2(_aim.x - global_position.x, _aim.z - global_position.z)
+	rotation.y = turn if reduced else lerp_angle(rotation.y, turn, 1.0 - exp(-delta * (4.0 if _aim == Vector3.INF else QUICK)))
+
+## The pose laid over its clip now. An action's own clip moves the body by itself: of what it feels only the brows stay.
+func _pose() -> Dictionary:
+	var pose := Feelings.POSE if _feeling.is_empty() else Feelings.body(_feeling, _felt, _stays)
+	if _given > 0.0: pose = Feelings.blend(pose, Feelings.POSE.merged({"brow": pose.brow, "brow_lift": pose.brow_lift}, true), _given)
+	return fitted(pose if _doing.has("clip") else Feelings.add(pose, Feelings.act(_doing, _did)))
+
+## `pose` with what this character has no room for held back (its brows, under a shell).
+func fitted(pose: Dictionary) -> Dictionary:
+	var room := float(_meta.get("brow_room", INF))
+	return pose if float(pose.brow_lift) <= room else pose.merged({"brow_lift": room}, true)
 
 ## Suits its face to `camera`: called each frame, it writes only when the angle has changed (a turn or a nod never does it).
 func face_to(camera: Camera3D) -> void:

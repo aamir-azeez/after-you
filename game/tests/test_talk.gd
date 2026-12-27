@@ -56,6 +56,40 @@ func _walker() -> void:
 		var clip := "walk" if hurry == 1.0 else "scuttle"
 		var own := float(crab._meta.clips[clip].speed)
 		_check(crab._clip == clip and is_equal_approx(crab._speed, own * hurry) and is_equal_approx(crab._pace, hurry), "The crab covers the ground its feet do, hurried %.0f times" % hurry)
+	# From above, eyes squashed flat are streaks round the head: nearly shut they are short plain lids at their full height.
+	var face: RefCounted = crab._face
+	var drawn := func(share: float) -> Array:
+		for eye: Node3D in crab._eyes: eye.scale.y = share
+		face.place_eyes(crab._eyes, Vector2.ZERO)
+		var from: Vector4 = face.material.get_shader_parameter("stroke")[0]
+		var end: Vector4 = face.material.get_shader_parameter("stroke_end")[0]
+		# Level and straight: an arc would smile, whatever the mood.
+		return [end.w == 1.0 and from.y == from.w and from.w == end.y, face.material.get_shader_parameter("eye_squash").x]
+	_same([drawn.call(1.0), drawn.call(0.1), drawn.call(1.0)], [[false, 1.0], [true, 1.0], [false, 1.0]], "A character's eyes close in plain lids and open again")
+	# A change of mood closes them too, into the same plain lid.
+	for mood: StringName in [&"mad", &"annoyed", &"normal", &"sad"]:
+		face.request(mood, false)
+		face.advance(0.07)
+		for eye: Node3D in crab._eyes: eye.scale.y = face.openness()
+		face.place_eyes(crab._eyes, Vector2.ZERO)
+		var shut := drawn.call(face.openness()) as Array
+		face.advance(1.0)
+		_same(shut, [true, 1.0], "Turning %s it shuts its eyes without a smile" % mood)
+	face.request(&"normal", true)
+	# Its widest eyes stay within the flat of its face, as high as the everyday ones and no higher.
+	for look: StringName in [&"normal", &"surprised", &"startled"]:
+		face.request(look, true)
+		drawn.call(1.0)
+		var outer: Vector4 = face.material.get_shader_parameter("outer")[0]
+		var top: float = (outer.y + outer.w) * face.material.get_shader_parameter("eye_squash").x + face.material.get_shader_parameter("eye_xy").y - crab._eyes[0].position.y
+		_check(top < 0.0981, "Its %s eyes end below the dome of its head (%.3f)" % [look, top])
+	# Startled lifts the brows: his stop under his shell.
+	crab.feel("startled", 2.0, true)
+	for _step in 30: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+	_same(crab._pose().brow_lift, crab._meta.brow_room, "Its brows stay out of its shell")
+	face.request(&"knocked_out", true)
+	drawn.call(1.0)
+	_check(face._fit.y < 1.0 and face._fit.x > 0.0, "Its knocked-out crosses are fitted under the dome too")
 	crab.free()
 
 func _script() -> void:
