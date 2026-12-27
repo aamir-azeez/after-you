@@ -38,6 +38,9 @@ var _rod := Node3D.new()
 var _line: MeshInstance3D
 var _float := Node3D.new()
 var _catch: Node3D
+## The catch's middle and its highest point, where the line is tied, both from its own origin as it hangs.
+var _middle := Vector3.ZERO
+var _tie := Vector3.ZERO
 
 ## Catch `index` of Abilities.catches(), its middle at the origin, side on along x; not yet in the tree.
 static func catch_model(index: int) -> Node3D:
@@ -69,9 +72,8 @@ func show_at(feet: Vector3, spot: Vector3, index: int, left: int) -> void:
 	if not _float.visible:
 		if _catch == null: _hang(index)
 		var up := smoothstep(0.0, 1.0, float(HANG_FROM - left) / float(HANG_FROM - HANG_DONE))
-		var box := _catch.transform * Primitives.bounds(_catch)
-		_catch.position += spot + Vector3.UP * HANG_HIGH * up - box.get_center()
-		end = spot + Vector3.UP * (HANG_HIGH * up + box.size.y * 0.5)
+		_catch.position = spot + Vector3.UP * HANG_HIGH * up - _middle
+		end = _catch.position + _tie
 	var tip := _rod.transform * ROD[ROD.size() - 1]
 	_line.transform = Transform3D(Basis.looking_at(end - tip, Vector3.FORWARD) * Basis.from_scale(Vector3(1.0, 1.0, tip.distance_to(end))), (tip + end) * 0.5)
 
@@ -80,3 +82,9 @@ func _hang(index: int) -> void:
 	_catch.rotation = Vector3(0.0, HANG_YAW, float(HANG_TURN.get(_catch.name, 0.0)))
 	_catch.scale = Vector3.ONE * HANG_SIZE
 	add_child(_catch)
+	var drawn := _catch.get_child(0) as MeshInstance3D
+	_middle = _catch.basis * Primitives.bounds(_catch).get_center()
+	_tie = Vector3(0.0, -INF, 0.0)
+	for vertex: Vector3 in drawn.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var placed := _catch.basis * (drawn.transform * vertex)
+		if placed.y > _tie.y: _tie = placed
