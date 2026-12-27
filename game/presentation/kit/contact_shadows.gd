@@ -503,15 +503,24 @@ static func _band(from: Vector2, to: Vector2, height: float, strength: float) ->
 	return [(from + to) * 0.5, along, Vector2(from.distance_to(to) * 0.5 + HOOP_HALF, HOOP_HALF), soft, strength]
 
 ## A raised rim's band: each piece on the highest floor its shadow reaches,
-## none where it falls past every floor (the water, a gap).
+## none where it falls past every floor (the water, a gap). Over a floor under
+## its middle, none lower: a piece past that floor's edge would show alone.
 static func _hoop_on_floors(hoop: Array, at: Transform3D, grounds: Array[Node3D], sun: Vector3, strength: float, casts: Dictionary) -> void:
 	var points := _hoop_points(at * (hoop[0] as Vector3), (at.basis * (hoop[1] as Vector3)).normalized(), float(hoop[2]) * at.basis.x.length())
+	var middle_at: Vector3 = at * (hoop[0] as Vector3)
+	var under := -INF
+	for ground: Node3D in grounds:
+		var height := ground.global_position.y
+		if height >= middle_at.y or height <= under: continue
+		var slid := middle_at + sun * (middle_at.y - height)
+		var local := ground.global_transform.affine_inverse() * Vector3(slid.x, height, slid.z)
+		if holds(ground, Vector2(local.x, local.z)): under = height
 	for index in range(points.size()):
 		var best: Node3D = null
 		var span: Array = []
 		for ground: Node3D in grounds:
 			var height := ground.global_position.y
-			if best != null and height <= best.global_position.y: continue
+			if height < under - 0.01 or best != null and height <= best.global_position.y: continue
 			var over := _over_floor(points[index], points[(index + 1) % points.size()], height, sun)
 			if over.is_empty(): continue
 			var middle: Vector3 = ((over[0] as Vector3) + (over[1] as Vector3)) * 0.5
