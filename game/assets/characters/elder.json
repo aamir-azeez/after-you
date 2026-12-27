@@ -8,10 +8,10 @@
  ],
  "godot_import": "animation/remove_immutable_tracks=false",
  "actions": {
-  "cane_point": {"turn": true, "hold": true, "until": "point"},
-  "cane_tap": {"hit": [0.4], "sound": "cane_tap", "until": "nod"},
+  "cane_point": {"turn": true, "until": "point"},
+  "cane_tap": {"hit": [0.54, 1.05], "sound": "cane_tap", "until": "nod"},
   "cane_shake": {"turn": true, "mood": "mad", "until": "point"},
-  "cane_lean": {"hold": true, "until": "nod"},
+  "cane_lean": {"until": "nod"},
   "beard_stroke": {"mood": "thinking", "until": "thinking"},
   "doze": {"until": "sad"},
   "belly_laugh": {"mood": "joy", "until": "happy"},
