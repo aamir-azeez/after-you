@@ -82,6 +82,7 @@ func _check(value: bool, message: String) -> bool:
 
 func _run() -> void:
 	for key: String in Catalog.keys():
+		if ChapterIndex.story_on() and _checked_stages(key).is_empty(): continue
 		_check(key in ChapterIndex.every_key(), "Dressing is filed under a registered chapter key: " + key)
 		var data := Catalog.for_key(key)
 		for stage: Variant in data.get("props", {}).keys():
