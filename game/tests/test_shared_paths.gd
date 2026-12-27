@@ -159,7 +159,7 @@ extends SceneTree
 ##     (fetch, and request for background loads), one load at a time, so two threads never load at once
 ##     (overlapping loads deadlock in Godot 4.7.2). No other game script calls load(),
 ##     ResourceLoader.load, the threaded loading calls (load_threaded_request, _get,
-##     _get_status) or change_scene_to_file, so a worker loads through it too; preload()
+##     _get_status), change_scene_to_file or get_cached_ref (what it shows may be half loaded), so a worker loads through it too; preload()
 ##     stays free. test_lazy_scripts.gd, which must stay in CI, drives
 ##     overlapping loads through it.
 ##
@@ -1715,8 +1715,8 @@ func _unread_dots() -> void:
 const LOADER := "res://services/lazy_scripts.gd"
 func _loads() -> void:
 	# A bare load( call: not a method (.load), not preload, reload or another *load.
-	var calls := "(?<![\\w.])load\\(|ResourceLoader\\.load(?:_threaded_\\w+)?\\(|change_scene_to_file\\("
-	_check(_found(calls, "x = load(p)\nResourceLoader.load_threaded_request(p)\ntree.change_scene_to_file(p)\n") == 3, "A load, a threaded request and a scene change by path are found")
+	var calls := "(?<![\\w.])load\\(|ResourceLoader\\.load(?:_threaded_\\w+)?\\(|change_scene_to_file\\(|get_cached_ref\\("
+	_check(_found(calls, "x = load(p)\nResourceLoader.load_threaded_request(p)\ntree.change_scene_to_file(p)\ny = ResourceLoader.get_cached_ref(p)\n") == 4, "A load, a threaded request, a scene change and a cached resource by path are found")
 	_check(_found(calls, "const A = preload(\"res://a.gd\")\nnode.reload()\nLazyScripts.fetch(p)\njournal.load_data()\n") == 0, "preload, other *load calls and the loader's own calls are not")
 	for path: String in _sources:
 		if path == LOADER: continue
