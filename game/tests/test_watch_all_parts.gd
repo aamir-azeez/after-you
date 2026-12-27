@@ -1,5 +1,5 @@
 extends "res://tests/test_solo_replay_remove_part.gd"
-## "Watch all parts" plays an attempt from its first part to its last. Before,
+## Watch replay plays an attempt from its first part to its last. Before,
 ## it handed over the last part as the one selected, so only that part played
 ## and the replay then went Home.
 const Preview = preload("res://relay_preview.gd")
@@ -13,8 +13,8 @@ func _run() -> void:
 	viewport.size = Vector2i(1280, 720)
 	root.add_child(viewport)
 	var app := await _app(viewport, paths, "watch-all")
-	var watch_all := _button(app.overlay, "Watch all parts")
-	_check(watch_all != null and not watch_all.disabled, "A two-part attempt offers Watch all parts")
+	var watch_all := _button(app.overlay, "Watch replay")
+	_check(watch_all != null and not watch_all.disabled, "A two-part attempt offers Watch replay")
 	if watch_all != null:
 		watch_all.pressed.emit()
 		await _frames(3)
@@ -33,10 +33,10 @@ func _run() -> void:
 	root.add_child(scene)
 	scene.set_physics_process(false)
 	await _frames(2)
-	_check(scene._solo_replay_only and scene.mode == "replay" and scene.replay_pair_index == 0, "Watch all parts starts at part 1: %s, part %d" % [scene.mode, scene.replay_pair_index + 1])
+	_check(scene._solo_replay_only and scene.mode == "replay" and scene.replay_pair_index == 0, "Watch replay starts at part 1: %s, part %d" % [scene.mode, scene.replay_pair_index + 1])
 	scene._replay_ended()
 	_check(scene.mode == "replay" and scene.running and scene.replay_pair_index == 1 and not scene._leaving, "...then plays part 2")
-	# Watch replay on one part still plays that part alone.
+	# A hand-off that names no start plays the selected part alone (a kept Hard run's one stage).
 	var single := context.duplicate(true)
 	single.erase("start_stage_index")
 	scene._leaving = true

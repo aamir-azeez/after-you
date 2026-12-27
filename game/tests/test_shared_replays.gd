@@ -456,6 +456,11 @@ func _sequence_playback(sequence: Array, api: Node, owner: RefCounted) -> void:
 	var replay := _button(view.controls.overlay, "Replay")
 	if replay != null: replay.pressed.emit()
 	_check(replay != null and view.mode == "replay" and view.entry.pair.stage_index == 0 and view.cursor == 0, "Replay restarts the whole sequence from its first part")
+	view.start_part = 1
+	view._start()
+	_check(view.mode == "replay" and view.entry.pair.stage_index == 1 and view.cursor == 0, "A sequence can start on a later part")
+	view._go_to_stage(0)
+	_check(view.mode == "replay" and view.entry.pair.stage_index == 0 and view.cursor == 0, "The bar jumps back to a part before the one it started on")
 	_check(Canonical.digest(sequence) == original and api.calls.size() == calls, "Combined playback preserves source evidence and performs no remote request")
 	root.remove_child(view)
 	view.queue_free()

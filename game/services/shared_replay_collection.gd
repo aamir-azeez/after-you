@@ -2,6 +2,7 @@ extends RefCounted
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
+const ReplayRun = preload("res://services/replay_run.gd")
 ## Participant-bound replay cache. All remote work is GET-only. The active room,
 ## lobby, pending request and rehearsal stores are never changed by this service.
 const Store = preload("res://services/shared_replay_store.gd")
@@ -28,6 +29,10 @@ const Proofs = preload("res://services/journey_proofs.gd")
 const EndReactionStore = preload("res://services/end_reaction_store.gd")
 const RunReactionStore = preload("res://services/run_reaction_store.gd")
 const VERIFIED_PROOF_LIMIT := 256
+## Every part a room can hold (32 branches of 8 stages) can be deleted.
+const MAX_REMOVALS := 256
+## The removal marker's entry_hash for a part deleted before it was downloaded.
+const NOT_SAVED := "0000000000000000000000000000000000000000000000000000000000000000"
 static var _verified_proofs: Dictionary = {}
 ## Whole parts that no longer play, made before their level changed
 ## (two_pair_proof.gd "outdated"): they stay saved and listed, and say so when opened.
@@ -459,8 +464,9 @@ func elsewhere(room_key: String) -> bool: return _elsewhere.has(room_key) and _r
 
 func memories(room_key: String, cached_only: bool = false) -> Array:
 	if not _ready_owner() or not _rooms.has(room_key): return []
+	# `cached_only` is for drawing: what is already in memory, without reading a file.
 	if cached_only and not _memories.has(room_key): return []
-	if not _load_memories(room_key): return []
+	if not cached_only and not _load_memories(room_key): return []
 	var rows: Array = []
 	for entry: Dictionary in _memories[room_key].values():
 		rows.append(summary(entry, true))
@@ -494,6 +500,25 @@ func local_sequence(room_key: String) -> Array:
 			sequence.push_front(current.duplicate(true))
 		if int(current.pair.stage_index) == 0: return sequence
 	return []
+
+## The saved parts among `ids`, in play order, from the first one on for as long as each
+## starts where the one before it ended: what a viewer can play straight through.
+func sequence_of(room_key: String, ids: Array) -> Array:
+	if not _ready_owner() or not _memories.has(room_key) or not _load_memories(room_key): return []
+	var sequence: Array = []
+	for id: String in ids:
+		var entry: Dictionary = _memories[room_key].get(id, {})
+		if entry.is_empty() or _known_outdated(entry, _owner): break
+		if not sequence.is_empty() and not Typed.same(sequence[-1].pair.checkpoint, Registry.previous_checkpoint(entry.room.chapter_key, entry.pair.checkpoint)): break
+		sequence.append(entry.duplicate(true))
+	return sequence
+
+## How long each saved part took, by its id (services/room_runs.gd).
+func part_ticks(room_key: String) -> Dictionary:
+	if not _ready_owner() or not _memories.has(room_key): return {}
+	var ticks := {}
+	for entry: Dictionary in _memories[room_key].values(): ticks[str(entry.pair.pair_id)] = ReplayRun.stage_ticks(entry.pair)
+	return ticks
 
 func local_entries(room_key: String) -> Array:
 	if not _ready_owner() or not _memories.has(room_key) or not _load_memories(room_key): return []
@@ -835,19 +860,36 @@ func _cache(entry: Dictionary) -> bool:
 # Removal markers affect only this owner's collection. They never modify the
 # gameplay checkpoint, complete transfer archive, photos or partner's copy.
 func remove_memory(key: String, id: String, expected_entry: Dictionary) -> bool:
-	if not _ready_owner() or not _rooms.has(key) or not kept_entry(expected_entry, _owner) or _room_key(expected_entry.room) != key or str(summary(expected_entry).id) != id: return false
+	return remove_parts(key, {id: expected_entry})
+
+## Deletes parts from this phone for good: `saved` ones by id, each with the entry the
+## player saw, and `unsaved` rows (listed(), not downloaded), which then never arrive.
+func remove_parts(key: String, saved: Dictionary, unsaved: Array = []) -> bool:
+	if not _ready_owner() or not _rooms.has(key): return false
+	for id: String in saved:
+		var entry: Dictionary = saved[id]
+		if not kept_entry(entry, _owner) or _room_key(entry.room) != key or str(summary(entry).id) != id: return false
 	var removed := _read_removals(key)
 	if not removed.get("ok", false): return false
-	if _entry_removed(removed.entries, id, expected_entry): return true
-	if not _load_memories(key) or not Typed.same(_memories[key].get(id), expected_entry): return false
+	if not _load_memories(key): return false
 	var next: Dictionary = removed.entries.duplicate(true)
-	if not next.has(id) and next.size() >= 65: return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_E45145AF7D59)
-	var marker := {"entry_hash": _removal_hash(expected_entry)}
-	if expected_entry.room.family == "chapter":
-		marker["a_hash"] = expected_entry.pair.a.recording_hash
-		marker["b_hash"] = expected_entry.pair.b.recording_hash
-		marker["checkpoint_hash"] = expected_entry.pair.checkpoint.checkpoint_hash
-	next[id] = marker
+	var gone: Array = []
+	for id: String in saved:
+		var entry: Dictionary = saved[id]
+		if _entry_removed(removed.entries, id, entry): continue
+		if not Typed.same(_memories[key].get(id), entry): return false
+		var marker := {"entry_hash": _removal_hash(entry)}
+		if entry.room.family == "chapter":
+			marker["a_hash"] = entry.pair.a.recording_hash
+			marker["b_hash"] = entry.pair.b.recording_hash
+			marker["checkpoint_hash"] = entry.pair.checkpoint.checkpoint_hash
+		next[id] = marker
+		gone.append(id)
+	for row: Dictionary in unsaved:
+		next[str(row.id)] = {"entry_hash": NOT_SAVED, "a_hash": row.a_hash, "b_hash": row.b_hash, "checkpoint_hash": row.checkpoint_hash}
+		gone.append(str(row.id))
+	if gone.is_empty(): return true
+	if next.size() > MAX_REMOVALS: return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_E45145AF7D59)
 	var owner := _owner
 	var epoch := _epoch
 	var value := {"schema_version": 1, "owner": owner, "entries": next}
@@ -858,9 +900,12 @@ func remove_memory(key: String, id: String, expected_entry: Dictionary) -> bool:
 	# thread or touching any room journal. Old work is drained by its normal path.
 	_generation += 1
 	_busy = false
-	_memories[key].erase(id)
+	for id: String in gone: _memories[key].erase(id)
+	_remote_rows[key] = _remote_rows.get(key, []).filter(func(row: Dictionary) -> bool: return not str(row.id) in gone)
+	if _memories[key].is_empty() and _remote_rows[key].is_empty(): _elsewhere.erase(key)
 	_local_verified.erase(key)
-	_forget_typed_lines(expected_entry)
+	for id: String in gone:
+		if saved.has(id): _forget_typed_lines(saved[id])
 	# The confirmed marker is authoritative even if pruning the redundant
 	# browsing cache fails. Full transfer/gameplay recovery data is separate.
 	_prune_removed_cache(key, owner, epoch)
@@ -897,7 +942,7 @@ func _read_removals(key: String) -> Dictionary:
 	var loaded: Dictionary = _store.load_scope(_scope("removed:" + key))
 	if not _ready_owner(false) or owner != _owner or epoch != _epoch: return {"ok": false}
 	var value: Variant = loaded.get("value") if loaded.get("found", false) else {"schema_version": 1, "owner": owner, "entries": {}}
-	var valid: bool = loaded.get("ok", false) and value is Dictionary and value.size() == 3 and Typed.equal(value.get("schema_version"), 1) and Typed.equal(value.get("owner"), owner) and value.get("entries") is Dictionary and value.entries.size() <= 65
+	var valid: bool = loaded.get("ok", false) and value is Dictionary and value.size() == 3 and Typed.equal(value.get("schema_version"), 1) and Typed.equal(value.get("owner"), owner) and value.get("entries") is Dictionary and value.entries.size() <= MAX_REMOVALS
 	if valid:
 		for id: Variant in value.entries:
 			var marker: Variant = value.entries[id]
@@ -920,7 +965,11 @@ func _filter_removed(key: String, entries: Dictionary) -> bool:
 	return true
 
 static func _entry_removed(markers: Dictionary, id: String, entry: Dictionary) -> bool:
-	return markers.has(id) and markers[id].entry_hash == _removal_hash(entry)
+	if not markers.has(id): return false
+	var marker: Dictionary = markers[id]
+	if marker.entry_hash == _removal_hash(entry): return true
+	# Deleted before it was ever downloaded: known by its turns alone.
+	return marker.entry_hash == NOT_SAVED and marker.get("a_hash") == entry.pair.a.recording_hash and marker.get("b_hash") == entry.pair.b.recording_hash and marker.get("checkpoint_hash") == entry.pair.checkpoint.checkpoint_hash
 
 static func _removal_hash(entry: Dictionary) -> String:
 	# A display-title refresh must not restore the same participant-bound proof.
@@ -1159,11 +1208,7 @@ static func summary(entry: Dictionary, cached: bool = true) -> Dictionary:
 	return {"id": pair.pair_id, "title": _stage_title(entry.room.chapter_key, int(pair.stage_index)), "stage_index": pair.stage_index, "a_hash": pair.a.recording_hash, "b_hash": pair.b.recording_hash, "turns": OpenTurns.pair_turns(pair).map(func(turn: Dictionary) -> Array: return [str(turn.get("recording_hash", "")), str(turn.get("player_slot", ""))]), "checkpoint_hash": pair.checkpoint.checkpoint_hash, "cached": cached}
 
 static func _stage_title(key: String, index: int) -> String:
-	var definition := Registry.definition(key)
-	if index < 0 or index >= definition.stages.size(): return "Saved stage"
-	var stage: Dictionary = definition.stages[index]
-	# A stage without its own title (the Lighthouse's) is named by the registry.
-	return "%d · %s" % [index + 1, str(stage.get("title", Registry.stage_presentation(key, stage).get("title", stage.id)))]
+	return "%d · %s" % [index + 1, ReplayRun.stage_title(key, index)]
 
 static func photo_turns(entry: Dictionary, owner: String) -> Array:
 	if entry.room.family != "chapter" or not verify_entry(entry, owner): return []

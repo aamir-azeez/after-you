@@ -65,7 +65,6 @@ chapter_thumbnail_shelf 2
 chapter_unlock_join 3
 chapter_unlocks 1
 chapter_versions 1
-choice_buttons 2
 ci_shards 3
 clipping 2
 cloud_restore 1
@@ -468,6 +467,7 @@ relay_room_coordinator 3
 relay_room_coordinator_poll_cost 1
 relay_store_capture 1
 render_efficiency 2
+replay_deck 2
 replay_facing 2
 replay_golden 3
 replay_golden_journey 1
@@ -477,6 +477,7 @@ replay_loading_feedback 2
 replay_photo_contributions 1
 replay_reactions 1
 replay_row_taps 2
+replay_runs 3
 replay_start_while_away 3
 replay_transfer 3
 replay_transfer_delivery 2
