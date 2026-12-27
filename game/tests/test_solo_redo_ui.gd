@@ -259,7 +259,7 @@ func _finished_xp_by_chapter() -> void:
 	_check(claimed == [[level_id, finish]] and finish.length() == 16, "A live finish claims once with its run id: " + str(claimed))
 	_check(app.overlay.find_child("PlayerXpLine", true, false) == null, "No answer yet, no XP row")
 	# A run with catches says what they add while its claim waits (services/fish_pay.gd).
-	wallet.note_fish_pay(server, owner, {"prices": [1, 1, 1, 2, 2, 2, 3, 3, 4, 5], "stage": 20, "game": 50, "day": 200})
+	wallet.note_fish_pay(server, owner, {"prices": [1, 1, 2, 2, 3, 3, 4, 5], "stage": 20, "game": 50, "day": 200})
 	wallet.queue_clear(server, owner, "solo:%s:%s" % [level_id, finish], {"game": "f".repeat(16), "stages": ["0a1b2c:p0:3:0"]})
 	app._fill_end_pollen()
 	var waits := app.overlay.find_child("SoloXpWaiting", true, false) as Label

@@ -129,7 +129,7 @@ func _start(path: String) -> void:
 		_arrive(path, _kept[path])
 	elif not ResourceLoader.exists(path):
 		_arrive(path, null)
-	elif ResourceLoader.has_cached(path):
+	elif LazyScripts.loaded(path):
 		# Already in memory elsewhere: taking it costs nothing.
 		_arrive(path, LazyScripts.fetch(path) as Texture2D)
 	else:

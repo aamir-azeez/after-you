@@ -150,13 +150,15 @@ static func _part(path: String, part: String) -> Dictionary:
 static func _model(path: String) -> Dictionary:
 	if _models.has(path): return _models[path]
 	var model: Dictionary = {}
-	_models[path] = model
 	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/models.gd"), "release_cached"))
 	var scene := LazyScripts.fetch(path) as PackedScene
 	if scene == null:
 		push_error("Models: cannot load %s" % path)
 		return model
 	var root := scene.instantiate()
+	if root == null:
+		push_error("Models: %s has no nodes" % path)
+		return model
 	var walk: Array[Node] = [root]
 	while not walk.is_empty():
 		var node: Node = walk.pop_back()
@@ -185,4 +187,6 @@ static func _model(path: String) -> Dictionary:
 			slot_meshes[slot] = mesh
 		model[str(node.name)] = {"xform": xform, "slots": slot_meshes}
 	root.free()
+	# Kept only once whole: one that failed is read again, not left empty for the session.
+	_models[path] = model
 	return model

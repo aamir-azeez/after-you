@@ -11,6 +11,8 @@ const Coordinator = preload("res://services/relay_room_coordinator.gd")
 const FishPay = preload("res://services/fish_pay.gd")
 const AbilityEquip = preload("res://services/ability_equip.gd")
 const AbilityBack = preload("res://presentation/pip_wear/ability_back.gd")
+const FishingCast = preload("res://presentation/kit/fishing_cast.gd")
+const Primitives = preload("res://presentation/kit/primitives.gd")
 
 func _suite() -> String:
 	return "backscreen"
@@ -55,7 +57,12 @@ func _every_id_has_words() -> void:
 		var pack := AbilityBack.make(id, 3)
 		_check(not pack.is_empty(), "%s has a pack to wear" % id)
 		if not pack.is_empty(): (pack.holder as Node).free()
-	_check(PlayerCopy.ABILITY_CATCHES.size() == Abilities.CATCH_COUNT and Fx.CATCH_COLORS.size() == Abilities.CATCH_COUNT, "Every catch has its name and look")
+	_check(Abilities.catches().size() == 8 and FishingCast.CATCH_LOOKS.size() == 8, "Eight things to catch")
+	for index in range(Abilities.catches().size()):
+		var thing := FishingCast.catch_model(index)
+		var drawn := thing.get_child(0) as MeshInstance3D
+		_check(FishingCast.CATCH_LOOKS.has(thing.name) and drawn.mesh.get_surface_count() == 1 and Primitives.bounds(thing).size.length() > 0.1 and not str(Abilities.catches()[index].said).is_empty(), "%s has its words, its look and its model" % thing.name)
+		thing.free()
 
 ## Each reason a tap is turned down, tapped: one toast and the locked cue, and no use queued.
 func _refused_taps() -> void:
@@ -205,13 +212,17 @@ func _catch_held_up() -> void:
 		app.ability_turn.ability_effects(sim.step({Abilities.USE: []}), app.ability_turn.actor_spots())
 		_check(app.ability_turn._ability_props.has("cast:p0"), "The float is out while it reels")
 		var caught := -1
+		var on_line := ""
 		for _step in range(Abilities.REEL_TICKS):
 			var state: Dictionary = sim.step({})
 			for event: String in state.events:
 				if event.begins_with("caught:"): caught = int(event.get_slice(":", 2))
 			app.ability_turn.ability_effects(state, app.ability_turn.actor_spots())
+			var cast := app.ability_turn._ability_props.get("cast:p0") as FishingCast
+			if cast != null and cast._catch != null: on_line = str(cast._catch.name)
 		_check(caught >= 0 and pip.hurrahing() and is_instance_valid(pip._hurrah_thing) and app.ability_turn._ability_props.is_empty(), "The line is in and the pip holds the catch up")
-		if caught >= 0: _check(_said(app) == PlayerCopy.ABILITY_CAUGHT % PlayerCopy.ABILITY_CATCHES[caught], "It says what it is, with no word of a sale nobody told the phone of (%s)" % _said(app))
+		if caught >= 0: _check(_said(app) == PlayerCopy.ABILITY_CAUGHT % Abilities.catches()[caught].said, "It says what it is, with no word of a sale nobody told the phone of (%s)" % _said(app))
+		_check(caught >= 0 and on_line == str(Abilities.catches()[caught].id) and str(pip._hurrah_thing.name) == on_line, "What rose on the line is what is held up (%s)" % on_line)
 		app.online_session = null
 		_close(app)
 
@@ -232,7 +243,7 @@ func _sold() -> void:
 	PollenWallet.use_shared(wallet)
 	wallet.set_enabled(server, me, true)
 	wallet.set_solo_repeat(server, me, true)
-	wallet.note_fish_pay(server, me, {"prices": [1, 1, 1, 2, 2, 2, 3, 3, 4, 5], "stage": 20, "game": 50, "day": 200})
+	wallet.note_fish_pay(server, me, {"prices": [1, 1, 2, 2, 3, 3, 4, 5], "stage": 20, "game": 50, "day": 200})
 	var sim := _sim(level)
 	_wear(sim, Catalog.FISHING_ROD, 3)
 	var app := _screen(sim)
@@ -261,7 +272,7 @@ func _sold() -> void:
 	for time: int in range(2):
 		app._toast_line.free()
 		app.ability_turn._sell(caught, pip, false)
-		_check(app.hud.get_child_count() == 1 and _said(app) == (PlayerCopy.ABILITY_CAUGHT_UNSOLD.stage if time == 0 else PlayerCopy.ABILITY_CAUGHT) % PlayerCopy.ABILITY_CATCHES[caught], "Past the stage's limit there is no \"+N\", and it says why once (%s)" % _said(app))
+		_check(app.hud.get_child_count() == 1 and _said(app) == (PlayerCopy.ABILITY_CAUGHT_UNSOLD.stage if time == 0 else PlayerCopy.ABILITY_CAUGHT) % Abilities.catches()[caught].said, "Past the stage's limit there is no \"+N\", and it says why once (%s)" % _said(app))
 	# In a room only this player's own turns count, and a stage already paid sells nothing.
 	app.online_session = _stub_ref("extends RefCounted\nfunc nickname_scope() -> Dictionary: return {\"server\": \"%s\", \"owner\": \"%s\"}\n" % [server, me])
 	var room := _stub_ref("extends RefCounted\nvar prior := {}\nfunc memory_chain() -> Array: return []\nfunc prior_recording() -> Dictionary: return prior\nfunc snapshot() -> Dictionary: return {\"room_id\": \"RRRRRRRRRRRRRRRRRRRRRR\", \"stage_index\": 0}\n")

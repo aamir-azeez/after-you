@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "catches": [
+    {"id": "old_boot", "said": "an old boot", "pollen": 1},
+    {"id": "tin_can", "said": "a tin can", "pollen": 1},
+    {"id": "starfish", "said": "a starfish", "pollen": 2},
+    {"id": "fish", "said": "a fish", "pollen": 2},
+    {"id": "rubber_duck", "said": "a rubber duck", "pollen": 3},
+    {"id": "crab", "said": "a crab", "pollen": 3},
+    {"id": "bottle", "said": "a bottle with a note", "pollen": 4},
+    {"id": "teapot", "said": "a teapot", "pollen": 5}
+  ]
+}
