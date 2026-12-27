@@ -306,10 +306,10 @@ const HURRAH_LOWER := 0.25
 const HURRAH_AWAY := 0.25
 ## What is held up shows bigger than it is, this far over the head (m).
 const HURRAH_GROW := 1.5
-const HURRAH_GAP := 0.22
-## The play camera looks down, so a thing deeper than it is tall (a book lying flat) is lifted this much of the difference more,
+const HURRAH_GAP := 0.32
+## The play camera looks down, so a thing is lifted by this much of its depth too (a book lying flat most of all),
 ## or its near edge would sit on the head.
-const HURRAH_TILT := 0.7
+const HURRAH_TILT := 0.8
 const HURRAH_HOPS := [[0.08, 0.38, 0.17], [0.56, 0.26, 0.07]]
 const HURRAH_LAND := 0.16
 ## Seconds into it, -1 for none, and its length; _hurrah_set when a scene's clock has set it for this frame (set_hurrah).
@@ -1159,7 +1159,7 @@ func _hold_hurrah_thing() -> void:
 	if size<=0.0: return
 	var away := 1.0-size if _hurrah_age>_hurrah_length*0.5 else 0.0
 	# The half height is added outside the body, so a squash at a landing never dips the thing towards the head.
-	var half := _hurrah_box.size.y+maxf(_hurrah_box.size.z-_hurrah_box.size.y,0.0)*HURRAH_TILT
+	var half := _hurrah_box.size.y+_hurrah_box.size.z*HURRAH_TILT
 	var middle := facing.transform*(upper_body.transform*Vector3(0.0,_hurrah_height(0.0),0.0))+Vector3(0.0,half*0.5*HURRAH_GROW+HURRAH_AWAY*away,0.0)
 	_hurrah_thing.scale=_hurrah_scale*size*HURRAH_GROW
 	_hurrah_thing.rotation.y=facing.rotation.y
