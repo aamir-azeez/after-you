@@ -92,10 +92,10 @@ static func drawn(world: Object, floors: Array, near: Array) -> Array:
 			for part: Array in node.get_meta(StaticBatch.PARTS_META):
 				var place: Transform3D = at * (part[0] as Transform3D)
 				var box: AABB = place * (part[1] as AABB)
-				if _shows(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): pieces.append([box, part[3] if part.size() > 3 else mesh, place if part.size() > 3 else at])
+				if _shows(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): pieces.append([box, part[3] if part.size() > 3 else mesh, place if part.size() > 3 else at, part[1], place])
 		else:
 			var box: AABB = at * node.get_aabb()
-			if _shows(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): pieces.append([box, mesh, at])
+			if _shows(box.position.y, box.end.y, heights) and _near(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), near): pieces.append([box, mesh, at, node.get_aabb(), at])
 		if pieces.is_empty() or not node.is_visible_in_tree() or _soft(node, terrain, known): continue
 		var what := "the world's " + str(node.name)
 		for piece: Array in pieces:
@@ -105,15 +105,39 @@ static func drawn(world: Object, floors: Array, near: Array) -> Array:
 			var reaches := _reaches(box.position.y, box.end.y, heights)
 			if box.size.x > BIG_BOX or box.size.z > BIG_BOX:
 				if reaches: found.append_array(_cells(piece[1], piece[2], heights, near, what))
+				elif _beam(box.size): found.append({"rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z), "low": box.position.y, "high": box.end.y, "what": what, "over": true})
 				continue
-			found.append({"rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z), "low": box.position.y, "high": box.end.y, "what": what})
-			if not reaches: found.back()["over"] = true
+			if reaches: found.append({"rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z), "low": box.position.y, "high": box.end.y, "what": what})
+			else:
+				for part: AABB in _slim(box, piece[3], piece[4]): found.append({"rect": Rect2(part.position.x, part.position.z, part.size.x, part.size.z), "low": part.position.y, "high": part.end.y, "what": what, "over": true})
 	return found
 
 ## How high (m) a thing's view over the floor behind it is counted, in slices of HIDE_SLICE, from HIDE_LOW up.
 const HIDE_LOW := 0.12
 const HIDE_HIGH := 2.7
 const HIDE_SLICE := 0.4
+const SLIM_CUTS := 6
+
+## What `box`, a mesh's box `local` placed by `at`, hides from: a thin plate turned slantwise (a mirror's glass) fills little of the
+## box round it, so it is that box cut across its length where the cuts together cover less than half of it.
+static func _slim(box: AABB, local: AABB, at: Transform3D) -> Array[AABB]:
+	var along := 0
+	var spans: Array = range(3).map(func(axis: int) -> float: return flat(at.basis[axis] * local.size[axis]).length())
+	for axis: int in range(3):
+		if spans[axis] > spans[along]: along = axis
+	var cuts: Array[AABB] = []
+	var covers := 0.0
+	for index: int in range(SLIM_CUTS):
+		var part := local
+		part.size[along] /= float(SLIM_CUTS)
+		part.position[along] += part.size[along] * float(index)
+		cuts.append(at * part)
+		covers += cuts[-1].size.x * cuts[-1].size.z
+	return cuts if covers < box.size.x * box.size.z * 0.5 else [box] as Array[AABB]
+
+## Whether a long mesh this `size` is a beam or a shaft lying straight: its box is what it hides from over a floor.
+static func _beam(size: Vector3) -> bool:
+	return minf(size.x, size.z) > 0.08 and maxf(minf(size.x, size.z), size.y) < 0.4
 
 ## Whether a span from `low` to `high` lies in the first HIDE_HIGH over a floor at any of `heights`.
 static func _shows(low: float, high: float, heights: Array) -> bool:
@@ -294,10 +318,11 @@ static func scenery(view: Dictionary, world: Object, handoff_reach: float, cover
 ## under a place may hold it), gap, step, rings, fine (sixteen directions, not eight), hidden (floor out of the camera's
 ## sight, hidden(): a spot steps up to HIDDEN_COST further to be seen), best (a spot already found, to beat), by ({at, reach}:
 ## what the spot belongs to, which one of its tiles must lie within reach of)}. Returns {at (floor point of
-## its centre), rect, clash (Array of what it runs into; empty when clear), cost (how far it stepped and what it could not avoid)}.
+## its centre), rect, clash (Array of what it runs into; empty when clear), cost (how far it stepped and what it could not avoid), hidden (_covered())}.
 const HIDDEN_COST := 1.5
 ## A spot this share of one tile hidden is as good as all hidden: its letter is cut through.
 const HIDDEN_FULL := 0.25
+const HIDDEN_POINTS := 6
 
 static func find(spec: Dictionary, floors: Array, things: Array, taken: Array) -> Dictionary:
 	var size: Vector2 = spec.size
@@ -345,24 +370,35 @@ static func find(spec: Dictionary, floors: Array, things: Array, taken: Array) -
 			var found := clash(rect, y, level[y][0], level[y][1], gap, ceili(float(best.cost) / 100.0) if is_finite(float(best.cost)) else 1 << 30)
 			if astray: found.append("%.1f m from what it belongs to" % float(spec.by.reach))
 			var cost := float(found.size()) * 100.0 + offset.length() + float(end) * 10.0
-			if cost < float(best.cost) and not behind.is_empty(): cost += HIDDEN_COST * _covered(rect, y, behind)
-			if cost < float(best.cost): best = {"cost": cost, "at": Vector3(centre.x, y, centre.y), "rect": rect, "clash": found}
+			var unseen := _covered(rect, y, behind) if cost < float(best.cost) and not behind.is_empty() else 0.0
+			cost += HIDDEN_COST * unseen
+			if cost < float(best.cost): best = {"cost": cost, "at": Vector3(centre.x, y, centre.y), "rect": rect, "clash": found, "hidden": unseen}
 			if found.is_empty() and behind.is_empty(): break
 		if (best.clash as Array).is_empty(): break
-	return {"at": best.at, "rect": best.rect, "clash": best.clash, "cost": best.cost}
+	return {"at": best.at, "rect": best.rect, "clash": best.clash, "cost": best.cost, "hidden": best.hidden}
 
 ## Whether every tile of a spot `rect` (a row of squares) lies further from `by` than its reach, centre to centre.
 static func _astray(rect: Rect2, by: Dictionary) -> bool:
 	var middles := rect.grow(-minf(rect.size.x, rect.size.y) * 0.5)
 	return (by.at as Vector2).distance_to((by.at as Vector2).clamp(middles.position, middles.end)) > float(by.reach)
 
-## How much of a spot `rect` at `y` the things of hidden() cover, 1 from HIDDEN_FULL of it up.
+## How much of a spot `rect` at `y` the things of hidden() cover: up to 1 at HIDDEN_FULL of a tile, then a little more for each
+## further share of one, so the least hidden of several hidden spots wins. Parts of one thing hide the same floor, so it is counted
+## in points of the spot, HIDDEN_POINTS along a tile.
 static func _covered(rect: Rect2, y: float, behind: Array) -> float:
-	var area := 0.0
-	for thing: Dictionary in behind:
-		if absf(float(thing.y) - y) < 0.06: area += rect.intersection(thing.rect).get_area()
-	var one := minf(rect.size.x, rect.size.y)
-	return minf(1.0, area / (one * one * HIDDEN_FULL))
+	var over: Array = behind.filter(func(thing: Dictionary) -> bool: return absf(float(thing.y) - y) < 0.06 and rect.intersects(thing.rect))
+	if over.is_empty(): return 0.0
+	var step := minf(rect.size.x, rect.size.y) / float(HIDDEN_POINTS)
+	var covered := 0
+	for x: int in range(roundi(rect.size.x / step)):
+		for z: int in range(roundi(rect.size.y / step)):
+			var point := rect.position + Vector2(float(x) + 0.5, float(z) + 0.5) * step
+			for thing: Dictionary in over:
+				if not (thing.rect as Rect2).has_point(point): continue
+				covered += 1
+				break
+	var share := float(covered) / float(HIDDEN_POINTS * HIDDEN_POINTS)
+	return minf(1.0, share / HIDDEN_FULL) + share
 
 ## `things` by the SQUARE squares of the floor they lie over, so a search for many spots looks only at what is by each
 ## (nearby): {"things", "cells": square -> indices}.

@@ -99,6 +99,7 @@ const LIFT := FloorSpots.LIFT
 const FACE := 0.82
 const FACE_ROUND := 0.16
 const FACE_UP := 0.007
+const RIM := 0.012
 const EDGE := 0.011
 const LETTER_SHARE := 0.72
 const LETTER_HEIGHT := TAG * FACE * LETTER_SHARE
@@ -106,10 +107,11 @@ const LETTER_HEIGHT := TAG * FACE * LETTER_SHARE
 const FONT := preload("res://assets/fonts/fredoka.ttf")
 ## Frames by the tag slot's style (prop_styles.gd SLOTS.tag): its colour and
 ## outline (a rounded square of `round` of the tile, or the chipped stone);
-## the plaque adds two plank lines and two nail heads.
+## the plaque adds two plank lines, two nail heads and a light rim round the face, which
+## a face near the wood's or a floor's colour needs.
 const FRAMES := {
 	&"painted_tile": {"colour": Color("f6efd8"), "round": 0.24},
-	&"wooden_plaque": {"colour": Color("b0845c"), "round": 0.075, "planks": true},
+	&"wooden_plaque": {"colour": Color("b0845c"), "round": 0.075, "planks": true, "rim": Color("f6efd8")},
 	&"stone_tile": {"colour": Color("c4beb2"), "chipped": true},
 }
 const DEFAULT_FRAME := &"painted_tile"
@@ -1102,18 +1104,18 @@ func _place(row: Dictionary, floors: Array, avoid: Dictionary, behind: Dictionar
 	var count: int = row.pairs.size()
 	row["columns"] = _columns(count)
 	var spot := _seek(spec, floors, avoid, behind, taken, _size(count, row.columns), CLOSE_RINGS, 1)
-	# Else any end, near or far, in one line or where that has no room a narrower stack.
+	# Else any end, near or far, in every direction, in one line or where that has no room in sight a narrower stack.
 	if not (spot.clash as Array).is_empty() or float(spot.cost) >= STEP * float(CLOSE_RINGS + 1):
 		# Nothing worse than what the near search found is worth a look.
-		spec["best"] = spot
+		spec.merge({"best": spot, "fine": true}, true)
 		spot = {}
 		for columns: int in range(_columns(count), 0, -1):
 			var found := _seek(spec, floors, avoid, behind, taken, _size(count, columns), RINGS, spec.ends.size())
 			spec.erase("best")
-			if spot.is_empty() or (found.clash as Array).is_empty():
+			if spot.is_empty() or (found.clash as Array).is_empty() and float(found.cost) < float(spot.cost):
 				spot = found
 				row["columns"] = columns
-			if (spot.clash as Array).is_empty(): break
+			if (spot.clash as Array).is_empty() and float(spot.hidden) == 0.0: break
 	row.at = spot.at
 	row.rect = spot.rect
 	row.clash = spot.clash
@@ -1234,6 +1236,7 @@ static func _token(tool: SurfaceTool, at: Vector3, frame: StringName, index: int
 		for x: float in [-0.41, 0.41]:
 			_fan(tool, at + Vector3(x * TAG, 0, -FACE_UP), _rounded(Vector2(0.018, 0.018), 0.009), colour.darkened(0.45), slot, 0.0)
 	var face := TAG * FACE
+	if look.has("rim"): _fan(tool, at + Vector3(0, 0, -FACE_UP), _rounded(Vector2.ONE * (face + RIM * 2.0), face * FACE_ROUND + RIM), look.rim, slot, 0.0)
 	_fan(tool, at + Vector3(0, 0, -FACE_UP), _rounded(Vector2(face, face), face * FACE_ROUND), colour_of(index), slot, 1.0)
 
 ## A rounded rectangle `size` across with corners of `radius`, clockwise from above.
@@ -1366,6 +1369,7 @@ static func draw_chip(canvas: CanvasItem, rect: Rect2, chip: Dictionary) -> void
 			canvas.draw_circle(centre + Vector2(x * TAG, -FACE_UP) * unit, 0.009 * unit, colour.darkened(0.45))
 	var face := TAG * FACE
 	var face_centre := centre + Vector2(0, -FACE_UP) * unit
+	if look.has("rim"): _chip_fill(canvas, _rounded(Vector2.ONE * (face + RIM * 2.0), face * FACE_ROUND + RIM), face_centre, unit, look.rim)
 	_chip_fill(canvas, _rounded(Vector2(face, face), face * FACE_ROUND), face_centre, unit, chip_face(chip.colour, lit), Color(chip.colour).darkened(0.25))
 	for band in range(int(chip.get("band", 0))):
 		var x := (face * 0.5 - BAND * 1.5) * (-1.0 if band % 2 == 0 else 1.0)

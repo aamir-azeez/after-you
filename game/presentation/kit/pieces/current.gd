@@ -105,6 +105,8 @@ const LINE_OVER := 1.5
 const TRAVEL_OVER := CarriedItems.HOIST_OVER_CM / 100.0
 const POST_SIDE := 0.5
 const POST := 0.09
+## A hoist's pulley block and rope take up this much (m) under its line: its letters hang lower.
+const BLOCK_UNDER := 0.3
 ## The steps a rope's quarter turn round a wheel is laid in.
 const BEND := 4
 ## The wheel on a windlass's mast is the drive line's disc (kit/drive_line.gd tie_windlass): the rope's middle round it (m).
@@ -268,7 +270,7 @@ func letter_posts() -> Array:
 	var found: Array = []
 	for leg: Dictionary in _legs:
 		if leg.has("gate"): found.append({"ids": ["stop:" + str(leg.from_id)], "node": leg.gate, "at": Vector3(GATE_WIDTH * 0.5 - 0.03, 0, 0), "post": {"top": GATE_TALL, "radius": 0.03}})
-		if leg.has("trolley"): found.append({"ids": ["current:" + str(leg.from_id)], "node": root, "at": leg.start + leg.side * POST_SIDE, "post": {"top": float(leg.line), "radius": POST * 0.5}})
+		if leg.has("trolley"): found.append({"ids": ["current:" + str(leg.from_id)], "node": root, "at": leg.start + leg.side * POST_SIDE, "post": {"top": float(leg.line) - BLOCK_UNDER, "radius": POST * 0.5}})
 	return found
 
 ## Puts a leg's gate plank where `gate_shown` has it.
