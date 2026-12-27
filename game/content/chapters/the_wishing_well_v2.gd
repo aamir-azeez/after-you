@@ -14,6 +14,7 @@ const DATA := {
 	"local_path": "user://the-wishing-well-journey-v2.json",
 	# Scenery: lit windows down the cliff.
 	"dressing": "res://content/dressing/the_wishing_well_v2.gd",
+	"story": "res://content/story/the_wishing_well.gd",
 	# The winch handle, the winch it fits and the old crane's bucket.
 	"piece_styles": {"rope-walk": "plank_walk", "handle": "winch_handle", "winch": "winch", "well-crane": "crane_bucket"},
 	"copy": {

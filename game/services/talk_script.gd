@@ -1,6 +1,7 @@
 extends RefCounted
-## The words of a level: one data file per level, content/talk/<level id with _ for ->.json, found by its name (or named by
-## the descriptor's "talk"), so a level needs no code to have a talk. A file is one level of the story script as it is:
+## The words of a level: one data file per level, content/talk/<level id with _ for ->.json, for a chapter that has a story
+## (its descriptor's "story"), so a level needs no code to have a talk. Where things happen, who stands where and what draws the
+## pictures is the level's story file (content/story/layer.gd). A file is one level of the story script as it is:
 ##   {"id", "scenes": [{"trigger", "lines": [...]}], "cues": {}, "cast": {}, "sounds": {}}
 ##   line      {"speaker", "mood" (presentation/feelings.gd), "place": "panel", "bubble" or "moment", "text": [pages, one tap each]}, or "variants"
 ##             {personality: [pages]} for "text"; "text_without_name" beside a text that uses {name}; "listeners" {speaker: feeling} for
@@ -13,10 +14,12 @@ extends RefCounted
 ## [x, z] cm, "near": cm, "surface": floor, "stage"} for a place, "fixed": true when "orange" and "blue" are the pips of
 ## those colours (else they are the player and their friend), "view": "level" to keep the level's own camera, "walk":
 ## {speaker: [x, z] cm}. "cast" stands characters in the level, in the shape of a dressing's "talkers". "sounds" {word: speech sounds} is services/talk_voice.gd's.
+## An action is a tag in the words, "Hands off! <claw_snap>" (services/talk_actions.gd); "spots" {name: [x, z] cm} are the places one points at.
 ## lines() turns that into the cue lines services/talk_cues.gd and services/talk_run.gd work with, and spoken() picks
 ## the words a talk is said with, as it starts. Pure data: nothing here draws, saves or asks the game.
 const CastNames = preload("res://services/cast_names.gd")
 const Personality = preload("res://services/personality.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
 const FOLDER := "res://content/talk/"
 ## The place of a talk nothing else starts: the screen holds the level for these, whatever they are made of.
 const HELD := ["open", "stage_open", "stage_done", "before_ending", "done"]
@@ -75,7 +78,10 @@ static func _lines(source: Array, id: String, place: String) -> Array:
 	for index in source.size():
 		var line: Dictionary = source[index]
 		var line_id := "%s.%d" % [id, index]
-		if line.has("picture"): result.append({"id": line_id, "picture": {"kind": str(line.get("kind", "")), "look": str(line.get("look", ""))}, "place": place, "text": ""})
+		if line.has("picture"):
+			var art := {"kind": str(line.get("kind", "")), "look": str(line.get("look", ""))}
+			if line.has("variant"): art.variant = int(line.variant)
+			result.append({"id": line_id, "picture": art, "place": place, "text": ""})
 		elif line.has("choice"):
 			var by := str(line.choice)
 			var replies: Array = []
@@ -105,7 +111,7 @@ static func _lines(source: Array, id: String, place: String) -> Array:
 
 ## The cue of a line written as a noise, "*CRUNCH*" -> "talk_crunch", "" for speech. A cue nobody made yet is silent.
 static func _noise(text: Variant) -> String:
-	var written := str(text[0]) if text is Array and text.size() == 1 else str(text) if text is String else ""
+	var written: String = TalkActions.take(str(text[0]) if text is Array and text.size() == 1 else str(text) if text is String else "").text
 	return "talk_" + written.trim_prefix("*").trim_suffix("*").to_snake_case() if written.length() > 2 and written.begins_with("*") and written.ends_with("*") else ""
 
 ## `source` as it is said by speakers with `personalities` {"orange": one, "blue": one}, the answers `blue` gives already picked

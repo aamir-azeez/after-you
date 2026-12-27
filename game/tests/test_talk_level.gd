@@ -25,7 +25,6 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	root.size = Vector2i(1600, 720)
 	DirAccess.make_dir_recursive_absolute(directory)
-	LevelTalk.forced = true
 	TalkScript.folder = "res://tests/fixtures/talk/"
 	_speakers_change()
 	await _left_and_paused()
@@ -39,9 +38,9 @@ func _run() -> void:
 	await _beside_chat()
 	await _beside_elder()
 	await _one_spot()
+	await _does_things()
 	await _access_checked()
 	TalkScript.folder = TalkScript.FOLDER
-	LevelTalk.forced = false
 	await _quiet()
 	await _lets_go()
 	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
@@ -199,7 +198,7 @@ func _played(evidence: Dictionary) -> void:
 	var screen: Node = await _open("played")
 	var talk: RefCounted = screen.level_talk
 	_check(talk.stock.gathered == 1 and not talk.stock._things.is_empty(), "What stands about is looked up as the level opens (%d)" % talk.stock._things.size())
-	_same(talk.stock._pictures.size() + talk.stock._asked.size(), 15, "and the drawings of its looks are on their way, a pip's marks too")
+	_same(talk.stock._pictures.size() + talk.stock._asked.size(), 17, "and the drawings of its looks are on their way, a pip's marks too")
 	var one: Control = talk._sticker()
 	var other: Control = talk._sticker()
 	_check(one._drawn("elder", "joy", 0) != null and one.stock == other.stock and one.stock.edge(one.RIM, 0.026) == other.stock.edge(other.RIM, 0.026), "Every sticker draws from the same ones")
@@ -439,6 +438,47 @@ func _one_spot() -> void:
 	_same([world.actor_targets[live], screen.sim.state_hash()], [home, floored], "and is back, with the turn as it was")
 	await _close(screen)
 
+## The tags of a line move whoever stands here as its letters come, whatever a pause, a tap or Skip does to it, and the turn
+## never knows.
+func _does_things() -> void:
+	var screen: Node = await _open("does", false)
+	var talk: RefCounted = screen.level_talk
+	var elder: Node3D = talk.figure("elder")
+	var before := [screen.sim.state_hash(), int(screen.sim.tick), var_to_str(screen.journey.draft())]
+	for _step in 200:
+		if talk.shot.there(): break
+		_camera(talk)
+	_check(talk.shot.there() and not elder.acting(), "Nobody does anything before the words")
+	for _step in 100:
+		if elder.acting(): break
+		talk.view._process(0.05)
+	var letters: int = talk.view.panel.words.visible_characters
+	_check(elder.acting() and letters >= 17 and letters < 24, "Elder taps as his line gets there (%d letters)" % letters)
+	_check(not talk.view.panel.words.text.contains("<"), "and the plank never shows the tag")
+	screen._pause()
+	var did: float = elder._did
+	talk.view._process(0.5)
+	_check(not screen.world.is_processing() or screen.mode == "paused", "A pause holds the world")
+	_same(elder._did, did, "and what he does with it")
+	talk.resume()
+	_tap(talk.view)
+	_tap(talk.view)
+	_same(talk.run.line().id, "open.0.2", "The next page is up")
+	_tap(talk.view)
+	_check(not elder.acting() or elder._did >= elder._long(), "Tapped through, his point is over at once, not played after the words")
+	(talk.view.get_node("TalkSkip") as Button).pressed.emit()
+	_check(not elder.acting() and talk.acts._left.is_empty() and talk.shot.looks.is_empty(), "Skip puts everyone back")
+	await _run_until(screen, func() -> bool: return talk.view == null, false)
+	_same([screen.sim.state_hash(), int(screen.sim.tick), var_to_str(screen.journey.draft())], before, "with the turn untouched")
+	talk._say(talk.cues.talk("first_near_the_plate")[0])
+	talk.bubbles.advance(60.0)
+	_same(talk.bubbles.text(), "Placeholder, oh!", "A bubble has no tag in it")
+	talk.bubbles.advance(60.0)
+	_check(talk.figure(talk._live).acting(), "and its pip hops")
+	talk.clear()
+	_check(not talk.figure(talk._live).acting(), "until a new turn clears it")
+	await _close(screen)
+
 ## A Full Journey level put away in a talk checks its access again: the talk waits under that card and goes on to what follows it.
 func _access_checked() -> void:
 	var words := directory.path_join("words/")
@@ -498,7 +538,6 @@ func _quiet() -> void:
 ## A closed level takes its talk with it, with talks off (every level has one) and with one still going.
 func _lets_go() -> void:
 	for on: bool in [false, true]:
-		LevelTalk.forced = on
 		TalkScript.folder = "res://tests/fixtures/talk/" if on else TalkScript.FOLDER
 		var screen: Node = await _open("let-go-%s" % on)
 		_same(screen.level_talk.talking(), on, "Talks on: %s" % on)
@@ -507,7 +546,6 @@ func _lets_go() -> void:
 		await process_frame
 		_same(kept.map(func(each: WeakRef) -> bool: return each.get_ref() == null), [true, true, true, true, true], "Nothing of the talk is left behind")
 	TalkScript.folder = TalkScript.FOLDER
-	LevelTalk.forced = false
 
 func _same(actual: Variant, expected: Variant, label: String) -> void:
 	_check(actual == expected, "%s: %s, not %s" % [label, actual, expected])

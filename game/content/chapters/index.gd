@@ -145,6 +145,9 @@ const OPTIONAL := {
 	"ending": "",
 	## A short film the chapter opens with, once on a phone, before anyone talks: a file name there too, marked "film". "" for none.
 	"opening": "",
+	## What the story puts into the chapter: a file of content/story/ (its fields: content/story/layer.gd). "" for none, and for
+	## every chapter while the story is off (story_on()). A newer version has the story of the one it is a "version_of".
+	"story": "",
 }
 ## The turn lengths a chapter has while it is built (scripts/new_chapter.py
 ## writes them into a new journey definition and every new version, all on
@@ -156,6 +159,7 @@ const OPTIONAL := {
 const DEVELOPMENT_TURN_LIMITS := {"a_ticks": 2730, "b_ticks": 2730}
 ## Fills in the characters' names.
 const CastNames = preload("res://services/cast_names.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 ## Fills a block-built chapter's default words, looks and water levels.
 const BlockDefaults = preload("res://content/blocks/defaults.gd")
 const REQUIRED := ["key", "family", "definition", "world", "scene", "local_path", "copy", "thumbnail", "server"]
@@ -178,6 +182,12 @@ const CHAPTERS := [
 	preload("res://content/chapters/long_way_home_v4.gd"),
 ]
 
+## The story of the levels, all of it on or off: what is said, who stands where, the small things about, the openings and the
+## endings made for it. Off, every level is as if it had none.
+const STORY := false
+## Turns it on for a run from source (a suite, a level tool); a player's build never reads it.
+const STORY_ENV := "AFTER_YOU_STORY"
+
 ## The space levels (content/space/levels.gd): in keys() once they are released; before that the editor opens one by its
 ## key alone, and a player's build has none.
 const Space = preload("res://content/space/levels.gd")
@@ -191,6 +201,9 @@ static var _keys: Array[String] = _ordered_keys()
 static var _newer: Dictionary = {}
 static var _data: Dictionary = _by_key()
 static var _shown: Array[String] = _shown_order()
+
+static func story_on() -> bool:
+	return STORY or (OS.has_feature("editor") and OS.get_environment(STORY_ENV) == "1")
 
 ## Registered keys in order. A copy: callers may change it.
 static func keys() -> Array[String]:
@@ -273,6 +286,13 @@ static func _shown_order() -> Array[String]:
 	result.make_read_only()
 	return result
 
+## Gives a descriptor the scenes its story brings, or takes the story out of it while that is off.
+static func _tell(data: Dictionary) -> void:
+	if not story_on(): data.story = ""
+	if data.story.is_empty(): return
+	var story: Dictionary = LazyScripts.fetch(data.story).DATA
+	for scene: String in ["opening", "ending"]: data[scene] = story.get(scene, data[scene])
+
 static func _by_key() -> Dictionary:
 	var result: Dictionary = {}
 	var written: Dictionary = {}
@@ -285,6 +305,7 @@ static func _by_key() -> Dictionary:
 		var key := str(data.get("key", ""))
 		assert(not result.has(key), "Two chapter descriptors share the key %s" % key)
 		written[key] = data.duplicate(true)
+		_tell(data)
 		BlockDefaults.fill(data)
 		result[key] = data
 		if not earlier.is_empty():

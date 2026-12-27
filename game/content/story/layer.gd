@@ -1,0 +1,49 @@
+extends RefCounted
+## The story of one level as data: content/story/<level>.gd, named by the descriptor's "story" (content/chapters/index.gd, which
+## also has the one switch for all of it, STORY). content/dressing/catalog.gd lays it over the level's dressing. It is looks and
+## words only: no rule, floor, item or turn of a level knows it is there.
+##
+## A story file declares `const DATA := {...}`, every field optional:
+##   "opening", "ending": the descriptor's fields of that name with the story on, in place of its own (files of content/endings/)
+##   "talkers": who stands where, as in a dressing (content/dressing/catalog.gd); an id the dressing has too is this one's
+##   "props":   {"*" or stage id: [kit/props.gd specs]}, added after the dressing's own
+##   "places":  {trigger of the level's talk: what sets it off}, for a trigger that is no event by itself: the fields of a cue
+##              (services/talk_cues.gd), as {"on": "spot", "at": [x, z] cm, "near": cm, "surface", "stage"} or {"on": "floor:loft"}
+##   "pictures": {trigger: [{"kind", "look"}, ...]}: what draws each picture of that talk, in the order the script has them ({} for one the
+##              level or its ending draws itself). "kind" "film" is a short film, content/endings/<look>.gd; "window" is a small round
+##              picture, with its "variant" when it has more than one. One more than the script has comes after the talk's last
+##              line. One nobody can draw yet is passed over.
+const FIELDS := ["opening", "ending", "talkers", "props", "places", "pictures"]
+## What stands in the level, laid over its dressing. The rest stays out of that: the pipes are baked for the dressing as it is
+## (presentation/kit/control_links.gd), and words are no part of it.
+const LAID := ["talkers", "props"]
+
+## `dressing` with what `story` stands in the level over it: `dressing` itself when that is nothing.
+static func laid(dressing: Dictionary, story: Dictionary) -> Dictionary:
+	if not LAID.any(func(field: String) -> bool: return story.has(field)): return dressing
+	var result := dressing.duplicate()
+	for field: String in LAID:
+		if story.has(field): result[field] = dressing.get(field, {}).merged(story[field], true)
+	for stage: String in story.get("props", {}): result.props[stage] = dressing.get("props", {}).get(stage, []) + story.props[stage]
+	return result
+
+## A talk file's content with the places and pictures of `story` in it.
+static func told(talk: Dictionary, story: Dictionary) -> Dictionary:
+	if talk.is_empty(): return talk
+	var result := talk.merged({"cues": talk.get("cues", {}).merged(story.get("places", {}), true)}, true)
+	var pictures: Dictionary = story.get("pictures", {})
+	if pictures.is_empty(): return result
+	result.scenes = talk.get("scenes", []).map(func(scene: Dictionary) -> Dictionary:
+		if not pictures.has(scene.trigger): return scene
+		var drawn: Dictionary = scene.duplicate(true)
+		var left: Array = pictures[scene.trigger].duplicate()
+		_draw(drawn.lines, left)
+		for look: Dictionary in left: drawn.lines.append({"picture": ""}.merged(look))
+		return drawn)
+	return result
+
+## Gives each picture of `lines`, in reading order, the next of `left`.
+static func _draw(lines: Array, left: Array) -> void:
+	for line: Dictionary in lines:
+		if line.has("picture") and not left.is_empty(): line.merge(left.pop_front(), true)
+		for option: Dictionary in line.get("options", []): _draw(option.get("leads_to", []), left)

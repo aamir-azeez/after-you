@@ -56,12 +56,12 @@ func _run() -> void:
 
 func _check_published() -> void:
 	for key: String in Catalog.keys():
-		var written: Dictionary = Catalog.FILES[key].DATA
+		var written: Dictionary = Catalog.raw(key)
 		_check(Catalog.problems(written).is_empty(), "Dressing %s resolves cleanly: %s" % [key, Catalog.problems(written)])
 		if not Catalog.mixes(written):
 			# Its props settle on each stage's floors (Placement.settle()); the rest is as written.
 			var given := Catalog.for_key(key)
-			var as_written := given.size() == written.size() and written.keys().all(func(field: String) -> bool: return field == "props" or is_same(given.get(field), written[field]))
+			var as_written := given.size() == written.size() and written.keys().all(func(field: String) -> bool: return field == "props" or is_same(given.get(field), written[field]) or (Catalog.STORIES.has(key) and given.get(field) == written[field]))
 			_check(as_written, "A dressing with no slots comes back as written but for its settled props: " + key)
 
 func _check_styles() -> void:
@@ -97,7 +97,7 @@ func _check_styles() -> void:
 func _check_themes_reproduce() -> void:
 	for theme: String in SOURCES:
 		var key: String = SOURCES[theme][0]
-		var published: Dictionary = Catalog.FILES[key].DATA
+		var published: Dictionary = Catalog.raw(key)
 		var written := _as_slots(published, theme)
 		var resolved := _without_unpublished(Catalog.resolve(written.data), published)
 		_check(Catalog.problems(written.data).is_empty(), "Theme %s rewrite of %s has no problems" % [theme, key])
@@ -189,7 +189,7 @@ func _check_placement() -> void:
 	var grown := Placement.grown({"lawn": ["front"]}, Themes.THEMES.garden.edging, view)
 	_check(grown.size() == Themes.THEMES.garden.edging.front.size() and grown.all(func(spec: Dictionary) -> bool: return spec.floor == "lawn" and spec.edge == "front"), "A theme grows its front edging along the named floor")
 	for key: String in Catalog.keys():
-		if not Placement.used(Catalog.FILES[key].DATA): continue
+		if not Placement.used(Catalog.raw(key)): continue
 		var resolved := Catalog.for_key(key)
 		var stages := Placement.stage_ids(key)
 		_check(resolved.props.keys().all(func(stage: String) -> bool: return stage == "*" or stage in stages), "A placed dressing lists its props under * or a stage: " + key)

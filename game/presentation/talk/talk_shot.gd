@@ -74,6 +74,8 @@ var _leaving := -1.0
 var _done: Callable
 var _hurry := 1.0
 var _badges: Array[Node3D] = []
+## Pip's slot -> the point it looks at instead of whoever speaks, while it does something (talk_acts.gd).
+var looks := {}
 ## [lamp, its own energy] of those turned down.
 var _lamps: Array = []
 
@@ -369,6 +371,12 @@ func close(now: bool, done: Callable) -> void:
 	_leaving = 0.0
 	if _lens != null: _to(TalkCamera.of_ortho(_own), BACK / _hurry)
 
+## A small shake of the talk's camera, `gain` strong (kit/big_change.gd); false when the level's own is looking.
+func kick(gain: float) -> bool:
+	if not is_instance_valid(_lens): return false
+	_lens.kick(gain)
+	return true
+
 func _walk(id: String, to: Vector3, hurry: float) -> void:
 	if reduced or not world.actor_targets.has(id):
 		if world.actor_targets.has(id): _walks[id] = {"to": to, "speed": PIP_WALK * HURRY}
@@ -410,6 +418,7 @@ func _face() -> void:
 		elif "facing_target" in figure: figure.facing_target = yaw
 
 func _looks_at(id: String) -> Vector3:
+	if looks.has(id): return looks[id]
 	if _speaker != id and _figures.has(_speaker): return _figures[_speaker].global_position
 	var nearest := Vector3.INF
 	for other: String in _figures:

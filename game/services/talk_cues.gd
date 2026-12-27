@@ -1,5 +1,5 @@
 extends RefCounted
-## When a level's characters speak. A chapter's descriptor names its talk file ("talk", under content/talk/):
+## When a level's characters speak. Its talk file (services/talk_script.gd):
 ## {"lines": [...]}, in order, each line whole with its words, its replies and what sets it off:
 ##   "id", "speaker", "mood", "place" ("bubble", "panel" or "big_moment"), "text", "text_without_name" (when "text" uses
 ##   {name}) and "replies" (services/talk_run.gd);
@@ -9,18 +9,22 @@ extends RefCounted
 ##   (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
 ##   "then": the lines that answer a bubble at once, each a line like any other without an "on".
 ## "text" may be a list of pages: one tap each in a full talk, one bubble after another in play ("text_without_name" has as
-## many). read() turns every page into a line of its own, so nothing after it knows about pages.
+## many). read() turns every page into a line of its own, so nothing after it knows about pages, and takes the action tags out
+## of its words (services/talk_actions.gd): they are the line's "acts" from there on (acts()).
 ## `on` is "open" (the full talk before the level's very first turn), "done" (the full talk after its ending), "turn" (a live
 ## turn begins), "watch" (the friend's turn starts playing back), "still" (the player has not touched anything for `after`
 ## seconds), "walked" (the first step of a turn), "floor:<id>" (the live pip has
 ## come onto that floor from another), "pad:<id>" (the live pip steps on it), "action:<id>" (that action is on
 ## offer, as "action:throw"), "rests:<spot>" (an item is set down at that spot), "scene:<id>" (the ending's "say" step), or any event of the simulation as it is
 ## ("bridge_opened:plank", "dropped:p0").
-## "spot" (the live pip comes within "near" cm of "at" [x, z] cm, on "surface" when that is given).
+## "spot" (the live pip comes within "near" cm of "at" [x, z] cm, or of any of a list of them, on "surface" when that is given;
+## with "both" the friend's pip is there too). A "still" with an "at" waits for a pip standing still there. "ball:rolled" is the
+## first push that moves a ball, "<kind>:*" any event of that kind ("selector:*"), "from_turn": not before that turn of the stage.
 ## A story script (services/talk_script.gd) gives its cues here too: each names its "talk", and a line that is "full" is part
 ## of a talk that holds the level, whatever sets it off.
 ## Each line in play speaks once per visit to the level. This only watches: it never pauses, steps or reads input for the game.
 const TalkScript = preload("res://services/talk_script.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
 signal line_due(line: Dictionary)
 ## A talk that holds the level is due while the level plays: its id for talk().
 signal talk_due(id: String)
@@ -46,6 +50,7 @@ var _floor := ""
 var _pads: Dictionary = {}
 var _offered := ""
 var _rests: Dictionary = {}
+var _balls: Dictionary = {}
 
 func setup(lines: Array) -> void:
 	_cues = lines
@@ -81,10 +86,12 @@ static func pages(lines: Array) -> Array:
 				for key: String in ["hook", "needs_answer", "listeners"]: part.erase(key)
 				part.id = "%s.%d" % [line.get("id", ""), index + 1]
 				part.page_of = line.get("id", "")
+			_untag(part)
 			parts.append(part)
 		if line.has("replies"):
 			parts[-1].replies = line.replies.map(func(reply: Dictionary) -> Dictionary:
 				var picked := reply.duplicate()
+				picked.text = TalkActions.take(str(reply.get("text", ""))).text
 				picked.then = pages(reply.get("then", []))
 				return picked)
 		# In play the first page is the cue and the rest follow it; a full talk is simply one line after another.
@@ -94,6 +101,13 @@ static func pages(lines: Array) -> Array:
 			parts[0].then = parts.slice(1) + follow
 			result.append(parts[0])
 	return result
+
+static func _untag(part: Dictionary) -> void:
+	for key: String in ["text", "text_without_name"]:
+		if not str(part.get(key, "")).contains("<"): continue
+		var read := TalkActions.take(str(part[key]))
+		part[key] = read.text
+		part["acts" if key == "text" else "acts_without_name"] = read.acts
 
 ## The lines of the full talk at `moment` ("open" or "done", or a story talk's id), in order.
 func talk(moment: String) -> Array:
@@ -155,12 +169,18 @@ func rest(state: Dictionary) -> void:
 	_pads = state.get("hold_pads", {}).duplicate()
 	_offered = str(state.get("context_action", {}).get("id", ""))
 	_rests = {}
+	_balls = _places(state)
 	for id: Variant in state.get("mechanisms", {}).get("items", {}): _rests[id] = str(state.mechanisms.items[id].get("spot", ""))
 
 ## One shown tick of the live turn.
 func step(state: Dictionary) -> void:
 	if not active(): return
-	for event: Variant in state.get("events", []): _happened(str(event))
+	for event: Variant in state.get("events", []):
+		_happened(str(event))
+		if str(event).contains(":"): _happened(str(event).get_slice(":", 0) + ":*")
+	var balls := _places(state)
+	if balls != _balls: _happened("ball:rolled")
+	_balls = balls
 	var player: Dictionary = state.get("players", {}).get(str(state.get("active_slot", "")), {})
 	var spot := Vector2i(int(player.get("x", 0)), int(player.get("z", 0)))
 	var floor := str(player.get("surface_id", ""))
@@ -186,13 +206,23 @@ func step(state: Dictionary) -> void:
 	_spot = spot
 	for index in _cues.size():
 		var cue: Dictionary = _cues[index]
-		if str(cue.on) == "spot": _reached(index, spot, floor)
-		elif str(cue.on) == "still" and _still >= int(float(cue.get("after", 3.0)) * TICK_RATE): _try(index, state)
+		if str(cue.on) == "spot":
+			if _there(cue, spot, floor) and (not cue.get("both", false) or _friend_there(cue, state)): _try(index)
+		elif str(cue.on) == "still" and _still >= int(float(cue.get("after", 3.0)) * TICK_RATE) and (not cue.has("at") or _there(cue, spot, floor)): _try(index, state)
 
-func _reached(index: int, spot: Vector2i, floor: String) -> void:
-	var cue: Dictionary = _cues[index]
-	if _said.has(index) or (cue.has("surface") and str(cue.surface) != floor): return
-	if (spot - Vector2i(int(cue.at[0]), int(cue.at[1]))).length() <= float(cue.get("near", NEAR)): _try(index)
+## Whether a pip at `spot` on `floor` is where `cue` says.
+static func _there(cue: Dictionary, spot: Vector2i, floor: String) -> bool:
+	if cue.has("surface") and str(cue.surface) != floor: return false
+	return (cue.at if cue.at[0] is Array else [cue.at]).any(func(at: Array) -> bool: return (spot - Vector2i(int(at[0]), int(at[1]))).length() <= float(cue.get("near", NEAR)))
+
+static func _friend_there(cue: Dictionary, state: Dictionary) -> bool:
+	var pips: Dictionary = state.get("players", {})
+	return pips.keys().any(func(slot: String) -> bool: return slot != str(state.get("active_slot", "")) and _there(cue, Vector2i(int(pips[slot].x), int(pips[slot].z)), str(pips[slot].get("surface_id", ""))))
+
+static func _places(state: Dictionary) -> Dictionary:
+	var found := {}
+	for id: Variant in state.get("props", {}): found[id] = Vector2i(int(state.props[id].x), int(state.props[id].z))
+	return found
 
 func _holds(what: String, state: Dictionary) -> bool:
 	if what == "at_goal": return at_goal.is_valid() and bool(at_goal.call())
@@ -211,6 +241,7 @@ func _try(index: int, state: Dictionary = {}) -> void:
 	if story_only and not cue.has("talk"): return
 	if cue.has("stage") and str(cue.stage) != _stage: return
 	if cue.has("turn") and int(cue.turn) != _turn: return
+	if cue.has("from_turn") and _turn < int(cue.from_turn): return
 	if cue.has("before") and _seen.has(str(cue.before)): return
 	if cue.has("while") and not _holds(str(cue["while"]), state): return
 	_said[index] = true
@@ -226,3 +257,9 @@ static func words(line: Dictionary, name: String) -> String:
 	var text := str(line.get("text", ""))
 	if not text.contains("{name}"): return text
 	return text.replace("{name}", name) if not name.is_empty() else str(line.get("text_without_name", ""))
+
+## What `line` asks for as it is said with words(line, name): services/talk_actions.gd take().
+static func acts(line: Dictionary, name: String) -> Array:
+	var text := str(line.get("text", ""))
+	if text.contains(TalkActions.NAME) and name.is_empty(): return line.get("acts_without_name", [])
+	return TalkActions.moved(line.get("acts", []), text, name)

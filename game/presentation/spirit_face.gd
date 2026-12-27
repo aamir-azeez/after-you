@@ -34,7 +34,16 @@ const SHAPE_KEYS: Array[String] = ["outer", "outer_wave", "outer_phase", "pupil"
 ## Shader parameters per expression, both eyes, built on first use.
 static var _shapes: Dictionary = {}
 
+## from_above(): the openness under which the eyes are lids, and how high over its middle an eye may reach (the everyday
+## eye's own top, which every character's face is built to hold: tools' face_window.py).
+const LID_UNDER := 0.45
+const EYE_TOP := 0.098
+
 var material := ShaderMaterial.new()
+var _from_above := false
+var _lid := false
+## How far the eyes shown now stand lower, and how much of their height they keep, to stay under EYE_TOP.
+var _fit := Vector2(0, 1)
 ## The expression drawn now, and the one asked for.
 var shown: StringName = Look.NORMAL
 var target: StringName = Look.NORMAL
@@ -86,6 +95,13 @@ func _upload_all() -> void:
 	material.set_shader_parameter(&"leaf_color", Look.LEAF)
 	material.set_shader_parameter(&"spark_color", Look.SPARK)
 	# A new shader keeps the moving face where its clock is.
+	_upload(shown, false)
+
+## For a character seen from high above (kit/talker.gd). Nearly shut, its eyes are short plain lids (Look.LID): squashed flat,
+## a wide eye is a long thin streak round the head from there. And its biggest eyes sit a little lower and flatter, or their
+## tops would run on up the low dome behind its face as white streaks.
+func from_above() -> void:
+	_from_above = true
 	_upload(shown, false)
 
 ## Wears `expression` as the resting face (spirit_look.gd REST_FACES); any
@@ -154,11 +170,17 @@ func openness() -> float:
 ## blink) and the gaze, only when they changed. Plain values: nothing is
 ## allocated per frame.
 func place_eyes(eyes: Array[Node3D], look: Vector2) -> void:
-	var xy := Vector4(eyes[0].position.x, eyes[0].position.y, eyes[1].position.x, eyes[1].position.y)
+	var squash := Vector2(eyes[0].scale.y, eyes[1].scale.y)
+	if _from_above:
+		var nearly_shut := squash.x < LID_UNDER
+		if nearly_shut != _lid:
+			_lid = nearly_shut
+			_upload(shown, false)
+		squash = Vector2.ONE if _lid else squash * _fit.y
+	var xy := Vector4(eyes[0].position.x, eyes[0].position.y - _fit.x, eyes[1].position.x, eyes[1].position.y - _fit.x)
 	if xy != _eye_xy:
 		_eye_xy = xy
 		material.set_shader_parameter(&"eye_xy", _eye_xy)
-	var squash := Vector2(eyes[0].scale.y, eyes[1].scale.y)
 	if squash != _eye_squash:
 		_eye_squash = squash
 		material.set_shader_parameter(&"eye_squash", _eye_squash)
@@ -167,12 +189,27 @@ func place_eyes(eyes: Array[Node3D], look: Vector2) -> void:
 		_look_shift = shift
 		material.set_shader_parameter(&"look_shift", _look_shift)
 
+## How high over its middle one eye of an uploaded shape reaches: its cream, or the upper ends of its straight strokes. Those
+## count by how far off the middle they are, as the dome is lower out at the sides (arcs and spirals all stay well inside).
+func _top(shape: Dictionary, eye: int) -> float:
+	var top: float = shape.outer[eye].y + shape.outer[eye].w
+	var line: Vector4 = shape.stroke[eye]
+	var end: Vector4 = shape.stroke_end[eye]
+	if end.w > 0.5 and end.w < 2.5:
+		for tip: Vector2 in [Vector2(line.x, line.y), Vector2(line.z, line.w), Vector2(end.x, end.y)]:
+			if tip.y > 0.0: top = maxf(top, tip.length() + end.z)
+	return top
+
 ## Paints `expression` (the resting face for NORMAL). `restart` starts a
 ## moving face's clock again; a shader change keeps it.
 func _upload(expression: StringName, restart: bool = true) -> void:
-	var face := rest if expression == Look.NORMAL else expression
+	var face := Look.LID if _lid else rest if expression == Look.NORMAL else expression
 	var shape: Dictionary = _shape(face)
 	for key: String in SHAPE_KEYS: material.set_shader_parameter(key, shape[key])
+	if _from_above:
+		var top := maxf(_top(shape, 0), _top(shape, 1))
+		var drop := maxf(0.0, top - EYE_TOP) * 0.4
+		_fit = Vector2(drop, 1.0 if drop == 0.0 else (EYE_TOP + drop) / top)
 	_moving = Look.is_animated(face)
 	_written.clear()
 	if restart or not _moving: face_time = 0.0

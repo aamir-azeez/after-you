@@ -55,6 +55,9 @@ const FLOWER := &"flower"
 ## Surprised.
 const MAD := &"mad"
 const STARTLED := &"startled"
+## Shut, seen from above: a short plain lid with no cheeks, whatever the mood. What a story character's eyes are while nearly closed
+## (spirit_face.gd from_above) and in its shut-eyed clips; no reaction or menu lists it.
+const LID := &"lid"
 ## The resting faces (content/cosmetics/faces.gd slot "rest_face"): worn like a
 ## hat, each stands in for NORMAL on the pip that wears it (SpiritFace rest).
 ## Classic, the face every pip has, is NORMAL itself. Each id is its item id.
@@ -72,7 +75,7 @@ const EXPRESSIONS: Array[StringName] = [NORMAL, HAPPY, ANNOYED, SAD, ANGRY, SURP
 	REST_BUTTON, REST_BEAN, REST_ROUND, REST_WIDE, REST_SPROUT]
 ## The expressions that never blink: those drawn as dark strokes only, with no
 ## cream, and those that hold an eye shut (Wink, Smitten).
-const STROKED: Array[StringName] = [SLEEPY, SQUEEZE, KNOCKED_OUT, JOY, PROUD, WINK, CRYING, DIZZY, GIGGLE, PEEKABOO, YAY]
+const STROKED: Array[StringName] = [SLEEPY, SQUEEZE, KNOCKED_OUT, JOY, PROUD, WINK, CRYING, DIZZY, GIGGLE, PEEKABOO, YAY, LID]
 ## A moving face's loop, in seconds of its clock (captures and tests sample
 ## along it; eye_at itself needs no loop).
 const MOTION_LOOP := {GIGGLE: 0.9, CURIOUS: 2.4, NERVOUS: 0.6, DROWSY: 3.0, GASP: 2.4, PEEKABOO: 2.6, YAY: 1.5, STARRY: 2.0, FLOWER: 3.5}
@@ -330,6 +333,14 @@ static func eye(expression: StringName, index: int) -> Dictionary:
 			e.stroke_end = Vector4(0, 0, 0.019, 5)
 			var cheek: Vector2 = at.call(0.050, -0.084)
 			e.blush = Vector4(0.050, 0.032, cheek.x, cheek.y)
+		LID:
+			# One level stroke: the dome under it gives it all the curve it needs seen from above. An arc bowed downward read as a
+			# smile, on a character shutting its eyes crossly too.
+			e.mode = 1
+			var a: Vector2 = at.call(-0.056, -0.008)
+			var b: Vector2 = at.call(0.056, -0.008)
+			e.stroke = Vector4(a.x, a.y, b.x, b.y)
+			e.stroke_end = Vector4(b.x, b.y, 0.018, 1)
 		WINK:
 			# The viewer's left eye open as Normal; the right one shut
 			# in Joy's arc, no cheeks.

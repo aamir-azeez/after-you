@@ -43,12 +43,12 @@ static func offered_keys() -> Array[String]:
 		if key not in UNRELEASED: result.append(key)
 	return result
 
-## The file of the chapter's talking characters (services/talk_cues.gd): the descriptor's "talk", or content/talk/<level id>.json
-## when there is one, or "".
+## The file of the chapter's words (services/talk_script.gd), "" when it has no story (or that is off) or this build has not
+## got them. Words in a folder of their own (a test's, a film's) are for whichever level is played there.
 static func talk(key: String) -> String:
-	var named := str(_chapter(key).get("talk", ""))
-	if not named.is_empty(): return named
-	var found: String = LazyScripts.fetch("res://services/talk_script.gd").path(key)
+	var words: Script = LazyScripts.fetch("res://services/talk_script.gd")
+	if str(_chapter(key).get("story", "")).is_empty() and words.folder == words.FOLDER: return ""
+	var found: String = words.path(key)
 	return found if FileAccess.file_exists(found) else ""
 
 static func is_cooperative(key: String) -> bool:
