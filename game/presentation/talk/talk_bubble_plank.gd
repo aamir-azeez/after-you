@@ -9,7 +9,9 @@ const Cast = preload("res://presentation/talk/talk_cast.gd")
 const GoOn = preload("res://presentation/talk/talk_go_on.gd")
 const FONT := 27
 const WIDE := 400.0
-const FACE := 106.0
+const FACE := 159.0
+## Where the sticker's square ends on the plank, left of the words.
+const FACE_END := 68.0
 const RIM := 0.034
 const TAIL := 10.0
 ## The tail reaches no further than this toward a speaker it had to stand away from, and there is none with the speaker
@@ -54,10 +56,10 @@ func _init(id: String, text: String, mood: String, sticker: Control, taps := fal
 	if faced:
 		sticker.rim = RIM
 		sticker.size = Vector2(FACE, FACE)
-		sticker.position = Vector2(12.0 - FACE * 0.5, (size.y - (TAP_ROW if taps else 0.0) - FACE) * 0.5 - 6.0)
+		sticker.position = Vector2(FACE_END - FACE, (size.y - (TAP_ROW if taps else 0.0) - FACE) * 0.5 - 6.0)
 		sticker.show_speaker(id, mood)
 		add_child(sticker)
-		margin = Vector4(FACE * 0.32, maxf(-sticker.position.y, 0.0), 0, TAIL)
+		margin = Vector4(-sticker.position.x, maxf(-sticker.position.y, 0.0), 0, maxf(sticker.position.y + FACE - size.y, TAIL))
 	else: sticker.free()
 
 func wait_for_tap(on: bool, reduced: bool) -> void:

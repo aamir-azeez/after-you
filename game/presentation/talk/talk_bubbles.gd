@@ -11,8 +11,10 @@ const EndReactions = preload("res://presentation/end_reactions.gd")
 ## A line stays its own length, and this much longer, and a little more for each letter.
 const AFTER := 1.1
 const PER_LETTER := 0.03
-## With something waiting for the bubbles to be read (wrap_up()), a line stays only this long after its last letter.
-const WRAP := 1.3
+## With something waiting for the bubbles to be read (wrap_up()), a line stays a shorter time after its last letter, longer
+## for a longer line.
+const WRAP := 1.0
+const WRAP_PER_LETTER := 0.015
 ## The last bubble of `talk` is gone.
 signal over(talk: String)
 
@@ -57,7 +59,7 @@ func show_next() -> void:
 	next.age = 0.0
 	next.blip = 0
 	next.stay = float(next.plan.length) + AFTER + PER_LETTER * str(next.text).length()
-	if _after.is_valid(): next.stay = minf(next.stay, float(next.plan.length) + WRAP)
+	if _after.is_valid(): next.stay = minf(next.stay, float(next.plan.length) + _wrapped(next.text))
 	if stands == null:
 		next.stay = 0.0
 	else:
@@ -110,7 +112,10 @@ func skip() -> void:
 ## `then`.
 func wrap_up(then: Callable) -> void:
 	_after = then
-	if not _up.is_empty(): _up.stay = minf(_up.stay, maxf(_up.age, float(_up.plan.length)) + WRAP)
+	if not _up.is_empty(): _up.stay = minf(_up.stay, maxf(_up.age, float(_up.plan.length)) + _wrapped(_up.text))
+
+static func _wrapped(text: String) -> float:
+	return WRAP + WRAP_PER_LETTER * text.length()
 
 ## Gone at once, unheard (a new turn, a card, the screen leaving).
 func clear() -> void:

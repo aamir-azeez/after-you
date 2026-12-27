@@ -7,6 +7,10 @@ const POP := 0.24
 const EDGE := 18.0
 ## Standing below its speaker costs this much of the way (px): over the head reads first.
 const BELOW := 60.0
+## And beside it this much: over the head reads first.
+const ASIDE := 70.0
+## Room a bubble leaves round everyone and every name (px), where there is any.
+const BREATH := 14.0
 const OVER := 1.5
 const LABEL_TALL := 36.0
 const STAYS := 90.0
@@ -42,7 +46,6 @@ func close() -> void:
 	if _gone < 0.0: _gone = 0.0
 
 func _process(delta: float) -> void:
-	_age += delta
 	if _gone >= 0.0:
 		_gone += delta
 		if _gone >= 0.16:
@@ -51,6 +54,8 @@ func _process(delta: float) -> void:
 	var at: Variant = follow.call() if follow.is_valid() else null
 	visible = at is Vector2
 	if not visible: return
+	# Its pop starts when it is first seen.
+	_age += delta
 	place(at)
 	var k := 1.0 if reduced else clampf(_age / POP, 0.0, 1.0)
 	var grown := 1.0 + 2.2 * pow(k - 1.0, 3) + 1.2 * pow(k - 1.0, 2)
@@ -73,7 +78,7 @@ func place(at: Vector2) -> void:
 		if free == spot: _aside = Vector2.INF
 		else:
 			var kept := Rect2(spot.position + _aside, spot.size)
-			if _aside != Vector2.INF and inside.encloses(kept) and not taken.any(func(each: Rect2) -> bool: return each.intersects(kept)) and _aside.length() < (free.position - spot.position).length() + STAYS: free = kept
+			if _aside != Vector2.INF and inside.encloses(kept) and not taken.any(func(each: Rect2) -> bool: return each.grow(BREATH).intersects(kept)) and _aside.length() < (free.position - spot.position).length() + STAYS: free = kept
 			_aside = free.position - spot.position
 			spot = free
 	var body := spot.position + Vector2(out.x, out.y)
@@ -87,30 +92,32 @@ static func _within(spot: Rect2, inside: Rect2) -> Rect2:
 	return spot
 
 ## `spot` when it covers none of `taken`, else the free place beside, over or under them that is nearest to `at`, its speaker.
-static func _clear(spot: Rect2, taken: Array, inside: Rect2, at: Vector2) -> Rect2:
-	const GAP := 6.0
-	var free := not taken.any(func(each: Rect2) -> bool: return each.intersects(spot))
+static func _clear(spot: Rect2, taken: Array, inside: Rect2, at: Vector2, breath := BREATH) -> Rect2:
+	var free := not taken.any(func(each: Rect2) -> bool: return each.grow(breath).intersects(spot))
 	if free and _between(spot, taken, at) == 0.0: return spot
 	var best := spot
 	var least := _score(spot, taken, at) if free else INF
 	var xs := [spot.position.x, at.x - 40.0, at.x - spot.size.x + 40.0]
 	var ys := [spot.position.y]
 	for each: Rect2 in taken:
-		xs.append_array([each.position.x - spot.size.x - GAP, each.end.x + GAP])
-		ys.append_array([each.position.y - spot.size.y - GAP, each.end.y + GAP])
+		var round_it := each.grow(breath)
+		xs.append_array([round_it.position.x - spot.size.x, round_it.end.x])
+		ys.append_array([round_it.position.y - spot.size.y, round_it.end.y])
 	for x: float in xs:
 		for y: float in ys:
 			var tried := Rect2(Vector2(x, y), spot.size)
-			if not inside.encloses(tried) or taken.any(func(each: Rect2) -> bool: return each.intersects(tried)): continue
+			if not inside.encloses(tried) or taken.any(func(each: Rect2) -> bool: return each.grow(breath).intersects(tried)): continue
 			var far := _score(tried, taken, at)
 			if far >= least: continue
 			best = tried
 			least = far
+	# Too crowded to leave room round them: touching is better than covering.
+	if least == INF and breath > 0.0: return _clear(spot, taken, inside, at, 0.0)
 	return best
 
 ## How far from its speaker a bubble at `box` reads: the gap, and more for one below or with somebody in between.
 static func _score(box: Rect2, taken: Array, at: Vector2) -> float:
-	return at.distance_to(at.clamp(box.position, box.end)) + absf(box.get_center().x - at.x) * 0.2 + (BELOW if box.position.y > at.y else 0.0) + _between(box, taken, at)
+	return at.distance_to(at.clamp(box.position, box.end)) + absf(box.get_center().x - at.x) * 0.2 + (BELOW if box.position.y > at.y else 0.0) + (ASIDE if box.end.y > at.y else 0.0) + _between(box, taken, at)
 
 ## Somebody between a bubble and its speaker makes the tail seem to be theirs: the longer the tail runs over others, the
 ## worse. A name label the tail ends in does not count.

@@ -114,7 +114,8 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 		"bubble":
 			_bubble = Bubble.new(who, text, mood, _make.call(), true)
 			_bubble.reduced = reduced
-			_bubble.follow = head
+			# Not over its speaker until the camera is there.
+			_bubble.follow = func() -> Variant: return head.call() if _closing or _may_start() else null
 			if avoid.is_valid(): _bubble.avoid = func() -> Array: return avoid.call() + _buttons.map(func(button: Button) -> Rect2: return Rect2(button.position, button.size))
 			_bubble.words.visible_characters = 0
 			add_child(_bubble)
@@ -137,7 +138,7 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 	_out = false
 	_waiting = false
 	_tapped = false
-	moment.hold_words(not _may_start())
+	_hold_looks(not _may_start())
 	if cue.is_empty(): return
 	if soundscape != null: soundscape.play_fixed_cue(cue)
 	sticker.beat()
@@ -152,6 +153,11 @@ func tapped() -> void:
 
 func _may_start() -> bool:
 	return not there.is_valid() or there.call()
+
+## No plank and no big words while the camera is still on its way.
+func _hold_looks(on: bool) -> void:
+	moment.hold_words(on)
+	panel.hold(on)
 
 func hold(on: bool) -> void:
 	_held = on
@@ -198,7 +204,7 @@ func _drop_bubble() -> void:
 func _process(delta: float) -> void:
 	if _held or _closing or _label == null: return
 	# A line that is a sound is all out at once, and its words still wait for the camera.
-	if _may_start(): moment.hold_words(false)
+	if _may_start(): _hold_looks(false)
 	if not _out:
 		if not _may_start(): return
 		if _tapped:

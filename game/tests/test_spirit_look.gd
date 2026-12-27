@@ -103,7 +103,7 @@ func _test_open_eyes() -> void:
 		for index in range(2):
 			var shape := Look.on_head(expression, index)
 			var ratio: float = shape.pupil.x * shape.pupil.y / (shape.outer.x * shape.outer.y)
-			_check(ratio > 0.35 and ratio < 0.62, "%s eye %d is dark with a rim on a head (%.2f)" % [expression, index, ratio])
+			_check(ratio > 0.55 and ratio < 0.75, "%s eye %d is dark with a rim on a head (%.2f)" % [expression, index, ratio])
 	# Happy: a dome with a flat base, cream along the base under the pupil.
 	var happy := Look.eye(Look.HAPPY, 0)
 	_check(happy.cut.y < 0.0 and happy.cut.w > 0.005, "Happy is a raised dome with cream along its flat base")

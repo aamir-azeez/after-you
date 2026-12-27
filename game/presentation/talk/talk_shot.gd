@@ -34,7 +34,7 @@ const MOMENT_SHIFTS := [0.25, 0.15, 0.33]
 const MOMENT_HIGHS := [1.5, 1.9, 2.4]
 const MOMENT_AIM := 0.62
 ## Across a big moment's screen, -1 to 1 toward its words: somebody else is wholly lit up to here, wholly in the dark from there.
-const LIT_TO := 0.2
+const LIT_TO := 0.02
 const DARK_FROM := 0.3
 ## A lamp within this (m) of somebody burns this share as bright while a talk is close, so no pip is bleached by it.
 const LAMP_NEAR := 2.5

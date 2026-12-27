@@ -596,8 +596,8 @@ static func on_head(expression: StringName, index: int) -> Dictionary:
 
 ## On a head, seen from the level's camera, wide eyes with small pupils read as two pale discs: there they are dark with a
 ## cream rim all round (the flat icons keep their faces).
-const ON_A_HEAD := {SURPRISED: {"pupil": Vector4(0.072, 0.076, 0, 0.003), "pupil_wave": Vector4.ZERO, "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)},
-	STARTLED: {"pupil": Vector4(0.072, 0.080, 0, 0.006), "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)}}
+const ON_A_HEAD := {SURPRISED: {"pupil": Vector4(0.082, 0.086, 0, 0.003), "pupil_wave": Vector4.ZERO, "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)},
+	STARTLED: {"pupil": Vector4(0.094, 0.104, 0, 0.006), "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)}}
 
 static func is_animated(expression: StringName) -> bool:
 	return expression in ANIMATED
