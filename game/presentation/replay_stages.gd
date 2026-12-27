@@ -8,7 +8,7 @@ const ControlTheme = preload("res://presentation/control_theme.gd")
 const Pictures = preload("res://services/chapter_thumbnail_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ReplayRun = preload("res://services/replay_run.gd")
-const Shelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const RoundedPicture = preload("res://presentation/rounded_picture.gdshader")
 const TILE_WIDTH := 176.0
@@ -145,7 +145,9 @@ func _picture(chapter_key: String, stage: int) -> Control:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(part)
 	var stages: Array = Registry.definition(chapter_key).get("stages", [])
-	Shelf.fill(picture, Pictures.stage_path(chapter_key, str(stages[stage].get("id", "")) if stage >= 0 and stage < stages.size() else ""))
+	# Loaded here, not on the picture shelf: the shelf loads nothing while a replay plays
+	# over Main, and a stage picture is a few kilobytes.
+	picture.texture = LazyScripts.fetch(Pictures.stage_path(chapter_key, str(stages[stage].get("id", "")) if stage >= 0 and stage < stages.size() else "")) as Texture2D
 	return frame
 
 static func _dress(button: Button, picked: bool) -> void:

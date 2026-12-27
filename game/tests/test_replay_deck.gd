@@ -3,6 +3,7 @@ extends SceneTree
 ## chapter screen: going to a stage, the runs before it, and back (presentation/run_replay_flow.gd).
 const Canonical = preload("res://core/v2/canonical.gd")
 const Chain = preload("res://tests/chapter_chain.gd")
+const Shelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -32,6 +33,10 @@ func _view() -> SubViewport:
 
 func _bar() -> void:
 	var viewport := _view()
+	# A shared replay plays over Main, whose picture shelf loads nothing meanwhile.
+	var shelf := Shelf.new()
+	shelf.playing = func() -> bool: return true
+	viewport.add_child(shelf)
 	var controls := Controls.new()
 	controls.settings = {"reduced_motion": true}
 	viewport.add_child(controls)
@@ -48,6 +53,7 @@ func _bar() -> void:
 	deck.set_on(true)
 	deck.set_process(false)
 	await _frames(3)
+	_check(range(6).all(func(stage: int) -> bool: return (deck.strip.tile(stage).find_child("Art", true, false) as TextureRect).texture != null), "Every stage is pictured while the shelf rests")
 	_check(deck.bar.visible and deck.strip.stages() == range(6) and deck.strip.marked() == 2 and not deck.tucked(), "A replay shows its stages with the one playing picked out")
 	_check(Rect2(Vector2.ZERO, controls.hud.size).encloses(deck.bar.get_global_rect()), "The bar is on screen: %s" % deck.bar.get_global_rect())
 	_check(not deck.bar.get_global_rect().intersects(controls.fast_forward_button.get_global_rect()), "and clear of Fast-forward")

@@ -26,11 +26,11 @@ static func path(key: String) -> String:
 	return str(chapter.thumbnail) if not chapter.is_empty() else str(OTHER_THUMBNAILS.get(key, ""))
 
 ## A stage's own small picture, kept by level and stage id so every version
-## of a level shares them; a stage without one shows its level's picture.
+## of a level shares them; a stage without one shows its level's small picture.
 const STAGE_PICTURES := "res://assets/stage_pictures/%s.%s.webp"
 static func stage_path(key: String, stage_id: String) -> String:
 	var own := STAGE_PICTURES % [key.get_slice("@", 0), stage_id]
-	return own if ResourceLoader.exists(own) else path(key)
+	return own if ResourceLoader.exists(own) else small_path(key)
 
 ## The small copy a picker line draws, corners already round
 ## (claude tools chapter-thumbnail-small.py makes it beside the big one).
