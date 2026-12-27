@@ -2622,7 +2622,7 @@ func _finish() -> void:
 	if sim.snapshot().get("complete", false):
 		_begin_completion(false)
 	else:
-		_after_visible_wait(_show_review)
+		level_talk.after_bubbles(_after_visible_wait.bind(_show_review))
 
 ## This player's own turn finishes the stage on this visit: the ending is due if it
 ## is the chapter's last, and a solo finish gets its own id for the reward.
@@ -3976,7 +3976,7 @@ func _process(delta: float) -> void:
 	if (mode == "replay" or (mode == "bloom" and _completion_is_replay)) and not _replay_ready():
 		if is_instance_valid(world): world.set_process(false)
 		return
-	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE])
+	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE, LevelTalk.TAIL_MODE])
 	# The ready and waiting cards hold the world still but let its spirits
 	# breathe, a few times a second (island_world.advance_idle).
 	if is_instance_valid(world) and not backgrounded and not _world_covered and mode in ["ready", "online_waiting"] and world.has_method("advance_idle"): world.advance_idle(delta)
@@ -3988,7 +3988,7 @@ func _process(delta: float) -> void:
 		completion_remaining -= delta
 		if completion_remaining <= 0:
 			if _completion_is_replay: _replay_ended()
-			else: _after_visible_wait(_show_review)
+			else: level_talk.after_bubbles(_after_visible_wait.bind(_show_review))
 
 
 ## The completion bloom counts down toward the review, or a replay's end, from

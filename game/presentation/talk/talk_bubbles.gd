@@ -12,6 +12,8 @@ const PIP_TALL := ChatBubble.HEIGHT
 ## A line stays its own length, and this much longer, and a little more for each letter.
 const AFTER := 1.1
 const PER_LETTER := 0.03
+## With something waiting for the bubbles to be read (wrap_up()), a line stays only this long after its last letter.
+const WRAP := 1.3
 ## The last bubble of `talk` is gone.
 signal over(talk: String)
 
@@ -33,6 +35,7 @@ var _queue: Array[Dictionary] = []
 var _up: Dictionary = {}
 var _teller: Node
 var _skip: Button
+var _after: Callable
 
 ## `cue`: the sound the line is, in place of a voice. `listeners`: {id: the feeling the line gives them}.
 func add(who: String, text: String, mood: String, talk: String, cue := "", listeners: Dictionary = {}) -> void:
@@ -55,6 +58,7 @@ func show_next() -> void:
 	next.age = 0.0
 	next.blip = 0
 	next.stay = float(next.plan.length) + AFTER + PER_LETTER * str(next.text).length()
+	if _after.is_valid(): next.stay = minf(next.stay, float(next.plan.length) + WRAP)
 	if stands == null:
 		next.stay = 0.0
 	else:
@@ -103,9 +107,16 @@ func skip() -> void:
 	if is_instance_valid(soundscape) and soundscape.has_method("stop_talk"): soundscape.stop_talk()
 	_done()
 
+## The turn is over: what is up and what waits still comes up letter by letter and stays readable, a little shorter, and then
+## `then`.
+func wrap_up(then: Callable) -> void:
+	_after = then
+	if not _up.is_empty(): _up.stay = minf(_up.stay, maxf(_up.age, float(_up.plan.length)) + WRAP)
+
 ## Gone at once, unheard (a new turn, a card, the screen leaving).
 func clear() -> void:
 	_queue.clear()
+	_after = Callable()
 	if is_instance_valid(_up.get("bubble")): _up.bubble.queue_free()
 	_up = {}
 	_settle()
@@ -119,7 +130,11 @@ func _done() -> void:
 	_up = {}
 	if not _queue.any(func(line: Dictionary) -> bool: return line.talk == talk): over.emit(talk)
 	show_next()
-	if _up.is_empty(): _settle()
+	if not _up.is_empty(): return
+	_settle()
+	var then := _after
+	_after = Callable()
+	if then.is_valid(): then.call()
 
 func _settle() -> void:
 	if is_instance_valid(_teller): _teller.queue_free()

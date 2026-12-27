@@ -2,13 +2,13 @@ extends RefCounted
 ## Who hides whom as a talk's camera sees them, and where a pip steps aside so nobody does. Only for show: it works on spots
 ## in the world and asks the turn nothing but where there is floor. No nodes, so it is checked without pictures.
 ## `stands`: id -> [where its feet are (m), how tall it is].
-## A figure is this much of its height to each side.
-const HALF := 0.32
+## A figure is this much of its height to each side: a pip's head is nearly as wide as the pip is tall.
+const HALF := 0.39
 ## Two hide each other when they share more than this much of the smaller one: heads may graze, never a face behind one.
-const HIDDEN := 0.14
+const HIDDEN := 0.1
 ## Nobody steps closer to anybody than this (m).
-const APART := 0.55
-const STEPS := [0.45, 0.6, 0.75, 0.9, 1.1]
+const APART := 0.75
+const STEPS := [0.45, 0.6, 0.75, 0.9, 1.1, 1.35]
 ## Sideways first, then toward the camera: [share across, share toward].
 const WAYS := [[1.0, 0.0], [-1.0, 0.0], [0.7, 0.7], [-0.7, 0.7], [0.0, 1.0]]
 ## How far round the camera goes when nobody can step (degrees).

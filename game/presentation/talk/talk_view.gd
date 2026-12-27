@@ -7,7 +7,6 @@ const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Panel_ = preload("res://presentation/talk/talk_panel.gd")
 const Moment = preload("res://presentation/talk/talk_moment.gd")
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
-const GoOn = preload("res://presentation/talk/talk_go_on.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const BOX := Vector2(1600, 720)
@@ -27,7 +26,8 @@ var sticker: Control
 var _make: Callable
 var _box := Control.new()
 var _bubble: Control
-var _bubble_more := GoOn.new()
+## () -> what a bubble keeps off (everyone standing here and their names), in this control's space.
+var avoid: Callable
 var _buttons: Array[Button] = []
 var _label: Label
 var _look: Control
@@ -68,9 +68,6 @@ func open(make: Callable, buttons: Array[Button]) -> void:
 	add_child(_box)
 	_box.add_child(moment)
 	_box.add_child(panel)
-	_bubble_more.reduced = reduced
-	_box.add_child(_bubble_more)
-	_bubble_more.position = Vector2(1440, 676)
 	panel.answers.picked.connect(_picked)
 	moment.answers.picked.connect(_picked)
 	_buttons = buttons
@@ -107,7 +104,6 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 	_auto = bool(line.get("picked", false))
 	_text = text
 	_drop_bubble()
-	_bubble_more.visible = false
 	if place != "panel": panel.close()
 	if place != "moment": moment.close()
 	match place:
@@ -116,9 +112,10 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 			_look = moment
 			_label = moment.words
 		"bubble":
-			_bubble = Bubble.new(who, text, mood, _make.call())
+			_bubble = Bubble.new(who, text, mood, _make.call(), true)
 			_bubble.reduced = reduced
 			_bubble.follow = head
+			if avoid.is_valid(): _bubble.avoid = avoid
 			_bubble.words.visible_characters = 0
 			add_child(_bubble)
 			move_child(_bubble, _box.get_index())
@@ -168,7 +165,6 @@ func close() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.close()
 	moment.close()
-	_bubble_more.visible = false
 	if is_instance_valid(_bubble): _bubble.close()
 	for button: Button in _buttons: button.visible = false
 	if soundscape != null and soundscape.has_method("stop_talk"): soundscape.stop_talk()
@@ -190,7 +186,7 @@ func _all_out() -> void:
 		(_look if _look != null else panel).ask(_replies)
 	elif _auto: _at = maxf(_at, 0.0)
 	elif _look != null: _look.wait_for_tap(true)
-	else: _bubble_more.visible = true
+	elif is_instance_valid(_bubble): _bubble.wait_for_tap(true)
 
 func _answerer() -> String:
 	return str(sticker.who) if not str(sticker.who).is_empty() else "p0"
@@ -201,9 +197,10 @@ func _drop_bubble() -> void:
 
 func _process(delta: float) -> void:
 	if _held or _closing or _label == null: return
+	# A line that is a sound is all out at once, and its words still wait for the camera.
+	if _may_start(): moment.hold_words(false)
 	if not _out:
 		if not _may_start(): return
-		moment.hold_words(false)
 		if _tapped:
 			_all_out()
 			return

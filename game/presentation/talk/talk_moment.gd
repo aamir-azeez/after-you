@@ -103,6 +103,7 @@ func _place() -> void:
 	var x := RIGHT if _side > 0.0 else LEFT
 	_name.visible = _open and not _waiting
 	words.visible = _name.visible
+	_more.modulate.a = 0.0 if _waiting else 1.0
 	_name.position = Vector2(x, TOP)
 	_name.size = Vector2(COLUMN, 44)
 	words.position = Vector2(x, TOP + 52.0)

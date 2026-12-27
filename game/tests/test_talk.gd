@@ -211,7 +211,7 @@ func _taps() -> void:
 	var elder := Talker.new()
 	elder.setup("elder", 0.0)
 	var heard: Array = []
-	elder.tapped.connect(func(cue: String) -> void: heard.append([cue, snappedf(elder._age, 0.1)]))
+	elder.tapped.connect(func(cue: String) -> void: heard.append([cue, snappedf(elder._age / elder._stretch(elder._clip), 0.1)]))
 	var act := func(mood: String, reduced: bool) -> Array:
 		heard.clear()
 		elder.feel(mood, 0.4, true)
@@ -221,6 +221,10 @@ func _taps() -> void:
 	_same(act.call("thinking", true), [], "None under Reduce motion")
 	_same(act.call("sad", false), [], "None in another mood")
 	_check(SoundCues.CUES.has("cane_tap"), "The tap has a sound")
+	# A model exported at another frame rate than its file lists plays its clips out whole.
+	elder.feel("surprised", 0.1, false)
+	for _tick in int(30.0 * float(elder._meta.clips.surprised.length)) + 3: elder.advance(1.0 / 30.0, PackedVector3Array(), false)
+	_check(elder._clip == "surprised", "A one-off clip is not cut at its listed length when the model runs longer (%s)" % elder._clip)
 	elder.free()
 
 ## A screen as far as who is who goes: the phone of the player with `slot`, in a room.
