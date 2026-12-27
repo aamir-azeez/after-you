@@ -254,7 +254,7 @@ func _room() -> void:
 	var floored := func(_id: String, _spot: Vector3) -> bool: return true
 	var apart := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(1.0, 0, 0), 1.0]}
 	_same([Room.hidden(apart, yaw, pitch), Room.steps(apart, ["p0", "p1"], yaw, pitch, floored)], [[], {}], "Two side by side stay put")
-	for behind: Array in [["p1", Vector3.ZERO, 1.0], ["p1", Vector3(0.1, 0, -1.2), 1.0], ["elder", Vector3(0.1, 0, -0.8), 1.8]]:
+	for behind: Array in [["p1", Vector3(0.52, 0, -0.25), 1.0], ["p1", Vector3.ZERO, 1.0], ["p1", Vector3(0.1, 0, -1.2), 1.0], ["elder", Vector3(0.1, 0, -0.8), 1.8]]:
 		var stands := {"p0": [Vector3.ZERO, 1.0], str(behind[0]): [behind[1], behind[2]]}
 		_same(Room.hidden(stands, yaw, pitch).size(), 1, "%s at %s hides or is hidden" % [behind[0], behind[1]])
 		var moved := Room.steps(stands, ["p0", "p1"], yaw, pitch, floored)
