@@ -110,7 +110,12 @@ static func box(parent: Node3D, size: Vector3, color: Color, at: Vector3, rot: V
 	return node(parent, Primitives.shared_mesh("box", size.x, size.y, size.z), mat(color), at, rot)
 
 static func cyl(parent: Node3D, radius: float, height: float, color: Color, at: Vector3, top: float = -1.0) -> MeshInstance3D:
-	return node(parent, Primitives.shared_mesh("cylinder", radius, height, radius if top < 0.0 else top), mat(color), at)
+	var upper := radius if top < 0.0 else top
+	# No rings up its straight sides: they add triangles and change nothing seen.
+	return node(parent, Primitives.cached_built("post|%.4f|%.4f|%.4f" % [radius, height, upper], func() -> Mesh:
+		var shape := Primitives.cylinder_mesh(radius, height, upper, 12)
+		shape.rings = 0
+		return shape), mat(color), at)
 
 ## A low sphere. A squashed or stretched one is baked into its mesh (round in
 ## x and z, the middle of the two), so it never carries a scale that keeps it
@@ -278,14 +283,22 @@ static func outline(root: Node3D, builder: RefCounted, key: String, stages: Arra
 static func lamp_string(parent: Node3D, from: Vector3, to: Vector3, count: int, cord: Color) -> Array[MeshInstance3D]:
 	var lamps: Array[MeshInstance3D] = []
 	var last := from
+	# The whole cord is one mesh.
+	var cord_mesh := SurfaceTool.new()
 	for index in range(1, count + 2):
 		var share := float(index) / (count + 1)
 		var at := from.lerp(to, share) + Vector3(0, -0.16 * sin(share * PI), 0)
-		bar(parent, last, at, 0.012, cord).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cord_mesh.append_from(Primitives.cached_box(Vector3(0.012, 0.012, last.distance_to(at))), 0, Transform3D(Basis.looking_at(at - last, Vector3.UP), (last + at) * 0.5))
 		last = at
 		if index > count: break
-		var lamp := sph(parent, 0.055, SNOW, at + Vector3(0, -0.055, 0))
+		# A lamp is a few pixels across: far fewer facets than a low sphere.
+		var lamp := node(parent, Primitives.cached_built("lamp_bead", func() -> Mesh:
+			var shape := Primitives.sphere_mesh(0.055)
+			shape.radial_segments = 6
+			shape.rings = 2
+			return shape), mat(SNOW), at + Vector3(0, -0.055, 0))
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lamp.set_meta("lamp", index - 1)
 		lamps.append(lamp)
+	node(parent, cord_mesh.commit(), mat(cord), Vector3.ZERO).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return lamps

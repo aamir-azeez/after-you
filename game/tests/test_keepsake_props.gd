@@ -106,6 +106,9 @@ func _run() -> void:
 		_check_pieces_apart(stage, entry, builder, full)
 		# Warm-up: every look it draws is a feature key the GL warm-up compiles.
 		for look: Material in builder.materials():
+			if look is ShaderMaterial:
+				_check(GlWarmup.shaders().has((look as ShaderMaterial).shader), "%s draws a shader the warm-up compiles: %s" % [entry.id, (look as ShaderMaterial).shader.resource_path])
+				continue
 			var key := GlWarmup.material_key(look as BaseMaterial3D)
 			_check(warm.has(key), "%s draws a look the warm-up compiles: %s" % [entry.id, key])
 		# Outline: one draw, the shared veil.

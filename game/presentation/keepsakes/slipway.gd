@@ -60,6 +60,7 @@ const MATE_YAW := PI - 0.15
 const START := Vector3(-0.4, 0, 1.25)
 const SEAT := Vector3(-0.26, 0.2, 0)
 const LOOK := Vector3(0.9, 0, 0.45)
+const HAULED_LOOK := Vector3(0, 0, 1)
 const OUT_Z := 1.35
 ## The run, in seconds: aboard, hauled up, the hook slips, the splash, the pip
 ## out, and the empty boat drifting back to the slip.
@@ -125,7 +126,8 @@ func _pool(root: Node3D) -> void:
 	var a := POOL.position
 	var b := POOL.end
 	var mid := POOL.get_center()
-	P.box(root, Vector3(POOL.size.x, 0.05, POOL.size.y), BED, Vector3(mid.x, 0.025, mid.y))
+	# Just inside the walls' outer faces, so the two never flicker.
+	P.box(root, Vector3(POOL.size.x - 0.02, 0.05, POOL.size.y - 0.02), BED, Vector3(mid.x, 0.025, mid.y))
 	_wall(root, Vector2(a.x, a.y), Vector2(b.x, a.y), BACK_WALL)
 	_wall(root, Vector2(b.x, a.y), Vector2(b.x, b.y), BACK_WALL)
 	_wall(root, Vector2(a.x, b.y), Vector2(b.x, b.y), FRONT_WALL)
@@ -148,6 +150,8 @@ func _wall(root: Node3D, from: Vector2, to: Vector2, high: float) -> void:
 	var mid := (from + to) * 0.5
 	var long := from.distance_to(to)
 	var across := absf(to.x - from.x) > absf(to.y - from.y)
+	# Where two walls cross at a corner, one tops out a hair lower.
+	if not across: high -= 0.004
 	P.box(root, Vector3(long, high, thick) if across else Vector3(thick, high, long), WALL, Vector3(mid.x, high * 0.5, mid.y))
 	var count := maxi(1, roundi(long / 0.34))
 	for index in range(count):
@@ -157,7 +161,7 @@ func _wall(root: Node3D, from: Vector2, to: Vector2, high: float) -> void:
 
 ## The beach, the peach terrace at the slip's head and the slip down under the water.
 func _terrace(root: Node3D, high: float, hard: bool) -> void:
-	P.box(root, Vector3(1.75, 0.06, 1.55), SAND, Vector3(-0.95, 0.03, 0.2))
+	P.box(root, Vector3(1.71, 0.06, 1.55), SAND, Vector3(-0.97, 0.03, 0.2))
 	var head := P.pivot(root, Vector3.ZERO, "Footing" if hard else "Terrace")
 	P.box(head, Vector3(0.55, high, 1.2), WALL, Vector3(-1.65, high * 0.5, 0.2))
 	P.box(head, Vector3(0.62, 0.08, 1.27), COPING, Vector3(-1.65, high + 0.02, 0.2))
@@ -173,6 +177,8 @@ func _terrace(root: Node3D, high: float, hard: bool) -> void:
 	for x: float in [-1.1, -0.7]:
 		var top: float = high + (FOOT.y - high) * (x - HEAD_X) / (FOOT.x - HEAD_X) - 0.1
 		for z: float in [-0.19, 0.59]: P.cyl(root, 0.06, top, TIMBER_DARK, Vector3(x, top * 0.5, z))
+		# The tall slip's trestle is cross-braced.
+		if hard: P.bar(root, Vector3(x, 0.08, -0.19), Vector3(x, top - 0.08, 0.59), 0.05, TIMBER_DARK)
 
 ## The levels' own water (kit/water_surface.gdshader) as one sheet, its rings
 ## in the keepsake's own plan.
@@ -265,6 +271,7 @@ func _lamps(root: Node3D, parts: Dictionary, high: float) -> void:
 	P.cyl(lamps, 0.03, 0.9, TIMBER_DARK, post - Vector3(0, 0.44, 0))
 	var string := P.lamp_string(lamps, corner + Vector3(-0.02, 1.5, 0), post, 9, TIMBER_DARK)
 	parts["lamps"] = lamps
+	parts["glass"] = glass
 	parts.geo["glass"] = glass
 	parts.geo["string"] = string
 
@@ -512,7 +519,8 @@ func _play_run(anim: RefCounted, parts: Dictionary, cue: String) -> void:
 	var from: Vector3 = anim.rider_from
 	anim.carry(Anim.arc(from, aboard, 0.55), BOARD_FROM, BOARDED - BOARD_FROM)
 	var seated: float = OUT - BOARDED
-	anim.ride_seat(func(u: float) -> Transform3D: return where.call(BOARDED + u * seated), SEAT, LOOK, BOARDED, seated)
+	anim.ride_seat(func(u: float) -> Transform3D: return where.call(BOARDED + u * seated), SEAT, HAULED_LOOK, BOARDED, seated)
+	anim.turn_to(LOOK, SLIP, 0.3)
 	# Out over the front wall onto the grass, standing up as it goes.
 	var sat := _ship(geo, OUT) * SEAT
 	var down := Vector3(sat.x, 0, OUT_Z)
@@ -541,7 +549,7 @@ func ride_start(_state: Dictionary, from: Vector3) -> Variant:
 
 ## The pool, the slip with its terrace, the barrel and the bollard.
 func solids(_state: Dictionary) -> Array[Rect2]:
-	var result: Array[Rect2] = [Rect2(-0.17, -1.45, 2.34, 2.47), Rect2(-1.93, -0.45, 1.76, 1.3), Rect2(-1.82, 0.85, 0.34, 0.3), Rect2(-1.22, 0.93, 0.24, 0.24)]
+	var result: Array[Rect2] = [Rect2(-0.17, -1.45, 2.34, 2.47), Rect2(-1.93, -0.45, 2.95, 1.3), Rect2(-1.82, 0.85, 0.84, 0.32)]
 	return result
 
 func footprint() -> Rect2:

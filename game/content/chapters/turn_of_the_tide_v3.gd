@@ -58,7 +58,7 @@ const DATA := {
 	"home_keepsake": {
 		"builder": "res://presentation/keepsakes/slipway.gd",
 		"island": "tide",
-		"slot": [-0.4, -2.4],
+		"slot": [-0.3, -0.95],
 		"copy": {
 			"name": PlayerCopy.KEEPSAKE_SLIPWAY_NAME,
 			"action": PlayerCopy.KEEPSAKE_SLIPWAY_ACTION,
@@ -66,7 +66,7 @@ const DATA := {
 			"hard": PlayerCopy.KEEPSAKE_SLIPWAY_HARD,
 			"top": PlayerCopy.KEEPSAKE_SLIPWAY_TOP,
 		},
-		"sounds": {"base": "winch_wound", "together": "water_fall", "hard": "rope_creak", "top": "receivers_joined"},
+		"sounds": {"base": "winch_wound", "hard": "rope_creak", "top": "receivers_joined", "together": "water_fall"},
 	},
 	"server": {"flag": "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED", "max_branches": 7},
 }
