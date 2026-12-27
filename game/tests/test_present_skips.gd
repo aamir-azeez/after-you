@@ -217,6 +217,7 @@ func _check_casts(world: Node3D, name: String) -> void:
 	var layer: Node3D = layers[0]
 	layer.touch()
 	layer.refresh(DELTA)
+	while not layer._to_cast.is_empty(): layer.refresh(DELTA)
 	var near: Array = ContactShadows._stood(layer._grounds)
 	var all: Array = near.map(func(floor_now: Array) -> Array: return [floor_now[0], floor_now[1], floor_now[2], Rect2(-1.0e4, -1.0e4, 2.0e4, 2.0e4), floor_now[4]])
 	var fair := true
