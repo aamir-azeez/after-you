@@ -166,7 +166,9 @@ gameplay_comfort 3.4
 garden_activation 11.6
 github_access 10.6
 gl_warmup_coverage 50.8
-gl_warmup_coverage_journey 194.2
+gl_warmup_coverage_journey_a 0
+gl_warmup_coverage_journey_b 0
+gl_warmup_coverage_journey_c 0
 goal_beacon 13.8
 goal_plate 2.8
 gone_room_release 5.4
