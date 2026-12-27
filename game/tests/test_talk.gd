@@ -5,6 +5,10 @@ extends SceneTree
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
 const TalkRun = preload("res://services/talk_run.gd")
+const Room = preload("res://presentation/talk/talk_room.gd")
+const TalkShot = preload("res://presentation/talk/talk_shot.gd")
+const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
+const GoOn = preload("res://presentation/talk/talk_go_on.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const TalkNotes = preload("res://services/talk_notes.gd")
 const Personality = preload("res://services/personality.gd")
@@ -31,6 +35,8 @@ func _initialize() -> void:
 	_holder()
 	_walker()
 	_looks()
+	_room()
+	_framing()
 	_shipped()
 	for end: String in ["-seen.json", "-notes.json"]:
 		if FileAccess.file_exists(file + end): DirAccess.remove_absolute(file + end)
@@ -40,15 +46,16 @@ func _initialize() -> void:
 func _level() -> Dictionary:
 	return TalkScript.read(FIXTURES + "first_steps.json")
 
-## The crab's feet are keyed to a ground speed of their own: it walks at that, and hurries feet and ground together.
+## The crab's feet are keyed to a ground speed of their own: it walks at that, and hurries on the clip its file names, feet and ground together.
 func _walker() -> void:
 	var crab := Talker.new()
 	crab.setup("crab", 0.0)
 	root.add_child(crab)
-	var own := float(crab._meta.clips.walk.speed)
 	for hurry: float in [1.0, 2.0]:
 		crab.walk_to(Vector3(5, 0, 0), Talker.WALK * hurry)
-		_check(is_equal_approx(crab._speed, own * hurry) and is_equal_approx(crab._pace, hurry), "The crab covers the ground its feet do, hurried %.0f times" % hurry)
+		var clip := "walk" if hurry == 1.0 else "scuttle"
+		var own := float(crab._meta.clips[clip].speed)
+		_check(crab._clip == clip and is_equal_approx(crab._speed, own * hurry) and is_equal_approx(crab._pace, hurry), "The crab covers the ground its feet do, hurried %.0f times" % hurry)
 	crab.free()
 
 func _script() -> void:
@@ -84,6 +91,8 @@ func _spoken() -> void:
 	var picked := func(list: Array) -> Array: return list.filter(func(line: Dictionary) -> bool: return line.get("picked", false)).map(func(line: Dictionary) -> String: return line.text)
 	_same([picked.call(said.call("calm", "cheery")), picked.call(said.call("calm", "grumbly"))], [["Placeholder A"], ["Placeholder D"]], "The other pip picks its own answer, one for each personality")
 	_check(said.call("calm", "").size() == lines.size(), "A friend whose personality is not known still talks")
+	var asked := TalkScript.spoken([{"speaker": "orange", "text": ["Placeholder?"]}, {"speaker": "blue", "mood": "joy", "text": "Placeholder?"}, {"speaker": "elder", "mood": "normal", "text": "Placeholder?"}], {})
+	_same(asked.map(func(line: Dictionary) -> String: return line.get("mood", "normal")), ["thinking", "joy", "normal"], "A pip's plain question is asked curiously, any other feeling kept")
 	_same(var_to_str(said.call("calm", "curious")), var_to_str(lines), "The same talk always comes out the same")
 	_same(var_to_str(raw), var_to_str(cues.talk("open")), "Saying it changes nothing in the script")
 	_same([Personality.own({}), Personality.own({"personality": "grumbly"}), Personality.own({"personality": "x"})], ["cheery", "grumbly", "cheery"], "The player's own personality is a setting")
@@ -113,6 +122,19 @@ func _cues() -> void:
 	_same(up.slice(2), ["held item_taken:lamp"], "A talk that holds the level is due once, whole")
 	cues.turn_began(_state({"stage_id": "a-place-to-grow"}))
 	_same(up.slice(3), ["turn:a-place-to-grow"], "A stage's first turn speaks")
+	var hint := [{"id": "late", "on": "still", "after": 0.1, "before": "walked", "talk": "late", "text": "x"}]
+	cues.setup(hint)
+	cues.turn_began(_state())
+	cues.step(_state())
+	cues.step(_state({"players": {"p0": {"x": 100, "z": 0, "surface_id": "near"}}}))
+	var did: Array = cues.waited_seen()
+	_same(did, ["walked"], "What makes a hint pointless is known")
+	cues.setup(hint)
+	cues._seen = {}
+	cues.goes_on(_state(), did)
+	up.clear()
+	for _tick in 10: cues.step(_state())
+	_same(up, [], "and no such hint comes up when the turn is gone on with")
 
 ## The longest talks are about fifty lines.
 func _long() -> void:
@@ -191,16 +213,20 @@ func _taps() -> void:
 	var elder := Talker.new()
 	elder.setup("elder", 0.0)
 	var heard: Array = []
-	elder.tapped.connect(func(cue: String) -> void: heard.append([cue, snappedf(elder._age, 0.1)]))
+	elder.tapped.connect(func(cue: String) -> void: heard.append([cue, snappedf(elder._age / elder._stretch(elder._clip), 0.1)]))
 	var act := func(mood: String, reduced: bool) -> Array:
 		heard.clear()
-		elder.say(mood, 0.4)
+		elder.feel(mood, 0.4, true)
 		for _tick in 150: elder.advance(1.0 / 30.0, PackedVector3Array(), reduced)
 		return heard.duplicate(true)
 	_same(act.call("thinking", false), [["cane_tap", 1.5], ["cane_tap", 2.0], ["cane_tap", 2.5]], "Three taps, each as the foot lands")
 	_same(act.call("thinking", true), [], "None under Reduce motion")
 	_same(act.call("sad", false), [], "None in another mood")
 	_check(SoundCues.CUES.has("cane_tap"), "The tap has a sound")
+	# A model exported at another frame rate than its file lists plays its clips out whole.
+	elder.feel("surprised", 0.1, false)
+	for _tick in int(30.0 * float(elder._meta.clips.surprised.length)) + 3: elder.advance(1.0 / 30.0, PackedVector3Array(), false)
+	_check(elder._clip == "surprised", "A one-off clip is not cut at its listed length when the model runs longer (%s)" % elder._clip)
 	elder.free()
 
 ## A screen as far as who is who goes: the phone of the player with `slot`, in a room.
@@ -232,15 +258,49 @@ func _holder() -> void:
 		phone.free()
 
 func _looks() -> void:
-	_same(Cast.TEMPERS.keys(), Personality.LIST, "Every personality has its own face and pose")
-	_same([Cast.stance("normal", Personality.GRUMBLY).face, Cast.stance("joy", Personality.GRUMBLY).face, Cast.stance("normal", "").face], [Cast.TEMPERS.grumbly.face, Cast.FACES.joy, Cast.Look.NORMAL], "It shows while the pip feels nothing else")
 	var inside := Rect2(10, 10, 1580, 700)
 	var spot := Rect2(700, 60, 200, 60)
-	_same(Bubble._clear(spot, [Rect2(0, 0, 100, 50)], inside), spot, "A bubble with nothing in its way stays over its speaker")
+	var head := Vector2(800, 130)
+	_same(Bubble._clear(spot, [Rect2(0, 0, 100, 50)], inside, head), spot, "A bubble with nothing in its way stays over its speaker")
 	var taken := [Rect2(600, 0, 400, 100), Rect2(650, 100, 300, 40)]
-	var moved: Rect2 = Bubble._clear(spot, taken, inside)
+	var moved: Rect2 = Bubble._clear(spot, taken, inside, head)
 	_check(inside.encloses(moved) and not taken.any(func(each: Rect2) -> bool: return each.intersects(moved)), "It steps off the clock and a friend's chat (%s)" % moved)
-	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside), spot, "With no room anywhere it stays on its speaker")
+	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside, head), spot, "With no room anywhere it stays on its speaker")
+
+## Nobody hides anybody as a talk starts: who steps aside and where, or how far round the camera goes.
+func _room() -> void:
+	var yaw := 0.0
+	var pitch := deg_to_rad(14.0)
+	var floored := func(_id: String, _spot: Vector3) -> bool: return true
+	var apart := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(1.0, 0, 0), 1.0]}
+	_same([Room.hidden(apart, yaw, pitch), Room.steps(apart, ["p0", "p1"], yaw, pitch, floored)], [[], {}], "Two side by side stay put")
+	for behind: Array in [["p1", Vector3(0.52, 0, -0.25), 1.0], ["p1", Vector3.ZERO, 1.0], ["p1", Vector3(0.1, 0, -1.2), 1.0], ["elder", Vector3(0.1, 0, -0.8), 1.8]]:
+		var stands := {"p0": [Vector3.ZERO, 1.0], str(behind[0]): [behind[1], behind[2]]}
+		_same(Room.hidden(stands, yaw, pitch).size(), 1, "%s at %s hides or is hidden" % [behind[0], behind[1]])
+		var moved := Room.steps(stands, ["p0", "p1"], yaw, pitch, floored)
+		_same(moved.keys(), ["p0"], "The live pip steps, and only it")
+		stands.p0 = [moved.get("p0", Vector3.ZERO), 1.0]
+		_same(Room.hidden(stands, yaw, pitch), [], "and nobody is hidden then")
+	var pair := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3.ZERO, 1.0]}
+	var left := Room.steps(pair, ["p0", "p1"], yaw, pitch, func(_id: String, spot: Vector3) -> bool: return spot.x <= 0.0 and absf(spot.z) < 0.01)
+	_check(left.has("p0") and left.p0.x < 0.0 and is_zero_approx(left.p0.z), "It steps only where there is floor (%s)" % [left])
+	_same(Room.steps(pair, ["p0", "p1"], yaw, pitch, func(_id: String, spot: Vector3) -> bool: return absf(spot.x) > 0.3), {}, "and never across a gap")
+	var line := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(0, 0, -1.0), 1.0]}
+	var round_ := Room.turned(line, yaw, pitch)
+	_check(not is_equal_approx(round_, yaw) and Room.hidden(line, round_, pitch).is_empty(), "With nowhere to step the camera goes round (%.0f)" % rad_to_deg(round_))
+	_same(Room.turned(apart, yaw, pitch), yaw, "and stays where nobody is hidden")
+
+## A big moment keeps its speaker's head under Skip and Pause and counts what stands in front of it; the small hint is no smaller
+## than a turn's.
+func _framing() -> void:
+	var high: float = TalkShot.MOMENT_HIGHS[0]
+	_check((high * 0.5 - (1.2 - TalkShot.MOMENT_AIM)) / high * 720.0 >= 70.0, "A head with its hat is under the buttons")
+	var view := TalkCamera.view(Vector3(0, 0.6, 0), 0.0, 6.0, 1.5)
+	var piece := func(at: Vector3, size: Vector3) -> Array: return [AABB(at, size), Transform3D.IDENTITY, AABB(at, size)]
+	var taken := func(pieces: Array) -> float: return TalkShot._in_front(pieces, view, 1.0, Vector3.ZERO, 2.2)
+	_check(taken.call([piece.call(Vector3(-0.8, 0, 0.8), Vector3(0.1, 2.0, 0.1))]) > 0.0, "A post in front of the speaker's side counts")
+	_same(taken.call([piece.call(Vector3(-0.8, 0, -1.5), Vector3(0.1, 2.0, 0.1)), piece.call(Vector3(-2, -0.2, -2), Vector3(4, 0.2, 4)), piece.call(Vector3(1.2, 0, 0.8), Vector3(0.1, 2.0, 0.1))]), 0.0, "One behind it, the floor and one on the words' side do not")
+	_check(GoOn.SIZE >= 26, "Tap to continue can be read on a small phone")
 
 ## Until the words are final no level of the game talks, and none of them is in the game's files.
 func _shipped() -> void:

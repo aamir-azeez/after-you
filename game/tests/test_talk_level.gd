@@ -5,8 +5,13 @@ extends SceneTree
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const TalkScript = preload("res://services/talk_script.gd")
+const TalkView = preload("res://presentation/talk/talk_view.gd")
+const TalkSticker = preload("res://presentation/talk/talk_sticker.gd")
+const Cast = preload("res://presentation/talk/talk_cast.gd")
+const Room = preload("res://presentation/talk/talk_room.gd")
 const Witness = preload("res://tests/first_steps_v2_witness.gd")
 const AccessTests = preload("res://tests/test_chapter_access.gd")
 const KEY := "first-steps@2"
@@ -22,6 +27,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	LevelTalk.forced = true
 	TalkScript.folder = "res://tests/fixtures/talk/"
+	_speakers_change()
 	await _left_and_paused()
 	var evidence: Dictionary = Witness.new().chapter()
 	_check(str(evidence.error).is_empty(), "The level plays through: %s" % evidence.error)
@@ -32,6 +38,7 @@ func _run() -> void:
 	await _long_list()
 	await _beside_chat()
 	await _beside_elder()
+	await _one_spot()
 	await _access_checked()
 	TalkScript.folder = TalkScript.FOLDER
 	LevelTalk.forced = false
@@ -83,6 +90,8 @@ func _run_until(screen: Node, until: Callable, tap := true) -> void:
 ## One step of the camera's own clock, none while it is held.
 func _camera(talk: RefCounted) -> void:
 	if is_instance_valid(talk.shot) and talk.shot.is_processing(): talk.shot._process(0.1)
+	# Its lens too, or a line never sees it arrive.
+	if is_instance_valid(talk.shot) and is_instance_valid(talk.shot._lens) and talk.shot._lens.is_processing(): talk.shot._lens._process(0.1)
 
 func _tap(view: Control) -> void:
 	var press := InputEventMouseButton.new()
@@ -123,9 +132,57 @@ func _left_and_paused() -> void:
 	await _run_until(screen, func() -> bool: return talk.view == null, false)
 	_same([screen.mode, screen.running, int(screen.sim.tick)], ["play", true, 0], "and the turn starts, none of its time gone")
 	await _close(screen)
+	Snapshots.release_cached()
 	screen = await _open("left")
 	_same(screen.mode, "ready", "A skipped talk stays skipped")
+	_check(Snapshots.cached_count() + Snapshots.pending() >= 2, "Both pips are drawn for their stickers as the level loads, with no talk open")
 	await _close(screen)
+
+## Whoever speaks next, the name, the face and the words change on the same step, by hand so the steps are always the same.
+func _speakers_change() -> void:
+	var view: Control = TalkView.new()
+	root.add_child(view)
+	view.open(func() -> Control: return TalkSticker.new(), [] as Array[Button])
+	var step := func() -> void:
+		view._process(0.05)
+		view.panel._process(0.05)
+		view.sticker._process(0.05)
+	var said := {}
+	var together := func() -> bool:
+		var face := str(view.sticker.who)
+		return view.panel._tab_text.text == Cast.who(face).name and view.panel.words.text == said.get(face)
+	var last := ""
+	for turn: Array in [["p0", "panel"], ["elder", "panel"], ["otter", "panel"], ["p1", "panel"], ["elder", "bubble"], ["keeper", "panel"], ["elder", "moment"], ["p0", "panel"]]:
+		var id := str(turn[0])
+		var place := str(turn[1])
+		var text := "Placeholder words for %s, long enough to still be coming." % id
+		view.say({"place": place}, id, text, 1.0, Callable())
+		if place != "panel":
+			last = ""
+			for _step in 20: step.call()
+			continue
+		said[id] = text
+		_check(view.sticker.who == id and together.call(), "%s to %s: name, face and words change at once" % [last, id])
+		step.call()
+		_check(view.sticker._pictures.all(func(picture: TextureRect) -> bool: return is_equal_approx(view.sticker.modulate.a, 1.0) and is_equal_approx(picture.modulate.a, 1.0)), "and no sticker is ever half there")
+		for _step in 8: step.call()
+		_check(view.panel.words.visible_characters > 0, "and %s's first words come with the face" % id)
+		last = id
+	# A big moment's words wait for the camera, and are gone the moment the next speaker's panel is up.
+	var arrived := [false]
+	view.there = func() -> bool: return arrived[0]
+	view.say({"place": "moment"}, "elder", "Placeholder, a big moment.", 1.0, Callable())
+	for _step in 6: step.call()
+	_check(not view.moment.words.visible and not view.moment._name.visible and view.moment.words.visible_characters == 0, "No name and no words while the camera is on its way")
+	view.tapped()
+	_check(not view.moment.words.visible, "A tap on the way shows nothing early")
+	arrived[0] = true
+	step.call()
+	_check(view.moment.words.visible and view.moment._name.visible and view.moment.words.visible_characters == -1, "and brings all of them as it arrives")
+	view.say({"place": "panel"}, "p0", "Placeholder next.", 1.0, Callable())
+	_check(not view.moment.words.visible and not view.moment._name.visible, "The big words are gone before the next panel comes up")
+	root.remove_child(view)
+	view.free()
 
 ## Whoever holds the phone is "orange" and gets the answers, in the blue pip too, unless a picture says which pip it was.
 func _seats(talk: RefCounted) -> void:
@@ -142,7 +199,7 @@ func _played(evidence: Dictionary) -> void:
 	var screen: Node = await _open("played")
 	var talk: RefCounted = screen.level_talk
 	_check(talk.stock.gathered == 1 and not talk.stock._things.is_empty(), "What stands about is looked up as the level opens (%d)" % talk.stock._things.size())
-	_same(talk.stock._pictures.size() + talk.stock._asked.size(), 8, "and the drawings of its looks are on their way")
+	_same(talk.stock._pictures.size() + talk.stock._asked.size(), 15, "and the drawings of its looks are on their way, a pip's marks too")
 	var one: Control = talk._sticker()
 	var other: Control = talk._sticker()
 	_check(one._drawn("elder", "joy", 0) != null and one.stock == other.stock and one.stock.edge(one.RIM, 0.026) == other.stock.edge(other.RIM, 0.026), "Every sticker draws from the same ones")
@@ -151,10 +208,25 @@ func _played(evidence: Dictionary) -> void:
 	var said: Array = []
 	talk.line_due.connect(func(line: Dictionary) -> void: said.append(str(line.id)))
 	var free := func() -> bool: return talk.view == null
+	var floored: String = screen.sim.state_hash()
+	var targets: Dictionary = screen.world.actor_targets.duplicate()
 	await _run_until(screen, func() -> bool: return talk.view.panel._more.visible)
+	_check(talk.shot.there(), "Whoever stepped aside, and the camera, have arrived before the first words are out")
+	var looked: Dictionary = talk.shot._wide
+	var stands := {}
+	for id: String in talk.shot._all: stands[id] = [talk.shot._spot(id), talk.shot._tall(id)]
+	_same(Room.hidden(stands, looked.yaw, looked.pitch), [], "Nobody hides anybody in the talk's picture")
+	# The panel is up (no frame runs in here), so the arrow can be seen: unseen it would stand still either way.
+	talk.view.panel._process(1.0)
+	_check(talk.view.panel._more.is_visible_in_tree(), "The arrow is on screen")
 	talk.view.panel._more._process(0.1)
 	_same(talk.view.panel._more._time, 0.0, "Reduce motion: the arrow stands still")
+	talk.view.panel._more.reduced = false
+	talk.view.panel._more._process(0.1)
+	_check(talk.view.panel._more._time > 0.0, "and bobs without it")
+	talk.view.panel._more.reduced = true
 	await _run_until(screen, free)
+	_same([screen.world.actor_targets, screen.sim.state_hash()], [targets, floored], "Stepping aside is only for show: everyone is back and the turn is untouched")
 	_same(screen.mode, "play", "The talk over, the first turn is on")
 	_same(talk.stock.gathered, 1, "A big moment looks nothing up")
 	_check("open.2.0.0" in said and "open.2.1" not in said, "The answer picked is the one that is followed: %s" % [said])
@@ -239,6 +311,7 @@ func _goes_on(turns: Array) -> void:
 		await process_frame
 	await _to_turn(screen)
 	for frame: Dictionary in frames.call(turns[1]).slice(0, 20): screen.advance_input(frame)
+	screen.level_talk._due(screen.level_talk.cues.talk("item_taken:seed")[0])
 	_check(screen.mode == "play" and screen._persist_draft(), "The blue pip's turn is left in the middle")
 	await _close(screen)
 	screen = await _open("goes-on")
@@ -247,6 +320,7 @@ func _goes_on(turns: Array) -> void:
 	var talk: RefCounted = screen.level_talk
 	var state: Dictionary = screen.sim.snapshot()
 	_same([screen.mode, int(state.tick)], ["play", 20], "The turn goes on")
+	_same(talk.said().map(func(entry: Array) -> String: return str(entry[1])), ["item_taken:seed"], "What was said before leaving stays with the turn")
 	_same([talk.cues._stage, talk._live, talk.who("pip"), talk._tempers.p1], [str(state.stage_id), "p1", "p1", "curious"], "with its stage and the pip whose turn it is")
 	var resting := {}
 	for id: Variant in state.mechanisms.items: resting[id] = str(state.mechanisms.items[id].get("spot", ""))
@@ -255,6 +329,8 @@ func _goes_on(turns: Array) -> void:
 	talk.line_due.connect(func(line: Dictionary) -> void: said.append(str(line.id)))
 	var there: Dictionary = state.duplicate(true)
 	there.players.p1.merge({"x": -300, "z": -130}, true)
+	_check(not talk.run.due("first-steps:first_near_the_plate"), "A bubble still up as its turn ended was read out before the card, so it counts as heard")
+	talk.run.seen = talk.run.Seen.new(directory.path_join("goes-on-unheard.json"), 0)
 	talk.cues.step(there)
 	_same(said, ["first_near_the_plate.0", "first_near_the_plate.1"], "A bubble of this stage comes up")
 	_same(talk.bubbles._queue.map(func(line: Dictionary) -> String: return line.who), ["p1"], "said by the pip that is playing")
@@ -340,6 +416,28 @@ func _beside_elder() -> void:
 			_check(skip.get_global_rect().position.x >= 0.0, "Skip stays on screen at %s" % size)
 		await _close(screen)
 	root.size = was
+
+## Both pips on one spot as a talk starts: the live one steps aside for the picture, and the turn never knows.
+func _one_spot() -> void:
+	var screen: Node = await _open("one-spot", false)
+	await _skip_talk(screen)
+	var talk: RefCounted = screen.level_talk
+	var world: Node3D = screen.world
+	var home: Vector3 = world.actor_targets.p0
+	world.actor_targets.p1 = home
+	world.actors.p1.global_position = world.actors.p0.global_position
+	var floored: String = screen.sim.state_hash()
+	talk.tell("done", Callable())
+	_check(not talk.shot.there(), "The pip is still on its way, so the first line waits")
+	_same(talk.view.panel.words.visible_characters, 0, "with no words yet")
+	await _run_until(screen, func() -> bool: return talk.view.panel._more.visible)
+	var live := str(screen.sim.get("active_slot"))
+	var other := "p1" if live == "p0" else "p0"
+	_check(world.actor_targets[live].distance_to(home) > 0.3 and world.actor_targets[other].is_equal_approx(home), "The live pip stepped aside and only it (%s)" % [world.actor_targets])
+	_check(screen.sim.walkable_at(roundi(world.actor_targets[live].x * 100.0), roundi(world.actor_targets[live].z * 100.0), live), "onto floor it can stand on")
+	await _run_until(screen, func() -> bool: return talk.view == null)
+	_same([world.actor_targets[live], screen.sim.state_hash()], [home, floored], "and is back, with the turn as it was")
+	await _close(screen)
 
 ## A Full Journey level put away in a talk checks its access again: the talk waits under that card and goes on to what follows it.
 func _access_checked() -> void:

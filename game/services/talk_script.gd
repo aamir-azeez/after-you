@@ -2,8 +2,9 @@ extends RefCounted
 ## The words of a level: one data file per level, content/talk/<level id with _ for ->.json, found by its name (or named by
 ## the descriptor's "talk"), so a level needs no code to have a talk. A file is one level of the story script as it is:
 ##   {"id", "scenes": [{"trigger", "lines": [...]}], "cues": {}, "cast": {}, "sounds": {}}
-##   line      {"speaker", "mood", "place": "panel", "bubble" or "moment", "text": [pages, one tap each]}, or "variants"
-##             {personality: [pages]} for "text"; "text_without_name" beside a text that uses {name}
+##   line      {"speaker", "mood" (presentation/feelings.gd), "place": "panel", "bubble" or "moment", "text": [pages, one tap each]}, or "variants"
+##             {personality: [pages]} for "text"; "text_without_name" beside a text that uses {name}; "listeners" {speaker: feeling} for
+##             who only hears it and shows it (they jump when it is shouted)
 ##             "cue": a sound of services/sound_cues.gd played for the line in place of a voice; a text written "*CRUNCH*" is one
 ##   choice    {"choice": "orange" or "blue", "options": [{"text" or "variants": one string each, "leads_to": [lines]}]}
 ##   picture   {"picture": what the art shows here, "kind", "look"}: never drawn as words. "kind" says who draws it and "look" which
@@ -21,6 +22,8 @@ const FOLDER := "res://content/talk/"
 const HELD := ["open", "stage_open", "stage_done", "before_ending", "done"]
 const PLAYER := "orange"
 const FRIEND := "blue"
+## The speakers that are pips here, not characters.
+const PIPS := [PLAYER, FRIEND, "pip", "friend", "both"]
 ## Tests read their own folder.
 static var folder := FOLDER
 
@@ -112,6 +115,7 @@ static func spoken(source: Array, personalities: Dictionary, answers_for: Array 
 	for index in source.size():
 		var line: Dictionary = source[index].duplicate()
 		_word(line, str(personalities.get(line.get("speaker", ""), "")))
+		_ask(line)
 		var picked: Array = []
 		if line.has("replies"):
 			var by := str(line.get("by", PLAYER))
@@ -133,6 +137,13 @@ static func spoken(source: Array, personalities: Dictionary, answers_for: Array 
 ## Four answers are one for each personality; of fewer, the personality and the line decide.
 static func _answer(id: String, temper: String, count: int) -> int:
 	return Personality.LIST.find(temper if temper in Personality.LIST else Personality.NEUTRAL) if count == Personality.LIST.size() else posmod((id + temper).hash(), count)
+
+## A pip's plain question is asked curiously: with no feeling of its own it would show its personality's face, a wink or a grin.
+static func _ask(line: Dictionary) -> void:
+	if str(line.get("speaker", "")) not in PIPS or str(line.get("mood", "normal")) != "normal": return
+	var text: Variant = line.get("text", "")
+	var said := str(text.back()) if text is Array and not text.is_empty() else str(text)
+	if said.ends_with("?"): line.mood = "thinking"
 
 static func _word(line: Dictionary, temper: String) -> void:
 	if not line.get("variants") is Dictionary: return

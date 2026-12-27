@@ -3,15 +3,18 @@ extends RefCounted
 ## its voice. A small Skip stands beside Pause while a story's bubbles are up. The level's screen and a shared replay show them
 ## through this one; it holds nothing up and never takes a touch but Skip's.
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
-const ChatBubble = preload("res://presentation/chat_bubble.gd")
+const TalkShot = preload("res://presentation/talk/talk_shot.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 ## Over a pip the line starts above its name, where a friend's chat does.
-const PIP_TALL := ChatBubble.HEIGHT
 ## A line stays its own length, and this much longer, and a little more for each letter.
 const AFTER := 1.1
 const PER_LETTER := 0.03
+## With something waiting for the bubbles to be read (wrap_up()), a line stays a shorter time after its last letter, longer
+## for a longer line.
+const WRAP := 1.0
+const WRAP_PER_LETTER := 0.015
 ## The last bubble of `talk` is gone.
 signal over(talk: String)
 
@@ -33,10 +36,11 @@ var _queue: Array[Dictionary] = []
 var _up: Dictionary = {}
 var _teller: Node
 var _skip: Button
+var _after: Callable
 
-## `cue`: the sound the line is, in place of a voice.
-func add(who: String, text: String, mood: String, talk: String, cue := "") -> void:
-	_queue.append({"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue})
+## `cue`: the sound the line is, in place of a voice. `listeners`: {id: the feeling the line gives them}.
+func add(who: String, text: String, mood: String, talk: String, cue := "", listeners: Dictionary = {}) -> void:
+	_queue.append({"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue, "listeners": listeners})
 
 func busy() -> bool:
 	return not _up.is_empty() or not _queue.is_empty()
@@ -55,10 +59,11 @@ func show_next() -> void:
 	next.age = 0.0
 	next.blip = 0
 	next.stay = float(next.plan.length) + AFTER + PER_LETTER * str(next.text).length()
+	if _after.is_valid(): next.stay = minf(next.stay, float(next.plan.length) + _wrapped(next.text))
 	if stands == null:
 		next.stay = 0.0
 	else:
-		var tall: float = stands.height() * 1.08 if stands.has_method("height") else PIP_TALL
+		var tall: float = (stands.height() if stands.has_method("height") else TalkShot.PIP_TALL) * 1.08
 		var bubble := Bubble.new(next.who, next.text, next.mood, sticker.call())
 		bubble.name = "TalkBubble"
 		bubble.reduced = bool(settings.get("reduced_motion", false))
@@ -67,13 +72,16 @@ func show_next() -> void:
 		bubble.follow = func() -> Variant: return EndReactions.point_above(layer.get_viewport().get_camera_3d(), stands, layer, tall) if is_instance_valid(stands) and is_instance_valid(layer) else null
 		layer.add_child(bubble)
 		next.bubble = bubble
-		if stands.has_method("say"): stands.say(next.mood, float(next.plan.length))
-		elif Cast.FACES.has(next.mood) and stands.has_method("show_expression"): stands.show_expression(Cast.face(next.mood), next.stay)
+		_feel(stands, next.mood, true)
+		for id: String in next.listeners: _feel(figure.call(id), next.listeners[id], false)
 	if not is_instance_valid(_teller):
 		_teller = Teller.new()
 		_teller.owner_ = self
 		layer.add_child(_teller)
 	if skip_button.is_valid() and not str(next.talk).is_empty() and not is_instance_valid(_skip): _add_skip()
+
+func _feel(stands: Node3D, feeling: String, aloud: bool) -> void:
+	if stands != null and stands.has_method("feel"): stands.feel(feeling, float(_up.plan.length), aloud, bool(settings.get("reduced_motion", false)))
 
 func _add_skip() -> void:
 	_skip = skip_button.call()
@@ -100,20 +108,37 @@ func skip() -> void:
 	if is_instance_valid(soundscape) and soundscape.has_method("stop_talk"): soundscape.stop_talk()
 	_done()
 
+## The turn is over: what is up and what waits still comes up letter by letter and stays readable, a little shorter, and then
+## `then`.
+func wrap_up(then: Callable) -> void:
+	_after = then
+	if not _up.is_empty(): _up.stay = minf(_up.stay, maxf(_up.age, float(_up.plan.length)) + _wrapped(_up.text))
+
+static func _wrapped(text: String) -> float:
+	return WRAP + WRAP_PER_LETTER * text.length()
+
 ## Gone at once, unheard (a new turn, a card, the screen leaving).
 func clear() -> void:
 	_queue.clear()
+	_after = Callable()
 	if is_instance_valid(_up.get("bubble")): _up.bubble.queue_free()
 	_up = {}
 	_settle()
 
 func _done() -> void:
 	var talk := str(_up.get("talk", ""))
-	if is_instance_valid(_up.get("bubble")): _up.bubble.close()
+	# With another line waiting it goes at once: two planks never lie on each other, not even as one fades.
+	if is_instance_valid(_up.get("bubble")):
+		if _queue.is_empty(): _up.bubble.close()
+		else: _up.bubble.free()
 	_up = {}
 	if not _queue.any(func(line: Dictionary) -> bool: return line.talk == talk): over.emit(talk)
 	show_next()
-	if _up.is_empty(): _settle()
+	if not _up.is_empty(): return
+	_settle()
+	var then := _after
+	_after = Callable()
+	if then.is_valid(): then.call()
 
 func _settle() -> void:
 	if is_instance_valid(_teller): _teller.queue_free()

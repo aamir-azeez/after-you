@@ -582,6 +582,7 @@ func _build_world_staged() -> void:
 		# replays the partner's turn): the same setup the card would run.
 		_start_opening_turn()
 		await world.build_staged(definition, staged_build_usec, _opening_stage_id())
+		level_talk.warm()
 		# A Home warm-up of this stage would only build it again (world_prewarm.gd).
 		var built: Variant = world.get("_built_stage_id")
 		if built is String and not _leaving and not _leave_after_build: WorldPrewarm.note_built(chapter_key, built)
@@ -2138,7 +2139,10 @@ func _resume_draft() -> void:
 	_fast_forward(draft)
 	_wait().show(sim.snapshot(), true)
 	if sim.finished:
+		# No play screen on the way to its review: the talk learns of the turn here.
+		level_talk.turn_goes_on(sim.snapshot())
 		review = draft
+		_review_said = level_talk.said()
 		# A finishing turn left on its review card, maybe by closing the app, is still this player's finish.
 		if sim.snapshot().get("complete", false): _note_own_finish()
 		_show_review()
@@ -2653,7 +2657,7 @@ func _finish() -> void:
 	if sim.snapshot().get("complete", false):
 		_begin_completion(false)
 	else:
-		_after_visible_wait(_show_review)
+		level_talk.after_bubbles(_after_visible_wait.bind(_show_review))
 
 ## This player's own turn finishes the stage on this visit: the ending is due if it
 ## is the chapter's last, and a solo finish gets its own id for the reward.
@@ -3980,7 +3984,7 @@ func _process(delta: float) -> void:
 	if (mode == "replay" or (mode == "bloom" and _completion_is_replay)) and not _replay_ready():
 		if is_instance_valid(world): world.set_process(false)
 		return
-	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE])
+	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE, LevelTalk.TAIL_MODE])
 	# The ready and waiting cards hold the world still but let its spirits
 	# breathe, a few times a second (island_world.advance_idle).
 	if is_instance_valid(world) and not backgrounded and not _world_covered and mode in ["ready", "online_waiting"] and world.has_method("advance_idle"): world.advance_idle(delta)
@@ -3992,7 +3996,7 @@ func _process(delta: float) -> void:
 		completion_remaining -= delta
 		if completion_remaining <= 0:
 			if _completion_is_replay: _replay_ended()
-			else: _after_visible_wait(_show_review)
+			else: level_talk.after_bubbles(_after_visible_wait.bind(_show_review))
 
 
 ## The completion bloom counts down toward the review, or a replay's end, from
