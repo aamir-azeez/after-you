@@ -24,6 +24,8 @@ const KeepsakeCatalog = preload("res://services/home_keepsake_catalog.gd")
 const KeepsakeParts = preload("res://presentation/keepsakes/keepsake_parts.gd")
 ## The corner keepsake's stand reaches this far past it.
 const KEEPSAKE_LIP := 1.06
+## The widest that stand may be (m, its radius), clear of a pip beside it; a wider keepsake is drawn smaller.
+const KEEPSAKE_STAND_MOST := 0.5
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const TrailKit = preload("res://presentation/kit/trail_kit.gd")
@@ -566,10 +568,10 @@ func show_keepsake_landmark(stage_id: String) -> void:
 	terrain.add_child(keepsake_landmark)
 	ContactShadows.mark(keepsake_landmark)
 	var builder: RefCounted = LazyScripts.fetch(str(home.keepsake.builder)).new()
-	# Home's keepsakes are drawn large; the corner shows one as small as it fits.
-	var size: float = builder.landmark_scale()
 	# The stand is as round as the keepsake needs, a little lip past it.
 	var stand: Vector3 = KeepsakeParts.stand(builder)
+	# Home's keepsakes are drawn large; the corner shows one as small as it fits.
+	var size := minf(builder.landmark_scale(), KEEPSAKE_STAND_MOST/(stand.y*KEEPSAKE_LIP))
 	cylinder(stand.y*size*KEEPSAKE_LIP,0.16,Color("a8a38a"),Vector3(0,0.08,0),keepsake_landmark)
 	var prop := Node3D.new()
 	prop.name = "Keepsake_" + str(descriptor.family).replace("-", "_")
