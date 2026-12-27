@@ -126,8 +126,8 @@ func _pool(root: Node3D) -> void:
 	var a := POOL.position
 	var b := POOL.end
 	var mid := POOL.get_center()
-	# Just inside the walls' outer faces, so the two never flicker.
-	P.box(root, Vector3(POOL.size.x - 0.02, 0.05, POOL.size.y - 0.02), BED, Vector3(mid.x, 0.025, mid.y))
+	# Inside the walls' outer faces, so the two never flicker.
+	P.box(root, Vector3(POOL.size.x - 0.06, 0.05, POOL.size.y - 0.06), BED, Vector3(mid.x, 0.025, mid.y))
 	_wall(root, Vector2(a.x, a.y), Vector2(b.x, a.y), BACK_WALL)
 	_wall(root, Vector2(b.x, a.y), Vector2(b.x, b.y), BACK_WALL)
 	_wall(root, Vector2(a.x, b.y), Vector2(b.x, b.y), FRONT_WALL)
@@ -151,7 +151,7 @@ func _wall(root: Node3D, from: Vector2, to: Vector2, high: float) -> void:
 	var long := from.distance_to(to)
 	var across := absf(to.x - from.x) > absf(to.y - from.y)
 	# Where two walls cross at a corner, one tops out a hair lower.
-	if not across: high -= 0.004
+	if not across: high -= 0.02
 	P.box(root, Vector3(long, high, thick) if across else Vector3(thick, high, long), WALL, Vector3(mid.x, high * 0.5, mid.y))
 	var count := maxi(1, roundi(long / 0.34))
 	for index in range(count):
@@ -358,19 +358,26 @@ func _drive(parts: Dictionary, t: float) -> void:
 		spots.append([mate.position, clampf(absf(rock) * 2.5, 0.0, 1.0)])
 	_ripple(parts.water, spots, t)
 
-## Foam right round the part of the hull that is in the water.
+## Foam right round the part of the hull that is in the water. The boat only
+## moves along x, so its outline is cut again only when its height or lean does.
 func _cut_foam(geo: Dictionary, now: Transform3D) -> void:
 	var wet: RefCounted = geo.wet
-	var meshes: Array = (geo.meshes as Array).map(func(entry: Array) -> Array: return [entry[0], now * (entry[1] as Transform3D)])
-	var outline := HullOutline.live("slipway", meshes, WATER)
-	var lean := asin(clampf(now.basis.x.y * -1.0, -1.0, 1.0))
+	var lean := asin(clampf(-now.basis.x.y, -1.0, 1.0))
 	# Hauled up with its bow in the air, only a loose dab would be left: it fades.
-	var shown := 0.0 if outline.is_empty() else 1.0 - smoothstep(0.1, 0.22, lean)
-	if not outline.is_empty():
-		var size: Vector2 = outline.size
-		var at := Vector3(0, WATER + Foam.FOAM_LIFT, 0)
-		wet.rehull(0, at, outline)
-		wet.rehull(1, at, {"row": outline.row, "centre": outline.centre, "size": size + Vector2(0.026, 0.026)})
+	var shown := 1.0 - smoothstep(0.1, 0.22, lean)
+	if shown > 0.0:
+		var pose := Vector2(snappedf(now.origin.y, 0.005), snappedf(lean, 0.01))
+		if pose != geo.get("cut_pose"):
+			var meshes: Array = (geo.meshes as Array).map(func(entry: Array) -> Array: return [entry[0], now * (entry[1] as Transform3D)])
+			geo["cut_pose"] = pose
+			geo["cut"] = HullOutline.live("slipway", meshes, WATER)
+			geo["cut_x"] = now.origin.x
+		var outline: Dictionary = geo.cut
+		if outline.is_empty(): shown = 0.0
+		else:
+			var centre: Vector2 = (outline.centre as Vector2) + Vector2(now.origin.x - float(geo.cut_x), 0.0)
+			var at := Vector3(0, WATER + Foam.FOAM_LIFT, 0)
+			for index in range(2): wet.rehull(index, at, {"row": outline.row, "centre": centre, "size": (outline.size as Vector2) + Vector2.ONE * 0.026 * index})
 	for index in range(2): wet.show_cut(index, shown)
 
 ## The water kit's spreading rings round what moves: each spot is [place, strength].
