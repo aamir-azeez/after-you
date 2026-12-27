@@ -269,10 +269,9 @@ static func eye(expression: StringName, index: int) -> Dictionary:
 			var cheek: Vector2 = at.call(0.056, -0.108)
 			e.blush = Vector4(0.062, 0.044, cheek.x, cheek.y)
 		STARTLED:
-			# Surprised, wider: more cream showing all round the dark.
+			# Surprised, wider, with next to no pupil left.
 			e.outer = Vector4(0.114, 0.124, 0, 0.008)
-			e.pupil = Vector4(0.072, 0.080, 0, 0.006)
-			e.shine = Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)
+			e.pupil = Vector4(0.017, 0.019, 0, 0.004)
 		SAD:
 			# Round cream eyes, strongly blobby pupils, and one tear lobe: the
 			# viewer's right eye only, at its lower outer corner.
@@ -289,11 +288,11 @@ static func eye(expression: StringName, index: int) -> Dictionary:
 				e.tear = Vector4(lobe.x, lobe.y, 0.039, 0)
 				e.tear_pupil = Vector4(tip.x, tip.y, 0.015, 0.0105)
 		SURPRISED:
-			# Wide round eyes, dark with a cream rim all round: from the level's camera
-			# a small pupil left them reading as two pale discs.
+			# Wide round eyes with small centred pupils.
 			e.outer = Vector4(0.100, 0.104, 0, 0.004)
-			e.pupil = Vector4(0.072, 0.076, 0, 0.003)
-			e.shine = Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)
+			e.pupil = Vector4(0.030, 0.032, 0, 0.002)
+			e.pupil_wave = Vector4(0.05, 0.03, 0, 0)
+			e.pupil_phase = calm_phase
 		SLEEPY:
 			# Closed: one short dark dash, no cream.
 			e.mode = 1
@@ -588,7 +587,13 @@ static func eye_at(expression: StringName, index: int, t: float) -> Dictionary:
 ## The face as it rests: a moving face's first frame (what Reduce motion
 ## holds, still pictures show and flat icons draw), else eye().
 static func still(expression: StringName, index: int) -> Dictionary:
-	return eye_at(expression, index, 0.0) if expression in ANIMATED else eye(expression, index)
+	var found := eye_at(expression, index, 0.0) if expression in ANIMATED else eye(expression, index)
+	return found.merged(ON_A_HEAD[expression], true) if ON_A_HEAD.has(expression) else found
+
+## On a head, seen from the level's camera, wide eyes with small pupils read as two pale discs: there they are dark with a
+## cream rim all round (the flat icons keep their faces).
+const ON_A_HEAD := {SURPRISED: {"pupil": Vector4(0.072, 0.076, 0, 0.003), "pupil_wave": Vector4.ZERO, "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)},
+	STARTLED: {"pupil": Vector4(0.072, 0.080, 0, 0.006), "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)}}
 
 static func is_animated(expression: StringName) -> bool:
 	return expression in ANIMATED
@@ -623,7 +628,6 @@ static func _eye_cached(expression: StringName, index: int) -> Dictionary:
 			e = eye(SURPRISED, index)
 			e.outer = Vector4(0.086, 0.090, 0, 0)
 			e.pupil = Vector4(0.040, 0.044, -0.010, 0)
-			e.shine = Vector4.ZERO
 		else: e = eye(expression, index)
 		_eyes[key] = e
 	return _eyes[key]

@@ -258,11 +258,12 @@ func _holder() -> void:
 func _looks() -> void:
 	var inside := Rect2(10, 10, 1580, 700)
 	var spot := Rect2(700, 60, 200, 60)
-	_same(Bubble._clear(spot, [Rect2(0, 0, 100, 50)], inside), spot, "A bubble with nothing in its way stays over its speaker")
+	var head := Vector2(800, 130)
+	_same(Bubble._clear(spot, [Rect2(0, 0, 100, 50)], inside, head), spot, "A bubble with nothing in its way stays over its speaker")
 	var taken := [Rect2(600, 0, 400, 100), Rect2(650, 100, 300, 40)]
-	var moved: Rect2 = Bubble._clear(spot, taken, inside)
+	var moved: Rect2 = Bubble._clear(spot, taken, inside, head)
 	_check(inside.encloses(moved) and not taken.any(func(each: Rect2) -> bool: return each.intersects(moved)), "It steps off the clock and a friend's chat (%s)" % moved)
-	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside), spot, "With no room anywhere it stays on its speaker")
+	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside, head), spot, "With no room anywhere it stays on its speaker")
 
 ## Nobody hides anybody as a talk starts: who steps aside and where, or how far round the camera goes.
 func _room() -> void:
@@ -290,7 +291,7 @@ func _room() -> void:
 ## A big moment keeps its speaker's head under Skip and Pause and counts what stands in front of it; the small hint is no smaller
 ## than a turn's.
 func _framing() -> void:
-	var high: float = TalkShot.MOMENT_HIGH
+	var high: float = TalkShot.MOMENT_HIGHS[0]
 	_check((high * 0.5 - (1.2 - TalkShot.MOMENT_AIM)) / high * 720.0 >= 70.0, "A head with its hat is under the buttons")
 	var view := TalkCamera.view(Vector3(0, 0.6, 0), 0.0, 6.0, 1.5)
 	var piece := func(at: Vector3, size: Vector3) -> Array: return [AABB(at, size), Transform3D.IDENTITY, AABB(at, size)]

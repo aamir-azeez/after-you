@@ -4,6 +4,7 @@ extends RefCounted
 ## the file asks waiting() first. Without a worker it is written at once.
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 
 ## Text not written yet, by its path, and the paths a worker is writing. Shared with the workers: only under _lock.
 static var _soon: Dictionary = {}
@@ -20,8 +21,8 @@ static func write(file: String, text: String) -> void:
 	if not start: return
 	Reaper.ensure()
 	var thread := Thread.new()
-	# Loaded here, not preloaded: a script cannot preload itself.
-	if thread.start(Callable(load("res://services/later_write.gd"), "_run").bind(file)) == OK:
+	# Fetched, not preloaded: a script cannot preload itself.
+	if thread.start(Callable(LazyScripts.fetch("res://services/later_write.gd"), "_run").bind(file)) == OK:
 		Reaper.adopt(thread)
 	else:
 		_run(file)

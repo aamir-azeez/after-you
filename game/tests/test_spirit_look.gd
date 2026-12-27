@@ -94,12 +94,16 @@ func _test_open_eyes() -> void:
 		_check(sad.outer_wave == Vector4.ZERO and absf(sad.outer.x - sad.outer.y) < 0.01, "Sad eye %d: the main cream outline is smooth and round" % index)
 		_check(sad.pupil_wave.length() > 0.1, "Sad eye %d: the pupil is strongly blobby" % index)
 	_check(Look.eye(Look.SAD, 0).pupil_wave == Look.BLOB_WAVE and Look.eye(Look.SAD, 0).pupil_phase != Look.eye(Look.SAD, 1).pupil_phase, "Sad's pupil is the approved blob, turned differently in each eye")
-	# Surprised and startled: wide, dark eyes with a cream rim, never pale discs.
+	# Surprised: small pupils.
+	for index in range(2):
+		var shape := Look.eye_contours(Look.SURPRISED, index)
+		_check(_area(shape.pupil) / _area(shape.outer) < 0.15, "Surprised eye %d has a small pupil" % index)
+	# On a head, surprised and startled are dark eyes with a cream rim, never pale discs.
 	for expression: StringName in [Look.SURPRISED, Look.STARTLED]:
 		for index in range(2):
-			var shape := Look.eye_contours(expression, index)
-			var ratio := _area(shape.pupil) / _area(shape.outer)
-			_check(ratio > 0.35 and ratio < 0.62, "%s eye %d is dark with a rim (%.2f)" % [expression, index, ratio])
+			var shape := Look.still(expression, index)
+			var ratio: float = shape.pupil.x * shape.pupil.y / (shape.outer.x * shape.outer.y)
+			_check(ratio > 0.35 and ratio < 0.62, "%s eye %d is dark with a rim on a head (%.2f)" % [expression, index, ratio])
 	# Happy: a dome with a flat base, cream along the base under the pupil.
 	var happy := Look.eye(Look.HAPPY, 0)
 	_check(happy.cut.y < 0.0 and happy.cut.w > 0.005, "Happy is a raised dome with cream along its flat base")
