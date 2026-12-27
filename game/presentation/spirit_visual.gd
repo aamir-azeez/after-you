@@ -1137,7 +1137,7 @@ func acting() -> bool:
 	return not _doing.is_empty()
 
 func landing() -> bool:
-	return _doing.has("hit") and _did<float(_doing.hit.back())
+	return TalkActions.busy(_doing,_did)
 
 func _advance_action(delta: float) -> void:
 	var was := _did

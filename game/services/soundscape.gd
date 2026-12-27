@@ -669,7 +669,7 @@ func _cue_variation(key: String, source: String) -> Dictionary:
 	var cause := source.get_slice("|", 0)
 	var kind := source.get_slice("|", 1) if source.contains("|") else key
 	var id := [turn_chapter, turn_stage, cause, kind, key, _next_ordinal(cause + "|" + kind + "|" + key)]
-	var chain: String = cause + "|" + CLIPS[key].resource_path
+	var chain: String = cause + "|" + SoundCues.clip(SoundCues.CUES[key]).resource_path
 	var step := spread_pitch(CUE_RANGES.get(key, Vector2.ZERO), float(last_steps.get(chain, NO_PITCH)), CUE_MIN_MOVE, identity_unit(id + ["step"]))
 	last_steps[chain] = step
 	var span: Vector2 = SoundCues.CUES[key].get("gain", SoundCues.CUE_GAIN)
@@ -864,7 +864,7 @@ func _voice_cue(key: String, step: float, gain: float, bus: String) -> void:
 	var long: bool = cue.get("voice", "") == "long"
 	var voice: AudioStreamPlayer = long_voice if long else voices[next_voice]
 	voice.bus = str(_placing.bus) if _placing != null else bus
-	voice.stream = cue.clip
+	voice.stream = SoundCues.clip(cue)
 	voice.pitch_scale = semitones_to_pitch(step)
 	voice.volume_db = CUE_DB + float(cue.get("db", 0.0)) + gain + (float(_placing.db) if _placing != null else 0.0)
 	voice.play()
@@ -994,7 +994,7 @@ func _aim_place(index: int, pick: int, camera: Camera3D, ears: Vector3, starting
 	_place_names[index] = name
 	_place_fade[index] = 0.0
 	_place_db[index] = _best_db[pick]
-	if not _looped.has(name): _looped[name] = _looping(spec.clip)
+	if not _looped.has(name): _looped[name] = _looping(SoundCues.clip(spec))
 	voice.stream = _looped[name]
 	voice.volume_db = SILENT_DB
 	voice.play(loop_position(name))
@@ -1002,9 +1002,7 @@ func _aim_place(index: int, pick: int, camera: Camera3D, ears: Vector3, starting
 ## Where a place sound's loop stands now: it runs on the clock, heard or not, so one that
 ## comes back after walking away, a pause, a skip or a replay is where it would have been.
 func loop_position(name: String) -> float:
-	var spec: Dictionary = emitter_table[name]
-	var clip: AudioStreamWAV = spec.clip
-	return fposmod(float(_now_msec()) / 1000.0, clip.get_length())
+	return fposmod(float(_now_msec()) / 1000.0, SoundCues.clip(emitter_table[name]).get_length())
 
 func _now_msec() -> int:
 	return Time.get_ticks_msec()

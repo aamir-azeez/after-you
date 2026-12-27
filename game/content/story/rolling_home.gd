@@ -1,6 +1,7 @@
 extends RefCounted
 ## What the story puts into the level, over its dressing. Fields: content/story/layer.gd.
 const DATA := {
+	"before": "fog-marsh",
 	"places": {
 		"rolling_1": {"on": "ball:rolled"},
 		"rolling_2": {"on": "pad:heavy-pad"},

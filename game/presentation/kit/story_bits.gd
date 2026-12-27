@@ -1,0 +1,20 @@
+extends RefCounted
+## The shared set of small story props (assets/models/story_bits.glb): each part is one "story_bit" {model, part}, and
+## these are the colours its slots start from, so a level places a part by name alone. A row's own colours go over them.
+## A part stands on its own origin. model_faces and bag_eyes go on model_house's and paper_bag's own spot; model_bell
+## hangs (0.232, 0.218, -0.02) m from model_house's; model_ball turns about its middle and hill_picture* about
+## theirs; a cup sits 0.022 m up on a saucer.
+const MODEL := "res://assets/models/story_bits.glb"
+const COLORS := {
+	"wood": Color("7d5e45"), "wood_light": Color("b08a62"), "wood_dark": Color("5e3f2a"), "china": Color("f4ead2"),
+	"trim": Color("6f94b8"), "paper": Color("f4ecd8"), "ink": Color("6a4bb5"), "tin": Color("4d5a66"),
+	"plaster": Color("efe2c4"), "roof": Color("b5654a"), "window": Color("4a3b36"), "soil": Color("6b5240"),
+	"picture": Color("bfe0ea"), "hill": Color("6f9a5c"), "leaf": Color("7fa36a"), "leaf_dark": Color("5f8452"),
+	"shell": Color("f0c9a8"), "stone": Color("c9b79a"), "stone_dark": Color("a3906f"), "orange": Color("f08c3a"),
+	"teal": Color("3fa89c"), "stripe": Color("c4574a"), "brass": Color("d3a64f"), "glass": Color("bfe0ea"),
+	"cabbage": Color("8fbd6c"), "snail": Color("e3c292"), "snail_shell": Color("b5654a"), "bag": Color("c49a6c"),
+	"bread": Color("e3bd7d"), "filling": Color("8fbd6c"), "cloth": Color("efe2c4"), "cheese": Color("f2c14e"),
+	"sock": Color("9a9aa0"), "cactus": Color("6f9f62"), "cactus_flat": Color("c5dc8f"), "pot": Color("b97b5a"), "apple": Color("d9574a"),
+	"silver": Color("cdd3da"), "pudding": Color("c98a52"), "cream": Color("fbf3df"), "book": Color("e68aa6"), "gold": Color("e2b25e"),
+	"eye": Color("3b3330"),
+}

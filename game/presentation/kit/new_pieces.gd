@@ -612,6 +612,10 @@ func models() -> Dictionary:
 		for stop: String in entry.stops: found[stop] = (entry.piece.roots as Array).duplicate()
 	return found
 
+## The ladders that never move (a stair's that is no pull-up).
+func fixed_ladders() -> Array:
+	return _ladders.keys().filter(func(id: String) -> bool: return _ladders[id].fixed)
+
 func moving_nodes() -> Array:
 	var nodes: Array = []
 	for entry: Dictionary in _platforms: nodes.append_array(entry.piece.moving_parts())

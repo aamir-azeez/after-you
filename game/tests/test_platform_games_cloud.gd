@@ -13,6 +13,12 @@ const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const RelayJourney = preload("res://services/relay_journey.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
+const Unlocks = preload("res://services/chapter_unlocks.gd")
+const Unlocked = preload("res://tests/unlock_fixture.gd")
+## What 0.9.0 accepts in a copy (its cloud_save_bundle.gd validated()), as data.
+const FIELDS_090 := ["schema_version", "settings", "completed", "replays", "removed_replays", "keepsakes", "journals", "hard"]
+const ID_090 := "^[a-z0-9][a-z0-9_-]{0,63}$"
+const ENTRIES_090 := 256
 const HOUSE := "a-house-for-two@2"
 const HardMode = preload("res://services/hard_mode.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
@@ -247,6 +253,7 @@ func _run() -> void:
 	_check(not junk.ok and slot5.resolves == 0 and slot5.commits == 0, "Never resolve a conflict over a copy this build cannot read")
 
 	await _sources_apply(dir)
+	await _kept_record(dir)
 
 	for name: String in DirAccess.get_files_at(dir): DirAccess.remove_absolute(dir.path_join(name))
 	DirAccess.remove_absolute(dir)
@@ -262,6 +269,111 @@ class FakeMain extends Node:
 	var mode := "home"
 	var applied_settings := 0
 	func _apply_settings() -> void: applied_settings += 1
+
+## A phone on this build: its own keepsake ledger, record and cloud sources.
+func _phone(dir: String, name: String) -> Dictionary:
+	var host := FakeMain.new()
+	root.add_child(host)
+	host.saves = LocalSave.new(dir.path_join(name + "-journey.json"))
+	host.saves.load_data()
+	host.home_keepsakes = HomeKeepsakes.new(dir.path_join(name + "-keepsakes.json"))
+	host.home_keepsakes.load_data()
+	var sources: RefCounted = Sources.new(host, State.new(dir.path_join(name + "-state.json")))
+	sources.journal_paths = {}
+	sources.hard_path = dir.path_join(name + "-hard.json")
+	sources.kept_path = dir.path_join(name + "-kept.json")
+	return {"host": host, "sources": sources}
+
+func _clear(phone: Dictionary, levels: Array) -> void:
+	var marks := {}
+	for key: String in Unlocks.chain():
+		if key.get_slice("@", 0) in levels:
+			for place: Dictionary in Unlocked.cleared(key): marks[place.id] = {"solo": true}
+	_check(phone.host.home_keepsakes.adopt_earned(marks), "Clears are kept")
+
+## What the chapter lists would show on the phone now.
+func _levels_open(phone: Dictionary) -> Array:
+	var progress := Unlocks.progress(phone.host.home_keepsakes.earned_descriptors(), {}, {}, true)
+	var state := Unlocks.keep(progress, "", true, phone.sources.kept_path)
+	return Unlocks.chain().filter(func(key: String) -> bool: return Unlocks.reached(key, state))
+
+## A copy as it comes back from the slot.
+func _through_slot(bundle: Dictionary) -> Dictionary:
+	return Bundle.decode(Bundle.encode(bundle))
+
+## A copy from `from`, applied on a phone with nothing on it.
+func _restored(dir: String, name: String, from: Dictionary) -> Dictionary:
+	var phone := _phone(dir, name)
+	var copy := _through_slot(await from.sources.collect())
+	_check(await phone.sources.apply(Bundle.merge(await phone.sources.collect(), copy)), "%s: the copy applies" % name)
+	return phone
+
+## The copy as 0.9.0 reads it, checked against its own rules: only the fields and ids it accepts, so it keeps them
+## when it joins copies.
+func _read_by_090(bytes: PackedByteArray) -> Dictionary:
+	var raw: Dictionary = JSON.parse_string(bytes.slice(8).decompress(bytes.decode_u32(4), FileAccess.COMPRESSION_ZSTD).get_string_from_utf8())
+	var id := RegEx.create_from_string(ID_090)
+	_check(raw.size() == 7 + int(raw.has("hard")) and raw.keys().all(func(field: String) -> bool: return field in FIELDS_090), "No field 0.9.0 does not know: %s" % [raw.keys()])
+	_check(raw.completed.size() <= ENTRIES_090 and raw.completed.keys().all(func(key: String) -> bool: return id.search(key) != null and raw.completed[key] == true), "0.9.0 accepts the entries: %s" % [raw.completed])
+	return raw
+
+## The record of what the old chapter order had open travels with cloud save.
+func _kept_record(dir: String) -> void:
+	var lighthouse := Unlocks.chain_key("sleeping-lighthouse")
+	# A new player: an empty record, made at the first clear, then on past Rolling Home.
+	var newcomer := _phone(dir, "new")
+	_clear(newcomer, ["first-steps"])
+	_levels_open(newcomer)
+	_clear(newcomer, ["relay-isles", "high-and-low", "the-falls", "rolling-home"])
+	var had := _levels_open(newcomer)
+	_check(not lighthouse in had and newcomer.sources.stamp().contains("new-kept.json"), "A new player has no Sleeping Lighthouse, and the record alone changes the sources' stamp")
+	var copy: Dictionary = await newcomer.sources.collect()
+	_check(Bundle.kept_record(copy) == [], "An empty record is carried too")
+	var restored: Dictionary = await _restored(dir, "new-restored", newcomer)
+	_check(Unlocks.record(restored.sources.kept_path) == [] and _levels_open(restored) == had, "Restored, a new player has exactly the levels they had: %s" % [_levels_open(restored)])
+	# A player who updated: the old order's levels and no others after later clears.
+	var updated := _phone(dir, "updated")
+	_clear(updated, ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh"])
+	_levels_open(updated)
+	_clear(updated, ["rolling-home"])
+	had = _levels_open(updated)
+	_check(lighthouse in had, "An updated player keeps the Sleeping Lighthouse")
+	var moved: Dictionary = await _restored(dir, "updated-restored", updated)
+	_check(_levels_open(moved) == had, "Restored, an updated player has exactly the levels they had: %s" % [_levels_open(moved)])
+	var raw := _read_by_090(Bundle.encode(await updated.sources.collect()))
+	_check(raw.completed.has(Bundle.KEPT) and raw.completed.has(Bundle.KEPT_PREFIX + "sleeping-lighthouse"), "0.9.0 keeps the record's entries: %s" % [raw.completed])
+	# Every level finished, recorded and stamped at once still fits what 0.9.0 reads, and comes back whole.
+	var levels: Array = Registry.offered_keys().map(func(key: String) -> String: return key.get_slice("@", 0))
+	var cleared := {}
+	var stamped := {}
+	for level: String in levels:
+		cleared[level] = true
+		stamped[level] = true
+	stamped[levels[0]] = false
+	var full := Bundle.encode(Bundle.collect({"completed": cleared}, 0, {}, {}, {}, levels, stamped))
+	_read_by_090(full)
+	_check(Bundle.stamp_marks(Bundle.decode(full)) == stamped, "Every stamp comes back, landed or still to land")
+	_check(moved.host.saves.data.completed.is_empty(), "The record is never taken as anything finished")
+	# A copy without the record (an older build's) is judged from its clears, as before.
+	var older := _phone(dir, "older")
+	_clear(older, ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh"])
+	var bare: Dictionary = await older.sources.collect()
+	_check(Bundle.kept_record(bare) == null, "A phone with no record says nothing about one")
+	var from_older: Dictionary = await _restored(dir, "older-restored", older)
+	_check(Unlocks.record(from_older.sources.kept_path) == null and lighthouse in _levels_open(from_older), "An older copy restores as before")
+	# Both phones have a record: the union, in the joined copy and on the phone.
+	var one := _phone(dir, "one")
+	var two := _phone(dir, "two")
+	_check(Unlocks.add_record(["sleeping-lighthouse"], one.sources.kept_path) and Unlocks.add_record(["rolling-home"], two.sources.kept_path), "Two records")
+	var both := Bundle.merge(_through_slot(await one.sources.collect()), await two.sources.collect())
+	var joined: Array = Bundle.kept_record(both)
+	joined.sort()
+	_check(joined == ["rolling-home", "sleeping-lighthouse"], "The joined copy holds both")
+	_check(await two.sources.apply(both), "It applies")
+	var on_phone: Array = Unlocks.record(two.sources.kept_path)
+	on_phone.sort()
+	_check(on_phone == joined, "And the phone keeps both")
+	for phone: Dictionary in [newcomer, restored, updated, moved, older, from_older, one, two]: phone.host.free()
 
 ## The real sources against temp files: what applies through the owners, and what never does.
 func _sources_apply(dir: String) -> void:

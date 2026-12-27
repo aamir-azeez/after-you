@@ -13,6 +13,7 @@ const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Feelings = preload("res://presentation/feelings.gd")
 const TalkActions = preload("res://services/talk_actions.gd")
 const FOLDER := "res://assets/characters/"
+const INK := "res://presentation/kit/ink_circle.gd"
 ## The model's eye names the pips' face has no shape for.
 const EYES := {"thinking": Look.HUH, "thinkingside": Look.HUH}
 ## It turns to a pip this near (m), at most this far round from the way it faces (radians).
@@ -28,6 +29,10 @@ const FACES := 0.3
 const TURN_FIRST := 0.45
 const LOOPED := 1.6
 const GIVE := 0.2
+## Spoken to, it leaves its own work (rest()) and goes back to it this many seconds after the last word; and a clip that keeps
+## time with a sound is set right when it is this far out.
+const BACK_TO_WORK := 6.0
+const OUT_OF_TIME := 0.06
 ## It draws back for room (services/talk_actions.gd "reach") in this many seconds.
 const DRAWS_BACK := 0.3
 
@@ -43,6 +48,8 @@ var _meta: Dictionary = {}
 var _player: AnimationPlayer
 var _body: Node3D
 var _parts := {}
+## How each of those parts stands before any pose: a clip may turn only some of them, and a pose must not pile up.
+var _rest := {}
 var _face: RefCounted
 var _eyes: Array[Node3D] = []
 var _clip := ""
@@ -72,6 +79,15 @@ var _to := Vector3.INF
 var _speed := 0.0
 ## The eyes' height with none of the steep face.
 var _eye_rest := 0.0
+## What it does when nobody asks for anything, and where; whether that keeps time with a place sound, whose clock is `beat` when
+## something sets it; and how long nobody has spoken.
+var _own := "idle"
+var _home := Vector3.INF
+var _in_time := false
+var beat := NAN
+var _quiet := INF
+## The rings its clip throws up (kit/ink_circle.gd), while it does.
+var _pops: Array[MeshInstance3D] = []
 
 static func path(id: String) -> String:
 	return (FOLDER + id + ".glb").simplify_path()
@@ -86,6 +102,8 @@ func setup(id: String, yaw: float) -> void:
 	add_child(body)
 	_body = body
 	_parts = Feelings.parts(body)
+	for group: String in _parts:
+		for part: Node3D in _parts[group]: _rest[part] = part.transform
 	var marks: Dictionary = _meta.get("marks", {})
 	for key: String in marks: (body.find_child(marks[key], true, false) as Node3D).visible = key in _meta.get("marks_shown", [])
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
@@ -99,6 +117,20 @@ func setup(id: String, yaw: float) -> void:
 	_play("idle")
 	advance(0.0, PackedVector3Array(), true)
 
+## What it does here by itself instead of standing: its clip `clip`, goes on while it is left alone where it stands now. `in_time`: with
+## a place sound's loop (services/soundscape.gd loop_position), so what is heard is what is seen.
+func rest(clip: String, in_time: bool) -> void:
+	if not _meta.clips.has(clip): return
+	_own = clip
+	_home = position
+	_in_time = in_time
+	_posed = false
+	_play(_rests())
+
+## Whether it is at that work, to be heard.
+func at_work() -> bool:
+	return _own != "idle" and _clip == _own and is_visible_in_tree()
+
 ## Shows `feeling` (presentation/feelings.gd) with a line it says for `seconds`, or with one it only hears (`aloud` false):
 ## the model's own clip for it when it has one, else its face and a move of the body. One who only hears it while doing an
 ## action goes on with that, and shows it in the face and body.
@@ -107,6 +139,7 @@ func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) 
 	if not busy: end_action()
 	_scene = false
 	_pace = 1.0
+	_quiet = -seconds
 	_talking = seconds if aloud else 0.0
 	var asked := Feelings.entry(feeling)
 	var clip := str(asked.get("clip", ""))
@@ -158,9 +191,9 @@ func let_go() -> void:
 func acting() -> bool:
 	return not _doing.is_empty()
 
-## Its action has a hit still to come.
+## Its action still has its hit, or its first moment, to come.
 func landing() -> bool:
-	return _doing.has("hit") and _did / (_stretch(_doing.clip) if _doing.has("clip") else 1.0) < float(_doing.hit.back())
+	return TalkActions.busy(_doing, _did / (_stretch(_doing.clip) if _doing.has("clip") else 1.0))
 
 ## The seconds from do_action(row, aim) to its first hit, its turn there included; 0 for an action that never lands.
 func lead(row: Dictionary, aim: Vector3) -> float:
@@ -181,7 +214,8 @@ func _toward(point: Vector3) -> float:
 	return atan2(point.x - global_position.x, point.z - global_position.z)
 
 func _rests() -> String:
-	return "talk" if _talking > 0.0 and not _scene else "idle"
+	if _talking > 0.0 and not _scene: return "talk"
+	return _own if _own != "idle" and _quiet >= BACK_TO_WORK and position.distance_squared_to(_home) < 0.001 else "idle"
 
 func _begin() -> void:
 	_did = 0.0
@@ -226,8 +260,8 @@ func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0) -
 	_pace = pace
 	var known: Array = clips.map(func(clip: Variant) -> String: return str(Feelings.LIST.get(str(clip), {}).get("clip", clip))).filter(func(clip: String) -> bool: return _meta.clips.has(clip))
 	if not known.is_empty(): _play(known[0])
-	elif _clip != "idle": _play("idle")
-	if since < 0.0: return
+	elif _clip != _rests(): _play(_rests())
+	if since < 0.0 or (_in_time and _clip == _own): return
 	var length := _player.get_animation(_clip).length
 	_age = fmod(since * pace, length) if bool(_meta.clips[_clip].loop) else minf(since * pace, length)
 	_player.play(_clip, 0.0)
@@ -284,6 +318,7 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	_talking = maxf(0.0, _talking - delta)
 	_age += delta * _pace
 	_felt += delta
+	_quiet += delta
 	if _felt >= _stays: _calm()
 	if acting(): _go_on(delta, reduced)
 	var info: Dictionary = _meta.clips[_clip]
@@ -295,9 +330,12 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 		if floorf((at_listed - tap) / length) > floorf((at_listed - delta * _pace / stretch - tap) / length): tapped.emit(str(info.tap))
 	if acting() and _doing.get("clip", "") == _clip: pass
 	elif at_listed >= length and not bool(info.loop): _play(_rests())
-	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop) and not walking(): _play("idle")
+	elif _talking <= 0.0 and _clip != _rests() and bool(info.loop) and not walking(): _play(_rests())
+	if _in_time and _clip == _own and not reduced: _keep_time()
 	info = _meta.clips[_clip]
-	if not reduced or not _posed: _player.advance(0.0 if reduced else delta * _pace)
+	if not reduced or not _posed:
+		_rest_parts()
+		_player.advance(0.0 if reduced else delta * _pace)
 	_posed = true
 	_given = move_toward(_given, 1.0 if acting() and _did >= 0.0 and _doing.has("clip") else 0.0, delta / GIVE)
 	if not reduced and (not _feeling.is_empty() or acting()): Feelings.lay(_body, _parts, _pose())
@@ -311,8 +349,10 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	var own: bool = acting() and _doing.get("clip", "") == _clip and eyes != "normal"
 	if not own and _felt > 0.0 and not _feeling.is_empty() and _feeling.face != Look.NORMAL: face = _feeling.face
 	if _did >= 0.0 and _doing.has("mood") and not _doing.has("clip"): face = Feelings.entry(_doing.mood).face
-	_face.request(face, reduced)
+	# A model may draw its own look for one of these ("faces" in its json).
+	_face.request(StringName(_meta.get("faces", {}).get(String(face), face)), reduced)
 	_face.advance(delta, reduced)
+	if not reduced: _throw_ink(info, at)
 	var lid := 1.0
 	for blink: float in info.blinks:
 		if not reduced and at >= blink and at < blink + 0.13 and Look.is_open(_face.shown): lid = 0.06 if absf(at - blink - 0.065) < 0.033 else 0.5
@@ -356,6 +396,27 @@ func face_to(camera: Camera3D) -> void:
 		if mesh.get_blend_shape_count() > 0: mesh.set_blend_shape_value(0, weight)
 	for eye: Node3D in _eyes: eye.position.y = _eye_rest + weight * float(_meta.get("eye_rise", 0.0))
 	_face.place_eyes(_eyes, Vector2.ZERO)
+
+## Its clip stands where the sound's loop does.
+func _keep_time() -> void:
+	var length := _player.get_animation(_clip).length
+	var want := fposmod(float(Time.get_ticks_msec()) / 1000.0 if is_nan(beat) else beat, float(_meta.clips[_clip].length)) * _stretch(_clip)
+	if absf(wrapf(want - _age, -length * 0.5, length * 0.5)) < OUT_OF_TIME: return
+	_age = want
+	_player.seek(want, true)
+
+## Rings fly up where a clip with "ink" ({"at" in the model's own units, "size" m}) lands its first hit.
+func _throw_ink(info: Dictionary, at: float) -> void:
+	if not info.has("ink"):
+		for pop: MeshInstance3D in _pops: pop.queue_free()
+		_pops.clear()
+		return
+	var ink: GDScript = LazyScripts.fetch(INK)
+	if _pops.is_empty(): _pops = ink.pops(self, float(info.ink.size))
+	ink.pose_pops(_pops, Vector3(info.ink.at[0], info.ink.at[1], info.ink.at[2]) * float(_meta.scale), at - float(info.hits[0]))
+
+func _rest_parts() -> void:
+	for part: Node3D in _rest: part.transform = _rest[part]
 
 ## How much longer the model's clip runs than its file lists it (a model exported at another frame rate): the file's times
 ## are stretched by it, so no clip is cut short and its eyes and taps keep their moments.

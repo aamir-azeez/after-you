@@ -85,7 +85,7 @@ func _span(rect: Rect2, foot: float, head: float, overrun: float, flat: bool) ->
 	var piece: RefCounted = Ladder.build(rect, foot, head, true, true, holder, overrun, flat)
 	var rungs: Array[Vector3] = []
 	var rails: Array[Vector3] = []
-	for part: Node3D in piece.moving_parts():
+	for part: Node3D in piece.root.get_children():
 		# A rung is scaled wide across the ladder; a rail tile is only scaled long.
 		var wide := absf(part.transform.basis.x.length() - 1.0) > 0.02
 		(rungs if wide else rails).append(part.position)

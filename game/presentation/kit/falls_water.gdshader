@@ -32,6 +32,10 @@ uniform float clock = 0.0;
 uniform float edge_reach = 0.4;
 uniform float edge_wave = 1.0;
 
+// The model's own height at each spot of running water: what stretches the
+// pattern where the water drops (fragment).
+varying float height;
+
 float hash12(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 
 float noise(vec2 p) {
@@ -42,6 +46,7 @@ float noise(vec2 p) {
 }
 
 void vertex() {
+	height = VERTEX.y;
 	// Splash and mist: a quad that leaves its landing spot, rises and falls
 	// back (a splash) or drifts up and thins (mist), always facing the camera.
 	if (COLOR.a < 0.75) {
@@ -89,11 +94,13 @@ void fragment() {
 		float length_m = UV2.y;
 		float across = UV.x * width;
 		float to_end = length_m - UV.y;
-		// Faster and longer streaks once the water drops.
-		float along = UV.y - clock * mix(1.1, 2.1, falling);
-		// The streaks lengthen as soon as the water bends over the lip (not only
-		// at the foot), so the crest and face read as running water, never a
-		// flat slab of round flecks. The flat river above keeps its ripples.
+		// Faster and longer streaks once the water drops: half of each metre
+		// fallen is taken back off the way run, so the pattern is twice as long
+		// and twice as fast on a drop and unchanged on the flat. Only the clock
+		// may scroll it, at one speed: a speed or a scale that changes along the
+		// strip would squeeze the pattern tighter every second the clock runs,
+		// into square flecks.
+		float along = UV.y + height * 0.5 - clock * 1.1;
 		// A widening stream (the springs' beds): its streaks fan out from the
 		// narrow end, each on its own line of UV.x, instead of running parallel.
 		// COLOR.r carries the widest row's width (m, 0.55 to 0.95 for 0 to 8; 1: no fan).
@@ -103,17 +110,15 @@ void fragment() {
 		// there (no pixel-fine zigzag) and the streaks come in as it widens.
 		float detail = smoothstep(0.4, 0.9, width / max(fan_wide, width));
 		float run = smoothstep(0.0, 0.25, falling);
-		float stretch = mix(0.9, 0.5, run);
-		float run_b = stretch * mix(1.4, 1.2, run);
-		float a = noise(vec2(across_fan * 7.0, along * stretch));
-		float b = noise(vec2(across_fan * 19.0 + 3.1, along * run_b));
-		// On the flat shelves (run 0) the ripples are long and soft, never round flecks.
+		float a = noise(vec2(across_fan * 7.0, along * 0.9));
+		float b = noise(vec2(across_fan * 19.0 + 3.1, along * 1.2));
+		// The ripples are long and soft, never round flecks.
 		// Seen from far (a wide or zoomed-out camera, a small screen) a noise cell
 		// shrinks under a few pixels and its flecks crawl as white speckle. Each
 		// octave fades to its average once its cells are under about 3 pixels, so
 		// the face stays smooth water from any camera and graphics level.
-		vec2 foot_a = fwidth(vec2(across_fan * 7.0, along * stretch));
-		vec2 foot_b = fwidth(vec2(across_fan * 19.0, along * run_b));
+		vec2 foot_a = fwidth(vec2(across_fan * 7.0, along * 0.9));
+		vec2 foot_b = fwidth(vec2(across_fan * 19.0, along * 1.2));
 		a = mix(a, 0.5, smoothstep(0.2, 0.45, max(foot_a.x, foot_a.y)));
 		b = mix(b, 0.5, smoothstep(0.2, 0.45, max(foot_b.x, foot_b.y)));
 		// Streaks that pull apart the nearer the foot: more gaps.
@@ -134,7 +139,7 @@ void fragment() {
 		float fringe = sheet * (1.0 - smoothstep(0.0, ragged * 0.6, edge)) * 0.35;
 		// Fine glints running down with the water.
 		// Soft, long glints running down with the water (not square dots).
-		vec2 gcell = vec2(across * 22.0, along * 2.6);
+		vec2 gcell = vec2(across * 22.0, along * 4.0);
 		vec2 gin = sin(fract(gcell) * 3.14159);
 		float glint = step(0.99, hash12(floor(gcell))) * gin.x * gin.y * falling * (1.0 - smoothstep(0.25, 0.5, max(fwidth(gcell.x), fwidth(gcell.y))));
 		float bright = clamp(streak * 0.85 + white * 0.55 + glint + crest * 0.45 + fringe, 0.0, 1.0);
@@ -144,7 +149,7 @@ void fragment() {
 		float thin = mix(1.0, 0.62, falling * smoothstep(0.0, length_m, UV.y) * (1.0 - crest));
 		// The foot breaks up: noise eats the water away over its last metre or so
 		// instead of ending in a line, and the foam and spray take over.
-		float noise_foot = noise(vec2(across * 5.0 + 11.0, along * 1.4));
+		float noise_foot = noise(vec2(across * 5.0 + 11.0, along * 2.0));
 		float dissolve = mix(1.0, smoothstep(0.0, 1.0, (to_end + (noise_foot - 0.5) * 0.9) / 1.1), falling * mix(0.75, 1.0, sheet));
 		// Faded in where it starts, so the stream above the top lip comes from
 		// the banks rather than ending square.

@@ -18,6 +18,7 @@ const HoseRun = preload("res://presentation/kit/hose_run.gd")
 const Gull = preload("res://presentation/kit/gull.gd")
 const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
 const EndingSet = preload("res://presentation/kit/ending_set.gd")
+const InkCircle = preload("res://presentation/kit/ink_circle.gd")
 const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
@@ -50,6 +51,9 @@ const SOIL := Color("6b5240")
 ## The little lighthouse's red bands and cap.
 const STRIPE := Color("c4574a")
 
+## The slot colours a "story_bit" of any other model than kit/story_bits.gd's starts from; its row's "colors" go over them.
+const BIT_COLORS := {"stool": Color("5e3f2a"), "wood": TIMBER, "wood_light": TIMBER_LIGHT, "wood_dark": TIMBER_DARK, "leaf": LEAF, "leaf_dark": LEAF_DARK, "stone": STONE, "stone_dark": STONE_DARK, "plaster": PLASTER, "roof": ROOF, "pot": POT, "rope": ROPE}
+
 ## Kinds lower than this (metres) never hide a spirit or a control.
 const LOW := 0.16
 ## The share of a kind's footprint (extent()) that rests on the ground: a
@@ -62,8 +66,8 @@ const HUNG := ["ivy", "shelf", "frame", "basket"]
 ## Kinds that are only light lying on whatever is under them.
 const GLOWS := ["light_pool"]
 ## Kinds set into what the world builds (a falls pouring through the gorge
-## wall, the wheel turning in the mill's race, the Lighthouse's keep built with its gallery deck): they stand where they are put.
-const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "lighthouse"]
+## wall, the wheel turning in the mill's race, the Lighthouse's keep built with its gallery deck, a jetty over the water): they stand where they are put.
+const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "pier", "lighthouse"]
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
 const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1}
@@ -118,7 +122,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"tuft": radius = 0.08 * s; height = 0.012
 		"bank":
 			var r: Array = spec.rect
-			return {"rect": Rect2(Vector2(float(r[0]), float(r[1])) / 100.0, Vector2(float(r[2] - r[0]), float(r[3] - r[1])) / 100.0), "height": float(spec.get("height", 12)) / 100.0 + 0.3, "base": float(spec.get("y", 0)) / 100.0 - 0.3, "flat": false}
+			return {"rect": Rect2(Vector2(float(r[0]), float(r[1])) / 100.0, Vector2(float(r[2] - r[0]), float(r[3] - r[1])) / 100.0), "height": (float(spec.get("height", 12)) + float(spec.get("deep", 30))) / 100.0, "base": (float(spec.get("y", 0)) - float(spec.get("deep", 30))) / 100.0, "flat": false}
 		"rock": radius = 0.3 * s; height = 0.2 * s
 		"lantern": radius = 0.2 * s; height = 0.9 * s
 		"lamp_post": radius = 0.16 * s; height = 1.45 * s
@@ -157,6 +161,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"hose_run": return HoseRun.extent(spec)
 		"pipe_oddity": half = PipeOddity.half(spec); height = PipeOddity.height(spec)
 		"ending_set": return EndingSet.extent(spec)
+		"pier": half = Vector2(float(spec.get("length", PIER.x)), float(spec.get("width", PIER.y))) / 200.0 + Vector2.ONE * PIER_EDGE; height = float(spec.get("deep", PIER_DEEP)) / 100.0
 		"mill_wheel": half = Vector2(MILL_WHEEL_RADIUS + 0.12, 0.25) * s; height = (MILL_WHEEL_RADIUS * 2.0 + 0.2) * s
 		"windmill": radius = 2.0 * s; height = 5.45 * s
 		"stilt_hut": half = Vector2(1.21, 1.46) * s; height = 3.65 * s
@@ -166,6 +171,16 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"post_box": radius = 0.2 * s; height = 1.19 * s
 		"reeds": radius = 0.16 * s; height = 0.78 * s
 		"stamp_desk": half = Vector2(0.38, 0.24) * s; height = 0.87 * s
+		"ink_circle": radius = InkCircle.radius_of(spec); height = 0.0
+		"ink_steps":
+			var path := InkCircle.points(spec)
+			var walk := Rect2(path[0], Vector2.ZERO)
+			for point: Vector2 in path: walk = walk.expand(point)
+			return {"rect": walk.grow(0.09), "height": 0.0, "base": float(spec.get("y", 0)) / 100.0, "flat": true}
+		"keeper_desk": half = Vector2(0.56, 0.42) if spec.get("loose", false) else Vector2(0.27, 0.42); height = 0.15
+		"story_bit":
+			var box := Models.bounds(_bit_path(spec), _bit_part(spec))
+			half = Vector2(maxf(absf(box.position.x), absf(box.end.x)), maxf(absf(box.position.z), absf(box.end.z))) * s; height = box.end.y * s
 		"washing_line": half = Vector2(0.76, 0.1) * s; height = 1.02 * s
 		"fishing_rod": half = Vector2(0.14, 0.46) * s; height = 0.9 * s
 		"rope_coil": radius = 0.17 * s; height = 0.08 * s
@@ -186,7 +201,9 @@ static func extent(spec: Dictionary) -> Dictionary:
 	var footprint := Rect2(at - half, half * 2.0) if half != Vector2.ZERO else Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
 	if half != Vector2.ZERO and absf(fmod(float(spec.get("rot", 0)), 180.0)) > 45.0 and absf(fmod(float(spec.get("rot", 0)), 180.0)) < 135.0:
 		footprint = Rect2(at - Vector2(half.y, half.x), Vector2(half.y, half.x) * 2.0)
-	var base := float(spec.get("y", 0)) / 100.0 - float(BELOW.get(kind, SpaceSet.hangs(kind))) * s
+	# A pier's "y" is its walking top and its piles go "deep" under it, so it is as tall as that and stands that far down.
+	var base := float(spec.get("y", 0)) / 100.0 - (height if kind == "pier" else float(BELOW.get(kind, SpaceSet.hangs(kind))) * s)
+	if bool(spec.get("rail", false)): height += 0.38
 	if kind == "ivy": base -= float(spec.get("length", 60)) / 100.0
 	return {"rect": footprint, "height": height + float(BELOW.get(kind, SpaceSet.hangs(kind))) * s, "base": base, "flat": height <= 0.02 or kind in ["ivy"], "wall": bool(spec.get("wall", false))}
 
@@ -324,6 +341,12 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"hose_run": HoseRun.build(root, spec)
 		"pipe_oddity": PipeOddity.build(root, spec)
 		"ending_set": EndingSet.build(root, spec)
+		"pier":
+			_pier(root, spec)
+			# "rail": a plain railing across its -x end, scenery like the pier.
+			if bool(spec.get("rail", false)):
+				var half := Vector2(float(spec.get("length", PIER.x)), float(spec.get("width", PIER.y))) / 200.0
+				_fence(root, Vector2(0.05 - half.x, 0.04 - half.y), Vector2(0.05 - half.x, half.y - 0.04), 1.0)
 		"windmill": _windmill(root, s)
 		"stilt_hut": Models.still(LANDMARKS + "stilt_hut.glb", "stilt_hut", LANDMARK_COLORS, root).scale = Vector3.ONE * s
 		"sunken_boat": Models.still(LANDMARKS + "sunken_boat.glb", "sunken_boat", LANDMARK_COLORS, root).scale = Vector3.ONE * s
@@ -331,7 +354,11 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"reed_bed": Models.still(LANDMARKS + "reed_bed.glb", "reed_bed", LANDMARK_COLORS, root).scale = Vector3.ONE * s
 		"post_box": _post_box(root, s)
 		"reeds": _reeds(root, s, int(absf(float(spec.at[0]) * 3.0 + float(spec.at[1]) * 7.0)))
-		"stamp_desk": _stamp_desk(root, s)
+		"stamp_desk": _stamp_desk(root, s, spec.has("clerk"))
+		"ink_circle": InkCircle.build(root, spec)
+		"ink_steps": InkCircle.build_steps(root, spec)
+		"keeper_desk": LazyScripts.fetch("res://presentation/kit/keeper_desk.gd").build(root, spec)
+		"story_bit": _story_bit(root, spec, s)
 		"washing_line": _washing_line(root, s)
 		"fishing_rod": _fishing_rod(root, s)
 		"rope_coil": _rope_coil(root, s, bool(spec.get("lean", false)))
@@ -348,6 +375,29 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		_box(Vector3(width, wade + 0.02, width), TIMBER_DARK, Vector3(0, -wade * 0.5 + 0.01, 0), root).name = "WadePole"
 	ContactShadows.prop(root, spec)
 	return root
+
+## The model and part a row that names none stands as.
+const BIT_MODEL := "keeper_desk"
+const BIT_PART := "stool"
+## The shared set of small props, which brings its own colours (kit/story_bits.gd).
+const BIT_SET := "story_bits"
+
+## A small story prop with no kind of its own: "model" (assets/models/<model>.glb),
+## "part" (the model's name when not given), "colors" {slot: hex} over the set's own or BIT_COLORS.
+## The part stands on the prop's spot.
+static func _bit_path(spec: Dictionary) -> String:
+	return MODEL_DIR + str(spec.get("model", BIT_MODEL)) + ".glb"
+
+static func _bit_part(spec: Dictionary) -> String:
+	return str(spec.get("part", spec.get("model", BIT_PART)))
+
+static func _story_bit(root: Node3D, spec: Dictionary, s: float) -> void:
+	var colors: Dictionary = (LazyScripts.fetch("res://presentation/kit/story_bits.gd").COLORS if str(spec.get("model", BIT_MODEL)) == BIT_SET else BIT_COLORS).duplicate()
+	for slot: String in spec.get("colors", {}): colors[slot] = Color(str(spec.colors[slot]))
+	var path := _bit_path(spec)
+	var part := _bit_part(spec)
+	var node := Models.still(path, part, colors, root, false)
+	node.transform = Transform3D(Models.transform(path, part).basis.scaled(Vector3.ONE * s), Vector3.ZERO)
 
 ## A Blender model's still part (kit/models.gd), scaled from its foot.
 static func _model(root: Node3D, model: String, part: String, colors: Dictionary, scale: Vector3) -> Node3D:
@@ -712,6 +762,16 @@ static func _hedge(root: Node3D, from: Vector2, to: Vector2, s: float) -> void:
 		bloom.position = Vector3(at.x, (size.y - s) * 0.5, at.y)
 		bloom.rotation.y = turn
 
+## A plank jetty on piles standing in water, its walking top at the prop's own height: "length" along its x, "width" and
+## "deep", how far down its piles go (cm). The planks of the Falls ending's dock (kit/ending_set.gd).
+const PIER := Vector2(200, 80)
+const PIER_DEEP := 86.0
+## How far its planks overhang its size, each side (metres).
+const PIER_EDGE := 0.05
+static func _pier(root: Node3D, spec: Dictionary) -> void:
+	var size := Vector2(float(spec.get("length", PIER.x)), float(spec.get("width", PIER.y))) / 100.0
+	EndingSet.pier(root, "Pier", size, Vector3.ZERO, 0.0, float(spec.get("deep", PIER_DEEP)) / 100.0)
+
 ## A low planted bank or trough just outside a floor's edge: never walkable,
 ## it gives edge props real ground to stand on. It reaches down past the floor.
 static func _bank(root: Node3D, spec: Dictionary) -> void:
@@ -722,7 +782,9 @@ static func _bank(root: Node3D, spec: Dictionary) -> void:
 	var center := Vector3(float(r[0] + r[2]) / 200.0, 0, float(r[1] + r[3]) / 200.0)
 	var side := Color(str(spec.get("side", "8a6b4e")))
 	var top := Color(str(spec.get("top", "7fa36a")))
-	_box(Vector3(width, height + 0.30, depth), side, center + Vector3(0, (height - 0.30) * 0.5, 0), root)
+	# "deep" (cm): how far its side goes on under its base, for a bank standing in water.
+	var deep := float(spec.get("deep", 30)) / 100.0
+	_box(Vector3(width, height + deep, depth), side, center + Vector3(0, (height - deep) * 0.5, 0), root)
 	_box(Vector3(width - 0.02, BANK_LAYER, depth - 0.02), top, center + Vector3(0, height, 0), root)
 	# A bank is ground: what stands on it is baked into it (kit/contact_shadows.gd).
 	ContactShadows.ground(root, Rect2(center.x - width / 2.0, center.z - depth / 2.0, width, depth), height, true).set_meta(ContactShadows.GROUND_STEP_META, "grass")
@@ -1243,10 +1305,12 @@ static func _reeds(root: Node3D, s: float, seed: int) -> void:
 ## A sturdy timber desk with the post office's red ink pad and a stack of
 ## forms (models/office_bits.py; the middle of its top stays clear, where the
 ## pipsport rests, socket.gd DESK_TOP). The stamp itself is Fog Marsh's
-## ending's own, which comes down on it.
-static func _stamp_desk(root: Node3D, s: float) -> void:
-	_model(root, "office_bits", "stamp_desk", {"wood": TIMBER_LIGHT, "wood_dark": TIMBER_DARK, "drawer": TIMBER_LIGHT.lightened(0.12),
-		"brass": Color("d3a64f"), "tin": Color("4d5a66"), "ink": Color("b0473c"), "paper": PICKET}, Vector3.ONE * s)
+## ending's own, which comes down on it. "clerk": the one somebody works at from
+## behind: its front, +z, plain with an envelope on it, the drawer, the violet ink
+## pad and the small stamps on his side, a letter rack on one end.
+static func _stamp_desk(root: Node3D, s: float, clerk: bool = false) -> void:
+	_model(root, "clerk_desk" if clerk else "office_bits", "clerk_desk" if clerk else "stamp_desk", {"wood": TIMBER_LIGHT, "wood_dark": TIMBER_DARK, "drawer": TIMBER_LIGHT.lightened(0.12),
+		"brass": Color("d3a64f"), "tin": Color("4d5a66"), "ink": InkCircle.INK if clerk else Color("b0473c"), "paper": PICKET}, Vector3.ONE * s)
 
 # --- Lived-in touches: a washing line, a fishing rod, a coil of rope, and the
 # warm pool a lantern throws on the boards ---

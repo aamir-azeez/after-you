@@ -266,6 +266,16 @@ static func covered(x: float, z: float, regions: Array) -> bool:
 		if x >= region[0] and x <= region[2] and z >= region[1] and z <= region[3]: return true
 	return false
 
+## Which of the points `at` (cm along x, rising) on the line at `z` lie in one of `rects`, their
+## `edges` counted or not: a whole row of a big stage's cells at once (see covered).
+static func _row_in(at: PackedFloat64Array, z: float, rects: Array, edges: bool) -> PackedByteArray:
+	var found := PackedByteArray()
+	found.resize(at.size())
+	for rect: Array in rects:
+		if z < rect[1] or z > rect[3] or (not edges and (z == rect[1] or z == rect[3])): continue
+		for index in range(at.bsearch(rect[0], edges), at.bsearch(rect[2], not edges)): found[index] = 1
+	return found
+
 static func low_cm(route: Dictionary) -> int:
 	if route.has("axis"): return mini(int(route.from_height_cm), int(route.to_height_cm))
 	return int(route.get("height_cm", 0))
@@ -440,19 +450,23 @@ func _surface(regions: Array, holes: Array, inset: int, held: Array = []) -> Mes
 	var wet: Array = []
 	# shut[zi][xi]: a dry cell where something stands that the water ends in.
 	var shut: Array = []
+	# Each cell's middle, and `inset` past its east side.
+	var middles := PackedFloat64Array()
+	var easts := PackedFloat64Array()
+	for xi in range(xs.size() - 1):
+		middles.append(float(xs[xi] + xs[xi + 1]) * 0.5)
+		easts.append(float(xs[xi + 1] + inset))
 	for zi in range(zs.size() - 1):
 		if zi % LINES_PER_STEP == 0: await host._build_step()
-		var row: Array[bool] = []
-		var closed: Array[bool] = []
-		for xi in range(xs.size() - 1):
-			var east := float(xs[xi + 1] + inset)
-			var south := float(zs[zi + 1] + inset)
-			var x := float(xs[xi] + xs[xi + 1]) * 0.5
-			var z := float(zs[zi] + zs[zi + 1]) * 0.5
-			row.append(_wet(x, z, regions, holes) and covered(east, z, regions) and covered(x, south, regions) and covered(east, south, regions))
-			closed.append(covered(x, z, held))
+		var south := float(zs[zi + 1] + inset)
+		var z := float(zs[zi] + zs[zi + 1]) * 0.5
+		var row := _row_in(middles, z, regions, false)
+		var dry := _row_in(middles, z, holes, false)
+		var on := [_row_in(easts, z, regions, true), _row_in(middles, south, regions, true), _row_in(easts, south, regions, true)]
+		for xi in range(row.size()):
+			if row[xi] and (dry[xi] or not (on[0][xi] and on[1][xi] and on[2][xi])): row[xi] = 0
 		wet.append(row)
-		shut.append(closed)
+		shut.append(_row_in(middles, z, held, true))
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var faces := 0
@@ -520,15 +534,6 @@ static func _quad(shape: SurfaceTool, corners: Array, normal: Vector3) -> void:
 	for index: int in [0, 1, 2, 0, 2, 3]:
 		shape.set_normal(normal)
 		shape.add_vertex(corners[index])
-
-static func _wet(x: float, z: float, regions: Array, holes: Array) -> bool:
-	var inside := false
-	for region: Array in regions:
-		if x > region[0] and x < region[2] and z > region[1] and z < region[3]: inside = true
-	if not inside: return false
-	for hole: Array in holes:
-		if x > hole[0] and x < hole[2] and z > hole[1] and z < hole[3]: return false
-	return true
 
 ## A floor's drawn pieces as the water cuts round them: each outer side that
 ## water stands beside (not only `dry` rectangles: a pit, a basin, a floor)
@@ -938,6 +943,7 @@ func _island_parapet_runs(island: Dictionary, shape: Array, holes: Array, route_
 		var wet := _spans_on_line(waters, along_x, line)
 		var dry := _spans_on_line(holes, along_x, line)
 		var faced: Array = tops.map(func(body: Array) -> Array: return [_spans_on_line(body[0], along_x, line), body[1]])
+		var edges := _edges_of([mouths, wet, dry] + faced.map(func(body: Array) -> Array: return body[0]))
 		var runs: Array = []
 		var t := start + 2.0
 		while t <= finish - 2.0:
@@ -957,7 +963,7 @@ func _island_parapet_runs(island: Dictionary, shape: Array, holes: Array, route_
 					if _in_spans(t, body[0]): top = maxf(top, float(body[1]))
 			if runs.is_empty() or runs[-1][2] != kind or runs[-1][3] != top: runs.append([t - 2.0, t + 2.0, kind, top])
 			else: runs[-1][1] = t + 2.0
-			t += 4.0
+			t = _along(runs[-1], t, minf(finish - 2.0, _next_edge(t, edges) - 1.0)) + 4.0
 		for run: Array in runs:
 			if run[2] != "wall": continue
 			var clear := _clear_of_mouths(run, mouths)
@@ -1001,6 +1007,7 @@ func _sea_wall_runs(holes: Array) -> Array:
 				var blocked: Array = _spans_on_line(body, along_x, outer) + _spans_on_line(holes, along_x, outer)
 				# An earlier body's side builds the wall between the two waters.
 				if not earlier.is_empty(): blocked += _spans_on_line(earlier, along_x, outer)
+				var edges := _edges_of([wet_in, dry_in, blocked, [[float(bounds[0 if along_x else 1]), float(bounds[2 if along_x else 3])]]])
 				var t := start + 2.0
 				while t <= finish - 2.0:
 					var wall := _in_spans(t, wet_in) and not _in_spans(t, dry_in) and not _in_spans(t, blocked)
@@ -1008,7 +1015,7 @@ func _sea_wall_runs(holes: Array) -> Array:
 					if float(view[0]) < float(bounds[0]) or float(view[0]) > float(bounds[2]) or float(view[1]) < float(bounds[1]) or float(view[1]) > float(bounds[3]): wall = false
 					if wall and not runs.is_empty() and float(runs[-1][1]) >= t - 2.0: runs[-1][1] = t + 2.0
 					elif wall: runs.append([t - 2.0, t + 2.0])
-					t += 4.0
+					t = _along(runs[-1] if wall else [], t, minf(finish - 2.0, _next_edge(t, edges) - 1.0)) + 4.0
 					sampled += 1
 					if sampled % WALL_SAMPLES_PER_STEP == 0: await host._build_step()
 				for run: Array in runs:
@@ -1045,6 +1052,24 @@ static func _clear_of_mouths(run: Array, mouths: Array) -> Array:
 		if cut[0] < span[0]: cut[1] = minf(cut[1], span[0])
 		else: cut[0] = maxf(cut[0], span[1])
 	return cut
+
+## Every end of the spans in `lists`, rising. Between two of them nothing changes along the line.
+static func _edges_of(lists: Array) -> PackedFloat64Array:
+	var edges := PackedFloat64Array()
+	for spans: Array in lists:
+		for span: Array in spans: edges.append_array([span[0], span[1]])
+	edges.sort()
+	return edges
+
+static func _next_edge(t: float, edges: PackedFloat64Array) -> float:
+	var index := edges.bsearch(t)
+	return edges[index] if index < edges.size() else INF
+
+## The last sample from `t`, 4 cm at a time, short of `stop`; `run` (when there is one) reaches 2 cm past it.
+static func _along(run: Array, t: float, stop: float) -> float:
+	while t + 4.0 < stop: t += 4.0
+	if not run.is_empty(): run[1] = t + 2.0
+	return t
 
 static func _in_spans(t: float, spans: Array) -> bool:
 	for span: Array in spans:

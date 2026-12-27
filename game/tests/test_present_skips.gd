@@ -1,6 +1,6 @@
 extends SceneTree
-## A world shows only what changed since the last snapshot: crossings, water at rest, stones, bells, goals, signs and
-## label bubbles keep still while their own part of the snapshot does (light_world _note_routes, kit/water_bodies.gd
+## A world shows only what changed since the last snapshot: crossings, water at rest, stones, sunk decks, letter tiles,
+## bells, goals, signs and label bubbles keep still while their own part of the snapshot does (light_world _note_routes, kit/water_bodies.gd
 ## moves, kit/label_bubble.gd sync and the like). Here every tick of a whole golden turn, of every stage of each big
 ## level, is shown on two worlds: one as the game shows it, and one made to forget what it showed last before every
 ## snapshot, so it shows everything. They must look the same whenever anything opened, shut, moved or was carried,
@@ -163,6 +163,13 @@ func _forget(world: Node3D) -> void:
 		world._stones_rest = -1
 		world.waters._flowing = true
 		world.waters._paced = true
+		for id: String in world._sunk:
+			var deck: Dictionary = world._sunk[id]
+			deck.poses = -1
+			deck.shown = Vector3(NAN, NAN, NAN)
+			deck.piece.still = false
+			deck.piece._places.clear()
+	world.pair_tags._seen_gates = []
 	if "hands_signs" in world: world.hands_signs._showing = true
 	for piece: RefCounted in world.goal_pieces.values():
 		piece._plate = Vector2.INF
@@ -196,6 +203,10 @@ func _look(world: Node3D) -> Array:
 		for id: String in world._stones:
 			var foam: Variant = world._stones[id].foam
 			if foam != null: rows.append("foam %s %s %s" % [id, str(foam.shown), str(foam.at)])
+		for id: String in world._sunk:
+			var piece: RefCounted = world._sunk[id].piece
+			rows.append("deck %s %s %.4f %s %s %s" % [id, piece.is_sunk(), piece.sag(), piece._waterline._clock_seen if piece._waterline != null else NAN, str(piece.waterline_cuts()), str(piece._slides.map(func(slide: Dictionary) -> Vector3: return (slide.node as Node3D).position))])
+	rows.append("tags %s" % str(world.pair_tags._states))
 	return rows
 
 ## The sun's shadows of what stands raised, worked out only for the floors they can reach: every other floor's would
@@ -206,6 +217,7 @@ func _check_casts(world: Node3D, name: String) -> void:
 	var layer: Node3D = layers[0]
 	layer.touch()
 	layer.refresh(DELTA)
+	while not layer._to_cast.is_empty(): layer.refresh(DELTA)
 	var near: Array = ContactShadows._stood(layer._grounds)
 	var all: Array = near.map(func(floor_now: Array) -> Array: return [floor_now[0], floor_now[1], floor_now[2], Rect2(-1.0e4, -1.0e4, 2.0e4, 2.0e4), floor_now[4]])
 	var fair := true

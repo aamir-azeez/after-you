@@ -176,7 +176,10 @@ func _chooses() -> void:
 	later.locked = false
 	shown[1].locked = true
 	_journal(str(later.key), int(later.stage_count))
-	_check(flow.continue_card(shown).is_empty(), "No card when the next chapter cannot be opened")
+	_check(flow.continue_card(shown).key == str(shown[2].key), "A chapter that cannot be opened is passed over for the next one that can")
+	for item: Dictionary in shown.slice(1): item.locked = true
+	_check(flow.continue_card(shown).is_empty(), "No card when no chapter left can be opened")
+	for item: Dictionary in shown.slice(2): item.locked = false
 	shown[1].locked = false
 	_journal(str(later.key), 1)
 	for item: Dictionary in shown: host.marks[str(item.mark)] = {"solo": true}

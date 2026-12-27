@@ -205,6 +205,12 @@ var _signs: Array = []
 var _posts: Array = []
 var _pairs: Array[Dictionary] = []
 var _rows: Array[Dictionary] = []
+## The rows before a place was found for each (_layout), which the places baked are good for.
+var _asked: Array = []
+## What the tiles were last worked out from (present): the gates and controls, where the spirits stood, and which tiles glow.
+var _seen_gates: Array = []
+var _seen_spots: Array = []
+var _lit: Array = []
 ## Every tile drawn, by its state slot: {pair (index), gates (route ids)}.
 var _tiles: Array[Dictionary] = []
 var _material: ShaderMaterial
@@ -235,6 +241,7 @@ func clear() -> void:
 	_posts.clear()
 	_pairs.clear()
 	_rows.clear()
+	_asked = []
 	_tiles.clear()
 	_material = null
 	_node = null
@@ -475,6 +482,7 @@ func _ensure_built() -> void:
 ## world's terrain, now.
 func build(view: Dictionary) -> void:
 	_pairs = pairs_of(view, _skips)
+	_seen_gates = []
 	if _pairs.size() > MAX_PAIRS: push_warning("PairTags: %d pairs on one stage; past %d their tiles share a state and their bands crowd the letter" % [_pairs.size(), MAX_PAIRS])
 	_rows = _layout(view)
 	# One state slot per tile, so each lights for its own gates.
@@ -703,15 +711,24 @@ func tile_states() -> Array[Dictionary]:
 func present(state: Dictionary) -> void:
 	_ensure_built()
 	if _pairs.is_empty() or _material == null: return
+	# Most ticks nothing a tile glows for changed, and often nobody walked: each half is worked out again only when it did.
+	var gates := [state.get("bridges"), state.get("controls"), state.get("levers"), state.get("hold_pads")]
+	var players: Dictionary = state.get("players", {})
+	var spots: Array = players.values().map(func(player: Variant) -> Array: return [player.get("x"), player.get("z"), player.get("height")] if player is Dictionary else [])
+	var same_gates: bool = _seen_gates == gates
+	if same_gates and _seen_spots == spots: return
+	if not same_gates:
+		_seen_gates = gates.duplicate(true)
+		_lit = _tiles.map(func(tile: Dictionary) -> bool: return _tile_lit(_pairs[tile.pair], tile.gates, state))
+	_seen_spots = spots
 	if _next.size() != MAX_STATES: _next.resize(MAX_STATES)
 	_next.fill(Vector2.ZERO)
-	var players: Dictionary = state.get("players", {})
 	var near: Array[bool] = []
 	for pair: Dictionary in _pairs: near.append(_spirit_near(pair, players))
 	for index in range(_tiles.size()):
 		var tile: Dictionary = _tiles[index]
 		var slot := mini(index, MAX_STATES - 1)
-		var lit := _tile_lit(_pairs[tile.pair], tile.gates, state)
+		var lit: bool = _lit[index]
 		_next[slot] = Vector2(maxf(_next[slot].x, 1.0 if near[tile.pair] or lit else 0.0), maxf(_next[slot].y, 1.0 if lit else 0.0))
 	if _next == _states: return
 	var shown := _states
@@ -899,6 +916,14 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 		into.surfaces.append_array(place.surfaces)
 		# A control at what it moves has its letter there, by the thing itself.
 		if into.kind == CONTROL and place.kind == GATE: into.merge({"kind": GATE, "at": place.at, "ends": place.ends}, true)
+	for row: Dictionary in merged: row.pairs.sort()
+	_asked = merged.duplicate(true)
+	# Finding each a clear place reads every mesh drawn round it (35 to 180 ms on a big stage), so the places come
+	# baked with the stage's links, as long as they were found for these very rows.
+	var placed: Array[Dictionary] = []
+	var links: Variant = _world.get("control_links")
+	if links != null: placed.assign(links.baked_tags(_asked))
+	if not placed.is_empty(): return placed
 	# Only what lies within reach of a place can meet a row found from it (FloorSpots.find).
 	var near: Array = []
 	for place: Dictionary in places:
@@ -907,7 +932,6 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	var things := _avoid(view, FloorSpots.merged(near))
 	var avoid := FloorSpots.by_square(things.filter(func(thing: Dictionary) -> bool: return not thing.has("over")))
 	var behind := FloorSpots.by_square(FloorSpots.hidden(things + _boards(), floors, _camera_from()))
-	for row: Dictionary in merged: row.pairs.sort()
 	# The longest rows go first: they need the most room, and a lone tile still fits in what they leave. Where that still
 	# finds no clear place for one, the rows in the order their controls come.
 	var fresh := merged.map(func(row: Dictionary) -> Dictionary: return row.duplicate(true))
@@ -972,6 +996,11 @@ static func _lifts(view: Dictionary) -> Dictionary:
 
 static func _same(a: Array, b: Array) -> bool:
 	return a.size() == b.size() and a.all(func(index: int) -> bool: return index in b)
+
+## The rows asked for and as placed, for the stage's bake (kit/control_links.gd bake_text).
+func laid() -> Dictionary:
+	_ensure_built()
+	return {"asked": _asked, "rows": _rows}
 
 ## Places `rows` in order, each clear of those before it. Stops short once `tight` of them found no clear place.
 func _place_rows(rows: Array, floors: Array, avoid: Dictionary, behind: Dictionary, tight: int = 1 << 30) -> Array[Dictionary]:

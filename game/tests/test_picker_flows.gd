@@ -195,13 +195,13 @@ func _reset_beside_offer(app: Node, viewport: SubViewport, safe: Rect2) -> void:
 	_check(app.mode=="home" and is_equal_approx(stage.zoom_target,stage.DEFAULT_SIZE) and stage._exploration.pan.is_zero_approx() and not reset.visible,"Actual Reset click resets the camera without opening the purchase screen")
 
 
-## The keys the picker lists for Play Solo: free chapters first, one line per chapter.
+## The keys the picker lists for Play Solo: the list's order, one line per chapter.
 static func _expected_keys() -> Array[String]:
 	var items: Array[Dictionary] = []
 	for key: String in Chapters.offered_keys():
 		if not Chapters.solo_scene(key).is_empty(): items.append(ChapterArt.entry(key))
 	var result: Array[String] = []
-	for item: Dictionary in WorldPicker.one_per_chapter(ChapterArt.shown_order(items)): result.append(str(item.key))
+	for item: Dictionary in WorldPicker.one_per_chapter(items): result.append(str(item.key))
 	return result
 
 func _tap(viewport: SubViewport, control: Control) -> void:

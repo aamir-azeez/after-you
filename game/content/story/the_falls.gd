@@ -1,6 +1,46 @@
 extends RefCounted
 ## What the story puts into the level, over its dressing. Fields: content/story/layer.gd.
+
+## Where the clerk works across the pool, on his platform.
+const CLERK := [14237, -70]
+
 const DATA := {
+	"talkers": {"keeper": {"the-last-stones": {"at": CLERK, "y": 926, "yaw": -28, "does": "work", "sound": "stamp_keeper"}}},
+	# The far side of the pool, scenery only, a wide stretch of open water past the last stepping stone: his platform, railed on
+	# the pool side, and its walkway off to the next shore, which goes on past every camera's right edge, over the grass, with a
+	# hut, a fence and bushes the frame cuts off.
+	"props": {"the-last-stones": [
+		{"kind": "pier", "at": [14220, -50], "y": 926, "length": 150, "width": 140, "rail": true},
+		{"kind": "pier", "at": [14440, -70], "y": 926, "length": 290, "width": 70},
+		{"kind": "boat", "at": [14425, 32], "y": 898, "rot": 8, "size": 0.9},
+		{"kind": "pier", "at": [14990, -70], "y": 926, "length": 810, "width": 70, "deep": 10},
+		{"kind": "cottage", "at": [14645, -335], "y": 920, "size": 0.72, "width": 150, "depth": 100},
+		{"kind": "fence", "from": [14640, -140], "to": [15000, -140], "y": 920},
+		{"kind": "bush", "at": [14735, 90], "y": 920, "size": 1.0, "flowers": false},
+		{"kind": "bush", "at": [14665, 235], "y": 920, "size": 1.35, "flowers": true},
+		{"kind": "reeds", "at": [14520, -330], "y": 880, "size": 1.1},
+		{"kind": "bank", "rect": [14555, -440, 15310, 795], "y": 900, "height": 20, "deep": 500, "side": "7d7460", "top": "8fa56c"},
+		{"kind": "bank", "rect": [14690, -905, 15310, -150], "y": 900, "height": 52, "deep": 500, "side": "7d7460", "top": "8fa56c"},
+		{"kind": "bank", "rect": [14490, 130, 14640, 420], "y": 900, "height": 14, "deep": 86, "side": "7d7460", "top": "8fa56c"},
+		{"kind": "bank", "rect": [14525, 420, 14640, 640], "y": 900, "height": 9, "deep": 86, "side": "7d7460", "top": "8fa56c"},
+		{"kind": "tree", "at": [14760, -260], "y": 953, "size": 1.5},
+		{"kind": "tree", "at": [14725, 440], "y": 921, "size": 1.3, "variant": 2},
+		{"kind": "lantern", "at": [14590, -175], "y": 921, "size": 1.6},
+		{"kind": "fern", "pot": false, "at": [14725, -185], "y": 953, "size": 1.2},
+		{"kind": "fern", "pot": false, "at": [14590, 20], "y": 921, "size": 1.15},
+		{"kind": "fern", "pot": false, "at": [14570, 385], "y": 915, "size": 1.2},
+		{"kind": "fern", "pot": false, "at": [14640, 330], "y": 921, "size": 1.0},
+		{"kind": "rock", "moss": true, "at": [14552, -250], "y": 893, "size": 1.5},
+		{"kind": "rock", "moss": true, "at": [14500, 118], "y": 893, "size": 1.2},
+		{"kind": "rock", "moss": true, "at": [14478, 300], "y": 893, "size": 1.7},
+		{"kind": "rock", "moss": true, "at": [14520, 455], "y": 893, "size": 1.35},
+		{"kind": "reeds", "at": [14530, 70], "y": 880, "size": 1.15},
+		{"kind": "reeds", "at": [14480, 195], "y": 880, "size": 1.15},
+		{"kind": "reeds", "at": [14500, 560], "y": 880, "size": 1.2},
+		{"kind": "keeper_desk", "at": CLERK, "y": 926, "rot": -28, "loose": true},
+		{"kind": "ink_circle", "at": [14172, -25], "y": 927.2, "radius": 7.5, "variant": 3},
+		{"kind": "ink_circle", "at": [14385, -68], "y": 927.2, "radius": 7.5, "variant": 5},
+	]},
 	"places": {
 		"falls_1": {"on": "spot", "at": [1700, 430], "near": 170, "surface": "isle", "stage": "foot-of-the-falls", "before": "item_taken:pipsport"},
 		"falls_2": {"on": "rode:wheel"},

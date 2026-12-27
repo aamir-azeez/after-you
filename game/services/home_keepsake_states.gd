@@ -17,7 +17,8 @@ const Typed = preload("res://services/typed_values.gd")
 ##             together Hard switched off; then not counted)
 ##   stages    [solo, friend] per stage, for the started outline's dots
 ##   look      "keepsake" (base earned), "started" (stage marks only), "next"
-##             (the first keepsake in Home order with no marks at all) or "none"
+##             (the first chapter in the list's order with no marks at all that
+##             the player can get to: a free one without Full Journey) or "none"
 const Index = preload("res://content/chapters/index.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -30,7 +31,8 @@ static var _entries: Dictionary = {}
 ## order, then the Full Journey chapters. `free_only` (a build that sells
 ## nothing) keeps the free ones.
 ## Each: {"id": level id, "key": the chapter key holding its home_keepsake,
-## "keepsake": that field, "title": the chapter's title, "paid", "places": its
+## "keepsake": that field, "title": the chapter's title, "paid", "order": where
+## the chapter is in the list (Home stands the paid ones apart), "places": its
 ## keepsake ledger place ids, "hard": it has Hard plays}.
 ## Worked out once per build kind; read-only.
 static func entries(free_only: bool = false) -> Array:
@@ -49,7 +51,7 @@ static func entries(free_only: bool = false) -> Array:
 		if free_only and is_paid: continue
 		var keepsake: Dictionary = Index.data(key).home_keepsake
 		(paid if is_paid else free).append({"id": level, "key": key, "keepsake": keepsake, "title": str(Registry.descriptor(key).get("title", "")),
-			"paid": is_paid, "places": places, "hard": HardMode.eligible(key)})
+			"paid": is_paid, "order": seen.size(), "places": places, "hard": HardMode.eligible(key)})
 	var result: Array = free
 	result.append_array(paid)
 	for entry: Dictionary in result: entry.make_read_only()
@@ -72,11 +74,11 @@ static func _places(level: String) -> Array:
 ## The state of every entry and the counts. `earned` holds the ledger's marks
 ## ({"id", "solo", "friend"} per place, HomeKeepsakes.earned_descriptors());
 ## `hard` is HardMode.marks(); `together_hard` is whether the server hosts
-## together Hard rooms. Returns {"items": [per entry, in entries' order: {"id",
+## together Hard rooms; `full_journey` whether the player has it. Returns {"items": [per entry, in entries' order: {"id",
 ## "base", "together", "hard", "top", "stages", "look"}], "keepsakes":
 ## [earned, total], "upgrades": [earned, total], "hard": [earned, total],
 ## "hard_open": whether any Hard play is open}.
-static func states(entries_list: Array, earned: Array, hard: Dictionary, together_hard: bool) -> Dictionary:
+static func states(entries_list: Array, earned: Array, hard: Dictionary, together_hard: bool, full_journey: bool = false) -> Dictionary:
 	var marks: Dictionary = {}
 	for item: Variant in earned:
 		if item is Dictionary: marks[str(item.get("id", ""))] = item
@@ -90,7 +92,8 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 	var items: Array = []
 	var counts := {"keepsakes": [0, 0], "upgrades": [0, 0], "hard": [0, 0]}
 	var hard_open := false
-	var next_found := false
+	var next: Dictionary = {}
+	var next_order := 0
 	for entry: Dictionary in entries_list:
 		var stages: Array = []
 		var any_stage := false
@@ -113,9 +116,9 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 		item.together = all_friend or item.top
 		if item.base: item.look = "keepsake"
 		elif any_stage: item.look = "started"
-		elif not next_found:
-			item.look = "next"
-			next_found = true
+		elif (full_journey or not entry.paid) and (next.is_empty() or entry.order < next_order):
+			next = item
+			next_order = entry.order
 		items.append(item)
 		counts.keepsakes[1] += 1
 		counts.keepsakes[0] += int(item.base)
@@ -126,5 +129,6 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 			counts.hard[1] += 1
 			counts.hard[0] += int(item.hard)
 			hard_open = hard_open or item.base
+	if not next.is_empty(): next.look = "next"
 	counts.upgrades[0] = mini(counts.upgrades[0], counts.upgrades[1])
 	return {"items": items, "keepsakes": counts.keepsakes, "upgrades": counts.upgrades, "hard": counts.hard, "hard_open": hard_open}

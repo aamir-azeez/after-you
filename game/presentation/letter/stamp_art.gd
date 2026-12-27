@@ -40,3 +40,50 @@ static func texture(kind: String, scale: float, paper: Color) -> Texture2D:
 	var image := Image.new()
 	image.load_svg_from_string(svg, scale)
 	return ImageTexture.create_from_image(image)
+
+## The stamp book's stamps (presentation/stamp_book/): one ink, a picture stamp per level and a plain ring for any level.
+const INK := Color("6a4bb5")
+## The side of a print's own square, its margin included.
+const PRINT := 112.0
+## A level's picture stamp is its own file (`PICTURES % level id`, drawn in INK at PRINT units a side, tilted as it sits),
+## so a new level adds one file and no code. A level without one has the plain ring.
+const PICTURES := "res://assets/stamps/%s.svg"
+
+static func has_picture(level: String) -> bool:
+	return FileAccess.file_exists(PICTURES % level)
+
+## A level's picture stamp (`picture`, when it has one) or its plain ring, `side` pixels square. The ring is a little
+## different for each level and the same every time.
+static func print_texture(level: String, picture: bool, side: float) -> Texture2D:
+	var svg := ""
+	if picture and has_picture(level): svg = FileAccess.get_file_as_string(PICTURES % level)
+	else: svg = '<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="-6 -6 112 112">%s</svg>' % _ring(level).replace("INK", "#" + INK.to_html(false))
+	var image := Image.new()
+	image.load_svg_from_string(svg, side / PRINT)
+	return ImageTexture.create_from_image(image)
+
+## A round print pressed by hand, all from the level id: one closed circle, heavier on the side the hand leaned on, with
+## a second rim, a light double strike or neither, and a few flecks of ink beside it.
+static func _ring(level: String) -> String:
+	var mix := level.sha256_buffer()
+	var lean := Vector2.from_angle(mix[0] * TAU / 256.0)
+	var radius := 40.0 + mix[1] % 4
+	var width := 6.0 + (mix[2] % 5) * 0.8
+	var shift := 1.6 + (mix[3] % 4) * 0.5
+	var squash := (mix[4] % 4) * 0.8
+	var middle := Vector2(50, 50)
+	var style := mix[5] % 4
+	var ring := '<g transform="rotate(%d 50 50)">' % (mix[6] * 180 / 256)
+	ring += '<path fill="INK" fill-rule="evenodd" d="%s%s"/>' % [_oval(middle, radius, radius - squash), _oval(middle + lean * shift, radius - width, radius - width - squash)]
+	var thin := 'fill="none" stroke="INK" stroke-width="%.1f"'
+	match style:
+		0: ring += '<circle %s cx="50" cy="50" r="%.1f"/>' % [thin % 1.8, radius - width - shift - 3.5]
+		1: ring += '<circle %s cx="50" cy="50" r="%.1f"/>' % [thin % 2.0, radius + 5.0]
+		2: ring += '<circle %s opacity="0.35" cx="%.1f" cy="%.1f" r="%.1f"/>' % [thin % 2.6, 50.0 - lean.y * 4.0, 50.0 + lean.x * 4.0, radius - 1.5]
+	for index in range(2 + mix[7] % 3):
+		var spot := middle + Vector2.from_angle(mix[8 + index] * TAU / 256.0) * (radius + (2.5 if style != 1 else 8.0) + mix[12 + index] % 3)
+		ring += '<circle fill="INK" cx="%.1f" cy="%.1f" r="%.1f"/>' % [spot.x, spot.y, 0.9 + (mix[16 + index] % 3) * 0.5]
+	return ring + "</g>"
+
+static func _oval(middle: Vector2, wide: float, tall: float) -> String:
+	return "M%.2f %.2fa%.2f %.2f 0 1 0 %.2f 0a%.2f %.2f 0 1 0 %.2f 0z" % [middle.x - wide, middle.y, wide, tall, wide * 2.0, wide, tall, -wide * 2.0]

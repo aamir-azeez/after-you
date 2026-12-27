@@ -16,6 +16,10 @@ const ScreenSwitch = preload("res://services/screen_switch.gd")
 const LeaveRoute = preload("res://services/leave_route.gd")
 const HomeKeepsakes = preload("res://services/home_keepsakes.gd")
 const ChapterCompletion = preload("res://presentation/chapter_completion.gd")
+const StampBook = preload("res://services/stamp_book.gd")
+const HomeKeepsakeStates = preload("res://services/home_keepsake_states.gd")
+const StampPage = preload("res://presentation/stamp_book/stamp_page.gd")
+const StampScene = preload("res://presentation/stamp_book/stamp_scene.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
@@ -112,6 +116,7 @@ const LeaderboardRuns = preload("res://services/leaderboard_runs.gd")
 const BoardFeedbackFlow = preload("res://presentation/board_feedback_flow.gd")
 ## Meta on the control that leaves a screen (see _mark_screen_back).
 const SCREEN_BACK := &"screen_back"
+const MODE_STAMPS := "stamp_book"
 ## The icon looks a card button can ask for (_button); no look is the plain one.
 const BACK_LOOK := "back"
 const DELETE_LOOK := "delete"
@@ -735,6 +740,43 @@ func _clear_overlay() -> void:
 		child.queue_free()
 	overlay.visible=true
 
+## Home's look at the stamp book: whether it is there yet, from the marks Home's keepsakes read.
+func _refresh_stamp_button() -> void:
+	if not StampBook.on() or not is_instance_valid(home_menu_view) or not home_menu_view.is_inside_tree(): return
+	StampBook.sync(_cleared_levels())
+	if home_menu_view.show_stamps(StampBook.is_open()) and is_instance_valid(home_stage_view): home_stage_view.set_header_actions(home_menu_view.header_actions())
+
+## The level ids this player has cleared, any way: the keepsake marks, and finished rooms they do not show yet.
+func _cleared_levels() -> Array:
+	var cleared: Array = []
+	for item: Dictionary in HomeKeepsakeStates.states(HomeKeepsakeStates.entries(false), _keepsake_earned(), _hard_marks(), true).items:
+		if item.base: cleared.append(item.id)
+	if api != null:
+		for key: String in room_hub_flow.known_rooms().finished: cleared.append(key.get_slice("@", 0))
+	return cleared
+
+## The open stamp book, else null.
+var stamp_page: Control
+var _stamp_scene: RefCounted
+
+func _open_stamp_book() -> void:
+	if mode != "home" or application_backgrounded or _top_modal() != null or not StampBook.is_open(): return
+	var cleared := _cleared_levels()
+	var levels: Array = []
+	var free_only := _paid_content_hidden()
+	for key: String in ChapterRegistry.offered_keys():
+		var level := key.get_slice("@", 0)
+		var chapter: Dictionary = ChapterRegistry.descriptor(key)
+		if (free_only and chapter.premium) or levels.any(func(entry: Dictionary) -> bool: return entry.level == level): continue
+		levels.append({"level": level, "title": str(chapter.title), "cleared": level in cleared})
+	mode = MODE_STAMPS
+	_clear_overlay()
+	stamp_page = StampPage.new(title_font, levels, _show_home, soundscape)
+	overlay.add_child(stamp_page)
+	_mark_screen_back(stamp_page.back_button)
+	_stamp_scene = StampScene.new()
+	_stamp_scene.open(stamp_page, soundscape, bool(saves.data.settings.get("reduced_motion", false)), func() -> Button: return _button(PlayerCopy.TALK_SKIP, Callable(), false))
+
 ## Picture mode over Home: the island's pips hold still while it is open.
 func _open_picture() -> void:
 	if mode != "home" or application_backgrounded or _picture_open() or _top_modal() != null or not is_instance_valid(world): return
@@ -837,7 +879,7 @@ func _show_home() -> void:
 	var menu := HomeMenu.new()
 	overlay.add_child(menu)
 	# A tap made while the room session is still busy waits on the Play button (RoomHubFlow.open_from_home).
-	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"profile":_open_profile_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall,"picture":_open_picture},title_font)
+	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"profile":_open_profile_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall,"picture":_open_picture,"stamps":_open_stamp_book},title_font)
 	home_menu_view = menu
 	# A toast up while Home's menu moves, hides or goes is placed again.
 	for moved: Signal in [menu.item_rect_changed, menu.visibility_changed, menu.tree_exited]: moved.connect(ToastSpot.hook(&"changed"))
@@ -847,6 +889,7 @@ func _show_home() -> void:
 	OfflineHold.hold_online(menu.duels_button)
 	OfflineHold.hold_platform(menu.friends_button)
 	OfflineHold.hold_online(menu.leaderboard_button)
+	_refresh_stamp_button()
 	menu.show_leaderboard(_leaderboards_offered())
 	# A tap on the player's own pip opens the Wardrobe too (presentation/home_stage.gd own_pip_tapped).
 	home_stage.own_pip_tapped = _open_wardrobe_from_pip
@@ -1078,11 +1121,11 @@ func hard_states(together: Variant = null) -> Dictionary:
 ## when the marks file or the switch changed.
 func _set_home_hard(stage: Control) -> void:
 	_home_hard_stamp = _home_hard_now()
-	stage.set_hard(_hard_marks(), hard_together())
+	stage.set_hard(_hard_marks(), hard_together(), _full_journey_access())
 
-## What _set_home_hard depends on: the marks file (its write count), the together Hard switch and the tester switches.
+## What _set_home_hard depends on: the marks file (its write count), the together Hard switch, the tester switches and Full Journey.
 func _home_hard_now() -> Array:
-	return [HardMode.revision, hard_together(), TesterSwitches.shared().generation]
+	return [HardMode.revision, hard_together(), TesterSwitches.shared().generation, _full_journey_access()]
 
 ## The keepsake marks Home, the chapter chain and the Hard picker read: the ledger's, unless a
 ## tester's switch changed the view (services/tester_switches.gd). Cloud save and Pollen
@@ -1140,7 +1183,9 @@ func _unlock_progress() -> Dictionary:
 	if view.is_empty() and (home_keepsakes.read_only or home_keepsakes.backfill_pending()): return ChapterUnlocks.unsettled(_full_journey_access(), fruit_levels)
 	var earned := _keepsake_earned()
 	var rooms: Dictionary = room_hub_flow.known_rooms()
-	var stamp := [hash(earned), FileAccess.get_modified_time(HardMode.MARKS_PATH), hash(rooms), _full_journey_access(), TesterSwitches.shared().generation, hash(fruit_levels)]
+	# Rooms from before are read by player id: the record of what was open waits for it (ChapterUnlocks.keep).
+	var known := identity_read_state in [IdentityReadState.MISSING, IdentityReadState.LOADED]
+	var stamp := [hash(earned), FileAccess.get_modified_time(HardMode.MARKS_PATH), hash(rooms), _full_journey_access(), TesterSwitches.shared().generation, hash(fruit_levels), known, FileAccess.get_modified_time(ChapterUnlocks.KEPT_PATH)]
 	if _unlocks_kept.size() == 2 and _unlocks_kept[0] == stamp: return _unlocks_kept[1]
 	# A fresh view opens what its own marks open, and the chapters of rooms and duels the player
 	# is in, so a friend waiting on a turn is never locked out. Journals and finished rooms from
@@ -1148,6 +1193,7 @@ func _unlock_progress() -> Dictionary:
 	var fresh: bool = view == TesterSwitches.FRESH
 	# A duel's room is an ordinary room, so a duel's clear is among rooms.finished.
 	var progress := ChapterUnlocks.progress(earned, _hard_marks(), ChapterUnlocks.touched(rooms.chapters, not fresh), stamp[3], [] if fresh else rooms.finished, fruit_levels)
+	progress = ChapterUnlocks.keep(progress, view, known)
 	_unlocks_kept = [stamp, progress]
 	return progress
 
@@ -2322,7 +2368,7 @@ func _service_world_cover() -> void:
 	if shade_id != _backdrop_shade_id: _start_backdrop(shade)
 	elif shade != null and not _backdrop_ready and is_instance_valid(_backdrop_view): _finish_backdrop(shade)
 	# A shared replay draws its own world, even over Friends (a leaderboard run) or Duels (the other pair's run).
-	var covered := not is_instance_valid(shared_replay_child) and (friends_flow.is_open() or duels_flow.is_open() or room_hub_flow.is_open() or settings_flow.is_open() or is_instance_valid(safety_screen) or (shade != null and _backdrop_ready))
+	var covered := not is_instance_valid(shared_replay_child) and (is_instance_valid(stamp_page) and stamp_page.is_inside_tree() or friends_flow.is_open() or duels_flow.is_open() or room_hub_flow.is_open() or settings_flow.is_open() or is_instance_valid(safety_screen) or (shade != null and _backdrop_ready))
 	if not covered and _backdrop_still != null:
 		_backdrop_still = null
 		_backdrop_key = []
@@ -2812,6 +2858,7 @@ func _service_home_keepsakes(delta: float) -> void:
 		if keepsake_stamp != _home_keepsake_stamp:
 			_home_keepsake_stamp = keepsake_stamp
 			home_stage_view.set_keepsakes(_keepsake_earned())
+			_refresh_stamp_button()
 		if _home_hard_now() != _home_hard_stamp: _set_home_hard(home_stage_view)
 		var offer := overlay.get_node_or_null("HomeFullJourney") as Button
 		if offer != null: offer.visible = _full_journey_offered()

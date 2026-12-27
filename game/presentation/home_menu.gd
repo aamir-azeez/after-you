@@ -26,6 +26,7 @@ const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
 const PipStage = preload("res://presentation/kit/pip_stage.gd")
 const HomeAvatar = preload("res://presentation/home_avatar.gd")
 const OwnLook = preload("res://services/own_look.gd")
+const StampLook = preload("res://presentation/stamp_book/stamp_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 ## The Wardrobe row's icon: the player's own pip in its look, a still picture
 ## from the shared renderer (kit/pip_snapshots.gd), so Home gains no live view.
@@ -44,6 +45,9 @@ const COLUMN_INDENT := 12.0
 const AVATAR_PER_WORDMARK := 1.09
 const RIGHT := 32.0
 const PICTURE_SIDE := 48.0
+const STAMPS_TALL := 72.0
+## How much of that height is only taps, above the chip, so the chip stays clear of the keepsake box on a 16:9 screen.
+const STAMPS_SLACK := 16.0
 ## The camera's gap to the screen's right and bottom edges.
 const PICTURE_EDGE := Vector2(24, 8)
 const PLAY_ICON_SIZE := Vector2(72, 58)
@@ -87,6 +91,9 @@ var whats_new_button: Button
 var settings_button: Button
 ## Picture mode's camera, in the island's bottom right corner.
 var picture_button: Button
+## The stamp book's button, left of the camera; made only once the book is there (show_stamps).
+var stamps_button: Button
+var _stamps_action := Callable()
 ## The leaderboard's icon left of the settings cog; hidden until the server has leaderboards on.
 var leaderboard_button: Button
 var journey_offer: Button
@@ -110,7 +117,7 @@ var _density := ""
 
 ## Builds the menu and adds Full Journey beside it in the same parent.
 ## `actions`: play (called with the Play button), solo, friends, replays,
-## invite, whats_new, leaderboard, settings, full_journey, and wardrobe, duels, profile and picture (optional).
+## invite, whats_new, leaderboard, settings, full_journey, and wardrobe, duels, profile, picture and stamps (optional).
 func build(actions: Dictionary, heading_font: Font) -> void:
 	name = "HomeMenu"
 	_heading_font = heading_font
@@ -248,6 +255,7 @@ func build(actions: Dictionary, heading_font: Font) -> void:
 	bottom.add_child(settings_button)
 	picture_button = _camera(actions.get("picture", Callable()))
 	get_parent().add_child(picture_button)
+	_stamps_action = actions.get("stamps", Callable())
 	journey_offer = _journey(actions.full_journey)
 	get_parent().add_child(journey_offer)
 	pollen_slot = HBoxContainer.new()
@@ -381,7 +389,9 @@ func _tip_showing() -> bool:
 
 ## The controls Home's stage must leave to their own input.
 func header_actions() -> Array[Control]:
-	return [journey_offer, pollen_slot, picture_button, leaderboard_button, settings_button, whats_new_button]
+	var controls: Array[Control] = [journey_offer, pollen_slot, picture_button, leaderboard_button, settings_button, whats_new_button]
+	if stamps_button != null: controls.insert(3, stamps_button)
+	return controls
 
 ## Shows the leaderboard icon while the server has leaderboards on.
 func show_leaderboard(available: bool) -> void:
@@ -618,6 +628,56 @@ func _camera(action: Callable) -> Button:
 	button.offset_top = -PICTURE_EDGE.y - PICTURE_SIDE
 	button.offset_bottom = -PICTURE_EDGE.y
 	return button
+
+## The stamp book, on the camera's chip with its name, just left of the camera: a main way in, so it takes taps a
+## full centimetre tall (STAMPS_TALL).
+func _stamps(action: Callable) -> Button:
+	var button := Button.new()
+	button.name = "HomeStamps"
+	button.text = PlayerCopy.STAMP_BOOK
+	button.icon = StampLook.icon()
+	button.expand_icon = false
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_constant_override("icon_max_width", 26)
+	button.add_theme_constant_override("h_separation", 12)
+	button.add_theme_font_override("font", _heading_font)
+	button.add_theme_font_size_override("font_size", 27)
+	var fills := {"normal": UiTokens.NIGHT_GLASS, "hover": UiTokens.SECONDARY, "pressed": UiTokens.SELECTED, "hover_pressed": UiTokens.SELECTED, "disabled": UiTokens.NIGHT_GLASS}
+	for state: String in fills:
+		var style := ControlTheme.rounded(fills[state], 14, UiTokens.SECONDARY_BORDER)
+		style.set_border_width_all(2)
+		style.expand_margin_top = -STAMPS_SLACK
+		button.add_theme_stylebox_override(state, _lowered(ControlTheme.padded(style, 16.0, 0.0)))
+	var ring := ControlTheme.rounded(Color.TRANSPARENT, 14, UiTokens.MINT)
+	ring.set_border_width_all(2)
+	ring.expand_margin_top = -STAMPS_SLACK
+	button.add_theme_stylebox_override("focus", _lowered(ControlTheme.padded(ring, 16.0, 0.0)))
+	for key: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(key, UiTokens.CREAM)
+	if action.is_valid(): button.pressed.connect(action)
+	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var right := PICTURE_EDGE.x + (PICTURE_SIDE + 10.0 if picture_button.visible else 0.0)
+	button.offset_right = -right
+	button.offset_left = -right - 1.0
+	button.offset_top = -PICTURE_EDGE.y - STAMPS_TALL
+	button.offset_bottom = -PICTURE_EDGE.y
+	return button
+
+## `style` with its words centred on the chip it draws, under the slack.
+static func _lowered(style: StyleBox) -> StyleBox:
+	style.content_margin_top = STAMPS_SLACK
+	return style
+
+## Shows the stamp book's button once the book is there.
+func show_stamps(available: bool) -> bool:
+	if (stamps_button != null and stamps_button.visible) == available: return false
+	if stamps_button == null:
+		stamps_button = _stamps(_stamps_action)
+		get_parent().add_child(stamps_button)
+	stamps_button.visible = available
+	return true
 
 func _journey(action: Callable) -> Button:
 	var button := Button.new()

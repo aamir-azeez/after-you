@@ -386,6 +386,14 @@ func _advance_drift(delta: float) -> void:
 func _piece_models() -> Dictionary:
 	return new_pieces.models() if new_pieces != null else {}
 
+## A fixed ladder's rails and rungs fold, yet a link counts them with the parts that move: it plugs into them last.
+func link_models() -> Dictionary:
+	var found := super.link_models()
+	if new_pieces == null: return found
+	for id: String in new_pieces.fixed_ladders():
+		if found.has(id): found[id].moving = found[id].nodes
+	return found
+
 ## A lever's or selector's line leaves its piece's pull part.
 func _pull_piece(id: String) -> Variant:
 	return _lever_pieces[id] if _lever_pieces.has(id) else super._pull_piece(id)
@@ -926,6 +934,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 			if authored.id == state.get("stage_id", ""): show_stage(authored)
 	if not state.has("players"): return
 	note_tick(state)
+	if not _moves_on.is_empty(): _reseat(state)
 	_active_player = str(state.active_slot)
 	for slot: String in state.players: _floors[slot] = str(state.players[slot].get("surface_id", ""))
 	# Placed at once, a spirit is where its deck is: nothing to take along.

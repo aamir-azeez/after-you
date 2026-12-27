@@ -191,7 +191,9 @@ func _to(state: Dictionary, seconds: float) -> void:
 		_lens.attributes = _own.attributes
 		_lens.cull_mask = _own.cull_mask
 		world.add_child(_lens)
-		_lens.cut(TalkCamera.of_ortho(_own))
+		var left: Dictionary = world.get_meta(TalkCamera.FROM_META, {})
+		world.remove_meta(TalkCamera.FROM_META)
+		_lens.cut(left.view if Engine.get_process_frames() - int(left.get("frame", -9)) <= 1 else TalkCamera.of_ortho(_own))
 		_lens.current = true
 	if reduced: _lens.cut(state)
 	else: _lens.go(state, seconds)

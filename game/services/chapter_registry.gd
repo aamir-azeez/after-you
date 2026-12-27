@@ -69,24 +69,6 @@ static func latest_key(key: String) -> String:
 static func solo_scene(key: String) -> String:
 	return str(_chapter(key).get("scene", ""))
 
-## Whether the pickers list the chapter first among its kind (a descriptor's leads_picker).
-static func leads_picker(key: String) -> bool:
-	return bool(_chapter(key).get("leads_picker", false))
-
-## Where a chapter sits in every picker, lowest first: free chapters lead and
-## Full Journey ones follow; within each, chapters that lead the pickers come
-## first. Equal ranks keep the order given (offered_keys()). The world picker (ChapterArt.shown_order)
-## and the unlock chain (services/chapter_unlocks.gd) both sort by this.
-static func picker_rank(key: String, premium: bool) -> int:
-	return int(premium) * 2 + int(not leads_picker(key))
-
-## `items` sorted by `rank_of` (an item -> its picker_rank), keeping the
-## given order within a rank.
-static func picker_order(items: Array, rank_of: Callable) -> Array:
-	var ranks: Array[Array] = [[], [], [], []]
-	for item: Variant in items: ranks[rank_of.call(item)].append(item)
-	return ranks[0] + ranks[1] + ranks[2] + ranks[3]
-
 ## A chapter's hashed definition: its catalog's, with the hand controls made
 ## solid (core/solid_footprint.gd with_hands, as the family catalogs give it).
 static func definition(key: String) -> Dictionary:

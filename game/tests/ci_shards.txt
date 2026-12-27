@@ -178,7 +178,9 @@ gameplay_comfort 2
 garden_activation 3
 github_access 2
 gl_warmup_coverage 3
-gl_warmup_coverage_journey 3
+gl_warmup_coverage_journey_a 1
+gl_warmup_coverage_journey_b 2
+gl_warmup_coverage_journey_c 3
 goal_beacon 1
 goal_plate 1
 gone_room_release 1
@@ -236,6 +238,7 @@ item_spot_polish 2
 item_throws 2
 items 1
 journey_proofs 2
+keeper_ink 1
 keepsake_held 1
 keepsake_leave 3
 keepsake_prefetch 3
@@ -581,6 +584,7 @@ stage_floors 1
 staged_build 3
 staged_build_tide 3
 staged_build_water 3
+stamp_book 1
 start_over 1
 static_batch 1
 step_seats 3

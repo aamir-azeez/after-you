@@ -33,11 +33,11 @@ static func ability_ids(state: RefCounted, server: String, owner: String) -> Dic
 		ids.append("%s:%d" % [id, int(step.level)])
 	return {"ids": ids, "ready": true}
 
-## The chain chapters the player has reached; `ready` is false while the keepsake ledger is not trusted (every chapter then reads reached).
+## The chain chapters the player has reached, but no Full Journey one they have not bought; `ready` is false while the keepsake ledger is not trusted (every chapter then reads reached).
 static func chapter_ids(unlocks: Dictionary) -> Dictionary:
 	var ids: Array = []
 	for key: String in ChapterUnlocks.chain():
-		if ChapterUnlocks.reached(key, unlocks): ids.append(key)
+		if ChapterUnlocks.reached(key, unlocks) and not ChapterUnlocks.paywalled(key, unlocks): ids.append(key)
 	return {"ids": ids, "ready": not bool(unlocks.get("unsettled", false))}
 
 ## True when a room has news for you: unread activity, or a redo or start over request waiting on you.
