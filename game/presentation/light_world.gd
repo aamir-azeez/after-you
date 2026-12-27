@@ -84,6 +84,7 @@ func load_level(definition: Dictionary) -> void:
 	_decks.clear()
 	closing_with.clear()
 	stone_hops.clear()
+	low_hops.clear()
 	crossing_pieces.clear()
 	_mirror_nodes.clear()
 	_source_nodes.clear()
@@ -280,7 +281,11 @@ func _build_bridge(definition: Dictionary) -> void:
 	# A crossing that opens and shuts hangs slack while shut and is pulled
 	# taut as it opens (kit/pieces/taut_bridge.gd), so it never just shows up.
 	if _pulls_deck(definition):
-		crossing_pieces[str(definition.id)] = TautBridge.build(_deck, across_x, low, high)
+		crossing_pieces[str(definition.id)] = _crossing_piece(definition, across_x, low, high)
+
+## What opens and shuts `definition`'s deck (_deck), a world's own piece for a deck of another kind.
+func _crossing_piece(_definition: Dictionary, across_x: bool, low: float, high: float) -> RefCounted:
+	return TautBridge.build(_deck, across_x, low, high)
 
 ## The longest a deck's board is along the run (m), for the board a landing copies.
 const LANDING_BOARD_MAX := 0.5
@@ -740,6 +745,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		actor_targets[slot] = Vector3(float(player.x) / 100.0, float(player.get("height", 0)) / 100.0, float(player.z) / 100.0)
 		# The simulation's hop, drawn over the ticks it takes (kit/stone_hops.gd).
 		stone_hops.fly(slot, player, _hop_kind(player) if player.has("hop") else "", immediate)
+		low_hops.take(slot, player, immediate)
 		if immediate:
 			actors[slot].position = actor_targets[slot]
 			actors[slot].reset_motion()

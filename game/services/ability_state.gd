@@ -190,7 +190,7 @@ func sold_ids(server: String, owner: String) -> Array[String]:
 	var kept := rules(server, owner)
 	var out: Array[String] = []
 	if kept.is_empty(): return out
-	for id in Catalog.ids():
+	for id in Catalog.for_sale():
 		if (kept.abilities as Dictionary).has(id): out.append(id)
 	return out
 

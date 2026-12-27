@@ -31,6 +31,8 @@ var _up := 0.0
 var _open := false
 var _wide := WIDE_ALONE
 var _asked := false
+## The camera is still on its way: no plank yet, so it never stands there empty.
+var _waiting := false
 
 func _init(sticker_: Control) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,6 +83,16 @@ func say(id: String, mood: String, text: String, replies: Array) -> void:
 	words.visible_characters = 0
 	_fit()
 
+func hold(on: bool) -> void:
+	_waiting = on
+
+func _rising() -> bool:
+	return _open and not _waiting
+
+## The plank stands in its place, so a new speaker's words start at once.
+func landed() -> bool:
+	return _up >= 1.0 and not _waiting
+
 func ask(replies: Array) -> void:
 	answers.reduced = reduced
 	answers.ask(replies)
@@ -112,7 +124,7 @@ func _text_left() -> float:
 	return 200.0 if sticker.has(sticker.who) else 54.0
 
 func _process(delta: float) -> void:
-	_up = move_toward(_up, 1.0 if _open else 0.0, delta / (0.12 if reduced else (RISE if _open else FALL)))
+	_up = move_toward(_up, 1.0 if _rising() else 0.0, delta / (0.12 if reduced else (RISE if _rising() else FALL)))
 	_wide = _wide_to(_asked) if reduced else lerpf(_wide, _wide_to(_asked), 1.0 - exp(-delta * 12.0))
 	_place()
 
@@ -123,7 +135,7 @@ func _place() -> void:
 		_root.position.y = 0.0
 		_root.modulate.a = _up
 	else:
-		var back := 1.0 + 1.9 * pow(_up - 1.0, 3) + 0.9 * pow(_up - 1.0, 2) if _open else _up * _up
+		var back := 1.0 + 1.9 * pow(_up - 1.0, 3) + 0.9 * pow(_up - 1.0, 2) if _rising() else _up * _up
 		_root.position.y = (1.0 - back) * HIDDEN_DROP
 	var top := 720.0 - BOTTOM - TALL
 	var left := _text_left()

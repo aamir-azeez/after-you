@@ -5,7 +5,7 @@ extends "res://tests/ability_witness.gd"
 ##   every floor and the ends of every crossing, many ways and powers: the item's place on
 ##   every tick of the real throw is the aim's flight (simulation.gd throw_path) to the cm,
 ##   and it rests where that flight ends (lost exactly when the flight says lost);
-## - on screen (journey_world.gd throw_path_points, presentation/throw_aim.gd): the marker is
+## - on screen (cooperative_world.gd throw_path_points, presentation/throw_aim.gd): the marker is
 ##   within MARKER_PX of where the landed item is drawn and each tick of the drawn flight on
 ##   the arc, also when the pip's drawn body still eases after a walk, on the owner's Go On
 ##   Ahead throw from the well floor toward the tower;
@@ -303,7 +303,7 @@ static func _look(camera: Camera3D, at: Vector3) -> void:
 func _aim_for(app: Node, world: Node3D, camera: Camera3D, slot: String) -> Control:
 	var aim := ThrowAim.new()
 	root.add_child(aim)
-	aim.path_of = app.ability_turn.throw_path.bind(slot)
+	aim.path_of = app.ability_turn.aim_path.bind(slot)
 	aim.start(world, camera, world.actors[slot], 0)
 	return aim
 
@@ -431,11 +431,11 @@ func _empty_hands_toast() -> void:
 	var app := Preview.new()
 	app.sim = sim
 	app.controls = stub.new()
-	var refused: bool = app.ability_turn.refuse_without_item()
+	var refused: bool = app.ability_turn.refused()
 	var toast: Variant = app.get("_toast_line")
 	var said := str((toast as Node).get("_current").get("text", "")) if toast is Node and is_instance_valid(toast) else ""
 	_check(refused and app.controls.hinted == 1 and said == str(_copy().get_script_constant_map().get("ABILITY_NEEDS_ITEM", "")) and not said.is_empty(), "Throw tapped with nothing in hand says why in the screen's toast (%s)" % said)
 	_fetch(sim)
-	_check(not app.ability_turn.refuse_without_item(), "Holding the pipsport, the tap is not refused")
+	_check(not app.ability_turn.refused(), "Holding the pipsport, the tap is not refused")
 	app.controls.free()
 	app.free()

@@ -9,7 +9,7 @@ extends RefCounted
 ##   "stairs": "timber" for wooden steps, "bridges": "timber" for plank decks
 ##   "stair_rail": "open" puts a timber stair's handrail on its open side when
 ##             a raised floor stands against its far side (cooperative_world)
-##   "obstacles": "flowerbed" for timber flower beds on obstacle rectangles
+##   "obstacles": "flowerbed" for timber flower beds on obstacle rectangles, "props" when the dressing's own props stand there
 ##   "cables": "floor" to draw gate links only along a shared floor
 ##   "props":  {"*" or stage_id: [kit/props.gd specs]}; a "lamp_post" may
 ##             name "bunting": [x, z], where a light pool under it and bunting
@@ -60,7 +60,7 @@ static var _placing := Mutex.new()
 
 static func _files() -> Dictionary:
 	var result: Dictionary = {}
-	for key: String in Index.keys():
+	for key: String in Index.every_key():
 		var path: String = Index.data(key).dressing
 		if not path.is_empty(): result[key] = LazyScripts.fetch(path)
 	result.make_read_only()

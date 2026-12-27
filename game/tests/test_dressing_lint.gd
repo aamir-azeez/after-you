@@ -81,7 +81,7 @@ func _check(value: bool, message: String) -> bool:
 
 func _run() -> void:
 	for key: String in Catalog.keys():
-		_check(key in Registry.keys(), "Dressing is filed under a registered chapter key: " + key)
+		_check(key in ChapterIndex.every_key(), "Dressing is filed under a registered chapter key: " + key)
 		var data := Catalog.for_key(key)
 		for stage: Variant in data.get("props", {}).keys():
 			_check(stage == "*" or stage in _stage_ids(key), "Dressing stage exists in %s: %s" % [key, stage])
@@ -438,6 +438,8 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 	var walls: Array = []
 	var parts := {}
 	var skip: Array = world.actors.values() if "actors" in world else []
+	# Ropes over a stage: their one box holds all the air they cross.
+	skip.append_array(world.terrain.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node.has_meta("airy")))
 	for node: Node in world.terrain.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		if mesh.mesh == null or not mesh.is_visible_in_tree() or _look(mesh) == "" or _under_any(mesh, skip): continue
@@ -495,6 +497,8 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 				if PropRules.in_kept(_bounds(shape.outline), space): continue
 				# A nook prop stands on its own floor in a dead corner, clear of every other walking space.
 				if bool(footing.nook) and PropRules.nook_fits(footing, space): continue
+				# A space level's scenery stands where pips jump, and is stood on.
+				if PropRules.carries(footing, space): continue
 				var room := {"outline": _corners((space.rect as Rect2).grow(-PropRules.EDGE_GRACE)), "low": float(space.y) - SLAB, "high": float(space.y) + float(space.rise) + PropRules.SPIRIT}
 				if _cuts(shape, room): cuts["walking space " + str(space.name)] = true
 			for place: Dictionary in places:
@@ -631,11 +635,23 @@ static func step_on_faults(world: Node3D, view: Dictionary) -> Array[Dictionary]
 			corners.append(Vector2(corner.x, corner.z))
 		var outline := Geometry2D.convex_hull(corners)
 		for spot: Dictionary in spots:
-			if PropRules.stands_in(outline, box.position.y, box.end.y, spot):
+			if PropRules.stands_in(outline, box.position.y, box.end.y, spot) and _face_stands_in(mesh.mesh, placed, spot):
 				var body: Node = mesh
 				while body.get_parent() != world.terrain: body = body.get_parent()
 				found.append({"body": str(body.name), "line": "%s %s: %s rises %.2f m over its floor" % [spot.kind, spot.id, _path(mesh, world), box.end.y - float(spot.y)]})
 	return found
+
+## Whether any one face of `mesh` (at `placed`) stands in `spot`: a rope that bends round it only boxes it in.
+static func _face_stands_in(mesh: Mesh, placed: Transform3D, spot: Dictionary) -> bool:
+	var faces := placed * mesh.get_faces()
+	for index in range(0, faces.size(), 3):
+		var face := AABB(faces[index], Vector3.ZERO).expand(faces[index + 1]).expand(faces[index + 2])
+		# A small face of a big body still counts: it is taken as wide as the smallest body that does.
+		var small := maxf(PropRules.SMALL_STAND * 1.01 - maxf(face.size.x, face.size.z), 0.0) / 2.0
+		var low := Vector2(face.position.x, face.position.z) - Vector2.ONE * small
+		var high := Vector2(face.end.x, face.end.z) + Vector2.ONE * small
+		if PropRules.stands_in(PackedVector2Array([low, Vector2(high.x, low.y), high, Vector2(low.x, high.y)]), face.position.y, face.end.y, spot): return true
+	return false
 
 ## A node's own name, or "~" for an engine-numbered anonymous one.
 static func _label(node: Node) -> String:

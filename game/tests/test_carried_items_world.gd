@@ -42,6 +42,8 @@ func _run() -> void:
 	_hoist(holder)
 	_drift_raft(holder)
 	for style: String in PadKit.STYLES:
+		# Its goal plate is what a pip stands on (pad.gd).
+		if style == "plate_crank": continue
 		for held: bool in [false, true]:
 			var pad: RefCounted = PadKit.build(style, Vector3(1, 0.5, 2), 0.3, holder)
 			pad.set_held(held, true)
@@ -195,7 +197,7 @@ func _hoist(holder: Node3D) -> void:
 	_check(bucket.position.is_equal_approx(end) and not piece.moving(), "Presented at once with the wheel right, the bucket stands at the end")
 	piece.present({"controls": {"pool": "LOW"}})
 	_check(piece.moving() and bucket.position.is_equal_approx(end), "Turned back, it starts down from where it stood")
-	piece.advance(0.02)
+	piece.advance(0.2)
 	_check(bucket.position.x == end.x and bucket.position.y > end.y + 0.01 and bucket.position.y <= end.y + CurrentKit.TRAVEL_OVER + 0.001, "It lifts off the end first, over the higher floor")
 	for _frame in range(600):
 		if not piece.moving(): break

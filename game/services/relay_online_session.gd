@@ -351,7 +351,7 @@ func _pending_work(room_id: String, absent_is_pending: bool) -> Dictionary:
 	else:
 		var saved: Dictionary = _store.load_scope("relay-room-v2:" + _owner + ":" + room_id)
 		var state: Variant = saved.get("value")
-		gameplay_pending = not saved.get("ok", false) or not state is Dictionary or not Coordinator._exact(state, Coordinator.STATE_KEYS) or not Typed.equal(state.get("schema_version"), 1) or not Typed.equal(state.get("owner_player_id"), _owner) or not Typed.equal(state.get("room_id"), room_id) or not Typed.equal(state.get("auth_required"), false) or not state.get("pending") is Dictionary or not state.pending.is_empty()
+		gameplay_pending = not saved.get("ok", false) or not state is Dictionary or not Coordinator.state_shaped(state) or not Typed.equal(state.get("schema_version"), 1) or not Typed.equal(state.get("owner_player_id"), _owner) or not Typed.equal(state.get("room_id"), room_id) or not Typed.equal(state.get("auth_required"), false) or not state.get("pending") is Dictionary or not state.pending.is_empty()
 		if not absent_is_pending and saved.get("ok", false) and not saved.get("found", false): gameplay_pending = false
 	gameplay_pending = gameplay_pending or not _index.get("pending", {}).is_empty()
 	var redo := _load_redo_journal(room_id, true)
@@ -567,6 +567,8 @@ func _load_capabilities(still: Callable) -> bool:
 	if not scope.is_empty(): Wardrobe.shared().note_featured(str(scope.server), str(scope.owner), capabilities.get("pollen_featured_code") if shop_supported() else null)
 	if not scope.is_empty(): PollenWallet.shared().set_item_blooms(str(scope.server), str(scope.owner), item_blooms_supported())
 	if not scope.is_empty(): PollenWallet.shared().set_solo_repeat(str(scope.server), str(scope.owner), solo_repeat_supported())
+	# What the Fishing rod's catches sell for, while the server buys them (services/fish_pay.gd).
+	if not scope.is_empty(): PollenWallet.shared().note_fish_pay(str(scope.server), str(scope.owner), capabilities.get("fish_pay") if pollen_supported() else null)
 	SoloTally.shared().set_on(solo_tally_supported())
 	if not scope.is_empty(): PollenGrant.shared().set_enabled(str(scope.server), str(scope.owner), grant_supported())
 	# Before the flush below, so a phone with Fruits on and none kept reads the wallet in it.

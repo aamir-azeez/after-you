@@ -34,6 +34,39 @@ static func of(root: Node3D, slice: float) -> Dictionary:
 	_rows[key] = found
 	return found
 
+## The outline of a moving hull's `meshes` (meshes_of()) at height `slice`,
+## cut afresh into one row kept under `key`; empty while it is clear of the level.
+static func live(key: String, meshes: Array, slice: float) -> Dictionary:
+	if ring_of(meshes, slice).is_empty(): return {}
+	var found := _cut(meshes, slice, int((_rows.get(key, {}) as Dictionary).get("row", -1)))
+	if not found.is_empty(): _rows[key] = found
+	return found
+
+## [mesh, transform] of every shown mesh under `root`, in root's own space.
+static func meshes_of(root: Node3D) -> Array:
+	var meshes: Array = []
+	_gather(root, Transform3D.IDENTITY, meshes)
+	return meshes
+
+## The outer edge (x, z, closed) of where `meshes` cross height `level`; empty
+## if they do not.
+static func ring_of(meshes: Array, level: float) -> PackedVector2Array:
+	var segments := PackedVector2Array()
+	for entry: Array in meshes:
+		var faces: PackedVector3Array = (entry[0] as Mesh).get_faces()
+		for tri in range(0, faces.size() - 2, 3):
+			var cuts := PackedVector2Array()
+			for edge in 3:
+				var a: Vector3 = (entry[1] as Transform3D) * faces[tri + edge]
+				var b: Vector3 = (entry[1] as Transform3D) * faces[tri + (edge + 1) % 3]
+				if (a.y > level) != (b.y > level):
+					var at := (level - a.y) / (b.y - a.y)
+					cuts.append(Vector2(lerpf(a.x, b.x, at), lerpf(a.z, b.z, at)))
+			if cuts.size() == 2: segments.append_array(cuts)
+	if segments.size() < 6: return PackedVector2Array()
+	var ring := Geometry2D.convex_hull(segments)
+	return ring if ring.size() >= 4 else PackedVector2Array()
+
 ## The texture the foam shader reads rows from (made on first ask).
 static func texture() -> ImageTexture:
 	if _texture == null:
@@ -59,38 +92,19 @@ static func _gather(node: Node, xform: Transform3D, into: Array) -> void:
 		_gather(child, xform * local, into)
 
 ## The cut itself: the segments where the triangles cross y = slice, then the farthest one along each of BINS rays.
-static func _cut(meshes: Array, slice: float) -> Dictionary:
+static func _cut(meshes: Array, slice: float, row: int = -1) -> Dictionary:
 	var low := INF
 	var high := -INF
-	var faces: Array[PackedVector3Array] = []
 	for entry: Array in meshes:
-		var mapped := PackedVector3Array()
 		for point: Vector3 in (entry[0] as Mesh).get_faces():
-			var moved: Vector3 = (entry[1] as Transform3D) * point
-			mapped.append(moved)
-			low = minf(low, moved.y)
-			high = maxf(high, moved.y)
-		faces.append(mapped)
+			var height: float = ((entry[1] as Transform3D) * point).y
+			low = minf(low, height)
+			high = maxf(high, height)
 	if high - low < 0.002: return {}
-	var level := clampf(slice, low + 0.001, high - 0.001)
-	var segments := PackedVector2Array()
-	for mapped in faces:
-		for tri in range(0, mapped.size() - 2, 3):
-			var cuts := PackedVector2Array()
-			for edge in 3:
-				var a := mapped[tri + edge]
-				var b := mapped[tri + (edge + 1) % 3]
-				if (a.y > level) != (b.y > level):
-					var at := (level - a.y) / (b.y - a.y)
-					cuts.append(Vector2(lerpf(a.x, b.x, at), lerpf(a.z, b.z, at)))
-			if cuts.size() == 2:
-				segments.append(cuts[0])
-				segments.append(cuts[1])
-	if segments.size() < 6: return {}
 	# The outline is the cut's convex hull: logs of different lengths, gaps between planks and a rope's loop make no ragged edge.
-	var ring := Geometry2D.convex_hull(segments)
-	if ring.size() < 4: return {}
-	segments = PackedVector2Array()
+	var ring := ring_of(meshes, clampf(slice, low + 0.001, high - 0.001))
+	if ring.is_empty(): return {}
+	var segments := PackedVector2Array()
 	for index in range(ring.size() - 1):
 		segments.append(ring[index])
 		segments.append(ring[index + 1])
@@ -109,7 +123,7 @@ static func _cut(meshes: Array, slice: float) -> Dictionary:
 			far = maxf(far, hit)
 		reach[bin] = far
 	_fill(reach)
-	var row := _store(reach)
+	row = _store(reach, row)
 	if row < 0: return {}
 	return {"row": row, "centre": centre, "size": size}
 
@@ -135,12 +149,13 @@ static func _fill(reach: PackedFloat32Array) -> void:
 			if before > 0.0 and after > 0.0: break
 		reach[bin] = maxf(before, after) if minf(before, after) <= 0.0 else (before + after) * 0.5
 
-## Writes a row (16 bits a distance: red high byte, green low) and returns it, -1 when the texture is full.
-static func _store(reach: PackedFloat32Array) -> int:
-	if _next >= ROWS: return -1
-	texture()
-	var row := _next
-	_next += 1
+## Writes a row (16 bits a distance: red high byte, green low) and returns it: over `row` when given, else a new one, -1 when the texture is full.
+static func _store(reach: PackedFloat32Array, row: int = -1) -> int:
+	if row < 0:
+		if _next >= ROWS: return -1
+		texture()
+		row = _next
+		_next += 1
 	for bin in BINS:
 		var packed := clampi(roundi(reach[bin] * 65535.0), 0, 65535)
 		_image.set_pixel(bin, row, Color8(packed >> 8, packed & 255, 0, 255))

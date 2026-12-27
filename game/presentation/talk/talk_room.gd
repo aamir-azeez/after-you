@@ -2,13 +2,15 @@ extends RefCounted
 ## Who hides whom as a talk's camera sees them, and where a pip steps aside so nobody does. Only for show: it works on spots
 ## in the world and asks the turn nothing but where there is floor. No nodes, so it is checked without pictures.
 ## `stands`: id -> [where its feet are (m), how tall it is].
-## A figure is this much of its height to each side.
-const HALF := 0.32
-## Two hide each other when they share more than this much of the smaller one: heads may graze, never a face behind one.
-const HIDDEN := 0.14
+## A figure is this much of its height to each side: a pip's head is nearly as wide as the pip is tall.
+const HALF := 0.39
+## Heads may graze, never a face behind one: two hide each other when the nearer one covers more than this much of the
+## farther one's face, which starts this far up it.
+const HIDDEN := 0.08
+const FACE_FROM := 0.4
 ## Nobody steps closer to anybody than this (m).
-const APART := 0.55
-const STEPS := [0.45, 0.6, 0.75, 0.9, 1.1]
+const APART := 0.75
+const STEPS := [0.45, 0.6, 0.75, 0.9, 1.1, 1.35]
 ## Sideways first, then toward the camera: [share across, share toward].
 const WAYS := [[1.0, 0.0], [-1.0, 0.0], [0.7, 0.7], [-0.7, 0.7], [0.0, 1.0]]
 ## How far round the camera goes when nobody can step (degrees).
@@ -26,8 +28,14 @@ static func shared(a: Rect2, b: Rect2) -> float:
 	var both := a.intersection(b)
 	return both.get_area() / maxf(minf(a.get_area(), b.get_area()), 0.001)
 
-static func _hides(stands: Dictionary, a: String, b: String, yaw: float, pitch: float) -> bool:
-	return shared(covers(stands[a][0], stands[a][1], yaw, pitch), covers(stands[b][0], stands[b][1], yaw, pitch)) > HIDDEN
+## Whether one of two figures, each [feet, tall], covers the other's face.
+static func _hides(one: Array, other: Array, yaw: float, pitch: float) -> bool:
+	var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	var nearer := (one[0] as Vector3).dot(back) >= (other[0] as Vector3).dot(back)
+	var front: Array = one if nearer else other
+	var behind: Array = other if nearer else one
+	var face := covers(behind[0], behind[1], yaw, pitch).grow_side(SIDE_TOP, -FACE_FROM * float(behind[1]) * cos(pitch))
+	return shared(face, covers(front[0], front[1], yaw, pitch)) > HIDDEN
 
 ## Every pair that hides one another, as [id, id].
 static func hidden(stands: Dictionary, yaw: float, pitch: float) -> Array:
@@ -35,7 +43,7 @@ static func hidden(stands: Dictionary, yaw: float, pitch: float) -> Array:
 	var ids := stands.keys()
 	for i in ids.size():
 		for j in range(i + 1, ids.size()):
-			if _hides(stands, ids[i], ids[j], yaw, pitch): found.append([ids[i], ids[j]])
+			if _hides(stands[ids[i]], stands[ids[j]], yaw, pitch): found.append([ids[i], ids[j]])
 	return found
 
 ## id -> the spot it steps to. `movable`: who may step, the first asked first (the live pip). `floor_at`: (id, spot) -> whether
@@ -61,7 +69,7 @@ static func _spot(stands: Dictionary, id: String, yaw: float, pitch: float, floo
 			if stands.keys().any(func(other: String) -> bool: return other != id and (Vector2(to.x, to.z) - Vector2(stands[other][0].x, stands[other][0].z)).length() < APART): continue
 			var free := true
 			for other: String in stands:
-				if other != id and shared(covers(to, stands[id][1], yaw, pitch), covers(stands[other][0], stands[other][1], yaw, pitch)) > HIDDEN: free = false
+				if other != id and _hides([to, stands[id][1]], stands[other], yaw, pitch): free = false
 			if free and _walkable(id, at, to, floor_at): return to
 	return null
 

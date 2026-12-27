@@ -7,7 +7,7 @@ extends SceneTree
 ## solo replay screens, test_open_turns_rooms_<n>.gd start over, hard runs,
 ## journal, records, saves and online, test_open_turns_turns_<n>.gd the last
 ## turn, reactions, bumps and completion, so each fits the CI time.
-## - Solo: each stage's replay and the whole level ("Watch all parts") through
+## - Solo: each stage's replay and the whole level (Watch replay) through
 ##   the real launch path (scan, context, hand-off file, chapter screen) to
 ##   their end with no error card; try again, resume a saved draft mid-stage
 ##   and Play my turn again (a pass, then a whole stage) play the turn as it was
@@ -37,6 +37,7 @@ extends SceneTree
 ##   played back to the same checkpoint, with each pip's photo turn.
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
+const Archive = preload("res://services/attempt_archive.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
 const Preview = preload("res://cooperative_preview.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
@@ -244,7 +245,7 @@ func _solo_replays(level: Dictionary) -> void:
 		_check(ReplaysFlow._solo_turns(row).size() == level.stages[int(row.stage_index)].size(), "%s stage %d: the part's try pills show every turn" % [chapter, int(row.stage_index) + 1])
 	for index in range(stages):
 		await _watch_solo(chapter, level.path, rows, index, -1, "%s stage %d replay" % [chapter, index + 1])
-	# Watch all parts plays on from part to part; on a long level from the part
+	# Watch replay plays on from part to part; on a long level from the part
 	# before the last, the same path at half the cost.
 	await _watch_solo(chapter, level.path, rows, stages - 1, maxi(0, stages - 2), chapter + " whole-level replay")
 	_check(not RunExport.solo_blob(chapter, rows).is_empty(), chapter + ": the attempt exports within its cap")
@@ -340,7 +341,7 @@ func _start_over(level: Dictionary) -> void:
 	var journey := _journal(chapter, path)
 	if not _check(journey.fork_from_stage(0) and journey.pairs().is_empty(), "%s: Start over (%s)" % [chapter, journey.last_error]): return
 	var attempts := journey.archived_attempts()
-	_check(attempts.size() == 1 and Canonical.same(journey.archived_pairs(str(attempts[0].get("id", ""))), level.pairs), "%s: the attempt is kept whole (%s)" % [chapter, journey.last_error])
+	_check(attempts.size() == 1 and Canonical.same(Archive.load_attempt(path, "relay", str(attempts[0].get("id", "")), Journey.MAX_SAVE_BYTES).get("pairs"), level.pairs), "%s: the attempt is kept whole (%s)" % [chapter, journey.last_error])
 	var rows: Array = await _rows(chapter, path, true)
 	if _check(rows.size() == level.stages.size(), "%s: Replays lists the kept attempt (%d parts)" % [chapter, rows.size()]):
 		await _watch_solo(chapter, path, rows, rows.size() - 1, -1, chapter + " kept attempt's last stage")

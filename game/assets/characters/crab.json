@@ -18,6 +18,59 @@
   "old"
  ],
  "hurry": "scuttle",
+ "actions": {
+  "point": {
+   "clip": "claw_point",
+   "turn": true
+  },
+  "claw_point": {
+   "turn": true
+  },
+  "claw_snap": {
+   "turn": true,
+   "hit": [
+    0.58,
+    1.0
+   ],
+   "sound": "item_down_shell_1",
+   "shake": 0.5,
+   "makes": "flinch"
+  },
+  "claw_shake": {
+   "turn": true,
+   "mood": "mad"
+  },
+  "claw_clack": {
+   "hit": [
+    0.59,
+    0.95,
+    1.31
+   ],
+   "sound": "item_down_shell_2"
+  },
+  "claw_cross": {},
+  "claw_shoo": {
+   "turn": true
+  },
+  "claw_pinch": {
+   "turn": true
+  },
+  "claw_hide": {
+   "mood": "sad"
+  },
+  "claw_drum": {
+   "hit": [
+    0.51,
+    0.78,
+    1.05,
+    1.32
+   ],
+   "sound": "item_up_shell_2"
+  },
+  "shell_duck": {
+   "mood": "startled"
+  }
+ },
  "clips": {
   "idle": {
    "length": 4.0,
@@ -199,7 +252,7 @@
     ],
     [
      0.267,
-     "mad"
+     "annoyed"
     ],
     [
      1.667,
@@ -217,11 +270,11 @@
      "normal"
     ],
     [
-     0.267,
-     "lid"
+     0.2,
+     "annoyed"
     ],
     [
-     1.267,
+     1.367,
      "normal"
     ]
    ],
@@ -356,14 +409,6 @@
     [
      0.0,
      "normal"
-    ],
-    [
-     0.267,
-     "huh"
-    ],
-    [
-     1.367,
-     "normal"
     ]
    ],
    "blinks": []
@@ -396,5 +441,5 @@
  },
  "height_m": 0.65,
  "eye_rise": 0.09002,
- "bytes": 1266468
+ "bytes": 1263504
 }

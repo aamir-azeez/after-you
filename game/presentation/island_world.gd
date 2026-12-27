@@ -17,6 +17,7 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const LowHops = preload("res://presentation/kit/low_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const CameraExploration = preload("res://presentation/camera_exploration.gd")
 const KeepsakeCatalog = preload("res://services/home_keepsake_catalog.gd")
@@ -86,10 +87,16 @@ var talk_cast: Dictionary = {}:
 ## Whether the shown stage's are standing already.
 var _dressed_talkers := false
 const Talker = preload("res://presentation/kit/talker.gd")
+## The parts of dressing props that move by themselves and notice a pip (kit/lively.gd).
+var _lively: Array[Node3D] = []
+## The far things of a space sky and the level's far landmark (kit/far_sky.gd); null until a look or a dressing names some.
+var far_sky: Node3D
 ## The dressing's living props (a prop's "alive" meta: kit/gull.gd).
 var _alive: Array[Node3D] = []
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
+const Lively = preload("res://presentation/kit/lively.gd")
+const FarSky = preload("res://presentation/kit/far_sky.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
 ## The world's soft contact shadows (kit/contact_shadows.gd).
@@ -98,6 +105,7 @@ var contact_shadows: Node3D
 var footprints: Node3D
 ## Every world camera writes its size through this (tall screens keep the authored width).
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
+const Soundscape = preload("res://services/soundscape.gd")
 var _motion_quality := "balanced"
 ## The kit/look.gd preset the world shows, lit again when the quality changes.
 var _look := "day"
@@ -110,6 +118,8 @@ var terrain: Node3D
 var actors: Dictionary = {}
 ## The hop between stepping stones and logs (kit/stone_hops.gd), drawn on each pip's body.
 var stone_hops := StoneHops.new()
+## A pip's jump in low gravity (kit/low_hops.gd); empty on every level without it.
+var low_hops := LowHops.new()
 var actor_targets: Dictionary = {}
 ## Per role: the last tick target seen, and seconds since it last moved (planar).
 var _last_target: Dictionary = {}
@@ -228,6 +238,18 @@ func _ready() -> void:
 func relight(look: String) -> void:
 	_look = look
 	Look.apply(self, look, GraphicsPolicy.fill_light(_motion_quality))
+	_dress_far_sky()
+
+## Stands up the far things the look's sky and the dressing's "far" name (kit/far_sky.gd), or none.
+func _dress_far_sky() -> void:
+	var vista := str(Look.preset(_look).get("vista", ""))
+	var far: Dictionary = dressing.get("far", {})
+	if far_sky == null:
+		if vista.is_empty() and far.is_empty(): return
+		far_sky = FarSky.new()
+		far_sky.name = "FarSky"
+		add_child(far_sky)
+	far_sky.dress(vista, far, _dressing_stage_id(), GraphicsPolicy.backdrop_detail(_motion_quality))
 
 ## The kit/look.gd preset the world is lit with now.
 func look_name() -> String:
@@ -1112,7 +1134,7 @@ static var STATIC_FOLD_CHAPTERS: Array[String] = _static_fold_chapters()
 
 static func _static_fold_chapters() -> Array[String]:
 	var result: Array[String] = []
-	for key: String in ChapterIndex.keys():
+	for key: String in ChapterIndex.every_key():
 		if ChapterIndex.data(key).fold_static: result.append(key)
 	result.make_read_only()
 	return result
@@ -1281,8 +1303,11 @@ func _process(delta: float) -> void:
 		var target: Vector3=actor_targets[role]+carried
 		actor.travel_target=target
 		var ridden := actor.position-previous
+		if low_hops.apply(actor,role,target,weight):
+			actor.advance_motion(LowHops.drift(actor.position-previous-ridden,delta),delta,reduced_motion,false)
+			continue
 		actor.position=actor.position.lerp(target,weight)
-		stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
+		if not low_hops.has(role): stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
 		actor.footing=lerpf(actor.footing,footing_at(actor.global_position),weight)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	if not (home_view and home_presentation_owner!=0):
@@ -1317,6 +1342,7 @@ func _advance_ambient(delta: float) -> void:
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
 	_advance_neighbours(delta)
+	_advance_lively()
 	_advance_alive()
 
 ## Everyone by the path that notices the pips.
@@ -1328,6 +1354,17 @@ func _advance_neighbours(delta: float) -> void:
 	for talker: Node3D in talkers.values():
 		talker.advance(delta, pips, reduced_motion)
 		talker.face_to(get_viewport().get_camera_3d())
+
+## Everything by the path that moves by itself and notices the pips.
+func _advance_lively() -> void:
+	if _lively.is_empty(): return
+	if reduced_motion:
+		Lively.still(_lively)
+		return
+	var pips := PackedVector3Array()
+	for actor: SpiritVisual in actors.values():
+		if actor.visible: pips.append(actor.global_position)
+	for cue: String in Lively.advance(_lively, time, pips): Soundscape.play_on(get_parent(), cue)
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose
@@ -1642,6 +1679,10 @@ func _apply_follow_limits() -> void:
 func _uses_scrolling_camera() -> bool:
 	return false
 
+## The z the camera centres on over a finished stage (space_world.gd follows the spirits back).
+func _done_depth() -> float:
+	return 0.0
+
 ## What the follow camera centres on: the live spirit, or the memory it waits for.
 func _focus_point() -> Vector3:
 	return actors[_camera_slot(_active_player)].position
@@ -1659,7 +1700,7 @@ func _camera_center() -> Vector3:
 			right = maxf(right, actor.position.x)
 		if is_instance_valid(garden): right = maxf(right, garden.position.x + 1.0)
 		target.x = (left + right) * 0.5
-		target.z = 0
+		target.z = _done_depth()
 	else:
 		var limits := _follow_limits()
 		target.x = clampf(target.x, limits[0].x, limits[1].x)
@@ -1706,11 +1747,55 @@ func _present_follow(state: Dictionary, immediate: bool) -> void:
 	_completion_view = bool(state.get("complete", false))
 	if immediate and _uses_scrolling_camera(): _snap_follow()
 
+## Where a throw from here would land (this world's space, m), while Throw shows; else null (journey_world.present).
+var throw_view: Variant = null
+## The part of the view, in view heights from its middle, a kept point stays in: clear of the title, the stick and the
+## buttons; and of its width, from the middle to each side.
+const KEEP_ABOVE := 0.3
+const KEEP_BELOW := 0.24
+const KEEP_ACROSS := 0.4
+## A kept pip is held whole: its head and what it carries, this far over its feet (m).
+const KEEP_PIP := 1.2
+
+## What the follow camera holds on screen with its pip: a throw's target where the dressing's follow asks ("keep_throw"), and the line it keeps
+## ("keep_line": [z, height] cm, such as a track under the floors) beside the pip.
+func _kept_points() -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	if throw_view is Vector3 and bool(_follow_data().get("keep_throw", false)): found.append(throw_view)
+	var line: Array = dressing.get("keep_line", [])
+	if not line.is_empty(): found.append(Vector3(actors[_camera_slot(_active_player)].position.x, float(line[1]) / 100.0, float(line[0]) / 100.0))
+	return found
+
+## The follow camera's [centre, size]: over its pip as ever, moved and pulled back only as far as its kept points need.
+func _follow_frame() -> Array:
+	var center := _camera_center()
+	var size := _scroll_done_size() if _completion_view else _scroll_size()
+	var points := _kept_points()
+	if _completion_view or points.is_empty(): return [center, size]
+	var feet: Vector3 = actors[_camera_slot(_active_player)].position
+	points.append_array([feet, feet + Vector3.UP * KEEP_PIP])
+	var looking := Basis.looking_at(-camera_from())
+	var low := Vector2(INF, INF)
+	var high := -low
+	for point: Vector3 in points:
+		var away := point - center
+		var seen := Vector2(away.dot(looking.x), away.dot(looking.y))
+		low = low.min(seen)
+		high = high.max(seen)
+	var screen := get_viewport().get_visible_rect().size
+	var across := KEEP_ACROSS * maxf(screen.x / maxf(screen.y, 1.0), 1.0)
+	size = maxf(size, maxf((high.y - low.y) / (KEEP_ABOVE + KEEP_BELOW), (high.x - low.x) / (across * 2.0)))
+	var move := Vector2(clampf(0.0, high.x - across * size, low.x + across * size), clampf(0.0, high.y - KEEP_ABOVE * size, low.y + KEEP_BELOW * size))
+	return [center + looking.x * move.x + looking.y * move.y, size]
+
 ## Puts the follow camera on its spirit at once (an immediate present), so a
 ## kept world and one built again show the same.
 func _snap_follow() -> void:
-	if actors.has(_active_player): _follow_center = _camera_center()
-	_follow_size = _scroll_done_size() if _completion_view else _scroll_size()
+	if actors.has(_active_player):
+		var frame := _follow_frame()
+		_follow_center = frame[0]
+		_follow_size = frame[1]
+	else: _follow_size = _scroll_done_size() if _completion_view else _scroll_size()
 	_apply_follow_limits()
 	_frame_camera()
 
@@ -1718,8 +1803,9 @@ func _snap_follow() -> void:
 ## snapshot delivery and pinch zoom never feed back into it.
 func _ease_follow(delta: float, rate: float = FOLLOW_RATE) -> void:
 	var weight := 1.0 if reduced_motion else 1.0 - exp(-rate * maxf(delta, 0.0))
-	if actors.has(_active_player): _follow_center = _follow_center.lerp(_camera_center(), weight)
-	_follow_size = lerpf(_follow_size, _scroll_done_size() if _completion_view else _scroll_size(), weight)
+	var frame := _follow_frame() if actors.has(_active_player) else [_follow_center, _scroll_done_size() if _completion_view else _scroll_size()]
+	_follow_center = _follow_center.lerp(frame[0], weight)
+	_follow_size = lerpf(_follow_size, frame[1], weight)
 
 ## Frames the view: a scrolling world over its follow point (_frame_follow);
 ## the others frame themselves.
@@ -1923,8 +2009,8 @@ func _model_note(id: String, from: Dictionary) -> void:
 ## Each control's and crossing's own drawn model, for the link sockets
 ## (kit/control_links.gd): {id: {"nodes": the roots it drew, "moving": those
 ## parts of it the static fold keeps whole (they move, show or hide), "pull": the
-## part a line leaves (a winch's coil, a rope wheel) or null, "line": what that part
-## winds, "rope" or "chain"}}.
+## part a line leaves (a winch's coil, a rope wheel) or null, "coil": the rope lying on
+## it (kit/pieces/piece.gd pull_coil), "line": what that part winds, "rope" or "chain"}}.
 func link_models() -> Dictionary:
 	var found := {}
 	var keep: Array = _static_keep().filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Node3D)
@@ -1939,7 +2025,7 @@ func link_models() -> Dictionary:
 		var nodes: Array = (noted[id] as Array).filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Node3D and not str(node.name).begins_with("LabelBubble"))
 		var moving: Array = keep.filter(func(part: Node3D) -> bool: return nodes.any(func(node: Node3D) -> bool: return node == part or node.is_ancestor_of(part) or part.is_ancestor_of(node)))
 		var piece: Variant = _pull_piece(id)
-		found[id] = {"nodes": nodes, "moving": moving, "pull": piece.pull_part() if piece != null else null, "line": piece.pull_line() if piece != null else "rope"}
+		found[id] = {"nodes": nodes, "moving": moving, "pull": piece.pull_part() if piece != null else null, "coil": piece.pull_coil() if piece != null else {}, "line": piece.pull_line() if piece != null else "rope"}
 	return found
 
 ## The models a world's piece kits draw whole, by id (a lift's or raft's stops).
@@ -2048,8 +2134,19 @@ func _dressed_ground(island: Dictionary, parent: Node3D) -> bool:
 			if landing.island != str(island.id): continue
 			notches.append(landing.rect)
 			_landed["%s:%d" % [crossing.id, int(landing.end)]] = true
-	Surfaces.build(island, style, parent, true, drawn_pieces(island), notches)
+	Surfaces.build(island, style, parent, true, drawn_pieces(island), notches, _floor_neighbours(island))
 	return true
+
+## The rects (cm) of the crossings and other floors that meet `island` or stand close by it, for a soft lip to keep clear of.
+func _floor_neighbours(island: Dictionary) -> Array:
+	var mine: Array = island.rect_cm
+	var found: Array = []
+	for kind: String in ["islands", "bridges", "stairs"]:
+		for other: Dictionary in current_level.get(kind, []):
+			var r: Variant = other.get("rect_cm")
+			if not r is Array or str(other.get("id", "")) == str(island.id): continue
+			if r[0] < mine[2] + 60 and r[2] > mine[0] - 60 and r[1] < mine[3] + 60 and r[3] > mine[1] - 60: found.append(r)
+	return found
 
 ## The ends of crossings whose deck lands in a notch cut into the floor it
 ## meets ("<crossing id>:<end>", set as the floor is built, _dressed_ground),
@@ -2208,6 +2305,8 @@ func _load_dressing() -> void:
 	_bobbing.clear()
 	talkers.clear()
 	_dressed_talkers = false
+	_lively.clear()
+	_dress_far_sky()
 	_alive.clear()
 
 func _dressing_stage_id() -> String:
@@ -2372,6 +2471,9 @@ func advance_backdrop(delta: float) -> void:
 		_backdrop_from = [home_presentation_owner, current_level, definition]
 		SpaceBackdrop.set_layout(environment, backdrop_layout_key())
 	SpaceBackdrop.advance(environment, _backdrop_clock, camera, get_viewport() if is_inside_tree() else null, reduced_motion)
+	if far_sky != null:
+		var shown := get_viewport().get_camera_3d() if is_inside_tree() else null
+		far_sky.advance(_backdrop_clock, shown if is_instance_valid(shown) else camera)
 
 ## Which far islands and wisps this world shows (SpaceBackdrop.layout_seed):
 ## Home's own while Home holds the world, else the chapter's, the same on every
@@ -2419,6 +2521,7 @@ func _dressed_prop(prop: Node3D) -> void:
 		prop.set_meta("rest_y", prop.position.y)
 		prop.set_meta("phase", float(prop.position.x) * 0.9)
 		_bobbing.append(prop)
+	_lively.append_array(Lively.found(prop))
 	if prop.has_meta("alive"): _alive.append(prop.get_meta("alive"))
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water

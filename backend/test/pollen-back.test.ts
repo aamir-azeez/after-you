@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
-import { ABILITY_RULES } from "../src/pollen/abilities";
+import { ABILITY_RULES, BACK_ITEM_RULES } from "../src/pollen/abilities";
 import { FRUIT_PREFIX } from "../src/pollen/currency";
 import { applyLedger } from "../src/pollen/wallet";
 import { equip, setBack, validBack, wornBack, wornLook } from "../src/pollen/wardrobe";
@@ -24,6 +24,8 @@ describe("the ability back item", () => {
   it("is valid for a known ability at a real level, or empty", () => {
     for (const back of ["", "sleep:1", "swap:2", "throw:3", "lifesaver:1"]) expect(validBack(back, ABILITY_RULES), back).toBe(true);
     for (const back of ["sleep", "sleep:0", "sleep:4", "nothing:1", "SLEEP:1", "sleep:1:1", 1, null, undefined, {}]) expect(validBack(back, ABILITY_RULES), String(back)).toBe(false);
+    // The second set (BACK_ITEMS) only with its own rules.
+    for (const back of ["squirter:1", "fishingrod:2", "yoyo:3"]) expect([validBack(back, ABILITY_RULES), validBack(back, BACK_ITEM_RULES)], back).toEqual([false, true]);
   });
   it("is kept only for an ability the player owns at that level, and a newer report replaces it", async () => {
     await inPlayer(storage => {

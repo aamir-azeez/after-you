@@ -71,6 +71,7 @@ const DuelPenalty = preload("res://services/duel_penalty.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
 const Toast = preload("res://presentation/toast.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
 const TurnEndings = preload("res://presentation/turn_endings.gd")
 const EndingBadge = preload("res://presentation/ending_badge.gd")
@@ -88,6 +89,7 @@ const SpiritLook = preload("res://presentation/spirit_look.gd")
 const TurnLine = preload("res://presentation/kit/turn_line.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardRunFlow = preload("res://presentation/hard_run_flow.gd")
+const RunReplayFlow = preload("res://presentation/run_replay_flow.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
 const RoomRefreshFlow = preload("res://presentation/room_refresh_flow.gd")
 # Short status labels for the shared waiting panel (concept 06).
@@ -199,7 +201,7 @@ var _replay_chain: Array = []
 var replay_pair_index := -1
 var _replay_collection: Array = []
 var _solo_replay_only := false
-## Stages a "Watch all parts" passes over: parts removed from Replays.
+## Stages the replay passes over: ones the player removed from Replays.
 var _replay_skip: Array[int] = []
 ## A friend's redo request on this screen: the chip in play, the nudge, the room page's rows.
 var redo_flow := RedoFlow.new(self)
@@ -216,6 +218,8 @@ var _replay_hold := 0
 ## and how the screen shows it (presentation/hard_run_flow.gd).
 var hard: RefCounted = null
 var hard_flow: RefCounted = HardRunFlow.new(self)
+## Watching saved runs: the stage bar, going to a stage and Older runs (presentation/run_replay_flow.gd).
+var run_replays: RefCounted = RunReplayFlow.new(self)
 ## The chapter's ending scene, played before the card of a chapter finished just now.
 var ending_flow: RefCounted = EndingFlow.new(self)
 var refresh_flow: RefCounted = RoomRefreshFlow.new(self)
@@ -239,6 +243,8 @@ var mode := "ready"
 ## Picture mode while it is open over the pause card.
 var picture: CanvasLayer
 var action_pressed := false
+## Low gravity: the Jump button went down since the last tick.
+var jump_pressed := false
 var _toast_line: Toast
 ## The worn ability on this screen (presentation/ability_turn.gd).
 var ability_turn := AbilityTurn.new(self)
@@ -323,6 +329,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const PollenResultLine = preload("res://presentation/pollen_result_line.gd")
+const PollenMoney = preload("res://services/pollen_money.gd")
 const PeopleStrip = preload("res://presentation/kit/people_strip.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
@@ -423,7 +430,8 @@ func _ready() -> void:
 	_simulation = Registry.simulation_script(chapter_key)
 	sim = _simulation.new()
 	# Only an open Main made as a solo replay reads the context; never online.
-	var injected := SoloReplayLaunch.consume(solo_replay_rules(chapter_key, definition, _simulation)) if SoloReplayLaunch.claim(online_session != null) else {"status": "none"}
+	var starts: Array = []
+	var injected := SoloReplayLaunch.consume(solo_replay_rules(chapter_key, definition, _simulation, starts)) if SoloReplayLaunch.claim(online_session != null) else {"status": "none"}
 	if injected.get("status") == "error":
 		_solo_replay_context_error = true
 	elif injected.get("status") == "consumed":
@@ -431,6 +439,7 @@ func _ready() -> void:
 		_replay_collection = injected.context.accepted_pairs.duplicate(true)
 		for skipped: Variant in injected.context.get("skipped_stage_indexes", []): _replay_skip.append(int(skipped))
 		replay_pair_index = int(injected.context.get("start_stage_index", injected.context.selected_stage_index))
+		run_replays.reset(starts)
 	_claim_hard()
 	var staged: bool = staged_room_open if online_session != null else (not scene_file_path.is_empty() and _staged_request == scene_file_path)
 	_staged_request = ""
@@ -649,8 +658,9 @@ func _poll_journal_load() -> void:
 	_tell_note()
 
 ## What a solo replay hand-off must hold for this chapter (services/solo_replay_launch.gd):
-## every accepted pair rebuilds its stage's checkpoint from the chapter's start.
-static func solo_replay_rules(chapter: String, level: Dictionary, simulation_script: Script) -> Dictionary:
+## every accepted pair rebuilds its stage's checkpoint from the chapter's start. `starts` takes
+## each stage's start as it is rebuilt, so the replay need not work them out again.
+static func solo_replay_rules(chapter: String, level: Dictionary, simulation_script: Script, starts: Array = []) -> Dictionary:
 	var stage_ids: Array = []
 	for stage: Variant in level.get("stages", []):
 		stage_ids.append(str(stage.get("id", stage.get("stage_id", ""))) if stage is Dictionary else "")
@@ -658,6 +668,7 @@ static func solo_replay_rules(chapter: String, level: Dictionary, simulation_scr
 		var checkpoint: Dictionary = Registry.initial_checkpoint(chapter)
 		if checkpoint.is_empty(): return false
 		for pair: Dictionary in pairs:
+			starts.append(checkpoint)
 			var derived: Dictionary = CheckpointPairs.derive(simulation_script, level, checkpoint, pair)
 			if not derived.get("valid", false) or not derived.get("checkpoint") is Dictionary: return false
 			checkpoint = derived.checkpoint
@@ -687,6 +698,7 @@ func _build_ui() -> void:
 	controls.action_requested.connect(_request_action)
 	controls.finish_requested.connect(_finish)
 	controls.skip_wait_requested.connect(_skip_memory_wait)
+	controls.jump_requested.connect(_request_jump)
 	controls.ability_requested.connect(ability_turn.request_ability)
 	controls.chat_requested.connect(play_chat.chat_tapped)
 	controls.throw_aim.aimed.connect(ability_turn.throw_aimed)
@@ -824,6 +836,9 @@ func _show_ready() -> void:
 		return
 	_clear_reaction_view()
 	_replay_collection = []
+	_replay_skip.clear()
+	run_replays.reset()
+	run_replays.forget_older()
 	mode = "ready"
 	replay_pair_index = -1
 	if journey.read_only:
@@ -887,7 +902,9 @@ func _play_replays() -> void:
 	# A tap proves the app is in front: a focus-out that never got its focus-in (a system popup over the end card) must not block it.
 	backgrounded = false
 	var before := mode
+	run_replays.reset()
 	replay_pair_index = 0
+	while replay_pair_index in _replay_skip: replay_pair_index += 1
 	_play_collection_pair()
 	# A start that bailed without a card or a replay still tells the player why.
 	if mode == before and not running:
@@ -1025,7 +1042,7 @@ func _waiting_partner_name(room: Dictionary) -> String:
 var _pollen_seen: Dictionary = {}
 ## () -> {server, owner} of the signed-in player (Main._names_scope), the solo end card's XP row reads its level rules with.
 var pollen_scope: Callable
-## (level id, finish id) -> String, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear) and
+## (level id, finish id, its catches) -> String, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear) and
 ## returns the run id its XP is kept under ("" for the chapter's first clear, when the server does not count finish ids).
 var solo_finished: Callable
 
@@ -1033,14 +1050,14 @@ var solo_finished: Callable
 func _pollen_scope() -> Dictionary:
 	if online_session != null: return online_session.nickname_scope() if online_session.has_method("nickname_scope") else {}
 	return pollen_scope.call() if pollen_scope.is_valid() else {}
-func _add_pollen_line(parent: Container, receipt: Dictionary = {}) -> void:
+func _add_pollen_line(parent: Container, receipt: Dictionary = {}, whole_game: bool = false) -> void:
 	var scope := _pollen_scope()
 	if scope.is_empty() or (online_session != null and not journey.pending().is_empty()): return
 	# The XP row's beat (presentation/xp_line.gd) plays on the first showing, its low chime when a new level is reached.
 	var motion := {"reduced": bool(settings.get("reduced_motion", false)), "on_level": func() -> void: if is_instance_valid(soundscape): soundscape.play_fixed_cue("ui_level_up")}
 	# A solo journey keeps no room receipt: with none given there is nothing to show (its finish names its own receipt).
 	if receipt.is_empty() and online_session == null: return
-	var line := PollenResultLine.once(_pollen_seen, mode, scope, receipt if not receipt.is_empty() else journey.last_receipt(), MUTED, null, motion)
+	var line := PollenResultLine.once(_pollen_seen, mode, scope, receipt if not receipt.is_empty() else journey.last_receipt(), MUTED, null, motion, whole_game)
 	if line == null: return
 	parent.add_child(line)
 	# Pollen arriving sparkles once, the first time its line shows.
@@ -1077,10 +1094,10 @@ func _fill_end_pollen() -> void:
 		_end_pollen.remove_child(line)
 		line.queue_free()
 	if online_session != null:
-		_add_pollen_line(_end_pollen)
+		_add_pollen_line(_end_pollen, {}, true)
 		# Stage pay: the last stage's line for the member who did not close it (the closer's is the line above).
 		var stage := _stage_result()
-		if not stage.is_empty() and stage.recording_hash != str(journey.last_receipt().get("recording_hash", "")): _add_pollen_line(_end_pollen, stage)
+		if not stage.is_empty() and stage.recording_hash != str(journey.last_receipt().get("recording_hash", "")): _add_pollen_line(_end_pollen, stage, true)
 		_add_pollen_line(_end_pollen, PollenResultLine.room_clear(str(journey.snapshot().get("room_id", ""))))
 	else:
 		# A solo game's first clear: the XP it gave, once the claim's answer is in.
@@ -1116,6 +1133,8 @@ func _add_solo_waiting_line() -> void:
 	var label := Label.new()
 	label.name = "SoloXpWaiting"
 	label.text = ("+%d XP saved. " % gain if gain > 0 else "XP and Pollen saved. ") + "It counts when you are online."
+	var fish: int = wallet.fish_waiting(str(scope.server), str(scope.owner), "solo:%s:%s" % [level, _finish_id])
+	if fish > 0: label.text += "\n" + PlayerCopy.SOLO_FISH_WAITING % PollenMoney.grouped(fish)
 	label.add_theme_color_override("font_color", MUTED)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1957,6 +1976,7 @@ func _turn_key() -> String:
 
 func _reset_live(resume_draft: bool = false) -> bool:
 	ability_turn.close_throw_aim()
+	ability_turn.reset_turn()
 	if _ordinary_redo_available() and online_session.redo_client().accept_pending():
 		_show_online_waiting()
 		return false
@@ -2063,6 +2083,7 @@ func _glance_at_goal() -> void:
 	_glancing = false
 	if _live_tries != 1 or bool(settings.get("reduced_motion", false)) or not world.has_method("glance_at_goal"): return
 	if not journey.has_method("open_turns") or int(journey.open_turns().get("turn", 0)) not in [1, 2]: return
+	if "play_cue" in world and is_instance_valid(soundscape): world.play_cue = soundscape.play_fixed_cue
 	_glancing = float(world.glance_at_goal()) > 0.0
 
 func _end_glance() -> void:
@@ -2179,7 +2200,9 @@ func _physics_process(_delta: float) -> void:
 		var direction := (Vector3(right.x, 0, right.z).normalized() * move.x + Vector3(forward.x, 0, forward.z).normalized() * move.y).limit_length()
 		if direction.length() > 0.2: _facing_move = Vector2(direction.x, direction.z)
 		input = play_chat.with_chat(ability_turn.with_ability({"move_x": direction.x, "move_z": direction.z, "interact": action_pressed}))
+		if jump_pressed: input[LowGravity.PRESS] = true
 		action_pressed = false
+	jump_pressed = false
 	advance_input(input)
 	# A turn that ended (a fall, the goal) ends an aim still open; the last tick already threw it.
 	if bool(sim.get("finished")): ability_turn.close_throw_aim()
@@ -2549,8 +2572,10 @@ func _update_hud(state: Dictionary) -> void:
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
 	ask_elder.update()
 	ability_turn.show_ability(state)
+	if LowGravity.jumps(definition): controls.show_jump(mode == "play" and not _standing_still(), sim.holds_item(sim.active_slot))
 	play_chat.show_chat()
 	_update_run_pill(int(state.tick))
+	run_replays.sync()
 
 ## A stage_copy chapter may name where a turn ends ("goal_a", "goal_b"): the
 ## goal card shows it under its count.
@@ -2574,6 +2599,13 @@ func _name_lever_action(display: Dictionary) -> Dictionary:
 	named.context_action = (action as Dictionary).duplicate()
 	named.context_action.label = label
 	return named
+
+## Low gravity: the Jump button. When it does nothing it says why.
+func _request_jump() -> void:
+	if not running or backgrounded or mode != "play" or ability_turn.throw_aiming() or _standing_still(): return
+	if sim.holds_item(sim.active_slot): _toast(PlayerCopy.JUMP_HANDS_FULL)
+	elif LowGravity.jump_late(sim, sim.active_slot): _toast(PlayerCopy.JUMP_NO_TIME)
+	else: jump_pressed = true
 
 func _request_action() -> void:
 	if running and not backgrounded and mode=="play" and not ability_turn.throw_aiming() and sim.context_action().get("enabled",false):
@@ -2602,6 +2634,9 @@ func _persist_draft(after_retry: String = "play", periodic: bool = false) -> boo
 func _finish() -> void:
 	# Greyed while a throw is aimed: the aim always ends in its throw first.
 	if mode == "play" and ability_turn.throw_aiming(): return
+	if mode == "play" and bool(sim.snapshot().get("lands_first", false)):
+		_toast(PlayerCopy.JOURNEY_IN_FLIGHT)
+		return
 	if mode == "play" and sim.has_method("can_end_early") and sim.can_end_early():
 		_end_turn_early()
 		return
@@ -2622,7 +2657,7 @@ func _finish() -> void:
 	if sim.snapshot().get("complete", false):
 		_begin_completion(false)
 	else:
-		_after_visible_wait(_show_review)
+		level_talk.after_bubbles(_after_visible_wait.bind(_show_review))
 
 ## This player's own turn finishes the stage on this visit: the ending is due if it
 ## is the chapter's last, and a solo finish gets its own id for the reward.
@@ -3230,11 +3265,12 @@ func _retire_replay() -> void:
 
 func _replay_ended() -> void:
 	running = false
+	if run_replays.standing(): return
 	if replay_pair_index >= 0:
 		replay_pair_index += 1
 		while replay_pair_index in _replay_skip: replay_pair_index += 1
 		if replay_pair_index < _pairs().size():
-			_play_collection_pair(true)
+			run_replays.go_to(replay_pair_index, true)
 		elif _solo_replay_only:
 			_leave()
 		else:
@@ -3249,16 +3285,11 @@ func _play_collection_pair(continue_collection: bool = false) -> void:
 		_show_error(PlayerCopy.RELAY_PREVIEW_3DB2A54BEB93)
 		return
 	var pair: Dictionary = pairs[replay_pair_index]
-	# A pair may carry its own start (a kept hard run's slip); otherwise it
-	# starts where the pairs before it end.
-	var own_start: bool = pair.get("start") is Dictionary
-	var start: Dictionary = pair.start if own_start else Registry.initial_checkpoint(chapter_key)
-	for index in range(0 if own_start else replay_pair_index):
-		var derived: Dictionary = CheckpointPairs.derive(_simulation, definition, start, pairs[index])
-		if not derived.get("valid", false):
-			_show_error(str(derived.get("error", PlayerCopy.RELAY_PREVIEW_ED3A094D0041)))
-			return
-		start = derived.checkpoint
+	var from: Dictionary = run_replays.start_of(pairs, replay_pair_index)
+	if not from.has("start"):
+		_show_error(str(from.error) if not str(from.error).is_empty() else PlayerCopy.RELAY_PREVIEW_ED3A094D0041)
+		return
+	var start: Dictionary = from.start
 	# Keep the existing subclass admission hook and its three-argument API.
 	# The continuation flag spans only this synchronous call.
 	_continue_replay_context = continue_collection
@@ -3275,6 +3306,7 @@ func _play_collection_pair(continue_collection: bool = false) -> void:
 		_replay_chain = []
 	else: _play_stretch()
 	_continue_replay_context = false
+	if mode in ["replay", "paused"]: run_replays.playing(replay_pair_index)
 	_load_replay_photos()
 
 ## Carry-over turns: a stage replay's stretches (OpenTurnStore.timeline), the
@@ -3346,7 +3378,8 @@ func _resume_replay() -> void:
 	mode = "replay"
 	overlay.visible = false
 	hud.visible = true
-	running = true
+	# Between two stages nothing runs until the next one is ready.
+	running = not run_replays.standing()
 	_load_replay_photos()
 
 func _add_replay_photo_action(card: VBoxContainer) -> void:
@@ -3432,7 +3465,7 @@ func _finish_talk(finished_now: bool) -> void:
 func _claim_solo_finish() -> void:
 	if online_session != null or not solo_finished.is_valid() or _finish_claimed: return
 	_hand_solo_time()
-	var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
+	var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id, ability_turn.solo_catches())
 	_finish_as_chapter = kept is String and str(kept).is_empty()
 	_finish_claimed = not _finish_id.is_empty()
 
@@ -3620,45 +3653,15 @@ func _started_final_turn(last: Dictionary) -> bool:
 func _holds_final_turn(last: Dictionary, simulation: RefCounted) -> bool:
 	return simulation != null and str(simulation.get("error")).is_empty() and simulation.get("role") == "b" and Canonical.same(simulation.export_recording(), last.get("b", {})) and str(journey.checkpoint().get("next_stage_id", "x")).is_empty()
 
+## Replays on a solo card (presentation/run_replay_flow.gd): the run just played, at once.
 func _show_local_replays() -> void:
-	if online_session != null: return
-	var archives: Array = journey.archived_attempts()
-	if archives.is_empty():
-		_watch_local_pairs(journey.pairs())
-		return
-	mode = "replay_collection"
-	var card := _card("Replays", PlayerCopy.LIGHTHOUSE_PREVIEW_E569853CE1C8)
-	if not journey.pairs().is_empty():
-		_add_replay_rows(card, journey.pairs())
-	for attempt: Dictionary in archives:
-		var saved: Array = journey.archived_pairs(str(attempt.id))
-		# An attempt from before the level changed is put aside and left out.
-		if saved.is_empty() and journey.last_error.is_empty(): continue
-		if saved.is_empty(): _show_error(journey.last_error)
-		else: _add_replay_rows(card, saved)
-	card.add_child(_action_button("back", _show_ready))
+	if online_session == null: run_replays.play_own()
 
-## One row per turn, "Stage N · Turn M" in play order; a row plays its stage
-## and the stages after it.
-static func replay_row_labels(pairs: Array) -> Array[String]:
-	var labels: Array[String] = []
-	for stage in range(pairs.size()):
-		for turn in range(OpenTurns.pair_turns(pairs[stage]).size()):
-			labels.append(PlayerCopy.REPLAY_STAGE_TURN % [stage + 1, turn + 1])
-	return labels
-
-func _add_replay_rows(card: Control, pairs: Array) -> void:
-	var labels := replay_row_labels(pairs)
-	var label := 0
-	for stage in range(pairs.size()):
-		for turn in range(OpenTurns.pair_turns(pairs[stage]).size()):
-			card.add_child(_button(labels[label], func(): _watch_local_pairs(pairs, stage)))
-			label += 1
-
-func _watch_local_pairs(pairs: Array, from_stage: int = 0) -> void:
+## Plays `pairs` from their first stage, passing over the ones in `skip` (removed parts).
+func _watch_local_pairs(pairs: Array, skip: Array = []) -> void:
 	_replay_collection = pairs.duplicate(true)
-	replay_pair_index = from_stage
-	_play_collection_pair()
+	_replay_skip.assign(skip)
+	_play_replays()
 
 ## New room waits in a busy-tap gate, as Begin does, while the finished card's
 ## room read is out: a room cannot be made while the session is busy, and the
@@ -3908,6 +3911,8 @@ func _leave(allow_unsaved: bool = false, home: bool = false) -> void:
 
 
 func _exit_tree() -> void:
+	# A search still running must not be joined while the screen is freed.
+	run_replays.forget_older()
 	_hand_solo_time()
 	PollenResultLine.unwatch(_pollen_noted)
 	# Never wait here for a next turn still being set up, or a turn's check.
@@ -3942,10 +3947,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if event.physical_keycode == KEY_ESCAPE: BackLayers.close_top(self)
 			return
 		if event.physical_keycode == KEY_SPACE and mode == "play":
-			_request_action()
+			if LowGravity.jumps(definition): _request_jump()
+			else: _request_action()
+		elif event.physical_keycode == KEY_E and mode == "play" and LowGravity.jumps(definition): _request_action()
 		elif event.physical_keycode == KEY_ESCAPE:
 			if _close_picture() or _photo_back(): return
-			if mode == "confirm_retry":
+			if mode in ["confirm_retry", RunReplayFlow.MODE]:
 				if _retry_cancel.is_valid(): _retry_cancel.call()
 			else: _pause() if _back_pauses() else _leave()
 
@@ -3956,6 +3963,7 @@ func _process(delta: float) -> void:
 	_service_world_cover()
 	_poll_prefetch()
 	_poll_turn_check()
+	run_replays.service()
 	if mode == "loading":
 		_poll_journal_load()
 		return
@@ -3976,7 +3984,7 @@ func _process(delta: float) -> void:
 	if (mode == "replay" or (mode == "bloom" and _completion_is_replay)) and not _replay_ready():
 		if is_instance_valid(world): world.set_process(false)
 		return
-	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE])
+	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE, LevelTalk.TAIL_MODE])
 	# The ready and waiting cards hold the world still but let its spirits
 	# breathe, a few times a second (island_world.advance_idle).
 	if is_instance_valid(world) and not backgrounded and not _world_covered and mode in ["ready", "online_waiting"] and world.has_method("advance_idle"): world.advance_idle(delta)
@@ -3988,7 +3996,7 @@ func _process(delta: float) -> void:
 		completion_remaining -= delta
 		if completion_remaining <= 0:
 			if _completion_is_replay: _replay_ended()
-			else: _after_visible_wait(_show_review)
+			else: level_talk.after_bubbles(_after_visible_wait.bind(_show_review))
 
 
 ## The completion bloom counts down toward the review, or a replay's end, from
@@ -4056,7 +4064,7 @@ func _notification(what: int) -> void:
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and ending_flow.back(): return
 		_finish_ready_due()
 		if is_instance_valid(stick):
-			if mode == "confirm_retry":
+			if mode in ["confirm_retry", RunReplayFlow.MODE]:
 				if _retry_cancel.is_valid(): _retry_cancel.call()
 			else: _pause() if _back_pauses() else _leave()
 

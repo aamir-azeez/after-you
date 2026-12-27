@@ -61,7 +61,6 @@ chapter_thumbnail_shelf 6.8
 chapter_unlock_join 5.4
 chapter_unlocks 1.4
 chapter_versions 3
-choice_buttons 0.4
 ci_shards 0.6
 clipping 87.2
 cloud_restore 1.4
@@ -94,6 +93,7 @@ display_names 5
 dressing_lint 81.4
 dressing_mixes 11.4
 drift_camera 8.6
+drive_line 6
 duel_energy 7.8
 duel_give_up 5
 duel_keepsakes 3.4

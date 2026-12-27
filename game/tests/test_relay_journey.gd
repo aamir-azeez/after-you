@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Journey = preload("res://services/relay_journey.gd")
+const Archive = preload("res://services/attempt_archive.gd")
+const Collection = preload("res://services/solo_replay_collection.gd")
 const Storage = preload("res://services/local_save.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
@@ -34,7 +36,7 @@ func _run() -> void:
 		_finish()
 		return
 	_progression()
-	_attempt_forks()
+	await _attempt_forks()
 	_rejected_inputs()
 	_untrusted_saves()
 	_interrupted_generation()
@@ -145,17 +147,29 @@ func _attempt_forks() -> void:
 	_check(journey.fork_from_stage(1) and journey.role() == "a" and journey.stage_id() == "garden", "Retry at stage two creates an immediately playable attempt")
 	_check(Canonical.same(journey.pairs(), [first_pair]) and journey.prior_recording().is_empty() and journey.passes().is_empty() and journey.draft().is_empty(), "Retry preserves its exact prefix and clears dependent contributions")
 	_check(FileAccess.get_sha256(archive) == archive_hash, "Repeated retry never rewrites the earlier archive")
-	_check(journey.archived_attempts().size() == 1 and Canonical.same(journey.archived_pairs(Canonical.digest(completed)), completed.pairs), "Earlier attempts are discoverable and semantically validated after a retry")
-	_check(journey.archived_pairs("../other").is_empty(), "Archive reader rejects paths instead of accepting arbitrary file names")
+	_check(journey.archived_attempts().size() == 1 and Canonical.same(await _archived(path, completed), completed.pairs), "Earlier attempts are discoverable and semantically validated after a retry")
+	_check(Archive.load_attempt(path, "relay", "../other", Journey.MAX_SAVE_BYTES).is_empty(), "Archive reader rejects paths instead of accepting arbitrary file names")
 	var forged := completed.duplicate(true)
 	forged.pairs[0].b.role = "a"
 	var forged_path := path + ".attempt-" + Canonical.digest(forged) + ".json"
 	paths.append(forged_path)
 	_write(forged_path, JSON.stringify({"archive_version": 1, "relay": forged}))
-	_check(journey.archived_pairs(Canonical.digest(forged)).is_empty(), "A valid archive digest does not bypass recording semantics")
+	_check((await _archived(path, forged)).is_empty(), "A valid archive digest does not bypass recording semantics")
 	var active_before := FileAccess.get_file_as_string(path)
 	_write(archive, "corrupt archive")
-	_check(journey.archived_pairs(Canonical.digest(completed)).is_empty() and FileAccess.get_file_as_string(path) == active_before, "Corrupt archived evidence cannot change active progress")
+	_check((await _archived(path, completed)).is_empty() and FileAccess.get_file_as_string(path) == active_before, "Corrupt archived evidence cannot change active progress")
+
+## What Replays lists of this archived attempt: its pairs, or nothing.
+func _archived(path: String, state: Dictionary) -> Array:
+	var saved := Collection.new({Registry.RELAY: path}, "")
+	saved.begin_scan()
+	var guard := 0
+	while saved.scan_pending() and guard < 4000:
+		saved.advance_scan()
+		guard += 1
+		await process_frame
+	var id := Canonical.digest(state)
+	return saved.items().filter(func(row: Dictionary) -> bool: return row.archived and str(row.attempt_id).ends_with(id)).map(func(row: Dictionary) -> Dictionary: return row.pair)
 
 class ForkFailingStorage extends "res://services/local_save.gd":
 	var reject_write := false

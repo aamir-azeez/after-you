@@ -413,7 +413,7 @@ func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
 	box = box.grow(1.0)
 	var cells := _triangles(world, kit, box)
 	for link: Dictionary in drawn_links:
-		var radius: float = link.radius
+		var radius: float = ControlLinks.rope_of(link) if link.style == "crank" else float(link.radius)
 		var worst := INF
 		var culprit := ""
 		var at := Vector3.ZERO
@@ -584,6 +584,8 @@ func _beads(world: Node3D, kit: RefCounted, where: String) -> void:
 	var tiles: Array[Dictionary] = world.pair_tags.placed()
 	for laid: Dictionary in unlined:
 		var marked := tiles.any(func(tile: Dictionary) -> bool: return tile.control == laid.control and str(laid.gate) in tile.gates)
+		# A current's stop gate is no crossing: its tie is the plaque on the gate's post.
+		if not marked and str(laid.gate).begins_with("current:"): marked = world.find_child("PairTagPlaque_" + str(laid.control), true, false) != null
 		_check(marked, "%s: %s to %s draws no line, so its letter mark at the crossing is its only tie" % [where, laid.control, laid.gate])
 	_pipes(kit, where)
 
@@ -645,7 +647,7 @@ func _clean(world: Node3D, kit: RefCounted, view: Dictionary, where: String) -> 
 		# A rope or chain is judged as it hangs, from its drum to its eye's ring.
 		var holds: Array[Vector3] = [line[0], line[1]]
 		var judged := ControlLinks._sagged(holds) if rope else line
-		var verdict: Dictionary = LinkChooser.verdict(judged, rope, ControlLinks.ROPE_RADIUS if rope else float(laid.radius), surfaces)
+		var verdict: Dictionary = LinkChooser.verdict(judged, rope, ControlLinks.rope_of(laid) if rope else float(laid.radius), surfaces)
 		_check(str(verdict.reason).is_empty(), "%s is short and clean (%.2f m): %s, %s" % [what, float(verdict.length), verdict.reason, verdict.detail])
 		if sockets.is_empty(): continue
 		var last := line.size() - 1

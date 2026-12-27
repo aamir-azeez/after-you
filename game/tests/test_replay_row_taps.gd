@@ -1,11 +1,13 @@
 extends "res://tests/test_replay_loading_feedback.gd"
 ## Replays row tap targets through real viewport input routing. Each Solo row
 ## is drawn as a card; a tap anywhere on it, including its bottom fifth over
-## the art and the caption, selects that replay (or opens it on a narrow
-## screen), and a tap on the bottom fifth of a part chip switches the part.
+## the art and the caption, selects that replay, and a tap on the bottom fifth
+## of a stage picture switches the stage.
 ## A drag that starts on a card still scrolls the list and selects nothing.
 ## Input is pushed as the engine's emulated mouse-then-touch pairs, with
 ## Input.emulate_touch_from_mouse on so ScrollContainer runs its touch drag.
+
+const RunCard = preload("res://presentation/run_card.gd")
 
 func _run() -> void:
 	var original_touch := Input.emulate_touch_from_mouse
@@ -13,9 +15,8 @@ func _run() -> void:
 	directory = "user://replay-row-taps-" + Crypto.new().generate_random_bytes(6).hex_encode()
 	DirAccess.make_dir_recursive_absolute(directory)
 	var paths := _seed_solo()
-	# A phone in landscape (canvas_items expand to 720 high), the base window,
-	# and a narrow screen where a card opens the part list.
-	for size: Vector2i in [Vector2i(1600, 720), Vector2i(1280, 720), Vector2i(960, 540)]:
+	# A phone in landscape (canvas_items expand to 720 high) and the base window.
+	for size: Vector2i in [Vector2i(1600, 720), Vector2i(1280, 720)]:
 		await _screen(size, paths)
 	await _shared_card()
 	Input.emulate_touch_from_mouse = original_touch
@@ -51,30 +52,22 @@ func _screen(size: Vector2i, paths: Dictionary) -> void:
 	var opened := await _open(size, paths)
 	var viewport: SubViewport = opened[0]
 	var app: Node = opened[1]
-	var wide: bool = app.ui.size.x >= ReplaysFlow.REPLAY_SPLIT_MIN_WIDTH
 	var count := _rows(app).size()
 	_check(count >= 3, "%s: the chapter attempts are listed (%d)" % [size, count])
-	if wide:
-		for index in range(count):
-			for spot: String in ["art", "caption", "middle"]:
-				# Start from a different selection so a switch is observable.
-				app.replays_flow._selected_solo_attempt = app.replays_flow._solo_collection_entries()[(index + 1) % count].duplicate(true)
-				app.replays_flow.show_collection()
-				await _frames(2)
-				var card := await _visible_card(app, index)
-				var at := _bottom_point(card, spot)
-				_check(app._bounded_card_scroll.get_global_rect().has_point(at), "%s row %d: the bottom of the card is on screen" % [size, index])
-				await _tap_at(viewport, at)
-				var expected := str(app.replays_flow._solo_collection_entries()[index].key)
-				_check(app.mode == "collection" and str(app.replays_flow._selected_solo_attempt.get("key", "")) == expected, "%s row %d: a tap on the bottom fifth over the %s selects it" % [size, index, spot])
-		await _chips(app, viewport, size)
-		await _drag_from_card(app, viewport, size)
-	else:
-		# Narrow: a card tap opens that attempt's part list.
-		var last := count - 1
-		var card := await _visible_card(app, last)
-		await _tap_at(viewport, _bottom_point(card, "caption"))
-		_check(app.mode == "solo_replay_attempt" and str(app.replays_flow._selected_solo_attempt.get("key", "")) == str(app.replays_flow._solo_collection_entries()[last].key), "%s: a tap on the bottom fifth of the last card opens its parts" % size)
+	for index in range(count):
+		for spot: String in ["art", "caption", "middle"]:
+			# Start from a different selection so a switch is observable.
+			app.replays_flow._selected_solo_attempt = app.replays_flow._solo_collection_entries()[(index + 1) % count].duplicate(true)
+			app.replays_flow.show_collection()
+			await _frames(2)
+			var card := await _visible_card(app, index)
+			var at := _bottom_point(card, spot)
+			_check(app._bounded_card_scroll.get_global_rect().has_point(at), "%s row %d: the bottom of the card is on screen" % [size, index])
+			await _tap_at(viewport, at)
+			var expected := str(app.replays_flow._solo_collection_entries()[index].key)
+			_check(app.mode == "collection" and str(app.replays_flow._selected_solo_attempt.get("key", "")) == expected, "%s row %d: a tap on the bottom fifth over the %s selects it" % [size, index, spot])
+	await _chips(app, viewport, size)
+	await _drag_from_card(app, viewport, size)
 	viewport.queue_free()
 	await _frames(2)
 
@@ -84,20 +77,20 @@ func _chips(app: Node, viewport: SubViewport, size: Vector2i) -> void:
 	var entries: Array = app.replays_flow._solo_collection_entries()
 	var multi := -1
 	for index in range(entries.size()):
-		if int(entries[index].get("parts", 1)) > 1: multi = index
+		if entries[index].rows.size() > 1: multi = index
 	_check(multi >= 0, "%s: a seeded attempt has several parts" % size)
 	if multi < 0: return
 	app.replays_flow._selected_solo_attempt = entries[multi].duplicate(true)
 	app.replays_flow._selected_solo_attempt["part"] = 0
 	app.replays_flow.show_collection()
 	await _frames(3)
-	for part in range(int(entries[multi].parts) - 1, -1, -1):
-		var chip := _button(app.overlay, "Part %d" % (part + 1))
-		_check(chip != null and app.overlay.get_global_rect().has_point(chip.get_global_rect().end - Vector2(2, 2)), "%s: chip Part %d is fully on screen" % [size, part + 1])
+	for part in range(entries[multi].rows.size() - 1, -1, -1):
+		var chip: Button = _strip(app).tile(int(entries[multi].rows[part].stage_index)) if _strip(app) != null else null
+		_check(chip != null and app.overlay.get_global_rect().has_point(chip.get_global_rect().end - Vector2(2, 2)), "%s: stage %d's picture is fully on screen" % [size, part + 1])
 		if chip == null: continue
 		var rect := chip.get_global_rect()
 		await _tap_at(viewport, Vector2(rect.get_center().x, rect.position.y + rect.size.y * 0.9))
-		_check(int(app.replays_flow._selected_solo_attempt.get("part", -1)) == part, "%s: a tap on the bottom fifth of Part %d switches to it" % [size, part + 1])
+		_check(int(app.replays_flow._selected_solo_attempt.get("part", -1)) == part, "%s: a tap on the bottom fifth of stage %d's picture switches to it" % [size, part + 1])
 
 func _drag_from_card(app: Node, viewport: SubViewport, size: Vector2i) -> void:
 	app.replays_flow._selected_solo_attempt = app.replays_flow._solo_collection_entries()[0].duplicate(true)
@@ -130,7 +123,7 @@ func _shared_card() -> void:
 	await _frames(1)
 	var opened := [0]
 	var shell: Dictionary = app.replays_flow._begin_replay_split("together")
-	var card: Dictionary = app.replays_flow._replay_row_card("relay-isles@3", "The Relay Isles", "Part 1 · Saved offline", false, func(): opened[0] += 1)
+	var card: Dictionary = RunCard.build({"title": "The Relay Isles", "caption": "With Maya", "picture": "relay-isles@3", "font": app.title_font}, RunCard.Look.LIST, func() -> void: opened[0] += 1)
 	shell.left.add_child(card.panel)
 	await _frames(2)
 	await _tap_at(viewport, _bottom_point(card.panel, "art"))

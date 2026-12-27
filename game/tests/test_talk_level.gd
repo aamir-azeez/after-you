@@ -199,7 +199,7 @@ func _played(evidence: Dictionary) -> void:
 	var screen: Node = await _open("played")
 	var talk: RefCounted = screen.level_talk
 	_check(talk.stock.gathered == 1 and not talk.stock._things.is_empty(), "What stands about is looked up as the level opens (%d)" % talk.stock._things.size())
-	_same(talk.stock._pictures.size() + talk.stock._asked.size(), 12, "and the drawings of its looks are on their way")
+	_same(talk.stock._pictures.size() + talk.stock._asked.size(), 15, "and the drawings of its looks are on their way, a pip's marks too")
 	var one: Control = talk._sticker()
 	var other: Control = talk._sticker()
 	_check(one._drawn("elder", "joy", 0) != null and one.stock == other.stock and one.stock.edge(one.RIM, 0.026) == other.stock.edge(other.RIM, 0.026), "Every sticker draws from the same ones")
@@ -329,6 +329,8 @@ func _goes_on(turns: Array) -> void:
 	talk.line_due.connect(func(line: Dictionary) -> void: said.append(str(line.id)))
 	var there: Dictionary = state.duplicate(true)
 	there.players.p1.merge({"x": -300, "z": -130}, true)
+	_check(not talk.run.due("first-steps:first_near_the_plate"), "A bubble still up as its turn ended was read out before the card, so it counts as heard")
+	talk.run.seen = talk.run.Seen.new(directory.path_join("goes-on-unheard.json"), 0)
 	talk.cues.step(there)
 	_same(said, ["first_near_the_plate.0", "first_near_the_plate.1"], "A bubble of this stage comes up")
 	_same(talk.bubbles._queue.map(func(line: Dictionary) -> String: return line.who), ["p1"], "said by the pip that is playing")

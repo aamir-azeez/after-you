@@ -46,15 +46,16 @@ func _initialize() -> void:
 func _level() -> Dictionary:
 	return TalkScript.read(FIXTURES + "first_steps.json")
 
-## The crab's feet are keyed to a ground speed of their own: it walks at that, and hurries feet and ground together.
+## The crab's feet are keyed to a ground speed of their own: it walks at that, and hurries on the clip its file names, feet and ground together.
 func _walker() -> void:
 	var crab := Talker.new()
 	crab.setup("crab", 0.0)
 	root.add_child(crab)
-	var own := float(crab._meta.clips.walk.speed)
 	for hurry: float in [1.0, 2.0]:
 		crab.walk_to(Vector3(5, 0, 0), Talker.WALK * hurry)
-		_check(is_equal_approx(crab._speed, own * hurry) and is_equal_approx(crab._pace, hurry), "The crab covers the ground its feet do, hurried %.0f times" % hurry)
+		var clip := "walk" if hurry == 1.0 else "scuttle"
+		var own := float(crab._meta.clips[clip].speed)
+		_check(crab._clip == clip and is_equal_approx(crab._speed, own * hurry) and is_equal_approx(crab._pace, hurry), "The crab covers the ground its feet do, hurried %.0f times" % hurry)
 	# From above, eyes squashed flat are streaks round the head: nearly shut they are short curved lids at their full height.
 	var face: RefCounted = crab._face
 	var drawn := func(share: float) -> Array:
@@ -107,6 +108,8 @@ func _spoken() -> void:
 	var picked := func(list: Array) -> Array: return list.filter(func(line: Dictionary) -> bool: return line.get("picked", false)).map(func(line: Dictionary) -> String: return line.text)
 	_same([picked.call(said.call("calm", "cheery")), picked.call(said.call("calm", "grumbly"))], [["Placeholder A"], ["Placeholder D"]], "The other pip picks its own answer, one for each personality")
 	_check(said.call("calm", "").size() == lines.size(), "A friend whose personality is not known still talks")
+	var asked := TalkScript.spoken([{"speaker": "orange", "text": ["Placeholder?"]}, {"speaker": "blue", "mood": "joy", "text": "Placeholder?"}, {"speaker": "elder", "mood": "normal", "text": "Placeholder?"}], {})
+	_same(asked.map(func(line: Dictionary) -> String: return line.get("mood", "normal")), ["thinking", "joy", "normal"], "A pip's plain question is asked curiously, any other feeling kept")
 	_same(var_to_str(said.call("calm", "curious")), var_to_str(lines), "The same talk always comes out the same")
 	_same(var_to_str(raw), var_to_str(cues.talk("open")), "Saying it changes nothing in the script")
 	_same([Personality.own({}), Personality.own({"personality": "grumbly"}), Personality.own({"personality": "x"})], ["cheery", "grumbly", "cheery"], "The player's own personality is a setting")
@@ -227,7 +230,7 @@ func _taps() -> void:
 	var elder := Talker.new()
 	elder.setup("elder", 0.0)
 	var heard: Array = []
-	elder.tapped.connect(func(cue: String) -> void: heard.append([cue, snappedf(elder._age, 0.1)]))
+	elder.tapped.connect(func(cue: String) -> void: heard.append([cue, snappedf(elder._age / elder._stretch(elder._clip), 0.1)]))
 	var act := func(mood: String, reduced: bool) -> Array:
 		heard.clear()
 		elder.feel(mood, 0.4, true)
@@ -237,6 +240,10 @@ func _taps() -> void:
 	_same(act.call("thinking", true), [], "None under Reduce motion")
 	_same(act.call("sad", false), [], "None in another mood")
 	_check(SoundCues.CUES.has("cane_tap"), "The tap has a sound")
+	# A model exported at another frame rate than its file lists plays its clips out whole.
+	elder.feel("surprised", 0.1, false)
+	for _tick in int(30.0 * float(elder._meta.clips.surprised.length)) + 3: elder.advance(1.0 / 30.0, PackedVector3Array(), false)
+	_check(elder._clip == "surprised", "A one-off clip is not cut at its listed length when the model runs longer (%s)" % elder._clip)
 	elder.free()
 
 ## A screen as far as who is who goes: the phone of the player with `slot`, in a room.
@@ -270,11 +277,12 @@ func _holder() -> void:
 func _looks() -> void:
 	var inside := Rect2(10, 10, 1580, 700)
 	var spot := Rect2(700, 60, 200, 60)
-	_same(Bubble._clear(spot, [Rect2(0, 0, 100, 50)], inside), spot, "A bubble with nothing in its way stays over its speaker")
+	var head := Vector2(800, 130)
+	_same(Bubble._clear(spot, [Rect2(0, 0, 100, 50)], inside, head), spot, "A bubble with nothing in its way stays over its speaker")
 	var taken := [Rect2(600, 0, 400, 100), Rect2(650, 100, 300, 40)]
-	var moved: Rect2 = Bubble._clear(spot, taken, inside)
+	var moved: Rect2 = Bubble._clear(spot, taken, inside, head)
 	_check(inside.encloses(moved) and not taken.any(func(each: Rect2) -> bool: return each.intersects(moved)), "It steps off the clock and a friend's chat (%s)" % moved)
-	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside), spot, "With no room anywhere it stays on its speaker")
+	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside, head), spot, "With no room anywhere it stays on its speaker")
 
 ## Nobody hides anybody as a talk starts: who steps aside and where, or how far round the camera goes.
 func _room() -> void:
@@ -302,7 +310,7 @@ func _room() -> void:
 ## A big moment keeps its speaker's head under Skip and Pause and counts what stands in front of it; the small hint is no smaller
 ## than a turn's.
 func _framing() -> void:
-	var high: float = TalkShot.MOMENT_HIGH
+	var high: float = TalkShot.MOMENT_HIGHS[0]
 	_check((high * 0.5 - (1.2 - TalkShot.MOMENT_AIM)) / high * 720.0 >= 70.0, "A head with its hat is under the buttons")
 	var view := TalkCamera.view(Vector3(0, 0.6, 0), 0.0, 6.0, 1.5)
 	var piece := func(at: Vector3, size: Vector3) -> Array: return [AABB(at, size), Transform3D.IDENTITY, AABB(at, size)]

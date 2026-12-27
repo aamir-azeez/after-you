@@ -152,6 +152,7 @@ static func place(turn: Dictionary) -> String:
 
 ## A turn's small line: its bonuses ("First try · gold pace"), or why it paid a little.
 static func turn_note(turn: Dictionary) -> String:
+	if bool(turn.get("solo", false)): return PlayerCopy.POLLEN_TURN_SOLO
 	match str(turn.get("reason", "")):
 		"repeat": return PlayerCopy.POLLEN_TURN_REPEAT
 		"bank_empty": return PlayerCopy.POLLEN_TURN_BANK_EMPTY
