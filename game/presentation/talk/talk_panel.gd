@@ -89,6 +89,10 @@ func hold(on: bool) -> void:
 func _rising() -> bool:
 	return _open and not _waiting
 
+## The plank stands in its place, so a new speaker's words start at once.
+func landed() -> bool:
+	return _up >= 1.0 and not _waiting
+
 func ask(replies: Array) -> void:
 	answers.reduced = reduced
 	answers.ask(replies)

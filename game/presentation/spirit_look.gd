@@ -592,12 +592,15 @@ static func still(expression: StringName, index: int) -> Dictionary:
 ## still() as a head paints it.
 static func on_head(expression: StringName, index: int) -> Dictionary:
 	var found := still(expression, index)
-	return found.merged(ON_A_HEAD[expression], true) if ON_A_HEAD.has(expression) else found
+	return found.merged(ON_A_HEAD[expression][index], true) if ON_A_HEAD.has(expression) else found
 
 ## On a head, seen from the level's camera, wide eyes with small pupils read as two pale discs: there they are dark with a
 ## cream rim all round (the flat icons keep their faces).
-const ON_A_HEAD := {SURPRISED: {"pupil": Vector4(0.082, 0.086, 0, 0.003), "pupil_wave": Vector4.ZERO, "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)},
-	STARTLED: {"pupil": Vector4(0.094, 0.104, 0, 0.006), "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)}}
+const ON_A_HEAD := {SURPRISED: [WIDE_SURPRISED, WIDE_SURPRISED], STARTLED: [WIDE_STARTLED, WIDE_STARTLED],
+	# Thinking's wide eye alone; the other is narrowed and dark already.
+	HUH: [{"pupil": Vector4(0.072, 0.078, 0.004, 0.006), "pupil_wave": Vector4.ZERO}, {}]}
+const WIDE_SURPRISED := {"pupil": Vector4(0.082, 0.086, 0, 0.003), "pupil_wave": Vector4.ZERO, "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)}
+const WIDE_STARTLED := {"pupil": Vector4(0.094, 0.104, 0, 0.006), "shine": Vector4(0.016, 0.018, 0.022, SHINE_TWO_DOTS)}
 
 static func is_animated(expression: StringName) -> bool:
 	return expression in ANIMATED

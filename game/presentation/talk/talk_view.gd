@@ -133,12 +133,13 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 	for voice: String in _who:
 		_plans.append(TalkVoice.plan(voice, text, mood, sounds) if cue.is_empty() else TalkVoice.silent())
 		_blip.append(0)
-	_at = -FIRST_LETTER if place == "panel" else -0.1
+	_hold_looks(not _may_start())
+	# Up already, the plank never stands there empty.
+	_at = -FIRST_LETTER if place == "panel" and not panel.landed() else 0.0
 	_word = -1
 	_out = false
 	_waiting = false
 	_tapped = false
-	_hold_looks(not _may_start())
 	if cue.is_empty(): return
 	if soundscape != null: soundscape.play_fixed_cue(cue)
 	sticker.beat()
