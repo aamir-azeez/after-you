@@ -598,6 +598,27 @@ func _check_open_wheel(world: Node3D, layer: Node3D) -> void:
 	await _settle(layer)
 	_check((found[0].moving as Image).get_data() == before, "Turning, its shadow holds still")
 	wheel.free()
+	_check_rim_at_a_ledge()
+
+## A rim whose middle falls on a floor casts nothing on a lower one, though
+## some of it falls past that floor's edge; over no floor, it reaches down.
+func _check_rim_at_a_ledge() -> void:
+	var upper := Node3D.new()
+	var lower := Node3D.new()
+	upper.set_meta(ContactShadows.GROUND_PIECES_META, [Rect2(-0.5, -0.5, 1.0, 1.0)] as Array[Rect2])
+	lower.set_meta(ContactShadows.GROUND_PIECES_META, [Rect2(-5.0, -5.0, 10.0, 10.0)] as Array[Rect2])
+	root.add_child(upper)
+	root.add_child(lower)
+	upper.position.y = 1.0
+	var grounds: Array[Node3D] = [upper, lower]
+	var casts: Dictionary = {}
+	ContactShadows._hoop_on_floors([Vector3(0, 1.8, 0), Vector3.BACK, 0.7], Transform3D.IDENTITY, grounds, Vector3.ZERO, 1.0, casts)
+	_check(casts.has(upper) and not casts.has(lower), "Nothing of it drops past the ledge")
+	casts.clear()
+	ContactShadows._hoop_on_floors([Vector3(2, 1.8, 0), Vector3.BACK, 0.7], Transform3D.IDENTITY, grounds, Vector3.ZERO, 1.0, casts)
+	_check(casts.has(lower) and not casts.has(upper), "Beside the ledge, it reaches the floor below")
+	upper.free()
+	lower.free()
 
 ## Frames until the layer has baked everything waiting.
 func _settle(layer: Node3D) -> void:
