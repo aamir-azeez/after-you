@@ -108,6 +108,8 @@ const POST := 0.09
 ## The steps a rope's quarter turn round a wheel is laid in.
 const BEND := 4
 ## The wheel on a windlass's mast is the drive line's disc (kit/drive_line.gd tie_windlass): the rope's middle round it (m).
+## A mast's wheel stands this much (m) over the line, so what turns it (a drive line's branch) clears a water wheel's top.
+const MAST_RISE := 0.22
 const MAST_ROLL := DriveLine.DISC_R + ROPE_RADIUS
 ## A rope out from a crank further than this (m) along the line from its start meets it on a post of its own.
 const GUIDE_APART := 1.0
@@ -159,7 +161,7 @@ const LOST_FADE := 2.0
 ## "line", "travel", "trolley", "bucket", "rope", "shown", "target", "ticks",
 ## "wheels", "winders", "side"}] per bucket leg ("ticks": a wound leg's path in sim ticks,
 ## else 0; "wheels": the wheel at each end of its line; "winders": pad id -> the
-## pieces whose wind() follows the bucket, tie_winders and join; "side": the way from its line to its posts; with a mast also "mast", with a stone "weight").
+## crank pad whose wind() follows the bucket, tie_winders; "side": the way from its line to its posts; with a mast also "mast", with a stone "weight").
 var _legs: Array = []
 ## A bucket style's stage (Seven.predicate reads its pads and controls) and
 ## whether its controls are open to either pip.
@@ -370,7 +372,7 @@ func tie_winders(pads: Dictionary) -> void:
 			if pad == null or pad.style not in ["crank", "crank_board"]: continue
 			var top: Vector3 = pad.rope_point()
 			pad.drive()
-			leg.winders[id] = [pad]
+			leg.winders[id] = pad
 			pad.wind(0.0)
 			if not leg.has("weight"): _hang_weight(leg)
 			_shown.append([id, "current:" + str(leg.from_id)])
@@ -466,12 +468,13 @@ func _mast(id: String, leg: Dictionary, pad: RefCounted) -> bool:
 	var rope_z: float = drum.z + pad.coil_radius()
 	if absf(on.x) > 0.001 or (rope_z - near.z) * on.z < ROLL + WHEEL_RADIUS: return false
 	var way := signf(near.x - drum.x)
-	var over := Vector3(drum.x + way * pad.WINDLASS_POST, line_y - MAST_ROLL, rope_z)
+	var over := Vector3(drum.x + way * pad.WINDLASS_POST, line_y + MAST_RISE - MAST_ROLL, rope_z)
 	var rig := Node3D.new()
 	rig.name = "Mast_" + id
 	root.add_child(rig)
 	var foot: float = pad.at.y + pad.WINDLASS_TALL
-	Parts.box(Vector3(0.05, line_y + 0.05 - foot, 0.05), Parts.TIMBER_DARK, Vector3(over.x, (line_y + 0.05 + foot) / 2.0, drum.z), rig)
+	var tall := line_y + MAST_RISE + 0.05
+	Parts.box(Vector3(0.05, tall - foot, 0.05), Parts.TIMBER_DARK, Vector3(over.x, (tall + foot) / 2.0, drum.z), rig)
 	var turning := Node3D.new()
 	turning.name = "MastWheel_" + id
 	turning.position = over
@@ -534,15 +537,12 @@ func _hang_weight(leg: Dictionary) -> void:
 	_pose(leg)
 	for part: Node3D in [stone, rope, rig]: ContactShadows.raised(part)
 
-## `winder` (its wind(share)) turns with the hoist that crank pad `pad_id` winds, as the pad's own drum does.
-## Returns {"spot": that hoist's start spot, "way": -1 or 1, the way along x from the pad to it, "mast": the node its mast's
+## The hoist crank pad `pad_id` winds, for a drive line to turn too: {"spot": that hoist's start spot, "way": -1 or 1, the way along x from the pad to it, "mast": the node its mast's
 ## wheel goes on, or null}, empty when the pad winds none.
-func join(pad_id: String, winder: RefCounted) -> Dictionary:
+func join(pad_id: String) -> Dictionary:
 	for leg: Dictionary in _legs:
 		if not leg.get("winders", {}).has(pad_id): continue
-		var pad: RefCounted = leg.winders[pad_id][0]
-		(leg.winders[pad_id] as Array).append(winder)
-		_pose(leg)
+		var pad: RefCounted = leg.winders[pad_id]
 		return {"spot": str(leg.from_id), "way": signf(leg.end.x - pad.at.x), "mast": leg.mast.node if leg.has("mast") else null}
 	return {}
 
@@ -777,8 +777,7 @@ func _pose(leg: Dictionary) -> void:
 	rope.scale = Vector3(1, maxf(top - low, 0.01), 1)
 	rope.position = Vector3(over.x, (top + low) / 2.0, over.z)
 	# What winds it turns as far as the bucket itself has gone, and its stone rises as far.
-	for winders: Array in leg.winders.values():
-		for winder: RefCounted in winders: winder.wind(gone)
+	for winder: RefCounted in leg.winders.values(): winder.wind(gone)
 	if leg.has("mast"): (leg.mast.node as Node3D).rotation.z = float(leg.mast.rate) * (leg.mast.drum as Node3D).rotation.x
 	if leg.has("weight"):
 		var weight: Dictionary = leg.weight

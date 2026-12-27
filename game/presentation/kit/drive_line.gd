@@ -1,26 +1,25 @@
 extends RefCounted
 ## World kit: a drive line, the long link for a control that turns a wheel far off (the dressing's
-## "drives", read by kit/new_pieces.gd). An old mill's line shaft in timber: a wooden shaft laid in one
-## straight run along a floor's lip, on bearing posts, from the control's pad to a bend of two peg cogs. There
-## an upright shaft goes down through the lip and the line crosses under the floor, out of sight, to a second
-## upright that comes up through the lip beside the wheel and turns the big peg gear on the wheel's hub with a
-## pinion. The pad does not turn the line: the running wheel does, and the pad lets it. A toothed collar on the
-## shaft's tail is held by a pawl; the pad's lever pulls a rod that runs under the floor to the lip and draws
-## the pawl out of the teeth. Wherever the line or the rod goes through the floor stands the same iron edged
-## plate (drive_collar): nothing lies across the floor between them, and nothing of the line stands where a pip
-## can walk. The wheel lifts a hoist's load too, through that hoist's own windlass (a crank board's, its "winder"):
-## the wheel's axle runs on into the higher floor, and beside the windlass an upright comes up through a plate with
-## a flat wooden disc on top (drive_lifter). While the pad is held the disc stands up against the one on the windlass's
-## drum, and the two turn together until the load lands, the wheel turning on past its ride's end till then
-## (kit/pieces/lift.gd turn_on). Let go, it hangs clear, so the windlass winds by
-## its own board with the wheel standing still. It is a rubbing disc, never a toothed one. All of it is Blender parts
-## (assets/models/drive_line.glb, tools/blender/models/drive_line.py) in the colours of the wheel's timber and
-## iron (the "link" look's "drive" palette, kit/control_links.gd LOOKS), so another level picks another look
-## by picking another "link" look.
+## "drives", read by kit/new_pieces.gd). An old mill's line shaft in timber, joined up in the open from end to end: a
+## wooden shaft laid in one straight run along a floor's lip, on bearing posts, from the control's pad to a bend of two
+## peg cogs. There an upright takes it up to an overhead shaft, over the pips' heads and across to the wheel, where a
+## second upright comes down to a pinion on the big peg gear on the wheel's hub. The pad does not turn the line: the
+## running wheel does, and the pad lets it. A toothed collar on the shaft's tail is held by a pawl; the pad's lever pulls
+## a rod that runs under the floor to the lip and draws the pawl out of the teeth. Where the rod goes through the floor
+## stands an iron edged plate (drive_collar): nothing lies across the floor between the two, and nothing of the line
+## stands where a pip can walk. The wheel lifts a hoist's load too, through that hoist's own windlass (a crank board's,
+## its "winder"): a pair of cogs on the overhead shaft turns a branch that runs straight to the wheel on the windlass's
+## mast, the one the hoist's rope goes over. A disc on the branch's end slides up against the disc on that wheel while
+## the pad is held, and the rope runs to the load; the water wheel turns on past its ride's end till it lands
+## (kit/pieces/lift.gd turn_on). Let go, the disc stands clear, so the windlass winds by its own board with the water
+## wheel standing still. All of it is Blender parts (assets/models/drive_line.glb) in the colours of the wheel's timber
+## and iron (the "link" look's "drive" palette, kit/control_links.gd LOOKS), so another level picks another look by
+## picking another "link" look; only the legs that carry the bearings are sized by the level.
 ##
 ## One drive in the dressing:
 ##   {"from": pad id, "axle": the wheel ride's platform id,
-##    "feed": waypoints from the pad's end to the bend, "winder": the crank board whose windlass it turns too,
+##    "feed": waypoints from the pad's end to the bend, "over": the overhead shaft's height over the pad's floor (cm),
+##    level with the mast's wheel of its winder, "winder": the crank board whose windlass it turns too,
 ##    "long": why a reach over REACH_MAX is allowed (the guard lists it)}
 ## A feed waypoint is [x_cm, z_cm]: the line's start at the pad's end, the posts on the way, and last the bend
 ## (which has its own post). Every post is an edge stanchion (SADDLE_OUT), so the data lays the shaft
@@ -36,19 +35,20 @@ extends RefCounted
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
+const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 
 const MODEL := "res://assets/models/drive_line.glb"
 ## The shaft's height over the floor (the axle's own height there), a pip's head under it.
 const HI := 0.8
 ## The wheel's gear against an upright's pinion (model drive_line.py): the pegs' distance from the axle, how far the
-## upright's axis stands out from the wheel's middle, the pinion's reach down from its pegs, and the turns the line
+## upright's axis stands out from the wheel's middle, the pinion's reach up from its pegs, and the turns the line
 ## makes per turn of the wheel.
 const GEAR_R := 0.46
-const UPRIGHT_OUT := 0.293
+const UPRIGHT_OUT := 0.33
 const PINION_REACH := 0.10
 const RATIO := 6.0
-## An upright ends this far (m) under the floor, in the box under its collar.
+## A rod ends this far (m) under the floor, in the box under its plate.
 const FOOT_UNDER := 0.03
 ## A bend's cog body reaches this far back from its apex, and the post by the run coming in stands this far from it.
 const CORNER_REACH := 0.30
@@ -90,12 +90,20 @@ const TILE := 1.0
 const REACH_MAX := 6.0
 ## The longest bare run (m) between supports.
 const SPAN_MAX := 3.4
-## The windlass's disc (model drive_disc) stands this far (m) out from its drum's middle, its radius and the
-## lifter's; the lifter's upright stands DISC_BITE past the disc's middle, and hangs LIFTER_DROP under it when clear.
-const DISC_OUT := 0.235
+## The branch's disc (model drive_disc, on the mast's wheel too) is DISC_THICK thick and hangs DISC_CLEAR off the wheel's
+## when the pad is up; the branch's last bearing stands BRANCH_END short of the wheel, under an arm ARM_OVER over it.
 const DISC_R := 0.11
-const DISC_BITE := 0.08
-const LIFTER_DROP := 0.045
+const DISC_THICK := 0.04
+const DISC_CLEAR := 0.045
+const BRANCH_END := 0.24
+const ARM_OVER := 0.24
+## A bearing's block ends this far (m) from the shaft (model drive_head), and a leg of the overhead line is LEG across. A
+## leg stands LEG_ASIDE from the upright it holds and LEG_IN from the shaft toward the floor.
+const HEAD_REACH := 0.14
+const UPRIGHT_SHARE := 0.79
+const LEG := 0.07
+const LEG_ASIDE := 0.145
+const LEG_IN := 0.07
 
 var root: Node3D
 ## The pad's lever and its rod, the pawl and its rod, the floor's height under each, and how far the pad is pressed (0 to 1).
@@ -108,13 +116,15 @@ var _movers: Array[Node3D] = []
 ## The toothed collar's entry in _spin, and the wheel's turn at its low stop.
 var _ratchet: Dictionary = {}
 var _home := 0.0
-## The lifter at the windlass (none without a winder), its place when it bites, the drum it rubs, that drum's last turn,
-## and the lifter's turn for each of the drum's.
-var _lifter: Node3D
-var _lifter_at := Vector3.ZERO
-var _drum: Node3D
-var _drum_turn := 0.0
-var _rub := 0.0
+## The branch's disc (none without a winder), which way along the branch it slides, and its place clear of the wheel.
+var _disc: Node3D
+var _disc_way := Vector3.ZERO
+var _disc_at := Vector3.ZERO
+## The overhead shaft: its corner over the wheel, the way it runs from there, and the way in to the wheel's floor side.
+var _over := Vector3.ZERO
+var _over_way := Vector3.ZERO
+var _out := Vector3.ZERO
+var _line_rate := 0.0
 ## The longest reach this drive has (m), the pad to the gear.
 var reach := 0.0
 ## The longest bare run of shaft (m) between two supports.
@@ -155,21 +165,31 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	for point: Array in data.get("feed", []): feed.append(Vector3(float(point[0]) / 100.0, _base + HI, float(point[1]) / 100.0))
 	if feed.size() < 2: return
 	var turn: Vector3 = feed.pop_back()
+	# The bend stands level with the wheel's upright, so the overhead run between them is one straight shaft.
+	turn += out * (hub + out * UPRIGHT_OUT - turn).dot(out)
 	var into := _axis(feed[-1], turn)
-	# The gear turns with the wheel. Its bottom pegs push the pinion the opposite way round, and the whole line turns
-	# with that: both uprights `rate` about up, the lip's shaft the way its cog meshes with the first upright's.
-	_part("drive_gear", hub, _about(_yaw(-out)), "z", out.z)
-	var rate := -RATIO * out.z
-	# A peg cog's body turned to run down from its apex: its own axis (z) points up.
-	var down := Basis(Vector3.RIGHT, -PI / 2.0)
-	var pinion := hub + out * UPRIGHT_OUT + Vector3.DOWN * GEAR_R
-	_part("drive_pinion", pinion, down, "z", rate)
-	_upright(pinion + Vector3.DOWN * PINION_REACH, rate, out)
-	# The bend: two cogs at a right angle off the floor's lip, one turning the line down, a post before them.
-	_part("drive_cog", turn, _about(_yaw(-into)), "z", -rate)
-	_part("drive_cog", turn, down, "z", rate, HALF_TOOTH)
-	_upright(turn + Vector3.DOWN * CORNER_REACH, rate, _axis_across(into, pad - turn))
+	# The gear turns with the wheel; its top pegs push the pinion round. Two cogs at a bend turn opposite ways, each seen
+	# along its own body, so `rate` (about up) runs on: up the wheel's upright, across, down the other, back along the lip.
+	_part("drive_gear", hub, _facing(-out), "z", out.z)
+	var rate := RATIO * out.z
+	var pinion := hub + out * UPRIGHT_OUT + Vector3.UP * GEAR_R
+	_part("drive_pinion", pinion, _facing(Vector3.UP), "z", -rate)
+	_over = Vector3(pinion.x, _base + float(data.over) / 100.0, pinion.z)
+	var corner := Vector3(turn.x, _over.y, turn.z)
+	_over_way = _axis(_over, corner)
+	_out = out
+	_line_rate = rate
+	_run(pinion + Vector3.UP * PINION_REACH, _over + Vector3.DOWN * CORNER_REACH, rate, "drive_upright")
+	_bend(_over, Vector3.DOWN, _over_way, -rate)
+	_run(_over + _over_way * CORNER_REACH, corner - _over_way * CORNER_REACH, rate)
+	_bend(corner, -_over_way, Vector3.DOWN, -rate)
+	_run(turn + Vector3.UP * CORNER_REACH, corner + Vector3.DOWN * CORNER_REACH, -rate, "drive_upright")
+	_bend(turn, Vector3.UP, -into, -rate)
 	_post(turn - into * CORNER_POST, into, pad)
+	# A leg by each upright, on the floor's lip, its bearing round the upright.
+	var side := _axis_across(into, pad - turn)
+	_leg(Vector3(_over.x, 0, _over.z) + _over_way * LEG_ASIDE + out * LEG_IN, lerpf(pinion.y, _over.y, 0.5), Vector3.UP, -_over_way)
+	_leg(Vector3(turn.x, 0, turn.z) + side * LEG_ASIDE + out * LEG_IN, lerpf(turn.y, corner.y, 0.5), Vector3.UP, -side)
 	# The runs along the lip, each between two supports; the posts under them.
 	var supports: Array[Vector3] = feed.duplicate()
 	supports.append(turn - into * CORNER_REACH)
@@ -181,13 +201,34 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	reach = Vector2(hub.x, hub.z).distance_to(Vector2(pad.x, pad.z))
 	ContactShadows.raised(root)
 
-## An upright shaft from `top` down through the floor's lip, turning `rate` about up, in its collar; `inland` is the
-## level way from it to the floor.
-func _upright(top: Vector3, rate: float, inland: Vector3) -> void:
-	_run(top, Vector3(top.x, _base - FOOT_UNDER, top.z), -rate, "drive_upright")
-	var collar := Models.still(MODEL, "drive_collar", _colors, root, false)
-	collar.transform = Transform3D(_flat(inland), Vector3(top.x, _base, top.z))
-	_note("drive_collar", collar)
+## Two peg cogs meeting at `at`: one on a shaft lying `a` of it, turning `rate` about that way, and one on a shaft lying
+## `b` of it, turned by it the other way about its own.
+func _bend(at: Vector3, a: Vector3, b: Vector3, rate: float) -> void:
+	_part("drive_cog", at, _facing(a), "z", -rate)
+	_part("drive_cog", at, _facing(b), "z", rate, HALF_TOOTH)
+
+## The basis of a part whose body runs back along its -z, turned so that lies along `way`.
+func _facing(way: Vector3) -> Basis:
+	if absf(way.y) > 0.5: return Basis(Vector3.RIGHT, PI / 2.0 * signf(way.y))
+	return _about(_yaw(way))
+
+## A leg from the floor at `foot` with a bearing at height `at` for the run along `along`, `toward` it from the leg
+## (Vector3.UP for a run lying over the leg).
+func _leg(foot: Vector3, at: float, along: Vector3, toward: Vector3) -> void:
+	var over := toward == Vector3.UP
+	var top := at - HEAD_REACH if over else at + LEG
+	var wood: Color = _colors.wood_dark
+	_note("drive_leg", Parts.box(Vector3(LEG, top - _base, LEG), wood, Vector3(foot.x, (top + _base) / 2.0, foot.z), root))
+	_note("drive_leg", Parts.box(Vector3(LEG * 2.2, 0.04, LEG * 1.3), wood, Vector3(foot.x, _base + 0.02, foot.z), root))
+	_head(Vector3(foot.x, at, foot.z) + (Vector3.ZERO if over else toward * LEG_ASIDE) - _out * LEG_IN, along, toward)
+
+## A bearing round a run along `along` at `at`, its block on the side it is held from (against `toward`).
+func _head(at: Vector3, along: Vector3, toward: Vector3) -> void:
+	var head := Models.still(MODEL, "drive_head", _colors, root, false)
+	head.transform = Transform3D(Basis(along, toward, along.cross(toward)), at)
+	# Snugger round an upright's slimmer shaft.
+	if absf(along.y) > 0.5: head.scale = Vector3.ONE * UPRIGHT_SHARE
+	_note("drive_head", head)
 
 ## Where the pad's link runs: {"edge": the frame's edge point level with the collar (kept off the board's corners), "out":
 ## the way from it to the shaft, "dir": the way the shaft runs on, "axis": the toothed collar's place on the shaft}.
@@ -260,7 +301,7 @@ func set_press(share: float, force: bool = false) -> void:
 	share = clampf(share, 0.0, 1.0)
 	if is_equal_approx(share, _pressed) and not force: return
 	_pressed = share
-	_pose_lifter()
+	_pose_disc()
 	if _lever == null: return
 	_lever.rotation = Vector3(0, 0, LEVER_TILT * share)
 	_lever_rod.scale = Vector3(1, FOOT_UNDER + LEVER_UP + LEVER_TAIL * sin(LEVER_TILT * share), 1)
@@ -284,40 +325,44 @@ func _pose_pawl() -> void:
 	rod.position = Vector3(pivot.position.x, rod.position.y, pivot.position.z) + pivot.basis.z * eye.z
 	_pawl_rod.scale = Vector3(1, FOOT_UNDER + HI - PAWL_DOWN + eye.y, 1)
 
-## The wheel's end at the windlass of `winder` (kit/pieces/pad.gd, a crank board): a disc on its drum's axle, past the post
-## on the side away from its hoist (`hoist`, kit/pieces/current.gd join), and under it the lifter, up through its plate.
-## The wheel on the windlass's mast is the same disc, so the drum's turn shows over a pip on the board.
-func tie_windlass(winder: RefCounted, hoist: Dictionary) -> void:
-	var way: float = hoist.way
-	var drum: Vector3 = winder.windlass()
-	var floor_y: float = winder.at.y
-	_drum = winder.pull_part()
-	_drum_turn = _drum.rotation.x
-	Models.moving(MODEL, "drive_disc", _colors, _drum, false).position = Vector3(-way * DISC_OUT, 0, 0)
-	if hoist.mast != null:
-		Models.moving(MODEL, "drive_disc", _colors, hoist.mast, false).rotation.y = PI / 2.0
-		ContactShadows.raised(hoist.mast, true)
-	_lifter_at = drum + Vector3(-way * (DISC_OUT + DISC_BITE), -DISC_R, 0)
-	var plate := Models.still(MODEL, "drive_collar", _colors, root, false)
-	plate.transform = Transform3D(_flat(Vector3(-way, 0, 0)), Vector3(_lifter_at.x, floor_y, _lifter_at.z))
-	_note("drive_collar", plate)
-	# Its rim under the drum's disc runs the way that disc's foot does.
-	_rub = way * DISC_R / DISC_BITE
-	_lifter = _mover("drive_lifter", Transform3D(Basis(), _lifter_at))
-	_note("drive_lifter", _lifter.get_parent())
+## The branch to the windlass of `winder` (kit/pieces/pad.gd, a crank board) of the hoist `hoist` (kit/pieces/current.gd
+## join): from a pair of cogs on the overhead shaft straight to the wheel on the windlass's mast, held near it by an arm
+## off the mast. Returns whether there is a wheel for it to turn.
+func tie_windlass(winder: RefCounted, hoist: Dictionary) -> bool:
+	if hoist.mast == null: return false
+	var wheel: Vector3 = hoist.mast.position
+	var from := _over + _over_way * (wheel - _over).dot(_over_way)
+	var way := _axis(from, wheel)
+	# The wheel's top runs away from the load, and so the branch turns about its own way.
+	var turn := signf(way.cross(Vector3.UP).dot(Vector3(-float(hoist.way), 0, 0)))
+	var body := _over_way * -turn * signf(_line_rate)
+	_bend(from, body, way, -turn * absf(_line_rate))
+	var bearing := wheel - way * BRANCH_END
+	_run(from + way * CORNER_REACH, wheel - way * (DISC_THICK * 1.5 + DISC_CLEAR), turn * absf(_line_rate))
+	# The overhead shaft's bearing beside the cogs, on a leg of its own.
+	var beside := from + body * (CORNER_REACH + LEG)
+	_leg(Vector3(beside.x, 0, beside.z) + _out * LEG_IN, beside.y, _over_way, Vector3.UP)
+	# The arm from the mast, out over its wheel to the branch's last bearing.
+	var mast: Vector3 = Vector3(wheel.x, 0, winder.windlass().z)
+	var arm := bearing.y + ARM_OVER
+	var length := absf((bearing - mast).dot(way)) + LEG
+	_note("drive_arm", Parts.box(Vector3(LEG, LEG, length) if absf(way.z) > 0.5 else Vector3(length, LEG, LEG), _colors.wood_dark, Vector3((mast.x + bearing.x) / 2.0, arm, (mast.z + bearing.z) / 2.0), root))
+	_note("drive_arm", Parts.box(Vector3(LEG, ARM_OVER - HEAD_REACH, LEG), _colors.wood_dark, Vector3(bearing.x, arm - (ARM_OVER - HEAD_REACH) / 2.0, bearing.z), root))
+	_head(bearing, way, Vector3.DOWN)
+	# The two discs, face to face.
+	Models.moving(MODEL, "drive_disc", _colors, hoist.mast, false).rotation.y = PI / 2.0
+	ContactShadows.raised(hoist.mast, true)
+	_disc_way = way
+	_disc_at = wheel - way * (DISC_THICK + DISC_CLEAR)
+	_disc = _part("drive_disc", _disc_at, _along(way), "x", turn * absf(_line_rate))
+	_movers.append(_disc.get_parent())
 	ContactShadows.raised(root)
-	_pose_lifter()
+	_pose_disc()
+	return true
 
-## The windlass's drum has turned (kit/pieces/current.gd join, after the drum itself): the lifter turns with it while the
-## two touch.
-func wind(_share: float) -> void:
-	if _drum == null: return
-	if _pressed > 0.99: _lifter.rotation.y = wrapf(_lifter.rotation.y + _rub * (_drum.rotation.x - _drum_turn), -PI, PI)
-	_drum_turn = _drum.rotation.x
-
-## The lifter up against the drum's disc while the pad is held, else hanging clear.
-func _pose_lifter() -> void:
-	if _lifter != null: _lifter.position.y = -LIFTER_DROP * (1.0 - _pressed)
+## The branch's disc up against the mast wheel's while the pad is held, else standing clear.
+func _pose_disc() -> void:
+	if _disc != null: (_disc.get_parent() as Node3D).position = _disc_at + _disc_way * DISC_CLEAR * _pressed
 
 ## A bearing post by a run along `dir` at `at` (the shaft's own line). It is an edge stanchion: its foot stands
 ## SADDLE_OUT back from the shaft toward the floor (the side `floor_at` lies on), so the data lays the shaft just

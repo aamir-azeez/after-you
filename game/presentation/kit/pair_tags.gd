@@ -14,7 +14,7 @@ extends RefCounted
 ## - on the model, where it has a post for one (post(): a hoist's, the mill wheel's, a
 ##   sluice's; a light receiver's own lamp post, _plaque): a plate facing the camera;
 ## - else on a tile flat on the floor: beside the control, and at the crossing's entrance
-##   or, without room there, its far end, before the barrier that shuts it. A control that
+##   or, without room there, its far end, before the barrier that shuts it; a LONG one at both. A control that
 ##   stands at what it moves (SHARED) has one tile for the two of them.
 ## Every row lies on its own floor clear of the controls, the ownership marks, the decks
 ## and other rows. A receiver is a result, not an input: its plate lights only while one of
@@ -77,6 +77,8 @@ const GAP := 0.05
 const CLUSTER := 0.48
 const SHARED := 0.9
 const NEIGHBOURS := 1.4
+## A crossing longer than this shows its letters at both ends: from one the other is out of sight.
+const LONG := 8.0
 ## A row of more tiles than this folds into two lines.
 const LINE_MAX := 3
 ## Every layer (rim, face, bands, letter) lies this far over the floor: over
@@ -835,26 +837,8 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 			if posted(str(route.id)): continue
 			var ends: Array = _world.call(&"_pair_gate_anchors", route)
 			if ends.is_empty(): continue
-			var joined := false
-			# A crossing in the middle of a row of crossings (a row of stepping
-			# stones), with no floor at either end, shows its tile with the row's
-			# crossing that joins the same two floors for the same control.
-			var homeless := not ends.any(func(end: Vector3) -> bool: return floors.any(func(f: Dictionary) -> bool: return not f.crossing and absf(float(f.y) - end.y) < 0.06 and (f.rect as Rect2).grow(0.05).has_point(_flat(end))))
-			var between := [str(route.get("from_surface", "")), str(route.get("to_surface", ""))]
-			# A lift is one thing at every stop it makes.
-			var lift := str(lifts.get(str(route.id), ""))
-			for place: Dictionary in places:
-				if place.kind == GATE and ((place.at as Vector3).is_equal_approx(ends[0]) or (not lift.is_empty() and place.get("lift", "") == lift)):
-					_join(place, pair.index, GATE, str(route.id))
-					joined = true
-			for place: Dictionary in places:
-				if joined or not homeless: break
-				if place.kind == GATE and pair.index in place.pairs and place.surfaces == between:
-					_join(place, pair.index, GATE, str(route.id))
-					joined = true
-			# A gate's tiles lie on the floors its crossing joins, by its entrance
-			# or, where that has no room, by its far end.
-			if not joined: places.append({"kind": GATE, "at": ends[0], "ends": ends, "pairs": [pair.index], "sides": {pair.index: [GATE]}, "gates": {pair.index: [str(route.id)]}, "surfaces": between, "lift": lift})
+			_gate_place(places, pair, route, ends, str(lifts.get(str(route.id), "")), floors)
+			if _flat(ends[0]).distance_to(_flat(ends[-1])) > LONG: _gate_place(places, pair, route, [ends[-1]], "", floors)
 		for move: Dictionary in pair.moves:
 			if posted(move.id) or not (move.at as Vector3).is_finite(): continue
 			var known := places.filter(func(place: Dictionary) -> bool: return place.kind == GATE and (place.at as Vector3).is_equal_approx(move.at))
@@ -893,6 +877,28 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	order.sort_custom(func(a: int, b: int) -> bool: return fresh[a].pairs.size() > fresh[b].pairs.size() or (fresh[a].pairs.size() == fresh[b].pairs.size() and a < b))
 	var longest := _place_rows(order.map(func(index: int) -> Dictionary: return fresh[index]), floors, avoid)
 	return longest if longest.filter(func(row: Dictionary) -> bool: return row.squeezed).size() < done.filter(func(row: Dictionary) -> bool: return row.squeezed).size() else done
+
+## Adds `route`'s place at `ends` (nearest first) for `pair`, or joins it to the place already there.
+func _gate_place(places: Array[Dictionary], pair: Dictionary, route: Dictionary, ends: Array, lift: String, floors: Array) -> void:
+	# A crossing in the middle of a row of crossings (a row of stepping
+	# stones), with no floor at either end, shows its tile with the row's
+	# crossing that joins the same two floors for the same control.
+	var homeless := not ends.any(func(end: Vector3) -> bool: return floors.any(func(f: Dictionary) -> bool: return not f.crossing and absf(float(f.y) - end.y) < 0.06 and (f.rect as Rect2).grow(0.05).has_point(_flat(end))))
+	var between := [str(route.get("from_surface", "")), str(route.get("to_surface", ""))]
+	# A lift is one thing at every stop it makes.
+	var joined := false
+	for place: Dictionary in places:
+		if place.kind == GATE and ((place.at as Vector3).is_equal_approx(ends[0]) or (not lift.is_empty() and place.get("lift", "") == lift)):
+			_join(place, pair.index, GATE, str(route.id))
+			joined = true
+	for place: Dictionary in places:
+		if joined or not homeless: break
+		if place.kind == GATE and pair.index in place.pairs and place.surfaces == between:
+			_join(place, pair.index, GATE, str(route.id))
+			joined = true
+	# A gate's tiles lie on the floors its crossing joins, by its entrance
+	# or, where that has no room, by its far end.
+	if not joined: places.append({"kind": GATE, "at": ends[0], "ends": ends, "pairs": [pair.index], "sides": {pair.index: [GATE]}, "gates": {pair.index: [str(route.id)]}, "surfaces": between, "lift": lift})
 
 ## Which lift each stop belongs to: route id -> platform id, for the platforms whose stops lie one over the other.
 static func _lifts(view: Dictionary) -> Dictionary:

@@ -326,11 +326,10 @@ func _drive_on(delta: float) -> void:
 ## pad's link to that hoist.
 func tie_drives(current: RefCounted) -> void:
 	for drive: Dictionary in _drives:
-		var hoist: Dictionary = current.join(drive.winder, drive.line)
+		var hoist: Dictionary = current.join(drive.winder)
 		if hoist.is_empty(): continue
 		drive.merge({"current": current, "hoist": hoist.spot})
-		drive.line.tie_windlass(_world.pad_pieces[drive.winder], hoist)
-		_shown.append([drive.from, "current:" + str(hoist.spot)])
+		if drive.line.tie_windlass(_world.pad_pieces[drive.winder], hoist): _shown.append([drive.from, "current:" + str(hoist.spot)])
 
 ## Every drive line turns with the wheel it is geared to.
 func _turn_drives() -> void:
