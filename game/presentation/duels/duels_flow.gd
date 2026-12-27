@@ -532,12 +532,13 @@ func _kept_duel(duel_id: String) -> Dictionary:
 func _open_queue_pick(changing: Dictionary = {}) -> void:
 	if not is_open() or Kit.showing(_queue_picker): return
 	var offered: Array = []
-	for key: String in ChapterUnlocks.chain():
+	var full_journey := bool(host._chapter_unlocks().get("full_journey", false))
+	for key: String in ChapterUnlocks.chain(full_journey):
 		if Runs.board_key(key).is_empty(): continue
 		if host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)): continue
 		offered.append(key)
 	var open: Array = _open_chapters()
-	var items := QueuePick.entries(offered, open, func(key: String) -> String: return QueueKit.title_of(key))
+	var items := QueuePick.entries(offered, open, func(key: String) -> String: return QueueKit.title_of(key), full_journey)
 	var party: Dictionary = client().last_lobby().get("party", {})
 	var partner: Variant = party.get("partner") if party.get("intact", false) else null
 	_picking_new = changing.is_empty()
