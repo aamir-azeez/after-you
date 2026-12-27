@@ -58,7 +58,7 @@ const DATA := {
 	"home_keepsake": {
 		"builder": "res://presentation/keepsakes/slipway.gd",
 		"island": "tide",
-		"slot": [-0.3, -0.95],
+		"slot": [-0.6, 0.8],
 		"copy": {
 			"name": PlayerCopy.KEEPSAKE_SLIPWAY_NAME,
 			"action": PlayerCopy.KEEPSAKE_SLIPWAY_ACTION,

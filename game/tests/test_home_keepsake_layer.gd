@@ -1036,7 +1036,7 @@ func _check_lighthouse_walk() -> void:
 const RIDES := {
 	"high-and-low": {"action": PlayerCopy.KEEPSAKE_GIANT_STEPS_ACTION, "high": 1.1, "far": Rect2(-9, -9, 18, 8.5)},
 	"rolling-home": {"action": PlayerCopy.KEEPSAKE_ROLLING_RAIL_ACTION, "high": 1.5, "far": Rect2(-9, -9, 18, 8.7)},
-	"turn-of-the-tide": {"action": PlayerCopy.KEEPSAKE_SLIPWAY_ACTION, "high": 0.4, "far": Rect2(1.0, -9, 8, 18)},
+	"turn-of-the-tide": {"action": PlayerCopy.KEEPSAKE_SLIPWAY_ACTION, "high": 0.4, "far": Rect2(1.0, -9, 8, 10)},
 	"the-falls": {"action": PlayerCopy.THE_FALLS_KEEPSAKE_ACTION, "high": 1.3, "far": Rect2(-9, 0.7, 7.3, 9)},
 	"fog-marsh": {"action": PlayerCopy.FOG_MARSH_KEEPSAKE_ACTION, "high": 0.2, "far": Rect2(1.2, -9, 8, 18)},
 }
