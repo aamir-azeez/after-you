@@ -39,8 +39,9 @@ const HARBOUR := Color(0.25, 0.42, 0.47, 0.9)
 const LAMP_DARK := Color("6f6558")
 const GLASS_DARK := Color("4c4a46")
 const PANE_DARK := Color(0.32, 0.36, 0.38, 0.6)
-const LAMP_LIT := Color("ffd35c")
+const LAMP_LIT := Color("ffc23d")
 const STRING_LAMPS := 7
+const LANTERN_Z := 0.1
 const BOAT := {"hull": Color("96704f"), "strake": Color("c48a5c"), "inside": Color("8a6848"), "rim": Color("eecb94"), "seat": Color("e2bd8a"), "oar": Color("eed9ab")}
 const MINT_BOAT := {"hull": Color("5fae9c"), "strake": Color("91d6c6"), "inside": Color("cfa876"), "rim": Color("fff0cf"), "seat": Color("e2bd8a"), "oar": Color("eed9ab")}
 
@@ -270,7 +271,7 @@ func _mate(root: Node3D, parts: Dictionary, geo: Dictionary) -> void:
 ## nothing crosses the neighbours behind.
 func _lamps(root: Node3D, parts: Dictionary) -> void:
 	var lamps := P.pivot(root, Vector3.ZERO, "Lamps")
-	var corner := Vector3(2.03, 0.0, -0.1)
+	var corner := Vector3(2.03, 0.0, LANTERN_Z)
 	P.cyl(lamps, 0.17, 0.5, WALL, corner + Vector3(0, 0.25, 0))
 	var holder := P.pivot(lamps, corner + Vector3(0, 0.5, 0), "Lantern")
 	holder.scale = Vector3.ONE * 0.62
@@ -281,12 +282,13 @@ func _lamps(root: Node3D, parts: Dictionary) -> void:
 	for pane: MeshInstance3D in panes:
 		pane.material_override = P.clear(PANE_DARK, PANE_DARK.a)
 		pane.set_meta("lamp", 0)
-	var post := Vector3(-0.1, 1.4, -0.36)
+	var post := Vector3(-0.1, 1.7, -0.36)
 	P.cyl(lamps, 0.03, post.y - BACK_WALL, TIMBER_DARK, Vector3(post.x, (post.y + BACK_WALL) * 0.5, post.z))
-	var string := P.lamp_string(lamps, corner + Vector3(-0.02, 1.45, 0), post, STRING_LAMPS, TIMBER_DARK)
+	var string := P.lamp_string(lamps, corner + Vector3(-0.02, 1.65, 0), post, STRING_LAMPS, TIMBER_DARK)
 	for bead: MeshInstance3D in string: bead.material_override = P.mat(LAMP_DARK)
 	parts["lamps"] = lamps
 	parts["glass"] = glass
+	parts["lantern"] = holder
 	parts.geo["glass"] = glass
 	parts.geo["panes"] = panes
 	parts.geo["string"] = string
@@ -298,17 +300,17 @@ func _light(anim: RefCounted, geo: Dictionary, at: float) -> void:
 	var glass: Node3D = geo.glass
 	anim.set_at(glass, "material_override", lit, at)
 	for pane: MeshInstance3D in geo.panes: anim.set_at(pane, "material_override", P.clear(LAMP_LIT, 0.45, 1.2), at)
-	var lantern := Vector3(2.03, 0.5 + 1.78 * 0.62, -0.1)
-	_glow(anim, lantern, 1.1, at)
+	var lantern := Vector3(2.03, 0.5 + 1.78 * 0.62, LANTERN_Z)
+	_glow(anim, lantern, 0.95, 0.55, at)
 	var string: Array = geo.string
 	for index in range(string.size()):
 		var bead: MeshInstance3D = string[index]
 		var when := at + index * 0.07
 		anim.set_at(bead, "material_override", lit, when)
-		_glow(anim, bead.position, 0.36, when)
+		_glow(anim, bead.position, 0.26, 0.35, when)
 
-func _glow(anim: RefCounted, spot: Vector3, size: float, at: float) -> void:
-	var halo := PipWearKit.halo(size, LAMP_LIT, 0.6)
+func _glow(anim: RefCounted, spot: Vector3, size: float, strength: float, at: float) -> void:
+	var halo := PipWearKit.halo(size, LAMP_LIT, strength)
 	var shown: MeshInstance3D = anim.spawn(anim.fx, halo.mesh, halo.material_override, spot)
 	halo.free()
 	anim.set_at(shown, "visible", true, at)
