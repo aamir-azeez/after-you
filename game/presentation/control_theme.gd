@@ -292,7 +292,8 @@ static func _watch_icon_label_parent(button: Button) -> void:
 	while ancestor != null:
 		if not seen.has(ancestor.get_instance_id()):
 			seen[ancestor.get_instance_id()] = ancestor.size.x
-			var watch := _relax_icon_label.bind(button, ancestor)
+			# A lambda each: a signal knows a bound static method by the method alone, so a second button could not watch.
+			var watch := func() -> void: _relax_icon_label(button, ancestor)
 			ancestor.resized.connect(watch)
 			watches.append([ancestor.get_instance_id(), watch])
 		ancestor = ancestor.get_parent() as Control
@@ -329,7 +330,9 @@ static func _relax_icon_label(button_ref: Variant, ancestor_ref: Variant) -> voi
 		style.content_margin_right = inset
 		button.add_theme_stylebox_override(state, style)
 	# The next frame: the container has taken the smaller minimum and laid the button out by then.
-	if button.is_inside_tree(): button.get_tree().process_frame.connect(_recenter_icon_label_later.bind(button), CONNECT_ONE_SHOT)
+	# By id: a button freed before the next frame leaves nothing the lambda holds.
+	var id := button.get_instance_id()
+	if button.is_inside_tree(): button.get_tree().process_frame.connect(func() -> void: _recenter_icon_label_later(instance_from_id(id)), CONNECT_ONE_SHOT)
 
 static func _recenter_icon_label_later(button: Variant) -> void:
 	if is_instance_valid(button) and (button as Node).is_inside_tree(): await (button as Node).get_tree().process_frame
