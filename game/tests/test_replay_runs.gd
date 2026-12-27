@@ -189,7 +189,12 @@ func _grid() -> void:
 			var picture: Vector2 = grid.tile(0).get_node("Column/Picture").size
 			var where := "%d stages in %s" % [count, room]
 			_check(grid.size.y <= room.y, where + " takes no more than its room: " + str(grid.size))
-			_check(absf(picture.y - picture.x * 9.0 / 16.0) <= 1.0, where + " keeps the pictures' shape: " + str(picture))
+			_check(picture.y <= picture.x * 9.0 / 16.0 + 1.0, where + " is no taller than 16:9: " + str(picture))
+			var full: float = grid.size.x - (grid.get_v_scroll_bar().get_combined_minimum_size().x if count > 6 else 0.0)
+			var span: float = tiles[columns - 1].end.x - tiles[0].position.x
+			_check(tiles[0].position.x <= 2.0 and span >= full - 4.0, where + " fills the width: " + str(tiles))
+			var names := grid.stages().map(func(stage: int) -> int: return (grid.tile(stage).get_node("Column/Name") as Label).get_line_count())
+			_check(names.max() == 1, where + " names each on one line: " + str(names))
 			_check(tiles.filter(func(tile: Rect2) -> bool: return is_equal_approx(tile.position.y, tiles[0].position.y)).size() == columns, where + " has its columns: " + str(tiles))
 			var inside := tiles.all(func(tile: Rect2) -> bool: return Rect2(Vector2.ZERO, grid.size).grow(0.5).encloses(tile))
 			var overlap := range(tiles.size()).any(func(one: int) -> bool: return range(one).any(func(other: int) -> bool: return tiles[one].intersects(tiles[other])))

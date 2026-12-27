@@ -707,9 +707,15 @@ func _fill_run_preview(preview: VBoxContainer, run: Dictionary, stage: int, view
 	above_scroll.add_child(above)
 	above.add_child(_preview_title(view.title))
 	above.add_child(view.about)
+	var full_name: Label = host._label("",17,CREAM)
+	full_name.autowrap_mode=TextServer.AUTOWRAP_OFF
+	full_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	full_name.visible=false
+	above.add_child(full_name)
 	var strip := ReplayStages.new(true)
 	strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	strip.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	strip.full_name=full_name
 	above.add_child(strip)
 	strip.show_stages(str(run.chapter_key),run.stages,view.missing)
 	strip.mark(stage)
