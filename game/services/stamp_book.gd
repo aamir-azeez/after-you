@@ -12,8 +12,8 @@ const VERSION := 1
 ## The rule, by level id (a key before "@"):
 ##   "opens_after"  clearing this level shows the book, and its Home button
 ##   "ring_always"  never get a picture stamp
-##   "scene"        the talk played the first time the book is opened, in the "opens_after" level's words
-const RULE := {"opens_after": "fog-marsh", "ring_always": ["fog-marsh"], "scene": "stamp_book_first_open"}
+##   "scene"        the talk played the first time the book is opened, in the "opens_after" level's talk file (its id there)
+const RULE := {"opens_after": "fog-marsh", "ring_always": ["fog-marsh"], "scene": "marsh_4"}
 ## How many unfinished rooms are remembered at most.
 const MOST_ROOMS := 64
 const EMPTY := "empty"
