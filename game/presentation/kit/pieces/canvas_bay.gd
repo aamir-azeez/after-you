@@ -102,7 +102,8 @@ func _run(foot: Vector3, hold: Vector3, width: float, color: Color, parent: Node
 	under.y = minf(_bottom, foot.y) - UNDER - APART * float(maxi(0, TINTS.find(color)))
 	var down := Vector3(foot.x, under.y, foot.z)
 	var material := Primitives.shared_material(color)
-	Primitives.bar_between(foot, down, width, material, parent)
+	# Straight down, which bar_between cannot aim.
+	Parts.box(Vector3(width, foot.y - down.y, width), color, (foot + down) / 2.0, parent)
 	Primitives.bar_between(down, under, width, material, parent)
 	Parts.ball(width, color, down, parent)
 	Parts.ball(width, color, under, parent)
