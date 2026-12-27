@@ -453,7 +453,14 @@ func _does_things() -> void:
 		if elder.acting(): break
 		talk.view._process(0.05)
 	var letters: int = talk.view.panel.words.visible_characters
-	_check(elder.acting() and letters >= 17 and letters < 24, "Elder taps as his line gets there (%d letters)" % letters)
+	_check(elder.acting() and letters < 17, "Elder lifts his cane before his line gets there (%d letters)" % letters)
+	var lands: float = elder._doing.hit[0]
+	for _step in 100:
+		if elder._did >= lands: break
+		talk.view._process(0.02)
+		elder.advance(0.02, PackedVector3Array(), false)
+	letters = talk.view.panel.words.visible_characters
+	_check(elder._did >= lands and letters >= 17 and letters < 22, "so it lands on the word after the tag (%d letters)" % letters)
 	_check(not talk.view.panel.words.text.contains("<"), "and the plank never shows the tag")
 	screen._pause()
 	var did: float = elder._did

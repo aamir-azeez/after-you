@@ -22,16 +22,23 @@
  "actions": {
   "point": {
    "clip": "claw_point",
-   "turn": true
+   "turn": true,
+   "reach": 1.0
   },
   "claw_point": {
-   "turn": true
+   "turn": true,
+   "reach": 1.0
   },
   "claw_snap": {
    "turn": true,
+   "reach": 1.15,
+   "sweep": [
+    0.84,
+    1.06
+   ],
    "hit": [
-    0.58,
-    1.0
+    0.72,
+    1.2
    ],
    "sound": "item_down_shell_1",
    "shake": 0.5,
@@ -187,7 +194,7 @@
    "blinks": []
   },
   "claw_snap": {
-   "length": 1.8,
+   "length": 2.1,
    "loop": false,
    "eyes": [
     [
@@ -199,14 +206,14 @@
      "mad"
     ],
     [
-     1.5,
+     1.8,
      "normal"
     ]
    ],
    "blinks": []
   },
   "claw_shake": {
-   "length": 1.8,
+   "length": 2.1,
    "loop": false,
    "eyes": [
     [
@@ -218,7 +225,7 @@
      "mad"
     ],
     [
-     1.5,
+     1.8,
      "normal"
     ]
    ],
@@ -263,7 +270,7 @@
    "blinks": []
   },
   "claw_shoo": {
-   "length": 1.6,
+   "length": 1.9,
    "loop": false,
    "eyes": [
     [
@@ -275,7 +282,7 @@
      "annoyed"
     ],
     [
-     1.367,
+     1.6,
      "normal"
     ]
    ],
@@ -442,5 +449,5 @@
  },
  "height_m": 0.65,
  "eye_rise": 0.09002,
- "bytes": 807780
+ "bytes": 811468
 }

@@ -426,20 +426,25 @@ func _listeners(line: Dictionary) -> Dictionary:
 func _does(line: Dictionary) -> Array:
 	return TalkCues.acts(line, checked_name()).map(func(act: Dictionary) -> Dictionary: return act.merged({"who": who(str(act.who))}, true))
 
-## Who or what an action of `id` is at: a spot of the talk file, or whoever `to` names, else whoever stands nearest.
+## Who or what an action of `id` is at (talk_acts.gd aimed): a spot of the talk file, or whoever `to` names, else whoever
+## stands nearest. At somebody it keeps its face to the camera, as it does while it talks.
 func _aimed(id: String, to: String) -> Dictionary:
-	if _spots.has(to): return {"at": _floor(_spots[to]), "ids": []}
+	var from := figure(id).global_position
+	var talkers: Variant = host.world.get("talkers")
+	var others: Array = (["p0", "p1"] + (talkers.keys() if talkers is Dictionary else [])).filter(func(each: String) -> bool: return each != id and figure(each) != null)
+	var bodies := others.map(func(each: String) -> Vector3: return figure(each).global_position)
+	if _spots.has(to):
+		var spot := _floor(_spots[to])
+		return {"at": spot, "ids": [], "each": [spot], "room": minf(TalkRoom.ahead(from, [spot], bodies), Vector2(spot.x - from.x, spot.z - from.z).length())}
 	var named := _live if to == TalkActions.YOU else who(to)
 	var ids: Array = (["p0", "p1"] if named == "both" else [named]).filter(func(each: String) -> bool: return each != id and figure(each) != null)
 	if ids.is_empty():
-		var by := figure(id)
-		var talkers: Variant = host.world.get("talkers")
-		var others: Array = (["p0", "p1"] + (talkers.keys() if talkers is Dictionary else [])).filter(func(each: String) -> bool: return each != id and figure(each) != null)
-		others.sort_custom(func(a: String, b: String) -> bool: return figure(a).global_position.distance_squared_to(by.global_position) < figure(b).global_position.distance_squared_to(by.global_position))
+		others.sort_custom(func(a: String, b: String) -> bool: return figure(a).global_position.distance_squared_to(from) < figure(b).global_position.distance_squared_to(from))
 		ids = others.slice(0, 1)
-	var at := Vector3.ZERO
-	for each: String in ids: at += figure(each).global_position / ids.size()
-	return {"at": at if not ids.is_empty() else Vector3.INF, "ids": ids}
+	if ids.is_empty(): return {"at": Vector3.INF, "ids": ids}
+	var each_at: Array = ids.map(func(each: String) -> Vector3: return figure(each).global_position)
+	if is_instance_valid(shot): each_at = each_at.map(func(there: Vector3) -> Vector3: return shot.seen_from(id, from, there))
+	return {"at": (each_at[0] + each_at[-1]) * 0.5, "ids": ids, "each": each_at, "room": TalkRoom.ahead(from, each_at, bodies)}
 
 func _look_there(slot: String, at: Vector3) -> void:
 	if not is_instance_valid(shot): return
@@ -646,12 +651,13 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	if (moment and side == 0.0) or (str(line.get("place", "")) == "bubble" and figure(id) == null):
 		shown = line.duplicate()
 		shown.place = "panel"
-	var seconds := float(TalkVoice.plan(Cast.voices(id)[0], text, mood, _sounds).length) if not line.has("cue") else 0.0
-	_act(id, mood, seconds, true)
+	var plan := TalkVoice.plan(Cast.voices(id)[0], text, mood, _sounds) if not line.has("cue") else {}
+	var seconds := float(plan.get("length", 0.0))
 	var listeners := _listeners(line)
-	for each: String in listeners: _act(each, listeners[each], seconds, false)
-	acts.line(_does(line), id)
-	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)))
+	var wait := acts.line(_does(line), id, plan, text, func() -> void:
+		for each: String in listeners: _act(each, listeners[each], seconds, false))
+	_act(id, mood, seconds + wait, true)
+	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)), wait)
 
 func _tall(id: String) -> float:
 	var stands := figure(id)

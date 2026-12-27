@@ -10,6 +10,8 @@ const HIDDEN := 0.08
 const FACE_FROM := 0.4
 ## Nobody steps closer to anybody than this (m).
 const APART := 0.75
+## Something this near (m) to the middle of a pip or a character is in it.
+const BODY := 0.42
 const STEPS := [0.45, 0.6, 0.75, 0.9, 1.1, 1.35]
 ## Sideways first, then toward the camera: [share across, share toward].
 const WAYS := [[1.0, 0.0], [-1.0, 0.0], [0.7, 0.7], [-0.7, 0.7], [0.0, 1.0]]
@@ -45,6 +47,23 @@ static func hidden(stands: Dictionary, yaw: float, pitch: float) -> Array:
 		for j in range(i + 1, ids.size()):
 			if _hides(stands[ids[i]], stands[ids[j]], yaw, pitch): found.append([ids[i], ids[j]])
 	return found
+
+## How far (m) somebody at `from` who turns to `aims`, one after the other, has nobody of `bodies` ahead: the near side of the
+## closest one on the way.
+static func ahead(from: Vector3, aims: Array, bodies: Array) -> float:
+	var free := INF
+	var first := _flat(aims[0] - from).angle()
+	var turn := wrapf(_flat(aims[-1] - from).angle() - first, -PI, PI)
+	for body: Vector3 in bodies:
+		var away := _flat(body - from)
+		var past := wrapf(away.angle() - first, -PI, PI)
+		# 0 inside the turn, else how far round from its nearer end.
+		var off := absf(past - clampf(past, minf(turn, 0.0), maxf(turn, 0.0)))
+		if off < PI * 0.5 and away.length() * sin(off) < BODY: free = minf(free, away.length() - BODY)
+	return free
+
+static func _flat(away: Vector3) -> Vector2:
+	return Vector2(away.x, away.z)
 
 ## id -> the spot it steps to. `movable`: who may step, the first asked first (the live pip). `floor_at`: (id, spot) -> whether
 ## it can stand there. Whoever no spot frees stays put.
