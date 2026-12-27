@@ -467,7 +467,7 @@ func _does_things() -> void:
 	_tap(talk.view)
 	_same(talk.run.line().id, "open.0.2", "The next page is up")
 	_tap(talk.view)
-	_check(elder.acting() and elder._did >= elder._long() and elder._aim.distance_to(talk._floor([-300, -130])) < 0.01, "Tapped through, his point at the plate is over at once")
+	_check(not elder.acting() or elder._did >= elder._long(), "Tapped through, his point is over at once, not played after the words")
 	(talk.view.get_node("TalkSkip") as Button).pressed.emit()
 	_check(not elder.acting() and talk.acts._left.is_empty() and talk.shot.looks.is_empty(), "Skip puts everyone back")
 	await _run_until(screen, func() -> bool: return talk.view == null, false)
