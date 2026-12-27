@@ -106,6 +106,12 @@ var _riders: Array = []
 ## How the water looks: its materials, seabed, edge maps, rings and glints.
 var look: WaterLook
 
+## Goes up each time any water is shown at a new level: what stands in it at rest needs no look until it does.
+var moves := 0
+## Whether any body may still have a way to go to its level, and whether a closing crossing last set its pace.
+var _flowing := true
+var _paced := false
+
 func _init(world: Node3D) -> void:
 	host = world
 	look = WaterLook.new(world)
@@ -121,6 +127,8 @@ func start(stage: Dictionary, block: Dictionary, standing: Array = []) -> void:
 	_stage = stage
 	_standing = standing
 	bodies.clear()
+	moves += 1
+	_flowing = true
 	floods.clear()
 	walls.clear()
 	_riders.clear()
@@ -371,6 +379,7 @@ func build_bodies() -> void:
 		_show(root, rest_level(str(body.id)))
 		look.show_level(str(body.id), rest_level(str(body.id)))
 		bodies[str(body.id)] = root
+		moves += 1
 		# What rode it before it stood (a current's marks) is placed on it now.
 		for rider: Array in _riders:
 			if rider[0] == str(body.id): (rider[1] as Callable).call(rest_level(str(body.id)))
@@ -658,12 +667,14 @@ func set_level(id: String, level: float, immediate: bool) -> void:
 	if not immediate and not is_zero_approx(rise) and host.has_method("note_big_change"):
 		host.note_big_change("water_level", absf(rise) / maxf(float(water.get("rate", 1.0)), 0.01), id, 1 if rise > 0.0 else -1, "", absf(rise) * BigChange.REF_SIZE)
 	root.set_meta("target", level)
+	if level != float(root.get_meta("shown", NAN)): _flowing = true
 	if immediate or host.reduced_motion: _show(root, level)
 
 func _show(root: Node3D, level: float) -> void:
 	var id := ""
 	for key: String in bodies:
 		if bodies[key] == root: id = key
+	if float(root.get_meta("shown", NAN)) != level: moves += 1
 	root.set_meta("shown", level)
 	root.position.y = level
 	root.scale.y = maxf(level - bed(id), 0.02)
@@ -683,6 +694,8 @@ func _fill(flood: Dictionary, level: float) -> void:
 ## the crossing shuts, so the warning is the water rising over it; nothing
 ## closing, it moves at the block's rate.
 func pace_closing(closing: Dictionary) -> void:
+	if closing.is_empty() and not _paced: return
+	_paced = not closing.is_empty()
 	for root: Node3D in bodies.values():
 		if not is_instance_valid(root): continue
 		var shown := float(root.get_meta("shown"))
@@ -699,6 +712,15 @@ func pace_closing(closing: Dictionary) -> void:
 ## at rest with its doors still only moves its ripples' clock (one float a
 ## body), and nothing here allocates.
 func advance(delta: float) -> bool:
+	# Water at rest is only looked at again once something sends it to another level (set_level, start).
+	if _flowing: _flowing = _flow(delta)
+	look.advance(delta)
+	# The doors move after the water, against the water shown this frame.
+	if is_instance_valid(locks) and (_flowing or locks.moving()): locks.advance(delta, lock_levels("shown"))
+	return _flowing
+
+## Moves each body on toward its target; whether any still had a way to go.
+func _flow(delta: float) -> bool:
 	var flowing := false
 	for id: String in bodies:
 		var held: Variant = bodies[id]
@@ -710,9 +732,6 @@ func advance(delta: float) -> bool:
 			_show(root, move_toward(shown, target, float(root.get_meta("rate", float(water.get("rate", 1.0)))) * maxf(delta, 0.0)))
 			flowing = true
 		elif root.has_meta("rate"): root.remove_meta("rate")
-	look.advance(delta)
-	# The doors move after the water, against the water shown this frame.
-	if is_instance_valid(locks) and (flowing or locks.moving()): locks.advance(delta, lock_levels("shown"))
 	return flowing
 
 ## Fading walls ease toward their targets (call it each frame, after the water).

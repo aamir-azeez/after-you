@@ -135,6 +135,7 @@ func show_stage(stage: Dictionary) -> void:
 		if piece.throw_look != null: drop_throw_look(piece.throw_look)
 	_item_pieces.clear()
 	_spot_outlines.clear()
+	_solid_spots.clear()
 	_throw_targets.clear()
 	throw_view = null
 	_item_decks.clear()
@@ -477,9 +478,12 @@ func _scenery_need(_rect: Rect2, _bubble: LabelBubble) -> float:
 ## control itself lies over a spirit on screen, the tail's last
 ## TIP_OVER_SPIRIT may run over it.
 func _tail_meets_spirit(placed: Rect2, tip: Vector2, anchor: Vector3, visible_only: bool) -> bool:
+	# Everything the tail can reach: a spirit clear of it needs no closer look.
+	var reach := placed.expand(tip).grow(LabelBubble.TAIL)
 	for index in range(_spirit_count):
 		var head := _spirit_heads[index]
 		var torso := _spirit_torsos[index]
+		if not reach.intersects(head) and not reach.intersects(torso): continue
 		var trim := 0.0
 		if visible_only:
 			if LabelBubble.behind_card(_spirit_feet[index],anchor,_view_from) <= SPIRIT_HIDES: continue
@@ -896,6 +900,7 @@ func _throw_target(state: Dictionary) -> Variant:
 func _build_items(stage: Dictionary) -> void:
 	var view: Dictionary = CooperativeCatalog.stage_definition(chapter_definition, str(stage.get("id", "")))
 	if view.get("items", []).is_empty(): return
+	for spot: Dictionary in Solid.solids(chapter_definition.get("item_spots", [])): _solid_spots[str(spot.id)] = true
 	for spot: Dictionary in view.get("item_spots", []):
 		var look := _piece_style("item_spot", str(spot.id))
 		if look == "none": continue
@@ -1117,6 +1122,8 @@ func _item_style(id: String) -> String:
 ## The stage's throws, each with where it lands (terrain space, m).
 var _throw_targets: Dictionary = {}
 var _spot_outlines: Dictionary = {}
+## The spots with a solid holder (a winch, a nest), by id.
+var _solid_spots: Dictionary = {}
 
 ## Each item where the snapshot has it: held over its holder's head the way a
 ## seed or a lens is, resting at its place, or bobbing on the water; the
@@ -1152,10 +1159,15 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 		if seat is Vector3: piece.place(seat)
 		_fade_item(id)
 		# Resting in a solid spot (a winch, a nest) it sits fitted; anywhere else as it lies.
-		piece.fit(holder.is_empty() and Solid.solids(chapter_definition.get("item_spots", [])).any(func(spot: Dictionary) -> bool: return str(spot.id) == str(item_state.spot)))
-	for spot_id: String in _spot_outlines:
-		_spot_outlines[spot_id].visible = not items.values().any(func(held: Dictionary) -> bool: return str(held.holder).is_empty() and str(held.spot) == spot_id)
+		piece.fit(holder.is_empty() and _solid_spots.has(str(item_state.spot)))
+	for spot_id: String in _spot_outlines: _spot_outlines[spot_id].visible = not _filled(spot_id, items)
 	_ride_items()
+
+## Whether an item of `items` (the snapshot's) lies in spot `spot_id`.
+func _filled(spot_id: String, items: Dictionary) -> bool:
+	for id: String in items:
+		if str(items[id].holder).is_empty() and str(items[id].spot) == spot_id: return true
+	return false
 
 ## Item `id` fades into the fog as its raft carries it off for good (the
 ## current's leg that loses it), and shows whole otherwise.

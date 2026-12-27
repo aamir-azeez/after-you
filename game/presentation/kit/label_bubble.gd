@@ -258,6 +258,8 @@ var _sink := 0.0
 var fits := 0
 var _inputs_now: Array = []
 var _inputs_fitted: Array = []
+## Each label's backing pill, in label order.
+var _pills: Array[MeshInstance3D] = []
 var _look: ShaderMaterial
 var _worn: ShaderMaterial
 
@@ -413,6 +415,7 @@ func _build(parent: Node3D, at: Vector3, options: Array, shown: Array[String], s
 		label.extra_cull_margin = 1.0
 		label.position = middle - _forward * NUDGE * 2.0
 		label.set_meta("backing", pill)
+		_pills.append(pill)
 		add_child(label)
 		labels.append(label)
 	highlight(-1)
@@ -627,17 +630,31 @@ static func card_slope(view: Vector3 = VIEW) -> float:
 
 ## A world point on the journey view plane (see plane_rect).
 static func plane_point(world: Vector3, view: Vector3 = VIEW) -> Vector2:
-	var right := (-view.normalized()).cross(Vector3.UP).normalized()
-	return Vector2(world.dot(right), -world.dot(screen_up(view)))
+	if view != _plane_view: _take_plane(view)
+	return Vector2(world.dot(_plane_right), -world.dot(_plane_up))
 
 ## The journey camera's screen-up direction in world space.
 static func screen_up(view: Vector3 = VIEW) -> Vector3:
+	if view != _plane_view: _take_plane(view)
+	return _plane_up
+
+## The view plane last asked for: placement asks for the same one hundreds of times a pass.
+static var _plane_view := Vector3(NAN, NAN, NAN)
+static var _plane_right := Vector3.RIGHT
+static var _plane_up := Vector3.UP
+
+static func _take_plane(view: Vector3) -> void:
 	var forward := -view.normalized()
-	var right := forward.cross(Vector3.UP).normalized()
-	return right.cross(forward).normalized()
+	_plane_right = forward.cross(Vector3.UP).normalized()
+	_plane_up = _plane_right.cross(forward).normalized()
+	_plane_view = view
 
 func _process(_delta: float) -> void:
-	sync()
+	if visible: sync()
+
+## A hidden bubble is fitted the moment it shows.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree(): sync()
 
 ## Keeps the pills on one screen row and the body fitted around them, after
 ## any world has moved, resized or restyled pills. Cheap when nothing moved.
@@ -685,19 +702,21 @@ func sync() -> void:
 	# Taken after the fit, which itself moves pills and body.
 	_read_inputs(_inputs_fitted)
 
-## Everything sync reads, in `into` (kept between frames, so it allocates nothing).
+## Everything the fit reads, in `into` (kept between frames, so it allocates nothing). Where the whole bubble
+## stands is not in it: only the tail reads that, and _place, which alone moves the bubble (its bob does every frame),
+## fits the tail.
 func _read_inputs(into: Array) -> void:
-	into.resize(7 + labels.size() * 6)
+	into.resize(6 + labels.size() * 6)
 	into[0] = view
 	into[1] = anchor
-	into[2] = position
-	into[3] = body.position
-	into[4] = body.scale
-	into[5] = lift
-	into[6] = labels.size()
-	var at := 7
-	for label: Label3D in labels:
-		var pill: MeshInstance3D = label.get_meta("backing")
+	into[2] = body.position
+	into[3] = body.scale
+	into[4] = lift
+	into[5] = labels.size()
+	var at := 6
+	for index in range(labels.size()):
+		var label := labels[index]
+		var pill := _pills[index]
 		into[at] = pill.position
 		into[at + 1] = pill.scale
 		into[at + 2] = (pill.mesh as QuadMesh).size

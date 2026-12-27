@@ -147,6 +147,8 @@ var _cheer := CHEER
 var _lit := false
 ## Whether the plate shows something missing (present_missing).
 var _missing := false
+## The whole plate's half extents: nobody past them is on either half.
+var _plate := Vector2.INF
 
 ## A goal in `style` at `at` (parent space, on its floor) under `parent`,
 ## `radius_m` across.
@@ -240,9 +242,15 @@ static func outer_radius(goal_style: String, radius_m: float) -> float:
 
 ## Whether a snapshot player (cm) stands over the half `pad` of this goal.
 func _over(pad: RefCounted, player: Variant) -> bool:
-	if not player is Dictionary: return false
+	if not _near(player): return false
 	var at := Vector3(float(player.get("x", 0)), float(player.get("height", 0)), float(player.get("z", 0))) / 100.0
 	return PadKit.covers(root.position + Vector3(pad.at.x, 0, pad.at.z), pad.radius, pad.half_size, at, PAD_SLACK, PAD_HEIGHT, pad.shape)
+
+## Whether a snapshot player stands over the plate's box at all: most ticks nobody does.
+func _near(player: Variant) -> bool:
+	if not player is Dictionary: return false
+	if absf(float(player.get("x", 0)) / 100.0 - root.position.x) > _plate.x + PAD_SLACK * 2.0: return false
+	return absf(float(player.get("z", 0)) / 100.0 - root.position.z) <= _plate.y + PAD_SLACK * 2.0
 
 ## Presses each half its own pip stands over in `players` (the snapshot's,
 ## cm, in the parent's space), and lights its outline.
@@ -259,7 +267,7 @@ func present_pips(players: Dictionary, immediate: bool = false) -> void:
 func present(state: Dictionary, immediate: bool, reduced: bool) -> void:
 	present_pips(state.get("players", {}), immediate)
 	needs.present(state)
-	present_missing(state, reduced)
+	present_missing(state, reduced, immediate)
 
 ## How hard the missing red glows while lit, dim and steady (Reduce motion).
 const MISSING_LIT := 1.6
@@ -272,12 +280,16 @@ const MISSING_STEADY := 1.1
 ## half its pip is not on, and each need's token not met. Off at once when
 ## that part is done or nobody is on the plate. From the snapshot alone, so
 ## live play, a memory and the friend's screen blink alike.
-func present_missing(state: Dictionary, reduced: bool) -> void:
+func present_missing(state: Dictionary, reduced: bool, immediate: bool = false) -> void:
 	var players: Dictionary = state.get("players", {})
 	var anyone := false
-	for pad: RefCounted in pads.values():
-		for player: Variant in players.values(): anyone = anyone or _over(pad, player)
+	for slot: String in players:
+		if not _near(players[slot]): continue
+		for pad: RefCounted in pads.values(): anyone = anyone or _over(pad, players[slot])
+	var was := _missing
 	_missing = anyone and not _lit
+	# Nothing blinks or stops blinking: present_pips and the needs show the rest.
+	if not _missing and not was and not immediate: return
 	var beat := int(state.get("tick", 0)) % (ClosingWarning.BLINK * 2) < ClosingWarning.BLINK
 	var energy := MISSING_STEADY if reduced else (MISSING_LIT if beat else MISSING_DIM)
 	for pad: RefCounted in pads.values():
@@ -363,6 +375,7 @@ func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> 
 	parent.add_child(light)
 	for slot: String in PAD_SLOTS:
 		var whole := plate_extent(radius_m, goal_style)
+		_plate = whole
 		pads[slot] = PadKit.build(PadKit.DEFAULT_STYLE, pad_offset(slot, radius_m, goal_style) + Vector3(0, float(DISC_TOPS.get(goal_style, SET_DISC)) - PAD_SINK, 0), pad_half(radius_m, goal_style).x, root, {"owner": slot, "id": "goal-" + slot, "shadow": false, "squircle": {"half": whole, "side": -1 if slot == "p0" else 1}})
 
 ## The goal's light, off, at `offset` from the goal in the parent's space.

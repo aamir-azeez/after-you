@@ -31,6 +31,8 @@ var icons := CrossedItem.new()
 var _style_of := Callable()
 ## One per foot: {route (the crossing's id), end ({x, z, height}, cm), bubble}.
 var signs: Array[Dictionary] = []
+## Whether a sign showed at the last snapshot: with nothing carried and none showing there is nothing to change.
+var _showing := false
 
 ## The feet of crossing `route` a pip steps on from: both ends, or a one-way
 ## stair's lower end only.
@@ -45,6 +47,7 @@ static func feet(route: Dictionary) -> Array:
 ## its own.
 func build(view: Dictionary, parent: Node3D, style_of: Callable = Callable()) -> Array:
 	signs.clear()
+	_showing = false
 	_style_of = style_of
 	var hands := CarriedItems.hands_routes(view)
 	if hands.is_empty(): return []
@@ -74,16 +77,26 @@ func present(state: Dictionary) -> bool:
 	var routes: Dictionary = state.get("bridges", {})
 	var players: Variant = state.get("players")
 	var changed := false
+	if not _showing and not _anyone_carries(players): return false
+	_showing = false
 	for entry: Dictionary in signs:
 		var bubble: Node3D = entry.bubble
 		if not is_instance_valid(bubble): continue
 		var held := carrier_item(players, entry.end) if bool(routes.get(entry.route, false)) and players is Dictionary else ""
 		var shown := not held.is_empty()
 		if shown: (bubble as LabelBubble).set_icon(icons.texture(bubble.get_parent(), _style(held)))
+		_showing = _showing or shown
 		if bubble.visible != shown:
 			bubble.visible = shown
 			changed = true
 	return changed
+
+static func _anyone_carries(players: Variant) -> bool:
+	if not players is Dictionary: return false
+	for slot: Variant in players:
+		var player: Variant = players[slot]
+		if player is Dictionary and not str(player.get("carrying", "")).is_empty(): return true
+	return false
 
 ## The item id a pip of `players` carries standing near `end`, level with it; "" when none does.
 static func carrier_item(players: Dictionary, end: Dictionary) -> String:

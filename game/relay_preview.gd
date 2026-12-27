@@ -2550,13 +2550,12 @@ func _update_hud(state: Dictionary) -> void:
 	if not open.is_empty() and int(open.turn) >= 2: turn = ""
 	var title := "%s · %s" % [chapter.title, turn]
 	var display := state
-	match Registry.stage_hud(chapter_key):
-		"stage_copy":
-			var presentation := Registry.stage_presentation(chapter_key,definition.stages[index])
-			var displayed_role := str(state.get("role",role))
-			title = "%s · %s" % [presentation.title, turn]
-			display = state.duplicate()
-			display.message = presentation["hint_"+displayed_role]
+	var presentation := _stage_copy(index)
+	if not presentation.is_empty():
+		var displayed_role := str(state.get("role",role))
+		title = "%s · %s" % [presentation.title, turn]
+		display = state.duplicate()
+		display.message = presentation["hint_"+displayed_role]
 	display = _name_goal_place(display)
 	display = _name_lever_action(display)
 	display = ability_turn.hold_action_while_aiming(display)
@@ -2567,7 +2566,7 @@ func _update_hud(state: Dictionary) -> void:
 		# A friend's turn plays back as the turn before this one.
 		var playback := mode == "watch" and online_session != null
 		var friend := _turn_line_friend_of() if playback else {}
-		controls.show_turns(_open_turns_view(playback, 1 if playback else 0), str(friend.get("name", "")), str(friend.get("id", "")))
+		controls.show_turns(_open_turns_view(true, 1) if playback else open, str(friend.get("name", "")), str(friend.get("id", "")))
 	controls.set("solo", online_session == null)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
 	ask_elder.update()
@@ -2577,11 +2576,20 @@ func _update_hud(state: Dictionary) -> void:
 	_update_run_pill(int(state.tick))
 	run_replays.sync()
 
+## The words a stage_copy chapter gives stage `index` (Registry.stage_presentation), {} for any other chapter. They
+## never change while a level is played, so they are looked up once a stage.
+var _stage_copy_of: Array = []
+
+func _stage_copy(index: int) -> Dictionary:
+	if _stage_copy_of.is_empty() or _stage_copy_of[0] != chapter_key or not is_same(_stage_copy_of[1], definition) or _stage_copy_of[2] != index:
+		_stage_copy_of = [chapter_key, definition, index, Registry.stage_presentation(chapter_key, definition.stages[index]) if Registry.stage_hud(chapter_key) == "stage_copy" else {}]
+	return _stage_copy_of[3]
+
 ## A stage_copy chapter may name where a turn ends ("goal_a", "goal_b"): the
 ## goal card shows it under its count.
 func _name_goal_place(display: Dictionary) -> Dictionary:
-	if Registry.stage_hud(chapter_key) != "stage_copy" or not display.get("objective_display") is Dictionary: return display
-	var place := str(Registry.stage_presentation(chapter_key, definition.stages[int(checkpoint.stage_index)]).get("goal_" + str(display.get("role", role)), ""))
+	if not display.get("objective_display") is Dictionary: return display
+	var place := str(_stage_copy(int(checkpoint.stage_index)).get("goal_" + str(display.get("role", role)), ""))
 	if place.is_empty(): return display
 	var named := display.duplicate()
 	named.objective_display = display.objective_display.duplicate()

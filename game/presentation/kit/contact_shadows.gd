@@ -250,6 +250,10 @@ const FILL_FLAT := 0.3
 const FILL_FACES := 4000
 ## A baked floor's texel and the tiles its overlay is drawn in (metres).
 const TEXEL := 0.05
+## How far a cast's box stands out from its middle, as a share of what casts it (its two sides at a slant, and the
+## overlap of its pieces), and past that its soft edge, a texel and the snap.
+const CAST_REACH := 2.5
+const CAST_EDGE := 0.4
 const TILE := 0.5
 ## Stamps (feet and sun shadows) baked a frame, once a frame has baked a
 ## floor: about 2 ms on a desktop, so the busiest chapter bakes in about 25
@@ -386,17 +390,39 @@ static func _raise(mesh: MeshInstance3D, xform: Transform3D, spins: bool, parts:
 	if open_ring(mesh.mesh): part.hoop = _hoop_of(box, xform)
 	parts.append(part)
 
+## Where each floor stands now, for one round of casts: [ground, its height, into its own space, its rect, how much longer
+## a metre can be in that space].
+static func _stood(grounds: Array[Node3D]) -> Array:
+	var floors: Array = []
+	for ground: Node3D in grounds:
+		var into := ground.global_transform.affine_inverse()
+		floors.append([ground, ground.global_position.y, into, ground.get_meta(GROUND_RECT_META), Vector2(into.basis.x.length(), into.basis.z.length()).length()])
+	return floors
+
+## Those of `floors` the shadow of something round `centre`, no part of it further than `reach`, can fall on: a cast
+## that misses a floor's rect altogether shades nothing there, so it is never worked out.
+static func _reached(floors: Array, centre: Vector3, reach: float, sun: Vector3) -> Array:
+	# A cast's box, along the sun and its rounded ends, stands out this far at most.
+	var spread := reach * (1.0 + Vector2(sun.x, sun.z).length()) * CAST_REACH
+	var near: Array = []
+	for floor_now: Array in floors:
+		var rect: Rect2 = floor_now[3]
+		if rect.grow(spread * float(floor_now[4]) + CAST_EDGE).has_point(_fallen(centre, floor_now[1], floor_now[2], sun)): near.append(floor_now)
+	return near
+
 ## The sun's shadows of one raised part (RAISED_META, at `at` in the world) on
-## the floors, added to `casts` (ground: [cast]); `sun` the floor offset per
+## the `floors` (_stood), added to `casts` (ground: [cast]); `sun` the floor offset per
 ## metre of height.
-static func _raised_casts(part: Dictionary, at: Transform3D, grounds: Array[Node3D], sun: Vector3, casts: Dictionary) -> void:
+static func _raised_casts(part: Dictionary, at: Transform3D, floors: Array, sun: Vector3, casts: Dictionary) -> void:
 	if part.has("hoop"):
-		_hoop_on_floors(part.hoop, at, grounds, sun, float(part.strength), casts)
+		_hoop_on_floors(part.hoop, at, floors, sun, float(part.strength), casts)
 		return
 	var box: AABB = part.box
 	var xform: Transform3D = at * (part.xform as Transform3D)
 	var ring: int = part.ring
 	var spans := Vector3(box.size.x * xform.basis.x.length(), box.size.y * xform.basis.y.length(), box.size.z * xform.basis.z.length())
+	floors = _reached(floors, xform * box.get_center(), (spans.x + spans.y + spans.z) * 0.5, sun)
+	if floors.is_empty(): return
 	var long := ring if ring >= 0 else spans.max_axis_index()
 	var along_world := xform.basis[long].normalized()
 	var count := 1 if part.has("whole") else maxi(1, ceili(spans[long] * Vector2(along_world.x, along_world.z).length() / RAISED_PIECE))
@@ -408,7 +434,7 @@ static func _raised_casts(part: Dictionary, at: Transform3D, grounds: Array[Node
 		ends[0][long] = sub.position[long]
 		ends[1][long] = sub.end[long]
 		ends = [xform * ends[0], xform * ends[1]]
-		var points: Array[Vector3] = []
+		var points := PackedVector3Array()
 		if ring >= 0:
 			var radius := maxf(spans[(ring + 1) % 3], spans[(ring + 2) % 3]) * 0.5
 			var side := along_world.cross(Vector3.UP)
@@ -423,29 +449,27 @@ static func _raised_casts(part: Dictionary, at: Transform3D, grounds: Array[Node
 		# On the highest floor under it; over none, on every floor below (each
 		# keeps only what falls on its own top).
 		var middle := (ends[0] + ends[1]) * 0.5
+		var wide := 0.0
+		for point: Vector3 in points: wide = maxf(wide, middle.distance_squared_to(point))
+		var under := _reached(floors, middle, sqrt(wide), sun)
 		var highest := -INF
-		for ground: Node3D in grounds:
-			var height := ground.global_position.y
+		for floor_now: Array in under:
+			var height: float = floor_now[1]
 			if height >= middle.y or height <= highest: continue
-			var slid := middle + sun * (middle.y - height)
-			var local := ground.global_transform.affine_inverse() * Vector3(slid.x, height, slid.z)
-			if holds(ground, Vector2(local.x, local.z)): highest = height
-		for ground: Node3D in grounds:
-			var height := ground.global_position.y
+			if holds(floor_now[0], _fallen(middle, height, floor_now[2], sun)): highest = height
+		for floor_now: Array in under:
+			var ground: Node3D = floor_now[0]
+			var height: float = floor_now[1]
 			if top <= height + 0.03 or (highest > -INF and absf(height - highest) > 0.01): continue
-			var to_ground := ground.global_transform.affine_inverse()
-			var flat := func(point: Vector3) -> Vector2:
-				var slid := point + sun * maxf(point.y - height, 0.0)
-				var local := to_ground * Vector3(slid.x, height, slid.z)
-				return Vector2(local.x, local.z)
-			var along: Vector2 = flat.call(ends[1]) - flat.call(ends[0])
+			var to_ground: Transform3D = floor_now[2]
+			var along := _fallen(ends[1], height, to_ground, sun) - _fallen(ends[0], height, to_ground, sun)
 			if along.length() < 0.01: along = Vector2(sun.x, sun.z)
 			along = along.normalized()
 			var across := Vector2(-along.y, along.x)
 			var low := Vector2(INF, INF)
 			var high := Vector2(-INF, -INF)
 			for point: Vector3 in points:
-				var spot: Vector2 = flat.call(point)
+				var spot := _fallen(point, height, to_ground, sun)
 				var seen := Vector2(spot.dot(along), spot.dot(across))
 				low = low.min(seen)
 				high = high.max(seen)
@@ -456,6 +480,12 @@ static func _raised_casts(part: Dictionary, at: Transform3D, grounds: Array[Node
 			var soft := lerpf(CAST_SOFT.x, CAST_SOFT.y, clampf(middle.y - height, 0.0, 2.0) * 0.5)
 			if not casts.has(ground): casts[ground] = []
 			(casts[ground] as Array).append([along * mid.x + across * mid.y, along, half.max(Vector2.ONE * 0.02), soft, part.strength])
+
+## Where `point` (the world) falls along the sun on a floor at `height`, in the floor's own x and z.
+static func _fallen(point: Vector3, height: float, to_ground: Transform3D, sun: Vector3) -> Vector2:
+	var slid := point + sun * maxf(point.y - height, 0.0)
+	var local := to_ground * Vector3(slid.x, height, slid.z)
+	return Vector2(local.x, local.z)
 
 ## Whether a mesh is a wheel or ring you can see through, flat along its own z:
 ## round (a square frame is not) and open seen face on (fill()).
@@ -508,35 +538,34 @@ static func _band(from: Vector2, to: Vector2, height: float, strength: float) ->
 ## A raised rim's band: each piece on the highest floor its shadow reaches,
 ## none where it falls past every floor (the water, a gap). Over a floor under
 ## its middle, none lower: a piece past that floor's edge would show alone.
-static func _hoop_on_floors(hoop: Array, at: Transform3D, grounds: Array[Node3D], sun: Vector3, strength: float, casts: Dictionary) -> void:
+static func _hoop_on_floors(hoop: Array, at: Transform3D, floors: Array, sun: Vector3, strength: float, casts: Dictionary) -> void:
 	var points := _hoop_points(at * (hoop[0] as Vector3), (at.basis * (hoop[1] as Vector3)).normalized(), float(hoop[2]) * at.basis.x.length())
 	var middle_at: Vector3 = at * (hoop[0] as Vector3)
+	floors = _reached(floors, middle_at, float(hoop[2]) * at.basis.x.length(), sun)
 	var under := -INF
-	for ground: Node3D in grounds:
-		var height := ground.global_position.y
+	for floor_now: Array in floors:
+		var height: float = floor_now[1]
 		if height >= middle_at.y or height <= under: continue
-		var slid := middle_at + sun * (middle_at.y - height)
-		var local := ground.global_transform.affine_inverse() * Vector3(slid.x, height, slid.z)
-		if holds(ground, Vector2(local.x, local.z)): under = height
+		if holds(floor_now[0], _fallen(middle_at, height, floor_now[2], sun)): under = height
 	for index in range(points.size()):
-		var best: Node3D = null
+		var best: Array = []
 		var span: Array = []
-		for ground: Node3D in grounds:
-			var height := ground.global_position.y
-			if height < under - 0.01 or best != null and height <= best.global_position.y: continue
+		for floor_now: Array in floors:
+			var height: float = floor_now[1]
+			if height < under - 0.01 or not best.is_empty() and height <= float(best[1]): continue
 			var over := _over_floor(points[index], points[(index + 1) % points.size()], height, sun)
 			if over.is_empty(): continue
 			var middle: Vector3 = ((over[0] as Vector3) + (over[1] as Vector3)) * 0.5
-			var local := ground.global_transform.affine_inverse() * Vector3(middle.x, height, middle.z)
-			if not holds(ground, Vector2(local.x, local.z)): continue
-			best = ground
+			var local: Vector3 = (floor_now[2] as Transform3D) * Vector3(middle.x, height, middle.z)
+			if not holds(floor_now[0], Vector2(local.x, local.z)): continue
+			best = floor_now
 			span = over
-		if best == null: continue
-		var to_ground := best.global_transform.affine_inverse()
+		if best.is_empty(): continue
+		var to_ground: Transform3D = best[2]
 		var from: Vector3 = to_ground * (span[0] as Vector3)
 		var to: Vector3 = to_ground * (span[1] as Vector3)
-		if not casts.has(best): casts[best] = []
-		(casts[best] as Array).append(_band(Vector2(from.x, from.z), Vector2(to.x, to.z), span[2], strength))
+		if not casts.has(best[0]): casts[best[0]] = []
+		(casts[best[0]] as Array).append(_band(Vector2(from.x, from.z), Vector2(to.x, to.z), span[2], strength))
 
 ## Gives a rope (a long thin link that casts nothing) its soft shadow on the
 ## floor below, along `points` (`node`'s space); it follows the node as it
@@ -1195,9 +1224,12 @@ var _draw: MultiMeshInstance3D
 ## Per rope node [node, its transform as last drawn], and the ropes' shadow
 ## pieces drawn (last in the live MultiMesh): [transform, custom data, strength].
 var _ropes: Array = []
-## Per raised() node [node, its transform as last cast, its casts per floor],
+## Per raised() node [node, its transform as last cast, its casts per floor, its parts],
 ## and all their casts per floor (none on Low).
 var _raised: Array = []
+## What every raised node's casts were worked out for: [the floors (_stood), the sun, whether the quality casts], [] once
+## they differ from node to node.
+var _cast_for: Array = []
 var _raised_on: Dictionary = {}
 var _rope_placed: Array = []
 var _quality := GraphicsPolicy.DEFAULT_QUALITY
@@ -1431,13 +1463,24 @@ func _gather(members: int, grounds_count: int) -> void:
 			if is_instance_valid(ground): _clear(ground as Node3D)
 			_baked.erase(ground)
 	_to_bake.clear()
+	# What stood raised and has not moved keeps its casts, while the floors, the sun and the quality are the same.
+	var cast_for := [_stood(_grounds), _sun, GraphicsPolicy.cast_shadows(_quality)]
+	var cast: Dictionary = {}
+	if cast_for == _cast_for:
+		for entry: Array in _raised:
+			if is_instance_valid(entry[0]): cast[entry[0]] = entry
+	_cast_for = cast_for
 	_raised.clear()
 	for found: Node in get_tree().get_nodes_in_group(RAISED_GROUP):
 		if not world.is_ancestor_of(found): continue
 		var node := found as Node3D
 		if not node.visibility_changed.is_connected(_on_member_shown): node.visibility_changed.connect(_on_member_shown)
-		if node.is_visible_in_tree(): _raised.append([node, node.global_transform, {}])
-	for entry: Array in _raised: _cast_raised(entry)
+		if not node.is_visible_in_tree(): continue
+		var was: Array = cast.get(node, [])
+		if not was.is_empty() and was[1] == node.global_transform and is_same(was[3], node.get_meta(RAISED_META)): _raised.append(was)
+		else:
+			_raised.append([node, node.global_transform, {}, null])
+			_cast_raised(_raised[-1], cast_for[0])
 	_lay_raised()
 	for ground: Node3D in grounds:
 		_shade_quality(ground)
@@ -1454,11 +1497,11 @@ func _gather(members: int, grounds_count: int) -> void:
 	_place_ropes()
 
 ## Casts one raised node where it stood last (none on Low).
-func _cast_raised(entry: Array) -> void:
+func _cast_raised(entry: Array, floors: Array) -> void:
 	var casts := {}
+	entry[3] = (entry[0] as Node3D).get_meta(RAISED_META)
 	if GraphicsPolicy.cast_shadows(_quality) and _sun != Vector3.ZERO:
-		for part: Dictionary in (entry[0] as Node3D).get_meta(RAISED_META):
-			_raised_casts(part, entry[1], _grounds, _sun, casts)
+		for part: Dictionary in entry[3]: _raised_casts(part, entry[1], floors, _sun, casts)
 	entry[2] = casts
 
 ## Every raised node's casts, per floor, in their order.
@@ -1473,6 +1516,7 @@ func _lay_raised() -> void:
 ## again round what changed.
 func _follow_raised(exact: bool = false) -> void:
 	var moved := false
+	var floors: Array = []
 	for entry: Array in _raised:
 		if not is_instance_valid(entry[0]) or not (entry[0] as Node3D).is_inside_tree():
 			_dirty = true
@@ -1481,7 +1525,10 @@ func _follow_raised(exact: bool = false) -> void:
 		var was: Transform3D = entry[1]
 		if now == was or not exact and now.origin.distance_to(was.origin) < RAISED_MOVE and now.basis.x.distance_to(was.basis.x) < RAISED_TURN and now.basis.y.distance_to(was.basis.y) < RAISED_TURN and now.basis.z.distance_to(was.basis.z) < RAISED_TURN: continue
 		entry[1] = now
-		_cast_raised(entry)
+		if floors.is_empty():
+			floors = _stood(_grounds)
+			if _cast_for.is_empty() or floors != _cast_for[0]: _cast_for = []
+		_cast_raised(entry, floors)
 		moved = true
 	if not moved: return
 	_lay_raised()
