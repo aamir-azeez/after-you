@@ -175,7 +175,7 @@ const ENDING := {
 		"pickle_8": {"shape": "model", "model": PILE_MODEL, "part": "pickle", "colors": JAR, "shown": false, "scale": 0.7, "rot": [26, 28, -16], "at": [0.0, 0.5, 1.95]},
 	},
 	"steps": [
-		{"do": "camera", "frame": ["carrier", "other", [0.0, 2.9, 0.0], [0.0, -0.6, 3.4], [-0.8, -0.2, 5.1]], "margin": 0.7, "time": 1.2},
+		{"do": "camera", "frame": ["carrier", "other", [0.0, 4.8, 0.0], [0.0, -0.6, 3.4], [-0.8, -0.2, 5.1]], "margin": 0.7, "time": 1.2},
 		{"do": "face", "who": "carrier", "toward": [0.0, 1.5, 0.0]},
 		{"do": "face", "who": "other", "toward": [0.0, 1.5, 0.0]},
 		{"do": "wait", "time": 0.9},
@@ -196,7 +196,7 @@ const ENDING := {
 		{"do": "prop", "id": "jar", "to": [0.0, 0.62, 0.95], "arc": 1.5, "time": 0.9},
 		{"do": "prop", "id": "lid", "to": [0.0, 1.2, 0.95], "arc": 1.5, "time": 0.9},
 		{"do": "prop", "id": "arms", "scale": 1.0, "time": 0.35, "ease": "back"},
-		{"do": "camera", "frame": ["carrier", "other", [0.0, 2.7, 0.5], [0.0, -0.6, 3.4]], "margin": 0.35, "time": 1.0},
+		{"do": "camera", "frame": ["carrier", "other", [0.0, 3.3, 0.5], [0.0, -0.6, 3.4]], "margin": 0.35, "time": 1.0},
 		{"do": "wait", "time": 1.2},
 		# She turns it with all she has.
 		{"do": "sound", "cue": "rope_creak"},

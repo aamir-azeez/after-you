@@ -21,8 +21,9 @@ const FRONT := 1.4
 const MUD := "8a5f43"
 
 const DATA := {
-	"cast": {"holds": "", "fallback": "p0"},
+	"cast": {"holds": "bone", "fallback": "p0"},
 	"origin": "pips",
+	"hides": ["landmark"],
 	"props": {
 		"dog": {"shape": "model", "model": MODEL, "part": "dog", "colors": MUDDY, "scale": S, "at": BELOW},
 		"eyes": {"shape": "model", "model": MODEL, "part": "dog_pupils", "colors": MUDDY, "scale": S, "at": BELOW, "ride": "dog"},
@@ -100,7 +101,7 @@ const DATA := {
 		{"do": "prop", "id": "dog", "squash": 1.0, "time": 0.3},
 		{"do": "sound", "cue": "drip"},
 		# Quiet. She looks at them. They look at each other.
-		{"do": "prop", "id": "eyes", "to": [HER[0] + 0.05, HER[1] - 0.09, HER[2] + 0.02], "time": 0.35},
+		{"do": "prop", "id": "eyes", "to": [BELOW[0] + 0.05, BELOW[1] - 0.09, BELOW[2] + 0.02], "time": 0.35},
 		{"do": "wait", "time": 0.9},
 		{"do": "face", "who": "carrier", "toward": "other"},
 		{"do": "face", "who": "other", "toward": "carrier"},

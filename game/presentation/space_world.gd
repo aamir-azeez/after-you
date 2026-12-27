@@ -44,6 +44,8 @@ var _drifters: Array = []
 var _springs: Dictionary = {}
 ## The dressing's own builds that carry an "id": held whole, so an ending can fly them out (struck).
 var _named: Dictionary = {}
+## {a raised floor: what the level built on it}: a pile that holds a floor up hides a pip as well as the floor does.
+var _built_on: Dictionary = {}
 var _solid_props: Dictionary = {}
 var _sky_at := Vector3.ZERO
 var _middle := 0.0
@@ -64,6 +66,7 @@ func show_stage(stage: Dictionary) -> void:
 	_free_cover()
 	_flown.clear()
 	_named.clear()
+	_built_on.clear()
 	await super.show_stage(stage)
 	_build_sky()
 	_build_rocks()
@@ -326,6 +329,10 @@ func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
 		if at.y < raised.position.y - 0.5 and body.intersects_segment(at, at + camera_from().normalized() * 60.0): return true
 	return false
 
+func _set_cutaway(node: Node, faded: bool) -> void:
+	super._set_cutaway(node, faded)
+	for built: Node3D in _built_on.get(node, []): super._set_cutaway(built, faded)
+
 ## A stage's first glance shows the whole of it, its "opening" page turning over to uncover it; later turns glance at the goal.
 func glance_at_goal() -> float:
 	if reduced_motion or _opened == displayed_stage_id or not _uses_scrolling_camera() or not is_instance_valid(camera): return super.glance_at_goal()
@@ -437,6 +444,8 @@ func _build_own() -> void:
 				if prop != null: _lively.append_array(Lively.found(prop))
 				if SpaceSet.row(str(spec.kind)).has("airy"): root.set_meta("airy", true)
 		if spec.has("id"): _named[str(spec.id)] = root
+		var floor_node: Variant = _surface_nodes.get(str(spec.surface))
+		if floor_node in _upper_islands and not root.has_meta("airy"): _built_on.get_or_add(floor_node, []).append(root)
 		if due != 0: continue
 		_flown.append({"node": root, "from": top if up else top + ALOFT, "to": top + ALOFT if up else top, "left": 1.0, "waits": true})
 		root.position.y = _flown[-1].from
