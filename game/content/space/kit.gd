@@ -54,7 +54,7 @@ const DRESSING := {
 	# No bells and no lanterns in space (owner, 2026-12-24): a level names a goal of its own (content/space/sets.gd); one without gets a plain planter.
 	"goal": "planter",
 	"theme": "garden", "look": "orbit", "ground": {"*": "grass"}, "fireflies": 24,
-	"camera": {"follow": {"size": 6.2, "axes": "xz", "lift": 1.1, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7], "from": [6.0, 12.0, 20.0]}},
+	"camera": {"follow": {"size": 6.2, "axes": "xz", "lift": 1.1, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7], "from": [6.0, 12.0, 20.0], "keep_throw": true}},
 	"space": {},
 }
 

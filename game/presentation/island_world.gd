@@ -1757,11 +1757,11 @@ const KEEP_ACROSS := 0.4
 ## A kept pip is held whole: its head and what it carries, this far over its feet (m).
 const KEEP_PIP := 1.2
 
-## What the follow camera holds on screen with its pip: a throw's target, and the line the level's dressing keeps
+## What the follow camera holds on screen with its pip: a throw's target where the dressing's follow asks ("keep_throw"), and the line it keeps
 ## ("keep_line": [z, height] cm, such as a track under the floors) beside the pip.
 func _kept_points() -> Array[Vector3]:
 	var found: Array[Vector3] = []
-	if throw_view is Vector3: found.append(throw_view)
+	if throw_view is Vector3 and bool(_follow_data().get("keep_throw", false)): found.append(throw_view)
 	var line: Array = dressing.get("keep_line", [])
 	if not line.is_empty(): found.append(Vector3(actors[_camera_slot(_active_player)].position.x, float(line[1]) / 100.0, float(line[0]) / 100.0))
 	return found
