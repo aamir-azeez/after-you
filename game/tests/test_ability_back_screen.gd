@@ -181,7 +181,7 @@ func _tool_in_use() -> void:
 	app.ability_turn._ability_props["cast:p0"] = float_at
 	app.ability_turn.advance_ability_bursts(0.016)
 	var at := tool.global_position
-	_check(at.x > 0.4 and absf(at.z) < 0.05 and not (pip.head.global_transform * pip.head.mesh.get_aabb()).intersects(tool.global_transform * tool.mesh.get_aabb()),
+	_check(at.x > 0.3 and absf(at.z) < 0.05 and not (pip.head.global_transform * pip.head.mesh.get_aabb()).intersects(tool.global_transform * tool.mesh.get_aabb()),
 		"In use it floats in front, towards the float, clear of the head (%s)" % at)
 	_check((parts["item"] as Node3D).position.is_equal_approx(Vector3(0.1, 0.0, -0.1)), "The rest of the pack stays on")
 	app.ability_turn.clear_props()

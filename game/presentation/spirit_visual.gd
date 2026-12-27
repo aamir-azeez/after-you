@@ -306,7 +306,7 @@ const HURRAH_LOWER := 0.25
 const HURRAH_AWAY := 0.25
 ## What is held up shows bigger than it is, this far over the head (m).
 const HURRAH_GROW := 1.5
-const HURRAH_GAP := 0.36
+const HURRAH_GAP := 0.22
 const HURRAH_HOPS := [[0.08, 0.38, 0.17], [0.56, 0.26, 0.07]]
 const HURRAH_LAND := 0.16
 ## Seconds into it, -1 for none, and its length; _hurrah_set when a scene's clock has set it for this frame (set_hurrah).

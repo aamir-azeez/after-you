@@ -1,7 +1,7 @@
 extends SceneTree
 ## The film parts of an ending (services/ending_scene.gd "actor", "hurrah", "talk" and "film"), in First Steps' world with a
 ## stand-in character (code-built, stand_in.json beside it) standing in it: each step at its start, its middle, its end and skipped; what it refuses; a thing handed from a
-## character to a pip; the hurrah the same on a scene's clock and in play, close over every hat; a talk the scene
+## character to a pip; the hurrah the same on a scene's clock and in play, clear over every hat; a talk the scene
 ## waits for, with a stand-in for the talk player; a film played
 ## over a talk or as a level opens, that leaves all as it was; and the goal's sign put away until the last of them is over.
 const EndingScene = preload("res://services/ending_scene.gd")
@@ -387,7 +387,7 @@ func _free_host(host: Host) -> void:
 		if is_instance_valid(part) and part.get_parent() == null: part.free()
 	host.free()
 
-## Over every hat, a flat thing held up floats a small clear gap over the hat: never sunk into it, never far off.
+## Over every hat, a flat thing held up floats a gap over it that shows from the game camera: never sunk into it, never far off.
 func _every_look() -> void:
 	var looks: Array = [{}]
 	for id: String in Cosmetics.ids():
@@ -404,10 +404,10 @@ func _every_look() -> void:
 		pip.play_hurrah(true, thing)
 		pip.advance_motion(Vector3.ZERO, 0.5, true)
 		var gap := thing.position.y - 0.04 * thing.scale.y - _top(pip, thing)
-		if gap < 0.08 or gap > 0.2: bad.append("%s %.3f" % [look.get("hat", "none"), gap])
+		if gap < 0.24 or gap > 0.34: bad.append("%s %.3f" % [look.get("hat", "none"), gap])
 		pip.free()
 	Outfit.show_unreleased = false
-	_check(looks.size() > 12 and bad.is_empty(), "%d looks hold a thing up close, all but %s" % [looks.size(), str(bad)])
+	_check(looks.size() > 12 and bad.is_empty(), "%d looks hold a thing up clear, all but %s" % [looks.size(), str(bad)])
 
 ## Pips have no arms: what a hurrah holds up floats clearly over the head, bigger than it is, and never passes through it,
 ## from the first frame to the last, hops and all: a catch, and a carried thing (a pipsport) raised from where it is carried.
