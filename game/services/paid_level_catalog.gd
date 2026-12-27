@@ -1,6 +1,6 @@
 extends RefCounted
 ## The Full Journey card's rows: every offered Full Journey chapter, keyed by level id, in the
-## order the pickers give them (chapters that lead come first). A new one shows up by itself.
+## order every chapter list gives them. A new one shows up by itself.
 const Chapters = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 
@@ -19,5 +19,4 @@ static func entry(level: String) -> Dictionary:
 	return {}
 
 static func _chapter_keys() -> Array:
-	return Chapters.picker_order(Chapters.offered_keys().filter(func(key: String) -> bool: return Chapters.descriptor(key).premium),
-		func(key: String) -> int: return Chapters.picker_rank(key, true))
+	return Chapters.offered_keys().filter(func(key: String) -> bool: return Chapters.descriptor(key).premium)

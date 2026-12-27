@@ -68,6 +68,8 @@ const FLOOR_INSET := 0.25
 var _world: Node3D
 var _free_only := false
 var together_hard := false
+## Whether the player has Full Journey: which keepsake is the next one.
+var full_journey := false
 ## (cue: String, variant: int) -> void: plays one keepsake sound. Variant n is
 ## the n-th drop of a water run or the n-th bell a keepsake strikes in turn
 ## (soundscape fixed_pitch); 0 for everything else.
@@ -167,7 +169,7 @@ func set_marks(earned: Array, hard: Dictionary, together: bool) -> void:
 func _apply(earned: Array, hard: Dictionary, first: bool) -> void:
 	var before := _items.duplicate(true)
 	var selected_id := "" if _shown.is_empty() else _shown[selected_index]
-	_result = States.states(_entries, earned, hard, together_hard)
+	_result = States.states(_entries, earned, hard, together_hard, full_journey)
 	_items.clear()
 	_shown.clear()
 	for item: Dictionary in _result.items:

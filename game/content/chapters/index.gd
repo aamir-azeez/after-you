@@ -127,11 +127,8 @@ const OPTIONAL := {
 	## closed stair never rattles (presentation/kit/route_barriers.gd). Owner
 	## gates stay.
 	"stair_gates": true,
-	## true lists the chapter first among its kind (free or Full Journey) in
-	## every chapter picker. The registry order above is published, so it stays.
-	"leads_picker": false,
 	## A level id: every chapter list (the pickers, the unlock chain, Home)
-	## shows this chapter's level right after that one, within its kind
+	## shows this chapter's level right after that one
 	## (shown_keys()). "" keeps it where its level is registered.
 	"shown_after": "",
 	## [catalog script, static method]: the definition written with puzzle

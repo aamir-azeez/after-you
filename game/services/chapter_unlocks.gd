@@ -1,23 +1,24 @@
 extends RefCounted
-## Chapter unlocks: a chain in the Chapters page order that every way to
+## Chapter unlocks: one chain, in the Chapters page order, that every way to
 ## play a chapter asks: solo, hosting or joining a room with a friend, and
 ## duels. Nothing here is saved: progress is worked out from what the player
 ## already has, so a rebuilt keepsake ledger or a new phone gives the same answer.
 ##
-## - Two orders of every offered chapter with its own solo screen. Without Full
-##   Journey: free chapters first, then the Full Journey with the Sleeping
-##   Lighthouse leading (Registry.picker_rank). With it: the list's own order
-##   (Index.shown_keys(), moved by "shown_after"), free and paid together.
-##   A Full Journey player also keeps what the first order opens, so buying it
-##   partway never closes a chapter.
-## - First Steps is always open. A chapter opens once the chapter before it
-##   is cleared. A clear is what earns the chapter's keepsake on Home, read
-##   through the same view (services/home_keepsake_states.gd "base"): every
-##   stage solo or every stage with a friend, or either Hard mark. A finished
-##   room the keepsake ledger has not taken yet, and a duel's clear, count too
-##   (progress() `finished_elsewhere`). A clear further along opens every
-##   chapter before it, so the rule is one comparison against the furthest
-##   cleared chapter (the frontier).
+## - The chain: every offered chapter with its own solo screen, in the one order
+##   every list shows them (Index.shown_keys(), moved by "shown_after"), free
+##   and Full Journey together and the same for every player.
+## - First Steps is always open. A chapter opens once the chapter that leads to
+##   it (opens_after) is cleared: the one before it, and for a free chapter the
+##   free one before it, so a Full Journey chapter never holds up a free one. A
+##   clear is what earns the chapter's keepsake on Home, read through the same
+##   view (services/home_keepsake_states.gd "base"): every stage solo or every
+##   stage with a friend, or either Hard mark. A finished room the keepsake
+##   ledger has not taken yet, and a duel's clear, count too (progress()
+##   `finished_elsewhere`). A clear further along opens every chapter before it,
+##   so the rule is one comparison against the furthest cleared chapter (the
+##   frontier).
+## - What the order before this one (BEFORE) opened stays open, by the same
+##   rule it had: everything up to one past its furthest clear.
 ## - A chapter the player has already been in stays open: its keepsake started
 ##   (a stage mark), its journal on this phone, or a room for it (touched()).
 ##   Being in one does not open the next.
@@ -47,6 +48,9 @@ const KeepsakeStates = preload("res://services/home_keepsake_states.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+## The order chapters opened in before it followed the list: history, never edited.
+const BEFORE: Array[String] = ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh",
+	"sleeping-lighthouse", "rolling-home", "a-house-for-two", "conservatory", "long-way-home", "turn-of-the-tide"]
 ## The request header a join carries: the level ids open to the joiner. The
 ## room refuses a guest whose list leaves out its chapter (backend v2 room
 ## join, chapter_not_open). A server without the check ignores it.
@@ -55,8 +59,6 @@ const JOIN_REFUSAL := "chapter_not_open"
 
 ## Worked out on first ask, then only read.
 static var _chain: Array[String] = []
-## The order with Full Journey.
-static var _story: Array[String] = []
 static var _premium: Dictionary = {}
 ## Level id (a key before "@", how keepsakes join a chapter) -> chain key.
 static var _by_level: Dictionary = {}
@@ -64,10 +66,10 @@ static var _by_level: Dictionary = {}
 ## (no registered chapter has a price yet).
 static var prices_override: Dictionary = {}
 
-## The chain in order, with or without Full Journey. A copy.
-static func chain(full_journey: bool = false) -> Array[String]:
+## The chain in order. A copy.
+static func chain() -> Array[String]:
 	_build()
-	return (_story if full_journey else _chain).duplicate()
+	return _chain.duplicate()
 
 ## The chain key `key` counts for: the offered version of its chapter, joined
 ## by level id as keepsakes join them, so every version (older, superseded or
@@ -101,28 +103,28 @@ static func progress(earned: Array, hard: Dictionary = {}, touched_keys: Diction
 	for key: Variant in touched_keys:
 		var counted := chain_key(str(key))
 		if not counted.is_empty(): opened[counted] = true
-	return {"frontier": _furthest(_chain, cleared), "story_frontier": _furthest(_story, cleared), "cleared": cleared,
-		"touched": opened, "full_journey": full_journey, "fruit_levels": fruit_levels}
-
-static func _furthest(order: Array[String], cleared: Dictionary) -> int:
-	var result := -1
-	for key: String in cleared: result = maxi(result, order.find(key))
-	return result
+	var frontier := -1
+	var before := -1
+	for key: String in cleared:
+		frontier = maxi(frontier, _chain.find(key))
+		before = maxi(before, BEFORE.find(key.get_slice("@", 0)))
+	return {"frontier": frontier, "before": before, "cleared": cleared, "touched": opened, "full_journey": full_journey, "fruit_levels": fruit_levels}
 
 ## Progress while the keepsake marks cannot be trusted yet: every chapter
 ## reached, Full Journey as given, and no join header.
 static func unsettled(full_journey: bool = false, fruit_levels: Dictionary = {}) -> Dictionary:
 	_build()
-	return {"frontier": _chain.size(), "story_frontier": _story.size(), "cleared": {}, "touched": {}, "full_journey": full_journey,
-		"unsettled": true, "fruit_levels": fruit_levels}
+	return {"frontier": _chain.size(), "before": -1, "cleared": {}, "touched": {}, "full_journey": full_journey, "unsettled": true,
+		"fruit_levels": fruit_levels}
 
 ## Whether the chain has reached the chapter for this player. Full Journey is
 ## not asked here.
 static func reached(key: String, state: Dictionary) -> bool:
 	var counted := chain_key(key)
 	if counted.is_empty(): return true
-	if state.get("touched", {}).has(counted) or _chain.find(counted) <= int(state.get("frontier", -1)) + 1: return true
-	return bool(state.get("full_journey", false)) and _story.find(counted) <= int(state.get("story_frontier", -1)) + 1
+	if state.get("touched", {}).has(counted) or _chain.find(opens_after(counted)) <= int(state.get("frontier", -1)): return true
+	var was := BEFORE.find(counted.get_slice("@", 0))
+	return was >= 0 and was <= int(state.get("before", -1)) + 1
 
 ## Whether the player can play the chapter now, in any mode: solo, with a
 ## friend or in a duel.
@@ -154,7 +156,10 @@ static func fruit_offered(key: String, state: Dictionary) -> bool:
 ## short form a chapter card shows.
 static func reason(key: String, state: Dictionary, note: bool = false) -> String:
 	if not reached(key, state):
-		return (PlayerCopy.CHAPTER_LOCKED_NOTE if note else PlayerCopy.CHAPTER_LOCKED) % title(opens_after(key, bool(state.get("full_journey", false))))
+		# Without Full Journey no finish opens a Full Journey chapter for this player: its card names it as that.
+		if _premium.get(chain_key(key), false) and not bool(state.get("full_journey", false)):
+			return "" if note else PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY
+		return (PlayerCopy.CHAPTER_LOCKED_NOTE if note else PlayerCopy.CHAPTER_LOCKED) % title(opens_after(key))
 	if open(key, state): return ""
 	if fruit_offered(key, state): return PlayerCopy.LEVEL_UNLOCK_NOTE % PollenMoney.grouped(price(key))
 	return PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY
@@ -173,26 +178,27 @@ static func letter_open(key: String, state: Dictionary) -> bool:
 static func lock_entry(item: Dictionary, state: Dictionary) -> bool:
 	var key := str(item.get("key", ""))
 	item.letter_readable = letter_open(key, state)
-	# The picker keeps the given order for this card (ChapterArt.shown_order).
-	item.story_order = bool(state.get("full_journey", false))
 	if reached(key, state) and not fruit_locked(key, state): return false
 	item.locked = true
 	item.note = reason(key, state, true)
 	item.unlock_reason = reason(key, state)
 	return true
 
-## The chapter whose finish opens `key`: the one before it in the chain, or
-## "" for First Steps and keys outside the chain.
-static func opens_after(key: String, full_journey: bool = false) -> String:
+## The chapter whose finish opens `key`: the one before it in the chain, for a
+## free chapter the free one before it; "" for First Steps and keys outside the
+## chain.
+static func opens_after(key: String) -> String:
 	_build()
-	var order := _story if full_journey else _chain
-	var index := order.find(chain_key(key))
-	return order[index - 1] if index > 0 else ""
+	var counted := chain_key(key)
+	var paid: bool = _premium.get(counted, false)
+	for index in range(_chain.find(counted) - 1, -1, -1):
+		if paid or not _premium[_chain[index]]: return _chain[index]
+	return ""
 
-## The first Full Journey chapter a Full Journey player comes to.
+## The first Full Journey chapter of the chain.
 static func first_paid() -> String:
 	_build()
-	for key: String in _story:
+	for key: String in _chain:
 		if _premium[key]: return key
 	return ""
 
@@ -240,9 +246,14 @@ static func join_header(state: Dictionary) -> String:
 ## the friend can host for them.
 static func join_refusal(state: Dictionary) -> String:
 	_build()
-	var full_journey := bool(state.get("full_journey", false))
-	var order := _story if full_journey else _chain
-	var next := order[clampi(int(state.get("story_frontier" if full_journey else "frontier", -1)) + 1, 0, order.size() - 1)]
+	var from := clampi(int(state.get("frontier", -1)) + 1, 0, _chain.size() - 1)
+	var next := _chain[from]
+	# Without Full Journey, the next free one while there is one.
+	if not bool(state.get("full_journey", false)):
+		for key: String in _chain.slice(from):
+			if not _premium[key]:
+				next = key
+				break
 	return PlayerCopy.CHAPTER_JOIN_NOT_REACHED % title(next)
 
 static func _journal(key: String) -> String:
@@ -256,11 +267,8 @@ static func _build() -> void:
 		if Registry.solo_scene(key).is_empty(): continue
 		offered.append(key)
 		premium[key] = bool(Registry.descriptor(key).get("premium", false))
-	var ordered: Array[String] = []
-	ordered.assign(Registry.picker_order(offered, func(key: String) -> int: return Registry.picker_rank(key, premium[key])))
 	var by_level := {}
-	for key: String in ordered: by_level[key.get_slice("@", 0)] = key
+	for key: String in offered: by_level[key.get_slice("@", 0)] = key
 	_premium = premium
-	_story = offered
 	_by_level = by_level
-	_chain = ordered
+	_chain = offered

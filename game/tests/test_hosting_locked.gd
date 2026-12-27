@@ -234,7 +234,7 @@ func _chain(scene: App, store: FakeStore) -> void:
 	await process_frame
 	var lighthouse := Registry.LIGHTHOUSE
 	var first := Unlocks.first_paid()
-	var line := PlayerCopy.FULL_JOURNEY_NOT_REACHED % [Unlocks.title(Unlocks.opens_after(first, true)), Unlocks.title(first)]
+	var line := PlayerCopy.FULL_JOURNEY_NOT_REACHED % [Unlocks.title(Unlocks.opens_after(first)), Unlocks.title(first)]
 	_check(_text_in(scene, line) and _button(scene, "Enter the Lighthouse") == null, "Full Journey unlocked says which chapter leads to the first Full Journey one")
 	var go := _button(scene, PlayerCopy.FULL_JOURNEY_TO_CHAPTERS)
 	_check(go != null, "And offers the way to the chapters")

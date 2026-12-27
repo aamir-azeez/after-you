@@ -40,16 +40,6 @@ static func entry(key: String) -> Dictionary:
 	return {"key": key, "title": str(item.get("title",key)), "premium": bool(item.get("premium",false)),
 		"level_key": str(item.get("level_id",key.get_slice("@",0))), "mark": key, "stage_count": int(item.get("stage_count",1))}
 
-## The entries in the order their cards show (Registry.picker_rank): free
-## chapters lead; every Full Journey chapter follows. Within each, chapters that
-## lead the pickers come first, then the rest, each in the order given. Entries
-## marked "story_order" (a Full Journey player's, ChapterUnlocks.lock_entry) keep
-## the order given.
-static func shown_order(entries: Array[Dictionary]) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	result.assign(Registry.picker_order(entries,func(item: Dictionary) -> int: return 0 if item.get("story_order",false) else Registry.picker_rank(str(item.get("key","")),bool(item.get("premium",false)))))
-	return result
-
 static func locked_picture_material() -> ShaderMaterial:
 	if _locked_material == null:
 		var shader := Shader.new()

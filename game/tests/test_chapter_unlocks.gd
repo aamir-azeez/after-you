@@ -8,7 +8,7 @@ extends SceneTree
 const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
-const Picker = preload("res://presentation/chapter_art.gd")
+const WorldPicker = preload("res://presentation/world_picker.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const KeepsakeStates = preload("res://services/home_keepsake_states.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -30,9 +30,10 @@ func _check(value: bool, message: String) -> bool:
 
 func _run() -> void:
 	chain = Unlocks.chain()
-	_order()
-	_full_journey_order()
+	_every_chapter()
+	_list_order()
 	_nobody_loses()
+	_next_keepsake()
 	_happened_earlier()
 	_new_player()
 	_any_mode()
@@ -56,124 +57,123 @@ func _reached(state: Dictionary) -> Array[String]:
 static func _from(earned: Array, hard: Dictionary = {}, full_journey: bool = false) -> Dictionary:
 	return Unlocks.progress(earned, hard, {}, full_journey)
 
-## Every chain chapter in the given order of the Chapters page, each with a
-## keepsake on Home and ledger places, so it can be cleared and the chain goes
-## on. A chapter scaffolded by scripts/new_chapter.py meets the same checks.
-func _order() -> void:
-	var entries: Array[Dictionary] = []
-	for key: String in Registry.offered_keys():
-		if not Registry.solo_scene(key).is_empty(): entries.append(Picker.entry(key))
-	var shown: Array[String] = []
-	for item: Dictionary in Picker.shown_order(entries): shown.append(str(item.key))
-	_check(chain == shown, "The chain is the Chapters page order: %s vs %s" % [chain, shown])
+## Every chain chapter has a keepsake on Home and ledger places, so it can be
+## cleared and the chain goes on. A chapter scaffolded by scripts/new_chapter.py
+## meets the same checks.
+func _every_chapter() -> void:
 	_check(chain.size() >= 8 and chain[0] == Registry.FIRST_STEPS, "First Steps leads the chain")
 	var keepsakes := {}
 	for entry: Dictionary in KeepsakeStates.entries(false): keepsakes[entry.id] = entry
-	var first_paid := -1
 	for index in chain.size():
-		var paid: bool = Registry.descriptor(chain[index]).premium
-		_check(paid or first_paid < 0, "No free chapter follows a Full Journey one: %s" % chain[index])
-		if paid and first_paid < 0: first_paid = index
 		var level := chain[index].get_slice("@", 0)
 		_check(keepsakes.has(level) and not keepsakes[level].places.is_empty(), "%s has a keepsake with places, so it can be cleared and the chain goes on" % chain[index])
 		var earned := Fixture.cleared(chain[index])
 		_check(Unlocks.reached(chain[index + 1] if index + 1 < chain.size() else chain[index], _from(earned)), "Clearing %s opens the chapter after it" % chain[index])
-	_check(first_paid > 0 and chain[first_paid] == Registry.LIGHTHOUSE, "The Sleeping Lighthouse leads the Full Journey part of the chain")
-	_check(chain[-1].begins_with("turn-of-the-tide@"), "Turn of the Tide ends the chain, the last Full Journey chapter: %s" % chain[-1])
-	# With every chapter released (the owner's test build), the order the owner set.
-	var all: Array = Registry.picker_order(Index.shown_keys().filter(func(key: String) -> bool: return not Registry.solo_scene(key).is_empty()),
-		func(key: String) -> int: return Registry.picker_rank(key, Registry.descriptor(key).premium))
-	var owner := ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh",
-		"sleeping-lighthouse", "rolling-home", "a-house-for-two", "conservatory", "long-way-home", "turn-of-the-tide"]
-	var levels: Array[String] = []
-	for key: String in all:
-		# A chapter added later (a scaffolded one) may sit anywhere.
-		if key.get_slice("@", 0) in owner and not key.get_slice("@", 0) in levels: levels.append(key.get_slice("@", 0))
-	_check(levels == owner, "Every chapter released shows in the owner's order: %s" % [levels])
+	_check(chain[-1].begins_with("turn-of-the-tide@"), "Turn of the Tide ends the chain: %s" % chain[-1])
 	var fresh := _from([])
 	_check(Unlocks.chain_key("") == "" and Unlocks.reached("", fresh) and Unlocks.reached("no-such@1", fresh), "Keys outside the chain, such as the earlier islands, are never gated")
 
-## The order before Full Journey players got their own, which players without it keep.
-const PLAIN := ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh",
-	"sleeping-lighthouse", "rolling-home", "a-house-for-two", "conservatory", "long-way-home", "turn-of-the-tide"]
-const WITH_FULL_JOURNEY := ["first-steps", "relay-isles", "high-and-low", "the-falls", "rolling-home", "a-house-for-two",
+## The one order every list shows.
+const ORDER := ["first-steps", "relay-isles", "high-and-low", "the-falls", "rolling-home", "a-house-for-two",
 	"conservatory", "the-wishing-well", "fog-marsh", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide"]
+## The order chapters opened in before, which nothing open then may be lost from.
+const BEFORE := ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh",
+	"sleeping-lighthouse", "rolling-home", "a-house-for-two", "conservatory", "long-way-home", "turn-of-the-tide"]
 
 static func _level_ids(keys: Array) -> Array:
 	return keys.map(func(key: String) -> String: return key.get_slice("@", 0))
 
-## The picker's cards for a player with or without Full Journey, as the flows make them.
-func _cards(state: Dictionary) -> Array:
-	var items: Array[Dictionary] = []
-	for key: String in Registry.offered_keys():
-		if Registry.solo_scene(key).is_empty(): continue
-		var item: Dictionary = Picker.entry(key)
-		Unlocks.lock_entry(item, state)
-		items.append(item)
-	return _level_ids(Picker.shown_order(items).map(func(item: Dictionary) -> String: return str(item.key)))
+## The offered chapter key of a level id.
+func _key(level: String) -> String:
+	return chain[_level_ids(chain).find(level)]
 
-func _full_journey_order() -> void:
-	var known := func(level: String) -> bool: return level in PLAIN
-	_check(_level_ids(Unlocks.chain()).filter(known) == PLAIN, "Without Full Journey the chain is as it was: %s" % [_level_ids(Unlocks.chain())])
-	_check(_level_ids(Unlocks.chain(true)).filter(known) == WITH_FULL_JOURNEY, "With it the chain is the list's order: %s" % [_level_ids(Unlocks.chain(true))])
-	_check(_cards(_from([])).filter(known) == PLAIN, "The picker without Full Journey")
-	_check(_cards(_from([], {}, true)).filter(known) == WITH_FULL_JOURNEY, "The picker with it")
-	_check(Unlocks.first_paid().get_slice("@", 0) == "rolling-home", "Rolling Home is the first Full Journey chapter on the way")
-	var order := Unlocks.chain(true)
-	for index in order.size() - 1:
-		var state := _from(Fixture.cleared(order[index]), {}, true)
-		_check(Unlocks.reached(order[index + 1], state), "With Full Journey, clearing %s opens %s" % [order[index], order[index + 1]])
-		var none := _from([], {}, true)
-		_check(Unlocks.opens_after(order[index + 1], true) == order[index], "%s names the chapter before it" % order[index + 1])
-		_check(Unlocks.reason(order[index + 1], none) == PlayerCopy.CHAPTER_LOCKED % Unlocks.title(order[index]), "%s says so while locked" % order[index + 1])
-	var falls := _from(Fixture.cleared_through(order[3]), {}, true)
-	_check(Unlocks.join_refusal(falls) == PlayerCopy.CHAPTER_JOIN_NOT_REACHED % Unlocks.title(order[4]), "A refused join names the next chapter with Full Journey")
+func _list_order() -> void:
+	var known := func(level: String) -> bool: return level in ORDER
+	_check(_level_ids(chain).filter(known) == ORDER, "The chain is the list's order: %s" % [_level_ids(chain)])
+	var cards := _level_ids(WorldPicker.registry_entries().map(func(item: Dictionary) -> String: return str(item.key)))
+	_check(cards.filter(known) == ORDER, "And so is the picker: %s" % [cards])
+	_check(Unlocks.first_paid() == _key("rolling-home"), "Rolling Home is the first Full Journey chapter on the way")
+	# A free player's own order, each opened by the free one before it.
+	var free := ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh"]
+	var cleared: Array = []
+	for index in free.size() - 1:
+		cleared.append(_key(free[index]))
+		var state := Unlocks.progress([], {}, {}, false, cleared)
+		_check(Unlocks.opens_after(_key(free[index + 1])) == _key(free[index]) and Unlocks.open(_key(free[index + 1]), state), "Without Full Journey %s opens %s" % [free[index], free[index + 1]])
+		_check(Unlocks.join_refusal(state) == PlayerCopy.CHAPTER_JOIN_NOT_REACHED % Unlocks.title(_key(free[index + 1])), "And a refused join names it")
+	var falls := Unlocks.progress([], {}, {}, true, chain.slice(0, 4))
+	_check(Unlocks.open(_key("rolling-home"), falls) and Unlocks.open(_key("the-wishing-well"), falls), "After The Falls both the next free and the next paid chapter are open")
+	_check(Unlocks.join_refusal(falls) == PlayerCopy.CHAPTER_JOIN_NOT_REACHED % Unlocks.title(_key("rolling-home")), "With Full Journey a refused join names the next in the list")
+	var fresh := _from([])
+	for level: String in ORDER.slice(1):
+		var key := _key(level)
+		var paid: bool = Registry.descriptor(key).premium
+		var said := PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY if paid else PlayerCopy.CHAPTER_LOCKED % Unlocks.title(Unlocks.opens_after(key))
+		_check(Unlocks.reason(key, fresh) == said and (paid or not Registry.descriptor(Unlocks.opens_after(key)).premium), "A player without Full Journey is never told to finish a paid chapter: %s" % level)
 
-## Every set of cleared chapters, with and without Full Journey, against the rule
-## as it was (one chain, PLAIN): nothing open then is closed now, and without
-## Full Journey nothing changes. A set reached without Full Journey and asked
-## with it is a purchase partway.
+## Every set of cleared chapters, without and with Full Journey (a purchase
+## partway) and with and without the Fruit unlock, against the rule as it was:
+## nothing open then is closed now.
 func _nobody_loses() -> void:
-	var keys: Array[String] = Unlocks.chain()
-	_check(_level_ids(keys) == PLAIN, "Every chapter in the chain is walked: %s" % [keys])
-	var paid: Array = keys.map(func(key: String) -> bool: return Registry.descriptor(key).premium)
+	var before: Array = BEFORE.map(_key)
+	var paid: Array = before.map(func(key: String) -> bool: return Registry.descriptor(key).premium)
 	var lost: Array[String] = []
-	var changed: Array[String] = []
-	for mask in 1 << keys.size():
+	var apart: Array[String] = []
+	for mask in 1 << before.size():
 		var cleared: Array = []
 		var frontier := -1
-		for index in keys.size():
+		for index in before.size():
 			if mask & (1 << index):
-				cleared.append(keys[index])
+				cleared.append(before[index])
 				frontier = index
+		var headers := {}
 		for bought: bool in [false, true]:
-			for fruits: Array in [[], PLAIN]:
+			for fruits: Array in [[], BEFORE]:
 				var state := Unlocks.progress([], {}, {}, bought, cleared, {"on": true, "open": fruits})
-				for index in keys.size():
-					var key := keys[index]
+				headers[Unlocks.join_header(state)] = true
+				for index in before.size():
+					var key: String = before[index]
 					var was: bool = index <= frontier + 1
-					var was_open: bool = was and (bought or not paid[index]) and (Unlocks.price(key) <= 0 or bought or PLAIN[index] in fruits)
+					var was_open: bool = was and (bought or not paid[index]) and (Unlocks.price(key) <= 0 or bought or BEFORE[index] in fruits)
 					if (was and not Unlocks.reached(key, state)) or (was_open and not Unlocks.open(key, state)): lost.append("%s %s %s" % [cleared, bought, key])
-					if not bought and (was != Unlocks.reached(key, state) or was_open != Unlocks.open(key, state)): changed.append("%s %s" % [cleared, key])
+					if paid[index] and not bought and Unlocks.open(key, state): lost.append("open unpaid " + key)
+		# Friends with the same clears hold the same chapters, the one after the
+		# furthest included, whoever has paid.
+		var furthest := -1
+		for key: String in cleared: furthest = maxi(furthest, chain.find(key))
+		var next: String = ORDER[mini(furthest + 1, ORDER.size() - 1)]
+		if headers.size() != 1 or not next in str(headers.keys()[0]).get_slice(": ", 1).split(","): apart.append(str(cleared))
 		# A chapter only been in stays open too.
-		var last := keys[mask % keys.size()]
-		if not Unlocks.reached(last, Unlocks.progress([], {}, {last: true}, true)): lost.append("been in " + last)
-	_check(lost.is_empty(), "Nobody loses a chapter: %d, such as %s" % [lost.size(), lost.slice(0, 3)])
-	_check(changed.is_empty(), "Without Full Journey nothing changes: %d, such as %s" % [changed.size(), changed.slice(0, 3)])
+		var been: String = before[mask % before.size()]
+		if not Unlocks.reached(been, Unlocks.progress([], {}, {been: true}, true)): lost.append("been in " + been)
+	_check(lost.is_empty(), "Nobody loses a chapter or gets a paid one unpaid: %d, such as %s" % [lost.size(), lost.slice(0, 3)])
+	_check(apart.is_empty(), "A free and a paying friend in step join each other: %d, such as %s" % [apart.size(), apart.slice(0, 3)])
+
+## Home's next keepsake follows the list, past Full Journey ones without it.
+func _next_keepsake() -> void:
+	var entries := KeepsakeStates.entries(false)
+	var next := func(cleared: Array, bought: bool) -> Array:
+		var earned: Array = []
+		for level: String in cleared: earned.append_array(Fixture.cleared(_key(level)))
+		return KeepsakeStates.states(entries, earned, {}, true, bought).items.filter(func(item: Dictionary) -> bool: return item.look == "next").map(func(item: Dictionary) -> String: return item.id)
+	var falls := ORDER.slice(0, 4)
+	_check(next.call([], false) == ["first-steps"] and next.call([], true) == ["first-steps"], "A new player's next keepsake")
+	_check(next.call(falls, false) == ["the-wishing-well"], "Without Full Journey it passes the paid ones: %s" % [next.call(falls, false)])
+	_check(next.call(falls, true) == ["rolling-home"], "Bought partway, it is the first one skipped: %s" % [next.call(falls, true)])
+	_check(next.call(falls + ["the-wishing-well"], true) == ["rolling-home"], "Also with the free one after them cleared")
+	_check(next.call(falls + ["the-wishing-well", "fog-marsh"], false) == [], "With every free one cleared there is none without Full Journey")
 
 ## The chapters that happen before one already cleared, told once by their story.
 func _happened_earlier() -> void:
-	var order := Unlocks.chain(true)
-	var find := func(level: String) -> String: return order[WITH_FULL_JOURNEY.find(level)]
-	var late := Unlocks.progress([], {}, {}, true, [find.call("fog-marsh")])
+	var late := Unlocks.progress([], {}, {}, true, [_key("fog-marsh")])
 	var on: bool = Index.story_on()
-	for level: String in WITH_FULL_JOURNEY:
+	for level: String in ORDER:
 		var expected := on and level in ["rolling-home", "a-house-for-two", "conservatory"]
-		_check(Unlocks.happened_earlier(find.call(level), late) == expected, "%s after the later chapter (story %s)" % [level, on])
-		_check(not Unlocks.happened_earlier(find.call(level), _from([], {}, true)), "%s for a new player" % level)
-	var home: String = find.call("rolling-home")
-	_check(not Unlocks.happened_earlier(home, Unlocks.progress([], {}, {home: true}, true, [find.call("fog-marsh")])), "Not for a chapter already been in")
-	_check(not Unlocks.happened_earlier(home, Unlocks.progress([], {}, {}, true, [find.call("fog-marsh"), home])), "Nor one already cleared")
+		_check(Unlocks.happened_earlier(_key(level), late) == expected, "%s after the later chapter (story %s)" % [level, on])
+		_check(not Unlocks.happened_earlier(_key(level), _from([])), "%s for a new player" % level)
+	var home := _key("rolling-home")
+	_check(not Unlocks.happened_earlier(home, Unlocks.progress([], {}, {home: true}, true, [_key("fog-marsh")])), "Not for a chapter already been in")
+	_check(not Unlocks.happened_earlier(home, Unlocks.progress([], {}, {}, true, [_key("fog-marsh"), home])), "Nor one already cleared")
 
 ## A new player has First Steps alone, and every other chapter says which
 ## chapter opens it.
@@ -223,7 +223,7 @@ func _same_clear_as_keepsakes() -> void:
 ## without opening the one after it.
 func _existing_players() -> void:
 	var later := _from(Fixture.cleared(chain[5]))
-	_check(_reached(later) == chain.slice(0, 7), "A later clear opens every earlier chapter and the next one: %s" % [_reached(later)])
+	_check(chain.slice(0, 7).all(func(key: String) -> bool: return Unlocks.reached(key, later)), "A later clear opens every earlier chapter and the next one: %s" % [_reached(later)])
 	var played := Unlocks.progress([], {}, {chain[4]: true}, true)
 	_check(Unlocks.reached(chain[4], played) and not Unlocks.reached(chain[5], played) and not Unlocks.reached(chain[3], played), "A chapter already played stays open and opens nothing else")
 	var partly := Unlocks.progress(Fixture.cleared(chain[3]).slice(0, 1), {}, Unlocks.touched([chain[6]]), true)
@@ -248,7 +248,7 @@ func _full_journey() -> void:
 	_check(Unlocks.reason(paid, without) == PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY, "Its reason is the Full Journey")
 	_check(Unlocks.open(paid, _from(earned, {}, true)), "With Full Journey it is open")
 	var early := _from([], {}, true)
-	_check(not Unlocks.open(paid, early) and Unlocks.reason(paid, early) == PlayerCopy.CHAPTER_LOCKED % Unlocks.title(Unlocks.opens_after(paid, true)), "Full Journey alone does not open a chapter the chain has not reached")
+	_check(not Unlocks.open(paid, early) and Unlocks.reason(paid, early) == PlayerCopy.CHAPTER_LOCKED % Unlocks.title(Unlocks.opens_after(paid)), "Full Journey alone does not open a chapter the chain has not reached")
 
 ## An earlier version of a chapter counts for the one in the game: Hard marks
 ## and rooms kept under its key.

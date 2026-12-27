@@ -116,7 +116,7 @@ static func registry_entries() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for key: String in Registry.offered_keys():
 		if not Registry.solo_scene(key).is_empty(): result.append(ChapterArt.entry(key))
-	return one_per_chapter(ChapterArt.shown_order(result))
+	return one_per_chapter(result)
 
 ## One line per chapter, as a player counts them: of a chapter's versions the
 ## newest offered one, standing where the family first appears.
@@ -153,7 +153,7 @@ func _init(setup: WorldPickerConfig = null) -> void:
 
 ## Every flow shows the same order and one line per chapter.
 static func _arranged(items: Array[Dictionary]) -> Array[Dictionary]:
-	return one_per_chapter(ChapterArt.shown_order(items))
+	return one_per_chapter(items)
 
 ## Draws `items` (a changed chapter list) on the page shown, keeping the open line.
 func set_entries(items: Array[Dictionary]) -> void:
@@ -579,14 +579,7 @@ func _build_contents() -> void:
 	var done := finished(entries, marks, config.variant())
 	var card := ContinueCard.build(self)
 	if card != null: list.add_child(card)
-	var part := ""
 	for i in range(entries.size()):
-		var paid := bool(entries[i].get("premium", false))
-		var wanted := "paid" if paid else "free"
-		# A list in story order mixes free and paid, so it has no parts to head.
-		if wanted != part and not entries[i].get("story_order", false):
-			part = wanted
-			list.add_child(_part_header(paid, i > 0))
 		var row := _row(i, bool(done.get(str(entries[i].key), false)))
 		rows.append(row)
 		list.add_child(row)
@@ -602,26 +595,6 @@ func _build_contents() -> void:
 	closing.add_theme_constant_override("margin_top", 22)
 	closing.add_child(coming_soon)
 	list.add_child(closing)
-
-func _part_header(paid: bool, gap: bool) -> Control:
-	var holder := MarginContainer.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_theme_constant_override("margin_top", 22 if gap else 6)
-	holder.add_theme_constant_override("margin_bottom", 4)
-	var line := HBoxContainer.new()
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override("separation", 10)
-	holder.add_child(line)
-	var color := GOLD if paid else MINT
-	line.add_child(_spaced("Part two  ·  Full Journey" if paid else "Part one  ·  Free to play", 14, color))
-	var rule := ColorRect.new()
-	rule.color = Color(color, 0.45)
-	rule.custom_minimum_size.y = 2
-	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(rule)
-	return holder
 
 func _row(index: int, done: bool) -> PanelContainer:
 	var item := entries[index]

@@ -376,7 +376,7 @@ func _show_full_journey_unlocked() -> void:
 	else:
 		var first := ChapterUnlocks.first_paid()
 		if not ChapterUnlocks.reached(first,unlocks):
-			card.add_child(host._paragraph(PlayerCopy.FULL_JOURNEY_NOT_REACHED % [ChapterUnlocks.title(ChapterUnlocks.opens_after(first,true)),ChapterUnlocks.title(first)],620))
+			card.add_child(host._paragraph(PlayerCopy.FULL_JOURNEY_NOT_REACHED % [ChapterUnlocks.title(ChapterUnlocks.opens_after(first)),ChapterUnlocks.title(first)],620))
 		card.add_child(host._button(PlayerCopy.FULL_JOURNEY_TO_CHAPTERS,func(): chapters_requested.emit()))
 	_add_store_links(card)
 	_add_store_back(card)

@@ -10,13 +10,12 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 ## The entries for `offered` level keys, each locked unless it is in `open`. Titles are the players' own.
-static func entries(offered: Array, open: Array, title_of: Callable, story_order: bool = false) -> Array[Dictionary]:
+static func entries(offered: Array, open: Array, title_of: Callable) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for key: Variant in offered:
 		var item := ChapterArt.entry(str(key))
 		item.title = title_of.call(str(key))
 		item.locked = not open.has(key)
-		item.story_order = story_order
 		result.append(item)
 	return result
 

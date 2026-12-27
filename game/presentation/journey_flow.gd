@@ -104,8 +104,8 @@ func show_journey() -> void:
 	if back_button != null: back_button.set_meta(host.SCREEN_BACK,true)
 
 ## The page's Continue card, {"key", "stage", "stages"}: the run left unfinished
-## in the chip's mode, else the next chapter not finished in it (stage 0). {} once
-## every chapter is finished, or when that next chapter cannot be opened.
+## in the chip's mode, else the first chapter not finished in it that can be
+## opened (stage 0). {} when there is none.
 func continue_card(shown: Array[Dictionary]) -> Dictionary:
 	var marks: Dictionary = host._chapter_marks()
 	var states: Dictionary = host.hard_states() if hard else {}
@@ -115,10 +115,10 @@ func continue_card(shown: Array[Dictionary]) -> Dictionary:
 		return not bool(marks.get(str(item.mark), {}).get("solo", false)))
 	if left.is_empty(): return {}
 	var open := lines.filter(func(item: Dictionary) -> bool: return not bool(item.locked))
+	var openable := left.filter(func(item: Dictionary) -> bool: return not bool(item.locked))
 	var run := SoloRunWaiting.newest(open.map(func(item: Dictionary) -> String: return str(item.key)), SoloRunWaiting.HARD if hard else SoloRunWaiting.NORMAL)
 	if not run.is_empty(): return run
-	var next: Dictionary = left[0]
-	return {} if bool(next.locked) else {"key": str(next.key), "stage": 0, "stages": int(next.stage_count)}
+	return {} if openable.is_empty() else {"key": str(openable[0].key), "stage": 0, "stages": int(openable[0].stage_count)}
 
 ## The Hard chip changed: the page is drawn again with only hard chapters, or all.
 func _hard_toggled(on: bool) -> void:
@@ -213,7 +213,7 @@ func entries(owned: bool, hard_on: bool = false) -> Array[Dictionary]:
 ## loads ahead while Home is idle.
 func thumbnail_paths() -> Array[String]:
 	var paths: Array[String] = []
-	for item: Dictionary in ChapterArt.shown_order(entries(host._full_journey_access())):
+	for item: Dictionary in entries(host._full_journey_access()):
 		paths.append(ChapterThumbnailCatalog.path(str(item.key)))
 		paths.append(ChapterThumbnailCatalog.small_path(str(item.key)))
 	return paths
@@ -224,7 +224,7 @@ func thumbnail_paths() -> Array[String]:
 ## `shown` is the page's cards in order, when the caller has them already.
 func next_solo_chapter(shown: Array[Dictionary] = []) -> String:
 	var marks: Dictionary = host._chapter_marks()
-	for item: Dictionary in shown if not shown.is_empty() else ChapterArt.shown_order(entries(host._full_journey_access())):
+	for item: Dictionary in shown if not shown.is_empty() else entries(host._full_journey_access()):
 		if not bool(item.locked) and not bool(marks.get(str(item.mark), {}).get("solo", false)): return str(item.key)
 	return ""
 
@@ -233,7 +233,7 @@ func next_solo_chapter(shown: Array[Dictionary] = []) -> String:
 ## Full Journey or not yet reached, are never warmed.
 func openable_chapters() -> Array[String]:
 	var result: Array[String] = []
-	var shown := ChapterArt.shown_order(entries(host._full_journey_access()))
+	var shown := entries(host._full_journey_access())
 	var next := next_solo_chapter(shown)
 	if not next.is_empty(): result.append(next)
 	for item: Dictionary in shown:
