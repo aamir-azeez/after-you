@@ -367,10 +367,10 @@
    "blinks": []
   }
  },
- "triangles": 3962,
+ "triangles": 4148,
  "meshes": {
-  "Torso": 638,
-  "Head": 1600,
+  "Torso": 756,
+  "Head": 1668,
   "Muzzle": 196,
   "FootL": 110,
   "FootR": 110,
@@ -380,6 +380,6 @@
   "ArmR": 160
  },
  "height_m": 0.868,
- "bytes": 335456,
+ "bytes": 348552,
  "eye_rise": 0.07761
 }
