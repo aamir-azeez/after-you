@@ -19,6 +19,8 @@ const TalkRun = preload("res://services/talk_run.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkNotes = preload("res://services/talk_notes.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
+const Dressing = preload("res://content/dressing/catalog.gd")
+const StoryLayer = preload("res://content/story/layer.gd")
 const Personality = preload("res://services/personality.gd")
 const TurnTries = preload("res://services/turn_tries.gd")
 const TalkView = preload("res://presentation/talk/talk_view.gd")
@@ -33,15 +35,11 @@ const Cast = preload("res://presentation/talk/talk_cast.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const DisplayNames = preload("res://services/display_names.gd")
-## Off until the story's words are final: no level talks, whatever files it has.
-const ON := false
 ## The screen's mode while a talk holds the level.
 const MODE := "talk"
 ## The screen's mode while the last bubbles of a finished turn are read, before its card.
 const TAIL_MODE := "bubble_tail"
 const HOOKS := {"ask_for_name": &"ask_for_name", "give_hint_items": &"give_hint_items"}
-## Tests and the debug scene turn it on for themselves.
-static var forced := false
 signal line_due(line: Dictionary)
 ## A picture the script asks for between two lines: `look` {"kind": "film", "look": its name}. Whoever draws that kind takes it
 ## (`taken[0] = true`) and calls `done`.
@@ -92,16 +90,13 @@ func _init(screen: Node) -> void:
 	run.ended.connect(_ended)
 	bubbles.over.connect(_bubbles_over)
 
-static func on() -> bool:
-	return ON or forced
-
 ## Reads the chapter's talk. A hard run stays quiet, and so does the page that only checks a level's access: it has no world
 ## yet, and the level sets up again once it has.
 func setup() -> void:
 	if not is_instance_valid(host.world): return
-	var path := Registry.talk(host.chapter_key) if on() else ""
+	var path := Registry.talk(host.chapter_key)
 	if path.is_empty() or host._hard_on(): return
-	var level := TalkScript.read(path)
+	var level := StoryLayer.told(TalkScript.read(path), Dressing.STORIES.get(host.chapter_key, {}))
 	_sounds = level.get("sounds", {})
 	cues.at_goal = _at_goal
 	var lines := TalkCues.of(level)

@@ -14,6 +14,7 @@ const TalkNotes = preload("res://services/talk_notes.gd")
 const Personality = preload("res://services/personality.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
+const Index = preload("res://content/chapters/index.gd")
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
@@ -304,7 +305,7 @@ func _framing() -> void:
 
 ## Until the words are final no level of the game talks, and none of them is in the game's files.
 func _shipped() -> void:
-	_check(not LevelTalk.ON, "Talks are off")
+	_check(not Index.story_on(), "The story is off")
 	for key: String in Registry.keys():
 		_same(Registry.talk(key), "", "%s has no words in the game yet" % key)
 

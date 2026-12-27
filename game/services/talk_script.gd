@@ -1,6 +1,7 @@
 extends RefCounted
-## The words of a level: one data file per level, content/talk/<level id with _ for ->.json, found by its name (or named by
-## the descriptor's "talk"), so a level needs no code to have a talk. A file is one level of the story script as it is:
+## The words of a level: one data file per level, content/talk/<level id with _ for ->.json, for a chapter that has a story
+## (its descriptor's "story"), so a level needs no code to have a talk. Where things happen, who stands where and what draws the
+## pictures is the level's story file (content/story/layer.gd). A file is one level of the story script as it is:
 ##   {"id", "scenes": [{"trigger", "lines": [...]}], "cues": {}, "cast": {}, "sounds": {}}
 ##   line      {"speaker", "mood" (presentation/feelings.gd), "place": "panel", "bubble" or "moment", "text": [pages, one tap each]}, or "variants"
 ##             {personality: [pages]} for "text"; "text_without_name" beside a text that uses {name}; "listeners" {speaker: feeling} for
@@ -75,7 +76,10 @@ static func _lines(source: Array, id: String, place: String) -> Array:
 	for index in source.size():
 		var line: Dictionary = source[index]
 		var line_id := "%s.%d" % [id, index]
-		if line.has("picture"): result.append({"id": line_id, "picture": {"kind": str(line.get("kind", "")), "look": str(line.get("look", ""))}, "place": place, "text": ""})
+		if line.has("picture"):
+			var art := {"kind": str(line.get("kind", "")), "look": str(line.get("look", ""))}
+			if line.has("variant"): art.variant = int(line.variant)
+			result.append({"id": line_id, "picture": art, "place": place, "text": ""})
 		elif line.has("choice"):
 			var by := str(line.choice)
 			var replies: Array = []

@@ -29,6 +29,7 @@ const DATA := {
 	},
 	"thumbnail": "res://assets/paid_levels/conservatory.png",
 	"dressing": "res://content/dressing/conservatory_v2.gd",
+	"story": "res://content/story/conservatory.gd",
 	"beds": [],
 	"keepsakes": [
 		{"stage_id": "a-light-above", "title": "A Light Above"},

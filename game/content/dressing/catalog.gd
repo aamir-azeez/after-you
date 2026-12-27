@@ -45,10 +45,13 @@ const Index = preload("res://content/chapters/index.gd")
 const Styles = preload("res://content/dressing/prop_styles.gd")
 const Themes = preload("res://content/dressing/themes.gd")
 const Placement = preload("res://content/dressing/placement.gd")
+const Layer = preload("res://content/story/layer.gd")
 ## Fields a theme does not pass on as they are.
 const MIX_FIELDS := ["theme", "picks", "props", "edged", "edging"]
 ## Key -> dressing script, loaded once with this file, then only read.
 static var FILES: Dictionary = _files()
+## Key -> what the story puts over that dressing (content/story/layer.gd): none while the story is off (Index.story_on()).
+static var STORIES: Dictionary = _stories()
 ## Key -> resolved dressing data, worked out once with this file, then only
 ## read. Dressings placed by floor edges are not here (_placed_files).
 static var RESOLVED: Dictionary = _resolve_files()
@@ -66,12 +69,21 @@ static func _files() -> Dictionary:
 	result.make_read_only()
 	return result
 
+static func _stories() -> Dictionary:
+	var result: Dictionary = {}
+	for key: String in FILES:
+		var path: String = Index.data(key).story
+		if not path.is_empty(): result[key] = LazyScripts.fetch(path).DATA
+	result.make_read_only()
+	return result
+
 static func _resolve_files() -> Dictionary:
 	var result: Dictionary = {}
 	for key: String in FILES:
 		# Props are settled on each stage's floors, the first time a reader asks.
-		if FILES[key].DATA.has("props"): continue
-		var data: Dictionary = resolve(FILES[key].DATA)
+		var written := raw(key)
+		if written.has("props"): continue
+		var data: Dictionary = resolve(written)
 		# A mixed dressing is new data: locked like the const files it stands for.
 		if not data.is_read_only(): data.make_read_only()
 		result[key] = data
@@ -82,17 +94,17 @@ static func for_key(key: String) -> Dictionary:
 	if RESOLVED.has(key) or not FILES.has(key): return RESOLVED.get(key, {})
 	_placing.lock()
 	if not _placed_files.has(key):
-		var data: Dictionary = resolve(FILES[key].DATA, key)
+		var data: Dictionary = resolve(raw(key), key)
 		data.make_read_only()
 		_placed_files[key] = data
 	var result: Dictionary = _placed_files[key]
 	_placing.unlock()
 	return result
 
-## A chapter's dressing file as written, before placing (no stage views:
+## A chapter's dressing file as written, its story over it, before placing (no stage views:
 ## Placement.stage_view reads it to judge from the level's own camera).
 static func raw(key: String) -> Dictionary:
-	return FILES[key].DATA if FILES.has(key) else {}
+	return Layer.laid(FILES[key].DATA, STORIES.get(key, {})) if FILES.has(key) else {}
 
 static func keys() -> Array:
 	return FILES.keys()

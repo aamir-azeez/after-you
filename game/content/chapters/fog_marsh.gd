@@ -60,6 +60,7 @@ const DATA := {
 	# The last level a free player reaches, after The Wishing Well.
 	"shown_after": "the-wishing-well",
 	"dressing": "res://content/dressing/fog_marsh.gd",
+	"story": "res://content/story/fog_marsh.gd",
 	"water": "res://content/water/fog_marsh.gd",
 	"beds": ["water_far", "marsh_hiss", "layer_fog_marsh"],
 	"ending": "fog_marsh",

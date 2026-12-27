@@ -6,7 +6,8 @@ extends SceneTree
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
-const TalkCues = preload("res://services/talk_cues.gd")
+const Dressing = preload("res://content/dressing/catalog.gd")
+const TalkScript = preload("res://services/talk_script.gd")
 const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const ENDINGS := "res://content/endings/"
@@ -96,12 +97,14 @@ func _shown(key: String, level: Dictionary) -> Array:
 	var last: int = level.stages.size() - 1
 	var ids: Array = level.stages.map(func(stage: Dictionary) -> String: return str(stage.id))
 	var shown: Array = [{"film": str(Index.data(key).get("opening", "")), "stage": 0}, {"film": str(Index.data(key).get("ending", "")), "stage": last}]
-	for line: Dictionary in TalkCues.read(Registry.talk(key)):
-		for said: Dictionary in [line] + line.get("then", []):
-			var picture: Variant = said.get("picture")
-			if not picture is Dictionary or str(picture.get("kind", "")) != "film": continue
-			var at := ids.find(str(line.get("stage", "")))
-			shown.append({"film": str(picture.look), "stage": at if at >= 0 else 0 if str(line.get("on", "open")) == "open" else last})
+	var story: Dictionary = Dressing.STORIES.get(key, {})
+	for talk: String in story.get("pictures", {}):
+		var when: Dictionary = story.get("places", {}).get(talk, TalkScript.cue(talk))
+		for picture: Dictionary in story.pictures[talk]:
+			# One that is still to be made is passed over in the game too.
+			if str(picture.get("kind", "")) != "film" or not ResourceLoader.exists(ENDINGS + str(picture.look) + ".gd"): continue
+			var at := ids.find(str(when.get("stage", "")))
+			shown.append({"film": str(picture.look), "stage": at if at >= 0 else 0 if str(when.on) == "open" else last})
 	return shown.filter(func(each: Dictionary) -> bool: return not str(each.film).is_empty())
 
 func _places(film: String) -> Dictionary:

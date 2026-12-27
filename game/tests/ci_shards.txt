@@ -584,6 +584,11 @@ step_seats 3
 sticker_maker 1
 stone_hops 1
 store_loading_feedback 2
+story_layer 2
+story_lint 1
+story_looks 3
+story_on 1
+story_talks 2
 string_line_breaks 1
 subclass_statics 2
 subscription_access 3

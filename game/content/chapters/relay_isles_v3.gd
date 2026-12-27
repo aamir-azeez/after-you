@@ -32,6 +32,7 @@ const DATA := {
 	# The garden crossing: the meadow shores, the plank relay isle and the
 	# cottage garden.
 	"dressing": "res://content/dressing/relay_isles.gd",
+	"story": "res://content/story/relay_isles.gd",
 	"beds": ["layer_relay_isles"],
 	# The seed is the seed every world draws, its pedestal First Steps' stone drum,
 	# its nest the relay socket and the garden a planter (kit/pieces/socket.gd).
