@@ -413,7 +413,7 @@ func _clearance(world: Node3D, kit: RefCounted, where: String) -> void:
 	box = box.grow(1.0)
 	var cells := _triangles(world, kit, box)
 	for link: Dictionary in drawn_links:
-		var radius: float = link.radius
+		var radius: float = ControlLinks.rope_of(link) if link.style == "crank" else float(link.radius)
 		var worst := INF
 		var culprit := ""
 		var at := Vector3.ZERO

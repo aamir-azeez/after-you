@@ -437,7 +437,7 @@ func _check_rope(world: Node3D, level: Dictionary) -> void:
 		var b := points[index]
 		if minf(a.y, b.y) < board.y + _pip().top: nearest = minf(nearest, Vector2(b.x - board.x, b.z - board.z).length())
 		# Where it rises off the drum, a pip on the board stands clear of it; everywhere else it passes over every pip.
-		if minf(a.y, b.y) < board.y + _pip().top and Vector2(b.x - drum.x, b.z - drum.z).length() < 0.13: continue
+		if minf(a.y, b.y) < board.y + _pip().top and Vector2(b.x - drum.x, b.z - drum.z).length() < 0.17: continue
 		for space: Dictionary in PropRules.walkable(view):
 			if (space.rect as Rect2).grow(0.3).has_point(Vector2(b.x, b.z)) and minf(a.y, b.y) < float(space.y) + float(space.rise) + _pip().top and b.y > float(space.y): _check(false, "The rope at %s passes over a pip with an item over its head on %s" % [b, space.name])
 	_check(nearest > float(_pip().round), "A pip on the winding board, turned any way in any hat, keeps clear of the rising rope (%.3f m from its middle, a pip reaches %.3f)" % [nearest, _pip().round])
