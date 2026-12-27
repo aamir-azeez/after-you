@@ -1,0 +1,171 @@
+extends Control
+## The stamp book: one open book with every level at once, two pages of names, each with its stamp or the dimple waiting
+## for it. Drawn when it opens and when the screen changes, never otherwise. The sizes are those of an 812 x 375 screen,
+## scaled to the room there is.
+const PageFrame = preload("res://presentation/kit/page_frame.gd")
+const PageMargin = preload("res://presentation/kit/page_margin.gd")
+const ShopKit = preload("res://presentation/kit/shop_kit.gd")
+const SafeArea = preload("res://presentation/safe_area.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const StampBook = preload("res://services/stamp_book.gd")
+const Look = preload("res://presentation/stamp_book/stamp_look.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+
+const BOOK := Vector2(764, 312)
+const PAGE_WIDE := 360.0
+const PAGE_TALL := 292.0
+const NAME_INK := Color("193d39")
+const NAME_WAITING := Color("6d6a55")
+const DIMPLE := Color("ebe3cc")
+const DIMPLE_EDGE := Color("d6ccae")
+const DIMPLE_LIP := Color("fffdf4")
+## Each stamp sits a little off its place, as pressed by hand.
+const JITTER := [Vector2(-3, 1), Vector2(4, -2), Vector2(0, 3), Vector2(3, 2), Vector2(-4, -1), Vector2(2, 0)]
+
+var back_button: Button
+## [{"level": id, "title": the chapter's name, "cleared": whether it is}] in the order the book lists them.
+var _levels: Array = []
+var _book: Control
+var _stamps: Array[Control] = []
+var _names: Array[Label] = []
+var _grain: Texture2D
+var _title_font: Font
+## How many times the book was painted (a test reads it: never while nothing changes).
+var painted := 0
+
+func _init(title_font: Font, levels: Array, back: Callable) -> void:
+	name = "StampBook"
+	_levels = levels
+	_title_font = title_font
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	SafeArea.backdrop(self).draw.connect(_stars)
+	var margin := PageMargin.new(22, 16)
+	add_child(margin)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 12)
+	margin.add_child(outer)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 16)
+	outer.add_child(header)
+	back_button = PageFrame.back_square("StampBookBack", "Back", back)
+	header.add_child(back_button)
+	var title := ShopKit.text(PlayerCopy.STAMP_BOOK, 40, UiTokens.CREAM)
+	title.name = "StampBookTitle"
+	if title_font != null: title.add_theme_font_override("font", title_font)
+	header.add_child(title)
+	_book = Control.new()
+	_book.name = "StampBookPages"
+	_book.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_book.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book.draw.connect(_paint)
+	_book.resized.connect(_lay_out)
+	outer.add_child(_book)
+	for entry: Dictionary in _levels:
+		var label := Label.new()
+		label.name = "Name_" + str(entry.level).replace("-", "_")
+		label.text = str(entry.title)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.max_lines_visible = 2
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if title_font != null: label.add_theme_font_override("font", title_font)
+		var kind := StampBook.stamp(entry.level, entry.cleared)
+		label.set_meta(&"stamp", kind)
+		label.accessibility_name = label.text if kind == StampBook.EMPTY else "%s, %s" % [label.text, PlayerCopy.DUEL_FINISHED]
+		label.add_theme_color_override("font_color", NAME_WAITING if kind == StampBook.EMPTY else NAME_INK)
+		label.add_theme_constant_override("line_spacing", 0)
+		_book.add_child(label)
+		_names.append(label)
+
+func _notification(what: int) -> void:
+	# The screen's pixels may have changed without its own size changing.
+	if what == NOTIFICATION_APPLICATION_RESUMED and is_instance_valid(_book): _book.queue_redraw()
+
+## Where the book's top left corner is in its room, and how large a board unit is.
+func _scale() -> Dictionary:
+	var k := maxf(0.1, minf(_book.size.x / BOOK.x, _book.size.y / BOOK.y))
+	return {"k": k, "at": ((_book.size - BOOK * k) * 0.5).floor()}
+
+## Each page holds half the levels: three across and two down, more of each when there are more levels.
+func _grid() -> Dictionary:
+	var per_page := maxi(1, ceili(_levels.size() / 2.0))
+	var rows := 2 if per_page <= 8 else 3
+	var columns := maxi(3, ceili(float(per_page) / rows))
+	var cell := Vector2(PAGE_WIDE / columns, PAGE_TALL / rows)
+	return {"per_page": per_page, "columns": columns, "cell": cell, "side": minf(100.0, minf(cell.x - 18.0, cell.y - 44.0))}
+
+## The top left of level `index`'s cell, in board units from the book's corner.
+func _cell(index: int, grid: Dictionary) -> Vector2:
+	var page: int = index / int(grid.per_page)
+	var place: int = index % int(grid.per_page)
+	return Vector2(16.0 + page * 374.0, 14.0) + Vector2(place % int(grid.columns), place / int(grid.columns)) * Vector2(grid.cell)
+
+func _lay_out() -> void:
+	var fit := _scale()
+	var k: float = fit.k
+	var grid := _grid()
+	var cell: Vector2 = grid.cell
+	var side: float = grid.side
+	var sharp := get_viewport().get_screen_transform().get_scale().x if is_inside_tree() else 1.0
+	for stamp: Control in _stamps:
+		_book.remove_child(stamp)
+		stamp.queue_free()
+	_stamps.clear()
+	for index in range(_levels.size()):
+		var entry: Dictionary = _levels[index]
+		var label := _names[index]
+		var kind: String = label.get_meta(&"stamp")
+		var corner := _cell(index, grid)
+		if kind != StampBook.EMPTY:
+			var stamp := Look.stamp(entry.level, kind == StampBook.PICTURE, side * k, sharp)
+			stamp.name = "Stamp_" + str(entry.level).replace("-", "_")
+			var middle: Vector2 = corner + Vector2(cell.x * 0.5, side * 0.5) + JITTER[(index * 5) % JITTER.size()]
+			stamp.position = fit.at + middle * k - stamp.size * 0.5
+			_book.add_child(stamp)
+			_stamps.append(stamp)
+		var font_size := maxi(8, int(12.5 * k))
+		label.add_theme_font_size_override("font_size", font_size)
+		label.position = fit.at + (corner + Vector2(1.0, side + 3.0)) * k
+		label.size = Vector2((cell.x - 2.0) * k, 0)
+	_book.queue_redraw()
+
+func _paint() -> void:
+	painted += 1
+	var fit := _scale()
+	var k: float = fit.k
+	var at: Vector2 = fit.at
+	var place := func(x: float, y: float, w: float, h: float) -> Rect2: return Rect2(at + Vector2(x, y) * k, Vector2(w, h) * k)
+	Look.cover(_book, place.call(0, 0, BOOK.x, BOOK.y), k)
+	Look.paper(_book, place.call(8, 6, 374, 300), k, -1)
+	Look.paper(_book, place.call(382, 6, 374, 300), k, 1)
+	if _grain == null: _grain = _make_grain()
+	_book.draw_texture_rect(_grain, place.call(10, 8, 744, 296), true, Color(0.45, 0.38, 0.22, 0.09))
+	# The fold down the middle.
+	var fold: Rect2 = place.call(366, 6, 32, 300)
+	var shade := Color(0.31, 0.235, 0.098, 0.22)
+	var clear := Color(shade, 0.0)
+	var mid := fold.position.x + fold.size.x * 0.5
+	for half: Array in [[fold.position.x, mid, clear, shade], [mid, fold.end.x, shade, clear]]:
+		_book.draw_polygon(PackedVector2Array([Vector2(half[0], fold.position.y), Vector2(half[1], fold.position.y), Vector2(half[1], fold.end.y), Vector2(half[0], fold.end.y)]), PackedColorArray([half[2], half[3], half[3], half[2]]))
+	var grid := _grid()
+	var side: float = grid.side
+	for index in range(_levels.size()):
+		if _names[index].get_meta(&"stamp") != StampBook.EMPTY: continue
+		var middle: Vector2 = at + (_cell(index, grid) + Vector2(Vector2(grid.cell).x * 0.5, side * 0.5)) * k
+		var radius := side * 0.39 * k
+		_book.draw_circle(middle + Vector2(0, k), radius + k * 0.5, DIMPLE_LIP, true, -1.0, true)
+		_book.draw_circle(middle, radius, DIMPLE, true, -1.0, true)
+		_book.draw_circle(middle, radius, DIMPLE_EDGE, false, 2.0 * k, true)
+
+static func _make_grain() -> Texture2D:
+	var noise := FastNoiseLite.new()
+	noise.seed = 5
+	noise.frequency = 0.35
+	return ImageTexture.create_from_image(noise.get_seamless_image(128, 128))
+
+## A few faint specks on the backdrop, the same every time.
+func _stars() -> void:
+	var sky := get_child(0) as ColorRect
+	for index in range(46):
+		var spot := Vector2(fmod(index * 271.0 + 83.0, maxf(1.0, sky.size.x)), fmod(index * 181.0 + 47.0, maxf(1.0, sky.size.y)))
+		sky.draw_circle(spot, 2.0 + index % 2, Color(0.81, 0.89, 0.72, 0.25 + 0.1 * (index % 4)))

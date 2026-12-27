@@ -16,6 +16,10 @@ const ScreenSwitch = preload("res://services/screen_switch.gd")
 const LeaveRoute = preload("res://services/leave_route.gd")
 const HomeKeepsakes = preload("res://services/home_keepsakes.gd")
 const ChapterCompletion = preload("res://presentation/chapter_completion.gd")
+const StampBook = preload("res://services/stamp_book.gd")
+const HomeKeepsakeStates = preload("res://services/home_keepsake_states.gd")
+const StampPage = preload("res://presentation/stamp_book/stamp_page.gd")
+const StampScene = preload("res://presentation/stamp_book/stamp_scene.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
@@ -112,6 +116,7 @@ const LeaderboardRuns = preload("res://services/leaderboard_runs.gd")
 const BoardFeedbackFlow = preload("res://presentation/board_feedback_flow.gd")
 ## Meta on the control that leaves a screen (see _mark_screen_back).
 const SCREEN_BACK := &"screen_back"
+const MODE_STAMPS := "stamp_book"
 ## The icon looks a card button can ask for (_button); no look is the plain one.
 const BACK_LOOK := "back"
 const DELETE_LOOK := "delete"
@@ -735,6 +740,43 @@ func _clear_overlay() -> void:
 		child.queue_free()
 	overlay.visible=true
 
+## Home's look at the stamp book: whether it is there yet, from the marks Home's keepsakes read.
+func _refresh_stamp_button() -> void:
+	if not StampBook.on() or not is_instance_valid(home_menu_view) or not home_menu_view.is_inside_tree(): return
+	StampBook.sync(_cleared_levels())
+	if home_menu_view.show_stamps(StampBook.is_open()) and is_instance_valid(home_stage_view): home_stage_view.set_header_actions(home_menu_view.header_actions())
+
+## The level ids this player has cleared, any way: the keepsake marks, and finished rooms they do not show yet.
+func _cleared_levels() -> Array:
+	var cleared: Array = []
+	for item: Dictionary in HomeKeepsakeStates.states(HomeKeepsakeStates.entries(false), _keepsake_earned(), _hard_marks(), true).items:
+		if item.base: cleared.append(item.id)
+	if api != null:
+		for key: String in room_hub_flow.known_rooms().finished: cleared.append(key.get_slice("@", 0))
+	return cleared
+
+## The open stamp book, else null.
+var stamp_page: Control
+var _stamp_scene: RefCounted
+
+func _open_stamp_book() -> void:
+	if mode != "home" or application_backgrounded or _top_modal() != null or not StampBook.is_open(): return
+	var cleared := _cleared_levels()
+	var levels: Array = []
+	var free_only := _paid_content_hidden()
+	for key: String in ChapterRegistry.offered_keys():
+		var level := key.get_slice("@", 0)
+		var chapter: Dictionary = ChapterRegistry.descriptor(key)
+		if (free_only and chapter.premium) or levels.any(func(entry: Dictionary) -> bool: return entry.level == level): continue
+		levels.append({"level": level, "title": str(chapter.title), "cleared": level in cleared})
+	mode = MODE_STAMPS
+	_clear_overlay()
+	stamp_page = StampPage.new(title_font, levels, _show_home)
+	overlay.add_child(stamp_page)
+	_mark_screen_back(stamp_page.back_button)
+	_stamp_scene = StampScene.new()
+	_stamp_scene.open(stamp_page, soundscape, bool(saves.data.settings.get("reduced_motion", false)), func() -> Button: return _button(PlayerCopy.TALK_SKIP, Callable(), false))
+
 ## Picture mode over Home: the island's pips hold still while it is open.
 func _open_picture() -> void:
 	if mode != "home" or application_backgrounded or _picture_open() or _top_modal() != null or not is_instance_valid(world): return
@@ -837,7 +879,7 @@ func _show_home() -> void:
 	var menu := HomeMenu.new()
 	overlay.add_child(menu)
 	# A tap made while the room session is still busy waits on the Play button (RoomHubFlow.open_from_home).
-	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"profile":_open_profile_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall,"picture":_open_picture},title_font)
+	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"profile":_open_profile_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall,"picture":_open_picture,"stamps":_open_stamp_book},title_font)
 	home_menu_view = menu
 	# A toast up while Home's menu moves, hides or goes is placed again.
 	for moved: Signal in [menu.item_rect_changed, menu.visibility_changed, menu.tree_exited]: moved.connect(ToastSpot.hook(&"changed"))
@@ -847,6 +889,7 @@ func _show_home() -> void:
 	OfflineHold.hold_online(menu.duels_button)
 	OfflineHold.hold_platform(menu.friends_button)
 	OfflineHold.hold_online(menu.leaderboard_button)
+	_refresh_stamp_button()
 	menu.show_leaderboard(_leaderboards_offered())
 	# A tap on the player's own pip opens the Wardrobe too (presentation/home_stage.gd own_pip_tapped).
 	home_stage.own_pip_tapped = _open_wardrobe_from_pip
@@ -2322,7 +2365,7 @@ func _service_world_cover() -> void:
 	if shade_id != _backdrop_shade_id: _start_backdrop(shade)
 	elif shade != null and not _backdrop_ready and is_instance_valid(_backdrop_view): _finish_backdrop(shade)
 	# A shared replay draws its own world, even over Friends (a leaderboard run) or Duels (the other pair's run).
-	var covered := not is_instance_valid(shared_replay_child) and (friends_flow.is_open() or duels_flow.is_open() or room_hub_flow.is_open() or settings_flow.is_open() or is_instance_valid(safety_screen) or (shade != null and _backdrop_ready))
+	var covered := not is_instance_valid(shared_replay_child) and (is_instance_valid(stamp_page) and stamp_page.is_inside_tree() or friends_flow.is_open() or duels_flow.is_open() or room_hub_flow.is_open() or settings_flow.is_open() or is_instance_valid(safety_screen) or (shade != null and _backdrop_ready))
 	if not covered and _backdrop_still != null:
 		_backdrop_still = null
 		_backdrop_key = []
@@ -2812,6 +2855,7 @@ func _service_home_keepsakes(delta: float) -> void:
 		if keepsake_stamp != _home_keepsake_stamp:
 			_home_keepsake_stamp = keepsake_stamp
 			home_stage_view.set_keepsakes(_keepsake_earned())
+			_refresh_stamp_button()
 		if _home_hard_now() != _home_hard_stamp: _set_home_hard(home_stage_view)
 		var offer := overlay.get_node_or_null("HomeFullJourney") as Button
 		if offer != null: offer.visible = _full_journey_offered()

@@ -91,6 +91,8 @@ const HardMode = preload("res://services/hard_mode.gd")
 const HardRunFlow = preload("res://presentation/hard_run_flow.gd")
 const RunReplayFlow = preload("res://presentation/run_replay_flow.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
+const StampBook = preload("res://services/stamp_book.gd")
+const StampLanding = preload("res://presentation/stamp_book/stamp_landing.gd")
 const RoomRefreshFlow = preload("res://presentation/room_refresh_flow.gd")
 # Short status labels for the shared waiting panel (concept 06).
 const WAITING_FOR_FRIEND := "Waiting for friend"
@@ -864,6 +866,7 @@ func _show_ready() -> void:
 		_show_completed()
 		return
 	_saw_unfinished = true
+	if online_session != null: StampBook.waiting(_room_id(), chapter_key)
 	# An earlier stage's finish is not the chapter's, and nothing sent is still unconfirmed.
 	_ending_due = false
 	_unconfirmed_hash = ""
@@ -3453,6 +3456,7 @@ func _show_completed() -> void:
 		_present_stage_history(definition.stages[-1],start)
 		world.present(sim.snapshot(), true)
 	mode = "complete"
+	if not _solo_replay_only: StampBook.finished(chapter_key, _ending_due, _room_id())
 	# The reward is claimed before the ending, so closing the app during it loses nothing.
 	if _ending_due: _claim_solo_finish()
 	# A chapter finished just now plays its ending first, then its card.
@@ -3484,6 +3488,7 @@ func _draw_completed(finished_now: bool) -> void:
 		_ring_bell_sound()
 		soundscape.duck(Soundscape.CARD_DUCK)
 	_claim_solo_finish()
+	_add_stamp.call_deferred()
 	if hard_flow.complete(): return
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
@@ -3587,6 +3592,23 @@ func _end_heading() -> String:
 ## The finished chapter's Watch the ending: its scene again, then the card.
 func _watch_ending() -> void:
 	if mode == "complete": ending_flow.play(_draw_completed.bind(false))
+
+## This screen's friend room, "" solo.
+func _room_id() -> String:
+	if online_session == null or journey == null or not journey.has_method("snapshot"): return ""
+	return str(journey.snapshot().get("room_id", ""))
+
+## Whether this visit's finish card has the level's new picture stamp beside it: it lands once, and stays with the card.
+var _stamp_here := false
+
+func _add_stamp() -> void:
+	if mode != "complete" or not is_instance_valid(overlay) or overlay.has_node("StampLanding"): return
+	var fresh := not _solo_replay_only and StampBook.due(chapter_key)
+	if fresh:
+		_stamp_here = true
+		StampBook.landed(chapter_key)
+	if not _stamp_here: return
+	overlay.add_child(StampLanding.new(chapter_key.get_slice("@", 0), title_font, fresh, bool(settings.get("reduced_motion", false)), soundscape))
 
 ## The player's worn Bell sound (services/outfit.gd bell_sound), once per
 ## visit to this screen, BELL_AFTER seconds after the end card of a chapter

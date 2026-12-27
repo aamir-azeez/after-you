@@ -4264,3 +4264,6 @@ const TALK_GO_ON := "Tap to continue"
 const TALK_ORANGE := "Orange pip"
 const TALK_BLUE := "Blue pip"
 const TALK_BOTH := "Both pips"
+## The stamp book (presentation/stamp_book/).
+const STAMP_BOOK := "Pipsport"
+const STAMP_NEW := "New stamp"

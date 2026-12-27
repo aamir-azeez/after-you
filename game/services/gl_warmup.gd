@@ -25,6 +25,7 @@ const Typed = preload("res://services/typed_values.gd")
 ##   save or replay reads it. tests/test_gl_warmup_coverage.gd fails when a
 ##   chapter draws a key missing here.
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
+const STAMP_INK = preload("res://presentation/stamp_book/ink.gdshader")
 const SpaceBackdrop = preload("res://presentation/kit/space_backdrop.gd")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const SpiritFace = preload("res://presentation/spirit_face.gd")
@@ -246,7 +247,7 @@ static func order(first: String) -> Array:
 
 ## Every ShaderMaterial shader the worlds draw (then worn cosmetics and the race ghost's face).
 static func shaders() -> Array[Shader]:
-	return [SpiritFace.SHADER, LabelBubble.body_material(false, false).shader, LabelBubble.body_material(false, true).shader, ObjectMotionTrail.SOFT_SHADER, SeedMotionTrail.PATH_SHADER, GoalBeacon.SHADER, SPIRIT_FACE_TIDE, SPIRIT_BODY_TIDE, SPIRIT_FACE_GHOST, FallEffect.SHADER, PairTags.SHADER, SPIRIT_FACE_PATTERN, SPIRIT_BODY_PATTERN, TRAIL, RouteBarriers.SHADER, WATER_SURFACE, FALLS_WATER, FogCover._cover_shader(), ContactShadows.SHADER, ContactShadows.SHADE_SHADER, FootprintTrail.SHADER, SEABED, HoseRun.FX_SHADER, HoseRun.SHADER, HoseRun.STEAM_SHADER, SplashBurst.CLIP]
+	return [SpiritFace.SHADER, LabelBubble.body_material(false, false).shader, LabelBubble.body_material(false, true).shader, ObjectMotionTrail.SOFT_SHADER, SeedMotionTrail.PATH_SHADER, GoalBeacon.SHADER, SPIRIT_FACE_TIDE, SPIRIT_BODY_TIDE, SPIRIT_FACE_GHOST, FallEffect.SHADER, PairTags.SHADER, SPIRIT_FACE_PATTERN, SPIRIT_BODY_PATTERN, TRAIL, RouteBarriers.SHADER, WATER_SURFACE, FALLS_WATER, FogCover._cover_shader(), ContactShadows.SHADER, ContactShadows.SHADE_SHADER, FootprintTrail.SHADER, SEABED, HoseRun.FX_SHADER, HoseRun.SHADER, HoseRun.STEAM_SHADER, SplashBurst.CLIP, STAMP_INK]
 
 ## A material with exactly that key (a small white texture for each texture).
 static func material_for(key: Dictionary) -> StandardMaterial3D:
