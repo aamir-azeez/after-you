@@ -42,6 +42,8 @@ const Raft = preload("res://presentation/kit/pieces/raft.gd")
 const Sets = preload("res://content/space/sets.gd")
 const Swings = preload("res://core/physical/swings.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
+const DriveLine = preload("res://presentation/kit/drive_line.gd")
+const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const RopeLadder = preload("res://presentation/kit/pieces/rope_ladder.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
 const Fog = preload("res://presentation/kit/fog.gd")
@@ -51,6 +53,7 @@ const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
+const Pad = preload("res://presentation/kit/pieces/pad.gd")
 const RimWheel = preload("res://presentation/kit/pieces/rim_wheel.gd")
 ## A brake rope's colour, radius and the brass eye it ties on (m).
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
@@ -80,6 +83,8 @@ var _pulls: Dictionary = {}
 ## at each stop], "half": the deck's half size (m), "lift": bool, "shown": m, "target": m, "at": the stop it
 ## goes to, "hurry": bool (ride_off)}]
 var _platforms: Array = []
+## The drive lines geared to a wheel: [{"line", "lift", "ride" (its _platforms entry), "pad", and the hoist its windlass winds: "current", "hoist" (its start spot)}].
+var _drives: Array = []
 ## The wheels a belt joins already: [x, x cm, way].
 var _belted: Array = []
 ## Whether the last snapshot was of a finished stage.
@@ -246,6 +251,7 @@ func build(lantern_spots: Dictionary) -> void:
 			# On water, its hull foams where it meets the surface (kit/waterline_foam.gd): the world with water says where it stands.
 			if _world.has_method("ride_water_under"): _world.ride_water_under(centres[0], entry.piece.set_level)
 		_platforms.append(entry)
+	_build_drives()
 	for swing: Dictionary in _view.get("swings", []):
 		var id := str(swing.id)
 		_swing_defs[id] = swing
@@ -290,6 +296,49 @@ func _tie_brake(swing: Dictionary, piece: RefCounted) -> void:
 	if pad == null or pad.style != "crank": return
 	var tie: Vector3 = piece.rope_point()
 	pad.tie_rope(tie, _world.terrain, pad.ROPE_WIDTH, true)
+
+## The dressing's drive lines (kit/drive_line.gd) this stage has the pad and the wheel for: each
+## stands from its pad's lever to the gear on the wheel's hub, and turns with the wheel.
+func _build_drives() -> void:
+	for data: Dictionary in _world.dressing.get("drives", []):
+		var pad: Variant = _world.pad_pieces.get(str(data.get("from", "")))
+		var entry: Dictionary = {}
+		for platform: Dictionary in _platforms:
+			if str(platform.id) == str(data.get("axle", "")): entry = platform
+		if pad == null or entry.is_empty() or not entry.lift: continue
+		var mount: Dictionary = entry.piece.axle_mount()
+		if mount.is_empty(): continue
+		var line: RefCounted = DriveLine.build(data, {"pad": pad.at, "pad_half": Pad.board_half(pad.radius), "mount": mount}, _world.terrain, DriveLine.colors_of(ControlLinks.look_of(_world)))
+		_drives.append({"line": line, "lift": entry.piece, "ride": entry, "pad": pad, "from": str(data.from), "winder": str(data.get("winder", ""))})
+		# The windlass it turns too stands clear of pips: its rope goes up a mast.
+		if _world.pad_pieces.has(_drives.back().winder): _world.pad_pieces[_drives.back().winder].masted = true
+		# The drive is the pad's link to the wheel: no pipe is drawn for it.
+		for stop: String in entry.stops: _shown.append([str(data.from), stop])
+	_turn_drives()
+
+## A drive's wheel turns on past its ride's end while the load its windlass winds is still on its way and its pad is held.
+func _drive_on(delta: float) -> void:
+	for drive: Dictionary in _drives:
+		var ride: Dictionary = drive.ride
+		drive.lift.turn_on(delta, drive.current.left(drive.hoist) if drive.has("hoist") and drive.pad.held() and float(ride.shown) >= float(ride.heights.max()) else 0.0)
+
+## Each drive's end at a windlass follows the hoist that windlass winds (`current`, kit/pieces/current.gd): it is the
+## pad's link to that hoist.
+func tie_drives(current: RefCounted) -> void:
+	for drive: Dictionary in _drives:
+		var hoist: Dictionary = current.join(drive.winder, drive.line)
+		if hoist.is_empty(): continue
+		drive.merge({"current": current, "hoist": hoist.spot})
+		drive.line.tie_windlass(_world.pad_pieces[drive.winder], hoist)
+		_shown.append([drive.from, "current:" + str(hoist.spot)])
+
+## Every drive line turns with the wheel it is geared to.
+func _turn_drives() -> void:
+	for drive: Dictionary in _drives:
+		drive.line.set_turn(drive.lift.rim_turn())
+		# The pad's board sinks while it is held: the drive's lever, rod and crank follow it.
+		drive.line.set_press((Pad.BOARD_TOP - float(drive.pad.top())) / Pad.BOARD_SINK)
+
 
 ## A cabin on a big wheel ("rim"): the first on each wheel stands the wheel too, tied to every "crank" pad that winds it. A
 ## pad that winds more than one has its rope to the nearest, and belts take it on from there.
@@ -352,6 +401,7 @@ func present(state: Dictionary, immediate: bool) -> void:
 				entry.shown = entry.target
 				entry.piece.set_height(entry.shown)
 				entry.piece.arrive(0.0)
+				if entry.piece.style == "wheel": entry.piece.turn_on(INF, 0.0)
 		elif entry.has("rim"):
 			entry.piece.set_ride(index, state.get("rims", {}).get(entry.id, {}), immediate)
 			if bool(state.get("complete", false)) and not _done and not immediate: entry.piece.celebrate()
@@ -370,6 +420,7 @@ func present(state: Dictionary, immediate: bool) -> void:
 			if str(player.get("surface_id", "")) == id or (at.distance_to(ladder.foot) < FOOT_REACH and height < float(ladder.low) + 0.2): hung = true
 		ladder.piece.reduced_motion = _world.reduced_motion
 		ladder.piece.set_pulled(not hung, immediate)
+	_turn_drives()
 	if fog != null: fog.present(state.get("levers", {}))
 	if cover != null: cover.present(state.get("levers", {}))
 	var beats: Dictionary = state.get("swings", {})
@@ -506,6 +557,8 @@ func advance(delta: float) -> void:
 				entry.hurry = false
 				entry.piece.arrive(float(entry.target) - was)
 		elif entry.piece.moving(): entry.piece.advance(delta)
+	_drive_on(maxf(delta, 0.0))
+	_turn_drives()
 
 ## The fog's slow drift at `seconds` on the world's clock (each frame unless
 ## motion is reduced).
@@ -564,6 +617,7 @@ func moving_nodes() -> Array:
 	var nodes: Array = []
 	for entry: Dictionary in _platforms: nodes.append_array(entry.piece.moving_parts())
 	for ladder: Dictionary in _ladders.values(): nodes.append_array(ladder.piece.moving_parts())
+	for drive: Dictionary in _drives: nodes.append_array(drive.line.moving_parts())
 	if fog != null: nodes.append(fog.node)
 	if cover != null: nodes.append(cover.node)
 	nodes.append_array(_curtains.values())

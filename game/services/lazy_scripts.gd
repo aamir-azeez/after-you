@@ -20,6 +20,12 @@ extends RefCounted
 ## Exactly one thread requests and one collects each queued load: the engine
 ## keeps one user token per path, and a second request and get took the other
 ## waiter's result or left it hanging for good (4.7.2, test_chapter_loading_card).
+## Only the main thread ever collects: on any other thread load_threaded_get
+## waits for the main loop's next deferred calls when the load connected
+## resources to each other (a scene's materials, 4.7.2 _load_complete_inner),
+## and a main thread waiting here runs none, so both hung for good
+## (test_lazy_scripts _connected). A load that ends with nobody collecting is
+## handed over from the cache and its token collected later (_settle).
 ## A load asked for inside a load (a script's static setup loading another)
 ## runs on that thread as part of it.
 ##
@@ -81,12 +87,15 @@ static var _running := false
 ## part of that work, never a new turn.
 static var _waiting_in_engine: Dictionary = {}
 ## The queued load in flight is requested (its engine token exists), who
-## collects it (0 nobody yet, 1 the runner, 2 the main thread) and what the main
-## thread collected for the runner. Exactly one thread asks the engine for it.
+## finishes it (0 nobody yet, 1 the runner, 2 the main thread) and what the main
+## thread collected for the runner.
 static var _requested := false
 static var _collector := 0
 static var _collected: Variant = null
 static var _collected_ready := false
+## Ended loads whose engine token the main thread has yet to collect, and how many.
+static var _owed: Array[String] = []
+static var _owing := 0
 
 ## Whether value is a live object whose script is the one at path, or extends
 ## it (what `value is Script` says), without loading that script.
@@ -103,7 +112,7 @@ static func is_a(value: Variant, path: String) -> bool:
 static func fetch(path: String) -> Variant:
 	if path.is_empty(): return null
 	var held := _complete(path)
-	if held != null: return held
+	if held != null: return _settled(held)
 	# Inside a load (a static setup), here or on a pool task of the queued load in flight: part
 	# of that load's work. Any other pool task takes its turn like a thread.
 	if _in_engine() or (WorkerThreadPool.get_caller_task_id() != -1 and _queued_in_flight()): return _load_inside(path)
@@ -126,7 +135,7 @@ static func fetch(path: String) -> Variant:
 			var loaded_ahead: Variant = _done[path]
 			if not asked: _done.erase(path)
 			_lock.unlock()
-			return loaded_ahead
+			return _settled(loaded_ahead)
 		# The slot is free, or this thread holds it already (a load inside its own load).
 		if _inflight.is_empty() or _starter == id:
 			var own := _inflight.is_empty()
@@ -136,6 +145,7 @@ static func fetch(path: String) -> Variant:
 				_begin_load()
 			if ahead and not asked: _queue.erase(path)
 			_lock.unlock()
+			_settled(null) # A token of path left from before would answer for it.
 			var result := ResourceLoader.load(path)
 			if own: _end_own()
 			return result
@@ -144,7 +154,7 @@ static func fetch(path: String) -> Variant:
 		held = _complete(path)
 		if held != null:
 			if not asked: drop(path)
-			return held
+			return _settled(held)
 	return null
 
 ## The queue has path for an asker already. Under the lock.
@@ -225,7 +235,7 @@ static func take(path: String) -> Variant:
 			var result: Variant = _done[path]
 			_done.erase(path)
 			_lock.unlock()
-			return result
+			return _settled(result)
 		_queue.erase(path)
 		_unwanted.erase(path)
 		var loading := _inflight == path and _starter == 0
@@ -300,6 +310,7 @@ static func release() -> void:
 	# going; then the task has only its return left.
 	while _queued_in_flight(): _wait_turn()
 	if runner != -1: WorkerThreadPool.wait_for_task_completion(runner)
+	_settle()
 	_lock.lock()
 	_done.clear()
 	_unwanted.clear()
@@ -337,10 +348,11 @@ static func _run_queue() -> void:
 		_loads -= 1
 		_lock.unlock()
 
-## The runner's side of a queued load: polls it, never waiting in the engine
-## while it runs (a load that needs the main thread would hold the main thread
-## up if it waited for this task), and collects it once done, unless the main
-## thread collected it meanwhile (_wait_turn).
+## The runner's side of a queued load: polls it, never waiting in the engine (a
+## load that needs the main thread would hold the main thread up if it waited
+## for this task). Once it ends its result comes from the cache, where the
+## engine keeps it until its token is collected, unless the main thread
+## collected it meanwhile (_wait_turn).
 static func _collect(path: String) -> Variant:
 	_lock.lock()
 	_requested = true
@@ -354,10 +366,32 @@ static func _collect(path: String) -> Variant:
 		var result: Variant = _collected
 		if handed: _collected = null
 		_lock.unlock()
-		if mine: return _engine_get(path)
 		if handed: return result
+		if mine:
+			result = ResourceLoader.get_cached_ref(path)
+			_lock.lock()
+			_owed.append(path)
+			_owing += 1
+			_lock.unlock()
+			Callable(fetch(SCRIPT_PATH), "_settle").call_deferred()
+			return result
 		OS.delay_usec(500)
 	return null
+
+## value, once the connections of what the queue loaded are made (main thread).
+static func _settled(value: Variant) -> Variant:
+	if _owing > 0 and _on_main(): _settle()
+	return value
+
+## Collects the tokens of ended loads, which also makes the connections between
+## their resources. Main thread; never waits.
+static func _settle() -> void:
+	_lock.lock()
+	var owed := _owed
+	_owed = []
+	_owing = 0
+	_lock.unlock()
+	for path: String in owed: _engine_get(path)
 
 ## Frees the slot this thread's own load held.
 static func _end_own() -> void:

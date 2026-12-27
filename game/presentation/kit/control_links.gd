@@ -61,9 +61,13 @@ const CarriedItems = preload("res://core/physical/carried_items.gd")
 ## caps, the timber of sheave posts, the brass of eyes, the clearance
 ## radius (m) a way keeps and the bead's colour. The rope is the rope bridge's own rope
 ## (kit/pieces/parts.gd ROPE_TAN), so a link's rope and a bridge's rails are one material.
+## The "drive" palette of a look (kit/drive_line.gd): the slots of drive_line.glb. This one is the wooden
+## mill's, the wheel ride's own timber and iron (kit/pieces/lift.gd), so a drive line matches the wheel.
+## A look for another level paints them another way (grey steel, painted) with no other code.
+const WOOD_DRIVE := {"wood": Parts.TIMBER_LIGHT, "wood_dark": Parts.TIMBER_DARK, "metal": Parts.IRON}
 const LOOKS := {
-	"workshop": {"rope": Parts.ROPE_TAN, "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
-	"harbour": {"rope": Parts.ROPE_TAN, "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
+	"workshop": {"rope": Parts.ROPE_TAN, "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666"), "drive": WOOD_DRIVE},
+	"harbour": {"rope": Parts.ROPE_TAN, "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0"), "drive": WOOD_DRIVE},
 }
 const DEFAULT_STYLE := "workshop"
 ## The "link" look (a LOOKS key) the world's level draws, else the default.
@@ -524,7 +528,7 @@ func _dock(link: Dictionary) -> void:
 		for index in range(1, drawn.size()): length += drawn[index - 1].distance_to(drawn[index])
 		link["dlength"] = length
 		var holds: Array[Vector3] = [drawn[0], drawn[1]]
-		var verdict := LinkChooser.verdict(_sagged(holds) if rope else drawn, rope, ROPE_RADIUS if rope else float(link.radius), _surfaces)
+		var verdict := LinkChooser.verdict(_sagged(holds) if rope else drawn, rope, rope_of(link) if rope else float(link.radius), _surfaces)
 		if str(verdict.reason).is_empty() and length < float(link.get("min_line", 0.0)):
 			verdict = {"reason": LinkChooser.R_DOCK, "detail": "the line would be %.2f m, shorter than its sockets" % length}
 		if str(verdict.reason).is_empty():
@@ -651,28 +655,56 @@ func _dock_rope(link: Dictionary) -> bool:
 		found = true
 	if not found: return _undocked(link, "%s has no drum or wheel drawn" % link.control)
 	var models: Dictionary = _world.call(&"link_models") if _world.has_method(&"link_models") else {}
-	link["line"] = str((models.get(str(link.control), {}) as Dictionary).get("line", "rope"))
+	var own: Dictionary = models.get(str(link.control), {})
+	link["line"] = str(own.get("line", "rope"))
+	var coil: Dictionary = own.get("coil", {})
+	link["rope"] = float(coil.get("rope", ROPE_RADIUS))
 	var drum := pull.get_center()
 	var centre: Vector2 = (target.rect as Rect2).get_center() if target.has("rect") else target.centre
 	var half: Vector2 = (target.rect as Rect2).size * 0.5 if target.has("rect") else Vector2.ONE * float(target.radius)
 	var region := _box_round([[drum]], AABB(Vector3(centre.x - half.x, rest_y, centre.y - half.y), Vector3(half.x * 2.0, 0.0, half.y * 2.0)), 1.5).merge(region_a)
 	var aims_b := func(from: Vector3) -> Array: return [Vector3(centre.x, from.y, centre.y), Vector3(centre.x, from.y - 0.2, centre.y), Vector3(centre.x, from.y - 0.4, centre.y), Vector3(centre.x, from.y + 0.2, centre.y)]
 	var notes := {}
-	var b := _socket_end(link, "b", region, [[drum]], aims_b, ROPE_RADIUS, str(link.control), notes, PackedVector3Array(), 0.0, EYE_RIM, true, false, drum)
+	var b := _socket_end(link, "b", region, [[drum]], aims_b, rope_of(link), str(link.control), notes, PackedVector3Array(), 0.0, EYE_RIM, true, false, drum)
 	if b.is_empty(): return _undocked(link, "no clean rope from the drum to %s's model %s" % [link.gate, notes])
 	var tris := _tris(region.merge(link.posts.b.box) if link.get("posts", {}).has("b") else region, link.floors)
 	var tie: Vector3 = (b.pos as Vector3) + (b.normal as Vector3) * EYE_Y
 	var aims_a := func(_from: Vector3) -> Array: return [drum, drum + Vector3.UP * pull.size.y * 0.3, drum - Vector3.UP * pull.size.y * 0.3]
 	notes = {}
-	var a := _socket(tris, [[tie]], aims_a, str(link.control), ["pull"], ROPE_RADIUS, "", notes)
+	var leaves := _off_coil(coil, tie)
+	var a := {}
+	if not leaves.is_empty(): a = _socket(tris, [[tie]], func(_from: Vector3) -> Array: return leaves, str(link.control), ["pull"], rope_of(link), "", notes, PackedVector3Array(), 0.0, 0.0, false, false, true)
+	var start: Vector3 = a.get("pos", Vector3.ZERO)
+	# Off a coil the rope starts in the middle of the turn it leaves, so the two read as one.
+	if not a.is_empty(): start = leaves[0] if start.distance_squared_to(leaves[0]) <= start.distance_squared_to(leaves[1]) else leaves[1]
+	else:
+		a = _socket(tris, [[tie]], aims_a, str(link.control), ["pull"], rope_of(link), "", notes)
+		start = a.get("pos", Vector3.ZERO)
 	if a.is_empty(): return _undocked(link, "the rope from the eye meets something before %s's drum %s" % [link.control, notes])
 	link["sockets"] = {"a": a, "b": b}
-	link["dpts"] = PackedVector3Array([a.pos, tie, b.pos])
+	link["dpts"] = PackedVector3Array([start, tie, b.pos])
 	link["dunder"] = PackedByteArray([0, 0, 0])
 	# The eye (local) rides on its part; "at" is where it stands on it.
 	var held: Transform3D = (b.node as Node3D).global_transform.affine_inverse() if bool(b.moving) else Transform3D.IDENTITY
-	link["follows"] = [{"end": "b", "node": b.node, "local": held * tie, "at": held * (b.pos as Vector3), "from": a.pos}] if bool(b.moving) else []
+	link["follows"] = [{"end": "b", "node": b.node, "local": held * tie, "at": held * (b.pos as Vector3), "from": start}] if bool(b.moving) else []
 	return true
+
+## How thick (its radius, m) a crank link's rope is drawn: as the rope already lying on its drum.
+static func rope_of(link: Dictionary) -> float:
+	return float(link.get("rope", ROPE_RADIUS))
+
+## The two places a line to `tie` leaves the turns lying on a drum (`coil`, kit/pieces/piece.gd pull_coil) without a
+## bend, in the turn's middle: first the one that is wound in as the drum turns forward. Empty without a coil.
+static func _off_coil(coil: Dictionary, tie: Vector3) -> Array:
+	if coil.is_empty(): return []
+	var drum: Transform3D = (coil.node as Node3D).global_transform
+	var at := drum.affine_inverse() * tie
+	var flat := Vector2(at.z, at.y)
+	var turn := float(coil.turn)
+	if flat.length() <= turn: return []
+	var lean := acos(turn / flat.length())
+	var x := clampf(at.x, -float(coil.half), float(coil.half))
+	return [flat.angle() - lean, flat.angle() + lean].map(func(angle: float) -> Vector3: return drum * Vector3(x, sin(angle) * turn, cos(angle) * turn))
 
 ## Socket at one end of `link` (end "a": its control, "b": the crossing it opens), found as
 ## _socket does on that model's drawn triangles. When the model has no clean face (a
@@ -950,10 +982,10 @@ static func _box_round(froms: Array, box: AABB, tall: float) -> AABB:
 ## least LinkSockets.MIN_END off, and the leg to it must keep `radius` clear of
 ## every other triangle (`spare`'s model left out: the one the leg starts in).
 ## What sits round the end, `rim` m round (a pipe's collar, square to the leg; an
-## eye's plate when `plate`, flat on the face), lies on the model all round
+## eye's plate when `plate`, flat on the face; `only`: no aims but `aims_of`'s), lies on the model all round
 ## (LinkSockets.covers): a post thinner than a collar is no socket.
 ## {"pos", "normal", "moving", "node", "from" (its index in froms)}, or {}.
-static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, kinds: Array, radius: float, spare := "", notes := {}, way := PackedVector3Array(), way_to := 0.0, rim := 0.0, plate := false, shrink := false) -> Dictionary:
+static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, kinds: Array, radius: float, spare := "", notes := {}, way := PackedVector3Array(), way_to := 0.0, rim := 0.0, plate := false, shrink := false, only := false) -> Dictionary:
 	var wanted: Array = tris.filter(func(tri: Array) -> bool: return _owns(tri[3], id) and _kind(tri) in kinds)
 	if wanted.is_empty(): return {}
 	var others: Array = tris if spare.is_empty() else tris.filter(func(tri: Array) -> bool: return _owns(tri[3], id) or not _owns(tri[3], spare))
@@ -965,7 +997,7 @@ static func _socket(tris: Array, froms: Array, aims_of: Callable, id: String, ki
 			if not blocker.is_empty():
 				notes["way " + blocker] = int(notes.get("way " + blocker, 0)) + 1
 				continue
-		var aims: Array = _aims(wanted, from, aims_of.call(from))
+		var aims: Array = aims_of.call(from) if only else _aims(wanted, from, aims_of.call(from))
 		# Only the triangles near some aim's ray (and the leg's width beside it) can be hit or block the leg;
 		# the order is kept, so the nearest hit and the first blocker are the same as over every triangle.
 		var run := AABB(from, Vector3.ZERO)
@@ -2003,7 +2035,7 @@ func _follow_build(look: Dictionary) -> void:
 			if not is_instance_valid(follow.node): continue
 			var node: Node3D = follow.node
 			var rope := str(link.style) == "crank"
-			var radius := ROPE_RADIUS if rope else float(link.radius)
+			var radius := rope_of(link) if rope else float(link.radius)
 			var pts: PackedVector3Array = link.dpts
 			var last := pts.size() - 1
 			var tip := pts[0] if follow.end == "a" else pts[last]
@@ -2156,7 +2188,7 @@ static func _crank(parts: Dictionary, link: Dictionary) -> void:
 	_eye(parts, sockets.b.pos, (pts[1] - pts[0]).normalized(), sockets.b.normal)
 	var holds: Array[Vector3] = [pts[0], pts[1]]
 	if str(link.get("line", "rope")) == "chain": _chain(parts.iron, _sagged(holds))
-	else: _tube(parts.rope, _sagged(holds), ROPE_RADIUS)
+	else: _tube(parts.rope, _sagged(holds), rope_of(link))
 
 ## A chain along `pts`: iron rings one every CHAIN_PITCH, each turned a quarter
 ## from the last, as the lever winch's own chain is drawn.
@@ -2235,6 +2267,19 @@ static func _frame(tangent: Vector3, hint: Vector3) -> Array:
 	if side.length() < 0.001: side = tangent.cross(Vector3.RIGHT)
 	side = side.normalized()
 	return [side, tangent.cross(side).normalized()]
+
+## A bare rope along `pts`, as one mesh with no gap or cut end at its bends.
+static func rope_mesh(pts: PackedVector3Array, radius: float) -> ArrayMesh:
+	var into := _Mesh.new()
+	_tube(into, pts, radius)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = into.verts
+	arrays[Mesh.ARRAY_NORMAL] = into.norms
+	arrays[Mesh.ARRAY_INDEX] = into.idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 static func _tube(into: _Mesh, pts: PackedVector3Array, radius: float) -> void:
 	var base := into.verts.size()
