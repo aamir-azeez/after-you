@@ -2,7 +2,10 @@ extends RefCounted
 ## A spirit's face: the head's material, which paints the eyes
 ## (spirit_face.gdshader), and the expression it shows. A change of expression
 ## closes the eyes, swaps the shape while they are shut and opens them again;
-## a placement or Reduce motion swaps at once. The face keeps its own small
+## a placement or Reduce motion swaps at once. A face drawn as strokes
+## (spirit_look.gd STROKED) has its eyes shut already and is never squashed,
+## which would break its strokes into dashes: it swaps straight to the next
+## face, and one swapping in shows at once. The face keeps its own small
 ## clock, advanced only by the spirit, so a replay shows the same face at the
 ## same moment.
 ##
@@ -102,7 +105,7 @@ func moving() -> bool:
 ## Asks for `expression`. With `immediate` it is drawn at once; otherwise the
 ## eyes close, swap and reopen. Asking again for the target does nothing.
 func request(expression: StringName, immediate: bool) -> void:
-	if immediate:
+	if immediate or (shown in Look.STROKED and expression != shown):
 		target = expression
 		_swap_age = SWAP_DONE
 		if shown != target:
@@ -126,6 +129,7 @@ func advance(delta: float, reduced: bool = false) -> void:
 		if _swap_age >= SWAP_CLOSE and shown != target:
 			shown = target
 			_upload(shown)
+			if shown in Look.STROKED: _swap_age = SWAP_DONE
 	if not _moving: return
 	if reduced:
 		if face_time == 0.0: return

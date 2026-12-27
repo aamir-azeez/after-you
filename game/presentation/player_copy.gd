@@ -1164,9 +1164,9 @@ const KEEPSAKE_WISHING_WELL_TOGETHER := "mint bucket"
 const KEEPSAKE_WISHING_WELL_HARD := "coil of rope"
 const KEEPSAKE_WISHING_WELL_TOP := "gold star"
 const KEEPSAKE_SLIPWAY_NAME := "Slipway"
-const KEEPSAKE_SLIPWAY_ACTION := "Ride the slip"
+const KEEPSAKE_SLIPWAY_ACTION := "Ride the boat"
 const KEEPSAKE_SLIPWAY_TOGETHER := "mint boat"
-const KEEPSAKE_SLIPWAY_HARD := "tall slip"
+const KEEPSAKE_SLIPWAY_HARD := "tall ramp"
 const KEEPSAKE_SLIPWAY_TOP := "harbour lamps"
 # What's new: the Home button and Settings row, the card's version line, its link
 # to every release's notes, its close button, and the tip under the Home button

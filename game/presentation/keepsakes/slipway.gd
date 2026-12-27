@@ -11,6 +11,7 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
+const PipWearKit = preload("res://presentation/kit/pip_wear_kit.gd")
 const WaterLook = preload("res://presentation/kit/water_look.gd")
 const Looks = preload("res://content/water/looks.gd")
 const Foam = preload("res://presentation/kit/waterline_foam.gd")
@@ -34,8 +35,12 @@ const ROPE := Color("dcc494")
 const IRON := Color("536979")
 const BRASS := Color("c9a24a")
 const HARBOUR := Color(0.25, 0.42, 0.47, 0.9)
-const LAMP_DARK := Color("fff0cf")
-const GLASS_DARK := Color("b9a57c")
+## The harbour lamps: dark until lit, then warm yellow with a soft glow.
+const LAMP_DARK := Color("6f6558")
+const GLASS_DARK := Color("4c4a46")
+const PANE_DARK := Color(0.32, 0.36, 0.38, 0.6)
+const LAMP_LIT := Color("ffd35c")
+const STRING_LAMPS := 7
 const BOAT := {"hull": Color("96704f"), "strake": Color("c48a5c"), "inside": Color("8a6848"), "rim": Color("eecb94"), "seat": Color("e2bd8a"), "oar": Color("eed9ab")}
 const MINT_BOAT := {"hull": Color("5fae9c"), "strake": Color("91d6c6"), "inside": Color("cfa876"), "rim": Color("fff0cf"), "seat": Color("e2bd8a"), "oar": Color("eed9ab")}
 
@@ -94,9 +99,12 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	var drum := P.pivot(winch, Vector3(0, 0.42, -0.15), "Drum")
 	Models.moving(WINCH, "winch_drum", colors, drum, false)
 	var rope := P.pivot(root, Vector3.ZERO, "Rope")
-	var line := Primitives.mesh_node(Primitives.cached_box(Vector3(0.028, 0.028, 1.0)), P.mat(ROPE), Vector3.ZERO, rope)
+	# The rope's stretches (over the terrace's lip, down the boards, onto the
+	# water), then the hook's ring.
+	var stretches: Array[MeshInstance3D] = []
+	for index in range(4): stretches.append(Primitives.mesh_node(Primitives.cached_box(Vector3(0.028, 0.028, 1.0)), P.mat(ROPE), Vector3.ZERO, rope))
 	var hook := P.ring(rope, 0.045, 0.018, BRASS, Vector3.ZERO, Vector3(PI / 2, 0, 0))
-	for part: MeshInstance3D in [line, hook]:
+	for part: MeshInstance3D in stretches + [hook]:
 		part.set_meta("rope", true)
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ship := P.pivot(root, FOOT, "Boat")
@@ -114,7 +122,7 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	geo["wet"] = wet
 	var parts := {"ship": ship, "rope": rope, "drum": drum, "wake": wake, "water": _water(root), "geo": geo}
 	if geo.together: _mate(root, parts, geo)
-	if state.get("top", false): _lamps(root, parts, high)
+	if state.get("top", false): _lamps(root, parts)
 	# A barrel and a bollard from the foreshore.
 	Models.still(BITS, "barrel", {"stave": TIMBER_LIGHT, "hoop": TIMBER_DARK, "lid": TIMBER}, P.pivot(root, Vector3(-1.65, 0.06, 1.0), "Barrel"))
 	Models.still(BITS, "bollard", {"iron": IRON, "rope": ROPE}, P.pivot(root, Vector3(-1.1, 0.06, 1.05), "Bollard"))
@@ -257,24 +265,53 @@ func _mate(root: Node3D, parts: Dictionary, geo: Dictionary) -> void:
 	geo["mate_wet"] = wet
 	parts["mate"] = mate
 
-## Together Hard: the harbour's lantern on the pool's corner and a string of
-## lamps from it to a post of its own on the terrace.
-func _lamps(root: Node3D, parts: Dictionary, high: float) -> void:
+## Together Hard: the harbour's lantern on the pool's right wall and a string of
+## lamps from it to a post on the pool's left wall. Both stand well forward, so
+## nothing crosses the neighbours behind.
+func _lamps(root: Node3D, parts: Dictionary) -> void:
 	var lamps := P.pivot(root, Vector3.ZERO, "Lamps")
-	var corner := Vector3(2.02, 0.0, POOL.position.y + 0.06)
+	var corner := Vector3(2.03, 0.0, -0.1)
 	P.cyl(lamps, 0.17, 0.5, WALL, corner + Vector3(0, 0.25, 0))
 	var holder := P.pivot(lamps, corner + Vector3(0, 0.5, 0), "Lantern")
 	holder.scale = Vector3.ONE * 0.62
 	var glass := Goal.harbour_post(holder, Vector3.ZERO)
 	glass.material_override = P.mat(GLASS_DARK)
 	glass.set_meta("lamp", 0)
-	var post := Vector3(-1.77, high + 0.95, -0.33)
-	P.cyl(lamps, 0.03, 0.9, TIMBER_DARK, post - Vector3(0, 0.44, 0))
-	var string := P.lamp_string(lamps, corner + Vector3(-0.02, 1.5, 0), post, 9, TIMBER_DARK)
+	var panes: Array = holder.find_children("LanternPane*", "MeshInstance3D", true, false)
+	for pane: MeshInstance3D in panes:
+		pane.material_override = P.clear(PANE_DARK, PANE_DARK.a)
+		pane.set_meta("lamp", 0)
+	var post := Vector3(-0.1, 1.4, -0.36)
+	P.cyl(lamps, 0.03, post.y - BACK_WALL, TIMBER_DARK, Vector3(post.x, (post.y + BACK_WALL) * 0.5, post.z))
+	var string := P.lamp_string(lamps, corner + Vector3(-0.02, 1.45, 0), post, STRING_LAMPS, TIMBER_DARK)
+	for bead: MeshInstance3D in string: bead.material_override = P.mat(LAMP_DARK)
 	parts["lamps"] = lamps
 	parts["glass"] = glass
 	parts.geo["glass"] = glass
+	parts.geo["panes"] = panes
 	parts.geo["string"] = string
+
+## Lights the lantern and then each lamp along the string, from `at` seconds into
+## the tap: warm yellow, each in its own soft glow (kit/pip_wear_kit.gd halo).
+func _light(anim: RefCounted, geo: Dictionary, at: float) -> void:
+	var lit := P.glow(LAMP_LIT, 1.8)
+	var glass: Node3D = geo.glass
+	anim.set_at(glass, "material_override", lit, at)
+	for pane: MeshInstance3D in geo.panes: anim.set_at(pane, "material_override", P.clear(LAMP_LIT, 0.45, 1.2), at)
+	var lantern := Vector3(2.03, 0.5 + 1.78 * 0.62, -0.1)
+	_glow(anim, lantern, 1.1, at)
+	var string: Array = geo.string
+	for index in range(string.size()):
+		var bead: MeshInstance3D = string[index]
+		var when := at + index * 0.07
+		anim.set_at(bead, "material_override", lit, when)
+		_glow(anim, bead.position, 0.36, when)
+
+func _glow(anim: RefCounted, spot: Vector3, size: float, at: float) -> void:
+	var halo := PipWearKit.halo(size, LAMP_LIT, 0.6)
+	var shown: MeshInstance3D = anim.spawn(anim.fx, halo.mesh, halo.material_override, spot)
+	halo.free()
+	anim.set_at(shown, "visible", true, at)
 
 static func _keel(size: float) -> float:
 	return WATER - float(Floats.kind("rowboat").draft) * size
@@ -317,30 +354,59 @@ static func _ship(geo: Dictionary, t: float) -> Transform3D:
 		at.x += 0.012 * sin((t - HAUL.y) * 45.0) * (1.0 - _part(t, HAUL.y, SLIP))
 	return Transform3D(Basis(Vector3.BACK, -lean), at)
 
+## How high the loose rope lies at `x`: on the terrace, on the slip's boards,
+## then floating.
+static func _bed(geo: Dictionary, x: float) -> float:
+	return clampf(FOOT.y + (FOOT.x - x) * tan(float(geo.tilt)) + 0.005, WATER + 0.015, float(geo.high) + 0.1)
+
+## The rope from the winch's `pin` to its `end`: taut while hooked on the boat,
+## and as far as it is `loose`, lying over the lip, down the boards and out on
+## the water.
+func _lay(rope: Node3D, geo: Dictionary, pin: Vector3, end: Vector3, loose: float) -> void:
+	var wet_x := FOOT.x - (WATER + 0.01 - FOOT.y) / tan(float(geo.tilt))
+	var points: Array[Vector3] = [pin]
+	for x: float in [HEAD_X + 0.01, HEAD_X + 0.16, wet_x]:
+		var at := end
+		if x < end.x: at = Vector3(x, _bed(geo, x), FOOT.z)
+		if x == HEAD_X + 0.01 and x < end.x: at.y = float(geo.high) + 0.1
+		var share := clampf((at.x - pin.x) / maxf(end.x - pin.x, 0.01), 0.0, 1.0)
+		points.append(pin.lerp(end, share).lerp(at, loose))
+	points.append(end)
+	for index in range(4):
+		var stretch := rope.get_child(index) as Node3D
+		var way := points[index + 1] - points[index]
+		stretch.visible = way.length() > 0.004
+		if stretch.visible: stretch.transform = Transform3D(Basis.looking_at(way, Vector3.UP).scaled_local(Vector3(1, 1, way.length())), points[index] + way * 0.5)
+	var hook := rope.get_child(4) as Node3D
+	hook.position = end
+	hook.rotation.x = PI / 2 * (1.0 - loose)
+
 ## Puts the boat, its rope, drum, foam and the water's rings at time `t`.
 func _drive(parts: Dictionary, t: float) -> void:
 	var geo: Dictionary = parts.geo
 	var ship: Node3D = parts.ship
 	var now := _ship(geo, t)
 	ship.transform = now
-	# The hook slips off the stern, the drum reels the rope in, and pays it out
-	# again to the boat as it drifts home.
+	# The hook slips off the stern, the drum reels the rope up the boards, and
+	# pays it out again, down them and over the water, to the boat.
 	var drum: Node3D = parts.drum
 	drum.rotation.x = 0.0
 	drum.rotation.z = -TAU * 3.0 * _ramp(t, HAUL.x, HAUL.y) - TAU * 1.5 * _ramp(t, SLIP, 3.4) + TAU * 1.5 * _ramp(t, DRIFT.x, DRIFT.y)
 	var winch := drum.get_parent() as Node3D
 	var pin := winch.position + Vector3(0.05, 0.63, -0.18)
 	var end := now * STERN
+	var loose := 0.0
 	if t > SLIP:
 		var free := _ship(geo, SLIP) * STERN
-		var back := _ramp(t, SLIP, 3.4)
-		var reeled := free.lerp(pin + Vector3(0.14, -0.2, 0.16), back) + Vector3(0, -0.2 * sin(back * PI), 0)
-		end = reeled.lerp(end, _ramp(t, DRIFT.x, DRIFT.y))
-	var rope: Node3D = parts.rope
-	var line := rope.get_child(0) as Node3D
-	var way := end - pin
-	line.transform = Transform3D(Basis.looking_at(way, Vector3.UP).scaled_local(Vector3(1, 1, way.length())), (pin + end) * 0.5)
-	(rope.get_child(1) as Node3D).position = end
+		var up := Vector3(HEAD_X + 0.3, _bed(geo, HEAD_X + 0.3), FOOT.z)
+		var reeled := free.lerp(up, _ramp(t, SLIP, 3.4))
+		var out := _ramp(t, DRIFT.x, DRIFT.y)
+		var x := lerpf(reeled.x, end.x, out)
+		# Down on the boards and the water until the hook climbs to the stern.
+		var y := lerpf(reeled.y if out <= 0.0 else _bed(geo, x), end.y, smoothstep(0.8, 1.0, out))
+		end = Vector3(x, y, FOOT.z)
+		loose = _ramp(t, SLIP, SLIP + 0.3) * (1.0 - smoothstep(0.8, 1.0, out))
+	_lay(parts.rope, geo, pin, end, loose)
 	_cut_foam(geo, now)
 	var wet: RefCounted = geo.wet
 	wet.set_clock(t)
@@ -499,11 +565,7 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 		"together": anim.sound(str(sounds.get("together", "")), ROCKS - anim.start)
 		"hard": anim.sound(str(sounds.get("hard", "")), SLIP - anim.start)
 		"top":
-			var geo: Dictionary = parts.geo
-			anim.set_at(geo.glass, "material_override", P.glow(P.LAMP, 2.4), SPLASH - anim.start)
-			var string: Array = geo.string
-			for index in range(string.size()):
-				anim.set_at(string[index], "material_override", P.glow(P.LAMP, 2.0), SPLASH + index * 0.07 - anim.start)
+			_light(anim, parts.geo, SPLASH - anim.start)
 			anim.sound(str(sounds.get("top", "")), SPLASH - anim.start)
 
 func _play_run(anim: RefCounted, parts: Dictionary, cue: String) -> void:
