@@ -1,12 +1,14 @@
 extends SceneTree
 ## What a saved run is (services/replay_run.gd), the runs in a scan of this phone and in a
 ## friend room (solo_runs.gd, room_runs.gd), where each stage of one starts
-## (replay_starts.gd), and the card it is listed on (presentation/run_card.gd).
+## (replay_starts.gd), the card it is listed on (presentation/run_card.gd) and the grid
+## of its stages on the Replays page (presentation/replay_stages.gd).
 const Canonical = preload("res://core/v2/canonical.gd")
 const Chain = preload("res://tests/chapter_chain.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ReplayRun = preload("res://services/replay_run.gd")
+const ReplayStages = preload("res://presentation/replay_stages.gd")
 const ReplayStarts = preload("res://services/replay_starts.gd")
 const RoomRuns = preload("res://services/room_runs.gd")
 const RunCard = preload("res://presentation/run_card.gd")
@@ -35,6 +37,7 @@ func _run() -> void:
 	_cards()
 	_same_day()
 	_starts()
+	await _grid()
 	print("REPLAY RUNS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -155,6 +158,36 @@ func _starts() -> void:
 	own[1]["start"] = chain.checkpoints[1]
 	starts = ReplayStarts.new(Registry.RELAY, chain.definition, Registry.simulation_script(Registry.RELAY), own)
 	_check(starts.ready(1) and starts.start(1).start == chain.checkpoints[1], "A stage that brings its own start waits for nothing")
+
+## One big, two and three in a row, two by two, then three across; only past six does it scroll.
+func _grid() -> void:
+	_check(range(1, 9).map(ReplayStages.grid_columns) == [1, 2, 3, 2, 3, 3, 3, 3], "The stages pick the columns: " + str(range(1, 9).map(ReplayStages.grid_columns)))
+	# The room the preview card leaves at 16:9, at 20:9 and at 4:3, and a tight one.
+	for room: Vector2 in [Vector2(515, 280), Vector2(690, 280), Vector2(515, 520), Vector2(480, 256)]:
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(800, 600)
+		root.add_child(viewport)
+		var grid := ReplayStages.new(true)
+		viewport.add_child(grid)
+		grid.size = room
+		for count: int in [1, 2, 3, 4, 5, 6, 8]:
+			var key: String = LEVEL
+			grid.show_stages(key, range(mini(count, STAGES)) if count <= STAGES else range(count))
+			for _frame in 3: await process_frame
+			var tiles: Array = grid.stages().map(func(stage: int) -> Rect2: return grid.tile(stage).get_rect())
+			var columns := ReplayStages.grid_columns(count)
+			var picture: Vector2 = grid.tile(0).get_node("Column/Picture").size
+			var where := "%d stages in %s" % [count, room]
+			_check(grid.size.y <= room.y, where + " takes no more than its room: " + str(grid.size))
+			_check(absf(picture.y - picture.x * 9.0 / 16.0) <= 1.0, where + " keeps the pictures' shape: " + str(picture))
+			_check(tiles.filter(func(tile: Rect2) -> bool: return is_equal_approx(tile.position.y, tiles[0].position.y)).size() == columns, where + " has its columns: " + str(tiles))
+			var inside := tiles.all(func(tile: Rect2) -> bool: return Rect2(Vector2.ZERO, grid.size).grow(0.5).encloses(tile))
+			var overlap := range(tiles.size()).any(func(one: int) -> bool: return range(one).any(func(other: int) -> bool: return tiles[one].intersects(tiles[other])))
+			_check(not overlap, where + " has no tile over another: " + str(tiles))
+			var bar := grid.get_v_scroll_bar()
+			if count <= 6: _check(inside and bar.max_value <= bar.page, where + " shows them all without scrolling: " + str(tiles))
+			else: _check(bar.max_value > bar.page, where + " scrolls")
+		viewport.queue_free()
 
 func _check(okay: bool, message: String) -> void:
 	checks += 1

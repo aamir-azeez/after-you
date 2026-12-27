@@ -703,17 +703,23 @@ func _fill_run_preview(preview: VBoxContainer, run: Dictionary, stage: int, view
 	var above := VBoxContainer.new()
 	above.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	above.add_theme_constant_override("separation",8)
+	above.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	above_scroll.add_child(above)
 	above.add_child(_preview_title(view.title))
 	above.add_child(view.about)
-	var strip := ReplayStages.new()
+	var strip := ReplayStages.new(true)
 	strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	strip.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	above.add_child(strip)
 	strip.show_stages(str(run.chapter_key),run.stages,view.missing)
 	strip.mark(stage)
 	strip.chosen.connect(view.choose)
+	# The turns' line keeps its height when there are none, so the pictures never change size.
+	var turns_line := MarginContainer.new()
+	turns_line.custom_minimum_size.y=40
+	above.add_child(turns_line)
 	var chips := _turn_chips(view.turns)
-	if not chips.is_empty(): above.add_child(_chips_line(host._label("Turns",17,MUTED),chips,view.turns,view.stage,view.turn_watch))
+	if not chips.is_empty(): turns_line.add_child(_chips_line(host._label("Turns",17,MUTED),chips,view.turns,view.stage,view.turn_watch))
 	preview.add_child(view.watch)
 	var secondary := HBoxContainer.new()
 	secondary.add_theme_constant_override("separation",10)
