@@ -73,7 +73,7 @@
    "eyes": [
     [
      0.0,
-     "sleepy"
+     "lid"
     ]
    ],
    "blinks": []
@@ -108,50 +108,12 @@
    "eyes": [
     [
      0.0,
-     "sleepy"
+     "lid"
     ]
    ],
    "blinks": []
   },
   "claw_point": {
-   "length": 1.6,
-   "loop": false,
-   "eyes": [
-    [
-     0.0,
-     "normal"
-    ],
-    [
-     0.267,
-     "annoyed"
-    ],
-    [
-     1.367,
-     "normal"
-    ]
-   ],
-   "blinks": []
-  },
-  "claw_snap": {
-   "length": 1.5,
-   "loop": false,
-   "eyes": [
-    [
-     0.0,
-     "normal"
-    ],
-    [
-     0.167,
-     "annoyed"
-    ],
-    [
-     1.267,
-     "normal"
-    ]
-   ],
-   "blinks": []
-  },
-  "claw_shake": {
    "length": 1.7,
    "loop": false,
    "eyes": [
@@ -160,8 +122,46 @@
      "normal"
     ],
     [
-     0.233,
-     "annoyed"
+     0.267,
+     "mad"
+    ],
+    [
+     1.4,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "claw_snap": {
+   "length": 1.8,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.133,
+     "mad"
+    ],
+    [
+     1.5,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "claw_shake": {
+   "length": 1.8,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.2,
+     "mad"
     ],
     [
      1.5,
@@ -179,18 +179,18 @@
      "normal"
     ],
     [
-     0.267,
-     "thinking"
+     0.3,
+     "annoyed"
     ],
     [
-     1.733,
+     1.6,
      "normal"
     ]
    ],
    "blinks": []
   },
   "claw_cross": {
-   "length": 1.8,
+   "length": 2.0,
    "loop": false,
    "eyes": [
     [
@@ -198,22 +198,18 @@
      "normal"
     ],
     [
-     0.167,
-     "annoyed"
+     0.267,
+     "mad"
     ],
     [
-     0.5,
-     "sleepy"
-    ],
-    [
-     1.5,
+     1.667,
      "normal"
     ]
    ],
    "blinks": []
   },
   "claw_shoo": {
-   "length": 1.5,
+   "length": 1.6,
    "loop": false,
    "eyes": [
     [
@@ -222,17 +218,17 @@
     ],
     [
      0.267,
-     "sleepy"
+     "lid"
     ],
     [
-     1.2,
+     1.267,
      "normal"
     ]
    ],
    "blinks": []
   },
   "claw_pinch": {
-   "length": 1.7,
+   "length": 2.0,
    "loop": false,
    "eyes": [
     [
@@ -240,18 +236,18 @@
      "normal"
     ],
     [
-     0.333,
-     "thinking"
+     0.3,
+     "huh"
     ],
     [
-     1.4,
+     1.667,
      "normal"
     ]
    ],
    "blinks": []
   },
   "claw_hide": {
-   "length": 2.2,
+   "length": 2.3,
    "loop": false,
    "eyes": [
     [
@@ -260,51 +256,24 @@
     ],
     [
      0.267,
-     "sad"
+     "lid"
     ],
     [
-     1.067,
-     "normal"
+     1.0,
+     "surprised"
     ],
     [
      1.633,
-     "sad"
+     "lid"
     ],
     [
-     1.867,
+     2.0,
      "normal"
     ]
    ],
    "blinks": []
   },
   "claw_drum": {
-   "length": 1.8,
-   "loop": false,
-   "eyes": [
-    [
-     0.0,
-     "normal"
-    ],
-    [
-     0.267,
-     "thinking"
-    ],
-    [
-     0.7,
-     "thinkingside"
-    ],
-    [
-     1.233,
-     "thinking"
-    ],
-    [
-     1.567,
-     "normal"
-    ]
-   ],
-   "blinks": []
-  },
-  "shell_duck": {
    "length": 1.9,
    "loop": false,
    "eyes": [
@@ -313,18 +282,18 @@
      "normal"
     ],
     [
-     0.2,
-     "sleepy"
+     0.267,
+     "annoyed"
     ],
     [
-     0.933,
+     1.6,
      "normal"
     ]
    ],
    "blinks": []
   },
-  "nod": {
-   "length": 1.1,
+  "shell_duck": {
+   "length": 1.95,
    "loop": false,
    "eyes": [
     [
@@ -332,11 +301,30 @@
      "normal"
     ],
     [
-     0.333,
+     0.2,
+     "lid"
+    ],
+    [
+     0.967,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "nod": {
+   "length": 1.25,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.3,
      "joy"
     ],
     [
-     0.9,
+     1.0,
      "normal"
     ]
    ],
@@ -352,17 +340,17 @@
     ],
     [
      0.167,
-     "sleepy"
+     "lid"
     ],
     [
-     1.1,
+     1.067,
      "normal"
     ]
    ],
    "blinks": []
   },
   "shrug": {
-   "length": 1.4,
+   "length": 1.7,
    "loop": false,
    "eyes": [
     [
@@ -370,11 +358,11 @@
      "normal"
     ],
     [
-     0.233,
-     "thinkingside"
+     0.267,
+     "huh"
     ],
     [
-     1.133,
+     1.367,
      "normal"
     ]
    ],
@@ -408,5 +396,5 @@
  },
  "height_m": 0.65,
  "eye_rise": 0.09002,
- "bytes": 1220600
+ "bytes": 1266468
 }

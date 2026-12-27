@@ -55,6 +55,23 @@ func _walker() -> void:
 	for hurry: float in [1.0, 2.0]:
 		crab.walk_to(Vector3(5, 0, 0), Talker.WALK * hurry)
 		_check(is_equal_approx(crab._speed, own * hurry) and is_equal_approx(crab._pace, hurry), "The crab covers the ground its feet do, hurried %.0f times" % hurry)
+	# From above, eyes squashed flat are streaks round the head: nearly shut they are short curved lids at their full height.
+	var face: RefCounted = crab._face
+	var drawn := func(share: float) -> Array:
+		for eye: Node3D in crab._eyes: eye.scale.y = share
+		face.place_eyes(crab._eyes, Vector2.ZERO)
+		return [face.material.get_shader_parameter("stroke_end")[0].w > 4.5, face.material.get_shader_parameter("eye_squash").x]
+	_same([drawn.call(1.0), drawn.call(0.1), drawn.call(1.0)], [[false, 1.0], [true, 1.0], [false, 1.0]], "A character's eyes close in curved lids and open again")
+	# Its widest eyes stay within the flat of its face, as high as the everyday ones and no higher.
+	for look: StringName in [&"normal", &"surprised", &"startled"]:
+		face.request(look, true)
+		drawn.call(1.0)
+		var outer: Vector4 = face.material.get_shader_parameter("outer")[0]
+		var top: float = (outer.y + outer.w) * face.material.get_shader_parameter("eye_squash").x + face.material.get_shader_parameter("eye_xy").y - crab._eyes[0].position.y
+		_check(top < 0.0971, "Its %s eyes end below the dome of its head (%.3f)" % [look, top])
+	face.request(&"knocked_out", true)
+	drawn.call(1.0)
+	_check(face._fit.y < 1.0 and face._fit.x > 0.0, "Its knocked-out crosses are fitted under the dome too")
 	crab.free()
 
 func _script() -> void:
