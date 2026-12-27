@@ -432,6 +432,7 @@ const PAIR_TAG_OVERRIDES := {
 	"res://presentation/water_world.gd": "no pipe or tag runs to a control the dressing lists in water_driven: the water moves it (skip)",
 	"res://presentation/tide_world.gd": "the tide wheel shows on the gauges and the second spirit's stubs on their mouth marks (skip); the sea key's tile stands on its sign (tag); gate tiles start at a stub's mouth and keep clear of the gauges and mouth marks (hooks)",
 	"res://presentation/journey_world.gd": "a control without a floor of its own stands on the highest island under it (_pair_control_anchor)",
+	"res://presentation/kit/new_pieces.gd": "a car or lift the level's set draws has no floor of its own to lay a tile on: no letter marks it (skip)",
 }
 ## (t) The route barriers kit and the base worlds that keep it: island_world
 ## keeps and builds every world's, cooperative_world skips the closed stairs a
@@ -566,10 +567,12 @@ const FLOOR_GROUNDS := {
 const CONTACT_SHADOW_LAYER := "res://presentation/island_world.gd"
 const PIECE_KIT_BASE := "res://presentation/kit/pieces/piece.gd"
 const NO_CONTACT_SHADOW := {
+	"res://presentation/kit/pieces/fold_table.gd": "its table is a crossing's deck, ground itself, and it marks that deck as what stands on the floor below",
 	"res://presentation/kit/pieces/current.gd": "chevrons and ripples drawn on the water, and a hoist whose bucket hangs off the floor while it runs",
 	"res://presentation/kit/pieces/lift.gd": "its deck is a floor that rides up and down",
 	"res://presentation/kit/pieces/pad.gd": "a board lies flat on the floor and sinks into it, and a goal's two pads stand on the goal's own disc, which casts its shadow",
 	"res://presentation/kit/pieces/raft.gd": "rides the water (the water's rings show it)",
+	"res://presentation/kit/pieces/rim_wheel.gd": "its cabins are floors that ride a wheel, and the wheel stands off every floor",
 	"res://presentation/kit/pieces/rope_ladder.gd": "a stair is ground itself",
 	"res://presentation/kit/pieces/ladder.gd": "a ladder is ground itself, like the rope ladder: it lies along a stair",
 	"res://presentation/kit/pieces/taut_bridge.gd": "a crossing's deck is ground itself, slack or taut",

@@ -18,13 +18,15 @@ extends RefCounted
 ##             box, [radius, height] for the others, "color", "at", "shown"
 ##             (true), "alpha" (1), "glow" (0), "rot": degrees [x, y, z],
 ##             "scale" (1), "ride": a prop id it rides on (it keeps its "at"
-##             offset from that prop wherever that prop goes, and grows and shrinks with its scale, offset and size), "flicker":
+##             offset from that prop wherever that prop goes, a "to" of its own moves it as if that prop stood where it started, and grows and shrinks with its scale, offset and size), "flicker":
 ##             {"amp", "rate"} makes its size breathe}}:
 ##             props built when the scene starts and freed when it ends, for
 ##             what the world does not stand itself. "shape": "item" with a
 ##             "style" (kit/pieces/carried_item.gd) and no size is the real
 ##             carried item's look; while the scene plays, the world's own item
 ##             of the cast's "holds" is hidden, so the scene's stands in for it.
+##   "hides":  names of what the level itself shows (a dressing prop's "anchor", or a world's own big thing), put away while
+##             the scene plays because it brings its moving double in "props".
 ##   A prop may be "standing": true: part of the set the level itself shows all the time
 ##             (content/dressing "ending_set", kit/ending_set.gd), so the scene never builds
 ##             it or fades it in; it is a "model" or a "dock" ({"shape": "dock", "size":
@@ -42,6 +44,9 @@ extends RefCounted
 ##             over the game's own stepping stones and logs (kit/stone_hops.gd,
 ##             laid on the body by presentation/ending_player.gd), whatever walks
 ##             it there: no second hop look, and no per-step arcs for stones.
+##   "strikes": {"ids": [the world's own items, goals, pads, lift stops and builds with an "id"], "up": metres, "at", "time": seconds}:
+##             the crew flies them up out of the picture as the scene opens (a world with struck(), presentation/space_world.gd).
+##             They are back in place when it ends.
 ##   "steps":  in order. Each starts at the cursor; only "wait" moves the
 ##             cursor on, so the steps between two waits run together.
 ##     wait:    {"time"}
@@ -183,6 +188,8 @@ extends RefCounted
 ## of fluid sliding along a hose to the coupling. The prop's alpha is the gate, so a prop step fades a
 ## stream or a fizz in and out; "level" (from the spec or a prop step) is how high a rising mote climbs;
 ## "color", "glow" (additive) and "ride" are a cloud's.
+## A prop of shape "paper" is a picture cut out of paper (kit/paper_art.gd): {"shape": "paper", "part": name, "color": hex,
+## "across" (a second one slotted through it), "scale", "at", "rot"}; it needs no "size", and turns, tilts and squashes as a model does.
 ## A prop of shape "model" is a part of a Blender model (kit/models.gd):
 ##   {"shape": "model", "model": res path, "part": name, "colors": {slot: hex},
 ##    "scale": 1, "at", "rot", "alpha", "glow" (0), "glow_color": hex}; it needs no "size".
@@ -198,7 +205,7 @@ const Floats = preload("res://presentation/kit/floats.gd")
 const Motes = preload("res://presentation/kit/motes.gd")
 
 const ROLES := ["carrier", "other"]
-const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope", "cloud", "dock", "motes", "placed", "actor"]
+const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "paper", "ring", "outline", "rope", "cloud", "dock", "motes", "placed", "actor"]
 ## What a "placed" prop may name: exactly one of them.
 const PLACED := ["node", "talker", "item"]
 const EASES := Motion.EASES
@@ -261,6 +268,8 @@ static func check(data: Dictionary) -> String:
 			if PLACED.filter(func(key: String) -> bool: return not str(prop.get(key, "")).is_empty()).size() != 1: return "placed prop %s names one node, talker or item" % id
 		elif prop.shape == "actor":
 			if not ResourceLoader.exists("res://assets/characters/%s.glb" % str(prop.get("character", ""))): return "actor prop %s needs a character" % id
+		elif prop.shape == "paper":
+			if str(prop.get("part", "")).is_empty(): return "paper prop %s needs a part" % id
 		elif prop.shape in ["item", "outline"]:
 			if str(prop.get("style", "")).is_empty(): return "%s prop %s needs a style" % [prop.shape, id]
 		elif prop.shape == "rope":
@@ -834,7 +843,7 @@ static func prop_position(compiled: Dictionary, id: String, t: float) -> Vector3
 	var prop: Dictionary = compiled.props[id]
 	if str(prop.ride).is_empty(): return own_position(compiled, id, t) + _shiver(prop, t)
 	var parent: Dictionary = compiled.props[str(prop.ride)]
-	var offset: Vector3 = prop.ride_offset * grown(compiled, str(prop.ride), t)
+	var offset: Vector3 = (prop.ride_offset + own_position(compiled, id, t) - prop.start) * grown(compiled, str(prop.ride), t)
 	# A parent that tilts, turns or squashes carries its riders round its origin.
 	if bool(parent.get("posed", false)): offset = orientation(compiled, str(prop.ride), t) * (stretch(compiled, str(prop.ride), t) * offset)
 	return prop_position(compiled, str(prop.ride), t) + offset

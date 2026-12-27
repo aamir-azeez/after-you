@@ -7,6 +7,7 @@ extends RefCounted
 ## inputs through the same code as the live pip.
 const Navigation = preload("res://core/cooperative/navigation.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const StageFloors = preload("res://core/stage_floors.gd")
 const RecordingPrimitives = preload("res://core/physical/recording_primitives.gd")
 const OpenControls = preload("res://core/physical/open_controls.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
@@ -17,6 +18,7 @@ const HopPath = preload("res://core/physical/hop_path.gd")
 const PipContact = preload("res://core/physical/pip_contact.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const ChatLines = preload("res://core/physical/chat_lines.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
@@ -237,6 +239,9 @@ var _friend_met := Vector2i.ZERO
 ## Quick chat (chat_lines.gd): whether this room records lines (every member's app reads them), and the live pip's lines this turn as [tick, id(, step)].
 var chat_enabled := false
 var _chat_uses: Array = []
+## Low gravity (low_gravity.gd): this level's flights and tops ({} on every other level), and the live pip's presses this turn.
+var _low: Dictionary = {}
+var _jumps: Array = []
 
 ## `chain`: open turns only, the stage's turns before `prior_a` (the friend's
 ## latest turn), oldest first. The turn starts from prior_a's hand-off world
@@ -284,7 +289,13 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_definition_hash = ""
 	_hop_ready = false
 	stage = stage_by_id(level, stage_id)
-	_solids = Solid.solids(level.get("item_spots", []) + stage.get("levers", []) + stage.get("controls", []) + stage.get("scenery", []))
+	var solid: Array = level.get("item_spots", []) + stage.get("levers", []) + stage.get("controls", []) + stage.get("scenery", [])
+	_solids = Solid.solids(solid)
+	if stage.has("floors"):
+		_level_digest()
+		StageFloors.keep(level, stage)
+	_low = LowGravity.plan(level, stage, Solid.tops(solid))
+	_jumps = []
 	role = current_role
 	# Open turns: the stage's first pip comes from the checkpoint (the host's on a first stage).
 	first_player_slot = OpenTurns.first_slot(checkpoint) if _open_turns() else stage.first_player_slot
@@ -378,7 +389,7 @@ func _tick(input: Dictionary = {}) -> void:
 	var previous_routes := _routes.duplicate()
 	var frame := quantize_input(input)
 	_append_frame(frame)
-	if int(frame.x) != 0 or int(frame.z) != 0 or bool(frame.action): _live_moved = true
+	if int(frame.x) != 0 or int(frame.z) != 0 or bool(frame.action) or frame.has(LowGravity.PRESS): _live_moved = true
 	if _open_turns(): _play_both(frame)
 	else:
 		if role == "b": _advance_source()
@@ -523,7 +534,9 @@ func _clear_spot(slot: String, apart: int, quick: bool = false, keep: bool = fal
 ## How many of a walk's `steps` this tick the friend's replay takes: those its own turn took.
 func _friend_reach(slot: String, steps: int) -> int:
 	if slot != memory_slot or role != "b": return steps
-	var cut := int(_friend_cuts.get(handoff_tick + tick, steps))
+	# A bonk in the air keeps a list (low_gravity.gd), for a pip in the air.
+	var kept: Variant = _friend_cuts.get(handoff_tick + tick)
+	var cut: int = kept if kept is int else steps
 	# The friend bonked here in its own turn: it shows while the live pip still stands there.
 	if cut < steps and PipContact.near(_players[slot], _players[active_slot], PipContact.BODY_CM + MOVE_PER_TICK): _bonk("into", slot)
 	return cut
@@ -536,7 +549,7 @@ func _walks_into(slot: String, unit: Vector2i, heading: Vector2i) -> bool:
 	var other: Dictionary = _players[_other(slot)]
 	var from := PipContact.at(pip)
 	if not _hop_cache.is_empty() and _hops_into(from + unit, unit, pip, other): return true
-	return PipContact.meets(from, from + unit, heading, PipContact.at(other)) and PipContact.level_with(pip, other, _slopes) and not _rides_apart(pip, other)
+	return PipContact.meets(from, from + unit, heading, PipContact.at(other)) and _level_with(pip, other) and not _rides_apart(pip, other)
 
 ## Whether a step to `to` leaves a stone (or the bank) on a hop whose landing the other pip
 ## stands on or hops to, or that it comes the other way along.
@@ -710,6 +723,8 @@ func _step_to(to: Vector2i, far: int = PipContact.ASIDE_CM) -> bool:
 	for index in range(1, mini(count, far) + 1):
 		var spot := _aside_at(active_slot, here + Vector2i(roundi(float(step.x * index) / count), roundi(float(step.y * index) / count)))
 		if spot.is_empty(): return false
+		for key: String in LowGravity.KEPT:
+			if _players[active_slot].has(key): spot[key] = _players[active_slot][key]
 		_players[active_slot] = spot
 	return true
 
@@ -734,6 +749,10 @@ func _aside_at(slot: String, to: Vector2i, keep: bool = true) -> Dictionary:
 ## bridge): nobody is knocked off one. None here.
 func _rides(_surface: String) -> bool:
 	return false
+
+## Whether two pips stand at one height, so their bodies meet.
+func _level_with(a: Dictionary, b: Dictionary) -> bool:
+	return PipContact.level_with(a, b, _slopes)
 
 ## Whether one of two pips is on a deck still on its way, out of the other's reach.
 func _rides_apart(_a: Dictionary, _b: Dictionary) -> bool:
@@ -1768,6 +1787,8 @@ func export_recording() -> Dictionary:
 	# Open turns: the live pip's ability and its uses, only when it wore one.
 	if _open_turns() and not _ability_worn.is_empty(): record[Abilities.RECORD_KEY] = Abilities.header(_ability_worn, _ability_uses)
 	# Open turns: the live pip's quick chat lines, only when it said any.
+	# Low gravity: the live pip's jump presses, only when it pressed.
+	if not _jumps.is_empty(): record[LowGravity.RECORD_KEY] = LowGravity.header(_jumps)
 	if _open_turns() and not _chat_uses.is_empty(): record[ChatLines.RECORD_KEY] = ChatLines.header(_chat_uses)
 	if packed_recordings or _open_turns(): record = RecordingCodec.packed_form(record)
 	record["recording_hash"] = recording_hash(record)
@@ -1779,7 +1800,7 @@ func state_hash() -> String:
 ## This definition's floor index (core/cooperative/navigation.gd), shared by
 ## every engine on the same definition.
 func _navigation_cells() -> Dictionary:
-	return Navigation.index_for(level, _level_digest())
+	return Navigation.index_for(level, _level_digest() + (str(stage.id) if stage.has("floors") else ""))
 
 func _level_digest() -> String:
 	if _definition_hash.is_empty(): _definition_hash = Canonical.digest(level)
@@ -1917,6 +1938,7 @@ func _keep_footing(was: Dictionary) -> void:
 	var cells := _navigation_cells()
 	for slot: String in SLOTS:
 		var player: Dictionary = _players[slot]
+		if not _low.is_empty() and LowGravity.aloft(player): continue
 		var surface := str(player.surface_id)
 		var shut := _routes.has(surface) and not bool(_routes[surface])
 		var here := Navigation.at(level, _routes, _mechanisms.levers, player, int(player.x), int(player.z), slot, PLAYER_RADIUS, false, cells)

@@ -162,10 +162,11 @@ static func low(foot: Dictionary) -> bool:
 	return float(foot.top) - float(foot.ground) <= Props.LOW or bool(foot.flat)
 
 ## A fixture that carries its own decks ("holds": the Lighthouse keep and its gallery, ladder and porch
-## landing) stands over them by design: they are neither blocked nor hidden by it.
+## landing) stands over them by design: they are neither blocked nor hidden by it. "*" holds every floor: a space
+## level's scenery stands where pips jump (content/space/kit.gd).
 static func carries(foot: Dictionary, target: Dictionary) -> bool:
 	var held: Array = foot.get("holds", [])
-	return str(target.get("id", target.get("surface", ""))) in held
+	return str(target.get("id", target.get("surface", ""))) in held or "*" in held
 
 ## The prop hides `target` (a walking space or a place) from the camera.
 static func hides_target(foot: Dictionary, target: Dictionary) -> bool:
