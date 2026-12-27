@@ -54,6 +54,9 @@ func _bar() -> void:
 	deck.set_process(false)
 	await _frames(3)
 	_check(range(6).all(func(stage: int) -> bool: return (deck.strip.tile(stage).find_child("Art", true, false) as TextureRect).texture != null), "Every stage is pictured while the shelf rests")
+	for stage in range(6):
+		var named := deck.strip.tile(stage).find_child("Name", true, false) as Label
+		_check(named.get_visible_line_count() == named.get_line_count(), "Stage %d's whole name is drawn: %d of %d lines in %s" % [stage, named.get_visible_line_count(), named.get_line_count(), named.size])
 	_check(deck.bar.visible and deck.strip.stages() == range(6) and deck.strip.marked() == 2 and not deck.tucked(), "A replay shows its stages with the one playing picked out")
 	_check(Rect2(Vector2.ZERO, controls.hud.size).encloses(deck.bar.get_global_rect()), "The bar is on screen: %s" % deck.bar.get_global_rect())
 	_check(not deck.bar.get_global_rect().intersects(controls.fast_forward_button.get_global_rect()), "and clear of Fast-forward")
