@@ -518,7 +518,7 @@ func _together_parts(app: Node) -> void:
 func _watched_from(app: Node, key: String, part: int) -> Array:
 	app.replays_flow.show_shared_replay_room(key)
 	await _frames(2)
-	app.replays_flow._play_shared_run(key, app.replays_flow._together_runs(app.shared_replays.listed(key))[key][0], part)
+	app.replays_flow._play_shared_run(key, app.replays_flow._together_runs(app.replays_flow._listed_shared_rooms(true), app.shared_replays.listed(key))[key][0], part)
 	var view: Node = app.shared_replay_child
 	if view == null: return []
 	var opened := [view.sequence.map(func(saved: Dictionary) -> int: return int(saved.pair.stage_index)), view.start_part]

@@ -97,10 +97,10 @@ func _rooms() -> void:
 	var ticks := {"p0-0": 300, "p0-1": 300, "p0-2": 300, "p1-1": 200, "p10-2": 100}
 	var parts: Array = ticks.keys().map(_part)
 	var runs := RoomRuns.of(LEVEL, parts, ticks, _this_year)
-	_check(runs.map(func(run: Dictionary) -> int: return run.branch) == [10, 1, 0], "The newest branch comes first, by number")
+	_check(runs.map(func(run: Dictionary) -> int: return run.branch) == [10, 0], "The newest branch comes first, by number")
 	_check(runs[0].rows.map(func(row: Dictionary) -> String: return row.id) == ["p0-0", "p1-1", "p10-2"] and runs[0].ticks == 600, "A stage a branch did not play comes from the branch before it: " + str(runs[0].rows))
-	_check(runs[1].stages == [0, 1] and runs[2].stages == [0, 1, 2], "A branch ends at its own last stage")
-	_check(runs[0].at == _this_year and runs[1].at == 0 and runs[2].at == 0, "Only the newest run has the room's date")
+	_check(runs[1].stages == [0, 1, 2], "A branch ends at its own last stage")
+	_check(runs[0].at == _this_year and runs[1].at == 0, "Only the newest run has the room's date")
 	var redone := RoomRuns.of(LEVEL, ["p0-0", "p1-1"].map(_part), ticks, 0)
 	_check(redone.map(func(run: Dictionary) -> int: return run.branch) == [1], "A branch that plays whole inside a newer one is no run of its own")
 	_check(RoomRuns.of(LEVEL, [], {}, 5).is_empty(), "A room with nothing saved has no runs")

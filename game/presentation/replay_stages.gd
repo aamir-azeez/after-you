@@ -19,6 +19,9 @@ const PAD := 6
 const GAP := 6
 const RADIUS := 10
 const NAME_SIZE := 18
+## On a tile whose picture is narrower than NARROW_PICTURE, so no name needs a fourth line.
+const SMALL_NAME_SIZE := 15
+const NARROW_PICTURE := 140.0
 const NAME_LINES := 3
 ## A wrapped name's lines sit close, so the bar stays low over the level.
 const NAME_LINE_SPACING := -6
@@ -99,7 +102,9 @@ func _fit() -> void:
 	for tile: Button in _tiles.values():
 		tile.custom_minimum_size.x = wide
 		tile.get_node("Column/Picture").custom_minimum_size = picture
-		tile.get_node("Column/Name").custom_minimum_size.x = picture.x
+		var words: Label = tile.get_node("Column/Name")
+		words.custom_minimum_size.x = picture.x
+		words.add_theme_font_size_override("font_size", SMALL_NAME_SIZE if picture.x < NARROW_PICTURE else NAME_SIZE)
 	# Every way of scrolling then stops on a tile's edge.
 	get_h_scroll_bar().step = wide + GAP
 	_bring.call_deferred(_marked)

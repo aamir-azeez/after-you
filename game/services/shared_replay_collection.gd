@@ -732,7 +732,7 @@ func _refresh_memory_rows(room_key: String) -> Array:
 		if not found:
 			var row: Dictionary = value.duplicate(true)
 			row.id = row.pair_id
-			row.title = ReplayRun.stage_title(room.chapter_key, int(row.stage_index))
+			row.title = _stage_title(room.chapter_key, int(row.stage_index))
 			row.cached = false
 			rows.append(row)
 	_remote_rows[room_key] = rows.filter(func(row: Dictionary) -> bool: return not row.get("cached", true))
@@ -1205,7 +1205,10 @@ static func _verify_entry_proof(entry: Dictionary, refusal: Dictionary = {}) -> 
 
 static func summary(entry: Dictionary, cached: bool = true) -> Dictionary:
 	var pair: Dictionary = entry.pair
-	return {"id": pair.pair_id, "title": ReplayRun.stage_title(entry.room.chapter_key, int(pair.stage_index)), "stage_index": pair.stage_index, "a_hash": pair.a.recording_hash, "b_hash": pair.b.recording_hash, "turns": OpenTurns.pair_turns(pair).map(func(turn: Dictionary) -> Array: return [str(turn.get("recording_hash", "")), str(turn.get("player_slot", ""))]), "checkpoint_hash": pair.checkpoint.checkpoint_hash, "cached": cached}
+	return {"id": pair.pair_id, "title": _stage_title(entry.room.chapter_key, int(pair.stage_index)), "stage_index": pair.stage_index, "a_hash": pair.a.recording_hash, "b_hash": pair.b.recording_hash, "turns": OpenTurns.pair_turns(pair).map(func(turn: Dictionary) -> Array: return [str(turn.get("recording_hash", "")), str(turn.get("player_slot", ""))]), "checkpoint_hash": pair.checkpoint.checkpoint_hash, "cached": cached}
+
+static func _stage_title(key: String, index: int) -> String:
+	return "%d · %s" % [index + 1, ReplayRun.stage_title(key, index)]
 
 static func photo_turns(entry: Dictionary, owner: String) -> Array:
 	if entry.room.family != "chapter" or not verify_entry(entry, owner): return []

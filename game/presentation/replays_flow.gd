@@ -465,16 +465,7 @@ func _begin_replay_split(selected: String, back_text: String="Back", back_callba
 	var preview_panel := PanelContainer.new()
 	preview_panel.add_theme_stylebox_override("panel",host._style(Color("12332f"),20,Color("3f6b61")))
 	preview_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	preview_panel.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	# A short window scrolls the card instead of cutting it off.
-	var preview_scroll := ScrollContainer.new()
-	preview_scroll.name="PreviewScroll"
-	preview_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	preview_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	preview_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	ControlTheme.touch_scroll(preview_scroll)
-	preview_scroll.add_child(preview_panel)
-	body.add_child(preview_scroll)
+	body.add_child(preview_panel)
 	var preview_margin := MarginContainer.new()
 	for side in ["left","top","right","bottom"]:
 		preview_margin.add_theme_constant_override("margin_"+side,16)
@@ -485,7 +476,7 @@ func _begin_replay_split(selected: String, back_text: String="Back", back_callba
 	ControlTheme.touch_scroll(scroll)
 	host._bounded_card_scroll=scroll
 	host._bounded_card_stack=null
-	return {"outer":outer,"scroll":scroll,"body":body,"left":list_column,"right":preview,"preview_panel":preview_scroll}
+	return {"outer":outer,"scroll":scroll,"body":body,"left":list_column,"right":preview,"preview_panel":preview_panel}
 
 func _selected_look(button: Button) -> void:
 	## The current tab or part can't be pressed again, but it should read as
@@ -702,20 +693,27 @@ func _fill_solo_preview(preview: VBoxContainer) -> void:
 ## (stages not on this phone), "choose" (a stage was tapped), "turns", "stage" (its name),
 ## "turn_watch", "watch" and "actions".
 func _fill_run_preview(preview: VBoxContainer, run: Dictionary, stage: int, view: Dictionary) -> void:
-	preview.add_child(_preview_title(view.title))
-	preview.add_child(view.about)
+	# A short window scrolls what is above the buttons; they never move.
+	var above_scroll := ScrollContainer.new()
+	above_scroll.name="PreviewScroll"
+	above_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	above_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	ControlTheme.touch_scroll(above_scroll)
+	preview.add_child(above_scroll)
+	var above := VBoxContainer.new()
+	above.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	above.add_theme_constant_override("separation",8)
+	above_scroll.add_child(above)
+	above.add_child(_preview_title(view.title))
+	above.add_child(view.about)
 	var strip := ReplayStages.new()
 	strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	preview.add_child(strip)
+	above.add_child(strip)
 	strip.show_stages(str(run.chapter_key),run.stages,view.missing)
 	strip.mark(stage)
 	strip.chosen.connect(view.choose)
 	var chips := _turn_chips(view.turns)
-	if not chips.is_empty(): preview.add_child(_chips_line(host._label("Turns",17,MUTED),chips,view.turns,view.stage,view.turn_watch))
-	var rest := Control.new()
-	rest.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	rest.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	preview.add_child(rest)
+	if not chips.is_empty(): above.add_child(_chips_line(host._label("Turns",17,MUTED),chips,view.turns,view.stage,view.turn_watch))
 	preview.add_child(view.watch)
 	var secondary := HBoxContainer.new()
 	secondary.add_theme_constant_override("separation",10)
