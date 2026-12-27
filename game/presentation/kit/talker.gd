@@ -17,7 +17,8 @@ const EYES := {"thinking": Look.HUH, "thinkingside": Look.HUH}
 ## It turns to a pip this near (m), at most this far round from the way it faces (radians).
 const NOTICE := 4.5
 const TURN := 0.9
-## Its walk, metres a second.
+## Its walk, metres a second. A walk clip with a "speed" of its own (a short-legged walker's) covers that
+## instead, so its planted feet don't slide.
 const WALK := 1.1
 
 ## The face for a camera looking down on it (the model's one blend shape, "steep"): none of it up to STEEP_FROM degrees (a
@@ -139,11 +140,13 @@ func stands_facing() -> float:
 
 ## Walks (or runs, when it has a clip for it and `speed` asks) from where it stands to `point`, then stands there.
 func walk_to(point: Vector3, speed: float = WALK) -> void:
+	var own := float((_meta.clips.get("walk", {}) as Dictionary).get("speed", 0.0))
+	# `speed` asks for a hurry against WALK; a walker with its own speed hurries its feet by as much.
 	_to = point
-	_speed = speed
+	_speed = own * speed / WALK if own > 0.0 else speed
 	_talking = 0.0
 	_scene = false
-	_pace = 1.0
+	_pace = speed / WALK if own > 0.0 else 1.0
 	_calm()
 	_play("run" if speed > WALK * 1.5 and _meta.clips.has("run") else "walk")
 
@@ -159,6 +162,7 @@ func _step(delta: float) -> void:
 	global_position = global_position.move_toward(_to, _speed * delta)
 	if global_position.distance_to(_to) > 0.01: return
 	_to = Vector3.INF
+	_pace = 1.0
 	_play("idle")
 
 ## From now on it stands as it is turned (a scene has walked it somewhere).
