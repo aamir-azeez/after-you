@@ -102,11 +102,8 @@ var bodies: Dictionary = {}
 var _seabed := 0.0
 var _switches: Dictionary = {}
 ## Things that make rings at the water: [node, strength, height (how far
-## above or below the level it still does), pip (judged at its own spot), centre, then where it stood when last judged
-## (terrain metres), the water it was judged against (_surface) and whether it stood at it].
+## above or below the level it still does), pip (judged at its own spot)].
 var _sources: Array = []
-## Goes up with every change to where the water stands or what stands in it.
-var _surface := 0
 ## Ring spots worked out (x, z, phase, strength) with the source each came
 ## from, and the ones last worked out (all kept at 8 long).
 var _spots := PackedVector4Array()
@@ -158,7 +155,7 @@ func _add_source(node: Node3D, strength: float, height: float, pip: bool, centre
 	if not is_instance_valid(node): return
 	for source: Array in _sources:
 		if source[0] == node: return
-	_sources.append([node, strength, height, pip, centre, Vector3.INF, -1, false])
+	_sources.append([node, strength, height, pip, centre])
 
 ## One body's surface: its material, and its seabed sheet when it shows one:
 ## over the body's rectangles, less `holes` (the basins standing in it).
@@ -221,7 +218,6 @@ func flood_material(id: String, offset: Vector2) -> Material:
 func show_level(id: String, level: float) -> void:
 	var entry: Dictionary = bodies.get(id, {})
 	if entry.is_empty(): return
-	if entry.level != level: _surface += 1
 	entry.level = level
 	for material: ShaderMaterial in entry.materials: material.set_shader_parameter(DEPTH, maxf(level - float(entry.get("floor_y", _seabed)), 0.0))
 	_pick_map(entry, level)
@@ -238,7 +234,6 @@ func _pick_map(entry: Dictionary, level: float) -> void:
 			nearest = value
 	if nearest == entry.shown: return
 	entry.shown = nearest
-	_surface += 1
 	var map: Dictionary = maps[nearest]
 	# Floods keep their open edges: only the sheet reads the map.
 	var sheet: ShaderMaterial = entry.materials[0]
@@ -399,13 +394,9 @@ func _add_spot(source: Array, key: int, cap: int) -> void:
 	if not is_instance_valid(held): return
 	var node: Node3D = held
 	if not node.visible or not node.is_inside_tree(): return
-	var at: Vector3 = host.terrain.to_local(node.to_global(source[4]))
+	var at: Vector3 = host.terrain.to_local(node.to_global(source[4]) if source.size() > 4 else node.global_position)
 	var plan := Vector2(snappedf(at.x, 0.05), snappedf(at.z, 0.05))
-	if at != source[5] or _surface != source[6]:
-		source[5] = at
-		source[6] = _surface
-		source[7] = _pip_in_water(at) if source[3] else _at_water(plan, at.y, float(source[2]))
-	if not source[7]: return
+	if not (_pip_in_water(at) if source[3] else _at_water(plan, at.y, float(source[2]))): return
 	for index in range(_spot_count):
 		if Vector2(_spots[index].x, _spots[index].y).distance_to(plan) < Looks.RING_MERGE: return
 	# Each source keeps its own beat, wherever it goes.
