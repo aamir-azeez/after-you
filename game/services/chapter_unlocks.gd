@@ -67,8 +67,7 @@ static var _chain: Array[String] = []
 static var _premium: Dictionary = {}
 ## Level id (a key before "@", how keepsakes join a chapter) -> chain key.
 static var _by_level: Dictionary = {}
-## {level id: Fruits} in place of the descriptors' prices; tests set their own
-## (no registered chapter has a price yet).
+## {level id: Fruits} in place of the descriptors' prices; tests set their own.
 static var prices_override: Dictionary = {}
 
 ## The chain in order. A copy.
@@ -119,16 +118,30 @@ static func progress(earned: Array, hard: Dictionary = {}, touched_keys: Diction
 ## later (cloud save, account recovery) still makes it. A missing or unreadable
 ## record is made again. `settled` false (the player's rooms are not known yet)
 ## answers without saving; unsettled marks and a tester's `view`
-## (services/tester_switches.gd) neither read nor save it.
+## (services/tester_switches.gd) neither read nor save it. Cloud save carries it; account recovery
+## without cloud save makes it again from the recovered clears: a few extra levels may open, never fewer.
 static func keep(state: Dictionary, view: String = "", settled: bool = true, path: String = KEPT_PATH) -> Dictionary:
 	if not view.is_empty() or state.get("unsettled", false): return state
-	var saved: Variant = AtomicFile.read_json(path, func(value: Variant) -> bool: return value is Dictionary and value.get("levels") is Array)
-	var levels: Array = saved.levels if saved != null else _opened_before(state)
-	if saved == null and settled and not (state.cleared as Dictionary).is_empty():
-		AtomicFile.write_text(path, JSON.stringify({"levels": levels}))
+	var saved: Variant = record(path)
+	var levels: Array = saved if saved != null else _opened_before(state)
+	if saved == null and settled and not (state.cleared as Dictionary).is_empty(): add_record(levels, path)
 	var result := state.duplicate()
 	result.kept = levels
 	return result
+
+## The saved record's level ids, or null when there is none to read.
+static func record(path: String = KEPT_PATH) -> Variant:
+	var saved: Variant = AtomicFile.read_json(path, func(value: Variant) -> bool: return value is Dictionary and value.get("levels") is Array)
+	return null if saved == null else saved.levels
+
+## Saves `levels` into the record, keeping what it has. False when the write failed.
+static func add_record(levels: Array, path: String = KEPT_PATH) -> bool:
+	var saved: Variant = record(path)
+	var all: Array = [] if saved == null else saved.duplicate()
+	for level: Variant in levels:
+		if not level in all: all.append(level)
+	if saved != null and all.size() == saved.size(): return true
+	return AtomicFile.write_text(path, JSON.stringify({"levels": all}))
 
 ## The level ids BEFORE had open for these clears (everything up to one past its
 ## furthest) that the chain does not.

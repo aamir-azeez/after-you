@@ -38,6 +38,11 @@ const OVERFLOW_SLOTS := 6
 ## In a copy's "completed": more journals are in the next slot. Older builds pass an id they do not
 ## know through and never apply it, so they still read and keep such a copy.
 const ELSEWHERE := "journals-in-the-next-slot"
+## Also in "completed", passed through the same way: the record of what the old chapter order had open
+## (services/chapter_unlocks.gd keep). KEPT says there is one, even an empty one; each level id in it
+## follows KEPT_PREFIX. Two records join as one.
+const KEPT := "chapters-kept"
+const KEPT_PREFIX := "kept-"
 ## Settings that follow a player between phones. Graphics, frame rate and notification
 ## switches belong to the device (and to its system permission), so they stay local.
 ## Every key a copy may hold: older builds wrote "assistance" and the "sound" switch too, so a copy with them still reads.
@@ -70,8 +75,8 @@ static func empty() -> Dictionary:
 	return {"schema_version": SCHEMA_VERSION, "settings": {"values": {}, "stamp": 0}, "completed": {}, "replays": {}, "removed_replays": {}, "keepsakes": {}, "journals": {}, "hard": {}}
 
 ## A bundle from local data. `journals` maps a journal file name to its LocalSave envelope;
-## `hard` is HardMode.marks().
-static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dictionary, journals: Dictionary, hard: Dictionary = {}) -> Dictionary:
+## `hard` is HardMode.marks(); `kept` ChapterUnlocks.record(), null when this phone has none.
+static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dictionary, journals: Dictionary, hard: Dictionary = {}, kept: Variant = null) -> Dictionary:
 	var bundle := empty()
 	var settings: Variant = save_data.get("settings")
 	if settings is Dictionary:
@@ -107,7 +112,17 @@ static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dicti
 		var stages := journal_stages(journals[name])
 		if name is String and _matches(name, JOURNAL_NAME) and stages > 0:
 			bundle.journals[name] = {"stages": stages, "envelope": journals[name].duplicate(true)}
+	if kept is Array:
+		bundle.completed[KEPT] = true
+		for level: Variant in kept:
+			if level is String and _matches(KEPT_PREFIX + level, LEVEL_ID): bundle.completed[KEPT_PREFIX + level] = true
 	return bundle
+
+## The record a copy carries, as level ids; null for a copy without one (an older build's).
+static func kept_record(bundle: Dictionary) -> Variant:
+	var completed: Dictionary = bundle.get("completed", {})
+	if not completed.has(KEPT): return null
+	return completed.keys().filter(func(id: String) -> bool: return id.begins_with(KEPT_PREFIX)).map(func(id: String) -> String: return id.trim_prefix(KEPT_PREFIX))
 
 ## The digest LocalSave.remove_replay records for a replay: its a and b recordings.
 static func replay_digest(value: Dictionary) -> String:

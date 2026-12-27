@@ -23,6 +23,7 @@ const LocalSave = preload("res://services/local_save.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const State = preload("res://services/platform_games/platform_games_state.gd")
 const HardMode = preload("res://services/hard_mode.gd")
+const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 
 const STAGING := "user://cloud-save-staging"
 const MAX_JOURNAL_BYTES := RelayJourney.MAX_SAVE_BYTES
@@ -37,6 +38,7 @@ var journal_paths: Dictionary = {}
 var staging := STAGING
 ## Tests: the Hard marks file.
 var hard_path := HardMode.MARKS_PATH
+var kept_path := ChapterUnlocks.KEPT_PATH
 
 func _init(host: Node, state: RefCounted) -> void:
 	_host = weakref(host)
@@ -61,7 +63,7 @@ func at_home() -> bool:
 func stamp() -> String:
 	var host := _main()
 	var parts: Array[String] = []
-	var paths: Array[String] = [host.saves.path if host != null else LocalSave.PATH, "user://home-keepsakes-v1.json", hard_path]
+	var paths: Array[String] = [host.saves.path if host != null else LocalSave.PATH, "user://home-keepsakes-v1.json", hard_path, kept_path]
 	var names: Array = journal_paths.keys()
 	names.sort()
 	for name: String in names: paths.append(journal_paths[name].path)
@@ -121,7 +123,7 @@ func collect() -> Dictionary:
 	WorkerThreadPool.wait_for_task_completion(task)
 	host = null
 	if _main() == null or not ready(): return {}
-	return Bundle.collect(data, settings_stamp(_values(data.get("settings"))), keepsakes, result, hard)
+	return Bundle.collect(data, settings_stamp(_values(data.get("settings"))), keepsakes, result, hard, ChapterUnlocks.record(kept_path))
 
 ## Worker: each journal's envelope as parsed JSON. Reads only; skips anything odd.
 static func _read_journals(paths: Dictionary, out: Dictionary) -> void:
@@ -151,6 +153,9 @@ func apply(merged: Dictionary) -> bool:
 	if settings_changed:
 		_state.set_cloud({"settings_hash": JSON.stringify(_values(changes.settings), "", true).sha256_text(), "settings_stamp": int(merged.settings.stamp)})
 		host._apply_settings()
+	# The record lands before the clears it came with, so they are never judged without it.
+	var kept: Variant = Bundle.kept_record(merged)
+	if kept != null and not ChapterUnlocks.add_record(kept, kept_path): return false
 	if not host.home_keepsakes.adopt_earned(merged.keepsakes): return false
 	if not HardMode.new(hard_path).adopt(merged.get("hard", {})): return false
 	return _fill_journals(merged.journals)

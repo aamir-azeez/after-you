@@ -1142,7 +1142,7 @@ func _unlock_progress() -> Dictionary:
 	var rooms: Dictionary = room_hub_flow.known_rooms()
 	# Rooms from before are read by player id: the record of what was open waits for it (ChapterUnlocks.keep).
 	var known := identity_read_state in [IdentityReadState.MISSING, IdentityReadState.LOADED]
-	var stamp := [hash(earned), FileAccess.get_modified_time(HardMode.MARKS_PATH), hash(rooms), _full_journey_access(), TesterSwitches.shared().generation, hash(fruit_levels), known]
+	var stamp := [hash(earned), FileAccess.get_modified_time(HardMode.MARKS_PATH), hash(rooms), _full_journey_access(), TesterSwitches.shared().generation, hash(fruit_levels), known, FileAccess.get_modified_time(ChapterUnlocks.KEPT_PATH)]
 	if _unlocks_kept.size() == 2 and _unlocks_kept[0] == stamp: return _unlocks_kept[1]
 	# A fresh view opens what its own marks open, and the chapters of rooms and duels the player
 	# is in, so a friend waiting on a turn is never locked out. Journals and finished rooms from
