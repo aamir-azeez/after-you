@@ -167,7 +167,8 @@ func _fit_grid() -> void:
 	if rows > GRID_ROWS: room.x -= get_v_scroll_bar().get_combined_minimum_size().x
 	# Room for two lines of name whatever the names are, so runs of as many stages draw alike.
 	var picture := grid_picture(count, room, _name_height(NAME_SIZE))
-	if picture.x < NARROW_PICTURE: picture = grid_picture(count, room, _name_height(SMALL_NAME_SIZE))
+	var narrow := picture.x < NARROW_PICTURE
+	if narrow: picture = grid_picture(count, room, _name_height(SMALL_NAME_SIZE))
 	if _picture_look != null: _picture_look.set_shader_parameter("size", picture)
 	var font := get_theme_font("font", "Label")
 	var names: Array = _tiles.values().map(func(tile: Button) -> String: return tile.accessibility_name)
@@ -176,7 +177,7 @@ func _fit_grid() -> void:
 		for text: String in names:
 			most = maxi(most, roundi(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, picture.x, font_size).y / font.get_height(font_size)))
 		return most
-	var font_size := NAME_SIZE if picture.x >= NARROW_PICTURE and lines.call(NAME_SIZE) <= GRID_NAME_LINES else SMALL_NAME_SIZE
+	var font_size := NAME_SIZE if not narrow and lines.call(NAME_SIZE) <= GRID_NAME_LINES else SMALL_NAME_SIZE
 	var name_height: float = ceilf(font.get_height(font_size)) * mini(lines.call(font_size), GRID_NAME_LINES)
 	var tile_size := Vector2(picture.x + GRID_PAD * 2, GRID_PAD * 2 + picture.y + GRID_NAME_GAP + name_height)
 	var block := rows * tile_size.y + (rows - 1) * GRID_GAP
