@@ -7,10 +7,11 @@ extends RefCounted
 ## The whole card is one tap target: an invisible full-card button sits under the art,
 ## title and caption, which let presses through, so all of it opens the run. Buttons
 ## added to its row (Play) stay their own targets on top.
-const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ReplayRun = preload("res://services/replay_run.gd")
+const Shelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
+const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 ## In a list beside a preview the picked card is the lighter teal one; OWN is the cream
 ## card of the run just played, and SHEET the cards beside it on a card over the level.
@@ -57,7 +58,7 @@ static func build(words: Dictionary, look: Look, open: Callable) -> Dictionary:
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad.add_child(row)
-	if words.has("picture"): row.add_child(ChapterArt.thumbnail(str(words.picture), PICTURE, 10))
+	if words.has("picture"): row.add_child(_picture(str(words.picture)))
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -83,6 +84,19 @@ static func build(words: Dictionary, look: Look, open: Callable) -> Dictionary:
 		column.add_child(words.below)
 	_add_result(row, words, sheet, ink)
 	return {"panel": panel, "row": row}
+
+## The level's small picture, as the level picker draws it: loaded by the shelf, its
+## corners already in the file, so a list of runs clips and copies nothing.
+static func _picture(key: String) -> TextureRect:
+	var art := TextureRect.new()
+	art.name = "RunPicture"
+	art.custom_minimum_size = PICTURE
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Shelf.fill(art, Thumbnails.small_path(key), false)
+	return art
 
 ## A run's title and caption on a card over the level, where the level needs no name.
 static func sheet_words(run: Dictionary, own: bool, font: Font) -> Dictionary:
