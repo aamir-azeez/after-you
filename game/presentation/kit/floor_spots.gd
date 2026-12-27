@@ -27,6 +27,8 @@ const FLOOR_INSET := 0.045
 const LIFT := Surfaces.RELIEF_TOP + 0.004
 ## A mesh whose top is within this of a tile's counts as lying under it.
 const SPAN_TOLERANCE := 0.003
+## The squares (m) by_square() sorts things into.
+const SQUARE := 2.0
 ## A drawn mesh whose box is wider than this is read by its triangles, in cells this wide.
 const BIG_BOX := 1.0
 const CELL := 0.1
@@ -283,30 +285,59 @@ static func find(spec: Dictionary, floors: Array, things: Array, taken: Array) -
 		for id: String in surfaces:
 			for f: Dictionary in floors:
 				if f.id == id and not f.crossing and f not in home: home.append(f)
+		var close_all := close + close_taken
 		for offset: Vector2 in offsets(step, rings, bool(spec.get("fine", false))):
+			# A spot this far costs more than the best one even with nothing in its way.
+			if offset.length() + float(end) * 10.0 >= float(best.cost): continue
 			var centre := flat(at) + offset
 			var rect := Rect2(centre - size * 0.5, size)
 			var y := at.y
 			for f: Dictionary in home:
 				if (f.rect as Rect2).has_point(centre): y = float(f.y)
 			var standing := home.filter(func(f: Dictionary) -> bool: return absf(float(f.y) - y) < 0.06)
-			var found := clash(rect, y, standing, close, close_taken, gap)
+			var found := clash(rect, y, standing, close_all, gap, ceili(float(best.cost) / 100.0) if is_finite(float(best.cost)) else 1 << 30)
 			var cost := float(found.size()) * 100.0 + offset.length() + float(end) * 10.0
 			if cost < float(best.cost): best = {"cost": cost, "at": Vector3(centre.x, y, centre.y), "rect": rect, "clash": found}
 			if found.is_empty(): break
 		if (best.clash as Array).is_empty(): break
 	return {"at": best.at, "rect": best.rect, "clash": best.clash}
 
+## `things` by the SQUARE squares of the floor they lie over, so a search for many spots looks only at what is by each
+## (nearby): {"things", "cells": square -> indices}.
+static func by_square(things: Array) -> Dictionary:
+	var cells: Dictionary = {}
+	for index: int in range(things.size()):
+		var thing: Dictionary = things[index]
+		var box: Rect2 = thing.rect if thing.has("rect") else Rect2((thing.centre as Vector2) - Vector2.ONE * float(thing.radius), Vector2.ONE * float(thing.radius) * 2.0)
+		for x: int in range(floori(box.position.x / SQUARE), floori(box.end.x / SQUARE) + 1):
+			for z: int in range(floori(box.position.y / SQUARE), floori(box.end.y / SQUARE) + 1):
+				var square := Vector2i(x, z)
+				if not cells.has(square): cells[square] = []
+				cells[square].append(index)
+	return {"things": things, "cells": cells}
+
+## The things of by_square() that lie over any square `rects` touch, in their own order.
+static func nearby(squares: Dictionary, rects: Array) -> Array:
+	var seen: Dictionary = {}
+	for box: Rect2 in rects:
+		for x: int in range(floori(box.position.x / SQUARE), floori(box.end.x / SQUARE) + 1):
+			for z: int in range(floori(box.position.y / SQUARE), floori(box.end.y / SQUARE) + 1):
+				for index: int in squares.cells.get(Vector2i(x, z), []): seen[index] = true
+	var order := seen.keys()
+	order.sort()
+	return order.map(func(index: int) -> Dictionary: return squares.things[index])
+
 ## What `rect` at height `y` runs into: its floor's edge, a thing to avoid,
-## a spot already taken.
-static func clash(rect: Rect2, y: float, home: Array, things: Array, taken: Array, gap: float) -> Array:
+## a spot already taken. It stops looking at `limit` of them.
+static func clash(rect: Rect2, y: float, home: Array, things: Array, gap: float, limit: int = 1 << 30) -> Array:
 	var found: Array = []
 	var inside := not home.is_empty()
 	for corner: Vector2 in [rect.position, rect.position + Vector2(rect.size.x, 0), rect.end, rect.position + Vector2(0, rect.size.y)]:
 		if not home.any(func(f: Dictionary) -> bool: return (f.rect as Rect2).grow(-FLOOR_INSET).has_point(corner)): inside = false
 	if not inside: found.append("off its floor" if not home.is_empty() else "off its floor (no floor at %.2f m here)" % y)
 	var wide := rect.grow(gap)
-	for thing: Dictionary in things + taken:
+	for thing: Dictionary in things:
+		if found.size() >= limit: break
 		# Most things lie far from a spot: a thing that misses the widened spot never clashes.
 		if thing.has("rect") and not wide.intersects(thing.rect): continue
 		if thing.has("y") and absf(float(thing.y) - y) > SAME_FLOOR: continue

@@ -97,13 +97,15 @@ const DISC_THICK := 0.04
 const DISC_CLEAR := 0.045
 const BRANCH_END := 0.24
 const ARM_OVER := 0.24
-## A bearing's block ends this far (m) from the shaft (model drive_head), and a leg of the overhead line is LEG across. A
-## leg stands LEG_ASIDE from the upright it holds and LEG_IN from the shaft toward the floor.
+## A bearing's block ends this far (m) from the shaft (model drive_head), and a leg of the overhead line is LEG across; the
+## step the wheel's upright turns on is STEP thick. A
+## leg stands LEG_ASIDE from the upright it holds and LEG_OUT from the shaft away from the floor, on the lip's last edge.
 const HEAD_REACH := 0.14
 const UPRIGHT_SHARE := 0.79
 const LEG := 0.07
-const LEG_ASIDE := 0.145
-const LEG_IN := 0.07
+const LEG_ASIDE := 0.40
+const STEP := 0.05
+const LEG_OUT := 0.05
 
 var root: Node3D
 ## The pad's lever and its rod, the pawl and its rod, the floor's height under each, and how far the pad is pressed (0 to 1).
@@ -186,10 +188,14 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	_run(turn + Vector3.UP * CORNER_REACH, corner + Vector3.DOWN * CORNER_REACH, -rate, "drive_upright")
 	_bend(turn, Vector3.UP, -into, -rate)
 	_post(turn - into * CORNER_POST, into, pad)
-	# A leg by each upright, on the floor's lip, its bearing round the upright.
+	# The wheel's upright turns on an arm on top of the wheel's own axle post; the other has a leg by it on the floor's lip,
+	# with a bearing round the upright and one under the overhead shaft.
+	var post: Vector3 = ctx.mount.post
+	var under := pinion.y - PINION_REACH / 2.0
+	_note("drive_step", Parts.box(Vector3(LEG, under - post.y, STEP), _colors.wood_dark, Vector3(post.x, (under + post.y) / 2.0, post.z), root))
+	_note("drive_step", Parts.box(Vector3(absf(pinion.x - post.x) + LEG * 2.0, STEP, STEP), _colors.wood_dark, Vector3((pinion.x + post.x) / 2.0, under - STEP / 2.0, post.z), root))
 	var side := _axis_across(into, pad - turn)
-	_leg(Vector3(_over.x, 0, _over.z) + _over_way * LEG_ASIDE + out * LEG_IN, lerpf(pinion.y, _over.y, 0.5), Vector3.UP, -_over_way)
-	_leg(Vector3(turn.x, 0, turn.z) + side * LEG_ASIDE + out * LEG_IN, lerpf(turn.y, corner.y, 0.5), Vector3.UP, -side)
+	_leg(corner + side * LEG_ASIDE, lerpf(turn.y, corner.y, 0.5), side)
 	# The runs along the lip, each between two supports; the posts under them.
 	var supports: Array[Vector3] = feed.duplicate()
 	supports.append(turn - into * CORNER_REACH)
@@ -212,15 +218,18 @@ func _facing(way: Vector3) -> Basis:
 	if absf(way.y) > 0.5: return Basis(Vector3.RIGHT, PI / 2.0 * signf(way.y))
 	return _about(_yaw(way))
 
-## A leg from the floor at `foot` with a bearing at height `at` for the run along `along`, `toward` it from the leg
-## (Vector3.UP for a run lying over the leg).
-func _leg(foot: Vector3, at: float, along: Vector3, toward: Vector3) -> void:
-	var over := toward == Vector3.UP
-	var top := at - HEAD_REACH if over else at + LEG
-	var wood: Color = _colors.wood_dark
-	_note("drive_leg", Parts.box(Vector3(LEG, top - _base, LEG), wood, Vector3(foot.x, (top + _base) / 2.0, foot.z), root))
-	_note("drive_leg", Parts.box(Vector3(LEG * 2.2, 0.04, LEG * 1.3), wood, Vector3(foot.x, _base + 0.02, foot.z), root))
-	_head(Vector3(foot.x, at, foot.z) + (Vector3.ZERO if over else toward * LEG_ASIDE) - _out * LEG_IN, along, toward)
+## A leg from the floor's lip up to the overhead shaft at `under`, a bearing under that and one at height `at` round the
+## upright that stands LEG_ASIDE against `side` of it, on an arm.
+func _leg(under: Vector3, at: float, side: Vector3) -> void:
+	var foot := Vector3(under.x, _base, under.z) - _out * LEG_OUT
+	var tall := under.y - HEAD_REACH - _base
+	_note("drive_leg", Parts.box(Vector3(LEG, tall, LEG), _colors.wood_dark, foot + Vector3.UP * tall / 2.0, root))
+	_note("drive_leg", Parts.box(Vector3(LEG * 2.2, 0.04, LEG * 1.3), _colors.wood_dark, foot + Vector3.UP * 0.02, root))
+	_head(under, _over_way, Vector3.UP)
+	var held := Vector3(under.x, at, under.z) - side * LEG_ASIDE
+	var arm := LEG_ASIDE - HEAD_REACH * UPRIGHT_SHARE
+	_note("drive_arm", Parts.box(Vector3(LEG, LEG, LEG) + side.abs() * (arm - LEG), _colors.wood_dark, held + side * (LEG_ASIDE - arm / 2.0), root))
+	_head(held, Vector3.UP, -side)
 
 ## A bearing round a run along `along` at `at`, its block on the side it is held from (against `toward`).
 func _head(at: Vector3, along: Vector3, toward: Vector3) -> void:
@@ -339,9 +348,6 @@ func tie_windlass(winder: RefCounted, hoist: Dictionary) -> bool:
 	_bend(from, body, way, -turn * absf(_line_rate))
 	var bearing := wheel - way * BRANCH_END
 	_run(from + way * CORNER_REACH, wheel - way * (DISC_THICK * 1.5 + DISC_CLEAR), turn * absf(_line_rate))
-	# The overhead shaft's bearing beside the cogs, on a leg of its own.
-	var beside := from + body * (CORNER_REACH + LEG)
-	_leg(Vector3(beside.x, 0, beside.z) + _out * LEG_IN, beside.y, _over_way, Vector3.UP)
 	# The arm from the mast, out over its wheel to the branch's last bearing.
 	var mast: Vector3 = Vector3(wheel.x, 0, winder.windlass().z)
 	var arm := bearing.y + ARM_OVER

@@ -163,6 +163,8 @@ const RINGS := 12
 ## thing over water on the nearest shore within ASHORE.
 const BESIDE := 1.0
 const ASHORE := 4.0
+## A platform is drawn up to this far (m) past its stop.
+const PLATFORM_OVER := 0.11
 ## Which end of a pair a hand-placed tile marks.
 const CONTROL := &"control"
 const GATE := &"gate"
@@ -305,7 +307,7 @@ static func pairs_of(view: Dictionary, skips: Array = []) -> Array[Dictionary]:
 ## - "stop:<spot>", the sluice gate across a current's leg from an item spot;
 ## - "current:<spot>", what a leg carries off that spot (a hoist's sack, a basket, the stream's raft). A
 ##   control that works the leg's sluice too shows on the sluice alone;
-## - "drop:<id>", a hatch a lever unbolts;
+## - "drop:<id>", a hatch a lever unbolts or a gate opens;
 ## - "swing:<id>", a crane a board brakes.
 static func _moves(view: Dictionary) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
@@ -329,14 +331,19 @@ static func _moves(view: Dictionary) -> Array[Dictionary]:
 			if not by.has(control) and not stops.has(control + ">" + str(leg.from)): by[control] = _values(leg.when, control)
 		add.call("current:" + str(leg.from), spots.get(str(leg.from), Vector3.INF), by)
 	for drop: Dictionary in view.get("drops", []):
-		if str(drop.get("requires_lever", "")).is_empty(): continue
+		var by: Dictionary = {}
+		if not str(drop.get("requires_lever", "")).is_empty(): by[str(drop.requires_lever)] = []
+		for gate: Dictionary in view.get("gates", []):
+			if str(gate.get("route_id", "")) != str(drop.id): continue
+			for control: String in references(gate): by[control] = _values(gate.get("when", {}), control)
+		if by.is_empty(): continue
 		var height := 0.0
 		for island: Dictionary in view.get("islands", []):
 			if str(island.id) == str(drop.get("surface_id", "")): height = float(island.get("height_cm", 0)) / 100.0
 		for bridge: Dictionary in view.get("bridges", []):
 			if str(bridge.id) == str(drop.get("surface_id", "")): height = float(bridge.get("height_cm", 0)) / 100.0
 		var r: Array = drop.rect_cm
-		add.call("drop:" + str(drop.id), _place_of([(r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5], height), {str(drop.requires_lever): []})
+		add.call("drop:" + str(drop.id), _place_of([(r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5], height), by)
 	for swing: Dictionary in view.get("swings", []):
 		var under := -INF
 		for floor: Dictionary in FloorSpots.floors_of(view):
@@ -509,7 +516,7 @@ func build(view: Dictionary) -> void:
 		var node := MeshInstance3D.new()
 		node.name = "PairTagSign"
 		# A sign's tile glows on its own face: no pool of light in the air.
-		node.mesh = _bake([{"at": sign.at, "pairs": [pair.index], "slots": {pair.index: _tiles.size()}}], false)
+		node.mesh = _bake([{"at": sign.at, "pairs": [pair.index], "slots": {pair.index: _tiles.size()}, "columns": 1}], false)
 		_tiles.append({"pair": pair.index, "gates": _ids_of(pair)})
 		node.material_override = _material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -559,7 +566,7 @@ func _plaque(plate: Dictionary) -> void:
 	var post_size: Dictionary = plate.post
 	var facing: Vector3 = (_world.call(&"camera_from") if _world.has_method(&"camera_from") else ViewFit.CAMERA_FROM).normalized()
 	var lean := atan2(Vector2(facing.x, facing.z).length(), facing.y)
-	var side := _size(plate.pairs.size()) + Vector2(PLAQUE_MARGIN, PLAQUE_MARGIN) * 2.0
+	var side := _size(plate.pairs.size(), _columns(plate.pairs.size())) + Vector2(PLAQUE_MARGIN, PLAQUE_MARGIN) * 2.0
 	var radius := float(post_size.radius)
 	var out := radius + side.y * 0.5 * cos(lean) + 0.02
 	var mount := Node3D.new()
@@ -577,7 +584,7 @@ func _plaque(plate: Dictionary) -> void:
 	mount.add_child(board)
 	Primitives.mesh_node(Primitives.cached_box(Vector3(side.x, 0.022, side.y)), Primitives.shared_material(PLAQUE_METAL), Vector3(0, -0.012, 0), board)
 	Primitives.mesh_node(Primitives.cached_box(Vector3(side.x + 0.035, 0.03, side.y + 0.035)), Primitives.shared_material(PLAQUE_METAL.darkened(0.3)), Vector3(0, -0.03, 0), board)
-	var row := {"at": Vector3.ZERO, "pairs": plate.pairs, "slots": {}}
+	var row := {"at": Vector3.ZERO, "pairs": plate.pairs, "slots": {}, "columns": _columns(plate.pairs.size())}
 	for index: int in plate.pairs:
 		row.slots[index] = _tiles.size()
 		_tiles.append({"pair": index, "gates": plate.gates[index]})
@@ -697,8 +704,9 @@ func _tile_lit(pair: Dictionary, gates: Array, state: Dictionary) -> bool:
 	if pair.kind != &"other": return _active(pair, state)
 	var open: Dictionary = state.get("bridges", {})
 	var value := str(state.get("controls", {}).get(str(pair.control), ""))
-	for route: String in gates:
-		var asked: Array = pair.values.get(route, [])
+	for id: String in gates:
+		var asked: Array = pair.values.get(id, [])
+		var route := id.trim_prefix("drop:")
 		# What is no crossing goes while its control stands at a value it asks.
 		if route.contains(":") and value in asked: return true
 		if bool(open.get(route, false)) and (asked.is_empty() or value in asked): return true
@@ -864,9 +872,9 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	# Only what lies within reach of a place can meet a row found from it (FloorSpots.find).
 	var near: Array = []
 	for place: Dictionary in places:
-		var reach := _size(place.pairs.size()).x + STEP * float(RINGS) + 1.0
+		var reach := _reach_of(place.pairs.size())
 		for end: Vector3 in place.ends: near.append(Rect2(_flat(end) - Vector2(reach, reach), Vector2(reach, reach) * 2.0))
-	var avoid := _avoid(view, FloorSpots.merged(near))
+	var avoid := FloorSpots.by_square(_avoid(view, FloorSpots.merged(near)))
 	for row: Dictionary in merged: row.pairs.sort()
 	var fresh := merged.map(func(row: Dictionary) -> Dictionary: return row.duplicate(true))
 	var done := _place_rows(merged, floors, avoid)
@@ -915,7 +923,7 @@ static func _same(a: Array, b: Array) -> bool:
 	return a.size() == b.size() and a.all(func(index: int) -> bool: return index in b)
 
 ## Places `rows` in order, each clear of those before it.
-func _place_rows(rows: Array, floors: Array, avoid: Array) -> Array[Dictionary]:
+func _place_rows(rows: Array, floors: Array, avoid: Dictionary) -> Array[Dictionary]:
 	var done: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		_place(row, floors, avoid, done)
@@ -933,10 +941,22 @@ func _join(place: Dictionary, index: int, side: StringName, gate: String) -> voi
 ## Puts `row` at the nearest spot to its place that lies on its floor and keeps
 ## GAP from everything in `avoid` and from the rows already placed
 ## (kit/floor_spots.gd).
-func _place(row: Dictionary, floors: Array, avoid: Array, done: Array[Dictionary]) -> void:
+func _place(row: Dictionary, floors: Array, avoid: Dictionary, done: Array[Dictionary]) -> void:
 	var taken: Array = done.map(func(other: Dictionary) -> Dictionary: return {"rect": other.rect, "y": (other.at as Vector3).y, "what": "tags of " + ", ".join((other.pairs as Array).map(func(i: int) -> String: return str(_pairs[i].control)))})
-	var spec := {"size": _size(row.pairs.size()), "ends": row.get("ends", [row.at]), "surfaces": row.surfaces, "on_crossing": row.kind == CONTROL, "gap": GAP, "step": STEP, "rings": RINGS}
-	var spot := FloorSpots.find(spec, floors, avoid, taken)
+	var spec := {"ends": row.get("ends", [row.at]), "surfaces": row.surfaces, "on_crossing": row.kind == CONTROL, "gap": GAP, "step": STEP, "rings": RINGS}
+	# One line, or where that has no room a narrower stack.
+	var count: int = row.pairs.size()
+	var ends: Array = spec.ends
+	var reach := _reach_of(count)
+	var things := FloorSpots.nearby(avoid, ends.map(func(end: Vector3) -> Rect2: return Rect2(_flat(end) - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)))
+	var spot: Dictionary = {}
+	for columns: int in range(_columns(count), 0, -1):
+		spec["size"] = _size(count, columns)
+		var found := FloorSpots.find(spec, floors, things, taken)
+		if spot.is_empty() or (found.clash as Array).is_empty():
+			spot = found
+			row["columns"] = columns
+		if (spot.clash as Array).is_empty(): break
 	row.at = spot.at
 	row.rect = spot.rect
 	row.clash = spot.clash
@@ -951,6 +971,11 @@ func _avoid(view: Dictionary, near: Array) -> Array:
 	var found := FloorSpots.scenery(view, _world, OwnerMark.reach_of("p1")) + FloorSpots.tops(view) + FloorSpots.drawn(_world, FloorSpots.floors_of(view), near)
 	var marks: Variant = _world.get("owner_marks")
 	if marks != null: found.append_array(marks.discs())
+	# A raft or a lift reaches a little past its stop's walkable edge, over the shore's lip.
+	var stops: Array = []
+	for platform: Dictionary in view.get("platforms", []): stops.append_array(platform.get("stops", []))
+	for bridge: Dictionary in view.get("bridges", []):
+		if bridge.id in stops: found.append({"rect": FloorSpots.rect_of(bridge.rect_cm).grow(PLATFORM_OVER), "y": float(bridge.get("height_cm", 0)) / 100.0, "what": "platform " + str(bridge.id)})
 	return found
 
 ## The floors within `reach` (m) of `at`, the nearest first: its nearest point on each, at that floor's height.
@@ -969,14 +994,16 @@ static func _beside(at: Vector3, floors: Array, reach: float) -> Array:
 static func _columns(count: int) -> int:
 	return count if count <= LINE_MAX else ceili(count / 2.0)
 
-static func _size(count: int) -> Vector2:
-	var columns := _columns(count)
-	return Vector2(columns, ceili(count / float(maxi(columns, 1)))) * (TAG + GAP) - Vector2(GAP, GAP)
+static func _size(count: int, columns: int) -> Vector2:
+	return Vector2(columns, ceili(count / float(columns))) * (TAG + GAP) - Vector2(GAP, GAP)
+
+## How far (m) from its place a row of `count` tiles is looked for (FloorSpots.find), and a little.
+static func _reach_of(count: int) -> float:
+	return _size(count, _columns(count)).x + STEP * float(RINGS) + 1.0
 
 static func _slot_at(row: Dictionary, slot: int) -> Vector3:
-	var count: int = row.pairs.size()
-	var columns := _columns(count)
-	var from := (Vector2(TAG, TAG) - _size(count)) * 0.5
+	var columns: int = row.columns
+	var from := (Vector2(TAG, TAG) - _size(row.pairs.size(), columns)) * 0.5
 	@warning_ignore("integer_division")
 	return row.at + Vector3(from.x + float(slot % columns) * (TAG + GAP), 0, from.y + float(slot / columns) * (TAG + GAP))
 
@@ -1126,10 +1153,10 @@ static func release_cached() -> void:
 
 # --- The pop-up chip --------------------------------------------------------------
 
-## A chip's face colour: the near tile's face, or lit, the lit fill a little
+## A chip's face colour: the tile's own, or lit, the lit fill a little
 ## brighter (a screen has no light to glow in).
 static func chip_face(colour: Color, lit: bool) -> Color:
-	if not lit: return colour.lerp(PALE, NEAR_LIGHTEN)
+	if not lit: return colour
 	return (colour.lerp(WARM, CHIP_LIT_LIGHTEN) * CHIP_LIT_BRIGHT).clamp()
 
 ## Draws `chip` (badge()) on `canvas` filling the square `rect`, as its floor

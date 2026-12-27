@@ -76,6 +76,8 @@ const WHEEL_AXLE := 0.865
 ## (its slim leg to the side of the axle, model ride_wheel.py).
 ## The axle stands this high over the lower floor (the post's bearing).
 const WHEEL_AXLE_UP := 0.8
+## The top of the axle post's leg, from the floor point under its bearing (model ride_wheel.py ride_post).
+const WHEEL_POST_TOP := Vector3(-0.16, 1.05, 0.0)
 ## The bucket's sway on its plate: how far it rocks (rad) and how fast (rad/s).
 const SWAY := 0.035
 const SWAY_RATE := 2.3
@@ -128,6 +130,7 @@ var _on := 0.0
 var _on_to := 0.0
 ## The way the wheel's axle points out of its post's bearing (away from the higher floor's wall).
 var _axle_out := Vector3.BACK
+var _post_top := Vector3.ZERO
 var _plate_x := 0.0
 ## The bucket hung on its plate (it sways and tips about the pin), how far over
 ## the top the car has gone (0 to 1, shown and wanted), whether it sways and the
@@ -297,14 +300,15 @@ func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	post.rotation.y = 0.0 if toward < 0.0 else PI
 	ContactShadows.raised(post)
 	_axle_out = Vector3(0, 0, -toward)
+	_post_top = post.transform * WHEEL_POST_TOP
 	_turn_wheel(_bottom)
 
 ## The wheel ride's hub, for a drive line (kit/drive_line.gd) to bolt its gear on: {"at": the
 ## wheel's middle on its axle (parent space), "out": the way the axle's free end points, away from
-## the far wall, "rest": the wheel's turn at its low stop}. Empty for any other style.
+## the far wall, "rest": the wheel's turn at its low stop, "post": the top of its axle post}. Empty for any other style.
 func axle_mount() -> Dictionary:
 	if style != "wheel" or _rim == null: return {}
-	return {"at": _hub, "out": _axle_out, "rest": _turn_at(_bottom)}
+	return {"at": _hub, "out": _axle_out, "rest": _turn_at(_bottom), "post": _post_top}
 
 ## The wheel's turn (radians) with the bucket at `height`.
 func _turn_at(height: float) -> float:

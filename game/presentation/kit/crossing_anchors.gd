@@ -315,7 +315,7 @@ func around(box: Rect2, y: float, near: Vector3, avoid: Array, own: String) -> A
 func _spot(centre: Vector2, y: float, things: Array, taken: Array) -> Dictionary:
 	var rect := Rect2(centre - Vector2.ONE * SIZE * 0.5, Vector2.ONE * SIZE)
 	var standing := _floors.filter(func(floor: Dictionary) -> bool: return not floor.crossing and absf(float(floor.y) - y) < 0.06)
-	if not FloorSpots.clash(rect, y, standing, things, taken, GAP).is_empty(): return {}
+	if not FloorSpots.clash(rect, y, standing, things + taken, GAP).is_empty(): return {}
 	return {"at": Vector3(centre.x, y, centre.y), "rect": rect}
 
 ## The sockets so far, as things to keep off.

@@ -1,12 +1,12 @@
 extends SceneTree
 ## Pair tags (presentation/kit/pair_tags.gd), worked out from each stage's
 ## control-to-gate wiring, in every stage of every chapter that shows them:
-## - every wired control shows its tile at every gate it works (the outputs),
-##   unless its world skips it (pair_tags.skip), with one letter per control,
-##   none shared on a stage; an input the action pop-up names (a lever, a
-##   selector, a pressure pad) has no floor tile, a ball pad keeps its tile
-##   beside it, and a light receiver shows its letter on a plaque on its own
-##   lamp post, facing the camera, its faint letter still readable;
+## - every control anything in the stage's plan waits on has a letter (_complete), but
+##   for one that stands on the very thing it moves (pair_tags.skip), with one letter per
+##   control, none shared on a stage; it shows beside the control and at everything it
+##   moves: every gate, hoist, basket, raft, sluice, hatch and crane, on a floor tile or on
+##   a plate on the thing's own post, facing the camera; a light receiver shows it on its
+##   own lamp post and beside what lights it;
 ## - the pop-up's chip (prompt, badge) carries the pair's own letter, band and
 ##   colour, lit by the same rule as its tiles, from the snapshot alone;
 ## - every tile lies on its floor, clear of controls, ownership marks, decks,
@@ -15,7 +15,7 @@ extends SceneTree
 ##   (a floor's planks or trims, a cap above its walking surface would hide
 ##   it), and no floor or crossing deck a pip walks on lies over it;
 ## - one mesh draws them all, and the states follow the snapshot alone:
-##   faint, clear while either spirit is near one of the pair's inputs,
+##   at rest, near while either spirit is near one of the pair's inputs,
 ##   glowing while active, the same whatever came before (a replay shows what
 ##   play showed), a lit tile's pool of light never under another tile;
 ##   a selector's tile at a gate glows only at a value that gate
@@ -43,16 +43,14 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
 ## Colours this far apart (CIE76) never pass for one another.
 const COLOUR_GAP := 20.0
-## The three states stay this far apart (CIE76) for every pair colour on every
-## floor colour: a tile's face from faint to near and from near to lit, and
-## its ink letter against a near and a lit face. A guard on the kit's numbers;
+## The three states stay this far apart (CIE76) for every pair colour: a tile's face
+## from rest to near and from near to lit, its ink letter against each, and a tile's frame
+## or face against every floor. A guard on the kit's numbers;
 ## the captures (private tools) measure the rendered pixels.
-const FAINT_TO_NEAR := 10.0
+const REST_TO_NEAR := 6.0
+const TILE_ON_FLOOR := 15.0
 const NEAR_TO_LIT := 25.0
 const LETTER_ON_FACE := 30.0
-## A faint plaque's letter stands this far off its faint face, so it reads (a
-## floor tile's faint letter is a whisper, about 3).
-const PLAQUE_FAINT_LETTER := 12.0
 ## The floors tiles lie on: cream stone, timber, grass, terracotta tile, grey stone.
 const FLOORS := [Color("e9dcc0"), Color("6b5240"), Color("9cb86a"), Color("f2a07a"), Color("b4c5bd")]
 ## The light a floor tile meets, about, in the chapters' sun.
@@ -67,6 +65,9 @@ var failures := 0
 var _slowest := [0, ""]
 ## Goals the sweep found drawn by the goal kit.
 var _goals := 0
+## Sections of a stage's plan that name controls and move nothing: what the lamps and the light need (a receiver's
+## inputs) and what the goal and a turn's own rules read.
+const NO_MOVES := ["lit_when", "optics", "optical_field", "goal_policy", "source_policy"]
 ## Goal kinds no pip stands at (see the header).
 const NOT_STOOD_AT := ["ball_home", "activate_receivers"]
 
@@ -233,36 +234,27 @@ func _state_gaps() -> void:
 	declared.sort()
 	wanted.sort()
 	_check(declared == wanted, "The shader's look uniforms are the kit's LOOK: %s against %s" % [declared, wanted])
-	var worst := {"near": INF, "lit": INF, "letter": INF, "plaque": INF}
+	var worst := {"near": INF, "lit": INF, "letter": INF, "floor": INF}
 	var ink := PairTags.INK * LIGHT
 	for colour: Color in PairTags.PALETTE:
 		var near := colour.lerp(PairTags.PALE, PairTags.NEAR_LIGHTEN) * LIGHT
 		var fill := colour.lerp(PairTags.WARM, PairTags.LIT_LIGHTEN)
 		var lit := (fill * LIGHT + fill * PairTags.LIT_GLOW).clamp()
+		var rest := colour * LIGHT
+		worst.near = minf(worst.near, _delta(rest, near))
+		_check(_delta(rest, near) >= REST_TO_NEAR, "A near tile stands off a resting one: %s (%.1f)" % [colour.to_html(false), _delta(rest, near)])
 		for floor_colour: Color in FLOORS:
-			var faint := (floor_colour * LIGHT).lerp(colour * LIGHT, PairTags.FAINT_ALPHA.y)
-			worst.near = minf(worst.near, _delta(faint, near))
-			_check(_delta(faint, near) >= FAINT_TO_NEAR, "A near tile stands off a faint one: %s on %s (%.1f)" % [colour.to_html(false), floor_colour.to_html(false), _delta(faint, near)])
-		# On a plaque's metal, faint shows more: its letter reads on its face.
-		var metal := PairTags.PLAQUE_METAL * LIGHT
-		var plaque_face := metal.lerp(colour * LIGHT, PairTags.PLAQUE_FAINT_ALPHA.y)
-		var plaque_letter := plaque_face.lerp(ink, PairTags.PLAQUE_FAINT_ALPHA.z)
-		_check(_delta(plaque_letter, plaque_face) >= PLAQUE_FAINT_LETTER, "A faint plaque's letter reads on its face: %s (%.1f)" % [colour.to_html(false), _delta(plaque_letter, plaque_face)])
-		worst.plaque = minf(worst.plaque, _delta(plaque_letter, plaque_face))
+			for frame: StringName in PairTags.FRAMES:
+				var apart := maxf(_delta(rest, floor_colour * LIGHT), _delta(PairTags.FRAMES[frame].colour * LIGHT, floor_colour * LIGHT))
+				worst.floor = minf(worst.floor, apart)
+				_check(apart >= TILE_ON_FLOOR, "A resting %s tile stands off its floor: %s on %s (%.1f)" % [frame, colour.to_html(false), floor_colour.to_html(false), apart])
 		worst.lit = minf(worst.lit, _delta(near, lit))
-		worst.letter = minf(worst.letter, minf(_delta(ink, near), _delta(ink, lit)))
+		worst.letter = minf(worst.letter, minf(_delta(ink, rest), minf(_delta(ink, near), _delta(ink, lit))))
 		_check(_delta(near, lit) >= NEAR_TO_LIT, "A lit tile stands off a near one: %s (%.1f)" % [colour.to_html(false), _delta(near, lit)])
-		_check(_delta(ink, near) >= LETTER_ON_FACE and _delta(ink, lit) >= LETTER_ON_FACE, "The letter reads on a near and a lit face: %s (%.1f, %.1f)" % [colour.to_html(false), _delta(ink, near), _delta(ink, lit)])
+		_check(_delta(ink, rest) >= LETTER_ON_FACE and _delta(ink, near) >= LETTER_ON_FACE and _delta(ink, lit) >= LETTER_ON_FACE, "The letter reads on a resting, a near and a lit face: %s (%.1f, %.1f, %.1f)" % [colour.to_html(false), _delta(ink, rest), _delta(ink, near), _delta(ink, lit)])
 	# The glow is warm light: more green than blue, a wide pool, strong at its centre.
-	_check(PairTags.GLOW.g - PairTags.GLOW.b >= 0.2 and PairTags.HALO >= 3.0 and PairTags.GLOW_ALPHA >= 0.5, "A lit tile sits in a wide pool of warm light")
-	# A faint plaque is still clearly faint: its frame, see-through on the metal,
-	# stands off a near one's solid frame in every style.
-	for frame: StringName in PairTags.FRAMES:
-		var solid: Color = PairTags.FRAMES[frame].colour * LIGHT
-		var see_through := (PairTags.PLAQUE_METAL * LIGHT).lerp(solid, PairTags.PLAQUE_FAINT_ALPHA.x)
-		_check(_delta(see_through, solid) >= FAINT_TO_NEAR, "A faint plaque's %s frame stands off a near one (%.1f)" % [frame, _delta(see_through, solid)])
-	_check(PairTags.PLAQUE_FAINT_ALPHA.x <= 0.6 and PairTags.PLAQUE_FAINT_ALPHA.y <= 0.6 and PairTags.PLAQUE_FAINT_ALPHA.z <= 0.6, "A faint plaque stays see-through, clearly faint")
-	print("PAIR TAGS: state gaps faint-near %.1f, near-lit %.1f, letter %.1f, faint plaque letter %.1f" % [worst.near, worst.lit, worst.letter, worst.plaque])
+	_check(PairTags.GLOW.g - PairTags.GLOW.b >= 0.2 and PairTags.TAG * PairTags.HALO >= 1.0 and PairTags.GLOW_ALPHA >= 0.5, "A lit tile sits in a wide pool of warm light")
+	print("PAIR TAGS: state gaps rest-near %.1f, near-lit %.1f, letter %.1f, tile-floor %.1f" % [worst.near, worst.lit, worst.letter, worst.floor])
 
 ## Each letter, drawn in software at 64 by 64 over the token's face, stands
 ## about LETTER_SHARE of it tall (never shrinking to specks, never filling the
@@ -294,7 +286,7 @@ func _letter_size() -> void:
 						break
 		var share := float(covered) / float(GRID * GRID)
 		var tall := (high - low) / face
-		_check(share >= 0.025 and tall >= 0.52 and tall <= 0.64, "The letter %s stands about %.0f%% of its face tall: %.0f%% tall, %.0f%% of the face" % [letter, PairTags.LETTER_SHARE * 100.0, tall * 100.0, share * 100.0])
+		_check(share >= 0.025 and absf(tall - PairTags.LETTER_SHARE) <= 0.06, "The letter %s stands about %.0f%% of its face tall: %.0f%% tall, %.0f%% of the face" % [letter, PairTags.LETTER_SHARE * 100.0, tall * 100.0, share * 100.0])
 		_check(maxf(absf(low), absf(high)) <= face * 0.42, "The letter %s keeps a margin inside the face" % letter)
 		_check(wide <= face * 0.5 - PairTags.BAND * 2.0, "The letter %s leaves room for a band at each edge of the face" % letter)
 	for style: String in Styles.SLOTS.tag:
@@ -364,15 +356,16 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	_check(wired.size() <= PairTags.MAX_PAIRS, "%s: %d pairs fit the shader's states and three bands (%d)" % [where, wired.size(), PairTags.MAX_PAIRS])
 	# Both ends of every wired pair, one letter per control.
 	var letters := {}
-	var foot_tiles := bool(world.dressing.get("foot_tiles", false))
+	var states: Array = tags.tile_states()
+	_check(states.size() <= PairTags.MAX_STATES, "%s: every letter has a state of its own (%d of %d)" % [where, states.size(), PairTags.MAX_STATES])
+	_complete(world, where, view, wired)
 	for pair: Dictionary in wired:
 		var tiles := placed.filter(func(tile: Dictionary) -> bool: return tile.control == pair.control)
 		var beside := tiles.any(func(tile: Dictionary) -> bool: return PairTags.CONTROL in tile.sides)
-		if foot_tiles: _check(beside, "%s: %s (foot_tiles dressing) shows its tile at its foot" % [where, pair.control])
-		elif pair.prompted or pair.group == PairTags.PLAQUED: _check(not beside, "%s: %s (in the action pop-up or on its plaque) has no floor tile" % [where, pair.control])
-		else: _check(beside, "%s: %s (no pop-up names it) shows its tile beside it" % [where, pair.control])
-		for route: Dictionary in pair.gates:
-			_check(tiles.any(func(tile: Dictionary) -> bool: return str(route.id) in tile.gates), "%s: %s shows its tile at the gate of %s" % [where, pair.control, route.id])
+		if pair.group == PairTags.PLAQUED: _check(beside == pair.inputs.any(func(input: Dictionary) -> bool: return input.id != pair.control), "%s: what lights the receiver %s shows its tile" % [where, pair.control])
+		else: _check(beside, "%s: %s shows its tile beside it" % [where, pair.control])
+		for id: String in PairTags._ids_of(pair):
+			_check(states.any(func(tile: Dictionary) -> bool: return tile.control == pair.control and id in tile.gates), "%s: %s shows its letter at %s" % [where, pair.control, id])
 		var looks := tiles.map(func(tile: Dictionary) -> String: return "%s%d" % [tile.letter, tile.band])
 		# The pop-up names the input with the letter its gates show.
 		var chip: Dictionary = tags.badge(pair.control, {})
@@ -382,6 +375,7 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 		_check(not letters.has(looks[0]), "%s: %s and %s share the letter %s" % [where, pair.control, letters.get(looks[0], ""), looks[0]])
 		letters[looks[0]] = pair.control
 	_check(placed.all(func(tile: Dictionary) -> bool: return wired.any(func(pair: Dictionary) -> bool: return pair.control == tile.control)), "%s: every tile belongs to a wired control" % where)
+	_plates(world, where, wired)
 	# Each tile clear of everything, on its floor; rows apart.
 	var layers := _floor_layers(world)
 	for tile: Dictionary in placed:
@@ -419,7 +413,7 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	for sign: MeshInstance3D in world.terrain.find_children("PairTagSign", "MeshInstance3D", true, false):
 		var basis := sign.global_transform.basis.orthonormalized()
 		_check(basis.y.z > 0.9 and (-basis.z).y > 0.9, "%s: the sign's tile faces the camera with its letter upright" % where)
-	# Each receiver's letter on one plaque on its own post, facing the camera,
+	# Each receiver's letter on one plate on its own post, facing the camera,
 	# its letter upright, lit for every gate the receiver works.
 	var facing: Vector3 = world.camera_from().normalized() if world.has_method("camera_from") else PairTags.ViewFit.CAMERA_FROM.normalized()
 	for pair: Dictionary in wired:
@@ -436,9 +430,9 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 		if tiles.size() != 1: continue
 		var basis := (tiles[0] as Node3D).global_transform.basis.orthonormalized()
 		_check(basis.y.dot(facing) > 0.999 and (-basis.z).y > 0.5 and absf(basis.x.y) < 0.001, "%s: %s's plaque faces the camera with its letter upright" % [where, pair.control])
-		# The plaque's look is the tiles' own but for its stronger faint.
+		# The plate's look is the tiles' own.
 		var look: ShaderMaterial = (tiles[0] as MeshInstance3D).material_override
-		_check(PairTags.LOOK.keys().all(func(uniform: StringName) -> bool: return look.get_shader_parameter(uniform) == (PairTags.PLAQUE_FAINT_ALPHA if uniform == &"faint_alpha" else PairTags.LOOK[uniform])), "%s: %s's plaque lights with the tiles' look, faint at PLAQUE_FAINT_ALPHA" % [where, pair.control])
+		_check(PairTags.LOOK.keys().all(func(uniform: StringName) -> bool: return look.get_shader_parameter(uniform) == PairTags.LOOK[uniform]), "%s: %s's plaque lights with the tiles' look" % [where, pair.control])
 		var gates: Array = pair.gates.map(func(route: Dictionary) -> String: return str(route.id))
 		_check(tags.tile_states().any(func(tile: Dictionary) -> bool: return tile.control == pair.control and tile.gates == gates), "%s: %s's plaque lights for every gate it works" % [where, pair.control])
 	var turnable: Array = view.get("controls", []).filter(func(control: Dictionary) -> bool: return str(control.get("kind", "")) == "mirror")
@@ -447,6 +441,49 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 			_check(pair.inputs.all(func(input: Dictionary) -> bool: return input.group in PairTags.PROMPTED) and not pair.inputs.is_empty(), "%s: the receiver %s has what a pip works to light it as its inputs: %s" % [where, pair.control, pair.inputs.map(func(input: Dictionary) -> String: return input.id)])
 	_states(world, where, wired)
 	return placed.size()
+
+## Every control the stage's plan names anywhere (a gate, a current's leg, a hatch, a crane, whatever comes next) has a letter,
+## and every crossing, leg, sluice, hatch and crane that waits on one is among what its pair moves. The one way out is
+## a control that stands on the very thing it moves, a swing span's tiller.
+func _complete(world: Node3D, where: String, view: Dictionary, wired: Array[Dictionary]) -> void:
+	var groups := {}
+	var known: Dictionary = PairTags._entities(view, groups)
+	for skipped: Array in world.pair_tags.skips():
+		_check(world.new_pieces != null and world.new_pieces.is_tiller(str(skipped[0])), "%s: only a control on the very thing it moves goes without a letter: %s" % [where, skipped])
+	for section: String in view:
+		if section in PairTags.GROUPS or section in NO_MOVES: continue
+		for entry: Variant in view[section] if view[section] is Array else [view[section]]:
+			if not entry is Dictionary: continue
+			var named: Array = []
+			_named(entry, known, named)
+			var what := {"gates": str(entry.get("route_id", "")), "drops": "drop:" + str(entry.get("id", "")), "swings": "swing:" + str(entry.get("id", "")), "current_legs": str(entry.get("from", ""))}
+			for control: String in named:
+				if PairTags.skipped(world.pair_tags.skips(), control, str(what.get(section, ""))): continue
+				var pair: Array = wired.filter(func(each: Dictionary) -> bool: return each.control == control)
+				_check(pair.size() == 1, "%s: %s works something in %s and has a letter" % [where, control, section])
+				if pair.size() == 1 and what.has(section): _check(PairTags._ids_of(pair[0]).any(func(id: String) -> bool: return id == what[section] or id.get_slice(":", 1) == what[section]), "%s: %s's letter goes to %s %s" % [where, control, section, what[section]])
+
+## The ids of `known` controls anywhere in `value`.
+static func _named(value: Variant, known: Dictionary, into: Array) -> void:
+	if value is Dictionary:
+		for key: Variant in value:
+			if (str(key).ends_with("_id") or key in ["brake", "requires_lever"]) and value[key] is String and known.has(value[key]) and value[key] not in into: into.append(value[key])
+			else: _named(value[key], known, into)
+	elif value is Array:
+		for each: Variant in value: _named(each, known, into)
+
+## Each post of a moved thing carries every letter that moves it on one plate, facing the camera, its letters upright.
+func _plates(world: Node3D, where: String, wired: Array[Dictionary]) -> void:
+	var facing: Vector3 = world.camera_from().normalized() if world.has_method("camera_from") else PairTags.ViewFit.CAMERA_FROM.normalized()
+	for plate: Dictionary in world.pair_tags._plates():
+		var movers := wired.filter(func(pair: Dictionary) -> bool: return PairTags._ids_of(pair).any(func(id: String) -> bool: return plate.gates.values().any(func(ids: Array) -> bool: return id in ids)))
+		if wired.any(func(pair: Dictionary) -> bool: return pair.control == plate.name): continue
+		_check(movers.map(func(pair: Dictionary) -> int: return pair.index) == plate.pairs, "%s: the plate at %s carries every letter that moves it" % [where, plate.name])
+		var mounts: Array = (plate.parent as Node3D).find_children("PairTagPlaque_" + plate.name, "Node3D", false, false)
+		_check(mounts.size() == 1, "%s: %s has one plate (%d)" % [where, plate.name, mounts.size()])
+		for mount: Node3D in mounts:
+			var basis := (mount.find_children("PairTagPlaqueTile", "MeshInstance3D", true, false)[0] as Node3D).global_transform.basis.orthonormalized()
+			_check(basis.y.dot(facing) > 0.99 and (-basis.z).y > 0.5 and absf(basis.x.y) < 0.001, "%s: %s's plate faces the camera with its letters upright" % [where, plate.name])
 
 ## Every shown mesh of the world's terrain but the tags' own, as [name, box in
 ## terrain space] (a folded batch's parts each on their own).
@@ -479,15 +516,13 @@ static func _square(at: Vector3) -> Rect2:
 static func _walked_over(view: Dictionary, at: Vector3) -> Array:
 	return PairTags.FloorSpots.tops(view).filter(func(top: Dictionary) -> bool: return float(top.above) > at.y + 0.06 and (top.rect as Rect2).intersects(_square(at))).map(func(top: Dictionary) -> String: return str(top.what))
 
-## Faint, near (either spirit), lit, and the same states whatever came before.
+## At rest, near (either spirit), lit, and the same states whatever came before.
 func _states(world: Node3D, where: String, wired: Array[Dictionary]) -> void:
 	var tags = world.pair_tags
 	if wired.is_empty(): return
 	var far := {"players": {"p0": {"x": 99999, "z": 99999, "height": 0}, "p1": {"x": -99999, "z": -99999, "height": 0}}, "levers": {}, "hold_pads": {}, "bridges": {}}
 	tags.present(far)
-	var foot_tiles := bool(world.dressing.get("foot_tiles", false))
-	if not foot_tiles: _check(tags.states().values().all(func(s: Dictionary) -> bool: return not s.clear and not s.lit), "%s: with no spirit near and nothing active every tile is faint" % where)
-	else: _check(tags.states().values().all(func(s: Dictionary) -> bool: return not s.lit), "%s: foot tiles show in full colour but none is lit while nothing is active" % where)
+	_check(tags.states().values().all(func(s: Dictionary) -> bool: return not s.clear and not s.lit), "%s: with no spirit near and nothing active every tile is at rest" % where)
 	var pair: Dictionary = wired[0]
 	var at: Vector3 = world._pair_control_anchor(pair.inputs[0].entity)
 	for slot: String in ["p0", "p1"]:
@@ -496,7 +531,7 @@ func _states(world: Node3D, where: String, wired: Array[Dictionary]) -> void:
 		tags.present(near)
 		var shown: Dictionary = tags.states()
 		_check(shown[pair.control].clear and not shown[pair.control].lit, "%s: %s shows clearly while %s stands near it" % [where, pair.control, slot])
-		if not foot_tiles: _check(shown.keys().filter(func(id: String) -> bool: return id != pair.control and shown[id].clear).all(func(id: String) -> bool: return _near(world, wired, id, near)), "%s: only pairs a spirit is near show clearly" % where)
+		_check(shown.keys().filter(func(id: String) -> bool: return id != pair.control and shown[id].clear).all(func(id: String) -> bool: return _near(world, wired, id, near)), "%s: only pairs a spirit is near show clearly" % where)
 	# Each pair glows while active, by the one thing that makes its kind active.
 	var active := far.duplicate(true)
 	for each: Dictionary in wired:
@@ -526,8 +561,8 @@ func _per_gate(tags, where: String, pair: Dictionary, far: Dictionary) -> void:
 	var open := far.duplicate(true)
 	for route: Dictionary in pair.gates: open.bridges[str(route.id)] = true
 	var asked_any: Array = []
-	for route: Dictionary in pair.gates:
-		for value: String in pair.values.get(str(route.id), []):
+	for id: String in PairTags._ids_of(pair):
+		for value: String in pair.values.get(id, []):
 			if value not in asked_any: asked_any.append(value)
 	for value: String in asked_any:
 		var at_value := open.duplicate(true)
@@ -535,7 +570,7 @@ func _per_gate(tags, where: String, pair: Dictionary, far: Dictionary) -> void:
 		tags.present(at_value)
 		for tile: Dictionary in tags.tile_states():
 			if tile.control != pair.control or (tile.gates as Array).is_empty(): continue
-			var wanted: bool = (tile.gates as Array).any(func(route: String) -> bool: return pair.values.get(route, []).is_empty() or value in pair.values.get(route, []))
+			var wanted: bool = (tile.gates as Array).any(func(route: String) -> bool: return (pair.values.get(route, []).is_empty() and not route.contains(":")) or value in pair.values.get(route, []))
 			_check(tile.lit == wanted, "%s: at %s, %s's tile at %s %s" % [where, value, pair.control, tile.gates, "glows" if wanted else "stays unlit"])
 	if pair.group == "receivers":
 		var light := far.duplicate(true)
@@ -593,9 +628,9 @@ static func _activate(state: Dictionary, pair: Dictionary) -> void:
 		&"pad": state.hold_pads[pair.control] = true
 		_:
 			if pair.group == "receivers": state["optics"] = {"signals": {pair.control: true}}
-			var route: Dictionary = pair.gates[0]
-			state.bridges[str(route.id)] = true
-			var asked: Array = pair.values.get(str(route.id), [])
+			var id: String = PairTags._ids_of(pair)[0]
+			if not id.contains(":") or id.begins_with("drop:"): state.bridges[id.trim_prefix("drop:")] = true
+			var asked: Array = pair.values.get(id, [])
 			if not asked.is_empty():
 				if not state.has("controls"): state["controls"] = {}
 				state.controls[pair.control] = asked[0]
@@ -607,9 +642,9 @@ static func _lit_by(wired: Array[Dictionary], id: String, state: Dictionary) -> 
 		match pair.kind:
 			&"lever": return bool(state.levers.get(id, false))
 			&"pad": return bool(state.hold_pads.get(id, false))
-		for route: Dictionary in pair.gates:
-			var asked: Array = pair.values.get(str(route.id), [])
-			if bool(state.bridges.get(str(route.id), false)) and (asked.is_empty() or str(state.get("controls", {}).get(id, "")) in asked): return true
+		for moved: String in PairTags._ids_of(pair):
+			var asked: Array = pair.values.get(moved, [])
+			if (moved.get_slice(":", 0) in ["current", "stop", "swing"] or bool(state.bridges.get(moved.trim_prefix("drop:"), false))) and (asked.is_empty() or str(state.get("controls", {}).get(id, "")) in asked): return true
 	return false
 
 func _near(world: Node3D, wired: Array[Dictionary], id: String, state: Dictionary) -> bool:
