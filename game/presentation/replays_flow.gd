@@ -702,7 +702,7 @@ func _fill_run_preview(preview: VBoxContainer, run: Dictionary, stage: int, view
 	preview.add_child(above_scroll)
 	var above := VBoxContainer.new()
 	above.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	above.add_theme_constant_override("separation",8)
+	above.add_theme_constant_override("separation",4)
 	above.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	above_scroll.add_child(above)
 	above.add_child(_preview_title(view.title))

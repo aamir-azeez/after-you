@@ -30,7 +30,10 @@ const NAME_LINES := 3
 const NAME_LINE_SPACING := -6
 ## A stage that is not on this phone yet is drawn faded.
 const MISSING_FADE := 0.45
-const GRID_GAP := 12
+## Tighter than the bar's: two rows of names must fit a phone's card.
+const GRID_GAP := 8
+const GRID_PAD := 4
+const GRID_NAME_GAP := 2
 const GRID_ROWS := 2
 const GRID_NAME_LINES := 2
 const GRID_SHAPE := 9.0 / 16.0
@@ -77,8 +80,8 @@ static func grid_columns(count: int) -> int:
 static func grid_picture(count: int, room: Vector2, name_height: float) -> Vector2:
 	var columns := grid_columns(count)
 	var rows := clampi(ceili(float(count) / columns), 1, GRID_ROWS)
-	var across := (room.x - (columns - 1) * GRID_GAP) / columns - PAD * 2
-	var down := (room.y - (rows - 1) * GRID_GAP) / rows - PAD * 2 - GAP - name_height
+	var across := (room.x - (columns - 1) * GRID_GAP) / columns - GRID_PAD * 2
+	var down := (room.y - (rows - 1) * GRID_GAP) / rows - GRID_PAD * 2 - GRID_NAME_GAP - name_height
 	var wide := maxf(floorf(minf(across, down / GRID_SHAPE)), GRID_MIN_PICTURE)
 	return Vector2(wide, floorf(wide * GRID_SHAPE))
 
@@ -96,7 +99,7 @@ func show_stages(chapter_key: String, stages: Array, missing: Array = []) -> voi
 	_wide = 0.0
 	if _grid:
 		var rows := clampi(ceili(float(_tiles.size()) / grid_columns(_tiles.size())), 1, GRID_ROWS)
-		var least := PAD * 2 + GAP + floorf(GRID_MIN_PICTURE * GRID_SHAPE) + _name_height(NAME_SIZE)
+		var least := GRID_PAD * 2 + GRID_NAME_GAP + floorf(GRID_MIN_PICTURE * GRID_SHAPE) + _name_height(SMALL_NAME_SIZE)
 		custom_minimum_size.y = rows * least + (rows - 1) * GRID_GAP
 	_fit()
 
@@ -164,6 +167,7 @@ func _fit_grid() -> void:
 	if rows > GRID_ROWS: room.x -= get_v_scroll_bar().get_combined_minimum_size().x
 	# Room for two lines of name whatever the names are, so runs of as many stages draw alike.
 	var picture := grid_picture(count, room, _name_height(NAME_SIZE))
+	if picture.x < NARROW_PICTURE: picture = grid_picture(count, room, _name_height(SMALL_NAME_SIZE))
 	if _picture_look != null: _picture_look.set_shader_parameter("size", picture)
 	var font := get_theme_font("font", "Label")
 	var names: Array = _tiles.values().map(func(tile: Button) -> String: return tile.accessibility_name)
@@ -174,7 +178,7 @@ func _fit_grid() -> void:
 		return most
 	var font_size := NAME_SIZE if picture.x >= NARROW_PICTURE and lines.call(NAME_SIZE) <= GRID_NAME_LINES else SMALL_NAME_SIZE
 	var name_height: float = ceilf(font.get_height(font_size)) * mini(lines.call(font_size), GRID_NAME_LINES)
-	var tile_size := Vector2(picture.x + PAD * 2, PAD * 2 + picture.y + GAP + name_height)
+	var tile_size := Vector2(picture.x + GRID_PAD * 2, GRID_PAD * 2 + picture.y + GRID_NAME_GAP + name_height)
 	var block := rows * tile_size.y + (rows - 1) * GRID_GAP
 	_row.custom_minimum_size.y = block if rows > GRID_ROWS else 0.0
 	var top := maxf(0.0, floorf((room.y - block) / 2.0))
@@ -214,9 +218,9 @@ func _tile(chapter_key: String, stage: int, missing: bool) -> Button:
 	button.pressed.connect(func() -> void: chosen.emit(stage))
 	var column := VBoxContainer.new()
 	column.name = "Column"
-	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, PAD)
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, GRID_PAD if _grid else PAD)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", GAP if _grid else 4)
+	column.add_theme_constant_override("separation", GRID_NAME_GAP if _grid else 4)
 	button.add_child(column)
 	column.add_child(_picture(chapter_key, stage))
 	var words := Label.new()
