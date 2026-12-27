@@ -4,7 +4,8 @@ extends RefCounted
 ## belly that pulls flat as the bay goes up. Every pad that lifts it is joined to it ("pulls", kit/new_pieces.gd): one on a
 ## floor under the bay by a rail along the floor to a tent pole that slides out of its sleeve at the floor's edge, one on a
 ## floor over it by a guy rope from a peg at that edge. Each bay of a stage has a colour of its own ("tint"), worn by its
-## hem and by everything that pulls it, from the plug at the pad to the knob on the canvas.
+## hem and by everything that pulls it, from the plug at the pad to the knob on the canvas. A pad further off than LINK_NEAR
+## runs its line under the tents instead: down at its floor's edge, along below every bay and up into its own.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
@@ -26,6 +27,11 @@ const BELLY := 0.42
 const POLE_WIDTH := 0.06
 const SLEEVE_LONG := 0.55
 const ROPE_WIDTH := 0.038
+## How far a pole or a rope reaches straight (m, along the ground), how far under the bay at rest a longer one runs, and how
+## much lower each colour's lies, so no two share a line.
+const LINK_NEAR := 1.6
+const UNDER := 0.6
+const APART := 0.13
 
 var moving: Array[Node3D] = []
 var _bottom := 0.0
@@ -75,16 +81,32 @@ func _link(pull: Dictionary, half: Vector2, deck: Node3D, parent: Node3D, tint: 
 		var away := (Vector3(foot.x - _center.x, 0, foot.z - _center.y)).normalized()
 		Primitives.bar_between(foot - Vector3(0, 0.05, 0), foot + away * 0.07 + Vector3(0, 0.2, 0), 0.06, Primitives.shared_material(PEG), parent)
 		foot += away * 0.05 + Vector3(0, 0.14, 0)
-		_reach(foot, Vector3(near.x, 0.0, near.y), ROPE_WIDTH, tint, parent)
+		var end := _run(foot, Vector3(near.x, 0.0, near.y), ROPE_WIDTH, tint, parent)
+		_reach(end, Vector3(near.x, 0.0, near.y), ROPE_WIDTH, tint, parent)
 		Parts.ball(0.11, tint, Vector3(near.x, 0.03, near.y), deck)
 		return
 	near *= 0.88
 	var hold := Vector3(near.x, -0.05, near.y)
-	_reach(foot, hold, POLE_WIDTH, tint, parent)
-	_reach(foot, hold, POLE_WIDTH * 1.6, PEG, parent, SLEEVE_LONG)
+	var start := _run(foot, hold, POLE_WIDTH, tint, parent)
+	_reach(start, hold, POLE_WIDTH, tint, parent)
+	if start == foot: _reach(foot, hold, POLE_WIDTH * 1.6, PEG, parent, SLEEVE_LONG)
 	Parts.ball(0.13, tint, foot, parent)
 	# The pole's end comes through the canvas.
 	Parts.ball(0.11, tint, Vector3(near.x, 0.02, near.y), deck)
+
+## Where the part of a line that follows the bay starts: at `foot` when the deck's point `hold` is near, else under it,
+## with the line's still bars from the foot down and along to there.
+func _run(foot: Vector3, hold: Vector3, width: float, color: Color, parent: Node3D) -> Vector3:
+	var under := Vector3(_center.x + hold.x, foot.y, _center.y + hold.z)
+	if Vector2(under.x - foot.x, under.z - foot.z).length() <= LINK_NEAR: return foot
+	under.y = minf(_bottom, foot.y) - UNDER - APART * float(maxi(0, TINTS.find(color)))
+	var down := Vector3(foot.x, under.y, foot.z)
+	var material := Primitives.shared_material(color)
+	Primitives.bar_between(foot, down, width, material, parent)
+	Primitives.bar_between(down, under, width, material, parent)
+	Parts.ball(width, color, down, parent)
+	Parts.ball(width, color, under, parent)
+	return under
 
 func _reach(foot: Vector3, hold: Vector3, width: float, color: Color, parent: Node3D, long: float = 0.0) -> void:
 	var node := Node3D.new()
