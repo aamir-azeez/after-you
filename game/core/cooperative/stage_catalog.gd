@@ -1,6 +1,7 @@
 extends RefCounted
 ## Bounded physical chapters; all positions and walking heights use integer cm.
 const Canonical = preload("res://core/v2/canonical.gd")
+const StageFloors = preload("res://core/stage_floors.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const HighAndLowV2Catalog = preload("res://core/cooperative/high_and_low_v2_catalog.gd")
 const HighAndLowV3Catalog = preload("res://core/cooperative/high_and_low_v3_catalog.gd")
@@ -32,6 +33,7 @@ static func stage_definition(level: Dictionary, stage_id: String) -> Dictionary:
 	for stage: Dictionary in level.get("stages", []):
 		if stage.id != stage_id: continue
 		var result := level.duplicate(true)
+		StageFloors.keep(result, stage)
 		result.erase("stages")
 		result.merge(stage, true)
 		result.id=level.id

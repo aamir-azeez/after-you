@@ -38,6 +38,7 @@ const EVENTS := {
 	"tipped": {"feel": &"thud", "at": "victim", "strength": 1.0, "dust": false},
 	"landed": {"feel": &"soft", "at": "pip", "strength": 0.6},
 	"on_head": {"feel": &"thud", "at": "friend", "strength": 0.6, "dust": false},
+	"boosted": {"feel": &"thud", "at": "friend", "strength": 0.8, "dust": false},
 }
 ## A jump that comes down less than this (m) only puffs and squashes; farther, it is a thud, whole at HARD_FALL.
 const EASY_FALL := 1.6

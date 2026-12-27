@@ -47,10 +47,11 @@ func scene() -> Dictionary:
 
 func _read(name: String) -> Dictionary:
 	if name.is_empty(): return {}
-	var path := "res://content/endings/%s.gd" % name
+	# A level that is one file keeps its scene in it, as its ENDING.
+	var path := name if name.begins_with("res://") else "res://content/endings/%s.gd" % name
 	if not ResourceLoader.exists(path): return {}
 	var script: Variant = LazyScripts.fetch(path)
-	var data: Variant = script.get_script_constant_map().get("DATA", {}) if script is Script else {}
+	var data: Variant = script.get_script_constant_map().get("ENDING" if name == path else "DATA", {}) if script is Script else {}
 	return data if data is Dictionary and EndingScene.check(data).is_empty() else {}
 
 ## Whether the chapter's scene has the talk `id` in it, so nobody plays that before or after the scene.

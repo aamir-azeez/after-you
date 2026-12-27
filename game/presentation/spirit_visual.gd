@@ -158,6 +158,8 @@ signal hop_landed(kind: String)
 ## True from a hop's take-off through the frame it comes down (kit/stone_hops.gd sets it each frame): the stride's
 ## contacts stay silent, so a hop sounds once, as its landing (hop_landed), and never as footsteps.
 var hop_busy := false
+## A jump in low gravity (kit/low_hops.gd): its height is the pip's real one, so Reduce motion keeps all of it.
+var hop_true := false
 ## A landing squash this young (s) is not cut short by a lighter one.
 const SQUASH_HOLD := 0.2
 ## How much of the hop Reduce motion keeps: a tiny lift, no squash.
@@ -450,6 +452,7 @@ func reset_motion(reduced_motion: bool = _reduced_motion) -> void:
 	hop_crouch=0.0
 	hop_squat=false
 	hop_busy=false
+	hop_true=false
 	throw_age=THROW_DURATION
 	release_age=RELEASE_SETTLE_DURATION
 	reunion_age=REUNION_DURATION
@@ -825,7 +828,7 @@ func _apply_pose(amount: float) -> void:
 		lean=Vector2.ZERO
 	# The whole pip leaves the ground on a hop (the feet are in the facing pivot too); the shadow stays.
 	var cheer := hurrah_pose()
-	facing.position.y=footing+hop_lift*(HOP_REDUCED if _reduced_motion else 1.0)+cheer.y*(1.0-amount)
+	facing.position.y=footing+hop_lift*(HOP_REDUCED if _reduced_motion and not hop_true else 1.0)+cheer.y*(1.0-amount)
 	if is_nan(_ride_ground): ground_shadow.position.y=SHADOW_TOP+footing
 	ground_ring.position.y=RING_TOP+footing
 	upper_body.position=Vector3(sway*0.055,hop*0.072+launch*0.27+reunion*0.11+absf(sin(dance_phase))*dance*0.10,0)
@@ -1282,11 +1285,11 @@ func advance_carried(delta: float, reduced_motion: bool) -> void:
 ## Carries something `radius` m across (half its widest side) over the head
 ## from now on: a seed, a lens or any carried item (kit/pieces/carried_item.gd),
 ## until the world sets carrying_seed false. Returns the scale to draw it at:
-## 1, or less for anything wider than CARRY_RADIUS_MOST. `height`: how tall it is, when that is less than across (a hurrah
+## 1, or less for anything wider than `most`. `height`: how tall it is, when that is less than across (a hurrah
 ## holds it that much closer).
-func hold_overhead(radius: float, height: float = INF) -> float:
+func hold_overhead(radius: float, height: float = INF, most: float = CARRY_RADIUS_MOST) -> float:
 	carrying_seed=true
-	carried_radius=minf(radius,CARRY_RADIUS_MOST)
+	carried_radius=minf(radius,most)
 	var size := carried_radius/radius if radius>0.0 else 1.0
 	_carried_half=height*0.5*size
 	return size
