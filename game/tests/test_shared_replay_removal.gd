@@ -64,6 +64,11 @@ func _run() -> void:
 	var renamed := selected.duplicate(true)
 	renamed.room.title = "Updated chapter title"
 	_check(reopened._cache(renamed) and reopened.memories(key).size() == 1, "A display-label change cannot restore the same removed proof")
+	# A part of a deleted run that was never downloaded stays away when it could arrive.
+	var unsaved := Collection.new(api, owner.identity, RemovalStore.new(), online)
+	var last: Dictionary = entries.filter(func(entry: Dictionary) -> bool: return entry.pair.pair_id == "p0-1")[0]
+	_check(unsaved.load_saved() and unsaved.remove_parts(key, {}, [Collection.summary(last, false)]) and unsaved._cache(last), "A part not on this phone can be deleted")
+	_check(not unsaved.memories(key).any(func(row: Dictionary) -> bool: return row.id == "p0-1"), "and never arrives")
 	var manifest := {"room": _snapshot(Registry.FIRST_STEPS), "pairs": []}
 	for entry: Dictionary in entries:
 		var pair: Dictionary = entry.pair

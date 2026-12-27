@@ -3,6 +3,7 @@ extends RefCounted
 ## (services/shared_replay_collection.gd listed()). A part is one stage of one branch
 ## ("p<branch>-<stage>"): playing a stage again, or the whole level, starts the next
 ## branch, and a branch goes on from the stages before it that it did not play itself.
+## A branch whose own parts all play in a newer run is no run of its own, as in solo.
 const ReplayRun = preload("res://services/replay_run.gd")
 
 ## Newest first, each with its "branch", "attempt" (from 1) and "rows" (its parts in
@@ -18,6 +19,7 @@ static func of(chapter_key: String, parts: Array, ticks: Dictionary, at: int) ->
 	order.sort()
 	order.reverse()
 	var runs: Array = []
+	var newer := {}
 	for place in range(order.size()):
 		var rows: Array = []
 		for stage in range(int(branches[order[place]].keys().max()) + 1):
@@ -25,6 +27,9 @@ static func of(chapter_key: String, parts: Array, ticks: Dictionary, at: int) ->
 				if not branches[branch].has(stage): continue
 				rows.append(branches[branch][stage])
 				break
+		var own: Array = branches[order[place]].values().map(func(row: Dictionary) -> String: return str(row.id))
+		if own.all(func(id: String) -> bool: return newer.has(id)): continue
+		for row: Dictionary in rows: newer[str(row.id)] = true
 		runs.append(ReplayRun.of_stages(chapter_key, rows.map(func(row: Dictionary) -> Dictionary: return {"stage_index": int(row.get("stage_index", 0)), "ticks": int(ticks.get(str(row.id), 0))}),
 			{"branch": order[place], "attempt": int(order[place]) + 1, "rows": rows, "at": at if place == 0 else 0}))
 	return runs

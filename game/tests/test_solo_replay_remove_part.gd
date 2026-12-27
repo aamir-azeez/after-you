@@ -1,8 +1,6 @@
 extends SceneTree
-## Removing one stage of a replay from Your replays: the trash icon asks first,
-## Cancel and Android Back go back where they came from, and the stages left
-## still play. Before, the icon did nothing, and a stage after a removed one
-## would not open.
+## Removing a replay from Your replays: the trash icon asks first, Cancel and
+## Android Back go back where they came from, and the whole run goes.
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -43,41 +41,30 @@ func _wide(paths: Dictionary) -> void:
 	var app := await _app(viewport, paths, "wide")
 	_check(app.replays_flow._solo_preview_box != null, "The wide list shows the selected attempt's preview")
 	var remove := _delete_icon(app.overlay)
-	_check(remove != null and not remove.disabled, "The preview offers a Remove icon for the shown part")
+	_check(remove != null and not remove.disabled, "The preview offers a Remove icon for the run")
 	if remove == null:
 		viewport.queue_free()
 		return
 	remove.pressed.emit()
-	_check(app.mode == ReplaysFlow.MODE_CONFIRM_DELETE and _has_text(app.overlay, "Remove this replay?"), "Tapping it asks to remove the part: " + str(app.mode))
+	_check(app.mode == ReplaysFlow.MODE_CONFIRM_DELETE and _has_text(app.overlay, "Remove this replay?"), "Tapping it asks to remove the run: " + str(app.mode))
 	var cancel := _button(app.overlay, "Cancel")
 	if cancel != null: cancel.pressed.emit()
-	_check(app.mode == ReplaysFlow.MODE_COLLECTION and _parts(app) == 2, "Cancel goes back to the list with both parts")
+	_check(app.mode == ReplaysFlow.MODE_COLLECTION and _parts(app) == 2, "Cancel goes back to the list with both stages")
 	_delete_icon(app.overlay).pressed.emit()
 	app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	_check(app.mode == ReplaysFlow.MODE_COLLECTION and _parts(app) == 2, "Android Back cancels too")
-	# Remove part 1; part 2 is left and still plays from the chapter's start.
-	var removed: Dictionary = app.replays_flow._selected_solo_attempt.rows[0]
 	_delete_icon(app.overlay).pressed.emit()
 	var confirm := _button(app.overlay, "Remove")
 	if confirm != null: confirm.pressed.emit()
-	_check(app.mode == ReplaysFlow.MODE_COLLECTION and _parts(app) == 1, "Remove leaves one part listed: %d" % _parts(app))
-	var watch := _button(app.overlay, "Watch replay")
-	_check(watch != null and not watch.disabled, "The part left can be watched")
-	if watch != null:
-		watch.pressed.emit()
-		await _frames(3)
-	var context: Dictionary = app.opened[-1].context if not app.opened.is_empty() else {}
-	_check(int(context.get("selected_stage_index", -1)) == 1 and context.get("accepted_pairs", []).size() == 2, "It opens part 2 with the removed part 1 still before it: " + str(context.get("selected_stage_index", "nothing opened")))
-	# Retrying from part 2's checkpoint keeps the whole attempt as an archive,
-	# which lists part 1 again under another key: it stays removed there too.
+	_check(app.mode == ReplaysFlow.MODE_COLLECTION and app.replays_flow._solo_collection_entries().is_empty(), "Remove takes the whole run")
+	_check(app.toast.text == "Replay removed", "The toast says so: " + app.toast.text)
+	# Retrying from stage 2's checkpoint keeps the whole attempt as an archive,
+	# another copy of the deleted run: it stays deleted.
 	var journey := Journey.new(str(paths[Registry.RELAY]), null, Registry.RELAY)
 	journey.load_data()
-	_check(journey.fork_from_stage(1), "A retry from part 2 keeps the attempt as an archive")
+	_check(journey.fork_from_stage(1), "A retry from stage 2 keeps the attempt as an archive")
 	await _rescan(app, paths)
-	var listed: Array = []
-	for entry: Dictionary in app.replays_flow._solo_collection_entries():
-		for row: Dictionary in entry.get("rows", []): listed.append(row)
-	_check(listed.size() == 1 and not listed.any(func(row: Dictionary) -> bool: return row.get("content_id") == removed.get("content_id")), "The removed part 1 is not listed again after the retry (%d rows)" % listed.size())
+	_check(app.replays_flow._solo_collection_entries().is_empty(), "The deleted run is not listed again after the retry (%d)" % app.replays_flow._solo_collection_entries().size())
 	viewport.queue_free()
 	await process_frame
 

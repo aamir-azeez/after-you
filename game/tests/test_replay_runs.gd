@@ -11,6 +11,7 @@ const ReplayStarts = preload("res://services/replay_starts.gd")
 const RoomRuns = preload("res://services/room_runs.gd")
 const RunCard = preload("res://presentation/run_card.gd")
 const SoloRuns = preload("res://services/solo_runs.gd")
+const Visibility = preload("res://services/solo_replay_visibility.gd")
 const LEVEL := Registry.LIGHTHOUSE
 const STAGES := 6
 ## 22 December, noon UTC, of this year and of the one before.
@@ -32,6 +33,7 @@ func _run() -> void:
 	_solo()
 	_rooms()
 	_cards()
+	_same_day()
 	_starts()
 	print("REPLAY RUNS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -54,10 +56,10 @@ func _facts() -> void:
 
 func _best() -> void:
 	var runs := [_of(range(STAGES), 400), _of(range(STAGES), 300), _of([0], 10), _of(range(STAGES), 0), _of(range(STAGES), 300)]
-	ReplayRun.mark_best(runs)
+	ReplayRun.mark(runs)
 	_check(runs.map(func(run: Dictionary) -> bool: return run.best) == [false, false, false, false, true], "Best is the fastest whole run, the earlier of two alike: " + str(runs.map(func(run: Dictionary) -> bool: return run.best)))
 	var alone := [_of(range(STAGES), 400), _of([0], 10)]
-	ReplayRun.mark_best(alone)
+	ReplayRun.mark(alone)
 	_check(not alone[0].best, "The only whole run is not called best")
 
 func _row(attempt: String, stage: int, content: String, at: int, archived: bool = true) -> Dictionary:
@@ -73,8 +75,20 @@ func _solo() -> void:
 	var runs := SoloRuns.of(scanned, func(_part: Dictionary) -> bool: return false)
 	_check(runs.map(func(run: Dictionary) -> Array: return [run.key, run.attempt, run.current]) == [[LEVEL + ":current", 2, true], [LEVEL + ":first", 1, false]], "Newest first, and a start another run holds is no run of its own: " + str(runs.map(func(run: Dictionary) -> String: return run.key)))
 	_check(runs[0].stages == [0, 1], "Its stages are in order whatever the scan's")
+	for row: Dictionary in scanned: row.content_id = str(row.content_id).sha256_text()
+	_deleted(scanned)
+	for row: Dictionary in scanned: row.content_id = {"a0".sha256_text(): "a0", "a1".sha256_text(): "a1", "a2".sha256_text(): "a2", "c0".sha256_text(): "c0", "c1".sha256_text(): "c1"}[row.content_id]
 	var hidden := SoloRuns.of(scanned, func(part: Dictionary) -> bool: return str(part.content_id) in ["a1", "c0", "c1"])
 	_check(hidden.size() == 1 and hidden[0].stages == [0, 2] and hidden[0].playback_rows.size() == 3, "A removed stage is not listed but still leads to the ones after it, and a run with nothing left goes")
+
+## Deleting a run hides what it holds, and no other run that shares its stages.
+func _deleted(scanned: Array) -> void:
+	var store := Visibility.new("user://replay-runs-%d.json" % Time.get_ticks_usec())
+	var runs := SoloRuns.of(scanned, store.is_hidden, store.is_run_hidden)
+	_check(store.hide_run(runs[1].playback_rows), "A run is deleted")
+	var left := SoloRuns.of(scanned, store.is_hidden, store.is_run_hidden)
+	_check(left.size() == 1 and left[0].key == runs[0].key and left[0].stages == runs[0].stages, "Only that run goes")
+	_check(SoloRuns.of(scanned, store.is_hidden, Visibility.new(store.path).is_run_hidden).size() == 1, "and stays gone")
 
 func _part(id: String, cached: bool = true) -> Dictionary:
 	return {"id": id, "stage_index": int(id.get_slice("-", 1)), "cached": cached}
@@ -87,6 +101,8 @@ func _rooms() -> void:
 	_check(runs[0].rows.map(func(row: Dictionary) -> String: return row.id) == ["p0-0", "p1-1", "p10-2"] and runs[0].ticks == 600, "A stage a branch did not play comes from the branch before it: " + str(runs[0].rows))
 	_check(runs[1].stages == [0, 1] and runs[2].stages == [0, 1, 2], "A branch ends at its own last stage")
 	_check(runs[0].at == _this_year and runs[1].at == 0 and runs[2].at == 0, "Only the newest run has the room's date")
+	var redone := RoomRuns.of(LEVEL, ["p0-0", "p1-1"].map(_part), ticks, 0)
+	_check(redone.map(func(run: Dictionary) -> int: return run.branch) == [1], "A branch that plays whole inside a newer one is no run of its own")
 	_check(RoomRuns.of(LEVEL, [], {}, 5).is_empty(), "A room with nothing saved has no runs")
 
 func _cards() -> void:
@@ -108,6 +124,15 @@ func _cards() -> void:
 	card.free()
 	_check(RunCard.list_caption(best, "With Maya") == "With Maya · 22 Dec · All 6 stages", "A list's caption runs together what there is: " + RunCard.list_caption(best, "With Maya"))
 	_check(RunCard.list_caption(ReplayRun.of_stages(LEVEL, []), "With Maya") == "With Maya", "and leaves out what there is not")
+
+## Runs of a level from one day show their time too; others do not.
+func _same_day() -> void:
+	var runs := [_of([0, 1], 300, {"at": _this_year}), _of([0, 1], 300, {"at": _this_year + 60}), _of([0, 1], 300, {"at": _last_year})]
+	ReplayRun.mark(runs)
+	_check(ReplayRun.day(runs[0]).begins_with("22 Dec, ") and ReplayRun.day(runs[0]) != ReplayRun.day(runs[1]), "Two of one day are told apart: %s, %s" % [ReplayRun.day(runs[0]), ReplayRun.day(runs[1])])
+	_check(not "," in ReplayRun.day(runs[2]), "A day of its own has the date alone")
+	var two := ReplayRun.of_stages(Registry.FIRST_STEPS, [{"stage_index": 0}, {"stage_index": 1}])
+	_check(ReplayRun.stages_text(two) == "Both stages", "A run of both of two stages: " + ReplayRun.stages_text(two))
 
 func _text(card: Control, part: String) -> String:
 	var found := card.find_child(part, true, false)

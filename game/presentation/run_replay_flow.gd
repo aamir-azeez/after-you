@@ -156,7 +156,7 @@ func _look_for_older() -> void:
 
 func _found() -> void:
 	var visibility := Visibility.new()
-	_older = SoloRuns.of(_scan.items(false), visibility.is_hidden).filter(func(run: Dictionary) -> bool: return not run.current)
+	_older = SoloRuns.of(_scan.items(false), visibility.is_hidden, visibility.is_run_hidden).filter(func(run: Dictionary) -> bool: return not run.current)
 	if deck != null: deck.offer_older(_offers_older())
 	if host.mode == MODE: _draw_runs()
 
@@ -179,7 +179,7 @@ func _draw_runs() -> void:
 	var own: Array = host.journey.pairs()
 	var runs: Array = _older.duplicate()
 	if not own.is_empty(): runs.push_front(ReplayRun.of(host.chapter_key, own, {"own": true}))
-	ReplayRun.mark_best(runs)
+	ReplayRun.mark(runs)
 	for run: Dictionary in runs:
 		var mine: bool = run.get("own", false)
 		card.add_child(RunCard.build(RunCard.sheet_words(run, mine, host.controls.title_font), RunCard.Look.OWN if mine else RunCard.Look.SHEET, _watch.bind(run)).panel)
@@ -190,7 +190,8 @@ func _draw_runs() -> void:
 		card.add_child(_wait_bar)
 		_wait_bar.update_progress(_scan.scan_progress())
 	elif runs.is_empty(): card.add_child(host._label(PlayerCopy.EMPTY_SOLO_TITLE))
-	card.add_child(host._action_button("back", close_older))
+	# Below the list, which scrolls: Back stays on screen however many runs there are.
+	host.controls.pin_below(host._action_button("back", close_older))
 
 func _watch(run: Dictionary) -> void:
 	if host.mode != MODE: return

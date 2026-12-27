@@ -526,12 +526,10 @@ static func _rows_for(job: Dictionary, pairs: Variant) -> Array[Dictionary]:
 		var pair: Variant = pairs[index]
 		if not OpenTurns.record_valid(pair): continue
 		var stage_id := str(stages[index].get("stage_id", stages[index].get("id", ""))) if stages[index] is Dictionary else str(stages[index])
-		var presentation := Registry.stage_presentation(str(job.chapter), stages[index]) if stages[index] is Dictionary else {}
-		var stage_title := str(presentation.get("title", stages[index].get("title", stage_id))) if stages[index] is Dictionary else stage_id
 		var content_id := Canonical.digest(pair)
 		var item_id := str(job.source_kind) + ":" + str(job.chapter) + ":" + attempt_id + ":" + str(index) + ":" + content_id
 		rows.append({"id": item_id, "visibility_key": item_id, "chapter_key": str(job.chapter), "chapter_title": chapter_title,
-			"stage_id": stage_id, "stage_index": index, "title": stage_title, "source_id": attempt_id, "attempt_id": attempt_id,
+			"stage_id": stage_id, "stage_index": index, "title": ReplayRun.stage_title(str(job.chapter), index), "source_id": attempt_id, "attempt_id": attempt_id,
 			"source_family": str(job.source_kind), "content_id": content_id, "ticks": ReplayRun.stage_ticks(pair),
 			"archived": job.source_kind == "archive", "pair": pair.duplicate(true)})
 	return rows

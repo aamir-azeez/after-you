@@ -1,8 +1,9 @@
 extends "res://tests/test_replay_loading_feedback.gd"
 ## The Replays page as a player uses it, solo and Together, on the real Main:
-## many attempts of one level, a part removed, a tap while the list is still
+## many attempts of one level, a run removed, a tap while the list is still
 ## checked, coming back from a replay, and rooms that arrive, empty or fail.
 const LeaveRoute = preload("res://services/leave_route.gd")
+const ReplayRun = preload("res://services/replay_run.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
 const SoloReplayLaunch = preload("res://services/solo_replay_launch.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
@@ -79,7 +80,7 @@ func _run() -> void:
 	var app := _phone()
 	await process_frame
 	await _attempts(app)
-	await _removed_part(app)
+	await _removed_run(app)
 	await _row_play(app)
 	await _tap_while_checking(app)
 	await _back_from_replay(app)
@@ -190,13 +191,26 @@ func _attempts(app: Node) -> void:
 func _labels(node: Node) -> Array:
 	return node.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text)
 
-## A removed part leaves the others under their own stage's number, and the list where it was.
-func _removed_part(app: Node) -> void:
+## Every run's card has the same places; its trash takes the whole run, and the list stays where it was.
+func _removed_run(app: Node) -> void:
 	var flow: Node = app.replays_flow
 	await _frames(3)
 	var entries: Array = flow._solo_collection_entries()
+	var places := {}
+	for entry: Dictionary in entries:
+		flow._selected_solo_attempt = entry.duplicate()
+		flow._selected_solo_attempt["part"] = 0
+		flow.show_collection()
+		await _frames(3)
+		places[_button(app.overlay, "Watch replay").get_global_rect()] = true
+		var strip: ScrollContainer = _strip(app)
+		var cut: Array = strip.stages().filter(func(stage: int) -> bool:
+			var tile: Rect2 = strip.tile(stage).get_global_rect()
+			var shown: Rect2 = strip.get_global_rect()
+			return tile.intersects(shown.grow(-1)) and not shown.grow(1).encloses(Rect2(tile.position.x, shown.position.y, tile.size.x, shown.size.y)))
+		_check(cut.is_empty(), "No stage is cut at a side (%s)" % str(cut))
+	_check(places.size() == 1, "Watch replay is in the same place for every run: " + str(places.keys()))
 	var last: Dictionary = entries[-1]
-	var stages: int = Registry.definition(str(last.chapter_key)).stages.size()
 	flow._selected_solo_attempt = last.duplicate()
 	flow._selected_solo_attempt["part"] = 0
 	flow.show_collection()
@@ -206,20 +220,22 @@ func _removed_part(app: Node) -> void:
 	await _frames(2)
 	var kept := scroll.scroll_vertical
 	_check(kept > 0, "The list is long enough to scroll")
-	flow._confirm_remove_solo_part(last.rows[0])
+	flow._confirm_remove_solo_run(last)
+	_check(_has_text(app.overlay, str(last.rows[0].chapter_title) + " · " + ReplayRun.when(last)), "The confirm names the level and date")
 	_button(app.overlay, "Cancel").pressed.emit()
+	# A redraw or a Play before the list has its height still reads the place it is going to.
+	flow.show_collection()
+	_check(flow._drawn_scroll() == kept, "A second redraw keeps the place (%d of %d)" % [flow._drawn_scroll(), kept])
 	await _frames(3)
 	_check(app._bounded_card_scroll.scroll_vertical == kept, "Cancel comes back to the same place in the list (%d of %d)" % [app._bounded_card_scroll.scroll_vertical, kept])
-	flow._confirm_remove_solo_part(last.rows[0])
+	app.said.clear()
+	flow._confirm_remove_solo_run(last)
 	_button(app.overlay, "Remove").pressed.emit()
 	await _frames(3)
-	_check(str(flow._selected_solo_attempt.get("key", "")) == str(last.key), "Removing a part keeps its attempt selected")
-	_check(app._bounded_card_scroll.scroll_vertical > 0, "Removing a part keeps the place in the list")
-	_check(_strip(app).stages() == range(1, stages), "The stages left keep their own pictures: " + str(_strip(app).stages()))
-	app.opened.clear()
-	_strip(app).tile(2).pressed.emit()
-	await flow._play_solo_entry(flow._selected_solo_attempt, int(flow._selected_solo_attempt.part))
-	_check(app.opened.size() == 1 and int(app.opened[0].context.start_stage_index) == 2, "The third stage's picture plays stage 3")
+	var left: Array = flow._solo_collection_entries()
+	_check(left.size() == entries.size() - 1 and not left.any(func(entry: Dictionary) -> bool: return entry.key == last.key), "The whole run goes, and only it (%d of %d)" % [left.size(), entries.size()])
+	_check(app.said == ["Replay removed"], "The toast says so: " + str(app.said))
+	_check(app._bounded_card_scroll.scroll_vertical > 0, "Removing a run keeps the place in the list")
 
 ## A row's Play plays the whole attempt, passing over a part that was removed, and leaves the picked part as it was.
 func _row_play(app: Node) -> void:

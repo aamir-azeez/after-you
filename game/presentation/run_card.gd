@@ -100,15 +100,13 @@ static func _picture(key: String) -> TextureRect:
 
 ## A run's title and caption on a card over the level, where the level needs no name.
 static func sheet_words(run: Dictionary, own: bool, font: Font) -> Dictionary:
-	var day := ReplayRun.day(run)
-	var title := PlayerCopy.RUN_THIS if own else day if not day.is_empty() else PlayerCopy.RUN_ATTEMPT % int(run.get("attempt", 1))
+	var day := ReplayRun.when(run)
+	var title := PlayerCopy.RUN_THIS if own else day if not day.is_empty() else PlayerCopy.RUN_ATTEMPT % 1
 	return {"title": title, "caption": ReplayRun.stages_text(run), "run": run, "font": font}
 
 ## A run's caption in a list, under its level's name: what there is of `before` (who with), its date and its stages.
 static func list_caption(run: Dictionary, before: String = "") -> String:
-	var day := ReplayRun.day(run)
-	if day.is_empty() and run.has("attempt"): day = PlayerCopy.RUN_ATTEMPT % int(run.attempt)
-	return " · ".join([before, day, ReplayRun.stages_text(run)].filter(func(part: String) -> bool: return not part.is_empty()))
+	return " · ".join([before, ReplayRun.when(run), ReplayRun.stages_text(run)].filter(func(part: String) -> bool: return not part.is_empty()))
 
 static func _title(text: String, font: Font, size: int, ink: Color, tall: float, open: Callable) -> Button:
 	# A heading that starts flush with its caption below, and the card's keyboard target.

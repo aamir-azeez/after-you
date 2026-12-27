@@ -332,6 +332,8 @@ static func _valid_parts(values: Array, verify: Callable, progress: RefCounted) 
 
 func _start() -> void:
 	_part_index = clampi(start_part, 0, sequence.size() - 1)
+	# Only the first play starts there; Replay goes back to the first stage.
+	start_part = 0
 	_stretch = 0
 	_start_part()
 

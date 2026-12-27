@@ -1,17 +1,19 @@
 extends ScrollContainer
 ## A run's stages side by side, each its picture over its name, and a tap picks one.
 ## The replay's bar (presentation/replay_deck.gd) and the Replays page's preview both
-## show this one. More stages than fit scroll sideways, the picked one kept in view.
+## show this one. Only whole tiles show, sized to the width there is; more stages than fit
+## scroll sideways a tile at a time, the picked one kept in view.
 signal chosen(stage: int)
 
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const Pictures = preload("res://services/chapter_thumbnail_catalog.gd")
-const Registry = preload("res://services/chapter_registry.gd")
 const ReplayRun = preload("res://services/replay_run.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const RoundedPicture = preload("res://presentation/rounded_picture.gdshader")
+## A tile's widest, and the narrowest that still holds its longest name in NAME_LINES.
 const TILE_WIDTH := 176.0
+const MIN_TILE_WIDTH := 128.0
 const PICTURE := Vector2(164, 92)
 const PAD := 6
 const GAP := 6
@@ -29,16 +31,21 @@ var _row := HBoxContainer.new()
 var _tiles := {}
 var _marked := -1
 var _picture_look: ShaderMaterial
+## The width the tiles are laid at now, and how many show at once.
+var _wide := TILE_WIDTH
+var _slots := 1
 
 func _init() -> void:
 	name = "ReplayStages"
 	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	follow_focus = true
 	_row.add_theme_constant_override("separation", GAP)
 	_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_row)
 	ControlTheme.touch_scroll(self)
+	resized.connect(_fit)
+	gui_input.connect(_wheel)
 
 ## Draws the level's `stages` (their numbers from 0). `missing` ones are faded.
 func show_stages(chapter_key: String, stages: Array, missing: Array = []) -> void:
@@ -51,6 +58,8 @@ func show_stages(chapter_key: String, stages: Array, missing: Array = []) -> voi
 		var tile := _tile(chapter_key, stage, stage in missing)
 		_tiles[stage] = tile
 		_row.add_child(tile)
+	_wide = 0.0
+	_fit()
 
 func stages() -> Array:
 	return _tiles.keys()
@@ -75,8 +84,34 @@ func full_width() -> float:
 func _bring(stage: int) -> void:
 	if not _tiles.has(stage): return
 	# In the middle where there is room, so the stages either side show it scrolls.
-	var at: Control = _tiles[stage]
-	scroll_horizontal = int(at.position.x + at.size.x * 0.5 - size.x * 0.5)
+	scroll_horizontal = int(clampi(_tiles.keys().find(stage) - _slots / 2, 0, _tiles.size() - _slots) * (_wide + GAP))
+
+## Sizes the tiles so a whole number of them fills the width, none cut at a side.
+func _fit() -> void:
+	if _tiles.is_empty(): return
+	var room := size.x if size.x > 0.0 else full_width()
+	_slots = clampi(floori((room + GAP) / (MIN_TILE_WIDTH + GAP)), 1, _tiles.size())
+	var wide := minf(TILE_WIDTH, floorf((room - (_slots - 1) * GAP) / _slots))
+	if wide == _wide: return
+	_wide = wide
+	var picture := Vector2(wide - PAD * 2, roundf((wide - PAD * 2) * PICTURE.y / PICTURE.x))
+	if _picture_look != null: _picture_look.set_shader_parameter("size", picture)
+	for tile: Button in _tiles.values():
+		tile.custom_minimum_size.x = wide
+		tile.get_node("Column/Picture").custom_minimum_size = picture
+		tile.get_node("Column/Name").custom_minimum_size.x = picture.x
+	# Every way of scrolling then stops on a tile's edge.
+	get_h_scroll_bar().step = wide + GAP
+	_bring.call_deferred(_marked)
+
+## A wheel notch moves one tile.
+func _wheel(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click == null or not click.pressed or _slots >= _tiles.size(): return
+	var back := click.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT]
+	if not back and not click.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT]: return
+	scroll_horizontal += int((-1.0 if back else 1.0) * (_wide + GAP))
+	accept_event()
 
 func _tile(chapter_key: String, stage: int, missing: bool) -> Button:
 	var stage_name := ReplayRun.stage_title(chapter_key, stage)
@@ -146,10 +181,9 @@ func _picture(chapter_key: String, stage: int) -> Control:
 		part.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(part)
-	var stages: Array = Registry.definition(chapter_key).get("stages", [])
 	# Loaded here, not on the picture shelf: the shelf loads nothing while a replay plays
 	# over Main, and a stage picture is a few kilobytes.
-	picture.texture = LazyScripts.fetch(Pictures.stage_path(chapter_key, str(stages[stage].get("id", "")) if stage >= 0 and stage < stages.size() else "")) as Texture2D
+	picture.texture = LazyScripts.fetch(Pictures.stage_path(chapter_key, ReplayRun.stage_id(chapter_key, stage))) as Texture2D
 	return frame
 
 static func _dress(button: Button, picked: bool) -> void:

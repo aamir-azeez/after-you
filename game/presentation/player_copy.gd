@@ -235,6 +235,7 @@ const TRY_TURN := "Turn %d"
 ## A saved run's card (presentation/run_card.gd): the one just played, the stages it holds, the fastest.
 const RUN_THIS := "This run"
 const RUN_ALL_STAGES := "All %d stages"
+const RUN_BOTH_STAGES := "Both stages"
 const RUN_GOT_TO_STAGE := "Got to stage %d of %d"
 const RUN_BEST := "Best"
 ## A run with no date is told apart by its number.

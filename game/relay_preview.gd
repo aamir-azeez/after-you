@@ -3885,6 +3885,8 @@ func _leave(allow_unsaved: bool = false, home: bool = false) -> void:
 
 
 func _exit_tree() -> void:
+	# A search still running must not be joined while the screen is freed.
+	run_replays.forget_older()
 	_hand_solo_time()
 	PollenResultLine.unwatch(_pollen_noted)
 	# Never wait here for a next turn still being set up, or a turn's check.
