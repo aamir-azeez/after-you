@@ -101,7 +101,7 @@ func _test_open_eyes() -> void:
 	# On a head, surprised and startled are dark eyes with a cream rim, never pale discs.
 	for expression: StringName in [Look.SURPRISED, Look.STARTLED]:
 		for index in range(2):
-			var shape := Look.still(expression, index)
+			var shape := Look.on_head(expression, index)
 			var ratio: float = shape.pupil.x * shape.pupil.y / (shape.outer.x * shape.outer.y)
 			_check(ratio > 0.35 and ratio < 0.62, "%s eye %d is dark with a rim on a head (%.2f)" % [expression, index, ratio])
 	# Happy: a dome with a flat base, cream along the base under the pupil.

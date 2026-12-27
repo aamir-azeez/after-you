@@ -190,8 +190,8 @@ func _animate() -> void:
 ## frame), worked out once.
 static func _shape(expression: StringName) -> Dictionary:
 	if not _shapes.has(expression):
-		var left := Look.still(expression, 0)
-		var right := Look.still(expression, 1)
+		var left := Look.on_head(expression, 0)
+		var right := Look.on_head(expression, 1)
 		var shape := {}
 		for key: String in SHAPE_KEYS: shape[key] = PackedVector4Array([left[key], right[key]])
 		_shapes[expression] = shape

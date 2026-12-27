@@ -115,7 +115,7 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 			_bubble = Bubble.new(who, text, mood, _make.call(), true)
 			_bubble.reduced = reduced
 			_bubble.follow = head
-			if avoid.is_valid(): _bubble.avoid = avoid
+			if avoid.is_valid(): _bubble.avoid = func() -> Array: return avoid.call() + _buttons.map(func(button: Button) -> Rect2: return Rect2(button.position, button.size))
 			_bubble.words.visible_characters = 0
 			add_child(_bubble)
 			move_child(_bubble, _box.get_index())

@@ -25,7 +25,10 @@ const OVER_HEAD := 0.35
 const MOMENT_PITCH := 6.0
 ## How far round from the level's own camera a big moment may be seen from (degrees), the first that shows the speaker whole
 ## with nothing standing in front.
-const MOMENT_TURNS := [16.0, 4.0, 32.0, 48.0, -10.0, 64.0]
+const MOMENT_TURNS := [16.0, 4.0, 32.0, 48.0, -10.0, 64.0, -24.0, -40.0]
+## The speaker stands this share of the view's width in from its middle, a quarter unless another share gets somebody else
+## wholly in or out.
+const MOMENT_SHIFTS := [0.25, 0.15, 0.33]
 ## A big moment's view is this many times its speaker's height, aimed this far up it: the head stays clear of Skip and Pause.
 ## Further back when that is what gets somebody else wholly in or wholly out of the picture.
 const MOMENT_HIGHS := [1.5, 1.9, 2.4]
@@ -231,10 +234,11 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 		for turn: float in MOMENT_TURNS:
 			for side: float in [first, -first]:
 				var yaw := level_yaw + deg_to_rad(turn * side)
-				var across := Vector3(cos(yaw), 0, -sin(yaw)) * high * _aspect() * 0.25 * side
-				var view := TalkCamera.view(at + Vector3(0, tall * MOMENT_AIM, 0) + across, rad_to_deg(yaw), MOMENT_PITCH, high)
-				tries.append({"view": view, "side": side, "yaw": yaw, "far": far})
-				seen = seen.expand(TalkCamera.stands(view))
+				for shift: float in MOMENT_SHIFTS:
+					var across := Vector3(cos(yaw), 0, -sin(yaw)) * high * _aspect() * shift * side
+					var view := TalkCamera.view(at + Vector3(0, tall * MOMENT_AIM, 0) + across, rad_to_deg(yaw), MOMENT_PITCH, high)
+					tries.append({"view": view, "side": side, "yaw": yaw, "far": far + (0.0 if shift == MOMENT_SHIFTS[0] else 0.01)})
+					seen = seen.expand(TalkCamera.stands(view))
 	var pieces := stock.near(seen)
 	for each: Dictionary in tries:
 		# The speaker whole comes first; then nobody cut off or half in the dark; then the least standing in front of it on
@@ -248,6 +252,7 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 		least = score
 		best = each
 		if score == 0.0: break
+	print("NOTE MOMENT ", speaking, " score=", least, " partly=", _partly(speaking, at, tall, best.view, best.side), " far=", best.far)
 	return best
 
 ## How many of the others a big moment's `view` would neither show whole and clear of the speaker, nor leave out.

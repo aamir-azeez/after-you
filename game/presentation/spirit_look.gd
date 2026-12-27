@@ -587,7 +587,11 @@ static func eye_at(expression: StringName, index: int, t: float) -> Dictionary:
 ## The face as it rests: a moving face's first frame (what Reduce motion
 ## holds, still pictures show and flat icons draw), else eye().
 static func still(expression: StringName, index: int) -> Dictionary:
-	var found := eye_at(expression, index, 0.0) if expression in ANIMATED else eye(expression, index)
+	return eye_at(expression, index, 0.0) if expression in ANIMATED else eye(expression, index)
+
+## still() as a head paints it.
+static func on_head(expression: StringName, index: int) -> Dictionary:
+	var found := still(expression, index)
 	return found.merged(ON_A_HEAD[expression], true) if ON_A_HEAD.has(expression) else found
 
 ## On a head, seen from the level's camera, wide eyes with small pupils read as two pale discs: there they are dark with a

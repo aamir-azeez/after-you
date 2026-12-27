@@ -329,6 +329,8 @@ func _goes_on(turns: Array) -> void:
 	talk.line_due.connect(func(line: Dictionary) -> void: said.append(str(line.id)))
 	var there: Dictionary = state.duplicate(true)
 	there.players.p1.merge({"x": -300, "z": -130}, true)
+	_check(not talk.run.due("first-steps:first_near_the_plate"), "A bubble still up as its turn ended was read out before the card, so it counts as heard")
+	talk.run.seen = talk.run.Seen.new(directory.path_join("goes-on-unheard.json"), 0)
 	talk.cues.step(there)
 	_same(said, ["first_near_the_plate.0", "first_near_the_plate.1"], "A bubble of this stage comes up")
 	_same(talk.bubbles._queue.map(func(line: Dictionary) -> String: return line.who), ["p1"], "said by the pip that is playing")
