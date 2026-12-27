@@ -17,6 +17,19 @@
  "marks_shown": [
   "old"
  ],
+ "actions": {
+  "point": {"clip": "claw_point", "hold": true},
+  "claw_point": {"turn": true, "hold": true, "until": "point"},
+  "claw_snap": {"turn": true, "hit": [0.55, 0.85], "sound": "item_down_shell_1", "shake": 0.5, "makes": "flinch", "until": "point"},
+  "claw_shake": {"turn": true, "mood": "mad", "until": "shake_head"},
+  "claw_clack": {"hit": [0.3, 0.6], "sound": "item_down_shell_2", "until": "nod"},
+  "claw_cross": {"hold": true, "until": "shake_head"},
+  "claw_shoo": {"turn": true, "until": "shake_head"},
+  "claw_pinch": {"turn": true, "hold": true, "until": "thinking"},
+  "claw_hide": {"mood": "sad", "until": "sad"},
+  "claw_drum": {"hit": [0.3, 0.5, 0.7], "sound": "item_up_shell_2", "until": "nod"},
+  "shell_duck": {"mood": "startled", "until": "surprised"}
+ },
  "clips": {
   "idle": {
    "length": 4.0,

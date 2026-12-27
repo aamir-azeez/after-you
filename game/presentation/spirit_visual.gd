@@ -17,6 +17,7 @@ const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const Outfit = preload("res://services/outfit.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const Feelings = preload("res://presentation/feelings.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
 
 signal stepped
 ## Set before each `stepped`: true when the contact is a hop coming down (play_hop), false for a stride.
@@ -268,6 +269,10 @@ var _bonk_away := Vector2.ZERO
 var _feeling := {}
 var _felt := 0.0
 var _feel_stays := 0.0
+## The action it plays in a talk (services/talk_actions.gd row()), {} for none, since when, and who is told as it lands.
+var _doing := {}
+var _did := 0.0
+var _landed: Callable
 ## A teeter at a drop it may not walk off (play_teeter): it tips out over the
 ## edge with a little stretch, rocks side to side with the leaf flailing, then
 ## pulls back and plops steady. TEETER_TIP seconds to tip out, TEETER_LEAN
@@ -463,6 +468,7 @@ func reset_motion(reduced_motion: bool = _reduced_motion) -> void:
 	_bump_age=BUMP_DURATION
 	_bonk_age=BONK_DURATION
 	_feeling={}
+	_doing={}
 	_teeter_age=TEETER_DURATION
 	_end_hurrah()
 	_lick_age=-1.0
@@ -670,6 +676,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	_bump_age=minf(BUMP_DURATION,_bump_age+delta)
 	_bonk_age=minf(BONK_DURATION,_bonk_age+delta)
 	if not _feeling.is_empty(): _advance_feeling(delta)
+	if not _doing.is_empty(): _advance_action(delta)
 	_teeter_age=minf(TEETER_DURATION,_teeter_age+delta)
 	_press_time=_press_time+delta if _press>0.0 else 0.0
 	if _hurrah_age>=0.0 and not _hurrah_set:
@@ -902,10 +909,14 @@ func _apply_pose(amount: float) -> void:
 			flail+=press_rock*2.4
 	var nod := 0.0
 	var felt_tilt := 0.0
-	if not _feeling.is_empty() and not _reduced_motion:
-		var felt := Feelings.body(_feeling,_felt,_feel_stays)
+	var spin := 0.0
+	if not (_feeling.is_empty() and _doing.is_empty()) and not _reduced_motion:
+		var felt := Feelings.POSE if _feeling.is_empty() else Feelings.body(_feeling,_felt,_feel_stays)
+		if not _doing.is_empty(): felt=Feelings.add(felt,Feelings.act(_doing,_did))
 		facing.position.y+=felt.hop
-		upper_body.rotation.z+=deg_to_rad(felt.roll)
+		upper_body.position.z-=felt.back
+		spin=deg_to_rad(felt.spin)
+		upper_body.rotation+=Vector3(deg_to_rad(felt.lean),spin,deg_to_rad(felt.roll))
 		squash+=1.0-felt.sq
 		nod=deg_to_rad(felt.nod)
 		felt_tilt=deg_to_rad(felt.tilt)
@@ -976,6 +987,9 @@ func _apply_pose(amount: float) -> void:
 		if rest.body_shift!=Vector3.ZERO or rest.feet_forward!=0.0: feet[index].position+=rest.body_shift+Vector3(0,rest.feet_lift,rest.feet_forward)
 		if hop_lift>0.0 and not _reduced_motion: feet[index].position.y+=minf(hop_lift/0.08,1.0)*HOP_TUCK
 		if cheer.y>0.0: feet[index].position.y+=minf(cheer.y/0.08,1.0)*HOP_TUCK*(1.0-amount)
+		# They turn under the body as it spins.
+		feet[index].rotation.y=spin
+		if spin!=0.0: feet[index].position=feet[index].position.rotated(Vector3.UP,spin)
 		if (ride_tuck!=0.0 or _ride_sit!=0.0) and not _reduced_motion: feet[index].position+=Vector3(0,ride_tuck+_ride_sit*0.04,_ride_sit*0.18)
 	if lick.y>0.0 or _tongue!=null: _apply_tongue(lick)
 	if not _doze_zs.is_empty(): _apply_doze_zs(idle)
@@ -1085,6 +1099,37 @@ func _advance_feeling(delta: float) -> void:
 	_felt+=delta
 	if unseen and _felt>=0.0: _show_feeling()
 	if _felt>=_feel_stays or motion_blend>0.5: _feeling={}
+
+## Plays the action `row` (services/talk_actions.gd) once: poses of its own whole body, for a pip has no hands, or a move it has
+## already. `aim`: whoever it does it to (m), Vector3.INF for nobody. `landed` is called at each of its hits. Only the drawing
+## moves, walking on ends it, and with Reduce motion nothing does.
+func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, over := false) -> void:
+	if reduced or over: return
+	if str(row.get("play","")) == "bonk":
+		var away := Vector2(global_position.x-aim.x,global_position.z-aim.z) if aim!=Vector3.INF else -Vector2(sin(facing.rotation.y),cos(facing.rotation.y))
+		play_bonk(away.normalized(), false)
+		return
+	_doing=row
+	_did=0.0
+	_landed=landed
+	if row.has("mood"): show_expression(Feelings.entry(row.mood).face, TalkActions.length(row.act))
+
+func end_action() -> void:
+	_doing={}
+
+## A pip holds no pose past its line.
+func let_go() -> void:
+	pass
+
+func acting() -> bool:
+	return not _doing.is_empty()
+
+func _advance_action(delta: float) -> void:
+	var was := _did
+	_did+=delta
+	for _hit in TalkActions.hits(_doing,was,_did):
+		if _landed.is_valid(): _landed.call()
+	if _did>=TalkActions.length(_doing.act) or motion_blend>0.5: _doing={}
 
 ## A small bump against a barrier it may not pass (a shut gate, a rope, a
 ## stair's chain): the body jolts back and squashes, and the face starts.

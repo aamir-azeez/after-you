@@ -29,6 +29,8 @@ const TalkRoom = preload("res://presentation/talk/talk_room.gd")
 const BadgeLabel = preload("res://presentation/kit/badge_label.gd")
 const TalkBubbles = preload("res://presentation/talk/talk_bubbles.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
+const TalkActs = preload("res://presentation/talk/talk_acts.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const DisplayNames = preload("res://services/display_names.gd")
@@ -49,6 +51,9 @@ var cues := TalkCues.new()
 var run := TalkRun.new()
 var notes := TalkNotes.new()
 var bubbles := TalkBubbles.new()
+## What everyone does as they talk, and the places the talk file names for it.
+var acts := TalkActs.new()
+var _spots := {}
 ## The drawings and what stands about, got ready while the level loads and shared by everything here that draws.
 var stock := TalkStock.new()
 ## The stage the world shows.
@@ -88,6 +93,12 @@ func _init(screen: Node) -> void:
 	run.hook_due.connect(_hook_due)
 	run.ended.connect(_ended)
 	bubbles.over.connect(_bubbles_over)
+	bubbles.acts = acts
+	acts.figure = figure
+	acts.aimed = _aimed
+	acts.look = _look_there
+	acts.sticker = _sticker_too
+	acts.shake = _shake
 
 static func on() -> bool:
 	return ON or forced
@@ -100,6 +111,7 @@ func setup() -> void:
 	if path.is_empty() or host._hard_on(): return
 	var level := TalkScript.read(path)
 	_sounds = level.get("sounds", {})
+	_spots = level.get("spots", {})
 	cues.at_goal = _at_goal
 	var lines := TalkCues.of(level)
 	cues.setup(lines)
@@ -400,7 +412,7 @@ func _say(line: Dictionary) -> void:
 	for next: Dictionary in _spoken([line], false):
 		for each: Dictionary in [next] + next.get("then", []):
 			line_due.emit(each)
-			bubbles.add(who(str(each.speaker)), TalkCues.words(each, checked_name()), str(each.get("mood", "normal")), str(line.get("talk", "")), str(each.get("cue", "")), _listeners(each))
+			bubbles.add(who(str(each.speaker)), TalkCues.words(each, checked_name()), str(each.get("mood", "normal")), str(line.get("talk", "")), str(each.get("cue", "")), _listeners(each), _does(each))
 	_fixed = held
 	_listen()
 	_show_bubbles()
@@ -411,7 +423,42 @@ func _listeners(line: Dictionary) -> Dictionary:
 	for speaker: String in line.get("listeners", {}): found[who(speaker)] = str(line.listeners[speaker])
 	return found
 
+## What a line asks for (services/talk_actions.gd), by the figures here.
+func _does(line: Dictionary) -> Array:
+	return TalkCues.acts(line, checked_name()).map(func(act: Dictionary) -> Dictionary: return act.merged({"who": who(str(act.who))}, true))
+
+## Who or what an action of `id` is at: a spot of the talk file, or whoever `to` names, else whoever stands nearest.
+func _aimed(id: String, to: String) -> Dictionary:
+	if _spots.has(to): return {"at": _floor(_spots[to]), "ids": []}
+	var named := _live if to == TalkActions.YOU else who(to)
+	var ids: Array = (["p0", "p1"] if named == "both" else [named]).filter(func(each: String) -> bool: return each != id and figure(each) != null)
+	if ids.is_empty():
+		var by := figure(id)
+		var talkers: Variant = host.world.get("talkers")
+		var others: Array = (["p0", "p1"] + (talkers.keys() if talkers is Dictionary else [])).filter(func(each: String) -> bool: return each != id and figure(each) != null)
+		others.sort_custom(func(a: String, b: String) -> bool: return figure(a).global_position.distance_squared_to(by.global_position) < figure(b).global_position.distance_squared_to(by.global_position))
+		ids = others.slice(0, 1)
+	var at := Vector3.ZERO
+	for each: String in ids: at += figure(each).global_position / ids.size()
+	return {"at": at if not ids.is_empty() else Vector3.INF, "ids": ids}
+
+func _look_there(slot: String, at: Vector3) -> void:
+	if not is_instance_valid(shot): return
+	if at == Vector3.INF: shot.looks.erase(slot)
+	else: shot.looks[slot] = at
+
+func _sticker_too(row: Dictionary) -> void:
+	if view == null: return
+	if row.has("mood") and not str(view.sticker.who).is_empty(): view.sticker.show_speaker(view.sticker.who, row.mood)
+	else: view.sticker.beat()
+
+## Only with Haptics on, like every shake (kit/impacts.gd).
+func _shake(gain: float) -> void:
+	if not host.world.big_change_shake: return
+	if not is_instance_valid(shot) or not shot.kick(gain): host.world.camera_exploration.kick(gain, 0, 0.35)
+
 func _show_bubbles() -> void:
+	_ready_acts()
 	bubbles.world = host.world
 	bubbles.layer = _play_layer()
 	bubbles.settings = host.settings
@@ -498,8 +545,14 @@ func _hold_screen() -> void:
 	host.hud.visible = false
 	host.stick.release()
 
+func _ready_acts() -> void:
+	acts.reduced = bool(host.settings.get("reduced_motion", false))
+	acts.soundscape = host.soundscape
+
 func _open(lines: Array) -> void:
+	_ready_acts()
 	view = TalkView.new()
+	view.acts = acts
 	view.reduced = bool(host.settings.get("reduced_motion", false))
 	view.soundscape = host.soundscape
 	view.sounds = _sounds
@@ -548,6 +601,9 @@ static func _looks(lines: Array) -> Array:
 	for line: Dictionary in lines:
 		var next: Array = _looks(line.get("then", []))
 		for reply: Dictionary in line.get("replies", []): next += _looks(reply.get("then", []))
+		for act: Dictionary in line.get("acts", []) + line.get("acts_without_name", []):
+			var mood := str(TalkActions.row(str(line.speaker), act.do).get("mood", "")) if str(act.who).is_empty() else ""
+			if not mood.is_empty(): next.push_front([str(line.speaker), mood])
 		if line.has("speaker"): next.push_front([str(line.speaker), str(line.get("mood", "normal"))])
 		for look: Array in next:
 			if look not in found: found.append(look)
@@ -580,11 +636,12 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	if (moment and side == 0.0) or (str(line.get("place", "")) == "bubble" and figure(id) == null):
 		shown = line.duplicate()
 		shown.place = "panel"
-	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)))
 	var seconds := float(TalkVoice.plan(Cast.voices(id)[0], text, mood, _sounds).length) if not line.has("cue") else 0.0
 	_act(id, mood, seconds, true)
 	var listeners := _listeners(line)
 	for each: String in listeners: _act(each, listeners[each], seconds, false)
+	acts.line(_does(line), id)
+	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)))
 
 func _tall(id: String) -> float:
 	var stands := figure(id)
@@ -625,6 +682,7 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 		_restore()
 		host._leave()
 		return
+	acts.stop()
 	view.close()
 	shot.close(_skipped, _over)
 
@@ -651,6 +709,7 @@ func _restore() -> void:
 	host.overlay.visible = _before.overlay
 
 func _drop() -> void:
+	acts.stop()
 	if is_instance_valid(shot): shot.drop()
 	shot = null
 	if is_instance_valid(view): view.queue_free()

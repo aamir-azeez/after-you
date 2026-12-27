@@ -13,10 +13,12 @@ extends RefCounted
 ## [x, z] cm, "near": cm, "surface": floor, "stage"} for a place, "fixed": true when "orange" and "blue" are the pips of
 ## those colours (else they are the player and their friend), "view": "level" to keep the level's own camera, "walk":
 ## {speaker: [x, z] cm}. "cast" stands characters in the level, in the shape of a dressing's "talkers". "sounds" {word: speech sounds} is services/talk_voice.gd's.
+## An action is a tag in the words, "Hands off! <claw_snap>" (services/talk_actions.gd); "spots" {name: [x, z] cm} are the places one points at.
 ## lines() turns that into the cue lines services/talk_cues.gd and services/talk_run.gd work with, and spoken() picks
 ## the words a talk is said with, as it starts. Pure data: nothing here draws, saves or asks the game.
 const CastNames = preload("res://services/cast_names.gd")
 const Personality = preload("res://services/personality.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
 const FOLDER := "res://content/talk/"
 ## The place of a talk nothing else starts: the screen holds the level for these, whatever they are made of.
 const HELD := ["open", "stage_open", "stage_done", "before_ending", "done"]
@@ -103,7 +105,7 @@ static func _lines(source: Array, id: String, place: String) -> Array:
 
 ## The cue of a line written as a noise, "*CRUNCH*" -> "talk_crunch", "" for speech. A cue nobody made yet is silent.
 static func _noise(text: Variant) -> String:
-	var written := str(text[0]) if text is Array and text.size() == 1 else str(text) if text is String else ""
+	var written: String = TalkActions.take(str(text[0]) if text is Array and text.size() == 1 else str(text) if text is String else "").text
 	return "talk_" + written.trim_prefix("*").trim_suffix("*").to_snake_case() if written.length() > 2 and written.begins_with("*") and written.ends_with("*") else ""
 
 ## `source` as it is said by speakers with `personalities` {"orange": one, "blue": one}, the answers `blue` gives already picked

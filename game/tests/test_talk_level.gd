@@ -39,6 +39,7 @@ func _run() -> void:
 	await _beside_chat()
 	await _beside_elder()
 	await _one_spot()
+	await _does_things()
 	await _access_checked()
 	TalkScript.folder = TalkScript.FOLDER
 	LevelTalk.forced = false
@@ -435,6 +436,47 @@ func _one_spot() -> void:
 	_check(screen.sim.walkable_at(roundi(world.actor_targets[live].x * 100.0), roundi(world.actor_targets[live].z * 100.0), live), "onto floor it can stand on")
 	await _run_until(screen, func() -> bool: return talk.view == null)
 	_same([world.actor_targets[live], screen.sim.state_hash()], [home, floored], "and is back, with the turn as it was")
+	await _close(screen)
+
+## The tags of a line move whoever stands here as its letters come, whatever a pause, a tap or Skip does to it, and the turn
+## never knows.
+func _does_things() -> void:
+	var screen: Node = await _open("does", false)
+	var talk: RefCounted = screen.level_talk
+	var elder: Node3D = talk.figure("elder")
+	var before := [screen.sim.state_hash(), int(screen.sim.tick), var_to_str(screen.journey.draft())]
+	for _step in 200:
+		if talk.shot.there(): break
+		_camera(talk)
+	_check(talk.shot.there() and not elder.acting(), "Nobody does anything before the words")
+	for _step in 100:
+		if elder.acting(): break
+		talk.view._process(0.05)
+	var letters: int = talk.view.panel.words.visible_characters
+	_check(elder.acting() and letters >= 17 and letters < 24, "Elder taps as his line gets there (%d letters)" % letters)
+	_check(not talk.view.panel.words.text.contains("<"), "and the plank never shows the tag")
+	screen._pause()
+	var did: float = elder._did
+	talk.view._process(0.5)
+	_check(not screen.world.is_processing() or screen.mode == "paused", "A pause holds the world")
+	_same(elder._did, did, "and what he does with it")
+	talk.resume()
+	_tap(talk.view)
+	_tap(talk.view)
+	_same(talk.run.line().id, "open.0.2", "The next page is up")
+	_tap(talk.view)
+	_check(elder._doing.get("hold", false) and elder._aim.distance_to(talk._floor([-300, -130])) < 0.01, "Tapped through, he already points at the plate")
+	(talk.view.get_node("TalkSkip") as Button).pressed.emit()
+	_check(not elder.acting() and talk.acts._left.is_empty() and talk.shot.looks.is_empty(), "Skip puts everyone back")
+	await _run_until(screen, func() -> bool: return talk.view == null, false)
+	_same([screen.sim.state_hash(), int(screen.sim.tick), var_to_str(screen.journey.draft())], before, "with the turn untouched")
+	talk._say(talk.cues.talk("first_near_the_plate")[0])
+	talk.bubbles.advance(60.0)
+	_same(talk.bubbles.text(), "Placeholder, oh!", "A bubble has no tag in it")
+	talk.bubbles.advance(60.0)
+	_check(talk.figure(talk._live).acting(), "and its pip hops")
+	talk.clear()
+	_check(not talk.figure(talk._live).acting(), "until a new turn clears it")
 	await _close(screen)
 
 ## A Full Journey level put away in a talk checks its access again: the talk waits under that card and goes on to what follows it.

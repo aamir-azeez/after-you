@@ -46,6 +46,8 @@ var _held := false
 var _closing := false
 ## () -> whether the line may start (talk_shot.gd there()); a tap before then brings its words all at once when it does.
 var there: Callable
+## The actions of the line up (talk_acts.gd), when it has any.
+var acts: RefCounted
 var _tapped := false
 
 func _init() -> void:
@@ -144,6 +146,7 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 	if cue.is_empty(): return
 	if soundscape != null: soundscape.play_fixed_cue(cue)
 	sticker.beat()
+	_acts_to(text.length())
 	_all_out()
 
 ## A tap: the rest of the letters at once, then the next line. A question waits for its answer.
@@ -184,6 +187,7 @@ func _next() -> void:
 func _all_out() -> void:
 	_out = true
 	_waiting = true
+	if acts != null: acts.through()
 	if _label != null: _label.visible_characters = -1
 	if not _replies.is_empty():
 		if _look == null: panel.say(_answerer(), "normal", "", _replies)
@@ -225,8 +229,14 @@ func _process(delta: float) -> void:
 	if word != _word:
 		_word = word
 		sticker.beat()
-	_label.visible_characters = TalkVoice.shown(_plans[0], _text, _at)
-	if _at >= float(_plans[0].length) - 0.05: _all_out()
+	var letters := TalkVoice.shown(_plans[0], _text, _at)
+	_label.visible_characters = letters
+	var over := _at >= float(_plans[0].length) - 0.05
+	if _at >= 0.0: _acts_to(_text.length() if over else letters)
+	if over: _all_out()
+
+func _acts_to(letters: int) -> void:
+	if acts != null: acts.reached(letters)
 
 var _hold_left := 0.0
 
