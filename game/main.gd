@@ -1078,11 +1078,11 @@ func hard_states(together: Variant = null) -> Dictionary:
 ## when the marks file or the switch changed.
 func _set_home_hard(stage: Control) -> void:
 	_home_hard_stamp = _home_hard_now()
-	stage.set_hard(_hard_marks(), hard_together())
+	stage.set_hard(_hard_marks(), hard_together(), _full_journey_access())
 
-## What _set_home_hard depends on: the marks file (its write count), the together Hard switch and the tester switches.
+## What _set_home_hard depends on: the marks file (its write count), the together Hard switch, the tester switches and Full Journey.
 func _home_hard_now() -> Array:
-	return [HardMode.revision, hard_together(), TesterSwitches.shared().generation]
+	return [HardMode.revision, hard_together(), TesterSwitches.shared().generation, _full_journey_access()]
 
 ## The keepsake marks Home, the chapter chain and the Hard picker read: the ledger's, unless a
 ## tester's switch changed the view (services/tester_switches.gd). Cloud save and Pollen

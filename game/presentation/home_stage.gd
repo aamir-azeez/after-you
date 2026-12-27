@@ -134,6 +134,7 @@ var _keepsakes: Array[Dictionary] = []
 ## Every Hard mark (HardMode.marks()) and whether the server hosts together Hard.
 var _hard_marks: Dictionary = {}
 var _together_hard := false
+var _full_journey := false
 var _keepsake_layer: Node3D
 ## (cue: String, variant: int) -> void: a keepsake beat's sound (Main: the
 ## soundscape's play_fixed_cue).
@@ -550,6 +551,7 @@ func _create_keepsake_display() -> void:
 	_keepsake_layer.haptic = func() -> void:
 		if play_haptic.is_valid(): play_haptic.call()
 	_terrain.add_child(_keepsake_layer)
+	_keepsake_layer.full_journey = _full_journey
 	_keepsake_layer.configure(_world, _keepsakes, _hard_marks, _together_hard, _free_only)
 	_exploration.maximum_pan = Isles.pan(_keepsake_layer.island_ids(), HOME_PAN)
 	_box_fit.clear()
@@ -677,10 +679,14 @@ func _box_label(font_size: int, color: Color, parent: Node) -> Label:
 
 ## Every Hard mark (HardMode.marks()) and whether the server hosts together
 ## Hard rooms: Hard upgrades show on the keepsakes, and the gold top is offered.
-func set_hard(marks: Dictionary, together: bool) -> void:
+## `full_journey`: whether the player has it (which keepsake is the next one).
+func set_hard(marks: Dictionary, together: bool, full_journey: bool = false) -> void:
 	_hard_marks = marks.duplicate(true)
 	_together_hard = together
-	if is_instance_valid(_keepsake_layer): _keepsake_layer.set_marks(_keepsakes, _hard_marks, _together_hard)
+	_full_journey = full_journey
+	if is_instance_valid(_keepsake_layer):
+		_keepsake_layer.full_journey = full_journey
+		_keepsake_layer.set_marks(_keepsakes, _hard_marks, _together_hard)
 	_update_keepsake_labels()
 
 func _update_keepsake_labels() -> void:

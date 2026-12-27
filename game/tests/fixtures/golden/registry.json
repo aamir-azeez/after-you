@@ -4246,11 +4246,11 @@
 			"turn-of-the-tide@3"
 		],
 		"paid_levels": [
-			"sleeping-lighthouse",
 			"rolling-home",
 			"a-house-for-two",
 			"conservatory",
 			"long-way-home",
+			"sleeping-lighthouse",
 			"turn-of-the-tide"
 		],
 		"solo_replay": {

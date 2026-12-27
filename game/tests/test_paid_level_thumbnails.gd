@@ -15,8 +15,8 @@ class RoutesLobby extends RelayLobbyFlow:
 		return false
 
 func _run() -> void:
-	var expected := ["sleeping-lighthouse","rolling-home","a-house-for-two","conservatory","long-way-home","turn-of-the-tide"]
-	_check(PaidCatalog.keys()==expected,"The Full Journey chapters, Lighthouse first and Turn of the Tide last")
+	var expected := ["rolling-home","a-house-for-two","conservatory","long-way-home","sleeping-lighthouse","turn-of-the-tide"]
+	_check(PaidCatalog.keys()==expected,"The Full Journey chapters, in the list's order")
 	var total := 0
 	for key: String in PaidCatalog.keys():
 		var entry := PaidCatalog.entry(key)

@@ -3,7 +3,7 @@ extends "res://tests/story_run.gd"
 ## as with it off.
 
 func _suites() -> Array[String]:
-	return ["test_story_layer", "test_dressing_mixes", "test_film_props"]
+	return ["test_story_layer", "test_dressing_mixes", "test_film_props", "test_chapter_unlocks"]
 
 func _ran(suite: String, log: String) -> void:
 	if suite != "test_story_layer": return
