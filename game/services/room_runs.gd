@@ -3,7 +3,8 @@ extends RefCounted
 ## (services/shared_replay_collection.gd listed()). A part is one stage of one branch
 ## ("p<branch>-<stage>"): playing a stage again, or the whole level, starts the next
 ## branch, and a branch goes on from the stages before it that it did not play itself.
-## A run a newer one plays on from is no run of its own (ReplayRun.inside_another), as in solo.
+## A run whose every part a newer one plays is no run of its own: there would be nothing of
+## it to delete.
 const ReplayRun = preload("res://services/replay_run.gd")
 
 ## Newest first, each with its "branch", "attempt" (from 1) and "rows" (its parts in
@@ -28,8 +29,14 @@ static func of(chapter_key: String, parts: Array, ticks: Dictionary, at: int) ->
 				break
 		runs.append(ReplayRun.of_stages(chapter_key, rows.map(func(row: Dictionary) -> Dictionary: return {"stage_index": int(row.get("stage_index", 0)), "ticks": int(ticks.get(str(row.id), 0))}),
 			{"branch": order[place], "attempt": int(order[place]) + 1, "rows": rows, "at": at if place == 0 else 0}))
-	var contents: Array = runs.map(func(run: Dictionary) -> Array: return run.rows.map(func(row: Dictionary) -> String: return str(row.id)))
-	return range(runs.size()).filter(func(index: int) -> bool: return not ReplayRun.inside_another(contents[index], contents, index)).map(func(index: int) -> Dictionary: return runs[index])
+	# Newest first, so of two that share everything the newer one stays.
+	var played := {}
+	return runs.filter(func(run: Dictionary) -> bool:
+		var own := false
+		for row: Dictionary in run.rows:
+			own = own or not played.has(str(row.id))
+			played[str(row.id)] = true
+		return own)
 
 static func branch_of(row: Dictionary) -> int:
 	return int(str(row.get("id", "")).trim_prefix("p").get_slice("-", 0))
