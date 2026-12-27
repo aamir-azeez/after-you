@@ -46,6 +46,8 @@ from pathlib import Path
 import re
 import sys
 
+from chapter_small_pictures import sidecar_bytes, small_bytes
+
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = Path(__file__).resolve().parent / "chapter_templates"
 KEY_PATTERN = re.compile(r"^([a-z][a-z0-9]*(?:-[a-z0-9]+)*)@([1-9][0-9]*)$")
@@ -525,7 +527,10 @@ def scaffold(args: argparse.Namespace, root: Path) -> Plan:
         plan.create(f"game/content/chapters/{stem}.gd", descriptor(values, stage_copy))
         plan.create(f"game/core/{family}/{stem}_catalog.gd", template(f"{family}/catalog.gd.tmpl", values))
         plan.create(f"game/presentation/{stem}_world.gd", template("world.gd.tmpl", values))
-        plan.create(f"game/assets/chapter_thumbnails/{level_id}.png", (TEMPLATES / "placeholder-thumbnail.png").read_bytes())
+        placeholder = (TEMPLATES / "placeholder-thumbnail.png").read_bytes()
+        plan.create(f"game/assets/chapter_thumbnails/{level_id}.png", placeholder)
+        plan.create(f"game/assets/chapter_thumbnails/small/{level_id}.png", small_bytes(placeholder))
+        plan.create(f"game/assets/chapter_thumbnails/small/{level_id}.png.sha256", sidecar_bytes(placeholder))
         plan.create(f"game/tests/{stem}_witness.gd", template("witness.gd.tmpl", values))
         plan.create(f"game/tests/routes/{key}.json", template(f"{family}/routes.json.tmpl", values))
         plan.create(f"game/presentation/keepsakes/{stem}.gd", template("keepsake.gd.tmpl", values))
