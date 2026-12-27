@@ -641,8 +641,8 @@ func _dock_pipe(link: Dictionary, short := false) -> bool:
 	link["dpts"] = line
 	link["dunder"] = flags
 	var follows: Array = []
-	if bool(a.moving): follows.append({"end": "a", "node": a.node, "local": (a.node as Node3D).global_transform.affine_inverse() * (a.pos as Vector3), "from": from_a[0]})
-	if bool(b.moving): follows.append({"end": "b", "node": b.node, "local": (b.node as Node3D).global_transform.affine_inverse() * (b.pos as Vector3), "from": from_b[0]})
+	if _rides(a): follows.append({"end": "a", "node": a.node, "local": (a.node as Node3D).global_transform.affine_inverse() * (a.pos as Vector3), "from": from_a[0]})
+	if _rides(b): follows.append({"end": "b", "node": b.node, "local": (b.node as Node3D).global_transform.affine_inverse() * (b.pos as Vector3), "from": from_b[0]})
 	link["follows"] = follows
 	return true
 
@@ -696,9 +696,13 @@ func _dock_rope(link: Dictionary) -> bool:
 	link["dpts"] = PackedVector3Array([start, tie, b.pos])
 	link["dunder"] = PackedByteArray([0, 0, 0])
 	# The eye (local) rides on its part; "at" is where it stands on it.
-	var held: Transform3D = (b.node as Node3D).global_transform.affine_inverse() if bool(b.moving) else Transform3D.IDENTITY
-	link["follows"] = [{"end": "b", "node": b.node, "local": held * tie, "at": held * (b.pos as Vector3), "from": start}] if bool(b.moving) else []
+	var held: Transform3D = (b.node as Node3D).global_transform.affine_inverse() if _rides(b) else Transform3D.IDENTITY
+	link["follows"] = [{"end": "b", "node": b.node, "local": held * tie, "at": held * (b.pos as Vector3), "from": start}] if _rides(b) else []
 	return true
+
+## Whether an end plugged in at `socket` rides on its part: one that moves, still drawn on its own.
+static func _rides(socket: Dictionary) -> bool:
+	return bool(socket.moving) and is_instance_valid(socket.node)
 
 ## How thick (its radius, m) a crank link's rope is drawn: as the rope already lying on its drum.
 static func rope_of(link: Dictionary) -> float:

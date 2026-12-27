@@ -386,6 +386,14 @@ func _advance_drift(delta: float) -> void:
 func _piece_models() -> Dictionary:
 	return new_pieces.models() if new_pieces != null else {}
 
+## A fixed ladder's rails and rungs fold, yet a link counts them with the parts that move: it plugs into them last.
+func link_models() -> Dictionary:
+	var found := super.link_models()
+	if new_pieces == null: return found
+	for id: String in new_pieces.fixed_ladders():
+		if found.has(id): found[id].moving = found[id].nodes
+	return found
+
 ## A lever's or selector's line leaves its piece's pull part.
 func _pull_piece(id: String) -> Variant:
 	return _lever_pieces[id] if _lever_pieces.has(id) else super._pull_piece(id)
