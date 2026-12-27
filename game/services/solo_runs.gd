@@ -6,7 +6,7 @@ extends RefCounted
 const ReplayRun = preload("res://services/replay_run.gd")
 
 ## Newest first. `hidden` says whether the player removed a row, `gone` whether they deleted
-## a whole run (its rows). A run also carries
+## a whole run (its rows): those stages stay gone when that attempt is played further. A run also carries
 ## "key" (stable across scans), "attempt" (its number in its level, oldest first), "rows"
 ## (its listed stages), "playback_rows" (every stage it holds: a later one still starts
 ## from what a removed one left), "current" (the journal still being played) and
@@ -40,8 +40,10 @@ static func of(scanned: Array, hidden: Callable, gone: Callable = Callable()) ->
 			if ReplayRun.inside_another(contents[index], contents, index): continue
 			number += 1
 			var attempt: Dictionary = played[index]
-			var listed: Array = attempt.rows.filter(func(row: Dictionary) -> bool: return not hidden.call(row))
-			if listed.is_empty() or (gone.is_valid() and gone.call(attempt.rows)): continue
+			var deleted: int = attempt.rows.size() if gone.is_valid() else 0
+			while deleted > 0 and not gone.call(attempt.rows.slice(0, deleted)): deleted -= 1
+			var listed: Array = attempt.rows.slice(deleted).filter(func(row: Dictionary) -> bool: return not hidden.call(row))
+			if listed.is_empty(): continue
 			runs.append(ReplayRun.of_stages(chapter_key, listed, {"key": attempt.key, "attempt": number, "rows": listed, "playback_rows": attempt.rows, "at": attempt.at, "current": attempt.current,
 				"checking": listed.any(func(row: Dictionary) -> bool: return row.get("checking", false))}))
 	runs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:

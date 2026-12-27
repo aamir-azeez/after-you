@@ -92,6 +92,12 @@ func _deleted(scanned: Array) -> void:
 	var left := SoloRuns.of(scanned, store.is_hidden, store.is_run_hidden)
 	_check(left.size() == 1 and left[0].key == runs[0].key and left[0].stages == runs[0].stages, "Only that run goes")
 	_check(SoloRuns.of(scanned, store.is_hidden, Visibility.new(store.path).is_run_hidden).size() == 1, "and stays gone")
+	# The run still being played is deleted, then gets one stage further.
+	_check(store.hide_run(left[0].playback_rows), "The run being played is deleted")
+	var further := scanned + [_row("current", 2, "c2".sha256_text(), 300, false)]
+	var after := SoloRuns.of(further, store.is_hidden, store.is_run_hidden)
+	_check(after.size() == 1 and after[0].stages == [2] and after[0].playback_rows.size() == 3, "Its deleted stages stay gone when it goes on: " + str(after.map(func(run: Dictionary) -> Array: return run.stages)))
+	_check(store.hide_run(after[0].playback_rows) and SoloRuns.of(further, store.is_hidden, store.is_run_hidden).is_empty(), "and what was played since can be deleted too")
 
 func _part(id: String, cached: bool = true) -> Dictionary:
 	return {"id": id, "stage_index": int(id.get_slice("-", 1)), "cached": cached}
@@ -107,6 +113,10 @@ func _rooms() -> void:
 	var redone := RoomRuns.of(LEVEL, ["p0-0", "p1-1"].map(_part), ticks, 0)
 	_check(redone.map(func(run: Dictionary) -> int: return run.branch) == [1], "A branch that plays whole inside a newer one is no run of its own")
 	_check(RoomRuns.of(LEVEL, [], {}, 5).is_empty(), "A room with nothing saved has no runs")
+	# 0.9.0 deleted p1-1, so the newer run plays the older one's. Deleting the older run
+	# keeps that part, and must still take its card away.
+	var borrowed := RoomRuns.of(LEVEL, ["p0-1", "p1-0", "p1-2"].map(_part), {}, 0)
+	_check(borrowed.map(func(run: Dictionary) -> int: return run.branch) == [1] and borrowed[0].stages == [0, 1, 2], "A run with no part of its own has no card: " + str(borrowed.map(func(run: Dictionary) -> int: return run.branch)))
 
 func _cards() -> void:
 	var font: Font = ThemeDB.fallback_font

@@ -900,7 +900,7 @@ func _launch_modern_solo_replay(selected: Dictionary, start: int) -> void:
 	_note_opened_from()
 	context["start_stage_index"] = clampi(start,0,int(context.selected_stage_index))
 	# A removed part is not played; the parts after it still start from what it left.
-	context["skipped_stage_indexes"] = _selected_solo_attempt.get("playback_rows",[]).filter(solo_replay_visibility.is_hidden).map(func(row: Dictionary) -> int: return int(row.stage_index))
+	context["skipped_stage_indexes"] = _selected_solo_attempt.get("playback_rows",[]).filter(func(row: Dictionary) -> bool: return not row in _selected_solo_attempt.rows).map(func(row: Dictionary) -> int: return int(row.stage_index))
 	var scene: String = ChapterRegistry.solo_scene(chapter_key)
 	if scene.is_empty():
 		host._toast(PlayerCopy.REPLAY_OLD_VERSION)
