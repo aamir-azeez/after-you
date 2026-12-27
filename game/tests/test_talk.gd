@@ -68,7 +68,7 @@ func _walker() -> void:
 		drawn.call(1.0)
 		var outer: Vector4 = face.material.get_shader_parameter("outer")[0]
 		var top: float = (outer.y + outer.w) * face.material.get_shader_parameter("eye_squash").x + face.material.get_shader_parameter("eye_xy").y - crab._eyes[0].position.y
-		_check(top < 0.0971, "Its %s eyes end below the dome of its head (%.3f)" % [look, top])
+		_check(top < 0.0981, "Its %s eyes end below the dome of its head (%.3f)" % [look, top])
 	face.request(&"knocked_out", true)
 	drawn.call(1.0)
 	_check(face._fit.y < 1.0 and face._fit.x > 0.0, "Its knocked-out crosses are fitted under the dome too")

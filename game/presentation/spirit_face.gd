@@ -31,7 +31,7 @@ static var _shapes: Dictionary = {}
 ## from_above(): the openness under which the eyes are lids, and how high over its middle an eye may reach (the everyday
 ## eye's own top, which every character's face is built to hold: tools' face_window.py).
 const LID_UNDER := 0.45
-const EYE_TOP := 0.097
+const EYE_TOP := 0.098
 
 var material := ShaderMaterial.new()
 var _from_above := false
