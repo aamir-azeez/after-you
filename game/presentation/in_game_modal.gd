@@ -30,7 +30,11 @@ static func motion_on() -> bool:
 ## The one card entrance (every card, this one and the chapter cards): `holder`
 ## rises UiTokens.CARD_RISE while it fades in. Nothing under Reduce motion.
 static func rise_in(holder: Control) -> void:
-	if not motion_on() or not holder.is_inside_tree(): return
+	if motion_on(): rise(holder)
+
+## The rise itself, for a screen that has its own Reduce motion answer (a level scene, where Main's is not set).
+static func rise(holder: Control) -> void:
+	if not holder.is_inside_tree(): return
 	holder.position.y = UiTokens.CARD_RISE
 	holder.modulate.a = 0.0
 	var tween := holder.create_tween().set_parallel(true)

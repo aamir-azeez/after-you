@@ -308,6 +308,15 @@ func _restored(dir: String, name: String, from: Dictionary) -> Dictionary:
 	_check(await phone.sources.apply(Bundle.merge(await phone.sources.collect(), copy)), "%s: the copy applies" % name)
 	return phone
 
+## The copy as 0.9.0 reads it, checked against its own rules: only the fields and ids it accepts, so it keeps them
+## when it joins copies.
+func _read_by_090(bytes: PackedByteArray) -> Dictionary:
+	var raw: Dictionary = JSON.parse_string(bytes.slice(8).decompress(bytes.decode_u32(4), FileAccess.COMPRESSION_ZSTD).get_string_from_utf8())
+	var id := RegEx.create_from_string(ID_090)
+	_check(raw.size() == 7 + int(raw.has("hard")) and raw.keys().all(func(field: String) -> bool: return field in FIELDS_090), "No field 0.9.0 does not know: %s" % [raw.keys()])
+	_check(raw.completed.size() <= ENTRIES_090 and raw.completed.keys().all(func(key: String) -> bool: return id.search(key) != null and raw.completed[key] == true), "0.9.0 accepts the entries: %s" % [raw.completed])
+	return raw
+
 ## The record of what the old chapter order had open travels with cloud save.
 func _kept_record(dir: String) -> void:
 	var lighthouse := Unlocks.chain_key("sleeping-lighthouse")
@@ -331,13 +340,19 @@ func _kept_record(dir: String) -> void:
 	_check(lighthouse in had, "An updated player keeps the Sleeping Lighthouse")
 	var moved: Dictionary = await _restored(dir, "updated-restored", updated)
 	_check(_levels_open(moved) == had, "Restored, an updated player has exactly the levels they had: %s" % [_levels_open(moved)])
-	# What 0.9.0 reads: only the fields and ids it accepts, so it keeps them when it joins copies.
-	var bytes := Bundle.encode(await updated.sources.collect())
-	var raw: Dictionary = JSON.parse_string(bytes.slice(8).decompress(bytes.decode_u32(4), FileAccess.COMPRESSION_ZSTD).get_string_from_utf8())
-	var id := RegEx.create_from_string(ID_090)
-	_check(raw.size() == 7 + int(raw.has("hard")) and raw.keys().all(func(field: String) -> bool: return field in FIELDS_090), "No field 0.9.0 does not know: %s" % [raw.keys()])
-	_check(raw.completed.has(Bundle.KEPT) and raw.completed.has(Bundle.KEPT_PREFIX + "sleeping-lighthouse") and raw.completed.size() <= ENTRIES_090 \
-		and raw.completed.keys().all(func(key: String) -> bool: return id.search(key) != null and raw.completed[key] == true), "0.9.0 accepts the record's entries: %s" % [raw.completed])
+	var raw := _read_by_090(Bundle.encode(await updated.sources.collect()))
+	_check(raw.completed.has(Bundle.KEPT) and raw.completed.has(Bundle.KEPT_PREFIX + "sleeping-lighthouse"), "0.9.0 keeps the record's entries: %s" % [raw.completed])
+	# Every level finished, recorded and stamped at once still fits what 0.9.0 reads, and comes back whole.
+	var levels: Array = Registry.offered_keys().map(func(key: String) -> String: return key.get_slice("@", 0))
+	var cleared := {}
+	var stamped := {}
+	for level: String in levels:
+		cleared[level] = true
+		stamped[level] = true
+	stamped[levels[0]] = false
+	var full := Bundle.encode(Bundle.collect({"completed": cleared}, 0, {}, {}, {}, levels, stamped))
+	_read_by_090(full)
+	_check(Bundle.stamp_marks(Bundle.decode(full)) == stamped, "Every stamp comes back, landed or still to land")
 	_check(moved.host.saves.data.completed.is_empty(), "The record is never taken as anything finished")
 	# A copy without the record (an older build's) is judged from its clears, as before.
 	var older := _phone(dir, "older")

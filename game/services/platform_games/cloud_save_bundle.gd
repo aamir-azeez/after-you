@@ -43,6 +43,10 @@ const ELSEWHERE := "journals-in-the-next-slot"
 ## follows KEPT_PREFIX. Two records join as one.
 const KEPT := "chapters-kept"
 const KEPT_PREFIX := "kept-"
+## And the stamp book's picture stamps: each level with one follows STAMP_PREFIX, and LANDED_PREFIX too once it landed.
+## Two copies join as one: none is lost, and one that landed stays landed.
+const STAMP_PREFIX := "stamp-"
+const LANDED_PREFIX := "landed-"
 ## Settings that follow a player between phones. Graphics, frame rate and notification
 ## switches belong to the device (and to its system permission), so they stay local.
 ## Every key a copy may hold: older builds wrote "assistance" and the "sound" switch too, so a copy with them still reads.
@@ -75,8 +79,8 @@ static func empty() -> Dictionary:
 	return {"schema_version": SCHEMA_VERSION, "settings": {"values": {}, "stamp": 0}, "completed": {}, "replays": {}, "removed_replays": {}, "keepsakes": {}, "journals": {}, "hard": {}}
 
 ## A bundle from local data. `journals` maps a journal file name to its LocalSave envelope;
-## `hard` is HardMode.marks(); `kept` ChapterUnlocks.record(), null when this phone has none.
-static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dictionary, journals: Dictionary, hard: Dictionary = {}, kept: Variant = null) -> Dictionary:
+## `hard` is HardMode.marks(); `kept` ChapterUnlocks.record(), null when this phone has none; `stamps` StampBook.marks().
+static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dictionary, journals: Dictionary, hard: Dictionary = {}, kept: Variant = null, stamps: Dictionary = {}) -> Dictionary:
 	var bundle := empty()
 	var settings: Variant = save_data.get("settings")
 	if settings is Dictionary:
@@ -114,15 +118,28 @@ static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dicti
 			bundle.journals[name] = {"stages": stages, "envelope": journals[name].duplicate(true)}
 	if kept is Array:
 		bundle.completed[KEPT] = true
-		for level: Variant in kept:
-			if level is String and _matches(KEPT_PREFIX + level, LEVEL_ID): bundle.completed[KEPT_PREFIX + level] = true
+		_carry(bundle.completed, KEPT_PREFIX, kept)
+	_carry(bundle.completed, STAMP_PREFIX, stamps.keys())
+	_carry(bundle.completed, LANDED_PREFIX, stamps.keys().filter(func(level: Variant) -> bool: return Typed.equal(stamps[level], true)))
 	return bundle
+
+## Levels carried as ids inside "completed", each after `prefix`.
+static func _carry(completed: Dictionary, prefix: String, levels: Array) -> void:
+	for level: Variant in levels:
+		if level is String and _matches(prefix + level, LEVEL_ID): completed[prefix + level] = true
+
+static func _carried(bundle: Dictionary, prefix: String) -> Array:
+	return bundle.get("completed", {}).keys().filter(func(id: String) -> bool: return id.begins_with(prefix)).map(func(id: String) -> String: return id.trim_prefix(prefix))
 
 ## The record a copy carries, as level ids; null for a copy without one (an older build's).
 static func kept_record(bundle: Dictionary) -> Variant:
-	var completed: Dictionary = bundle.get("completed", {})
-	if not completed.has(KEPT): return null
-	return completed.keys().filter(func(id: String) -> bool: return id.begins_with(KEPT_PREFIX)).map(func(id: String) -> String: return id.trim_prefix(KEPT_PREFIX))
+	return _carried(bundle, KEPT_PREFIX) if bundle.get("completed", {}).has(KEPT) else null
+
+## The picture stamps a copy carries, {level: whether it landed}; none in a copy without them.
+static func stamp_marks(bundle: Dictionary) -> Dictionary:
+	var marks := {}
+	for level: String in _carried(bundle, STAMP_PREFIX): marks[level] = bundle.completed.has(LANDED_PREFIX + level)
+	return marks
 
 ## The digest LocalSave.remove_replay records for a replay: its a and b recordings.
 static func replay_digest(value: Dictionary) -> String:
