@@ -4,8 +4,8 @@ extends RefCounted
 ## `stands`: id -> [where its feet are (m), how tall it is].
 ## A figure is this much of its height to each side.
 const HALF := 0.32
-## Two hide each other when they share more than this much of the smaller one: heads just touching, never a face behind one.
-const HIDDEN := 0.04
+## Two hide each other when they share more than this much of the smaller one: heads may graze, never a face behind one.
+const HIDDEN := 0.14
 ## Nobody steps closer to anybody than this (m).
 const APART := 0.55
 const STEPS := [0.45, 0.6, 0.75, 0.9, 1.1]
