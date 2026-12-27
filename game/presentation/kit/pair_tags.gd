@@ -915,9 +915,22 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	order.sort_custom(func(a: int, b: int) -> bool: return merged[a].pairs.size() > merged[b].pairs.size() or (merged[a].pairs.size() == merged[b].pairs.size() and a < b))
 	var done := _place_rows(order.map(func(index: int) -> Dictionary: return merged[index]), floors, avoid, behind)
 	var squeezed := func(rows: Array) -> int: return rows.filter(func(row: Dictionary) -> bool: return row.squeezed).size()
-	if squeezed.call(done) == 0: return done
+	if squeezed.call(done) == 0: return _folded(done)
 	var plain := _place_rows(fresh, floors, avoid, behind)
-	return plain if squeezed.call(plain) < squeezed.call(done) else done
+	return _folded(plain if squeezed.call(plain) < squeezed.call(done) else done)
+
+## `rows` with one tile where a control's and its moved thing's came to lie side by side (SHARED) once placed.
+func _folded(rows: Array[Dictionary]) -> Array[Dictionary]:
+	var kept: Array[Dictionary] = rows.duplicate()
+	for row: Dictionary in rows:
+		if row.kind != GATE: continue
+		for own: Dictionary in kept:
+			if own.kind != CONTROL or not _same(own.pairs, row.pairs) or (own.at as Vector3).distance_to(row.at) >= SHARED: continue
+			for index: int in row.pairs:
+				for gate: String in row.gates[index]: _join(own, index, GATE, gate)
+			kept.erase(row)
+			break
+	return kept
 
 ## Adds `route`'s place at `ends` (nearest first) for `pair`, or joins it to the place already there.
 func _gate_place(places: Array[Dictionary], pair: Dictionary, route: Dictionary, ends: Array, lift: String, floors: Array) -> void:
