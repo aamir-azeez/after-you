@@ -470,13 +470,13 @@ static func _pads_of(when: Dictionary, found: Array) -> void:
 	if when.has("pad_id"): found.append(str(when.pad_id))
 
 ## The sack lift's hook post, a short timber post with an iron crook standing
-## beside the ring where the item goes in, so the start reads as the hook.
+## beside the ring where the item goes in, so the start reads as the hook. The
+## crook ends short of the sack, which goes up and down past it.
 func _hook_post(start: Vector3, side: Vector3, rig: Node3D) -> void:
 	var foot := start - side * POST_SIDE * 0.9
 	Parts.box(Vector3(0.1, 0.5, 0.1), Parts.TIMBER, foot + Vector3(0, 0.25, 0), rig)
-	var crook := Parts.rod(0.02, 0.26, Parts.IRON, foot + side * 0.13 + Vector3(0, 0.46, 0), rig)
-	crook.basis = Basis(Quaternion(Vector3.UP, side))
-	Parts.rod(0.02, 0.12, Parts.IRON, foot + side * 0.26 + Vector3(0, 0.4, 0), rig)
+	Parts.rod(0.02, 0.11, Parts.IRON, foot + side * 0.095 + Vector3(0, 0.42, 0), rig).basis = Basis(Quaternion(Vector3.UP, side))
+	Parts.rod(0.02, 0.1, Parts.IRON, foot + side * 0.14 + Vector3(0, 0.45, 0), rig).basis = Basis()
 
 ## The marks of one leg along `from` to `to`, each turned along the leg: one
 ## mesh a row (a mark is a few boxes), so a long current is one node and one
