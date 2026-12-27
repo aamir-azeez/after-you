@@ -3,12 +3,11 @@ extends RefCounted
 ## its voice. A small Skip stands beside Pause while a story's bubbles are up. The level's screen and a shared replay show them
 ## through this one; it holds nothing up and never takes a touch but Skip's.
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
-const ChatBubble = preload("res://presentation/chat_bubble.gd")
+const TalkShot = preload("res://presentation/talk/talk_shot.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 ## Over a pip the line starts above its name, where a friend's chat does.
-const PIP_TALL := ChatBubble.HEIGHT
 ## A line stays its own length, and this much longer, and a little more for each letter.
 const AFTER := 1.1
 const PER_LETTER := 0.03
@@ -62,7 +61,7 @@ func show_next() -> void:
 	if stands == null:
 		next.stay = 0.0
 	else:
-		var tall: float = stands.height() * 1.08 if stands.has_method("height") else PIP_TALL
+		var tall: float = (stands.height() if stands.has_method("height") else TalkShot.PIP_TALL) * 1.08
 		var bubble := Bubble.new(next.who, next.text, next.mood, sticker.call())
 		bubble.name = "TalkBubble"
 		bubble.reduced = bool(settings.get("reduced_motion", false))

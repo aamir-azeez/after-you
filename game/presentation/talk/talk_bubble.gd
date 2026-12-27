@@ -7,7 +7,8 @@ const POP := 0.24
 const EDGE := 18.0
 ## Standing below its speaker costs this much of the way (px): over the head reads first.
 const BELOW := 60.0
-const OVER := 50.0
+const OVER := 1.5
+const LABEL_TALL := 36.0
 const STAYS := 90.0
 ## After every camera writer, as chat_bubble.gd's.
 const FOLLOW_PRIORITY := 200
@@ -111,10 +112,15 @@ static func _clear(spot: Rect2, taken: Array, inside: Rect2, at: Vector2) -> Rec
 static func _score(box: Rect2, taken: Array, at: Vector2) -> float:
 	return at.distance_to(at.clamp(box.position, box.end)) + absf(box.get_center().x - at.x) * 0.2 + (BELOW if box.position.y > at.y else 0.0) + _between(box, taken, at)
 
-## Somebody between a bubble and its speaker makes the tail seem to be theirs: OVER for each.
+## Somebody between a bubble and its speaker makes the tail seem to be theirs: the longer the tail runs over others, the
+## worse. A name label the tail ends in does not count.
 static func _between(box: Rect2, taken: Array, at: Vector2) -> float:
 	var from := at.clamp(box.position, box.end)
 	var found := 0.0
 	for each: Rect2 in taken:
-		if not each.grow(2.0).has_point(at) and range(1, 8).any(func(step: int) -> bool: return each.has_point(from.lerp(at, step / 8.0))): found += OVER
+		if each.size.y < LABEL_TALL and each.has_point(at): continue
+		var over := 0
+		for step in 16:
+			if each.has_point(from.lerp(at, step / 16.0)): over += 1
+		found += from.distance_to(at) * OVER * over / 16.0
 	return found
