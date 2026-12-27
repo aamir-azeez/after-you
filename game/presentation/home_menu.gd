@@ -45,6 +45,7 @@ const COLUMN_INDENT := 12.0
 const AVATAR_PER_WORDMARK := 1.09
 const RIGHT := 32.0
 const PICTURE_SIDE := 48.0
+const STAMPS_TALL := 72.0
 ## The camera's gap to the screen's right and bottom edges.
 const PICTURE_EDGE := Vector2(24, 8)
 const PLAY_ICON_SIZE := Vector2(72, 58)
@@ -88,8 +89,9 @@ var whats_new_button: Button
 var settings_button: Button
 ## Picture mode's camera, in the island's bottom right corner.
 var picture_button: Button
-## The stamp book's button, left of the camera; hidden until the book is there (show_stamps).
+## The stamp book's button, left of the camera; made only once the book is there (show_stamps).
 var stamps_button: Button
+var _stamps_action := Callable()
 ## The leaderboard's icon left of the settings cog; hidden until the server has leaderboards on.
 var leaderboard_button: Button
 var journey_offer: Button
@@ -251,8 +253,7 @@ func build(actions: Dictionary, heading_font: Font) -> void:
 	bottom.add_child(settings_button)
 	picture_button = _camera(actions.get("picture", Callable()))
 	get_parent().add_child(picture_button)
-	stamps_button = _stamps(actions.get("stamps", Callable()))
-	get_parent().add_child(stamps_button)
+	_stamps_action = actions.get("stamps", Callable())
 	journey_offer = _journey(actions.full_journey)
 	get_parent().add_child(journey_offer)
 	pollen_slot = HBoxContainer.new()
@@ -386,7 +387,9 @@ func _tip_showing() -> bool:
 
 ## The controls Home's stage must leave to their own input.
 func header_actions() -> Array[Control]:
-	return [journey_offer, pollen_slot, picture_button, stamps_button, leaderboard_button, settings_button, whats_new_button]
+	var controls: Array[Control] = [journey_offer, pollen_slot, picture_button, leaderboard_button, settings_button, whats_new_button]
+	if stamps_button != null: controls.insert(3, stamps_button)
+	return controls
 
 ## Shows the leaderboard icon while the server has leaderboards on.
 func show_leaderboard(available: bool) -> void:
@@ -624,7 +627,8 @@ func _camera(action: Callable) -> Button:
 	button.offset_bottom = -PICTURE_EDGE.y
 	return button
 
-## The stamp book, on the camera's chip with its name, just left of the camera.
+## The stamp book, on the camera's chip with its name, just left of the camera: a main way in, so a full
+## centimetre tall (STAMPS_TALL).
 func _stamps(action: Callable) -> Button:
 	var button := Button.new()
 	button.name = "HomeStamps"
@@ -633,11 +637,10 @@ func _stamps(action: Callable) -> Button:
 	button.expand_icon = false
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.visible = false
-	button.add_theme_constant_override("icon_max_width", 24)
+	button.add_theme_constant_override("icon_max_width", 30)
 	button.add_theme_constant_override("h_separation", 12)
 	button.add_theme_font_override("font", _heading_font)
-	button.add_theme_font_size_override("font_size", 23)
+	button.add_theme_font_size_override("font_size", 28)
 	var fills := {"normal": UiTokens.NIGHT_GLASS, "hover": UiTokens.SECONDARY, "pressed": UiTokens.SELECTED, "hover_pressed": UiTokens.SELECTED, "disabled": UiTokens.NIGHT_GLASS}
 	for state: String in fills:
 		var style := ControlTheme.rounded(fills[state], 14, UiTokens.SECONDARY_BORDER)
@@ -654,13 +657,16 @@ func _stamps(action: Callable) -> Button:
 	var right := PICTURE_EDGE.x + (PICTURE_SIDE + 10.0 if picture_button.visible else 0.0)
 	button.offset_right = -right
 	button.offset_left = -right - 1.0
-	button.offset_top = -PICTURE_EDGE.y - PICTURE_SIDE
+	button.offset_top = -PICTURE_EDGE.y - STAMPS_TALL
 	button.offset_bottom = -PICTURE_EDGE.y
 	return button
 
 ## Shows the stamp book's button once the book is there.
 func show_stamps(available: bool) -> bool:
-	if stamps_button.visible == available: return false
+	if (stamps_button != null and stamps_button.visible) == available: return false
+	if stamps_button == null:
+		stamps_button = _stamps(_stamps_action)
+		get_parent().add_child(stamps_button)
 	stamps_button.visible = available
 	return true
 

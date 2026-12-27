@@ -771,7 +771,7 @@ func _open_stamp_book() -> void:
 		levels.append({"level": level, "title": str(chapter.title), "cleared": level in cleared})
 	mode = MODE_STAMPS
 	_clear_overlay()
-	stamp_page = StampPage.new(title_font, levels, _show_home)
+	stamp_page = StampPage.new(title_font, levels, _show_home, soundscape)
 	overlay.add_child(stamp_page)
 	_mark_screen_back(stamp_page.back_button)
 	_stamp_scene = StampScene.new()

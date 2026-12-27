@@ -13,9 +13,9 @@ extends RefCounted
 
 const PLAN := "backup-plan.txt"
 const HEADER := "after-you-backup-plan 1"
-## Hard mode's marks (nothing rebuilds them) and its runs' small index; then what only this
+## Hard mode's marks (nothing rebuilds them), its runs' small index and the stamp book's picture stamps; then what only this
 ## phone keeps of past turns and runs: their looks, end and run reactions, and its own board runs.
-const FIXED := ["journey.json", "home-keepsakes-v1.json", "solo-replay-visibility.json", "friend_nicknames.json", "display_names.json", "hard-mode-v1.json", "hard-runs-v1.json",
+const FIXED := ["journey.json", "home-keepsakes-v1.json", "solo-replay-visibility.json", "friend_nicknames.json", "display_names.json", "hard-mode-v1.json", "hard-runs-v1.json", "stamp-book-v1.json",
 	"turn_looks.json", "end-reactions.json", "run-reactions.json", "leaderboard-runs.json"]
 const MAX_ENTRIES := 4096
 const MAX_SHARED_FILE := 20 * 1024 * 1024

@@ -1,5 +1,6 @@
 extends RefCounted
-## The stamp book's record, on this phone only: nothing is sent, and no turn, hash, replay or board reads it. A level shows
+## The stamp book's record, on this phone and in its backups (backup_plan.gd, cloud_save_bundle.gd): nothing is sent to
+## the server, and no turn, hash, replay or board reads it. A level shows
 ## empty until it is cleared, then a plain ring, and its picture stamp once it was finished while the book was already
 ## there. Whether a level is cleared comes from what the game keeps anyway (services/home_keepsake_states.gd), so only the
 ## picture stamps are written here. Everything is off while the story is (content/chapters/index.gd story_on()).
@@ -27,6 +28,26 @@ static func use_path(path: String) -> void:
 
 static func on() -> bool:
 	return Index.story_on()
+
+static func path() -> String:
+	return _path
+
+## The picture stamps for the cloud copy, {level: whether it landed}; none while the story is off.
+static func marks() -> Dictionary:
+	return _load().pictures.duplicate() if on() else {}
+
+## The cloud copy's picture stamps joined with this phone's: none is lost, and one that landed stays landed.
+static func adopt(pictures: Dictionary) -> bool:
+	if not on() or pictures.is_empty(): return true
+	var data := _load()
+	var changed := false
+	for level: String in pictures:
+		var held: Variant = data.pictures.get(level)
+		var down: bool = pictures[level] == true or held == true
+		if held == down: continue
+		data.pictures[level] = down
+		changed = true
+	return _save(data) if changed else true
 
 static func is_open() -> bool:
 	return on() and _load().open
@@ -82,6 +103,6 @@ static func _load() -> Dictionary:
 	if not parsed is Dictionary: return {"open": false, "pictures": {}, "waiting": {}}
 	return {"open": parsed.open, "pictures": parsed.pictures, "waiting": parsed.waiting}
 
-static func _save(data: Dictionary) -> void:
+static func _save(data: Dictionary) -> bool:
 	data.version = VERSION
-	AtomicFile.write_text(_path, JSON.stringify(data))
+	return AtomicFile.write_text(_path, JSON.stringify(data))

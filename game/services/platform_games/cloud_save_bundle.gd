@@ -10,6 +10,9 @@ extends RefCounted
 ## - hard: per chapter, its solo and together Hard marks, merged like keepsakes (a mark only
 ##   ever turns on). A copy from before this field reads as one with no Hard marks,
 ##   and a copy with none is written without it, so older builds still read it;
+## - stamps: the stamp book's picture stamps, {level: whether it landed}, joined as a union and landed once
+##   either copy saw it land. A copy from before this field reads as one with none, and a copy with none is
+##   written without it, so older builds still read it;
 ## - journals: per chapter, the copy with more finished stages; this phone's on a tie;
 ## - settings: the copy changed last, by its change stamp (never a device's clock order alone:
 ##   a copy with no recorded change has stamp 0 and loses to any real change).
@@ -70,8 +73,8 @@ static func empty() -> Dictionary:
 	return {"schema_version": SCHEMA_VERSION, "settings": {"values": {}, "stamp": 0}, "completed": {}, "replays": {}, "removed_replays": {}, "keepsakes": {}, "journals": {}, "hard": {}}
 
 ## A bundle from local data. `journals` maps a journal file name to its LocalSave envelope;
-## `hard` is HardMode.marks().
-static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dictionary, journals: Dictionary, hard: Dictionary = {}) -> Dictionary:
+## `hard` is HardMode.marks(), `stamps` StampBook.marks().
+static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dictionary, journals: Dictionary, hard: Dictionary = {}, stamps: Dictionary = {}) -> Dictionary:
 	var bundle := empty()
 	var settings: Variant = save_data.get("settings")
 	if settings is Dictionary:
@@ -103,6 +106,10 @@ static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dicti
 		var mark: Variant = hard[key]
 		if key is String and _matches(key, CHAPTER_KEY) and mark is Dictionary and (Typed.equal(mark.get("solo"), true) or Typed.equal(mark.get("together"), true)):
 			bundle.hard[key] = {"solo": Typed.equal(mark.get("solo"), true), "together": Typed.equal(mark.get("together"), true)}
+	for level: Variant in stamps:
+		if level is String and _matches(level, LEVEL_ID) and stamps[level] is bool:
+			if not bundle.has("stamps"): bundle.stamps = {}
+			bundle.stamps[level] = stamps[level]
 	for name: Variant in journals:
 		var stages := journal_stages(journals[name])
 		if name is String and _matches(name, JOURNAL_NAME) and stages > 0:
@@ -146,6 +153,9 @@ static func merge(a: Dictionary, b: Dictionary) -> Dictionary:
 			var mark: Dictionary = out.hard.get(key, {"solo": false, "together": false})
 			var other: Dictionary = source.hard[key]
 			out.hard[key] = {"solo": mark.solo or other.get("solo", false), "together": mark.together or other.get("together", false)}
+		for level: String in source.get("stamps", {}):
+			if not out.has("stamps"): out.stamps = {}
+			out.stamps[level] = out.stamps.get(level, false) or source.stamps[level]
 		for name: String in source.get("journals", {}):
 			var entry: Dictionary = source.journals[name]
 			if not out.journals.has(name) or int(entry.stages) > int(out.journals[name].stages): out.journals[name] = entry.duplicate(true)
@@ -212,7 +222,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 ## "hard" field) reads as one with none. Unknown keepsake places, levels and chapters pass
 ## here; the owners (HomeKeepsakes, LocalSave, HardMode) check them when applying.
 static func validated(value: Variant) -> Dictionary:
-	if not value is Dictionary or value.size() != 7 + int(value.has("hard")) or not Typed.equal(value.get("schema_version"), SCHEMA_VERSION): return {}
+	if not value is Dictionary or value.size() != 7 + int(value.has("hard")) + int(value.has("stamps")) or not Typed.equal(value.get("schema_version"), SCHEMA_VERSION): return {}
 	var settings: Variant = value.get("settings")
 	if not settings is Dictionary or settings.size() != 2 or not settings.get("values") is Dictionary or not Typed.whole_number(settings.get("stamp")) or int(settings.stamp) < 0: return {}
 	var out := empty()
@@ -245,6 +255,12 @@ static func validated(value: Variant) -> Dictionary:
 		var mark: Variant = hard[key]
 		if not key is String or not _matches(key, CHAPTER_KEY) or not mark is Dictionary or mark.size() != 2 or not mark.get("solo") is bool or not mark.get("together") is bool: return {}
 		out.hard[key] = {"solo": mark.solo, "together": mark.together}
+	var stamps: Variant = value.get("stamps", {})
+	if not stamps is Dictionary or stamps.size() > 256: return {}
+	for level: Variant in stamps:
+		if not level is String or not _matches(level, LEVEL_ID) or not stamps[level] is bool: return {}
+		if not out.has("stamps"): out.stamps = {}
+		out.stamps[level] = stamps[level]
 	for name: Variant in value.journals:
 		var entry: Variant = value.journals[name]
 		if not name is String or not _matches(name, JOURNAL_NAME) or not entry is Dictionary or entry.size() != 2 or not Typed.whole_number(entry.get("stages")) or not entry.get("envelope") is Dictionary: return {}

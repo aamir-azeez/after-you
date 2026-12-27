@@ -1,7 +1,7 @@
 extends RefCounted
 ## Where cloud save reads and writes this phone's progress, always through the files' owners:
 ## Main's journey save (settings), HomeKeepsakes,
-## the Hard marks (HardMode) and the solo chapter journals. Built by Main; lives only while Main does.
+## the Hard marks (HardMode), the stamp book (StampBook) and the solo chapter journals. Built by Main; lives only while Main does.
 ##
 ## Safety, kept from the local save rules:
 ## - nothing is collected or applied while a save is held read-only (damaged or newer);
@@ -23,6 +23,7 @@ const LocalSave = preload("res://services/local_save.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const State = preload("res://services/platform_games/platform_games_state.gd")
 const HardMode = preload("res://services/hard_mode.gd")
+const StampBook = preload("res://services/stamp_book.gd")
 
 const STAGING := "user://cloud-save-staging"
 const MAX_JOURNAL_BYTES := RelayJourney.MAX_SAVE_BYTES
@@ -65,6 +66,7 @@ func stamp() -> String:
 	var names: Array = journal_paths.keys()
 	names.sort()
 	for name: String in names: paths.append(journal_paths[name].path)
+	if StampBook.on(): paths.append(StampBook.path())
 	for path: String in paths:
 		parts.append("%s:%d:%d" % [path.get_file(), FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else 0, _size(path)])
 	return "|".join(parts)
@@ -121,7 +123,7 @@ func collect() -> Dictionary:
 	WorkerThreadPool.wait_for_task_completion(task)
 	host = null
 	if _main() == null or not ready(): return {}
-	return Bundle.collect(data, settings_stamp(_values(data.get("settings"))), keepsakes, result, hard)
+	return Bundle.collect(data, settings_stamp(_values(data.get("settings"))), keepsakes, result, hard, StampBook.marks())
 
 ## Worker: each journal's envelope as parsed JSON. Reads only; skips anything odd.
 static func _read_journals(paths: Dictionary, out: Dictionary) -> void:
@@ -153,6 +155,7 @@ func apply(merged: Dictionary) -> bool:
 		host._apply_settings()
 	if not host.home_keepsakes.adopt_earned(merged.keepsakes): return false
 	if not HardMode.new(hard_path).adopt(merged.get("hard", {})): return false
+	if not StampBook.adopt(merged.get("stamps", {})): return false
 	return _fill_journals(merged.journals)
 
 ## Writes cloud journals for chapters this phone has never started, and newer ones over journals

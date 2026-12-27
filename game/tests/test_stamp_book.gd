@@ -1,6 +1,7 @@
 extends SceneTree
 ## The stamp book: what each level shows (services/stamp_book.gd), its stamps, the open book at the screens it must fit,
-## still once painted, the stamp landing beside a finish card, Home's button and the first talk over the page.
+## still once painted, its backups, the stamp landing by a finish card, Home's button, the book opened from the real Main
+## and left again, a real solo finish's card, and the first talk over the page.
 const StampBook = preload("res://services/stamp_book.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
 const StampPage = preload("res://presentation/stamp_book/stamp_page.gd")
@@ -11,12 +12,25 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const RecordedRules = preload("res://tests/recorded_rules.gd")
+const InGameModal = preload("res://presentation/in_game_modal.gd")
+const BackupPlan = preload("res://services/backup_plan.gd")
+const Bundle = preload("res://services/platform_games/cloud_save_bundle.gd")
+const Main = preload("res://main.gd")
+const Storage = preload("res://services/local_save.gd")
+const Journey = preload("res://services/relay_journey.gd")
+const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
+const TURNS := ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]
 const SCREENS := {"phone": Vector2i(1600, 720), "wide": Vector2i(2160, 720), "16:9": Vector2i(1280, 720), "tablet": Vector2i(1280, 880)}
 
 var checks := 0
 var failures := 0
 var _folder := ""
 var _backs := 0
+
+class App extends Main:
+	func _tester_checks_enabled() -> bool: return false
+	func _tester_active() -> bool: return false
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -35,11 +49,15 @@ func _run() -> void:
 	_rule()
 	_art()
 	await _pages()
+	_backups()
 	await _landing()
 	await _home_button()
+	await _from_home()
+	await _finish_card()
 	await _first_talk()
 	OS.set_environment(Index.STORY_ENV, "")
 	StampBook.use_path(StampBook.PATH)
+	DirAccess.remove_absolute(_folder.path_join("talk"))
 	for file: String in DirAccess.get_files_at(_folder): DirAccess.remove_absolute(_folder.path_join(file))
 	DirAccess.remove_absolute(_folder)
 	print("AFTER YOU STAMP BOOK: %d checks, %d failures" % [checks, failures])
@@ -97,14 +115,16 @@ func _art() -> void:
 	for key: String in Registry.offered_keys():
 		var level := key.get_slice("@", 0)
 		if level not in StampBook.RULE.ring_always:
-			_check(StampArt.PRINTS.has(level), "Every level has its picture stamp: " + level)
+			_check(StampArt.has_picture(level), "Every level has its picture stamp: " + level)
 			var picture := StampArt.print_texture(level, true, 112.0).get_image()
 			_check(picture.get_size() == Vector2i(112, 112) and not picture.get_used_rect().size.x < 60, "The picture stamp draws: " + level)
 		var ring := StampArt.print_texture(level, false, 112.0).get_image()
 		_check(ring.get_used_rect().size.x >= 60, "The plain ring draws: " + level)
 		_check(ring.get_data() == StampArt.print_texture(level, false, 112.0).get_image().get_data(), "A level's ring is the same every time: " + level)
 		rings[ring.get_data()] = true
-	_check(rings.size() > 6, "The rings differ from level to level")
+	_check(rings.size() == Registry.offered_keys().size(), "No two levels share a ring")
+	var new_level := StampArt.print_texture("a-level-not-made-yet", true, 112.0).get_image()
+	_check(new_level.get_used_rect().size.x >= 60, "A level without a picture file has the plain ring")
 
 func _levels(count: int, cleared: int, long: bool = false) -> Array:
 	var keys := Registry.offered_keys()
@@ -135,8 +155,11 @@ func _pages() -> void:
 			var names := book.find_children("Name_*", "Label", false, false)
 			var what := "%s, %d levels" % [screen, case[0]]
 			_check(names.size() == case[0], "Every level is in the book: " + what)
+			var title: Control = page.find_child("StampBookTitle", true, false)
+			_check(book.global_position.y - title.get_global_rect().end.y < 30.0, "The book sits right under its title: " + what)
 			for index in range(names.size()):
 				var label: Label = names[index]
+				_check(label.get_theme_font_size("font_size") >= StampPage.NAME_SIZE, "A name is large enough to read: " + what)
 				_check(bounds.encloses(label.get_global_rect()) and book.get_global_rect().grow(1.0).encloses(label.get_global_rect()), "A name stays in the book: %s, %s" % [what, label.text])
 				_check(not label.accessibility_name.is_empty(), "A screen reader has a name to read: " + what)
 				for other in range(index + 1, names.size()):
@@ -154,27 +177,63 @@ func _pages() -> void:
 	root.size = SCREENS.phone
 	root.content_scale_size = SCREENS.phone
 
+## The picture stamps are kept by both backups, and a copy from before they were restores as it did.
+func _backups() -> void:
+	_fresh("phone")
+	StampBook.sync([StampBook.RULE.opens_after])
+	StampBook.finished("first-steps@2", true)
+	StampBook.finished("relay-isles@3", true)
+	StampBook.landed("first-steps@2")
+	var held := StampBook.marks()
+	_check(held == {"first-steps": true, "relay-isles": false}, "The marks are the picture stamps: %s" % held)
+	var root_folder := _folder.path_join("backup")
+	DirAccess.make_dir_recursive_absolute(root_folder)
+	DirAccess.copy_absolute(StampBook.path(), root_folder.path_join(StampBook.PATH.get_file()))
+	_check(BackupPlan.entries(root_folder).any(func(entry: Dictionary) -> bool: return entry.path == StampBook.PATH.get_file()), "The phone's backup lists the stamp book")
+	DirAccess.remove_absolute(root_folder.path_join(StampBook.PATH.get_file()))
+	DirAccess.remove_absolute(root_folder)
+	var cloud := Bundle.decode(Bundle.encode(Bundle.collect({}, 0, {}, {}, {}, held)))
+	_check(cloud.get("stamps") == held, "The cloud copy carries them")
+	var older := Bundle.decode(Bundle.encode(Bundle.collect({}, 0, {}, {})))
+	_check(not older.is_empty() and not older.has("stamps"), "A copy without any is written as older builds read it")
+	_check(Bundle.merge(older, cloud).stamps == held and Bundle.merge(cloud, older).stamps == held, "Joining an older copy loses none")
+	_check(Bundle.merge({"stamps": {"relay-isles": true}}, cloud).stamps.values() == [true, true], "Landed once on either phone is landed")
+	_fresh("restored")
+	_check(StampBook.adopt(older.get("stamps", {})) and StampBook.marks().is_empty(), "An older copy restores with none")
+	_check(StampBook.adopt(cloud.stamps) and StampBook.marks() == held, "A new phone takes them")
+	StampBook.landed("relay-isles@3")
+	_check(StampBook.adopt(cloud.stamps) and StampBook.marks().values() == [true, true], "An old copy never lands one again")
+
 func _landing() -> void:
-	for fresh: bool in [true, false]:
+	Engine.time_scale = 6.0
+	# Room under the card, then a card that leaves none; landing, drawn again, and with Reduce motion.
+	for case: Array in [[450.0, true, false], [640.0, true, false], [450.0, false, false], [450.0, true, true]]:
 		var holder := Control.new()
 		holder.size = Vector2(1600, 720)
 		root.add_child(holder)
 		var card := PanelContainer.new()
-		card.position = Vector2(1040, 100)
-		card.size = Vector2(540, 450)
+		card.position = Vector2(1040, 40)
+		card.size = Vector2(540, case[0])
 		holder.add_child(card)
-		var landing := StampLanding.new("long-way-home", ThemeDB.fallback_font, fresh, true, null)
+		var fresh: bool = case[1]
+		var landing := StampLanding.new("long-way-home", ThemeDB.fallback_font, fresh, case[2], null)
 		var thumps := [0]
 		landing.landed.connect(func() -> void: thumps[0] += 1)
 		holder.add_child(landing)
-		await _frames(4)
-		var page: Control = landing.find_child("StampPage", false, false)
-		_check(thumps[0] == int(fresh), "Only a fresh landing counts as landed (fresh %s)" % fresh)
-		_check(page != null and landing.down and page.accessibility_name == PlayerCopy.STAMP_NEW, "The stamp is down (fresh %s)" % fresh)
-		if page != null:
-			_check(page.position.x + page.size.x < card.position.x and page.position.x > 0, "It stands left of the card (fresh %s)" % fresh)
+		var what := "card %.0f, fresh %s, reduced %s" % [case[0], fresh, case[2]]
+		var guard := 0
+		while guard < 2000 and (not landing.down or landing.find_child("StampBurst", true, false) != null or landing.find_child("StampStrike", true, false) != null):
+			await process_frame
+			guard += 1
+		var page: Control = landing.find_child("StampPage", true, false)
+		_check(thumps[0] == int(fresh), "Only a fresh landing counts as landed: " + what)
+		if _check(page != null and landing.down and page.accessibility_name == PlayerCopy.STAMP_NEW, "The stamp is down: " + what):
+			_check(landing.find_child("StampBurst", true, false) == null and landing.find_child("StampStrike", true, false) == null, "The lines, flecks and stamp are gone: " + what)
+			var rect := page.get_global_transform() * Rect2(Vector2.ZERO, page.size)
+			_check(not rect.intersects(card.get_global_rect()) and holder.get_global_rect().encloses(rect), "It covers no card and stays on screen: %s, %s" % [what, rect])
 			_check(landing.mouse_filter == Control.MOUSE_FILTER_IGNORE and page.mouse_filter == Control.MOUSE_FILTER_IGNORE, "It takes no tap")
 		holder.free()
+	Engine.time_scale = 1.0
 
 func _home_button() -> void:
 	var holder := Control.new()
@@ -187,13 +246,96 @@ func _home_button() -> void:
 	for name: String in ["play", "solo", "friends", "replays", "invite", "whats_new", "leaderboard", "settings", "full_journey", "picture", "stamps"]: actions[name] = nothing
 	menu.build(actions, ThemeDB.fallback_font)
 	await _frames()
-	_check(not menu.stamps_button.visible, "Home hides the button until the book is there")
-	_check(menu.show_stamps(true) and not menu.show_stamps(true), "It shows once")
+	_check(menu.stamps_button == null and holder.find_child("HomeStamps", true, false) == null, "Home makes no button until the book is there")
+	_check(not menu.show_stamps(false) and menu.show_stamps(true) and not menu.show_stamps(true), "It shows once")
 	await _frames()
 	var button := menu.stamps_button.get_global_rect()
-	_check(button.size.y >= 48.0 and holder.get_global_rect().encloses(button) and not button.intersects(menu.picture_button.get_global_rect()), "The button sits left of the camera: %s" % button)
+	_check(button.size.y >= HomeMenu.STAMPS_TALL and holder.get_global_rect().encloses(button) and not button.intersects(menu.picture_button.get_global_rect()), "The button sits left of the camera: %s" % button)
 	_check(menu.stamps_button in menu.header_actions(), "The island keeps clear of it")
 	holder.free()
+
+## The real Main: Home's button opens the book, Back folds it away to Home, and a second tap meanwhile does nothing.
+func _from_home() -> void:
+	_fresh("home")
+	var save := _folder.path_join("save.json")
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1560, 720)
+	root.add_child(viewport)
+	var app := App.new()
+	app.saves = Storage.new(save)
+	app.saves.data.settings.haptics = false
+	app.saves.flush()
+	viewport.add_child(app)
+	app.set_process(false)
+	app.set_physics_process(false)
+	await _frames()
+	app.home_keepsakes.cancel_backfill()
+	_check(app.home_menu_view.stamps_button == null, "A new player has no book")
+	StampBook.sync([StampBook.RULE.opens_after])
+	app._show_home()
+	await _frames()
+	var button: Button = app.home_menu_view.stamps_button
+	if _check(button != null and button.visible, "Home shows the book once it is there"):
+		InGameModal.reduced_motion = func() -> bool: return false
+		button.pressed.emit()
+		await _frames()
+		if _check(app.mode == Main.MODE_STAMPS and is_instance_valid(app.stamp_page), "The button opens the book"):
+			var page: Control = app.stamp_page
+			page.back_button.pressed.emit()
+			page.back_button.pressed.emit()
+			_check(app.mode == Main.MODE_STAMPS, "It folds away before leaving")
+			var guard := 0
+			while app.mode != "home" and guard < 600:
+				await process_frame
+				guard += 1
+			await _frames()
+			_check(app.mode == "home" and app.home_menu_view.stamps_button != null and viewport.find_children("StampBook", "Control", true, false).is_empty(), "Back returns to Home")
+		InGameModal.reduced_motion = Callable()
+	viewport.free()
+	await process_frame
+	DirAccess.remove_absolute(save)
+
+## A real solo finish: the card gets the new stamp, a redraw keeps it, and the next game on the screen starts without it.
+func _finish_card() -> void:
+	_fresh("finish")
+	StampBook.sync([StampBook.RULE.opens_after])
+	PollenSurfaces.set_shared_for_tests(true)
+	var app: Node = load(Registry.solo_scene(Registry.RELAY)).instantiate()
+	app.chapter_key = Registry.RELAY
+	var journal := _folder.path_join("journey.json")
+	app.journey = Journey.new(journal, null, Registry.RELAY)
+	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false, "left_handed": false}
+	root.add_child(app)
+	app.set_process(false)
+	app.set_physics_process(false)
+	var guard := 0
+	while (app.building() or app.mode != "ready") and guard < 1200:
+		await process_frame
+		guard += 1
+	for name: String in TURNS: _check(app.journey.accept_recording(JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-%s.json" % name))), "Accepts " + name)
+	app.ending_flow._auto_played = true
+	# What playing the last turn here notes (relay_preview.gd _begin_completion).
+	app._note_own_finish()
+	app._show_ready()
+	guard = 0
+	while guard < 1200 and (app.mode != "complete" or app.overlay.get_node_or_null("StampLanding") == null or not app.overlay.get_node("StampLanding").down):
+		await process_frame
+		guard += 1
+	var level := Registry.RELAY.get_slice("@", 0)
+	if _check(app.mode == "complete" and app.overlay.get_node_or_null("StampLanding") != null, "A finish lands the stamp on its card (mode %s)" % app.mode):
+		_check(StampBook.stamp(level, true) == StampBook.PICTURE and not StampBook.due(Registry.RELAY), "and the book has it")
+		app._show_ready()
+		for frame in range(6): await process_frame
+		_check(app.overlay.find_children("StampLanding", "Control", false, false).size() == 1, "The card drawn again keeps it")
+		# Another game on the same screen, as New room does: its journey replaced, then shown.
+		app.journey = Journey.new(_folder.path_join("journey-2.json"), null, Registry.RELAY)
+		app.journey.load_data()
+		app._show_ready()
+		for frame in range(6): await process_frame
+		_check(app.mode == "ready" and app.overlay.get_node_or_null("StampLanding") == null and not app._stamp_here, "The next game on this screen starts without it (mode %s)" % app.mode)
+	app.queue_free()
+	await _frames(5)
+	PollenSurfaces.set_shared_for_tests(null)
 
 func _first_talk() -> void:
 	var folder := _folder.path_join("talk") + "/"

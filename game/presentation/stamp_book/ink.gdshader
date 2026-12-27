@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// Stamp ink that never sits evenly: wobbled edges, pale patches and a fine grain. Still: nothing here moves.
+// Stamp ink that never sits quite evenly: wobbled edges, faint patches and a fine grain. Still: nothing here moves.
 
 uniform float seed = 0.0;
 
@@ -22,7 +22,7 @@ void fragment() {
 	vec2 wobble = vec2(noise(at * 0.09), noise(at * 0.09 + vec2(41.0, 7.0))) - 0.5;
 	vec4 ink = texture(TEXTURE, UV + wobble * 1.7 / 112.0);
 	float patches = noise(at * 0.055) * 0.7 + noise(at * 0.14) * 0.3;
-	ink.a *= smoothstep(0.14, 0.44, patches) * 0.75 + 0.25;
-	ink.a *= 1.0 - smoothstep(0.7, 0.95, noise(at * 0.7)) * 0.5;
+	ink.a *= smoothstep(0.14, 0.44, patches) * 0.3 + 0.7;
+	ink.a *= 1.0 - smoothstep(0.7, 0.95, noise(at * 0.7)) * 0.4;
 	COLOR = ink;
 }

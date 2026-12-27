@@ -866,6 +866,8 @@ func _show_ready() -> void:
 		_show_completed()
 		return
 	_saw_unfinished = true
+	# This screen may go on to another game (New room, Start over): its stamp is not on that one's card.
+	_stamp_here = false
 	if online_session != null: StampBook.waiting(_room_id(), chapter_key)
 	# An earlier stage's finish is not the chapter's, and nothing sent is still unconfirmed.
 	_ending_due = false
