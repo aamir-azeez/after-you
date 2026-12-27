@@ -239,7 +239,7 @@ func _fetch(id: String) -> void:
 		return
 	var length := FileAccess.get_file_as_bytes(part).size()
 	# The right size and the wrong bytes: the server's file is wrong.
-	var wrong := length == int(_files[id].bytes) and not _checks_out(id, part)
+	var wrong := length == int(_files[id].bytes) and not _checks_out(_files[id], part)
 	DirAccess.remove_absolute(part)
 	if _blocked(id):
 		want(id, true)
@@ -257,11 +257,13 @@ func _fetch(id: String) -> void:
 
 ## Checks the part and puts it in place; a during_play file does both, and opens it, off the frame.
 func _land(id: String, part: String, target: String) -> bool:
-	if not bool(_files[id].during_play): return _checks_out(id, part) and DirAccess.rename_absolute(part, target) == OK
+	# The worker gets the row itself: register() writes _files while it runs.
+	var row: Dictionary = _files[id]
+	if not bool(row.during_play): return _checks_out(row, part) and DirAccess.rename_absolute(part, target) == OK
 	var done: Array = [false]
-	var warm: Callable = _files[id].warm
+	var warm: Callable = row.warm
 	_task = WorkerThreadPool.add_task(func() -> void:
-		done[0] = _checks_out(id, part) and DirAccess.rename_absolute(part, target) == OK
+		done[0] = _checks_out(row, part) and DirAccess.rename_absolute(part, target) == OK
 		if done[0] and warm.is_valid(): warm.call(target))
 	while _task >= 0 and not WorkerThreadPool.is_task_completed(_task):
 		await get_tree().process_frame
@@ -269,11 +271,11 @@ func _land(id: String, part: String, target: String) -> bool:
 	_task = -1
 	return done[0]
 
-func _checks_out(id: String, part: String) -> bool:
+func _checks_out(row: Dictionary, part: String) -> bool:
 	var file := FileAccess.open(part, FileAccess.READ)
-	if file == null or file.get_length() != int(_files[id].bytes): return false
+	if file == null or file.get_length() != int(row.bytes): return false
 	file.close()
-	return FileAccess.get_sha256(part) == str(_files[id].sha256)
+	return FileAccess.get_sha256(part) == str(row.sha256)
 
 func _transport(id: String, part: String) -> Result:
 	var row: Dictionary = _files[id]
