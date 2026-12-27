@@ -193,6 +193,8 @@ var _skips: Array = []
 var _signs: Array = []
 var _pairs: Array[Dictionary] = []
 var _rows: Array[Dictionary] = []
+## The rows before a place was found for each (_layout), which the places baked are good for.
+var _asked: Array = []
 ## Every tile drawn, by its state slot: {pair (index), gates (route ids)}.
 var _tiles: Array[Dictionary] = []
 var _material: ShaderMaterial
@@ -224,6 +226,7 @@ func clear() -> void:
 	_signs.clear()
 	_pairs.clear()
 	_rows.clear()
+	_asked = []
 	_tiles.clear()
 	_material = null
 	_plaque_material = null
@@ -794,13 +797,20 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 			for side: StringName in place.sides[index]: _join(into, index, side, "")
 			for gate: String in place.gates[index]: _join(into, index, GATE, gate)
 		into.surfaces.append_array(place.surfaces)
+	for row: Dictionary in merged: row.pairs.sort()
+	_asked = merged.duplicate(true)
+	# Finding each a clear place reads every mesh drawn round it (35 to 180 ms on a big stage), so the places come
+	# baked with the stage's links, as long as they were found for these very rows.
+	var placed: Array[Dictionary] = []
+	var links: Variant = _world.get("control_links")
+	if links != null: placed.assign(links.baked_tags(_asked))
+	if not placed.is_empty(): return placed
 	# Only what lies within reach of a place can meet a row found from it (FloorSpots.find).
 	var near: Array = []
 	for place: Dictionary in places:
 		var reach := _width(place.pairs.size()) + STEP * float(RINGS) + 1.0
 		for end: Vector3 in place.ends: near.append(Rect2(_flat(end) - Vector2(reach, reach), Vector2(reach, reach) * 2.0))
 	var avoid := _avoid(view, FloorSpots.merged(near))
-	for row: Dictionary in merged: row.pairs.sort()
 	var fresh := merged.map(func(row: Dictionary) -> Dictionary: return row.duplicate(true))
 	var done := _place_rows(merged, floors, avoid)
 	if not done.any(func(row: Dictionary) -> bool: return row.squeezed): return done
@@ -810,6 +820,11 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 	order.sort_custom(func(a: int, b: int) -> bool: return fresh[a].pairs.size() > fresh[b].pairs.size() or (fresh[a].pairs.size() == fresh[b].pairs.size() and a < b))
 	var longest := _place_rows(order.map(func(index: int) -> Dictionary: return fresh[index]), floors, avoid)
 	return longest if longest.filter(func(row: Dictionary) -> bool: return row.squeezed).size() < done.filter(func(row: Dictionary) -> bool: return row.squeezed).size() else done
+
+## The rows asked for and as placed, for the stage's bake (kit/control_links.gd bake_text).
+func laid() -> Dictionary:
+	_ensure_built()
+	return {"asked": _asked, "rows": _rows}
 
 ## Places `rows` in order, each clear of those before it.
 func _place_rows(rows: Array, floors: Array, avoid: Array) -> Array[Dictionary]:
