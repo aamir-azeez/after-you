@@ -379,7 +379,7 @@ func _check_hoists(world: Node3D, stage: String) -> void:
 			_check(pad._drum.rotation.x > from + TAU, "%s: %s's drum winds in as its hoist goes out" % [stage, id])
 			world._current_piece.present({"hoists": {}})
 			var low: Array = points.filter(func(at: Vector3) -> bool: return Vector2(at.x - drum.x, at.z - drum.z).length() > 0.3 and at.y < pad.at.y + _pip().top)
-			var clear := pad.at.y + float(_pip().top)
+			var clear: float = pad.at.y + float(_pip().top)
 			var lowest: float = low.reduce(func(least: float, at: Vector3) -> float: return minf(least, at.y), INF)
 			# A level fault left as it is (no level piece moves for it): the check says when it is gone.
 			if stage in LOW_ROPES:
