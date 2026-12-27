@@ -33,6 +33,17 @@ const DATA := {
 	"spillway": "falls",
 	# The old mill's gate board lets the river run: the running water, not a pipe, is its link to what it moves.
 	"water_driven": ["gate-board"],
+	# ... and the same board turns the mill wheel through a timber line shaft (kit/drive_line.gd): on stanchions along
+	# the lip of the deck's east edge, outside where pips walk, down under the deck at the wheel's end and up again by the wheel
+	# to the peg gear on its hub. The board draws the pawl out of the shaft's toothed collar, and the wheel's
+	# axle runs on under the loft to the winding board's windlass, whose one rope lifts the sack whichever board is held.
+	# The wheel is 8.6 m from the board: a long drive.
+	"drives": [{
+		"from": "gate-board", "axle": "wheel",
+		"long": "the old mill's one line shaft: the board is 8.6 m from the wheel, with the pad and the wheel both fixed by the layout",
+		"feed": [[5760, 545], [5760, 340], [5760, 110], [5760, -160]],
+		"winder": "winding-board",
+	}],
 	"carried_item": "pipsport",
 	"current": "ripples",
 	"props": {"*": [
@@ -80,7 +91,7 @@ const DATA := {
 		{"slot": "clutter", "floor": "big", "edge": "back", "spacing": 110, "moss": true},
 		{"slot": "clutter", "floor": "beach", "edge": "left", "spacing": 120, "moss": true, "out": 70},
 		{"slot": "clutter", "floor": "ledge-4", "edge": "back", "spacing": 110, "moss": true},
-		{"slot": "clutter", "floor": "deck", "edge": "right", "spacing": 120, "moss": true},
+		{"slot": "clutter", "floor": "deck", "edge": "front", "span": [0.0, 0.5], "spacing": 120, "moss": true},
 		# Lived in: washing out on the line behind the ledge, pots of flowers
 		# there and on the island, a bench by the bank and the big rock.
 		{"kind": "washing_line", "floor": "ledge", "edge": "back", "along": 0.5},
@@ -92,7 +103,7 @@ const DATA := {
 		{"slot": "shrub", "style": "pot", "floor": "bank", "edge": "back", "span": [0.75, 1.0], "spacing": 40},
 		{"slot": "bank", "floor": "wledge", "edge": "left", "depth": 40, "height": 8, "gap": 8, "span": [0.45, 1.0]},
 		{"slot": "shrub", "style": "pot", "floor": "wledge", "edge": "left", "span": [0.45, 1.0], "spacing": 50},
-		{"slot": "bank", "floor": "deck", "edge": "back", "depth": 30, "height": 8, "gap": 8, "span": [0.0, 0.45]},
+		{"slot": "bank", "floor": "deck", "edge": "back", "depth": 30, "height": 8, "gap": 8, "span": [0.0, 0.15]},
 		{"kind": "washing_line", "floor": "deck", "edge": "front", "along": 0.235, "size": 0.85},
 		{"slot": "bank", "floor": "big", "edge": "back", "depth": 50, "height": 8, "gap": 10},
 		{"slot": "bench", "floor": "big", "edge": "back", "along": 0.7},
