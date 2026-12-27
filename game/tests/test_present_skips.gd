@@ -163,7 +163,6 @@ func _forget(world: Node3D) -> void:
 		world._stones_rest = -1
 		world.waters._flowing = true
 		world.waters._paced = true
-		for source: Array in world.waters.look._sources: source[6] = -1
 	if "hands_signs" in world: world.hands_signs._showing = true
 	for piece: RefCounted in world.goal_pieces.values():
 		piece._plate = Vector2.INF
