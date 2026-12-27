@@ -1,4 +1,4 @@
-extends Button
+extends "res://presentation/kit/tap_button.gd"
 ## The HUD's Jump button, only on levels whose gravity lets pips jump (core/physical/low_gravity.gd): a round button in
 ## the action button's colours, over the action button where the thumb rests. It jumps as the finger goes down.
 const ICON := preload("res://assets/ui/jump.svg")
