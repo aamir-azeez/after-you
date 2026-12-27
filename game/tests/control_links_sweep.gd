@@ -647,7 +647,7 @@ func _clean(world: Node3D, kit: RefCounted, view: Dictionary, where: String) -> 
 		# A rope or chain is judged as it hangs, from its drum to its eye's ring.
 		var holds: Array[Vector3] = [line[0], line[1]]
 		var judged := ControlLinks._sagged(holds) if rope else line
-		var verdict: Dictionary = LinkChooser.verdict(judged, rope, ControlLinks.ROPE_RADIUS if rope else float(laid.radius), surfaces)
+		var verdict: Dictionary = LinkChooser.verdict(judged, rope, ControlLinks.rope_of(laid) if rope else float(laid.radius), surfaces)
 		_check(str(verdict.reason).is_empty(), "%s is short and clean (%.2f m): %s, %s" % [what, float(verdict.length), verdict.reason, verdict.detail])
 		if sockets.is_empty(): continue
 		var last := line.size() - 1

@@ -85,6 +85,12 @@ func model() -> Array[Node3D]:
 func pull_part() -> Node3D:
 	return null
 
+## The rope already lying on the pull part, so a link's line runs on from it as one rope: {"node": the drum (its axle
+## along its own x), "turn": how far the rope's middle lies from the axle, "half": how far the turns reach along it each
+## way from the middle, "rope": the rope's radius} (m). Empty when none is drawn.
+func pull_coil() -> Dictionary:
+	return {}
+
 ## What the pull part winds: "rope" or "chain" (a link draws the same line off it).
 func pull_line() -> String:
 	return "rope"

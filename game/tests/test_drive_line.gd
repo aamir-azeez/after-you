@@ -7,8 +7,9 @@ extends SceneTree
 ## clear and each upright turns with the cog on its top, that the pawl holds the toothed collar while the pad is up
 ## (rides its teeth as the wheel runs back, never through them) and stands clear while it is held, without turning
 ## the line, that no run goes bare further than SPAN_MAX, that the windlass's drum turns just while the sack moves
-## whichever board lifts it, the lifter turning with it while the gate board is held, that its one rope runs up its
-## mast and onto the hoist's line, over the pips' heads and clear of the goal's stand on screen, that a drive reaching further than REACH_MAX says
+## whichever board lifts it, the lifter and the wheel turning with it while the gate board is held, that its one rope runs up its
+## mast and onto the hoist's line, over a pip with an item over its head, behind the head and hat of one on the board and clear of the goal's stand on screen,
+## that every crank's hoist is pulled out by a rope wound in from its far end, that a drive reaching further than REACH_MAX says
 ## why and is on the list below, that nothing but floor plates lies on the floor, and that no part of it, nor the
 ## wheel's own axle post, stands where a pip can walk (it has no collision: the published level's simulation must
 ## not change).
@@ -22,8 +23,14 @@ const LevelLayout = preload("res://services/level_layout.gd")
 const Pad = preload("res://presentation/kit/pieces/pad.gd")
 const CurrentKit = preload("res://presentation/kit/pieces/current.gd")
 const Runtime = preload("res://core/physical/runtime.gd")
+const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
+const Spirit = preload("res://presentation/spirit_visual.gd")
+const Outfit = preload("res://services/outfit.gd")
+const Cosmetics = preload("res://services/cosmetic_catalog.gd")
+const WearFit = preload("res://presentation/kit/wear_fit.gd")
+const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 ## Half the width (m) of a pip's body, under its head (kit/walk_reach.gd).
 const BODY_HALF := 0.24
 ## A part lower than this (m) over a floor is in a pip's way: the top of its head leaf (spirit_look.gd).
@@ -87,9 +94,13 @@ func _run() -> void:
 	_check_meshing(line, lift, pieces)
 	_check_catch(line, lift, pieces, shaft)
 	_check_windlass(world, line, lift, pieces)
+	_check_drive_on(world, line, lift, pieces)
 	_check_rope(world, level)
 	_check_axle_post(line, lift, pieces, level)
 	_check_floor(line)
+	for stage: Dictionary in level.stages:
+		await world.show_stage(stage)
+		_check_hoists(world, str(stage.id))
 	print("DRIVE LINE: %d checks, %d failures" % [checks, failures])
 	world.queue_free()
 	quit(1 if failures else 0)
@@ -267,13 +278,136 @@ func _check_windlass(world: Node3D, line: RefCounted, lift: RefCounted, pieces: 
 	for share: float in [0.5, 0.75, 1.0]:
 		var lifter_was := lifter.rotation.y
 		sack.call(share)
-		_check(absf(gap.call()) < 0.002 and not is_equal_approx(lifter.rotation.y, lifter_was), "With the wheel at its stop the lifter still turns with the drum, %.2f of the way (%.3f m)" % [share, gap.call()])
+		_check(absf(gap.call()) < 0.002 and not is_equal_approx(lifter.rotation.y, lifter_was), "With the ride at its stop the lifter still turns with the drum, %.2f of the way (%.3f m)" % [share, gap.call()])
 	world.pad_pieces["gate-board"].set_held(false, true)
 	_stand(lift, pieces, 4.4)
 	_check(float(gap.call()) > 0.03, "Let go, it drops clear (%.3f m)" % gap.call())
 	sack.call(0.0)
 	_check(is_zero_approx(drum.rotation.x), "Back down, the drum has unwound")
 	_stand(lift, pieces, 3.2)
+
+## With the gate board held the wheel turns on past the ride's end, the way it was going and at the ride's own pace, until
+## the sack lands; then it stands still with a fin at the bucket's arm. The winding board alone leaves it still. All the way
+## round no fin comes into the bucket.
+func _check_drive_on(world: Node3D, line: RefCounted, lift: RefCounted, pieces: RefCounted) -> void:
+	var ride: Dictionary = pieces._drives[0].ride
+	var current: RefCounted = world._current_piece
+	var ticks := int(current._legs[0].ticks)
+	var board: RefCounted = world.pad_pieces["gate-board"]
+	var shaft: Node3D = _turning(line, "drive_shaft")[0]
+	var top: float = ride.heights.max()
+	var kept := [ride.shown, ride.target]
+	ride.shown = top
+	ride.target = top
+	_stand(lift, pieces, top)
+	var stop: float = lift.rim_turn()
+	current.present({"hoists": {"hook": ticks / 2}})
+	pieces.advance(0.5)
+	_check(lift.rim_turn() == stop, "Wound by its own board alone, the sack leaves the wheel still")
+	board.set_held(true, true)
+	var still := 0
+	for step: int in range(8):
+		var was: float = lift.rim_turn()
+		var shaft_was := shaft.rotation.x
+		pieces.advance(0.2)
+		if lift.rim_turn() <= was or is_equal_approx(shaft.rotation.x, shaft_was): still += 1
+	var pace: float = (lift.rim_turn() - stop) / 1.6
+	var ridden: float = (lift._turn_at(top) - lift._turn_at(lift._bottom)) / ((top - lift._bottom) * float(PiecesRules.LIFT_CM_A_SECOND) / 100.0)
+	_check(still == 0 and pace > 0.2, "Held, the wheel and its line turn on until the sack lands (%d still steps, %.2f rad/s)" % [still, pace])
+	current.present({"hoists": {"hook": ticks}})
+	for _step: int in range(20): pieces.advance(0.1)
+	var on: float = lift.rim_turn() - stop
+	_check(is_equal_approx(on, snappedf(on, Lift.FIN_TURN)) and on > 0.0, "The sack landed, the wheel rests with a fin at the bucket's arm (%.3f rad on)" % on)
+	var rest: float = lift.rim_turn()
+	pieces.advance(0.5)
+	_check(lift.rim_turn() == rest, "and stays there")
+	# Let go part way, it goes to the nearest fin.
+	current.present({"hoists": {"hook": ticks / 2}})
+	pieces.advance(0.2)
+	board.set_held(false, true)
+	for _step: int in range(20): pieces.advance(0.1)
+	_check(is_equal_approx(lift.rim_turn(), rest), "Let go part way, the wheel settles back on its fin")
+	# The bucket's own shape at its stop against the fins', turned a full fin on.
+	var bucket := INF
+	var cabin: Node3D = lift._hang
+	for at: Vector3 in _corners(cabin):
+		if absf(at.z - lift._rim.global_position.z) < 0.23: bucket = minf(bucket, at.x)
+	var worst := INF
+	var rim := _corners(lift._rim)
+	var hub: Vector3 = lift._rim.global_position
+	var low := INF
+	for at: Vector3 in _corners(cabin): low = minf(low, at.y)
+	for step: int in range(16):
+		var turn := Basis(Vector3.BACK, Lift.FIN_TURN * step / 16.0)
+		for at: Vector3 in rim:
+			var spun := hub + turn * (at - hub)
+			if spun.y > low and spun.y < low + 1.0: worst = minf(worst, bucket - spun.x)
+	print("DRIVE LINE wheel: pace %.3f, a ride's %.3f, fins clear the bucket by %.3f m" % [pace, ridden, worst])
+	_check(worst > 0.0, "Turning on, no fin comes into the bucket (%.3f m)" % worst)
+	ride.shown = kept[0]
+	ride.target = kept[1]
+	lift.turn_on(INF, false)
+	current.present({"hoists": {"hook": 0}})
+	_stand(lift, pieces, 3.2)
+
+## Every crank's hoist in the stage is pulled out: the drum winds in, its rope meets the line at the hoist's end wheel
+## and nowhere else, it keeps over a pip with an item over its head away from the drum, a stone draws the hoist home and it all stands off the line's own path.
+func _check_hoists(world: Node3D, stage: String) -> void:
+	if world._current_piece == null: return
+	for leg: Dictionary in world._current_piece._legs:
+		for id: String in leg.get("winders", {}):
+			var pad: RefCounted = leg.winders[id][0]
+			var ropes: Array = world._current_piece.root.find_children("WinderRope_" + id, "MeshInstance3D", true, false)
+			_check(ropes.size() == 1 and leg.has("weight"), "%s: %s has one rope and its hoist a stone (%d)" % [stage, id, ropes.size()])
+			if ropes.size() != 1: continue
+			var rope := ropes[0] as MeshInstance3D
+			var points := Array(rope.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]).map(func(at: Vector3) -> Vector3: return world._current_piece.root.global_transform.affine_inverse() * rope.global_transform * at)
+			var drum: Vector3 = pad.windlass()
+			var end := Vector3(leg.end.x, float(leg.line), leg.end.z)
+			_check(points.map(func(at: Vector3) -> float: return at.distance_to(end)).min() < 0.03, "%s: %s's rope reaches the hoist's end wheel" % [stage, id])
+			_check(points.map(func(at: Vector3) -> float: return Vector2(at.y - drum.y, at.z - drum.z).length() if absf(at.x - drum.x) < 0.1 else INF).min() < Pad.coil_radius() + 0.02, "%s: %s's rope comes off the turns on its drum" % [stage, id])
+			var from: float = pad._drum.rotation.x
+			world._current_piece.present({"hoists": {str(leg.from_id): int(leg.ticks)}})
+			_check(pad._drum.rotation.x > from + TAU, "%s: %s's drum winds in as its hoist goes out" % [stage, id])
+			world._current_piece.present({"hoists": {}})
+			if stage == "foot-of-the-falls": continue
+			var low: Array = points.filter(func(at: Vector3) -> bool: return Vector2(at.x - drum.x, at.z - drum.z).length() > 0.3 and at.y < pad.at.y + _pip().top)
+			_check(low.is_empty(), "%s: %s's rope passes over a pip with an item over its head (%s)" % [stage, id, low.slice(0, 2)])
+
+var _pip_size := {}
+## A pip as far as any hat makes it reach: "round" (how far its head or hat reaches from its middle, turned any way, at a rope's heights) and "top" (over its
+## floor, the pipsport over its head at the highest of its hop), m.
+func _pip() -> Dictionary:
+	if not _pip_size.is_empty(): return _pip_size
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var item: RefCounted = CarriedItemKit.build("pipsport", Vector3.ZERO, holder)
+	var round_by := {}
+	var top := 0.0
+	Outfit.show_unreleased = true
+	for id: String in [""] + Array(Cosmetics.ids()).filter(func(each: String) -> bool: return Cosmetics.slot(each) == "hat"):
+		var spirit: Node3D = Spirit.new(Look.PEACH)
+		holder.add_child(spirit)
+		spirit.wear({} if id.is_empty() else Outfit.of(id, true))
+		spirit.advance_motion(Vector3.ZERO, 0.001, true)
+		var reach := 0.0
+		for part: MeshInstance3D in WearFit.solid_meshes(spirit.upper_body):
+			var to := WearFit.relative(spirit, part)
+			for at: Vector3 in WearFit.vertices(part.mesh):
+				var here := to * at
+				if here.y > 0.3: reach = maxf(reach, Vector2(here.x, here.z).length())
+		round_by[id] = reach
+		spirit.hold_overhead(item.radius, item.height)
+		spirit.advance_motion(Vector3.ZERO, 0.001, true)
+		top = maxf(top, spirit.carry_anchor_position().y + item.radius + 0.08)
+	holder.free()
+	Outfit.show_unreleased = false
+	var widest: String = round_by.keys().reduce(func(a: String, b: String) -> String: return a if round_by[a] >= round_by[b] else b)
+	_pip_size = {"round": round_by[widest], "bare": round_by[""], "top": top}
+	var sorted: Array = round_by.keys()
+	sorted.sort_custom(func(a: String, b: String) -> bool: return round_by[a] > round_by[b])
+	print("DRIVE LINE pip: bare %.3f, top with an item %.3f, widest hats %s" % [round_by[""], top, sorted.slice(0, 8).map(func(id: String) -> String: return "%s %.3f" % [id, round_by[id]])])
+	return _pip_size
 
 ## The sack's one rope: off the windlass's drum, up its mast, over the pips' heads and onto the hoist's line; on screen it
 ## crosses neither the goal's stand nor the item outline over it.
@@ -289,12 +423,17 @@ func _check_rope(world: Node3D, level: Dictionary) -> void:
 	_check(float(near.call(line_end)) < 0.02, "It runs onto the hoist's line (%.3f m)" % near.call(line_end))
 	_check(float(near.call(drum + Vector3(0, 0, 0.08))) < 0.13, "It leaves the drum's side (%.3f m)" % near.call(drum))
 	var view := Placement.stage_view("the-falls@1", "the-old-mill", level)
+	var board: Vector3 = world.pad_pieces["winding-board"].at
+	var nearest := INF
 	for index: int in range(1, points.size()):
 		var a := points[index - 1]
 		var b := points[index]
-		if maxf(absf(a.x - drum.x), absf(b.x - drum.x)) < 0.3: continue
+		if minf(a.y, b.y) < board.y + _pip().top: nearest = minf(nearest, Vector2(b.x - board.x, b.z - board.z).length())
+		# Where it rises off the drum, a pip on the board stands clear of it; everywhere else it passes over every pip.
+		if minf(a.y, b.y) < board.y + _pip().top and Vector2(b.x - drum.x, b.z - drum.z).length() < 0.13: continue
 		for space: Dictionary in PropRules.walkable(view):
-			if (space.rect as Rect2).grow(0.3).has_point(Vector2(b.x, b.z)) and minf(a.y, b.y) < float(space.y) + float(space.rise) + PIP_TOP and b.y > float(space.y): _check(false, "The rope at %s passes over a pip's head on %s" % [b, space.name])
+			if (space.rect as Rect2).grow(0.3).has_point(Vector2(b.x, b.z)) and minf(a.y, b.y) < float(space.y) + float(space.rise) + _pip().top and b.y > float(space.y): _check(false, "The rope at %s passes over a pip with an item over its head on %s" % [b, space.name])
+	_check(nearest > float(_pip().round), "A pip on the winding board, turned any way in any hat, keeps clear of the rising rope (%.3f m from its middle, a pip reaches %.3f)" % [nearest, _pip().round])
 	# On screen, along the camera's right and up.
 	var camera: Camera3D = world.get_viewport().get_camera_3d()
 	var seen := func(at: Vector3) -> Vector2: return Vector2(camera.global_basis.x.dot(at), camera.global_basis.y.dot(at))

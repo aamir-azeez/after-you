@@ -122,15 +122,21 @@ var _rod: Node3D
 var _held := false
 ## Whether a crank board's rope goes up a mast over its windlass before it runs to its hoist (kit/pieces/current.gd).
 var masted := false
-## Whether the drum follows wind() and not the held pad, and the way it turns then (1 winds its rope in, -1 lets it out).
+## Whether the drum follows wind() and not the held pad.
 var _driven := false
-var _way := 1.0
+## How far (radians) an undriven drum is to turn and has: a quarter while the pad is held.
+var _drum_to := 0.0
+var _drum_at := 0.0
 ## How many turns a driven crank makes while its bridge pulls taut.
 const CRANK_TURNS := 1.5
+## An undriven drum's quarter turn while its pad is held, and the seconds it takes.
+const QUARTER := PI * 0.5
+const QUARTER_SECONDS := 0.3
 ## A crank board's windlass (m): its drum's middle over the floor and behind the board's edge, the drum's radius,
-## how far each of its two posts stands to the side of its middle, and how tall they are.
+## how far each of its two posts stands to the side of its middle, and how tall they are. It stands far enough back
+## that a pip on the board, turned any way, keeps its head off the rope that rises from the drum's front.
 const WINDLASS_UP := 0.36
-const WINDLASS_BACK := 0.1
+const WINDLASS_BACK := 0.22
 const WINDLASS_DRUM := 0.07
 const WINDLASS_POST := 0.165
 const WINDLASS_TALL := 0.42
@@ -145,6 +151,8 @@ const COIL_PITCH := 0.026
 const COIL_STEPS := 12
 const COIL_TUCK := 2
 const COIL_ROPE := 0.012
+## How far the turns reach along the drum, each way from its middle (m).
+const COIL_HALF := COIL * COIL_PITCH / 2.0
 ## The dipping part's held height, which its dip springs back to.
 var _dip_rest := 0.0
 ## The rim's height over the floor while the pad is free.
@@ -156,7 +164,7 @@ static func drawn_radius(pad_style: String, radius_m: float) -> float:
 	var half := board_half(radius_m)
 	match pad_style:
 		"board": return half * sqrt(2.0)
-		"crank_board": return maxf(half * sqrt(2.0), Vector2(0.205, half + 0.125).length())
+		"crank_board": return maxf(half * sqrt(2.0), Vector2(0.205, half + WINDLASS_BACK + 0.025).length())
 		"crank": return maxf(half * sqrt(2.0), CRANK_OFFSET + 0.25)
 		"bellows": return radius_m * BELLOWS_RIM
 	return radius_m
@@ -216,7 +224,9 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	if _arriving(): _dip(0.0)
 	_stop_arrival()
 	_dish.position.y = -(PAN_SINK if style == "pan" else BOARD_SINK) if on and style not in BALL_STYLES else 0.0
-	if _drum != null and not _driven: _drum.rotation.x = PI * 0.5 if on else 0.0
+	if _drum != null and not _driven:
+		_drum_to = QUARTER if on else 0.0
+		if immediate: _turn_drum(_drum_to)
 	if _bellows != null:
 		_bellows.scale.y = BELLOWS_SQUASH if on else 1.0
 		_rod.rotation.x = BELLOWS_ROD_TILT if on else 0.0
@@ -224,15 +234,13 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	if pressed and not immediate and style not in BALL_STYLES: _arrive(-DIP)
 
 ## What this crank winds turns its drum from then on (a lift by spin(), a hoist by
-## wind()); any other crank turns a quarter while it is held. `way` is -1 for a drum
-## that lets its rope out as what it works goes.
-func drive(way: float = 1.0) -> void:
+## wind(), its rope wound in as the hoist goes); any other crank turns a quarter while it is held.
+func drive() -> void:
 	_driven = true
-	_way = way
 
 ## Turns a driven crank board's drum to `share` (0 to 1) of its way round.
 func wind(share: float) -> void:
-	if _drum != null and _driven: _drum.rotation.x = _way * wound(share)
+	if _drum != null and _driven: _drum.rotation.x = wound(share)
 
 ## A driven drum's turn (radians) at `share` of its way.
 static func wound(share: float) -> float:
@@ -275,8 +283,8 @@ func face(to: Vector3) -> void:
 
 ## Where a crank pad's rope leaves its drum (parent space); a "crank" pad after face().
 func rope_point() -> Vector3:
-	# A crank board's windlass sits at its north edge, its drum's top 0.43 m up.
-	if _stand == null: return windlass() + Vector3(0, WINDLASS_DRUM, 0)
+	# A crank board's windlass sits behind its north edge; its rope lies on the drum.
+	if _stand == null: return windlass() + Vector3(0, coil_radius(), 0)
 	return at + _stand.position + Vector3(0, Parts.WINCH_TOP, 0)
 
 ## The middle of a crank board's drum (parent space); it lies along x.
@@ -319,10 +327,15 @@ func spin(angle: float) -> void:
 	if _drum != null: _drum.rotation.x = angle
 
 func moving() -> bool:
-	return _arriving()
+	return _arriving() or (not _driven and _drum_at != _drum_to)
 
 func advance(delta: float) -> void:
-	_dip(_arrival_step(delta))
+	if _arriving(): _dip(_arrival_step(delta))
+	if _drum != null and not _driven: _turn_drum(move_toward(_drum_at, _drum_to, maxf(delta, 0.0) * QUARTER / QUARTER_SECONDS))
+
+func _turn_drum(turn: float) -> void:
+	_drum_at = turn
+	_drum.rotation.x = turn
 
 func _dip(offset: float) -> void:
 	_dish.position.y = _dip_rest + offset
@@ -330,6 +343,10 @@ func _dip(offset: float) -> void:
 ## A crank's rope leaves its drum.
 func pull_part() -> Node3D:
 	return _drum if style in ["crank", "crank_board"] else null
+
+func pull_coil() -> Dictionary:
+	if style != "crank_board": return {}
+	return {"node": _drum, "turn": coil_radius(), "half": COIL_HALF, "rope": COIL_ROPE}
 
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = [rim, _dish]

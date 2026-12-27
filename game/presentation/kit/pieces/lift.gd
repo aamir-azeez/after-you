@@ -22,7 +22,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       from its strap plate (it sways a degree or two, set_sway), and a pip
 ##       left on it at the top is carried on over: the wheel turns past the top
 ##       and the bucket tips its east end down (set_tip, PiecesRules
-##       WHEEL_TIP_DEGREES, core/journey/simulation.gd _advance_tips).
+##       WHEEL_TIP_DEGREES, core/journey/simulation.gd _advance_tips). While its
+##       drive line still hauls a load the wheel turns on past the top under the
+##       waiting bucket, to stand with its next fin at the bucket's arm (turn_on).
 ##
 ## The deck (`root`) is the simulation's walking surface; every part of the
 ## structure stays outside the walkable rectangle, under the deck or high over
@@ -46,6 +48,8 @@ const RAIL := 0.32
 const WHEEL_FIN := float(PiecesRules.WHEEL_RIM_CM) / 100.0
 const WHEEL_CABIN := Vector2(1.34, 1.40)
 const WHEEL_PLATE := 0.685
+## The turn from one of the wheel's eight fins to the next.
+const FIN_TURN := TAU / 8.0
 const WHEEL_PIN := 0.2
 const WHEEL_ARM := 0.2
 const WHEEL_ARM_MIN := 0.11
@@ -98,6 +102,8 @@ var _over := 0.0
 var _rim: Node3D
 var _arm: Node3D
 var _hub := Vector3.ZERO
+## How far the wheel has turned on by itself, past the bucket (radians).
+var _on := 0.0
 ## The way the wheel's axle points out of its post's bearing (away from the higher floor's wall).
 var _axle_out := Vector3.BACK
 var _plate_x := 0.0
@@ -247,6 +253,16 @@ func axle_mount() -> Dictionary:
 func _turn_at(height: float) -> float:
 	return asin(clampf((height + WHEEL_PIN - _hub.y) / WHEEL_FIN, -1.0, 1.0))
 
+## Turns the wheel on by itself while `on`, at the pace a ride turns it: the bucket waits at its stop. Then the wheel comes
+## to rest with its nearest fin at the bucket's arm (every fin is alike).
+func turn_on(delta: float, on: bool) -> void:
+	if _rim == null: return
+	var rest := snappedf(_on, FIN_TURN)
+	if not on and _on == rest: return
+	var step := delta * (_turn_at(_top) - _turn_at(_bottom)) * float(PiecesRules.LIFT_CM_A_SECOND) / 100.0 / (_top - _bottom)
+	_on = _on + step if on else move_toward(_on, rest, step)
+	_place(_height + _over)
+
 ## How far the wheel has turned (radians): what a drive line's shafts and gears follow.
 func rim_turn() -> float:
 	return _rim.rotation.z if _rim != null else 0.0
@@ -259,7 +275,7 @@ func _turn_wheel(height: float) -> void:
 	var pin := height + WHEEL_PIN
 	var over := deg_to_rad(float(PiecesRules.WHEEL_TIP_DEGREES)) * _tip
 	var turn := _turn_at(height) + over
-	_rim.rotation.z = turn
+	_rim.rotation.z = turn + _on
 	var plate := Vector3(_plate_x, pin, _hub.z)
 	var reach := _hub + Vector3(WHEEL_FIN * cos(turn), WHEEL_FIN * sin(turn), 0.0) - plate
 	_arm.position = plate

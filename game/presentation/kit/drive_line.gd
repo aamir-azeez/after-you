@@ -11,8 +11,8 @@ extends RefCounted
 ## can walk. The wheel lifts a hoist's load too, through that hoist's own windlass (a crank board's, its "winder"):
 ## the wheel's axle runs on into the higher floor, and beside the windlass an upright comes up through a plate with
 ## a flat wooden disc on top (drive_lifter). While the pad is held the disc stands up against the one on the windlass's
-## drum, and the two turn together until the load lands: the wheel's shove at first, then the drum's own run on once
-## the wheel is at its stop (the load coasts, kit/pieces/current.gd). Let go, it hangs clear, so the windlass winds by
+## drum, and the two turn together until the load lands, the wheel turning on past its ride's end till then
+## (kit/pieces/lift.gd turn_on). Let go, it hangs clear, so the windlass winds by
 ## its own board with the wheel standing still. It is a rubbing disc, never a toothed one. All of it is Blender parts
 ## (assets/models/drive_line.glb, tools/blender/models/drive_line.py) in the colours of the wheel's timber and
 ## iron (the "link" look's "drive" palette, kit/control_links.gd LOOKS), so another level picks another look
