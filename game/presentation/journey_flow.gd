@@ -29,6 +29,7 @@ const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const SoloRunWaiting = preload("res://services/solo_run_waiting.gd")
+const FinishTimeLine = preload("res://presentation/finish_time_line.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 ## Main's mode on this page.
 const MODE_JOURNEY := "journey"
@@ -52,6 +53,7 @@ var _grid_access_drawn := false
 ## marks that open a chapter draw the page again (refresh_marks).
 var _marks_drawn := 0
 var _locks_drawn: Array[String] = []
+var _resume_drawn: Dictionary = {}
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -84,6 +86,11 @@ func show_journey() -> void:
 	config.on_hard = _hard_toggled
 	config.waiting = waiting_run
 	config.on_continue = continue_run
+	config.row_pictures = true
+	config.show_bests = true
+	config.bests = FinishTimeLine.page_bests(shown.map(func(item: Dictionary) -> String: return str(item.key)), hard)
+	_resume_drawn = continue_card(shown)
+	config.resume = _resume_drawn
 	config.start = page
 	config.open_key = open_key
 	config.reduced_motion = bool(host.saves.data.settings.get("reduced_motion",false))
@@ -95,6 +102,23 @@ func show_journey() -> void:
 	host.overlay_shade = picker.ground
 	var back_button := picker.find_child("WorldBack",true,false)
 	if back_button != null: back_button.set_meta(host.SCREEN_BACK,true)
+
+## The page's Continue card, {"key", "stage", "stages"}: the run left unfinished
+## in the chip's mode, else the next chapter not finished in it (stage 0). {} once
+## every chapter is finished, or when that next chapter cannot be opened.
+func continue_card(shown: Array[Dictionary]) -> Dictionary:
+	var marks: Dictionary = host._chapter_marks()
+	var states: Dictionary = host.hard_states() if hard else {}
+	var lines := WorldPicker._arranged(shown)
+	var left := lines.filter(func(item: Dictionary) -> bool:
+		if hard: return str(states.get(str(item.key), {}).get(HardMode.SOLO, "")) != HardMode.DONE
+		return not bool(marks.get(str(item.mark), {}).get("solo", false)))
+	if left.is_empty(): return {}
+	var open := lines.filter(func(item: Dictionary) -> bool: return not bool(item.locked))
+	var run := SoloRunWaiting.newest(open.map(func(item: Dictionary) -> String: return str(item.key)), SoloRunWaiting.HARD if hard else SoloRunWaiting.NORMAL)
+	if not run.is_empty(): return run
+	var next: Dictionary = left[0]
+	return {} if bool(next.locked) else {"key": str(next.key), "stage": 0, "stages": int(next.stage_count)}
 
 ## The Hard chip changed: the page is drawn again with only hard chapters, or all.
 func _hard_toggled(on: bool) -> void:
@@ -191,6 +215,7 @@ func thumbnail_paths() -> Array[String]:
 	var paths: Array[String] = []
 	for item: Dictionary in ChapterArt.shown_order(entries(host._full_journey_access())):
 		paths.append(ChapterThumbnailCatalog.path(str(item.key)))
+		paths.append(ChapterThumbnailCatalog.small_path(str(item.key)))
 	return paths
 
 ## The chapter the player most likely opens next: the first card the Chapters
@@ -225,8 +250,14 @@ func refresh_marks() -> void:
 	var signature := hash(marks)
 	if signature == _marks_drawn: return
 	_marks_drawn = signature
-	if _locked(entries(_grid_access_drawn,hard)) == _locks_drawn: return
+	var shown := entries(_grid_access_drawn,hard)
 	var drawn := picker
+	if _locked(shown) == _locks_drawn:
+		var resume := continue_card(shown)
+		if resume != _resume_drawn:
+			_resume_drawn = resume
+			await TouchInput.redraw_when_released(host.overlay,func() -> bool: return host.mode == MODE_JOURNEY and picker == drawn,func() -> void: drawn.refresh_resume(resume))
+		return
 	await TouchInput.redraw_when_released(host.overlay,func() -> bool: return host.mode == MODE_JOURNEY and picker == drawn,show_journey)
 
 static func _locked(shown: Array[Dictionary]) -> Array[String]:

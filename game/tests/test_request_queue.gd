@@ -68,6 +68,7 @@ func _run() -> void:
 	await _full()
 	await _rooms_api()
 	await _download_lane()
+	await _room_lanes()
 	print("REQUEST QUEUE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -291,5 +292,35 @@ func _download_lane() -> void:
 	api.next_header = "junk"
 	page = await api.request_json(HTTPClient.METHOD_GET, "/v1/room-inbox")
 	_check(not page.has("room_next"), "A malformed offset is ignored")
+	api.queue_free()
+	await process_frame
+
+## A room's write waits only behind that room's own, never behind another room's.
+func _room_lanes() -> void:
+	var api := Api.new()
+	root.add_child(api)
+	var post := func(room: String, operation: String) -> void: await api.request_json(HTTPClient.METHOD_POST, "/v2/rooms/%s/%s" % [room.repeat(22), operation], {"idempotency_key": operation})
+	var paths := func() -> Array: return api.sent.map(func(item: Dictionary) -> String: return str(item.path).get_slice("/", 3).left(1) + " " + str(item.path).get_slice("/", 4))
+	post.call("A", "turns")
+	post.call("A", "turns")
+	post.call("B", "turns")
+	post.call("C", "fork")
+	var tap := func() -> void: await api.request_json(HTTPClient.METHOD_POST, "/v1/invitations/resolve", {})
+	tap.call()
+	_check(paths.call().slice(0, 3) == ["A turns", "B turns", "C fork"] and api.sent.size() == 4, "Other rooms and a tap go out beside a room's slow turn (%s)" % [paths.call()])
+	api.answer.emit()
+	await process_frame
+	_check(paths.call().count("A turns") == 2, "The room's own second write follows its first")
+	api.answer.emit()
+	await process_frame
+	# The lookup of whether a turn arrived waits with that turn, not with the taps.
+	api.sent.clear()
+	var look := func() -> void: await api.request_json(HTTPClient.METHOD_GET, "/v2/rooms/%s/operations/key" % "D".repeat(22))
+	look.call()
+	tap.call()
+	_check(api.sent.size() == 2, "A tap goes out beside a room's slow lookup")
+	_check(api._rooms.keys() == ["D".repeat(22)], "Only the room with something out keeps a lane (%d)" % api._rooms.size())
+	api.answer.emit()
+	await process_frame
 	api.queue_free()
 	await process_frame

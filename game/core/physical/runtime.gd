@@ -229,11 +229,8 @@ var _bonks := false
 var _slopes: Dictionary = {}
 var _friend_cuts: Dictionary = {}
 var _cuts: Dictionary = {}
-## The last search for a bank that found none ([surface, x, z, routes]), so a pip its friend
-## keeps closing in on is not searched for again each tick; and how many searches this turn
-## has made (_bank_near), for the tests.
-var _no_bank: Array = []
-var bank_scans := 0
+## How many spots this turn has tried for a bank (_bank_near), for the tests.
+var bank_tries := 0
 var _touching := false
 var _met := false
 var _friend_met := Vector2i.ZERO
@@ -335,8 +332,7 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_slopes = PipContact.slopes(level) if _bonks else {}
 	_friend_cuts = {}
 	_cuts = {}
-	_no_bank = []
-	bank_scans = 0
+	bank_tries = 0
 	_touching = false
 	tick = 0
 	finished = false
@@ -662,23 +658,26 @@ func _knock_off(heading: Vector2i) -> bool:
 	return true
 
 ## The bank `you`, knocked off its floor, steps back onto: off a crossing, the nearest
-## island it touches; off a narrow island, another one with room for two.
+## island it touches; off a narrow island, another one with room for two. Only each
+## island's nearest point a footing in from its edges is tried (on every narrow floor on
+## offer that is the spot a search of the whole reach finds, at a fraction of its time).
 func _bank_near(you: Dictionary) -> Dictionary:
 	if _routes.has(str(you.surface_id)): return _footing_near(you, active_slot, _navigation_cells(), {})
-	# Only an island level with this one and within reach can be a bank: with none, as on a
-	# floor closed in by walls, there is nothing to search, and the search looks over no other.
-	var banks := PipContact.banks(level, you, FOOTING_REACH)
-	var asked := [str(you.surface_id), int(you.x), int(you.z), _routes]
-	if banks.is_empty() or asked == _no_bank: return {}
-	bank_scans += 1
-	for offset: Vector2i in Navigation.offsets_by_distance(FOOTING_REACH):
-		var point := PipContact.at(you) + offset
-		if not banks.any(func(rect: Array) -> bool: return Navigation.inside(point, rect)): continue
-		var spot := Navigation.at(level, {}, _mechanisms.levers, you, int(you.x) + offset.x, int(you.z) + offset.y, active_slot, PLAYER_RADIUS, false, _navigation_cells())
+	var here := PipContact.at(you)
+	var found: Dictionary = {}
+	var nearest := FOOTING_REACH * FOOTING_REACH + 1
+	var inset := Vector2i(PLAYER_RADIUS, PLAYER_RADIUS)
+	for rect: Array in PipContact.banks(level, you, FOOTING_REACH):
+		var point := here.clamp(Vector2i(int(rect[0]), int(rect[1])) + inset, Vector2i(int(rect[2]), int(rect[3])) - inset)
+		# Of two banks as near, the level's first.
+		if here.distance_squared_to(point) >= nearest: continue
+		bank_tries += 1
+		var spot := Navigation.at(level, {}, _mechanisms.levers, you, point.x, point.y, active_slot, PLAYER_RADIUS, false, _navigation_cells())
 		if spot.is_empty() or str(spot.surface_id) == str(you.surface_id) or _in_solid(spot): continue
-		if not PipContact.spans(level, _routes, spot, active_slot).any(PipContact.is_narrow): return spot
-	_no_bank = asked.duplicate(true)
-	return {}
+		if PipContact.spans(level, _routes, spot, active_slot).any(PipContact.is_narrow): continue
+		found = spot
+		nearest = here.distance_squared_to(point)
+	return found
 
 ## The live pip steps out of its friend's way: to the side it is already on when it
 ## can walk clear there, else to the other, a whole body where there is room and just out of

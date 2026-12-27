@@ -12,7 +12,7 @@ var failures := 0
 func _initialize() -> void:
 	# Back: solo, a friend room, a public or queue room, a duel's room.
 	_check(LeaveRoute.target(false, false) == LeaveRoute.JOURNEY, "Solo Back goes to the chapter list")
-	_check(LeaveRoute.target(false, false, true) == LeaveRoute.HOME, "A solo replay from Replays has no list behind it: Back goes Home")
+	_check(LeaveRoute.target(false, false, true) == LeaveRoute.REPLAYS, "A solo replay goes back to the Replays list it was opened from")
 	for room: String in ["friend", "public", "queue", "duel"]:
 		_check(LeaveRoute.target(true, false) == LeaveRoute.ROOMS, "Back from a %s room goes to the room lobby" % room)
 	# Home: always Home.

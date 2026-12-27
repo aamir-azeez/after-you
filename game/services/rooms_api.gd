@@ -72,8 +72,9 @@ var _queue := RequestQueue.new()
 ## Big downloads (a room attempt, a replay transfer) wait in their own lane, so a slow one never
 ## holds a tap or a refresh in the main queue. Writes and every other read stay in the main queue.
 var _downloads := RequestQueue.new()
-## Turns wait in their own lane too: a room's slow turn never holds a tap for another room.
-var _turns := RequestQueue.new()
+## What is sent to a room, and the lookup of whether it arrived, waits in that room's own lane (room id ->
+## RequestQueue): neither holds a tap or another room's turn when slow.
+var _rooms: Dictionary = {}
 ## Main's API tells the app whether the server is reached (services/connectivity.gd); others say nothing.
 var connectivity: RefCounted = null
 ## A request came back 426 client_update_required (a route that refuses this build).
@@ -94,7 +95,12 @@ func request_json(method: int, path: String, body: Dictionary={}, still: Callabl
 func request_json_with_headers(method: int, path: String, body: Dictionary, extra: PackedStringArray, still: Callable = Callable()) -> Dictionary:
 	return await _request_json(method,path,body,extra,still)
 
-func _request_json(method: int, path: String, body: Dictionary, extra: PackedStringArray, still: Callable) -> Dictionary:
+## A room's read that no screen asked for (services/unsent_turns.gd): in a lane of its own, so a
+## slow one holds neither a tap nor what the room itself sends.
+func read_room_quietly(room_id: String, still: Callable = Callable()) -> Dictionary:
+	return await _request_json(HTTPClient.METHOD_GET,"/v2/rooms/"+room_id,{},PackedStringArray(),still,_room_lane("read "+room_id))
+
+func _request_json(method: int, path: String, body: Dictionary, extra: PackedStringArray, still: Callable, lane: RequestQueue = null) -> Dictionary:
 	if not configured():
 		return {"ok":false,"status":0,"error":PlayerCopy.ROOMS_API_12A6D5364AAB}
 	var headers := capability_headers(method,path)
@@ -104,9 +110,10 @@ func _request_json(method: int, path: String, body: Dictionary, extra: PackedStr
 	var asker := player_id
 	var payload := "" if method==HTTPClient.METHOD_GET else JSON.stringify(body)
 	if compressed_supported and compressed_turn_path(method,path):
-		return await _turns.run(func() -> Dictionary: return await _compressed_turn(path,headers,payload,asker),
+		return await _lane(method,path,false).run(func() -> Dictionary: return await _compressed_turn(path,headers,payload,asker),
 			_refused.bind(method,path),_same_identity(still),"")
-	return await _lane(method,path,false).run(func() -> Dictionary: return _result(await _send(method,path,headers,payload),method,path,asker),
+	if lane == null: lane = _lane(method,path,false)
+	return await lane.run(func() -> Dictionary: return _result(await _send(method,path,headers,payload),method,path,asker),
 		_refused.bind(method,path),_same_identity(still),_read_key(method,path,headers))
 
 ## A turn sent as the blob of its JSON. The idempotency key's request hash
@@ -139,13 +146,31 @@ func request_raw(method: int, path: String, body: PackedByteArray = PackedByteAr
 func drop_unwanted_requests() -> void:
 	_queue.drop_unwanted()
 	_downloads.drop_unwanted()
-	_turns.drop_unwanted()
+	for lane: RequestQueue in _rooms.values(): lane.drop_unwanted()
 
-## The lane a request waits in: reads of bytes and of a replay transfer take the download lane, a sent turn its own.
+## The lane a request waits in: reads of bytes and of a replay transfer take the download lane, a sent
+## turn or fork and the read of its receipt their room's.
 func _lane(method: int, path: String, raw: bool) -> RequestQueue:
 	if method == HTTPClient.METHOD_GET and (raw or RegEx.create_from_string("^/v2/rooms/[A-Za-z0-9_-]{22}/replay-transfer$").search(path) != null): return _downloads
-	if compressed_turn_path(method,path): return _turns
-	return _queue
+	return _room_lane(path.get_slice("/",3)) if _sent_to_room(method,path) or _looks_up_sent(method,path) else _queue
+
+static func _sent_to_room(method: int, path: String) -> bool:
+	return method == HTTPClient.METHOD_POST and RegEx.create_from_string("^/v2/rooms/[A-Za-z0-9_-]{22}/(turns|fork)$").search(path) != null
+
+## The read of whether a turn or fork already sent arrived.
+static func _looks_up_sent(method: int, path: String) -> bool:
+	return method == HTTPClient.METHOD_GET and RegEx.create_from_string("^/v2/rooms/[A-Za-z0-9_-]{22}/operations/[A-Za-z0-9_-]{1,80}$").search(path) != null
+
+func _room_lane(room_id: String) -> RequestQueue:
+	# A lane with nothing out or waiting is dropped, so rooms already left keep none.
+	for other: String in _rooms.keys():
+		if other != room_id and not _rooms[other].busy(): _rooms.erase(other)
+	if not _rooms.has(room_id): _rooms[room_id] = RequestQueue.new()
+	return _rooms[room_id]
+
+## Whether anything sent to a room is out or waiting. For tests and diagnostics only.
+func rooms_busy() -> bool:
+	return _rooms.values().any(func(lane: RequestQueue) -> bool: return lane.busy())
 
 ## Credentials are read when the request is asked for, never when its turn comes.
 func _append_credentials(headers: PackedStringArray) -> void:
@@ -282,7 +307,7 @@ func _send(method: int, path: String, headers: PackedStringArray, body: String) 
 	var request := HTTPRequest.new()
 	request.timeout=20.0
 	request.body_size_limit=response_limit(method,path)
-	add_child(request)
+	_carry(request,method,path)
 	if request.request(base_url.trim_suffix("/")+path,headers,method,body)!=OK:
 		request.queue_free()
 		return []
@@ -290,12 +315,21 @@ func _send(method: int, path: String, headers: PackedStringArray, body: String) 
 	request.queue_free()
 	return response
 
+## What is sent to a room is carried by the root, so it still arrives when this screen goes
+## for a solo level. Nobody hears its answer then; the turn's own room finds it again.
+func _carry(request: HTTPRequest, method: int, path: String) -> void:
+	if not is_inside_tree() or not _sent_to_room(method,path):
+		add_child(request)
+		return
+	request.request_completed.connect(request.queue_free.unbind(4))
+	get_tree().root.add_child(request)
+
 ## The same exchange with a byte body. Test transports override this too.
 func _send_raw(method: int, path: String, headers: PackedStringArray, body: PackedByteArray) -> Array:
 	var request := HTTPRequest.new()
 	request.timeout=20.0
 	request.body_size_limit=response_limit(method,path)
-	add_child(request)
+	_carry(request,method,path)
 	if request.request_raw(base_url.trim_suffix("/")+path,headers,method,body)!=OK:
 		request.queue_free()
 		return []
