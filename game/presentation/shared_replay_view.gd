@@ -21,6 +21,7 @@ const BarrierRefusals = preload("res://presentation/barrier_refusals.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const LoadProgress = preload("res://services/replay_load_progress.gd")
 const LoadingBar = preload("res://presentation/replay_loading_bar.gd")
+const ReplayDeck = preload("res://presentation/replay_deck.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
@@ -43,6 +44,8 @@ var replay_chat := ReplayChat.new()
 var _ends: Dictionary = {}
 var entry: Dictionary = {}
 var sequence: Array = []
+## Where in `sequence` it starts playing.
+var start_part := 0
 var _part_index := 0
 ## Open turns: the stretch of the part's stage being watched (_stretches),
 ## and the tick it ends on.
@@ -53,6 +56,8 @@ var _validation_progress := LoadProgress.new()
 ## What the check found besides valid or not: "outdated" for a part made before its level changed.
 var _refusal: Dictionary = {}
 var _loading_bar: VBoxContainer
+## The stages that play, over the level (presentation/replay_deck.gd).
+var deck: Control
 var settings: Dictionary = {}
 var identity: Callable
 var api: Node
@@ -242,6 +247,9 @@ func _prepare_replay() -> void:
 		strip.report_requested.connect(_report_photo)
 		controls.hud.add_child(strip)
 		strip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	deck = ReplayDeck.attach(controls)
+	deck.show_run(str(entry.room.chapter_key), sequence.map(func(part: Dictionary) -> int: return int(part.pair.stage_index)))
+	deck.stage_chosen.connect(_go_to_stage)
 	_start()
 
 func _current() -> bool:
@@ -314,7 +322,8 @@ static func _valid_parts(values: Array, verify: Callable, progress: RefCounted) 
 	for index in range(values.size()):
 		if not valid: break
 		var part: Dictionary = values[index]
-		valid = part.room == first.room and int(part.pair.stage_index) == index
+		# The parts this phone keeps may begin after the first stage; none in between is missing.
+		valid = part.room == first.room and int(part.pair.stage_index) == int(first.pair.stage_index) + index
 		if valid and index > 0:
 			var earlier: Dictionary = values[index - 1]
 			valid = earlier.pair.branch <= part.pair.branch and Typed.same(earlier.pair.checkpoint, Registry.previous_checkpoint(first.room.chapter_key, part.pair.checkpoint))
@@ -322,7 +331,17 @@ static func _valid_parts(values: Array, verify: Callable, progress: RefCounted) 
 	return valid
 
 func _start() -> void:
-	_part_index = 0
+	_part_index = clampi(start_part, 0, sequence.size() - 1)
+	# Only the first play starts there; Replay goes back to the first stage.
+	start_part = 0
+	_stretch = 0
+	_start_part()
+
+## A stage tapped in the deck: every part names where it starts, so it plays at once.
+func _go_to_stage(stage: int) -> void:
+	if mode not in ["replay", "bloom"] or backgrounded: return
+	soundscape.stop_reunion()
+	_part_index = stage - int(sequence[0].pair.stage_index)
 	_stretch = 0
 	_start_part()
 
@@ -330,6 +349,7 @@ func _start_part() -> void:
 	if not _current(): identity_invalidated(); return
 	entry = sequence[_part_index]
 	_display_title = str(Collection.summary(entry).title)
+	deck.mark(int(entry.pair.stage_index))
 	if _photos != null: _photos.photo_targets = Collection._verified_photo_turns(entry, _binding.player_id)
 	completion_remaining = 0.0
 	_paused_completion = false
@@ -493,6 +513,7 @@ func _update_hud(snapshot: Dictionary = {}) -> void:
 	controls.update_state(_words.hud + _display_title, float(_end - cursor) / 30.0, state, mode == "replay")
 	controls.action_button.hide()
 	controls.finish_button.hide()
+	deck.set_on(mode in ["replay", "bloom"])
 
 func _pause() -> void:
 	if not running and mode != "bloom": return

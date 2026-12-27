@@ -46,7 +46,7 @@ from pathlib import Path
 import re
 import sys
 
-from chapter_small_pictures import sidecar_bytes, small_bytes
+from chapter_small_pictures import sidecar_bytes, small_bytes, stage_bytes
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = Path(__file__).resolve().parent / "chapter_templates"
@@ -531,6 +531,8 @@ def scaffold(args: argparse.Namespace, root: Path) -> Plan:
         plan.create(f"game/assets/chapter_thumbnails/{level_id}.png", placeholder)
         plan.create(f"game/assets/chapter_thumbnails/small/{level_id}.png", small_bytes(placeholder))
         plan.create(f"game/assets/chapter_thumbnails/small/{level_id}.png.sha256", sidecar_bytes(placeholder))
+        for stage in stages:
+            plan.create(f"game/assets/stage_pictures/{level_id}.{stage}.webp", stage_bytes(placeholder))
         plan.create(f"game/tests/{stem}_witness.gd", template("witness.gd.tmpl", values))
         plan.create(f"game/tests/routes/{key}.json", template(f"{family}/routes.json.tmpl", values))
         plan.create(f"game/presentation/keepsakes/{stem}.gd", template("keepsake.gd.tmpl", values))
