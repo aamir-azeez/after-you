@@ -55,7 +55,7 @@ const FLOWER := &"flower"
 ## Surprised.
 const MAD := &"mad"
 const STARTLED := &"startled"
-## Shut, seen from above: a short curved lid with no cheeks. What a story character's eyes are while nearly closed
+## Shut, seen from above: a short plain lid with no cheeks, whatever the mood. What a story character's eyes are while nearly closed
 ## (spirit_face.gd from_above) and in its shut-eyed clips; no reaction or menu lists it.
 const LID := &"lid"
 ## The resting faces (content/cosmetics/faces.gd slot "rest_face"): worn like a
@@ -334,10 +334,13 @@ static func eye(expression: StringName, index: int) -> Dictionary:
 			var cheek: Vector2 = at.call(0.050, -0.084)
 			e.blush = Vector4(0.050, 0.032, cheek.x, cheek.y)
 		LID:
-			# Proud's arc, shorter and without the cheeks.
+			# One level stroke: the dome under it gives it all the curve it needs seen from above. An arc bowed downward read as a
+			# smile, on a character shutting its eyes crossly too.
 			e.mode = 1
-			e.stroke = Vector4(0, 0.044, 0.056, 1.05)
-			e.stroke_end = Vector4(0, 0, 0.018, 5)
+			var a: Vector2 = at.call(-0.056, -0.008)
+			var b: Vector2 = at.call(0.056, -0.008)
+			e.stroke = Vector4(a.x, a.y, b.x, b.y)
+			e.stroke_end = Vector4(b.x, b.y, 0.018, 1)
 		WINK:
 			# The viewer's left eye open as Normal; the right one shut
 			# in Joy's arc, no cheeks.

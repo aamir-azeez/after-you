@@ -97,7 +97,7 @@ func _upload_all() -> void:
 	# A new shader keeps the moving face where its clock is.
 	_upload(shown, false)
 
-## For a character seen from high above (kit/talker.gd). Nearly shut, its eyes are short curved lids (Look.LID): squashed flat,
+## For a character seen from high above (kit/talker.gd). Nearly shut, its eyes are short plain lids (Look.LID): squashed flat,
 ## a wide eye is a long thin streak round the head from there. And its biggest eyes sit a little lower and flatter, or their
 ## tops would run on up the low dome behind its face as white streaks.
 func from_above() -> void:
