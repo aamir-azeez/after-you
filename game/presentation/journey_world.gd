@@ -72,8 +72,8 @@ var _spirit_torsos: Array[Rect2] = []
 var _spirit_feet: Array[Vector3] = []
 var _spirit_count := 0
 ## Scenery that could hide a leaning bubble's body from the camera: per bubble,
-## the world boxes of the stage's meshes near where it may stand. Gathered the
-## first time any bubble leans in a stage.
+## the world boxes of the stage's meshes near where it may stand, the first time
+## it leans in a stage ("boxes" and "rects": all of them, _gather_scenery).
 var _sceneries: Dictionary = {}
 var _journey_handles: Dictionary = {}
 ## Placement (_place_bubbles) reads only what a snapshot, a stage or a history
@@ -503,7 +503,8 @@ func _tail_meets_bubble(placed: Rect2, tip: Vector2) -> bool:
 ## (a 3 by 3 grid) seen through a box of the stage's scenery.
 func _behind_scenery(bubble: LabelBubble, lean: float, need: float) -> bool:
 	if _sceneries.is_empty(): _gather_scenery()
-	var boxes: Array = _sceneries.get(bubble,_sceneries[&"none"])
+	if not _sceneries.has(bubble): _sceneries[bubble] = _scenery_near(bubble)
+	var boxes: Array[AABB] = _sceneries[bubble]
 	if boxes.is_empty(): return false
 	var up := LabelBubble.screen_up(_view_from)
 	var toward := _view_from.normalized()
@@ -520,39 +521,41 @@ func _behind_scenery(bubble: LabelBubble, lean: float, need: float) -> bool:
 		if seen_through >= 2: return true
 	return false
 
-## Gathers, for every bubble, the boxes of the stage's meshes (not spirits,
-## not bubbles, nothing flat) on screen where it may lean or rise to.
+## Gathers the boxes of the stage's meshes (not spirits, not bubbles, nothing flat) and what each covers
+## of the view plane.
 func _gather_scenery() -> void:
-	_sceneries[&"none"] = []
 	var boxes: Array[AABB] = []
 	var rects: Array[Rect2] = []
+	# The one view for them all: a big stage has thousands of boxes, and asking for it at every corner was most of
+	# the stage's longest frame.
+	var view := _view_from
+	var playing := actors.values()
 	for node: Node in terrain.find_children("*","MeshInstance3D",true,false):
 		var mesh := node as MeshInstance3D
-		if mesh.mesh == null or not mesh.is_visible_in_tree() or _moves_with_play(mesh): continue
+		if mesh.mesh == null or not mesh.is_visible_in_tree() or _moves_with_play(mesh, playing): continue
 		# A folded batch counts as the pieces it draws (kit/static_batch.gd).
 		for box: AABB in StaticBatch.part_boxes(mesh):
 			if box.size.y < 0.1: continue
-			var low := Vector2.INF
-			var high := -Vector2.INF
-			for corner in range(8):
-				var point := LabelBubble.plane_point(box.get_endpoint(corner), _view_from)
-				low = low.min(point)
-				high = high.max(point)
 			boxes.append(box)
-			rects.append(Rect2(low,high-low))
-	for bubble: LabelBubble in _bubbles:
-		if not is_instance_valid(bubble): continue
-		var rect := bubble.plane_rect(true)
-		var reach := Rect2(rect.position-Vector2(LEAN_MAX,LabelBubble.MAX_TAIL+1.0),rect.size+Vector2(LEAN_MAX*2.0,LabelBubble.MAX_TAIL+1.0))
-		var near: Array[AABB] = []
-		for index in range(boxes.size()):
-			if rects[index].intersects(reach): near.append(boxes[index])
-		_sceneries[bubble] = near
+			rects.append(LabelBubble.plane_box(box, view))
+	_sceneries[&"boxes"] = boxes
+	_sceneries[&"rects"] = rects
+
+## Those boxes on screen where `bubble` may lean or rise to.
+func _scenery_near(bubble: LabelBubble) -> Array[AABB]:
+	var boxes: Array[AABB] = _sceneries[&"boxes"]
+	var rects: Array[Rect2] = _sceneries[&"rects"]
+	var rect := bubble.plane_rect(true)
+	var reach := Rect2(rect.position-Vector2(LEAN_MAX,LabelBubble.MAX_TAIL+1.0),rect.size+Vector2(LEAN_MAX*2.0,LabelBubble.MAX_TAIL+1.0))
+	var near: Array[AABB] = []
+	for index in range(boxes.size()):
+		if rects[index].intersects(reach): near.append(boxes[index])
+	return near
 
 ## A spirit's or a bubble's own mesh, which never hides a bubble for good.
-func _moves_with_play(node: Node) -> bool:
+func _moves_with_play(node: Node, playing: Array) -> bool:
 	while node != null and node != terrain:
-		if node is LabelBubble or node in actors.values() or node.has_meta(GoalNeeds.BUBBLE_CLEAR_META): return true
+		if node is LabelBubble or node in playing or node.has_meta(GoalNeeds.BUBBLE_CLEAR_META): return true
 		node = node.get_parent()
 	return false
 
