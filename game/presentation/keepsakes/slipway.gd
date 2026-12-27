@@ -75,7 +75,8 @@ const OUT := 3.85
 const OUT_TIME := 0.45
 const DRIFT := Vector2(4.3, 5.2)
 const END := 5.25
-const UPGRADE_TIMES := {"together": 0.7, "hard": 0.4, "top": 0.55}
+## The upgrades happen during the ride, so their beats only fill it up to END.
+const UPGRADE_TIMES := {"together": 0.35, "hard": 0.2, "top": 0.25}
 ## The way to the Home camera in the keepsake's frame, for the drops' aim.
 const TOWARD := Vector3(0, 0.67, 0.74)
 
