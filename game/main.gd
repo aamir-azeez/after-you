@@ -1644,6 +1644,7 @@ func _host_fruit_spend_flow() -> FruitSpendFlow:
 func _fruit_spent(kind: String) -> void:
 	if kind != WardrobeClient.LEVEL: return
 	journey_flow.levels_changed()
+	if room_hub_flow.is_open(): room_hub_flow.redraw_chapters()
 	if room_hub_flow.is_open(): room_hub_flow.redraw_locks()
 
 ## An internal child, like StoreFlow. Its Back goes through the menu back history (menu_back).
