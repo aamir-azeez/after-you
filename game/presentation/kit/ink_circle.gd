@@ -105,7 +105,7 @@ static func stamp(holder: Node3D, onto: Node3D, alone := false) -> float:
 ## hit nothing, and stays flat), "share": how much of it is on something}.
 static func lay(mark: MeshInstance3D, onto: Node3D, alone := false) -> Dictionary:
 	var made: Array = mark.get_meta(LAID)
-	var is_pad := int(made[1]) == PAD
+	var is_pad := made.size() > 1 and int(made[1]) == PAD
 	var frame := _whole(mark)
 	var parts: Array = []
 	for part: MeshInstance3D in [onto] if alone else _drawn(onto):
