@@ -160,7 +160,7 @@ func _pause_to_lobby() -> void:
 	await _tap(app, "Resume")
 	_check(app.mode == "play" and app.sim.tick == tick, "Resume goes on from the same tick")
 	app._pause()
-	app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	_check(app.mode == "ready" and not app._leaving, "Android Back on the pause card goes to the lobby: " + str(app.mode))
 	app._show_paused("play")
 	var escape := InputEventKey.new()
