@@ -17,7 +17,7 @@ const DATA := {
 				{"at": ISLE.at, "surface": ISLE.surface, "yaw": ISLE.yaw, "unless": "falls_1", "items": {"pipsport": "post"}, "parts": {"Parcel": true}, "wraps": WRAPS},
 				{"at": ISLE.at, "surface": ISLE.surface, "yaw": ISLE.yaw, "parts": {"Parcel": false}, "gives": "give"},
 			],
-			"the-last-stones": {"at": [13195, -310], "surface": "far", "yaw": -55, "parts": {"Parcel": false}},
+			"the-last-stones": {"at": [13240, -300], "surface": "far", "yaw": -55, "parts": {"Parcel": false}},
 		},
 		"keeper": {"the-last-stones": {"at": CLERK, "y": 926, "yaw": -28, "does": "work", "sound": "stamp_keeper"}},
 	},

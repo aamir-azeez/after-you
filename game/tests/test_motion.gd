@@ -243,6 +243,25 @@ func _carried() -> void:
 		ground.free()
 		spirit.free()
 
+## On the way up and down an item goes round whoever holds it: never through the body (BODY m round, at these heights), from under
+## the pip too.
+const BODY := 0.36
+const BODY_HIGH := Vector2(0.35, 0.75)
+func _round_the_pip(spirit: Node3D, ground: Node3D) -> void:
+	for spot: Vector3 in [Vector3(0.4, 0, 0), Vector3.ZERO, Vector3(-0.3, 0, -0.3)]:
+		var piece: RefCounted = CarriedItemKit.build("pipsport", spot, ground)
+		piece.rest(spot, ground, false)
+		for up: bool in [true, false]:
+			if up: piece.carry(spirit, false)
+			else: piece.rest(spot, ground, false, false, false)
+			var least := INF
+			for _frame in range(roundi(CarriedItemKit.HANDOFF * 60.0) + 2):
+				piece.advance(1.0 / 60.0)
+				var at: Vector3 = piece.root.position - spirit.position
+				if at.y > BODY_HIGH.x and at.y < BODY_HIGH.y: least = minf(least, Vector2(at.x, at.z).length())
+			_check(least > BODY and least < INF, "%s from %s goes round the pip (%.2f m)" % ["A pick-up" if up else "A set-down", spot, least])
+		piece.root.free()
+
 ## A pick-up and a set-down ease between the ground and the head for HANDOFF
 ## and end exactly there; Reduce motion and an immediate call snap.
 func _handoffs() -> void:
@@ -281,6 +300,7 @@ func _handoffs() -> void:
 	root.add_child(spirit)
 	var ground := Node3D.new()
 	root.add_child(ground)
+	_round_the_pip(spirit, ground)
 	var piece: RefCounted = CarriedItemKit.build("parcel", Vector3(0.4, 0, 0), ground)
 	piece.rest(Vector3(0.4, 0, 0), ground, false)
 	piece.carry(spirit)

@@ -16,6 +16,7 @@ const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const TrailKit = preload("res://presentation/kit/trail_kit.gd")
 const GoesRound = preload("res://presentation/kit/goes_round.gd")
 const Pad = preload("res://presentation/kit/pieces/pad.gd")
+const Goal = preload("res://presentation/kit/pieces/goal.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const FIXTURES := "res://tests/fixtures/talk/"
@@ -46,6 +47,8 @@ func _run() -> void:
 	_room()
 	_goes_round()
 	_goes_round_winches()
+	_goes_round_posts()
+	_sets_off()
 	_changes_clip()
 	_drawings()
 	_drips()
@@ -133,7 +136,7 @@ func _files() -> void:
 func _wrong() -> void:
 	var with := func(text: String) -> Array[String]:
 		return TalkActions.problems({"spots": {"lift": [0, 0]}, "scenes": [{"trigger": "done", "lines": [{"speaker": "crab", "text": ["Hm.", text]}]}]})
-	for good: String in ["<claw_snap>", "<claw_point:lift>", "<claw_point:elder>", "<claw_point:you>", "<elder:cane_tap:blue>", "<nod>", "<both:hop>", "{name} <wave:friend>", "<glance:lift>"]:
+	for good: String in ["<claw_snap>", "<claw_point:lift>", "<claw_point:elder>", "<claw_point:you>", "<elder:cane_tap:blue>", "<nod>", "<both:hop>", "{name} <wave:friend>", "<glance:lift>", "<glance:keeper>"]:
 		_same(with.call(good), [] as Array[String], "%s is fine" % good)
 	for bad: Array in [["<claw_snip>", "crab has no action claw_snip"], ["<cane_point>", "crab has no action cane_point"], ["<claw_point:lft>", "no spot lft"], ["<blue:claw_snap>", "blue has no action claw_snap"], ["<claw_snap", "a tag is not closed"], ["<hop>", "crab has no action hop"], ["<claw_point:lift:blue>", "no spot lift:blue"], ["<glance:lft>", "no spot lft"]]:
 		_same(with.call(bad[0]), ["done, \"%s\": %s" % bad] as Array[String], "%s is found, with its line" % bad[0])
@@ -643,6 +646,44 @@ func _goes_round_winches() -> void:
 				least = minf(least, Vector2(drawn.x - winch[0].x, drawn.z - winch[0].z).length())
 			_check(least > room - 0.01 and drawn.distance_to(target) < 0.01, "%s: a pip walks past it, never through (%.2f m)" % [style, least])
 		holder.free()
+
+## A bell's posts are gone round too, and leave a pip on either half, or between them, where the level has it.
+func _goes_round_posts() -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var goal: RefCounted = Goal.build("bell", Vector3(3, 1, 2), 0.45, holder)
+	var posts: Array = goal.posts()
+	_same(posts.size(), 2, "A bell has two posts to go round")
+	var anywhere := func(_spot: Vector3) -> bool: return true
+	for post: Array in posts:
+		var drawn: Vector3 = post[0] + Vector3(0, 0, 2)
+		var target := drawn
+		var least := INF
+		for step in 240:
+			target.z = maxf(target.z - 0.03, post[0].z - 2.0)
+			drawn = GoesRound.past(drawn, drawn.lerp(target, 14.0 / 60.0), target, posts, 1.0 / 60.0, anywhere)
+			least = minf(least, Vector2(drawn.x - post[0].x, drawn.z - post[0].z).length())
+		_check(least > 0.3 and drawn.distance_to(target) < 0.01, "A pip walks past a post, never through (%.2f m)" % least)
+	for place: Vector3 in [goal.pads.p0.at, goal.pads.p1.at, Vector3.ZERO]:
+		var target: Vector3 = goal.root.position + Vector3(place.x, 0, place.z)
+		for from: Vector3 in [Vector3(0, 0, 2), Vector3(-2, 0, 0.3), Vector3(2, 0, 0.3), Vector3(0, 0, -2)]:
+			var drawn := target + from
+			for step in 300: drawn = GoesRound.past(drawn, drawn.lerp(target, 14.0 / 60.0), target, posts, 1.0 / 60.0, anywhere)
+			_check(drawn.distance_to(target) < 0.01, "It gets to its place at the bell (%s from %s, %s)" % [place, from, drawn])
+	holder.free()
+
+## A character a film left on the way somewhere stands until the talk looks at it, then goes, once.
+func _sets_off() -> void:
+	var talker := Talker.new()
+	root.add_child(talker)
+	talker.setup("otter", 0.0)
+	talker.looked_at()
+	_check(not talker.walking(), "Looked at with nowhere to go it stands")
+	talker.sets_off = [Vector3(1, 0, 0), 0.6]
+	_check(not talker.walking(), "It waits to be looked at")
+	talker.looked_at()
+	_check(talker.walking() and talker.sets_off.is_empty(), "then it goes")
+	talker.free()
 
 ## A pip who walks at a character goes round it and is never drawn in it, on the side with floor, and the character stays put.
 func _goes_round() -> void:

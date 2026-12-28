@@ -13,9 +13,10 @@ const TALL := 1.0
 const LOOKS := 0.3
 ## A pip this far (m) from where it should be was put there, it did not walk.
 const PUT := 2.0
-## A pip within this (the cosine) of the way a post lets it in comes in there, and no nearer than this (m).
-const INWARD := 0.5
-const LET_IN := 0.05
+## A pip whose place is within this (the cosine) of the way a post lets it in, as it is itself, comes in there, and no nearer than this
+## share of the way.
+const INWARD := 0.8
+const LET_IN := 0.9
 
 ## Where a pip drawn at `from`, about to be drawn at `next` on its way to `target`, is drawn instead. `stands`: [[where, how far
 ## its body reaches]], for a post right beside a spot for pips also the way there from it (Vector2): on that side a pip stands as
@@ -29,13 +30,17 @@ static func past(from: Vector3, next: Vector3, target: Vector3, stands: Array, d
 		var was := Vector2(from.x - at.x, from.z - at.z)
 		if was.length() > room + NEAR: continue
 		var to := Vector2(next.x - at.x, next.z - at.z)
-		if each.size() > 2 and was.dot(each[2]) > was.length() * (each[2] as Vector2).length() * INWARD: room = clampf(Vector2(target.x - at.x, target.z - at.z).length(), LET_IN, room)
+		var off := Vector2(target.x - at.x, target.z - at.z)
+		if each.size() > 2 and _inward(was, each[2]) and _inward(off, each[2]): room = clampf(off.length(), minf((each[2] as Vector2).length() * LET_IN, room), room)
 		var step := minf(was.distance_to(to), FAST * delta)
 		to = was.move_toward(to, step)
 		# One who is in there already (it set the item down) walks straight out.
-		if to.length() < room and to.length() < was.length(): to = _round(was, Vector2(target.x - at.x, target.z - at.z), room, step, at, floored)
+		if to.length() < room and to.length() < was.length(): to = _round(was, off, room, step, at, floored)
 		next = Vector3(at.x + to.x, next.y, at.z + to.y)
 	return next
+
+static func _inward(off: Vector2, way: Vector2) -> bool:
+	return off.dot(way) > off.length() * way.length() * INWARD
 
 ## A step of `step` metres round, from `was` to the side `target` is on; both from the middle of whoever stands there.
 static func _round(was: Vector2, target: Vector2, room: float, step: float, at: Vector3, floored: Callable) -> Vector2:

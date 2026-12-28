@@ -74,7 +74,7 @@ const DEFAULT_HULL := Vector2(0.3, 0.3)
 ## How long a pick-up or a set-down takes between the ground and the head (s). It goes out round the pip on the way, this far from
 ## its middle and this high over its feet at most (m), never through it; from as high as a head it goes straight.
 const HANDOFF := 0.3
-const ROUND_BY := 0.9
+const ROUND_BY := 1.0
 const ROUND_UP := 0.85
 const LOW := 0.8
 ## Nearer than this (m) it lies under the pip, on no side of it.
