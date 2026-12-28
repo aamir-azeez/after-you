@@ -440,10 +440,10 @@ func _follow_limits() -> Array[Vector2]:
 	var floors := _floors_rect()
 	var at := _focus_point()
 	var inset: Array = _follow_data().get("inset", [3.0, 1.5])
+	var out := maxf(maxf(floors.position.x - at.x, at.x - floors.end.x), maxf(floors.position.y - at.z, at.z - floors.end.y))
+	if out <= 0.0: return limits
 	for axis in range(2):
 		var here := at.x if axis == 0 else at.z
-		var out := maxf(floors.position[axis] - here, here - floors.end[axis])
-		if out <= 0.0: continue
 		var off := maxf(float(inset[axis]) - out * OUT_PULL, 0.0)
 		limits[0][axis] = minf(limits[0][axis], here + off)
 		limits[1][axis] = maxf(limits[1][axis], here - off)

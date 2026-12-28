@@ -20,7 +20,7 @@ const KINDS := {
 	"02_table": {"half": Vector3(0.285, 0.285, 0.69), "parts": ["side_table"], "solid": [[0, 0, 28, 69]]},
 	"02_shed": {"half": Vector3(0.68, 0.56, 1.68), "tint": "teal", "parts": ["shed"], "solid": [[-26, 0, 42, 130], [26, 0, 42, 130], [0, 0, 24, 160]]},
 	"02_door": {"half": Vector3(0.4, 0.15, 1.4), "tint": "teal", "parts": ["dented_door"], "solid": [[-30, 0, 8, 140], [0, 0, 8, 140], [30, 0, 8, 140]], "goal": {"back": 0.95, "sign": 2.0}},
-	"02_spoon": {"half": Vector3(0.6, 0.12, 0.98), "parts": [{"part": "bent_spoon", "how": {"move": "sway", "angle": 0.02, "rate": 1.1, "near": 0.9, "again": 1.5}}], "solid": [[24, 0, 16, 99], [4, 0, 10, 80], [46, 0, 12, 75]]},
+	"02_spoon": {"half": Vector3(0.6, 0.12, 0.98), "parts": [{"part": "bent_spoon", "how": {"move": "sway", "angle": 0.02, "rate": 1.1, "near": 0.9, "again": 1.5}}], "solid": [[24, 0, 16, 99], [4, 0, 10, 80], [51, 0, 9, 61]]},
 	"02_hammer": {"half": Vector3(0.68, 0.31, 0.22), "parts": ["flat_hammer"], "solid": []},
 	"02_beetle": {"half": Vector3(0.9, 0.8, 4.22), "tint": "shell", "parts": ["beetle_body", {"part": "beetle_head", "how": {"move": "turn", "angle": 0.28, "rate": 0.5, "near": 2.6, "again": 5.0}, "kids": {"Shed": {"part": "shed", "at": [0, 1.1, 0.02]}}}],
 		"loose": true, "solid": [[0, -16, 58, 160], [0, 10, 36, 250]]},

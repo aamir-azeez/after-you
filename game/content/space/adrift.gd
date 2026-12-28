@@ -49,6 +49,8 @@ const SURE := 45
 const EASY := 110
 ## How far apart (cm) the heights of a car on its way are looked at.
 const LOOK := 60
+## How much past the numbers (cm up) a jump might yet land.
+const HAIR := 5
 ## The way to the camera, which never turns: what is this much further along x and z, a cm higher, is drawn over the same spot, thousandths.
 const TO_CAMERA := Vector2i(500, 1667)
 ## How thick a floor is drawn, and a pip, cm.
@@ -218,7 +220,7 @@ static func _gap(a: Rect2i, b: Rect2i) -> int:
 
 ## Whether anything might ever get from top `a` to top `b`: a jump off a friend in the air, with SPARE to go.
 static func _might(low: Dictionary, a: Dictionary, b: Dictionary) -> bool:
-	return _room(low, int(b.low) - int(a.high), FRIEND[-1], _gap(a.box, b.box), int(a.carried)) >= -SPARE
+	return _room(low, int(b.low) - int(a.high) - HAIR, FRIEND[-1], _gap(a.box, b.box), int(a.carried)) >= -SPARE
 
 ## How much further (cm) than `gap` a jump goes to something `up` higher, with `friend` more height under it.
 static func _room(low: Dictionary, up: int, friend: int, gap: int, carried: int = 0) -> int:
@@ -238,7 +240,7 @@ static func _adds(low: Dictionary, spot: Dictionary, floor: Dictionary, top: Dic
 	if int(top.carried) > 0: places = [rect.position, rect.end, Vector2i(rect.end.x, rect.position.y), Vector2i(rect.position.x, rect.end.y)].map(func(corner: Vector2i) -> Rect2i: return Rect2i(corner, Vector2i.ZERO))
 	for place: Rect2i in places:
 		var from_rock := _gap(spot.box, place)
-		if maxi(_room(low, int(top.low) - int(spot.low), FRIEND[-1], from_rock, int(top.carried)), _room(low, int(spot.low) - int(top.high), FRIEND[-1], from_rock, int(top.carried))) < -SPARE: continue
+		if maxi(_room(low, int(top.low) - int(spot.low) - HAIR, FRIEND[-1], from_rock, int(top.carried)), _room(low, int(spot.low) - int(top.high) - HAIR, FRIEND[-1], from_rock, int(top.carried))) < -SPARE: continue
 		var from_floor := _gap(floor.box, place)
 		for height in range(int(top.low), int(top.high) + LOOK, LOOK):
 			for way: int in [1, -1]:
@@ -246,6 +248,6 @@ static func _adds(low: Dictionary, spot: Dictionary, floor: Dictionary, top: Dic
 				var over := (height - int(spot.low)) * way
 				if _room(low, up, 0, from_floor) >= SURE: continue
 				for friend: int in FRIEND:
-					var room := _room(low, over, friend, from_rock, int(top.carried))
-					if room >= -SPARE and room > _room(low, up, friend, from_floor, int(top.carried)): return true
+					var room := _room(low, over - HAIR, friend, from_rock, int(top.carried))
+					if room >= -SPARE and room > _room(low, up - HAIR, friend, from_floor, int(top.carried)): return true
 	return false
