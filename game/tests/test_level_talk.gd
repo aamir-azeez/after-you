@@ -7,6 +7,7 @@ const Journey = preload("res://services/relay_journey.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
+const CastNames = preload("res://services/cast_names.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkRun = preload("res://services/talk_run.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
@@ -101,8 +102,8 @@ func _cues() -> void:
 	_same(paged.map(func(line: Dictionary) -> String: return line.id), ["a", "a.2", "b"], "Every page of a full talk is a line of its own")
 	_check(paged[0].has("hook") and not paged[0].has("replies") and paged[0].text_without_name == "1" and not paged[1].has("hook") and paged[1].replies[0].then.size() == 2, "The first page keeps the hook and the last the replies")
 	_same(paged[2].then.map(func(line: Dictionary) -> String: return line.text), ["6", "7"], "In play the other pages and the answers follow the cue")
-	_same(TalkCues.words(hi, "Sam"), "Hi Sam", "A line can use the player's name")
-	_same(TalkCues.words(hi, ""), "Hi", "Without a name the line has its own words")
+	_same(TalkCues.words(hi, {"name": "Sam"}), "Hi Sam", "A line can use the player's name")
+	_same(TalkCues.words(hi, {}), "Hi", "Without a name the line has its own words")
 
 func _run_of() -> TalkRun:
 	var run := TalkRun.new()
@@ -204,12 +205,19 @@ func _words(key: String) -> void:
 		_line_words(key, line, TalkCues.full(line))
 
 func _line_words(key: String, line: Dictionary, full: bool) -> void:
+	if line.get("pairs") is Dictionary:
+		for variants: Dictionary in line.pairs.values():
+			var one := line.duplicate()
+			one.erase("pairs")
+			_line_words(key, one.merged({"variants": variants}), full)
+		return
 	if line.get("variants") is Dictionary:
 		var each := line.duplicate()
 		each.erase("variants")
 		for words: Variant in line.variants.values(): _line_words(key, each.merged({"text": "".join(words) if words is Array else words}, true), full)
 		return
-	var text := str(line.get("text", ""))
+	# The pips' names are always there (services/cast_names.gd called()).
+	var text := CastNames.put(str(line.get("text", "")), CastNames.called())
 	if line.has("points"): _check(line.points in ["stick", "action", "finish"], "%s: a line points at a play control: %s" % [key, line])
 	if line.has("points") and text.is_empty(): return
 	if line.has("picture"):

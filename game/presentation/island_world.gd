@@ -766,11 +766,15 @@ func _shell_triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, c
 func _role_badge_text(state: Dictionary, slot: String) -> String:
 	var viewer: String = str(state.get("viewer_slot", ""))
 	if viewer in ["p0", "p1"]: return "You" if slot == viewer else str(state.get("slot_names", {}).get(slot, "Friend"))
-	return "You" if slot == str(state.active_slot) else "Memory" if state.players[slot].get("ghost", false) else "Waiting"
+	if slot == str(state.active_slot): return "You"
+	if not state.players[slot].get("ghost", false): return "Waiting"
+	return str(ghost_name.call(slot)) if ghost_name.is_valid() else "Memory"
 
 ## What each slot's pip wears ({"p0": look, "p1": look}; presentation/slot_looks.gd).
 ## Kept here, so every pip a stage builds later wears its slot's look too.
 var slot_looks: Dictionary = {}
+## What the badge over a pip that walks by itself says, asked of the screen (relay_preview.gd _ghost_badge()).
+var ghost_name := Callable()
 
 ## Dresses each slot's pip now and on every later stage. A slot left out wears the default look.
 func wear_slots(looks: Dictionary) -> void:

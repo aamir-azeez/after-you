@@ -84,6 +84,9 @@ var pollen_stages_sink: Callable
 ## (partner_id: String, look: Variant) -> void: the room partner's look that came beside an
 ## accepted read or turn reply (rooms_api.gd keeps turns' own looks itself).
 var partner_look_sink: Callable
+## How the room partner's pip talks, as the last read or turn reply said (rooms_api.gd "partner_personality"); null while the
+## server hasn't (services/personality.gd of_friend).
+var partner_personality: Variant = null
 ## (room_id: String, revision: int, branch: int, redo: Variant) -> void: the redo state a poll
 ## carried beside the room it held or read (X-AfterYou-Poll-Redo), unchecked.
 var redo_sink: Callable
@@ -245,6 +248,7 @@ func invalidate_identity() -> void:
 	_room = ""
 	_packed_room = false
 	_chat_room = false
+	partner_personality = null
 	_ability_set = AbilityCatalog.FIRST_SET
 	_scope = ""
 	read_only = false
@@ -270,6 +274,7 @@ func bind_room(room_id: String) -> bool:
 	if room_id != _room:
 		_packed_room = false
 		_chat_room = false
+		partner_personality = null
 		_ability_set = AbilityCatalog.FIRST_SET
 		_chat_probes = 0
 	_room = room_id
@@ -776,6 +781,7 @@ func _note_redo(response: Dictionary) -> void:
 ## The room partner's display name that came beside an accepted reply
 ## (rooms_api.gd takes it out of the room), for the names this phone keeps.
 func _note_packed(response: Dictionary) -> void:
+	if response.has("partner_personality"): partner_personality = response.partner_personality
 	if Typed.equal(response.get("packed_recordings"), true) and RoomsApi.packed_supported: _packed_room = true
 	if _ability_set != AbilityCatalog.BACK_ITEMS_SET and Typed.equal(response.get(ABILITY_SET_KEY), AbilityCatalog.BACK_ITEMS_SET):
 		_ability_set = AbilityCatalog.BACK_ITEMS_SET

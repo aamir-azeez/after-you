@@ -12,7 +12,8 @@ extends RefCounted
 ## finished turn had said over it is kept on this phone by its recording hash (services/talk_notes.gd) for its replay.
 ##
 ## Host members it uses: chapter, chapter_key, online_session, world, settings, controls, play_chat, journey, checkpoint, role,
-## sim, mode, running, hud, overlay, stick, soundscape, pollen_scope, _pause(), _leave().
+## sim, mode, running, hud, overlay, stick, soundscape, pollen_scope, player_scope(), _pause(), _leave(),
+## _waiting_partner_name().
 const Registry = preload("res://services/chapter_registry.gd")
 const AskElder = preload("res://presentation/ask_elder.gd")
 const Whistles = preload("res://services/whistles.gd")
@@ -43,6 +44,9 @@ const TalkActs = preload("res://presentation/talk/talk_acts.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
 const DisplayNames = preload("res://services/display_names.gd")
+const FriendNicknames = preload("res://services/friend_nicknames.gd")
+const CastNames = preload("res://services/cast_names.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 ## The screen's mode while a talk holds the level.
 const MODE := "talk"
@@ -100,8 +104,9 @@ var shot: Node
 var _sounds := {}
 var _then: Callable
 var _before := {}
-## Slot -> its pip's personality, read as a turn or a talk starts.
+## Slot -> its pip's personality, read as a turn or a talk starts, and with it the friend's name.
 var _tempers := {}
+var _friend := ""
 var _fixed := false
 var _me := "p0"
 var _live := "p0"
@@ -425,17 +430,77 @@ func give_hint_items(then: Callable) -> void:
 	then.call("whistles" if AskElder.on() else "")
 
 func checked_name() -> String:
-	var account: Node = null if host.pollen_scope.is_valid() else host.player_account()
-	var scope: Dictionary = host.pollen_scope.call() if host.pollen_scope.is_valid() else account._names_scope() if account != null else {}
+	var scope: Dictionary = host.pollen_scope.call() if host.pollen_scope.is_valid() else host.player_scope()
 	if scope.is_empty(): return ""
 	return str(DisplayNames.shared().own(str(scope.server), str(scope.owner)).get("confirmed", ""))
+
+## The names of the pips' players for the words of a talk (services/cast_names.gd called()): the player's own once it is checked
+## and the friend's as their name tag has it, on whichever pip is "orange" in this talk.
+func called() -> Dictionary:
+	return _called(_friend, _me, _seats()[TalkScript.PLAYER])
+
+## The same for what is read outside a talk (a letter, a goal's line): "orange" is whoever holds this phone, so on the blue pip's
+## a letter from {blue_name} to {orange_name} is from the orange pip to the blue one.
+func called_here() -> Dictionary:
+	var me := _mine()
+	return _called(_friend_name(), me, me)
+
+## The name on each pip's tag as it speaks, by slot, whoever the words call orange.
+func tags() -> Dictionary:
+	var said := _called(_friend, _me, "p0")
+	return {"p0": said.orange_name, "p1": said.blue_name}
+
+## A line that stands on the screen while a turn is played, with the names in it. Asked for every tick, so they are read when
+## another turn is shown, when the screen changes its mode, and by read_names_again(), never in between.
+func standing(text: String) -> String:
+	if not CastNames.names_pip(text): return text
+	var shown: int = host.sim.get_instance_id() if host.sim != null else 0
+	if _standing.is_empty() or _standing.shown != shown or _standing.mode != host.mode: _standing = {"shown": shown, "mode": host.mode, "said": called_here()}
+	return CastNames.put(text, _standing.said)
+
+## The name of `slot`'s pip, read as standing() does.
+func name_of(slot: String) -> String:
+	return standing("{orange_name}" if slot == _mine() else "{blue_name}")
+
+var _standing := {}
+
+## Has the next standing() read the names afresh: a friend may have joined, or changed theirs, within the turn.
+func read_names_again() -> void:
+	_standing = {}
+
+## The slot of the pip being played: this phone's own in a room, and solo the one the journey's turn steers, also while another
+## turn plays back before it. With no turn to play (a saved replay, a finished level) it is the pip of the turn shown.
+func _playing() -> String:
+	if host.online_session != null: return _mine()
+	var slot: String = host.journey.player_slot() if host.mode != "replay" and host.journey != null and host.journey.has_method("player_slot") else ""
+	if slot.is_empty() and host.sim != null: slot = str(host.sim.get("active_slot"))
+	return "p1" if slot == "p1" else "p0"
+
+## `me`: this player's slot, `orange`: the slot the words call orange. A pip with no player's name has the list's for its own colour.
+func _called(friend: String, me: String, orange: String) -> Dictionary:
+	var own := DisplayNames.short(checked_name())
+	var pips := CastNames.called({"orange_name": own if me == "p0" else friend, "blue_name": friend if me == "p0" else own})
+	var first := _playing() == "p0"
+	pips[CastNames.PLAYED] = pips.orange_name if first else pips.blue_name
+	if host.online_session == null: pips[CastNames.OTHER] = pips.blue_name if first else pips.orange_name
+	else: pips[CastNames.OTHER] = friend if not friend.is_empty() else CastNames.UNNAMED
+	if orange != "p0": pips.merge({"orange_name": pips.blue_name, "blue_name": pips.orange_name}, true)
+	if not own.is_empty(): pips.name = own
+	return pips
+
+## "" in solo, and where a name tag has only a stand-in ("a friend", or "A player" for a hidden name): that pip goes by the list's.
+func _friend_name() -> String:
+	if host.online_session == null or not host.journey.has_method("snapshot"): return ""
+	var shown: String = host._waiting_partner_name(host.journey.snapshot())
+	return DisplayNames.short(shown) if shown not in [FriendNicknames.FALLBACK, PlayerCopy.PUBLIC_A_PLAYER] else ""
 
 # --- Who is who ------------------------------------------------------------
 
 ## Read once as a turn or a talk starts, so a changed personality counts from the next one.
 func _cast() -> void:
 	_me = _mine()
-	_tempers = {_me: Personality.own(host.settings), _other(_me): Personality.SOLO_FRIEND if host.online_session == null else ""}
+	_tempers = {_me: Personality.own(host.settings), _other(_me): Personality.SOLO_FRIEND if host.online_session == null else Personality.of_friend(host.journey.get("partner_personality"))}
+	_friend = _friend_name()
 
 ## A script's speakers as the pips here. "orange" is whoever holds this phone and "blue" the friend, whatever their colours,
 ## except in a talk whose cue is "fixed" (a picture in it shows which pip did it). "pip" is whose turn it is, "friend" the other.
@@ -474,9 +539,10 @@ func mine() -> String:
 
 func _mine() -> String:
 	if host.online_session == null: return "p0"
-	var room: Dictionary = host.journey.snapshot() if host.journey.has_method("snapshot") else {}
 	var turns: Dictionary = host.journey.open_turns() if host.journey.has_method("open_turns") else {}
-	return str(turns.get("player_slot", room.get("player_slot", "p0")))
+	if turns.has("player_slot"): return str(turns.player_slot)
+	# The room is a whole copy: only read where the turns do not say.
+	return str(host.journey.snapshot().get("player_slot", "p0")) if host.journey.has_method("snapshot") else "p0"
 
 ## The pip that is not this phone's.
 func friend_slot() -> String:
@@ -526,7 +592,7 @@ func _say(line: Dictionary) -> void:
 	for next: Dictionary in _spoken([line], false):
 		for each: Dictionary in [next] + next.get("then", []):
 			line_due.emit(each)
-			bubbles.add(who(str(each.speaker)), TalkCues.words(each, checked_name()), str(each.get("mood", "normal")), str(line.get("talk", "")), str(each.get("cue", "")), _listeners(each), _does(each), float(line.get("louder", 0.0)), _said_to(each))
+			bubbles.add(who(str(each.speaker)), TalkCues.words(each, called()), str(each.get("mood", "normal")), str(line.get("talk", "")), str(each.get("cue", "")), _listeners(each), _does(each), float(line.get("louder", 0.0)), _said_to(each))
 	_fixed = held
 	_listen()
 	_show_bubbles()
@@ -569,7 +635,7 @@ static func _shakes(id: String, action: String) -> bool:
 
 ## What a line asks for (services/talk_actions.gd), by the figures here.
 func _does(line: Dictionary) -> Array:
-	return TalkCues.acts(line, checked_name()).map(func(act: Dictionary) -> Dictionary: return act.merged({"who": who(str(act.who))}, true))
+	return TalkCues.acts(line, called()).map(func(act: Dictionary) -> Dictionary: return act.merged({"who": who(str(act.who))}, true))
 
 ## Who or what an action of `id` is at (talk_acts.gd aimed): a spot of the talk file, or whoever `to` names, else whoever
 ## stands nearest. At somebody it keeps its face to the camera, as it does while it talks.
@@ -697,7 +763,7 @@ func _sound_word(line: Dictionary) -> void:
 	var thing := host.world.find_child(str(line.of), true, false) as Node3D
 	if thing == null: return
 	var layer := _play_layer()
-	var word := SoundWord.new(TalkCues.words(line, checked_name()))
+	var word := SoundWord.new(TalkCues.words(line, called()))
 	word.name = "SoundWord"
 	word.reduced = bool(host.settings.get("reduced_motion", false))
 	word.room = _room.bind(layer)
@@ -814,6 +880,7 @@ func _open(lines: Array, visiting := false) -> void:
 	view.reduced = bool(host.settings.get("reduced_motion", false))
 	view.soundscape = host.soundscape
 	view.sounds = _sounds
+	view.players = tags
 	view.add_to_group(TalkShot.TalkCamera.SCREEN)
 	host.overlay.add_sibling(view)
 	host.overlay.get_parent().move_child(view, host.overlay.get_index())
@@ -966,7 +1033,7 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	if line.has("window"): _open_window(line.window)
 	var mood := str(line.get("mood", "normal"))
 	var shown := line
-	var text := TalkCues.words(line, checked_name())
+	var text := TalkCues.words(line, called())
 	var moment := str(line.get("place", "")) == "moment"
 	var to := _said_to(line)
 	var about := _about(line)
@@ -986,7 +1053,8 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	# A "beat": they are quiet for so long (seconds) before they say it.
 	wait = maxf(wait, float(line.get("beat", 0.0)))
 	if is_instance_valid(_arrival): wait = maxf(wait, _arrival.time_left())
-	_act(id, mood, seconds + wait, true)
+	# A sound in a bubble is not said, so whoever makes it goes on with what they were doing (talk_bubbles.gd has the same).
+	if not line.has("cue") or str(line.get("place", "")) != "bubble": _act(id, mood, seconds + wait, true)
 	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)), wait)
 
 ## The air of the talk whose first line this is, under its screen: a level that opens with it is never seen without.

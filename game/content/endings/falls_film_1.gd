@@ -8,9 +8,9 @@ const LADDER_TOP := [20.21, 1.2, -0.78]
 const LADDER_OVER := [20.21, 1.2, -0.08]
 const LADDER_FOOT := [20.21, 0.0, 0.87]
 const ISLE := [19.5, 0.0, 2.2]
-## The spot on the island, and what is looked at from there (content/story/the_falls.gd).
+## The spot on the island and the way it stands there from then on, face to the wall (content/story/the_falls.gd).
 const STOP := [17.0, 0.0, 4.3]
-const LOOKS := [15.5, 0.0, 6.9]
+const WALL := [17.0, 0.0, -0.1]
 const RUN := 2.3
 const DOWN := 1.7
 ## How long each of those takes.
@@ -36,8 +36,7 @@ const DATA := {
 		{"do": "actor", "id": "otter", "path": [ISLE, STOP], "gait": "run", "speed": RUN, "steps": "stone", "together": true},
 		{"do": "camera", "at": [17.0, 0.6, 4.1], "size": 3.0, "time": OVER, "ease": "out"},
 		{"do": "wait", "time": OVER},
-		{"do": "actor", "id": "otter", "parts": {"Wet": true}, "together": true},
-		{"do": "actor", "id": "otter", "toward": [20.0, 0.0, 6.5], "clip": "surprised", "for": 1.2},
+		{"do": "actor", "id": "otter", "toward": WALL, "clip": "tail_hug", "for": 1.2},
 		{"do": "wait", "time": 1.2},
 		{"do": "face", "who": "other", "toward": STOP},
 		{"do": "camera", "who": "other", "size": 3.0, "time": 0.8},
@@ -47,7 +46,7 @@ const DATA := {
 		{"do": "pose", "who": "other", "hop": 0.45},
 		{"do": "wait", "time": 0.8},
 		{"do": "pose", "who": "other", "hop": 0.45},
-		{"do": "actor", "id": "otter", "toward": LOOKS, "clip": "thinking", "for": 2.6, "together": true},
+		{"do": "actor", "id": "otter", "toward": WALL, "clip": "shake_head", "for": 2.6, "together": true},
 		{"do": "camera", "at": [17.0, 0.6, 4.1], "size": 2.6, "time": 0.8},
 		{"do": "wait", "time": 2.4},
 	],

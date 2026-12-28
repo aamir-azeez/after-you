@@ -60,9 +60,10 @@ func _layout() -> void:
 	var top_gap := (_line_height() - font.get_height(font_size)) * 0.5
 	# Pieces glued to the one before (no space) move to a new line with it.
 	var groups: Array = []
-	for piece: Dictionary in _pieces:
-		if piece.space or groups.is_empty(): groups.append([])
-		groups[-1].append(piece)
+	for whole: Dictionary in _pieces:
+		for piece: Dictionary in _broken(whole, width):
+			if piece.space or groups.is_empty(): groups.append([])
+			groups[-1].append(piece)
 	for group: Array in groups:
 		var group_width := 0.0
 		for piece: Dictionary in group: group_width += _width(piece)
@@ -79,6 +80,15 @@ func _layout() -> void:
 	_lines = line + 1 if not _placed.is_empty() else 0
 	update_minimum_size()
 	queue_redraw()
+
+## `piece` in as many as it takes to fit `width`: one word can be a long name.
+func _broken(piece: Dictionary, width: float) -> Array:
+	if _width(piece) <= width: return [piece]
+	var letters := str(piece.text).length() - 1
+	while letters > 1 and _width(piece.merged({"text": str(piece.text).left(letters)}, true)) > width: letters -= 1
+	if letters < 1: return [piece]
+	var rest: Dictionary = piece.merged({"text": str(piece.text).substr(letters), "space": true}, true)
+	return [piece.merged({"text": str(piece.text).left(letters)}, true)] + _broken(rest, width)
 
 func _width(piece: Dictionary) -> float:
 	var used: Font = _italic if piece.emphasis else font

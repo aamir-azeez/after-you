@@ -37,6 +37,8 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
 const CoverArt = preload("res://presentation/kit/world_cover_art.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const CastNames = preload("res://services/cast_names.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const WorldPickerMulti = preload("res://presentation/world_picker_multi.gd")
 
 const FLORA := "flora"
@@ -747,7 +749,8 @@ func open_letter(index: int) -> void:
 	letter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(letter)
 	_letter = letter
-	letter.configure(str(entries[index].get("title", key)), Registry.letter(key), HEADING, reduced_motion, back_tag)
+	var called := CastNames.called({"orange_name": DisplayNames.shared().own_checked()})
+	letter.configure(str(entries[index].get("title", key)), CastNames.fill_all(Registry.letter(key), called), HEADING, reduced_motion, back_tag)
 	back_tag.pressed.connect(close_letter)
 
 func close_letter() -> void:

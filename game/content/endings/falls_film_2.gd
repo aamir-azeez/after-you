@@ -1,7 +1,7 @@
 extends RefCounted
 ## A short film (services/ending_scene.gd). Points are the level's own metres.
 
-## Where the pip stands, where the otter comes from and to, and the way he holds a thing out (his feet the origin, z ahead).
+## Where the pip stands, where the otter comes from and to, and the way she holds a thing out (her feet the origin, z ahead).
 const PIP := [15.3, 0.0, 3.6]
 const OTTER := [17.0, 0.0, 4.3]
 const NEAR := [16.6, 0.0, 3.55]

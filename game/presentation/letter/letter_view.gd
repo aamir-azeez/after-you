@@ -73,6 +73,7 @@ var _tween: Tween
 ## Back button, which this view wears as the tag. The letter may carry "to" (the
 ## envelope's address line) and "from" (a name written under the sign-off); the
 ## caller sets them where the letter is from a friend, so this view knows no mode.
+## A story letter's own "hello" stands in the greeting's place, and its "ps" under the names.
 ## It may also carry "cue", a fixed sound cue played once when the paper is out.
 func configure(title: String, letter: Dictionary, title_font: Font, reduced_motion: bool, back: Button) -> void:
 	_letter = letter
@@ -269,10 +270,13 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 12)
 	sheet.add_child(lines)
-	if not str(letter.get("greeting", "")).is_empty(): lines.add_child(_pen_label(str(letter.greeting), GREETING_SIZE, HORIZONTAL_ALIGNMENT_LEFT, letter.has("to")))
+	var hello := str(letter.get("hello", ""))
+	var greeting := hello if not hello.is_empty() else str(letter.get("greeting", ""))
+	if not greeting.is_empty(): lines.add_child(_pen_label(greeting, GREETING_SIZE, HORIZONTAL_ALIGNMENT_LEFT, letter.has("to") or not hello.is_empty()))
 	body = LetterText.new()
 	body.name = "LetterBody"
-	body.configure(str(letter.get("body", "")), PEN, BODY_SIZE, INK, LetterPaper.RULE)
+	var words := str(letter.get("body", ""))
+	body.configure(words, PenFont.for_text(Emphasis.plain(words)), BODY_SIZE, INK, LetterPaper.RULE)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_child(body)
 	# A story letter (services/level_words.gd) has a sender under its own sign-off: the two sit close and a size down, so a
@@ -290,6 +294,11 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 		var written := _pen_label(from, SENDER_SIZE if told else GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT, true)
 		written.name = "LetterFrom"
 		signed.add_child(written)
+	var ps := str(letter.get("ps", ""))
+	if not ps.is_empty():
+		var after := _pen_label(PlayerCopy.LETTER_PS % ps, BODY_SIZE, HORIZONTAL_ALIGNMENT_LEFT, true)
+		after.name = "LetterPS"
+		lines.add_child(after)
 	# An optional badge (the award letter's) sits centred under the last line, on the paper so it comes out with it.
 	if letter.get("badge", "") == "award":
 		var badge := BadgeArt.make(BADGE_WIDTH)

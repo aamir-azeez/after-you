@@ -27,6 +27,7 @@ extends RefCounted
 ## Each line in play speaks once per visit to the level. This only watches: it never pauses, steps or reads input for the game.
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkActions = preload("res://services/talk_actions.gd")
+const CastNames = preload("res://services/cast_names.gd")
 signal line_due(line: Dictionary)
 ## A talk that holds the level is due while the level plays: its id for talk().
 signal talk_due(id: String)
@@ -270,14 +271,14 @@ func _try(index: int, state: Dictionary = {}) -> void:
 		if _cues[other].get("talk") == cue.talk: _said[other] = true
 	talk_due.emit(str(cue.talk))
 
-## `line`'s words for a player called `name`, or for one with no name to use.
-static func words(line: Dictionary, name: String) -> String:
-	var text := str(line.get("text", ""))
-	if not text.contains("{name}"): return text
-	return text.replace("{name}", name) if not name.is_empty() else str(line.get("text_without_name", ""))
+## `line`'s words with the names of `called` (services/cast_names.gd called()), or its words for a player with no {name} to use.
+static func words(line: Dictionary, called: Dictionary) -> String:
+	return CastNames.put(str(line.get("text_without_name" if _nameless(line, called) else "text", "")), called)
 
-## What `line` asks for as it is said with words(line, name): services/talk_actions.gd take().
-static func acts(line: Dictionary, name: String) -> Array:
-	var text := str(line.get("text", ""))
-	if text.contains(TalkActions.NAME) and name.is_empty(): return line.get("acts_without_name", [])
-	return TalkActions.moved(line.get("acts", []), text, name)
+static func _nameless(line: Dictionary, called: Dictionary) -> bool:
+	return not called.has("name") and str(line.get("text", "")).contains("{name}")
+
+## What `line` asks for as it is said with words(line, called): services/talk_actions.gd take().
+static func acts(line: Dictionary, called: Dictionary) -> Array:
+	var bare := _nameless(line, called)
+	return TalkActions.moved(line.get("acts_without_name" if bare else "acts", []), str(line.get("text_without_name" if bare else "text", "")), called)

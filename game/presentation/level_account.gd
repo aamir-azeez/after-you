@@ -29,6 +29,10 @@ var _client: RefCounted
 static func hand_over(main: Node) -> void:
 	_next = {} if main == null or main.api == null else {"scope": main._names_scope(), "base_url": main.api.base_url, "player_id": main.api.player_id, "device_token": main.api.device_token}
 
+## Who is signed in, as handed over and not taken yet, for a level that only wants the name: nothing is made and no server asked.
+static func handed() -> Dictionary:
+	return _next.get("scope", {})
+
 ## The level's own, added under it, or null when nobody was signed in or it was taken already.
 static func take(of: Node) -> Node:
 	var given := _next

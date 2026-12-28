@@ -4,12 +4,15 @@ extends RefCounted
 ## pictures is the level's story file (content/story/layer.gd). A file is one level of the story script as it is:
 ##   {"id", "scenes": [{"trigger", "lines": [...]}], "cues": {}, "cast": {}, "sounds": {}}
 ##   line      {"speaker", "mood" (presentation/feelings.gd), "place": "panel", "bubble" or "moment", "text": [pages, one tap each]}, or "variants"
-##             {personality: [pages]} for "text"; "text_without_name" beside a text that uses {name}; "listeners" {speaker: feeling} for
-##             who only hears it and shows it (they jump when it is shouted)
+##             {personality: [pages]} for "text", or "pairs" {the other pip's personality: {the speaker's own: [pages]}} for an answer
+##             that goes by how both of them are; "text_without_name" beside a text that uses {name}; {orange_name} and {blue_name}
+##             are the pips' (services/cast_names.gd); "listeners" {speaker: feeling} for who only hears it and shows it (they jump
+##             when it is shouted)
 ##             "cue": a sound of services/sound_cues.gd played for the line in place of a voice; a text written "*CRUNCH*" is one
 ##   choice    {"choice": "orange" or "blue", "options": [{"text" or "variants": one string each, "leads_to": [lines]}]}
 ##   picture   {"picture": what the art shows here, "kind", "look"}: never drawn as words. "kind" says who draws it and "look" which
 ##             one, {"kind": "film", "look": a film's name}; with neither the talk goes straight on (level_talk.gd picture_due)
+##   any line or picture may have a "mark", the name the story file knows it by (content/story/layer.gd)
 ## One scene is one talk; its trigger is its id. "cues" adds to a trigger what the script leaves open: {"on": "spot", "at":
 ## [x, z] cm, "near": cm, "surface": floor, "stage"} for a place, "fixed": true when "orange" and "blue" are the pips of
 ## those colours (else they are the player and their friend), "view": "level" to keep the level's own camera, "walk":
@@ -31,6 +34,8 @@ const PLAYER := "orange"
 const FRIEND := "blue"
 ## The speakers that are pips here, not characters.
 const PIPS := [PLAYER, FRIEND, "pip", "friend", "both"]
+## Whom a pip answers in a line of "pairs".
+const OTHER := {PLAYER: FRIEND, FRIEND: PLAYER, "pip": "friend", "friend": "pip"}
 ## Tests read their own folder.
 static var folder := FOLDER
 
@@ -137,7 +142,8 @@ static func spoken(source: Array, personalities: Dictionary, answers_for: Array 
 	var result: Array = []
 	for index in source.size():
 		var line: Dictionary = source[index].duplicate()
-		_word(line, str(personalities.get(line.get("speaker", ""), "")))
+		var speaker := str(line.get("speaker", ""))
+		_word(line, str(personalities.get(speaker, "")), str(personalities.get(OTHER.get(speaker, ""), "")))
 		_ask(line)
 		var picked: Array = []
 		if line.has("replies"):
@@ -168,7 +174,10 @@ static func _ask(line: Dictionary) -> void:
 	var said := str(text.back()) if text is Array and not text.is_empty() else str(text)
 	if TalkActions.take(said).text.ends_with("?"): line.mood = "thinking"
 
-static func _word(line: Dictionary, temper: String) -> void:
+static func _word(line: Dictionary, temper: String, other: String = "") -> void:
+	if line.get("pairs") is Dictionary:
+		line.variants = line.pairs.get(other, line.pairs.get(Personality.NEUTRAL, {}))
+		line.erase("pairs")
 	if not line.get("variants") is Dictionary: return
 	var variants: Dictionary = line.variants
 	line.erase("variants")

@@ -789,7 +789,7 @@ func _open_stamp_book() -> void:
 	overlay.add_child(stamp_page)
 	_mark_screen_back(stamp_page.back_button)
 	_stamp_scene = StampScene.new()
-	_stamp_scene.open(stamp_page, soundscape, bool(saves.data.settings.get("reduced_motion", false)), func() -> Button: return _button(PlayerCopy.TALK_SKIP, Callable(), false))
+	_stamp_scene.open(stamp_page, soundscape, bool(saves.data.settings.get("reduced_motion", false)), func() -> Button: return _button(PlayerCopy.TALK_SKIP, Callable(), false), saves.data.settings)
 
 ## Picture mode over Home: the island's pips hold still while it is open.
 func _open_picture() -> void:

@@ -4,5 +4,7 @@
  "otter": {"name": "the otter"},
  "crab": {"name": "the crab"},
  "frog": {"name": "Dennis"},
- "plant": {"name": "Gerald"}
+ "plant": {"name": "Gerald"},
+ "orange": {"name": "Spud", "pip": true},
+ "blue": {"name": "Dibs", "pip": true}
 }

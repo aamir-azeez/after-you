@@ -136,6 +136,27 @@ static func mark_cap() -> int:
 ## Returns its node.
 static func wear(look: RefCounted, overrides: Dictionary) -> MultiMeshInstance3D:
 	var made := recipe(overrides)
+	var node := _marks(made)
+	look.attach(look.root(), node)
+	if look.place() != PipOutfit.WORLD:
+		_sample(node, made)
+		return node
+	var walk := _on_floor(node, made)
+	look.set_trail_walk(walk)
+	look.travel(func(worn: RefCounted, _at: Vector3, delta: float, reduced: bool) -> void: walk.step(delta, reduced, worn.slot_seed()))
+	look.on_reset(func(_worn: RefCounted) -> void: walk.clear())
+	return node
+
+## Marks of `overrides` (a recipe) that `by` leaves on the floor without a pip's steps: whoever has the Walk drops them and
+## moves it on (kit/wet.gd).
+static func lay(by: Node3D, overrides: Dictionary) -> Walk:
+	var made := recipe(overrides)
+	var node := _marks(made)
+	by.add_child(node)
+	return _on_floor(node, made)
+
+## The recipe's node: MAX_MARKS marks, none laid.
+static func _marks(made: Dictionary) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
 	node.name = NODE_NAME
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -157,23 +178,20 @@ static func wear(look: RefCounted, overrides: Dictionary) -> MultiMeshInstance3D
 	Kit.set_own(node, &"trail_spin", deg_to_rad(float(made.spin)))
 	Kit.set_own(node, &"trail_color_a", _raw(colors[0]))
 	Kit.set_own(node, &"trail_color_b", _raw(colors[1]))
-	look.attach(look.root(), node)
-	if look.place() != PipOutfit.WORLD:
-		_sample(node, made)
-		return node
+	return node
+
+## `node`'s marks stay where they are laid.
+static func _on_floor(node: MultiMeshInstance3D, made: Dictionary) -> Walk:
 	node.top_level = true
-	node.global_transform = Transform3D.IDENTITY
+	node.transform = Transform3D.IDENTITY
 	# Drawn (every mark dead, so nothing shows) for its first frames, with
 	# bounds no camera culls, so GL compiles the instanced program while the
 	# stage loads rather than at the first mark mid walk (Walk.WARM_STEPS).
 	node.visible = true
 	node.custom_aabb = AABB(-Vector3.ONE * 10000.0, Vector3.ONE * 20000.0)
 	var walk := Walk.new(node, made)
-	look.set_trail_walk(walk)
 	node.set_meta(WALK_META, walk)
-	look.travel(func(worn: RefCounted, _at: Vector3, delta: float, reduced: bool) -> void: walk.step(delta, reduced, worn.slot_seed()))
-	look.on_reset(func(_worn: RefCounted) -> void: walk.clear())
-	return node
+	return walk
 
 ## DEFAULTS with `overrides` over them. An unknown field, an unknown shape or
 ## no id is an error (the defaults stand in).
@@ -344,9 +362,9 @@ class Walk:
 		node.visible = warm > 0
 
 	## The pip's step: a mark at `spot` (where its footprint would go), the
-	## surface rising `pitch` radians along `yaw`. False when the low tier skips
-	## this step.
-	func drop(spot: Vector3, yaw: float, pitch: float) -> bool:
+	## surface rising `pitch` radians along `yaw`, `size` of the recipe's. False
+	## when the low tier skips this step.
+	func drop(spot: Vector3, yaw: float, pitch: float, size := 1.0) -> bool:
 		steps += 1
 		if _low and steps % LOW_EVERY != 0: return false
 		var look := mark_look(made, number, pip_key)
@@ -354,7 +372,7 @@ class Walk:
 		var index := number % cap
 		var custom := Color(clock, float(look.turn), float(look.heading), float(look.tint))
 		var right := Vector3(cos(yaw), 0, -sin(yaw))
-		node.multimesh.set_instance_transform(index, Transform3D(Basis(right, -pitch), spot))
+		node.multimesh.set_instance_transform(index, Transform3D(Basis(right, -pitch).scaled_local(Vector3.ONE * size), spot))
 		node.multimesh.set_instance_custom_data(index, custom)
 		if spots.size() < cap:
 			spots.append(spot)

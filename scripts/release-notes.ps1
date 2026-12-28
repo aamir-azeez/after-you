@@ -52,6 +52,8 @@ function Get-CastText([string]$Repository, [string]$Text) {
     $capital = { param($Words) $Words.Substring(0, 1).ToUpperInvariant() + $Words.Substring(1) }
     $names = [IO.File]::ReadAllText((Join-Path $Repository 'game/content/cast_names.json'), [Text.UTF8Encoding]::new($false)) | ConvertFrom-Json
     foreach ($entry in $names.PSObject.Properties) {
+        # A pip goes by its player's name, which no release text knows.
+        if ($entry.Value.PSObject.Properties.Name -contains 'pip') { continue }
         $name = [string]$entry.Value.name
         $short = if ($entry.Value.PSObject.Properties.Name -contains 'short') { [string]$entry.Value.short } else { $name }
         $forms = @{ '' = $name; '_short' = $short; '_tag' = (& $capital ($name -creplace '^the ', '')) }
