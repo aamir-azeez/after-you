@@ -29,13 +29,15 @@ static func letter(chapter_key: String) -> Dictionary:
 	return told
 
 ## A line of a chapter's turn as the player reads it: PlayerCopy.from_canonical, with a hint in the story's words when it has
-## them. The first of several steps is only a nudge, so one
-## line shows the second, which says what to do.
+## them.
 static func line(chapter_key: String, value: String, solo: bool) -> String:
-	var said := _hint(chapter_key, PlayerCopy.from_canonical(value), solo)
+	var said := hint(chapter_key, value, solo)
 	return PlayerCopy.from_canonical(value, solo) if said.is_empty() else said
 
-static func _hint(chapter_key: String, today: String, solo: bool) -> String:
+## The story's words for that line, "" for none. The first of several steps is only a nudge, so one line shows the second,
+## which says what to do.
+static func hint(chapter_key: String, value: String, solo: bool) -> String:
+	var today := PlayerCopy.from_canonical(value)
 	var hints: Dictionary = _of(chapter_key).get("hints", {})
 	if hints.is_empty() or not _names.has(today): return ""
 	var names: Array = _names[today]

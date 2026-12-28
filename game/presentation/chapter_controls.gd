@@ -161,7 +161,9 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	chapter_label.text = title
 	turn_progress.reduced_motion = bool(settings.get("reduced_motion", false))
 	turn_progress.set_remaining(remaining, float(state.get("duration_ticks", 600)) / 30.0)
-	hint_label.text = LevelWords.line(chapter_key, str(state.get("message", "")), solo)
+	var message := str(state.get("message", ""))
+	var story := LevelWords.hint(chapter_key, message, solo)
+	hint_label.text = PlayerCopy.from_canonical(message, solo) if story.is_empty() else story
 	var objective: Dictionary = state.get("objective_display", {})
 	# Open turns (they alone count turn_number) have no bell, so no card for it under a level's own name either.
 	# Hidden here: the snapshot keeps these words, which the replay goldens record.
