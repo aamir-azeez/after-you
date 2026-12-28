@@ -1268,8 +1268,6 @@ func _fold_static_scenery() -> Dictionary:
 		# Pipes still to be laid at the first present read the boxes of the
 		# meshes the terrain draws now, before they fold into batches.
 		control_links.before_fold()
-		# A finished chapter's last scene may take a while to rebuild: its letters fold as they do in play, not after.
-		if _marks_fold() and not home_view: lay_marks()
 		_fold_job = StaticBatch.start(terrain, owners, _fold_options())
 		if _fold_job.is_empty(): return {}
 		_fold_held_usec = frame_budget_usec(DisplayServer.screen_get_refresh_rate(), 0)

@@ -3658,6 +3658,8 @@ func _start_final_scene() -> bool:
 	var thread := Thread.new()
 	if thread.start(Callable(Journey, "build_final_scene").bind(job)) != OK: return false
 	_scene_thread = thread
+	# The world shows its first state only once the worker is done; its letters still fold with the scenery, as in play.
+	world.lay_marks()
 	mode = "turn_wait"
 	var card := _card(PlayerCopy.LIGHTHOUSE_PREVIEW_DA74C3A728FC, "")
 	for line: Node in card.get_children():
