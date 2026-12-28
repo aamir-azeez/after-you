@@ -59,6 +59,8 @@ class Talk extends RefCounted:
 		asked.append(id)
 		then = go_on
 	func closing(go_on: Callable) -> void: tell("closing", go_on)
+	var unheard: Array = []
+	func due(id: String) -> bool: return id in unheard
 	func over() -> void:
 		var go_on := then
 		then = Callable()
@@ -116,6 +118,7 @@ func _run() -> void:
 	var setup := _world()
 	_actors(setup)
 	_carried(setup)
+	_held(setup)
 	_hurrah(setup)
 	_in_play()
 	_lick(setup)
@@ -330,6 +333,35 @@ func _actors(setup: Dictionary) -> void:
 			_check(setup.world.talkers.size() == 1 and keeper.position.is_equal_approx(stood.origin) and keeper.visible, "The keeper is back where the level has it, and nobody else")
 		_check(ends[0] == ends[1] and ends[0] == ends[2], "The last frame is one frame, however it is reached: %s" % str(ends))
 
+## A pip holds a thing where it is told to, never over its head on the way: there it goes with the body, and it takes it up and lets go in no jump.
+func _held(setup: Dictionary) -> void:
+	var hold := [0.0, 0.4, 0.4]
+	var under: Array = PROPS.book.at
+	var props := PROPS.merged({"rider": (PROPS.book as Dictionary).merged({"ride": "book", "at": [under[0], float(under[1]) + 0.1, float(under[2]) + 0.2]}, true)})
+	var data := _data([{"do": "face", "who": "carrier", "toward": [9, 0, 0]}, {"do": "wait", "time": 0.5}, {"do": "prop", "id": "book", "follow": "carrier", "hold": hold, "time": 0.4},
+		{"do": "wait", "time": 1.0}, {"do": "walk", "who": "carrier", "to": [1.0, 0, 1.0]}, {"do": "prop", "id": "book", "to": [0, 0, 0], "time": 0.4}, {"do": "wait", "time": 0.6}], {"props": props})
+	var player := _player(setup, data)
+	var book: Node3D = player._props.book
+	var rider: Node3D = player._props.rider
+	player.advance(FRAME)
+	var sits: Vector3 = book.transform.affine_inverse() * rider.position
+	var left := 0.0
+	var pip: Node3D = setup.world.actors[player.slots.carrier]
+	var was := book.global_position
+	var most := 0.0
+	var off := 0.0
+	while player.playing and player.t < player.duration() - FRAME:
+		player.advance(FRAME)
+		most = maxf(most, book.global_position.distance_to(was))
+		was = book.global_position
+		if player.t < 2.0: left = maxf(left, (book.transform.affine_inverse() * rider.position).distance_to(sits))
+		if player.t > 1.0 and player.t < 1.4: off = maxf(off, was.distance_to(pip.upper_body.to_global(EndingScene._point(hold))))
+	_check(off < 0.001, "It is at its hold on the pip (%.3f m off)" % off)
+	_check(left < 0.01, "What rides on it stays on it as it is taken and turned (%.3f m off)" % left)
+	_check(most < 0.5, "It never jumps there or back (%.2f m)" % most)
+	_check(EndingScene.carried_by(player.compiled, "book", 1.2).role == "", "A thing at a hold of its own is not the one carried over the head")
+	_done(setup, player)
+
 ## What a character carries (content/story/seats.gd "carries") is one more part of that one, and no prop of the stage.
 func _carried(setup: Dictionary) -> void:
 	var keeper: Node3D = setup.world.talkers[STAND_IN]
@@ -358,7 +390,7 @@ func _close_shot(setup: Dictionary) -> void:
 	_check(light.visible, "They are back after the film")
 	player = _player(setup, _data([near, {"do": "wait", "time": 0.5}]))
 	_play_to(player, 0.3)
-	_check(light.visible, "An ending that is no film keeps them close by")
+	_check(not light.visible, "An ending is no other than a film in that")
 	_done(setup, player)
 	setup.world._fireflies.erase(light)
 	light.free()
@@ -856,6 +888,10 @@ func _flows(setup: Dictionary) -> void:
 	flow.play(func() -> void: pass)
 	_pass_time(flow, 0.2)
 	_check(host.level_talk.asked == ["desk", "closing", "desk"], "Watched once more, it has its talk")
+	host.level_talk.unheard = ["done"]
+	host.level_talk.over()
+	_pass_time(flow, 0.2)
+	_check(host.level_talk.asked[-1] == "closing", "A closing talk never heard is told in it for good, so it is not told again after")
 	host.level_talk.over()
 	flow._player.skip()
 	await process_frame

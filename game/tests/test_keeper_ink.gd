@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_laid()
 	_on_things()
 	_on_pips()
+	_on_pages()
 	print("KEEPER INK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -74,6 +75,17 @@ func _laid() -> void:
 	# The ball itself is faceted: a flat print would stand 0.08 off it at the rim.
 	_check(gaps.min() > -0.004 and gaps.max() < InkCircle.PROUD + 0.004, "It follows the ball (%.4f to %.4f)" % [gaps.min(), gaps.max()])
 	_check(ball.is_ancestor_of(mark), "It goes along with the ball")
+	# A picture stamp's print does the same, its picture whole on it.
+	var holder := Node3D.new()
+	ball.add_child(holder)
+	holder.position.y = 0.5
+	var picture := InkCircle.picture(holder, StandardMaterial3D.new(), 0.3)
+	_check(InkCircle.stamp(holder, ball) >= WHOLE, "A picture on a ball is all on it")
+	var drawn := picture.mesh.surface_get_arrays(0)
+	var shape: PackedVector3Array = drawn[Mesh.ARRAY_VERTEX]
+	var on_picture: PackedVector2Array = drawn[Mesh.ARRAY_TEX_UV]
+	_check(on_picture[0] == Vector2.ZERO and on_picture[-1] == Vector2.ONE and shape.size() == on_picture.size(), "Every bit of the picture is on it")
+	_check(Array(shape).all(func(point: Vector3) -> bool: return absf((holder.transform * point).length() - 0.5) < 0.012), "It follows the ball too")
 	var beside := Node3D.new()
 	root.add_child(beside)
 	beside.position = Vector3(2, 0, 0)
@@ -115,6 +127,29 @@ static func _spec(data: Dictionary, name: String) -> Dictionary:
 	for id: String in data.get("riders", {}):
 		if str(data.riders[id].spec.get("name", "")) == name: return data.riders[id].spec
 	return {}
+
+## Every print of a film on a page (a prop that turns, so what rides it is placed in its own space): inside one half of it, off the fold,
+## and the way up the page is.
+func _on_pages() -> void:
+	var found := 0
+	for file: String in DirAccess.get_files_at(ENDINGS):
+		if not file.ends_with(".gd"): continue
+		var props: Dictionary = load(ENDINGS + file).get_script_constant_map().get("DATA", {}).get("props", {})
+		for id: String in props:
+			var print_: Dictionary = props[id]
+			var page: Dictionary = props.get(str(print_.get("ride", "")), {})
+			if str(print_.get("spec", {}).get("kind", "")) != "stamp_print" or page.is_empty(): continue
+			var off: Array = range(3).map(func(axis: int) -> float: return float(print_.at[axis]) - float(page.at[axis]))
+			var scene: Node3D = load(str(page.model)).instantiate()
+			var lies: AABB = (scene.find_child(str(page.part), true, false) as MeshInstance3D).mesh.get_aabb()
+			scene.free()
+			var half := Rect2(0.0 if off[0] > 0.0 else lies.position.x, lies.position.z, lies.end.x if off[0] > 0.0 else -lies.position.x, lies.size.z)
+			var ink := Rect2(off[0], off[2], 0, 0).grow(float(print_.spec.width) / 200.0)
+			_check(half.encloses(ink), "%s %s lies inside one half of its page (%s in %s)" % [file, id, ink, half])
+			_check(print_.get("rot", [0, 0, 0]) == [0, 0, 0], "%s %s is the way up its page is" % [file, id])
+			_check(off[1] > 0.0 and off[1] < 0.03, "%s %s lies on its page, not in or over it (%.3f)" % [file, id, off[1]])
+			found += 1
+	_check(found >= 1, "The films have prints on pages (%d)" % found)
 
 func _on_pips() -> void:
 	var found := 0

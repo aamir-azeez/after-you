@@ -556,7 +556,7 @@ func _looks() -> void:
 	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside, head), spot, "With no room anywhere it stays on its speaker")
 	_settles()
 
-## A bubble stays on the side it came up on while that is free, and glides when it has to leave.
+## A bubble stays where it came up until its line is over, whoever walks and wherever the view goes.
 func _settles() -> void:
 	var over := Control.new()
 	over.size = Vector2(1600, 720)
@@ -576,62 +576,57 @@ func _settles() -> void:
 	around[0] = Rect2(first, bubble.size)
 	for _frame in 180: bubble.place(head, 1.0 / 60.0)
 	_check(bubble.position.distance_to(first) < 1.0, "Nor does anything that comes under it, ever")
-	_keeps_its_side(over)
+	_keeps_its_place(over)
 	# No room over the speaker or on one side, and somebody on the other: under the speaker, never under the other.
 	var low := Vector2(250, 60)
 	var under := Bubble._clear(Rect2(100, 18, 300, 90), [Rect2(170, 70, 160, 220), Rect2(370, 60, 160, 220)], Rect2(18, 18, 1564, 684), low)
 	_check(under.position.y >= 290.0 and absf(under.get_center().x - low.x) < 150.0, "With no room above it stands under its speaker (%s)" % under)
-	around.clear()
-	_keeps_still(bubble, head)
 	over.free()
 
-## One line, its speaker walking past the middle and back with others about: it stays on the side it came up on.
-func _keeps_its_side(over: Control) -> void:
-	for way: float in [1.0, -1.0]:
-		var others: Array = []
-		var bubble := Bubble.new("nobody", "One whole line of words to read.", "normal", Control.new())
-		bubble.set_process(false)
-		bubble.avoid = func() -> Array: return others
-		over.add_child(bubble)
-		var from := Vector2(800 - 220 * way, 330)
-		# Somebody over them and somebody on the side they walk away from, so it comes up on the side they walk to.
-		others.append(Rect2(from.x - 60, 90, 120, 200))
-		others.append(Rect2(from.x - 60 - 200 * way, 250, 120, 200))
-		others.append(Rect2(from.x - 60, 340, 120, 400))
-		bubble.place(from)
-		var side := signf(bubble.position.x + bubble.size.x * 0.5 - from.x)
-		var changed := 0
-		var jumped := 0.0
-		var head := from
-		for frame in 480:
-			head.x = from.x + 440.0 * way * (1.0 - absf(frame / 240.0 - 1.0))
-			others[1] = Rect2(bubble.position, bubble.size) if frame % 90 > 40 else Rect2(0, 0, 4, 4)
-			var was := bubble.position
-			bubble.place(head, 1.0 / 60.0)
-			jumped = maxf(jumped, bubble.position.distance_to(was))
-			if signf(bubble.position.x + bubble.size.x * 0.5 - head.x) != side: changed += 1
-		_check(side == way and changed == 0 and jumped < 12.0, "A line keeps its side while its speaker walks past the middle and back (side %.0f, %d frames on the other, at most %.1f px a frame)" % [side * way, changed, jumped])
-		bubble.free()
-
-## Steps and hops of its speaker move a bubble nowhere; one who walks off is followed with no jerk, and it rests again beside them.
-func _keeps_still(bubble: Control, head: Vector2) -> void:
-	var rests := bubble.position
+## The view goes along with somebody who runs, turns away from the speaker and loses them: the line stays in its one place, and
+## the next one of the talk comes up there too, or as near as is free.
+func _keeps_its_place(over: Control) -> void:
+	var others: Array = []
+	var make := func(words: String) -> Control:
+		var made := Bubble.new("nobody", words, "normal", Control.new())
+		made.set_process(false)
+		made.avoid = func() -> Array: return others
+		over.add_child(made)
+		return made
+	var bubble: Control = make.call("One whole line of words to read.")
+	var head := [Vector2(1300, 330)]
+	bubble.follow = func() -> Variant: return head[0]
+	bubble._process(0.5)
+	var first := bubble.position
 	var most := 0.0
+	var gone := 0
 	for frame in 240:
-		bubble.place(head + Vector2(sin(frame * 0.05) * 60.0, -absf(sin(frame * 0.3)) * 30.0), 1.0 / 60.0)
-		most = maxf(most, bubble.position.distance_to(rests))
-	_check(most < 0.01, "A bubble keeps still over somebody who steps and hops (%.1f px)" % most)
-	var was := bubble.position
-	var speed := Vector2.ZERO
-	var jerk := 0.0
-	for frame in 300:
-		bubble.place(head + Vector2(minf(frame * 3.0, 450.0), -absf(sin(frame * 0.3)) * 12.0 if frame < 150 else 0.0), 1.0 / 60.0)
-		var moved := bubble.position - was
-		was = bubble.position
-		jerk = maxf(jerk, (moved - speed).length())
-		speed = moved
-	_check(jerk < 1.2, "It comes along smoothly with one who walks off (%.2f px a frame)" % jerk)
-	_check(speed == Vector2.ZERO and absf(bubble.position.x - rests.x - 450.0) < Bubble.HOLDS.x, "and rests beside them (%.0f px on)" % (bubble.position.x - rests.x))
+		head[0] = null if frame > 200 else Vector2(1300 - frame * 9.0, 330 - absf(sin(frame * 0.3)) * 60.0 + frame)
+		others.assign([Rect2(1300 - frame * 9.0, 340 + frame, 120, 200)])
+		bubble._process(1.0 / 60.0)
+		most = maxf(most, bubble.position.distance_to(first))
+		if not bubble.visible: gone += 1
+	_check(most < 0.01 and gone == 0, "A line keeps one place while the view and its speaker move (%.1f px, away %d frames)" % [most, gone])
+	others.clear()
+	var next: Control = make.call("Another.")
+	next.after = bubble.stands
+	next.place(Vector2(200, 600))
+	_check(next.stands.distance_to(bubble.stands) < 1.0, "The talk's next line comes up where the last one stood")
+	var third: Control = make.call("One more.")
+	others.append(Rect2(next.stands, Vector2(60, 60)))
+	third.after = next.stands
+	third.place(Vector2(200, 600))
+	_check(not Rect2(third.stands, third.size).intersects(others[0]) and third.stands.distance_to(next.stands) < 260.0, "or right beside that when somebody is there now (%s)" % third.stands)
+	others.clear()
+	var far: Control = make.call("Out here.")
+	far.place(Vector2(-400, 1200))
+	_check(absf(far.position.x + far.size.x * 0.5 - 800.0) < 200.0 and far.position.y < 360.0, "Somebody out of the picture is read in the middle of it, not in a corner (%s)" % far.position)
+	# Its line over, it fades where it is, though who said it is off to the next stage.
+	bubble.follow = func() -> Vector2: return Vector2(18000.0, 200.0)
+	bubble.close()
+	bubble._process(1.0 / 60.0)
+	_check(bubble.visible and bubble.position.distance_to(first) < 0.01, "A bubble that fades goes nowhere")
+	for made: Control in [bubble, next, third, far]: made.free()
 
 ## Nobody hides anybody as a talk starts: who steps aside and where, or how far round the camera goes.
 func _room() -> void:
@@ -665,6 +660,7 @@ func _room() -> void:
 	var round_ := Room.turned(line, yaw, pitch)
 	_check(not is_equal_approx(round_, yaw) and Room.hidden(line, round_, pitch).is_empty(), "With nowhere to step the camera goes round (%.0f)" % rad_to_deg(round_))
 	_same(Room.turned(apart, yaw, pitch), yaw, "and stays where nobody is hidden")
+	_same(Room.turned(line.merged({"alone": [Vector3(40, 0, 0), 1.0]}), yaw, pitch, Callable(), ["alone"]), yaw, "nor in the view of somebody who stands far from two who hide each other")
 	var post := func(to: float) -> int: return 1 if absf(to - yaw) < deg_to_rad(30.0) else 0
 	round_ = Room.turned(apart, yaw, pitch, post)
 	_check(post.call(round_) == 0 and Room.hidden(apart, round_, pitch).is_empty(), "With a post before a face it goes round until the face is clear, and hides nobody for it (%.0f)" % rad_to_deg(round_))

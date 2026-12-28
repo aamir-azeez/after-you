@@ -264,35 +264,17 @@ func _read(screen: Node) -> void:
 	_tap(screen)
 	_tap(screen)
 
-## A film in the closing talk. In the first a pip walks a way and back without a jump, and what the scene shows on it is seen
-## only there and on nobody else.
+## A film in the closing talk.
 func _watch_film(screen: Node) -> void:
 	var film: Node = screen.ending_flow._player
-	var blue: Node3D = screen.world.actors.p1
-	var home := blue.position
 	_check(screen.world.talkers.elder.position.is_equal_approx(_elder), "The character stands where the ending left it")
 	_films.append(screen.level_talk.run.line().get("picture", {}).get("look", ""))
 	_check(not screen.level_talk.view.panel._open, "The plank goes down as a film starts, so none of the last line is back for a moment after it")
-	var shown := 0
-	var rang := false
-	var behind := 0
-	var leap := 0.0
-	var last := blue.position
 	for _frame in range(900):
 		if not screen.ending_flow.playing(): break
 		film.advance(1.0 / 30.0)
-		leap = maxf(leap, blue.position.distance_to(last))
-		last = blue.position
-		if blue.position.z < SCHOOL_BACK: behind += 1
-		if blue._tongue != null and blue._tongue.visible:
-			shown += 1
-			rang = rang or absf(screen.world.find_child("SchoolBell", true, false).rotation.z) > 0.02
-		_check(screen.world.actors.p0._tongue == null, "The other pip shows nothing of it")
 	await process_frame
 	if _films.size() > 1: return
-	_check(shown >= 26 and shown <= 38 and rang, "What it shows lasts a moment and moves what it touches (%d frames)" % shown)
-	_check(behind >= 20 and leap < 0.5, "It goes the long way round, both ways, and never jumps (%d frames there, %.2f m in one at most)" % [behind, leap])
-	_check(not blue._tongue.visible and blue.position.is_equal_approx(home), "And stands where it stood, nothing left showing")
 	_check(screen.mode == LevelTalk.MODE and screen.level_talk.talking() and screen.level_talk.run.line().get("speaker") == "elder", "The talk goes on with the character (%s)" % screen.level_talk.run.line())
 
 ## Taps a full talk through, taking the first reply of every question, with the talk's and the camera's clocks by hand.
@@ -366,13 +348,28 @@ func _played(key: String) -> void:
 	for bubble: Node in screen.hud.find_children("TalkBubble*", "Control", true, false):
 		_check((bubble as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE, "%s: a bubble takes no touch" % key)
 	_check(screen.journey.chapter_complete(), "%s: played to its end" % key)
-	# The level's ending plays first, whole, with its own line in it.
+	# The level's ending plays first, whole, with its own line in it. One pip goes the long way round in it without a jump, and
+	# what the scene shows on it is seen on nobody else.
 	var strikes := 0
+	var shown := 0
+	var rang := false
+	var behind := 0
+	var leap := 0.0
+	var climbs: Node3D = screen.world.actors[screen.ending_flow._player.slots.carrier]
+	var waits: Node3D = screen.world.actors[screen.ending_flow._player.slots.other]
+	var last := climbs.position
 	var noise := str(TalkCues.pages(screen.level_talk.cues.talk("scene:dong"))[0].text)
 	for _frame in range(3000):
 		if not screen.ending_flow.playing(): break
 		screen.ending_flow._player.advance(1.0 / 30.0)
 		if not screen.ending_flow.playing(): break
+		leap = maxf(leap, climbs.position.distance_to(last))
+		last = climbs.position
+		if climbs.position.z < SCHOOL_BACK: behind += 1
+		if climbs._tongue != null and climbs._tongue.visible:
+			shown += 1
+			rang = rang or absf(screen.world.find_child("SchoolBell", true, false).rotation.z) > 0.02
+		_check(waits._tongue == null, "%s: the other pip shows nothing of it" % key)
 		var picture: Rect2 = screen.ending_flow.shown().grow(1.0)
 		for word: Control in screen.overlay.get_children().filter(func(node: Node) -> bool: return node is SoundWord and not node.is_queued_for_deletion()):
 			if not word.has_meta("seen"): strikes += 1
@@ -384,6 +381,8 @@ func _played(key: String) -> void:
 		for bubble: Control in screen.overlay.find_children("TalkBubble*", "Control", true, false).filter(func(node: Node) -> bool: return not node is Button):
 			bubble._process(1.0 / 30.0)
 			_check(not bubble.visible or picture.encloses(bubble.get_global_rect()), "%s: a bubble stays clear of the bars (%s in %s)" % [key, bubble.get_global_rect(), picture])
+	_check(shown >= 26 and shown <= 38 and rang and not climbs._tongue.visible, "%s: what it shows lasts a moment and moves what it touches (%d frames)" % [key, shown])
+	_check(behind >= 8 and leap < 0.5, "%s: it goes the long way round and never jumps (%d frames there, %.2f m in one at most)" % [key, behind, leap])
 	_check(strikes == 2, "%s: each noise has its word (%d)" % [key, strikes])
 	for line: Dictionary in screen.level_talk.cues.talk("scene:crunch"):
 		if line.has("speaker"): _check(line.id in said, "%s: the ending says %s" % [key, line.id])
@@ -400,7 +399,7 @@ func _played(key: String) -> void:
 	(screen.level_talk.view.get_node("TalkSkip") as Button).pressed.emit()
 	await _talk_through(screen)
 	_check(screen.world.talkers.elder._clip in ["sit_rest", "sit_talk"], "%s: and when it is skipped (%s)" % [key, screen.world.talkers.elder._clip])
-	_same(_films, ["pip_school_film_1", "pip_school_film_2", "pip_school_film_3"], "%s: its films are in the closing talk, once each" % key)
+	_same(_films, ["pip_school_film_2", "pip_school_film_3"], "%s: its films are in the closing talk, once each" % key)
 	_check(screen.mode == "complete" and screen.overlay.visible, "%s: the end card follows the closing talk" % key)
 	await _close(screen)
 

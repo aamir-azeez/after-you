@@ -427,7 +427,7 @@ static func bell_frame(parent: Node3D) -> void:
 ## The bell in it, hung at `at`: BELL_HANGS in the frame's own space is between the posts, under the beam, clear of a pip
 ## standing on the ring.
 static func hang_bell(parent: Node3D, at: Vector3) -> RefCounted:
-	return Bell.build(parent, at, Vector2(0.76, 0.52))
+	return Bell.build(parent, at, Vector2(0.62, 0.42))
 
 func _make_bell(radius_m: float) -> void:
 	bell_frame(root)

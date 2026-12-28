@@ -6,6 +6,7 @@ extends RefCounted
 ## clock of its own: the characters and pips play and time what they do, so a pause that holds them holds it. Everything here
 ## is only drawn and heard: no tick, recording, save or room ever knows of it.
 const TalkActions = preload("res://services/talk_actions.gd")
+const VoiceBox = preload("res://presentation/kit/voice_box.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 
 ## Nobody draws back farther than this for an action (m).
@@ -54,7 +55,7 @@ var _on_hit := false
 func talks_to(speaker: String, named: String = "") -> String:
 	if not named.is_empty(): return named
 	for id: String in _spoke:
-		if not _pips(id, speaker) and _stands(id) != null: return id
+		if not _pips(id, speaker) and (_stands(id) != null or VoiceBox.of(id) != null): return id
 	return ""
 
 static func _pips(one: String, other_: String) -> bool:
@@ -125,7 +126,8 @@ func reached(at: float) -> void:
 func word() -> void:
 	if reduced: return
 	for id: String in _ids({"who": ""}):
-		var stands := _stands(id)
+		# Whoever isn't here is heard out of something that is.
+		var stands: Node = _stands(id) if _stands(id) != null else VoiceBox.of(id)
 		if stands != null and stands.has_method("say_word"): stands.say_word()
 
 ## The rest of the line came at once, by a tap: what was still to come is not made up for, whoever would have ended in a pose stands in it.

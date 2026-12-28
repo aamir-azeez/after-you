@@ -5,6 +5,7 @@ extends Node
 ## (talk_room.gd). Nobody is ever moved at once, and the level itself is not touched: the pips end where the turn has them. Of speakers too far apart for one close view, those
 ## round whoever's turn it is share it, and the camera goes to another as it speaks or does something. When nobody is round it, the
 ## level's own view moves along until everybody is in it. A talk with "view": "level" keeps the level's camera as it is.
+const VoiceBox = preload("res://presentation/kit/voice_box.gd")
 const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
 const Stock = preload("res://presentation/talk/talk_stock.gd")
@@ -304,7 +305,7 @@ func _turned(ids: Array, walks: Dictionary, view: Dictionary, seen: Callable, mo
 				if not faces.is_empty(): room = room.merge(_between([round_], faces, 0.5))
 			_looked = [room, stock.near(room)]
 		var from: Dictionary = views[to]
-		return covered(from, seen.call(from)).size() + (int(more.call(from)) if more.is_valid() else 0))
+		return covered(from, seen.call(from)).size() + (int(more.call(from)) if more.is_valid() else 0), ids)
 	return views[yaw]
 
 ## `out`: who steps because something of the level is before its face.
@@ -888,7 +889,7 @@ func _process(delta: float) -> void:
 	if not _walks.is_empty() or _leaving < (linger if reduced or _lens == null else BACK / _hurry): return
 	_finish()
 
-## Everyone looks at who speaks, and that one at whoever it speaks with, never away from the camera.
+## Everyone looks at who speaks, or at what their voice comes out of, and that one at whoever it speaks with, never away from the camera.
 func _face() -> void:
 	for id: String in _figures:
 		var figure: Node3D = _figures[id]
@@ -910,8 +911,12 @@ func _looks_at(id: String) -> Vector3:
 	if looks.has(id): return looks[id]
 	if _aside != Vector3.INF and (_speaker != id or _to_whom.is_empty()): return _aside
 	var speaking := _here(_speaker)
-	var toward := _middle(_here(_to_whom) if id in speaking else speaking, id)
+	var whom := _to_whom if id in speaking else _speaker
+	var toward := _middle(_here(whom), id)
 	if toward != Vector3.INF: return toward
+	# Who isn't here is heard out of something that is.
+	var voice: Node3D = VoiceBox.of(whom)
+	if voice != null: return voice.global_position
 	var nearest := Vector3.INF
 	for other: String in _figures:
 		if other == id or not is_instance_valid(_figures[other]): continue

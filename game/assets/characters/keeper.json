@@ -2,7 +2,6 @@
  "character": "keeper",
  "variant": "cute",
  "scale": 0.25,
- "body": 0.32,
  "head_color": "fbe5b8",
  "eye_nodes": [
   "EyeL",
@@ -327,6 +326,28 @@
    ],
    "blinks": []
   },
+  "stamp_picture": {
+   "length": 4.0,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "joy"
+    ],
+    [
+     0.133,
+     "normal"
+    ],
+    [
+     0.967,
+     "joy"
+    ]
+   ],
+   "hits": [
+    2.12
+   ],
+   "blinks": []
+  },
   "floor_thump": {
    "length": 1.8,
    "loop": false,
@@ -595,18 +616,27 @@
   "Spots": 180,
   "FootR": 260,
   "FootL": 260,
-  "StampMesh": 1212,
+  "StampMesh": 984,
+  "StampPicture": 228,
   "SleeveR": 80,
   "HandR": 60,
   "SleeveL": 80,
   "HandL": 60
  },
+ "body": 0.32,
  "height_m": 0.773,
  "actions": {
   "stamp_check": {},
   "stamp_thump": {
    "hit": [
     0.76
+   ],
+   "sound": "keeper_thump",
+   "shake": 0.3
+  },
+  "stamp_picture": {
+   "hit": [
+    2.12
    ],
    "sound": "keeper_thump",
    "shake": 0.3

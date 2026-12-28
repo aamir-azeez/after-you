@@ -43,6 +43,7 @@ const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const PaperArt = preload("res://presentation/kit/paper_art.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
+const VoiceBox = preload("res://presentation/kit/voice_box.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Actions = preload("res://presentation/action_buttons.gd")
 const TalkCorner = preload("res://presentation/talk/talk_corner.gd")
@@ -61,8 +62,8 @@ const Spirit = preload("res://presentation/spirit_visual.gd")
 const Motes = preload("res://presentation/kit/motes.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 
-## A film's view smaller than this is a close shot (the world's set_close_up).
-const CLOSE_UP := 1.5
+## A view smaller than this is a close shot (the world's set_close_up).
+const CLOSE_UP := 2.0
 
 ## The clock a held scene (Reduce motion) draws its motes at: one still moment of the loop.
 const MOTES_REST := 2.3
@@ -494,6 +495,8 @@ func advance(delta: float) -> void:
 		_glide -= delta
 		if _glide <= 0.0 and is_instance_valid(_world.get("camera")): (_world.get("camera") as Camera3D).current = true
 		_apply(EndingScene.state(compiled, t), delta, false)
+		# Its own view is still the last picture's here.
+		if not _drawing.is_empty(): _see(_opens())
 		return
 	if not _talk.is_empty():
 		_talked += delta
@@ -556,8 +559,12 @@ func draw_picture(then: Callable) -> void:
 	_drawing = {"id": _talk, "until": EndingScene.talk_on_after(compiled, t), "then": then}
 	_goes_on()
 	# The view goes straight to where the picture opens, never by way of the last one.
-	_see(EndingScene.state(compiled, t + EndingScene.TALK_GAP).camera)
+	_see(_opens())
 	_take_lens()
+
+## The view a picture opens with.
+func _opens() -> Dictionary:
+	return EndingScene.state(compiled, t + EndingScene.TALK_GAP).camera
 
 func _drawn() -> void:
 	var drawing := _drawing
@@ -717,7 +724,7 @@ func _see(view: Dictionary) -> void:
 	camera.look_at(_world.to_global(center))
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.size = ViewFit.viewport(float(view["size"]), _world)
-	if _film and _world.has_method("set_close_up"): _world.set_close_up(float(view["size"]) < CLOSE_UP)
+	if _world.has_method("set_close_up"): _world.set_close_up(float(view["size"]) < CLOSE_UP)
 	# A shake sways the view like a big change's, and its settings turn it off.
 	var sway: Vector2 = view.get("shake", Vector2.ZERO) * camera.size
 	if sway != Vector2.ZERO and not reduced_motion and _world.get("big_change_shake") != false: camera.position += camera.basis.x * sway.x + camera.basis.y * sway.y
@@ -829,6 +836,10 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			continue
 		node.position = _at_hand(id, spec.hand, prop.position) if spec.has("hand") else prop.position
 		node.rotation.y = float(node.get_meta("yaw", 0.0)) + float(prop.spin)
+		if kind in ["item", "model"]:
+			# Its own tip again, whatever a body it was held on leant it to a frame ago.
+			var tip: Array = spec.get("rot", [0, 0, 0])
+			node.rotation = Vector3(deg_to_rad(float(tip[0])), node.rotation.y, deg_to_rad(float(tip[2])))
 		if spec.has("floats"): _float(node, spec, float(prop.afloat_age))
 		if kind not in ["ring", "rope", "outline"]: node.scale = Vector3.ONE * float(prop.scale) * float(_carry_factors.get(id, 1.0))
 		if prop.posed and kind not in ["ring", "rope", "outline", "item"]:
@@ -853,6 +864,9 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			var parent: Dictionary = now.props[str(spec.ride)]
 			node.position = (parent.position as Vector3) + ((prop.position as Vector3) - (parent.position as Vector3)) * rest_factor
 			node.scale = Vector3.ONE * float(prop.scale) * rest_factor
+		var top := EndingScene.ride_top(compiled, id)
+		var held := EndingScene.held_by(compiled, top, t)
+		if not held.is_empty(): _hold_at(node, held, node.position if top == id else now.props[top].position)
 		if spec.has("floats"): _foam_at(id, node, float(prop.afloat_age) >= 0.0 and not carried.has(id), float(prop.alpha) * smoothstep(0.0, FOAM_IN, float(prop.afloat_age)))
 		if kind == "ring":
 			# A spot's ring is lit by its alpha, as a goal's ring is.
@@ -1013,19 +1027,35 @@ func _shadow_prop(id: String, spec: Dictionary) -> Node3D:
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
+## What a pip has at a "hold" of its own is on its body there, however that leans and hops, as what it wears is, and what rides on
+## it goes and turns with it: `about` is where the held thing itself would be without it.
+func _hold_at(node: Node3D, held: Dictionary, about: Vector3) -> void:
+	var body: Transform3D = _world.global_transform.affine_inverse() * (_world.actors[slots[held.role]].upper_body as Node3D).global_transform
+	var there := float(held["in"])
+	var size := node.scale
+	var turned := node.basis.orthonormalized()
+	var turn := Basis.IDENTITY.slerp(body.basis.orthonormalized(), there)
+	node.position = about + (body * (held.hold as Vector3) - EndingScene.hold_point(compiled, held, t)) * there + turn * (node.position - about)
+	node.basis = (turn * turned).scaled_local(size)
+
 func _fade(id: String, alpha: float) -> void:
 	if _materials.has(id): (_materials[id] as StandardMaterial3D).albedo_color.a = clampf(alpha, 0.0, 1.0)
 	if _item_fades.has(id): (_item_fades[id] as RefCounted).set_alpha(alpha)
 
-## Puts a prop that stays with a pip on it: at the spec's "on" from its feet, facing out of its back. A print of ink takes the shape of
-## the body there (kit/ink_circle.gd stamp()).
+## Puts a prop that stays with a pip on it: at the spec's "on" from its feet, facing out of its back.
 func _put_on(node: Node3D, spec: Dictionary) -> void:
 	var body: Node3D = _world.actors[slots[str(spec.stays)]].upper_body
 	node.reparent(body, false)
 	node.transform = _on_pip(spec)
-	if str(spec.get("spec", {}).get("kind", "")) == "ink_circle": LazyScripts.fetch("res://presentation/kit/ink_circle.gd").stamp(node, body)
+	_print_on(node, spec, body)
 
-## Hands the built prop `id` to the pip that wears it: it moves with the body from here, and no step places it.
+## A print of ink takes the shape of the body it is on (kit/ink_circle.gd stamp()).
+func _print_on(node: Node3D, spec: Dictionary, body: Node3D) -> void:
+	var Ink: GDScript = LazyScripts.fetch("res://presentation/kit/ink_circle.gd")
+	if str(spec.get("spec", {}).get("kind", "")) in Ink.PRINTS: Ink.stamp(node, body)
+
+## Hands the built prop `id` to the pip that wears it: it moves with the body from here, and no step places it. One on a part of a
+## character is a part of that character by its id, so an actor step's "parts" shows one that is not "shown".
 func _wear(id: String, spec: Dictionary) -> void:
 	var node: Node3D = _props[id]
 	_props.erase(id)
@@ -1042,7 +1072,9 @@ func _wear(id: String, spec: Dictionary) -> void:
 		node.reparent(part, false)
 		placed = (character.global_transform.affine_inverse() * part.global_transform).affine_inverse() * placed
 	node.transform = placed
-	node.visible = true
+	node.name = id
+	node.visible = bool(spec.get("shown", true))
+	_print_on(node, spec, _world.actors[slots[wearer]].upper_body if slots.has(wearer) else _placed[wearer])
 	_worn.append(node)
 
 ## A floating prop's hull as `{footprint (x, z m), centre (its middle in the prop's own space)}`: a carried item's is its style's
@@ -1198,10 +1230,6 @@ func _bring_in(id: String, spec: Dictionary) -> void:
 	_root.add_child(node)
 	node.position = compiled.props[id].start
 	node.setup(str(spec.character), float(compiled.props[id].stand_yaw))
-	# Parts of its model turned about their own middle ("over").
-	for part: String in spec.get("over", []):
-		for held: MeshInstance3D in node.find_children(part, "MeshInstance3D", true, false):
-			held.transform = held.transform * Transform3D(Basis(Vector3.RIGHT, PI), held.mesh.get_aabb().get_center() * Vector3(0, 2, 2))
 	_note_rest(node)
 	_placed[id] = node
 	if known is Dictionary and not known.has(str(spec.character)):
@@ -1463,6 +1491,10 @@ func _model_prop(id: String, spec: Dictionary) -> Node3D:
 	holder.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 	holder.set_meta("yaw", holder.rotation.y)
 	_ground_prop(holder, node, spec)
+	if spec.has("voice"):
+		var voice := VoiceBox.new()
+		holder.add_child(voice)
+		voice.setup(str(spec.voice), node, Vector3(spec.mouth[0], spec.mouth[1], spec.mouth[2]))
 	return holder
 
 ## What a model prop gets where it meets what it stands on, by what it is (the same two looks as the level's pieces): a prop that
@@ -1480,6 +1512,8 @@ func _ground_prop(holder: Node3D, mesh: MeshInstance3D, spec: Dictionary) -> voi
 	elif low <= STAND_REACH:
 		# A model resting on its own base a little over its origin (the rocket on its pad) stands there all the same.
 		ContactShadows.mark(holder, true, low > ContactShadows.GROUND_REACH)
+		var moves: Array = compiled.props[str(holder.get_meta("ending_prop"))].moves
+		if moves.any(func(move: Dictionary) -> bool: return float(move.get("arc", 0.0)) > 0.0): ContactShadows.flies(holder)
 
 ## The shared foam round every pile of `mesh` standing in the water where the prop is put: the mesh cut at the water's level, one
 ## ring a pile (cut points within PILE_JOIN of each other are one pile), on the surface.
@@ -1525,17 +1559,16 @@ static func _waterline_cuts(mesh: Mesh, level: float) -> Array[Rect2]:
 				if joined < 0: boxes.append(Rect2(point, Vector2.ZERO))
 	return boxes
 
-## A rope from its fixed end to a tie on another prop (EndingScene "rope"): a
+## A rope from its top (a point, or a place on a prop that takes it along) to a tie on another prop (EndingScene "rope"): a
 ## little tube through points that sag while the rope is longer than the gap
 ## and are straight when it is not; after the scene's mark named by "twang"
 ## it hums for a moment while taut. Rebuilt every frame (a few dozen faces).
 func _draw_rope(node: MeshInstance3D, spec: Dictionary, now: Dictionary) -> void:
 	var origin: Vector3 = compiled.get("origin_point", Vector3.ZERO)
-	var from := _spec_point(spec.get("from", [0, 0, 0]))
+	var from: Vector3 = (_props[spec.from] as Node3D).transform * _spec_point(spec.get("hangs", [0, 0, 0])) if spec.from is String else _spec_point(spec.from) + origin
 	var raft: Node3D = _props.get(str(spec.to))
 	var tie := _spec_point(spec.get("tie", [0, 0, 0]))
 	var to: Vector3 = raft.position + Basis(Vector3.UP, raft.rotation.y) * tie
-	from += origin
 	var length := float(spec.length)
 	var gap := from.distance_to(to)
 	var sag := 0.0 if gap >= length else minf(0.9, 0.5 * sqrt(length * length - gap * gap))

@@ -143,12 +143,14 @@ func setup(id: String, yaw: float) -> void:
 	(body.find_child("Head", true, false) as MeshInstance3D).material_override = _face.material
 	_eyes.assign([body.find_child("EyeL", true, false), body.find_child("EyeR", true, false)])
 	_eye_rest = _eyes[0].position.y
-	ContactShadows.mark(body, true)
 	# What it only has at times is out of sight until a scene shows it.
 	for part: String in _meta.get("hidden", []): show_parts({part: false})
 	if bool(_meta.get("drips", false)): show_parts({WET: true})
 	_play("idle")
 	advance(0.0, PackedVector3Array(), true)
+	# Its feet are measured as it stands, whatever it is doing when its shadows are first drawn.
+	ContactShadows.mark(body, true, false, true)
+	ContactShadows.feet(body)
 
 ## What it does here by itself instead of standing: its clip `clip`, goes on while it is left alone where it stands now. `in_time`: with
 ## a place sound's loop (services/soundscape.gd loop_position), so what is heard is what is seen.

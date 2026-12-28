@@ -8,7 +8,8 @@ extends RefCounted
 ## "tilt" stands a print up: 0 lies flat facing up, 90 faces +z (a front face);
 ## "rot" turns it about the up axis afterwards. "variant" shifts where the print
 ## is heavy and where it misses. A flat one sits a hair proud of the floor it is
-## stamped on; one on a thing is laid onto it and goes along with it (stamp()).
+## stamped on; one on a thing is laid onto it and goes along with it (stamp()), and so is a picture stamp's print (picture(),
+## the "stamp_print" rows).
 ## A steps row is footprints left and right of its points in turn, in one mesh.
 
 const Primitives = preload("res://presentation/kit/primitives.gd")
@@ -20,10 +21,14 @@ const STEPS := 40
 ## stands (metres), and how much a face may turn away from the stamp and still take ink (1 faces it).
 const LAID_STEPS := 72
 const LAID_BANDS := 4
+## A picture's print laid on a thing is a sheet of this many squares a side.
+const LAID_SQUARES := 14
 const PRESS := 0.12
 const PROUD := 0.003
 const TURNED := 0.12
 const LAID := &"ink"
+## The kinds of prop (kit/props.gd) that are one print.
+const PRINTS := ["ink_circle", "stamp_print"]
 ## The print's line, as a share of its radius, before the uneven pressure.
 const LINE := 0.32
 const DEFAULT_RADIUS_CM := 6.0
@@ -56,7 +61,16 @@ static func build(root: Node3D, spec: Dictionary) -> MeshInstance3D:
 	mark.set_meta(LAID, [radius, int(spec.get("variant", 0))])
 	return mark
 
-## The print in `holder` (what build() made is in it) is stamped on `onto`, a thing and all its parts: pressed straight on from
+## A picture stamp's print, `look` its ink: lying face up, `side` metres square.
+static func picture(root: Node3D, look: Material, side: float) -> MeshInstance3D:
+	var flat := PlaneMesh.new()
+	flat.size = Vector2.ONE * side
+	var mark := Primitives.mesh_node(flat, look, Vector3.ZERO, root)
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mark.set_meta(LAID, [side])
+	return mark
+
+## The print in `holder` (what build() or picture() made is in it) is stamped on `onto`, a thing and all its parts: pressed straight on from
 ## where it stands, it takes the shape of what is there, and rides on that part from then on. Built this once. Gives back how much of the
 ## print found something to be on (0 to 1).
 static func stamp(holder: Node3D, onto: Node3D) -> float:
@@ -83,7 +97,10 @@ static func lay(mark: MeshInstance3D, onto: Node3D) -> Dictionary:
 		parts.append({"node": part, "faces": (part.mesh as Mesh).generate_triangle_mesh(), "way": way, "back": way.affine_inverse(), "hits": 0})
 	var print_at := PackedVector3Array()
 	var spare := PackedInt32Array()
-	_ring(print_at, spare, float(made[0]), float(made[0]) * LINE, float(made[1]) * 2.4, -1, LAID_STEPS, LAID_BANDS)
+	var on_sheet := PackedVector2Array()
+	var ring := made.size() > 1
+	if ring: _ring(print_at, spare, float(made[0]), float(made[0]) * LINE, float(made[1]) * 2.4, -1, LAID_STEPS, LAID_BANDS)
+	else: _sheet(print_at, spare, on_sheet, float(made[0]))
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var held: Array[bool] = []
@@ -107,12 +124,12 @@ static func lay(mark: MeshInstance3D, onto: Node3D) -> Dictionary:
 		normals.append(normal)
 	parts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.hits > b.hits)
 	if parts.is_empty() or parts[0].hits == 0: return {"on": null, "share": 0.0}
-	var gap := posmod(7 + int(made[1]) * 11, STEPS) * LAID_STEPS / STEPS
+	var gap := posmod(7 + int(made[1]) * 11, STEPS) * LAID_STEPS / STEPS if ring else -2
 	var indices := PackedInt32Array()
 	for index in range(0, spare.size(), 3):
 		if (index / (6 * LAID_BANDS)) in [gap, gap + 1]: continue
 		if held[spare[index]] and held[spare[index + 1]] and held[spare[index + 2]]: indices.append_array(spare.slice(index, index + 3))
-	mark.mesh = _shape(vertices, normals, indices)
+	mark.mesh = _shape(vertices, normals, indices, on_sheet)
 	return {"on": parts[0].node, "share": float(held.count(true)) / float(held.size())}
 
 ## What is drawn of a thing itself: no other print on it, and nobody who rides on it (island_world.gd _seat_riders()).
@@ -237,6 +254,18 @@ static func _ring(vertices: PackedVector3Array, indices: PackedInt32Array, radiu
 			var at := base + step * (bands + 1) + band
 			indices.append_array(PackedInt32Array([at, at + bands + 1, at + 1, at + 1, at + bands + 1, at + bands + 2]))
 
+## A square sheet in the xz plane, facing up, and where each of its points is on its picture.
+static func _sheet(vertices: PackedVector3Array, indices: PackedInt32Array, on_sheet: PackedVector2Array, side: float) -> void:
+	for down in range(LAID_SQUARES + 1):
+		for across in range(LAID_SQUARES + 1):
+			var at := Vector2(across, down) / LAID_SQUARES
+			on_sheet.append(at)
+			vertices.append(Vector3(at.x - 0.5, 0.0, at.y - 0.5) * side)
+			if across == LAID_SQUARES or down == LAID_SQUARES: continue
+			var first := down * (LAID_SQUARES + 1) + across
+			var below := first + LAID_SQUARES + 1
+			indices.append_array(PackedInt32Array([first, first + 1, below, below, first + 1, below + 1]))
+
 ## The triangles of a flat shape whose corners go round it from `base`, wound to face up.
 static func _fan(indices: PackedInt32Array, base: int, corners: int) -> void:
 	for corner in range(1, corners - 1): indices.append_array(PackedInt32Array([base, base + corner, base + corner + 1]))
@@ -247,12 +276,13 @@ static func _flat(vertices: PackedVector3Array, indices: PackedInt32Array) -> Ar
 	normals.fill(Vector3.UP)
 	return _shape(vertices, normals, indices)
 
-static func _shape(vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array) -> ArrayMesh:
+static func _shape(vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array, on_sheet := PackedVector2Array()) -> ArrayMesh:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
+	if not on_sheet.is_empty(): arrays[Mesh.ARRAY_TEX_UV] = on_sheet
 	var made := ArrayMesh.new()
 	# A walk shorter than a step has nothing to draw.
 	if indices.is_empty(): return made

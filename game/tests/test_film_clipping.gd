@@ -1,5 +1,6 @@
 extends "res://tests/test_film_props.gd"
-## Nobody in a scene goes through anything, and every pip that walks has a floor under it: every ending, opening and film of a
+## Nobody in a scene goes through anything, every pip and character that walks has a floor under it, and no view is there for a
+## single frame: every ending, opening and film of a
 ## talk, played in its level from where the pips stand then (tests/film_clips.gd says how it looks, and where a scene names what
 ## is meant to touch). An ending is walked by either pip in either part.
 ##
@@ -11,7 +12,7 @@ const TalkRoom = preload("res://presentation/talk/talk_room.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 ## Scenes being mended on branches of their own: what is found in them is printed and fails nothing. Take one off as its mend lands.
 const OPEN := ["rolling_film_0", "rolling_film_1", "rolling_film_2", "house_film_0", "conservatory_film_1", "conservatory_film_2",
-	"well_film_1", "well_film_2", "tide_film_1"]
+	"well_film_1", "well_film_2"]
 ## The script's names for the two pips (services/talk_script.gd).
 const SLOTS := {"orange": "p0", "blue": "p1"}
 
@@ -92,7 +93,7 @@ func _level(key: String) -> void:
 		world.free()
 
 static func _floorless(hit: Dictionary) -> bool:
-	return hit.what == FilmClips.NO_FLOOR
+	return hit.what in [FilmClips.NO_FLOOR, FilmClips.FLASH]
 
 static func _order(each: Dictionary, ending: String) -> int:
 	return 0 if str(each.get("talk", "")).is_empty() and each.film != ending else 1 if each.get("talk") == "before_ending" else 2 if each.film == ending else 3 if each.get("talk") == "done" else 1

@@ -118,6 +118,7 @@ extends RefCounted
 ##              so repeats walk the cue's pitch span
 ##     prop:    {"id", "to", "time", "ease", "arc", "show", "alpha",
 ##              "follow": a role it rides on, or a character's prop id: in its hands, "hold" [x, y, z] m from its feet, z ahead
+##              (a pip with none carries it as in play; at a "hold" it moves with the body, turned by its "rot" from the way the pip faces)
 ##              ("" lets go; with a "time" it goes there over it, "arc" m high: so a thing changes hands), "spin": degrees a second,
 ##              "scale": a size to grow or shrink to (1 is as built; an item
 ##              prop, shape "item", keeps the size it is carried at and takes none),
@@ -147,8 +148,8 @@ extends RefCounted
 ## More prop shapes: "ring" (size [radius]) is a goal's flat cream ring that
 ## glows lit by its alpha (a spot a pip stands on); "outline" (a "style") is
 ## that carried item's dotted outline lying flat (the pedestal's, for a spot
-## that wants the item set there); "rope" ({"from": a point, "to": a prop id,
-## "length": metres}) is a rope from the point to the prop, hanging slack while
+## that wants the item set there); "rope" ({"from": a point, or a prop's id with "hangs": the place on it, "to": a prop id,
+## "length": metres}) is a rope from there to the prop, hanging slack while
 ## the prop is nearer than its length and drawn straight once it is not.
 ## Scenes that wait for the player (a one-button prompt, as the Falls' Jump)
 ## use marks, which are only names for moments:
@@ -228,6 +229,7 @@ extends RefCounted
 ## A prop of shape "model" is a part of a Blender model (kit/models.gd):
 ##   {"shape": "model", "model": res path, "part": name, "colors": {slot: hex},
 ##    "scale": 1, "at", "rot", "alpha", "glow" (0), "glow_color": hex}; it needs no "size".
+##   "voice": a character who isn't there speaks out of it (kit/voice_box.gd), at "mouth" (its own space, going its +z).
 ##   A "glow" lights the whole part in "glow_color" at that strength (a lantern, a lit ring).
 const SoundCues = preload("res://services/sound_cues.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -357,6 +359,7 @@ static func check(data: Dictionary) -> String:
 		if prop.get("on") is String and str(prop.on) not in ROLES and not (_is_actor(props.get(str(prop.on), {})) and not str(prop.get("part", "")).is_empty()): return "prop %s is worn by a role, or a part of a character" % id
 		if prop.has("floats") and not Floats.KINDS.has(str(prop.floats)): return "prop %s floats as an unknown kind" % id
 		if prop.shape == "model":
+			if prop.has("voice") and (str(prop.voice).is_empty() or not _point(prop.get("mouth")) is Vector3): return "prop %s has a voice with no mouth" % id
 			if not ResourceLoader.exists(str(prop.get("model", ""))) or str(prop.get("part", "")).is_empty() or not prop.get("colors", {}) is Dictionary: return "model prop %s needs a model, a part and colours" % id
 			continue
 		if prop.shape == "placed":
@@ -372,7 +375,7 @@ static func check(data: Dictionary) -> String:
 		elif prop.shape in ["item", "outline"]:
 			if str(prop.get("style", "")).is_empty(): return "%s prop %s needs a style" % [prop.shape, id]
 		elif prop.shape == "rope":
-			if not _point(prop.get("from")) is Vector3 or not props.has(str(prop.get("to", ""))) or float(prop.get("length", 0.0)) <= 0.0: return "rope prop %s needs from, a to prop and a length" % id
+			if not (_point(prop.get("from")) is Vector3 or props.has(prop.get("from"))) or not props.has(str(prop.get("to", ""))) or float(prop.get("length", 0.0)) <= 0.0: return "rope prop %s needs from, a to prop and a length" % id
 		elif prop.shape == "motes":
 			var bad := Motes.problem(prop)
 			if not bad.is_empty(): return "prop %s: %s" % [id, bad]
@@ -725,7 +728,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				if step.has("scale"): _append(prop.scales, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.scale)}, _track(prop.scales, prop.start_scale, cursor))
 				if step.has("follow"):
 					var rider := str(step.follow)
-					_append(prop.moves, _follow(rider, cursor, time, float(step.get("arc", 0.0)), step.get("hold", HOLD)), own_position(compiled, str(step.id), cursor))
+					_append(prop.moves, _follow(rider, cursor, time, float(step.get("arc", 0.0)), step.get("hold", HOLD), step.has("hold")), own_position(compiled, str(step.id), cursor))
 				if step.has("to"):
 					_append(prop.moves, {"at": cursor, "time": time, "ease": ease, "arc": float(step.get("arc", 0.0)), "bend": _point(step.bend) if step.has("bend") else Vector3.ZERO, "to": origin + _point(step.to)}, own_position(compiled, str(step.id), cursor))
 			"actor":
@@ -790,8 +793,8 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	return compiled
 
 ## A prop's move into the hands of `rider` (a role, a character's prop id, "" to let go).
-static func _follow(rider: String, at: float, time: float, arc: float, hold: Array) -> Dictionary:
-	return {"at": at, "time": time, "ease": "inout", "arc": arc, "to": Vector3.ZERO, "follow": rider, "hold": _point(hold)}
+static func _follow(rider: String, at: float, time: float, arc: float, hold: Array, own := false) -> Dictionary:
+	return {"at": at, "time": time, "ease": "inout", "arc": arc, "to": Vector3.ZERO, "follow": rider, "hold": _point(hold), "own": own}
 
 ## `stops`, and the points between that go round whatever is in the way ("way" in `at`, services/ending_way.gd): things, and
 ## whoever stands there at `cursor`.
@@ -815,8 +818,8 @@ static func _lets_by(compiled: Dictionary, at: Dictionary, who: String, place: V
 	var other: String = ROLES[1 - ROLES.find(who)]
 	if not at.has("way") or not _moves_on(compiled.actors[other].moves, cursor): return 0.0
 	var ends: float = compiled.actors[other].moves.map(func(move: Dictionary) -> float: return float(move.at) + float(move.time)).max()
-	# As near as they are now, and as they end up, is no walk's doing.
-	var room := minf(SIDE_BY_SIDE, minf(place.distance_to(position_of(compiled, other, cursor)), (stops[-1] as Vector3).distance_to(position_of(compiled, other, ends))) - 0.02)
+	# As near as they are now, and as they end up, is no walk's doing; going round somebody that near cuts a little closer yet.
+	var room := minf(SIDE_BY_SIDE, minf(place.distance_to(position_of(compiled, other, cursor)), (stops[-1] as Vector3).distance_to(position_of(compiled, other, ends))) - 0.08)
 	var wait := 0.0
 	while wait <= LETS_BY:
 		if not _meets(compiled, other, place, stops, pace, cursor, wait, ends, room): return wait
@@ -1126,8 +1129,27 @@ static func carried_by(compiled: Dictionary, id: String, t: float) -> Dictionary
 	for segment: Dictionary in compiled.props[id].moves:
 		if float(segment.at) > t: break
 		found = segment
-	if found == null or str(found.get("follow", "")) not in ROLES: return {"role": "", "since": 0.0}
+	if found == null or str(found.get("follow", "")) not in ROLES or bool(found.get("own", false)): return {"role": "", "since": 0.0}
 	return {"role": str(found.follow), "since": float(found.at)}
+
+## The prop at the bottom of what `id` rides on, `id` itself when it rides on nothing.
+static func ride_top(compiled: Dictionary, id: String) -> String:
+	var ride := str(compiled.props[id].ride)
+	return id if ride.is_empty() else ride_top(compiled, ride)
+
+## The pip that has prop `id` at a "hold" of its own at `t`, where that is from its feet and how far it is there (0 to 1): {"role",
+## "hold", "in"}, or {}. From one hold to the next it never leaves the pip.
+static func held_by(compiled: Dictionary, id: String, t: float) -> Dictionary:
+	var found := {}
+	var before := {}
+	for segment: Dictionary in compiled.props[id].moves:
+		if float(segment.at) > t: break
+		before = found
+		found = segment
+	if not bool(found.get("own", false)) or str(found.follow) not in ROLES: return {}
+	var u := 1.0 if float(found.time) <= 0.0 else _eased(found.ease, clampf((t - float(found.at)) / float(found.time), 0.0, 1.0))
+	if bool(before.get("own", false)) and before.follow == found.follow: return {"role": str(found.follow), "hold": (before.hold as Vector3).lerp(found.hold, u), "in": 1.0}
+	return {"role": str(found.follow), "hold": found.hold, "in": u}
 
 ## The character that has prop `id` in its hand (a spec's "hand") and how far it is there (0 to 1): {"id", "in"}, or {}.
 static func in_hand(compiled: Dictionary, id: String, t: float) -> Dictionary:
@@ -1146,12 +1168,20 @@ static func own_position(compiled: Dictionary, id: String, t: float) -> Vector3:
 	if found.has("follow"):
 		var rider := str(found.follow)
 		if rider.is_empty(): return found.from
+		var held := held_by(compiled, id, t)
+		if not held.is_empty(): return (found.from as Vector3).lerp(hold_point(compiled, held, t) - (prop.get("stand", prop.start) as Vector3) + (prop.start as Vector3), float(held["in"]))
 		var hands := position_of(compiled, rider, t) + Vector3.UP * FOLLOW_LIFT if rider in ROLES else stands_at(compiled, rider, t) + Basis(Vector3.UP, _faces(compiled.props[rider], t)) * (found.hold as Vector3)
 		# A thing the level stands is kept as a way from where it stands (stand), not from the scene's origin (start).
 		hands -= (prop.get("stand", prop.start) as Vector3) - (prop.start as Vector3)
 		var u := 1.0 if float(found.time) <= 0.0 else clampf((t - float(found.at)) / float(found.time), 0.0, 1.0)
 		return (found.from as Vector3).lerp(hands, _eased(found.ease, u)) + Vector3.UP * float(found.arc) * 4.0 * u * (1.0 - u)
 	return _segment(found, t)
+
+## Where a pip's "hold" (held_by()) is at `t`, as it stands on the timeline.
+static func hold_point(compiled: Dictionary, held: Dictionary, t: float) -> Vector3:
+	var faces: Variant = facing_of(compiled, str(held.role), t)
+	if faces == null: faces = _heading(compiled.actors[held.role], t)
+	return position_of(compiled, str(held.role), t) + Basis(Vector3.UP, float(faces) if faces != null else 0.0) * (held.hold as Vector3)
 
 ## The way a character faces at `t`, radians.
 static func _faces(prop: Dictionary, t: float) -> float:
@@ -1204,17 +1234,8 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 		var face: Variant = _latest(actor.faces, t)
 		var rest: Variant = _latest(actor.rests, t)
 		var move: Variant = _latest(actor.moves, t)
-		var facing: Variant = null
-		var toward: Variant = _latest(actor.facings, t)
-		if toward != null:
-			var here := position_of(compiled, role, t)
-			var there: Vector3 = position_of(compiled, str(toward.toward), t) if toward.toward is String else toward.toward
-			if Vector2(there.x - here.x, there.z - here.z).length() > 0.01: facing = atan2(there.x - here.x, there.z - here.z)
+		var facing: Variant = facing_of(compiled, role, t)
 		var walking: bool = move != null and t < float(move.at) + float(move.time)
-		# A hop or carried move (no walk animation to turn the pip) faces the way it travels, from the move itself so no frame rate changes it.
-		if walking and bool(move.carried):
-			var run: Vector3 = (move.to as Vector3) - (move.from as Vector3)
-			if Vector2(run.x, run.z).length() > 0.01: facing = atan2(run.x, run.z)
 		var hide: Variant = _latest(actor.hides, t)
 		var cheer: Variant = _latest(actor.hurrahs, t)
 		var cheering: bool = cheer != null and t < float(cheer.until)
@@ -1254,6 +1275,20 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 	for caption: Dictionary in compiled.captions:
 		if float(caption.at) <= t and t < float(caption.until): result.caption = caption.text
 	return result
+
+## The way a pip is told to face at `t` (radians), null to follow its walk.
+static func facing_of(compiled: Dictionary, role: String, t: float) -> Variant:
+	var actor: Dictionary = compiled.actors[role]
+	var move: Variant = _latest(actor.moves, t)
+	# A hop or carried move (no walk animation to turn the pip) faces the way it travels, from the move itself so no frame rate changes it.
+	if move != null and bool(move.carried) and t < float(move.at) + float(move.time):
+		var run: Vector3 = (move.to as Vector3) - (move.from as Vector3)
+		if Vector2(run.x, run.z).length() > 0.01: return atan2(run.x, run.z)
+	var toward: Variant = _latest(actor.facings, t)
+	if toward == null: return null
+	var here := position_of(compiled, role, t)
+	var there: Vector3 = position_of(compiled, str(toward.toward), t) if toward.toward is String else toward.toward
+	return atan2(there.x - here.x, there.z - here.z) if Vector2(there.x - here.x, there.z - here.z).length() > 0.01 else null
 
 ## The way a pip's last walk before `t` went, null before any.
 static func _heading(actor: Dictionary, t: float) -> Variant:

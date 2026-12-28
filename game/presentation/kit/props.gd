@@ -414,19 +414,12 @@ static func _sea(root: Node3D, spec: Dictionary) -> void:
 ## alone, for whatever paper is under it.
 static func _stamp_print(root: Node3D, stamp: String, side: float) -> void:
 	var art: GDScript = LazyScripts.fetch("res://presentation/letter/stamp_art.gd")
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * side
-	quad.orientation = PlaneMesh.FACE_Y
 	var look := Primitives.fresh_material(Color.WHITE)
 	look.albedo_texture = art.print_texture(stamp, true, 448.0)
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = quad
-	mesh.material_override = look
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mesh)
+	InkCircle.picture(root, look, side)
 
 ## The model and part a row that names none stands as.
 const BIT_MODEL := "keeper_desk"

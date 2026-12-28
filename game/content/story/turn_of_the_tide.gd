@@ -17,6 +17,9 @@ const LUNCH := {"Lunch": [{"kind": "story_bit", "model": "school_bits", "part": 
 ## The colour of the prints.
 const PRINT := "8d74a4"
 
+## What the picture end of the stamp prints, and that picture on it, a hair off its plate.
+const PRINTS := {"kind": "stamp_print", "stamp": "crab", "width": 14.8}
+const PICTURE := {"kind": "stamp_print", "stamp": "crab", "width": 14.8, "y": 0.4}
 const DATA := {
 	"opening": "tide_film_2",
 	"ending": "tide_film_1",
@@ -40,7 +43,7 @@ const DATA := {
 				{"at": [2080, 150], "y": SAND, "yaw": 0},
 			],
 		},
-		"keeper": {"*": {"at": [2150, 512], "y": -8, "yaw": -20}},
+		"keeper": {"*": {"at": [2150, 512], "y": -8, "yaw": -20, "carries": {"StampPicture": [PICTURE]}}},
 		"otter": {"*": {"at": [2052, 538], "y": SAND, "yaw": 80, "parts": {"Parcel": false}}},
 	},
 	"props": {"*": [
@@ -55,14 +58,15 @@ const DATA := {
 		{"kind": "boat", "at": [2170, 515], "y": SAND, "rot": 8, "size": 1.9, "pushed": "boat"},
 		{"kind": "ink_circle", "at": [2090, 424], "y": ON_SAND, "radius": 14, "variant": 2, "color": PRINT},
 		{"kind": "ink_circle", "at": [2150, 436], "y": ON_SAND, "radius": 14, "variant": 5, "color": PRINT},
-		{"kind": "ink_circle", "at": [2216, 420], "y": ON_SAND, "radius": 14, "variant": 9, "color": PRINT},
-		{"kind": "ink_circle", "at": [2292, 452], "y": ON_SAND, "radius": 14, "variant": 12, "color": PRINT},
 		{"kind": "ink_circle", "at": [2076, 600], "y": ON_SAND, "radius": 14, "variant": 7, "color": PRINT},
+		# Prints of its other end.
+		{"kind": "stamp_print", "at": [2216, 420], "y": ON_SAND, "stamp": "turn-of-the-tide", "width": 32, "rot": -12},
+		{"kind": "stamp_print", "at": [2292, 452], "y": ON_SAND, "stamp": "turn-of-the-tide", "width": 32, "rot": 20},
 		# What a beach has on it.
 		{"kind": "bush", "at": [2140, -200], "y": 44, "size": 1.0, "flowers": false},
 		{"kind": "tree", "at": [2330, -300], "y": 44, "size": 1.1, "variant": 2},
 		{"kind": "bush", "at": [2470, -190], "y": 44, "size": 1.2},
-		{"kind": "driftwood", "at": [2330, 330], "y": SAND, "rot": 30, "size": 1.4},
+		{"kind": "driftwood", "at": [2330, 400], "y": SAND, "rot": 30, "size": 1.4},
 		{"kind": "driftwood", "at": [2300, -70], "y": SAND, "rot": -20, "size": 1.6},
 		{"kind": "beach_grass", "at": [2482, 80], "y": SAND, "size": 1.0},
 		{"kind": "beach_grass", "at": [2440, -110], "y": SAND, "size": 1.1},

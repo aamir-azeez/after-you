@@ -14,6 +14,7 @@ const Feelings = preload("res://presentation/feelings.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const TrailKit = preload("res://presentation/kit/trail_kit.gd")
+const VoiceBox = preload("res://presentation/kit/voice_box.gd")
 const GoesRound = preload("res://presentation/kit/goes_round.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
@@ -49,6 +50,7 @@ func _run() -> void:
 	_drips()
 	_leans()
 	_bobs()
+	_voices()
 	print("TALK ACTIONS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -818,6 +820,32 @@ func _bobs() -> void:
 		_check(here.elder._body.transform.is_equal_approx(Transform3D.IDENTITY), "and stands as before after it")
 		acts.stop()
 	for id: String in here: here[id].free()
+
+## Whoever talks without being there is heard out of the thing that has their voice, and only then.
+func _voices() -> void:
+	var here := {}
+	var acts := TalkActs.new()
+	acts.figure = func(id: String) -> Node3D: return here.get(id)
+	var thing := Node3D.new()
+	root.add_child(thing)
+	var voice := VoiceBox.new()
+	root.add_child(voice)
+	voice.setup("elder", thing, Vector3.ZERO)
+	var heard := func(who: String) -> bool:
+		acts.line([], who)
+		acts.word()
+		voice._process(VoiceBox.RATTLE * 0.5)
+		var moved := not thing.transform.is_equal_approx(Transform3D.IDENTITY)
+		voice._process(VoiceBox.FLIES)
+		_check(thing.transform.is_equal_approx(Transform3D.IDENTITY), "The thing is still again after the word")
+		acts.stop()
+		return moved
+	_same([heard.call("elder"), heard.call("p0")], [true, false], "Whose words come out of it")
+	here.elder = Talker.new()
+	root.add_child(here.elder)
+	here.elder.setup("elder", 0.0)
+	_same(heard.call("elder"), false, "Nor theirs once they are here")
+	for node: Node in [voice, thing, here.elder]: node.free()
 
 func _same(actual: Variant, expected: Variant, label: String) -> void:
 	_check(actual == expected, "%s: %s, not %s" % [label, actual, expected])

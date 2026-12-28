@@ -37,7 +37,8 @@ var _told: Dictionary = {}
 ## What a film hid to play, to show again.
 var _covered: Dictionary = {}
 ## The level's own talks a scene may have by the step's id, said once for good: the opening one (a film plays once), and the closing ones in the
-## level's ending, which is had unskippable once. Any other is asked for by its id.
+## level's ending, when they were never heard: a scene seen in an older version has them still to come, and once is enough. Any other is
+## asked for by its id.
 const CLOSING_TALKS := {"before_ending": &"before_ending", "done": &"closing"}
 
 func _init(screen: Node) -> void:
@@ -204,7 +205,8 @@ func _talk(id: String, then: Callable) -> void:
 	if talk == null or talk.talking():
 		then.call()
 		return
-	var closing: StringName = &"opening" if id == "open" else &"" if _player.skippable else CLOSING_TALKS.get(id, &"")
+	var heard: bool = _player.skippable and not (talk.has_method("due") and talk.due(id))
+	var closing: StringName = &"opening" if id == "open" else &"" if heard else CLOSING_TALKS.get(id, &"")
 	if closing != &"" and talk.has_method(closing): talk.call(closing, then)
 	elif talk.has_method("tell"): talk.tell(id, then)
 	else: then.call()
