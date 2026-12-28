@@ -152,7 +152,6 @@ func _lets_go() -> void:
 			play.give({"move_x": -1.0 if tick < held else 0.0, "jump": tick == 0})
 			if not play.me().has("air"): break
 			past = maxi(past, int(Feel.MID.x) - int(play.me().x))
-			_check(held == 0 or LowGravity.landing(play.sim, "p1").thing.get("on", "") == "on:p0", "The head is marked from the first tick on: %d" % tick)
 		_check(str(play.me().surface_id) == ("on:p0" if held > 0 else "ground") and (held > 0 or int(play.me().x) == int(Feel.MID.x) + 58), "Beside a friend, the stick held %d ticks: %s" % [held, play.me()])
 		_check(past <= 2, "And never past the middle of it: %d cm" % past)
 		# The stick let go a moment late doesn't walk it off the middle either.
@@ -315,53 +314,49 @@ func _bonks_on_foot() -> void:
 			bonked = bonked or _bonk(play)
 		_check(bonked and not PipContact.near(play.me(), play.friend(), PipContact.BODY_CM - 2), "Walked into, a friend is still a bonk%s: %s" % [" after a jump" if jumps else "", play.me()])
 
-## The thing a jump will land on is known in the air, is the one it lands on, and is still marked while the pip stands there.
+## What is marked is what is right under the pip: in the air and on its feet, on a head, a tree or a crate, never ahead of it.
 func _marked() -> void:
 	for name: String in ["friend, from a run", "friend walking toward", "tree", "crate"]:
 		var row: Dictionary = Feel.CASES[name]
 		var play := Feel.scene(row, Feel.MID + Vector2(200, 0), Vector2.RIGHT)
 		play.give({"jump": true, "move_x": -1.0})
-		var known := 0
+		var astray := []
 		for _tick in range(80):
 			if not play.me().has("air"): break
 			var gap: float = (Feel.target(play, row) - Vector2(int(play.me().x), int(play.me().z))).x
 			play.give({"move_x": -1.0 if gap < -20.0 else 0.0})
-			known = known + 1 if not (LowGravity.landing(play.sim, "p1").thing as Dictionary).is_empty() else 0
+			var under: Dictionary = LowGravity.landing(play.sim, "p1").under
+			if under.is_empty() or int(under.top) > int(play.me().height) or Vector2(int(under.x) - int(play.me().x), int(under.z) - int(play.me().z)).length() > LowGravity.HEAD_CATCH_CM: astray.append([play.me(), under])
+		_check(astray.is_empty(), "All the way to the %s the mark is under the pip: %s" % [name, astray.slice(0, 3)])
 		var on := str(play.me().surface_id)
-		var thing: Dictionary = LowGravity.landing(play.sim, "p1").thing
-		_check(on.begins_with("on:") and thing.get("on", "") == on and int(thing.top) == int(play.me().height), "Down on the %s, that is what is marked: %s on %s" % [name, thing, on])
-		_check(known >= 8, "And it was marked %d ticks before" % known)
+		var down: Dictionary = LowGravity.landing(play.sim, "p1").under
+		_check(on.begins_with("on:") and down.get("on", "") == on and int(down.top) == int(play.me().height), "Down on the %s, that is what is marked: %s on %s" % [name, down, on])
 	var bare := Feel.scene({"target": "crate"}, Feel.MID + Vector2(500, 0), Vector2.RIGHT)
 	bare.give({"jump": true})
 	bare.idle(10)
-	_check((LowGravity.landing(bare.sim, "p1").thing as Dictionary).is_empty(), "A floor is no thing")
+	_check(not str(LowGravity.landing(bare.sim, "p1").under.on).begins_with("on:"), "Over a floor it is the floor, whatever lies ahead")
 
-## On a floor the mark lies whole on it, off its edge and off the side of a higher one, right where the flight comes down: known from the
-## press on while the stick stays as it is, over nothing as well, and gone when there is nothing to land on.
+## On a floor the mark lies whole on the one right under the pip, kept off its edge and the side of a higher one; over a gap there is none.
 func _marked_on_floor() -> void:
 	for flight: Array in [[-1.0, 0.0, "step"], [1.0, 0.0, "far"], [1.0, 1.0, "far"], [0.0, 1.0, "low"], [0.6, -0.8, "low"], [0.0, -1.0, "low"]]:
 		for from: int in [420, 500, 560]:
 			var play := _on([_floor("step", 0, 300, 150), _floor("low", 300, 600, 0), _floor("far", 800, 1400, 0)], _at(from))
-			var spots: Array = []
-			var seen := true
 			for tick in range(80):
 				play.give({"move_x": flight[0], "move_z": flight[1], "jump": tick == 0})
 				if play.sim.finished or not play.me().has("air"): break
-				var spot: Dictionary = LowGravity.landing(play.sim, "p0").spot
-				seen = seen and not spot.is_empty()
-				if spot.is_empty(): continue
-				spots.append(Vector2(int(spot.x) - X, int(spot.z)))
-				var on: Array = [300, 600] if spots[-1].x <= 600 else [800, 1400]
-				var room := int(minf(minf(spots[-1].x - on[0], on[1] - spots[-1].x), minf(spots[-1].y, 400 - spots[-1].y)))
-				_check(room >= 20 and int(spot.room) >= 20 and int(spot.room) <= room and int(spot.top) == 0, "The mark lies whole on its floor: %s" % [spot])
-			if play.sim.finished:
-				_check(not seen, "Nothing marked, and it falls")
-				continue
-			var down := Vector2(int(play.me().x) - X, int(play.me().z))
-			_check(seen and spots.all(func(at: Vector2) -> bool: return at.distance_to(down) <= 34.0), "From %d by %s it lands where it was marked all along: %s, %s" % [from, flight, spots.slice(0, 40, 8), down])
+				var under: Dictionary = LowGravity.landing(play.sim, "p0").under
+				var pip := Vector2(int(play.me().x) - X, int(play.me().z))
+				if under.is_empty():
+					_check(pip.x > 600 - LowGravity.BODY or pip.x < 300 + LowGravity.BODY or pip.y > 400, "Nothing marked only off the floors: %s" % [pip])
+					continue
+				var spot := Vector2(int(under.x) - X, int(under.z))
+				var on: Array = {"step": [0, 300], "low": [300, 600], "far": [800, 1400]}[str(under.on)]
+				var room := int(minf(minf(spot.x - on[0], on[1] - spot.x), minf(spot.y, 400 - spot.y)))
+				_check(spot.distance_to(pip) <= LowGravity.BODY + LowGravity.MARK_IN_CM + 1, "It is under the pip: %s, pip at %s" % [under, pip])
+				_check(room >= LowGravity.MARK_IN_CM and int(under.room) >= LowGravity.MARK_IN_CM and int(under.top) <= int(play.me().height), "And whole on its floor: %s" % [under])
 
-## Drawn: the ring under a jumping pip closes in as it falls and is gone once it is down on a floor; on a head it goes round the head and
-## stays; over nothing there is none; with Reduce motion it is there as well.
+## Drawn: the ring is under the jumping pip with its shadow in the middle, closes in as it falls and is gone once it is down on a floor;
+## on a head it stays; over nothing there is none; with Reduce motion it is there as well.
 func _drawn() -> void:
 	for reduced: bool in [false, true]:
 		var world := Node3D.new()
@@ -379,8 +374,11 @@ func _drawn() -> void:
 		for tick in range(46):
 			_show(hops, actors, floor_play, reduced)
 			if tick == 0 and actors.p1.hop_lift > 0.02: lifted += 1
-			last = hops.mark_of("p1").size().x
+			last = hops.mark_of("p1").size()
 			widest = maxf(widest, last)
+			var ring: Vector3 = hops.mark_of("p1").root.position
+			var shadow: Vector3 = actors.p1.ground_shadow.global_position
+			_check(Vector2(ring.x - actors.p1.position.x, ring.z - actors.p1.position.z).length() < 0.01 and Vector2(ring.x - shadow.x, ring.z - shadow.z).length() < 0.01, "In the open the ring and the shadow are right under the pip: %s, %s, %s" % [ring, shadow, actors.p1.position])
 			_check(tick < 6 or hops.mark_of("p1").shown() > 0.9 and not actors.p1.ground_ring.visible and actors.p1.ground_shadow.visible, "It is marked all the way, by one ring")
 			floor_play.idle(1)
 		_check(lifted == 1, "The drawn pip is up within a tick of the press")
@@ -399,7 +397,7 @@ func _drawn() -> void:
 			play.give({"move_x": -1.0} if int(play.me().x) > Feel.MID.x + 20.0 else {})
 		var mark: RefCounted = hops.mark_of("p1")
 		var head: Vector3 = actors.p0.position + Vector3(0, LowGravity.HEAD_CM / 100.0, 0)
-		_check(str(play.me().surface_id) == "on:p0" and mark.shown() > 0.4 and mark.root.position.distance_to(head) < 0.12, "The friend's head is ringed while it is stood on: %s, head at %s" % [mark.root.position, head])
+		_check(str(play.me().surface_id) == "on:p0" and mark.shown() > 0.4 and absf(mark.root.position.y - head.y) < 0.12 and Vector2(mark.root.position.x - actors.p1.position.x, mark.root.position.z - actors.p1.position.z).length() < 0.25, "The friend's head is ringed while it is stood on: %s, head at %s" % [mark.root.position, head])
 		_check(actors.p0.topped and not actors.p1.topped, "And that friend's name is put away under the feet on it")
 		# Straight up right beside it, that name is out of the way until the pip is down.
 		var beside := Feel.scene({"target": "friend"}, Feel.MID + Vector2(60, 0), Vector2.RIGHT)
@@ -426,11 +424,21 @@ func _drawn() -> void:
 		_check(play.me().has("air") and not hops.mark_of("p1").root.visible, "Off the head over nothing, nothing is marked: %s" % [play.me()])
 		# Over nothing.
 		hops.clear()
-		var player: Dictionary = {"x": 0, "z": 0, "height": 80, "air": [10], "surface_id": "", "ground": null, "thing": {}, "spot": {}}
+		var player: Dictionary = {"x": 0, "z": 0, "height": 80, "air": [10], "surface_id": "", "under": {}}
 		hops.take("p1", player)
 		hops.apply(actors.p1, "p1", Vector3(0, 0.8, 0), 0.3, 1.0 / 60.0)
 		hops.mark(actors, 1.0 / 60.0, reduced)
 		_check(hops.mark_of("p1") == null and not actors.p1.ground_shadow.visible, "Over nothing there is nothing to come down on")
+		# A higher or lower top is marked at once, at its own height; what goes over nothing is gone at once; a flip back waits.
+		var tops := [{"on": "low", "x": 0, "z": 0, "top": 0, "room": 60}, {"on": "on:crate", "x": 0, "z": 0, "top": 50, "room": 34}]
+		for step: Array in [[tops[0], 0.0], [tops[1], 0.5], [tops[0], 0.5], [tops[0], 0.5], [tops[0], 0.0], [{}, -1.0]]:
+			player.under = step[0]
+			hops.take("p1", player)
+			hops.apply(actors.p1, "p1", Vector3(0, 0.8, 0), 0.3, 1.0 / 60.0)
+			hops.mark(actors, 1.0 / 60.0, reduced)
+			var mark_now: RefCounted = hops.mark_of("p1")
+			if float(step[1]) < 0.0: _check(not mark_now.root.visible, "Over nothing the mark is gone at once")
+			else: _check(absf(mark_now.root.position.y - float(step[1]) - LowHops.OVER) < 0.01, "The mark is on %s at once or not at all: %s" % [step, mark_now.root.position])
 		world.free()
 
 ## One tick of `play` drawn in two frames.
