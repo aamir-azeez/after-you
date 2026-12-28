@@ -397,6 +397,17 @@ func _drawn() -> void:
 		var head: Vector3 = actors.p0.position + Vector3(0, LowGravity.HEAD_CM / 100.0, 0)
 		_check(str(play.me().surface_id) == "on:p0" and mark.shown() > 0.4 and mark.root.position.distance_to(head) < 0.12, "The friend's head is ringed while it is stood on: %s, head at %s" % [mark.root.position, head])
 		_check(actors.p0.topped and not actors.p1.topped, "And that friend's name is put away under the feet on it")
+		# Straight up right beside it, that name is out of the way until the pip is down.
+		var beside := Feel.scene({"target": "friend"}, Feel.MID + Vector2(60, 0), Vector2.RIGHT)
+		hops.clear()
+		_show(hops, actors, beside, reduced, true)
+		for tick in range(70):
+			beside.give({"jump": tick == 0})
+			_show(hops, actors, beside, reduced)
+			if tick == 20: _check(actors.p0.topped and not actors.p1.topped, "A name close by a jumping pip is put away")
+		_check(str(beside.me().surface_id) == "ground" and not actors.p0.topped, "And back once it is down")
+		hops.clear()
+		_show(hops, actors, play, reduced, true)
 		# Nobody plays on: nothing stays marked.
 		for _frame in range(60):
 			hops.apply(actors.p1, "p1", actors.p1.position, 0.3, 1.0 / 60.0)

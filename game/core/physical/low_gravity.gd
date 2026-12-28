@@ -93,7 +93,7 @@ const SETTLE_CM := 2
 ## how far in from a top's edge it aims. A top narrower than GUIDE_WIDE_CM (a pot, a post) steers nothing: a pip only stands on it
 ## when it comes down on it by itself.
 const GUIDE_HEAD_CM := 70
-const GUIDE_TOP_CM := 26
+const GUIDE_TOP_CM := 32
 const GUIDE_WIDE_CM := 32
 const GUIDE := 16
 const GUIDE_IN_CM := 14
@@ -212,7 +212,10 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 	var flight := HOP_TICKS * 100 / percent / 2 * 2
 	var up := maxi(1, flight * UP_SHARE / 100)
 	var down := maxi(1, flight * FALL_SHARE / 100)
-	return {"rise": HOP_CM * 100 / percent, "up": up, "down": down, "ticks": up + down, "floors": floors, "bridges": bridges, "decks": decks, "boxes": boxes, "drums": drums, "landings": landings, "tops": tops, "lowest": lowest}
+	var highest := lowest
+	for landing: Dictionary in landings: highest = maxi(highest, int(landing.get("high", landing.top)))
+	var most := HOP_CM * 100 / percent
+	return {"rise": most, "falls": _falls(most, down, maxi(0, highest - lowest) + most * 3 + HEAD_CM * 2 + FALL_CM), "up": up, "down": down, "ticks": up + down, "floors": floors, "bridges": bridges, "decks": decks, "boxes": boxes, "drums": drums, "landings": landings, "tops": tops, "lowest": lowest}
 
 static func _round_rect(x: int, z: int, radius: int) -> Array: return [x - radius, z - radius, x + radius, z + radius]
 
@@ -354,11 +357,18 @@ static func _reaches(low: Dictionary, here: Vector2i, height: int, landing: Dict
 static func _runs_out(sim: RefCounted, slot: String, ticks: int) -> bool:
 	return sim.duration_limit() - sim.tick - (0 if slot == sim.active_slot else sim.handoff_tick) <= ticks
 
-## The ticks a pip that floats off something takes to come `drop` cm down.
+## The ticks a pip that floats off something takes to come `drop` cm down: counted once a level ("falls"), as every top is asked about.
 static func _fall_ticks(low: Dictionary, drop: int) -> int:
+	var falls: PackedInt32Array = low.falls
+	return falls[clampi(drop, 0, falls.size() - 1)]
+
+static func _falls(most: int, down: int, deepest: int) -> PackedInt32Array:
+	var falls := PackedInt32Array()
 	var ticks := 1
-	while int(low.rise) - rise(low, int(low.up) + ticks) < drop: ticks += 1
-	return ticks
+	for drop in range(deepest + 1):
+		while most * ticks * ticks / (down * down) < drop: ticks += 1
+		falls.append(ticks)
+	return falls
 
 static func flying(player: Dictionary) -> bool:
 	return player.has("air")
@@ -597,9 +607,7 @@ static func _guide(sim: RefCounted, slot: String, aim: Vector2i) -> Array:
 static func _ticks_to(low: Dictionary, air: Array, height: int) -> int:
 	var tick := int(air[0])
 	if height > int(air[1]) + int(low.rise) or int(air[1]) + rise(low, tick) < height and tick > int(low.up): return 0
-	var left := maxi(1, int(low.up) + 1 - tick)
-	while int(air[1]) + rise(low, tick + left) > height: left += 1
-	return left
+	return maxi(1, int(low.up) + _fall_ticks(low, int(air[1]) + int(low.rise) - height) - tick)
 
 ## Where a flight at `speed` is in `left` ticks, with the stick held as it is: turning to its `aim`, or slowing to a stop with it let go.
 static func _comes_to(here: Vector2i, speed: Vector2i, aim: Vector2i, left: int) -> Vector2i:
@@ -883,20 +891,29 @@ static func _meets(sim: RefCounted, slot: String, here: Vector2i, speed: Vector2
 	var air: Array = sim._players[slot].air
 	var best: Dictionary = {}
 	var soonest := SKY
-	var far := TOP_GRIP_CM + maxi(maxi(absi(speed.x), absi(speed.y)), maxi(absi(aim.x), absi(aim.y))) * FAR_TICKS / 10
+	var fastest := maxi(maxi(absi(speed.x), absi(speed.y)), maxi(absi(aim.x), absi(aim.y)))
+	var highest := int(air[1]) + int(low.rise)
+	var far := TOP_GRIP_CM + fastest * FAR_TICKS / 10
 	var sides: Array = []
 	for list: Array in [low.floors, low.boxes]:
-		for wall: Dictionary in list: if int(wall.top) > int(air[1]) + int(low.rise) + STEP and _within(here, wall.rect, far): sides.append(wall.rect)
+		for wall: Dictionary in list: if int(wall.top) > highest + STEP and _within(here, wall.rect, far): sides.append(wall.rect)
+	# Where it is in so many ticks: tops as high as each other share it.
+	var ends: Dictionary = {}
 	for kind: String in ["floors", "bridges", "decks", "boxes", "drums"]:
 		for top: Dictionary in low[kind]:
-			var off := _deck_off(sim, top.id) if kind == "decks" else Vector3i.ZERO
-			var slid := Vector2i(off.x, off.z)
-			if not _within(here - slid, top.rect, far): continue
-			if kind == "boxes" and not top.stands or top.has("hidden") or kind in ["bridges", "decks"] and not bool(sim._routes.get(top.id, false)): continue
+			var off := Vector3i.ZERO
+			if kind == "decks": off = _deck_off(sim, top.id)
+			elif int(top.top) > highest: continue
 			var left := _ticks_to(low, air, int(top.top) + off.y)
 			if left <= 0 or left >= soonest: continue
-			var end := _comes_to(here, speed, aim, left)
-			for side: Array in sides: end = _held(here, end, side)
+			var slid := Vector2i(off.x, off.z)
+			if not _within(here - slid, top.rect, TOP_GRIP_CM + fastest * left / 10 + 1): continue
+			if kind == "boxes" and not top.stands or top.has("hidden") or kind in ["bridges", "decks"] and not bool(sim._routes.get(top.id, false)): continue
+			if not ends.has(left):
+				var held := _comes_to(here, speed, aim, left)
+				for side: Array in sides: held = _held(here, held, side)
+				ends[left] = held
+			var end: Vector2i = ends[left]
 			var reach := TOP_GRIP_CM + int(top.get("radius", 0))
 			if (end.distance_squared_to(Vector2i(int(top.x), int(top.z))) if kind == "drums" else _apart(end - slid, top.rect)) > reach * reach: continue
 			soonest = left
@@ -1182,8 +1199,9 @@ static func _thing(sim: RefCounted, slot: String, here: Vector2i, aim: Vector2i,
 		if on.is_empty() and meets.get("kind", "") == "top": on = ON + str(meets.id)
 		if on.is_empty(): return {}
 	if on == ON + other: return {"on": on, "x": head.x, "z": head.z, "top": head.y + HEAD_CM, "half": [HEAD_MARK_CM, HEAD_MARK_CM], "round": true, "sure": sure}
+	var id := on.substr(ON.length())
 	for top: Dictionary in sim._low.tops:
-		if ON + str(top.get("id", "")) != on: continue
+		if top.get("id", "") != id: continue
 		var rect: Array = top.rect
 		if int(rect[2]) - int(rect[0]) > THING_CM or int(rect[3]) - int(rect[1]) > THING_CM: return {}
 		return {"on": on, "x": (int(rect[0]) + int(rect[2])) / 2, "z": (int(rect[1]) + int(rect[3])) / 2, "top": int(top.top), "half": [(int(rect[2]) - int(rect[0])) / 2, (int(rect[3]) - int(rect[1])) / 2], "round": top.has("round"), "sure": sure}

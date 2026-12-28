@@ -167,7 +167,7 @@ var hop_true := false
 ## How much that jump squashes (over 0) or stretches (under 0) the body, and how far it tips forward (radians).
 var hop_give := 0.0
 var hop_tip := 0.0
-## Its friend stands on its head, or is coming down on it (kit/low_hops.gd).
+## Its friend stands on its head, or jumps on it or close by it (kit/low_hops.gd): its name is put away.
 var topped := false
 ## A landing squash this young (s) is not cut short by a lighter one.
 const SQUASH_HOLD := 0.2

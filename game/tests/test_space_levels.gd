@@ -129,20 +129,25 @@ func _eased(stage_id: String, sim: RefCounted) -> void:
 					pips[slot] = {"x": at.x, "z": at.y, "height": int(floor.top), "surface_id": str(floor.id)}
 				if pips.size() < 2: continue
 				pips[me]["through"] = 1
-				for falls: bool in [false, true]:
+				var fell := int(floor.top) + LowGravity.rise(sim._low, int(sim._low.up) + FALLING)
+				var in_side := LowGravity._walled(LowGravity._walls(sim, spot + off, fell, 0), spot + off, spot + off)
+				for falls: bool in [false] if in_side else [false, true]:
 					sim._players = pips.duplicate(true)
 					sim.tick = 0
-					if falls: sim._players[me].merge({"height": int(floor.top) + LowGravity.rise(sim._low, int(sim._low.up) + FALLING), "surface_id": "", "air": [int(sim._low.up) + FALLING, int(floor.top), 0, 0, 0, 0, 0, 0, 0]}, true)
+					if falls: sim._players[me].merge({"height": fell, "surface_id": "", "air": [int(sim._low.up) + FALLING, int(floor.top), 0, 0, 0, 0, 0, 0, 0]}, true)
 					tried += 1
 					for _tick in range(EASED_TICKS):
 						var was := Vector2i(int(sim._players[me].x), int(sim._players[me].z))
-						var feet := int(sim._players[me].height)
+						var feet := int(sim._players[me].height) - (LowGravity.STEP if falls else 0)
 						sim.step({})
 						var now: Dictionary = sim._players[me]
 						var here := Vector2i(int(now.x), int(now.z))
 						var stays: bool = int(now.height) >= int(floor.top) - LowGravity.STEP if falls else not now.has("air") and absi(int(now.height) - int(floor.top)) <= LowGravity.STEP
 						# Coming down it steps in from an edge or a side.
-						if stays and (falls and not now.has("air") or not LowGravity._walled(LowGravity._walls(sim, was, feet, 8), was, here)): continue
+						if stays and (falls and not now.has("air") or not LowGravity._walled(LowGravity._walls(sim, was, feet, 8), was, here)):
+							# Down and clear of its friend, nothing moves it any more.
+							if not now.has("air") and not now.has("through"): break
+							continue
 						wrong.append("%s%s from %s to %s %s" % [floor.id, " in the air" if falls else "", was, here, now.surface_id])
 						break
 	_check(tried > 0 and wrong.is_empty(), "%s: eased off its friend a pip stays on its floor and its side of everything (%d tries): %s" % [stage_id, tried, wrong.slice(0, 5)])

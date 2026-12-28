@@ -51,6 +51,8 @@ const SURE := 3
 ## On a floor it goes to a spot this far off (m), or that much higher or lower, anew, never sliding over the cliff between.
 const ANEW := 0.9
 const LEVEL := 0.16
+## A friend on its feet this near (m, flat) a pip in the air shows no name, which would lie over the jumping pip.
+const NAME_NEAR := 0.95
 const OTHER := {"p0": "p1", "p1": "p0"}
 
 ## Slot -> {"height" (m, null on a floor), "ground" (m or null), "thing" (what is marked, empty for the floor), "spot", "spot_from" (where
@@ -186,7 +188,7 @@ func mark(actors: Dictionary, delta: float, reduced: bool) -> void:
 		var thing: Dictionary = pip.thing
 		var friend: Variant = actors.get(OTHER[slot])
 		var on_friend: bool = friend != null and str(thing.get("on", "")) == LowGravity.ON + OTHER[slot]
-		if friend != null: friend.topped = on_friend and actor.visible
+		if friend != null: friend.topped = actor.visible and (on_friend or up and _pips.get(OTHER[slot], {}).get("real") == null and Vector2(friend.position.x - actor.position.x, friend.position.z - actor.position.z).length() < NAME_NEAR)
 		var wanted: bool = actor.visible and float(pip.since) < GONE and (not thing.is_empty() or up and pip.spot != null)
 		if not wanted:
 			if _marks.has(slot): _marks[slot].fade(delta, reduced)

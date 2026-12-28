@@ -6,7 +6,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 line : source_color = vec3(1.0);
 uniform vec3 edge : source_color = vec3(0.16, 0.12, 0.2);
-uniform float fill = 0.5;
+uniform float fill = 0.92;
 // Half its size (m), how round its corners are (0 to 1 of the shorter half), its dark edge's width.
 uniform vec4 form = vec4(0.34, 0.34, 1.0, 0.055);
 uniform float strength = 1.0;
