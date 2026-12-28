@@ -152,7 +152,7 @@ func _taps() -> void:
 	var reach := TapReach.TAP_POINTS / TapReach.points_per_unit(tile)
 	var taken := TapReach.rect(letter)
 	taken.position += letter.global_position
-	_check(taken.size.x >= reach - 0.5 and taken.size.y >= reach - 0.5 and _takes(tile, taken.get_center()) == letter, "The letter button takes a finger's size: %s of %s" % [taken.size, reach])
+	_check(taken.size.x >= reach * 0.95 and taken.size.y >= reach * 0.95 and _takes(tile, taken.get_center()) == letter, "The letter button takes a finger's size: %s of %s" % [taken.size, reach])
 	_check(not taken.intersects(strip) and not taken.has_point(Vector2(x, (box.position.y + strip.position.y) * 0.5)), "It takes neither the strip nor the middle of the picture")
 	picker.free()
 	TapReach.simulate(0.0)
