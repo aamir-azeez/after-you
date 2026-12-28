@@ -1887,7 +1887,9 @@ const FIRST_STEPS_TITLE := "First Steps"
 const FIRST_STEPS_COMPLETION := "The loft is open and the garden is growing."
 const FIRST_STEPS_LIFT_TITLE := "A Little Lift"
 const FIRST_STEPS_LIFT_HINT_A := "The lift goes up while someone stands on a spot. Send your friend up."
+const FIRST_STEPS_LIFT_HINT_A_SHOWN := "The lift goes up while someone stands on a spot. Send {other_name} up."
 const FIRST_STEPS_LIFT_HINT_B := "Ride up, then stand on the loft's spot to bring your friend up too. Meet at the bell."
+const FIRST_STEPS_LIFT_HINT_B_SHOWN := "Ride up, then stand on the loft's spot to bring {other_name} up too. Meet at the bell."
 const FIRST_STEPS_GROW_TITLE := "A Place to Grow"
 const FIRST_STEPS_GROW_HINT_A := "Take the seed from beside the pedestal. Throw it from the marked edge, or ride the lift down with it."
 const FIRST_STEPS_GROW_HINT_B := "Put the seed in the garden and meet beside it."
@@ -1906,6 +1908,7 @@ const LONG_WAY_HOME_TITLE := "Long Way Home"
 const LONG_WAY_HOME_V3_SUMMARY := "It's getting dark on the wooden path, and you say you know a shortcut. You *knew* a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then."
 const LONG_WAY_HOME_PATH_TITLE := "The Path You Leave"
 const LONG_WAY_HOME_PATH_HINT_A := "Leave a trail for your friend and then go to the garden on your own."
+const LONG_WAY_HOME_PATH_HINT_A_SHOWN := "Leave a trail for {other_name} and then go to the garden on your own."
 const LONG_WAY_HOME_PATH_HINT_B := "Reach the garden."
 const LONG_WAY_HOME_PLACE_TITLE := "A Place Beside You"
 const LONG_WAY_HOME_V2_PLACE_HINT_A := "Wait at the porch window or light the hall lamp and wait at the garden window."
@@ -1927,6 +1930,7 @@ const TURN_OF_THE_TIDE_V3_SUMMARY := "There's an old boat lying on its side up t
 const TURN_OF_THE_TIDE_COMPLETION := "The harbour lantern is alight."
 const TURN_OF_THE_TIDE_SET_TITLE := "Set the Tide"
 const TURN_OF_THE_TIDE_SET_HINT_A := "Turn the tide for your friend, then hold a plate by the crossing."
+const TURN_OF_THE_TIDE_SET_HINT_A_SHOWN := "Turn the tide for {other_name}, then hold a plate by the crossing."
 const TURN_OF_THE_TIDE_SET_HINT_B := "Cross when the tide is right and ring the harbour bell."
 const TURN_OF_THE_TIDE_SLACK_TITLE := "Slack Water"
 const TURN_OF_THE_TIDE_SLACK_HINT_A := "Pull what you can reach while the sea is shut. Then open it, pull the rest and turn the sea wheel to your post's level."
@@ -1937,7 +1941,7 @@ const TURN_OF_THE_TIDE_SLACK_HINT_B := "A crossing stays open once you step on i
 # memory still walks home over a crossing. Solo, it goes by the name of the pip
 # not being played (services/cast_names.gd OTHER).
 const TURN_OF_THE_TIDE_V2_SLACK_HINT_B := "Let your friend cross before you turn the tide. Then fetch the pin, key or line at the mill and light the lantern."
-const TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SOLO := "Let {other_name} cross before you turn the tide. Then fetch the pin, key or line at the mill and light the lantern."
+const TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SHOWN := "Let {other_name} cross before you turn the tide. Then fetch the pin, key or line at the mill and light the lantern."
 # A turn that ends with a spirit on a crossing as it shuts (journey tide rules):
 # the player's own spirit, the friend's memory, or in solo play the player's
 # own memory.
@@ -1985,8 +1989,11 @@ const TURN_OF_THE_TIDE_PULL_BAR := "Pull bar"
 # written (content/blocks/defaults.gd): the first turn's from its first block
 # that has one, the second turn's from its last. Waiting for the owner's text pass.
 const BLOCK_HOLD_DOOR_HINT_A := "Stand on the step and hold the way open for your friend."
+const BLOCK_HOLD_DOOR_HINT_A_SHOWN := "Stand on the step and hold the way open for {other_name}."
 const BLOCK_RELAY_LEVER_HINT_A := "Pull the lever to open the way for your friend."
+const BLOCK_RELAY_LEVER_HINT_A_SHOWN := "Pull the lever to open the way for {other_name}."
 const BLOCK_SELECTOR_GATE_HINT_A := "Turn the switch to open a way for your friend."
+const BLOCK_SELECTOR_GATE_HINT_A_SHOWN := "Turn the switch to open a way for {other_name}."
 const BLOCK_MATCH_SELECTORS_HINT_B := "Turn your switch to match the other one."
 const BLOCK_ONE_WAY_DROP_HINT_B := "Hop down to the floor below."
 const BLOCK_RING_BELL_HINT_B := "Reach the bell and ring it."
@@ -3311,6 +3318,14 @@ const TURN_REQUEST_NOTIFICATIONS_NEEDS_TURNS := "Turn on notifications first."
 const SOLO := ".solo"
 
 const TEXT := {
+	"first_steps.lift_a": FIRST_STEPS_LIFT_HINT_A_SHOWN,
+	"first_steps.lift_b": FIRST_STEPS_LIFT_HINT_B_SHOWN,
+	"long_way_home.path_a": LONG_WAY_HOME_PATH_HINT_A_SHOWN,
+	"block.hold_door_a": BLOCK_HOLD_DOOR_HINT_A_SHOWN,
+	"block.relay_lever_a": BLOCK_RELAY_LEVER_HINT_A_SHOWN,
+	"block.selector_gate_a": BLOCK_SELECTOR_GATE_HINT_A_SHOWN,
+	"sleeping_lighthouse.borrowed_b": SLEEPING_LIGHTHOUSE_BORROWED_HINT_B_SHOWN,
+	"pip_school.stage_1_b": PIP_SCHOOL_STAGE_1_HINT_B_SHOWN,
 	"house.open_the_house_a": HOUSE_OPEN_HINT_A,
 	"house.open_the_house_b": HOUSE_OPEN_HINT_B,
 	"house.the_room_below_a": HOUSE_BELOW_HINT_A,
@@ -3319,12 +3334,11 @@ const TEXT := {
 	"wishing_well.go_on_ahead_b": WISHING_WELL_AHEAD_HINT_B,
 	"wishing_well.back_for_you_a": WISHING_WELL_BACK_HINT_A,
 	"wishing_well.back_for_you_b": WISHING_WELL_BACK_HINT_B,
-	"turn_of_the_tide.set_the_tide_a": TURN_OF_THE_TIDE_SET_HINT_A,
+	"turn_of_the_tide.set_the_tide_a": TURN_OF_THE_TIDE_SET_HINT_A_SHOWN,
 	"turn_of_the_tide.set_the_tide_b": TURN_OF_THE_TIDE_SET_HINT_B,
 	"turn_of_the_tide.slack_water_a": TURN_OF_THE_TIDE_SLACK_HINT_A,
 	"turn_of_the_tide.slack_water_b": TURN_OF_THE_TIDE_SLACK_HINT_B,
-	"turn_of_the_tide_v2.slack_water_b": TURN_OF_THE_TIDE_V2_SLACK_HINT_B,
-	"turn_of_the_tide_v2.slack_water_b" + SOLO: TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SOLO,
+	"turn_of_the_tide_v2.slack_water_b": TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SHOWN,
 	"journey.drowned_you": JOURNEY_DROWNED_YOU,
 	"journey.drowned_friend": JOURNEY_DROWNED_FRIEND,
 	"journey.drowned_friend" + SOLO: JOURNEY_DROWNED_MEMORY,
@@ -3873,6 +3887,17 @@ const TEXT := {
 
 # Legacy catalog values remain immutable. Only their presentation is overridden.
 const CANONICAL_KEYS := {
+	# Hints whose stored words say "your friend": shown with the name.
+	FIRST_STEPS_LIFT_HINT_A: "first_steps.lift_a",
+	FIRST_STEPS_LIFT_HINT_B: "first_steps.lift_b",
+	LONG_WAY_HOME_PATH_HINT_A: "long_way_home.path_a",
+	BLOCK_HOLD_DOOR_HINT_A: "block.hold_door_a",
+	BLOCK_RELAY_LEVER_HINT_A: "block.relay_lever_a",
+	BLOCK_SELECTOR_GATE_HINT_A: "block.selector_gate_a",
+	SLEEPING_LIGHTHOUSE_BORROWED_HINT_B: "sleeping_lighthouse.borrowed_b",
+	PIP_SCHOOL_STAGE_1_HINT_B: "pip_school.stage_1_b",
+	TURN_OF_THE_TIDE_SET_HINT_A: "turn_of_the_tide.set_the_tide_a",
+	TURN_OF_THE_TIDE_V2_SLACK_HINT_B: "turn_of_the_tide_v2.slack_water_b",
 	"There's more than one way through the workshop.": "house.open_the_house_a",
 	"Go to the bell in the loft.": "house.open_the_house_b",
 	"Look for a way down and retrieve the ball.": "house.the_room_below_a",
@@ -4084,6 +4109,7 @@ const SLEEPING_LIGHTHOUSE_TITLE := "Sleeping Lighthouse"
 const SLEEPING_LIGHTHOUSE_BORROWED_TITLE := "Borrowed Light"
 const SLEEPING_LIGHTHOUSE_BORROWED_HINT_A := "The lamp shines while someone stands on the light pad."
 const SLEEPING_LIGHTHOUSE_BORROWED_HINT_B := "Turn the mirrors toward the bridge. Leave a light on for your friend."
+const SLEEPING_LIGHTHOUSE_BORROWED_HINT_B_SHOWN := "Turn the mirrors toward the bridge. Leave a light on for {other_name}."
 const SLEEPING_LIGHTHOUSE_MISSING_TITLE := "The Missing Piece"
 const SLEEPING_LIGHTHOUSE_MISSING_HINT_A := "The court lamp shines while someone stands on its pad."
 const SLEEPING_LIGHTHOUSE_MISSING_HINT_B := "Bring the lens over the lit bridge and set it in its cradle."
@@ -4277,6 +4303,7 @@ const PIP_SCHOOL_LETTER_POSTMARK := "Pip School"
 const PIP_SCHOOL_STAGE_1_TITLE := "First walk"
 const PIP_SCHOOL_STAGE_1_HINT_A := "Walk to the glowing ring."
 const PIP_SCHOOL_STAGE_1_HINT_B := "Now walk your other pip to the ring."
+const PIP_SCHOOL_STAGE_1_HINT_B_SHOWN := "Now walk {other_name} to the ring."
 const PIP_SCHOOL_STAGE_2_TITLE := "Hold the plank"
 const PIP_SCHOOL_STAGE_2_HINT_A := "Stand on the plate. The plank comes down."
 const PIP_SCHOOL_STAGE_2_HINT_B := "Cross while the plank is down, then hold the next plate."

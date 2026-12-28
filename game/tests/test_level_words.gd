@@ -69,7 +69,7 @@ func _hints(lift: String, grow: String, shared: String) -> void:
 	_check(say.call(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, true) == "Plum alone.", "Solo has its own")
 	_check(say.call(OTHER, PlayerCopy.FIRST_STEPS_GROW_HINT_A, false) == grow, "A hint with no entry is today's")
 	_check(say.call("turn-of-the-tide@3", PlayerCopy.TURN_OF_THE_TIDE_V2_SLACK_HINT_B, false) == "Fig.", "A story line")
-	_check(say.call("turn-of-the-tide@3", PlayerCopy.TURN_OF_THE_TIDE_V2_SLACK_HINT_B, true) == PlayerCopy.TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SOLO, "Today's solo wording beats a story line with none")
+	_check(say.call("turn-of-the-tide@3", PlayerCopy.TURN_OF_THE_TIDE_V2_SLACK_HINT_B, true) == "Fig.", "Solo with no wording of its own takes the same")
 	_check(say.call("conservatory@3", PlayerCopy.CONSERVATORY_ABOVE_HINT_B, false) == "Date." and say.call("long-way-home@3", PlayerCopy.LONG_WAY_HOME_PATH_HINT_B, false) == "Lime.", "A line two levels share is each level's own")
 	_check(say.call(OTHER, PlayerCopy.CONSERVATORY_ABOVE_HINT_B, false) == shared, "And nobody else's")
 	_check(say.call("", PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == lift, "No chapter, today's")

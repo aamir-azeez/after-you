@@ -59,10 +59,7 @@ static func _hint(chapter_key: String, value: String, solo: bool) -> PackedStrin
 		var mine := names.filter(func(each: String) -> bool: return each.begins_with(own))
 		if mine.is_empty(): return PackedStringArray()
 		name = mine[0]
-	if solo:
-		if hints.has(name + SOLO): name += SOLO
-		# Today's solo wording is better than a story line about a friend.
-		elif (PlayerCopy as Script).get_script_constant_map().has(name + SOLO): return PackedStringArray()
+	if solo and hints.has(name + SOLO): name += SOLO
 	var said: Variant = hints[name]
 	return PackedStringArray((said if said is Array else [said]).map(func(step: Variant) -> String: return CastNames.fill(str(step))).filter(func(step: String) -> bool: return not step.is_empty()))
 
@@ -77,7 +74,7 @@ static func _of(chapter_key: String) -> Dictionary:
 		var copy: Dictionary = (PlayerCopy as Script).get_script_constant_map()
 		for name: String in _words.get("hints", {}):
 			if name.ends_with(SOLO) or not copy.has(name): continue
-			_names.get_or_add(CastNames.fill(str(copy[name])), []).append(name)
+			_names.get_or_add(CastNames.fill(PlayerCopy.from_canonical(str(copy[name]))), []).append(name)
 	return _words
 
 static func _level(chapter_key: String) -> String:

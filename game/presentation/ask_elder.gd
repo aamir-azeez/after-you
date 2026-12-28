@@ -41,10 +41,11 @@ func steps() -> PackedStringArray:
 	var other: String = level.level_talk.standing(CastNames.OTHER_TOKEN)
 	if other != _filled_for:
 		_filled_for = other
-		_filled = PackedStringArray(Array(raw).map(func(step: String) -> String: return CastNames.put(step, {CastNames.OTHER: other})))
+		# Each step on its own: the words with no name take a capital where they start a sentence.
+		_filled = PackedStringArray(Array(raw).map(level.level_talk.standing))
 	return _filled
 
-## The steps as the words have them, looked up once a turn; a solo one may still name the pip not being played.
+## The steps as the words have them, looked up once a turn; one may still name the other pip's player.
 func _raw_steps() -> PackedStringArray:
 	var at := [int(level.checkpoint.get("stage_index", -1)), level.role]
 	if at == _at: return _steps
@@ -85,6 +86,7 @@ func level_restarted() -> void:
 ## The button's tap.
 func ask() -> void:
 	if not _can_ask(): return
+	level.level_talk.read_names_again()
 	if heard() == 0: next()
 	else: _open_card()
 

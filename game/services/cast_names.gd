@@ -17,10 +17,12 @@ extends RefCounted
 ## scripts/release-notes.ps1 does for the release text.
 const FILE := "res://content/cast_names.json"
 const THE := "the "
-## Solo, one player plays both pips in turns: the placeholder for the name of the one they are not playing right now. Only
-## the level knows which that is, so it is filled where the words are shown (presentation/level_talk.gd standing()).
+## The placeholder for the name of the pip this player is not playing right now: solo the other pip, in a room the friend. Only
+## the level knows who that is, so it is filled where the words are shown (presentation/level_talk.gd standing()).
 const OTHER := "other_name"
 const OTHER_TOKEN := "{" + OTHER + "}"
+## What OTHER says in a room with no name to show. put() gives it a capital at the start of a sentence.
+const UNNAMED := "your friend"
 
 static var _names: Dictionary = read()
 ## Placeholder without its braces -> the words it stands for.
@@ -51,7 +53,9 @@ static func put(text: String, said: Dictionary) -> String:
 	var from := 0
 	for found: RegExMatch in _placeholder.search_all(text):
 		if not said.has(found.get_string(1)): continue
-		result += text.substr(from, found.get_start() - from) + str(said[found.get_string(1)])
+		var words := str(said[found.get_string(1)])
+		if words == UNNAMED and _starts_sentence(text.left(found.get_start())): words = _capital(words)
+		result += text.substr(from, found.get_start() - from) + words
 		from = found.get_end()
 	return result + text.substr(from)
 
@@ -105,6 +109,10 @@ static func _pip_words(from: Dictionary) -> Dictionary:
 	for id: String in from:
 		if from[id].has("pip"): result[id + "_name"] = str(from[id].name)
 	return result
+
+static func _starts_sentence(before: String) -> bool:
+	var said := before.rstrip(" \n\"'“‘(")
+	return said.is_empty() or said.right(1) in [".", "!", "?", "…"]
 
 static func _capital(text: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)

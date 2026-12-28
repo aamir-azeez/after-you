@@ -2631,7 +2631,7 @@ func _update_hud(state: Dictionary) -> void:
 		display.message = presentation["hint_"+displayed_role]
 	display = _name_goal_place(display)
 	display = _name_lever_action(display)
-	display = _name_solo_message(display)
+	display = _name_other_in_message(display)
 	display = ability_turn.hold_action_while_aiming(display)
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(mode == "play", hard != null)
 	_update_memory_wait_hud()
@@ -2670,10 +2670,9 @@ func _name_goal_place(display: Dictionary) -> Dictionary:
 	named.objective_display.detail = level_talk.standing(LevelWords.line(chapter_key, place, online_session == null))
 	return named
 
-## A solo line of the turn that names the pip not being played, with the name in it.
-func _name_solo_message(display: Dictionary) -> Dictionary:
-	if online_session != null: return display
-	var line := PlayerCopy.from_canonical(str(display.get("message", "")), true)
+## A line of the turn that names the other pip's player, with the name in it.
+func _name_other_in_message(display: Dictionary) -> Dictionary:
+	var line := PlayerCopy.from_canonical(str(display.get("message", "")), online_session == null)
 	if not line.contains(CastNames.OTHER_TOKEN): return display
 	var named := display.duplicate()
 	named.message = level_talk.standing(line)

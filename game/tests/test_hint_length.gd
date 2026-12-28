@@ -7,6 +7,8 @@ extends SceneTree
 ## stage presentation (stage copy, the authored stage or the native stage),
 ## through PlayerCopy.from_canonical, online and solo. New chapters are
 ## covered from the registry alone.
+const CastNames = preload("res://services/cast_names.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
@@ -34,6 +36,8 @@ func _run() -> void:
 			for role: String in ["a", "b"]:
 				for solo: bool in [false, true]:
 					var hint := PlayerCopy.from_canonical(str(shown.get("hint_" + role, "")), solo)
+					# Measured with the longest name a hint can carry.
+					hint = CastNames.put(hint, {CastNames.OTHER: DisplayNames.short("M".repeat(32))})
 					if hint.is_empty() or seen.has(hint): continue
 					seen[hint] = true
 					var lines := _lines(controls, hint, solo)

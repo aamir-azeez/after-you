@@ -497,7 +497,22 @@ func _names() -> void:
 			said.append(talk.standing("Wait for {other_name}."))
 		var mine: String = "Maya" if named else own.orange_name
 		_same(said, ["Wait for %s." % own.blue_name, "Wait for %s." % mine, "Wait for %s." % own.blue_name], "The pip not played, player named: %s" % named)
+	# In a room it is the friend, in either pip, and "your friend" while there is no name to show.
 	DisplayNames.use_shared(null)
+	phone.online_session = {}
+	var hint := "{other_name}'s turn. Send {other_name} up! \"{other_name},\" I said."
+	var named_hint := "Robin's turn. Send Robin up! \"Robin,\" I said."
+	var unnamed := "Your friend's turn. Send your friend up! \"Your friend,\" I said."
+	for slot: String in ["p0", "p1"]:
+		phone.journey.slot = slot
+		for shown: String in ["Robin", "", "a friend", "A player"]:
+			phone.friend = shown
+			talk.read_names_again()
+			_same(talk.standing(hint), named_hint if shown == "Robin" else unnamed, "In a room on %s's phone, the friend shown as \"%s\"" % [slot, shown])
+	phone.friend = "Robin"
+	_same(talk.standing("{other_name}"), "Your friend", "A friend who joins within the turn is not read yet")
+	talk.read_names_again()
+	_same(talk.standing("{other_name}"), "Robin", "and is as the hint is opened again")
 	phone.free()
 
 func _looks() -> void:

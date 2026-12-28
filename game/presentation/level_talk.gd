@@ -458,6 +458,10 @@ func standing(text: String) -> String:
 
 var _standing := {}
 
+## Has the next standing() read the names afresh: a friend may have joined, or changed theirs, within the turn.
+func read_names_again() -> void:
+	_standing = {}
+
 ## The slot of the pip being played: this phone's own in a room, and solo the one whose turn it is.
 func _playing() -> String:
 	if host.online_session != null: return _mine()
@@ -467,7 +471,8 @@ func _playing() -> String:
 func _called(friend: String, me: String, orange: String) -> Dictionary:
 	var own := DisplayNames.short(checked_name())
 	var pips := CastNames.called({"orange_name": own if me == "p0" else friend, "blue_name": friend if me == "p0" else own})
-	pips[CastNames.OTHER] = pips.blue_name if _playing() == "p0" else pips.orange_name
+	if host.online_session == null: pips[CastNames.OTHER] = pips.blue_name if _playing() == "p0" else pips.orange_name
+	else: pips[CastNames.OTHER] = friend if not friend.is_empty() else CastNames.UNNAMED
 	if orange != "p0": pips.merge({"orange_name": pips.blue_name, "blue_name": pips.orange_name}, true)
 	if not own.is_empty(): pips.name = own
 	return pips
