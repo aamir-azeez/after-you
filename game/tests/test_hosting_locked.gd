@@ -230,7 +230,7 @@ func _not_reached(scene: App, store: FakeStore) -> void:
 		await process_frame
 		scene.journey_flow.open_solo_chapter(first)
 		await process_frame
-		_check(_find(scene, "FullJourneyCard") != null and _text_in(scene, line) != reached and _text_in(scene, Unlocks.title(first)) != reached, "Play Solo's page names the chapter and what opens it" + label)
+		_check(_find(scene, "FullJourneyCard") != null and _text_in(scene, line) != reached and _named_closed(scene, "" if reached else Unlocks.title(first)), "Play Solo's page names the chapter and what opens it" + label)
 		store.entitled = true
 		scene.store_flow._show_full_journey_unlocked()
 		await process_frame
@@ -432,6 +432,12 @@ func _text_in(node: Node, value: String) -> bool:
 	for child: Node in node.get_children():
 		if _text_in(child, value): return true
 	return false
+
+## The name right above the still-closed sentence; "" when there is no sentence.
+func _named_closed(node: Node, value: String) -> bool:
+	var line := _find(node, "StillClosed")
+	if line == null: return value.is_empty()
+	return not value.is_empty() and str(line.get_parent().get_child(line.get_index() - 1).get("text")) == value
 
 func _path(label: String) -> String:
 	var result := "user://test-%s-%d.json" % [label, Time.get_ticks_usec()]
