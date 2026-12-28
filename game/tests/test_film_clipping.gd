@@ -44,6 +44,12 @@ func _floor_rule() -> void:
 		return clips.play(data, _started(KEY, 0).snapshot()).any(_floorless)
 	var raft := {"raft": {"shape": "box", "size": [4.0, 0.2, 90.0], "at": [at.x, at.y - 0.1, at.z]}}
 	_same([walks.call({}, {}), walks.call({}, raft), walks.call({"arc": 0.5}, {})], [true, false, false], "What a pip walks on")
+	# Along the very edge of a floor half of its feet are over the drop, also in little hops; a step further in they are not.
+	var deck := {"deck": {"shape": "box", "size": [6.0, 0.2, 2.0], "at": [at.x, at.y - 0.1, at.z + 40.0]}}
+	var along := func(z: float, step := {}) -> bool:
+		return clips.play({"cast": {"holds": "", "fallback": "p0"}, "origin": "level", "props": deck, "steps": [{"do": "move", "who": "carrier", "to": [at.x - 2.0, at.y, at.z + 40.0 + z], "time": 0.0, "carried": true},
+			{"do": "walk", "who": "carrier", "to": [at.x + 2.0, at.y, at.z + 40.0 + z]}.merged(step), {"do": "wait", "time": 0.5}]}, _started(KEY, 0).snapshot()).any(_floorless)
+	_same([along.call(0.96), along.call(0.96, {"hop": 0.1}), along.call(0.8), along.call(0.8, {"hop": 0.1})], [true, true, false, false], "Along the edge of a floor, and a step further in")
 	world.free()
 
 func _same(actual: Variant, expected: Variant, label: String) -> void:

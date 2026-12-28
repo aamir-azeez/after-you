@@ -8,7 +8,8 @@ extends RefCounted
 ## no data, and a claw or a cap counts as much as a chest. Feet are left out: they stand on things.
 ##
 ## They do have to: a pip that walks has a floor of the level under it, or the top of something solid that is drawn there,
-## the scene's own things too. A hop, a carried pip and a cut to a later spot are no walk.
+## the scene's own things too, all the way along: under its middle and under each side of its feet, so it never goes along the
+## very edge or cuts a corner over the drop. A hop, a carried pip and a cut to a later spot are no walk; a walk in little hops is.
 ##
 ## What is meant to touch says so in its scene: "touches": [[who, what], ...], a role ("carrier", "other"), "pips" or a prop's id,
 ## and a role, a prop's id or the name a finding gives the scenery ("*": anything there).
@@ -29,6 +30,8 @@ const SMALL := 0.12
 ## What a pip with nothing under it is in, and how far (m) over or under its feet its floor may be.
 const NO_FLOOR := "no floor"
 const STEP_UP := 0.16
+## How far out from its middle (m) its feet stand, as the rules have it.
+const FOOTING := preload("res://core/physical/pip_contact.gd").FOOT_CM / 100.0
 ## Where a pip's feet touch (m from its middle), so the gap between two planks is no hole.
 const SOLES := [Vector3.ZERO, Vector3(0.06, 0.0, 0.0), Vector3(-0.06, 0.0, 0.0), Vector3(0.0, 0.0, 0.06), Vector3(0.0, 0.0, -0.06)]
 
@@ -89,24 +92,32 @@ static func told(hit: Dictionary) -> String:
 ## Notes each pip that walks on nothing just now.
 func _feet(player: Node, found: Dictionary) -> void:
 	for role: String in EndingScene.ROLES:
-		if not _walks(player.compiled.actors[role].moves, player.t): continue
+		var walk := _walk(player.compiled.actors[role].moves, player.t)
+		if walk.is_empty(): continue
 		var at := EndingScene.position_of(player.compiled, role, player.t)
+		var along: float = (player.t - float(walk.at)) / float(walk.time)
+		at.y -= float(walk.get("arc", 0.0)) * 4.0 * along * (1.0 - along)
 		# A hop from stone to stone, from the crouch at one rim to the other's.
 		if player._stone_hops.apply_probe(Vector2(at.x, at.z)) != Vector2.ZERO: continue
-		if _on_a_floor(at) or _on_a_top(player, world.to_global(at)): continue
+		if (_on_a_floor(at) or _on_a_top(player, world.to_global(at))) and [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK].all(func(side: Vector3) -> bool:
+			var foot := at + side * FOOTING
+			return _on_a_floor(foot, true) or _on_a_top(player, world.to_global(foot))): continue
 		_note(player.t, role, {NO_FLOOR: {"depth": STEP_UP, "spot": world.to_global(at)}}, [], found)
 
-static func _walks(moves: Array, t: float) -> bool:
+## The leg somebody walks just now, {} for none.
+static func _walk(moves: Array, t: float) -> Dictionary:
 	var now := {}
 	for move: Dictionary in moves:
 		if float(move.at) <= t: now = move
-	return not now.is_empty() and t <= float(now.at) + float(now.time) and float(now.time) > 0.0 and not bool(now.carried) and str(now.ease) == "linear" and float(now.get("arc", 0.0)) <= 0.0
+	if now.is_empty() or t > float(now.at) + float(now.time) or float(now.time) <= 0.0: return {}
+	return now if now.get("walk", false) or (not bool(now.carried) and str(now.ease) == "linear" and float(now.get("arc", 0.0)) <= 0.0) else {}
 
-func _on_a_floor(at: Vector3) -> bool:
+## Whether a floor to walk on is at `at`; `drawn`, or what is drawn of it past where a pip's middle may go, as steep as a ladder.
+func _on_a_floor(at: Vector3, drawn := false) -> bool:
 	var spot := Vector2(at.x, at.z) * 100.0
 	return WalkReach.walkable(world.current_level).any(func(surface: Dictionary) -> bool:
-		var r: Array = surface.rect_cm
-		return spot.x >= r[0] and spot.x <= r[2] and spot.y >= r[1] and spot.y <= r[3] and absf(WalkReach.height_at(surface, spot) / 100.0 - at.y) <= STEP_UP)
+		var r: Array = world.drawn_rect(surface) if drawn else surface.rect_cm
+		return spot.x >= r[0] and spot.x <= r[2] and spot.y >= r[1] and spot.y <= r[3] and absf(WalkReach.height_at(surface, spot) / 100.0 - at.y) <= STEP_UP + (FOOTING if drawn else 0.0))
 
 func _on_a_top(player: Node, at: Vector3) -> bool:
 	var up := Vector3.UP * STEP_UP
