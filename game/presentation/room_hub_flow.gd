@@ -225,6 +225,7 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.closed.connect(close)
 	screen.friends_requested.connect(_open_friends)
 	screen.chapter_picked.connect(func(key: String): selected_chapter = key)
+	screen.locked_chapter_picked.connect(func(key: String, opener: Control) -> void: _refused(key, opener))
 	screen.visibility_picked.connect(func(value: String): host_visibility = value)
 	screen.hard_picked.connect(func(on: bool): host_hard = on)
 	screen.room_open_requested.connect(_open_room)
@@ -811,29 +812,31 @@ func _host_room(chapter_key: String, visibility: String, source: Control = null)
 	if not host._relay_identity().ready:
 		message(PlayerCopy.REFUSED_ACCOUNT_OPENING)
 		return
-	var unlocks: Dictionary = host._chapter_unlocks()
-	if not ChapterUnlocks.reached(chapter_key, unlocks):
-		message(ChapterUnlocks.reason(chapter_key, unlocks))
-		return
-	# A chapter its Fruit price locks: the price while the server sells levels
-	# (presentation/fruit_spend_flow.gd), else the Full Journey hosting lock.
-	if ChapterUnlocks.fruit_locked(chapter_key, unlocks):
-		if ChapterUnlocks.fruit_offered(chapter_key, unlocks): host.fruit_spend_flow.unlock_level(chapter_key, host.overlay, source)
-		else:
-			_leave()
-			hosting_locked_requested.emit(chapter_key)
-		return
-	var reason: String = host._hosting_lock_reason()
-	if ChapterRegistry.descriptor(chapter_key).get("premium",false) and not reason.is_empty():
-		# Hosting a paid island needs the Full Journey; show how to unlock it
-		# before entering the lobby. Never auto-create a room afterwards.
-		_leave()
-		hosting_locked_requested.emit(chapter_key)
-		return
+	if _refused(chapter_key, source): return
 	selected_chapter = chapter_key
 	host_visibility = visibility
 	var hard: bool = is_instance_valid(screen) and screen.hard_selected()
 	await _tap(source, PlayerCopy.HUB_OPENING_ROOM, host._room_session_idle, PlayerCopy.MAIN_8184DEB41266, _host_room_now.bind(chapter_key, hard))
+
+## Whether the chapter cannot be hosted yet, the tap then answered as Play Solo answers it
+## (ChapterUnlocks.tap): the host picker's locked tiles and Host a room both ask.
+func _refused(chapter_key: String, source: Control) -> bool:
+	var unlocks: Dictionary = host._chapter_unlocks()
+	match ChapterUnlocks.tap(chapter_key, unlocks):
+		ChapterUnlocks.Tap.SAY:
+			screen.close_chapter_picker()
+			message(ChapterUnlocks.reason(chapter_key, unlocks))
+			return true
+		ChapterUnlocks.Tap.FRUITS:
+			host.fruit_spend_flow.unlock_level(chapter_key, screen.card_parent(host.ui.theme), source)
+			return true
+		ChapterUnlocks.Tap.GO:
+			# Hosting a paid island needs the Full Journey; show how to unlock it
+			# before entering the lobby. Never auto-create a room afterwards.
+			if not ChapterRegistry.descriptor(chapter_key).get("premium", false) or host._hosting_lock_reason().is_empty(): return false
+	_leave()
+	hosting_locked_requested.emit(chapter_key)
+	return true
 
 ## Start over on a room this phone could not verify (main.gd): a new room of
 ## its chapter, through the same checks and wait as Host. The old room stays

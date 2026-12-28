@@ -103,6 +103,8 @@ var _transport: Callable
 var _busy := false
 ## The revision the last back report went with (the told value itself is kept per player in services/ability_state.gd back_told).
 var _back_revision := 0
+## "server|owner" whose item spends the server has switched off: their whistles wait for another session.
+var _items_off := ""
 var _back_off := false
 var _back_busy := false
 ## Whether the server is reached (services/connectivity.gd); tests set their own.
@@ -365,13 +367,14 @@ func _sync_later() -> void:
 	if not context.is_empty() and _unsent(str(context.server), str(context.owner)): sync.call_deferred()
 
 func _unsent(server: String, owner: String) -> bool:
-	return not store.pending(server, owner).is_empty() or not Whistles.shared().waiting(server, owner).is_empty()
+	return not store.pending(server, owner).is_empty() or (_items_off != server + "|" + owner and not Whistles.shared().waiting(server, owner).is_empty())
 
 ## The whistles blown on this phone (services/whistles.gd), oldest first, each with the key it was blown under. One the server
 ## has not answered stays for the next sync.
 func _send_whistles(context: Dictionary) -> void:
 	var server := str(context.server)
 	var owner := str(context.owner)
+	if _items_off == server + "|" + owner: return
 	var blown: RefCounted = Whistles.shared()
 	var recount: Array = []
 	for key: String in blown.waiting(server, owner):
@@ -384,7 +387,9 @@ func _send_whistles(context: Dictionary) -> void:
 			blown.settle(server, owner, key)
 			changed.emit()
 		elif answer.ok or answer.code in WHISTLE_OVER: recount.append(key)
-		else: break
+		else:
+			if answer.code == "items_disabled": _items_off = server + "|" + owner
+			break
 	if recount.is_empty(): return
 	# An old receipt or a refusal says nothing about how many are left, so these go only with a fresh count.
 	if not _note_wallet(context, await _request(HTTPClient.METHOD_GET, WALLET_PATH, {})).ok: return
@@ -394,14 +399,15 @@ func _send_whistles(context: Dictionary) -> void:
 static func new_key() -> String:
 	return Crypto.new().generate_random_bytes(16).hex_encode()
 
-## Sends one action, again with the same body and key when no answer came.
+## Sends one action, again with the same body and key when no answer came. "items_disabled" is
+## an answer, though a 503: items are off.
 func _send(path: String, body: Dictionary) -> Dictionary:
 	var response: Dictionary = {}
 	for attempt in range(MAX_SENDS):
 		# No more tries once the phone reads as offline: the action keeps its key for later.
 		if attempt > 0 and not online(): break
 		response = await _request(HTTPClient.METHOD_POST, path, body)
-		if response.get("ok", false) or int(response.get("status", 0)) > 0 and int(response.get("status", 0)) < 500: break
+		if response.get("ok", false) or response.get("code") == "items_disabled" or int(response.get("status", 0)) > 0 and int(response.get("status", 0)) < 500: break
 	return response
 
 static func _answer(response: Dictionary) -> Dictionary:

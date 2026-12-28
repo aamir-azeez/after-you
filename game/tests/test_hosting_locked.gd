@@ -24,6 +24,14 @@ class FakeStore extends Purchases:
 	func is_available() -> bool: return available
 	func has_entitlement(_entitlement_id: String = "") -> bool: return entitled
 
+## Which chapters' Fruit cards were asked for.
+class SpySpend extends "res://presentation/fruit_spend_flow.gd":
+	var asked: Array[String] = []
+	var seen := false
+	func unlock_level(key: String, parent: Control, _opener: Control = null) -> void:
+		asked.append(key)
+		seen = parent.is_visible_in_tree()
+
 ## Main with account readiness set by the test.
 class App extends Main:
 	func _relay_identity() -> Dictionary: return {"ready": true, "player_id": "P".repeat(22), "epoch": 1}
@@ -127,6 +135,8 @@ func _run() -> void:
 	_check(plain != null and not ("$" in plain.text), "No price is shown until the store provides one")
 
 	await _together(scene, store, premium)
+	await _locked_taps(scene, store)
+	await _not_reached(scene, store)
 	await _chain(scene, store)
 
 	root.remove_child(scene)
@@ -196,6 +206,98 @@ func _together(scene: App, store: FakeStore, premium: String) -> void:
 			hub.queue_free()
 			scene.room_hub_flow.screen = null
 			await process_frame
+
+## Buying does not jump the chain: a locked page opened for a chapter not reached yet also
+## says what opens it, on both ways in, on the store cards after it and once bought.
+func _not_reached(scene: App, store: FakeStore) -> void:
+	var first := Unlocks.first_paid()
+	var line := PlayerCopy.CHAPTER_LOCKED % Unlocks.title(Unlocks.opens_after(first))
+	var was: Variant = scene.unlocks
+	var real := scene.real
+	scene.real = false
+	store.entitled = false
+	for reached: bool in [false, true]:
+		var cleared: Array = UnlockFixture.cleared_through(Unlocks.opens_after(first)) if reached else []
+		scene.unlocks = Unlocks.progress(cleared, {}, {}, false)
+		var label := " (reached)" if reached else " (not reached)"
+		scene.store_flow.show_hosting_locked(first)
+		await process_frame
+		_check(_find(scene, "HostingLocked") != null and _text_in(scene, line) != reached, "The hosting page says what opens it" + label)
+		scene.store_flow.show_paywall()
+		await process_frame
+		_check(_find(scene, "FullJourneyCard") != null and _text_in(scene, line) != reached, "So does the store card it leads to" + label)
+		scene.journey_flow.show_journey()
+		await process_frame
+		scene.journey_flow.open_solo_chapter(first)
+		await process_frame
+		_check(_find(scene, "FullJourneyCard") != null and _text_in(scene, line) != reached and _named_closed(scene, "" if reached else Unlocks.title(first)), "Play Solo's page names the chapter and what opens it" + label)
+		store.entitled = true
+		scene.store_flow._show_full_journey_unlocked()
+		await process_frame
+		_check(scene.mode == "paywall" and _text_in(scene, line) != reached, "Once bought it says why the chapter is still closed" + label)
+		store.entitled = false
+	scene.unlocks = Unlocks.progress([], {}, {}, false)
+	scene.journey_flow.show_journey()
+	await process_frame
+	scene.store_flow.show_paywall()
+	await process_frame
+	_check(_find(scene, "FullJourneyCard") != null and not _text_in(scene, line), "The store opened on its own names no chapter")
+	scene.unlocks = was
+	scene.real = real
+
+## A locked chapter's tap in the host picker answers as it does in Play Solo: the
+## Full Journey page for a paid one, reached or not, and the Fruit card for one with a price.
+func _locked_taps(scene: App, store: FakeStore) -> void:
+	scene.config.merge(GOOGLE_PLAY, true)
+	store.entitled = false
+	var real: Node = scene.fruit_spend_flow
+	var spy := SpySpend.new(scene)
+	scene.add_child(spy)
+	scene.fruit_spend_flow = spy
+	var chain := Unlocks.chain()
+	var paid := ""
+	var priced := ""
+	for index in range(1, chain.size()):
+		if paid.is_empty() and Registry.descriptor(chain[index]).get("premium", false): paid = chain[index]
+		if priced.is_empty() and Unlocks.price(chain[index]) > 0: priced = chain[index]
+	_check(not paid.is_empty() and not priced.is_empty(), "There is a paid chapter and one with a Fruit price")
+
+	scene.unlocks = Unlocks.progress([], {}, {}, false)
+	_check(not Unlocks.reached(paid, scene.unlocks), "A new player has not reached the paid chapter")
+	var hub := await _picker_tap(scene, paid)
+	_check(scene.mode == "paywall" and _find(scene, "HostingLocked") != null, "Host picker: a paid chapter not reached opens the Full Journey page")
+	await process_frame
+	scene._show_home()
+	scene.journey_flow.open_solo_chapter(paid)
+	await process_frame
+	_check(scene.mode == "paywall", "Play Solo: the same chapter opens the Full Journey too")
+
+	var cleared: Array = chain.slice(0, chain.find(priced))
+	scene.unlocks = Unlocks.progress([], {}, {}, false, cleared, {"on": true, "open": []})
+	_check(Unlocks.fruit_offered(priced, scene.unlocks), "The priced chapter is reached and offered")
+	hub = await _picker_tap(scene, priced)
+	_check(spy.asked == [priced] and is_instance_valid(hub) and hub.selected_key() != priced, "Host picker: a priced chapter opens its Fruit card: %s" % [spy.asked])
+	_check(is_instance_valid(hub) and hub._picker_page.visible, "over the picker, as in Play Solo")
+	_check(spy.seen and hub.is_ancestor_of(hub.card_parent(null)), "on the hub, where it can be seen")
+	if is_instance_valid(hub): hub.queue_free()
+	scene.room_hub_flow.screen = null
+	scene.fruit_spend_flow = real
+	spy.queue_free()
+	scene.unlocks = null
+	await process_frame
+
+## The host picker opened and `key`'s tile tapped.
+func _picker_tap(scene: App, key: String) -> Hub:
+	scene._show_home()
+	scene.room_hub_flow.selected_chapter = ""
+	scene.room_hub_flow.open_hub("", false)
+	var hub: Hub = scene.room_hub_flow.screen
+	for i in range(2): await process_frame
+	hub.open_chapter_picker()
+	await process_frame
+	Driver.button(hub._picker, key).pressed.emit()
+	await process_frame
+	return hub
 
 ## Play with a friend for a new player: First Steps alone is open to host; a
 ## later chapter's card shows its lock and reason, is never chosen, and
@@ -330,6 +432,12 @@ func _text_in(node: Node, value: String) -> bool:
 	for child: Node in node.get_children():
 		if _text_in(child, value): return true
 	return false
+
+## The name right above the still-closed sentence; "" when there is no sentence.
+func _named_closed(node: Node, value: String) -> bool:
+	var line := _find(node, "StillClosed")
+	if line == null: return value.is_empty()
+	return not value.is_empty() and str(line.get_parent().get_child(line.get_index() - 1).get("text")) == value
 
 func _path(label: String) -> String:
 	var result := "user://test-%s-%d.json" % [label, Time.get_ticks_usec()]

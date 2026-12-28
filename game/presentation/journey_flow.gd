@@ -144,19 +144,20 @@ func continue_run(key: String) -> void:
 	open_solo_chapter(key)
 
 ## Runs a Play Solo card's play button: the chapter's solo scene, through the
-## premium gate when the chapter is premium. A chapter the chain has not
-## reached says which chapter opens it (services/chapter_unlocks.gd). One its
-## Fruit price locks offers the price while the server sells levels, and is a
-## Full Journey chapter while it does not.
+## premium gate when the chapter is premium. A locked chapter's tap says why,
+## offers its Fruit price or shows the Full Journey (ChapterUnlocks.tap).
 func open_solo_chapter(key: String) -> void:
 	var unlocks: Dictionary = host._chapter_unlocks()
-	if not ChapterUnlocks.reached(key, unlocks):
-		host._toast(ChapterUnlocks.reason(key, unlocks))
-		return
-	if ChapterUnlocks.fruit_locked(key, unlocks):
-		if ChapterUnlocks.fruit_offered(key, unlocks): host.fruit_spend_flow.unlock_level(key, host.overlay, _opener(key))
-		else: host._open_premium_chapter(ChapterRegistry.solo_scene(key))
-		return
+	match ChapterUnlocks.tap(key, unlocks):
+		ChapterUnlocks.Tap.SAY:
+			host._toast(ChapterUnlocks.reason(key, unlocks))
+			return
+		ChapterUnlocks.Tap.FRUITS:
+			host.fruit_spend_flow.unlock_level(key, host.overlay, _opener(key))
+			return
+		ChapterUnlocks.Tap.JOURNEY:
+			host._open_premium_chapter(ChapterRegistry.solo_scene(key))
+			return
 	if hard and host.mode == MODE_JOURNEY:
 		_open_hard_chapter(key)
 		return

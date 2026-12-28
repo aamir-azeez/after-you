@@ -201,6 +201,16 @@ static func fruit_locked(key: String, state: Dictionary) -> bool:
 static func fruit_offered(key: String, state: Dictionary) -> bool:
 	return reached(key, state) and fruit_locked(key, state) and bool((state.get("fruit_levels", {}) as Dictionary).get("on", false))
 
+## What a tap on a chapter to play or host it does: go on (the screen's own Full Journey gate still asks), say
+## its reason(), offer its Fruit price, or show the Full Journey page. A Full Journey chapter shows that page
+## whether or not the chain has reached it.
+enum Tap {GO, SAY, FRUITS, JOURNEY}
+
+static func tap(key: String, state: Dictionary) -> Tap:
+	if not reached(key, state): return Tap.JOURNEY if paywalled(key, state) else Tap.SAY
+	if not fruit_locked(key, state): return Tap.GO
+	return Tap.FRUITS if fruit_offered(key, state) else Tap.JOURNEY
+
 ## Why the chapter is not open, as a sentence; "" when it is. `note` gives the
 ## short form a chapter card shows.
 static func reason(key: String, state: Dictionary, note: bool = false) -> String:
