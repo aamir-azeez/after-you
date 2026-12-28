@@ -1,13 +1,13 @@
 extends SceneTree
 ## The drive line (kit/drive_line.gd, the dressing's "drives"): The Falls' old mill board lets the mill wheel turn
-## one timber line shaft, and the wheel's axle turns the sack lift's windlass. Checks it is built from the dressing's data
-## (posts, runs, the bend, the uprights in their plates, the pinion, the gear, the catch, the windlass's disc and lifter), that
+## one timber line shaft, whose overhead run turns the wheel on the sack lift's mast. Checks it is built from the dressing's data
+## (posts, runs, the bends, the uprights and their legs, the pinion, the gear, the catch, the branch and its disc), that
 ## its shafts and gears turn exactly with the wheel's own shown turn (the line RATIO times as fast, and the same
 ## angle at the same height, so a replay shows the same), that meshing gears turn opposite ways with their pegs
 ## clear and each upright turns with the cog on its top, that the pawl holds the toothed collar while the pad is up
 ## (rides its teeth as the wheel runs back, never through them) and stands clear while it is held, without turning
 ## the line, that no run goes bare further than SPAN_MAX, that the windlass's drum turns just while the sack moves
-## whichever board lifts it, the lifter and the wheel turning with it while the gate board is held, that its one rope runs up its
+## whichever board lifts it, the branch and the wheel turning with it while the gate board is held, that its one rope runs up its
 ## mast and onto the hoist's line, over a pip with an item over its head, behind the head and hat of one on the board and clear of the goal's stand on screen,
 ## that every crank's hoist is pulled out by a rope wound in from its far end, that a drive reaching further than REACH_MAX says
 ## why and is on the list below, that nothing but floor plates lies on the floor, and that no part of it, nor the
@@ -33,6 +33,8 @@ const WearFit = preload("res://presentation/kit/wear_fit.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 ## Half the width (m) of a pip's body, under its head (kit/walk_reach.gd).
 const BODY_HALF := 0.24
+## The line's bends: over the wheel, over the lip, down at the lip, and the overhead shaft's branch.
+const BENDS := 4
 ## A part lower than this (m) over a floor is in a pip's way: the top of its head leaf (spirit_look.gd).
 const PIP_TOP := 1.0
 ## The drives allowed to reach past DriveLine.REACH_MAX (pad id -> why). An entry no drive matches fails.
@@ -61,13 +63,13 @@ func _run() -> void:
 	var line: RefCounted = pieces._drives[0].line
 	var lift: RefCounted = pieces._drives[0].lift
 	var data: Dictionary = drives[0]
-	# Parts: the gear, the pinion, the bend's two cogs, the lip's runs and the two uprights.
+	# Parts: the gear, the pinion, two cogs at each bend, the lip's runs, the overhead shaft, the branch and the two uprights.
 	var gears := 0
 	var runs := 0
 	for spin: Dictionary in line._spin:
 		if spin.axis == "z": gears += 1
 		elif spin.part == "drive_shaft": runs += 1
-	_check(gears == 4 and runs >= 4, "The drive has a gear, a pinion and a bend's two cogs (%d turning parts) and its shaft runs (%d)" % [gears, runs])
+	_check(gears == 2 + 2 * BENDS and runs >= 6, "The drive has a gear, a pinion and two cogs at each bend (%d turning parts) and its shaft runs (%d)" % [gears, runs])
 	_check(pieces.moving_nodes().has(line._spin[0].node), "Its turning parts are kept whole by the static fold")
 	_check(world.new_pieces.shown_links().any(func(pair: Array) -> bool: return pair == ["gate-board", "current:hook"]), "The drive is the pad's shown link to the hoist: no pipe is drawn for it")
 	# Reach: past REACH_MAX only with a reason, on the list.
@@ -115,40 +117,46 @@ func _stand(lift: RefCounted, pieces: RefCounted, height: float) -> void:
 func _turning(line: RefCounted, part: String) -> Array:
 	return line._spin.filter(func(spin: Dictionary) -> bool: return spin.part == part).map(func(spin: Dictionary) -> Node3D: return spin.node)
 
-## Meshing gears move the same way where they touch (so they turn opposite ways), an upright turns with the cog on its
-## own top, both uprights turn together, and through the whole ride no peg of one bend cog comes nearer another's than a peg is thick.
+## Meshing gears move the same way where they touch (so they turn opposite ways), an upright turns with the cogs on its
+## ends, and through the whole ride no peg of one bend cog comes nearer another's than a peg is thick.
 func _check_meshing(line: RefCounted, lift: RefCounted, pieces: RefCounted) -> void:
 	var cogs := _turning(line, "drive_cog")
 	var gear: Node3D = _turning(line, "drive_gear")[0]
 	var pinion: Node3D = _turning(line, "drive_pinion")[0]
 	var uprights := _turning(line, "drive_upright")
-	_check(cogs.size() == 2 and uprights.size() == 2, "The bend has two cogs and the line two uprights (%d, %d)" % [cogs.size(), uprights.size()])
-	if cogs.size() != 2 or uprights.size() != 2: return
-	var near: Node3D = uprights[0] if uprights[0].global_position.distance_to(pinion.global_position) < uprights[1].global_position.distance_to(pinion.global_position) else uprights[1]
-	var far: Node3D = uprights[1] if near == uprights[0] else uprights[0]
-	var bend: Vector3 = cogs[0].global_position
-	var level: Vector3 = -cogs[0].get_parent().global_basis.z
-	# Where the bend's cogs touch, and where the gear's bottom pegs meet the pinion's.
-	var touches := {"bend": [cogs[0], cogs[1], bend + (level + Vector3.DOWN) * 0.145], "gear": [gear, pinion, pinion.global_position + (gear.global_position - pinion.global_position) * Vector3(1, 0, 1) * 0.262]}
+	_check(cogs.size() == 2 * BENDS and uprights.size() == 2, "Each bend has two cogs and the line two uprights (%d, %d)" % [cogs.size(), uprights.size()])
+	if cogs.size() != 2 * BENDS or uprights.size() != 2: return
+	# Where each bend's cogs touch, and where the gear's top pegs meet the pinion's.
+	var touches := {"gear": [gear, pinion, pinion.global_position + (gear.global_position - pinion.global_position) * Vector3(1, 0, 1) * 0.232]}
+	for bend: int in range(BENDS):
+		var one: Node3D = cogs[2 * bend]
+		var other: Node3D = cogs[2 * bend + 1]
+		_check(one.global_position.distance_to(other.global_position) < 0.001 and absf(one.global_basis.z.normalized().dot(other.global_basis.z.normalized())) < 0.001, "Bend %d's cogs stand square to each other at one point" % bend)
+		touches["bend %d" % bend] = [one, other, one.global_position - (one.get_parent().global_basis.z + other.get_parent().global_basis.z) * 0.145]
 	_stand(lift, pieces, 3.8)
 	var before := {}
-	for node: Node3D in [cogs[0], cogs[1], gear, pinion, near, far]: before[node] = node.global_transform
+	for node: Node3D in cogs + uprights + [gear, pinion]: before[node] = node.global_transform
 	_stand(lift, pieces, 3.81)
 	var turned := func(node: Node3D, at: Vector3) -> Vector3: return node.global_transform * ((before[node] as Transform3D).affine_inverse() * at) - at
 	for id: String in touches:
 		var a: Vector3 = turned.call(touches[id][0], touches[id][2])
 		var b: Vector3 = turned.call(touches[id][1], touches[id][2])
 		_check(a.length() > 0.001 and a.distance_to(b) < a.length() * 0.1, "The %s's two gears move together where they mesh (%s, %s)" % [id, a, b])
+	# A run turns with the cogs and the pinion on its own line.
 	var side := func(node: Node3D) -> Vector3: return turned.call(node, node.global_position + Vector3(0.1, 0, 0))
-	for pair: Array in [["far upright", far, "cog", cogs[1]], ["near upright", near, "pinion", pinion], ["near upright", near, "far upright", far]]:
-		var a: Vector3 = side.call(pair[1])
-		_check(a.length() > 0.001 and a.distance_to(side.call(pair[3])) < a.length() * 0.05, "The %s turns with the %s" % [pair[0], pair[2]])
+	for upright: Node3D in uprights:
+		var on_it := (cogs + [pinion]).filter(func(part: Node3D) -> bool: return absf(part.global_basis.z.normalized().y) > 0.9 and Vector2(part.global_position.x - upright.global_position.x, part.global_position.z - upright.global_position.z).length() < 0.01)
+		_check(on_it.size() == 2, "An upright has a turning part at each end (%d)" % on_it.size())
+		for part: Node3D in on_it:
+			var a: Vector3 = side.call(upright)
+			_check(a.length() > 0.001 and a.distance_to(side.call(part)) < a.length() * 0.05, "The upright at %s turns with its %s" % [upright.global_position, part.name])
 	var closest := INF
 	for step: int in range(121):
 		_stand(lift, pieces, 3.2 + 0.01 * step)
-		for one: int in range(8):
-			for other: int in range(8): closest = minf(closest, _peg(cogs[0], one).distance_to(_peg(cogs[1], other)))
-	_check(closest > 0.036, "The bend's pegs pass between each other (nearest %.3f m, a peg is 0.036 m thick)" % closest)
+		for bend: int in range(BENDS):
+			for one: int in range(8):
+				for other: int in range(8): closest = minf(closest, _peg(cogs[2 * bend], one).distance_to(_peg(cogs[2 * bend + 1], other)))
+	_check(closest > 0.036, "The bends' pegs pass between each other (nearest %.3f m, a peg is 0.036 m thick)" % closest)
 	_stand(lift, pieces, 3.2)
 
 ## The middle of a bend cog's peg `index` (model drive_line.py drive_cog).
@@ -214,28 +222,29 @@ func _check_catch(line: RefCounted, lift: RefCounted, pieces: RefCounted, shaft:
 	line.set_press(0.0)
 
 ## The windlass's drum turns just as the sack does, whichever board is held, and so does the wheel on its mast, the way
-## its rope runs; the lifter is up against its disc while the gate board is held and turns with it until the sack lands,
+## its rope runs; the branch's disc is up against that wheel's while the gate board is held and turns the same way until the sack lands,
 ## past the wheel's own stop; the winding board alone leaves the wheel still. The sack starts quickly and coasts, and its
 ## stone rises as it goes.
 func _check_windlass(world: Node3D, line: RefCounted, lift: RefCounted, pieces: RefCounted) -> void:
 	var drum: Node3D = world.pad_pieces["winding-board"].pull_part()
 	var leg: Dictionary = world._current_piece._legs[0]
-	var disc: Node3D = drum.find_child("drive_disc", true, false)
-	var lifter: Node3D = line._lifter
-	_check(lifter != null and disc != null and leg.has("mast") and leg.has("weight"), "The windlass has its disc, its lifter, its mast's wheel and its stone")
-	if lifter == null or disc == null or not leg.has("mast") or not leg.has("weight"): return
+	var disc: Node3D = line._disc
+	_check(disc != null and leg.has("mast") and leg.has("weight"), "The branch has its disc, the windlass its mast's wheel and its stone")
+	if disc == null or not leg.has("mast") or not leg.has("weight"): return
 	var mast: Node3D = leg.mast.node
 	var stone: Node3D = leg.weight.stone
-	_check(mast.find_child("drive_disc", true, false) != null, "The mast's wheel is the drum's own disc")
-	var gap := func() -> float: return disc.global_position.y - DriveLine.DISC_R - lifter.global_position.y
+	_check(mast.find_children("drive_disc*", "", true, false).size() == 1, "The mast's wheel has the disc the branch turns")
+	_check(is_equal_approx(line._over.y, mast.global_position.y), "The overhead shaft runs level with the mast's wheel (%.3f, %.3f): the data's \"over\"" % [line._over.y, mast.global_position.y])
+	# How far the two discs' faces stand apart, along the branch.
+	var gap := func() -> float: return (mast.global_position - disc.global_position).dot(line._disc_way) - DriveLine.DISC_THICK
 	var sack := func(share: float) -> Vector3:
 		world._current_piece.present({"hoists": {"hook": roundi(share * int(leg.ticks))}})
 		return leg.bucket.position
-	# The winding board: the sack and the drum go together, the wheel and the lifter stand still and clear.
+	# The winding board: the sack and the drum go together, the wheel and the branch stand still and clear.
 	_stand(lift, pieces, 3.2)
 	line.set_press(0.0)
 	var wheel: float = lift.rim_turn()
-	var under := lifter.rotation.y
+	var under := disc.rotation.x
 	var was: Vector3 = sack.call(0.0)
 	var turned := drum.rotation.x
 	var apart := 0
@@ -255,7 +264,7 @@ func _check_windlass(world: Node3D, line: RefCounted, lift: RefCounted, pieces: 
 		if step == 20: quick = turned
 	_check(apart == 0 and drum.rotation.x > TAU, "The drum, the mast's wheel and the stone go on just while the sack moves (%d steps apart, %.2f turns)" % [apart, drum.rotation.x / TAU])
 	_check(quick > drum.rotation.x * 0.65, "Halfway through its time the sack is well past half its way (%.2f)" % (quick / drum.rotation.x))
-	_check(lift.rim_turn() == wheel and lifter.rotation.y == under and float(gap.call()) > 0.03, "Wound by its own board, the wheel stands still and the lifter hangs clear (%.3f m)" % gap.call())
+	_check(lift.rim_turn() == wheel and disc.rotation.x == under and float(gap.call()) > 0.03, "Wound by its own board, the wheel stands still and the branch stands clear (%.3f m)" % gap.call())
 	sack.call(1.0)
 	var full := drum.rotation.x
 	world.pad_pieces["winding-board"].set_held(true)
@@ -265,23 +274,18 @@ func _check_windlass(world: Node3D, line: RefCounted, lift: RefCounted, pieces: 
 	sack.call(0.2)
 	world.pad_pieces["gate-board"].set_held(true, true)
 	_stand(lift, pieces, 3.8)
-	_check(absf(gap.call()) < 0.002, "While the gate board's wheel turns the lifter stands against the disc (%.3f m)" % gap.call())
-	var touch := Vector3(lifter.global_position.x + (disc.global_position.x - lifter.global_position.x), lifter.global_position.y, lifter.global_position.z)
+	_check(absf(gap.call()) < 0.002, "While the gate board's wheel turns the branch's disc stands against the mast wheel's (%.3f m)" % gap.call())
+	var touch: Vector3 = mast.global_position + Vector3.UP * DriveLine.DISC_R * 0.8
+	var on_mast := mast.global_transform.affine_inverse() * touch
 	var on_disc := disc.global_transform.affine_inverse() * touch
-	var on_lifter := lifter.global_transform.affine_inverse() * touch
 	sack.call(0.21)
 	_stand(lift, pieces, 3.81)
-	var a: Vector3 = disc.global_transform * on_disc - touch
-	var b: Vector3 = lifter.global_transform * on_lifter - touch
-	_check(a.z * b.z > 0.0 and absf(b.x) < absf(b.z), "The lifter rubs the disc the way the drum winds in (%s, %s)" % [a, b])
-	_stand(lift, pieces, 4.4)
-	for share: float in [0.5, 0.75, 1.0]:
-		var lifter_was := lifter.rotation.y
-		sack.call(share)
-		_check(absf(gap.call()) < 0.002 and not is_equal_approx(lifter.rotation.y, lifter_was), "With the ride at its stop the lifter still turns with the drum, %.2f of the way (%.3f m)" % [share, gap.call()])
+	var a: Vector3 = mast.global_transform * on_mast - touch
+	var b: Vector3 = disc.global_transform * on_disc - touch
+	_check(a.length() > 0.0005 and b.length() > 0.0005 and a.normalized().dot(b.normalized()) > 0.9, "The branch turns the way the rope winds in (%s, %s)" % [a, b])
 	world.pad_pieces["gate-board"].set_held(false, true)
 	_stand(lift, pieces, 4.4)
-	_check(float(gap.call()) > 0.03, "Let go, it drops clear (%.3f m)" % gap.call())
+	_check(float(gap.call()) > 0.03, "Let go, it stands clear (%.3f m)" % gap.call())
 	sack.call(0.0)
 	_check(is_zero_approx(drum.rotation.x), "Back down, the drum has unwound")
 	_stand(lift, pieces, 3.2)
@@ -364,7 +368,7 @@ func _check_hoists(world: Node3D, stage: String) -> void:
 	if world._current_piece == null: return
 	for leg: Dictionary in world._current_piece._legs:
 		for id: String in leg.get("winders", {}):
-			var pad: RefCounted = leg.winders[id][0]
+			var pad: RefCounted = leg.winders[id]
 			var ropes: Array = world._current_piece.root.find_children("WinderRope_" + id, "MeshInstance3D", true, false)
 			_check(ropes.size() == 1 and leg.has("weight"), "%s: %s has one rope and its hoist a stone (%d)" % [stage, id, ropes.size()])
 			if ropes.size() != 1: continue
@@ -472,7 +476,7 @@ func _check_rope(world: Node3D, level: Dictionary) -> void:
 func _place(world: Node3D, node: Node3D) -> Vector3:
 	return world.terrain.global_transform.affine_inverse() * node.global_position
 
-## The wheel's own axle post stands on the lip beyond where a pip reaches, with room beside the pinion's upright.
+## The wheel's own axle post stands on the lip beyond where a pip reaches, and holds the step the pinion's upright turns on.
 func _check_axle_post(line: RefCounted, lift: RefCounted, pieces: RefCounted, level: Dictionary) -> void:
 	var entry: Dictionary = pieces._platforms.filter(func(platform: Dictionary) -> bool: return platform.id == "wheel")[0]
 	var centre := Vector2(lift.root.position.x, lift.root.position.z)
@@ -486,17 +490,23 @@ func _check_axle_post(line: RefCounted, lift: RefCounted, pieces: RefCounted, le
 		hit.append_array(corners.filter(func(at: Vector3) -> bool: return at.y > float(space.y) + 0.04 and at.y < float(space.y) + float(space.rise) + PIP_TOP and _reached(space, at.y, at.y).grow(-0.001).has_point(Vector2(at.x, at.z))))
 	_check(corners.size() > 100 and hit.is_empty(), "The wheel's axle post stands clear of a pip (%d points, %s)" % [corners.size(), hit.slice(0, 3)])
 	var upright: Vector3 = _turning(line, "drive_pinion")[0].global_position
-	var near := corners.filter(func(at: Vector3) -> bool: return at.y > line._base and at.y < upright.y + 0.05 and Vector2(at.x - upright.x, at.z - upright.z).length() < 0.095)
+	var near := corners.filter(func(at: Vector3) -> bool: return at.y > upright.y - DriveLine.PINION_REACH and at.y < upright.y + 0.05 and Vector2(at.x - upright.x, at.z - upright.z).length() < 0.095)
 	_check(near.is_empty(), "The post leaves the pinion's upright room (%s)" % [near.slice(0, 3)])
+	var steps: Array = line.stands.filter(func(part: Dictionary) -> bool: return part.name == "drive_step")
+	_check(steps.any(func(part: Dictionary) -> bool: return part.rect.has_point(Vector2(upright.x, upright.z - 0.02)) and upright.y - float(part.high) < 0.06 and float(part.high) < upright.y), "The wheel's upright turns on a step under its pinion (%s)" % [steps])
+	_check(steps.any(func(part: Dictionary) -> bool: return absf(float(part.low) - lift.axle_mount().post.y) < 0.001) and absf(corners.map(func(at: Vector3) -> float: return at.y).max() - lift.axle_mount().post.y) < 0.002, "The step stands on the axle post's top")
 	holder.queue_free()
 
-## Nothing of the drive lies along the floor: the plates it goes down through are all there is on it.
+## Nothing of the drive lies along the floor but the plates it goes down through and the cover that joins them.
 func _check_floor(line: RefCounted) -> void:
 	var plates: Array = line.stands.filter(func(part: Dictionary) -> bool: return part.name == "drive_collar")
-	_check(plates.size() == 5, "A plate at each upright, at the lip, at the pad and at the windlass (%d)" % plates.size())
+	_check(plates.size() == 2, "A plate at the pad and at the lip (%d)" % plates.size())
+	# One unbroken strip from the pad to the shaft: the cover laps under both plates.
+	var covers: Array = line.stands.filter(func(part: Dictionary) -> bool: return part.name == "drive_cover")
+	_check(covers.size() == 1 and plates.all(func(plate: Dictionary) -> bool: return (plate.rect as Rect2).intersects(covers[0].rect) and float(covers[0].high) < float(plate.high)), "One cover joins the pad's plate to the lip's: %s, %s" % [covers, plates])
 	for part: Dictionary in line.stands:
 		var rect: Rect2 = part.rect
-		if float(part.high) <= line._base + 0.1 and part.name != "drive_collar": _check(maxf(rect.size.x, rect.size.y) < 0.5, "%s at %s does not run along the floor" % [part.name, rect])
+		if float(part.high) <= line._base + 0.1 and part.name not in ["drive_collar", "drive_cover"]: _check(maxf(rect.size.x, rect.size.y) < 0.5, "%s at %s does not run along the floor" % [part.name, rect])
 
 ## No part of the drive stands where a pip can walk: the footprint of every part (the gear and the uprights too) that
 ## reaches a walkable floor (wheel platform and decks too, and whatever crosses one below a pip's height) is clear of the drawn pip, head and body, wherever it can stand on every walking space of the stage (PropRules.walkable, the plan's
@@ -520,22 +530,17 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 			if part.name == "drive_pad_lever": on_board += 1
 			_check(board.grow(0.18).encloses(rect) and float(part.high) <= line._base + 0.12, "The pad's %s stays low against its frame %s (%s)" % [part.name, board, rect])
 			continue
-		if part.name == "drive_collar":
-			# The plates are sunk flush in the floor: nothing of them stands higher than a hair over it.
+		if part.name in ["drive_collar", "drive_cover"]:
+			# The plates and their cover are sunk flush in the floor: nothing of them stands higher than a hair over it.
 			flush += 1
-			var over: float = float(part.high) - (line._base if float(part.high) < line._base + 0.5 else 4.4)
+			var over: float = float(part.high) - line._base
 			_check(over <= DriveLine.FLUSH, "%s lies flush in the floor (%.3f m over it, most %.2f)" % [part.name, over, DriveLine.FLUSH])
-			continue
-		if part.name == "drive_lifter":
-			# It stands in the windlass's own row, behind the board, where a pip working the board does not reach.
-			var row: Vector3 = line._lifter_at
-			_check(Rect2(row.x - 0.12, row.z - 0.12, 0.24, 0.24).encloses(rect), "The lifter stays in the windlass's row (%s)" % rect)
 			continue
 		for space: Dictionary in PropRules.walkable(view):
 			var top := float(space.y) + float(space.rise)
 			if float(part.low) > top + PIP_TOP or float(part.high) < float(space.y): continue
 			stood += 1
-			_check(not _reached(space, float(part.low), float(part.high)).intersects(rect.grow(-0.001)), "%s at %s stands clear of a pip on %s" % [part.name, rect, space.name])
+			_check(not _reached(space, float(part.low), float(part.high)).intersects(rect.grow(-0.001)), "%s at %s stands clear of a pip on %s (%s)" % [part.name, rect, space.name, _reached(space, float(part.low), float(part.high))])
 	# The pawl, let go and drawn, by its own corners: it swings, so a level box round it says too much.
 	for share: float in [0.0, 1.0]:
 		line.set_press(share)
@@ -545,7 +550,7 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 			_check(hit.is_empty(), "The pawl, pressed %.0f, stands clear of a pip on %s (%s)" % [share, space.name, hit.slice(0, 3)])
 	line.set_press(0.0)
 	_check(on_board == 1, "The pad has its own lever on its board")
-	_check(flush == 5, "The five plates were found (%d) and lie flush" % flush)
+	_check(flush == 3, "The two plates and their cover were found (%d) and lie flush" % flush)
 	_check(stood >= 4, "The drive's floor posts were found (%d) to be checked" % stood)
 
 ## What the drawn pip reaches (m) between heights `low` and `high` wherever it can stand on `space`: its middle stays

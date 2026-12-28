@@ -300,7 +300,7 @@ static func _box_tris(c: Vector3, h: Vector3) -> Array:
 ## Every pair has its pipe or an allowed reason; every control that has gates
 ## is accounted for.
 func _coverage(world: Node3D, kit: RefCounted, view: Dictionary, where: String) -> void:
-	var pairs := ControlLinks.pairs_of(view, world.pair_tags.skips(), ControlLinks.shown_by(world))
+	var pairs := ControlLinks.pairs_of(view, world.control_links.skips(), ControlLinks.shown_by(world))
 	var want := 0
 	for pair: Dictionary in pairs:
 		for route: Dictionary in pair.gates:
@@ -581,12 +581,10 @@ func _beads(world: Node3D, kit: RefCounted, where: String) -> void:
 	var real: bool = unlined.size() < kit.links().size()
 	_check(meshes <= 1 and (drawn > 0) == real, "%s: at most one baked mesh of the real links, and every drawn link piece counted, none without them (%d baked, %d drawn)" % [where, meshes, drawn])
 	for laid: Dictionary in kit.links(): _check((laid.style == "pipe") == (laid.get("strip") is Node3D), "%s: only a pipe carries a bead (%s to %s)" % [where, laid.control, laid.gate])
-	var tiles: Array[Dictionary] = world.pair_tags.placed()
+	var tiles: Array[Dictionary] = world.pair_tags.tile_states()
 	for laid: Dictionary in unlined:
-		var marked := tiles.any(func(tile: Dictionary) -> bool: return tile.control == laid.control and str(laid.gate) in tile.gates)
-		# A current's stop gate is no crossing: its tie is the plaque on the gate's post.
-		if not marked and str(laid.gate).begins_with("current:"): marked = world.find_child("PairTagPlaque_" + str(laid.control), true, false) != null
-		_check(marked, "%s: %s to %s draws no line, so its letter mark at the crossing is its only tie" % [where, laid.control, laid.gate])
+		var marked := tiles.any(func(tile: Dictionary) -> bool: return tile.control == laid.control and (str(laid.gate) in tile.gates or str(laid.gate).replace("current:", "stop:") in tile.gates))
+		_check(marked, "%s: %s to %s draws no line, so its letter at what it moves is its only tie" % [where, laid.control, laid.gate])
 	_pipes(kit, where)
 
 ## Sets the control of `link` in `state` the way `index` 1 (on, used) or 0 (off) says; a pad is used going down.

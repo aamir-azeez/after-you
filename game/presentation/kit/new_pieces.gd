@@ -242,9 +242,9 @@ func build(lantern_spots: Dictionary) -> void:
 				for stop: String in entry.stops: _shown.append([id, stop])
 			entry.piece = Raft.build(raft_style, centres, rect.size, _world.terrain, wheels, shores, drive.get("cranks", []))
 			if platform.has("pace_cm"): entry.piece.rate = float(platform.pace_cm) / 100.0
-			# A set's car on wheels: the signal that sends it shows its link, and a letter where it stops would lie on thin air.
+			# A set's car on wheels: the signal that sends it shows its link.
 			if Sets.row(entry.piece.style).has("lift"):
-				for stop: String in entry.stops: _world.pair_tags.skip("", stop)
+				for stop: String in entry.stops: _world.control_links.skip("", stop)
 			# A wheel the raft's own rope winds onto is that rope's link to every stop (shown_links).
 			for index: int in entry.piece.wound:
 				for stop: String in entry.stops: _shown.append([wheel_ids[index], stop])
@@ -326,11 +326,18 @@ func _drive_on(delta: float) -> void:
 ## pad's link to that hoist.
 func tie_drives(current: RefCounted) -> void:
 	for drive: Dictionary in _drives:
-		var hoist: Dictionary = current.join(drive.winder, drive.line)
+		var hoist: Dictionary = current.join(drive.winder)
 		if hoist.is_empty(): continue
 		drive.merge({"current": current, "hoist": hoist.spot})
-		drive.line.tie_windlass(_world.pad_pieces[drive.winder], hoist)
-		_shown.append([drive.from, "current:" + str(hoist.spot)])
+		if drive.line.tie_windlass(_world.pad_pieces[drive.winder], hoist): _shown.append([drive.from, "current:" + str(hoist.spot)])
+
+## Every post of these pieces a letter can hang on (kit/pair_tags.gd post()): a wheel ride's and a crane's.
+func letter_posts() -> Array:
+	var found: Array = []
+	for platform: Dictionary in _platforms:
+		if platform.lift: found.append(platform.piece.letter_post(platform.stops, _world.terrain))
+	for id: String in _swings: found.append(_swings[id].letter_post(id))
+	return found.filter(func(post: Dictionary) -> bool: return not post.is_empty())
 
 ## Every drive line turns with the wheel it is geared to.
 func _turn_drives() -> void:

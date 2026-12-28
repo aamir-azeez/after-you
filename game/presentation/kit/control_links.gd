@@ -219,6 +219,8 @@ static var _unbaked: Dictionary = {}
 
 var _world: Node3D
 var _links: Array[Dictionary] = []
+## [control id, gate id] pairs with nothing drawn between them (skip).
+var _skips: Array = []
 var _skipped: Array[Dictionary] = []
 ## Controls whose floor no pipe leaves (every way tried): their other pairs are not searched again.
 var _enclosed: Dictionary = {}
@@ -292,6 +294,18 @@ func clear() -> void:
 	var anchors: Variant = _anchors()
 	if anchors != null: anchors.clear()
 
+## Draws nothing from control `control_id` to `gate_id` (to all it moves when `gate_id` is ""), or from any
+## control to `gate_id` when `control_id` is "": the water, a rope or the piece itself already joins them. The
+## letters stay (kit/pair_tags.gd). Kept until the next stage (forget_skips).
+func skip(control_id: String, gate_id: String = "") -> void:
+	_skips.append([control_id, gate_id])
+
+func skips() -> Array:
+	return _skips.duplicate(true)
+
+func forget_skips() -> void:
+	_skips.clear()
+
 ## The nodes this kit drew (the static fold leaves them whole).
 func made() -> Array[Node]:
 	return _made.duplicate()
@@ -313,7 +327,7 @@ func before_fold() -> void:
 static func pairs_of(view: Dictionary, skips: Array = [], shown: Array = []) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for pair: Dictionary in PairTags.pairs_of(view, skips):
-		found.append(pair.duplicate())
+		if not (pair.gates as Array).is_empty(): found.append(pair.duplicate())
 	var spots: Dictionary = {}
 	for leg: Dictionary in view.get("current_legs", []):
 		var ids: Array[String] = []
@@ -450,7 +464,7 @@ func build(view: Dictionary, bake_file := "") -> void:
 	_style = style_of(_world)
 	var look: Dictionary = LOOKS[_style]
 	var radius := float(look.radius)
-	var skips: Array = _world.pair_tags.skips()
+	var skips := _skips
 	var shown := shown_by(_world)
 	var pairs := pairs_of(view, skips, shown)
 	if pairs.is_empty(): return

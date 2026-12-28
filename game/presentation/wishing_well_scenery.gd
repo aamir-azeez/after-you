@@ -36,6 +36,8 @@ const GOLD := OwnerMark.GOLD
 ## spirit ever stands over open air. The shaft below is the whole well floor.
 const NOTCH := [1130, -38, 1190, -16]
 const SHAFT := [1120, -48, 1200, -16]
+## The pads at the bottom of the well, one a stage: the bucket on its rope.
+const BUCKET_PADS := ["bucket-rope", "still-holding"]
 const FOLD_RATE := 2.4
 ## A folded stair hangs this far (m) off the cliff face, its steps clear of the rock.
 const FOLD_OFF := 0.11
@@ -348,6 +350,8 @@ func _build_well() -> void:
 	for x: float in [left + 0.05, right - 0.05]:
 		w.box(Vector3(0.08, 0.78, 0.08), TIMBER, Vector3(x, top + 0.39, beam_z), well)
 	w._bar_between(Vector3(left - 0.04, top + 0.78, beam_z), Vector3(right + 0.04, top + 0.78, beam_z), 0.07, TIMBER, well)
+	# The bucket fills the well's floor, so its rope's letter hangs on the windlass's post.
+	w.hang_letters([{"ids": BUCKET_PADS, "node": w.terrain, "at": Vector3(right - 0.05, top, beam_z), "post": {"top": top + 0.78, "radius": 0.04}}])
 	# The drum turns as rope pays out: dark bands and a crank show it.
 	_windlass = Node3D.new()
 	_windlass.name = "WindlassDrum"

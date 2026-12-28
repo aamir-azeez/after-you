@@ -152,6 +152,10 @@ func _tie_on(mast: Node3D) -> Vector3:
 		first = false
 	return Vector3(box.get_center().x, box.end.y - TIE_DROP, box.position.z)
 
+## The crane's mast as a post its letters hang on, for kit/pair_tags.gd post().
+func letter_post(id: String) -> Dictionary:
+	return {"ids": ["swing:" + id], "node": root, "at": Vector3.ZERO, "post": {"top": _mast_tie.y, "radius": absf(_mast_tie.z)}}
+
 ## Where a brake's rope ties on the crane's mast (the parent's space).
 func rope_point() -> Vector3:
 	return root.transform * _mast_tie

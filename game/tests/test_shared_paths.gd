@@ -428,11 +428,15 @@ const OWNER_MARK_OVERRIDES := {
 	"res://presentation/wishing_well_scenery.gd": "the bucket's mark rides the bucket (mark); the ladder top's mark steps east of a bell frame that hides it (_mark_stair's feet); marks keep off the notch (keep_clear)",
 }
 const PAIR_TAG_OVERRIDES := {
-	"res://presentation/cooperative_world.gd": "a swing span's tiller is fixed on the span: no pipe, no letter marks it (skip)",
-	"res://presentation/water_world.gd": "no pipe or tag runs to a control the dressing lists in water_driven: the water moves it (skip)",
-	"res://presentation/tide_world.gd": "the tide wheel shows on the gauges and the second spirit's stubs on their mouth marks (skip); the sea key's tile stands on its sign (tag); gate tiles start at a stub's mouth and keep clear of the gauges and mouth marks (hooks)",
+	"res://presentation/cooperative_world.gd": "a swing span's tiller stands on the span it turns (skip)",
+	"res://presentation/tide_world.gd": "the sea key's tile stands on its sign (tag); gate tiles start at a stub's mouth and keep clear of the gauges and mouth marks (hooks)",
 	"res://presentation/journey_world.gd": "a control without a floor of its own stands on the highest island under it (_pair_control_anchor)",
-	"res://presentation/kit/new_pieces.gd": "a car or lift the level's set draws has no floor of its own to lay a tile on: no letter marks it (skip)",
+	"res://presentation/island_world.gd": "hangs letters on the posts a piece offers (hang_letters: hoists, sluices, wheel rides, cranes, the well's windlass)",
+}
+## The scripts that leave a control's letters out (pair_tags.skip()), with why. The one true reason is a control that
+## stands on the very thing it moves; everything else shows its letter at both ends (test_pair_tags.gd).
+const LETTER_SKIPS := {
+	"res://presentation/cooperative_world.gd": "a swing span's tiller stands on the span it turns",
 }
 ## (t) The route barriers kit and the base worlds that keep it: island_world
 ## keeps and builds every world's, cooperative_world skips the closed stairs a
@@ -1242,6 +1246,7 @@ func _route_barriers() -> void:
 func _level_hints() -> void:
 	var marks := {}
 	var tags := {}
+	var unlettered := {}
 	for path: String in _sources:
 		var source: String = _sources[path]
 		if path == OWNER_MARK or path == PAIR_TAGS or path == CONTROL_LINKS: continue
@@ -1262,13 +1267,18 @@ func _level_hints() -> void:
 		# A world inherits its parent's alias, so the kit's usual name counts too.
 		_check(_found("\\.tally\\(", source) == 0, "%s draws a tally tag: pair tags come from the stage's wiring through presentation/kit/pair_tags.gd" % path)
 		_check(path == PAIR_TAGS_OWNER or _found("\\b(?:PairTags" + ("|" + tags_alias if not tags_alias.is_empty() else "") + ")\\.new\\(", source) == 0, "%s keeps pair tags of its own: worlds share island_world's pair_tags, which the sweep checks" % path)
-		if _found("\\bpair_tags\\.(?:skip|tag)\\(", source) > 0 or (path != PAIR_TAGS_OWNER and _found("\\bfunc\\s+_pair_(?:control_anchor|gate_anchors|keep_clear)\\(", source) > 0):
+		if _found("\\bpair_tags\\.(?:skip|tag|post)\\(", source) > 0 or (path != PAIR_TAGS_OWNER and _found("\\bfunc\\s+_pair_(?:control_anchor|gate_anchors|keep_clear)\\(", source) > 0):
 			tags[path] = true
 			_check(PAIR_TAG_OVERRIDES.has(path), "%s overrides the pair tags its wiring gives: add it to PAIR_TAG_OVERRIDES with why" % path)
+		if _found("\\bpair_tags\\.skip\\(", source) > 0:
+			unlettered[path] = true
+			_check(LETTER_SKIPS.has(path), "%s leaves a control's letters out: only a control that stands on what it moves may, named in LETTER_SKIPS (a pipe is left out with control_links.skip)" % path)
 	for path: String in OWNER_MARK_OVERRIDES:
 		_check(marks.has(path), "OWNER_MARK_OVERRIDES names %s, which overrides no ownership mark now: delete it" % path)
 	for path: String in PAIR_TAG_OVERRIDES:
 		_check(tags.has(path), "PAIR_TAG_OVERRIDES names %s, which overrides no pair tag now: delete it" % path)
+	for path: String in LETTER_SKIPS:
+		_check(unlettered.has(path), "LETTER_SKIPS names %s, which leaves no letter out now: delete it" % path)
 	for path: String in FLAT_DIAMONDS:
 		_check(_flat_diamonds(str(_sources.get(path, ""))) > 0, "FLAT_DIAMONDS names %s, which draws no flat diamond now: delete it" % path)
 	for path: String in MARK_SIZED_RINGS:

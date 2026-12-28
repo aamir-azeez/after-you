@@ -179,6 +179,7 @@ func show_stage(stage: Dictionary) -> void:
 	for lever: Dictionary in view.get("levers", []):
 		if _piece_style("lever", str(lever.id)) == "lantern": lanterns[str(lever.id)] = _at(lever)
 	new_pieces.build(lanterns)
+	hang_letters(new_pieces.letter_posts())
 	new_pieces.set_quality(graphics_quality())
 	new_pieces.show_paths(turn_paths)
 	for obstacle: Dictionary in view.get("obstacles", []):
@@ -803,7 +804,8 @@ func _build_lever(lever: Dictionary) -> void:
 	var tiller: bool = new_pieces != null and new_pieces.is_tiller(str(lever.id))
 	if tiller:
 		# A swing span's tiller is fixed on the span, which draws it: no model of its own,
-		# and nothing links it and no letter marks it (the skip drops its pipe and its tags).
+		# and it stands on the very thing it turns: no pipe and no letter.
+		control_links.skip(str(lever.id))
 		pair_tags.skip(str(lever.id))
 	var kit: Script = SelectorPiece if slot == "selector" else LeverPiece
 	var piece: RefCounted = kit.build(SelectorPiece.TILLER if tiller else _piece_style(slot, str(lever.id)), _at(lever), terrain, options)
