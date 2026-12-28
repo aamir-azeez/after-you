@@ -90,7 +90,7 @@ func _first_stage(level: Dictionary) -> void:
 	# Nothing stands up beside a crossing or a control (no gauge posts), and no step carries a tide mark:
 	# the floor letters pair the rest.
 	_check(world.terrain.find_children("TideGauge_*", "", false, false).is_empty(), "No gauge post stands anywhere")
-	_check(_crests(world, "tide").all(func(tag: Dictionary) -> bool: return PairTags.CONTROL not in tag.sides) and _crests(world, "tide").any(func(tag: Dictionary) -> bool: return not tag.gates.is_empty()), "Pair tags mark the crossings the tide opens and leave its wheel to the pop-up, like every other machine's")
+	_check(_crests(world, "").size() > 0 and _crests(world, "tide").is_empty(), "Pair tags mark the other machines but never the crossings the water itself opens")
 	# Wheels: the tide wheel shows three values; the winch and lock stay two-way.
 	_check(world._wheels.keys() == _three_way(level.stages[0]), "Only the three-way tide wheel gets a hand wheel in the first stage")
 	_bubbles(world, level.stages[0])
