@@ -7,7 +7,7 @@ extends "res://tests/test_film_props.gd"
 const FilmClips = preload("res://tests/film_clips.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
-const TalkRoom = preload("res://presentation/talk/talk_room.gd")
+const TalkStock = preload("res://presentation/talk/talk_stock.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 ## Scenes being mended on branches of their own: what is found in them is printed and fails nothing. Take one off as its mend lands.
 const OPEN := ["rolling_film_0", "rolling_film_1", "rolling_film_2", "house_film_0", "conservatory_film_1", "conservatory_film_2",
@@ -107,8 +107,9 @@ func _stand(world: Node3D, place: Dictionary, finished: Dictionary) -> void:
 	if place.has("at"): spots.p0 = _met(world, world._floor_point(place.at, str(place.surface)) if place.has("surface") else _spot(place.at, spots.p0.y), float(place.get("near", 0)) / 100.0)
 	for name: String in place.get("walk", {}): spots[SLOTS[name]] = _spot(place.walk[name], spots[SLOTS[name]].y)
 	var floored := func(_slot: String, spot: Vector3) -> bool: return world.has_floor(spot)
-	var camera: Camera3D = world.camera
-	spots.merge(TalkRoom.parted({"p0": [spots.p0, 1.0], "p1": [spots.p1, 1.0]}, ["p1", "p0"], camera.global_rotation.y, -camera.global_rotation.x, floored, LevelTalk.open_in(world)), true)
+	var stock := TalkStock.new()
+	stock.look_about(world, "", world.actors.values() + world.talkers.values())
+	spots.merge(LevelTalk.apart(world, stock, world.camera, {"p0": [spots.p0, 1.0], "p1": [spots.p1, 1.0]}, ["p1", "p0"], floored), true)
 	for slot: String in world.actors:
 		world.actor_targets[slot] = spots[slot]
 		world.actors[slot].position = spots[slot]

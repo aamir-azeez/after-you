@@ -58,6 +58,7 @@ func _run() -> void:
 	await _long_list()
 	await _beside_chat()
 	await _beside_elder()
+	await _one_talks()
 	await _one_spot()
 	await _does_things()
 	await _pictures()
@@ -751,6 +752,37 @@ func _beside_elder() -> void:
 			_check(skip.get_global_rect().position.x >= 0.0, "Skip stays on screen at %s" % size)
 		await _close(screen)
 	root.size = was
+
+## Where only one pip has a line, or nobody here has, both are in the talk: they share its view and turn to each other, as far
+## round as shows their faces.
+func _one_talks() -> void:
+	var screen: Node = await _open("one-talks", false)
+	await _skip_talk(screen)
+	var talk: RefCounted = screen.level_talk
+	var world: Node3D = screen.world
+	for slots: Array in [["p0"], []]:
+		var cast := {}
+		for slot: String in slots: cast[slot] = world.actors[slot]
+		world.actors.p1.global_position = world.actors.p0.global_position + Vector3(1.0, 0, 0)
+		_same([talk._silent(cast), cast.size()], [[], 2], "The one who says nothing is in it (%s talks)" % [slots])
+		world.actors.p1.global_position = world.actors.p0.global_position + Vector3(TalkShot.TOGETHER + 1.0, 0, 0)
+		cast = {}
+		for slot: String in slots: cast[slot] = world.actors[slot]
+		_same([talk._silent(cast).size(), cast.size()], [2 - slots.size(), slots.size()], "far off it only listens (%s talks)" % [slots])
+	world.actors.p1.global_position = world.actors.p0.global_position + Vector3(1.0, 0, 0)
+	world.actor_targets.p1 = world.actors.p1.global_position
+	for figures: Dictionary in [{"p0": world.actors.p0, "p1": world.actors.p1}, {"p0": world.actors.p0}, {}]:
+		var shot := TalkShot.new()
+		root.add_child(shot)
+		for slot: String in world.actors:
+			world.actors[slot].facing_target = PI
+			if not figures.has(slot): shot.listeners.append(slot)
+		shot.open(world, figures, false)
+		shot._face()
+		for slot: String in world.actors:
+			_check(absf(wrapf(world.actors[slot].facing_target - shot._ahead, -PI, PI)) <= TalkShot.TURN + 0.001, "%s shows its face with %s in the talk" % [slot, figures.keys()])
+		shot.free()
+	await _close(screen)
 
 class Scene extends Node:
 	var playing := true
