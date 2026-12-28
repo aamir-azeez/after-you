@@ -12,7 +12,7 @@ extends SceneTree
 ##  - every gate of every floor chapter's stages is a short, upright gate
 ##    straight across its crossing's mouth, no wider than the way it lands on,
 ##    and no gate meets another gate or a zone's rope, shut or open;
-##  - a step cut at a drop (water, a gap, the map's edge) teeters on first
+##  - a push held at a drop (water, a gap, the map's edge) teeters on first
 ##    contact and not again while held for TEETER_REPEAT_TICKS, never while
 ##    brushing along the edge, and never at a wall, a higher floor or a gate
 ##    (which still bump);
@@ -24,6 +24,8 @@ const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Stages = preload("res://tests/level_tools/level_stages.gd")
 const RouteBarriers = preload("res://presentation/kit/route_barriers.gd")
 const BarrierRefusals = preload("res://presentation/barrier_refusals.gd")
+## The ticks a pip is held at a drop before it teeters (kit/edge_teeter.gd HOLD_SECONDS).
+const HOLD := 6
 const ChapterSoundMap = preload("res://services/chapter_sound_map.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
@@ -254,12 +256,13 @@ func _teeters() -> void:
 	# Walked by hand the way the engine moves: south at x = -250 into the water,
 	# its centre stopping 12 cm short of the edge (z = -88), then held there.
 	var south: Array = [Vector2i(-250, -60), Vector2i(-250, -68), Vector2i(-250, -76), Vector2i(-250, -84)]
-	for tick in range(70): south.append(Vector2i(-250, -88))
+	for tick in range(80): south.append(Vector2i(-250, -88))
 	var into_water := _events(south, func(_tick: int) -> Vector2: return Vector2(0, -1), view)
-	_check(into_water == [[4, RouteBarriers.EDGE, "west"], [4 + BarrierRefusals.TEETER_REPEAT_TICKS, RouteBarriers.EDGE, "west"]], "Walking into the water teeters on the tick it meets the edge, then only every %d ticks while held: %s" % [BarrierRefusals.TEETER_REPEAT_TICKS, into_water])
+	_check(into_water == [[4 + HOLD, RouteBarriers.EDGE, "west"], [4 + HOLD + 60, RouteBarriers.EDGE, "west"]], "Held at the water for %d ticks it teeters, then only every 60 while held: %s" % [HOLD, into_water])
 	var west: Array = [Vector2i(-284, 50)]
-	for tick in range(4): west.append(Vector2i(-288, 50))
-	_check(_events(west, func(_tick: int) -> Vector2: return Vector2(-1, 0), view) == [[1, RouteBarriers.EDGE, "west"]], "Walking off the map's edge teeters")
+	for tick in range(HOLD + 4): west.append(Vector2i(-288, 50))
+	_check(_events(west, func(_tick: int) -> Vector2: return Vector2(-1, 0), view) == [[1 + HOLD, RouteBarriers.EDGE, "west"]], "Pushing off the map's edge teeters")
+	_check(_events(west.slice(0, HOLD), func(_tick: int) -> Vector2: return Vector2(-1, 0), view).is_empty(), "A pip that only meets the edge does not")
 	# Along the water's edge with the stick slanted a little toward it: the
 	# engine slides the pip on, cutting under half of each step.
 	var along: Array = []
@@ -267,19 +270,24 @@ func _teeters() -> void:
 	_check(_events(along, func(_tick: int) -> Vector2: return Vector2(0.94, -0.34), view).is_empty(), "Brushing along the water's edge never teeters")
 	# A wall and a higher floor stop a step but are no drop.
 	var at_wall: Array = [Vector2i(-200, 0)]
-	for tick in range(4): at_wall.append(Vector2i(-192, 0))
+	for tick in range(HOLD + 4): at_wall.append(Vector2i(-192, 0))
 	_check(_events(at_wall, func(_tick: int) -> Vector2: return Vector2(1, 0), view).is_empty(), "Walking into a wall never teeters")
 	var at_cliff: Array = [Vector2i(-50, -80)]
-	for tick in range(4): at_cliff.append(Vector2i(-50, -88))
+	for tick in range(HOLD + 4): at_cliff.append(Vector2i(-50, -88))
 	_check(_events(at_cliff, func(_tick: int) -> Vector2: return Vector2(0, -1), view).is_empty(), "Walking into a higher floor never teeters")
 	# The gate still bumps, never teeters.
 	var at_gate: Array = [Vector2i(-24, 0), Vector2i(-16, 0), Vector2i(-12, 0)]
 	_check(_events(at_gate, func(_tick: int) -> Vector2: return Vector2(1, 0), view) == [[2, RouteBarriers.OWNER, "plank"]], "Walking into a gate still bumps, not a teeter")
 	# A teeter never holds the pip: the next ticks it walks on along the edge
 	# or away (the engine moved it; the finder only reads), and nothing fires.
-	var walks_on: Array = [Vector2i(-250, -84), Vector2i(-250, -88), Vector2i(-242, -88), Vector2i(-234, -88), Vector2i(-234, -80), Vector2i(-234, -72)]
-	var sticks := [Vector2.ZERO, Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(0, 1), Vector2(0, 1)]
-	_check(_events(walks_on, func(tick: int) -> Vector2: return sticks[tick], view) == [[1, RouteBarriers.EDGE, "west"]], "Walking on along the edge and away after a teeter fires nothing more")
+	var walks_on: Array = [Vector2i(-250, -84)]
+	var sticks := [Vector2.ZERO]
+	for tick in range(HOLD + 1):
+		walks_on.append(Vector2i(-250, -88))
+		sticks.append(Vector2(0, -1))
+	walks_on.append_array([Vector2i(-242, -88), Vector2i(-234, -88), Vector2i(-234, -80), Vector2i(-234, -72)])
+	sticks.append_array([Vector2(1, 0), Vector2(1, 0), Vector2(0, 1), Vector2(0, 1)])
+	_check(_events(walks_on, func(tick: int) -> Vector2: return sticks[tick], view) == [[1 + HOLD, RouteBarriers.EDGE, "west"]], "Walking on along the edge and away after a teeter fires nothing more")
 	_check(not BarrierRefusals.drop_off(view, {}, _player(-50, -88, "west"), Vector2(0, -1), 12, 8) and BarrierRefusals.drop_off(view, {"plank": false}, _player(-12, 0, "west"), Vector2(1, 0), 12, 8), "A higher floor is no drop; a shut crossing is a gap")
 
 ## [tick, kind, id] of each refusal p0 meets, walked through `at` with

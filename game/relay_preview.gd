@@ -1835,8 +1835,10 @@ func _step_watch() -> void:
 func _advance_watch(_input: Dictionary) -> void:
 	if mode != "watch" or bool(sim.get("finished")) or not memory_wait.waiting(): return
 	var before := ability_turn.actor_spots()
-	var state: Dictionary = sim.step(memory_wait.playback_input())
-	_watch_state = _wait().step(state, _sounds_of(state), false)
+	var input: Dictionary = memory_wait.playback_input()
+	var state: Dictionary = sim.step(input)
+	# Their pip is drawn as it was played; its pushes and wobbles make no sound here.
+	_watch_state = _wait().step(_refusals.annotate(state, input), _sounds_of(state), false)
 	_run_player().step(int(state.tick))
 	ability_turn.ability_effects(state, before)
 	ability_turn.note_throw_wind(state)
