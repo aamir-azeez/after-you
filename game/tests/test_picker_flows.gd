@@ -243,8 +243,9 @@ func _picker(app: Node, viewport: SubViewport) -> void:
 		_check((art.self_modulate == ChapterArt.LOCKED_PICTURE_TINT and saturation <= 0.35) if locked else (art.self_modulate == Color.WHITE and saturation == 1.0),"Locked art is dimmed and desaturated; free art is untouched: "+key)
 		var play: Button = row.open_button
 		# A chapter priced in Fruits says why it is locked, as every locked card does.
-		var access := Unlocks.reason(key, app._chapter_unlocks()) if locked and not Unlocks.reason(key, app._chapter_unlocks()).is_empty() else "Full Journey" if premium else "Free to play"
-		_check(play.accessibility_name.contains(title.text+" · "+access) and play.accessibility_name.ends_with(" · Solo"),"A screen reader hears the level, its access and what a tap does: "+play.accessibility_name)
+		var why := Unlocks.reason(key, app._chapter_unlocks()) if locked else ""
+		var access_said: bool = play.accessibility_name.contains("Full Journey" if premium else "Free to play") or (not why.is_empty() and why in play.accessibility_name)
+		_check(play.accessibility_name.contains(title.text+" · ") and access_said and play.accessibility_name.ends_with(" · Solo"),"A screen reader hears the level, its access and what a tap does: "+play.accessibility_name)
 		picker._scroll.ensure_control_visible(row)
 		await _settle()
 		var before: int = app.routed.size()

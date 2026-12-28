@@ -574,7 +574,7 @@ func _build_contents() -> void:
 	gutter.mouse_filter = Control.MOUSE_FILTER_PASS
 	gutter.add_theme_constant_override("margin_left", 3)
 	gutter.add_theme_constant_override("margin_top", 3)
-	gutter.add_theme_constant_override("margin_right", 10)
+	gutter.add_theme_constant_override("margin_right", 3)
 	gutter.add_theme_constant_override("margin_bottom", FOOT)
 	list.add_child(gutter)
 	_grid = GridContainer.new()
@@ -600,6 +600,7 @@ func _build_contents() -> void:
 	_closing.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_closing.add_theme_constant_override("margin_top", 8)
 	_closing.add_child(coming_soon)
+	_closing.visible = not entries.is_empty()
 	list.add_child(_closing)
 	_scroll.resized.connect(_size_tiles)
 	_size_tiles()
@@ -627,7 +628,9 @@ func _tile(index: int, done: bool, current: String) -> Tile:
 ## Four across; three rows fill the page's height, so twelve levels fit without scrolling.
 func _size_tiles() -> void:
 	if not is_instance_valid(_grid) or not is_instance_valid(_scroll): return
-	var width := floorf((_scroll.size.x - 13.0 - GAP.x * (COLUMNS - 1)) / COLUMNS)
+	# The scroll bar's room is always kept: tiles that filled it would widen the scroller as the bar came, then again, for ever.
+	var bar := maxf(_scroll.get_v_scroll_bar().get_combined_minimum_size().x, 7.0)
+	var width := floorf((_scroll.size.x - 6.0 - bar - GAP.x * (COLUMNS - 1)) / COLUMNS)
 	if width < 1.0: return
 	var height := floorf((_scroll.size.y - 3.0 - FOOT - GAP.y * 2) / 3.0)
 	height = clampf(height, LEAST_HEIGHT, maxf(LEAST_HEIGHT, floorf(width * MOST_SHAPE)))

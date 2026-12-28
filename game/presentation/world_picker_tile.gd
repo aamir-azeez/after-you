@@ -449,11 +449,10 @@ func _place_pill() -> void:
 ## What a screen reader says: the level, its state, and what a tap does.
 func _name_for_reader() -> void:
 	var words: Array[String] = ["%d %s" % [_number, _title]]
-	if _locked:
-		var why := str(_item.get("unlock_reason", ""))
-		words.append(why if not why.is_empty() else access(_item))
-	else:
-		words.append(access(_item))
+	words.append(access(_item))
+	# A level the player has not reached also says what opens it.
+	var why := str(_item.get("unlock_reason", "")) if _locked else ""
+	if not why.is_empty() and why != access(_item): words.append(why)
 	if not str(_item.get("tag", "")).is_empty(): words.append(str(_item.tag).trim_prefix(" · "))
 	words.append(PlayerCopy.stage_count(maxi(int(_item.get("stage_count", 1)), 1)))
 	if _done: words.append("done")
