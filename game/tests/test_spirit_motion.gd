@@ -495,8 +495,8 @@ func _test_foot_contacts() -> void:
 		spirit.free()
 
 ## A teeter at a drop (play_teeter): it leans out toward the drop, rocks and
-## stretches, startled, then rests exactly; walking on mid-wobble walks and
-## turns as ever; Reduce motion keeps a small lean and nothing else.
+## stretches, startled, never turning, then rests exactly; walking on mid-wobble
+## ends it; Reduce motion keeps a small lean and nothing else.
 func _test_teeter() -> void:
 	var spirit := Spirit.new()
 	root.add_child(spirit)
@@ -513,15 +513,38 @@ func _test_teeter() -> void:
 		stretch = minf(stretch, pose.z)
 	_check(spirit._expression_target() == Look.SURPRISED, "A teeter startles the face")
 	_check(lean > 0.2 and rock > 0.05 and stretch < -0.03, "A teeter tips out over the edge, rocks and stretches up (lean %.2f, rock %.2f, stretch %.2f)" % [lean, rock, stretch])
-	# Leaning toward -z: the facing turned to the drop, and the body tips forward.
-	_check(absf(angle_difference(spirit.facing.rotation.y, PI)) < 0.6 and spirit.upper_body.rotation.x > 0.1, "A teeter faces the drop and leans out over it")
+	# The drop is behind it (-z): it faces as it did, and the body tips back over it.
+	_check(spirit.facing.rotation.y == 0.0 and spirit.upper_body.rotation.x < -0.1, "A teeter leans out over the drop and never turns the pip")
 	_check(spirit.transform == placed, "A teeter never moves the gameplay root")
-	# Walking away mid-wobble: the gait runs and the facing follows the walk.
+	# Held there with the stick still at the drop it wobbles on; along the edge it ends at once.
+	spirit.set_stick(Vector2(0, -1), false)
+	spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
+	_check(spirit.teeter_pose() != Vector3.ZERO and is_equal_approx(absf(spirit.facing_target), PI), "Pushing at the drop faces it and wobbles on")
 	var phase := spirit.stride_phase
-	for _frame in range(20):
+	for frame in range(20):
+		spirit.set_stick(Vector2(1, 0), true)
 		spirit.advance_motion(Vector3(0.04, 0, 0), 1.0 / 60.0, false)
+		if frame == 5: _check(spirit.teeter_pose() == Vector3.ZERO and spirit._expression_target() != Look.SURPRISED, "Walking on ends a teeter within a tenth of a second")
 	_check(spirit.stride_phase != phase and spirit.motion_blend > 0.3, "Walking on during a teeter walks (blend %.2f)" % spirit.motion_blend)
 	_check(absf(angle_difference(spirit.facing.rotation.y, PI / 2.0)) < 0.3, "Walking on during a teeter turns the way it walks")
+	# The stick wins over the way it is moved: along a wall, or at rest while the drawing eases out.
+	spirit.set_stick(Vector2(0, 1), true)
+	spirit.advance_motion(Vector3(0.04, 0, 0), 1.0 / 60.0, false)
+	_check(spirit.facing_target == 0.0, "A pip sliding along a wall faces where its stick points")
+	spirit.set_stick(Vector2.ZERO, false)
+	spirit.advance_motion(Vector3(0.04, 0, 0), 1.0 / 60.0, false)
+	_check(spirit.facing_target == 0.0, "Let go, it stays facing as it did")
+	spirit.advance_motion(Vector3(0.04, 0, 0), 1.0 / 60.0, false)
+	_check(is_equal_approx(spirit.facing_target, PI / 2.0), "With no stick told it turns the way it is moved")
+	# A bump's jolt goes the same way.
+	spirit.play_bump(false)
+	for _frame in range(4): spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
+	var jolted := spirit.upper_body.position.z
+	for _frame in range(6):
+		spirit.set_stick(Vector2(1, 0), true)
+		spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
+	_check(jolted < -0.01 and spirit._bump_age == Spirit.BUMP_DURATION, "Walking on ends a bump's jolt")
+	spirit.play_teeter(Vector2(0, -1), false)
 	for _frame in range(60):
 		spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
 	_check(spirit.teeter_pose() == Vector3.ZERO, "A teeter ends at rest")

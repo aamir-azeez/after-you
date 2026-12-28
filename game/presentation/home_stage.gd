@@ -1162,8 +1162,10 @@ func _walk(actor: Node3D, step: float) -> void:
 		else: _update_explore_action()
 	_follow_explorer(actor, step)
 
-## The explorer's wobble at a drop, the shared rule (kit/edge_teeter.gd).
+## The explorer faces its stick and wobbles at a drop, the shared rules
+## (SpiritVisual.set_stick, kit/edge_teeter.gd).
 func _teeter_at_drop(actor: Node3D, slot: String, step: float, asked: Vector2, got: Vector2, drop: bool) -> void:
+	actor.set_stick(asked.normalized(), EdgeTeeter.walks_on(asked, got))
 	var toward := _edge_teeter.check(slot, step, asked, got, drop)
 	if toward == Vector2.ZERO: return
 	actor.play_teeter(toward, _world.reduced_motion)
