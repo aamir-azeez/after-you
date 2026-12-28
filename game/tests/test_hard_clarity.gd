@@ -151,7 +151,7 @@ func _strip() -> void:
 		var strip := tile.find_child("RunStrip", true, false) as Control
 		var foot: float = tile.get_global_rect().end.y
 		_check(strip.get_global_rect().end.y <= foot and strip.global_position.y > tile.global_position.y + tile.size.y * 0.5, "The strip lies along the foot of the picture: " + str(run.mode))
-		_check(go.size.y >= 85.0 and go.global_position.y <= strip.global_position.y and go.global_position.y >= tile.global_position.y + 70.0, "Its tap is a finger's size, from just above the drawn strip, and leaves the picture to Play: " + str(run.mode))
+		_check(go.get_global_rect().is_equal_approx(strip.get_global_rect()), "Its tap is the drawn strip and no more: " + str(run.mode))
 		remove_meta("continued")
 		go.pressed.emit()
 		_check(has_meta("continued") and get_meta("continued") == _key, "Continue hands the chapter to the screen: " + str(run.mode))

@@ -11,13 +11,13 @@ const FRIEND := "friend"
 const DUEL := "duel"
 ## The queue's level pick (presentation/world_picker_multi.gd): many levels picked at once.
 const QUEUE := "queue"
-## Per mode: the completion mark its ticks read (ChapterCompletion keys), the
-## word on the button a screen shows and the word read after the name.
+## Per mode: the completion mark its ticks read (ChapterCompletion keys) and the
+## word read after the name.
 const MODES := {
-	SOLO: {"variant": "solo", "button": "Play", "action": "Solo"},
-	FRIEND: {"variant": "friend", "button": "Host", "action": "Host a room"},
-	DUEL: {"variant": "solo", "button": "Pick", "action": "Pick"},
-	QUEUE: {"variant": "solo", "button": "Queue", "action": "Queue"},
+	SOLO: {"variant": "solo", "action": "Solo"},
+	FRIEND: {"variant": "friend", "action": "Host a room"},
+	DUEL: {"variant": "solo", "action": "Pick"},
+	QUEUE: {"variant": "solo", "action": "Queue"},
 }
 
 var mode := SOLO
@@ -98,9 +98,6 @@ var volumes: Array = []
 
 func variant() -> String:
 	return str(MODES[mode].variant)
-
-func button_text() -> String:
-	return str(MODES[mode].button)
 
 func action_text() -> String:
 	return str(MODES[mode].action)

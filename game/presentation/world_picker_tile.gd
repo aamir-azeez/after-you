@@ -6,9 +6,9 @@ extends Control
 ## and the letter button.
 ##
 ## A tap on the picture is the level's Play (Host, Pick). The strip and the letter
-## button are buttons of their own over it. Both reach a finger's size (44 pt)
-## while the strip is drawn 32 pt high, so a finger that lands on the drawn strip,
-## or just above it, continues that run and anything higher plays.
+## button are buttons of their own over it. The strip takes a tap only where it is
+## drawn (32 pt high), so no tap aimed at the picture continues the other mode's
+## run; the letter button above it reaches a finger's size (44 pt).
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
@@ -40,8 +40,6 @@ const DRAWN_WIDTH := 368.0
 const SMALLEST_SCALE := 0.8
 ## A finger's reach in canvas units where the screen's own point size is unknown.
 const REACH := 85.0
-## How far the strip's reach runs under the tile, into the gap between rows.
-const UNDER := 10.0
 ## The gap above a tile its letter button may reach into.
 const OVER := 10.0
 const PRESSED_SCALE := 0.97
@@ -290,6 +288,8 @@ func _build_strip() -> void:
 	var tone := HardModeView.SOLO_LIT if hard else PAPER
 	run_button = _button("RunContinue")
 	run_button.set_meta("run_mode", str(_waiting.mode))
+	# Over the Play tap: the shared reach would grow it up into the picture.
+	run_button.set_meta(TapReach.AS_DRAWN, true)
 	_strip = PanelContainer.new()
 	_strip.name = "RunStrip"
 	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -382,13 +382,8 @@ func _layout() -> void:
 	open_button.size = box
 	var reach := _reach()
 	var strip_height := roundf(reach * 32.0 / 44.0)
-	var strip_top := box.y
+	var strip_top := box.y - 6.0 - strip_height
 	if run_button != null:
-		var hit := maxf(reach, strip_height + UNDER + 12.0)
-		strip_top = box.y + UNDER - hit
-		run_button.position = Vector2(0, strip_top)
-		run_button.size = Vector2(box.x, hit)
-		_strip.position = Vector2(6, hit - UNDER - 6.0 - strip_height)
 		_strip_stage.add_theme_font_size_override("font_size", roundi(21 * k))
 		_strip_words.add_theme_font_size_override("font_size", roundi(26 * k))
 		# Narrow tiles shrink the words until the strip holds them.
@@ -398,6 +393,8 @@ func _layout() -> void:
 			_strip_words.add_theme_font_size_override("font_size", roundi(font * k))
 			_strip_stage.add_theme_font_size_override("font_size", roundi((font - 5) * k))
 		_strip.size = Vector2(box.x - 12.0, strip_height)
+		run_button.position = Vector2(6, strip_top)
+		run_button.size = _strip.size
 		_strip.pivot_offset = _strip.size * 0.5
 	var letter_width := 0.0
 	var picture_bottom := box.y - (strip_height + 6.0 if run_button != null else 0.0)

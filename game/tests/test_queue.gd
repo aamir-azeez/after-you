@@ -546,7 +546,7 @@ func _hub() -> void:
 		hub.queue_join_requested.connect(func(levels: Array, _control: Control) -> void: asked.append(["join", levels]))
 		hub.queue_levels_requested.connect(func(entry: Dictionary) -> void: asked.append(["levels", entry.entry_id]))
 		hub.queue_locked_tapped.connect(func(reason: String) -> void: toasts.append(reason))
-		hub.queue_full_journey_tapped.connect(func(chapter_key: String) -> void: journeys.append(chapter_key))
+		hub.full_journey_tapped.connect(func(chapter_key: String) -> void: journeys.append(chapter_key))
 		hub.queue_leave_requested.connect(func(entry: Dictionary) -> void: asked.append(["leave", entry.entry_id]))
 		hub.set_queue(on, [_entry("q1", [keys[0], keys[1]], 240)], 5, true)
 		# The Energy meter the Duels header shows, at the title's right on the Public side only.

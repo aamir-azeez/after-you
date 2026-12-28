@@ -97,8 +97,8 @@ signal queue_join_requested(levels: Array, control: Control)
 signal queue_levels_requested(entry: Dictionary)
 ## A locked level tapped on the Public side's pick: why it is locked (room_hub_flow.gd toasts it).
 signal queue_locked_tapped(reason: String)
-## A Full Journey level tapped on the pick without the Full Journey: the flow opens the same Full Journey screen as hosting one.
-signal queue_full_journey_tapped(chapter_key: String)
+## A Full Journey level tapped on either side's pick without the Full Journey: the flow opens the same Full Journey screen as hosting one.
+signal full_journey_tapped(chapter_key: String)
 signal queue_leave_requested(entry: Dictionary)
 
 var client: RefCounted
@@ -557,7 +557,7 @@ func _fill_public() -> void:
 	setup.title = PlayerCopy.QUEUE_PICK_FRIEND_TITLE
 	setup.locked_tap = func(key: String) -> void:
 		var reason := _queue_lock_reason(key)
-		if reason == PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY: queue_full_journey_tapped.emit(key)
+		if reason == PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY: full_journey_tapped.emit(key)
 		else: queue_locked_tapped.emit(reason)
 	setup.inline = true
 	setup.android_back = false
@@ -728,6 +728,10 @@ func _choose_chapter(key: String) -> void:
 	if not _unlock_reason(key).is_empty():
 		close_chapter_picker()
 		show_notice(_unlock_reason(key))
+		return
+	# One locked only for want of the Full Journey says so as in Play Solo: its page opens, the choice stays.
+	if bool(chapters[_chapter_index(key)].get("locked", false)):
+		full_journey_tapped.emit(key)
 		return
 	_selected_key = key
 	_update_hero()
