@@ -22,7 +22,7 @@ const OwnLook = preload("res://services/own_look.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 const AskElder = preload("res://presentation/ask_elder.gd")
-const LevelShop = preload("res://presentation/level_shop.gd")
+const LevelShop = preload("res://services/level_shop.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
@@ -107,7 +107,7 @@ const WAITING_FOR_PARTNER_TURN := "Waiting for %s's turn"
 
 @export var chapter_key := Registry.RELAY
 ## Ask Elder Cane (presentation/ask_elder.gd) and who it spends and buys through: Main for a room, a solo level's own
-## (presentation/level_shop.gd).
+## (services/level_shop.gd).
 var ask_elder := AskElder.new(self)
 var elder_host: Node
 var chapter: Dictionary = {}
