@@ -37,6 +37,7 @@ const EVENTS := {
 	"knocked": {"feel": &"thud", "at": "victim", "strength": 1.0, "dust": false},
 	"tipped": {"feel": &"thud", "at": "victim", "strength": 1.0, "dust": false},
 	"landed": {"feel": &"soft", "at": "pip", "strength": 0.6},
+	"jump": {"feel": &"soft", "at": "pip", "strength": 0.5, "shake": false, "squash": false, "buzz": false},
 	"on_head": {"feel": &"thud", "at": "friend", "strength": 0.6, "dust": false},
 	"boosted": {"feel": &"thud", "at": "friend", "strength": 0.8, "dust": false},
 }
@@ -99,7 +100,7 @@ func begin(immediate: bool) -> void:
 ## Plays `feel` at `spots` (a global point, an Array of them, or null for all round) `strength` strong.
 ## `extra`: "after" (s until it lands), "body" (what gives: pips or things, an Array), "slot" (the pip whose
 ## it is; left out, a piece's, which note() settles), "both" (true: it is everyone's, never a memory's),
-## "seed" (which way it leans), "seconds" and "far" (instead of the feel's), "shake", "dust", "buzz" (false for none).
+## "under" (a pip: it lands wherever that is by then), "seed" (which way it leans), "seconds" and "far" (instead of the feel's), "shake", "dust", "buzz" (false for none).
 func play(feel: StringName, spots: Variant = null, strength: float = 1.0, extra: Dictionary = {}) -> void:
 	if _placing or strength <= 0.0 or not FEELS.has(feel): return
 	var points: Array = spots if spots is Array else [] if spots == null else [spots]
@@ -191,8 +192,11 @@ func _land(state: Dictionary, players: Dictionary, events: Array, buzzed: bool) 
 			else:
 				feel = &"thud"
 				strength = clampf(fall / HARD_FALL, 0.5, 1.0)
+			# The pip is drawn a tick behind: it puffs under its feet, as they come down.
+			extra.merge({"after": TICK, "under": body})
+		if not row.get("shake", true): extra.shake = false
 		extra.slot = slot
-		extra.body = [body]
+		extra.body = [body] if row.get("squash", true) else []
 		play(feel, body.global_position, strength, extra)
 
 func moving() -> bool:
@@ -236,6 +240,7 @@ func _hit(entry: Dictionary) -> float:
 	var feel: Dictionary = FEELS[entry.feel]
 	var extra: Dictionary = entry.extra
 	var strength: float = entry.strength
+	if is_instance_valid(extra.get("under")) and extra.under.is_inside_tree(): entry.points = [extra.under.global_position]
 	if _watching or (extra.has("slot") and extra.slot == _memory and not _memory.is_empty()): strength *= MEMORY
 	var near := 1.0
 	if not entry.points.is_empty():

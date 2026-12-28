@@ -98,9 +98,12 @@ func _stages(key: String) -> void:
 		_states(key, stage_id, Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim)
 
 ## Down in its friend a pip is eased out (LowGravity._ease), wherever that is along a floor's edges and round what stands on it:
-## it stays on that floor and never goes through a side, so no jump at a friend is a way past anything.
+## it stays on that floor and never goes through a side, so no jump at a friend is a way past anything. The same for one still in the
+## air as its friend gets there: it comes down on nothing lower.
 const EVERY_CM := 90
 const EASED_TICKS := 16
+## How far past the top of its flight that one is: its body just level with its friend's.
+const FALLING := 14
 
 func _eased(stage_id: String, sim: RefCounted) -> void:
 	var me: String = sim.active_slot
@@ -126,17 +129,20 @@ func _eased(stage_id: String, sim: RefCounted) -> void:
 					pips[slot] = {"x": at.x, "z": at.y, "height": int(floor.top), "surface_id": str(floor.id)}
 				if pips.size() < 2: continue
 				pips[me]["through"] = 1
-				sim._players = pips
-				sim.tick = 0
-				tried += 1
-				for _tick in range(EASED_TICKS):
-					var was := Vector2i(int(sim._players[me].x), int(sim._players[me].z))
-					sim.step({})
-					var now: Dictionary = sim._players[me]
-					var here := Vector2i(int(now.x), int(now.z))
-					if not now.has("air") and absi(int(now.height) - int(floor.top)) <= LowGravity.STEP and not LowGravity._walled(LowGravity._walls(sim, was, int(floor.top), 8), was, here): continue
-					wrong.append("%s from %s to %s %s" % [floor.id, was, here, now.surface_id])
-					break
+				for falls: bool in [false, true]:
+					sim._players = pips.duplicate(true)
+					sim.tick = 0
+					if falls: sim._players[me].merge({"height": int(floor.top) + LowGravity.rise(sim._low, int(sim._low.up) + FALLING), "surface_id": "", "air": [int(sim._low.up) + FALLING, int(floor.top), 0, 0, 0, 0, 0, 0, 0]}, true)
+					tried += 1
+					for _tick in range(EASED_TICKS):
+						var was := Vector2i(int(sim._players[me].x), int(sim._players[me].z))
+						sim.step({})
+						var now: Dictionary = sim._players[me]
+						var here := Vector2i(int(now.x), int(now.z))
+						var stays: bool = int(now.height) >= int(floor.top) - LowGravity.STEP if falls else not now.has("air") and absi(int(now.height) - int(floor.top)) <= LowGravity.STEP
+						if stays and not LowGravity._walled(LowGravity._walls(sim, was, int(now.height), 8), was, here): continue
+						wrong.append("%s%s from %s to %s %s" % [floor.id, " in the air" if falls else "", was, here, now.surface_id])
+						break
 	_check(tried > 0 and wrong.is_empty(), "%s: eased off its friend a pip stays on its floor and its side of everything (%d tries): %s" % [stage_id, tried, wrong.slice(0, 5)])
 
 static func _rect_of(rect: Array) -> Rect2i: return Rect2i(int(rect[0]), int(rect[1]), int(rect[2]) - int(rect[0]), int(rect[3]) - int(rect[1]))

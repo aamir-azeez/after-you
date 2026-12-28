@@ -9,7 +9,9 @@ extends RefCounted
 ## - A press leaves the ground on its own tick, at the speed the stick asks for or the pip already runs at. The crouch is only drawn.
 ## - Up fast, a hang at the top, then a fall that gathers speed (rise()). A walk and a turn in the air ease in and out.
 ## - A press BUFFER_TICKS before a landing, or GRACE_TICKS after walking off an edge, still jumps, and gets no further than one on time.
-## - Coming down near a friend's head or a small top (_guide), the pip is steered onto it, never faster than it could fly anyway.
+## - A press straight at a friend is a jump onto its head, from the press on (_set_onto): it leaves as fast as that takes, so it never
+##   flies past. One that comes down near a head or a small top is steered onto it (_guide), never faster than it could fly anyway
+##   and never back against its own flight. A stick pushed another way ends either.
 ## - It stands on anything its feet touch (TOP_GRIP_CM is its footing), and walks off only with the stick held out over the edge for LEAN_TICKS.
 ## - A side takes away only the way into it: the pip slides on, and is on top as soon as its feet clear it.
 ##
@@ -35,6 +37,7 @@ extends RefCounted
 ##          tick. The pip goes as far as the car goes each tick, moving, stopped or turned back, so it stays over it.
 ##   "go": [vx, vz, lean]: its walk's speed (tenths of a cm a tick) and how long it has leaned out over an edge (below 0: just landed).
 ##   "through": it was in the air and is not clear of its friend's body yet.
+##   "onto": the surface_id of the head or small top its flight is steered onto now.
 ##   "boosts": [jumps off a flying friend in a row, ticks until a press is clean again, whether the last one was]: only from a press
 ##          in the air or on a flying friend's head until it lands on anything else (see "Off a friend in the air").
 ##   surface_id "on:<id>": standing on a solid's or an obstacle's top, or "on:p0"/"on:p1" on that pip's head
@@ -87,12 +90,25 @@ const THING_CM := 180
 ## Left alone, it comes this much (cm a tick) nearer the middle of the head.
 const SETTLE_CM := 2
 ## _guide: how far past a head, or a small top's edge, a flight may point and still be steered onto it, by how much a tick, and
-## how far in from a top's edge it aims; let go past it, a jump comes back from OVERSHOT_CM further.
+## how far in from a top's edge it aims. A top narrower than GUIDE_WIDE_CM (a pot, a post) steers nothing: a pip only stands on it
+## when it comes down on it by itself.
 const GUIDE_HEAD_CM := 70
 const GUIDE_TOP_CM := 26
-const OVERSHOT_CM := 30
+const GUIDE_WIDE_CM := 32
 const GUIDE := 16
 const GUIDE_IN_CM := 14
+## A press points straight at a friend when its head is at most AT_CM beside the way it goes, and AT_SHARE (percent) of how far off it is.
+const AT_CM := 36
+const AT_SHARE := 70
+## How much quicker (tenths) than evenly a steered flight goes at each moment: it covers most of its way early and eases in.
+const EASE_IN := 14
+## Let go this near a head (cm), a jump at it still gets there: about where one let go at full speed drifts to, and is drawn on from.
+const LET_GO_CM := 115
+## How far ahead of a walking friend a jump at it aims at most (cm).
+const LEAD_CM := 60
+## The mark on a floor: how far in from an edge or a side its middle keeps (cm), and how near one matters.
+const MARK_IN_CM := 30
+const MARK_ROOM_CM := 60
 ## A pip is eased out of its friend's body this far a tick (cm).
 const EASE_CM := 5
 ## Feet this far over the other pip's are over its head, not at its body.
@@ -117,6 +133,8 @@ const EDGE_GRIP_CM := BODY
 ## How far below the lowest floor a pip drifts before its turn ends.
 const FALL_CM := 170
 const SKY := 1 << 20
+## The longest a flight is looked ahead (_meets).
+const FAR_TICKS := 70
 const ON := "on:"
 
 ## The named gravities.
@@ -183,18 +201,20 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 		boxes.append({"id": str(box.id), "rect": box.rect_cm, "stands": stands, "top": int(heights.get(str(box.surface_id), 0)) + int(box.top_cm) if stands else SKY})
 	var drums: Array = []
 	for solid: Dictionary in solids:
-		drums.append({"id": str(solid.id), "x": int(solid.position_cm[0]), "z": int(solid.position_cm[1]), "radius": int(solid.solid.radius_cm), "canopy": bool(solid.solid.get("canopy", false)), "top": int(heights.get(str(solid.get("surface_id", "")), 0)) + Solid.top_cm(solid)})
+		drums.append({"id": str(solid.id), "rect": _round_rect(int(solid.position_cm[0]), int(solid.position_cm[1]), int(solid.solid.radius_cm)), "x": int(solid.position_cm[0]), "z": int(solid.position_cm[1]), "radius": int(solid.solid.radius_cm), "canopy": bool(solid.solid.get("canopy", false)), "top": int(heights.get(str(solid.get("surface_id", "")), 0)) + Solid.top_cm(solid)})
 	_hide_trunks(drums)
 	landings.append_array(boxes.filter(func(box: Dictionary) -> bool: return box.stands))
 	# What a flight is steered onto (_guide): props, boxes and decks, never a floor or a crossing.
 	var tops: Array = boxes.filter(func(box: Dictionary) -> bool: return box.stands)
-	tops.append_array(drums.filter(func(drum: Dictionary) -> bool: return not drum.has("hidden")).map(func(drum: Dictionary) -> Dictionary: return {"id": drum.id, "rect": [drum.x - drum.radius, drum.z - drum.radius, drum.x + drum.radius, drum.z + drum.radius], "top": drum.top, "round": true}))
+	tops.append_array(drums.filter(func(drum: Dictionary) -> bool: return not drum.has("hidden")).map(func(drum: Dictionary) -> Dictionary: return {"id": drum.id, "rect": drum.rect, "top": drum.top, "round": true}))
 	tops.append_array(decks.map(func(deck: Dictionary) -> Dictionary: return {"rect": deck.rect, "top": deck.top, "deck": deck.id}))
-	for drum: Dictionary in drums: if not drum.has("hidden"): landings.append({"rect": [drum.x - drum.radius, drum.z - drum.radius, drum.x + drum.radius, drum.z + drum.radius], "top": drum.top})
+	for drum: Dictionary in drums: if not drum.has("hidden"): landings.append({"rect": drum.rect, "top": drum.top})
 	var flight := HOP_TICKS * 100 / percent / 2 * 2
 	var up := maxi(1, flight * UP_SHARE / 100)
 	var down := maxi(1, flight * FALL_SHARE / 100)
 	return {"rise": HOP_CM * 100 / percent, "up": up, "down": down, "ticks": up + down, "floors": floors, "bridges": bridges, "decks": decks, "boxes": boxes, "drums": drums, "landings": landings, "tops": tops, "lowest": lowest}
+
+static func _round_rect(x: int, z: int, radius: int) -> Array: return [x - radius, z - radius, x + radius, z + radius]
 
 ## A trunk or post inside its own crown is "hidden": a pip that came down on it would stand inside the leaves. The crown is "under" (cm)
 ## from its top on.
@@ -299,7 +319,7 @@ static func longest_ticks(sim: RefCounted, slot: String) -> int:
 	var low: Dictionary = sim._low
 	var at := actual(sim, slot)
 	if flying(sim._players[slot]):
-		var below: Variant = ground(sim, slot)
+		var below: Variant = _ground(sim, slot, at, _under(sim, slot, Vector2i(at.x, at.z), -SKY, at.y, true), true)
 		if int(sim._players[slot].air[8]) > 0: at.y = int(sim._players[slot].air[1]) + int(low.rise)
 		elif below != null: at.y = below
 	var here := Vector2i(at.x, at.z)
@@ -369,11 +389,13 @@ static func _leap(sim: RefCounted, slot: String, aim: Vector2i) -> void:
 	var at := actual(sim, slot)
 	var go: Array = player.get("go", [0, 0, 0])
 	var speed := aim if aim != Vector2i.ZERO else Vector2i(int(go[0]), int(go[1]))
+	var on_friend: bool = str(player.surface_id) == ON + sim._other(slot)
 	if _on_flier(sim, slot):
 		player.boosts[0] = int(player.boosts[0]) + 1
 		sim._events.append("boosted:" + slot)
 	else: player.erase("boosts")
 	sim._players[slot] = _counting(player, {"x": at.x, "z": at.z, "height": at.y, "surface_id": "", "through": 1, "air": [0, at.y, speed.x, speed.y, 0, 0, 0, 0, 0] + ride})
+	if not on_friend: _set_onto(sim, slot, Vector2i(int(go[0]), int(go[1])))
 	sim._events.append_array(["jump:" + slot, "leapt:" + slot])
 
 ## A press just after it walked off an edge: the jump it would have been from there, as far along by now, so it gets no further.
@@ -445,8 +467,6 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 		var guide := _guide(sim, slot, aim)
 		guided = not guide.is_empty() and bool(guide[1])
 		speed = _nearer(speed, aim if guide.is_empty() else guide[0], GUIDE if not guide.is_empty() else STEER if aim != Vector2i.ZERO else DRIFT)
-		# On its way back it never hangs still, which is how a jump straight up is told from one let go.
-		if not guide.is_empty() and speed == Vector2i.ZERO: speed = _nearer(speed, guide[0], GUIDE * 2)
 		air[2] = speed.x
 		air[3] = speed.y
 	# What its feet are over: never more than the flight rises to, so every side they pass is a top they land on (below).
@@ -491,6 +511,35 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	if not found.is_empty(): _land(sim, slot, found)
 	elif to < int(low.lowest) - FALL_CM: sim._lose_footing(slot, "")
 
+## A jump that starts straight at a friend within reach is one onto its head: "onto" from the first tick, as fast as it gets there
+## as it comes down, or as it `ran` and slowing. The friend's replay goes as its own turn went (_cut).
+static func _set_onto(sim: RefCounted, slot: String, ran: Vector2i) -> void:
+	var head := _head_ahead(sim, slot)
+	if head.is_empty() or _flies(sim, sim._other(slot)): return
+	var player: Dictionary = sim._players[slot]
+	var speed := _speed(player.air)
+	var here := Vector2i(int(player.x), int(player.z))
+	var way: Vector2i = head[0] - here
+	var along := speed.x * way.x + speed.y * way.y
+	var beside := absi(speed.x * way.y - speed.y * way.x)
+	if along <= 0 or beside * 100 > along * AT_SHARE or beside > AT_CM * Vector2(speed).length() or way.length() * 10 > SPEED * int(head[1]): return
+	player["onto"] = ON + sim._other(slot)
+	var needs := _speed_to(here, head[0], head[1])
+	speed = ran if ran.x * needs.x + ran.y * needs.y > needs.length_squared() else needs
+	player.air[2] = speed.x
+	player.air[3] = speed.y
+
+## The live pip's friend's head, where it will be when this flight comes down on it, and the ticks until then: [[x, z], ticks]; [] when
+## it can't land on one.
+static func _head_ahead(sim: RefCounted, slot: String) -> Array:
+	var other: String = sim._other(slot)
+	if slot != sim.active_slot or sim.holds_item(slot) or str(sim._players[other].surface_id) == ON + slot: return []
+	var head := actual(sim, other)
+	var left := _ticks_to(sim._low, sim._players[slot].air, head.y + HEAD_CM)
+	if left <= 0: return []
+	var walks: Array = sim._players[other].get("go", [0, 0])
+	return [Vector2i(head.x, head.z) + Vector2i((Vector2(int(walks[0]), int(walks[1])) * left / 10.0).limit_length(LEAD_CM)), left]
+
 ## The speed that brings a flight down in the middle of its friend's head, or inside a small top's edge, when it would come down a
 ## little beside it: [tenths of a cm a tick, whether it is the head], [] when it lands well as it is, or steers away. Never over
 ## SPEED, so nothing is reached that a jump could not reach. The friend's replay is drawn to a head only as its own turn was (_cut).
@@ -498,19 +547,26 @@ static func _guide(sim: RefCounted, slot: String, aim: Vector2i) -> Array:
 	var low: Dictionary = sim._low
 	var player: Dictionary = sim._players[slot]
 	var air: Array = player.air
-	var tick := int(air[0])
-	if tick < int(low.up) / 2: return []
 	var here := Vector2i(int(player.x), int(player.z))
-	var speed := Vector2i(int(air[2]), int(air[3]))
-	if slot == sim.active_slot and not sim.holds_item(slot) and str(sim._players[sim._other(slot)].surface_id) != ON + slot:
-		var head := actual(sim, sim._other(slot))
-		var left := _ticks_to(low, air, head.y + HEAD_CM)
-		var middle := Vector2i(head.x, head.z)
-		if left > 0 and _points_at(here, speed, aim, middle, left, GUIDE_HEAD_CM, HEAD_CATCH_CM): return [_speed_to(here, middle, left), true]
+	var speed := _speed(air)
+	var onto := str(player.get("onto", ""))
+	player.erase("onto")
+	var head := _head_ahead(sim, slot)
+	if not head.is_empty():
+		var id: String = ON + sim._other(slot)
+		if onto == id and not _flies(sim, sim._other(slot)) and _still_at(here, aim, head[0], head[1]) or _points_at(here, speed, aim, head[0], head[1], GUIDE_HEAD_CM):
+			player["onto"] = id
+			return [_speed_to(here, head[0], head[1]), true]
+		# Let go over it or just past it, the pip stops as short as it can, and only that: nothing brings it back.
+		if aim == Vector2i.ZERO and speed != Vector2i.ZERO and (here + speed * int(Vector2(speed).length()) / GUIDE / 20).distance_squared_to(head[0]) <= HEAD_CATCH_CM * HEAD_CATCH_CM: return [Vector2i.ZERO, true]
+	if int(air[0]) < int(low.up) / 2: return []
 	var best: Array = []
 	var nearest := GUIDE_TOP_CM * GUIDE_TOP_CM + 1
 	for top: Dictionary in low.tops:
 		var rect: Array = top.rect
+		var wide := int(rect[2]) - int(rect[0])
+		var deep := int(rect[3]) - int(rect[1])
+		if mini(wide, deep) < GUIDE_WIDE_CM: continue
 		var off := Vector2i.ZERO
 		var height := int(top.top)
 		if top.has("deck"):
@@ -518,19 +574,22 @@ static func _guide(sim: RefCounted, slot: String, aim: Vector2i) -> Array:
 			var moved := _deck_off(sim, top.deck)
 			off = Vector2i(moved.x, moved.z)
 			height += moved.y
-		if height > int(air[1]) + int(low.rise) or absi(here.x - off.x - (int(rect[0]) + int(rect[2])) / 2) > int(rect[2]) - int(rect[0]) + SPEED * 3 or absi(here.y - off.y - (int(rect[1]) + int(rect[3])) / 2) > int(rect[3]) - int(rect[1]) + SPEED * 3: continue
+		if height > int(air[1]) + int(low.rise) or absi(here.x - off.x - (int(rect[0]) + int(rect[2])) / 2) > wide + SPEED * 3 or absi(here.y - off.y - (int(rect[1]) + int(rect[3])) / 2) > deep + SPEED * 3: continue
 		var left := _ticks_to(low, air, height)
 		if left <= 0: continue
-		var end := here - off + speed * left / 10
+		var end := _comes_to(here, speed, aim, left) - off
 		var past := _apart(end, rect)
 		# It lands on something as it is: leave it be.
-		if past == 0: return []
+		if past == 0:
+			player.erase("onto")
+			return []
 		if past >= nearest: continue
-		var inside := mini(GUIDE_IN_CM, mini(int(rect[2]) - int(rect[0]), int(rect[3]) - int(rect[1])) / 2)
+		var inside := mini(GUIDE_IN_CM, mini(wide, deep) / 2)
 		var spot := Vector2i(clampi(end.x, int(rect[0]) + inside, int(rect[2]) - inside), clampi(end.y, int(rect[1]) + inside, int(rect[3]) - inside)) + off
-		if not _points_at(here, speed, aim, spot, left, GUIDE_TOP_CM + GUIDE_IN_CM * 2, TOP_GRIP_CM): continue
+		if not _points_at(here, speed, aim, spot, left, GUIDE_TOP_CM + GUIDE_IN_CM * 2): continue
 		nearest = past
 		best = [_speed_to(here, spot, left), false]
+		if top.has("id"): player["onto"] = ON + str(top.id)
 	return best
 
 ## The ticks a flight has left until its feet are down at `height`, 0 when it is past that or never gets there.
@@ -541,25 +600,30 @@ static func _ticks_to(low: Dictionary, air: Array, height: int) -> int:
 	while int(air[1]) + rise(low, tick + left) > height: left += 1
 	return left
 
-## Whether a flight `left` ticks from its landing comes down within `wide` cm of `spot`, and the stick does not steer it away. Let go
-## past it, where it would drift to a stop up to OVERSHOT_CM further, it comes back. Within `over` of it already, the stick does not matter.
-static func _points_at(here: Vector2i, speed: Vector2i, aim: Vector2i, spot: Vector2i, left: int, wide: int, over: int) -> bool:
+## Where a flight at `speed` is in `left` ticks: straight on, or slowing to a stop with the stick let go.
+static func _comes_to(here: Vector2i, speed: Vector2i, aim: Vector2i, left: int) -> Vector2i:
+	if aim != Vector2i.ZERO: return here + speed * left / 10
+	var stops := int(Vector2(speed).length()) / DRIFT
+	return here + (speed * stops / 20 if stops < left else speed * (left * 2 * stops - left * left) / maxi(1, stops * 20))
+
+## Whether a flight `left` ticks from its landing comes down within `wide` cm of `spot`, and goes toward it: by the stick, or by its own
+## speed with the stick let go. So nothing turns it back.
+static func _points_at(here: Vector2i, speed: Vector2i, aim: Vector2i, spot: Vector2i, left: int, wide: int) -> bool:
 	var way := spot - here
-	var onward := speed.x * way.x + speed.y * way.y > 0
-	if aim == Vector2i.ZERO and speed != Vector2i.ZERO and not onward:
-		return (here + speed * mini(left, int(Vector2(speed).length()) / DRIFT) / 20).distance_squared_to(spot) <= (wide + OVERSHOT_CM) * (wide + OVERSHOT_CM)
-	if (here + speed * left / 10).distance_squared_to(spot) > wide * wide: return false
-	if way.length_squared() <= over * over: return true
-	return onward if aim == Vector2i.ZERO else aim.x * way.x + aim.y * way.y > 0
+	var goes := aim if aim != Vector2i.ZERO else speed
+	return goes.x * way.x + goes.y * way.y > 0 and _comes_to(here, speed, aim, left).distance_squared_to(spot) <= wide * wide
 
+## Whether a flight already on its way onto a head stays so: it can still get there, and the stick doesn't point elsewhere (over
+## the head, where any way is away from it, that no longer counts), or is let go no further off than LET_GO_CM.
+static func _still_at(here: Vector2i, aim: Vector2i, spot: Vector2i, left: int) -> bool:
+	var way := Vector2(spot - here)
+	if way.length() > SPEED * left / 10.0 + HEAD_CATCH_CM: return false
+	if aim == Vector2i.ZERO: return way.length() <= LET_GO_CM
+	return way.length() <= HEAD_REACH_CM or Vector2(aim).normalized().dot(way.normalized()) >= 0.5
+
+## The speed now that is over `spot` in `left` ticks: quicker at first, easing in.
 static func _speed_to(here: Vector2i, spot: Vector2i, left: int) -> Vector2i:
-	return Vector2i((Vector2((spot - here) * 10) / left).limit_length(SPEED).round())
-
-static func _set_speed(air: Array, speed: Vector2i) -> void:
-	air[2] = speed.x
-	air[3] = speed.y
-	air[4] = 0
-	air[5] = 0
+	return Vector2i((Vector2(spot - here) * (EASE_IN if left > 2 else 10) / left).limit_length(SPEED).round())
 
 # --- Two pips ---
 
@@ -667,11 +731,22 @@ static func _nudge(sim: RefCounted, slot: String, by: Vector2i) -> bool:
 			if player.has(key): spot[key] = player[key]
 		sim._players[slot] = spot
 		return true
-	if not flying(player):
+	if flying(player):
+		if not _keeps_under(sim, slot, here, by): return false
+	else:
 		var under := _under(sim, slot, here + by, int(player.height) - STEP, int(player.height) + STEP, false)
 		if under.is_empty() or ON + str(under.id) != str(player.surface_id): return false
 	player.x = here.x + by.x
 	player.z = here.y + by.y
+	return true
+
+## Whether a pip in the air, moved by `by`, comes down on nothing lower than it would have: straight down, and with the speed it has.
+static func _keeps_under(sim: RefCounted, slot: String, here: Vector2i, by: Vector2i) -> bool:
+	for speed: Vector2i in [Vector2i.ZERO, _speed(sim._players[slot].air)]:
+		var was := _meets(sim, slot, here, speed)
+		if was.is_empty(): continue
+		var now := _meets(sim, slot, here + by, speed)
+		if now.is_empty() or int(now.top) < int(was.top) - STEP: return false
 	return true
 
 ## Moves `slot` by `by` whole cm, one at a time, sliding along what its feet (at `feet`) have not cleared:
@@ -797,6 +872,31 @@ static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, 
 	for drum: Dictionary in low.drums:
 		var reach := int(drum.radius) + TOP_GRIP_CM
 		if not drum.has("hidden") and _between(drum, low_cm, high_cm, best) and point.distance_squared_to(Vector2i(int(drum.x), int(drum.z))) <= reach * reach: best = {"kind": "top", "id": drum.id, "top": int(drum.top)}
+	return best
+
+## The first top `slot`'s flight comes down on from `here` at `speed`, wherever that is: {"kind", "id", "top", "rect", "off", "at": [x, z], "left"},
+## or {}. As the world is now.
+static func _meets(sim: RefCounted, slot: String, here: Vector2i, speed: Vector2i) -> Dictionary:
+	var low: Dictionary = sim._low
+	var air: Array = sim._players[slot].air
+	var best: Dictionary = {}
+	var soonest := SKY
+	var far := TOP_GRIP_CM + maxi(absi(speed.x), absi(speed.y)) * FAR_TICKS / 10
+	for kind: String in ["floors", "bridges", "decks", "boxes", "drums"]:
+		for top: Dictionary in low[kind]:
+			var rect: Array = top.rect
+			var off := Vector3i.ZERO
+			if kind == "decks": off = _deck_off(sim, top.id)
+			var from := here - Vector2i(off.x, off.z)
+			if from.x < int(rect[0]) - far or from.x > int(rect[2]) + far or from.y < int(rect[1]) - far or from.y > int(rect[3]) + far: continue
+			if kind == "boxes" and not top.stands or top.has("hidden") or kind in ["bridges", "decks"] and not bool(sim._routes.get(top.id, false)): continue
+			var left := _ticks_to(low, air, int(top.top) + off.y)
+			if left <= 0 or left >= soonest: continue
+			var end := from + speed * left / 10
+			var past := end.distance_squared_to(Vector2i(int(top.x), int(top.z))) - (int(top.radius) + TOP_GRIP_CM) * (int(top.radius) + TOP_GRIP_CM) if kind == "drums" else _apart(end, rect) - TOP_GRIP_CM * TOP_GRIP_CM
+			if past > 0: continue
+			soonest = left
+			best = {"kind": "top" if kind in ["boxes", "drums"] else "floor", "id": top.id, "top": int(top.top) + off.y, "rect": rect, "off": off, "at": end + Vector2i(off.x, off.z), "left": left}
 	return best
 
 static func _nears(was: Variant, now: Vector2i, rect: Array) -> bool:
@@ -1015,44 +1115,79 @@ static func _comes_down_on(sim: RefCounted, slot: String, head: Vector3i, was: D
 	if int(was[slot].y) < int(was[other].y) + OVER_CM or int(player.height) > head.y: return false
 	return not sim.holds_item(slot) and _lands_on_you(sim, slot)
 
-## The top a pip would come down on now, for its landing shadow: its height (cm), or null over nothing. `heads`: its friend's counts.
-static func ground(sim: RefCounted, slot: String, heads: bool = true) -> Variant:
+## What the screen shows of `slot`'s pip in low gravity (kit/low_hops.gd): "ground", the height it is over, for its shadow (cm, null over
+## nothing); "thing", the head or small top it stands on or comes down on (_thing); "spot", in the air, where on a floor it comes down
+## (_spot).
+static func landing(sim: RefCounted, slot: String) -> Dictionary:
+	var up := flying(sim._players[slot])
 	var at := actual(sim, slot)
-	var found := _under(sim, slot, Vector2i(at.x, at.z), -SKY, at.y, true)
+	var here := Vector2i(at.x, at.z)
+	var under := _under(sim, slot, here, -SKY, at.y, true)
+	var meets := _meets(sim, slot, here, _speed(sim._players[slot].air)) if up else {}
+	var thing := _thing(sim, slot, here, meets)
+	# Passing over its friend's head it is over the floor beside it.
+	return {"ground": _ground(sim, slot, at, under, thing.get("on", "") == ON + sim._other(slot)), "thing": thing, "spot": _spot(sim, slot, here, under, meets) if up and thing.is_empty() else {}}
+
+## The height of what `slot`'s pip at `at` is over (cm): `under` (_under), or its friend's head where `heads` count; null over nothing.
+static func _ground(sim: RefCounted, slot: String, at: Vector3i, under: Dictionary, heads: bool) -> Variant:
 	var head := actual(sim, sim._other(slot))
 	head.y += HEAD_CM
-	if heads and head.y <= at.y and (found.is_empty() or head.y > int(found.top)) and Vector2i(head.x - at.x, head.z - at.z).length_squared() <= HEAD_CATCH_CM * HEAD_CATCH_CM: return head.y
-	return null if found.is_empty() else int(found.top)
+	if heads and head.y <= at.y and (under.is_empty() or head.y > int(under.top)) and Vector2i(head.x - at.x, head.z - at.z).length_squared() <= HEAD_CATCH_CM * HEAD_CATCH_CM: return head.y
+	return null if under.is_empty() else int(under.top)
 
-## The friend's head or the small top `slot`'s pip stands on, or would come down on as it flies now, for the mark that shows it
-## (kit/low_hops.gd): {"on": its surface_id, "x", "z", "top", "half": [x, z] (cm), "round"}; {} for a floor or nothing.
-static func thing(sim: RefCounted, slot: String) -> Dictionary:
+## The friend's head or the small top `slot`'s pip stands on, is steered onto ("onto"), or `meets` as it flies now: {"on": its surface_id,
+## "x", "z", "top", "half": [x, z] (cm), "round", "sure": it was decided, not worked out}; {} for a floor or nothing.
+static func _thing(sim: RefCounted, slot: String, here: Vector2i, meets: Dictionary) -> Dictionary:
 	var player: Dictionary = sim._players[slot]
-	var other: String = sim._other(slot)
-	var stands := str(player.surface_id)
 	var up := flying(player)
-	if not up and not stands.begins_with(ON): return {}
+	var other: String = sim._other(slot)
+	var on := str(player.get("onto", "")) if up else str(player.surface_id)
+	var sure := not on.is_empty()
+	if not up and not on.begins_with(ON): return {}
 	var head := actual(sim, other)
-	var found: Dictionary = {}
-	var soonest := 1 << 20
-	var here := Vector2i(int(player.x), int(player.z))
-	if stands == ON + other or up and not sim.holds_item(slot) and str(sim._players[other].surface_id) != ON + slot:
-		var left := _ticks_to(sim._low, player.air, head.y + HEAD_CM) if up else 0
-		if not up or left > 0 and (here + _speed(player.air) * left / 10).distance_squared_to(Vector2i(head.x, head.z)) <= HEAD_CATCH_CM * HEAD_CATCH_CM:
-			found = {"on": ON + other, "x": head.x, "z": head.z, "top": head.y + HEAD_CM, "half": [HEAD_MARK_CM, HEAD_MARK_CM], "round": true}
-			soonest = left
-		if not up: return found
+	if not sure:
+		if not sim.holds_item(slot) and str(sim._players[other].surface_id) != ON + slot:
+			var left := _ticks_to(sim._low, player.air, head.y + HEAD_CM)
+			if left > 0 and left < int(meets.get("left", SKY)) and (here + _speed(player.air) * left / 10).distance_squared_to(Vector2i(head.x, head.z)) <= HEAD_CATCH_CM * HEAD_CATCH_CM: on = ON + other
+		if on.is_empty() and meets.get("kind", "") == "top": on = ON + str(meets.id)
+		if on.is_empty(): return {}
+	if on == ON + other: return {"on": on, "x": head.x, "z": head.z, "top": head.y + HEAD_CM, "half": [HEAD_MARK_CM, HEAD_MARK_CM], "round": true, "sure": sure}
 	for top: Dictionary in sim._low.tops:
+		if ON + str(top.get("id", "")) != on: continue
 		var rect: Array = top.rect
-		if top.has("deck") or int(rect[2]) - int(rect[0]) > THING_CM or int(rect[3]) - int(rect[1]) > THING_CM: continue
-		if up:
-			if _apart(here, rect) > THING_CM * THING_CM * 9: continue
-			var left := _ticks_to(sim._low, player.air, int(top.top))
-			if left <= 0 or left >= soonest or _apart(here + _speed(player.air) * left / 10, rect) > TOP_GRIP_CM * TOP_GRIP_CM: continue
-			soonest = left
-		elif stands != ON + str(top.id): continue
-		found = {"on": ON + str(top.id), "x": (int(rect[0]) + int(rect[2])) / 2, "z": (int(rect[1]) + int(rect[3])) / 2, "top": int(top.top), "half": [(int(rect[2]) - int(rect[0])) / 2, (int(rect[3]) - int(rect[1])) / 2], "round": top.has("round")}
-	return found
+		if int(rect[2]) - int(rect[0]) > THING_CM or int(rect[3]) - int(rect[1]) > THING_CM: return {}
+		return {"on": on, "x": (int(rect[0]) + int(rect[2])) / 2, "z": (int(rect[1]) + int(rect[3])) / 2, "top": int(top.top), "half": [(int(rect[2]) - int(rect[0])) / 2, (int(rect[3]) - int(rect[1])) / 2], "round": top.has("round"), "sure": sure}
+	return {}
+
+## Where on a floor the mark of a pip in the air lies: right under it, or, over nothing, where its flight `meets` one; {"x", "z", "top",
+## "room"} (cm). It keeps in from an edge and off a side, with "room" to the nearest, so it is never drawn over a cliff.
+static func _spot(sim: RefCounted, slot: String, here: Vector2i, under: Dictionary, meets: Dictionary) -> Dictionary:
+	var found := under
+	var at := here
+	if under.is_empty():
+		found = meets
+		at = meets.get("at", here)
+	if found.is_empty() or not found.has("rect"): return {"x": at.x, "z": at.y, "top": int(found.top), "room": MARK_IN_CM} if not found.is_empty() else {}
+	var off: Vector3i = found.get("off", Vector3i.ZERO)
+	var top := int(found.top)
+	var room := MARK_ROOM_CM
+	for axis in range(2):
+		var from := int(found.rect[axis]) + (off.x if axis == 0 else off.z)
+		var to := int(found.rect[axis + 2]) + (off.x if axis == 0 else off.z)
+		var inside := mini(MARK_IN_CM, (to - from) / 2)
+		for side: int in [-1, 1]:
+			var edge := from if side < 0 else to
+			if (edge - at[axis]) * side >= MARK_ROOM_CM: continue
+			var past := at
+			past[axis] = edge + side * STEP
+			if not _under(sim, slot, past, top - STEP, top + STEP, false).is_empty(): continue
+			if (edge - at[axis]) * side < inside: at[axis] = edge - side * inside
+			room = mini(room, (edge - at[axis]) * side)
+	for rect: Array in _walls(sim, at, top, MARK_ROOM_CM).rects:
+		var away := Vector2(at - Vector2i(clampi(at.x, int(rect[0]), int(rect[2])), clampi(at.y, int(rect[1]), int(rect[3]))))
+		if away.length() > 0.0 and away.length() < MARK_IN_CM: at += Vector2i((away.normalized() * (MARK_IN_CM - away.length())).round())
+		room = mini(room, maxi(MARK_IN_CM, int(away.length())))
+	return {"x": at.x, "z": at.y, "top": top, "room": room}
 
 static func _speed(air: Array) -> Vector2i:
 	return Vector2i(int(air[2]), int(air[3]))
