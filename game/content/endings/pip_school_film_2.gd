@@ -7,14 +7,14 @@ const SIZE := PipWhistle.WHISTLE_SIZE
 const BESIDE := [0.42, 0.22, 0.08]
 const TURNED := [0, 144.5, -11.5]
 const LEFT := [1.0, -0.14, 5.5]
-const RIGHT := [1.85, -0.14, 5.5]
+const RIGHT := [2.1, -0.14, 5.5]
 ## The same places on the ground's own points.
 const BY_LEFT := [1.21, 0.08, 5.87]
-const BY_RIGHT := [1.94, 0.08, 5.92]
+const BY_RIGHT := [2.19, 0.08, 5.92]
 ## Where they come from, and where they lie to be seen: low, and apart.
 const BASKET := [-0.95, 0.4, 6.1]
-const SEEN_LEFT := [0.62, 0.05, 6.9]
-const SEEN_RIGHT := [1.07, 0.05, 6.6]
+const SEEN_LEFT := [0.62, 0.2, 6.75]
+const SEEN_RIGHT := [1.07, 0.2, 6.45]
 const DATA := {
 	"film": true,
 	"cast": {"holds": "", "fallback": "p0"},
@@ -59,7 +59,10 @@ const DATA := {
 		{"do": "prop", "id": "whistle_2", "show": true},
 		{"do": "pose", "who": "other", "face": "happy", "hop": 0.3, "for": 1.4},
 		{"do": "wait", "time": 1.3},
-		{"do": "move", "who": "carrier", "to": "home", "time": 0.0, "carried": true},
-		{"do": "move", "who": "other", "to": "home", "time": 0.0, "carried": true},
+		# Back to where they were, on their own feet.
+		{"do": "walk", "who": "other", "to": "home", "speed": 1.8, "together": true},
+		{"do": "wait", "time": 0.5},
+		{"do": "walk", "who": "carrier", "to": "home", "speed": 1.8},
+		{"do": "wait", "time": 0.35},
 	],
 }

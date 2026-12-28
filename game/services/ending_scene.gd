@@ -118,6 +118,7 @@ extends RefCounted
 ##              so repeats walk the cue's pitch span
 ##     prop:    {"id", "to", "time", "ease", "arc", "show", "alpha",
 ##              "follow": a role it rides on, or a character's prop id: in its hands, "hold" [x, y, z] m from its feet, z ahead
+##              (a pip with none carries it as in play; at a "hold" it moves with the body, turned by its "rot" from the way the pip faces)
 ##              ("" lets go; with a "time" it goes there over it, "arc" m high: so a thing changes hands), "spin": degrees a second,
 ##              "scale": a size to grow or shrink to (1 is as built; an item
 ##              prop, shape "item", keeps the size it is carried at and takes none),
@@ -726,7 +727,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				if step.has("scale"): _append(prop.scales, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.scale)}, _track(prop.scales, prop.start_scale, cursor))
 				if step.has("follow"):
 					var rider := str(step.follow)
-					_append(prop.moves, _follow(rider, cursor, time, float(step.get("arc", 0.0)), step.get("hold", HOLD)), own_position(compiled, str(step.id), cursor))
+					_append(prop.moves, _follow(rider, cursor, time, float(step.get("arc", 0.0)), step.get("hold", HOLD), step.has("hold")), own_position(compiled, str(step.id), cursor))
 				if step.has("to"):
 					_append(prop.moves, {"at": cursor, "time": time, "ease": ease, "arc": float(step.get("arc", 0.0)), "bend": _point(step.bend) if step.has("bend") else Vector3.ZERO, "to": origin + _point(step.to)}, own_position(compiled, str(step.id), cursor))
 			"actor":
@@ -791,8 +792,8 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	return compiled
 
 ## A prop's move into the hands of `rider` (a role, a character's prop id, "" to let go).
-static func _follow(rider: String, at: float, time: float, arc: float, hold: Array) -> Dictionary:
-	return {"at": at, "time": time, "ease": "inout", "arc": arc, "to": Vector3.ZERO, "follow": rider, "hold": _point(hold)}
+static func _follow(rider: String, at: float, time: float, arc: float, hold: Array, own := false) -> Dictionary:
+	return {"at": at, "time": time, "ease": "inout", "arc": arc, "to": Vector3.ZERO, "follow": rider, "hold": _point(hold), "own": own}
 
 ## `stops`, and the points between that go round whatever is in the way ("way" in `at`, services/ending_way.gd): things, and
 ## whoever stands there at `cursor`.
@@ -1127,8 +1128,22 @@ static func carried_by(compiled: Dictionary, id: String, t: float) -> Dictionary
 	for segment: Dictionary in compiled.props[id].moves:
 		if float(segment.at) > t: break
 		found = segment
-	if found == null or str(found.get("follow", "")) not in ROLES: return {"role": "", "since": 0.0}
+	if found == null or str(found.get("follow", "")) not in ROLES or bool(found.get("own", false)): return {"role": "", "since": 0.0}
 	return {"role": str(found.follow), "since": float(found.at)}
+
+## The pip that has prop `id` at a "hold" of its own at `t`, where that is from its feet and how far it is there (0 to 1): {"role",
+## "hold", "in"}, or {}. From one hold to the next it never leaves the pip.
+static func held_by(compiled: Dictionary, id: String, t: float) -> Dictionary:
+	var found := {}
+	var before := {}
+	for segment: Dictionary in compiled.props[id].moves:
+		if float(segment.at) > t: break
+		before = found
+		found = segment
+	if not bool(found.get("own", false)) or str(found.follow) not in ROLES: return {}
+	var u := 1.0 if float(found.time) <= 0.0 else _eased(found.ease, clampf((t - float(found.at)) / float(found.time), 0.0, 1.0))
+	if bool(before.get("own", false)) and before.follow == found.follow: return {"role": str(found.follow), "hold": (before.hold as Vector3).lerp(found.hold, u), "in": 1.0}
+	return {"role": str(found.follow), "hold": found.hold, "in": u}
 
 ## The character that has prop `id` in its hand (a spec's "hand") and how far it is there (0 to 1): {"id", "in"}, or {}.
 static func in_hand(compiled: Dictionary, id: String, t: float) -> Dictionary:
@@ -1147,12 +1162,20 @@ static func own_position(compiled: Dictionary, id: String, t: float) -> Vector3:
 	if found.has("follow"):
 		var rider := str(found.follow)
 		if rider.is_empty(): return found.from
+		var held := held_by(compiled, id, t)
+		if not held.is_empty(): return (found.from as Vector3).lerp(hold_point(compiled, held, t) - (prop.get("stand", prop.start) as Vector3) + (prop.start as Vector3), float(held["in"]))
 		var hands := position_of(compiled, rider, t) + Vector3.UP * FOLLOW_LIFT if rider in ROLES else stands_at(compiled, rider, t) + Basis(Vector3.UP, _faces(compiled.props[rider], t)) * (found.hold as Vector3)
 		# A thing the level stands is kept as a way from where it stands (stand), not from the scene's origin (start).
 		hands -= (prop.get("stand", prop.start) as Vector3) - (prop.start as Vector3)
 		var u := 1.0 if float(found.time) <= 0.0 else clampf((t - float(found.at)) / float(found.time), 0.0, 1.0)
 		return (found.from as Vector3).lerp(hands, _eased(found.ease, u)) + Vector3.UP * float(found.arc) * 4.0 * u * (1.0 - u)
 	return _segment(found, t)
+
+## Where a pip's "hold" (held_by()) is at `t`, as it stands on the timeline.
+static func hold_point(compiled: Dictionary, held: Dictionary, t: float) -> Vector3:
+	var faces: Variant = facing_of(compiled, str(held.role), t)
+	if faces == null: faces = _heading(compiled.actors[held.role], t)
+	return position_of(compiled, str(held.role), t) + Basis(Vector3.UP, float(faces) if faces != null else 0.0) * (held.hold as Vector3)
 
 ## The way a character faces at `t`, radians.
 static func _faces(prop: Dictionary, t: float) -> float:
@@ -1205,17 +1228,8 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 		var face: Variant = _latest(actor.faces, t)
 		var rest: Variant = _latest(actor.rests, t)
 		var move: Variant = _latest(actor.moves, t)
-		var facing: Variant = null
-		var toward: Variant = _latest(actor.facings, t)
-		if toward != null:
-			var here := position_of(compiled, role, t)
-			var there: Vector3 = position_of(compiled, str(toward.toward), t) if toward.toward is String else toward.toward
-			if Vector2(there.x - here.x, there.z - here.z).length() > 0.01: facing = atan2(there.x - here.x, there.z - here.z)
+		var facing: Variant = facing_of(compiled, role, t)
 		var walking: bool = move != null and t < float(move.at) + float(move.time)
-		# A hop or carried move (no walk animation to turn the pip) faces the way it travels, from the move itself so no frame rate changes it.
-		if walking and bool(move.carried):
-			var run: Vector3 = (move.to as Vector3) - (move.from as Vector3)
-			if Vector2(run.x, run.z).length() > 0.01: facing = atan2(run.x, run.z)
 		var hide: Variant = _latest(actor.hides, t)
 		var cheer: Variant = _latest(actor.hurrahs, t)
 		var cheering: bool = cheer != null and t < float(cheer.until)
@@ -1255,6 +1269,20 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 	for caption: Dictionary in compiled.captions:
 		if float(caption.at) <= t and t < float(caption.until): result.caption = caption.text
 	return result
+
+## The way a pip is told to face at `t` (radians), null to follow its walk.
+static func facing_of(compiled: Dictionary, role: String, t: float) -> Variant:
+	var actor: Dictionary = compiled.actors[role]
+	var move: Variant = _latest(actor.moves, t)
+	# A hop or carried move (no walk animation to turn the pip) faces the way it travels, from the move itself so no frame rate changes it.
+	if move != null and bool(move.carried) and t < float(move.at) + float(move.time):
+		var run: Vector3 = (move.to as Vector3) - (move.from as Vector3)
+		if Vector2(run.x, run.z).length() > 0.01: return atan2(run.x, run.z)
+	var toward: Variant = _latest(actor.facings, t)
+	if toward == null: return null
+	var here := position_of(compiled, role, t)
+	var there: Vector3 = position_of(compiled, str(toward.toward), t) if toward.toward is String else toward.toward
+	return atan2(there.x - here.x, there.z - here.z) if Vector2(there.x - here.x, there.z - here.z).length() > 0.01 else null
 
 ## The way a pip's last walk before `t` went, null before any.
 static func _heading(actor: Dictionary, t: float) -> Variant:

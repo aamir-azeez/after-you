@@ -3,10 +3,11 @@ extends RefCounted
 ## Points are metres from the schoolhouse.
 const Given = preload("res://content/endings/pip_school_film_2.gd")
 const PipWhistle = Given.PipWhistle
-## Under the eyes.
+## Under the eyes, and how it is turned on a pip from the way that faces ("on" counts from its back).
 const MOUTH := [0.02, 0.41, 0.29]
-## The nearer place.
-const CLOSE := [1.3, -0.14, 6.38]
+const AHEAD := [Given.TURNED[0], Given.TURNED[1] - 180.0, Given.TURNED[2]]
+## The nearer place, where its face shows.
+const CLOSE := [0.86, -0.14, 5.72]
 const DATA := {
 	"film": true,
 	"cast": {"holds": "", "fallback": "p0"},
@@ -14,7 +15,7 @@ const DATA := {
 	"props": {
 		"elder": {"shape": "placed", "talker": "elder", "stays": true},
 		"whistle_1": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "scale": Given.SIZE, "rot": Given.TURNED, "stays": "carrier", "on": Given.BESIDE},
-		"blown": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "scale": Given.SIZE, "rot": Given.TURNED, "at": CLOSE, "shown": false},
+		"blown": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "scale": Given.SIZE, "rot": AHEAD, "at": CLOSE, "shown": false},
 	},
 	"steps": [
 		{"do": "move", "who": "carrier", "to": Given.LEFT, "time": 0.0, "carried": true},
@@ -50,7 +51,9 @@ const DATA := {
 		{"do": "prop", "id": "blown", "show": false},
 		{"do": "prop", "id": "whistle_1", "show": true},
 		{"do": "wait", "time": 0.2},
-		{"do": "move", "who": "carrier", "to": "home", "time": 0.0, "carried": true},
-		{"do": "move", "who": "other", "to": "home", "time": 0.0, "carried": true},
+		# Back to where they were, on their own feet.
+		{"do": "walk", "who": "other", "to": "home", "speed": 1.8, "together": true},
+		{"do": "walk", "who": "carrier", "to": "home", "speed": 1.8},
+		{"do": "wait", "time": 0.35},
 	],
 }

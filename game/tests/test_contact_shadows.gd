@@ -426,6 +426,12 @@ func _check_playing() -> void:
 	_steps(layer, 60)
 	var whole: Dictionary = layer.overlays()[0]
 	_check((whole.image as Image).get_data() == (patched.image as Image).get_data() and (whole.moving as Image).get_data() == (patched.moving as Image).get_data(), "and the floor is what a whole bake makes")
+	# Put away, or back, while its thing rests: its shade goes and comes with it.
+	for shown: bool in [false, true]:
+		lamp.visible = shown
+		ContactShadows.came_or_went(lamp)
+		_steps(layer, 1)
+		_check((texel.call(-0.6, 0.0) > 0.9) == shown and texel.call(0.0, 0.0) > 0.9, "A part %s at rest %s its shade" % ["back" if shown else "put away", "brings" if shown else "takes"])
 	world.free()
 
 ## Runs a layer `count` steps of a thirtieth of a second.

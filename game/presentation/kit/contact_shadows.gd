@@ -618,6 +618,14 @@ static func set_playing(root: Node3D, on: bool) -> void:
 	root.remove_meta(SETTLED_META)
 	if not (root.get_meta(MOVERS_META, {}).get("movers", []) as Array).is_empty(): _plays += 1
 
+## A changing part (changes()) came or went while its thing is at rest: its shade is baked, or gone, with it.
+static func came_or_went(part: Node) -> void:
+	var root := part
+	while root != null and not root.is_in_group(GROUP): root = root.get_parent()
+	if root == null or (root.get_meta(MOVERS_META, {}).get("movers", []) as Array).is_empty(): return
+	root.remove_meta(SETTLED_META)
+	_plays += 1
+
 ## Marks a dressing prop of `spec`, unless its kind gets none or it stands
 ## below its floor (in water or mud).
 static func prop(root: Node3D, spec: Dictionary) -> void:

@@ -250,10 +250,13 @@ func set_ending_quiet(quiet: bool, all := false) -> void:
 		for node: Variant in shown:
 			if is_instance_valid(node) and node.visible:
 				node.visible = false
+				ContactShadows.came_or_went(node)
 				_quieted.append(node)
 	elif _quiet_for == 0:
 		for node: Node3D in _quieted:
-			if is_instance_valid(node): node.visible = true
+			if not is_instance_valid(node): continue
+			node.visible = true
+			ContactShadows.came_or_went(node)
 		_quieted.clear()
 
 ## Every selector's tail to its knob's top, as the levers now tilt: after a

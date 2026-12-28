@@ -116,6 +116,7 @@ func _run() -> void:
 	var setup := _world()
 	_actors(setup)
 	_carried(setup)
+	_held(setup)
 	_hurrah(setup)
 	_in_play()
 	_lick(setup)
@@ -329,6 +330,26 @@ func _actors(setup: Dictionary) -> void:
 			_done(setup, player)
 			_check(setup.world.talkers.size() == 1 and keeper.position.is_equal_approx(stood.origin) and keeper.visible, "The keeper is back where the level has it, and nobody else")
 		_check(ends[0] == ends[1] and ends[0] == ends[2], "The last frame is one frame, however it is reached: %s" % str(ends))
+
+## A pip holds a thing where it is told to, never over its head on the way: there it goes with the body, and it takes it up and lets go in no jump.
+func _held(setup: Dictionary) -> void:
+	var hold := [0.0, 0.4, 0.4]
+	var player := _player(setup, _data([{"do": "face", "who": "carrier", "toward": [9, 0, 0]}, {"do": "wait", "time": 0.5}, {"do": "prop", "id": "book", "follow": "carrier", "hold": hold, "time": 0.4},
+		{"do": "wait", "time": 1.0}, {"do": "walk", "who": "carrier", "to": [1.0, 0, 1.0]}, {"do": "prop", "id": "book", "to": [0, 0, 0], "time": 0.4}, {"do": "wait", "time": 0.6}]))
+	var book: Node3D = player._props.book
+	var pip: Node3D = setup.world.actors[player.slots.carrier]
+	var was := book.global_position
+	var most := 0.0
+	var off := 0.0
+	while player.playing and player.t < player.duration() - FRAME:
+		player.advance(FRAME)
+		most = maxf(most, book.global_position.distance_to(was))
+		was = book.global_position
+		if player.t > 1.0 and player.t < 1.4: off = maxf(off, was.distance_to(pip.upper_body.to_global(EndingScene._point(hold))))
+	_check(off < 0.001, "It is at its hold on the pip (%.3f m off)" % off)
+	_check(most < 0.5, "It never jumps there or back (%.2f m)" % most)
+	_check(EndingScene.carried_by(player.compiled, "book", 1.2).role == "", "A thing at a hold of its own is not the one carried over the head")
+	_done(setup, player)
 
 ## What a character carries (content/story/seats.gd "carries") is one more part of that one, and no prop of the stage.
 func _carried(setup: Dictionary) -> void:

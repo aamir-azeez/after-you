@@ -102,6 +102,8 @@ func build(stage: Dictionary, root: Node3D, at: Vector3, post: bool, item_style:
 	sign.name = "GoalNeedSign"
 	sign.position = at
 	sign.rotation.y = atan2(facing.x, facing.z)
+	# A scene and a talk put it away (journey_world.gd set_ending_quiet()), its shade with it.
+	ContactShadows.changes(sign)
 	root.add_child(sign)
 	var board := Node3D.new()
 	board.rotation.x = atan2(Vector2(facing.x, facing.z).length(), facing.y)

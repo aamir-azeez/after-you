@@ -13,6 +13,9 @@ extends RefCounted
 ##
 ## And no view is there for a single frame: a talk had in the scene has its camera (presentation/talk/talk_camera.gd) here too.
 ##
+## Nobody is somewhere else from one frame to the next while it is looked at (a cut, or a full wash, may hide that), and a thing that
+## stands in for another of its model takes over where that one is.
+##
 ## What is meant to touch says so in its scene: "touches": [[who, what], ...], a role ("carrier", "other"), "pips" or a prop's id,
 ## and a role, a prop's id or the name a finding gives the scenery ("*": anything there).
 const ClipFaults = preload("res://tests/clip_faults.gd")
@@ -41,6 +44,14 @@ const PLANTED := 0.02
 const FLASH := "view for one frame"
 const FLASH_FAR := 0.1
 const FLASH_SUDDEN := 3.0
+## Somewhere else in one frame: how far (m) for somebody, for a thing that takes another's place, and how far a view goes in a cut.
+const JUMP := "one frame"
+const JUMP_FAR := 0.5
+const SWAP_FAR := 0.15
+const CUT_FAR := 0.6
+const WASHED := 0.95
+## Half a phone's width in halves of its height, with room.
+const WIDE := 2.4
 ## A talk's own view of a pip: how high it looks, its angles, how much it shows, and the seconds it takes to get there and stays.
 const TALK_AIM := 0.5
 const TALK_VIEW := [20.0, 18.0, 2.4]
@@ -57,6 +68,8 @@ var _after: Callable
 var _views: Array[Dictionary] = []
 ## When a foot of each character was last over nothing.
 var _over_nothing := {}
+## Where everybody and every model prop to be seen was a frame ago.
+var _were := {}
 var _ended := {}
 var _still: Array = []
 var _cells := {}
@@ -86,6 +99,7 @@ func play(data: Dictionary, snapshot: Dictionary, ended := false) -> Array:
 	player.set_process(false)
 	_views = []
 	_over_nothing = {}
+	_were = {}
 	_after = Callable()
 	player.talk_due.connect(func(_id: String, over: Callable) -> void: _open_talk(player, over))
 	if not player.start(world, data, snapshot): return [{"who": "the scene", "what": "nothing: it does not start", "from": 0.0, "until": 0.0, "depth": 0.0}]
@@ -104,6 +118,7 @@ func play(data: Dictionary, snapshot: Dictionary, ended := false) -> Array:
 		if not _after.is_valid(): _feet(player, found)
 		player.advance(FRAME)
 		_see(player, found)
+		_leaps(player, found)
 		_talk(player)
 		if not player._hold.is_empty(): player.answer()
 		since += FRAME
@@ -115,6 +130,7 @@ func play(data: Dictionary, snapshot: Dictionary, ended := false) -> Array:
 ## One line for a finding.
 static func told(hit: Dictionary) -> String:
 	if hit.what == FLASH: return "a view for one frame at %.2f s (%.2f of half the screen away)" % [hit.from, hit.depth]
+	if hit.what == JUMP: return "%s jumps %.2f m in one frame at %.2f s (to %.2v, %.2v in the view)" % [hit.who, hit.depth, hit.from, hit.spot, hit.seen]
 	if hit.what == NO_FLOOR: return "%s on no floor %.1f to %.1f s (%.2v)" % [hit.who, hit.from, hit.until, hit.spot]
 	return "%s in %s %.1f to %.1f s (%d cm at %.1f s, %.2v)" % [hit.who, hit.what, hit.from, hit.until, roundi(hit.depth * 100.0), hit.get("at", 0.0), hit.get("spot", Vector3.ZERO)]
 
@@ -158,6 +174,41 @@ func _see(player: Node, found: Dictionary) -> void:
 	var went: Array = range(4).map(func(index: int) -> float: return _apart(_views[index], _views[index + 1]))
 	if went[1] < FLASH_FAR or went[2] < FLASH_FAR or went[0] * FLASH_SUDDEN > went[1] or went[3] * FLASH_SUDDEN > went[2]: return
 	found[[FLASH, found.size()]] = {"who": FLASH, "what": FLASH, "from": _views[2].t, "until": _views[2].t, "depth": maxf(went[1], went[2])}
+
+## Whether a view as wide as a phone's shows `spot` now, with a body's room round it.
+func _in_view(spot: Vector3) -> bool:
+	var seen := _on_screen(_views[-1], spot)
+	return absf(seen.x) < WIDE and absf(seen.y) < 1.2
+
+## Notes whoever is somewhere else than a frame ago, and each prop that takes the place of one like it from somewhere else.
+func _leaps(player: Node, found: Dictionary) -> void:
+	var now := {}
+	for role: String in EndingScene.ROLES:
+		var actor: Node3D = world.actors[player.slots[role]]
+		if actor.is_visible_in_tree() and _alpha(player, role) > 0.5: now[role] = actor.global_position
+	for id: String in player.compiled_specs:
+		var node: Variant = player._placed.get(id, player._props.get(id))
+		if not is_instance_valid(node) or not (node as Node3D).is_visible_in_tree(): continue
+		if node.has_method("act") or player.compiled_specs[id].has("model"): now[id] = (node as Node3D).global_position
+	var were := _were
+	_were = now
+	# A film inside a talk starts behind black.
+	if were.is_empty() or player.t <= FRAME * 1.5: return
+	if _views.size() > 1 and _apart(_views[-2], _views[-1]) > CUT_FAR: return
+	var one_of := func(id: String) -> Array: return [player.compiled_specs.get(id, {}).get("model"), player.compiled_specs.get(id, {}).get("part")]
+	for who: String in now:
+		var far := 0.0
+		if not _in_view(now[who]) and not (were.has(who) and _in_view(were[who])): continue
+		if were.has(who):
+			if not player.compiled_specs.get(who, {}).has("model"): far = now[who].distance_to(were[who])
+			if far < JUMP_FAR: continue
+		else:
+			var gone: Array = were.keys().filter(func(id: String) -> bool: return not now.has(id) and one_of.call(id)[0] != null and one_of.call(id) == one_of.call(who))
+			if gone.is_empty(): continue
+			far = gone.map(func(id: String) -> float: return now[who].distance_to(were[id])).min()
+			if far < SWAP_FAR: continue
+		if float(EndingScene.state(player.compiled, player.t).screen.tint_alpha) > WASHED: return
+		found[[JUMP, who, found.size()]] = {"who": who, "what": JUMP, "from": player.t, "until": player.t, "depth": far, "spot": now[who], "seen": _on_screen(_views[-1], now[who])}
 
 ## How far what one view shows is from where the other shows it, in halves of the screen's height.
 static func _apart(one: Dictionary, other: Dictionary) -> float:
