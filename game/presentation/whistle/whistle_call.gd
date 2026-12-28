@@ -125,9 +125,12 @@ func call_out(pip: Node3D, way: String, seen: float, reduced_motion: bool, sound
 	var ways := {"blown": BLOWN_SHORT if uses > 0 else BLOWN, "hangs": HANGS, "off": OFF}
 	_begin(pip, reduced_motion, soundscape, STILL if reduced_motion and way != "off" else ways[way])
 	_ready_at = maxf(float(cue.ready), float(cue.blow) + seen) if way != "off" else float(cue.ready)
-	_side = signf((pip.facing.global_basis.inverse() * _toward()).x)
-	if _side == 0.0: _side = 1.0
+	_take_side()
 	advance(0.0)
+
+## The side of the pip the camera sees, as the two stand now.
+func _take_side() -> void:
+	if is_instance_valid(_pip): _side = -1.0 if (_pip.facing.global_basis.inverse() * _toward()).x < 0.0 else 1.0
 
 ## Toward the camera, flat on the ground.
 func _toward() -> Vector3:
@@ -209,7 +212,10 @@ func pop(after := 0.0) -> void:
 	if _way == "off": _popped = minf(_popped, time + after)
 
 func advance(delta: float) -> void:
-	if not _way.is_empty() and is_instance_valid(_whistle): _whistle.visible = time + delta > 0.0
+	if not _way.is_empty() and is_instance_valid(_whistle):
+		_whistle.visible = time + delta > 0.0
+		# It waited for the talk's camera.
+		if time == 0.0: _take_side()
 	if _running:
 		time += delta
 		if not _tooted and time >= float(cue.blow):
@@ -230,12 +236,12 @@ func advance(delta: float) -> void:
 				_restore_pip()
 				ready_to_talk.emit()
 			else:
-				if _way == "blown": _rest_pip()
+				if _way == "blown": _let_down()
 				_hang()
 				answered.emit()
 		elif _way.is_empty() or _way == "blown" and time < float(cue.ready): _pose(delta)
 		else:
-			if _way == "blown" and time - delta < float(cue.ready): _rest_pip()
+			if _way == "blown" and time - delta < float(cue.ready): _let_down()
 			_hang()
 	else:
 		time += delta
@@ -258,6 +264,11 @@ func _rest_pip() -> void:
 	if not is_instance_valid(_pip): return
 	_pip.pose_whistle(_yaw_from, 0.0, 0.0, 0.0)
 	_pip.set_expression(Look.NORMAL, true)
+
+## Blown in a talk: the pip turns back, and the whistle goes to the side that is seen then.
+func _let_down() -> void:
+	_rest_pip()
+	_take_side()
 
 ## In a talk: down by the pip's side on its cord, swinging a little as it gets there, or held up until it pops.
 func _hang() -> void:
