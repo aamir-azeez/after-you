@@ -100,7 +100,7 @@ func _init(on: RefCounted, boosts: Dictionary, climbs: Dictionary) -> void:
 		else: _walls.append([_rect(box.rect), LowGravity.SKY])
 	for drum: Dictionary in low.drums:
 		# The engine keeps other stages' things too: one with no floor under it here hangs over the void.
-		if _carried_by([drum.x, drum.z, drum.x, drum.z], int(drum.top)): _add(LowGravity.ON + str(drum.id), [drum.x, drum.z, drum.x, drum.z], int(drum.radius), int(drum.top), false)
+		if not drum.has("hidden") and _carried_by([drum.x, drum.z, drum.x, drum.z], int(drum.top)): _add(LowGravity.ON + str(drum.id), [drum.x, drum.z, drum.x, drum.z], int(drum.radius), int(drum.top), false)
 	_still = names.size()
 	for floor: Dictionary in low.floors: _walls.append([_rect(floor.rect), int(floor.top)])
 	for entry: Array in sim._platforms: _add(str(entry[0].id), entry[1][0].rect_cm, 0, int(entry[1][0].height_cm), true)

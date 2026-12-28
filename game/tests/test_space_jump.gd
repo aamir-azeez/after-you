@@ -27,6 +27,7 @@ func _run() -> void:
 	_late_and_early()
 	_holds_on()
 	_lets_go()
+	_tree()
 	_through()
 	_eased_aside()
 	_bonks_on_foot()
@@ -142,6 +143,27 @@ func _lets_go() -> void:
 		play.give({"jump": true, "move_x": -1.0} if held > 0 else {"jump": true})
 		for tick in range(70): play.give({"move_x": -1.0} if tick + 1 < held else {})
 		_check(str(play.me().surface_id) == ("on:p0" if held > 0 else "ground") and (held > 0 or int(play.me().x) == int(Feel.MID.x) + 58), "Beside a friend, the stick held %d ticks: %s" % [held, play.me()])
+
+## At a tree from the ground, however long the stick is held: never on the trunk, in among the leaves; the crown sends it round.
+## From high enough it stands on top of the leaves.
+func _tree() -> void:
+	for held in range(6, 34, 3):
+		for from: Array in [[190, 0], [340, 0], [400, 0], [250, 84]]:
+			var play := Play.turn(KEY, "", [], {}, {"p0": {"x": -640, "z": int(from[0]), "height": 0, "surface_id": "yard"}})
+			var tree: Array = play.sim._low.drums.filter(func(drum: Dictionary) -> bool: return drum.id == "scenery-tree--640-440-1")
+			if int(from[1]) > 0:
+				play.sim._players.p0.merge({"height": int(from[1]), "surface_id": "", "through": 1, "air": [0, int(from[1]), 80, 0, 0, 0, 0, 0, 0]}, true)
+				play.sim._players.p0.air[2] = 0
+			var on := ""
+			var inside := 0
+			for tick in range(80):
+				if play.sim.finished: break
+				play.sim.step({"move_z": 1.0 if tick < held else 0.0, "jump": tick == 0 and int(from[1]) == 0})
+				var me: Dictionary = play.sim._players.p0
+				var feet := int(me.get("height", 0))
+				if feet > int(tree[0].under) and feet < int(tree[0].top) - LowGravity.STEP and int(from[0]) < 380 and Vector2(me.x - tree[0].x, me.z - tree[0].z).length() < float(tree[0].radius): inside += 1
+				if on.is_empty() and str(me.surface_id).begins_with("on:"): on = str(me.surface_id)
+			_check(on in ["", "on:" + str(tree[0].id)] and inside == 0 and (on.is_empty() or int(from[1]) > 0), "At a tree from %s, the stick held %d ticks: on %s, %d ticks in the leaves" % [from, held, on, inside])
 
 ## In the air the pips go through each other: no bonk, no lost speed, whichever way they come; the friend standing, walking or in the air.
 func _through() -> void:

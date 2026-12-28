@@ -16,8 +16,9 @@ extends RefCounted
 ## Everything solid can be stood on. A top is an island, an open crossing, a platform's deck where it is this
 ## tick, a level obstacle with a "top_cm" (one without is a wall to the sky), a solid prop or control
 ## (Solid.top_cm, the one place a prop's height comes from), or the other pip's head. Sides are walls until the
-## feet clear the top (a "canopy" has none: pips rise through it, and so has a platform's deck unless its platform is
-## "solid": a pop-up whose paper walls stand under it, straight up from its lowest stop). So only height, distance and what moves keep a pip out: a low gate or rail stops no one.
+## feet clear the top. A "canopy" has none from under it: pips walk below and rise through it. The trunk it hides is nothing to stand
+## on, and higher than that the crown is a side like any other. A platform's deck has none either, unless its platform is
+## "solid": a pop-up whose paper walls stand under it, straight up from its lowest stop. So only height, distance and what moves keep a pip out: a low gate or rail stops no one.
 ##
 ## Pips bonk on their feet as on the ground (pip_contact.gd). A pip in the air never does: it goes through its friend, lands on its
 ## head, or comes down beside it and is eased out (_ease), and only once the two stand clear is the bonk back ("through").
@@ -183,16 +184,30 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 	var drums: Array = []
 	for solid: Dictionary in solids:
 		drums.append({"id": str(solid.id), "x": int(solid.position_cm[0]), "z": int(solid.position_cm[1]), "radius": int(solid.solid.radius_cm), "canopy": bool(solid.solid.get("canopy", false)), "top": int(heights.get(str(solid.get("surface_id", "")), 0)) + Solid.top_cm(solid)})
+	_hide_trunks(drums)
 	landings.append_array(boxes.filter(func(box: Dictionary) -> bool: return box.stands))
 	# What a flight is steered onto (_guide): props, boxes and decks, never a floor or a crossing.
 	var tops: Array = boxes.filter(func(box: Dictionary) -> bool: return box.stands)
-	tops.append_array(drums.map(func(drum: Dictionary) -> Dictionary: return {"id": drum.id, "rect": [drum.x - drum.radius, drum.z - drum.radius, drum.x + drum.radius, drum.z + drum.radius], "top": drum.top, "round": true}))
+	tops.append_array(drums.filter(func(drum: Dictionary) -> bool: return not drum.has("hidden")).map(func(drum: Dictionary) -> Dictionary: return {"id": drum.id, "rect": [drum.x - drum.radius, drum.z - drum.radius, drum.x + drum.radius, drum.z + drum.radius], "top": drum.top, "round": true}))
 	tops.append_array(decks.map(func(deck: Dictionary) -> Dictionary: return {"rect": deck.rect, "top": deck.top, "deck": deck.id}))
-	for drum: Dictionary in drums: landings.append({"rect": [drum.x - drum.radius, drum.z - drum.radius, drum.x + drum.radius, drum.z + drum.radius], "top": drum.top})
+	for drum: Dictionary in drums: if not drum.has("hidden"): landings.append({"rect": [drum.x - drum.radius, drum.z - drum.radius, drum.x + drum.radius, drum.z + drum.radius], "top": drum.top})
 	var flight := HOP_TICKS * 100 / percent / 2 * 2
 	var up := maxi(1, flight * UP_SHARE / 100)
 	var down := maxi(1, flight * FALL_SHARE / 100)
 	return {"rise": HOP_CM * 100 / percent, "up": up, "down": down, "ticks": up + down, "floors": floors, "bridges": bridges, "decks": decks, "boxes": boxes, "drums": drums, "landings": landings, "tops": tops, "lowest": lowest}
+
+## A trunk or post inside its own crown is "hidden": a pip that came down on it would stand inside the leaves. The crown is "under" (cm)
+## from its top on.
+static func _hide_trunks(drums: Array) -> void:
+	for crown: Dictionary in drums:
+		if not crown.canopy: continue
+		var below: Dictionary = {}
+		for drum: Dictionary in drums:
+			if int(drum.top) >= int(crown.top) or Vector2i(drum.x - crown.x, drum.z - crown.z).length_squared() > int(crown.radius) * int(crown.radius): continue
+			if below.is_empty() or int(drum.top) > int(below.top): below = drum
+		if below.is_empty() or int(below.radius) >= int(crown.radius): continue
+		below["hidden"] = true
+		crown["under"] = int(below.top)
 
 ## How far over its take-off a pip is `tick` ticks into a flight (below it, past the end): most of the way up at once, slowing to
 ## a hang at the top, then a fall like any other.
@@ -709,7 +724,7 @@ static func _walls(sim: RefCounted, at: Vector2i, feet: int, steps: int) -> Dict
 		if deck.solid and bool(sim._routes.get(deck.id, false)) and int(deck.top) + _deck_off(sim, deck.id).y > feet + STEP and _apart(at, deck.rect) < 2 * reach * reach: rects.append(deck.rect)
 	var drums: Array = []
 	for drum: Dictionary in low.drums:
-		if int(drum.top) <= feet + STEP or drum.canopy: continue
+		if int(drum.top) <= feet + STEP or drum.canopy and feet < int(drum.get("under", SKY)) - STEP: continue
 		var span := reach + int(drum.radius)
 		if absi(at.x - int(drum.x)) <= span and absi(at.y - int(drum.z)) <= span: drums.append(drum)
 	return {"rects": rects, "drums": drums}
@@ -781,7 +796,7 @@ static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, 
 		if box.stands and _between(box, low_cm, high_cm, best) and _apart(point, box.rect) <= TOP_GRIP_CM * TOP_GRIP_CM: best = {"kind": "top", "id": box.id, "top": int(box.top)}
 	for drum: Dictionary in low.drums:
 		var reach := int(drum.radius) + TOP_GRIP_CM
-		if _between(drum, low_cm, high_cm, best) and point.distance_squared_to(Vector2i(int(drum.x), int(drum.z))) <= reach * reach: best = {"kind": "top", "id": drum.id, "top": int(drum.top)}
+		if not drum.has("hidden") and _between(drum, low_cm, high_cm, best) and point.distance_squared_to(Vector2i(int(drum.x), int(drum.z))) <= reach * reach: best = {"kind": "top", "id": drum.id, "top": int(drum.top)}
 	return best
 
 static func _nears(was: Variant, now: Vector2i, rect: Array) -> bool:
