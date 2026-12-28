@@ -114,6 +114,30 @@ func _in_a_talk(scene: CanvasLayer, pip: Node3D, parts: int) -> void:
 			_check(scene.out() and ready_count == 4 and coming_count == 4, "%s: the whistle stays out, and nobody comes over" % way)
 			scene.close()
 			_check(not scene.out() and pip.upper_body.get_child_count() == parts, "%s: and is put away after the talk" % way)
+	# One size and one way: nothing about it jumps between two frames, blown the long way and the short one.
+	for uses: int in [0, 1]:
+		scene.uses = uses
+		scene.call_out(pip, "blown", 1.2, false)
+		scene.set_process(false)
+		var frame := 1.0 / 60.0
+		var most := 0.0
+		var least := INF
+		var farthest := 0.0
+		var size: float = scene._whistle.basis.get_scale().x
+		var at: Vector3 = scene._whistle.position
+		while scene.time < 3.0:
+			scene.advance(frame)
+			var now: float = scene._whistle.basis.get_scale().x
+			most = maxf(most, absf(now - size))
+			farthest = maxf(farthest, scene._whistle.position.distance_to(at))
+			if scene.time > float(scene.cue.pull): least = minf(least, now)
+			size = now
+			at = scene._whistle.position
+		_check(most < scene.WHISTLE_SIZE * 0.1 and farthest < 0.16, "blown (%d before): no jump between two frames (%.3f of size, %.3f m)" % [uses, most, farthest])
+		_check(least > scene.HANG_SIZE * 0.97, "blown (%d before): and it never shrinks away once it is out (%.3f)" % [uses, least])
+		var notes: Array = scene.cue.notes
+		_check(range(2, notes.size()).all(func(i: int) -> bool: return is_equal_approx(notes[i] - notes[i - 1], notes[1] - notes[0])) and notes[-1] < float(scene.cue.ready), "blown (%d before): its notes come in one even run while it is blown" % uses)
+		scene.close()
 	scene.call_out(pip, "blown", 1.2, false)
 	scene.set_process(false)
 	scene.advance(0.01)

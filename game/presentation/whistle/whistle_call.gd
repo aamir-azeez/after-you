@@ -38,9 +38,9 @@ const WHISTLE_DROOP := -0.2
 ## Seconds into each version. pull: the whistle is out; blow: the toot; look: the pip looks round;
 ## peek: Elder starts up; settle: he heads for the panel; ready: he is there.
 const FULL := {"pull": 0.34, "blow": 0.64, "look": 0.95, "peek": 1.05, "notice": 1.7, "settle": 1.85, "ready": 2.3,
-	"notes": [0.66, 0.8, 0.95]}
+	"notes": [0.66, 0.81, 0.96]}
 const SHORT := {"pull": 0.14, "blow": 0.16, "look": 0.45, "peek": 0.32, "notice": 0.32, "settle": 0.62, "ready": 0.92,
-	"notes": [0.18, 0.3]}
+	"notes": [0.18, 0.33]}
 const STILL := {"pull": 0.0, "blow": 0.05, "look": 0.6, "peek": 0.45, "notice": 0.45, "settle": 0.45, "ready": 0.6,
 	"notes": [0.05]}
 const NOTE_LIFE := 0.8
@@ -48,9 +48,9 @@ const NOTE_LIFE := 0.8
 const CANE := [0.05, 0.39]
 ## The ways a whistle is out in a talk: "blown" by a pip, first the long way, then the short one; "hangs" by the side of a pip that is
 ## busy, and toots there; "off" is held up for all to see until pop(). `ready` is the soonest the talk begins.
-const BLOWN := {"pull": 0.34, "blow": 0.64, "ready": 1.05, "notes": [0.66, 0.8, 0.95]}
-const BLOWN_SHORT := {"pull": 0.14, "blow": 0.16, "ready": 0.5, "notes": [0.18, 0.3]}
-const HANGS := {"pull": 0.16, "blow": 0.1, "ready": 0.2, "notes": [0.12, 0.26]}
+const BLOWN := {"pull": 0.34, "blow": 0.64, "ready": 1.05, "notes": [0.66, 0.81, 0.96]}
+const BLOWN_SHORT := {"pull": 0.14, "blow": 0.16, "ready": 0.5, "notes": [0.18, 0.33]}
+const HANGS := {"pull": 0.16, "blow": 0.1, "ready": 0.2, "notes": [0.12, 0.27]}
 const OFF := {"pull": 0.34, "blow": INF, "ready": 0.5, "notes": []}
 ## Where it hangs (upper body space, on the camera's side) and how big, and where one held up is: clear over the head, by way of
 ## the side.
@@ -97,9 +97,13 @@ var _ready_at := 0.0
 var _side := 1.0
 ## -1 for a pip near the right edge of the screen: the whistle sticks out to the other side of it, as in a mirror.
 var _across := 1.0
+## Where its notes come out (world space), as it was when it sounded.
+var _sounds_at := Vector3.ZERO
 ## When one held up pops, and whether it was heard.
 var _popped := INF
 var _gone := false
+## Whether one that is blown has left the mouth.
+var _down := false
 var _art := Control.new()
 
 func _init() -> void:
@@ -128,7 +132,7 @@ func call_out(pip: Node3D, way: String, seen: float, reduced_motion: bool, sound
 	_way = way
 	var ways := {"blown": BLOWN_SHORT if uses > 0 else BLOWN, "hangs": HANGS, "off": OFF}
 	_begin(pip, reduced_motion, soundscape, STILL if reduced_motion and way != "off" else ways[way])
-	_ready_at = maxf(float(cue.ready), float(cue.blow) + seen) if way != "off" else float(cue.ready)
+	_ready_at = maxf(float(cue.ready) + (HANG_TIME if way == "blown" else 0.0), float(cue.blow) + seen) if way != "off" else float(cue.ready)
 	_take_side()
 	advance(0.0)
 
@@ -166,6 +170,7 @@ func _begin(pip: Node3D, reduced_motion: bool, soundscape: Node, cues: Dictionar
 	_taps = 0
 	_popped = INF
 	_gone = false
+	_down = false
 	_running = true
 	_yaw_from = pip.facing.rotation.y
 	_yaw_to = _yaw_from
@@ -237,6 +242,7 @@ func advance(delta: float) -> void:
 		time += delta
 		if not _tooted and time >= float(cue.blow):
 			_tooted = true
+			if is_instance_valid(_pip): _sounds_at = _pip.upper_body.to_global(_chamber())
 			if is_instance_valid(_soundscape): _soundscape.play_fixed_cue("whistle_toot")
 			tooted.emit()
 			# Whoever heard it may have put everything away.
@@ -253,19 +259,19 @@ func advance(delta: float) -> void:
 				_restore_pip()
 				ready_to_talk.emit()
 			else:
-				if _way == "blown": _let_down()
-				_hang()
+				_let_down()
+				_hang(delta)
 				answered.emit()
 		elif _way.is_empty() or _way == "blown" and time < float(cue.ready): _pose(delta)
 		else:
-			if _way == "blown" and time - delta < float(cue.ready): _let_down()
-			_hang()
+			_let_down()
+			_hang(delta)
 	else:
 		time += delta
 		if not _gone and time >= _popped:
 			_gone = true
 			if is_instance_valid(_soundscape): _soundscape.play_fixed_cue("lifesaver_pop")
-		if not _way.is_empty(): _hang()
+		if not _way.is_empty(): _hang(delta)
 	_art.visible = true
 	_art.queue_redraw()
 
@@ -282,13 +288,15 @@ func _rest_pip() -> void:
 	_pip.pose_whistle(_yaw_from, 0.0, 0.0, 0.0)
 	_pip.set_expression(Look.NORMAL, true)
 
-## Blown in a talk: the pip turns back, and the whistle goes to the side that is seen then.
+## Blown in a talk: the pip turns back as the whistle goes to the side that is seen then.
 func _let_down() -> void:
+	if _way != "blown" or _down: return
+	_down = true
 	_rest_pip()
 	_take_side()
 
 ## In a talk: down by the pip's side on its cord, swinging a little as it gets there, or held up until it pops.
-func _hang() -> void:
+func _hang(delta: float) -> void:
 	if not is_instance_valid(_whistle): return
 	var side := _side * _across
 	var out_at := Vector3(HANG_AT.x * side, HANG_AT.y, HANG_AT.z)
@@ -305,6 +313,7 @@ func _hang() -> void:
 		var size := lerpf(0.5, 1.0, k) * (1.0 + 0.45 * sin(gone * PI * 0.5)) * (1.0 - Motion.ease("in", gone))
 		_put(Transform3D((Basis(Vector3.UP, WHISTLE_TURN) * Basis(Vector3.BACK, WHISTLE_DROOP)).scaled_local(Vector3.ONE * WHISTLE_SIZE * maxf(size, 0.01)), up))
 		return
+	if _way == "blown" and _running and not reduced and is_instance_valid(_pip): _pip.pose_whistle(lerp_angle(_yaw_to, _yaw_from, k), 0.0, 0.0, delta)
 	var from := _mouth() if _way == "blown" else out_at
 	var swing := 0.0 if reduced else Motion.settle(since, 0.34, 1.9, 2.6)
 	var toot := 0.0 if reduced or _way == "blown" else maxf(Motion.settle(time - float(cue.blow), 0.3, 9.0, 4.5), 0.0) if _tooted else 0.0
@@ -351,8 +360,10 @@ func _pose(delta: float) -> void:
 		if since >= 0.0:
 			# Blow: all the air out at once, then a wobble back to rest.
 			swell = 0.11 * (1.0 - Motion.ease("out", _span(since, 0.0, 0.16)))
-			squash = Motion.settle(since, 0.19, 3.2, 6.0)
-			var jiggle := Motion.settle(since, 1.0, 9.0, 4.5)
+			# In a talk it is at rest by the time it is let down, so it goes from the mouth to the side in one move, at one size.
+			var rings := 1.0 if _way.is_empty() else 1.0 - Motion.ease("inout", _span(time, float(cue.ready) - 0.2, float(cue.ready)))
+			squash = Motion.settle(since, 0.19, 3.2, 6.0) * rings
+			var jiggle := Motion.settle(since, 1.0, 9.0, 4.5) * rings * _span(since, 0.0, 0.08)
 			roll += jiggle * 0.28
 			size = 1.0 + maxf(jiggle, 0.0) * 0.2
 			at += Vector3(0, jiggle * 0.025, absf(jiggle) * 0.03)
@@ -366,10 +377,11 @@ func _pose(delta: float) -> void:
 			face = Look.CURIOUS
 		if _way.is_empty() and not _short and time >= float(cue.notice):
 			face = Look.SURPRISED
-		# Back behind its back before the talk.
-		var away := Motion.ease("in", _span(time, float(cue.ready) - 0.26, float(cue.ready)))
-		at = at.lerp(behind, away)
-		size *= 1.0 - away * 0.7
+		if _way.is_empty():
+			# The hint's own: back behind its back before the talk.
+			var away := Motion.ease("in", _span(time, float(cue.ready) - 0.26, float(cue.ready)))
+			at = at.lerp(behind, away)
+			size *= 1.0 - away * 0.7
 	_pip.set_expression(face, reduced or _short)
 	_pip.pose_whistle(yaw, squash, swell, delta)
 	if is_instance_valid(_whistle):
@@ -380,6 +392,11 @@ func _pose(delta: float) -> void:
 func _mouth() -> Vector3:
 	return Look.HEAD_CENTER + Meshes.head_surface(Vector3(0.02, -0.17, 0.31))[0]
 
+## Where the notes come out (upper body space): the chamber's end, up and away from the face.
+func _chamber() -> Vector3:
+	if _way == "hangs": return Vector3(HANG_AT.x * _side, HANG_AT.y, HANG_AT.z)
+	return (_mouth() + Basis(Vector3.UP, WHISTLE_TURN) * Vector3(0.3 * WHISTLE_SIZE, -0.02, 0.0)) * Vector3(_across, 1, 1)
+
 # ---------------------------------------------------------------- notes and sticker
 func _draw_art() -> void:
 	_draw_notes()
@@ -387,14 +404,11 @@ func _draw_art() -> void:
 
 func _draw_notes() -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or not is_instance_valid(_pip): return
+	if camera == null or not is_instance_valid(_pip) or not _tooted: return
 	var feet := camera.unproject_position(_pip.global_position)
 	var tall := feet.distance_to(camera.unproject_position(_pip.global_position + Vector3.UP * 0.9))
 	var side := clampf(tall * 0.4, 24.0, 46.0)
-	# Out of the chamber end, up and away from the face.
-	var chamber := (_mouth() + Basis(Vector3.UP, WHISTLE_TURN) * Vector3(0.3 * WHISTLE_SIZE, -0.02, 0.0)) * Vector3(_across, 1, 1)
-	if _way == "hangs": chamber = Vector3(HANG_AT.x * _side, HANG_AT.y, HANG_AT.z)
-	var from := camera.unproject_position(_pip.upper_body.to_global(chamber))
+	var from := camera.unproject_position(_sounds_at)
 	var safe := SafeArea.rect(get_viewport()).grow(-side)
 	var times: Array = cue.notes
 	for i in times.size():
