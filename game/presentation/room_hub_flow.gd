@@ -828,7 +828,7 @@ func _refused(chapter_key: String, source: Control) -> bool:
 			message(ChapterUnlocks.reason(chapter_key, unlocks))
 			return true
 		ChapterUnlocks.Tap.FRUITS:
-			host.fruit_spend_flow.unlock_level(chapter_key, host.overlay, source)
+			host.fruit_spend_flow.unlock_level(chapter_key, screen.card_parent(host.ui.theme), source)
 			return true
 		ChapterUnlocks.Tap.GO:
 			# Hosting a paid island needs the Full Journey; show how to unlock it

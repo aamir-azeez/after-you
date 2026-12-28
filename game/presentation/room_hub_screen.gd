@@ -200,6 +200,7 @@ var _public_group: VBoxContainer
 var _switch_row: HBoxContainer
 var _switch_buttons: Dictionary = {}
 var _queue_picker: Control
+var _cards: Control
 ## The level keys a changed queue starts from, or [] for a new one.
 var _queue_changing: Dictionary = {}
 
@@ -677,6 +678,17 @@ func restore_choice(key: String, visibility: String) -> void:
 ## The selected chapter's key; Host a room hosts this chapter.
 func selected_key() -> String:
 	return _selected_key
+
+## Where a card goes to be seen over the hub: the hub is a layer above the app's overlay, which is hidden under it.
+func card_parent(theme: Theme) -> Control:
+	if not is_instance_valid(_cards):
+		_cards = Control.new()
+		_cards.name = "HubCards"
+		_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_cards.theme = theme
+		add_child(_cards)
+	return _cards
 
 ## Shows the world picker in place of the hub, at the current choice.
 func open_chapter_picker() -> void:

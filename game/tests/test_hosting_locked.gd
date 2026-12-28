@@ -27,7 +27,10 @@ class FakeStore extends Purchases:
 ## Which chapters' Fruit cards were asked for.
 class SpySpend extends "res://presentation/fruit_spend_flow.gd":
 	var asked: Array[String] = []
-	func unlock_level(key: String, _parent: Control, _opener: Control = null) -> void: asked.append(key)
+	var seen := false
+	func unlock_level(key: String, parent: Control, _opener: Control = null) -> void:
+		asked.append(key)
+		seen = parent.is_visible_in_tree()
 
 ## Main with account readiness set by the test.
 class App extends Main:
@@ -236,6 +239,7 @@ func _locked_taps(scene: App, store: FakeStore) -> void:
 	hub = await _picker_tap(scene, priced)
 	_check(spy.asked == [priced] and is_instance_valid(hub) and hub.selected_key() != priced, "Host picker: a priced chapter opens its Fruit card: %s" % [spy.asked])
 	_check(is_instance_valid(hub) and hub._picker_page.visible, "over the picker, as in Play Solo")
+	_check(spy.seen and hub.is_ancestor_of(hub.card_parent(null)), "on the hub, where it can be seen")
 	if is_instance_valid(hub): hub.queue_free()
 	scene.room_hub_flow.screen = null
 	scene.fruit_spend_flow = real
