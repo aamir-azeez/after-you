@@ -9,6 +9,7 @@ const Adrift = preload("res://content/space/adrift.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
 const Play = preload("res://tests/space/play.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 const RecordingPrimitives = preload("res://core/physical/recording_primitives.gd")
 const STILL := {"move_x": 0.0, "move_z": 0.0, "interact": false}
 ## agent-docs/CONVENTIONS.md's budget for a level's view.
@@ -134,6 +135,9 @@ static func _floating(game: Node) -> Array: return game.world.terrain.find_child
 ## TOP_OFF cm of it over its middle, that never moves, and a rock's is as wide. What drifts is no solid.
 const TOP_OFF := 9.0
 const RIM_OFF := 7.0
+## A pip on one is in view, this much of the screen's height inside its edges, once the camera has come along.
+const IN_VIEW := 0.06
+const SETTLED := 60
 
 func _floats(game: Node, stage_id: String, sim: RefCounted) -> void:
 	var laid: Dictionary = game.world._shown_stage.get("adrift", {})
@@ -149,8 +153,15 @@ func _floats(game: Node, stage_id: String, sim: RefCounted) -> void:
 		for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 			if mesh.name == &"ContactShadow": continue
 			for corner: Vector3 in mesh.mesh.get_faces(): faces.append(mesh.global_transform * corner)
+	var view: Rect2 = game.world.get_viewport().get_visible_rect()
 	for drum: Dictionary in sim._low.drums:
 		if not Adrift.is_adrift(str(drum.id)): continue
+		var there: Dictionary = sim.snapshot().duplicate(true)
+		there.players[sim.active_slot].merge({"x": int(drum.x), "z": int(drum.z), "height": int(drum.top), "surface_id": LowGravity.ON + str(drum.id)}, true)
+		game.world.present(there, true)
+		for _i in range(SETTLED): game.world._process(1.0 / 30.0)
+		var seen: Vector2 = game.world.camera.unproject_position(game.world.actors[sim.active_slot].global_position + Vector3(0.0, 0.4, 0.0))
+		_check(view.grow(-view.size.y * IN_VIEW).has_point(seen), "%s: a pip on %s is in view: at %s of %s" % [stage_id, drum.id, seen, view.size])
 		var top := _top_at(faces, Vector2(drum.x, drum.z) / 100.0, float(drum.top) / 100.0)
 		_check(absf(top * 100.0 - float(drum.top)) <= TOP_OFF, "%s: %s is stood on at %d and drawn at %.0f" % [stage_id, drum.id, drum.top, top * 100.0])
 		if "_rock-" not in str(drum.id): continue

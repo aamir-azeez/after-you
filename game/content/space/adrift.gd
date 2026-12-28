@@ -32,6 +32,8 @@ const NEAR_MOST := 10
 const APART := 240
 ## Kept free round each of them (cm).
 const ROOM := 45
+## And between two of them, so none is drawn into another.
+const CROWD := 90
 ## Those adrift: behind and beside, and deep.
 const FAR_OUT := [800, 1300]
 const FAR_OVER := {"back": [-560, -60], "left": [-560, -60], "right": [-560, -60]}
@@ -47,6 +49,11 @@ const SURE := 45
 const EASY := 110
 ## How far apart (cm) the heights of a car on its way are looked at.
 const LOOK := 60
+## The way to the camera, which never turns: what is this much further along x and z, a cm higher, is drawn over the same spot, thousandths.
+const TO_CAMERA := Vector2i(500, 1667)
+## How thick a floor is drawn, and a pip, cm.
+const SLAB := 40
+const PIP := 84
 ## The furthest a jump off a moving car is carried, cm a tick.
 const CARRIED := 7
 
@@ -124,7 +131,18 @@ static func _fits(low: Dictionary, spots: Array, floor: Dictionary, tops: Array,
 		var over := int(spot.low) - int(floor.top)
 		if over < 0 or _room(low, over + 5, 0, _gap(spot.box, floor.box)) < EASY: return false
 		if free.any(func(thing: Dictionary) -> bool: return _might(low, spot, thing)): return false
-		return tops.all(func(top: Dictionary) -> bool: return not spot.box.grow(ROOM).intersects(top.box) and not _drops_onto(low, top, spot) and (top.box == floor.box or not _adds(low, spot, floor, top))))
+		return tops.all(func(top: Dictionary) -> bool: return not spot.box.grow(CROWD if top.has("under") else ROOM).intersects(top.box) and not _drops_onto(low, top, spot) and not _hides(spot, top) and (top.box == floor.box or not _adds(low, spot, floor, top))))
+
+## Whether a rock or lost thing at `spot` is drawn over the floor or car `top`, or that over a pip on it.
+static func _hides(spot: Dictionary, top: Dictionary) -> bool:
+	if top.prop: return false
+	return _covers(spot.box, spot.under + LowGravity.HEAD_CM, spot.high, top.box, top.low, top.high) or _covers(top.box, top.low - SLAB, top.high, spot.box, spot.high, spot.high + PIP)
+
+## Whether box `a`, from `a_low` to `a_high` cm, is drawn over any of box `b`, from `b_low` to `b_high`.
+static func _covers(a: Rect2i, a_low: int, a_high: int, b: Rect2i, b_low: int, b_high: int) -> bool:
+	for up in range(maxi(0, a_low - b_high), a_high - b_low + 1, 10):
+		if Rect2i(b.position + TO_CAMERA * up / 1000, b.size).intersects(a): return true
+	return false
 
 ## Whether nothing gets to any of these tops.
 static func _far(low: Dictionary, spots: Array, tops: Array) -> bool:
