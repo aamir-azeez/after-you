@@ -82,6 +82,7 @@ func _tops(key: String) -> void:
 
 func _stages(key: String) -> void:
 	var played: Dictionary = Witness.play(key, Space.route(key))
+	_eased_at.clear()
 	_check(played.error.is_empty(), "Its ROUTE finishes it: %s" % played.error)
 	var level: Dictionary = played.definition
 	for index in range(played.checkpoints.size()):
@@ -102,8 +103,11 @@ func _stages(key: String) -> void:
 ## air as its friend gets there: it comes down on nothing lower.
 const EVERY_CM := 90
 const EASED_TICKS := 16
+const EASE_ROOM_CM := 90
 ## How far past the top of its flight that one is: its body just level with its friend's.
 const FALLING := 14
+## The spots of this level tried by now, with the sides round them: a later stage tries only what is new in it.
+var _eased_at: Dictionary = {}
 
 func _eased(stage_id: String, sim: RefCounted) -> void:
 	var me: String = sim.active_slot
@@ -121,6 +125,9 @@ func _eased(stage_id: String, sim: RefCounted) -> void:
 		for drum: Dictionary in sim._low.drums:
 			for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: spots.append(Vector2i(drum.x, drum.z) + way * (int(drum.radius) + LowGravity.BODY))
 		for spot: Vector2i in spots:
+			var place := [floor.id, floor.top, spot, LowGravity._walls(sim, spot, int(floor.top), EASE_ROOM_CM)].hash()
+			if _eased_at.has(place): continue
+			_eased_at[place] = true
 			for off: Vector2i in [Vector2i.ZERO, Vector2i(14, 0), Vector2i(-14, 0), Vector2i(0, 14), Vector2i(0, -14)]:
 				var pips: Dictionary = {}
 				for slot: String in [me, friend]:
@@ -150,7 +157,7 @@ func _eased(stage_id: String, sim: RefCounted) -> void:
 							continue
 						wrong.append("%s%s from %s to %s %s" % [floor.id, " in the air" if falls else "", was, here, now.surface_id])
 						break
-	_check(tried > 0 and wrong.is_empty(), "%s: eased off its friend a pip stays on its floor and its side of everything (%d tries): %s" % [stage_id, tried, wrong.slice(0, 5)])
+	_check(not _eased_at.is_empty() and wrong.is_empty(), "%s: eased off its friend a pip stays on its floor and its side of everything (%d tries): %s" % [stage_id, tried, wrong.slice(0, 5)])
 
 static func _rect_of(rect: Array) -> Rect2i: return Rect2i(int(rect[0]), int(rect[1]), int(rect[2]) - int(rect[0]), int(rect[3]) - int(rect[1]))
 
