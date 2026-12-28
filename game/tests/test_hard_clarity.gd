@@ -141,25 +141,22 @@ func _strip() -> void:
 		var hard: bool = run.mode == "hard"
 		var picker := _picker(not hard, run)
 		await _settle()
-		_check(picker.find_child("RunStrip", true, false) == null, "A closed card shows no strip")
-		picker.select_chapter(0)
-		await _settle()
-		var words := picker.find_child("RunStripWords", true, false) as Label
-		var go := picker.find_child("RunContinue", true, false) as Button
-		_check(words != null and words.text == ("Hard run · stage 2 of 2" if hard else "Normal run · stage 2 of 2"), "The strip reads the other mode's run: " + str(run.mode))
-		_check(go != null and go.text == ("Continue Hard" if hard else "Continue Normal"), "The strip's button names the mode: " + str(run.mode))
-		_check(picker.find_child("WorldPlay", true, false) != null, "The card keeps its own Play beside the strip: " + str(run.mode))
-		var strip := picker.find_child("RunStrip", true, false) as Control
-		var picture := picker.find_child("Picture", true, false) as Control
-		_check(strip != null and picture != null and strip.get_parent() == picture and strip.global_position.y + strip.size.y <= picture.global_position.y + picture.size.y + 1.0 and strip.global_position.y > picture.global_position.y + picture.size.y * 0.5, "The strip lies along the bottom of the picture: " + str(run.mode))
-		_check(go != null and go.size.y >= 48.0, "The Continue button is a full tap target: " + str(run.mode))
+		var tile: Control = picker.tiles[0]
+		var stage := tile.find_child("RunStripStage", true, false) as Label
+		var words := tile.find_child("RunStripWords", true, false) as Label
+		var go := tile.run_button as Button
+		_check(stage != null and stage.text == "Stage 2 of 2", "The strip reads the other mode's stage: " + str(run.mode))
+		_check(words != null and words.text == ("Continue Hard" if hard else "Continue Normal"), "The strip names the mode it continues: " + str(run.mode))
+		_check(go != null and go.accessibility_name.contains("Hard run · stage 2 of 2" if hard else "Normal run · stage 2 of 2"), "A screen reader hears the run: " + str(run.mode))
+		var strip := tile.find_child("RunStrip", true, false) as Control
+		var foot: float = tile.get_global_rect().end.y
+		_check(strip.get_global_rect().end.y <= foot and strip.global_position.y > tile.global_position.y + tile.size.y * 0.5, "The strip lies along the foot of the picture: " + str(run.mode))
+		_check(go.size.y >= 85.0 and go.global_position.y <= strip.global_position.y and go.global_position.y >= tile.global_position.y + 70.0, "Its tap is a finger's size, from just above the drawn strip, and leaves the picture to Play: " + str(run.mode))
 		remove_meta("continued")
-		if go != null: go.pressed.emit()
+		go.pressed.emit()
 		_check(has_meta("continued") and get_meta("continued") == _key, "Continue hands the chapter to the screen: " + str(run.mode))
 		picker.queue_free()
 	var none := _picker(false, {})
-	await _settle()
-	none.select_chapter(0)
 	await _settle()
 	_check(none.find_child("RunStrip", true, false) == null, "No run waiting, no strip")
 	none.queue_free()
@@ -183,11 +180,9 @@ func _continue() -> void:
 	await _settle()
 	flow.picker.open_world("flora")
 	await _settle()
-	flow.picker.select_chapter(flow.picker._index_of(_key))
-	await _settle()
-	var strip := flow.picker.find_child("RunStrip", true, false)
-	_check(strip != null and str(strip.get_meta("run_mode")) == "hard", "Chip Normal, a Hard run waiting: the card shows the Hard strip")
-	(flow.picker.find_child("RunContinue", true, false) as Button).pressed.emit()
+	var strip: Button = flow.picker.tile_for(_key).run_button
+	_check(strip != null and str(strip.get_meta("run_mode")) == "hard", "Chip Normal, a Hard run waiting: the tile shows the Hard strip")
+	flow.picker.tile_for(_key).run_button.pressed.emit()
 	await _settle()
 	_check(flow.hard and bool(store.data.settings.get("hard_chip", false)), "Continue Hard turns the chip on in the save")
 	_check(host.opened.size() == 1 and host.opened[0].hard == {"chapter_key": _key, "kind": "play"}, "Continue Hard opens the chapter as a Hard run, where it was left")
@@ -198,11 +193,9 @@ func _continue() -> void:
 	host.opened.clear()
 	flow.show_journey()
 	await _settle()
-	flow.picker.select_chapter(flow.picker._index_of(_key))
-	await _settle()
-	strip = flow.picker.find_child("RunStrip", true, false)
-	_check(strip != null and str(strip.get_meta("run_mode")) == "normal", "Chip Hard, a Normal run waiting: the card shows the Normal strip")
-	(flow.picker.find_child("RunContinue", true, false) as Button).pressed.emit()
+	strip = flow.picker.tile_for(_key).run_button
+	_check(strip != null and str(strip.get_meta("run_mode")) == "normal", "Chip Hard, a Normal run waiting: the tile shows the Normal strip")
+	flow.picker.tile_for(_key).run_button.pressed.emit()
 	await _settle()
 	_check(not flow.hard and not bool(store.data.settings.get("hard_chip", true)), "Continue Normal turns the chip off in the save")
 	_check(host.opened.size() == 1 and host.opened[0].hard.is_empty(), "Continue Normal opens the chapter as an ordinary run")
@@ -210,9 +203,7 @@ func _continue() -> void:
 	_write(hard_path, _journal(1))
 	flow.show_journey()
 	await _settle()
-	flow.picker.select_chapter(flow.picker._index_of(_key))
-	await _settle()
-	_check(flow.picker.find_child("WorldPlay", true, false) != null and str(flow.picker.find_child("RunStrip", true, false).get_meta("run_mode")) == "hard", "Both runs waiting: Play for the chip's mode, the strip for the other")
+	_check((flow.picker.tile_for(_key).find_child("StageTagWords", true, false) as Label).text.begins_with("Stage 2 of ") and str(flow.picker.tile_for(_key).run_button.get_meta("run_mode")) == "hard", "Both runs waiting: the picture says the chip mode's stage, the strip names the other")
 	DirAccess.remove_absolute(hard_path)
 	DirAccess.remove_absolute(normal_path)
 	DirAccess.remove_absolute(SAVE)

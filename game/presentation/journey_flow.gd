@@ -53,7 +53,7 @@ var _grid_access_drawn := false
 ## marks that open a chapter draw the page again (refresh_marks).
 var _marks_drawn := 0
 var _locks_drawn: Array[String] = []
-var _resume_drawn: Dictionary = {}
+var _current_drawn := ""
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -61,10 +61,10 @@ func _init(main: Node = null) -> void:
 func show_journey() -> void:
 	host.mode = MODE_JOURNEY
 	# A redraw (Hard chip, new marks, new access) comes back to the page and
-	# the chapter the player had open.
+	# the place the player had scrolled to.
 	var resume: WorldPicker = picker if is_instance_valid(picker) and picker.is_inside_tree() else null
 	var page := resume.state if resume != null else "worlds"
-	var open_key := str(resume.entries[resume.selected].key) if resume != null and resume.selected >= 0 else ""
+	var scroll := resume.scrolled() if resume != null else -1
 	host._clear_overlay()
 	var owned: bool = host._full_journey_access()
 	_grid_access_drawn = owned
@@ -84,15 +84,14 @@ func show_journey() -> void:
 	config.hard_chip = true
 	config.hard_on = hard
 	config.on_hard = _hard_toggled
+	config.playing = playing_run
 	config.waiting = waiting_run
 	config.on_continue = continue_run
-	config.row_pictures = true
-	config.show_bests = true
 	config.bests = FinishTimeLine.page_bests(shown.map(func(item: Dictionary) -> String: return str(item.key)), hard)
-	_resume_drawn = continue_card(shown)
-	config.resume = _resume_drawn
+	_current_drawn = current_level(shown)
+	config.current = _current_drawn
 	config.start = page
-	config.open_key = open_key
+	config.scroll = scroll
 	config.reduced_motion = bool(host.saves.data.settings.get("reduced_motion",false))
 	# Main presses the marked Back button for Android Back.
 	config.android_back = false
@@ -103,22 +102,21 @@ func show_journey() -> void:
 	var back_button := picker.find_child("WorldBack",true,false)
 	if back_button != null: back_button.set_meta(host.SCREEN_BACK,true)
 
-## The page's Continue card, {"key", "stage", "stages"}: the run left unfinished
-## in the chip's mode, else the first chapter not finished in it that can be
-## opened (stage 0). {} when there is none.
-func continue_card(shown: Array[Dictionary]) -> Dictionary:
+## The level the player is at: the run left unfinished last in the chip's mode,
+## else the first chapter not finished in it that can be opened. "" when there is none.
+func current_level(shown: Array[Dictionary]) -> String:
 	var marks: Dictionary = host._chapter_marks()
 	var states: Dictionary = host.hard_states() if hard else {}
 	var lines := WorldPicker._arranged(shown)
 	var left := lines.filter(func(item: Dictionary) -> bool:
 		if hard: return str(states.get(str(item.key), {}).get(HardMode.SOLO, "")) != HardMode.DONE
 		return not bool(marks.get(str(item.mark), {}).get("solo", false)))
-	if left.is_empty(): return {}
+	if left.is_empty(): return ""
 	var open := lines.filter(func(item: Dictionary) -> bool: return not bool(item.locked))
 	var openable := left.filter(func(item: Dictionary) -> bool: return not bool(item.locked))
 	var run := SoloRunWaiting.newest(open.map(func(item: Dictionary) -> String: return str(item.key)), SoloRunWaiting.HARD if hard else SoloRunWaiting.NORMAL)
-	if not run.is_empty(): return run
-	return {} if openable.is_empty() else {"key": str(openable[0].key), "stage": 0, "stages": int(openable[0].stage_count)}
+	if not run.is_empty(): return str(run.key)
+	return "" if openable.is_empty() else str(openable[0].key)
 
 ## The Hard chip changed: the page is drawn again with only hard chapters, or all.
 func _hard_toggled(on: bool) -> void:
@@ -126,9 +124,15 @@ func _hard_toggled(on: bool) -> void:
 	show_journey()
 
 ## The chapter's solo run waiting in the mode the chip is not on (a Hard run while
-## the chip is Normal, a Normal run while it is Hard), for its card's strip.
+## the chip is Normal, a Normal run while it is Hard), for its tile's strip.
 func waiting_run(key: String) -> Dictionary:
-	var mode := SoloRunWaiting.NORMAL if hard else SoloRunWaiting.HARD
+	return _run_in(key, SoloRunWaiting.NORMAL if hard else SoloRunWaiting.HARD)
+
+## The chapter's run in the chip's own mode, whose stage its tile says.
+func playing_run(key: String) -> Dictionary:
+	return _run_in(key, SoloRunWaiting.HARD if hard else SoloRunWaiting.NORMAL)
+
+func _run_in(key: String, mode: String) -> Dictionary:
 	return SoloRunWaiting.waiting(SoloRunWaiting.version_of_run(key, mode), mode)
 
 ## The strip's Continue: the chip switches to that run's mode and the run opens
@@ -214,7 +218,8 @@ func entries(owned: bool, hard_on: bool = false) -> Array[Dictionary]:
 func thumbnail_paths() -> Array[String]:
 	var paths: Array[String] = []
 	for item: Dictionary in entries(host._full_journey_access()):
-		paths.append(ChapterThumbnailCatalog.path(str(item.key)))
+		paths.append(ChapterThumbnailCatalog.tile_path(str(item.key)))
+		# A replay's row draws the small one.
 		paths.append(ChapterThumbnailCatalog.small_path(str(item.key)))
 	return paths
 
@@ -253,10 +258,10 @@ func refresh_marks() -> void:
 	var shown := entries(_grid_access_drawn,hard)
 	var drawn := picker
 	if _locked(shown) == _locks_drawn:
-		var resume := continue_card(shown)
-		if resume != _resume_drawn:
-			_resume_drawn = resume
-			await TouchInput.redraw_when_released(host.overlay,func() -> bool: return host.mode == MODE_JOURNEY and picker == drawn,func() -> void: drawn.refresh_resume(resume))
+		var current := current_level(shown)
+		if current != _current_drawn:
+			_current_drawn = current
+			await TouchInput.redraw_when_released(host.overlay,func() -> bool: return host.mode == MODE_JOURNEY and picker == drawn,func() -> void: drawn.refresh_current(current))
 		return
 	await TouchInput.redraw_when_released(host.overlay,func() -> bool: return host.mode == MODE_JOURNEY and picker == drawn,show_journey)
 
