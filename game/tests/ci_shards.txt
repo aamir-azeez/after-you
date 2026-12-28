@@ -572,6 +572,7 @@ sound_trace 2
 sound_trace_journey 1
 sound_trace_physical 3
 soundscape 2
+space_jump 1
 space_levels 2
 space_look 1
 space_screen 3

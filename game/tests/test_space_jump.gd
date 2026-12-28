@@ -1,0 +1,308 @@
+extends SceneTree
+## The space jump as the main thing a player does (core/physical/low_gravity.gd): a sloppy player lands on what it aims at (tests/space/
+## feel.gd), a press leaves the ground at once, the arc and the speed ease, sides never take the jump over, the pips go through each
+## other in the air with no bonk, and the screen marks where a jump comes down (presentation/kit/low_hops.gd).
+const Play = preload("res://tests/space/play.gd")
+const Feel = preload("res://tests/space/feel.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
+const PipContact = preload("res://core/physical/pip_contact.gd")
+const LowHops = preload("res://presentation/kit/low_hops.gd")
+const SpiritVisual = preload("res://presentation/spirit_visual.gd")
+const KEY := Feel.KEY
+const X := Feel.X
+const SPEED_CM := LowGravity.SPEED / 10
+var checks := 0
+var failures := 0
+
+func _initialize() -> void: _run.call_deferred()
+
+func _run() -> void:
+	Registry.new_runs_bonk = true # A level of now, not a recorded one (tests/recorded_rules.gd).
+	_lands()
+	_arc()
+	_speed()
+	_wall()
+	_corner()
+	_late_and_early()
+	_holds_on()
+	_through()
+	_eased_aside()
+	_bonks_on_foot()
+	_marked()
+	_drawn()
+	print("SPACE JUMP: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+## Every fourth of the bench's 50 sloppy tries at each thing; all but one at most land and stay.
+func _lands() -> void:
+	_check(Feel.lift_off() == 0, "The feet leave the ground on the tick of the press")
+	for name: String in Feel.CASES:
+		var rate := Feel.rate(name, 4)
+		print("  %s: %d of %d %s" % [name, rate[0], rate[1], rate[2]])
+		_check(int(rate[0]) >= int(rate[1]) - 1, "A sloppy player lands on the %s and stays: %d of %d" % [name, rate[0], rate[1]])
+
+## Up fast, slower and slower, a hang, then down faster and faster; never as fast as it left.
+func _arc() -> void:
+	var low := LowGravity.plan(Registry.definition(KEY), {}, [])
+	var steps: Array = range(1, int(low.ticks) + 1).map(func(tick: int) -> int: return LowGravity.rise(low, tick) - LowGravity.rise(low, tick - 1))
+	var up: Array = steps.slice(0, low.up)
+	var down: Array = steps.slice(low.up)
+	_check(range(1, up.size()).all(func(at: int) -> bool: return up[at] <= up[at - 1] + 1) and up[0] >= 10 and up[-1] <= 1, "It shoots up and slows to the top: %s" % [up])
+	_check(range(1, down.size()).all(func(at: int) -> bool: return down[at] <= down[at - 1] + 1) and down[-1] <= -7, "It tips over and falls faster and faster: %s" % [down])
+	var hang := range(int(low.ticks)).filter(func(tick: int) -> bool: return LowGravity.rise(low, tick) >= 90).size()
+	_check(hang >= 16 and hang <= 24, "It hangs near the top for over half a second: %d ticks" % hang)
+
+## The walk and the flight ease in and out, and a jump keeps the speed it was run at.
+func _speed() -> void:
+	var play := _on([_floor("low", 0, 1800, 0)], _at(200))
+	var walk: Array = _steps(play, 8, {"move_x": 1.0})
+	_check(walk[0] < SPEED_CM and walk[0] >= 4 and walk[-1] == SPEED_CM and walk.size() == 8, "A walk gets up to speed in a few ticks: %s" % [walk])
+	var flown: Array = _steps(play, 6, {"move_x": 1.0}, true)
+	_check(flown.all(func(step: int) -> bool: return step == SPEED_CM), "The press takes none of it: %s" % [flown])
+	var drift: Array = _steps(play, 10, {})
+	_check(drift[0] > drift[-1] and drift[-1] <= 1 and drift[0] >= SPEED_CM - 2, "Let go in the air it slows, over a few ticks: %s" % [drift])
+	var turned: Array = _steps(play, 14, {"move_x": -1.0})
+	_check(turned.min() <= -SPEED_CM + 1 and range(1, 7).all(func(at: int) -> bool: return turned[at] <= turned[at - 1]), "And the stick turns it round in the air: %s" % [turned])
+
+## Along a wall too high to land on, stick held half into it: the speed along it stays, and nothing turns the pip.
+func _wall() -> void:
+	for jumps: bool in [false, true]:
+		var play := _on([_floor("low", 0, 1800, 0), {"id": "wall", "rect_cm": [X, 400, X + 1800, 500], "height_cm": 300}], _at(200, 0, 370))
+		_steps(play, 10, {"move_x": 0.7, "move_z": 0.7})
+		var along: Array = _steps(play, 30, {"move_x": 0.7, "move_z": 0.7}, jumps)
+		_check(along.all(func(step: int) -> bool: return step >= 5 and step <= 6), "It slides along the wall at the stick's own speed%s: %s" % [" in the air" if jumps else "", along])
+		_check(int(play.me().z) <= 400 - LowGravity.BODY and int(play.me().z) >= 400 - LowGravity.BODY - 3, "Against it: %s" % [play.me()])
+
+## From the foot of a ledge, stick held at it: up the side and onto the top the moment the feet clear it.
+func _corner() -> void:
+	for up: int in [30, 60, 90, 100]:
+		for away: int in [12, 14, 40, 90]:
+			var play := _on([_floor("low", 0, 600, 0), _floor("ledge", 600, 900, up)], _at(600 - away))
+			_steps(play, 1, {"move_x": 1.0}, true)
+			for _tick in range(80):
+				if not play.me().has("air"): break
+				play.give({"move_x": 1.0})
+			_check(str(play.me().surface_id) == "ledge", "From %d cm off a ledge %d cm up it lands on top: %s" % [away, up, play.me()])
+
+## A press a little before a landing jumps again at once, one a little after an edge still jumps, and neither gets further than a jump.
+func _late_and_early() -> void:
+	var low := LowGravity.plan(Registry.definition(KEY), {}, [])
+	for early in range(1, LowGravity.BUFFER_TICKS + 3):
+		var play := _on([_floor("low", 0, 1800, 0)], _at(200))
+		play.give({"jump": true})
+		play.idle(int(low.ticks) - early - 1)
+		play.give({"jump": true})
+		play.idle(early + 1)
+		_check(play.me().has("air") == (early <= LowGravity.BUFFER_TICKS), "Pressed %d ticks before the landing: %s" % [early, play.me()])
+	var ditch := [_floor("high", 0, 300, 100), _floor("ditch", 0, 1800, 0)]
+	var jumped: Array = []
+	for late in range(0, 14):
+		var play := _on(ditch, _at(270, 100, 200, "high"))
+		for _tick in range(40):
+			if play.me().has("air"): break
+			play.give({"move_x": 1.0})
+		for _tick in range(late): play.give({"move_x": 1.0})
+		play.give({"move_x": 1.0, "jump": true})
+		var top := int(play.me().height)
+		for _tick in range(30):
+			play.give({"move_x": 1.0})
+			top = maxi(top, int(play.me().height))
+		if top > 150: jumped.append(late)
+		_check(top <= 100 + int(low.rise), "It gets no higher than off the edge: %d" % top)
+	_check(jumped.size() >= 4 and jumped == range(jumped.size()), "A press up to %d ticks after the edge still jumps: %s" % [jumped.size() - 1, jumped])
+
+## The stick kept pushed too long after a landing on a small top: it stops at the edge first, and only then goes over.
+func _holds_on() -> void:
+	for name: String in ["friend, from a run", "crate"]:
+		var row: Dictionary = Feel.CASES[name]
+		var way := Vector2.RIGHT
+		var play := Feel.scene(row, Feel.MID - way * 200.0, way)
+		play.give({"jump": true, "move_x": 1.0})
+		for _tick in range(80):
+			if not play.me().has("air"): break
+			play.give({"move_x": 1.0})
+		var on := str(play.me().surface_id)
+		_check(on.begins_with("on:"), "It lands on the %s: %s" % [name, on])
+		var held := 0
+		for _tick in range(60):
+			play.give({"move_x": 1.0})
+			if str(play.me().surface_id) != on: break
+			held += 1
+		_check(held >= 12 and held < 40, "It stands there %d ticks with the stick held, then walks off" % held)
+
+## In the air the pips go through each other: no bonk, no lost speed, whichever way they come; the friend standing, walking or in the air.
+func _through() -> void:
+	for walks: int in [0, 1, -1]:
+		for from in range(30, 330, 20):
+			var play := Feel.scene({"target": "friend", "walks": walks}, Feel.MID + Vector2(float(from), 8.0), Vector2.RIGHT)
+			play.give({"move_x": -1.0, "jump": true})
+			var bonked := false
+			var least := 99
+			for tick in range(100):
+				var was := int(play.me().x)
+				if not play.me().has("air"): break
+				play.give({"move_x": -1.0})
+				bonked = bonked or _bonk(play)
+				if tick > 4 and tick < 10: least = mini(least, was - int(play.me().x))
+			_check(not bonked and least >= SPEED_CM - 1, "Jumped from %d cm at a friend that walks %d: no bonk, and %d cm a tick" % [from, walks, least])
+
+## Down beside or in a friend, the live pip is eased out: a little a tick, on what it stands on, never through a wall or over an edge.
+func _eased_aside() -> void:
+	var room := [_floor("low", 0, 200, 0), {"id": "wall", "rect_cm": [X, 400, X + 200, 460], "height_cm": 300}]
+	for x: int in [12, 40, 100, 160, 188]:
+		for z: int in [12, 60, 200, 388]:
+			for off: Vector2i in [Vector2i(20, 0), Vector2i(-20, 0), Vector2i(0, 20), Vector2i(0, -20), Vector2i.ZERO]:
+				var at := Vector2i(clampi(x + off.x, 12, 188), clampi(z + off.y, 12, 388))
+				var level := _level(room)
+				var pips := {"p0": _spot(at.x, 0, at.y), "p1": _spot(x, 0, z)}
+				pips.p0["through"] = 1
+				var play := Play.turn(KEY, "", [], {}, pips, level)
+				var went := 0
+				var bonked := false
+				for _tick in range(40):
+					var was := Vector2i(int(play.me().x), int(play.me().z))
+					play.idle(1)
+					went = maxi(went, roundi(Vector2(Vector2i(int(play.me().x), int(play.me().z)) - was).length()))
+					bonked = bonked or _bonk(play)
+				var me: Dictionary = play.me()
+				_check(went <= LowGravity.EASE_CM + 1 and not bonked and str(me.surface_id) == "low", "Eased by at most %d cm a tick, on its floor: %s" % [went, me])
+				_check(int(me.x) >= X + 12 and int(me.x) <= X + 188 and int(me.z) >= 12 and int(me.z) <= 388, "Never through the wall or off the edge: %s" % [me])
+				_check(PipContact.near(me, play.friend(), PipContact.BODY_CM) == me.has("through"), "And it is done once it stands clear: %s by %s" % [me, play.friend()])
+
+## On foot everything keeps the bonk, also right after a jump once it stands clear.
+func _bonks_on_foot() -> void:
+	for jumps: bool in [false, true]:
+		var play := Feel.scene({"target": "friend"}, Feel.MID + Vector2(200, 0), Vector2.RIGHT)
+		if jumps:
+			play.give({"jump": true})
+			play.idle(60)
+		var bonked := false
+		for _tick in range(40):
+			play.give({"move_x": -1.0})
+			bonked = bonked or _bonk(play)
+		_check(bonked and not PipContact.near(play.me(), play.friend(), PipContact.BODY_CM - 2), "Walked into, a friend is still a bonk%s: %s" % [" after a jump" if jumps else "", play.me()])
+
+## The thing a jump will land on is known in the air, is the one it lands on, and is still marked while the pip stands there.
+func _marked() -> void:
+	for name: String in ["friend, from a run", "friend walking toward", "tree", "crate"]:
+		var row: Dictionary = Feel.CASES[name]
+		var play := Feel.scene(row, Feel.MID + Vector2(200, 0), Vector2.RIGHT)
+		play.give({"jump": true, "move_x": -1.0})
+		var known := 0
+		for _tick in range(80):
+			if not play.me().has("air"): break
+			var gap: float = (Feel.target(play, row) - Vector2(int(play.me().x), int(play.me().z))).x
+			play.give({"move_x": -1.0 if gap < -20.0 else 0.0})
+			known = known + 1 if not (LowGravity.thing(play.sim, "p1") as Dictionary).is_empty() else 0
+		var on := str(play.me().surface_id)
+		var thing := LowGravity.thing(play.sim, "p1")
+		_check(on.begins_with("on:") and thing.get("on", "") == on and int(thing.top) == int(play.me().height), "Down on the %s, that is what is marked: %s on %s" % [name, thing, on])
+		_check(known >= 8, "And it was marked %d ticks before" % known)
+	var bare := Feel.scene({"target": "crate"}, Feel.MID + Vector2(500, 0), Vector2.RIGHT)
+	bare.give({"jump": true})
+	bare.idle(10)
+	_check((LowGravity.thing(bare.sim, "p1") as Dictionary).is_empty(), "A floor is no thing")
+
+## Drawn: the ring under a jumping pip closes in as it falls and is gone once it is down on a floor; on a head it goes round the head and
+## stays; over nothing there is none; with Reduce motion it is there as well.
+func _drawn() -> void:
+	for reduced: bool in [false, true]:
+		var world := Node3D.new()
+		root.add_child(world)
+		var actors := {"p0": SpiritVisual.new(), "p1": SpiritVisual.new(Color.TEAL)}
+		for slot: String in actors: world.add_child(actors[slot])
+		var hops := LowHops.new()
+		var floor_play := Feel.scene({"target": "friend"}, Feel.MID + Vector2(400, 0), Vector2.RIGHT)
+		_show(hops, actors, floor_play, reduced, true)
+		_check(hops.mark_of("p1") == null, "Nothing is marked for a pip on a floor")
+		floor_play.give({"jump": true})
+		var widest := 0.0
+		var last := 0.0
+		var lifted := 0
+		for tick in range(46):
+			_show(hops, actors, floor_play, reduced)
+			if tick == 0 and actors.p1.hop_lift > 0.02: lifted += 1
+			last = hops.mark_of("p1").size().x
+			widest = maxf(widest, last)
+			_check(tick < 6 or hops.mark_of("p1").shown() > 0.9 and not actors.p1.ground_ring.visible and actors.p1.ground_shadow.visible, "It is marked all the way, by one ring")
+			floor_play.idle(1)
+		_check(lifted == 1, "The drawn pip is up within a tick of the press")
+		_check(widest > last + 0.08, "The ring closes in as it comes down: %.2f to %.2f" % [widest, last])
+		for _tick in range(8):
+			floor_play.idle(1)
+			_show(hops, actors, floor_play, reduced)
+		_check(hops.mark_of("p1").shown() == 0.0 and actors.p1.ground_ring.visible and actors.p1.hop_lift == 0.0, "Down on the floor its own ring is back")
+		# Onto the friend's head, where it stays marked.
+		var play := Feel.scene({"target": "friend"}, Feel.MID + Vector2(150, 0), Vector2.RIGHT)
+		hops.clear()
+		_show(hops, actors, play, reduced, true)
+		play.give({"jump": true, "move_x": -1.0})
+		for _tick in range(70):
+			_show(hops, actors, play, reduced)
+			play.give({"move_x": -1.0} if int(play.me().x) > Feel.MID.x + 20.0 else {})
+		var mark: RefCounted = hops.mark_of("p1")
+		var head: Vector3 = actors.p0.position + Vector3(0, LowGravity.HEAD_CM / 100.0, 0)
+		_check(str(play.me().surface_id) == "on:p0" and mark.shown() > 0.4 and mark.root.position.distance_to(head) < 0.12, "The friend's head is ringed while it is stood on: %s, head at %s" % [mark.root.position, head])
+		# Nobody plays on: nothing stays marked.
+		for _frame in range(60):
+			hops.apply(actors.p1, "p1", actors.p1.position, 0.3, 1.0 / 60.0)
+			hops.mark(actors, 1.0 / 60.0, reduced)
+		_check(hops.mark_of("p1").shown() == 0.0, "With no more ticks the mark is gone")
+		# Over nothing.
+		hops.clear()
+		var player: Dictionary = {"x": 0, "z": 0, "height": 80, "air": [10], "surface_id": "", "ground": null, "thing": {}}
+		hops.take("p1", player)
+		hops.apply(actors.p1, "p1", Vector3(0, 0.8, 0), 0.3, 1.0 / 60.0)
+		hops.mark(actors, 1.0 / 60.0, reduced)
+		_check(hops.mark_of("p1") == null and not actors.p1.ground_shadow.visible, "Over nothing there is nothing to come down on")
+		world.free()
+
+## One tick of `play` drawn in two frames.
+func _show(hops: RefCounted, actors: Dictionary, play: RefCounted, reduced: bool, immediate: bool = false) -> void:
+	var players: Dictionary = play.sim.snapshot().players
+	for slot: String in actors:
+		var target := Vector3(float(players[slot].x), float(players[slot].get("height", 0)), float(players[slot].z)) / 100.0
+		if immediate: actors[slot].position = target
+		hops.take(slot, players[slot], immediate)
+	for _frame in range(2):
+		for slot: String in actors:
+			var target := Vector3(float(players[slot].x), float(players[slot].get("height", 0)), float(players[slot].z)) / 100.0
+			if not hops.apply(actors[slot], slot, target, 0.25, 1.0 / 60.0): actors[slot].position = actors[slot].position.lerp(target, 0.25)
+		hops.mark(actors, 1.0 / 60.0, reduced)
+
+## How far along x each of `ticks` ticks goes.
+func _steps(play: RefCounted, ticks: int, input: Dictionary, jump: bool = false) -> Array:
+	var went: Array = []
+	for tick in range(ticks):
+		var was := int(play.me().x)
+		play.give(input.merged({"jump": true}) if jump and tick == 0 else input)
+		went.append(int(play.me().x) - was)
+	return went
+
+static func _bonk(play: RefCounted) -> bool:
+	return play.sim.snapshot().events.any(func(event: String) -> bool: return event.begins_with("bonk"))
+
+static func _level(floors: Array) -> Dictionary:
+	var level: Dictionary = Registry.definition(KEY).duplicate(true)
+	level.islands.append_array(floors)
+	level.turn_limits = {"a_ticks": 900, "b_ticks": 900}
+	return level
+
+func _on(floors: Array, pip: Dictionary) -> RefCounted:
+	return Play.turn(KEY, "", [], {}, {"p0": pip}, _level(floors))
+
+static func _floor(id: String, from: int, to: int, height: int) -> Dictionary:
+	return {"id": id, "rect_cm": [X + from, 0, X + to, 400], "height_cm": height}
+
+static func _at(x: int, height: int = 0, z: int = 200, surface: String = "low") -> Dictionary: return _spot(x, height, z, surface)
+
+static func _spot(x: int, height: int, z: int, surface: String = "low") -> Dictionary:
+	return {"x": X + x, "z": z, "height": height, "surface_id": surface}
+
+func _check(okay: bool, label: String) -> void:
+	checks += 1
+	if not okay:
+		failures += 1
+		push_error(label)
+		print("FAIL: " + label)

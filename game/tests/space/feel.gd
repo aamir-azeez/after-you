@@ -30,15 +30,18 @@ const CASES := {
 	"moving deck": {"from": 330, "target": "deck"},
 }
 
-## [how many of the case's tries land and stay, tries, what the others came down on].
-static func rate(name: String) -> Array:
+## [how many of the case's tries land and stay, tries, what the others came down on], of all 50 or `every` so manyth.
+static func rate(name: String, every: int = 1) -> Array:
 	var row: Dictionary = CASES[name]
 	var good := 0
 	var tried := 0
+	var turn := 0
 	var missed: Dictionary = {}
 	for from: int in FROM:
 		for off: int in OFF_BY:
 			for late: int in LATE_BY:
+				turn += 1
+				if turn % every != 0: continue
 				tried += 1
 				var end := attempt(row, float(from), off, late)
 				if end.is_empty(): good += 1
