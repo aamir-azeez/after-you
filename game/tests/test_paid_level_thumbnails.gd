@@ -127,7 +127,9 @@ func _picture_drag(app: Node, viewport: SubViewport, scroll: ScrollContainer, ca
 	var before: int=app.routed.size()
 	var position := scroll.scroll_vertical
 	await _drag(viewport,picture.get_global_rect().get_center(),Vector2(0,80 if position>0 else -80))
-	_check(scroll.scroll_vertical!=position and app.routed.size()==before,"Dragging the image scrolls without opening or granting a level")
+	# A grid that fits has nothing to scroll; the drag still must not open a level.
+	var bar := scroll.get_v_scroll_bar()
+	_check((scroll.scroll_vertical!=position)==(bar.max_value>bar.page) and app.routed.size()==before,"Dragging the image scrolls what overflows without opening or granting a level")
 
 func _fixed_back(app: Node, viewport: SubViewport, label: String) -> bool:
 	for button: Button in app.overlay.find_children("*","Button",true,false):

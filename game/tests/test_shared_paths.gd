@@ -1716,7 +1716,7 @@ func _unread_dots() -> void:
 		_check(_found("(?i)(unread|dot)[^\\n]*f4d77b|f4d77b[^\\n]*(unread|dot)", source) == 0, "%s paints the unread dot's yellow itself: make the dot with kit/unread_dot.gd" % path)
 		_check(_found("\"UnreadDot\"", source) == 0 and _found("\"WhatsNewDot\"", source) <= int(path == "res://presentation/whats_new_card.gd") * 4, "%s names an unread dot itself: UnreadDot.show_on or UnreadDot.make" % path)
 		if source.contains("preload(\"" + kit + "\")"): users += 1
-	for path: String in ["res://presentation/home_menu.gd", "res://presentation/wardrobe_page.gd", "res://presentation/world_picker.gd", "res://presentation/duels/duels_screen.gd", "res://presentation/friends_screen.gd", "res://presentation/room_hub_screen.gd"]:
+	for path: String in ["res://presentation/home_menu.gd", "res://presentation/wardrobe_page.gd", "res://presentation/world_picker_tile.gd", "res://presentation/duels/duels_screen.gd", "res://presentation/friends_screen.gd", "res://presentation/room_hub_screen.gd"]:
 		_check(_sources.get(path, "").contains("preload(\"" + kit + "\")"), "%s shows unread news without the kit dot" % path)
 	_check(users >= 6, "The unread dot has its screens")
 

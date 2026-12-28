@@ -639,12 +639,16 @@ func _size_tiles() -> void:
 
 ## Once the grid is laid out: the scroll it had, then the current level in view, and the tiles settle.
 func _open_at(scroll: ScrollContainer, at: int) -> void:
+	if not is_inside_tree(): return
 	for tile: Tile in tiles: tile.settle()
-	await get_tree().process_frame
-	if not is_instance_valid(scroll) or scroll != _scroll or not scroll.is_inside_tree(): return
-	if at >= 0: scroll.scroll_vertical = at
+	# A signal, not an await: a picker freed before the next frame is simply dropped.
+	get_tree().process_frame.connect(_reveal.bind(scroll.get_instance_id(), at), CONNECT_ONE_SHOT)
+
+func _reveal(scroll_id: int, at: int) -> void:
+	if not is_instance_valid(_scroll) or _scroll.get_instance_id() != scroll_id or not _scroll.is_inside_tree(): return
+	if at >= 0: _scroll.scroll_vertical = at
 	for tile: Tile in tiles:
-		if tile.is_current(): scroll.ensure_control_visible(tile)
+		if tile.is_current(): _scroll.ensure_control_visible(tile)
 
 ## Where the grid is scrolled to, -1 on a page without one.
 func scrolled() -> int:

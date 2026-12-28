@@ -127,6 +127,7 @@ func _init(item: Dictionary, look: Dictionary) -> void:
 	if not _waiting.is_empty(): _build_strip()
 	if bool(item.get("letter_readable", false)) and not Registry.letter(_key).is_empty(): _build_letter()
 	resized.connect(_layout)
+	_name_for_reader()
 
 func _build_face(news: bool) -> void:
 	_face = Control.new()
@@ -264,7 +265,7 @@ func _apply_current() -> void:
 		_play.name = "CurrentPlay"
 		_play.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_play.add_theme_stylebox_override("panel", _flat(PAPER, Color.TRANSPARENT, 40.0))
-		var mark := _icon(PLAY_ICON, Color("193d39"))
+		var mark := _icon(PLAY_ICON, UiTokens.INK)
 		mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mark.offset_left = 10
 		mark.offset_top = 10
@@ -281,7 +282,7 @@ func _apply_current() -> void:
 		style.content_margin_top = 2
 		style.content_margin_bottom = 2
 		_stage.add_theme_stylebox_override("panel", style)
-		_stage_words.add_theme_color_override("font_color", Color("193d39") if _current else tone)
+		_stage_words.add_theme_color_override("font_color", UiTokens.INK if _current else tone)
 
 ## The strip for a run waiting in the other mode: its stage and Continue Hard (or Normal).
 func _build_strip() -> void:
