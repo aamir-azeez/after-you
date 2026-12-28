@@ -26,6 +26,8 @@ const DEFAULT_KIND := "flat"
 const KINDS := {
 	"flat": {"draft": 0.03, "bob": 0.015, "rate": 2.2, "floor": 0.06, "top": 0.06},
 	"rowboat": {"draft": 0.035, "bob": 0.015, "rate": 1.4, "floor": 0.065, "top": 0.15},
+	# The pipsport: a thin booklet, riding high so its cover never drowns as it bobs and tilts.
+	"pipsport": {"draft": 0.012, "bob": 0.01, "rate": 2.2, "floor": 0.035, "top": 0.035},
 	"raft": {"draft": 0.075, "bob": 0.015, "rate": 2.2, "floor": 0.134, "top": 0.169},
 	# A solid painted hull: its floor is its own top.
 	"toy_boat": {"draft": 0.04, "bob": 0.0, "rate": 0.0, "floor": 0.103, "top": 0.115},

@@ -35,7 +35,7 @@ extends RefCounted
 ##      camera follows it; both pips droop and watch it go; the bars and the
 ##      wash leave as the camera glides home.
 ## The raft and the pipsport float as the water's own look has everything
-## float (kit/floats.gd, the water's rings from `ripple_from`); no flat disc is
+## float (kit/floats.gd, a waterline foam round its hull); no flat disc is
 ## left lying on the water under anything.
 ## The scene is a function of time like any other. The branches after `stop`
 ## are only played when jumped to, and start with a `restore`.
@@ -77,7 +77,7 @@ const SHORT_4 := [-0.95, -0.28, 5.95]
 const HOP_WINDOW := 3.0
 const HOP_SPEED := 2.0
 ## Where the pipsport rests afloat (its keel a little under the surface) and the water's own surface.
-const AFLOAT := -0.02
+const AFLOAT := -0.012
 
 const DATA := {
 	"cast": {"holds": "pipsport", "fallback": "p0"},
@@ -105,7 +105,7 @@ const DATA := {
 		"raft": {"shape": "model", "model": MODEL, "part": "falls_raft", "colors": {"log_wood": "9b7653", "log_dark": "7e5f44", "log_end": "d8bd8e", "log_ring": "b08e63", "plank": "b8925f", "beam": "6f533c", "rope": "d1b98c", "moss": "6f8f5a", "moss_dark": "56734a"}, "at": [-2.4, 0.02, 4.35], "rot": [0, RAFT_YAW, 0], "floats": "raft", "afloat": true, "tilt": 1.0},
 		"seat": {"shape": "outline", "style": "pipsport", "at": [-2.4, 0.165, 4.35], "rot": [0, RAFT_YAW, 0]},
 		"rope": {"shape": "rope", "from": [-0.74, 0.563, 4.78], "to": "raft", "tie": RAFT_CLEAT, "length": 2.15, "twang": "snag", "at": [0, 0, 0]},
-		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0], "floats": "flat", "bob": 0.04, "tilt": 6.0},
+		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0], "floats": "pipsport", "tilt": 6.0},
 	},
 	# As the play ends, held up under the bell.
 	"touches": [["pipsport", "BellSwing/BellBody"]],
@@ -203,14 +203,14 @@ const DATA := {
 		{"do": "mark", "id": "snag"},
 		{"do": "sound", "cue": "rope_twang"},
 		{"do": "shake", "amount": 0.9, "for": 0.45},
-		{"do": "prop", "id": "raft", "to": [-3.0, -0.12, 3.80], "time": 0.12, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.025, 3.80], "time": 0.12, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-3.0, -0.06, 3.80], "time": 0.12, "ease": "out"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.085, 3.80], "time": 0.12, "ease": "out"},
 		{"do": "pose", "who": "carrier", "face": "surprised", "for": 1.0, "bump": true},
 		{"do": "pose", "who": "other", "face": "gasp", "for": 1.2},
 		{"do": "shake", "amount": 0.8, "for": 0.5},
 		{"do": "wait", "time": 0.12},
-		{"do": "prop", "id": "raft", "to": [-3.0, 0.1, 3.80], "time": 0.14, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.245, 3.80], "time": 0.14, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-3.0, 0.05, 3.80], "time": 0.14, "ease": "out"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.195, 3.80], "time": 0.14, "ease": "out"},
 		{"do": "wait", "time": 0.14},
 		{"do": "prop", "id": "raft", "to": [-3.0, -0.03, 3.80], "time": 0.13, "ease": "inout"},
 		{"do": "prop", "id": "seat", "to": [-3.0, 0.115, 3.80], "time": 0.13, "ease": "inout"},
@@ -250,8 +250,8 @@ const DATA := {
 		{"do": "prop", "id": "pipsport", "to": [-2.6, -0.17, 5.0], "time": 0.13, "ease": "out"},
 		{"do": "wait", "time": 0.13},
 		{"do": "tint", "color": "ffffff", "alpha": 0.0, "time": 0.5, "ease": "out"},
-		{"do": "prop", "id": "pipsport", "to": [-2.6, AFLOAT, 5.0], "time": 0.5, "ease": "back"},
 		{"do": "prop", "id": "pipsport", "afloat": true, "spin": 12.0},
+		{"do": "prop", "id": "pipsport", "to": [-2.6, AFLOAT, 5.0], "time": 0.5, "ease": "back"},
 		{"do": "wait", "time": 0.8},
 		# The pipsport floats off downstream, bobbing, turning and tilting; the camera goes with it.
 		# Both pips gasp, then droop and watch it go.

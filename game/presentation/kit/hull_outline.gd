@@ -23,14 +23,13 @@ static var _next := 0
 
 ## The outline of `root`'s meshes cut at height `slice` in root's own space: {"row", "centre" (x, z of the cut's box
 ## middle, root's space), "size" (x, z of its box)}; empty if nothing is cut there or every row is taken.
-static func of(root: Node3D, slice: float) -> Dictionary:
-	var meshes: Array = []
-	_gather(root, Transform3D.IDENTITY, meshes)
+static func of(root: Node3D, slice: float, only: Array = [], snug: bool = false) -> Dictionary:
+	var meshes := meshes_of(root, only)
 	if meshes.is_empty(): return {}
-	var key := str(snappedf(slice, 0.001))
+	var key := str(snappedf(slice, 0.001)) + ("s" if snug else "")
 	for entry: Array in meshes: key += "|%d|%s" % [(entry[0] as Mesh).get_instance_id(), str((entry[1] as Transform3D))]
 	if _rows.has(key): return _rows[key]
-	var found := _cut(meshes, slice)
+	var found := _cut(meshes, slice, -1, snug)
 	_rows[key] = found
 	return found
 
@@ -42,15 +41,32 @@ static func live(key: String, meshes: Array, slice: float) -> Dictionary:
 	if not found.is_empty(): _rows[key] = found
 	return found
 
-## [mesh, transform] of every shown mesh under `root`, in root's own space.
-static func meshes_of(root: Node3D) -> Array:
+## [mesh, transform] of every shown mesh under `root`, in root's own space. With `only`, those of the nodes so named
+## (and what they carry).
+static func meshes_of(root: Node3D, only: Array = []) -> Array:
 	var meshes: Array = []
-	_gather(root, Transform3D.IDENTITY, meshes)
+	if only.is_empty(): _gather(root, Transform3D.IDENTITY, meshes)
+	for name: String in only:
+		var part := root.find_child(name, true, false) as Node3D
+		if part == null: continue
+		var xform := part.transform
+		var above := part.get_parent() as Node3D
+		while above != null and above != root:
+			xform = above.transform * xform
+			above = above.get_parent() as Node3D
+		_gather(part, xform, meshes)
 	return meshes
 
 ## The outer edge (x, z, closed) of where `meshes` cross height `level`; empty
 ## if they do not.
 static func ring_of(meshes: Array, level: float) -> PackedVector2Array:
+	var segments := _crossings(meshes, level)
+	if segments.size() < 6: return PackedVector2Array()
+	var ring := Geometry2D.convex_hull(segments)
+	return ring if ring.size() >= 4 else PackedVector2Array()
+
+## Where each triangle of `meshes` crosses height `level`, a pair of points (x, z) a crossing.
+static func _crossings(meshes: Array, level: float) -> PackedVector2Array:
 	var segments := PackedVector2Array()
 	for entry: Array in meshes:
 		var faces: PackedVector3Array = (entry[0] as Mesh).get_faces()
@@ -63,9 +79,7 @@ static func ring_of(meshes: Array, level: float) -> PackedVector2Array:
 					var at := (level - a.y) / (b.y - a.y)
 					cuts.append(Vector2(lerpf(a.x, b.x, at), lerpf(a.z, b.z, at)))
 			if cuts.size() == 2: segments.append_array(cuts)
-	if segments.size() < 6: return PackedVector2Array()
-	var ring := Geometry2D.convex_hull(segments)
-	return ring if ring.size() >= 4 else PackedVector2Array()
+	return segments
 
 ## The texture the foam shader reads rows from (made on first ask).
 static func texture() -> ImageTexture:
@@ -92,7 +106,7 @@ static func _gather(node: Node, xform: Transform3D, into: Array) -> void:
 		_gather(child, xform * local, into)
 
 ## The cut itself: the segments where the triangles cross y = slice, then the farthest one along each of BINS rays.
-static func _cut(meshes: Array, slice: float, row: int = -1) -> Dictionary:
+static func _cut(meshes: Array, slice: float, row: int = -1, snug: bool = false) -> Dictionary:
 	var low := INF
 	var high := -INF
 	for entry: Array in meshes:
@@ -102,12 +116,16 @@ static func _cut(meshes: Array, slice: float, row: int = -1) -> Dictionary:
 			high = maxf(high, height)
 	if high - low < 0.002: return {}
 	# The outline is the cut's convex hull: logs of different lengths, gaps between planks and a rope's loop make no ragged edge.
-	var ring := ring_of(meshes, clampf(slice, low + 0.001, high - 0.001))
-	if ring.is_empty(): return {}
+	# A `snug` one (a float's) is the cut's own farthest edge instead, so it follows staggered log ends.
 	var segments := PackedVector2Array()
-	for index in range(ring.size() - 1):
-		segments.append(ring[index])
-		segments.append(ring[index + 1])
+	var level := clampf(slice, low + 0.001, high - 0.001)
+	if snug: segments = _crossings(meshes, level)
+	else:
+		var ring := ring_of(meshes, level)
+		for index in range(ring.size() - 1):
+			segments.append(ring[index])
+			segments.append(ring[index + 1])
+	if segments.size() < 6: return {}
 	var box := Rect2(segments[0], Vector2.ZERO)
 	for point in segments: box = box.expand(point)
 	var size := Vector2(maxf(box.size.x, MIN_SIZE), maxf(box.size.y, MIN_SIZE))
@@ -123,9 +141,20 @@ static func _cut(meshes: Array, slice: float, row: int = -1) -> Dictionary:
 			far = maxf(far, hit)
 		reach[bin] = far
 	_fill(reach)
+	if snug: reach = _spread(_spread(reach, true), false)
 	row = _store(reach, row)
 	if row < 0: return {}
 	return {"row": row, "centre": centre, "size": size}
+
+## Each bin's reach as the most (or the least) of it and its neighbours; most then least closes a narrow notch (a gap
+## between two logs) and keeps every step.
+static func _spread(reach: PackedFloat32Array, most: bool) -> PackedFloat32Array:
+	var spread := reach.duplicate()
+	for bin in BINS:
+		for step: int in [-2, -1, 1, 2]:
+			var other := reach[posmod(bin + step, BINS)]
+			spread[bin] = maxf(spread[bin], other) if most else minf(spread[bin], other)
+	return spread
 
 ## How far along `ray` (from the origin) it meets the segment a to b (0 if it does not).
 static func _hit(ray: Vector2, a: Vector2, b: Vector2) -> float:

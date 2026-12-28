@@ -1,8 +1,8 @@
 extends RefCounted
 ## The Falls' ending with the story on (services/ending_scene.gd has the format): the plain one (the_falls.gd), but for one stretch.
 const Falls = preload("res://content/endings/the_falls.gd")
-## A height just over the water.
-const ON := 0.03
+## Where the pipsport rests afloat.
+const ON := Falls.AFLOAT
 const FELL := [-2.6, ON, 5.0]
 
 const DATA := {
@@ -10,7 +10,7 @@ const DATA := {
 	"origin": Falls.DATA.origin,
 	"hops": Falls.DATA.hops,
 	"props": {
-		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0], "floats": "flat", "bob": 0.018, "tilt": 6.0},
+		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0], "floats": "pipsport", "tilt": 6.0},
 	},
 	# As the play ends, held up under the bell.
 	"touches": [["pipsport", "BellSwing/BellBody"]],

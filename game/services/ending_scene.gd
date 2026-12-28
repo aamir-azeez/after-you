@@ -35,8 +35,8 @@ extends RefCounted
 ##             [length, width] m, "at": the deck's middle with its top at "at" y, "rot"}: a
 ##             short plank jetty on piles) and no step moves it.
 ##             A prop with "floats" (a kit/floats.gd kind name) sits on the water as that kind
-##             does: the water's own rings spread from it (the shared look,
-##             waters.ripple_from) and while it is "afloat" (true from the start with
+##             does, a waterline foam round its hull (kit/waterline_foam.gd) that goes as
+##             it goes under, and while it is "afloat" (true from the start with
 ##             {"afloat": true}, else set by a prop step's "afloat") it bobs by that kind's
 ##             bob and tilts by its "tilt" degrees, never a flat slide.
 ##   "hops":   [{"kind": "stone" or "log" (kit/stone_hops.gd TYPES), "spots": [{"prop":
@@ -176,7 +176,8 @@ extends RefCounted
 ##   say:     {"id"}: the talk file's line with "on": "scene:<id>" is said now (presentation/level_talk.gd); none, nothing.
 ## Shape "actor" is a character the scene brings in ({"character": "keeper", "at", "rot"}, kit/talker.gd), gone again at its end,
 ## or left in the level until the stage is built again with "stays": true. Its clip "does" is what it
-## does while no step asks for anything, and there afterwards; one with "floats" rings the water;
+## does while no step asks for anything, and there afterwards; one with "floats" sits on the water as a prop does, its foam
+## cut round its "hull" parts alone when it names them;
 ## one that stands in the level already is "placed" with its "talker". Either is moved by:
 ##   actor:   {"id", "to": a point or "path": [points], "gait": walk|run|climb, "speed": m/s, "clip": a mood or clip it plays once
 ##            there "for" seconds, or "rests": true, stays in until its next step (sat down), "toward": what it turns to there (a role, a character's prop id or a point), "arrive": true fades
