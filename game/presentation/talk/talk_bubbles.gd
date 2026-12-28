@@ -43,6 +43,9 @@ var _up: Dictionary = {}
 var _teller: Node
 var _skip: Button
 var _after: Callable
+## Where the last bubble stood on the screen, and the talk it was of: that talk's next line stands there too, whoever says it.
+var _stood := Vector2.INF
+var _stood_in := ""
 
 ## `cue`: the sound the line is, in place of a voice. `listeners`: {id: the feeling the line gives them}. `does`: its actions.
 ## `louder`: decibels its voice is up, against something loud beside it.
@@ -80,6 +83,7 @@ func show_next() -> void:
 		bubble.reduced = bool(settings.get("reduced_motion", false))
 		if avoid.is_valid(): bubble.avoid = _taken
 		if room.is_valid(): bubble.room = room.bind(layer)
+		if not str(next.talk).is_empty() and next.talk == _stood_in: bubble.after = _stood
 		bubble.words.visible_characters = 0
 		# Not up before its first word.
 		bubble.follow = func() -> Variant: return EndReactions.point_above(layer.get_viewport().get_camera_3d(), stands, layer, tall) if is_instance_valid(stands) and is_instance_valid(layer) and float(next.age) >= 0.0 else null
@@ -148,6 +152,8 @@ func _done() -> void:
 	var talk := str(_up.get("talk", ""))
 	# With another line waiting it goes at once: two planks never lie on each other, not even as one fades.
 	if is_instance_valid(_up.get("bubble")):
+		_stood = _up.bubble.stands
+		_stood_in = talk
 		if _queue.is_empty(): _up.bubble.close()
 		else: _up.bubble.free()
 	_up = {}

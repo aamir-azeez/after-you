@@ -284,6 +284,22 @@ func _speakers_change() -> void:
 	arrived[0] = true
 	step.call()
 	_check(view.moment.words.visible and view.moment._name.visible and view.moment.words.visible_characters == -1, "and brings all of them as it arrives")
+	# The next words on the other side: the dark never jumps over there, it goes first and then comes up.
+	arrived[0] = false
+	for _step in 20: view.moment._process(0.1)
+	view.say({"place": "moment"}, "elder", "Placeholder, another one.", -1.0, Callable())
+	var jumped := 0
+	var side := func() -> float: return view.moment.shade.material.get_shader_parameter("side")
+	var was: float = side.call()
+	for _step in 60:
+		var dark: float = view.moment._amount
+		view.moment._process(1.0 / 60.0)
+		if side.call() != was and dark > 0.1: jumped += 1
+		was = side.call()
+	_check(jumped == 0 and was == -1.0 and is_equal_approx(view.moment._amount, 1.0), "The dark clears before it comes up on the other side (%d jumps, %s)" % [jumped, view.moment._amount])
+	arrived[0] = true
+	view.say({"place": "moment"}, "elder", "Placeholder, after a cut.", 1.0, Callable())
+	_check(side.call() == 1.0, "and with a cut it is over there at once")
 	view.say({"place": "panel"}, "p0", "Placeholder next.", 1.0, Callable())
 	_check(not view.moment.words.visible and not view.moment._name.visible, "The big words are gone before the next panel comes up")
 	root.remove_child(view)

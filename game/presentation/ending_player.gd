@@ -1028,15 +1028,20 @@ func _fade(id: String, alpha: float) -> void:
 	if _materials.has(id): (_materials[id] as StandardMaterial3D).albedo_color.a = clampf(alpha, 0.0, 1.0)
 	if _item_fades.has(id): (_item_fades[id] as RefCounted).set_alpha(alpha)
 
-## Puts a prop that stays with a pip on it: at the spec's "on" from its feet, facing out of its back. A print of ink takes the shape of
-## the body there (kit/ink_circle.gd stamp()).
+## Puts a prop that stays with a pip on it: at the spec's "on" from its feet, facing out of its back.
 func _put_on(node: Node3D, spec: Dictionary) -> void:
 	var body: Node3D = _world.actors[slots[str(spec.stays)]].upper_body
 	node.reparent(body, false)
 	node.transform = _on_pip(spec)
-	if str(spec.get("spec", {}).get("kind", "")) == "ink_circle": LazyScripts.fetch("res://presentation/kit/ink_circle.gd").stamp(node, body)
+	_print_on(node, spec, body)
 
-## Hands the built prop `id` to the pip that wears it: it moves with the body from here, and no step places it.
+## A print of ink takes the shape of the body it is on (kit/ink_circle.gd stamp()).
+func _print_on(node: Node3D, spec: Dictionary, body: Node3D) -> void:
+	var Ink: GDScript = LazyScripts.fetch("res://presentation/kit/ink_circle.gd")
+	if str(spec.get("spec", {}).get("kind", "")) in Ink.PRINTS: Ink.stamp(node, body)
+
+## Hands the built prop `id` to the pip that wears it: it moves with the body from here, and no step places it. One on a part of a
+## character is a part of that character by its id, so an actor step's "parts" shows one that is not "shown".
 func _wear(id: String, spec: Dictionary) -> void:
 	var node: Node3D = _props[id]
 	_props.erase(id)
@@ -1053,7 +1058,9 @@ func _wear(id: String, spec: Dictionary) -> void:
 		node.reparent(part, false)
 		placed = (character.global_transform.affine_inverse() * part.global_transform).affine_inverse() * placed
 	node.transform = placed
-	node.visible = true
+	node.name = id
+	node.visible = bool(spec.get("shown", true))
+	_print_on(node, spec, _world.actors[slots[wearer]].upper_body if slots.has(wearer) else _placed[wearer])
 	_worn.append(node)
 
 ## What floats rings the water as a boat does, from the middle of its hull, where it first is (`waters.ripple_from`, the shared look).
@@ -1520,17 +1527,16 @@ static func _waterline_cuts(mesh: Mesh, level: float) -> Array[Rect2]:
 				if joined < 0: boxes.append(Rect2(point, Vector2.ZERO))
 	return boxes
 
-## A rope from its fixed end to a tie on another prop (EndingScene "rope"): a
+## A rope from its top (a point, or a place on a prop that takes it along) to a tie on another prop (EndingScene "rope"): a
 ## little tube through points that sag while the rope is longer than the gap
 ## and are straight when it is not; after the scene's mark named by "twang"
 ## it hums for a moment while taut. Rebuilt every frame (a few dozen faces).
 func _draw_rope(node: MeshInstance3D, spec: Dictionary, now: Dictionary) -> void:
 	var origin: Vector3 = compiled.get("origin_point", Vector3.ZERO)
-	var from := _spec_point(spec.get("from", [0, 0, 0]))
+	var from: Vector3 = (_props[spec.from] as Node3D).transform * _spec_point(spec.get("hangs", [0, 0, 0])) if spec.from is String else _spec_point(spec.from) + origin
 	var raft: Node3D = _props.get(str(spec.to))
 	var tie := _spec_point(spec.get("tie", [0, 0, 0]))
 	var to: Vector3 = raft.position + Basis(Vector3.UP, raft.rotation.y) * tie
-	from += origin
 	var length := float(spec.length)
 	var gap := from.distance_to(to)
 	var sag := 0.0 if gap >= length else minf(0.9, 0.5 * sqrt(length * length - gap * gap))

@@ -148,8 +148,8 @@ extends RefCounted
 ## More prop shapes: "ring" (size [radius]) is a goal's flat cream ring that
 ## glows lit by its alpha (a spot a pip stands on); "outline" (a "style") is
 ## that carried item's dotted outline lying flat (the pedestal's, for a spot
-## that wants the item set there); "rope" ({"from": a point, "to": a prop id,
-## "length": metres}) is a rope from the point to the prop, hanging slack while
+## that wants the item set there); "rope" ({"from": a point, or a prop's id with "hangs": the place on it, "to": a prop id,
+## "length": metres}) is a rope from there to the prop, hanging slack while
 ## the prop is nearer than its length and drawn straight once it is not.
 ## Scenes that wait for the player (a one-button prompt, as the Falls' Jump)
 ## use marks, which are only names for moments:
@@ -374,7 +374,7 @@ static func check(data: Dictionary) -> String:
 		elif prop.shape in ["item", "outline"]:
 			if str(prop.get("style", "")).is_empty(): return "%s prop %s needs a style" % [prop.shape, id]
 		elif prop.shape == "rope":
-			if not _point(prop.get("from")) is Vector3 or not props.has(str(prop.get("to", ""))) or float(prop.get("length", 0.0)) <= 0.0: return "rope prop %s needs from, a to prop and a length" % id
+			if not (_point(prop.get("from")) is Vector3 or props.has(prop.get("from"))) or not props.has(str(prop.get("to", ""))) or float(prop.get("length", 0.0)) <= 0.0: return "rope prop %s needs from, a to prop and a length" % id
 		elif prop.shape == "motes":
 			var bad := Motes.problem(prop)
 			if not bad.is_empty(): return "prop %s: %s" % [id, bad]

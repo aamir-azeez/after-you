@@ -22,6 +22,8 @@ const WORDS := 46
 const NAME := 34
 const TALL := 200.0
 const SECONDS := 0.5
+## With the next words on the other side the dark goes first, in so many seconds, and then comes up over there.
+const CLEARS := 0.3
 
 var reduced := false
 var words := Label.new()
@@ -32,6 +34,8 @@ var _more := GoOn.new()
 var _amount := 0.0
 var _open := false
 var _side := 1.0
+## The side that is dark now.
+var _dark := 1.0
 ## The camera is still on its way: no name and no words yet.
 var _waiting := false
 ## () -> {slot: the name of its player} (talk_cast.gd who()).
@@ -72,11 +76,17 @@ func say(id: String, text: String, side: float) -> void:
 	words.visible_characters = 0
 	_more.visible = false
 	answers.close()
-	(shade.material as ShaderMaterial).set_shader_parameter("side", side)
+	if _amount <= 0.0: _darken(side)
 	_place()
+
+func _darken(side: float) -> void:
+	_dark = side
+	(shade.material as ShaderMaterial).set_shader_parameter("side", side)
 
 func hold_words(on: bool) -> void:
 	_waiting = on
+	# There with a cut, or already: the dark is on the right side from the first frame.
+	if not on and _dark != _side: _darken(_side)
 	_place()
 
 func ask(replies: Array) -> void:
@@ -98,7 +108,9 @@ func shown() -> bool:
 	return _open
 
 func _process(delta: float) -> void:
-	_amount = move_toward(_amount, 1.0 if _open else 0.0, delta / (0.12 if reduced else SECONDS))
+	var crosses := _open and _dark != _side
+	_amount = move_toward(_amount, 1.0 if _open and not crosses else 0.0, delta / (0.12 if reduced else CLEARS if crosses else SECONDS))
+	if crosses and _amount <= 0.0: _darken(_side)
 	_place()
 
 func _place() -> void:
@@ -107,9 +119,9 @@ func _place() -> void:
 	(shade.material as ShaderMaterial).set_shader_parameter("amount", smoothstep(0.0, 1.0, _amount))
 	modulate.a = _amount
 	var x := RIGHT if _side > 0.0 else LEFT
-	_name.visible = _open and not _waiting
+	_name.visible = _open and not _waiting and _dark == _side
 	words.visible = _name.visible
-	_more.modulate.a = 0.0 if _waiting else 1.0
+	_more.modulate.a = 1.0 if _name.visible or not _open else 0.0
 	_name.position = Vector2(x, TOP)
 	_name.size = Vector2(COLUMN, 44)
 	words.position = Vector2(x, TOP + 52.0)

@@ -3,7 +3,8 @@ extends RefCounted
 ## a walk, then the talk's pictures. Points are the level's own, in metres.
 const BITS := "res://assets/models/story_bits.glb"
 const SCHOOL := "res://assets/models/school_bits.glb"
-const WICKER = preload("res://content/story/turn_of_the_tide.gd").WICKER
+const Tide = preload("res://content/story/turn_of_the_tide.gd")
+const WICKER = Tide.WICKER
 const SAND := -0.21
 ## The terrace's height.
 const UP := 0.48
@@ -27,13 +28,15 @@ const AT_ROPE := [20.7, 0.0, 6.6]
 ## Out on the sand, clear of the wall and of whoever is beside it.
 const BELL := [20.6, SAND, 2.0]
 const HUNG := [20.6, 1.25, 1.88]
-const ROPE_TOP := [20.6, 0.81, 1.88]
+## The end of its clapper, from where it hangs.
+const CLAPPER := [0.0, -0.37, 0.0]
 ## A view.
 const BELL_VIEW := [19.95, 0.6, 2.85]
 const CRAB_SPOT := [16.75, 0.0, 4.1]
 ## What it turns to, a little toward the lens.
 const CRAB_FACES := [18.6, 0.0, 6.4]
-const KEEPER_SPOT := [16.75, 0.0, 2.55]
+## Past its claws from the lens.
+const KEEPER_SPOT := [17.02, 0.0, 2.5]
 ## Out of the way of the steps until they are down.
 const ASIDE := [16.4, 0.0, 2.95]
 const OTTER_SPOT := [22.9, SAND, 2.15]
@@ -44,6 +47,10 @@ const ON_SHELL := [16.82, 0.6, 3.885]
 const IN_HAND := [-0.43, 0.35, 0.2]
 ## The end of an arm, in the arm's own space.
 const GRIP := [-0.4, -0.245, 0.336]
+## Where a card's foot is, held by its top edge.
+const PAW := [-0.03, -0.4, 0.5]
+## The bare side of its shell, from its feet.
+const ON_CRAB := [0.129, 0.578, 0.117]
 const CARRIED := [-0.69, 0.08, 0.06]
 ## It turns with him from IN_FROM to ELDER_FACES, and is square on the bench after it.
 const SQUARE := -60.0
@@ -65,7 +72,7 @@ const DATA := {
 		"frame": {"shape": "kit", "spec": {"kind": "bell_frame"}, "at": BELL, "stays": true},
 		"bell": {"shape": "kit", "spec": {"kind": "hung_bell"}, "at": HUNG, "stays": true},
 		"grip": {"shape": "cylinder", "size": [0.05, 0.16], "color": "8a5a3a", "at": [20.6, 0.3, 2.0], "hand": {"part": "ArmL", "at": GRIP}, "stays": true},
-		"rope": {"shape": "rope", "from": ROPE_TOP, "to": "grip", "length": 1.45, "stays": true},
+		"rope": {"shape": "rope", "from": "bell", "hangs": CLAPPER, "to": "grip", "length": 1.45, "stays": true},
 		"bench": {"shape": "kit", "spec": {"kind": "bench", "size": 1.25}, "at": BENCH, "stays": true},
 		"cloth": {"shape": "kit", "spec": {"kind": "rug", "width": 176, "depth": 76, "color": RED}, "at": [18.6, 0.0, CLOTH_Z], "stays": true},
 		"basket": {"shape": "model", "model": SCHOOL, "part": "lunch_basket", "colors": WICKER, "scale": 1.3, "at": [22.5, 0.1, 3.4], "rot": [0, SQUARE, 0], "stays": true},
@@ -85,7 +92,8 @@ const DATA := {
 		"spoon_3": {"shape": "model", "model": BITS, "part": "spoon", "colors": FOOD, "at": [18.6, 0.5, 2.98], "rot": [0, 90, 0], "shown": false, "scale": 1.8, "stays": true},
 		"lamp": {"shape": "kit", "spec": {"kind": "lantern", "size": 1.35}, "at": [21.7, SAND, 1.8], "stays": true},
 		"pool": {"shape": "kit", "spec": {"kind": "light_pool", "radius": 130}, "at": [19.6, 0.02, 3.5], "stays": true},
-		"card": {"shape": "model", "model": BITS, "part": "card", "colors": {"paper": "f4ecd8", "ink": "6a4bb5"}, "at": [15.65, 0.4, 2.6]},
+		"card": {"shape": "model", "model": BITS, "part": "card", "colors": {"paper": "f4ecd8", "ink": "6a4bb5"}, "at": [15.65, 0.4, 2.6], "hand": {"part": "ArmL", "at": PAW}},
+		"print": {"shape": "kit", "spec": Tide.PICTURE, "on": "crab", "part": "Shell", "at": ON_CRAB, "rot": [38, 0, 0], "shown": false},
 	},
 	"steps": [
 		{"do": "camera", "frame": ["carrier", "other"], "margin": 1.3, "time": 0.8},
@@ -182,7 +190,7 @@ const DATA := {
 		{"do": "talk_on"},
 		# Picture 2.
 		{"do": "camera", "at": [16.9, 0.45, 3.6], "size": 1.9, "time": 0.0},
-		{"do": "prop", "id": "lid", "tilt": [0, 0], "time": 0.5, "ease": "inout"},
+		{"do": "prop", "id": "lid", "tilt": [0, 0], "time": 0.0},
 		{"do": "actor", "id": "crab", "toward": LENS, "together": true},
 		{"do": "actor", "id": "keeper", "to": AT_SHELL, "speed": 1.0, "toward": LENS},
 		{"do": "wait", "time": 0.3},
@@ -191,7 +199,7 @@ const DATA := {
 		{"do": "wait", "time": 2.12},
 		{"do": "sound", "cue": "keeper_thump"},
 		{"do": "shake", "amount": 0.5, "for": 0.4},
-		{"do": "actor", "id": "crab", "parts": {"MarkStamp": true}, "together": true},
+		{"do": "actor", "id": "crab", "parts": {"print": true}, "together": true},
 		{"do": "wait", "time": 1.9},
 		{"do": "actor", "id": "keeper", "to": AT_SHELL, "arc": 0.2, "speed": 1.8, "together": true},
 		{"do": "wait", "time": 0.9},

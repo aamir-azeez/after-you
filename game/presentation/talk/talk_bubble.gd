@@ -1,7 +1,7 @@
 extends Control
 ## A character's line over their head while the level plays on, never to be taken for a real player's chat (chat_bubble.gd).
-## This part keeps beside the speaker, stays on the screen, keeps off the controls and takes no touch; how it looks is LOOK, one
-## script to swap for another look.
+## This part takes a place by the speaker, clear of everybody and of the controls, stays exactly there on the screen for as long as
+## the line is up, and takes no touch; how it looks is LOOK, one script to swap for another look.
 const LOOK = preload("res://presentation/talk/talk_bubble_plank.gd")
 const POP := 0.24
 const EDGE := 18.0
@@ -15,14 +15,10 @@ const OVER := 1.5
 const LABEL_TALL := 36.0
 ## The one whose top is this near (px) under the point a bubble belongs to is its speaker.
 const OWN := 60.0
-## It keeps still on the screen while its speaker steps, hops and turns: only one who has gone this far from under it (px across
-## and down, or half its own width when that is more) is followed, and it rests again once it is that near them.
-const HOLDS := Vector2(90.0, 44.0)
-const NEAR := 0.5
-const SLOW := 24.0
-## How quickly it comes along (a second), with no jerk at either end, and how quickly its tail does.
-const COMES := 6.0
+## How quickly its tail turns after the speaker (a second).
 const TURNS := 9.0
+## The line of somebody out of the picture stands here in it (a share of it each way): never in the corner nearest to them.
+const NOBODY_BY := Vector2(0.5, 0.34)
 ## After every camera writer, as chat_bubble.gd's.
 const FOLLOW_PRIORITY := 200
 
@@ -38,10 +34,10 @@ var _look: Control
 var _age := 0.0
 var _gone := -1.0
 var _scale := 1.0
-## Where it is on the screen, INF before its first place, how far that should be from over its speaker's head, and its speed there.
-var _at := Vector2.INF
-var _aside := Vector2.ZERO
-var _speed := Vector2.ZERO
+## Where the line before it stood on the screen, INF for none: it takes that place too when nobody is in it.
+var after := Vector2.INF
+## Where it is on the screen, INF before it is first seen.
+var stands := Vector2.INF
 ## Where its tail points.
 var _tip := Vector2.INF
 
@@ -68,13 +64,12 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 	# One that fades stays where it was read: whoever said it may be gone to the next stage already.
-	var fades := _gone >= 0.0 and _at != Vector2.INF
-	if not fades:
+	if _gone < 0.0 or stands == Vector2.INF:
 		var at: Variant = follow.call() if follow.is_valid() else null
-		# A scene that cut away from who speaks takes the bubble with them.
-		visible = at is Vector2 and (not room.is_valid() or (room.call() as Rect2).has_point(at))
+		# A scene that cut away from who speaks takes the bubble with them; in play it stays, wherever the view and they go.
+		visible = (at is Vector2 or (stands != Vector2.INF and not room.is_valid())) and (not room.is_valid() or (room.call() as Rect2).has_point(at))
 		# Its pop starts when it is first seen.
-		if visible: place(at, delta)
+		if visible: place(at if at is Vector2 else _tip, delta)
 	if not visible: return
 	_age += delta
 	var k := 1.0 if reduced else clampf(_age / POP, 0.0, 1.0)
@@ -82,8 +77,8 @@ func _process(delta: float) -> void:
 	scale = Vector2.ONE * maxf(grown, 0.05) * _scale
 	modulate.a = (clampf(_age / 0.12, 0.0, 1.0)) * (1.0 - clampf(_gone / 0.16, 0.0, 1.0) if _gone >= 0.0 else 1.0)
 
-## Stands with its tail at `at`, inside the parent and, as it comes up, off whatever it must not cover. The side it takes then
-## it keeps until its line is over, whoever walks and wherever the view goes: a line that changes sides can't be read.
+## Stands with its tail at `at`, inside the parent and, as it comes up, off whatever it must not cover. That place it keeps until its
+## line is over, whoever walks and wherever the view goes: a line that moves can't be read. Only its tail turns after the speaker.
 func place(at: Vector2, delta := 0.0) -> void:
 	var whole := (get_parent() as Control).size
 	_scale = clampf(minf(whole.x / 1600.0, whole.y / 720.0), 0.7, 1.4)
@@ -92,40 +87,26 @@ func place(at: Vector2, delta := 0.0) -> void:
 	var out: Vector4 = _look.margin * _scale
 	var box := size * _scale + Vector2(out.x + out.z, out.y + out.w)
 	var inside := Rect2(into.position + Vector2.ONE * EDGE, Vector2(maxf(into.size.x - EDGE * 2.0, box.x), maxf(into.size.y - EDGE * 2.0, box.y)))
-	var spot := _within(Rect2(at - Vector2(out.x + size.x * _scale * 0.5, box.y), box), inside)
-	if _at == Vector2.INF:
-		_at = _clear(spot, avoid.call() if avoid.is_valid() else [], inside, at).position
-		_aside = _at - spot.position
+	if stands == Vector2.INF:
+		stands = _first_place(at, box, out.x + size.x * _scale * 0.5, inside)
 		_tip = at
-	else:
-		_come_along(_within(Rect2(spot.position + _aside, box), inside).position, delta)
-		_tip = at if reduced else _tip.lerp(at, 1.0 - exp(-delta * TURNS))
-	var body := _at + Vector2(out.x, out.y)
+	else: _tip = at if reduced else _tip.lerp(at, 1.0 - exp(-delta * TURNS))
+	# A screen that turned or was made smaller still holds it.
+	stands = _within(Rect2(stands, box), inside).position
+	var body := stands + Vector2(out.x, out.y)
 	var tip := (_tip - body) / _scale
 	pivot_offset = Vector2(clampf(tip.x, 0.0, size.x), size.y)
 	position = body - pivot_offset * (1.0 - _scale)
 	_look.point(tip)
 
-## Along with its speaker, whose place for it is `place_now`, no further than it takes for them to be under it again: one who walks
-## to and fro below it, or a view that swings, moves it nowhere.
-func _come_along(place_now: Vector2, delta: float) -> void:
-	var holds := Vector2(maxf(HOLDS.x, size.x * 0.5), HOLDS.y) * _scale
-	var low := place_now - holds
-	var high := place_now + holds
-	# One beside them, not over them, never has them come out on its other side.
-	if _aside.x > size.x * 0.5 * _scale: low.x = maxf(low.x, place_now.x - _aside.x)
-	elif _aside.x < -size.x * 0.5 * _scale: high.x = minf(high.x, place_now.x - _aside.x)
-	var to := _at.clamp(low, high)
-	if reduced or (_at.distance_to(to) < NEAR and _speed.length() < SLOW):
-		_at = to
-		_speed = Vector2.ZERO
-		return
-	# A spring that never swings past, worked out whole so any frame length ends in the same place.
-	var off := _at - to
-	var push := (_speed + off * COMES) * delta
-	var left := exp(-COMES * delta)
-	_at = to + (off + push) * left
-	_speed = (_speed - push * COMES) * left
+## Where the line before it stood, as near there as is free, or else by its speaker's head at `at`. `middle`: how far along it its own middle is.
+func _first_place(at: Vector2, box: Vector2, middle: float, inside: Rect2) -> Vector2:
+	var taken: Array = avoid.call() if avoid.is_valid() else []
+	if after != Vector2.INF:
+		var kept := _within(Rect2(after, box), inside)
+		return _clear(kept, taken, inside, kept.get_center()).position
+	var by := at if inside.has_point(at) else inside.position + inside.size * NOBODY_BY
+	return _clear(_within(Rect2(by - Vector2(middle, box.y), box), inside), taken, inside, by).position
 
 static func _within(spot: Rect2, inside: Rect2) -> Rect2:
 	spot.position = spot.position.clamp(inside.position, inside.end - spot.size)

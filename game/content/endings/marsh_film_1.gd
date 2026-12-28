@@ -18,11 +18,11 @@ const UP_MORE := [-0.2, 0.692, -0.31]
 const ON_DESK := [0.0, 0.69, 0.0]
 const BAG_AT := [-0.25, 0.69, 0.165]
 const BAG_SIZE := 0.65
-## Where the pips stand at the desk.
-const LEFT := [1.2, 0.0, 0.25]
-const RIGHT := [1.95, 0.0, 0.25]
+## Where the pips stand at the desk, side by side to the lens, so neither talks behind the other.
+const LEFT := [1.1, 0.0, 0.45]
+const RIGHT := [1.95, 0.0, -0.1]
 ## The far end of the dock, all six legs on it.
-const CRAB_SPOT := [2.85, 0.0, 0.25]
+const CRAB_SPOT := [2.85, 0.0, -0.3]
 ## The cabin, turned to the camera by TURN degrees.
 const TURN := 16.7
 const LEAN := 60.0
@@ -98,7 +98,10 @@ const DATA := {
 		{"do": "shake", "amount": 1.0, "for": 0.5},
 		{"do": "pose", "who": "carrier", "face": "surprised", "for": 0.9},
 		{"do": "pose", "who": "other", "face": "wow", "for": 0.9},
-		{"do": "wait", "time": 0.7},
+		# Down on the stool again as the stamp comes up.
+		{"do": "wait", "time": 0.35},
+		{"do": "prop", "id": "keeper", "to": UP, "time": 0.3},
+		{"do": "wait", "time": 0.35},
 		{"do": "camera", "at": [0.0, 1.0, 0.05], "size": 1.35, "time": 0.7},
 		{"do": "wait", "time": 1.5},
 		{"do": "camera", "at": [1.35, 0.95, 0.15], "size": 3.4, "time": 0.7},
@@ -117,12 +120,14 @@ const DATA := {
 		{"do": "wait", "time": 0.2},
 		{"do": "prop", "id": "ring", "show": false},
 		{"do": "wait", "time": 0.3},
+		{"do": "prop", "id": "bag", "follow": "other", "hold": FogMarsh.THROUGH, "time": 0.6},
 		{"do": "scene", "of": "fog_marsh", "from": {"do": "pose", "who": "carrier", "hidden": true}, "until": {"do": "pose", "who": "other", "fade": 0.0, "time": 0.45}},
 		{"do": "pose", "who": "other", "fade": 0.0, "time": 0.45},
-		# Hidden rather than faded: a prop that fades is drawn see-through.
-		{"do": "prop", "id": "bag", "show": false},
-		{"do": "prop", "id": "bag_eyes", "show": false},
+		{"do": "prop", "id": "bag", "alpha": 0.0, "time": 0.45},
+		{"do": "prop", "id": "bag_eyes", "alpha": 0.0, "time": 0.45},
 		{"do": "wait", "time": 0.5},
+		{"do": "prop", "id": "bag", "show": false, "alpha": 1.0},
+		{"do": "prop", "id": "bag_eyes", "show": false, "alpha": 1.0},
 		{"do": "scene", "of": "fog_marsh", "from": {"do": "pose", "who": "other", "hidden": true}, "until": {"do": "prop", "id": "trail_2", "alpha": 0.7, "scale": 0.8, "time": 0.2}},
 		{"do": "caption", "text": PlayerCopy.ENDING_NEXT_SPACE, "for": 3.2},
 		{"do": "scene", "of": "fog_marsh", "from": {"do": "prop", "id": "trail_2", "alpha": 0.7, "scale": 0.8, "time": 0.2}, "until": {"do": "prop", "id": "flame_out", "alpha": 0.0, "scale": 0.4, "time": 0.6}},

@@ -2513,11 +2513,17 @@ func _seat(id: String, spot: Dictionary) -> void:
 	if spot.has("sound"): sound_places.append({"sound": str(spot.sound), "at": (talker.get_parent() as Node3D).position + talker.position, "stages": [], "by": talker})
 
 ## Gives `talker` the thing called `thing`, built of kit/props.gd rows: a part of it like its model's own (show_parts()), and
-## no prop of the stage's dressing.
+## no prop of the stage's dressing. A part its model already calls that gives way to it: the thing is where that part was.
 func _hand(talker: Node3D, thing: String, rows: Array) -> void:
 	var node := Node3D.new()
+	var own := talker.find_child(thing, true, false) as Node3D
+	if own != null:
+		own.name = thing + "Own"
+		own.hide()
+		# At its size in the level, whatever units the model is made in.
+		node.transform = own.transform.scaled_local(Vector3.ONE / LazyScripts.fetch("res://presentation/kit/wear_fit.gd").relative(talker, own).basis.get_scale())
 	node.name = thing
-	talker.add_child(node)
+	(talker if own == null else own.get_parent()).add_child(node)
 	for row: Dictionary in rows: Props.build(row, node, 0.0, true).remove_meta("dressing_kind")
 
 ## Props from the dressing data: visual only, never collision or state. A
@@ -2576,7 +2582,7 @@ func _seat_riders() -> void:
 		var rider := Props.build(row.spec, on, 0.0, bool(dressing.get("lit", true)))
 		rider.position += Vector3(float(row.at[0]), float(row.at[1]), float(row.at[2]))
 		rider.set_meta(&"rider", id)
-		if str(row.spec.kind) == "ink_circle": Props.InkCircle.stamp(rider, on)
+		if str(row.spec.kind) in Props.InkCircle.PRINTS: Props.InkCircle.stamp(rider, on)
 
 ## A firefly is a tiny four-sided bead (8 triangles; the shared sphere has 288, and 44 of them were a fifth of a frame's triangles).
 static func _firefly_mesh() -> SphereMesh:

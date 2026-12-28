@@ -17,6 +17,8 @@ const LUNCH := {"Lunch": [{"kind": "story_bit", "model": "school_bits", "part": 
 ## The colour of the prints.
 const PRINT := "8d74a4"
 
+## On the end of the stamp, and what it prints.
+const PICTURE := {"kind": "stamp_print", "stamp": "turn-of-the-tide", "width": 15.5}
 const DATA := {
 	"opening": "tide_film_2",
 	"ending": "tide_film_1",
@@ -40,7 +42,7 @@ const DATA := {
 				{"at": [2080, 150], "y": SAND, "yaw": 0},
 			],
 		},
-		"keeper": {"*": {"at": [2150, 512], "y": -8, "yaw": -20}},
+		"keeper": {"*": {"at": [2150, 512], "y": -8, "yaw": -20, "carries": {"StampPicture": [PICTURE]}}},
 		"otter": {"*": {"at": [2052, 538], "y": SAND, "yaw": 80, "parts": {"Parcel": false}}},
 	},
 	"props": {"*": [
