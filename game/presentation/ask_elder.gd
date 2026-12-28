@@ -13,7 +13,6 @@ const Registry = preload("res://services/chapter_registry.gd")
 const LevelWords = preload("res://services/level_words.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
-const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ELDER := "elder"
 
 ## The level (relay_preview.gd).
@@ -60,7 +59,7 @@ func _can_ask() -> bool:
 func update() -> void:
 	if not on(): return
 	var shown := _can_ask()
-	level.controls.show_elder(shown, Whistles.shared().count() if shown else 0, shown and heard() > 0, ask)
+	level.controls.show_elder(shown, Whistles.shared().count() if shown else 0, heard() if shown else 0, steps().size() if shown else 0, ask)
 
 ## The level went back to its first stage: a new run. A Hard one has no hints of its own to forget.
 func level_restarted() -> void:
@@ -90,25 +89,31 @@ func next() -> void:
 	var step := heard()
 	level.level_talk.visit(_call, {"id": "hint", "speaker": ELDER, "mood": "normal", "text": steps()[step - 1], "view": "level", "dots": [step, steps().size()]})
 
-## Stops the turn for a card over the level. `shown` is that card: closing it plays on.
-func _hold_for(card: Callable) -> void:
-	if not level._persist_draft(): return
+## Stops the turn for a card over the level. False, with nothing stopped, when the turn could not be saved.
+func _stop_turn() -> bool:
+	if not level._persist_draft(): return false
 	level._hand_solo_time()
 	level.play_chat.close_picker()
 	level.stick.release()
+	# An open throw aim waits, frozen, as under a pause; _start_play lets it sweep on.
+	if level.ability_turn.throw_aiming(): level.controls.throw_aim.hold(true)
 	level.mode = "paused"
 	level.running = false
 	level.hud.visible = false
-	var shown: Control = card.call()
-	if shown == null: _play_on()
-	else: shown.closed.connect(_play_on)
+	return true
+
+## A card has come up over the level: the turn waits behind it, and goes on as it closes.
+func _wait_behind(card: Control) -> void:
+	if level.mode == "play" and _stop_turn(): card.closed.connect(_play_on)
 
 func _play_on() -> void:
 	if is_instance_valid(level) and level.is_inside_tree() and level.mode == "paused": level._start_play()
 
 func _open_card() -> void:
+	if not _stop_turn(): return
 	var card: Script = LazyScripts.fetch("res://presentation/hint_card.gd")
-	_hold_for(func() -> Control: return card.open(level.controls.ui, steps(), heard(), Whistles.shared().count(), next))
+	var shown: Control = card.open(level.controls.ui, steps(), heard(), Whistles.shared().count(), next)
+	shown.closed.connect(_play_on)
 
 ## None left: the one buy card, or why it can't open now.
 func _buy() -> void:
@@ -118,7 +123,8 @@ func _buy() -> void:
 		level._toast(_why("items_disabled"))
 		return
 	var buying: Script = LazyScripts.fetch("res://presentation/item_buy.gd")
-	_hold_for(func() -> Control: return buying.open(level.controls.ui, host, Items.WHISTLE, update, null, 1, false))
+	# Every card it opens, also the one it opens again after a pack or a new price, stops the turn.
+	buying.open(level.controls.ui, host, Items.WHISTLE, update, null, 1, false, _wait_behind)
 
 static func _why(code: String) -> String:
 	return LazyScripts.fetch("res://presentation/item_buy.gd").error_line(code)

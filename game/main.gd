@@ -1068,6 +1068,8 @@ func _follow_identity() -> void:
 	var scope := _names_scope()
 	if not scope.is_empty() and capabilities_refresh != null: capabilities_refresh.identity_ready(Wardrobe.scope_key(str(scope.server), str(scope.owner)))
 	Wardrobe.shared().follow()
+	# Whistles blown before anybody was signed in are this player's, before they are sent.
+	if not scope.is_empty(): Whistles.shared().adopt(str(scope.server), str(scope.owner))
 	_refresh_home_pollen()
 	wardrobe_flow.sync_pending()
 

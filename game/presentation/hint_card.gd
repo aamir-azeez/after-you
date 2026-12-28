@@ -29,7 +29,7 @@ static func open(parent: Control, steps: PackedStringArray, heard: int, have: in
 		button.name = "AskNext"
 		button.custom_minimum_size.y = 54.0
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ItemButton.paint(button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "font_size": 18})
+		ItemButton.paint(button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "badge": true, "font_size": 18})
 		button.pressed.connect(func() -> void:
 			card.close(false)
 			ask.call())

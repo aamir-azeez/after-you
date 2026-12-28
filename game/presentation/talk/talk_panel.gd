@@ -5,6 +5,8 @@ const Plank = preload("res://presentation/talk/talk_plank.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Answers = preload("res://presentation/talk/talk_answers.gd")
 const GoOn = preload("res://presentation/talk/talk_go_on.gd")
+const StepDots = preload("res://presentation/kit/step_dots.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const CREAM := Color("fdf1d8")
 const LEFT := 160.0
 const TALL := 168.0
@@ -16,9 +18,11 @@ const HIDDEN_DROP := 330.0
 const RISE := 0.45
 const FALL := 0.3
 const WORDS := 31
-## The row under a line that is one of several ("dots": [which, of how many]).
-const DOT := 6.0
-const DOT_APART := 24.0
+## A line that is one of several hints ("dots": [which, of how many]) says so on its name plate, away from the tap to go
+## on: dots filled up to this one, and "1 of 2".
+const DOT := 10.0
+const DOT_APART := 27.0
+const COUNT_SIZE := 25
 
 var reduced := false
 var sticker: Control
@@ -29,7 +33,8 @@ var _plank: Control = Plank.new(Plank.DARK, 24.0, 3.0)
 var _tab: Control = Plank.new(Plank.paint(Color("4d7a3a")), 12.0, 9.0)
 var _tab_text := Label.new()
 var _more := GoOn.new()
-var _dots := Control.new()
+var _dots := StepDots.new()
+var _count := Label.new()
 var _dots_of: Array = []
 var _heading := Cast.heading()
 var _up := 0.0
@@ -66,9 +71,13 @@ func _init(sticker_: Control) -> void:
 	words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_root.add_child(words)
 	_root.add_child(_more)
-	_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dots.draw.connect(_draw_dots)
-	_root.add_child(_dots)
+	_tab.add_child(_dots)
+	_count.name = "HintCount"
+	_count.add_theme_font_override("font", Cast.body())
+	_count.add_theme_font_size_override("font_size", COUNT_SIZE)
+	_count.add_theme_color_override("font_color", CREAM)
+	_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_tab.add_child(_count)
 	_root.add_child(answers)
 	_root.add_child(sticker)
 	sticker.size = Vector2(STICKER, STICKER)
@@ -87,7 +96,11 @@ func say(id: String, mood: String, text: String, replies: Array, dots: Array = [
 	sticker.show_speaker(id, mood)
 	_asked = not replies.is_empty()
 	_dots_of = dots
-	_dots.queue_redraw()
+	_dots.visible = not dots.is_empty()
+	_count.visible = not dots.is_empty()
+	if not dots.is_empty():
+		_dots.show_steps(int(dots[0]), int(dots[1]), DOT, DOT_APART, CREAM)
+		_count.text = PlayerCopy.HINT_COUNT % [int(dots[0]), int(dots[1])]
 	_more.visible = false
 	answers.close()
 	if _up <= 0.0: _wide = _wide_to(_asked)
@@ -138,13 +151,6 @@ func _fit() -> void:
 func _text_left() -> float:
 	return 200.0 if sticker.has(sticker.who) else 54.0
 
-func _draw_dots() -> void:
-	if _dots_of.is_empty(): return
-	for index in int(_dots_of[1]):
-		var at := Vector2(DOT + index * DOT_APART, 0)
-		if index + 1 == int(_dots_of[0]): _dots.draw_circle(at, DOT, CREAM, true, -1.0, true)
-		else: _dots.draw_circle(at, DOT - 1.0, Color(CREAM, 0.45), false, 2.0, true)
-
 func _process(delta: float) -> void:
 	_up = move_toward(_up, 1.0 if _rising() else 0.0, delta / (0.12 if reduced else (RISE if _rising() else FALL)))
 	_wide = _wide_to(_asked) if reduced else lerpf(_wide, _wide_to(_asked), 1.0 - exp(-delta * 12.0))
@@ -164,13 +170,21 @@ func _place() -> void:
 	_plank.position = Vector2(LEFT, top)
 	_plank.size = Vector2(_wide, TALL)
 	_tab.position = Vector2(LEFT + left - 4.0, top - 24.0)
-	_tab.size = Vector2(maxf(150.0, _heading.get_string_size(_tab_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 72.0), 48.0)
+	var named := maxf(150.0, _heading.get_string_size(_tab_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 72.0)
+	# The plate grows to the right for the hint's dots and count.
+	var counted := 0.0
+	if _dots.visible:
+		var words_wide := Cast.body().get_string_size(_count.text, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_SIZE).x
+		_dots.position = Vector2(named - 18.0, 24.0 - DOT)
+		_count.position = Vector2(_dots.position.x + _dots.size.x + 12.0, 0)
+		_count.size = Vector2(words_wide, 48.0)
+		counted = _count.position.x + words_wide + 24.0 - named
+	_tab.size = Vector2(named + counted, 48.0)
 	_tab.rotation = deg_to_rad(-1.2)
-	_tab_text.size = _tab.size
+	_tab_text.size = Vector2(named, 48.0)
 	_tab_text.position = Vector2(0, -2)
 	words.position = Vector2(LEFT + left, top + 38.0)
 	words.size = Vector2(_wide - left - 34.0, 92.0)
-	_dots.position = Vector2(LEFT + left, top + TALL - 24.0)
 	_more.position = Vector2(LEFT + _wide - 112.0, 720.0 - BOTTOM - 30.0)
 	answers.position = Vector2(LEFT + WIDE_WITH_ANSWERS + 30.0, 0.0)
 	answers.size = Vector2(Answers.WIDE, 720.0 - BOTTOM - (TALL - Answers.height(2)) * 0.5)

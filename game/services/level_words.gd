@@ -35,8 +35,8 @@ static func line(chapter_key: String, value: String, solo: bool) -> String:
 	return PlayerCopy.from_canonical(value, solo) if said.is_empty() else said[0]
 
 ## A turn's hint as the free line of a level or its page: none with the story on, when Elder tells it (presentation/ask_elder.gd).
-static func free_hint(value: String, solo: bool) -> String:
-	return "" if Index.story_on() else PlayerCopy.from_canonical(value, solo)
+static func free_hint(said: String) -> String:
+	return "" if Index.story_on() else said
 
 ## Every step of a turn's hint, however many it has; today's one line when the story has no words for it.
 static func steps(chapter_key: String, value: String, solo: bool) -> PackedStringArray:

@@ -404,7 +404,7 @@ const CUES := {
 	# A small bell on the Bell Arch's top tier: a soft high chime, a step higher for each bell after the first.
 	"small_chime": {"clip": SMALL_CHIME, "range": Vector2(0.0, 4.0), "db": -8.0, "fixed": true},
 	# The whistle that calls Elder Cane: a soft two-note toot (presentation/whistle/whistle_call.gd).
-	"whistle_toot": {"clip": WHISTLE_TOOT, "range": Vector2(0.0, 0.0), "db": -3.0, "gain": Vector2(0.0, 0.0), "fixed": true, "priority": 2},
+	"whistle_toot": {"clip": WHISTLE_TOOT, "range": Vector2(0.0, 0.0), "db": 2.0, "gain": Vector2(0.0, 0.0), "fixed": true, "priority": 2},
 	# Quiet confirmations on screens, each at one exact pitch (a zero-width span):
 	# a pressed button, an item worn or taken off, a purchase the server
 	# confirmed, Pollen arriving, and a leaderboard top 10 by tier.

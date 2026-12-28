@@ -160,7 +160,7 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	turn_progress.reduced_motion = bool(settings.get("reduced_motion", false))
 	turn_progress.set_remaining(remaining, float(state.get("duration_ticks", 600)) / 30.0)
 	var message := str(state.get("message", ""))
-	hint_label.text = LevelWords.free_hint(message, solo)
+	hint_label.text = LevelWords.free_hint(PlayerCopy.from_canonical(message, solo))
 	var objective: Dictionary = state.get("objective_display", {})
 	# Open turns (they alone count turn_number) have no bell, so no card for it under a level's own name either.
 	# Hidden here: the snapshot keeps these words, which the replay goldens record.
@@ -224,8 +224,8 @@ func _place_elder() -> void:
 	elder_button.offset_left = elder_button.offset_right - elder_button.custom_minimum_size.x
 
 ## Ask Elder Cane, level with Pause: the item button for a whistle, `have` held, or with no price once there are hints to
-## read again (`heard`). `ask` runs from its tap.
-func show_elder(available: bool, have: int, heard: bool, ask: Callable) -> void:
+## read again (`heard` of the stage's `total`, shown as dots). `ask` runs from its tap.
+func show_elder(available: bool, have: int, heard: int, total: int, ask: Callable) -> void:
 	if not available:
 		if elder_button != null: elder_button.visible = false
 		return
@@ -240,10 +240,10 @@ func show_elder(available: bool, have: int, heard: bool, ask: Callable) -> void:
 		hud.add_child(elder_button)
 		elder_requested.connect(ask)
 	elder_button.visible = true
-	if _elder_shown == [have, heard]: return
-	_elder_shown = [have, heard]
+	if _elder_shown == [have, heard, total]: return
+	_elder_shown = [have, heard, total]
 	elder_button.custom_minimum_size.x = 0.0
-	ItemButton.paint(elder_button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "free": heard, "font_size": 17,
+	ItemButton.paint(elder_button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "free": heard > 0, "steps": [heard, total], "badge": true, "font_size": 17,
 		"ink": elder_button.get_theme_color("font_color")})
 	_place_elder()
 

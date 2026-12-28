@@ -20,7 +20,7 @@ const STICKERS := {
 	"normal": preload("res://assets/talk/elder/normal_0.webp"),
 }
 const MODEL := "res://assets/models/whistle.glb"
-const COLORS := {"wood": Color("c98d55"), "wood_dark": Color("8a5a36"), "slot_dark": Color("3d2817"),
+const COLORS := {"wood": Color("b87a44"), "wood_dark": Color("6e4327"), "slot_dark": Color("3d2817"),
 	"wood_light": Color("e9c28c"), "cord": Color("e58f86")}
 ## The talk panel's sticker: its side, and its left and bottom gaps in the 720 tall layout.
 const SIDE := 264.0
@@ -28,19 +28,23 @@ const LEFT := 112.0
 const BELOW := 32.0
 ## Where the chewing drawings lie on the talk's own sticker, in shares of its side: the same Elder at the same size.
 const CHEW := Rect2(21.0 / SIDE, 37.0 / SIDE, 219.0 / SIDE, 219.0 / SIDE)
-const WHISTLE_SIZE := 1.3
+const WHISTLE_SIZE := 1.62
 const WHISTLE_TURN := -0.62
 const WHISTLE_DROOP := -0.2
 
 ## Seconds into each version. pull: the whistle is out; blow: the toot; look: the pip looks round;
 ## peek: Elder starts up; settle: he heads for the panel; ready: he is there.
-const FULL := {"pull": 0.34, "blow": 0.64, "look": 1.2, "peek": 1.42, "notice": 2.34, "settle": 2.52, "ready": 2.98,
+const FULL := {"pull": 0.34, "blow": 0.64, "look": 0.95, "peek": 1.05, "notice": 1.7, "settle": 1.85, "ready": 2.3,
 	"notes": [0.66, 0.8, 0.95]}
 const SHORT := {"pull": 0.14, "blow": 0.16, "look": 0.45, "peek": 0.32, "notice": 0.32, "settle": 0.62, "ready": 0.92,
 	"notes": [0.18, 0.3]}
 const STILL := {"pull": 0.0, "blow": 0.05, "look": 0.6, "peek": 0.45, "notice": 0.45, "settle": 0.45, "ready": 0.6,
 	"notes": [0.05]}
 const NOTE_LIFE := 0.8
+## His cane taps as he heaves himself up, seconds after he starts (the first, long version only).
+const CANE := [0.05, 0.39]
+## Seconds the chewing drawing takes to become his own face as he notices.
+const WAKE := 0.14
 
 signal elder_coming
 signal ready_to_talk
@@ -61,6 +65,7 @@ var _running := false
 var _short := false
 var _tooted := false
 var _coming := false
+var _taps := 0
 var _art := Control.new()
 
 func _init() -> void:
@@ -89,6 +94,7 @@ func play(pip: Node3D, reduced_motion: bool, soundscape: Node = null, at := Rect
 	time = 0.0
 	_tooted = false
 	_coming = false
+	_taps = 0
 	_running = true
 	_yaw_from = pip.facing.rotation.y
 	_yaw_to = _yaw_from
@@ -140,6 +146,9 @@ func advance(delta: float) -> void:
 		if not _tooted and time >= float(cue.blow):
 			_tooted = true
 			if is_instance_valid(_soundscape): _soundscape.play_fixed_cue("whistle_toot")
+		if not _short and not reduced and _taps < CANE.size() and time >= float(cue.peek) + CANE[_taps]:
+			_taps += 1
+			if is_instance_valid(_soundscape): _soundscape.play_fixed_cue("cane_tap")
 		if not _coming and time >= float(cue.settle):
 			_coming = true
 			elder_coming.emit()
@@ -306,7 +315,8 @@ func _elder() -> Dictionary:
 		if noticed:
 			squash = Motion.settle(t - float(cue.notice), -0.09, 3.0, 8.0)
 			at.y -= Motion.kick(t - float(cue.notice), 0.18) * 12.0
-		return {"at": at, "squash": squash, "roll": roll, "look": "normal" if noticed else ("chew_a" if chew < 0.5 else "chew_b")}
+		return {"at": at, "squash": squash, "roll": roll, "look": "normal" if noticed else ("chew_a" if chew < 0.5 else "chew_b"),
+			"wake": _span(t, float(cue.notice), float(cue.notice) + WAKE) if noticed else 1.0}
 	var u := _span(t, settle, ready)
 	var up := half.lerp(spot.position, Motion.ease("back", u))
 	return {"at": up, "squash": -sin(u * PI) * 0.06, "roll": 0.0, "look": "normal"}
@@ -318,6 +328,10 @@ func _draw_elder() -> void:
 	var foot := (now.at as Vector2) + Vector2(spot.size.x * 0.5, spot.size.y)
 	_art.draw_set_transform(foot, float(now.roll), Vector2(scale_.x, scale_.y))
 	var rect := Rect2(-spot.size.x * 0.5, -spot.size.y, spot.size.x, spot.size.y)
-	if now.look != "normal": rect = Rect2(rect.position + CHEW.position * spot.size, CHEW.size * spot.size)
-	_art.draw_texture_rect(STICKERS[now.look], rect, false)
+	var chewing := Rect2(rect.position + CHEW.position * spot.size, CHEW.size * spot.size)
+	var wake := float(now.get("wake", 1.0))
+	if now.look != "normal": _art.draw_texture_rect(STICKERS[now.look], chewing, false)
+	else:
+		if wake < 1.0: _art.draw_texture_rect(STICKERS.chew_b, chewing, false, Color(1, 1, 1, 1.0 - wake))
+		_art.draw_texture_rect(STICKERS.normal, rect, false, Color(1, 1, 1, wake))
 	_art.draw_set_transform(Vector2.ZERO)

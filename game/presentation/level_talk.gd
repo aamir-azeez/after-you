@@ -37,6 +37,7 @@ const TalkActions = preload("res://services/talk_actions.gd")
 const TalkActs = preload("res://presentation/talk/talk_acts.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Badges = preload("res://presentation/kit/badges.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 ## The screen's mode while a talk holds the level.
@@ -64,6 +65,11 @@ var stock := TalkStock.new()
 ## Somebody turning up to say one line (visit()): what brings them, and the line until it is up.
 var _arrival: CanvasLayer
 var _visit_lines: Array = []
+## The pips' name tags, put away while somebody visits: they would lie over what is being talked about.
+var _tags: Array[Node3D] = []
+var _visiting := false
+## Seconds the HUD takes to come back after a visit.
+const HUD_BACK := 0.2
 ## The tints and hushes of the level's talks (a story file's "airs"), and the one that is up.
 var _airs := {}
 var _air: ColorRect
@@ -577,6 +583,8 @@ func visit(arrival: CanvasLayer, line: Dictionary) -> void:
 	_live = str(host.sim.get("active_slot"))
 	_before = {"mode": host.mode, "running": host.running, "hud": host.hud.visible, "overlay": host.overlay.visible}
 	_hold_screen()
+	_visiting = true
+	_tags = Badges.put_away(host.world.actors.values())
 	_arrival = arrival
 	_visit_lines = _spoken([line])
 	_open(_visit_lines, true)
@@ -611,6 +619,8 @@ func _hold_screen() -> void:
 	host.overlay.visible = false
 	host.hud.visible = false
 	host.stick.release()
+	# An open throw aim waits, frozen, until the talk is over.
+	if "ability_turn" in host and host.ability_turn.throw_aiming(): host.controls.throw_aim.hold(true)
 
 func _ready_acts() -> void:
 	acts.reduced = bool(host.settings.get("reduced_motion", false))
@@ -816,10 +826,15 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 func _over() -> void:
 	var then := _then
 	_then = Callable()
+	var visited := _visiting
 	_drop()
 	# Another card has the screen (an error, a room that is gone): it stays, and nothing goes on under it.
 	if host.mode != MODE: return
 	_restore()
+	if host.running and "ability_turn" in host and host.ability_turn.throw_aiming(): host.controls.throw_aim.hold(false)
+	if visited and host.hud.visible and not bool(host.settings.get("reduced_motion", false)):
+		host.hud.modulate.a = 0.0
+		host.hud.create_tween().tween_property(host.hud, "modulate:a", 1.0, HUD_BACK)
 	# A card that follows eases on from the view the talk ended on, instead of jumping to its own framing.
 	if "_shown_framing" in host and is_instance_valid(host.world.get("camera")):
 		host._shown_framing = {"frame": Engine.get_process_frames(), "framing": WaitFraming.of(host.world.camera)}
@@ -840,6 +855,8 @@ func _restore() -> void:
 	host.overlay.visible = _before.overlay
 
 func _drop() -> void:
+	Badges.bring_back(_tags)
+	_visiting = false
 	acts.stop()
 	_end_arrival()
 	if is_instance_valid(shot): shot.drop()

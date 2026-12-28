@@ -70,6 +70,7 @@ const PollenChip = preload("res://presentation/kit/pollen_chip.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const Items = preload("res://services/items.gd")
 const ItemBuy = preload("res://presentation/item_buy.gd")
+const Whistles = preload("res://services/whistles.gd")
 const AskElder = preload("res://presentation/ask_elder.gd")
 const ItemButton = preload("res://presentation/item_button.gd")
 const CardSheets = preload("res://presentation/wardrobe_sheets.gd")
@@ -454,7 +455,7 @@ func _item_rows() -> Array:
 		var prices := {}
 		for number: int in Items.PACKS: prices[str(number)] = Items.shared().price(server, owner, id, number)
 		rows.append({"id": id, "title": str(row.plural).left(1).to_upper() + str(row.plural).substr(1), "currency": str(row.currency),
-			"have": Items.shared().count(server, owner, id), "prices": prices})
+			"have": Whistles.shared().left(server, owner) if id == Items.WHISTLE else Items.shared().count(server, owner, id), "prices": prices})
 	return rows
 
 ## Gives the priced pack with the most for one unit of the store's currency

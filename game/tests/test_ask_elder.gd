@@ -5,7 +5,9 @@ extends SceneTree
 ##   through the hint card, which reads the heard ones for free and has no next row after the last;
 ## - no tick, no change of the simulation or the recording while he talks or the card is open;
 ## - a skip, a pause, the lobby and leaving mid way never lose a paid step, and it is there after a restart; a start over asks afresh;
-## - a whistle blown offline is spent once at the server, whatever was lost on the way.
+## - a whistle blown offline is spent once at the server, whatever was lost on the way;
+## - a buy card that opens again stops the turn again; a throw aim waits under the talk and the card; a solo level sends what was
+##   blown as the phone comes back; before the server ever answered there are the item's start, also with nobody signed in.
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Index = preload("res://content/chapters/index.gd")
@@ -19,6 +21,7 @@ const PollenWallet = preload("res://services/pollen_wallet.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const LevelShop = preload("res://services/level_shop.gd")
+const Talk = preload("res://presentation/talk/talk_panel.gd")
 const ItemButton = preload("res://presentation/item_button.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const KEY := "first-steps@2"
@@ -32,6 +35,7 @@ var directory := "user://ask-elder-%s" % Crypto.new().generate_random_bytes(8).h
 class Online extends RefCounted:
 	var on := true
 	signal changed(online: bool)
+	var probe: Callable
 	func online() -> bool: return on
 	func check_now() -> void: pass
 
@@ -42,11 +46,15 @@ class Server extends RefCounted:
 	## Answers lost on their way back.
 	var lose := 0
 	var keys: Array = []
+	var balance := 0.0
+	## The code every spend is refused with, or "".
+	var refuse := ""
 	func items() -> Dictionary:
 		return {"schema_version": 1.0, "counts": {"name_tag": 0.0, "whistle": float(whistles), "sprout_refill": 0.0}, "prices": {}, "name_tag_cost": 1.0}
 	func call_it(method: int, _path: String, body: Dictionary) -> Dictionary:
 		await Engine.get_main_loop().process_frame
 		if method == HTTPClient.METHOD_GET: return {"ok": true, "status": 200, "data": wallet()}
+		if not refuse.is_empty(): return {"ok": false, "status": 409, "code": refuse}
 		keys.append(body.idempotency_key)
 		if not receipts.has(body.idempotency_key):
 			if whistles < 1: return {"ok": false, "status": 402, "code": "items_short"}
@@ -57,12 +65,13 @@ class Server extends RefCounted:
 			return {"ok": false, "status": 0, "code": "connection_interrupted"}
 		return {"ok": true, "status": 200, "data": receipts[body.idempotency_key].duplicate(true)}
 	func wallet() -> Dictionary:
-		return {"schema_version": 1.0, "balance": 0.0, "earned": 0.0, "bank": 0.0, "items": items(),
+		return {"schema_version": 1.0, "balance": balance, "earned": balance, "bank": 0.0, "items": items(),
 			"wardrobe": {"items": [], "packs": [], "look": {}, "look_revision": 1.0, "offered": []}}
 
 class Shop extends Node:
 	var client: RefCounted
 	func wardrobe_client() -> RefCounted: return client
+	func _toast(_line: String) -> void: pass
 
 class Main extends Node:
 	var api := {"base_url": SERVER, "player_id": ME, "device_token": "synthetic"}
@@ -82,8 +91,11 @@ func _run() -> void:
 	await _never_lost()
 	await _none_left()
 	await _hard()
+	await _buy_again()
+	await _aim_waits()
 	_kept()
-	_shop()
+	_before_any_answer()
+	await _shop()
 	await _settles()
 	OS.set_environment(Index.STORY_ENV, "")
 	LevelWords.file = LevelWords.FILE
@@ -192,6 +204,8 @@ func _whole_list(count: int) -> void:
 	screen._start_play()
 	_same(screen.controls.hint_label.text, "", "On, no hint is free in play")
 	_check(_asked(screen) and _button(screen).get_meta(ItemButton.STATE) == "some", "The button asks for a whistle")
+	_same(_dots(_button(screen)), [0, count], "with a ring for each hint there is")
+	_same((_button(screen).find_child("ItemHave", true, false) as Label).text, str(count + 1), "and how many are held on the whistle")
 	for index in 5: screen.sim.step({})
 	var before := [screen.sim.state_hash(), int(screen.sim.tick), JSON.stringify(screen.sim.snapshot())]
 	for at in count:
@@ -207,11 +221,14 @@ func _whole_list(count: int) -> void:
 		_arrive(screen)
 		_same(screen.level_talk.view.panel.words.text, steps[at], "Elder says that step")
 		_same(screen.level_talk.view.panel._dots_of, [at + 1, count], "with a dot for each")
+		_same([screen.level_talk.view.panel._count.text, screen.level_talk.view.panel._dots.filled()], ["%d of %d" % [at + 1, count], at + 1], "and says which of them")
+		_check(screen.world.actors.values().all(func(pip: Node) -> bool: return pip.find_children("*", "Label3D", true, false).all(func(tag: Node) -> bool: return not tag.has_meta("replay_role_badge") or not tag.visible)), "No name tag lies over the level while he talks")
 		_hear(screen)
 		_check(screen.mode == "play" and screen.running and screen.hud.visible, "and the turn goes on")
 		_same([screen.sim.state_hash(), int(screen.sim.tick), JSON.stringify(screen.sim.snapshot())], before, "exactly where it was")
 	screen._update_hud(screen.sim.snapshot())
 	_check(_button(screen).get_meta(ItemButton.STATE) == "free", "The button has no price once there is something to read")
+	_same(_dots(_button(screen)), [count, count], "and every dot is filled")
 	_button(screen).pressed.emit()
 	_same(_rows(_card(screen)), steps, "All of them can be read again")
 	_check(_card(screen).find_child("NextHint", true, false) == null, "and there is none left to ask for")
@@ -224,6 +241,11 @@ func _whole_list(count: int) -> void:
 	_same(ledger.count(), 1, "Reading costs nothing")
 	_check(screen.mode == "play" and screen.running, "Closing it plays on")
 	await _close(screen)
+
+func _dots(button: Button) -> Array:
+	# The button is painted again as its state changes: the last painting is the one that shows.
+	var found := button.find_children("ItemSteps", "Control", true, false).filter(func(each: Node) -> bool: return not each.is_queued_for_deletion())
+	return [found[-1].filled(), found[-1].total()] if not found.is_empty() else []
 
 func _all_words(from: Node) -> String:
 	return "\n".join(from.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text))
@@ -304,6 +326,98 @@ func _hard() -> void:
 class HardOn extends RefCounted:
 	func on() -> bool: return true
 
+## A signed-in shop on `screen` whose spends go to `server`.
+func _sell(screen: Node, name: String, server: RefCounted) -> RefCounted:
+	var wardrobe: RefCounted = Wardrobe.new(directory.path_join(name + "-wardrobe.json"))
+	wardrobe.set_enabled(SERVER, ME, true, true)
+	var wallet: RefCounted = PollenWallet.new(directory.path_join(name + "-wallet.json"))
+	wallet.note_wallet(SERVER, ME, server.wallet())
+	var client: RefCounted = WardrobeClient.new(null, func() -> Dictionary: return {"server": SERVER, "owner": ME}, server.call_it, wardrobe, wallet)
+	client.connectivity = Online.new()
+	var shop := Shop.new()
+	shop.client = client
+	screen.add_child(shop)
+	screen.elder_host = shop
+	return client
+
+## The card that opens again (a new price; a pack bought is the same path) stops the turn again.
+func _buy_again() -> void:
+	_words(2)
+	_ledger("again", 0)
+	var screen: Node = await _open("again")
+	screen._start_play()
+	var server := Server.new()
+	server.whistles = 0
+	server.balance = 100000.0
+	server.refuse = "pollen_price_changed"
+	_sell(screen, "again", server)
+	_button(screen).pressed.emit()
+	var first: Node = screen.controls.ui.find_child("WardrobeShort", true, false)
+	_check(first != null and screen.mode == "paused" and not screen.running, "The buy card stops the turn")
+	(first.find_child("ItemBuy", true, false) as Button).pressed.emit()
+	var second: Node = null
+	for _frame in 60:
+		await process_frame
+		var cards: Array = screen.controls.ui.find_children("WardrobeShort*", "", true, false).filter(func(card: Node) -> bool: return not card.is_queued_for_deletion())
+		if not cards.is_empty() and cards[-1] != first:
+			second = cards[-1]
+			break
+	_check(second != null and screen.mode == "paused" and not screen.running, "Opened again, the turn stands still again")
+	if second != null: second.close()
+	_check(screen.mode == "play" and screen.running, "and goes on as it closes")
+	await _close(screen)
+
+## An aim in the air waits under his talk and under the card, and sweeps on after.
+func _aim_waits() -> void:
+	_words(2)
+	_ledger("aim", 3)
+	var screen: Node = await _open("aim")
+	screen._start_play()
+	var aim: Control = screen.controls.throw_aim
+	aim._phase = "power"
+	_button(screen).pressed.emit()
+	_check(aim._held and not aim.visible, "Held while he comes and talks")
+	_hear(screen)
+	_check(screen.mode == "play" and aim.aiming() and not aim._held, "and given back after")
+	_button(screen).pressed.emit()
+	_check(_card(screen) != null and aim._held, "Held under the card")
+	_card(screen).close()
+	_check(aim.aiming() and not aim._held, "and given back as it closes")
+	aim.close()
+	await _close(screen)
+
+## Nothing from the server yet: the item's start, also with nobody signed in, taken over once by who signs in.
+func _before_any_answer() -> void:
+	Items.use_shared(Items.new())
+	var ledger: RefCounted = Whistles.new(directory.path_join("start.json"))
+	var player := {}
+	ledger.scope_source = func() -> Dictionary: return player
+	var start := int(Items.row(Items.WHISTLE).start)
+	_same([start, ledger.count()], [3, 3], "Never online, there are the start's")
+	_check(ledger.blow("solo|x", "s|a"), "and one can be blown with nobody signed in")
+	var read: RefCounted = Whistles.new(ledger.path)
+	_same([read.count(), read.heard("solo|x", "s|a")], [2, 1], "kept on the phone")
+	player = {"server": SERVER, "owner": ME}
+	ledger.scope_source = func() -> Dictionary: return player
+	ledger.adopt(SERVER, ME)
+	ledger.adopt(SERVER, ME)
+	_same([ledger.count(), ledger.heard("solo|x", "s|a"), ledger.waiting(SERVER, ME).size(), ledger.left(SERVER, ME)], [2, 1, 1, 2], "Signed in, the hint and the spend are theirs, once")
+	ledger.scope_source = func() -> Dictionary: return {}
+	_same([ledger.waiting("", "").size(), ledger.heard("solo|x", "s|a")], [0, 0], "and nothing is left behind")
+	# The server counts from the same start and has not had the spend yet, then has.
+	Items.shared().changed.connect(ledger.note)
+	var server := Server.new()
+	Items.shared().note_view(SERVER, ME, server.wallet())
+	_same(ledger.left(SERVER, ME), 2, "No whistle is granted twice")
+	server.whistles = 2
+	ledger.settle(SERVER, ME, ledger.waiting(SERVER, ME)[0])
+	Items.shared().note_view(SERVER, ME, server.wallet())
+	_same(ledger.left(SERVER, ME), 2, "before or after it is sent")
+	var off: Dictionary = server.wallet()
+	off.erase("items")
+	Items.shared().note_view(SERVER, ME, off)
+	_same(ledger.left(SERVER, ME), 0, "Items turned off for this player: none")
+
 ## The ledger alone: per player, bounded, and a broken file is an empty one.
 func _kept() -> void:
 	var ledger := _ledger("kept", 3)
@@ -329,11 +443,23 @@ func _shop() -> void:
 	ledger.scope_source = main._names_scope
 	LevelShop.hand_over(main)
 	main.free()
-	_same(ledger.count(), 0, "Main gone, nobody is asked for")
+	_same(ledger.count(), 3, "Main gone, nobody is asked for")
 	var shop: Node = LevelShop.take(level)
 	_same(ledger.count(), 2, "until the level says who plays")
 	_check(shop != null and shop._names_scope().owner == ME and shop.api.player_id == ME and shop.wardrobe_client() != null, "A solo level can spend and buy for the player")
 	_check(LevelShop.take(level) == null, "It is handed over once")
+	_check(shop.api.connectivity == Connectivity.shared() and shop.get_children().any(func(child: Node) -> bool: return child.get_script() == LevelShop.ConnectivityProbe), "Its answers say whether the server is reached, and it asks while it isn't")
+	var server := Server.new()
+	server.whistles = 2
+	var wardrobe: RefCounted = Wardrobe.new(directory.path_join("shop-wardrobe.json"))
+	wardrobe.set_enabled(SERVER, ME, true, true)
+	shop._client = WardrobeClient.new(null, shop._names_scope, server.call_it, wardrobe, PollenWallet.new(directory.path_join("shop-wallet.json")))
+	ledger.blow("solo|x", "s|a")
+	Connectivity.shared().changed.emit(true)
+	for _frame in 20:
+		if ledger.waiting(SERVER, ME).is_empty(): break
+		await process_frame
+	_same([server.whistles, ledger.waiting(SERVER, ME).size()], [1, 0], "Back online, what was blown goes at once")
 	main = Main.new()
 	main.scope = {}
 	LevelShop.hand_over(main)

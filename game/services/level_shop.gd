@@ -5,6 +5,8 @@ const Index = preload("res://content/chapters/index.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
 const Whistles = preload("res://services/whistles.gd")
+const Connectivity = preload("res://services/connectivity.gd")
+const ConnectivityProbe = preload("res://services/connectivity_probe.gd")
 
 static var _next := {}
 
@@ -27,13 +29,24 @@ static func take(level: Node) -> Node:
 	shop._level = level
 	shop._scope = given.scope
 	for field: String in ["base_url", "player_id", "device_token"]: shop.api.set(field, given[field])
+	# As Main does: its answers say whether the server is reached, and while it isn't the probe asks.
+	shop.api.connectivity = Connectivity.shared()
 	shop.add_child(shop.api)
+	var probe := ConnectivityProbe.new()
+	probe.base_url = shop.api.base_url
+	probe.configured = shop.api.configured()
+	shop.add_child(probe)
+	Connectivity.shared().changed.connect(shop._connectivity_changed)
 	level.add_child(shop)
 	Whistles.shared().scope_source = shop._names_scope
 	return shop
 
 func _names_scope() -> Dictionary:
 	return _scope
+
+## Back online: the whistles blown meanwhile go now, not at Home.
+func _connectivity_changed(online: bool) -> void:
+	if online: wardrobe_client().sync()
 
 func wardrobe_client() -> RefCounted:
 	if _client == null: _client = WardrobeClient.new(api, _names_scope)
