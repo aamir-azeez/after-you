@@ -16,6 +16,9 @@ const HIDDEN_DROP := 330.0
 const RISE := 0.45
 const FALL := 0.3
 const WORDS := 31
+## The row under a line that is one of several ("dots": [which, of how many]).
+const DOT := 6.0
+const DOT_APART := 24.0
 
 var reduced := false
 var sticker: Control
@@ -26,6 +29,8 @@ var _plank: Control = Plank.new(Plank.DARK, 24.0, 3.0)
 var _tab: Control = Plank.new(Plank.paint(Color("4d7a3a")), 12.0, 9.0)
 var _tab_text := Label.new()
 var _more := GoOn.new()
+var _dots := Control.new()
+var _dots_of: Array = []
 var _heading := Cast.heading()
 var _up := 0.0
 var _open := false
@@ -61,6 +66,9 @@ func _init(sticker_: Control) -> void:
 	words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_root.add_child(words)
 	_root.add_child(_more)
+	_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dots.draw.connect(_draw_dots)
+	_root.add_child(_dots)
 	_root.add_child(answers)
 	_root.add_child(sticker)
 	sticker.size = Vector2(STICKER, STICKER)
@@ -71,12 +79,15 @@ func _init(sticker_: Control) -> void:
 func place() -> Rect2:
 	return Rect2(sticker.position, sticker.size).merge(Rect2(LEFT, 720.0 - BOTTOM - TALL, WIDE_ALONE, TALL))
 
-func say(id: String, mood: String, text: String, replies: Array) -> void:
+## `dots`: [which line this is, of how many], or [] for no row.
+func say(id: String, mood: String, text: String, replies: Array, dots: Array = []) -> void:
 	var who := Cast.who(id)
 	_open = true
 	# The name, the face and the first words change together.
 	sticker.show_speaker(id, mood)
 	_asked = not replies.is_empty()
+	_dots_of = dots
+	_dots.queue_redraw()
 	_more.visible = false
 	answers.close()
 	if _up <= 0.0: _wide = _wide_to(_asked)
@@ -127,6 +138,13 @@ func _fit() -> void:
 func _text_left() -> float:
 	return 200.0 if sticker.has(sticker.who) else 54.0
 
+func _draw_dots() -> void:
+	if _dots_of.is_empty(): return
+	for index in int(_dots_of[1]):
+		var at := Vector2(DOT + index * DOT_APART, 0)
+		if index + 1 == int(_dots_of[0]): _dots.draw_circle(at, DOT, CREAM, true, -1.0, true)
+		else: _dots.draw_circle(at, DOT - 1.0, Color(CREAM, 0.45), false, 2.0, true)
+
 func _process(delta: float) -> void:
 	_up = move_toward(_up, 1.0 if _rising() else 0.0, delta / (0.12 if reduced else (RISE if _rising() else FALL)))
 	_wide = _wide_to(_asked) if reduced else lerpf(_wide, _wide_to(_asked), 1.0 - exp(-delta * 12.0))
@@ -152,6 +170,7 @@ func _place() -> void:
 	_tab_text.position = Vector2(0, -2)
 	words.position = Vector2(LEFT + left, top + 38.0)
 	words.size = Vector2(_wide - left - 34.0, 92.0)
+	_dots.position = Vector2(LEFT + left, top + TALL - 24.0)
 	_more.position = Vector2(LEFT + _wide - 112.0, 720.0 - BOTTOM - 30.0)
 	answers.position = Vector2(LEFT + WIDE_WITH_ANSWERS + 30.0, 0.0)
 	answers.size = Vector2(Answers.WIDE, 720.0 - BOTTOM - (TALL - Answers.height(2)) * 0.5)

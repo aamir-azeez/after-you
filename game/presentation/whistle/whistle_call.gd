@@ -1,12 +1,13 @@
 extends CanvasLayer
 ## A pip blows its wooden whistle and Elder Cane, who is slow, answers: his sticker heaves up from the bottom
-## edge still chewing his biscuit, swallows, notices, and settles where the talk panel draws the speaker.
+## edge still chewing his biscuit, swallows, notices, and settles where the talk panel draws the speaker
+## (presentation/level_talk.gd visit() plays it and says his line).
 ## Picture only: the host holds the turn clock and the world still, nothing here reads or writes the sim or the
 ## recording, and only the calling pip's drawn pose is touched (put back when it is done).
 ##
 ## Keep one per level and call play(): the first call is the full version, later ones the short one.
 ## `elder_coming` asks for the panel to rise, `ready_to_talk` says Elder is there; then call close() as the
-## panel's own speaker takes over. A tap skips to the end.
+## panel's own speaker takes over. It takes no taps: the host calls skip() for one, and hold() for a pause.
 const Models = preload("res://presentation/kit/models.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const Look = preload("res://presentation/spirit_look.gd")
@@ -16,15 +17,17 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 const STICKERS := {
 	"chew_a": preload("res://assets/ui/elder/elder_chew_a.png"),
 	"chew_b": preload("res://assets/ui/elder/elder_chew_b.png"),
-	"normal": preload("res://assets/ui/elder/elder_normal.png"),
+	"normal": preload("res://assets/talk/elder/normal_0.webp"),
 }
 const MODEL := "res://assets/models/whistle.glb"
 const COLORS := {"wood": Color("c98d55"), "wood_dark": Color("8a5a36"), "slot_dark": Color("3d2817"),
 	"wood_light": Color("e9c28c"), "cord": Color("e58f86")}
 ## The talk panel's sticker: its side, and its left and bottom gaps in the 720 tall layout.
-const SIDE := 236.0
-const LEFT := 162.0
+const SIDE := 264.0
+const LEFT := 112.0
 const BELOW := 32.0
+## Where the chewing drawings lie on the talk's own sticker, in shares of its side: the same Elder at the same size.
+const CHEW := Rect2(21.0 / SIDE, 37.0 / SIDE, 219.0 / SIDE, 219.0 / SIDE)
 const WHISTLE_SIZE := 1.3
 const WHISTLE_TURN := -0.62
 const WHISTLE_DROOP := -0.2
@@ -58,16 +61,11 @@ var _running := false
 var _short := false
 var _tooted := false
 var _coming := false
-var _catch := Control.new()
 var _art := Control.new()
 
 func _init() -> void:
 	layer = 6
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_catch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_catch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_catch.gui_input.connect(_on_input)
-	add_child(_catch)
 	_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_art.draw.connect(_draw_art)
@@ -100,12 +98,21 @@ func play(pip: Node3D, reduced_motion: bool, soundscape: Node = null, at := Rect
 		_yaw_to = atan2(toward.x, toward.z)
 	_whistle = Models.moving(MODEL, "whistle", COLORS, pip.upper_body)
 	_whistle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_catch.mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = true
 	set_process(true)
 	advance(0.0)
 
 func playing() -> bool:
 	return _running
+
+## Seconds until Elder is there.
+func time_left() -> float:
+	return maxf(float(cue.ready) - time, 0.0) if _running else 0.0
+
+## A card is up over the level: it stands still behind it, unseen.
+func hold(on: bool) -> void:
+	visible = not on
+	set_process(not on)
 
 ## Jumps to the end.
 func skip() -> void:
@@ -118,7 +125,6 @@ func close() -> void:
 	_running = false
 	time = 0.0
 	_restore_pip()
-	_catch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_art.visible = false
 	set_process(false)
 
@@ -140,7 +146,6 @@ func advance(delta: float) -> void:
 		if time >= float(cue.ready):
 			_running = false
 			_restore_pip()
-			_catch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			ready_to_talk.emit()
 		else:
 			_pose(delta)
@@ -158,11 +163,6 @@ func _restore_pip() -> void:
 		_pip.pose_whistle(_yaw_from, 0.0, 0.0, 0.0)
 		_pip.set_expression(Look.NORMAL, true)
 	_pip = null
-
-func _on_input(event: InputEvent) -> void:
-	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.is_pressed():
-		_catch.accept_event()
-		skip()
 
 static func _span(t: float, from: float, to: float) -> float:
 	return clampf((t - from) / maxf(to - from, 0.001), 0.0, 1.0)
@@ -318,5 +318,6 @@ func _draw_elder() -> void:
 	var foot := (now.at as Vector2) + Vector2(spot.size.x * 0.5, spot.size.y)
 	_art.draw_set_transform(foot, float(now.roll), Vector2(scale_.x, scale_.y))
 	var rect := Rect2(-spot.size.x * 0.5, -spot.size.y, spot.size.x, spot.size.y)
+	if now.look != "normal": rect = Rect2(rect.position + CHEW.position * spot.size, CHEW.size * spot.size)
 	_art.draw_texture_rect(STICKERS[now.look], rect, false)
 	_art.draw_set_transform(Vector2.ZERO)

@@ -3,6 +3,7 @@ extends RefCounted
 ## and "have 3" small under the cost. paint() dresses any Button for one of its states, and again when the state
 ## changes:
 ## - "some": the player holds enough;
+## - "free": nothing is spent now: the action and the item's picture alone;
 ## - "none": none left, the button offers to get one and its tap opens the buy card;
 ## - "busy": the request is out ("Saving..."), no taps;
 ## - "blocked": not allowed now; it greys, and its owner's tap says why in a toast.
@@ -33,7 +34,7 @@ static func art(id: String, side: float, number: int = 1) -> TextureRect:
 	return picture
 
 ## `spec`: action (words), item (id), have (how many are held), busy (words while out, "" for not busy), blocked,
-## ink (the words' colour, the cream button's ink unless given), font_size.
+## free, ink (the words' colour, the cream button's ink unless given), font_size.
 static func paint(button: Button, spec: Dictionary) -> void:
 	var id := str(spec.get("item", ""))
 	var have := int(spec.get("have", 0))
@@ -41,7 +42,7 @@ static func paint(button: Button, spec: Dictionary) -> void:
 	var busy := str(spec.get("busy", ""))
 	var size := int(spec.get("font_size", 20))
 	var ink: Color = spec.get("ink", ShopKit.INK)
-	var state := "busy" if not busy.is_empty() else "blocked" if bool(spec.get("blocked", false)) else "some" if have > 0 else "none"
+	var state := "busy" if not busy.is_empty() else "blocked" if bool(spec.get("blocked", false)) else "free" if bool(spec.get("free", false)) else "some" if have > 0 else "none"
 	# Busy takes the button's own disabled look, so its words take that look's colour.
 	if state == "busy": ink = button.get_theme_color("font_disabled_color")
 	var row := HBoxContainer.new()
@@ -52,6 +53,10 @@ static func paint(button: Button, spec: Dictionary) -> void:
 	if state == "busy":
 		row.add_child(ShopKit.text(busy, size, ink, ShopKit.bold_font()))
 		spoken = busy
+	elif state == "free":
+		row.add_child(ShopKit.text(action, size, ink, ShopKit.bold_font()))
+		row.add_child(art(id, ICON))
+		spoken = action
 	elif state == "none":
 		var words := PlayerCopy.ITEM_GET % str(Items.row(id).get("name", id))
 		row.add_child(_with_plus(art(id, ICON)))

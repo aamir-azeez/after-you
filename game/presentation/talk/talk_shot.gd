@@ -73,6 +73,8 @@ var _ahead := 0.0
 var _leaving := -1.0
 var _done: Callable
 var _hurry := 1.0
+## Seconds a talk that kept the level's camera stays after its last word, for a plank that has to fall.
+var linger := 0.0
 var _badges: Array[Node3D] = []
 ## Pip's slot -> the point it looks at instead of whoever speaks, while it does something (talk_acts.gd).
 var looks := {}
@@ -403,7 +405,7 @@ func _process(delta: float) -> void:
 		_face()
 		return
 	_leaving += delta
-	if not _walks.is_empty() or _leaving < (0.0 if reduced or _lens == null else BACK / _hurry): return
+	if not _walks.is_empty() or _leaving < (linger if reduced or _lens == null else BACK / _hurry): return
 	_finish()
 
 ## Everyone looks at who speaks, and that one at whoever it speaks with, never away from the camera.

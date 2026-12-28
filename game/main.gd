@@ -86,6 +86,8 @@ const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const StoreSupport = preload("res://services/store_support.gd")
 const ServerSwitches = preload("res://services/server_switches.gd")
 const TesterSwitches = preload("res://services/tester_switches.gd")
+const Whistles = preload("res://services/whistles.gd")
+const LevelShop = preload("res://presentation/level_shop.gd")
 const RecoveryDetails = preload("res://services/recovery_details.gd")
 const Secrets = preload("res://services/secure_store.gd")
 const Soundscape = preload("res://services/soundscape.gd")
@@ -447,6 +449,8 @@ func _ready() -> void:
 	# A tester's own switches follow the signed-in player too, and hear the keepsakes and Hard
 	# plays gameplay records, for a fresh view (services/tester_switches.gd).
 	TesterSwitches.shared().scope_source=_names_scope
+	# So do the whistles blown here and the hints they paid for (services/whistles.gd).
+	Whistles.shared().scope_source=_names_scope
 	HomeKeepsakes.award_observer=TesterSwitches.shared().note_award
 	HomeKeepsakes.unlock_observer=func(_ids: Array) -> void: soundscape.play_fixed_cue("flourish_keepsake")
 	HardMode.record_observer=TesterSwitches.shared().note_hard
@@ -1254,11 +1258,13 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 	var relay_preview: GDScript = LazyScripts.fetch(RELAY_PREVIEW)
 	relay_preview.request_staged_build(scene)
 	relay_preview.request_letter_unlocks(_chapter_unlocks)
+	LevelShop.hand_over(self)
 	# Every open says whether it is a hard one, so none is left for a later open.
 	HardMode.hand_over(hard)
 	if opening.change_scene(scene) != OK:
 		relay_preview.request_staged_build("")
 		relay_preview.request_letter_unlocks(Callable())
+		LevelShop.hand_over(null)
 		HardMode.drop()
 		opening.cancel()
 		if not replay_context.is_empty(): SoloReplayLaunch.discard()

@@ -82,7 +82,7 @@ func _run() -> void:
 	await _card(items, online)
 	await _name_card(online)
 	await _store_cards()
-	_check(not AskElder.enabled, "Ask Elder Cane ships switched off")
+	_check(not AskElder.on(), "Ask Elder Cane ships switched off, with the story")
 	Items.use_shared(null)
 	Connectivity.use_shared(null)
 	for path: String in _paths:

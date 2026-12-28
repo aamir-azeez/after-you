@@ -22,6 +22,7 @@ const OwnLook = preload("res://services/own_look.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 const AskElder = preload("res://presentation/ask_elder.gd")
+const LevelShop = preload("res://presentation/level_shop.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
@@ -105,7 +106,8 @@ const FRIEND_JOINED := "Friend joined"
 const WAITING_FOR_PARTNER_TURN := "Waiting for %s's turn"
 
 @export var chapter_key := Registry.RELAY
-## Ask Elder Cane (off; presentation/ask_elder.gd) and the Main it buys through (online rooms only).
+## Ask Elder Cane (presentation/ask_elder.gd) and who it spends and buys through: Main for a room, a solo level's own
+## (presentation/level_shop.gd).
 var ask_elder := AskElder.new(self)
 var elder_host: Node
 var chapter: Dictionary = {}
@@ -428,6 +430,7 @@ func _ready() -> void:
 	if online_session == null:
 		letter_unlocks = _letter_unlocks
 		_letter_unlocks = Callable()
+		if elder_host == null: elder_host = LevelShop.take(self)
 	if chapter.is_empty():
 		_build_ui()
 		_show_error(PlayerCopy.RELAY_PREVIEW_7D6EECC5B2C3)
@@ -2584,7 +2587,6 @@ func _update_hud(state: Dictionary) -> void:
 		var friend := _turn_line_friend_of() if playback else {}
 		controls.show_turns(_open_turns_view(true, 1) if playback else open, str(friend.get("name", "")), str(friend.get("id", "")))
 	controls.set("solo", online_session == null)
-	controls.set("chapter_key", chapter_key)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
 	ask_elder.update()
 	ability_turn.show_ability(state)
@@ -3958,6 +3960,7 @@ func _start_over() -> void:
 		_show_error(journey.last_error)
 		return
 	ability_turn.ability_level_restarted()
+	ask_elder.level_restarted()
 	_show_ready()
 
 

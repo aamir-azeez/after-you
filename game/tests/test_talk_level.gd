@@ -527,7 +527,7 @@ func _beside_elder() -> void:
 		var screen: Node = await _open("elder-%d" % size.x)
 		await _skip_talk(screen)
 		var talk: RefCounted = screen.level_talk
-		screen.controls.show_elder(true, 3, func() -> void: pass)
+		screen.controls.show_elder(true, 3, false, func() -> void: pass)
 		talk._say(talk.cues.talk("first_near_the_plate")[0])
 		for chat: bool in [false, true, false]:
 			screen.controls.show_chat(chat, false)

@@ -450,7 +450,7 @@ func _item_rows() -> Array:
 	for row: Dictionary in Items.table():
 		var id := str(row.id)
 		# A whistle's only use is Ask Elder Cane: not sold while that is off.
-		if id == Items.WHISTLE and not AskElder.enabled: continue
+		if id == Items.WHISTLE and not AskElder.on(): continue
 		var prices := {}
 		for number: int in Items.PACKS: prices[str(number)] = Items.shared().price(server, owner, id, number)
 		rows.append({"id": id, "title": str(row.plural).left(1).to_upper() + str(row.plural).substr(1), "currency": str(row.currency),

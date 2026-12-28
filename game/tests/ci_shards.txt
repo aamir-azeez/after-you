@@ -22,6 +22,7 @@ action_buttons 2
 android_back 1
 app_state 3
 archived_story_rooms 3
+ask_elder 2
 atomic_file 1
 audio_integration 2
 auxiliary_room_context 2

@@ -1,6 +1,6 @@
 extends SceneTree
 ## The whistle that calls Elder Cane (presentation/whistle/whistle_call.gd): one call ends in ready_to_talk and
-## leaves the pip as it found it, a second call is the short version, a tap skips, and Reduce motion keeps the
+## leaves the pip as it found it, a second call is the short version, a skip ends it, and Reduce motion keeps the
 ## pip still. Time is stepped by hand.
 const Call = preload("res://presentation/whistle/whistle_call.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
@@ -60,10 +60,12 @@ func _run() -> void:
 	scene.play(pip, false)
 	scene.set_process(false)
 	scene.advance(0.4)
-	var tap := InputEventScreenTouch.new()
-	tap.pressed = true
-	scene._on_input(tap)
-	scene._on_input(tap)
+	scene.hold(true)
+	_check(not scene.visible and scene.playing(), "a pause holds him where he is, unseen")
+	scene.hold(false)
+	scene.set_process(false)
+	scene.skip()
+	scene.skip()
 	_check(not scene.playing() and ready_count == 3 and coming_count == 3, "a tap skips to the end, once")
 	_check(pip.upper_body.get_child_count() == parts and pip.upper_body.scale.is_equal_approx(rest), "a skip puts the pip back")
 

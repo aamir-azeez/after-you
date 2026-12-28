@@ -29,32 +29,40 @@ static func letter(chapter_key: String) -> Dictionary:
 	return told
 
 ## A line of a chapter's turn as the player reads it: PlayerCopy.from_canonical, with a hint in the story's words when it has
-## them.
+## them. For a line that stands on the screen (a goal's place): a hint itself is Elder's to tell, a step at a time (steps()).
 static func line(chapter_key: String, value: String, solo: bool) -> String:
-	var said := hint(chapter_key, value, solo)
-	return PlayerCopy.from_canonical(value, solo) if said.is_empty() else said
+	var said := _hint(chapter_key, value, solo)
+	return PlayerCopy.from_canonical(value, solo) if said.is_empty() else said[0]
 
-## The story's words for that line, "" for none. The first of several steps is only a nudge, so one line shows the second,
-## which says what to do.
-static func hint(chapter_key: String, value: String, solo: bool) -> String:
+## A turn's hint as the free line of a level or its page: none with the story on, when Elder tells it (presentation/ask_elder.gd).
+static func free_hint(value: String, solo: bool) -> String:
+	return "" if Index.story_on() else PlayerCopy.from_canonical(value, solo)
+
+## Every step of a turn's hint, however many it has; today's one line when the story has no words for it.
+static func steps(chapter_key: String, value: String, solo: bool) -> PackedStringArray:
+	var said := _hint(chapter_key, value, solo)
+	if said.is_empty() and not value.is_empty(): said.append(PlayerCopy.from_canonical(value, solo))
+	return said
+
+## The story's words for that line, [] for none.
+static func _hint(chapter_key: String, value: String, solo: bool) -> PackedStringArray:
 	var today := PlayerCopy.from_canonical(value)
 	var hints: Dictionary = _of(chapter_key).get("hints", {})
-	if hints.is_empty() or not _names.has(today): return ""
+	if hints.is_empty() or not _names.has(today): return PackedStringArray()
 	var names: Array = _names[today]
 	var name: String = names[0]
 	# Two levels may say one line today and each its own in the story: then the one named after this level.
 	if names.size() > 1:
 		var own := _level(chapter_key).to_upper().replace("-", "_")
 		var mine := names.filter(func(each: String) -> bool: return each.begins_with(own))
-		if mine.is_empty(): return ""
+		if mine.is_empty(): return PackedStringArray()
 		name = mine[0]
 	if solo:
 		if hints.has(name + SOLO): name += SOLO
 		# Today's solo wording is better than a story line about a friend.
-		elif (PlayerCopy as Script).get_script_constant_map().has(name + SOLO): return ""
+		elif (PlayerCopy as Script).get_script_constant_map().has(name + SOLO): return PackedStringArray()
 	var said: Variant = hints[name]
-	if said is Array: said = said[mini(1, said.size() - 1)] if not said.is_empty() else ""
-	return CastNames.fill(str(said))
+	return PackedStringArray((said if said is Array else [said]).map(func(step: Variant) -> String: return CastNames.fill(str(step))).filter(func(step: String) -> bool: return not step.is_empty()))
 
 ## The file's words for a chapter that has a story, else {}.
 static func _of(chapter_key: String) -> Dictionary:

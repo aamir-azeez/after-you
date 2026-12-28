@@ -50,6 +50,8 @@ const AbilityState = preload("res://services/ability_state.gd")
 const Outfit = preload("res://services/outfit.gd")
 const PlayerLevel = preload("res://services/player_level.gd")
 const SpendKeys = preload("res://services/spend_keys.gd")
+const Items = preload("res://services/items.gd")
+const Whistles = preload("res://services/whistles.gd")
 
 const WALLET_PATH := "/v1/pollen"
 const SPEND_PATH := "/v1/pollen/spend"
@@ -72,6 +74,9 @@ const ABILITY := "ability"
 ## Equip refusals that will not pass: the look put on goes. Anything else
 ## (rate limits, a token problem, an update needed, a server error) keeps it.
 const FINAL_REFUSALS := ["invalid_pollen_equip", "not_owned", "identity_absent"]
+
+## Answers after which a blown whistle is over though none was taken: the hint it paid for stays the player's.
+const WHISTLE_OVER := ["items_short", "idempotency_key_reused", "invalid_pollen_spend"]
 
 ## The wardrobe or the balance changed.
 signal changed
@@ -252,7 +257,8 @@ func buy_ability(id: String, level: int, price: int) -> Dictionary:
 func buy_items(id: String, number: int, price: int) -> Dictionary:
 	return await _spend("buy_item", "%s:%d" % [id, number], price, false)
 
-## Uses one of item `id`: a whistle, or a sprout refill (which fills duel energy). A name tag goes with the rename itself.
+## Uses one of item `id` now: a sprout refill (which fills duel energy). A whistle is blown on the phone first and goes with
+## sync(), and a name tag goes with the rename itself.
 func use_item(id: String) -> Dictionary:
 	return await _spend("use_item", id, 0, false)
 
@@ -313,18 +319,20 @@ func wear(look: Dictionary, reactions: Variant = null) -> Dictionary:
 	changed.emit()
 	return await sync()
 
-## Sends the look put on and not confirmed yet, if any, while the server is
-## reached; the newest one each time round. {ok, code, receipt, pending}.
+## Sends the whistles blown and the look put on that the server has not confirmed yet, if any, while it is
+## reached; the newest look each time round. {ok, code, receipt, pending} of the look.
 func sync() -> Dictionary:
 	var context := scope()
 	if context.is_empty(): return {"ok": false, "code": "pollen_wardrobe_disabled"}
 	var server := str(context.server)
 	var owner := str(context.owner)
 	var waiting := {"ok": true, "code": "", "receipt": {}, "pending": true}
-	if store.pending(server, owner).is_empty(): return {"ok": true, "code": "", "receipt": {}}
+	if store.pending(server, owner).is_empty(): waiting = {"ok": true, "code": "", "receipt": {}}
+	if not _unsent(server, owner): return waiting
 	# Offline it waits for the next sync; a send already out sends this one next.
 	if not online() or _busy: return waiting
 	_busy = true
+	await _send_whistles(context)
 	var answer := waiting
 	var stale := false
 	while true:
@@ -354,7 +362,33 @@ func sync() -> Dictionary:
 ## purchase was out goes as soon as the slot is free.
 func _sync_later() -> void:
 	var context := scope()
-	if not context.is_empty() and not store.pending(str(context.server), str(context.owner)).is_empty(): sync.call_deferred()
+	if not context.is_empty() and _unsent(str(context.server), str(context.owner)): sync.call_deferred()
+
+func _unsent(server: String, owner: String) -> bool:
+	return not store.pending(server, owner).is_empty() or not Whistles.shared().waiting(server, owner).is_empty()
+
+## The whistles blown on this phone (services/whistles.gd), oldest first, each with the key it was blown under. One the server
+## has not answered stays for the next sync.
+func _send_whistles(context: Dictionary) -> void:
+	var server := str(context.server)
+	var owner := str(context.owner)
+	var blown: RefCounted = Whistles.shared()
+	var recount: Array = []
+	for key: String in blown.waiting(server, owner):
+		if scope() != context or not online(): break
+		var first: bool = blown.first_send(key)
+		var answer := _answer(await _send(SPEND_PATH, {"schema_version": 1, "idempotency_key": key, "kind": "use_item", "id": Items.WHISTLE, "expected_cost": 0}))
+		if scope() != context: return
+		if answer.ok and first:
+			WalletReply.note_spend(context.server, context.owner, answer.receipt, wallet, store, fruits, energy, abilities)
+			blown.settle(server, owner, key)
+			changed.emit()
+		elif answer.ok or answer.code in WHISTLE_OVER: recount.append(key)
+		else: break
+	if recount.is_empty(): return
+	# An old receipt or a refusal says nothing about how many are left, so these go only with a fresh count.
+	if not _note_wallet(context, await _request(HTTPClient.METHOD_GET, WALLET_PATH, {})).ok: return
+	for key: String in recount: blown.settle(server, owner, key)
 
 ## A fresh idempotency key: 32 hex characters.
 static func new_key() -> String:
