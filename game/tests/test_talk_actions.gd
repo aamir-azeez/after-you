@@ -15,6 +15,7 @@ const Talker = preload("res://presentation/kit/talker.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const TrailKit = preload("res://presentation/kit/trail_kit.gd")
 const GoesRound = preload("res://presentation/kit/goes_round.gd")
+const Pad = preload("res://presentation/kit/pieces/pad.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const FIXTURES := "res://tests/fixtures/talk/"
@@ -44,6 +45,7 @@ func _run() -> void:
 	_reach()
 	_room()
 	_goes_round()
+	_goes_round_winches()
 	_changes_clip()
 	_drawings()
 	_drips()
@@ -619,6 +621,28 @@ func _farthest(talker: Node3D, row: Dictionary) -> float:
 			var long := own.get_longest_axis()
 			for end: float in [-0.5, 0.5]: most = maxf(most, minf(box.end.z, (mesh.global_transform * (own.get_center() + long * own.size.length() * end)).z))
 	return most
+
+## A pip goes round a pad's winch too, and can still stand in the middle of the pad.
+func _goes_round_winches() -> void:
+	for style: String in ["crank", "crank_board", "plate_crank", "board"]:
+		var holder := Node3D.new()
+		root.add_child(holder)
+		var pad: RefCounted = Pad.build(style, Vector3(3, 1, 2), 0.2, holder)
+		if style == "crank": pad.face(Vector3(5, 1, 2))
+		var winches: Array = pad.winches()
+		_same(winches.size(), 0 if style == "board" else 1, "%s has its winch to go round" % style)
+		for winch: Array in winches:
+			var room: float = winch[1] + GoesRound.PIP
+			_check(winch[1] > 0.05 and Vector2(winch[0].x - 3.0, winch[0].z - 2.0).length() > room, "%s: the middle of the pad is free (%s)" % [style, winch])
+			var drawn: Vector3 = winch[0] + Vector3(0, 0, -2)
+			var target := drawn
+			var least := INF
+			for step in 240:
+				target.z = minf(target.z + 0.03, winch[0].z + 1.5)
+				drawn = GoesRound.past(drawn, drawn.lerp(target, 14.0 / 60.0), target, winches, 1.0 / 60.0, func(_spot: Vector3) -> bool: return true)
+				least = minf(least, Vector2(drawn.x - winch[0].x, drawn.z - winch[0].z).length())
+			_check(least > room - 0.01 and drawn.distance_to(target) < 0.01, "%s: a pip walks past it, never through (%.2f m)" % [style, least])
+		holder.free()
 
 ## A pip who walks at a character goes round it and is never drawn in it, on the side with floor, and the character stays put.
 func _goes_round() -> void:

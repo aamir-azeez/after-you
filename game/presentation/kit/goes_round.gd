@@ -11,10 +11,13 @@ const FAST := 4.6
 const NEAR := 0.5
 const TALL := 1.0
 const LOOKS := 0.3
+## A pip this far (m) from where it should be was put there, it did not walk.
+const PUT := 2.0
 
 ## Where a pip drawn at `from`, about to be drawn at `next` on its way to `target`, is drawn instead. `stands`: [[where, how far
 ## its body reaches]]; `floored`: (spot) -> whether a pip is drawn on a floor there.
 static func past(from: Vector3, next: Vector3, target: Vector3, stands: Array, delta: float, floored: Callable) -> Vector3:
+	if from.distance_to(target) > PUT: return next
 	for each: Array in stands:
 		var at: Vector3 = each[0]
 		var room := float(each[1]) + PIP

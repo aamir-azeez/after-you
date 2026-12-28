@@ -48,6 +48,7 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Squircle = preload("res://presentation/kit/squircle.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const Way = preload("res://services/ending_way.gd")
 const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Sets = preload("res://content/space/sets.gd")
 const SetWorks = preload("res://presentation/kit/pieces/set_works.gd")
@@ -153,6 +154,8 @@ const WINDLASS_BACK := 0.25
 const WINDLASS_DRUM := 0.07
 const WINDLASS_POST := 0.165
 const WINDLASS_TALL := 0.42
+## How far any winch here reaches round its middle (m), for whoever walks by.
+const WINCH_REACH := 0.2
 ## The drum's timber staves, how thick each is (m), and the gap between two.
 const STAVES := 8
 const STAVE := 0.02
@@ -306,6 +309,13 @@ func rope_point() -> Vector3:
 	# A crank board's windlass sits behind its north edge; its rope lies on the drum.
 	if _stand == null: return windlass() + Vector3(0, coil_radius(), 0)
 	return at + _stand.position + Vector3(0, Parts.WINCH_TOP, 0)
+
+## What stands up beside the pad, its winch, for kit/goes_round.gd: [[where (parent space), how far it reaches]], never so far
+## that a pip in the middle of the pad is moved off it.
+func winches() -> Array:
+	if style not in ["crank", "crank_board", "plate_crank"]: return []
+	var foot := _stand.position if _stand != null else Vector3(0, 0, -half_size.y - WINDLASS_BACK)
+	return [[at + foot, minf(WINCH_REACH, foot.length() - Way.PIP - 0.01)]]
 
 ## The middle of a crank board's drum (parent space); it lies along x.
 func windlass() -> Vector3:
