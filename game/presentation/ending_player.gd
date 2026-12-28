@@ -500,6 +500,8 @@ func advance(delta: float) -> void:
 		_glide -= delta
 		if _glide <= 0.0 and is_instance_valid(_world.get("camera")): (_world.get("camera") as Camera3D).current = true
 		_apply(EndingScene.state(compiled, t), delta, false)
+		# Its own view is still the last picture's here.
+		if not _drawing.is_empty(): _see(_opens())
 		return
 	if not _talk.is_empty():
 		_talked += delta
@@ -562,8 +564,12 @@ func draw_picture(then: Callable) -> void:
 	_drawing = {"id": _talk, "until": EndingScene.talk_on_after(compiled, t), "then": then}
 	_goes_on()
 	# The view goes straight to where the picture opens, never by way of the last one.
-	_see(EndingScene.state(compiled, t + EndingScene.TALK_GAP).camera)
+	_see(_opens())
 	_take_lens()
+
+## The view a picture opens with.
+func _opens() -> Dictionary:
+	return EndingScene.state(compiled, t + EndingScene.TALK_GAP).camera
 
 func _drawn() -> void:
 	var drawing := _drawing
