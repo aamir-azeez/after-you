@@ -61,6 +61,8 @@ const RF := [-1.65, 0.169, 5.80]
 const F := [-1.0, 0.16, 5.16]
 const SNAG := [-3.0, 0.02, 3.80]
 const DECK := [-3.0, 0.15, 3.80]
+## Where the level's own raft lies (content/story/the_falls.gd).
+const MOORED := [-2.52, 0.02, 4.50]
 const RAFT_YAW := -15
 ## Where the mooring rope meets the raft: the outer tip of the rope eye on its bow (model x 0.726, the eye's
 ## centre height 0.105), clear of the bow beam (which ends at x 0.6).
@@ -203,17 +205,17 @@ const DATA := {
 		{"do": "mark", "id": "snag"},
 		{"do": "sound", "cue": "rope_twang"},
 		{"do": "shake", "amount": 0.9, "for": 0.45},
-		{"do": "prop", "id": "raft", "to": [-3.0, -0.12, 3.80], "time": 0.12, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.025, 3.80], "time": 0.12, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-3.0, -0.03, 3.80], "time": 0.12, "ease": "inout"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.115, 3.80], "time": 0.12, "ease": "inout"},
 		{"do": "pose", "who": "carrier", "face": "surprised", "for": 1.0, "bump": true},
 		{"do": "pose", "who": "other", "face": "gasp", "for": 1.2},
 		{"do": "shake", "amount": 0.8, "for": 0.5},
 		{"do": "wait", "time": 0.12},
-		{"do": "prop", "id": "raft", "to": [-3.0, 0.1, 3.80], "time": 0.14, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.245, 3.80], "time": 0.14, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-3.0, 0.05, 3.80], "time": 0.14, "ease": "inout"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.195, 3.80], "time": 0.14, "ease": "inout"},
 		{"do": "wait", "time": 0.14},
-		{"do": "prop", "id": "raft", "to": [-3.0, -0.03, 3.80], "time": 0.13, "ease": "inout"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.115, 3.80], "time": 0.13, "ease": "inout"},
+		{"do": "prop", "id": "raft", "to": [-3.0, 0.0, 3.80], "time": 0.13, "ease": "inout"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.145, 3.80], "time": 0.13, "ease": "inout"},
 		{"do": "wait", "time": 0.13},
 		{"do": "prop", "id": "raft", "to": SNAG, "time": 0.3, "ease": "back"},
 		{"do": "prop", "id": "seat", "to": [-3.0, 0.165, 3.80], "time": 0.3, "ease": "back"},
@@ -286,6 +288,11 @@ const DATA := {
 		{"do": "walk", "who": "other", "to": S3, "speed": 1.6},
 		{"do": "walk", "who": "other", "to": S2, "speed": 1.6},
 		{"do": "walk", "who": "other", "to": S1, "speed": 1.6},
+		# The raft drifts back to where the level keeps it, and the rings go, so nothing is swapped as the scene hands back.
+		{"do": "prop", "id": "raft", "to": MOORED, "time": 3.2, "ease": "inout"},
+		{"do": "prop", "id": "ring_n", "alpha": 0.0, "time": 0.8},
+		{"do": "prop", "id": "ring_f", "alpha": 0.0, "time": 0.8},
+		{"do": "prop", "id": "ring_post", "alpha": 0.0, "time": 0.8},
 		{"do": "bars", "show": false, "time": 0.8},
 		{"do": "camera", "home": true, "time": 1.0},
 		{"do": "walk", "who": "other", "to": DK_O, "speed": 1.6},
