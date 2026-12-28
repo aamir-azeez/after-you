@@ -399,15 +399,15 @@ func _send_whistles(context: Dictionary) -> void:
 static func new_key() -> String:
 	return Crypto.new().generate_random_bytes(16).hex_encode()
 
-## Sends one action, again with the same body and key when no answer came. A switched off feature ("..._disabled") is
-## an answer, though a 503.
+## Sends one action, again with the same body and key when no answer came. "items_disabled" is
+## an answer, though a 503: items are off.
 func _send(path: String, body: Dictionary) -> Dictionary:
 	var response: Dictionary = {}
 	for attempt in range(MAX_SENDS):
 		# No more tries once the phone reads as offline: the action keeps its key for later.
 		if attempt > 0 and not online(): break
 		response = await _request(HTTPClient.METHOD_POST, path, body)
-		if response.get("ok", false) or str(response.get("code", "")).ends_with("_disabled") or int(response.get("status", 0)) > 0 and int(response.get("status", 0)) < 500: break
+		if response.get("ok", false) or response.get("code") == "items_disabled" or int(response.get("status", 0)) > 0 and int(response.get("status", 0)) < 500: break
 	return response
 
 static func _answer(response: Dictionary) -> Dictionary:
