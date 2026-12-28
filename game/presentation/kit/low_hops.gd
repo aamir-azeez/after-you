@@ -5,6 +5,7 @@ extends RefCounted
 ## will land; over nothing they are hidden. Visual only.
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 ## How far (m) under the pip its hidden shadow hangs over nothing.
 const VOID_DROP := 0.4
 ## The shadow's size up high: this much wider for each metre up, to a most.
@@ -15,7 +16,8 @@ const DRIFT := 0.03
 ## Closer to its floor than this (m), a landed pip is down.
 const DOWN := 0.012
 
-## Slot -> {"height" (m, null on a floor), "ground" (m or null), "squat" 0 to 1, "real" (m, where it is drawn, null once down)}.
+## Slot -> {"height" (m, null on a floor), "ground" (m or null), "squat" 0 to 1, "real" (m, where it is drawn, null once down),
+## "head" (it is on its friend's head)}.
 var _pips: Dictionary = {}
 
 func clear() -> void: _pips.clear()
@@ -26,11 +28,12 @@ func has(slot: String) -> bool: return _pips.has(slot)
 func take(slot: String, player: Dictionary, immediate: bool = false) -> void:
 	if not player.has("ground"): return
 	var air: Array = player.get("air", [])
-	var pip: Dictionary = _pips.get_or_add(slot, {"height": null, "ground": null, "squat": 0.0, "real": null})
+	var pip: Dictionary = _pips.get_or_add(slot, {"height": null, "ground": null, "squat": 0.0, "real": null, "head": false})
 	if immediate: pip.real = null
 	var up := not air.is_empty() and int(air[0]) >= 0
 	pip.squat = float(int(air[0]) + HopPath.SQUAT_TICKS + 1) / float(HopPath.SQUAT_TICKS) if not air.is_empty() and not up else 0.0
 	pip.height = float(player.height) / 100.0 if up else null
+	pip.head = str(player.get("surface_id", "")) in [LowGravity.ON + "p0", LowGravity.ON + "p1"]
 	pip.ground = null if player.ground == null else float(player.ground) / 100.0
 
 ## Moves `actor` toward `target` and draws its jump; false when it is on its feet and the world moves it as ever.
@@ -61,7 +64,8 @@ func apply(actor: Object, slot: String, target: Vector3, weight: float) -> bool:
 		actor.hop_lift = 0.0
 		actor.hop_busy = false
 		actor.hop_true = false
-		actor.hop_landed.emit("stone")
+		# On the friend's head the sound map's boing is the landing (chapter_sound_map.gd).
+		if not pip.head: actor.hop_landed.emit("space")
 	return true
 
 ## What the spirit's own motion is told it moved: enough to face the way it drifts, no steps and no fall.

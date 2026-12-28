@@ -424,11 +424,15 @@ func _hushed() -> bool:
 func listen_to(world: Node3D, place: String = "") -> void:
 	if is_instance_valid(_world) and _world.has_signal("mechanism_moving") and _world.mechanism_moving.is_connected(_on_mechanism_moving):
 		_world.mechanism_moving.disconnect(_on_mechanism_moving)
+	if is_instance_valid(_world) and _world.has_signal("sounded") and _world.sounded.is_connected(play_at):
+		_world.sounded.disconnect(play_at)
 	_world = world
 	idle_place = place
 	_motions.clear()
 	if is_instance_valid(world) and world.has_signal("mechanism_moving"):
 		world.mechanism_moving.connect(_on_mechanism_moving)
+	if is_instance_valid(world) and world.has_signal("sounded"):
+		world.sounded.connect(play_at)
 	_sync_loops()
 	_sync_music()
 	_sync_reverb()
@@ -459,7 +463,7 @@ func in_turn() -> bool:
 static func event_source(event: String, live_role: String) -> String:
 	# Named by what moved, whoever played it: the same crossing, spirit or control
 	# sounds the same live, in memory, on retry and in replay.
-	if event.begins_with("bridge_open") or event.begins_with("selector:") or event.begins_with("closing:") or event.begins_with("drowned:") or event.begins_with("fell:") or event.begins_with("dropped:") or event.begins_with("lifesaved:") or event.begins_with("yoyoed:") or event.begins_with("splashed:") or event.begins_with("caught:") or event.begins_with("ability:") or event.begins_with("item_lost:") or event.begins_with("bonk:") or event.begins_with("boosted:") or event == "swapped": return event + "|" + event
+	if event.begins_with("bridge_open") or event.begins_with("selector:") or event.begins_with("closing:") or event.begins_with("drowned:") or event.begins_with("fell:") or event.begins_with("dropped:") or event.begins_with("lifesaved:") or event.begins_with("yoyoed:") or event.begins_with("splashed:") or event.begins_with("caught:") or event.begins_with("ability:") or event.begins_with("item_lost:") or event.begins_with("bonk:") or event.begins_with("boosted:") or event.begins_with("on_head:") or event == "swapped": return event + "|" + event
 	if event in FIRST_SPIRIT_EVENTS: return "a|" + event
 	if event in SECOND_SPIRIT_EVENTS: return "b|" + event
 	return live_role + "|" + event
@@ -482,7 +486,7 @@ static func source_anchor(source: String) -> String:
 	var id := cause.get_slice(":", 1)
 	if ANCHOR_KINDS.has(head): return "%s:%s" % [ANCHOR_KINDS[head], id]
 	if head in ["rattle", "locked", "teeter"]: return "spirit:" + cause.get_slice(":", 2)
-	if head in ["drowned", "fell", "dropped", "boosted"]: return "spirit:" + id
+	if head in ["drowned", "fell", "dropped", "boosted", "on_head"]: return "spirit:" + id
 	return "" if cause.is_empty() or cause.contains(":") else "spirit:" + cause
 
 ## Plays one tick of a recorded turn; sources[i] comes from event_source.
@@ -601,7 +605,10 @@ static func choose_cues(keys: Array, room: int) -> PackedByteArray:
 func _play_cue(key: String, step: float, gain: float, live_play: bool) -> void:
 	if _hushed():
 		return
-	if _sfx_on() and not voices.is_empty() and _cue_allowed(): _voice_cue(key, step, gain, AudioMix.SFX)
+	if _sfx_on() and not voices.is_empty() and _cue_allowed():
+		_voice_cue(key, step, gain, AudioMix.SFX)
+		var under := str(SoundCues.CUES[key].get("with", ""))
+		if not under.is_empty(): _voice_cue(under, 0.0, gain, AudioMix.SFX)
 	var haptic := int(SoundCues.CUES[key].get("haptic_ms", 0))
 	if live_play and haptics_enabled and haptic > 0: _emit_haptic(haptic)
 
@@ -842,14 +849,22 @@ func play_reaction(identity: Array) -> void:
 ## card) sounds once, as a crowded tick merges its repeats. `lift` raises it that many
 ## semitones (the Throw's charge climbing with its power), a whole number so a
 ## repeat of the same step still merges.
-func play_fixed_cue(key: String, variant: int = 0, lift: int = 0) -> void:
+func play_fixed_cue(key: String, variant: int = 0, lift: int = 0, bus: String = AudioMix.UI) -> void:
 	if not CLIPS.has(key) or not _sfx_on() or backgrounded or voices.is_empty(): return
 	_roll_frame()
 	var heard := "%s|%d|%d" % [key, variant, lift]
 	if _frame_fixed.has(heard) or not _frame_allows_cue(): return
 	_frame_fixed[heard] = true
-	_voice_cue(key, _keyed(key, fixed_pitch(key, variant)) + float(lift), 0.0, AudioMix.UI)
+	_voice_cue(key, _keyed(key, fixed_pitch(key, variant)) + float(lift), 0.0, bus)
 	if SoundCues.DUCKS.has(key): duck(float(SoundCues.DUCKS[key]))
+
+## A fixed cue the listened world asks for (island_world `sounded`), heard from `at` (a global point; null: nowhere in
+## particular). Two of one cue and variant in a frame are one.
+func play_at(key: String, variant: int, at: Variant) -> void:
+	if _hushed(): return
+	_placing = _place_point(at, str(SoundCues.CUES[key].get("reach", "room")))
+	play_fixed_cue(key, variant, 0, AudioMix.SFX)
+	_placing = null
 
 ## Plays `key` on `host`'s soundscape when it has one (a flow's host contract).
 static func play_on(host: Object, key: String) -> void:
@@ -903,13 +918,16 @@ func _screen_x(camera: Camera3D, at: Vector3) -> float:
 ## cannot place it, or it is the ears' own pip.
 func _place(anchor: String, reach: String = "") -> Variant:
 	if anchor.is_empty() or not is_instance_valid(_world) or not _world.has_method("sound_point"): return null
-	var camera := _view_camera()
-	if camera == null: return null
 	if _world.has_method("sound_is_own") and _world.sound_is_own(anchor): return null
-	var at: Variant = _world.sound_point(anchor)
-	var ears: Variant = _ears(camera)
-	if not at is Vector3 or not ears is Vector3: return null
 	if reach.is_empty(): reach = str(SoundCues.PLACE.reach.get(anchor.get_slice(":", 0), "room"))
+	return _place_point(_world.sound_point(anchor), reach)
+
+## {bus, db} for a sound at global point `at`, null without a point or a view to hear it in.
+func _place_point(at: Variant, reach: String) -> Variant:
+	var camera := _view_camera()
+	if camera == null or not at is Vector3: return null
+	var ears: Variant = _ears(camera)
+	if not ears is Vector3: return null
 	return placement(_screen_x(camera, at), SoundFalloff.distance(ears, at), reach)
 
 # --- Place sounds: loops at places in the level (SoundCues.EMITTERS) ----------

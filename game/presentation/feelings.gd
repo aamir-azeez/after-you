@@ -50,13 +50,13 @@ const LIST := {
 		"marks": [[["ask", 1.12, 0.06, 0.20, -12], ["ask", -1.05, -0.04, 0.12, 14]],
 			[["ask", 1.16, -0.04, 0.13, 8], ["ask", -1.12, 0.08, 0.19, -6]]]},
 	# Told no: puffed up, cheeks red, fists down, one stamp of the feet.
-	"mad": {"name": "Mad", "face": Look.MAD, "hold": 0.2,
+	"mad": {"name": "Mad", "face": Look.MAD, "hold": 0.2, "sound": "feel_mad",
 		"held": [{"sq": 0.93, "roll": 3.0, "nod": 3.0, "arm": 16.0, "arm_r": 5.0, "brow": 13.0}, {"sq": 0.95, "roll": -3.0, "nod": 3.0, "arm": 9.0, "arm_r": 2.0, "brow": 13.0}],
 		"act": [[0.0, {}], [0.10, {"sq": 1.10, "hop": 0.07}], [0.19, {"sq": 0.88}], [0.30, {"sq": 1.05, "hop": 0.03}], [0.38, {"sq": 0.93}], [0.52, {}]],
 		"marks": [[["puff", -1.10, 0.02, 0.19, -14], ["puff", 1.12, 0.10, 0.13, 16]],
 			[["puff", -1.18, 0.10, 0.13, -16], ["puff", 1.10, 0.0, 0.19, 12]]]},
 	# Off the ground, arms up, and still shaking after it has landed.
-	"startled": {"name": "Startled", "face": Look.STARTLED, "hold": 0.12,
+	"startled": {"name": "Startled", "face": Look.STARTLED, "hold": 0.12, "sound": "feel_startled",
 		"held": [{"sq": 1.09, "roll": 2.2, "nod": -9.0, "arm": -62.0, "arm_r": -34.0, "brow_lift": 0.05}, {"sq": 1.12, "roll": -2.2, "nod": -7.0, "arm": -74.0, "arm_r": -42.0, "brow_lift": 0.06}],
 		"act": [[0.0, {}], [0.05, {"sq": 0.90}], [0.17, {"sq": 1.12, "hop": 0.30}], [0.25, {"sq": 1.06, "hop": 0.32}], [0.40, {"sq": 0.84}], [0.52, {"sq": 1.05, "hop": 0.04}], [0.62, {}]],
 		"marks": [[["bang", 1.14, -0.02, 0.27, 16], ["bang", -1.12, 0.02, 0.21, -18]],
