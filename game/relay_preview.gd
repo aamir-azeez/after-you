@@ -2418,6 +2418,9 @@ func _show_ending_beat() -> void:
 		var label: Label = controls._label(str(parts[index]), 60 if index == 0 else 40)
 		label.add_theme_font_override("font", controls.title_font)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		# A long name wraps rather than running off a narrow screen.
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = maxf(0.0, overlay.size.x - 96.0)
 		label.add_theme_color_override("font_color", ControlTheme.CREAM if index == 0 else EndingBadge.LINE)
 		stack.add_child(label)
 	if not bool(settings.get("reduced_motion", false)):
