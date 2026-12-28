@@ -398,6 +398,26 @@ func _aim_waits() -> void:
 	aim.close()
 	await _close(screen)
 
+## Items turned off at the server: heard once, nothing sent again in this session, and every whistle kept for later.
+func _items_off() -> void:
+	_words(2)
+	var ledger := _ledger("off", 3)
+	_check(ledger.blow("solo|off", "one|p0") and ledger.blow("solo|off", "two|p0"), "Two are blown")
+	var screen: Node = await _open("off")
+	var server := Server.new()
+	server.refuse = "items_disabled"
+	server.refuse_status = 503
+	var client := _sell(screen, "off", server)
+	await client.sync()
+	await client.sync()
+	_same([server.spends, ledger.waiting(SERVER, ME).size()], [1, 2], "Items off is asked once, and both whistles wait")
+	server.refuse = ""
+	var later: RefCounted = WardrobeClient.new(null, client._scope, server.call_it, client.store, client.wallet)
+	later.connectivity = Online.new()
+	await later.sync()
+	_same(ledger.waiting(SERVER, ME), [], "The next session sends them")
+	await _close(screen)
+
 ## Nothing from the server yet: the item's start, also with nobody signed in, taken over once by who signs in.
 func _before_any_answer() -> void:
 	Items.use_shared(Items.new())

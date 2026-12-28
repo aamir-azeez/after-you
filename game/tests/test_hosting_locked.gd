@@ -24,6 +24,11 @@ class FakeStore extends Purchases:
 	func is_available() -> bool: return available
 	func has_entitlement(_entitlement_id: String = "") -> bool: return entitled
 
+## Which chapters' Fruit cards were asked for.
+class SpySpend extends FruitSpendFlow:
+	var asked: Array[String] = []
+	func unlock_level(key: String, _parent: Control, _opener: Control = null) -> void: asked.append(key)
+
 ## Main with account readiness set by the test.
 class App extends Main:
 	func _relay_identity() -> Dictionary: return {"ready": true, "player_id": "P".repeat(22), "epoch": 1}
@@ -196,6 +201,59 @@ func _together(scene: App, store: FakeStore, premium: String) -> void:
 			hub.queue_free()
 			scene.room_hub_flow.screen = null
 			await process_frame
+
+## A locked chapter's tap in the host picker answers as it does in Play Solo: the
+## Full Journey page for a paid one, reached or not, and the Fruit card for one with a price.
+func _locked_taps(scene: App, store: FakeStore) -> void:
+	scene.config.merge(GOOGLE_PLAY, true)
+	store.entitled = false
+	var real: FruitSpendFlow = scene.fruit_spend_flow
+	var spy := SpySpend.new(scene)
+	scene.add_child(spy)
+	scene.fruit_spend_flow = spy
+	var chain := Unlocks.chain()
+	var paid := ""
+	var priced := ""
+	for index in range(1, chain.size()):
+		if paid.is_empty() and Registry.descriptor(chain[index]).get("premium", false): paid = chain[index]
+		if priced.is_empty() and Unlocks.price(chain[index]) > 0: priced = chain[index]
+	_check(not paid.is_empty() and not priced.is_empty(), "There is a paid chapter and one with a Fruit price")
+
+	scene.unlocks = Unlocks.progress([], {}, {}, false)
+	_check(not Unlocks.reached(paid, scene.unlocks), "A new player has not reached the paid chapter")
+	var hub := await _picker_tap(scene, paid)
+	_check(scene.mode == "paywall" and _find(scene, "HostingLocked") != null, "Host picker: a paid chapter not reached opens the Full Journey page")
+	await process_frame
+	scene._show_home()
+	scene.journey_flow.open_solo_chapter(paid)
+	await process_frame
+	_check(scene.mode == "paywall", "Play Solo: the same chapter opens the Full Journey too")
+
+	var cleared: Array = chain.slice(0, chain.find(priced))
+	scene.unlocks = Unlocks.progress([], {}, {}, false, cleared, {"on": true, "open": []})
+	_check(Unlocks.fruit_offered(priced, scene.unlocks), "The priced chapter is reached and offered")
+	hub = await _picker_tap(scene, priced)
+	_check(spy.asked == [priced] and is_instance_valid(hub) and hub.selected_key() != priced, "Host picker: a priced chapter opens its Fruit card: %s" % [spy.asked])
+	_check(is_instance_valid(hub) and hub._picker_page.visible, "over the picker, as in Play Solo")
+	if is_instance_valid(hub): hub.queue_free()
+	scene.room_hub_flow.screen = null
+	scene.fruit_spend_flow = real
+	spy.queue_free()
+	scene.unlocks = null
+	await process_frame
+
+## The host picker opened and `key`'s tile tapped.
+func _picker_tap(scene: App, key: String) -> Hub:
+	scene._show_home()
+	scene.room_hub_flow.selected_chapter = ""
+	scene.room_hub_flow.open_hub("", false)
+	var hub: Hub = scene.room_hub_flow.screen
+	for i in range(2): await process_frame
+	hub.open_chapter_picker()
+	await process_frame
+	Driver.button(hub._picker, key).pressed.emit()
+	await process_frame
+	return hub
 
 ## Play with a friend for a new player: First Steps alone is open to host; a
 ## later chapter's card shows its lock and reason, is never chosen, and
