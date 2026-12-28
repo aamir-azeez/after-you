@@ -66,7 +66,7 @@ static func source() -> Dictionary:
 				{"block": "ring_bell", "id": "stool-goal", "at": [1330, -190], "surface": "stool", "owner": "p1", "height": STOOL, "radius": 60, "plate": true}]},
 			{"id": EARS, "floors": ["stool", "towels", "shelf"], "item_starts": {"bone": "dish"},
 				"throws": [
-					{"id": "brush-throw", "mark": {"position_cm": [1430, -120], "surface_id": "stool", "height_cm": STOOL, "radius_cm": 34}, "to": "tall-brush", "flight_ticks": 50, "catch_cm": 40},
+					{"id": "brush-throw", "mark": {"position_cm": [1430, -120], "surface_id": "stool", "height_cm": STOOL, "radius_cm": 34}, "to": "tall-brush", "flight_ticks": 53, "catch_cm": 40},
 					{"id": "shelf-throw", "mark": {"position_cm": [1790, -110], "surface_id": "towels", "height_cm": TOWELS, "radius_cm": 34}, "to": "shelf-spot", "flight_ticks": 36, "catch_cm": 90}],
 				"blocks": [
 				{"block": "pad", "id": "tall-brush", "at": [800, -350], "surface": "stool", "owner": "p0", "height": STOOL, "radius": 45},

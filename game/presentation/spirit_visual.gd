@@ -167,6 +167,8 @@ var hop_true := false
 ## How much that jump squashes (over 0) or stretches (under 0) the body, and how far it tips forward (radians).
 var hop_give := 0.0
 var hop_tip := 0.0
+## Its friend stands on its head, or is coming down on it (kit/low_hops.gd).
+var topped := false
 ## A landing squash this young (s) is not cut short by a lighter one.
 const SQUASH_HOLD := 0.2
 ## How much of the hop Reduce motion keeps: a tiny lift, no squash.
@@ -490,6 +492,7 @@ func reset_motion(reduced_motion: bool = _reduced_motion) -> void:
 	hop_true=false
 	hop_give=0.0
 	hop_tip=0.0
+	topped=false
 	throw_age=THROW_DURATION
 	release_age=RELEASE_SETTLE_DURATION
 	reunion_age=REUNION_DURATION

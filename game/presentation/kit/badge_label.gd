@@ -11,6 +11,8 @@ const GROUP := &"role_badges"
 const LINE := 56.0
 const GAP_PX := 4.0
 const EASE := 14.0
+## How fast (a second) it goes away under a friend standing on the pip.
+const AWAY := 8.0
 
 ## The badges this one is standing over while the two are near (instance ids).
 var _over := {}
@@ -25,7 +27,9 @@ func _process(delta: float) -> void:
 	# Over something held bigger than usual (spirit_visual.gd hold_overhead), the tag stands clear of it.
 	var spirit := get_parent() as Spirit
 	var big := spirit != null and spirit.carrying_seed
-	position.y = _anchor + (maxf(0.0, spirit.carried_radius - Spirit.CARRY_RADIUS_MOST) * 2.5 if big else 0.0)
+	# A pip in the air has it over its head, not where it took off; one with its friend on its head shows none.
+	position.y = _anchor + (spirit.hop_lift if spirit != null and spirit.hop_true else 0.0) + (maxf(0.0, spirit.carried_radius - Spirit.CARRY_RADIUS_MOST) * 2.5 if big else 0.0)
+	transparency = move_toward(transparency, 1.0 if spirit != null and spirit.topped else 0.0, AWAY * delta)
 	var target := _lift()
 	# Rising is immediate, so a frame drawn the moment two pips meet (a turn
 	# ending at the goal freezes the world) never shows two tags on top of each
@@ -83,7 +87,7 @@ func screen_rect(camera: Camera3D) -> Rect2:
 	return Rect2(foot - Vector2(size.x * 0.5, size.y), size)
 
 static func _shown(badge: Label3D) -> bool:
-	return badge.is_visible_in_tree() and not badge.text.is_empty() and badge.font != null
+	return badge.is_visible_in_tree() and badge.transparency < 1.0 and not badge.text.is_empty() and badge.font != null
 
 static func _width(badge: Label3D) -> float:
 	return badge.font.get_string_size(badge.text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge.font_size).x

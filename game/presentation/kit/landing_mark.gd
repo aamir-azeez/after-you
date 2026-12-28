@@ -9,8 +9,8 @@ const Motion = preload("res://presentation/kit/motion.gd")
 const FOLLOW := 22.0
 const FADE := 9.0
 ## Half its line's width (m), and how much lighter than the pip's own ring it is.
-const LINE := 0.028
-const LIGHTER := 0.25
+const LINE := 0.036
+const LIGHTER := 0.45
 ## How far it springs out as the pip lands on its thing (a share of its size), and for how long (s).
 const SPRING := 0.22
 const SPRING_SECONDS := 0.5
@@ -51,6 +51,9 @@ func show(at: Vector3, half: Vector2, round: bool, strength: float, lift: float,
 ## One frame with nothing to mark: it fades where it is.
 func fade(delta: float, reduced: bool) -> void:
 	if _shown > 0.0: _draw(0.0, delta, reduced)
+
+## What it marks changed: it comes up anew at the next spot, with no slide between the two.
+func leave() -> void: _shown = 0.0
 
 ## The pip is down on the thing it marks.
 func land() -> void: _spring = 0.0

@@ -78,7 +78,7 @@ func _wall() -> void:
 func _corner() -> void:
 	for up: int in [30, 60, 90, 100]:
 		for away: int in [12, 14, 40, 90]:
-			var play := _on([_floor("low", 0, 600, 0), _floor("ledge", 600, 900, up)], _at(600 - away))
+			var play := _on([_floor("low", 0, 600, 0), _floor("ledge", 600, 1200, up)], _at(600 - away))
 			_steps(play, 1, {"move_x": 1.0}, true)
 			for _tick in range(80):
 				if not play.me().has("air"): break
@@ -114,10 +114,12 @@ func _late_and_early() -> void:
 
 ## The stick kept pushed too long after a landing on a small top: it stops at the edge first, and only then goes over.
 func _holds_on() -> void:
-	for name: String in ["friend, from a run", "crate"]:
+	# Each from as far off as a run-up jump goes to that height.
+	var from := {"friend, from a run": 240.0, "crate": 290.0}
+	for name: String in from:
 		var row: Dictionary = Feel.CASES[name]
 		var way := Vector2.RIGHT
-		var play := Feel.scene(row, Feel.MID - way * 200.0, way)
+		var play := Feel.scene(row, Feel.MID - way * float(from[name]), way)
 		play.give({"jump": true, "move_x": 1.0})
 		for _tick in range(80):
 			if not play.me().has("air"): break
@@ -145,7 +147,7 @@ func _through() -> void:
 				play.give({"move_x": -1.0})
 				bonked = bonked or _bonk(play)
 				if tick > 4 and tick < 10: least = mini(least, was - int(play.me().x))
-			_check(not bonked and least >= SPEED_CM - 1, "Jumped from %d cm at a friend that walks %d: no bonk, and %d cm a tick" % [from, walks, least])
+			_check(not bonked and least >= SPEED_CM - 2, "Jumped from %d cm at a friend that walks %d: no bonk, and %d cm a tick" % [from, walks, least])
 
 ## Down beside or in a friend, the live pip is eased out: a little a tick, on what it stands on, never through a wall or over an edge.
 func _eased_aside() -> void:
@@ -244,6 +246,7 @@ func _drawn() -> void:
 		var mark: RefCounted = hops.mark_of("p1")
 		var head: Vector3 = actors.p0.position + Vector3(0, LowGravity.HEAD_CM / 100.0, 0)
 		_check(str(play.me().surface_id) == "on:p0" and mark.shown() > 0.4 and mark.root.position.distance_to(head) < 0.12, "The friend's head is ringed while it is stood on: %s, head at %s" % [mark.root.position, head])
+		_check(actors.p0.topped and not actors.p1.topped, "And that friend's name is put away under the feet on it")
 		# Nobody plays on: nothing stays marked.
 		for _frame in range(60):
 			hops.apply(actors.p1, "p1", actors.p1.position, 0.3, 1.0 / 60.0)

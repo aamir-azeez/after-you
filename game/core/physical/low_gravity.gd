@@ -218,7 +218,7 @@ static func move(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 		player["boosts"] = [boosts[0], CLEAN_TICKS, int(boosts[1]) == 0]
 	if player.has("air"):
 		if pressed and int(player.air[8]) > 0 and _may_leap(sim, slot): _leap_late(sim, slot, _aim(frame))
-		elif pressed: player.air[6] = BUFFER_TICKS
+		elif pressed: player.air[6] = BUFFER_TICKS + 1
 		_fly(sim, frame, slot)
 	elif pressed and _may_leap(sim, slot):
 		_leap(sim, slot, _aim(frame))

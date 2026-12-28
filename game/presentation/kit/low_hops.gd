@@ -44,9 +44,12 @@ const ROUND_THING := 0.04
 const BUMPS := 0.25
 ## With no tick for this long nobody plays, and nothing is marked.
 const GONE := 0.5
+## In the air the mark goes to another thing only once that has been under the pip for this many ticks, so it never flickers.
+const SURE := 3
 const OTHER := {"p0": "p1", "p1": "p0"}
 
-## Slot -> {"height" (m, null on a floor), "ground" (m or null), "thing" (LowGravity.thing), "from", "to" (the drawn pip's last two
+## Slot -> {"height" (m, null on a floor), "ground" (m or null), "thing" (what is marked: LowGravity.thing, empty for the floor),
+## "next", "sure" (what is under it now, and for how many ticks), "from", "to" (the drawn pip's last two
 ## ticks, m), "since" (s since the last), "behind" (what is left of how far the drawn pip was behind, flat), "real" (m, where it is
 ## drawn, null once down), "speed" (m/s up), "head" (it is on its friend's head)}.
 var _pips: Dictionary = {}
@@ -66,7 +69,7 @@ func mark_of(slot: String) -> RefCounted: return _marks.get(slot)
 func take(slot: String, player: Dictionary, immediate: bool = false) -> void:
 	if not player.has("ground"): return
 	var at := Vector3(float(player.x), float(player.get("height", 0)), float(player.z)) / 100.0
-	var pip: Dictionary = _pips.get_or_add(slot, {"height": null, "ground": null, "thing": {}, "from": at, "to": at, "since": INF, "behind": Vector3.ZERO, "real": null, "speed": 0.0, "head": false})
+	var pip: Dictionary = _pips.get_or_add(slot, {"height": null, "ground": null, "thing": {}, "next": "", "sure": 0, "from": at, "to": at, "since": INF, "behind": Vector3.ZERO, "real": null, "speed": 0.0, "head": false})
 	if immediate:
 		pip.real = null
 		pip.to = at
@@ -74,7 +77,14 @@ func take(slot: String, player: Dictionary, immediate: bool = false) -> void:
 	pip.to = at
 	pip.since = 0.0
 	pip.height = null if player.get("air", []).is_empty() else at.y
-	pip.thing = player.get("thing", {})
+	var thing: Dictionary = player.get("thing", {})
+	var next := str(thing.get("on", ""))
+	pip.sure = int(pip.sure) + 1 if next == pip.next else 1
+	pip.next = next
+	if next == str(pip.thing.get("on", "")): pip.thing = thing
+	elif pip.height == null or int(pip.sure) >= SURE:
+		pip.thing = thing
+		if _marks.has(slot): _marks[slot].leave()
 	pip.head = str(player.get("surface_id", "")) in [LowGravity.ON + "p0", LowGravity.ON + "p1"]
 	pip.ground = null if player.ground == null else float(player.ground) / 100.0
 
@@ -140,7 +150,7 @@ func dip(slot: String, actors: Dictionary) -> float:
 	var friend: Variant = actors.get(OTHER[slot])
 	return 0.0 if friend == null else friend.landing_squash() * LowGravity.HEAD_CM / 100.0
 
-## Once a frame, after the pips are moved: each one's mark.
+## Once a frame, after the pips are moved: each one's mark. A pip whose head is marked puts its name away (kit/badge_label.gd).
 func mark(actors: Dictionary, delta: float, reduced: bool) -> void:
 	for slot: String in _pips:
 		var pip: Dictionary = _pips[slot]
@@ -148,6 +158,9 @@ func mark(actors: Dictionary, delta: float, reduced: bool) -> void:
 		if actor == null: continue
 		var up: bool = pip.real != null
 		var thing: Dictionary = pip.thing
+		var friend: Variant = actors.get(OTHER[slot])
+		var on_friend: bool = friend != null and str(thing.get("on", "")) == LowGravity.ON + OTHER[slot]
+		if friend != null: friend.topped = on_friend and actor.visible
 		var wanted: bool = actor.visible and float(pip.since) < GONE and (not thing.is_empty() or up and pip.ground != null)
 		if not wanted:
 			if _marks.has(slot): _marks[slot].fade(delta, reduced)
@@ -159,9 +172,8 @@ func mark(actors: Dictionary, delta: float, reduced: bool) -> void:
 			_marks[slot].show(actor.position + Vector3(0, OVER, 0), Vector2(ring, ring), true, strength, 0.02, delta, reduced)
 			continue
 		var at := Vector3(thing.x, thing.top, thing.z) / 100.0
-		var friend: Variant = actors.get(OTHER[slot]) if thing.on == LowGravity.ON + OTHER[slot] else null
 		# A friend is drawn a little behind its tick, and gives as it is landed on.
-		if friend != null: at = friend.position + Vector3(0, friend.hop_lift + (1.0 - friend.landing_squash()) * LowGravity.HEAD_CM / 100.0, 0)
+		if on_friend: at = friend.position + Vector3(0, friend.hop_lift + (1.0 - friend.landing_squash()) * LowGravity.HEAD_CM / 100.0, 0)
 		_marks[slot].show(at + Vector3(0, OVER, 0), Vector2(thing.half[0], thing.half[1]) / 100.0 + Vector2.ONE * ROUND_THING, thing.round, strength, BUMPS, delta, reduced)
 
 ## What the spirit's own motion is told it moved: enough to face the way it drifts, no steps and no fall.

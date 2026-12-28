@@ -27,7 +27,7 @@ void fragment() {
 	vec2 past = abs(local) - inside;
 	float off = length(max(past, vec2(0.0))) + min(max(past.x, past.y), 0.0) - corner;
 	float line = 1.0 - smoothstep(form.w * 0.75, form.w * 1.15, abs(off));
-	float dark = (1.0 - smoothstep(form.w * 1.3, form.w * 2.2, abs(off))) * 0.55;
+	float dark = (1.0 - smoothstep(form.w * 1.2, form.w * 1.8, abs(off))) * 0.4;
 	float glow = off < 0.0 ? 0.22 * smoothstep(-min(form.x, form.y), 0.0, off) + 0.06 : 0.0;
 	ALBEDO = mix(dark > glow ? edge : tint, tint, line);
 	ALPHA = strength * max(line, max(dark, glow));

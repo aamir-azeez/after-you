@@ -122,7 +122,9 @@ static func scene(row: Dictionary, start: Vector2, way: Vector2) -> RefCounted:
 	if str(row.target) == "tree":
 		var tree := {"id": "tree", "x": int(MID.x), "z": int(MID.y), "radius": 40, "canopy": true, "top": 92}
 		play.sim._low.drums.append(tree)
-		play.sim._low.landings.append({"rect": [tree.x - 40, tree.z - 40, tree.x + 40, tree.z + 40], "top": 92})
+		var top := {"id": "tree", "rect": [tree.x - 40, tree.z - 40, tree.x + 40, tree.z + 40], "top": 92, "round": true}
+		play.sim._low.landings.append(top)
+		play.sim._low.tops.append(top)
 	if str(row.target) == "deck": play.sim._decks["raft"] = {"from": [int(MID.x) - 60 - 500, int(MID.y) - 60, 50], "done": 0, "ticks": PiecesRules.deck_ticks([int(MID.x) - 560, int(MID.y) - 60, 50], [int(MID.x) - 60, int(MID.y) - 60, 50], false, 0)}
 	return play
 
