@@ -6,6 +6,9 @@ extends "res://tests/test_world_fingerprint.gd"
 ##   keys and ShaderMaterial shaders the warm-up draws, with every raised floor
 ##   also faded by the cutaway at each moment. A chapter that adds a key fails
 ##   here until gl_warmup.gd lists it.
+## - Every spatial shader file under res://presentation is one the warm-up
+##   draws or is named in NOT_WARMED, so one made only later in play (the disc
+##   under a jumping pip), which no walk draws, cannot be left out unseen.
 ## - Each key the warm-up lists makes exactly that key.
 ## - The service: never runs headless unless enabled; idle at Home it draws
 ##   one item per drawn frame and finishes; a touch or leaving Home frees its
@@ -25,6 +28,10 @@ var _by_chapter: Dictionary = {}
 var _codes: Array = []
 
 const BASE := "gl_warmup_coverage"
+
+## Spatial shader files the warm-up does not draw. A new shader goes in
+## gl_warmup.gd shaders(), not here, if play can draw it.
+const NOT_WARMED: Array[String] = ["far_planet", "far_ring", "far_toy", "leaderboard_gold_spread", "paper_fold", "paper_slot", "passing_shade", "planet", "planet_ring", "waterline_foam", "wet_silo"]
 
 ## The journey parts: the chapters each walks. A chapter no list names (a new
 ## one) goes to the part with the fewest chapters, so it is walked unlisted.
@@ -88,6 +95,7 @@ func _run() -> void:
 	_report_unseen()
 	if _suite() == BASE:
 		_check_partition()
+		_check_files("res://presentation")
 		_check_made()
 		await _service()
 	print("%s: %d checks, %d failures" % [_suite().to_upper().replace("_", " "), checks, failures])
@@ -113,6 +121,16 @@ func _check_partition() -> void:
 	var probe := "probe-new-chapter@1"
 	var placed := split_chapters(every + [probe], PARTS, _base_keys())
 	_check(placed.get(probe, "") in PARTS.keys(), "A chapter no list names is picked up by one of the journey parts: " + probe)
+
+## Every spatial shader file is drawn by the warm-up or named in NOT_WARMED.
+func _check_files(folder: String) -> void:
+	for sub: String in DirAccess.get_directories_at(folder): _check_files(folder.path_join(sub))
+	for file: String in DirAccess.get_files_at(folder):
+		if file.get_extension() != "gdshader": continue
+		var code: String = (load(folder.path_join(file)) as Shader).code
+		if not code.contains("shader_type spatial"): continue
+		var named := file.get_basename() in NOT_WARMED
+		_check(named != (code in _shader_codes()), "gl_warmup.gd shaders() draws %s, or NOT_WARMED names it (never both)" % file)
 
 ## A chapter with no fixture replay: each stage as built.
 func _built_stages(key: String) -> void:

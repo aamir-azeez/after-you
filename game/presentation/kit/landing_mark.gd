@@ -5,6 +5,8 @@ extends RefCounted
 ## kit/low_hops.gd says where. Visual only.
 const SHADER = preload("res://presentation/kit/landing_mark.gdshader")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+## Marks its node, so picture mode can put it away.
+const PART := &"landing_mark"
 ## How quickly (a second) it widens.
 const FOLLOW := 22.0
 ## Its dark edge's width (m), and how much lighter than its fill the line inside that is.
@@ -24,6 +26,7 @@ static func on(parent: Node3D, color: Color) -> RefCounted:
 	mark._look.set_shader_parameter("line", color.lightened(LIGHTER))
 	mark.root = MeshInstance3D.new()
 	mark.root.name = "LandingMark"
+	mark.root.set_meta(PART, true)
 	mark.root.mesh = ContactShadows.pip_quad(1.0)
 	mark.root.material_override = mark._look
 	mark.root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

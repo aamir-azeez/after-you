@@ -8,6 +8,7 @@ const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Storage = preload("res://services/local_save.gd")
 const PictureMode = preload("res://presentation/picture_mode.gd")
+const LandingMark = preload("res://presentation/kit/landing_mark.gd")
 const PictureBorder = preload("res://presentation/picture_border.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
@@ -77,11 +78,15 @@ func _level(viewport: SubViewport) -> void:
 	_check(absf(button.get_global_rect().end.x - card.get_global_rect().end.x) < 1.0, "The camera lines up with the card's right edge")
 	var view := _view(app.world)
 	var pips := _pips(app.world)
+	# As when paused mid jump.
+	var disc: MeshInstance3D = LandingMark.on(app.world, Color.WHITE).root
+	disc.visible = true
 	button.pressed.emit()
 	var picture: Node = app.picture
 	_check(is_instance_valid(picture) and picture.is_open(), "The camera opens picture mode")
 	_check(not app.controls.visible, "Every control is away")
 	_check(app.world.camera_exploration.manual, "The level's own pinch stands aside")
+	_check(not disc.visible, "The disc under a pip in the air is away")
 	_frame_limits(app.world, picture, view)
 	await _poses(app.world, picture)
 	await _sharing(app, picture)
@@ -90,6 +95,7 @@ func _level(viewport: SubViewport) -> void:
 	await process_frame
 	_check(not is_instance_valid(picture) and app.mode == "paused" and app.controls.visible and app.overlay.find_child("CardPicture", true, false) != null, "Android Back returns to the pause card")
 	_check(_view(app.world) == view, "The view is exactly as it was")
+	_check(disc.visible, "The disc is back")
 	_check(_pips(app.world) == pips, "The pips are exactly as they were")
 	_check(int(app.sim.tick) == tick and not app.running, "No turn time passed and nothing was played")
 	# A card drawn over it (the room moved on) closes it too.
