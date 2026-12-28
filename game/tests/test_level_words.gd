@@ -43,10 +43,11 @@ func _run() -> void:
 
 func _letters(plain: Dictionary) -> void:
 	var told := Registry.letter(OTHER)
-	_check(told.body == CastNames.fill("Apples for {elder}.") and told.from == CastNames.fill("{Elder}") and told.signoff.ends_with(CastNames.fill("{elder}")), "A letter's words, sender and sign-off, names filled: %s" % told)
+	_check(told.body == CastNames.fill("Apples for {elder}.") and told.signoff.ends_with(CastNames.fill("{elder}")), "A letter's words and sign-off, names filled: %s" % told)
+	_check(told.from.is_empty(), "A sign-off that names the sender is not signed twice")
 	_check(told.stamp == plain.stamp and told.address == plain.address and told.greeting == plain.greeting, "The envelope and greeting stay")
 	var names := {"to": "Sam", "from": "Robin"}
-	_check(ChapterControls.with_names(told, names).from == told.from, "A friend's name doesn't take a character's place")
+	_check(ChapterControls.with_names(told, names).from.is_empty(), "A friend's name doesn't take a character's place")
 	_check(ChapterControls.with_names(Registry.letter(KEY), names).from == "Robin", "It signs a letter from the friend's pip")
 	_check(ChapterControls.with_names(Registry.letter(KEY), {}).from == "A neighbour", "Solo, that one keeps its sender")
 	_check(Registry.letter("fog-marsh@1").body != "" and not Registry.letter("fog-marsh@1").has("from"), "A level with no entry keeps today's letter")
@@ -68,12 +69,12 @@ func _card() -> void:
 	view.size = Vector2(1600, 720)
 	root.add_child(view)
 	var back := Button.new()
-	view.configure("A level", Registry.letter(OTHER), ThemeDB.fallback_font, true, back)
+	view.configure("A level", Registry.letter(KEY), ThemeDB.fallback_font, true, back)
 	await process_frame
 	await process_frame
 	var labels := view.paper.find_children("*", "Label", true, false)
 	var said := labels.map(func(label: Label) -> String: return label.text)
-	var told := Registry.letter(OTHER)
+	var told := Registry.letter(KEY)
 	_check(told.signoff in said and told.from in said, "The card shows sender and sign-off: %s" % [said])
 	_check(labels.all(func(label: Label) -> bool: return label.size.x <= view.paper.size.x), "A long sign-off wraps on the paper")
 	view.queue_free()

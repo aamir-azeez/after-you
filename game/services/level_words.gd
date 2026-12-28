@@ -22,8 +22,11 @@ static var _names: Dictionary = {}
 static func letter(chapter_key: String) -> Dictionary:
 	var own: Dictionary = _of(chapter_key).get("letters", {}).get(_level(chapter_key), {})
 	if str(own.get("text", "")).is_empty(): return {}
-	return CastNames.fill_all({"body": str(own.text), "signoff": str(own.get("sign_off", "")), "from": str(own.get("sender", "")),
+	var told: Dictionary = CastNames.fill_all({"body": str(own.text), "signoff": str(own.get("sign_off", "")), "from": str(own.get("sender", "")),
 		"friend_signs": bool(own.get("friend", false))})
+	# A sign-off that already names the sender is not signed a second time.
+	if not told.from.is_empty() and told.signoff.containsn(told.from.get_slice(" ", told.from.get_slice_count(" ") - 1)): told.from = ""
+	return told
 
 ## A line of a chapter's turn as the player reads it: PlayerCopy.from_canonical, with a hint in the story's words when it has
 ## them. A hint of several steps shows its first one here.
