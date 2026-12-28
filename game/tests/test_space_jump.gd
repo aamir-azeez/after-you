@@ -413,6 +413,13 @@ func _drawn() -> void:
 			hops.apply(actors.p1, "p1", actors.p1.position, 0.3, 1.0 / 60.0)
 			hops.mark(actors, 1.0 / 60.0, reduced)
 		_check(hops.mark_of("p1").shown() == 0.0, "With no more ticks the mark is gone")
+		# Off the head with nothing to land on, no mark stays behind on it.
+		play.sim._low.floors = play.sim._low.floors.filter(func(floor: Dictionary) -> bool: return str(floor.id) != "ground")
+		_show(hops, actors, play, reduced)
+		for tick in range(12):
+			play.give({"move_x": 1.0, "jump": tick == 0})
+			_show(hops, actors, play, reduced)
+		_check(play.me().has("air") and not hops.mark_of("p1").root.visible, "Off the head over nothing, nothing is marked: %s" % [play.me()])
 		# Over nothing.
 		hops.clear()
 		var player: Dictionary = {"x": 0, "z": 0, "height": 80, "air": [10], "surface_id": "", "ground": null, "thing": {}, "spot": {}}

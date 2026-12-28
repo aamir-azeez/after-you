@@ -56,7 +56,9 @@ func fade(delta: float, reduced: bool) -> void:
 	if _shown > 0.0: _draw(0.0, delta, reduced)
 
 ## What it marks changed: it comes up anew at the next spot, with no slide between the two.
-func leave() -> void: _shown = 0.0
+func leave() -> void:
+	_shown = 0.0
+	root.visible = false
 
 ## The pip is down on the thing it marks.
 func land() -> void: _spring = 0.0

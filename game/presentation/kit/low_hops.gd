@@ -41,7 +41,7 @@ const RING_MOST := 0.6
 const RING_LEAST := 0.2
 const OVER := 0.045
 const COMING := 1.0
-const STANDING := 0.6
+const STANDING := 0.45
 const ROUND_THING := 0.04
 const BUMPS := 0.25
 ## With no tick for this long nobody plays, and nothing is marked.
