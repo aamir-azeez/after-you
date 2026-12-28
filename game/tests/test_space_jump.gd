@@ -155,6 +155,11 @@ func _lets_go() -> void:
 			_check(held == 0 or LowGravity.landing(play.sim, "p1").thing.get("on", "") == "on:p0", "The head is marked from the first tick on: %d" % tick)
 		_check(str(play.me().surface_id) == ("on:p0" if held > 0 else "ground") and (held > 0 or int(play.me().x) == int(Feel.MID.x) + 58), "Beside a friend, the stick held %d ticks: %s" % [held, play.me()])
 		_check(past <= 2, "And never past the middle of it: %d cm" % past)
+		# The stick let go a moment late doesn't walk it off the middle either.
+		if held == 0: continue
+		for tick in range(5):
+			play.give({"move_x": -1.0})
+			_check(tick < 1 or absi(int(play.me().x) - int(Feel.MID.x)) <= 2, "It stays where it came down: %s" % [play.me()])
 	for turns: int in [1, 6, 12]:
 		var play := Feel.scene({"target": "friend"}, Feel.MID + Vector2(58, 0), Vector2.RIGHT)
 		for tick in range(60):

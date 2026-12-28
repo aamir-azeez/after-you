@@ -1014,6 +1014,8 @@ static func _walk_top(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 		_slide(sim, slot, Vector2i(int(cut[0]), int(cut[1])), int(player.height) + TOP_STEP_CM - STEP)
 		if not _stand(sim, slot, before): _float_off(sim, slot, Vector2i(int(cut[2]), int(cut[3])), 0, 0)
 		return
+	# Just down on a head, the stick still held from the flight doesn't walk it off the middle.
+	if player.has("off") and lean < 0: speed = Vector2i.ZERO
 	var by := Vector2i(roundi(speed.x / 10.0), roundi(speed.y / 10.0))
 	if player.has("off"):
 		by = Vector2i(roundi(speed.x / 20.0), roundi(speed.y / 20.0))
