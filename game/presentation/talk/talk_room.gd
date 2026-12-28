@@ -88,13 +88,14 @@ static func steps(stands: Dictionary, movable: Array, yaw: float, pitch: float, 
 		now[id] = [to, now[id][1]]
 	return moved
 
-## Two of `stands` moved at once: id -> its spot, the shortest way for both that leaves nobody hidden, {} for none. `open`: (id,
-## spot) -> whether that spot will do for it, `seen`: ({id: spot}) -> whether both spots do together.
-static func together(stands: Dictionary, ids: Array, yaw: float, pitch: float, floor_at: Callable, open: Callable, seen: Callable) -> Dictionary:
+## Two of `stands` moved at once: id -> its spot, the shortest way for both that leaves nobody hidden, {} for none. `open`, `clear`:
+## as for steps(), though one may stay where the view as it is hides it. `seen`: ({id: spot}) -> whether both are seen then.
+static func together(stands: Dictionary, ids: Array, yaw: float, pitch: float, floor_at: Callable, open: Callable, clear: Callable, seen: Callable) -> Dictionary:
+	var free := both(open, clear)
 	var spots := ids.map(func(id: String) -> Array:
 		var at: Vector3 = stands[id][0]
-		var found := _around(at, yaw).filter(func(to: Vector3) -> bool: return open.call(id, to) and _walkable(id, at, to, floor_at))
-		if open.call(id, at): found.push_front(at)
+		var found := _around(at, yaw).filter(func(to: Vector3) -> bool: return free.call(id, to) and _walkable(id, at, to, floor_at))
+		if not clear.is_valid() or clear.call(id, at): found.push_front(at)
 		return found)
 	var pairs: Array = []
 	var between := _flat(stands[ids[0]][0] - stands[ids[1]][0])

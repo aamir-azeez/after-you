@@ -643,9 +643,9 @@ func _room() -> void:
 	_same(far, {}, "and never through somebody")
 	# The two of them, when one after the other will not do.
 	var close := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(0.69, 0, 0), 1.0]}
-	var both := Room.together(close, ["p0", "p1"], yaw, pitch, floored, func(_id: String, spot: Vector3) -> bool: return spot.z > 0.3, func(_to: Dictionary) -> bool: return true)
+	var both := Room.together(close, ["p0", "p1"], yaw, pitch, floored, func(_id: String, spot: Vector3) -> bool: return spot.z > 0.3, func(_id: String, spot: Vector3) -> bool: return spot.z > 0.1, func(_to: Dictionary) -> bool: return true)
 	_check(both.size() == 2 and both.p0.x < both.p1.x and Room.hidden({"p0": [both.p0, 1.0], "p1": [both.p1, 1.0]}, yaw, pitch).is_empty(), "Both step at once, neither past the other (%s)" % both)
-	_same(Room.together(close, ["p0", "p1"], yaw, pitch, floored, clear, func(_to: Dictionary) -> bool: return false), {}, "and stay where no two spots show both")
+	_same(Room.together(close, ["p0", "p1"], yaw, pitch, floored, clear, Callable(), func(_to: Dictionary) -> bool: return false), {}, "and stay where no two spots show both")
 	var line := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(0, 0, -1.0), 1.0]}
 	var round_ := Room.turned(line, yaw, pitch)
 	_check(not is_equal_approx(round_, yaw) and Room.hidden(line, round_, pitch).is_empty(), "With nowhere to step the camera goes round (%.0f)" % rad_to_deg(round_))

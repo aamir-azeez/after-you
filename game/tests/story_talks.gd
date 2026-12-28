@@ -1,15 +1,12 @@
 extends "res://tests/test_talk_level.gd"
 ## Every level with a story opens on its own screen with it, shows whoever stands in its first stage, and goes through every
 ## one of its talks. The words are the level's own where this copy of the game has them, else a line for each talk the story
-## has a place or a picture for. tests/test_story_talks.gd starts it with the story on.
+## has a place or a picture for. Where the pips stand in the talks a stage ends with is tests/talk_places.gd's. tests/test_story_talks.gd starts it with the story on.
 const Index = preload("res://content/chapters/index.gd")
 const Dressing = preload("res://content/dressing/catalog.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 const FilmProps = preload("res://tests/test_film_props.gd")
 const StandInWords = preload("res://tests/stand_in_words.gd")
-## The talks that are had where the last stage ends, and how far either side of its goal the pips stand then (cm).
-const AT_THE_GOAL := ["before_ending", "done"]
-const GOAL_APART := 26
 
 func _run() -> void:
 	root.size = Vector2i(1600, 720)
@@ -62,10 +59,8 @@ func _told(key: String) -> void:
 			talk._say(lines[0])
 			talk.bubbles.clear()
 			continue
-		if id in AT_THE_GOAL: _at_goal(screen.world, screen.definition.stages[stage_index].goal)
 		var over := [false]
 		talk.tell(id, func() -> void: over[0] = true)
-		if id in AT_THE_GOAL and is_instance_valid(talk.shot): _same(talk.shot.covered(), [], "%s, %s: nothing stands in front of a face" % [key, id])
 		await _run_until(screen, func() -> bool: return over[0])
 	await _close(screen)
 
@@ -86,12 +81,6 @@ func _opened(key: String) -> Node:
 		await process_frame
 		screen._poll_journal_load()
 	return screen
-
-## Both pips where the last stage leaves them.
-func _at_goal(world: Node3D, goal: Dictionary) -> void:
-	for slot: String in ["p0", "p1"]:
-		var away := -GOAL_APART if slot == "p0" else GOAL_APART
-		world.actors[slot].global_position = world.to_global(world._floor_point([goal.position_cm[0] + away, goal.position_cm[1]], str(goal.surface_id)))
 
 ## Its pictures go on by the same hand: a film to its end, jump and all, and a window until it was seen.
 func _camera(talk: RefCounted) -> void:

@@ -40,6 +40,7 @@ func _told(key: String) -> void:
 		for each: Array in [[LEFT, left], ["on one spot", met]]:
 			await _over(screen, talk, "%s, %s, %s" % [key, stage.id, each[0]], each[1], func(then: Callable) -> void: talk.stage_over(str(stage.id), then))
 			if index == chain.pairs.size() - 1:
+				await _over(screen, talk, "%s, before the ending, %s" % [key, each[0]], each[1], talk.before_ending)
 				await _over(screen, talk, "%s, closing, %s" % [key, each[0]], each[1], talk.closing)
 	await _close(screen)
 
