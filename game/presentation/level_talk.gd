@@ -452,16 +452,22 @@ func tags() -> Dictionary:
 ## A line that stands on the screen while a turn is played, with the names in it. Asked for every tick, so they are read once a turn.
 func standing(text: String) -> String:
 	if not CastNames.names_pip(text): return text
-	var of: Array = [text, host.sim.get_instance_id() if host.sim != null else 0]
-	if _standing.get("of") != of: _standing = {"of": of, "words": CastNames.put(text, called_here())}
-	return _standing.words
+	var of: Array = [host.sim.get_instance_id() if host.sim != null else 0, _playing()]
+	if _standing.get("of") != of: _standing = {"of": of, "said": called_here()}
+	return CastNames.put(text, _standing.said)
 
 var _standing := {}
+
+## The slot of the pip being played: this phone's own in a room, and solo the one whose turn it is.
+func _playing() -> String:
+	if host.online_session != null: return _mine()
+	return "p1" if host.sim != null and host.sim.get("active_slot") == "p1" else "p0"
 
 ## `me`: this player's slot, `orange`: the slot the words call orange. A pip with no player's name has the list's for its own colour.
 func _called(friend: String, me: String, orange: String) -> Dictionary:
 	var own := DisplayNames.short(checked_name())
 	var pips := CastNames.called({"orange_name": own if me == "p0" else friend, "blue_name": friend if me == "p0" else own})
+	pips[CastNames.OTHER] = pips.blue_name if _playing() == "p0" else pips.orange_name
 	if orange != "p0": pips.merge({"orange_name": pips.blue_name, "blue_name": pips.orange_name}, true)
 	if not own.is_empty(): pips.name = own
 	return pips

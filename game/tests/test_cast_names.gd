@@ -25,9 +25,9 @@ const Actions = preload("res://presentation/action_buttons.gd")
 const FITS := {"panel": 64, "bubble": 40, "moment": 40}
 const REPLY_FITS := 24
 ## The longest player name a line leaves room for, and the other placeholders a line may hold with what they turn into.
-const OTHERS := {"name": "xxxxxxxxxxxxxxxxxx", "orange_name": "xxxxxxxxxxxxxxxxxx", "blue_name": "xxxxxxxxxxxxxxxxxx", "whistle": "whistle", "whistles": "whistles"}
+const OTHERS := {"name": "xxxxxxxxxxxxxxxxxx", "orange_name": "xxxxxxxxxxxxxxxxxx", "blue_name": "xxxxxxxxxxxxxxxxxx", "other_name": "xxxxxxxxxxxxxxxxxx", "whistle": "whistle", "whistles": "whistles"}
 ## Those a reply can't have: a button is not said by anybody.
-const NOT_ON_A_REPLY := ["name", "orange_name", "blue_name"]
+const NOT_ON_A_REPLY := ["name", "orange_name", "blue_name", "other_name"]
 ## Made up, so they are never the names in the list.
 const OTHER_NAMES := {"elder": {"name": "Quibble Zandoodle", "short": "Quibble"}, "keeper": {"name": "the plim wombler", "short": "the wombler"},
 	"otter": {"name": "Frazzo"}, "crab": {"name": "the snibbet"}, "frog": {"name": "Oggwin"}, "plant": {"name": "Yorbert"},

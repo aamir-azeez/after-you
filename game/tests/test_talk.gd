@@ -382,6 +382,8 @@ class Phone extends Node:
 	var pollen_scope := func() -> Dictionary: return {"server": "https://names.example.test", "owner": "aaaaaaaaaaaaaaaaaaaaaa"}
 	var friend := ""
 	func _waiting_partner_name(_room: Dictionary) -> String: return friend
+class Turn extends RefCounted:
+	var active_slot := ""
 class Turns extends RefCounted:
 	var slot := ""
 	var partner_personality: Variant = null
@@ -478,6 +480,23 @@ func _names() -> void:
 	_same(talk.standing("By {blue_name}").length(), 21, "They are read once a turn")
 	phone.sim = RefCounted.new()
 	_same(talk.standing("By {blue_name}"), "By Robin", "and again in the next")
+	# Solo lines name the pip not being played (CastNames.OTHER), whichever that is.
+	phone.online_session = null
+	phone.pollen_scope = func() -> Dictionary: return {"server": "https://names.example.test", "owner": "aaaaaaaaaaaaaaaaaaaaaa"}
+	var orange := Turn.new()
+	orange.active_slot = "p0"
+	var blue := Turn.new()
+	blue.active_slot = "p1"
+	for named: bool in [true, false]:
+		var names := DisplayNames.new(file + ("-other-%s.json" % named))
+		if named: names.confirm_name("https://names.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "Maya")
+		DisplayNames.use_shared(names)
+		var said: Array = []
+		for turn: Turn in [orange, blue, orange]:
+			phone.sim = turn
+			said.append(talk.standing("Wait for {other_name}."))
+		var mine: String = "Maya" if named else own.orange_name
+		_same(said, ["Wait for %s." % own.blue_name, "Wait for %s." % mine, "Wait for %s." % own.blue_name], "The pip not played, player named: %s" % named)
 	DisplayNames.use_shared(null)
 	phone.free()
 

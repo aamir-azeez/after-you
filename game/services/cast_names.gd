@@ -17,6 +17,10 @@ extends RefCounted
 ## scripts/release-notes.ps1 does for the release text.
 const FILE := "res://content/cast_names.json"
 const THE := "the "
+## Solo, one player plays both pips in turns: the placeholder for the name of the one they are not playing right now. Only
+## the level knows which that is, so it is filled where the words are shown (presentation/level_talk.gd standing()).
+const OTHER := "other_name"
+const OTHER_TOKEN := "{" + OTHER + "}"
 
 static var _names: Dictionary = read()
 ## Placeholder without its braces -> the words it stands for.
@@ -59,9 +63,9 @@ static func called(players: Dictionary = {}) -> Dictionary:
 		if not str(players[key]).is_empty(): said[key] = str(players[key])
 	return said
 
-## Whether `text` calls a pip by name.
+## Whether `text` calls a pip by name, or the one not being played.
 static func names_pip(text: String) -> bool:
-	return text.contains("{") and _pips.keys().any(func(key: String) -> bool: return text.contains("{" + key + "}"))
+	return text.contains(OTHER_TOKEN) or text.contains("{") and _pips.keys().any(func(key: String) -> bool: return text.contains("{" + key + "}"))
 
 ## `value` with every string inside it filled, with `said` or the characters' names. What holds no name comes back as it is, not copied.
 static func fill_all(value: Variant, said: Dictionary = _words) -> Variant:

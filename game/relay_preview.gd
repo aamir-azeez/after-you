@@ -48,6 +48,7 @@ const RedoScreen = preload("res://presentation/redo_screen.gd")
 const RedoFlow = preload("res://presentation/redo_flow.gd")
 const AbilityTurn = preload("res://presentation/ability_turn.gd")
 const PlayChatFlow = preload("res://presentation/play_chat_flow.gd")
+const CastNames = preload("res://services/cast_names.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const RoomPageFlow = preload("res://presentation/room_page_flow.gd")
 const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
@@ -468,6 +469,7 @@ func _ready() -> void:
 	add_child(soundscape)
 	world = Registry.world_script(chapter_key).new()
 	world.fold_over_frames = true
+	if "ghost_name" in world: world.ghost_name = _ghost_badge
 	add_child(world)
 	GraphicsPolicy.apply(world, settings)
 	world.footstep.connect(func(spirit: String, surface: String):
@@ -2410,7 +2412,7 @@ func _show_ending_beat() -> void:
 	badge.setup(_ending, 230.0)
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stack.add_child(badge)
-	var parts: Array = TurnEndings.line_parts(str(_ending.line))
+	var parts: Array = TurnEndings.line_parts(str(_ending.line)).map(level_talk.standing)
 	for index in range(2):
 		if str(parts[index]).is_empty(): continue
 		var label: Label = controls._label(str(parts[index]), 60 if index == 0 else 40)
@@ -2507,16 +2509,19 @@ func _update_memory_wait_hud() -> void:
 	elif mode == "replay" and controls.has_method("show_watching"): controls.show_watching(float(replay_cursor) / maxf(1.0, replay_frames.size()))
 	elif mode != "watch" and controls.has_method("hide_watching"): controls.hide_watching()
 
+## The badge over the pip that walks by itself: its name solo, the plain word in a room.
+func _ghost_badge() -> String:
+	return "Memory" if online_session != null else level_talk.standing(CastNames.OTHER_TOKEN)
+
 ## "Waiting for Sam": the friend by this player's nickname for them, or "a
-## friend"; a solo turn waits for the player's own earlier memory.
+## friend"; a solo turn waits for the pip not being played, by name.
 var _memory_wait_text := ""
 func _memory_wait_label() -> String:
+	if online_session == null: return level_talk.standing(PlayerCopy.MEMORY_WAIT_SOLO)
 	if _memory_wait_text.is_empty():
-		if online_session == null: _memory_wait_text = PlayerCopy.MEMORY_WAIT_SOLO
-		else:
-			var room: Dictionary = journey.snapshot() if journey != null and journey.has_method("snapshot") else {}
-			var name := _waiting_partner_name(room)
-			_memory_wait_text = PlayerCopy.MEMORY_WAIT_FOR % (name if not name.is_empty() else FriendNicknames.FALLBACK)
+		var room: Dictionary = journey.snapshot() if journey != null and journey.has_method("snapshot") else {}
+		var name := _waiting_partner_name(room)
+		_memory_wait_text = PlayerCopy.MEMORY_WAIT_FOR % (name if not name.is_empty() else FriendNicknames.FALLBACK)
 	return _memory_wait_text
 
 ## Hold to fast-forward and a Skip under way, one physics tick of each
@@ -2623,6 +2628,7 @@ func _update_hud(state: Dictionary) -> void:
 		display.message = presentation["hint_"+displayed_role]
 	display = _name_goal_place(display)
 	display = _name_lever_action(display)
+	display = _name_solo_message(display)
 	display = ability_turn.hold_action_while_aiming(display)
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(mode == "play", hard != null)
 	_update_memory_wait_hud()
@@ -2659,6 +2665,15 @@ func _name_goal_place(display: Dictionary) -> Dictionary:
 	var named := display.duplicate()
 	named.objective_display = display.objective_display.duplicate()
 	named.objective_display.detail = level_talk.standing(LevelWords.line(chapter_key, place, online_session == null))
+	return named
+
+## A solo line of the turn that names the pip not being played, with the name in it.
+func _name_solo_message(display: Dictionary) -> Dictionary:
+	if online_session != null: return display
+	var line := PlayerCopy.from_canonical(str(display.get("message", "")), true)
+	if not line.contains(CastNames.OTHER_TOKEN): return display
+	var named := display.duplicate()
+	named.message = level_talk.standing(line)
 	return named
 
 ## The action button's words at a lever the descriptor names (a chain, a bar);
@@ -2883,7 +2898,7 @@ func _show_review() -> void:
 		return
 	var explanation: String = hard_flow.review_body()
 	if not can_save:
-		explanation += ("\n\n" if not explanation.is_empty() else "") + PlayerCopy.from_canonical(str(verified.get("snapshot", {}).get("commit_reason", verified.get("error", PlayerCopy.RELAY_PREVIEW_9DDEE52F0B85))), online_session == null)
+		explanation += ("\n\n" if not explanation.is_empty() else "") + level_talk.standing(PlayerCopy.from_canonical(str(verified.get("snapshot", {}).get("commit_reason", verified.get("error", PlayerCopy.RELAY_PREVIEW_9DDEE52F0B85))), online_session == null))
 	var card := _card(PlayerCopy.RELAY_PREVIEW_93772D9A4DA5, explanation)
 	EndReactionScreen.attach_ending(_end_reaction_context(), card, review, true)
 	# Preview, Retry, then the cream Save turn and Back (owner, 2026-11-15).
@@ -2923,7 +2938,7 @@ func _show_ending_card(ending: Dictionary, actions: Dictionary = {}) -> void:
 	var badge := EndingBadge.new()
 	badge.setup(ending, 118.0)
 	row.add_child(badge)
-	var title: Label = controls._label(str(ending.line), UiTokens.CARD_TITLE_SIZE)
+	var title: Label = controls._label(level_talk.standing(str(ending.line)), UiTokens.CARD_TITLE_SIZE)
 	title.name = "EndingTitle"
 	title.add_theme_font_override("font", controls.title_font)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
