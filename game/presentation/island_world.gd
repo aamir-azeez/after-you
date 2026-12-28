@@ -60,6 +60,7 @@ const PadKit = preload("res://presentation/kit/pieces/pad.gd")
 ## Every stage goal's look, two pip pads and all (kit/pieces/goal.gd).
 const GoalPiece = preload("res://presentation/kit/pieces/goal.gd")
 const LightPosts = preload("res://presentation/kit/pieces/light_posts.gd")
+const EndingWay = preload("res://services/ending_way.gd")
 ## A crossing's deck that hangs slack while it is shut and is pulled taut as it opens.
 const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 ## Each family's floors, crossings and spots (services/level_layout.gd).
@@ -1345,6 +1346,7 @@ func _process(delta: float) -> void:
 	if not (home_view and home_presentation_owner!=0):
 		update_spirit_attention()
 	_advance_carriers(delta)
+	var standing := _standing()
 	for role in actors:
 		if home_view and home_presentation_owner!=0:
 			continue
@@ -1364,7 +1366,7 @@ func _process(delta: float) -> void:
 			actor.advance_motion(LowHops.drift(actor.position-previous-ridden,delta),delta,reduced_motion,false)
 			continue
 		actor.position=actor.position.lerp(target,weight)
-		if not talkers.is_empty(): actor.position=GoesRound.past(previous,actor.position,target,_standing(),delta,has_floor)
+		if not standing.is_empty(): actor.position=GoesRound.past(previous,actor.position,target,standing,delta,has_floor)
 		if not low_hops.has(role): stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
 		actor.footing=lerpf(actor.footing,footing_at(actor.global_position)-low_hops.dip(role,actors),weight)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
@@ -1405,12 +1407,27 @@ func _advance_ambient(delta: float) -> void:
 	_advance_lively()
 	_advance_alive()
 
-## Every character somebody can walk at, for kit/goes_round.gd: [[where, how far its body reaches]].
+## Everything somebody can walk at that the rules keep nobody out of, for kit/goes_round.gd: [[where, how far it reaches]]: every
+## character, and the posts and winches while a pip walks.
 func _standing() -> Array:
-	var found: Array = []
+	var found: Array = _posts() if actors.keys().any(func(role: String) -> bool: return actors[role].position.distance_squared_to(actor_targets[role]) > ARRIVED) else []
 	for talker: Node3D in talkers.values():
 		if talker.body() > 0.0: found.append([to_local(talker.global_position), talker.body()])
 	return found
+
+## A pip farther than this from its place (m, squared) is still on its way there.
+const ARRIVED := 0.0001
+
+func _posts() -> Array:
+	var found: Array = []
+	for piece: RefCounted in pad_pieces.values(): found.append_array(piece.winches())
+	for piece: RefCounted in goal_pieces.values(): found.append_array(piece.posts())
+	for foot: Node3D in _feet(): found.append([to_local(foot.global_position), foot.get_meta(LightPosts.REACHES)])
+	return found
+
+## What stands about here with nothing in the level's data to say so (kit/pieces/light_posts.gd).
+func _feet() -> Array:
+	return get_tree().get_nodes_in_group(LightPosts.STANDS).filter(func(foot: Node3D) -> bool: return is_ancestor_of(foot) and foot.is_visible_in_tree())
 
 ## What a walk in a scene goes round here (services/ending_way.gd): the dressing that stands about, what the rules
 ## keep a pip out of (core/solid_footprint.gd, core/cooperative/navigation.gd) and what stands up from a goal.
@@ -1429,10 +1446,11 @@ func walk_blocks() -> Array:
 		found.append({"rect": Rect2(rect[0] / 100.0, rect[1] / 100.0, (rect[2] - rect[0]) / 100.0, (rect[3] - rect[1]) / 100.0), "low": low, "high": low + 1.0})
 	for piece: RefCounted in goal_pieces.values():
 		for rect: Rect2 in piece.stands(): found.append({"rect": rect, "low": piece.root.position.y, "high": piece.root.position.y + 1.0})
-	for foot: Node3D in get_tree().get_nodes_in_group(LightPosts.STANDS):
-		if not is_ancestor_of(foot) or not foot.is_visible_in_tree(): continue
-		var at := to_local(foot.global_position)
-		found.append({"rect": Rect2(at.x - LightPosts.REACH, at.z - LightPosts.REACH, LightPosts.REACH * 2.0, LightPosts.REACH * 2.0), "round": true, "low": at.y, "high": at.y + 1.0})
+	for piece: RefCounted in pad_pieces.values():
+		for each: Array in piece.winches():
+			var reach := Vector2.ONE * float(each[1])
+			found.append({"rect": Rect2(Vector2(each[0].x, each[0].z) - reach, reach * 2.0), "round": true, "low": each[0].y, "high": each[0].y + 1.0})
+	for foot: Node3D in _feet(): found.append(EndingWay.somebody(to_local(foot.global_position), foot.get_meta(LightPosts.REACHES)))
 	return found.filter(func(block: Dictionary) -> bool: return not block.is_empty())
 
 ## Whether a floor of the shown plan is drawn under `spot`.

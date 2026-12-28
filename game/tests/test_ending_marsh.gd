@@ -349,7 +349,7 @@ func _items(setup: Dictionary, data: Dictionary) -> void:
 	while t < duration and placed < 0.0:
 		var state := EndingScene.state(compiled, t)
 		var held: Dictionary = state.props.pipsport
-		if carried < 0.0 and str(held.carried_by) != "" and t > float(held.carried_since) + 0.5:
+		if carried < 0.0 and str(held.carried_by) != "" and t > float(held.carried.since) + 0.5:
 			player.t = t
 			player._apply(state, 0.0, true)
 			carried = (player._props["pipsport"] as Node3D).scale.x

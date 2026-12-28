@@ -21,6 +21,8 @@ const EndingSeen = preload("res://services/ending_seen.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
 const TalkCurtain = preload("res://presentation/talk/talk_curtain.gd")
 const MODE := "ending"
+## A pip this near (m) to where the level has it as a scene ends was left there by the scene.
+const SAME_PLACE := 0.1
 
 var host: Node
 ## The watched list; tests give it their own file.
@@ -387,4 +389,15 @@ func _hand_back() -> void:
 	if is_instance_valid(player): player.queue_free()
 	host.mode = _mode_before
 	host.overlay.visible = false
-	if is_instance_valid(host.world) and not _snapshot.is_empty(): host.world.present(_snapshot, true)
+	if not is_instance_valid(host.world) or _snapshot.is_empty(): return
+	var stood := {}
+	for slot: String in host.world.actors:
+		var actor: Node3D = host.world.actors[slot]
+		stood[slot] = [actor.position, actor.facing.rotation.y]
+	host.world.present(_snapshot, true)
+	# A pip the scene left where it plays on still faces the way it did, and turns from there.
+	for slot: String in stood:
+		var actor: Node3D = host.world.actors[slot]
+		if actor.position.distance_to(stood[slot][0]) > SAME_PLACE: continue
+		actor.facing.rotation.y = stood[slot][1]
+		actor.facing_target = stood[slot][1]

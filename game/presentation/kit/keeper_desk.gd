@@ -8,12 +8,15 @@ const MODEL := "res://assets/models/keeper_desk.glb"
 const COLORS := {"desk": Color("a9754a"), "desk_leg": Color("855a39"), "tin": Color("8d9aa0"), "ink": InkCircle.INK, "paper": Color("f4ecd8")}
 ## His own size ("scale" in assets/characters/keeper.json): everything here is in his model's units.
 const UNIT := 0.25
+## How high what lies on the floor lies: over boards that stand proud of it (kit/surfaces.gd PLANK_TOP), and its circle over that.
+const ON_FLOOR := 0.056
+const ON_SHEET := 0.084
 ## [part, x, y, z, turn in degrees].
 const SET := [["desk", 0.0, 0.0, 1.18, 0.0], ["inkpad", 0.66, 0.3, 1.14, -6.0], ["pile", -0.7, 0.3, 1.16, 0.0], ["sheet", 0.02, 0.3, 1.2, 4.0]]
-const LOOSE := [["sheet", -1.95, 0.016, 0.25, 24.0], ["sheet", 1.46, 0.016, 0.75, -18.0], ["sheet", -1.3, 0.016, -0.75, 61.0]]
+const LOOSE := [["sheet", -1.95, ON_FLOOR, 0.25, 24.0], ["sheet", 1.46, ON_FLOOR, 0.75, -18.0], ["sheet", -1.3, ON_FLOOR, -0.75, 61.0]]
 ## The circles he has already made, one to a sheet: [x, y, z, radius, variant].
 const PRINTED := [[0.02, 0.32, 1.2, 0.22, 1], [-0.7, 0.489, 1.16, 0.2, 2]]
-const LOOSE_PRINTED := [[-1.95, 0.044, 0.25, 0.2, 4], [1.46, 0.044, 0.75, 0.2, 5], [-1.3, 0.044, -0.75, 0.2, 6]]
+const LOOSE_PRINTED := [[-1.95, ON_SHEET, 0.25, 0.2, 4], [1.46, ON_SHEET, 0.75, 0.2, 5], [-1.3, ON_SHEET, -0.75, 0.2, 6]]
 
 static func build(root: Node3D, spec: Dictionary) -> void:
 	var loose := bool(spec.get("loose", false))

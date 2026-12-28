@@ -396,6 +396,15 @@ func walk_to(point: Vector3, speed: float = WALK) -> void:
 	_calm()
 	_play(clip)
 
+## Where it goes once the talk looks at it, and how fast; [] for nowhere (a film's "walks", presentation/ending_player.gd).
+var sets_off: Array = []
+
+func looked_at() -> void:
+	if sets_off.is_empty(): return
+	var way := sets_off
+	sets_off = []
+	walk_to(way[0], way[1])
+
 func walking() -> bool:
 	return _to != Vector3.INF
 

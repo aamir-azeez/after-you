@@ -16,6 +16,8 @@ const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const TrailKit = preload("res://presentation/kit/trail_kit.gd")
 const VoiceBox = preload("res://presentation/kit/voice_box.gd")
 const GoesRound = preload("res://presentation/kit/goes_round.gd")
+const Pad = preload("res://presentation/kit/pieces/pad.gd")
+const Goal = preload("res://presentation/kit/pieces/goal.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const FIXTURES := "res://tests/fixtures/talk/"
@@ -45,6 +47,9 @@ func _run() -> void:
 	_reach()
 	_room()
 	_goes_round()
+	_goes_round_winches()
+	_goes_round_posts()
+	_sets_off()
 	_changes_clip()
 	_drawings()
 	_drips()
@@ -133,7 +138,7 @@ func _files() -> void:
 func _wrong() -> void:
 	var with := func(text: String) -> Array[String]:
 		return TalkActions.problems({"spots": {"lift": [0, 0]}, "scenes": [{"trigger": "done", "lines": [{"speaker": "crab", "text": ["Hm.", text]}]}]})
-	for good: String in ["<claw_snap>", "<claw_point:lift>", "<claw_point:elder>", "<claw_point:you>", "<elder:cane_tap:blue>", "<nod>", "<both:hop>", "{name} <wave:friend>", "<glance:lift>"]:
+	for good: String in ["<claw_snap>", "<claw_point:lift>", "<claw_point:elder>", "<claw_point:you>", "<elder:cane_tap:blue>", "<nod>", "<both:hop>", "{name} <wave:friend>", "<glance:lift>", "<glance:keeper>"]:
 		_same(with.call(good), [] as Array[String], "%s is fine" % good)
 	for bad: Array in [["<claw_snip>", "crab has no action claw_snip"], ["<cane_point>", "crab has no action cane_point"], ["<claw_point:lft>", "no spot lft"], ["<blue:claw_snap>", "blue has no action claw_snap"], ["<claw_snap", "a tag is not closed"], ["<hop>", "crab has no action hop"], ["<claw_point:lift:blue>", "no spot lift:blue"], ["<glance:lft>", "no spot lft"]]:
 		_same(with.call(bad[0]), ["done, \"%s\": %s" % bad] as Array[String], "%s is found, with its line" % bad[0])
@@ -569,6 +574,7 @@ func _glance() -> void:
 ## On a deck high over the level's lowest floor the camera goes straight to the speaker and back: never by way of what is under it.
 func _high_up() -> void:
 	var own := Camera3D.new()
+	own.projection = Camera3D.PROJECTION_ORTHOGONAL
 	own.size = 9.0
 	root.add_child(own)
 	own.look_at_from_position(Vector3(12, 34, 20), Vector3(0, 9, 0))
@@ -576,6 +582,16 @@ func _high_up() -> void:
 	var close := TalkCamera.view(Vector3(1, 9.8, 0), 10.0, 14.0, 2.5)
 	var lens: Camera3D = TalkCamera.new()
 	root.add_child(lens)
+	lens.cut(level)
+	lens.go(close, 1.0)
+	var screen := root.get_visible_rect().size
+	var moved := 0.0
+	for corner: Vector2 in [Vector2.ZERO, Vector2(screen.x, 0), Vector2(0, screen.y), screen]:
+		var ray := own.project_ray_normal(corner)
+		var from := own.project_ray_origin(corner)
+		var spot := from + ray * ((from.y - 9.0) / -ray.y)
+		moved = maxf(moved, lens.unproject_position(spot).distance_to(corner) / screen.y)
+	_check(moved < 0.015, "It takes over from the level's camera with nothing moving, the corners of the deck neither (%.1f%% of the screen)" % (moved * 100.0))
 	lens.cut(level)
 	for goal: Dictionary in [close, level]:
 		lens.go(goal, 1.0)
@@ -621,6 +637,66 @@ func _farthest(talker: Node3D, row: Dictionary) -> float:
 			var long := own.get_longest_axis()
 			for end: float in [-0.5, 0.5]: most = maxf(most, minf(box.end.z, (mesh.global_transform * (own.get_center() + long * own.size.length() * end)).z))
 	return most
+
+## A pip goes round a pad's winch too, and can still stand in the middle of the pad.
+func _goes_round_winches() -> void:
+	for style: String in ["crank", "crank_board", "plate_crank", "board"]:
+		var holder := Node3D.new()
+		root.add_child(holder)
+		var pad: RefCounted = Pad.build(style, Vector3(3, 1, 2), 0.2, holder)
+		if style == "crank": pad.face(Vector3(5, 1, 2))
+		var winches: Array = pad.winches()
+		_same(winches.size(), 0 if style == "board" else 1, "%s has its winch to go round" % style)
+		for winch: Array in winches:
+			var room: float = winch[1] + GoesRound.PIP
+			_check(winch[1] > 0.05 and Vector2(winch[0].x - 3.0, winch[0].z - 2.0).length() > room, "%s: the middle of the pad is free (%s)" % [style, winch])
+			var drawn: Vector3 = winch[0] + Vector3(0, 0, -2)
+			var target := drawn
+			var least := INF
+			for step in 240:
+				target.z = minf(target.z + 0.03, winch[0].z + 1.5)
+				drawn = GoesRound.past(drawn, drawn.lerp(target, 14.0 / 60.0), target, winches, 1.0 / 60.0, func(_spot: Vector3) -> bool: return true)
+				least = minf(least, Vector2(drawn.x - winch[0].x, drawn.z - winch[0].z).length())
+			_check(least > room - 0.01 and drawn.distance_to(target) < 0.01, "%s: a pip walks past it, never through (%.2f m)" % [style, least])
+		holder.free()
+
+## A bell's posts are gone round too, and leave a pip on either half, or between them, where the level has it.
+func _goes_round_posts() -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var goal: RefCounted = Goal.build("bell", Vector3(3, 1, 2), 0.45, holder)
+	var posts: Array = goal.posts()
+	_same(posts.size(), 2, "A bell has two posts to go round")
+	var anywhere := func(_spot: Vector3) -> bool: return true
+	for post: Array in posts:
+		var drawn: Vector3 = post[0] + Vector3(0, 0, 2)
+		var target := drawn
+		var least := INF
+		for step in 240:
+			target.z = maxf(target.z - 0.03, post[0].z - 2.0)
+			drawn = GoesRound.past(drawn, drawn.lerp(target, 14.0 / 60.0), target, posts, 1.0 / 60.0, anywhere)
+			least = minf(least, Vector2(drawn.x - post[0].x, drawn.z - post[0].z).length())
+		_check(least > 0.3 and drawn.distance_to(target) < 0.01, "A pip walks past a post, never through (%.2f m)" % least)
+	for place: Vector3 in [goal.pads.p0.at, goal.pads.p1.at, Vector3.ZERO]:
+		var target: Vector3 = goal.root.position + Vector3(place.x, 0, place.z)
+		for from: Vector3 in [Vector3(0, 0, 2), Vector3(-2, 0, 0.3), Vector3(2, 0, 0.3), Vector3(0, 0, -2)]:
+			var drawn := target + from
+			for step in 300: drawn = GoesRound.past(drawn, drawn.lerp(target, 14.0 / 60.0), target, posts, 1.0 / 60.0, anywhere)
+			_check(drawn.distance_to(target) < 0.01, "It gets to its place at the bell (%s from %s, %s)" % [place, from, drawn])
+	holder.free()
+
+## A character a film left on the way somewhere stands until the talk looks at it, then goes, once.
+func _sets_off() -> void:
+	var talker := Talker.new()
+	root.add_child(talker)
+	talker.setup("otter", 0.0)
+	talker.looked_at()
+	_check(not talker.walking(), "Looked at with nowhere to go it stands")
+	talker.sets_off = [Vector3(1, 0, 0), 0.6]
+	_check(not talker.walking(), "It waits to be looked at")
+	talker.looked_at()
+	_check(talker.walking() and talker.sets_off.is_empty(), "then it goes")
+	talker.free()
 
 ## A pip who walks at a character goes round it and is never drawn in it, on the side with floor, and the character stays put.
 func _goes_round() -> void:

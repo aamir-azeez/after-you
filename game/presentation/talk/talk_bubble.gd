@@ -132,9 +132,11 @@ static func _clear(spot: Rect2, taken: Array, inside: Rect2, at: Vector2, breath
 			if far >= least: continue
 			best = tried
 			least = far
-	# Too crowded to leave room round them: touching is better than covering.
-	if least == INF and breath > 0.0: return _clear(spot, taken, inside, at, 0.0)
-	return best
+	if breath <= 0.0 or least < INF and best.end.y <= at.y: return best
+	# Too crowded over the head to leave room round everything: touching a name there is better than standing beside the
+	# speaker, whom a turning view slides under it, and anything is better than covering.
+	var near := _clear(spot, taken, inside, at, 0.0)
+	return near if least == INF or near.end.y <= at.y and _score(near, taken, at) < least else best
 
 ## How far from its speaker a bubble at `box` reads: the gap, and more for one below or with somebody in between.
 static func _score(box: Rect2, taken: Array, at: Vector2) -> float:

@@ -17,7 +17,7 @@ const DATA := {
 				{"at": ISLE.at, "surface": ISLE.surface, "yaw": ISLE.yaw, "unless": "falls_1", "items": {"pipsport": "post"}, "parts": {"Parcel": true}, "wraps": WRAPS},
 				{"at": ISLE.at, "surface": ISLE.surface, "yaw": ISLE.yaw, "parts": {"Parcel": false}, "gives": "give"},
 			],
-			"the-last-stones": {"at": [13195, -310], "surface": "far", "yaw": -55, "parts": {"Parcel": false}},
+			"the-last-stones": {"at": [13210, -305], "surface": "far", "yaw": -55, "parts": {"Parcel": false}},
 		},
 		"keeper": {"the-last-stones": {"at": CLERK, "y": 926, "yaw": -28, "does": "work", "sound": "stamp_keeper"}},
 	},
@@ -52,8 +52,8 @@ const DATA := {
 		{"kind": "reeds", "at": [14530, 70], "y": 880, "size": 1.15},
 		{"kind": "reeds", "at": [14480, 195], "y": 880, "size": 1.15},
 		{"kind": "reeds", "at": [14500, 560], "y": 880, "size": 1.2},
-		# The ending's own raft stands for this one.
-		{"kind": "raft", "at": [13770, -65], "y": 902, "rot": -15, "stands_for": "raft",
+		# The ending's own raft stands for this one, and leaves from here and comes back to here.
+		{"kind": "raft", "at": [13770, -65], "y": 902, "rot": -15, "as_put": true, "stands_for": "raft",
 			"tied": [[0.726, 0.105, 0.0], [0.88, 0.06, 0.05], [1.1, 0.12, 0.11], [1.32, 0.31, 0.17], [1.5, 0.553, 0.22]]},
 		{"kind": "keeper_desk", "at": CLERK, "y": 926, "rot": -28, "loose": true},
 		{"kind": "ink_circle", "at": [14172, -25], "y": 927.2, "radius": 7.5, "variant": 3},

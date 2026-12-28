@@ -102,7 +102,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "1844815b3e9f5c2ecb95ce36ab6e4330482f18f857027ffdf66a448856393f9f",
+					"hash": "5e90294b3a53f45741d49bf9ad2b0e07c7e0f02f73696c2986de142c0a110e70",
 					"nodes": 313,
 					"story_camera": {
 						"_follow_center": [
@@ -125,7 +125,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "2f3de9cdf3ade495",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "4757b7ab8b1e5323",
+						"CooperativeIslands": "e78b4cc73306778f",
 						"FootprintTrail": "13885ad994527e3f"
 					}
 				},
@@ -187,7 +187,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "f3022e69085e54b1916ff48d47740d3ef322ed83c0aecf14ec5e2ffd7be3415f",
+					"hash": "0ef59226cd9a8790887943c02993f52250a31c11e6ba792cc229275b2f1e8d97",
 					"nodes": 313,
 					"story_camera": {
 						"_follow_center": [
@@ -210,7 +210,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "e7f0eac47eedbc06",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "f22dd63618cfa19e",
+						"CooperativeIslands": "968bd36a8e3081e3",
 						"FootprintTrail": "9a656455e61bf36f"
 					},
 					"tick": 75
@@ -230,7 +230,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "b667fdf2d1319397ef35bea4f89af80f2a46efa71788c8d2f5d6cfbdbe235501",
+					"hash": "479b48396ceab2bc62029528a3f535723a6d6afb5a59fe4b747288007d4ffef0",
 					"nodes": 313,
 					"story_camera": {
 						"_follow_center": [
@@ -253,7 +253,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "e2b741cb1446d498",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "0cf5537d2a98ff83",
+						"CooperativeIslands": "25afbdb58eb67735",
 						"FootprintTrail": "625b8a024449d640"
 					}
 				},
@@ -272,7 +272,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "1adfe6b1be11ed84fb260157258718dabaa649b02a4943f1a6e076e024c0c386",
+					"hash": "75d26b7ab36459362615b0f83effc196b7d4e77bd6567d265badfeff3ea94f7d",
 					"nodes": 313,
 					"story_camera": {
 						"_follow_center": [
@@ -295,7 +295,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "98741a572f467e81",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "0e20eec356a2ebaf",
+						"CooperativeIslands": "dc8d2fb317e63ea0",
 						"FootprintTrail": "c8d40dfa6b01fbed"
 					},
 					"tick": 167
@@ -357,7 +357,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "ba7c0c91e0c3d71956cdf65cfe71f6016547ccb0d02bfda6b651910da5f7de95",
+					"hash": "7327be435db505a7d4105125f2fe3b7f3ca2621f127a26b0156834778d774832",
 					"nodes": 318,
 					"story_camera": {
 						"_follow_center": [
@@ -380,7 +380,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "0f161d24a423fe63",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "7a0ee5c078f5e3c3",
+						"CooperativeIslands": "16f84b6cc52d53f7",
 						"FootprintTrail": "4b088cb77971c872"
 					}
 				},
@@ -399,7 +399,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "a54069e09539d5c4b89382fdca7f5278240b0c1c17194531b823e793275f158b",
+					"hash": "a802d8a9f610e18a407f24cdef2aa66b9b3e1d9f0337950b4f7dfbc119d287a7",
 					"nodes": 318,
 					"story_camera": {
 						"_follow_center": [
@@ -422,7 +422,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "47f54a0764c80cfc",
 						"ContactShadows": "0b0c48a83edc2949",
-						"CooperativeIslands": "d04e120e44e5e674",
+						"CooperativeIslands": "230f82a4a0c0a5eb",
 						"FootprintTrail": "f5549fbc8b59e0e2"
 					},
 					"tick": 145
@@ -442,7 +442,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "5260efdef1d8dc0dbac42794c157613a1f6a920f7f45c46d9a30871a774c8089",
+					"hash": "3e8d944c67d736063c86f3be997302d3dbc9f05e05ee5c2ff47055b243295355",
 					"nodes": 318,
 					"story_camera": {
 						"_follow_center": [
@@ -465,7 +465,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "e44c7380b6cb9013",
 						"ContactShadows": "0b0c48a83edc2949",
-						"CooperativeIslands": "61823808da1dcd96",
+						"CooperativeIslands": "34fe46de16b282fd",
 						"FootprintTrail": "57ee3fde21e30975"
 					}
 				},
@@ -484,7 +484,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "8493e3c89b321732f30d7e9317ad954f92a8de10470ae862b93b55242861c922",
+					"hash": "9104766ef50048296f22f6edae5525b35fc90726f41351401d6fe22b9b0b9c88",
 					"nodes": 318,
 					"story_camera": {
 						"_follow_center": [
@@ -507,7 +507,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "d05e61250c490240",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "daec3de204c54607",
+						"CooperativeIslands": "d2838eeab3a32517",
 						"FootprintTrail": "ab45d7a002a8755b"
 					},
 					"tick": 290
@@ -570,7 +570,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "251d0c2e8318dbad96536936f4193acb5134f9bd882dddf6244a50c4831aa0b9",
+					"hash": "daee9e784515441050269604a4ed300f6b8b3237910c333bd90e7cf2a6a332f9",
 					"nodes": 318,
 					"story_camera": {
 						"_follow_center": [
@@ -593,7 +593,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "fc7f924b1a8977e2",
 						"ContactShadows": "0b0c48a83edc2949",
-						"CooperativeIslands": "8c2ef9298b182190",
+						"CooperativeIslands": "3c0edd9a01eeb4d7",
 						"FootprintTrail": "646e0754d0681993"
 					}
 				},
@@ -784,7 +784,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "e310e2103d2312c38bbdeb54e858d234fe14de5a42a28d8a2ace7229b3cecd67",
+					"hash": "776881064cc0e4e7e3cb25d1c85e4ba9e700e7f45061bc1e6f2c40c0625682a6",
 					"nodes": 313,
 					"story_camera": {
 						"_follow_center": [
@@ -807,12 +807,12 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "5a764c8d6456c361",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "53412d2c625620e6",
+						"CooperativeIslands": "b5e195963da83312",
 						"FootprintTrail": "13885ad994527e3f"
 					}
 				},
 				"s0.b.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[6576,13450,10000],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[6525,13450,10000],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -826,11 +826,11 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "e2ce7a5187fb6030ab149d4f3e745571f8fa1b24413f7f43014315eaa5f7836f",
+					"hash": "a8000e15dad9b95806afdfe1591af26af0835090094574974d77bcd726d23010",
 					"nodes": 313,
 					"story_camera": {
 						"_follow_center": [
-							3576,
+							3525,
 							450,
 							0
 						],
@@ -843,13 +843,13 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "fb3c261ed3f87b0f",
+						"@Camera3D": "8e10e69678c167db",
 						"@DirectionalLight3D": "2362d2a6907fdfc1",
 						"@DirectionalLight3D#2": "9e41a7ef5a4a9beb",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "f9f031c961df178c",
+						"@WorldEnvironment": "1dd3d94b2442ab9e",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "4285e427092172e7",
+						"CooperativeIslands": "e930a68e567399eb",
 						"FootprintTrail": "d9fd84449035810c"
 					},
 					"tick": 222
@@ -869,7 +869,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "81391c2f253546ea7180d5c26fdff978802dd8f0b112a310c416e84cad08376e",
+					"hash": "653e9d9dae59aa88f3a73af1108ed8db021a709d75e46922d26ce23c3a334d32",
 					"nodes": 313,
 					"story_camera": {
 						"_follow_center": [
@@ -892,7 +892,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "831d4b2736e8b361",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "f2b9eba8188c7709",
+						"CooperativeIslands": "1a476e023c7770bf",
 						"FootprintTrail": "9a656455e61bf36f"
 					},
 					"tick": 75
@@ -912,7 +912,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "7552b0f90e430e222e4d0d25b68979f819cf6a19eefca6b98297585ce985add6",
+					"hash": "4a8f4cf91553d4881652ebbf51326b8ddf5db864b128af626822589f5d83bee0",
 					"nodes": 313,
 					"story_camera": {
 						"_follow_center": [
@@ -935,7 +935,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "04f986aec25b3af4",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "f34ea8b008f3e48f",
+						"CooperativeIslands": "ee4943bf5afd40d6",
 						"FootprintTrail": "625b8a024449d640"
 					}
 				},
@@ -954,7 +954,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "65e37e26b45bfea133f5501bef1c09f10421981f4c435bf29c9af9c1e7a427a0",
+					"hash": "0f28602caec278f93a52e2b7a1ee13dfda3ee2ee24ebe398017f4dcc2ed85f06",
 					"nodes": 313,
 					"story_camera": {
 						"_follow_center": [
@@ -977,7 +977,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "4603b697b6f385c4",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "b8238e6a8a544bb7",
+						"CooperativeIslands": "51b1f18a1e93ca3e",
 						"FootprintTrail": "c8d40dfa6b01fbed"
 					},
 					"tick": 167
@@ -1081,7 +1081,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "c47dd640b4eba5403317ad2bbeade2e7259de9d15217626b860ac132d25037ba",
+					"hash": "46353b227a6bdd590b3f026d4fdc815939897cbe5e7b4d215805c1f3a43d4a83",
 					"nodes": 318,
 					"story_camera": {
 						"_follow_center": [
@@ -1104,7 +1104,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "ea1707ff654d4292",
 						"ContactShadows": "0b0c48a83edc2949",
-						"CooperativeIslands": "d3d34100c082f827",
+						"CooperativeIslands": "592a3ad9de148639",
 						"FootprintTrail": "f5549fbc8b59e0e2"
 					},
 					"tick": 145
@@ -1124,7 +1124,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "3e5a509f815fa78221c9a8f57c7d2d2097eaaf0150687ce0649ba20eadcb0517",
+					"hash": "74566c40d688b20e70ff980cb2c64d7d7a0705f5937082a03096ddaf5e349a84",
 					"nodes": 318,
 					"story_camera": {
 						"_follow_center": [
@@ -1147,7 +1147,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "f832277c6ca20edf",
 						"ContactShadows": "0b0c48a83edc2949",
-						"CooperativeIslands": "fe9b9211546ffcda",
+						"CooperativeIslands": "ed62d09b7dc9dc85",
 						"FootprintTrail": "57ee3fde21e30975"
 					}
 				},
@@ -1166,7 +1166,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "6625111a7250d6591821ac2e0783172e294ee969ab2f847c45a2d445ecece45b",
+					"hash": "f4ffeda9bc2182403547873831816560755539f522f88d9c27a784305eb3102b",
 					"nodes": 318,
 					"story_camera": {
 						"_follow_center": [
@@ -1189,7 +1189,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "b0f90d1744930013",
 						"ContactShadows": "138bda0aed275802",
-						"CooperativeIslands": "ea83673503c35880",
+						"CooperativeIslands": "94aa6eb2a715a6f0",
 						"FootprintTrail": "ab45d7a002a8755b"
 					},
 					"tick": 290
@@ -1252,7 +1252,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "897cb685cb417671203033686d9f7125e0962e785d21f0f194ab028c4ff5f34c",
+					"hash": "f157d426f50995b9f0944d1bbfda1a22dd061bd4789869855281e851d972c976",
 					"nodes": 318,
 					"story_camera": {
 						"_follow_center": [
@@ -1275,7 +1275,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "9af69268f5e77a1a",
 						"ContactShadows": "0b0c48a83edc2949",
-						"CooperativeIslands": "c0bdba3293281d66",
+						"CooperativeIslands": "8b01ed454e8c7c17",
 						"FootprintTrail": "646e0754d0681993"
 					}
 				},
@@ -1425,7 +1425,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "543a7058d90981d6387b2ee2eba1c6024cfd3eb989103b8844223e9b60e7cd83",
+					"hash": "937a440fbc9ff9279784887c6f3244b287b0ac34cc6db790db4b48cbdc89b069",
 					"nodes": 328,
 					"story_camera": {
 						"_follow_center": [
@@ -1448,12 +1448,12 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "0705e09957887e3a",
 						"ContactShadows": "b3d93d0007ff1130",
-						"CooperativeIslands": "90bf63eb6fe4c083",
+						"CooperativeIslands": "c2310370a8c426a4",
 						"FootprintTrail": "c5ecd2c7e9f16df4"
 					}
 				},
 				"s0.b.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[2877,13450,9593],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[2249,13450,9571],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -1467,13 +1467,13 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "067405d0c5d6b386f4d1a1f75b3091f74d339d2266f6bd8d91148b4f9b8842f0",
+					"hash": "8a2bd70330453a11b7577bb8a08e22803039609ce4e980abdd27f041c5af43c5",
 					"nodes": 327,
 					"story_camera": {
 						"_follow_center": [
-							-123,
+							-751,
 							450,
-							-407
+							-429
 						],
 						"_follow_size": 9200,
 						"_view_center": [
@@ -1484,13 +1484,13 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "56788d3fbe7eb762",
+						"@Camera3D": "6ba73348248283af",
 						"@DirectionalLight3D": "2362d2a6907fdfc1",
 						"@DirectionalLight3D#2": "9e41a7ef5a4a9beb",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "90fa444389e89912",
+						"@WorldEnvironment": "760bf091529203a3",
 						"ContactShadows": "b3d93d0007ff1130",
-						"CooperativeIslands": "64c42fd04507a0f6",
+						"CooperativeIslands": "fbf5b2f4a9046d66",
 						"FootprintTrail": "c2dad88103ce9c39"
 					},
 					"tick": 218
@@ -1510,7 +1510,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "3c64e2a0fabe96d430527ae1ef39eaea706267a6186ef9c6bf57f79dc63d75b9",
+					"hash": "c4e9f5f946ea63ce90bb8fd0adc5eca8944b90f97739eeef2992a5e0830d38fe",
 					"nodes": 328,
 					"story_camera": {
 						"_follow_center": [
@@ -1533,12 +1533,12 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "92938b6a2d8acbaa",
 						"ContactShadows": "b3d93d0007ff1130",
-						"CooperativeIslands": "a61aeee2eb831e44",
+						"CooperativeIslands": "3bd57dc9c50c461d",
 						"FootprintTrail": "6e1e976e5d5c9f08"
 					}
 				},
 				"s0.c.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[2676,13450,11360],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[1769,13450,10486],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -1552,13 +1552,13 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "ad8f1110a8556955815d4c7554ccb32deca0d851e9b676d9a6d76e9a26fea520",
+					"hash": "a8a81d96fd9b99f47f5585883b28e82c88f19cf0ce53ec6d11d775ec2f0242bf",
 					"nodes": 328,
 					"story_camera": {
 						"_follow_center": [
-							-324,
+							-1231,
 							450,
-							1360
+							486
 						],
 						"_follow_size": 9200,
 						"_view_center": [
@@ -1569,13 +1569,13 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "5d59b7e76feafaf6",
+						"@Camera3D": "a61c5a6c99f87181",
 						"@DirectionalLight3D": "2362d2a6907fdfc1",
 						"@DirectionalLight3D#2": "9e41a7ef5a4a9beb",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "7898bfe668a46bdd",
+						"@WorldEnvironment": "6347fcf0d460657c",
 						"ContactShadows": "b3d93d0007ff1130",
-						"CooperativeIslands": "9644b688d06d44ed",
+						"CooperativeIslands": "a84b01c12cd3d330",
 						"FootprintTrail": "13885ad994527e3f"
 					},
 					"tick": 162
@@ -1623,7 +1623,7 @@
 					}
 				},
 				"s1.a.end": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[5399,13450,8901],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[5398,13450,8901],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -1637,11 +1637,11 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "5ae201d4fc75fd90ad1f45710e7bdf6302ce4c0f5613bcce6a0b68a1307380f5",
+					"hash": "e3629b35db835b3f6c8800a3912e50015a4dcbdc0a96e046717823577de6c38d",
 					"nodes": 319,
 					"story_camera": {
 						"_follow_center": [
-							2399,
+							2398,
 							450,
 							-1099
 						],
@@ -1654,13 +1654,13 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "164f16a64e4c752f",
+						"@Camera3D": "92b71d703a853817",
 						"@DirectionalLight3D": "2362d2a6907fdfc1",
 						"@DirectionalLight3D#2": "9e41a7ef5a4a9beb",
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "082e35fe5264b07e",
 						"ContactShadows": "c3d6128153a5a2ff",
-						"CooperativeIslands": "e1eb078f2d29375d",
+						"CooperativeIslands": "c8eba745b845e56a",
 						"FootprintTrail": "f46ce91326a635bd"
 					}
 				},
@@ -1679,7 +1679,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "ee18ab8fdc5fab2977df764eff0e419a4a44579726fa1ec6d6b7d11660563599",
+					"hash": "1274dce2634ac80514ae4ef44438d95d788fadfad4455f57d5022e958e4b534d",
 					"nodes": 320,
 					"story_camera": {
 						"_follow_center": [
@@ -1702,12 +1702,12 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "beab6f7352b20df7",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"CooperativeIslands": "469542c3519ba5bb",
+						"CooperativeIslands": "fb0a567033855690",
 						"FootprintTrail": "fd8bd5334ee25834"
 					}
 				},
 				"s1.b.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[7575,13450,9643],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[7285,13450,9814],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -1721,13 +1721,13 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "13de93e404f1b757acde90767b83434e92d3048a6825e8087f467b697f75f03a",
+					"hash": "38cdc6c1e6917ad0e60d943d8723085a8f29cd65d58ff9071cf83e015e373fbf",
 					"nodes": 319,
 					"story_camera": {
 						"_follow_center": [
-							4575,
+							4285,
 							450,
-							-357
+							-186
 						],
 						"_follow_size": 9200,
 						"_view_center": [
@@ -1738,13 +1738,13 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "042e27d3955e538a",
+						"@Camera3D": "b351c63ea96da28e",
 						"@DirectionalLight3D": "2362d2a6907fdfc1",
 						"@DirectionalLight3D#2": "9e41a7ef5a4a9beb",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "863ce38e0840f5a0",
+						"@WorldEnvironment": "54690e7b401aec51",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"CooperativeIslands": "0f05d5ad01831691",
+						"CooperativeIslands": "c42998c98c295e69",
 						"FootprintTrail": "a5c08fecf3bef1f1"
 					},
 					"tick": 313
@@ -1764,7 +1764,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "0a5e6bcabe9187abd44c191f720390eecb6e24a03dc703f818525662d96ace9f",
+					"hash": "6055465651adf619166def9c0828c7b807ffd27ad44663d41dd8df51cb2eba17",
 					"nodes": 320,
 					"story_camera": {
 						"_follow_center": [
@@ -1787,7 +1787,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "24682039721306ee",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"CooperativeIslands": "f8abe6e071495b36",
+						"CooperativeIslands": "0d1e5393d69da392",
 						"FootprintTrail": "22007cd3ee0379d6"
 					}
 				},
@@ -1806,7 +1806,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "42315a3373c184af902c8c8745e5fd48c415be42b7d915a62b224297402bace6",
+					"hash": "6ec50ebc6a397c1efdf52afd9e8d5d9c9beb1684b33bd4233b1390c930597e4c",
 					"nodes": 320,
 					"story_camera": {
 						"_follow_center": [
@@ -1829,7 +1829,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "e08c4b7dde229db7",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"CooperativeIslands": "1cf798323b92e539",
+						"CooperativeIslands": "3bc6c2f1afa1df25",
 						"FootprintTrail": "05925462ba94a638"
 					},
 					"tick": 259
@@ -1935,7 +1935,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "a8cc6371e5bfd1d4d9be81edb1eb26d75e789afd681b55cd7f4c318b7e9765df",
+					"hash": "576d0ebdb85f343e8b074a3f2c18a2f39935e0e041de8cf53a1e0b4a63684cd6",
 					"nodes": 328,
 					"story_camera": {
 						"_follow_center": [
@@ -1958,12 +1958,12 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "6166430305db4d9b",
 						"ContactShadows": "b3d93d0007ff1130",
-						"CooperativeIslands": "b9d81736dabbe960",
+						"CooperativeIslands": "6ff5b4d93ff4c07b",
 						"FootprintTrail": "c5ecd2c7e9f16df4"
 					}
 				},
 				"s0.b.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[3376,13450,9696],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[2882,13450,9674],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -1977,13 +1977,13 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "3f87f7f44f4b6edcac8a7dcecc4c7212257450976768ec630fc2b153bdce04eb",
+					"hash": "c061de679b3b1819b7cabb71e6ce49b8fe1f90670eb64e98f32b6309f63a4232",
 					"nodes": 328,
 					"story_camera": {
 						"_follow_center": [
-							376,
+							-118,
 							450,
-							-304
+							-326
 						],
 						"_follow_size": 9200,
 						"_view_center": [
@@ -1994,13 +1994,13 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "c927d64cb6dd911a",
+						"@Camera3D": "34859e8a2f25c7c6",
 						"@DirectionalLight3D": "2362d2a6907fdfc1",
 						"@DirectionalLight3D#2": "9e41a7ef5a4a9beb",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "73e4b98da58367e8",
+						"@WorldEnvironment": "dfa3a69e8aa168c7",
 						"ContactShadows": "b3d93d0007ff1130",
-						"CooperativeIslands": "d98d2b0d5a322b70",
+						"CooperativeIslands": "015e085780c73a8e",
 						"FootprintTrail": "c2dad88103ce9c39"
 					},
 					"tick": 218
@@ -2020,7 +2020,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "f503d9fe81b72712f361ab55dbf1758f38e23b797033b40556f1973d9d8489fc",
+					"hash": "1c3cb845e07ac5129e09a4cf96a79268f8d9ad03eedd6fa2131b70be2ffbe538",
 					"nodes": 328,
 					"story_camera": {
 						"_follow_center": [
@@ -2043,12 +2043,12 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "dcc7ba9f34c593aa",
 						"ContactShadows": "b3d93d0007ff1130",
-						"CooperativeIslands": "628c4180f1a3e86d",
+						"CooperativeIslands": "58b7625d7ebbfad1",
 						"FootprintTrail": "6e1e976e5d5c9f08"
 					}
 				},
 				"s0.c.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[3102,13450,11591],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[2217,13450,10361],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -2062,13 +2062,13 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "02a631026227ec8ee135a8bb2da861190daadceeb9fd3de56f8b26072ee135ba",
+					"hash": "e12be13b65985b9641b32104bb6d91a261ce3203bfe99ec79010ebdd5c82fdda",
 					"nodes": 328,
 					"story_camera": {
 						"_follow_center": [
-							102,
+							-783,
 							450,
-							1591
+							361
 						],
 						"_follow_size": 9200,
 						"_view_center": [
@@ -2079,13 +2079,13 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "a81c89c826293dcf",
+						"@Camera3D": "abdc5b291ffdc70b",
 						"@DirectionalLight3D": "2362d2a6907fdfc1",
 						"@DirectionalLight3D#2": "9e41a7ef5a4a9beb",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "8ad24873037042d2",
+						"@WorldEnvironment": "925c2ed972acc17e",
 						"ContactShadows": "b3d93d0007ff1130",
-						"CooperativeIslands": "dde696d81ec76c4c",
+						"CooperativeIslands": "0cca53c862e8293a",
 						"FootprintTrail": "13885ad994527e3f"
 					},
 					"tick": 162
@@ -2189,7 +2189,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "2711cc293ee24107ee25f444bede74f50ee5198141c167cbda2db4a83792dc9d",
+					"hash": "00ce43ea21c3b6a3cbe63b30a88141cc9530ea126fde883bf1efbc3d547cff0c",
 					"nodes": 320,
 					"story_camera": {
 						"_follow_center": [
@@ -2212,12 +2212,12 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "3bf21fb02c87cfc2",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"CooperativeIslands": "965d54dcc3f8df1a",
+						"CooperativeIslands": "85eda99ca42db59e",
 						"FootprintTrail": "fd8bd5334ee25834"
 					}
 				},
 				"s1.b.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[8195,13450,9371],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[8066,13450,9478],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -2231,13 +2231,13 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "cc7fe849970aef83833aaca69a1807babe683aded363bd10263a8a6026fb6b48",
+					"hash": "aa5d801fdb8df556898fdc6070ddfef3e230fa30e75419a04c13546bc3fae8d8",
 					"nodes": 320,
 					"story_camera": {
 						"_follow_center": [
-							5195,
+							5066,
 							450,
-							-629
+							-522
 						],
 						"_follow_size": 9200,
 						"_view_center": [
@@ -2248,13 +2248,13 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "88d182a36d30ee4a",
+						"@Camera3D": "6a6779790a3f1d77",
 						"@DirectionalLight3D": "2362d2a6907fdfc1",
 						"@DirectionalLight3D#2": "9e41a7ef5a4a9beb",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "e4bb25bad3c30231",
+						"@WorldEnvironment": "066a6820a5ee3b33",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"CooperativeIslands": "b12a804c2ce07b57",
+						"CooperativeIslands": "95e907edcc824082",
 						"FootprintTrail": "a5c08fecf3bef1f1"
 					},
 					"tick": 313
@@ -2274,7 +2274,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "fc81eddb74359d9429b83644d0d5360a8cb65636f2518e9dfc5f8a7627c7af40",
+					"hash": "30551be0e451f82f0ae4be263ea074f9a2a421ed12c067e2b7a1e868f4625f1b",
 					"nodes": 320,
 					"story_camera": {
 						"_follow_center": [
@@ -2297,7 +2297,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "d5d7f78f0a5c646d",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"CooperativeIslands": "ba4ff6e53d0ae8be",
+						"CooperativeIslands": "3c2f9ffc30cf63e7",
 						"FootprintTrail": "22007cd3ee0379d6"
 					}
 				},
@@ -2316,7 +2316,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "21d1075a5d14dda67a9a29169017b0476db67daff6fceb5f32df94fc71a37f73",
+					"hash": "ed36a0c3368a3913a8d13bb8ee90bc6bb7b495c654713ce6db96ba57583aac1c",
 					"nodes": 320,
 					"story_camera": {
 						"_follow_center": [
@@ -2339,7 +2339,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "1601ea201ae62d2d",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"CooperativeIslands": "dc8512154ab6eb66",
+						"CooperativeIslands": "f1779c8db057a7d2",
 						"FootprintTrail": "05925462ba94a638"
 					},
 					"tick": 259
@@ -2405,7 +2405,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "f417d81c609547cdaff862d4ee9f5320a45eb1710978aa5fab55dc17e2cdc1d8",
+					"hash": "4f625a1de35320417f900e473fb1c66ef78a362d7bd8fe4117786014cd57af7d",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -2429,7 +2429,7 @@
 						"@WorldEnvironment": "3b82cddaceacbf48",
 						"ContactShadows": "0b0c48a83edc2949",
 						"FootprintTrail": "56ef8c161436451b",
-						"WishingWell": "06483cfd2814c53a"
+						"WishingWell": "a556bb7e938cae85"
 					}
 				},
 				"s0.b.below": {
@@ -2447,7 +2447,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "ea64d2bbe142dd38b87b1b42dd458bc4543654aa6a7889488853d6be2abba121",
+					"hash": "3464b6ef3da3c696063ab43859e44ea24a8528fa70a8adb0da1cbaf7b5ddbaa7",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -2470,7 +2470,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "571d9a7d10f206f1",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"FootprintTrail": "c2dad88103ce9c39",
+						"FootprintTrail": "f09fccd49a8dbdfa",
 						"WishingWell": "6d9af5ed2e1e21d3"
 					},
 					"tick": 1
@@ -2490,7 +2490,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "fd389ab2361e100e9108a5445c38641a0143ed269828af668742426313639d27",
+					"hash": "1c02bd0a1045bb2a614876448d06343eb99097dcca6c5cf58ab68ab8dfcd2ed2",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -2514,11 +2514,11 @@
 						"@WorldEnvironment": "3864854676cb4c29",
 						"ContactShadows": "0b0c48a83edc2949",
 						"FootprintTrail": "13885ad994527e3f",
-						"WishingWell": "79a8ce182ddaed3c"
+						"WishingWell": "05196eb9cb170e40"
 					}
 				},
 				"s0.b.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[4623,13450,10250],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[4431,13450,10250],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -2532,11 +2532,11 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "ea656012eebe53fbb91b5b753fb93bb14729f84293b15777077acd01e008eccb",
+					"hash": "a7d1752159623b2b85609267a2bebf1d024b278d69954051b679154757a4bc66",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
-							1623,
+							1431,
 							450,
 							250
 						],
@@ -2549,14 +2549,14 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "cbac61ea3b25dde8",
+						"@Camera3D": "96df075994ff847a",
 						"@DirectionalLight3D": "a6064f25a92c86f0",
 						"@DirectionalLight3D#2": "eecca1b31942336f",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "53861205410e50be",
+						"@WorldEnvironment": "99ccf8e1e292a310",
 						"ContactShadows": "138bda0aed275802",
 						"FootprintTrail": "d9fd84449035810c",
-						"WishingWell": "d5498f0b60f8f90b"
+						"WishingWell": "07acb580b73cceac"
 					},
 					"tick": 261
 				},
@@ -2618,7 +2618,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "ff8b84cba69da97c9d1ae2561a055e7dfaaa9976a2f561fda9d351b77f980466",
+					"hash": "22524313b990beca6932d69441884b3aa46c5a5a532e1a5414f0c55a89705b03",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -2641,8 +2641,8 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "7b4238fdee540b99",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"FootprintTrail": "625b8a024449d640",
-						"WishingWell": "b77b4e6caf527b87"
+						"FootprintTrail": "4ae84fff070958bf",
+						"WishingWell": "3d3d191582f073e3"
 					}
 				},
 				"s0.c.mid": {
@@ -2660,7 +2660,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "3a5a96b2d1f438ab33a082f621846f3084713c6ad185055ed9a81799a07f9df2",
+					"hash": "35b42785f2789dc576c609fdd71d7ad3d09331675d315de1540b4798609cd057",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -2683,8 +2683,8 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "8b6fbacb71a9d046",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"FootprintTrail": "c8d40dfa6b01fbed",
-						"WishingWell": "cf31347ab60a885f"
+						"FootprintTrail": "48ed2ed58741bde9",
+						"WishingWell": "d57fd39ce52df071"
 					},
 					"tick": 328
 				},
@@ -2746,7 +2746,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "d8420c4d9fbdd7804aa343697f40f3f20342964a95b01b81fe758793a8f216e5",
+					"hash": "edb30deb6141f87005c642b0ab2ea153e75d1dcdfd5cd379e587056b7b7eb27b",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -2770,11 +2770,11 @@
 						"@WorldEnvironment": "2121ef44d1c32b8f",
 						"ContactShadows": "cd355eb3f6d80d63",
 						"FootprintTrail": "c28a84242f9feb70",
-						"WishingWell": "7fb10490b7421f5a"
+						"WishingWell": "c669668f3731467f"
 					}
 				},
 				"s0.d.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[19292,13450,10250],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[19073,13450,10250],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -2788,11 +2788,11 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "940913688d468af504de2d4fe4cbea47bfdfd8700725d4b0d3081a5684b5b11e",
+					"hash": "b9e9f38a8670f9379a818a0d01e6f30d8ca48f1d227eafe40dd8c49f0b1498b5",
 					"nodes": 554,
 					"story_camera": {
 						"_follow_center": [
-							16292,
+							16073,
 							450,
 							250
 						],
@@ -2805,14 +2805,14 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "50a5511947af8e6a",
+						"@Camera3D": "09bb51bd0ce5d7f9",
 						"@DirectionalLight3D": "a6064f25a92c86f0",
 						"@DirectionalLight3D#2": "eecca1b31942336f",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "9228c427c2955422",
+						"@WorldEnvironment": "789ddbf136c246f9",
 						"ContactShadows": "cd355eb3f6d80d63",
 						"FootprintTrail": "eb21248e6d20d7d7",
-						"WishingWell": "39cc15061d53f228"
+						"WishingWell": "16f1f1359bfbe6c9"
 					},
 					"tick": 93
 				},
@@ -2915,7 +2915,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "c0e6f7fda816deaf1e70766a6c59296596c2a31e33a62e3bc1e44fcbf24b02b8",
+					"hash": "cacad6c8e33156ea77e557b655b23471644d3056699777707a3520e290291bf6",
 					"nodes": 755,
 					"story_camera": {
 						"_follow_center": [
@@ -2938,8 +2938,8 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "b85385ddd593b785",
 						"ContactShadows": "f58dc355f3148275",
-						"FootprintTrail": "bcb13e267516d193",
-						"WishingWell": "a082f7a7dcb7ccbc"
+						"FootprintTrail": "7de117975e8af903",
+						"WishingWell": "13307f2878d15dca"
 					}
 				},
 				"s1.b.mid": {
@@ -2957,7 +2957,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "7f90a98005868ab900f33cb7c256b609287839a39fe7a1b4114379c13b9897fc",
+					"hash": "5f2a2ad4f54865f25e1ae8084c491370a7209ee497364bb46f09cf0a7d19a26b",
 					"nodes": 754,
 					"story_camera": {
 						"_follow_center": [
@@ -2980,7 +2980,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "e199e03dfb8d484f",
 						"ContactShadows": "a53fc8229d6c9f0a",
-						"FootprintTrail": "e53c535eb2dc3e67",
+						"FootprintTrail": "8f5e9f12f3873659",
 						"WishingWell": "f182522c93ed95d1"
 					},
 					"tick": 158
@@ -3043,7 +3043,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "a791e712b33cb5025bdda13bbc6579d9ef417c924f1f4e2c149eac19dc301d88",
+					"hash": "66f8f7496e592fceb633c2c07d16d3e86ca4d8b4719fc0a0283aa3bae89e91c9",
 					"nodes": 755,
 					"story_camera": {
 						"_follow_center": [
@@ -3067,7 +3067,7 @@
 						"@WorldEnvironment": "6d4e8cf173508d04",
 						"ContactShadows": "f58dc355f3148275",
 						"FootprintTrail": "299092e096575cd9",
-						"WishingWell": "bcb455f155528a34"
+						"WishingWell": "ebd8f6c9a155fdf5"
 					}
 				},
 				"s1.c.mid": {
@@ -3085,7 +3085,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "54b1fa0513dd5e641c26be1e5ca26008930d08cd9ea5ef7809ae6a25ea4fbd5e",
+					"hash": "d14701698162a3472ecbd2b84afa23d66f9a104f6520853324350ce0d674b43c",
 					"nodes": 755,
 					"story_camera": {
 						"_follow_center": [
@@ -3109,7 +3109,7 @@
 						"@WorldEnvironment": "e452e3ea98121af1",
 						"ContactShadows": "a53fc8229d6c9f0a",
 						"FootprintTrail": "4ab9de6ab6db877c",
-						"WishingWell": "b63a04b9b38eb330"
+						"WishingWell": "cd2a2bf7124dd8ac"
 					},
 					"tick": 136
 				},
@@ -3172,7 +3172,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "501c3d9d9f57d0451658053d789351d51a165a98dd3328f97edbc762c7485f32",
+					"hash": "4a49b3bab26ae8ab13966f4e1358f0fd4810a8a145a65ed574754626b2642e47",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -3196,7 +3196,7 @@
 						"@WorldEnvironment": "011dc88b77196468",
 						"ContactShadows": "0b0c48a83edc2949",
 						"FootprintTrail": "56ef8c161436451b",
-						"WishingWell": "734fee41b9052d42"
+						"WishingWell": "bcb83bf8d1945543"
 					}
 				},
 				"s0.b.below": {
@@ -3214,7 +3214,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "583d9098f8017ac381d5ac0b54ef6fc54a8050d7415eeea418fbeadfedc2a911",
+					"hash": "027e3cf7bb54b7baf3c1376eef492ed35132e9537653d391ec3294459a1a611b",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -3237,7 +3237,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "011dc88b77196468",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"FootprintTrail": "c2dad88103ce9c39",
+						"FootprintTrail": "f09fccd49a8dbdfa",
 						"WishingWell": "5e02d6ca1c2e9dfc"
 					},
 					"tick": 1
@@ -3257,7 +3257,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "fff855c0c6303a124859ce6e450d136d34aa6618e71c578663d09caeda31c052",
+					"hash": "880bad4142add89e82897de3936274259aa189543590f206201fa4026de3310e",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -3281,11 +3281,11 @@
 						"@WorldEnvironment": "dfa7e392f41fdce7",
 						"ContactShadows": "0b0c48a83edc2949",
 						"FootprintTrail": "13885ad994527e3f",
-						"WishingWell": "f5fa4d10ee40c0f1"
+						"WishingWell": "5ac77740c69e9ec3"
 					}
 				},
 				"s0.b.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[4971,13450,10250],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[4856,13450,10250],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -3299,11 +3299,11 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "fa25493b927053cd29ae1c6a866f19b754ffb15f5203cf6bc3100d47699b4ad2",
+					"hash": "fc6a1239c4e9e4a5977816158d0749728ed8d08bf179c30610658399c3cf687c",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
-							1971,
+							1856,
 							450,
 							250
 						],
@@ -3316,14 +3316,14 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "ed242e0caebd5f52",
+						"@Camera3D": "fe1d61a4e9ba08e9",
 						"@DirectionalLight3D": "a6064f25a92c86f0",
 						"@DirectionalLight3D#2": "eecca1b31942336f",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "09d9ed2fdcf585e7",
+						"@WorldEnvironment": "19c5cafaabfc50e8",
 						"ContactShadows": "0b0c48a83edc2949",
 						"FootprintTrail": "d9fd84449035810c",
-						"WishingWell": "3233b3041d645772"
+						"WishingWell": "5c72b18c6a67d98f"
 					},
 					"tick": 261
 				},
@@ -3385,7 +3385,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "19b0d436aa9565bd24b3fcb218137578981c1d0430b0540e5439c32b4d1c9c6e",
+					"hash": "06c470a6d5ae8f97f17486afff24cdc0094bf573d17de23501ab2a819abebd60",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -3408,8 +3408,8 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "f115e2d7f7a77764",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"FootprintTrail": "625b8a024449d640",
-						"WishingWell": "71708de153ffa785"
+						"FootprintTrail": "4ae84fff070958bf",
+						"WishingWell": "78b4413fc5fd177f"
 					}
 				},
 				"s0.c.mid": {
@@ -3427,7 +3427,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "4b045d2bc9575593b676f75d67f1e1f8a363ea8cd0c59680bc335b2f7264a678",
+					"hash": "c0365e2fd1a0a0134f908321ff4001668a35057fbfdb992eba5bbebca5de04d6",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -3450,8 +3450,8 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "3e80449e28164429",
 						"ContactShadows": "cd355eb3f6d80d63",
-						"FootprintTrail": "c8d40dfa6b01fbed",
-						"WishingWell": "d5b40e8c915ca39e"
+						"FootprintTrail": "48ed2ed58741bde9",
+						"WishingWell": "b3bc4396900dcdbe"
 					},
 					"tick": 328
 				},
@@ -3513,7 +3513,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "e8ae7f94047ebf61380d6d3737b40063935893f9dedddd2d086427b6f4586fe1",
+					"hash": "2a9a816805a59c1059af7b65f081ece2a05bead7cb5d09298cf99400f7d5c4d0",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
@@ -3537,11 +3537,11 @@
 						"@WorldEnvironment": "f115e2d7f7a77764",
 						"ContactShadows": "cd355eb3f6d80d63",
 						"FootprintTrail": "c28a84242f9feb70",
-						"WishingWell": "e175c8e47b7615ae"
+						"WishingWell": "708eb50c526f6174"
 					}
 				},
 				"s0.d.mid": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[19934,13450,10250],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[19831,13450,10250],[958,0,-287],[-224,626,-747],[180,780,600]],1,9200,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -3555,11 +3555,11 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "3345c46772a791d31db8bacddeee5df3989b331d41a02ea5e7e83d25f9d2e5f3",
+					"hash": "cd843ebbd1603d3c620a62808044872237c88c0677c39906cf4d171b74ad2fba",
 					"nodes": 555,
 					"story_camera": {
 						"_follow_center": [
-							16934,
+							16831,
 							450,
 							250
 						],
@@ -3572,14 +3572,14 @@
 						"_view_size": 7500
 					},
 					"subtrees": {
-						"@Camera3D": "94ccbc3ea4c134d5",
+						"@Camera3D": "8a7cc4e670947bb7",
 						"@DirectionalLight3D": "a6064f25a92c86f0",
 						"@DirectionalLight3D#2": "eecca1b31942336f",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "944f07b561480234",
+						"@WorldEnvironment": "833b8555f6fea708",
 						"ContactShadows": "cd355eb3f6d80d63",
 						"FootprintTrail": "eb21248e6d20d7d7",
-						"WishingWell": "11c906ff28a8746c"
+						"WishingWell": "249d502f30247350"
 					},
 					"tick": 93
 				},
@@ -3682,7 +3682,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "5f9093940200fcc63079a7edfa613591576d729a9d4e0ed220a985599170f966",
+					"hash": "bec9c77c0b6650a7404b7a0d4fff10767d280539b18e3720b77080c51791509d",
 					"nodes": 755,
 					"story_camera": {
 						"_follow_center": [
@@ -3705,8 +3705,8 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "803de437d9df995e",
 						"ContactShadows": "f58dc355f3148275",
-						"FootprintTrail": "bcb13e267516d193",
-						"WishingWell": "fc932bee5a198c68"
+						"FootprintTrail": "7de117975e8af903",
+						"WishingWell": "77da4a2468ed52c4"
 					}
 				},
 				"s1.b.mid": {
@@ -3724,7 +3724,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "af9a447676dde8720677227fbf96d7d8d503f0d56230820b31be341d1094caae",
+					"hash": "8032d1fea219b7b8d6ae889daa12ab564f3e798992feea06383a2e0c6231340f",
 					"nodes": 755,
 					"story_camera": {
 						"_follow_center": [
@@ -3747,7 +3747,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "803de437d9df995e",
 						"ContactShadows": "a53fc8229d6c9f0a",
-						"FootprintTrail": "e53c535eb2dc3e67",
+						"FootprintTrail": "8f5e9f12f3873659",
 						"WishingWell": "bd88786c7a27ea7b"
 					},
 					"tick": 158
@@ -3810,7 +3810,7 @@
 						"OmniLight3D": 6,
 						"WorldEnvironment": 1
 					},
-					"hash": "4173c76cfcb7e272f50a46c296bd64196cd8c815387435d53e60321b34d960c0",
+					"hash": "865e1616aad66c4ebc7a830be80f4524f4fa835b9f5dffe741ed01ca404eaade",
 					"nodes": 755,
 					"story_camera": {
 						"_follow_center": [
@@ -3834,7 +3834,7 @@
 						"@WorldEnvironment": "ee42cf1db60ae097",
 						"ContactShadows": "f58dc355f3148275",
 						"FootprintTrail": "299092e096575cd9",
-						"WishingWell": "b439b674c28a3955"
+						"WishingWell": "78e44cd322d4b8b0"
 					}
 				},
 				"s1.c.mid": {
@@ -4026,7 +4026,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "bf9c934f0ee39963be711caa2fd7356ff7b6e8832d1c6bb0273e7087fff837e8",
+					"hash": "ef8374edec241b57fd65e96f432ba42058871dcc35341de66ad3d2710b3f1e4a",
 					"nodes": 1104,
 					"story_camera": {
 						"_follow_center": [
@@ -4050,7 +4050,7 @@
 						"@WorldEnvironment": "02b9de76a68e1c08",
 						"ContactShadows": "899c5e2f6c877787",
 						"FootprintTrail": "b559859e282e8a4a",
-						"TurnOfTheTide": "a0214ba972f8df4b"
+						"TurnOfTheTide": "238ea02bfefb94e7"
 					}
 				},
 				"s0.b.mid": {
@@ -4097,7 +4097,7 @@
 					"tick": 325
 				},
 				"s0.c.end": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[20220,13450,10000],[958,0,-287],[-224,626,-747],[180,780,600]],1,10600,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[20146,13450,10000],[958,0,-287],[-224,626,-747],[180,780,600]],1,10600,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -4111,11 +4111,11 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "4570950a2012374c6f84c57b28597fdb22b38dd9f80f559f1cb893aa3a0a699e",
+					"hash": "ec0fde140874dd39bde0722fcda0506a358cc8a25cb26a5369d89084878ba9f8",
 					"nodes": 1095,
 					"story_camera": {
 						"_follow_center": [
-							17220,
+							17146,
 							450,
 							0
 						],
@@ -4128,14 +4128,14 @@
 						"_view_size": 11160
 					},
 					"subtrees": {
-						"@Camera3D": "4dee21cf28deee09",
+						"@Camera3D": "1c8d4e5e67569565",
 						"@DirectionalLight3D": "a6064f25a92c86f0",
 						"@DirectionalLight3D#2": "eecca1b31942336f",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "7eb0bf72016035d6",
+						"@WorldEnvironment": "b22894f62e1ef8ce",
 						"ContactShadows": "899c5e2f6c877787",
 						"FootprintTrail": "4ee8ee567f45969d",
-						"TurnOfTheTide": "ccc14e3ae06eb75a"
+						"TurnOfTheTide": "6b1e7ea462d67000"
 					}
 				},
 				"s0.c.mid": {
@@ -4153,7 +4153,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "56f21568bf9ca314099f500733f7910d3b376f4037fc50702c2f782a49be1a2d",
+					"hash": "af26d2add86ab86683f7c13a43c890f1a1045a407d972cad0ea66c65f6e2bf29",
 					"nodes": 1098,
 					"story_camera": {
 						"_follow_center": [
@@ -4177,7 +4177,7 @@
 						"@WorldEnvironment": "68ddd95e7b96140d",
 						"ContactShadows": "899c5e2f6c877787",
 						"FootprintTrail": "9a656455e61bf36f",
-						"TurnOfTheTide": "99e4dbc3a1871b1c"
+						"TurnOfTheTide": "44400216a9b9d44e"
 					},
 					"tick": 254
 				},
@@ -4280,7 +4280,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "22fb5dd26c60ca714639b44f6696962ff78088f2537e667fd00a0efdee7f4859",
+					"hash": "7ce24ccb020959410c2f7691a81f0f52ce4df00988dee807209b48275f7762eb",
 					"nodes": 1143,
 					"story_camera": {
 						"_follow_center": [
@@ -4304,7 +4304,7 @@
 						"@WorldEnvironment": "cdd7509d4640ea2b",
 						"ContactShadows": "2764162ead1c49e5",
 						"FootprintTrail": "05925462ba94a638",
-						"TurnOfTheTide": "6921cfe3c2f77665"
+						"TurnOfTheTide": "d1fe46384cda8dd4"
 					}
 				},
 				"s1.b.mid": {
@@ -4365,7 +4365,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "75246f42d162fde558e949bc196b4dcc75ae16944472a0e7b07a8a5715a270bc",
+					"hash": "e510e2e49bda0ad2d4245609a78758fcecc255c3070dcc520aeb8f2a740426e4",
 					"nodes": 1136,
 					"story_camera": {
 						"_follow_center": [
@@ -4389,7 +4389,7 @@
 						"@WorldEnvironment": "b44a3a1965ededf8",
 						"ContactShadows": "2764162ead1c49e5",
 						"FootprintTrail": "10d8a76d14c0817e",
-						"TurnOfTheTide": "937f67cc31986308"
+						"TurnOfTheTide": "2dc48f802a417471"
 					}
 				},
 				"s1.c.mid": {
@@ -4407,7 +4407,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "fa71c3d89c2d7d6726f93b4ec4c2ecd9b04ac4d1ce6c3bf2216c354e2451e899",
+					"hash": "9bd5aef68762a75bb0bffe5567355a7612fab7585ea611d43850db78edeed200",
 					"nodes": 1141,
 					"story_camera": {
 						"_follow_center": [
@@ -4431,7 +4431,7 @@
 						"@WorldEnvironment": "c942c05b6ad99848",
 						"ContactShadows": "2764162ead1c49e5",
 						"FootprintTrail": "ac45a878ff42cbdf",
-						"TurnOfTheTide": "c0c232415e8bc1b9"
+						"TurnOfTheTide": "260f3453081ff995"
 					},
 					"tick": 275
 				},
@@ -4579,7 +4579,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "9683de535e84d046051e44ecbb6414663a941ee2a89ed769037f40f76cf273ab",
+					"hash": "3aed8ea4b112104013351989f005191ddfb5fec78ec26c2a0485d1d65bafc6e8",
 					"nodes": 1100,
 					"story_camera": {
 						"_follow_center": [
@@ -4603,7 +4603,7 @@
 						"@WorldEnvironment": "b1cb6f44cdbc8ede",
 						"ContactShadows": "899c5e2f6c877787",
 						"FootprintTrail": "b559859e282e8a4a",
-						"TurnOfTheTide": "693a859f9c0c5bd3"
+						"TurnOfTheTide": "10b67c67d7996edf"
 					}
 				},
 				"s0.b.mid": {
@@ -4650,7 +4650,7 @@
 					"tick": 325
 				},
 				"s0.c.end": {
-					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[20220,13450,10000],[958,0,-287],[-224,626,-747],[180,780,600]],1,10600,75000,0,200,1,50,4000000,true]",
+					"camera": "[\"Camera3D\",\"@Camera3D\",true,[[20146,13450,10000],[958,0,-287],[-224,626,-747],[180,780,600]],1,10600,75000,0,200,1,50,4000000,true]",
 					"classes": {
 						"Camera3D": 1,
 						"CanvasLayer": 1,
@@ -4664,11 +4664,11 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "1188c1b4bf1588f85b83d7fbea8007a5953a26b3dbf988f3a691d9b720bfb26a",
+					"hash": "629e365b749fb0e2f7fd103dd677b460fa578da2cc1642bcc53be655d5c4fb80",
 					"nodes": 1091,
 					"story_camera": {
 						"_follow_center": [
-							17220,
+							17146,
 							450,
 							0
 						],
@@ -4681,14 +4681,14 @@
 						"_view_size": 11160
 					},
 					"subtrees": {
-						"@Camera3D": "4dee21cf28deee09",
+						"@Camera3D": "1c8d4e5e67569565",
 						"@DirectionalLight3D": "a6064f25a92c86f0",
 						"@DirectionalLight3D#2": "eecca1b31942336f",
 						"@Node": "1915fcc41e9a6ed2",
-						"@WorldEnvironment": "adca028ab3880ec6",
+						"@WorldEnvironment": "32dc3bc5b3311fdc",
 						"ContactShadows": "899c5e2f6c877787",
 						"FootprintTrail": "4ee8ee567f45969d",
-						"TurnOfTheTide": "b468a5e6f8ab80a3"
+						"TurnOfTheTide": "910ffd08bd3a3766"
 					}
 				},
 				"s0.c.mid": {
@@ -4706,7 +4706,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "fb437de4b9ad93e96be8a54a54dc971695f580d4f9f2ec59eaded30c3f8b9f2d",
+					"hash": "f4567b70db8d4b09aae573a08f7d41984e1b80017c821f6cfda83df77eb37398",
 					"nodes": 1091,
 					"story_camera": {
 						"_follow_center": [
@@ -4730,7 +4730,7 @@
 						"@WorldEnvironment": "16fb47bd6a3eb484",
 						"ContactShadows": "899c5e2f6c877787",
 						"FootprintTrail": "9a656455e61bf36f",
-						"TurnOfTheTide": "9393ae65e6af3b2f"
+						"TurnOfTheTide": "7b032354bd4f37d1"
 					},
 					"tick": 254
 				},
@@ -4833,7 +4833,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "839d8c8d718e50a7a433a6d91b7197e9e23642c2cf0655ab789da34d6de876bb",
+					"hash": "aeaa040c02a03536031eb54123017c4fc6a5245d2380f7a677eb3207cd2e74df",
 					"nodes": 1139,
 					"story_camera": {
 						"_follow_center": [
@@ -4857,7 +4857,7 @@
 						"@WorldEnvironment": "028e0e9f8a292a89",
 						"ContactShadows": "2764162ead1c49e5",
 						"FootprintTrail": "05925462ba94a638",
-						"TurnOfTheTide": "698da37d85d80ce6"
+						"TurnOfTheTide": "38d4e6d63acbb565"
 					}
 				},
 				"s1.b.mid": {
@@ -4918,7 +4918,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "2e606c64d949251dd6b9cd5e7dbafd1de883df9709d1ec906638570bb75cd163",
+					"hash": "849e824fda4debee9738d1bfc8590f36115c7865f20179830279cf4d395a588b",
 					"nodes": 1133,
 					"story_camera": {
 						"_follow_center": [
@@ -4942,7 +4942,7 @@
 						"@WorldEnvironment": "58b742a09aebf37c",
 						"ContactShadows": "2764162ead1c49e5",
 						"FootprintTrail": "10d8a76d14c0817e",
-						"TurnOfTheTide": "5d1cb8c7aec2cf8e"
+						"TurnOfTheTide": "0f1eefb4a3f7620d"
 					}
 				},
 				"s1.c.mid": {
@@ -4960,7 +4960,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "74ee750f6abed6eed321f22d39ebf4bdb50e316b37b20c4f8d0f36f921b7d52f",
+					"hash": "256f475ebe08c7b27d59680d2402659db00003df07e3420f6cb77312f07ad6f6",
 					"nodes": 1142,
 					"story_camera": {
 						"_follow_center": [
@@ -4984,7 +4984,7 @@
 						"@WorldEnvironment": "6e68e10284731c07",
 						"ContactShadows": "2764162ead1c49e5",
 						"FootprintTrail": "ac45a878ff42cbdf",
-						"TurnOfTheTide": "7f135b15a4d65678"
+						"TurnOfTheTide": "7c0753f73f3ec061"
 					},
 					"tick": 275
 				},
@@ -5038,36 +5038,36 @@
 			"normal": {
 				"s0.a.end": "7dff74e9a9e2ac6b73de89d1fa0aaea45061e5edb2f92f84958d8ea4068372e9",
 				"s0.b.below": "184c45b55ecfd76deaab441a66eea3e13e0dc616eba24ffc90983df348518a18",
-				"s0.b.end": "b08917b46b1016fe0dfbb63fc00a4439af75b9b685c2bdf9a71ce9832d7a8fdc",
+				"s0.b.end": "f46091cd984aefb63d00a3a78eca70f4c3524698ae582b8ee7bc1e0fcc3305fe",
 				"s0.b.mid": "0abc6d11e42accd20c178606a5a486384b87d44ff53fef76951ba692ecb58e91",
-				"s0.c.below": "4978f26d06b8c8281a91c4187d6fb0770e2c99fcac522afae939679a14f966d7",
-				"s0.c.end": "a1eddd87a18b0bb5bd6165d986d96f13a8a8aab59c688cf4a746c7a3ee2d0da7",
-				"s0.c.mid": "3f665e6ebffc12cb495a45c4007c8e0bd0ae5e353dfbf552eab88d30c2ff4665",
+				"s0.c.below": "8b20f282a10dc5cc5c67e03fc7d10f6efdeeaedc12deb0d44ff2710c6c465f67",
+				"s0.c.end": "a5c0122e1dc5dce0256d4198455d03af87cd339a694f33f3d21f45e201555f8f",
+				"s0.c.mid": "f583453e6301436863d3e26ce0159b741700a676f35b130ee48f6efa85e5707a",
 				"s0.start": "464a9bb1a20ec1bb021c77306593b3c1e959614c206fc749ac9963424dcbe0ef",
-				"s1.a.end": "321c40b0bc5af404e2809761d20a8be5905c856d15be44a769c8cb1538394c09",
-				"s1.b.below": "92d71d0e93aa5af92003fe621da4832b1aa66912fcb07508075faefb7f3be186",
-				"s1.b.end": "546824ac09681b3d00533f984266ca5d39a9633941436305d9957c37701479a0",
-				"s1.b.mid": "75d441ded712f28f1f1c258bc7795fd59563ffbdd4728e551d613d7879772913",
+				"s1.a.end": "3656c4ee5be1149236b79b62c6d8a915cc72855dc4065af392f5a55ccfc9e417",
+				"s1.b.below": "b17cdc7dedc80bbf0574d100e77487982f6d5dd773675157d3f89695cd40c301",
+				"s1.b.end": "824ab85f32e153ee9c5658848b5499b72ff92c6e981b88fd28237ccc1a9f331d",
+				"s1.b.mid": "97a114265090025e5a9154d398e4193fa3cf2cab96c49780e61bd1e0cbdf09d6",
 				"s1.c.below": "5918e1b94b3067c341f5c546f943fad0cdf808c348c66dc1570b9093f74d2672",
-				"s1.c.end": "f5ec26362416540beae72863324de483bb66ca6446e3a7bcd60257f20d3e1fac",
+				"s1.c.end": "8118b67ad66d1f5611ffe7c86ea758c4169f16f61d173b049790abc2fd1b6046",
 				"s1.c.mid": "b1589e41391003b10cf26b6ea76435e937741d27f5c8d67c8680f48c91b8d2e2",
 				"s1.start": "ce84da93edca868e3a623bdea4e7ace374b39c0900c3a09ac41b24d019313490"
 			},
 			"reduced": {
 				"s0.a.end": "6213d4ca96a2db3cdc49c4c25710a30ed7c3aa57fa3e5110a1ee583d1ecdf590",
 				"s0.b.below": "f06b0ab85ed5c17eb1123dd1e2278f7b1a16426490c161e0e4816b36dc3e6dc0",
-				"s0.b.end": "153e21a7b3362032a96111380f6119148ab292325564aa77d1d32f737a4dd8ab",
-				"s0.b.mid": "91c333ff6f307212a08a0e170f0a85ffa1e8247fe3773fff2da5b9e29e6a9ac3",
-				"s0.c.below": "d08ad2313dcaa057bb08b867d9cc446d522aaa404c4960b4e00e0b22c9c3fa03",
-				"s0.c.end": "0a2bf7972b15244a3ba6f02b9fe39d5ff13ef15f6ffeebf60a0bffd39d1c6851",
-				"s0.c.mid": "bc88e23743ba7b513b21ca2529716964f9afa61580350040f54def5c326cfb52",
+				"s0.b.end": "50bcb3a6fbd6749e9feca0d7fd26e57ae24cea218d172def3f798207bf4aa72c",
+				"s0.b.mid": "bd35b1818200a80a3993b42996f4e76d775eae9f76054709106bcc6aa6f8520f",
+				"s0.c.below": "bdd633a249c491c01e12a7dada1f85bc77b5e2d1e2bcde08aad68b3e118b157b",
+				"s0.c.end": "95d439247d9c56b9b189c136a2b29dd708bbd0bbab9eadfbaf97019aedf0ed06",
+				"s0.c.mid": "74a468eca3ffadb4351f663a1b72ca5e37fc6888e6105dbb53ff6bea7c4b3821",
 				"s0.start": "a39d68a8d1e81eb4c47a1561507920c158b71339737388a31dee84900ce8f02a",
 				"s1.a.end": "6c818ccf4fdf9a094459931a54ab7ca7dc36c0921b3918a6c9fc2eb778914f47",
-				"s1.b.below": "24ea4459223987523a71d5e846f159d516b9c258e8ba02c437350c954ed7b162",
-				"s1.b.end": "92d8fed836e7ae979d80e6213bd6bd70443390bd7588ce4fcf3228a59463d076",
-				"s1.b.mid": "f19998d05303d34e5b9b7600fa81cb9665b0d68db4424f582ae401252728c648",
+				"s1.b.below": "1de931628f56e8cd1f025d00922d60311edf15fc246fe23617364923af27830f",
+				"s1.b.end": "a7a590cd38f6ea0a66446c1c9062b4bf698fb6826c5361563094fbe5ae93dc24",
+				"s1.b.mid": "9e6eaee51df1e3e784e893fa5fdba01ba276829a7e8f9fc2f7ebc93521dfde24",
 				"s1.c.below": "eba8aa9bb0640a28d282c1144cd7f5e202740a93e7c6276413dc6374e2ab74cd",
-				"s1.c.end": "1bc25d25fc4a27defb3b76bd509689424d700f10763a84d42b2d2f9bea4eb9f3",
+				"s1.c.end": "5e7a154feb11cb7ab438277ca7096491802e92f44481a9d66b7bfde69e835911",
 				"s1.c.mid": "836e33d4a4c714a7b79d1bbce61651f310c9812c1a7b58336f5e87aac8387b58",
 				"s1.start": "efb1e6d2678bb08d3d134ff773849d85c3d328509e6fd9bc0d7b74982eb7657c"
 			}
@@ -5075,71 +5075,71 @@
 		"relay-isles@3": {
 			"normal": {
 				"s0.a.end": "1dbe62f6f159e1541092e13c65f932758cf48fdbe84600fcb90255b5499e50e9",
-				"s0.b.end": "f181f78d59e7b911be2b714d7a112ee7ce7145c2dfaeceaf8211b3ee2b4fa8a4",
-				"s0.b.mid": "9dec62a4a311f9fa72013a7a200e2f8a670a7bdf98af83700a7cc38cbd4b15b4",
-				"s0.c.end": "14675f3c849c85145d15266e8c1acb714f30db602352eec6f3304ec09bc267be",
-				"s0.c.mid": "80915819f511297b3ce3de1170d6e16da36159889afd4f775b40b941226ddf8b",
+				"s0.b.end": "0f78649f801562a447287f43e2c158ea69c469abff871074a5a5e659e2418135",
+				"s0.b.mid": "ad9570fdaf2f47fe780475fe3dd531a90cfecb95ba162a01ba6201c36f50ce31",
+				"s0.c.end": "29418227dafeed8d09c3a65218a02c95f9788415d1e2ea51b08cf8e118adc8fe",
+				"s0.c.mid": "6267cfcde410b488d698dbc23ef1cf69fefa6e673939d3bde001ee4829420e57",
 				"s0.start": "359a0461df09f9ae036db7d45806b1424a4afd1528517c7db5397ef4aca71a69",
-				"s1.a.end": "dff8494aa8573df005c140c2d0582992cdb9527efacb74f53255265d855656d8",
-				"s1.b.end": "15e1765daadc60db26c69a301b1a289f5cbd0ac80f8e6de125345336092b1f5f",
-				"s1.b.mid": "d143e6f33af6b650e246e7176100a6e5bdc4b80d2a83c6f8b8b0c46b7768abd6",
-				"s1.c.end": "64a588a432e1775f4dad237c09bd6a7a60ca3d533ef481fbc4131581ae9e1645",
-				"s1.c.mid": "369d098326564435b4248f2787c0210877da729c197531b564a94239ae3d0ba4",
+				"s1.a.end": "f36debe5cbe3ae9eceed21e2bb0130a6eefaf2a78b4ad9af62892ea5a49e9065",
+				"s1.b.end": "ba83ed29757ad41db3e019f7a9c9d78940c223765904fbc2824349882db957e6",
+				"s1.b.mid": "b25a9a100f3202f387b5f1a4050bf24df7d79cd721639dcbe093c094e35c2322",
+				"s1.c.end": "abecbbbca0036ed651fb27455b473f34814dcb67fd777d4b519391facc649732",
+				"s1.c.mid": "a9f8d4d0567aa01a9120f41d44546920eeb87a7c4c60952736f77832dd9be842",
 				"s1.start": "7ad6cc1960c184a2cd8fdc938e81d3f7bcdf2fc2e6d27efc53804354760c2c29"
 			},
 			"reduced": {
 				"s0.a.end": "78aec378608e7e4a202fe4599ef4dee99db7f07f477c48b23b3d4a5dd52f1485",
-				"s0.b.end": "0c8036e9cca8a819b8d02324c948e897d88c8b692763a5c172859c0538bc3a5d",
-				"s0.b.mid": "3a45fe9bcda583ea4b96904682508529438dcb6355479d5d86e14ab32e307590",
-				"s0.c.end": "185fcfc77cae4e1a02593586029f1496b24547eb76b63b2309d3db7de0ad949b",
-				"s0.c.mid": "47707e0ab1c742c9949e5ece4f4cae49f536e5b3390507b86a9b63201b413f95",
+				"s0.b.end": "4394e80e5067ed50bb35974560a6ca41a35ec9240bc865c57db2b6360c36e3a4",
+				"s0.b.mid": "23e3cfaea8070c10eb83de62d75a303a21234f6c58333d8c09f5ba80281770c4",
+				"s0.c.end": "94dd766711aa149cff9c997224b3f80bb9a569c33fd2bfe7a101dbeb650593e9",
+				"s0.c.mid": "ac5440be2e5df7ea51e7292dc9e986e19c30f418ffdd0a7c2511f0491e6ef1a6",
 				"s0.start": "d9c302d8f9c07445b4b7f47f9dbe519d1d9c5b9112b16a4268600fe493d38e09",
 				"s1.a.end": "3d460497076cf65bea7d3476d1af68f8da8e3932bcc69ff44c1c7046ad1ed1e6",
-				"s1.b.end": "904350c29b25cdf04a0d96cd8c30cc9fb3ae3114324e1bc92cdceb996b8aacd9",
-				"s1.b.mid": "424fdee4983a3a8b6a24a0c505e5159968bf59bb3fd38954eeb42081a66d3029",
-				"s1.c.end": "d00fbeed8b46e7f469526245146a202cdc0c363c41159f1e691e2747a67cb0c0",
-				"s1.c.mid": "7e6d37cf7c8ac9ca8e42e2bc964082902ce0720b457790b55962d3c943a5429c",
+				"s1.b.end": "6787435bf53468a1688f19b6c4f5c6b40169ddf446b75a9bfba5ad0484248769",
+				"s1.b.mid": "00fc57a19cacd64a490b68f9936958fb18e2d9ce67d5e244c3c32c59e2556be1",
+				"s1.c.end": "e777c5e0f4e368f197e16b13236eb5d9fc7be885e73c97b6a5efb1bcbc57f571",
+				"s1.c.mid": "1880a86bfebdef189c5a969d36a23f74f2a6c15fd8d6313b3f5104d4116c401d",
 				"s1.start": "1938e0ad4be112a68b6d94acb7c13cd7c842bd434aa8548a3a50f6babaa7bdf0"
 			}
 		},
 		"the-wishing-well@2": {
 			"normal": {
-				"s0.a.end": "96c63b8488f5dd55ef936acb1b8d5386101b4fa9c79e32d6ceebae1cb14748cb",
-				"s0.b.below": "ff36154af6527f1324bf7f9d03bfb21bed11f75a931a436a3a3ab162738e16e1",
-				"s0.b.end": "c87810a9b832b82c6514268fcddbc28a4c86286da0133c4310c54846282ef357",
-				"s0.b.mid": "51b70a27b54b69a5210c83447ede0d753b89c1e3c1bbcaa39f989994cfa10379",
+				"s0.a.end": "5a07b50e26e29d31d2f57b5ad8e59a524e2ffd2b2d6ca0cac3808c5bba078f49",
+				"s0.b.below": "4e1b182d897d4ca4819f15b6195c8c3623e80d491a876368913660f60dbfc0c6",
+				"s0.b.end": "87ae3ef337ee2ff77a519b49c6da3ebd73c00e2b854388e7fe4f6a088e9be311",
+				"s0.b.mid": "5b4ca3cd06dbbfcc59a7cba00c2b2bcdf10c2e0b13354db55912191c03026c17",
 				"s0.c.below": "b0be235ed4f77d90137415e59d34acbaf09e022da40cfe1f344f64d9ab1b9190",
-				"s0.c.end": "f305c7ae81737ab61eadf2fcb21a192979017ec34a3a094b80600a4862e3c25a",
-				"s0.c.mid": "9f71e88047ff476e696435c0fe0977f533aba0d042a5a48fb18e62af9929a1f7",
+				"s0.c.end": "784d68a6701f0872fec0b457434e765ec43ee32f4251ee152acd5a064fc721ae",
+				"s0.c.mid": "d42013a9ddc237eb0f11efc94592f143bd1480afb6507cb5f24faf29e4714648",
 				"s0.d.below": "f2e7bbd825e85619255471e09f0ab14b0488e485321a32eb24686d7fe7f0b424",
-				"s0.d.end": "e58c3032bdce84ab6f7f77bfdf07e3ec243c1a15a5d99f41690934c1ed31a054",
-				"s0.d.mid": "690ba6e52dce83c324e1fd4e7e8c4d3d1170c67cb9733a026553fafbaea9abac",
+				"s0.d.end": "b920bdd748396ce2b1096848aea504ac00da527e73f38f13bd542879e54fca86",
+				"s0.d.mid": "2cc0f93963f9503dd4a04454b6268a76b14027ac3f0e5f2e74e31415fa428ae5",
 				"s0.start": "521fad7791310661668eda55791ec264e72b299bebd66379f5f6c356080c85fd",
 				"s1.a.end": "2ecd5139df4e845f72a24cf49d62efc583f3db8c36a3e899eef363b8ee99d8b4",
-				"s1.b.end": "9cd11a74c151b1d153f1cd63b0932d5ee4faa663e876e2e5a8461b777e71709e",
-				"s1.b.mid": "44e3cd879b3e1e61c628c087aa9429eb4b17075b47b18f99fff725122901778c",
+				"s1.b.end": "0e3884167a8b2264c93d7caee467fed162661ef01ee15d2599756c2996c9a5aa",
+				"s1.b.mid": "813a804da40634b2eee4e28e97d12e32d4a00d89fa04fb3d200172c06d704ed4",
 				"s1.c.below": "e4a759483129e35442dd374673169c18ede1c16944811df3f4d617c2b4115582",
-				"s1.c.end": "fe2aceddf69e6040bf1664cacbf936d99dace099ebcfa0e2eda2565fb91a5f86",
-				"s1.c.mid": "412e4d298532624ff3eeae1075a93ea48affd856ce59c4c917387f3482ab0dfb",
+				"s1.c.end": "a368a86b0cec35a9bbc0cfa0d5bfbdbe25f9f952f733d1613400def695625d92",
+				"s1.c.mid": "a88676d424e1b5bd9f58c303274f685fa9d288a51461d83a280da66371d1a55a",
 				"s1.start": "0b589de8f2bf35b0b1228d67bc7d4b9c00b4139c84207ccc95dc62de6617c530"
 			},
 			"reduced": {
-				"s0.a.end": "aa9c34e07b2dfa9284ddc85be4a6fd3dec9da0ed86de630956cd497880ec6f31",
-				"s0.b.below": "4a3ea5a13eeed91753a8b1b4cf030ffcf3ce9f7bafb7f2375669a55a856d6314",
-				"s0.b.end": "f47321ab214b760813bc4dd229959910241ad8bc923e2b1a2b3050edae946a8e",
-				"s0.b.mid": "229def2cee4c8bde580e3115e61ac297006ff759c7c0ae97cfa8d21b1219ebc9",
+				"s0.a.end": "0a8cf1b11d95df2792330ed68371a5422b9b29a3aa033794d8cb3a2e6e36e396",
+				"s0.b.below": "19d7c1a24277fcd498af64fce7793083b90ac098b649d335ec4df9ab878b816e",
+				"s0.b.end": "d4a3b293adfdb7c21ab435eec4863f9b971e2204ef273c8c21720d08ecf99ad3",
+				"s0.b.mid": "a5b8fcb06ab42181f5a269687ed318bea9575116302dcf349af8242bfdcf84b2",
 				"s0.c.below": "0501664de9caf55de99d70ffd519f68a617c46a35aacf07965a5e48a5e2295a3",
-				"s0.c.end": "050d910ab4e7a24919a9f1e0314beee9117fb0392308a2606ac33da4f469007a",
-				"s0.c.mid": "6ca38d58e0cf83034031f7387c51ecece118e2edafe26abd4d6041dd90208f4e",
+				"s0.c.end": "a52e178aab7d385bfef7b015b26eed79437335447f58b485fba7d4a7ebfef016",
+				"s0.c.mid": "c61a21d465f5280cdefb5f4c145df49d75a4b3d9fe332af5d429da6839d1ce82",
 				"s0.d.below": "8ecfdcf3d72bb9e58f1293284c8f21adb7b2337c3a04b39fe4d9f812f611067e",
-				"s0.d.end": "67f7a961fdb28bb49b3158e06272bf8dfb508f2b0d2fb0b51b6b617cd53e3da9",
-				"s0.d.mid": "867388d33adcddb2e488d05bf6d5475f5ff15e808ec975fb5cd19f3ca0e329bc",
+				"s0.d.end": "91540dee6b98e43e74a85bcfa47cf282afa9e542f5575c097c0669246c686050",
+				"s0.d.mid": "3657dc75fc3a285d9b33c9150a67d2a7ea42ba8e4cd12f85246e0dbc0b69c60f",
 				"s0.start": "b0ed632800ef95f8d5692146fcaded8e4d847ae580c1aec168ce10181a23fbdf",
 				"s1.a.end": "11d83f9eb9394ed8f6a99c449e7c7c225789e8c6aa7a09ba90c41a33a52139cb",
-				"s1.b.end": "3cf87f978967ea9f086aeacca35652befd17bfedc351b23d70016210c063fa24",
-				"s1.b.mid": "8f7e6e817f77ef872b3a5e179b2b843fe7899ed6ef882d8e6555b50978feb576",
+				"s1.b.end": "602a7f498c127bf2f7177a411dc1283f03bb9afc18a643483a657cfa52747dbd",
+				"s1.b.mid": "dfbc6e2d67e241b00c3f204ee7bf4136d91e7e12219cad1edd93e0feebc10343",
 				"s1.c.below": "a449574ed2973043474d4627e18da3325d8316e078f14776bfe1a8d9515b0a99",
-				"s1.c.end": "b60446046d1053558e65676ce33441f4dabd722960683e789ba40ec203f2f1f7",
+				"s1.c.end": "f4f370b69a52f6f30074cefd8097718dbb07ba67a3a65e1c175be0d955b91f41",
 				"s1.c.mid": "a0ba36bc3aa862e071338a59a7213faa50eefcab5307233045c36f4b6ebe5904",
 				"s1.start": "24a5096390718bea12ad68381a580ec8d593513670b1e0e1f685a2cd1bd09a69"
 			}
@@ -5148,31 +5148,31 @@
 			"normal": {
 				"s0.a.end": "212aa05039daa8b14d26ad48aec5111f388107e5f25d292599553bcbc8714c16",
 				"s0.b.below": "6ad6c6cf83d87e4e6610fad26c1e3382b9b80fa34c7201122caee904ef6f67d1",
-				"s0.b.end": "8a0cb7108e39e79a5e63b8936db071dfc5ae067fa719f09c40502c63054023e5",
+				"s0.b.end": "319918d67f94348a65bea1d69fd9d626032c6742380b60f0c800868c0ffc1e3d",
 				"s0.b.mid": "1e76feba77e93ae36395c9abb3bc0cf51c85ac6ab8cceafd25c1cdaeabde0136",
-				"s0.c.end": "ef7eed39cd2b738d88c5eec487c292e5cea2bbef22b3ed10dcf6f3625f66e756",
-				"s0.c.mid": "b3480b7b2243e14929379303762125e9b09a4e2751f7cab2ef52b485f314da9d",
+				"s0.c.end": "597ca1ecdbac533ba7c793fae06711c3aa29562a3388d4b09c4cb525d6f77025",
+				"s0.c.mid": "9afe267a0c92737039b4d7b2ecd2ea19aaabff899dcd5962950ea2d737f90432",
 				"s0.start": "3ce26714bc530aef440a414b47bae3bf1c447415d1f2347e64ff67ab823be84c",
 				"s1.a.end": "83ac92cb86a712a4c7b1d1a28db6462d53a0e31f926904fba95bf5adc27d9a1a",
-				"s1.b.end": "5d885a3c0c3bee2d4dc148ab407d4c22fb1daccb9f282ff2414504b22e1f12d8",
+				"s1.b.end": "1ff11403f5a5ee5ed4fdc66d5e12d6b4e7c13c30b8657667264490687a895fec",
 				"s1.b.mid": "dcb2e3bcdd78528b6682d9efa9556ef3395664875b478dada7224caf2f4ab449",
-				"s1.c.end": "417caaed91cb3526bd50a0902f8f42f94ff6252c6eb21ff4c3a59a32d29b56f3",
-				"s1.c.mid": "dbe114cf00a96fad525ac61607951bd6fb6f7d31992f37a06f6cba72da483bd9",
+				"s1.c.end": "99c479bdcbdf37262bea200be261e5fdc131ebe317308d452d8d62d5965e3a94",
+				"s1.c.mid": "fc1930905828b812023a8254524cb423f44b1ae931f1e6448acd12401fec4ad6",
 				"s1.start": "2183c9920c7e45d992211b7eba9d26c1004c5426fbe3c37799ee057fa26412be"
 			},
 			"reduced": {
 				"s0.a.end": "939d0860da812c4d1a58092926021a20a759c6d13b5cb0363b938dad11c5fb4c",
 				"s0.b.below": "bd629c5429f8f6bfbec181d78c1e22d258194d8558c9724ec4d26e1586e0d332",
-				"s0.b.end": "9aa3682618d5a0ff0e612971d49d274b98d0c9d869c3ee18f4f3522cff1644b5",
+				"s0.b.end": "b79572175d9a820dfbc02604ca6b1163c9748da3581c2fe251b40769efec925a",
 				"s0.b.mid": "20167754de211eb54454cb1fd0ce437f4585187d41b5d721367733438493835b",
-				"s0.c.end": "d4741dd6dd7bf1bbc41f499f1ba1bd98cd7a7954ecd13b4c0b77a2e2de182b5e",
-				"s0.c.mid": "425ad2f3c98692df5789ae43d12dec24964bf52d80b91305e98ec049ae66b745",
+				"s0.c.end": "421f0d70cce8343552802c92a52e19a8eb818c7fc99bb3e3ae11c12a33a864b0",
+				"s0.c.mid": "875d21afe1832c06341be99b2e7f09887e22706ee7fdc33451687a5655131e2d",
 				"s0.start": "ccacb70638b131d8a27162035dca032b19d172e5b7f49942b99925c57231c29d",
 				"s1.a.end": "9c8246e3e3a9c8a710690b24826147c8809820724c5c0b00be25a16f0de33678",
-				"s1.b.end": "6f31ffea069df1331e9f78ddf51b2c9a72fdc0fdd01987f85e8fd70daad7c906",
+				"s1.b.end": "1715582a9146c3af78dfb252cf3ee204416e1fc8056630a58a5641c40ba49756",
 				"s1.b.mid": "045d5abd9b75d6a6d23ea7d7a51f9a93fdfec15ae726a4894f7829a8373630eb",
-				"s1.c.end": "97361e8beba0158457a8f13e69aadabf29862673a6cd582c52a2f741fe4f442f",
-				"s1.c.mid": "996d76b76fb09b467227ad55a162e8aff2b26f7dbe21d1ca1c14a8140bc25347",
+				"s1.c.end": "ef5482b01f58ee53e61abaa993d0ffd2d8a01324cdb2fdabb00c3ff12e6172a0",
+				"s1.c.mid": "50aeb9af7bdf7abbb25fb781745542ef317c138216189383f8c5c0a79779d273",
 				"s1.start": "1bf1a7f3187b69790973da42d83ea41560c3993ee02aacb76d6a8db642ce4eed"
 			}
 		}

@@ -35,6 +35,8 @@ const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const LightPosts = preload("res://presentation/kit/pieces/light_posts.gd")
+const Way = preload("res://services/ending_way.gd")
 const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const RopeRig = preload("res://presentation/kit/pieces/rope_rig.gd")
@@ -182,7 +184,7 @@ static func _lay_ropes(deck: Node3D, across_x: bool, low: float, high: float, ru
 
 ## A roped crossing's ("rope" or "plank_walk") end posts, standing open or shut, under `parent` at
 ## the deck's own `place`, in the deck's terms (lay()); its deck hangs slack
-## between them while it is shut (kit/pieces/taut_bridge.gd).
+## between them while it is shut (kit/pieces/taut_bridge.gd). A pip goes round each, never so far that one in the middle is moved.
 static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float, across_x: bool, low: float, high: float, post_out := Vector2(POST_OUT, POST_OUT)) -> Node3D:
 	var span := depth if across_x else width
 	var ends := Node3D.new()
@@ -190,7 +192,10 @@ static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float
 	ends.position = place
 	parent.add_child(ends)
 	for side: int in [-1, 1]:
-		for end: float in [low - post_out.x, high + post_out.y]: Models.still(MODEL, "bridge_post", ROPE_LOOK, ends, false).position = _on(across_x, end, 0.0, float(side) * rail_side(span))
+		for end: float in [low - post_out.x, high + post_out.y]:
+			var post := Models.still(MODEL, "bridge_post", ROPE_LOOK, ends, false)
+			post.position = _on(across_x, end, 0.0, float(side) * rail_side(span))
+			LightPosts.stands(post, clampf(rail_side(span) - Way.PIP - 0.01, 0.0, LightPosts.REACH))
 	ContactShadows.raised(ends)
 	return ends
 

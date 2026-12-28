@@ -192,7 +192,8 @@ const STILT_DEPTH := 0.05
 const STAND_REACH := 0.3
 const PILE_JOIN := 0.12
 const PILE_RIM := 0.1
-## How long a prop takes to settle from the scene's own path onto its carrier's carry point (seconds).
+## The least time a prop takes to settle from the scene's own path onto its carrier's carry point (seconds): one that goes
+## there over a while settles over all of it.
 const CARRY_SETTLE := 0.2
 ## An item prop's carry scale by prop id: what a pip's overhead carry draws it at (1, or less for anything wider than
 ## the head's carry), which it keeps wherever it is put down, so a placed item is the size it was carried at.
@@ -235,7 +236,7 @@ const TALK_REST := "talk_rest"
 const TALK_MADE := "talk_made"
 ## Films inside a talk (content/endings): "perch": {role: rest pose, "" standing} leaves that pip where the film put it until the
 ## talk is over, "keeps": true leaves the view where the film ended, and "walks": {prop id: [[x, y, z] from the origin, m/s]}
-## sends a character off once the film is over.
+## sends a character off once the film is over, or, with "seen" after the speed, once the talk looks at it (<glance:who>).
 const PERCHED := "talk_perched"
 const STILL := "talk_still"
 ## Where such a node stood before any scene moved it, on the node.
@@ -280,11 +281,13 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	if world.has_method("set_ending_quiet"): world.call("set_ending_quiet", true)
 	_badges = Badges.put_away([actors[slots.carrier], actors[slots.other]])
 	_holds = str(data.get("cast", {}).get("holds", ""))
+	var lies := {}
 	if not _holds.is_empty() and world.has_method("item_node"):
 		var item: Variant = world.call("item_node", _holds)
 		if item is Node3D and (item as Node3D).visible:
 			(item as Node3D).visible = false
 			_hidden_items.append(item)
+			lies[_holds] = _local(item)
 	for prop: Node in world.find_children("Prop_*", "Node3D", true, false):
 		var dressed: Dictionary = prop.get_meta("dressing_spec", {})
 		if (str(dressed.get("anchor", "")) in data.get("hides", []) or data.get("props", {}).has(dressed.get("stands_for"))) and (prop as Node3D).visible:
@@ -302,6 +305,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 		_held.camera = {"transform": camera.transform, "size": camera.size, "h_offset": camera.h_offset, "v_offset": camera.v_offset, "keep_aspect": camera.keep_aspect, "projection": camera.projection}
 	var at := {"carrier": _local(actors[slots.carrier]), "other": _local(actors[slots.other])}
 	at.origin = (at.carrier + at.other) * 0.5
+	at.lies = lies
 	var origin := str(data.get("origin", "pips"))
 	if origin == "level": at.origin = _local(world.terrain)
 	elif origin != "pips" and world.has_method("ending_anchor"):
@@ -309,7 +313,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 		if anchor is Vector3: at.origin = anchor
 	# The world's own view (a level's lower follow angle), so the film starts and
 	# hands back on the frame the player had.
-	at.camera = camera.position - _from() if is_instance_valid(camera) else at.origin
+	at.camera = camera.position - _from() + camera.basis.x * camera.h_offset + camera.basis.y * camera.v_offset if is_instance_valid(camera) else at.origin
 	at.camera_size = camera.size if is_instance_valid(camera) else 10.0
 	at.view = _from()
 	_film = bool(data.get("film", false))
@@ -361,6 +365,10 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	_note_turned(EndingScene.state(compiled, 0.0))
 	_fire(-1.0, 0.0)
 	_apply(EndingScene.state(compiled, 0.0), 0.0, true)
+	# Seen as it starts, a pip that is where it was turns from the way it faced instead of being turned.
+	for role: String in EndingScene.ROLES:
+		var actor: Node3D = actors[slots[role]]
+		if curtain == null and _local(actor).distance_to(at[role]) < 0.05: actor.get("facing").rotation.y = _began_facing[role]
 	_take_lens()
 	return true
 
@@ -808,12 +816,14 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var held: Dictionary = now.props[id]
 		var piece: RefCounted = _pieces[id]
 		var holder: Node3D = _world.actors[slots[holder_role]]
+		var by: Dictionary = held.carried
+		var rest_factor := float(_carry_factors.get(id, 1.0))
 		var factor: float = holder.hold_overhead(piece.radius, piece.height, piece.overhead())
 		var size: float = float(held.scale) * factor
 		var yaw := Basis(Vector3.UP, holder.facing.rotation.y)
-		var settle := smoothstep(0.0, 1.0, clampf((t - float(held.carried_since)) / CARRY_SETTLE, 0.0, 1.0))
-		var placed: Vector3 = (held.position as Vector3).lerp(_local(holder) + holder.carry_anchor_position() - yaw * (piece.middle * size), settle)
-		var rest_factor := float(_carry_factors.get(id, 1.0))
+		var settle := smoothstep(0.0, 1.0, clampf((t - float(by.since)) / maxf(CARRY_SETTLE, float(by.time)), 0.0, 1.0))
+		var there: Vector3 = _local(holder) + holder.carry_anchor_position() - yaw * (piece.middle * size)
+		var placed: Vector3 = (held.position as Vector3) + (there - (by.hands as Vector3)) * settle
 		carried[id] = {"position": placed, "scale": lerpf(float(held.scale) * rest_factor, size, settle), "factor": lerpf(rest_factor, factor, settle), "yaw": holder.facing.rotation.y, "settle": settle, "was": held.position}
 	if _talk.is_empty():
 		for id: String in _placed:
@@ -1034,8 +1044,9 @@ func _hold_at(node: Node3D, held: Dictionary, about: Vector3) -> void:
 	var there := float(held["in"])
 	var size := node.scale
 	var turned := node.basis.orthonormalized()
-	var turn := Basis.IDENTITY.slerp(body.basis.orthonormalized(), there)
-	node.position = about + (body * (held.hold as Vector3) - EndingScene.hold_point(compiled, held, t)) * there + turn * (node.position - about)
+	# The timeline has it turned the way the pip faces already.
+	var turn := Basis.IDENTITY.slerp(body.basis.orthonormalized() * Basis(Vector3.UP, -EndingScene.looks(compiled, str(held.role), t)), there)
+	node.position = about + (body * (held.hold as Vector3) - (held.hands as Vector3)) * there + turn * (node.position - about)
 	node.basis = (turn * turned).scaled_local(size)
 
 func _fade(id: String, alpha: float) -> void:
@@ -1281,7 +1292,8 @@ func _leave_perched(sent: Dictionary) -> void:
 		if not is_instance_valid(sent[id]): continue
 		var row: Array = _walks_after[id]
 		var to: Vector3 = (compiled.origin_point as Vector3) + Vector3(row[0][0], row[0][1], row[0][2])
-		sent[id].walk_to(_world.to_global(to), float(row[1]))
+		if row.size() > 2: sent[id].sets_off = [_world.to_global(to), float(row[1])]
+		else: sent[id].walk_to(_world.to_global(to), float(row[1]))
 
 ## Where a prop left on a pip sits, from its feet: at "on", facing out of its back, turned by its "rot" from there.
 static func _on_pip(spec: Dictionary) -> Transform3D:

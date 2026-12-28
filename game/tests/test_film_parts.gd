@@ -114,6 +114,7 @@ func _run() -> void:
 	_refusals()
 	_paths()
 	_hands()
+	_in_front()
 	_hops()
 	var setup := _world()
 	_actors(setup)
@@ -220,6 +221,34 @@ func _hands() -> void:
 		var now: Dictionary = EndingScene.state(ridden, give + 0.8).props
 		var yaw: float = (now.lid.basis as Basis).get_euler().y if now.lid.posed else float(now.lid.spin)
 		_check(is_equal_approx(angle_difference(yaw, float(now.book.spin)), 0.0), "A lid turns with what it is on (tilts %s)" % tilts)
+
+## What a pip has in front of it: ahead of it and turned its way, and there it stays, turned so, once it is put down.
+func _in_front() -> void:
+	var data := _data([{"do": "prop", "id": "book", "follow": "keeper", "hold": [0, 0.3, 0.3]}, {"do": "face", "who": "carrier", "toward": [9, 0, 0]}, {"do": "mark", "id": "give"},
+		{"do": "prop", "id": "book", "follow": "carrier", "hold": [0, 0.24, 0.5], "time": 1.0}, {"do": "wait", "time": 1.2}, {"do": "mark", "id": "down"}, {"do": "prop", "id": "book", "to": [1.6, 0, 0], "time": 0.5}, {"do": "wait", "time": 1.0}])
+	var film := EndingScene.compile(data, _at())
+	var give: float = film.marks.give
+	var down: float = film.marks.down
+	var feet := EndingScene.position_of(film, "carrier", down)
+	_check(EndingScene.prop_position(film, "book", down).distance_to(feet + Vector3(0.5, 0.24, 0.0)) < 0.01, "It has it in front of it (%s)" % EndingScene.prop_position(film, "book", down))
+	var most := 0.0
+	var highest := 0.0
+	var turned := 0.0
+	for step in 230:
+		var t := give + step * 0.01
+		highest = maxf(highest, EndingScene.prop_position(film, "book", t).y)
+		most = maxf(most, EndingScene.prop_position(film, "book", t).distance_to(EndingScene.prop_position(film, "book", t + 0.01)))
+		turned = maxf(turned, absf(angle_difference(float(EndingScene.state(film, t).props.book.spin), float(EndingScene.state(film, t + 0.01).props.book.spin))))
+	_check(most < 0.5 and highest < EndingScene.FOLLOW_LIFT * 0.8 and turned < 0.12, "with no jump, low all the way, and no sudden turn (%.2f m, %.2f m high, %.2f rad)" % [most, highest, turned])
+	var held: Dictionary = EndingScene.state(film, down - 0.01).props.book
+	_check(EndingScene.held_by(film, "book", down - 0.01).role == "carrier" and absf(angle_difference(float(held.spin), PI / 2.0)) < 0.02, "turned the way the pip faces")
+	# The level's own thing, that lies somewhere as the scene starts, comes from there.
+	data = _data([{"do": "prop", "id": "book", "follow": "carrier"}, {"do": "wait", "time": 1.0}])
+	var lies := Vector3(2, 0.5, 1)
+	film = EndingScene.compile(data, _at().merged({"lies": {"book": lies}}))
+	_check(EndingScene.prop_position(film, "book", 0.0).is_equal_approx(lies) and is_equal_approx(EndingScene.prop_position(film, "book", 1.0).y, EndingScene.FOLLOW_LIFT), "It goes over the pip's head from where it lay")
+	film = EndingScene.compile(data, _at().merged({"lies": {"book": EndingScene.position_of(film, "carrier", 0.0) + Vector3(0, 1, 0)}}))
+	_check(is_equal_approx(EndingScene.prop_position(film, "book", 0.0).y, EndingScene.FOLLOW_LIFT), "and one it carried stays there")
 
 ## A character hops to a spot: up and over on its way there, and it neither turns nor walks.
 func _hops() -> void:

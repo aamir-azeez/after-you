@@ -42,14 +42,14 @@ extends RefCounted
 
 const MODEL := "res://assets/models/falls_raft.glb"
 const ROCK := {"stone": "8b8f7e", "stone_light": "9ea08c", "stone_dark": "5f6457", "moss": "6f8f5a", "moss_dark": "56734a", "stone_wet": "4d5a52", "lichen": "c3c07e"}
-## The lookout's east edge, where the pips step off it (0.4 m over the pool).
-const EDGE_C := [-7.45, 0.4, 4.00]
-const EDGE_O := [-7.45, 0.4, 4.85]
+## The lookout's east edge, where the pips step off it (0.4 m over the pool), each straight in front of its lane on the dock.
+const EDGE_C := [-7.6, 0.4, 4.15]
+const EDGE_O := [-7.6, 0.4, 4.85]
 ## The dock off the lookout (its walking top 0.26 m over the pool), and the lanes the pips walk it by.
 const DOCK_TOP := 0.26
-const DK_C1 := [-6.7, 0.26, 4.30]
+const DK_C1 := [-7.35, 0.26, 4.15]
 const DK_C2 := [-5.55, 0.26, 4.30]
-const DK_O1 := [-6.7, 0.26, 4.75]
+const DK_O1 := [-7.35, 0.26, 4.85]
 const DK_O := [-5.45, 0.26, 4.85]
 ## The stones' tops (measured from the rock meshes, so a pip stands ON each): the big near rock, the stepping rocks,
 ## the far rock, then the flat top of the rope post's rock beside the post (not in it).
@@ -61,6 +61,8 @@ const RF := [-1.65, 0.169, 5.80]
 const F := [-1.0, 0.16, 5.16]
 const SNAG := [-3.0, 0.02, 3.80]
 const DECK := [-3.0, 0.15, 3.80]
+## Where the level's own raft lies (content/story/the_falls.gd).
+const MOORED := [-2.4, 0.02, 4.35]
 const RAFT_YAW := -15
 ## Where the mooring rope meets the raft: the outer tip of the rope eye on its bow (model x 0.726, the eye's
 ## centre height 0.105), clear of the bow beam (which ends at x 0.6).
@@ -98,10 +100,10 @@ const DATA := {
 		"rock_f": {"shape": "model", "standing": true, "model": MODEL, "part": "falls_rock_big_c", "colors": ROCK, "scale": 1.1, "rot": [-0.7, 130, 1.0], "at": [-1.65, -0.006, 5.80]},
 		"rock_post": {"shape": "model", "standing": true, "model": MODEL, "part": "falls_rock_big_b", "colors": ROCK, "scale": 1.35, "rot": [0.9, 210, 0.7], "at": [-0.72, -0.045, 4.95]},
 		"post": {"shape": "model", "standing": true, "model": "res://assets/models/mooring_post.glb", "part": "mooring_post", "colors": {"wood": "8a6a4a", "wood_dark": "5f4733", "rope": "d1b98c"}, "scale": 1.3, "at": [-0.48, 0.16, 4.78]},
-		# The goal's cream ring, lit by its alpha while a pip is on the spot.
-		"ring_n": {"shape": "ring", "size": [0.32], "at": [-4.8, 0.195, 4.40], "alpha": 0.0},
-		"ring_f": {"shape": "ring", "size": [0.36], "at": [-1.0, 0.185, 5.16], "alpha": 0.0},
-		"ring_post": {"shape": "ring", "size": [0.24], "at": [-0.48, 0.185, 4.78], "alpha": 0.0},
+		# The goal's cream ring, there and lit by its alpha from when a pip is on the spot.
+		"ring_n": {"shape": "ring", "size": [0.32], "at": [-4.8, 0.195, 4.40], "alpha": 0.0, "shown": false},
+		"ring_f": {"shape": "ring", "size": [0.36], "at": [-1.0, 0.185, 5.16], "alpha": 0.0, "shown": false},
+		"ring_post": {"shape": "ring", "size": [0.24], "at": [-0.48, 0.185, 4.78], "alpha": 0.0, "shown": false},
 		"raft": {"shape": "model", "model": MODEL, "part": "falls_raft", "colors": {"log_wood": "9b7653", "log_dark": "7e5f44", "log_end": "d8bd8e", "log_ring": "b08e63", "plank": "b8925f", "beam": "6f533c", "rope": "d1b98c", "moss": "6f8f5a", "moss_dark": "56734a"}, "at": [-2.4, 0.02, 4.35], "rot": [0, RAFT_YAW, 0], "floats": "raft", "afloat": true, "tilt": 1.0},
 		"seat": {"shape": "outline", "style": "pipsport", "at": [-2.4, 0.165, 4.35], "rot": [0, RAFT_YAW, 0]},
 		"rope": {"shape": "rope", "from": [-0.74, 0.563, 4.78], "to": "raft", "tie": RAFT_CLEAT, "length": 2.15, "twang": "snag", "at": [0, 0, 0]},
@@ -124,7 +126,7 @@ const DATA := {
 		{"do": "face", "who": "carrier", "toward": [-3.0, 0.2, 3.80]},
 		{"do": "wait", "time": 0.4},
 		{"do": "camera", "frame": [[-5.4, 0.3, 3.70], [-0.2, 0.3, 6.30], [-3.0, 0.1, 3.50]], "margin": 0.9, "time": 1.4, "orbit": -8},
-		{"do": "prop", "id": "ring_n", "alpha": 1.0, "time": 0.4},
+		{"do": "prop", "id": "ring_n", "show": true, "alpha": 1.0, "time": 0.4},
 		{"do": "pose", "who": "carrier", "face": "happy", "for": 1.2},
 		{"do": "wait", "time": 0.4},
 		{"do": "face", "who": "carrier", "toward": "other"},
@@ -176,8 +178,8 @@ const DATA := {
 		{"do": "wait", "time": 0.15},
 		{"do": "wait", "time": 0.25},
 		# Both spots are lit: the post glows like a goal and the scene goes on.
-		{"do": "prop", "id": "ring_f", "alpha": 1.0, "time": 0.4},
-		{"do": "prop", "id": "ring_post", "alpha": 1.0, "time": 0.4},
+		{"do": "prop", "id": "ring_f", "show": true, "alpha": 1.0, "time": 0.4},
+		{"do": "prop", "id": "ring_post", "show": true, "alpha": 1.0, "time": 0.4},
 		{"do": "pose", "who": "other", "face": "happy", "for": 1.2},
 		{"do": "pose", "who": "carrier", "face": "yay", "for": 1.0, "hop": 0.45},
 		{"do": "wait", "time": 0.4},
@@ -203,17 +205,17 @@ const DATA := {
 		{"do": "mark", "id": "snag"},
 		{"do": "sound", "cue": "rope_twang"},
 		{"do": "shake", "amount": 0.9, "for": 0.45},
-		{"do": "prop", "id": "raft", "to": [-3.0, -0.06, 3.80], "time": 0.12, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.085, 3.80], "time": 0.12, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-3.0, -0.03, 3.80], "time": 0.12, "ease": "inout"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.115, 3.80], "time": 0.12, "ease": "inout"},
 		{"do": "pose", "who": "carrier", "face": "surprised", "for": 1.0, "bump": true},
 		{"do": "pose", "who": "other", "face": "gasp", "for": 1.2},
 		{"do": "shake", "amount": 0.8, "for": 0.5},
 		{"do": "wait", "time": 0.12},
-		{"do": "prop", "id": "raft", "to": [-3.0, 0.05, 3.80], "time": 0.14, "ease": "out"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.195, 3.80], "time": 0.14, "ease": "out"},
+		{"do": "prop", "id": "raft", "to": [-3.0, 0.05, 3.80], "time": 0.14, "ease": "inout"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.195, 3.80], "time": 0.14, "ease": "inout"},
 		{"do": "wait", "time": 0.14},
-		{"do": "prop", "id": "raft", "to": [-3.0, -0.03, 3.80], "time": 0.13, "ease": "inout"},
-		{"do": "prop", "id": "seat", "to": [-3.0, 0.115, 3.80], "time": 0.13, "ease": "inout"},
+		{"do": "prop", "id": "raft", "to": [-3.0, 0.0, 3.80], "time": 0.13, "ease": "inout"},
+		{"do": "prop", "id": "seat", "to": [-3.0, 0.145, 3.80], "time": 0.13, "ease": "inout"},
 		{"do": "wait", "time": 0.13},
 		{"do": "prop", "id": "raft", "to": SNAG, "time": 0.3, "ease": "back"},
 		{"do": "prop", "id": "seat", "to": [-3.0, 0.165, 3.80], "time": 0.3, "ease": "back"},
@@ -281,17 +283,23 @@ const DATA := {
 		{"do": "face", "who": "carrier", "toward": N},
 		{"do": "pose", "who": "carrier", "hop": 0.75},
 		{"do": "move", "who": "carrier", "to": N, "time": 0.75, "arc": 0.6, "carried": true, "ease": "linear"},
+		# The rings go while a pip still stands in them.
+		{"do": "prop", "id": "ring_f", "show": false},
+		{"do": "prop", "id": "ring_post", "show": false},
 		{"do": "walk", "who": "other", "to": RF, "speed": 1.6, "together": true},
 		{"do": "wait", "time": 0.75},
+		{"do": "prop", "id": "ring_n", "show": false},
 		{"do": "walk", "who": "other", "to": S3, "speed": 1.6},
 		{"do": "walk", "who": "other", "to": S2, "speed": 1.6},
 		{"do": "walk", "who": "other", "to": S1, "speed": 1.6},
+		# The raft drifts back to where the level keeps it, so nothing is swapped as the scene hands back.
+		{"do": "prop", "id": "raft", "to": MOORED, "time": 3.2, "ease": "inout"},
 		{"do": "bars", "show": false, "time": 0.8},
 		{"do": "camera", "home": true, "time": 1.0},
 		{"do": "walk", "who": "other", "to": DK_O, "speed": 1.6},
 		{"do": "walk", "who": "carrier", "to": EDGE_C, "via": [DK_C2, DK_C1], "speed": 1.6, "together": true},
 		{"do": "walk", "who": "other", "to": EDGE_O, "via": [DK_O1], "speed": 1.6},
-		{"do": "wait", "time": 0.2},
+		{"do": "wait", "time": 0.5},
 		{"do": "walk", "who": "carrier", "to": "home", "hop": 0.08, "together": true},
 		{"do": "walk", "who": "other", "to": "home", "hop": 0.08},
 		{"do": "wait", "time": 0.7},

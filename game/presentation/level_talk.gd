@@ -675,8 +675,13 @@ func _look_there(slot: String, at: Vector3) -> void:
 	if at == Vector3.INF: shot.looks.erase(slot)
 	else: shot.looks[slot] = at
 
-func _glance(spot: String) -> void:
-	if is_instance_valid(shot) and _spots.has(spot): shot.glance(_floor(_spots[spot]))
+func _glance(to: String) -> void:
+	if not is_instance_valid(shot): return
+	if _spots.has(to): return shot.glance(_floor(_spots[to]))
+	var seen := figure(who(to))
+	if seen == null: return
+	shot.glance(seen.global_position)
+	if seen.has_method("looked_at"): seen.looked_at()
 
 func _sticker_too(row: Dictionary) -> void:
 	if view == null: return
