@@ -5,7 +5,7 @@ extends RefCounted
 ##   <cane_point:lift>  at something else: orange, blue, you (the pip whose turn it is), friend (the other one), both, a
 ##                      character, or a spot the talk file names ("spots": {"lift": [x, z] cm, [x, z, floor], or the name of a node that stands in the level})
 ##   <crab:claw_shake>  somebody else does it meanwhile; <crab:claw_shake:blue> to somebody
-##   <glance:lift>      nobody does anything: the talk's camera goes to look at a spot and comes back (talk_shot.gd glance())
+##   <glance:lift>      nobody does anything: the talk's camera goes to look at a spot, or at somebody, and comes back (talk_shot.gd glance())
 ## take() reads the tags out where a line's pages are made (services/talk_cues.gd pages), so nothing after it (words, lengths,
 ## voice, what is kept) ever has one. presentation/talk/talk_acts.gd plays them.
 ##
@@ -151,7 +151,7 @@ static func _each(pages: Variant, speaker: String, where: String, spots: Diction
 		for act: Dictionary in read.acts:
 			var who := speaker if act.who.is_empty() else str(act.who)
 			if act.do == GLANCE:
-				if not spots.has(act.to): wrong.append("no spot %s" % act.to)
+				if not (spots.has(act.to) or speaks(act.to)): wrong.append("no spot %s" % act.to)
 				continue
 			if not has(who, act.do): wrong.append("%s has no action %s" % [who if not who.is_empty() else "nobody", act.do])
 			if not (act.to.is_empty() or act.to == YOU or speaks(act.to) or spots.has(act.to)): wrong.append("no spot %s" % act.to)

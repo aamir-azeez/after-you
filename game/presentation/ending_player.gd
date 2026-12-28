@@ -232,7 +232,7 @@ const TALK_REST := "talk_rest"
 const TALK_MADE := "talk_made"
 ## Films inside a talk (content/endings): "perch": {role: rest pose, "" standing} leaves that pip where the film put it until the
 ## talk is over, "keeps": true leaves the view where the film ended, and "walks": {prop id: [[x, y, z] from the origin, m/s]}
-## sends a character off once the film is over.
+## sends a character off once the film is over, or, with "seen" after the speed, once the talk looks at it (<glance:who>).
 const PERCHED := "talk_perched"
 const STILL := "talk_still"
 ## Where such a node stood before any scene moved it, on the node.
@@ -1247,7 +1247,8 @@ func _leave_perched(sent: Dictionary) -> void:
 		if not is_instance_valid(sent[id]): continue
 		var row: Array = _walks_after[id]
 		var to: Vector3 = (compiled.origin_point as Vector3) + Vector3(row[0][0], row[0][1], row[0][2])
-		sent[id].walk_to(_world.to_global(to), float(row[1]))
+		if row.size() > 2: sent[id].sets_off = [_world.to_global(to), float(row[1])]
+		else: sent[id].walk_to(_world.to_global(to), float(row[1]))
 
 ## Where a prop left on a pip sits, from its feet: at "on", facing out of its back, turned by its "rot" from there.
 static func _on_pip(spec: Dictionary) -> Transform3D:

@@ -17,6 +17,8 @@ const HIT := 0.76
 
 const DATA := {
 	"film": true,
+	# He waits where his prints end, and goes on when they ask where he is off to.
+	"walks": {"keeper": [[8.6, TOP, 4.4], PACE, "seen"]},
 	"origin": "falls_pool",
 	"cast": {"fallback": "p0"},
 	"props": {
@@ -45,6 +47,5 @@ const DATA := {
 		{"do": "wait", "time": 0.5},
 		{"do": "sound", "cue": "keeper_hum"},
 		{"do": "wait", "time": LENGTH / PACE - 0.2},
-		{"do": "prop", "id": "keeper", "show": false},
 	],
 }
