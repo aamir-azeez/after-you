@@ -51,7 +51,7 @@ static func shared(tree: SceneTree) -> Node:
 	var service: Node = LazyScripts.fetch("res://services/friend_presence.gd").new()
 	service.name = SINGLETON_NAME
 	tree.root.set_meta(SINGLETON_NAME, service)
-	tree.root.add_child.call_deferred(service)
+	LazyScripts.add_later(tree.root, service)
 	return service
 
 func _ready() -> void:

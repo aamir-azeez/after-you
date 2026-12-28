@@ -15,10 +15,15 @@ extends SceneTree
 ##   sound and font, held open here mid load) is never handed over half loaded.
 ## - A queued load that connects resources to each other ends while the main
 ##   thread waits for it and draws no frame, and its connections are made.
+## - A node added to the tree for later (add_later, and SafeArea's turn timer
+##   through it) still joins when the main thread waits for a load while the
+##   root is busy, as in Main._ready at boot: the engine runs deferred calls
+##   inside that wait.
 ## - Overlapping cold scripts and scenes loaded at once on six threads, the
 ##   queue and the main thread all finish.
 ## test_shared_paths.gd (ai) keeps every other load out of the game's scripts.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const SafeArea = preload("res://presentation/safe_area.gd")
 const GATE_META := "lazy_scripts_gate"
 ## How long the overlapping loads may take before the run counts as stuck.
 const STUCK_MS := 120000
@@ -39,6 +44,7 @@ func _run() -> void:
 	await _scene_ahead()
 	await _half_loaded()
 	await _connected()
+	await _added_later()
 	await _overlapping_loads()
 	LazyScripts.release()
 	_remove_dir()
@@ -306,6 +312,42 @@ gradient = SubResource("1")
 	LazyScripts.request(paths[0])
 	while LazyScripts.busy() and Time.get_ticks_msec() < until + 5000: OS.delay_usec(200)
 	_check(LazyScripts.fetch(paths[0]) is GradientTexture1D and LazyScripts.take(paths[0]) is GradientTexture1D, "It loads again the same way")
+
+## Asks for two nodes and then waits for a load, all while the root walks its
+## children (propagate_call), which keeps it busy as at boot.
+class BusyRoot extends Node:
+	var work: Callable
+
+	func ay_busy() -> void:
+		work.call()
+
+func _added_later() -> void:
+	var gate := _new_gate()
+	var held := _gated_script("adds_held")
+	var other := _write("adds_other.gd", "extends RefCounted\n")
+	for old: Node in root.find_children("SafeAreaTurns", "Timer", false, false): old.free()
+	root.remove_meta(SafeArea.TURNS_META)
+	var node := Node.new()
+	LazyScripts.request(held)
+	gate.entered.wait()
+	await _until(func() -> bool: return LazyScripts._requested)
+	var adds := BusyRoot.new()
+	adds.work = func() -> void:
+		SafeArea.follow_turns(self)
+		LazyScripts.add_later(root, node)
+		# The held load ends only once a deferred call runs, so the engine is
+		# sure to run them inside this wait.
+		gate.release.post.call_deferred()
+		LazyScripts.fetch(other)
+		_check(_log(gate).has("adds_held out"), "The engine ran deferred calls inside the wait")
+	root.add_child(adds)
+	root.propagate_call(&"ay_busy")
+	for frame in 3: await process_frame
+	_check(node.get_parent() == root, "A node asked for while the root is busy joins it")
+	_check(root.find_children("SafeAreaTurns", "Timer", false, false).size() == 1, "The turn timer joins the root")
+	LazyScripts.drop(held)
+	adds.free()
+	node.free()
 
 func _overlapping_loads() -> void:
 	var leaves: Array[String] = []

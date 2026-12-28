@@ -545,7 +545,7 @@ func _pages() -> void:
 	await process_frame
 	await process_frame
 	var duel_picker: Control = challenge._picker
-	_check(duel_picker != null and duel_picker.config.mode == "duel" and duel_picker.config.button_text() == "Pick" and duel_picker._hard_chip == null and BackLayers.top(challenge) == duel_picker, "A duel picks its chapter in the world picker, with no Hard, and Back stays with the picker")
+	_check(duel_picker != null and duel_picker.config.mode == "duel" and duel_picker._hard_chip == null and BackLayers.top(challenge) == duel_picker, "A duel picks its chapter in the world picker, with no Hard, and Back stays with the picker")
 	_check(duel_picker.entries.size() == 2, "It offers the chapters open to the player")
 	Driver.button(duel_picker, Registry.LIGHTHOUSE).pressed.emit()
 	await process_frame

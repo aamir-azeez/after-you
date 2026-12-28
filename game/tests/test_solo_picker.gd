@@ -13,6 +13,7 @@ const HardMode = preload("res://services/hard_mode.gd")
 const Shelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const SoloRunWaiting = preload("res://services/solo_run_waiting.gd")
+const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const WAITING := "user://test-solo-picker-waiting.json"
 const BESTS := "user://test-solo-picker-bests.json"
 var checks := 0
@@ -35,6 +36,7 @@ func _run() -> void:
 	SoloRunWaiting.use_path(WAITING)
 	await _tiles()
 	await _runs()
+	await _taps()
 	_bests()
 	_chooses()
 	for path: String in written: DirAccess.remove_absolute(path)
@@ -126,6 +128,41 @@ func _runs() -> void:
 	picker.open_world(WorldPicker.SPACE)
 	_check(picker.tiles.is_empty(), "Space has no tiles")
 	picker.free()
+
+## On a 568x320 phone (the screen 720 units high), where each tap on a tile with a
+## strip and a letter lands.
+func _taps() -> void:
+	TapReach.simulate(320.0 / 720.0)
+	var picker := _picker(func(config: WorldPickerConfig) -> void:
+		config.entries[0].letter_readable = true
+		config.waiting = func(_key: String) -> Dictionary: return {"mode": "hard", "stage": 1, "stages": 2})
+	await _settle()
+	var tile: Control = picker.tiles[0]
+	var strip := (tile.find_child("RunStrip", true, false) as Control).get_global_rect()
+	var play: Button = tile.open_button
+	var go: Button = tile.run_button
+	var letter: Button = tile.letter_button
+	var box := tile.get_global_rect()
+	var x := box.get_center().x
+	_check(_takes(tile, strip.get_center()) == go and _takes(tile, Vector2(x, strip.position.y + 1.0)) == go and _takes(tile, Vector2(x, strip.end.y - 1.0)) == go, "A tap on the drawn strip continues")
+	var missed := 0
+	for above: float in [1.0, 8.0, 20.0]:
+		if _takes(tile, Vector2(x, strip.position.y - above)) != play: missed += 1
+	_check(missed == 0 and _takes(tile, Vector2(x, strip.end.y + 2.0)) == play and _takes(tile, Vector2(box.position.x + 2.0, strip.get_center().y)) == play, "Just above, under and beside the strip plays")
+	var reach := TapReach.TAP_POINTS / TapReach.points_per_unit(tile)
+	var taken := TapReach.rect(letter)
+	taken.position += letter.global_position
+	_check(taken.size.x >= reach * 0.95 and taken.size.y >= reach * 0.95 and _takes(tile, taken.get_center()) == letter, "The letter button takes a finger's size: %s of %s" % [taken.size, reach])
+	_check(not taken.intersects(strip) and not taken.has_point(Vector2(x, (box.position.y + strip.position.y) * 0.5)), "It takes neither the strip nor the middle of the picture")
+	picker.free()
+	TapReach.simulate(0.0)
+
+## The tile's button a finger at `at` lands on: the topmost that takes it.
+func _takes(tile: Control, at: Vector2) -> Button:
+	for index in range(tile.get_child_count() - 1, -1, -1):
+		var button := tile.get_child(index) as Button
+		if button != null and TapReach.takes(button, at - button.global_position): return button
+	return null
 
 func _bests() -> void:
 	SoloBests.use_path(BESTS)

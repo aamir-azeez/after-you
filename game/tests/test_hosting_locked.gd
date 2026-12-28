@@ -172,12 +172,25 @@ func _together(scene: App, store: FakeStore, premium: String) -> void:
 		var host := hub.find_child("HostRoom", true, false) as Button
 		_check(host != null and host.text == "Host a room", "The host button stays Host a room: " + label)
 		if not open_to_host:
-			open.pressed.emit()
-			await process_frame
-			_check(hub.selected_key() == premium and not hub._picker_page.visible and is_instance_valid(scene.room_hub_flow.screen), "A locked card is still chosen as before: " + label)
 			host.pressed.emit()
 			await process_frame
 			_check(scene.mode == "paywall" and _find(scene, "HostingLocked") != null and not is_instance_valid(scene.room_hub_flow.screen), "Host a room opens the locked hosting page as before: " + label)
+			await process_frame
+			# A tap on the locked card says why the same way, and chooses nothing.
+			scene._show_home()
+			scene.room_hub_flow.selected_chapter = ""
+			scene.room_hub_flow.open_hub("", false)
+			hub = scene.room_hub_flow.screen
+			for i in range(2): await process_frame
+			var chosen := hub.selected_key()
+			var picked: Array[String] = []
+			hub.chapter_picked.connect(func(key: String) -> void: picked.append(key))
+			hub.open_chapter_picker()
+			await process_frame
+			Driver.button(hub._picker, premium).pressed.emit()
+			_check(chosen != premium and hub.selected_key() == chosen and picked.is_empty(), "A locked card is never chosen: " + label)
+			await process_frame
+			_check(scene.mode == "paywall" and _find(scene, "HostingLocked") != null and not is_instance_valid(scene.room_hub_flow.screen), "Tapping a locked card opens the locked hosting page: " + label)
 			await process_frame
 		else:
 			hub.queue_free()

@@ -37,7 +37,7 @@ static func shared(tree: SceneTree, native: Object) -> Node:
 	current._connect_native_signals()
 	_shared = weakref(current)
 	# Facades can be created during root readiness, while add_child is blocked.
-	tree.root.add_child.call_deferred(current)
+	LazyScripts.add_later(tree.root, current)
 	return current
 
 static func suspend_shared(clear: bool) -> void:
