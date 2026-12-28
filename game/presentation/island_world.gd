@@ -1402,6 +1402,7 @@ func _advance_neighbours(delta: float) -> void:
 	for actor: SpiritVisual in actors.values():
 		if actor.visible: pips.append(actor.global_position)
 	for talker: Node3D in talkers.values():
+		talker.give_way(delta, pips)
 		talker.advance(delta, pips, reduced_motion)
 		talker.face_to(get_viewport().get_camera_3d())
 
@@ -2450,10 +2451,19 @@ func _seat(id: String, spot: Dictionary) -> void:
 	talker.position = Vector3(float(spot.at[0]) / 100.0, (0.0 if _surface_nodes.has(surface) else _surface_base(surface)) + float(spot.get("y", 0)) / 100.0, float(spot.at[1]) / 100.0)
 	talker.setup(id, deg_to_rad(float(spot.get("yaw", 0))))
 	talker.set_meta(&"spot", spot)
+	for thing: String in spot.get("carries", {}): _hand(talker, thing, spot.carries[thing])
 	talker.show_parts(spot.get("parts", {}))
 	talkers[id] = talker
 	if spot.has("does"): talker.rest(str(spot.does), spot.has("sound"))
 	if spot.has("sound"): sound_places.append({"sound": str(spot.sound), "at": (talker.get_parent() as Node3D).position + talker.position, "stages": [], "by": talker})
+
+## Gives `talker` the thing called `thing`, built of kit/props.gd rows: a part of it like its model's own (show_parts()), and
+## no prop of the stage's dressing.
+func _hand(talker: Node3D, thing: String, rows: Array) -> void:
+	var node := Node3D.new()
+	node.name = thing
+	talker.add_child(node)
+	for row: Dictionary in rows: Props.build(row, node, 0.0, true).remove_meta("dressing_kind")
 
 ## Props from the dressing data: visual only, never collision or state. A
 ## staged build gets the frame back between props. Await it.
@@ -2480,6 +2490,8 @@ func _build_dressing() -> void:
 		_dressed_prop(prop)
 		place_sound(spec, parent.position + prop.position)
 	_stand_talkers()
+	_unseated = dressing.get("riders", {})
+	_seat_riders()
 	# The dressing's "firefly_air": [{surface, at [x, z] cm, y cm}]: lamp-high lights hung over the play floors.
 	var air: Array[Vector3] = []
 	var spreads: Array[float] = []
@@ -2489,6 +2501,26 @@ func _build_dressing() -> void:
 		air.append(parent.position + Vector3(float(spot.at[0]), float(spot.get("y", 120)), float(spot.at[1])) / 100.0)
 		spreads.append(float(spot.get("spread", 1.0)))
 	_build_fireflies(int(dressing.get("fireflies", 0)), anchors, air, spreads)
+
+## The dressing's "riders" {id: {"on": a part's name or its sound mark (mark_sound()), "spec": a prop, "at": [x, y, z] m from its origin}}: somebody small who
+## sits on a part of the level and goes wherever it goes. A part built after the dressing (a pad's own model, the
+## well's bucket) takes its rider at the first state shown.
+var _unseated: Dictionary = {}
+
+func _seat_riders() -> void:
+	var rows := _unseated
+	_unseated = {}
+	for id: String in rows:
+		var row: Dictionary = rows[id]
+		var on: Variant = sound_anchors.get(str(row.on), find_child(str(row.on), true, false))
+		if not is_instance_valid(on):
+			_unseated[id] = row
+			continue
+		for old: Node in on.get_children():
+			if old.get_meta(&"rider", "") == id: old.free()
+		var rider := Props.build(row.spec, on, 0.0, bool(dressing.get("lit", true)))
+		rider.position += Vector3(float(row.at[0]), float(row.at[1]), float(row.at[2]))
+		rider.set_meta(&"rider", id)
 
 ## A firefly is a tiny four-sided bead (8 triangles; the shared sphere has 288, and 44 of them were a fifth of a frame's triangles).
 static func _firefly_mesh() -> SphereMesh:

@@ -12,6 +12,10 @@ const FACE_FROM := 0.4
 const APART := 0.75
 ## Something this near (m) to the middle of a pip or a character is in it.
 const BODY := 0.42
+## Two pips nearer than this (m) stand in each other: nearer than a bonk ever lets them, but both at a goal's one spot.
+const INSIDE := 0.5
+## They part this far (m) at least, so one who leans to the other is not in it again.
+const ROOM := 0.88
 const STEPS := [0.45, 0.6, 0.75, 0.9, 1.1, 1.35]
 ## Sideways first, then toward the camera: [share across, share toward].
 const WAYS := [[1.0, 0.0], [-1.0, 0.0], [0.7, 0.7], [-0.7, 0.7], [0.0, 1.0]]
@@ -82,14 +86,23 @@ static func steps(stands: Dictionary, movable: Array, yaw: float, pitch: float, 
 		now[id] = [to, now[id][1]]
 	return moved
 
-static func _spot(stands: Dictionary, id: String, yaw: float, pitch: float, floor_at: Callable, open: Callable) -> Variant:
+## Two pips (`stands`) who stand in each other, parted: the first of `movable` with room goes a step aside. id -> its spot, {} when
+## they don't, or when neither can.
+static func parted(stands: Dictionary, movable: Array, yaw: float, pitch: float, floor_at: Callable) -> Dictionary:
+	if stands.size() < 2 or _flat(stands.values()[0][0] - stands.values()[1][0]).length() >= INSIDE: return {}
+	for id: String in movable:
+		var to: Variant = _spot(stands, id, yaw, pitch, floor_at, Callable(), ROOM)
+		if to != null: return {id: to}
+	return {}
+
+static func _spot(stands: Dictionary, id: String, yaw: float, pitch: float, floor_at: Callable, open: Callable, apart: float = APART) -> Variant:
 	var at: Vector3 = stands[id][0]
 	var across := Vector3(cos(yaw), 0, -sin(yaw))
 	var toward := Vector3(sin(yaw), 0, cos(yaw))
 	for far: float in STEPS:
 		for way: Array in WAYS:
 			var to := at + (across * float(way[0]) + toward * float(way[1])).normalized() * far
-			if stands.keys().any(func(other: String) -> bool: return other != id and (Vector2(to.x, to.z) - Vector2(stands[other][0].x, stands[other][0].z)).length() < APART): continue
+			if stands.keys().any(func(other: String) -> bool: return other != id and (Vector2(to.x, to.z) - Vector2(stands[other][0].x, stands[other][0].z)).length() < apart): continue
 			var free := true
 			for other: String in stands:
 				if other != id and _hides([to, stands[id][1]], stands[other], yaw, pitch): free = false

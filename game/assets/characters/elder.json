@@ -15,7 +15,9 @@
   "beard_stroke": {"mood": "thinking", "until": "thinking"},
   "doze": {"until": "sad"},
   "belly_laugh": {"mood": "joy", "until": "happy"},
-  "brush_crumbs": {"until": "shake_head"}
+  "brush_crumbs": {"until": "shake_head"},
+  "shuffle": {"clip": "walk"},
+  "cluck": {"hit": [0.0], "sound": "egg_cluck", "until": "nod"}
  },
  "clips": {
   "idle": {

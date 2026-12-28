@@ -12,19 +12,21 @@ const TalkScript = preload("res://services/talk_script.gd")
 const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const ENDINGS := "res://content/endings/"
+const STORIES := "res://content/story/"
 ## A real level for the rule itself, and a model with a part to move and one to leave standing.
 const KEY := "first-steps@2"
 const MODEL := "res://tests/fixtures/models/kit_sample.glb"
 var checks := 0
 var failures := 0
+## Each film some level shows.
+var seen := {}
 
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	await _rule()
-	await _films()
-	await _given()
-	await _stand_ins()
+	await _stages()
+	_shown_somewhere()
 	print("FILM PROPS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -39,7 +41,6 @@ func _check(value: bool, message: String) -> void:
 func _world(key: String, index: int) -> Node3D:
 	var chain := ChapterChain.read(key)
 	var level: Dictionary = chain.definition
-	var first: Dictionary = chain.pairs[index].a
 	var world: Node3D = Registry.world_script(key).new()
 	root.add_child(world)
 	world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -49,10 +50,16 @@ func _world(key: String, index: int) -> Node3D:
 	var talk: Variant = JSON.parse_string(FileAccess.get_file_as_string(Registry.talk(key))) if not Registry.talk(key).is_empty() else null
 	if talk is Dictionary and "talk_cast" in world: world.talk_cast = talk.get("cast", {})
 	world.present_history(chain.checkpoints[index])
-	var sim: RefCounted = Registry.simulation_script(key).new()
-	_check(Registry.reset_simulation(sim, key, level, str(first.stage_id), chain.checkpoints[index], {}, str(first.role), first), "%s stage %d starts" % [key, index + 1])
-	world.present(sim.snapshot(), true)
+	world.present(_started(key, index).snapshot(), true)
 	return world
+
+## The game of `key`'s stage `index` as its recorded chain begins it.
+func _started(key: String, index: int) -> RefCounted:
+	var chain := ChapterChain.read(key)
+	var first: Dictionary = chain.pairs[index].a
+	var sim: RefCounted = Registry.simulation_script(key).new()
+	_check(Registry.reset_simulation(sim, key, chain.definition, str(first.stage_id), chain.checkpoints[index], {}, str(first.role), first), "%s stage %d starts" % [key, index + 1])
+	return sim
 
 func _fold(world: Node3D) -> int:
 	world.fold_over_frames = false
@@ -65,20 +72,23 @@ func _drawn(node: Node3D) -> int:
 		if mesh.mesh != null: count += mesh.mesh.get_faces().size()
 	return count
 
-## What is wrong with the "placed" props of `specs` once `world` has folded, one line each.
-func _lost(world: Node3D, specs: Dictionary) -> Array[String]:
-	var lost: Array[String] = []
+## Folds `world` once and says what is wrong with the "placed" props of each of `films` then, one line each.
+func _lost(world: Node3D, films: Dictionary) -> Dictionary:
 	var drew := {}
-	for id: String in specs:
-		if str(specs[id].shape) != "placed": continue
-		var node := EndingPlayer.standing(world, specs[id])
-		drew[id] = _drawn(node) if node != null else 0
+	for film: String in films:
+		drew[film] = {}
+		for id: String in films[film]:
+			var node := EndingPlayer.standing(world, films[film][id])
+			drew[film][id] = _drawn(node) if node != null else 0
 	var folded := _fold(world)
 	_check(folded > 0 or not world._folds_static_scenery(), "The scenery folds")
-	for id: String in drew:
-		var node := EndingPlayer.standing(world, specs[id])
-		if node == null or int(drew[id]) == 0: lost.append("%s is not there" % id)
-		elif _drawn(node) != int(drew[id]): lost.append("%s is folded into the scenery" % id)
+	var lost := {}
+	for film: String in films:
+		lost[film] = []
+		for id: String in films[film]:
+			var node := EndingPlayer.standing(world, films[film][id])
+			if node == null or int(drew[film][id]) == 0: lost[film].append("%s is not there" % id)
+			elif _drawn(node) != int(drew[film][id]): lost[film].append("%s is folded into the scenery" % id)
 	return lost
 
 func _rule() -> void:
@@ -91,7 +101,7 @@ func _rule() -> void:
 	Models.still(MODEL, part, colors, world.terrain).name = "FilmStands"
 	Models.still(MODEL, part, colors, world.terrain)
 	var specs := {"moves": {"shape": "placed", "node": "FilmMoves"}, "stands": {"shape": "placed", "node": "FilmStands"}, "nothing": {"shape": "placed", "node": "FilmNothing"}}
-	var lost := ", ".join(_lost(world, specs))
+	var lost := ", ".join(_lost(world, {"rule": specs}).rule)
 	# Somebody who moves on to another spot takes their shadow along.
 	world._seat("elder", {"at": [0, 0], "y": 0})
 	var first: Node3D = world.talkers.elder
@@ -120,47 +130,67 @@ static func stage_of(talk: String, story: Dictionary, level: Dictionary) -> int:
 	var at := ids.find(str(when.get("stage", "")))
 	return at if at >= 0 else 0 if str(when.on) == "open" else ids.size() - 1
 
-## Whoever holds an item inside something (content/story/seats.gd "wraps") gives it away where nobody talks (a later play, a
-## hard run, a friend's replay) as it is taken, has it back when that turn is tried again, and not once its talk was had.
-func _given() -> void:
-	for key: String in Dressing.STORIES if Index.story_on() else {}:
-		var level := Registry.definition(key)
-		var talkers: Dictionary = Dressing.STORIES[key].get("talkers", {})
-		for id: String in talkers:
-			for index in level.stages.size():
-				var spots: Variant = talkers[id].get(str(level.stages[index].id))
-				var holds: Array = spots.filter(func(spot: Dictionary) -> bool: return spot.has("wraps") and spot.has("items")) if spots is Array else []
-				if holds.is_empty(): continue
-				var item := str(holds[0].wraps.item)
-				var part := str(holds[0].wraps.part)
-				var world := await _world(key, index)
-				var lies: Dictionary = world._seat_state.duplicate(true)
-				var taken: Dictionary = lies.duplicate(true)
-				taken.mechanisms.items[item].merge({"holder": "p0", "spot": ""}, true)
-				var seen := func() -> Array: return [world.talkers[id].shows(part), world._item_pieces[item].root.visible]
-				_check(seen.call() == [true, false], "%s: %s holds the %s, which nobody else sees" % [key, id, item])
-				world.present(taken, false)
-				_check(seen.call() == [false, true] and world.talkers[id].acting(), "%s: taken, it is out, and %s hands it over" % [key, id])
-				world.present(lies, true)
-				_check(seen.call() == [true, false] and not world.talkers[id].acting(), "%s: a turn tried again gives it back" % key)
-				world.talks_ahead = [str(holds[0].get("unless", ""))]
-				world.talks_ahead = []
-				_check(seen.call() == [false, true], "%s: after its talk it lies there by itself" % key)
-				world.free()
+## A level's end only with the story on (content/story/<level>.gd "ending").
+func _story_ends_with(film: String) -> bool:
+	return Array(DirAccess.get_files_at(STORIES)).any(func(file: String) -> bool:
+		return file.ends_with(".gd") and str(load(STORIES + file).DATA.get("ending", "")) == film)
 
-## A dressing prop that a scene plays with its own double of keeps all it draws under itself once the world has folded, so
-## putting it away leaves nothing behind.
-func _stand_ins() -> void:
-	for key: String in Dressing.STORIES if Index.story_on() else {}:
+## Every stage with something to look at, each built once.
+func _stages() -> void:
+	for key: String in Registry.keys():
 		var level := Registry.definition(key)
+		var shown := _shown(key, level)
+		for each: Dictionary in shown: seen[each.film] = true
 		for index in level.stages.size():
+			var stage := str(level.stages[index].id)
+			var films := {}
+			for each: Dictionary in shown:
+				var placed := _places(each.film)
+				if int(each.stage) == index and not placed.is_empty(): films[each.film] = placed
+			var holders := _holders(key, stage)
+			var stood_for := Dressing.stage_props(Dressing.for_key(key), stage).filter(func(prop: Dictionary) -> bool: return prop.has("stands_for")).size()
+			if films.is_empty() and holders.is_empty() and stood_for == 0:
+				if Index.story_on() and Dressing.STORIES.has(key): _started(key, index)
+				continue
 			var world := await _world(key, index)
-			var props: Array = world.terrain.find_children("Prop_*", "Node3D", true, false).filter(func(prop: Node) -> bool: return prop.get_meta("dressing_spec", {}).has("stands_for"))
-			var drew: Array = props.map(_drawn)
-			if not props.is_empty(): _fold(world)
-			for at in props.size():
-				_check(drew[at] > 0 and _drawn(props[at]) == drew[at], "%s stage %d: %s folds under itself (%d of %d)" % [key, index + 1, props[at].name, _drawn(props[at]), drew[at]])
+			var stand_ins: Array = world.terrain.find_children("Prop_*", "Node3D", true, false).filter(func(prop: Node) -> bool: return prop.get_meta("dressing_spec", {}).has("stands_for"))
+			var drew: Array = stand_ins.map(_drawn)
+			var lost := _lost(world, films)
+			for film: String in lost: _check(lost[film].is_empty(), "%s in %s stage %d: %s" % [film, key, index + 1, ", ".join(lost[film])])
+			# A prop that a scene plays with its own double of keeps all it draws under itself, so putting it away leaves nothing behind.
+			_check(stand_ins.size() == stood_for, "%s stage %d: %d of %d props with a double" % [key, index + 1, stand_ins.size(), stood_for])
+			for at in stand_ins.size():
+				_check(drew[at] > 0 and _drawn(stand_ins[at]) == drew[at], "%s stage %d: %s folds under itself (%d of %d)" % [key, index + 1, stand_ins[at].name, _drawn(stand_ins[at]), drew[at]])
+			for id: String in holders: _given(world, key, id, holders[id])
 			world.free()
+
+## Who has an item shown inside something in this stage (content/story/seats.gd "wraps"): character -> its spot.
+func _holders(key: String, stage: String) -> Dictionary:
+	var holders := {}
+	var talkers: Dictionary = Dressing.STORIES[key].get("talkers", {}) if Index.story_on() and Dressing.STORIES.has(key) else {}
+	for id: String in talkers:
+		var spots: Variant = talkers[id].get(stage)
+		var holds: Array = spots.filter(func(spot: Dictionary) -> bool: return spot.has("wraps") and spot.has("items")) if spots is Array else []
+		if not holds.is_empty(): holders[id] = holds[0]
+	return holders
+
+## The item inside something comes out where nobody talks (a later play, a hard run, a friend's replay) as it is taken, is back
+## inside when that turn is tried again, and is not there once its talk was had.
+func _given(world: Node3D, key: String, id: String, holds: Dictionary) -> void:
+	var item := str(holds.wraps.item)
+	var part := str(holds.wraps.part)
+	var lies: Dictionary = world._seat_state.duplicate(true)
+	var taken: Dictionary = lies.duplicate(true)
+	taken.mechanisms.items[item].merge({"holder": "p0", "spot": ""}, true)
+	var shows := func() -> Array: return [world.talkers[id].shows(part), world._item_pieces[item].root.visible]
+	_check(shows.call() == [true, false], "%s: %s shows the %s, and the item is out of sight" % [key, id, item])
+	world.present(taken, false)
+	_check(shows.call() == [false, true] and world.talkers[id].acting(), "%s: taken, the item shows and %s acts" % [key, id])
+	world.present(lies, true)
+	_check(shows.call() == [true, false] and not world.talkers[id].acting(), "%s: a turn tried again puts it back" % key)
+	world.talks_ahead = [str(holds.get("unless", ""))]
+	world.talks_ahead = []
+	_check(shows.call() == [false, true], "%s: after its talk only the item shows" % key)
 
 func _places(film: String) -> Dictionary:
 	var props: Dictionary = load(ENDINGS + film + ".gd").DATA.get("props", {})
@@ -169,22 +199,12 @@ func _places(film: String) -> Dictionary:
 		if str(props[id].get("shape", "")) == "placed": placed[id] = props[id]
 	return placed
 
-func _films() -> void:
-	var seen := {}
-	for key: String in Registry.keys():
-		for each: Dictionary in _shown(key, Registry.definition(key)):
-			seen[each.film] = true
-			var placed := _places(each.film)
-			if placed.is_empty(): continue
-			var world := await _world(key, each.stage)
-			var lost := _lost(world, placed)
-			_check(lost.is_empty(), "%s in %s stage %d: %s" % [each.film, key, int(each.stage) + 1, ", ".join(lost)])
-			world.free()
+func _shown_somewhere() -> void:
 	# The films only a story shows wait for it (tests/test_story_on.gd), its own endings too.
 	var waiting: Array = Array(DirAccess.get_files_at("res://content/story/")).filter(func(file: String) -> bool: return file.ends_with(".gd")).map(func(file: String) -> String:
 		return str(load("res://content/story/" + file).get_script_constant_map().get("DATA", {}).get("ending", "")))
 	for file: String in DirAccess.get_files_at(ENDINGS):
 		var film := file.trim_suffix(".gd")
 		if not file.ends_with(".gd") or _places(film).is_empty(): continue
-		if (load(ENDINGS + file).DATA.get("film", false) or film in waiting) and not Index.story_on(): continue
+		if not Index.story_on() and (load(ENDINGS + file).DATA.get("film", false) or film in waiting or _story_ends_with(film)): continue
 		_check(seen.has(film), "%s moves a level's props, so a level shows it" % film)

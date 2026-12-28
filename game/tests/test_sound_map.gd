@@ -62,6 +62,7 @@ class ControlsStub extends CanvasLayer:
 	func show_tries(_tries: int) -> void: pass
 	func show_penalty(_seconds: int) -> void: pass
 	func card_picture(_action: Callable) -> Button: return null
+	func show_elder(_available: bool, _have: int, _heard: int, _total: int, _ask: Callable) -> void: pass
 
 func _initialize() -> void:
 	_run.call_deferred()

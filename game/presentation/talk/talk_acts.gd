@@ -31,6 +31,8 @@ var other: Callable
 var sticker: Callable
 ## (0 to 1): a small shake of the view.
 var shake: Callable
+## (place) -> rocks what stands at that place of the talk file.
+var rock: Callable
 ## What is still to come, as written; "start": seconds from the line's first word, before 0 while the words wait.
 var _left: Array = []
 ## Who has started an action of the line up, and which line that is: a hit left over from an earlier one tells nobody.
@@ -214,6 +216,7 @@ func _play(act: Dictionary, over: bool) -> void:
 			_look(id, doer.aim)
 			if id not in _busy: _busy.append(id)
 			if id not in _started: _started.append(id)
+			if not over and not reduced and bool(row.get("rocks", false)) and rock.is_valid(): rock.call(str(act.to))
 			doer.stands.do_action(row, doer.at if row.has("play") else doer.aim, _land.bind(row, id, doer.ids, _line), reduced, over)
 
 ## An action lands: its sound, its shake, and what it makes its target do. None of it with Reduce motion, where nothing moves.

@@ -52,6 +52,7 @@ func _run() -> void:
 	_stands_before()
 	_absent()
 	_aside()
+	_beside()
 	_after_black()
 	_big()
 	_far()
@@ -261,6 +262,22 @@ func _aside() -> void:
 		var was: float = shot._off_middle(shot._wide, id)
 		var now: float = shot._off_middle(shot._view, id)
 		_check(now <= maxf(was, TalkShot.ASIDE), "%s is not pushed to the side: %.2f, from %.2f" % [id, now, was])
+		_close(shot)
+
+## Everybody moves over for a window, whole and off its place, until it shuts.
+func _beside() -> void:
+	for part: float in [0.64, 0.82]:
+		var shot := _open()
+		shot.speak("p0", false, "", Vector3.INF, CALM)
+		shot.clear_side(part)
+		var free := 2.0
+		for id: String in STANDS: free = minf(free, 1.0 + TalkShot._on_screen(shot._view, STANDS[id], 1.0, shot._aspect()).position.x)
+		_check(shot._view != shot._wide and free >= 2.0 * part / shot._aspect() - 0.01 and _all_whole(shot, shot._view), "The left is free for a window: %.2f" % free)
+		shot.speak("nobody", false, "", Vector3.INF, CALM)
+		_same(shot._view, shot._beside, "It stays so while the window is up")
+		shot.clear_side(0.0)
+		shot.speak("p1", false, "", Vector3.INF, CALM)
+		_same(shot._view, shot._wide, "and is the shared view again after")
 		_close(shot)
 
 ## A line marked as a big moment has the camera go in on whoever says it, to one side of the screen; unmarked it does not.

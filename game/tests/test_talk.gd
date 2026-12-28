@@ -64,7 +64,11 @@ func _windows() -> void:
 		_check(sheet.get_width() == sheet.get_height() * rows.holds.size() and int(rows.get("rang", 0)) < rows.holds.size(), "%s has a time for each drawing" % name)
 		_check(TalkWindow.drawing(rows, 0.0, false) == 0 and TalkWindow.drawing(rows, 0.0, true) == rows.holds.size() - 1, "%s starts with the first, and shows the last under Reduce motion" % name)
 		var held := TalkWindow.held(rows)
-		_check(rows.get("loop", false) or TalkWindow.length(held) >= TalkWindow._grown_at(rows) + TalkWindow.FULL - 0.001 and held.holds.slice(0, -1) == rows.holds.slice(0, -1), "%s is seen at its full size long enough, its last drawing the longest" % name)
+		var scenes: Array = rows.get("scenes", [0]) + [rows.holds.size()]
+		for index in scenes.size() - 1:
+			var from := int(scenes[index])
+			var to := int(scenes[index + 1])
+			_check(rows.get("loop", false) or TalkWindow.length({"holds": held.holds.slice(from, to)}) >= TalkWindow.FULL + (TalkWindow._grown_at(rows) if from == 0 else 0.0) - 0.001 and held.holds.slice(from, to - 1) == rows.holds.slice(from, to - 1), "%s is seen at its full size long enough, a scene's last drawing the longest" % name)
 	_check(TalkWindow.drawing({"holds": [1.0, 1.0]}, 9.0, false) == 1 and TalkWindow.drawing({"holds": [1.0, 1.0], "loop": true}, 9.5, false) == 1 and TalkWindow.drawing({"holds": [1.0, 1.0], "loop": true}, 8.5, false) == 0, "One goes round, the other stays")
 	_check(TalkWindow.sheet({"look": "window_1", "variant": 9}) == TalkWindow.sheet({"look": "window_1"}) and TalkWindow.sheet({"look": "nobody"}).is_empty(), "A variant nobody drew is the plain one, a look nobody drew is none")
 	var safe := Rect2(40, 0, 1200, 720)
@@ -74,7 +78,7 @@ func _windows() -> void:
 		_check(safe.encloses(here) and not here.intersects(bell) and not taken.any(func(rect: Rect2) -> bool: return rect.intersects(here)), "A window opens beside the bell and over nobody: %s" % here)
 	_same([TalkWindow.leaves(Vector2(100, 100), Vector2(500, 100), [Rect2(50, 50, 200, 100)]), TalkWindow.leaves(Vector2(100, 100), Vector2(500, 100), [Rect2(50, 150, 200, 100)])], [148.0, 0.0], "The bell's rings set off where nobody stands on their way")
 	var free := TalkWindow.spot(Rect2(), safe, [])
-	_check(free.size.y >= 0.6 * safe.size.y - 0.1 and free.get_center().distance_to(safe.get_center()) < safe.size.y * TalkWindow.LOOK, "With nobody in its way it is big, and in the middle: %s" % free)
+	_check(free.size.y >= TalkWindow.SIDES[0] * safe.size.y - 0.1 and free.get_center().distance_to(safe.get_center()) < safe.size.y * TalkWindow.LOOK, "With nobody in its way it is big, and in the middle: %s" % free)
 
 class StillPip extends Node3D:
 	func outfit() -> Dictionary:
@@ -138,6 +142,9 @@ func _walker() -> void:
 	crab.feel("startled", 2.0, true)
 	for _step in 30: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
 	_same(crab._pose().brow_lift, crab._meta.brow_room, "Its brows stay out of its shell")
+	crab.feel("joy", 2.0, true)
+	for _step in 30: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+	_check(crab._pose().brow < -14.0, "Its brows, made cross, are up for a happy line")
 	face.request(&"knocked_out", true)
 	drawn.call(1.0)
 	_check(face._fit.y < 1.0 and face._fit.x > 0.0, "Its knocked-out crosses are fitted under the dome too")
@@ -371,6 +378,38 @@ func _looks() -> void:
 	var moved: Rect2 = Bubble._clear(spot, taken, inside, head)
 	_check(inside.encloses(moved) and not taken.any(func(each: Rect2) -> bool: return each.intersects(moved)), "It steps off the clock and a friend's chat (%s)" % moved)
 	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside, head), spot, "With no room anywhere it stays on its speaker")
+	_settles()
+
+## A bubble stays on the side it came up on while that is free, and glides when it has to leave.
+func _settles() -> void:
+	var over := Control.new()
+	over.size = Vector2(1600, 720)
+	root.add_child(over)
+	var around: Array = []
+	var bubble := Bubble.new("nobody", "Hm.", "normal", Control.new())
+	bubble.set_process(false)
+	bubble.avoid = func() -> Array: return around
+	over.add_child(bubble)
+	var head := Vector2(800, 400)
+	around.append(Rect2(700, 300, 200, 90))
+	bubble.place(head)
+	var first := bubble.position
+	around[0] = Rect2(0, 0, 10, 10)
+	bubble.place(head, 0.1)
+	_check(bubble.position.distance_to(first) < 1.0, "It stays where it came up though its speaker's own place is free")
+	around[0] = Rect2(first, bubble.size)
+	bubble.place(head, Bubble.LINGERS * 0.97)
+	_check(bubble.position.distance_to(first) < 1.0, "Something that only goes by moves it nowhere")
+	bubble.words.visible_characters = 1
+	bubble.place(head, 1.0)
+	_check(bubble.position.distance_to(first) < 1.0, "Nor does anything while its words come")
+	bubble.words.visible_characters = -1
+	bubble.place(head, 1.0 / 60.0)
+	var step := bubble.position.distance_to(first)
+	for _frame in 60: bubble.place(head, 1.0 / 60.0)
+	var whole := bubble.position.distance_to(first)
+	_check(step > 0.0 and step < whole * 0.5, "It glides to its next place (%.0f of %.0f px at first)" % [step, whole])
+	over.free()
 
 ## Nobody hides anybody as a talk starts: who steps aside and where, or how far round the camera goes.
 func _room() -> void:
@@ -390,6 +429,11 @@ func _room() -> void:
 	var left := Room.steps(pair, ["p0", "p1"], yaw, pitch, func(_id: String, spot: Vector3) -> bool: return spot.x <= 0.0 and absf(spot.z) < 0.01)
 	_check(left.has("p0") and left.p0.x < 0.0 and is_zero_approx(left.p0.z), "It steps only where there is floor (%s)" % [left])
 	_same(Room.steps(pair, ["p0", "p1"], yaw, pitch, func(_id: String, spot: Vector3) -> bool: return absf(spot.x) > 0.3), {}, "and never across a gap")
+	var inside := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(0.01, 0, 0), 1.0]}
+	var parted := Room.parted(inside, ["p1", "p0"], yaw, pitch, floored)
+	_check(parted.keys() == ["p1"] and Room.hidden({"p0": inside.p0, "p1": [parted.p1, 1.0]}, yaw, pitch).is_empty(), "Two in one spot are parted, the live one a step aside (%s)" % parted)
+	_same(Room.parted(inside, ["p1", "p0"], yaw, pitch, func(id: String, _spot: Vector3) -> bool: return id == "p0").keys(), ["p0"], "the other one when only it has room")
+	_same([Room.parted(apart, ["p0", "p1"], yaw, pitch, floored), Room.parted(inside, ["p0", "p1"], yaw, pitch, func(_id: String, _spot: Vector3) -> bool: return false)], [{}, {}], "and nobody where they stand apart or there is no floor")
 	var clear := func(id: String, spot: Vector3) -> bool: return id != "p1" or spot.distance_to(apart.p1[0]) > 0.5
 	_same(Room.steps(apart, ["p0", "p1"], yaw, pitch, floored, clear), {}, "Nobody steps for a post unless asked")
 	var posted := Room.steps(apart, ["p0", "p1"], yaw, pitch, floored, clear, ["p1"])

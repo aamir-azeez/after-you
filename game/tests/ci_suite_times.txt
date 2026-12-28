@@ -542,10 +542,12 @@ step_seats 15.8
 sticker_maker 8.8
 stone_hops 2
 store_loading_feedback 11.4
-story_layer 4
-story_lint 8
+story_films 75
+story_layer 16
+story_lint 68
 story_looks 7
-story_on 23
+story_on 60
+story_talk_level 65
 story_talks 22
 string_line_breaks 4
 subclass_statics 0.6

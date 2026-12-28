@@ -129,6 +129,11 @@ func _borrows() -> void:
 	_check(made.steps == [data.steps[0]] + stretch + [data.steps[2]], "A borrowed stretch goes where its step stands, from its first to before its last")
 	_check(made.props.tank == own and made.props.rocket == other.props.rocket, "It brings the props this scene has none of")
 	_check(data.steps.size() == 3 and other.steps.size() == length and EndingScene.whole(other) == other, "and neither scene is changed")
+	var spared := data.duplicate(true)
+	spared.steps[1] = {"do": "scene", "of": "fog_marsh", "without": ["tank", "rocket"]}
+	spared.props = {}
+	var left := EndingScene.whole(spared)
+	_check(not left.props.has("rocket") and left.steps.all(func(step: Dictionary) -> bool: return str(step.get("id", "")) not in ["tank", "rocket"]), "A stretch can leave props out, with their steps")
 	_check(EndingScene.check({"cast": {"fallback": "p0"}, "steps": data.steps}).is_empty(), "A scene with one is a scene")
 	for gone: Dictionary in [{"of": "nothing", "from": from}, {"of": "fog_marsh", "from": {"do": "mark", "id": "gone"}}, {"of": "fog_marsh", "from": until, "until": from}]:
 		_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "scene"}.merged(gone)]}).is_empty(), "A stretch that isn't there is refused: %s" % [gone])

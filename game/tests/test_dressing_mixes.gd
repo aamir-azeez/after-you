@@ -19,8 +19,9 @@ const Themes = preload("res://content/dressing/themes.gd")
 const Samples = preload("res://tests/dressing_mix_samples.gd")
 ## Kit kinds swept for z-fighting at these sizes and turns (degrees) on a bank.
 ## Shells are left out: a scatter of 2 cm pieces whose layout follows where it
-## lies, so the lint judges each cluster where a level lays it.
-const SWEPT_KINDS := ["tree", "pine", "bush", "flowers", "rock", "lantern", "lamp_post", "bench", "pot", "fern", "crate", "cottage", "tower", "basket", "boat", "raft", "bollard", "barrel", "lobster_pot", "shelf", "frame", "tuft", "signpost", "waterfall", "mill_wheel", "post_box", "reeds", "stamp_desk", "washing_line", "fishing_rod", "rope_coil", "light_pool", "windmill", "stilt_hut", "sunken_boat", "dead_tree", "reed_bed"]
+## lies, so the lint judges each cluster where a level lays it. A hung bell is
+## too: it stands on nothing.
+const SWEPT_KINDS := ["tree", "pine", "bush", "flowers", "rock", "lantern", "lamp_post", "bench", "pot", "fern", "crate", "cottage", "tower", "basket", "boat", "raft", "bollard", "barrel", "lobster_pot", "shelf", "frame", "tuft", "signpost", "waterfall", "mill_wheel", "post_box", "reeds", "stamp_desk", "washing_line", "fishing_rod", "rope_coil", "bell_frame", "light_pool", "windmill", "stilt_hut", "sunken_boat", "dead_tree", "reed_bed"]
 const SWEPT_SIZES := [0.5, 0.6, 0.8, 1.0, 1.2, 2.0]
 const SWEPT_TURNS := [0, 45, 90, 180]
 
@@ -93,11 +94,12 @@ func _check_styles() -> void:
 		_check(picks.keys().all(func(slot: String) -> bool: return Styles.SLOTS.has(slot)), "Theme %s picks only real slots" % theme)
 
 ## Each theme's published source, its props written as slots wherever a pick
-## fits, resolves back to the published file byte for byte.
+## fits, resolves back to the published file byte for byte. A story's props lie
+## over that file and are none of the theme's.
 func _check_themes_reproduce() -> void:
 	for theme: String in SOURCES:
 		var key: String = SOURCES[theme][0]
-		var published: Dictionary = Catalog.raw(key)
+		var published: Dictionary = Catalog.FILES[key].DATA
 		var written := _as_slots(published, theme)
 		var resolved := _without_unpublished(Catalog.resolve(written.data), published)
 		_check(Catalog.problems(written.data).is_empty(), "Theme %s rewrite of %s has no problems" % [theme, key])

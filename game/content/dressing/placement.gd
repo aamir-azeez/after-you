@@ -528,7 +528,8 @@ static func _settle_one(spec: Dictionary, stage: Dictionary, all_grounds: Array,
 	var kind := str(spec.get("kind", ""))
 	var view: Dictionary = stage.view
 	if kind in Props.HUNG: return _hung_past_reach(spec, view)
-	if kind in Props.FIXTURES or bool(spec.get("wall", false)): return spec
+	# "as_put": set on something that is no ground (a table's top), or past what these rules know.
+	if kind in Props.FIXTURES or bool(spec.get("wall", false)) or bool(spec.get("as_put", false)): return spec
 	spec = _on_bank(spec, stage)
 	# Only ground within reach of it can hold it.
 	var spot := _spot(spec) / 100.0

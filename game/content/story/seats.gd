@@ -10,7 +10,8 @@ extends RefCounted
 ## The rest is read from the state the world is shown alone, so live play, playback, replay and both phones agree. Between two
 ## spots at the same place only the "parts" change ("Wet": it stands there dripping, kit/wet.gd). "wraps": {"item", "part"}: that carried item is inside that part of its
 ## model, and is not drawn by itself while the part shows. "gives": a clip it plays once as a part goes away in play, the
-## hand-over where no talk has one.
+## hand-over where no talk has one. "carries": {a name: kit/props.gd rows}: what it has with it, cm from its feet,
+## z ahead, and a part of it by that name.
 
 ## The spots of the stage: one, a list, or {}.
 static func here(spots: Dictionary, stage: String) -> Variant:
@@ -32,4 +33,4 @@ static func fits(spot: Dictionary, state: Dictionary, ahead: Array = [], had: Ar
 	return true
 
 static func same_place(spot: Dictionary, other: Dictionary) -> bool:
-	return ["at", "y", "yaw", "surface", "does", "sound"].all(func(field: String) -> bool: return spot.get(field) == other.get(field))
+	return ["at", "y", "yaw", "surface", "does", "sound", "carries"].all(func(field: String) -> bool: return spot.get(field) == other.get(field))

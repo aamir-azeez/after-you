@@ -83,6 +83,7 @@ func _rule() -> void:
 	_check(StampBook.stamp("relay-isles", false) == StampBook.EMPTY, "A level not cleared is empty")
 	StampBook.finished(opener + "@1", true)
 	_check(StampBook.is_open() and StampBook.stamp(opener, true) == StampBook.RING and not StampBook.due(opener + "@1"), "The opening level shows the book and holds a plain ring")
+	_check(StampBook.offer() and not StampBook.offer(), "It opens by itself once")
 	_check(StampBook.stamp("first-steps", true) == StampBook.RING, "What was cleared earlier keeps its ring")
 	StampBook.finished("relay-isles@3", false)
 	_check(StampBook.stamp("relay-isles", true) == StampBook.RING, "Only opening a finished level again changes nothing")
@@ -94,6 +95,9 @@ func _rule() -> void:
 	_check(not StampBook.due("first-steps@2"), "Another finish lands nothing")
 	StampBook.finished(opener + "@1", true)
 	_check(StampBook.stamp(opener, true) == StampBook.RING, "The opening level never gets a picture")
+	for level: String in StampBook.RULE.given:
+		StampBook.finished(level + "@3", true)
+		_check(StampBook.stamp(level, true) == StampBook.PICTURE and not StampBook.due(level + "@3"), "A stamp marked as given is in the book and lands on no card")
 	StampBook.waiting("room-a", "high-and-low@2")
 	StampBook.finished("high-and-low@2", false, "room-b")
 	_check(StampBook.stamp("high-and-low", false) == StampBook.EMPTY, "Another room's card does not count")

@@ -749,6 +749,12 @@ func _refresh_stamp_button() -> void:
 	if not StampBook.on() or not is_instance_valid(home_menu_view) or not home_menu_view.is_inside_tree(): return
 	StampBook.sync(_cleared_levels())
 	if home_menu_view.show_stamps(StampBook.is_open()) and is_instance_valid(home_stage_view): home_stage_view.set_header_actions(home_menu_view.header_actions())
+	_offer_stamp_book.call_deferred()
+
+## The first time Home has the book it opens by itself, for the talk that goes with it.
+func _offer_stamp_book() -> void:
+	if mode != "home" or application_backgrounded or _top_modal() != null or StampScene.new().waiting().is_empty(): return
+	if StampBook.offer(): _open_stamp_book()
 
 ## The level ids this player has cleared, any way: the keepsake marks, and finished rooms they do not show yet.
 func _cleared_levels() -> Array:

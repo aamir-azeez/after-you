@@ -1,0 +1,157 @@
+extends RefCounted
+## The Sleeping Lighthouse's ending with the story on (services/ending_scene.gd): the level's own, then its closing talk on
+## the gallery. Points are metres from the keep's foot (the dressing's "lighthouse_foot" anchor).
+const BITS := "res://assets/models/story_bits.glb"
+const DESK := "res://assets/models/keeper_desk.glb"
+const BEAM := "res://assets/models/lighthouse_beam.glb"
+const KEEP_BIT := {"cover": "2f3e66", "page": "f4ecd8", "photo": "e8ba4a", "line": "8b99c4"}
+
+## A spot past the cove and the pose of a beam from the lamp to it.
+const STEPS := [-33.69, 0.04, 6.96]
+const BEAM_LONG := 2.44
+const BEAM_ROT := [0.0, 191.67, -3.79]
+const LAMP := [0.0, 2.7, 0.0]
+
+## Spots on the deck: a line across the talk's view (it looks in from the south-west), a body's width apart.
+const WEST_NEAR := [-2.85, 2.0, -0.35]
+const WEST_FAR := [-3.6, 2.0, -0.75]
+const FIRST_SPOT := [-2.15, 2.0, 0.03]
+const SECOND_SPOT := [-1.4, 2.0, 0.43]
+## Turning points.
+const KEEPER_LOOKS := [-3.0, 2.0, 0.9]
+const OTTER_LOOKS := [-2.2, 2.0, 1.6]
+## A path: the floor's edge, the ladder's foot, its top.
+const ASHORE := [1.35, 0.0, 2.55]
+const LADDER := [[-2.02, 0.0, 3.5], [-2.02, 0.8, 2.0], [-2.02, 1.5, 1.2], [-2.02, 2.0, 0.5]]
+const FIRST_WAY := [ASHORE, LADDER[0], LADDER[1], LADDER[2], LADDER[3], FIRST_SPOT]
+const SECOND_WAY := [ASHORE, LADDER[0], LADDER[1], LADDER[2], LADDER[3], SECOND_SPOT]
+const BOAT_FAR := [9.0, -0.22, 2.0]
+const BOAT_IN := [2.6, -0.22, 1.5]
+const FAR_BOW := [8.74, -0.14, 2.0]
+const FAR_STERN := [9.28, -0.14, 2.0]
+const IN_BOW := [2.34, -0.14, 1.5]
+const IN_STERN := [2.88, -0.14, 1.5]
+const PERCH = preload("res://content/endings/lighthouse_film_1.gd").PERCH
+const RAIL := [-2.41, 2.57, -1.95]
+## Two poses of a prop.
+const PAGE_DOWN := [-2.45, 2.01, -0.13]
+const PRINT := [-2.45, 2.037, -0.13]
+const PAGE_UP := [-2.48, 2.45, -0.15]
+const PAGE_SIZE := 2.3
+const PAD := [-2.2, 2.0, -0.42]
+const LID := [-2.2, 2.03, -0.42]
+## A spot low in front.
+const HELD_OUT := [-2.48, 2.32, -0.15]
+
+const DATA := {
+	"cast": {"holds": "", "fallback": "p0"},
+	"origin": "lighthouse_foot",
+	"props": {
+		"beam_on": {"shape": "model", "model": BEAM, "part": "beam_core", "colors": {"beam_core": "fff1c4"}, "alpha": 0.0, "glow": 0.7, "glow_color": "fff0b8", "scale": BEAM_LONG, "rot": BEAM_ROT, "at": LAMP},
+		"beam_on_soft": {"shape": "model", "model": BEAM, "part": "beam_soft", "colors": {"beam_soft": "ffd894"}, "alpha": 0.0, "glow": 0.6, "glow_color": "ffd894", "scale": BEAM_LONG, "rot": BEAM_ROT, "at": LAMP},
+		"pool": {"shape": "ring", "size": [0.9], "at": STEPS, "alpha": 0.0, "glow": 1.4, "shown": false},
+		"elder": {"shape": "placed", "talker": "elder"},
+		"keeper": {"shape": "actor", "character": "keeper", "at": FAR_BOW, "shown": false, "over": ["StampMesh"]},
+		"otter": {"shape": "actor", "character": "otter", "at": FAR_STERN, "shown": false},
+		"mark": {"shape": "kit", "spec": {"kind": "stamp_print", "stamp": "boat", "width": 24}, "on": "otter", "part": "Head", "at": [0.0, 0.7, 0.31], "rot": [72, 0, 0]},
+		"boat": {"shape": "kit", "spec": {"kind": "boat"}, "at": BOAT_FAR, "shown": false},
+		"gull": {"shape": "kit", "spec": {"kind": "gull", "size": 1.6}, "at": PERCH, "rot": [0, -30, 0]},
+		"book": {"shape": "item", "style": "pipsport", "at": HELD_OUT, "shown": false},
+		"page": {"shape": "model", "model": DESK, "part": "pipsport_open", "colors": KEEP_BIT, "at": PAGE_DOWN, "rot": [0, -90, 0], "shown": false},
+		"print": {"shape": "kit", "spec": {"kind": "stamp_print", "stamp": "sleeping-lighthouse", "width": 13}, "at": PRINT, "rot": [0, -90, 0], "ride": "page", "shown": false},
+		"pad": {"shape": "model", "model": DESK, "part": "inkpad", "colors": {"tin": "8d9aa0", "ink": "6a4bb5"}, "at": PAD, "shown": false},
+		"lid": {"shape": "model", "model": BITS, "part": "ink_lid", "colors": {"tin": "8d9aa0", "ink": "6a4bb5"}, "at": LID, "shown": false},
+	},
+	"steps": [
+		{"do": "scene", "of": "sleeping_lighthouse", "from": {"do": "camera", "frame": ["carrier", "other"], "margin": 2.2, "time": 1.0}},
+		{"do": "camera", "frame": [STEPS, LAMP], "margin": 2.0, "time": 2.2},
+		{"do": "prop", "id": "beam", "alpha": 0.0, "time": 1.2},
+		{"do": "prop", "id": "beam_soft", "alpha": 0.0, "time": 1.2},
+		{"do": "prop", "id": "beam_flare", "alpha": 0.0, "time": 1.2},
+		{"do": "prop", "id": "landing", "show": false, "alpha": 0.0, "time": 1.2},
+		{"do": "prop", "id": "halo", "alpha": 0.2, "time": 1.2},
+		{"do": "prop", "id": "beam_on", "alpha": 0.4, "time": 1.2},
+		{"do": "prop", "id": "beam_on_soft", "alpha": 0.15, "time": 1.2},
+		{"do": "wait", "time": 1.6},
+		{"do": "prop", "id": "pool", "show": true, "alpha": 0.8, "time": 0.6},
+		{"do": "wait", "time": 1.0},
+		# The beam and its ring go before the close view, so nothing lies across it.
+		{"do": "prop", "id": "beam_on", "alpha": 0.0, "time": 0.8},
+		{"do": "prop", "id": "beam_on_soft", "alpha": 0.0, "time": 0.8},
+		# A ring at no alpha is still drawn, so it is put away.
+		{"do": "prop", "id": "pool", "show": false, "alpha": 0.0, "time": 0.8},
+		{"do": "camera", "at": [-33.59, 0.6, 7.04], "size": 3.6, "time": 1.8},
+		{"do": "prop", "id": "elder", "act": "surprised", "for": 2.0},
+		{"do": "wait", "time": 3.2},
+		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "tilt": 22.0, "time": 1.4},
+		{"do": "walk", "who": "carrier", "to": WEST_NEAR, "speed": 1.2, "together": true},
+		{"do": "walk", "who": "other", "to": WEST_FAR, "speed": 1.2},
+		{"do": "face", "who": "carrier", "toward": STEPS},
+		{"do": "face", "who": "other", "toward": STEPS},
+		{"do": "wait", "time": 0.8},
+		{"do": "talk", "id": "done"},
+		{"do": "camera", "at": [0.6, 0.6, 2.2], "size": 5.4, "time": 0.9},
+		{"do": "prop", "id": "boat", "show": true},
+		{"do": "prop", "id": "keeper", "show": true},
+		{"do": "prop", "id": "otter", "show": true},
+		{"do": "prop", "id": "boat", "to": BOAT_IN, "time": 2.0, "ease": "out"},
+		{"do": "prop", "id": "keeper", "to": IN_BOW, "time": 2.0, "ease": "out"},
+		{"do": "prop", "id": "otter", "to": IN_STERN, "time": 2.0, "ease": "out"},
+		{"do": "sound", "cue": "slosh"},
+		{"do": "wait", "time": 0.7},
+		{"do": "sound", "cue": "slosh"},
+		{"do": "wait", "time": 0.7},
+		{"do": "sound", "cue": "slosh"},
+		{"do": "wait", "time": 0.6},
+		{"do": "sound", "cue": "rope_creak"},
+		{"do": "wait", "time": 0.1},
+		{"do": "actor", "id": "keeper", "path": FIRST_WAY, "speed": 2.1, "together": true},
+		{"do": "wait", "time": 0.7},
+		{"do": "camera", "at": [-1.2, 1.5, 1.4], "size": 4.6, "time": 2.4},
+		{"do": "actor", "id": "otter", "path": SECOND_WAY, "speed": 2.1, "together": true},
+		{"do": "prop", "id": "gull", "to": RAIL, "time": 2.2, "arc": 0.9},
+		{"do": "sound", "cue": "rope_creak"},
+		{"do": "wait", "time": 1.6},
+		{"do": "sound", "cue": "drip"},
+		# Long enough for the walks to be over: a turn told while one still walks is lost under the walk's own.
+		{"do": "wait", "time": 3.4},
+		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "tilt": 22.0, "time": 1.4},
+		{"do": "face", "who": "carrier", "toward": FIRST_SPOT},
+		{"do": "face", "who": "other", "toward": FIRST_SPOT},
+		{"do": "actor", "id": "keeper", "toward": KEEPER_LOOKS, "together": true},
+		{"do": "actor", "id": "otter", "toward": OTTER_LOOKS, "together": true},
+		{"do": "wait", "time": 1.6},
+		{"do": "prop", "id": "book", "show": true},
+		{"do": "wait", "time": 0.4},
+		{"do": "talk_on"},
+		{"do": "camera", "at": [-2.5, 2.45, -0.15], "size": 2.6, "orbit": -76.7, "tilt": 16.0, "time": 1.0},
+		{"do": "prop", "id": "pad", "show": true},
+		{"do": "prop", "id": "book", "follow": "keeper", "hold": [0.0, 0.3, 0.3], "time": 0.7, "arc": 0.25},
+		{"do": "wait", "time": 0.8},
+		{"do": "prop", "id": "book", "show": false},
+		{"do": "prop", "id": "page", "show": true},
+		{"do": "prop", "id": "keeper", "act": "stamp_thump", "for": 1.8},
+		{"do": "wait", "time": 0.76},
+		{"do": "prop", "id": "print", "show": true},
+		{"do": "sound", "cue": "keeper_thump"},
+		{"do": "shake", "amount": 0.4, "for": 0.35},
+		{"do": "wait", "time": 1.0},
+		{"do": "prop", "id": "page", "to": PAGE_UP, "tilt": [62, 0], "scale": PAGE_SIZE, "time": 0.9, "arc": 0.2},
+		{"do": "sound", "cue": "ending_clear"},
+		{"do": "wait", "time": 4.4},
+		{"do": "prop", "id": "page", "to": PAGE_DOWN, "tilt": [0, 0], "scale": 1.0, "time": 0.7},
+		{"do": "wait", "time": 0.7},
+		{"do": "prop", "id": "page", "show": false},
+		{"do": "prop", "id": "print", "show": false},
+		{"do": "camera", "at": [-1.4, 2.55, 0.43], "size": 1.5, "time": 0.8},
+		{"do": "wait", "time": 1.6},
+		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "orbit": 76.7, "tilt": 22.0, "time": 1.0},
+		{"do": "wait", "time": 1.0},
+		{"do": "talk_on"},
+		{"do": "prop", "id": "lid", "show": true},
+		{"do": "prop", "id": "lid", "to": HELD_OUT, "time": 1.2, "arc": 0.5},
+		{"do": "wait", "time": 1.8},
+		{"do": "talk_on", "asked": true},
+		{"do": "wait", "time": 1.6},
+	],
+}

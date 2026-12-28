@@ -14,21 +14,29 @@ var run := TalkRun.new()
 var view: Control
 var _reduced := false
 
-## Starts the talk over `page` when it is due; false when there is nothing to say. `skip`: makes the Skip button.
-func open(page: Control, soundscape: Node, reduced: bool, skip: Callable) -> bool:
+## The talk file of the level the book opens after, {} without one.
+func _words() -> Dictionary:
+	for key: String in Registry.offered_keys():
+		if key.get_slice("@", 0) == StampBook.RULE.opens_after: return TalkScript.read(Registry.talk(key))
+	return {}
+
+## The talk's lines while it is still to be heard, else none.
+func waiting() -> Array:
 	var level: String = StampBook.RULE.opens_after
 	var trigger: String = StampBook.RULE.scene
-	var id := "%s:%s" % [level, trigger]
-	if not run.due(id): return false
-	var words: Dictionary = {}
-	for key: String in Registry.offered_keys():
-		if key.get_slice("@", 0) == level: words = TalkScript.read(Registry.talk(key))
-	if words.is_empty(): return false
+	if not run.due("%s:%s" % [level, trigger]): return []
+	var words := _words()
+	if words.is_empty(): return []
 	var cues := TalkCues.new()
 	cues.setup(TalkCues.of(words))
 	# A story line keeps its pages until it is said, as in a level's talk.
-	var lines := TalkCues.pages(TalkScript.spoken(cues.talk(trigger), {}))
+	return TalkCues.pages(TalkScript.spoken(cues.talk(trigger), {}))
+
+## Starts the talk over `page` when it is due; false when there is nothing to say. `skip`: makes the Skip button.
+func open(page: Control, soundscape: Node, reduced: bool, skip: Callable) -> bool:
+	var lines := waiting()
 	if lines.is_empty(): return false
+	var words := _words()
 	_reduced = reduced
 	view = TalkView.new()
 	view.reduced = reduced
@@ -44,7 +52,7 @@ func open(page: Control, soundscape: Node, reduced: bool, skip: Callable) -> boo
 	run.line_up.connect(_line_up)
 	run.hook_due.connect(func(_hook: String) -> void: run.hook_answered(""))
 	run.ended.connect(_ended)
-	run.start(id, lines)
+	run.start("%s:%s" % [StampBook.RULE.opens_after, StampBook.RULE.scene], lines)
 	return true
 
 func _sticker() -> Control:

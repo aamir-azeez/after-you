@@ -23,6 +23,7 @@ const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const ChapterIndex = preload("res://content/chapters/index.gd")
 const MODEL_DIR := "res://assets/models/"
 
 const TIMBER := Color("8a6b4e")
@@ -67,7 +68,7 @@ const HUNG := ["ivy", "shelf", "frame", "basket"]
 const GLOWS := ["light_pool"]
 ## Kinds set into what the world builds (a falls pouring through the gorge
 ## wall, the wheel turning in the mill's race, the Lighthouse's keep built with its gallery deck, a jetty over the water): they stand where they are put.
-const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "pier", "lighthouse"]
+const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "pier", "lighthouse", "stream", "sea", "stamp_print"]
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
 const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1}
@@ -139,6 +140,8 @@ static func extent(spec: Dictionary) -> Dictionary:
 			return {"rect": Rect2(keep + Vector2(-3.96, -2.04) * s, Vector2(5.24, 3.6) * s), "height": 4.4 * s, "base": float(spec.get("y", 0)) / 100.0, "flat": false, "wall": false}
 		"post": radius = 0.07 * s; height = float(spec.get("height", 100)) / 100.0
 		"rug", "path": half = Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 200.0; height = 0.018
+		"sea": half = Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 200.0; height = 0.01
+		"stamp_print": half = Vector2.ONE * float(spec.get("width", 20)) / 200.0; height = 0.002
 		"planter": half = Vector2(float(spec.get("width", 120)), float(spec.get("depth", 40))) / 200.0; height = 0.45 * s
 		"basket": radius = 0.16 * s; height = 0.34 * s
 		"ivy": radius = 0.07 * s; height = 0.0
@@ -179,12 +182,15 @@ static func extent(spec: Dictionary) -> Dictionary:
 			for point: Vector2 in path: walk = walk.expand(point)
 			return {"rect": walk.grow(0.09), "height": 0.0, "base": float(spec.get("y", 0)) / 100.0, "flat": true}
 		"keeper_desk": half = Vector2(0.56, 0.42) if spec.get("loose", false) else Vector2(0.27, 0.42); height = 0.15
+		"stream": return {"rect": LazyScripts.fetch("res://presentation/kit/story_stream.gd").plan(spec.site), "height": 0.6, "base": float(spec.get("y", 0)) / 100.0, "flat": false}
 		"story_bit":
 			var box := Models.bounds(_bit_path(spec), _bit_part(spec))
 			half = Vector2(maxf(absf(box.position.x), absf(box.end.x)), maxf(absf(box.position.z), absf(box.end.z))) * s; height = box.end.y * s
 		"washing_line": half = Vector2(0.76, 0.1) * s; height = 1.02 * s
 		"fishing_rod": half = Vector2(0.14, 0.46) * s; height = 0.9 * s
 		"rope_coil": radius = 0.17 * s; height = 0.08 * s
+		"bell_frame": half = Vector2(0.55, 0.34); height = 1.8
+		"hung_bell": radius = 0.25; height = 0.0
 		"light_pool": radius = float(spec.get("radius", 80)) / 100.0 * s; height = 0.0
 		"fence", "hedge", "wall", "stone_wall", "star_fence":
 			var from := _point(spec.from)
@@ -309,16 +315,18 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"fern": _fern(root, s, bool(spec.get("pot", true)), spec)
 		"crate": _crate(root, s, bool(spec.get("stack", false)))
 		"signpost": _signpost(root, s)
-		"cottage": _cottage(root, s, float(spec.get("width", 160)) / 100.0, float(spec.get("depth", 110)) / 100.0, lit)
+		"cottage": _cottage(root, s, float(spec.get("width", 160)) / 100.0, float(spec.get("depth", 110)) / 100.0, lit, bool(spec.get("opens", false)))
 		"tower": _tower(root, s, lit)
-		"lighthouse": _lighthouse(root, s, lit)
+		"lighthouse":
+			if spec.get("far", false): _far_keep(root, s, float(spec.get("tall", 1.0)))
+			else: _lighthouse(root, s, lit)
 		"post": _post(root, float(spec.get("height", 100)) / 100.0, s)
 		"rug": _rug(root, float(spec.get("width", 100)) / 100.0, float(spec.get("depth", 60)) / 100.0, spec.get("color", "c98f6a"))
 		"path": _path(root, float(spec.get("width", 100)) / 100.0, float(spec.get("depth", 60)) / 100.0)
 		"planter": _planter(root, float(spec.get("width", 120)) / 100.0, float(spec.get("depth", 40)) / 100.0, s)
 		"basket": _basket(root, s)
 		"ivy": _ivy(root, float(spec.get("length", 60)) / 100.0, int(spec.get("variant", int(_point(spec.get("at", [0, 0])).x))))
-		"boat": _boat(root, s, bool(spec.get("bob", false)))
+		"boat": _boat(root, s, bool(spec.get("bob", false)), spec.has("pushed"))
 		"bollard": _bollard(root, s)
 		"barrel": _barrel(root, s)
 		"lobster_pot": _lobster_pot(root, s)
@@ -360,9 +368,14 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"ink_steps": InkCircle.build_steps(root, spec)
 		"keeper_desk": LazyScripts.fetch("res://presentation/kit/keeper_desk.gd").build(root, spec)
 		"story_bit": _story_bit(root, spec, s)
+		"stream": LazyScripts.fetch("res://presentation/kit/story_stream.gd").build(root, spec)
 		"raft": _raft(root, s, spec.get("tied", []))
+		"sea": _sea(root, spec)
+		"stamp_print": _stamp_print(root, str(spec.get("stamp", "")), float(spec.get("width", 20)) / 100.0)
 		"washing_line": _washing_line(root, s)
 		"fishing_rod": _fishing_rod(root, s)
+		"bell_frame": LazyScripts.fetch("res://presentation/kit/pieces/goal.gd").bell_frame(root)
+		"hung_bell": LazyScripts.fetch("res://presentation/kit/pieces/goal.gd").hang_bell(root, Vector3.ZERO)
 		"rope_coil": _rope_coil(root, s, bool(spec.get("lean", false)))
 		"light_pool": _light_pool(root, s, float(spec.get("radius", 80)) / 100.0, int(spec.get("glow_order", SoftMist.GLOW_ORDER)))
 		"wall": _wall(root, _point(spec.from), _point(spec.to), float(spec.get("height", 120)) / 100.0, float(spec.get("thickness", 12)) / 100.0, spec.get("color", "efe2c4"))
@@ -376,7 +389,34 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		var width := float(WADERS[kind]) * s
 		_box(Vector3(width, wade + 0.02, width), TIMBER_DARK, Vector3(0, -wade * 0.5 + 0.01, 0), root).name = "WadePole"
 	ContactShadows.prop(root, spec)
+	# A prop that waits for its line of a talk (presentation/level_talk.gd); hidden, it folds into no batch.
+	if spec.has("until"): root.visible = false
 	return root
+
+## Open water under a level and past it (kit/open_water.gd), its surface at the prop's height.
+static func _sea(root: Node3D, spec: Dictionary) -> void:
+	var water: MeshInstance3D = LazyScripts.fetch("res://presentation/kit/open_water.gd").new()
+	water.name = "OpenWater"
+	water.build(Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 100.0, _point(spec.at), spec.get("shores", []), spec.get("rings", []))
+	root.add_child(water)
+
+## The stamp book's picture stamp of `stamp` (presentation/letter/stamp_art.gd) lying face up, `side` metres square: the ink
+## alone, for whatever paper is under it.
+static func _stamp_print(root: Node3D, stamp: String, side: float) -> void:
+	var art: GDScript = LazyScripts.fetch("res://presentation/letter/stamp_art.gd")
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * side
+	quad.orientation = PlaneMesh.FACE_Y
+	var look := Primitives.fresh_material(Color.WHITE)
+	look.albedo_texture = art.print_texture(stamp, true, 448.0)
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = quad
+	mesh.material_override = look
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mesh)
 
 ## The model and part a row that names none stands as.
 const BIT_MODEL := "keeper_desk"
@@ -402,8 +442,12 @@ static func _story_bit(root: Node3D, spec: Dictionary, s: float) -> void:
 	for slot: String in spec.get("colors", {}): colors[slot] = Color(str(spec.colors[slot]))
 	var path := _bit_path(spec)
 	var part := _bit_part(spec)
-	var node := Models.still(path, part, colors, root, false)
-	node.transform = Transform3D(Models.transform(path, part).basis.scaled(Vector3.ONE * s), Vector3.ZERO)
+	# With a "name" it is made to move (kit/models.gd moving()), for a film to take by that name.
+	var node: Node3D = Models.moving(path, part, colors, root, false) if spec.has("name") else Models.still(path, part, colors, root, false)
+	if spec.has("name"): node.name = str(spec.name)
+	var made: Transform3D = Models.transform(path, part)
+	# Only the story set's parts keep their place beside each other; a part borrowed from another model stands on the spot.
+	node.transform = Transform3D(made.basis.scaled(Vector3.ONE * s), made.origin * s if str(spec.get("model", BIT_MODEL)) == BIT_SET else Vector3.ZERO)
 
 ## A log raft on the water, "tied" by a rope from it: [[x, y, z], ...] in metres from its spot, turned with it. Its spot is where
 ## it floats, its logs half under.
@@ -562,10 +606,17 @@ static func _signpost(root: Node3D, s: float) -> void:
 	two.position = Vector3(0.05, 0.66, -0.035) * s
 	two.rotation.y = PI - 0.2
 
-static func _cottage(root: Node3D, s: float, width: float, depth: float, lit: bool) -> void:
+static func _cottage(root: Node3D, s: float, width: float, depth: float, lit: bool, opens: bool) -> void:
 	var scale := Vector3(width / 1.6, 1.0, depth / 1.1) * s
-	_model(root, "cottage", "cottage", {"wall": PLASTER, "plinth": STONE_DARK, "roof": ROOF, "trim": ROOF_DARK, "door": TIMBER, "knob": Color("e3c27a"), "frame": TIMBER_DARK, "leaf": LEAF}, scale)
-	var pane := _model(root, "cottage", "cottage_window", {"window": {"color": WINDOW_WARM, "glow": LAMP_GLOW, "energy": 0.9} if lit else Color("8fb3ad")}, scale)
+	var model := "cottage_open" if opens else "cottage"
+	_model(root, model, "cottage", {"wall": PLASTER, "plinth": STONE_DARK, "roof": ROOF, "trim": ROOF_DARK, "door": TIMBER, "knob": Color("e3c27a"), "frame": TIMBER_DARK, "leaf": LEAF}, scale)
+	if opens:
+		# Hung at its hinge and made to move: a film may swing it open ("placed" node "CottageDoor").
+		var hung := Node3D.new()
+		hung.transform = Transform3D(Basis.from_scale(scale), Models.transform(MODEL_DIR + model + ".glb", "cottage_door").origin * scale)
+		root.add_child(hung)
+		Models.moving(MODEL_DIR + model + ".glb", "cottage_door", {"door": TIMBER, "knob": Color("e3c27a")}, hung, false).name = "CottageDoor"
+	var pane := _model(root, model, "cottage_window", {"window": {"color": WINDOW_WARM, "glow": LAMP_GLOW, "energy": 0.9} if lit else Color("8fb3ad")}, scale)
 	pane.name = "CottageWindow"
 
 static func _tower(root: Node3D, s: float, lit: bool) -> void:
@@ -573,6 +624,19 @@ static func _tower(root: Node3D, s: float, lit: bool) -> void:
 	# (assets/models/harbour_more.glb). The Lighthouse finds and lights the lamp by name.
 	_model(root, "harbour_more", "tower", {"stone": STONE_DARK, "plaster": PLASTER, "stripe": STRIPE, "rail": TIMBER_DARK, "roof": STRIPE, "door": TIMBER}, Vector3.ONE * s)
 	_model_leaf(root, "harbour_more", "tower_lamp", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.6} if lit else LAMP}, Vector3.ONE * s, "TowerLamp")
+
+## The keep seen from far off, over its water: no rail, no lens, its glass dark, drawn "tall" times higher.
+const FAR_WATER := Color("2c4f6e")
+const FAR_GLINT := Color("6c97b4")
+static func _far_keep(root: Node3D, s: float, tall: float) -> void:
+	var colors := {"stone": STONE_DARK, "plaster": PLASTER, "stripe": STRIPE, "rail": TIMBER_DARK, "roof": STRIPE, "door": TIMBER, "brass": BRASS_KEEP, "glass": Color("2a3b4c")}
+	var scale := Vector3(s, s * tall, s)
+	for part: String in ["keep", "lantern_glass"]: _model(root, "lighthouse_keep", part, colors, scale)
+	# Uneven strips, so it reads as water and not as a slab.
+	for strip: Array in [[0.0, 0.0, 12.0, 3.0], [-2.6, 2.0, 9.0, 1.4], [2.8, -1.9, 8.0, 1.2], [4.6, 1.3, 9.4, 0.8], [-5.0, -0.9, 7.0, 0.8], [1.0, 3.0, 5.0, 0.8]]:
+		_box(Vector3(strip[2] * s, 0.04, strip[3] * s), FAR_WATER, Vector3(strip[0] * s, -0.02 - 0.001 * strip[1], strip[1] * s), root)
+	for glint: Array in [[-4.6, 2.0, 2.2], [3.4, 2.3, 3.0], [5.6, 0.4, 1.6], [-5.8, -0.6, 1.4], [0.6, 2.5, 1.2]]:
+		_box(Vector3(glint[2] * s, 0.012, 0.12 * s), FAR_GLINT, Vector3(glint[0] * s, 0.006, glint[1] * s), root)
 
 ## The Sleeping Lighthouse's keep (assets/models/lighthouse_keep.glb), centred on its foot: a striped
 ## round tower with a porch and door, a lantern room with its big lens and (gallery_rail) a rail for the gallery
@@ -584,7 +648,10 @@ const BRASS_KEEP := Color("b8914f")
 static func _lighthouse(root: Node3D, s: float, lit: bool) -> void:
 	var colors := {"stone": STONE_DARK, "plaster": PLASTER, "stripe": STRIPE, "rail": TIMBER_DARK, "roof": STRIPE, "door": TIMBER, "brass": BRASS_KEEP, "glass": Color("c9dfe0")}
 	var scale := Vector3.ONE * s
-	for part: String in ["keep", "gallery_rail", "door", "inlet_mark", "bearing_mark"]: _model(root, "lighthouse_keep", part, colors, scale)
+	var parts := ["keep", "gallery_rail", "door", "inlet_mark", "bearing_mark"]
+	# With the story on, bands round the porch too, so two show from every side.
+	if ChapterIndex.story_on(): parts.append("story_bands")
+	for part: String in parts: _model(root, "lighthouse_keep", part, colors, scale)
 	_model_leaf(root, "lighthouse_keep", "lantern_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.6} if lit else LAMP}, scale, "TowerLamp")
 	var lens := Models.moving(KEEP_MODEL, "lens", {"brass": BRASS_KEEP, "glass": LAMP}, root)
 	lens.name = "KeepLens"
@@ -690,10 +757,10 @@ static func rowboat_colors() -> Dictionary:
 	return {"hull": TIMBER, "strake": TIMBER.lightened(0.08), "inside": TIMBER_DARK, "rim": TIMBER_LIGHT, "seat": TIMBER_LIGHT, "oar": ROPE.lightened(0.1)}
 
 ## A boat given "bob" rides the water's swell (island_world heaves it by
-## kit/floats.gd's rowboat), so it is one moving mesh, not folded scenery.
-static func _boat(root: Node3D, s: float, bob: bool) -> void:
-	if bob:
-		root.set_meta("bob", true)
+## kit/floats.gd's rowboat), so it is one moving mesh, not folded scenery. So is one "pushed" in a talk (level_talk.gd _rock).
+static func _boat(root: Node3D, s: float, bob: bool, pushed := false) -> void:
+	if bob or pushed:
+		if bob: root.set_meta("bob", true)
 		Models.moving(ROWBOAT, "rowboat", rowboat_colors(), root).scale = Vector3.ONE * s
 		return
 	Models.still(ROWBOAT, "rowboat", rowboat_colors(), root).scale = Vector3.ONE * s

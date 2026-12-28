@@ -7,13 +7,15 @@ const ISLET := [
 	{"kind": "hedge", "from": [-694, 405], "to": [-546, 405], "y": 12, "size": 1.8},
 	{"kind": "hedge", "from": [-694, 473], "to": [-546, 473], "y": 12, "size": 1.8},
 ]
-## On the friend's bench.
-const LEAVES := {"kind": "story_bit", "model": "story_bits", "part": "two_leaves", "at": [-404, 904], "surface": "partner-bank", "y": 36, "rot": 90}
+## A prop on a bench.
+const LEAVES := {"kind": "story_bit", "model": "story_bits", "part": "two_leaves", "at": [-404, 904], "surface": "partner-bank", "y": 38, "rot": 90, "as_put": true}
 
-## Far off past the garden, low over the dark: a striped tower.
+## Far off, hidden until a line is about its place.
 const FAR_SHORE := [
-	{"kind": "lighthouse", "at": [1750, -600], "y": -200, "size": 0.4},
+	{"kind": "lighthouse", "at": [1750, -600], "y": -150, "size": 0.4, "far": true, "tall": 1.5, "until": "lighthouse"},
 ]
+## What stays bright in the dark air.
+const LIT := ["goal", "pips", {"at": [1360, -64], "up": 82, "wide": 120}, {"at": [1750, -600], "up": 0, "wide": 190, "clear": 0.6}]
 
 const DATA := {
 	"opening": "longway_film_2",
@@ -23,10 +25,12 @@ const DATA := {
 	},
 	"places": {
 		"longway_1": {"on": "selector:hall-lamp"},
+		# Where the pips stand for a talk: clear of the window behind them, and a step on from the hedge in front.
+		"stage_done:the-path-you-leave": {"on": "stage_done", "stage": "the-path-you-leave", "walk": {"orange": [560, 238], "blue": [726, 238]}},
+		"done": {"on": "done", "walk": {"orange": [1292, 112], "blue": [1386, 104]}},
 	},
 	"airs": {
-		# Dark outside for the last talk, but for its picture, which brings its own night.
-		"done": [{"tint": "0b1030", "alpha": 0.58, "lit": ["goal", "pips"]}, {"from": 7, "alpha": 0.0}, {"from": 8, "tint": "0b1030", "alpha": 0.58, "lit": ["goal", "pips"]}],
+		"done": [{"tint": "0b1030", "alpha": 0.58, "lit": LIT}, {"from": 7, "alpha": 0.0}, {"from": 8, "tint": "0b1030", "alpha": 0.58, "lit": LIT}],
 	},
 	"pictures": {
 		"stage_done:the-path-you-leave": [{"kind": "window", "look": "window_1"}],

@@ -2,7 +2,8 @@ extends Node3D
 ## World kit: a character who is not a pip and stands in a level (Elder Cane), where the dressing's "talkers" puts it. The
 ## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
 ## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"; "marks", ink that is a part of its own, with
-## "marks_shown", which of it is there; "brow_room", how far up its brows can go before they are in what is over them); a clip with "taps" [seconds] and a "tap" cue says so as each one lands (tapped). A
+## "marks_shown", which of it is there; "brow_room", how far up its brows can go before they are in what is over them; "brows"
+## {feeling: degrees}, how far it turns brows that are made cross, minus is up); a clip with "taps" [seconds] and a "tap" cue says so as each one lands (tapped). A
 ## new model is a new file there and nothing else. Its
 ## face suits the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns
 ## to the pip near it and shows a feeling as it speaks or listens (feel()); the words are presentation/level_talk.gd's.
@@ -19,6 +20,8 @@ const EYES := {"thinking": Look.HUH, "thinkingside": Look.HUH}
 ## It turns to a pip this near (m), at most this far round from the way it faces (radians).
 const NOTICE := 4.5
 const TURN := 0.9
+## A pip who comes nearer than its file's "gives_way" (m) has it make way, at once, and back again once there is room: this quick.
+const COMES_BACK := 5.0
 ## Its walk, metres a second. A walk clip with a "speed" of its own (a short-legged walker's) covers that
 ## instead, so its planted feet don't slide.
 const WALK := 1.1
@@ -88,6 +91,8 @@ var _home := Vector3.INF
 var _in_time := false
 var beat := NAN
 var _quiet := INF
+## How far it has stepped aside for a pip (give_way).
+var _aside := Vector3.ZERO
 ## A part no model has, made when it is first asked for (kit/wet.gd).
 const Wet = preload("res://presentation/kit/wet.gd")
 const WET := "Wet"
@@ -138,6 +143,13 @@ func rest(clip: String, in_time: bool) -> void:
 func at_work() -> bool:
 	return _own != "idle" and _clip == _own and is_visible_in_tree()
 
+## The entry of `feeling` with this character's own brows in it.
+func _browed(feeling: String) -> Dictionary:
+	var asked := Feelings.entry(feeling)
+	var brows: Dictionary = _meta.get("brows", {})
+	if not brows.has(feeling): return asked
+	return asked.merged({"held": asked.held.map(func(pose: Dictionary) -> Dictionary: return pose.merged({"brow": float(brows[feeling])}, true))}, true)
+
 ## Shows `feeling` (presentation/feelings.gd) with a line it says for `seconds`, or with one it only hears (`aloud` false):
 ## the model's own clip for it when it has one, else its face and a move of the body. One who only hears it while doing an
 ## action goes on with that, and shows it in the face and body.
@@ -148,7 +160,7 @@ func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) 
 	_pace = 1.0
 	_quiet = -seconds
 	_talking = seconds if aloud else 0.0
-	var asked := Feelings.entry(feeling)
+	var asked := _browed(feeling)
 	var clip := str(asked.get("clip", ""))
 	var own: bool = not busy and _meta.clips.has(clip) and (aloud or clip != "talk")
 	if own or aloud:
@@ -226,7 +238,7 @@ func _toward(point: Vector3) -> float:
 
 func _rests() -> String:
 	if _talking > 0.0 and not _scene: return "talk"
-	return _own if _own != "idle" and _quiet >= BACK_TO_WORK and position.distance_squared_to(_home) < 0.001 else "idle"
+	return _own if _own != "idle" and _quiet >= BACK_TO_WORK and (position - _aside).distance_squared_to(_home) < 0.001 else "idle"
 
 func _begin() -> void:
 	_did = 0.0
@@ -340,6 +352,28 @@ func _step(delta: float) -> void:
 ## From now on it stands as it is turned (a scene has walked it somewhere).
 func stand() -> void:
 	_yaw = rotation.y
+
+## Nobody stands in it: it steps out of the way of a pip who walks where it stands ("gives_way" in its file), a turn played back too,
+## and round that pip back to its spot. Only a level's own characters do; a scene places its own.
+func give_way(delta: float, pips: PackedVector3Array) -> void:
+	var room := float(_meta.get("gives_way", 0.0))
+	if room <= 0.0: return
+	if walking():
+		_aside = Vector3.ZERO
+		return
+	var spot := position - _aside
+	var under := get_parent_node_3d()
+	var next := _aside.lerp(Vector3.ZERO, 1.0 - exp(-delta * COMES_BACK))
+	for pip: Vector3 in pips:
+		var at: Vector3 = (pip if under == null else under.to_local(pip)) - spot
+		if absf(at.y) > 1.0: continue
+		at.y = 0.0
+		var off := next - at
+		if off.length() < room: next = at + (off.normalized() if off.length() > 0.001 else Vector3.RIGHT) * room
+	if next.length() < 0.001: next = Vector3.ZERO
+	if next == _aside: return
+	_aside = next
+	position = spot + _aside
 
 ## Its next moment. Standing still (Reduce motion, a held world) it keeps its first pose and only its face moves.
 func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:

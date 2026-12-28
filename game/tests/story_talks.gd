@@ -44,7 +44,8 @@ func _told(key: String) -> void:
 		screen._poll_journal_load()
 	var talk: RefCounted = screen.level_talk
 	# An opening film comes first; skipped past, the level's talk still comes.
-	var film: bool = screen.ending_flow.playing()
+	# (a film inside the talk, behind its curtain, is not one: it has no player yet)
+	var film: bool = screen.ending_flow.playing() and is_instance_valid(screen.ending_flow._player)
 	if film: screen.ending_flow._player.skip()
 	_same([screen.mode, talk.talking()], [LevelTalk.MODE, true], "%s opens with its talk" % key)
 	_same(screen.ending_flow.opens(), film, "%s: left during that talk, its film comes again with it" % key)

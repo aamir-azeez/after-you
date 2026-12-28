@@ -2,6 +2,7 @@
  "character": "otter",
  "scale": 0.43,
  "head_color": "8a5239",
+ "gives_way": 0.92,
  "eye_nodes": [
   "EyeL",
   "EyeR"
@@ -9,6 +10,7 @@
  "godot_import": "animation/remove_immutable_tracks=false",
  "actions": {
   "paw_rub": {"mood": "joy", "until": "happy"},
+  "push": {"clip": "run", "turn": true, "rocks": true},
   "paws_up": {"turn": true, "until": "surprised"},
   "belly_pat": {"mood": "joy", "until": "happy"},
   "tail_hug": {"until": "sad"},

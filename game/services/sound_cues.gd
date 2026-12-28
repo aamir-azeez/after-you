@@ -228,7 +228,7 @@ const TONE_WHISTLE := {"root": 76.0}
 const TONES := {
 	"garden_opened": TONE_READY, "lift_ready": TONE_READY, "ball_home": TONE_READY, "receivers_joined": TONE_READY,
 	"waypoint": TONE_READY, "seed_caught": TONE_CATCH, "item_given": TONE_CATCH, "island_bloomed": TONE_BLOOM,
-	"bell_rung": TONE_BELL, "tower_bell": TONE_BELL, "item_taken": TONE_PICKUP, "item_placed": TONE_PLACED,
+	"bell_rung": TONE_BELL, "tower_bell": TONE_BELL, "ending_bell": TONE_BELL, "item_taken": TONE_PICKUP, "item_placed": TONE_PLACED,
 	"goal_lit": TONE_GOAL, "swap_sparkle": TONE_SPARKLE, "ending_clear": TONE_SPARKLE, "bell_wood_chime": TONE_WOOD,
 	"whistle_toot": TONE_WHISTLE,
 }
@@ -257,6 +257,7 @@ const DEFAULT_PRIORITY := 1
 ##              keepsake's water, a screen's confirmation), at one pitch from
 ##              its name; no engine event may share its name
 ##   reach:     a PLACE range for where it is heard, over its anchor's (PLACE.reach)
+##   from, for: seconds, when only a stretch of its clip sounds
 ##   clear:     true for a cue that is never placed: the goal and refusals
 ##   priority:  which cues a tick with more cues than voices keeps first
 ##              (soundscape choose_cues): 3 the water and a stage's big
@@ -287,9 +288,12 @@ const CUES := {
 	"switch_set": {"clip": SWITCH, "range": Vector2(-1.0, 1.0), "priority": 2},
 	"handoff_offered": {"clip": THROW, "range": Vector2(-2.0, 2.0), "priority": 2},
 	# The stamp keeper: one stamp, the handle in the ink, the big one, for films. A clip that is a path is loaded the first time it sounds (clip()).
-	"keeper_thump": {"clip": "res://assets/audio/keeper-thump.wav", "range": Vector2(-1.0, 1.0), "fixed": true},
-	"keeper_dip": {"clip": "res://assets/audio/keeper-dip.wav", "range": Vector2(-1.0, 1.0), "fixed": true},
+	"keeper_thump": {"clip": "res://assets/audio/keeper-thump.wav", "db": 5.0, "range": Vector2(-1.0, 1.0), "fixed": true},
+	"keeper_dip": {"clip": "res://assets/audio/keeper-dip.wav", "db": 4.0, "range": Vector2(-1.0, 1.0), "fixed": true},
 	"keeper_smash": {"clip": "res://assets/audio/keeper-smash.wav", "range": Vector2(-1.0, 1.0), "fixed": true, "priority": 3},
+	# Stretches of existing clips.
+	"keeper_hum": {"clip": "res://assets/audio/stamp-keeper-work.wav", "from": 4.6, "for": 3.5, "db": 2.0, "range": Vector2(0.0, 0.0), "fixed": true},
+	"snooze": {"clip": ABILITY_DOZE, "db": 2.0, "range": Vector2(-1.0, 0.0), "fixed": true},
 	# The Lighthouse tower bell: the same bell, a fourth or so lower.
 	"tower_bell": {"clip": BELL, "range": Vector2(-5.0, -3.0), "voice": "long", "priority": 3, "clear": true},
 	"ball_home": {"clip": READY, "range": Vector2(0.0, 3.0), "with": "ball_cradle"},
@@ -435,14 +439,20 @@ const CUES := {
 	# (puffs over a low rumble, a warm whoosh gliding up with the climb and rolling off into the
 	# distance, and a light crackle along the trail).
 	"ending_clear": {"clip": SPARKLE, "range": Vector2(0.0, 2.0), "db": -10.0, "fixed": true},
+	"ending_bell": {"clip": BELL, "range": Vector2(-4.0, -4.0), "db": 6.0, "voice": "long", "priority": 3, "fixed": true},
 	"ending_hatch": {"clip": HATCH, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
 	"ending_latch": {"clip": BOLT, "range": Vector2(0.0, 2.0), "db": -4.0, "fixed": true},
+	"ending_lid": {"clip": "res://assets/audio/basket-lid.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
+	"ending_dong": {"clip": "res://assets/audio/dong.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
 	"ending_ignite": {"clip": IGNITE, "range": Vector2(-1.0, 1.0), "db": -3.0, "fixed": true},
 	"ending_fizz": {"clip": FIZZ, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
 	# The Fog Marsh rocket's fuelling: the tank's soft burble, a tiny puff off its lid, and the happy burp when it is full (a soft bubble pop).
 	"ending_glug": {"clip": FUEL_GLUG, "range": Vector2(-1.0, 1.0), "db": -7.0, "fixed": true},
 	"ending_puff": {"clip": FUEL_PUFF, "range": Vector2(-1.0, 2.0), "db": -8.0, "fixed": true},
 	"ending_burp": {"clip": POP, "range": Vector2(-3.0, -1.0), "db": -6.0, "fixed": true},
+	"foghorn_burp": {"clip": "res://assets/audio/foghorn-burp.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
+	"gull_fall": {"clip": "res://assets/audio/gull-fall.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
+	"bellows": {"clip": "res://assets/audio/bellows.wav", "range": Vector2(-1.0, 1.0), "db": 0.0, "fixed": true},
 	"ending_liftoff": {"clip": LIFTOFF, "range": Vector2(-1.0, 1.0), "db": -1.0, "fixed": true},
 	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
 	"rope_creak": {"clip": ROPE_CREAK, "range": Vector2(-1.0, 1.0), "db": -8.0, "fixed": true},
@@ -470,6 +480,15 @@ const CUES := {
 	"ui_award": {"clip": AWARD_JINGLE, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
 	# Elder Cane's cane, on each tap as he thinks (assets/characters/elder.json "taps").
 	"cane_tap": {"clip": CANE_TAP, "range": Vector2(0.0, 0.0), "db": 5.0, "fixed": true},
+	# What a talk sounds besides voices (an action's "sound", services/talk_actions.gd).
+	"crab_click": {"clip": "res://assets/audio/crab-claw-click.wav", "range": Vector2(0.0, 0.0), "fixed": true},
+	"cow_moo": {"clip": "res://assets/audio/moo.wav", "range": Vector2(0.0, 0.0), "fixed": true},
+	"egg_cluck": {"clip": "res://assets/audio/cluck.wav", "range": Vector2(0.0, 0.0), "fixed": true},
+	"knock": {"clip": "res://assets/audio/knock.wav", "range": Vector2(0.0, 0.0), "fixed": true},
+	"whistle": {"clip": "res://assets/audio/whistle.wav", "range": Vector2(0.0, 0.0), "fixed": true},
+	"raspberry_1": {"clip": "res://assets/audio/raspberry-1.wav", "range": Vector2(0.0, 0.0), "fixed": true},
+	"raspberry_2": {"clip": "res://assets/audio/raspberry-2.wav", "range": Vector2(0.0, 0.0), "fixed": true},
+	"bell_ting": {"clip": "res://assets/audio/bell-ting.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	# The musical moments (scripts/generate_cues.py, agent-docs/AUDIO.md Motif): each opens
 	# with the After You motif and is played in the level's key (flourish). A stage finished
 	# is the engine's "stage_complete"; the keepsake and level finish are screen moments.

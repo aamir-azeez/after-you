@@ -9,10 +9,12 @@ const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
 const Stock = preload("res://presentation/talk/talk_stock.gd")
 const Room = preload("res://presentation/talk/talk_room.gd")
+const View = preload("res://presentation/talk/talk_view.gd")
 const TOGETHER := 4.2
 ## The level's own view backs off by this much at most to show everybody of a talk, and shows them this share of the screen in
-## from its sides and its top, where Skip and Pause are.
+## from its sides and its top, where Skip and Pause are. Rather than have somebody behind the sticker on the panel it backs off more.
 const BACK_OFF := 1.35
+const BACK_OFF_STICKER := 1.75
 const IN_FROM := Vector2(0.06, 0.1)
 ## With room for it, that view also keeps them over the answers, which stand this far up its right side.
 const UNDER_ANSWERS := 0.46
@@ -82,6 +84,8 @@ const SWING := 15.0
 const SWINGS := [1.0, 0.5, 0.0]
 const SLIDE := 0.25
 const WORTH := 0.1
+## To make room for a window everybody gets this much smaller, the first that is enough.
+const FARTHER := [1.0, 1.15, 1.3, 1.5, 1.75, 2.0]
 ## Nor does it push whoever speaks nearer to the screen's side than it was, past this share of the way there from the middle.
 const ASIDE := 0.25
 ## A view that takes in what a line points at, about this tall, may turn so far for it, and back off.
@@ -125,6 +129,8 @@ var _hushed := false
 var _looked := []
 var _opening := false
 var _wide := {}
+## The shared view moved over for a window, {} without one (clear_side()).
+var _beside := {}
 ## Who shares that view, and the views of those who speak from elsewhere, by id.
 var _round: Array = []
 var _elsewhere := {}
@@ -203,7 +209,7 @@ func _see_the_rest(walks: Dictionary) -> void:
 	_elsewhere = {}
 	if _round.size() == _figures.size(): return
 	if _round.is_empty():
-		_wide = _level_view(_figures.keys())
+		_wide = _with_bystanders(_level_view(_figures.keys()))
 		if _wide.is_empty():
 			for id: String in _figures: _elsewhere[id] = _level_view([id])
 		elif _wide == TalkCamera.of_ortho(_own): _wide = {}
@@ -212,8 +218,16 @@ func _see_the_rest(walks: Dictionary) -> void:
 		if id in _round: continue
 		_elsewhere[id] = _turned([id], walks, _view_of([id], walks), func(_view: Dictionary) -> Array: return [id])
 
+## `view`, or one that also holds the pips it would show cut off or behind the panel though they say nothing, when they fit.
+func _with_bystanders(view: Dictionary) -> Dictionary:
+	if view.is_empty(): return view
+	var by: Array = world.actors.keys().filter(func(id: String) -> bool:
+		return _all.has(id) and not _figures.has(id) and _on_screen(view, _spot(id), _tall(id), _aspect()).intersects(Rect2(-1.0, -1.0, 2.0, 2.0)))
+	var held := {} if by.is_empty() else _level_view(_figures.keys() + by)
+	return view if held.is_empty() else held
+
 ## The level's own view moved along, and backed off if it must, until `ids` stand in it clear of the panel; itself when they
-## do, {} when no view within BACK_OFF holds them.
+## do, {} when no view near enough holds them.
 func _level_view(ids: Array) -> Dictionary:
 	var view := TalkCamera.of_ortho(_own)
 	var up := Vector3(-sin(view.yaw) * sin(view.pitch), cos(view.pitch), -cos(view.yaw) * sin(view.pitch))
@@ -227,13 +241,17 @@ func _level_view(ids: Array) -> Dictionary:
 	var under := 0.0
 	var shown := Vector2.ZERO
 	var high := INF
-	for clear: float in [UNDER_ANSWERS, UNDER_PANEL]:
-		if high <= view.tall * BACK_OFF: break
-		under = clear
-		shown = Vector2(_aspect() * (1.0 - 2.0 * IN_FROM.x), 1.0 - under - IN_FROM.y)
+	var left := 0.0
+	# Low in the picture only where the speaker's face on the panel covers nobody, or else where the panel alone doesn't.
+	for clear: Array in [[IN_FROM.x, UNDER_ANSWERS, BACK_OFF], [_past_sticker(), UNDER_PANEL, BACK_OFF_STICKER], [IN_FROM.x, UNDER_PANEL, BACK_OFF]]:
+		left = clear[0]
+		under = clear[1]
+		shown = Vector2(_aspect() * (1.0 - left - IN_FROM.x), 1.0 - under - IN_FROM.y)
 		high = maxf(view.tall, maxf(box.size.x / shown.x, box.size.y / shown.y))
-	if high > view.tall * BACK_OFF: return {}
-	var room := Rect2(-shown.x * 0.5, under - 0.5, shown.x, shown.y)
+		if high <= view.tall * float(clear[2]): break
+		high = INF
+	if high == INF: return {}
+	var room := Rect2(_aspect() * (left - 0.5), under - 0.5, shown.x, shown.y)
 	room = Rect2(room.position * high, room.size * high)
 	view.aim += across * _into(box.position.x, box.end.x, room.position.x, room.end.x) + up * _into(box.position.y, box.end.y, room.position.y, room.end.y)
 	view.tall = high
@@ -409,6 +427,11 @@ func _view_of(ids: Array, walks: Dictionary, yaw: float = NAN) -> Dictionary:
 	aim += up * (clampf(at_now, top - high * (0.5 - under_bar), low + high * (0.5 - UNDER_PANEL)) - at_now)
 	return TalkCamera.view(aim, yaw, PITCH, high)
 
+## Where the panel's sticker ends, as a part of the screen's width (talk_view.gd _fit()).
+func _past_sticker() -> float:
+	var grown := minf(_aspect() * 720.0 / View.BOX.x, 1.0)
+	return 0.5 + (View.Panel_.LEFT - 48.0 + View.Panel_.STICKER - View.BOX.x * 0.5) * grown / (_aspect() * 720.0)
+
 func _aspect() -> float:
 	var room: Vector2 = world.get_viewport().get_visible_rect().size
 	return room.x / maxf(room.y, 1.0)
@@ -470,13 +493,15 @@ func _here(id: String) -> Array:
 
 ## Everybody is in the picture: before a question, a picture or something big.
 func share() -> void:
-	if _lens != null: _to(_wide if not _wide.is_empty() else TalkCamera.of_ortho(_own), CLOSE_IN)
+	if _lens == null: return
+	var view := _wide if _beside.is_empty() else _beside
+	_to(view if not view.is_empty() else TalkCamera.of_ortho(_own), CLOSE_IN)
 
 ## The view of a line that is no big moment: the shared one, a nearer one for a change, or one with what the line is about.
 ## `other`: somebody else spoke before it, who is here and says something; nobody else is a reason to move. Still all through with
 ## Reduce motion.
 func _look_round(other: bool, calm: int) -> void:
-	if reduced or _round.is_empty() or _view != _wide and not _strayed:
+	if reduced or _round.is_empty() or not _beside.is_empty() or _view != _wide and not _strayed:
 		share()
 		return
 	if _aside != Vector3.INF:
@@ -500,6 +525,28 @@ func _stray(view: Dictionary, soft: bool) -> void:
 	_to(view, CLOSE_IN)
 	_strayed = true
 	_soft = soft
+
+## Keeps a side of the screen, the left before the right, clear for a window as tall as `part` of it (talk_window.gd):
+## everybody, and `also` (places in the level) where they are in the picture, moves over, smaller only as far as it takes.
+## With 0.0 the next line's view is the shared one again.
+func clear_side(part: float, also: Array = []) -> void:
+	_beside = {}
+	if part <= 0.0: return
+	if not _wide.is_empty(): _beside = _moved_over(part, _whole() + also.map(func(at: Vector3) -> Array: return [at, PIP_TALL]).filter(func(mark: Array) -> bool: return not _holding(_wide, _wide.aim, [mark], true).is_empty()))
+	share()
+
+func _moved_over(part: float, marks: Array) -> Dictionary:
+	var across := Vector3(cos(_wide.yaw), 0, -sin(_wide.yaw))
+	for far: float in FARTHER:
+		for way: float in [-1.0, 1.0]:
+			var view := _holding(_wide.merged({"tall": float(_wide.tall) * far}, true), _wide.aim + across * way * RUN_FAR, marks)
+			if view.is_empty(): continue
+			var free := 2.0
+			for mark: Array in marks:
+				var seen := _on_screen(view, mark[0], mark[1], _aspect())
+				free = minf(free, 1.0 + (seen.position.x if way < 0.0 else -seen.end.x))
+			if free >= 2.0 * part / _aspect(): return view
+	return {}
 
 ## Closer to whoever speaks and turned to its face; {} when none shows everybody whole, no face hidden and the speaker no nearer
 ## to the screen's side.

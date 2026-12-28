@@ -1,5 +1,5 @@
 extends RefCounted
-## A short film of The Falls (services/ending_scene.gd): the water past the last island. Who drifts by stays there. Points are
+## A short film of The Falls (services/ending_scene.gd): the water past the last island. Points are
 ## metres from the pool (the dressing's "falls_pool" anchor).
 const DATA := {
 	"film": true,
@@ -10,8 +10,12 @@ const DATA := {
 	},
 	"steps": [
 		{"do": "actor", "id": "crab", "parts": {"MarkWet": true, "MarkOld": false}, "together": true},
-		{"do": "prop", "id": "crab", "to": [-6.7, 0.0, 2.4], "time": 6.0, "ease": "out", "turn": 40},
-		{"do": "camera", "at": [-6.0, 0.25, 2.45], "size": 2.3, "time": 1.3},
-		{"do": "wait", "time": 6.2},
+		{"do": "prop", "id": "crab", "to": [-7.1, 0.0, 2.85], "time": 6.0, "ease": "out", "turn": 40},
+		{"do": "camera", "at": [-6.4, 0.25, 2.45], "size": 2.3, "time": 1.3},
+		{"do": "wait", "time": 1.6},
+		{"do": "sound", "cue": "snooze"},
+		{"do": "wait", "time": 2.4},
+		{"do": "sound", "cue": "snooze"},
+		{"do": "wait", "time": 2.2},
 	],
 }

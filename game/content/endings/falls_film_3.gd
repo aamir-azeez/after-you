@@ -7,7 +7,6 @@ const DATA := {
 	"cast": {"fallback": "p0"},
 	"props": {
 		"keeper": {"shape": "placed", "talker": "keeper"},
-		# On the paper in front of him.
 		"ring": {"shape": "kit", "spec": {"kind": "ink_circle", "radius": 5.5, "variant": 2}, "at": [2.129, 0.345, 4.565], "shown": false, "stays": true},
 	},
 	"steps": [

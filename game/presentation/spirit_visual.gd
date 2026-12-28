@@ -36,6 +36,8 @@ const REUNION_SPARKLE_DURATION := 0.55
 const REUNION_SPARKLE_COUNT := 6
 const CELEBRATION_DURATION := 2.2
 const HEAD_CENTER := Look.HEAD_CENTER
+## Half a pip, leaf and all: what it turns about when it goes head over heels ("flip").
+const FLIP_MIDDLE := 0.47
 ## Marks a Label3D that is part of a pose (the doze's z's), not a label: picture mode keeps it.
 const POSE_PART := &"pose_part"
 ## The torso mesh is built at its size; breathing scales it from here.
@@ -978,17 +980,26 @@ func _apply_pose(amount: float) -> void:
 			flail+=press_rock*2.4
 	var nod := 0.0
 	var felt_tilt := 0.0
+	var felt_leaf := 0.0
 	var spin := 0.0
+	var flip := 0.0
 	if not (_feeling.is_empty() and _doing.is_empty()) and not _reduced_motion:
 		var felt := Feelings.POSE if _feeling.is_empty() else Feelings.body(_feeling,_felt,_feel_stays)
 		if not _doing.is_empty(): felt=Feelings.add(felt,Feelings.act(_doing,_did))
 		facing.position.y+=felt.hop
+		flip=deg_to_rad(felt.flip)
 		upper_body.position.z-=felt.back
 		spin=deg_to_rad(felt.spin)
 		upper_body.rotation+=Vector3(deg_to_rad(felt.lean),spin,deg_to_rad(felt.roll))
 		squash+=1.0-felt.sq
 		nod=deg_to_rad(felt.nod)
 		felt_tilt=deg_to_rad(felt.tilt)
+		felt_leaf=deg_to_rad(felt.leaf)
+	# Head over heels, the whole pip about its own middle, so it lands with its head on the floor and its feet on top.
+	if flip!=0.0 or facing.rotation.z!=0.0:
+		facing.rotation.z=flip
+		var turned := Basis(Vector3.UP,facing.rotation.y)*Vector3(FLIP_MIDDLE*sin(flip),0.0,0.0)
+		facing.position=Vector3(turned.x,facing.position.y+FLIP_MIDDLE*(1.0-cos(flip)),turned.z)
 	if not _reduced_motion:
 		squash+=1.0-Feelings.word(_word,Feelings.BOB)
 		squash+=Motion.kick(start_age,START_CROUCH)*0.1-Motion.kick(start_age-START_CROUCH,START_STRETCH)*0.06
@@ -1026,7 +1037,7 @@ func _apply_pose(amount: float) -> void:
 	face.rotation=Vector3(nod,rest.head_yaw,tilt)
 	sprout.position=HEAD_CENTER+rise+Basis(Vector3.UP,rest.head_yaw)*Basis(Vector3.RIGHT,nod)*Basis(Vector3.BACK,tilt)*(SPROUT_REST+_leaf_lift-HEAD_CENTER)
 	# The leaf swings on past the head's nod: it lags, then catches up.
-	sprout.rotation=Vector3(nod*1.6-(Motion.settle(stop_age-0.08,0.1,2.2,5.0) if stop_age<MOTION_EVENT_END and not _reduced_motion else 0.0),rest.head_yaw,SPROUT_LEAN+tilt+step*LEAF_STEP_ROLL*amount+settle*LEAF_SETTLE+rest.sprout_roll+flail)
+	sprout.rotation=Vector3(nod*1.6-(Motion.settle(stop_age-0.08,0.1,2.2,5.0) if stop_age<MOTION_EVENT_END and not _reduced_motion else 0.0),rest.head_yaw,SPROUT_LEAN+tilt+step*LEAF_STEP_ROLL*amount+settle*LEAF_SETTLE+rest.sprout_roll+flail+felt_leaf)
 	# A glance adds to the eyes' attention, up to the reach that attention has:
 	# glancing toward a partner off to one side turns the head, not the eyes.
 	var look := (_look+rest.look).clamp(-Vector2.ONE,Vector2.ONE)
@@ -1179,7 +1190,7 @@ func _advance_feeling(delta: float) -> void:
 ## already. `aim`: whoever it does it to (m), Vector3.INF for nobody. `landed` is called at each of its hits. Only the drawing
 ## moves, walking on ends it, and with Reduce motion nothing does.
 func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, over := false) -> void:
-	if reduced or over: return
+	if reduced or (over and not row.has("hold_at")): return
 	if str(row.get("play","")) == "bonk":
 		var away := Vector2(global_position.x-aim.x,global_position.z-aim.z) if aim!=Vector3.INF else -Vector2(sin(facing.rotation.y),cos(facing.rotation.y))
 		play_bonk(away.normalized(), false)
@@ -1188,7 +1199,7 @@ func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, o
 		play_lick()
 		return
 	_doing=row
-	_did=0.0
+	_did=float(row.hold_at) if over else 0.0
 	_landed=landed
 	if row.has("mood"): show_expression(Feelings.entry(row.mood).face, TalkActions.length(row.act))
 
@@ -1197,6 +1208,10 @@ func say_word() -> void:
 	_word=0.0
 
 func end_action() -> void:
+	# One with "hold_at" stays as it is at that second until it is let go, and only then comes out of it.
+	if _doing.has("hold_at") and _did<=float(_doing.hold_at):
+		_doing=_doing.merged({"held":false},true)
+		return
 	_doing={}
 
 ## A pip holds no pose past its line.
@@ -1212,6 +1227,7 @@ func landing() -> bool:
 func _advance_action(delta: float) -> void:
 	var was := _did
 	_did+=delta
+	if _doing.has("hold_at") and _doing.get("held",true): _did=minf(_did,float(_doing.hold_at))
 	for _hit in TalkActions.hits(_doing,was,_did):
 		if _landed.is_valid(): _landed.call()
 	if _did>=TalkActions.length(_doing.act) or motion_blend>0.5: _doing={}

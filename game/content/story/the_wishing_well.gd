@@ -1,11 +1,35 @@
 extends RefCounted
 ## What the story puts into the level, over its dressing. Fields: content/story/layer.gd.
+
+const BED := [-430, 353]
+## Behind the bed, and out beside it.
+const HIDDEN := [-430, 312]
+
 const DATA := {
+	"talkers": {"crab": {"*": {"at": HIDDEN, "surface": "garden", "y": -14, "yaw": 0, "parts": {"MarkClaw": true}}}},
+	"props": {"*": [
+		# A vegetable bed off the front of the path, on a patch of ground of its own, a step from where the pips start.
+		{"kind": "bank", "rect": [-510, 292, -250, 388], "surface": "garden", "y": -12, "height": 15, "side": "7d6a55", "top": "6b5240"},
+		{"kind": "story_bit", "model": "story_bits", "part": "veg_bed", "name": "VegBed", "at": BED, "surface": "garden", "size": 1.1, "anchor": "veg_bed"},
+		{"kind": "ink_steps", "points": [[-190, 262], [-270, 256], [-344, 266]], "surface": "garden", "y": 0.8},
+		# The stream: off a spout on the platform, past its edge and over the lip (presentation/kit/story_stream.gd).
+		{"kind": "stream", "at": [2725, 10], "surface": "tower", "y": 20, "anchor": "stream", "holds": ["tower", "winch", "winch-landing"], "site": {"spring": [22.95, -0.55], "floor": 1.6, "edge": 23.36, "bank": "blocks", "rim": "bcae90", "top": "c4b89d", "rock": [[0.44, 0.98, "9a8d76"], [0.465, 0.98, "6d6656"], [0.84, 0.95, "9a8d76"], [0.865, 0.95, "6d6656"]], "deep": [3.05, 1.35, 0.72, "9a8d76"], "tuck": 0.2}},
+	]},
+	"riders": {
+		"cabbage_ringed": {"on": "VegBed", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cabbage_ringed", "size": 0.955}, "at": [0, 0.109, 0]},
+		"cabbage_left": {"on": "VegBed", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cabbage", "size": 0.82}, "at": [-0.51, 0.109, 0]},
+		"cabbage_right": {"on": "VegBed", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cabbage", "size": 0.864}, "at": [0.51, 0.109, 0]},
+		"frog": {"on": "motion:bucket", "spec": {"kind": "story_bit", "model": "keepsake_fog_lantern", "part": "marsh_frog", "name": "WellFrog", "size": 1.35, "colors": {"frog": "7fa36a", "eye": "3a2e2a"}}, "at": [-0.3, 0.2, 0.22]},
+	},
 	"places": {
 		"well_1": {"on": "pad:bucket-rope"},
 	},
 	"pictures": {
-		"open": [{"kind": "film", "look": "well_film_1"}],
+		"open": [{"kind": "film", "look": "well_film_1"}, {"kind": "film", "look": "well_film_2", "at": [9]}],
 		"stage_done:go-on-ahead": [{"kind": "window", "look": "window_7"}],
+		"done": [{"kind": "film", "look": "well_film_4", "at": [1]},
+			{"kind": "film", "look": "well_film_3", "at": [3, 0, 0]}, {"kind": "film", "look": "well_film_3", "at": [3, 1, 1]},
+			{"kind": "film", "look": "well_film_3", "at": [3, 2, 0]}, {"kind": "film", "look": "well_film_3", "at": [3, 3, 0]},
+			{"kind": "film", "look": "well_film_4", "at": [4]}, {"kind": "film", "look": "well_film_5", "at": [6]}],
 	},
 }

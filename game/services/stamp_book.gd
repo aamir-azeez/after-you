@@ -12,8 +12,9 @@ const VERSION := 1
 ## The rule, by level id (a key before "@"):
 ##   "opens_after"  clearing this level shows the book, and its Home button
 ##   "ring_always"  never get a picture stamp
+##   "given"        marked as had when the level is finished, so none lands on the finish card
 ##   "scene"        the talk played the first time the book is opened, in the "opens_after" level's talk file (its id there)
-const RULE := {"opens_after": "fog-marsh", "ring_always": ["fog-marsh"], "scene": "marsh_4"}
+const RULE := {"opens_after": "fog-marsh", "ring_always": ["fog-marsh"], "given": ["sleeping-lighthouse"], "scene": "marsh_4"}
 ## How many unfinished rooms are remembered at most.
 const MOST_ROOMS := 64
 const EMPTY := "empty"
@@ -52,6 +53,14 @@ static func adopt(pictures: Dictionary) -> bool:
 static func is_open() -> bool:
 	return on() and _load().open
 
+## True the one time the book is to open by itself, on the first visit Home has with it.
+static func offer() -> bool:
+	if not is_open(): return false
+	var data := _load()
+	if data.offered: return false
+	data.offered = true
+	return _save(data)
+
 ## Home's look at the levels cleared so far: the book is there once the level it opens after is among them.
 static func sync(cleared: Array) -> void:
 	if not on() or RULE.opens_after not in cleared: return
@@ -77,6 +86,7 @@ static func finished(key: String, here: bool, room: String = "") -> void:
 	if not here and not waited: return
 	var level := key.get_slice("@", 0)
 	if level == RULE.opens_after: data.open = true
+	elif level in RULE.given: data.pictures[level] = true
 	elif data.open and level not in RULE.ring_always and not data.pictures.has(level): data.pictures[level] = false
 	_save(data)
 
@@ -96,12 +106,12 @@ static func landed(key: String) -> void:
 	data.pictures[level] = true
 	_save(data)
 
-## {"open", "pictures": {level: whether it landed}, "waiting": {room: level}}. A missing or broken file reads as none.
+## {"open", "offered": it has opened by itself, "pictures": {level: whether it landed}, "waiting": {room: level}}. A missing or broken file reads as none.
 static func _load() -> Dictionary:
 	var parsed: Variant = AtomicFile.read_json(_path, func(value: Variant) -> bool:
 		return value is Dictionary and Typed.equal(value.get("version"), VERSION) and value.get("open") is bool and value.get("pictures") is Dictionary and value.get("waiting") is Dictionary)
-	if not parsed is Dictionary: return {"open": false, "pictures": {}, "waiting": {}}
-	return {"open": parsed.open, "pictures": parsed.pictures, "waiting": parsed.waiting}
+	if not parsed is Dictionary: return {"open": false, "offered": false, "pictures": {}, "waiting": {}}
+	return {"open": parsed.open, "offered": parsed.get("offered") == true, "pictures": parsed.pictures, "waiting": parsed.waiting}
 
 static func _save(data: Dictionary) -> bool:
 	data.version = VERSION

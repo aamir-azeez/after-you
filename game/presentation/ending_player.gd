@@ -207,6 +207,9 @@ const TURN_BACK := 0.35
 ## The talk the scene waits for ("" none), and those it has had (kept by the flow over a missed jump: `told`).
 var _talk := ""
 var told: Dictionary = {}
+## The scene and what it was compiled from, for a stretch that is left out (_pass_by).
+var _data: Dictionary = {}
+var _at: Dictionary = {}
 ## The picture of a talk the scene is drawing: {"id", "until", "then"}, {} for none; and the seconds its talks have taken, on
 ## which what only looks alive keeps going.
 var _drawing := {}
@@ -218,6 +221,15 @@ var _glide := 0.0
 const GLIDE := 0.7
 ## The way each pip faced as the scene began, by role.
 var _began_facing: Dictionary = {}
+## What a film leaves changed only until its talk is over ("stays": "talk"), and how each stood (restore_talk_left).
+const TALK_LEFT := "talk_left"
+const TALK_REST := "talk_rest"
+const TALK_MADE := "talk_made"
+## Films inside a talk (content/endings): "perch": {role: rest pose, "" standing} leaves that pip where the film put it until the
+## talk is over, "keeps": true leaves the view where the film ended, and "walks": {prop id: [[x, y, z] from the origin, m/s]}
+## sends a character off once the film is over.
+const PERCHED := "talk_perched"
+const STILL := "talk_still"
 ## Where such a node stood before any scene moved it, on the node.
 const REST_META := "ending_rest"
 ## A prop a scene left in the level: its id. The scene played again builds its own.
@@ -227,6 +239,9 @@ var _film := false
 var _kept := {}
 ## The black a film inside a talk starts and ends behind (presentation/talk/talk_curtain.gd), shut as it starts.
 var curtain: Control
+var _keeps := false
+var _perch := {}
+var _walks_after := {}
 var _shutting := false
 
 ## Starts `data` in `world`, cast from `snapshot` (the final one shown), with
@@ -235,6 +250,10 @@ var _shutting := false
 func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Control = null) -> bool:
 	if playing or not is_instance_valid(world) or not EndingScene.check(data).is_empty(): return false
 	data = EndingScene.whole(data)
+	let_go_still(world.get_tree())
+	_keeps = bool(data.get("keeps", false))
+	_perch = data.get("perch", {})
+	_walks_after = data.get("walks", {})
 	slots = EndingScene.cast(data, snapshot)
 	var actors: Dictionary = world.get("actors") if world.get("actors") is Dictionary else {}
 	if not actors.has(slots.carrier) or not actors.has(slots.other): return false
@@ -309,10 +328,12 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 			(pieces[id] as RefCounted).reduced_motion = reduced_motion
 			(pieces[id] as RefCounted).call("set_open", true, reduced_motion)
 	compiled["origin_point"] = at.origin
+	_data = data
+	_at = at
 	_stone_hops.rows = EndingScene.hop_rows(data, at.origin)
 	_build_props(data.get("props", {}))
 	for id: String in data.get("props", {}):
-		if (data.props[id] as Dictionary).has("on") and _props.has(id): _wear(id, data.props[id])
+		if (data.props[id] as Dictionary).get("on") is String and _props.has(id): _wear(id, data.props[id])
 	_ring_floats()
 	if overlay != null: _build_layer(overlay)
 	t = 0.0
@@ -372,6 +393,37 @@ func _give_lens(ended: Dictionary) -> void:
 	if not unseen: _lens.go(_lens_was, GLIDE)
 	_lens = null
 
+## The view stays as the scene's camera has it now, by a camera of its own: the talk's camera goes on unseen under it.
+func _stay_here() -> void:
+	var own: Camera3D = _world.get("camera")
+	if not is_instance_valid(_lens) or not is_instance_valid(own): return
+	var still := Camera3D.new()
+	_world.add_child(still)
+	still.global_transform = own.global_transform
+	still.projection = own.projection
+	still.size = own.size
+	still.keep_aspect = own.keep_aspect
+	still.h_offset = own.h_offset
+	still.v_offset = own.v_offset
+	still.near = own.near
+	still.far = own.far
+	still.environment = own.environment
+	still.set_meta("lens", _lens)
+	still.set_meta("view", TalkCamera.of_ortho(own))
+	still.add_to_group(STILL)
+	still.current = true
+	_lens = null
+
+## Back to the talk's own camera, which goes on from the view that was kept.
+static func let_go_still(tree: SceneTree) -> void:
+	for still: Camera3D in tree.get_nodes_in_group(STILL):
+		still.remove_from_group(STILL)
+		var lens: Variant = still.get_meta("lens")
+		if still.current and is_instance_valid(lens):
+			lens.cut(still.get_meta("view"))
+			lens.current = true
+		still.queue_free()
+
 ## Where the play ends: the scene's stop, else the end of its steps.
 func duration() -> float:
 	var stop := float(compiled.get("stop", -1.0))
@@ -396,6 +448,8 @@ func answer() -> bool:
 ## A frame moves the scene on by at most this (seconds), so a hitch or the app
 ## coming back never jumps a must-watch scene to its end unseen.
 const LONGEST_FRAME := 0.1
+## A character's feet in a scene are this much louder (dB) than a pip's in play, so they come out over the river: they are what is told.
+const FEET := 27.0
 
 func _process(delta: float) -> void:
 	if not playing: return
@@ -473,6 +527,8 @@ func draws() -> bool:
 func draw_picture(then: Callable) -> void:
 	_drawing = {"id": _talk, "until": EndingScene.talk_on_after(compiled, t), "then": then}
 	_goes_on()
+	# The view goes straight to where the picture opens, never by way of the last one.
+	_see(EndingScene.state(compiled, t + EndingScene.TALK_GAP).camera)
 	_take_lens()
 
 func _drawn() -> void:
@@ -480,6 +536,7 @@ func _drawn() -> void:
 	_drawing = {}
 	_glide = 0.0
 	_stand_for(drawing.id)
+	if _keeps: _stay_here()
 	_give_lens(TalkCamera.of_ortho(_world.get("camera")) if is_instance_valid(_world.get("camera")) else {})
 	drawing.then.call()
 
@@ -500,10 +557,25 @@ func _stand_for(id: String) -> void:
 	_layer_under(true)
 
 func _talk_over(id: String) -> void:
-	if playing and _talk == id: _goes_on()
+	if not playing or _talk != id: return
+	_pass_by()
+	_goes_on()
+
+## The stretches drawn only when the talk asks for their picture ("talk_on" with "asked") are left out once the talk is over
+## without having asked. All before stays as it was, so the clock goes on from where it stands.
+func _pass_by() -> void:
+	var next := EndingScene.talk_on_after(compiled, t)
+	if next < 0.0: return
+	var without := EndingScene.without_asked(_data, compiled.talk_ons.find(next))
+	if without.is_empty(): return
+	_data = without
+	var origin: Vector3 = compiled.origin_point
+	compiled = EndingScene.compile(_data, _at)
+	compiled["origin_point"] = origin
 
 func _goes_on() -> void:
 	_talk = ""
+	let_go_still(_world.get_tree())
 	_layer_under(false)
 	# Whoever turned to somebody in it turns back to where the scene has them.
 	var now: Dictionary = EndingScene.state(compiled, t)
@@ -607,10 +679,29 @@ func _local(node: Node3D) -> Vector3:
 func _from() -> Vector3:
 	return _world.camera_from() if _world.has_method("camera_from") else ViewFit.CAMERA_FROM
 
+## Puts the world's camera at `view` (EndingScene.state "camera").
+func _see(view: Dictionary) -> void:
+	var camera: Camera3D = _world.get("camera")
+	if not is_instance_valid(camera): return
+	var center: Vector3 = view.center
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.position = center + EndingScene.view_from(_from(), float(view.get("orbit", 0.0)), float(view.get("tilt", 0.0)))
+	camera.look_at(_world.to_global(center))
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.size = ViewFit.viewport(float(view["size"]), _world)
+	# A shake sways the view like a big change's, and its settings turn it off.
+	var sway: Vector2 = view.get("shake", Vector2.ZERO) * camera.size
+	if sway != Vector2.ZERO and not reduced_motion and _world.get("big_change_shake") != false: camera.position += camera.basis.x * sway.x + camera.basis.y * sway.y
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+
 func _fire(from: float, to: float) -> void:
 	for event: Dictionary in EndingScene.events_between(compiled, from, to):
 		if event.kind == "sound":
 			if is_instance_valid(soundscape) and soundscape.has_method("play_fixed_cue"): soundscape.play_fixed_cue(event.cue, event.variant)
+			continue
+		if event.kind == "footfall":
+			if is_instance_valid(soundscape) and soundscape.has_method("play_footstep"): soundscape.play_footstep("", event.ground, FEET)
 			continue
 		if event.kind == "splash":
 			_bursts.append(SplashBurst.start(_root, event.point, float(event.size), reduced_motion))
@@ -668,19 +759,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 	if _world.has_method("update_spirit_attention"): _world.update_spirit_attention()
 	if not _bursts.is_empty():
 		_bursts = _bursts.filter(func(burst: RefCounted) -> bool: return burst.advance(delta))
-	var camera: Camera3D = _world.get("camera")
-	if is_instance_valid(camera):
-		var center: Vector3 = now.camera.center
-		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		camera.position = center + EndingScene.view_from(_from(), float(now.camera.get("orbit", 0.0)), float(now.camera.get("tilt", 0.0)))
-		camera.look_at(_world.to_global(center))
-		camera.keep_aspect = Camera3D.KEEP_HEIGHT
-		camera.size = ViewFit.viewport(float(now.camera.size), _world)
-		# A shake sways the view like a big change's, and its settings turn it off.
-		var sway: Vector2 = now.camera.get("shake", Vector2.ZERO) * camera.size
-		if sway != Vector2.ZERO and not reduced_motion and _world.get("big_change_shake") != false: camera.position += camera.basis.x * sway.x + camera.basis.y * sway.y
-		camera.h_offset = 0.0
-		camera.v_offset = 0.0
+	_see(now.camera)
 	# The world's frame is paused, so the space behind it moves on here, on the
 	# scene's clock and with the scene's camera (kit/space_backdrop.gd).
 	if _world.has_method("advance_backdrop"): _world.advance_backdrop(delta)
@@ -709,6 +788,10 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		node.visible = prop.shown and (float(prop.alpha) > 0.0 or kind in ["ring", "rope"])
 		node.position = prop.position
 		node.rotation.y = float(node.get_meta("yaw", 0.0)) + float(prop.spin)
+		# What a pip wears (stays, with a place "on" it) is on it from the moment it shows.
+		if spec.has("on") and str(spec.get("stays", "")) in EndingScene.ROLES:
+			var on: Array = spec.on
+			node.global_transform = _world.actors[slots[str(spec.stays)]].upper_body.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(float(on[0]), float(on[1]), float(on[2])))
 		if spec.has("floats"): _float(node, spec, float(prop.afloat_age))
 		if kind not in ["ring", "rope", "outline"]: node.scale = Vector3.ONE * float(prop.scale) * float(_carry_factors.get(id, 1.0))
 		if prop.posed and kind not in ["ring", "rope", "outline", "item"]:
@@ -794,6 +877,7 @@ func _build_props(specs: Dictionary) -> void:
 		if str(spec.shape) == "actor":
 			_bring_in(id, spec)
 			continue
+		_drop_left(id)
 		if str(spec.shape) == "item":
 			_build_item(id, spec)
 			continue
@@ -897,11 +981,19 @@ func _shadow_prop(id: String, spec: Dictionary) -> Node3D:
 func _wear(id: String, spec: Dictionary) -> void:
 	var node: Node3D = _props[id]
 	_props.erase(id)
-	node.reparent(_world.actors[slots[str(spec.on)]].upper_body, false)
 	var at: Array = spec.get("at", [0, 0, 0])
 	var lean: Array = spec.get("rot", [0, 0, 0])
-	node.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
-	node.rotation_degrees = Vector3(float(lean[0]), float(lean[1]), float(lean[2]))
+	var turned := Basis.from_euler(Vector3(deg_to_rad(float(lean[0])), deg_to_rad(float(lean[1])), deg_to_rad(float(lean[2]))))
+	var placed := Transform3D(turned, Vector3(float(at[0]), float(at[1]), float(at[2])))
+	var wearer := str(spec.on)
+	if slots.has(wearer): node.reparent(_world.actors[slots[wearer]].upper_body, false)
+	else:
+		# On a part of a character, "at" from its feet as it stands: it moves with that part from here.
+		var character: Node3D = _placed[wearer]
+		var part: Node3D = character.find_child(str(spec.part), true, false)
+		node.reparent(part, false)
+		placed = (character.global_transform.affine_inverse() * part.global_transform).affine_inverse() * placed
+	node.transform = placed
 	node.visible = true
 	_worn.append(node)
 
@@ -985,6 +1077,7 @@ func _standing(spec: Dictionary) -> Node3D:
 static func standing(world: Node3D, spec: Dictionary) -> Node3D:
 	if spec.has("node"): return world.find_child(str(spec.node), true, false) as Node3D
 	if spec.has("talker"): return (world.get("talkers") as Dictionary).get(str(spec.talker)) if world.get("talkers") is Dictionary else null
+	if spec.has("ball"): return world.call("ball_node", str(spec.ball)) if world.has_method("ball_node") else null
 	var item: Node3D = world.call("item_node", str(spec.item)) if world.has_method("item_node") else null
 	# A part of that item, looked for inside it: the sign on a goal stands a second one of the same model.
 	if item == null or not spec.has("part"): return item
@@ -1033,23 +1126,78 @@ func _bring_in(id: String, spec: Dictionary) -> void:
 	_root.add_child(node)
 	node.position = compiled.props[id].start
 	node.setup(str(spec.character), float(compiled.props[id].stand_yaw))
+	# Parts of its model turned about their own middle ("over").
+	for part: String in spec.get("over", []):
+		for held: MeshInstance3D in node.find_children(part, "MeshInstance3D", true, false):
+			held.transform = held.transform * Transform3D(Basis(Vector3.RIGHT, PI), held.mesh.get_aabb().get_center() * Vector3(0, 2, 2))
 	_note_rest(node)
 	_placed[id] = node
 	if known is Dictionary and not known.has(str(spec.character)):
 		known[str(spec.character)] = node
 		_brought[id] = str(spec.character)
 
+## Puts back what the films of a talk left changed for as long as it lasted.
+static func restore_talk_left(tree: SceneTree) -> void:
+	let_go_still(tree)
+	for world: Node in tree.get_nodes_in_group(PERCHED):
+		var homes: Dictionary = world.get_meta(PERCHED)
+		for slot: String in homes:
+			world.actor_targets[slot] = homes[slot]
+			world.actors[slot].ground_shadow.visible = true
+		world.remove_meta(PERCHED)
+		world.remove_from_group(PERCHED)
+	for node: Node3D in tree.get_nodes_in_group(TALK_LEFT):
+		node.transform = node.get_meta(TALK_REST)
+		node.remove_meta(TALK_REST)
+		node.remove_from_group(TALK_LEFT)
+	for node: Node in tree.get_nodes_in_group(TALK_MADE): node.queue_free()
+
+## Pips the film leaves somewhere, and characters it sends off.
+func _leave_perched(sent: Dictionary) -> void:
+	var homes: Dictionary = _world.get_meta(PERCHED, {})
+	for role: String in _perch:
+		var slot: String = slots[role]
+		var actor: Node3D = _world.actors[slot]
+		if not homes.has(slot): homes[slot] = _world.actor_targets[slot]
+		_world.actor_targets[slot] = actor.position
+		# No shadow floating round whoever sits up on something.
+		actor.ground_shadow.visible = actor.position.y - (homes[slot] as Vector3).y < 0.1
+		actor.set_pose(StringName(str(_perch[role])) if str(_perch[role]) != "" else SpiritIdle.REST, {}, true)
+	if not homes.is_empty():
+		_world.set_meta(PERCHED, homes)
+		_world.add_to_group(PERCHED)
+	for id: String in sent:
+		if not is_instance_valid(sent[id]): continue
+		var row: Array = _walks_after[id]
+		var to: Vector3 = (compiled.origin_point as Vector3) + Vector3(row[0][0], row[0][1], row[0][2])
+		sent[id].walk_to(_world.to_global(to), float(row[1]))
+
 ## The scene is over: put back, or left as it is when it "stays".
 func _leave_placed() -> void:
 	for id: String in _placed:
 		var node: Node3D = _placed[id]
 		if not is_instance_valid(node): continue
-		if not bool(compiled_specs[id].get("stays", false)):
+		var stays: Variant = compiled_specs[id].get("stays", false)
+		if str(stays) == "talk":
+			if not node.has_meta(TALK_REST):
+				node.set_meta(TALK_REST, node.get_meta(REST_META))
+				node.add_to_group(TALK_LEFT)
+		elif not bool(stays):
 			node.transform = node.get_meta(REST_META)
 			if node.has_method("act"): node.visible = true
 		elif node.has_method("stand"): node.call("stand")
 	for id: String in _props:
-		if not (compiled_specs[id].has("spec") and bool(compiled_specs[id].get("stays", false))): continue
+		var stays: Variant = compiled_specs[id].get("stays", false)
+		if str(stays) == "false": continue
+		if str(stays) == "talk": _props[id].add_to_group(TALK_MADE)
+		# On a pip: it goes along from here on, at the spec's "on" from its feet, facing out of its back.
+		if str(stays) in EndingScene.ROLES:
+			var on: Array = compiled_specs[id].on
+			_props[id].reparent(_world.actors[slots[str(stays)]].upper_body, false)
+			_props[id].position = Vector3(float(on[0]), float(on[1]), float(on[2]))
+			_props[id].rotation = Vector3(0, PI, 0)
+			_props[id].set_meta(LEFT_META, id)
+			continue
 		_props[id].reparent(_world.terrain)
 		_props[id].set_meta(LEFT_META, id)
 	for id: String in _brought:
@@ -1187,10 +1335,16 @@ func _place_motes(node: Node3D, level: float) -> void:
 		sprite.visible = float(mote.size) > 0.001
 		index += 1
 
+## Takes away the prop `id` that this scene left before, in the level or on a pip.
+func _drop_left(id: String) -> void:
+	var homes: Array = [_world.terrain]
+	for actor: Node3D in _world.actors.values(): homes.append(actor.upper_body)
+	for home: Node in homes:
+		for left: Node in home.get_children():
+			if left.get_meta(LEFT_META, "") == id: left.free()
+
 ## A dressing prop (EndingScene: shape "kit"), built as a level builds it.
 func _kit_prop(id: String, spec: Dictionary) -> Node3D:
-	for left: Node in _world.terrain.get_children():
-		if left.get_meta(LEFT_META, "") == id: left.free()
 	var holder := Node3D.new()
 	holder.name = id
 	holder.set_meta("ending_prop", id)
@@ -1205,7 +1359,7 @@ func _kit_prop(id: String, spec: Dictionary) -> Node3D:
 ## its own see-through copy of the palette look when it fades.
 func _model_prop(id: String, spec: Dictionary) -> Node3D:
 	var colors: Dictionary = {}
-	for slot: String in spec.get("colors", {}): colors[slot] = Color(str(spec.colors[slot]))
+	for slot: String in spec.get("colors", {}): colors[slot] = Color(spec.colors[slot])
 	# A plain container carries the prop (its place, turn and size), so its contact shadow can be marked on it.
 	var holder := Node3D.new()
 	holder.name = id
@@ -1575,6 +1729,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 	var camera: Camera3D = _world.get("camera")
 	var ended := TalkCamera.of_ortho(camera) if is_instance_valid(camera) else {}
 	if not _film and watched: _world.set_meta(TalkCamera.FROM_META, {"frame": Engine.get_process_frames(), "view": ended})
+	if _keeps and watched: _stay_here()
 	if is_instance_valid(camera) and _held.has("camera"):
 		var kept: Dictionary = _held.camera
 		camera.projection = kept.projection
@@ -1600,7 +1755,10 @@ func _end(watched: bool, tell: bool = true) -> void:
 	_struck.clear()
 	for fade: RefCounted in _item_fades.values(): fade.restore()
 	_item_fades.clear()
+	var sent := {}
+	for id: String in _walks_after: sent[id] = _placed.get(id)
 	_leave_placed()
+	_leave_perched(sent)
 	if is_instance_valid(_root): _root.queue_free()
 	for node: Node3D in _worn:
 		if is_instance_valid(node): node.queue_free()

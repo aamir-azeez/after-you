@@ -5,10 +5,10 @@ extends Control
 ## A look is two files in assets/talk/window: <look>.webp, its square drawings in a row, made beforehand (so it costs the level
 ## no triangles), and <look>.json: {"holds": seconds each drawing is held, "loop": it goes round again (else the last one stays), "rang":
 ## the drawing on which the bell's sound arrives (rings travel from the bell until then), "shoved": pushed wide a moment after it
-## opened, "pips": {slot: [x, y]}: the players' own two pips stand there (parts of the frame, at their feet)}. A variant is
+## opened, "scenes": the drawings a new scene starts with, 0 first, when it shows more than one, "pips": {slot: [x, y]}: the players' own two pips stand there (parts of the frame, at their feet)}. A variant is
 ## <look>_<variant>.webp with the look's own .json, or its own; one that is not drawn yet is the plain look.
 ##
-## The talk goes on once all of it was seen (`played`), and it stays up until close(): seen at its full size for FULL at least,
+## The talk goes on once all of it was seen (`played`), and it stays up until close(): each scene of it for FULL at least,
 ## and its last drawing for LAST (held()). Reduce motion shows the last drawing, still.
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
@@ -23,11 +23,13 @@ const PIP_FOV := 28.0
 const PIP_YAW := -0.45
 ## The window's side as a part of the safe area's height, the first with room for it, and the air between it and the bell or
 ## the screen's edge. It is looked for this far apart.
-const SIDES := [0.6, 0.54, 0.48, 0.42]
+const SIDES := [0.72, 0.66, 0.6, 0.54, 0.48, 0.42]
+## How tall a one it can be over the panel, for which the talk's camera makes room as it does for the biggest without.
+const OVER_WORDS := 0.54
 const GAP := 0.05
 const LOOK := 0.08
 const POP := 0.32
-const FULL := 2.5
+const FULL := 3.5
 const LAST := 1.2
 ## When a shoved one is pushed wide, and how long that takes.
 const SHOVE := 0.75
@@ -88,11 +90,20 @@ func close() -> void:
 	_shut = 0.0
 	if reduced or not visible: queue_free()
 
-## `look_rows` with its last drawing held long enough for a look at all of it.
+## The part of the screen's height it wants for itself, air and all.
+static func room(words: bool) -> float:
+	return (OVER_WORDS if words else float(SIDES[0])) + GAP * 2.0
+
+## `look_rows` with the last drawing of each scene held long enough for a look at all of it.
 static func held(look_rows: Dictionary) -> Dictionary:
 	if look_rows.get("loop", false): return look_rows
 	var holds: Array = look_rows.holds.duplicate()
-	holds[-1] = maxf(maxf(holds[-1], LAST), _grown_at(look_rows) + FULL - (length(look_rows) - float(holds[-1])))
+	holds[-1] = maxf(holds[-1], LAST)
+	var starts: Array = look_rows.get("scenes", [0])
+	for index in starts.size():
+		var last: int = (holds.size() if index == starts.size() - 1 else int(starts[index + 1])) - 1
+		var takes := length({"holds": holds.slice(int(starts[index]), last + 1)})
+		holds[last] += maxf(0.0, FULL + (_grown_at(look_rows) if index == 0 else 0.0) - takes)
 	return look_rows.merged({"holds": holds}, true)
 
 ## When it has its full size.

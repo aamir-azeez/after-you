@@ -122,6 +122,9 @@ func _cues() -> void:
 	_same(play.call({"on": "selector:*"}, [_state(0), _state(0, {"events": ["selector:mirror"]}), _state(0, {"events": ["selector:other"]})]), 1, "Any event of a kind, once")
 	var ball := func(x: int) -> Dictionary: return _state(0, {"props": {"ball": {"x": x, "z": 0}}})
 	_same([play.call({"on": "ball:rolled"}, [ball.call(5), ball.call(5)]), play.call({"on": "ball:rolled"}, [ball.call(5), ball.call(6), ball.call(7)])], [0, 1], "A ball that moves has rolled")
+	var rode := {"on": "rode:wheel", "surface": ["low", "high"]}
+	var on := func(floor: String) -> Dictionary: return _state(0, {"events": ["rode:wheel"], "players": {"p0": {"x": 0, "z": 0, "surface_id": floor}, "p1": {"x": 0, "z": 0, "surface_id": "high"}}})
+	_same([play.call(rode, [on.call("a")]), play.call(rode, [on.call("a"), on.call("high")]), play.call(rode, [on.call("low")])], [0, 1, 1], "What a ride sets off waits for the live pip to ride")
 
 ## The one switch turns all of a level's story on or off.
 func _switched(key: String, file: String) -> void:
@@ -157,7 +160,7 @@ func _story(key: String, level: Dictionary, story: Dictionary) -> void:
 		if story.has(scene): _same(EndingScene.check(load("res://content/endings/%s.gd" % story[scene]).DATA), "", "%s's %s plays" % [key, scene])
 	for trigger: String in story.get("pictures", {}):
 		_due(key, level, trigger, TalkScript.cue(trigger).merged(story.get("places", {}).get(trigger, {}), true))
-		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or (look.kind in ["film", "window"] and not look.look.is_empty()), "%s, %s: a picture is a film or a window" % [key, trigger])
+		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or look.keys() == ["at"] or str(look.get("kind", "")) == "sound" or (str(look.get("kind", "")) in ["film", "window"] and not str(look.get("look", "")).is_empty()), "%s, %s: a picture is a film or a window" % [key, trigger])
 
 ## The props of the story that placing left out of the level (content/dressing/placement.gd settle()), as "stage: kind at".
 static func _left_out(key: String, story: Dictionary, stages: Array) -> Array:
@@ -186,7 +189,8 @@ func _due(key: String, level: Dictionary, trigger: String, cue: Dictionary) -> v
 	var has := func(lists: Array) -> bool:
 		return ([level] + stages).any(func(part: Dictionary) -> bool: return lists.any(func(list: String) -> bool: return part.get(list, []).any(func(piece: Dictionary) -> bool: return id == "*" or str(piece.id) == id)))
 	var floors := ["islands", "bridges", "stairs"]
-	if cue.has("surface"): _check(level.islands.any(func(floor: Dictionary) -> bool: return floor.id == cue.surface), label)
+	for floor: Variant in (cue.surface if cue.get("surface") is Array else [cue.surface] if cue.has("surface") else []):
+		_check(([level] + stages).any(func(part: Dictionary) -> bool: return floors.any(func(list: String) -> bool: return part.get(list, []).any(func(piece: Dictionary) -> bool: return piece.id == floor))), label)
 	match on.get_slice(":", 0):
 		"open", "stage_open", "stage_done", "before_ending", "done", "turn": pass
 		"spot", "still": _check(cue.has("at") or on == "still", label)

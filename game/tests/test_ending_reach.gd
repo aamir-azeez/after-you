@@ -38,7 +38,7 @@ func _chapter(key: String, data: Dictionary) -> void:
 	world.show_stage(last)
 	var goal: Dictionary = last.goal
 	var anchor := str(data.get("origin", "pips"))
-	var origin: Variant = world.ending_anchor(anchor) if anchor != "pips" else Vector3.ZERO
+	var origin: Variant = world.ending_anchor(anchor) if anchor not in ["pips", "level"] else Vector3.ZERO
 	_check(origin is Vector3, "%s: the ending's origin %s is there in the world" % [key, anchor])
 	if not origin is Vector3:
 		world.free()

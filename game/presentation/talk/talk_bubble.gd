@@ -13,7 +13,12 @@ const ASIDE := 70.0
 const BREATH := 14.0
 const OVER := 1.5
 const LABEL_TALL := 36.0
+## It leaves its place once its words are out and it has covered something there, or had somebody before its tail, for LINGERS
+## seconds (what only goes by, or a view still on its way, moves nothing) and when another is this much better, and it glides
+## there in about GLIDE seconds.
+const LINGERS := 0.5
 const STAYS := 90.0
+const GLIDE := 0.2
 ## After every camera writer, as chat_bubble.gd's.
 const FOLLOW_PRIORITY := 200
 
@@ -27,7 +32,10 @@ var _look: Control
 var _age := 0.0
 var _gone := -1.0
 var _scale := 1.0
+## How far from over its speaker's head it stands, INF before its first place, and what is left of its way there.
 var _aside := Vector2.INF
+var _way := Vector2.ZERO
+var _covers := 0.0
 
 ## `sticker`: a new talk_sticker.gd for the look to use, or to free.
 func _init(id: String, text: String, mood: String, sticker: Control, taps := false) -> void:
@@ -56,14 +64,14 @@ func _process(delta: float) -> void:
 	if not visible: return
 	# Its pop starts when it is first seen.
 	_age += delta
-	place(at)
+	place(at, delta)
 	var k := 1.0 if reduced else clampf(_age / POP, 0.0, 1.0)
 	var grown := 1.0 + 2.2 * pow(k - 1.0, 3) + 1.2 * pow(k - 1.0, 2)
 	scale = Vector2.ONE * maxf(grown, 0.05) * _scale
 	modulate.a = (clampf(_age / 0.12, 0.0, 1.0)) * (1.0 - clampf(_gone / 0.16, 0.0, 1.0) if _gone >= 0.0 else 1.0)
 
 ## Stands with its tail at `at`, inside the parent and off whatever it must not cover.
-func place(at: Vector2) -> void:
+func place(at: Vector2, delta := 0.0) -> void:
 	var room := (get_parent() as Control).size
 	_scale = clampf(minf(room.x / 1600.0, room.y / 720.0), 0.7, 1.4)
 	# The whole of it, with what sticks out of the look.
@@ -73,14 +81,18 @@ func place(at: Vector2) -> void:
 	var spot := _within(Rect2(at - Vector2(out.x + size.x * _scale * 0.5, box.y), box), inside)
 	if avoid.is_valid():
 		var taken: Array = avoid.call()
-		var free := _clear(spot, taken, inside, at)
-		# Where it stood aside last stays its place while that is still free, so it never hops about as pips walk.
-		if free == spot: _aside = Vector2.INF
-		else:
-			var kept := Rect2(spot.position + _aside, spot.size)
-			if _aside != Vector2.INF and inside.encloses(kept) and not taken.any(func(each: Rect2) -> bool: return each.grow(BREATH).intersects(kept)) and _aside.length() < (free.position - spot.position).length() + STAYS: free = kept
-			_aside = free.position - spot.position
-			spot = free
+		var next := _clear(spot, taken, inside, at)
+		if _aside != Vector2.INF:
+			var kept := _within(Rect2(spot.position + _aside, spot.size), inside)
+			var covers := taken.any(func(each: Rect2) -> bool: return each.intersects(kept))
+			_covers = _covers + delta if covers or _between(kept, taken, at) > 0.0 else 0.0
+			var typing := words.visible_characters >= 0
+			if typing or _covers < LINGERS or not covers and _score(kept, taken, at) < _score(next, taken, at) + STAYS: next = kept
+			else: _covers = 0.0
+			if not reduced: _way += spot.position + _aside - next.position
+		_aside = next.position - spot.position
+		_way *= exp(-delta * 4.0 / GLIDE)
+		spot = Rect2(next.position + _way, spot.size)
 	var body := spot.position + Vector2(out.x, out.y)
 	var tip := (at - body) / _scale
 	pivot_offset = Vector2(clampf(tip.x, 0.0, size.x), size.y)

@@ -323,6 +323,30 @@ func _far_apart(world: Node3D) -> void:
 		shot.free()
 		for figure: Node3D in figures.values(): figure.free()
 
+## A pip who says nothing, and who would be half in the picture beside two far apart, is whole in it and clear of the panel.
+func _standing_by(world: Node3D) -> void:
+	var own: Dictionary = TalkCamera.of_ortho(world.get_viewport().get_camera_3d())
+	var was: Vector3 = world.actors.p1.global_position
+	var at := func(across: float) -> Vector3: return Vector3(own.aim.x, 0, own.aim.z) + Vector3(cos(own.yaw), 0, -sin(own.yaw)) * across
+	var wide: float = own.tall * world.get_viewport().get_visible_rect().size.aspect()
+	var figures := {"p0": Node3D.new(), "elder": Node3D.new()}
+	for id: String in figures: world.add_child(figures[id])
+	figures.p0.global_position = at.call(-wide * 0.3)
+	figures.elder.global_position = at.call(wide * 0.5)
+	world.actors.p1.global_position = at.call(-wide * 0.4)
+	var shot := TalkShot.new()
+	shot.reduced = true
+	world.add_child(shot)
+	shot.open(world, figures, true)
+	_check(shot._round.is_empty() and not shot._wide.is_empty(), "The level's own view moves over for the two")
+	for id: String in ["p0", "p1", "elder"]:
+		var seen: Rect2 = shot._on_screen(shot._wide, shot._spot(id), shot._tall(id), shot._aspect())
+		_check(Rect2(-1.0, 2.0 * TalkShot.UNDER_PANEL - 1.02, 2.0, 2.0 - 2.0 * TalkShot.UNDER_PANEL).encloses(seen), "%s is whole in it (%s)" % [id, seen])
+	shot.drop()
+	shot.free()
+	for figure: Node3D in figures.values(): figure.free()
+	world.actors.p1.global_position = was
+
 func _played(evidence: Dictionary) -> void:
 	var screen: Node = await _open("played")
 	var talk: RefCounted = screen.level_talk
@@ -356,6 +380,7 @@ func _played(evidence: Dictionary) -> void:
 	await _run_until(screen, free)
 	_same([screen.world.actor_targets, screen.sim.state_hash()], [targets, floored], "Stepping aside is only for show: everyone is back and the turn is untouched")
 	_far_apart(screen.world)
+	_standing_by(screen.world)
 	_same(screen.mode, "play", "The talk over, the first turn is on")
 	_same(talk.stock.gathered, 1, "A big moment looks nothing up")
 	_check("open.2.0.0" in said and "open.2.1" not in said, "The answer picked is the one that is followed: %s" % [said])
@@ -717,6 +742,10 @@ func _beside_elder() -> void:
 		await _close(screen)
 	root.size = was
 
+class Scene extends Node:
+	var playing := true
+	func barred() -> float: return 0.0
+
 ## Both pips on one spot as a talk starts: the live one steps aside for the picture, and the turn never knows.
 func _one_spot() -> void:
 	var screen: Node = await _open("one-spot", false)
@@ -737,6 +766,22 @@ func _one_spot() -> void:
 	_check(screen.sim.walkable_at(roundi(world.actor_targets[live].x * 100.0), roundi(world.actor_targets[live].z * 100.0), live), "onto floor it can stand on")
 	await _run_until(screen, func() -> bool: return talk.view == null)
 	_same([world.actor_targets[live], screen.sim.state_hash()], [home, floored], "and is back, with the turn as it was")
+	# With the stage over nobody plays on from there: they stay apart, also in what an ending is given.
+	talk.closing(Callable())
+	await _skip_talk(screen)
+	_check(world.actor_targets[live].distance_to(home) > 0.3 and world.actor_targets[other].is_equal_approx(home), "The turn over, they stay apart after the talk (%s)" % [world.actor_targets])
+	var here := {"x": roundi(home.x * 100.0), "z": roundi(home.z * 100.0)}
+	var shown: Dictionary = talk.parted({"players": {"p0": here, "p1": here}}).players
+	_check(Vector2(shown[live].x - here.x, shown[live].z - here.z).length() > 30.0 and shown[other] == here and shown[live] != here, "and an ending starts from there (%s)" % shown)
+	# In a scene that plays on behind the talk nobody walks off to there.
+	var scene := Scene.new()
+	screen.ending_flow._player = scene
+	talk._beside = {}
+	world.actor_targets.merge({"p0": home, "p1": home}, true)
+	talk.tell("done", Callable())
+	_check(talk._beside.is_empty(), "In a scene both stay where it put them (%s)" % [talk._beside])
+	screen.ending_flow._player = null
+	scene.free()
 	await _close(screen)
 
 ## The tags of a line move whoever stands here as its letters come, whatever a pause, a tap or Skip does to it, and the turn
@@ -774,6 +819,8 @@ func _does_things() -> void:
 	_same(talk.run.line().id, "open.0.2", "The next page is up")
 	_tap(talk.view)
 	_check(not elder.acting() or elder._did >= elder._long(), "Tapped through, his point is over at once, not played after the words")
+	talk._line_up({"id": "open.0", "speaker": "elder", "mood": "sad", "place": "panel", "text": "Placeholder.", "beat": 0.9}, [])
+	_check(talk.view._at <= -0.9, "He is quiet for the beat a line asks for (%.2f)" % talk.view._at)
 	(talk.view.get_node("TalkSkip") as Button).pressed.emit()
 	_check(not elder.acting() and talk.acts._left.is_empty() and talk.shot.looks.is_empty(), "Skip puts everyone back")
 	await _run_until(screen, func() -> bool: return talk.view == null, false)
@@ -846,6 +893,15 @@ func _access_checked() -> void:
 	_check(talk.talking() and screen.mode == LevelTalk.MODE, "A Full Journey level opens with its talk (%s)" % screen.mode)
 	_tap(talk.view)
 	_tap(talk.view)
+	# A film of the story may be playing inside the talk; it is seen out first.
+	for _step in 600:
+		if not screen.ending_flow.playing() and screen.mode == LevelTalk.MODE: break
+		_camera(talk)
+		var black: Control = screen.ending_flow._curtain
+		if is_instance_valid(black) and black.is_processing(): black.advance(0.1)
+		var film: Node = screen.ending_flow._player
+		if is_instance_valid(film) and film.playing: film.advance(0.1)
+		await process_frame
 	var line := str(talk.run.line().id)
 	await _put_away(screen, store)
 	_same([screen.mode, talk.talking(), talk.view.visible], ["paused", true, false], "Back with access, the talk waits on the pause card")

@@ -1,9 +1,9 @@
 extends "res://tests/story_run.gd"
-## With the story on: every level's story fits it, its dressing and films hold together, talks work as with it off, and every
+## With the story on: every level's story fits it, its dressing holds together, talks work as with it off, and every
 ## stage plays by the same rules.
 
 func _suites() -> Array[String]:
-	return ["test_story_layer", "test_dressing_mixes", "test_film_props", "test_chapter_unlocks", "test_talk", "test_talk_level"]
+	return ["test_story_layer", "test_dressing_mixes", "test_chapter_unlocks", "test_talk"]
 
 func _ran(suite: String, log: String) -> void:
 	if suite != "test_story_layer": return

@@ -6,7 +6,7 @@ extends RefCounted
 ## His platform's top; the ink lies over the boards that stand proud of it (kit/surfaces.gd PLANK_TOP).
 const TOP := 0.26
 const INK := TOP + 0.012
-## Where he stops, and his way on from there: past the picture's right edge.
+## A stop, and the way on from it past the picture's right edge.
 const SPOT := [2.75, TOP, 4.1]
 const WAY := [SPOT, [3.4, TOP, 4.12], [5.55, TOP, 4.3]]
 const LENGTH := 2.81
@@ -29,8 +29,8 @@ const DATA := {
 		{"do": "wait", "time": 1.2},
 		{"do": "actor", "id": "keeper", "toward": [-1.0, TOP, 8.4], "clip": "look", "for": 2.6},
 		{"do": "wait", "time": 2.6},
-		{"do": "camera", "at": [2.65, 0.7, 4.35], "size": 1.5, "time": 0.9},
-		{"do": "actor", "id": "keeper", "to": SPOT, "speed": PACE},
+		{"do": "camera", "at": [2.65, 0.78, 4.35], "size": 1.65, "time": 0.9},
+		{"do": "actor", "id": "keeper", "to": SPOT, "speed": PACE, "steps": "wood"},
 		{"do": "actor", "id": "keeper", "toward": [2.73, TOP, 6.0], "clip": "idle", "for": 0.3},
 		{"do": "wait", "time": 0.3},
 		{"do": "prop", "id": "keeper", "act": "floor_thump", "for": 1.8},
@@ -40,8 +40,10 @@ const DATA := {
 		{"do": "shake", "amount": 0.4, "for": 0.35},
 		{"do": "wait", "time": 1.04},
 		{"do": "camera", "at": [3.1, 0.6, 4.5], "size": 2.0, "time": 1.6},
-		{"do": "actor", "id": "keeper", "path": WAY, "speed": PACE, "leave": true, "together": true},
+		{"do": "actor", "id": "keeper", "path": WAY, "speed": PACE, "leave": true, "steps": "wood", "together": true},
 		{"do": "prop", "id": "prints", "level": 1.0, "time": LENGTH / PACE, "ease": "linear"},
-		{"do": "wait", "time": LENGTH / PACE + 0.3},
+		{"do": "wait", "time": 0.5},
+		{"do": "sound", "cue": "keeper_hum"},
+		{"do": "wait", "time": LENGTH / PACE - 0.2},
 	],
 }

@@ -112,6 +112,7 @@ const NEED_SIGNS := {
 }
 ## The bell style's frame, modelled in Blender (tools/blender/models/bell_frame.py).
 const FRAME := "res://assets/models/bell_frame.glb"
+const BELL_HANGS := Vector3(0, 1.46, -0.12)
 ## Half the frame's width across its posts (its widest, x).
 const BELL_FRAME_HALF := 0.55
 ## The harbour lantern style's post (tools/blender/models/harbour_more.py).
@@ -405,16 +406,23 @@ func _ring(radius_m: float, color: Color, height: float) -> MeshInstance3D:
 	frame.name = "GoalRing"
 	return frame
 
-func _make_bell(radius_m: float) -> void:
-	# The step, beam and posts (assets/models/bell_frame.glb), the right post the
-	# left one turned round; the ring stays a kit ring, lit with the goal.
-	Models.still(FRAME, "bell_frame", {"step": Color("697b8e"), "beam": Color("8b6a4c"), "trim": Color("c96f55")}, root)
+## The step, beam and posts of a bell (assets/models/bell_frame.glb), the right post the left one turned round.
+static func bell_frame(parent: Node3D) -> void:
+	Models.still(FRAME, "bell_frame", {"step": Color("697b8e"), "beam": Color("8b6a4c"), "trim": Color("c96f55")}, parent)
 	var post_colors := {"stone": Parts.STONE, "post": Color("a17d60"), "beam": Parts.ROPE_PALE}
-	var left := Models.still(FRAME, "bell_post", post_colors, root)
-	Models.still(FRAME, "bell_post", post_colors, root).transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-left.position.x, 0, left.position.z))
+	var left := Models.still(FRAME, "bell_post", post_colors, parent)
+	Models.still(FRAME, "bell_post", post_colors, parent).transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-left.position.x, 0, left.position.z))
+
+## The bell in it, hung at `at`: BELL_HANGS in the frame's own space is between the posts, under the beam, clear of a pip
+## standing on the ring.
+static func hang_bell(parent: Node3D, at: Vector3) -> RefCounted:
+	return Bell.build(parent, at, Vector2(0.76, 0.52))
+
+func _make_bell(radius_m: float) -> void:
+	bell_frame(root)
+	# The ring stays a kit ring, lit with the goal.
 	ring = _ring(radius_m, Color("a2b3c0"), 0.07)
-	# Between the posts, under the beam, clear of a pip standing on the ring.
-	chime = Bell.build(root, Vector3(0, 1.46, -0.12), Vector2(0.76, 0.52))
+	chime = hang_bell(root, BELL_HANGS)
 	bell = chime.body
 	_light(BELL_LIGHT, 4.0, Vector3(0, 1.6, 0))
 

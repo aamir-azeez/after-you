@@ -284,6 +284,14 @@ func build_edges(roots: Dictionary, skip: Array = []) -> void:
 		await host._build_step()
 	_set_lamps()
 
+## Whether `node`, a prop with water and a clock of its own, stands in a world with Reduce motion.
+static func stands_still(node: Node) -> bool:
+	while node != null:
+		var reduced: Variant = node.get("reduced_motion")
+		if reduced != null: return bool(reduced)
+		node = node.get_parent()
+	return false
+
 ## Each frame the world animates: the water's clock. Allocates nothing.
 func advance(delta: float) -> void:
 	if bodies.is_empty() or host.reduced_motion or delta <= 0.0: return

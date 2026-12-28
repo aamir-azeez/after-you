@@ -151,7 +151,7 @@ func play(then: Callable) -> bool:
 	if playing() or host._hard_on() or not is_instance_valid(host.world): return false
 	var data := scene()
 	if data.is_empty(): return false
-	_snapshot = host.sim.snapshot() if host.sim != null else {}
+	_snapshot = _now()
 	var player := _stage_player(seen.seen(level()))
 	player.told = _told
 	# The level's track sounds through the scene, even when it was resting between plays.
@@ -177,6 +177,12 @@ func play(then: Callable) -> bool:
 	player.talk_due.connect(_talk)
 	player.failed.connect(_failed, CONNECT_ONE_SHOT)
 	return true
+
+## The turn as it stands, with the pips where the level's talks have them.
+func _now() -> Dictionary:
+	if host.sim == null: return {}
+	var talk: Variant = host.get("level_talk")
+	return talk.parted(host.sim.snapshot()) if talk != null and talk.has_method("parted") else host.sim.snapshot()
 
 func _stage_player(skippable: bool) -> Node:
 	var player: Node = EndingPlayer.new()
@@ -246,7 +252,11 @@ func play_film(name: String, then: Callable) -> bool:
 	if playing() or not is_instance_valid(host.world): return false
 	var data := _read(name)
 	if not bool(data.get("film", false)): return false
+	# "friend" casts the friend's pip, whichever of the two that is on this phone.
 	var talk: Variant = host.get("level_talk")
+	if talk != null and str(data.get("cast", {}).get("fallback", "")) == "friend":
+		data = data.duplicate(true)
+		data.cast.fallback = talk.friend_slot()
 	if talk == null or not talk.talking(): return _start_film(data, then)
 	_hold_talk(true)
 	# What it says stays up until nobody sees it go.
@@ -287,7 +297,7 @@ func _start_film(data: Dictionary, then: Callable) -> bool:
 	var player := _stage_player(true)
 	player.curtain = _curtain if is_instance_valid(_curtain) else null
 	_cover()
-	var shown: Dictionary = host.sim.snapshot().duplicate() if host.sim != null else {}
+	var shown := _now().duplicate()
 	var talk: Variant = host.get("level_talk")
 	if talk != null and talk.has_method("mine"): shown["me"] = talk.mine()
 	if not player.start(host.world, data, shown, host.overlay):

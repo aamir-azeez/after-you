@@ -21,6 +21,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
+const Props = preload("res://presentation/kit/props.gd")
 const TalkCurtain = preload("res://presentation/talk/talk_curtain.gd")
 const KEY := "first-steps@2"
 ## The stand-in, as a character's id (kit/talker.gd path()).
@@ -111,6 +112,7 @@ func _run() -> void:
 	_hands()
 	var setup := _world()
 	_actors(setup)
+	_carried(setup)
 	_hurrah(setup)
 	_in_play()
 	_lick(setup)
@@ -119,7 +121,9 @@ func _run() -> void:
 	_talks(setup)
 	_kit(setup)
 	_stays_there(setup)
+	_left_behind(setup)
 	_drawn_by_the_scene(setup)
+	_stream()
 	await _flows(setup)
 	await _films(setup)
 	_signs(setup)
@@ -144,7 +148,7 @@ func _at() -> Dictionary:
 func _refusals() -> void:
 	for steps: Array in [
 		[{"do": "actor", "id": "book", "to": [0, 0, 0]}], [{"do": "actor", "id": "nobody"}], [{"do": "actor", "id": "keeper", "gait": "swim"}],
-		[{"do": "actor", "id": "keeper", "path": [[0, 0]]}], [{"do": "actor", "id": "keeper", "speed": 0}], [{"do": "actor", "id": "keeper", "toward": "door"}],
+		[{"do": "actor", "id": "keeper", "steps": "jelly"}], [{"do": "actor", "id": "keeper", "path": [[0, 0]]}], [{"do": "actor", "id": "keeper", "speed": 0}], [{"do": "actor", "id": "keeper", "toward": "door"}],
 		[{"do": "hurrah"}], [{"do": "lick"}], [{"do": "lick", "who": "both"}], [{"do": "hurrah", "who": "keeper"}], [{"do": "hurrah", "who": "both", "item": "book"}], [{"do": "hurrah", "who": "other", "item": "hat"}],
 		[{"do": "talk"}], [{"do": "talk_on"}], [{"do": "talk_on"}, {"do": "talk", "id": "desk"}], [{"do": "prop", "id": "book", "follow": "nobody"}],
 	]: _check(not EndingScene.check(_data(steps + [{"do": "wait", "time": 1.0}])).is_empty(), "Refused: %s" % str(steps[0]))
@@ -170,6 +174,10 @@ func _paths() -> void:
 	for row: Array in [[0.0, PI / 2.0], [1.0 / pace, 0.0], [3.5 / pace, PI / 2.0], [film.duration, 0.0]]:
 		_check(absf(angle_difference(EndingScene._faces(prop, row[0]), row[1])) < 0.02, "At %.2f s it faces %.2f, not %.2f" % [row[0], row[1], EndingScene._faces(prop, row[0])])
 	_check(EndingScene.state(film, 1.0).props.keeper.act.clips == EndingScene.GAITS.run.clips and EndingScene.state(film, film.marks.there + 0.5).props.keeper.act.clips == ["wave"] and EndingScene.state(film, film.duration).props.keeper.act == null, "It runs, waves there, and is done")
+	var heard := EndingScene.compile(_data([run.merged({"steps": "wood"})]), _at())
+	var feet: Array = heard.events.filter(func(event: Dictionary) -> bool: return event.kind == "footfall" and event.ground == "wood" and event.at < 4.0 / pace)
+	_check(feet.size() == int(4.0 / pace / EndingScene.FOOTFALLS.run) and film.events.is_empty(), "Its feet are heard on what it goes over, when the film says what that is (%d)" % feet.size())
+	_check(EndingScene.cast({"cast": {"fallback": "live"}}, {"active_slot": "p1"}) == {"carrier": "p1", "other": "p0"}, "A film may be about whoever's turn it is")
 	var climb := EndingScene.compile(_data([{"do": "actor", "id": "keeper", "to": [2, 2.5, 3], "gait": "climb"}]), _at())
 	_check(is_zero_approx(EndingScene._yaw(climb.props.keeper, climb.duration)), "Straight up it keeps facing the ladder")
 	var come := EndingScene.compile(_data([{"do": "actor", "id": "guest", "arrive": true, "to": [4, 0, 0]}, {"do": "wait", "time": 1.0}, {"do": "actor", "id": "guest", "to": [2, 0, 0], "leave": true, "together": true}, {"do": "wait", "time": 3.0}]), _at())
@@ -298,6 +306,16 @@ func _actors(setup: Dictionary) -> void:
 			_done(setup, player)
 			_check(setup.world.talkers.size() == 1 and keeper.position.is_equal_approx(stood.origin) and keeper.visible, "The keeper is back where the level has it, and nobody else")
 		_check(ends[0] == ends[1] and ends[0] == ends[2], "The last frame is one frame, however it is reached: %s" % str(ends))
+
+## What a character carries (content/story/seats.gd "carries") is one more part of that one, and no prop of the stage.
+func _carried(setup: Dictionary) -> void:
+	var keeper: Node3D = setup.world.talkers[STAND_IN]
+	setup.world._hand(keeper, "Lunch", [{"kind": "crate", "at": [40, 0]}])
+	var lunch: Node3D = keeper.find_child("Lunch", true, false)
+	_check(keeper.shows("Lunch") and lunch.find_children("*", "MeshInstance3D", true, false).size() > 0, "What it carries is there")
+	_check(lunch.find_children("*", "Node3D", true, false).all(func(node: Node) -> bool: return not node.has_meta("dressing_kind")), "and is none of the stage's dressing")
+	_check(keeper.show_parts({"Lunch": false}) and not keeper.shows("Lunch"), "It can be put away like any part")
+	lunch.free()
 
 func _hurrah(setup: Dictionary) -> void:
 	var pip: Node3D = setup.world.actors.p0
@@ -558,12 +576,85 @@ func _stays_there(setup: Dictionary) -> void:
 	world._seat(VISITOR, {})
 	_check(not world.talkers.has(VISITOR) and world.talkers.has(STAND_IN), "A stage built again is without it")
 
+## A prop that stays is in the level or on its pip after the scene, whatever its shape, and once only however often the scene
+## plays. A model part's colours may be text or a Color.
+func _left_behind(setup: Dictionary) -> void:
+	var data := {"cast": CAST, "bars": false, "props": {
+		"fruit": {"shape": "model", "model": "res://assets/models/story_bits.glb", "part": "apple", "colors": {"apple": "d9574a", "wood": "7d5e45", "leaf": "7fa36a"}, "at": [1, 0, 1], "stays": true},
+		"worn": {"shape": "kit", "spec": {"kind": "rock"}, "stays": "carrier", "on": [0, 0.2, -0.2]},
+		"handle": {"shape": "cylinder", "size": [0.05, 0.16], "at": [2, 0.6, 1], "stays": true},
+		"cord": {"shape": "rope", "from": [2, 1.4, 1], "to": "handle", "length": 1.0, "stays": true},
+		"goes": {"shape": "sphere", "size": [0.1, 0.1], "at": [2, 0, 1]},
+	}, "steps": [{"do": "wait", "time": 0.5}]}
+	_check(EndingScene.check(data).is_empty(), "A film may leave a model part behind: %s" % EndingScene.check(data))
+	var homes: Array = [setup.world.terrain, setup.world.actors.p0.upper_body]
+	var left := func(at: int, id: String) -> Array: return homes[at].get_children().filter(func(node: Node) -> bool: return node.get_meta(EndingPlayer.LEFT_META, "") == id)
+	for time in 2:
+		var player := _player(setup, data)
+		player.skip()
+		_done(setup, player)
+		var there: Array = [left.call(0, "fruit"), left.call(1, "worn")]
+		_check(there[0].size() == 1 and there[0][0].is_visible_in_tree(), "The model part is still there, once (time %d: %d)" % [time + 1, there[0].size()])
+		_check(there[1].size() == 1, "The pip wears one (time %d: %d)" % [time + 1, there[1].size()])
+		for id: String in ["handle", "cord"]: _check(left.call(0, id).size() == 1 and left.call(0, id)[0].is_visible_in_tree(), "The %s is still there, once (time %d)" % [id, time + 1])
+		_check(left.call(0, "goes").is_empty(), "One that does not stay is gone")
+	for id: String in ["fruit", "handle", "cord"]: left.call(0, id)[0].free()
+	left.call(1, "worn")[0].free()
+	# Each look is painted once and kept, so one colour is one mesh.
+	var painted := func(apple: Variant) -> Mesh:
+		data.props = {"fruit": {"shape": "model", "model": "res://assets/models/story_bits.glb", "part": "apple", "colors": {"apple": apple, "wood": "7d5e45", "leaf": "7fa36a"}}}
+		var player := _player(setup, data)
+		var mesh: Mesh = player._props.fruit.find_children("*", "MeshInstance3D", true, false)[0].mesh
+		player.skip()
+		_done(setup, player)
+		return mesh
+	_check(painted.call(Color("d9574a")) == painted.call("d9574a"), "A Color paints as its text does")
+	_check(painted.call(Color("d9574a")) != painted.call("000000"), "and not as another colour")
+
+## The stream does its work only where it is seen, and moves what floats only while it floats.
+func _stream() -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 12.0
+	holder.add_child(camera)
+	camera.make_current()
+	var prop := Node3D.new()
+	holder.add_child(prop)
+	Props.build({"kind": "stream", "site": {"spring": [0, 0], "floor": 0.0, "edge": 4.0, "bank": "blocks", "rim": "bcae90", "top": "c4b89d", "rock": [[0.4, 0.9, "9a8d76"]], "deep": [1.5, 1.0, 0.7, "9a8d76"], "tuck": 0.2}}, prop, 0.0, false)
+	var stream: Node3D = prop.find_child("Stream", true, false)
+	stream.set_process(false)
+	var water: ShaderMaterial = stream.find_children("*", "MeshInstance3D", true, false).filter(func(node: MeshInstance3D) -> bool: return node.material_override is ShaderMaterial)[0].material_override
+	var floats: Node3D = stream.find_child("Float", true, false)
+	var clock := func() -> float: return float(water.get_shader_parameter("clock"))
+	camera.position = Vector3(500, 10, 500)
+	camera.rotation_degrees = Vector3(-90, 0, 0)
+	var was: float = clock.call()
+	stream._process(0.1)
+	_check(is_equal_approx(clock.call(), was), "Off screen it does nothing")
+	camera.position = Vector3(2.5, 10, 1.0)
+	floats.position = Vector3.ONE * 50.0
+	stream._process(0.1)
+	_check(clock.call() > was and floats.position == Vector3.ONE * 50.0 and not floats.visible, "Seen, its water runs, and with nothing afloat nothing is moved")
+	stream.act(["book"], 3.0)
+	stream._process(0.1)
+	_check(floats.position != Vector3.ONE * 50.0, "Sent off, it floats")
+	camera.position = Vector3(500, 10, 500)
+	var at := floats.position
+	for _time in 500: stream._process(0.1)
+	_check(floats.position == at, "Off screen what floats is not moved either")
+	camera.position = Vector3(2.5, 10, 1.0)
+	stream._process(0.1)
+	_check(not floats.visible, "and it is gone by the time it is looked at again")
+	holder.free()
+
 ## The scene draws the pictures of its own talk: the clock runs on to each while the talk waits. Skipped, all of it plays after.
 func _drawn_by_the_scene(setup: Dictionary) -> void:
 	var host := _host(setup)
 	host.chapter = {"ending": "ink"}
 	var flow := _flow(host)
-	flow.films.ink = _data([{"do": "talk", "id": "desk"}, {"do": "wait", "time": 0.5}, {"do": "talk_on"}, {"do": "wait", "time": 0.4}, {"do": "talk_on"}, {"do": "wait", "time": 0.3}, {"do": "talk", "id": "after"}, {"do": "wait", "time": 0.3}, {"do": "talk_on"}, {"do": "wait", "time": 0.2}])
+	flow.films.ink = _data([{"do": "talk", "id": "desk"}, {"do": "wait", "time": 0.5}, {"do": "talk_on"}, {"do": "camera", "at": [1, 0, 1], "size": 1.5, "time": 0.0}, {"do": "wait", "time": 0.4}, {"do": "talk_on"}, {"do": "wait", "time": 0.3}, {"do": "talk", "id": "after"}, {"do": "wait", "time": 0.3}, {"do": "talk_on"}, {"do": "wait", "time": 0.2}])
 	_check(EndingScene.check(flow.films.ink).is_empty(), "A scene may draw its talk's pictures")
 	var over: Array = []
 	var goes: Array = []
@@ -581,7 +672,9 @@ func _drawn_by_the_scene(setup: Dictionary) -> void:
 	_check(goes.is_empty() and flow._player.t > 0.2, "The scene plays on under the talk")
 	_pass_time(flow, 0.4)
 	_check(goes.size() == 1 and not host.overlay.visible and host.mode == "talk" and is_equal_approx(flow._player.t, goes[0]), "until the talk goes on, the scene standing still again")
+	var wide: float = setup.world.camera.size
 	_check(ask.call({}), "Its next picture is the next beat")
+	_check(setup.world.camera.size < wide * 0.9, "and the view goes straight to where that one opens (%.2f from %.2f)" % [setup.world.camera.size, wide])
 	_pass_time(flow, 0.6)
 	_check(goes.size() == 2 and not ask.call({}), "and with none left before the next talk nobody draws it")
 	host.level_talk.over()
@@ -590,6 +683,37 @@ func _drawn_by_the_scene(setup: Dictionary) -> void:
 	host.level_talk.over()
 	_pass_time(flow, 2.0)
 	_check(over.size() == 1, "Skipped there, its picture plays and the scene ends the same")
+	_free_host(host)
+	# A picture only some answers come to: not asked for, its stretch is left out; a talk still to draw it keeps it.
+	var asked := _data([{"do": "talk", "id": "desk"}, {"do": "wait", "time": 0.5}, {"do": "talk_on"}, {"do": "wait", "time": 2.0}, {"do": "talk_on", "asked": true}, {"do": "wait", "time": 0.2}])
+	_check(EndingScene.without_asked(asked, 0).steps.size() == 4 and EndingScene.without_asked(asked, 1).steps.size() == 4, "A stretch drawn when asked for can be left out")
+	var two := _data([{"do": "talk", "id": "desk"}, {"do": "talk_on"}, {"do": "wait", "time": 1.0}, {"do": "talk_on"}, {"do": "talk_on", "asked": true}, {"do": "talk", "id": "after"}, {"do": "talk_on", "asked": true}])
+	_check(EndingScene.without_asked(two, 0).steps.size() == 6 and EndingScene.without_asked(two, 3).steps.size() == 6 and EndingScene.without_asked(_data([{"do": "talk", "id": "desk"}, {"do": "talk_on"}]), 0).is_empty(), "also behind pictures that are not, up to the next talk")
+	host = _host(setup)
+	host.chapter = {"ending": "ink"}
+	flow = _flow(host)
+	flow.films.ink = asked
+	flow.play(func() -> void: pass)
+	_pass_time(flow, 0.1)
+	var whole: float = flow._player.duration()
+	host.mode = "talk"
+	var drawn := [false]
+	flow.picture({}, func() -> void: pass, drawn)
+	_check(drawn[0], "The first picture is drawn")
+	_pass_time(flow, 0.7)
+	host.level_talk.over()
+	_check(flow._player.duration() < whole - 1.5, "A talk over without asking leaves that stretch out")
+	_free_host(host)
+	# The talk over before any of its pictures: the plain ones still play, the one asked for does not.
+	host = _host(setup)
+	host.chapter = {"ending": "ink"}
+	flow = _flow(host)
+	flow.films.ink = _data([{"do": "talk", "id": "desk"}, {"do": "wait", "time": 0.5}, {"do": "talk_on"}, {"do": "wait", "time": 0.5}, {"do": "talk_on"}, {"do": "wait", "time": 2.0}, {"do": "talk_on", "asked": true}, {"do": "wait", "time": 0.2}])
+	flow.play(func() -> void: pass)
+	_pass_time(flow, 0.1)
+	host.level_talk.over()
+	var left: int = flow._player.compiled.talk_ons.size()
+	_check(left == 2, "Left early, the plain pictures stay and the asked one goes (%d)" % left)
 	_free_host(host)
 
 func _host(setup: Dictionary) -> Host:

@@ -17,7 +17,9 @@ extends RefCounted
 ##             middle between them     "reach"   how far ahead (m) its clip goes: with somebody closer than that it draws
 ##             back so far, or plays the clip "near" instead
 ##   "hit"     [seconds] it lands at, the first on the word after its tag (presentation/talk/talk_acts.gd), for: "sound" (a cue), "shake" (0 to 1, of the view), "makes" (what its target does)
+##   "hold_at" a pip stays at that second of its "act" until the talk lets go of it, then goes through the rest
 ##   "mood"    the face it is done with, on its sticker too (presentation/feelings.gd LIST)
+##   "rocks"   what stands at the place it is aimed at rocks (presentation/level_talk.gd _rock)
 ##   "play"    a move the pip has already ("bonk", "lick")
 ## The PLAIN names work for everyone: a character's own row or clip, else the pips' pose laid on its model.
 const CastNames = preload("res://services/cast_names.gd")

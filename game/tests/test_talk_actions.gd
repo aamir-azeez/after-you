@@ -16,7 +16,8 @@ const Spirit = preload("res://presentation/spirit_visual.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const FIXTURES := "res://tests/fixtures/talk/"
 const Room = preload("res://presentation/talk/talk_room.gd")
-const ROW := ["clip", "act", "until", "turn", "hold", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play"]
+const Cast = preload("res://presentation/talk/talk_cast.gd")
+const ROW := ["clip", "act", "until", "turn", "hold", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks"]
 const STEP := 1.0 / 30.0
 var checks := 0
 var failures := 0
@@ -37,6 +38,8 @@ func _run() -> void:
 	_camera()
 	_reach()
 	_room()
+	_makes_way()
+	_drawings()
 	_leans()
 	_bobs()
 	print("TALK ACTIONS: %d checks, %d failures" % [checks, failures])
@@ -193,6 +196,10 @@ func _pip() -> void:
 			pip.advance_motion(Vector3.ZERO, STEP, false)
 			away[0] = maxf(away[0], pip.upper_body.position.length() + pip.facing.position.length() + pip.upper_body.rotation.length() + absf(pip.head.rotation.x) + absf(pip.head.rotation.z) + absf(pip.upper_body.scale.y - 1.0))
 		_check(away[0] > 0.1, "A pip's %s can be seen (%.2f)" % [action, away[0]])
+		if row.has("hold_at"):
+			_check(pip.acting() and pip.facing.position.y > 0.5, "%s is held until it is let go" % action)
+			pip.end_action()
+			for _step in ceili(TalkActions.length(row.act) / STEP) + 2: pip.advance_motion(Vector3.ZERO, STEP, false)
 		_check(not pip.acting() and pip.facing.position.y == 0.0 and pip.feet[0].rotation.y == 0.0, "and it stands again after %s" % action)
 	pip.do_action(TalkActions.row("blue", "hop"), Vector3.INF, Callable(), true)
 	_check(not pip.acting(), "Reduce motion: no hop")
@@ -340,7 +347,7 @@ func _turns() -> void:
 		for id: String in here: here[id].advance(STEP, PackedVector3Array(), false)
 		now.at += STEP
 	var snap := ["item_down_shell_1", "item_down_shell_1"]
-	var clack := ["item_down_shell_2", "item_down_shell_2", "item_down_shell_2"]
+	var clack := ["crab_click", "crab_click", "crab_click"]
 	for each: Array in [["<claw_clack> Bim. <claw_snap> Bom.", clack + snap], ["<claw_snap> Bim. <claw_clack> Bom.", snap + clack]]:
 		line.call("crab", each[0])
 		for _step in 240: step.call()
@@ -511,6 +518,38 @@ func _farthest(talker: Node3D, row: Dictionary) -> float:
 			var long := own.get_longest_axis()
 			for end: float in [-0.5, 0.5]: most = maxf(most, minf(box.end.z, (mesh.global_transform * (own.get_center() + long * own.size.length() * end)).z))
 	return most
+
+## No pip stands in a character that makes way: walked straight through, it steps round and is back on its spot after.
+func _makes_way() -> void:
+	var talker := Talker.new()
+	root.add_child(talker)
+	talker.position = Vector3(3, 1, 2)
+	talker.setup("otter", 0.0)
+	var room := float(talker._meta.gives_way)
+	var least := INF
+	for step in 150:
+		var pip := Vector3(1.0 + step * 0.03, 1.0, 2.01)
+		talker.give_way(STEP, PackedVector3Array([pip]))
+		least = minf(least, talker.position.distance_to(pip))
+	_check(least > room - 0.01, "A pip walks past it, never into it (%.2f m)" % least)
+	_check(talker.position.is_equal_approx(Vector3(3, 1, 2)), "and it stands where it stood after (%s)" % talker.position)
+	talker.give_way(STEP, PackedVector3Array([Vector3(3, 4, 2)]))
+	_check(talker.position.is_equal_approx(Vector3(3, 1, 2)), "Somebody a floor up is not in its way")
+	talker.free()
+
+## A sticker holds what its character holds, and every set of drawings has what the first one has.
+func _drawings() -> void:
+	var otter := Talker.new()
+	root.add_child(otter)
+	otter.setup("otter", 0.0)
+	_check(Cast.drawn_as("otter", null) == "otter" and Cast.drawn_as("otter", otter) == "otter", "A part shown picks the plain set")
+	otter.show_parts({"Parcel": false})
+	_check(Cast.drawn_as("otter", otter) == "otter_empty", "and a part put away the other")
+	otter.free()
+	for id: String in Cast.WHO:
+		if Cast.PIP_VOICES.has(id): continue
+		for drawn: String in Cast.drawings(id):
+			for file: String in ResourceLoader.list_directory("res://assets/talk/" + id): _check(ResourceLoader.exists("res://assets/talk/%s/%s" % [drawn, file]), "%s has %s" % [drawn, file])
 
 ## How far ahead nobody stands: straight on, from one to another, and not counting whoever is behind or off to a side.
 func _room() -> void:

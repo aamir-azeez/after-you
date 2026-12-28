@@ -19,6 +19,9 @@
  ],
  "hurry": "scuttle",
  "brow_room": 0.012,
+ "brows": {
+  "joy": -24.0
+ },
  "actions": {
   "point": {
    "clip": "claw_point",
@@ -48,15 +51,16 @@
    "turn": true,
    "mood": "mad"
   },
+  "claw_up": {},
   "claw_clack": {
    "hit": [
     0.59,
     0.95,
     1.31
    ],
-   "sound": "item_down_shell_2"
+   "sound": "crab_click"
   },
-  "claw_cross": {},
+  "claw_cross": {"sound": "crab_click", "hit": [0.3]},
   "claw_shoo": {
    "turn": true
   },
@@ -427,7 +431,7 @@
   "Head": 850,
   "Shell": 744,
   "MarkOld": 48,
-  "MarkWet": 72,
+  "MarkWet": 58,
   "MarkStamp": 116,
   "BrowL": 42,
   "BrowR": 42,
@@ -449,5 +453,5 @@
  },
  "height_m": 0.65,
  "eye_rise": 0.09002,
- "bytes": 825596
+ "bytes": 824560
 }

@@ -278,6 +278,9 @@ const STILL_MOVES := 2
 ## Dressing kinds (kit/props.gd) that get no shadow, with why.
 const PROP_NONE := {
 	"rug": "lies flat on the floor",
+	"sea": "is the water itself",
+	"stream": "is water in a bed of its own",
+	"stamp_print": "is ink on a surface",
 	"path": "lies flat on the floor",
 	"ink_circle": "is ink on a surface",
 	"ink_steps": "is ink on the floor",

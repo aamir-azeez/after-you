@@ -178,7 +178,11 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 			_add(out, "water_rise" if rising else "water_fall", "water:%s|water" % id)
 			water_moved = true
 	# A pressure pad pressed or let go, named by the pad (either pip's press sounds alike).
-	for id: String in pads: _add(out, "pad_pressed" if bool(state.hold_pads[id]) else "pad_released", "pad:%s|pad:%s" % [id, id])
+	# With the story on a bellows puffs as it is trodden on.
+	for id: String in pads:
+		var pressed := bool(state.hold_pads[id])
+		var bag := pressed and Index.story_on() and PieceStyles.pinned_style("pad", id, chapter) == "bellows"
+		_add(out, "bellows" if bag else "pad_pressed" if pressed else "pad_released", "pad:%s|pad:%s" % [id, id])
 	# The goal lighting is the change itself, once per turn; a bell rung on that
 	# tick already sounds it.
 	if goal_lit and not events.has("bell"): _add(out, "goal_lit", "goal:lit|goal_lit")

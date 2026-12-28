@@ -60,6 +60,8 @@ const QUAD_USES := {
 	"res://presentation/ending_player.gd": "an ending's soft fog, smoke and flame puffs",
 	"res://presentation/kit/splash_burst.gd": "a splash's soft foam patches and expanding rings on the water",
 	"res://presentation/island_world.gd": "the fireflies' soft glow discs",
+	"res://presentation/kit/story_stream.gd": "the drops of the story's stream",
+	"res://presentation/kit/props.gd": "a stamp printed in the stamp book's own picture, lying flat",
 }## Chapters still being built in another session: reported, never failed.
 const ADVISORY_KEYS := []
 ## Published bodies that stand where a pip must stand, by chapter and the body's
@@ -213,7 +215,7 @@ func _check_built_worlds() -> void:
 		var views := Placement.chapter_views(key, _stage_ids(key))
 		for stage_id: String in stages:
 			show_dressed_stage(world, key, stage_id)
-			var dressed: Array = world.terrain.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node.has_meta("dressing_kind"))
+			var dressed: Array = world.terrain.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node.has_meta("dressing_kind") and not node.has_meta("rider"))
 			var expected := Props.expand(Catalog.stage_props(Catalog.for_key(key), stage_id)).size()
 			_check(dressed.size() == expected, "Every dressing prop is built: %s %s (%d of %d)" % [key, stage_id, dressed.size(), expected])
 			for line: String in dressing_faults(world, views[stage_id]):
@@ -450,7 +452,7 @@ static func shadow_pairs(world: Node3D, view: Dictionary, gap: float) -> Array[S
 ##    another prop, by more than PropRules.CUT across, along and in height.
 static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 	var to_local: Transform3D = world.terrain.global_transform.affine_inverse()
-	var props: Array = world.terrain.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node.has_meta("dressing_kind") and node.has_meta("dressing_spec"))
+	var props: Array = world.terrain.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node.has_meta("dressing_kind") and node.has_meta("dressing_spec") and not node.has_meta("rider"))
 	var owner_of := {}
 	for node: Node3D in props:
 		for mesh: Node in node.find_children("*", "MeshInstance3D", true, false): owner_of[mesh] = node
@@ -503,6 +505,8 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 				var dry := -INF if body.is_empty() else _highest(waters, body)
 				if grounds.any(func(ground: Dictionary) -> bool: return ground.get("bank") != prop and float(ground.high) >= dry and low <= float(ground.high) + PropRules.REST and low >= float(ground.high) - PropRules.SUNK and _bounds(ground.outline).grow(PropRules.EDGE_GRACE).has_point(point) and (_bounds(ground.outline).has_point(point) or Geometry2D.is_point_in_polygon(point, ground.outline))):
 					continue
+				# Set on something by hand ("as_put"): whatever prop is there holds it.
+				if bool(spec.get("as_put", false)) and parts.keys().any(func(other: Node3D) -> bool: return other != prop and parts[other].any(func(under: Dictionary) -> bool: return low > float(under.low) and low <= float(under.high) + PropRules.REST and _bounds(under.outline).grow(0.02).has_point(point))): continue
 				if not body.is_empty():
 					wet = true
 					if wading and Props.stands_in_water(kind) and (kind in Props.FLOATS or low <= float(waters.bed_at(point * 100.0)) + PropRules.BED_GRACE): continue

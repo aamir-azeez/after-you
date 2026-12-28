@@ -51,6 +51,11 @@ var _physical_levers: Dictionary = {}
 ## _physical_levers holds its anchor.
 var _lever_pieces: Dictionary = {}
 var _physical_balls: Dictionary = {}
+
+## The drawn ball `id`, for a film to move ("placed", presentation/ending_player.gd).
+func ball_node(id: String) -> Node3D:
+	return _physical_balls.get(id)
+
 var _weights: Dictionary = {}
 ## Crossing id -> its pulley post (kit/pieces/pulley.gd); its weight is in _weights.
 var _pulleys: Dictionary = {}
@@ -935,6 +940,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 			if authored.id == state.get("stage_id", ""): show_stage(authored)
 	if not state.has("players"): return
 	note_tick(state)
+	if not _unseated.is_empty(): _seat_riders()
 	if not _moves_on.is_empty(): _reseat(state, immediate)
 	_active_player = str(state.active_slot)
 	for slot: String in state.players: _floors[slot] = str(state.players[slot].get("surface_id", ""))

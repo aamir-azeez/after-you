@@ -3,6 +3,7 @@ extends RefCounted
 ## is the plain ending's own (fog_marsh.gd), a stretch at a time. Points are metres from the stamp desk's foot; the last part is
 ## far over the marsh, in front of a night of its own, turned to the level's camera.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const FogMarsh = preload("res://content/endings/fog_marsh.gd")
 
 const BITS := "res://assets/models/story_bits.glb"
 const CABIN := "res://assets/models/flight_cabin.glb"
@@ -11,9 +12,9 @@ const CABIN_COLORS := {"wall": "8f5f44", "wall_dark": "7d5039", "iron": "3e4447"
 	"crate": "b08a62", "crate_dark": "7d5e45", "tin": "93988f", "dial": "f4ead2", "needle": "b5654a"}
 const RING := {"kind": "ink_circle", "radius": 7.0, "variant": 1}
 
-## Behind the desk he stands on crates, so that what he prints lands on its top, a little higher for what lies on it.
-const UP := [0.0, 0.605, -0.325]
-const UP_MORE := [0.0, 0.692, -0.325]
+## Spots behind and on the desk.
+const UP := [-0.2, 0.605, -0.28]
+const UP_MORE := [-0.2, 0.692, -0.28]
 const ON_DESK := [0.0, 0.69, 0.0]
 const BAG_AT := [-0.25, 0.69, 0.165]
 const BAG_SIZE := 0.65
@@ -29,12 +30,12 @@ const DATA := {
 	"origin": "stamp_desk",
 	"props": {
 		"pipsport": {"shape": "item", "style": "pipsport_wet", "bare": true, "at": ON_DESK},
-		"rider": {"shape": "model", "model": BITS, "part": "snail", "colors": BIT_COLORS, "scale": 0.62, "at": [0.09, 0.72, -0.045], "rot": [0, 180, 0], "ride": "pipsport", "shadow": false},
+		"rider": {"shape": "model", "model": BITS, "part": "snail", "colors": BIT_COLORS, "scale": 0.62, "at": [0.12, 0.72, 0.055], "rot": [0, 180, 0], "ride": "pipsport", "shadow": false},
 		"ring": {"shape": "kit", "spec": RING, "at": [0.0, 0.784, 0.0], "ride": "pipsport", "shown": false},
 		"bag": {"shape": "model", "model": BITS, "part": "paper_bag", "colors": BIT_COLORS, "scale": BAG_SIZE, "at": BAG_AT},
-		"bag_eyes": {"shape": "model", "model": BITS, "part": "bag_eyes", "colors": BIT_COLORS, "scale": 0.95, "at": [-0.25, 0.58, 0.175], "ride": "bag", "shown": false, "shadow": false},
+		"bag_eyes": {"shape": "model", "model": BITS, "part": "snail", "colors": BIT_COLORS, "scale": 0.62, "at": [-0.25, 0.85, 0.2], "rot": [0, 180, 0], "ride": "bag", "shown": false, "shadow": false},
 		"crab": {"shape": "placed", "talker": "crab"},
-		"keeper": {"shape": "actor", "character": "keeper", "at": UP},
+		"keeper": {"shape": "actor", "character": "keeper", "at": UP, "rot": [0, 40, 0]},
 		"crates": {"shape": "kit", "spec": {"kind": "crate", "stack": true, "size": 1.05}, "at": [0.0, 0.0, -0.46]},
 		"cabin": {"shape": "model", "model": CABIN, "part": "cabin", "colors": CABIN_COLORS, "at": [0, 60, 0], "rot": [0, TURN, 0], "shown": false},
 		"night": {"shape": "model", "model": CABIN, "part": "cabin_night", "colors": CABIN_COLORS, "at": [-2.586, 60, -8.62], "rot": [0, TURN, 0], "shown": false, "shadow": false},
@@ -44,10 +45,9 @@ const DATA := {
 		"seen_ring": {"shape": "kit", "spec": RING, "at": [0.914, 60.598, -0.71], "rot": [LEAN, TURN, 0], "shown": false},
 	},
 	"steps": [
-		# Everyone goes to their own places by the desk as the fog goes.
 		{"do": "actor", "id": "keeper", "clip": "work", "for": 6.6, "together": true},
 		{"do": "camera", "who": "carrier", "track": true, "size": 6.0, "time": 1.0},
-		{"do": "actor", "id": "crab", "path": [[1.12, 0.0, -6.4], [1.12, 0.0, -3.0], [-0.72, 0.0, -2.0], [-0.82, 0.0, 0.2]], "gait": "run", "speed": 1.7, "toward": "keeper", "together": true},
+		{"do": "actor", "id": "crab", "path": [[1.12, 0.0, -6.4], [1.12, 0.0, -3.0], [-0.9, 0.0, -2.0], [-1.5, 0.0, 0.35]], "gait": "run", "speed": 1.7, "toward": [0.2, 0.0, 1.3], "together": true},
 		{"do": "wait", "time": 1.1},
 		{"do": "sound", "cue": "keeper_thump"},
 		{"do": "walk", "who": "other", "via": [[1.35, 0.0, -6.7], [1.35, 0.0, -2.7]], "to": RIGHT, "together": true},
@@ -58,21 +58,22 @@ const DATA := {
 		{"do": "sound", "cue": "drip"},
 		{"do": "wait", "time": 0.9},
 		{"do": "talk", "id": "before_ending"},
-		# The rider goes into the bag, out of the way.
 		{"do": "camera", "at": [0.25, 0.95, 0.0], "size": 1.7, "time": 0.9},
 		{"do": "wait", "time": 0.6},
 		{"do": "prop", "id": "rider", "to": [-0.25, 0.8, 0.165], "time": 0.5, "arc": 0.3},
 		{"do": "sound", "cue": "ending_puff"},
 		{"do": "wait", "time": 0.5},
 		{"do": "prop", "id": "rider", "show": false},
+		{"do": "prop", "id": "bag_eyes", "show": true},
 		{"do": "prop", "id": "bag", "squash": 0.92, "time": 0.1, "ease": "out"},
 		{"do": "wait", "time": 0.1},
 		{"do": "prop", "id": "bag", "squash": 1.0, "time": 0.3, "ease": "back"},
-		{"do": "prop", "id": "bag_eyes", "show": true},
 		{"do": "wait", "time": 0.5},
-		{"do": "prop", "id": "bag", "follow": "other", "time": 0.6, "arc": 0.3},
+		{"do": "actor", "id": "keeper", "clip": "work", "for": 0.9, "together": true},
+		{"do": "prop", "id": "bag", "to": [0.4, 0.69, 0.19], "time": 0.8, "ease": "inout"},
+		{"do": "wait", "time": 0.9},
+		{"do": "prop", "id": "bag", "follow": "other", "time": 0.5, "arc": 0.15},
 		{"do": "wait", "time": 0.4},
-		# The ink, twice, then all he has.
 		{"do": "actor", "id": "keeper", "clip": "ink", "for": 2.0},
 		{"do": "wait", "time": 0.64},
 		{"do": "sound", "cue": "keeper_dip"},
@@ -93,7 +94,6 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		{"do": "camera", "at": [0.0, 1.0, 0.05], "size": 1.35, "time": 0.7},
 		{"do": "wait", "time": 1.5},
-		# Held up by one, cheered by both.
 		{"do": "camera", "at": [1.35, 0.95, 0.15], "size": 3.4, "time": 0.7},
 		{"do": "wait", "time": 0.3},
 		{"do": "face", "who": "carrier", "toward": [1.6, 0.0, 3.0]},
@@ -101,8 +101,10 @@ const DATA := {
 		{"do": "hurrah", "who": "carrier", "item": "pipsport", "for": 1.8},
 		{"do": "hurrah", "who": "other", "for": 1.8},
 		{"do": "wait", "time": 1.9},
-		{"do": "scene", "of": "fog_marsh", "from": {"do": "camera", "at": [5.6, -1.2, 1.6], "size": 4.6, "time": 1.4}, "until": {"do": "face", "who": "other", "toward": "carrier"}},
-		{"do": "scene", "of": "fog_marsh", "from": {"do": "face", "who": "carrier", "toward": [3.1, 0.0, -2.8]}, "until": {"do": "pose", "who": "carrier", "fade": 0.0, "time": 0.45}},
+		{"do": "camera", "frame": [[FogMarsh.RX, 6.8, -5.2], [FogMarsh.RX, -0.6, -5.2], [FogMarsh.RX - 3.4, -0.6, -1.8], [FogMarsh.RX + 3.4, -0.6, -8.6]], "margin": 0.8, "time": 1.4},
+		{"do": "wait", "time": 1.2},
+		{"do": "scene", "of": "fog_marsh", "from": {"do": "sound", "cue": "ending_clear"}, "until": {"do": "face", "who": "other", "toward": "carrier"}, "without": ["stamp", "mark"]},
+		{"do": "scene", "of": "fog_marsh", "from": {"do": "face", "who": "carrier", "toward": [3.1, 0.0, -2.8]}, "until": {"do": "pose", "who": "carrier", "fade": 0.0, "time": 0.45}, "without": ["stamp", "mark"]},
 		{"do": "pose", "who": "carrier", "fade": 0.0, "time": 0.45},
 		{"do": "prop", "id": "pipsport", "alpha": 0.0, "time": 0.45},
 		{"do": "wait", "time": 0.2},
@@ -110,15 +112,15 @@ const DATA := {
 		{"do": "wait", "time": 0.3},
 		{"do": "scene", "of": "fog_marsh", "from": {"do": "pose", "who": "carrier", "hidden": true}, "until": {"do": "pose", "who": "other", "fade": 0.0, "time": 0.45}},
 		{"do": "pose", "who": "other", "fade": 0.0, "time": 0.45},
-		{"do": "prop", "id": "bag", "alpha": 0.0, "time": 0.45},
-		{"do": "prop", "id": "bag_eyes", "alpha": 0.0, "time": 0.45},
+		# Hidden rather than faded: a prop that fades is drawn see-through.
+		{"do": "prop", "id": "bag", "show": false},
+		{"do": "prop", "id": "bag_eyes", "show": false},
 		{"do": "wait", "time": 0.5},
-		{"do": "scene", "of": "fog_marsh", "from": {"do": "pose", "who": "other", "hidden": true}, "until": {"do": "caption", "text": PlayerCopy.ENDING_NEXT_SPACE, "for": 2.2}},
-		{"do": "caption", "text": PlayerCopy.ENDING_NEXT_SPACE, "for": 2.2},
-		{"do": "wait", "time": 1.7},
+		{"do": "scene", "of": "fog_marsh", "from": {"do": "pose", "who": "other", "hidden": true}, "until": {"do": "prop", "id": "trail_2", "alpha": 0.7, "scale": 0.8, "time": 0.2}},
+		{"do": "caption", "text": PlayerCopy.ENDING_NEXT_SPACE, "for": 3.2},
+		{"do": "scene", "of": "fog_marsh", "from": {"do": "prop", "id": "trail_2", "alpha": 0.7, "scale": 0.8, "time": 0.2}, "until": {"do": "prop", "id": "flame_out", "alpha": 0.0, "scale": 0.4, "time": 0.6}},
 		{"do": "tint", "color": "0b0f22", "alpha": 1.0, "time": 0.5},
 		{"do": "wait", "time": 0.55},
-		# Up there, under the dark: what is in the cabin is put in its place.
 		{"do": "prop", "id": "cabin", "show": true},
 		{"do": "prop", "id": "night", "show": true},
 		{"do": "prop", "id": "stars", "alpha": 0.9},
@@ -126,8 +128,9 @@ const DATA := {
 		{"do": "prop", "id": "seen_book", "show": true},
 		{"do": "prop", "id": "seen_ring", "show": true},
 		{"do": "prop", "id": "bag", "follow": ""},
-		{"do": "prop", "id": "bag", "to": [1.101, 60.44, -1.061], "turn": TURN, "scale": 0.95, "alpha": 1.0},
-		{"do": "prop", "id": "bag_eyes", "alpha": 1.0},
+		{"do": "prop", "id": "bag", "to": [1.101, 60.44, -1.061], "turn": TURN, "scale": 0.95},
+		{"do": "prop", "id": "bag", "show": true},
+		{"do": "prop", "id": "bag_eyes", "show": true},
 		{"do": "move", "who": "carrier", "to": [-0.565, 60, 0.274], "time": 0.0, "carried": true},
 		{"do": "move", "who": "other", "to": [0.335, 60, 0.004], "time": 0.0, "carried": true},
 		{"do": "pose", "who": "carrier", "hidden": false, "fade": 1.0, "time": 0.0},
@@ -139,7 +142,7 @@ const DATA := {
 		{"do": "tint", "color": "0b0f22", "alpha": 0.0, "time": 0.7},
 		{"do": "wait", "time": 1.6},
 		{"do": "talk", "id": "done"},
+		{"do": "tint", "color": "000000", "alpha": 1.0, "time": 0.6},
 		{"do": "talk", "id": "marsh_3"},
-		{"do": "wait", "time": 1.2},
 	],
 }

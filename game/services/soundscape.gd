@@ -731,8 +731,8 @@ func _emit_haptic(duration_ms: int, amplitude: float = -1.0) -> void:
 		Input.vibrate_handheld(duration_ms, amplitude)
 
 ## One contact of a spirit's foot; `spirit` is its slot or role in this world, `surface` what it stands on
-## (SoundCues.STEP_SURFACES; "" or an unknown one plays the original footsteps).
-func play_footstep(spirit: String = "", surface: String = "") -> void:
+## (SoundCues.STEP_SURFACES; "" or an unknown one plays the original footsteps), `louder` (dB) than in play.
+func play_footstep(spirit: String = "", surface: String = "", louder: float = 0.0) -> void:
 	var ordinal := _next_ordinal(spirit + "|footstep")
 	var id := [turn_chapter, turn_stage, spirit, "footstep", ordinal]
 	# Neighbouring steps of one spirit never share a pitch.
@@ -748,7 +748,7 @@ func play_footstep(spirit: String = "", surface: String = "") -> void:
 	voice.pitch_scale = semitones_to_pitch(detune)
 	var span: Vector2 = SoundCues.FOOTSTEPS.gain
 	var base_db: float = float(SoundCues.STEP_SURFACES[surface].db) if SoundCues.STEP_SURFACES.has(surface) else STEP_DB
-	voice.volume_db = base_db + lerpf(span.x, span.y, identity_unit(id + ["gain"])) + (float(placed.db) if placed != null else 0.0)
+	voice.volume_db = base_db + louder + lerpf(span.x, span.y, identity_unit(id + ["gain"])) + (float(placed.db) if placed != null else 0.0)
 	voice.play()
 	next_step+=1
 
@@ -882,7 +882,13 @@ func _voice_cue(key: String, step: float, gain: float, bus: String) -> void:
 	voice.stream = SoundCues.clip(cue)
 	voice.pitch_scale = semitones_to_pitch(step)
 	voice.volume_db = CUE_DB + float(cue.get("db", 0.0)) + gain + (float(_placing.db) if _placing != null else 0.0)
-	voice.play()
+	_kill_fade(voice)
+	voice.play(float(cue.get("from", 0.0)))
+	if cue.has("for") and voice.is_inside_tree():
+		var ends := voice.create_tween()
+		ends.tween_interval(float(cue["for"]))
+		ends.tween_callback(voice.stop)
+		voice.set_meta("fade", ends)
 	if not long:
 		next_voice = (next_voice + 1) % voices.size()
 

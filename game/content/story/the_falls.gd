@@ -9,6 +9,7 @@ const ISLE := {"at": [1700, 430], "surface": "isle", "yaw": -30}
 const WRAPS := {"item": "pipsport", "part": "Parcel"}
 
 const DATA := {
+	"ending": "falls_film_7",
 	"talkers": {
 		"otter": {
 			"foot-of-the-falls": [
@@ -16,7 +17,7 @@ const DATA := {
 				{"at": ISLE.at, "surface": ISLE.surface, "yaw": ISLE.yaw, "unless": "falls_1", "items": {"pipsport": "post"}, "parts": {"Parcel": true, "Wet": true}, "wraps": WRAPS},
 				{"at": ISLE.at, "surface": ISLE.surface, "yaw": ISLE.yaw, "parts": {"Parcel": false, "Wet": true}, "gives": "give"},
 			],
-			"the-last-stones": {"at": [13165, -285], "surface": "far", "yaw": -55, "parts": {"Parcel": false}},
+			"the-last-stones": {"at": [13195, -310], "surface": "far", "yaw": -55, "parts": {"Parcel": false}},
 		},
 		"keeper": {"the-last-stones": {"at": CLERK, "y": 926, "yaw": -28, "does": "work", "sound": "stamp_keeper"}},
 	},
@@ -38,7 +39,7 @@ const DATA := {
 		{"kind": "bank", "rect": [14490, 130, 14640, 420], "y": 900, "height": 14, "deep": 86, "side": "7d7460", "top": "8fa56c"},
 		{"kind": "bank", "rect": [14525, 420, 14640, 640], "y": 900, "height": 9, "deep": 86, "side": "7d7460", "top": "8fa56c"},
 		{"kind": "tree", "at": [14760, -260], "y": 953, "size": 1.5},
-		{"kind": "tree", "at": [14725, 440], "y": 921, "size": 1.3, "variant": 2},
+		{"kind": "tree", "at": [15030, 560], "y": 921, "size": 1.3, "variant": 2},
 		{"kind": "lantern", "at": [14590, -175], "y": 921, "size": 1.6},
 		{"kind": "fern", "pot": false, "at": [14725, -185], "y": 953, "size": 1.2},
 		{"kind": "fern", "pot": false, "at": [14590, 20], "y": 921, "size": 1.15},
@@ -51,7 +52,7 @@ const DATA := {
 		{"kind": "reeds", "at": [14530, 70], "y": 880, "size": 1.15},
 		{"kind": "reeds", "at": [14480, 195], "y": 880, "size": 1.15},
 		{"kind": "reeds", "at": [14500, 560], "y": 880, "size": 1.2},
-		# The raft the ending sends out, tied up at its post until then.
+		# The ending's own raft stands for this one.
 		{"kind": "raft", "at": [13770, -65], "y": 902, "rot": -15, "stands_for": "raft",
 			"tied": [[0.726, 0.105, 0.0], [0.88, 0.06, 0.05], [1.1, 0.12, 0.11], [1.32, 0.31, 0.17], [1.5, 0.553, 0.22]]},
 		{"kind": "keeper_desk", "at": CLERK, "y": 926, "rot": -28, "loose": true},
@@ -60,7 +61,7 @@ const DATA := {
 	]},
 	"places": {
 		"falls_1": {"on": "spot", "at": [1700, 430], "near": 170, "surface": "isle", "stage": "foot-of-the-falls", "before": "item_taken:pipsport"},
-		"falls_2": {"on": "rode:wheel", "louder": 4.0},
+		"falls_2": {"on": "rode:wheel", "surface": ["wheel-low", "wheel-high"], "louder": 4.0},
 		"falls_3": {"on": "spot", "at": [7380, 0], "near": 620, "both": true, "stage": "behind-the-falls", "louder": 6.0},
 	},
 	"pictures": {

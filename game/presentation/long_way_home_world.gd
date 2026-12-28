@@ -223,6 +223,8 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(state,immediate)
 	if not _greeting_window.is_empty():
 		var lit: bool = bool(state.get("hold_pads",{}).get("near-window",false)) or bool(state.get("hold_pads",{}).get("garden-window",false))
+		# With the story on the house stays lit once the level is done.
+		lit = lit or Chapters.story_on() and bool(state.get("complete",false))
 		WindowVisual.present(_greeting_window,lit,GOLD)
 		_greeting_light.light_energy = Look.lamp_energy(0.65) if lit else 0.0
 		_greeting_window.pane.set_meta("lit",lit)
@@ -239,7 +241,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		if is_instance_valid(shadow): shadow.visible = GoalPiece.lit(state)
 	if Chapters.story_on(): _wash_pips(str(controls.get("hall-lamp","off")))
 
-## One small shadow in each half of the lit goal window, leaf and all.
+## One figure in each half of the lit goal window.
 const SHADE := Color("7a5326")
 func _window_shadows() -> void:
 	for piece: RefCounted in goal_pieces.values():
@@ -263,7 +265,7 @@ func _window_shadows() -> void:
 
 ## The porch lamp's colour lies over whoever stands near it: a thin film of it over the pip, no light of its own.
 const WASH_REACH := 2.2
-const WASH_ALPHA := 0.34
+const WASH_ALPHA := 0.6
 func _wash_pips(value: String) -> void:
 	for slot: String in actors:
 		var actor: Node3D = actors[slot]

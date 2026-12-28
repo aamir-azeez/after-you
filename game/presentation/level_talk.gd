@@ -76,6 +76,10 @@ var _tags: Array[Node3D] = []
 var _visiting := false
 ## Seconds the HUD takes to come back after a visit.
 const HUD_BACK := 0.2
+## What is pushed rocks so far (degrees) to either side, so many times, in so many seconds.
+const ROCKS := 2.5
+const ROCK_TIMES := 3.0
+const ROCK_TIME := 1.8
 ## The tints and hushes of the level's talks (a story file's "airs"), and the one that is up.
 var _airs := {}
 var _air: ColorRect
@@ -132,6 +136,7 @@ func _init(screen: Node) -> void:
 	acts.sticker = _sticker_too
 	acts.other = _show_doing
 	acts.shake = _shake
+	acts.rock = _rock
 
 ## Reads the chapter's talk. A hard run stays quiet, and so does the page that only checks a level's access: it has no world
 ## yet, and the level sets up again once it has.
@@ -228,14 +233,17 @@ func due(moment: String) -> bool:
 
 ## A stage is over: what is said about it, then `then`.
 func stage_over(stage: String, then: Callable) -> void:
+	_played_out = true
 	_hold_for(_left(cues.held("stage_done", stage)), then)
 
 ## The last stage is done and the ending is next.
 func before_ending(then: Callable) -> void:
+	_played_out = true
 	_hold_for(_left(cues.held("before_ending")), then)
 
 ## The closing talk, or `then` at once when there is none left to hear.
 func closing(then: Callable) -> void:
+	_played_out = true
 	_hold_for(_left(cues.held("done")), then)
 
 ## A finished level reopened with its closing talk never heard: it was left in the middle, unless it was played before it had
@@ -291,6 +299,7 @@ static func _turn_of(state: Dictionary) -> String:
 
 func _live_turn(turn: String, state: Dictionary) -> void:
 	_turn = turn
+	_played_out = false
 	_slot = TurnTries.slot_for(host.journey, host.chapter_key, host.online_session != null)
 	_away = false
 	_again = []
@@ -308,6 +317,7 @@ func watch_began(stage_id: String, recording: Dictionary = {}, state: Dictionary
 	clear()
 	_watched = str(recording.get("recording_hash", ""))
 	_watch_said = []
+	_played_out = false
 	_away = true
 	_live = str(state.get("active_slot", _live))
 	_cast()
@@ -428,6 +438,7 @@ func _sticker() -> Control:
 	made.reduced = bool(host.settings.get("reduced_motion", false))
 	made.stock = stock
 	made.pips = _pip
+	made.figure = figure
 	made.tempers = _tempers
 	return made
 
@@ -443,6 +454,10 @@ func _mine() -> String:
 	var room: Dictionary = host.journey.snapshot() if host.journey.has_method("snapshot") else {}
 	var turns: Dictionary = host.journey.open_turns() if host.journey.has_method("open_turns") else {}
 	return str(turns.get("player_slot", room.get("player_slot", "p0")))
+
+## The pip that is not this phone's.
+func friend_slot() -> String:
+	return _other(_mine())
 
 static func _other(slot: String) -> String:
 	return "p1" if slot == "p0" else "p0"
@@ -508,6 +523,12 @@ func _about(line: Dictionary) -> Vector3:
 		if _spots.has(name): return _floor(_spots[name])
 	return Vector3.INF
 
+## What the story keeps out of sight until a line is about its place (kit/props.gd "until") comes into view.
+func _bring_out(line: Dictionary) -> void:
+	var named: Array = [str(line.get("to", ""))] + line.get("acts", []).map(func(act: Dictionary) -> String: return str(act.to))
+	for prop: Node in host.world.find_children("Prop_*", "Node3D", true, false):
+		if str(prop.get_meta("dressing_spec", {}).get("until", "")) in named.filter(func(name: String) -> bool: return _spots.has(name)): (prop as Node3D).visible = true
+
 ## How many lines from `line` on, itself counted, can be had without everybody in the picture: up to the next question,
 ## picture or something that shakes the view.
 func _calm(line: Dictionary) -> int:
@@ -558,6 +579,16 @@ func _sticker_too(row: Dictionary) -> void:
 	if view == null: return
 	if row.has("mood") and not str(view.sticker.who).is_empty(): view.sticker.show_speaker(view.sticker.who, row.mood)
 	else: view.sticker.beat()
+
+## What the story puts at `place` and says can be pushed (kit/props.gd "pushed") rocks on its keel and comes to rest.
+func _rock(place: String) -> void:
+	for prop: Node in host.world.find_children("Prop_*", "Node3D", true, false):
+		if str(prop.get_meta("dressing_spec", {}).get("pushed", "")) != place or prop.has_meta(&"rocking"): continue
+		var rest: Basis = prop.basis
+		prop.set_meta(&"rocking", true)
+		var tween := prop.create_tween()
+		tween.tween_method(func(t: float) -> void: prop.basis = rest * Basis(Vector3.RIGHT, deg_to_rad(ROCKS) * sin(t * TAU * ROCK_TIMES) * sin(t * PI)), 0.0, 1.0, ROCK_TIME)
+		tween.tween_callback(prop.remove_meta.bind(&"rocking"))
 
 ## Only with Haptics on, like every shake (kit/impacts.gd).
 func _shake(gain: float) -> void:
@@ -752,7 +783,48 @@ func _open(lines: Array, visiting := false) -> void:
 	_listen()
 	view.there = _there
 	if visiting: shot.linger = TalkPanel.FALL
-	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks, Callable() if visiting else _can_stand, _live)
+	var stood: Dictionary = host.world.actor_targets.duplicate()
+	# In a scene that plays on behind the talk they are where it put them.
+	var aside := {} if not walks.is_empty() or _in_scene() else _parted(stood)
+	# The spot aside is theirs from now on, also when the talk is over: they walk there from where they stood.
+	host.world.actor_targets.merge(aside, true)
+	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks.merged(aside), Callable() if visiting else _can_stand, _live)
+	for slot: String in aside: host.world.actor_targets[slot] = stood[slot]
+
+func _in_scene() -> bool:
+	return host.get("ending_flow") != null and host.ending_flow.playing()
+
+## The spot aside of a pip who stands in the other one as a stage is over (`at`: slot -> its spot): both can end it on the goal's one
+## spot. Only for show, and the same again for the same two spots, so a talk, the ending after it and what follows all have them there.
+func _parted(at: Dictionary) -> Dictionary:
+	if not _played_out: return {}
+	var pair := {}
+	for slot: String in Cast.PIP_COLOURS:
+		if at.has(slot) and _pip(slot) != null: pair[slot] = [at[slot], TalkShot.PIP_TALL]
+	if _beside.get("of", {}) == pair: return _beside.to
+	var camera: Camera3D = host.world.get_viewport().get_camera_3d()
+	if camera == null: return {}
+	var to := TalkRoom.parted(pair, [_live, _other(_live)], camera.global_rotation.y, -camera.global_rotation.x, _can_stand)
+	if not to.is_empty(): _beside = {"of": pair, "to": to}
+	return to
+
+var _beside := {}
+## The stage's last turn is over: nobody plays on from where the pips stand.
+var _played_out := false
+
+## `snapshot` as a scene shows it: with nobody in the other's body (_parted).
+func parted(snapshot: Dictionary) -> Dictionary:
+	if not cues.active() or not is_instance_valid(host.world): return snapshot
+	var at := {}
+	for slot: Variant in snapshot.get("players", {}):
+		var stands: Dictionary = snapshot.players[slot]
+		at[str(slot)] = Vector3(float(stands.x) / 100.0, float(stands.get("height", 0)) / 100.0, float(stands.z) / 100.0)
+	var to := _parted(at)
+	if to.is_empty(): return snapshot
+	var shown := snapshot.duplicate()
+	shown.players = snapshot.players.duplicate(true)
+	for slot: String in to: shown.players[slot].merge({"x": roundi(to[slot].x * 100.0), "z": roundi(to[slot].z * 100.0)}, true)
+	return shown
 
 func _there() -> bool:
 	return not screened and is_instance_valid(shot) and shot.there()
@@ -816,7 +888,9 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 		if taken[0]: return
 		if is_instance_valid(_air): _air.line(_number)
 		shot.share()
-		if _open_window(line.picture): _window.played.connect(func() -> void: if is_same(run.line(), line): run.go_on())
+		# No words come up under it, unless somebody who isn't here speaks next.
+		var next: Array = run.coming()
+		if _open_window(line.picture, not next.is_empty() and next[0].has("speaker") and figure(who(str(next[0].speaker))) == null): _window.played.connect(func() -> void: if is_same(run.line(), line): run.go_on())
 		else: run.go_on()
 		return
 	if is_instance_valid(_air): _air.line(_number)
@@ -831,6 +905,7 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	var moment := str(line.get("place", "")) == "moment"
 	var to := _said_to(line)
 	var about := _about(line)
+	if about != Vector3.INF: _bring_out(line)
 	var plan := TalkVoice.plan(Cast.voices(id)[0], text, mood, _sounds) if not line.has("cue") else {}
 	var silent: bool = plan.has("blips") and plan.blips.is_empty()
 	var side: float = shot.speak(id, moment, acts.talks_to(id, to) if not _spots.has(to) else "", about, _calm(line), silent)
@@ -843,6 +918,8 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	var listeners := _listeners(line)
 	var wait := acts.line(_does(line), id, plan, text, func() -> void:
 		for each: String in listeners: _act(each, listeners[each], seconds, false), to)
+	# A "beat": they are quiet for so long (seconds) before they say it.
+	wait = maxf(wait, float(line.get("beat", 0.0)))
 	if is_instance_valid(_arrival): wait = maxf(wait, _arrival.time_left())
 	_act(id, mood, seconds + wait, true)
 	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)), wait)
@@ -866,8 +943,9 @@ func _lights(thing: Variant) -> Array:
 	if thing == "goal": return _bells().map(func(bell: Node3D) -> Array: return [bell.global_position + Vector3(0, LIT_UP / 100.0, 0), LIT_WIDE / 100.0, 1.0])
 	return (["p0", "p1"] if thing == "pips" else [who(thing)]).filter(func(id: String) -> bool: return figure(id) != null).map(func(id: String) -> Array: return [figure(id).global_position + Vector3(0, _tall(id) * 0.5, 0), _tall(id) * LIT_ROUND, LIT_CLEAR])
 
-## Opens `look` when it is a window that is drawn. The talk goes on once one between two lines was seen, or at a tap.
-func _open_window(look: Dictionary) -> bool:
+## Opens `look` when it is a window that is drawn, over the panel's place too when no `words` come while it is up. The talk goes
+## on once one between two lines was seen, or at a tap.
+func _open_window(look: Dictionary, words := true) -> bool:
 	if str(look.get("kind", "")) != "window": return false
 	var window: Script = LazyScripts.fetch("res://presentation/talk/talk_window.gd")
 	if window.sheet(look).is_empty(): return false
@@ -875,13 +953,15 @@ func _open_window(look: Dictionary) -> bool:
 	_window.reduced = view.reduced
 	_window.pips = _pip
 	_window.there = _there
-	_window.around = func() -> Array: return [_bell_rect(), _figure_rects(view) + view.taken()]
+	_window.around = func() -> Array: return [_bell_rect(), _figure_rects(view) + view.taken(words)]
 	view.add_child(_window)
 	_window.open(look)
+	shot.clear_side(window.room(words), _bells().map(func(bell: Node3D) -> Vector3: return bell.global_position))
 	return true
 
 func _shut_window() -> void:
 	if is_instance_valid(_window): _window.close()
+	if _window != null and is_instance_valid(shot): shot.clear_side(0.0)
 	_window = null
 
 ## The shown stage's goals.
@@ -954,6 +1034,7 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 		host._leave()
 		return
 	acts.stop()
+	LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree())
 	_heard_from("")
 	_shut_window()
 	# Skipped as the plank came up: it goes down again with them on it.
@@ -997,6 +1078,7 @@ func _drop() -> void:
 	Badges.bring_back(_tags)
 	_visiting = false
 	acts.stop()
+	if host.is_inside_tree(): LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree())
 	_heard_from("")
 	_end_arrival()
 	if is_instance_valid(shot): shot.drop()

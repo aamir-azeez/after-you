@@ -37,6 +37,8 @@ void fragment() {
 var reduced := false
 ## Slot -> its pip (presentation/spirit_visual.gd), for its colour and what it wears.
 var pips: Callable
+## Id -> its node in the world, for what it holds (talk_cast.gd "without").
+var figure: Callable
 ## Slot -> its pip's personality (services/personality.gd), "" when it is not known.
 var tempers := {}
 ## The white edge's width, as a share of the sticker.
@@ -73,8 +75,9 @@ static func _path(id: String, look: String, index: int) -> String:
 
 ## Has a look's drawings loaded into `into` behind whatever is on screen: a character's own, a pip's marks.
 static func ask(into: Stock, id: String, look: String) -> void:
-	for index in Feelings.frames(Feelings.entry(look)): into.ask(_path(PIP if Cast.PIP_VOICES.has(id) else id, look, index))
-	if look == "normal": into.ask(_path(id, "shut", 0))
+	for drawn: String in ([PIP] if Cast.PIP_VOICES.has(id) else Cast.drawings(id)):
+		for index in Feelings.frames(Feelings.entry(look)): into.ask(_path(drawn, look, index))
+		if look == "normal": into.ask(_path(drawn, "shut", 0))
 
 ## Gets a speaker's look ready before it is shown.
 func warm(id: String, look: String) -> void:
@@ -135,7 +138,8 @@ func _draw_now() -> void:
 			picture.material = stock.edge(RIM, rim)
 		else:
 			var blink := not reduced and mood == "normal" and fmod(_time, BLINK_EVERY) > BLINK_EVERY - BLINK
-			picture.texture = _drawn(who, "shut", 0) if blink else _drawn(who, mood, held)
+			var drawn := Cast.drawn_as(who, figure.call(who) if figure.is_valid() else null)
+			picture.texture = _drawn(drawn, "shut", 0) if blink else _drawn(drawn, mood, held)
 			picture.material = null
 
 ## The marks round a pip's head, behind it: they hop with it and never lean.
