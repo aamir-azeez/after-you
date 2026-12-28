@@ -138,7 +138,7 @@ func _draw_now() -> void:
 			picture.material = stock.edge(RIM, rim)
 		else:
 			var stands: Node3D = figure.call(who) if figure.is_valid() else null
-			var shut := mood == "normal" and (not reduced and fmod(_time, BLINK_EVERY) > BLINK_EVERY - BLINK or stands != null and stands.has_method("asleep") and stands.asleep())
+			var shut: bool = mood == "normal" and (not reduced and fmod(_time, BLINK_EVERY) > BLINK_EVERY - BLINK or stands != null and stands.has_method("asleep") and stands.asleep())
 			var drawn := Cast.drawn_as(who, stands)
 			picture.texture = _drawn(drawn, "shut", 0) if shut else _drawn(drawn, mood, held)
 			picture.material = null
