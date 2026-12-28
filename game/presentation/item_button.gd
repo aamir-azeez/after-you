@@ -132,7 +132,7 @@ static func _dotted(words: Label, spec: Dictionary, ink: Color) -> Control:
 	dots.name = "ItemSteps"
 	var total := int(spec.steps[1])
 	# A long list closes up rather than widen the button much.
-	dots.show_steps(int(spec.steps[0]), total, 8.0 if total <= 6 else 6.0, 23.0 if total <= 6 else 16.0, ink)
+	dots.show_steps(int(spec.steps[0]), total, 7.5 if total <= 6 else 5.5, 22.0 if total <= 6 else 15.0, ink)
 	dots.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(dots)
 	return column
@@ -148,7 +148,7 @@ static func _with_count(picture: TextureRect, have: int) -> Control:
 	var badge := PanelContainer.new()
 	badge.name = "ItemBadge"
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var look := ThemeRules.rounded(UiTokens.INK, 15)
+	var look := ThemeRules.rounded(UiTokens.INK, 15, UiTokens.CREAM)
 	look.content_margin_left = 7
 	look.content_margin_right = 7
 	badge.add_theme_stylebox_override("panel", look)

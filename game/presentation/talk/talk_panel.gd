@@ -178,7 +178,8 @@ func _place() -> void:
 		_dots.position = Vector2(named - 18.0, 24.0 - DOT)
 		_count.position = Vector2(_dots.position.x + _dots.size.x + 12.0, 0)
 		_count.size = Vector2(words_wide, 48.0)
-		counted = _count.position.x + words_wide + 24.0 - named
+		# Clear of the plate's right peg.
+		counted = _count.position.x + words_wide + 46.0 - named
 	_tab.size = Vector2(named + counted, 48.0)
 	_tab.rotation = deg_to_rad(-1.2)
 	_tab_text.size = Vector2(named, 48.0)
