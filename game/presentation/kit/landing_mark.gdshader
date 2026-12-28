@@ -1,12 +1,12 @@
 shader_type spatial;
 // World kit landing mark (landing_mark.gd): a disc lying on what is under a jumping pip. A dark edge, a
-// bright line inside it and a fill in the pip's colour read on any ground, light or dark, and at a phone's size.
+// bright line inside it read on any ground, light or dark, and at a phone's size. The fill in the pip's colour lets the ground through.
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 line : source_color = vec3(1.0);
 uniform vec3 edge : source_color = vec3(0.16, 0.12, 0.2);
-uniform float fill = 0.92;
+uniform float fill = 0.75;
 // Its radius (m), its dark edge's width.
 uniform vec2 form = vec2(0.34, 0.055);
 uniform float strength = 1.0;
