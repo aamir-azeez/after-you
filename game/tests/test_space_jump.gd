@@ -347,7 +347,7 @@ func _marked_on_floor() -> void:
 				var under: Dictionary = LowGravity.landing(play.sim, "p0").under
 				var pip := Vector2(int(play.me().x) - X, int(play.me().z))
 				if under.is_empty():
-					_check(pip.x > 600 - LowGravity.BODY or pip.x < 300 + LowGravity.BODY or pip.y > 400, "Nothing marked only off the floors: %s" % [pip])
+					_check(pip.x > 600 - LowGravity.BODY or pip.x < 300 + LowGravity.BODY or pip.y < 0 or pip.y > 400, "Nothing marked only off the floors: %s" % [pip])
 					continue
 				var spot := Vector2(int(under.x) - X, int(under.z))
 				var on: Array = {"step": [0, 300], "low": [300, 600], "far": [800, 1400]}[str(under.on)]
