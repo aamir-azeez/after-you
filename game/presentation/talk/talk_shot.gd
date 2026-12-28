@@ -349,7 +349,7 @@ func _step_together(movable: Array, floor_at: Callable) -> void:
 	var moved := {}
 	# A face that is seen counts for more than a leaf in somebody's side.
 	for free: Callable in [vacant, Callable()]:
-		if moved.is_empty(): moved = Room.together(stands, movable, first.yaw, first.pitch, floor_at, Room.both(open, free), seen)
+		if moved.is_empty(): moved = Room.together(stands, movable, first.yaw, first.pitch, floor_at, open, free, seen)
 	if moved.is_empty(): return
 	for id: String in moved:
 		if not _homes.has(id): _homes[id] = world.actor_targets[id]
