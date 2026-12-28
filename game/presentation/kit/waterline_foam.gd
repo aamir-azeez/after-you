@@ -60,7 +60,7 @@ var count := 0
 ## whose hull is lower than what stands on it (a raft's mast) sets `top` itself.
 var top := INF
 var foot := -INF
-## A float's limbs (afloat()), each with a ring of its own that goes where the limb goes: [cut, parent, names, rest middle, rest place].
+## A float's limbs (afloat()), each with a ring of its own that goes where the limb goes: [cut, parent, names, rest middle, rest place, each mesh's points].
 var _limbs: Array = []
 ## The placed cuts, index 0..count-1: where (the piece's space), its size (a line's width, x; a ring's footprint),
 ## how shown it is, the sway lag of its run (radians), its shape (RING roundness 0..1, or -1 a line) and its turn
@@ -272,7 +272,8 @@ func _add_limb(parent: Node3D, names: Array) -> void:
 	var outline := HullOutline.of(parent, slice, names, true)
 	if outline.is_empty(): return
 	var index := hull(Vector3(0.0, FOAM_LIFT, 0.0), outline, Vector2.ONE, 0.0, 0.0)
-	_limbs.append([index, parent, names, middle, at[index]])
+	var points: Array = HullOutline.meshes_of(parent, names).map(func(entry: Array) -> PackedVector3Array: return (entry[0] as Mesh).get_faces())
+	_limbs.append([index, parent, names, middle, at[index], points])
 
 static func _box_of(meshes: Array) -> AABB:
 	var box := AABB()
@@ -287,13 +288,18 @@ func ride(level: float, strength: float = 1.0) -> void:
 	lift_to(0, level + FOAM_LIFT)
 	show_cut(0, strength * _riding(top, foot, level))
 	for limb: Array in _limbs:
-		var box := _box_of(HullOutline.meshes_of(limb[1], limb[2]))
+		var meshes := HullOutline.meshes_of(limb[1], limb[2])
+		var box := _box_of(meshes)
+		# Its true lowest point: a turned box reaches lower than the limb, and would ring the water under a limb held over it.
+		var low := INF
+		for entry: int in meshes.size():
+			for point: Vector3 in (meshes[entry][1] as Transform3D) * (limb[5][entry] as PackedVector3Array): low = minf(low, point.y)
 		var moved := box.get_center() - (limb[3] as Vector3)
 		var index := int(limb[0])
 		at[index] = (limb[4] as Vector3) + Vector3(moved.x, 0.0, moved.z)
 		at[index].y = level + FOAM_LIFT
 		place(index)
-		show_cut(index, strength * _riding(box.end.y, box.position.y, level))
+		show_cut(index, strength * _riding(box.end.y, low + SUBMERGE, level))
 
 ## How much of a float's ring shows (0 to 1): eased out as its top goes down to the water or its foot comes clear of it.
 static func _riding(its_top: float, its_foot: float, level: float) -> float:

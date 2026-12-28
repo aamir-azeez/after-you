@@ -183,6 +183,8 @@ var _pieces: Dictionary = {}
 var _bursts: Array = []
 ## A floating prop's bob and tilt grow in over this long (seconds), so it starts from rest.
 const FLOAT_EASE := 0.6
+## A float's foam comes in over this long (seconds) once it is afloat, never at once.
+const FOAM_IN := 0.25
 ## A model prop reaching this far (m, at its size) under its origin stands on piles in the water; cut points this close are one pile; its ring is this much wider than the pile.
 const STILT_DEPTH := 0.05
 ## A model whose base lies up to this far (m, at its size) over its origin still stands on it (it has a contact shadow there).
@@ -812,7 +814,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			var spec: Dictionary = compiled_specs.get(id, {})
 			if not spec.has("floats") or not is_instance_valid(_placed[id]): continue
 			_float(_placed[id], spec, float(now.props[id].afloat_age))
-			_foam_at(id, _placed[id], float(now.props[id].afloat_age) >= 0.0, float(now.props[id].alpha))
+			_foam_at(id, _placed[id], float(now.props[id].afloat_age) >= 0.0, float(now.props[id].alpha) * smoothstep(0.0, FOAM_IN, float(now.props[id].afloat_age)))
 	for id: String in _props:
 		var prop: Dictionary = now.props[id]
 		var node: Node3D = _props[id]
@@ -851,7 +853,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			var parent: Dictionary = now.props[str(spec.ride)]
 			node.position = (parent.position as Vector3) + ((prop.position as Vector3) - (parent.position as Vector3)) * rest_factor
 			node.scale = Vector3.ONE * float(prop.scale) * rest_factor
-		if spec.has("floats"): _foam_at(id, node, float(prop.afloat_age) >= 0.0 and not carried.has(id), float(prop.alpha))
+		if spec.has("floats"): _foam_at(id, node, float(prop.afloat_age) >= 0.0 and not carried.has(id), float(prop.alpha) * smoothstep(0.0, FOAM_IN, float(prop.afloat_age)))
 		if kind == "ring":
 			# A spot's ring is lit by its alpha, as a goal's ring is.
 			Parts.glow(node as MeshInstance3D, Parts.LIGHT, clampf(float(prop.alpha), 0.0, 1.0))
