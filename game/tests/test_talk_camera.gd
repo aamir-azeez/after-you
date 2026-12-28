@@ -237,6 +237,7 @@ func _stands_before() -> void:
 	stock.look_about(world, "one", [])
 	var pieces: Array = stock.near(AABB(Vector3.ONE * -9.0, Vector3.ONE * 18.0))
 	_same([pieces.size(), Stock.between(pieces, Vector3(0, 3, 5), Vector3.ZERO), Stock.between(pieces, Vector3(0, 0, 5), Vector3.ZERO)], [1, false, true], "One in a ring is hidden by the ring alone, not by what is empty in it nor by a pane of glass")
+	_same([Vector3(0, -0.3, 0), Vector3(0.9, -0.3, 0), Vector3(0.6, -0.3, 0), Vector3(0, -0.3, 2), Vector3(0.9, 0, 0)].map(stock.clear), [true, false, false, true, true], "A pip has room in the ring and in the pane, none in its rim, and stands on what is low")
 	world.free()
 
 ## Somebody who is not here has no face to go to: the one who listens has.

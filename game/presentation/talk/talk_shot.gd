@@ -22,6 +22,8 @@ const GLIDE := 1.1
 const CLOSE_IN := 0.8
 const BACK := 0.9
 const PIP_TALL := 1.0
+## How tall (m) a view two pips share is, about.
+const SHARED_TALL := 3.0
 ## The farthest two can stand from each other and share a big moment (m).
 const APART := 1.6
 const PIP_WALK := 1.7
@@ -36,6 +38,8 @@ const GLANCE_HOLD := 1.4
 ## It covers this share; whoever talks, and a pip that only stands by, is above it, with room under its feet for its ring and over its head for a jump
 ## (feelings.gd), in metres.
 const UNDER_PANEL := 0.26
+## With the name plate on its top edge it covers this share.
+const UNDER_NAME := 0.3
 const UNDER_FEET := 0.15
 ## The panel's sticker has an empty edge this wide round the speaker drawn on it (px, as talk_panel.gd STICKER).
 const STICKER_EDGE := 36.0
@@ -110,6 +114,10 @@ var world: Node3D
 var reduced := false
 ## The level's own (talk_stock.gd), which knows what stands about; one made here knows of nothing.
 var stock := Stock.new()
+## (pip, spot) -> whether nothing stands on that spot (level_talk.gd open_in()).
+var vacant := Callable()
+## The pips here who say nothing and stand too far off to share the view: they turn round like those who talk.
+var listeners: Array = []
 ## How much of the screen's top the bar of a scene the talk is had in covers (a share).
 var under_bar := 0.0
 var _lens: Camera3D
@@ -270,7 +278,7 @@ func _level_view(ids: Array) -> Dictionary:
 	var high := INF
 	var left := 0.0
 	# Low in the picture only where the speaker's face on the panel covers nobody, or else where the panel alone doesn't.
-	for clear: Array in [[IN_FROM.x, UNDER_ANSWERS, BACK_OFF], [_past_sticker(), UNDER_PANEL, BACK_OFF_STICKER], [IN_FROM.x, UNDER_PANEL, BACK_OFF]]:
+	for clear: Array in [[IN_FROM.x, UNDER_ANSWERS, BACK_OFF], [_past_sticker(), UNDER_NAME, BACK_OFF_STICKER], [IN_FROM.x, UNDER_NAME, BACK_OFF], [_past_sticker(), UNDER_PANEL, BACK_OFF_STICKER], [IN_FROM.x, UNDER_PANEL, BACK_OFF]]:
 		left = clear[0]
 		under = clear[1]
 		shown = Vector2(_aspect() * (1.0 - left - IN_FROM.x), 1.0 - under - IN_FROM.y)
@@ -300,8 +308,9 @@ func _make_room(walks: Dictionary, floor_at: Callable, live: String) -> void:
 	if not _wide.is_empty():
 		var runs := _runs()
 		_wide = _turned(_round, _there(), _wide, _seen_in, func(view: Dictionary) -> int: return _crossed(view, runs))
-	movable = movable.filter(func(id: String) -> bool: return not id in _stepping)
-	if not movable.is_empty(): _step_aside(movable, floor_at, covered(_first_view()))
+	var still := movable.filter(func(id: String) -> bool: return not id in _stepping)
+	if not still.is_empty(): _step_aside(still, floor_at, covered(_first_view()))
+	if movable.size() == 2 and covered(_first_view()).any(func(id: String) -> bool: return id in movable): _step_together(movable, floor_at)
 
 ## `view` of `ids`, or as far round from it as it takes for nobody in it to be hidden (Room.turned()). `seen`: (view) -> whose
 ## faces count, `more`: (view) -> what else speaks against it. What stands about is looked up once for all the turned ones.
@@ -328,7 +337,7 @@ func _step_aside(movable: Array, floor_at: Callable, out: Array) -> void:
 	var moved := Room.steps(_stands(), movable, view.yaw, view.pitch, floor_at, func(id: String, to: Vector3) -> bool:
 		if not id in seen: return true
 		if pieces.is_empty(): pieces.append(_pieces_before([view], seen, Room.STEPS[-1]))
-		return not _before(view, pieces[0], to, _tall(id), FACE), out)
+		return not _before(view, pieces[0], to, _tall(id), FACE), out, vacant)
 	for id: String in moved:
 		if not _homes.has(id): _homes[id] = world.actor_targets[id]
 		_stepping.append(id)
@@ -336,6 +345,23 @@ func _step_aside(movable: Array, floor_at: Callable, out: Array) -> void:
 	if moved.is_empty() or _wide.is_empty(): return
 	var after := _view_of(_round, _there(), rad_to_deg(_wide.yaw))
 	if not after.is_empty(): _wide = after
+
+## Both pips from where they stand to a pair of spots, for a face the view still loses with one after the other: every step moves
+## the view along.
+func _step_together(movable: Array, floor_at: Callable) -> void:
+	var stands := _stands()
+	for id: String in movable: stands[id][0] = _all[id].global_position
+	var first := _first_view()
+	var pieces := _pieces_before([first], movable, Room.STEPS[-1] * 2.0)
+	var moved := Room.together(stands, movable, first.yaw, first.pitch, floor_at, Room.both(func(id: String, to: Vector3) -> bool: return not _before(first, pieces, to, _tall(id), FACE), vacant), func(to: Dictionary) -> bool:
+		var view := first if _wide.is_empty() else _view_of(_round, _there().merged(to, true), rad_to_deg(first.yaw))
+		return not view.is_empty() and movable.all(func(id: String) -> bool: return not _before(view, pieces, to[id], _tall(id), FACE)))
+	if moved.is_empty(): return
+	for id: String in moved:
+		if not _homes.has(id): _homes[id] = world.actor_targets[id]
+		if not id in _stepping: _stepping.append(id)
+		_walk(id, moved[id], 1.0)
+	if not _wide.is_empty(): _wide = _view_of(_round, _there(), rad_to_deg(first.yaw))
 
 ## The view a talk starts with: the shared one, or the level's own.
 func _first_view() -> Dictionary:
@@ -409,6 +435,12 @@ func _behind(view: Dictionary, ids: Array, pieces: Array, points: Array) -> Arra
 static func _before(view: Dictionary, pieces: Array, at: Vector3, tall: float, points: Array) -> bool:
 	var eye := TalkCamera.stands(view)
 	return points.any(func(point: Array) -> bool: return Stock.between(pieces, eye, _on(at, tall, view.yaw, point)))
+
+## Whether anything of `stock` is before the face of a pip at `spot` in a close view of `aim`, seen from `yaw`.
+static func hidden_at(stock: Stock, aim: Vector3, spot: Vector3, yaw: float) -> bool:
+	var view := TalkCamera.view(aim, rad_to_deg(yaw), PITCH, SHARED_TALL)
+	var between := AABB(TalkCamera.stands(view), Vector3.ZERO).expand(spot).expand(spot + Vector3(0, PIP_TALL, 0)).grow(0.5)
+	return _before(view, stock.near(between), spot, PIP_TALL, FACE)
 
 ## Where `point` ([sideways, up]) of somebody `tall` who stands at `at` is, on the side of it seen from `yaw`.
 static func _on(at: Vector3, tall: float, yaw: float, point: Array) -> Vector3:
@@ -903,11 +935,12 @@ func _process(delta: float) -> void:
 
 ## Everyone looks at who speaks, and that one at whoever it speaks with, never away from the camera.
 func _face() -> void:
-	for id: String in _figures:
-		var figure: Node3D = _figures[id]
+	for id: String in _figures.keys() + listeners:
+		var figure: Variant = _one(id)
 		if not is_instance_valid(figure) or not figure.visible or _walks.has(id): continue
 		var to := _looks_at(id)
-		if to == Vector3.INF: continue
+		# Nobody to look at: whoever sees the talk.
+		if to == Vector3.INF: to = figure.global_position + Vector3(sin(_ahead), 0, cos(_ahead))
 		var seen := seen_from(id, figure.global_position, to)
 		if "attend" in figure: figure.attend = seen
 		elif "facing_target" in figure: figure.facing_target = atan2(seen.x - figure.global_position.x, seen.z - figure.global_position.z)
@@ -919,6 +952,10 @@ func seen_from(id: String, from: Vector3, to: Vector3) -> Vector3:
 	var yaw := _ahead + clampf(wrapf(atan2(away.x, away.z) - _ahead, -PI, PI), -turn, turn)
 	return from + Vector3(sin(yaw), 0, cos(yaw)) * Vector2(away.x, away.z).length()
 
+## Somebody who talks or listens, null for nobody who still stands here.
+func _one(id: String) -> Variant:
+	return _figures.get(id, _all.get(id))
+
 func _looks_at(id: String) -> Vector3:
 	if looks.has(id): return looks[id]
 	if _aside != Vector3.INF and (_speaker != id or _to_whom.is_empty()): return _aside
@@ -926,10 +963,10 @@ func _looks_at(id: String) -> Vector3:
 	var toward := _middle(_here(_to_whom) if id in speaking else speaking, id)
 	if toward != Vector3.INF: return toward
 	var nearest := Vector3.INF
-	for other: String in _figures:
-		if other == id or not is_instance_valid(_figures[other]): continue
-		var at: Vector3 = _figures[other].global_position
-		if nearest == Vector3.INF or at.distance_squared_to(_figures[id].global_position) < nearest.distance_squared_to(_figures[id].global_position): nearest = at
+	for other: String in _figures.keys() + listeners:
+		if other == id or not is_instance_valid(_one(other)): continue
+		var at: Vector3 = _one(other).global_position
+		if nearest == Vector3.INF or at.distance_squared_to(_one(id).global_position) < nearest.distance_squared_to(_one(id).global_position): nearest = at
 	return nearest
 
 ## The middle of those of `ids` who stand here, `but` left out; INF for nobody.
@@ -968,6 +1005,7 @@ func drop() -> void:
 	_hush(false)
 	_figures = {}
 	_all = {}
+	listeners = []
 	_round = []
 	_elsewhere = {}
 	_stepping = []

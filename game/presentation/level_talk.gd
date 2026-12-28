@@ -887,11 +887,16 @@ func _open(lines: Array, visiting := false) -> void:
 	for id: String in _speakers(lines):
 		for each: String in (["p0", "p1"] if id == "both" else [id]):
 			if figure(each) != null: cast[each] = figure(each)
+	# In a scene that plays on behind the talk they are where it put them, and turned as it turns them.
+	var placed := visiting or _in_scene()
+	var silent := [] if placed else _silent(cast)
 	shot = TalkShot.new()
+	shot.listeners = silent
 	shot.reduced = view.reduced
 	shot.under_bar = host.ending_flow.barred() if host.get("ending_flow") != null else 0.0
 	_look_about(_place)
 	shot.stock = stock
+	if not placed: shot.vacant = open_in(host.world, stock)
 	view.add_child(shot)
 	var walks := {}
 	for speaker: String in lines[0].get("walk", {}): walks[who(speaker)] = _floor(lines[0].walk[speaker])
@@ -899,12 +904,20 @@ func _open(lines: Array, visiting := false) -> void:
 	view.there = _there
 	if visiting: shot.linger = TalkPanel.FALL
 	var stood: Dictionary = host.world.actor_targets.duplicate()
-	# In a scene that plays on behind the talk they are where it put them.
 	var aside := {} if not walks.is_empty() or _in_scene() else _parted(stood)
 	# The spot aside is theirs from now on, also when the talk is over: they walk there from where they stood.
 	host.world.actor_targets.merge(aside, true)
 	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks.merged(aside), Callable() if visiting else _can_stand, _live)
 	for slot: String in aside: host.world.actor_targets[slot] = stood[slot]
+
+## The pips here who have no line in this talk. When nobody but pips talks, one near enough shares the view (it joins `cast`),
+## so whoever talks has the other to turn to; those who do not are given back.
+func _silent(cast: Dictionary) -> Array:
+	var silent: Array = Cast.PIP_COLOURS.keys().filter(func(slot: String) -> bool: return not cast.has(slot) and _pip(slot) != null and _pip(slot).visible)
+	if silent.is_empty() or not cast.keys().all(func(id: String) -> bool: return Cast.PIP_COLOURS.has(id)): return silent
+	if silent.size() + cast.size() < 2 or _pip("p0").global_position.distance_to(_pip("p1").global_position) > TalkShot.TOGETHER: return silent
+	for slot: String in silent: cast[slot] = _pip(slot)
+	return []
 
 ## The spot aside of a pip who stands in the other one as a stage is over (`at`: slot -> its spot): both can end it on the goal's one
 ## spot. Only for show, and the same again for the same two spots, so a talk, the ending after it and what follows all have them there.
@@ -916,9 +929,19 @@ func _parted(at: Dictionary) -> Dictionary:
 	if _beside.get("of", {}) == pair: return _beside.to
 	var camera: Camera3D = host.world.get_viewport().get_camera_3d()
 	if camera == null: return {}
-	var to := TalkRoom.parted(pair, [_live, _other(_live)], camera.global_rotation.y, -camera.global_rotation.x, _can_stand, open_in(host.world))
+	var to := apart(host.world, stock, camera, pair, [_live, _other(_live)], _can_stand)
 	if not to.is_empty(): _beside = {"of": pair, "to": to}
 	return to
+
+## TalkRoom.parted() in `world`, seen by `camera`: onto a spot with nothing on it, and where its face is seen too if there is one.
+static func apart(world: Node, stock_: TalkStock, camera: Camera3D, pair: Dictionary, movable: Array, floor_at: Callable) -> Dictionary:
+	var yaw := camera.global_rotation.y
+	var free := open_in(world, stock_)
+	var seen := func(id: String, spot: Vector3) -> bool: return not TalkShot.hidden_at(stock_, pair[id][0], spot, yaw)
+	for open: Callable in [TalkRoom.both(free, seen), free, open_in(world)]:
+		var to := TalkRoom.parted(pair, movable, yaw, -camera.global_rotation.x, floor_at, open)
+		if not to.is_empty(): return to
+	return {}
 
 var _beside := {}
 ## The stage's last turn is over: nobody plays on from where the pips stand.
@@ -961,10 +984,11 @@ func _floor(spot: Variant) -> Vector3:
 func _can_stand(slot: String, spot: Vector3) -> bool:
 	return host.sim != null and host.sim.has_method("walkable_at") and host.sim.walkable_at(roundi(spot.x * 100.0), roundi(spot.z * 100.0), slot)
 
-## (id, spot) -> whether nothing of `world` stands on that spot (services/ending_way.gd).
-static func open_in(world: Node) -> Callable:
+## (id, spot) -> whether nothing of `world` stands on that spot (services/ending_way.gd), nor is drawn there as `drawn`, the
+## level's stock, has it.
+static func open_in(world: Node, drawn: RefCounted = null) -> Callable:
 	var blocks: Array = world.walk_blocks() if world.has_method("walk_blocks") else []
-	return func(_id: String, spot: Vector3) -> bool: return EndingWay.clear(blocks, spot)
+	return func(_id: String, spot: Vector3) -> bool: return EndingWay.clear(blocks, spot) and (drawn == null or drawn.clear(spot))
 
 ## What stands about in `stage`, for the big moments: looked up behind the loading card and as a stage's turn starts, and
 ## as a talk opens only when neither came first.

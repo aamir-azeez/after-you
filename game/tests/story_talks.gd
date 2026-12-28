@@ -33,20 +33,7 @@ func _told(key: String) -> void:
 	for scene: Dictionary in TalkScript.read(Registry.talk(key)).scenes:
 		# Several may be told as one.
 		if str(places.get(scene.trigger, {}).get("talk", scene.trigger)) == scene.trigger: ids.append(scene.trigger)
-	var screen: Node = Preview.new()
-	screen.chapter_key = key
-	screen.journey = Journey.new(directory.path_join(key.validate_filename() + ".json"), null, key)
-	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
-	screen.level_talk.run.seen.path = directory.path_join(key.validate_filename() + "-seen.json")
-	screen.level_talk.notes.path = directory.path_join(key.validate_filename() + "-notes.json")
-	screen.ending_flow.seen.path = directory.path_join(key.validate_filename() + "-films.json")
-	root.add_child(screen)
-	screen.set_physics_process(false)
-	screen.set_process(false)
-	for _frame in 600:
-		if screen.mode != "loading": break
-		await process_frame
-		screen._poll_journal_load()
+	var screen := await _opened(key)
 	var talk: RefCounted = screen.level_talk
 	# An opening film comes first; skipped past, the level's talk still comes.
 	# (a film inside the talk, behind its curtain, is not one: it has no player yet)
@@ -81,6 +68,24 @@ func _told(key: String) -> void:
 		if id in AT_THE_GOAL and is_instance_valid(talk.shot): _same(talk.shot.covered(), [], "%s, %s: nothing stands in front of a face" % [key, id])
 		await _run_until(screen, func() -> bool: return over[0])
 	await _close(screen)
+
+## `key` on its own screen, loaded, with nothing heard or played there yet; its frames are the test's.
+func _opened(key: String) -> Node:
+	var screen: Node = Preview.new()
+	screen.chapter_key = key
+	screen.journey = Journey.new(directory.path_join(key.validate_filename() + ".json"), null, key)
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	screen.level_talk.run.seen.path = directory.path_join(key.validate_filename() + "-seen.json")
+	screen.level_talk.notes.path = directory.path_join(key.validate_filename() + "-notes.json")
+	screen.ending_flow.seen.path = directory.path_join(key.validate_filename() + "-films.json")
+	root.add_child(screen)
+	screen.set_physics_process(false)
+	screen.set_process(false)
+	for _frame in 600:
+		if screen.mode != "loading": break
+		await process_frame
+		screen._poll_journal_load()
+	return screen
 
 ## Both pips where the last stage leaves them.
 func _at_goal(world: Node3D, goal: Dictionary) -> void:

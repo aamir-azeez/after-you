@@ -634,6 +634,18 @@ func _room() -> void:
 	var posted := Room.steps(apart, ["p0", "p1"], yaw, pitch, floored, clear, ["p1"])
 	_check(posted.keys() == ["p1"] and posted.p1.distance_to(apart.p1[0]) > 0.5, "One behind a post steps out from behind it")
 	_same(Room.steps(apart, ["p0", "p1"], yaw, pitch, floored, func(_id: String, _spot: Vector3) -> bool: return false, ["p1"]), {}, "and stays put when there is nowhere it would be seen")
+	# Something stands in p1 up to half a metre to its left.
+	var free := func(id: String, spot: Vector3) -> bool: return id != "p1" or spot.x > 1.0
+	var out := Room.steps(apart, ["p0", "p1"], yaw, pitch, floored, Callable(), [], free)
+	_check(out.keys() == ["p1"] and out.p1.x > 1.0, "One with a prop in it steps out of it, and nobody else (%s)" % out)
+	_same(Room.steps(apart, ["p0", "p1"], yaw, pitch, floored, func(_id: String, _spot: Vector3) -> bool: return false, [], free), {}, "never to where its face is lost")
+	var far := Room.steps({"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(0.68, 0, 0), 1.0]}, ["p1"], yaw, pitch, floored, Callable(), [], func(_id: String, spot: Vector3) -> bool: return spot.x < 0.0)
+	_same(far, {}, "and never through somebody")
+	# The two of them, when one after the other will not do.
+	var close := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(0.69, 0, 0), 1.0]}
+	var both := Room.together(close, ["p0", "p1"], yaw, pitch, floored, func(_id: String, spot: Vector3) -> bool: return spot.z > 0.3, func(_to: Dictionary) -> bool: return true)
+	_check(both.size() == 2 and both.p0.x < both.p1.x and Room.hidden({"p0": [both.p0, 1.0], "p1": [both.p1, 1.0]}, yaw, pitch).is_empty(), "Both step at once, neither past the other (%s)" % both)
+	_same(Room.together(close, ["p0", "p1"], yaw, pitch, floored, clear, func(_to: Dictionary) -> bool: return false), {}, "and stay where no two spots show both")
 	var line := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(0, 0, -1.0), 1.0]}
 	var round_ := Room.turned(line, yaw, pitch)
 	_check(not is_equal_approx(round_, yaw) and Room.hidden(line, round_, pitch).is_empty(), "With nowhere to step the camera goes round (%.0f)" % rad_to_deg(round_))
