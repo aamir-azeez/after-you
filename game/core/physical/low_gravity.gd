@@ -283,7 +283,9 @@ static func move(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	elif pressed and _may_leap(sim, slot):
 		_leap(sim, slot, _aim(frame))
 		_fly(sim, frame, slot)
-	elif str(player.surface_id).begins_with(ON): _walk_top(sim, frame, slot)
+	elif str(player.surface_id).begins_with(ON):
+		_walk_top(sim, frame, slot)
+		_keep_cut(sim, slot)
 	else:
 		if pressed: sim._events.append(("jump_late:" if may_jump(sim, slot) else "jump_full:") + slot)
 		_walk(sim, frame, slot)
@@ -491,12 +493,13 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var tick := int(air[0])
 	var aim := _aim(frame)
 	var lock := int(air[7])
-	var guided := false
+	# A flight set onto a head at the press left at a speed of its own (_set_onto), whatever the stick does now.
+	var guided := tick == 1 and player.has("onto")
 	if lock > 0: air[7] = lock - 1
 	else:
 		var speed := Vector2i(int(air[2]), int(air[3]))
 		var guide := _guide(sim, slot, aim)
-		guided = not guide.is_empty() and bool(guide[1])
+		guided = guided or not guide.is_empty() and bool(guide[1])
 		speed = _nearer(speed, aim if guide.is_empty() else guide[0], GUIDE if not guide.is_empty() else STEER if aim != Vector2i.ZERO else DRIFT)
 		air[2] = speed.x
 		air[3] = speed.y
@@ -544,7 +547,7 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	elif to < int(low.lowest) - FALL_CM: sim._lose_footing(slot, "")
 
 ## A jump that starts straight at a friend within reach is one onto its head: "onto" from the first tick, as fast as it gets there
-## as it comes down, or as it `ran` and slowing. The friend's replay goes as its own turn went (_cut).
+## as it comes down, or as it `ran` and slowing. Only for the live pip, so _fly keeps the flight's first tick for its replay (_cut).
 static func _set_onto(sim: RefCounted, slot: String, ran: Vector2i) -> void:
 	var head := _head_ahead(sim, slot)
 	if head.is_empty() or _flies(sim, sim._other(slot)): return
@@ -672,14 +675,19 @@ static func _apart_cm2(sim: RefCounted) -> int:
 	var gap := actual(sim, "p0") - actual(sim, "p1")
 	return gap.x * gap.x + gap.z * gap.z
 
-## The live pip's turn keeps what a bonk on a prop made of its tick ([x, z] it went, and its speed if that took it off), so that
-## turn's replay goes just as far.
-static func _keep_cut(sim: RefCounted, slot: String, was: Vector2i) -> void:
-	if not sim._low_bumped or slot != sim.active_slot: return
+## The live pip's turn keeps what a bonk on a prop made of its tick ([x, z] it went, then its "go", or its speed and 0 if that took
+## it off), so that turn's replay goes just as far, and on from there alike.
+static func _keep_cut(sim: RefCounted, slot: String) -> void:
+	if not _bumped(sim, slot): return
 	var player: Dictionary = sim._players[slot]
-	sim._cuts[sim.tick] = [int(player.x) - was.x, int(player.z) - was.y] + (player.air.slice(2, 4) if player.has("air") else [0, 0])
+	var went: Vector3i = actual(sim, slot) - sim._low_was[slot]
+	sim._cuts[sim.tick] = [went.x, went.z] + (player.air.slice(2, 4) + [0] if player.has("air") else player.get("go", [0, 0, 0]))
 
-## What the friend's own turn made of this tick, `size` numbers (a flight's 6, a prop's 4), [] when it went by its stick alone.
+## Whether `slot`'s is the live pip, and its friend's body was in its way on a prop this tick.
+static func _bumped(sim: RefCounted, slot: String) -> bool:
+	return sim._low_bumped and slot == sim.active_slot
+
+## What the friend's own turn made of this tick, `size` numbers (a flight's 6, a prop's 5), [] when it went by its stick alone.
 static func _cut(sim: RefCounted, slot: String, size: int) -> Array:
 	if slot == sim.active_slot or sim._friend_cuts.is_empty(): return []
 	var cut: Variant = sim._friend_cuts.get(sim.handoff_tick + sim.tick)
@@ -747,7 +755,7 @@ static func _slip(sim: RefCounted, slot: String) -> void:
 	sim._low_bumped = true
 	_slide(sim, slot, Vector2i((out * minf(PipContact.ASIDE_CM, ceilf(PipContact.BODY_CM - way.length()) + 1.0)).round()), int(player.height) + TOP_STEP_CM - STEP)
 	if not _stand(sim, slot, was): _float_off(sim, slot, Vector2i((out * SPEED).round()), 0, 0)
-	_keep_cut(sim, slot, Vector2i(sim._low_was[slot].x, sim._low_was[slot].z))
+	_keep_cut(sim, slot)
 
 ## Moves `slot`'s pip by `by` where it has room for all of it: whether it did.
 static func _nudge(sim: RefCounted, slot: String, by: Vector2i) -> bool:
@@ -1034,10 +1042,11 @@ static func _walk_top(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var lean := mini(0, int(go[2]) + 1)
 	var speed := _paced(go, aim)
 	var before := Vector2i(int(player.x), int(player.z))
-	var cut := _cut(sim, slot, 4)
+	var cut := _cut(sim, slot, 5)
 	if not cut.is_empty():
 		_slide(sim, slot, Vector2i(int(cut[0]), int(cut[1])), int(player.height) + TOP_STEP_CM - STEP)
-		if not _stand(sim, slot, before): _float_off(sim, slot, Vector2i(int(cut[2]), int(cut[3])), 0, 0)
+		if _stand(sim, slot, before): _set_go(sim, slot, Vector2i(int(cut[2]), int(cut[3])), int(cut[4]))
+		else: _float_off(sim, slot, Vector2i(int(cut[2]), int(cut[3])), 0, 0)
 		return
 	# Just down on a head, the stick still held from the flight doesn't walk it off the middle.
 	if player.has("off") and lean < 0: speed = Vector2i.ZERO
@@ -1055,13 +1064,13 @@ static func _walk_top(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 			if stands: break
 			player.x = before.x
 			player.z = before.y
-		_keep_cut(sim, slot, before)
 		if not is_same(sim._players[slot], player):
 			_set_go(sim, slot, speed, 0) # It stepped onto a floor.
 			return
 		if not stands or by.x * int(player.x - before.x) + by.y * int(player.z - before.y) <= 0:
 			speed = Vector2i.ZERO
-			if aim.length_squared() * 4 >= SPEED * SPEED and _is_edge(sim, slot, aim): lean = int(go[2]) + 1
+			# Its friend in the way is no edge to go over.
+			if aim.length_squared() * 4 >= SPEED * SPEED and not _bumped(sim, slot) and _is_edge(sim, slot, aim): lean = int(go[2]) + 1
 			if lean >= LEAN_TICKS and _has_time(sim, slot, before + by):
 				_float_off(sim, slot, aim, 0)
 				return
