@@ -23,7 +23,7 @@ extends RefCounted
 ##              what has to move there.
 ##              A line or picture of the talk may have a "mark", a neutral name of its own in that level, and then the story file goes
 ##              by that wherever the words go: "mark": the picture this one draws, "at": the line it is up at or goes in before,
-##              and "from" in "airs", "hook_at" and "hook_to" in "places". One the talk hasn't got is passed over.
+##              and "from" in "airs". One the talk hasn't got is passed over.
 ##   "before":  a level id whose events come after this level's, for telling a player who cleared that one first
 ##              (services/chapter_unlocks.gd happened_earlier). A hook only: no card shows it, its words are not approved.
 ##   "airs":    {trigger: [{"from": n, "tint": hex, "alpha": 0..1, "quiet": bool}, ...]}: what is in the air of that talk from its nth line

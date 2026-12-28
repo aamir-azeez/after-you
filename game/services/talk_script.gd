@@ -18,7 +18,7 @@ extends RefCounted
 ## those colours (else they are the player and their friend), "view": "level" to keep the level's own camera, "walk":
 ## {speaker: [x, z] cm}, "talk": the talk a scene is part of when several play as one (one Skip, one time heard), "points": a play
 ## control shown with it, or with no words at all (presentation/chapter_controls.gd point_at), "leaves": which answer leaves the
-## level (0 the first), and "hook" with "needs_answer" for the scene's line "hook_at" (its number or "mark", the first; those up to "hook_to" go with it), "of": the node of the level whose noise the line is,
+## level (0 the first), and "hook" with "needs_answer" for the scene's line "hook_at" (the first; those up to "hook_to" go with it), "of": the node of the level whose noise the line is,
 ## its word starting "beside" [right, up] m from it (presentation/talk/sound_word.gd).
 ## "cast" stands characters in the level, in the shape of a dressing's "talkers". "sounds" {word: speech sounds} is services/talk_voice.gd's.
 ## An action is a tag in the words, "Hands off! <claw_snap>" (services/talk_actions.gd); "spots" {name: [x, z] cm, or the name of a node that stands in the level} are the places one points at.
@@ -83,18 +83,13 @@ static func lines(level: Dictionary) -> Array:
 
 ## What a cue says about one line or one answer goes there, and not on the rest of the scene.
 static func _one_line_cues(when: Dictionary, said: Array) -> void:
-	var hook_at := maxi(0, _line_at(said, when.get("hook_at", 0)))
 	for key: String in ["hook", "needs_answer"]:
-		if when.has(key): said[hook_at][key] = when[key]
+		if when.has(key): said[int(when.get("hook_at", 0))][key] = when[key]
 	# The lines after it that go with it: said with it, or not at all.
-	for index in range(hook_at + 1, _line_at(said, when.get("hook_to", -1)) + 1): said[index].page_of = said[hook_at].id
+	for index in range(int(when.get("hook_at", 0)) + 1, int(when.get("hook_to", -1)) + 1): said[index].page_of = said[int(when.get("hook_at", 0))].id
 	for line: Dictionary in said:
 		if when.has("leaves") and line.has("replies"): line.replies[int(when.leaves)].does = "leave"
 	for key: String in ["hook", "needs_answer", "hook_at", "hook_to", "leaves"]: when.erase(key)
-
-## The place in `said` of a line named by its number or its mark; -1 for none with that mark.
-static func _line_at(said: Array, which: Variant) -> int:
-	return said.find_custom(func(line: Dictionary) -> bool: return line.get("mark") == which) if which is String else int(which)
 
 static func _holds(said: Array) -> bool:
 	return said.any(func(line: Dictionary) -> bool: return line.has("replies") or line.has("picture") or str(line.place) != "bubble")
