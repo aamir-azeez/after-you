@@ -52,7 +52,7 @@ static func _hint(chapter_key: String, today: String, solo: bool) -> String:
 
 ## The file's words for a chapter that has a story, else {}.
 static func _of(chapter_key: String) -> Dictionary:
-	if file == FILE and str(Index.data(chapter_key).get("story", "")).is_empty(): return {}
+	if chapter_key.is_empty() or file == FILE and str(Index.data(chapter_key).get("story", "")).is_empty(): return {}
 	if _read_from != file:
 		_read_from = file
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
