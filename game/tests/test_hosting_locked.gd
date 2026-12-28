@@ -217,7 +217,7 @@ func _not_reached(scene: App, store: FakeStore) -> void:
 	scene.real = false
 	store.entitled = false
 	for reached: bool in [false, true]:
-		var cleared: Dictionary = UnlockFixture.cleared_through(Unlocks.opens_after(first)) if reached else {}
+		var cleared: Array = UnlockFixture.cleared_through(Unlocks.opens_after(first)) if reached else []
 		scene.unlocks = Unlocks.progress(cleared, {}, {}, false)
 		var label := " (reached)" if reached else " (not reached)"
 		scene.store_flow.show_hosting_locked(first)
@@ -236,7 +236,7 @@ func _not_reached(scene: App, store: FakeStore) -> void:
 		await process_frame
 		_check(scene.mode == "paywall" and _text_in(scene, line) != reached, "Once bought it says why the chapter is still closed" + label)
 		store.entitled = false
-	scene.unlocks = Unlocks.progress({}, {}, {}, false)
+	scene.unlocks = Unlocks.progress([], {}, {}, false)
 	scene.journey_flow.show_journey()
 	await process_frame
 	scene.store_flow.show_paywall()
