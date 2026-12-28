@@ -122,7 +122,9 @@ func _chapter_solo(app: Node, key: String) -> Button:
 	if play == null or row == null: return null
 	var title: Label = row.find_child("Title",true,false)
 	if title == null or title.text != str(item.title): return null
-	if not play.accessibility_name.contains(_access(app,key) if _paid(key) else "Free to play"): return null
+	# A level bought with Fruits has no access words once it is open.
+	var access := _access(app,key) if _paid(key) else "Free to play"
+	if not access.is_empty() and not play.accessibility_name.contains(access): return null
 	if not play.accessibility_name.ends_with(" · Solo"): return null
 	return play
 

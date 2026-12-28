@@ -594,13 +594,12 @@ func _build_contents() -> void:
 	coming_soon = _text(PlayerCopy.CHAPTERS_COMING_SOON, 18, Color("9dbeb4"))
 	coming_soon.name = "ChaptersComingSoon"
 	coming_soon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	coming_soon.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	coming_soon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_closing = MarginContainer.new()
 	_closing.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_closing.add_theme_constant_override("margin_top", 8)
 	_closing.add_child(coming_soon)
-	_closing.visible = not entries.is_empty()
+	_show_closing(not entries.is_empty())
 	list.add_child(_closing)
 	_scroll.resized.connect(_size_tiles)
 	_size_tiles()
@@ -638,7 +637,11 @@ func _size_tiles() -> void:
 	# The closing line never makes a page scroll that the grid alone would not.
 	var lines := ceili(tiles.size() / float(COLUMNS))
 	var taken := 3.0 + FOOT + lines * height + maxi(lines - 1, 0) * GAP.y
-	_closing.visible = not entries.is_empty() and (taken > _scroll.size.y or taken + _closing.get_combined_minimum_size().y <= _scroll.size.y)
+	_show_closing(not entries.is_empty() and (taken > _scroll.size.y or taken + _closing.get_combined_minimum_size().y <= _scroll.size.y))
+
+func _show_closing(shown: bool) -> void:
+	_closing.visible = shown
+	coming_soon.visible = shown
 
 ## Once the grid is laid out: the scroll it had, then the current level in view, and the tiles settle.
 func _open_at(scroll: ScrollContainer, at: int) -> void:
