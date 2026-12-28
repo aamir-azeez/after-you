@@ -51,11 +51,11 @@ describe("items", () => {
   it("are one table: a price for 1, 5 and 12 and a start for every row", () => {
     for (const item of ITEMS) expect(Object.keys(item.prices)).toEqual(["1", "5", "12"]);
     expect(Object.fromEntries(ITEMS.map(item => [item.id, [item.currency, Object.values(item.prices), item.start]]))).toEqual({
-      name_tag: ["fruits", [4, 18, 40], 1], whistle: ["pollen", [500, 2000, 4500], 3], sprout_refill: ["fruits", [20, 90, 200], 0] });
+      name_tag: ["fruits", [4, 18, 40], 1], whistle: ["pollen", [250, 1000, 2250], 3], sprout_refill: ["fruits", [20, 90, 200], 0] });
   });
   it("read as the starting counts with nothing written, only for an app that asks while they are on", async () => {
     const account = await create();
-    expect((await read(account)).items).toMatchObject({ counts: { name_tag: 1, whistle: 3, sprout_refill: 0 }, prices: { whistle: { "1": 500 } } });
+    expect((await read(account)).items).toMatchObject({ counts: { name_tag: 1, whistle: 3, sprout_refill: 0 }, prices: { whistle: { "1": 250 } } });
     expect(await read(account, {})).not.toHaveProperty("items");
     expect(await read(account, NEW, OFF)).not.toHaveProperty("items");
     // The Fruits' own first read may make the purse; no item row is written by reading.
@@ -64,13 +64,13 @@ describe("items", () => {
   });
   it("buy a pack and use one once per key, refusing a stale price, a short balance and none left", async () => {
     const account = await create();
-    await fund(account, 30, 600);
+    await fund(account, 30, 350);
     expect(await code(await spend(account, body("buy_item", "name_tag:5", 17)))).toEqual({ status: 409, code: "pollen_price_changed" });
-    expect(await code(await spend(account, body("buy_item", "whistle:5", 2000)))).toEqual({ status: 402, code: "pollen_short" });
+    expect(await code(await spend(account, body("buy_item", "whistle:5", 1000)))).toEqual({ status: 402, code: "pollen_short" });
     expect(await code(await spend(account, body("buy_item", "name_tag:2", 8)))).toEqual({ status: 404, code: "unknown_item" });
     const buy = body("buy_item", "name_tag:5", 18);
     for (let n = 0; n < 2; n++) expect(await (await spend(account, buy)).json<Receipt>()).toMatchObject({ cost: 18, fruit_balance: 12, items: { counts: { name_tag: 6 } } });
-    expect(await (await spend(account, body("buy_item", "whistle:1", 500))).json<Receipt>()).toMatchObject({ balance: 100, items: { counts: { whistle: 4 } } });
+    expect(await (await spend(account, body("buy_item", "whistle:1", 250))).json<Receipt>()).toMatchObject({ balance: 100, items: { counts: { whistle: 4 } } });
     const use = body("use_item", "whistle");
     for (let n = 0; n < 2; n++) expect((await (await spend(account, use)).json<Receipt>()).items!.counts.whistle).toBe(3);
     for (let n = 0; n < 3; n++) expect((await spend(account, body("use_item", "whistle"))).status).toBe(200);
