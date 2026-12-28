@@ -31,7 +31,6 @@ const PIP := "pip"
 const PIPS := ["orange", "blue", "pip", "friend", "both", "p0", "p1"]
 const YOU := "you"
 const PLAIN := ["point", "nod", "shake_head", "shrug", "wave", "happy", "sad", "surprised", "thinking"]
-const NAME := "{name}"
 const GLANCE := "glance"
 static var _tag := RegEx.create_from_string("<([^<>]*)>")
 static var _tables := {}
@@ -62,11 +61,10 @@ static func _asked(tag: String, at: int) -> Dictionary:
 		parts.remove_at(0)
 	return {"at": at, "who": who, "do": parts[0], "to": ":".join(parts.slice(1))}
 
-## `acts` of a text whose {name} is `name` long now.
-static func moved(acts: Array, text: String, name: String) -> Array:
-	if not text.contains(NAME): return acts
-	return acts.map(func(act: Dictionary) -> Dictionary:
-		return act.merged({"at": int(act.at) + text.left(int(act.at)).count(NAME) * (name.length() - NAME.length())}, true))
+## `acts` of a text that has the names of `called` in it now (services/cast_names.gd put()).
+static func moved(acts: Array, text: String, called: Dictionary) -> Array:
+	if not text.contains("{"): return acts
+	return acts.map(func(act: Dictionary) -> Dictionary: return act.merged({"at": CastNames.put(text.left(int(act.at)), called).length()}, true))
 
 static func speaks(id: String) -> bool:
 	return id in PIPS or CastNames.names().has(id)
@@ -141,8 +139,8 @@ static func _look(lines: Array, where: String, spots: Dictionary, found: Array[S
 
 static func _words(said: Dictionary, speaker: String, where: String, spots: Dictionary, found: Array[String]) -> void:
 	for key: String in ["text", "text_without_name"]: _each(said.get(key), speaker, where, spots, found)
-	if said.get("variants") is Dictionary:
-		for temper: String in said.variants: _each(said.variants[temper], speaker, where, spots, found)
+	for by_temper: Dictionary in ([said.variants] if said.get("variants") is Dictionary else []) + (said.pairs.values() if said.get("pairs") is Dictionary else []):
+		for temper: String in by_temper: _each(by_temper[temper], speaker, where, spots, found)
 
 static func _each(pages: Variant, speaker: String, where: String, spots: Dictionary, found: Array[String]) -> void:
 	for page: Variant in pages if pages is Array else [pages]:

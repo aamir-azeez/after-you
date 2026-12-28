@@ -45,12 +45,13 @@ func ready_card() -> void:
 	var title: String = host.hard_flow.heading(host._turn_title(host.role))
 	var compact: bool = host._room_panel_fits()
 	var facts := room_facts()
+	host.level_talk.read_names_again()
 	# A friend's start over request leads the page (redo_flow.gd): its rows follow.
 	var start_over_asked: bool = host.online_session != null and room_fact("start_over_answer", "", {})
 	if start_over_asked: title = PlayerCopy.START_OVER_ASKED_FOR % FriendNicknames.sentence_start(host._waiting_partner_name(host.journey.snapshot()))
 	var news := {} if start_over_asked else turn_news()
 	if compact:
-		var hint: String = PlayerCopy.START_OVER_LINE if start_over_asked else (LevelWords.free_hint(PlayerCopy.from_canonical(str(Registry.stage_presentation(host.chapter_key,host.stage)["hint_"+host.role]), host.online_session == null)) + host.hard_flow.ready_note()).strip_edges()
+		var hint: String = PlayerCopy.START_OVER_LINE if start_over_asked else (host.level_talk.standing(LevelWords.free_hint(PlayerCopy.from_canonical(str(Registry.stage_presentation(host.chapter_key,host.stage)["hint_"+host.role]), host.online_session == null))) + host.hard_flow.ready_note()).strip_edges()
 		var panel := ordinary_card(title,hint)
 		host._set_room_state(RoomActions.panel_state("ready", facts))
 		# A solo chapter has no friend strip: the panel opens on what just happened.
@@ -124,7 +125,8 @@ func _waiting_panel(room: Dictionary, heading: String, subline: String, whose: S
 	host.online_sync_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _chapter_body(stage_index: int, for_role: String, stage_item: Dictionary) -> String:
-	var hint: String = Registry.turn_intro(host.chapter_key, stage_index) + LevelWords.free_hint(PlayerCopy.from_canonical(str(Registry.stage_presentation(host.chapter_key,stage_item)["hint_" + for_role]), host.online_session == null))
+	host.level_talk.read_names_again()
+	var hint: String = Registry.turn_intro(host.chapter_key, stage_index) + host.level_talk.standing(LevelWords.free_hint(PlayerCopy.from_canonical(str(Registry.stage_presentation(host.chapter_key,stage_item)["hint_" + for_role]), host.online_session == null)))
 	return (hint + (PlayerCopy.RELAY_PREVIEW_441E8D9C7D61 if host.online_session != null else PlayerCopy.RELAY_PREVIEW_DC436BB6F967)).strip_edges()
 
 ## What just happened, heading the turn's panel (or card): the turn played

@@ -250,6 +250,10 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 	if payload.has("partner_name"):
 		result["partner_name"] = payload["partner_name"]
 		payload.erase("partner_name")
+	# So does how the room partner's pip talks (services/personality.gd): one of its LIST, or null.
+	if payload.has("partner_personality"):
+		result["partner_personality"] = payload["partner_personality"]
+		payload.erase("partner_personality")
 	# So does a turn's Pollen credit (services/pollen_wallet.gd).
 	if payload.has("pollen"):
 		result["pollen"] = payload["pollen"]

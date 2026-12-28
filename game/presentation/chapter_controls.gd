@@ -928,7 +928,7 @@ func letter_button(chapter_key: String, open: Callable, readable: bool) -> Butto
 ## The chapter's letter over the dimmed world; Back runs `back`. `names` (a
 ## friends room's) is {"to": the player's name, "from": the friend's name}: the
 ## greeting and address say "To <to>" and the friend signs under the sign-off.
-## A missing name leaves the letter's own words.
+## A missing name leaves the letter's own words. "called": what it calls the pips (services/cast_names.gd called()).
 func show_letter(title: String, chapter_key: String, back: Callable, names: Dictionary = {}) -> void:
 	var letter := LetterView.new()
 	show_card_layer(letter)
@@ -936,7 +936,8 @@ func show_letter(title: String, chapter_key: String, back: Callable, names: Dict
 
 ## A letter with the player's and the friend's names written in (see show_letter).
 static func with_names(letter: Dictionary, names: Dictionary) -> Dictionary:
-	var out := letter.duplicate()
+	# Before any player's name goes in, which is never read for placeholders.
+	var out: Dictionary = CastNames.fill_all(letter, names.get("called", CastNames.called())).duplicate()
 	var to := str(names.get("to", "")).strip_edges()
 	var from := str(names.get("from", "")).strip_edges()
 	if not to.is_empty():

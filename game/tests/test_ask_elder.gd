@@ -92,6 +92,7 @@ class Shop extends Node:
 	var client: RefCounted
 	func wardrobe_client() -> RefCounted: return client
 	func _toast(_line: String) -> void: pass
+	func _names_scope() -> Dictionary: return {}
 
 class Main extends Node:
 	var api := {"base_url": SERVER, "player_id": ME, "device_token": "synthetic"}
@@ -211,9 +212,9 @@ func _off() -> void:
 	_words(2)
 	_ledger("off", 3)
 	var screen: Node = await _open("off")
-	_check(_all_words(screen.overlay).contains(PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, true)), "Off, the level's page has today's hint")
+	_check(_all_words(screen.overlay).contains(screen.level_talk.standing(PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, true))), "Off, the level's page has today's hint")
 	screen._start_play()
-	_same(screen.controls.hint_label.text, PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, true), "Off, the free line is today's")
+	_same(screen.controls.hint_label.text, screen.level_talk.standing(PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, true)), "Off, the free line is today's")
 	_check(not _asked(screen), "and there is no button")
 	await _close(screen)
 
@@ -222,7 +223,7 @@ func _whole_list(count: int) -> void:
 	var steps := _words(count)
 	var ledger := _ledger("list-%d" % count, count + 1)
 	var screen: Node = await _open("list-%d" % count)
-	var today := PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, true)
+	var today: String = screen.level_talk.standing(PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, true))
 	_check(not _all_words(screen.overlay).contains(today), "On, the ready page has no hint")
 	screen._start_play()
 	_same(screen.controls.hint_label.text, "", "On, no hint is free in play")

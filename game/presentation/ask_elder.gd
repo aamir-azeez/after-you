@@ -10,6 +10,7 @@ const Index = preload("res://content/chapters/index.gd")
 const Items = preload("res://services/items.gd")
 const Whistles = preload("res://services/whistles.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const CastNames = preload("res://services/cast_names.gd")
 const LevelWords = preload("res://services/level_words.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
@@ -23,6 +24,9 @@ var _at := []
 var _steps := PackedStringArray()
 var _place := ""
 var _run := ""
+var _names_other := false
+var _filled_for := ""
+var _filled := PackedStringArray()
 
 static func on() -> bool:
 	return Index.story_on()
@@ -32,16 +36,30 @@ func _init(owner_level: Node) -> void:
 
 ## Every step of the hint for the pip and stage being played, in the wording being played.
 func steps() -> PackedStringArray:
+	var raw := _raw_steps()
+	if not _names_other: return raw
+	var other: String = level.level_talk.standing(CastNames.OTHER_TOKEN)
+	if other != _filled_for:
+		_filled_for = other
+		# Each step on its own: the words with no name take a capital where they start a sentence.
+		_filled = PackedStringArray(Array(raw).map(level.level_talk.standing))
+	return _filled
+
+## The steps as the words have them, looked up once a turn; one may still name the other pip's player.
+func _raw_steps() -> PackedStringArray:
 	var at := [int(level.checkpoint.get("stage_index", -1)), level.role]
 	if at == _at: return _steps
 	_at = at
 	_steps = PackedStringArray()
+	_names_other = false
 	if at[0] < 0 or at[0] >= level.definition.stages.size() or level._hard_on() or level._duel_room(): return _steps
 	var stage: Dictionary = level.definition.stages[at[0]]
 	var solo: bool = level.online_session == null
 	_place = "%s|%s" % [stage.id, level.role]
 	_run = _run_key()
 	_steps = LevelWords.steps(level.chapter_key, str(Registry.stage_presentation(level.chapter_key, stage).get("hint_" + level.role, "")), solo)
+	_names_other = Array(_steps).any(func(step: String) -> bool: return step.contains(CastNames.OTHER_TOKEN))
+	_filled_for = ""
 	return _steps
 
 func _run_key() -> String:
@@ -68,6 +86,7 @@ func level_restarted() -> void:
 ## The button's tap.
 func ask() -> void:
 	if not _can_ask(): return
+	level.level_talk.read_names_again()
 	if heard() == 0: next()
 	else: _open_card()
 

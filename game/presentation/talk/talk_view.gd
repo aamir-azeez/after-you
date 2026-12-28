@@ -27,6 +27,8 @@ var moment: Control
 ## The card to read, once a line of it came up (post_card.gd).
 var card: Control
 var sticker: Control
+## () -> {slot: the name of its player}, for whoever speaks.
+var players: Callable
 var _make: Callable
 var _box := Control.new()
 var _bubble: Control
@@ -68,8 +70,10 @@ func open(make: Callable, pause: Button, skipping: Button) -> void:
 	sticker = make.call()
 	panel = Panel_.new(sticker)
 	panel.reduced = reduced
+	panel.players = players
 	moment = Moment.new()
 	moment.reduced = reduced
+	moment.players = players
 	add_child(moment.shade)
 	SafeArea.bleed(moment.shade)
 	_box.size = BOX

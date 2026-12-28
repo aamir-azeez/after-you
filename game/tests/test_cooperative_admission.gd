@@ -1,4 +1,5 @@
 extends SceneTree
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Preview = preload("res://cooperative_preview.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
@@ -130,7 +131,7 @@ func _paid_preservation(key: String) -> void:
 	_check(screen.mode == "replay" and screen.running,"The registered paid scene admits a verified source replay after access returns")
 	if Registry.is_journey(key):
 		var presentation := Registry.stage_presentation(key,Registry.definition(key).stages[0])
-		_check(screen.controls.chapter_label.text.begins_with(presentation.title) and screen.controls.hint_label.text == presentation.hint_a,"Replay shows the actual source stage and accepted role hint while a receiver draft is retained")
+		_check(screen.controls.chapter_label.text.begins_with(presentation.title) and screen.controls.hint_label.text == screen.level_talk.standing(PlayerCopy.from_canonical(presentation.hint_a, true)),"Replay shows the actual source stage and accepted role hint while a receiver draft is retained")
 	for _tick in range(int(a.duration_ticks)): screen._physics_process(1.0/30.0)
 	_check(Canonical.same(screen.sim.export_recording(),a) and _hashes(path) == before,"Actual scene replay reproduces native bytes without replacing the saved receiver draft")
 	root.remove_child(screen)

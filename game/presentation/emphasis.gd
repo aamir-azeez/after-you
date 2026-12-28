@@ -39,6 +39,7 @@ static func italic(base: Font) -> FontVariation:
 	var slanted := FontVariation.new()
 	if base is FontVariation:
 		slanted.base_font = base.base_font
+		slanted.fallbacks = base.fallbacks
 		slanted.variation_opentype = base.variation_opentype
 		slanted.variation_embolden = base.variation_embolden
 	else:

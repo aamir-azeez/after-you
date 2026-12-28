@@ -13,6 +13,9 @@ const TalkWindow = preload("res://presentation/talk/talk_window.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const TalkNotes = preload("res://services/talk_notes.gd")
 const Personality = preload("res://services/personality.gd")
+const CastNames = preload("res://services/cast_names.gd")
+const ChapterControls = preload("res://presentation/chapter_controls.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const Index = preload("res://content/chapters/index.gd")
@@ -32,6 +35,7 @@ func _initialize() -> void:
 	await process_frame
 	_script()
 	_spoken()
+	_pairs()
 	_cues()
 	_long()
 	_card()
@@ -40,6 +44,7 @@ func _initialize() -> void:
 	_noises()
 	_taps()
 	_holder()
+	_names()
 	_walker()
 	_looks()
 	_room()
@@ -47,7 +52,7 @@ func _initialize() -> void:
 	_shipped()
 	_windows()
 	_window_pips()
-	for end: String in ["-seen.json", "-notes.json"]:
+	for end: String in ["-seen.json", "-notes.json", "-names.json"]:
 		if FileAccess.file_exists(file + end): DirAccess.remove_absolute(file + end)
 	# What was let go is gone before the engine is.
 	for _frame in 2: await process_frame
@@ -188,6 +193,26 @@ func _spoken() -> void:
 	_same(var_to_str(said.call("calm", "curious")), var_to_str(lines), "The same talk always comes out the same")
 	_same(var_to_str(raw), var_to_str(cues.talk("open")), "Saying it changes nothing in the script")
 	_same([Personality.own({}), Personality.own({"personality": "grumbly"}), Personality.own({"personality": "x"})], ["cheery", "grumbly", "cheery"], "The player's own personality is a setting")
+
+## An answer goes by both pips: first how the other one is, then the speaker, whichever two they are.
+func _pairs() -> void:
+	var words := {}
+	for first: String in Personality.LIST:
+		words[first] = {}
+		for own: String in Personality.LIST: words[first][own] = ["%s heard." % first, "%s says <hop> this." % own]
+	var source := func(speaker: String) -> Array: return TalkScript.lines({"scenes": [{"trigger": "open", "lines": [{"speaker": speaker, "place": "panel", "pairs": words}]}]})
+	var said := func(speaker: String, tempers: Dictionary) -> Array:
+		return TalkCues.pages(TalkScript.spoken(source.call(speaker), tempers)).map(func(line: Dictionary) -> String: return line.text)
+	for first: String in Personality.LIST:
+		for own: String in Personality.LIST:
+			_same(said.call("blue", {"orange": first, "blue": own}), ["%s heard." % first, "%s says this." % own], "Blue, %s, answers a %s orange" % [own, first])
+			_same(said.call("pip", {"pip": own, "friend": first}), ["%s heard." % first, "%s says this." % own], "and so does whoever's turn it is")
+	_same(said.call("orange", {"orange": "cheery", "blue": ""}), ["calm heard.", "cheery says this."], "One nobody knows, in an old turn's note, is calm as ever")
+	_same(said.call("orange", Personality.solo({"personality": "grumbly"})), ["curious heard.", "grumbly says this."], "In solo the other one is curious")
+	var raw: Array = source.call("blue")
+	TalkScript.spoken(raw, {})
+	_check(raw[0].has("pairs") and not raw[0].has("variants"), "Saying it changes nothing in the script")
+	_same(["calm", "", null, 7, "Calm"].map(Personality.of_friend), ["calm", "curious", "curious", "curious", "curious"], "A friend's own is what the server says, or curious")
 
 func _state(more: Dictionary = {}) -> Dictionary:
 	return {"stage_id": "a-little-lift", "turn_number": 1, "active_slot": "p0", "players": {"p0": {"x": 0, "z": 0, "surface_id": "near"}}, "events": []}.merged(more, true)
@@ -353,9 +378,17 @@ class Phone extends Node:
 	var online_session: Variant = {}
 	var journey: RefCounted
 	var settings := {"personality": Personality.GRUMBLY}
+	var sim: RefCounted = RefCounted.new()
+	var pollen_scope := func() -> Dictionary: return {"server": "https://names.example.test", "owner": "aaaaaaaaaaaaaaaaaaaaaa"}
+	var friend := ""
+	func _waiting_partner_name(_room: Dictionary) -> String: return friend
+class Turn extends RefCounted:
+	var active_slot := ""
 class Turns extends RefCounted:
 	var slot := ""
+	var partner_personality: Variant = null
 	func open_turns() -> Dictionary: return {"player_slot": slot}
+	func snapshot() -> Dictionary: return {"player_slot": slot}
 
 ## Whoever holds the phone says the script's orange lines, in their own personality, and picks its answers, in either pip;
 ## in a talk whose picture fixes who is who the pips keep their own, and an answer that is the other's is picked by itself.
@@ -374,7 +407,113 @@ func _holder() -> void:
 		var fixed: Array = told.call()
 		_same([fixed[0], fixed.back()], [["p0", "Hmph." if slot == "p0" else "Hm.", slot == "p0"], ["p1", "Oh.", false]], "In a fixed talk on %s's phone orange is the orange pip" % slot)
 		_same(fixed.size(), 2 if slot == "p0" else 3, "and its answer is asked only on its own phone")
+		phone.journey.partner_personality = "calm"
+		_same(talk._tempers[other], "curious", "A personality that comes during a talk waits for the next")
+		talk._cast()
+		_same(talk._tempers, {slot: "grumbly", other: "calm"}, "Each pip talks as its own player set it")
+		talk.notes = TalkNotes.new(file + "-notes.json")
+		var old := (slot + "a").sha256_text()
+		talk.notes.keep(old, {"tempers": {slot: "cheery", other: ""}, "me": slot, "said": [[1, "open"]]})
+		talk._replay(old)
+		_same(talk._tempers, {slot: "cheery", other: ""}, "An old turn plays again as it was said then")
 		phone.free()
+
+## The pips go by their players' names as this phone shows them, in a talk, in what is read outside one and in a line that stands.
+func _names() -> void:
+	var store := DisplayNames.new(file + "-names.json")
+	DisplayNames.use_shared(store)
+	var own: Dictionary = CastNames.called()
+	var line := "{orange_name}, {blue_name}"
+	var phone := Phone.new()
+	phone.journey = Turns.new()
+	phone.journey.slot = "p0"
+	var talk := LevelTalk.new(phone)
+	var called := func() -> String:
+		talk._cast()
+		return CastNames.put(line, talk.called())
+	phone.friend = "Robin"
+	phone.online_session = null
+	_same(called.call(), "%s, %s" % [own.orange_name, own.blue_name], "Solo with no name both go by the list's")
+	store.confirm_name("https://names.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "Maya")
+	_same(called.call(), "Maya, %s" % own.blue_name, "and with one the player's pip has it")
+	phone.online_session = {}
+	_same(called.call(), "Maya, Robin", "In a room the friend's has theirs")
+	phone.journey.slot = "p1"
+	_same(called.call(), "Maya, Robin", "Orange is whoever holds the phone, in the blue pip too")
+	talk._fixed = true
+	_same([called.call(), CastNames.put(line, talk.called_here())], ["Robin, Maya", "Maya, Robin"], "In a fixed talk each pip has its own player's, and a letter is still to whoever reads it")
+	talk._fixed = false
+	for nobody: String in ["", "a friend", "A player"]:
+		phone.friend = nobody
+		phone.journey.slot = "p0"
+		_same(called.call(), "Maya, %s" % own.blue_name, "A friend shown as \"%s\" goes by the list's" % nobody)
+		phone.journey.slot = "p1"
+		_same(called.call(), "Maya, %s" % own.orange_name, "which is the orange pip's on the blue one's phone")
+	# A letter from the other pip, on each phone, with and without names.
+	var letter := func() -> Array:
+		var shown: Dictionary = ChapterControls.with_names({"hello": "{orange_name}!", "signoff": "Bye, {blue_name}"}, {"called": talk.called_here()})
+		return [shown.hello, shown.signoff]
+	_same(letter.call(), ["Maya!", "Bye, " + own.orange_name], "To the blue pip it is from the orange one")
+	phone.friend = "Robin"
+	_same(letter.call(), ["Maya!", "Bye, Robin"], "by the players' names when they have them")
+	# The tag over a pip's words goes by the pip, not by whom the words call orange.
+	var tags := func(slot: String, seats_fixed: bool) -> Dictionary:
+		phone.journey.slot = slot
+		talk._fixed = seats_fixed
+		talk._cast()
+		return talk.tags()
+	_same([tags.call("p0", false), tags.call("p1", false), tags.call("p1", true)], [{"p0": "Maya", "p1": "Robin"}, {"p0": "Robin", "p1": "Maya"}, {"p0": "Robin", "p1": "Maya"}], "Each pip's tag is its own player's name")
+	phone.friend = ""
+	_same([tags.call("p0", false), tags.call("p1", false)], [{"p0": "Maya", "p1": own.blue_name}, {"p0": own.orange_name, "p1": "Maya"}], "and the list's while it has none")
+	phone.friend = "Robin"
+	tags.call("p1", false)
+	phone.friend = ""
+	phone.pollen_scope = func() -> Dictionary: return {}
+	_same(letter.call(), [own.blue_name + "!", "Bye, " + own.orange_name], "With no names at all the blue pip is still the one it is to")
+	phone.journey.slot = "p0"
+	_same(letter.call(), [own.orange_name + "!", "Bye, " + own.blue_name], "and the orange one on the other phone")
+	phone.friend = "W".repeat(32)
+	_same(talk.called_here().blue_name, "W".repeat(17) + "…", "A long nickname is cut as on every name line")
+	_same(talk.standing("By the well"), "By the well", "A line with nobody in it stands as it is")
+	_same(talk.standing("By {blue_name}"), "By " + "W".repeat(17) + "…", "A line that stands has the names")
+	phone.friend = "Robin"
+	_same(talk.standing("By {blue_name}").length(), 21, "They are read once a turn")
+	phone.sim = RefCounted.new()
+	_same(talk.standing("By {blue_name}"), "By Robin", "and again in the next")
+	# Solo lines name the pip not being played (CastNames.OTHER), whichever that is.
+	phone.online_session = null
+	phone.pollen_scope = func() -> Dictionary: return {"server": "https://names.example.test", "owner": "aaaaaaaaaaaaaaaaaaaaaa"}
+	var orange := Turn.new()
+	orange.active_slot = "p0"
+	var blue := Turn.new()
+	blue.active_slot = "p1"
+	for named: bool in [true, false]:
+		var names := DisplayNames.new(file + ("-other-%s.json" % named))
+		if named: names.confirm_name("https://names.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "Maya")
+		DisplayNames.use_shared(names)
+		var said: Array = []
+		for turn: Turn in [orange, blue, orange]:
+			phone.sim = turn
+			said.append(talk.standing("Wait for {other_name}."))
+		var mine: String = "Maya" if named else own.orange_name
+		_same(said, ["Wait for %s." % own.blue_name, "Wait for %s." % mine, "Wait for %s." % own.blue_name], "The pip not played, player named: %s" % named)
+	# In a room it is the friend, in either pip, and "your friend" while there is no name to show.
+	DisplayNames.use_shared(null)
+	phone.online_session = {}
+	var hint := "{other_name}'s turn. Send {other_name} up! \"{other_name},\" I said."
+	var named_hint := "Robin's turn. Send Robin up! \"Robin,\" I said."
+	var unnamed := "Your friend's turn. Send your friend up! \"Your friend,\" I said."
+	for slot: String in ["p0", "p1"]:
+		phone.journey.slot = slot
+		for shown: String in ["Robin", "", "a friend", "A player"]:
+			phone.friend = shown
+			talk.read_names_again()
+			_same(talk.standing(hint), named_hint if shown == "Robin" else unnamed, "In a room on %s's phone, the friend shown as \"%s\"" % [slot, shown])
+	phone.friend = "Robin"
+	_same(talk.standing("{other_name}"), "Your friend", "A friend who joins within the turn is not read yet")
+	talk.read_names_again()
+	_same(talk.standing("{other_name}"), "Robin", "and is as the hint is opened again")
+	phone.free()
 
 func _looks() -> void:
 	var inside := Rect2(10, 10, 1580, 700)

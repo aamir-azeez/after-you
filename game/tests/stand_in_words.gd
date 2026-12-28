@@ -1,6 +1,6 @@
 extends RefCounted
 ## Words for the levels' talks where this copy of the game has none (they are private): one or two lines for each talk a level's
-## story has a place or a picture for, with whatever its place counts on: an answer that leaves, the lines a hook brings.
+## story has a place or a picture for, the marks it goes by, with whatever its place counts on: an answer that leaves, the lines a hook brings.
 const TalkScript = preload("res://services/talk_script.gd")
 const Dressing = preload("res://content/dressing/catalog.gd")
 const LINE := {"speaker": "elder", "mood": "normal", "text": ["Hello."]}
@@ -33,5 +33,9 @@ static func _lines(id: String, story: Dictionary) -> Array:
 	var line := LINE.merged({"place": "panel" if story.get("pictures", {}).has(id) or str(cue.on) in TalkScript.HELD else "bubble"})
 	var made: Array = []
 	for _line in maxi(1, int(cue.get("hook_to", 0))): made.append(line)
+	# What the story goes by a mark for: that picture, or a line for what comes at one.
+	for look: Dictionary in story.get("pictures", {}).get(id, []):
+		if look.has("mark"): made.append({"picture": "", "mark": look.mark})
+		elif look.get("at") is String: made.append(line.merged({"mark": look.at}))
 	if cue.has("leaves"): made.append({"choice": "orange", "options": range(int(cue.leaves) + 1).map(func(at: int) -> Dictionary: return {"text": "Answer %d." % at})})
 	return made

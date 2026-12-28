@@ -61,6 +61,8 @@ const REBASE_AFTER := 60.0
 ## An empty slot's place: no area, so it never draws, whatever its buffer held
 ## before (a phone may hand a new pool an old one's memory).
 const GONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
+## Where marks may lie: bounds no level is outside of.
+const BOUNDS := AABB(Vector3(-60, -2, -60), Vector3(120, 8, 120))
 
 var _many: MultiMesh
 var _look: ShaderMaterial
@@ -96,7 +98,7 @@ func _ready() -> void:
 	draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	draw.material_override = _look
 	draw.multimesh = _many
-	draw.custom_aabb = AABB(Vector3(-60, -2, -60), Vector3(120, 8, 120))
+	draw.custom_aabb = BOUNDS
 	add_child(draw)
 	_resize(_pool)
 	set_process(false)

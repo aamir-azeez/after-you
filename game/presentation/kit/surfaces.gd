@@ -82,15 +82,20 @@ const STEP_OF := {"grass": "grass", "reed_bank": "grass", "deck": "wood", "timbe
 	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "mattress": "grass", "tabletop": "wood", "hall_tile": "stone", "towel": "sand", "star_glass": "stone",
 	"book_page": "wood", "book_page_teal": "wood", "book_page_gold": "wood"}
 
-## The step surface of the ground `at` (world space) stands on, "" on none (a crossing, water): the
-## registered ground whose top is at its height and whose drawn pieces hold the point.
+## The step surface of the ground `at` (world space) stands on, "" on none (a crossing, water).
 static func step_at(grounds: Array, at: Vector3) -> String:
+	var ground := ground_at(grounds, at)
+	return "" if ground == null else str(ground.get_meta(ContactShadows.GROUND_STEP_META, ""))
+
+## The registered ground (ContactShadows.GROUND_GROUP) whose top is at the height of `at` (world space) and whose drawn
+## pieces hold it, `inside` metres from their sides at least; null for none.
+static func ground_at(grounds: Array, at: Vector3, inside: float = 0.0) -> Node3D:
 	for ground: Node3D in grounds:
 		if not is_instance_valid(ground) or not ground.is_inside_tree(): continue
 		if absf(at.y - ground.global_position.y) > 0.06: continue
 		var local := ground.to_local(at)
-		if ContactShadows.holds(ground, Vector2(local.x, local.z)): return str(ground.get_meta(ContactShadows.GROUND_STEP_META, ""))
-	return ""
+		if ContactShadows.holds(ground, Vector2(local.x, local.z), -inside): return ground
+	return null
 
 ## The style's soil for a floating shell (band, soil, underside and root
 ## colours); {} for a style with none.

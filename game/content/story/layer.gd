@@ -21,6 +21,9 @@ extends RefCounted
 ##              (again) while the nth line is said, counted as in "airs". Any other with an "at" is not for a picture of the script
 ##              either: it goes in before that line, [line] or [line, answer, line of what the answer leads to] (0 the first), for
 ##              what has to move there.
+##              A line or picture of the talk may have a "mark", a neutral name of its own in that level, and then the story file goes
+##              by that wherever the words go: "mark": the picture this one draws, "at": the line it is up at or goes in before,
+##              and "from" in "airs". One the talk hasn't got is passed over.
 ##   "before":  a level id whose events come after this level's, for telling a player who cleared that one first
 ##              (services/chapter_unlocks.gd happened_earlier). A hook only: no card shows it, its words are not approved.
 ##   "airs":    {trigger: [{"from": n, "tint": hex, "alpha": 0..1, "quiet": bool}, ...]}: what is in the air of that talk from its nth line
@@ -56,30 +59,62 @@ static func laid(dressing: Dictionary, story: Dictionary) -> Dictionary:
 static func told(talk: Dictionary, story: Dictionary) -> Dictionary:
 	if talk.is_empty(): return talk
 	var result := talk.merged({"cues": talk.get("cues", {}).merged(story.get("places", {}), true)}, true)
-	if story.has("airs"): result.airs = story.airs
 	var scenes: Array = talk.get("scenes", [])
 	var told_of: Array = scenes.map(func(scene: Dictionary) -> String: return str(scene.trigger))
 	var pointers: Array = story.get("places", {}).keys().filter(func(id: String) -> bool: return story.places[id].has("points") and id not in told_of)
 	result.scenes = scenes + pointers.map(func(id: String) -> Dictionary: return {"trigger": id, "lines": []})
 	var pictures: Dictionary = story.get("pictures", {})
-	if pictures.is_empty(): return result
 	result.scenes = result.scenes.map(func(scene: Dictionary) -> Dictionary:
 		if not pictures.has(scene.trigger): return scene
 		var drawn: Dictionary = scene.duplicate(true)
-		var left: Array = pictures[scene.trigger].filter(func(look: Dictionary) -> bool: return not look.has("at"))
-		_draw(drawn.lines, left)
+		var marked: Array = pictures[scene.trigger].filter(func(look: Dictionary) -> bool: return look.has("mark") or look.get("at") is String)
+		var left: Array = pictures[scene.trigger].filter(func(look: Dictionary) -> bool: return not look.has("at") and not look.has("mark"))
+		_draw(drawn.lines, left, marked.filter(func(look: Dictionary) -> bool: return look.has("mark")).map(func(look: Dictionary) -> String: return str(look.mark)))
 		for look: Dictionary in left: drawn.lines.append({"picture": ""}.merged(look))
 		for look: Dictionary in pictures[scene.trigger]:
 			if look.get("at") is int and look.at < drawn.lines.size(): drawn.lines[look.at].window = look
 		_put(drawn.lines, pictures[scene.trigger].filter(func(look: Dictionary) -> bool: return look.get("at") is Array))
+		for look: Dictionary in marked: _by_mark(drawn.lines, look)
 		return drawn)
+	if story.has("airs"): result.airs = _aired(story.airs, result.scenes)
 	return result
 
-## Gives each picture of `lines`, in reading order, the next of `left`.
-static func _draw(lines: Array, left: Array) -> void:
+## Where in `lines` the one with this `mark` is: [the list it is in, its place there], [] for nowhere.
+static func _marked(lines: Array, mark: String) -> Array:
+	for index in lines.size():
+		if str(lines[index].get("mark", "")) == mark: return [lines, index]
+		for option: Dictionary in lines[index].get("options", []):
+			var found := _marked(option.get("leads_to", []), mark)
+			if not found.is_empty(): return found
+	return []
+
+static func _by_mark(lines: Array, look: Dictionary) -> void:
+	var found := _marked(lines, str(look.get("mark", look.get("at"))))
+	if found.is_empty(): return
+	var line: Dictionary = found[0][found[1]]
+	if look.has("mark"): line.merge(look, true)
+	elif str(look.get("kind", "")) == "window": line.window = look
+	else:
+		var before: Dictionary = {"picture": ""}.merged(look)
+		before.erase("at")
+		found[0].insert(found[1], before)
+
+## `airs` with each "from" that is a mark as the place of that line in its talk; one the talk hasn't got is left out.
+static func _aired(airs: Dictionary, scenes: Array) -> Dictionary:
+	var result := {}
+	for id: String in airs:
+		var lines: Array = scenes.filter(func(scene: Dictionary) -> bool: return scene.trigger == id).map(func(scene: Dictionary) -> Array: return scene.lines).reduce(func(all: Array, each: Array) -> Array: return all + each, [])
+		result[id] = airs[id].map(func(air: Dictionary) -> Dictionary:
+			if not air.get("from") is String: return air
+			return air.merged({"from": lines.find_custom(func(line: Dictionary) -> bool: return not _marked([line], air.from).is_empty())}, true)
+		).filter(func(air: Dictionary) -> bool: return int(air.get("from", 0)) >= 0)
+	return result
+
+## Gives each picture of `lines`, in reading order, the next of `left`, but for those that are drawn by their mark (`marks`).
+static func _draw(lines: Array, left: Array, marks: Array) -> void:
 	for line: Dictionary in lines:
-		if line.has("picture") and not left.is_empty(): line.merge(left.pop_front(), true)
-		for option: Dictionary in line.get("options", []): _draw(option.get("leads_to", []), left)
+		if line.has("picture") and str(line.get("mark", "")) not in marks and not left.is_empty(): line.merge(left.pop_front(), true)
+		for option: Dictionary in line.get("options", []): _draw(option.get("leads_to", []), left, marks)
 
 ## Puts each of `looks` before the line its "at" names, the last one first so the numbers stay the script's.
 static func _put(lines: Array, looks: Array) -> void:

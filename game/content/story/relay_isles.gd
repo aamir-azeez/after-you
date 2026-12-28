@@ -5,6 +5,6 @@ const DATA := {
 		"relay_1": {"on": "floor:relay-east", "stage": "garden"},
 	},
 	"pictures": {
-		"stage_done:relay": [{"kind": "window", "look": "window_2"}],
+		"stage_done:relay": [{"kind": "window", "look": "window_2", "mark": "m1"}],
 	},
 }

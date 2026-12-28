@@ -23,6 +23,8 @@ const COUNT_SIZE := 25
 
 var reduced := false
 var sticker: Control
+## () -> {slot: the name of its player} (talk_cast.gd who()).
+var players: Callable
 var words := Label.new()
 var answers := Answers.new()
 var _root := Control.new()
@@ -84,7 +86,7 @@ func place() -> Rect2:
 
 ## `count`: [which line this is, of how many], or [] for none.
 func say(id: String, mood: String, text: String, replies: Array, count: Array = []) -> void:
-	var who := Cast.who(id)
+	var who := Cast.who(id, players.call() if players.is_valid() else {})
 	_open = true
 	# The name, the face and the first words change together.
 	sticker.show_speaker(id, mood)
@@ -132,10 +134,7 @@ func _wide_to(asking: bool) -> float:
 
 ## A longer line (a long name in it) goes a little smaller instead of over the edge.
 func _fit() -> void:
-	var font: Font = words.get_theme_font("font")
-	var font_size := WORDS
-	while font_size > 22 and font.get_multiline_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, _wide_to(_asked) - _text_left() - 50.0, font_size).y > 96.0: font_size -= 1
-	words.add_theme_font_size_override("font_size", font_size)
+	words.add_theme_font_size_override("font_size", Cast.fitted(words.get_theme_font("font"), words.text, Vector2(_wide_to(_asked) - _text_left() - 50.0, 96.0), WORDS, 22))
 
 ## With no sticker (a card on the wall) the words start at the plank's own edge.
 func _text_left() -> float:

@@ -113,7 +113,7 @@ func _lines(level: Dictionary) -> void:
 	_check(PlayerCopy.from_canonical(Simulation.FELL_FRIEND) == PlayerCopy.JOURNEY_FELL_FRIEND and PlayerCopy.from_canonical(Simulation.FELL_FRIEND, true) == PlayerCopy.JOURNEY_FELL_MEMORY, "The memory's fall says your friend online and your memory solo")
 	# The HUD reads the stage copy, the player's own line, through this call.
 	var shown := str(Registry.stage_presentation(KEY, level.stages[1]).hint_b)
-	_check(PlayerCopy.from_canonical(shown) == PlayerCopy.TURN_OF_THE_TIDE_V2_SLACK_HINT_B and PlayerCopy.from_canonical(shown, true) == PlayerCopy.TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SOLO, "Slack Water's hint names your friend online and your memory solo")
+	_check(PlayerCopy.from_canonical(shown) == PlayerCopy.TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SHOWN and PlayerCopy.from_canonical(shown, true) == PlayerCopy.TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SHOWN, "Slack Water's hint names the other pip's player, online and solo")
 
 ## The action button names what the pip pulls at Slack Water's chains and bars
 ## (descriptor "lever_actions"); every other lever, and every other action,

@@ -15,7 +15,7 @@ const Look = preload("res://presentation/spirit_look.gd")
 const RIM_SHADE := 0.62
 const BAR_SHADE := 0.81
 const EDGE_FROM := 0.72
-const NAMES: Array[StringName] = [&"petal", &"leaf", &"snowflake", &"star", &"raindrop", &"seed_fluff", &"sparkle", &"snow_mark", &"puff", &"notes"]
+const NAMES: Array[StringName] = [&"petal", &"leaf", &"snowflake", &"star", &"raindrop", &"seed_fluff", &"sparkle", &"snow_mark", &"puff", &"notes", &"puddle"]
 
 ## One shape within `size` (x to size.x, z to size.z, y to size.y): {"vertices",
 ## "normals", "indices"}, and "shades" for the shapes built from fans, discs
@@ -73,6 +73,7 @@ static func shape(name: StringName, size: Vector3) -> Dictionary:
 		&"snow_mark": return _spokes(size, 4, 0.13)
 		&"puff": return _puff(size)
 		&"notes": return _notes(size)
+		&"puddle": return _puddle(size)
 	return _petal(size)
 
 ## A middle raised by `lift` and a rim (each rim point's normal tilted out
@@ -181,6 +182,17 @@ static func _puff(size: Vector3) -> Dictionary:
 	for lobe: Vector3 in [Vector3(0, 0, 7), Vector3(-5, -5, 5), Vector3(5, -4, 5)]:
 		parts.disc(Vector3(lobe.x * unit.x, 0, lobe.y * unit.y), Vector2(lobe.z * unit.x, lobe.z * unit.y), 10, size.y)
 	return parts.done()
+
+## A drop's wet spot: round, with an uneven edge.
+static func _puddle(size: Vector3) -> Dictionary:
+	var rim := PackedVector3Array()
+	var outward := PackedVector2Array()
+	for point in range(14):
+		var way := Vector2.from_angle(TAU * point / 14.0)
+		var far := 0.88 + 0.07 * sin(point * TAU * 2.0 / 14.0) + 0.05 * sin(point * TAU * 3.0 / 14.0 + 1.0)
+		rim.append(Vector3(way.x * size.x * far, 0.0, way.y * size.z * far))
+		outward.append(way)
+	return _fan(0.0, rim, outward)
 
 ## Two notes joined by a beam (the board's Little tune): two round heads on
 ## their stems, the stems tied at the top by a slanted bar.

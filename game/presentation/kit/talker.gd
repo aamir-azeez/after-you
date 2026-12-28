@@ -146,6 +146,7 @@ func setup(id: String, yaw: float) -> void:
 	ContactShadows.mark(body, true)
 	# What it only has at times is out of sight until a scene shows it.
 	for part: String in _meta.get("hidden", []): show_parts({part: false})
+	if bool(_meta.get("drips", false)): show_parts({WET: true})
 	_play("idle")
 	advance(0.0, PackedVector3Array(), true)
 
@@ -163,6 +164,10 @@ func rest(clip: String, in_time: bool) -> void:
 ## Whether it is at that work, to be heard.
 func at_work() -> bool:
 	return _own != "idle" and _clip == _own and is_visible_in_tree()
+
+## Whether that work is sleeping: its eyes stay shut.
+func asleep() -> bool:
+	return at_work() and str(_meta.clips[_own].eyes[0][1]) == "lid"
 
 ## The entry of `feeling` with this character's own brows in it.
 func _browed(feeling: String) -> Dictionary:
