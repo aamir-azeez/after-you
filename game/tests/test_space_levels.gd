@@ -136,11 +136,13 @@ func _eased(stage_id: String, sim: RefCounted) -> void:
 					tried += 1
 					for _tick in range(EASED_TICKS):
 						var was := Vector2i(int(sim._players[me].x), int(sim._players[me].z))
+						var feet := int(sim._players[me].height)
 						sim.step({})
 						var now: Dictionary = sim._players[me]
 						var here := Vector2i(int(now.x), int(now.z))
 						var stays: bool = int(now.height) >= int(floor.top) - LowGravity.STEP if falls else not now.has("air") and absi(int(now.height) - int(floor.top)) <= LowGravity.STEP
-						if stays and not LowGravity._walled(LowGravity._walls(sim, was, int(now.height), 8), was, here): continue
+						# Coming down it steps in from an edge or a side.
+						if stays and (falls and not now.has("air") or not LowGravity._walled(LowGravity._walls(sim, was, feet, 8), was, here)): continue
 						wrong.append("%s%s from %s to %s %s" % [floor.id, " in the air" if falls else "", was, here, now.surface_id])
 						break
 	_check(tried > 0 and wrong.is_empty(), "%s: eased off its friend a pip stays on its floor and its side of everything (%d tries): %s" % [stage_id, tried, wrong.slice(0, 5)])

@@ -498,6 +498,7 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 		player.x = was.x + int(cut[0])
 		player.z = was.y + int(cut[1])
 		for index in range(4): air[2 + index] = int(cut[2 + index])
+	sim._low_was["aims"][slot] = aim if cut.is_empty() else _speed(air)
 	if guided and slot == sim.active_slot: sim._cuts[sim.tick] = [int(player.x) - was.x, int(player.z) - was.y] + air.slice(2, 6)
 	var from := int(player.height)
 	var to := int(air[1]) + rise(low, tick)
@@ -600,11 +601,12 @@ static func _ticks_to(low: Dictionary, air: Array, height: int) -> int:
 	while int(air[1]) + rise(low, tick + left) > height: left += 1
 	return left
 
-## Where a flight at `speed` is in `left` ticks: straight on, or slowing to a stop with the stick let go.
+## Where a flight at `speed` is in `left` ticks, with the stick held as it is: turning to its `aim`, or slowing to a stop with it let go.
 static func _comes_to(here: Vector2i, speed: Vector2i, aim: Vector2i, left: int) -> Vector2i:
-	if aim != Vector2i.ZERO: return here + speed * left / 10
-	var stops := int(Vector2(speed).length()) / DRIFT
-	return here + (speed * stops / 20 if stops < left else speed * (left * 2 * stops - left * left) / maxi(1, stops * 20))
+	var turns := Vector2(aim - speed)
+	var ticks := turns.length() / (STEER if aim != Vector2i.ZERO else DRIFT)
+	if ticks < left: return here + Vector2i(((Vector2(aim) * left - turns * ticks / 2.0) / 10.0).round())
+	return here + Vector2i(((Vector2(speed) * left + turns / ticks * left * left / 2.0) / 10.0).round())
 
 ## Whether a flight `left` ticks from its landing comes down within `wide` cm of `spot`, and goes toward it: by the stick, or by its own
 ## speed with the stick let go. So nothing turns it back.
@@ -743,9 +745,9 @@ static func _nudge(sim: RefCounted, slot: String, by: Vector2i) -> bool:
 ## Whether a pip in the air, moved by `by`, comes down on nothing lower than it would have: straight down, and with the speed it has.
 static func _keeps_under(sim: RefCounted, slot: String, here: Vector2i, by: Vector2i) -> bool:
 	for speed: Vector2i in [Vector2i.ZERO, _speed(sim._players[slot].air)]:
-		var was := _meets(sim, slot, here, speed)
+		var was := _meets(sim, slot, here, speed, speed)
 		if was.is_empty(): continue
-		var now := _meets(sim, slot, here + by, speed)
+		var now := _meets(sim, slot, here + by, speed, speed)
 		if now.is_empty() or int(now.top) < int(was.top) - STEP: return false
 	return true
 
@@ -874,30 +876,56 @@ static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, 
 		if not drum.has("hidden") and _between(drum, low_cm, high_cm, best) and point.distance_squared_to(Vector2i(int(drum.x), int(drum.z))) <= reach * reach: best = {"kind": "top", "id": drum.id, "top": int(drum.top)}
 	return best
 
-## The first top `slot`'s flight comes down on from `here` at `speed`, wherever that is: {"kind", "id", "top", "rect", "off", "at": [x, z], "left"},
-## or {}. As the world is now.
-static func _meets(sim: RefCounted, slot: String, here: Vector2i, speed: Vector2i) -> Dictionary:
+## The first top `slot`'s flight comes down on from `here` at `speed`, the stick held at `aim`: {"kind", "id", "top", "rect", "off", "at": [x, z],
+## "left"}, or {}. As the world is now; a side it never gets over holds it as it would.
+static func _meets(sim: RefCounted, slot: String, here: Vector2i, speed: Vector2i, aim: Vector2i) -> Dictionary:
 	var low: Dictionary = sim._low
 	var air: Array = sim._players[slot].air
 	var best: Dictionary = {}
 	var soonest := SKY
-	var far := TOP_GRIP_CM + maxi(absi(speed.x), absi(speed.y)) * FAR_TICKS / 10
+	var far := TOP_GRIP_CM + maxi(maxi(absi(speed.x), absi(speed.y)), maxi(absi(aim.x), absi(aim.y))) * FAR_TICKS / 10
+	var sides: Array = []
+	for list: Array in [low.floors, low.boxes]:
+		for wall: Dictionary in list: if int(wall.top) > int(air[1]) + int(low.rise) + STEP and _within(here, wall.rect, far): sides.append(wall.rect)
 	for kind: String in ["floors", "bridges", "decks", "boxes", "drums"]:
 		for top: Dictionary in low[kind]:
-			var rect: Array = top.rect
-			var off := Vector3i.ZERO
-			if kind == "decks": off = _deck_off(sim, top.id)
-			var from := here - Vector2i(off.x, off.z)
-			if from.x < int(rect[0]) - far or from.x > int(rect[2]) + far or from.y < int(rect[1]) - far or from.y > int(rect[3]) + far: continue
+			var off := _deck_off(sim, top.id) if kind == "decks" else Vector3i.ZERO
+			var slid := Vector2i(off.x, off.z)
+			if not _within(here - slid, top.rect, far): continue
 			if kind == "boxes" and not top.stands or top.has("hidden") or kind in ["bridges", "decks"] and not bool(sim._routes.get(top.id, false)): continue
 			var left := _ticks_to(low, air, int(top.top) + off.y)
 			if left <= 0 or left >= soonest: continue
-			var end := from + speed * left / 10
-			var past := end.distance_squared_to(Vector2i(int(top.x), int(top.z))) - (int(top.radius) + TOP_GRIP_CM) * (int(top.radius) + TOP_GRIP_CM) if kind == "drums" else _apart(end, rect) - TOP_GRIP_CM * TOP_GRIP_CM
-			if past > 0: continue
+			var end := _comes_to(here, speed, aim, left)
+			for side: Array in sides: end = _held(here, end, side)
+			var reach := TOP_GRIP_CM + int(top.get("radius", 0))
+			if (end.distance_squared_to(Vector2i(int(top.x), int(top.z))) if kind == "drums" else _apart(end - slid, top.rect)) > reach * reach: continue
 			soonest = left
-			best = {"kind": "top" if kind in ["boxes", "drums"] else "floor", "id": top.id, "top": int(top.top) + off.y, "rect": rect, "off": off, "at": end + Vector2i(off.x, off.z), "left": left}
+			best = {"kind": "top" if kind in ["boxes", "drums"] else "floor", "id": top.id, "top": int(top.top) + off.y, "rect": top.rect, "off": off, "at": end, "left": left}
 	return best
+
+static func _within(at: Vector2i, rect: Array, far: int) -> bool:
+	return at.x >= int(rect[0]) - far and at.x <= int(rect[2]) + far and at.y >= int(rect[1]) - far and at.y <= int(rect[3]) + far
+
+## Where a way straight `from` one spot `to` another ends with a side in it: held at the side, on along it.
+static func _held(from: Vector2i, to: Vector2i, rect: Array) -> Vector2i:
+	var into := -1.0
+	var out := 1.0
+	var at := -1
+	for axis in range(2):
+		var low_edge := int(rect[axis]) - BODY
+		var high_edge := int(rect[axis + 2]) + BODY
+		var way := to[axis] - from[axis]
+		if way == 0:
+			if from[axis] <= low_edge or from[axis] >= high_edge: return to
+			continue
+		var enters := float((low_edge if way > 0 else high_edge) - from[axis]) / way
+		if enters > into:
+			into = enters
+			at = axis
+		out = minf(out, float((high_edge if way > 0 else low_edge) - from[axis]) / way)
+	if at < 0 or into < 0.0 or into >= out: return to
+	to[at] = int(rect[at]) - BODY if to[at] > from[at] else int(rect[at + 2]) + BODY
+	return to
 
 static func _nears(was: Variant, now: Vector2i, rect: Array) -> bool:
 	return was == null or _apart(now, rect) < _apart(was, rect)
@@ -1059,12 +1087,13 @@ static func _leans_out(sim: RefCounted, slot: String, before: Vector2i, stick: V
 		return 0
 	return 0
 
-## Before the pips move: where each is, for who comes down on whose head, and how far into its flight.
+## Before the pips move: where each is, for who comes down on whose head, and how far into its flight; then "aims", where each in the
+## air was steered this tick (landing()).
 static func places(sim: RefCounted) -> Dictionary:
 	# For the whole tick: a walk's steps lay a fresh state each.
 	sim._low_passes = false
 	sim._low_passes = passing(sim)
-	return {"p0": actual(sim, "p0"), "p1": actual(sim, "p1"), "flights": flights(sim)}
+	return {"p0": actual(sim, "p0"), "p1": actual(sim, "p1"), "flights": flights(sim), "aims": {}}
 
 ## After both pips moved: a pip on the other's head goes where that pip went, and one coming down on a head with empty
 ## hands lands on it.
@@ -1117,16 +1146,17 @@ static func _comes_down_on(sim: RefCounted, slot: String, head: Vector3i, was: D
 
 ## What the screen shows of `slot`'s pip in low gravity (kit/low_hops.gd): "ground", the height it is over, for its shadow (cm, null over
 ## nothing); "thing", the head or small top it stands on or comes down on (_thing); "spot", in the air, where on a floor it comes down
-## (_spot).
+## with the stick held as it is (_spot).
 static func landing(sim: RefCounted, slot: String) -> Dictionary:
 	var up := flying(sim._players[slot])
 	var at := actual(sim, slot)
 	var here := Vector2i(at.x, at.z)
 	var under := _under(sim, slot, here, -SKY, at.y, true)
-	var meets := _meets(sim, slot, here, _speed(sim._players[slot].air)) if up else {}
-	var thing := _thing(sim, slot, here, meets)
+	var aim: Vector2i = sim._low_was.get("aims", {}).get(slot, _speed(sim._players[slot].air)) if up else Vector2i.ZERO
+	var meets := _meets(sim, slot, here, _speed(sim._players[slot].air), aim) if up else {}
+	var thing := _thing(sim, slot, here, aim, meets)
 	# Passing over its friend's head it is over the floor beside it.
-	return {"ground": _ground(sim, slot, at, under, thing.get("on", "") == ON + sim._other(slot)), "thing": thing, "spot": _spot(sim, slot, here, under, meets) if up and thing.is_empty() else {}}
+	return {"ground": _ground(sim, slot, at, under, thing.get("on", "") == ON + sim._other(slot)), "thing": thing, "spot": _spot(sim, slot, meets) if thing.is_empty() and not meets.is_empty() else {}}
 
 ## The height of what `slot`'s pip at `at` is over (cm): `under` (_under), or its friend's head where `heads` count; null over nothing.
 static func _ground(sim: RefCounted, slot: String, at: Vector3i, under: Dictionary, heads: bool) -> Variant:
@@ -1137,7 +1167,7 @@ static func _ground(sim: RefCounted, slot: String, at: Vector3i, under: Dictiona
 
 ## The friend's head or the small top `slot`'s pip stands on, is steered onto ("onto"), or `meets` as it flies now: {"on": its surface_id,
 ## "x", "z", "top", "half": [x, z] (cm), "round", "sure": it was decided, not worked out}; {} for a floor or nothing.
-static func _thing(sim: RefCounted, slot: String, here: Vector2i, meets: Dictionary) -> Dictionary:
+static func _thing(sim: RefCounted, slot: String, here: Vector2i, aim: Vector2i, meets: Dictionary) -> Dictionary:
 	var player: Dictionary = sim._players[slot]
 	var up := flying(player)
 	var other: String = sim._other(slot)
@@ -1148,7 +1178,7 @@ static func _thing(sim: RefCounted, slot: String, here: Vector2i, meets: Diction
 	if not sure:
 		if not sim.holds_item(slot) and str(sim._players[other].surface_id) != ON + slot:
 			var left := _ticks_to(sim._low, player.air, head.y + HEAD_CM)
-			if left > 0 and left < int(meets.get("left", SKY)) and (here + _speed(player.air) * left / 10).distance_squared_to(Vector2i(head.x, head.z)) <= HEAD_CATCH_CM * HEAD_CATCH_CM: on = ON + other
+			if left > 0 and left < int(meets.get("left", SKY)) and _comes_to(here, _speed(player.air), aim, left).distance_squared_to(Vector2i(head.x, head.z)) <= HEAD_CATCH_CM * HEAD_CATCH_CM: on = ON + other
 		if on.is_empty() and meets.get("kind", "") == "top": on = ON + str(meets.id)
 		if on.is_empty(): return {}
 	if on == ON + other: return {"on": on, "x": head.x, "z": head.z, "top": head.y + HEAD_CM, "half": [HEAD_MARK_CM, HEAD_MARK_CM], "round": true, "sure": sure}
@@ -1159,16 +1189,11 @@ static func _thing(sim: RefCounted, slot: String, here: Vector2i, meets: Diction
 		return {"on": on, "x": (int(rect[0]) + int(rect[2])) / 2, "z": (int(rect[1]) + int(rect[3])) / 2, "top": int(top.top), "half": [(int(rect[2]) - int(rect[0])) / 2, (int(rect[3]) - int(rect[1])) / 2], "round": top.has("round"), "sure": sure}
 	return {}
 
-## Where on a floor the mark of a pip in the air lies: right under it, or, over nothing, where its flight `meets` one; {"x", "z", "top",
-## "room"} (cm). It keeps in from an edge and off a side, with "room" to the nearest, so it is never drawn over a cliff.
-static func _spot(sim: RefCounted, slot: String, here: Vector2i, under: Dictionary, meets: Dictionary) -> Dictionary:
-	var found := under
-	var at := here
-	if under.is_empty():
-		found = meets
-		at = meets.get("at", here)
-	if found.is_empty() or not found.has("rect"): return {"x": at.x, "z": at.y, "top": int(found.top), "room": MARK_IN_CM} if not found.is_empty() else {}
-	var off: Vector3i = found.get("off", Vector3i.ZERO)
+## The mark of a flight that comes down on `found` (_meets): {"x", "z", "top", "room"} (cm). It keeps in from an edge and off a side,
+## with "room" to the nearest, so it is never drawn over a cliff.
+static func _spot(sim: RefCounted, slot: String, found: Dictionary) -> Dictionary:
+	var at: Vector2i = found.at
+	var off: Vector3i = found.off
 	var top := int(found.top)
 	var room := MARK_ROOM_CM
 	for axis in range(2):

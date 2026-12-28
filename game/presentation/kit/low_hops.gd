@@ -49,7 +49,7 @@ const GONE := 0.5
 ## In the air the mark goes to another thing only once it was decided, or has been under the pip for this many ticks, so it never flickers.
 const SURE := 3
 ## On a floor it goes to a spot this far off (m), or that much higher or lower, anew, never sliding over the cliff between.
-const ANEW := 0.7
+const ANEW := 0.9
 const LEVEL := 0.16
 const OTHER := {"p0": "p1", "p1": "p0"}
 

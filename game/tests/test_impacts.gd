@@ -256,8 +256,13 @@ func _jumps(world: Node3D) -> void:
 	world.impacts.note(up, true)
 	world.impacts.note(down, true)
 	_check(world.impacts._due.size() == 1 and world.impacts._due[0].feel == &"soft", "A jump lands softly")
-	world.impacts.advance(FRAME)
+	# As its feet come down where it is drawn, a tick on.
+	world.impacts.advance(Impacts.TICK)
 	_check(_puffs(world) == 1 and world.actors.p0.landing_squash() > 0.0 and not world.camera_exploration.shaking() and buzzes.is_empty(), "with dust and a squash, no shake and no buzz: %d puffs, squash %s, shaking %s, %s" % [_puffs(world), world.actors.p0.landing_squash(), world.camera_exploration.shaking(), buzzes])
+	_settle(world)
+	world.impacts.note({"active_slot": "p0", "players": up.players, "events": ["jump:p0", "leapt:p0"]}, true)
+	world.impacts.advance(FRAME)
+	_check(_puffs(world) == 1 and not world.camera_exploration.shaking() and buzzes.is_empty(), "A press puffs dust as it leaves the ground, and nothing else")
 	_settle(world)
 	up.players.p0.height = 320
 	world.impacts.note(up, true)

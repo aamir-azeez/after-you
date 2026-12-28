@@ -284,11 +284,12 @@ func _eased_in_the_air() -> void:
 		for inside: int in [12, 20, 30, 40]:
 			for away in range(180, 480, 12):
 				var level := _level(floors)
-				var pips := {"p0": _spot(700 - inside - away, 0, 206), "p1": _spot(700 - inside, 0, 200)}
 				# Nobody stood there when the friend walked.
-				var first := Play.turn(KEY, "", [], {}, pips.merged({"p1": _spot(100, 0, 40)}, true), level)
+				var pips := {"p0": _spot(700 - inside - away, 0, 206), "p1": _spot(100, 0, 40)}
+				var first := Play.turn(KEY, "", [], {}, pips, level)
 				for _tick in range(100): first.give({"move_x": 1.0})
 				var play := Play.turn(KEY, "", [first.sim.export_recording()], {}, pips, level)
+				play.sim._players.p1 = _spot(700 - inside, 0, 200)
 				play.give({"jump": true})
 				for _tick in range(80):
 					if play.sim.finished or not play.me().has("air"): break
@@ -331,25 +332,29 @@ func _marked() -> void:
 	bare.idle(10)
 	_check((LowGravity.landing(bare.sim, "p1").thing as Dictionary).is_empty(), "A floor is no thing")
 
-## On a floor the mark lies whole on it, off its edge and off the side of a higher one, and over nothing it lies where the flight comes down.
+## On a floor the mark lies whole on it, off its edge and off the side of a higher one, right where the flight comes down: known from the
+## press on while the stick stays as it is, over nothing as well, and gone when there is nothing to land on.
 func _marked_on_floor() -> void:
-	var over := 0
-	for flight: Array in [[-1.0, 0.0, "step"], [1.0, 0.0, "far"], [1.0, 1.0, "far"], [0.0, 1.0, "low"], [0.6, -0.8, "low"]]:
+	for flight: Array in [[-1.0, 0.0, "step"], [1.0, 0.0, "far"], [1.0, 1.0, "far"], [0.0, 1.0, "low"], [0.6, -0.8, "low"], [0.0, -1.0, "low"]]:
 		for from: int in [420, 500, 560]:
 			var play := _on([_floor("step", 0, 300, 150), _floor("low", 300, 600, 0), _floor("far", 800, 1400, 0)], _at(from))
-			var last: Dictionary = {}
+			var spots: Array = []
+			var seen := true
 			for tick in range(80):
 				play.give({"move_x": flight[0], "move_z": flight[1], "jump": tick == 0})
 				if play.sim.finished or not play.me().has("air"): break
-				var spot: Dictionary = LowGravity.landing(play.sim, "p1").spot
+				var spot: Dictionary = LowGravity.landing(play.sim, "p0").spot
+				seen = seen and not spot.is_empty()
 				if spot.is_empty(): continue
-				last = spot
-				var x := int(spot.x) - X
-				var on := [0, 300] if int(spot.top) == 150 else [300, 600] if x <= 600 else [800, 1400]
-				_check(x - on[0] >= 20 and on[1] - x >= 20 and int(spot.z) >= 20 and int(spot.z) <= 380 and int(spot.room) >= 20 and int(spot.room) <= mini(x - on[0], on[1] - x), "The mark lies whole on its floor: %s" % [spot])
-				if int(play.me().x) - X > 620 and int(play.me().x) - X < 780: over += 1
-			if not play.sim.finished: _check(Vector2(int(last.x) - int(play.me().x), int(last.z) - int(play.me().z)).length() <= 40.0, "And that is where it lands: %s, %s" % [last, play.me()])
-	_check(over > 8, "Over nothing it is already on the far floor: %d ticks" % over)
+				spots.append(Vector2(int(spot.x) - X, int(spot.z)))
+				var on: Array = [300, 600] if spots[-1].x <= 600 else [800, 1400]
+				var room := int(minf(minf(spots[-1].x - on[0], on[1] - spots[-1].x), minf(spots[-1].y, 400 - spots[-1].y)))
+				_check(room >= 20 and int(spot.room) >= 20 and int(spot.room) <= room and int(spot.top) == 0, "The mark lies whole on its floor: %s" % [spot])
+			if play.sim.finished:
+				_check(not seen, "Nothing marked, and it falls")
+				continue
+			var down := Vector2(int(play.me().x) - X, int(play.me().z))
+			_check(seen and spots.all(func(at: Vector2) -> bool: return at.distance_to(down) <= 34.0), "From %d by %s it lands where it was marked all along: %s, %s" % [from, flight, spots.slice(0, 40, 8), down])
 
 ## Drawn: the ring under a jumping pip closes in as it falls and is gone once it is down on a floor; on a head it goes round the head and
 ## stays; over nothing there is none; with Reduce motion it is there as well.

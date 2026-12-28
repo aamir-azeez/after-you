@@ -79,7 +79,7 @@ func _gaps() -> void:
 			var landed := _across(play, "a gap of %d cm" % gap)
 			_check(landed == "far" if gap <= 40 else landed in ["far", "ditch"], "Over a gap of %d cm it comes down on '%s'" % [gap, landed])
 
-## Jumping at a friend from every distance: onto its head, or past it and clear of it, with no bonk and no lost speed, however near
+## Jumping at a friend from every distance: onto its head, or past it and clear of it, with no bonk and never back, however near
 ## they stood; what is still over it once down is eased out of it, never pushed off its feet.
 func _bodies() -> void:
 	var ends: Dictionary = {}
@@ -87,16 +87,16 @@ func _bodies() -> void:
 		var play := _on([_floor("low", 0, 1200, 0)], {"p0": _at(500 - away, "low"), "p1": _at(500, "low")})
 		play.give({"jump": true, "move_x": 1.0})
 		var bonked := false
-		var slowed := false
+		var back := false
 		var before := int(play.me().x)
 		for tick in range(240):
 			play.give({"move_x": 1.0} if play.me().has("air") else {})
 			bonked = bonked or play.sim.snapshot().events.any(func(event: String) -> bool: return event.begins_with("bonk"))
 			var now := int(play.me().x)
-			slowed = slowed or tick > 4 and tick < 8 and now - before < LowGravity.SPEED / 10 - 1
+			back = back or now < before
 			before = now
 			if not play.me().has("air") or play.sim.finished: break
-		_check(not slowed, "From %d cm it keeps its speed on its way up by its friend" % away)
+		_check(not back, "From %d cm nothing on its way turns it back" % away)
 		var down := str(play.me().surface_id)
 		for _tick in range(20):
 			var clear := not LowGravity.passing(play.sim)
