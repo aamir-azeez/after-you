@@ -92,6 +92,7 @@ class Shop extends Node:
 	var client: RefCounted
 	func wardrobe_client() -> RefCounted: return client
 	func _toast(_line: String) -> void: pass
+	func _names_scope() -> Dictionary: return {}
 
 class Main extends Node:
 	var api := {"base_url": SERVER, "player_id": ME, "device_token": "synthetic"}

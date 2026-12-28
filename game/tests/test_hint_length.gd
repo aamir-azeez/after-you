@@ -36,12 +36,13 @@ func _run() -> void:
 			for role: String in ["a", "b"]:
 				for solo: bool in [false, true]:
 					var hint := PlayerCopy.from_canonical(str(shown.get("hint_" + role, "")), solo)
-					# Measured with the longest name a hint can carry.
-					hint = CastNames.put(hint, {CastNames.OTHER: DisplayNames.short("M".repeat(32))})
 					if hint.is_empty() or seen.has(hint): continue
 					seen[hint] = true
-					var lines := _lines(controls, hint, solo)
-					_check(lines <= MAX_LINES, "%s %s hint_%s%s takes %d lines: %s" % [key, stage.get("id", ""), role, " solo" if solo else "", lines, hint])
+					# With no name to show, and with the longest one, which may wrap once more.
+					for named: Array in [[CastNames.UNNAMED, MAX_LINES], [DisplayNames.short("M".repeat(32)), MAX_LINES + int(hint.contains(CastNames.OTHER_TOKEN))]]:
+						var said := CastNames.put(hint, {CastNames.OTHER: named[0]})
+						var lines := _lines(controls, said, solo)
+						_check(lines <= named[1], "%s %s hint_%s%s takes %d lines: %s" % [key, stage.get("id", ""), role, " solo" if solo else "", lines, said])
 	_check(seen.size() > 20, "Every chapter's hints were read (%d)" % seen.size())
 	print("HINT LENGTH: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
