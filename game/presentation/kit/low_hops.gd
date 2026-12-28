@@ -44,6 +44,8 @@ const COMING := 1.0
 const STANDING := 0.45
 const ROUND_THING := 0.04
 const BUMPS := 0.25
+## The same for a mark on a floor, over a goal's plate or a path's stones.
+const FLAT := 0.1
 ## With no tick for this long nobody plays, and nothing is marked.
 const GONE := 0.5
 ## In the air the mark goes to another thing only once it was decided, or has been under the pip for this many ticks, so it never flickers.
@@ -96,7 +98,7 @@ func take(slot: String, player: Dictionary, immediate: bool = false) -> void:
 	pip.sure = int(pip.sure) + 1 if next == pip.next else 1
 	pip.next = next
 	if next == str(pip.thing.get("on", "")): pip.thing = thing
-	elif pip.height == null or int(pip.sure) >= SURE or bool(thing.get("sure", false)):
+	elif pip.height == null or tick <= SURE or int(pip.sure) >= SURE or bool(thing.get("sure", false)):
 		pip.thing = thing
 		if _marks.has(slot): _marks[slot].leave()
 	pip.head = str(player.get("surface_id", "")) in [LowGravity.ON + "p0", LowGravity.ON + "p1"]
@@ -198,7 +200,7 @@ func mark(actors: Dictionary, delta: float, reduced: bool) -> void:
 		if thing.is_empty():
 			var spot := (pip.spot_from as Vector3).lerp(pip.spot, clampf(float(pip.since) / TICK, 0.0, 1.0))
 			var ring := minf(minf(RING + maxf(0.0, float(pip.real) - spot.y) * RING_SPREAD, RING_MOST), maxf(float(pip.room), RING_LEAST))
-			_marks[slot].show(spot + Vector3(0, OVER, 0), Vector2(ring, ring), true, strength, 0.02, delta, reduced, true)
+			_marks[slot].show(spot + Vector3(0, OVER, 0), Vector2(ring, ring), true, strength, FLAT, delta, reduced, true)
 			continue
 		var at := Vector3(thing.x, thing.top, thing.z) / 100.0
 		# A friend is drawn a little behind its tick, and gives as it is landed on.
