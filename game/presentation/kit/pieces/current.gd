@@ -384,6 +384,9 @@ func tie_winders(pads: Dictionary) -> void:
 				_loop(id, leg, pad)
 				continue
 			if pad.masted and _mast(id, leg, pad): continue
+			if pad.style == "crank_board":
+				_over_post(id, leg, pad)
+				continue
 			# It lands where the line leaves that wheel (the wheel's underside), so
 			# drum, wheel, line, trolley and the rope down to the bail read as one rope.
 			var span := Vector3(leg.end.x, float(leg.line), leg.end.z) - top
@@ -501,6 +504,34 @@ func _mast(id: String, leg: Dictionary, pad: RefCounted) -> bool:
 	_winder_rope(id, points)
 	ContactShadows.raised(rig)
 	return true
+
+## A crank board's rope to the end of `leg`'s line where no mast fits (the line runs aslant): it rises off the drum
+## beside the windlass's post on the hoist's side, rolls over a small wheel up that post at the line's own height, over
+## the head of a pip carrying anything, and runs level to the end's wheel.
+func _over_post(id: String, leg: Dictionary, pad: RefCounted) -> void:
+	var line_y := float(leg.line)
+	var drum: Vector3 = pad.windlass()
+	var way := signf(leg.end.x - drum.x)
+	var up := Vector3(drum.x + way * (pad.WINDLASS_POST - ROLL), line_y - ROLL, drum.z + pad.coil_radius())
+	var span := Vector3(leg.end.x, line_y, leg.end.z)
+	var toward := Vector3(span.x - up.x, 0, span.z - up.z).normalized()
+	var centre := up + toward * ROLL
+	var rig := Node3D.new()
+	rig.name = "Post_" + id
+	root.add_child(rig)
+	var foot: float = pad.at.y + pad.WINDLASS_TALL
+	var post := Vector3(drum.x + way * pad.WINDLASS_POST, foot, drum.z)
+	Parts.box(Vector3(0.05, line_y - foot, 0.05), Parts.TIMBER_DARK, Vector3(post.x, (line_y + foot) / 2.0, post.z), rig)
+	_wheel(centre, toward.cross(Vector3.UP), rig)
+	# Its axle runs back to the post's top.
+	_arm(Vector3(post.x, centre.y, post.z), centre, centre.y, rig)
+	var points := _rise(pad, up.x)
+	for step: int in range(BEND + 1):
+		var angle := PI / 2.0 * step / BEND
+		points.append(centre + (-toward * cos(angle) + Vector3.UP * sin(angle)) * ROLL)
+	points.append(span)
+	_winder_rope(id, points)
+	ContactShadows.raised(rig)
 
 ## A hoist's stone: the line runs on past its start, along the arm to a wheel at the start's post and down to a banded
 ## stone that rides that post. The crank lifts it as it pulls the hoist out; let go, it comes down and draws the hoist home.

@@ -72,6 +72,11 @@ const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const SHADER := preload("res://presentation/kit/pair_tags.gdshader")
 ## A tile is TAG across; tiles keep GAP from each other and from what they avoid.
 const TAG := 0.42
+## A busy stage's tiles are all SMALL_TAG across instead: one where BUSY letters or more are wanted within
+## BUSY_REACH (m) of one of them on its floor (crowding). One size for the whole stage, from its layout.
+const SMALL_TAG := 0.34
+const BUSY := 5
+const BUSY_REACH := 1.0
 const GAP := 0.05
 ## The places of one pair closer than this (same floor) join one row, and a control's own
 ## place joins what it alone moves from SHARED away: it stands at it, so one letter does for both, as long as that letter
@@ -218,6 +223,8 @@ var _posts: Array = []
 var _mirrors: Array = []
 var _pairs: Array[Dictionary] = []
 var _rows: Array[Dictionary] = []
+## How far across this stage's tiles are (size_for).
+var _tag := TAG
 ## The rows before a place was found for each (_layout), which the places baked are good for.
 var _asked: Array = []
 ## What the tiles were last worked out from (present): the gates and controls, where the spirits stood, and which tiles glow.
@@ -255,6 +262,7 @@ func clear() -> void:
 	_pairs.clear()
 	_rows.clear()
 	_asked = []
+	_tag = TAG
 	_tiles.clear()
 	_material = null
 	_node = null
@@ -516,7 +524,7 @@ func build(view: Dictionary) -> void:
 			_tiles.append({"pair": index, "gates": row.gates[index]})
 			centres.append(_slot_at(row, slot))
 	# Each tile's pool of light, kept off every other tile.
-	var reaches := glow_reach(centres)
+	var reaches := glow_reach(centres, _tag)
 	var next := 0
 	for row: Dictionary in _rows:
 		row["reach"] = {}
@@ -548,7 +556,7 @@ func build(view: Dictionary) -> void:
 		var node := MeshInstance3D.new()
 		node.name = "PairTagSign"
 		# A sign's tile glows on its own face: no pool of light in the air.
-		node.mesh = _bake([{"at": sign.at, "pairs": [pair.index], "slots": {pair.index: _tiles.size()}, "columns": 1}], false)
+		node.mesh = _bake([{"at": sign.at, "pairs": [pair.index], "slots": {pair.index: _tiles.size()}, "columns": 1, "tag": _tag}], false)
 		_tiles.append({"pair": pair.index, "gates": _ids_of(pair)})
 		node.material_override = _material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -572,7 +580,9 @@ func _plates() -> Array[Dictionary]:
 			plate.pairs.append(pair.index)
 			plate.gates[pair.index] = moved
 		if not plate.pairs.is_empty(): found.append(plate)
-	for plate: Dictionary in found: plate["arm"] = _arm(plate)
+	for plate: Dictionary in found:
+		plate["tag"] = _tag
+		plate["arm"] = _arm(plate)
 	return found
 
 ## Which way `plate`'s board hangs off its post, and how far (m across the floor): toward the camera, or off to the side
@@ -638,7 +648,7 @@ func _plaque(plate: Dictionary) -> void:
 	mount.add_child(board)
 	Primitives.mesh_node(Primitives.cached_box(Vector3(side.x, 0.022, side.y)), Primitives.shared_material(PLAQUE_METAL), Vector3(0, -0.012, 0), board)
 	Primitives.mesh_node(Primitives.cached_box(Vector3(side.x + 0.035, 0.03, side.y + 0.035)), Primitives.shared_material(PLAQUE_METAL.darkened(0.3)), Vector3(0, -0.03, 0), board)
-	var row := {"at": Vector3.ZERO, "pairs": plate.pairs, "slots": {}, "columns": _columns(plate.pairs.size())}
+	var row := {"at": Vector3.ZERO, "pairs": plate.pairs, "slots": {}, "columns": _columns(plate.pairs.size()), "tag": _tag}
 	for index: int in plate.pairs:
 		row.slots[index] = _tiles.size()
 		_tiles.append({"pair": index, "gates": plate.gates[index]})
@@ -657,7 +667,7 @@ func _lean() -> float:
 	return atan2(Vector2(from.x, from.z).length(), from.y)
 
 static func _side(plate: Dictionary) -> Vector2:
-	return _size(plate.pairs.size(), _columns(plate.pairs.size())) + Vector2(PLAQUE_MARGIN, PLAQUE_MARGIN) * 2.0
+	return _size(plate.pairs.size(), _columns(plate.pairs.size()), float(plate.get("tag", TAG))) + Vector2(PLAQUE_MARGIN, PLAQUE_MARGIN) * 2.0
 
 func _out(plate: Dictionary) -> float:
 	return float(plate.post.radius) + _side(plate).y * 0.5 * cos(_lean()) + 0.02
@@ -680,7 +690,7 @@ func _boards() -> Array:
 
 ## Every tile the stage shows: {control, letter, band, index, sides (CONTROL
 ## and or GATE), gates (route ids), at (terrain space, the floor under its
-## centre), row (its row's rect across the floor), squeezed (no clear place),
+## centre), size (how far across it is), row (its row's rect across the floor), squeezed (no clear place),
 ## glow (the floor its pool of light may cover while lit, glow_reach)}.
 func placed() -> Array[Dictionary]:
 	_ensure_built()
@@ -689,7 +699,7 @@ func placed() -> Array[Dictionary]:
 		for slot in range(row.pairs.size()):
 			var index: int = row.pairs[slot]
 			var pair: Dictionary = _pairs[index]
-			found.append({"control": pair.control, "letter": letter_of(index), "band": band_of(index), "index": index, "sides": row.sides[index], "gates": row.gates[index], "at": _slot_at(row, slot), "row": row.rect, "squeezed": row.squeezed, "clash": row.clash, "glow": _glow_rect(_slot_at(row, slot), row.reach[index])})
+			found.append({"control": pair.control, "letter": letter_of(index), "band": band_of(index), "index": index, "sides": row.sides[index], "gates": row.gates[index], "at": _slot_at(row, slot), "row": row.rect, "squeezed": row.squeezed, "clash": row.clash, "size": float(row.get("tag", TAG)), "glow": _glow_rect(_slot_at(row, slot), row.reach[index])})
 	return found
 
 ## The overrides the world declared this stage: [control, gate] per skip().
@@ -713,8 +723,8 @@ func states() -> Dictionary:
 ## the floor is open; toward another tile on its floor (GLOW_FLOOR) only half
 ## way to it, so no glow lies under a neighbour and two lit neighbours keep a
 ## dark seam between their pools.
-static func glow_reach(centres: Array) -> Array[Vector4]:
-	var full := TAG * HALO * 0.5
+static func glow_reach(centres: Array, tag: float = TAG) -> Array[Vector4]:
+	var full := tag * HALO * 0.5
 	var found: Array[Vector4] = []
 	for index in range(centres.size()):
 		var at: Vector3 = centres[index]
@@ -722,14 +732,14 @@ static func glow_reach(centres: Array) -> Array[Vector4]:
 		for other in range(centres.size()):
 			var d: Vector3 = centres[other] - at
 			if other == index or absf(d.y) > GLOW_FLOOR: continue
-			if not _glow_rect(at, reach).intersects(Rect2(d.x + at.x - TAG * 0.5, d.z + at.z - TAG * 0.5, TAG, TAG)): continue
+			if not _glow_rect(at, reach).intersects(Rect2(d.x + at.x - tag * 0.5, d.z + at.z - tag * 0.5, tag, tag)): continue
 			# Trimmed on the side the other tile lies most toward.
 			if absf(d.x) >= absf(d.z):
-				var half := maxf(absf(d.x) * 0.5, TAG * 0.5)
+				var half := maxf(absf(d.x) * 0.5, tag * 0.5)
 				if d.x > 0.0: reach.y = minf(reach.y, half)
 				else: reach.x = minf(reach.x, half)
 			else:
-				var half := maxf(absf(d.z) * 0.5, TAG * 0.5)
+				var half := maxf(absf(d.z) * 0.5, tag * 0.5)
 				if d.z > 0.0: reach.w = minf(reach.w, half)
 				else: reach.z = minf(reach.z, half)
 		found.append(reach)
@@ -968,6 +978,10 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 		elif into.kind != place.kind: into.merge({"kind": GATE, "at": place.at, "ends": place.ends, "halves": [into.duplicate(true), place.duplicate(true)]}, true)
 		_take(into, place)
 	for row: Dictionary in merged: row.pairs.sort()
+	_tag = size_for(merged)
+	if _tag != TAG:
+		for row: Dictionary in merged:
+			for held: Dictionary in [row] + row.get("halves", []): held["tag"] = _tag
 	_asked = merged.duplicate(true)
 	# Finding each a clear place reads every mesh drawn round it (35 to 180 ms on a big stage), so the places come
 	# baked with the stage's links, as long as they were found for these very rows.
@@ -998,6 +1012,21 @@ func _layout(view: Dictionary) -> Array[Dictionary]:
 		tight = squeezed
 		if tight == 0: break
 	return _folded(best)
+
+## The most letters wanted within BUSY_REACH of one place on its floor, its own among them; `rows` are the stage's
+## places before any tile is laid, so nothing that moves in play changes it.
+static func crowding(rows: Array) -> int:
+	var most := 0
+	for row: Dictionary in rows:
+		var near := 0
+		for other: Dictionary in rows:
+			if absf((row.at as Vector3).y - (other.at as Vector3).y) < 0.06 and _flat(row.at).distance_to(_flat(other.at)) <= BUSY_REACH: near += (other.pairs as Array).size()
+		most = maxi(most, near)
+	return most
+
+## How far across the tiles of a stage with these places are.
+static func size_for(rows: Array) -> float:
+	return SMALL_TAG if crowding(rows) >= BUSY else TAG
 
 ## `rows` with one tile where a control's and its moved thing's came to lie side by side (SHARED) once placed.
 func _folded(rows: Array[Dictionary]) -> Array[Dictionary]:
@@ -1107,7 +1136,7 @@ func _place(row: Dictionary, floors: Array, avoid: Dictionary, behind: Dictionar
 	# Most rows have room right by their first end, with only what lies there to look at.
 	var count: int = row.pairs.size()
 	row["columns"] = _columns(count)
-	var spot := _seek(spec, floors, avoid, behind, taken, _size(count, row.columns), CLOSE_RINGS, 1)
+	var spot := _seek(spec, floors, avoid, behind, taken, _size(count, row.columns, _tag), CLOSE_RINGS, 1)
 	# Else any end, near or far, in one line or where that has no room in sight a narrower stack, and then in directions
 	# between those. Nothing worse than what the searches before found is worth a look.
 	if not (spot.clash as Array).is_empty() or float(spot.cost) >= STEP * float(CLOSE_RINGS + 1):
@@ -1115,7 +1144,7 @@ func _place(row: Dictionary, floors: Array, avoid: Dictionary, behind: Dictionar
 		for turn: int in range(shapes.size() * 2):
 			spec.merge({"best": spot, "fine": row.has("by") or turn >= shapes.size()}, true)
 			var columns: int = shapes[turn % shapes.size()]
-			var found := _seek(spec, floors, avoid, behind, taken, _size(count, columns), RINGS, spec.ends.size())
+			var found := _seek(spec, floors, avoid, behind, taken, _size(count, columns, _tag), RINGS, spec.ends.size())
 			if float(found.cost) < float(spot.cost):
 				spot = found
 				row["columns"] = columns
@@ -1175,8 +1204,8 @@ static func _beside(at: Vector3, floors: Array, reach: float) -> Array:
 static func _columns(count: int) -> int:
 	return count if count <= LINE_MAX else ceili(count / 2.0)
 
-static func _size(count: int, columns: int) -> Vector2:
-	return Vector2(columns, ceili(count / float(columns))) * (TAG + GAP) - Vector2(GAP, GAP)
+static func _size(count: int, columns: int, tag: float = TAG) -> Vector2:
+	return Vector2(columns, ceili(count / float(columns))) * (tag + GAP) - Vector2(GAP, GAP)
 
 ## How far (m) from its place a row of `count` tiles is looked for (FloorSpots.find), and a little.
 static func _reach_of(count: int) -> float:
@@ -1184,9 +1213,10 @@ static func _reach_of(count: int) -> float:
 
 static func _slot_at(row: Dictionary, slot: int) -> Vector3:
 	var columns: int = row.columns
-	var from := (Vector2(TAG, TAG) - _size(row.pairs.size(), columns)) * 0.5
+	var tag := float(row.get("tag", TAG))
+	var from := (Vector2(tag, tag) - _size(row.pairs.size(), columns, tag)) * 0.5
 	@warning_ignore("integer_division")
-	return row.at + Vector3(from.x + float(slot % columns) * (TAG + GAP), 0, from.y + float(slot / columns) * (TAG + GAP))
+	return row.at + Vector3(from.x + float(slot % columns) * (tag + GAP), 0, from.y + float(slot / columns) * (tag + GAP))
 
 static func _flat(at: Vector3) -> Vector2:
 	return FloorSpots.flat(at)
@@ -1213,33 +1243,35 @@ func _bake(rows: Array, glows: bool = true) -> ArrayMesh:
 			var state: int = row.slots[index]
 			var at := _slot_at(row, slot)
 			var floor_at := at + Vector3(0, LIFT, 0)
-			_token(tool, floor_at, _frame, index, state)
+			var tag := float(row.get("tag", TAG))
+			var scale := tag / TAG
+			_token(tool, floor_at, _frame, index, state, tag)
 			# Past J: upright bands down the face's edges, left then right, clear of the letter.
-			var face := TAG * FACE
+			var face := tag * FACE
 			for band in range(band_of(index)):
-				var x := (face * 0.5 - BAND * 1.5) * (-1.0 if band % 2 == 0 else 1.0)
-				_quad(tool, floor_at + Vector3(x, 0, -FACE_UP), Vector2(BAND, face * 0.7), INK, state, 2.0)
+				var x := (face * 0.5 - BAND * scale * 1.5) * (-1.0 if band % 2 == 0 else 1.0)
+				_quad(tool, floor_at + Vector3(x, 0, -FACE_UP), Vector2(BAND * scale, face * 0.7), INK, state, 2.0)
 			var letter: Array = _letter(letter_of(index))
 			var positions: PackedVector3Array = letter[0]
 			tool.set_color(INK)
 			tool.set_uv2(Vector2(float(mini(state, MAX_STATES - 1)), 2.0))
-			for vertex: int in letter[1]: tool.add_vertex(at + Vector3(0, LIFT, 0) + positions[vertex])
+			for vertex: int in letter[1]: tool.add_vertex(at + Vector3(0, LIFT, 0) + positions[vertex] * Vector3(scale, 1.0, scale))
 	return tool.commit()
 
 ## A tile's frame (its raised edge, outline and details) and its coloured face
 ## (pair `index`'s colour), on state slot `slot`.
-static func _token(tool: SurfaceTool, at: Vector3, frame: StringName, index: int, slot: int) -> void:
+static func _token(tool: SurfaceTool, at: Vector3, frame: StringName, index: int, slot: int, tag: float) -> void:
 	var look: Dictionary = FRAMES[frame]
 	var colour: Color = look.colour
-	var outline := _chipped() if look.has("chipped") else _rounded(Vector2(TAG, TAG), TAG * float(look["round"]))
+	var outline := _chipped(tag) if look.has("chipped") else _rounded(Vector2(tag, tag), tag * float(look["round"]))
 	_fan(tool, at + Vector3(0, 0, EDGE), outline, colour.darkened(0.3), slot, 0.0)
 	_fan(tool, at, outline, colour, slot, 0.0)
 	if look.has("planks"):
 		for z: float in [-0.14, 0.16]:
-			_quad(tool, at + Vector3(0, 0, z * TAG), Vector2(TAG * 0.92, 0.006), colour.darkened(0.18), slot, 0.0)
+			_quad(tool, at + Vector3(0, 0, z * tag), Vector2(tag * 0.92, 0.006), colour.darkened(0.18), slot, 0.0)
 		for x: float in [-0.41, 0.41]:
-			_fan(tool, at + Vector3(x * TAG, 0, -FACE_UP), _rounded(Vector2(0.018, 0.018), 0.009), colour.darkened(0.45), slot, 0.0)
-	var face := TAG * FACE
+			_fan(tool, at + Vector3(x * tag, 0, -FACE_UP), _rounded(Vector2(0.018, 0.018), 0.009), colour.darkened(0.45), slot, 0.0)
+	var face := tag * FACE
 	if look.has("rim"): _fan(tool, at + Vector3(0, 0, -FACE_UP), _rounded(Vector2.ONE * (face + RIM * 2.0), face * FACE_ROUND + RIM), look.rim, slot, 0.0)
 	_fan(tool, at + Vector3(0, 0, -FACE_UP), _rounded(Vector2(face, face), face * FACE_ROUND), colour_of(index), slot, 1.0)
 
@@ -1253,9 +1285,9 @@ static func _rounded(size: Vector2, radius: float) -> PackedVector2Array:
 			points.append(corner[0] + Vector2(cos(angle), sin(angle)) * radius)
 	return points
 
-static func _chipped() -> PackedVector2Array:
+static func _chipped(tag: float = TAG) -> PackedVector2Array:
 	var points := PackedVector2Array()
-	for point: Vector2 in CHIPPED: points.append(point * TAG)
+	for point: Vector2 in CHIPPED: points.append(point * tag)
 	return points
 
 ## A convex `outline` (x, z around `centre`) as one fan, its state slot and layer on every vertex.

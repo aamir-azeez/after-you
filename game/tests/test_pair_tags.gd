@@ -79,6 +79,7 @@ func _run() -> void:
 	_letter_size()
 	_chip_size()
 	_pure()
+	_sizes()
 	var tagged := 0
 	var stages := 0
 	for key: String in Registry.keys():
@@ -342,6 +343,16 @@ func _pure() -> void:
 	_check(PairTags.pairs_of(many, [["lever-3", ""], ["", "route-4"]]).size() == 23, "A skipped control, and every control of a skipped gate, make no pair")
 	_check(PairTags.references({"route_id": "r", "pad_id": "p", "lever_id": "l", "second_lever_id": "m", "ball_pad_id": "b", "when": {"signal_id": "s"}}) == ["p", "l", "m", "b", "s"], "Every way a gate names a control is read")
 
+## A busy stage (BUSY letters wanted within BUSY_REACH on one floor) takes the small tile, for all of them; fewer,
+## farther apart or on another floor, the normal one.
+func _sizes() -> void:
+	var row := func(x: float, y: float, letters: int) -> Dictionary: return {"at": Vector3(x, y, 0), "pairs": range(letters)}
+	var four: Array = [row.call(0.0, 0.0, 3), row.call(0.6, 0.0, 1)]
+	_check(PairTags.BUSY == 5 and PairTags.SMALL_TAG < PairTags.TAG and PairTags.SMALL_TAG >= 0.34, "The small tile stays big enough to read")
+	_check(PairTags.size_for([]) == PairTags.TAG and PairTags.crowding(four) == 4 and PairTags.size_for(four) == PairTags.TAG, "A calm stage keeps the normal tile")
+	_check(PairTags.size_for(four + [row.call(-0.9, 0.0, 1)]) == PairTags.SMALL_TAG, "Five letters close together make every tile of the stage small")
+	_check(PairTags.size_for(four + [row.call(-1.1, 0.0, 1), row.call(0.0, 1.6, 2)]) == PairTags.TAG, "Letters farther off or on another floor crowd nothing")
+
 ## One stage's checks; returns how many tiles it shows.
 func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	var where := "%s %s" % [key, world.displayed_stage_id]
@@ -383,10 +394,10 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	for tile: Dictionary in placed:
 		_check((tile.clash as Array).is_empty(), "%s: %s's tile (%s) at %s has a clear place; it runs into %s" % [where, tile.control, tile.letter, tile.at, ", ".join(tile.clash)])
 		# Nothing the world draws lies over a tile on its floor (a raised cap, a rug).
-		var over := layers.filter(func(layer: Array) -> bool: return _buries(layer[1], tile.at)).map(func(layer: Array) -> String: return str(layer[0]))
+		var over := layers.filter(func(layer: Array) -> bool: return _buries(layer[1], tile.at, tile.size)).map(func(layer: Array) -> String: return str(layer[0]))
 		_check(over.is_empty(), "%s: %s's tile (%s) at %s shows over its floor; it lies under %s" % [where, tile.control, tile.letter, tile.at, ", ".join(over)])
 		# No deck or other walkable top lies over it.
-		var decks := _walked_over(view, tile.at)
+		var decks := _walked_over(view, tile.at, tile.size)
 		_check(decks.is_empty(), "%s: %s's tile (%s) at %s lies on top of what a pip stands on there; it is under %s" % [where, tile.control, tile.letter, tile.at, ", ".join(decks)])
 	var rows: Array = []
 	for tile: Dictionary in placed:
@@ -402,10 +413,10 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	var trimmed := 0
 	for tile: Dictionary in placed:
 		var glow: Rect2 = tile.glow
-		if glow.size.x < PairTags.TAG * PairTags.HALO - 0.001 or glow.size.y < PairTags.TAG * PairTags.HALO - 0.001: trimmed += 1
+		if glow.size.x < tile.size * PairTags.HALO - 0.001 or glow.size.y < tile.size * PairTags.HALO - 0.001: trimmed += 1
 		for other: Dictionary in placed:
 			if other == tile or absf((other.at as Vector3).y - (tile.at as Vector3).y) > PairTags.GLOW_FLOOR: continue
-			var square := Rect2((other.at as Vector3).x - PairTags.TAG * 0.5, (other.at as Vector3).z - PairTags.TAG * 0.5, PairTags.TAG, PairTags.TAG)
+			var square := Rect2((other.at as Vector3).x - other.size * 0.5, (other.at as Vector3).z - other.size * 0.5, other.size, other.size)
 			_check(not glow.intersects(square), "%s: the glow of %s's tile (%s) stays off %s's tile (%s)" % [where, tile.control, tile.letter, other.control, other.letter])
 	if trimmed > 0: print("PAIR TAGS: %s: %d of %d tiles' pools stop short of a neighbour" % [where, trimmed, placed.size()])
 	# One mesh draws the stage's tiles.
@@ -519,19 +530,19 @@ static func _floor_layers(world: Node3D) -> Array:
 ## down past the tile and topping out over it or under it by less than the
 ## depth buffer tells apart (Lint.COPLANAR), as a layer drawn on the walking surface
 ## does (a plank, a trim, a raised cap; taller scenery the layout keeps clear of).
-static func _buries(box: AABB, at: Vector3) -> bool:
+static func _buries(box: AABB, at: Vector3, size: float) -> bool:
 	var tile_top := at.y + PairTags.LIFT
-	return box.position.y <= tile_top and box.end.y > tile_top - Lint.COPLANAR and box.end.y < at.y + 0.03 and Rect2(box.position.x, box.position.z, box.size.x, box.size.z).intersects(_square(at))
+	return box.position.y <= tile_top and box.end.y > tile_top - Lint.COPLANAR and box.end.y < at.y + 0.03 and Rect2(box.position.x, box.position.z, box.size.x, box.size.z).intersects(_square(at, size))
 
 ## The tile at `at` across the floor, a millimetre in.
-static func _square(at: Vector3) -> Rect2:
-	return Rect2(at.x - PairTags.TAG * 0.5, at.z - PairTags.TAG * 0.5, PairTags.TAG, PairTags.TAG).grow(-0.001)
+static func _square(at: Vector3, size: float) -> Rect2:
+	return Rect2(at.x - size * 0.5, at.z - size * 0.5, size, size).grow(-0.001)
 
 ## The walkable tops over the tile at `at` (FloorSpots.tops: a floor or a
 ## crossing at its highest), over any of it: a tile under one is hidden where
 ## a pip walks over it.
-static func _walked_over(view: Dictionary, at: Vector3) -> Array:
-	return PairTags.FloorSpots.tops(view).filter(func(top: Dictionary) -> bool: return float(top.above) > at.y + 0.06 and (top.rect as Rect2).intersects(_square(at))).map(func(top: Dictionary) -> String: return str(top.what))
+static func _walked_over(view: Dictionary, at: Vector3, size: float) -> Array:
+	return PairTags.FloorSpots.tops(view).filter(func(top: Dictionary) -> bool: return float(top.above) > at.y + 0.06 and (top.rect as Rect2).intersects(_square(at, size))).map(func(top: Dictionary) -> String: return str(top.what))
 
 ## At rest, near (either spirit), lit, and the same states whatever came before.
 func _states(world: Node3D, where: String, wired: Array[Dictionary]) -> void:
