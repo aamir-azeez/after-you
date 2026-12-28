@@ -1075,14 +1075,20 @@ func _float_foam(id: String, node: Node3D) -> RefCounted:
 	_hull_foam[id] = foam
 	return foam
 
-## The water's surface under a floating thing (m): the level the world's water stands at there, else where its kind
-## sits it (_water_of).
+## How far (m) the world's water may stand from where a floating thing's scene sits it, and still be the water it is on.
+const SURFACE_SLACK := 0.2
+
+## The water's surface under a floating thing (m): the level the world's water stands at there, so its foam lies on the
+## water that is drawn; else (no water near) where its kind sits it (_water_of).
 func _surface_under(id: String, node: Node3D) -> float:
+	var sits := float(_hull_water[id])
 	var waters: Variant = _world.get("waters")
 	if waters != null:
 		var body := str(waters.body_under(Vector2(node.position.x, node.position.z) * 100.0))
-		if not body.is_empty() and waters.bodies.has(body): return float((waters.bodies[body] as Node3D).get_meta("shown", waters.rest_level(body)))
-	return float(_hull_water[id])
+		if not body.is_empty() and waters.bodies.has(body):
+			var level := float((waters.bodies[body] as Node3D).get_meta("shown", waters.rest_level(body)))
+			if absf(level - sits) <= SURFACE_SLACK: return level
+	return sits
 
 ## The surface a floating prop sits on (m), by the float rule (kit/floats.gd): its kind's draft up from where it rests once afloat, which
 ## is where the move in hand when it first floats ends (a prop afloat from the start: where it starts).
