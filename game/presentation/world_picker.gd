@@ -597,9 +597,10 @@ func _build_contents() -> void:
 	coming_soon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_closing = MarginContainer.new()
 	_closing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_closing.add_theme_constant_override("margin_top", 8)
+	_closing.add_theme_constant_override("margin_top", 2)
 	_closing.add_child(coming_soon)
-	_show_closing(not entries.is_empty())
+	_closing.visible = not entries.is_empty()
+	coming_soon.visible = _closing.visible
 	list.add_child(_closing)
 	_scroll.resized.connect(_size_tiles)
 	_size_tiles()
@@ -631,17 +632,11 @@ func _size_tiles() -> void:
 	var bar := maxf(_scroll.get_v_scroll_bar().get_combined_minimum_size().x, 7.0)
 	var width := floorf((_scroll.size.x - 6.0 - bar - GAP.x * (COLUMNS - 1)) / COLUMNS)
 	if width < 1.0: return
-	var height := floorf((_scroll.size.y - 3.0 - FOOT - GAP.y * 2) / 3.0)
+	# Three rows and the closing line under them fill the page.
+	var closing := _closing.get_combined_minimum_size().y if _closing.visible else 0.0
+	var height := floorf((_scroll.size.y - 3.0 - FOOT - GAP.y * 2 - closing) / 3.0)
 	height = clampf(height, LEAST_HEIGHT, maxf(LEAST_HEIGHT, floorf(width * MOST_SHAPE)))
 	for tile: Tile in tiles: tile.custom_minimum_size = Vector2(width, height)
-	# The closing line never makes a page scroll that the grid alone would not.
-	var lines := ceili(tiles.size() / float(COLUMNS))
-	var taken := 3.0 + FOOT + lines * height + maxi(lines - 1, 0) * GAP.y
-	_show_closing(not entries.is_empty() and (taken > _scroll.size.y or taken + _closing.get_combined_minimum_size().y <= _scroll.size.y))
-
-func _show_closing(shown: bool) -> void:
-	_closing.visible = shown
-	coming_soon.visible = shown
 
 ## Once the grid is laid out: the scroll it had, then the current level in view, and the tiles settle.
 func _open_at(scroll: ScrollContainer, at: int) -> void:
