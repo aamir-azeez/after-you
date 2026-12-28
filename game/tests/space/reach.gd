@@ -11,9 +11,8 @@ const LONGEST := 260
 ## How much short of the numbers a jump is still trusted, and how much past them it might yet land (cm across, cm up).
 const MARGIN_CM := 10
 const MARGIN_UP_CM := 5
-## LowGravity.reach_cm is from a pip's middle with every edge's grip in it; off a floor's edge a jump was measured this much
-## shorter (test_low_gravity.gd: 384 of 406 on level ground).
-const EDGE_CM := 22
+## LowGravity.reach_cm is from a pip's middle with every edge's grip in it; off a floor a pip starts its footing inside the edge, not past it.
+const EDGE_CM := LowGravity.BODY * 2
 
 ## The furthest gap a jump crosses to something `up` cm higher (lower: negative): `sure`ly, or perhaps. -1 for none.
 static func across(low: Dictionary, up: int, sure: bool) -> int:
@@ -84,7 +83,7 @@ static func boosted(sim: RefCounted, a: Array, b: Array, on: String, ids: Array,
 				var friend := {"x": way[1].x * push, "z": way[1].y * push, "action": false}
 				var rider := {"x": aim.x * steer, "z": aim.y * steer, "action": false}
 				if tick == 0: friend[LowGravity.PRESS] = true
-				if pressed < 0 and int(was.flights.p0) == int(sim._low.ticks) / 2:
+				if pressed < 0 and int(was.flights.p0) == int(sim._low.up):
 					rider[LowGravity.PRESS] = true
 					pressed = tick
 				LowGravity.move(sim, friend, "p0")
