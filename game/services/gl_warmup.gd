@@ -58,6 +58,10 @@ const HoseRun = preload("res://presentation/kit/hose_run.gd")
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const LandingMark = preload("res://presentation/kit/landing_mark.gd")
 const ControlLinks = preload("res://presentation/kit/control_links.gd")
+## Where something meets the water (presentation/kit/waterline_foam.gd).
+const WATERLINE_FOAM = preload("res://presentation/kit/waterline_foam.gdshader")
+## A pip's leaf turning gold on Home (presentation/leaderboard_celebration.gd).
+const GOLD_SPREAD = preload("res://presentation/leaderboard_gold_spread.gdshader")
 
 const IDLE_SECONDS := 1.0
 const STAMP_PATH := "user://gl-warmup-v1.json"
@@ -171,6 +175,8 @@ var _view: SubViewport
 var _items: Array = []
 var _lit: MeshInstance3D
 var _unlit: MeshInstance3D
+var _lit_many: MultiMeshInstance3D
+var _unlit_many: MultiMeshInstance3D
 var _label_lit: Label3D
 var _label_unlit: Label3D
 ## The item shown and whether a frame has drawn it since.
@@ -229,16 +235,23 @@ func _on_drawn() -> void:
 ## A StandardMaterial3D's feature key: its own switch, mode and texture
 ## properties that differ from a new one.
 static func material_key(material: BaseMaterial3D) -> Dictionary:
-	var fresh := StandardMaterial3D.new()
+	if _key_fields.is_empty(): _key_fields = _read_key_fields()
 	var key: Dictionary = {}
+	for name: StringName in _key_fields:
+		var value: Variant = material.get(name)
+		if value != _key_fields[name]: key[str(name)] = true if value is Object else value
+	return key
+
+## Each property a material key is made of and its value on a new material (null for a texture). Read once: it never changes in a run.
+static var _key_fields: Dictionary = {}
+static func _read_key_fields() -> Dictionary:
+	var fresh := StandardMaterial3D.new()
+	var fields: Dictionary = {}
 	for property: Dictionary in ClassDB.class_get_property_list("BaseMaterial3D", true):
 		var name := str(property.name)
 		if property.usage & PROPERTY_USAGE_STORAGE == 0 or name in NOT_KEYS: continue
-		if property.type == TYPE_OBJECT:
-			if material.get(name) != null: key[name] = true
-		elif property.type in [TYPE_BOOL, TYPE_INT] and material.get(name) != fresh.get(name):
-			key[name] = material.get(name)
-	return key
+		if property.type in [TYPE_OBJECT, TYPE_BOOL, TYPE_INT]: fields[StringName(name)] = fresh.get(name)
+	return fields
 
 ## A Label3D's key: the properties its material is made from that differ from
 ## a new Label3D, and whether its font draws from a distance field.
@@ -275,7 +288,12 @@ static func order(first: String) -> Array:
 
 ## Every ShaderMaterial shader the worlds draw (then worn cosmetics and the race ghost's face).
 static func shaders() -> Array[Shader]:
-	return [SpiritFace.SHADER, LabelBubble.body_material(false, false).shader, LabelBubble.body_material(false, true).shader, ObjectMotionTrail.SOFT_SHADER, SeedMotionTrail.PATH_SHADER, GoalBeacon.SHADER, SPIRIT_FACE_TIDE, SPIRIT_BODY_TIDE, SPIRIT_FACE_GHOST, FallEffect.SHADER, PairTags.SHADER, SPIRIT_FACE_PATTERN, SPIRIT_BODY_PATTERN, TRAIL, RouteBarriers.SHADER, WATER_SURFACE, FALLS_WATER, FogCover._cover_shader(), ContactShadows.SHADER, ContactShadows.SHADE_SHADER, FootprintTrail.SHADER, SEABED, HoseRun.FX_SHADER, HoseRun.SHADER, HoseRun.STEAM_SHADER, SplashBurst.CLIP, LandingMark.SHADER]
+	return [SpiritFace.SHADER, LabelBubble.body_material(false, false).shader, LabelBubble.body_material(false, true).shader, ObjectMotionTrail.SOFT_SHADER, SeedMotionTrail.PATH_SHADER, GoalBeacon.SHADER, SPIRIT_FACE_TIDE, SPIRIT_BODY_TIDE, SPIRIT_FACE_GHOST, FallEffect.SHADER, PairTags.SHADER, SPIRIT_FACE_PATTERN, SPIRIT_BODY_PATTERN, TRAIL, RouteBarriers.SHADER, WATER_SURFACE, FALLS_WATER, FogCover._cover_shader(), ContactShadows.SHADER, ContactShadows.SHADE_SHADER, FootprintTrail.SHADER, SEABED, HoseRun.FX_SHADER, HoseRun.SHADER, HoseRun.STEAM_SHADER, SplashBurst.CLIP, LandingMark.SHADER, WATERLINE_FOAM, GOLD_SPREAD]
+
+## The shaders() drawn on a MultiMesh: that is a program of its own, so the
+## warm-up draws each on one too.
+static func instanced() -> Array[Shader]:
+	return [ContactShadows.SHADER, FootprintTrail.SHADER, TRAIL, WATERLINE_FOAM]
 
 ## A material with exactly that key (a small white texture for each texture).
 static func material_for(key: Dictionary) -> StandardMaterial3D:
@@ -318,6 +336,9 @@ func _open() -> void:
 		# Beside the lamp, then out of its reach: one program a frame.
 		_items.append({"material": material, "lit": true})
 		_items.append({"material": material, "lit": false})
+		if kind == "s" and shader_list[index] in instanced():
+			_items.append({"material": material, "lit": true, "instanced": true})
+			_items.append({"material": material, "lit": false, "instanced": true})
 	if _next >= _items.size():
 		_finish()
 		return
@@ -358,6 +379,8 @@ func _open() -> void:
 	var quad := QuadMesh.new()
 	_lit = _quad(quad, Vector3(-2, 0, 0))
 	_unlit = _quad(quad, Vector3(2, 0, 0))
+	_lit_many = _many(quad, Vector3(-2, 0, 0))
+	_unlit_many = _many(quad, Vector3(2, 0, 0))
 	_label_lit = _label(Vector3(-2, 0, 0.1))
 	_label_unlit = _label(Vector3(2, 0, 0.1))
 	_shown = -1
@@ -367,6 +390,23 @@ func _open() -> void:
 func _quad(mesh: Mesh, at: Vector3) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
+	node.position = at
+	node.visible = false
+	_view.add_child(node)
+	return node
+
+## The same quad as one instance of a MultiMesh.
+func _many(mesh: Mesh, at: Vector3) -> MultiMeshInstance3D:
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.use_colors = true
+	instances.use_custom_data = true
+	instances.mesh = mesh
+	instances.instance_count = 1
+	instances.set_instance_transform(0, Transform3D.IDENTITY)
+	instances.set_instance_color(0, Color.WHITE)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = instances
 	node.position = at
 	node.visible = false
 	_view.add_child(node)
@@ -384,9 +424,10 @@ func _show(index: int) -> void:
 	var item: Dictionary = _items[index]
 	if StartupTrace.noting(): StartupTrace.note("gl_warmup.draw:%d:%s" % [index, _item_name(item)])
 	var material: Material = item.get("material")
-	for quad: MeshInstance3D in [_lit, _unlit]:
+	var many := bool(item.get("instanced", false))
+	for quad: GeometryInstance3D in [_lit, _unlit, _lit_many, _unlit_many]:
 		quad.material_override = material
-		quad.visible = material != null and bool(item.get("lit")) == (quad == _lit)
+		quad.visible = material != null and many == (quad is MultiMeshInstance3D) and bool(item.get("lit")) == (quad in [_lit, _lit_many])
 	for label: Label3D in [_label_lit, _label_unlit]:
 		label.visible = item.has("label")
 		if item.has("label"): _label_as(label, item.label)
@@ -400,6 +441,7 @@ static func _item_name(item: Dictionary) -> String:
 	var name := "label"
 	if material is ShaderMaterial: name = str((material as ShaderMaterial).shader.resource_path.get_file()) if (material as ShaderMaterial).shader != null else "shader"
 	elif material is BaseMaterial3D: name = JSON.stringify(material_key(material))
+	if bool(item.get("instanced", false)): name += ":instanced"
 	return "%s%s" % [name, "" if item.has("label") else (":lit" if bool(item.get("lit")) else ":unlit")]
 
 ## Sets a label's key; its font is the bubbles' font, which draws from a
