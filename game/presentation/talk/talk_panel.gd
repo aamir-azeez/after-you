@@ -5,6 +5,7 @@ const Plank = preload("res://presentation/talk/talk_plank.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Answers = preload("res://presentation/talk/talk_answers.gd")
 const GoOn = preload("res://presentation/talk/talk_go_on.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const CREAM := Color("fdf1d8")
 const LEFT := 160.0
 const TALL := 168.0
@@ -16,6 +17,9 @@ const HIDDEN_DROP := 330.0
 const RISE := 0.45
 const FALL := 0.3
 const WORDS := 31
+## A line that is one of several hints ("count": [which, of how many]) says so on its name plate, away from the tap to go
+## on: "1 of 2".
+const COUNT_SIZE := 25
 
 var reduced := false
 var sticker: Control
@@ -26,6 +30,7 @@ var _plank: Control = Plank.new(Plank.DARK, 24.0, 3.0)
 var _tab: Control = Plank.new(Plank.paint(Color("4d7a3a")), 12.0, 9.0)
 var _tab_text := Label.new()
 var _more := GoOn.new()
+var _count := Label.new()
 var _heading := Cast.heading()
 var _up := 0.0
 var _open := false
@@ -61,6 +66,12 @@ func _init(sticker_: Control) -> void:
 	words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_root.add_child(words)
 	_root.add_child(_more)
+	_count.name = "HintCount"
+	_count.add_theme_font_override("font", Cast.body())
+	_count.add_theme_font_size_override("font_size", COUNT_SIZE)
+	_count.add_theme_color_override("font_color", CREAM)
+	_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_tab.add_child(_count)
 	_root.add_child(answers)
 	_root.add_child(sticker)
 	sticker.size = Vector2(STICKER, STICKER)
@@ -71,12 +82,15 @@ func _init(sticker_: Control) -> void:
 func place() -> Rect2:
 	return Rect2(sticker.position, sticker.size).merge(Rect2(LEFT, 720.0 - BOTTOM - TALL, WIDE_ALONE, TALL))
 
-func say(id: String, mood: String, text: String, replies: Array) -> void:
+## `count`: [which line this is, of how many], or [] for none.
+func say(id: String, mood: String, text: String, replies: Array, count: Array = []) -> void:
 	var who := Cast.who(id)
 	_open = true
 	# The name, the face and the first words change together.
 	sticker.show_speaker(id, mood)
 	_asked = not replies.is_empty()
+	_count.visible = not count.is_empty()
+	if _count.visible: _count.text = PlayerCopy.HINT_COUNT % [int(count[0]), int(count[1])]
 	_more.visible = false
 	answers.close()
 	if _up <= 0.0: _wide = _wide_to(_asked)
@@ -146,9 +160,18 @@ func _place() -> void:
 	_plank.position = Vector2(LEFT, top)
 	_plank.size = Vector2(_wide, TALL)
 	_tab.position = Vector2(LEFT + left - 4.0, top - 24.0)
-	_tab.size = Vector2(maxf(150.0, _heading.get_string_size(_tab_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 72.0), 48.0)
+	var named := maxf(150.0, _heading.get_string_size(_tab_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 72.0)
+	# The plate grows to the right for the hint's count.
+	var counted := 0.0
+	if _count.visible:
+		var words_wide := Cast.body().get_string_size(_count.text, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_SIZE).x
+		_count.position = Vector2(named - 18.0, 0)
+		_count.size = Vector2(words_wide, 48.0)
+		# Clear of the plate's right peg.
+		counted = _count.position.x + words_wide + 46.0 - named
+	_tab.size = Vector2(named + counted, 48.0)
 	_tab.rotation = deg_to_rad(-1.2)
-	_tab_text.size = _tab.size
+	_tab_text.size = Vector2(named, 48.0)
 	_tab_text.position = Vector2(0, -2)
 	words.position = Vector2(LEFT + left, top + 38.0)
 	words.size = Vector2(_wide - left - 34.0, 92.0)

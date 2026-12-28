@@ -558,9 +558,11 @@ func _build_gate_links(view: Dictionary) -> void:
 		if route.is_empty(): continue
 		var when: Dictionary = gate.get("when", {})
 		var references := PairTags.predicate_references(when)
-		# A crossing over the water needs no pipe from the tide's wheel: the water itself joins
-		# them (stones above it, a jetty floated up, the sand bar dry).
-		if not (_is_stub(route) and waters.body_of(route.rect_cm).is_empty()): control_links.skip("tide", str(route.id))
+		# A crossing over the water needs no pipe or letter from the tide's wheel: the water itself
+		# shows what opens it (stones above it, a jetty floated up, the sand bar dry).
+		if not (_is_stub(route) and waters.body_of(route.rect_cm).is_empty()):
+			control_links.skip("tide", str(route.id))
+			pair_tags.skip("tide", str(route.id))
 		if when.has("any") and "basin" in references and "tide" in references:
 			_catwalks.append(str(route.id))
 			_build_slack_mark(route)

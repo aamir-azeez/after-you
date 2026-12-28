@@ -191,6 +191,7 @@ const HOP_SPACE_3 := preload("res://assets/audio/hop-space-3.wav")
 const HEAD_BOING := preload("res://assets/audio/head-boing.wav")
 const FEEL_MAD := preload("res://assets/audio/feel-mad.wav")
 const FEEL_STARTLED := preload("res://assets/audio/feel-startled.wav")
+const WHISTLE_TOOT := preload("res://assets/audio/whistle-toot.wav")
 const FLOURISH_STAGE := preload("res://assets/audio/flourish-stage.wav")
 const FLOURISH_KEEPSAKE := preload("res://assets/audio/flourish-keepsake.wav")
 const FLOURISH_CHAPTER := preload("res://assets/audio/flourish-chapter.wav")
@@ -223,11 +224,13 @@ const TONE_PLACED := {"root": 84.0}
 const TONE_GOAL := {"root": 89.14}
 const TONE_SPARKLE := {"root": 84.0, "chord": true}
 const TONE_WOOD := {"root": 80.36}
+const TONE_WHISTLE := {"root": 76.0}
 const TONES := {
 	"garden_opened": TONE_READY, "lift_ready": TONE_READY, "ball_home": TONE_READY, "receivers_joined": TONE_READY,
 	"waypoint": TONE_READY, "seed_caught": TONE_CATCH, "item_given": TONE_CATCH, "island_bloomed": TONE_BLOOM,
 	"bell_rung": TONE_BELL, "tower_bell": TONE_BELL, "item_taken": TONE_PICKUP, "item_placed": TONE_PLACED,
 	"goal_lit": TONE_GOAL, "swap_sparkle": TONE_SPARKLE, "ending_clear": TONE_SPARKLE, "bell_wood_chime": TONE_WOOD,
+	"whistle_toot": TONE_WHISTLE,
 }
 ## The reunion slide (REUNION) is tonal too: its tonic as a MIDI note.
 const TONE_REUNION := {"root": 71.82}
@@ -400,6 +403,8 @@ const CUES := {
 	"bowl_plop": {"clip": BOWL_PLOP, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
 	# A small bell on the Bell Arch's top tier: a soft high chime, a step higher for each bell after the first.
 	"small_chime": {"clip": SMALL_CHIME, "range": Vector2(0.0, 4.0), "db": -8.0, "fixed": true},
+	# The whistle that calls Elder Cane: a soft two-note toot (presentation/whistle/whistle_call.gd).
+	"whistle_toot": {"clip": WHISTLE_TOOT, "range": Vector2(0.0, 0.0), "db": 2.0, "gain": Vector2(0.0, 0.0), "fixed": true, "priority": 2},
 	# Quiet confirmations on screens, each at one exact pitch (a zero-width span):
 	# a pressed button, an item worn or taken off, a purchase the server
 	# confirmed, Pollen arriving, and a leaderboard top 10 by tier.

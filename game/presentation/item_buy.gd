@@ -16,7 +16,8 @@ const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 
 ## `can_leave` false (in a level) offers nothing that leaves the screen: no store and no Get Fruits.
 ## Opens the card for `number` of item `id` over `parent`. Returns the modal, or null when it says why not instead.
-static func open(parent: Control, host: Node, id: String, back: Callable = Callable(), opener: Control = null, number: int = 1, can_leave: bool = true) -> Control:
+## `shown` (card) runs for every card opened, also one opened again after a pack or a new price.
+static func open(parent: Control, host: Node, id: String, back: Callable = Callable(), opener: Control = null, number: int = 1, can_leave: bool = true, shown: Callable = Callable()) -> Control:
 	var say := Callable(host, "_toast")
 	if OfflineHold.refuse(say) or not is_instance_valid(parent) or not parent.is_inside_tree(): return null
 	var client: RefCounted = host.wardrobe_client()
@@ -39,7 +40,7 @@ static func open(parent: Control, host: Node, id: String, back: Callable = Calla
 	var store: Node = host.get("pollen_store_flow")
 	var sells: bool = store != null and store.available()
 	var modal_ref: Array = []
-	var again := func() -> void: open(parent, host, id, back, opener, number, can_leave)
+	var again := func() -> void: open(parent, host, id, back, opener, number, can_leave, shown)
 	var spec := {"item": id, "number": number, "cost": cost, "balance": balance, "currency": currency, "opener": opener,
 		"buy": func() -> void: _buy(parent, host, id, number, cost, back, modal_ref, again)}
 	if sells:
@@ -59,6 +60,7 @@ static func open(parent: Control, host: Node, id: String, back: Callable = Calla
 				spec["get_fruits"] = func() -> void: host.open_store("fruits")
 	var modal: Control = Sheets.short_of(parent, spec)
 	modal_ref.append(modal)
+	if shown.is_valid() and modal != null: shown.call(modal)
 	return modal
 
 ## The card's Buy: the card closes, the purchase goes, then `back` puts the player where they were.

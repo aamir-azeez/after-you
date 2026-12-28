@@ -90,7 +90,7 @@ func _first_stage(level: Dictionary) -> void:
 	# Nothing stands up beside a crossing or a control (no gauge posts), and no step carries a tide mark:
 	# the floor letters pair the rest.
 	_check(world.terrain.find_children("TideGauge_*", "", false, false).is_empty(), "No gauge post stands anywhere")
-	_check(_crests(world, "tide").any(func(tag: Dictionary) -> bool: return PairTags.CONTROL in tag.sides) and _crests(world, "tide").any(func(tag: Dictionary) -> bool: return not tag.gates.is_empty()), "Pair tags mark the tide's wheel and the crossings the tide opens, like every other machine's")
+	_check(_crests(world, "").size() > 0 and _crests(world, "tide").is_empty(), "Pair tags mark the other machines but never the crossings the water itself opens")
 	# Wheels: the tide wheel shows three values; the winch and lock stay two-way.
 	_check(world._wheels.keys() == _three_way(level.stages[0]), "Only the three-way tide wheel gets a hand wheel in the first stage")
 	_bubbles(world, level.stages[0])
@@ -313,7 +313,7 @@ func _second_stage(level: Dictionary) -> void:
 	var gated := {}
 	for tag: Dictionary in basin:
 		for gate: String in tag.gates: gated[gate] = true
-	_check(gated.size() == 11 and basin.filter(func(tag: Dictionary) -> bool: return PairTags.CONTROL in tag.sides).size() == 1, "The sea's pair tags mark the eleven crossings it gates and its own wheel: %s" % [basin.map(func(tag: Dictionary) -> Array: return tag.gates)])
+	_check(gated.size() == 11 and basin.all(func(tag: Dictionary) -> bool: return PairTags.CONTROL not in tag.sides), "The sea's pair tags mark the eleven crossings it gates, its wheel left to the pop-up: %s" % [basin.map(func(tag: Dictionary) -> Array: return tag.gates)])
 	for tag: Dictionary in _crests(world, "boom-chain") + _crests(world, "punt-line"):
 		var on_floor := false
 		for route: Dictionary in level.bridges + level.islands:

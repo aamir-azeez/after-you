@@ -27,6 +27,7 @@ const TalkView = preload("res://presentation/talk/talk_view.gd")
 const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const TalkStock = preload("res://presentation/talk/talk_stock.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
+const TalkPanel = preload("res://presentation/talk/talk_panel.gd")
 const TalkRoom = preload("res://presentation/talk/talk_room.gd")
 const WaitFraming = preload("res://presentation/wait_framing.gd")
 const BadgeLabel = preload("res://presentation/kit/badge_label.gd")
@@ -36,6 +37,7 @@ const TalkActions = preload("res://services/talk_actions.gd")
 const TalkActs = preload("res://presentation/talk/talk_acts.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Badges = preload("res://presentation/kit/badges.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 ## The screen's mode while a talk holds the level.
@@ -60,6 +62,14 @@ var acts := TalkActs.new()
 var _spots := {}
 ## The drawings and what stands about, got ready while the level loads and shared by everything here that draws.
 var stock := TalkStock.new()
+## Somebody turning up to say one line (visit()): what brings them, and the line until it is up.
+var _arrival: CanvasLayer
+var _visit_lines: Array = []
+## The pips' name tags, put away while somebody visits: they would lie over what is being talked about.
+var _tags: Array[Node3D] = []
+var _visiting := false
+## Seconds the HUD takes to come back after a visit.
+const HUD_BACK := 0.2
 ## The tints and hushes of the level's talks (a story file's "airs"), and the one that is up.
 var _airs := {}
 var _air: ColorRect
@@ -561,18 +571,63 @@ func _hold_for(ids: Array[String], then: Callable, asked := false) -> void:
 	_open(lines)
 	run.start(_id(ids[0]), lines, asked)
 
+## Somebody who is not in the level turns up over it to say `line` because the player asked (presentation/ask_elder.gd), and goes
+## again: the same hold as any talk, and nothing about it is written. `arrival` (whistle/whistle_call.gd) is the pip calling and
+## the speaker's sticker coming to where the panel draws it; a tap on the way there brings them at once.
+func visit(arrival: CanvasLayer, line: Dictionary) -> void:
+	if talking(): return
+	clear()
+	_cast()
+	_fixed = false
+	_then = Callable()
+	_live = str(host.sim.get("active_slot"))
+	_before = {"mode": host.mode, "running": host.running, "hud": host.hud.visible, "overlay": host.overlay.visible}
+	_hold_screen()
+	_visiting = true
+	_tags = Badges.put_away(host.world.actors.values())
+	_arrival = arrival
+	_visit_lines = _spoken([line])
+	_open(_visit_lines, true)
+	view.sticker.modulate.a = 0.0
+	view.arriving = arrival.skip
+	if not arrival.elder_coming.is_connected(_visitor_coming):
+		arrival.elder_coming.connect(_visitor_coming)
+		arrival.ready_to_talk.connect(_visitor_there)
+	arrival.play(_pip(_live), view.reduced, host.soundscape, view.sticker_place())
+
+## The plank rises to meet them.
+func _visitor_coming() -> void:
+	if view == null or _visit_lines.is_empty(): return
+	var lines := _visit_lines
+	_visit_lines = []
+	run.start("", lines, true)
+
+func _visitor_there() -> void:
+	if view != null:
+		view.sticker.modulate.a = 1.0
+		view.arriving = Callable()
+	_end_arrival()
+
+func _end_arrival() -> void:
+	_visit_lines = []
+	if is_instance_valid(_arrival): _arrival.close()
+	_arrival = null
+
 func _hold_screen() -> void:
 	host.mode = MODE
 	host.running = false
 	host.overlay.visible = false
 	host.hud.visible = false
 	host.stick.release()
+	# An open throw aim waits, frozen, until the talk is over.
+	if "ability_turn" in host and host.ability_turn.throw_aiming(): host.controls.throw_aim.hold(true)
 
 func _ready_acts() -> void:
 	acts.reduced = bool(host.settings.get("reduced_motion", false))
 	acts.soundscape = host.soundscape
 
-func _open(lines: Array) -> void:
+## `visiting`: whoever speaks is not here, so nobody steps aside for them.
+func _open(lines: Array, visiting := false) -> void:
 	_ready_acts()
 	view = TalkView.new()
 	view.acts = acts
@@ -604,7 +659,8 @@ func _open(lines: Array) -> void:
 	for speaker: String in lines[0].get("walk", {}): walks[who(speaker)] = _floor(lines[0].walk[speaker])
 	_listen()
 	view.there = shot.there
-	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks, _can_stand, _live)
+	if visiting: shot.linger = TalkPanel.FALL
+	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks, Callable() if visiting else _can_stand, _live)
 
 func _floor(spot: Array) -> Vector3:
 	return host.world._floor_point([spot[0], spot[1]], str(spot[2]) if spot.size() > 2 else "")
@@ -672,6 +728,7 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	var listeners := _listeners(line)
 	var wait := acts.line(_does(line), id, plan, text, func() -> void:
 		for each: String in listeners: _act(each, listeners[each], seconds, false))
+	if is_instance_valid(_arrival): wait = maxf(wait, _arrival.time_left())
 	_act(id, mood, seconds + wait, true)
 	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)), wait)
 
@@ -743,11 +800,13 @@ func pause() -> void:
 	run.pause()
 	if view != null: view.hold(true)
 	if is_instance_valid(shot): shot.hold(true)
+	if is_instance_valid(_arrival): _arrival.hold(true)
 
 func resume() -> void:
 	_hold_screen()
 	if view != null: view.hold(false)
 	if is_instance_valid(shot): shot.hold(false)
+	if is_instance_valid(_arrival): _arrival.hold(false)
 	run.resume()
 
 func _ended(leaves: bool, _answers: Dictionary) -> void:
@@ -759,16 +818,23 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 		return
 	acts.stop()
 	_shut_window()
+	# Skipped as the plank came up: it goes down again with them on it.
+	if is_instance_valid(_arrival): _visitor_there()
 	view.close()
 	shot.close(_skipped, _over)
 
 func _over() -> void:
 	var then := _then
 	_then = Callable()
+	var visited := _visiting
 	_drop()
 	# Another card has the screen (an error, a room that is gone): it stays, and nothing goes on under it.
 	if host.mode != MODE: return
 	_restore()
+	if host.running and "ability_turn" in host and host.ability_turn.throw_aiming(): host.controls.throw_aim.hold(false)
+	if visited and host.hud.visible and not bool(host.settings.get("reduced_motion", false)):
+		host.hud.modulate.a = 0.0
+		host.hud.create_tween().tween_property(host.hud, "modulate:a", 1.0, HUD_BACK)
 	# A card that follows eases on from the view the talk ended on, instead of jumping to its own framing.
 	if "_shown_framing" in host and is_instance_valid(host.world.get("camera")):
 		host._shown_framing = {"frame": Engine.get_process_frames(), "framing": WaitFraming.of(host.world.camera)}
@@ -778,7 +844,8 @@ var _skipped := false
 
 func skip() -> void:
 	_skipped = true
-	run.skip()
+	if run.running: run.skip()
+	elif is_instance_valid(_arrival): _ended(false, {})
 	_skipped = false
 
 func _restore() -> void:
@@ -788,7 +855,10 @@ func _restore() -> void:
 	host.overlay.visible = _before.overlay
 
 func _drop() -> void:
+	Badges.bring_back(_tags)
+	_visiting = false
 	acts.stop()
+	_end_arrival()
 	if is_instance_valid(shot): shot.drop()
 	shot = null
 	if is_instance_valid(view): view.queue_free()

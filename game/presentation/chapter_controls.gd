@@ -63,8 +63,6 @@ var settings: Dictionary = {}
 ## Solo play: the partner is the player's own memory, so a line with a solo
 ## wording reads that (PlayerCopy.from_canonical).
 var solo := false
-## The chapter played, for the story's words for its hints (services/level_words.gd); "" for none.
-var chapter_key := ""
 var ui: Control
 var hud: Control
 var overlay: Control
@@ -162,8 +160,7 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	turn_progress.reduced_motion = bool(settings.get("reduced_motion", false))
 	turn_progress.set_remaining(remaining, float(state.get("duration_ticks", 600)) / 30.0)
 	var message := str(state.get("message", ""))
-	var story := LevelWords.hint(chapter_key, message, solo)
-	hint_label.text = PlayerCopy.from_canonical(message, solo) if story.is_empty() else story
+	hint_label.text = LevelWords.free_hint(PlayerCopy.from_canonical(message, solo))
 	var objective: Dictionary = state.get("objective_display", {})
 	# Open turns (they alone count turn_number) have no bell, so no card for it under a level's own name either.
 	# Hidden here: the snapshot keeps these words, which the replay goldens record.
@@ -226,10 +223,9 @@ func _place_elder() -> void:
 	elder_button.offset_right = _elder_end()
 	elder_button.offset_left = elder_button.offset_right - elder_button.custom_minimum_size.x
 
-## Ask Elder Cane, level with Pause: the item button for a whistle, `have` held. While it shows, the hint line
-## it stands for is hidden. `ask` runs from its tap.
-func show_elder(available: bool, have: int, ask: Callable) -> void:
-	hint_label.visible = not available
+## Ask Elder Cane, level with Pause: the item button for a whistle, `have` held, or with no price once there are hints to
+## read again (`heard` of the stage's `total`, shown under the words). `ask` runs from its tap.
+func show_elder(available: bool, have: int, heard: int, total: int, ask: Callable) -> void:
 	if not available:
 		if elder_button != null: elder_button.visible = false
 		return
@@ -244,11 +240,12 @@ func show_elder(available: bool, have: int, ask: Callable) -> void:
 		hud.add_child(elder_button)
 		elder_requested.connect(ask)
 	elder_button.visible = true
-	_place_elder()
-	if _elder_shown == [have]: return
-	_elder_shown = [have]
-	ItemButton.paint(elder_button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "font_size": 17,
+	if _elder_shown == [have, heard, total]: return
+	_elder_shown = [have, heard, total]
+	elder_button.custom_minimum_size.x = 0.0
+	ItemButton.paint(elder_button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "free": heard > 0, "steps": [heard, total], "phone": true, "font_size": 17,
 		"ink": elder_button.get_theme_color("font_color")})
+	_place_elder()
 
 
 ## Quick chat: the button shows while the turn is played live in a chat room. `muted` (Show quick chat off)
@@ -295,14 +292,15 @@ static func _friend_slot(state: Dictionary) -> String:
 	return ""
 
 ## The letter of the input the live pip is at, asked of the shown world's pair
-## tags (kit/pair_tags.gd prompt()): inside the action button's left end, or
-## alone in that spot at a pad, which has no button. None while the memory's
-## wait holds that spot, or out of play.
+## tags (kit/pair_tags.gd prompt()): inside the action button's left end, alone
+## in that spot at a pad, which has no button, or beside a button that is up for
+## something else. None while the memory's wait holds that spot, or out of play.
 func _show_pair_chip(state: Dictionary, interactive: bool) -> void:
 	var chip: Dictionary = {}
 	if interactive and not _memory_wait and is_instance_valid(_view_world) and "pair_tags" in _view_world: chip = _view_world.pair_tags.prompt(state)
 	pair_chip.show_chip(chip)
-	var room: Texture2D = _chip_room if pair_chip.visible and action_button.visible else null
+	var own := str(chip.get("input", "")) == str(state.get("context_action", {}).get("target_id", ""))
+	var room: Texture2D = _chip_room if pair_chip.visible and action_button.visible and own else null
 	if action_button.icon != room: action_button.icon = room
 	_fit_action_button()
 	_place_pair_chip()
@@ -319,6 +317,8 @@ func _fit_action_button() -> void:
 	var room := ui.size.x - edge * 2.0
 	if is_instance_valid(_docked) and _docked.visible:
 		room = (_docked.offset_right + DOCK_GAP - edge) if left_handed else (-edge - (_docked.offset_left - DOCK_GAP))
+	# A chip beside the button (_place_pair_chip) keeps its own room.
+	if _chip_beside(): room -= pair_chip.size.x + Actions.ICON_GAP
 	var margin := action_button.get_theme_stylebox("normal").get_margin(SIDE_LEFT) + action_button.get_theme_stylebox("normal").get_margin(SIDE_RIGHT)
 	var lead := _chip_room.size.x + float(action_button.get_theme_constant("h_separation")) if action_button.icon != null else 0.0
 	var font := action_button.get_theme_font("font")
@@ -340,11 +340,18 @@ func _fit_action_button() -> void:
 		action_button.offset_right = -edge
 		action_button.offset_left = -edge - width
 
-## Puts the chip in the room the button leaves at its left end, again
+## Whether the chip shown is not the button's own: the button left it no room.
+func _chip_beside() -> bool:
+	return pair_chip.visible and action_button.visible and action_button.icon == null
+
+## Puts the chip in the room the button leaves at its left end, or, when the
+## button is another input's, beside it toward the middle of the screen, again
 ## whenever the button moves or grows (a long prompt grows it).
 func _place_pair_chip() -> void:
 	if not pair_chip.visible: return
 	var left := action_button.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
+	if _chip_beside():
+		left = action_button.size.x + Actions.ICON_GAP if bool(settings.get("left_handed", false)) else -pair_chip.size.x - Actions.ICON_GAP
 	pair_chip.position = action_button.position + Vector2(left, (action_button.size.y - pair_chip.size.y) * 0.5)
 
 ## The live spirit is waiting for its friend's memory: `text` names the friend

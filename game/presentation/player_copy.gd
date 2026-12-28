@@ -650,6 +650,11 @@ const ITEM_NAMES_OFFLINE := "You're offline. Names need a connection."
 const ITEM_REFILL := "Refill"
 const ITEM_REFILLING := "Refilling…"
 const ITEM_ASK_ELDER := "Ask {elder}"
+# The hint card (presentation/hint_card.gd): its title and the row of the step not asked for yet. Both wait for the owner's yes.
+const HINTS_TITLE := "Hints"
+const HINT_NEXT := "Next hint"
+# Which hint of how many, on Elder's name plate (presentation/talk/talk_panel.gd). Waits for the owner's yes.
+const HINT_COUNT := "%d of %d"
 ## The first pack card: its title (the Fruit gift at 100% pays double), the
 ## pack it pictures, and that pack's amount with the gift ("21,000 + 4,200").
 const FRUIT_STORE_FIRST_DOUBLE := "Your first Fruit pack pays double"

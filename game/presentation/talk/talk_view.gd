@@ -49,6 +49,8 @@ var there: Callable
 ## The actions of the line up (talk_acts.gd), when it has any.
 var acts: RefCounted
 var _tapped := false
+## While whoever speaks is still on the way (level_talk.gd visit()): what a tap does instead.
+var arriving: Callable
 
 func _init() -> void:
 	name = "TalkView"
@@ -125,7 +127,7 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 			_look = null
 			_label = _bubble.words
 		_:
-			panel.say(who, mood, text, _replies)
+			panel.say(who, mood, text, _replies, line.get("count", []))
 			_look = panel
 			_label = panel.words
 	_who = Cast.voices(who)
@@ -151,7 +153,8 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 ## A tap: the rest of the letters at once, then the next line. A question waits for its answer.
 func tapped() -> void:
 	if _held or _closing: return
-	if not _out and not _may_start(): _tapped = true
+	if arriving.is_valid(): arriving.call()
+	elif not _out and not _may_start(): _tapped = true
 	elif not _out: _through()
 	elif _replies.is_empty(): _next()
 
@@ -189,6 +192,10 @@ func rest() -> void:
 	_replies = []
 	_out = true
 	_waiting = true
+
+## Where the panel draws its speaker once it is up, on the canvas.
+func sticker_place() -> Rect2:
+	return get_global_transform_with_canvas() * (_box.get_transform() * Rect2(sticker.position, sticker.size))
 
 ## Where its buttons and its plank are: nothing else opens there.
 func taken() -> Array:

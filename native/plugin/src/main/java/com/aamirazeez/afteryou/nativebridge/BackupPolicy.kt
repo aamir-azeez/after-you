@@ -24,7 +24,7 @@ object BackupPolicy {
     const val CLIENT_SIDE_ENCRYPTION = 1
     const val DEVICE_TO_DEVICE = 2
     /** Settings and progress, used when the plan is missing or unreadable. */
-    private val FIXED = listOf("journey.json", "home-keepsakes-v1.json", "chapters-kept-v1.json", "solo-replay-visibility.json", "stamp-book-v1.json")
+    private val FIXED = listOf("journey.json", "home-keepsakes-v1.json", "chapters-kept-v1.json", "solo-replay-visibility.json", "hard-mode-v1.json", "stamp-book-v1.json")
     private val JOURNAL = Regex("^[a-z0-9-]+-journey-v[0-9]+\\.json$")
 
     /** Cloud backups only when they are end-to-end encrypted; a cable or Wi-Fi transfer to a new phone always. */

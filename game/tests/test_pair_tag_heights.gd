@@ -40,17 +40,17 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	var where := "%s %s" % [key, world.displayed_stage_id]
 	var placed: Array[Dictionary] = world.pair_tags.placed()
 	var covers: Array = world.floor_covers()
-	var near: Array = placed.map(func(tile: Dictionary) -> Rect2: return Tags._square(tile.at).grow(0.1))
+	var near: Array = placed.map(func(tile: Dictionary) -> Rect2: return Tags._square(tile.at, Tags.PairTags.TAG).grow(0.1))
 	var solids: Array = FloorSpots.drawn(world, FloorSpots.floors_of(view), near)
 	for tile: Dictionary in placed:
 		var at: Vector3 = tile.at
-		var square: Rect2 = Tags._square(at)
+		var square: Rect2 = Tags._square(at, Tags.PairTags.TAG)
 		var name := "%s's tile (%s) at %s" % [tile.control, tile.letter, at]
 		var on := covers.filter(func(cover: Dictionary) -> bool: return absf(float(cover.y) - at.y) <= 0.3 and (cover.rect as Rect2).intersects(square)).map(func(cover: Dictionary) -> String: return str(cover.what))
 		_check(on.is_empty(), "%s: %s lies on %s" % [where, name, ", ".join(on)])
 		var hidden := solids.filter(func(solid: Dictionary) -> bool: return _spans(solid, at) and (solid.rect as Rect2).intersects(square)).map(func(solid: Dictionary) -> String: return "%s %s" % [solid.what, solid.rect])
 		_check(hidden.is_empty(), "%s: %s is hidden by %s" % [where, name, ", ".join(hidden)])
-		var decks := Tags._walked_over(view, at)
+		var decks := Tags._walked_over(view, at, Tags.PairTags.TAG)
 		_check(decks.is_empty(), "%s: %s is under %s" % [where, name, ", ".join(decks)])
 	return placed.size()
 

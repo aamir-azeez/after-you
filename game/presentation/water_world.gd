@@ -128,7 +128,7 @@ func show_stage(stage: Dictionary) -> void:
 	await Gorge.build(self, dressing.get("gorge", {}))
 
 ## A control the dressing lists in "water_driven" (a sluice, a gate the water
-## itself moves) has no pipe; its letter stays at both ends (kit/pair_tags.gd).
+## itself moves) has no pipe; its letters show as any other's (kit/pair_tags.gd).
 func _build_gate_links(view: Dictionary) -> void:
 	_skip_water_links()
 	super(view)

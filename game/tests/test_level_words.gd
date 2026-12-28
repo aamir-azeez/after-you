@@ -2,6 +2,7 @@ extends SceneTree
 ## The story's letters and hints (services/level_words.gd), with made-up words: they stand where the chapter has a story and the
 ## file has an entry, today's words stand everywhere else, solo lines stay solo, and the letter card shows sender and sign-off.
 const LevelWords = preload("res://services/level_words.gd")
+const Index = preload("res://content/chapters/index.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
@@ -22,7 +23,8 @@ func _run() -> void:
 	var grow := PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_GROW_HINT_A)
 	var shared := PlayerCopy.from_canonical(PlayerCopy.CONSERVATORY_ABOVE_HINT_B)
 	_check(PlayerCopy.LONG_WAY_HOME_PATH_HINT_B == PlayerCopy.CONSERVATORY_ABOVE_HINT_B, "Two levels still share a line (else drop that part of this suite)")
-	_check(LevelWords.line(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == lift, "With the story off a hint is today's")
+	_check(LevelWords.steps(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == PackedStringArray([lift]), "With the story off a hint is today's")
+	_free_line(lift)
 	var file := FileAccess.open(MADE, FileAccess.WRITE)
 	file.store_string(JSON.stringify({
 		"letters": {"first-steps": {"text": "Apples for {elder}.", "sender": "{Elder}", "sign_off": "From a long way up the hill, with every good wish there is, {elder}"},
@@ -36,7 +38,7 @@ func _run() -> void:
 	_hints(lift, grow, shared)
 	await _card()
 	LevelWords.file = "user://no-such-words.json"
-	_check(Registry.letter(OTHER) == plain and LevelWords.line(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == lift, "With no file, today's words")
+	_check(Registry.letter(OTHER) == plain and LevelWords.steps(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == PackedStringArray([lift]), "With no file, today's words")
 	DirAccess.remove_absolute(MADE)
 	print("LEVEL WORDS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -53,8 +55,8 @@ func _letters(plain: Dictionary) -> void:
 	_check(Registry.letter("fog-marsh@1").body != "" and not Registry.letter("fog-marsh@1").has("from"), "A level with no entry keeps today's letter")
 
 func _hints(lift: String, grow: String, shared: String) -> void:
-	var say := func(key: String, today: String, solo: bool) -> String: return LevelWords.line(key, today, solo)
-	_check(say.call(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == CastNames.fill("Plum two, {elder}."), "A hint shows the step that says what to do")
+	var say := func(key: String, today: String, solo: bool) -> String: return "/".join(LevelWords.steps(key, today, solo))
+	_check(say.call(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == CastNames.fill("Plum one./Plum two, {elder}./Plum three."), "A hint has every step the file gives it")
 	_check(say.call(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, true) == "Plum alone.", "Solo has its own")
 	_check(say.call(OTHER, PlayerCopy.FIRST_STEPS_GROW_HINT_A, false) == grow, "A hint with no entry is today's")
 	_check(say.call("turn-of-the-tide@3", PlayerCopy.TURN_OF_THE_TIDE_V2_SLACK_HINT_B, false) == "Fig.", "A story line")
@@ -62,6 +64,15 @@ func _hints(lift: String, grow: String, shared: String) -> void:
 	_check(say.call("conservatory@3", PlayerCopy.CONSERVATORY_ABOVE_HINT_B, false) == "Date." and say.call("long-way-home@3", PlayerCopy.LONG_WAY_HOME_PATH_HINT_B, false) == "Lime.", "A line two levels share is each level's own")
 	_check(say.call(OTHER, PlayerCopy.CONSERVATORY_ABOVE_HINT_B, false) == shared, "And nobody else's")
 	_check(say.call("", PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == lift, "No chapter, today's")
+	_check(LevelWords.steps(OTHER, "", false).is_empty(), "No line, no steps")
+	_check(LevelWords.line(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == "Plum one.", "A line that stands on the screen is the first")
+
+## A hint nobody asked for: today's with the story off, none with it on.
+func _free_line(lift: String) -> void:
+	_check(LevelWords.free_hint(PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false)) == lift, "The free line is today's")
+	OS.set_environment(Index.STORY_ENV, "1")
+	_check(LevelWords.free_hint(PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false)).is_empty(), "With the story on no hint is free")
+	OS.set_environment(Index.STORY_ENV, "")
 
 func _card() -> void:
 	var view := LetterView.new()
