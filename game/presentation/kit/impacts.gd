@@ -151,7 +151,7 @@ func note(state: Dictionary, own: bool, watching: bool = false, buzzed: bool = f
 		var player: Dictionary = players[slot]
 		_carried[slot] = player.get("carrying", "")
 		# In low gravity (its snapshot says where it would come down) a jump's top is how hard it lands.
-		if player.has("ground"):
+		if player.has("under"):
 			_tops[slot] = maxi(int(_tops.get(slot, -100000)), int(player.get("height", 0))) if not (player.get("air", []) as Array).is_empty() else int(player.get("height", 0))
 
 func _land(state: Dictionary, players: Dictionary, events: Array, buzzed: bool) -> void:

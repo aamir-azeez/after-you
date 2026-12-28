@@ -4,6 +4,8 @@ extends SceneTree
 ## cap, that nothing runs or allocates nodes at rest, and that every chapter's world lands its crossings
 ## and its goal with no code of its own.
 const Registry = preload("res://services/chapter_registry.gd")
+const Feel = preload("res://tests/space/feel.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 const Impacts = preload("res://presentation/kit/impacts.gd")
 const BigChange = preload("res://presentation/kit/big_change.gd")
 const ControlFeels = preload("res://presentation/control_feels.gd")
@@ -251,8 +253,11 @@ func _events(world: Node3D) -> void:
 
 ## Low gravity's events (core/physical/low_gravity.gd): a landing and one on the friend's head.
 func _jumps(world: Node3D) -> void:
-	var up := {"active_slot": "p0", "players": {"p0": {"height": 60, "ground": 0, "air": [4]}, "p1": {"height": 0, "ground": 0}}, "events": []}
-	var down := {"active_slot": "p0", "players": {"p0": {"height": 0, "ground": 0}, "p1": {"height": 0, "ground": 0}}, "events": ["landed:p0"]}
+	# What the rules add to a snapshot's player, from them, so a renamed key fails here.
+	var said: Dictionary = LowGravity.landing(Feel.scene({"target": "friend"}, Feel.MID, Vector2.RIGHT).sim, "p1")
+	var still := said.merged({"height": 0})
+	var up := {"active_slot": "p0", "players": {"p0": said.merged({"height": 60, "air": [4]}), "p1": still}, "events": []}
+	var down := {"active_slot": "p0", "players": {"p0": still, "p1": still}, "events": ["landed:p0"]}
 	world.impacts.note(up, true)
 	world.impacts.note(down, true)
 	_check(world.impacts._due.size() == 1 and world.impacts._due[0].feel == &"soft", "A jump lands softly")

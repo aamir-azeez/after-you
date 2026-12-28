@@ -84,8 +84,6 @@ const STEP := Navigation.STEP_CM
 const HEAD_CM := 84
 const HEAD_REACH_CM := 22
 const HEAD_CATCH_CM := 40
-## A friend's head as its mark is drawn (half as wide); round a small top and against a side the mark has this much room at least.
-const HEAD_MARK_CM := 34
 ## Left alone, it comes this much (cm a tick) nearer the middle of the head.
 const SETTLE_CM := 2
 ## _guide: how far past a head, or a small top's edge, a flight may point and still be steered onto it, by how much a tick, and
@@ -105,9 +103,6 @@ const EASE_IN := 14
 const LET_GO_CM := 115
 ## How far ahead of a walking friend a jump at it aims at most (cm).
 const LEAD_CM := 60
-## The mark under a pip: how far in from an edge or a side its middle keeps (cm), and how near one matters.
-const MARK_IN_CM := 20
-const MARK_ROOM_CM := 60
 ## A pip is eased out of its friend's body this far a tick (cm).
 const EASE_CM := 5
 ## Feet this far over the other pip's are over its head, not at its body.
@@ -223,7 +218,7 @@ static func add_drums(low: Dictionary, drums: Array) -> void:
 	low.drums.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.top > b.top if a.top != b.top else a.x < b.x if a.x != b.x else a.z < b.z)
 	for drum: Dictionary in drums:
 		if drum.has("hidden"): continue
-		var top := {"id": drum.id, "rect": drum.rect, "top": drum.top, "round": true}
+		var top := {"id": drum.id, "rect": drum.rect, "top": drum.top}
 		_steer_room(top)
 		low.tops.append(top)
 		low.landings.append(top)
@@ -1194,21 +1189,16 @@ static func _comes_down_on(sim: RefCounted, slot: String, head: Vector3i, was: D
 	return not sim.holds_item(slot) and _lands_on_you(sim, slot)
 
 ## What the screen shows of `slot`'s pip in low gravity (kit/low_hops.gd): "under", what it would come down on if it dropped straight down
-## from where it is, {} over nothing: {"on": its surface_id, "x", "z", "top", "room"} (cm, _spot).
+## from where it is, {} over nothing: {"on": its surface_id, "top"} (cm).
 static func landing(sim: RefCounted, slot: String) -> Dictionary:
 	var at := actual(sim, slot)
-	var here := Vector2i(at.x, at.z)
-	var found := _under(sim, slot, here, -SKY, at.y, true)
+	var found := _under(sim, slot, Vector2i(at.x, at.z), -SKY, at.y, true)
 	var other: String = sim._other(slot)
 	# Its friend's head, where it could come down on it (_comes_down_on).
 	var top: Variant = _ground(sim, slot, at, found, not sim.holds_item(slot) and str(sim._players[other].surface_id) != ON + slot)
 	if top == null: return {"under": {}}
-	if found.is_empty() or int(top) > int(found.top):
-		var head := actual(sim, other)
-		var middle := Vector2i(head.x, head.z)
-		var spot := middle + Vector2i(Vector2(here - middle).limit_length(HEAD_REACH_CM))
-		return {"under": {"on": ON + other, "x": spot.x, "z": spot.y, "top": int(top), "room": HEAD_MARK_CM}}
-	return {"under": _spot(sim, slot, found, here)}
+	if found.is_empty() or int(top) > int(found.top): return {"under": {"on": ON + other, "top": int(top)}}
+	return {"under": {"on": ON + str(found.id) if found.kind == "top" else str(found.id), "top": int(top)}}
 
 ## The height of what `slot`'s pip at `at` is over (cm): `under` (_under), or its friend's head where `heads` count; null over nothing.
 static func _ground(sim: RefCounted, slot: String, at: Vector3i, under: Dictionary, heads: bool) -> Variant:
@@ -1216,42 +1206,6 @@ static func _ground(sim: RefCounted, slot: String, at: Vector3i, under: Dictiona
 	head.y += HEAD_CM
 	if heads and head.y <= at.y and (under.is_empty() or head.y > int(under.top)) and Vector2i(head.x - at.x, head.z - at.z).length_squared() <= HEAD_CATCH_CM * HEAD_CATCH_CM: return head.y
 	return null if under.is_empty() else int(under.top)
-
-## The mark of `slot`'s pip at `here`, over `found` (_under): straight under it, but kept in from an edge and off a side, so it is never
-## drawn over a cliff; "room" to the nearest of those. A small top (a crate, a crown) still has room enough to be seen round the pip.
-static func _spot(sim: RefCounted, slot: String, found: Dictionary, here: Vector2i) -> Dictionary:
-	var thing: bool = found.kind == "top"
-	var rect: Array = found.get("rect", [])
-	var off: Vector3i = found.get("off", Vector3i.ZERO)
-	var top := int(found.top)
-	var at := here
-	var room := MARK_ROOM_CM
-	if thing:
-		for one: Dictionary in sim._low.boxes + sim._low.drums:
-			if one.id != found.id: continue
-			rect = one.rect
-			if not one.has("radius"): continue
-			var middle := Vector2i(int(one.x), int(one.z))
-			at = middle + Vector2i(Vector2(at - middle).limit_length(maxi(0, int(one.radius) - MARK_IN_CM)))
-			room = mini(room, int(one.radius) - int(Vector2(at - middle).length()))
-	for axis in range(2):
-		var from := int(rect[axis]) + (off.x if axis == 0 else off.z)
-		var to := int(rect[axis + 2]) + (off.x if axis == 0 else off.z)
-		var inside := mini(MARK_IN_CM, (to - from) / 2)
-		for side: int in [-1, 1]:
-			var edge := from if side < 0 else to
-			if (edge - at[axis]) * side >= MARK_ROOM_CM: continue
-			var past := at
-			past[axis] = edge + side * STEP
-			# A floor may go on past its edge; a thing ends there.
-			if not thing and not _under(sim, slot, past, top - STEP, top + STEP, false).is_empty(): continue
-			if (edge - at[axis]) * side < inside: at[axis] = edge - side * inside
-			room = mini(room, (edge - at[axis]) * side)
-	for side: Array in _walls(sim, at, top, MARK_ROOM_CM).rects:
-		var away := Vector2(at - Vector2i(clampi(at.x, int(side[0]), int(side[2])), clampi(at.y, int(side[1]), int(side[3]))))
-		if away.length() > 0.0 and away.length() < MARK_IN_CM: at += Vector2i((away.normalized() * (MARK_IN_CM - away.length())).round())
-		room = mini(room, maxi(HEAD_MARK_CM, int(away.length())))
-	return {"on": ON + str(found.id) if thing else str(found.id), "x": at.x, "z": at.y, "top": top, "room": maxi(room, HEAD_MARK_CM) if thing else room}
 
 static func _speed(air: Array) -> Vector2i:
 	return Vector2i(int(air[2]), int(air[3]))
