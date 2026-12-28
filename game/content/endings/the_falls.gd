@@ -62,7 +62,7 @@ const F := [-1.0, 0.16, 5.16]
 const SNAG := [-3.0, 0.02, 3.80]
 const DECK := [-3.0, 0.15, 3.80]
 ## Where the level's own raft lies (content/story/the_falls.gd).
-const MOORED := [-2.52, 0.02, 4.50]
+const MOORED := [-2.4, 0.02, 4.35]
 const RAFT_YAW := -15
 ## Where the mooring rope meets the raft: the outer tip of the rope eye on its bow (model x 0.726, the eye's
 ## centre height 0.105), clear of the bow beam (which ends at x 0.6).
@@ -283,16 +283,17 @@ const DATA := {
 		{"do": "face", "who": "carrier", "toward": N},
 		{"do": "pose", "who": "carrier", "hop": 0.75},
 		{"do": "move", "who": "carrier", "to": N, "time": 0.75, "arc": 0.6, "carried": true, "ease": "linear"},
+		# The rings go while a pip still stands in them.
+		{"do": "prop", "id": "ring_f", "show": false},
+		{"do": "prop", "id": "ring_post", "show": false},
 		{"do": "walk", "who": "other", "to": RF, "speed": 1.6, "together": true},
 		{"do": "wait", "time": 0.75},
+		{"do": "prop", "id": "ring_n", "show": false},
 		{"do": "walk", "who": "other", "to": S3, "speed": 1.6},
 		{"do": "walk", "who": "other", "to": S2, "speed": 1.6},
 		{"do": "walk", "who": "other", "to": S1, "speed": 1.6},
-		# The raft drifts back to where the level keeps it, and the rings go, so nothing is swapped as the scene hands back.
+		# The raft drifts back to where the level keeps it, so nothing is swapped as the scene hands back.
 		{"do": "prop", "id": "raft", "to": MOORED, "time": 3.2, "ease": "inout"},
-		{"do": "prop", "id": "ring_n", "alpha": 0.0, "time": 0.8},
-		{"do": "prop", "id": "ring_f", "alpha": 0.0, "time": 0.8},
-		{"do": "prop", "id": "ring_post", "alpha": 0.0, "time": 0.8},
 		{"do": "bars", "show": false, "time": 0.8},
 		{"do": "camera", "home": true, "time": 1.0},
 		{"do": "walk", "who": "other", "to": DK_O, "speed": 1.6},
