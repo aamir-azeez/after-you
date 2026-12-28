@@ -29,12 +29,13 @@ static func open(parent: Control, steps: PackedStringArray, heard: int, have: in
 		button.name = "AskNext"
 		button.custom_minimum_size.y = 54.0
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ItemButton.paint(button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "badge": true, "font_size": 18})
 		button.pressed.connect(func() -> void:
 			card.close(false)
 			ask.call())
-		next.get_child(0).add_child(button)
 		card.content.add_child(next)
+		next.get_child(0).add_child(button)
+		# Painted on screen: its words are measured at their own size only there, and the button as wide as they need.
+		ItemButton.paint(button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "badge": true, "font_size": 18})
 	card.refresh_focus_order()
 	return card
 
