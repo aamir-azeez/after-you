@@ -180,8 +180,10 @@ func open(world_: Node3D, figures: Dictionary, close: bool, walks: Dictionary = 
 		_ahead = float(level.yaw)
 		_down = float(level.pitch)
 	for id: String in walks:
-		if not figures.has(id): continue
-		_homes[id] = world.actor_targets.get(id, figures[id].global_position)
+		# A pip parted from the other goes there whether it talks or not.
+		var walker: Variant = figures.get(id, world.actors.get(id))
+		if walker == null: continue
+		_homes[id] = world.actor_targets.get(id, walker.global_position)
 		_walk(id, walks[id], 1.0)
 	_close = close and _own != null and _own.projection == Camera3D.PROJECTION_ORTHOGONAL
 	_hush(true)
@@ -340,9 +342,14 @@ func _step_together(movable: Array, floor_at: Callable) -> void:
 	for id: String in movable: stands[id][0] = _all[id].global_position
 	var first := _first_view()
 	var pieces := _pieces_before([first], movable, Room.STEPS[-1] * 2.0)
-	var moved := Room.together(stands, movable, first.yaw, first.pitch, floor_at, Room.both(func(id: String, to: Vector3) -> bool: return not _before(first, pieces, to, _tall(id), FACE), vacant), func(to: Dictionary) -> bool:
+	var open := func(id: String, to: Vector3) -> bool: return not _before(first, pieces, to, _tall(id), FACE)
+	var seen := func(to: Dictionary) -> bool:
 		var view := first if _wide.is_empty() else _view_of(_round, _there().merged(to, true), rad_to_deg(first.yaw))
-		return not view.is_empty() and movable.all(func(id: String) -> bool: return not _before(view, pieces, to[id], _tall(id), FACE)))
+		return not view.is_empty() and movable.all(func(id: String) -> bool: return not _before(view, pieces, to[id], _tall(id), FACE))
+	var moved := {}
+	# A face that is seen counts for more than a leaf in somebody's side.
+	for free: Callable in [vacant, Callable()]:
+		if moved.is_empty(): moved = Room.together(stands, movable, first.yaw, first.pitch, floor_at, Room.both(open, free), seen)
 	if moved.is_empty(): return
 	for id: String in moved:
 		if not _homes.has(id): _homes[id] = world.actor_targets[id]
