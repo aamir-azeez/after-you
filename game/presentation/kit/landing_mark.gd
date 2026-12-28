@@ -44,7 +44,8 @@ static func on(parent: Node3D, color: Color) -> RefCounted:
 ## `lift` m.
 func show(at: Vector3, radius: float, strength: float, lift: float, delta: float, reduced: bool) -> void:
 	root.position = at
-	_radius = radius if reduced or _shown < 0.02 else lerpf(_radius, radius, 1.0 - exp(-FOLLOW * delta))
+	# It grows smoothly and shrinks at once: still wide from the floor, it would hang over a small top.
+	_radius = radius if reduced or _shown < 0.02 or radius < _radius else lerpf(_radius, radius, 1.0 - exp(-FOLLOW * delta))
 	_look.set_shader_parameter("lift", lift)
 	_draw(strength, delta, reduced)
 
