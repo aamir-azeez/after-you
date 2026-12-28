@@ -10,16 +10,17 @@ const BundleClaims = preload("res://services/bundle_claims.gd")
 const NODE_NAME := "WaitingSaves"
 const SCRIPT_PATH := "res://services/waiting_saves.gd"
 
+## A node asked for and not yet under the root.
+static var _pending: WeakRef
+
 ## Main calls this at launch; a second call keeps the first node.
 static func ensure(tree: SceneTree) -> void:
-	# The root is busy adding the scene that asks.
-	Callable(LazyScripts.fetch(SCRIPT_PATH), "_add").call_deferred(tree)
-
-static func _add(tree: SceneTree) -> void:
-	if tree.root.has_node(NODE_NAME): return
+	if tree.root.has_node(NODE_NAME) or (_pending != null and is_instance_valid(_pending.get_ref())): return
 	var node: Node = LazyScripts.fetch(SCRIPT_PATH).new()
 	node.name = NODE_NAME
-	tree.root.add_child(node)
+	_pending = weakref(node)
+	# The root is busy adding the scene that asks.
+	LazyScripts.add_later(tree.root, node)
 
 ## Only stores this run already made: one nobody opened has nothing waiting.
 static func save() -> void:
