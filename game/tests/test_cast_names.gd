@@ -25,9 +25,9 @@ const Actions = preload("res://presentation/action_buttons.gd")
 const FITS := {"panel": 64, "bubble": 40, "moment": 40}
 const REPLY_FITS := 24
 ## The longest player name a line leaves room for, and the other placeholders a line may hold with what they turn into.
-const OTHERS := {"name": "xxxxxxxxxxxxxxxxxx", "orange_name": "xxxxxxxxxxxxxxxxxx", "blue_name": "xxxxxxxxxxxxxxxxxx", "other_name": "xxxxxxxxxxxxxxxxxx", "whistle": "whistle", "whistles": "whistles"}
+const OTHERS := {"name": "xxxxxxxxxxxxxxxxxx", "orange_name": "xxxxxxxxxxxxxxxxxx", "blue_name": "xxxxxxxxxxxxxxxxxx", "other_name": "xxxxxxxxxxxxxxxxxx", "played_name": "xxxxxxxxxxxxxxxxxx", "whistle": "whistle", "whistles": "whistles"}
 ## Those a reply can't have: a button is not said by anybody.
-const NOT_ON_A_REPLY := ["name", "orange_name", "blue_name", "other_name"]
+const NOT_ON_A_REPLY := ["name", "orange_name", "blue_name", "other_name", "played_name"]
 ## Made up, so they are never the names in the list.
 const OTHER_NAMES := {"elder": {"name": "Quibble Zandoodle", "short": "Quibble"}, "keeper": {"name": "the plim wombler", "short": "the wombler"},
 	"otter": {"name": "Frazzo"}, "crab": {"name": "the snibbet"}, "frog": {"name": "Oggwin"}, "plant": {"name": "Yorbert"},
@@ -86,7 +86,7 @@ func _forms() -> void:
 	_same(CastNames.put(pips, CastNames.called()), "Wumple, Tosk, Wumple {crab}", "A pip whose player has no name goes by its own")
 	_same(CastNames.put(pips, CastNames.called({"orange_name": "Mo", "blue_name": ""})), "Mo, Tosk, Mo {crab}", "else by the player's")
 	_same(CastNames.put(pips, CastNames.called({"orange_name": "{blue_name}", "blue_name": "$1 %s"})), "{blue_name}, $1 %s, {blue_name} {crab}", "A player's name is never read for placeholders")
-	_same([CastNames.names_pip("{crab}"), CastNames.names_pip("Oh, {blue_name}")], [false, true], "A line that calls a pip is known")
+	_same([CastNames.names_pip("{crab}"), CastNames.names_pip("Oh, {blue_name}"), CastNames.names_pip("{other_name}"), CastNames.names_pip("{played_name}")], [false, true, true, true], "A line that calls a pip is known")
 	_same([CastNames.called().has("name"), CastNames.called({"name": "Mo"}).name], [false, "Mo"], "Nobody stands in for a missing {name}")
 	_same(CastNames.fill_all({"a": ["{blue_name}"]}, CastNames.called({"blue_name": "Mo"})), {"a": ["Mo"]}, "All of something is filled at once with them too")
 	var plain := {"a": ["one", {"b": 2}]}

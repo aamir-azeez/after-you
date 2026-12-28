@@ -254,16 +254,31 @@ func passes() -> Array:
 ## player's. {} on a chapter without open turns.
 func open_turns() -> Dictionary:
 	if not OpenTurns.pinned(_level): return {}
-	_ensure_loaded()
-	if read_only or chapter_complete(): return {}
-	var index := -1
-	for i in range(_level.stages.size()):
-		if str(_level.stages[i].get("id", "")) == str(_checkpoint.next_stage_id): index = i
+	var index := _stage_index()
 	if index < 0: return {}
 	var stage: Dictionary = _level.stages[index]
-	var held: Array = _state.get(PASSES, [])
-	var turn := 1 if role() == "a" else held.size() + 2
-	return {"turn": turn, "cap": OpenTurns.cap(stage), "must_finish": OpenTurns.must_finish(stage, turn), "player_slot": OpenTurns.slot(OpenTurnStore.first_slot(stage, _checkpoint), turn), "stage_index": index}
+	var turn := _turn_number()
+	return {"turn": turn, "cap": OpenTurns.cap(stage), "must_finish": OpenTurns.must_finish(stage, turn), "player_slot": player_slot(), "stage_index": index}
+
+
+## The pip the turn to be played steers, on every chapter, whatever the screen shows meanwhile (a turn played back before it).
+## "" when there is no turn to play.
+func player_slot() -> String:
+	var index := _stage_index()
+	return "" if index < 0 else OpenTurns.slot(OpenTurnStore.first_slot(_level.stages[index], _checkpoint), _turn_number())
+
+
+## Where the stage to be played is in the level, -1 when there is none.
+func _stage_index() -> int:
+	_ensure_loaded()
+	if read_only or chapter_complete(): return -1
+	for index in range(_level.stages.size()):
+		if str(_level.stages[index].get("id", "")) == str(_checkpoint.next_stage_id): return index
+	return -1
+
+
+func _turn_number() -> int:
+	return 1 if role() == "a" else _state.get(PASSES, []).size() + 2
 
 
 ## Carry-over turns: the turn the next turn shows before its hand-off, as the

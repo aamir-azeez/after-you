@@ -768,7 +768,7 @@ func _role_badge_text(state: Dictionary, slot: String) -> String:
 	if viewer in ["p0", "p1"]: return "You" if slot == viewer else str(state.get("slot_names", {}).get(slot, "Friend"))
 	if slot == str(state.active_slot): return "You"
 	if not state.players[slot].get("ghost", false): return "Waiting"
-	return str(ghost_name.call()) if ghost_name.is_valid() else "Memory"
+	return str(ghost_name.call(slot)) if ghost_name.is_valid() else "Memory"
 
 ## What each slot's pip wears ({"p0": look, "p1": look}; presentation/slot_looks.gd).
 ## Kept here, so every pip a stage builds later wears its slot's look too.

@@ -39,8 +39,8 @@ func _run() -> void:
 					if hint.is_empty() or seen.has(hint): continue
 					seen[hint] = true
 					# With no name to show, and with the longest one, which may wrap once more.
-					for named: Array in [[CastNames.UNNAMED, MAX_LINES], [DisplayNames.short("M".repeat(32)), MAX_LINES + int(hint.contains(CastNames.OTHER_TOKEN))]]:
-						var said := CastNames.put(hint, {CastNames.OTHER: named[0]})
+					for named: Array in [[CastNames.UNNAMED, MAX_LINES], [DisplayNames.short("M".repeat(32)), MAX_LINES + int(CastNames.names_pip(hint))]]:
+						var said := CastNames.put(hint, {CastNames.OTHER: named[0], CastNames.PLAYED: named[0]})
 						var lines := _lines(controls, said, solo)
 						_check(lines <= named[1], "%s %s hint_%s%s takes %d lines: %s" % [key, stage.get("id", ""), role, " solo" if solo else "", lines, said])
 	_check(seen.size() > 20, "Every chapter's hints were read (%d)" % seen.size())

@@ -12,7 +12,8 @@ extends RefCounted
 ## finished turn had said over it is kept on this phone by its recording hash (services/talk_notes.gd) for its replay.
 ##
 ## Host members it uses: chapter, chapter_key, online_session, world, settings, controls, play_chat, journey, checkpoint, role,
-## sim, mode, running, hud, overlay, stick, soundscape, pollen_scope, _pause(), _leave(), _waiting_partner_name().
+## sim, mode, running, hud, overlay, stick, soundscape, pollen_scope, player_scope(), _pause(), _leave(),
+## _waiting_partner_name().
 const Registry = preload("res://services/chapter_registry.gd")
 const AskElder = preload("res://presentation/ask_elder.gd")
 const Whistles = preload("res://services/whistles.gd")
@@ -429,8 +430,7 @@ func give_hint_items(then: Callable) -> void:
 	then.call("whistles" if AskElder.on() else "")
 
 func checked_name() -> String:
-	var account: Node = null if host.pollen_scope.is_valid() else host.player_account()
-	var scope: Dictionary = host.pollen_scope.call() if host.pollen_scope.is_valid() else account._names_scope() if account != null else {}
+	var scope: Dictionary = host.pollen_scope.call() if host.pollen_scope.is_valid() else host.player_scope()
 	if scope.is_empty(): return ""
 	return str(DisplayNames.shared().own(str(scope.server), str(scope.owner)).get("confirmed", ""))
 
@@ -442,19 +442,25 @@ func called() -> Dictionary:
 ## The same for what is read outside a talk (a letter, a goal's line): "orange" is whoever holds this phone, so on the blue pip's
 ## a letter from {blue_name} to {orange_name} is from the orange pip to the blue one.
 func called_here() -> Dictionary:
-	return _called(_friend_name(), _mine(), _mine())
+	var me := _mine()
+	return _called(_friend_name(), me, me)
 
 ## The name on each pip's tag as it speaks, by slot, whoever the words call orange.
 func tags() -> Dictionary:
 	var said := _called(_friend, _me, "p0")
 	return {"p0": said.orange_name, "p1": said.blue_name}
 
-## A line that stands on the screen while a turn is played, with the names in it. Asked for every tick, so they are read once a turn.
+## A line that stands on the screen while a turn is played, with the names in it. Asked for every tick, so they are read when
+## another turn is shown, when the screen changes its mode, and by read_names_again(), never in between.
 func standing(text: String) -> String:
 	if not CastNames.names_pip(text): return text
-	var of: Array = [host.sim.get_instance_id() if host.sim != null else 0, _playing()]
-	if _standing.get("of") != of: _standing = {"of": of, "said": called_here()}
+	var shown: int = host.sim.get_instance_id() if host.sim != null else 0
+	if _standing.is_empty() or _standing.shown != shown or _standing.mode != host.mode: _standing = {"shown": shown, "mode": host.mode, "said": called_here()}
 	return CastNames.put(text, _standing.said)
+
+## The name of `slot`'s pip, read as standing() does.
+func name_of(slot: String) -> String:
+	return standing("{orange_name}" if slot == _mine() else "{blue_name}")
 
 var _standing := {}
 
@@ -462,16 +468,21 @@ var _standing := {}
 func read_names_again() -> void:
 	_standing = {}
 
-## The slot of the pip being played: this phone's own in a room, and solo the one whose turn it is.
+## The slot of the pip being played: this phone's own in a room, and solo the one the journey's turn steers, also while another
+## turn plays back before it. With no turn to play (a saved replay, a finished level) it is the pip of the turn shown.
 func _playing() -> String:
 	if host.online_session != null: return _mine()
-	return "p1" if host.sim != null and host.sim.get("active_slot") == "p1" else "p0"
+	var slot: String = host.journey.player_slot() if host.mode != "replay" and host.journey != null and host.journey.has_method("player_slot") else ""
+	if slot.is_empty() and host.sim != null: slot = str(host.sim.get("active_slot"))
+	return "p1" if slot == "p1" else "p0"
 
 ## `me`: this player's slot, `orange`: the slot the words call orange. A pip with no player's name has the list's for its own colour.
 func _called(friend: String, me: String, orange: String) -> Dictionary:
 	var own := DisplayNames.short(checked_name())
 	var pips := CastNames.called({"orange_name": own if me == "p0" else friend, "blue_name": friend if me == "p0" else own})
-	if host.online_session == null: pips[CastNames.OTHER] = pips.blue_name if _playing() == "p0" else pips.orange_name
+	var first := _playing() == "p0"
+	pips[CastNames.PLAYED] = pips.orange_name if first else pips.blue_name
+	if host.online_session == null: pips[CastNames.OTHER] = pips.blue_name if first else pips.orange_name
 	else: pips[CastNames.OTHER] = friend if not friend.is_empty() else CastNames.UNNAMED
 	if orange != "p0": pips.merge({"orange_name": pips.blue_name, "blue_name": pips.orange_name}, true)
 	if not own.is_empty(): pips.name = own
@@ -528,9 +539,10 @@ func mine() -> String:
 
 func _mine() -> String:
 	if host.online_session == null: return "p0"
-	var room: Dictionary = host.journey.snapshot() if host.journey.has_method("snapshot") else {}
 	var turns: Dictionary = host.journey.open_turns() if host.journey.has_method("open_turns") else {}
-	return str(turns.get("player_slot", room.get("player_slot", "p0")))
+	if turns.has("player_slot"): return str(turns.player_slot)
+	# The room is a whole copy: only read where the turns do not say.
+	return str(host.journey.snapshot().get("player_slot", "p0")) if host.journey.has_method("snapshot") else "p0"
 
 ## The pip that is not this phone's.
 func friend_slot() -> String:

@@ -24,7 +24,7 @@ var _at := []
 var _steps := PackedStringArray()
 var _place := ""
 var _run := ""
-var _names_other := false
+var _names_pip := false
 var _filled_for := ""
 var _filled := PackedStringArray()
 
@@ -37,28 +37,28 @@ func _init(owner_level: Node) -> void:
 ## Every step of the hint for the pip and stage being played, in the wording being played.
 func steps() -> PackedStringArray:
 	var raw := _raw_steps()
-	if not _names_other: return raw
-	var other: String = level.level_talk.standing(CastNames.OTHER_TOKEN)
-	if other != _filled_for:
-		_filled_for = other
+	if not _names_pip: return raw
+	var names: String = level.level_talk.standing(CastNames.OTHER_TOKEN + CastNames.PLAYED_TOKEN)
+	if names != _filled_for:
+		_filled_for = names
 		# Each step on its own: the words with no name take a capital where they start a sentence.
 		_filled = PackedStringArray(Array(raw).map(level.level_talk.standing))
 	return _filled
 
-## The steps as the words have them, looked up once a turn; one may still name the other pip's player.
+## The steps as the words have them, looked up once a turn; one may still name a pip's player.
 func _raw_steps() -> PackedStringArray:
 	var at := [int(level.checkpoint.get("stage_index", -1)), level.role]
 	if at == _at: return _steps
 	_at = at
 	_steps = PackedStringArray()
-	_names_other = false
+	_names_pip = false
 	if at[0] < 0 or at[0] >= level.definition.stages.size() or level._hard_on() or level._duel_room(): return _steps
 	var stage: Dictionary = level.definition.stages[at[0]]
 	var solo: bool = level.online_session == null
 	_place = "%s|%s" % [stage.id, level.role]
 	_run = _run_key()
 	_steps = LevelWords.steps(level.chapter_key, str(Registry.stage_presentation(level.chapter_key, stage).get("hint_" + level.role, "")), solo)
-	_names_other = Array(_steps).any(func(step: String) -> bool: return step.contains(CastNames.OTHER_TOKEN))
+	_names_pip = Array(_steps).any(CastNames.names_pip)
 	_filled_for = ""
 	return _steps
 

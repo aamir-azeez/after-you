@@ -11,6 +11,7 @@ const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
 const GoOn = preload("res://presentation/talk/talk_go_on.gd")
 const TalkWindow = preload("res://presentation/talk/talk_window.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
 const TalkNotes = preload("res://services/talk_notes.gd")
 const Personality = preload("res://services/personality.gd")
 const CastNames = preload("res://services/cast_names.gd")
@@ -381,14 +382,22 @@ class Phone extends Node:
 	var sim: RefCounted = RefCounted.new()
 	var pollen_scope := func() -> Dictionary: return {"server": "https://names.example.test", "owner": "aaaaaaaaaaaaaaaaaaaaaa"}
 	var friend := ""
+	var mode := "play"
 	func _waiting_partner_name(_room: Dictionary) -> String: return friend
 class Turn extends RefCounted:
 	var active_slot := ""
 class Turns extends RefCounted:
 	var slot := ""
 	var partner_personality: Variant = null
+	var copies := 0
 	func open_turns() -> Dictionary: return {"player_slot": slot}
-	func snapshot() -> Dictionary: return {"player_slot": slot}
+	func snapshot() -> Dictionary:
+		copies += 1
+		return {"player_slot": slot}
+## A solo journey: the pip its turn steers, "" with no turn to play.
+class Solo extends RefCounted:
+	var slot := ""
+	func player_slot() -> String: return slot
 
 ## Whoever holds the phone says the script's orange lines, in their own personality, and picks its answers, in either pip;
 ## in a talk whose picture fixes who is who the pips keep their own, and an answer that is the other's is picked by itself.
@@ -481,7 +490,9 @@ func _names() -> void:
 	phone.sim = RefCounted.new()
 	_same(talk.standing("By {blue_name}"), "By Robin", "and again in the next")
 	# Solo lines name the pip not being played (CastNames.OTHER), whichever that is.
+	var room: Turns = phone.journey
 	phone.online_session = null
+	phone.journey = Solo.new()
 	phone.pollen_scope = func() -> Dictionary: return {"server": "https://names.example.test", "owner": "aaaaaaaaaaaaaaaaaaaaaa"}
 	var orange := Turn.new()
 	orange.active_slot = "p0"
@@ -491,12 +502,28 @@ func _names() -> void:
 		var names := DisplayNames.new(file + ("-other-%s.json" % named))
 		if named: names.confirm_name("https://names.example.test", "aaaaaaaaaaaaaaaaaaaaaa", "Maya")
 		DisplayNames.use_shared(names)
-		var said: Array = []
-		for turn: Turn in [orange, blue, orange]:
-			phone.sim = turn
-			said.append(talk.standing("Wait for {other_name}."))
 		var mine: String = "Maya" if named else own.orange_name
-		_same(said, ["Wait for %s." % own.blue_name, "Wait for %s." % mine, "Wait for %s." % own.blue_name], "The pip not played, player named: %s" % named)
+		var line_of := func() -> String: return talk.standing("Wait for {other_name}, {played_name}.")
+		# Turns 1 to 4, whichever pip plays first: the turn itself, and with the turn before it on show.
+		for first: String in ["p0", "p1"]:
+			for turn in range(1, 5):
+				phone.journey.slot = OpenTurns.slot(first, turn)
+				var steered: bool = phone.journey.slot == "p0"
+				var wanted := "Wait for %s, %s." % ([own.blue_name, mine] if steered else [mine, own.blue_name])
+				var said: Array = []
+				for shown: Array in [["watch", blue if steered else orange], ["play", orange if steered else blue], ["paused", orange if steered else blue]]:
+					phone.mode = shown[0]
+					phone.sim = shown[1]
+					said.append(line_of.call())
+				_same(said, [wanted, wanted, wanted], "Turn %d, %s first, watched and played, player named: %s" % [turn, first, named])
+		# A replay, and a level with no turn left, go by the pip shown.
+		for shown: Array in [["replay", "p0"], ["ready", ""]]:
+			phone.mode = shown[0]
+			phone.journey.slot = shown[1]
+			phone.sim = blue
+			_same([line_of.call(), talk.name_of("p0"), talk.name_of("p1")], ["Wait for %s, %s." % [mine, own.blue_name], mine, own.blue_name], "With no turn to play (%s), player named: %s" % [shown[0], named])
+	phone.journey = room
+	phone.mode = "play"
 	# In a room it is the friend, in either pip, and "your friend" while there is no name to show.
 	DisplayNames.use_shared(null)
 	phone.online_session = {}
@@ -513,6 +540,9 @@ func _names() -> void:
 	_same(talk.standing("{other_name}"), "Your friend", "A friend who joins within the turn is not read yet")
 	talk.read_names_again()
 	_same(talk.standing("{other_name}"), "Robin", "and is as the hint is opened again")
+	var copies := room.copies
+	for _tick in 30: talk.standing(hint)
+	_same(room.copies, copies, "A hint that stands never copies the room")
 	phone.free()
 
 func _looks() -> void:

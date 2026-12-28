@@ -16,12 +16,24 @@ extends SceneTree
 ##   before carry-over turns. The turn line first pip is the stage's.
 ## - A periodic save that failed never strands the turn: the next save writes,
 ##   and the chapter screen plays on without the save problem card.
+## - The chapter screen calls the pips by name, turn after turn and into the next stage: "Waiting for" names the pip not
+##   being played, also while its turn plays back first, a badge names the pip it is over, and no account is made for a name.
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
 const Preview = preload("res://cooperative_preview.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const AskElder = preload("res://presentation/ask_elder.gd")
+const CastNames = preload("res://services/cast_names.gd")
+const DisplayNames = preload("res://services/display_names.gd")
+const LevelAccount = preload("res://presentation/level_account.gd")
+const SCOPE := {"server": "https://names.example.test", "owner": "aaaaaaaaaaaaaaaaaaaaaa"}
+
+## Main, as it hands a solo level who is signed in.
+class Opener extends Node:
+	var api := {"base_url": SCOPE.server, "player_id": SCOPE.owner, "device_token": "synthetic-token"}
+	func _names_scope() -> Dictionary: return SCOPE
 
 ## How many stages each level plays (0: all of them), within a suite's time.
 const CHAPTERS := {"the-falls@1": 2, "fog-marsh@1": 2, "high-and-low@2": 0}
@@ -43,6 +55,7 @@ func _run() -> void:
 		print("%s: %d ms" % [chapter, Time.get_ticks_msec() - started])
 	_failed_periodic_recovers("high-and-low@2")
 	await _screen_plays_on("high-and-low@2")
+	await _screen_names("high-and-low@2")
 	print("OPEN TURNS SOLO DRAFTS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -194,6 +207,60 @@ func _screen_plays_on(chapter: String) -> void:
 	_check(screen.mode == "play" and screen.journey.has_draft(), chapter + " screen: the next periodic save writes and play goes on")
 	viewport.queue_free()
 	for frame in range(3): await process_frame
+
+## Every turn of the first stage and the first of the next, on the screen, for a signed in player with a name.
+func _screen_names(chapter: String) -> void:
+	var pairs := _witness(chapter, int(CHAPTERS[chapter]))
+	if pairs.size() < 2: return
+	var store := DisplayNames.new(directory.path_join("names.json"))
+	store.confirm_name(SCOPE.server, SCOPE.owner, "Maya")
+	DisplayNames.use_shared(store)
+	var main := Opener.new()
+	LevelAccount.hand_over(main)
+	main.free()
+	var names := {"p0": "Maya", "p1": str(CastNames.called().blue_name)}
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	root.add_child(viewport)
+	var screen := Preview.new()
+	screen.chapter_key = chapter
+	screen.journey = _journey(chapter, "names")
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	viewport.add_child(screen)
+	screen.set_physics_process(false)
+	for frame in range(3): await process_frame
+	var turns: Array = pairs[0].turns + [pairs[1].turns[0]]
+	var watched: Array = []
+	for index in range(turns.size()):
+		var label := "%s names, turn %d" % [chapter, index + 1]
+		if index > 0: screen._show_ready()
+		var played: String = screen.journey.player_slot()
+		var other := "p1" if played == "p0" else "p0"
+		_check(screen.sim.active_slot == played, label + ": the journey says which pip the turn steers")
+		var said := func() -> Array: return [screen._memory_wait_label(), screen.level_talk.standing("{played_name} and {other_name}"), screen._ghost_badge("p0"), screen._ghost_badge("p1")]
+		var wanted := ["Waiting for " + names[other], "%s and %s" % [names[played], names[other]], names.p0, names.p1]
+		_check(said.call() == wanted, label + ": before it starts (%s)" % [said.call()])
+		screen._begin()
+		if screen.mode == "watch":
+			watched.append(index)
+			_check(screen.sim.active_slot == other and said.call() == wanted, label + ": while the turn before it plays back (%s)" % [said.call()])
+			screen._skip_memory_wait()
+			var guard := 0
+			while screen.mode == "watch" and guard < 600:
+				screen._physics_process(1.0 / 30.0)
+				guard += 1
+				if guard % 20 == 0: await process_frame
+		_check(screen.mode == "play" and screen.sim.active_slot == played and said.call() == wanted, label + ": as it is played (%s, %s)" % [screen.mode, said.call()])
+		screen._pause()
+		if not screen.journey.accept_recording(turns[index]):
+			_check(false, label + ": the turn was not saved: " + screen.journey.last_error)
+			break
+	_check(2 in watched and turns.size() - 1 in watched, "%s names: turn 3 and the next stage's first turn play the turn before back (%s)" % [chapter, watched])
+	_check(AskElder.on() or not is_instance_valid(screen.player_host), chapter + " names: the name is read without an account of the level's own")
+	viewport.queue_free()
+	for frame in range(3): await process_frame
+	LevelAccount.hand_over(null)
+	DisplayNames.use_shared(null)
 
 func _check(condition: bool, message: String) -> void:
 	checks += 1

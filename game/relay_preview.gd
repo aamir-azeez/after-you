@@ -1079,6 +1079,11 @@ func player_account() -> Node:
 	if player_host == null and online_session == null: player_host = LevelAccount.take(self)
 	return player_host if online_session == null else null
 
+## Whose solo level this is ({server, owner}, {} for nobody), without making that account.
+func player_scope() -> Dictionary:
+	if online_session != null: return {}
+	return player_host._names_scope() if is_instance_valid(player_host) else LevelAccount.handed()
+
 ## Whose credits this screen shows: the room's player, or a solo game's signed-in player; {} when there is none.
 func _pollen_scope() -> Dictionary:
 	if online_session != null: return online_session.nickname_scope() if online_session.has_method("nickname_scope") else {}
@@ -2485,6 +2490,7 @@ func _begin_memory_wait(turn_role: String, prior_recording: Variant, live: bool 
 	memory_wait.begin(turn_role, ticks, OpenTurnStore.carried(prior_recording))
 	_memory_wait_text = ""
 	_turn_line_friend = {}
+	level_talk.read_names_again()
 	_update_memory_wait_hud()
 
 ## The friend the turn line names: {name, id}, read once per memory (not every tick).
@@ -2512,12 +2518,13 @@ func _update_memory_wait_hud() -> void:
 	elif mode == "replay" and controls.has_method("show_watching"): controls.show_watching(float(replay_cursor) / maxf(1.0, replay_frames.size()))
 	elif mode != "watch" and controls.has_method("hide_watching"): controls.hide_watching()
 
-## The badge over the pip that walks by itself: its name solo, the plain word in a room.
-func _ghost_badge() -> String:
-	return "Memory" if online_session != null else level_talk.standing(CastNames.OTHER_TOKEN)
+## The badge over `slot`'s pip as it walks by itself: its name solo, the plain word in a room.
+func _ghost_badge(slot: String) -> String:
+	return "Memory" if online_session != null else level_talk.name_of(slot)
 
 ## "Waiting for Sam": the friend by this player's nickname for them, or "a
-## friend"; a solo turn waits for the pip not being played, by name.
+## friend"; solo it is the pip not being played, by name, whose turn plays back
+## before this one (watch) and beside it (the wait).
 var _memory_wait_text := ""
 func _memory_wait_label() -> String:
 	if online_session == null: return level_talk.standing(PlayerCopy.MEMORY_WAIT_SOLO)
@@ -2631,7 +2638,7 @@ func _update_hud(state: Dictionary) -> void:
 		display.message = presentation["hint_"+displayed_role]
 	display = _name_goal_place(display)
 	display = _name_lever_action(display)
-	display = _name_other_in_message(display)
+	display = _name_pip_in_message(display)
 	display = ability_turn.hold_action_while_aiming(display)
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(mode == "play", hard != null)
 	_update_memory_wait_hud()
@@ -2670,10 +2677,10 @@ func _name_goal_place(display: Dictionary) -> Dictionary:
 	named.objective_display.detail = level_talk.standing(LevelWords.line(chapter_key, place, online_session == null))
 	return named
 
-## A line of the turn that names the other pip's player, with the name in it.
-func _name_other_in_message(display: Dictionary) -> Dictionary:
+## A line of the turn that names a pip's player, with the name in it.
+func _name_pip_in_message(display: Dictionary) -> Dictionary:
 	var line := PlayerCopy.from_canonical(str(display.get("message", "")), online_session == null)
-	if not line.contains(CastNames.OTHER_TOKEN): return display
+	if not CastNames.names_pip(line): return display
 	var named := display.duplicate()
 	named.message = level_talk.standing(line)
 	return named
