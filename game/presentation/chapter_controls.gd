@@ -224,7 +224,7 @@ func _place_elder() -> void:
 	elder_button.offset_left = elder_button.offset_right - elder_button.custom_minimum_size.x
 
 ## Ask Elder Cane, level with Pause: the item button for a whistle, `have` held, or with no price once there are hints to
-## read again (`heard` of the stage's `total`, shown as dots). `ask` runs from its tap.
+## read again (`heard` of the stage's `total`, shown under the words). `ask` runs from its tap.
 func show_elder(available: bool, have: int, heard: int, total: int, ask: Callable) -> void:
 	if not available:
 		if elder_button != null: elder_button.visible = false
@@ -243,7 +243,7 @@ func show_elder(available: bool, have: int, heard: int, total: int, ask: Callabl
 	if _elder_shown == [have, heard, total]: return
 	_elder_shown = [have, heard, total]
 	elder_button.custom_minimum_size.x = 0.0
-	ItemButton.paint(elder_button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "free": heard > 0, "steps": [heard, total], "badge": true, "font_size": 17,
+	ItemButton.paint(elder_button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "free": heard > 0, "steps": [heard, total], "phone": true, "font_size": 17,
 		"ink": elder_button.get_theme_color("font_color")})
 	_place_elder()
 

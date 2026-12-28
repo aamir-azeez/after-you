@@ -127,7 +127,7 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 			_look = null
 			_label = _bubble.words
 		_:
-			panel.say(who, mood, text, _replies, line.get("dots", []))
+			panel.say(who, mood, text, _replies, line.get("count", []))
 			_look = panel
 			_label = panel.words
 	_who = Cast.voices(who)

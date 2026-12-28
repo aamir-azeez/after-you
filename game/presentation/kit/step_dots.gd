@@ -1,6 +1,5 @@
 extends Control
-## The dots of a list of steps: filled for the ones heard, a ring for each still to come (Elder's hints, on his button and
-## on the talk's name plate).
+## The dots of a list of steps: filled for the ones heard, a ring for each still to come (Elder's hints, on his button).
 var _filled := 0
 var _total := 0
 var _radius := 0.0

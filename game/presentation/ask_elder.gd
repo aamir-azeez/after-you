@@ -87,7 +87,7 @@ func next() -> void:
 		_call = LazyScripts.fetch("res://presentation/whistle/whistle_call.gd").new()
 		level.add_child(_call)
 	var step := heard()
-	level.level_talk.visit(_call, {"id": "hint", "speaker": ELDER, "mood": "normal", "text": steps()[step - 1], "view": "level", "dots": [step, steps().size()]})
+	level.level_talk.visit(_call, {"id": "hint", "speaker": ELDER, "mood": "normal", "text": steps()[step - 1], "view": "level", "count": [step, steps().size()]})
 
 ## Stops the turn for a card over the level. False, with nothing stopped, when the turn could not be saved.
 func _stop_turn() -> bool:

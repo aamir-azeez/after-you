@@ -35,7 +35,7 @@ static func open(parent: Control, steps: PackedStringArray, heard: int, have: in
 		card.content.add_child(next)
 		next.get_child(0).add_child(button)
 		# Painted on screen: its words are measured at their own size only there, and the button as wide as they need.
-		ItemButton.paint(button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "badge": true, "font_size": 18})
+		ItemButton.paint(button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "phone": true, "font_size": 18})
 	card.refresh_focus_order()
 	return card
 

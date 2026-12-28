@@ -204,8 +204,11 @@ func _whole_list(count: int) -> void:
 	screen._start_play()
 	_same(screen.controls.hint_label.text, "", "On, no hint is free in play")
 	_check(_asked(screen) and _button(screen).get_meta(ItemButton.STATE) == "some", "The button asks for a whistle")
-	_same(_dots(_button(screen)), [0, count], "with a ring for each hint there is")
-	_same((_button(screen).find_child("ItemHave", true, false) as Label).text, str(count + 1), "and how many are held on the whistle")
+	_same(_steps_shown(_button(screen)), _expected_steps(0, count), "with a ring for each hint there is, or their number")
+	var held := _last(_button(screen), "ItemHave") as Label
+	_same(held.text, PlayerCopy.ITEM_HAVE % str(count + 1), "and how many are held")
+	var size := held.get_theme_font_size("font_size")
+	_check(size * 340.0 / 720.0 >= 10.0 and (_last(_button(screen), "ItemCost") as Label).get_theme_font_size("font_size") > size + 4, "large enough on a phone, under a clearly bigger cost")
 	for index in 5: screen.sim.step({})
 	var before := [screen.sim.state_hash(), int(screen.sim.tick), JSON.stringify(screen.sim.snapshot())]
 	for at in count:
@@ -220,15 +223,14 @@ func _whole_list(count: int) -> void:
 		_same(ledger.count(), count - at, "and costs one whistle")
 		_arrive(screen)
 		_same(screen.level_talk.view.panel.words.text, steps[at], "Elder says that step")
-		_same(screen.level_talk.view.panel._dots_of, [at + 1, count], "with a dot for each")
-		_same([screen.level_talk.view.panel._count.text, screen.level_talk.view.panel._dots.filled()], ["%d of %d" % [at + 1, count], at + 1], "and says which of them")
+		_same(screen.level_talk.view.panel._count.text, "%d of %d" % [at + 1, count], "and his plate says which of them")
 		_check(screen.world.actors.values().all(func(pip: Node) -> bool: return pip.find_children("*", "Label3D", true, false).all(func(tag: Node) -> bool: return not tag.has_meta("replay_role_badge") or not tag.visible)), "No name tag lies over the level while he talks")
 		_hear(screen)
 		_check(screen.mode == "play" and screen.running and screen.hud.visible, "and the turn goes on")
 		_same([screen.sim.state_hash(), int(screen.sim.tick), JSON.stringify(screen.sim.snapshot())], before, "exactly where it was")
 	screen._update_hud(screen.sim.snapshot())
 	_check(_button(screen).get_meta(ItemButton.STATE) == "free", "The button has no price once there is something to read")
-	_same(_dots(_button(screen)), [count, count], "and every dot is filled")
+	_same(_steps_shown(_button(screen)), _expected_steps(count, count), "and all of them count as heard")
 	_button(screen).pressed.emit()
 	_same(_rows(_card(screen)), steps, "All of them can be read again")
 	_check(_card(screen).find_child("NextHint", true, false) == null, "and there is none left to ask for")
@@ -242,10 +244,19 @@ func _whole_list(count: int) -> void:
 	_check(screen.mode == "play" and screen.running, "Closing it plays on")
 	await _close(screen)
 
-func _dots(button: Button) -> Array:
-	# The button is painted again as its state changes: the last painting is the one that shows.
-	var found := button.find_children("ItemSteps", "Control", true, false).filter(func(each: Node) -> bool: return not each.is_queued_for_deletion())
-	return [found[-1].filled(), found[-1].total()] if not found.is_empty() else []
+# The button is painted again as its state changes: the last painting is the one that shows.
+func _last(button: Button, named: String) -> Node:
+	var found := button.find_children(named, "", true, false).filter(func(each: Node) -> bool: return not each.is_queued_for_deletion())
+	return found[-1] if not found.is_empty() else null
+
+func _steps_shown(button: Button) -> Variant:
+	var dots := _last(button, "ItemSteps")
+	if dots != null: return [dots.filled(), dots.total()]
+	var words := _last(button, "ItemStepCount") as Label
+	return words.text if words != null else null
+
+func _expected_steps(heard: int, total: int) -> Variant:
+	return [heard, total] if total <= ItemButton.MOST_DOTS else "%d of %d" % [heard, total]
 
 func _all_words(from: Node) -> String:
 	return "\n".join(from.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text))
