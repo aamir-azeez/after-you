@@ -6,10 +6,10 @@ extends RefCounted
 ## His platform's top; the ink lies over the boards that stand proud of it (kit/surfaces.gd PLANK_TOP).
 const TOP := 0.26
 const INK := TOP + 0.012
-## A stop, and the way on from it past the picture's right edge.
+## A stop, and the way on from it until all of him is past the picture's right edge, on the widest screen too.
 const SPOT := [2.75, TOP, 4.1]
-const WAY := [SPOT, [3.4, TOP, 4.12], [5.55, TOP, 4.3]]
-const LENGTH := 2.81
+const WAY := [SPOT, [3.4, TOP, 4.12], [6.2, TOP, 4.35]]
+const LENGTH := 3.46
 ## A little brisker than his walk clip's own speed; his feet keep to it (kit/talker.gd act).
 const PACE := 0.6
 ## From the start of the clip to its hit.
@@ -21,7 +21,7 @@ const DATA := {
 	"cast": {"fallback": "p0"},
 	"props": {
 		"keeper": {"shape": "placed", "talker": "keeper", "stays": true},
-		"prints": {"shape": "kit", "spec": {"kind": "ink_steps", "points": [[275, 410], [340, 412], [555, 430]]}, "at": [0, INK, 0], "level": 0.0, "stays": true},
+		"prints": {"shape": "kit", "spec": {"kind": "ink_steps", "points": [[275, 410], [340, 412], [620, 435]]}, "at": [0, INK, 0], "level": 0.0, "stays": true},
 		"ring": {"shape": "kit", "spec": {"kind": "ink_circle", "radius": 10, "variant": 1}, "at": [2.73, INK, 4.4], "shown": false, "stays": true},
 	},
 	"steps": [
@@ -40,10 +40,11 @@ const DATA := {
 		{"do": "shake", "amount": 0.4, "for": 0.35},
 		{"do": "wait", "time": 1.04},
 		{"do": "camera", "at": [3.1, 0.6, 4.5], "size": 2.0, "time": 1.6},
-		{"do": "actor", "id": "keeper", "path": WAY, "speed": PACE, "leave": true, "steps": "wood", "together": true},
+		{"do": "actor", "id": "keeper", "path": WAY, "speed": PACE, "steps": "wood", "together": true},
 		{"do": "prop", "id": "prints", "level": 1.0, "time": LENGTH / PACE, "ease": "linear"},
 		{"do": "wait", "time": 0.5},
 		{"do": "sound", "cue": "keeper_hum"},
 		{"do": "wait", "time": LENGTH / PACE - 0.2},
+		{"do": "prop", "id": "keeper", "show": false},
 	],
 }
