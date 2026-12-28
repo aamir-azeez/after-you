@@ -1104,15 +1104,15 @@ func _place(row: Dictionary, floors: Array, avoid: Dictionary, behind: Dictionar
 	var count: int = row.pairs.size()
 	row["columns"] = _columns(count)
 	var spot := _seek(spec, floors, avoid, behind, taken, _size(count, row.columns), CLOSE_RINGS, 1)
-	# Else any end, near or far, in every direction, in one line or where that has no room in sight a narrower stack.
+	# Else any end, near or far, in one line or where that has no room in sight a narrower stack, and then in directions
+	# between those. Nothing worse than what the searches before found is worth a look.
 	if not (spot.clash as Array).is_empty() or float(spot.cost) >= STEP * float(CLOSE_RINGS + 1):
-		# Nothing worse than what the near search found is worth a look.
-		spec.merge({"best": spot, "fine": true}, true)
-		spot = {}
-		for columns: int in range(_columns(count), 0, -1):
+		var shapes := range(_columns(count), 0, -1)
+		for turn: int in range(shapes.size() * 2):
+			spec.merge({"best": spot, "fine": row.has("by") or turn >= shapes.size()}, true)
+			var columns: int = shapes[turn % shapes.size()]
 			var found := _seek(spec, floors, avoid, behind, taken, _size(count, columns), RINGS, spec.ends.size())
-			spec.erase("best")
-			if spot.is_empty() or (found.clash as Array).is_empty() and float(found.cost) < float(spot.cost):
+			if float(found.cost) < float(spot.cost):
 				spot = found
 				row["columns"] = columns
 			if (spot.clash as Array).is_empty() and float(spot.hidden) == 0.0: break

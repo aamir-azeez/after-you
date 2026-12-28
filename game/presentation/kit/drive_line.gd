@@ -311,8 +311,8 @@ func _cover(at_pad: Vector3, at_lip: Vector3) -> void:
 	cover.name = "drive_cover"
 	cover.transform = Transform3D(_flat(way.normalized()), (at_pad + at_lip) * 0.5)
 	root.add_child(cover)
-	Parts.box(Vector3(bare, COVER_HIGH, COVER_WIDE), _colors.wood, Vector3(0, COVER_HIGH * 0.5, 0), cover)
-	for side: float in [-0.5, 0.5]: Parts.box(Vector3(bare, COVER_HIGH + 0.003, COVER_EDGE), _colors.metal, Vector3(0, (COVER_HIGH + 0.003) * 0.5, side * COVER_WIDE), cover)
+	Parts.box(Vector3(bare, COVER_HIGH, COVER_WIDE - COVER_EDGE), _colors.wood, Vector3(0, COVER_HIGH * 0.5, 0), cover)
+	for side: float in [-0.5, 0.5]: Parts.box(Vector3(bare, COVER_HIGH, COVER_EDGE), _colors.metal, Vector3(0, COVER_HIGH * 0.5, side * COVER_WIDE), cover)
 	_note("drive_cover", cover)
 
 ## A model part that moves on its own (the lever, the pawl, their rods): its inner node placed at `at`, kept whole by the fold.

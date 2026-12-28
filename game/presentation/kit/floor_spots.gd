@@ -116,7 +116,7 @@ static func drawn(world: Object, floors: Array, near: Array) -> Array:
 const HIDE_LOW := 0.12
 const HIDE_HIGH := 2.7
 const HIDE_SLICE := 0.4
-const SLIM_CUTS := 6
+const SLIM_CUTS := 4
 
 ## What `box`, a mesh's box `local` placed by `at`, hides from: a thin plate turned slantwise (a mirror's glass) fills little of the
 ## box round it, so it is that box cut across its length where the cuts together cover less than half of it.
@@ -364,13 +364,13 @@ static func find(spec: Dictionary, floors: Array, things: Array, taken: Array) -
 			var y := at.y
 			for f: Dictionary in home:
 				if (f.rect as Rect2).has_point(centre): y = float(f.y)
-			if not level.has(y): level[y] = [home.filter(func(f: Dictionary) -> bool: return absf(float(f.y) - y) < 0.06), close_all.filter(func(thing: Dictionary) -> bool: return _at_height(thing, y))]
+			if not level.has(y): level[y] = [home.filter(func(f: Dictionary) -> bool: return absf(float(f.y) - y) < 0.06), close_all.filter(func(thing: Dictionary) -> bool: return _at_height(thing, y)), behind.filter(func(thing: Dictionary) -> bool: return absf(float(thing.y) - y) < 0.06).map(func(thing: Dictionary) -> Rect2: return thing.rect)]
 			var astray := spec.has("by") and _astray(rect, spec.by)
 			if astray and offset.length() + float(end) * 10.0 + 100.0 >= float(best.cost): continue
 			var found := clash(rect, y, level[y][0], level[y][1], gap, ceili(float(best.cost) / 100.0) if is_finite(float(best.cost)) else 1 << 30)
 			if astray: found.append("%.1f m from what it belongs to" % float(spec.by.reach))
 			var cost := float(found.size()) * 100.0 + offset.length() + float(end) * 10.0
-			var unseen := _covered(rect, y, behind) if cost < float(best.cost) and not behind.is_empty() else 0.0
+			var unseen := _covered(rect, level[y][2]) if cost < float(best.cost) and not behind.is_empty() else 0.0
 			cost += HIDDEN_COST * unseen
 			if cost < float(best.cost): best = {"cost": cost, "at": Vector3(centre.x, y, centre.y), "rect": rect, "clash": found, "hidden": unseen}
 			if found.is_empty() and behind.is_empty(): break
@@ -382,19 +382,21 @@ static func _astray(rect: Rect2, by: Dictionary) -> bool:
 	var middles := rect.grow(-minf(rect.size.x, rect.size.y) * 0.5)
 	return (by.at as Vector2).distance_to((by.at as Vector2).clamp(middles.position, middles.end)) > float(by.reach)
 
-## How much of a spot `rect` at `y` the things of hidden() cover: up to 1 at HIDDEN_FULL of a tile, then a little more for each
+## How much of a spot `rect` the rects of hidden() at its height, `behind`, cover: up to 1 at HIDDEN_FULL of a tile, then a little more for each
 ## further share of one, so the least hidden of several hidden spots wins. Parts of one thing hide the same floor, so it is counted
 ## in points of the spot, HIDDEN_POINTS along a tile.
-static func _covered(rect: Rect2, y: float, behind: Array) -> float:
-	var over: Array = behind.filter(func(thing: Dictionary) -> bool: return absf(float(thing.y) - y) < 0.06 and rect.intersects(thing.rect))
+static func _covered(rect: Rect2, behind: Array) -> float:
+	var over: Array[Rect2] = []
+	for hidden_rect: Rect2 in behind:
+		if rect.intersects(hidden_rect): over.append(hidden_rect)
 	if over.is_empty(): return 0.0
 	var step := minf(rect.size.x, rect.size.y) / float(HIDDEN_POINTS)
 	var covered := 0
 	for x: int in range(roundi(rect.size.x / step)):
 		for z: int in range(roundi(rect.size.y / step)):
 			var point := rect.position + Vector2(float(x) + 0.5, float(z) + 0.5) * step
-			for thing: Dictionary in over:
-				if not (thing.rect as Rect2).has_point(point): continue
+			for hidden_rect: Rect2 in over:
+				if not hidden_rect.has_point(point): continue
 				covered += 1
 				break
 	var share := float(covered) / float(HIDDEN_POINTS * HIDDEN_POINTS)
@@ -466,8 +468,14 @@ static func near(thing: Dictionary, at: Vector2, reach: float) -> bool:
 
 ## Its place, then rings of `step` in eight directions, nearest first.
 ## With `fine`, eight more directions between those, a ring's own distance
-## out, and every offset in order of its true distance.
+## out, and every offset in order of its true distance. Each kind is made once.
+static var _offsets: Dictionary = {}
 static func offsets(step: float, rings: int, fine: bool = false) -> Array[Vector2]:
+	var kind := [step, rings, fine]
+	if not _offsets.has(kind): _offsets[kind] = _offsets_of(step, rings, fine)
+	return _offsets[kind]
+
+static func _offsets_of(step: float, rings: int, fine: bool) -> Array[Vector2]:
 	var found: Array[Vector2] = [Vector2.ZERO]
 	for ring in range(1, rings + 1):
 		for direction: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN, Vector2(1, -1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:

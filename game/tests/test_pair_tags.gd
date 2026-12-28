@@ -57,8 +57,8 @@ const FLOORS := [Color("e9dcc0"), Color("6b5240"), Color("9cb86a"), Color("f2a07
 const LIGHT := 0.9
 ## How near two layers may lie before the depth buffer cannot tell them apart (COPLANAR).
 const Lint = preload("res://tests/test_dressing_lint.gd")
-## Laying out a stage's tiles stays under this (headless, the whole stage),
-## reading every mesh the world drew near a place (FloorSpots.drawn) included.
+## Laying out a stage's tiles stays under this (headless, the whole stage): from the places baked with its links, or
+## for an older version found afresh, reading every mesh the world drew near a place (FloorSpots.drawn) included.
 const BUILD_BUDGET_USEC := 300000
 var checks := 0
 var failures := 0
@@ -346,7 +346,8 @@ func _pure() -> void:
 func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	var where := "%s %s" % [key, world.displayed_stage_id]
 	var tags = world.pair_tags
-	# The first read lays the stage out.
+	# The first read lays the stage out, its links up already as the game has them (island_world _present_stage_marks).
+	world.control_links.links()
 	var started := Time.get_ticks_usec()
 	var placed: Array[Dictionary] = tags.placed()
 	var spent := Time.get_ticks_usec() - started
