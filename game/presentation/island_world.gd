@@ -1268,6 +1268,8 @@ func _fold_static_scenery() -> Dictionary:
 		# Pipes still to be laid at the first present read the boxes of the
 		# meshes the terrain draws now, before they fold into batches.
 		control_links.before_fold()
+		# A finished chapter's last scene may take a while to rebuild: its letters fold as they do in play, not after.
+		if _marks_fold() and not home_view: lay_marks()
 		_fold_job = StaticBatch.start(terrain, owners, _fold_options())
 		if _fold_job.is_empty(): return {}
 		_fold_held_usec = frame_budget_usec(DisplayServer.screen_get_refresh_rate(), 0)
@@ -1899,6 +1901,11 @@ func _build_stage_marks(view: Dictionary, tag_view: Dictionary = {}) -> void:
 	control_links.prepare(tagged, ControlLinks.bake_path(_chapter_key(), displayed_stage_id))
 	owner_marks.build(tagged)
 	pair_tags.prepare(tagged)
+
+## Lays the shown stage's links and letters now instead of at the first present, so they fold with its scenery.
+func lay_marks() -> void:
+	control_links.lay()
+	pair_tags.lay()
 
 ## What a world adds beside its route barriers before the marks are placed
 ## (cooperative_world's ball rings). Nothing by default.

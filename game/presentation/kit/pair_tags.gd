@@ -487,6 +487,10 @@ static func colour_of(index: int) -> Color:
 func prepare(view: Dictionary) -> void:
 	_view = view
 
+## Lays the stage out now instead of at its first present (island_world lay_marks).
+func lay() -> void:
+	_ensure_built()
+
 func _ensure_built() -> void:
 	if _view.is_empty(): return
 	var view := _view
