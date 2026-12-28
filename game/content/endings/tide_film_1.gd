@@ -50,7 +50,7 @@ const GRIP := [-0.4, -0.245, 0.336]
 ## Where a card's foot is, held by its top edge.
 const PAW := [-0.03, -0.4, 0.5]
 ## The bare side of its shell, from its feet.
-const ON_CRAB := [0.129, 0.578, 0.117]
+const ON_CRAB := [0.129, 0.61, 0.075]
 const CARRIED := [-0.69, 0.08, 0.06]
 ## It turns with him from IN_FROM to ELDER_FACES, and is square on the bench after it.
 const SQUARE := -60.0
@@ -62,7 +62,7 @@ const RED := "d9574a"
 
 const DATA := {
 	"origin": "level",
-	"touches": [["keeper", "boat"], ["otter", "boat"], ["elder", "grip"]],
+	"touches": [["keeper", "boat"], ["otter", "boat"], ["elder", "grip"], ["otter", "card"]],
 	"cast": {"fallback": "left"},
 	"props": {
 		"elder": {"shape": "placed", "talker": "elder", "stays": true},
@@ -75,8 +75,8 @@ const DATA := {
 		"rope": {"shape": "rope", "from": "bell", "hangs": CLAPPER, "to": "grip", "length": 1.45, "stays": true},
 		"bench": {"shape": "kit", "spec": {"kind": "bench", "size": 1.25}, "at": BENCH, "stays": true},
 		"cloth": {"shape": "kit", "spec": {"kind": "rug", "width": 176, "depth": 76, "color": RED}, "at": [18.6, 0.0, CLOTH_Z], "stays": true},
-		"basket": {"shape": "model", "model": SCHOOL, "part": "lunch_basket", "colors": WICKER, "scale": 1.3, "at": [22.5, 0.1, 3.4], "rot": [0, SQUARE, 0], "stays": true},
-		"lid": {"shape": "model", "model": SCHOOL, "part": "lunch_basket_lid", "colors": WICKER, "scale": 1.3, "ride": "basket", "at": [22.5, 0.331, 3.4], "rot": [0, SQUARE, 0], "stays": true},
+		"basket": {"shape": "model", "model": SCHOOL, "part": "lunch_basket", "colors": WICKER, "scale": 1.3, "at": [22.5, 0.1, 3.4], "rot": [0, SQUARE, 0], "shown": false, "stays": true},
+		"lid": {"shape": "model", "model": SCHOOL, "part": "lunch_basket_lid", "colors": WICKER, "scale": 1.3, "ride": "basket", "at": [22.5, 0.331, 3.4], "rot": [0, SQUARE, 0], "shown": false, "stays": true},
 		"egg": {"shape": "model", "model": SCHOOL, "part": "boiled_egg", "colors": EGG, "at": [18.6, 0.5, 2.98], "shown": false, "scale": 1.05, "stays": true},
 		"apple_1": {"shape": "model", "model": BITS, "part": "apple", "colors": FOOD, "at": [18.6, 0.5, 2.98], "rot": [0, 0, 0], "shown": false, "scale": 1.05, "stays": true},
 		"sandwich_1": {"shape": "model", "model": BITS, "part": "sandwich", "colors": FOOD, "at": [18.6, 0.5, 2.98], "rot": [0, 0, 0], "shown": false, "scale": 1.05, "stays": true},
@@ -92,20 +92,14 @@ const DATA := {
 		"spoon_3": {"shape": "model", "model": BITS, "part": "spoon", "colors": FOOD, "at": [18.6, 0.5, 2.98], "rot": [0, 90, 0], "shown": false, "scale": 1.8, "stays": true},
 		"lamp": {"shape": "kit", "spec": {"kind": "lantern", "size": 1.35}, "at": [21.7, SAND, 1.8], "stays": true},
 		"pool": {"shape": "kit", "spec": {"kind": "light_pool", "radius": 130}, "at": [19.6, 0.02, 3.5], "stays": true},
-		"card": {"shape": "model", "model": BITS, "part": "card", "colors": {"paper": "f4ecd8", "ink": "6a4bb5"}, "at": [15.65, 0.4, 2.6], "hand": {"part": "ArmL", "at": PAW}},
-		"print": {"shape": "kit", "spec": Tide.PICTURE, "on": "crab", "part": "Shell", "at": ON_CRAB, "rot": [38, 0, 0], "shown": false},
+		"card": {"shape": "model", "model": BITS, "part": "card", "colors": {"paper": "f4ecd8", "ink": "6a4bb5"}, "at": [15.65, 0.4, 2.6], "rot": [0, 180, 0], "hand": {"part": "ArmL", "at": PAW}, "shown": false},
+		"print": {"shape": "kit", "spec": Tide.PRINTS, "on": "crab", "part": "Shell", "at": ON_CRAB, "rot": [32, 0, 0], "shown": false},
 	},
 	"steps": [
 		{"do": "camera", "frame": ["carrier", "other"], "margin": 1.3, "time": 0.8},
 		{"do": "pose", "who": "carrier", "face": "happy", "hop": 0.3, "for": 1.2},
 		{"do": "pose", "who": "other", "face": "happy", "hop": 0.3, "for": 1.2},
 		{"do": "wait", "time": 1.2},
-		# Once the view is close on the pips: from the level's own they would be seen to jump.
-		{"do": "actor", "id": "elder", "to": [23.5, SAND, 3.4], "speed": 900.0, "toward": IN_FROM, "parts": {"Lunch": false}},
-		{"do": "actor", "id": "crab", "to": CRAB_SPOT, "speed": 900.0, "toward": CRAB_FACES},
-		{"do": "actor", "id": "keeper", "to": ASIDE, "speed": 900.0, "toward": ELDER_SPOT},
-		{"do": "actor", "id": "otter", "to": OTTER_SPOT, "speed": 900.0, "toward": ELDER_FACES},
-		{"do": "prop", "id": "card", "follow": "otter", "hold": [0.0, 0.06, 0.46]},
 		{"do": "face", "who": "carrier", "toward": BENCH},
 		{"do": "face", "who": "other", "toward": BENCH},
 		{"do": "wait", "time": 0.4},
@@ -114,8 +108,14 @@ const DATA := {
 		{"do": "walk", "who": "other", "to": [-9.0, 0.0, 3.2], "via": [[-10.3, UP, 1.15], [-10.3, 0.0, 2.35]], "together": true},
 		{"do": "wait", "time": 0.45},
 		{"do": "walk", "who": "carrier", "to": [-9.75, 0.0, 3.6], "via": [[-10.8, UP, 1.15], [-10.8, 0.0, 2.35]]},
-		# Further along the same walk, over the rock and down its steps.
-		{"do": "prop", "id": "basket", "follow": "elder", "hold": CARRIED},
+		# Further along the same walk, over the rock and down its steps, and whoever waits there in place as the view cuts to it.
+		{"do": "actor", "id": "elder", "to": [23.5, SAND, 3.4], "speed": 900.0, "toward": IN_FROM, "together": true, "parts": {"Lunch": false}},
+		{"do": "actor", "id": "crab", "to": CRAB_SPOT, "speed": 900.0, "toward": CRAB_FACES, "together": true},
+		{"do": "actor", "id": "keeper", "to": ASIDE, "speed": 900.0, "toward": ELDER_SPOT, "together": true},
+		{"do": "actor", "id": "otter", "to": OTTER_SPOT, "speed": 900.0, "toward": ELDER_FACES, "together": true},
+		{"do": "prop", "id": "card", "follow": "otter", "hold": [0.0, 0.06, 0.46], "show": true},
+		{"do": "prop", "id": "basket", "follow": "elder", "hold": CARRIED, "show": true},
+		{"do": "prop", "id": "lid", "show": true},
 		{"do": "camera", "at": [18.4, 0.45, 2.75], "size": 3.5, "time": 0.0},
 		{"do": "move", "who": "other", "to": [17.15, UP, 0.75], "time": 0.0, "carried": true},
 		{"do": "move", "who": "carrier", "to": [16.75, UP, 0.0], "time": 0.0, "carried": true},

@@ -27,7 +27,9 @@ const FOG := "d6e6e0"
 ## The rocket stands on its own marsh landing, this far along from the desk (x); it is out in the marsh behind the office (z -5.2).
 const RX := 7.3
 ## How a pip has a thing as it goes in there: low, before it.
-const THROUGH := [0.0, 0.36, 0.5]
+const THROUGH := [0.0, 0.36, 0.54]
+## On the way there from over its head.
+const FORWARD := [0.0, 1.0, 0.6]
 ## The rocket is built a little under full size so it does not dwarf the marsh (every rocket part and its landing is drawn at this scale).
 const S := 0.8
 ## Where the fuel tank's hoses meet the rocket and the tank (models/marsh_rocket.py, model metres): each hose leaves its nozzle and is turned
@@ -296,7 +298,9 @@ const DATA := {
 		{"do": "wait", "time": 1.0},
 		# Up the steps and in at the hatch, the pipsport with the carrier, held low before it: it goes in under the arch, not through
 		# it. Each fades into the dark inside as it passes the hatch.
-		{"do": "prop", "id": "pipsport", "follow": "carrier", "hold": THROUGH, "time": 0.6},
+		{"do": "prop", "id": "pipsport", "follow": "carrier", "hold": FORWARD, "time": 0.3},
+		{"do": "wait", "time": 0.3},
+		{"do": "prop", "id": "pipsport", "follow": "carrier", "hold": THROUGH, "time": 0.35},
 		{"do": "walk", "who": "carrier", "via": [[RX, -0.12, -3.28], [RX, 0.05, -3.64]], "to": [RX, 0.26, -4.08]},
 		{"do": "walk", "who": "carrier", "to": [RX, 0.26, -4.5], "speed": 0.9, "together": true},
 		{"do": "pose", "who": "carrier", "fade": 0.0, "time": 0.45},

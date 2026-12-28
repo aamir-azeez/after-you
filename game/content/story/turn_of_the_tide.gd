@@ -17,8 +17,9 @@ const LUNCH := {"Lunch": [{"kind": "story_bit", "model": "school_bits", "part": 
 ## The colour of the prints.
 const PRINT := "8d74a4"
 
-## On the end of the stamp, and what it prints.
-const PICTURE := {"kind": "stamp_print", "stamp": "turn-of-the-tide", "width": 15.5}
+## What the picture end of the stamp prints, and that picture on it, a hair off its plate.
+const PRINTS := {"kind": "stamp_print", "stamp": "crab", "width": 14.8}
+const PICTURE := {"kind": "stamp_print", "stamp": "crab", "width": 14.8, "y": 0.4}
 const DATA := {
 	"opening": "tide_film_2",
 	"ending": "tide_film_1",
