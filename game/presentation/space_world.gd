@@ -433,22 +433,29 @@ func _free_cover() -> void:
 	if _cover != null and is_instance_valid(_cover.root): _cover.root.queue_free()
 	_cover = null
 
-## Out past all the floors, on what floats beside them, the pip has the view come after it: the further from the nearest floor it
-## stands, the nearer it is to the middle.
+## On what floats beside the floors, and out past them all, the pip has the view come after it: the further from the nearest floor
+## it is, the nearer to the middle.
 const OUT_PULL := 1.2
+## Whether the live pip last stood on what floats: so till it comes down on something else.
+var _on_adrift := false
+func _present_follow(state: Dictionary, immediate: bool) -> void:
+	var on := str(state.players.get(_camera_slot(str(state.get("active_slot", _active_player))), {}).get("surface_id", ""))
+	if not on.is_empty() and on != "on:p0" and on != "on:p1": _on_adrift = Adrift.is_adrift(on.trim_prefix("on:"))
+	super._present_follow(state, immediate)
+
 func _follow_limits() -> Array[Vector2]:
 	var limits := super._follow_limits()
 	var floors := _floors_rect()
 	var at := _focus_point()
 	var inset: Array = _follow_data().get("inset", [3.0, 1.5])
-	if floors.has_point(Vector2(at.x, at.z)): return limits
-	var out := INF
+	if not _on_adrift and floors.has_point(Vector2(at.x, at.z)): return limits
+	var out := 100.0
 	for island: Dictionary in _ground():
 		var r: Array = island.rect_cm
 		out = minf(out, maxf(maxf(float(r[0]) / 100.0 - at.x, at.x - float(r[2]) / 100.0), maxf(float(r[1]) / 100.0 - at.z, at.z - float(r[3]) / 100.0)))
 	for axis in range(2):
 		var here := at.x if axis == 0 else at.z
-		var off := maxf(float(inset[axis]) - out * OUT_PULL, 0.0)
+		var off := maxf(float(inset[axis]) - maxf(out, 0.0) * OUT_PULL, 0.0)
 		limits[0][axis] = minf(limits[0][axis], here + off)
 		limits[1][axis] = maxf(limits[1][axis], here - off)
 	return limits
