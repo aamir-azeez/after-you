@@ -36,7 +36,7 @@ const SOLIDS := {
 	"whirligig": [[0, 0, 9, 105]],
 	"moon_cottage": [[0, 0, 80, 92], [0, 0, 58, 116], [0, 0, 30, 136]],
 	"moon_bench": [[-34, 0, 15, 30], [0, 0, 15, 30], [34, 0, 15, 30]],
-	"float_rock": [[0, 0, 29, 24]],
+	"float_rock": [[0, 0, 24, 23]],
 	"cloud": [[0, 0, 26, 25], [32, 3, 18, 17], [-31, 4, 16, 16]],
 	"parasol": [[0, 0, 9, 120], [0, 0, 74, 152, 1], [0, 0, 34, 172, 1]],
 	"sunflower": [[0, 0, 8, 80]],
@@ -90,7 +90,9 @@ static func solid(spec: Dictionary) -> Array:
 	if DOMES.has(kind): return _dome(DOMES[kind], size)
 	var turn := deg_to_rad(float(spec.get("rot", 0.0)))
 	var found: Array = []
-	for circle: Array in SOLIDS.get(kind, Sets.row(kind).get("solid", [])):
+	var row := Sets.row(kind)
+	var own: Array = row.solids[posmod(int(spec.get("variant", 0)), row.solids.size())] if row.has("solids") else row.get("solid", [])
+	for circle: Array in SOLIDS.get(kind, own):
 		var off := Vector2(float(circle[0]), float(circle[1])) * size
 		var foot := [roundi(off.x * cos(turn) + off.y * sin(turn)), roundi(off.y * cos(turn) - off.x * sin(turn)), roundi(float(circle[2]) * size)]
 		if circle.size() < 4:

@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## A set gives MODEL (its GLB, "" when all its parts are paper), COLORS (slot colours over the space kit's own) and KINDS (space_set.gd says a row's fields). Here a row may also say:
 ##   "colors" {slot: colour}: its own over the set's, so one model gives several kinds
-##   "solid"  its shape to stand on, as content/space/kit.gd SOLIDS gives it; [] is walked through
+##   "solid"  its shape to stand on, as content/space/kit.gd SOLIDS gives it; [] is walked through ("solids": one for each of its variants)
 ##   "goal"   {"back" (m behind the plate), "sign" (m up), "sign_back"? (the need sign's own m behind it, "back" by default)}: its name
 ##            is a goal style, stood behind the plate
 ##   "item"   {"material" (the sound it makes), "foot" [x, z] m, "size", "overhead"?: the most its half width is over a head, m}: its name is a carried item's style

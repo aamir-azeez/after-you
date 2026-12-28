@@ -22,7 +22,7 @@ const KINDS := {
 	"04_barrier": {"half": Vector3(0.2, 2.85, 0.9), "parts": ["gate_post", {"part": "booth_arm", "at": [0, 0.72, 0.1], "size": 1.36, "rot": -90, "works": {"off": -0.95, "on": 1.15}}], "lever": {"beside": [0.42, 0.62]}, "solid": [[0, 0, 12, 82]]},
 	"04_booth": {"half": Vector3(1.05, 0.65, 2.32), "parts": ["booth", {"part": "booth_window"}], "solid": [[-34, 0, 48, 232], [34, 0, 48, 232]]},
 	"04_bags": {"half": Vector3(0.5, 0.3, 0.98), "tint": "case", "parts": [{"part": "bag_c"}, {"part": "bag_a", "at": [-0.04, 0.41, 0], "rot": 6}], "solid": [[-20, 0, 18, 83], [20, 0, 18, 83]]},
-	"04_bag": {"half": Vector3(0.36, 0.15, 0.61), "tint": "case", "variants": [["bag_a"], ["bag_b"], ["bag_c"]], "solid": [[-15, 0, 15, 42], [15, 0, 15, 42]]},
+	"04_bag": {"half": Vector3(0.36, 0.15, 0.61), "tint": "case", "variants": [["bag_a"], ["bag_b"], ["bag_c"]], "solids": [[[-15, 0, 15, 42], [15, 0, 15, 42]], [[-11, 0, 14, 56], [11, 0, 14, 56]], [[-18, 0, 15, 37], [18, 0, 15, 37]]]},
 	"04_plane": {"half": Vector3(2.35, 1.9, 2.3), "parts": ["plane", {"part": "plane_nose", "at": [-0.88, 1.67, 0]}], "solid": []},
 	"04_ring": {"half": Vector3(0.42, 0.42, 0.24), "tint": "red", "parts": ["ring"]},
 	"04_goose": {"half": Vector3(0.17, 0.32, 0.66), "parts": [{"part": "goose", "how": {"move": "squash", "near": 0.9, "again": 2.4}}], "solid": []},
