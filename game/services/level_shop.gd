@@ -1,6 +1,7 @@
 extends Node
 ## What a solo level needs of Main to buy and use an item (presentation/item_buy.gd's host): Main frees itself when the level
 ## opens, so it hands over who is signed in, and the level gets a wardrobe client of its own. A room has Main itself.
+const Index = preload("res://content/chapters/index.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
 const Whistles = preload("res://services/whistles.gd")
@@ -12,9 +13,10 @@ var _level: Node
 var _scope := {}
 var _client: RefCounted
 
-## Main, about to open a level; null when the level did not open. Kept as values: nothing of Main lives on.
+## Main, about to open a level; null when the level did not open. Kept as values: nothing of Main lives on. Only with the story
+## on: nothing is asked for in a level before that.
 static func hand_over(main: Node) -> void:
-	_next = {} if main == null else {"scope": main._names_scope(), "base_url": main.api.base_url, "player_id": main.api.player_id, "device_token": main.api.device_token}
+	_next = {} if main == null or not Index.story_on() else {"scope": main._names_scope(), "base_url": main.api.base_url, "player_id": main.api.player_id, "device_token": main.api.device_token}
 
 ## The level's own, or null when nobody was signed in.
 static func take(level: Node) -> Node:
