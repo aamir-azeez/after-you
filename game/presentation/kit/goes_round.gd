@@ -1,7 +1,7 @@
 extends RefCounted
-## A drawn pip and somebody who stands where it walks (a level's characters, kit/talker.gd "body"): it stops at them, and once it
-## has somewhere to be past them it goes round, on the side that has floor. Whoever stands there never moves. Presentation
-## only: the engine, recordings and every fingerprint have nobody there. Worked out from where the pip was drawn last, so live
+## A drawn pip and what stands where it walks (a level's characters, kit/talker.gd "body", the posts of a bell or a rope bridge, a
+## winch, an item on the floor): it stops at it, and once it has somewhere to be past it it goes round, on the side that has
+## floor. Whatever stands there never moves. Presentation only: the engine, recordings and every fingerprint have nothing there. Worked out from where the pip was drawn last, so live
 ## play, a turn played back and a replay share it.
 
 const PIP := preload("res://services/ending_way.gd").PIP
@@ -13,9 +13,13 @@ const TALL := 1.0
 const LOOKS := 0.3
 ## A pip this far (m) from where it should be was put there, it did not walk.
 const PUT := 2.0
+## A pip within this (the cosine) of the way a post lets it in comes in there, and no nearer than this (m).
+const INWARD := 0.5
+const LET_IN := 0.05
 
 ## Where a pip drawn at `from`, about to be drawn at `next` on its way to `target`, is drawn instead. `stands`: [[where, how far
-## its body reaches]]; `floored`: (spot) -> whether a pip is drawn on a floor there.
+## its body reaches]], for a post right beside a spot for pips also the way there from it (Vector2): on that side a pip stands as
+## near as its place is. `floored`: (spot) -> whether a pip is drawn on a floor there.
 static func past(from: Vector3, next: Vector3, target: Vector3, stands: Array, delta: float, floored: Callable) -> Vector3:
 	if from.distance_to(target) > PUT: return next
 	for each: Array in stands:
@@ -25,9 +29,11 @@ static func past(from: Vector3, next: Vector3, target: Vector3, stands: Array, d
 		var was := Vector2(from.x - at.x, from.z - at.z)
 		if was.length() > room + NEAR: continue
 		var to := Vector2(next.x - at.x, next.z - at.z)
+		if each.size() > 2 and was.dot(each[2]) > was.length() * (each[2] as Vector2).length() * INWARD: room = clampf(Vector2(target.x - at.x, target.z - at.z).length(), LET_IN, room)
 		var step := minf(was.distance_to(to), FAST * delta)
 		to = was.move_toward(to, step)
-		if to.length() < room: to = _round(was, Vector2(target.x - at.x, target.z - at.z), room, step, at, floored)
+		# One who is in there already (it set the item down) walks straight out.
+		if to.length() < room and to.length() < was.length(): to = _round(was, Vector2(target.x - at.x, target.z - at.z), room, step, at, floored)
 		next = Vector3(at.x + to.x, next.y, at.z + to.y)
 	return next
 

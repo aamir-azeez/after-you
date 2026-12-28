@@ -34,6 +34,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
+const Way = preload("res://services/ending_way.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Sets = preload("res://content/space/sets.gd")
@@ -70,8 +71,16 @@ const ICON_VIEW_DEFAULT := {"tilt": 20.0, "yaw": -20.0}
 const ICON_VIEW := {"lens": {"tilt": 68.0, "yaw": -20.0}}
 ## What a float of a style with no footprint of its own covers on the water (m).
 const DEFAULT_HULL := Vector2(0.3, 0.3)
-## How long a pick-up or a set-down takes between the ground and the head (s).
-const HANDOFF := 0.2
+## How long a pick-up or a set-down takes between the ground and the head (s). It goes out round the pip on the way, this far from
+## its middle and this high over its feet at most (m), never through it; from as high as a head it goes straight.
+const HANDOFF := 0.3
+const ROUND_BY := 0.9
+const ROUND_UP := 0.85
+const LOW := 0.8
+## Nearer than this (m) it lies under the pip, on no side of it.
+const ASIDE := 0.1
+## How far a pip reaches round itself that low (m).
+const FEET := 0.24
 const NAVY := Color("2f3e66")
 const PAPER := Color("b98d5f")
 ## The seed's half height and colour (island_world.gd's seed).
@@ -101,6 +110,8 @@ var _clock := 0.0
 var _place := Vector3.ZERO
 var _from := Vector3.ZERO
 var _handoff_age := HANDOFF
+## Whoever picked it up or set it down last.
+var _hands: SpiritVisual = null
 ## Whether it has been drawn yet: the first showing never eases from the build spot.
 var _shown := false
 ## A handle's pose (fit()): lying, or standing in its socket. Null for other styles.
@@ -204,7 +215,9 @@ func throw_radius() -> float:
 ## spirit's carry point each advance(). Picked up from where it rested, it
 ## rises there over HANDOFF unless `immediate`.
 func carry(actor: SpiritVisual, immediate: bool = true) -> void:
-	if actor != holder: _hand_off(immediate or _flying)
+	if actor != holder:
+		_hands = actor
+		_hand_off(immediate or _flying)
 	# Caught: its flight, tumble and blur stop at once.
 	if throw_look != null and throw_look.flying:
 		throw_look.present(false, _place, true, Parts.CREAM, immediate)
@@ -236,8 +249,19 @@ func _follow() -> void:
 
 func _draw() -> void:
 	_shown = true
-	root.position = _place if _handoff_age >= HANDOFF else _from.lerp(_place, smoothstep(0.0, 1.0, _handoff_age / HANDOFF))
+	root.position = _place if _handoff_age >= HANDOFF else _on_the_way(smoothstep(0.0, 1.0, _handoff_age / HANDOFF))
 	_draw_foam()
+
+## Between the ground and a head: round the pip, on the side it lies or in front of its face.
+func _on_the_way(share: float) -> Vector3:
+	if not is_instance_valid(_hands): return _from.lerp(_place, share)
+	var feet := _hands.position
+	var ground := _from if _from.y < _place.y else _place
+	if ground.y > feet.y + LOW: return _from.lerp(_place, share)
+	var out := Vector3(ground.x - feet.x, 0, ground.z - feet.z)
+	if out.length() < ASIDE: out = Basis(Vector3.UP, _hands.facing.rotation.y) * Vector3.BACK
+	var by := feet + out.normalized() * ROUND_BY + Vector3(0, ROUND_UP, 0)
+	return _from.lerp(by, share).lerp(by.lerp(_place, share), share)
 
 ## Afloat on water standing at `level` (the parent's space) without rest()'s bob: a float placed by its world (a
 ## current's raft glides to its end and bobs by its own clock, kit/pieces/current.gd), `clock` that clock. Its hull's
@@ -301,6 +325,12 @@ func rest(at: Vector3, parent: Node3D, floating: bool, flying: bool = false, imm
 func place(at: Vector3) -> void:
 	_place = at
 	_draw()
+
+## How far whoever walks by keeps off it while it lies on a floor, beyond a pip's own reach (m, kit/goes_round.gd): only the pip's
+## feet are as low as it is.
+func reach() -> float:
+	var covers := footprint(style, Vector2(radius, radius) * 2.0)
+	return FEET + minf(covers.x, covers.y) * 0.5 - Way.PIP
 
 func moving() -> bool:
 	return holder != null or _floating or _handoff_age < HANDOFF

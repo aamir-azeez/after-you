@@ -15,13 +15,19 @@ const HEAD_DROP := 0.24
 const SHADOW_RADIUS := 0.08
 const COLORS := {"base": Color("5f4a38"), "post": Color("8b6a4c"), "brass": Color("a8813f"),
 	"shell": Color("6d8a96"), "glint": Color("f4fbff")}
-## The feet of what stands about with nothing in the level's data to say so, and how far its post reaches round one (m): a walk in a
-## scene goes round it (island_world.gd walk_blocks()).
+## The feet of what stands about with nothing in the level's data to say so, and how far its post reaches round one (m) unless it
+## says so itself (stands()): a walk in a scene goes round it (island_world.gd walk_blocks()).
 const STANDS := &"stands_about"
 const REACH := 0.06
+const REACHES := &"stands_reach"
 ## Unlit: warm glass that will shine, and a dark lens that will catch.
 const BULB := Color("efe3bd")
 const LENS := Color("33506e")
+
+## `foot` stands about from now on.
+static func stands(foot: Node3D, reach := REACH) -> void:
+	foot.add_to_group(STANDS)
+	foot.set_meta(REACHES, reach)
 
 ## `shaft` 1 m part of MODEL stretched from `low` to `high` over `at`'s spot.
 static func shaft(at: Vector3, low: float, high: float, colors: Dictionary, parent: Node3D) -> void:
@@ -53,7 +59,7 @@ static func _post(at: Vector3, base: float, axis: float, parent: Node3D, tint: C
 	for slot: String in COLORS: colors[slot] = tint.call(COLORS[slot])
 	var foot := Models.still(MODEL, "post_foot", colors, parent, false)
 	foot.position = Vector3(at.x, base, at.z)
-	foot.add_to_group(STANDS)
+	stands(foot)
 	shaft(at, base + FOOT_TOP, axis - HEAD_DROP, colors, parent)
 	ContactShadows.post(parent, at + Vector3(0, base, 0), SHADOW_RADIUS, axis - base)
 	return colors

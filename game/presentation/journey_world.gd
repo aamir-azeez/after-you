@@ -94,6 +94,8 @@ var _seat_last: Dictionary = {}
 ## Rules 20's carried items and floats by id, and the stage's current
 ## (kit/pieces/carried_item.gd, current.gd); none on other rules.
 var _item_pieces: Dictionary = {}
+## The ids of those that lie on a floor.
+var _lying: Dictionary = {}
 ## Those of them inside something a character holds (content/story/seats.gd "wraps").
 var _in_wrap := {}
 ## Those a scene lost for good (lose_item()).
@@ -138,6 +140,7 @@ func show_stage(stage: Dictionary) -> void:
 	for piece: RefCounted in _item_pieces.values():
 		if piece.throw_look != null: drop_throw_look(piece.throw_look)
 	_item_pieces.clear()
+	_lying.clear()
 	_in_wrap.clear()
 	_spot_outlines.clear()
 	_solid_spots.clear()
@@ -1145,6 +1148,7 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 	for id: String in _item_pieces:
 		var item_state: Dictionary = items.get(id, {})
 		_item_decks.erase(id)
+		_lying.erase(id)
 		if item_state.is_empty(): continue
 		var piece: RefCounted = _item_pieces[id]
 		# Away (carried_items.gd): not in the level, so nothing shows.
@@ -1168,9 +1172,14 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 		_fade_item(id)
 		# Resting in a solid spot (a winch, a nest) it sits fitted; anywhere else as it lies.
 		piece.fit(holder.is_empty() and _solid_spots.has(str(item_state.spot)))
+		if holder.is_empty() and not _solid_spots.has(str(item_state.spot)) and not str(item_state.surface_id).is_empty() and not CarriedItems.in_flight(item_state) and not _item_decks.has(id) and not seat is Vector3 and piece.root.visible and _pad_top(_item_point(item_state)) <= 0.0: _lying[id] = true
 	show_wrapped()
 	for spot_id: String in _spot_outlines: _spot_outlines[spot_id].visible = not _filled(spot_id, items)
 	_ride_items()
+
+## An item that lies on a floor is gone round too, so nobody stands on it: not one in a solid spot, on a pad or on something that rides.
+func _posts() -> Array:
+	return super() + _lying.keys().map(func(id: String) -> Array: return [_item_pieces[id].root.position, _item_pieces[id].reach()])
 
 func _reseat(state: Dictionary, immediate: bool = true) -> void:
 	super._reseat(state, immediate)

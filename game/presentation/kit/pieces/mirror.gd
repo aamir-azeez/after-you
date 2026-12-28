@@ -74,7 +74,7 @@ static func build(style: String, at: Vector3, base: float, parent: Node3D, beam:
 	var foot := at + Vector3(0, base, 0)
 	var stand := Models.still(LightPosts.MODEL, parts[0], colors, parent, false)
 	stand.position = foot
-	stand.add_to_group(LightPosts.STANDS)
+	LightPosts.stands(stand)
 	Models.still(LightPosts.MODEL, "glass_boss", colors, parent, false).position = foot + Vector3(0, HAND_AT.y, 0)
 	LightPosts.shaft(at, base + 0.12, beam - COLLAR_DROP, {"post": colors.frame}, parent)
 	ContactShadows.post(parent, foot, LightPosts.SHADOW_RADIUS, beam - base)

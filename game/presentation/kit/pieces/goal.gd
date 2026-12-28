@@ -58,6 +58,7 @@ const Sets = preload("res://content/space/sets.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
 const GoalNeeds = preload("res://presentation/kit/goal_needs.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
+const Way = preload("res://services/ending_way.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 ## A goal whose radius is at least this (m) has the grown plate: two regular
 ## pad boards side by side, the whole squircle inside the goal's counted
@@ -124,6 +125,8 @@ const STANDS := {
 	"window": [Rect2(-0.46, -0.52, 0.92, 0.12)],
 	"walled_window": [Rect2(-0.93, -0.55, 1.86, 0.15)],
 }
+## Of those a post is no wider than this (m).
+const POST_MOST := 0.4
 ## A lit goal's light, before the look's lamp scale (kit/look.gd lamp_energy).
 const LIGHT_ENERGY := 1.2
 const STYLES := ["bell", "harbour_lantern", "crest", "window", "walled_window", "planter"]
@@ -198,6 +201,19 @@ func set_lit(on: bool, immediate: bool = false) -> void:
 ## The rects of what stands up from its floor, in the parent's space.
 func stands() -> Array:
 	return STANDS.get(style, []).map(func(rect: Rect2) -> Rect2: return Rect2(rect.position + Vector2(root.position.x, root.position.z), rect.size))
+
+## Its posts, for whoever walks by (kit/goes_round.gd), in the parent's space: [[where, how far it reaches, the way to the half
+## beside it]], never so far that a pip between two of them is moved.
+func posts() -> Array:
+	var found: Array = []
+	for rect: Rect2 in STANDS.get(style, []):
+		if maxf(rect.size.x, rect.size.y) > POST_MOST: continue
+		var post := rect.get_center()
+		var reach := minf(rect.size.x, rect.size.y) * 0.5
+		if absf(post.x) > 0.01: reach = minf(reach, absf(post.x) - Way.PIP - 0.01)
+		var half: Vector3 = pads["p0" if post.x < 0.0 else "p1"].at
+		found.append([root.position + Vector3(post.x, 0, post.y), reach, Vector2(half.x, half.z) - post])
+	return found
 
 ## Whether a goal shows lit in `state`: its stage done (objective_done) and
 ## over (complete), so it lights and rings once, with both pips there.
