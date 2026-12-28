@@ -113,20 +113,21 @@ func _navigate(key: String) -> void:
 	_check(back_to.mode == "journey" and is_instance_valid(back_to.journey_flow.picker),"A solo chapter's Back opens the chapter list: " + key)
 
 func _chapter_solo(app: Node, key: String) -> Button:
-	## The world picker shows each chapter as one line that opens to its title,
-	## a Free to play or Full Journey caption and one Play button, which opens
-	## the chapter solo. Return that button.
+	## The world picker shows each chapter as one tile whose picture opens it solo
+	## and whose screen reader label says its title and Free to play or Full Journey.
+	## Return that tap.
 	var item := Registry.descriptor(key)
 	var picker: Control = app.journey_flow.picker
 	if picker == null: return null
 	var play := Driver.button(picker,key)
-	var row: Node = picker.row_for(key)
+	var row: Node = picker.tile_for(key)
 	if play == null or row == null: return null
 	var title: Label = row.find_child("Title",true,false)
-	var access: Label = row.find_child("Caption",true,false)
-	if title == null or title.text != str(item.title) or access == null: return null
-	if not access.text.begins_with(_access(app,key) if _paid(key) else "Free to play"): return null
-	if play.get_meta("completion_variant","") != "solo": return null
+	if title == null or title.text != str(item.title): return null
+	# A level bought with Fruits has no access words once it is open.
+	var access := _access(app,key) if _paid(key) else "Free to play"
+	if not access.is_empty() and not play.accessibility_name.contains(access): return null
+	if not play.accessibility_name.ends_with(" · Solo"): return null
 	return play
 
 func _button(node: Node, label: String) -> Button:

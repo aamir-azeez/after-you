@@ -203,13 +203,12 @@ func _online_chooser() -> void:
 			_check(host!=null and Rect2(Vector2.ZERO,Vector2(size)).encloses(host.get_global_rect()),"Host a room is on screen at "+str(size))
 			hub.open_chapter_picker()
 			await process_frame
-			var first: Control = hub._picker.row_for(Registry.FIRST_STEPS)
-			var relay: Control = hub._picker.row_for(Registry.RELAY)
-			Driver.button(hub._picker,Registry.FIRST_STEPS)
-			var first_tag := (first.find_child("Caption",true,false) as Label).text if first != null else ""
+			var first: Control = hub._picker.tile_for(Registry.FIRST_STEPS)
+			var relay: Control = hub._picker.tile_for(Registry.RELAY)
+			var first_tag := str(Driver.button(hub._picker,Registry.FIRST_STEPS).accessibility_name) if first != null else ""
 			_check(first != null and first_tag.contains("unavailable online") != enabled,"The hub picker tags First Steps only while the service lacks it")
 			var relay_play := Driver.button(hub._picker,Registry.RELAY)
-			_check(relay != null and not (relay.find_child("Caption",true,false) as Label).text.contains("unavailable online"),"Relay stays available when the new chapter is not enabled")
+			_check(relay != null and not relay_play.accessibility_name.contains("unavailable online"),"Relay stays available when the new chapter is not enabled")
 			if relay != null: relay_play.pressed.emit()
 			await process_frame
 			_check(hub.selected_key()==Registry.RELAY and not hub._picker_page.visible and not _find_button(hub,"Host a room").disabled,"Picking Relay returns to the host panel ready to host it")

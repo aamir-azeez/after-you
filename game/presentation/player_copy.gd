@@ -926,7 +926,7 @@ const HARD_LOCKED_NOTE := "Finish this chapter to unlock Hard"
 const HARD_OPEN_NOTE := "Hard · No retries"
 # The Chapters page while Hard is on: the pill by its title.
 const HARD_PAGE_PILL := "Hard · no retries"
-# A chapter card's strip for a solo run waiting in the other mode, and its button.
+# A level tile's strip for a solo run waiting in the other mode: its button, and what a screen reader hears.
 const HARD_RUN_WAITING := "Hard run · stage %d of %d"
 const NORMAL_RUN_WAITING := "Normal run · stage %d of %d"
 const HARD_CONTINUE := "Continue Hard"
@@ -947,9 +947,9 @@ const REPLAY_BEFORE_UPDATE := "This replay is from before this level was updated
 const CHAPTER_LOCKED_NOTE := "Finish %s to open this chapter"
 ## Under the last chapter of the world picker (presentation/world_picker.gd).
 const CHAPTERS_COMING_SOON := "More chapters coming soon."
-## The card over Play Solo's lines (presentation/world_picker_continue.gd).
+## A level's tile on the picker (presentation/world_picker_tile.gd): a run's stage, and
+## the word a screen reader hears for a tap that carries it on.
 const CONTINUE_TITLE := "Continue"
-const CONTINUE_NEXT := "Up next"
 const CONTINUE_STAGE := "Stage %d of %d"
 
 static func stage_count(stages: int) -> String:

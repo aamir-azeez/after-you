@@ -348,11 +348,11 @@ func _marks_look() -> void:
 	root.add_child(picker)
 	await process_frame
 	await process_frame
-	var relay_mark: Variant = picker.row_for(KEY).find_child("HardMark", true, false)
-	_check(relay_mark != null and relay_mark.look == HardMode.OPEN and relay_mark.mode == HardMode.SOLO, "A Play Solo line shows its hard solo mark")
-	var tick: Control = picker.row_for(KEY).find_child("ChapterDone", true, false)
+	var relay_mark: Variant = picker.tile_for(KEY).find_child("HardMark", true, false)
+	_check(relay_mark != null and relay_mark.look == HardMode.OPEN and relay_mark.mode == HardMode.SOLO, "A Play Solo tile shows its hard solo mark")
+	var tick: Control = picker.tile_for(KEY).find_child("ChapterDone", true, false)
 	_check(relay_mark != null and not tick.visible and relay_mark.get_index() == tick.get_index() + 1, "The hard mark follows the tick")
-	_check(picker.row_for("high-and-low@2").find_child("HardMark", true, false) == null, "A locked hard play shows no mark")
+	_check(picker.tile_for("high-and-low@2").find_child("HardMark", true, false) == null, "A locked hard play shows no mark")
 	picker.refresh_hard({KEY: {"solo": HardMode.DONE, "together": HardMode.LOCKED}})
 	_check(relay_mark.look == HardMode.DONE, "Marks restyle in place")
 	picker.free()
