@@ -16,8 +16,9 @@ extends SceneTree
 ## - A queued load that connects resources to each other ends while the main
 ##   thread waits for it and draws no frame, and its connections are made.
 ## - A node added to the tree for later (add_later, and SafeArea's turn timer
-##   through it) still joins when the main thread waits for a load inside a
-##   _ready, where the engine runs deferred calls while the root is busy.
+##   through it) still joins when the main thread waits for a load while the
+##   root is busy, as in Main._ready at boot: the engine runs deferred calls
+##   inside that wait.
 ## - Overlapping cold scripts and scenes loaded at once on six threads, the
 ##   queue and the main thread all finish.
 ## test_shared_paths.gd (ai) keeps every other load out of the game's scripts.
@@ -312,11 +313,12 @@ gradient = SubResource("1")
 	while LazyScripts.busy() and Time.get_ticks_msec() < until + 5000: OS.delay_usec(200)
 	_check(LazyScripts.fetch(paths[0]) is GradientTexture1D and LazyScripts.take(paths[0]) is GradientTexture1D, "It loads again the same way")
 
-## Asks for two nodes and then waits for a load, all inside its own _ready.
-class AddsInReady extends Node:
+## Asks for two nodes and then waits for a load, all while the root walks its
+## children (propagate_call), which keeps it busy as at boot.
+class BusyRoot extends Node:
 	var work: Callable
 
-	func _ready() -> void:
+	func ay_busy() -> void:
 		work.call()
 
 func _added_later() -> void:
@@ -329,7 +331,7 @@ func _added_later() -> void:
 	LazyScripts.request(held)
 	gate.entered.wait()
 	await _until(func() -> bool: return LazyScripts._requested)
-	var adds := AddsInReady.new()
+	var adds := BusyRoot.new()
 	adds.work = func() -> void:
 		SafeArea.follow_turns(self)
 		LazyScripts.add_later(root, node)
@@ -339,6 +341,7 @@ func _added_later() -> void:
 		LazyScripts.fetch(other)
 		_check(_log(gate).has("adds_held out"), "The engine ran deferred calls inside the wait")
 	root.add_child(adds)
+	root.propagate_call(&"ay_busy")
 	for frame in 3: await process_frame
 	_check(node.get_parent() == root, "A node asked for while the root is busy joins it")
 	_check(root.find_children("SafeAreaTurns", "Timer", false, false).size() == 1, "The turn timer joins the root")
