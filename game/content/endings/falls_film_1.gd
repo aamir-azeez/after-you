@@ -36,7 +36,6 @@ const DATA := {
 		{"do": "actor", "id": "otter", "path": [ISLE, STOP], "gait": "run", "speed": RUN, "steps": "stone", "together": true},
 		{"do": "camera", "at": [17.0, 0.6, 4.1], "size": 3.0, "time": OVER, "ease": "out"},
 		{"do": "wait", "time": OVER},
-		{"do": "actor", "id": "otter", "parts": {"Wet": true}, "together": true},
 		{"do": "actor", "id": "otter", "toward": [20.0, 0.0, 6.5], "clip": "surprised", "for": 1.2},
 		{"do": "wait", "time": 1.2},
 		{"do": "face", "who": "other", "toward": STOP},

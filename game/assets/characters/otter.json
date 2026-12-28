@@ -3,6 +3,7 @@
  "scale": 0.43,
  "head_color": "8a5239",
  "body": 0.42,
+ "drips": true,
  "eye_nodes": [
   "EyeL",
   "EyeR"

@@ -8,7 +8,7 @@ extends RefCounted
 ##                               talks: a replay, a hard run, a level told before
 ##   "unless": a talk's id       that talk was not had here, in the level as it is open now
 ## The rest is read from the state the world is shown alone, so live play, playback, replay and both phones agree. Between two
-## spots at the same place only the "parts" change ("Wet": it stands there dripping, kit/wet.gd). "wraps": {"item", "part"}: that carried item is inside that part of its
+## spots at the same place only the "parts" change ("Wet": it drips, kit/wet.gd). "wraps": {"item", "part"}: that carried item is inside that part of its
 ## model, and is not drawn by itself while the part shows. "gives": a clip it plays once as a part goes away in play, the
 ## hand-over where no talk has one. "carries": {a name: kit/props.gd rows}: what it has with it, cm from its feet,
 ## z ahead, and a part of it by that name.

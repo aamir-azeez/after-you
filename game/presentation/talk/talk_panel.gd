@@ -132,10 +132,7 @@ func _wide_to(asking: bool) -> float:
 
 ## A longer line (a long name in it) goes a little smaller instead of over the edge.
 func _fit() -> void:
-	var font: Font = words.get_theme_font("font")
-	var font_size := WORDS
-	while font_size > 22 and font.get_multiline_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, _wide_to(_asked) - _text_left() - 50.0, font_size).y > 96.0: font_size -= 1
-	words.add_theme_font_size_override("font_size", font_size)
+	words.add_theme_font_size_override("font_size", Cast.fitted(words.get_theme_font("font"), words.text, Vector2(_wide_to(_asked) - _text_left() - 50.0, 96.0), WORDS, 22))
 
 ## With no sticker (a card on the wall) the words start at the plank's own edge.
 func _text_left() -> float:

@@ -12,6 +12,8 @@ const TalkView = preload("res://presentation/talk/talk_view.gd")
 const TalkSticker = preload("res://presentation/talk/talk_sticker.gd")
 const Feelings = preload("res://presentation/feelings.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const TrailKit = preload("res://presentation/kit/trail_kit.gd")
 const GoesRound = preload("res://presentation/kit/goes_round.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
@@ -44,6 +46,7 @@ func _run() -> void:
 	_goes_round()
 	_changes_clip()
 	_drawings()
+	_drips()
 	_leans()
 	_bobs()
 	print("TALK ACTIONS: %d checks, %d failures" % [checks, failures])
@@ -67,7 +70,7 @@ func _words() -> void:
 	_same(asked.call("<crab:claw_shake>"), ["crab", "claw_shake", ""], "somebody else")
 	_same(asked.call("<crab:claw_shake:blue>"), ["crab", "claw_shake", "blue"], "at somebody else")
 	var text := "Off you go, {name}. Quick!"
-	_same(TalkActions.moved([{"at": 20}, {"at": 4}], text, "Mo").map(func(act: Dictionary) -> int: return act.at), [16, 4], "A name moves only what comes after it")
+	_same(TalkActions.moved([{"at": 20}, {"at": 4}], text, {"name": "Mo"}).map(func(act: Dictionary) -> int: return act.at), [16, 4], "A name moves only what comes after it")
 
 func _lines() -> void:
 	var level := {"scenes": [{"trigger": "open", "lines": [
@@ -80,7 +83,10 @@ func _lines() -> void:
 	_check(not var_to_str(lines).contains("<"), "No page, reply or answer keeps a tag, wherever it is shown")
 	_same(lines.map(func(line: Dictionary) -> int: return line.get("acts", []).size()), [1, 0, 1, 1, 1], "Each page has its own actions")
 	_same([lines[2].text, lines[2].replies[0].text, lines[2].replies[1].text, lines[2].replies[0].then[0].acts[0].do], ["Hm.", "Go", "Stay", "hop"], "A picked answer is done as it is said")
-	_same([TalkCues.words(lines[3], "Mo"), TalkCues.acts(lines[3], "Mo")[0].at, TalkCues.words(lines[3], ""), TalkCues.acts(lines[3], "")[0].at], ["Well, Mo, yes.", 10, "Well yes.", 5], "With a name and without")
+	_same([TalkCues.words(lines[3], {"name": "Mo"}), TalkCues.acts(lines[3], {"name": "Mo"})[0].at, TalkCues.words(lines[3], {}), TalkCues.acts(lines[3], {})[0].at], ["Well, Mo, yes.", 10, "Well yes.", 5], "With a name and without")
+	var both: Dictionary = TalkCues.pages([{"id": "x", "on": "open", "text": "{orange_name}, <nod> {blue_name}! <hop> Go."}])[0]
+	var called := {"orange_name": "Mo", "blue_name": "Ottoline"}
+	_same([TalkCues.words(both, called), TalkCues.acts(both, called).map(func(act: Dictionary) -> int: return act.at)], ["Mo, Ottoline! Go.", [4, 14]], "Both pips' names move what comes after them")
 	_same(lines[4].get("cue", ""), "talk_clonk", "A noise with a tag is still a noise")
 	_same(TalkCues.pages(lines).map(func(line: Dictionary) -> Array: return [line.text, line.get("acts", [])]), lines.map(func(line: Dictionary) -> Array: return [line.text, line.get("acts", [])]), "Read twice it is the same")
 	_same(var_to_str(TalkVoice.plan("crab", lines[0].text, "mad")), var_to_str(TalkVoice.plan("crab", "One. Two.", "mad")), "and it sounds as it did")
@@ -131,6 +137,8 @@ func _wrong() -> void:
 		_same(with.call(bad[0]), ["done, \"%s\": %s" % bad] as Array[String], "%s is found, with its line" % bad[0])
 	var deep := {"scenes": [{"trigger": "done", "lines": [{"choice": "orange", "options": [{"variants": {"calm": "<cane_tap> A"}, "leads_to": [{"speaker": "elder", "variants": {"calm": ["<claw_snap> B"]}, "text_without_name": ["<claw_snap> C"]}]}]}]}]}
 	_same(TalkActions.problems(deep).size(), 3, "In answers, what follows them, every personality and the line without a name")
+	var paired := {"scenes": [{"trigger": "done", "lines": [{"speaker": "blue", "pairs": {"calm": {"calm": ["<hop> A"], "cheery": ["<claw_snap> B"]}, "cheery": {"calm": ["<cane_tap> C"]}}}]}]}
+	_same(TalkActions.problems(paired).size(), 2, "and every pair of them")
 
 ## A character turns, does it once, lands when its row says, and goes back; tapped through it only takes a held pose.
 func _character() -> void:
@@ -688,6 +696,48 @@ func _drawings() -> void:
 		if Cast.PIP_VOICES.has(id): continue
 		for drawn: String in Cast.drawings(id):
 			for file: String in ResourceLoader.list_directory("res://assets/talk/" + id): _check(ResourceLoader.exists("res://assets/talk/%s/%s" % [drawn, file]), "%s has %s" % [drawn, file])
+
+## What drips off a wet character stays where it fell and dries away; nothing of it goes along (kit/wet.gd).
+func _drips() -> void:
+	var otter := Talker.new()
+	root.add_child(otter)
+	otter.setup("otter", 0.0)
+	var wet: Node3D = otter.get_node("Wet")
+	var walk: RefCounted = wet.get_children().filter(func(node: Node) -> bool: return node.has_meta(TrailKit.WALK_META))[0].get_meta(TrailKit.WALK_META)
+	var nodes := wet.find_children("*", "", true, false).size()
+	var spots := func() -> Array: return walk.live_marks().map(func(mark: Array) -> Vector3: return mark[0])
+	var step := func(by: Vector3, frames: int) -> void:
+		for _frame in frames:
+			otter.position += by
+			otter.advance(1.0 / 30.0, PackedVector3Array(), false)
+	# Land up to x 2, then water.
+	var land := Node3D.new()
+	root.add_child(land)
+	ContactShadows.ground(land, Rect2(-1, -1, 3, 2), 0.0, false)
+	var runs: Array = []
+	step.call(Vector3.RIGHT, 1)
+	for _run in 2:
+		otter.position = Vector3.ZERO
+		step.call(Vector3.ZERO, 1)
+		_check(spots.call().is_empty(), "Put somewhere else, it leaves no spots from before")
+		step.call(Vector3(0.04, 0, 0), 45)
+		runs.append(spots.call())
+	_check(runs[0].size() >= 5 and runs[0] == runs[1], "The same way leaves the same spots (%d)" % runs[0].size())
+	step.call(Vector3(0.04, 0, 0), 45)
+	var after: Array = spots.call()
+	_check(after.slice(0, runs[1].size()) == runs[1], "Walking on, the spots stay where they are")
+	_check(after.all(func(at: Vector3) -> bool: return at.x < 2.0 and absf(at.z) < 0.3 and at.y > 0.0 and at.y < 0.05), "All on the floor it walked on, none over water")
+	_check(wet.find_children("*", "", true, false).size() == nodes, "Nothing is made as it drips")
+	step.call(Vector3.ZERO, 240)
+	_check(spots.call().is_empty(), "They dry away")
+	otter.position = Vector3.ZERO
+	step.call(Vector3.ZERO, 120)
+	var stood: Array = spots.call()
+	_check(stood.size() >= 3 and stood.all(func(at: Vector3) -> bool: return Vector2(at.x, at.z).length() < 0.3), "Standing, it makes a patch round its feet")
+	step.call(Vector3(0.04, 0, 0), 30)
+	_check(spots.call().slice(0, stood.size()) == stood, "that stays behind when it goes")
+	otter.free()
+	land.free()
 
 ## How far ahead nobody stands: straight on, from one to another, and not counting whoever is behind or off to a side.
 func _room() -> void:

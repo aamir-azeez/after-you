@@ -1,7 +1,7 @@
 extends RefCounted
 ## The story's letters and hints. Their words are private, so no file of the repo holds them: the story tools write FILE into a
 ## build with the story on.
-##   {"letters": {level id: {"text", "sender", "sign_off", "friend": a friend may sign it instead}},
+##   {"letters": {level id: {"text", "sender", "sign_off", "friend": a friend may sign it instead, "hello": its first line, "ps"}},
 ##    "hints": {a PlayerCopy constant's name: [its steps] or its one line}}
 ## A hint's name with _SOLO after it is the solo wording of that hint. Every version of a level shares its words. With the story
 ## off (Index.STORY), or no file, or no entry, today's words stand.
@@ -18,14 +18,16 @@ static var _words: Dictionary = {}
 ## Today's hint line -> the names in the file that say it.
 static var _names: Dictionary = {}
 
-## What the story puts on a chapter's letter (the fields of Registry.letter it replaces), {} for none.
+## What the story puts on a chapter's letter (the fields of Registry.letter it replaces, and its "hello" and "ps"), {} for none.
+## The pips' names in it are for whoever shows it (services/cast_names.gd called()).
 static func letter(chapter_key: String) -> Dictionary:
 	var own: Dictionary = _of(chapter_key).get("letters", {}).get(_level(chapter_key), {})
 	if str(own.get("text", "")).is_empty(): return {}
 	var told: Dictionary = CastNames.fill_all({"body": str(own.text), "signoff": str(own.get("sign_off", "")), "from": str(own.get("sender", "")),
-		"friend_signs": bool(own.get("friend", false))})
+		"friend_signs": bool(own.get("friend", false)), "hello": str(own.get("hello", "")), "ps": str(own.get("ps", ""))})
 	# A sign-off that already names the sender is not signed a second time.
-	if not told.from.is_empty() and told.signoff.containsn(told.from.get_slice(" ", told.from.get_slice_count(" ") - 1)): told.from = ""
+	if CastNames.names_pip(told.signoff): told.merge({"from": "", "friend_signs": false}, true)
+	elif not told.from.is_empty() and told.signoff.containsn(told.from.get_slice(" ", told.from.get_slice_count(" ") - 1)): told.from = ""
 	return told
 
 ## A line of a chapter's turn as the player reads it: PlayerCopy.from_canonical, with a hint in the story's words when it has

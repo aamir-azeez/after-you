@@ -146,6 +146,7 @@ func setup(id: String, yaw: float) -> void:
 	ContactShadows.mark(body, true)
 	# What it only has at times is out of sight until a scene shows it.
 	for part: String in _meta.get("hidden", []): show_parts({part: false})
+	if bool(_meta.get("drips", false)): show_parts({WET: true})
 	_play("idle")
 	advance(0.0, PackedVector3Array(), true)
 

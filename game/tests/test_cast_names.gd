@@ -1,7 +1,7 @@
 extends SceneTree
 ## One list holds what the characters are called (content/cast_names.json, services/cast_names.gd):
 ## - no other player text types a name, and a PlayerCopy line with a placeholder is filled wherever a screen uses it;
-## - every talk still fits its panel, bubble, moment and reply with the names in it;
+## - every talk still fits its panel, bubble, moment and reply with the names in it, the pips' at the longest a player's can be;
 ## - other names in the list reach a talk, a button and a level summary, with none of the old ones left.
 const CastNames = preload("res://services/cast_names.gd")
 const Support = preload("res://tests/cast_names_support.gd")
@@ -15,6 +15,8 @@ const TalkCues = preload("res://services/talk_cues.gd")
 const TalkCast = preload("res://presentation/talk/talk_cast.gd")
 const TalkPanel = preload("res://presentation/talk/talk_panel.gd")
 const TalkMoment = preload("res://presentation/talk/talk_moment.gd")
+const TalkBubble = preload("res://presentation/talk/talk_bubble.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const TalkSticker = preload("res://presentation/talk/talk_sticker.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
 const DuelKit = preload("res://presentation/duels/duel_kit.gd")
@@ -23,10 +25,13 @@ const Actions = preload("res://presentation/action_buttons.gd")
 const FITS := {"panel": 64, "bubble": 40, "moment": 40}
 const REPLY_FITS := 24
 ## The longest player name a line leaves room for, and the other placeholders a line may hold with what they turn into.
-const OTHERS := {"name": "xxxxxxxxxxxxxxxxxx", "whistle": "whistle", "whistles": "whistles"}
+const OTHERS := {"name": "xxxxxxxxxxxxxxxxxx", "orange_name": "xxxxxxxxxxxxxxxxxx", "blue_name": "xxxxxxxxxxxxxxxxxx", "whistle": "whistle", "whistles": "whistles"}
+## Those a reply can't have: a button is not said by anybody.
+const NOT_ON_A_REPLY := ["name", "orange_name", "blue_name"]
 ## Made up, so they are never the names in the list.
 const OTHER_NAMES := {"elder": {"name": "Quibble Zandoodle", "short": "Quibble"}, "keeper": {"name": "the plim wombler", "short": "the wombler"},
-	"otter": {"name": "Frazzo"}, "crab": {"name": "the snibbet"}, "frog": {"name": "Oggwin"}, "plant": {"name": "Yorbert"}}
+	"otter": {"name": "Frazzo"}, "crab": {"name": "the snibbet"}, "frog": {"name": "Oggwin"}, "plant": {"name": "Yorbert"},
+	"orange": {"name": "Wumple", "pip": true}, "blue": {"name": "Tosk", "pip": true}}
 const LINE := "{Elder_short} asked {otter}, {keeper} and {crab}. {elder} waits. {Keeper_short}!"
 ## A level whose summary names somebody.
 const NAMED_LEVEL := "a-house-for-two@2"
@@ -52,6 +57,7 @@ func _run() -> void:
 	_no_name_typed()
 	_every_line_filled()
 	_talks_fit()
+	await _longest_names()
 	await _renamed()
 	print("CAST NAMES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -65,15 +71,24 @@ func _the_list() -> void:
 	for id: String in listed:
 		var entry: Dictionary = listed[id]
 		for key: String in entry:
+			if key == "pip" and entry[key] == true: continue
 			_check(key in ["name", "short"] and entry[key] is String and not entry[key].is_empty() and entry[key].strip_edges() == entry[key] and not entry[key].contains("{"), "%s's \"%s\" is a plain name" % [id, key])
 		_check(entry.has("name"), "%s has a name" % id)
+	_same(listed.keys().filter(func(id: String) -> bool: return listed[id].has("pip")), [TalkScript.PLAYER, TalkScript.FRIEND], "Both pips have a name of their own")
 
 func _forms() -> void:
 	var kept := CastNames.names()
 	CastNames.use(OTHER_NAMES)
 	_same(CastNames.fill(LINE), "Quibble asked Frazzo, the plim wombler and the snibbet. Quibble Zandoodle waits. The wombler!", "Each placeholder is its own form of the name")
 	_same([CastNames.tag("elder"), CastNames.tag("keeper"), CastNames.tag("otter"), CastNames.tag("nobody")], ["Quibble Zandoodle", "Plim wombler", "Frazzo", ""], "A name tag has the name alone")
-	_same(CastNames.fill("{name}, {otter_tag}! {unknown}"), "{name}, Frazzo! {unknown}", "Other placeholders are left for whoever fills them")
+	_same(CastNames.fill("{name}, {otter_tag}! {unknown} {orange_name}"), "{name}, Frazzo! {unknown} {orange_name}", "Other placeholders are left for whoever fills them")
+	var pips := "{orange_name}, {blue_name}, {orange_name} {crab}"
+	_same(CastNames.put(pips, CastNames.called()), "Wumple, Tosk, Wumple {crab}", "A pip whose player has no name goes by its own")
+	_same(CastNames.put(pips, CastNames.called({"orange_name": "Mo", "blue_name": ""})), "Mo, Tosk, Mo {crab}", "else by the player's")
+	_same(CastNames.put(pips, CastNames.called({"orange_name": "{blue_name}", "blue_name": "$1 %s"})), "{blue_name}, $1 %s, {blue_name} {crab}", "A player's name is never read for placeholders")
+	_same([CastNames.names_pip("{crab}"), CastNames.names_pip("Oh, {blue_name}")], [false, true], "A line that calls a pip is known")
+	_same([CastNames.called().has("name"), CastNames.called({"name": "Mo"}).name], [false, "Mo"], "Nobody stands in for a missing {name}")
+	_same(CastNames.fill_all({"a": ["{blue_name}"]}, CastNames.called({"blue_name": "Mo"})), {"a": ["Mo"]}, "All of something is filled at once with them too")
 	var plain := {"a": ["one", {"b": 2}]}
 	_check(is_same(CastNames.fill_all(plain), plain), "What holds no name is not copied")
 	var held := {"a": ["{elder}", {"b": "{crab}"}], "c": 3}
@@ -196,10 +211,13 @@ func _talks_fit() -> void:
 			for problem: String in _too_long(TalkScript.read(folder + file)): _check(false, "%s, %s" % [file, problem])
 	var level := {"scenes": [{"trigger": "open", "lines": [
 		{"speaker": "otter", "place": "bubble", "text": ["Short.", "{Elder} is waiting by the old bench."]},
-		{"choice": "orange", "options": [{"text": "Wait for {elder}", "leads_to": [{"speaker": "blue", "place": "moment", "variants": {"calm": ["{Elder}! {Elder}!"]}}]}]}]}]}
+		{"speaker": "blue", "place": "panel", "pairs": {"calm": {"calm": ["Yes, {orange_name}."], "cheery": ["{orange_name}! {blue_name}! {orange_name}! Come, {elder}!"]}}},
+		{"choice": "orange", "options": [{"text": "{blue_name}?"}, {"text": "Wait for {elder}", "leads_to": [{"speaker": "blue", "place": "moment", "variants": {"calm": ["{Elder}! {Elder}!"]}}]}]}]}]}
 	var kept := CastNames.names()
 	CastNames.use({"elder": {"name": "Bo"}})
-	_same(_too_long(CastNames.fill_all(level)), [], "A short name fits")
+	_same(_too_long(CastNames.fill_all(level)), ["open: a panel holds 64 letters, this has 69: xxxxxxxxxxxxxxxxxx! xxxxxxxxxxxxxxxxxx! xxxxxxxxxxxxxxxxxx! Come, Bo!", "open: {blue_name} stands for nobody"], "A short name fits, but not three of a player's in one line, nor one on a button")
+	level.scenes[0].lines[1].pairs.calm.erase("cheery")
+	level.scenes[0].lines[2].options.pop_front()
 	CastNames.use({"elder": {"name": "Bartholomew the Third"}})
 	_same(_too_long(CastNames.fill_all(level)), ["open: a bubble holds 40 letters, this has 50: Bartholomew the Third is waiting by the old bench.",
 		"open: a reply holds 24 letters, this has 30: Wait for Bartholomew the Third", "open: a moment holds 40 letters, this has 45: Bartholomew the Third! Bartholomew the Third!"], "A name that is too long says which lines")
@@ -215,7 +233,7 @@ func _too_long(level: Dictionary) -> Array:
 func _measure(lines: Array, at: String, result: Array) -> void:
 	for line: Dictionary in lines:
 		var place := str(line.get("place", "panel"))
-		for said: Variant in [line.get("text"), line.get("text_without_name")] + _values(line.get("variants")): _fits(said, place, int(FITS.get(place, FITS.moment)), at, result)
+		for said: Variant in [line.get("text"), line.get("text_without_name")] + _values(line.get("variants")) + _values(line.get("pairs")).map(_values).reduce(func(all: Array, each: Array) -> Array: return all + each, []): _fits(said, place, int(FITS.get(place, FITS.moment)), at, result)
 		for option: Dictionary in line.get("options", []) + line.get("replies", []):
 			for said: Variant in [option.get("text")] + _values(option.get("variants")): _fits(said, "reply", REPLY_FITS, at, result)
 			_measure(option.get("leads_to", option.get("then", [])), at, result)
@@ -227,9 +245,49 @@ func _values(variants: Variant) -> Array:
 func _fits(said: Variant, place: String, most: int, at: String, result: Array) -> void:
 	for page: Variant in said if said is Array else [said]:
 		if not page is String: continue
-		var text: String = TalkActions.take(page.format(OTHERS)).text
+		var text: String = TalkActions.take(CastNames.put(page, OTHERS if place != "reply" else _on_a_reply())).text
 		if text.length() > most: result.append("%s: a %s holds %d letters, this has %d: %s" % [at, place, most, text.length(), text])
 		for token: String in _placeholders_in(text): result.append("%s: {%s} stands for nobody" % [at, token])
+
+func _on_a_reply() -> Dictionary:
+	var others := OTHERS.duplicate()
+	for key: String in NOT_ON_A_REPLY: others.erase(key)
+	return others
+
+## The longest names there can be, in the widest letters, in the longest line of each look: whole, and inside it.
+func _longest_names() -> void:
+	var widest := "W".repeat(DisplayNames.MAX_LENGTH)
+	var called := CastNames.called({"orange_name": widest, "blue_name": DisplayNames.short("Mm Ww " .repeat(9))})
+	_same(called.values().map(func(name: String) -> int: return name.length()), [18, 18], "Both are as long as a name gets")
+	var long := CastNames.put("{blue_name}, {orange_name}, where is my good old hat", called)
+	_same(long.length(), int(FITS.panel), "The panel's line is as long as one gets")
+	var short := CastNames.put("{orange_name}, where is my hat now", called)
+	_check(short.length() <= int(FITS.bubble), "A bubble's or moment's line is one that fits (%d)" % short.length())
+	for replies: Array in [[], [{"text": "Yes"}, {"text": "No"}]]:
+		var panel := TalkPanel.new(TalkSticker.new())
+		root.add_child(panel)
+		panel.say("p0", "normal", long, replies)
+		panel._up = 1.0
+		panel._wide = panel._wide_to(not replies.is_empty())
+		panel._place()
+		for _frame in 3: await process_frame
+		_check(panel._plank.get_rect().encloses(panel.words.get_rect()), "A panel with %d replies holds it: %s in %s" % [replies.size(), panel.words.get_rect(), panel._plank.get_rect()])
+		panel.free()
+	var moment := TalkMoment.new()
+	root.add_child(moment)
+	moment.say("p0", long, 1.0)
+	moment._amount = 1.0
+	moment._place()
+	await process_frame
+	_check(moment.words.size.x <= TalkMoment.COLUMN and moment.words.size.y <= TalkMoment.TALL + 12.0, "A moment holds it: %s" % moment.words.size)
+	moment.free()
+	for id: String in ["nobody", "p0"]:
+		for text: String in [short, long, widest + "!"]:
+			var bubble := TalkBubble.new(id, text, "normal", TalkSticker.new() if id == "p0" else Control.new())
+			root.add_child(bubble)
+			await process_frame
+			_check(Rect2(Vector2.ZERO, bubble.size).encloses(bubble.words.get_rect()), "A bubble holds \"%s\": %s in %s" % [text, bubble.words.get_rect(), bubble.size])
+			bubble.free()
 
 ## Other names, and a talk, a button and a level summary with a placeholder in them, as a player sees them.
 func _renamed() -> void:
@@ -240,7 +298,7 @@ func _renamed() -> void:
 	# A talk, read from its file: each character's tag, a panel, a big moment and an answer.
 	var talks := "user://cast-names-%s.json" % Crypto.new().generate_random_bytes(8).hex_encode()
 	var speakers: Array = CastNames.names().keys().filter(func(id: String) -> bool: return TalkCast.WHO.has(id))
-	var lines: Array = speakers.map(func(id: String) -> Dictionary: return {"speaker": id, "mood": "normal", "place": "panel", "text": [LINE]})
+	var lines: Array = speakers.map(func(id: String) -> Dictionary: return {"speaker": id, "mood": "normal", "place": "panel", "text": [LINE + " {blue_name}!"]})
 	lines[-1].place = "moment"
 	lines.append({"choice": "orange", "options": [{"text": "Ask {elder_short}", "leads_to": []}, {"text": "{Otter_tag}!", "leads_to": []}]})
 	_write(talks, JSON.stringify({"scenes": [{"trigger": "open", "lines": lines}]}))
@@ -249,12 +307,12 @@ func _renamed() -> void:
 	for line: Dictionary in said:
 		var shown: Control = TalkMoment.new() if line.place == "moment" else TalkPanel.new(TalkSticker.new())
 		root.add_child(shown)
-		if shown is TalkMoment: shown.say(line.speaker, TalkCues.words(line, "Maya"), 1.0)
-		else: shown.say(line.speaker, line.mood, TalkCues.words(line, "Maya"), line.get("replies", []))
+		if shown is TalkMoment: shown.say(line.speaker, TalkCues.words(line, CastNames.called({"name": "Maya"})), 1.0)
+		else: shown.say(line.speaker, line.mood, TalkCues.words(line, CastNames.called({"name": "Maya"})), line.get("replies", []))
 		if line.has("replies"): shown.ask(line.replies)
 		await process_frame
 		var seen := _seen(shown)
-		_check(CastNames.tag(line.speaker) in seen and CastNames.fill(LINE) in seen, "%s talks under the new name: %s" % [line.speaker, seen])
+		_check(CastNames.tag(line.speaker) in seen and CastNames.fill(LINE) + " Tosk!" in seen, "%s talks under the new name: %s" % [line.speaker, seen])
 		if line.has("replies"): _check("Ask Quibble" in seen and "Frazzo!" in seen, "The answers have the new names: %s" % [seen])
 		_only_new(seen, old, new, "A talk")
 		shown.free()

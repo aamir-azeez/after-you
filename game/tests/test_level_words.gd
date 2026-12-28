@@ -12,6 +12,8 @@ const MADE := "user://level-words-test.json"
 ## The newest version of a level and an older one.
 const KEY := "relay-isles@3"
 const OTHER := "first-steps@2"
+## One whose letter calls the pips by name.
+const PIPS := "high-and-low@2"
 var checks := 0
 var failures := 0
 
@@ -28,7 +30,8 @@ func _run() -> void:
 	var file := FileAccess.open(MADE, FileAccess.WRITE)
 	file.store_string(JSON.stringify({
 		"letters": {"first-steps": {"text": "Apples for {elder}.", "sender": "{Elder}", "sign_off": "From a long way up the hill, with every good wish there is, {elder}"},
-			"relay-isles": {"text": "Pears.", "sender": "A neighbour", "sign_off": "Bye", "friend": true}},
+			"relay-isles": {"text": "Pears.", "sender": "A neighbour", "sign_off": "Bye", "friend": true},
+			"high-and-low": {"text": "Figs for {blue_name}.", "hello": "{orange_name}! {blue_name}! Up!", "ps": "Mind {crab}, {orange_name}.", "sender": "A neighbour", "sign_off": "Yours, {blue_name}", "friend": true}},
 		"hints": {"FIRST_STEPS_LIFT_HINT_A": ["Plum one.", "Plum two, {elder}.", "Plum three."], "FIRST_STEPS_LIFT_HINT_A_SOLO": ["Plum alone."],
 			"TURN_OF_THE_TIDE_V2_SLACK_HINT_B": ["Fig."], "CONSERVATORY_ABOVE_HINT_B": ["Date."], "LONG_WAY_HOME_PATH_HINT_B": ["Lime."]}}))
 	file.close()
@@ -52,6 +55,12 @@ func _letters(plain: Dictionary) -> void:
 	_check(ChapterControls.with_names(told, names).from.is_empty(), "A friend's name doesn't take a character's place")
 	_check(ChapterControls.with_names(Registry.letter(KEY), names).from == "Robin", "It signs a letter from the friend's pip")
 	_check(ChapterControls.with_names(Registry.letter(KEY), {}).from == "A neighbour", "Solo, that one keeps its sender")
+	var greeted := ChapterControls.with_names(Registry.letter(PIPS), names.merged({"called": CastNames.called({"orange_name": "Sam", "blue_name": "Robin"})}))
+	_check([greeted.hello, greeted.body, greeted.ps, greeted.signoff, greeted.from] == ["Sam! Robin! Up!", "Figs for Robin.", CastNames.fill("Mind {crab}, Sam."), "Yours, Robin", ""], "A letter's own hello and PS, with the players' names, signed once: %s" % greeted)
+	_check(greeted.to == PlayerCopy.LETTER_TO_NAMED % "Sam", "The envelope is still to the player")
+	var alone := ChapterControls.with_names(Registry.letter(PIPS), {})
+	_check(alone.signoff == CastNames.put("Yours, {blue_name}", CastNames.called()) and not str(alone).contains("_name}"), "Solo, the pips' own")
+	_check(told.hello.is_empty() and told.ps.is_empty(), "A letter without them has neither")
 	_check(Registry.letter("fog-marsh@1").body != "" and not Registry.letter("fog-marsh@1").has("from"), "A level with no entry keeps today's letter")
 
 func _hints(lift: String, grow: String, shared: String) -> void:
@@ -89,6 +98,20 @@ func _card() -> void:
 	_check(told.signoff in said and told.from in said, "The card shows sender and sign-off: %s" % [said])
 	_check(labels.all(func(label: Label) -> bool: return label.size.x <= view.paper.size.x), "A long sign-off wraps on the paper")
 	view.queue_free()
+	# The longest names there are, one word each and not in the pen's letters.
+	for size: Vector2 in [Vector2(1600, 720), Vector2(900, 720)]:
+		for name: String in ["W".repeat(18), "Ж".repeat(18)]:
+			view = LetterView.new()
+			view.size = size
+			root.add_child(view)
+			view.configure("A level", ChapterControls.with_names(Registry.letter(PIPS), {"called": CastNames.called({"orange_name": name, "blue_name": name})}), ThemeDB.fallback_font, true, Button.new())
+			await process_frame
+			await process_frame
+			labels = view.paper.find_children("*", "Label", true, false)
+			said = labels.map(func(label: Label) -> String: return label.text)
+			_check(said.front() == "%s! %s! Up!" % [name, name] and said.back() == PlayerCopy.LETTER_PS % CastNames.fill("Mind {crab}, %s." % name), "Its hello comes first and its PS last: %s" % [said])
+			_check(labels.all(func(label: Label) -> bool: return label.size.x <= view.paper.size.x) and view.body.placed().all(func(piece: Dictionary) -> bool: return piece.at.x + piece.width <= view.body.size.x + 1.0), "Nobody's name runs off the paper at %s: %s in %.0f" % [size, view.body.placed(), view.body.size.x])
+			view.queue_free()
 
 func _check(value: bool, label: String) -> void:
 	checks += 1

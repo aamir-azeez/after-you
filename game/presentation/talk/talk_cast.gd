@@ -49,3 +49,11 @@ static func heading() -> Font:
 
 static func body() -> Font:
 	return font("nunito", 800.0)
+
+## The largest size from `most` down to `least` that `text` takes up no more than `box` at, wrapped as a Label wraps it: a player's
+## name can be one long word that has to break.
+const WRAPS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+static func fitted(face: Font, text: String, box: Vector2, most: int, least: int) -> int:
+	var made := most
+	while made > least and face.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, box.x, made, -1, WRAPS).y > box.y: made -= 1
+	return made

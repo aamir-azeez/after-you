@@ -271,6 +271,11 @@ func own_current() -> String:
 	var scope: Variant = scope_source.call() if scope_source.is_valid() else null
 	return own_shown(str(scope.server), str(scope.owner)) if scope is Dictionary and not scope.is_empty() else ""
 
+## The signed-in player's own name once the server has checked it, or "" while there is none.
+func own_checked() -> String:
+	var scope: Variant = scope_source.call() if scope_source.is_valid() else null
+	return str(own(str(scope.server), str(scope.owner)).confirmed) if scope is Dictionary and not scope.is_empty() else ""
+
 ## Records a new choice, waiting to be sent. Returns the record, or {} for a
 ## choice or name the rules refuse.
 func choose(server: String, owner: String, choice: String, name: String = "") -> Dictionary:

@@ -2018,6 +2018,8 @@ const LETTER_TO := "To my favourite pip"
 # A friends room's letter: the player's own name on the greeting and the address.
 const LETTER_GREETING_NAMED := "To %s,"
 const LETTER_TO_NAMED := "To %s"
+## Under a story letter's names, before its own last words.
+const LETTER_PS := "PS. %s"
 const LETTER_OPEN := "Open the letter"
 const LETTER_SEE_YOU_SOON := "See you soon!"
 const LETTER_BACK_IN_A_BIT := "Back in a bit!"

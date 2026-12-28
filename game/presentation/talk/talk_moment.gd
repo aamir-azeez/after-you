@@ -19,6 +19,7 @@ const RIGHT := 850.0
 const LEFT := 150.0
 const TOP := 150.0
 const WORDS := 46
+const TALL := 200.0
 const SECONDS := 0.5
 
 var reduced := false
@@ -63,6 +64,7 @@ func say(id: String, text: String, side: float) -> void:
 	_name.text = who.name
 	_name.add_theme_color_override("font_color", who.light)
 	words.text = text
+	words.add_theme_font_size_override("font_size", Cast.fitted(words.get_theme_font("font"), text, Vector2(COLUMN, TALL), WORDS, 26))
 	words.visible_characters = 0
 	_more.visible = false
 	answers.close()
@@ -107,7 +109,7 @@ func _place() -> void:
 	_name.position = Vector2(x, TOP)
 	_name.size = Vector2(COLUMN, 44)
 	words.position = Vector2(x, TOP + 52.0)
-	words.size = Vector2(COLUMN, 200.0)
+	words.size = Vector2(COLUMN, TALL)
 	_more.position = Vector2(x + COLUMN - 60.0, 720.0 - 46.0)
 	answers.position = Vector2(x + 40.0, 0.0)
 	answers.size = Vector2(Answers.WIDE, 720.0 - 44.0)

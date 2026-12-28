@@ -1253,7 +1253,7 @@ func _show_chapter_letter() -> void:
 			_: _show_ready()
 	_leave_room_page()
 	mode = "room_details"
-	controls.show_letter(str(chapter.title), chapter_key, back, _letter_names())
+	controls.show_letter(str(chapter.title), chapter_key, back, _letter_names().merged({"called": level_talk.called_here()}))
 	modal_shade = controls.modal_shade
 	soundscape.duck(Soundscape.CARD_DUCK)
 
@@ -2658,7 +2658,7 @@ func _name_goal_place(display: Dictionary) -> Dictionary:
 	if place.is_empty(): return display
 	var named := display.duplicate()
 	named.objective_display = display.objective_display.duplicate()
-	named.objective_display.detail = LevelWords.line(chapter_key, place, online_session == null)
+	named.objective_display.detail = level_talk.standing(LevelWords.line(chapter_key, place, online_session == null))
 	return named
 
 ## The action button's words at a lever the descriptor names (a chain, a bar);

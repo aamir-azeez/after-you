@@ -9,6 +9,9 @@ const TalkScript = preload("res://services/talk_script.gd")
 const TalkView = preload("res://presentation/talk/talk_view.gd")
 const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const StampBook = preload("res://services/stamp_book.gd")
+const CastNames = preload("res://services/cast_names.gd")
+const DisplayNames = preload("res://services/display_names.gd")
+const Personality = preload("res://services/personality.gd")
 
 var run := TalkRun.new()
 var view: Control
@@ -21,7 +24,7 @@ func _words() -> Dictionary:
 	return {}
 
 ## The talk's lines while it is still to be heard, else none.
-func waiting() -> Array:
+func waiting(settings: Dictionary = {}) -> Array:
 	var level: String = StampBook.RULE.opens_after
 	var trigger: String = StampBook.RULE.scene
 	if not run.due("%s:%s" % [level, trigger]): return []
@@ -30,11 +33,12 @@ func waiting() -> Array:
 	var cues := TalkCues.new()
 	cues.setup(TalkCues.of(words))
 	# A story line keeps its pages until it is said, as in a level's talk.
-	return TalkCues.pages(TalkScript.spoken(cues.talk(trigger), {}))
+	return TalkCues.pages(TalkScript.spoken(cues.talk(trigger), Personality.solo(settings)))
 
-## Starts the talk over `page` when it is due; false when there is nothing to say. `skip`: makes the Skip button.
-func open(page: Control, soundscape: Node, reduced: bool, skip: Callable) -> bool:
-	var lines := waiting()
+## Starts the talk over `page` when it is due; false when there is nothing to say. `skip`: makes the Skip button; `settings`:
+## the player's, for how their pip talks.
+func open(page: Control, soundscape: Node, reduced: bool, skip: Callable, settings: Dictionary = {}) -> bool:
+	var lines := waiting(settings)
 	if lines.is_empty(): return false
 	var words := _words()
 	_reduced = reduced
@@ -67,7 +71,7 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 		return
 	var shown := line.duplicate()
 	shown.place = "panel"
-	view.say(shown, str(line.get("speaker", "")), TalkCues.words(line, ""), 0.0, Callable())
+	view.say(shown, str(line.get("speaker", "")), TalkCues.words(line, CastNames.called({"orange_name": DisplayNames.shared().own_checked()})), 0.0, Callable())
 
 func _ended(_leaves: bool, _answers: Dictionary) -> void:
 	view.queue_free()

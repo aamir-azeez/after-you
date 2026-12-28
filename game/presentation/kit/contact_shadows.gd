@@ -664,10 +664,11 @@ static func ground_cm(parent: Node3D, pieces_cm: Array, top: float, worn: bool) 
 	return ground(parent, bounds, top, worn, pieces)
 
 ## Whether a ground's drawn top holds `at` (its own x, z), `grow` metres past
-## its pieces' sides.
+## its pieces' sides (below 0: that far inside them).
 static func holds(ground: Node3D, at: Vector2, grow: float = 0.0) -> bool:
 	for piece: Rect2 in ground.get_meta(GROUND_PIECES_META):
-		if piece.grow(grow).has_point(at): return true
+		var held := piece.grow(grow)
+		if held.has_area() and held.has_point(at): return true
 	return false
 
 ## A ground's overlay (null for a node that is not one).
