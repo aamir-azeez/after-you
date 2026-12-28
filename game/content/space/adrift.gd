@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## lay() is worked out once with the level (levels.gd) and kept in its stage as "adrift", which presentation/space_world.gd draws,
 ## so what is drawn and what is stood on are one thing: {"rocks": [[x, top, z, size, held], ...], "things": [[x, y, z, held], ...]},
-## cm, size in hundredths, held 1 or adrift 0, the things in lost()'s order. What drifts must not pass for a step: rocks are small,
+## cm, size in hundredths, held 1 or adrift 0 (2: adrift and left as its level gives it), the things in lost()'s order. What drifts must not pass for a step: rocks are small,
 ## well off the floors and drawn bare, and a broad thing (broad()) is well off them too and drawn SMALL. The solid shapes join the stage's scenery (shapes()).
 ##
 ## What is held beside a floor is that floor's own: surely jumped to and back, and no better a place to jump from, or to, than the
@@ -48,6 +48,10 @@ const ROCK_CLEAR := 150
 const THING_CLEAR := 250
 const BROAD := 15
 const SMALL := 0.5
+## A lost thing with a floor or car this little (cm) over its top carries it: it is no drifter, and stays as its level gives it.
+const CARRIES := 30
+## And one whose top its level gives this far (cm) under every floor is far off already, and stays as given too.
+const DEEP := 600
 ## Across and up the screen, of the camera that never turns (content/space/kit.gd DRESSING "from").
 const SCREEN_RIGHT := Vector3(0.958, 0.0, -0.287)
 const SCREEN_UP := Vector3(-0.143, 0.867, -0.477)
@@ -111,15 +115,21 @@ static func lay(level: Dictionary, stage: Dictionary, data: Dictionary) -> Dicti
 	_aside(level, stage, low, floors, tops, lost(data, level.islands), things)
 	return {"rocks": rocks, "things": things}
 
-## Once all that holds still is laid: a broad drifter drawn near any of it moves well off, or down out of sight.
+## Once all that holds still is laid: a broad drifter drawn near any of it moves well off, or down out of sight. Left as given
+## are one that carries a floor or car (_carries), like the rails under a train, and one DEEP under them all.
 static func _aside(level: Dictionary, stage: Dictionary, low: Dictionary, floors: Array, tops: Array, given: Array, things: Array) -> void:
 	var pick := RandomNumberGenerator.new()
 	pick.seed = hash("%s %s aside" % [level.id, stage.id])
 	for index in range(things.size()):
 		var place: Array = things[index]
 		var thing: Dictionary = given[index]
-		if place[3] == 1 or not broad(thing) or _thing_clear(thing, Vector3i(place[0], place[1], place[2]), tops): continue
+		if place[3] == 1: continue
 		var own := Vector3i((Vector3(thing.at[0], thing.at[1], thing.at[2]) * 100.0).round())
+		var deep := floors.all(func(floor: Dictionary) -> bool: return int(floor.top) - own.y - _drawn(thing).y >= DEEP)
+		if deep or _carries(thing, own, tops):
+			things[index] = [own.x, own.y, own.z, 2]
+			continue
+		if not broad(thing) or _thing_clear(thing, Vector3i(place[0], place[1], place[2]), tops): continue
 		things[index] = [own.x, own.y - LowGravity.SKY, own.z, 0]
 		for turn in range(FAR_TRIES):
 			var at := _beside(pick, floors[pick.randi_range(0, floors.size() - 1)], FAR_SIDES[turn % FAR_SIDES.size()], _drawn(thing).x, FAR_OUT, FAR_OVER)
@@ -141,6 +151,19 @@ static func _drawn(thing: Dictionary) -> Vector2i:
 		for circle: Array in Kit.solid(spec):
 			if circle.size() > 3: found = found.max(Vector2i(off + maxi(absi(int(circle[0])), absi(int(circle[1]))) + int(circle[2]), up + int(circle[3])))
 	return found
+
+## Whether a floor or car of the stage rests on the thing at `at`: it lies still, under it, its top at most CARRIES below.
+static func _carries(thing: Dictionary, at: Vector3i, tops: Array) -> bool:
+	# What holds something up lies dead still.
+	if float(thing.get("bob", 0.12)) != 0.0 or float(thing.get("turn", 0.06)) != 0.0 or thing.has("slide"): return false
+	return thing.props.any(func(spec: Dictionary) -> bool:
+		var row := Sets.row(str(spec.kind))
+		if not row.has("half"): return false
+		var half: Vector3 = row.half * float(spec.get("size", 1.0)) * 100.0
+		var on: Array = spec.get("at", [0, 0])
+		var foot := Rect2i(at.x + int(on[0]) - int(half.x), at.z + int(on[1]) - int(half.y), int(half.x) * 2, int(half.y) * 2)
+		var top := at.y + roundi(float(spec.get("up", 0.0)) * 100.0 + half.z)
+		return tops.any(func(other: Dictionary) -> bool: return not other.prop and foot.intersects(other.box) and int(other.low) - top >= -SLAB / 2 and int(other.low) - top <= CARRIES))
 
 ## Whether a lost thing is broad enough to be taken for a step.
 static func broad(thing: Dictionary) -> bool: return _drawn(thing).x >= BROAD

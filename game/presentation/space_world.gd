@@ -263,7 +263,8 @@ func _hold(node: Node3D, at: Vector3) -> void:
 
 ## Lost things drifting by, from the dressing's "space" {"drift": [{"props": [specs], "at": [x, height, z] m, "bob", "turn",
 ## "slide": [x, z] m a second, "tilt": how far it rocks (radians, 0 for what lies still)}]}. One a pip can get to holds still, beside a floor.
-## A broad one that drifts is drawn small and never slides back towards the floors (Adrift.broad).
+## A broad one that drifts is drawn small and never slides back towards the floors (Adrift.broad), unless lay() left it as
+## given.
 func _build_drifters() -> void:
 	var things: Array = Adrift.lost(dressing, _ground())
 	for index in range(_adrift().get("things", []).size()):
@@ -278,7 +279,7 @@ func _build_drifters() -> void:
 		var at := Vector3(place[0], place[1], place[2]) / 100.0
 		if place[3] == 1: _hold(root, at)
 		else:
-			var small := Adrift.broad(lost)
+			var small: bool = place[3] == 0 and Adrift.broad(lost)
 			if small: root.scale = Vector3.ONE * Adrift.SMALL
 			_drifter(root, at, float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3.ZERO if small else Vector3(slide[0], 0.0, slide[1]), float(lost.get("tilt", TILT)))
 
