@@ -157,6 +157,8 @@ var hop_crouch := 0.0
 var hop_squat := false
 var hop_kind := ""
 signal hop_landed(kind: String)
+## A feeling with a sound of its own shows (feelings.gd "sound": a cue), once, however many lines it lasts.
+signal feeling_began(cue: String)
 ## True from a hop's take-off through the frame it comes down (kit/stone_hops.gd sets it each frame): the stride's
 ## contacts stay silent, so a hop sounds once, as its landing (hop_landed), and never as footsteps.
 var hop_busy := false
@@ -1140,7 +1142,11 @@ func feel(feeling: String, seconds: float, aloud: bool, reduced: bool) -> void:
 	_feeling=asked
 	_feel_stays=Feelings.stay(seconds)
 	_felt=0.0 if aloud or reduced else -Feelings.REACT
-	if _felt>=0.0: _show_feeling()
+	if _felt>=0.0: _begin_feeling()
+
+func _begin_feeling() -> void:
+	_show_feeling()
+	if _feeling.has("sound"): feeling_began.emit(str(_feeling.sound))
 
 func _show_feeling() -> void:
 	if _feeling.face!=Look.NORMAL: show_expression(_feeling.face,_feel_stays)
@@ -1148,7 +1154,7 @@ func _show_feeling() -> void:
 func _advance_feeling(delta: float) -> void:
 	var unseen := _felt<0.0
 	_felt+=delta
-	if unseen and _felt>=0.0: _show_feeling()
+	if unseen and _felt>=0.0: _begin_feeling()
 	if _felt>=_feel_stays or motion_blend>0.5: _feeling={}
 
 ## Plays the action `row` (services/talk_actions.gd) once: poses of its own whole body, for a pip has no hands, or a move it has
