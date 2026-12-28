@@ -572,6 +572,7 @@ func _glance() -> void:
 ## On a deck high over the level's lowest floor the camera goes straight to the speaker and back: never by way of what is under it.
 func _high_up() -> void:
 	var own := Camera3D.new()
+	own.projection = Camera3D.PROJECTION_ORTHOGONAL
 	own.size = 9.0
 	root.add_child(own)
 	own.look_at_from_position(Vector3(12, 34, 20), Vector3(0, 9, 0))
@@ -579,6 +580,16 @@ func _high_up() -> void:
 	var close := TalkCamera.view(Vector3(1, 9.8, 0), 10.0, 14.0, 2.5)
 	var lens: Camera3D = TalkCamera.new()
 	root.add_child(lens)
+	lens.cut(level)
+	lens.go(close, 1.0)
+	var screen := root.get_visible_rect().size
+	var moved := 0.0
+	for corner: Vector2 in [Vector2.ZERO, Vector2(screen.x, 0), Vector2(0, screen.y), screen]:
+		var ray := own.project_ray_normal(corner)
+		var from := own.project_ray_origin(corner)
+		var spot := from + ray * ((from.y - 9.0) / -ray.y)
+		moved = maxf(moved, lens.unproject_position(spot).distance_to(corner) / screen.y)
+	_check(moved < 0.015, "It takes over from the level's camera with nothing moving, the corners of the deck neither (%.1f%% of the screen)" % (moved * 100.0))
 	lens.cut(level)
 	for goal: Dictionary in [close, level]:
 		lens.go(goal, 1.0)

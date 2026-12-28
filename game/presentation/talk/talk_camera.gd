@@ -4,8 +4,8 @@ extends Camera3D
 ## The lens of every close view: long, so a head standing out in front of its body never balloons.
 ## How much a view shows is its `tall`; the camera stands back as far as that takes.
 const LENS := 14.0
-## The level camera's, as good as orthographic.
-const FAR_LENS := 3.0
+## The level camera's, as good as orthographic: the longest there is, for a shorter one moves the edges of a wide view as it takes over.
+const FAR_LENS := 1.0
 ## Set on the world by a scene as it hands the camera back ({"frame", "view"}): a talk opening right after it glides from
 ## where the scene ended, not from the level's own view (presentation/ending_player.gd).
 const FROM_META := "talk_from"
