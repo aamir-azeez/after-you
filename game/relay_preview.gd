@@ -360,6 +360,8 @@ var _journal_loader: RefCounted
 var _leave_after_load := false
 ## The Home button's leave, kept for a leave that waits on a load or a build.
 var _leave_home := false
+## Set by the pause card's way to the lobby: no talk starts by itself until the player taps Play.
+var _talk_waits := false
 ## Set as this screen closes: where the room lands (services/leave_route.gd), read by Main.
 var leave_target := ""
 ## A staged world build, asked for by Main's chapter open behind its card
@@ -887,7 +889,7 @@ func _show_ready() -> void:
 	if ending_flow.opens():
 		ending_flow.opening(_show_ready)
 		return
-	if level_talk.opens():
+	if not _talk_waits and level_talk.opens():
 		# Solo goes straight on into the turn; a room comes back to its own card.
 		level_talk.opening(_begin if online_session == null else _show_ready)
 		return
@@ -1968,7 +1970,11 @@ func _turn_tap(action: String) -> void:
 
 func _run_turn_tap(action: String) -> void:
 	if action == "resume": _after_visible_wait(_resume_draft)
-	else: _begin()
+	else:
+		var waited := _talk_waits
+		_talk_waits = false
+		if waited and level_talk.opens(): level_talk.opening(_begin)
+		else: _begin()
 
 ## Whether the pips' steps and hops sound: in a turn being played, replayed or
 ## watched, and through an ending scene, whose pips walk and hop on their own.
@@ -3464,7 +3470,7 @@ func _show_completed() -> void:
 	# A chapter finished just now plays its ending first, then its card.
 	# One left in the middle of its ending or its closing talk plays both from the top.
 	# A scene with the talk before it in it plays that itself.
-	if not _ending_due and not level_talk.left_off(): _draw_completed(finished_now)
+	if _talk_waits or (not _ending_due and not level_talk.left_off()): _draw_completed(finished_now)
 	elif ending_flow.has_talk("before_ending"): _play_ending(finished_now)
 	else: level_talk.before_ending(_play_ending.bind(finished_now))
 
@@ -3809,15 +3815,49 @@ func _show_paused(previous: String) -> void:
 	_add_safety_flag()
 	# Wherever the page offers Play last turn again (never in Hard), whatever was paused.
 	if previous in ["play", "watch", "replay", "bloom"]: _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
-	# Back to the page this came from, and the Home square straight Home: one leave, two landings.
+	# Back to the level's lobby (a replay's, to Replays), and the Home square straight Home.
 	# Back is the first square on the title line, Home the second, then the title.
 	_card_home()
 	if _solo_replay_only:
 		controls.card_back(_leave, PlayerCopy.CARD_BACK_REPLAYS)
-	elif not _solo_replay_context_error:
-		controls.card_back(_leave, PlayerCopy.CARD_BACK_LOBBY if online_session != null else PlayerCopy.CARD_BACK_CHAPTERS)
+	elif _has_lobby():
+		controls.card_back(_back_out, PlayerCopy.CARD_BACK_LOBBY)
 	# Last: the title centres on the full card width, with the squares (one or two) and any Report flag counted.
 	controls.centre_card_title()
+
+## A screen opened only to replay has no page of its level to go to.
+func _has_lobby() -> bool:
+	return not _solo_replay_only and not _solo_replay_context_error
+
+## Back with nothing in motion (the pause card's square, Android Back, Escape): the pause card
+## goes to the level's lobby, and every other page leaves.
+func _back_out() -> void:
+	if mode == "paused" and _has_lobby(): _to_lobby()
+	else: _leave()
+
+## The level's lobby is the page opening the level shows (_show_ready). The turn is kept as
+## leaving keeps it, so a turn in progress waits there on Resume.
+func _to_lobby() -> void:
+	if _leaving or not _keep_turn(false): return
+	_talk_waits = true
+	level_talk.watch_over()
+	level_talk.clear()
+	play_chat.chat().clear()
+	_watch = {}
+	_watch_state = {}
+	review = {}
+	_show_ready()
+
+## Before a turn is left, for the lobby or for another screen. A turn being played again keeps
+## the saved one. False when a room's draft could not be written: its card is up instead.
+func _keep_turn(allow_unsaved: bool, home: bool = false) -> bool:
+	if redo_flow.replacing(): journey.end_replace()
+	if online_session != null and journey != null:
+		var durable: bool = journey.finish_live_draft_save()
+		if not allow_unsaved and not durable:
+			_show_save_problem(journey.last_error, "play", home)
+			return false
+	return true
 
 ## From the pause card only: the world holds still and the turn's clock with it.
 func _open_picture() -> void:
@@ -3921,13 +3961,7 @@ func _leave(allow_unsaved: bool = false, home: bool = false) -> void:
 	# Back on the save-error card keeps it, solo or online: Leave unsaved and
 	# Retry save are the only ways on from an unsaved turn.
 	if not allow_unsaved and mode == "save_error": return
-	# Leaving while a saved turn is played again keeps the saved one.
-	if redo_flow.replacing(): journey.end_replace()
-	if online_session != null and journey != null:
-		var durable: bool = journey.finish_live_draft_save()
-		if not allow_unsaved and not durable:
-			_show_save_problem(journey.last_error, "play", home)
-			return
+	if not _keep_turn(allow_unsaved, home): return
 	_leaving = true
 	leave_target = LeaveRoute.target(online_session != null, home, _solo_replay_only or _solo_replay_context_error)
 	running = false
@@ -3991,7 +4025,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if _close_picture() or _photo_back(): return
 			if mode in ["confirm_retry", RunReplayFlow.MODE]:
 				if _retry_cancel.is_valid(): _retry_cancel.call()
-			else: _pause() if _back_pauses() else _leave()
+			else: _pause() if _back_pauses() else _back_out()
 
 
 func _process(delta: float) -> void:
@@ -4103,7 +4137,9 @@ func _notification(what: int) -> void:
 		if is_instance_valid(stick):
 			if mode in ["confirm_retry", RunReplayFlow.MODE]:
 				if _retry_cancel.is_valid(): _retry_cancel.call()
-			else: _pause() if _back_pauses() else _leave()
+			elif _back_pauses(): _pause()
+			elif what == NOTIFICATION_WM_GO_BACK_REQUEST: _back_out()
+			else: _leave()
 
 
 func update_notification_offer() -> void:

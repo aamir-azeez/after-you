@@ -31,6 +31,7 @@ func _run() -> void:
 	TalkScript.folder = "res://tests/fixtures/talk/"
 	_speakers_change()
 	await _left_and_paused()
+	await _paused_to_lobby()
 	var evidence: Dictionary = Witness.new().chapter()
 	_check(str(evidence.error).is_empty(), "The level plays through: %s" % evidence.error)
 	if str(evidence.error).is_empty():
@@ -139,6 +140,23 @@ func _left_and_paused() -> void:
 	screen = await _open("left")
 	_same(screen.mode, "ready", "A skipped talk stays skipped")
 	_check(Snapshots.cached_count() + Snapshots.pending() >= 2, "Both pips are drawn for their stickers as the level loads, with no talk open")
+	await _close(screen)
+
+## The pause card's Back over the opening talk reaches the lobby and stays there: the talk
+## plays from the top once Play is tapped, then the turn starts.
+func _paused_to_lobby() -> void:
+	var screen: Node = await _open("lobby")
+	var talk: RefCounted = screen.level_talk
+	screen._pause()
+	screen._back_out()
+	_same([screen.mode, talk.talking(), screen.running], ["ready", false, false], "Back reaches the lobby, with no talk started by itself")
+	screen._show_ready()
+	_same([screen.mode, talk.talking()], ["ready", false], "A redraw of the lobby starts none either")
+	screen._run_turn_tap("record")
+	_same([screen.mode, talk.talking()], [LevelTalk.MODE, true], "Play brings the talk back first")
+	(talk.view.get_node("TalkSkip") as Button).pressed.emit()
+	await _run_until(screen, func() -> bool: return talk.view == null, false)
+	_same([screen.mode, screen.running, int(screen.sim.tick)], ["play", true, 0], "and then the turn starts")
 	await _close(screen)
 
 ## Whoever speaks next, the name, the face and the words change on the same step, by hand so the steps are always the same.

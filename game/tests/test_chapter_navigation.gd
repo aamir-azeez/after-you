@@ -99,11 +99,13 @@ func _navigate(key: String) -> void:
 		await process_frame
 		building_frames += 1
 	_check(chapter.chapter_key == key and chapter.mode == "ready" and chapter.world.get_script() == Registry.world_script(key),"The actual scene opens the correct chapter and presentation: " + key)
-	# The pause card's Back square leaves as Back does.
+	# The pause card's Back square goes to the level's lobby, and Back there leaves.
 	chapter._show_paused("play")
 	var back_square := chapter.overlay.find_child("CardBack", true, false) as Button
-	_check(back_square != null and back_square.accessibility_name == PlayerCopy.CARD_BACK_CHAPTERS,"The pause card has a Back square named Back to chapters: " + key)
+	_check(back_square != null and back_square.accessibility_name == PlayerCopy.CARD_BACK_LOBBY,"The pause card has a Back square named Back to lobby: " + key)
 	if back_square != null: back_square.pressed.emit()
+	_check(chapter.mode == "ready" and not chapter._leaving,"The pause card's Back goes to the level's lobby: " + key)
+	chapter.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	chapter = null
 	_check(await _wait_for_scene("res://main.tscn"),"Back returns to the real home scene: " + key)
 	# A solo chapter's Back lands on the chapter list it started from (services/leave_route.gd).
