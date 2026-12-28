@@ -11,6 +11,7 @@ const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
+const LandingMark = preload("res://presentation/kit/landing_mark.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 const CloseX = preload("res://presentation/kit/close_x.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -425,13 +426,14 @@ func _toast_layers() -> Array[CanvasLayer]:
 		if node.get_script() == Toast and (node as CanvasLayer).visible: found.append(node)
 	return found
 
-## Every control and label goes: the interface, the words over the world and the rings under the pips.
+## Every control and label goes: the interface, the words over the world and the rings and discs under the pips.
 func _hide_screen() -> void:
 	_hide_interface(get_viewport(), false)
 	for node: Node in world.find_children("*", "Node3D", true, false):
 		if (node is Label3D and not node.has_meta(SpiritVisual.POSE_PART)) or node.get_script() == LabelBubble:
 			_hide(node)
 			if _hidden.has(node): _words.append(node)
+		elif node.has_meta(LandingMark.PART): _hide(node)
 	for actor in _actors:
 		_hide(actor.ground_ring)
 

@@ -908,7 +908,7 @@ static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, 
 		if top > high_cm: continue
 		if top < low_cm or not best.is_empty() and top <= int(best.top): break
 		var reach := int(drum.radius) + TOP_GRIP_CM
-		if not drum.has("hidden") and point.distance_squared_to(Vector2i(int(drum.x), int(drum.z))) <= reach * reach: best = {"kind": "top", "id": drum.id, "top": int(drum.top)}
+		if not drum.has("hidden") and point.distance_squared_to(Vector2i(int(drum.x), int(drum.z))) <= reach * reach: best = {"kind": "top", "id": drum.id, "top": int(drum.top), "canopy": drum.get("canopy", false)}
 	return best
 
 ## The first top `slot`'s flight comes down on from `here` at `speed`, the stick held that way: {"top"}, or {}. As the world is now; a side it never gets over holds it as it would.
@@ -1190,7 +1190,7 @@ static func _comes_down_on(sim: RefCounted, slot: String, head: Vector3i, was: D
 	return not sim.holds_item(slot) and _lands_on_you(sim, slot)
 
 ## What the screen shows of `slot`'s pip in low gravity (kit/low_hops.gd): "under", what it would come down on if it dropped straight down
-## from where it is, {} over nothing: {"on": its surface_id, "top"} (cm).
+## from where it is, {} over nothing: {"on": its surface_id, "top" (cm), "canopy" on a tree's crown}.
 static func landing(sim: RefCounted, slot: String) -> Dictionary:
 	var at := actual(sim, slot)
 	var found := _under(sim, slot, Vector2i(at.x, at.z), -SKY, at.y, true)
@@ -1199,7 +1199,9 @@ static func landing(sim: RefCounted, slot: String) -> Dictionary:
 	var top: Variant = _ground(sim, slot, at, found, not sim.holds_item(slot) and str(sim._players[other].surface_id) != ON + slot)
 	if top == null: return {"under": {}}
 	if found.is_empty() or int(top) > int(found.top): return {"under": {"on": ON + other, "top": int(top)}}
-	return {"under": {"on": ON + str(found.id) if found.kind == "top" else str(found.id), "top": int(top)}}
+	var under := {"on": ON + str(found.id) if found.kind == "top" else str(found.id), "top": int(top)}
+	if found.get("canopy", false): under["canopy"] = true
+	return {"under": under}
 
 ## The height of what `slot`'s pip at `at` is over (cm): `under` (_under), or its friend's head where `heads` count; null over nothing.
 static func _ground(sim: RefCounted, slot: String, at: Vector3i, under: Dictionary, heads: bool) -> Variant:

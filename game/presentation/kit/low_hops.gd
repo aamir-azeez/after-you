@@ -1,9 +1,12 @@
 extends RefCounted
 ## World kit: a pip's jump in low gravity (core/physical/low_gravity.gd), drawn on the spirit's own hop_lift. A press shows at
 ## once: the body gives, springs long on the way up, rounds out at the top and squashes as hard as it falls. While a pip is up its
-## node stays on whatever is right under it (the snapshot's "under"), so its own ring and shadow (spirit_visual.gd) lie there: where it
-## would come down if it dropped straight down now. Over nothing there is neither. Visual only.
+## node stays on whatever is right under it (the snapshot's "under"), so its shadow lies there, and in place of its ring the disc of
+## kit/landing_mark.gd: where it would come down if it dropped straight down now. Over nothing there is neither. Down, it has its own
+## ring again (spirit_visual.gd). Visual only.
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const SpiritVisual = preload("res://presentation/spirit_visual.gd")
+const LandingMark = preload("res://presentation/kit/landing_mark.gd")
 const LowGravity = preload("res://core/physical/low_gravity.gd")
 ## How far (m) under the pip its hidden shadow hangs over nothing.
 const VOID_DROP := 0.4
@@ -32,6 +35,13 @@ const TIP_MOST := 0.14
 const LAND := 0.07
 const LAND_SPEED := 0.035
 const LAND_MOST := 0.24
+## The disc: how much wider than the ring for each metre up, to a most (m), how high over its top (m), and how far toward the camera
+## it is drawn there, more on a bumpy top (a head, a tree's crown).
+const RING_SPREAD := 0.2
+const RING_MOST := 0.6
+const OVER := 0.045
+const FLAT := 0.02
+const BUMPS := 0.25
 ## A pip just come over something is not put back on what it left for this many ticks, so its ring never flickers.
 const SURE := 3
 ## A friend on its feet this near (m, flat) a pip in the air shows no name, which would lie over the jumping pip.
@@ -44,10 +54,17 @@ const OTHER := {"p0": "p1", "p1": "p0"}
 ## "behind" (what is left of how far the drawn pip was behind, flat), "real" (m, where it is drawn, null once down), "speed" (m/s up),
 ## "head" (it is on its friend's head)}.
 var _pips: Dictionary = {}
+var _marks: Dictionary = {}
 
-func clear() -> void: _pips.clear()
+func clear() -> void:
+	_pips.clear()
+	for disc: RefCounted in _marks.values(): disc.release()
+	_marks.clear()
 
 func has(slot: String) -> bool: return _pips.has(slot)
+
+## The disc of `slot`'s pip, null before it first needs one.
+func mark_of(slot: String) -> RefCounted: return _marks.get(slot)
 
 ## A snapshot's `player`, of a level with low gravity (it has an "under").
 func take(slot: String, player: Dictionary, immediate: bool = false) -> void:
@@ -90,7 +107,7 @@ func apply(actor: Object, slot: String, target: Vector3, weight: float, delta: f
 	pip.since = float(pip.since) + delta
 	var up: bool = pip.height != null
 	if not up and pip.real == null:
-		_shade(actor, 0.0, true)
+		_shade(actor, 0.0, true, true)
 		return false
 	if pip.real == null:
 		pip.real = actor.position.y
@@ -122,9 +139,10 @@ func apply(actor: Object, slot: String, target: Vector3, weight: float, delta: f
 	pip.gives = float(pip.gives) - delta
 	actor.hop_give = lerpf(actor.hop_give, GIVE if float(pip.gives) > 0.0 else -minf(speed * STRETCH_UP if speed > 0.0 else -speed * STRETCH_DOWN, STRETCH_MOST), follow)
 	actor.hop_tip = lerpf(actor.hop_tip, clampf(-signf(speed) * minf(absf(speed), 1.0) * along * TIP, -TIP_MOST, TIP_MOST), follow)
-	_shade(actor, actor.hop_lift, over)
+	_shade(actor, actor.hop_lift, over, false)
 	if not up and at.y - floor_y <= DOWN and float(pip.since) >= TICK:
 		pip.real = null
+		actor.ground_ring.visible = true
 		actor.hop_lift = 0.0
 		actor.hop_busy = false
 		actor.hop_true = false
@@ -141,25 +159,39 @@ func dip(slot: String, actors: Dictionary) -> float:
 	var friend: Variant = actors.get(OTHER[slot])
 	return 0.0 if friend == null else friend.landing_squash() * LowGravity.HEAD_CM / 100.0
 
-## Once a frame, after the pips are moved: a pip with its friend on its head, or jumping close by, puts its name away
-## (kit/badge_label.gd).
-func names(actors: Dictionary) -> void:
+## Once a frame, after the pips are moved: the disc under each one in the air. A pip with its friend on its head, or jumping close by,
+## puts its name away (kit/badge_label.gd).
+func mark(actors: Dictionary, delta: float, reduced: bool) -> void:
 	for slot: String in _pips:
 		var actor: Node3D = actors.get(slot)
-		var friend: Variant = actors.get(OTHER[slot])
-		if actor == null or friend == null: continue
+		if actor == null: continue
 		var pip: Dictionary = _pips[slot]
-		var on_friend: bool = str((pip.under as Dictionary).get("on", "")) == LowGravity.ON + OTHER[slot]
-		friend.topped = actor.visible and (on_friend or pip.real != null and _pips.get(OTHER[slot], {}).get("real") == null and Vector2(friend.position.x - actor.position.x, friend.position.z - actor.position.z).length() < NAME_NEAR)
+		var under: Dictionary = pip.under
+		var friend: Variant = actors.get(OTHER[slot])
+		var on_friend: bool = friend != null and str(under.get("on", "")) == LowGravity.ON + OTHER[slot]
+		if friend != null: friend.topped = actor.visible and (on_friend or pip.real != null and _pips.get(OTHER[slot], {}).get("real") == null and Vector2(friend.position.x - actor.position.x, friend.position.z - actor.position.z).length() < NAME_NEAR)
+		if pip.real == null or under.is_empty() or not actor.visible:
+			if _marks.has(slot): _marks[slot].leave()
+			continue
+		if not _marks.has(slot): _marks[slot] = LandingMark.on(actor.get_parent(), actor.ground_ring.material_override.albedo_color)
+		var top := float(under.top) / 100.0
+		# Over a plate or stones it lies on them, as the ring would.
+		var lies: float = actor.position.y + actor.footing
+		# A friend is drawn a little behind its tick, and gives as it is landed on.
+		if on_friend:
+			top = friend.position.y + friend.hop_lift + (1.0 - friend.landing_squash()) * LowGravity.HEAD_CM / 100.0
+			lies = top
+		var radius := minf(SpiritVisual.RING_OUTER + maxf(0.0, float(pip.real) - top) * RING_SPREAD, RING_MOST)
+		_marks[slot].show(Vector3(actor.position.x, lies + OVER, actor.position.z), radius, BUMPS if on_friend or under.has("canopy") else FLAT, delta, reduced)
 
 ## What the spirit's own motion is told it moved: enough to face the way it drifts, no steps and no fall.
 static func drift(moved: Vector3, delta: float) -> Vector3:
 	var flat := Vector3(moved.x, 0, moved.z)
 	return flat.normalized() * DRIFT * delta if flat.length() > DRIFT * delta else Vector3.ZERO
 
-## The pip's own shadow and ring, on what its node is on; over nothing neither is drawn.
-func _shade(actor: Object, lift: float, over: bool) -> void:
+## The pip's own shadow and ring, on what its node is on; over nothing neither is drawn. In the air the disc is there for the ring.
+func _shade(actor: Object, lift: float, over: bool, ring: bool) -> void:
 	var spread := minf(1.0 + lift * SPREAD, SPREAD_MOST)
 	actor.ground_shadow.visible = over
-	actor.ground_ring.visible = over
+	actor.ground_ring.visible = ring
 	actor.ground_shadow.scale = Vector3(spread, 1.0, spread)
