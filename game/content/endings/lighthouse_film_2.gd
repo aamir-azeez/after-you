@@ -13,18 +13,19 @@ const BEAM_LONG := 2.44
 const BEAM_ROT := [0.0, 191.67, -3.79]
 const LAMP := [0.0, 2.7, 0.0]
 
-## Every deck view looks in this far round from the level's own (degrees), through the gap in the front rail beside the ladder.
-const FRONT := -36.7
-## And this much back toward straight on for what lies on the deck, so the rail is not across it.
-const ON_DECK := 15.0
-## Spots on the deck: a line across that view, a body's width apart, those who come the nearest, west of the crank.
-const WEST_NEAR := [-3.2, 2.0, -0.75]
-const WEST_FAR := [-3.5, 2.0, -1.5]
-const FIRST_SPOT := [-2.95, 2.0, 0.0]
-const SECOND_SPOT := [-2.2, 2.0, 0.0]
+## Every view of the four on the deck looks in this far round from the level's own (degrees), square to the line they stand in.
+const FRONT := -70.7
+## And this much back for what lies on the deck: in through the gap in the front rail, so the rail is not across it.
+const ON_DECK := 39.0
+## Spots on the deck: a line from its far corner to the ladder, a body's width apart, as near that view one as another: nobody
+## is before another's face, and nobody so near that the words below cover them.
+const WEST_NEAR := [-3.055, 2.0, -0.984]
+const WEST_FAR := [-3.5, 2.0, -1.6]
+const FIRST_SPOT := [-2.645, 2.0, -0.417]
+const SECOND_SPOT := [-2.2, 2.0, 0.2]
 ## Turning points.
-const KEEPER_LOOKS := [-3.32, 2.0, 1.0]
-const OTTER_LOOKS := [-3.0, 2.0, 1.15]
+const KEEPER_LOOKS := [-2.9, 2.0, 0.55]
+const OTTER_LOOKS := [-3.0, 2.0, 0.8]
 ## A path: the floor beside the boat, then the ending's own ladder.
 const ASHORE := [1.4, 0.0, 2.88]
 const LADDER := Ending.UP
@@ -39,15 +40,15 @@ const IN_STERN := [2.37, -0.14, 2.24]
 const PERCH = preload("res://content/endings/lighthouse_film_1.gd").PERCH
 const RAIL := [-2.41, 2.57, -1.95]
 ## Two poses of a prop, its top away from the view, and a print flat on the middle of its right half, where the stamp comes down.
-const PAGE_DOWN := [-3.13, 2.01, 0.275]
-const PAGE_TURN := [0, -5, 0]
+const PAGE_DOWN := [-2.798, 2.01, -0.147]
+const PAGE_TURN := [0, -15, 0]
 const PRINT := [PAGE_DOWN[0] + 0.078, PAGE_DOWN[1] + 0.023, PAGE_DOWN[2]]
-const PAGE_UP := [-3.0, 2.27, 0.42]
+const PAGE_UP := [-2.88, 2.27, 0.02]
 const PAGE_SIZE := 1.6
-const PAD := [-2.79, 2.0, 0.3]
-const LID := [-2.79, 2.03, 0.3]
+const PAD := [-3.12, 2.0, -0.1]
+const LID := [-3.12, 2.03, -0.1]
 ## A spot low in front.
-const HELD_OUT := [-3.4, 2.32, -0.05]
+const HELD_OUT := [-3.12, 2.32, -0.35]
 
 const DATA := {
 	"cast": {"holds": "", "fallback": "p0"},
@@ -134,7 +135,7 @@ const DATA := {
 		{"do": "prop", "id": "book", "show": true},
 		{"do": "wait", "time": 0.4},
 		{"do": "talk_on"},
-		{"do": "camera", "at": [-2.85, 2.4, 0.1], "size": 2.4, "orbit": ON_DECK, "tilt": 16.0, "time": 1.0},
+		{"do": "camera", "at": [-2.75, 2.45, -0.3], "size": 3.0, "orbit": ON_DECK, "tilt": 16.0, "time": 1.0},
 		{"do": "prop", "id": "pad", "show": true},
 		{"do": "prop", "id": "book", "to": [PAGE_DOWN[0], 2.06, PAGE_DOWN[2]], "time": 0.7, "arc": 0.1},
 		{"do": "wait", "time": 0.8},
@@ -153,13 +154,13 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		{"do": "prop", "id": "page", "show": false},
 		{"do": "prop", "id": "print", "show": false},
-		{"do": "camera", "at": [-2.2, 2.55, 0.0], "size": 1.5, "time": 0.8},
+		{"do": "camera", "at": [-2.2, 2.55, 0.2], "size": 1.5, "time": 0.8},
 		{"do": "wait", "time": 1.6},
 		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "orbit": -ON_DECK, "tilt": 22.0, "time": 1.0},
 		{"do": "wait", "time": 1.0},
 		{"do": "talk_on"},
 		{"do": "prop", "id": "lid", "show": true},
-		{"do": "prop", "id": "lid", "to": HELD_OUT, "time": 1.2, "arc": 0.4, "bend": [0.0, 0.0, 0.25]},
+		{"do": "prop", "id": "lid", "to": HELD_OUT, "time": 1.2, "arc": 0.3},
 		{"do": "wait", "time": 1.8},
 		{"do": "talk_on", "asked": true},
 		{"do": "wait", "time": 1.6},
