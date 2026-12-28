@@ -76,6 +76,27 @@ func asked(slot: String) -> bool:
 	var mine := str(journey.open_turns().get("player_slot", ""))
 	return mine.is_empty() or mine == slot
 
+## The finale (the friend's closing turn, the talks around the scene, the scene) still due on this phone, for this chapter (and
+## this room): marked as the chapter finishes and forgotten once it has played through, so leaving in the middle never drops it.
+func owed() -> bool:
+	return not host._hard_on() and seen.seen(_due())
+
+func owe(still: bool = true) -> void:
+	if host._hard_on(): return
+	if still: seen.mark(_due())
+	else: seen.forget(_due())
+
+func _due() -> String:
+	return level() + ":due:" + str(host._room_id())
+
+## Back to the lobby over the scene: it ends where it is, unseen, and may play by itself again.
+func abandon() -> void:
+	_then = Callable()
+	if not playing(): return
+	_auto_played = false
+	_told = {}
+	_player.stop()
+
 func playing() -> bool:
 	return is_instance_valid(_player) and _player.playing
 

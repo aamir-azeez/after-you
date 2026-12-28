@@ -38,6 +38,7 @@ func _run() -> void:
 	await _nothing_to_retry_and_second_start()
 	await _failed_turn()
 	await _pause_and_kill()
+	await _lobby_keeps_the_rule()
 	await _whole_run()
 	await _watch_a_slip()
 	await _slip_reaction()
@@ -112,6 +113,23 @@ func _slip(app: Node3D, name: String, ticks: int) -> void:
 	app._pause()
 	app._begin()
 	await process_frame
+
+## The pause card's way to the lobby is no way round a slip: Resume is the same try, and
+## starting the turn again from there ends the run.
+func _lobby_keeps_the_rule() -> void:
+	_fresh()
+	var app := _screen()
+	await process_frame
+	app._begin()
+	await process_frame
+	_play(app, "relay-a", 12)
+	app._pause()
+	app._back_out()
+	_check(app.mode == "ready" and app.journey.has_draft() and app.hard.last_run.is_empty(), "A hard turn waits in the lobby: " + str(app.mode))
+	app._begin()
+	await process_frame
+	_check(app.mode == "hard_failed" and app.hard.last_run.reason == "retry", "Restarting it from the lobby is a second start: " + str(app.mode))
+	await _close(app)
 
 func _visible_texts(node: Node, texts: Array = []) -> Array:
 	if node is Button and node.is_visible_in_tree(): texts.append(node.text)

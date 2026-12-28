@@ -262,6 +262,7 @@ var _carried := false
 const BUMP_DURATION := 0.28
 const BUMP_FACE := 0.5
 var _bump_age := BUMP_DURATION
+var _struck := false
 ## A bonk into the other pip (play_bonk): how long the squash and the tiny hop
 ## back last, how far back and up it goes (m), its squash, and the face's time.
 const BONK_DURATION := 0.36
@@ -693,6 +694,7 @@ func trail_walk() -> RefCounted:
 ## feet, which ends a bump's jolt or a teeter at once, as pointing away from the drop does.
 func set_stick(way: Vector2, on: bool) -> void:
 	_stick_way=way
+	if _struck and _bump_age<BUMP_DURATION: return
 	if on or (_teeter_age<TEETER_DURATION and way.dot(_teeter_toward)<0.0): _end_wobble()
 
 func _end_wobble() -> void:
@@ -701,6 +703,7 @@ func _end_wobble() -> void:
 	if _reaction==Look.SURPRISED and _bonk_age>=BONK_DURATION: _clear_reaction()
 
 func _start_wobble() -> void:
+	_struck=false
 	_wobble=1.0
 	_wobble_ends=false
 
@@ -1197,10 +1200,12 @@ func _advance_action(delta: float) -> void:
 ## A small bump against a barrier it may not pass (a shut gate, a rope, a
 ## stair's chain): the body jolts back and squashes, and the face starts.
 ## Called for a refusal found from recorded input, so a replay bumps alike.
-## Reduce motion keeps only the face.
-func play_bump(reduced: bool) -> void:
+## Reduce motion keeps only the face. `struck`: something hit the pip (a soaking), so
+## the jolt plays out even while it walks on.
+func play_bump(reduced: bool, struck: bool = false) -> void:
 	show_expression(Look.SURPRISED, BUMP_FACE)
 	_start_wobble()
+	_struck=struck
 	if not reduced: _bump_age = 0.0
 
 ## A bonk into the other pip, which stands the other way from `away` (x, z, in

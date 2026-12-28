@@ -544,6 +544,13 @@ func _test_teeter() -> void:
 		spirit.set_stick(Vector2(1, 0), true)
 		spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
 	_check(jolted < -0.01 and spirit._bump_age == Spirit.BUMP_DURATION, "Walking on ends a bump's jolt")
+	# Not one from being hit (a soaking): that plays out, startled face and all.
+	spirit.play_bump(false, true)
+	for _frame in range(10):
+		spirit.set_stick(Vector2(1, 0), true)
+		spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
+	_check(spirit.upper_body.position.z < -0.01 and spirit._bump_age < Spirit.BUMP_DURATION and spirit._reaction == Spirit.Look.SURPRISED, "A soaked pip jolts to the end though it walks on")
+	for _frame in range(30): spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
 	spirit.play_teeter(Vector2(0, -1), false)
 	for _frame in range(60):
 		spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)

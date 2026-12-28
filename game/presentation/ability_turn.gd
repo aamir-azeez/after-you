@@ -242,7 +242,7 @@ func ability_effects(state: Dictionary, before: Dictionary) -> void:
 			var near := actors.get(spot[1]) as Node3D
 			if near != null: _ability_bursts.append(SplashBurst.start(near.get_parent(), _world_spot(near, {"x": int(spot[2]), "z": int(spot[3]), "height": int(spot[4])}), 0.35, reduced))
 		elif tag.begins_with("soaked:"):
-			if actors.has(tag.get_slice(":", 1)): actors[tag.get_slice(":", 1)].play_bump(reduced)
+			if actors.has(tag.get_slice(":", 1)): actors[tag.get_slice(":", 1)].play_bump(reduced, true)
 		elif tag.begins_with("caught:"):
 			caught[tag.get_slice(":", 1)] = int(tag.get_slice(":", 2))
 			if host.mode == "play" and tag.get_slice(":", 1) == str(state.get("active_slot", "")): _sell(int(tag.get_slice(":", 2)), actors.get(tag.get_slice(":", 1)), reduced)

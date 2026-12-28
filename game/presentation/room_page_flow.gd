@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## Host contract (relay_preview.gd): the screen's room state, nodes and handlers, each read as host.<name>.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const LevelWords = preload("res://services/level_words.gd")
 const LevelMusic = preload("res://services/level_music.gd")
 const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
 const DownloadMusicButton = preload("res://presentation/kit/download_music_button.gd")
@@ -49,7 +50,7 @@ func ready_card() -> void:
 	if start_over_asked: title = PlayerCopy.START_OVER_ASKED_FOR % FriendNicknames.sentence_start(host._waiting_partner_name(host.journey.snapshot()))
 	var news := {} if start_over_asked else turn_news()
 	if compact:
-		var hint: String = PlayerCopy.START_OVER_LINE if start_over_asked else PlayerCopy.from_canonical(str(Registry.stage_presentation(host.chapter_key,host.stage)["hint_"+host.role]), host.online_session == null) + host.hard_flow.ready_note()
+		var hint: String = PlayerCopy.START_OVER_LINE if start_over_asked else LevelWords.line(host.chapter_key, str(Registry.stage_presentation(host.chapter_key,host.stage)["hint_"+host.role]), host.online_session == null) + host.hard_flow.ready_note()
 		var panel := ordinary_card(title,hint)
 		host._set_room_state(RoomActions.panel_state("ready", facts))
 		# A solo chapter has no friend strip: the panel opens on what just happened.
@@ -123,7 +124,7 @@ func _waiting_panel(room: Dictionary, heading: String, subline: String, whose: S
 	host.online_sync_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _chapter_body(stage_index: int, for_role: String, stage_item: Dictionary) -> String:
-	return Registry.turn_intro(host.chapter_key, stage_index) + PlayerCopy.from_canonical(str(Registry.stage_presentation(host.chapter_key,stage_item)["hint_" + for_role]), host.online_session == null) + (PlayerCopy.RELAY_PREVIEW_441E8D9C7D61 if host.online_session != null else PlayerCopy.RELAY_PREVIEW_DC436BB6F967)
+	return Registry.turn_intro(host.chapter_key, stage_index) + LevelWords.line(host.chapter_key, str(Registry.stage_presentation(host.chapter_key,stage_item)["hint_" + for_role]), host.online_session == null) + (PlayerCopy.RELAY_PREVIEW_441E8D9C7D61 if host.online_session != null else PlayerCopy.RELAY_PREVIEW_DC436BB6F967)
 
 ## What just happened, heading the turn's panel (or card): the turn played
 ## again, the stage just kept, or this player's saved turn. Read from the saved
@@ -284,6 +285,7 @@ func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 		"solo": return host.online_session == null
 		"hard": return host._hard_on()
 		"ending": return host.mode == "complete" and host.ending_flow.offered()
+		"finale_held": return host.mode == "complete" and host._finale_held()
 		"leaderboard": return host.people_flow != null and not Runs.board_key(host.chapter_key).is_empty()
 		# A hard run with a saved draft goes on only from it.
 		"resume_only": return host._hard_on() and room_fact("draft", state, known)
@@ -355,6 +357,7 @@ func action_hooks() -> Dictionary:
 		"photo": {"run": host._offer_recent_photo},
 		"hard_again": {"run": host._hard_again},
 		"ending": {"run": host._watch_ending},
+		"go_on": {"run": host._go_on_to_finale},
 		"leaderboard": {"run": host._open_leaderboard, "drawn": host._track_leaderboard_button},
 		"new_room": {"run": host._create_another_room, "drawn": host._track_new_room_button},
 		"add_friend": {"run": host._add_partner_friend},
