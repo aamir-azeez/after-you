@@ -344,6 +344,8 @@ const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const SoloTally = preload("res://services/solo_tally.gd")
 ## Live solo ticks are handed to the solo tally in chunks this size (30 s), and when play stops.
 const SOLO_TIME_CHUNK := 900
+## The screen modes that hold a solo level without a running turn, and still count (counts_solo_time).
+const HELD_PLAY_MODES := [LevelTalk.MODE, LevelTalk.TAIL_MODE, EndingFlow.MODE]
 ## The turn after a solo first turn, set up on a worker while its review card
 ## is up, so Save turn need not replay that turn again on this thread. Joined
 ## in _process once it ends, before use; leaving hands it to the reaper.
@@ -2222,16 +2224,25 @@ func _resume_draft() -> void:
 		_start_play()
 
 
+## Whether one physics tick is solo play time (services/solo_tally.gd): a turn being played or the
+## other pip's last turn played back (both while running), a story talk, its bubbles or a film
+## holding the level (which stop the turn's running). Never a room, the pause card, the app in the
+## background, the cards, or the Watch replays opened from a list.
+static func counts_solo_time(screen_mode: String, online: bool, in_background: bool, turn_running: bool) -> bool:
+	if online or in_background: return false
+	if screen_mode == "play" or screen_mode == "watch": return turn_running
+	return screen_mode in HELD_PLAY_MODES
+
 func _physics_process(_delta: float) -> void:
+	# Every live solo tick is play time, whether the turn is kept or not (services/solo_tally.gd).
+	if counts_solo_time(mode, online_session != null, backgrounded, running):
+		_solo_ticks += 1
+		if _solo_ticks >= SOLO_TIME_CHUNK: _hand_solo_time()
 	if mode == "drowning":
 		_advance_drown_beat()
 		return
 	if not running or backgrounded:
 		return
-	# Every live solo tick is play time, whether the turn is kept or not (services/solo_tally.gd).
-	if mode == "play" and online_session == null:
-		_solo_ticks += 1
-		if _solo_ticks >= SOLO_TIME_CHUNK: _hand_solo_time()
 	_note_stick()
 	if _glancing:
 		if world.glancing() and stick.value == Vector2.ZERO and not action_pressed: return

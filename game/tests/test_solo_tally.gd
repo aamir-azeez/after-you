@@ -7,8 +7,12 @@ extends SceneTree
 ## - the saved solo turns' time from before is carried over once, never on a brand new install;
 ## - one send has one sequence number, and a send with no confirmed reply goes again unchanged;
 ## - it goes with a clear claim that goes anyway, or alone once SEND_EVERY has passed, never otherwise;
-## - a first clear that still waits for its own claim is not counted twice.
+## - a first clear that still waits for its own claim is not counted twice;
+## - which screen ticks are solo play time (relay_preview.gd counts_solo_time): a talk, its bubbles,
+##   an ending film and the friend's turn count; pause, the app in the background, cards, Watch
+##   replays from a list and online rooms do not.
 const SoloTally = preload("res://services/solo_tally.gd")
+const Preview = preload("res://relay_preview.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const Client = preload("res://services/pollen_client.gd")
 
@@ -41,6 +45,7 @@ func _run() -> void:
 	_allowance()
 	_file()
 	_carry()
+	_screen_time()
 	await _rides()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
@@ -131,6 +136,24 @@ func _allowance() -> void:
 	skewed.add_time(SoloTally.TICK_RATE * 7200)
 	_check(skewed.take(NOW - 86400, true).is_empty(), "A clock set back sends nothing at once")
 	_check(skewed.take(NOW - 86400 + SoloTally.SEND_EVERY, false).ticks == (SoloTally.SEND_EVERY - SoloTally.MARGIN) * SoloTally.TICK_RATE, "and the wait runs again from the new clock instead of stalling")
+
+func _screen_time() -> void:
+	var counts: Callable = Preview.counts_solo_time
+	_check(counts.call("play", false, false, true), "A live solo turn counts")
+	_check(not counts.call("play", false, false, false), "A turn that is not running (being checked, a card coming) does not count")
+	_check(counts.call("watch", false, false, true), "The other pip's last turn played back counts")
+	_check(counts.call("talk", false, false, false), "A story talk holding the level counts, its turn stopped")
+	_check(counts.call("bubble_tail", false, false, false), "The last bubbles of a finished turn count")
+	_check(counts.call("ending", false, false, false), "An ending film counts")
+	_check(not counts.call("paused", false, false, false), "The pause card does not count")
+	_check(not counts.call("paused", false, false, true), "A paused turn does not count, even while it was running")
+	_check(not counts.call("play", false, true, true), "The app in the background does not count")
+	_check(not counts.call("talk", false, true, false), "A talk with the app in the background does not count")
+	_check(not counts.call("play", true, false, true), "An online room does not count, live turn or not")
+	_check(not counts.call("ending", true, false, false), "An online room's ending does not count")
+	_check(not counts.call("replay", false, false, true), "A Watch replay opened from a list does not count")
+	for card: String in ["ready", "review", "complete", "bloom", "drowning", "loading", "error"]:
+		_check(not counts.call(card, false, false, true), "The %s card does not count" % card)
 
 func _file() -> void:
 	var path := _path()
