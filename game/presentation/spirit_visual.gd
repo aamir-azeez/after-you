@@ -109,6 +109,8 @@ const SHADOW_FADE := 0.18
 const SUN_REACH := 0.62
 const SHADOW_TOP := ContactShadows.SHADE_TOP
 ## The player ring's height over where the pip stands (m).
+## The ground ring's radius (m), outside edge.
+const RING_OUTER := 0.365
 const RING_TOP := 0.035
 
 var facing := Node3D.new()
@@ -416,7 +418,7 @@ func _init(color: Color=Look.PEACH) -> void:
 	add_child(ground_shadow)
 	var ring_mesh := TorusMesh.new()
 	ring_mesh.inner_radius=0.315
-	ring_mesh.outer_radius=0.365
+	ring_mesh.outer_radius=RING_OUTER
 	ring_mesh.rings=24
 	ring_mesh.ring_segments=8
 	ground_ring=_mesh(ring_mesh,color,Vector3(0,RING_TOP,0),self)

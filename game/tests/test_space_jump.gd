@@ -1,7 +1,7 @@
 extends SceneTree
 ## The space jump as the main thing a player does (core/physical/low_gravity.gd): a sloppy player lands on what it aims at (tests/space/
 ## feel.gd), a press leaves the ground at once, the arc and the speed ease, sides never take the jump over, the pips go through each
-## other in the air with no bonk, and the pip's ring shows where a jump comes down (presentation/kit/low_hops.gd).
+## other in the air with no bonk, and a disc in place of the pip's ring shows where a jump comes down (presentation/kit/low_hops.gd).
 const Play = preload("res://tests/space/play.gd")
 const Feel = preload("res://tests/space/feel.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -353,8 +353,8 @@ func _marked_on_floor() -> void:
 				var on: Array = {"step": [0, 300], "low": [300, 600], "far": [800, 1400]}[str(under.on)]
 				_check(pip.x >= on[0] - LowGravity.BODY and pip.x <= on[1] + LowGravity.BODY and int(under.top) <= int(play.me().height), "It is the floor under the pip: %s, pip at %s" % [under, pip])
 
-## Drawn: the pip's own ring and shadow stay on through the jump, one size, on what is under it; over nothing there is neither; with
-## Reduce motion it is the same.
+## Drawn: down, the pip has its thin ring; in the air a disc straight under it instead, wider the higher it is and never smaller than
+## the ring, so there is always one and never both. Over nothing there is neither; with Reduce motion it is the same.
 func _drawn() -> void:
 	for reduced: bool in [false, true]:
 		var world := Node3D.new()
@@ -365,19 +365,25 @@ func _drawn() -> void:
 		var floor_play := Feel.scene({"target": "friend"}, Feel.MID + Vector2(400, 0), Vector2.RIGHT)
 		_show(hops, actors, floor_play, reduced, true)
 		var ring: MeshInstance3D = actors.p1.ground_ring
-		var size := ring.scale
+		_check(ring.visible and hops.mark_of("p1") == null, "A pip on a floor has its ring and no disc")
 		floor_play.give({"jump": true})
 		var lifted := 0
-		for tick in range(46):
+		var widest := 0.0
+		var last := 0.0
+		for tick in range(54):
 			_show(hops, actors, floor_play, reduced)
 			if tick == 0 and actors.p1.hop_lift > 0.02: lifted += 1
-			_check(ring.visible and actors.p1.ground_shadow.visible and ring.scale == size and Vector2(ring.position.x, ring.position.z).length() < 0.01 and absf(actors.p1.position.y) < 0.01, "The one ring stays on under the pip, on the floor: %s, %s" % [ring.global_position, actors.p1.position])
+			var disc: RefCounted = hops.mark_of("p1")
+			var shown: bool = disc != null and disc.root.visible
+			_check(shown != ring.visible and actors.p1.ground_shadow.visible, "One of the disc and the ring, never both: tick %d" % tick)
+			if shown:
+				last = disc.size()
+				widest = maxf(widest, last)
+				_check(Vector2(disc.root.position.x - actors.p1.position.x, disc.root.position.z - actors.p1.position.z).length() < 0.01 and absf(disc.root.position.y - LowHops.OVER) < 0.01 and last >= SpiritVisual.RING_OUTER - 0.001, "The disc is straight under the pip, on the floor, no smaller than its ring: %s, %s" % [disc.root.position, last])
 			floor_play.idle(1)
 		_check(lifted == 1, "The drawn pip is up within a tick of the press")
-		for _tick in range(8):
-			floor_play.idle(1)
-			_show(hops, actors, floor_play, reduced)
-		_check(ring.visible and actors.p1.hop_lift == 0.0, "And it is still on once the pip is down")
+		_check(widest > SpiritVisual.RING_OUTER + 0.1 and last < SpiritVisual.RING_OUTER + 0.03, "Wide up high, closed in to the ring as it lands: %s, %s" % [widest, last])
+		_check(ring.visible and not hops.mark_of("p1").root.visible and actors.p1.hop_lift == 0.0, "Down, only the ring")
 		# Onto the friend's head.
 		var play := Feel.scene({"target": "friend"}, Feel.MID + Vector2(150, 0), Vector2.RIGHT)
 		hops.clear()
@@ -387,7 +393,7 @@ func _drawn() -> void:
 			_show(hops, actors, play, reduced)
 			play.give({"move_x": -1.0} if int(play.me().x) > Feel.MID.x + 20.0 else {})
 		var head: float = actors.p0.position.y + LowGravity.HEAD_CM / 100.0
-		_check(str(play.me().surface_id) == "on:p0" and ring.visible and absf(ring.global_position.y - head) < 0.12, "The ring lies on the friend's head while it is stood on: %s, head at %s" % [ring.global_position, head])
+		_check(str(play.me().surface_id) == "on:p0" and ring.visible and not hops.mark_of("p1").root.visible and absf(ring.global_position.y - head) < 0.12, "Only the ring, on the friend's head, while it is stood on: %s, head at %s" % [ring.global_position, head])
 		_check(actors.p0.topped and not actors.p1.topped, "And that friend's name is put away under the feet on it")
 		# Straight up right beside it, that name is out of the way until the pip is down.
 		var beside := Feel.scene({"target": "friend"}, Feel.MID + Vector2(60, 0), Vector2.RIGHT)
@@ -406,8 +412,8 @@ func _drawn() -> void:
 		for tick in range(12):
 			play.give({"move_x": 1.0, "jump": tick == 0})
 			_show(hops, actors, play, reduced)
-		_check(play.me().has("air") and not ring.visible and not actors.p1.ground_shadow.visible, "Off the head over nothing, nothing is marked: %s" % [play.me()])
-		# A higher or lower top is taken at once, at its own height; over nothing both are gone at once; a flip back waits.
+		_check(play.me().has("air") and not ring.visible and not hops.mark_of("p1").root.visible and not actors.p1.ground_shadow.visible, "Off the head over nothing, nothing is marked: %s" % [play.me()])
+		# A higher or lower top is taken at once, at its own height; over nothing disc and shadow are gone at once; a flip back waits.
 		hops.clear()
 		var player: Dictionary = {"x": 0, "z": 0, "height": 80, "air": [10], "surface_id": "", "under": {}}
 		var tops := [{"on": "low", "top": 0}, {"on": "on:crate", "top": 50}]
@@ -415,11 +421,13 @@ func _drawn() -> void:
 			player.under = step[0]
 			hops.take("p1", player)
 			hops.apply(actors.p1, "p1", Vector3(0, 0.8, 0), 0.3, 1.0 / 60.0)
-			if float(step[1]) < 0.0: _check(not ring.visible and not actors.p1.ground_shadow.visible, "Over nothing the ring is gone at once")
-			else: _check(ring.visible and absf(actors.p1.position.y - float(step[1])) < 0.01, "The ring is on %s at once or not at all: %s" % [step, actors.p1.position])
+			hops.mark(actors, 1.0 / 60.0, reduced)
+			var disc: RefCounted = hops.mark_of("p1")
+			if float(step[1]) < 0.0: _check(not disc.root.visible and not actors.p1.ground_ring.visible and not actors.p1.ground_shadow.visible, "Over nothing it is gone at once")
+			else: _check(disc.root.visible and absf(disc.root.position.y - float(step[1]) - LowHops.OVER) < 0.01, "The disc is on %s at once or not at all: %s" % [step, disc.root.position])
 		world.free()
 
-## A prop behind the ring of a pip jumping over it stays solid: what gives way is what stands before the drawn pip.
+## A prop behind the disc of a pip jumping over it stays solid: what gives way is what stands before the drawn pip.
 func _prop_stays() -> void:
 	var world := SpaceWorld.new()
 	var pip := SpiritVisual.new()
@@ -448,7 +456,7 @@ func _show(hops: RefCounted, actors: Dictionary, play: RefCounted, reduced: bool
 		for slot: String in actors:
 			var target := Vector3(float(players[slot].x), float(players[slot].get("height", 0)), float(players[slot].z)) / 100.0
 			if not hops.apply(actors[slot], slot, target, 0.25, 1.0 / 60.0): actors[slot].position = actors[slot].position.lerp(target, 0.25)
-		hops.names(actors)
+		hops.mark(actors, 1.0 / 60.0, reduced)
 
 ## How far along x each of `ticks` ticks goes.
 func _steps(play: RefCounted, ticks: int, input: Dictionary, jump: bool = false) -> Array:
