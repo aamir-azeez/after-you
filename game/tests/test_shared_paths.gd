@@ -429,14 +429,15 @@ const OWNER_MARK_OVERRIDES := {
 }
 const PAIR_TAG_OVERRIDES := {
 	"res://presentation/cooperative_world.gd": "a swing span's tiller stands on the span it turns (skip)",
-	"res://presentation/tide_world.gd": "the sea key's tile stands on its sign (tag); gate tiles start at a stub's mouth and keep clear of the gauges and mouth marks (hooks)",
+	"res://presentation/tide_world.gd": "no letters where the water opens a crossing (skip); the sea key's tile stands on its sign (tag); gate tiles start at a stub's mouth and keep clear of the gauges and mouth marks (hooks)",
 	"res://presentation/journey_world.gd": "a control without a floor of its own stands on the highest island under it (_pair_control_anchor)",
 	"res://presentation/island_world.gd": "hangs letters on the posts a piece offers (hang_letters: hoists, sluices, wheel rides, cranes, the well's windlass)",
 }
-## The scripts that leave a control's letters out (pair_tags.skip()), with why. The one true reason is a control that
-## stands on the very thing it moves; everything else shows its letter at both ends (test_pair_tags.gd).
+## The scripts that leave a control's letters out (pair_tags.skip()), with why. The true reasons are a control that
+## stands on the very thing it moves and a crossing the water itself opens; everything else moved is lettered (test_pair_tags.gd).
 const LETTER_SKIPS := {
 	"res://presentation/cooperative_world.gd": "a swing span's tiller stands on the span it turns",
+	"res://presentation/tide_world.gd": "the water itself is the visible cause of a crossing the tide opens",
 }
 ## (t) The route barriers kit and the base worlds that keep it: island_world
 ## keeps and builds every world's, cooperative_world skips the closed stairs a
@@ -1272,7 +1273,7 @@ func _level_hints() -> void:
 			_check(PAIR_TAG_OVERRIDES.has(path), "%s overrides the pair tags its wiring gives: add it to PAIR_TAG_OVERRIDES with why" % path)
 		if _found("\\bpair_tags\\.skip\\(", source) > 0:
 			unlettered[path] = true
-			_check(LETTER_SKIPS.has(path), "%s leaves a control's letters out: only a control that stands on what it moves may, named in LETTER_SKIPS (a pipe is left out with control_links.skip)" % path)
+			_check(LETTER_SKIPS.has(path), "%s leaves a control's letters out: only a control that stands on what it moves, or the water's own, may, named in LETTER_SKIPS (a pipe is left out with control_links.skip)" % path)
 	for path: String in OWNER_MARK_OVERRIDES:
 		_check(marks.has(path), "OWNER_MARK_OVERRIDES names %s, which overrides no ownership mark now: delete it" % path)
 	for path: String in PAIR_TAG_OVERRIDES:

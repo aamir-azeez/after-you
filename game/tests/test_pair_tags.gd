@@ -211,6 +211,22 @@ func _hud() -> void:
 		on_pad.players[on_pad.active_slot] = {"x": spot.x * 100.0, "z": spot.z * 100.0, "height": spot.y * 100.0}
 		controls.update_state("", 10.0, on_pad, true)
 		_check(chip.visible and not button.visible and chip.chip.get("control", "") == pad.control, "On the pad %s its chip stands alone in the button's spot: %s" % [pad.control, chip.chip])
+		# With a button up for something else the chip stands beside it, clear of every control, in both hands.
+		for left_handed: bool in [false, true]:
+			var held := ChapterControls.new()
+			held.settings["left_handed"] = left_handed
+			root.add_child(held)
+			held.watch_view(world)
+			var docked := Control.new()
+			held.dock_beside_finish(docked, Vector2(120.0, 54.0))
+			var busy := on_pad.duplicate(true)
+			busy["context_action"] = {"id": "drop", "label": "Put down", "enabled": true, "target_id": ""}
+			held.update_state("", 10.0, busy, true)
+			var tile := held.pair_chip.get_global_rect()
+			_check(held.pair_chip.visible and held.action_button.icon == null and held.ui.get_global_rect().encloses(tile), "On a pad with Put down up the chip still shows, on screen: %s" % tile)
+			for other: Control in [held.action_button, held.finish_button, held.stick, held.hint_label, docked]:
+				_check(not tile.intersects(other.get_global_rect()), "The pad's chip %s is clear of %s %s" % [tile, other.name, other.get_global_rect()])
+			held.free()
 	controls.free()
 	world.free()
 
@@ -449,7 +465,7 @@ func _complete(world: Node3D, where: String, view: Dictionary, wired: Array[Dict
 	var groups := {}
 	var known: Dictionary = PairTags._entities(view, groups)
 	for skipped: Array in world.pair_tags.skips():
-		_check(world.new_pieces != null and world.new_pieces.is_tiller(str(skipped[0])), "%s: only a control on the very thing it moves goes without a letter: %s" % [where, skipped])
+		_check(_water_opens(world, skipped) or (world.new_pieces != null and world.new_pieces.is_tiller(str(skipped[0]))), "%s: only a control on the very thing it moves, or a crossing the water opens, goes without a letter: %s" % [where, skipped])
 	for section: String in view:
 		if section in PairTags.GROUPS or section in NO_MOVES: continue
 		for entry: Variant in view[section] if view[section] is Array else [view[section]]:
@@ -462,6 +478,12 @@ func _complete(world: Node3D, where: String, view: Dictionary, wired: Array[Dict
 				var pair: Array = wired.filter(func(each: Dictionary) -> bool: return each.control == control)
 				_check(pair.size() == 1, "%s: %s works something in %s and has a letter" % [where, control, section])
 				if pair.size() == 1 and what.has(section): _check(PairTags._ids_of(pair[0]).any(func(id: String) -> bool: return id == what[section] or id.get_slice(":", 1) == what[section]), "%s: %s's letter goes to %s %s" % [where, control, section, what[section]])
+
+## Whether `skipped` is the tide's letter at a crossing over the water, which the water itself shows.
+static func _water_opens(world: Node3D, skipped: Array) -> bool:
+	if skipped[0] != "tide" or not world.has_method(&"_route"): return false
+	var route: Dictionary = world._route(str(skipped[1]))
+	return not route.is_empty() and not (world._is_stub(route) and world.waters.body_of(route.rect_cm).is_empty())
 
 ## The ids of `known` controls anywhere in `value`.
 static func _named(value: Variant, known: Dictionary, into: Array) -> void:
@@ -617,7 +639,7 @@ func _prompts(world: Node3D, where: String, wired: Array[Dictionary]) -> void:
 			if input.group == "pressure_pads":
 				var bell := near.duplicate(true)
 				bell["context_action"] = {"id": "ring", "label": "Ring bell", "enabled": true, "target_id": "goal"}
-				_check(tags.prompt(bell).is_empty(), "%s: on %s with another button up, that button carries no pad letter" % [where, input.id])
+				_check(tags.prompt(bell).get("input", "") == input.id, "%s: on %s with another button up, the pad's letter still shows" % [where, input.id])
 	var nothing := {"active_slot": "p0", "players": {}, "context_action": {"label": "Ring bell", "target_id": "no-such-control"}}
 	_check(tags.prompt(nothing).is_empty(), "%s: an action at an input with no pair shows no chip" % where)
 

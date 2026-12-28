@@ -62,6 +62,7 @@ extends RefCounted
 ## SessionRelease. The pop-up chip redraws only when its letter or state changes.
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
+const SpiritLook = preload("res://presentation/spirit_look.gd")
 const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 ## Finding a clear spot on the floor, shared with the ownership marks.
@@ -810,21 +811,20 @@ static func _across(input: Dictionary, player: Variant) -> float:
 	return Vector2(float(player.x) - at.x * 100.0, float(player.z) - at.z * 100.0).length()
 
 ## The action pop-up's chip for the live pip in snapshot `state`: the input
-## its action names (a lever, a selector, a mirror), else, with no button up,
-## the nearest pressure pad of its own within NEAR_CM. badge() of that input, or {} (nothing near, or an
+## its action names (a lever, a selector, a mirror), else (no button up, or one
+## for something with no pair) the nearest pressure pad of its own within NEAR_CM. badge() of that input, or {} (nothing near, or an
 ## input with no pair). From the snapshot alone, like the tiles, so it never
 ## lags the world's present().
 func prompt(state: Dictionary) -> Dictionary:
 	_ensure_built()
 	var action: Variant = state.get("context_action", {})
-	# A button that is up names its own input or none: a pad's letter never
-	# rides on a bell, a ball or an unwired lever.
+	# A button that is up names its own input when it has a pair. Else the
+	# pad under the pip still shows, beside the button (chapter_controls.gd).
 	if action is Dictionary and not str(action.get("label", "")).is_empty():
 		var target := str(action.get("target_id", ""))
 		for pair: Dictionary in _pairs:
 			for input: Dictionary in pair.inputs:
 				if input.id == target and input.group in PROMPTED: return _badge(pair, state, input)
-		return {}
 	var slot := str(state.get("active_slot", ""))
 	var player: Variant = state.get("players", {}).get(slot)
 	var best: Array = []
@@ -1095,7 +1095,7 @@ static func _seek(spec: Dictionary, floors: Array, avoid: Dictionary, behind: Di
 ## disc, the goal, the handoff, every ownership mark, every floor or deck
 ## over its own (FloorSpots.tops), so it lies on top of what a pip stands on,
 ## and every solid mesh the world drew on its floor (FloorSpots.drawn), so
-## nothing lies over the tile.
+## nothing lies over the tile; and where the stage's pips start (_starts).
 func _avoid(view: Dictionary, near: Array) -> Array:
 	var found := FloorSpots.scenery(view, _world, OwnerMark.reach_of("p1")) + FloorSpots.tops(view) + FloorSpots.drawn(_world, FloorSpots.floors_of(view), near)
 	var marks: Variant = _world.get("owner_marks")
@@ -1107,6 +1107,20 @@ func _avoid(view: Dictionary, near: Array) -> Array:
 	for platform: Dictionary in view.get("platforms", []): stops.append_array(platform.get("stops", []))
 	for bridge: Dictionary in view.get("bridges", []):
 		if bridge.id in stops: found.append({"rect": FloorSpots.rect_of(bridge.rect_cm).grow(PLATFORM_OVER), "y": float(bridge.get("height_cm", 0)) / 100.0, "what": "platform " + str(bridge.id)})
+	found.append_array(_starts(view))
+	return found
+
+## The two pips as the stage opens: the floor each stands on, and what it hides behind it ("over", FloorSpots.hidden).
+func _starts(view: Dictionary) -> Array:
+	var found: Array = []
+	var wide := SpiritLook.HEAD_HALF.x
+	var tall := SpiritLook.HEAD_CENTER.y + SpiritLook.HEAD_HALF.y
+	for start: Variant in view.get("starts", {}).values():
+		var at: Vector3 = _world.call(&"_pair_control_anchor", {"position_cm": start.position_cm if start is Dictionary else start})
+		var centre := Vector2(at.x, at.z)
+		var body := Rect2(centre - Vector2.ONE * wide, Vector2.ONE * wide * 2.0)
+		found.append({"centre": centre, "radius": wide, "y": at.y, "what": "a pip's start"})
+		found.append({"rect": body, "low": at.y, "high": at.y + tall, "what": "a pip at its start", "over": true})
 	return found
 
 ## Where the camera stands from what it looks at.
