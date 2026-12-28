@@ -835,9 +835,6 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			# A prop that tilts, sways or squashes (and what rides it) is set whole: its turn and lean (its own "rot" in them), then its stretch.
 			node.basis = (prop.basis as Basis) * Basis.from_scale((prop.stretch as Vector3) * float(prop.scale))
 		if kind == "model" and not is_equal_approx(float(prop.level), 1.0): node.scale.y *= float(prop.level)
-		var top := EndingScene.ride_top(compiled, id)
-		var held := EndingScene.held_by(compiled, top, t)
-		if not held.is_empty(): _hold_at(node, held, node.position if top == id else now.props[top].position)
 		if kind == "motes": _place_motes(node, float(prop.level))
 		if kind == "kit" and str(spec.spec.kind) == "ink_steps": LazyScripts.fetch("res://presentation/kit/ink_circle.gd").walk_so_far(node.get_child(0).get_child(0), spec.spec, float(prop.level))
 		if carried.has(id):
@@ -856,6 +853,9 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			var parent: Dictionary = now.props[str(spec.ride)]
 			node.position = (parent.position as Vector3) + ((prop.position as Vector3) - (parent.position as Vector3)) * rest_factor
 			node.scale = Vector3.ONE * float(prop.scale) * rest_factor
+		var top := EndingScene.ride_top(compiled, id)
+		var held := EndingScene.held_by(compiled, top, t)
+		if not held.is_empty(): _hold_at(node, held, node.position if top == id else now.props[top].position)
 		if spec.has("floats"): _foam_at(id, node, float(prop.afloat_age) >= 0.0 and not carried.has(id))
 		if kind == "ring":
 			# A spot's ring is lit by its alpha, as a goal's ring is.
