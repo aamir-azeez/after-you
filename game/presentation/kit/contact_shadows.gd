@@ -2051,7 +2051,8 @@ func _place(index: int, seen: Transform3D) -> void:
 	var centre := seen * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)
 	if walks: shown_one[3] = _walks_on(centre, float(shown_one[3]), was.origin, seen.origin)
 	elif (shown_one[0] as Node3D).has_meta(FLIES_META):
-		shown_one[3] = centre.y if was.is_equal_approx(seen) else _floor_under(centre)
+		if is_inf(float(shown_one[3])): shown_one[3] = centre.y
+		elif not was.is_equal_approx(seen): shown_one[3] = _floor_under(centre)
 		(shown_one[0] as Node3D).set_meta(FLIES_META, shown_one[3])
 	elif centre.y < float(shown_one[3]): shown_one[3] = centre.y
 	if not (shown_one[5] as Array).is_empty():
