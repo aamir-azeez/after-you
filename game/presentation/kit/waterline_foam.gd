@@ -60,6 +60,8 @@ var count := 0
 ## whose hull is lower than what stands on it (a raft's mast) sets `top` itself.
 var top := INF
 var foot := -INF
+## A float's limbs (afloat()), each with a ring of its own that goes where the limb goes: [cut, parent, names, rest middle, rest place].
+var _limbs: Array = []
 ## The placed cuts, index 0..count-1: where (the piece's space), its size (a line's width, x; a ring's footprint),
 ## how shown it is, the sway lag of its run (radians), its shape (RING roundness 0..1, or -1 a line) and its turn
 ## about y (radians).
@@ -240,31 +242,63 @@ func _make() -> void:
 ## float's node: it moves with it). `slice` (the water's height in parent's space) lets the ring follow the real outline of
 ## parent's meshes there (the footprint, centre and roundness are then only the fallback when it has no mesh to cut). It stands on the surface: call lift_to(0, level - the float's height) as the float
 ## bobs (Floats.keel), the ring is always the first cut. `only` names the parts of parent that are its body: the outline
-## is cut from those alone (a creature's shell and head, not its legs).
+## is cut from those alone (a creature's shell and head, not its legs). A list among the names is a limb (a claw and its
+## forearm): it has its own ring, shown while it is in the water.
 static func afloat(parent: Node3D, footprint: Vector2, roundness: float = 0.3, centre: Vector2 = Vector2.ZERO, slice: float = NAN, only: Array = []) -> RefCounted:
 	var foam := build(parent, "Waterline")
+	var limbs := only.filter(func(part: Variant) -> bool: return part is Array)
+	only = only.filter(func(part: Variant) -> bool: return not part is Array)
+	var water := slice
 	var meshes := HullOutline.meshes_of(parent, only)
 	if not meshes.is_empty():
-		var box: AABB = (meshes[0][1] as Transform3D) * (meshes[0][0] as Mesh).get_aabb()
-		for entry: Array in meshes: box = box.merge((entry[1] as Transform3D) * (entry[0] as Mesh).get_aabb())
+		var box := _box_of(meshes)
 		foam.top = box.end.y
 		foam.foot = box.position.y
 		# Never over the hull's middle: a thin thing riding low would be cut through what stands on it (a book's
 		# crest), and its ring would hide under it.
 		if not is_nan(slice): slice = minf(slice, (foam.top + foam.foot) * 0.5)
-	var outline := {} if is_nan(slice) else HullOutline.of(parent, slice, only)
+	var outline := {} if is_nan(slice) else HullOutline.of(parent, slice, only, true)
 	if outline.is_empty(): foam.ring(Vector3(centre.x, FOAM_LIFT, centre.y), footprint, roundness, 1.0)
 	else: foam.hull(Vector3(0.0, FOAM_LIFT, 0.0), outline, Vector2.ONE, 0.0, 1.0)
+	for names: Array in limbs: foam._add_limb(parent, names, water)
 	foam.commit()
 	return foam
+
+func _add_limb(parent: Node3D, names: Array, water: float) -> void:
+	var box := _box_of(HullOutline.meshes_of(parent, names))
+	if box.size == Vector3.ZERO: return
+	var middle := box.get_center()
+	# Cut where the water stands, or through the limb's middle while it is clear of it.
+	var slice := middle.y if is_nan(water) or water < box.position.y or water > box.end.y else water
+	var outline := HullOutline.of(parent, slice, names, true)
+	if outline.is_empty(): return
+	var index := hull(Vector3(0.0, FOAM_LIFT, 0.0), outline, Vector2.ONE, 0.0, 0.0)
+	_limbs.append([index, parent, names, middle, at[index]])
+
+static func _box_of(meshes: Array) -> AABB:
+	var box := AABB()
+	for entry: Array in meshes:
+		var part: AABB = (entry[1] as Transform3D) * (entry[0] as Mesh).get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	return box
 
 ## A float's ring on water standing at `level` (its own space): on the surface, whole while the hull is in the water and
 ## its top is out, fading as the top goes under or the foot comes clear. `strength` fades it with the float.
 func ride(level: float, strength: float = 1.0) -> void:
 	lift_to(0, level + FOAM_LIFT)
-	var out := clampf((top - level) / FLOAT_FADE, 0.0, 1.0)
-	var wet := clampf((level - foot) / SUBMERGE + 1.0, 0.0, 1.0)
-	show_cut(0, strength * out * wet)
+	show_cut(0, strength * _riding(top, foot, level))
+	for limb: Array in _limbs:
+		var box := _box_of(HullOutline.meshes_of(limb[1], limb[2]))
+		var moved := box.get_center() - (limb[3] as Vector3)
+		var index := int(limb[0])
+		at[index] = (limb[4] as Vector3) + Vector3(moved.x, 0.0, moved.z)
+		at[index].y = level + FOAM_LIFT
+		place(index)
+		show_cut(index, strength * _riding(box.end.y, box.position.y, level))
+
+## How much of a float's ring shows (0 to 1): eased out as its top goes down to the water or its foot comes clear of it.
+static func _riding(its_top: float, its_foot: float, level: float) -> float:
+	return smoothstep(0.0, FLOAT_FADE, its_top - level) * smoothstep(-SUBMERGE, 0.0, level - its_foot)
 
 # --- Things that sink ---
 

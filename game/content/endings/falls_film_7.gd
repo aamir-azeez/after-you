@@ -10,7 +10,7 @@ const DATA := {
 	"origin": Falls.DATA.origin,
 	"hops": Falls.DATA.hops,
 	"props": {
-		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0], "floats": "flat", "bob": 0.018, "tilt": 6.0},
+		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0], "floats": "pipsport", "tilt": 6.0},
 	},
 	# As the play ends, held up under the bell.
 	"touches": [["pipsport", "BellSwing/BellBody"]],
@@ -20,6 +20,7 @@ const DATA := {
 		{"do": "camera", "at": [-2.6, 0.5, 4.6], "size": 3.1, "time": 0.7},
 		{"do": "wait", "time": 0.13},
 		{"do": "tint", "color": "ffffff", "alpha": 0.0, "time": 0.5, "ease": "out"},
+		{"do": "prop", "id": "pipsport", "afloat": true},
 		{"do": "prop", "id": "pipsport", "to": [-2.6, 0.13, 5.0], "time": 0.26, "ease": "out"},
 		{"do": "wait", "time": 0.26},
 		{"do": "prop", "id": "pipsport", "to": FELL, "time": 0.24, "ease": "in"},

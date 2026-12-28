@@ -1047,7 +1047,8 @@ func _wear(id: String, spec: Dictionary) -> void:
 ## (kit/pieces/carried_item.gd FOOTPRINTS), a model's is its mesh's box (its origin may be a corner, never the middle). Empty for no mesh.
 func _hull_of(node: Node3D, spec: Dictionary) -> Dictionary:
 	if str(spec.shape) == "actor":
-		var parts := HullOutline.meshes_of(node, spec.get("hull", []))
+		# Its body is the named parts; a list among them is a limb, with a ring of its own (WaterlineFoam.afloat).
+		var parts := HullOutline.meshes_of(node, spec.get("hull", []).filter(func(part: Variant) -> bool: return not part is Array))
 		if parts.is_empty(): return {}
 		var bounds: AABB = (parts[0][1] as Transform3D) * (parts[0][0] as Mesh).get_aabb()
 		for entry: Array in parts: bounds = bounds.merge((entry[1] as Transform3D) * (entry[0] as Mesh).get_aabb())
@@ -1090,18 +1091,13 @@ func _surface_under(id: String, node: Node3D) -> float:
 			if absf(level - sits) <= SURFACE_SLACK: return level
 	return sits
 
-## The surface a floating prop sits on (m), by the float rule (kit/floats.gd): its kind's draft up from where it rests once afloat, which
-## is where the move in hand when it first floats ends (a prop afloat from the start: where it starts).
+## The surface a floating prop sits on (m), by the float rule (kit/floats.gd): its kind's draft up from where it comes to rest, which
+## is where its last move ends (a prop that never moves: where it starts).
 func _water_of(id: String, spec: Dictionary) -> float:
 	var prop: Dictionary = compiled.props[id]
-	var from := -1.0
-	for change: Array in prop.afloats:
-		if bool(change[1]):
-			from = float(change[0])
-			break
 	var level: float = (prop.start as Vector3).y
 	for move: Dictionary in prop.moves:
-		if float(move.at) <= from and not move.has("follow"): level = (move.to as Vector3).y
+		if not move.has("follow"): level = (move.to as Vector3).y
 	return level + float(Floats.kind(str(spec.floats)).draft)
 
 ## The hull's foam: only while the thing floats on the water (afloat) and no pip carries it, riding the surface however

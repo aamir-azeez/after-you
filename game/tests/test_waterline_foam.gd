@@ -161,6 +161,18 @@ func _ride() -> void:
 	mark.position.y = 0.06
 	var low: RefCounted = WaterlineFoam.afloat(host, Vector2(0.4, 0.2), 0.2, Vector2.ZERO, 0.11, ["Body"])
 	_check(low.size[0].is_equal_approx(Vector2(0.4, 0.2)), "A cut asked over the hull's middle is taken at its middle: %s" % low.size[0])
+	# A limb has its own ring, which goes where the limb goes and only while it is in the water.
+	host.position = Vector3.ZERO
+	var limbed: RefCounted = WaterlineFoam.afloat(host, Vector2(0.4, 0.2), 0.2, Vector2.ZERO, 0.03, ["Body", ["Leg"]])
+	limbed.ride(0.03)
+	var rested: Vector3 = limbed.at[1]
+	_check(limbed.count == 2 and limbed.shown[1] == 1.0, "A limb in the water has a ring of its own")
+	leg.position = Vector3(1.1, 0.3, 0.0)
+	limbed.ride(0.03)
+	_check(limbed.shown[1] == 0.0 and is_equal_approx(limbed.at[1].x, rested.x + 0.1), "The limb's ring follows it, and goes as it lifts clear")
+	# The booklet rides high enough that bobbing never takes its cover (0.0375 m over its keel) near the water.
+	var booklet := Floats.kind("pipsport")
+	_check(0.0375 - float(booklet.draft) - float(booklet.bob) >= WaterlineFoam.FLOAT_FADE and Floats.keeps_rule("pipsport"), "A bobbing pipsport keeps its whole foam")
 	host.free()
 
 ## A SINK: the foam shows by how far the part's top breaks the surface; a part that never touches the water builds nothing.

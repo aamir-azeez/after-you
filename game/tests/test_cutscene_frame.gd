@@ -4,7 +4,7 @@ extends SceneTree
 ##   anchored to it stopped short, letting the game show through at the left ends);
 ## - the Skip button and the Jump card sit wholly inside the safe area (a position read against the visible rect's corner, not the
 ##   layer's own, pushed them out of the screen by the cutout's width);
-## - the water's rings follow what floats for the whole scene: The Falls' raft rings the water where it starts and where it ends up.
+## - the raft's foam ring stays round it for the whole of The Falls' ending, as it travels.
 const EndingPlayer = preload("res://presentation/ending_player.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -97,24 +97,14 @@ func _skip(player: Node, safe: Rect2) -> void:
 	var box := skip.get_global_rect()
 	_check(safe.grow(0.5).encloses(box), "the Skip button is wholly inside the safe area (%s in %s)" % [box, safe])
 
-## The nearest ring spot to the raft's middle, in terrain metres, appended to `into` (0.1 m of it counts as ringing it).
+## The raft's foam ring lies round it (kit/waterline_foam.gd), and where its middle is, in terrain metres, is appended to `into`.
 func _ring_on_raft(world: Node3D, player: Node, into: Array[Vector2]) -> void:
 	var node: Node3D = player._props["raft"]
-	var hull: Dictionary = player._hull_of("raft", player.compiled_specs["raft"])
-	var at: Vector3 = world.terrain.to_local(node.to_global(hull.centre))
-	var middle := Vector2(at.x, at.z)
-	var best := INF
-	var found := Vector2.ZERO
-	for spot: Vector4 in world.waters.look.ring_spots():
-		var plan := Vector2(spot.x, spot.y)
-		if plan.distance_to(middle) < best:
-			best = plan.distance_to(middle)
-			found = plan
-	if raft_visible(node): _check(best < 0.12, "a ring spreads from the raft's middle at t=%.1f (nearest %.2f m)" % [player.t, best])
-	into.append(middle)
-
-func raft_visible(node: Node3D) -> bool:
-	return node.visible
+	var foam: RefCounted = player._hull_foam.get("raft")
+	if foam == null: return
+	var at: Vector3 = world.terrain.to_local(node.to_global(foam.at[0]))
+	if node.visible: _check(foam.shown[0] > 0.9, "the raft's foam is round it at t=%.1f (%.2f)" % [player.t, foam.shown[0]])
+	into.append(Vector2(at.x, at.z))
 
 func _check(condition: bool, message: String) -> void:
 	checks += 1
