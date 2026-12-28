@@ -59,6 +59,8 @@ class Talk extends RefCounted:
 		asked.append(id)
 		then = go_on
 	func closing(go_on: Callable) -> void: tell("closing", go_on)
+	var unheard: Array = []
+	func due(id: String) -> bool: return id in unheard
 	func over() -> void:
 		var go_on := then
 		then = Callable()
@@ -886,6 +888,10 @@ func _flows(setup: Dictionary) -> void:
 	flow.play(func() -> void: pass)
 	_pass_time(flow, 0.2)
 	_check(host.level_talk.asked == ["desk", "closing", "desk"], "Watched once more, it has its talk")
+	host.level_talk.unheard = ["done"]
+	host.level_talk.over()
+	_pass_time(flow, 0.2)
+	_check(host.level_talk.asked[-1] == "closing", "A closing talk never heard is told in it for good, so it is not told again after")
 	host.level_talk.over()
 	flow._player.skip()
 	await process_frame
