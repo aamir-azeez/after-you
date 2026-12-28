@@ -658,6 +658,33 @@ func _check_open_wheel(world: Node3D, layer: Node3D) -> void:
 	_check((found[0].moving as Image).get_data() == before, "Turning, its shadow holds still")
 	wheel.free()
 	_check_rim_at_a_ledge()
+	await _check_flies(world, layer)
+
+## Thrown down from up high, a thing's shadow is on the floor under it, never on the thing, and full where it lands.
+func _check_flies(world: Node3D, layer: Node3D) -> void:
+	var floor_top := ContactShadows.ground(world, Rect2(40, 40, 6, 6), 0.0, true)
+	var thing := Node3D.new()
+	world.add_child(thing)
+	_box(thing, Vector3(0.3, 0.2, 0.3), Vector3(0, 0.1, 0))
+	thing.position = Vector3(42, 0.9, 42)
+	ContactShadows.mark(thing, true, true)
+	ContactShadows.flies(thing)
+	await _settle(layer)
+	var own: Dictionary = layer._shown[_index(layer, thing)][4]
+	_check(absf((own.transform as Transform3D).origin.y - 0.9) < 0.05, "Resting up there its shadow is there")
+	var off := 0
+	for step in range(1, 10):
+		thing.position.y = 0.9 - step * 0.1
+		if step == 5: ContactShadows.touch()
+		await _frames(1)
+		own = layer._shown[_index(layer, thing)][4]
+		if (own.transform as Transform3D).origin.y > 0.05 or (thing.position.y > ContactShadows.LIFT_FADE and float(own.strength) > 0.0): off += 1
+	_check(off == 0, "On its way down its shadow is on the floor alone (%d frames off it)" % off)
+	thing.position.y = 0.0
+	await _frames(2)
+	_check(is_equal_approx(float(layer._shown[_index(layer, thing)][4].strength), 1.0), "and full as it lands")
+	thing.free()
+	floor_top.free()
 
 ## A rim whose middle falls on a floor casts nothing on a lower one, though
 ## some of it falls past that floor's edge; over no floor, it reaches down.

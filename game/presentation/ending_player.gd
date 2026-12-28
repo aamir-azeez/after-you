@@ -1482,6 +1482,8 @@ func _ground_prop(holder: Node3D, mesh: MeshInstance3D, spec: Dictionary) -> voi
 	elif low <= STAND_REACH:
 		# A model resting on its own base a little over its origin (the rocket on its pad) stands there all the same.
 		ContactShadows.mark(holder, true, low > ContactShadows.GROUND_REACH)
+		var moves: Array = compiled.props[str(holder.get_meta("ending_prop"))].moves
+		if moves.any(func(move: Dictionary) -> bool: return float(move.get("arc", 0.0)) > 0.0): ContactShadows.flies(holder)
 
 ## The shared foam round every pile of `mesh` standing in the water where the prop is put: the mesh cut at the water's level, one
 ## ring a pile (cut points within PILE_JOIN of each other are one pile), on the surface.

@@ -107,8 +107,7 @@ const DATA := {
 		{"do": "tint", "color": NIGHT, "alpha": 0.2, "time": 4.0},
 		{"do": "walk", "who": "other", "to": [-9.0, 0.0, 3.2], "via": [[-10.3, UP, 1.15], [-10.3, 0.0, 2.35]], "together": true},
 		{"do": "wait", "time": 0.45},
-		{"do": "walk", "who": "carrier", "to": [-9.75, 0.0, 3.6], "via": [[-10.8, UP, 1.15], [-10.8, 0.0, 2.35]]},
-		# Further along the same walk, over the rock and down its steps, and whoever waits there in place as the view cuts to it.
+		# Whoever waits there gets in place and turns while nobody can see it, before the view cuts to them.
 		{"do": "actor", "id": "elder", "to": [23.5, SAND, 3.4], "speed": 900.0, "toward": IN_FROM, "together": true, "parts": {"Lunch": false}},
 		{"do": "actor", "id": "crab", "to": CRAB_SPOT, "speed": 900.0, "toward": CRAB_FACES, "together": true},
 		{"do": "actor", "id": "keeper", "to": ASIDE, "speed": 900.0, "toward": ELDER_SPOT, "together": true},
@@ -116,6 +115,8 @@ const DATA := {
 		{"do": "prop", "id": "card", "follow": "otter", "hold": [0.0, 0.06, 0.46], "show": true},
 		{"do": "prop", "id": "basket", "follow": "elder", "hold": CARRIED, "show": true},
 		{"do": "prop", "id": "lid", "show": true},
+		{"do": "walk", "who": "carrier", "to": [-9.75, 0.0, 3.6], "via": [[-10.8, UP, 1.15], [-10.8, 0.0, 2.35]]},
+		# Further along the same walk, over the rock and down its steps.
 		{"do": "camera", "at": [18.4, 0.45, 2.75], "size": 3.5, "time": 0.0},
 		{"do": "move", "who": "other", "to": [17.15, UP, 0.75], "time": 0.0, "carried": true},
 		{"do": "move", "who": "carrier", "to": [16.75, UP, 0.0], "time": 0.0, "carried": true},

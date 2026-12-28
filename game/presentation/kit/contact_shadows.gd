@@ -164,6 +164,8 @@ const LIVE_META := &"contact_shadow_live"
 ## On a live root whose clips move its feet (a character): per foot of FEET_META, [the part it is on, where that touches the
 ## floor in the part's own space], so each shadow stays under its own foot.
 const WALKS_META := &"contact_shadow_walks"
+## On a live root that is thrown through the air (flies()): the height its shadow is drawn at, the floor under it as it goes.
+const FLIES_META := &"contact_shadow_flies"
 ## On a marked root: it rolls (rolls()), so its shadow keeps to its middle and never turns with it.
 const ROLLS_META := &"contact_shadow_rolls"
 ## On a marked root: its lowest point is where it stands (a model that rests on its own base a
@@ -349,6 +351,11 @@ static func mark(root: Node3D, live: bool = false, stands: bool = false, walks: 
 	if stands: root.set_meta(STANDS_META, true)
 	if walks: root.set_meta(WALKS_META, [])
 	root.add_to_group(GROUP)
+
+## Says a live marked root is thrown now and then: as it goes its shadow is on the floor under it and fades with its height, and it
+## rests on whatever it lands on, however high that is.
+static func flies(root: Node3D) -> void:
+	root.set_meta(FLIES_META, INF)
 
 ## Marks a ball whose origin is its middle, `radius` m: a live round shadow
 ## under it, however it has turned.
@@ -1947,6 +1954,9 @@ func _place_live(entries: Array) -> void:
 		# Where it rests now: its feet's ground in the layer's space.
 		_shown.append([root, foot, seen, (seen * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)).y, {}, entry[3]])
 		if root.has_meta(WALKS_META): _walkers.append(index)
+		if root.has_meta(FLIES_META):
+			_shown[index][3] = minf(float(_shown[index][3]), float(root.get_meta(FLIES_META)))
+			_hot[index] = HOT_FRAMES
 	_place_parts()
 
 ## Sizes the MultiMesh for the live shadows and the playing things' changing
@@ -2040,6 +2050,9 @@ func _place(index: int, seen: Transform3D) -> void:
 	var fade := fade_for(half)
 	var centre := seen * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)
 	if walks: shown_one[3] = _walks_on(centre, float(shown_one[3]), was.origin, seen.origin)
+	elif (shown_one[0] as Node3D).has_meta(FLIES_META):
+		shown_one[3] = centre.y if was.is_equal_approx(seen) else _floor_under(centre)
+		(shown_one[0] as Node3D).set_meta(FLIES_META, shown_one[3])
 	elif centre.y < float(shown_one[3]): shown_one[3] = centre.y
 	if not (shown_one[5] as Array).is_empty():
 		centre = global_transform.affine_inverse() * ((shown_one[5][0] as Node3D).global_transform * (shown_one[5][1] as Vector3))
@@ -2072,6 +2085,15 @@ func _walks_on(feet_at: Vector3, rested: float, was: Vector3, now: Vector3) -> f
 	if floor_top != null: return (global_transform.affine_inverse() * floor_top.global_transform.origin).y
 	var climbs := now.y - was.y <= Vector2(now.x - was.x, now.z - was.z).length() * CLIMB and feet_at.y - rested < CLIMB_STEP
 	return feet_at.y if climbs else minf(rested, feet_at.y)
+
+## The height of the nearest floor under `at` (both in the layer's space): its own over none.
+func _floor_under(at: Vector3) -> float:
+	var best := -INF
+	var to_layer := global_transform.affine_inverse()
+	for ground: Node3D in _grounds:
+		var local := (to_layer * ground.global_transform).affine_inverse() * at
+		if local.y >= -0.06 and holds(ground, Vector2(local.x, local.z), 0.02): best = maxf(best, at.y - local.y)
+	return best if best > -INF else at.y
 
 ## Looks at a few roots for a move, and every frame at those that just moved:
 ## a live one is followed; a still one is baked again where it settles, and
