@@ -3,10 +3,11 @@ extends SceneTree
 ## control-to-gate wiring, in every stage of every chapter that shows them:
 ## - every control anything in the stage's plan waits on has a letter (_complete), but
 ##   for one that stands on the very thing it moves (pair_tags.skip), with one letter per
-##   control, none shared on a stage; it shows beside the control and at everything it
-##   moves: every gate, hoist, basket, raft, sluice, hatch and crane, on a floor tile or on
-##   a plate on the thing's own post, facing the camera; a light receiver shows it on its
-##   own lamp post and beside what lights it;
+##   control, none shared on a stage; it shows at everything it moves: every gate, hoist,
+##   basket, raft, sluice, hatch and crane, on a floor tile or on a plate on the thing's own
+##   post, facing the camera; a light receiver shows it on its own lamp post. A control the
+##   pop-up names (a lever, a selector, a pressure pad, a mirror) has no tile beside it; a
+##   ball pad has;
 ## - the pop-up's chip (prompt, badge) carries the pair's own letter, band and
 ##   colour, lit by the same rule as its tiles, from the snapshot alone;
 ## - every tile lies on its floor, clear of controls, ownership marks, decks,
@@ -363,19 +364,16 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	for pair: Dictionary in wired:
 		var tiles := placed.filter(func(tile: Dictionary) -> bool: return tile.control == pair.control)
 		var beside := tiles.any(func(tile: Dictionary) -> bool: return PairTags.CONTROL in tile.sides)
-		if pair.group == PairTags.PLAQUED: _check(beside == pair.inputs.any(func(input: Dictionary) -> bool: return input.id != pair.control), "%s: what lights the receiver %s shows its tile" % [where, pair.control])
-		else: _check(beside or tags.posted(str(pair.control)), "%s: %s shows its tile beside it" % [where, pair.control])
-		_by_control(world, where, pair, placed)
+		_check(beside == (pair.group == "ball_pads"), "%s: %s has a tile beside it only where no pop-up names it" % [where, pair.control])
 		for id: String in PairTags._ids_of(pair):
 			_check(states.any(func(tile: Dictionary) -> bool: return tile.control == pair.control and id in tile.gates), "%s: %s shows its letter at %s" % [where, pair.control, id])
-		var looks := tiles.map(func(tile: Dictionary) -> String: return "%s%d" % [tile.letter, tile.band])
-		# The pop-up names the input with the letter its gates show.
+		# The pop-up names the input with the letter its tiles show.
 		var chip: Dictionary = tags.badge(pair.control, {})
-		_check(not looks.is_empty() and "%s%d" % [chip.get("letter", ""), chip.get("band", -1)] == looks[0] and chip.get("colour") == PairTags.colour_of(pair.index) and chip.get("frame") == tags._frame, "%s: %s's pop-up chip shows its tiles' letter and colour: %s against %s" % [where, pair.control, chip, looks])
-		_check(not looks.is_empty() and looks.all(func(look: String) -> bool: return look == looks[0]), "%s: every tile of %s shows one letter: %s" % [where, pair.control, looks])
-		if looks.is_empty(): continue
-		_check(not letters.has(looks[0]), "%s: %s and %s share the letter %s" % [where, pair.control, letters.get(looks[0], ""), looks[0]])
-		letters[looks[0]] = pair.control
+		var look := "%s%d" % [chip.get("letter", ""), chip.get("band", -1)]
+		_check(look == "%s%d" % [PairTags.letter_of(pair.index), PairTags.band_of(pair.index)] and chip.get("colour") == PairTags.colour_of(pair.index) and chip.get("frame") == tags._frame, "%s: %s's pop-up chip shows its letter and colour: %s" % [where, pair.control, chip])
+		_check(tiles.all(func(tile: Dictionary) -> bool: return "%s%d" % [tile.letter, tile.band] == look), "%s: every tile of %s shows the chip's letter %s" % [where, pair.control, look])
+		_check(not letters.has(look), "%s: %s and %s share the letter %s" % [where, pair.control, letters.get(look, ""), look])
+		letters[look] = pair.control
 	_check(placed.all(func(tile: Dictionary) -> bool: return wired.any(func(pair: Dictionary) -> bool: return pair.control == tile.control)), "%s: every tile belongs to a wired control" % where)
 	_plates(world, where, wired)
 	# Each tile clear of everything, on its floor; rows apart.
@@ -383,10 +381,10 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	for tile: Dictionary in placed:
 		_check((tile.clash as Array).is_empty(), "%s: %s's tile (%s) at %s has a clear place; it runs into %s" % [where, tile.control, tile.letter, tile.at, ", ".join(tile.clash)])
 		# Nothing the world draws lies over a tile on its floor (a raised cap, a rug).
-		var over := layers.filter(func(layer: Array) -> bool: return _buries(layer[1], tile.at)).map(func(layer: Array) -> String: return str(layer[0]))
+		var over := layers.filter(func(layer: Array) -> bool: return _buries(layer[1], tile.at, PairTags.TAG)).map(func(layer: Array) -> String: return str(layer[0]))
 		_check(over.is_empty(), "%s: %s's tile (%s) at %s shows over its floor; it lies under %s" % [where, tile.control, tile.letter, tile.at, ", ".join(over)])
 		# No deck or other walkable top lies over it.
-		var decks := _walked_over(view, tile.at)
+		var decks := _walked_over(view, tile.at, PairTags.TAG)
 		_check(decks.is_empty(), "%s: %s's tile (%s) at %s lies on top of what a pip stands on there; it is under %s" % [where, tile.control, tile.letter, tile.at, ", ".join(decks)])
 	var rows: Array = []
 	for tile: Dictionary in placed:
@@ -465,21 +463,6 @@ func _complete(world: Node3D, where: String, view: Dictionary, wired: Array[Dict
 				_check(pair.size() == 1, "%s: %s works something in %s and has a letter" % [where, control, section])
 				if pair.size() == 1 and what.has(section): _check(PairTags._ids_of(pair[0]).any(func(id: String) -> bool: return id == what[section] or id.get_slice(":", 1) == what[section]), "%s: %s's letter goes to %s %s" % [where, control, section, what[section]])
 
-## Every control's own letter lies right by it (PairTags.reach_to: SHARED, about 0.9 m), nearer than any other letter, so
-## no pip reads its neighbour's or finds it only across a bridge. A control with no room beside it wears it on a post.
-func _by_control(world: Node3D, where: String, pair: Dictionary, placed: Array[Dictionary]) -> void:
-	for input: Dictionary in pair.inputs:
-		if input.group == PairTags.PLAQUED or world.pair_tags.posted(str(input.id)): continue
-		var at: Vector3 = world._pair_control_anchor(input.entity)
-		var own := INF
-		var other := INF
-		for tile: Dictionary in placed:
-			var away := Vector2((tile.at as Vector3).x - at.x, (tile.at as Vector3).z - at.z).length()
-			if tile.control == pair.control: own = minf(own, away)
-			elif absf((tile.at as Vector3).y - at.y) < 0.06 and tile.row != placed.filter(func(each: Dictionary) -> bool: return each.control == pair.control)[0].row: other = minf(other, away)
-		_check(own <= PairTags.reach_to(input) + 0.001, "%s: %s has its own letter %s by it: %.2f m away, at most %.2f" % [where, input.id, PairTags.letter_of(pair.index), own, PairTags.reach_to(input)])
-		_check(own <= other, "%s: the nearest letter to %s is its own: %.2f m, another %.2f m" % [where, input.id, own, other])
-
 ## The ids of `known` controls anywhere in `value`.
 static func _named(value: Variant, known: Dictionary, into: Array) -> void:
 	if value is Dictionary:
@@ -519,19 +502,19 @@ static func _floor_layers(world: Node3D) -> Array:
 ## down past the tile and topping out over it or under it by less than the
 ## depth buffer tells apart (Lint.COPLANAR), as a layer drawn on the walking surface
 ## does (a plank, a trim, a raised cap; taller scenery the layout keeps clear of).
-static func _buries(box: AABB, at: Vector3) -> bool:
+static func _buries(box: AABB, at: Vector3, size: float) -> bool:
 	var tile_top := at.y + PairTags.LIFT
-	return box.position.y <= tile_top and box.end.y > tile_top - Lint.COPLANAR and box.end.y < at.y + 0.03 and Rect2(box.position.x, box.position.z, box.size.x, box.size.z).intersects(_square(at))
+	return box.position.y <= tile_top and box.end.y > tile_top - Lint.COPLANAR and box.end.y < at.y + 0.03 and Rect2(box.position.x, box.position.z, box.size.x, box.size.z).intersects(_square(at, size))
 
 ## The tile at `at` across the floor, a millimetre in.
-static func _square(at: Vector3) -> Rect2:
-	return Rect2(at.x - PairTags.TAG * 0.5, at.z - PairTags.TAG * 0.5, PairTags.TAG, PairTags.TAG).grow(-0.001)
+static func _square(at: Vector3, size: float) -> Rect2:
+	return Rect2(at.x - size * 0.5, at.z - size * 0.5, size, size).grow(-0.001)
 
 ## The walkable tops over the tile at `at` (FloorSpots.tops: a floor or a
 ## crossing at its highest), over any of it: a tile under one is hidden where
 ## a pip walks over it.
-static func _walked_over(view: Dictionary, at: Vector3) -> Array:
-	return PairTags.FloorSpots.tops(view).filter(func(top: Dictionary) -> bool: return float(top.above) > at.y + 0.06 and (top.rect as Rect2).intersects(_square(at))).map(func(top: Dictionary) -> String: return str(top.what))
+static func _walked_over(view: Dictionary, at: Vector3, size: float) -> Array:
+	return PairTags.FloorSpots.tops(view).filter(func(top: Dictionary) -> bool: return float(top.above) > at.y + 0.06 and (top.rect as Rect2).intersects(_square(at, size))).map(func(top: Dictionary) -> String: return str(top.what))
 
 ## At rest, near (either spirit), lit, and the same states whatever came before.
 func _states(world: Node3D, where: String, wired: Array[Dictionary]) -> void:

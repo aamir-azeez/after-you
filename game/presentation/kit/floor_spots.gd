@@ -316,8 +316,7 @@ static func scenery(view: Dictionary, world: Object, handoff_reach: float, cover
 ## `spec.ends` that has one. spec: {size: Vector2, ends: Array of Vector3,
 ## surfaces: Array of floor ids also allowed, on_crossing: bool (the crossing
 ## under a place may hold it), gap, step, rings, fine (sixteen directions, not eight), hidden (floor out of the camera's
-## sight, hidden(): a spot steps up to HIDDEN_COST further to be seen), best (a spot already found, to beat), by ({at, reach}:
-## what the spot belongs to, which one of its tiles must lie within reach of)}. Returns {at (floor point of
+## sight, hidden(): a spot steps up to HIDDEN_COST further to be seen), best (a spot already found, to beat)}. Returns {at (floor point of
 ## its centre), rect, clash (Array of what it runs into; empty when clear), cost (how far it stepped and what it could not avoid), hidden (_covered())}.
 const HIDDEN_COST := 1.5
 ## A spot this share of one tile hidden is as good as all hidden: its letter is cut through.
@@ -365,10 +364,7 @@ static func find(spec: Dictionary, floors: Array, things: Array, taken: Array) -
 			for f: Dictionary in home:
 				if (f.rect as Rect2).has_point(centre): y = float(f.y)
 			if not level.has(y): level[y] = [home.filter(func(f: Dictionary) -> bool: return absf(float(f.y) - y) < 0.06), close_all.filter(func(thing: Dictionary) -> bool: return _at_height(thing, y)), behind.filter(func(thing: Dictionary) -> bool: return absf(float(thing.y) - y) < 0.06).map(func(thing: Dictionary) -> Rect2: return thing.rect)]
-			var astray := spec.has("by") and _astray(rect, spec.by)
-			if astray and offset.length() + float(end) * 10.0 + 100.0 >= float(best.cost): continue
 			var found := clash(rect, y, level[y][0], level[y][1], gap, ceili(float(best.cost) / 100.0) if is_finite(float(best.cost)) else 1 << 30)
-			if astray: found.append("%.1f m from what it belongs to" % float(spec.by.reach))
 			var cost := float(found.size()) * 100.0 + offset.length() + float(end) * 10.0
 			var unseen := _covered(rect, level[y][2]) if cost < float(best.cost) and not behind.is_empty() else 0.0
 			cost += HIDDEN_COST * unseen
@@ -376,11 +372,6 @@ static func find(spec: Dictionary, floors: Array, things: Array, taken: Array) -
 			if found.is_empty() and behind.is_empty(): break
 		if (best.clash as Array).is_empty(): break
 	return {"at": best.at, "rect": best.rect, "clash": best.clash, "cost": best.cost, "hidden": best.hidden}
-
-## Whether every tile of a spot `rect` (a row of squares) lies further from `by` than its reach, centre to centre.
-static func _astray(rect: Rect2, by: Dictionary) -> bool:
-	var middles := rect.grow(-minf(rect.size.x, rect.size.y) * 0.5)
-	return (by.at as Vector2).distance_to((by.at as Vector2).clamp(middles.position, middles.end)) > float(by.reach)
 
 ## How much of a spot `rect` the rects of hidden() at its height, `behind`, cover: up to 1 at HIDDEN_FULL of a tile, then a little more for each
 ## further share of one, so the least hidden of several hidden spots wins. Parts of one thing hide the same floor, so it is counted

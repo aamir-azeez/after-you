@@ -5,6 +5,11 @@ extends SceneTree
 const Plan = preload("res://services/backup_plan.gd")
 const DUEL := "duel_runs/PPPPPPPPPPPPPPPPPPPPPP/0123456789abcdef0123456789abcdef"
 
+## The phone plugin's list for when the plan is missing or unreadable (settings and progress).
+const PHONE_POLICY := "../native/plugin/src/main/java/com/aamirazeez/afteryou/nativebridge/BackupPolicy.kt"
+## What the plan keeps that the plugin's list leaves to the plan.
+const PLAN_ONLY := ["friend_nicknames.json", "display_names.json", "hard-runs-v1.json", "turn_looks.json", "end-reactions.json", "run-reactions.json", "leaderboard-runs.json"]
+
 var checks := 0
 var failures := 0
 
@@ -26,6 +31,11 @@ func _file(root: String, path: String, size: int = 8) -> void:
 	file.close()
 
 func _run() -> void:
+	# The laptop's isolated runs copy game/ alone; a checkout (CI) has the plugin beside it.
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://").path_join("../native").simplify_path()):
+		var line := RegEx.create_from_string("val FIXED = listOf\\(([^)]*)\\)").search(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join(PHONE_POLICY).simplify_path()))
+		var phone: Array = Array(line.get_string(1).split(",")).map(func(item: String) -> String: return item.strip_edges().trim_prefix("\"").trim_suffix("\"")) if line != null else []
+		_check(phone == Plan.FIXED.filter(func(name: String) -> bool: return name not in PLAN_ONLY), "BackupPolicy.kt's fallback is the plan's fixed files, in order, less PLAN_ONLY: %s" % [phone])
 	var root := "user://backup-plan-test-%d" % Time.get_ticks_usec()
 	var room := "history/aaaaaaaaaaaaaaaa/HHHHHHHHHHHHHHHHHHHHHH/RRRRRRRRRRRRRRRRRRRRRR"
 	for path: String in ["relay-journey-v2.json.attempt-0a1b.json", "shared-replays/old.json", room + "/index.json", room + "/0-0123456789abcdef.bin",

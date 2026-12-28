@@ -37,12 +37,13 @@ extends SceneTree
 ## - a pipe is one baked mesh, drawn once; only its bead runs, and only while a trip runs;
 ## - a bead starts when a control changes and never for the first snapshot;
 ## - a pair with no pipe or rope draws nothing (no strip, no ring): its letter marks tie the
-##   control to what it moves (kit/pair_tags.gd placed(): a tile at the crossing it opens),
-##   and the pair's letter shows in the pop-up or on the floor at the control.
-## - every stage with pipes has a committed bake (content/link_routes/), the
-##   router's result as written by this suite, which a world opens the stage
+##   control to what it moves (kit/pair_tags.gd: a tile or plate at what it moves, the
+##   letter at the control in the pop-up, a ball pad's on a tile beside it).
+## - every stage with pipes or letters has a committed bake (content/link_routes/),
+##   the router's result as written by this suite, which a world opens the stage
 ##   from instead of routing (kit/control_links.gd); a stale or missing bake
-##   fails here.
+##   fails here. An older version's bake, where it has one, must still be the one
+##   its stage opens from, letters and all (_old_bakes).
 ## A failure names the chapter, the stage, the pipe and what it runs into.
 const Registry = preload("res://services/chapter_registry.gd")
 const Layout = preload("res://services/level_layout.gd")
@@ -171,6 +172,7 @@ func _run() -> void:
 			for gap: Dictionary in kit.skipped():
 				print("LINKS skipped %s: %s to %s (%s) %s" % [where, gap.control, gap.gate, gap.reason, gap.get("detail", "")])
 		world.free()
+	if not writing: _old_bakes()
 	_write_placement()
 	_check(stages > 0, "The sweep sees the chapters' stages: %d" % stages)
 	print("CONTROL LINKS: %d pipes on %d stages, %d pairs skipped" % [links, stages, skipped])
@@ -180,7 +182,7 @@ func _run() -> void:
 ## The stage's bake: written in a write run, else the committed one equals the
 ## router's result, is the one the world asks for, and loads back to it.
 func _bake(kit: RefCounted, key: String, stage_id: String, where: String) -> void:
-	if kit.links().is_empty() and kit.skipped().is_empty(): return
+	if kit.links().is_empty() and kit.skipped().is_empty() and (kit._world.pair_tags.laid().asked as Array).is_empty(): return
 	var path := ControlLinks.bake_path(key, stage_id)
 	var text: String = kit.bake_text()
 	var target := OS.get_environment(WRITE_ENV)
@@ -193,11 +195,36 @@ func _bake(kit: RefCounted, key: String, stage_id: String, where: String) -> voi
 		print("WROTE ", out)
 		return
 	_check(kit.file == path, "%s: the world opens its pipes from %s (not %s)" % [where, path, kit.file])
-	_check(FileAccess.file_exists(path), "%s: a stage with pipes has its bake: %s" % [where, path])
+	_check(FileAccess.file_exists(path), "%s: a stage with pipes or letters has its bake: %s" % [where, path])
 	# A Windows checkout may turn the file's line ends into CRLF.
 	var committed := FileAccess.get_file_as_string(path).replace("\r\n", "\n")
 	_check(ControlLinks.bakes_match(committed, text), "%s: the pipe bake matches the router (rewrite it with %s): %s" % [where, WRITE_ENV, path])
 	_check(kit.reload(path) and kit.from_bake and ControlLinks.bakes_match(kit.bake_text(), text), "%s: the pipes load back from their bake: %s" % [where, path])
+
+## The older versions of this group's chapters open each stage that has a bake
+## file from it: its digest is the stage's, and its letter places were found for
+## the rows the stage asks for. Only loads, so it stays fast.
+func _old_bakes() -> void:
+	ControlLinks.use_bakes = true
+	var latest := latest_keys()
+	for key: String in Registry.keys():
+		var id := key.split("@")[0]
+		var prefixes: Array = Array(_only.split(",")) if not _only.is_empty() else GROUPS[_group()]
+		if key in latest or not (key in prefixes or id in prefixes): continue
+		var level := Registry.definition(key)
+		var baked: Array = level.stages.filter(func(stage: Dictionary) -> bool: return FileAccess.file_exists(ControlLinks.bake_path(key, str(stage.id))))
+		if baked.is_empty(): continue
+		var world: Node3D = Registry.world_script(key).new()
+		root.add_child(world)
+		world.set_process(false)
+		world.load_level(level)
+		for stage: Dictionary in baked:
+			world.show_stage(stage)
+			var kit: RefCounted = world.control_links
+			kit.lay()
+			var asked: Array = world.pair_tags.laid().asked
+			_check(kit.from_bake and (asked.is_empty() or not kit.baked_tags(asked).is_empty()), "%s %s: the stage opens from its bake, letters too (rewrite it with %s): %s" % [key, stage.id, WRITE_ENV, ControlLinks.bake_path(key, str(stage.id))])
+		world.free()
 
 func _check(ok: bool, what: String) -> void:
 	checks += 1
