@@ -466,7 +466,7 @@ static func _raft(root: Node3D, s: float, tied: Array) -> void:
 	if tied.is_empty(): return
 	var line := PackedVector3Array()
 	for at: Array in tied: line.append(Vector3(at[0], at[1], at[2]))
-	Primitives.mesh_node(LazyScripts.fetch("res://presentation/kit/control_links.gd").rope_mesh(line, RAFT_ROPE), _m(ROPE), Vector3.ZERO, root)
+	Primitives.mesh_node(LazyScripts.fetch("res://presentation/kit/control_links.gd").rope_mesh(line, RAFT_ROPE), _m(ROPE), Vector3.ZERO, root).set_meta("airy", true)
 
 ## A Blender model's still part (kit/models.gd), scaled from its foot.
 static func _model(root: Node3D, model: String, part: String, colors: Dictionary, scale: Vector3) -> Node3D:

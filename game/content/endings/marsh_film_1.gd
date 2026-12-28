@@ -22,7 +22,7 @@ const BAG_SIZE := 0.65
 const LEFT := [1.1, 0.0, 0.45]
 const RIGHT := [1.95, 0.0, -0.1]
 ## The far end of the dock, all six legs on it.
-const CRAB_SPOT := [2.85, 0.0, -0.3]
+const CRAB_SPOT := [2.88, 0.0, -0.3]
 ## The cabin, turned to the camera by TURN degrees.
 const TURN := 16.7
 const LEAN := 60.0
@@ -54,7 +54,7 @@ const DATA := {
 	"steps": [
 		{"do": "actor", "id": "keeper", "clip": "work", "for": 6.6, "together": true},
 		{"do": "camera", "who": "carrier", "track": true, "size": 6.0, "time": 1.0},
-		{"do": "actor", "id": "crab", "path": [[1.12, 0.0, -6.4], [1.12, 0.0, -3.0], [2.6, 0.0, -2.1], CRAB_SPOT], "gait": "run", "speed": 1.7, "toward": [1.2, 0.0, 1.9], "together": true},
+		{"do": "actor", "id": "crab", "path": [[1.12, 0.0, -6.4], [1.16, 0.0, -2.55], [2.6, 0.0, -2.0], CRAB_SPOT], "gait": "run", "speed": 1.7, "toward": [1.2, 0.0, 1.9], "together": true},
 		{"do": "wait", "time": 1.1},
 		{"do": "sound", "cue": "keeper_thump"},
 		{"do": "walk", "who": "other", "via": [[1.45, 0.0, -6.7], [1.45, 0.0, -2.7]], "to": RIGHT, "together": true},
