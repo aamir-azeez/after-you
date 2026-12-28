@@ -373,6 +373,9 @@ func _drawn() -> void:
 			_check(ring.visible and actors.p1.ground_shadow.visible and ring.scale == size and Vector2(ring.position.x, ring.position.z).length() < 0.01 and absf(actors.p1.position.y) < 0.01, "The one ring stays on under the pip, on the floor: %s, %s" % [ring.global_position, actors.p1.position])
 			floor_play.idle(1)
 		_check(lifted == 1, "The drawn pip is up within a tick of the press")
+		for _tick in range(8):
+			floor_play.idle(1)
+			_show(hops, actors, floor_play, reduced)
 		_check(ring.visible and actors.p1.hop_lift == 0.0, "And it is still on once the pip is down")
 		# Onto the friend's head.
 		var play := Feel.scene({"target": "friend"}, Feel.MID + Vector2(150, 0), Vector2.RIGHT)
