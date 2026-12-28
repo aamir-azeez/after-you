@@ -84,7 +84,7 @@ const STEP := Navigation.STEP_CM
 const HEAD_CM := 84
 const HEAD_REACH_CM := 22
 const HEAD_CATCH_CM := 40
-## A friend's head as its mark is drawn (half as wide); round a small top the mark has this much room at least.
+## A friend's head as its mark is drawn (half as wide); round a small top and against a side the mark has this much room at least.
 const HEAD_MARK_CM := 34
 ## Left alone, it comes this much (cm a tick) nearer the middle of the head.
 const SETTLE_CM := 2
@@ -1250,7 +1250,7 @@ static func _spot(sim: RefCounted, slot: String, found: Dictionary, here: Vector
 	for side: Array in _walls(sim, at, top, MARK_ROOM_CM).rects:
 		var away := Vector2(at - Vector2i(clampi(at.x, int(side[0]), int(side[2])), clampi(at.y, int(side[1]), int(side[3]))))
 		if away.length() > 0.0 and away.length() < MARK_IN_CM: at += Vector2i((away.normalized() * (MARK_IN_CM - away.length())).round())
-		room = mini(room, maxi(MARK_IN_CM, int(away.length())))
+		room = mini(room, maxi(HEAD_MARK_CM, int(away.length())))
 	return {"on": ON + str(found.id) if thing else str(found.id), "x": at.x, "z": at.y, "top": top, "room": maxi(room, HEAD_MARK_CM) if thing else room}
 
 static func _speed(air: Array) -> Vector2i:
