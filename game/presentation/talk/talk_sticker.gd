@@ -137,9 +137,10 @@ func _draw_now() -> void:
 			picture.texture = _pip(slots[index], mood)
 			picture.material = stock.edge(RIM, rim)
 		else:
-			var blink := not reduced and mood == "normal" and fmod(_time, BLINK_EVERY) > BLINK_EVERY - BLINK
-			var drawn := Cast.drawn_as(who, figure.call(who) if figure.is_valid() else null)
-			picture.texture = _drawn(drawn, "shut", 0) if blink else _drawn(drawn, mood, held)
+			var stands: Node3D = figure.call(who) if figure.is_valid() else null
+			var shut := mood == "normal" and (not reduced and fmod(_time, BLINK_EVERY) > BLINK_EVERY - BLINK or stands != null and stands.has_method("asleep") and stands.asleep())
+			var drawn := Cast.drawn_as(who, stands)
+			picture.texture = _drawn(drawn, "shut", 0) if shut else _drawn(drawn, mood, held)
 			picture.material = null
 
 ## The marks round a pip's head, behind it: they hop with it and never lean.

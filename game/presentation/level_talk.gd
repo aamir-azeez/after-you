@@ -1030,7 +1030,8 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	# A "beat": they are quiet for so long (seconds) before they say it.
 	wait = maxf(wait, float(line.get("beat", 0.0)))
 	if is_instance_valid(_arrival): wait = maxf(wait, _arrival.time_left())
-	_act(id, mood, seconds + wait, true)
+	# A sound in a bubble is not said, so whoever makes it goes on with what they were doing (talk_bubbles.gd has the same).
+	if not line.has("cue") or str(line.get("place", "")) != "bubble": _act(id, mood, seconds + wait, true)
 	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)), wait)
 
 ## The air of the talk whose first line this is, under its screen: a level that opens with it is never seen without.
