@@ -99,11 +99,13 @@ func _navigate(key: String) -> void:
 		await process_frame
 		building_frames += 1
 	_check(chapter.chapter_key == key and chapter.mode == "ready" and chapter.world.get_script() == Registry.world_script(key),"The actual scene opens the correct chapter and presentation: " + key)
-	# The pause card's Back square leaves as Back does.
+	# The pause card's Back square goes to the level's lobby, and Back there leaves.
 	chapter._show_paused("play")
 	var back_square := chapter.overlay.find_child("CardBack", true, false) as Button
-	_check(back_square != null and back_square.accessibility_name == PlayerCopy.CARD_BACK_CHAPTERS,"The pause card has a Back square named Back to chapters: " + key)
+	_check(back_square != null and back_square.accessibility_name == PlayerCopy.CARD_BACK_LOBBY,"The pause card has a Back square named Back to lobby: " + key)
 	if back_square != null: back_square.pressed.emit()
+	_check(chapter.mode == "ready" and not chapter._leaving,"The pause card's Back goes to the level's lobby: " + key)
+	chapter.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	chapter = null
 	_check(await _wait_for_scene("res://main.tscn"),"Back returns to the real home scene: " + key)
 	# A solo chapter's Back lands on the chapter list it started from (services/leave_route.gd).
@@ -111,20 +113,21 @@ func _navigate(key: String) -> void:
 	_check(back_to.mode == "journey" and is_instance_valid(back_to.journey_flow.picker),"A solo chapter's Back opens the chapter list: " + key)
 
 func _chapter_solo(app: Node, key: String) -> Button:
-	## The world picker shows each chapter as one line that opens to its title,
-	## a Free to play or Full Journey caption and one Play button, which opens
-	## the chapter solo. Return that button.
+	## The world picker shows each chapter as one tile whose picture opens it solo
+	## and whose screen reader label says its title and Free to play or Full Journey.
+	## Return that tap.
 	var item := Registry.descriptor(key)
 	var picker: Control = app.journey_flow.picker
 	if picker == null: return null
 	var play := Driver.button(picker,key)
-	var row: Node = picker.row_for(key)
+	var row: Node = picker.tile_for(key)
 	if play == null or row == null: return null
 	var title: Label = row.find_child("Title",true,false)
-	var access: Label = row.find_child("Caption",true,false)
-	if title == null or title.text != str(item.title) or access == null: return null
-	if not access.text.begins_with(_access(app,key) if _paid(key) else "Free to play"): return null
-	if play.get_meta("completion_variant","") != "solo": return null
+	if title == null or title.text != str(item.title): return null
+	# A level bought with Fruits has no access words once it is open.
+	var access := _access(app,key) if _paid(key) else "Free to play"
+	if not access.is_empty() and not play.accessibility_name.contains(access): return null
+	if not play.accessibility_name.ends_with(" · Solo"): return null
 	return play
 
 func _button(node: Node, label: String) -> Button:

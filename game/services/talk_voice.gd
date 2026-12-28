@@ -24,9 +24,10 @@ const PAIRS := {"th": "th", "sh": "sh", "ch": "ch", "ng": "ng", "ph": "f", "ck":
 const LETTERS := {"a": "ae", "e": "eh", "i": "ih", "o": "aa", "u": "ah", "y": "iy", "b": "b", "c": "k", "d": "d", "f": "f", "g": "g", "h": "h", "j": "jh", "k": "k", "l": "l", "m": "m",
 	"n": "n", "p": "p", "q": "k", "r": "r", "s": "s", "t": "t", "v": "v", "w": "w", "x": "s", "z": "z"}
 const STEPS := [0, 2, 1, 3, 1, 2, 0, 2]
-## Mood: semitones, pace, lift.
+## Mood: semitones, pace, lift, and dB if it is louder or softer.
 const PLAIN := [0.0, 1.0, 0.0]
-const MOODS := {"joy": [3.0, 0.8, 1.0], "surprised": [3.0, 0.85, 1.0], "sad": [-3.0, 1.4, -1.0], "thinking": [-1.0, 1.15, 0.0]}
+const MOODS := {"joy": [3.0, 0.8, 1.0], "surprised": [3.0, 0.85, 1.0], "sad": [-3.0, 1.4, -1.0], "thinking": [-1.0, 1.15, 0.0],
+	"mad": [-2.0, 0.76, 0.0, 2.5], "startled": [6.0, 0.7, 1.0, 1.5]}
 ## A breathy sound's own small hit before its vowel.
 const HISS_DB := -15.0
 
@@ -44,6 +45,7 @@ static func silent() -> Dictionary:
 static func plan(who: String, text: String, mood: String = "normal", sounds: Dictionary = {}) -> Dictionary:
 	var voice: Dictionary = VOICES.get(who, QUIET)
 	var temper: Array = MOODS.get(mood, PLAIN)
+	var db := float(voice.db) + (float(temper[3]) if temper.size() > 3 else 0.0)
 	var gap := float(voice.gap)
 	var pace := float(temper[1])
 	var words := text.split(" ", false)
@@ -74,10 +76,10 @@ static func plan(who: String, text: String, mood: String = "normal", sounds: Dic
 				var hit: int = order[turn % order.size()]
 				turn += 1
 				if syllable.on.any(func(sound: String) -> bool: return sound in HISSES):
-					blips.append([t, hit, semitones + 5.0, float(voice.db) + HISS_DB])
+					blips.append([t, hit, semitones + 5.0, db + HISS_DB])
 					t += 0.03 * pace
 				if syllable.on.any(func(sound: String) -> bool: return sound in STOPS): t += 0.012 * pace
-				blips.append([t, hit, semitones, float(voice.db) - (2.5 if syllable.vowel == "ax" else 0.0)])
+				blips.append([t, hit, semitones, db - (2.5 if syllable.vowel == "ax" else 0.0)])
 			t += gap * 0.8 * float(vowel[1]) * pace * (1.12 if syllable.off.any(func(sound: String) -> bool: return sound in NOSES) else 1.0)
 		ends.append(t)
 		t += gap * 0.4 * pace

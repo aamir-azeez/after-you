@@ -40,6 +40,8 @@ const TAPE := Color(0.98, 0.96, 0.87, 0.72)
 const TITLE_SIZE := UiTokens.CARD_TITLE_SIZE
 const GREETING_SIZE := 44
 const BODY_SIZE := 38
+## A story letter's sender, under its sign-off.
+const SENDER_SIZE := 34
 const ADDRESS_SIZE := 40
 const ENVELOPE_TILT := -2.0
 const PAPER_TILT := 1.2
@@ -273,12 +275,21 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 	body.configure(str(letter.get("body", "")), PEN, BODY_SIZE, INK, LetterPaper.RULE)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_child(body)
-	if not str(letter.get("signoff", "")).is_empty(): lines.add_child(_pen_label(str(letter.signoff), GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT))
+	# A story letter (services/level_words.gd) has a sender under its own sign-off: the two sit close and a size down, so a
+	# long letter still shows both above the pocket.
+	var told := letter.has("friend_signs")
+	var signed := lines
+	if told:
+		lines.add_theme_constant_override("separation", 2)
+		signed = VBoxContainer.new()
+		signed.add_theme_constant_override("separation", -8)
+		lines.add_child(signed)
+	if not str(letter.get("signoff", "")).is_empty(): signed.add_child(_pen_label(str(letter.signoff), BODY_SIZE if told else GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT, told))
 	var from := str(letter.get("from", ""))
 	if not from.is_empty():
-		var written := _pen_label(from, GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT, true)
+		var written := _pen_label(from, SENDER_SIZE if told else GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT, true)
 		written.name = "LetterFrom"
-		lines.add_child(written)
+		signed.add_child(written)
 	# An optional badge (the award letter's) sits centred under the last line, on the paper so it comes out with it.
 	if letter.get("badge", "") == "award":
 		var badge := BadgeArt.make(BADGE_WIDTH)

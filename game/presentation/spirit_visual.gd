@@ -157,6 +157,8 @@ var hop_crouch := 0.0
 var hop_squat := false
 var hop_kind := ""
 signal hop_landed(kind: String)
+## A feeling with a sound of its own shows (feelings.gd "sound": a cue), once, however many lines it lasts.
+signal feeling_began(cue: String)
 ## True from a hop's take-off through the frame it comes down (kit/stone_hops.gd sets it each frame): the stride's
 ## contacts stay silent, so a hop sounds once, as its landing (hop_landed), and never as footsteps.
 var hop_busy := false
@@ -257,6 +259,7 @@ var _carried := false
 const BUMP_DURATION := 0.28
 const BUMP_FACE := 0.5
 var _bump_age := BUMP_DURATION
+var _struck := false
 ## A bonk into the other pip (play_bonk): how long the squash and the tiny hop
 ## back last, how far back and up it goes (m), its squash, and the face's time.
 const BONK_DURATION := 0.36
@@ -279,7 +282,8 @@ var _landed: Callable
 ## edge with a little stretch, rocks side to side with the leaf flailing, then
 ## pulls back and plops steady. TEETER_TIP seconds to tip out, TEETER_LEAN
 ## radians at most; TEETER_ROCK radians of rocking TEETER_RATE times a second.
-## Laid over whatever else it does, so it walks on mid-wobble. Reduce motion
+## Laid over whatever else it does: it never turns the pip, and it is gone as
+## soon as the pip walks on or is off its feet (set_stick). Reduce motion
 ## keeps a tiny lean (TEETER_REDUCED of it) and the face.
 const TEETER_DURATION := 0.9
 const TEETER_FACE := 0.7
@@ -291,6 +295,15 @@ const TEETER_REDUCED := 0.3
 var _teeter_age := TEETER_DURATION
 ## The way to the drop, in the spirit's parent space (x, z), unit.
 var _teeter_toward := Vector2.ZERO
+## What is left of a bump's jolt or a teeter: 1, easing to 0 over WOBBLE_LETS_GO
+## seconds once the player walks on.
+const WOBBLE_LETS_GO := 0.08
+var _wobble := 1.0
+var _wobble_ends := false
+## The way the player's stick points (set_stick), unit; ZERO at rest, and FOLLOWS
+## where nobody says: the pip turns the way it is drawn moving. One frame's.
+const FOLLOWS := Vector2.INF
+var _stick_way := FOLLOWS
 ## Pressed by something that will not give (set_pressed): a swinging bucket
 ## leaning on the body until it loses its footing. How hard (0 to 1), the way
 ## it is pushed (x, z in the parent's space, unit), seconds it has been
@@ -668,6 +681,27 @@ func _clear_reaction() -> void:
 func trail_walk() -> RefCounted:
 	return _wearing.trail_walk() if _wearing != null else null
 
+## The way the player's stick points this frame, `way` (x, z, in the parent's
+## space, unit; ZERO at rest), told before each advance_motion by whoever knows it
+## (island_world.gd from the turn's input, home_stage.gd from its joystick). The
+## pip faces it whatever its feet do: along a wall, held at an edge or in a jump; a
+## stick at rest leaves it facing as it was. `on` says the pip walks on or is off its
+## feet, which ends a bump's jolt or a teeter at once, as pointing away from the drop does.
+func set_stick(way: Vector2, on: bool) -> void:
+	_stick_way=way
+	if _struck and _bump_age<BUMP_DURATION: return
+	if on or (_teeter_age<TEETER_DURATION and way.dot(_teeter_toward)<0.0): _end_wobble()
+
+func _end_wobble() -> void:
+	if _wobble_ends or (_bump_age>=BUMP_DURATION and _teeter_age>=TEETER_DURATION): return
+	_wobble_ends=true
+	if _reaction==Look.SURPRISED and _bonk_age>=BONK_DURATION: _clear_reaction()
+
+func _start_wobble() -> void:
+	_struck=false
+	_wobble=1.0
+	_wobble_ends=false
+
 func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, moving: Variant = null) -> void:
 	if delta<=0.0:
 		return
@@ -690,6 +724,11 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	if not _feeling.is_empty(): _advance_feeling(delta)
 	if not _doing.is_empty(): _advance_action(delta)
 	_teeter_age=minf(TEETER_DURATION,_teeter_age+delta)
+	if _wobble_ends:
+		_wobble=move_toward(_wobble,0.0,delta/WOBBLE_LETS_GO)
+		if _wobble==0.0:
+			_bump_age=BUMP_DURATION
+			_teeter_age=TEETER_DURATION
 	_press_time=_press_time+delta if _press>0.0 else 0.0
 	if _hurrah_age>=0.0 and not _hurrah_set:
 		_hurrah_age+=delta
@@ -708,9 +747,11 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	var planar := Vector2(displacement.x,displacement.z)
 	var distance := planar.length()
 	var speed := distance/delta
-	if speed>0.025:
-		# Spirit meshes face +Z; only their visual pivot turns, not the root.
-		facing_target=atan2(planar.x,planar.y)
+	# Spirit meshes face +Z; only their visual pivot turns, not the root.
+	if _stick_way==FOLLOWS:
+		if speed>0.025: facing_target=atan2(planar.x,planar.y)
+	elif _stick_way!=Vector2.ZERO: facing_target=atan2(_stick_way.x,_stick_way.y)
+	_stick_way=FOLLOWS
 	facing.rotation.y=lerp_angle(facing.rotation.y,facing_target,1.0-exp(-14.0*delta))
 	# One quiet contact per half-stride. Distance, rather than frame count, keeps
 	# footsteps in time at every render rate. Lifts and idle poses stay silent.
@@ -882,7 +923,7 @@ func _apply_pose(amount: float) -> void:
 		upper_body.rotation.x+=lick.x*LICK_LEAN
 	if _bump_age<BUMP_DURATION and not _reduced_motion:
 		# A bump: the body jolts back from what it walked into, squashed.
-		var jolt := sin(_bump_age/BUMP_DURATION*PI)
+		var jolt := sin(_bump_age/BUMP_DURATION*PI)*_wobble
 		upper_body.position.z-=jolt*0.04
 		upper_body.rotation.x-=jolt*0.3
 		squash+=jolt*0.1
@@ -1101,7 +1142,11 @@ func feel(feeling: String, seconds: float, aloud: bool, reduced: bool) -> void:
 	_feeling=asked
 	_feel_stays=Feelings.stay(seconds)
 	_felt=0.0 if aloud or reduced else -Feelings.REACT
-	if _felt>=0.0: _show_feeling()
+	if _felt>=0.0: _begin_feeling()
+
+func _begin_feeling() -> void:
+	_show_feeling()
+	if _feeling.has("sound"): feeling_began.emit(str(_feeling.sound))
 
 func _show_feeling() -> void:
 	if _feeling.face!=Look.NORMAL: show_expression(_feeling.face,_feel_stays)
@@ -1109,7 +1154,7 @@ func _show_feeling() -> void:
 func _advance_feeling(delta: float) -> void:
 	var unseen := _felt<0.0
 	_felt+=delta
-	if unseen and _felt>=0.0: _show_feeling()
+	if unseen and _felt>=0.0: _begin_feeling()
 	if _felt>=_feel_stays or motion_blend>0.5: _feeling={}
 
 ## Plays the action `row` (services/talk_actions.gd) once: poses of its own whole body, for a pip has no hands, or a move it has
@@ -1149,9 +1194,12 @@ func _advance_action(delta: float) -> void:
 ## A small bump against a barrier it may not pass (a shut gate, a rope, a
 ## stair's chain): the body jolts back and squashes, and the face starts.
 ## Called for a refusal found from recorded input, so a replay bumps alike.
-## Reduce motion keeps only the face.
-func play_bump(reduced: bool) -> void:
+## Reduce motion keeps only the face. `struck`: something hit the pip (a soaking), so
+## the jolt plays out even while it walks on.
+func play_bump(reduced: bool, struck: bool = false) -> void:
 	show_expression(Look.SURPRISED, BUMP_FACE)
+	_start_wobble()
+	_struck=struck
 	if not reduced: _bump_age = 0.0
 
 ## A bonk into the other pip, which stands the other way from `away` (x, z, in
@@ -1165,16 +1213,15 @@ func play_bonk(away: Vector2, reduced: bool) -> void:
 	_bonk_age = 0.0
 
 ## A wobble at a drop it may not walk off (water, a gap, the map's edge),
-## `toward` it (x, z, in the parent's space): it turns to face the drop, tips
-## out over it, rocks and steadies, startled (Reduce motion: a small lean). Called for a step cut at a drop
+## `toward` it (x, z, in the parent's space): it tips out over the drop, rocks
+## and steadies, startled, facing as it did (Reduce motion: a small lean). Called for a step cut at a drop
 ## found from recorded input (barrier_refusals.gd), so a replay teeters alike.
-## Only the drawing moves: walking on turns it the way it walks, mid-wobble.
+## Only the body leans: it never turns the pip, and walking on ends it (set_stick).
 func play_teeter(toward: Vector2, reduced: bool) -> void:
 	show_expression(Look.SURPRISED, TEETER_FACE)
 	if toward.is_zero_approx(): toward = Vector2(sin(facing.rotation.y), cos(facing.rotation.y))
 	_teeter_toward = toward.normalized()
-	# Reduce motion leans where it already faces, without turning.
-	if not reduced: facing_target = atan2(_teeter_toward.x, _teeter_toward.y)
+	_start_wobble()
 	_teeter_age = 0.0
 
 ## The teeter now: x the lean out toward the drop and y the rock across it
@@ -1185,13 +1232,13 @@ func teeter_pose() -> Vector3:
 	var age := _teeter_age
 	var fade := 1.0-smoothstep(TEETER_DURATION*0.4,TEETER_DURATION,age)
 	var out := sin(minf(age/TEETER_TIP,1.0)*PI*0.5)*fade
-	if _reduced_motion: return Vector3(out*TEETER_LEAN*TEETER_REDUCED,0.0,0.0)
+	if _reduced_motion: return Vector3(out*TEETER_LEAN*TEETER_REDUCED,0.0,0.0)*_wobble
 	# Pulling back from the edge it overshoots a little before it steadies.
 	var lean := out*TEETER_LEAN-Motion.kick(age-TEETER_DURATION*0.5,TEETER_DURATION*0.4)*TEETER_LEAN*0.3
 	var rock := sin((age-TEETER_TIP)*TAU*TEETER_RATE)*TEETER_ROCK*smoothstep(0.0,TEETER_TIP,age-TEETER_TIP*0.5)*pow(1.0-age/TEETER_DURATION,1.5)
 	# A "whoa": a stretch up as it tips, and a little plop as it steadies.
 	var squash := -Motion.kick(age,TEETER_TIP*1.4)*0.09+Motion.kick(age-TEETER_DURATION*0.62,TEETER_DURATION*0.3)*0.07
-	return Vector3(lean,rock,squash)
+	return Vector3(lean,rock,squash)*_wobble
 
 ## Something that will not give presses on the spirit: `amount` 0 (nothing) to
 ## 1 (as hard as it goes) and the way it pushes, `away` (x, z, in the parent's

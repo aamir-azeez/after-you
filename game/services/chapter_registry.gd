@@ -6,6 +6,7 @@ extends RefCounted
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const LevelWords = preload("res://services/level_words.gd")
 const Emphasis = preload("res://presentation/emphasis.gd")
 const OpenControls = preload("res://core/physical/open_controls.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
@@ -109,13 +110,16 @@ static func _descriptor(key: String) -> Dictionary:
 
 ## The chapter's letter for About this chapter: {"greeting", "body" (the
 ## summary with its *emphasis* markup), "signoff", "address", "postmark",
-## "stamp"}, from its descriptor's "letter". {} if unknown.
+## "stamp"}, from its descriptor's "letter", with the story's words and sender
+## ("from") over them while it is on (services/level_words.gd). {} if unknown.
 static func letter(key: String) -> Dictionary:
 	if not Index.keys().has(key): return {}
 	var envelope: Dictionary = _chapter(key).letter
-	return {"greeting": PlayerCopy.LETTER_GREETING, "body": str(_words(key).get("summary", "")),
+	var written := {"greeting": PlayerCopy.LETTER_GREETING, "body": str(_words(key).get("summary", "")),
 		"signoff": str(envelope.get("signoff", "")), "address": envelope.get("address", []).duplicate(),
 		"postmark": str(envelope.get("postmark", "")), "stamp": str(envelope.get("stamp", ""))}
+	written.merge(LevelWords.letter(key), true)
+	return written
 
 ## A chapter's words: its descriptor's copy over its family's checkpoint copy.
 static func _words(key: String) -> Dictionary:

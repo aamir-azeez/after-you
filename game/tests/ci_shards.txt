@@ -268,6 +268,7 @@ level_view 2
 level_view_falls 2
 level_view_tide_3 3
 level_view_water 3
+level_words 1
 license_catalog 2
 licenses 3
 lifecycle 2
@@ -587,6 +588,7 @@ staged_build_water 3
 stamp_book 1
 start_over 1
 static_batch 1
+steady_walk 1
 step_seats 3
 sticker_maker 1
 stone_hops 1

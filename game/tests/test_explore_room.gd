@@ -403,8 +403,13 @@ func _check_teeter() -> void:
 	for frame in range(60):
 		_frames(stage, 1)
 		teetered = teetered or spirit.teeter_pose().length() > 0.05
-	stage._stick.value = Vector2.ZERO
 	_check(before == 0.0 and teetered, "A pip pushed at the island's edge teeters over it")
+	# Slanted along the edge it slides, faces where the stick points and the wobble is over.
+	var slant := (out + Vector3(1.2, 0, 0)).normalized()
+	stage._stick.value = _push_toward(slant)
+	for frame in range(20): _frames(stage, 1)
+	_check(absf(angle_difference(spirit.facing_target, atan2(slant.x, slant.z))) < 0.02 and spirit.teeter_pose() == Vector3.ZERO, "Sliding along the edge the pip faces its stick and does not wobble")
+	stage._stick.value = Vector2.ZERO
 	# In the middle of open ground, walking, it never teeters.
 	var middle := edge - out * 0.4
 	spirit.position = middle

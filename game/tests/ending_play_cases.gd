@@ -235,6 +235,13 @@ func _to_card(screen: Node, label: String) -> void:
 		await process_frame
 	_check(screen.mode == "complete" and screen.ending_flow.plays == 1, "%s: the ending played exactly once, then the finished card (%s, %d)" % [label, screen.mode, screen.ending_flow.plays])
 
+## The pause card's Back over a closing turn being watched: a still card, the finale owed.
+func _back_to_lobby(screen: Node, label: String) -> void:
+	for _tick in 10: screen._physics_process(FRAME)
+	screen._pause()
+	screen._back_out()
+	_check(screen.mode == "complete" and screen.ending_flow.owed() and not screen.ending_flow.playing() and screen.ending_flow.plays == 0, "%s: Back reaches a still card with the ending owed (%s)" % [label, screen.mode])
+
 ## The card offers the ending again and plays it; drawn again, the card starts
 ## nothing by itself; Back leaves the screen.
 func _watch_again_and_leave(screen: Node, label: String) -> void:
@@ -318,11 +325,19 @@ func _room_closing(closer: RefCounted, friend: RefCounted, closing: Dictionary) 
 	_check(await waiting.journey.refresh() and waiting.journey.chapter_complete(), "room friend: the poll reads the finished room")
 	waiting._show_ready()
 	_check(waiting.mode == "watch" and waiting.ending_flow.plays == 0, "room friend: the friend's closing turn plays back first (%s)" % waiting.mode)
-	var guard := 0
-	while waiting.mode == "watch" and guard < GUARD:
-		waiting._physics_process(FRAME)
-		guard += 1
-	_check(waiting._completion_live, "room friend: the closing turn played to the stage's end")
+	# Back to the lobby over that turn, then Continue: it plays again from there.
+	_back_to_lobby(waiting, "room friend")
+	var buttons: Array = waiting.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.is_visible_in_tree() and not button.is_queued_for_deletion() and button.text == "Continue")
+	if not _check(buttons.size() == 1, "room friend: the card offers Continue"): return
+	buttons[0].pressed.emit()
+	_check(waiting.mode == "watch", "room friend: Continue plays the closing turn again (%s)" % waiting.mode)
+	# Left from the lobby instead: opening the finished room again still plays the ending, once.
+	_back_to_lobby(waiting, "room friend again")
+	waiting._leave()
+	await _close(waiting)
+	waiting = await _open_screen(FOG, null, friend, "room-friend")
+	await _settle(waiting)
+	_check(waiting.ending_flow.playing() or waiting.level_talk.talking(), "room friend: opening it again plays the ending (%s)" % waiting.mode)
 	await _to_card(waiting, "room friend")
 	_check(Canonical.same(waiting.sim.snapshot().get("players", {}), playing.sim.snapshot().get("players", {})), "room: both phones end on the same world")
 	await _watch_again_and_leave(waiting, "room friend")

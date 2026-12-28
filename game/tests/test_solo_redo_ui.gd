@@ -37,6 +37,7 @@ func _run() -> void:
 	await _saved_turn()
 	await _stage_kept()
 	await _pause_and_review()
+	await _pause_to_lobby()
 	await _finished_chapter()
 	await _finished_xp()
 	await _finished_xp_by_chapter()
@@ -118,7 +119,7 @@ func _pause_and_review() -> void:
 	app._begin()
 	for input: Dictionary in app._simulation.expand_recording_inputs(_fixture("relay-b")).slice(0, 20): app.advance_input(input)
 	app._pause()
-	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN] and _back_corner(app, PlayerCopy.CARD_BACK_CHAPTERS), "Pause offers Play last turn again, and Home at its top left in place of Back, Back beside it: " + str(_texts(app)))
+	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN] and _back_corner(app, PlayerCopy.CARD_BACK_LOBBY), "Pause offers Play last turn again, and Home at its top left in place of Back, Back beside it: " + str(_texts(app)))
 	# Watching a turn back paused after a saved one offers it too, the same row.
 	app._show_paused("watch")
 	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN], "Pause over a watched turn offers Play last turn again: " + str(_texts(app)))
@@ -135,10 +136,38 @@ func _pause_and_review() -> void:
 	for input: Dictionary in inputs.slice(0, 20): app.advance_input(input)
 	var tick: int = app.sim.tick
 	app._pause()
-	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again"] and _back_corner(app, PlayerCopy.CARD_BACK_CHAPTERS) and _card_text(app) == "Take your time.", "The pause card matches the room's, its title alone with no line under it: " + str(_texts(app)))
+	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again"] and _back_corner(app, PlayerCopy.CARD_BACK_LOBBY) and _card_text(app) == "Take your time.", "The pause card matches the room's, its title alone with no line under it: " + str(_texts(app)))
 	_check(app.journey.has_draft() and Canonical.same(bytes, _save_bytes(path)), "A turn played again keeps its draft in memory")
 	await _tap(app, "Resume")
 	_check(app.mode == "play" and app.sim.tick == tick, "Resume goes on from the paused turn")
+	await _close(app)
+
+## The pause card's Back, Android Back and Escape all go to the level's lobby: the turn waits
+## there on Resume, held still, and the next Back leaves.
+func _pause_to_lobby() -> void:
+	var app := _open(Registry.RELAY, _seeded("lobby"))
+	_check(app.journey.accept_recording(_fixture("relay-a")), "Lobby fixture accepts the first turn")
+	app._show_ready()
+	app._begin()
+	for input: Dictionary in app._simulation.expand_recording_inputs(_fixture("relay-b")).slice(0, 20): app.advance_input(input)
+	var tick: int = app.sim.tick
+	app._pause()
+	var back := app.overlay.find_child("CardBack", true, false) as Button
+	back.pressed.emit()
+	# A second tap in the same frame does nothing more.
+	back.pressed.emit()
+	_check(app.mode == "ready" and not app._leaving and not app.running and app.journey.has_draft() and "Resume" in _texts(app), "The pause card's Back goes to the lobby with the turn waiting: %s %s" % [app.mode, _texts(app)])
+	await _tap(app, "Resume")
+	_check(app.mode == "play" and app.sim.tick == tick, "Resume goes on from the same tick")
+	app._pause()
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_check(app.mode == "ready" and not app._leaving, "Android Back on the pause card goes to the lobby: " + str(app.mode))
+	app._show_paused("play")
+	var escape := InputEventKey.new()
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	app._unhandled_key_input(escape)
+	_check(app.mode == "ready" and not app._leaving and app.journey.has_draft(), "So does Escape: " + str(app.mode))
 	await _close(app)
 
 ## A solo chapter's first clear that gave XP: its end card shows the shared XP row once the claim's answer is in, and the

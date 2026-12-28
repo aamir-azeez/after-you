@@ -11,13 +11,13 @@ const FRIEND := "friend"
 const DUEL := "duel"
 ## The queue's level pick (presentation/world_picker_multi.gd): many levels picked at once.
 const QUEUE := "queue"
-## Per mode: the completion mark its ticks read (ChapterCompletion keys), the
-## word on the opened chapter's button and the word read after the name.
+## Per mode: the completion mark its ticks read (ChapterCompletion keys) and the
+## word read after the name.
 const MODES := {
-	SOLO: {"variant": "solo", "button": "Play", "action": "Solo"},
-	FRIEND: {"variant": "friend", "button": "Host", "action": "Host a room"},
-	DUEL: {"variant": "solo", "button": "Pick", "action": "Pick"},
-	QUEUE: {"variant": "solo", "button": "Queue", "action": "Queue"},
+	SOLO: {"variant": "solo", "action": "Solo"},
+	FRIEND: {"variant": "friend", "action": "Host a room"},
+	DUEL: {"variant": "solo", "action": "Pick"},
+	QUEUE: {"variant": "solo", "action": "Queue"},
 }
 
 var mode := SOLO
@@ -28,13 +28,13 @@ var entries: Array[Dictionary] = []
 ## The progress the ticks read: ChapterCompletion.chapters(). Replaced later by
 ## the picker's refresh_marks().
 var marks: Dictionary = {}
-## Chain keys (ChapterUnlocks.chain_key) of chapters the player has not seen since they opened: their line shows an unread dot.
+## Chain keys (ChapterUnlocks.chain_key) of chapters the player has not seen since they opened: their tile shows an unread dot.
 var news: Array = []
-## (key: String) -> void: the opened chapter's button.
+## (key: String) -> void: a tap on a level's picture.
 var play: Callable
 ## The player left the picker from its first page.
 var back: Callable
-## The hard mark each line shows after its tick: HardMode.SOLO or TOGETHER, or ""
+## The hard mark each tile shows after its tick: HardMode.SOLO or TOGETHER, or ""
 ## for none, with HardMode.states(). Duels have no Hard.
 var hard := ""
 var hard_states: Dictionary = {}
@@ -43,16 +43,22 @@ var hard_states: Dictionary = {}
 var hard_chip := false
 var hard_on := false
 var on_hard: Callable
-## A solo run waiting in the mode the Hard chip is not on: (key: String) -> Dictionary
-## ({"mode": "normal" or "hard", "stage", "stages"}, or {} for none) read when a chapter's
-## card opens, and (key: String) -> void for its Continue button, which switches the chip
-## to that mode and opens the run (presentation/journey_flow.gd).
+## Solo runs under way, (key: String) -> Dictionary ({"mode": "normal" or "hard",
+## "stage", "stages"}, or {} for none), read when the grid is drawn: `playing` in the
+## Hard chip's mode (the tile says its stage), `waiting` in the other (the tile's
+## strip), and (key: String) -> void for that strip, which switches the chip to the
+## run's mode and opens it (presentation/journey_flow.gd).
+var playing: Callable
 var waiting: Callable
 var on_continue: Callable
-## The page the picker opens on: "worlds" or "flora" (the contents). `open_key`
-## opens that chapter's line there and scrolls it into view.
+## The page the picker opens on: "worlds" or "flora" (the grid). `open_key`
+## scrolls that chapter's tile into view there, rings it and gives it focus.
 var start := "worlds"
 var open_key := ""
+## The level the player is at (the ring, and Play Solo's Play mark), "" for none;
+## `scroll` is where the grid was before a redraw, -1 for the top.
+var current := ""
+var scroll := -1
 ## Back from the contents leaves the picker, as a picker opened from another
 ## screen's chapter choice does, instead of going to the worlds page.
 var direct := false
@@ -63,15 +69,9 @@ var reduced_motion := false
 ## A picker laid inside another screen's margin draws none of its own.
 var embedded := false
 
-## Parts a screen turns on. A small picture on each line (every flow but the queue).
-var row_pictures := false
-## Play Solo only, as best times never leave the phone: this phone's best beside
-## each finished line, `bests` = {key: "1:37.6"}, in place of the stage dots, and
-## the Continue card over the list, `resume` = {"key", "stage", "stages"} (stage 0
-## for a chapter not started) or {} for none.
-var show_bests := false
+## Play Solo only, as best times never leave the phone: this phone's best on
+## each finished level, {key: "1:37.6"}.
 var bests: Dictionary = {}
-var resume: Dictionary = {}
 
 ## QUEUE mode. `entries` are the levels (a "locked" one is grey and cannot be picked); `picked` the
 ## keys that start picked; `queue` is called with the picked keys when the big button is pressed.
@@ -98,9 +98,6 @@ var volumes: Array = []
 
 func variant() -> String:
 	return str(MODES[mode].variant)
-
-func button_text() -> String:
-	return str(MODES[mode].button)
 
 func action_text() -> String:
 	return str(MODES[mode].action)

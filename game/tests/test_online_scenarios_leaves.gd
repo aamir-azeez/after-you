@@ -3,7 +3,19 @@ extends "res://tests/test_online_scenarios.gd"
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 func scenarios() -> Array[Callable]:
-	return [_home_from_pause, _leave_at_stage_boundary, _guest_leaves_and_rejoins, _expired_and_closed_invites]
+	return [_lobby_from_pause, _home_from_pause, _leave_at_stage_boundary, _guest_leaves_and_rejoins, _expired_and_closed_invites]
+
+## The pause card's Back goes to the room's own page, and Back there leaves for the rooms.
+func _lobby_from_pause() -> void:
+	await _begin("Lobby from the pause card")
+	await h.hosted_and_joined()
+	await h.step("host starts stage 1 turn 1", func(): await h.play_turn(host, 0.5))
+	await h.step("host presses Back (pause)", func(): h.back(host))
+	await h.step("host taps the card's Back twice", func(): h.press(host, "CardBack", 2))
+	h.check(host.child() != null and host.button("resume") != null, "Back lands on the room's page with the draft on Resume")
+	await h.step("host presses Back again", func(): h.back(host))
+	h.check(host.child() == null and host.hub() != null, "and Back there leaves for the rooms")
+	await h.finish()
 
 ## The pause card's Home square leaves as Back does (same kept draft) but lands on Home, not the room lobby.
 func _home_from_pause() -> void:

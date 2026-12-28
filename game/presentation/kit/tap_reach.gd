@@ -9,6 +9,8 @@ const PlatformSupport = preload("res://services/platform_support.gd")
 const TAP_POINTS := 44.0
 ## Buttons, and the fields and sliders their reach stops short of.
 const GROUP := &"tap_reach"
+## Meta on a button that takes taps only where it is drawn (one lying over another button).
+const AS_DRAWN := &"tap_as_drawn"
 
 ## Tests: device points to one canvas unit. 0 reads the phone's own screen.
 static var _simulated := 0.0
@@ -90,6 +92,6 @@ static func rect(button: Control) -> Rect2:
 ## How far each side would have to grow with nothing near.
 static func _wanted(button: Control) -> Vector2:
 	var points := points_per_unit(button)
-	if points <= 0.0: return Vector2.ZERO
+	if points <= 0.0 or button.has_meta(AS_DRAWN): return Vector2.ZERO
 	var least := TAP_POINTS / points
 	return ((Vector2(least, least) - button.size) / 2.0).max(Vector2.ZERO)
