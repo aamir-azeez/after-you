@@ -14,6 +14,7 @@ const HOME := "res://assets/models/home_remodel.glb"
 const PLANET := preload("res://presentation/kit/planet.gdshader")
 const RING := preload("res://presentation/kit/planet_ring.gdshader")
 const ROCK := {"rock": Color("8d86a3"), "rock_dark": Color("6d6787"), "moss": Color("7fa564")}
+const BARE_ROCK := {"rock": Color("4f4a66"), "rock_dark": Color("3b3750"), "moss": Color("3b3750")}
 const PAPER_PAGE := "res://presentation/kit/paper_page.gd"
 ## A stage opens on the whole of it for this long (s), and is seen whole again at its finish, from at least this many times the
 ## play view's height; the picture leaves this much air round it.
@@ -233,8 +234,8 @@ static func _loose(spec: Dictionary, parent: Node3D, height: float, lit: bool) -
 		if prop != null and prop.has_meta(name): prop.remove_meta(name)
 	return prop
 
-## The small rocks round the floors (content/space/adrift.gd lays them out): those a pip can get to hold still under it, the rest
-## drift. Grass grows on the first, a tree only where nobody stands.
+## The small rocks round the floors (content/space/adrift.gd lays them out): those a pip can get to hold still under it, with
+## grass and flowers. The rest drift, bare, dark and tumbled so none passes for ground.
 func _build_rocks() -> void:
 	var rocks: Array = _adrift().get("rocks", [])
 	for index in range(rocks.size()):
@@ -244,10 +245,10 @@ func _build_rocks() -> void:
 		var holder := Node3D.new()
 		holder.name = "DriftRock%d" % index
 		terrain.add_child(holder)
-		var stone := Models.moving(HOME, "crag_mid" if index % 3 else "crag_small", ROCK, holder)
-		stone.scale = Vector3.ONE * size * (1.0 if index % 3 else 1.5)
-		stone.rotation.y = float(index) * 1.3
-		if index % 4 == 2: _loose({"kind": "flowers" if held or index % 8 != 2 else "pine", "at": [0, 0], "size": 0.6 if held or index % 8 != 2 else 0.42}, holder, 0.03 * size, true)
+		var stone := Models.moving(HOME, "crag_mid" if index % 3 else "crag_small", ROCK if held else BARE_ROCK, holder)
+		stone.scale = Vector3.ONE * size * (1.0 if index % 3 or not held else 1.5)
+		stone.rotation = Vector3(0.0 if held else 2.4, float(index) * 1.3, 0.0 if held else 0.6)
+		if held and index % 4 == 2: _loose({"kind": "flowers", "at": [0, 0], "size": 0.6}, holder, 0.03 * size, true)
 		var at := Vector3(float(rock[0]), float(rock[1]) - float(rock[3]) * Adrift.ROCK_TOP / 100.0, float(rock[2])) / 100.0
 		if held: _hold(holder, at)
 		else: _drifter(holder, at, 0.09, 0.03 if index % 2 else -0.03)
@@ -262,6 +263,7 @@ func _hold(node: Node3D, at: Vector3) -> void:
 
 ## Lost things drifting by, from the dressing's "space" {"drift": [{"props": [specs], "at": [x, height, z] m, "bob", "turn",
 ## "slide": [x, z] m a second, "tilt": how far it rocks (radians, 0 for what lies still)}]}. One a pip can get to holds still, beside a floor.
+## A broad one that drifts is drawn small and never slides back towards the floors (Adrift.broad).
 func _build_drifters() -> void:
 	var things: Array = Adrift.lost(dressing, _ground())
 	for index in range(_adrift().get("things", []).size()):
@@ -275,7 +277,10 @@ func _build_drifters() -> void:
 		var place: Array = _adrift().things[index]
 		var at := Vector3(place[0], place[1], place[2]) / 100.0
 		if place[3] == 1: _hold(root, at)
-		else: _drifter(root, at, float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3(slide[0], 0.0, slide[1]), float(lost.get("tilt", TILT)))
+		else:
+			var small := Adrift.broad(lost)
+			if small: root.scale = Vector3.ONE * Adrift.SMALL
+			_drifter(root, at, float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3.ZERO if small else Vector3(slide[0], 0.0, slide[1]), float(lost.get("tilt", TILT)))
 
 ## Things piled up where no pip stands, like the furniture that holds a floor up: the dressing's "space" {"stacks": {stage or "*":
 ## [{props as in a dressing, "at" from the stack's foot, "up" m}, ...], "at": [x, height, z] m, "rot"}, ...]}}.

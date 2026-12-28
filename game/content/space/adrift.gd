@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## lay() is worked out once with the level (levels.gd) and kept in its stage as "adrift", which presentation/space_world.gd draws,
 ## so what is drawn and what is stood on are one thing: {"rocks": [[x, top, z, size, held], ...], "things": [[x, y, z, held], ...]},
-## cm, size in hundredths, held 1 or adrift 0, the things in lost()'s order. The solid shapes join the stage's scenery (shapes()).
+## cm, size in hundredths, held 1 or adrift 0, the things in lost()'s order. What drifts must not pass for a step: rocks are small,
+## well off the floors and drawn bare, and a broad thing (broad()) is well off them too and drawn SMALL. The solid shapes join the stage's scenery (shapes()).
 ##
 ## What is held beside a floor is that floor's own: surely jumped to and back, and no better a place to jump from, or to, than the
 ## floor itself is, whatever a friend adds (_adds). Full hands can't jump, so nothing they float down from is in reach of it either
@@ -14,13 +15,14 @@ extends RefCounted
 const LowGravity = preload("res://core/physical/low_gravity.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const Kit = preload("res://content/space/kit.gd")
+const Sets = preload("res://content/space/sets.gd")
 const PREFIX := "adrift_"
 ## A rock at size 1 (the crag of home_remodel.glb): its cap's half width, how far over its middle the cap is stood on, and how deep it goes, cm.
 const ROCK_WIDE := 15
 const ROCK_TOP := 2
 const ROCK_DEEP := 30
 const NEAR_SIZE := [190, 260]
-const FAR_SIZE := [200, 340]
+const FAR_SIZE := [90, 150]
 ## A near rock's rim is this far off its floor (cm), and its top this much over it: behind the floor, beside it and before it, where
 ## a pip on it stays in view.
 const OUT := [60, 140]
@@ -36,10 +38,19 @@ const ROOM := 45
 const CROWD := 90
 ## Those adrift: behind and beside, and deep.
 const FAR_OUT := [800, 1300]
-const FAR_OVER := {"back": [-560, -60], "left": [-560, -60], "right": [-560, -60]}
+const FAR_OVER := {"back": [-600, -200], "left": [-600, -200], "right": [-600, -200]}
 const FAR_SIDES := ["back", "left", "back", "right"]
 const FAR_MOST := 10
 const FAR_TRIES := 90
+## A drifter must not pass for a step: rocks are this far (cm as the camera sees it) from every floor and everything stood on,
+## and so is a lost thing at least BROAD (cm, its half width as drawn), which is also drawn SMALL.
+const ROCK_CLEAR := 150
+const THING_CLEAR := 250
+const BROAD := 15
+const SMALL := 0.5
+## Across and up the screen, of the camera that never turns (content/space/kit.gd DRESSING "from").
+const SCREEN_RIGHT := Vector3(0.958, 0.0, -0.287)
+const SCREEN_UP := Vector3(-0.143, 0.867, -0.477)
 ## What is added to the furthest jump there is: for things to be out of reach for certain.
 const SPARE := 30
 ## What a friend adds to a jump's height: nothing, its head, its head at the top of its own jump.
@@ -72,7 +83,9 @@ static func lay(level: Dictionary, stage: Dictionary, data: Dictionary) -> Dicti
 	var free: Array = []
 	var things: Array = lost(data, level.islands).map(func(thing: Dictionary) -> Array: return _lay_thing(pick, low, floors, tops, free, thing))
 	var rocks: Array = []
-	if not data.get("space", {}).get("rocks", true): return {"rocks": rocks, "things": things}
+	if not data.get("space", {}).get("rocks", true):
+		_aside(level, stage, low, floors, tops, lost(data, level.islands), things)
+		return {"rocks": rocks, "things": things}
 	var beside: Dictionary = {}
 	for turn in range(TRIES):
 		for floor in range(floors.size()):
@@ -91,11 +104,70 @@ static func lay(level: Dictionary, stage: Dictionary, data: Dictionary) -> Dicti
 		var size := pick.randi_range(FAR_SIZE[0], FAR_SIZE[1])
 		var at := _beside(pick, floors[pick.randi_range(0, floors.size() - 1)], FAR_SIDES[turn % FAR_SIDES.size()], size * ROCK_WIDE / 100, FAR_OUT, FAR_OVER)
 		var rock := [at.x, at.y, at.z, size]
-		if not _far(low, [_spot(rock)], tops): continue
+		if not _far(low, [_spot(rock)], tops) or not _clear(_spot(rock).box, at.y - size * ROCK_DEEP / 100, at.y, tops, ROCK_CLEAR): continue
 		if rocks.any(func(other: Array) -> bool: return Vector2i(other[0] - rock[0], other[2] - rock[2]).length_squared() < APART * APART): continue
 		rocks.append(rock + [0])
 		far += 1
+	_aside(level, stage, low, floors, tops, lost(data, level.islands), things)
 	return {"rocks": rocks, "things": things}
+
+## Once all that holds still is laid: a broad drifter drawn near any of it moves well off, or down out of sight.
+static func _aside(level: Dictionary, stage: Dictionary, low: Dictionary, floors: Array, tops: Array, given: Array, things: Array) -> void:
+	var pick := RandomNumberGenerator.new()
+	pick.seed = hash("%s %s aside" % [level.id, stage.id])
+	for index in range(things.size()):
+		var place: Array = things[index]
+		var thing: Dictionary = given[index]
+		if place[3] == 1 or not broad(thing) or _thing_clear(thing, Vector3i(place[0], place[1], place[2]), tops): continue
+		var own := Vector3i((Vector3(thing.at[0], thing.at[1], thing.at[2]) * 100.0).round())
+		things[index] = [own.x, own.y - LowGravity.SKY, own.z, 0]
+		for turn in range(FAR_TRIES):
+			var at := _beside(pick, floors[pick.randi_range(0, floors.size() - 1)], FAR_SIDES[turn % FAR_SIDES.size()], _drawn(thing).x, FAR_OUT, FAR_OVER)
+			if not _thing_clear(thing, at, tops) or not _far(low, _circles(thing, at), tops): continue
+			things[index] = [at.x, at.y, at.z, 0]
+			break
+
+## A lost thing's half width and height as drawn, cm: its set's "half" (content/space/sets.gd), else its solid circles.
+static func _drawn(thing: Dictionary) -> Vector2i:
+	var found := Vector2i.ZERO
+	for spec: Dictionary in thing.props:
+		var on: Array = spec.get("at", [0, 0])
+		var off := maxi(absi(int(on[0])), absi(int(on[1])))
+		var up := roundi(float(spec.get("up", 0.0)) * 100.0)
+		var row := Sets.row(str(spec.kind))
+		if row.has("half"):
+			var half: Vector3 = row.half * float(spec.get("size", 1.0)) * 100.0
+			found = found.max(Vector2i(off + roundi(maxf(half.x, half.y)), up + roundi(half.z)))
+		for circle: Array in Kit.solid(spec):
+			if circle.size() > 3: found = found.max(Vector2i(off + maxi(absi(int(circle[0])), absi(int(circle[1]))) + int(circle[2]), up + int(circle[3])))
+	return found
+
+## Whether a lost thing is broad enough to be taken for a step.
+static func broad(thing: Dictionary) -> bool: return _drawn(thing).x >= BROAD
+
+static func _thing_clear(thing: Dictionary, at: Vector3i, tops: Array) -> bool:
+	var size := Vector2i(Vector2(_drawn(thing)) * SMALL)
+	return _clear(Rect2i(at.x - size.x, at.z - size.x, size.x * 2, size.x * 2), at.y, at.y + size.y, tops, THING_CLEAR)
+
+## Whether `box`, from `bottom` to `top` cm, is drawn at least `clear` off every one of `tops`.
+static func _clear(box: Rect2i, bottom: int, top: int, tops: Array, clear: int) -> bool:
+	var mine := _seen(box, bottom, top)
+	return tops.all(func(other: Dictionary) -> bool:
+		var theirs := _seen(other.box, int(other.under) + LowGravity.HEAD_CM if other.has("under") else int(other.low) - SLAB, int(other.high))
+		return Vector2(maxf(0.0, maxf(theirs.position.x - mine.end.x, mine.position.x - theirs.end.x)), maxf(0.0, maxf(theirs.position.y - mine.end.y, mine.position.y - theirs.end.y))).length() >= clear)
+
+## The screen's box round a box of the world, cm.
+static func _seen(box: Rect2i, bottom: int, top: int) -> Rect2:
+	var found := Rect2()
+	var first := true
+	for x: int in [box.position.x, box.end.x]:
+		for y: int in [bottom, top]:
+			for z: int in [box.position.y, box.end.y]:
+				var at := Vector3(x, y, z)
+				var on := Vector2(at.dot(SCREEN_RIGHT), at.dot(SCREEN_UP))
+				found = Rect2(on, Vector2.ZERO) if first else found.expand(on)
+				first = false
+	return found
 
 ## Where a lost thing goes, [x, y, z, held]; its tops join `tops`, or `free` when it drifts.
 static func _lay_thing(pick: RandomNumberGenerator, low: Dictionary, floors: Array, tops: Array, free: Array, thing: Dictionary) -> Array:
