@@ -78,6 +78,8 @@ var store_from_settings := false
 var tester_action_pending := false
 ## The last paywall was opened from Settings' store row.
 var store_manual := false
+## The locked chapter whose tap opened the store cards ("" for none).
+var sought := ""
 var store_configured := false
 var restore_requested := false
 var store_action_pending := false
@@ -95,7 +97,9 @@ var restore_sync_request := ""
 func _init(main: Node = null) -> void:
 	host = main
 
-func show_paywall(manual_store: bool = false) -> void:
+## A card drawn again, or opened from another store card, keeps the chapter sought.
+func show_paywall(manual_store: bool = false, chapter_key: String = "") -> void:
+	if host.mode != MODE_PAYWALL or not chapter_key.is_empty(): sought = chapter_key
 	host.mode=MODE_PAYWALL
 	store_manual = manual_store
 	if not manual_store: store_from_settings = false
@@ -173,6 +177,7 @@ func _full_journey_card() -> VBoxContainer:
 	column.minimum_size_changed.connect(_fit_details.bind(details,column))
 	_fit_details.call_deferred(details,column)
 	column.add_child(host._label("Full Journey",32,CREAM,true))
+	_add_still_closed(column)
 	var benefits := _benefits()
 	for line: String in benefits.intro:
 		var intro: Label = host._paragraph(line,0)
@@ -295,6 +300,7 @@ func show_store_from_settings() -> void:
 
 func show_hosting_locked(chapter_key: String) -> void:
 	host.mode = MODE_PAYWALL
+	sought = chapter_key
 	var descriptor := ChapterRegistry.descriptor(chapter_key)
 	var shell: Dictionary = host._screen_shell("Host a room",func(): rooms_requested.emit())
 	var body := HBoxContainer.new()
@@ -336,6 +342,7 @@ func show_hosting_locked(chapter_key: String) -> void:
 	var title: Label = host._label(str(descriptor.get("title",chapter_key)),32,CREAM,true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(title)
+	_add_still_closed(card,false)
 	card.add_child(host._label("Full Journey",22,GOLD))
 	card.add_child(host._paragraph(PlayerCopy.SUBSCRIPTION_PURPOSE,0))
 	# "Full Journey is only required for the host. A friend may join by invitation."
@@ -348,6 +355,18 @@ func show_hosting_locked(chapter_key: String) -> void:
 		unlock.name = "HostingLockedUnlock"
 		card.add_child(unlock)
 		card.add_child(host._button("Restore purchases",restore_purchases,false))
+
+## Levels open in one order for everyone, so buying does not open a sought chapter the chain has
+## not reached: every store card for it says what does. `named` puts its name above, where the card
+## does not already. True when added.
+func _add_still_closed(card: Control, named: bool = true) -> bool:
+	if sought.is_empty() or ChapterUnlocks.reached(sought, host._chapter_unlocks()): return false
+	if named: card.add_child(host._label(ChapterUnlocks.title(sought),24,CREAM,true))
+	var line: Label = host._label(PlayerCopy.CHAPTER_LOCKED % ChapterUnlocks.title(ChapterUnlocks.opens_after(sought)),20,GOLD)
+	line.name = "StillClosed"
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(line)
+	return true
 
 func _show_store_offer() -> void:
 	if not _play_store_enabled():
@@ -368,6 +387,8 @@ func _show_full_journey_unlocked() -> void:
 	card.add_child(host._label("Full Journey unlocked.",34,CREAM,true))
 	if _manage_subscription_available():
 		card.add_child(host._paragraph(PlayerCopy.for_platform(PlayerCopy.SUBSCRIPTION_ACTIVE,PlayerCopy.SUBSCRIPTION_ACTIVE_IOS),620))
+	# A sought chapter still closed is named first, with what opens it.
+	var closed := _add_still_closed(card)
 	# Until the player reaches the Lighthouse the card leads to their chapters, and
 	# until they reach their first Full Journey chapter it says what opens that.
 	var unlocks: Dictionary = host._chapter_unlocks()
@@ -375,7 +396,7 @@ func _show_full_journey_unlocked() -> void:
 		card.add_child(host._button("Enter the Lighthouse",func(): lighthouse_requested.emit()))
 	else:
 		var first := ChapterUnlocks.first_paid()
-		if not ChapterUnlocks.reached(first,unlocks):
+		if not closed and not ChapterUnlocks.reached(first,unlocks):
 			card.add_child(host._paragraph(PlayerCopy.FULL_JOURNEY_NOT_REACHED % [ChapterUnlocks.title(ChapterUnlocks.opens_after(first)),ChapterUnlocks.title(first)],620))
 		card.add_child(host._button(PlayerCopy.FULL_JOURNEY_TO_CHAPTERS,func(): chapters_requested.emit()))
 	_add_store_links(card)

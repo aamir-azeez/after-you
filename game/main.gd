@@ -1208,14 +1208,16 @@ func _open_premium_chapter(scene: String, replay_context: Dictionary = {}, hard:
 	if identity_restart_required or identity_loading or identity_busy:
 		_toast(PlayerCopy.MAIN_FCB8424B7F88)
 		return
+	var levels: Array = ChapterLoadingCard.chapters_opening(scene)
+	var chapter_key: String = "" if levels.is_empty() else str(levels[0])
 	if not _store_owned():
-		store_flow.show_paywall()
+		store_flow.show_paywall(false,chapter_key)
 		return
 	if not store_flow.identity_ready():
 		# An offline SDK setup can fail after cached customer information arrives.
 		# Re-enter the retryable store flow instead of waiting for a callback that
 		# has already failed. This does not grant access from the cached label.
-		store_flow.show_paywall()
+		store_flow.show_paywall(false,chapter_key)
 		return
 	await _open_chapter_preview(scene,replay_context,hard)
 
