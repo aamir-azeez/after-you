@@ -1299,7 +1299,8 @@ func _target_walking(role: String, target: Vector3, delta: float) -> bool:
 ## barrier_refusals.gd) and how long ago its tick was shown.
 var _sticks: Dictionary = {}
 var _stick_age := INF
-## With no tick for this long nobody plays: a pip turns the way it is moved again.
+var _stick_tick := -1
+## With no tick for this long nobody plays, and a pip turns the way it is moved again.
 const STICK_GONE := 0.5
 
 ## Tells `role`'s pip where its player's stick points. Between ticks a stick
@@ -1951,9 +1952,12 @@ func refusal_note(_state: Dictionary, _event: Dictionary) -> String:
 ## (kind EDGE) makes it teeter over the edge. Each pip faces the way its
 ## player's stick points ("sticks").
 func _present_barriers(state: Dictionary) -> void:
+	var tick := int(state.get("tick", -1))
 	if state.has("sticks"):
 		_sticks = state.sticks
 		_stick_age = 0.0
+	elif tick != _stick_tick: _stick_age = INF # A tick shown without them, as a skip's.
+	_stick_tick = tick
 	route_barriers.set_reduced_motion(reduced_motion)
 	for event: Variant in route_barriers.present(state):
 		var slot := str(event.get("slot", "")) if event is Dictionary else ""
