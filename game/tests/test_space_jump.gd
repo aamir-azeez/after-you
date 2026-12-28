@@ -28,6 +28,7 @@ func _run() -> void:
 	_corner()
 	_late_and_early()
 	_holds_on()
+	_prop_stays()
 	_lets_go()
 	_never_back()
 	_passes_decor()
@@ -417,6 +418,24 @@ func _drawn() -> void:
 			if float(step[1]) < 0.0: _check(not ring.visible and not actors.p1.ground_shadow.visible, "Over nothing the ring is gone at once")
 			else: _check(ring.visible and absf(actors.p1.position.y - float(step[1])) < 0.01, "The ring is on %s at once or not at all: %s" % [step, actors.p1.position])
 		world.free()
+
+## A prop behind the ring of a pip jumping over it stays solid: what gives way is what stands before the drawn pip.
+func _prop_stays() -> void:
+	var world := SpaceWorld.new()
+	var pip := SpiritVisual.new()
+	var prop := MeshInstance3D.new()
+	prop.mesh = BoxMesh.new()
+	(prop.mesh as BoxMesh).size = Vector3(0.6, 0.6, 0.6)
+	root.add_child(pip)
+	root.add_child(prop)
+	var toward: Vector3 = world.camera_from().normalized() * SpaceWorld.SCREEN_REACH
+	prop.position = Vector3(0, 0.3, 0) + toward.normalized() * 0.5
+	world.actors = {"p0": pip}
+	var screen := {"node": prop, "stops": [], "meshes": [prop]}
+	_check(world._hides_a_pip(screen, toward), "A prop before a pip on its feet gives way")
+	pip.hop_lift = 2.0
+	_check(not world._hides_a_pip(screen, toward), "With the pip up over it, it stays solid")
+	for node: Node in [world, pip, prop]: node.free()
 
 ## One tick of `play` drawn in two frames.
 func _show(hops: RefCounted, actors: Dictionary, play: RefCounted, reduced: bool, immediate: bool = false) -> void:
