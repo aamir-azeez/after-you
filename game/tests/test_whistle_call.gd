@@ -114,6 +114,13 @@ func _in_a_talk(scene: CanvasLayer, pip: Node3D, parts: int) -> void:
 			_check(scene.out() and ready_count == 4 and coming_count == 4, "%s: the whistle stays out, and nobody comes over" % way)
 			scene.close()
 			_check(not scene.out() and pip.upper_body.get_child_count() == parts, "%s: and is put away after the talk" % way)
+	scene.call_out(pip, "blown", 1.2, false)
+	scene.set_process(false)
+	scene.advance(0.01)
+	scene._across = -1.0
+	scene.advance(0.4)
+	_check(scene._whistle.basis.determinant() < 0.0 and scene._whistle.basis.x.x < 0.0, "By the edge of the screen it sticks out to the other side")
+	scene.close()
 	said.clear()
 	scene.call_out(pip, "blown", 1.2, false)
 	scene.set_process(false)

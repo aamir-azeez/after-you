@@ -58,6 +58,8 @@ const HANG_AT := Vector3(0.33, 0.24, 0.2)
 const HANG_SIZE := 1.35
 const HELD_UP := Vector3(0.0, 1.22, 0.22)
 const HELD_BY := Vector3(0.85, 0.9, 0.2)
+## The part of the screen's width past which there is no room for one that is blown.
+const EDGE := 0.76
 ## Seconds it takes to come to rest there, and to pop away.
 const HANG_TIME := 0.24
 const POP_TIME := 0.2
@@ -93,6 +95,8 @@ var _taps := 0
 var _way := ""
 var _ready_at := 0.0
 var _side := 1.0
+## -1 for a pip near the right edge of the screen: the whistle sticks out to the other side of it, as in a mirror.
+var _across := 1.0
 ## When one held up pops, and whether it was heard.
 var _popped := INF
 var _gone := false
@@ -131,6 +135,16 @@ func call_out(pip: Node3D, way: String, seen: float, reduced_motion: bool, sound
 ## The side of the pip the camera sees, as the two stand now.
 func _take_side() -> void:
 	if is_instance_valid(_pip): _side = -1.0 if (_pip.facing.global_basis.inverse() * _toward()).x < 0.0 else 1.0
+
+func _room_across() -> float:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not is_instance_valid(_pip): return 1.0
+	return -1.0 if camera.unproject_position(_pip.global_position).x > get_viewport().get_visible_rect().size.x * EDGE else 1.0
+
+## Puts the whistle there, upper body space, or at its mirror image.
+func _put(at: Transform3D) -> void:
+	var mirror := Vector3(_across, 1, 1)
+	_whistle.transform = Transform3D(Basis.from_scale(mirror) * at.basis, at.origin * mirror)
 
 ## Toward the camera, flat on the ground.
 func _toward() -> Vector3:
@@ -188,6 +202,7 @@ func close() -> void:
 	_running = false
 	time = 0.0
 	_way = ""
+	_across = 1.0
 	_art.visible = false
 	set_process(false)
 
@@ -215,7 +230,9 @@ func advance(delta: float) -> void:
 	if not _way.is_empty() and is_instance_valid(_whistle):
 		_whistle.visible = time + delta > 0.0
 		# It waited for the talk's camera.
-		if time == 0.0: _take_side()
+		if time == 0.0:
+			_take_side()
+			if _way == "blown": _across = _room_across()
 	if _running:
 		time += delta
 		if not _tooted and time >= float(cue.blow):
@@ -273,7 +290,8 @@ func _let_down() -> void:
 ## In a talk: down by the pip's side on its cord, swinging a little as it gets there, or held up until it pops.
 func _hang() -> void:
 	if not is_instance_valid(_whistle): return
-	var out_at := Vector3(HANG_AT.x * _side, HANG_AT.y, HANG_AT.z)
+	var side := _side * _across
+	var out_at := Vector3(HANG_AT.x * side, HANG_AT.y, HANG_AT.z)
 	var since := time - (float(cue.ready) if _way == "blown" else 0.0)
 	var k := 1.0 if reduced else Motion.ease("inout", _span(since, 0.0, HANG_TIME))
 	if _way == "off":
@@ -282,17 +300,17 @@ func _hang() -> void:
 			_whistle.visible = false
 			return
 		var rise := 1.0 if reduced else Motion.ease("back", _span(time, 0.0, float(cue.pull)))
-		var by := Vector3(HELD_BY.x * _side, HELD_BY.y, HELD_BY.z)
+		var by := Vector3(HELD_BY.x * side, HELD_BY.y, HELD_BY.z)
 		var up := out_at.lerp(by, rise).lerp(by.lerp(HELD_UP, rise), rise)
 		var size := lerpf(0.5, 1.0, k) * (1.0 + 0.45 * sin(gone * PI * 0.5)) * (1.0 - Motion.ease("in", gone))
-		_whistle.transform = Transform3D((Basis(Vector3.UP, WHISTLE_TURN) * Basis(Vector3.BACK, WHISTLE_DROOP)).scaled_local(Vector3.ONE * WHISTLE_SIZE * maxf(size, 0.01)), up)
+		_put(Transform3D((Basis(Vector3.UP, WHISTLE_TURN) * Basis(Vector3.BACK, WHISTLE_DROOP)).scaled_local(Vector3.ONE * WHISTLE_SIZE * maxf(size, 0.01)), up))
 		return
 	var from := _mouth() if _way == "blown" else out_at
 	var swing := 0.0 if reduced else Motion.settle(since, 0.34, 1.9, 2.6)
 	var toot := 0.0 if reduced or _way == "blown" else maxf(Motion.settle(time - float(cue.blow), 0.3, 9.0, 4.5), 0.0) if _tooted else 0.0
-	var upright := Basis(Vector3.UP, WHISTLE_TURN * _side).slerp(Basis(Vector3.UP, 0.5 * _side), k) * Basis(Vector3.BACK, lerpf(WHISTLE_DROOP, PI * 0.5, k) + swing)
+	var upright := Basis(Vector3.UP, WHISTLE_TURN).slerp(Basis(Vector3.UP, 0.5 * side), k) * Basis(Vector3.BACK, lerpf(WHISTLE_DROOP, PI * 0.5, k) + swing)
 	var scale_ := lerpf(WHISTLE_SIZE if _way == "blown" else HANG_SIZE * 0.5, HANG_SIZE, k) * (1.0 + toot)
-	_whistle.transform = Transform3D(upright.orthonormalized().scaled_local(Vector3.ONE * scale_), from.lerp(out_at, k))
+	_put(Transform3D(upright.orthonormalized().scaled_local(Vector3.ONE * scale_), from.lerp(out_at, k)))
 
 static func _span(t: float, from: float, to: float) -> float:
 	return clampf((t - from) / maxf(to - from, 0.001), 0.0, 1.0)
@@ -356,7 +374,7 @@ func _pose(delta: float) -> void:
 	_pip.pose_whistle(yaw, squash, swell, delta)
 	if is_instance_valid(_whistle):
 		var turn := Basis(Vector3.UP, WHISTLE_TURN) * Basis(Vector3.BACK, WHISTLE_DROOP + roll)
-		_whistle.transform = Transform3D(turn.scaled_local(Vector3.ONE * WHISTLE_SIZE * size), at)
+		_put(Transform3D(turn.scaled_local(Vector3.ONE * WHISTLE_SIZE * size), at))
 
 ## Where the mouthpiece meets the face (upper body space): low on the head's front, under the eyes.
 func _mouth() -> Vector3:
@@ -374,7 +392,7 @@ func _draw_notes() -> void:
 	var tall := feet.distance_to(camera.unproject_position(_pip.global_position + Vector3.UP * 0.9))
 	var side := clampf(tall * 0.4, 24.0, 46.0)
 	# Out of the chamber end, up and away from the face.
-	var chamber := _mouth() + Basis(Vector3.UP, WHISTLE_TURN) * Vector3(0.3 * WHISTLE_SIZE, -0.02, 0.0)
+	var chamber := (_mouth() + Basis(Vector3.UP, WHISTLE_TURN) * Vector3(0.3 * WHISTLE_SIZE, -0.02, 0.0)) * Vector3(_across, 1, 1)
 	if _way == "hangs": chamber = Vector3(HANG_AT.x * _side, HANG_AT.y, HANG_AT.z)
 	var from := camera.unproject_position(_pip.upper_body.to_global(chamber))
 	var safe := SafeArea.rect(get_viewport()).grow(-side)
@@ -383,7 +401,7 @@ func _draw_notes() -> void:
 		var age := time - float(times[i])
 		if age < 0.0 or age > NOTE_LIFE: continue
 		var u := age / NOTE_LIFE
-		var way := Vector2([1.15, 0.7, 1.75][i], [-0.75, -1.65, -0.15][i])
+		var way := Vector2([1.15, 0.7, 1.75][i], [-0.75, -1.65, -0.15][i]) * Vector2(_across, 1)
 		var at := from + way * side * (0.5 + 1.0 * Motion.ease("out", u))
 		var sway := 0.0
 		var grow := Motion.ease("back", _span(age, 0.0, 0.18))
