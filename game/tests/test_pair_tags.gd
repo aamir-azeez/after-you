@@ -3,10 +3,11 @@ extends SceneTree
 ## control-to-gate wiring, in every stage of every chapter that shows them:
 ## - every control anything in the stage's plan waits on has a letter (_complete), but
 ##   for one that stands on the very thing it moves (pair_tags.skip), with one letter per
-##   control, none shared on a stage; it shows beside the control and at everything it
-##   moves: every gate, hoist, basket, raft, sluice, hatch and crane, on a floor tile or on
-##   a plate on the thing's own post, facing the camera; a light receiver shows it on its
-##   own lamp post and beside what lights it;
+##   control, none shared on a stage; it shows at everything it moves: every gate, hoist,
+##   basket, raft, sluice, hatch and crane, on a floor tile or on a plate on the thing's own
+##   post, facing the camera; a light receiver shows it on its own lamp post. A control the
+##   pop-up names (a lever, a selector, a pressure pad, a mirror) has no tile beside it; a
+##   ball pad has;
 ## - the pop-up's chip (prompt, badge) carries the pair's own letter, band and
 ##   colour, lit by the same rule as its tiles, from the snapshot alone;
 ## - every tile lies on its floor, clear of controls, ownership marks, decks,
@@ -79,7 +80,6 @@ func _run() -> void:
 	_letter_size()
 	_chip_size()
 	_pure()
-	_sizes()
 	var tagged := 0
 	var stages := 0
 	for key: String in Registry.keys():
@@ -343,16 +343,6 @@ func _pure() -> void:
 	_check(PairTags.pairs_of(many, [["lever-3", ""], ["", "route-4"]]).size() == 23, "A skipped control, and every control of a skipped gate, make no pair")
 	_check(PairTags.references({"route_id": "r", "pad_id": "p", "lever_id": "l", "second_lever_id": "m", "ball_pad_id": "b", "when": {"signal_id": "s"}}) == ["p", "l", "m", "b", "s"], "Every way a gate names a control is read")
 
-## A busy stage (BUSY letters wanted within BUSY_REACH on one floor) takes the small tile, for all of them; fewer,
-## farther apart or on another floor, the normal one.
-func _sizes() -> void:
-	var row := func(x: float, y: float, letters: int) -> Dictionary: return {"at": Vector3(x, y, 0), "pairs": range(letters)}
-	var four: Array = [row.call(0.0, 0.0, 3), row.call(0.6, 0.0, 1)]
-	_check(PairTags.BUSY == 5 and PairTags.SMALL_TAG < PairTags.TAG and PairTags.SMALL_TAG >= 0.34, "The small tile stays big enough to read")
-	_check(PairTags.size_for([]) == PairTags.TAG and PairTags.crowding(four) == 4 and PairTags.size_for(four) == PairTags.TAG, "A calm stage keeps the normal tile")
-	_check(PairTags.size_for(four + [row.call(-0.9, 0.0, 1)]) == PairTags.SMALL_TAG, "Five letters close together make every tile of the stage small")
-	_check(PairTags.size_for(four + [row.call(-1.1, 0.0, 1), row.call(0.0, 1.6, 2)]) == PairTags.TAG, "Letters farther off or on another floor crowd nothing")
-
 ## One stage's checks; returns how many tiles it shows.
 func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	var where := "%s %s" % [key, world.displayed_stage_id]
@@ -374,19 +364,16 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	for pair: Dictionary in wired:
 		var tiles := placed.filter(func(tile: Dictionary) -> bool: return tile.control == pair.control)
 		var beside := tiles.any(func(tile: Dictionary) -> bool: return PairTags.CONTROL in tile.sides)
-		if pair.group == PairTags.PLAQUED: _check(beside == pair.inputs.any(func(input: Dictionary) -> bool: return input.id != pair.control), "%s: what lights the receiver %s shows its tile" % [where, pair.control])
-		else: _check(beside or tags.posted(str(pair.control)), "%s: %s shows its tile beside it" % [where, pair.control])
-		_by_control(world, where, pair, placed)
+		_check(beside == (pair.group == "ball_pads"), "%s: %s has a tile beside it only where no pop-up names it" % [where, pair.control])
 		for id: String in PairTags._ids_of(pair):
 			_check(states.any(func(tile: Dictionary) -> bool: return tile.control == pair.control and id in tile.gates), "%s: %s shows its letter at %s" % [where, pair.control, id])
-		var looks := tiles.map(func(tile: Dictionary) -> String: return "%s%d" % [tile.letter, tile.band])
-		# The pop-up names the input with the letter its gates show.
+		# The pop-up names the input with the letter its tiles show.
 		var chip: Dictionary = tags.badge(pair.control, {})
-		_check(not looks.is_empty() and "%s%d" % [chip.get("letter", ""), chip.get("band", -1)] == looks[0] and chip.get("colour") == PairTags.colour_of(pair.index) and chip.get("frame") == tags._frame, "%s: %s's pop-up chip shows its tiles' letter and colour: %s against %s" % [where, pair.control, chip, looks])
-		_check(not looks.is_empty() and looks.all(func(look: String) -> bool: return look == looks[0]), "%s: every tile of %s shows one letter: %s" % [where, pair.control, looks])
-		if looks.is_empty(): continue
-		_check(not letters.has(looks[0]), "%s: %s and %s share the letter %s" % [where, pair.control, letters.get(looks[0], ""), looks[0]])
-		letters[looks[0]] = pair.control
+		var look := "%s%d" % [chip.get("letter", ""), chip.get("band", -1)]
+		_check(look == "%s%d" % [PairTags.letter_of(pair.index), PairTags.band_of(pair.index)] and chip.get("colour") == PairTags.colour_of(pair.index) and chip.get("frame") == tags._frame, "%s: %s's pop-up chip shows its letter and colour: %s" % [where, pair.control, chip])
+		_check(tiles.all(func(tile: Dictionary) -> bool: return "%s%d" % [tile.letter, tile.band] == look), "%s: every tile of %s shows the chip's letter %s" % [where, pair.control, look])
+		_check(not letters.has(look), "%s: %s and %s share the letter %s" % [where, pair.control, letters.get(look, ""), look])
+		letters[look] = pair.control
 	_check(placed.all(func(tile: Dictionary) -> bool: return wired.any(func(pair: Dictionary) -> bool: return pair.control == tile.control)), "%s: every tile belongs to a wired control" % where)
 	_plates(world, where, wired)
 	# Each tile clear of everything, on its floor; rows apart.
@@ -394,10 +381,10 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	for tile: Dictionary in placed:
 		_check((tile.clash as Array).is_empty(), "%s: %s's tile (%s) at %s has a clear place; it runs into %s" % [where, tile.control, tile.letter, tile.at, ", ".join(tile.clash)])
 		# Nothing the world draws lies over a tile on its floor (a raised cap, a rug).
-		var over := layers.filter(func(layer: Array) -> bool: return _buries(layer[1], tile.at, tile.size)).map(func(layer: Array) -> String: return str(layer[0]))
+		var over := layers.filter(func(layer: Array) -> bool: return _buries(layer[1], tile.at, PairTags.TAG)).map(func(layer: Array) -> String: return str(layer[0]))
 		_check(over.is_empty(), "%s: %s's tile (%s) at %s shows over its floor; it lies under %s" % [where, tile.control, tile.letter, tile.at, ", ".join(over)])
 		# No deck or other walkable top lies over it.
-		var decks := _walked_over(view, tile.at, tile.size)
+		var decks := _walked_over(view, tile.at, PairTags.TAG)
 		_check(decks.is_empty(), "%s: %s's tile (%s) at %s lies on top of what a pip stands on there; it is under %s" % [where, tile.control, tile.letter, tile.at, ", ".join(decks)])
 	var rows: Array = []
 	for tile: Dictionary in placed:
@@ -413,10 +400,10 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 	var trimmed := 0
 	for tile: Dictionary in placed:
 		var glow: Rect2 = tile.glow
-		if glow.size.x < tile.size * PairTags.HALO - 0.001 or glow.size.y < tile.size * PairTags.HALO - 0.001: trimmed += 1
+		if glow.size.x < PairTags.TAG * PairTags.HALO - 0.001 or glow.size.y < PairTags.TAG * PairTags.HALO - 0.001: trimmed += 1
 		for other: Dictionary in placed:
 			if other == tile or absf((other.at as Vector3).y - (tile.at as Vector3).y) > PairTags.GLOW_FLOOR: continue
-			var square := Rect2((other.at as Vector3).x - other.size * 0.5, (other.at as Vector3).z - other.size * 0.5, other.size, other.size)
+			var square := Rect2((other.at as Vector3).x - PairTags.TAG * 0.5, (other.at as Vector3).z - PairTags.TAG * 0.5, PairTags.TAG, PairTags.TAG)
 			_check(not glow.intersects(square), "%s: the glow of %s's tile (%s) stays off %s's tile (%s)" % [where, tile.control, tile.letter, other.control, other.letter])
 	if trimmed > 0: print("PAIR TAGS: %s: %d of %d tiles' pools stop short of a neighbour" % [where, trimmed, placed.size()])
 	# One mesh draws the stage's tiles.
@@ -475,21 +462,6 @@ func _complete(world: Node3D, where: String, view: Dictionary, wired: Array[Dict
 				var pair: Array = wired.filter(func(each: Dictionary) -> bool: return each.control == control)
 				_check(pair.size() == 1, "%s: %s works something in %s and has a letter" % [where, control, section])
 				if pair.size() == 1 and what.has(section): _check(PairTags._ids_of(pair[0]).any(func(id: String) -> bool: return id == what[section] or id.get_slice(":", 1) == what[section]), "%s: %s's letter goes to %s %s" % [where, control, section, what[section]])
-
-## Every control's own letter lies right by it (PairTags.reach_to: SHARED, about 0.9 m), nearer than any other letter, so
-## no pip reads its neighbour's or finds it only across a bridge. A control with no room beside it wears it on a post.
-func _by_control(world: Node3D, where: String, pair: Dictionary, placed: Array[Dictionary]) -> void:
-	for input: Dictionary in pair.inputs:
-		if input.group == PairTags.PLAQUED or world.pair_tags.posted(str(input.id)): continue
-		var at: Vector3 = world._pair_control_anchor(input.entity)
-		var own := INF
-		var other := INF
-		for tile: Dictionary in placed:
-			var away := Vector2((tile.at as Vector3).x - at.x, (tile.at as Vector3).z - at.z).length()
-			if tile.control == pair.control: own = minf(own, away)
-			elif absf((tile.at as Vector3).y - at.y) < 0.06 and tile.row != placed.filter(func(each: Dictionary) -> bool: return each.control == pair.control)[0].row: other = minf(other, away)
-		_check(own <= PairTags.reach_to(input) + 0.001, "%s: %s has its own letter %s by it: %.2f m away, at most %.2f" % [where, input.id, PairTags.letter_of(pair.index), own, PairTags.reach_to(input)])
-		_check(own <= other, "%s: the nearest letter to %s is its own: %.2f m, another %.2f m" % [where, input.id, own, other])
 
 ## The ids of `known` controls anywhere in `value`.
 static func _named(value: Variant, known: Dictionary, into: Array) -> void:

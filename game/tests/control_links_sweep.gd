@@ -37,8 +37,8 @@ extends SceneTree
 ## - a pipe is one baked mesh, drawn once; only its bead runs, and only while a trip runs;
 ## - a bead starts when a control changes and never for the first snapshot;
 ## - a pair with no pipe or rope draws nothing (no strip, no ring): its letter marks tie the
-##   control to what it moves (kit/pair_tags.gd placed(): a tile at the crossing it opens),
-##   and the pair's letter shows in the pop-up or on the floor at the control.
+##   control to what it moves (kit/pair_tags.gd: a tile or plate at what it moves, the
+##   letter at the control in the pop-up, a ball pad's on a tile beside it).
 ## - every stage with pipes or letters has a committed bake (content/link_routes/),
 ##   the router's result as written by this suite, which a world opens the stage
 ##   from instead of routing (kit/control_links.gd); a stale or missing bake
