@@ -210,6 +210,7 @@ func _whole_list(count: int) -> void:
 		_hear(screen)
 		_check(screen.mode == "play" and screen.running and screen.hud.visible, "and the turn goes on")
 		_same([screen.sim.state_hash(), int(screen.sim.tick), JSON.stringify(screen.sim.snapshot())], before, "exactly where it was")
+	screen._update_hud(screen.sim.snapshot())
 	_check(_button(screen).get_meta(ItemButton.STATE) == "free", "The button has no price once there is something to read")
 	_button(screen).pressed.emit()
 	_same(_rows(_card(screen)), steps, "All of them can be read again")

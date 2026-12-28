@@ -18,21 +18,10 @@ const AROUND := 260.0
 static func open(parent: Control, steps: PackedStringArray, heard: int, have: int, ask: Callable) -> Control:
 	var card := InGameModal.open(parent, "HintCard", PlayerCopy.HINTS_TITLE) as InGameModal
 	card.widen(WIDE)
-	var scroll := ScrollContainer.new()
-	scroll.name = "HintsHeard"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll := Heard.new()
 	card.content.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 8)
-	scroll.add_child(list)
-	for index in heard: list.add_child(_row(index + 1, _words(steps[index], ShopKit.CREAM)))
-	# The rows know their height once they have their width.
-	var fit := func() -> void:
-		scroll.custom_minimum_size.y = minf(list.get_combined_minimum_size().y, maxf(120.0, parent.size.y - AROUND))
-		scroll.set_deferred("scroll_vertical", int(list.get_combined_minimum_size().y))
-	list.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
-	fit.call_deferred()
+	for index in heard: scroll.list.add_child(_row(index + 1, _words(steps[index], ShopKit.CREAM)))
+	scroll.fit(maxf(120.0, parent.size.y - AROUND))
 	if heard < steps.size():
 		var next := _row(heard + 1, _words(PlayerCopy.HINT_NEXT, ShopKit.MUTED))
 		next.name = "NextHint"
@@ -48,6 +37,29 @@ static func open(parent: Control, steps: PackedStringArray, heard: int, have: in
 		card.content.add_child(next)
 	card.refresh_focus_order()
 	return card
+
+## The hints heard, as tall as they need up to `most`, scrolled to the newest.
+class Heard extends ScrollContainer:
+	var list := VBoxContainer.new()
+	var _most := 0.0
+
+	func _init() -> void:
+		name = "HintsHeard"
+		horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_theme_constant_override("separation", 8)
+		add_child(list)
+
+	## The rows know their height once they have their width.
+	func fit(most: float) -> void:
+		_most = most
+		list.minimum_size_changed.connect(_grow, CONNECT_DEFERRED)
+		_grow.call_deferred()
+
+	func _grow() -> void:
+		var tall := list.get_combined_minimum_size().y
+		custom_minimum_size.y = minf(tall, _most)
+		set_deferred("scroll_vertical", int(tall))
 
 static func _words(text: String, ink: Color) -> Label:
 	var words := ShopKit.text(text, 20, ink, ShopKit.body_font())
