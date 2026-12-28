@@ -68,9 +68,10 @@ class BackupPolicyTest {
         file(root, "relay-journey-v2.json", 10)
         file(root, "relay-journey-v2.json.backup", 10)
         file(root, "chapters-kept-v1.json", 10)
+        file(root, "hard-mode-v1.json", 10)
         file(root, "stamp-book-v1.json", 10)
         file(root, "relay-online/x.json", 10)
-        val expected = listOf("journey.json", "chapters-kept-v1.json", "stamp-book-v1.json", "relay-journey-v2.json")
+        val expected = listOf("journey.json", "chapters-kept-v1.json", "hard-mode-v1.json", "stamp-book-v1.json", "relay-journey-v2.json")
         assertEquals(expected, names(root, BackupPolicy.select(root, null, 25 * mb)))
         assertEquals(expected, names(root, BackupPolicy.select(root, "not a plan", 25 * mb)))
     }
