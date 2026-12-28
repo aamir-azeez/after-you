@@ -30,6 +30,7 @@ func _run() -> void:
 	_component()
 	_hull_outline()
 	_float()
+	_ride()
 	_sink()
 	_switch()
 	_pieces()
@@ -121,6 +122,35 @@ func _float() -> void:
 				worst = maxf(worst, absf(host.position.y + foam.at[0].y - (level + WaterlineFoam.FOAM_LIFT)))
 	_check(worst < SLACK, "A hull's ring stays on the surface all through its bob (worst %.4f m)" % worst)
 	_check(foam.count == 1 and foam.node.multimesh.visible_instance_count == 1 and foam.shown[0] == 1.0, "A float's foam is one ring, whole")
+	host.free()
+
+## A float that goes under: its foam is whole while its top is out, fades as the top goes under, is gone under water
+## and clear of it, and is back when it comes up. A part named as the body is all the outline is cut from.
+func _ride() -> void:
+	var host := Node3D.new()
+	root.add_child(host)
+	var body := MeshInstance3D.new()
+	body.name = "Body"
+	var box := BoxMesh.new()
+	box.size = Vector3(0.4, 0.1, 0.2)
+	body.mesh = box
+	body.position.y = 0.05
+	host.add_child(body)
+	var leg := MeshInstance3D.new()
+	leg.name = "Leg"
+	leg.mesh = box
+	leg.position = Vector3(1.0, 0.05, 0.0)
+	host.add_child(leg)
+	var foam: RefCounted = WaterlineFoam.afloat(host, Vector2(0.4, 0.2), 0.2, Vector2.ZERO, 0.03, ["Body"])
+	_check(foam.size[0].is_equal_approx(Vector2(0.4, 0.2)) and is_equal_approx(foam.top, 0.1) and is_zero_approx(foam.foot), "The outline is the body's alone, its height measured")
+	var seen: Array[float] = []
+	# The hull's keel (m) against water at 0: above it, afloat, its top just under, gone under, and back up.
+	for keel: float in [0.3, -0.03, -0.115, -0.3, -0.03]:
+		host.position.y = keel
+		foam.ride(-keel)
+		seen.append(foam.shown[0])
+		_check(absf(host.position.y + foam.at[0].y - WaterlineFoam.FOAM_LIFT) < SLACK, "The ring stays on the surface (keel %.3f)" % keel)
+	_check(seen[0] == 0.0 and seen[1] == 1.0 and seen[2] > 0.0 and seen[2] < 1.0 and seen[3] == 0.0 and seen[4] == 1.0, "Above, afloat, half under, under, up again: %s" % str(seen))
 	host.free()
 
 ## A SINK: the foam shows by how far the part's top breaks the surface; a part that never touches the water builds nothing.

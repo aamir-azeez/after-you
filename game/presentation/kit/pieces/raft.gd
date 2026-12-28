@@ -111,8 +111,11 @@ func _thread() -> void:
 ## Keeps the hull's ring on the surface under the raft (it travels, and a stop may stand at another height).
 func _foam() -> void:
 	if is_nan(_level): return
-	if _waterline == null: _waterline = WaterlineFoam.afloat(root, _hull, 0.15, Vector2.ZERO, _level - root.position.y)
-	_waterline.lift_to(0, _level - root.position.y + WaterlineFoam.FOAM_LIFT)
+	if _waterline == null:
+		_waterline = WaterlineFoam.afloat(root, _hull, 0.15, Vector2.ZERO, _level - root.position.y)
+		# Its deck is at the walking height: the mast over it is no part of the hull.
+		_waterline.top = 0.0
+	_waterline.ride(_level - root.position.y)
 
 func moving() -> bool:
 	return _arriving() or root.position != _target

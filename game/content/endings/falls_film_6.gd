@@ -6,7 +6,7 @@ const DATA := {
 	"origin": "falls_pool",
 	"cast": {"fallback": "p0"},
 	"props": {
-		"crab": {"shape": "actor", "character": "crab", "at": [-4.5, 0.0, 1.6], "rot": [0, 25, 0], "floats": "flat", "stays": true, "does": "float"},
+		"crab": {"shape": "actor", "character": "crab", "at": [-4.5, 0.0, 1.6], "rot": [0, 25, 0], "floats": "flat", "afloat": true, "hull": ["Shell", "Head"], "stays": true, "does": "float"},
 	},
 	"steps": [
 		{"do": "actor", "id": "crab", "parts": {"MarkWet": true, "MarkOld": false}, "together": true},

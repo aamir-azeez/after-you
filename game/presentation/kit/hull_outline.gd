@@ -23,9 +23,8 @@ static var _next := 0
 
 ## The outline of `root`'s meshes cut at height `slice` in root's own space: {"row", "centre" (x, z of the cut's box
 ## middle, root's space), "size" (x, z of its box)}; empty if nothing is cut there or every row is taken.
-static func of(root: Node3D, slice: float) -> Dictionary:
-	var meshes: Array = []
-	_gather(root, Transform3D.IDENTITY, meshes)
+static func of(root: Node3D, slice: float, only: Array = []) -> Dictionary:
+	var meshes := meshes_of(root, only)
 	if meshes.is_empty(): return {}
 	var key := str(snappedf(slice, 0.001))
 	for entry: Array in meshes: key += "|%d|%s" % [(entry[0] as Mesh).get_instance_id(), str((entry[1] as Transform3D))]
@@ -42,10 +41,20 @@ static func live(key: String, meshes: Array, slice: float) -> Dictionary:
 	if not found.is_empty(): _rows[key] = found
 	return found
 
-## [mesh, transform] of every shown mesh under `root`, in root's own space.
-static func meshes_of(root: Node3D) -> Array:
+## [mesh, transform] of every shown mesh under `root`, in root's own space. With `only`, those of the nodes so named
+## (and what they carry).
+static func meshes_of(root: Node3D, only: Array = []) -> Array:
 	var meshes: Array = []
-	_gather(root, Transform3D.IDENTITY, meshes)
+	if only.is_empty(): _gather(root, Transform3D.IDENTITY, meshes)
+	for name: String in only:
+		var part := root.find_child(name, true, false) as Node3D
+		if part == null: continue
+		var xform := part.transform
+		var above := part.get_parent() as Node3D
+		while above != null and above != root:
+			xform = above.transform * xform
+			above = above.get_parent() as Node3D
+		_gather(part, xform, meshes)
 	return meshes
 
 ## The outer edge (x, z, closed) of where `meshes` cross height `level`; empty

@@ -256,9 +256,8 @@ func _draw_foam() -> void:
 		if _waterline != null: _waterline.show_cut(0, 0.0)
 		return
 	if _waterline == null: _waterline = WaterlineFoam.afloat(root, footprint(style, DEFAULT_HULL), 0.3, Vector2.ZERO, float(Floats.kind(style).draft))
-	_waterline.show_cut(0, 1.0)
 	_waterline.set_clock(NAN if reduced_motion else _clock)
-	_waterline.lift_to(0, _water - root.position.y + WaterlineFoam.FOAM_LIFT)
+	_waterline.ride(_water - root.position.y)
 
 ## Resting at `at` under `parent` (the terrain), or, when `floating`, on the
 ## water whose surface `at` is, bobbing; `flying` while a throw's arc has it,
@@ -287,8 +286,8 @@ func rest(at: Vector3, parent: Node3D, floating: bool, flying: bool = false, imm
 		posed = throw_look.pose(reduced_motion)
 	if posed: _shown = true
 	else: place(Vector3(at.x, Floats.keel(style, at.y), at.z) if floating else at)
-	# Set down it has its shadow again, where it now rests; afloat, the water's
-	# rings show it, and in a throw's flight it has none.
+	# Set down it has its shadow again, where it now rests; afloat, its
+	# waterline foam shows it, and in a throw's flight it has none.
 	ContactShadows.set_off(root, floating or flying)
 	# Every shadow layer gathers again when it moved on purpose, so only a
 	# change of place asks (a world presented each tick leaves a still item be).

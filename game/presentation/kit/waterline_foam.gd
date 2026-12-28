@@ -18,7 +18,8 @@ extends RefCounted
 ## builds later), set_enabled(true) shows them again. Nothing else decides whether foam is drawn.
 ##
 ## Helpers for the things that float and the things that sink, so no piece works them out itself:
-##   afloat(): a float's one ring at its hull, kept on the surface as the float bobs (lift_to).
+##   afloat(): a float's one ring at its hull; ride() keeps it on the surface as the float bobs or sinks, and takes it
+##     away as the hull's top goes under or its foot comes clear. Foam is all a float draws on the water: no rings.
 ##   broke(): how much of a sinking part's foam shows, by how far it breaks the surface.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FoamShader := preload("res://presentation/kit/waterline_foam.gdshader")
@@ -53,6 +54,10 @@ static var enabled := true
 ## The multimesh a piece's cuts are drawn by (null until one first shows), and how many cuts are placed now.
 var node: MultiMeshInstance3D
 var count := 0
+## A float's highest and lowest point (its own space, from its meshes; afloat() measures them), for ride(). A piece
+## whose hull is lower than what stands on it (a raft's mast) sets `top` itself.
+var top := INF
+var foot := -INF
 ## The placed cuts, index 0..count-1: where (the piece's space), its size (a line's width, x; a ring's footprint),
 ## how shown it is, the sway lag of its run (radians), its shape (RING roundness 0..1, or -1 a line) and its turn
 ## about y (radians).
@@ -232,14 +237,27 @@ func _make() -> void:
 ## The ring of a float whose hull is `footprint` (x, z m) at the origin of `parent`'s space, drawn under `parent` (the
 ## float's node: it moves with it). `slice` (the water's height in parent's space) lets the ring follow the real outline of
 ## parent's meshes there (the footprint, centre and roundness are then only the fallback when it has no mesh to cut). It stands on the surface: call lift_to(0, level - the float's height) as the float
-## bobs (Floats.keel), the ring is always the first cut.
-static func afloat(parent: Node3D, footprint: Vector2, roundness: float = 0.3, centre: Vector2 = Vector2.ZERO, slice: float = NAN) -> RefCounted:
+## bobs (Floats.keel), the ring is always the first cut. `only` names the parts of parent that are its body: the outline
+## is cut from those alone (a creature's shell and head, not its legs).
+static func afloat(parent: Node3D, footprint: Vector2, roundness: float = 0.3, centre: Vector2 = Vector2.ZERO, slice: float = NAN, only: Array = []) -> RefCounted:
 	var foam := build(parent, "Waterline")
-	var outline := {} if is_nan(slice) else HullOutline.of(parent, slice)
+	var meshes := HullOutline.meshes_of(parent, only)
+	if not meshes.is_empty():
+		var box: AABB = (meshes[0][1] as Transform3D) * (meshes[0][0] as Mesh).get_aabb()
+		for entry: Array in meshes: box = box.merge((entry[1] as Transform3D) * (entry[0] as Mesh).get_aabb())
+		foam.top = box.end.y
+		foam.foot = box.position.y
+	var outline := {} if is_nan(slice) else HullOutline.of(parent, slice, only)
 	if outline.is_empty(): foam.ring(Vector3(centre.x, FOAM_LIFT, centre.y), footprint, roundness, 1.0)
 	else: foam.hull(Vector3(0.0, FOAM_LIFT, 0.0), outline, Vector2.ONE, 0.0, 1.0)
 	foam.commit()
 	return foam
+
+## A float's ring on water standing at `level` (its own space): on the surface, whole while the hull is in the water and
+## its top is out, fading as the top goes under or the foot comes clear (broke()). `strength` fades it with the float.
+func ride(level: float, strength: float = 1.0) -> void:
+	lift_to(0, level + FOAM_LIFT)
+	show_cut(0, strength * broke(top, foot - SUBMERGE, level))
 
 # --- Things that sink ---
 

@@ -51,6 +51,7 @@ const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
+const HullOutline = preload("res://presentation/kit/hull_outline.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const EndingCrossings = preload("res://presentation/ending_crossings.gd")
@@ -350,7 +351,6 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	_build_props(data.get("props", {}))
 	for id: String in data.get("props", {}):
 		if (data.props[id] as Dictionary).get("on") is String and _props.has(id): _wear(id, data.props[id])
-	_ring_floats()
 	if overlay != null: _build_layer(overlay)
 	t = 0.0
 	_talked = 0.0
@@ -807,7 +807,12 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var rest_factor := float(_carry_factors.get(id, 1.0))
 		carried[id] = {"position": placed, "scale": lerpf(float(held.scale) * rest_factor, size, settle), "factor": lerpf(rest_factor, factor, settle), "yaw": holder.facing.rotation.y, "settle": settle, "was": held.position}
 	if _talk.is_empty():
-		for id: String in _placed: _move_placed(id, now.props[id])
+		for id: String in _placed:
+			_move_placed(id, now.props[id])
+			var spec: Dictionary = compiled_specs.get(id, {})
+			if not spec.has("floats") or not is_instance_valid(_placed[id]): continue
+			_float(_placed[id], spec, float(now.props[id].afloat_age))
+			_foam_at(id, _placed[id], float(now.props[id].afloat_age) >= 0.0, float(now.props[id].alpha))
 	for id: String in _props:
 		var prop: Dictionary = now.props[id]
 		var node: Node3D = _props[id]
@@ -846,7 +851,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			var parent: Dictionary = now.props[str(spec.ride)]
 			node.position = (parent.position as Vector3) + ((prop.position as Vector3) - (parent.position as Vector3)) * rest_factor
 			node.scale = Vector3.ONE * float(prop.scale) * rest_factor
-		if spec.has("floats"): _foam_at(id, node, float(prop.afloat_age) >= 0.0 and not carried.has(id))
+		if spec.has("floats"): _foam_at(id, node, float(prop.afloat_age) >= 0.0 and not carried.has(id), float(prop.alpha))
 		if kind == "ring":
 			# A spot's ring is lit by its alpha, as a goal's ring is.
 			Parts.glow(node as MeshInstance3D, Parts.LIGHT, clampf(float(prop.alpha), 0.0, 1.0))
@@ -861,7 +866,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		_fade(id, float(prop.alpha))
 	for id: String in _placed:
 		if _item_fades.has(id): (_item_fades[id] as RefCounted).set_alpha(float(now.props[id].alpha))
-	# The world's snapshot, which moves the water's rings in play, is not presented while the scene plays: the rings follow what floats from here.
+	# The world's snapshot, which moves the water's rings in play, is not presented while the scene plays: a pip's rings follow it from here.
 	var waters: Variant = _world.get("waters")
 	if waters != null and not _hull_foam.is_empty(): waters.follow_rings()
 	var screen: Dictionary = now.get("screen", {})
@@ -1038,24 +1043,15 @@ func _wear(id: String, spec: Dictionary) -> void:
 	node.visible = true
 	_worn.append(node)
 
-## What floats rings the water as a boat does, from the middle of its hull, where it first is (`waters.ripple_from`, the shared look).
-func _ring_floats() -> void:
-	var waters: Variant = _world.get("waters")
-	if waters == null: return
-	for id: String in _props:
-		var spec: Dictionary = compiled_specs.get(id, {})
-		if not spec.has("floats"): continue
-		var hull := _hull_of(id, spec)
-		if hull.is_empty(): continue
-		waters.ripple_from(_props[id], 1.0, hull.centre)
-		_float_foam(id, spec, hull)
-	for id: String in _brought:
-		if compiled_specs[id].has("floats"): waters.ripple_from(_placed[id])
-
 ## A floating prop's hull as `{footprint (x, z m), centre (its middle in the prop's own space)}`: a carried item's is its style's
 ## (kit/pieces/carried_item.gd FOOTPRINTS), a model's is its mesh's box (its origin may be a corner, never the middle). Empty for no mesh.
-func _hull_of(id: String, spec: Dictionary) -> Dictionary:
-	var node: Node3D = _props[id]
+func _hull_of(node: Node3D, spec: Dictionary) -> Dictionary:
+	if str(spec.shape) == "actor":
+		var parts := HullOutline.meshes_of(node, spec.get("hull", []))
+		if parts.is_empty(): return {}
+		var bounds: AABB = (parts[0][1] as Transform3D) * (parts[0][0] as Mesh).get_aabb()
+		for entry: Array in parts: bounds = bounds.merge((entry[1] as Transform3D) * (entry[0] as Mesh).get_aabb())
+		return {"footprint": Vector2(bounds.size.x, bounds.size.z) * 0.92, "centre": bounds.get_center()}
 	if str(spec.shape) == "item":
 		return {"footprint": CarriedItemKit.footprint(str(spec.style), CarriedItemKit.DEFAULT_HULL), "centre": Vector3.ZERO}
 	var body_mesh := node as MeshInstance3D if node is MeshInstance3D else node.get_child(0) as MeshInstance3D
@@ -1065,14 +1061,28 @@ func _hull_of(id: String, spec: Dictionary) -> Dictionary:
 	if body_mesh != node: middle = body_mesh.transform * middle
 	return {"footprint": Vector2(box.size.x, box.size.z) * 0.92, "centre": middle}
 
-## A floating prop's hull has the shared waterline foam (kit/waterline_foam.gd) where it meets the water: its ring is
-## its hull's footprint, kept on the surface its water stands at (`_hull_water`) as the prop moves and bobs (_foam_at).
-func _float_foam(id: String, spec: Dictionary, hull: Dictionary) -> void:
+## A floating prop's or character's hull has the shared waterline foam (kit/waterline_foam.gd) where it meets the water,
+## made the first time it floats (a character is posed by then): along its real outline there, or of its "hull" parts alone.
+func _float_foam(id: String, node: Node3D) -> RefCounted:
+	var spec: Dictionary = compiled_specs[id]
+	var hull := _hull_of(node, spec)
+	if hull.is_empty(): return null
 	_hull_water[id] = _water_of(id, spec)
 	var centre: Vector3 = hull.centre
-	var foam: RefCounted = WaterlineFoam.afloat(_props[id], hull.footprint, 0.2, Vector2(centre.x, centre.z), float(Floats.kind(str(spec.floats)).draft) / maxf((_props[id] as Node3D).scale.y, 0.0001))
+	var slice := (_surface_under(id, node) - node.position.y) / maxf(node.scale.y, 0.0001)
+	var foam: RefCounted = WaterlineFoam.afloat(node, hull.footprint, 0.2, Vector2(centre.x, centre.z), slice, spec.get("hull", []))
 	foam.show_cut(0, 0.0)
 	_hull_foam[id] = foam
+	return foam
+
+## The water's surface under a floating thing (m): the level the world's water stands at there, else where its kind
+## sits it (_water_of).
+func _surface_under(id: String, node: Node3D) -> float:
+	var waters: Variant = _world.get("waters")
+	if waters != null:
+		var body := str(waters.body_under(Vector2(node.position.x, node.position.z) * 100.0))
+		if not body.is_empty() and waters.bodies.has(body): return float((waters.bodies[body] as Node3D).get_meta("shown", waters.rest_level(body)))
+	return float(_hull_water[id])
 
 ## The surface a floating prop sits on (m), by the float rule (kit/floats.gd): its kind's draft up from where it rests once afloat, which
 ## is where the move in hand when it first floats ends (a prop afloat from the start: where it starts).
@@ -1088,16 +1098,20 @@ func _water_of(id: String, spec: Dictionary) -> float:
 		if float(move.at) <= from and not move.has("follow"): level = (move.to as Vector3).y
 	return level + float(Floats.kind(str(spec.floats)).draft)
 
-## The hull's foam: only while the prop floats on the water (afloat) and no pip carries it, lying on the surface however the prop
-## bobs, moves or is scaled, from the prop's final place this frame.
-func _foam_at(id: String, node: Node3D, floating: bool) -> void:
+## The hull's foam: only while the thing floats on the water (afloat) and no pip carries it, riding the surface however
+## it bobs, moves, sinks or is scaled, from its final place this frame.
+func _foam_at(id: String, node: Node3D, floating: bool, alpha: float) -> void:
 	var foam: Variant = _hull_foam.get(id)
-	if foam == null: return
+	if foam == null:
+		if not floating: return
+		foam = _float_foam(id, node)
+		if foam == null: return
 	var hull := foam as RefCounted
-	hull.show_cut(0, 1.0 if floating else 0.0)
-	if not floating: return
+	if not floating:
+		hull.show_cut(0, 0.0)
+		return
 	hull.set_clock(NAN if reduced_motion else t)
-	hull.lift_to(0, (float(_hull_water[id]) - node.position.y) / maxf(node.scale.y, 0.0001) + WaterlineFoam.FOAM_LIFT)
+	hull.ride((_surface_under(id, node) - node.position.y) / maxf(node.scale.y, 0.0001), alpha)
 
 ## A floating prop (EndingScene "floats") sits on the water as its kind does: while afloat it bobs by its kind's heave (or the prop's
 ## own "bob") and tilts by its "tilt" degrees, from rest over FLOAT_EASE. Reduce motion holds it level.

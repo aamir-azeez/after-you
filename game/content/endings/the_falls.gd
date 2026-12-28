@@ -35,7 +35,7 @@ extends RefCounted
 ##      camera follows it; both pips droop and watch it go; the bars and the
 ##      wash leave as the camera glides home.
 ## The raft and the pipsport float as the water's own look has everything
-## float (kit/floats.gd, the water's rings from `ripple_from`); no flat disc is
+## float (kit/floats.gd, a waterline foam round its hull); no flat disc is
 ## left lying on the water under anything.
 ## The scene is a function of time like any other. The branches after `stop`
 ## are only played when jumped to, and start with a `restore`.

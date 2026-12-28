@@ -929,9 +929,6 @@ func _build_items(stage: Dictionary) -> void:
 		# Where it can be thrown it flies with the one throw look, at its own size.
 		var piece: RefCounted = _item_pieces[id]
 		if not view.get("throws", []).is_empty() and CarriedItems.carriable(item): piece.throw_look = throw_look(piece.root, piece.throw_radius(), piece.middle)
-		# On a world with the water kit, rings spread from it while it floats.
-		var water: Variant = get("waters")
-		if water != null: water.ripple_from(_item_pieces[id].root)
 		await _build_step()
 	var legs: Array = []
 	for leg: Dictionary in view.get("current_legs", []):
