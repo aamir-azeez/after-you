@@ -23,7 +23,7 @@ const NEAR_SIZE := [190, 260]
 const FAR_SIZE := [200, 340]
 ## A near rock's rim is this far off its floor (cm), and its top this much over it: behind the floor, beside it and before it, where
 ## a pip on it stays in view.
-const OUT := [70, 190]
+const OUT := [60, 140]
 const OVER := {"back": [5, 70], "left": [0, 60], "right": [0, 60], "front": [0, 20]}
 const SIDES := ["back", "left", "back", "right", "back", "front"]
 const TRIES := 18
@@ -39,11 +39,12 @@ const FAR_SIDES := ["back", "left", "back", "right"]
 const FAR_MOST := 10
 const FAR_TRIES := 90
 ## What is added to the furthest jump there is: for things to be out of reach for certain.
-const SPARE := 15
+const SPARE := 30
 ## What a friend adds to a jump's height: nothing, its head, its head at the top of its own jump.
 const FRIEND := [0, LowGravity.HEAD_CM, LowGravity.HEAD_CM + 100]
-## A jump with this much to spare is made whenever it is tried.
+## A jump with this much to spare is made whenever it is tried, and with EASY the first time, onto a top as small as these.
 const SURE := 45
+const EASY := 110
 ## How far apart (cm) the heights of a car on its way are looked at.
 const LOOK := 60
 ## The furthest a jump off a moving car is carried, cm a tick.
@@ -121,7 +122,7 @@ static func _lay_thing(pick: RandomNumberGenerator, low: Dictionary, floors: Arr
 static func _fits(low: Dictionary, spots: Array, floor: Dictionary, tops: Array, free: Array) -> bool:
 	return spots.all(func(spot: Dictionary) -> bool:
 		var over := int(spot.low) - int(floor.top)
-		if over < 0 or _room(low, over + 5, 0, _gap(spot.box, floor.box)) < SURE: return false
+		if over < 0 or _room(low, over + 5, 0, _gap(spot.box, floor.box)) < EASY: return false
 		if free.any(func(thing: Dictionary) -> bool: return _might(low, spot, thing)): return false
 		return tops.all(func(top: Dictionary) -> bool: return not spot.box.grow(ROOM).intersects(top.box) and not _drops_onto(low, top, spot) and (top.box == floor.box or not _adds(low, spot, floor, top))))
 

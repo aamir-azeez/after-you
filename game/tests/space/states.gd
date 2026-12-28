@@ -162,6 +162,15 @@ func _floor_under(index: int) -> int:
 		if _tops[floor] <= _tops[index] and _rects[floor].grow(1.0).has_point(middle) and (best == index or _tops[floor] > _tops[best]): best = floor
 	return best
 
+## The floor whose word BOOSTS takes for a top: the one under it, or beside what floats, which is no better a place than that floor
+## (content/space/adrift.gd).
+func _floor_of(index: int) -> int:
+	if not Adrift.is_adrift(names[index].trim_prefix(LowGravity.ON)): return _homes[index]
+	var best := index
+	for floor in range(low.floors.size()):
+		if _tops[floor] <= _tops[index] and (best == index or _gap(_rects[floor], 0, _rects[index], 0) < _gap(_rects[best], 0, _rects[index], 0)): best = floor
+	return best
+
 ## The top a surface id names: a platform for any of its stops. -1 when this stage has none.
 func _top_of(surface: String) -> int:
 	if sim._stops.has(surface): return _still + int(sim._stops[surface])
@@ -1101,7 +1110,7 @@ func _look(state: Array, world: World, index: int) -> void:
 		world.looked[key] = true
 		for way: Array in _ways_off(state, world, slot, false):
 			# On from a floor BOOSTS names is the level's own way.
-			if _allows(_homes[way[1]], way[2]): continue
+			if _allows(_floor_of(way[1]), way[2]): continue
 			var onto: Array = _gets(world, 0, way[1]).keys().filter(func(top: int) -> bool: return _is_floor[top] and not _gets(world, 0, state[slot]).has(top) and not (_begun.has(top) or _allows(top, way[2])))
 			_note("%s %s" % ["air" if way[2] else "head", _family(_homes[way[1]])], {"kind": "air" if way[2] else "head", "index": index, "world": world, "step": way[0], "b": way[1], "slot": slot}, onto)
 

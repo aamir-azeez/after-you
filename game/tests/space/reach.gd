@@ -97,6 +97,36 @@ static func boosted(sim: RefCounted, a: Array, b: Array, on: String, ids: Array,
 	sim.finished = false
 	return [landed, made]
 
+## The surface one jump from top `a` comes down on, "" for a fall: from the place on it nearest top `b`, steered onto that by the
+## stick all the way, as a player steers by the mark below.
+static func steered(sim: RefCounted, a: Array, b: Array, on: String) -> String:
+	var slot := "p0"
+	var kept: Dictionary = sim._players.duplicate(true)
+	var bonks: bool = sim._bonks
+	sim._bonks = false
+	sim._events = []
+	sim._drowned = {}
+	var from: Rect2 = a[0].grow(-LowGravity.BODY) if a[1] == 0.0 else a[0]
+	var to: Rect2 = b[0].grow(-LowGravity.BODY) if b[1] == 0.0 else b[0]
+	var at := to.get_center().clamp(from.position, from.end)
+	var aim := at.clamp(to.position, to.end)
+	sim._players[slot] = {"x": int(at.x), "z": int(at.y), "height": int(a[2]), "surface_id": on}
+	for tick in range(LONGEST):
+		var was := LowGravity.places(sim)
+		var off := ((aim - Vector2(was[slot].x, was[slot].z)) / 60.0).limit_length(1.0) * 100.0
+		var frame := {"x": roundi(off.x), "z": roundi(off.y), "action": false}
+		if tick == 0: frame[LowGravity.PRESS] = true
+		sim._low_was = was
+		LowGravity.move(sim, frame, slot)
+		LowGravity.settle(sim, slot, was)
+		if not sim._drowned.is_empty() or not sim._players[slot].has("air"): break
+	var end := "" if not sim._drowned.is_empty() else str(sim._players[slot].surface_id)
+	sim._players = kept
+	sim._bonks = bonks
+	sim._drowned = {}
+	sim.finished = false
+	return end
+
 ## Where one move ends, {} for a fall.
 static func _play(sim: RefCounted, slot: String, from: Dictionary, way: Vector2i, habit: Array, jump: bool) -> Dictionary:
 	sim._players[slot] = from.duplicate(true)

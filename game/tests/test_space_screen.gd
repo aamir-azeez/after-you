@@ -54,7 +54,7 @@ func _level(key: String) -> void:
 		var stage_id := str(level.stages[index].id)
 		if index > 0: await _show_stage(game, level, stage_id)
 		_drawn(game, key, stage_id)
-		_floats(game, stage_id)
+		_floats(game, stage_id, Play.turn(key, stage_id, [], found.checkpoints[index].duplicate(true)).sim)
 		var turns: Array = found.pairs[index].turns
 		for number in range(turns.size()):
 			game.sim = Play.turn(key, stage_id, turns.slice(0, number), found.checkpoints[index].duplicate(true)).sim
@@ -135,7 +135,7 @@ static func _floating(game: Node) -> Array: return game.world.terrain.find_child
 const TOP_OFF := 9.0
 const RIM_OFF := 7.0
 
-func _floats(game: Node, stage_id: String) -> void:
+func _floats(game: Node, stage_id: String, sim: RefCounted) -> void:
 	var laid: Dictionary = game.world._shown_stage.get("adrift", {})
 	_check(_floating(game).size() == laid.rocks.size() + laid.things.size(), "%s: every rock and lost thing is drawn" % stage_id)
 	var still: int = (laid.rocks + laid.things).filter(func(place: Array) -> bool: return place[-1] == 1).size()
@@ -149,7 +149,7 @@ func _floats(game: Node, stage_id: String) -> void:
 		for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 			if mesh.name == &"ContactShadow": continue
 			for corner: Vector3 in mesh.mesh.get_faces(): faces.append(mesh.global_transform * corner)
-	for drum: Dictionary in game.sim._low.drums:
+	for drum: Dictionary in sim._low.drums:
 		if not Adrift.is_adrift(str(drum.id)): continue
 		var top := _top_at(faces, Vector2(drum.x, drum.z) / 100.0, float(drum.top) / 100.0)
 		_check(absf(top * 100.0 - float(drum.top)) <= TOP_OFF, "%s: %s is stood on at %d and drawn at %.0f" % [stage_id, drum.id, drum.top, top * 100.0])

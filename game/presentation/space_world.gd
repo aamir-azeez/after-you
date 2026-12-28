@@ -267,7 +267,7 @@ func _build_drifters() -> void:
 	for index in range(_adrift().get("things", []).size()):
 		var lost: Dictionary = things[index]
 		var root := Node3D.new()
-		root.name = "DriftThing"
+		root.name = "DriftThing%d" % index
 		terrain.add_child(root)
 		for spec: Dictionary in lost.props: _loose(spec.merged({"whole": true}), root, float(spec.get("up", 0.0)), true)
 		_lively.append_array(Lively.found(root))
