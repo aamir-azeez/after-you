@@ -716,6 +716,22 @@ func _drawings() -> void:
 	otter.show_parts({"Parcel": false})
 	_check(Cast.drawn_as("otter", otter) == "otter_empty", "and a part put away the other")
 	otter.free()
+	var crab := Talker.new()
+	root.add_child(crab)
+	crab.setup("crab", 0.0)
+	var sticker := TalkSticker.new()
+	root.add_child(sticker)
+	sticker.reduced = true
+	sticker.figure = func(_id: String) -> Node3D: return crab
+	sticker.show_speaker("crab", "normal")
+	var eyes: Array = []
+	for clip: String in ["idle", "float"]:
+		crab.rest(clip, false)
+		sticker._draw_now()
+		eyes.append(sticker._pictures[0].texture == sticker._drawn("crab", "shut", 0))
+	_same(eyes, [false, true], "One who sleeps has its eyes shut on its sticker too")
+	sticker.free()
+	crab.free()
 	for id: String in Cast.WHO:
 		if Cast.PIP_VOICES.has(id): continue
 		for drawn: String in Cast.drawings(id):

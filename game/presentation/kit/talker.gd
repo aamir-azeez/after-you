@@ -165,6 +165,10 @@ func rest(clip: String, in_time: bool) -> void:
 func at_work() -> bool:
 	return _own != "idle" and _clip == _own and is_visible_in_tree()
 
+## Whether that work is sleeping: its eyes stay shut.
+func asleep() -> bool:
+	return at_work() and str(_meta.clips[_own].eyes[0][1]) == "lid"
+
 ## The entry of `feeling` with this character's own brows in it.
 func _browed(feeling: String) -> Dictionary:
 	var asked := Feelings.entry(feeling)

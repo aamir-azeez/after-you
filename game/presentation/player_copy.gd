@@ -1095,7 +1095,7 @@ const EMPTY_SOLO_TEXT := "Finish your first island to watch it back here."
 const EMPTY_TOGETHER_TITLE := "No shared replays yet"
 const EMPTY_TOGETHER_TEXT := "Finish a room with a friend, then tap Refresh."
 # A solo turn waits for the player's own earlier memory.
-const MEMORY_WAIT_SOLO := "Waiting for your memory"
+const MEMORY_WAIT_SOLO := "Waiting for {other_name}"
 const INVITE_SHARE_MESSAGE := "Play After You with me! My invite link: %s\nFriend code: %s"
 const SHARE_CODE_FRIEND_NOT_ROOM := "That's a friend code. Add it in Friends."
 const SHARE_CODE_ROOM_NOT_FRIEND := "That's a room code. Use it to join a room."
@@ -1934,27 +1934,28 @@ const TURN_OF_THE_TIDE_SLACK_HINT_A := "Pull what you can reach while the sea is
 const TURN_OF_THE_TIDE_SLACK_GOAL_A := "Wait on a post by the sea wheel."
 const TURN_OF_THE_TIDE_SLACK_HINT_B := "A crossing stays open once you step on it. Fetch the pin, key or line at the mill, then light the lantern."
 # turn-of-the-tide@2: the second spirit must not turn the tide while the
-# memory still walks home over a crossing. Solo, the memory is the player's own.
+# memory still walks home over a crossing. Solo, it goes by the name of the pip
+# not being played (services/cast_names.gd OTHER).
 const TURN_OF_THE_TIDE_V2_SLACK_HINT_B := "Let your friend cross before you turn the tide. Then fetch the pin, key or line at the mill and light the lantern."
-const TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SOLO := "Let your memory cross before you turn the tide. Then fetch the pin, key or line at the mill and light the lantern."
+const TURN_OF_THE_TIDE_V2_SLACK_HINT_B_SOLO := "Let {other_name} cross before you turn the tide. Then fetch the pin, key or line at the mill and light the lantern."
 # A turn that ends with a spirit on a crossing as it shuts (journey tide rules):
 # the player's own spirit, the friend's memory, or in solo play the player's
 # own memory.
 const JOURNEY_DROWNED_YOU := "Oh no, you drowned! Try again?"
 const JOURNEY_DROWNED_FRIEND := "Oh no, your friend drowned! Try again?"
-const JOURNEY_DROWNED_MEMORY := "Oh no, your memory drowned! Try again?"
+const JOURNEY_DROWNED_MEMORY := "Oh no, {other_name} drowned! Try again?"
 # A turn that ends with a spirit walking off a stepping stone its water left
 # standing tall, the same three ways; and Finish held while one is up there.
 const JOURNEY_FELL_YOU := "Your pip fell! Try again?"
 const JOURNEY_FELL_FRIEND := "Your friend fell! Try again?"
-const JOURNEY_FELL_MEMORY := "Your memory fell! Try again?"
+const JOURNEY_FELL_MEMORY := "{other_name} fell! Try again?"
 # A turn that ends with a pip stepping onto a ladder, a rope ladder, the wheel
 # or a rope bridge while it carries something: it drops it (the item's name
 # and the crossing's word below fill the line; owner-approved 2026-11-22), the
 # same three ways.
 const JOURNEY_DROPPED_YOU := "You dropped the %s. It's hard to hold onto it on a %s."
 const JOURNEY_DROPPED_FRIEND := "Your friend dropped the %s. It's hard to hold onto it on a %s."
-const JOURNEY_DROPPED_MEMORY := "Your memory dropped the %s. It's hard to hold onto it on a %s."
+const JOURNEY_DROPPED_MEMORY := "{other_name} dropped the %s. It's hard to hold onto it on a %s."
 # A turn that ends with a current carrying its item off for good (owner-approved
 # 2026-12-01); the item's name fills the line, the same for every pip.
 const JOURNEY_FLOATED := "The %s floated away in the current."

@@ -132,7 +132,7 @@ func _saved_turns() -> void:
 func _words() -> void:
 	_check(PlayerCopy.dropped_line(true, false, "pipsport", "rope_ladder") == "You dropped the pipsport. It's hard to hold onto it on a rope ladder.", "A rope ladder is named as one")
 	_check(PlayerCopy.dropped_line(false, false, "seed", "rope_bridge") == "Your friend dropped the seed. It's hard to hold onto it on a rope bridge.", "The friend's drop on a rope bridge")
-	_check(PlayerCopy.dropped_line(false, true, "handle", "wheel") == "Your memory dropped the handle. It's hard to hold onto it on a wheel.", "In solo play the memory dropped it, on the wheel")
+	_check(PlayerCopy.dropped_line(false, true, "handle", "wheel") == "{other_name} dropped the handle. It's hard to hold onto it on a wheel.", "In solo play the other pip dropped it, on the wheel, by name")
 	_check(PlayerCopy.floated_line("pipsport") == "The pipsport floated away in the current.", "A current's loss reads in the owner's words")
 	var floated := TurnEndings.of({"drowned": {"slot": "p1", "floated": "pipsport"}, "active_slot": "p0", "commit_reason": ""}, false)
 	_check(str(floated.kind) == "floated" and str(floated.line) == PlayerCopy.floated_line("pipsport") and int(floated.beat) > 30, "A floated item ends the turn on its own card, with a beat long enough to watch it drift")
