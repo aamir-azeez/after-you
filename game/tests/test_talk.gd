@@ -632,6 +632,12 @@ func _keeps_still(bubble: Control, head: Vector2) -> void:
 		speed = moved
 	_check(jerk < 1.2, "It comes along smoothly with one who walks off (%.2f px a frame)" % jerk)
 	_check(speed == Vector2.ZERO and absf(bubble.position.x - rests.x - 450.0) < Bubble.HOLDS.x, "and rests beside them (%.0f px on)" % (bubble.position.x - rests.x))
+	# Its line over, it fades where it is, though who said it is off to the next stage.
+	was = bubble.position
+	bubble.follow = func() -> Vector2: return Vector2(18000.0, 200.0)
+	bubble.close()
+	bubble._process(1.0 / 60.0)
+	_check(bubble.position == was, "A bubble that fades goes nowhere")
 
 ## Nobody hides anybody as a talk starts: who steps aside and where, or how far round the camera goes.
 func _room() -> void:

@@ -68,13 +68,16 @@ func _process(delta: float) -> void:
 		if _gone >= 0.16:
 			queue_free()
 			return
-	var at: Variant = follow.call() if follow.is_valid() else null
-	# A scene that cut away from who speaks takes the bubble with them.
-	visible = at is Vector2 and (not room.is_valid() or (room.call() as Rect2).has_point(at))
+	# One that fades stays where it was read: whoever said it may be gone to the next stage already.
+	var fades := _gone >= 0.0 and _at != Vector2.INF
+	if not fades:
+		var at: Variant = follow.call() if follow.is_valid() else null
+		# A scene that cut away from who speaks takes the bubble with them.
+		visible = at is Vector2 and (not room.is_valid() or (room.call() as Rect2).has_point(at))
+		# Its pop starts when it is first seen.
+		if visible: place(at, delta)
 	if not visible: return
-	# Its pop starts when it is first seen.
 	_age += delta
-	place(at, delta)
 	var k := 1.0 if reduced else clampf(_age / POP, 0.0, 1.0)
 	var grown := 1.0 + 2.2 * pow(k - 1.0, 3) + 1.2 * pow(k - 1.0, 2)
 	scale = Vector2.ONE * maxf(grown, 0.05) * _scale
