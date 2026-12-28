@@ -2,17 +2,23 @@ extends "res://tests/story_talks.gd"
 ## Where the pips stand in the talks a stage ends with, in every level with a story: as its routes under a new run's rules
 ## (tests/routes/bonk) leave them, and both on one spot, as an older run may. Nobody is in the other's body or in anything that is
 ## drawn there, no face is behind something, and every pip, whether it has a line or not, shows its face.
-## tests/test_story_talk_places.gd starts it with the story on.
+## tests/test_story_talk_places.gd and its _more start it with the story on, each for every other level (PART_ENV, 0 or 1): all of
+## them played through take one run longer than CI gives a suite.
 const ChapterWitness = preload("res://tests/chapter_witness.gd")
 const ROUTES := "res://tests/routes/bonk/%s.json"
 ## Closer than this (m) one stands in the other, and an older run's two are so far (cm) from each other.
 const CLOSE := 0.6
 const ONE_SPOT := 12
 const LEFT := "side by side"
+const PART_ENV := "AY_TALK_PLACES_PART"
+var _levels := 0
 
 func _told(key: String) -> void:
 	# A version an open one took the place of has no such routes.
 	if not FileAccess.file_exists(ROUTES % key): return
+	_levels += 1
+	var part := OS.get_environment(PART_ENV)
+	if not part.is_empty() and _levels % 2 != int(part): return
 	TalkScript.folder = TalkScript.FOLDER
 	if Registry.talk(key).is_empty(): StandInWords.write(key, directory.path_join(""))
 	Registry.new_runs_bonk = true
