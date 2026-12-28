@@ -36,7 +36,9 @@ func _lobby_from_closing_turn() -> void:
 	await h.step("the other phone notices", func(): h.nudge(watcher))
 	var child: Node = watcher.child()
 	h.check(child != null and child.mode == "watch", "it plays the closing turn")
-	if child == null or child.mode != "watch": return await h.finish()
+	if child == null or child.mode != "watch":
+		await h.finish()
+		return
 	await h.step("Back (pause)", func(): h.back(watcher))
 	await h.step("the card's Back", func(): h.press(watcher, "CardBack"))
 	h.check(child.mode == "complete" and not child.ending_flow.playing() and watcher.button("Continue") != null, "Back reaches a still card with Continue (%s)" % child.mode)

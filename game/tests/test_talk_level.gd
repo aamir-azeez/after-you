@@ -373,6 +373,7 @@ func _finale_case(name: String, turns: Array, part: String, leave: bool) -> void
 		if leave:
 			await _close(screen)
 			screen = await _open(name)
+			await _past_wait(screen)
 			_check(screen.level_talk.talking() or screen.ending_flow.playing(), name + ": opening the level again plays it (%s)" % screen.mode)
 		elif go_on != null:
 			go_on.pressed.emit()
@@ -385,8 +386,16 @@ func _finale_case(name: String, turns: Array, part: String, leave: bool) -> void
 	if leave:
 		await _close(screen)
 		screen = await _open(name)
+		await _past_wait(screen)
 		_same([screen.mode, screen.level_talk.talking(), screen.ending_flow.playing()], ["complete", false, false], name + ": and it plays only once")
 	await _close(screen)
+
+## A finished level reopened builds its last scene behind the wait card, which the screen's own frames run.
+func _past_wait(screen: Node) -> void:
+	for _frame in 900:
+		if screen.mode != "turn_wait": return
+		screen._process(0.1)
+		await process_frame
 
 ## Runs the finale, skipping its talks and running its scene, until the talk `part` is up (true), or to the card.
 func _finale_until(screen: Node, part: String) -> bool:
@@ -400,6 +409,7 @@ func _finale_until(screen: Node, part: String) -> bool:
 			_camera(talk)
 		elif screen.ending_flow.playing(): screen.ending_flow._player.advance(1.0 / 30.0)
 		elif screen.mode == "complete" and part.is_empty(): return true
+		elif screen.mode == "turn_wait": await _past_wait(screen)
 		else: await process_frame
 	return false
 
