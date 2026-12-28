@@ -20,7 +20,6 @@ const DATA := {
 		{"do": "camera", "at": [-2.6, 0.5, 4.6], "size": 3.1, "time": 0.7},
 		{"do": "wait", "time": 0.13},
 		{"do": "tint", "color": "ffffff", "alpha": 0.0, "time": 0.5, "ease": "out"},
-		{"do": "prop", "id": "pipsport", "afloat": true},
 		{"do": "prop", "id": "pipsport", "to": [-2.6, 0.13, 5.0], "time": 0.26, "ease": "out"},
 		{"do": "wait", "time": 0.26},
 		{"do": "prop", "id": "pipsport", "to": FELL, "time": 0.24, "ease": "in"},

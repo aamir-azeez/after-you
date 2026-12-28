@@ -248,7 +248,6 @@ static func afloat(parent: Node3D, footprint: Vector2, roundness: float = 0.3, c
 	var foam := build(parent, "Waterline")
 	var limbs := only.filter(func(part: Variant) -> bool: return part is Array)
 	only = only.filter(func(part: Variant) -> bool: return not part is Array)
-	var water := slice
 	var meshes := HullOutline.meshes_of(parent, only)
 	if not meshes.is_empty():
 		var box := _box_of(meshes)
@@ -260,16 +259,16 @@ static func afloat(parent: Node3D, footprint: Vector2, roundness: float = 0.3, c
 	var outline := {} if is_nan(slice) else HullOutline.of(parent, slice, only, true)
 	if outline.is_empty(): foam.ring(Vector3(centre.x, FOAM_LIFT, centre.y), footprint, roundness, 1.0)
 	else: foam.hull(Vector3(0.0, FOAM_LIFT, 0.0), outline, Vector2.ONE, 0.0, 1.0)
-	for names: Array in limbs: foam._add_limb(parent, names, water)
+	for names: Array in limbs: foam._add_limb(parent, names)
 	foam.commit()
 	return foam
 
-func _add_limb(parent: Node3D, names: Array, water: float) -> void:
+func _add_limb(parent: Node3D, names: Array) -> void:
 	var box := _box_of(HullOutline.meshes_of(parent, names))
 	if box.size == Vector3.ZERO: return
 	var middle := box.get_center()
-	# Cut where the water stands, or through the limb's middle while it is clear of it.
-	var slice := middle.y if is_nan(water) or water < box.position.y or water > box.end.y else water
+	# Cut low through the limb, where the water takes it: the water's own height may only graze it as it is posed now.
+	var slice := box.position.y + box.size.y * 0.25
 	var outline := HullOutline.of(parent, slice, names, true)
 	if outline.is_empty(): return
 	var index := hull(Vector3(0.0, FOAM_LIFT, 0.0), outline, Vector2.ONE, 0.0, 0.0)
