@@ -125,6 +125,7 @@ func _in_a_talk(scene: CanvasLayer, pip: Node3D, parts: int) -> void:
 	scene.pop(2.0)
 	scene.advance(1.5)
 	_check(scene.out() and scene._whistle.visible, "One that is switched off is held up while that is said")
+	_check(scene._whistle.position.y - 0.12 > scene.Look.HEAD_CENTER.y + scene.Look.HEAD_HALF.y, "over the head, so the face is seen")
 	scene.pop()
 	scene.advance(0.01)
 	scene.advance(scene.POP_TIME)

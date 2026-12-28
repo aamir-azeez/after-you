@@ -52,10 +52,12 @@ const BLOWN := {"pull": 0.34, "blow": 0.64, "ready": 1.05, "notes": [0.66, 0.8, 
 const BLOWN_SHORT := {"pull": 0.14, "blow": 0.16, "ready": 0.5, "notes": [0.18, 0.3]}
 const HANGS := {"pull": 0.16, "blow": 0.1, "ready": 0.2, "notes": [0.12, 0.26]}
 const OFF := {"pull": 0.34, "blow": INF, "ready": 0.5, "notes": []}
-## Where it hangs (upper body space, on the camera's side) and how big, and how high over the head it is held up.
+## Where it hangs (upper body space, on the camera's side) and how big, and where one held up is: clear over the head, by way of
+## the side.
 const HANG_AT := Vector3(0.33, 0.24, 0.2)
 const HANG_SIZE := 1.35
-const HELD_UP := Vector3(0.0, 0.62, 0.34)
+const HELD_UP := Vector3(0.0, 1.22, 0.22)
+const HELD_BY := Vector3(0.85, 0.9, 0.2)
 ## Seconds it takes to come to rest there, and to pop away.
 const HANG_TIME := 0.24
 const POP_TIME := 0.2
@@ -268,7 +270,9 @@ func _hang() -> void:
 		if gone >= 1.0:
 			_whistle.visible = false
 			return
-		var up := HELD_UP if reduced else out_at.lerp(HELD_UP, Motion.ease("back", _span(time, 0.0, float(cue.pull))))
+		var rise := 1.0 if reduced else Motion.ease("back", _span(time, 0.0, float(cue.pull)))
+		var by := Vector3(HELD_BY.x * _side, HELD_BY.y, HELD_BY.z)
+		var up := out_at.lerp(by, rise).lerp(by.lerp(HELD_UP, rise), rise)
 		var size := lerpf(0.5, 1.0, k) * (1.0 + 0.45 * sin(gone * PI * 0.5)) * (1.0 - Motion.ease("in", gone))
 		_whistle.transform = Transform3D((Basis(Vector3.UP, WHISTLE_TURN) * Basis(Vector3.BACK, WHISTLE_DROOP)).scaled_local(Vector3.ONE * WHISTLE_SIZE * maxf(size, 0.01)), up)
 		return
