@@ -1131,6 +1131,11 @@ static func carried_by(compiled: Dictionary, id: String, t: float) -> Dictionary
 	if found == null or str(found.get("follow", "")) not in ROLES or bool(found.get("own", false)): return {"role": "", "since": 0.0}
 	return {"role": str(found.follow), "since": float(found.at)}
 
+## The prop at the bottom of what `id` rides on, `id` itself when it rides on nothing.
+static func ride_top(compiled: Dictionary, id: String) -> String:
+	var ride := str(compiled.props[id].ride)
+	return id if ride.is_empty() else ride_top(compiled, ride)
+
 ## The pip that has prop `id` at a "hold" of its own at `t`, where that is from its feet and how far it is there (0 to 1): {"role",
 ## "hold", "in"}, or {}. From one hold to the next it never leaves the pip.
 static func held_by(compiled: Dictionary, id: String, t: float) -> Dictionary:

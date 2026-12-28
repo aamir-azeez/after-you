@@ -835,8 +835,9 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			# A prop that tilts, sways or squashes (and what rides it) is set whole: its turn and lean (its own "rot" in them), then its stretch.
 			node.basis = (prop.basis as Basis) * Basis.from_scale((prop.stretch as Vector3) * float(prop.scale))
 		if kind == "model" and not is_equal_approx(float(prop.level), 1.0): node.scale.y *= float(prop.level)
-		var held := EndingScene.held_by(compiled, id, t)
-		if not held.is_empty(): _hold_at(node, held)
+		var top := EndingScene.ride_top(compiled, id)
+		var held := EndingScene.held_by(compiled, top, t)
+		if not held.is_empty(): _hold_at(node, held, node.position if top == id else now.props[top].position)
 		if kind == "motes": _place_motes(node, float(prop.level))
 		if kind == "kit" and str(spec.spec.kind) == "ink_steps": LazyScripts.fetch("res://presentation/kit/ink_circle.gd").walk_so_far(node.get_child(0).get_child(0), spec.spec, float(prop.level))
 		if carried.has(id):
@@ -1015,14 +1016,16 @@ func _shadow_prop(id: String, spec: Dictionary) -> Node3D:
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
-## What a pip has at a "hold" of its own is on its body there, however that leans and hops, as what it wears is.
-func _hold_at(node: Node3D, held: Dictionary) -> void:
+## What a pip has at a "hold" of its own is on its body there, however that leans and hops, as what it wears is, and what rides on
+## it goes and turns with it: `about` is where the held thing itself would be without it.
+func _hold_at(node: Node3D, held: Dictionary, about: Vector3) -> void:
 	var body: Transform3D = _world.global_transform.affine_inverse() * (_world.actors[slots[held.role]].upper_body as Node3D).global_transform
 	var there := float(held["in"])
 	var size := node.scale
 	var turned := node.basis.orthonormalized()
-	node.position += (body * (held.hold as Vector3) - EndingScene.hold_point(compiled, held, t)) * there
-	node.basis = turned.slerp((body.basis.orthonormalized() * turned).orthonormalized(), there).scaled_local(size)
+	var turn := Basis.IDENTITY.slerp(body.basis.orthonormalized(), there)
+	node.position = about + (body * (held.hold as Vector3) - EndingScene.hold_point(compiled, held, t)) * there + turn * (node.position - about)
+	node.basis = (turn * turned).scaled_local(size)
 
 func _fade(id: String, alpha: float) -> void:
 	if _materials.has(id): (_materials[id] as StandardMaterial3D).albedo_color.a = clampf(alpha, 0.0, 1.0)
