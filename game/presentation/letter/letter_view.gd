@@ -273,7 +273,7 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 	body.configure(str(letter.get("body", "")), PEN, BODY_SIZE, INK, LetterPaper.RULE)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_child(body)
-	if not str(letter.get("signoff", "")).is_empty(): lines.add_child(_pen_label(str(letter.signoff), GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT))
+	if not str(letter.get("signoff", "")).is_empty(): lines.add_child(_pen_label(str(letter.signoff), GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT, true))
 	var from := str(letter.get("from", ""))
 	if not from.is_empty():
 		var written := _pen_label(from, GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT, true)
