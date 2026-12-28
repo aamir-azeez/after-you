@@ -280,9 +280,9 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 	var told := letter.has("friend_signs")
 	var signed := lines
 	if told:
-		lines.add_theme_constant_override("separation", 6)
+		lines.add_theme_constant_override("separation", 2)
 		signed = VBoxContainer.new()
-		signed.add_theme_constant_override("separation", -6)
+		signed.add_theme_constant_override("separation", -8)
 		lines.add_child(signed)
 	if not str(letter.get("signoff", "")).is_empty(): signed.add_child(_pen_label(str(letter.signoff), BODY_SIZE if told else GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT, told))
 	var from := str(letter.get("from", ""))
