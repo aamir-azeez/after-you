@@ -341,6 +341,7 @@ func _held(setup: Dictionary) -> void:
 	var player := _player(setup, data)
 	var book: Node3D = player._props.book
 	var rider: Node3D = player._props.rider
+	player.advance(FRAME)
 	var sits: Vector3 = book.transform.affine_inverse() * rider.position
 	var left := 0.0
 	var pip: Node3D = setup.world.actors[player.slots.carrier]
