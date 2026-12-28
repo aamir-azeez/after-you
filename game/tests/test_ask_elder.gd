@@ -325,10 +325,16 @@ func _shop() -> void:
 	var main := Main.new()
 	var level := Node.new()
 	root.add_child(level)
+	var ledger := _ledger("shop", 2)
+	ledger.scope_source = main._names_scope
 	LevelShop.hand_over(main)
+	main.free()
+	_same(ledger.count(), 0, "Main gone, nobody is asked for")
 	var shop: Node = LevelShop.take(level)
+	_same(ledger.count(), 2, "until the level says who plays")
 	_check(shop != null and shop._names_scope().owner == ME and shop.api.player_id == ME and shop.wardrobe_client() != null, "A solo level can spend and buy for the player")
 	_check(LevelShop.take(level) == null, "It is handed over once")
+	main = Main.new()
 	main.scope = {}
 	LevelShop.hand_over(main)
 	_check(LevelShop.take(level) == null, "Nobody signed in, no shop")

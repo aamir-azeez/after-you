@@ -3,6 +3,7 @@ extends Node
 ## opens, so it hands over who is signed in, and the level gets a wardrobe client of its own. A room has Main itself.
 const RoomsApi = preload("res://services/rooms_api.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
+const Whistles = preload("res://services/whistles.gd")
 
 static var _next := {}
 
@@ -26,6 +27,7 @@ static func take(level: Node) -> Node:
 	for field: String in ["base_url", "player_id", "device_token"]: shop.api.set(field, given[field])
 	shop.add_child(shop.api)
 	level.add_child(shop)
+	Whistles.shared().scope_source = shop._names_scope
 	return shop
 
 func _names_scope() -> Dictionary:

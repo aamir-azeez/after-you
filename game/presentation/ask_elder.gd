@@ -62,9 +62,9 @@ func update() -> void:
 	var shown := _can_ask()
 	level.controls.show_elder(shown, Whistles.shared().count() if shown else 0, shown and heard() > 0, ask)
 
-## The level went back to its first stage: a new run.
+## The level went back to its first stage: a new run. A Hard one has no hints of its own to forget.
 func level_restarted() -> void:
-	if on(): Whistles.shared().forget_run(_run_key())
+	if on() and not level._hard_on(): Whistles.shared().forget_run(_run_key())
 
 ## The button's tap.
 func ask() -> void:

@@ -23,10 +23,8 @@ const KEY := "^[a-f0-9]{32}$"
 static var _shared: RefCounted
 
 var path := PATH
-## () -> {server, owner} of the signed-in player, or {} (Main._names_scope). A solo level replaces Main, so the player it last
-## named counts there.
+## () -> {server, owner} of the signed-in player, or {} (Main._names_scope, or a solo level's own, services/level_shop.gd).
 var scope_source: Callable
-var _last := {}
 ## scope -> {"have": the server's last count, "waiting": [keys, oldest first], "heard": {run: {place: steps}}}
 var _scopes := {}
 ## Keys made since the app opened and not sent yet: the receipt of any other may be an old one.
@@ -47,10 +45,8 @@ func _init(storage_path: String = PATH) -> void:
 	_load()
 
 func scope() -> Dictionary:
-	if scope_source.is_valid():
-		var value: Variant = scope_source.call()
-		_last = value if value is Dictionary else {}
-	return _last
+	var value: Variant = scope_source.call() if scope_source.is_valid() else {}
+	return value if value is Dictionary else {}
 
 static func _key(server: String, owner: String) -> String:
 	return server.strip_edges().trim_suffix("/") + "|" + owner
