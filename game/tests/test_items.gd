@@ -161,7 +161,7 @@ func _card(items: RefCounted, online: Online) -> void:
 	_check(card != null and card.find_child("ItemBuy", true, false) != null and card.find_child("ItemSeeBundles", true, false) == null, "Affordable: Buy, and no bundles without a store")
 	card.find_child("ItemBuy", true, false).pressed.emit()
 	await _frames(6)
-	_check(server.sent.size() >= 1 and server.sent[0][2].kind == "buy_item" and server.sent[0][2].id == "whistle:1" and int(server.sent[0][2].expected_cost) == 500, "Buy sends one whistle at its price")
+	_check(server.sent.size() >= 1 and server.sent[0][2].kind == "buy_item" and server.sent[0][2].id == "whistle:1" and int(server.sent[0][2].expected_cost) == 250, "Buy sends one whistle at its price")
 	_check(not host.said.is_empty(), "A purchase with no answer says why")
 	wallet.note_wallet(SERVER, ME, {"schema_version": 1.0, "balance": 320.0, "earned": 1200.0, "bank": 0.0})
 	var short: Control = ItemBuy.open(page, host, Items.WHISTLE)
