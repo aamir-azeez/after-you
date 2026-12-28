@@ -22,6 +22,7 @@ const Socket = preload("res://presentation/kit/pieces/socket.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Cutaway = preload("res://presentation/kit/cutaway.gd")
+const Talker = preload("res://presentation/kit/talker.gd")
 const KeepsakeParts = preload("res://presentation/keepsakes/keepsake_parts.gd")
 ## How far past its own footprint (Props.extent()) a grown or tiny dressing
 ## prop's shade may reach, metres.
@@ -53,6 +54,7 @@ func _run() -> void:
 	await _check_layer()
 	_check_playing()
 	await _check_raised()
+	_check_walkers()
 	_check_pip()
 	_check_goal_footing()
 	print("CONTACT SHADOWS: %d checks, %d failures" % [checks, failures])
@@ -526,6 +528,49 @@ func _check_layer() -> void:
 ## A world with a sun, as the chapters' worlds have.
 class Sunny extends Node3D:
 	var sun: DirectionalLight3D
+
+## A character's shadows stay under its own feet as they step, on the floor it is over: down a ramp with it, up one, and on the
+## floor it leapt from.
+func _check_walkers() -> void:
+	for id: String in ["crab", "keeper", "otter", "elder"]:
+		var world := Node3D.new()
+		root.add_child(world)
+		var layer: Node3D = ContactShadows.new()
+		world.add_child(layer)
+		ContactShadows.ground(world, Rect2(-3, -3, 6, 6), 0.0, true)
+		var talker: Node3D = Talker.new()
+		world.add_child(talker)
+		talker.setup(id, 0.3)
+		layer.refresh()
+		var body := talker.get_child(0) as Node3D
+		var on: Array = body.get_meta(ContactShadows.WALKS_META)
+		_check(on.size() >= 2 and layer.shadows_of(body).size() >= on.size(), "%s stands on each of its feet: %d" % [id, on.size()])
+		talker.act(["walk"], 3.0)
+		var off := 0.0
+		for step in range(30):
+			talker.position += Vector3(0.02, 0, 0.01)
+			talker.advance(1.0 / 30.0, PackedVector3Array(), false)
+			layer.refresh(1.0 / 30.0)
+			for index: int in layer.shadows_of(body):
+				var foot: Array = layer.shadow(index).on
+				if foot.is_empty(): continue
+				var tip := (foot[0] as Node3D).global_transform * (foot[1] as Vector3)
+				var at := (layer.shadow(index).transform as Transform3D).origin
+				off = maxf(off, maxf(Vector2(at.x - tip.x, at.z - tip.z).length(), absf(at.y - ContactShadows.SHADE_TOP)))
+		_check(off < 0.001, "%s's shadows keep to its feet: %.3f m off" % [id, off])
+		var level := func() -> float: return (layer.shadow(layer.shadows_of(body)[0]).transform as Transform3D).origin.y - ContactShadows.SHADE_TOP
+		talker.position = Vector3(1, 0, 1)
+		for step in range(10):
+			talker.position.y += 0.06
+			layer.refresh(1.0 / 30.0)
+		_check(absf(level.call()) < 0.001, "%s leaps and its shadow stays on the floor: %.2f" % [id, level.call()])
+		talker.position = Vector3(5, 0, 0)
+		layer.refresh(1.0 / 30.0)
+		for step in range(20):
+			talker.position += Vector3(0.04, 0.02, 0)
+			layer.refresh(1.0 / 30.0)
+		_check(absf(level.call() - 0.4) < 0.001, "%s goes up a ramp and its shadow with it: %.2f" % [id, level.call()])
+		world.free()
 
 ## Structure up in the air (raised()) casts the sun's shadow only, down the sun
 ## on the floor under it, and follows what moves; over no floor, none.

@@ -665,6 +665,7 @@ func _room() -> void:
 	var round_ := Room.turned(line, yaw, pitch)
 	_check(not is_equal_approx(round_, yaw) and Room.hidden(line, round_, pitch).is_empty(), "With nowhere to step the camera goes round (%.0f)" % rad_to_deg(round_))
 	_same(Room.turned(apart, yaw, pitch), yaw, "and stays where nobody is hidden")
+	_same(Room.turned(line.merged({"alone": [Vector3(40, 0, 0), 1.0]}), yaw, pitch, Callable(), ["alone"]), yaw, "nor in the view of somebody who stands far from two who hide each other")
 	var post := func(to: float) -> int: return 1 if absf(to - yaw) < deg_to_rad(30.0) else 0
 	round_ = Room.turned(apart, yaw, pitch, post)
 	_check(post.call(round_) == 0 and Room.hidden(apart, round_, pitch).is_empty(), "With a post before a face it goes round until the face is clear, and hides nobody for it (%.0f)" % rad_to_deg(round_))

@@ -2681,7 +2681,7 @@ func backdrop_layout_key() -> String:
 	var key := _chapter_key()
 	return SpaceBackdrop.HOME if home_presentation_owner != 0 or key.is_empty() else key
 
-## A film's close shot leaves the fireflies out: that near, one is a white block across a face.
+## A scene's close shot leaves the fireflies out: that near, one is a white block across a face.
 func set_close_up(on: bool) -> void:
 	if on == _close_up: return
 	_close_up = on

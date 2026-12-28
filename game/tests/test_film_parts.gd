@@ -358,7 +358,7 @@ func _close_shot(setup: Dictionary) -> void:
 	_check(light.visible, "They are back after the film")
 	player = _player(setup, _data([near, {"do": "wait", "time": 0.5}]))
 	_play_to(player, 0.3)
-	_check(light.visible, "An ending that is no film keeps them close by")
+	_check(not light.visible, "An ending is no other than a film in that")
 	_done(setup, player)
 	setup.world._fireflies.erase(light)
 	light.free()

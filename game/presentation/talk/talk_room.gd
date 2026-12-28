@@ -116,9 +116,10 @@ static func _walkable(id: String, from: Vector3, to: Vector3, floor_at: Callable
 	return true
 
 ## The camera's yaw with nobody hidden, or with the fewest: its own when that is as good as any. `covered`: (yaw) -> how many
-## faces something of the level stands in front of from there (a post, a prop).
-static func turned(stands: Dictionary, yaw: float, pitch: float, covered: Callable = Callable()) -> float:
-	var hides := func(to: float) -> int: return hidden(stands, to, pitch).size() + (int(covered.call(to)) if covered.is_valid() else 0)
+## faces something of the level stands in front of from there (a post, a prop). `of`: whose view it is, [] for everybody's: two
+## who stand somewhere else don't turn it.
+static func turned(stands: Dictionary, yaw: float, pitch: float, covered: Callable = Callable(), of: Array = []) -> float:
+	var hides := func(to: float) -> int: return hidden(stands, to, pitch).filter(func(pair: Array) -> bool: return of.is_empty() or pair[0] in of or pair[1] in of).size() + (int(covered.call(to)) if covered.is_valid() else 0)
 	var best := yaw
 	var least: int = hides.call(yaw)
 	for turn: float in TURNS:

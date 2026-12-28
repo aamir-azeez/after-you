@@ -8,6 +8,7 @@ const TalkCues = preload("res://services/talk_cues.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkRun = preload("res://services/talk_run.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
+const VoiceBox = preload("res://presentation/kit/voice_box.gd")
 const TalkAir = preload("res://presentation/talk/talk_air.gd")
 const Stock = preload("res://presentation/talk/talk_stock.gd")
 ## Talked to face to face by both pips, who stand side by side.
@@ -102,6 +103,17 @@ func _looks() -> void:
 	_same(shot._looks_at("p0"), spot, "and that one's too when the line is about it")
 	shot.speak("p1", false, "p0")
 	_same(shot._looks_at("keeper"), STANDS.p1, "until the next line")
+	# Who isn't here is heard out of a thing: that gets every eye, from whoever speaks to them too.
+	var thing := Node3D.new()
+	shot.world.add_child(thing)
+	var voice := VoiceBox.new()
+	shot.world.add_child(voice)
+	voice.global_position = Vector3(3, 0, 2)
+	voice.setup("elder", thing, Vector3.ZERO)
+	shot.speak("elder", false)
+	_same([shot._looks_at("p0"), shot._looks_at("p1")], [voice.global_position, voice.global_position], "What a voice comes out of is looked at")
+	shot.speak("p0", false, "elder")
+	_same([shot._looks_at("p0"), shot._looks_at("p1")], [voice.global_position, STANDS.p0], "and spoken into")
 	_close(shot)
 
 ## After three lines or ten seconds the next change of speaker goes nearer once, with everybody whole, and the words do not wait.

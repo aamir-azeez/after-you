@@ -82,11 +82,11 @@ const DATA := {
 		{"slot": "tree", "at": [3300, -600], "y": 14, "size": 1.6},
 		{"slot": "tree", "at": [4460, -560], "y": 14, "size": 1.7},
 		# The school's own yard: a flower bed at each corner, a bench, hooks for the bags and a fence round the side.
-		{"kind": "planter", "at": [3784, -352], "y": 14, "size": 0.62},
-		{"kind": "planter", "at": [4056, -352], "y": 14, "size": 0.62},
+		{"kind": "planter", "at": [3776, -352], "y": 14, "size": 0.62},
+		{"kind": "planter", "at": [4064, -352], "y": 14, "size": 0.62},
 		{"kind": "coat_rail", "at": [4250, -420], "y": 14, "rot": -8},
 		{"kind": "fence", "from": [4350, -340], "to": [4560, -340], "y": 14},
-		{"kind": "bunting", "at": [3560, -560], "y": 14, "rot": 4},
+		{"kind": "bunting", "at": [3515, -560], "y": 14, "rot": 4},
 		{"kind": "pinwheel", "at": [3420, -350], "y": 14},
 		{"kind": "book_pile", "at": [3390, -380], "y": 14},
 		{"kind": "chick", "at": [3660, -350], "y": 14},
@@ -95,7 +95,7 @@ const DATA := {
 		{"kind": "chalk", "style": "hopscotch", "at": [3870, -160], "rot": -102, "surface": "school"},
 		{"kind": "flowers", "at": [3480, -420], "y": 14, "size": 1.3},
 		{"kind": "flowers", "at": [4330, -420], "y": 14, "size": 1.4},
-		{"kind": "bush", "at": [3700, -640], "y": 14, "size": 1.2},
+		{"kind": "bush", "at": [3645, -640], "y": 14, "size": 1.2},
 		{"kind": "bush", "at": [4180, -640], "y": 14, "size": 1.2},
 		# A flower bed along each path.
 		{"kind": "planter", "at": [-440, -352], "y": 14, "size": 1.1},

@@ -227,6 +227,7 @@ extends RefCounted
 ## A prop of shape "model" is a part of a Blender model (kit/models.gd):
 ##   {"shape": "model", "model": res path, "part": name, "colors": {slot: hex},
 ##    "scale": 1, "at", "rot", "alpha", "glow" (0), "glow_color": hex}; it needs no "size".
+##   "voice": a character who isn't there speaks out of it (kit/voice_box.gd), at "mouth" (its own space, going its +z).
 ##   A "glow" lights the whole part in "glow_color" at that strength (a lantern, a lit ring).
 const SoundCues = preload("res://services/sound_cues.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -356,6 +357,7 @@ static func check(data: Dictionary) -> String:
 		if prop.get("on") is String and str(prop.on) not in ROLES and not (_is_actor(props.get(str(prop.on), {})) and not str(prop.get("part", "")).is_empty()): return "prop %s is worn by a role, or a part of a character" % id
 		if prop.has("floats") and not Floats.KINDS.has(str(prop.floats)): return "prop %s floats as an unknown kind" % id
 		if prop.shape == "model":
+			if prop.has("voice") and (str(prop.voice).is_empty() or not _point(prop.get("mouth")) is Vector3): return "prop %s has a voice with no mouth" % id
 			if not ResourceLoader.exists(str(prop.get("model", ""))) or str(prop.get("part", "")).is_empty() or not prop.get("colors", {}) is Dictionary: return "model prop %s needs a model, a part and colours" % id
 			continue
 		if prop.shape == "placed":
@@ -814,8 +816,8 @@ static func _lets_by(compiled: Dictionary, at: Dictionary, who: String, place: V
 	var other: String = ROLES[1 - ROLES.find(who)]
 	if not at.has("way") or not _moves_on(compiled.actors[other].moves, cursor): return 0.0
 	var ends: float = compiled.actors[other].moves.map(func(move: Dictionary) -> float: return float(move.at) + float(move.time)).max()
-	# As near as they are now, and as they end up, is no walk's doing.
-	var room := minf(SIDE_BY_SIDE, minf(place.distance_to(position_of(compiled, other, cursor)), (stops[-1] as Vector3).distance_to(position_of(compiled, other, ends))) - 0.02)
+	# As near as they are now, and as they end up, is no walk's doing; going round somebody that near cuts a little closer yet.
+	var room := minf(SIDE_BY_SIDE, minf(place.distance_to(position_of(compiled, other, cursor)), (stops[-1] as Vector3).distance_to(position_of(compiled, other, ends))) - 0.08)
 	var wait := 0.0
 	while wait <= LETS_BY:
 		if not _meets(compiled, other, place, stops, pace, cursor, wait, ends, room): return wait

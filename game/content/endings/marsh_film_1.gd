@@ -13,17 +13,21 @@ const CABIN_COLORS := {"wall": "8f5f44", "wall_dark": "7d5039", "iron": "3e4447"
 const RING := {"kind": "ink_circle", "radius": 7.0, "variant": 1}
 
 ## Spots behind and on the desk.
-const UP := [-0.2, 0.605, -0.28]
-const UP_MORE := [-0.2, 0.692, -0.28]
+const UP := [-0.2, 0.605, -0.31]
+const UP_MORE := [-0.2, 0.692, -0.31]
 const ON_DESK := [0.0, 0.69, 0.0]
 const BAG_AT := [-0.25, 0.69, 0.165]
 const BAG_SIZE := 0.65
 ## Where the pips stand at the desk.
 const LEFT := [1.2, 0.0, 0.25]
 const RIGHT := [1.95, 0.0, 0.25]
+## The far end of the dock, all six legs on it.
+const CRAB_SPOT := [2.85, 0.0, 0.25]
 ## The cabin, turned to the camera by TURN degrees.
 const TURN := 16.7
 const LEAN := 60.0
+## In front of the phone: who looks there has it before them and still shows their face.
+const BY_PHONE := [1.485, 60.0, 0.6]
 
 const DATA := {
 	"cast": {"holds": "pipsport", "fallback": "p0"},
@@ -36,8 +40,9 @@ const DATA := {
 		"bag_eyes": {"shape": "model", "model": BITS, "part": "snail", "colors": BIT_COLORS, "scale": 0.62, "at": [-0.25, 0.85, 0.2], "rot": [0, 180, 0], "ride": "bag", "shown": false, "shadow": false},
 		"crab": {"shape": "placed", "talker": "crab"},
 		"keeper": {"shape": "actor", "character": "keeper", "at": UP, "rot": [0, 40, 0]},
-		"crates": {"shape": "kit", "spec": {"kind": "crate", "stack": true, "size": 1.05}, "at": [0.0, 0.0, -0.46]},
+		"crates": {"shape": "kit", "spec": {"kind": "crate", "stack": true, "size": 1.05}, "at": [-0.2, 0.0, -0.44]},
 		"cabin": {"shape": "model", "model": CABIN, "part": "cabin", "colors": CABIN_COLORS, "at": [0, 60, 0], "rot": [0, TURN, 0], "shown": false},
+		"phone": {"shape": "model", "model": CABIN, "part": "cabin_phone", "colors": CABIN_COLORS, "at": [1.566, 60, 0.0], "rot": [0, TURN - 70.0, 0], "voice": "elder", "mouth": [0.0, 0.91, 0.2], "shown": false, "shadow": false},
 		"night": {"shape": "model", "model": CABIN, "part": "cabin_night", "colors": CABIN_COLORS, "at": [-2.586, 60, -8.62], "rot": [0, TURN, 0], "shown": false, "shadow": false},
 		"stars": {"shape": "motes", "mode": "rise", "scatter": true, "count": 16, "rate": 0.06, "size": [0.04], "height": -5.5, "spread": [4.6, 0.0], "color": "fff6d8", "glow": 1.0, "alpha": 0.0, "at": [-2.299, 61.6, -7.663], "rot": [0, TURN, 0]},
 		"stars_window": {"shape": "motes", "mode": "rise", "scatter": true, "count": 7, "rate": 0.09, "size": [0.02], "height": -0.76, "spread": [0.3, 0.0], "color": "cfe0ff", "glow": 1.0, "alpha": 0.0, "at": [-0.503, 62.0, -1.676], "rot": [0, TURN, 0]},
@@ -49,7 +54,7 @@ const DATA := {
 	"steps": [
 		{"do": "actor", "id": "keeper", "clip": "work", "for": 6.6, "together": true},
 		{"do": "camera", "who": "carrier", "track": true, "size": 6.0, "time": 1.0},
-		{"do": "actor", "id": "crab", "path": [[1.12, 0.0, -6.4], [1.12, 0.0, -3.0], [-0.9, 0.0, -2.0], [-1.5, 0.0, 0.35]], "gait": "run", "speed": 1.7, "toward": [0.2, 0.0, 1.3], "together": true},
+		{"do": "actor", "id": "crab", "path": [[1.12, 0.0, -6.4], [1.12, 0.0, -3.0], [2.6, 0.0, -2.1], CRAB_SPOT], "gait": "run", "speed": 1.7, "toward": [1.2, 0.0, 1.9], "together": true},
 		{"do": "wait", "time": 1.1},
 		{"do": "sound", "cue": "keeper_thump"},
 		{"do": "walk", "who": "other", "via": [[1.45, 0.0, -6.7], [1.45, 0.0, -2.7]], "to": RIGHT, "together": true},
@@ -124,6 +129,7 @@ const DATA := {
 		{"do": "tint", "color": "0b0f22", "alpha": 1.0, "time": 0.5},
 		{"do": "wait", "time": 0.55},
 		{"do": "prop", "id": "cabin", "show": true},
+		{"do": "prop", "id": "phone", "show": true},
 		{"do": "prop", "id": "night", "show": true},
 		{"do": "prop", "id": "stars", "alpha": 0.9},
 		{"do": "prop", "id": "stars_window", "alpha": 0.9},
@@ -137,8 +143,8 @@ const DATA := {
 		{"do": "move", "who": "other", "to": [0.335, 60, 0.004], "time": 0.0, "carried": true},
 		{"do": "pose", "who": "carrier", "hidden": false, "fade": 1.0, "time": 0.0},
 		{"do": "pose", "who": "other", "hidden": false, "fade": 1.0, "time": 0.0},
-		{"do": "face", "who": "carrier", "toward": [0.671, 60, 3.975]},
-		{"do": "face", "who": "other", "toward": [1.245, 60, 3.803]},
+		{"do": "face", "who": "carrier", "toward": BY_PHONE},
+		{"do": "face", "who": "other", "toward": BY_PHONE},
 		{"do": "camera", "at": [0.192, 61.05, -0.057], "size": 3.9, "time": 0.0, "tilt": 16},
 		{"do": "wait", "time": 0.3},
 		{"do": "tint", "color": "0b0f22", "alpha": 0.0, "time": 0.7},

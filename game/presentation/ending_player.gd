@@ -43,6 +43,7 @@ const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const PaperArt = preload("res://presentation/kit/paper_art.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
+const VoiceBox = preload("res://presentation/kit/voice_box.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Actions = preload("res://presentation/action_buttons.gd")
 const TalkCorner = preload("res://presentation/talk/talk_corner.gd")
@@ -60,8 +61,8 @@ const Spirit = preload("res://presentation/spirit_visual.gd")
 const Motes = preload("res://presentation/kit/motes.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 
-## A film's view smaller than this is a close shot (the world's set_close_up).
-const CLOSE_UP := 1.5
+## A view smaller than this is a close shot (the world's set_close_up).
+const CLOSE_UP := 2.0
 
 ## The clock a held scene (Reduce motion) draws its motes at: one still moment of the loop.
 const MOTES_REST := 2.3
@@ -492,6 +493,8 @@ func advance(delta: float) -> void:
 		_glide -= delta
 		if _glide <= 0.0 and is_instance_valid(_world.get("camera")): (_world.get("camera") as Camera3D).current = true
 		_apply(EndingScene.state(compiled, t), delta, false)
+		# Its own view is still the last picture's here.
+		if not _drawing.is_empty(): _see(_opens())
 		return
 	if not _talk.is_empty():
 		_talked += delta
@@ -554,8 +557,12 @@ func draw_picture(then: Callable) -> void:
 	_drawing = {"id": _talk, "until": EndingScene.talk_on_after(compiled, t), "then": then}
 	_goes_on()
 	# The view goes straight to where the picture opens, never by way of the last one.
-	_see(EndingScene.state(compiled, t + EndingScene.TALK_GAP).camera)
+	_see(_opens())
 	_take_lens()
+
+## The view a picture opens with.
+func _opens() -> Dictionary:
+	return EndingScene.state(compiled, t + EndingScene.TALK_GAP).camera
 
 func _drawn() -> void:
 	var drawing := _drawing
@@ -715,7 +722,7 @@ func _see(view: Dictionary) -> void:
 	camera.look_at(_world.to_global(center))
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.size = ViewFit.viewport(float(view["size"]), _world)
-	if _film and _world.has_method("set_close_up"): _world.set_close_up(float(view["size"]) < CLOSE_UP)
+	if _world.has_method("set_close_up"): _world.set_close_up(float(view["size"]) < CLOSE_UP)
 	# A shake sways the view like a big change's, and its settings turn it off.
 	var sway: Vector2 = view.get("shake", Vector2.ZERO) * camera.size
 	if sway != Vector2.ZERO and not reduced_motion and _world.get("big_change_shake") != false: camera.position += camera.basis.x * sway.x + camera.basis.y * sway.y
@@ -1175,10 +1182,6 @@ func _bring_in(id: String, spec: Dictionary) -> void:
 	_root.add_child(node)
 	node.position = compiled.props[id].start
 	node.setup(str(spec.character), float(compiled.props[id].stand_yaw))
-	# Parts of its model turned about their own middle ("over").
-	for part: String in spec.get("over", []):
-		for held: MeshInstance3D in node.find_children(part, "MeshInstance3D", true, false):
-			held.transform = held.transform * Transform3D(Basis(Vector3.RIGHT, PI), held.mesh.get_aabb().get_center() * Vector3(0, 2, 2))
 	_note_rest(node)
 	_placed[id] = node
 	if known is Dictionary and not known.has(str(spec.character)):
@@ -1440,6 +1443,10 @@ func _model_prop(id: String, spec: Dictionary) -> Node3D:
 	holder.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 	holder.set_meta("yaw", holder.rotation.y)
 	_ground_prop(holder, node, spec)
+	if spec.has("voice"):
+		var voice := VoiceBox.new()
+		holder.add_child(voice)
+		voice.setup(str(spec.voice), node, Vector3(spec.mouth[0], spec.mouth[1], spec.mouth[2]))
 	return holder
 
 ## What a model prop gets where it meets what it stands on, by what it is (the same two looks as the level's pieces): a prop that

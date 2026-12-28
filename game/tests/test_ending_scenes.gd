@@ -16,6 +16,7 @@ extends SceneTree
 ## steps are refused.
 const EndingScene = preload("res://services/ending_scene.gd")
 const Soundscape = preload("res://services/soundscape.gd")
+const EndingWay = preload("res://services/ending_way.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
@@ -99,7 +100,7 @@ func _run() -> void:
 static func _data(name: String) -> Dictionary:
 	return load("res://content/endings/%s.gd" % name).DATA
 
-## Pip School's ending sends a pip each way: wherever the two finished on the last ring, neither is ever inside the other, the
+## Pip School's ending sends each pip to its own side: wherever the two finished on the last ring, neither is ever inside the other, the
 ## bench or the character; and what is held shows by the clock.
 func _never_through() -> void:
 	var data := _data("pip_school")
@@ -115,7 +116,7 @@ func _never_through() -> void:
 			var players := {"p0": {"x": (ring + half).x * 100.0, "z": (ring + half).z * 100.0}, "p1": {"x": (ring - half).x * 100.0, "z": (ring - half).z * 100.0}}
 			var cast := EndingScene.cast(data, {"players": players})
 			var places := {"p0": ring + half, "p1": ring - half}
-			var compiled := EndingScene.compile(data, {"carrier": places[cast.carrier], "other": places[cast.other], "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 12.0})
+			var compiled := EndingScene.compile(data, {"carrier": places[cast.carrier], "other": places[cast.other], "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 12.0, "way": EndingWay.new()})
 			for tick in range(0, int(compiled.duration * 30.0) + 1):
 				var t := tick / 30.0
 				var pips: Array = [EndingScene.position_of(compiled, "carrier", t), EndingScene.position_of(compiled, "other", t)]

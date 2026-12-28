@@ -45,6 +45,9 @@ func go(state: Dictionary, seconds: float) -> void:
 	# Already there or on its way: the move goes on as it was, and the next line does not wait for it again.
 	if state == _to: return
 	_from = _level(now, state.aim.y)
+	# From this frame on, for the first of the move comes only with the next.
+	now = _from.duplicate()
+	_apply()
 	_to = state
 	_end = _level(state, now.aim.y)
 	_age = 0.0

@@ -238,7 +238,7 @@ func _make(parent: Node3D, at: Vector3, h: float, hanger: String, tint: Color, l
 			# A timber headstock under the beam, two iron straps down the crown.
 			Primitives.mesh_node(Primitives.cached_box(Vector3(lip_r * 1.3, 0.12 * h, 0.20 * h)), Primitives.shared_material(TIMBER), Vector3(0, -0.06 * h, 0), swing)
 			for side: float in [-1.0, 1.0]:
-				Primitives.mesh_node(Primitives.cached_box(Vector3(0.035 * h, 0.12 * h, 0.215 * h)), Primitives.shared_material(IRON), Vector3(side * 0.12 * h, -0.11 * h, 0), swing)
+				Primitives.mesh_node(Primitives.cached_box(Vector3(0.035 * h, 0.12 * h, 0.225 * h)), Primitives.shared_material(IRON), Vector3(side * 0.12 * h, -0.11 * h, 0), swing)
 
 ## The striker: a short arm from the hang point out past the lip on the side
 ## the bell swings away from, and a hammer hanging from it down to the lip,

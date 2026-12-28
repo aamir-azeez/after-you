@@ -161,6 +161,9 @@ const CASTERS_META := &"contact_shadow_casters"
 const OFF_META := &"contact_shadow_off"
 ## On a marked root: it moves, so it gets a quad instead of being baked.
 const LIVE_META := &"contact_shadow_live"
+## On a live root whose clips move its feet (a character): per foot of FEET_META, [the part it is on, where that touches the
+## floor in the part's own space], so each shadow stays under its own foot.
+const WALKS_META := &"contact_shadow_walks"
 ## On a marked root: it rolls (rolls()), so its shadow keeps to its middle and never turns with it.
 const ROLLS_META := &"contact_shadow_rolls"
 ## On a marked root: its lowest point is where it stands (a model that rests on its own base a
@@ -270,6 +273,9 @@ const OVERLAY_META := &"contact_ground_overlay"
 const SHADE_LAYERS := 1
 ## A root lifted this far over where it rested has no shadow left.
 const LIFT_FADE := 0.35
+## A character goes up a ramp when it gains no more than this per metre along; higher than this over where it was, it leapt.
+const CLIMB := 0.9
+const CLIMB_STEP := 0.12
 ## Roots looked at per frame for moves, frames a moved one stays watched,
 ## and moves a still root may make before it is drawn live.
 const POLL_PER_FRAME := 12
@@ -334,12 +340,14 @@ static var _open_rings: Dictionary = {}
 
 ## Marks root for a contact shadow (its world's layer measures it). A `live`
 ## root moves (a carried item): it gets a quad, never a bake.
-static func mark(root: Node3D, live: bool = false, stands: bool = false) -> void:
+## One that `walks` moves its feet by itself: they are followed one by one, and where each is over is its floor.
+static func mark(root: Node3D, live: bool = false, stands: bool = false, walks: bool = false) -> void:
 	if root is GeometryInstance3D:
 		push_error("A contact shadow root is a plain container: %s" % root.name)
 		return
 	if live: root.set_meta(LIVE_META, true)
 	if stands: root.set_meta(STANDS_META, true)
+	if walks: root.set_meta(WALKS_META, [])
 	root.add_to_group(GROUP)
 
 ## Marks a ball whose origin is its middle, `radius` m: a live round shadow
@@ -719,6 +727,10 @@ static func feet(root: Node3D, kept: Dictionary = {}) -> Array:
 		ground_y = lowest if stands else maxf(lowest, 0.0)
 		if stands or lowest <= GROUND_REACH: measured = _measure(parts, ground_y, str(root.get_meta(LOOK_META, "")))
 		else: movers.clear()
+	if root.has_meta(WALKS_META) and not (measured[0] as Array).is_empty():
+		var soles := _soles(parts, ground_y)
+		measured[0] = soles[0]
+		root.set_meta(WALKS_META, soles[1])
 	root.set_meta(CASTERS_META, measured[1])
 	root.set_meta(FEET_META, measured[0])
 	# Each changing part on its own, in its own space, nested ones too.
@@ -738,7 +750,26 @@ static func feet(root: Node3D, kept: Dictionary = {}) -> Array:
 	root.set_meta(MOVERS_META, {"movers": found, "ground": ground_y})
 	return measured[0]
 
-## The feet and casters of `parts` ([box, mesh, transform] in a root's space)
+## What of a character's `parts` touches `ground_y`, part by part: [its feet, what each is on (WALKS_META)]. A leg that leans
+## stands on its tip, not on all of its box.
+static func _soles(parts: Array, ground_y: float) -> Array:
+	var feet_list: Array = []
+	var on: Array = []
+	for part: Array in parts:
+		if (part[0] as AABB).position.y > ground_y + BAND or (part[0] as AABB).end.y < ground_y: continue
+		var sole := Rect2()
+		for point: Vector3 in (part[1] as Mesh).get_faces():
+			var at := (part[2] as Transform3D) * point
+			if at.y > ground_y + BAND: continue
+			var under := Rect2(at.x, at.z, 0.0, 0.0)
+			sole = under if sole == Rect2() else sole.merge(under)
+		if minf(sole.size.x, sole.size.y) < 0.005: continue
+		var middle := sole.get_center()
+		feet_list.append([middle, sole.size * 0.5, ground_y, 1.0, Vector2.RIGHT, 1.0, false])
+		on.append([part[3], (part[2] as Transform3D).affine_inverse() * Vector3(middle.x, ground_y, middle.y)])
+	return [feet_list, on]
+
+## The feet and casters of `parts` ([box, mesh, transform, node] in a root's space)
 ## standing on `ground_y`, for a root of `look`: [feet, casters].
 static func _measure(parts: Array, ground_y: float, look: String) -> Array:
 	var result: Array = []
@@ -844,7 +875,7 @@ static func _parts(node: Node, to_root: Transform3D, kept: Dictionary, parts: Ar
 		var xform := to_root * (child as Node3D).transform
 		if child is MeshInstance3D and _solid(child as MeshInstance3D):
 			var mesh := (child as MeshInstance3D).mesh
-			parts.append([xform * mesh.get_aabb(), mesh, xform])
+			parts.append([xform * mesh.get_aabb(), mesh, xform, child])
 		_parts(child, xform, kept, parts, movers)
 
 ## A mesh's foot in root space: [centre, half, round, across (unit)]. Its
@@ -1256,8 +1287,10 @@ var _touched := -1
 var _dirty := true
 ## Per live shadow (its instance index): [root, foot, root transform seen in
 ## the layer's space, the ground it rests on, what was drawn: {transform,
-## strength, half}].
+## strength, half}, what a character's foot is on (WALKS_META), [] for the rest].
 var _shown: Array = []
+## Those of a character (its feet and its own shadow), followed every frame.
+var _walkers: Array[int] = []
 ## Per still root baked: [root, its ground, its transform in the ground's
 ## space last seen].
 var _still: Array = []
@@ -1336,9 +1369,9 @@ func shown() -> int:
 
 ## Live shadow `index` as drawn: {root, transform (in the layer's space),
 ## strength (1 resting, fading as it is lifted), half (its footprint's half
-## size)}.
+## size), on (a character: what its foot is on, WALKS_META)}.
 func shadow(index: int) -> Dictionary:
-	return (_shown[index][4] as Dictionary).merged({"root": _shown[index][0]})
+	return (_shown[index][4] as Dictionary).merged({"root": _shown[index][0], "on": _shown[index][5]})
 
 ## The live shadows drawn under root, by index.
 func shadows_of(root: Node3D) -> Array[int]:
@@ -1446,16 +1479,18 @@ func _gather(members: int, grounds_count: int) -> void:
 		if not root.has_meta(FEET_META) and kept == null: kept = _kept_by(world)
 		var its_feet := feet(root, kept if kept != null else {})
 		if root.has_meta(LIVE_META):
-			for foot: Array in its_feet: live.append([root, foot, (foot[1] as Vector2).x * (foot[1] as Vector2).y])
+			var first := live.size()
+			var on: Array = root.get_meta(WALKS_META, [])
+			for foot: Array in its_feet: live.append([root, foot, (foot[1] as Vector2).x * (foot[1] as Vector2).y, on[live.size() - first] if not on.is_empty() else []])
 			var cast := _character_cast(root) if GraphicsPolicy.cast_shadows(_quality) and sun != Vector3.ZERO else []
-			if not cast.is_empty(): live.append([root, cast, (cast[1] as Vector2).x * (cast[1] as Vector2).y])
+			if not cast.is_empty(): live.append([root, cast, (cast[1] as Vector2).x * (cast[1] as Vector2).y, []])
 			continue
 		var stood: Node3D = null
 		var off: Array = []
 		for foot: Array in its_feet:
 			var ground := _ground_for(root, foot, grounds)
 			if ground == null:
-				off.append([root, foot, (foot[1] as Vector2).x * (foot[1] as Vector2).y])
+				off.append([root, foot, (foot[1] as Vector2).x * (foot[1] as Vector2).y, []])
 				continue
 			var to_ground := ground.global_transform.affine_inverse() * root.global_transform
 			(on_ground[ground][0] as Array).append(_ground_foot(foot, to_ground))
@@ -1893,15 +1928,17 @@ func _place_live(entries: Array) -> void:
 		var foot: Array = entry[1]
 		var at := _upright(entry[0], to_layer * (entry[0] as Node3D).global_transform) * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)
 		entry.append([-_q(float(entry[2])), _q(at.x), _q(at.z), _q(at.y)])
-	entries.sort_custom(func(a: Array, b: Array) -> bool: return _before(a[3], b[3]))
+	entries.sort_custom(func(a: Array, b: Array) -> bool: return _before(a[4], b[4]))
 	_shown = []
+	_walkers = []
 	for index in range(entries.size()):
 		var entry: Array = entries[index]
 		var root: Node3D = entry[0]
 		var seen := _upright(root, to_layer * root.global_transform)
 		var foot: Array = entry[1]
 		# Where it rests now: its feet's ground in the layer's space.
-		_shown.append([root, foot, seen, (seen * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)).y, {}])
+		_shown.append([root, foot, seen, (seen * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)).y, {}, entry[3]])
+		if root.has_meta(WALKS_META): _walkers.append(index)
 	_place_parts()
 
 ## Sizes the MultiMesh for the live shadows and the playing things' changing
@@ -1986,13 +2023,19 @@ func _place_part(index: int) -> void:
 ## there.
 func _place(index: int, seen: Transform3D) -> void:
 	var shown_one: Array = _shown[index]
+	var was: Transform3D = shown_one[2]
 	shown_one[2] = seen
 	var foot: Array = shown_one[1]
+	var walks := (shown_one[0] as Node3D).has_meta(WALKS_META)
 	var ground_foot := _ground_foot(foot, seen)
 	var half: Vector2 = ground_foot[1]
 	var fade := fade_for(half)
 	var centre := seen * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)
-	if centre.y < float(shown_one[3]): shown_one[3] = centre.y
+	if walks: shown_one[3] = _walks_on(centre, float(shown_one[3]), was.origin, seen.origin)
+	elif centre.y < float(shown_one[3]): shown_one[3] = centre.y
+	if not (shown_one[5] as Array).is_empty():
+		centre = global_transform.affine_inverse() * ((shown_one[5][0] as Node3D).global_transform * (shown_one[5][1] as Vector3))
+		centre.y = maxf(centre.y, float(shown_one[3]))
 	var ground: float = shown_one[3]
 	var outer := half + Vector2.ONE * fade
 	var across: Vector2 = ground_foot[3]
@@ -2014,11 +2057,25 @@ func _place(index: int, seen: Transform3D) -> void:
 	many.set_instance_custom_data(index, Color(half.x, half.y, fade, 1.0))
 	many.set_instance_color(index, Color(1, 1, 1, strength * float(ground_foot[4])))
 
+## The height a character is over now: the floor at its feet. On none that is known (a ramp, a stair) it is its own, but not as
+## it leaps: `rested` is what it was over, and it went from `was` to `now`.
+func _walks_on(feet_at: Vector3, rested: float, was: Vector3, now: Vector3) -> float:
+	var floor_top := _floor_at(global_transform * feet_at, _grounds)
+	if floor_top != null: return (global_transform.affine_inverse() * floor_top.global_transform.origin).y
+	var climbs := now.y - was.y <= Vector2(now.x - was.x, now.z - was.z).length() * CLIMB and feet_at.y - rested < CLIMB_STEP
+	return feet_at.y if climbs else minf(rested, feet_at.y)
+
 ## Looks at a few roots for a move, and every frame at those that just moved:
 ## a live one is followed; a still one is baked again where it settles, and
 ## drawn live once it has moved STILL_MOVES times.
 func _follow() -> void:
 	var to_layer := global_transform.affine_inverse()
+	for index in _walkers:
+		var root: Variant = _shown[index][0]
+		if not is_instance_valid(root) or not (root as Node3D).is_inside_tree():
+			_dirty = true
+			return
+		_place(index, to_layer * (root as Node3D).global_transform)
 	for index: int in _hot.keys():
 		if _moved(index, to_layer): _hot[index] = HOT_FRAMES
 		else:
@@ -2042,7 +2099,7 @@ func _follow() -> void:
 	for step in range(mini(POLL_PER_FRAME, total)):
 		_poll = (_poll + 1) % total
 		if _poll < _shown.size():
-			if not _hot.has(_poll) and _moved(_poll, to_layer): _hot[_poll] = HOT_FRAMES
+			if not _hot.has(_poll) and _poll not in _walkers and _moved(_poll, to_layer): _hot[_poll] = HOT_FRAMES
 		else:
 			var index := _poll - _shown.size()
 			if not _hot_still.has(index) and _still_moved(index): _hot_still[index] = HOT_FRAMES
