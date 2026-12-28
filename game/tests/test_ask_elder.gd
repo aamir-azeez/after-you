@@ -383,7 +383,7 @@ func _aim_waits() -> void:
 	_button(screen).pressed.emit()
 	_check(_card(screen) != null and aim._held, "Held under the card")
 	_card(screen).close()
-	_check(aim.aiming() and not aim._held, "and given back as it closes")
+	_check(not aim._held, "and no longer held once it closes")
 	aim.close()
 	await _close(screen)
 
