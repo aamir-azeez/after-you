@@ -190,8 +190,7 @@ func _passes_decor() -> void:
 				var play := _on([_floor("low", 0, 1800, 0)], _at(200))
 				if pot:
 					var rect := [X + 480 - 11, 200 + beside - 11, X + 480 + 11, 200 + beside + 11]
-					play.sim._low.drums.append({"id": "pot", "rect": rect, "x": X + 480, "z": 200 + beside, "radius": 11, "canopy": false, "top": 20})
-					play.sim._low.tops.append({"id": "pot", "rect": rect, "top": 20, "round": true})
+					LowGravity.add_drums(play.sim._low, [{"id": "pot", "rect": rect, "x": X + 480, "z": 200 + beside, "radius": 11, "canopy": false, "top": 20}])
 				for tick in range(80):
 					play.give({"move_x": 1.0 if tick < held + 12 else 0.0, "jump": tick == 0})
 					if not play.me().has("air"): break

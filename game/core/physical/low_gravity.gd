@@ -206,16 +206,37 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 	landings.append_array(boxes.filter(func(box: Dictionary) -> bool: return box.stands))
 	# What a flight is steered onto (_guide): props, boxes and decks, never a floor or a crossing.
 	var tops: Array = boxes.filter(func(box: Dictionary) -> bool: return box.stands)
-	tops.append_array(drums.filter(func(drum: Dictionary) -> bool: return not drum.has("hidden")).map(func(drum: Dictionary) -> Dictionary: return {"id": drum.id, "rect": drum.rect, "top": drum.top, "round": true}))
 	tops.append_array(decks.map(func(deck: Dictionary) -> Dictionary: return {"rect": deck.rect, "top": deck.top, "deck": deck.id}))
-	for drum: Dictionary in drums: if not drum.has("hidden"): landings.append({"rect": drum.rect, "top": drum.top})
+	for top: Dictionary in tops: _steer_room(top)
 	var flight := HOP_TICKS * 100 / percent / 2 * 2
 	var up := maxi(1, flight * UP_SHARE / 100)
 	var down := maxi(1, flight * FALL_SHARE / 100)
 	var highest := lowest
-	for landing: Dictionary in landings: highest = maxi(highest, int(landing.get("high", landing.top)))
+	for landing: Dictionary in landings + drums: highest = maxi(highest, int(landing.get("high", landing.top)))
 	var most := HOP_CM * 100 / percent
-	return {"rise": most, "falls": _falls(most, down, maxi(0, highest - lowest) + most * 3 + HEAD_CM * 2 + FALL_CM), "up": up, "down": down, "ticks": up + down, "floors": floors, "bridges": bridges, "decks": decks, "boxes": boxes, "drums": drums, "landings": landings, "tops": tops, "lowest": lowest}
+	var low := {"rise": most, "falls": _falls(most, down, maxi(0, highest - lowest) + most * 3 + HEAD_CM * 2 + FALL_CM), "up": up, "down": down, "ticks": up + down, "floors": floors, "bridges": bridges, "decks": decks, "boxes": boxes, "drums": [], "landings": landings, "tops": tops, "lowest": lowest}
+	add_drums(low, drums)
+	return low
+
+## Puts round props on a planned level: highest first, so whoever looks for one at a height stops at the first below it.
+static func add_drums(low: Dictionary, drums: Array) -> void:
+	low.drums.append_array(drums)
+	low.drums.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.top > b.top if a.top != b.top else a.x < b.x if a.x != b.x else a.z < b.z)
+	for drum: Dictionary in drums:
+		if drum.has("hidden"): continue
+		var top := {"id": drum.id, "rect": drum.rect, "top": drum.top, "round": true}
+		_steer_room(top)
+		low.tops.append(top)
+		low.landings.append(top)
+
+## What _guide asks of a top first: whether it is "wide" enough to steer onto, its middle ("mid") and how near that a flight has to be
+## ("near", cm each way).
+static func _steer_room(top: Dictionary) -> void:
+	var rect: Array = top.rect
+	var size := Vector2i(int(rect[2]) - int(rect[0]), int(rect[3]) - int(rect[1]))
+	top["wide"] = mini(size.x, size.y) >= GUIDE_WIDE_CM
+	top["mid"] = Vector2i(int(rect[0]) + int(rect[2]), int(rect[1]) + int(rect[3])) / 2
+	top["near"] = size + Vector2i.ONE * SPEED * 3
 
 static func _round_rect(x: int, z: int, radius: int) -> Array: return [x - radius, z - radius, x + radius, z + radius]
 
@@ -574,10 +595,7 @@ static func _guide(sim: RefCounted, slot: String, aim: Vector2i) -> Array:
 	var best: Array = []
 	var nearest := GUIDE_TOP_CM * GUIDE_TOP_CM + 1
 	for top: Dictionary in low.tops:
-		var rect: Array = top.rect
-		var wide := int(rect[2]) - int(rect[0])
-		var deep := int(rect[3]) - int(rect[1])
-		if mini(wide, deep) < GUIDE_WIDE_CM: continue
+		if not top.wide: continue
 		var off := Vector2i.ZERO
 		var height := int(top.top)
 		if top.has("deck"):
@@ -585,7 +603,10 @@ static func _guide(sim: RefCounted, slot: String, aim: Vector2i) -> Array:
 			var moved := _deck_off(sim, top.deck)
 			off = Vector2i(moved.x, moved.z)
 			height += moved.y
-		if height > int(air[1]) + int(low.rise) or absi(here.x - off.x - (int(rect[0]) + int(rect[2])) / 2) > wide + SPEED * 3 or absi(here.y - off.y - (int(rect[1]) + int(rect[3])) / 2) > deep + SPEED * 3: continue
+		var away: Vector2i = here - off - top.mid
+		var near: Vector2i = top.near
+		if absi(away.x) > near.x or absi(away.y) > near.y or height > int(air[1]) + int(low.rise): continue
+		var rect: Array = top.rect
 		var left := _ticks_to(low, air, height)
 		if left <= 0: continue
 		var end := _comes_to(here, speed, aim, left) - off
@@ -595,7 +616,7 @@ static func _guide(sim: RefCounted, slot: String, aim: Vector2i) -> Array:
 			player.erase("onto")
 			return []
 		if past >= nearest: continue
-		var inside := mini(GUIDE_IN_CM, mini(wide, deep) / 2)
+		var inside := mini(GUIDE_IN_CM, mini(int(rect[2]) - int(rect[0]), int(rect[3]) - int(rect[1])) / 2)
 		var spot := Vector2i(clampi(end.x, int(rect[0]) + inside, int(rect[2]) - inside), clampi(end.y, int(rect[1]) + inside, int(rect[3]) - inside)) + off
 		if not _points_at(here, speed, aim, spot, left, GUIDE_TOP_CM + GUIDE_IN_CM * 2): continue
 		nearest = past
@@ -809,7 +830,8 @@ static func _walls(sim: RefCounted, at: Vector2i, feet: int, steps: int) -> Dict
 		if deck.solid and bool(sim._routes.get(deck.id, false)) and int(deck.top) + _deck_off(sim, deck.id).y > feet + STEP and _apart(at, deck.rect) < 2 * reach * reach: rects.append(deck.rect)
 	var drums: Array = []
 	for drum: Dictionary in low.drums:
-		if int(drum.top) <= feet + STEP or drum.canopy and feet < int(drum.get("under", SKY)) - STEP: continue
+		if int(drum.top) <= feet + STEP: break
+		if drum.canopy and feet < int(drum.get("under", SKY)) - STEP: continue
 		var span := reach + int(drum.radius)
 		if absi(at.x - int(drum.x)) <= span and absi(at.y - int(drum.z)) <= span: drums.append(drum)
 	return {"rects": rects, "drums": drums}
@@ -880,8 +902,11 @@ static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, 
 	for box: Dictionary in low.boxes:
 		if box.stands and _between(box, low_cm, high_cm, best) and _apart(point, box.rect) <= TOP_GRIP_CM * TOP_GRIP_CM: best = {"kind": "top", "id": box.id, "top": int(box.top)}
 	for drum: Dictionary in low.drums:
+		var top := int(drum.top)
+		if top > high_cm: continue
+		if top < low_cm or not best.is_empty() and top <= int(best.top): break
 		var reach := int(drum.radius) + TOP_GRIP_CM
-		if not drum.has("hidden") and _between(drum, low_cm, high_cm, best) and point.distance_squared_to(Vector2i(int(drum.x), int(drum.z))) <= reach * reach: best = {"kind": "top", "id": drum.id, "top": int(drum.top)}
+		if not drum.has("hidden") and point.distance_squared_to(Vector2i(int(drum.x), int(drum.z))) <= reach * reach: best = {"kind": "top", "id": drum.id, "top": int(drum.top)}
 	return best
 
 ## The first top `slot`'s flight comes down on from `here` at `speed`, the stick held at `aim`: {"kind", "id", "top", "rect", "off", "at": [x, z],
