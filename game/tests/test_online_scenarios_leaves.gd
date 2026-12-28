@@ -33,9 +33,11 @@ func _lobby_from_closing_turn() -> void:
 			await h.continue_after_turn(device)
 			await h.take_turn(device))
 	h.check(h.server.room_state(room) == "complete", "the room is finished on the server")
-	await h.step("the other phone notices", func(): h.nudge(watcher))
+	await h.step("the other phone notices", func():
+		await h.continue_after_turn(watcher)
+		h.nudge(watcher))
 	var child: Node = watcher.child()
-	h.check(child != null and child.mode == "watch", "it plays the closing turn")
+	h.check(child != null and child.mode == "watch", "it plays the closing turn (%s, offered %s)" % [watcher.where(), child != null and child.ending_flow.offered()])
 	if child == null or child.mode != "watch":
 		await h.finish()
 		return
