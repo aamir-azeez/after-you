@@ -53,6 +53,10 @@ extends RefCounted
 ##   every script the screen brings (claude startup trace). A flow keeps the
 ##   path as a const, makes the screen with fetch(PATH).new() and asks is_a()
 ##   where it used `is`.
+## - Waiting for a load on the main thread runs the engine's deferred calls
+##   right there, inside whatever asked, even a _ready while the tree is busy
+##   adding nodes: a deferred add_child then fails and its node is lost. So a
+##   node joins the tree later only through add_later().
 ## - At exit (SessionRelease) the reaper's workers are let finish, the queue
 ##   is cleared, the load in flight waited for and the results let go: a load
 ##   still compiling while the engine stops fails.
@@ -86,6 +90,10 @@ static var _running := false
 ## a load's work on the thread that waits for it: a load asked for there is
 ## part of that work, never a new turn.
 static var _waiting_in_engine: Dictionary = {}
+## How many loads the main thread is inside the engine for, and the adds that
+## came due meanwhile (add_later). Main thread only.
+static var _main_in_engine := 0
+static var _adds: Array[Callable] = []
 ## The queued load in flight is requested (its engine token exists), who
 ## finishes it (0 nobody yet, 1 the runner, 2 the main thread) and what the main
 ## thread collected for the runner.
@@ -106,6 +114,27 @@ static func is_a(value: Variant, path: String) -> bool:
 		if (script as Script).resource_path == path: return true
 		script = (script as Script).get_base_script()
 	return false
+
+## parent.add_child(child) once the current call is over, as add_child.call_deferred
+## does, but never from inside a load the main thread is waiting for (see above):
+## one that comes due then waits for the next frame.
+static func add_later(parent: Node, child: Node, internal: Node.InternalMode = Node.INTERNAL_MODE_DISABLED) -> void:
+	Callable(fetch(SCRIPT_PATH), "_add").call_deferred(parent, child, internal)
+
+## Untyped: either node may be freed by the time it comes due.
+static func _add(parent: Variant, child: Variant, internal: int) -> void:
+	if _main_in_engine > 0:
+		var tree := Engine.get_main_loop() as SceneTree
+		if _adds.is_empty(): tree.process_frame.connect(Callable(fetch(SCRIPT_PATH), "_add_waiting"), CONNECT_ONE_SHOT)
+		_adds.append(Callable(fetch(SCRIPT_PATH), "_add").bind(parent, child, internal))
+		return
+	if is_instance_valid(parent) and is_instance_valid(child) and (child as Node).get_parent() == null:
+		(parent as Node).add_child(child, false, internal)
+
+static func _add_waiting() -> void:
+	var due := _adds
+	_adds = []
+	for add: Callable in due: add.call()
 
 ## The resource at path, loaded in turn if it is not loaded yet; null for ""
 ## or a path that does not load.
@@ -146,7 +175,9 @@ static func fetch(path: String) -> Variant:
 			if ahead and not asked: _queue.erase(path)
 			_lock.unlock()
 			_settled(null) # A token of path left from before would answer for it.
+			_main_in_engine += 1
 			var result := ResourceLoader.load(path)
+			_main_in_engine -= 1
 			if own: _end_own()
 			return result
 		_lock.unlock()
@@ -407,7 +438,9 @@ static func _load_inside(path: String) -> Variant:
 	_lock.lock()
 	_begin_load()
 	_lock.unlock()
+	if _on_main(): _main_in_engine += 1
 	var result := ResourceLoader.load(path)
+	if _on_main(): _main_in_engine -= 1
 	_lock.lock()
 	_loads -= 1
 	_lock.unlock()
@@ -447,7 +480,9 @@ static func _engine_get(path: String) -> Variant:
 	_lock.lock()
 	_waiting_in_engine[id] = int(_waiting_in_engine.get(id, 0)) + 1
 	_lock.unlock()
+	if _on_main(): _main_in_engine += 1
 	var result: Variant = ResourceLoader.load_threaded_get(path)
+	if _on_main(): _main_in_engine -= 1
 	_lock.lock()
 	_waiting_in_engine[id] = int(_waiting_in_engine[id]) - 1
 	if int(_waiting_in_engine[id]) <= 0: _waiting_in_engine.erase(id)

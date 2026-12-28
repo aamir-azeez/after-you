@@ -129,7 +129,7 @@ static func _instance(create: bool = true) -> Node:
 	holder.process_mode = Node.PROCESS_MODE_ALWAYS
 	holder.set_process(false)
 	# The root is busy removing the scene that hands its nodes over.
-	tree.root.add_child.call_deferred(holder)
+	LazyScripts.add_later(tree.root, holder)
 	_pending = weakref(holder)
 	return holder
 

@@ -132,7 +132,7 @@ static func _woken(field: LineEdit) -> void:
 		viewport.set_meta(LAYER_META, layer)
 		# The viewport may be busy adding the screen that gave the focus; the
 		# layer reads focus as it arrives.
-		viewport.add_child.call_deferred(layer, false, Node.INTERNAL_MODE_BACK)
+		LazyScripts.add_later(viewport, layer, Node.INTERNAL_MODE_BACK)
 	elif layer.is_inside_tree():
 		layer.poll()
 

@@ -216,75 +216,29 @@ func _journey_rows(app: Node, viewport: SubViewport, can_drag: bool) -> void:
 	_check(lists.size() == 1, "Journey chapters use one bounded list at small landscape size")
 	if lists.size() != 1: return
 	var scroll := lists[0] as ScrollContainer
-	# Each chapter is one line of the contents; its Play opens once the line is.
+	# Each chapter is one picture of the grid; a tap on it is its Play.
 	var families := {}
 	for key: String in Chapters.offered_keys():
 		if not Chapters.solo_scene(key).is_empty(): families[key.get_slice("@", 0)] = true
-	var lines: Array[Control] = []
-	for row: Control in picker.rows: lines.append(row)
-	_check(lines.size() == families.size(), "Journey includes every chapter, one line each")
+	var tiles: Array[Control] = []
+	for tile: Control in picker.tiles: tiles.append(tile)
+	_check(tiles.size() == families.size(), "Journey includes every chapter, one tile each")
 	var overlay_labels: Array[String] = []
 	for button: Button in app.overlay.find_children("*", "Button", true, false): overlay_labels.append(button.text)
 	_check(overlay_labels.count("Story") == 0 and overlay_labels.count("Earlier islands") == 0, "Production omits Story and the earlier islands")
-	for row: Control in lines:
-		var key := str(row.get_meta("chapter_key"))
-		var play := Driver.button(picker, key)
-		_check(play != null and play.get_meta("completion_variant", "") == "solo", "Each chapter has a solo Play and no Together: " + key)
-		await _settle()
-	_check(Rect2(Vector2.ZERO, Vector2(viewport.size)).encloses(scroll.get_global_rect()), "Journey list fits the small viewport")
-	picker.select_chapter(-1)
-	await _settle()
-	_check(scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page, "The complete chapter list genuinely overflows")
-	for row: Control in lines:
-		var head := row.find_child("ChapterLine", true, false) as Button
-		_check(head != null and head.focus_mode == Control.FOCUS_ALL and row.mouse_filter == Control.MOUSE_FILTER_PASS and head.size.y >= 48 and row.get_global_rect().grow(0.5).encloses(head.get_global_rect()), "Each line is a focus stop at least 48 tall: " + str(row.name))
+	for tile: Control in tiles:
+		var play := Driver.button(picker, str(tile.get_meta("chapter_key")))
+		_check(play != null and play.focus_mode == Control.FOCUS_ALL and tile.mouse_filter == Control.MOUSE_FILTER_PASS and play.size.y >= 48 and play.accessibility_name.ends_with(" · Solo"), "Each tile is a focus stop with a solo Play: " + str(tile.name))
+	_check(Rect2(Vector2.ZERO, Vector2(viewport.size)).encloses(scroll.get_global_rect()), "The grid fits the small viewport")
 	if can_drag:
-		# A drag may start on a line's name or its head; none opens a chapter.
-		for row: Control in lines:
-			for part: String in ["Title", "ChapterLine"]:
-				scroll.scroll_vertical = 0
-				await _settle()
-				scroll.ensure_control_visible(row)
-				await _settle()
-				_check(scroll.get_global_rect().grow(0.5).encloses(row.get_global_rect()), "Each chapter line is visible before dispatching its drag: " + str(row.name) + " " + str(row.get_global_rect()) + " in " + str(scroll.get_global_rect()))
-				var previous := scroll.scroll_vertical
-				var distance := Vector2(0, -110 if previous == 0 else 110)
-				var start: Control = row.find_child(part, true, false) as Control
-				await _drag(viewport, start.get_global_rect().get_center(), distance)
-				var retained: bool = is_instance_valid(scroll) and scroll.is_inside_tree() and app.mode == "journey" and app.relay_child == null
-				_check(retained, "Dragging a chapter line leaves the real chapter menu open: " + part)
-				if not retained: return
-				_check(scroll.scroll_vertical != previous and picker.selected == -1, "Each chapter line routes an actual viewport drag into native scrolling without opening: " + part)
-		# A peeking line is where a drag naturally starts. Pressing it must not
-		# jump the list before the finger moves. A part header can sit at the
-		# fold at the top of the list, so the list is moved until a line is cut.
-		scroll.scroll_vertical = 0
-		await _settle()
-		var peeking: Control = null
-		for row: Control in lines:
-			var rect := row.get_global_rect()
-			if rect.position.y > scroll.get_global_rect().end.y - 30.0:
-				scroll.scroll_vertical = int(rect.position.y + 30.0 - scroll.get_global_rect().end.y)
-				await _settle()
-				peeking = row
-				break
-		_check(peeking != null and peeking.get_global_rect().intersects(scroll.get_global_rect()) and not scroll.get_global_rect().grow(0.5).encloses(peeking.get_global_rect()), "A chapter line peeks below the visible lines")
-		if peeking != null:
-			var base := scroll.scroll_vertical
-			var start := Vector2(peeking.get_global_rect().get_center().x, scroll.get_global_rect().end.y - 12.0)
-			_pointer(viewport, start, true)
+		# A drag that starts on a tile opens nothing.
+		for tile: Control in tiles:
+			scroll.ensure_control_visible(tile)
 			await _settle()
-			_check(scroll.scroll_vertical == base, "Pressing a peeking line leaves the list where it was")
-			for step: int in range(1, 9):
-				var motion := InputEventMouseMotion.new()
-				motion.position = start + Vector2(0, -15.0 * step)
-				motion.global_position = motion.position
-				motion.relative = Vector2(0, -15)
-				motion.button_mask = MOUSE_BUTTON_MASK_LEFT
-				viewport.push_input(motion, true)
-			_pointer(viewport, start + Vector2(0, -120), false)
-			await _settle()
-			_check(app.mode == "journey" and app.relay_child == null and scroll.scroll_vertical > base and picker.selected == -1, "Dragging up from the peeking line scrolls without opening it")
+			await _drag(viewport, tile.get_global_rect().get_center(), Vector2(0, -110))
+			var retained: bool = is_instance_valid(scroll) and scroll.is_inside_tree() and app.mode == "journey" and app.relay_child == null
+			_check(retained, "Dragging a tile leaves the real chapter menu open: " + str(tile.name))
+			if not retained: return
 
 ## Together with nothing saved yet: its empty state, read from this phone alone,
 ## and a refresh that finds no rooms.
@@ -475,7 +429,7 @@ func _settle() -> void:
 
 ## Chapter card pictures under node still waiting for their texture.
 static func _unfilled_pictures(node: Node) -> int:
-	return node.find_children("LevelPicture","TextureRect",true,false).filter(func(picture: TextureRect) -> bool: return picture.texture == null).size()
+	return node.find_children("*Picture","TextureRect",true,false).filter(func(picture: TextureRect) -> bool: return picture.texture == null).size()
 
 ## Waits a frame at a time, at most ten seconds, while a card picture under
 ## node is still loading off the main thread; returns how many are still empty.

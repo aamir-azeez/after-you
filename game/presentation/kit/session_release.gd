@@ -39,7 +39,7 @@ static func _instance() -> Node:
 	node.name = NODE_NAME
 	node.process_mode = Node.PROCESS_MODE_ALWAYS
 	# The root may be busy adding or removing the scene that keeps a mesh.
-	tree.root.add_child.call_deferred(node)
+	LazyScripts.add_later(tree.root, node)
 	_pending = weakref(node)
 	return node
 

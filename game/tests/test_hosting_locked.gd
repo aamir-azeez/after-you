@@ -3,7 +3,6 @@ extends SceneTree
 ## grants solo and cooperative hosting.
 
 const Driver = preload("res://tests/world_picker_driver.gd")
-const ChapterArt = preload("res://presentation/chapter_art.gd")
 const Main = preload("res://tests/unlocked_main.gd")
 const Purchases = preload("res://services/purchases.gd")
 const Storage = preload("res://services/local_save.gd")
@@ -164,22 +163,34 @@ func _together(scene: App, store: FakeStore, premium: String) -> void:
 		if hub == null: continue
 		hub.open_chapter_picker()
 		await process_frame
-		var card: Control = hub._picker.row_for(premium)
+		var card: Control = hub._picker.tile_for(premium)
 		var open := Driver.button(hub._picker, premium) if card != null else null
-		var access := card.find_child("Caption", true, false) as Label if card != null else null
-		_check(access != null and access.text.begins_with("Full Journey"), "The paid card keeps its Full Journey marker: " + label)
-		_check(open != null and (card.find_child("RowLock", true, false) != null) == (not open_to_host), "The card lock is unchanged: " + label)
+		_check(open != null and open.accessibility_name.contains("Full Journey"), "The paid card keeps its Full Journey marker: " + label)
+		_check(open != null and (card.find_child("TileLock", true, false) != null) == (not open_to_host), "The card lock is unchanged: " + label)
 		hub._selected_key = premium
 		hub._update_hero()
 		var host := hub.find_child("HostRoom", true, false) as Button
 		_check(host != null and host.text == "Host a room", "The host button stays Host a room: " + label)
 		if not open_to_host:
-			open.pressed.emit()
-			await process_frame
-			_check(hub.selected_key() == premium and not hub._picker_page.visible and is_instance_valid(scene.room_hub_flow.screen), "A locked card is still chosen as before: " + label)
 			host.pressed.emit()
 			await process_frame
 			_check(scene.mode == "paywall" and _find(scene, "HostingLocked") != null and not is_instance_valid(scene.room_hub_flow.screen), "Host a room opens the locked hosting page as before: " + label)
+			await process_frame
+			# A tap on the locked card says why the same way, and chooses nothing.
+			scene._show_home()
+			scene.room_hub_flow.selected_chapter = ""
+			scene.room_hub_flow.open_hub("", false)
+			hub = scene.room_hub_flow.screen
+			for i in range(2): await process_frame
+			var chosen := hub.selected_key()
+			var picked: Array[String] = []
+			hub.chapter_picked.connect(func(key: String) -> void: picked.append(key))
+			hub.open_chapter_picker()
+			await process_frame
+			Driver.button(hub._picker, premium).pressed.emit()
+			_check(chosen != premium and hub.selected_key() == chosen and picked.is_empty(), "A locked card is never chosen: " + label)
+			await process_frame
+			_check(scene.mode == "paywall" and _find(scene, "HostingLocked") != null and not is_instance_valid(scene.room_hub_flow.screen), "Tapping a locked card opens the locked hosting page: " + label)
 			await process_frame
 		else:
 			hub.queue_free()
@@ -208,9 +219,8 @@ func _chain(scene: App, store: FakeStore) -> void:
 	hub.open_chapter_picker()
 	await process_frame
 	var open := Driver.button(hub._picker, chain[1])
-	var card: Control = hub._picker.row_for(chain[1])
-	var access := card.find_child("Caption", true, false) as Label
-	_check(card.find_child("RowLock", true, false) != null and access.text.begins_with(str(entries[chain[1]].note)) and access.get_theme_color("font_color") == ChapterArt.GOLD, "The host picker's card shows the lock and the reason")
+	var card: Control = hub._picker.tile_for(chain[1])
+	_check(card.find_child("TileLock", true, false) != null and open.accessibility_name.contains(reason), "The host picker's card shows the lock and says the reason")
 	open.pressed.emit()
 	await process_frame
 	_check(hub.selected_key() == chain[0] and not hub._picker_page.visible and hub._message == reason, "Choosing it keeps First Steps and the hub says why")

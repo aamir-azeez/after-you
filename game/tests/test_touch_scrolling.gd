@@ -185,60 +185,58 @@ func _hub() -> void:
 	if picker == null:
 		hub.queue_free()
 		return
-	var rows: Array = picker.rows
 	var families := {}
 	for item: Dictionary in chapters: families[str(item.key).get_slice("@", 0)] = true
-	_check(rows.size() == families.size(), "One line per chapter")
+	_check(picker.tiles.size() == families.size(), "One tile per chapter")
 	_check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(picker.get_global_rect()), "The picker fits the window")
+	var buttons_ok := true
+	for tile: Control in picker.tiles:
+		var play := Driver.button(picker, str(tile.get_meta("chapter_key")))
+		buttons_ok = buttons_ok and play != null and play.accessibility_name.ends_with(" · Host a room")
+	_check(buttons_ok, "Every tile has one hosting tap")
+	# More than twelve scroll: a second copy of each chapter stands in for them.
+	var more: Array[Dictionary] = picker.config.entries.duplicate(true)
+	for item: Dictionary in picker.config.entries:
+		var copy: Dictionary = item.duplicate(true)
+		copy.level_key = str(item.key) + "#again"
+		more.append(copy)
+	picker.set_entries(more)
+	await _settle()
+	var rows: Array = picker.tiles
 	var scroll: ScrollContainer = picker._scroll
 	var bar := scroll.get_v_scroll_bar()
 	_check(bar.max_value > bar.page, "Long chapter lists scroll inside the picker")
-	var buttons_ok := true
-	for row: Control in rows:
-		var play := Driver.button(picker, str(row.get_meta("chapter_key")))
-		buttons_ok = buttons_ok and play != null and play.get_meta("completion_variant") == "friend" and play.accessibility_name.ends_with(" · Host a room")
-	_check(buttons_ok, "Every line has one friend-marked button")
-	picker.select_chapter(-1)
-	await _settle()
-	# Drag over a line head: the list scrolls and nothing is chosen.
-	var first_head := (rows[0] as Control).find_child("ChapterLine", true, false) as Button
+	# Drag over a tile: the grid scrolls and nothing is chosen.
 	scroll.scroll_vertical = 0
 	await _settle()
-	await _drag(root, first_head.get_global_rect().get_center(), Vector2(0, -120))
-	_check(scroll.scroll_vertical > 0, "A touch drag that starts on a chapter line scrolls the picker")
+	await _drag(root, (rows[0] as Control).get_global_rect().get_center(), Vector2(0, -120))
+	_check(scroll.scroll_vertical > 0, "A touch drag that starts on a tile scrolls the picker")
 	_check(page.visible and picked.is_empty() and hub.selected_key() == str(chapters[0].key), "That drag keeps the picker open and chooses nothing")
 	await _rest(scroll)
 	var mouse_before := scroll.scroll_vertical
 	await _mouse_drag(root, scroll.get_global_rect().get_center(), Vector2(0, 80))
 	_check(scroll.scroll_vertical < mouse_before and picked.is_empty() and page.visible, "A mouse-emulated drag scrolls the picker back without choosing")
 	await _rest(scroll)
-	# Tap a fully visible line other than the current one, then its button.
+	# Tap a fully visible tile other than the current one.
 	var target: Control = null
 	for row: Control in rows:
-		var head := row.find_child("ChapterLine", true, false) as Control
-		if row.get_meta("chapter_key") != hub.selected_key() and scroll.get_global_rect().grow(0.5).encloses(head.get_global_rect()): target = row; break
-	_check(target != null, "A different chapter line is fully visible")
+		if row.get_meta("chapter_key") != hub.selected_key() and scroll.get_global_rect().grow(0.5).encloses(row.get_global_rect()): target = row; break
+	_check(target != null, "A different chapter's tile is fully visible")
 	if target != null:
 		var key := str(target.get_meta("chapter_key"))
-		await _tap(root, (target.find_child("ChapterLine", true, false) as Control).get_global_rect().get_center())
+		await _tap(root, target.get_global_rect().get_center())
 		await _settle()
-		_check(picked.is_empty() and page.visible, "A tap on a line only opens it")
-		var play := target.find_child("WorldPlay", true, false) as Button
-		scroll.ensure_control_visible(play)
-		await _settle()
-		await _tap(root, play.get_global_rect().get_center())
-		await _settle()
-		_check(picked == [key] and hub.selected_key() == key, "A short tap on its button chooses that chapter once")
+		_check(picked == [key] and hub.selected_key() == key, "A short tap on a picture chooses that chapter once")
 		_check(hub._hero_title.text == str(Registry.descriptor(key).title) and choice.text == hub._hero_title.text, "The hub picture and button follow the chosen chapter")
 		_check(not page.visible and hub._layout.visible, "Choosing returns to the hub")
-	# Reopening starts at the current chapter, its line open and whole in view.
+	# Reopening starts at the current chapter, ringed and whole in view.
 	await _tap(root, choice.get_global_rect().get_center())
 	await _settle()
 	await _settle()
 	picker = hub._picker
 	scroll = picker._scroll
-	var current: Control = picker.row_for(hub.selected_key())
-	_check(page.visible and current != null and picker.rows[picker.selected] == current, "The reopened picker has the current chapter open")
+	var current: Control = picker.tile_for(hub.selected_key())
+	_check(page.visible and current != null and current.is_current(), "The reopened picker rings the current chapter")
 	_check(current != null and scroll.get_global_rect().grow(0.5).encloses(current.get_global_rect()), "The reopened picker starts at the current chapter")
 	# Back, Escape and Android Back close it without choosing.
 	var back := _find_button(page, "Back")
@@ -264,19 +262,17 @@ func _hub() -> void:
 	await _settle()
 	await _settle()
 	var focused := root.gui_get_focus_owner()
-	_check(page.visible and focused != null and focused.name == "ChapterLine", "ui_accept opens the picker with focus on the current chapter line")
+	_check(page.visible and focused != null and focused.name == "TileButton" and focused.get_parent() == hub._picker.tile_for(hub.selected_key()), "ui_accept opens the picker with focus on the current chapter's tile")
+	_action("ui_right", true)
+	_action("ui_right", false)
+	await _settle()
 	var next := root.gui_get_focus_owner()
-	for step in range(3):
-		if next != null and next.name == "WorldPlay": break
-		_action("ui_down", true)
-		_action("ui_down", false)
-		await _settle()
-		next = root.gui_get_focus_owner()
-	_check(next != null and next != focused and next.name == "WorldPlay", "Arrow keys move on to the opened chapter button")
+	_check(next != null and next != focused and next.name == "TileButton", "Arrow keys move on to another tile")
+	var chosen := str(next.get_parent().get_meta("chapter_key")) if next != null and next.name == "TileButton" else ""
 	_action("ui_accept", true)
 	_action("ui_accept", false)
 	await _settle()
-	_check(next != null and hub.selected_key() == str(next.get_meta("completion_chapter")) and not page.visible and choice.has_focus(), "Accept chooses the focused chapter and focus returns to the chapter button")
+	_check(hub.selected_key() == chosen and not page.visible and choice.has_focus(), "Accept chooses the focused chapter and focus returns to the chapter button")
 	_check(hosted.is_empty(), "Choosing never hosts by itself")
 	var host_button: Button = null
 	for button: Button in hub._right_column.find_children("*", "Button", true, false):
@@ -327,9 +323,9 @@ func _hub() -> void:
 		back = _find_button(hub._picker_page, "Back")
 		_check(screen.encloses(inside) and screen.encloses(back.get_global_rect()) and back.get_global_rect().position.y >= inside.position.y and back.get_global_rect().end.y <= inside.end.y, "The picker and its Back fit at " + str(size))
 		var overflow := false
-		for row: Control in picker.rows:
+		for row: Control in picker.tiles:
 			overflow = overflow or row.get_global_rect().end.x > inside.end.x + 0.5
-		_check(not overflow, "Lines stay inside the picker at " + str(size))
+		_check(not overflow, "Tiles stay inside the picker at " + str(size))
 		hub.close_chapter_picker()
 	root.size = Vector2i(1280, 720)
 	await _settle()

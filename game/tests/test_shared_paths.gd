@@ -1716,7 +1716,7 @@ func _unread_dots() -> void:
 		_check(_found("(?i)(unread|dot)[^\\n]*f4d77b|f4d77b[^\\n]*(unread|dot)", source) == 0, "%s paints the unread dot's yellow itself: make the dot with kit/unread_dot.gd" % path)
 		_check(_found("\"UnreadDot\"", source) == 0 and _found("\"WhatsNewDot\"", source) <= int(path == "res://presentation/whats_new_card.gd") * 4, "%s names an unread dot itself: UnreadDot.show_on or UnreadDot.make" % path)
 		if source.contains("preload(\"" + kit + "\")"): users += 1
-	for path: String in ["res://presentation/home_menu.gd", "res://presentation/wardrobe_page.gd", "res://presentation/world_picker.gd", "res://presentation/duels/duels_screen.gd", "res://presentation/friends_screen.gd", "res://presentation/room_hub_screen.gd"]:
+	for path: String in ["res://presentation/home_menu.gd", "res://presentation/wardrobe_page.gd", "res://presentation/world_picker_tile.gd", "res://presentation/duels/duels_screen.gd", "res://presentation/friends_screen.gd", "res://presentation/room_hub_screen.gd"]:
 		_check(_sources.get(path, "").contains("preload(\"" + kit + "\")"), "%s shows unread news without the kit dot" % path)
 	_check(users >= 6, "The unread dot has its screens")
 
@@ -1739,6 +1739,11 @@ func _loads() -> void:
 	_check(_found(joined, "const A = preload(\"res://a.glb\")\nconst B = preload(\"res://b.tres\")\nconst C = preload(\"res://c.gd\")\n") == 2, "A preloaded model or resource is found")
 	for path: String in _sources:
 		if not path.begins_with("res://tests/"): _check(_found(joined, str(_sources[path])) == 0, "%s preloads a model, scene or resource: fetch it through services/lazy_scripts.gd" % path)
+	# A deferred add_child is lost when a load's wait runs it while the parent is busy (lazy_scripts.gd add_later).
+	var deferred_add := "\\badd_child\\.call_deferred\\b|\\badd_child\\.bind\\b"
+	_check(_found(deferred_add, "tree.root.add_child.call_deferred(x)\nLazyScripts.add_later(tree.root, x)\n") == 1, "A deferred add is found")
+	for path: String in _sources:
+		if not path.begins_with("res://tests/"): _check(_found(deferred_add, str(_sources[path])) == 0, "%s defers an add_child: use services/lazy_scripts.gd add_later()" % path)
 	var loader: String = _sources.get(LOADER, "")
 	_check(loader.contains("static var _inflight := \"\"") and _found("ResourceLoader\\.load\\(", loader) == 2 and loader.contains("if _inflight.is_empty() or _starter == id:"), "The loader runs one load at a time; only a load inside a load runs on its own thread")
 

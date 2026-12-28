@@ -115,7 +115,7 @@ static func _renderer() -> void:
 	made.name = NODE_NAME
 	made.process_mode = Node.PROCESS_MODE_ALWAYS
 	# The root may be busy adding or removing the screen that asked.
-	tree.root.add_child.call_deferred(made)
+	LazyScripts.add_later(tree.root, made)
 	_node = weakref(made)
 
 func _process(delta: float) -> void:

@@ -2,27 +2,25 @@ extends Control
 ## The chapter browser: World > Chapter > Stage, drawn as a book in two volumes.
 ## Worlds: volume one Flora and Fauna (a paper cover with chapter pictures) and
 ## volume two Space (a night cover marked Coming, its pages shut), of equal size.
-## Flora and Fauna opened: a table of contents, number, name, dotted leader and
-## one dot per stage, part one Free to play, part two Full Journey, chips on top
-## keeping Space one tap away. A chosen chapter opens in place: its picture,
-## its stage count and a wide Play, which opens it as the Chapters page does;
-## every other line keeps its place. Chapter names, stage counts and access come
+## Flora and Fauna opened: a grid of level pictures, four across
+## (world_picker_tile.gd), chips on top keeping Space one tap away. A tap on a
+## picture is that level's Play, as the Chapters page does it. All twelve fit
+## without scrolling; more scroll. Chapter names, stage counts and access come
 ## from the chapter registry through the picker's entries.
 ## The one chapter picker of every flow (Play Solo, hosting a room, a duel):
 ## the screen hands it a WorldPickerConfig for its mode, chapters, progress, Play
 ## and Hard. Locked chapters carry a lock and say why; a done chapter shows a
 ## tick; Hard has its chip and marks. Reduce motion: no fades or wobble.
-## A screen turns on the other parts (world_picker_config.gd): a small picture on
-## each line, this phone's best times and the Continue card (world_picker_continue.gd).
+## A screen hands in the other parts (world_picker_config.gd): this phone's best
+## times, the current level, and the runs under way.
 const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
 const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
-const ChapterIndex = preload("res://content/chapters/index.gd")
-const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
 const UnreadMarks = preload("res://services/unread_marks.gd")
 const UnreadSources = preload("res://services/unread_sources.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
+const Tile = preload("res://presentation/world_picker_tile.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
@@ -34,14 +32,12 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 static var HEADING: Font = _weighted(preload("res://assets/fonts/fredoka.ttf"))
 static var BODY: Font = _weighted(preload("res://assets/fonts/nunito.ttf"))
 const LOCK_ICON = preload("res://assets/ui/social/lock.svg")
-const CHECK_ICON = preload("res://assets/ui/check.svg")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
 const CoverArt = preload("res://presentation/kit/world_cover_art.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const WorldPickerMulti = preload("res://presentation/world_picker_multi.gd")
-const ContinueCard = preload("res://presentation/world_picker_continue.gd")
 
 const FLORA := "flora"
 const SPACE := "space"
@@ -57,20 +53,24 @@ const PAPER_MUTED := Color("5d6e66")
 const NIGHT := Color("121c3c")
 const NIGHT_EDGE := Color("3e508c")
 const NIGHT_INK := Color("b0bee2")
-const SELECTED_ROW := Color("1b443e")
 ## Hard on (hard_mode_view.gd lit colours): the header's tint and its lit line.
 const HARD_TINT := Color("1b4541")
 const HARD_TITLE := Color("8fb7a9")
-const RUN_STRIP := Color(0.04, 0.13, 0.13, 0.84)
 const MARGIN := 22
-const ROW_HEIGHT := 74.0
-## The small picture on a line, 16:9 like the pictures.
-const ROW_PICTURE := Vector2(104, 58)
+## The grid: four across, its gaps, and a tile's least and most height (of its width).
+const COLUMNS := 4
+const GAP := Vector2i(15, 12)
+## Under the last row, the room a waiting run's strip reaches into.
+const FOOT := 12
+const LEAST_HEIGHT := 150.0
+const MOST_SHAPE := 0.7
+## A second tap on the same button this soon after the first is the same tap.
+const SAME_TAP_MSEC := 500
 ## Icons on a button never draw larger than this, whatever size their texture is.
 const ICON_SIZE := 22
 
 var config: WorldPickerConfig
-## The chapters shown, one line each, in the picker's order.
+## The chapters shown, one tile each, in the picker's order.
 var entries: Array[Dictionary] = []
 var marks: Dictionary = {}
 var reduced_motion := false
@@ -78,10 +78,8 @@ var reduced_motion := false
 var coming_soon: Label
 ## "worlds", "flora" (the contents) or "space".
 var state := "worlds"
-## The chapter opened in place, -1 for none.
-var selected := -1
-## The contents' rows (one per chapter), and the two covers on the worlds page.
-var rows: Array[PanelContainer] = []
+## The grid's tiles (one per chapter), and the two covers on the worlds page.
+var tiles: Array[Tile] = []
 var covers: Dictionary = {}
 var _body: Control
 var _heading: Label
@@ -91,7 +89,10 @@ var _hard_chip: Button
 var _tint: ColorRect
 var _tint_rule: Control
 var _wide := false
-var _details: Dictionary = {}
+var _grid: GridContainer
+var _closing: MarginContainer
+var _launched := ""
+var _launched_at := 0
 var _tween: Tween
 var _letter: Control
 
@@ -148,21 +149,20 @@ func _init(setup: WorldPickerConfig = null) -> void:
 	state = config.start
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# The lines shown are seen once the picker is left (or a chapter started): their dots stay while it is up.
+	# The tiles shown are seen once the picker is left (or a chapter started): their dots stay while it is up.
 	tree_exiting.connect(func() -> void: UnreadMarks.shared().commit_glances(UnreadSources.CHAPTERS))
 
 ## Every flow shows the same order and one line per chapter.
 static func _arranged(items: Array[Dictionary]) -> Array[Dictionary]:
 	return one_per_chapter(items)
 
-## Draws `items` (a changed chapter list) on the page shown, keeping the open line.
+## Draws `items` (a changed chapter list) on the page shown.
 func set_entries(items: Array[Dictionary]) -> void:
-	var open_key := str(entries[selected].key) if selected >= 0 and selected < entries.size() else ""
 	config.entries = items
 	entries = _arranged(items)
 	if not is_node_ready() or config.mode == WorldPickerConfig.QUEUE: return
+	config.scroll = scrolled()
 	_show(state)
-	if state == FLORA and _index_of(open_key) >= 0: select_chapter(_index_of(open_key))
 
 ## The page's full-screen ground: Main freezes the world behind it (overlay_shade).
 var ground: ColorRect
@@ -375,10 +375,8 @@ func _swap(next: String) -> void:
 	for child: Node in _body.get_children():
 		_body.remove_child(child)
 		child.queue_free()
-	rows.clear()
+	tiles.clear()
 	covers.clear()
-	_details.clear()
-	selected = -1
 	state = next
 	_heading.text = "Worlds" if next == "worlds" else str(TITLES[next])
 
@@ -566,478 +564,176 @@ func _build_contents() -> void:
 	_scroll.follow_focus = false
 	_body.add_child(_scroll)
 	ThemeRules.touch_scroll(_scroll)
-	var gutter := MarginContainer.new()
-	gutter.mouse_filter = Control.MOUSE_FILTER_PASS
-	gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gutter.add_theme_constant_override("margin_right", 10)
-	gutter.add_theme_constant_override("margin_bottom", 16)
-	_scroll.add_child(gutter)
 	var list := VBoxContainer.new()
 	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 0)
-	gutter.add_child(list)
+	_scroll.add_child(list)
+	# Room round the grid for the current tile's ring, and under it for a strip's reach.
+	var gutter := MarginContainer.new()
+	gutter.mouse_filter = Control.MOUSE_FILTER_PASS
+	gutter.add_theme_constant_override("margin_left", 3)
+	gutter.add_theme_constant_override("margin_top", 3)
+	gutter.add_theme_constant_override("margin_right", 3)
+	gutter.add_theme_constant_override("margin_bottom", FOOT)
+	list.add_child(gutter)
+	_grid = GridContainer.new()
+	_grid.name = "WorldGrid"
+	_grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	_grid.columns = COLUMNS
+	_grid.add_theme_constant_override("h_separation", GAP.x)
+	_grid.add_theme_constant_override("v_separation", GAP.y)
+	gutter.add_child(_grid)
 	var done := finished(entries, marks, config.variant())
-	var card := ContinueCard.build(self)
-	if card != null: list.add_child(card)
+	var current := config.current if not config.current.is_empty() else config.open_key
 	for i in range(entries.size()):
-		var row := _row(i, bool(done.get(str(entries[i].key), false)))
-		rows.append(row)
-		list.add_child(row)
-	# One quiet closing line that scrolls with the chapters.
+		var tile := _tile(i, bool(done.get(str(entries[i].key), false)), current)
+		tiles.append(tile)
+		_grid.add_child(tile)
+	# One quiet closing line under the grid.
 	coming_soon = _text(PlayerCopy.CHAPTERS_COMING_SOON, 18, Color("9dbeb4"))
 	coming_soon.name = "ChaptersComingSoon"
 	coming_soon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	coming_soon.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	coming_soon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	coming_soon.visible = not entries.is_empty()
-	var closing := MarginContainer.new()
-	closing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	closing.add_theme_constant_override("margin_top", 22)
-	closing.add_child(coming_soon)
-	list.add_child(closing)
+	_closing = MarginContainer.new()
+	_closing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_closing.add_theme_constant_override("margin_top", 2)
+	_closing.add_child(coming_soon)
+	_closing.visible = not entries.is_empty()
+	coming_soon.visible = _closing.visible
+	list.add_child(_closing)
+	_scroll.resized.connect(_size_tiles)
+	_size_tiles()
+	_open_at.call_deferred(_scroll, config.scroll)
 
-func _row(index: int, done: bool) -> PanelContainer:
+func _tile(index: int, done: bool, current: String) -> Tile:
 	var item := entries[index]
-	var paid := bool(item.get("premium", false))
-	var locked := bool(item.get("locked", false))
-	var row := PanelContainer.new()
-	row.name = "Chapter_" + str(item.key).get_slice("@", 0)
-	row.set_meta("chapter_key", str(item.key))
-	row.set_meta("full_journey_locked", locked)
-	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	row.add_theme_stylebox_override("panel", _row_style(false))
-	var column := VBoxContainer.new()
-	column.mouse_filter = Control.MOUSE_FILTER_PASS
-	column.add_theme_constant_override("separation", 0)
-	row.add_child(column)
-	var head := Button.new()
-	head.name = "ChapterLine"
-	head.flat = true
-	head.focus_mode = Control.FOCUS_ALL
-	head.custom_minimum_size.y = ROW_HEIGHT
-	head.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-		head.add_theme_stylebox_override(state_name, _flat(Color(1, 1, 1, 0.05) if state_name in ["hover", "pressed", "hover_pressed"] else Color.TRANSPARENT))
-	head.pressed.connect(select_chapter.bind(index))
-	column.add_child(head)
-	var line := HBoxContainer.new()
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	line.add_theme_constant_override("separation", 10)
-	line.offset_left = 4
-	line.offset_right = -4
-	head.add_child(line)
-	var number := _text(str(index + 1), 40, Color("7fa89c"), HEADING)
-	number.name = "Number"
-	number.custom_minimum_size.x = 46
-	number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(number)
-	if config.row_pictures: line.add_child(_row_picture(str(item.key), locked))
-	var title := _text(str(item.get("title", item.key)), 24, PAPER, HEADING)
-	title.name = "Title"
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(title)
-	var chain_key := ChapterUnlocks.chain_key(str(item.key))
-	if not chain_key.is_empty() and (chain_key in config.news or bool(item.get("news", false))):
-		var news := UnreadDot.make()
-		news.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(news)
-		UnreadMarks.shared().glance(UnreadSources.CHAPTERS, [chain_key])
-	# A locked chapter keeps its lock beside the name; the opened line says why.
-	if locked:
-		var lock := TextureRect.new()
-		lock.name = "RowLock"
-		lock.texture = LOCK_ICON
-		lock.custom_minimum_size = Vector2(20, 20)
-		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lock.self_modulate = GOLD
-		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		line.add_child(lock)
-	# The done tick, then the Hard mark (_hard_mark): both follow the name.
-	var tick := TextureRect.new()
-	tick.name = "ChapterDone"
-	tick.texture = CHECK_ICON
-	tick.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tick.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tick.custom_minimum_size = Vector2(24, 24)
-	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tick.self_modulate = MINT
-	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tick.visible = done
-	line.add_child(tick)
-	var leader := DottedLeader.new()
-	leader.name = "Leader"
-	leader.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	leader.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(leader)
-	var best := str(config.bests.get(str(item.key), "")) if config.show_bests else ""
-	if not config.show_bests:
-		var dots := StageDots.new()
-		dots.name = "Dots"
-		dots.count = maxi(int(item.get("stage_count", 1)), 1)
-		dots.filled = dots.count if done else 0
-		dots.color = GOLD if paid else MINT
-		dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dots.custom_minimum_size = Vector2(dots.count * 15.0, 16)
-		dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(dots)
-	elif not best.is_empty():
-		var time := _text(best, 24, MINT, HEADING)
-		time.name = "BestTime"
-		time.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(time)
-	line.resized.connect(_fit_title.bind(line))
-	if locked: line.modulate.a = 0.6
-	var detail := VBoxContainer.new()
-	detail.name = "Detail"
-	detail.visible = false
-	detail.mouse_filter = Control.MOUSE_FILTER_PASS
-	detail.add_theme_constant_override("separation", 8)
-	column.add_child(detail)
-	_details[index] = detail
-	_hard_mark(row, str(item.key))
-	_name_line(row, index, done)
-	return row
+	var key := str(item.key)
+	var chain_key := ChapterUnlocks.chain_key(key)
+	var news := not chain_key.is_empty() and (chain_key in config.news or bool(item.get("news", false)))
+	if news: UnreadMarks.shared().glance(UnreadSources.CHAPTERS, [chain_key])
+	var tile := Tile.new(item, {"number": index + 1, "done": done, "current": key == current,
+		"play_mark": config.mode == WorldPickerConfig.SOLO, "best": str(config.bests.get(key, "")),
+		"hard_mode": config.hard, "hard_look": _hard_look(key), "news": news,
+		"playing": _run(config.playing, key), "waiting": _run(config.waiting, key),
+		"action": config.action_text(), "reduced_motion": reduced_motion, "heading": HEADING, "body": BODY})
+	# Acts on release, so a drag that starts on a tile scrolls the grid instead.
+	tile.open_button.pressed.connect(_once.bind("play " + key, _play.bind(key)))
+	if tile.run_button != null: tile.run_button.pressed.connect(_once.bind("run " + key, _continue_run.bind(key)))
+	if tile.letter_button != null: tile.letter_button.pressed.connect(open_letter.bind(index))
+	for button: Button in [tile.open_button, tile.run_button, tile.letter_button]:
+		if button != null: button.focus_entered.connect(_keep_in_view.bind(tile))
+	return tile
 
-## A line's small picture, loaded by the thumbnail shelf. Its corners are baked
-## into the file, so a scrolling list clips nothing; a locked chapter's is greyed.
-func _row_picture(key: String, locked: bool) -> Control:
-	var frame := Panel.new()
-	frame.name = "RowPictureFrame"
-	frame.custom_minimum_size = ROW_PICTURE
-	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Seen only until the picture arrives.
-	frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color.TRANSPARENT, 8))
-	var art := TextureRect.new()
-	art.name = "RowPicture"
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ThumbnailShelf.fill(art, Thumbnails.small_path(key), not reduced_motion)
-	if locked:
-		art.self_modulate = ChapterArt.LOCKED_PICTURE_TINT
-		art.material = ChapterArt.locked_picture_material()
-	frame.add_child(art)
-	return frame
+## Four across; three rows fill the page's height, so twelve levels fit without scrolling.
+func _size_tiles() -> void:
+	if not is_instance_valid(_grid) or not is_instance_valid(_scroll): return
+	# The scroll bar's room is always kept: tiles that filled it would widen the scroller as the bar came, then again, for ever.
+	var bar := maxf(_scroll.get_v_scroll_bar().get_combined_minimum_size().x, 7.0)
+	var width := floorf((_scroll.size.x - 6.0 - bar - GAP.x * (COLUMNS - 1)) / COLUMNS)
+	if width < 1.0: return
+	# Three rows and the closing line under them fill the page.
+	var closing := _closing.get_combined_minimum_size().y if _closing.visible else 0.0
+	var height := floorf((_scroll.size.y - 3.0 - FOOT - GAP.y * 2 - closing) / 3.0)
+	height = clampf(height, LEAST_HEIGHT, maxf(LEAST_HEIGHT, floorf(width * MOST_SHAPE)))
+	for tile: Tile in tiles: tile.custom_minimum_size = Vector2(width, height)
 
-## A long name takes a second line where the screen is too narrow for it.
-func _fit_title(line: HBoxContainer) -> void:
-	var title := line.get_node("Title") as Label
-	var taken := 0.0
-	var shown := 0
-	for child: Control in line.get_children():
-		if not child.visible: continue
-		shown += 1
-		if child != title: taken += child.get_combined_minimum_size().x
-	var natural := title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
-	var room := line.size.x - taken - line.get_theme_constant("separation") * (shown - 1)
-	title.custom_minimum_size.x = clampf(ceilf(natural) + 1.0, 0.0, maxf(room, 120.0))
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+## Once the grid is laid out: the scroll it had, then the current level in view, and the tiles settle.
+func _open_at(scroll: ScrollContainer, at: int) -> void:
+	if not is_inside_tree(): return
+	for tile: Tile in tiles: tile.settle()
+	# A signal, not an await: a picker freed before the next frame is simply dropped.
+	get_tree().process_frame.connect(_reveal.bind(scroll.get_instance_id(), at), CONNECT_ONE_SHOT)
 
-## What a screen reader says for a line, whose labels sit on one bare button.
-func _name_line(row: PanelContainer, index: int, done: bool) -> void:
-	var item := entries[index]
-	var words: Array[String] = [str(item.get("title", item.key))]
-	if bool(item.get("locked", false)): words.append(_access(item))
-	if done: words.append("done")
-	var time := row.find_child("BestTime", true, false) as Label
-	if time != null: words.append("%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, time.text])
-	(row.find_child("ChapterLine", true, false) as Button).accessibility_name = " · ".join(words)
+func _reveal(scroll_id: int, at: int) -> void:
+	if not is_instance_valid(_scroll) or _scroll.get_instance_id() != scroll_id or not _scroll.is_inside_tree(): return
+	if at >= 0: _scroll.scroll_vertical = at
+	for tile: Tile in tiles:
+		if tile.is_current(): _scroll.ensure_control_visible(tile)
 
-func _row_style(open: bool) -> StyleBoxFlat:
-	var style := _flat(SELECTED_ROW if open else Color.TRANSPARENT)
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	style.content_margin_bottom = 16 if open else 0
-	style.border_width_bottom = 0 if open else 1
-	style.border_color = Color("1d3f3c")
-	return style
+## Where the grid is scrolled to, -1 on a page without one.
+func scrolled() -> int:
+	return _scroll.scroll_vertical if state == FLORA and is_instance_valid(_scroll) else -1
 
-## Opens chapter `index` in place (its picture, stage count and Play) and
-## closes the one open before; -1 closes it. Every other line keeps its place.
-func select_chapter(index: int) -> void:
-	if state != "flora" or index < -1 or index >= entries.size(): return
-	if index == selected: index = -1
-	if selected >= 0: _set_open(selected, false)
-	selected = index
-	if index >= 0:
-		_set_open(index, true)
-		_reveal_row.call_deferred(rows[index])
+## A keyboard's focus brings its tile into view; a finger's press moves nothing.
+func _keep_in_view(tile: Control) -> void:
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _scroll.ensure_control_visible(tile)
 
-## The line of `key`, if shown.
-func row_for(key: String) -> PanelContainer:
-	for row: PanelContainer in rows:
-		if str(row.get_meta("chapter_key", "")) == key: return row
+## The tile of `key`, if shown.
+func tile_for(key: String) -> Tile:
+	for tile: Tile in tiles:
+		if str(tile.get_meta("chapter_key", "")) == key: return tile
 	return null
 
-## Opens `key`'s line, scrolls it into view and gives its head focus, so the
-## current choice is where the list opens and a keyboard can reach it at once.
+## Scrolls `key`'s tile into view and gives it focus, so the current choice is
+## where the grid opens and a keyboard can reach it at once.
 func open_chapter(key: String) -> void:
-	if state != FLORA: return
-	var index := _index_of(key)
-	if index < 0: return
-	if selected != index: select_chapter(index)
+	if state != FLORA or tile_for(key) == null: return
 	await get_tree().process_frame
-	if not is_instance_valid(self) or index >= rows.size() or not is_visible_in_tree(): return
-	await _reveal_row(rows[index])
-	if index >= rows.size(): return
-	var head := rows[index].find_child("ChapterLine", true, false) as Control
-	if head != null: head.grab_focus()
+	await get_tree().process_frame
+	if not is_instance_valid(self) or not is_visible_in_tree(): return
+	var tile := tile_for(key)
+	if tile == null: return
+	_scroll.ensure_control_visible(tile)
+	tile.open_button.grab_focus()
 
 func _index_of(key: String) -> int:
 	for i in range(entries.size()):
 		if str(entries[i].key) == key: return i
 	return -1
 
-## Brings an opened line into view with the whole line above it still showing,
-## so the list never starts on a cut-off line. When both cannot fit, the opened
-## line wins its top.
-func _reveal_row(row: Control) -> void:
-	if not is_instance_valid(row) or not is_instance_valid(_scroll) or not row.is_inside_tree(): return
-	await get_tree().process_frame
-	if not is_instance_valid(row) or not is_instance_valid(_scroll): return
-	var top := row.global_position.y - _scroll.global_position.y + float(_scroll.scroll_vertical)
-	var bottom := top + row.size.y
-	var page := _scroll.size.y
-	# The line above starts at the previous chapter's top (a part header may sit between).
-	var at := rows.find(row)
-	var above := top - ROW_HEIGHT
-	if at > 0: above = rows[at - 1].global_position.y - _scroll.global_position.y + float(_scroll.scroll_vertical)
-	var view := float(_scroll.scroll_vertical)
-	if above < view: _scroll.scroll_vertical = maxi(0, int(above))
-	elif bottom > view + page: _scroll.scroll_vertical = maxi(0, int(minf(bottom - page, above)))
-
-## The button that starts `key`'s chapter: its Play once the line is open, else
-## the line's head (a confirm card returns focus to it).
+## The button that starts `key`'s chapter (a confirm card returns focus to it).
 func opener_for(key: String) -> Control:
-	var row := row_for(key)
-	if row == null: return null
-	var play := row.find_child("WorldPlay", true, false) as Control
-	return play if play != null and play.is_visible_in_tree() else row.find_child("ChapterLine", true, false) as Control
+	var tile := tile_for(key)
+	return null if tile == null else tile.open_button
 
-## Completion ticks and dots from ChapterCompletion.chapters(), restyled in
-## place: nothing is rebuilt, since Play Solo refreshes on a timer.
+## Completion ticks from ChapterCompletion.chapters(), restyled in place:
+## nothing is rebuilt, since Play Solo refreshes on a timer.
 func refresh_marks(chapter_marks: Dictionary) -> void:
 	marks = chapter_marks
 	var done := finished(entries, marks, config.variant())
-	for index in range(rows.size()):
-		var item := entries[index]
-		var complete := bool(done.get(str(item.key), false))
-		var row := rows[index]
-		(row.find_child("ChapterDone", true, false) as Control).visible = complete
-		var dots := row.find_child("Dots", true, false) as StageDots
-		if dots != null:
-			dots.filled = dots.count if complete else 0
-			dots.queue_redraw()
-		_name_line(row, index, complete)
-		var caption := row.find_child("Caption", true, false) as Label
-		if caption != null: caption.text = _caption(item, complete)
-		var play := row.find_child("WorldPlay", true, false) as Button
-		if play != null: play.set_meta("chapter_complete", complete)
+	for tile: Tile in tiles: tile.set_done(bool(done.get(str(tile.get_meta("chapter_key")), false)))
 
-## A changed Continue card takes the old one's place; the lines are kept.
-func refresh_resume(resume: Dictionary) -> void:
-	if resume == config.resume: return
-	config.resume = resume
-	if state != FLORA or not is_instance_valid(_scroll): return
-	var list := _scroll.get_child(0).get_child(0) as VBoxContainer
-	var old := list.get_node_or_null("ContinueCard")
-	if old != null:
-		list.remove_child(old)
-		old.queue_free()
-	var card := ContinueCard.build(self)
-	if card == null: return
-	list.add_child(card)
-	list.move_child(card, 0)
+## The ring moves to `key` ("" for none); the tiles are kept.
+func refresh_current(key: String) -> void:
+	if key == config.current: return
+	config.current = key
+	for tile: Tile in tiles: tile.set_current(str(tile.get_meta("chapter_key")) == key)
 
 ## Hard marks from HardMode.states(), restyled in place.
 func refresh_hard(states: Dictionary) -> void:
 	config.hard_states = states.duplicate(true)
-	for row: PanelContainer in rows: _hard_mark(row, str(row.get_meta("chapter_key")))
+	for tile: Tile in tiles: tile.set_hard(_hard_look(str(tile.get_meta("chapter_key"))))
 
-## The Hard mark beside a line's tick: shown once that hard play is open or
-## done, gone while it is locked (or where the flow has no Hard).
-func _hard_mark(row: PanelContainer, key: String) -> void:
-	var line := row.find_child("ChapterLine", true, false).get_child(0) as HBoxContainer
-	var mark := line.get_node_or_null("HardMark") as HardModeView.Mark
-	var shown := ""
-	if config.has_hard() and config.hard_states.get(key) is Dictionary:
-		shown = str(config.hard_states[key].get(config.hard, HardMode.LOCKED))
-	if shown.is_empty() or shown == HardMode.LOCKED:
-		if mark != null:
-			line.remove_child(mark)
-			mark.queue_free()
-		return
-	if mark == null:
-		mark = HardModeView.mark(config.hard, shown, 24.0)
-		mark.name = "HardMark"
-		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(mark)
-		line.move_child(mark, line.get_node("ChapterDone").get_index() + 1)
-	else:
-		mark.set_look(shown)
+## The Hard mark's state on a tile, "" where the flow has no Hard.
+func _hard_look(key: String) -> String:
+	if not config.has_hard() or not config.hard_states.get(key) is Dictionary: return ""
+	return str(config.hard_states[key].get(config.hard, HardMode.LOCKED))
 
 func _hard_toggled(on: bool) -> void:
 	config.hard_on = on
 	if config.on_hard.is_valid(): config.on_hard.call(on)
 
-func _set_open(index: int, open: bool) -> void:
-	var row := rows[index]
-	var detail: VBoxContainer = _details[index]
-	row.add_theme_stylebox_override("panel", _row_style(open))
-	var head := row.get_child(0).get_child(0) as Button
-	var line := head.get_child(0) as HBoxContainer
-	(line.get_node("Number") as Label).add_theme_color_override("font_color", GOLD if open else Color("7fa89c"))
-	(line.get_node("Title") as Label).add_theme_font_size_override("font_size", 30 if open else 24)
-	var dots := line.get_node_or_null("Dots") as Control
-	if dots != null: dots.visible = not open
-	# A best time stays at the line's end, so its leader stays with it.
-	(line.get_node("Leader") as Control).visible = not open or line.has_node("BestTime")
-	_fit_title(line)
-	if open and detail.get_child_count() == 0: _fill_detail(index, detail)
-	detail.visible = open
-	if open and not reduced_motion:
-		detail.modulate.a = 0.0
-		create_tween().tween_property(detail, "modulate:a", 1.0, 0.2)
-
-func _fill_detail(index: int, detail: VBoxContainer) -> void:
-	var item := entries[index]
-	var locked := bool(item.get("locked", false))
-	var done := bool(finished(entries, marks, config.variant()).get(str(item.key), false))
-	var frame := ChapterArt.picture_frame(Vector2(0, clampf(size.y * 0.4, 150.0, 340.0)), 12)
-	frame.name = "Picture"
-	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame.add_theme_stylebox_override("panel", _flat(Color("142e2d"), Color("2a5552"), 12, 2))
-	var art := frame.get_child(0) as TextureRect
-	art.name = "LevelPicture"
-	ThumbnailShelf.fill(art, Thumbnails.path(str(item.key)))
-	ChapterArt.focus_picture(frame, float(ChapterIndex.data(str(item.key)).get("thumbnail_focus", 0.5)))
-	# A locked chapter's picture is dimmed and mostly grey, never brighter than owned art.
-	if locked:
-		art.self_modulate = ChapterArt.LOCKED_PICTURE_TINT
-		art.material = ChapterArt.locked_picture_material()
-	var waiting := _run_waiting(str(item.key))
-	if not waiting.is_empty(): frame.add_child(_run_strip(str(item.key), waiting))
-	detail.add_child(frame)
-	var caption := _text(_caption(item, done), 18, GOLD if locked else MINT)
-	caption.name = "Caption"
-	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var line := HBoxContainer.new()
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override("separation", 12)
-	line.add_child(caption)
-	if not Registry.letter(str(item.key)).is_empty(): line.add_child(_letter_button(index, bool(item.get("letter_readable", false))))
-	detail.add_child(line)
-	var go := _pill(config.button_text(), Color("c9cbb0") if locked else PAPER, UiTokens.INK, 26)
-	go.name = "WorldPlay"
-	go.icon = LOCK_ICON if locked else preload("res://assets/ui/play-circle.svg")
-	go.add_theme_constant_override("icon_max_width", 30)
-	go.add_theme_constant_override("h_separation", 10)
-	go.custom_minimum_size = Vector2(0, 68)
-	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	go.accessibility_name = str(item.get("title", item.key)) + " · " + (_access(item) if locked else config.action_text())
-	go.set_meta("completion_chapter", str(item.get("mark", item.key)))
-	go.set_meta("completion_variant", config.variant())
-	go.set_meta("chapter_complete", done)
-	# Acts on release, so a drag that starts on it scrolls the list instead.
-	go.pressed.connect(_play_selected)
-	detail.add_child(go)
-
-## A solo run waiting in the mode the chip is not on, from the screen: {mode, stage, stages} or {}.
-func _run_waiting(key: String) -> Dictionary:
-	if not config.waiting.is_valid(): return {}
-	var run: Variant = config.waiting.call(key)
+## A run under way, as the screen tells it: {mode, stage, stages} or {}.
+func _run(source: Callable, key: String) -> Dictionary:
+	if not source.is_valid(): return {}
+	var run: Variant = source.call(key)
 	if not run is Dictionary or str(run.get("mode", "")) not in ["hard", "normal"]: return {}
 	return run
 
-## The strip along the picture's bottom: "Hard run · stage 2 of 2" and Continue Hard (or the Normal pair).
-func _run_strip(key: String, run: Dictionary) -> PanelContainer:
-	var hard: bool = str(run.mode) == "hard"
-	var tone := HardModeView.SOLO_LIT if hard else MINT
-	var strip := PanelContainer.new()
-	strip.name = "RunStrip"
-	strip.set_meta("run_mode", str(run.mode))
-	strip.size_flags_vertical = Control.SIZE_SHRINK_END
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var back := _flat(RUN_STRIP)
-	back.content_margin_left = 12
-	back.content_margin_right = 12
-	back.content_margin_top = 8
-	back.content_margin_bottom = 8
-	strip.add_theme_stylebox_override("panel", back)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 12)
-	strip.add_child(row)
-	var pill := PanelContainer.new()
-	pill.name = "RunStripPill"
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var edge := _flat(Color.TRANSPARENT, tone, 16, 2)
-	edge.content_margin_left = 10
-	edge.content_margin_right = 12
-	edge.content_margin_top = 4
-	edge.content_margin_bottom = 4
-	pill.add_theme_stylebox_override("panel", edge)
-	var inside := HBoxContainer.new()
-	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inside.add_theme_constant_override("separation", 6)
-	pill.add_child(inside)
-	if hard: inside.add_child(HardModeView.mark(HardMode.SOLO, HardMode.OPEN, 20.0))
-	var words := _text((PlayerCopy.HARD_RUN_WAITING if hard else PlayerCopy.NORMAL_RUN_WAITING) % [int(run.stage), int(run.stages)], 18, tone if hard else PAPER)
-	words.name = "RunStripWords"
-	inside.add_child(words)
-	row.add_child(pill)
-	var spacer := Control.new()
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(spacer)
-	var go := _pill(PlayerCopy.HARD_CONTINUE if hard else PlayerCopy.NORMAL_CONTINUE, Color.TRANSPARENT, tone if hard else PAPER, 20)
-	go.name = "RunContinue"
-	go.custom_minimum_size = Vector2(200, 48)
-	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-		var outlined := go.get_theme_stylebox(state_name).duplicate() as StyleBoxFlat
-		outlined.bg_color = Color(tone, 0.16) if state_name in ["hover", "pressed", "hover_pressed"] else Color.TRANSPARENT
-		outlined.border_color = tone
-		outlined.set_border_width_all(2)
-		go.add_theme_stylebox_override(state_name, outlined)
-	go.accessibility_name = go.text
-	# Acts on release, so a drag that starts on it scrolls the list instead.
-	go.pressed.connect(_continue_run.bind(key))
-	row.add_child(go)
-	return strip
+## Runs a tile's action once for a double tap; a first tap acts at once.
+func _once(what: String, action: Callable) -> void:
+	var now := Time.get_ticks_msec()
+	if what == _launched and now - _launched_at < SAME_TAP_MSEC: return
+	_launched = what
+	_launched_at = now
+	action.call()
+
+func _play(key: String) -> void:
+	if config.play.is_valid(): config.play.call(key)
 
 func _continue_run(key: String) -> void:
 	if config.on_continue.is_valid(): config.on_continue.call(key)
-
-## The envelope beside the stage line: the chapter's letter, as About this chapter shows it.
-## A letter the player cannot read yet (ChapterUnlocks.letter_open) is greyed and faded; a tap does nothing.
-func _letter_button(index: int, readable: bool) -> Button:
-	var button := Button.new()
-	button.name = "ChapterLetterButton"
-	button.tooltip_text = "About this chapter"
-	button.accessibility_name = "About this chapter"
-	button.focus_mode = Control.FOCUS_ALL
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.custom_minimum_size = Vector2(64, 46)
-	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-		button.add_theme_stylebox_override(state_name, _flat(Color("f0e9d8").lightened(0.06) if state_name == "hover" else Color("f0e9d8"), Color.TRANSPARENT, 12))
-	var mark := EnvelopeMark.new()
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	button.add_child(mark)
-	if readable: button.pressed.connect(open_letter.bind(index))
-	else:
-		button.disabled = true
-		ChapterArt.fade_locked(button)
-	return button
 
 ## Lays chapter `index`'s letter over the picker; its Back tag takes it away again.
 func open_letter(index: int) -> void:
@@ -1057,47 +753,6 @@ func open_letter(index: int) -> void:
 func close_letter() -> void:
 	if is_instance_valid(_letter): _letter.queue_free()
 	_letter = null
-
-## The words naming a chapter's access: the screen's own note, else Full Journey or Free to play.
-func _access(item: Dictionary) -> String:
-	var note := str(item.get("note", ""))
-	return note if not note.is_empty() else "Full Journey" if bool(item.get("premium", false)) else "Free to play"
-
-## The opened line's caption: access, stage count and done.
-func _caption(item: Dictionary, done: bool) -> String:
-	var stages := maxi(int(item.get("stage_count", 1)), 1)
-	return "%s%s  ·  %s%s" % [_access(item), str(item.get("tag", "")), PlayerCopy.stage_count(stages), "  ·  done" if done else ""]
-
-func _play_selected() -> void:
-	if selected >= 0 and config.play.is_valid(): config.play.call(str(entries[selected].key))
-
-## A small envelope, the stand-in for About this chapter.
-class EnvelopeMark extends Control:
-	func _draw() -> void:
-		var box := Rect2(size * Vector2(0.28, 0.26), size * Vector2(0.44, 0.48))
-		var ink := Color("6e746c")
-		draw_rect(box, ink, false, 2.0)
-		draw_polyline(PackedVector2Array([box.position, box.position + Vector2(box.size.x * 0.5, box.size.y * 0.58), box.position + Vector2(box.size.x, 0)]), ink, 2.0, true)
-
-## A row of dots, one per stage, filled for the stages done.
-class StageDots extends Control:
-	var count := 1
-	var filled := 0
-	var color := Color("a6d9c4")
-	func _draw() -> void:
-		for i in range(count):
-			var at := Vector2(7.5 + i * 15.0, size.y * 0.5)
-			if i < filled: draw_circle(at, 4.5, color)
-			else: draw_arc(at, 3.6, 0.0, TAU, 20, Color(color, 0.7), 2.0, true)
-
-## The dotted line between a name and its dots.
-class DottedLeader extends Control:
-	func _draw() -> void:
-		var y := size.y * 0.5 + 6.0
-		var x := 0.0
-		while x < size.x:
-			draw_circle(Vector2(x + 1.0, y), 1.1, Color("3a6a62"))
-			x += 5.0
 
 # --- Flow ---
 
