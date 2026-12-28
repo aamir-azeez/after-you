@@ -360,7 +360,8 @@ var _journal_loader: RefCounted
 var _leave_after_load := false
 ## The Home button's leave, kept for a leave that waits on a load or a build.
 var _leave_home := false
-## Set by the pause card's way to the lobby: no talk starts by itself until the player taps Play.
+## Set by the pause card's way to the lobby: no talk or finale starts by itself until the player goes on from there
+## (Play or Resume, or Continue on a finished chapter).
 var _talk_waits := false
 ## Set as this screen closes: where the room lands (services/leave_route.gd), read by Main.
 var leave_target := ""
@@ -1727,6 +1728,12 @@ func _pairs() -> Array:
 func _begin() -> void:
 	if _room_context_lost: return
 	if online_session != null and online_session.busy(): return
+	if _talk_waits:
+		# The talk the lobby held back comes first.
+		_talk_waits = false
+		if level_talk.opens():
+			level_talk.opening(_begin)
+			return
 	_watch = {}
 	if not _reset_live():
 		return
@@ -1970,11 +1977,7 @@ func _turn_tap(action: String) -> void:
 
 func _run_turn_tap(action: String) -> void:
 	if action == "resume": _after_visible_wait(_resume_draft)
-	else:
-		var waited := _talk_waits
-		_talk_waits = false
-		if waited and level_talk.opens(): level_talk.opening(_begin)
-		else: _begin()
+	else: _begin()
 
 ## Whether the pips' steps and hops sound: in a turn being played, replayed or
 ## watched, and through an ending scene, whose pips walk and hop on their own.
@@ -2133,6 +2136,7 @@ func _tell_note() -> void:
 func _resume_draft() -> void:
 	if _room_context_lost: return
 	if online_session != null and online_session.busy(): return
+	_talk_waits = false
 	var draft: Dictionary = journey.draft()
 	# The unfinished turn was put aside: the stage waits on its card, ready to play.
 	if draft.is_empty() and not journey.read_only:
@@ -2968,6 +2972,7 @@ func _accept() -> void:
 
 func _after_accept() -> void:
 	level_talk.keep(str(review.get("recording_hash", "")), _review_said)
+	if journey.chapter_complete(): ending_flow.owe()
 	# The turn is saved or sent before anyone talks about it, so the friend never waits for that.
 	if bool(sim.snapshot().get("complete", false)): level_talk.stage_over(str(review.get("stage_id", "")), _after_talk)
 	else: _after_talk()
@@ -3417,17 +3422,21 @@ func _clear_reaction_view() -> void:
 
 func _show_completed() -> void:
 	_clear_reaction_view()
+	# A finale left for the lobby waits on Continue; a chapter finishing any other way holds nothing back.
+	var held := _finale_held()
+	if not held: _talk_waits = false
 	# A room the friend finished while this screen had it open finished on this
 	# visit too: their closing turn plays back first (when it can), then the
 	# ending, as on the phone that played it.
 	# Its own turn that was still sending when the room opened closed it: no playing it back as theirs.
 	# Any other turn still sending then was earlier: the friend closed the room since.
 	var unsent := online_session != null and not _unconfirmed_hash.is_empty()
-	if unsent and not _ending_due and not _pairs().is_empty() and _pairs()[-1].get("b", {}).get("recording_hash") == _unconfirmed_hash:
+	if not held and unsent and not _ending_due and not _pairs().is_empty() and _pairs()[-1].get("b", {}).get("recording_hash") == _unconfirmed_hash:
 		_note_own_finish()
-	elif online_session != null and (_saw_unfinished or unsent) and not _ending_due and ending_flow.offered():
+	elif not held and online_session != null and (_saw_unfinished or unsent) and not _ending_due and ending_flow.offered():
 		_completion_live = true
 		_ending_due = true
+		ending_flow.owe()
 		if _watch_turn(_closing_playback(), true): return
 	# A reopened chapter has no live simulation yet. Rebuild its final scene from
 	# the verified recording chain before presenting the completion card.
@@ -3470,7 +3479,7 @@ func _show_completed() -> void:
 	# A chapter finished just now plays its ending first, then its card.
 	# One left in the middle of its ending or its closing talk plays both from the top.
 	# A scene with the talk before it in it plays that itself.
-	if _talk_waits or (not _ending_due and not level_talk.left_off()): _draw_completed(finished_now)
+	if held or not (_ending_due or level_talk.left_off() or ending_flow.owed()): _draw_completed(finished_now and not held)
 	elif ending_flow.has_talk("before_ending"): _play_ending(finished_now)
 	else: level_talk.before_ending(_play_ending.bind(finished_now))
 
@@ -3479,7 +3488,30 @@ func _play_ending(finished_now: bool) -> void:
 
 ## The level's closing talk, then the finished chapter's card.
 func _finish_talk(finished_now: bool) -> void:
-	level_talk.closing(_draw_completed.bind(finished_now))
+	level_talk.closing(_finale_over.bind(finished_now))
+
+## The finale has played: it is owed no more, and a redraw of the card plays none of it again.
+func _finale_over(finished_now: bool) -> void:
+	ending_flow.owe(false)
+	_ending_due = false
+	_saw_unfinished = false
+	_unconfirmed_hash = ""
+	_draw_completed(finished_now)
+
+func _finale_held() -> bool:
+	return _talk_waits and ending_flow.owed()
+
+## Continue on the lobby of a finished chapter: the finale goes on from where it was due, the last stage's talk first.
+func _go_on_to_finale() -> void:
+	if mode != "complete" or not _finale_held(): return
+	_talk_waits = false
+	_leave_room_page()
+	for child: Node in overlay.get_children():
+		overlay.remove_child(child)
+		child.queue_free()
+	# A closing turn still to be watched brings that talk after it.
+	if _ending_due: level_talk.stage_over(str(definition.stages[-1].id), _show_completed)
+	else: _show_completed()
 
 ## A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
 func _claim_solo_finish() -> void:
@@ -3841,8 +3873,15 @@ func _to_lobby() -> void:
 	# A second tap on the card's square finds the lobby already up, and leaves nothing.
 	if mode != "paused" or _leaving or not _keep_turn(false): return
 	_talk_waits = true
+	# A friend's closing turn left half watched is watched again before the ending.
+	if _watch.get("closing", false):
+		sim = _watch.live
+		_ending_due = false
 	level_talk.watch_over()
 	level_talk.clear()
+	# A talk or a scene still going is dropped with what was to follow it.
+	if level_talk.talking(): level_talk.abandon()
+	ending_flow.abandon()
 	play_chat.chat().clear()
 	_watch = {}
 	_watch_state = {}

@@ -36,4 +36,14 @@ func mark(level: String) -> bool:
 	if level in known: return true
 	known.append(level)
 	while most > 0 and known.size() > most: known.remove_at(0)
+	return _write(known)
+
+## Takes `level` off the list, for a mark that stands for something still due.
+func forget(level: String) -> bool:
+	var known := levels()
+	if not level in known: return true
+	known.erase(level)
+	return _write(known)
+
+func _write(known: Array[String]) -> bool:
 	return AtomicFile.write_text(path, JSON.stringify({"levels": known}))

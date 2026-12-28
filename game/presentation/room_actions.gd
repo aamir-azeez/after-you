@@ -47,6 +47,8 @@ const ACTIONS := {
 	"keep_held": {"text": PlayerCopy.RELAY_PREVIEW_D4FF2D8D4CDF, "when": ["held"]},
 	"alerts": {"text": "Notifications", "heading": true, "when": ["!pending", "alerts", "!redo_accept"]},
 	"notify": {"text": PlayerCopy.MAIN_C4B947AAAE59, "primary": true, "icon": preload("res://assets/ui/whats_new/bell.svg"), "when": ["!pending", "notifications", "!redo_accept"]},
+	# A finale left for the lobby (relay_preview._to_lobby) goes on from here.
+	"go_on": {"button": "continue", "when": ["finale_held"]},
 	"resume": {"button": "resume", "bind": ["resume"], "when": ["draft"]},
 	"record": {"button": "record", "bind": ["record"], "when": ["!resume_only"]},
 	"replays": {"button": "replays", "when": ["online", "watchable"]},
@@ -76,7 +78,7 @@ const ACTIONS := {
 	# A finished solo hard run starts again from its first stage (services/hard_mode.gd).
 	"hard_again": {"text": PlayerCopy.HARD_AGAIN, "primary": true, "when": ["hard", "solo"]},
 	# A finished chapter with an ending scene plays it again (presentation/ending_flow.gd).
-	"ending": {"text": PlayerCopy.ENDING_WATCH, "icon": preload("res://assets/ui/play.svg"), "when": ["ending"]},
+	"ending": {"text": PlayerCopy.ENDING_WATCH, "icon": preload("res://assets/ui/play.svg"), "when": ["ending", "!finale_held"]},
 	"new_room": {"text": "New room", "primary": true, "when": ["online"]},
 	# A room partner who is not a friend yet: the ordinary friend request
 	# (services/partner_friends.gd), then "Request sent" until they answer.
@@ -167,13 +169,13 @@ const LAYOUT := {
 	},
 	"complete_panel": {
 		"strip": ["report", "block"],
-		"primary": ["hard_again", "new_room"],
+		"primary": ["go_on", "hard_again", "new_room"],
 		"turn": ["ending", "redo_self"],
 		"pair": ["replays", "local_replays", "leaderboard"],
 		"last": ["start_over"],
 	},
 	"complete": {
-		"turn": ["hard_again", "ending", "redo_self", "replays", "local_replays", "new_room", "leaderboard", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
+		"turn": ["go_on", "hard_again", "ending", "redo_self", "replays", "local_replays", "new_room", "leaderboard", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
 	},
 }
 

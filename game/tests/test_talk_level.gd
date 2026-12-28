@@ -37,6 +37,7 @@ func _run() -> void:
 	if str(evidence.error).is_empty():
 		await _played(evidence)
 		await _goes_on(evidence.pairs[0].turns)
+		await _finale(evidence)
 	await _put_away_as_it_ends()
 	await _long_list()
 	await _beside_chat()
@@ -61,6 +62,7 @@ func _open(name: String, reduced := true, store: Node = null) -> Node:
 	screen.settings = {"haptics": false, "reduced_motion": reduced, "assistance": true, "left_handed": false}
 	screen.level_talk.run.seen.path = directory.path_join(name + "-seen.json")
 	screen.level_talk.notes.path = directory.path_join(name + "-notes.json")
+	screen.ending_flow.seen.path = directory.path_join(name + "-ending.json")
 	if store != null: screen.purchase_service_factory = func() -> Node: return store
 	root.add_child(screen)
 	if store != null: store.answer(store.requests[-1], true)
@@ -313,6 +315,98 @@ func _end_turn(screen: Node) -> void:
 		if screen.mode in ["review", "complete", "ready", LevelTalk.MODE]: break
 		screen._process(0.1)
 		await process_frame
+
+## The pause card's Back over each talk of the finale, then Continue, or leaving and opening the level again: the finale
+## goes on to the finished card and is owed no more. And a turn resumed from the lobby finishes the level by itself.
+func _finale(evidence: Dictionary) -> void:
+	var turns: Array = []
+	for pair: Dictionary in evidence.pairs: turns.append_array(pair.turns)
+	# The same words with a talk as the last stage ends and one before the ending.
+	var script: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/talk/first_steps.json"))
+	var closing: Dictionary = script.scenes.filter(func(scene: Dictionary) -> bool: return scene.trigger == "done")[0]
+	var last := "stage_done:" + str(turns[-1].stage_id)
+	for trigger: String in [last, "before_ending"]:
+		var more := closing.duplicate(true)
+		more.trigger = trigger
+		script.scenes.append(more)
+	var file := FileAccess.open(directory.path_join("first_steps.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(script))
+	file.close()
+	TalkScript.folder = directory + "/"
+	await _finale_case("resumed", turns, "", false)
+	for part: String in [last, "before_ending", "done"]:
+		await _finale_case("on-" + part.get_slice(":", 0), turns, part, false)
+		await _finale_case("left-" + part.get_slice(":", 0), turns, part, true)
+	TalkScript.folder = "res://tests/fixtures/talk/"
+
+## `part`: the finale's talk to back out of ("" pauses the last turn and resumes it from the lobby instead).
+func _finale_case(name: String, turns: Array, part: String, leave: bool) -> void:
+	var journal := Journey.new(directory.path_join(name + ".json"), null, KEY)
+	for recorded: Dictionary in turns.slice(0, -1): _check(journal.accept_recording(recorded), name + ": an earlier turn is kept (%s)" % journal.last_error)
+	var screen: Node = await _open(name)
+	await _to_turn(screen)
+	var frames: Array = Registry.simulation_script(KEY).expand_recording_inputs(turns[-1])
+	for frame: Dictionary in frames.slice(0, 10): screen.advance_input(frame)
+	if part.is_empty():
+		screen._pause()
+		screen._back_out()
+		_same(screen.mode, "ready", name + ": the last turn waits in the lobby")
+		screen._run_turn_tap("resume")
+		_same(screen.mode, "play", name + ": and goes on")
+	for frame: Dictionary in frames.slice(10):
+		if screen.mode != "play": break
+		screen.advance_input(frame)
+	await _end_turn(screen)
+	_same(screen.mode, "review", name + ": the last turn ends")
+	screen._accept()
+	for _frame in 120:
+		if screen.mode != "review": break
+		await process_frame
+	if not part.is_empty():
+		_check(await _finale_until(screen, part), name + ": the finale reaches the talk")
+		screen._pause()
+		screen._back_out()
+		var talk: RefCounted = screen.level_talk
+		_same([screen.mode, talk.talking(), screen.ending_flow.playing(), screen.ending_flow.owed()], ["complete", false, false, true], name + ": Back reaches a still card, the finale owed")
+		var go_on := _visible_button(screen.overlay, "Continue")
+		_check(go_on != null, name + ": the card offers Continue")
+		if leave:
+			await _close(screen)
+			screen = await _open(name)
+			_check(screen.level_talk.talking() or screen.ending_flow.playing(), name + ": opening the level again plays it (%s)" % screen.mode)
+		elif go_on != null:
+			go_on.pressed.emit()
+			_check(await _finale_until(screen, part), name + ": Continue goes on from that talk")
+	else:
+		_check(screen.level_talk.talking() or screen.ending_flow.playing(), name + ": the finale starts by itself (%s)" % screen.mode)
+	await _finale_until(screen, "")
+	_same([screen.mode, screen.ending_flow.owed()], ["complete", false], name + ": it ends on the finished card, owed no more")
+	_check(_visible_button(screen.overlay, "Continue") == null, name + ": with no Continue")
+	if leave:
+		await _close(screen)
+		screen = await _open(name)
+		_same([screen.mode, screen.level_talk.talking(), screen.ending_flow.playing()], ["complete", false, false], name + ": and it plays only once")
+	await _close(screen)
+
+## Runs the finale, skipping its talks and running its scene, until the talk `part` is up (true), or to the card.
+func _finale_until(screen: Node, part: String) -> bool:
+	var talk: RefCounted = screen.level_talk
+	for _step in 6000:
+		if talk.view != null:
+			if talk.run.running:
+				if not part.is_empty() and str(talk.run._id).ends_with(part): return true
+				(talk.view.get_node("TalkSkip") as Button).pressed.emit()
+			if talk.view != null: talk.view._process(0.1)
+			_camera(talk)
+		elif screen.ending_flow.playing(): screen.ending_flow._player.advance(1.0 / 30.0)
+		elif screen.mode == "complete" and part.is_empty(): return true
+		else: await process_frame
+	return false
+
+func _visible_button(node: Node, text: String) -> Button:
+	for button: Button in node.find_children("*", "Button", true, false):
+		if button.text == text and button.is_visible_in_tree() and not button.is_queued_for_deletion(): return button
+	return null
 
 func _skip_talk(screen: Node) -> void:
 	(screen.level_talk.view.get_node("TalkSkip") as Button).pressed.emit()

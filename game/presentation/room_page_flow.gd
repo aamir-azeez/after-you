@@ -284,6 +284,7 @@ func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 		"solo": return host.online_session == null
 		"hard": return host._hard_on()
 		"ending": return host.mode == "complete" and host.ending_flow.offered()
+		"finale_held": return host.mode == "complete" and host._finale_held()
 		"leaderboard": return host.people_flow != null and not Runs.board_key(host.chapter_key).is_empty()
 		# A hard run with a saved draft goes on only from it.
 		"resume_only": return host._hard_on() and room_fact("draft", state, known)
@@ -355,6 +356,7 @@ func action_hooks() -> Dictionary:
 		"photo": {"run": host._offer_recent_photo},
 		"hard_again": {"run": host._hard_again},
 		"ending": {"run": host._watch_ending},
+		"go_on": {"run": host._go_on_to_finale},
 		"leaderboard": {"run": host._open_leaderboard, "drawn": host._track_leaderboard_button},
 		"new_room": {"run": host._create_another_room, "drawn": host._track_new_room_button},
 		"add_friend": {"run": host._add_partner_friend},
