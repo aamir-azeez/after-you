@@ -125,7 +125,9 @@ func big_change(kind: String, id: String, direction: int, gain: float, seconds: 
 	var felt := sqrt(clampf(gain, 0.0, 1.0))
 	# Felt wherever the piece is, off screen too.
 	play(&"soft", spots, felt, {"seed": seed, "dust": false, "buzz": false, "far": START_FAR})
-	play(&"slam" if gain >= BigChange.SLAM_HEFT else &"thud", spots, felt, {"seed": seed ^ 0x5bd1, "after": last, "dust": direction > 0})
+	# Its weight picks the end's shake and its sound together.
+	var heavy := gain >= BigChange.SLAM_HEFT
+	play(&"slam" if heavy else &"thud", spots, felt, {"seed": seed ^ 0x5bd1, "after": last, "dust": direction > 0, "cue": "end_heavy" if heavy else "end_soft"})
 
 ## A tick as the world shows it: its events land, and the pieces that moved in it are settled as the live
 ## pip's (`own`) or the memory's. `watching`: the friend's turn is played back. `buzzed`: the tick's press
@@ -209,6 +211,7 @@ func advance(delta: float) -> void:
 		if not _give(_giving[index], step): _giving.remove_at(index)
 	var buzz := 0.0
 	var felt := {}
+	var end := {}
 	for index in range(_due.size() - 1, -1, -1):
 		var entry := _due[index]
 		entry.left -= step
@@ -216,9 +219,13 @@ func advance(delta: float) -> void:
 		_due.remove_at(index)
 		var strength := _hit(entry)
 		var feel: Dictionary = FEELS[entry.feel]
+		# Heard whether or not it shakes (Haptics off, Reduce motion, far off screen).
+		if entry.extra.has("cue") and (end.is_empty() or entry.extra.cue == "end_heavy"): end = entry
 		if not entry.has("quiet") and entry.extra.get("buzz", true) and strength * float(feel.amplitude) > buzz:
 			buzz = strength * float(feel.amplitude)
 			felt = feel
+	# One end's sound a frame, the heaviest.
+	if not end.is_empty(): _world.sounded.emit(end.extra.cue, int(end.extra.seed) & 3, null if end.points.is_empty() else end.points[0])
 	# One buzz a frame, the strongest.
 	if buzz >= LEAST and _world.big_change_haptic.is_valid(): _world.big_change_haptic.call(int(felt.ms), minf(buzz, 1.0))
 

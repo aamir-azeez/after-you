@@ -179,6 +179,18 @@ const ABILITY_UP_3 := preload("res://assets/audio/ability-up-3.wav")
 const LEVEL_UP := preload("res://assets/audio/level-up.wav")
 ## The Bell Arch keepsake's fruit landing back in its bowl (scripts/generate_cues.py).
 const BOWL_PLOP := preload("res://assets/audio/bowl-plop.wav")
+const SMALL_CHIME := preload("res://assets/audio/small-chime.wav")
+## A big piece reaching its end (light and heavy), the ball in its cradle, a jump's landing in low gravity (three takes),
+## a landing on the friend's head, and the mad and startled feelings.
+const END_SOFT := preload("res://assets/audio/end-soft.wav")
+const END_HEAVY := preload("res://assets/audio/end-heavy.wav")
+const BALL_CRADLE := preload("res://assets/audio/ball-cradle.wav")
+const HOP_SPACE_1 := preload("res://assets/audio/hop-space-1.wav")
+const HOP_SPACE_2 := preload("res://assets/audio/hop-space-2.wav")
+const HOP_SPACE_3 := preload("res://assets/audio/hop-space-3.wav")
+const HEAD_BOING := preload("res://assets/audio/head-boing.wav")
+const FEEL_MAD := preload("res://assets/audio/feel-mad.wav")
+const FEEL_STARTLED := preload("res://assets/audio/feel-startled.wav")
 const FLOURISH_STAGE := preload("res://assets/audio/flourish-stage.wav")
 const FLOURISH_KEEPSAKE := preload("res://assets/audio/flourish-keepsake.wav")
 const FLOURISH_CHAPTER := preload("res://assets/audio/flourish-chapter.wav")
@@ -237,6 +249,7 @@ const DEFAULT_PRIORITY := 1
 ##   voice:     "long" for a ringing tail that a burst of short cues must not
 ##              cut; everything else shares the short-cue voices
 ##   haptic_ms: a live press vibrates the phone this long
+##   with:      a second cue that sounds under it, as one with it
 ##   fixed:     true for a cue only soundscape play_fixed_cue plays (a Home
 ##              keepsake's water, a screen's confirmation), at one pitch from
 ##              its name; no engine event may share its name
@@ -276,7 +289,8 @@ const CUES := {
 	"keeper_smash": {"clip": "res://assets/audio/keeper-smash.wav", "range": Vector2(-1.0, 1.0), "fixed": true, "priority": 3},
 	# The Lighthouse tower bell: the same bell, a fourth or so lower.
 	"tower_bell": {"clip": BELL, "range": Vector2(-5.0, -3.0), "voice": "long", "priority": 3, "clear": true},
-	"ball_home": {"clip": READY, "range": Vector2(0.0, 3.0)},
+	"ball_home": {"clip": READY, "range": Vector2(0.0, 3.0), "with": "ball_cradle"},
+	"ball_cradle": {"clip": BALL_CRADLE, "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
 	"receivers_joined": {"clip": READY, "range": Vector2(5.0, 9.0), "db": -2.0},
 	"waypoint": {"clip": READY, "range": Vector2(-5.0, -1.0), "db": -10.0},
 	"well_plunk": {"clip": WELL_PLUNK, "range": Vector2(-1.0, 1.0), "reach": "stage"},
@@ -361,6 +375,14 @@ const CUES := {
 	"spirit_knocked": {"clip": BONK, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 3},
 	# Two pips bumping into each other: the knock's bonk, higher and softer, with a light tap.
 	"pips_bonk": {"clip": BONK, "range": Vector2(4.0, 7.0), "db": -6.0, "haptic_ms": 18, "priority": 2},
+	# A pip landing on its friend's head in low gravity, in place of the jump's landing (HOPS "space").
+	"head_boing": {"clip": HEAD_BOING, "range": Vector2(-1.0, 1.0), "db": 0.0, "priority": 2},
+	# What the world asks for as it happens on screen (soundscape play_at): a big piece reaching its end with the thud or
+	# the slam (kit/impacts.gd), and a pip's feeling starting (presentation/feelings.gd "sound").
+	"end_soft": {"clip": END_SOFT, "range": Vector2(-1.0, 1.0), "db": 0.0, "reach": "stage", "fixed": true},
+	"end_heavy": {"clip": END_HEAVY, "range": Vector2(-1.0, 1.0), "db": 0.0, "reach": "stage", "fixed": true},
+	"feel_mad": {"clip": FEEL_MAD, "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
+	"feel_startled": {"clip": FEEL_STARTLED, "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
 	# Abilities (core/physical/abilities.gd events): a pip dozing off by Sleep (waking is
 	# spirit_woke), a Swap's leave and arrive in one sparkle, a Lifesaver's pop-back, and a
 	# thrown item lost in water or off the world (the shared splash; its landing is seed_landed).
@@ -376,6 +398,8 @@ const CUES := {
 	"slosh": {"clip": SLOSH, "range": Vector2(-2.0, 1.0), "db": -5.0, "fixed": true},
 	# The Bell Arch's fruit dropping back into its bowl: a soft round plop.
 	"bowl_plop": {"clip": BOWL_PLOP, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
+	# A small bell on the Bell Arch's top tier: a soft high chime, a step higher for each bell after the first.
+	"small_chime": {"clip": SMALL_CHIME, "range": Vector2(0.0, 4.0), "db": -8.0, "fixed": true},
 	# Quiet confirmations on screens, each at one exact pitch (a zero-width span):
 	# a pressed button, an item worn or taken off, a purchase the server
 	# confirmed, Pollen arriving, and a leaderboard top 10 by tier.
@@ -498,6 +522,8 @@ const HOPS := {
 	"wood": {"clips": [HOP_WOOD_1, HOP_WOOD_2], "db": -22.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
 	"grass": {"clips": [HOP_GRASS_1, HOP_GRASS_2], "db": -24.9, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
 	"sand": {"clips": [HOP_SAND_1, HOP_SAND_2], "db": -24.2, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
+	# A jump coming down in low gravity (kit/low_hops.gd). Its loudness is in the files, so it plays at the cues' level.
+	"space": {"clips": [HOP_SPACE_1, HOP_SPACE_2, HOP_SPACE_3], "db": CUE_DB, "gain": Vector2(-1.5, 1.5), "detune": Vector2(-2.0, 2.0), "min_move": 0.6},
 }
 ## Two spirits meeting: one greeting, each meetup at least `min_move`
 ## semitones from the last inside `range` (random on Home, fixed in a turn).
