@@ -2,6 +2,7 @@ extends Node3D
 const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
 const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
+const LevelWords = preload("res://services/level_words.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## The same chapter presentation can use local practice or a retained online owner.
@@ -2583,6 +2584,7 @@ func _update_hud(state: Dictionary) -> void:
 		var friend := _turn_line_friend_of() if playback else {}
 		controls.show_turns(_open_turns_view(true, 1) if playback else open, str(friend.get("name", "")), str(friend.get("id", "")))
 	controls.set("solo", online_session == null)
+	controls.set("chapter_key", chapter_key)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
 	ask_elder.update()
 	ability_turn.show_ability(state)
@@ -2608,7 +2610,7 @@ func _name_goal_place(display: Dictionary) -> Dictionary:
 	if place.is_empty(): return display
 	var named := display.duplicate()
 	named.objective_display = display.objective_display.duplicate()
-	named.objective_display.detail = place
+	named.objective_display.detail = LevelWords.line(chapter_key, place, online_session == null)
 	return named
 
 ## The action button's words at a lever the descriptor names (a chain, a bar);

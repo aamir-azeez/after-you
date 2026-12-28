@@ -23,6 +23,7 @@ signal cover_changed
 const ItemButton = preload("res://presentation/item_button.gd")
 const Items = preload("res://services/items.gd")
 const CastNames = preload("res://services/cast_names.gd")
+const LevelWords = preload("res://services/level_words.gd")
 const Joystick = preload("res://presentation/joystick.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -62,6 +63,8 @@ var settings: Dictionary = {}
 ## Solo play: the partner is the player's own memory, so a line with a solo
 ## wording reads that (PlayerCopy.from_canonical).
 var solo := false
+## The chapter played, for the story's words for its hints (services/level_words.gd); "" for none.
+var chapter_key := ""
 var ui: Control
 var hud: Control
 var overlay: Control
@@ -158,7 +161,7 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	chapter_label.text = title
 	turn_progress.reduced_motion = bool(settings.get("reduced_motion", false))
 	turn_progress.set_remaining(remaining, float(state.get("duration_ticks", 600)) / 30.0)
-	hint_label.text = PlayerCopy.from_canonical(str(state.get("message", "")), solo)
+	hint_label.text = LevelWords.line(chapter_key, str(state.get("message", "")), solo)
 	var objective: Dictionary = state.get("objective_display", {})
 	# Open turns (they alone count turn_number) have no bell, so no card for it under a level's own name either.
 	# Hidden here: the snapshot keeps these words, which the replay goldens record.
@@ -917,7 +920,8 @@ static func with_names(letter: Dictionary, names: Dictionary) -> Dictionary:
 	if not to.is_empty():
 		out.greeting = PlayerCopy.LETTER_GREETING_NAMED % to
 		out.to = PlayerCopy.LETTER_TO_NAMED % to
-	if not from.is_empty(): out.from = from
+	# A story letter is signed by who wrote it; only one from "the other pip" takes the friend's name.
+	if not from.is_empty() and out.get("friend_signs", true): out.from = from
 	return out
 
 ## A whole-screen card of its own (a chapter's letter, presentation/letter/
