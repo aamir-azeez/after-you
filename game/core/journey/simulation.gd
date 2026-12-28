@@ -703,7 +703,9 @@ func snapshot() -> Dictionary:
 		# Low gravity: the height each pip is over (null over nothing) and the thing it stands on or comes down on, for its landing mark.
 		if not _low.is_empty():
 			for slot: String in value.players:
-				value.players[slot].merge({"ground": LowGravity.ground(self,slot), "thing": LowGravity.thing(self,slot)})
+				# Passing over its friend's head it is over the floor beside it.
+				var thing := LowGravity.thing(self,slot)
+				value.players[slot].merge({"ground": LowGravity.ground(self,slot,thing.get("on","")==LowGravity.ON+_other(slot)), "thing": thing})
 			# Finish says to land first, where the turn could end but for the flight.
 			value["lands_first"]=LowGravity.flying(_players[active_slot]) and not finished and (role=="a" or tick<replay_ticks() or pass_allowed)
 	return value

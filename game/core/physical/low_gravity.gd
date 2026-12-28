@@ -80,15 +80,16 @@ const STEP := Navigation.STEP_CM
 const HEAD_CM := 84
 const HEAD_REACH_CM := 22
 const HEAD_CATCH_CM := 40
-## Left alone, it comes this much (cm a tick) nearer the middle of the head.
 ## A friend's head as its mark is drawn (half as wide), and how wide a top still is a thing with an edge to show, not a floor.
 const HEAD_MARK_CM := 30
 const THING_CM := 180
+## Left alone, it comes this much (cm a tick) nearer the middle of the head.
 const SETTLE_CM := 2
 ## _guide: how far past a head, or a small top's edge, a flight may point and still be steered onto it, by how much a tick, and
-## how far in from a top's edge it aims.
+## how far in from a top's edge it aims; let go past it, a jump comes back from OVERSHOT_CM further.
 const GUIDE_HEAD_CM := 70
 const GUIDE_TOP_CM := 26
+const OVERSHOT_CM := 30
 const GUIDE := 16
 const GUIDE_IN_CM := 14
 ## A pip is eased out of its friend's body this far a tick (cm).
@@ -429,6 +430,8 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 		var guide := _guide(sim, slot, aim)
 		guided = not guide.is_empty() and bool(guide[1])
 		speed = _nearer(speed, aim if guide.is_empty() else guide[0], GUIDE if not guide.is_empty() else STEER if aim != Vector2i.ZERO else DRIFT)
+		# On its way back it never hangs still, which is how a jump straight up is told from one let go.
+		if not guide.is_empty() and speed == Vector2i.ZERO: speed = _nearer(speed, guide[0], GUIDE * 2)
 		air[2] = speed.x
 		air[3] = speed.y
 	# What its feet are over: never more than the flight rises to, so every side they pass is a top they land on (below).
@@ -523,14 +526,16 @@ static func _ticks_to(low: Dictionary, air: Array, height: int) -> int:
 	while int(air[1]) + rise(low, tick + left) > height: left += 1
 	return left
 
-## Whether a flight `left` ticks from its landing comes down within `wide` cm of `spot`, and the stick does not steer it away (let go, it
-## flies there). Within `over` of it already, that does not matter.
+## Whether a flight `left` ticks from its landing comes down within `wide` cm of `spot`, and the stick does not steer it away. Let go
+## past it, where it would drift to a stop up to OVERSHOT_CM further, it comes back. Within `over` of it already, the stick does not matter.
 static func _points_at(here: Vector2i, speed: Vector2i, aim: Vector2i, spot: Vector2i, left: int, wide: int, over: int) -> bool:
 	var way := spot - here
+	var onward := speed.x * way.x + speed.y * way.y > 0
+	if aim == Vector2i.ZERO and speed != Vector2i.ZERO and not onward:
+		return (here + speed * mini(left, int(Vector2(speed).length()) / DRIFT) / 20).distance_squared_to(spot) <= (wide + OVERSHOT_CM) * (wide + OVERSHOT_CM)
 	if (here + speed * left / 10).distance_squared_to(spot) > wide * wide: return false
 	if way.length_squared() <= over * over: return true
-	var toward := aim if aim != Vector2i.ZERO else speed
-	return toward.x * way.x + toward.y * way.y > 0
+	return onward if aim == Vector2i.ZERO else aim.x * way.x + aim.y * way.y > 0
 
 static func _speed_to(here: Vector2i, spot: Vector2i, left: int) -> Vector2i:
 	return Vector2i((Vector2((spot - here) * 10) / left).limit_length(SPEED).round())
@@ -638,6 +643,8 @@ static func _slip(sim: RefCounted, slot: String) -> void:
 static func _nudge(sim: RefCounted, slot: String, by: Vector2i) -> bool:
 	var player: Dictionary = sim._players[slot]
 	var here := Vector2i(int(player.x), int(player.z))
+	var feet := int(player.height) + (0 if not aloft(player) else -STEP if flying(player) else TOP_STEP_CM - STEP)
+	if _walled(_walls_near(sim, slot, EASE_CM, feet), here, here + by): return false
 	if not aloft(player):
 		var spot: Dictionary = sim._aside_at(slot, here + by)
 		if spot.is_empty(): return false
@@ -645,8 +652,6 @@ static func _nudge(sim: RefCounted, slot: String, by: Vector2i) -> bool:
 			if player.has(key): spot[key] = player[key]
 		sim._players[slot] = spot
 		return true
-	var feet := int(player.height) + (-STEP if flying(player) else TOP_STEP_CM - STEP)
-	if _walled(_walls_near(sim, slot, EASE_CM, feet), here, here + by): return false
 	if not flying(player):
 		var under := _under(sim, slot, here + by, int(player.height) - STEP, int(player.height) + STEP, false)
 		if under.is_empty() or ON + str(under.id) != str(player.surface_id): return false
@@ -995,13 +1000,13 @@ static func _comes_down_on(sim: RefCounted, slot: String, head: Vector3i, was: D
 	if int(was[slot].y) < int(was[other].y) + OVER_CM or int(player.height) > head.y: return false
 	return not sim.holds_item(slot) and _lands_on_you(sim, slot)
 
-## The top a pip would come down on now, for its landing shadow: its height (cm), or null over nothing.
-static func ground(sim: RefCounted, slot: String) -> Variant:
+## The top a pip would come down on now, for its landing shadow: its height (cm), or null over nothing. `heads`: its friend's counts.
+static func ground(sim: RefCounted, slot: String, heads: bool = true) -> Variant:
 	var at := actual(sim, slot)
 	var found := _under(sim, slot, Vector2i(at.x, at.z), -SKY, at.y, true)
 	var head := actual(sim, sim._other(slot))
 	head.y += HEAD_CM
-	if head.y <= at.y and (found.is_empty() or head.y > int(found.top)) and Vector2i(head.x - at.x, head.z - at.z).length_squared() <= HEAD_CATCH_CM * HEAD_CATCH_CM: return head.y
+	if heads and head.y <= at.y and (found.is_empty() or head.y > int(found.top)) and Vector2i(head.x - at.x, head.z - at.z).length_squared() <= HEAD_CATCH_CM * HEAD_CATCH_CM: return head.y
 	return null if found.is_empty() else int(found.top)
 
 ## The friend's head or the small top `slot`'s pip stands on, or would come down on as it flies now, for the mark that shows it

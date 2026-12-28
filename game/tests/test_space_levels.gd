@@ -94,7 +94,52 @@ func _stages(key: String) -> void:
 			_check(way.error.is_empty(), "%s is also finished by %s: %s" % [stage_id, other.name, way.error])
 			if way.error.is_empty(): _replays(level, stage_id, played.checkpoints[index], way.turns)
 		_throws(level, level.stages[index], stage_id, played.checkpoints[index])
+		_eased(stage_id, Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim)
 		_states(key, stage_id, Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim)
+
+## Down in its friend a pip is eased out (LowGravity._ease), wherever that is along a floor's edges and round what stands on it:
+## it stays on that floor and never goes through a side, so no jump at a friend is a way past anything.
+const EVERY_CM := 90
+const EASED_TICKS := 16
+
+func _eased(stage_id: String, sim: RefCounted) -> void:
+	var me: String = sim.active_slot
+	var friend: String = sim._other(me)
+	var tried := 0
+	var wrong: Array = []
+	for floor: Dictionary in sim._low.floors:
+		var room := _rect_of(floor.rect).grow(-LowGravity.BODY)
+		var spots: Array[Vector2i] = []
+		for x in range(room.position.x, room.end.x + 1, EVERY_CM): spots.append_array([Vector2i(x, room.position.y), Vector2i(x, room.end.y)])
+		for z in range(room.position.y, room.end.y + 1, EVERY_CM): spots.append_array([Vector2i(room.position.x, z), Vector2i(room.end.x, z)])
+		for box: Dictionary in sim._low.boxes:
+			var side := _rect_of(box.rect).grow(LowGravity.BODY)
+			spots.append_array([side.position, side.end, Vector2i(side.position.x, side.get_center().y), Vector2i(side.get_center().x, side.end.y)])
+		for drum: Dictionary in sim._low.drums:
+			for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: spots.append(Vector2i(drum.x, drum.z) + way * (int(drum.radius) + LowGravity.BODY))
+		for spot: Vector2i in spots:
+			for off: Vector2i in [Vector2i.ZERO, Vector2i(14, 0), Vector2i(-14, 0), Vector2i(0, 14), Vector2i(0, -14)]:
+				var pips: Dictionary = {}
+				for slot: String in [me, friend]:
+					var at := spot + (off if slot == me else Vector2i.ZERO)
+					if not room.grow(1).has_point(at) or LowGravity._walled(LowGravity._walls(sim, at, int(floor.top), 0), at, at): break
+					pips[slot] = {"x": at.x, "z": at.y, "height": int(floor.top), "surface_id": str(floor.id)}
+				if pips.size() < 2: continue
+				pips[me]["through"] = 1
+				sim._players = pips
+				sim.tick = 0
+				tried += 1
+				for _tick in range(EASED_TICKS):
+					var was := Vector2i(int(sim._players[me].x), int(sim._players[me].z))
+					sim.step({})
+					var now: Dictionary = sim._players[me]
+					var here := Vector2i(int(now.x), int(now.z))
+					if not now.has("air") and absi(int(now.height) - int(floor.top)) <= LowGravity.STEP and not LowGravity._walled(LowGravity._walls(sim, was, int(floor.top), 8), was, here): continue
+					wrong.append("%s from %s to %s %s" % [floor.id, was, here, now.surface_id])
+					break
+	_check(tried > 0 and wrong.is_empty(), "%s: eased off its friend a pip stays on its floor and its side of everything (%d tries): %s" % [stage_id, tried, wrong.slice(0, 5)])
+
+static func _rect_of(rect: Array) -> Rect2i: return Rect2i(int(rect[0]), int(rect[1]), int(rect[2]) - int(rect[0]), int(rect[3]) - int(rect[1]))
 
 func _states(key: String, stage_id: String, sim: RefCounted) -> void:
 	var began := Time.get_ticks_msec()

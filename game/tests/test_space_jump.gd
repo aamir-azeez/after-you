@@ -26,6 +26,7 @@ func _run() -> void:
 	_corner()
 	_late_and_early()
 	_holds_on()
+	_lets_go()
 	_through()
 	_eased_aside()
 	_bonks_on_foot()
@@ -132,6 +133,15 @@ func _holds_on() -> void:
 			if str(play.me().surface_id) != on: break
 			held += 1
 		_check(held >= 12 and held < 40, "It stands there %d ticks with the stick held, then walks off" % held)
+
+## From right beside a friend: straight up is straight up; with the stick held at it for a moment, however long up to half a second, the
+## jump comes down on its head, back from past it as well.
+func _lets_go() -> void:
+	for held in range(0, 15, 2):
+		var play := Feel.scene({"target": "friend"}, Feel.MID + Vector2(58, 0), Vector2.RIGHT)
+		play.give({"jump": true, "move_x": -1.0} if held > 0 else {"jump": true})
+		for tick in range(70): play.give({"move_x": -1.0} if tick + 1 < held else {})
+		_check(str(play.me().surface_id) == ("on:p0" if held > 0 else "ground") and (held > 0 or int(play.me().x) == int(Feel.MID.x) + 58), "Beside a friend, the stick held %d ticks: %s" % [held, play.me()])
 
 ## In the air the pips go through each other: no bonk, no lost speed, whichever way they come; the friend standing, walking or in the air.
 func _through() -> void:
