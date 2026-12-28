@@ -606,9 +606,9 @@ func _play_cue(key: String, step: float, gain: float, live_play: bool) -> void:
 	if _hushed():
 		return
 	if _sfx_on() and not voices.is_empty() and _cue_allowed():
-		_voice_cue(key, step, gain, AudioMix.SFX)
 		var under := str(SoundCues.CUES[key].get("with", ""))
 		if not under.is_empty(): _voice_cue(under, 0.0, gain, AudioMix.SFX)
+		_voice_cue(key, step, gain, AudioMix.SFX)
 	var haptic := int(SoundCues.CUES[key].get("haptic_ms", 0))
 	if live_play and haptics_enabled and haptic > 0: _emit_haptic(haptic)
 
