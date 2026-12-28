@@ -319,7 +319,7 @@ static func _wake() -> void:
 	if not is_instance_valid(_driver):
 		_driver = LazyScripts.fetch("res://services/audio_mix.gd").new()
 		_driver.name = "AudioMix"
-		tree.root.add_child.call_deferred(_driver)
+		LazyScripts.add_later(tree.root, _driver)
 	_driver.set_process(true)
 
 func _process(_delta: float) -> void:

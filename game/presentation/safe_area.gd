@@ -4,6 +4,7 @@ extends RefCounted
 ## screen edge, under the camera hole too (bleed). Content pads: buttons and text
 ## stay inside the safe rect (rect, pad).
 ## DisplayServer returns physical screen pixels; controls use viewport coordinates.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const FullBleed = preload("res://presentation/full_bleed.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
@@ -54,7 +55,7 @@ static func follow_turns(tree: SceneTree) -> void:
 	timer.autostart = true
 	timer.timeout.connect(func() -> void: poll(timer.get_tree()))
 	# The root may be busy adding the very screen that asked.
-	root.add_child.call_deferred(timer, false, Node.INTERNAL_MODE_BACK)
+	LazyScripts.add_later(root, timer, Node.INTERNAL_MODE_BACK)
 
 ## Relays out every watched screen (watch) when the native safe rectangle
 ## moved since the last poll. Returns whether it moved.

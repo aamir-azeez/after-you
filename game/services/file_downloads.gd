@@ -68,7 +68,7 @@ static func shared(tree: SceneTree) -> Node:
 	var made: Node = LazyScripts.fetch("res://services/file_downloads.gd").new()
 	made.name = "FileDownloads"
 	current = made
-	tree.root.add_child.call_deferred(made)
+	LazyScripts.add_later(tree.root, made)
 	return made
 
 ## Where a kind of downloaded file is kept. iOS backs up user://, so there it is the app's

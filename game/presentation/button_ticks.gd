@@ -40,7 +40,7 @@ static func install(tree: SceneTree) -> void:
 	var ticks: Node = LazyScripts.fetch("res://presentation/button_ticks.gd").new()
 	ticks.name = NODE_NAME
 	# The root may be busy setting up its children (Main's _ready): add it next.
-	tree.root.add_child.call_deferred(ticks)
+	LazyScripts.add_later(tree.root, ticks)
 
 ## Keeps `node` and every button under it silent (`on` false lets it tick again).
 static func quiet(node: Node, on: bool = true) -> void:

@@ -20,6 +20,7 @@ extends RefCounted
 ## kit/label_bubble.gd PILL_HEIGHT), never its rounded outer body: the ring and
 ## its slash end at RING_OUTER of the half width, the item fills at most
 ## CONTENT of it, so the corners' radius never clips the strike.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
@@ -63,7 +64,7 @@ func texture(host: Node3D, style: String) -> Texture2D:
 	# Beside the world, never in it: a picture's item sits at the origin of its own
 	# world and would otherwise be a node of the level (clipping and fingerprints scan it).
 	var tree := Engine.get_main_loop() as SceneTree
-	tree.root.add_child.call_deferred(view)
+	LazyScripts.add_later(tree.root, view)
 	host.tree_exited.connect(view.queue_free, CONNECT_ONE_SHOT)
 	_redraw(view)
 	_textures[key] = view.get_texture()

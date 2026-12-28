@@ -102,7 +102,7 @@ static func _instance(create: bool = true) -> Node:
 	reaper.name = NODE_NAME
 	reaper.process_mode = Node.PROCESS_MODE_ALWAYS
 	# The root may be busy removing the scene that hands a thread over.
-	tree.root.add_child.call_deferred(reaper)
+	LazyScripts.add_later(tree.root, reaper)
 	_pending = weakref(reaper)
 	return reaper
 
