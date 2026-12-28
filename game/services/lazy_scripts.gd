@@ -117,7 +117,7 @@ static func is_a(value: Variant, path: String) -> bool:
 
 ## parent.add_child(child) once the current call is over, as add_child.call_deferred
 ## does, but never from inside a load the main thread is waiting for (see above):
-## one that comes due then waits for the next frame. Main thread.
+## one that comes due then waits for the next frame.
 static func add_later(parent: Node, child: Node, internal: Node.InternalMode = Node.INTERNAL_MODE_DISABLED) -> void:
 	Callable(fetch(SCRIPT_PATH), "_add").call_deferred(parent, child, internal)
 
