@@ -64,7 +64,7 @@ static func source() -> Dictionary:
 		"islands": [
 			_floor("yard", [-640, 40, 400, 460], 0), _floor("apron", [400, 260, 1080, 460], 0), _floor("porch", [-640, -320, -200, 40], PORCH),
 			_floor("balcony", [560, -300, 1140, 260], BALCONY),
-			_floor("landing", [1140, -160, 1740, 260], LANDING), _floor("ledge", [1960, 200, 2220, 420], LEDGE),
+			_floor("landing", [1140, -160, 1740, 260], LANDING), _floor("ledge", [1985, 200, 2245, 420], LEDGE),
 			_floor("roof", [1900, -460, 2600, 100], ROOF),
 			_floor("jetty", [2600, -460, 3040, -40], JETTY), _floor("moon", [3670, -460, 4290, -20], MOON_TOP), _floor("step", [3890, -1060, 4290, -460], STEP)],
 		"bridges": [

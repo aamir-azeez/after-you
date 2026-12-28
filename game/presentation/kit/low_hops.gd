@@ -98,7 +98,7 @@ func apply(actor: Object, slot: String, target: Vector3, weight: float, delta: f
 		actor.hop_give = GIVE
 		actor.hop_tip = 0.0
 	# What it is on may carry it while it comes down on it.
-	var at := _between(pip) + (Vector3.ZERO if up else target - pip.to)
+	var at: Vector3 = _between(pip) + (Vector3.ZERO if up else target - pip.to)
 	pip.behind = (pip.behind as Vector3) * exp(-CATCH_UP * delta)
 	at += pip.behind
 	if delta > 0.0: pip.speed = lerpf(float(pip.speed), (at.y - float(pip.real)) / delta, 1.0 - exp(-FOLLOW * delta))
