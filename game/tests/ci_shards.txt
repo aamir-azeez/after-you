@@ -588,6 +588,7 @@ stamp_book 1
 start_over 1
 static_batch 1
 step_seats 3
+steady_walk 1
 sticker_maker 1
 stone_hops 1
 store_loading_feedback 2

@@ -11,21 +11,26 @@ extends RefCounted
 ##     first tick a barrier holds the spirit back (and again every REPEAT_TICKS
 ##     while it goes on), and
 ##   "locked": [{slot, kind: &"lock", id}], a pip arriving at or pressing a
-##     control it may not work.
+##     control it may not work, and
+##   "sticks": {slot: {way (unit Vector2, ZERO at rest), on (it walks on, or is
+##     off its feet)}}, the way each player's stick points this tick: the drawn
+##     pip faces it whatever its feet do (island_world.gd, SpiritVisual.set_stick).
 ## The world wiggles that barrier and bumps the spirit; the sound map plays a
 ## rattle or a clunk (services/chapter_sound_map.gd), named by the barrier, so
 ## a push sounds the same live, as the memory, on a retry and in a replay.
 ## A step cut at a drop instead (water, a gap, a ledge down, the map's edge:
 ## drop_off()) is a "refused" event of kind RouteBarriers.EDGE, id the floor
 ## the pip stands on: the spirit teeters (SpiritVisual.play_teeter) with a
-## small pop, and nothing wiggles. It never holds input up: the engine already
-## stopped the step, and the pip walks on along the edge or away mid-wobble.
+## small pop, and nothing wiggles; when, and how often, is kit/edge_teeter.gd's.
+## It never holds input up: the engine already stopped the step, and the wobble
+## ends as the pip walks on.
 ## A wall, a higher floor, a prop or a ball that will not move is neither.
 ##
-## Held back means the engine cut at least half of the step the stick asked
+## Held back means the engine left at most half of the step the stick asked
 ## for (it slides a spirit along an edge it walks into, so a slanted push still
-## moves it a little): a push straight or slanted into a gate bumps on the tick
-## it meets it, while a spirit walking along an edge, brushing it, does not.
+## moves it a little): a push into a gate bumps on the tick it meets it, while a
+## spirit walking along an edge does not. A spirit in a jump or a hop, or just
+## down from one, is held back by nothing: its flight is not its stick's step.
 ## The bump looks for the barrier along the part of the step that was cut.
 ##
 ## A memory's push is judged against the second turn's open crossings, which
@@ -52,9 +57,6 @@ const REPEAT_TICKS := 30
 ## Once it goes more than this many ticks (0.2 s) without being held back (it
 ## let go or walked off), its next bump comes at once.
 const RELEASE_TICKS := 6
-## A spirit held at a drop teeters again only after this many ticks (2 s), so
-## leaning on the stick at the water wobbles now and then, not all the time.
-const TEETER_REPEAT_TICKS := int(EdgeTeeter.REPEAT_SECONDS * Runtime.TICK_RATE)
 const STILL := {"x": 0, "z": 0, "action": false}
 
 var _definition: Dictionary = {}
@@ -72,9 +74,13 @@ var _memory_from := 0
 var _stair_gates := true
 ## Each spirit's position after the last tick: slot -> Vector2i (cm).
 var _last: Dictionary = {}
-## Each spirit's last bump or teeter: slot -> {tick (the bump's), held (the
-## last tick a barrier or a drop held it back), edge (a teeter)}.
+## Each spirit's last bump: slot -> {tick (the bump's), held (the last tick a
+## barrier held it back)}.
 var _pushing: Dictionary = {}
+## Their teeters, in ticks.
+var _teeter := EdgeTeeter.new(Runtime.TICK_RATE)
+## Who was off its feet after the last tick: slot -> bool.
+var _aloft: Dictionary = {}
 ## Who stands at each owned control now: control id -> slot.
 var _at_lock: Dictionary = {}
 ## Whether each spirit held its press last tick: slot -> bool.
@@ -93,6 +99,8 @@ func begin(chapter_key: String, definition: Dictionary, state: Dictionary, prior
 	_memory_from = 0
 	_last.clear()
 	_pushing.clear()
+	_teeter.clear()
+	_aloft.clear()
 	_at_lock.clear()
 	_held.clear()
 	if not (Registry.is_cooperative(chapter_key) or Registry.is_journey(chapter_key)) or not state.has("players"): return
@@ -116,10 +124,10 @@ func _stage(stage_id: String) -> void:
 	_view = CooperativeCatalog.stage_definition(_definition, stage_id)
 	_layout = RouteBarriers.layout(_view) if not _view.is_empty() else {}
 
-## `state` (the snapshot the engine returned for `input`) with this tick's
-## "refused" and "locked": `state` itself when there are none, else a shallow
-## copy that adds them. It only reads `state`, which the engine (or a replay)
-## may keep. The caller then works out its sounds from it and shows it.
+## A shallow copy of `state` (the snapshot the engine returned for `input`)
+## with this tick's "sticks", and its "refused" and "locked" when there are any
+## (`state` itself for a chapter left alone). It only reads `state`, which the engine
+## (or a replay) may keep. The caller then works out its sounds from it and shows it.
 func annotate(state: Dictionary, input: Dictionary = {}) -> Dictionary:
 	if _view.is_empty() or not state.get("players") is Dictionary: return state
 	if str(state.get("stage_id", "")) != _stage_id: _stage(str(state.get("stage_id", "")))
@@ -130,10 +138,21 @@ func annotate(state: Dictionary, input: Dictionary = {}) -> Dictionary:
 		frames[_memory_slot] = _memory_frames[at] if at >= 0 and at < _memory_frames.size() else STILL
 	var players: Dictionary = state.players
 	var refused: Array = []
+	var sticks: Dictionary = {}
 	for slot: String in frames:
+		if not players.get(slot) is Dictionary: continue
 		var done: bool = slot == str(state.get("active_slot", "")) and bool(state.get("objective_done", false))
-		var event := {} if done else _refused(slot, frames[slot], players.get(slot), state, tick)
-		if not event.is_empty(): refused.append(event)
+		var frame: Dictionary = STILL if done else frames[slot]
+		var player: Dictionary = players[slot]
+		var asked := asked_step(frame)
+		var up := player.has("air") or player.has("hop")
+		var got := Vector2(int(player.x), int(player.z)) - Vector2(_last[slot]) if _last.has(slot) else asked
+		sticks[slot] = {"way": Vector2(float(frame.x), float(frame.z)).normalized() if asked != Vector2.ZERO else Vector2.ZERO, "on": up or EdgeTeeter.walks_on(asked, got)}
+		if up: _teeter.off_its_feet(slot)
+		elif not done and not bool(_aloft.get(slot, false)):
+			var event := _refused(slot, asked, got, player, state, tick)
+			if not event.is_empty(): refused.append(event)
+		_aloft[slot] = up
 	var locked: Array = []
 	for lock: Dictionary in _layout.get("locks", []):
 		var who := RouteBarriers.locked_by(lock, players)
@@ -146,31 +165,27 @@ func annotate(state: Dictionary, input: Dictionary = {}) -> Dictionary:
 		_at_lock[lock.id] = who
 	for slot: String in frames: _held[slot] = bool(frames[slot].action)
 	_remember(state)
-	if refused.is_empty() and locked.is_empty(): return state
 	var shown := state.duplicate()
+	shown["sticks"] = sticks
 	if not refused.is_empty(): shown["refused"] = refused
 	if not locked.is_empty(): shown["locked"] = locked
 	return shown
 
-func _refused(slot: String, frame: Dictionary, player: Variant, state: Dictionary, tick: int) -> Dictionary:
+## `asked` and `got`: the step (cm) its stick asked for and the one it took.
+func _refused(slot: String, asked: Vector2, got: Vector2, player: Dictionary, state: Dictionary, tick: int) -> Dictionary:
 	# A pip stopped by the other pip (core/physical/pip_contact.gd) met no barrier or edge.
-	if not player is Dictionary or not _last.has(slot) or bool(state.get("touching", false)): return {}
-	var cut := held_back(frame, _last[slot], Vector2i(int(player.x), int(player.z)))
-	if cut == Vector2i.ZERO: return {}
-	var into := Vector2(cut).normalized()
-	var found := RouteBarriers.refusal(_view, state.get("bridges", {}), player, slot, into, Runtime.PLAYER_RADIUS, Runtime.MOVE_PER_TICK)
+	var cut := Vector2.ZERO if bool(state.get("touching", false)) else EdgeTeeter.held_back(asked, got)
+	var into := cut.normalized()
+	var found := {} if cut == Vector2.ZERO else RouteBarriers.refusal(_view, state.get("bridges", {}), player, slot, into, Runtime.PLAYER_RADIUS, Runtime.MOVE_PER_TICK)
 	if not found.is_empty() and found.kind == RouteBarriers.STAIR and not _stair_gates: found = {}
-	var edge := found.is_empty()
-	if edge:
-		if not drop_off(_view, state.get("bridges", {}), player, into, Runtime.PLAYER_RADIUS, Runtime.MOVE_PER_TICK): return {}
-		found = {"kind": RouteBarriers.EDGE, "id": str(player.get("surface_id", ""))}
+	var drop := cut != Vector2.ZERO and found.is_empty() and drop_off(_view, state.get("bridges", {}), player, into, Runtime.PLAYER_RADIUS, Runtime.MOVE_PER_TICK)
+	if _teeter.check(slot, 1.0, asked, got, drop) != Vector2.ZERO: return {"slot": slot, "kind": RouteBarriers.EDGE, "id": str(player.get("surface_id", "")), "push": into}
+	if found.is_empty(): return {}
 	var last: Variant = _pushing.get(slot)
-	var repeat := TEETER_REPEAT_TICKS if edge else REPEAT_TICKS
-	var bumped := last is Dictionary and bool(last.edge) == edge and tick - int(last.held) <= RELEASE_TICKS and tick - int(last.tick) < repeat
-	if bumped:
+	if last is Dictionary and tick - int(last.held) <= RELEASE_TICKS and tick - int(last.tick) < REPEAT_TICKS:
 		last.held = tick
 		return {}
-	_pushing[slot] = {"tick": tick, "held": tick, "edge": edge}
+	_pushing[slot] = {"tick": tick, "held": tick}
 	return {"slot": slot, "kind": found.kind, "id": found.id, "push": into}
 
 ## Whether what stops a step from `player` (cm) along `push` (a unit Vector2)
@@ -210,17 +225,11 @@ static func _against(ground: int, height: int) -> int:
 	if absi(ground - height) <= 2: return 0
 	return 1 if ground > height else -1
 
-## The part (cm) of the step `frame` (quantized input) asked for that the
-## engine cut, from `from` to `to` (a spirit's positions, cm), when it is at
-## least half the step; else zero. The asked step is the engine's own
-## (core/physical/runtime.gd _move), in whole centimetres. A spirit moved
-## further than its step (carried, caught after a fall) was not held back.
-static func held_back(frame: Dictionary, from: Vector2i, to: Vector2i) -> Vector2i:
+## The step (whole cm) that `frame` (quantized input) asks for, the engine's own
+## (core/physical/runtime.gd _walk_frame).
+static func asked_step(frame: Dictionary) -> Vector2:
 	var direction := Vector2(float(frame.x), float(frame.z)).limit_length(100.0)
-	var asked := Vector2i(roundi(direction.x * Runtime.MOVE_PER_TICK / 100.0), roundi(direction.y * Runtime.MOVE_PER_TICK / 100.0))
-	if asked == Vector2i.ZERO or (to - from).length_squared() > asked.length_squared(): return Vector2i.ZERO
-	var cut := asked - (to - from)
-	return cut if 4 * cut.length_squared() >= asked.length_squared() else Vector2i.ZERO
+	return Vector2(roundi(direction.x * Runtime.MOVE_PER_TICK / 100.0), roundi(direction.y * Runtime.MOVE_PER_TICK / 100.0))
 
 func _remember(state: Dictionary) -> void:
 	var players: Dictionary = state.get("players", {})

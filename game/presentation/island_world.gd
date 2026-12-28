@@ -1295,6 +1295,20 @@ func _target_walking(role: String, target: Vector3, delta: float) -> bool:
 	_target_age[role]=age
 	return age<TARGET_HOLD
 
+## The way each player's stick points (the snapshot's "sticks", from
+## barrier_refusals.gd) and how long ago its tick was shown.
+var _sticks: Dictionary = {}
+var _stick_age := INF
+## With no tick for this long nobody plays: a pip turns the way it is moved again.
+const STICK_GONE := 0.5
+
+## Tells `role`'s pip where its player's stick points. Between ticks a stick
+## stays as it was (TARGET_HOLD); a turn that stands still leaves the pip facing as it does.
+func _tell_stick(role: String, actor: SpiritVisual) -> void:
+	if _stick_age >= STICK_GONE or not _sticks.has(role): return
+	if _stick_age < TARGET_HOLD: actor.set_stick(_sticks[role].way, _sticks[role].on)
+	else: actor.set_stick(Vector2.ZERO, false)
+
 func _process(delta: float) -> void:
 	_fold_static_scenery_once()
 	# A full frame may move anything; the next card settles again.
@@ -1316,6 +1330,7 @@ func _process(delta: float) -> void:
 		var carried := _carry(role,actor)
 		var target: Vector3=actor_targets[role]+carried
 		actor.travel_target=target
+		_tell_stick(role,actor)
 		var ridden := actor.position-previous
 		if low_hops.apply(actor,role,target,weight):
 			actor.advance_motion(LowHops.drift(actor.position-previous-ridden,delta),delta,reduced_motion,false)
@@ -1324,6 +1339,7 @@ func _process(delta: float) -> void:
 		if not low_hops.has(role): stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
 		actor.footing=lerpf(actor.footing,footing_at(actor.global_position),weight)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
+	_stick_age+=delta
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()
 	# Thrown things fly on (the seed among them), then the seed rests or rides.
@@ -1932,8 +1948,12 @@ func refusal_note(_state: Dictionary, _event: Dictionary) -> String:
 
 ## Shows the snapshot on the route barriers; a new push into one (the
 ## snapshot's "refused") bumps the spirit back, and a step cut at a drop
-## (kind EDGE) makes it teeter over the edge.
+## (kind EDGE) makes it teeter over the edge. Each pip faces the way its
+## player's stick points ("sticks").
 func _present_barriers(state: Dictionary) -> void:
+	if state.has("sticks"):
+		_sticks = state.sticks
+		_stick_age = 0.0
 	route_barriers.set_reduced_motion(reduced_motion)
 	for event: Variant in route_barriers.present(state):
 		var slot := str(event.get("slot", "")) if event is Dictionary else ""
