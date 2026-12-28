@@ -87,14 +87,14 @@ static func paint(button: Button, spec: Dictionary) -> void:
 		stack.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var phone := bool(spec.get("phone", false))
 		# The larger pair closes up, to stay inside the button.
-		stack.add_theme_constant_override("separation", -14 if phone else -4)
+		stack.add_theme_constant_override("separation", -18 if phone else -4)
 		var cost := ShopKit.text("1", PHONE_COST if phone else size - 1, ink, ShopKit.bold_font())
 		cost.name = "ItemCost"
 		stack.add_child(cost)
 		var held := ShopKit.text(PlayerCopy.ITEM_HAVE % PollenMoney.grouped(have), PHONE_HAVE if phone else maxi(12, size - 7), Color(ink, 0.75))
 		held.name = "ItemHave"
 		stack.add_child(held)
-		row.add_child(stack)
+		row.add_child(_raised(stack) if phone else stack)
 		spoken = "%s, 1 %s, %s" % [action, str(Items.row(id).get("name", id)), held.text]
 	if spec.has("steps"): spoken += ", " + PlayerCopy.HINT_COUNT % [int(spec.steps[0]), int(spec.steps[1])]
 	_finish(button, row, spoken, state)
@@ -109,6 +109,8 @@ static func _finish(button: Button, row: HBoxContainer, spoken: String, state: S
 		old.queue_free()
 	button.text = ""
 	ShopKit.set_button_content(button, row)
+	# A pair taller than the button overhangs it evenly, rather than pushing the whole row down.
+	(button.get_node("ButtonContent") as Control).grow_vertical = Control.GROW_DIRECTION_BOTH
 	button.custom_minimum_size.x = maxf(button.custom_minimum_size.x, row.get_combined_minimum_size().x + 28.0)
 	button.accessibility_name = spoken
 	button.disabled = state == "busy"
@@ -138,6 +140,15 @@ static func _stepped(words: Label, spec: Dictionary, ink: Color) -> Control:
 	under.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(under)
 	return column
+
+## The font keeps more room over its figures than under them: raised, the large pair sits in the middle.
+static func _raised(stack: VBoxContainer) -> MarginContainer:
+	var holder := MarginContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	holder.add_theme_constant_override("margin_bottom", 6)
+	holder.add_child(stack)
+	return holder
 
 ## The picture with a small "+" at its corner: none held, get one.
 static func _with_plus(picture: TextureRect) -> Control:
