@@ -35,6 +35,8 @@ const LINE_PAD := 0.2
 ## How far (m) a sinking part's top may be under the surface before its foam is gone, and how far (m) its foot may be
 ## over the surface before the foam has begun to show.
 const SUBMERGE := 0.03
+## A float's foam fades over this much (m) of its top still out of the water: gone once it is under.
+const FLOAT_FADE := 0.012
 ## The shader's colour alpha for a line (>= 0.5) and a ring (< 0.5).
 ## A lift smaller than this (m) is not drawn: a bobbing hull moves its ring a few times a second, not every frame.
 const LIFT_STEP := 0.001
@@ -257,10 +259,12 @@ static func afloat(parent: Node3D, footprint: Vector2, roundness: float = 0.3, c
 	return foam
 
 ## A float's ring on water standing at `level` (its own space): on the surface, whole while the hull is in the water and
-## its top is out, fading as the top goes under or the foot comes clear (broke()). `strength` fades it with the float.
+## its top is out, fading as the top goes under or the foot comes clear. `strength` fades it with the float.
 func ride(level: float, strength: float = 1.0) -> void:
 	lift_to(0, level + FOAM_LIFT)
-	show_cut(0, strength * broke(top, foot - SUBMERGE, level))
+	var out := clampf((top - level) / FLOAT_FADE, 0.0, 1.0)
+	var wet := clampf((level - foot) / SUBMERGE + 1.0, 0.0, 1.0)
+	show_cut(0, strength * out * wet)
 
 # --- Things that sink ---
 

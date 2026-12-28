@@ -145,7 +145,7 @@ func _ride() -> void:
 	_check(foam.size[0].is_equal_approx(Vector2(0.4, 0.2)) and is_equal_approx(foam.top, 0.1) and is_zero_approx(foam.foot), "The outline is the body's alone, its height measured")
 	var seen: Array[float] = []
 	# The hull's keel (m) against water at 0: above it, afloat, its top just under, gone under, and back up.
-	for keel: float in [0.3, -0.03, -0.115, -0.3, -0.03]:
+	for keel: float in [0.3, -0.03, -0.095, -0.3, -0.03]:
 		host.position.y = keel
 		foam.ride(-keel)
 		seen.append(foam.shown[0])

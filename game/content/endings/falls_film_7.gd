@@ -1,8 +1,8 @@
 extends RefCounted
 ## The Falls' ending with the story on (services/ending_scene.gd has the format): the plain one (the_falls.gd), but for one stretch.
 const Falls = preload("res://content/endings/the_falls.gd")
-## A height just over the water.
-const ON := 0.03
+## Where the pipsport rests afloat.
+const ON := Falls.AFLOAT
 const FELL := [-2.6, ON, 5.0]
 
 const DATA := {
