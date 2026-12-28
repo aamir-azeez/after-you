@@ -165,7 +165,7 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.move(tier, "rotation:z", -0.01, 0.1, 0.14)
 			anim.move(tier, "rotation:z", 0.0, 0.24, 0.2)
 			for index in range(SMALL_BELLS):
-				anim.sound(str(sounds.get("hard", "")), Bell.ring(anim, parts["small%d" % index], 0.0 + index * RING_GAP), index)
+				anim.sound("small_chime", Bell.ring(anim, parts["small%d" % index], index * RING_GAP), index)
 		"top":
 			var gold: Node3D = parts.gold
 			brighten(anim, gold, 0.0)

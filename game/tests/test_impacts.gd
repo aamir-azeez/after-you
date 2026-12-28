@@ -24,6 +24,7 @@ func _run() -> void:
 	_settings(world)
 	_events(world)
 	_jumps(world)
+	_end_sounds(world)
 	_rest(world)
 	world.get_parent().free()
 	await _every_chapter()
@@ -206,6 +207,27 @@ func _settings(world: Node3D) -> void:
 	world.impacts.advance(FRAME)
 	_check(not rig.shaking(), "Placing things (a retry, a seek) lands nothing")
 	_settle(world)
+
+## A big piece's end sounds by the weight that shakes, one a frame, the heaviest; a pip's feeling sounds as it starts.
+func _end_sounds(world: Node3D) -> void:
+	var heard: Array = []
+	var hear := func(cue: String, _variant: int, _at: Variant) -> void: heard.append(cue)
+	world.sounded.connect(hear)
+	for gain: float in [BigChange.SLAM_HEFT - 0.1, BigChange.SLAM_HEFT]:
+		world.impacts.big_change("gate", "probe", 1, gain, 0.0, [])
+		_settle(world)
+	_check(heard == ["end_soft", "end_heavy"], "A light piece ends softly, a heavy one heavily: %s" % [heard])
+	heard.clear()
+	world.big_change_shake = false
+	for gain: float in [1.0, 0.3, 0.3]: world.impacts.big_change("gate", "probe", 1, gain, 0.0, [])
+	_settle(world)
+	_check(heard == ["end_heavy"], "Ends in one frame are one sound, shaking or not: %s" % [heard])
+	world.big_change_shake = true
+	heard.clear()
+	for line in 2: world.actors.p0.feel("mad", 1.0, true, true)
+	world.actors.p0.feel("startled", 1.0, true, true)
+	_check(heard == ["feel_mad", "feel_startled"], "A feeling sounds once as it starts: %s" % [heard])
+	world.sounded.disconnect(hear)
 
 func _events(world: Node3D) -> void:
 	var state := {"active_slot": "p0", "players": {"p0": {"height": 0}, "p1": {"height": 0}}, "events": ["drop"]}

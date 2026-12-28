@@ -4,6 +4,9 @@ extends Node3D
 signal footstep(spirit: String, surface: String)
 ## A pip's feet came down on a stone or log after a hop (kit/stone_hops.gd): its slot and the piece kind.
 signal hopped(spirit: String, kind: String)
+## Something happening on screen has a sound of its own: the fixed cue `cue` (services/sound_cues.gd) at global point
+## `at` (null: nowhere in particular). The screen's soundscape plays it (listen_to, play_at).
+signal sounded(cue: String, variant: int, at: Variant)
 signal reunion
 ## A pip teetered at Home's edge (home_stage.gd); levels sound theirs from the sound map.
 signal teetered(spirit: String)
@@ -783,6 +786,8 @@ func _create_spirit(color: Color, slot_id: String = "") -> Node3D:
 	spirit.hop_landed.connect(func(kind: String):
 		var slot: Variant = actors.find_key(spirit)
 		if spirit.visible: hopped.emit("" if slot == null else str(slot), kind))
+	spirit.feeling_began.connect(func(cue: String):
+		if spirit.visible: sounded.emit(cue, 0, spirit.global_position if spirit.is_inside_tree() else null))
 	spirit.reunion_started.connect(func():
 		if spirit.visible: _reunion_pending=true)
 	return spirit

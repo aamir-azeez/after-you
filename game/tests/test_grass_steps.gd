@@ -9,8 +9,10 @@ const SoundCues = preload("res://services/sound_cues.gd")
 const AUDIBLE_HZ := 300.0
 const ORIGINAL_DB := -52.0
 const SLACK_DB := 3.0
-## The two takes of one hop kind may differ by this much above AUDIBLE_HZ.
+## The takes of one hop kind may differ by this much above AUDIBLE_HZ.
 const PAIR_DB := 1.5
+## How many takes a hop kind has; every other kind has two.
+const HOP_TAKES := {"space": 3}
 
 var checks := 0
 var failures := 0
@@ -60,7 +62,7 @@ func _audible_db(clip: AudioStreamWAV) -> float:
 	return 10.0 * log(maxf(total / maxf(float(count), 1.0), 1e-12)) / log(10.0)
 
 ## The hop landings too: real, non-silent takes that carry enough above AUDIBLE_HZ, a little over the
-## quietest footstep (a landing is heard over a stride), and the two takes of a kind within PAIR_DB.
+## quietest footstep (a landing is heard over a stride), and the takes of a kind within PAIR_DB.
 func _hop_clips() -> void:
 	var hops: Dictionary = SoundCues.HOPS
 	var quietest_step := 0.0
@@ -68,9 +70,9 @@ func _hop_clips() -> void:
 		for clip: AudioStreamWAV in SoundCues.STEP_SURFACES[surface].clips:
 			quietest_step = minf(quietest_step, _audible_db(clip) + float(SoundCues.STEP_SURFACES[surface].db))
 	for kind: String in hops:
-		_heard(hops[kind], 2, kind + " hop")
+		_heard(hops[kind], int(HOP_TAKES.get(kind, 2)), kind + " hop")
 		var levels: Array = hops[kind].clips.map(func(c: AudioStreamWAV) -> float: return _audible_db(c) + float(hops[kind].db))
-		_check(absf(levels[0] - levels[1]) <= PAIR_DB, "The %s hop's two takes are even: %.1f and %.1f dB" % [kind, levels[0], levels[1]])
+		_check(levels.max() - levels.min() <= PAIR_DB, "The %s hop's takes are even: %.1f to %.1f dB" % [kind, levels.min(), levels.max()])
 		for level: float in levels:
 			_check(level >= quietest_step, "The %s hop (%.1f dB) is not under the quietest footstep (%.1f dB)" % [kind, level, quietest_step])
 
