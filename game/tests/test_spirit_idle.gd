@@ -32,6 +32,7 @@ func _run() -> void:
 	_test_glance_with_partner()
 	_test_reset()
 	_test_pose_api()
+	_test_off_a_seat()
 	await _test_card_frames()
 	print("AFTER YOU SPIRIT IDLE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -256,6 +257,54 @@ func _test_pose_api() -> void:
 	_check(toward.is_equal_approx(spirit.facing.basis.inverse() * Vector3(0, 0, 2)), "A pose's world target reaches its sampler in the facing pivot's space")
 	spirit.reset_motion()
 	_check(spirit.pose() == Idle.REST and spirit._pose_blend == 1.0, "A seek keeps the pose at full strength")
+	spirit.free()
+
+## A tall seat's top (metres) and how wide it is, and where a pip that sits on it stands: in front of it.
+const SEAT_TOP := 0.56
+const SEAT_WIDE := 0.2
+const SEAT_BACK := 0.42
+
+## Off a seat it hops from its front: in no frame is it down inside the seat, no frame jumps, and its ring is away while it is up there.
+func _test_off_a_seat() -> void:
+	var spirit := _spirit("a", false)
+	spirit.set_pose(Idle.SIT, {"seat": Vector3(0, SEAT_TOP, -SEAT_BACK), "seat_radius": SEAT_WIDE}, true)
+	_idle(spirit, 180)
+	_check(spirit.ground_ring.scale.x < 0.01, "No ring is drawn under a pip on a seat")
+	_check(spirit._pose_frame.feet_in > 0.0, "On a seat its feet hang together, not at the seat's two edges")
+	var up: float = -spirit._pose_frame.body_drop
+	_check(up > SEAT_TOP * 0.6, "It sits up on the seat (%.2f m)" % up)
+	spirit.set_pose(Idle.REST)
+	var clear := true
+	var longest := 0.0
+	var highest := up
+	var last := Vector3(spirit._pose_frame.body_shift.x, up, spirit._pose_frame.body_shift.z)
+	for _tick in 60:
+		_idle(spirit, 1)
+		var frame: Idle.Frame = spirit._pose_frame
+		var at := Vector3(frame.body_shift.x, -frame.body_drop, frame.body_shift.z)
+		var over := Vector2(at.x, at.z + SEAT_BACK).length() < SEAT_WIDE
+		clear = clear and (not over or at.y >= up - 0.01)
+		longest = maxf(longest, at.distance_to(last))
+		highest = maxf(highest, at.y)
+		last = at
+	_check(clear, "It is never down inside the seat on its way off")
+	_check(longest < 0.09, "It moves off in one hop, no frame jumping (%.3f m)" % longest)
+	_check(highest > up + 0.05, "It hops up first")
+	_check(last.length() < 0.02 and spirit._rise_from.is_empty(), "It ends standing where it was going")
+	_check(is_equal_approx(spirit.ground_ring.scale.x, 1.0), "Its ring is back once it is down")
+	spirit.set_pose(Idle.SIT, {"seat": Vector3(0, SEAT_TOP, -SEAT_BACK), "seat_radius": SEAT_WIDE}, true)
+	spirit.set_pose(Idle.REST, {}, true)
+	_idle(spirit, 1)
+	_check(absf(spirit._pose_frame.body_drop) < 0.05, "Asked at once, it stands at once")
+	# One that has hardly sat down gets up from where it is, not from up on the seat.
+	var hasty := _spirit("b", true)
+	hasty.set_pose(Idle.SIT, {"seat": Vector3(0, SEAT_TOP, -SEAT_BACK), "seat_radius": SEAT_WIDE}, true)
+	_idle(hasty, 20)
+	var sat: float = hasty._pose_frame.body_drop
+	hasty.set_pose(Idle.REST)
+	_idle(hasty, 1)
+	_check(absf(hasty._pose_frame.body_drop - sat) < 0.04, "Up again at once, it does not jump on to the seat first (%.2f, then %.2f)" % [sat, hasty._pose_frame.body_drop])
+	hasty.free()
 	spirit.free()
 
 ## The ready and waiting cards hold the world and let only spirits breathe,

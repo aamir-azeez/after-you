@@ -248,6 +248,14 @@ func _all_out() -> void:
 func _answerer() -> String:
 	return str(sticker.who) if not str(sticker.who).is_empty() else "p0"
 
+## The camera is somewhere else at once: what was closing belongs to the shot before, and is gone with it, whatever it was.
+func cut() -> void:
+	_leave_shot.call_deferred()
+
+func _leave_shot() -> void:
+	for look: Variant in [panel, moment, card] + get_children():
+		if look != null and look.has_method("end_shut"): look.end_shut()
+
 func _drop_bubble() -> void:
 	if is_instance_valid(_bubble): _bubble.close()
 	_bubble = null

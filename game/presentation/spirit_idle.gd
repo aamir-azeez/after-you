@@ -11,6 +11,8 @@ extends RefCounted
 ## Rest never moves upper_body: carried seeds, lenses and the photo strip hang
 ## from it (carry_anchor_position, photo_anchor_height).
 
+const Look = preload("res://presentation/spirit_look.gd")
+
 const REST := &"rest"
 ## Done with its part and waiting for its friend's memory: eyes shut, head
 ## low, slow deep breaths, leaning on its goal when one is near.
@@ -78,6 +80,14 @@ const SIT_DANGLE := 0.17
 ## With no seat it sits on the ground: how far the body comes down, and the feet's reach in front of its middle (metres).
 const SIT_DOWN := 0.09
 const SIT_REACH := 0.08
+## On a seat the feet hang side by side, each this far from the middle (metres).
+const SIT_KNEES := 0.092
+## Getting up off a seat: the hop off it takes this long (seconds) and goes this high, and the body comes down only where it is this far
+## past the seat's edge (metres); one that stays nearer than that comes down in this many times as long.
+const RISE_TIME := 0.55
+const RISE_HOP := 0.16
+const RISE_CLEAR := 0.3
+const RISE_LONGEST := 1.4
 ## What a part a pip can sit on carries: its kit/story_bits.gd SEATS row.
 const SEAT := &"seat"
 ## Ready: the squash and lean of the crouch, the bob's rate (rad/s) and size.
@@ -123,6 +133,8 @@ class Frame:
 	var feet_forward := 0.0
 	## Lifts the feet (metres), as a sitter's dangle from a tall seat. Never set by rest.
 	var feet_lift := 0.0
+	## Brings the feet together (metres each). Never set by rest.
+	var feet_in := 0.0
 
 	func clear() -> void:
 		torso_scale = Vector3.ONE
@@ -137,6 +149,7 @@ class Frame:
 		body_shift = Vector3.ZERO
 		feet_forward = 0.0
 		feet_lift = 0.0
+		feet_in = 0.0
 
 	## Scales every offset by weight (0 = nothing, 1 = full).
 	func scale_by(weight: float) -> void:
@@ -152,6 +165,7 @@ class Frame:
 		body_shift *= weight
 		feet_forward *= weight
 		feet_lift *= weight
+		feet_in *= weight
 
 	## This frame becomes a + (b - a) * weight.
 	func blend(a: Frame, b: Frame, weight: float) -> void:
@@ -167,6 +181,7 @@ class Frame:
 		body_shift = a.body_shift.lerp(b.body_shift, weight)
 		feet_forward = lerpf(a.feet_forward, b.feet_forward, weight)
 		feet_lift = lerpf(a.feet_lift, b.feet_lift, weight)
+		feet_in = lerpf(a.feet_in, b.feet_in, weight)
 
 	## Adds another frame's offsets to this one.
 	func add(other: Frame) -> void:
@@ -182,6 +197,7 @@ class Frame:
 		body_shift += other.body_shift
 		feet_forward += other.feet_forward
 		feet_lift += other.feet_lift
+		feet_in += other.feet_in
 
 ## Whether `pose` has a sampler here.
 static func has_pose(pose: StringName) -> bool:
@@ -276,6 +292,26 @@ static func _sit(t: float, phase: float, still: bool, context: Dictionary, out: 
 	out.body_shift = Vector3(seat.x, 0.0, seat.z)
 	out.feet_forward = float(context.get("seat_radius", SIT_REACH)) + SIT_FEET
 	out.feet_lift = maxf(0.0, seat.y - lerpf(SIT_LEG, SIT_DANGLE, smoothstep(SIT_TALL[0], SIT_TALL[1], seat.y)))
+	if context.has("seat"): out.feet_in = Look.FOOT_SPREAD - SIT_KNEES
+
+## Getting up off a seat, `age` seconds in (context as for the sit): a hop off its front to wherever the pip stands or walks by then,
+## and down only once it is clear of it. Returns how much of it is still up there (0 once it is down).
+static func rise(age: float, context: Dictionary, out: Frame) -> float:
+	out.clear()
+	_sit(0.0, 0.0, true, context, out)
+	var share := age / RISE_TIME
+	var gone := smoothstep(0.08, 0.85, share)
+	var clear := float(context.get("seat_radius", SIT_REACH)) + RISE_CLEAR
+	var down := minf(smoothstep(0.25, 1.0, share), smoothstep(clear * 0.6, clear, Vector2(out.body_shift.x, out.body_shift.z).length() * gone))
+	down = maxf(down, smoothstep(1.0, RISE_LONGEST, share))
+	var hop := RISE_HOP * sin(clampf(share, 0.0, 1.0) * PI)
+	out.body_shift *= 1.0 - gone
+	out.feet_forward *= 1.0 - gone
+	out.feet_in *= 1.0 - gone
+	out.body_drop = out.body_drop * (1.0 - down) - hop
+	# its feet tucked up at once, so they are over the seat as it turns to go
+	out.feet_lift = lerpf(out.feet_lift, maxf(out.feet_lift, (context.get("seat", Vector3.ZERO) as Vector3).y), smoothstep(0.0, 0.14, share)) * (1.0 - down) + hop
+	return 1.0 - down
 
 ## The startled wake at `age` seconds: a quick hop, eyes wide, the leaf
 ## jolting. Nothing under Reduce motion, where the eyes simply open.

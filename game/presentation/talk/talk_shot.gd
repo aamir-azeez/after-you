@@ -56,6 +56,8 @@ const MOMENT_SHIFTS := [0.25, 0.15, 0.33]
 ## Further back when that is what gets somebody else wholly in or wholly out of the picture.
 const MOMENT_HIGHS := [1.5, 1.9, 2.4]
 const MOMENT_AIM := 0.62
+## An arm stretched toward the camera looks this much longer.
+const ARM_ROOM := 1.1
 ## Across a big moment's screen, -1 to 1 toward its words: somebody else is wholly lit up to here, wholly in the dark from there.
 const LIT_TO := 0.02
 const DARK_FROM := 0.3
@@ -111,6 +113,9 @@ const BACKED := [1.0, 1.15, 1.35]
 const TURN := deg_to_rad(62.0)
 const TURN_CLOSE := deg_to_rad(26.0)
 
+## The camera is somewhere else at once, with no way there.
+signal jumped
+
 var world: Node3D
 var reduced := false
 ## The level's own (talk_stock.gd), which knows what stands about; one made here knows of nothing.
@@ -148,6 +153,8 @@ var _hushed := false
 var _looked := []
 var _opening := false
 var _wide := {}
+## Where those who share it stood as it was taken.
+var _stood := {}
 ## The shared view moved over for a window, {} without one (clear_side()).
 var _beside := {}
 ## Who shares that view, and the views of those who speak from elsewhere, by id.
@@ -205,6 +212,7 @@ func open(world_: Node3D, figures: Dictionary, close: bool, walks: Dictionary = 
 	_opening = true
 	if _own != null: _make_room(walks, floor_at, live)
 	if _close: _see_the_rest(walks)
+	_stood = _places()
 	_opening = false
 	_looked = []
 	if not _wide.is_empty(): _to(_wide, GLIDE)
@@ -260,7 +268,7 @@ func _see_the_rest(walks: Dictionary) -> void:
 func _with_bystanders(view: Dictionary) -> Dictionary:
 	if view.is_empty(): return view
 	var by: Array = world.actors.keys().filter(func(id: String) -> bool:
-		return _all.has(id) and not _figures.has(id) and _on_screen(view, _spot(id), _tall(id), _aspect()).intersects(Rect2(-1.0, -1.0, 2.0, 2.0)))
+		return _all.has(id) and not _figures.has(id) and _on_screen(view, _spot(id), _tall(id), _aspect(), _half(id)).intersects(Rect2(-1.0, -1.0, 2.0, 2.0)))
 	var held := {} if by.is_empty() else _level_view(_figures.keys() + by)
 	return view if held.is_empty() else held
 
@@ -375,10 +383,15 @@ func _step_together(movable: Array, floor_at: Callable) -> void:
 func _first_view() -> Dictionary:
 	return _wide if not _wide.is_empty() else TalkCamera.of_ortho(_own)
 
+## One who hides is in nobody's way: the camera does not go round for it, nor does anybody step aside.
+func _hides(id: String) -> bool:
+	return _all[id].has_method("hiding") and _all[id].hiding()
+
 ## Everybody's place, once it has walked, and how tall it is.
 func _stands() -> Dictionary:
 	var stands := {}
-	for id: String in _all: stands[id] = [_spot(id), _tall(id)]
+	for id: String in _all:
+		if not _hides(id): stands[id] = [_spot(id), _tall(id)]
 	return stands
 
 ## Where those who walk are going.
@@ -391,11 +404,11 @@ func _there() -> Dictionary:
 func covered(view: Dictionary = _wide, ids: Array = _seen_in(view)) -> Array:
 	return [] if view.is_empty() or ids.is_empty() else _faces_covered(view, ids, _pieces_before([view], ids))
 
-## Everybody who shares `view`, and whoever only stands by whole in it.
+## Everybody who shares `view`, and whoever only stands by whole in it; not who hides there (content/story/seats.gd "hides").
 func _seen_in(view: Dictionary) -> Array:
 	if view.is_empty(): return []
 	return _all.keys().filter(func(id: String) -> bool:
-		return is_instance_valid(_all[id]) and (id in _round or not _holding(view, view.aim, [[_spot(id), _tall(id)]], true).is_empty()))
+		return is_instance_valid(_all[id]) and not _hides(id) and (id in _round or not _holding(view, view.aim, [[_spot(id), _tall(id), _half(id)]], true).is_empty()))
 
 ## What may stand between `ids` and any of `views`, wherever they step within `aside` (m).
 func _pieces_before(views: Array, ids: Array, aside := 0.5) -> Array:
@@ -476,7 +489,7 @@ func _view_of(ids: Array, walks: Dictionary, yaw: float = NAN) -> Dictionary:
 	var across := Vector3(cos(turn), 0, -sin(turn))
 	var centre := box.get_center()
 	var high := maxf(2.52, (spread + 1.8) / (_aspect() * 0.8))
-	var stands: Array = ids.map(func(id: String) -> Array: return [walks.get(id, _figures[id].global_position), _tall(id)])
+	var stands: Array = ids.map(func(id: String) -> Array: return [walks.get(id, _figures[id].global_position), _tall(id), _half(id)])
 	for slot: String in world.actors:
 		var pip: Node3D = world.actors[slot]
 		var off := pip.global_position - centre
@@ -500,7 +513,7 @@ func _beside_sticker(view: Dictionary, stands: Array) -> Dictionary:
 	var over := 0.0
 	var free := 1.0 - 2.0 * IN_FROM.x
 	for each: Array in stands:
-		var seen := _on_screen(view, each[0], each[1], _aspect())
+		var seen := _on_screen(view, each[0], each[1], _aspect(), _wide_of(each))
 		if seen.intersects(sticker): over = maxf(over, sticker.end.x - seen.position.x)
 		free = minf(free, 1.0 - 2.0 * IN_FROM.x - seen.end.x)
 	if over <= 0.0 or over > free: return view
@@ -546,7 +559,9 @@ func _to(state: Dictionary, seconds: float, glides := false) -> void:
 		world.remove_meta(TalkCamera.FROM_META)
 		_lens.cut(left.view if Engine.get_process_frames() - int(left.get("frame", -9)) <= 1 else TalkCamera.of_ortho(_own))
 		_lens.current = true
-	if reduced or not glides and _lens.far_from(state, _aspect()): _lens.cut(state)
+	if reduced or not glides and _lens.far_from(state, _aspect()):
+		_lens.cut(state)
+		jumped.emit()
 	else: _lens.go(state, seconds)
 
 ## `id` speaks now, to `to` ("" for whoever stands nearest), of what stands at `aside`, which everybody looks at. `calm`: for
@@ -569,10 +584,12 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 	if ids.is_empty() or _own == null: return 0.0
 	var at := Vector3.ZERO
 	var tall := 0.0
+	var half_wide := 0.0
 	for each: String in ids:
 		at += _spot(each) / ids.size()
 		tall = maxf(tall, _tall(each))
-	var seen := _moment_view(ids, at, tall)
+		half_wide = maxf(half_wide, _half(each))
+	var seen := _moment_view(ids, at, tall, half_wide)
 	_close_up = true
 	_to(seen.view, CLOSE_IN)
 	return seen.side
@@ -633,14 +650,15 @@ func _moved_over(part: float, marks: Array) -> Dictionary:
 			if view.is_empty(): continue
 			var free := 2.0
 			for mark: Array in marks:
-				var seen := _on_screen(view, mark[0], mark[1], _aspect())
+				var seen := _on_screen(view, mark[0], mark[1], _aspect(), _wide_of(mark))
 				free = minf(free, 1.0 + (seen.position.x if way < 0.0 else -seen.end.x))
 			if free >= 2.0 * part / _aspect(): return view
 	return {}
 
 ## Closer to whoever speaks and turned to its face; {} when none shows everybody whole, no face hidden and the speaker no nearer
-## to the screen's side.
+## to the screen's side, or while somebody hides: what shows of it is set out for the shared view.
 func _nearer() -> Dictionary:
+	if _all.keys().any(func(id: String) -> bool: return is_instance_valid(_all[id]) and _hides(id)): return {}
 	var ids := _here(_speaker).filter(func(id: String) -> bool: return id in _round)
 	if ids.is_empty(): return {}
 	var at := Vector3.ZERO
@@ -665,7 +683,7 @@ func _nearer() -> Dictionary:
 
 ## How far from the middle of `view` toward its side somebody stands, 1 at the side.
 func _off_middle(view: Dictionary, id: String) -> float:
-	return absf(_on_screen(view, _spot(id), _tall(id), _aspect()).get_center().x)
+	return absf(_on_screen(view, _spot(id), _tall(id), _aspect(), _half(id)).get_center().x)
 
 ## The view nearest to the shared one that has everybody and `spot` in it, {} when none does.
 func _toward(spot: Vector3) -> Dictionary:
@@ -693,11 +711,11 @@ func _clear(tries: Array) -> Dictionary:
 		if Room.hidden(stands, view.yaw, view.pitch).size() <= hidden and _crossed(view, runs) <= crossed and _faces_covered(view, seen, pieces).is_empty() and _behind(view, seen, pieces, BODY).size() <= behind: return view
 	return {}
 
-## [where, how tall] everybody is whom the shared view shows whole.
+## [where, how tall, how far to a side] everybody is whom the shared view shows whole.
 func _whole() -> Array:
-	return _seen_in(_wide).map(func(id: String) -> Array: return [_spot(id), _tall(id)])
+	return _seen_in(_wide).map(func(id: String) -> Array: return [_spot(id), _tall(id), _half(id)])
 
-## `view` moved along until its middle is as near `toward` as it goes with each of `marks` ([where, how tall]) whole in it:
+## `view` moved along until its middle is as near `toward` as it goes with each of `marks` ([where, how tall, how far to a side]) whole in it:
 ## over the panel, with room for a jump. {} when they do not all fit. `still`: it may not move at all.
 func _holding(view: Dictionary, toward: Vector3, marks: Array, still := false) -> Dictionary:
 	var back := Vector3(sin(view.yaw) * cos(view.pitch), sin(view.pitch), cos(view.yaw) * cos(view.pitch))
@@ -709,7 +727,8 @@ func _holding(view: Dictionary, toward: Vector3, marks: Array, still := false) -
 	var high := Vector2(INF, INF)
 	for mark: Array in marks:
 		var tall: float = mark[1]
-		for corner: Array in [[-Room.HALF * tall, -UNDER_FEET], [Room.HALF * tall, -UNDER_FEET], [-Room.HALF * tall, tall + OVER_HEAD], [Room.HALF * tall, tall + OVER_HEAD]]:
+		var half_wide := _wide_of(mark)
+		for corner: Array in [[-half_wide, -UNDER_FEET], [half_wide, -UNDER_FEET], [-half_wide, tall + OVER_HEAD], [half_wide, tall + OVER_HEAD]]:
 			var from: Vector3 = (mark[0] as Vector3) + across * float(corner[0]) + Vector3(0, float(corner[1]), 0) - eye
 			var reach := maxf(-from.dot(back), 0.1) * half
 			var at := Vector2(from.dot(across), from.dot(up))
@@ -728,7 +747,7 @@ func show_doing(id: String) -> bool:
 
 ## The view close to a big moment's speaker, a quarter of the screen in from its own side, and the side its words go: where
 ## nobody else stands, so the others leave the picture past the speaker, or else from wherever nothing stands in front of it.
-func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
+func _moment_view(speaking: Array, at: Vector3, tall: float, half_wide: float) -> Dictionary:
 	var room: Vector2 = world.get_viewport().get_visible_rect().size
 	var level_yaw := float(TalkCamera.of_ortho(_own).yaw)
 	var crowd := 0.0
@@ -744,11 +763,12 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 	var more: Array = []
 	var seen := AABB(at - Vector3(tall, 0, tall) * 0.5, Vector3(tall, tall, tall))
 	for far: float in MOMENT_HIGHS:
-		var high := tall * far
 		for turn: float in MOMENT_TURNS:
 			for side: float in [first, -first]:
 				var yaw := level_yaw + deg_to_rad(turn * side)
 				for shift: float in MOMENT_SHIFTS:
+					# As far back as its arms take, between where it stands and the screen's near side.
+					var high := maxf(tall * far, half_wide * ARM_ROOM / ((0.5 - shift) * _aspect()))
 					var across := Vector3(cos(yaw), 0, -sin(yaw)) * high * _aspect() * shift * side
 					var view := TalkCamera.view(at + Vector3(0, tall * MOMENT_AIM, 0) + across, rad_to_deg(yaw), MOMENT_PITCH, high)
 					(tries if far == MOMENT_HIGHS[0] and shift == MOMENT_SHIFTS[0] else more).append({"view": view, "side": side, "yaw": yaw, "far": far + (0.0 if shift == MOMENT_SHIFTS[0] else 0.01)})
@@ -762,7 +782,7 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 		var ranked: Array = []
 		for index in group.size():
 			var each: Dictionary = group[index]
-			ranked.append([_partly(speaking, at, tall, each.view, each.side) * 100.0 + float(each.far - MOMENT_HIGHS[0]), index])
+			ranked.append([_partly(speaking, at, tall, half_wide, each.view, each.side) * 100.0 + float(each.far - MOMENT_HIGHS[0]), index])
 		ranked.sort()
 		for rank: Array in ranked:
 			var each: Dictionary = group[rank[1]]
@@ -783,13 +803,13 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 	return best
 
 ## How many of the others a big moment's `view` would neither show whole and clear of the speaker, nor leave out.
-func _partly(speaking: Array, at: Vector3, tall: float, view: Dictionary, side: float) -> int:
-	var speaker := _on_screen(view, at, tall, _aspect()).grow(-0.04)
+func _partly(speaking: Array, at: Vector3, tall: float, half_wide: float, view: Dictionary, side: float) -> int:
+	var speaker := _on_screen(view, at, tall, _aspect(), half_wide).grow(-0.04)
 	var screen := Rect2(-1.0, -1.0, 2.0, 2.0)
 	var found := 0
 	for id: String in _all:
 		if id in speaking or not is_instance_valid(_all[id]): continue
-		var there := _on_screen(view, _spot(id), _tall(id), _aspect())
+		var there := _on_screen(view, _spot(id), _tall(id), _aspect(), _half(id))
 		if not there.intersects(screen): continue
 		# Measured toward the words.
 		var near := there.position.x if side > 0.0 else -there.end.x
@@ -802,11 +822,12 @@ func _partly(speaking: Array, at: Vector3, tall: float, view: Dictionary, side: 
 func _lit_beside(speaking: Array, view: Dictionary, side: float) -> Array:
 	return _all.keys().filter(func(id: String) -> bool:
 		if id in speaking or not is_instance_valid(_all[id]): return false
-		var there := _on_screen(view, _spot(id), _tall(id), _aspect())
+		var there := _on_screen(view, _spot(id), _tall(id), _aspect(), _half(id))
 		return there.intersects(Rect2(-1.0, -1.0, 2.0, 2.0)) and (there.position.x if side > 0.0 else -there.end.x) < DARK_FROM)
 
-## Where a figure standing at `at` is on the screen of `view`, two units each way.
-static func _on_screen(view: Dictionary, at: Vector3, tall: float, aspect: float) -> Rect2:
+## Where a figure standing at `at`, `half_wide` (m) to a side, is on the screen of `view`, two units each way.
+static func _on_screen(view: Dictionary, at: Vector3, tall: float, aspect: float, half_wide := NAN) -> Rect2:
+	if is_nan(half_wide): half_wide = tall * Room.HALF
 	var yaw := float(view.yaw)
 	var pitch := float(view.pitch)
 	var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
@@ -816,7 +837,7 @@ static func _on_screen(view: Dictionary, at: Vector3, tall: float, aspect: float
 	var half := tan(deg_to_rad(float(view.fov)) * 0.5)
 	var found := Rect2()
 	for corner: Array in [[-1.0, 0.0], [1.0, 0.0], [-1.0, 1.0], [1.0, 1.0]]:
-		var point := at + across * (tall * Room.HALF * float(corner[0])) + Vector3(0, tall * float(corner[1]), 0)
+		var point := at + across * (half_wide * float(corner[0])) + Vector3(0, tall * float(corner[1]), 0)
 		var depth := maxf((eye - point).dot(back), 0.1)
 		var seen := Vector2((point - eye).dot(across) / (depth * half * aspect), (point - eye).dot(up) / (depth * half))
 		found = Rect2(seen, Vector2.ZERO) if found == Rect2() else found.expand(seen)
@@ -871,6 +892,15 @@ static func _in_front(pieces: Array, view: Dictionary, side: float, at: Vector3,
 func _tall(id: String) -> float:
 	var figure: Node3D = _all.get(id, _figures.get(id))
 	return float(figure.height()) if figure.has_method("height") else PIP_TALL
+
+## How far somebody reaches to either side (m): a figure whose arms go out says so itself (kit/talker.gd).
+func _half(id: String) -> float:
+	var figure: Node3D = _all.get(id, _figures.get(id))
+	return maxf(_tall(id) * Room.HALF, figure.arms() if figure.has_method("arms") else 0.0)
+
+## The same of a mark, [where, how tall] and maybe how far to a side.
+static func _wide_of(mark: Array) -> float:
+	return mark[2] if mark.size() > 2 else float(mark[1]) * Room.HALF
 
 func head(id: String) -> Variant:
 	var figure: Variant = _figures.get("p0" if id == "both" else id)
@@ -949,15 +979,18 @@ func _face() -> void:
 		var to := _looks_at(id)
 		# Nobody to look at: whoever sees the talk.
 		if to == Vector3.INF: to = figure.global_position + Vector3(sin(_ahead), 0, cos(_ahead))
-		var seen := seen_from(id, figure.global_position, to)
+		var seen := seen_from(id, figure.global_position, to, figure.open_to() if figure.has_method("open_to") else TURN)
 		if "attend" in figure: figure.attend = seen
 		elif "facing_target" in figure: figure.facing_target = atan2(seen.x - figure.global_position.x, seen.z - figure.global_position.z)
 
-## Where `id` at `from` turns to for `to`: as far away, and never so far round that its face is lost to the camera.
-func seen_from(id: String, from: Vector3, to: Vector3) -> Vector3:
-	var turn := TURN_CLOSE if _close_up and _speaker in [id, "both"] else TURN
+## Where `id` at `from` turns to for `to`: as far away, and never so far round that its face is lost to the camera, also when
+## that is one a film left standing (ending_player.gd "keeps").
+func seen_from(id: String, from: Vector3, to: Vector3, most: float = TURN) -> Vector3:
+	var turn := minf(most, TURN_CLOSE if _close_up and _speaker in [id, "both"] else TURN)
 	var away := to - from
-	var yaw := _ahead + clampf(wrapf(atan2(away.x, away.z) - _ahead, -PI, PI), -turn, turn)
+	var looking := world.get_viewport().get_camera_3d() if is_instance_valid(world) and world.is_inside_tree() else null
+	var ahead := _ahead if looking == null or looking == _lens or looking == _own else float(TalkCamera.of_ortho(looking).yaw)
+	var yaw := ahead + clampf(wrapf(atan2(away.x, away.z) - ahead, -PI, PI), -turn, turn)
 	return from + Vector3(sin(yaw), 0, cos(yaw)) * Vector2(away.x, away.z).length()
 
 ## Somebody who talks or listens, null for nobody who still stands here.
@@ -994,11 +1027,30 @@ func _finish() -> void:
 	_done = Callable()
 	if done.is_valid(): done.call()
 
-## The camera is where it was going, with nobody looking: what is seen next is a new view, which has its whole rest.
+## The camera is where it was going, with nobody looking: what is seen next is a new view, which has its whole rest, and holds
+## everybody where a film left them.
 func settle() -> void:
 	_held = 0.0
 	_lines = 0
+	_take_again()
 	if _lens != null and not _view.is_empty(): _lens.cut(_view)
+
+func _places() -> Dictionary:
+	var places := {}
+	for id: String in _round: places[id] = _spot(id)
+	return places
+
+## The shared view anew, once somebody who shares it stands elsewhere than when it was taken.
+func _take_again() -> void:
+	if not _close or _wide.is_empty() or _stood.keys().all(func(id: String) -> bool: return _spot(id).distance_to(_stood[id]) < ASIDE): return
+	_stood = _places()
+	var now := _view_of(_round, _there())
+	if now.is_empty(): return
+	var shared := _view == _wide
+	var runs := _runs()
+	_wide = _turned(_round, _there(), now, _seen_in, func(view: Dictionary) -> int: return _crossed(view, runs))
+	_looked = []
+	if shared: _view = _wide
 
 ## Lets go of everything at once (the screen is leaving, or the talk is over).
 func drop() -> void:
@@ -1018,6 +1070,7 @@ func drop() -> void:
 	_figures = {}
 	_all = {}
 	listeners = []
+	_stood = {}
 	_round = []
 	_elsewhere = {}
 	_stepping = []

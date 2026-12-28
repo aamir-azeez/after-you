@@ -21,6 +21,8 @@ const Registry = preload("res://services/chapter_registry.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
+const TalkView = preload("res://presentation/talk/talk_view.gd")
+const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const PostCard = preload("res://presentation/talk/post_card.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
@@ -53,6 +55,7 @@ func _initialize() -> void:
 	_shipped()
 	_windows()
 	_window_pips()
+	_cut_away()
 	for end: String in ["-seen.json", "-notes.json", "-names.json"]:
 		if FileAccess.file_exists(file + end): DirAccess.remove_absolute(file + end)
 	# What was let go is gone before the engine is.
@@ -104,6 +107,34 @@ func _window_pips() -> void:
 	window.free()
 	pip.free()
 
+## As the camera jumps, what was closing over the shot before is gone with it; what is up stays.
+func _cut_away() -> void:
+	var view := TalkView.new()
+	root.add_child(view)
+	view.panel = TalkView.Panel_.new(Sticker.new())
+	view.moment = TalkView.Moment.new()
+	for look: Control in [view.panel, view.moment]: view.add_child(look)
+	var bubbles: Array = []
+	var windows: Array = []
+	for each in 2:
+		bubbles.append(Bubble.new("nobody", "Hm.", "normal", Control.new()))
+		windows.append(TalkWindow.new())
+		for look: Control in [bubbles[each], windows[each]]:
+			view.add_child(look)
+			look.visible = true
+	bubbles[0].close()
+	windows[0].close()
+	for open: bool in [true, false]:
+		view.panel._open = open
+		view.panel._up = 0.9
+		view.moment._open = not open
+		view.moment._amount = 0.9
+		view._leave_shot()
+		_same([view.panel._up, view.moment._amount], [0.9, 0.0] if open else [0.0, 0.9], "The plank and the big words go at once only while they close (%s)" % open)
+	_same((bubbles + windows).map(func(look: Control) -> Array: return [look.visible, look.is_queued_for_deletion()]), [[false, true], [true, false], [false, true], [true, false]], "and so do a bubble and a window")
+	view.moment.shade.free()
+	view.free()
+
 func _level() -> Dictionary:
 	return TalkScript.read(FIXTURES + "first_steps.json")
 
@@ -118,6 +149,59 @@ func _walker() -> void:
 		var own := float(crab._meta.clips[clip].speed)
 		_check(crab._clip == clip and is_equal_approx(crab._speed, own * hurry) and is_equal_approx(crab._pace, hurry), "The crab covers the ground its feet do, hurried %.0f times" % hurry)
 	# From above, eyes squashed flat are streaks round the head: nearly shut they are short plain lids at their full height.
+	# Sidelong it goes with the side that shows its face, whoever looks from where.
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	root.add_child(camera)
+	for from: float in [1.0, -1.0]:
+		camera.look_at_from_position(Vector3(0, 6, 6 * from), Vector3.ZERO)
+		for along: float in [1.0, -1.0]:
+			crab.position = Vector3.ZERO
+			crab.walk_to(Vector3(50 * along, 0, 0))
+			for _step in 60:
+				crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+				crab.face_to(camera)
+			var ahead: Vector3 = (crab._body.find_child("Head", true, false) as Node3D).global_basis.z.normalized()
+			_check(ahead.z * from > 0.5 and crab._clip == "walk", "Walking past it shows its face (%.0f, %.0f: %.2f)" % [from, along, ahead.z])
+	# A film sent it off and the talk goes on: whatever it says or hears its legs go on walking, and it never spins, setting out or
+	# arriving; there it stands as its face looked, and goes on with what it says.
+	crab.position = Vector3.ZERO
+	crab.rotation.y = 0.0
+	crab._yaw = 0.0
+	crab._to = Vector3.INF
+	crab._play("idle")
+	camera.look_at_from_position(Vector3(0, 6, 6), Vector3.ZERO)
+	var least := [1.0]
+	var on := func(steps: int) -> void:
+		for _step in steps:
+			crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+			crab.face_to(camera)
+			least[0] = minf(least[0], (crab._body.find_child("Head", true, false) as Node3D).global_basis.z.normalized().z)
+	on.call(30)
+	crab.walk_to(Vector3(0.6, 0, 0))
+	crab.attend = Vector3(-4, 0, 0)
+	on.call(6)
+	crab.feel("normal", 9.0, true)
+	on.call(20)
+	_check(crab._clip == "walk" and is_equal_approx(crab._pace, 1.0) and crab.position.x > 0.05, "It walks on its legs as it speaks (%s)" % crab._clip)
+	crab.feel("mad", 1.0, false)
+	on.call(6)
+	_check(crab._clip == "walk", "and as it hears something (%s)" % crab._clip)
+	crab.feel("normal", 9.0, true)
+	while crab.walking(): on.call(1)
+	crab.attend = Vector3.INF
+	on.call(60)
+	_check(crab._clip == "talk" and least[0] > 0.6, "It never shows its back or side on the way, and talks on where it stops (%s, %.2f)" % [crab._clip, least[0]])
+	# A wide low face is lost to the camera sooner than a pip's, so its file says how far it turns to somebody at most.
+	var shot := TalkShot.new()
+	var turned := func(most: float) -> float: return rad_to_deg(Vector3(0, 0, 1).signed_angle_to(shot.seen_from("crab", Vector3.ZERO, Vector3(9, 0, 0), most), Vector3.UP))
+	_check(is_equal_approx(turned.call(crab.open_to()), float(crab._meta.open)) and turned.call(TalkShot.TURN) > 60.0, "It keeps its face to the camera (%.0f)" % turned.call(crab.open_to()))
+	shot.free()
+	crab.position = Vector3.ZERO
+	crab.rotation.y = 0.0
+	crab._yaw = 0.0
+	crab._to = Vector3.INF
+	crab._play("idle")
 	var face: RefCounted = crab._face
 	var drawn := func(share: float) -> Array:
 		for eye: Node3D in crab._eyes: eye.scale.y = share
@@ -154,6 +238,17 @@ func _walker() -> void:
 	face.request(&"knocked_out", true)
 	drawn.call(1.0)
 	_check(face._fit.y < 1.0 and face._fit.x > 0.0, "Its knocked-out crosses are fitted under the dome too")
+	# Its claws snap wide with its face still to the camera, however far round whoever it snaps at stands.
+	crab.position = Vector3.ZERO
+	crab._to = Vector3.INF
+	camera.look_at_from_position(Vector3(0, 6, 6), Vector3.ZERO)
+	crab.do_action(crab._meta.actions.claw_snap.merged({"clip": "claw_snap"}), Vector3(1, 0, -4), Callable(), false)
+	for _step in 40:
+		crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+		crab.face_to(camera)
+	_check(absf(rad_to_deg(crab.rotation.y) - float(crab._meta.actions.claw_snap.open)) < 3.0, "It turns only so far from it (%.0f)" % rad_to_deg(crab.rotation.y))
+	crab.end_action()
+	camera.free()
 	crab.free()
 
 func _script() -> void:

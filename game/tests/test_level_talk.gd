@@ -381,7 +381,7 @@ func _played(key: String) -> void:
 		for bubble: Control in screen.overlay.find_children("TalkBubble*", "Control", true, false).filter(func(node: Node) -> bool: return not node is Button):
 			bubble._process(1.0 / 30.0)
 			_check(not bubble.visible or picture.encloses(bubble.get_global_rect()), "%s: a bubble stays clear of the bars (%s in %s)" % [key, bubble.get_global_rect(), picture])
-	_check(shown >= 26 and shown <= 38 and rang and not climbs._tongue.visible, "%s: what it shows lasts a moment and moves what it touches (%d frames)" % [key, shown])
+	_check(shown >= 14 and shown <= 28 and rang and not climbs._tongue.visible, "%s: what it shows is a quick boop that moves what it touches (%d frames)" % [key, shown])
 	_check(behind >= 8 and leap < 0.5, "%s: it goes the long way round and never jumps (%d frames there, %.2f m in one at most)" % [key, behind, leap])
 	_check(strikes == 2, "%s: each noise has its word (%d)" % [key, strikes])
 	for line: Dictionary in screen.level_talk.cues.talk("scene:crunch"):

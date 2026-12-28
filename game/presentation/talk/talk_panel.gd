@@ -130,6 +130,12 @@ func close() -> void:
 	_more.visible = false
 	answers.close()
 
+## Gone now if it was going down (talk_view.gd cut()).
+func end_shut() -> void:
+	if _open: return
+	_up = 0.0
+	_place()
+
 func shown() -> bool:
 	return _open
 

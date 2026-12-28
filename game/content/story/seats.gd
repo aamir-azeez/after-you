@@ -7,6 +7,7 @@ extends RefCounted
 ##   "until": a talk's id        that talk is still to come on this phone (presentation/level_talk.gd ahead()); never where nobody
 ##                               talks: a replay, a hard run, a level told before
 ##   "unless": a talk's id       that talk was not had here, in the level as it is open now
+## "hides": true: it is behind something there on purpose, so a talk's camera does not go round to see its face until it has moved.
 ## The rest is read from the state the world is shown alone, so live play, playback, replay and both phones agree. Between two
 ## spots at the same place only the "parts" change ("Wet": it drips, kit/wet.gd). "wraps": {"item", "part"}: that carried item is inside that part of its
 ## model, and is not drawn by itself while the part shows. "gives": a clip it plays once as a part goes away in play, the

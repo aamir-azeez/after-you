@@ -56,6 +56,12 @@ func close() -> void:
 	_open = false
 	_more.visible = false
 
+## Gone now if it was closing (talk_view.gd cut()).
+func end_shut() -> void:
+	if _open: return
+	_amount = 0.0
+	_place()
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(words): words.free()
 

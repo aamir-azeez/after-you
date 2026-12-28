@@ -4,9 +4,9 @@ extends RefCounted
 ## `stands`: id -> [where its feet are (m), how tall it is].
 ## A figure is this much of its height to each side: a pip's head is nearly as wide as the pip is tall.
 const HALF := 0.39
-## Heads may graze, never a face behind one: two hide each other when the nearer one covers more than this much of the
-## farther one's face, which starts this far up it.
-const HIDDEN := 0.08
+## Heads may touch, no more: a face turned to the other has an eye at its very edge. Two hide each other when the nearer one covers
+## more than this much of the farther one's face, which starts this far up it.
+const HIDDEN := 0.01
 const FACE_FROM := 0.4
 ## Nobody steps closer to anybody than this (m): as near as two pips come to rest side by side at a goal.
 const APART := 0.67

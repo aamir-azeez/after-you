@@ -226,6 +226,14 @@ var _pose_context: Dictionary = {}
 var _pose_frame := SpiritIdle.Frame.new()
 var _pose_frame_from := SpiritIdle.Frame.new()
 var _pose_frame_to := SpiritIdle.Frame.new()
+## The seat it is getting up from (a sit's params), {} when it is not, and for how long it has been.
+var _rise_from: Dictionary = {}
+var _rise_age := 0.0
+## How far it had settled on it (0..1), so the hop starts from where it is seen.
+var _rise_settled := 1.0
+## How much it is up on a seat (0..1), as last sampled.
+var _seated := 0.0
+var _rise_frame := SpiritIdle.Frame.new()
 var _wake_age := SpiritIdle.WAKE_DURATION
 var _wake_frame := SpiritIdle.Frame.new()
 ## Built on the first doze only, so a spirit that never dozes has no extra nodes.
@@ -531,6 +539,7 @@ func reset_motion(reduced_motion: bool = _reduced_motion) -> void:
 	# The pose stays; a seek places it at full strength from time zero.
 	_pose_from=_pose
 	_pose_blend=1.0
+	_rise_from={}
 	_wake_age=SpiritIdle.WAKE_DURATION
 	facing_target=0.0
 	facing.rotation=Vector3.ZERO
@@ -554,12 +563,20 @@ func set_pose(pose: StringName, params: Dictionary = {}, immediate: bool = false
 		push_warning("Unknown spirit pose %s" % pose)
 		return
 	if pose==_pose and params==_pose_params:
-		if immediate: _pose_blend=1.0
+		if immediate:
+			_pose_blend=1.0
+			_rise_from={}
 		return
+	_rise_from={}
 	if pose!=_pose:
 		_pose_from=_pose
 		_pose=pose
 		_pose_blend=1.0 if immediate else 0.0
+		if _pose_from==SpiritIdle.SIT and _pose_params.has("seat") and not immediate:
+			# Off a seat it hops; the rest of the sit is how it stands anyway.
+			_rise_from=_pose_params
+			_rise_age=0.0
+			_pose_from=SpiritIdle.REST
 	_pose_params=params.duplicate()
 	_pose_context.clear()
 	if pose==SpiritIdle.DOZE and _doze_zs.is_empty(): _build_doze_zs()
@@ -793,6 +810,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 		_attention_initialized=false
 		_reunion_armed=false
 		_pose_blend=1.0
+		_rise_from={}
 		land_age=MOTION_EVENT_END
 		_drop=0.0
 		_apply_pose(0.0)
@@ -856,6 +874,9 @@ func landing_squash() -> float:
 
 func _advance_expression(delta: float) -> void:
 	_expression_time+=delta
+	if not _rise_from.is_empty():
+		_rise_age+=delta
+		if _reduced_motion or _rise_age>=SpiritIdle.RISE_TIME*SpiritIdle.RISE_LONGEST: _rise_from={}      # reduce motion: down at once
 	if _pose_blend<1.0:
 		_pose_blend=1.0-(1.0-_pose_blend)*exp(-POSE_BLEND_RATE*delta)
 		if _pose_blend>0.999: _pose_blend=1.0
@@ -1022,6 +1043,8 @@ func _apply_pose(amount: float) -> void:
 	if _reduced_motion: tilt=0.0
 	tilt+=felt_tilt
 	var rest := _sample_pose(idle)
+	# No ring floats round one that sits up on something.
+	ground_ring.scale=Vector3.ONE*maxf(1.0-_seated,0.001)
 	_eyes_closed=rest.eyes_closed
 	face_art.request(_expression_target(),_reduced_motion or _placing)
 	# Only a pose other than rest moves the body that carried props hang from.
@@ -1070,7 +1093,7 @@ func _apply_pose(amount: float) -> void:
 		feet[index].position += Vector3(side*tap*0.075,tap*0.11,tap*0.075)
 		feet[index].rotation.x=sin(foot_phase)*0.22*amount if swinging else 0.0
 		feet[index].rotation.x -= tap*0.22
-		if rest.body_shift!=Vector3.ZERO or rest.feet_forward!=0.0: feet[index].position+=rest.body_shift+Vector3(0,rest.feet_lift,rest.feet_forward)
+		if rest.body_shift!=Vector3.ZERO or rest.feet_forward!=0.0: feet[index].position+=rest.body_shift+Vector3(-side*rest.feet_in,rest.feet_lift,rest.feet_forward)
 		if hop_lift>0.0 and not _reduced_motion: feet[index].position.y+=minf(hop_lift/0.08,1.0)*HOP_TUCK
 		if cheer.y>0.0: feet[index].position.y+=minf(cheer.y/0.08,1.0)*HOP_TUCK*(1.0-amount)
 		# They turn under the body as it spins.
@@ -1083,14 +1106,7 @@ func _apply_pose(amount: float) -> void:
 ## The pose layer's offsets this frame, faded by `idle` (none while walking).
 ## Reduce motion gives each pose's still frame: nothing at all for rest.
 func _sample_pose(idle: float) -> SpiritIdle.Frame:
-	# A point param ("toward", "seat") is global; the pose reads it in the
-	# facing pivot's space. Other params pass as they are.
-	for key: Variant in _pose_params:
-		var value: Variant=_pose_params[key]
-		if value is Vector3:
-			var local: Vector3=to_local(value) if is_inside_tree() else value-position
-			_pose_context[key]=facing.basis.inverse()*local
-		else: _pose_context[key]=value
+	_read_params(_pose_params)
 	if _pose_blend>=1.0 or _pose_from==_pose:
 		SpiritIdle.sample(_pose,_expression_time,expression_phase,_reduced_motion,_pose_context,_pose_frame)
 	else:
@@ -1098,10 +1114,27 @@ func _sample_pose(idle: float) -> SpiritIdle.Frame:
 		SpiritIdle.sample(_pose,_expression_time,expression_phase,_reduced_motion,_pose_context,_pose_frame_to)
 		_pose_frame.blend(_pose_frame_from,_pose_frame_to,_pose_blend)
 	if not _reduced_motion: _pose_frame.scale_by(idle)
+	_seated=smoothstep(0.0,0.3,_pose_blend) if _pose==SpiritIdle.SIT and _pose_params.has("seat") else 0.0
+	if _rise_from.is_empty(): _rise_settled=1.0 if _reduced_motion else idle
+	else:
+		_read_params(_rise_from)
+		_seated=smoothstep(0.0,0.4,SpiritIdle.rise(_rise_age,_pose_context,_rise_frame))
+		_rise_frame.scale_by(_rise_settled)
+		_pose_context.clear()
+		_pose_frame.add(_rise_frame)
 	if _wake_age<SpiritIdle.WAKE_DURATION:
 		SpiritIdle.wake(_wake_age,_reduced_motion,_wake_frame)
 		_pose_frame.add(_wake_frame)
 	return _pose_frame
+
+## A pose's params as the pose reads them: a point ("toward", "seat") is global, and it is told in the facing pivot's space.
+func _read_params(params: Dictionary) -> void:
+	for key: Variant in params:
+		var value: Variant=params[key]
+		if value is Vector3:
+			var local: Vector3=to_local(value) if is_inside_tree() else value-position
+			_pose_context[key]=facing.basis.inverse()*local
+		else: _pose_context[key]=value
 
 ## How much of the doze shows (0..1), through any blend into or out of it.
 func _doze_weight() -> float:

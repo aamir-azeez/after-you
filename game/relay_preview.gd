@@ -3208,8 +3208,10 @@ func _wait_behind_card(work: Callable) -> void:
 	mode = "turn_wait"
 	_wait_then = work
 	_wait_frames = 0
-	# The world goes on and the ending follows: nothing to say about it.
-	if _saves_itself(): return
+	# The world goes on and the ending follows: nothing to say about it. Nor after the turn that finished the level.
+	if _saves_itself() or (journey != null and journey.chapter_complete() and not review.is_empty()):
+		overlay.visible = false
+		return
 	var card := _card(PlayerCopy.LIGHTHOUSE_PREVIEW_DA74C3A728FC, "")
 	# A title-only card: no empty body line under it.
 	for line: Node in card.get_children():

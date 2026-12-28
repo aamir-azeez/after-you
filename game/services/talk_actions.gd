@@ -14,6 +14,7 @@ extends RefCounted
 ##   "clip"    another clip of the model          "act"    poses in place of one, [[second, pose]] (presentation/feelings.gd)
 ##   "until"   while the clip is not made yet, the clip or the plain action (PLAIN) it plays instead
 ##   "turn"    it turns to its target first       "hold"   it stays in the last pose until the line is over
+##   "open"    the most it turns from the camera for it (degrees), where its own arms would hide its face
 ##   "rest"    a looping clip it stays in from then on (it has sat down), also once the talk is over or skipped, until it
 ##             walks or does something else; "talks" the one it talks in meanwhile
 ##   "sweep"   [from, to] seconds in which it goes on from the first of two targets (both) to the second; else it is at the

@@ -933,6 +933,7 @@ func _open(lines: Array, visiting := false) -> void:
 	_look_about(_place)
 	shot.stock = stock
 	if not placed: shot.vacant = open_in(host.world, stock)
+	shot.jumped.connect(view.cut)
 	view.add_child(shot)
 	var walks := {}
 	for speaker: String in lines[0].get("walk", {}): walks[who(speaker)] = _floor(lines[0].walk[speaker])

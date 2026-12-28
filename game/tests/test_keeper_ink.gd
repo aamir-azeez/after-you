@@ -5,6 +5,7 @@ const InkCircle = preload("res://presentation/kit/ink_circle.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
+const Talker = preload("res://presentation/kit/talker.gd")
 const STORIES := "res://content/story/"
 const ENDINGS := "res://content/endings/"
 ## How much of a print has to be on something.
@@ -19,6 +20,7 @@ func _initialize() -> void:
 	_on_things()
 	_on_pips()
 	_on_pages()
+	_on_characters()
 	print("KEEPER INK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -170,3 +172,32 @@ func _on_pips() -> void:
 			found += 1
 			pip.free()
 	_check(found >= 2, "The films have prints on pips (%d)" % found)
+
+## A character's own print is laid on its part the first time it is asked for: ink and the patch under it, all of both on the part, in its
+## shape, and it goes and comes with the part.
+func _on_characters() -> void:
+	var found := 0
+	for file: String in DirAccess.get_files_at(Talker.FOLDER):
+		if not file.ends_with(".json"): continue
+		var prints: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Talker.FOLDER + file)).get("prints", {})
+		if prints.is_empty(): continue
+		var talker := Talker.new()
+		talker.setup(file.get_basename(), 0.0)
+		root.add_child(talker)
+		for part: String in prints:
+			_check(not talker.shows(part), "%s has no %s until it is asked for" % [file, part])
+			talker.show_parts({part: true})
+			var holder := talker.find_child(part, true, false) as Node3D
+			_check(holder.get_parent().name == str(prints[part].on), "%s: %s goes along with its part" % [file, part])
+			var laid: Array = holder.get_children()
+			_check(laid.size() == (2 if prints[part].has("pad") else 1), "%s: %s has its ink and its patch (%d)" % [file, part, laid.size()])
+			for mark: MeshInstance3D in laid:
+				var share: float = InkCircle.lay(mark, holder.get_parent(), true).share
+				_check(share >= WHOLE, "%s: %s is wholly on its part (%.2f)" % [file, part, share])
+			talker.show_parts({part: false})
+			_check(not talker.shows(part), "%s: %s goes again" % [file, part])
+			talker.show_parts({part: true})
+			_check(talker.shows(part) and holder.get_children() == laid, "%s: %s comes back as it was" % [file, part])
+			found += 1
+		talker.free()
+	_check(found >= 1, "A character has a print of its own (%d)" % found)

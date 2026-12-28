@@ -26,7 +26,11 @@ class World extends Node3D:
 	func set_ending_quiet(on: bool, all := false) -> void: quiet += (1 if on else -1) * (1 if all else 100)
 
 class Figure extends Node3D:
+	var hides := false
+	func hiding() -> bool: return hides
 	func height() -> float: return 1.0
+	var wide := 0.0
+	func arms() -> float: return wide
 
 ## What stands about: `pieces`, however they are asked for.
 class Things extends Stock:
@@ -189,6 +193,9 @@ func _stays() -> void:
 	shot = _open()
 	shot.speak("keeper", false, "p0")
 	var near: Dictionary = shot._nearer()
+	shot._all.p1.hides = true
+	_check(not near.is_empty() and shot._nearer().is_empty(), "nor while somebody hides, whose legs may show in the shared view alone")
+	shot._all.p1.hides = false
 	var eye := TalkCamera.stands(near)
 	var at := eye.lerp(TalkShot._on(STANDS.p1, 1.0, near.yaw, [0.0, 0.08]), 0.8)
 	var post := AABB(at - Vector3.ONE * 0.04, Vector3.ONE * 0.08)
@@ -214,6 +221,12 @@ func _first() -> void:
 	var shot := _open(false, [[post, Transform3D.IDENTITY, post]], 0.0, PackedVector3Array(), func(_id: String, _to: Vector3) -> bool: return true)
 	_check(shot._wide.yaw != plain._wide.yaw and shot.covered().is_empty() and shot._homes.is_empty(), "The first view goes round a post")
 	_check(shot.stock.asked <= 3, "with what stands about looked up three times at most, however many views it tries (%d)" % shot.stock.asked)
+	_close(shot)
+	shot = _open(false, [[post, Transform3D.IDENTITY, post]], 0.0, PackedVector3Array(), Callable(), "p1")
+	_check(shot._wide.yaw == plain._wide.yaw and shot.covered().is_empty(), "but not round what somebody hides behind on purpose")
+	_check(not shot._stands().has("p1"), "nor does it count as in anybody's way there")
+	shot._all.p1.hides = false
+	_same(shot.covered(), ["p1"], "and once it has come out, a post before its face is one again")
 	_close(shot)
 	# On three sides of it, as high as its face: no view gets past.
 	var screens: Array = [AABB(Vector3(-0.5, 0, 0.45), Vector3(1.0, 1.0, 0.05)), AABB(Vector3(-0.5, 0, -0.5), Vector3(0.05, 1.0, 1.0)), AABB(Vector3(0.45, 0, -0.5), Vector3(0.05, 1.0, 1.0))].map(func(box: AABB) -> Array:
@@ -305,6 +318,13 @@ func _big() -> void:
 		_wait(shot, TalkShot.CLOSE_IN + 0.1)
 		_check(shot.there(), "until it is there")
 		_close(shot)
+	# One whose arms go far out is whole too, claws and all.
+	var shot := _open()
+	shot._figures.p0.wide = 1.3
+	shot.speak("p0", true, "", Vector3.INF, CALM)
+	var seen := TalkShot._on_screen(shot._view, STANDS.p0, 1.0, shot._aspect(), 1.3)
+	_check(seen.position.x > -1.01 and seen.end.x < 1.01, "Wide arms are in the picture: %s" % seen)
+	_close(shot)
 
 ## Back from black a view has its whole rest before it may go, however long the one before was held.
 func _after_black() -> void:
@@ -319,6 +339,14 @@ func _after_black() -> void:
 	_wait(shot, 0.5)
 	shot.speak("p0", false, "p1", Vector3.INF, CALM)
 	_check(shot._view != shot._wide, "Then it goes on as ever")
+	# A film leaves somebody lower in the picture than it was.
+	shot.share()
+	var was: Dictionary = shot._wide
+	shot.settle()
+	_same(shot._wide, was, "The view stays when nobody has moved")
+	shot._figures.keeper.position += Vector3(0.4, 0, 2.0)
+	shot.settle()
+	_check(shot._view == shot._wide and shot._wide != was and not shot._holding(shot._wide, shot._wide.aim, [[shot._spot("keeper"), 1.0]], true).is_empty(), "and holds one a film has left elsewhere")
 	_close(shot)
 
 ## Somebody close by is glided to; somebody a screen away is cut to, with nothing of the empty level between, and cut back from.
@@ -406,13 +434,14 @@ func _world() -> World:
 	camera.current = true
 	return world
 
-func _open(reduced := false, pieces: Array = [], bar := 0.0, pipe := PackedVector3Array(), floor_at := Callable()) -> TalkShot:
+func _open(reduced := false, pieces: Array = [], bar := 0.0, pipe := PackedVector3Array(), floor_at := Callable(), hider := "") -> TalkShot:
 	var world := _world()
 	var figures := {}
 	for id: String in STANDS:
 		figures[id] = Figure.new()
 		world.add_child(figures[id])
 		figures[id].position = STANDS[id]
+		figures[id].hides = id == hider
 		if id == "keeper": world.talkers[id] = figures[id]
 		else:
 			world.actors[id] = figures[id]

@@ -1271,7 +1271,7 @@ func _stand(role: String) -> void:
 	if is_instance_valid(_keepsake_layer): _keepsake_layer.occupy(_sitting[role], false)
 	_sitting.erase(role)
 	var actor: Node3D = _actors.get(role)
-	if is_instance_valid(actor) and actor.pose() == SpiritVisual.SpiritIdle.SIT: actor.set_pose(SpiritVisual.SpiritIdle.REST, {}, true)
+	if is_instance_valid(actor) and actor.pose() == SpiritVisual.SpiritIdle.SIT: actor.set_pose(SpiritVisual.SpiritIdle.REST)
 
 ## Sometimes the next goal is a free seat outside a keepsake, in view and clear.
 func _seat_for(role: String) -> Dictionary:

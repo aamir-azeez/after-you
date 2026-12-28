@@ -41,6 +41,8 @@ const SHUT := 0.16
 ## The sound on its way: rings from the bell to the window, one setting off every WAVE_EVERY seconds, and over nobody's face.
 const WAVE_EVERY := 0.28
 const WAVE_TIME := 0.7
+## With less way than this between the bell and the window (parts of its size) its rings would be behind it: none.
+const WAVE_ROOM := 0.25
 const WHITE := Color("ffffff")
 const EDGE := Color("2b3a33")
 
@@ -121,6 +123,12 @@ func close() -> void:
 	if _shut >= 0.0: return
 	_shut = 0.0
 	if reduced or not visible: queue_free()
+
+## Gone now if it was shutting (talk_view.gd cut()).
+func end_shut() -> void:
+	if _shut < 0.0: return
+	visible = false
+	queue_free()
 
 ## The part of the screen's height it wants for itself, air and all.
 static func room(words: bool, little := false) -> float:
@@ -229,9 +237,9 @@ func _draw_wave(shown: Rect2) -> void:
 	var from := _bell.get_center()
 	var way := shown.get_center() - from
 	var far := maxf(way.length() - shown.size.x * 0.5, 1.0)
-	if _start >= far: return
-	way = way.normalized()
 	var unit := _window.size.x
+	if far - _start < unit * WAVE_ROOM: return
+	way = way.normalized()
 	for ring in 3:
 		if _time < ring * WAVE_EVERY: continue
 		var t := fmod(_time - ring * WAVE_EVERY, WAVE_TIME) / WAVE_TIME

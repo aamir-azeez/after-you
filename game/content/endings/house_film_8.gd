@@ -8,7 +8,7 @@ const DATA := {
 	"steps": [
 		{"do": "camera", "at": [-0.1, 0.5, 0.15], "size": 0.75, "time": 0.9},
 		{"do": "wait", "time": 1.0},
-		# Off the top step, down one at a time and out over the table, then back to lean on the lowest.
+		# Off the top step, down one at a time and out over the table, where it comes to rest.
 		{"do": "prop", "id": "ball", "to": [0.016, 0, 0], "tilt": [0, -19], "time": 0.4, "ease": "in"},
 		{"do": "wait", "time": 0.4},
 		{"do": "prop", "id": "ball", "to": [0.085, -0.05, 0], "arc": 0.035, "tilt": [0, -97], "time": 0.26, "ease": "linear"},
@@ -17,9 +17,7 @@ const DATA := {
 		{"do": "wait", "time": 0.26},
 		{"do": "prop", "id": "ball", "to": [0.222, -0.151, 0], "arc": 0.035, "tilt": [0, -254], "time": 0.26, "ease": "linear"},
 		{"do": "wait", "time": 0.26},
-		{"do": "prop", "id": "ball", "to": [0.3, -0.151, 0], "tilt": [0, -343], "time": 0.45, "ease": "out"},
-		{"do": "wait", "time": 0.45},
-		{"do": "prop", "id": "ball", "to": [0.222, -0.151, 0], "tilt": [0, -254], "time": 0.55, "ease": "inout"},
-		{"do": "wait", "time": 1.1},
+		{"do": "prop", "id": "ball", "to": [0.3, -0.151, 0], "tilt": [0, -343], "time": 0.65, "ease": "out"},
+		{"do": "wait", "time": 1.5},
 	],
 }

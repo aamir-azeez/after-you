@@ -2,8 +2,10 @@ extends Node3D
 ## World kit: a character who is not a pip and stands in a level (Elder Cane), where the dressing's "talkers" puts it. The
 ## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
 ## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise", "hidden": the parts only a scene shows; "marks", ink that
-## is a part of its own, with "marks_shown", which of it is there; "brow_room", how far up its brows can go before they are in
-## what is over them; "brows" {feeling: degrees}, how far it turns brows that are made cross, minus is up); a clip with "taps"
+## is a part of its own, with "marks_shown", which of it is there; "prints", ink laid on
+## one of its parts when it is asked for (_print()); "brow_room", how far up its brows can go before they are in
+## what is over them; "arms", how far they go out to a side in metres; "open", how far (degrees) it turns from the camera at most
+## as it talks and listens, for a wide face that is lost sooner than a pip's; "brows" {feeling: degrees}, how far it turns brows that are made cross, minus is up); a clip with "taps"
 ## [seconds] and a "tap" cue says so as each one lands (tapped). A new model is a new file there and nothing else. Its face suits
 ## the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns to the pip near
 ## it and shows a feeling as it speaks or listens (feel()); the words are presentation/level_talk.gd's.
@@ -41,6 +43,8 @@ const HURRIES := 0.25
 const LOST := 1.0
 ## From one clip to the next in this many seconds, each part straight from where it is.
 const CHANGE := 0.2
+## A sidelong walk changes sides when the other shows this much more of its face (cosines).
+const OTHER_SIDE := 0.3
 ## It draws back for room (services/talk_actions.gd "reach") in this many seconds.
 const DRAWS_BACK := 0.3
 
@@ -58,15 +62,21 @@ var _body: Node3D
 var _parts := {}
 ## How each of those parts stands before any pose: a clip may turn only some of them, and a pose must not pile up.
 var _rest := {}
-## What its clips move, where each of it was as the clip changed, and the seconds since. The animation player's own blend sums
+## What its clips move, which of it hangs on nothing else they move, where each of it was as the clip changed, and the seconds since. The animation player's own blend sums
 ## each part's turns from its rest: an arm turned far round in both clips swings the wrong way for a frame in between.
 var _moved: Array[Node3D] = []
+var _tops: Array[int] = []
 var _was: Array[Transform3D] = []
 var _turning: Array[Quaternion] = []
 var _changed := INF
 var _face: RefCounted
 var _eyes: Array[Node3D] = []
 var _clip := ""
+## The model's animation for that clip: a sidelong walk has one for either side ("side" [its turn from the way it goes, the "other"'s],
+## degrees), and the one that shows its face to the camera plays.
+var _plays := ""
+## Where the camera is from it, round the world's up (radians).
+var _seen_from := NAN
 var _age := 0.0
 ## Seconds it still talks for.
 var _talking := 0.0
@@ -138,6 +148,8 @@ func setup(id: String, yaw: float) -> void:
 		for track in animation.get_track_count():
 			var part := _player.get_node(_player.root_node).get_node_or_null(NodePath(animation.track_get_path(track).get_concatenated_names())) as Node3D
 			if part != null and part not in _moved: _moved.append(part)
+	for index in _moved.size():
+		if not _moved.any(func(over: Node3D) -> bool: return over.is_ancestor_of(_moved[index])): _tops.append(index)
 	_face = SpiritFace.new(Color(str(_meta.head_color)))
 	_face.from_above()
 	(body.find_child("Head", true, false) as MeshInstance3D).material_override = _face.material
@@ -180,18 +192,19 @@ func _browed(feeling: String) -> Dictionary:
 
 ## Shows `feeling` (presentation/feelings.gd) with a line it says for `seconds`, or with one it only hears (`aloud` false):
 ## the model's own clip for it when it has one, else its face and a move of the body. One who only hears it while doing an
-## action goes on with that, and shows it in the face and body.
+## action goes on with that, and shows it in the face and body; so does one on its way somewhere, whose legs go on walking.
 func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) -> void:
-	var busy := acting() and not aloud
+	var afoot := walking()
+	var busy := afoot or (acting() and not aloud)
 	if not busy: end_action()
 	_scene = false
-	_pace = 1.0
+	if not afoot: _pace = 1.0
 	_quiet = -seconds
 	_talking = seconds if aloud else 0.0
 	var asked := _browed(feeling)
 	var clip := str(asked.get("clip", ""))
 	var own: bool = not busy and _seat.is_empty() and _meta.clips.has(clip) and (aloud or clip != "talk")
-	if own or aloud:
+	if own or (aloud and not afoot):
 		if not own: clip = str(_seat.get("talks", "talk"))
 		# A short line still gets its taps.
 		var taps: Array = _meta.clips[clip].get("taps", [])
@@ -249,7 +262,7 @@ func settle(row: Dictionary) -> void:
 	end_action()
 	_seat = row
 	_play(_rests())
-	_player.play(_clip, 0.0)
+	_player.play(_plays, 0.0)
 	_posed = false
 
 func _stand_up() -> void:
@@ -258,6 +271,7 @@ func _stand_up() -> void:
 	_kept = false
 	_player.play(_rests(), RISES)
 	_clip = _rests()
+	_plays = _clip
 	_age = 0.0
 
 ## The line is over: a held pose goes, one that is still going finishes.
@@ -353,7 +367,7 @@ func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0, s
 	var length := _player.get_animation(_clip).length
 	_age = fmod(since * _pace, length) if bool(_meta.clips[_clip].loop) else minf(since * _pace, length)
 	_changed = INF
-	_player.play(_clip, 0.0)
+	_player.play(_plays, 0.0)
 	_player.seek(_age, true)
 
 ## Shows or hides parts of its model by name ({"Parcel": false}: what it held is given away; {"Wet": true}: it drips); whether one that showed is gone.
@@ -365,10 +379,24 @@ func show_parts(parts: Dictionary) -> bool:
 			_wet = Wet.new()
 			add_child(_wet)
 			continue
+		if node == null and bool(parts[part]) and _meta.get("prints", {}).has(part):
+			_print(part, _meta.prints[part])
+			continue
 		if node == null: continue
 		gone = gone or (node.visible and not bool(parts[part]))
 		node.visible = bool(parts[part])
 	return gone
+
+## Ink that is no part of its model: `spec` is an ink_circle row, "at" on its part "on", laid along that part's own shape.
+func _print(part: String, spec: Dictionary) -> void:
+	var ink: GDScript = LazyScripts.fetch(INK)
+	var onto := find_child(str(spec.on), true, false) as MeshInstance3D
+	var mark := Node3D.new()
+	mark.name = part
+	onto.add_child(mark)
+	mark.position = Vector3(spec.at[0], spec.at[1], spec.at[2])
+	ink.build(mark, spec)
+	ink.stamp(mark, onto, true)
 
 ## Whether part `part` of its model is there and shows.
 func shows(part: String) -> bool:
@@ -394,7 +422,19 @@ func walk_to(point: Vector3, speed: float = WALK) -> void:
 	_scene = false
 	_pace = speed / WALK if own > 0.0 else 1.0
 	_calm()
+	var away := point - global_position
+	if _meta.clips.get(clip, {}).has("side") and clip != _clip and away.length_squared() > 0.0001: _go_over(clip, atan2(away.x, away.z))
+	else: _play(clip)
+
+## Into a sidelong walk or out of it: its clip has the body turned off the way it goes, so the whole of it faces `yaw` at once and
+## its parts go over to the clip from where they are seen. The two turns made apart would show it spin away and back.
+func _go_over(clip: String, yaw: float) -> void:
+	var back := Basis(Vector3.UP, wrapf(rotation.y - yaw, -PI, PI))
+	rotation.y = yaw
 	_play(clip)
+	for index in _tops: _was[index] = Transform3D(back) * _was[index]
+	_turning.fill(Quaternion.IDENTITY)
+	_part_way(0.0)
 
 ## Where it goes once the talk looks at it, and how fast; [] for nowhere (a film's "walks", presentation/ending_player.gd).
 var sets_off: Array = []
@@ -408,8 +448,21 @@ func looked_at() -> void:
 func walking() -> bool:
 	return _to != Vector3.INF
 
+## Whether it is still where its level hides it (content/story/seats.gd "hides").
+func hiding() -> bool:
+	var spot: Dictionary = get_meta(&"spot", {})
+	return bool(spot.get("hides", false)) and Vector2(position.x, position.z).distance_to(Vector2(spot.at[0], spot.at[1]) / 100.0) < 0.05
+
 func height() -> float:
 	return float(_meta.height_m)
+
+## How far its arms go out to a side as it talks (m, "arms" in its file), 0 for one whose arms stay by it.
+func arms() -> float:
+	return float(_meta.get("arms", 0.0))
+
+## How far it turns from the camera at most in a talk (radians), INF for one who turns as anybody does.
+func open_to() -> float:
+	return deg_to_rad(float(_meta.get("open", INF)))
 
 func _step(delta: float) -> void:
 	var away := _to - global_position
@@ -418,7 +471,13 @@ func _step(delta: float) -> void:
 	if global_position.distance_to(_to) > 0.01: return
 	_to = Vector3.INF
 	_pace = 1.0
-	_play("idle")
+	var info: Dictionary = _meta.clips[_clip]
+	if not info.has("side"):
+		_play(_rests())
+		return
+	# It went sidelong: it stands as its face looked.
+	_yaw = rotation.y + deg_to_rad(float(info.side[int(_plays == info.get("other"))]))
+	_go_over(_rests(), _yaw)
 
 ## From now on it stands as it is turned (a scene has walked it somewhere).
 func stand() -> void:
@@ -487,8 +546,10 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	_face.place_eyes(_eyes, Vector2.ZERO)
 	var turn := _yaw
 	var nearest := NOTICE
-	if attend != Vector3.INF: turn = _yaw + clampf(wrapf(atan2(attend.x - global_position.x, attend.z - global_position.z) - _yaw, -PI, PI), -TURN, TURN)
-	for pip: Vector3 in ([] if attend != Vector3.INF or walking() else Array(pips)):
+	# On its way it looks where it goes, and hiding it stays as it lies.
+	var set_on := walking() or hiding()
+	if attend != Vector3.INF and not set_on: turn = _yaw + clampf(wrapf(atan2(attend.x - global_position.x, attend.z - global_position.z) - _yaw, -PI, PI), -TURN, TURN)
+	for pip: Vector3 in ([] if attend != Vector3.INF or set_on else Array(pips)):
 		var away := pip - global_position
 		var far := Vector2(away.x, away.z).length()
 		if far >= nearest or far < 0.05: continue
@@ -497,6 +558,7 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	# Sat down, it stays as it sat.
 	if not _seat.is_empty(): turn = rotation.y
 	if _aim != Vector3.INF: turn = lerp_angle(_toward(_aim), _toward(_doing.get("next", _aim)), _sweep())
+	if _aim != Vector3.INF and _doing.has("open") and not is_nan(_seen_from): turn = _seen_from + clampf(wrapf(turn - _seen_from, -PI, PI), -deg_to_rad(float(_doing.open)), deg_to_rad(float(_doing.open)))
 	rotation.y = turn if reduced else lerp_angle(rotation.y, turn, 1.0 - exp(-delta * (4.0 if _aim == Vector3.INF else QUICK)))
 
 ## The pose laid over its clip now. An action's own clip moves the body by itself: of what it feels only the brows stay.
@@ -521,6 +583,8 @@ func face_to(camera: Camera3D) -> void:
 	if camera == null: return
 	var toward := camera.global_basis.z
 	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE: toward = camera.global_position - (global_position + global_basis.y * float(_meta.height_m) * 0.7)
+	_seen_from = atan2(toward.x, toward.z)
+	if _shown_side(_clip) != _plays: _change_side()
 	toward = global_basis.orthonormalized().inverse() * toward.normalized()
 	var weight := smoothstep(STEEP_FROM, STEEP_FULL, rad_to_deg(asin(clampf(toward.y, -1.0, 1.0))))
 	if is_equal_approx(weight, _steep): return
@@ -588,13 +652,32 @@ func _rest_parts() -> void:
 func _stretch(clip: String) -> float:
 	return _player.get_animation(clip).length / float(_meta.clips[clip].length)
 
+## Which of a clip's animations shows more of its face; the one it plays stays when there is little in it.
+func _shown_side(clip: String) -> String:
+	var info: Dictionary = _meta.clips[clip]
+	if not info.has("other") or is_nan(_seen_from): return _plays if clip == _clip and not _plays.is_empty() else clip
+	var better := cos(rotation.y + deg_to_rad(float(info.side[1])) - _seen_from) - cos(rotation.y + deg_to_rad(float(info.side[0])) - _seen_from)
+	if absf(better) < OTHER_SIDE and clip == _clip and _plays in [clip, info.other]: return _plays
+	return info.other if better > 0.0 else clip
+
+## Its feet go on in step while it turns its other side.
+func _change_side() -> void:
+	var at := _player.current_animation_position
+	_leave_pose()
+	_plays = _shown_side(_clip)
+	_player.get_animation(_plays).loop_mode = _player.get_animation(_clip).loop_mode
+	_player.play(_plays, 0.0)
+	_player.seek(at)
+	_part_way(0.0)
+
 func _play(clip: String) -> void:
 	if clip == _clip and bool(_meta.clips[clip].loop): return
 	var first := _clip.is_empty()
 	if not first: _leave_pose()
+	_plays = _shown_side(clip)
 	_clip = clip
 	_age = 0.0
-	_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR if bool(_meta.clips[clip].loop) else Animation.LOOP_NONE
-	_player.play(clip, 0.0)
+	_player.get_animation(_plays).loop_mode = Animation.LOOP_LINEAR if bool(_meta.clips[clip].loop) else Animation.LOOP_NONE
+	_player.play(_plays, 0.0)
 	_player.seek(0.0)
 	if not first: _part_way(0.0)

@@ -762,6 +762,7 @@ func _fire(from: float, to: float) -> void:
 			"sparkle": actor.play_sparkles(reduced_motion)
 
 func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
+	var homes: Dictionary = _world.get_meta(PERCHED, {})
 	for role: String in EndingScene.ROLES:
 		var actor: Node3D = _world.actors[slots[role]]
 		var shown: Dictionary = now.actors[role]
@@ -769,6 +770,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var before := _local(actor)
 		actor.global_position = _world.to_global(target)
 		actor.visible = not bool(shown.hidden)
+		_shade(slots[role], homes)
 		_fade_actor(role, actor, float(shown.alpha))
 		_stone_hops.apply(actor, Vector2(target.x, target.z))
 		if shown.facing != null and not talking(): actor.facing_target = float(shown.facing)
@@ -1268,6 +1270,10 @@ func _seat_of(role: String) -> Dictionary:
 	var on: Dictionary = _seated.get(role, {})
 	return {} if on.is_empty() else {"seat": _world.to_global(on.at), "seat_radius": on.radius}
 
+## No shadow floats round a pip a film of this talk has left up on something; back down on the ground it has its own again.
+func _shade(slot: String, homes: Dictionary) -> void:
+	if homes.has(slot): _world.actors[slot].ground_shadow.visible = _world.actors[slot].position.y - (homes[slot].at as Vector3).y < 0.1
+
 ## Pips the film leaves somewhere, and characters it sends off.
 func _leave_perched(sent: Dictionary) -> void:
 	var homes: Dictionary = _world.get_meta(PERCHED, {})
@@ -1276,13 +1282,12 @@ func _leave_perched(sent: Dictionary) -> void:
 		var actor: Node3D = _world.actors[slot]
 		if not homes.has(slot): homes[slot] = {"at": _world.actor_targets[slot]}
 		_world.actor_targets[slot] = actor.position
-		# No shadow floating round whoever sits up on something.
-		actor.ground_shadow.visible = actor.position.y - (homes[slot].at as Vector3).y < 0.1
 		homes[slot].rest = StringName(str(_perch[role])) if str(_perch[role]) != "" else SpiritIdle.REST
 		homes[slot].on = _seated.get(role, {}) if str(_perch[role]) == "sit" else {}
 	# Everybody a film of this talk has left somewhere rests as they were left, this one's or an earlier one's.
 	for role: String in EndingScene.ROLES:
 		if not homes.has(slots[role]): continue
+		_shade(slots[role], homes)
 		_seated[role] = homes[slots[role]].on
 		_world.actors[slots[role]].set_pose(homes[slots[role]].rest, _seat_of(role), true)
 	if not homes.is_empty():

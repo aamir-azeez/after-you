@@ -3,6 +3,8 @@
  "look": "cushion",
  "scale": 0.86,
  "body": 0.62,
+ "arms": 0.9,
+ "open": 20,
  "head_color": "ee7458",
  "eye_nodes": [
   "EyeL",
@@ -12,12 +14,25 @@
  "marks": {
   "old": "MarkOld",
   "wet": "MarkWet",
-  "claw": "MarkClaw",
   "stamp": "MarkStamp"
  },
  "marks_shown": [
   "old"
  ],
+ "prints": {
+  "MarkClaw": {
+   "on": "ClawR",
+   "at": [
+    0.0,
+    -0.04,
+    0.1039
+   ],
+   "radius": 6.3,
+   "tilt": 90,
+   "variant": 1,
+   "pad": "f7e4bc"
+  }
+ },
  "hurry": "scuttle",
  "brow_room": 0.012,
  "brows": {
@@ -35,7 +50,8 @@
   },
   "claw_snap": {
    "turn": true,
-   "reach": 1.15,
+   "open": 45,
+   "reach": 0.9,
    "sweep": [
     0.84,
     1.06
@@ -50,6 +66,7 @@
   },
   "claw_shake": {
    "turn": true,
+   "open": 20,
    "mood": "mad"
   },
   "claw_up": {},
@@ -61,7 +78,12 @@
    ],
    "sound": "crab_click"
   },
-  "claw_cross": {"sound": "crab_click", "hit": [0.3]},
+  "claw_cross": {
+   "sound": "crab_click",
+   "hit": [
+    0.3
+   ]
+  },
   "claw_shoo": {
    "turn": true
   },
@@ -144,6 +166,19 @@
    ],
    "blinks": []
   },
+  "hide": {
+   "length": 4.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": [
+    2.1
+   ]
+  },
   "scuttle": {
    "length": 0.4,
    "loop": true,
@@ -154,7 +189,12 @@
     ]
    ],
    "blinks": [],
-   "speed": 0.602
+   "speed": 0.602,
+   "other": "scuttle_other",
+   "side": [
+    72,
+    -72
+   ]
   },
   "walk": {
    "length": 0.6,
@@ -166,7 +206,34 @@
     ]
    ],
    "blinks": [],
-   "speed": 0.373
+   "speed": 0.373,
+   "other": "walk_other",
+   "side": [
+    72,
+    -72
+   ]
+  },
+  "scuttle_other": {
+   "length": 0.4,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "walk_other": {
+   "length": 0.6,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
   },
   "float": {
    "length": 4.0,
@@ -449,10 +516,9 @@
   "ArmR": 126,
   "ForeR": 126,
   "ClawR": 396,
-  "ThumbR": 327,
-  "MarkClaw": 58
+  "ThumbR": 327
  },
  "height_m": 0.65,
  "eye_rise": 0.09002,
- "bytes": 824868
+ "bytes": 864720
 }

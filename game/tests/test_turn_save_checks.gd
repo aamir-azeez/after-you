@@ -207,6 +207,7 @@ func _visible_wait() -> void:
 		app._finish()
 		if app.mode == "bloom": app._process(Preview.COMPLETION_DURATION)
 		await _until(app, "review")
+		if name == "garden-c": app.journey._last_setup_usec = 1000000
 		if name == "garden-a":
 			# Without a prefetch, Save turn falls back to setting the next turn
 			# up here, behind the wait card when that was slow last time.
@@ -215,6 +216,8 @@ func _visible_wait() -> void:
 		_press(app.overlay, "Save turn")
 		if name == "garden-a":
 			_check(app.mode == "turn_wait" and app.journey.role() == "b", "Without a prefetch, Save turn writes the turn at once, then shows the wait before setting up the next turn")
+		if name == "garden-c":
+			_check(app.mode == "turn_wait" and not app.overlay.visible, "However slow, the wait after a level's last turn shows no card: the ending follows")
 		await _until(app, "complete" if name == "garden-c" else "ready")
 		if name == "garden-a":
 			_check(app.mode == "ready" and app.role == "b" and app.sim != null and app.sim.role == "b" and app.journey.is_live_simulation(app.sim), "The next turn is ready by itself after the wait")

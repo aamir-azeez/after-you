@@ -696,6 +696,23 @@ func _sits_on(setup: Dictionary) -> void:
 	player.skip()
 	_done(setup, player)
 	_check(pip.pose() == &"sit", "and after that")
+	# Up on something it has no shadow round it, from the moment it is down again it has its own.
+	var ground := pip.position
+	# A film's points are from the middle between the pips.
+	var over := func(up: float) -> Array:
+		var spot: Vector3 = ground + Vector3.UP * up - (pip.position + setup.world.actors.p1.position) * 0.5
+		return [spot.x, spot.y, spot.z]
+	player = _player(setup, _data([{"do": "move", "who": "carrier", "to": over.call(0.5), "time": 0.1, "carried": true}, {"do": "wait", "time": 0.2}]).merged({"film": true, "perch": {"carrier": "sit"}}))
+	player.skip()
+	player.free()
+	_check(pip.position.y > ground.y + 0.4 and not pip.ground_shadow.visible, "Left up on something it has no shadow (%.2f m up)" % (pip.position.y - ground.y))
+	player = _player(setup, _data([{"do": "move", "who": "carrier", "to": over.call(0.0), "time": 0.2}, {"do": "wait", "time": 0.4}]).merged({"film": true, "perch": {"carrier": ""}}))
+	_play_to(player, 0.05)
+	_check(not pip.ground_shadow.visible, "nor on its way down")
+	_play_to(player, 0.4)
+	_check(pip.ground_shadow.visible, "and back on the ground it has one, while the film goes on")
+	player.skip()
+	_done(setup, player)
 	EndingPlayer.restore_talk_left(self)
 	pip.set_pose(&"rest", {}, true)
 

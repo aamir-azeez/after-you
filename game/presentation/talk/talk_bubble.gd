@@ -57,6 +57,12 @@ func wait_for_tap(on: bool) -> void:
 func close() -> void:
 	if _gone < 0.0: _gone = 0.0
 
+## Gone now if it was closing (talk_view.gd cut()).
+func end_shut() -> void:
+	if _gone < 0.0: return
+	visible = false
+	queue_free()
+
 func _process(delta: float) -> void:
 	if _gone >= 0.0:
 		_gone += delta

@@ -104,6 +104,12 @@ func close() -> void:
 	# The big words are gone before whoever speaks next comes up; only the shade fades.
 	_place()
 
+## Gone now if it was closing (talk_view.gd cut()).
+func end_shut() -> void:
+	if _open: return
+	_amount = 0.0
+	_place()
+
 func shown() -> bool:
 	return _open
 
