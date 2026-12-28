@@ -9,11 +9,12 @@ extends RefCounted
 ##
 ## A scene file declares `const DATA := {...}`:
 ##   "cast":   {"holds": a carried item id (core/physical/carried_items.gd),
-##             "fallback": a slot}. The pip carrying it in the final snapshot
+##             "fallback": a slot, "left", or "me" (the pip this phone plays)}. The pip carrying it in the final snapshot
 ##             is "carrier" (else the fallback slot's pip), the other "other".
-##   "origin": "pips" (the pips' midpoint) or a world anchor name (a world's
-##             ending_anchor(name), when it has one). Every point is metres
-##             [x, y, z] from it.
+##   "origin": "pips" (the pips' midpoint) a world anchor name (a world's
+##             ending_anchor(name), when it has one) or "level" (the level's own
+##             zero: its data's cm over 100). Every point is metres [x, y, z]
+##             from it.
 ##   "props":  {id: {"shape": box|sphere|cylinder|cone, "size": [x, y, z] for a
 ##             box, [radius, height] for the others, "color", "at", "shown"
 ##             (true), "alpha" (1), "glow" (0), "rot": degrees [x, y, z],
@@ -23,10 +24,11 @@ extends RefCounted
 ##             props built when the scene starts and freed when it ends, for
 ##             what the world does not stand itself. "shape": "item" with a
 ##             "style" (kit/pieces/carried_item.gd) and no size is the real
-##             carried item's look; while the scene plays, the world's own item
+##             carried item's look ("bare": without who rides on it); while the scene plays, the world's own item
 ##             of the cast's "holds" is hidden, so the scene's stands in for it.
 ##   "hides":  names of what the level itself shows (a dressing prop's "anchor", or a world's own big thing), put away while
-##             the scene plays because it brings its moving double in "props".
+##             the scene plays because it brings its moving double in "props". A dressing prop with "stands_for": a prop's id is
+##             put away so by every scene that has that prop.
 ##   A prop may be "standing": true: part of the set the level itself shows all the time
 ##             (content/dressing "ending_set", kit/ending_set.gd), so the scene never builds
 ##             it or fades it in; it is a "model" or a "dock" ({"shape": "dock", "size":
@@ -164,7 +166,9 @@ extends RefCounted
 ## round its own origin. The scene's end puts it back, or leaves it as the scene did with "stays": true (a door that opened).
 ## A talker also takes "act" in a prop step: a mood or clip of its own ("walk", "surprised") for "for" seconds.
 ##   say:     {"id"}: the talk file's line with "on": "scene:<id>" is said now (presentation/level_talk.gd); none, nothing.
-## Shape "actor" is a character the scene brings in ({"character": "keeper", "at", "rot"}, kit/talker.gd), gone again at its end;
+## Shape "actor" is a character the scene brings in ({"character": "keeper", "at", "rot"}, kit/talker.gd), gone again at its end,
+## or left in the level until the stage is built again with "stays": true. Its clip "does" is what it
+## does while no step asks for anything, and there afterwards; one with "floats" rings the water;
 ## one that stands in the level already is "placed" with its "talker". Either is moved by:
 ##   actor:   {"id", "to": a point or "path": [points], "gait": walk|run|climb, "speed": m/s, "clip": a mood or clip it plays once
 ##            there "for" seconds, "toward": what it turns to there (a role, a character's prop id or a point), "arrive": true fades
@@ -181,9 +185,13 @@ extends RefCounted
 ##   talk_on: a picture of that talk is drawn by the scene itself, from the talk (or its last picture) to here: at the talk's
 ##            next picture with no kind of its own the clock runs on to here, and the talk goes on. Skipped, or with fewer
 ##            pictures than these, the scene plays on through all of it, so it always ends the same.
+##   scene:   {"of": the name of another scene file, "from": a step of it, "until": a later one}: its steps from the first like
+##            "from" up to the next like "until" (left out: to its end) go here as they are, with every prop of it that this
+##            scene has none of by that id. For a scene that shares a stretch with one that must stay as it is (whole()).
 ## "film": true at the top makes it a short film for an opening or a picture inside a talk (presentation/ending_flow.gd play_film):
 ## it can always be skipped, starts from the camera's place and goes back there by itself, and must leave the pips where they were
-## ("home", or "restore" a mark under a full tint).
+## ("home", or "restore" a mark under a full tint). Inside a talk it starts and ends behind black, so it needs none of its own:
+## its first camera and tint steps are there at once, and it stops where its last step leaves it.
 ## Shape "kit" is any prop of a dressing (kit/props.gd): {"shape": "kit", "spec": its row, with no "at", "at", "rot"}; it needs no
 ## "size", and shows or goes at once. "level" is the share of an "ink_steps" row that is printed so far, for somebody
 ## who leaves them as they walk. With "stays": true it is left in the level after the scene, until the stage is built again.
@@ -199,11 +207,16 @@ extends RefCounted
 ## "color", "glow" (additive) and "ride" are a cloud's.
 ## A prop of shape "paper" is a picture cut out of paper (kit/paper_art.gd): {"shape": "paper", "part": name, "color": hex,
 ## "across" (a second one slotted through it), "scale", "at", "rot"}; it needs no "size", and turns, tilts and squashes as a model does.
+## A prop of shape "shadow" is a pip's own outline, hat and all, flat and in one colour: {"shape": "shadow", "of": a role, "color": hex,
+## "turn": degrees it shows itself from (0 its face), "at", "shown", "scale"}.
+## A box, sphere, cylinder or cone with "flat": true is its colour exactly, no light on it: a silhouette set reads as one tone.
+## A prop with "on": a role is worn by that pip and moves with its body, "at" and "rot" from the pip's feet; steps leave it be.
 ## A prop of shape "model" is a part of a Blender model (kit/models.gd):
 ##   {"shape": "model", "model": res path, "part": name, "colors": {slot: hex},
 ##    "scale": 1, "at", "rot", "alpha", "glow" (0), "glow_color": hex}; it needs no "size".
 ##   A "glow" lights the whole part in "glow_color" at that strength (a lantern, a lit ring).
 const SoundCues = preload("res://services/sound_cues.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
@@ -214,14 +227,14 @@ const Floats = preload("res://presentation/kit/floats.gd")
 const Motes = preload("res://presentation/kit/motes.gd")
 
 const ROLES := ["carrier", "other"]
-const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "paper", "ring", "outline", "rope", "cloud", "dock", "motes", "placed", "actor", "kit"]
+const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "paper", "ring", "outline", "rope", "cloud", "dock", "motes", "placed", "actor", "kit", "shadow"]
 ## What a "placed" prop may name: exactly one of them.
 const PLACED := ["node", "talker", "item"]
 const EASES := Motion.EASES
 const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail", "say", "actor", "hurrah", "lick", "talk", "talk_on"]
 ## How a character goes: its clips (the first its model has) and its pace, m/s. It turns to each leg over TURN_TIME and fades
 ## in or out over ARRIVE (seconds).
-const GAITS := {"walk": {"clips": ["walk"], "speed": 1.1}, "run": {"clips": ["run", "walk"], "speed": 2.4}, "climb": {"clips": ["climb", "walk"], "speed": 0.8}}
+const GAITS := {"walk": {"clips": ["walk"], "speed": 1.1}, "run": {"clips": ["run", "scuttle", "walk"], "speed": 2.4}, "climb": {"clips": ["climb", "walk"], "speed": 0.8}}
 const TURN_TIME := 0.25
 const ARRIVE := 0.45
 ## Where a character holds what it carries (its feet the origin, z ahead).
@@ -255,11 +268,36 @@ const SHAKE_MOST := 4.0
 ## from where the pips really finished at runtime and never refused for its length.
 const LONGEST := 60.0
 
+## `data` with the stretches it takes from other scenes ("scene" steps) in it, or itself when it takes none; "missing" names
+## one that isn't there.
+static func whole(data: Dictionary) -> Dictionary:
+	var steps: Variant = data.get("steps")
+	if not steps is Array or not steps.any(func(step: Variant) -> bool: return step is Dictionary and step.get("do") == "scene"): return data
+	var made := data.duplicate()
+	made.steps = []
+	made.props = data.get("props", {}).duplicate()
+	for step: Variant in steps:
+		if not step is Dictionary or step.get("do") != "scene":
+			made.steps.append(step)
+			continue
+		var path := "res://content/endings/%s.gd" % step.get("of", "")
+		var other: Dictionary = LazyScripts.fetch(path).DATA if ResourceLoader.exists(path) else {}
+		var from: int = other.get("steps", []).find(step.get("from"))
+		var until: int = other.steps.find(step.until, from) if step.has("until") and from >= 0 else other.get("steps", []).size()
+		if from < 0 or until < 0:
+			made.missing = step
+			continue
+		made.steps += other.steps.slice(from, until)
+		made.props.merge(other.props)
+	return made
+
 ## "" when `data` is a scene this player can play, else what is wrong with it
 ## (its shape only: its length is never a runtime question, see LONGEST).
 static func check(data: Dictionary) -> String:
+	data = whole(data)
+	if data.has("missing"): return "no such stretch of a scene: %s" % [data.missing]
 	var cast: Variant = data.get("cast", {})
-	if not cast is Dictionary or str(cast.get("fallback", "")) not in ["p0", "p1", "left"]: return "cast needs a fallback slot"
+	if not cast is Dictionary or str(cast.get("fallback", "")) not in ["p0", "p1", "left", "me"]: return "cast needs a fallback slot"
 	var props: Variant = data.get("props", {})
 	if not props is Dictionary: return "props must be a dictionary"
 	for id: String in props:
@@ -269,12 +307,15 @@ static func check(data: Dictionary) -> String:
 		if prop.shape == "item" and prop.has("scale"): return "an item keeps the size it is carried at (prop %s)" % id
 		if prop.shape == "dock" and not bool(prop.get("standing", false)): return "a dock is a standing prop (prop %s)" % id
 		if bool(prop.get("standing", false)) and prop.shape not in ["model", "dock"]: return "a standing prop is a model or a dock (prop %s)" % id
+		if prop.has("on") and str(prop.on) not in ROLES: return "prop %s is worn by a role" % id
 		if prop.has("floats") and not Floats.KINDS.has(str(prop.floats)): return "prop %s floats as an unknown kind" % id
 		if prop.shape == "model":
 			if not ResourceLoader.exists(str(prop.get("model", ""))) or str(prop.get("part", "")).is_empty() or not prop.get("colors", {}) is Dictionary: return "model prop %s needs a model, a part and colours" % id
 			continue
 		if prop.shape == "placed":
 			if PLACED.filter(func(key: String) -> bool: return not str(prop.get(key, "")).is_empty()).size() != 1: return "placed prop %s names one node, talker or item" % id
+		elif prop.shape == "shadow":
+			if str(prop.get("of", "")) not in ROLES: return "shadow prop %s is of a role" % id
 		elif prop.shape == "actor":
 			if not ResourceLoader.exists("res://assets/characters/%s.glb" % str(prop.get("character", ""))): return "actor prop %s needs a character" % id
 		elif prop.shape == "kit":
@@ -385,7 +426,7 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 				if step.has(kind) and not step[kind] is Dictionary: return "a prop's %s is a dictionary" % kind
 			if step.has("scale") and float(step.scale) < 0.0: return "a prop's scale is never negative"
 			if bool(props[str(step.id)].get("standing", false)): return "a standing prop is the level's, no step moves it"
-			if step.has("act") and not props[str(step.id)].has("talker"): return "only a talker acts"
+			if step.has("act") and not _is_actor(props[str(step.id)]): return "only a character acts"
 			if step.has("afloat") and not props[str(step.id)].has("floats"): return "only a floating prop is afloat"
 			if step.has("alpha") and str(props[str(step.id)].shape) == "kit": return "a kit prop shows or goes, it does not fade"
 			if step.has("scale") and str(props[str(step.id)].shape) == "item": return "an item keeps the size it is carried at"
@@ -450,6 +491,7 @@ static func cast(data: Dictionary, snapshot: Dictionary) -> Dictionary:
 	var spec: Dictionary = data.get("cast", {})
 	var carrier := str(spec.get("fallback", "p0"))
 	var players: Variant = snapshot.get("players", {})
+	if carrier == "me": carrier = str(snapshot.get("me", "p0"))
 	if carrier == "left": carrier = "p1" if players is Dictionary and _place(players.get("p1")) < _place(players.get("p0")) else "p0"
 	for slot: String in ["p0", "p1"]:
 		var player: Variant = players.get(slot, {}) if players is Dictionary else {}
@@ -470,6 +512,7 @@ static func _place(player: Variant) -> Vector2:
 ## bridges the pips cross are pulled taut, with the bridge cue at 0) and
 ## "stands" ({prop id: {"at", "yaw"}}: where the level's own characters stand, radians).
 static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
+	data = whole(data)
 	var origin: Vector3 = at.origin
 	var actors := {}
 	for role: String in ROLES:
@@ -498,11 +541,14 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	var cursor := lead
 	var ends := lead
 	var film := bool(data.get("film", false))
+	# It starts and ends behind black ("unseen" in `at`): the view and the wash it starts with are there at once, and nothing goes back.
+	var unseen := film and bool(at.get("unseen", false))
 	if lead > 0.0: compiled.events.append({"at": 0.0, "kind": "sound", "cue": "bridge_opened", "variant": 0})
 	var bars_default := _default_bars(data)
 	if bars_default.opens: _append(screen.bars, {"at": lead, "time": BARS_IN, "ease": "inout", "arc": 0.0, "to": 1.0}, 0.0)
 	for step: Dictionary in data.get("steps", []):
 		var time := float(step.get("time", 0.0))
+		if unseen and cursor <= lead and str(step.get("do", "")) in ["camera", "tint"]: time = 0.0
 		var ease := str(step.get("ease", "inout"))
 		match str(step.get("do", "")):
 			"wait":
@@ -654,7 +700,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 		if not (film and str(step.get("do", "")) == "wait"): ends = maxf(ends, cursor + time)
 	compiled.duration = maxf(cursor, ends)
 	var back: float = compiled.duration
-	if film and not (camera_center(compiled, back).is_equal_approx(camera.start) and is_equal_approx(_track(camera.sizes, camera.start_size, back), camera.start_size) and is_zero_approx(_track(camera.orbits, 0.0, back)) and is_zero_approx(_track(camera.tilts, 0.0, back))):
+	if film and not unseen and not (camera_center(compiled, back).is_equal_approx(camera.start) and is_equal_approx(_track(camera.sizes, camera.start_size, back), camera.start_size) and is_zero_approx(_track(camera.orbits, 0.0, back)) and is_zero_approx(_track(camera.tilts, 0.0, back))):
 		_append(camera.moves, {"at": back, "time": FILM_BACK, "ease": "inout", "arc": 0.0, "to": camera.start}, camera_center(compiled, back))
 		_append(camera.sizes, {"at": back, "time": FILM_BACK, "ease": "inout", "arc": 0.0, "to": camera.start_size}, _track(camera.sizes, camera.start_size, back))
 		_append(camera.orbits, {"at": back, "time": FILM_BACK, "ease": "inout", "arc": 0.0, "to": 0.0}, _track(camera.orbits, 0.0, back))
@@ -697,7 +743,7 @@ static func _act_out(compiled: Dictionary, step: Dictionary, origin: Vector3, cu
 		_append(prop.moves, {"at": cursor + spent, "time": leg, "ease": "linear", "arc": 0.0, "to": prop.start + to - prop.stand}, prop.start + place - prop.stand)
 		spent += leg
 		place = to
-	if spent > 0.0: prop.acts.append({"at": cursor, "until": cursor + spent, "clips": gait.clips, "pace": pace / float(gait.speed)})
+	if spent > 0.0: prop.acts.append({"at": cursor, "until": cursor + spent, "clips": gait.clips, "pace": pace / float(gait.speed), "speed": pace})
 	var there := cursor + spent
 	if step.has("clip"): prop.acts.append({"at": there, "until": there + float(step.get("for", 2.0)), "clips": [str(step.clip)], "pace": 1.0})
 	if step.has("toward"):

@@ -282,6 +282,8 @@ var _feel_stays := 0.0
 var _doing := {}
 var _did := 0.0
 var _landed: Callable
+## Since when its last word in a talk is out (feelings.gd word()).
+var _word := INF
 ## A teeter at a drop it may not walk off (play_teeter): it tips out over the
 ## edge with a little stretch, rocks side to side with the leaf flailing, then
 ## pulls back and plops steady. TEETER_TIP seconds to tip out, TEETER_LEAN
@@ -727,6 +729,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	_bonk_age=minf(BONK_DURATION,_bonk_age+delta)
 	if not _feeling.is_empty(): _advance_feeling(delta)
 	if not _doing.is_empty(): _advance_action(delta)
+	_word+=delta
 	_teeter_age=minf(TEETER_DURATION,_teeter_age+delta)
 	if _wobble_ends:
 		_wobble=move_toward(_wobble,0.0,delta/WOBBLE_LETS_GO)
@@ -978,6 +981,7 @@ func _apply_pose(amount: float) -> void:
 		nod=deg_to_rad(felt.nod)
 		felt_tilt=deg_to_rad(felt.tilt)
 	if not _reduced_motion:
+		squash+=1.0-Feelings.word(_word,Feelings.BOB)
 		squash+=Motion.kick(start_age,START_CROUCH)*0.1-Motion.kick(start_age-START_CROUCH,START_STRETCH)*0.06
 		# Past MOTION_EVENT_END the wobble is far below a pixel: rest is exact.
 		if stop_age<MOTION_EVENT_END:
@@ -1171,10 +1175,17 @@ func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, o
 		var away := Vector2(global_position.x-aim.x,global_position.z-aim.z) if aim!=Vector3.INF else -Vector2(sin(facing.rotation.y),cos(facing.rotation.y))
 		play_bonk(away.normalized(), false)
 		return
+	if str(row.get("play",""))=="lick":
+		play_lick()
+		return
 	_doing=row
 	_did=0.0
 	_landed=landed
 	if row.has("mood"): show_expression(Feelings.entry(row.mood).face, TalkActions.length(row.act))
+
+## It says a word of its line in a talk: a small bob, with Reduce motion none.
+func say_word() -> void:
+	_word=0.0
 
 func end_action() -> void:
 	_doing={}
@@ -1335,6 +1346,8 @@ func hurrah_pose() -> Vector3:
 func play_lick() -> void:
 	_lick_age=0.0
 	_lick_length=LICK_DURATION
+	# A scene's clock may have had the last word on it.
+	_lick_set=false
 
 ## The lick `age` seconds in (-1 for none) on somebody else's clock, as set_hurrah() is.
 func set_lick(age: float, length: float = LICK_DURATION, immediate: bool = false) -> void:

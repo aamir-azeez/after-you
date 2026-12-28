@@ -72,7 +72,7 @@ const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
 const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1}
 ## Kinds that float on water rather than stand on its bed.
-const FLOATS := ["boat"]
+const FLOATS := ["boat", "raft"]
 ## Kinds on a pole that may stand in water with no ground under them: given
 ## "wade" (cm), the pole runs that far down under the base to the water's
 ## bed. Each is the pole's width at size 1 (metres): a mooring post and a
@@ -143,6 +143,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"basket": radius = 0.16 * s; height = 0.34 * s
 		"ivy": radius = 0.07 * s; height = 0.0
 		"boat": half = Vector2(0.62, 0.26) * s; height = 0.4 * s
+		"raft": half = Vector2(0.62, 0.42) * s; height = 0.15 * s
 		"bollard": radius = 0.09 * s; height = 0.15 * s
 		"barrel": radius = 0.15 * s; height = 0.32 * s
 		"lobster_pot": half = Vector2(0.20, 0.14) * s; height = 0.18 * s
@@ -359,6 +360,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"ink_steps": InkCircle.build_steps(root, spec)
 		"keeper_desk": LazyScripts.fetch("res://presentation/kit/keeper_desk.gd").build(root, spec)
 		"story_bit": _story_bit(root, spec, s)
+		"raft": _raft(root, s, spec.get("tied", []))
 		"washing_line": _washing_line(root, s)
 		"fishing_rod": _fishing_rod(root, s)
 		"rope_coil": _rope_coil(root, s, bool(spec.get("lean", false)))
@@ -381,6 +383,10 @@ const BIT_MODEL := "keeper_desk"
 const BIT_PART := "stool"
 ## The shared set of small props, which brings its own colours (kit/story_bits.gd).
 const BIT_SET := "story_bits"
+const RAFT := "falls_raft"
+const RAFT_COLORS := {"log_wood": Color("9b7653"), "log_dark": Color("7e5f44"), "log_end": Color("d8bd8e"), "log_ring": Color("b08e63"), "plank": Color("b8925f"), "beam": Color("6f533c"),
+	"rope": Color("d1b98c"), "moss": Color("6f8f5a"), "moss_dark": Color("56734a")}
+const RAFT_ROPE := 0.014
 
 ## A small story prop with no kind of its own: "model" (assets/models/<model>.glb),
 ## "part" (the model's name when not given), "colors" {slot: hex} over the set's own or BIT_COLORS.
@@ -398,6 +404,20 @@ static func _story_bit(root: Node3D, spec: Dictionary, s: float) -> void:
 	var part := _bit_part(spec)
 	var node := Models.still(path, part, colors, root, false)
 	node.transform = Transform3D(Models.transform(path, part).basis.scaled(Vector3.ONE * s), Vector3.ZERO)
+
+## A log raft on the water, "tied" by a rope from it: [[x, y, z], ...] in metres from its spot, turned with it. Its spot is where
+## it floats, its logs half under.
+static func _raft(root: Node3D, s: float, tied: Array) -> void:
+	_model(root, RAFT, RAFT, RAFT_COLORS, Vector3.ONE * s)
+	# Its own foam rather than the water's printed edge, so nothing stays on the water when a scene puts it away.
+	var draft: float = LazyScripts.fetch("res://presentation/kit/floats.gd").kind("raft").draft * s
+	var foam: RefCounted = LazyScripts.fetch("res://presentation/kit/waterline_foam.gd").afloat(root, Vector2(1.2, 0.8) * s, 0.2, Vector2.ZERO, draft)
+	foam.lift_to(0, draft + foam.FOAM_LIFT)
+	foam.set_clock(NAN)
+	if tied.is_empty(): return
+	var line := PackedVector3Array()
+	for at: Array in tied: line.append(Vector3(at[0], at[1], at[2]))
+	Primitives.mesh_node(LazyScripts.fetch("res://presentation/kit/control_links.gd").rope_mesh(line, RAFT_ROPE), _m(ROPE), Vector3.ZERO, root)
 
 ## A Blender model's still part (kit/models.gd), scaled from its foot.
 static func _model(root: Node3D, model: String, part: String, colors: Dictionary, scale: Vector3) -> Node3D:

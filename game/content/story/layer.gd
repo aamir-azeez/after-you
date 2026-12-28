@@ -8,25 +8,31 @@ extends RefCounted
 ##   "talkers": who stands where, as in a dressing (content/dressing/catalog.gd); an id the dressing has too is this one's
 ##   "props":   {"*" or stage id: [kit/props.gd specs]}, added after the dressing's own; one with the "anchor" of a prop of the
 ##              dressing stands in its place
+##   "looks":   {piece slot: style} (content/dressing/piece_styles.gd), in place of the dressing's own pick
 ##   "places":  {trigger of the level's talk: what sets it off}, for a trigger that is no event by itself: the fields of a cue
 ##              (services/talk_cues.gd), as {"on": "spot", "at": [x, z] cm, "near": cm, "surface", "stage"} or {"on": "floor:loft"}
 ##   "pictures": {trigger: [{"kind", "look"}, ...]}: what draws each picture of that talk, in the order the script has them ({} for one the
 ##              level or its ending draws itself). "kind" "film" is a short film, content/endings/<look>.gd; "window" is a small round
 ##              picture, with its "variant" when it has more than one. One more than the script has comes after the talk's last
-##              line. One nobody can draw yet is passed over.
+##              line. One nobody can draw yet is passed over. A "window" with "at": n is no picture of the script's: it is up (again)
+##              while the nth line is said, counted as in "airs".
 ##   "before":  a level id whose events come after this level's, for telling a player who cleared that one first
 ##              (services/chapter_unlocks.gd happened_earlier). A hook only: no card shows it, its words are not approved.
 ##   "airs":    {trigger: [{"from": n, "tint": hex, "alpha": 0..1, "quiet": bool}, ...]}: what is in the air of that talk from its nth line
-##              or picture on (0 the first, answers not counted): a tint over the level, no music or ambience (presentation/talk/talk_air.gd)
-const FIELDS := ["opening", "ending", "talkers", "props", "places", "pictures", "airs", "before"]
+##              or picture on (0 the first, answers not counted): a tint over the level, no music or ambience (presentation/talk/talk_air.gd).
+##              "lit": [what stays bright in it: "pips", "goal", somebody's id, a place of the talk file's "spots", or {"at": [x, z] or
+##              [x, z, floor], "up": cm over that floor, "wide": cm its light goes, "clear": 0..1}]
+const FIELDS := ["opening", "ending", "talkers", "props", "looks", "places", "pictures", "airs", "before"]
 ## What stands in the level, laid over its dressing. The rest stays out of that: the pipes are baked for the dressing as it is
 ## (presentation/kit/control_links.gd), and words are no part of it.
 const LAID := ["talkers", "props"]
+const LOOKS := "looks"
 
 ## `dressing` with what `story` stands in the level over it: `dressing` itself when that is nothing.
 static func laid(dressing: Dictionary, story: Dictionary) -> Dictionary:
-	if not LAID.any(func(field: String) -> bool: return story.has(field)): return dressing
+	if not (LAID + [LOOKS]).any(func(field: String) -> bool: return story.has(field)): return dressing
 	var result := dressing.duplicate()
+	result.merge(story.get(LOOKS, {}), true)
 	for field: String in LAID:
 		if story.has(field): result[field] = dressing.get(field, {}).merged(story[field], true)
 	if not story.has("props"): return result
@@ -49,9 +55,11 @@ static func told(talk: Dictionary, story: Dictionary) -> Dictionary:
 	result.scenes = talk.get("scenes", []).map(func(scene: Dictionary) -> Dictionary:
 		if not pictures.has(scene.trigger): return scene
 		var drawn: Dictionary = scene.duplicate(true)
-		var left: Array = pictures[scene.trigger].duplicate()
+		var left: Array = pictures[scene.trigger].filter(func(look: Dictionary) -> bool: return not look.has("at"))
 		_draw(drawn.lines, left)
 		for look: Dictionary in left: drawn.lines.append({"picture": ""}.merged(look))
+		for look: Dictionary in pictures[scene.trigger]:
+			if look.has("at") and int(look.at) < drawn.lines.size(): drawn.lines[look.at].window = look
 		return drawn)
 	return result
 

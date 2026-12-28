@@ -8,7 +8,8 @@ extends Control
 ## opened, "pips": {slot: [x, y]}: the players' own two pips stand there (parts of the frame, at their feet)}. A variant is
 ## <look>_<variant>.webp with the look's own .json, or its own; one that is not drawn yet is the plain look.
 ##
-## The talk goes on once all of it was seen (`played`), and it stays up until close(). Reduce motion shows the last drawing, still.
+## The talk goes on once all of it was seen (`played`), and it stays up until close(): seen at its full size for FULL at least,
+## and its last drawing for LAST (held()). Reduce motion shows the last drawing, still.
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const Look = preload("res://presentation/spirit_look.gd")
@@ -20,12 +21,19 @@ const PIP_TALL := 0.24
 const PIP_SIZE := Vector2i(256, 256)
 const PIP_FOV := 28.0
 const PIP_YAW := -0.45
-## The window's side as a part of the safe area's height, and the air between it and the bell or the screen's edge.
-const SIDE := 0.42
+## The window's side as a part of the safe area's height, the first with room for it, and the air between it and the bell or
+## the screen's edge. It is looked for this far apart.
+const SIDES := [0.6, 0.54, 0.48, 0.42]
 const GAP := 0.05
+const LOOK := 0.08
 const POP := 0.32
+const FULL := 2.5
+const LAST := 1.2
+## When a shoved one is pushed wide, and how long that takes.
+const SHOVE := 0.75
+const SHOVE_TIME := 0.18
 const SHUT := 0.16
-## The sound on its way: rings from the bell to the window, one setting off every WAVE_EVERY seconds.
+## The sound on its way: rings from the bell to the window, one setting off every WAVE_EVERY seconds, and over nobody's face.
 const WAVE_EVERY := 0.28
 const WAVE_TIME := 0.7
 const WHITE := Color("ffffff")
@@ -46,6 +54,8 @@ var _rows: Dictionary = {}
 var _sheet: Texture2D
 var _bell := Rect2()
 var _window := Rect2()
+## How far from the middle of the bell its rings set off (leaves()).
+var _start := 0.0
 var _time := 0.0
 var _index := 0
 var _seen := false
@@ -69,7 +79,7 @@ static func rows(look: Dictionary) -> Dictionary:
 
 func open(look: Dictionary) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_rows = rows(look)
+	_rows = held(rows(look))
 	_sheet = LazyScripts.fetch(sheet(look))
 
 ## Shut again; it frees itself.
@@ -78,28 +88,44 @@ func close() -> void:
 	_shut = 0.0
 	if reduced or not visible: queue_free()
 
-## Where a window sits in `safe`: beside the bell, on the side with more room, or high in a corner, whichever covers least of `taken`.
+## `look_rows` with its last drawing held long enough for a look at all of it.
+static func held(look_rows: Dictionary) -> Dictionary:
+	if look_rows.get("loop", false): return look_rows
+	var holds: Array = look_rows.holds.duplicate()
+	holds[-1] = maxf(maxf(holds[-1], LAST), _grown_at(look_rows) + FULL - (length(look_rows) - float(holds[-1])))
+	return look_rows.merged({"holds": holds}, true)
+
+## When it has its full size.
+static func _grown_at(look_rows: Dictionary) -> float:
+	return SHOVE + SHOVE_TIME if look_rows.get("shoved", false) else POP
+
+## Where a window sits in `safe`: over nobody of `taken` nor the bell, as big as it goes there and as near the middle; where
+## there is no such place, wherever it covers least.
 static func spot(bell: Rect2, safe: Rect2, taken: Array) -> Rect2:
-	var side := safe.size.y * SIDE
-	var gap := safe.size.y * GAP
-	var size := Vector2(side, side)
-	var inner := safe.grow(-gap)
-	var places: Array[Vector2] = []
-	if bell.has_area():
-		var level := bell.get_center().y - side * 0.5
-		var left := Vector2(bell.position.x - gap - side, level)
-		var right := Vector2(bell.end.x + gap, level)
-		places.append_array([left, right] if bell.get_center().x > safe.get_center().x else [right, left])
-	places.append_array([inner.position, Vector2(inner.end.x - side, inner.position.y), Vector2(inner.get_center().x - side * 0.5, inner.position.y)])
+	var inner := safe.grow(-safe.size.y * GAP)
+	var keeps_off: Array = taken + ([bell] if bell.has_area() else [])
 	var best := Rect2()
-	var least := INF
-	for place: Vector2 in places:
-		var here := Rect2(place.clamp(inner.position, inner.end - size), size)
-		var covered: float = (taken + [bell]).reduce(func(sum: float, rect: Rect2) -> float: return sum + here.intersection(rect).get_area(), 0.0)
-		if covered < least - 1.0:
-			best = here
-			least = covered
+	for share: float in SIDES:
+		var side := safe.size.y * share
+		var room := inner.size - Vector2(side, side)
+		var steps := Vector2i((room / (safe.size.y * LOOK)).ceil()).maxi(1)
+		var least := [INF, INF]
+		for index in (steps.x + 1) * (steps.y + 1):
+			var here := Rect2(inner.position + room * Vector2(index % (steps.x + 1), index / (steps.x + 1)) / Vector2(steps), Vector2(side, side))
+			var found := [0.0, here.get_center().distance_squared_to(safe.get_center())]
+			for rect: Rect2 in keeps_off: found[0] += here.intersection(rect).get_area()
+			if found[0] < least[0] - 1.0 or (found[0] < least[0] + 1.0 and found[1] < least[1]):
+				least = found
+				best = here
+		if least[0] < 1.0: break
 	return best
+
+## How far from `from` the way to `to` is past everybody of `taken` who stands on it, looked at every hundredth.
+static func leaves(from: Vector2, to: Vector2, taken: Array) -> float:
+	for step in range(100, 0, -1):
+		var at := from.lerp(to, step / 100.0)
+		if taken.any(func(rect: Rect2) -> bool: return rect.has_point(at)): return from.distance_to(at)
+	return 0.0
 
 func _process(delta: float) -> void:
 	if not visible:
@@ -108,12 +134,13 @@ func _process(delta: float) -> void:
 		var found: Array = around.call() if around.is_valid() else [Rect2(), []]
 		_bell = found[0]
 		_window = spot(_bell, SafeArea.rect(get_viewport()), found[1])
+		_start = leaves(_bell.get_center(), _window.get_center(), found[1])
 	_time += delta
 	if _shut >= 0.0:
 		_shut += delta
 		if _shut >= SHUT: queue_free()
 	_index = drawing(_rows, _time, reduced)
-	if not _seen and _time >= length(_rows):
+	if not _seen and _time >= maxf(length(_rows), _grown_at(_rows) + FULL):
 		_seen = true
 		played.emit()
 	queue_redraw()
@@ -139,7 +166,7 @@ static func _spring(t: float) -> float:
 func _grown() -> float:
 	if reduced: return 1.0
 	var grown := _spring(clampf(_time / POP, 0.0, 1.0))
-	if _rows.get("shoved", false): grown *= 0.72 + 0.28 * _spring(clampf((_time - 0.75) / 0.18, 0.0, 1.0))
+	if _rows.get("shoved", false): grown *= 0.72 + 0.28 * _spring(clampf((_time - SHOVE) / SHOVE_TIME, 0.0, 1.0))
 	return grown * (1.0 - clampf(_shut / SHUT, 0.0, 1.0))
 
 func _draw() -> void:
@@ -155,13 +182,14 @@ func _draw_wave(shown: Rect2) -> void:
 	var from := _bell.get_center()
 	var way := shown.get_center() - from
 	var far := maxf(way.length() - shown.size.x * 0.5, 1.0)
+	if _start >= far: return
 	way = way.normalized()
 	var unit := _window.size.x
 	for ring in 3:
 		if _time < ring * WAVE_EVERY: continue
 		var t := fmod(_time - ring * WAVE_EVERY, WAVE_TIME) / WAVE_TIME
 		var radius := unit * (0.07 + 0.09 * t)
-		var middle := from + way * (far * t - radius * 0.6)
+		var middle := from + way * (lerpf(_start, far, t) - radius * 0.6)
 		var angle := way.angle()
 		draw_arc(middle, radius, angle - 0.85, angle + 0.85, 20, EDGE, unit * 0.04, true)
 		draw_arc(middle, radius, angle - 0.82, angle + 0.82, 20, WHITE, unit * 0.022, true)

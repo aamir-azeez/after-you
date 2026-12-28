@@ -61,6 +61,8 @@ var _written: Dictionary = {}
 ## How many motion uniforms the moving faces have written (tests read it).
 var motion_writes := 0
 
+## The colour its cheeks have now.
+var _cheeks := Look.BLUSH
 ## The body colour the face is drawn in.
 var body: Color
 
@@ -78,6 +80,7 @@ func set_shader(shader: Shader, extra: Dictionary = {}) -> void:
 	for key: String in extra: material.set_shader_parameter(key, extra[key])
 
 func _upload_all() -> void:
+	_cheeks = Look.BLUSH
 	material.set_shader_parameter("body_color", body)
 	material.set_shader_parameter("cream_color", Look.CREAM)
 	material.set_shader_parameter("pupil_color", Look.PUPIL)
@@ -206,6 +209,10 @@ func _upload(expression: StringName, restart: bool = true) -> void:
 	var face := Look.LID if _lid else rest if expression == Look.NORMAL else expression
 	var shape: Dictionary = _shape(face)
 	for key: String in SHAPE_KEYS: material.set_shader_parameter(key, shape[key])
+	var cheeks := Look.BLUSH_QUEASY if face == Look.QUEASY else Look.BLUSH
+	if cheeks != _cheeks:
+		_cheeks = cheeks
+		material.set_shader_parameter(&"blush_color", cheeks)
 	if _from_above:
 		var top := maxf(_top(shape, 0), _top(shape, 1))
 		var drop := maxf(0.0, top - EYE_TOP) * 0.4

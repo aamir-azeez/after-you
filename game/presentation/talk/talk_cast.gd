@@ -17,6 +17,8 @@ const WHO := {
 const NOBODY := {"name": "", "tag": Color("8a6248"), "light": Color("fff5dc")}
 const PIP_COLOURS := {"p0": Look.PEACH, "p1": Look.MINT}
 const PIP_VOICES := {"p0": ["orange"], "p1": ["blue"], "both": ["orange", "blue"]}
+## The speaker that is a card to read (post_card.gd): no voice, no sticker, and a line of it is one page.
+const CARD := "card"
 ## `id`: a character, a pip by its slot, or "both".
 static func who(id: String) -> Dictionary:
 	var row: Dictionary = WHO.get(id, NOBODY)

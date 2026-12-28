@@ -18,7 +18,7 @@ extends RefCounted
 ##             back so far, or plays the clip "near" instead
 ##   "hit"     [seconds] it lands at, the first on the word after its tag (presentation/talk/talk_acts.gd), for: "sound" (a cue), "shake" (0 to 1, of the view), "makes" (what its target does)
 ##   "mood"    the face it is done with, on its sticker too (presentation/feelings.gd LIST)
-##   "play"    a move the pip has already ("bonk")
+##   "play"    a move the pip has already ("bonk", "lick")
 ## The PLAIN names work for everyone: a character's own row or clip, else the pips' pose laid on its model.
 const CastNames = preload("res://services/cast_names.gd")
 const FOLDER := "res://assets/characters/"

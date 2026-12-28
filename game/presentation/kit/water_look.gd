@@ -582,7 +582,8 @@ func _standing_boxes(water_nodes: Array) -> Array:
 				break
 			if walk.has_meta("dressing_kind"): prop = walk
 			walk = walk.get_parent()
-		if not shown: continue
+		# What has waterline foam of its own (kit/waterline_foam.gd) needs no printed edge.
+		if not shown or (prop != null and prop.has_node("Waterline")): continue
 		# A mesh its shader places (route barriers, pair tags) is not its box,
 		# and anything wide both ways is a floor the water already ends at.
 		if mesh.has_meta(FEET):

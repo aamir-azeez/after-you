@@ -4,20 +4,26 @@ extends RefCounted
 ## character is not there at all:
 ##   "turn": n, "from_turn": n   that turn of the stage, or that one and every later one (as a cue's, services/talk_cues.gd)
 ##   "items": {item: spot}       those carried items lie at those spots
-## It is read from the state the world is shown alone, so live play, playback, replay and both phones agree. Between two spots
-## at the same place only the "parts" change.
+##   "until": a talk's id        that talk is still to come on this phone (presentation/level_talk.gd ahead()); never where nobody
+##                               talks: a replay, a hard run, a level told before
+##   "unless": a talk's id       that talk was not had here, in the level as it is open now
+## The rest is read from the state the world is shown alone, so live play, playback, replay and both phones agree. Between two
+## spots at the same place only the "parts" change ("Wet": it stands there dripping, kit/wet.gd). "wraps": {"item", "part"}: that carried item is inside that part of its
+## model, and is not drawn by itself while the part shows. "gives": a clip it plays once as a part goes away in play, the
+## hand-over where no talk has one.
 
 ## The spots of the stage: one, a list, or {}.
 static func here(spots: Dictionary, stage: String) -> Variant:
 	return spots.get(stage, spots.get("*", {}))
 
-static func pick(spots: Variant, state: Dictionary) -> Dictionary:
+static func pick(spots: Variant, state: Dictionary, ahead: Array = [], had: Array = []) -> Dictionary:
 	if spots is Dictionary: return spots
 	for spot: Dictionary in spots:
-		if fits(spot, state): return spot
+		if fits(spot, state, ahead, had): return spot
 	return {}
 
-static func fits(spot: Dictionary, state: Dictionary) -> bool:
+static func fits(spot: Dictionary, state: Dictionary, ahead: Array = [], had: Array = []) -> bool:
+	if (spot.has("until") and str(spot.until) not in ahead) or str(spot.get("unless", "")) in had: return false
 	var turn := int(state.get("turn_number", 1))
 	if turn != int(spot.get("turn", turn)) or turn < int(spot.get("from_turn", 1)): return false
 	var items: Dictionary = state.get("mechanisms", {}).get("items", {})

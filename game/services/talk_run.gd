@@ -41,9 +41,17 @@ func start(id: String, lines: Array, again: bool = false) -> void:
 	running = true
 	_next()
 
+## The id of the talk that is on, "" for none.
+func on() -> String:
+	return _id
+
 ## The line on screen ({} for none, or while a hook is being answered).
 func line() -> Dictionary:
 	return _line
+
+## The lines still to come after it, as far as they are known: what an answer leads to is not among them yet.
+func coming() -> Array:
+	return _left
 
 func replies() -> Array:
 	return _line.get("replies", []) if _line.get("replies") is Array else []

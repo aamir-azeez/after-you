@@ -108,7 +108,7 @@ func _slots(id: String) -> Array:
 
 func _draw_now() -> void:
 	var slots := _slots(who) if has(who) else []
-	var squash := 1.0 if reduced else 1.0 + 0.03 * sin(clampf(_beat / 0.16, 0.0, 1.0) * PI)
+	var squash := 1.0 if reduced else Feelings.word(_beat, Feelings.STRETCH)
 	var y := -(2.6 * pow(_swap - 1.0, 3) + 1.6 * pow(_swap - 1.0, 2)) * DROP
 	for index in _pictures.size():
 		var picture := _pictures[index]

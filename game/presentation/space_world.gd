@@ -638,8 +638,8 @@ func ending_hides(names: Array) -> Array[Node3D]:
 	_landmark_leaves = "landmark" in names
 	return found
 
-func set_ending_quiet(quiet: bool) -> void:
-	super.set_ending_quiet(quiet)
+func set_ending_quiet(quiet: bool, all := false) -> void:
+	super.set_ending_quiet(quiet, all)
 	# A last scene's camera looks from elsewhere: nothing stays faded under it.
 	_quiet = quiet
 	if quiet: _advance_screens()

@@ -90,6 +90,7 @@ static func _lines(source: Array, id: String, place: String) -> Array:
 				# What was picked is said out loud by the pip, then what it leads to.
 				var said := {"id": "%s.%d" % [line_id, at], "speaker": by, "mood": "normal", "place": place, "text": str(option.get("text", "")), "picked": true}
 				if option.get("variants") is Dictionary: said.variants = option.variants
+				if option.has("to"): said.to = str(option.to)
 				var reply := {"text": said.text, "then": [said] + _lines(option.get("leads_to", []), said.id, place)}
 				if said.has("variants"): reply.variants = said.variants
 				replies.append(reply)

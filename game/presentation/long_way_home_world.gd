@@ -4,6 +4,7 @@ extends "res://presentation/journey_world.gd"
 ## lamp's post, the walk's gate arch and the porch shutter are their selectors' pinned
 ## styles (kit/pieces/selector.gd); the garden arch B walks through is this world's own.
 const WindowVisual = preload("res://presentation/house_window.gd")
+const Chapters = preload("res://content/chapters/index.gd")
 const HOME_TIMBER := Parts.HOME_TIMBER
 const HOME_FRAME := Parts.HOME_FRAME
 const HOME_PLASTER := Parts.HOME_PLASTER
@@ -13,6 +14,12 @@ const HOME_WEST_CM := 1120
 var _greeting_window: Dictionary = {}
 var _greeting_light: OmniLight3D
 var _doorway_lanterns: Array[MeshInstance3D] = []
+## With the story on: what the first stage's goal window shows, and the lamp's colour over each pip.
+var _shadows: Array[Node3D] = []
+var _washes: Dictionary = {}
+var _washed: Dictionary = {}
+## Where the hall lamp stands in the shown stage, Vector3.INF in one without it.
+var _lamp := Vector3.INF
 ## The stage being built (the doorways stand in the second stage only).
 var _building := ""
 
@@ -20,7 +27,11 @@ func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id","")) == displayed_stage_id: return
 	_greeting_window.clear()
 	_doorway_lanterns.clear()
+	_shadows.clear()
 	_building = str(stage.id)
+	_lamp = Vector3.INF
+	for control: Dictionary in stage.get("controls", []):
+		if control.id == "hall-lamp": _lamp = point(control.position_cm)
 	await super.show_stage(stage)
 	terrain.name = "LongWayHome"
 	if stage.id == "a-place-beside-you" and is_instance_valid(keepsake_landmark):
@@ -30,6 +41,8 @@ func show_stage(stage: Dictionary) -> void:
 	if stage.id == "a-place-beside-you":
 		_front_planter()
 		_doorways()
+	elif Chapters.story_on():
+		_window_shadows()
 
 func _has_completion_garden(stage_id: String) -> bool:
 	return stage_id == "a-place-beside-you"
@@ -222,3 +235,46 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 			(label.get_meta("backing").material_override as StandardMaterial3D).albedo_color = SelectorPiece.LAMP_COLORS[value]
 	for lantern: MeshInstance3D in _doorway_lanterns:
 		if is_instance_valid(lantern): SelectorPiece.light_lamp(lantern,str(controls.get("hall-lamp","off")))
+	for shadow: Node3D in _shadows:
+		if is_instance_valid(shadow): shadow.visible = GoalPiece.lit(state)
+	if Chapters.story_on(): _wash_pips(str(controls.get("hall-lamp","off")))
+
+## One small shadow in each half of the lit goal window, leaf and all.
+const SHADE := Color("7a5326")
+func _window_shadows() -> void:
+	for piece: RefCounted in goal_pieces.values():
+		if piece.window.is_empty(): continue
+		var pane: MeshInstance3D = piece.window.pane
+		var ink := Primitives.fresh_material(SHADE)
+		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		for side: int in [-1, 1]:
+			var shadow := Node3D.new()
+			shadow.name = "WindowShadow"
+			shadow.position = pane.position + Vector3(side * 0.17, -0.07, 0.018)
+			shadow.scale.z = 0.02
+			shadow.visible = false
+			pane.get_parent().add_child(shadow)
+			for part: Array in [[Vector3(0, 0.07, 0), Vector2(0.075, 0.14), 0.0], [Vector3(0, 0.21, 0), Vector2(0.115, 0.19), 0.0], [Vector3(side * 0.03, 0.335, 0), Vector2(0.035, 0.09), side * -0.7]]:
+				var blob := sphere(1.0, SHADE, part[0], shadow)
+				blob.scale = Vector3(part[1].x, part[1].y * 0.5, part[1].x)
+				blob.rotation.z = part[2]
+				blob.material_override = ink
+			_shadows.append(shadow)
+
+## The porch lamp's colour lies over whoever stands near it: a thin film of it over the pip, no light of its own.
+const WASH_REACH := 2.2
+const WASH_ALPHA := 0.34
+func _wash_pips(value: String) -> void:
+	for slot: String in actors:
+		var actor: Node3D = actors[slot]
+		var near: bool = value in ["rose", "moss"] and _lamp != Vector3.INF and Vector2(actor.position.x - _lamp.x, actor.position.z - _lamp.z).length() < WASH_REACH
+		var wash := value if near else ""
+		if str(_washed.get(slot, "")) == wash: continue
+		_washed[slot] = wash
+		if near and not _washes.has(value):
+			var material := Primitives.fresh_material(Color(SelectorPiece.LAMP_COLORS[value], WASH_ALPHA))
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_washes[value] = material
+		for part: GeometryInstance3D in actor.upper_body.find_children("*", "GeometryInstance3D", true, false):
+			part.material_overlay = _washes.get(wash)

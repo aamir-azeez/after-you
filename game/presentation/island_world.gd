@@ -92,6 +92,15 @@ var talk_cast: Dictionary = {}:
 	set(value):
 		talk_cast = value
 		if _dressed_talkers: _stand_talkers()
+## The talks still to come here (level_talk.gd ahead()), for a character who waits for one (content/story/seats.gd "until").
+var talks_ahead: Array = []:
+	set(value):
+		if value == talks_ahead: return
+		_talks_had.append_array(talks_ahead.filter(func(id: String) -> bool: return id not in value and id not in _talks_had))
+		talks_ahead = value
+		if not _moves_on.is_empty(): _reseat(_seat_state)
+## Those that were, and were had since this world was built (seats.gd "unless").
+var _talks_had: Array = []
 ## Whether the shown stage's are standing already.
 var _dressed_talkers := false
 const Talker = preload("res://presentation/kit/talker.gd")
@@ -1223,6 +1232,9 @@ func _fold_options() -> Dictionary:
 	return {"containers": true, "keep": _static_keep(), "still": _still_held()}
 
 var _fold_frame := -1
+## The dressing props a scene puts away for its own moving double (services/ending_scene.gd "stands_for"). Held here, so each
+## folds under itself and goes away whole.
+var _stand_ins: Array = []
 
 ## A chapter screen keeps its world from running behind the ready card; the
 ## scenery folds then too, but never while the world cannot process at all
@@ -1273,6 +1285,7 @@ func _fold_static_scenery() -> Dictionary:
 		# Pipes still to be laid at the first present read the boxes of the
 		# meshes the terrain draws now, before they fold into batches.
 		control_links.before_fold()
+		_stand_ins = terrain.find_children("Prop_*", "Node3D", true, false).filter(func(prop: Node) -> bool: return prop.get_meta("dressing_spec", {}).has("stands_for"))
 		_fold_job = StaticBatch.start(terrain, owners, _fold_options())
 		if _fold_job.is_empty(): return {}
 		_fold_held_usec = frame_budget_usec(DisplayServer.screen_get_refresh_rate(), 0)
@@ -2390,22 +2403,35 @@ func _stand_talkers() -> void:
 	for id: String in cast:
 		var here: Variant = Seats.here(cast[id], _dressing_stage_id())
 		if here is Array: _moves_on[id] = here
-		_seat(id, Seats.pick(here, {}))
+		_seat(id, Seats.pick(here, {}, talks_ahead, _talks_had))
+	_seat_state = {}
 
 ## The spots of the characters who stand elsewhere as the level goes on (content/story/seats.gd), by id.
 var _moves_on := {}
+## The state they were last seated for.
+var _seat_state := {}
 const Seats = preload("res://content/story/seats.gd")
 
-## Everyone with more than one spot stands where `state` has them.
-func _reseat(state: Dictionary) -> void:
+## Everyone with more than one spot stands where `state` has them. `immediate`: there is nothing to see of how they came to.
+func _reseat(state: Dictionary, immediate: bool = true) -> void:
+	_seat_state = state
 	for id: String in _moves_on:
-		var spot := Seats.pick(_moves_on[id], state)
+		var spot := Seats.pick(_moves_on[id], state, talks_ahead, _talks_had)
 		var stands: Node3D = talkers.get(id)
 		if spot.is_empty() if stands == null else is_same(spot, stands.get_meta(&"spot")): continue
 		if stands != null and Seats.same_place(spot, stands.get_meta(&"spot")):
-			stands.show_parts(spot.get("parts", {}))
+			var gave: bool = stands.show_parts(spot.get("parts", {}))
+			if immediate: stands.end_action()
+			elif gave and spot.has("gives") and not reduced_motion: stands.do_action({"clip": str(spot.gives)}, Vector3.INF, Callable(), false)
 			stands.set_meta(&"spot", spot)
 		else: _seat(id, spot)
+
+## Whether carried item `id` is inside something a character holds (its spot's "wraps").
+func _wrapped(id: String) -> bool:
+	for talker: Node3D in talkers.values():
+		var wraps: Dictionary = talker.get_meta(&"spot", {}).get("wraps", {})
+		if str(wraps.get("item", "")) == id and talker.shows(str(wraps.part)): return true
+	return false
 
 ## Stands character `id` at `spot` in place of where it stood; {}: nowhere.
 func _seat(id: String, spot: Dictionary) -> void:

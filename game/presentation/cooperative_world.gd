@@ -935,7 +935,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 			if authored.id == state.get("stage_id", ""): show_stage(authored)
 	if not state.has("players"): return
 	note_tick(state)
-	if not _moves_on.is_empty(): _reseat(state)
+	if not _moves_on.is_empty(): _reseat(state, immediate)
 	_active_player = str(state.active_slot)
 	for slot: String in state.players: _floors[slot] = str(state.players[slot].get("surface_id", ""))
 	# Placed at once, a spirit is where its deck is: nothing to take along.
@@ -1117,6 +1117,10 @@ func _tilt_rider(role: String, actor: Node3D, at: Vector3, riding: bool = true) 
 ## sets it from the scene's clock (ending_player.gd FOG_FADE).
 func set_fog_clear(share: float) -> void:
 	if new_pieces != null: new_pieces.set_fog_clear(share)
+
+## The level's thick fog opened round whoever speaks in a talk (id -> global m), nobody any more with {}.
+func open_fog_round(spots: Dictionary) -> void:
+	if new_pieces != null: new_pieces.open_fog_round(spots)
 
 ## The fog's drift and the levers' swing: what keeps moving under an ending scene too.
 func _advance_drifting_pieces(delta: float) -> void:

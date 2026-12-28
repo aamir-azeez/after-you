@@ -5,6 +5,7 @@ extends RefCounted
 ## the boxes of its single pieces.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
+const HoseRun = preload("res://presentation/kit/hose_run.gd")
 ## Smaller than this (m, corner to corner) a piece hides nobody.
 const TINY := 0.05
 
@@ -14,8 +15,10 @@ var _pictures := {}
 var _asked := {}
 var _edges := {}
 ## The stage's meshes: {"mesh", "at": where it stood, "parts": its pieces [transform, box], "found": [[its box in the world,
-## into its own space, its own box], ...]}.
+## into its own space, its own box, its mesh], ...]}. Nothing one can see through is among them.
 var _things: Array[Dictionary] = []
+## The pipes that run through it: [its mesh, its centre line, where it stood].
+var _runs: Array = []
 var _seen_as: Array = []
 
 func _notification(what: int) -> void:
@@ -61,8 +64,11 @@ func look_about(world: Node3D, stage: String, without: Array) -> void:
 	_seen_as = now
 	gathered += 1
 	_things.clear()
+	_runs.clear()
 	for mesh: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
-		if mesh.mesh == null or without.any(func(one: Node) -> bool: return one.is_ancestor_of(mesh)): continue
+		if mesh.mesh != null and mesh.mesh.has_meta(HoseRun.RUN_META): _runs.append([mesh, mesh.mesh.get_meta(HoseRun.RUN_META), mesh.global_transform])
+		if mesh.mesh == null or mesh.mesh.get_surface_count() == 0 or not solid(mesh.get_active_material(0)): continue
+		if without.any(func(one: Node) -> bool: return one.is_ancestor_of(mesh)): continue
 		var parts: Array = mesh.get_meta(StaticBatch.PARTS_META, [[Transform3D.IDENTITY, mesh.get_aabb()]])
 		parts = parts.filter(func(part: Array) -> bool: return (part[1] as AABB).size.length() >= TINY)
 		if parts.is_empty(): continue
@@ -75,25 +81,55 @@ static func _stand(thing: Dictionary) -> void:
 	thing.found = []
 	for part: Array in thing.parts:
 		var own: Transform3D = thing.at * (part[0] as Transform3D)
-		if own.basis.determinant() != 0.0: thing.found.append([own * (part[1] as AABB), own.affine_inverse(), part[1]])
+		if own.basis.determinant() != 0.0: thing.found.append([own * (part[1] as AABB), own.affine_inverse(), part[1], part[3] if part.size() > 3 else thing.mesh.mesh])
+
+## Whether `look` hides what is behind it: fog, water, glass and glow do not.
+static func solid(look: Material) -> bool:
+	if look is BaseMaterial3D: return look.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]
+	if not look is ShaderMaterial or look.shader == null: return true
+	var code: String = look.shader.code
+	return not code.contains("blend_") and not code.contains("ALPHA")
 
 ## The pieces that meet `room`, where they stand now, for between().
 func near(room: AABB) -> Array:
 	var found: Array = []
 	for thing: Dictionary in _things:
 		# A leaf that was folded since stands where it stood.
-		if is_instance_valid(thing.mesh):
+		if is_instance_valid(thing.mesh) and thing.mesh.is_inside_tree():
 			if not thing.mesh.is_visible_in_tree(): continue
 			if thing.mesh.global_transform != thing.at: _stand(thing)
 		for piece: Array in thing.found:
 			if room.intersects(piece[0]): found.append(piece)
 	return found
 
-## Whether one of `pieces` (near()) stands between `eye` and `to`. What somebody stands in (an arch, the water) hides nobody.
+## Those of `pieces` (near()) that meet the smaller `room`.
+static func within(pieces: Array, room: AABB) -> Array:
+	return pieces.filter(func(piece: Array) -> bool: return room.intersects(piece[0]))
+
+## Points along the pipes within `far` (m) of `spot`, closer together than a face is wide.
+func runs(spot: Vector3, far: float) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	for run: Array in _runs:
+		if is_instance_valid(run[0]) and run[0].is_inside_tree():
+			if not run[0].is_visible_in_tree(): continue
+			run[2] = run[0].global_transform
+		var stands: Transform3D = run[2]
+		for index in range(0, run[1].size(), 2):
+			var point: Vector3 = stands * run[1][index]
+			if point.distance_squared_to(spot) < far * far: found.append(point)
+	return found
+
+## Whether one of `pieces` (near()) stands between `eye` and `to`. One whose box somebody stands in (an arch, a lamp's arm,
+## the water) does so only where it is really drawn.
 static func between(pieces: Array, eye: Vector3, to: Vector3) -> bool:
 	for piece: Array in pieces:
 		if (piece[0] as AABB).intersects_segment(eye, to) == null: continue
 		var own: Transform3D = piece[1]
 		var box: AABB = piece[2]
-		if not box.has_point(own * to) and box.intersects_segment(own * eye, own * to) != null: return true
+		if not box.has_point(own * to):
+			if box.intersects_segment(own * eye, own * to) != null: return true
+		elif piece.size() > 3:
+			# The mesh keeps its triangles once they were made.
+			var drawn: TriangleMesh = (piece[3] as Mesh).generate_triangle_mesh()
+			if drawn != null and not drawn.intersect_segment(own * eye, own * to).is_empty(): return true
 	return false

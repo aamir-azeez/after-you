@@ -77,6 +77,8 @@ var _did := 0.0
 var _given := 0.0
 var _to := Vector3.INF
 var _speed := 0.0
+## Since when its last word is out (feelings.gd word()).
+var _word := INF
 ## The eyes' height with none of the steep face.
 var _eye_rest := 0.0
 ## What it does when nobody asks for anything, and where; whether that keeps time with a place sound, whose clock is `beat` when
@@ -86,6 +88,10 @@ var _home := Vector3.INF
 var _in_time := false
 var beat := NAN
 var _quiet := INF
+## A part no model has, made when it is first asked for (kit/wet.gd).
+const Wet = preload("res://presentation/kit/wet.gd")
+const WET := "Wet"
+var _wet: Node3D
 ## The rings its clip throws up (kit/ink_circle.gd), while it does.
 var _pops: Array[MeshInstance3D] = []
 
@@ -124,6 +130,7 @@ func rest(clip: String, in_time: bool) -> void:
 	_own = clip
 	_home = position
 	_in_time = in_time
+	_talking = 0.0
 	_posed = false
 	_play(_rests())
 
@@ -174,6 +181,10 @@ func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, o
 	_did = _long()
 	_age = _did
 	if _doing.has("clip"): _player.seek(_did, true)
+
+## It says a word of its line: a small bob, with Reduce motion none.
+func say_word() -> void:
+	_word = 0.0
 
 ## Lets go of the action, a held pose too: the body goes back to talking or standing.
 func end_action() -> void:
@@ -250,7 +261,8 @@ func _calm() -> void:
 
 ## A scene's moment (presentation/ending_player.gd): the first of `clips` (a mood's or its own) it has, for `seconds`, played
 ## `pace` times as fast; then, or with none, it only stands there. `since` 0 or more puts it that far into it at once (a skip).
-func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0) -> void:
+## `speed` (m/s, 0: none) is what it covers meanwhile: a walk with a "speed" of its own keeps its feet to that, whatever the pace.
+func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0, speed: float = 0.0) -> void:
 	_talking = seconds
 	end_action()
 	_scene = true
@@ -261,17 +273,34 @@ func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0) -
 	var known: Array = clips.map(func(clip: Variant) -> String: return str(Feelings.LIST.get(str(clip), {}).get("clip", clip))).filter(func(clip: String) -> bool: return _meta.clips.has(clip))
 	if not known.is_empty(): _play(known[0])
 	elif _clip != _rests(): _play(_rests())
+	var own := float(_meta.clips[_clip].get("speed", 0.0))
+	if speed > 0.0 and own > 0.0:
+		_pace = speed / own
+		pace = _pace
 	if since < 0.0 or (_in_time and _clip == _own): return
 	var length := _player.get_animation(_clip).length
-	_age = fmod(since * pace, length) if bool(_meta.clips[_clip].loop) else minf(since * pace, length)
+	_age = fmod(since * _pace, length) if bool(_meta.clips[_clip].loop) else minf(since * _pace, length)
 	_player.play(_clip, 0.0)
 	_player.seek(_age, true)
 
-## Shows or hides parts of its model by name ({"Parcel": false}: what it held is given away).
-func show_parts(parts: Dictionary) -> void:
+## Shows or hides parts of its model by name ({"Parcel": false}: what it held is given away; {"Wet": true}: it drips); whether one that showed is gone.
+func show_parts(parts: Dictionary) -> bool:
+	var gone := false
 	for part: String in parts:
 		var node := find_child(part, true, false) as Node3D
-		if node != null: node.visible = bool(parts[part])
+		if node == null and part == WET and bool(parts[part]):
+			_wet = Wet.new()
+			add_child(_wet)
+			continue
+		if node == null: continue
+		gone = gone or (node.visible and not bool(parts[part]))
+		node.visible = bool(parts[part])
+	return gone
+
+## Whether part `part` of its model is there and shows.
+func shows(part: String) -> bool:
+	var node := find_child(part, true, false) as Node3D
+	return node != null and node.visible
 
 ## The way it stands (radians), whoever it is looking round at.
 func stands_facing() -> float:
@@ -315,6 +344,7 @@ func stand() -> void:
 ## Its next moment. Standing still (Reduce motion, a held world) it keeps its first pose and only its face moves.
 func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	if walking(): _step(delta)
+	if _wet != null and _wet.visible: _wet.advance(delta, reduced)
 	_talking = maxf(0.0, _talking - delta)
 	_age += delta * _pace
 	_felt += delta
@@ -338,7 +368,9 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 		_player.advance(0.0 if reduced else delta * _pace)
 	_posed = true
 	_given = move_toward(_given, 1.0 if acting() and _did >= 0.0 and _doing.has("clip") else 0.0, delta / GIVE)
-	if not reduced and (not _feeling.is_empty() or acting()): Feelings.lay(_body, _parts, _pose())
+	var said := _word < Feelings.WORD
+	_word += delta
+	if not reduced and (said or not _feeling.is_empty() or acting()): Feelings.lay(_body, _parts, _pose())
 	var at := _age / _stretch(_clip)
 	at = fmod(at, float(info.length)) if bool(info.loop) else minf(at, float(info.length))
 	var eyes := "normal"
@@ -376,6 +408,7 @@ func _pose() -> Dictionary:
 	if _given > 0.0: pose = Feelings.blend(pose, Feelings.POSE.merged({"brow": pose.brow, "brow_lift": pose.brow_lift}, true), _given)
 	# Somebody is too close ahead for it: it draws back by as much, and comes home as it ends.
 	if _doing.has("room"): pose = pose.merged({"back": float(pose.back) + float(_doing.room) * smoothstep(0.0, DRAWS_BACK, _did) * smoothstep(0.0, DRAWS_BACK, _long() - _did)}, true)
+	pose = pose.merged({"sq": float(pose.sq) * Feelings.word(_word, Feelings.BOB)}, true)
 	return fitted(pose if _doing.has("clip") else Feelings.add(pose, Feelings.act(_doing, _did)))
 
 ## `pose` with what this character has no room for held back (its brows, under a shell).

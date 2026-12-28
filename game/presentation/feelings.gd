@@ -11,6 +11,7 @@ extends RefCounted
 ##   clip   a character model's own clip for it, used where the model has one; "still": the second of it a sticker shows
 ##   marks  the little drawings round the head for each held one: [kind, across, down, size, turn]; across in half widths from
 ##          the middle, down from the top of the head (0) to the feet (1), size as a share of the height, turn in degrees
+##   pips   true: only pips have it, so no character has drawings of it
 ##   yaw    how far a still pip is turned (YAW when not given)
 ## TEMPERS are the pips' four personalities, the same kind of entry: how a pip stands with nothing else on its mind.
 const Look = preload("res://presentation/spirit_look.gd")
@@ -23,6 +24,11 @@ const LINGER := 0.8
 const LEAST := 1.5
 ## Who listens starts this much after who speaks.
 const REACT := 0.14
+## Whoever talks stretches a little with each word, for this many seconds (word()): by this much on the sticker, and by BOB in
+## the level, where they are smaller.
+const WORD := 0.16
+const STRETCH := 0.03
+const BOB := 0.05
 
 ## A pose at rest. sq: height (the width makes up for it); roll: leaning to the viewer's left, tilt: only the head; nod:
 ## the head forward; arm and arm_r: the viewer's left and right arm, minus is up; brow: cross, inner ends down (all degrees);
@@ -58,9 +64,12 @@ const LIST := {
 	# Off the ground, arms up, and still shaking after it has landed.
 	"startled": {"name": "Startled", "face": Look.STARTLED, "hold": 0.12, "sound": "feel_startled",
 		"held": [{"sq": 1.09, "roll": 2.2, "nod": -9.0, "arm": -62.0, "arm_r": -34.0, "brow_lift": 0.05}, {"sq": 1.12, "roll": -2.2, "nod": -7.0, "arm": -74.0, "arm_r": -42.0, "brow_lift": 0.06}],
-		"act": [[0.0, {}], [0.05, {"sq": 0.90}], [0.17, {"sq": 1.12, "hop": 0.30}], [0.25, {"sq": 1.06, "hop": 0.32}], [0.40, {"sq": 0.84}], [0.52, {"sq": 1.05, "hop": 0.04}], [0.62, {}]],
+		"act": [[0.0, {}], [0.05, {"sq": 0.90}], [0.17, {"sq": 1.12, "hop": 0.18}], [0.25, {"sq": 1.06, "hop": 0.2}], [0.40, {"sq": 0.84}], [0.52, {"sq": 1.05, "hop": 0.04}], [0.62, {}]],
 		"marks": [[["bang", 1.14, -0.02, 0.27, 16], ["bang", -1.12, 0.02, 0.21, -18]],
-			[["bang", 1.20, 0.03, 0.22, 24], ["bang", -1.18, -0.03, 0.27, -12]]]}}
+			[["bang", 1.20, 0.03, 0.22, 24], ["bang", -1.18, -0.03, 0.27, -12]]]},
+	# A tummy that is still going round: a slow sway, sunk a little.
+	"queasy": {"name": "Queasy", "face": Look.QUEASY, "hold": 0.5, "pips": true,
+		"held": [{"sq": 0.95, "roll": 5.0, "nod": 3.0, "tilt": 3.0}, {"sq": 0.98, "roll": -5.0, "nod": 1.0, "tilt": -3.0}]}}
 
 const TEMPERS := {
 	Personality.CHEERY: {"name": "Cheery", "face": Look.YAY, "yaw": -12.0, "held": [{"sq": 1.06, "roll": -9.0}, {"sq": 1.067, "roll": -11.4}, {"sq": 1.056, "roll": -7.2}]},
@@ -106,6 +115,10 @@ static func add(pose: Dictionary, more: Dictionary) -> Dictionary:
 	var sum := {}
 	for key: String in POSE: sum[key] = float(pose[key]) + float(more[key]) - float(POSE[key])
 	return sum
+
+## How tall a word makes whoever says it, `age` seconds after it began: 1 at rest.
+static func word(age: float, by: float) -> float:
+	return 1.0 + by * sin(clampf(age / WORD, 0.0, 1.0) * PI)
 
 ## How long a feeling shows for a line said in `seconds`.
 static func stay(seconds: float) -> float:

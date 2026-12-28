@@ -62,6 +62,9 @@ var room_again := false
 var with_lost := false
 var lost_turn := false
 var lost_closing := false
+## The closing turn's reply lost and asked for again on the screen that played it.
+var with_late := false
+var late := false
 var checks := 0
 var failures := 0
 var directory := ""
@@ -111,6 +114,11 @@ func _run() -> void:
 			lost_closing = closing
 			lost_turn = not closing
 			await _room()
+	if with_late:
+		late = true
+		lost_closing = false
+		lost_turn = false
+		await _room()
 	print("ENDING PLAY: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -234,6 +242,8 @@ func _to_card(screen: Node, label: String) -> void:
 		screen._process(0.1)
 		await process_frame
 	_check(screen.mode == "complete" and screen.ending_flow.plays == 1, "%s: the ending played exactly once, then the finished card (%s, %d)" % [label, screen.mode, screen.ending_flow.plays])
+	# With the story on, an item the scene lost does not lie there again; off, all is as it always was.
+	if str(screen.chapter_key) == FALLS: _check(screen.world.item_node("pipsport").visible != Index.story_on(), "%s: what floated off stays gone only in the story" % label)
 
 ## The pause card's Back over a closing turn being watched: a still card, the finale owed.
 func _back_to_lobby(screen: Node, label: String) -> void:
@@ -299,6 +309,8 @@ func _room() -> void:
 	var friend: String = GUEST if closer == HOST else HOST
 	if lost_turn or lost_closing:
 		await _room_lost(server, sessions, closer, friend, stages[-1])
+	elif late:
+		await _room_late(server, sessions[closer], closing)
 	elif room_again:
 		var mover: RefCounted = sessions[closer].coordinator
 		if not _check(await mover.refresh() and mover.my_turn() and await mover.commit(closing), "room: the closing turn is taken (%s)" % mover.last_code): return
@@ -331,17 +343,40 @@ func _room_closing(closer: RefCounted, friend: RefCounted, closing: Dictionary) 
 	if not _check(buttons.size() == 1, "room friend: the card offers Continue"): return
 	buttons[0].pressed.emit()
 	_check(waiting.mode == "watch", "room friend: Continue plays the closing turn again (%s)" % waiting.mode)
-	# Left from the lobby instead: opening the finished room again still plays the ending, once.
+	# Left from the lobby instead: opening the finished room again still plays that turn, then the ending, once.
 	_back_to_lobby(waiting, "room friend again")
 	waiting._leave()
 	await _close(waiting)
 	waiting = await _open_screen(FOG, null, friend, "room-friend")
 	await _settle(waiting)
-	_check(waiting.ending_flow.playing() or waiting.level_talk.talking(), "room friend: opening it again plays the ending (%s)" % waiting.mode)
+	_check(waiting.mode == "watch" and waiting.ending_flow.unwatched(), "room friend: opening it again plays the closing turn first (%s)" % waiting.mode)
+	_check(waiting.world.slot_looks.has("p0") and waiting.world.slot_looks.has("p1"), "room friend: both pips are dressed for that turn (%s)" % str(waiting.world.slot_looks.keys()))
 	await _to_card(waiting, "room friend")
+	_check(not waiting.ending_flow.unwatched(), "room friend: seen to its end, it is owed no more")
 	_check(Canonical.same(waiting.sim.snapshot().get("players", {}), playing.sim.snapshot().get("players", {})), "room: both phones end on the same world")
 	await _watch_again_and_leave(waiting, "room friend")
 	await _watch_again_and_leave(playing, "room closer")
+
+## The closing turn saved with its reply lost, then Check status on the same
+## screen: the ending is owed, so Back over it reaches the lobby and Continue
+## plays it.
+func _room_late(server: RefCounted, closer: RefCounted, closing: Dictionary) -> void:
+	await closer.coordinator.refresh()
+	var screen := await _open_screen(FOG, null, closer, "room-late")
+	await _play_closing(screen, closing, {"end": "play", "last": ""}, "room late")
+	if not _check(screen.mode == "review", "room late: the closing turn reaches its review (%s)" % screen.mode): return
+	server.lose_reply = true
+	await screen._accept()
+	_check(await screen.journey.reconcile() and screen.journey.chapter_complete(), "room late: Check status reads the finished room")
+	screen._show_ready()
+	_check(screen.ending_flow.playing() and screen.ending_flow.owed(), "room late: the ending plays, and is owed (%s)" % screen.mode)
+	screen._pause()
+	screen._back_out()
+	_check(screen.mode == "complete" and screen.ending_flow.owed() and not screen.ending_flow.playing(), "room late: Back reaches a still card with the ending owed (%s)" % screen.mode)
+	screen.ending_flow.plays = 0
+	screen._go_on_to_finale()
+	await _to_card(screen, "room late")
+	await _close(screen)
 
 ## A turn whose reply was lost, the room opened again and Check status tapped
 ## once the room is finished. lost_turn: the turn before the closing one, which
@@ -354,14 +389,14 @@ func _room_lost(server: RefCounted, sessions: Dictionary, closer: String, friend
 	server.lose_reply = true
 	await mover.commit(turns[-1] if lost_closing else turns[-2])
 	if not _check(not mover.pending().is_empty(), "lost reply: the turn is kept as still sending"): return
-	var screen := await _open_screen(FOG, null, sessions[sender], "room-lost")
+	var screen := await _open_screen(FOG, null, sessions[sender], "room-lost-closing" if lost_closing else "room-lost")
 	_check(screen.mode == "online_waiting", "lost reply: the room opens on its waiting card (%s)" % screen.mode)
 	if not lost_closing:
 		var other: RefCounted = sessions[closer].coordinator
 		if not _check(await other.refresh() and other.my_turn() and await other.commit(turns[-1]), "lost reply: the friend closes the room (%s)" % other.last_code): return
 	_check(await screen.journey.reconcile() and screen.journey.chapter_complete(), "lost reply: Check status reads the finished room (%s)" % mover.last_code)
 	screen._show_ready()
-	if lost_closing: _check(screen.mode != "watch" and screen._ending_due, "lost reply: the closing turn is the sender's own finish, not played back (%s)" % screen.mode)
+	if lost_closing: _check(screen.mode != "watch" and screen._ending_due and screen.ending_flow.owed() and not screen.ending_flow.unwatched(), "lost reply: the closing turn is the sender's own finish, not played back, its ending owed (%s)" % screen.mode)
 	else: _check(screen.mode == "watch", "lost reply: the friend's closing turn plays back first (%s)" % screen.mode)
 	await _close(screen)
 

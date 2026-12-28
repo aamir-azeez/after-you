@@ -29,6 +29,8 @@ const SHADER := preload("res://presentation/kit/hose_run.gdshader")
 const STEAM_SHADER := preload("res://presentation/kit/hose_steam.gdshader")
 const FX_SHADER := preload("res://presentation/kit/hose_fx.gdshader")
 
+## On a run's mesh: its centre line. A talk's camera keeps it from behind a face (presentation/talk/talk_stock.gd).
+const RUN_META := &"runs_along"
 ## The pipe's radius (cm) and the sides (staves) it is round.
 const RADIUS := 22.0
 const STAVES := 8
@@ -164,7 +166,9 @@ static func _meshes(spec: Dictionary) -> Dictionary:
 	var fx := SurfaceTool.new()
 	fx.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_fx(fx, path, cumulative, stations, radius, glow, seed)
-	var made := {"hose": body.commit(), "feet": marks, "fx": fx.commit()}
+	var hose := body.commit()
+	hose.set_meta(RUN_META, path)
+	var made := {"hose": hose, "feet": marks, "fx": fx.commit()}
 	if mouths.is_empty(): return made
 	var steam := SurfaceTool.new()
 	steam.begin(Mesh.PRIMITIVE_TRIANGLES)

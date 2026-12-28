@@ -55,6 +55,11 @@ const PATH_RADIUS := 1.3
 const LANTERN_REACH := 5.5
 const LANTERN_GROW := 1.8
 const MAX_LANTERNS := 4
+## The fog opens so far round whoever speaks (m, seen from straight above; a low view looks through more of it, up to LOWEST
+## times as far), over SPEAK_GROW seconds, and shuts again over LANTERN_GROW. A lit lantern comes first where both want a light.
+const SPEAK_REACH := 1.7
+const SPEAK_GROW := 0.6
+const LOWEST := 2.5
 ## The mask: metres a texel, metres past the floors, a stamp each STAMP_STEP
 ## metres walked (and each RISE_STEP of height), at most TEXELS_A_FRAME texels
 ## painted a frame (a path stamp is about 60; each
@@ -173,6 +178,8 @@ var _material: ShaderMaterial
 ## radius it eases to (LANTERN_REACH lit, 0 out), "since": the world's clock it
 ## set out at}}.
 var _lanterns: Dictionary = {}
+## Whoever speaks or has just spoken, by id: as a lantern, with the seconds it takes ("grow").
+var _speakers: Dictionary = {}
 ## The next present() sets the lanterns at once (a new turn, a retry, the first look).
 var _snap := true
 var _shown_lamps := PackedVector4Array()
@@ -297,9 +304,28 @@ func present(levers: Dictionary) -> void:
 
 ## How far round lantern `id` the fog is open now (m): 0 when it is out.
 func lamp_radius(id: String) -> float:
-	var lamp: Dictionary = _lanterns[id]
-	var grown := clampf((_clock - float(lamp.since)) / LANTERN_GROW, 0.0, 1.0)
+	return _radius(_lanterns[id])
+
+func _radius(lamp: Dictionary) -> float:
+	var grown := clampf((_clock - float(lamp.since)) / float(lamp.get("grow", LANTERN_GROW)), 0.0, 1.0)
 	return lerpf(float(lamp.from), float(lamp.to), smoothstep(0.0, 1.0, grown))
+
+## The fog opens round those in `spots` (id -> global m) and shuts round everybody else it was opened for.
+func open_round(spots: Dictionary) -> void:
+	for id: String in _speakers.keys() + spots.keys():
+		var lamp: Dictionary = _speakers.get_or_add(id, {"at": Vector3.ZERO, "from": 0.0, "to": 0.0, "since": _clock})
+		lamp.at = spots.get(id, lamp.at)
+		var to := SPEAK_REACH if spots.has(id) else 0.0
+		if float(lamp.to) == to: continue
+		lamp.from = _radius(lamp)
+		lamp.merge({"to": to, "since": _clock, "grow": SPEAK_GROW if to > 0.0 else LANTERN_GROW}, true)
+
+## How much farther the view on screen looks through the fog than one from straight above.
+func _lowness() -> float:
+	var camera := node.get_viewport().get_camera_3d() if node.is_inside_tree() else null
+	if camera == null: return 1.0
+	var back := camera.global_basis.z
+	return clampf(Vector2(back.x, back.z).length() / maxf(back.y, 0.01), 1.0, LOWEST)
 
 ## Each frame: the mask painted a bounded share, the lantern's clearing grows,
 ## and the mask goes up when it changed (at most every UPLOAD_GAP).
@@ -326,13 +352,23 @@ func painting() -> bool:
 ## The lanterns' light to the shader, when it moved.
 func _set_lamps() -> void:
 	var lamps := PackedVector4Array()
-	lamps.resize(MAX_LANTERNS)
-	var index := 0
+	# Every lantern has its place, lit or out; whoever speaks takes one that is dark.
 	for id: String in _lanterns:
-		if index >= MAX_LANTERNS: break
+		if lamps.size() >= MAX_LANTERNS: break
 		var at: Vector3 = _lanterns[id].at
-		lamps[index] = Vector4(at.x, at.y, at.z, lamp_radius(id))
-		index += 1
+		lamps.append(Vector4(at.x, at.y, at.z, lamp_radius(id)))
+	lamps.resize(MAX_LANTERNS)
+	var wide := 1.0 if _speakers.is_empty() else _lowness()
+	for id: String in _speakers.keys():
+		var at: Vector3 = _speakers[id].at
+		var radius := _radius(_speakers[id])
+		if radius == 0.0:
+			if float(_speakers[id].to) == 0.0: _speakers.erase(id)
+			continue
+		for index in MAX_LANTERNS:
+			if lamps[index].w > 0.0: continue
+			lamps[index] = Vector4(at.x, at.y, at.z, radius * wide)
+			break
 	if lamps == _shown_lamps: return
 	_shown_lamps = lamps
 	_material.set_shader_parameter("lamps", lamps)

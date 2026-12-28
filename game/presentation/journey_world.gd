@@ -95,6 +95,10 @@ var _seat_last: Dictionary = {}
 ## Rules 20's carried items and floats by id, and the stage's current
 ## (kit/pieces/carried_item.gd, current.gd); none on other rules.
 var _item_pieces: Dictionary = {}
+## Those of them inside something a character holds (content/story/seats.gd "wraps").
+var _in_wrap := {}
+## Those a scene lost for good (lose_item()).
+var _lost_items := {}
 ## Who may start the drift follow (_note_drifts), set by the screen each tick.
 var drift_own_only := false
 var drift_own_tick := false
@@ -124,6 +128,7 @@ var _keep_heading := ""
 const LENS_TURNS := {"south": -PI / 2.0, "west": PI, "north": PI / 2.0}
 
 func show_stage(stage: Dictionary) -> void:
+	_lost_items.clear()
 	if str(stage.get("id", "")) == displayed_stage_id: return
 	_journey_switches.clear()
 	_bubbles.clear()
@@ -134,6 +139,7 @@ func show_stage(stage: Dictionary) -> void:
 	for piece: RefCounted in _item_pieces.values():
 		if piece.throw_look != null: drop_throw_look(piece.throw_look)
 	_item_pieces.clear()
+	_in_wrap.clear()
 	_spot_outlines.clear()
 	_solid_spots.clear()
 	_throw_targets.clear()
@@ -232,22 +238,21 @@ func _build_selector(control: Dictionary) -> void:
 	_physical_levers[control.id].name = "RouteSwitch_"+str(control.id)
 	bubble.set_anchor(_knob_top(str(control.id)))
 
-## An ending scene puts the selectors' bubbles and the goal's need sign (kit/goal_needs.gd) away while it plays and
-## brings back the ones it hid.
+## An ending scene puts the selectors' bubbles and the goal's need sign (kit/goal_needs.gd) away while it plays, a talk
+## (`all`) every label bubble, and brings back the ones it hid.
 var _quieted: Array[Node3D] = []
 ## A talk inside a scene, or a film inside a talk: whoever asked first keeps it quiet until the last is done.
 var _quiet_for := 0
-func set_ending_quiet(quiet: bool) -> void:
+func set_ending_quiet(quiet: bool, all := false) -> void:
 	_quiet_for = maxi(0, _quiet_for + (1 if quiet else -1))
-	if _quiet_for != (1 if quiet else 0): return
-	if quiet:
+	if quiet and (all or _quiet_for == 1):
 		var shown: Array = find_children("GoalNeedSign", "Node3D", true, false)
-		for id: String in _journey_switches: shown.append(_journey_switches[id].bubble)
+		shown.append_array(_bubbles if all else _journey_switches.values().map(func(selector: Dictionary) -> Variant: return selector.bubble))
 		for node: Variant in shown:
 			if is_instance_valid(node) and node.visible:
 				node.visible = false
 				_quieted.append(node)
-	else:
+	elif _quiet_for == 0:
 		for node: Node3D in _quieted:
 			if is_instance_valid(node): node.visible = true
 		_quieted.clear()
@@ -621,6 +626,7 @@ func _shares_floor(a: Vector3, b: Vector3) -> bool:
 	return false
 
 func present_history(checkpoint: Dictionary) -> void:
+	_lost_items.clear()
 	super.present_history(checkpoint)
 	_placement_due = true
 	if is_instance_valid(_remembered):
@@ -1143,8 +1149,8 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 		if item_state.is_empty(): continue
 		var piece: RefCounted = _item_pieces[id]
 		# Away (carried_items.gd): not in the level, so nothing shows.
-		piece.root.visible = not CarriedItems.is_away(item_state)
-		if not piece.root.visible: continue
+		piece.root.visible = not CarriedItems.is_away(item_state) and not _in_wrap.has(id)
+		if CarriedItems.is_away(item_state): continue
 		var holder := str(item_state.holder)
 		if not CarriedItems.in_flight(item_state): _sinking.erase(id)
 		piece.reduced_motion = reduced_motion
@@ -1163,8 +1169,29 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 		_fade_item(id)
 		# Resting in a solid spot (a winch, a nest) it sits fitted; anywhere else as it lies.
 		piece.fit(holder.is_empty() and _solid_spots.has(str(item_state.spot)))
+	show_wrapped()
 	for spot_id: String in _spot_outlines: _spot_outlines[spot_id].visible = not _filled(spot_id, items)
 	_ride_items()
+
+func _reseat(state: Dictionary, immediate: bool = true) -> void:
+	super._reseat(state, immediate)
+	show_wrapped()
+
+## The items inside something a character holds are not drawn by themselves; one that comes out is there again.
+func show_wrapped() -> void:
+	for id: String in _item_pieces:
+		if _wrapped(id) == _in_wrap.has(id): continue
+		if not _in_wrap.erase(id): _in_wrap[id] = true
+		_item_pieces[id].root.visible = not _in_wrap.has(id)
+
+func _wrapped(id: String) -> bool:
+	return _lost_items.has(id) or super._wrapped(id)
+
+## Item `id` went for good in a scene (ending_player.gd): it does not lie there again until a stage is played.
+func lose_item(id: String) -> void:
+	if not _item_pieces.has(id): return
+	_lost_items[id] = true
+	show_wrapped()
 
 ## Whether an item of `items` (the snapshot's) lies in spot `spot_id`.
 func _filled(spot_id: String, items: Dictionary) -> bool:

@@ -66,19 +66,23 @@ static func _flat(away: Vector3) -> Vector2:
 	return Vector2(away.x, away.z)
 
 ## id -> the spot it steps to. `movable`: who may step, the first asked first (the live pip). `floor_at`: (id, spot) -> whether
-## it can stand there. Whoever no spot frees stays put.
-static func steps(stands: Dictionary, movable: Array, yaw: float, pitch: float, floor_at: Callable) -> Dictionary:
+## it can stand there. `open`: (id, spot) -> whether nothing of the level is before its face there. `out`: who steps for that
+## alone; the others take such a spot when they step anyway. Whoever no spot frees stays put.
+static func steps(stands: Dictionary, movable: Array, yaw: float, pitch: float, floor_at: Callable, open: Callable = Callable(), out: Array = []) -> Dictionary:
 	var now := stands.duplicate()
 	var moved := {}
 	for id: String in movable:
-		if not now.has(id) or not hidden(now, yaw, pitch).any(func(pair: Array) -> bool: return id in pair): continue
-		var to: Variant = _spot(now, id, yaw, pitch, floor_at)
+		if not now.has(id): continue
+		var hides := hidden(now, yaw, pitch).any(func(pair: Array) -> bool: return id in pair)
+		if not hides and not id in out: continue
+		var to: Variant = _spot(now, id, yaw, pitch, floor_at, open)
+		if to == null and hides and open.is_valid(): to = _spot(now, id, yaw, pitch, floor_at, Callable())
 		if to == null: continue
 		moved[id] = to
 		now[id] = [to, now[id][1]]
 	return moved
 
-static func _spot(stands: Dictionary, id: String, yaw: float, pitch: float, floor_at: Callable) -> Variant:
+static func _spot(stands: Dictionary, id: String, yaw: float, pitch: float, floor_at: Callable, open: Callable) -> Variant:
 	var at: Vector3 = stands[id][0]
 	var across := Vector3(cos(yaw), 0, -sin(yaw))
 	var toward := Vector3(sin(yaw), 0, cos(yaw))
@@ -89,7 +93,7 @@ static func _spot(stands: Dictionary, id: String, yaw: float, pitch: float, floo
 			var free := true
 			for other: String in stands:
 				if other != id and _hides([to, stands[id][1]], stands[other], yaw, pitch): free = false
-			if free and _walkable(id, at, to, floor_at): return to
+			if free and (not open.is_valid() or open.call(id, to)) and _walkable(id, at, to, floor_at): return to
 	return null
 
 static func _walkable(id: String, from: Vector3, to: Vector3, floor_at: Callable) -> bool:
@@ -98,13 +102,15 @@ static func _walkable(id: String, from: Vector3, to: Vector3, floor_at: Callable
 		if not floor_at.call(id, from.lerp(to, float(index) / looks)): return false
 	return true
 
-## The camera's yaw with nobody hidden, or with the fewest: its own when that is as good as any.
-static func turned(stands: Dictionary, yaw: float, pitch: float) -> float:
+## The camera's yaw with nobody hidden, or with the fewest: its own when that is as good as any. `covered`: (yaw) -> how many
+## faces something of the level stands in front of from there (a post, a prop).
+static func turned(stands: Dictionary, yaw: float, pitch: float, covered: Callable = Callable()) -> float:
+	var hides := func(to: float) -> int: return hidden(stands, to, pitch).size() + (int(covered.call(to)) if covered.is_valid() else 0)
 	var best := yaw
-	var least := hidden(stands, yaw, pitch).size()
+	var least: int = hides.call(yaw)
 	for turn: float in TURNS:
 		if least == 0: break
-		var count := hidden(stands, yaw + deg_to_rad(turn), pitch).size()
+		var count: int = hides.call(yaw + deg_to_rad(turn))
 		if count < least:
 			least = count
 			best = yaw + deg_to_rad(turn)

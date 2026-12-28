@@ -25,8 +25,8 @@ const WET := 0.3
 ## of it they fall (metres), how far its toes turn out, and the corners of the
 ## sole and of each of the three toes.
 const FOOT := 0.085
-const STRIDE := 0.26
-const TRAIL_APART := 0.05
+const STRIDE := 0.15
+const TRAIL_APART := 0.058
 const TOE_OUT := 0.14
 const SOLE_CORNERS := 14
 const TOE_CORNERS := 8

@@ -9,6 +9,7 @@ const Moment = preload("res://presentation/talk/talk_moment.gd")
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const BOX := Vector2(1600, 720)
 ## The panel comes up before its first letter, and a picked reply said out loud goes on by itself this long after its last.
 const FIRST_LETTER := 0.3
@@ -22,6 +23,8 @@ var soundscape: Node
 var sounds := {}
 var panel: Control
 var moment: Control
+## The card to read, once a line of it came up (post_card.gd).
+var card: Control
 var sticker: Control
 var _make: Callable
 var _box := Control.new()
@@ -103,14 +106,20 @@ func warm(who: String, mood: String) -> void:
 ## bubble hangs. `wait`: seconds before the first letter (talk_acts.gd line()).
 func say(line: Dictionary, who: String, text: String, side: float, head: Callable, wait: float = 0.0) -> void:
 	var mood := str(line.get("mood", "normal"))
-	var place := str(line.get("place", "panel"))
+	var place := Cast.CARD if who == Cast.CARD else str(line.get("place", "panel"))
 	_replies = line.get("replies", []) if line.get("replies") is Array else []
 	_auto = bool(line.get("picked", false))
 	_text = text
 	_drop_bubble()
 	if place != "panel": panel.close()
 	if place != "moment": moment.close()
+	if place != Cast.CARD and card != null: card.close()
 	match place:
+		Cast.CARD:
+			_open_card()
+			card.say(text)
+			_look = card
+			_label = card.words
 		"moment":
 			moment.say(who, text, side)
 			_look = moment
@@ -134,8 +143,9 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 	_plans.clear()
 	_blip.clear()
 	var cue := str(line.get("cue", ""))
+	var silent := who == Cast.CARD or not cue.is_empty()
 	for voice: String in _who:
-		_plans.append(TalkVoice.plan(voice, text, mood, sounds) if cue.is_empty() else TalkVoice.silent())
+		_plans.append(TalkVoice.silent() if silent else TalkVoice.plan(voice, text, mood, sounds))
 		_blip.append(0)
 	_hold_looks(not _may_start())
 	# Up already, the plank never stands there empty.
@@ -144,9 +154,9 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 	_out = false
 	_waiting = false
 	_tapped = false
-	if cue.is_empty(): return
-	if soundscape != null: soundscape.play_fixed_cue(cue)
-	sticker.beat()
+	if not silent: return
+	if soundscape != null and not cue.is_empty(): soundscape.play_fixed_cue(cue)
+	if who != Cast.CARD: sticker.beat()
 	_acts_to(0.0)
 	_all_out()
 
@@ -157,6 +167,15 @@ func tapped() -> void:
 	elif not _out and not _may_start(): _tapped = true
 	elif not _out: _through()
 	elif _replies.is_empty(): _next()
+
+func _open_card() -> void:
+	if card != null: return
+	card = LazyScripts.fetch("res://presentation/talk/post_card.gd").new()
+	card.reduced = reduced
+	add_child(card.back)
+	move_child(card.back, _box.get_index())
+	SafeArea.bleed(card.back)
+	_box.add_child(card)
 
 func _may_start() -> bool:
 	return not there.is_valid() or there.call()
@@ -178,6 +197,7 @@ func close() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.close()
 	moment.close()
+	if card != null: card.close()
 	if is_instance_valid(_bubble): _bubble.close()
 	for button: Button in _buttons: button.visible = false
 	if soundscape != null and soundscape.has_method("stop_talk"): soundscape.stop_talk()
@@ -186,6 +206,7 @@ func close() -> void:
 func rest() -> void:
 	panel.close()
 	moment.close()
+	if card != null: card.close()
 	_drop_bubble()
 	_label = null
 	_look = null
@@ -261,6 +282,7 @@ func _process(delta: float) -> void:
 	if word != _word:
 		_word = word
 		sticker.beat()
+		if acts != null: acts.word()
 	var letters := TalkVoice.shown(_plans[0], _text, _at)
 	_label.visible_characters = letters
 	var over := _at >= float(_plans[0].length) - 0.05

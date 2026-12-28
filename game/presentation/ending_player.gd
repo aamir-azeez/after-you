@@ -29,6 +29,7 @@ extends Node
 ## camera is on (a film inside a talk), it glides from there to the world's and back again.
 const Badges = preload("res://presentation/kit/badges.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
+const Index = preload("res://content/chapters/index.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -92,6 +93,8 @@ var _hull_water: Dictionary = {}
 var _hull_foam: Dictionary = {}
 var _root: Node3D
 var _props: Dictionary = {}
+## The props the pips wear (EndingScene "on"): children of their bodies, gone when the scene ends.
+var _worn: Array[Node3D] = []
 var _materials: Dictionary = {}
 var _layer: Control
 ## The overlay the layer goes back to after a talk (_layer_under).
@@ -162,6 +165,8 @@ var _stone_hops := StoneHops.new()
 var _badges: Array[Node3D] = []
 ## The world's own carried item, hidden while the scene's stands in for it.
 var _hidden_items: Array[Node3D] = []
+## The level item the scene plays with one of its own in place of ("cast" "holds"), "" for none.
+var _holds := ""
 ## What the scene flies out of the way, with where it stands, and how (the data's "strikes").
 var _struck: Dictionary = {}
 var _strikes: Dictionary = {}
@@ -220,12 +225,16 @@ const LEFT_META := "ending_left"
 ## A film goes on from where the last scene left things, and gives the ending its own starting places back: node -> that place.
 var _film := false
 var _kept := {}
+## The black a film inside a talk starts and ends behind (presentation/talk/talk_curtain.gd), shut as it starts.
+var curtain: Control
+var _shutting := false
 
 ## Starts `data` in `world`, cast from `snapshot` (the final one shown), with
 ## its tap catcher and caption in `overlay` (a full-screen Control) when given.
 ## False, changing nothing, when the world has no pips to cast.
 func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Control = null) -> bool:
 	if playing or not is_instance_valid(world) or not EndingScene.check(data).is_empty(): return false
+	data = EndingScene.whole(data)
 	slots = EndingScene.cast(data, snapshot)
 	var actors: Dictionary = world.get("actors") if world.get("actors") is Dictionary else {}
 	if not actors.has(slots.carrier) or not actors.has(slots.other): return false
@@ -241,14 +250,15 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	# A world with speech bubbles over its controls puts them away while the scene plays.
 	if world.has_method("set_ending_quiet"): world.call("set_ending_quiet", true)
 	_badges = Badges.put_away([actors[slots.carrier], actors[slots.other]])
-	var holds := str(data.get("cast", {}).get("holds", ""))
-	if not holds.is_empty() and world.has_method("item_node"):
-		var item: Variant = world.call("item_node", holds)
+	_holds = str(data.get("cast", {}).get("holds", ""))
+	if not _holds.is_empty() and world.has_method("item_node"):
+		var item: Variant = world.call("item_node", _holds)
 		if item is Node3D and (item as Node3D).visible:
 			(item as Node3D).visible = false
 			_hidden_items.append(item)
 	for prop: Node in world.find_children("Prop_*", "Node3D", true, false):
-		if str(prop.get_meta("dressing_spec", {}).get("anchor", "")) in data.get("hides", []) and (prop as Node3D).visible:
+		var dressed: Dictionary = prop.get_meta("dressing_spec", {})
+		if (str(dressed.get("anchor", "")) in data.get("hides", []) or data.get("props", {}).has(dressed.get("stands_for"))) and (prop as Node3D).visible:
 			(prop as Node3D).visible = false
 			_hidden_items.append(prop)
 	if world.has_method("ending_hides"):
@@ -264,7 +274,8 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	var at := {"carrier": _local(actors[slots.carrier]), "other": _local(actors[slots.other])}
 	at.origin = (at.carrier + at.other) * 0.5
 	var origin := str(data.get("origin", "pips"))
-	if origin != "pips" and world.has_method("ending_anchor"):
+	if origin == "level": at.origin = _local(world.terrain)
+	elif origin != "pips" and world.has_method("ending_anchor"):
 		var anchor: Variant = world.call("ending_anchor", origin)
 		if anchor is Vector3: at.origin = anchor
 	# The world's own view (a level's lower follow angle), so the film starts and
@@ -273,7 +284,8 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	at.camera_size = camera.size if is_instance_valid(camera) else 10.0
 	at.view = _from()
 	_film = bool(data.get("film", false))
-	# A film inside a talk starts from the talk's own view and goes back to it, never out to the level's and in again.
+	at.unseen = curtain != null
+	# A film inside a talk goes by the talk's own view, not the level's.
 	var talk_lens := _talk_lens()
 	if _film and talk_lens != null:
 		camera.h_offset = 0.0
@@ -299,6 +311,8 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	compiled["origin_point"] = at.origin
 	_stone_hops.rows = EndingScene.hop_rows(data, at.origin)
 	_build_props(data.get("props", {}))
+	for id: String in data.get("props", {}):
+		if (data.props[id] as Dictionary).has("on") and _props.has(id): _wear(id, data.props[id])
 	_ring_floats()
 	if overlay != null: _build_layer(overlay)
 	t = 0.0
@@ -345,16 +359,17 @@ func _take_lens() -> void:
 	if lens == null: return
 	_lens = lens
 	_lens_was = (lens.get("now") as Dictionary).duplicate()
-	_glide = 0.0 if reduced_motion else GLIDE
+	_glide = 0.0 if reduced_motion or curtain != null else GLIDE
 	if _glide > 0.0: lens.go(lens.of_ortho(own), GLIDE)
 	else: own.current = true
 
 ## The film is over: the talk's camera goes on from where it ended (`ended`) to where it was.
 func _give_lens(ended: Dictionary) -> void:
 	if not is_instance_valid(_lens): return
-	_lens.cut(ended if not reduced_motion else _lens_was)
+	var unseen := reduced_motion or curtain != null
+	_lens.cut(_lens_was if unseen else ended)
 	_lens.current = true
-	if not reduced_motion: _lens.go(_lens_was, GLIDE)
+	if not unseen: _lens.go(_lens_was, GLIDE)
 	_lens = null
 
 ## Where the play ends: the scene's stop, else the end of its steps.
@@ -390,6 +405,9 @@ func _process(delta: float) -> void:
 ## Moves the scene on by `delta` seconds (the frame's, or a test's).
 func advance(delta: float) -> void:
 	if not playing or delta <= 0.0: return
+	if _shutting:
+		_apply(EndingScene.state(compiled, t), delta, false)
+		return
 	if _glide > 0.0:
 		_glide -= delta
 		if _glide <= 0.0 and is_instance_valid(_world.get("camera")): (_world.get("camera") as Camera3D).current = true
@@ -419,7 +437,7 @@ func advance(delta: float) -> void:
 		_fire(before, t)
 		_apply(EndingScene.state(compiled, t), delta, false)
 		# With a stop, the scene ends there (the steps after it are branches that loop back).
-		if stop < 0.0 and t >= float(compiled.duration): _end(true)
+		if stop < 0.0 and t >= float(compiled.duration): _over()
 		return
 	t = float(next.at)
 	_fire(before, t)
@@ -465,6 +483,10 @@ func _drawn() -> void:
 	_give_lens(TalkCamera.of_ortho(_world.get("camera")) if is_instance_valid(_world.get("camera")) else {})
 	drawing.then.call()
 
+## How much of the screen's top its bar takes now (a share).
+func barred() -> float:
+	return _bars[0].anchor_bottom if _bars.size() == 2 and _bars[0].visible else 0.0
+
 ## Stops for a talk. Its screen comes up over the bars and the wash, so the scene's layer goes under it meanwhile.
 func _have_talk(id: String) -> void:
 	told[id] = true
@@ -500,15 +522,20 @@ func _note_turned(now: Dictionary) -> void:
 		var node: Node3D = _placed[id]
 		if is_instance_valid(node) and node.has_method("act"): _turned[id] = angle_difference((node.get_meta(REST_META) as Transform3D).basis.get_euler().y + float(now.props[id].spin), node.rotation.y)
 
-## The layer lies in the overlay, on top of everything; under a talk it lies beside it, below the talk's own screen.
+## The layer lies in the overlay, on top of everything; under a talk it lies beside it, below everything of the talk's own
+## screen, whether that is up yet or has been for a while.
 func _layer_under(under: bool) -> void:
 	if not is_instance_valid(_layer): return
 	if under:
 		var overlay := _layer.get_parent()
 		if overlay == null or overlay.get_parent() == null: return
 		_layer_home = overlay
-		_layer.reparent(overlay.get_parent(), false)
-		_layer.get_parent().move_child(_layer, overlay.get_index())
+		var beside := overlay.get_parent()
+		_layer.reparent(beside, false)
+		var place := overlay.get_index()
+		for each: Node in beside.get_children():
+			if each.is_in_group(TalkCamera.SCREEN): place = mini(place, each.get_index())
+		beside.move_child(_layer, place)
 	elif is_instance_valid(_layer_home):
 		_layer.reparent(_layer_home, false)
 		_layer_home = null
@@ -545,11 +572,24 @@ func skip() -> bool:
 	_glide = 0.0
 	_turned.clear()
 	_show_prompt(false)
+	if curtain != null: _over()
+	else: _to_end()
+	return true
+
+## At its end at once.
+func _to_end() -> void:
+	if not playing: return
 	t = duration()
 	for piece: RefCounted in _pulled.values(): piece.call("set_open", true, true)
 	_apply(EndingScene.state(compiled, t), 0.0, true)
 	_end(true)
-	return true
+
+## All of it was played: behind black the world is handed back only once nobody sees it.
+func _over() -> void:
+	if curtain == null: _end(true)
+	elif not _shutting:
+		_shutting = true
+		curtain.shut(_to_end)
 
 ## Ends the scene where it is (Back, the app leaving): not watched.
 func stop() -> void:
@@ -619,7 +659,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var gone := clampf((t - float(_strikes.at)) / float(_strikes.time), 0.0, 1.0)
 		for node: Node3D in _struck:
 			if is_instance_valid(node): node.position = _struck[node] + Vector3.UP * float(_strikes.up) * gone * gone
-	if _world.has_method("set_fog_clear"): _world.set_fog_clear(smoothstep(0.0, 1.0, clampf(t / FOG_FADE, 0.0, 1.0)))
+	if _world.has_method("set_fog_clear"): _world.set_fog_clear(1.0 if curtain != null else smoothstep(0.0, 1.0, clampf(t / FOG_FADE, 0.0, 1.0)))
 	if _talk.is_empty(): _act_all(now, immediate)
 	_turned_at += delta
 	# The world's own frame is paused (the simulation and the spirits' easing), but what only looks alive keeps going: water, steam, fog drift,
@@ -760,6 +800,9 @@ func _build_props(specs: Dictionary) -> void:
 		if str(spec.shape) == "model":
 			_props[id] = _model_prop(id, spec)
 			continue
+		if str(spec.shape) == "shadow":
+			_props[id] = _shadow_prop(id, spec)
+			continue
 		if str(spec.shape) == "kit":
 			_props[id] = _kit_prop(id, spec)
 			continue
@@ -815,6 +858,7 @@ func _build_props(specs: Dictionary) -> void:
 			material.emission_enabled = true
 			material.emission = material.albedo_color
 			material.emission_energy_multiplier = float(spec.glow)
+		if bool(spec.get("flat", false)): material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		if _fades(id, spec):
 			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			_materials[id] = material
@@ -825,6 +869,41 @@ func _build_props(specs: Dictionary) -> void:
 		node.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 		node.set_meta("yaw", node.rotation.y)
 		_props[id] = node
+
+## A pip's shadow: its own body as it is drawn, copied, in one flat colour, pressed nearly flat.
+func _shadow_prop(id: String, spec: Dictionary) -> Node3D:
+	var node := Node3D.new()
+	node.name = id
+	node.set_meta("ending_prop", id)
+	node.set_meta("yaw", 0.0)
+	_root.add_child(node)
+	var flat := Node3D.new()
+	flat.scale = Vector3(1.0, 1.0, 0.03)
+	node.add_child(flat)
+	var turn := Node3D.new()
+	turn.rotation.y = deg_to_rad(float(spec.get("turn", 0.0)))
+	flat.add_child(turn)
+	var body: Node3D = (_world.actors[slots[str(spec.of)]].upper_body as Node3D).duplicate(0)
+	body.transform = Transform3D.IDENTITY
+	turn.add_child(body)
+	var ink := Primitives.fresh_material(Color(str(spec.get("color", "000000"))))
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for piece: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
+		piece.material_override = ink
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+## Hands the built prop `id` to the pip that wears it: it moves with the body from here, and no step places it.
+func _wear(id: String, spec: Dictionary) -> void:
+	var node: Node3D = _props[id]
+	_props.erase(id)
+	node.reparent(_world.actors[slots[str(spec.on)]].upper_body, false)
+	var at: Array = spec.get("at", [0, 0, 0])
+	var lean: Array = spec.get("rot", [0, 0, 0])
+	node.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+	node.rotation_degrees = Vector3(float(lean[0]), float(lean[1]), float(lean[2]))
+	node.visible = true
+	_worn.append(node)
 
 ## What floats rings the water as a boat does, from the middle of its hull, where it first is (`waters.ripple_from`, the shared look).
 func _ring_floats() -> void:
@@ -837,6 +916,8 @@ func _ring_floats() -> void:
 		if hull.is_empty(): continue
 		waters.ripple_from(_props[id], 1.0, hull.centre)
 		_float_foam(id, spec, hull)
+	for id: String in _brought:
+		if compiled_specs[id].has("floats"): waters.ripple_from(_placed[id])
 
 ## A floating prop's hull as `{footprint (x, z m), centre (its middle in the prop's own space)}`: a carried item's is its style's
 ## (kit/pieces/carried_item.gd FOOTPRINTS), a model's is its mesh's box (its origin may be a corner, never the middle). Empty for no mesh.
@@ -933,20 +1014,27 @@ func _act_all(now: Dictionary, immediate: bool) -> void:
 		var began := float(act.at) if act != null else -1.0
 		if immediate or float(_acting.get(id, -1.0)) != began:
 			_acting[id] = began
-			if act != null: node.act(act.clips, float(act.until) - t, float(act.pace), t - float(act.at) if immediate else -1.0)
-			else: node.act([], 0.0, 1.0, 0.0 if immediate else -1.0)
+			if act != null: node.act(act.clips, float(act.until) - t, float(act.pace), t - float(act.at) if immediate else -1.0, float(act.get("speed", 0.0)))
+			else:
+				var does := str(compiled_specs[id].get("does", ""))
+				node.act([] if does.is_empty() else [does], 0.0 if does.is_empty() else INF, 1.0, 0.0 if immediate else -1.0)
 		if not (prop.parts as Dictionary).is_empty(): node.show_parts(prop.parts)
 
 ## A character the level doesn't have in this stage, for as long as the scene lasts. The world knows it by its name meanwhile, so
 ## it breathes with the others and a talk finds it.
 func _bring_in(id: String, spec: Dictionary) -> void:
+	var known: Variant = _world.get("talkers")
+	var left: Variant = known.get(str(spec.character)) if known is Dictionary else null
+	# The one this scene left there before.
+	if left != null and left.get_meta(LEFT_META, "") == id:
+		known.erase(str(spec.character))
+		left.free()
 	var node := Talker.new()
 	_root.add_child(node)
 	node.position = compiled.props[id].start
 	node.setup(str(spec.character), float(compiled.props[id].stand_yaw))
 	_note_rest(node)
 	_placed[id] = node
-	var known: Variant = _world.get("talkers")
 	if known is Dictionary and not known.has(str(spec.character)):
 		known[str(spec.character)] = node
 		_brought[id] = str(spec.character)
@@ -965,9 +1053,15 @@ func _leave_placed() -> void:
 		_props[id].reparent(_world.terrain)
 		_props[id].set_meta(LEFT_META, id)
 	for id: String in _brought:
-		if _world.talkers.get(_brought[id]) == _placed.get(id): _world.talkers.erase(_brought[id])
+		if _world.talkers.get(_brought[id]) != _placed.get(id): continue
+		if bool(compiled_specs[id].get("stays", false)):
+			_placed[id].reparent(_world.terrain)
+			_placed[id].set_meta(LEFT_META, id)
+			_placed[id].rest(str(compiled_specs[id].get("does", "idle")), false)
+		else: _world.talkers.erase(_brought[id])
 	for node: Variant in _kept:
 		if is_instance_valid(node): node.set_meta(REST_META, _kept[node])
+	if _world.has_method("show_wrapped"): _world.show_wrapped()
 	_kept.clear()
 	_brought.clear()
 	_placed.clear()
@@ -978,7 +1072,7 @@ func _leave_placed() -> void:
 
 ## The real carried item's look (kit/pieces/carried_item.gd) as prop `id`.
 func _build_item(id: String, spec: Dictionary) -> void:
-	var piece: RefCounted = CarriedItemKit.build(str(spec.style), Vector3.ZERO, _root, {"id": id})
+	var piece: RefCounted = CarriedItemKit.build(str(spec.style), Vector3.ZERO, _root, {"id": id, "bare": bool(spec.get("bare", false))})
 	var node: Node3D = piece.root
 	node.name = id
 	_pieces[id] = piece
@@ -1450,6 +1544,13 @@ func _place_skip() -> void:
 	_skip_button.size = SKIP_SIZE
 	_skip_button.position = _layer_point(safe.end) - SKIP_SIZE - Vector2.ONE * SKIP_MARGIN
 
+## Whether what the scene plays in the place of the level's own item is gone at its end: then so is the item, for the story's talk after.
+func _lost_its_item() -> bool:
+	if _holds.is_empty() or not _world.has_method("lose_item"): return false
+	for id: String in _props:
+		if str(compiled_specs.get(id, {}).get("shape", "")) == "item" and is_instance_valid(_props[id]) and not (_props[id] as Node3D).visible: return true
+	return false
+
 func _end(watched: bool, tell: bool = true) -> void:
 	playing = false
 	for role: String in EndingScene.ROLES:
@@ -1493,6 +1594,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 	for item: Node3D in _hidden_items:
 		if is_instance_valid(item): item.visible = true
 	_hidden_items.clear()
+	if watched and not _film and Index.story_on() and _lost_its_item(): _world.lose_item(_holds)
 	for node: Node3D in _struck:
 		if is_instance_valid(node): node.position = _struck[node]
 	_struck.clear()
@@ -1500,6 +1602,9 @@ func _end(watched: bool, tell: bool = true) -> void:
 	_item_fades.clear()
 	_leave_placed()
 	if is_instance_valid(_root): _root.queue_free()
+	for node: Node3D in _worn:
+		if is_instance_valid(node): node.queue_free()
+	_worn.clear()
 	if is_instance_valid(_layer): _layer.queue_free()
 	_props.clear()
 	_hull_water.clear()

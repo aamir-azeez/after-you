@@ -19,12 +19,15 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
+const TalkCurtain = preload("res://presentation/talk/talk_curtain.gd")
 const MODE := "ending"
 
 var host: Node
 ## The watched list; tests give it their own file.
 var seen := EndingSeen.new()
 var _player: Node
+## The black a film inside a talk plays between, while there is one.
+var _curtain: Control
 var _then: Callable
 var _mode_before := ""
 var _snapshot: Dictionary = {}
@@ -33,7 +36,8 @@ var _auto_played := false
 var _told: Dictionary = {}
 ## What a film hid to play, to show again.
 var _covered: Dictionary = {}
-## The level's own closing talks by the step's id: said once for good. Any other is asked for by its id.
+## The level's own talks a scene may have by the step's id, said once for good: the opening one (a film plays once), and the closing ones in the
+## level's ending, which is had unskippable once. Any other is asked for by its id.
 const CLOSING_TALKS := {"before_ending": &"before_ending", "done": &"closing"}
 
 func _init(screen: Node) -> void:
@@ -89,16 +93,50 @@ func owe(still: bool = true) -> void:
 func _due() -> String:
 	return level() + ":due:" + str(host._room_id())
 
+## The friend's closing turn has not been watched to its end on this phone, so it comes before the finale however often the level
+## is left meanwhile.
+func unwatched() -> bool:
+	return not host._hard_on() and seen.seen(_turn_due())
+
+func owe_turn(still: bool = true) -> void:
+	if host._hard_on(): return
+	if still: seen.mark(_turn_due())
+	else: seen.forget(_turn_due())
+
+func _turn_due() -> String:
+	return _due() + ":turn"
+
 ## Back to the lobby over the scene: it ends where it is, unseen, and may play by itself again.
 func abandon() -> void:
 	_then = Callable()
+	uncurtain()
 	if not playing(): return
 	_auto_played = false
 	_told = {}
 	_player.stop()
 
+## A talk is paused or left while the black of a film is on its way: it goes at once and nothing starts behind the card. The
+## talk's Resume asks for the same picture again, from the top.
+func uncurtain() -> void:
+	if not is_instance_valid(_curtain) or is_instance_valid(_player): return
+	var fell := _falling()
+	# It may have one more frame to go: that one must not start the film.
+	_curtain.set_process(false)
+	_curtain.queue_free()
+	_curtain = null
+	host.get("level_talk").screened = false
+	if fell: _hold_talk(false)
+
 func playing() -> bool:
-	return is_instance_valid(_player) and _player.playing
+	return is_instance_valid(_player) and _player.playing or _falling()
+
+## How much of the screen's top the bar of a scene takes that a talk is had in (a share).
+func barred() -> float:
+	return _player.barred() if is_instance_valid(_player) and _player.playing else 0.0
+
+## The black is on its way down and the film has not begun.
+func _falling() -> bool:
+	return is_instance_valid(_curtain) and _curtain.falling() and not is_instance_valid(_player)
 
 ## The scene by itself, after the last turn: once per screen, however often its
 ## card is drawn again. False when it does not play (see play()).
@@ -156,7 +194,7 @@ func _talk(id: String, then: Callable) -> void:
 	if talk == null or talk.talking():
 		then.call()
 		return
-	var closing: StringName = &"" if _player.skippable else CLOSING_TALKS.get(id, &"")
+	var closing: StringName = &"opening" if id == "open" else &"" if _player.skippable else CLOSING_TALKS.get(id, &"")
 	if closing != &"" and talk.has_method(closing): talk.call(closing, then)
 	elif talk.has_method("tell"): talk.tell(id, then)
 	else: then.call()
@@ -172,10 +210,15 @@ func opens() -> bool:
 
 const OPENING := ":opening"
 
+## The film, then `then`, which calls opened() once whatever belongs to the opening is had: left before that, it plays again
+## next time. One that can't play never holds the level up again.
 func opening(then: Callable) -> void:
-	# Counted before it plays, so one that can't play never holds the level up again.
+	if play_film(str(host.chapter.opening), then): return
+	opened()
+	then.call()
+
+func opened() -> void:
 	seen.mark(level() + OPENING)
-	if not play_film(str(host.chapter.opening), then): then.call()
 
 ## A talk's picture (level_talk.gd picture_due): taken when it is a film, or one the ending it is had in draws itself, and `done`
 ## is called after it.
@@ -186,7 +229,7 @@ func picture(look: Variant, done: Callable, taken: Array) -> void:
 		"": taken[0] = _draw(done)
 
 func _draw(done: Callable) -> bool:
-	if not playing() or not _player.draws(): return false
+	if not playing() or _falling() or not _player.draws(): return false
 	_cover()
 	var mode: String = host.mode
 	host.mode = MODE
@@ -197,14 +240,57 @@ func _draw(done: Callable) -> bool:
 	return true
 
 ## Plays the film content/endings/<name>.gd over what is shown, always skippable, and puts everything back as it was before
-## `then`. False (and `then` is not called) when there is no such film.
+## `then`. False (and `then` is not called) when there is no such film. Inside a talk the screen goes black first, from the
+## talk's own view, and again at the film's end.
 func play_film(name: String, then: Callable) -> bool:
 	if playing() or not is_instance_valid(host.world): return false
 	var data := _read(name)
 	if not bool(data.get("film", false)): return false
+	var talk: Variant = host.get("level_talk")
+	if talk == null or not talk.talking(): return _start_film(data, then)
+	_hold_talk(true)
+	# What it says stays up until nobody sees it go.
+	if is_instance_valid(talk.get("view")): talk.view.visible = true
+	talk.screened = true
+	if not is_instance_valid(_curtain):
+		_curtain = TalkCurtain.new()
+		host.overlay.add_sibling(_curtain)
+	_curtain.shut(_film_in_talk.bind(data, then))
+	return true
+
+func _film_in_talk(data: Dictionary, then: Callable) -> void:
+	var talk: Variant = host.get("level_talk")
+	if not is_instance_valid(host.world) or not talk.talking():
+		_lift()
+		return
+	talk.settle()
+	if _start_film(data, then):
+		_curtain.lift(Callable())
+		return
+	_hold_talk(false)
+	then.call()
+	_lift()
+
+## The talk goes on: whatever it shows next is there already as the black goes.
+func _lift() -> void:
+	if playing() or not is_instance_valid(_curtain): return
+	var talk: Variant = host.get("level_talk")
+	talk.settle()
+	_curtain.lift(_lifted)
+
+func _lifted() -> void:
+	host.get("level_talk").screened = false
+	_curtain.queue_free()
+	_curtain = null
+
+func _start_film(data: Dictionary, then: Callable) -> bool:
 	var player := _stage_player(true)
+	player.curtain = _curtain if is_instance_valid(_curtain) else null
 	_cover()
-	if not player.start(host.world, data, host.sim.snapshot() if host.sim != null else {}, host.overlay):
+	var shown: Dictionary = host.sim.snapshot().duplicate() if host.sim != null else {}
+	var talk: Variant = host.get("level_talk")
+	if talk != null and talk.has_method("mine"): shown["me"] = talk.mine()
+	if not player.start(host.world, data, shown, host.overlay):
 		player.queue_free()
 		_uncover()
 		return false
@@ -212,8 +298,8 @@ func play_film(name: String, then: Callable) -> bool:
 	_then = then
 	_mode_before = host.mode
 	host.mode = MODE
-	var talk: Variant = host.get("level_talk")
 	if talk != null: player.line_due.connect(talk.scene_line)
+	player.talk_due.connect(_talk)
 	player.finished.connect(_film_over, CONNECT_ONE_SHOT)
 	return true
 
@@ -225,6 +311,7 @@ func _film_over(_watched: bool) -> void:
 	var then := _then
 	_then = Callable()
 	if then.is_valid(): then.call()
+	_lift()
 
 ## Everything over the world is put by for a film: the HUD, the cards, a talk's words and its hold on who looks where.
 func _cover() -> void:
@@ -249,10 +336,13 @@ func _hold_talk(held: bool) -> void:
 	if is_instance_valid(talk.get("shot")): talk.shot.set_process(not held)
 
 ## Back during the scene: ends it where it is (a first viewing is not marked
-## seen, so it stays a must-watch). True when a scene was playing.
+## seen, so it stays a must-watch). True when a scene was playing; a talk on its way to one is paused instead.
 func back() -> bool:
-	if not playing() or _player.talking(): return false
-	_player.stop()
+	if not playing() or _falling(): return false
+	if _player.talking(): return false
+	# Out of a film inside a talk by way of its black.
+	if is_instance_valid(_curtain): _player.skip()
+	else: _player.stop()
 	return true
 
 func _finished(watched: bool) -> void:

@@ -4,8 +4,22 @@ extends RefCounted
 ## Where the clerk works across the pool, on his platform.
 const CLERK := [14237, -70]
 
+## The otter on the island, facing whoever comes over the stones.
+const ISLE := {"at": [1700, 430], "surface": "isle", "yaw": -30}
+const WRAPS := {"item": "pipsport", "part": "Parcel"}
+
 const DATA := {
-	"talkers": {"keeper": {"the-last-stones": {"at": CLERK, "y": 926, "yaw": -28, "does": "work", "sound": "stamp_keeper"}}},
+	"talkers": {
+		"otter": {
+			"foot-of-the-falls": [
+				{"at": [1520, -290], "surface": "ledge", "yaw": -70, "until": "open", "wraps": WRAPS},
+				{"at": ISLE.at, "surface": ISLE.surface, "yaw": ISLE.yaw, "unless": "falls_1", "items": {"pipsport": "post"}, "parts": {"Parcel": true, "Wet": true}, "wraps": WRAPS},
+				{"at": ISLE.at, "surface": ISLE.surface, "yaw": ISLE.yaw, "parts": {"Parcel": false, "Wet": true}, "gives": "give"},
+			],
+			"the-last-stones": {"at": [13165, -285], "surface": "far", "yaw": -55, "parts": {"Parcel": false}},
+		},
+		"keeper": {"the-last-stones": {"at": CLERK, "y": 926, "yaw": -28, "does": "work", "sound": "stamp_keeper"}},
+	},
 	# The far side of the pool, scenery only, a wide stretch of open water past the last stepping stone: his platform, railed on
 	# the pool side, and its walkway off to the next shore, which goes on past every camera's right edge, over the grass, with a
 	# hut, a fence and bushes the frame cuts off.
@@ -37,14 +51,17 @@ const DATA := {
 		{"kind": "reeds", "at": [14530, 70], "y": 880, "size": 1.15},
 		{"kind": "reeds", "at": [14480, 195], "y": 880, "size": 1.15},
 		{"kind": "reeds", "at": [14500, 560], "y": 880, "size": 1.2},
+		# The raft the ending sends out, tied up at its post until then.
+		{"kind": "raft", "at": [13770, -65], "y": 902, "rot": -15, "stands_for": "raft",
+			"tied": [[0.726, 0.105, 0.0], [0.88, 0.06, 0.05], [1.1, 0.12, 0.11], [1.32, 0.31, 0.17], [1.5, 0.553, 0.22]]},
 		{"kind": "keeper_desk", "at": CLERK, "y": 926, "rot": -28, "loose": true},
 		{"kind": "ink_circle", "at": [14172, -25], "y": 927.2, "radius": 7.5, "variant": 3},
 		{"kind": "ink_circle", "at": [14385, -68], "y": 927.2, "radius": 7.5, "variant": 5},
 	]},
 	"places": {
 		"falls_1": {"on": "spot", "at": [1700, 430], "near": 170, "surface": "isle", "stage": "foot-of-the-falls", "before": "item_taken:pipsport"},
-		"falls_2": {"on": "rode:wheel"},
-		"falls_3": {"on": "spot", "at": [7380, 0], "near": 620, "both": true, "stage": "behind-the-falls"},
+		"falls_2": {"on": "rode:wheel", "louder": 4.0},
+		"falls_3": {"on": "spot", "at": [7380, 0], "near": 620, "both": true, "stage": "behind-the-falls", "louder": 6.0},
 	},
 	"pictures": {
 		"open": [{"kind": "film", "look": "falls_film_1"}],

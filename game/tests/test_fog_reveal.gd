@@ -228,6 +228,22 @@ func _lamps(level: Dictionary, holder: Node3D, lanterns: Dictionary, paths: RefC
 	cover.show_paths(paths)
 	cover.present(out)
 	_check(cover.lamp_radius(id) == 0.0, "and with it out, closed")
+	# Whoever speaks stands clear of it for as long as it speaks, and a lit lantern keeps its light.
+	cover.advance(1.0 / 60.0, clock)
+	cover.open_round({"keeper": Vector3(1, 0, 2)})
+	clock += FogCover.SPEAK_GROW
+	cover.advance(1.0 / 60.0, clock)
+	var spoken: float = _shader_radius(cover)
+	_check(spoken >= FogCover.SPEAK_REACH and spoken <= FogCover.SPEAK_REACH * FogCover.LOWEST and cover.mask_bytes() == walked, "the fog clears round whoever speaks (%.2f m) and keeps nothing on the mask" % spoken)
+	cover.present(lit)
+	clock += FogCover.LANTERN_GROW
+	cover.advance(1.0 / 60.0, clock)
+	_check(is_equal_approx(_shader_radius(cover), FogCover.LANTERN_REACH), "a lit lantern comes first")
+	cover.present(out)
+	cover.open_round({})
+	clock += FogCover.LANTERN_GROW
+	cover.advance(1.0 / 60.0, clock)
+	_check(_shader_radius(cover) == 0.0 and cover._speakers.is_empty(), "and it shuts again when nobody speaks")
 
 func _shader_radius(cover: RefCounted) -> float:
 	var lamps: PackedVector4Array = cover.node.material_override.get_shader_parameter("lamps")

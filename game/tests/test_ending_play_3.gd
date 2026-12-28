@@ -3,4 +3,5 @@ extends "res://tests/ending_play_cases.gd"
 func _initialize() -> void:
 	solo_cases = []
 	with_room = true
+	with_late = true
 	_run.call_deferred()

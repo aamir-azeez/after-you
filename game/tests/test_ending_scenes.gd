@@ -61,6 +61,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	_files()
 	_descriptors()
+	_borrows()
 	_timeline()
 	_poses()
 	_cast()
@@ -114,6 +115,23 @@ func _descriptors() -> void:
 		if name.is_empty(): continue
 		var path := "res://content/endings/%s.gd" % name
 		_check(ResourceLoader.exists(path) and EndingScene.check(load(path).DATA).is_empty(), "%s's ending %s is a valid scene" % [key, name])
+
+## A stretch of another scene goes in where its "scene" step stands, with the props it needs, and that scene stays as it is.
+func _borrows() -> void:
+	var other: Dictionary = _data("fog_marsh")
+	var length: int = other.steps.size()
+	var from: Dictionary = {"do": "mark", "id": "pump_on"}
+	var until: Dictionary = {"do": "mark", "id": "pump_off"}
+	var own := {"shape": "sphere", "size": [1, 1], "at": [0, 0, 0]}
+	var data := {"cast": {"fallback": "p0"}, "props": {"tank": own}, "steps": [{"do": "wait", "time": 1.0}, {"do": "scene", "of": "fog_marsh", "from": from, "until": until}, {"do": "wait", "time": 2.0}]}
+	var made := EndingScene.whole(data)
+	var stretch: Array = other.steps.slice(other.steps.find(from), other.steps.find(until))
+	_check(made.steps == [data.steps[0]] + stretch + [data.steps[2]], "A borrowed stretch goes where its step stands, from its first to before its last")
+	_check(made.props.tank == own and made.props.rocket == other.props.rocket, "It brings the props this scene has none of")
+	_check(data.steps.size() == 3 and other.steps.size() == length and EndingScene.whole(other) == other, "and neither scene is changed")
+	_check(EndingScene.check({"cast": {"fallback": "p0"}, "steps": data.steps}).is_empty(), "A scene with one is a scene")
+	for gone: Dictionary in [{"of": "nothing", "from": from}, {"of": "fog_marsh", "from": {"do": "mark", "id": "gone"}}, {"of": "fog_marsh", "from": until, "until": from}]:
+		_check(not EndingScene.check({"cast": {"fallback": "p0"}, "steps": [{"do": "scene"}.merged(gone)]}).is_empty(), "A stretch that isn't there is refused: %s" % [gone])
 
 ## state() is a function of t alone; the events between two times are each fired once.
 func _timeline() -> void:

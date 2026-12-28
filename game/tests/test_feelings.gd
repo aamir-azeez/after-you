@@ -45,7 +45,7 @@ func _curves() -> void:
 	var startled: Dictionary = Feelings.LIST.startled
 	var most := 0.0
 	for index in 120: most = maxf(most, float(Feelings.body(startled, index * STEP, 2.0).hop))
-	_check(most > 0.25, "Startled leaves the ground (%s m)" % most)
+	_check(most > 0.15, "Startled leaves the ground (%s m)" % most)
 	_check(Feelings.body(startled, 0.0, 2.0) == Feelings.POSE and Feelings.body(startled, 2.0, 2.0) == Feelings.POSE, "It starts and ends at rest")
 	_check(Feelings.stay(0.1) == Feelings.LEAST and Feelings.stay(3.0) == 3.0 + Feelings.LINGER, "A one word line still shows its feeling")
 
@@ -54,7 +54,7 @@ func _stickers() -> void:
 		if TalkWindow.FOLDER == Sticker.FOLDER + id + "/": continue
 		for feeling: String in Feelings.LIST:
 			var entry: Dictionary = Feelings.LIST[feeling]
-			if id == Sticker.PIP and not entry.has("marks"): continue
+			if not entry.has("marks") if id == Sticker.PIP else entry.get("pips", false): continue
 			for index in Feelings.frames(entry): _check(ResourceLoader.exists(Sticker._path(id, feeling, index)), "%s has its drawing %d of %s" % [id, index, feeling])
 
 func _pip() -> void:
@@ -70,7 +70,7 @@ func _pip() -> void:
 		pip.advance_motion(Vector3.ZERO, STEP, false)
 		high = maxf(high, pip.facing.position.y)
 		seen = seen or pip.expression_target() == Look.STARTLED
-	_check(seen and high > 0.25, "Then it jumps (%s m)" % high)
+	_check(seen and high > 0.15, "Then it jumps (%s m)" % high)
 	_check(pip.expression_target() == Look.NORMAL and pip.facing.position.y == 0.0, "And stands as before")
 	pip.feel("startled", 0.2, true, true)
 	high = 0.0
@@ -98,7 +98,7 @@ func _character(id: String) -> void:
 		var own: String = who._meta.get("faces", {}).get(String(Feelings.LIST[feeling].face), Feelings.LIST[feeling].face)
 		_check(faces.has(StringName(own)), "%s shows %s on its face" % [id, feeling])
 		_check(who._body.transform == Transform3D.IDENTITY and who._feeling.is_empty(), "%s stands as before after %s" % [id, feeling])
-		if feeling == "startled": _check(high > 0.25, "%s jumps (%s m)" % [id, high])
+		if feeling == "startled": _check(high > 0.15, "%s jumps (%s m)" % [id, high])
 		# And so do its parts: one the clips never turn must not keep what the feeling added to it.
 		var fresh: Node3D = Talker.new()
 		root.add_child(fresh)

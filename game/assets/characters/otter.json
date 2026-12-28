@@ -166,6 +166,7 @@
    "blinks": []
   },
   "run": {
+   "speed": 0.88,
    "length": 0.5,
    "loop": true,
    "eyes": [

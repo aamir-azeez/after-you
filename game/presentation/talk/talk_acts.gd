@@ -10,16 +10,23 @@ const TalkVoice = preload("res://services/talk_voice.gd")
 
 ## Nobody draws back farther than this for an action (m).
 const MOST_BACK := 0.45
+## A pose tips the head over the feet from this much of the height, and with less than CLEAR ahead of its near side (m, a head's
+## half and a little air) it would bump into the next one.
+const NECK := 0.57
+const CLEAR := 0.3
 
 var reduced := false
 var soundscape: Node
 ## (id) -> its Node3D, or null when it does not stand here.
 var figure: Callable
 ## (who does it, who or what it is at, as the tag says, "" for whoever is nearest) -> {"at": Vector3, "ids": who stands there,
-## "each": where each of them is, "room": how far ahead (m) nobody stands, on the way there and from one to the other}.
+## "each": where each of them is, "room": how far ahead (m) nobody stands, on the way there and from one to the other,
+## "bodies": the same where `at` is a spot, which "room" ends at}.
 var aimed: Callable
 ## (pip's slot, a point or Vector3.INF): where a pip looks while it does something; a talk in play leaves pips as they are.
 var look: Callable
+## (id) -> whether the view goes to somebody other than the speaker who is about to do something: it begins once that is there.
+var other: Callable
 ## (row): the speaker's sticker shows it too.
 var sticker: Callable
 ## (0 to 1): a small shake of the view.
@@ -31,17 +38,32 @@ var _started: Array[String] = []
 var _line := 0
 var _busy: Array[String] = []
 var _speaker := ""
-var _before := ""
+## Whom the line is said to (talks_to()), and everyone who has spoken, the last one first.
+var _to := ""
+var _spoke: Array[String] = []
 ## Shows what the line gives those who hear it: once its words begin, or with something in it that `makes` them jump, on the hit.
 var _hears: Callable
 var _on_hit := false
 
+## Whom `speaker` talks to: whoever the line names, else the last other one who spoke and stands here; "" for whoever is
+## nearest. Both pips together are other than neither of them.
+func talks_to(speaker: String, named: String = "") -> String:
+	if not named.is_empty(): return named
+	for id: String in _spoke:
+		if not _pips(id, speaker) and _stands(id) != null: return id
+	return ""
+
+static func _pips(one: String, other_: String) -> bool:
+	return one == other_ or (one == "both" and other_ in ["p0", "p1"]) or (other_ == "both" and one in ["p0", "p1"])
+
 ## `speaker` starts a line that asks for `acts`, typed as `plan` (services/talk_voice.gd) has `text`; without one every action
-## starts at once. What was held for the last line is let go. The seconds its words wait for an action to wind up.
-func line(acts: Array, speaker: String, plan: Dictionary = {}, text: String = "", hears: Callable = Callable()) -> float:
-	if speaker != _speaker:
-		_before = _speaker
-		_speaker = speaker
+## starts at once. What was held for the last line is let go. The seconds its words wait for an action to wind up. `to`: whom
+## or what the line names as the one it is said to.
+func line(acts: Array, speaker: String, plan: Dictionary = {}, text: String = "", hears: Callable = Callable(), to: String = "") -> float:
+	_speaker = speaker
+	_to = talks_to(speaker, to)
+	_spoke.erase(speaker)
+	if not speaker.is_empty(): _spoke.push_front(speaker)
 	var going: Array[String] = []
 	for id: String in _busy:
 		var stands := _stands(id)
@@ -81,12 +103,23 @@ func reached(at: float) -> void:
 		var act: Dictionary = _left[next]
 		var ids := _ids(act)
 		if at >= float(act.start) and not ids.any(func(id: String) -> bool: return id in held or _landing(id)):
+			if not act.has("shown") and other.is_valid() and ids.any(func(id: String) -> bool: return id != _speaker and other.call(id)):
+				# The words stand still until the view is there, and so does this.
+				act.shown = true
+				return
 			_left.remove_at(next)
 			_play(act, false)
 		else:
 			held.append_array(ids)
 			next += 1
 	if at >= 0.0 and not _on_hit: _heard()
+
+## The line's next word comes out: whoever says it bobs a little with it, like their sticker.
+func word() -> void:
+	if reduced: return
+	for id: String in _ids({"who": ""}):
+		var stands := _stands(id)
+		if stands != null and stands.has_method("say_word"): stands.say_word()
 
 ## The rest of the line came at once, by a tap: what was still to come is not made up for, whoever would have ended in a pose stands in it.
 func through() -> void:
@@ -101,7 +134,8 @@ func stop() -> void:
 	_left = []
 	_hears = Callable()
 	_speaker = ""
-	_before = ""
+	_to = ""
+	_spoke.clear()
 	for id: String in _busy:
 		var stands := _stands(id)
 		if stands == null: continue
@@ -133,12 +167,12 @@ func _look(id: String, at: Vector3) -> void:
 ## Everyone who does `act`, how it is done from where they stand now, and at whom: {"id", "row", "stands", "ids", "at", "aim"}.
 ## Two of them get one after the other from an action that goes from one to the next ("sweep"); with less room ahead than it
 ## takes ("reach") it is done close to the body ("near"), or from that much further back, so no cane or claw ever ends up in
-## somebody.
+## somebody; and a pose leans no farther than the next head.
 func _doers(act: Dictionary) -> Array:
 	var speaks: bool = str(act.who).is_empty()
-	# A tag's own word for whoever they talk to: the last one who spoke, or for somebody else's action the speaker.
+	# A tag's own word for whoever they talk to, or for somebody else's action the speaker.
 	var to := str(act.to)
-	if to.is_empty(): to = _before if speaks else _speaker
+	if to.is_empty(): to = _to if speaks else _speaker
 	var found: Array = []
 	for id: String in _ids(act):
 		var row := TalkActions.row(id, act.do)
@@ -152,8 +186,21 @@ func _doers(act: Dictionary) -> Array:
 			row = row.merged({"next": there.each[1]})
 		var missing := float(row.get("reach", 0.0)) - float(there.get("room", INF))
 		if missing > 0.0: row = row.merged({"clip": row.near} if row.has("near") else {"room": minf(missing, MOST_BACK)}, true)
+		elif not row.has("clip") and stands != null: row = _short_of(row, float(there.get("bodies", there.get("room", INF))) - CLEAR, stands.height() if stands.has_method("height") else 1.0)
 		found.append({"id": id, "row": row, "stands": stands, "ids": there.ids, "at": at, "aim": at if bool(row.get("turn", false)) else Vector3.INF})
 	return found
+
+## `row` with its poses leaning and stepping forward no more than `room` (m) takes the head of somebody `tall`.
+static func _short_of(row: Dictionary, room: float, tall: float) -> Dictionary:
+	var most := 0.0
+	for key: Array in row.get("act", []): most = maxf(most, sin(deg_to_rad(float(key[1].get("lean", 0.0)))) * NECK * tall - float(key[1].get("back", 0.0)))
+	if most <= maxf(room, 0.0): return row
+	var part := maxf(room, 0.0) / most
+	return row.merged({"act": row.act.map(func(key: Array) -> Array:
+		var pose: Dictionary = key[1].duplicate()
+		if float(pose.get("lean", 0.0)) > 0.0: pose.lean = float(pose.lean) * part
+		if float(pose.get("back", 0.0)) < 0.0: pose.back = float(pose.back) * part
+		return [key[0], pose])}, true)
 
 func _play(act: Dictionary, over: bool) -> void:
 	for doer: Dictionary in _doers(act):

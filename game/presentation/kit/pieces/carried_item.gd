@@ -5,6 +5,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##
 ##   "parcel": a brown paper parcel tied with cream twine (the default).
 ##   "pipsport": a navy booklet with a gold crest on its cover.
+##   "pipsport_wet": it after a long swim, swollen and pink, with a small hole by its edge (kit/story_bits.gd).
 ##   "raft": a few lashed planks, for a float nobody carries.
 ##   "seed": the seed every world draws (presentation/seed_visual.gd), First
 ##       Steps' golden one.
@@ -37,7 +38,7 @@ const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Sets = preload("res://content/space/sets.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
-const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens"]
+const STYLES := ["parcel", "pipsport", "pipsport_wet", "raft", "seed", "winch_handle", "lens"]
 const HANDLE := "res://assets/models/winch_handle.glb"
 ## The handle lying on its side: turned onto its grip's flat, its 5 cm iron
 ## half over the floor, the middle of its length over its spot.
@@ -48,11 +49,13 @@ const HANDLE_LIE := Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(0.12, 0.0
 const LENS_RADIUS := 0.18
 const LENS_GLASS := Color("99dfd9")
 const LENS_RING := Color("d5b876")
+## Where the snail sits on the wet one: half out of its pages, looking away from its spine.
+const RIDER := Transform3D(Basis(Vector3(-0.62, 0, 0), Vector3(0, 0.62, 0), Vector3(0, 0, -0.62)), Vector3(0.09, 0.03, -0.045))
 ## What each style covers lying on a floor (m): a rectangle's width (x) and
 ## depth (z), or a disc's radius. A spot wanting that item outlines it
 ## (socket.gd outline); a style missing here has no outline. The lens stands on its edge facing the camera:
 ## its footprint is its ring's width and a thin depth.
-const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72), "lens": Vector2(0.41, 0.05)}
+const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "pipsport_wet": Vector2(0.2, 0.25), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72), "lens": Vector2(0.41, 0.05)}
 ## How an item's icon is turned on a goal's sign (goal_needs.gd), whose face the
 ## camera looks straight down on: `tilt` stands the item up toward the viewer
 ## (degrees; 0 lies it flat, 90 shows its front square on; the sign already faces the camera, so a flat item wants little and a standing one a lot), `yaw` turns it about
@@ -70,6 +73,7 @@ const PAPER := Color("b98d5f")
 const SEED_RADIUS := 0.13
 const SEED_GOLD := Color("ffda83")
 const SeedVisual = preload("res://presentation/seed_visual.gd")
+const StoryBits = preload("res://presentation/kit/story_bits.gd")
 
 ## Its middle, half its widest side and its height at its own size, from its built parts:
 ## the head carry holds it by these.
@@ -132,6 +136,7 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 			Parts.box(Vector3(0.16, 0.035, 0.22), NAVY, Vector3(0, 0.02, 0), root)
 			Parts.box(Vector3(0.012, 0.047, 0.232), NAVY.lightened(0.25), Vector3(-0.078, 0.02, 0), root)
 			Parts.disc(0.035, 0.008, Parts.GOLD, Vector3(0.01, 0.045, -0.02), root)
+		"pipsport_wet": _bit("book_wet")
 		"seed":
 			SeedVisual.create(SEED_RADIUS, SEED_GOLD, Vector3(0, SEED_RADIUS, 0), root)
 		"winch_handle":
@@ -164,6 +169,11 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 			Parts.box(Vector3(0.232, 0.152, 0.025), Parts.CREAM, Vector3(0, 0.07, 0), root)
 			Parts.box(Vector3(0.025, 0.164, 0.192), Parts.CREAM, Vector3(0, 0.07, 0), root)
 	_measure()
+	# The rider weighs nothing and is not measured. "bare": left out, for a scene that brings its own.
+	if item_style == "pipsport_wet" and not options.get("bare", false): _bit("snail").transform = RIDER
+
+func _bit(part: String) -> Node3D:
+	return Models.moving(StoryBits.MODEL, part, StoryBits.COLORS, root, false)
 
 ## Its middle, half its widest side and its height, from the boxes of its built meshes.
 func _measure() -> void:

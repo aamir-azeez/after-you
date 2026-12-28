@@ -30,6 +30,8 @@ func _steps() -> void:
 	for index in range(2, feet.size()):
 		_check(signf(feet[index].y) != signf(feet[index - 1].y), "Print %d is the other foot" % index)
 		_check(absf(feet[index].x - feet[index - 2].x - InkCircle.STRIDE * 2.0) < 0.005, "Print %d is evenly spaced" % index)
+	var walk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/keeper.json")).clips.walk
+	_check(is_equal_approx(InkCircle.STRIDE * 2.0, float(walk.speed) * float(walk.length)), "A print for each step of his walk")
 	_check(InkCircle.steps_mesh(PackedVector2Array([Vector2.ZERO, Vector2(InkCircle.STRIDE * 0.25, 0)])).get_surface_count() == 0, "A walk shorter than a step leaves no print")
 
 func _pops() -> void:

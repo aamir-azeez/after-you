@@ -30,6 +30,8 @@ var figure: Callable
 var sticker: Callable
 ## The actions of the bubble up (talk_acts.gd).
 var acts: RefCounted
+## (id): who speaks now, "" for nobody any more.
+var speaks: Callable
 ## () -> a Skip button that calls skip(), or no button when it is not set.
 var skip_button: Callable
 ## () -> where Skip ends, from the right edge: left of whatever shows there, which may come and go while bubbles are up.
@@ -41,8 +43,10 @@ var _skip: Button
 var _after: Callable
 
 ## `cue`: the sound the line is, in place of a voice. `listeners`: {id: the feeling the line gives them}. `does`: its actions.
-func add(who: String, text: String, mood: String, talk: String, cue := "", listeners: Dictionary = {}, does: Array = []) -> void:
-	_queue.append({"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue, "listeners": listeners, "does": does})
+## `louder`: decibels its voice is up, against something loud beside it.
+## `to`: whom or what the line names as the one it is said to.
+func add(who: String, text: String, mood: String, talk: String, cue := "", listeners: Dictionary = {}, does: Array = [], louder := 0.0, to := "") -> void:
+	_queue.append({"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue, "listeners": listeners, "does": does, "louder": louder, "to": to})
 
 func busy() -> bool:
 	return not _up.is_empty() or not _queue.is_empty()
@@ -59,7 +63,8 @@ func show_next() -> void:
 	next.plan = TalkVoice.plan(str(Cast.voices(next.who)[0]), next.text, next.mood, sounds) if str(next.cue).is_empty() else TalkVoice.silent()
 	if is_instance_valid(soundscape) and not str(next.cue).is_empty(): soundscape.play_fixed_cue(next.cue)
 	next.age = 0.0
-	if stands != null and acts != null: next.age = -acts.line(next.does, next.who, next.plan if str(next.cue).is_empty() else {}, next.text, _tell.bind(next.listeners))
+	if speaks.is_valid(): speaks.call(next.who)
+	if stands != null and acts != null: next.age = -acts.line(next.does, next.who, next.plan if str(next.cue).is_empty() else {}, next.text, _tell.bind(next.listeners), next.to)
 	elif stands != null: _tell(next.listeners)
 	next.blip = 0
 	next.stay = float(next.plan.length) + AFTER + PER_LETTER * str(next.text).length()
@@ -153,6 +158,7 @@ func _done() -> void:
 
 func _settle() -> void:
 	if acts != null: acts.line([], "")
+	if speaks.is_valid(): speaks.call("")
 	if is_instance_valid(_teller): _teller.queue_free()
 	_teller = null
 	if is_instance_valid(_skip): _skip.queue_free()
@@ -169,7 +175,7 @@ func advance(delta: float) -> void:
 		bubble.words.visible_characters = letters if _up.age < plan.length else -1
 		if acts != null: acts.reached(_up.age if _up.age < plan.length else INF)
 		while _up.blip < plan.blips.size() and _up.age >= float(plan.blips[_up.blip][0]):
-			if is_instance_valid(soundscape) and soundscape.has_method("say_blip"): soundscape.say_blip(str(Cast.voices(_up.who)[0]), plan.blips[_up.blip])
+			if is_instance_valid(soundscape) and soundscape.has_method("say_blip"): soundscape.say_blip(str(Cast.voices(_up.who)[0]), plan.blips[_up.blip], _up.louder)
 			_up.blip += 1
 	if _up.age >= _up.stay: _done()
 

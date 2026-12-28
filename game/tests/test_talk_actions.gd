@@ -37,6 +37,8 @@ func _run() -> void:
 	_camera()
 	_reach()
 	_room()
+	_leans()
+	_bobs()
 	print("TALK ACTIONS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -397,9 +399,11 @@ func _on_the_plank(here: Dictionary, acts: RefCounted, heard: Node, place: Strin
 
 class Told extends RefCounted:
 	var times: Array = []
+	var words := 0
 	var left := false
 	func reached(at: float) -> void: times.append(at)
 	func through() -> void: left = true
+	func word() -> void: words += 1
 
 ## The panel says how far its letters are, all of them at the end, and that a tap brought the rest.
 func _typing() -> void:
@@ -415,6 +419,7 @@ func _typing() -> void:
 	for _step in 200: view._process(0.05)
 	var steady := range(1, told.times.size()).all(func(at: int) -> bool: return told.times[at] >= told.times[at - 1])
 	_check(steady and told.times.back() == INF, "The time is told as it goes, to the end")
+	_same(told.words, 5, "and every word once")
 	var so_far := told.times.size()
 	view._process(0.05)
 	_same(told.times.slice(so_far), [INF], "and on after it, for whoever still waits their turn")
@@ -518,6 +523,58 @@ func _room() -> void:
 			[[Vector3(0, 0, 2), Vector3(4, 0, 2)], [Vector3(2, 0, -1)], INF, "Never the long way round"]]:
 		var free := Room.ahead(at, each[0], each[1])
 		_check(is_equal_approx(free, each[2]) or free == each[2], "%s: %.2f, not %.2f" % [each[3], free, each[2]])
+
+## A pip leans at somebody, or at a spot with somebody behind it, no farther than there is room for its head.
+func _leans() -> void:
+	var pip: Node3D = Spirit.new()
+	root.add_child(pip)
+	var acts := TalkActs.new()
+	acts.figure = func(id: String) -> Node3D: return pip if id == "p0" else null
+	var there := {}
+	acts.aimed = func(_id: String, _to: String) -> Dictionary: return {"at": Vector3(0, 0, 1), "ids": ["p1"], "each": [Vector3(0, 0, 1)]}.merged(there)
+	var ahead := func() -> float:
+		acts.line(TalkActions.take("<lean_in> You.").acts, "p0")
+		acts.reached(0.0)
+		var most := 0.0
+		while pip.acting():
+			pip.advance_motion(Vector3.ZERO, STEP, false)
+			most = maxf(most, (pip.upper_body.transform * pip.head.position).z)
+		acts.stop()
+		return most
+	pip.advance_motion(Vector3.ZERO, STEP, false)
+	var rest: float = (pip.upper_body.transform * pip.head.position).z
+	var free: float = ahead.call() - rest
+	_check(free > 0.15, "With nobody close it leans all the way (%.2f m)" % free)
+	for apart: float in [1.0, 0.9, 0.8, 0.7]:
+		there.room = apart - Room.BODY
+		var went: float = ahead.call() - rest
+		_check(went <= free + 0.001 and went <= maxf(apart - 0.7, 0.0) + 0.01, "%.1f m apart the heads stay clear of each other (%.2f m)" % [apart, went])
+	there.merge({"room": 0.1, "bodies": INF}, true)
+	_check(absf(ahead.call() - rest - free) < 0.02, "What it leans on is not in its way")
+	pip.free()
+
+## Whoever says the line bobs with its words, nobody else, and nobody with Reduce motion.
+func _bobs() -> void:
+	var here := {"elder": Talker.new(), "p0": Spirit.new(), "p1": Spirit.new()}
+	for id: String in here: root.add_child(here[id])
+	here.elder.setup("elder", 0.0)
+	var acts := TalkActs.new()
+	acts.figure = func(id: String) -> Node3D: return here.get(id)
+	var tall := func(id: String) -> float: return here[id]._body.scale.y if id == "elder" else here[id].upper_body.scale.y
+	for each: Array in [["p0", false, ["p0"]], ["both", false, ["p0", "p1"]], ["elder", false, ["elder"]], ["elder", true, []], ["p0", true, []]]:
+		acts.reduced = each[1]
+		acts.line([], each[0])
+		acts.word()
+		var most := {}
+		for step in 20:
+			for id: String in here:
+				if id == "elder": here[id].advance(STEP, PackedVector3Array(), each[1])
+				else: here[id].advance_motion(Vector3.ZERO, STEP, each[1])
+				most[id] = maxf(most.get(id, 0.0), tall.call(id))
+		_same(here.keys().filter(func(id: String) -> bool: return most[id] > 1.03), here.keys().filter(func(id: String) -> bool: return id in each[2]), "%s says a word%s" % [each[0], ", still" if each[1] else ""])
+		_check(here.elder._body.transform.is_equal_approx(Transform3D.IDENTITY), "and stands as before after it")
+		acts.stop()
+	for id: String in here: here[id].free()
 
 func _same(actual: Variant, expected: Variant, label: String) -> void:
 	_check(actual == expected, "%s: %s, not %s" % [label, actual, expected])

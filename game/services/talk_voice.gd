@@ -5,10 +5,11 @@ extends RefCounted
 ##   {"length": seconds, "blips": [[at, clip index, pitch in semitones, dB]], "marks": [when each word starts],
 ##    "ends": [when each word is out]}
 const FOLDER := "res://assets/audio/voices/"
-## Seconds between words, how many hits, and dB that bring them all to one loudness in the game's mix.
+## Seconds between words, how many hits, and dB that bring them all to one loudness in the game's mix. "moods": its own, before MOODS.
 const VOICES := {
-	"elder": {"gap": 0.27, "hits": 10, "db": -6.0}, "otter": {"gap": 0.12, "hits": 10, "db": -5.5},
-	"keeper": {"gap": 0.19, "hits": 20, "db": -6.0}, "orange": {"gap": 0.13, "hits": 10, "db": -7.5}, "blue": {"gap": 0.13, "hits": 10, "db": -7.5}}
+	"elder": {"gap": 0.27, "hits": 10, "db": -1.3}, "otter": {"gap": 0.12, "hits": 10, "db": -5.5},
+	"keeper": {"gap": 0.19, "hits": 20, "db": -6.0}, "orange": {"gap": 0.13, "hits": 10, "db": -7.5}, "blue": {"gap": 0.13, "hits": 10, "db": -7.5},
+	"crab": {"gap": 0.165, "hits": 10, "db": -5.0, "moods": {"sleepy": [-4.0, 1.75, -1.0, -4.0]}}}
 ## With no voice of its own a speaker's letters still come up at this pace.
 const QUIET := {"gap": 0.13, "hits": 0, "db": 0.0}
 const SOUNDS: Array[String] = ["", "-", "!", "&", ",", ".", "?", "_", "1", "2", "aa", "ae", "ah", "ao", "aw", "ax", "ay", "b", "ch", "d", "dh", "eh", "er",
@@ -44,7 +45,7 @@ static func silent() -> Dictionary:
 ## `sounds`: {word: its speech sounds, two hex digits each}, for words the letters alone say wrong.
 static func plan(who: String, text: String, mood: String = "normal", sounds: Dictionary = {}) -> Dictionary:
 	var voice: Dictionary = VOICES.get(who, QUIET)
-	var temper: Array = MOODS.get(mood, PLAIN)
+	var temper: Array = (voice.get("moods", {}) as Dictionary).get(mood, MOODS.get(mood, PLAIN))
 	var db := float(voice.db) + (float(temper[3]) if temper.size() > 3 else 0.0)
 	var gap := float(voice.gap)
 	var pace := float(temper[1])

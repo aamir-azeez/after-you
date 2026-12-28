@@ -4,6 +4,7 @@ extends SceneTree
 ## character to a pip; the hurrah the same on a scene's clock and in play, clear over every hat; a talk the scene
 ## waits for, with a stand-in for the talk player; a film played
 ## over a talk or as a level opens, that leaves all as it was; and the goal's sign put away until the last of them is over.
+const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
@@ -20,10 +21,13 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
+const TalkCurtain = preload("res://presentation/talk/talk_curtain.gd")
 const KEY := "first-steps@2"
 ## The stand-in, as a character's id (kit/talker.gd path()).
 const STAND_IN := "../../tests/fixtures/stand_in"
 const FRAME := 1.0 / 30.0
+## A real character with a walk that has its own speed.
+const VISITOR := "crab"
 const CAST := {"holds": "", "fallback": "p0"}
 const PROPS := {
 	"keeper": {"shape": "placed", "talker": STAND_IN},
@@ -43,6 +47,9 @@ class Talk extends RefCounted:
 	var then := Callable()
 	var view: Object = null
 	var shot: Object = null
+	var screened := false
+	var settled := 0
+	func settle() -> void: settled += 1
 	func talking() -> bool: return then.is_valid()
 	func scene_line(_id: String) -> void: pass
 	func tell(id: String, go_on: Callable) -> void:
@@ -111,6 +118,7 @@ func _run() -> void:
 	_clear_of_head()
 	_talks(setup)
 	_kit(setup)
+	_stays_there(setup)
 	_drawn_by_the_scene(setup)
 	await _flows(setup)
 	await _films(setup)
@@ -161,7 +169,7 @@ func _paths() -> void:
 	var prop: Dictionary = film.props.keeper
 	for row: Array in [[0.0, PI / 2.0], [1.0 / pace, 0.0], [3.5 / pace, PI / 2.0], [film.duration, 0.0]]:
 		_check(absf(angle_difference(EndingScene._faces(prop, row[0]), row[1])) < 0.02, "At %.2f s it faces %.2f, not %.2f" % [row[0], row[1], EndingScene._faces(prop, row[0])])
-	_check(EndingScene.state(film, 1.0).props.keeper.act.clips == ["run", "walk"] and EndingScene.state(film, film.marks.there + 0.5).props.keeper.act.clips == ["wave"] and EndingScene.state(film, film.duration).props.keeper.act == null, "It runs, waves there, and is done")
+	_check(EndingScene.state(film, 1.0).props.keeper.act.clips == EndingScene.GAITS.run.clips and EndingScene.state(film, film.marks.there + 0.5).props.keeper.act.clips == ["wave"] and EndingScene.state(film, film.duration).props.keeper.act == null, "It runs, waves there, and is done")
 	var climb := EndingScene.compile(_data([{"do": "actor", "id": "keeper", "to": [2, 2.5, 3], "gait": "climb"}]), _at())
 	_check(is_zero_approx(EndingScene._yaw(climb.props.keeper, climb.duration)), "Straight up it keeps facing the ladder")
 	var come := EndingScene.compile(_data([{"do": "actor", "id": "guest", "arrive": true, "to": [4, 0, 0]}, {"do": "wait", "time": 1.0}, {"do": "actor", "id": "guest", "to": [2, 0, 0], "leave": true, "together": true}, {"do": "wait", "time": 3.0}]), _at())
@@ -479,6 +487,14 @@ func _talks(setup: Dictionary) -> void:
 	_check(due.size() == 1 and due[0][0] == "desk" and player.talking() and is_equal_approx(player.t, 0.5), "It stops where the talk is and asks for it once")
 	_check(not setup.world.actors[player.slots.other].hurrahing(), "Nothing after the talk has begun")
 	_check(player._layer.get_parent() == parent and player._layer.get_index() < overlay.get_index() and player._layer.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Its bars lie under the talk and take no touch")
+	# The talk's own screen comes up now, and stays through whatever the scene draws for it.
+	var shown := Control.new()
+	shown.add_to_group(TalkCamera.SCREEN)
+	overlay.add_sibling(shown)
+	parent.move_child(shown, overlay.get_index())
+	player._layer_under(false)
+	player._stand_for("desk")
+	_check(player._layer.get_index() < shown.get_index() and shown.get_index() < overlay.get_index(), "and stay under it after a picture of the scene's own")
 	_check(not player.skip() and player.playing, "The talk's own Skip is the only one meanwhile")
 	due[0][1].call()
 	due[0][1].call()
@@ -520,6 +536,27 @@ func _kit(setup: Dictionary) -> void:
 	_check(left.call() == 0, "and the scene played again makes its own")
 	player.skip()
 	_done(setup, player)
+
+## Somebody brought in who stays is in the level after it, at what the film says, and once only; a walk keeps its feet to the ground covered.
+func _stays_there(setup: Dictionary) -> void:
+	var world: Node3D = setup.world
+	var data := {"cast": CAST, "bars": false, "props": {"guest": {"shape": "actor", "character": VISITOR, "at": [1, 0, 1], "stays": true, "does": "sleep", "floats": "flat"}},
+		"steps": [{"do": "actor", "id": "guest", "to": [2, 0, 1], "speed": 0.4}, {"do": "wait", "time": 0.2}]}
+	_check(EndingScene.check(data).is_empty(), "A film may leave somebody there: %s" % EndingScene.check(data))
+	for _time in 2:
+		var player := _player(setup, data)
+		var guest: Node3D = player._placed.guest
+		_play_to(player, 1.0)
+		var own := float(guest._meta.clips.walk.get("speed", 0.0))
+		_check(own > 0.0 and is_equal_approx(guest._pace, 0.4 / own), "Its feet go as fast as it does (%.2f)" % guest._pace)
+		_play_to(player, 2.6)
+		_check(guest._clip == "sleep", "Nothing asked of it, it does what it does (%s)" % guest._clip)
+		player.skip()
+		_done(setup, player)
+		_check(world.talkers.get(VISITOR) == guest and guest.is_visible_in_tree() and guest._own == "sleep" and guest.get_parent() == world.terrain, "It stays in the level, at its own thing")
+	_check(world.terrain.get_children().filter(func(node: Node) -> bool: return node.get_script() == Talker).size() == 2, "and the scene played again leaves no second one")
+	world._seat(VISITOR, {})
+	_check(not world.talkers.has(VISITOR) and world.talkers.has(STAND_IN), "A stage built again is without it")
 
 ## The scene draws the pictures of its own talk: the clock runs on to each while the talk waits. Skipped, all of it plays after.
 func _drawn_by_the_scene(setup: Dictionary) -> void:
@@ -632,8 +669,10 @@ func _films(setup: Dictionary) -> void:
 	_check(is_equal_approx(last.camera.size, flow._player.compiled.camera.start_size) and last.camera.center.is_equal_approx(flow._player.compiled.camera.start), "It goes back by itself")
 	_pass_time(flow, 5.0)
 	_check(over == ["open"] and card.visible and host.mode == "ready" and not host.hud.visible and camera.transform.is_equal_approx(was[0]) and is_equal_approx(camera.size, was[1]), "And all is as it was")
-	_check(not flow.opens(), "Once on this phone")
-	# As a talk's picture, from the talk's own camera and back to it.
+	_check(flow.opens(), "Left before what belongs to it is over, it comes again")
+	flow.opened()
+	_check(not flow.opens(), "else once on this phone")
+	# As a talk's picture: behind black from the talk's own camera, and back to it behind black.
 	var lens := Lens.new()
 	setup.world.add_child(lens)
 	lens.current = true
@@ -644,12 +683,30 @@ func _films(setup: Dictionary) -> void:
 	host.level_talk.picture_due.emit({"kind": "window", "look": "wave"}, func() -> void: over.append("no"), taken)
 	_check(not taken[0] and not flow.playing(), "Any other picture is somebody else's")
 	host.level_talk.picture_due.emit({"kind": "film", "look": "wave"}, func() -> void: over.append("picture"), taken)
-	_check(taken[0] and flow.playing() and lens.current and lens.went.size() == 1, "A film is taken, and the talk's camera goes to the level's")
-	_check(is_equal_approx(float(flow._player.compiled.camera.start_size) * ViewFit.viewport(1.0, setup.world), 1.0), "It starts from the talk's own view, not the level's")
-	_pass_time(flow, EndingPlayer.GLIDE + 0.1)
-	_check(camera.current and flow._player.t < 0.2, "Only then it starts")
+	var talk: Talk = host.level_talk
+	var curtain: Control = flow._curtain
+	curtain.advance(TalkCurtain.SHUT * 0.5)
+	_check(taken[0] and flow.playing() and flow._player == null and lens.current and talk.screened, "A film is taken, and the screen goes black over the talk's own view first")
+	_check(not flow.back(), "Back is the talk's until then")
+	flow.uncurtain()
+	_check(not flow.playing() and not talk.screened, "Paused as it goes black, it is light again")
+	host.level_talk.picture_due.emit({"kind": "film", "look": "wave"}, func() -> void: over.append("picture"), taken)
+	curtain = flow._curtain
+	curtain.advance(TalkCurtain.SHUT * 0.5)
+	_check(flow._player == null and talk.screened and lens.current, "and the film comes from the top")
+	curtain.advance(TalkCurtain.SHUT)
+	_check(flow._player != null and camera.current and talk.settled == 1 and lens.went.is_empty(), "Then it starts, with nobody seeing the camera go")
+	var opens: Dictionary = EndingScene.state(flow._player.compiled, 0.0).camera
+	_check(is_equal_approx(opens.size, 3.0) and is_equal_approx(flow._player.duration(), 0.8), "It is on its own first view at once, and ends where its last step leaves it")
+	curtain.advance(TalkCurtain.LIFT)
+	_pass_time(flow, 0.3)
 	flow._player.skip()
-	_check(over == ["open", "picture"] and lens.current and lens.went.size() == 2 and lens.went[1] == {"tall": 1.0, "aim": Vector3.ZERO} and host.mode == "talk", "Skipped, the talk has its camera and its turn back")
+	_check(flow.playing() and over == ["open"], "Skipped, it stays until the screen is black")
+	curtain.advance(TalkCurtain.SHUT)
+	_check(over == ["open", "picture"] and lens.current and lens.went.is_empty() and lens.now == {"tall": 1.0, "aim": Vector3.ZERO} and host.mode == "talk", "Then the talk has its camera and its turn back")
+	_check(talk.settled == 2 and talk.screened and not flow.playing(), "with its air as it will be, and no word yet")
+	curtain.advance(TalkCurtain.LIFT)
+	_check(not talk.screened, "The talk goes on in the light")
 	lens.current = false
 	lens.free()
 	camera.current = true
@@ -661,8 +718,20 @@ func _signs(setup: Dictionary) -> void:
 	var world: Node3D = setup.world
 	world.show_stage(Registry.definition(KEY).stages[-1])
 	var sign: Node3D = world._goal_piece.needs.sign_root
+	# One label of the level's that is up, and one that is away for a reason of its own.
+	var labels: Array = [Node3D.new(), Node3D.new()]
+	labels[1].visible = false
+	for label: Node3D in labels: world.add_child(label)
+	world._bubbles.append_array(labels)
 	var shown: Array = [sign.visible]
-	for quiet: bool in [true, true, false, false]:
-		world.set_ending_quiet(quiet)
+	var left: Array = [labels.map(func(label: Node3D) -> bool: return label.visible)]
+	# A scene, a talk in it, and both over.
+	for step: Array in [[true, false], [true, true], [false, true], [false, false]]:
+		world.set_ending_quiet(step[0], step[1])
 		shown.append(sign.visible)
+		left.append(labels.map(func(label: Node3D) -> bool: return label.visible))
+	for label: Node3D in labels:
+		world._bubbles.erase(label)
+		label.free()
 	_check(shown == [true, false, false, false, true], "A film inside a talk keeps the sign away till the talk is over: %s" % str(shown))
+	_check(left == [[true, false], [true, false], [false, false], [false, false], [true, false]], "and a talk every label: %s" % str(left))

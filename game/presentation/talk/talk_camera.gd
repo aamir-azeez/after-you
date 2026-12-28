@@ -9,6 +9,8 @@ const FAR_LENS := 3.0
 ## Set on the world by a scene as it hands the camera back ({"frame", "view"}): a talk opening right after it glides from
 ## where the scene ended, not from the level's own view (presentation/ending_player.gd).
 const FROM_META := "talk_from"
+## Everything a talk that holds the level draws over the screen, side by side below the overlay: a scene's bars go under it all.
+const SCREEN := "talk_screen"
 const BigChange = preload("res://presentation/kit/big_change.gd")
 const KICK_SECONDS := 0.35
 var now := {}
@@ -55,6 +57,16 @@ static func _level(state: Dictionary, y: float) -> Dictionary:
 	if float(state.fov) > FAR_LENS: return state.duplicate()
 	var back: Vector3 = (stands(state) - state.aim).normalized()
 	return state.merged({"aim": state.aim + back * ((y - state.aim.y) / back.y)}, true) if back.y > 0.05 else state.duplicate()
+
+## Whether the middle of `state` is out of the picture of both that view and the one now, on a screen `aspect` wide: a glide
+## there would only show the empty level between.
+func far_from(state: Dictionary, aspect: float) -> bool:
+	var level := _level(now, state.aim.y)
+	var away: Vector3 = state.aim - level.aim
+	var across := Vector3(cos(state.yaw), 0, -sin(state.yaw))
+	var up := (stands(state) - (state.aim as Vector3)).normalized().cross(across)
+	var tall := maxf(state.tall, now.tall) * 0.5
+	return absf(away.dot(across)) > tall * aspect or absf(away.dot(up)) > tall
 
 ## The last move is over.
 func arrived() -> bool:

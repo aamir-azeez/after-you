@@ -18,6 +18,7 @@ const LevelTalk = preload("res://presentation/level_talk.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
+const PostCard = preload("res://presentation/talk/post_card.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
@@ -27,10 +28,13 @@ var failures := 0
 var file := "user://talk-test-%s" % Crypto.new().generate_random_bytes(8).hex_encode()
 
 func _initialize() -> void:
+	# From the first frame on: before it the root is not in the tree yet.
+	await process_frame
 	_script()
 	_spoken()
 	_cues()
 	_long()
+	_card()
 	_voice()
 	_notes()
 	_noises()
@@ -45,6 +49,8 @@ func _initialize() -> void:
 	_window_pips()
 	for end: String in ["-seen.json", "-notes.json"]:
 		if FileAccess.file_exists(file + end): DirAccess.remove_absolute(file + end)
+	# What was let go is gone before the engine is.
+	for _frame in 2: await process_frame
 	print("TALK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -57,6 +63,8 @@ func _windows() -> void:
 		var sheet: Texture2D = load(TalkWindow.sheet(look))
 		_check(sheet.get_width() == sheet.get_height() * rows.holds.size() and int(rows.get("rang", 0)) < rows.holds.size(), "%s has a time for each drawing" % name)
 		_check(TalkWindow.drawing(rows, 0.0, false) == 0 and TalkWindow.drawing(rows, 0.0, true) == rows.holds.size() - 1, "%s starts with the first, and shows the last under Reduce motion" % name)
+		var held := TalkWindow.held(rows)
+		_check(rows.get("loop", false) or TalkWindow.length(held) >= TalkWindow._grown_at(rows) + TalkWindow.FULL - 0.001 and held.holds.slice(0, -1) == rows.holds.slice(0, -1), "%s is seen at its full size long enough, its last drawing the longest" % name)
 	_check(TalkWindow.drawing({"holds": [1.0, 1.0]}, 9.0, false) == 1 and TalkWindow.drawing({"holds": [1.0, 1.0], "loop": true}, 9.5, false) == 1 and TalkWindow.drawing({"holds": [1.0, 1.0], "loop": true}, 8.5, false) == 0, "One goes round, the other stays")
 	_check(TalkWindow.sheet({"look": "window_1", "variant": 9}) == TalkWindow.sheet({"look": "window_1"}) and TalkWindow.sheet({"look": "nobody"}).is_empty(), "A variant nobody drew is the plain one, a look nobody drew is none")
 	var safe := Rect2(40, 0, 1200, 720)
@@ -64,7 +72,9 @@ func _windows() -> void:
 	for taken: Array in [[], [Rect2(500, 200, 160, 200)], [Rect2(500, 200, 160, 200), Rect2(820, 200, 160, 200)]]:
 		var here := TalkWindow.spot(bell, safe, taken)
 		_check(safe.encloses(here) and not here.intersects(bell) and not taken.any(func(rect: Rect2) -> bool: return rect.intersects(here)), "A window opens beside the bell and over nobody: %s" % here)
-	_check(safe.encloses(TalkWindow.spot(Rect2(), safe, [])), "and with no bell in sight it still has a place")
+	_same([TalkWindow.leaves(Vector2(100, 100), Vector2(500, 100), [Rect2(50, 50, 200, 100)]), TalkWindow.leaves(Vector2(100, 100), Vector2(500, 100), [Rect2(50, 150, 200, 100)])], [148.0, 0.0], "The bell's rings set off where nobody stands on their way")
+	var free := TalkWindow.spot(Rect2(), safe, [])
+	_check(free.size.y >= 0.6 * safe.size.y - 0.1 and free.get_center().distance_to(safe.get_center()) < safe.size.y * TalkWindow.LOOK, "With nobody in its way it is big, and in the middle: %s" % free)
 
 class StillPip extends Node3D:
 	func outfit() -> Dictionary:
@@ -80,7 +90,7 @@ func _window_pips() -> void:
 		for slot: String in ["p0", "p1"]: window._pip(slot)
 	_same(Snapshots._waiters.values().map(func(waiting: Array) -> int: return waiting.size()), [1, 1], "A window asks for each pip's picture once")
 	Snapshots.release_cached()
-	if Snapshots.renderer() != null: Snapshots.renderer().free()
+	if Snapshots.renderer() != null: Snapshots.renderer().queue_free()
 	window.free()
 	pip.free()
 
@@ -241,6 +251,26 @@ func _long() -> void:
 	run.skip()
 	_check(run.due("asked"), "Asked for again, nothing is written")
 
+## What is on a card is read a page a line, and the view shows it in place of the panel, without a voice.
+func _card() -> void:
+	var words := [{"speaker": "card", "text": ["PLACEHOLDER", "Placeholder. One."]}, {"speaker": "card", "text": ["Placeholder."]}, {"speaker": "elder", "mood": "normal", "text": ["Placeholder one.", "Placeholder two."]}]
+	var pages: Array = TalkCues.pages(TalkScript.spoken(TalkScript.lines({"scenes": [{"trigger": "done", "lines": words}]}), {}))
+	_same(pages.map(func(page: Dictionary) -> String: return page.text), ["PLACEHOLDER\nPlaceholder. One.", "Placeholder.", "Placeholder one.", "Placeholder two."], "Each line of a card is one page of it")
+	var card: Control = PostCard.new()
+	card.reduced = true
+	root.add_child(card)
+	_check(not card.visible and not card.back.visible, "Nothing shows before a page is up")
+	card.say(pages[0].text)
+	for _step in 3: card._process(0.1)
+	_check(card.visible and is_equal_approx(card.back.modulate.a, 1.0), "A page fills the screen")
+	card.say(pages[1].text)
+	card._process(0.1)
+	_check(card.words.text == pages[1].text and not card._pages[0].visible and card._pages[1].visible, "The next one takes its place")
+	card.close()
+	for _step in 3: card._process(0.1)
+	_check(not card.visible, "and it goes when it is over")
+	card.free()
+
 func _voice() -> void:
 	var text := "Placeholder three. Which way is it?"
 	var plan := TalkVoice.plan("elder", text)
@@ -360,10 +390,19 @@ func _room() -> void:
 	var left := Room.steps(pair, ["p0", "p1"], yaw, pitch, func(_id: String, spot: Vector3) -> bool: return spot.x <= 0.0 and absf(spot.z) < 0.01)
 	_check(left.has("p0") and left.p0.x < 0.0 and is_zero_approx(left.p0.z), "It steps only where there is floor (%s)" % [left])
 	_same(Room.steps(pair, ["p0", "p1"], yaw, pitch, func(_id: String, spot: Vector3) -> bool: return absf(spot.x) > 0.3), {}, "and never across a gap")
+	var clear := func(id: String, spot: Vector3) -> bool: return id != "p1" or spot.distance_to(apart.p1[0]) > 0.5
+	_same(Room.steps(apart, ["p0", "p1"], yaw, pitch, floored, clear), {}, "Nobody steps for a post unless asked")
+	var posted := Room.steps(apart, ["p0", "p1"], yaw, pitch, floored, clear, ["p1"])
+	_check(posted.keys() == ["p1"] and posted.p1.distance_to(apart.p1[0]) > 0.5, "One behind a post steps out from behind it")
+	_same(Room.steps(apart, ["p0", "p1"], yaw, pitch, floored, func(_id: String, _spot: Vector3) -> bool: return false, ["p1"]), {}, "and stays put when there is nowhere it would be seen")
 	var line := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(0, 0, -1.0), 1.0]}
 	var round_ := Room.turned(line, yaw, pitch)
 	_check(not is_equal_approx(round_, yaw) and Room.hidden(line, round_, pitch).is_empty(), "With nowhere to step the camera goes round (%.0f)" % rad_to_deg(round_))
 	_same(Room.turned(apart, yaw, pitch), yaw, "and stays where nobody is hidden")
+	var post := func(to: float) -> int: return 1 if absf(to - yaw) < deg_to_rad(30.0) else 0
+	round_ = Room.turned(apart, yaw, pitch, post)
+	_check(post.call(round_) == 0 and Room.hidden(apart, round_, pitch).is_empty(), "With a post before a face it goes round until the face is clear, and hides nobody for it (%.0f)" % rad_to_deg(round_))
+	_same(Room.turned(apart, yaw, pitch, func(_to: float) -> int: return 1), yaw, "and stays where nothing is better")
 
 ## A big moment keeps its speaker's head under Skip and Pause and counts what stands in front of it; the small hint is no smaller
 ## than a turn's.
@@ -379,7 +418,7 @@ func _framing() -> void:
 
 ## Until the words are final no level of the game talks, and none of them is in the game's files.
 func _shipped() -> void:
-	_check(not Index.story_on(), "The story is off")
+	_same(Index.story_on(), OS.get_environment(Index.STORY_ENV) == "1", "The story is off unless a run turns it on")
 	for key: String in Registry.keys():
 		_same(Registry.talk(key), "", "%s has no words in the game yet" % key)
 

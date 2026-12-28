@@ -166,7 +166,7 @@ const SLOTS := {
 	# current that carries them (kit/pieces/current.gd).
 	# "material" is what it sounds like taken and put down (services/sound_cues.gd ITEM_SOUNDS; no material
 	# plays ITEM_DEFAULT_SOUND, "sound" names a set of its own instead).
-	"carried_item": {"parcel": {"material": "paper"}, "pipsport": {"material": "paper"}, "raft": {"material": "wood"}, "seed": {"material": "fruit_seed"}, "winch_handle": {"material": "metal"}, "lens": {"material": "glass"}},
+	"carried_item": {"parcel": {"material": "paper"}, "pipsport": {"material": "paper"}, "pipsport_wet": {"material": "paper"}, "raft": {"material": "wood"}, "seed": {"material": "fruit_seed"}, "winch_handle": {"material": "metal"}, "lens": {"material": "glass"}},
 	# Where an item rests (kit/pieces/socket.gd item_spot): nothing drawn, a
 	# stone pedestal, a garden planter, the relay nest, a winch a handle fits
 	# or a lens cradle, a ring round a desk (a solid spot a pip sets things on),

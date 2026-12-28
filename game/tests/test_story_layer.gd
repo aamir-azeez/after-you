@@ -68,6 +68,7 @@ func _layer() -> void:
 	_same(laid, {"look": "dusk", "talkers": {"gull": {"*": {"at": [0, 0]}}, "elder": {"one": {"at": [1, 2]}}},
 		"props": {"*": [{"kind": "a"}], "one": [{"kind": "b"}, {"kind": "c"}], "two": [{"kind": "d"}]}}, "A story adds to the dressing")
 	_same(dressing.props.one.size(), 1, "and leaves it alone")
+	_same(Layer.laid(dressing, {"looks": {"look": "x", "carried_item": "seed"}}), dressing.merged({"look": "x", "carried_item": "seed"}, true), "A story's own looks go over the dressing's")
 	_check(is_same(Layer.laid(dressing, {"places": {"here": {"on": "drop"}}, "pictures": {}}), dressing), "One with words alone changes nothing that stands there")
 	var desks := Layer.laid({"props": {"*": [{"kind": "a", "anchor": "desk"}, {"kind": "b", "anchor": "door"}], "one": [{"kind": "c", "anchor": "desk"}]}}, {"props": {"one": [{"kind": "d", "anchor": "desk"}]}})
 	_same(desks.props, {"*": [{"kind": "b", "anchor": "door"}], "one": [{"kind": "d", "anchor": "desk"}]}, "One at an anchor takes the place of the dressing's there")
@@ -79,6 +80,8 @@ func _seats() -> void:
 	_same([at.call(1, ""), at.call(2, ""), at.call(3, ""), at.call(2, "desk")], [[2, 0], [3, 0], [2, 0], [1, 0]], "The first spot that fits is the one")
 	_same(Seats.pick([{"at": [1, 0], "turn": 2}], {}), {}, "Nowhere when none fits")
 	_same(Seats.pick(Seats.here({"*": {"at": [5, 0]}}, "one"), {}), {"at": [5, 0]}, "One spot is that spot")
+	var waits := [{"at": [1, 0], "until": "open"}, {"at": [2, 0]}]
+	_same([Seats.pick(waits, {}, ["done", "open"]).at, Seats.pick(waits, {}, ["done"]).at, Seats.pick(waits, {}).at], [[1, 0], [2, 0], [2, 0]], "One who waits for a talk stands there until it was had")
 	_check(Seats.same_place(spots[1], spots[2]) and not Seats.same_place(spots[1], spots[3]), "Two spots at one place differ in parts alone")
 
 func _pictures() -> void:
@@ -90,6 +93,9 @@ func _pictures() -> void:
 	_same(lines[3].picture, {"kind": "window", "look": "lid", "variant": 1}, "and one more than the script has comes last")
 	_same(lines[4].picture, {"kind": "", "look": ""}, "Another talk's stay as they are")
 	_check(not talk.scenes[0].lines[1].has("kind") and talk.scenes[0].lines.size() == 3, "The words themselves are not changed")
+	var again := {"kind": "window", "look": "lid", "at": 2}
+	lines = TalkScript.lines(Layer.told(talk, {"pictures": {"open": [again, {}, {"kind": "film", "look": "run"}]}}))
+	_same([lines[1].picture.look, lines[2].get("window"), lines[2].id.get_slice(".", 0)], ["run", again, "open"], "A picture said to be up at a line is no picture of the script's")
 
 func _state(x: int, more: Dictionary = {}) -> Dictionary:
 	return {"stage_id": "one", "turn_number": 1, "active_slot": "p0", "players": {"p0": {"x": x, "z": 0, "surface_id": "a"}, "p1": {"x": 500, "z": 0, "surface_id": "a"}}, "events": []}.merged(more, true)
@@ -204,7 +210,13 @@ func _words(key: String, level: Dictionary) -> void:
 	var ids: Array = talk.scenes.map(func(scene: Dictionary) -> String: return scene.trigger)
 	for scene: Dictionary in talk.scenes:
 		if not scene.get("asked", false): _due(key, level, scene.trigger, TalkScript.cue(scene.trigger).merged(talk.cues.get(scene.trigger, {}), true))
-	for trigger: String in talk.cues.keys() + story.get("pictures", {}).keys(): _check(trigger in ids, "%s has something for a talk there is not: %s" % [key, trigger])
+	for trigger: String in talk.cues.keys() + story.get("pictures", {}).keys() + story.get("airs", {}).keys(): _check(trigger in ids, "%s has something for a talk there is not: %s" % [key, trigger])
+	for scene: Dictionary in talk.scenes:
+		for look: Dictionary in story.get("pictures", {}).get(scene.trigger, []):
+			if look.has("at"): _check(int(look.at) < scene.lines.size() and scene.lines[look.at].has("speaker"), "%s: a picture is up over a line somebody says: %s %d" % [key, scene.trigger, look.at])
+		for air: Dictionary in story.get("airs", {}).get(scene.trigger, []):
+			for lit: Variant in air.get("lit", []):
+				_check(lit is Dictionary and lit.has("at") or lit is String and (lit in ["pips", "goal"] or lit in talk.get("spots", {}) or lit in story.get("talkers", {})), "%s: what stays bright is somewhere: %s" % [key, lit])
 
 ## What a character at `spot` is in the way of, "": nothing. Off the floors is best; on one it keeps clear of all a pip comes for.
 static func in_the_way(level: Dictionary, stage: Dictionary, spot: Dictionary) -> String:

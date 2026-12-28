@@ -4,7 +4,8 @@ extends RefCounted
 ## or a fizz in and out. The same clock gives the same motes at any frame rate, and a skip needs nothing.
 ##   "mode": "rise", bubbles and puffs climbing from the prop's origin: "height" (m, scaled by the prop's level, so bubbles in a sight
 ##           glass only rise to the fluid), "spread" [x, z] (half widths of where they start), "drift" [x, z] (how far each leans over its
-##           climb), "wobble" (m, a gentle side to side), "grow" (the size it reaches at the top, 1 stays the same).
+##           climb), "wobble" (m, a gentle side to side), "grow" (the size it reaches at the top, 1 stays the same), "scatter" (they
+##           climb all over a wide spread, where a narrow stream may go up in one slanting line).
 ##   "mode": "path", blobs sliding along a line: "path" is its control points [x, y, z] (m, in the prop's own frame), smoothed the way
 ##           the Blender kit smooths a tube through the same points (so a blob follows a hose model), each blob born small at the start,
 ##           swelling over the hose and shrinking away into the far end.
@@ -15,6 +16,9 @@ extends RefCounted
 const SMOOTH := 3
 ## How much of a loop a mote spends growing in and fading out.
 const EDGE := 0.14
+## From one rising mote to the next, how far on it starts across and in depth (shares of the spread).
+const STREAM := Vector2(0.381966, 0.755)
+const SCATTER := Vector2(0.754878, 0.56984)
 
 ## The spec with its defaults filled and (for a path) the smoothed line and its running lengths.
 static func prepare(spec: Dictionary) -> Dictionary:
@@ -23,7 +27,7 @@ static func prepare(spec: Dictionary) -> Dictionary:
 	var drift: Array = spec.get("drift", [0.0, 0.0])
 	var prepared := {"mode": str(spec.get("mode", "rise")), "count": maxi(int(spec.get("count", 1)), 1), "rate": float(spec.get("rate", 0.5)),
 		"radius": float(size[0]), "height": float(spec.get("height", 1.0)), "spread": Vector2(float(spread[0]), float(spread[1])),
-		"drift": Vector2(float(drift[0]), float(drift[1])), "wobble": float(spec.get("wobble", 0.0)), "grow": float(spec.get("grow", 1.0)),
+		"drift": Vector2(float(drift[0]), float(drift[1])), "wobble": float(spec.get("wobble", 0.0)), "grow": float(spec.get("grow", 1.0)), "steps": SCATTER if spec.get("scatter", false) else STREAM,
 		"points": PackedVector3Array(), "lengths": PackedFloat32Array(), "total": 0.0}
 	if prepared.mode == "path":
 		var line := smooth(spec.get("path", []))
@@ -81,8 +85,9 @@ static func place(prepared: Dictionary, index: int, t: float, level: float = 1.0
 		var swell := 1.0 + 0.12 * sin(TAU * (u * 3.0 + float(index) * 0.37))
 		return {"offset": _along(prepared, u), "size": radius * 2.0 * swell * _edges(u)}
 	var phase := fposmod(float(prepared.rate) * t + fposmod(float(index) * 0.618034, 1.0), 1.0)
-	var across := fposmod(float(index) * 0.381966 + 0.17, 1.0) * 2.0 - 1.0
-	var depth := fposmod(float(index) * 0.755 + 0.61, 1.0) * 2.0 - 1.0
+	var steps: Vector2 = prepared.steps
+	var across := fposmod(float(index) * steps.x + 0.17, 1.0) * 2.0 - 1.0
+	var depth := fposmod(float(index) * steps.y + 0.61, 1.0) * 2.0 - 1.0
 	var spread: Vector2 = prepared.spread
 	var drift: Vector2 = prepared.drift
 	var wobble := float(prepared.wobble) * sin(TAU * (phase * 1.5 + float(index) * 0.29))

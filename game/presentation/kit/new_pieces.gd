@@ -578,6 +578,10 @@ func set_fog_clear(share: float) -> void:
 	if fog != null: fog.set_clear(share)
 	if cover != null: cover.set_clear(share)
 
+## The cover opened round whoever speaks (id -> global m), nobody any more with {}.
+func open_fog_round(spots: Dictionary) -> void:
+	if cover != null: cover.open_round(spots)
+
 ## The cover's clear pocket round the played pip's spirit (global m), each frame.
 func follow(at: Vector3) -> void:
 	if cover != null: cover.follow(at)

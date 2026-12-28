@@ -292,6 +292,7 @@ const PROP_NONE := {
 	"light_pool": "a pool of light, no body",
 	"waterfall": "water",
 	"boat": "rides the water",
+	"raft": "rides the water",
 	"reeds": "stand in the water",
 	"reed_bed": "stands in the water",
 	"sunken_boat": "lies in the water",

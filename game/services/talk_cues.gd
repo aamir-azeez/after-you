@@ -7,6 +7,7 @@ extends RefCounted
 ##   "still"), "before": an event that makes a "still" line pointless once it has happened, "while": "at_goal" (the live
 ##   pip stands at the lit goal), a true flag of the snapshot or an action on offer ("action:take"), "hook": what to ask the game for before the line
 ##   (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
+##   "louder": decibels the voices of a talk in play are up, beside something loud;
 ##   "then": the lines that answer a bubble at once, each a line like any other without an "on".
 ## "text" may be a list of pages: one tap each in a full talk, one bubble after another in play ("text_without_name" has as
 ## many). pages() turns every page into a line of its own, so nothing after it knows about pages, and takes the action tags out
@@ -34,6 +35,8 @@ const TICK_RATE := 30.0
 const MOVED := 2
 ## The moments of a full talk; every other cue is a line in play.
 const FULL := ["open", "done"]
+## The speaker that is read (presentation/talk/talk_cast.gd).
+const CARD := "card"
 const NEAR := 60
 ## Whether the live pip stands at the lit goal, asked only when a line waits for it (the screen's, it has the simulation).
 var at_goal: Callable
@@ -69,6 +72,8 @@ static func pages(lines: Array) -> Array:
 	var result: Array = []
 	for line: Dictionary in lines:
 		var texts: Array = line.text if line.get("text") is Array else [line.get("text", "")]
+		# A card is read a page at a time, however much is on it.
+		if line.get("speaker") == CARD: texts = ["\n".join(PackedStringArray(texts))]
 		var plain: Variant = line.get("text_without_name", "")
 		var parts: Array = []
 		for index in texts.size():
@@ -79,7 +84,7 @@ static func pages(lines: Array) -> Array:
 			part.text = str(texts[index])
 			if plain is Array: part.text_without_name = str(plain[index]) if index < plain.size() else ""
 			if index > 0:
-				for key: String in ["hook", "needs_answer", "listeners"]: part.erase(key)
+				for key: String in ["hook", "needs_answer", "listeners", "window"]: part.erase(key)
 				part.id = "%s.%d" % [line.get("id", ""), index + 1]
 				part.page_of = line.get("id", "")
 			_untag(part)
@@ -108,6 +113,14 @@ static func _untag(part: Dictionary) -> void:
 ## The lines of the full talk at `moment` ("open" or "done", or a story talk's id), in order.
 func talk(moment: String) -> Array:
 	return _cues.filter(func(cue: Dictionary) -> bool: return str(cue.get("talk", cue.on)) == moment)
+
+## The id of every talk that holds the level.
+func full_ones() -> Array[String]:
+	var ids: Array[String] = []
+	for cue: Dictionary in _cues:
+		var id := str(cue.get("talk", cue.on))
+		if full(cue) and id not in ids: ids.append(id)
+	return ids
 
 ## The held talks the screen starts itself, at `moment` ("open", "stage_open", "stage_done", "before_ending") of `stage`: their ids.
 func held(moment: String, stage: String = "") -> Array[String]:

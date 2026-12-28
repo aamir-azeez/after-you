@@ -5,7 +5,7 @@ extends RefCounted
 ## never noted: a replay leaves them out.
 ##   {"tempers": {"p0": one, "p1": one}, "me": the slot of "orange", "said": [[tick, talk id], ...]}
 ## A turn left before its recording has its hash keeps what was said and done so far in a file beside it, by its turn slot
-## (services/turn_tries.gd): {"said": [...], "did": [event, ...]}.
+## (services/turn_tries.gd): {"said": [...], "did": [event, ...], "owed": the full talk it was left in, when it was}.
 ## Both change while a level plays, so both are written on a worker (services/later_write.gd).
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -41,11 +41,13 @@ func left(slot: String) -> Dictionary:
 	return note if note is Dictionary and note.get("said") is Array and note.get("did") is Array else {}
 
 ## Keeps it, or forgets the slot when there is nothing to keep.
-func leave(slot: String, said: Array, did: Array) -> void:
+func leave(slot: String, said: Array, did: Array, owed: String = "") -> void:
 	var turns := _load_left()
 	var key := slot.sha256_text()
-	if not turns.erase(key) and said.is_empty() and did.is_empty(): return
-	if not said.is_empty() or not did.is_empty(): turns[key] = {"said": said.slice(0, MAX_SAID), "did": did}
+	var kept := not said.is_empty() or not did.is_empty() or not owed.is_empty()
+	if not turns.erase(key) and not kept: return
+	if kept: turns[key] = {"said": said.slice(0, MAX_SAID), "did": did}
+	if not owed.is_empty(): turns[key].owed = owed
 	while turns.size() > MAX_LEFT: turns.erase(turns.keys()[0])
 	LaterWrite.write(_left_path(), JSON.stringify({"schema_version": VERSION, "turns": turns}, "", false))
 

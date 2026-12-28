@@ -167,7 +167,7 @@ var _unconfirmed_hash := ""
 var _bell_rung := false
 const BELL_AFTER := 0.4
 ## Besides a running turn, what Back and the app going away pause.
-const PAUSED_FROM := ["bloom", "drowning", LevelTalk.MODE]
+const PAUSED_FROM := ["bloom", "drowning", LevelTalk.MODE, LevelTalk.TAIL_MODE]
 ## How many pitch steps the worn Bell sound picks between (_bell_variant).
 const BELL_VARIANTS := 8
 var controls: CanvasLayer
@@ -833,6 +833,24 @@ func _presence_badge() -> Label:
 	return badge
 
 
+## What the shown stage opens with and this phone has not had, its film first, then `then`. False when there is none.
+func _play_opening(then: Callable) -> bool:
+	if ending_flow.opens():
+		ending_flow.opening(_after_film.bind(then))
+		return true
+	if not level_talk.opens(): return false
+	level_talk.opening(then)
+	return true
+
+## The opening film is over. The level's opening talk is in it, or comes after it.
+func _after_film(then: Callable) -> void:
+	if level_talk.opens(): level_talk.opening(_opening_over.bind(then))
+	else: _opening_over(then)
+
+func _opening_over(then: Callable) -> void:
+	ending_flow.opened()
+	then.call()
+
 func _show_ready() -> void:
 	refresh_flow.forget_owed_redraw()
 	if level_talk.talking(): level_talk.abandon()
@@ -891,13 +909,8 @@ func _show_ready() -> void:
 	if not _reset_live():
 		return
 	world.present(sim.snapshot(), true)
-	if ending_flow.opens():
-		ending_flow.opening(_show_ready)
-		return
-	if not _talk_waits and level_talk.opens():
-		# Solo goes straight on into the turn; a room comes back to its own card.
-		level_talk.opening(_begin if online_session == null else _show_ready)
-		return
+	# Solo goes straight on from an opening with a talk into the turn; a room comes back to its own card.
+	if not _talk_waits and _play_opening(_begin if online_session == null and (level_talk.opens() or level_talk.has_opening()) else _show_ready): return
 	room_page.ready_card()
 	# A tap still waiting keeps its label on the redrawn button.
 	if _turn_gate != null and _ready_turn_buttons.has(_turn_gate_action): _turn_gate.follow(_ready_turn_buttons[_turn_gate_action])
@@ -1732,12 +1745,10 @@ func _pairs() -> Array:
 func _begin() -> void:
 	if _room_context_lost: return
 	if online_session != null and online_session.busy(): return
-	if _talk_waits:
-		# The talk the lobby held back comes first.
-		_talk_waits = false
-		if level_talk.opens():
-			level_talk.opening(_begin)
-			return
+	# What was left for the lobby comes first: what is said about the stage before, then this one's opening.
+	var waited := _talk_waits
+	_talk_waits = false
+	if _have_stage_talk() or (waited and _play_opening(_begin)): return
 	_watch = {}
 	if not _reset_live():
 		return
@@ -1762,6 +1773,30 @@ func _begin() -> void:
 		if mode == before and not running and not _leaving and not backgrounded:
 			_open_turn()): return
 	_open_turn()
+
+## The stage this player finished whose talk is going on, to be had from the lobby when it was left for that: {"sim" and
+## "checkpoint" it ended with, "next" the checkpoint it led to}. Another checkpoint since (a turn taken back, a level started over) ends it.
+var _stage_talk: Dictionary = {}
+
+## Its talk, in its own world, then on to the turn waiting in the next one. False when none was left.
+func _have_stage_talk() -> bool:
+	var left := _stage_talk
+	if left.is_empty() or str(journey.checkpoint().get("checkpoint_hash", "")) != left.next:
+		_stage_talk = {}
+		return false
+	var stage_id := str(left.sim.snapshot().stage_id)
+	sim = left.sim
+	_restore_ready_world()
+	_present_stage_history(_simulation.stage_by_id(definition, stage_id), left.checkpoint)
+	world.present(sim.snapshot(), true)
+	level_talk.stage_over(stage_id, _after_stage_talk)
+	return true
+
+func _after_stage_talk() -> void:
+	_stage_talk = {}
+	if not _reset_live(): return
+	world.present(sim.snapshot(), true)
+	if not _play_opening(_begin): _begin()
 
 ## A turn's first try first watches the friend's turn up to the hand-off
 ## (_start_watch); every other start goes straight to play.
@@ -1874,6 +1909,7 @@ func _take_over() -> void:
 
 ## A finished room's closing turn has played back: its ending, then the card.
 func _closing_watched() -> void:
+	ending_flow.owe_turn(false)
 	sim = _watch.live
 	_watch = {}
 	_watch_state = {}
@@ -2979,11 +3015,13 @@ func _accept() -> void:
 func _after_accept() -> void:
 	level_talk.keep(str(review.get("recording_hash", "")), _review_said)
 	if journey.chapter_complete(): ending_flow.owe()
+	elif bool(sim.snapshot().get("complete", false)): _stage_talk = {"sim": sim, "checkpoint": checkpoint, "next": str(journey.checkpoint().get("checkpoint_hash", ""))}
 	# The turn is saved or sent before anyone talks about it, so the friend never waits for that.
 	if bool(sim.snapshot().get("complete", false)): level_talk.stage_over(str(review.get("stage_id", "")), _after_talk)
 	else: _after_talk()
 
 func _after_talk() -> void:
+	_stage_talk = {}
 	if _show_turn_saved(): return
 	_after_turn_saved()
 
@@ -3431,23 +3469,29 @@ func _show_completed() -> void:
 	# A finale left for the lobby waits on Continue; a chapter finishing any other way holds nothing back.
 	var held := _finale_held()
 	if not held: _talk_waits = false
+	# Each turn in the look it was played in, before a closing turn plays back as much as before the card.
+	var pairs: Array = _pairs()
+	if not pairs.is_empty(): _dress([pairs[-1].get("a"), pairs[-1].get("b")], true)
 	# A room the friend finished while this screen had it open finished on this
 	# visit too: their closing turn plays back first (when it can), then the
 	# ending, as on the phone that played it.
 	# Its own turn that was still sending when the room opened closed it: no playing it back as theirs.
 	# Any other turn still sending then was earlier: the friend closed the room since.
 	var unsent := online_session != null and not _unconfirmed_hash.is_empty()
-	if not held and unsent and not _ending_due and not _pairs().is_empty() and _pairs()[-1].get("b", {}).get("recording_hash") == _unconfirmed_hash:
+	if not held and unsent and not _ending_due and not pairs.is_empty() and pairs[-1].get("b", {}).get("recording_hash") == _unconfirmed_hash:
 		_note_own_finish()
-	elif not held and online_session != null and (_saw_unfinished or unsent) and not _ending_due and ending_flow.offered():
+	# Left while it was being watched, it is still to come when the room is opened again.
+	elif not held and online_session != null and (_saw_unfinished or unsent or ending_flow.unwatched()) and not _ending_due and ending_flow.offered():
 		_completion_live = true
 		_ending_due = true
 		ending_flow.owe()
+		ending_flow.owe_turn()
 		if _watch_turn(_closing_playback(), true): return
+		ending_flow.owe_turn(false)
+	# Due however it came (an own turn confirmed late on this screen too), so Back to the lobby holds it there.
+	if _ending_due: ending_flow.owe()
 	# A reopened chapter has no live simulation yet. Rebuild its final scene from
 	# the verified recording chain before presenting the completion card.
-	var pairs: Array = _pairs()
-	if not pairs.is_empty(): _dress([pairs[-1].get("a"), pairs[-1].get("b")], true)
 	# Only a chapter finished on this visit (played, or its last turn watched as a
 	# memory) rings the worn Bell sound, not one reopened later.
 	var finished_now := _completion_live
@@ -3817,7 +3861,9 @@ func _pause() -> void:
 	if mode == "drowning":
 		_end_drown_beat()
 		return
-	if mode == "play" and not _persist_draft():
+	# A talk in the middle of a turn comes back with the turn, so that is kept as it stands too.
+	if (mode == "play" or level_talk.in_turn()) and not _persist_draft():
+		if level_talk.talking(): level_talk.abandon()
 		return
 	var previous := mode
 	# An open throw aim waits under the pause, frozen, for Resume (_start_play).
@@ -3844,6 +3890,8 @@ func _show_paused(previous: String) -> void:
 	elif previous == LevelTalk.MODE:
 		level_talk.pause()
 		card.add_child(_action_button("resume", level_talk.resume))
+	elif previous == LevelTalk.TAIL_MODE:
+		card.add_child(_action_button("resume", level_talk.resume_tail))
 	elif previous == "bloom":
 		card.add_child(_action_button("resume", _resume_completion))
 		_add_preview_retry(card, previous)
@@ -4142,7 +4190,7 @@ func _service_world_cover() -> void:
 func frame_demand() -> String:
 	if _world_building: return Frames.LOADING
 	if mode == "loading": return Frames.ACTIVE
-	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE, EndingFlow.MODE]: return Frames.ACTIVE
+	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE, LevelTalk.TAIL_MODE, EndingFlow.MODE]: return Frames.ACTIVE
 	return Frames.CALM
 
 
