@@ -454,6 +454,17 @@ func _names() -> void:
 	_same(letter.call(), ["Maya!", "Bye, " + own.orange_name], "To the blue pip it is from the orange one")
 	phone.friend = "Robin"
 	_same(letter.call(), ["Maya!", "Bye, Robin"], "by the players' names when they have them")
+	# The tag over a pip's words goes by the pip, not by whom the words call orange.
+	var tags := func(slot: String, seats_fixed: bool) -> Dictionary:
+		phone.journey.slot = slot
+		talk._fixed = seats_fixed
+		talk._cast()
+		return talk.tags()
+	_same([tags.call("p0", false), tags.call("p1", false), tags.call("p1", true)], [{"p0": "Maya", "p1": "Robin"}, {"p0": "Robin", "p1": "Maya"}, {"p0": "Robin", "p1": "Maya"}], "Each pip's tag is its own player's name")
+	phone.friend = ""
+	_same([tags.call("p0", false), tags.call("p1", false)], [{"p0": "Maya", "p1": own.blue_name}, {"p0": own.orange_name, "p1": "Maya"}], "and the list's while it has none")
+	phone.friend = "Robin"
+	tags.call("p1", false)
 	phone.friend = ""
 	phone.pollen_scope = func() -> Dictionary: return {}
 	_same(letter.call(), [own.blue_name + "!", "Bye, " + own.orange_name], "With no names at all the blue pip is still the one it is to")

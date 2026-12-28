@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_layer()
 	_seats()
 	_pictures()
+	_marks()
 	_cues()
 	_check(not Index.STORY, "The game ships with the story off")
 	var told: Array = []
@@ -96,6 +97,25 @@ func _pictures() -> void:
 	var again := {"kind": "window", "look": "lid", "at": 2}
 	lines = TalkScript.lines(Layer.told(talk, {"pictures": {"open": [again, {}, {"kind": "film", "look": "run"}]}}))
 	_same([lines[1].picture.look, lines[2].get("window"), lines[2].id.get_slice(".", 0)], ["run", again, "open"], "A picture said to be up at a line is no picture of the script's")
+
+## A story that goes by marks finds its lines wherever the words have moved to.
+func _marks() -> void:
+	var said := func(mark: String) -> Dictionary: return {"speaker": "elder", "text": ["z"], "mark": mark} if not mark.is_empty() else {"speaker": "elder", "text": ["z"]}
+	var story := {"pictures": {"open": [{"kind": "film", "look": "run", "mark": "a"}, {"kind": "film", "look": "again", "mark": "b"}, {"kind": "window", "look": "lid", "at": "c"}, {"kind": "film", "look": "moved", "at": "d"}, {"kind": "film", "look": "gone", "mark": "nobody"}]},
+		"airs": {"open": [{"tint": "000000"}, {"from": "c", "quiet": true}, {"from": "nobody"}]}, "places": {"open": {"hook": "ask", "hook_at": "c", "hook_to": "e"}}}
+	var picture := func(mark: String) -> Dictionary: return {"picture": "x", "mark": mark}
+	for extra in 3:
+		var more: Array = range(extra).map(func(_line: int) -> Dictionary: return said.call(""))
+		var talk := {"scenes": [{"trigger": "open", "lines": more + [{"choice": "orange", "options": [{"text": "a", "leads_to": [picture.call("b"), said.call("d")]}]}, {"picture": "nothing draws it"}, picture.call("a"), said.call("c"), said.call("e")]}]}
+		var told := Layer.told(talk, story)
+		var lines: Array = told.scenes[0].lines
+		var answer: Array = lines[extra].options[0].leads_to
+		_same([answer[0].look, answer[1].look, answer.size(), lines[extra + 1].has("look"), lines[extra + 2].look, lines[extra + 3].window.look, lines.size()], ["again", "moved", 3, false, "run", "lid", extra + 5], "Each is where its mark is, %d lines further on" % extra)
+		_same(told.airs.open.map(func(air: Dictionary) -> int: return int(air.get("from", 0))), [0, extra + 3], "and so is what is in the air")
+		var cued := TalkScript.lines(told)
+		_same(cued.filter(func(line: Dictionary) -> bool: return line.has("hook")).map(func(line: Dictionary) -> String: return str(line.get("mark", ""))), ["c"], "and what the game is asked for")
+		_same(cued.back().get("page_of"), cued[-2].id, "with the lines that go with it")
+	_same(Layer.told({"scenes": [{"trigger": "open", "lines": [{"picture": "x", "mark": "a"}, picture.call("b")]}]}, {"pictures": {"open": [{"kind": "film", "look": "one"}, {"kind": "film", "look": "two"}]}}).scenes[0].lines.map(func(line: Dictionary) -> String: return line.look), ["one", "two"], "A story that goes by their order doesn't mind the marks")
 
 func _state(x: int, more: Dictionary = {}) -> Dictionary:
 	return {"stage_id": "one", "turn_number": 1, "active_slot": "p0", "players": {"p0": {"x": x, "z": 0, "surface_id": "a"}, "p1": {"x": 500, "z": 0, "surface_id": "a"}}, "events": []}.merged(more, true)

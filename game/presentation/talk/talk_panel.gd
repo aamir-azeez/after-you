@@ -23,6 +23,8 @@ const COUNT_SIZE := 25
 
 var reduced := false
 var sticker: Control
+## () -> {slot: the name of its player} (talk_cast.gd who()).
+var players: Callable
 var words := Label.new()
 var answers := Answers.new()
 var _root := Control.new()
@@ -84,7 +86,7 @@ func place() -> Rect2:
 
 ## `count`: [which line this is, of how many], or [] for none.
 func say(id: String, mood: String, text: String, replies: Array, count: Array = []) -> void:
-	var who := Cast.who(id)
+	var who := Cast.who(id, players.call() if players.is_valid() else {})
 	_open = true
 	# The name, the face and the first words change together.
 	sticker.show_speaker(id, mood)

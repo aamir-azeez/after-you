@@ -19,6 +19,7 @@ const RIGHT := 850.0
 const LEFT := 150.0
 const TOP := 150.0
 const WORDS := 46
+const NAME := 34
 const TALL := 200.0
 const SECONDS := 0.5
 
@@ -33,6 +34,8 @@ var _open := false
 var _side := 1.0
 ## The camera is still on its way: no name and no words yet.
 var _waiting := false
+## () -> {slot: the name of its player} (talk_cast.gd who()).
+var players: Callable
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -42,7 +45,7 @@ func _init() -> void:
 	paint.shader.code = SHADE
 	shade.material = paint
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for item: Array in [[_name, 34, Cast.heading()], [words, WORDS, Cast.body()]]:
+	for item: Array in [[_name, NAME, Cast.heading()], [words, WORDS, Cast.body()]]:
 		var label: Label = item[0]
 		label.add_theme_font_override("font", item[2])
 		label.add_theme_font_size_override("font_size", item[1])
@@ -58,10 +61,11 @@ func _init() -> void:
 
 ## `side`: 1 with the words on the right, -1 on the left.
 func say(id: String, text: String, side: float) -> void:
-	var who := Cast.who(id)
+	var who := Cast.who(id, players.call() if players.is_valid() else {})
 	_open = true
 	_side = side
 	_name.text = who.name
+	_name.add_theme_font_size_override("font_size", Cast.fitted(_name.get_theme_font("font"), who.name, Vector2(COLUMN, 46.0), NAME, 18))
 	_name.add_theme_color_override("font_color", who.light)
 	words.text = text
 	words.add_theme_font_size_override("font_size", Cast.fitted(words.get_theme_font("font"), text, Vector2(COLUMN, TALL), WORDS, 26))

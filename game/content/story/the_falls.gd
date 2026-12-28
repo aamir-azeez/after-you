@@ -4,8 +4,8 @@ extends RefCounted
 ## Where the clerk works across the pool, on his platform.
 const CLERK := [14237, -70]
 
-## The otter on the island, facing whoever comes over the stones.
-const ISLE := {"at": [1700, 430], "surface": "isle", "yaw": -30}
+## The otter on the island, with her face to the wall.
+const ISLE := {"at": [1700, 430], "surface": "isle", "yaw": 180}
 const WRAPS := {"item": "pipsport", "part": "Parcel"}
 
 const DATA := {
@@ -65,9 +65,9 @@ const DATA := {
 		"falls_3": {"on": "spot", "at": [7380, 0], "near": 620, "both": true, "stage": "behind-the-falls", "louder": 6.0},
 	},
 	"pictures": {
-		"open": [{"kind": "film", "look": "falls_film_1"}],
-		"falls_1": [{"kind": "film", "look": "falls_film_2"}],
-		"before_ending": [{"kind": "film", "look": "falls_film_3"}, {"kind": "film", "look": "falls_film_4"}],
-		"done": [{"kind": "film", "look": "falls_film_5"}, {"kind": "film", "look": "falls_film_6"}],
+		"open": [{"kind": "film", "look": "falls_film_1", "mark": "m1"}],
+		"falls_1": [{"kind": "film", "look": "falls_film_2", "mark": "m2"}],
+		"before_ending": [{"kind": "film", "look": "falls_film_3", "mark": "m4"}, {"kind": "film", "look": "falls_film_4", "mark": "m5"}, {"kind": "film", "look": "falls_film_4", "mark": "m6"}],
+		"done": [{"kind": "film", "look": "falls_film_5", "mark": "m7"}, {"kind": "film", "look": "falls_film_6", "mark": "m8"}],
 	},
 }

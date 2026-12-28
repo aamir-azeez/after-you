@@ -4287,11 +4287,9 @@ const PIP_SCHOOL_STAGE_4_HINT_A := "Hold the plate so the plank stays down."
 const PIP_SCHOOL_STAGE_4_HINT_B := "Take the basket to {elder_short}'s bench."
 const PIP_SCHOOL_KEEPSAKE_NAME := "School bell"
 const PIP_SCHOOL_KEEPSAKE_ACTION := "Ring the bell"
-# Talks (presentation/level_talk.gd): the buttons, and the name tags of the pips. The words themselves are the level's data.
+# Talks (presentation/level_talk.gd): the buttons, and the tag of both pips speaking at once. The words themselves are the level's data.
 const TALK_SKIP := "Skip"
 const TALK_GO_ON := "Tap to continue"
-const TALK_ORANGE := "Orange pip"
-const TALK_BLUE := "Blue pip"
 const TALK_BOTH := "Both pips"
 ## The stamp book (presentation/stamp_book/).
 const STAMP_BOOK := "Pipsport"

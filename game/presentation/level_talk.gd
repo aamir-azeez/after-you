@@ -444,6 +444,11 @@ func called() -> Dictionary:
 func called_here() -> Dictionary:
 	return _called(_friend_name(), _mine(), _mine())
 
+## The name on each pip's tag as it speaks, by slot, whoever the words call orange.
+func tags() -> Dictionary:
+	var said := _called(_friend, _me, "p0")
+	return {"p0": said.orange_name, "p1": said.blue_name}
+
 ## A line that stands on the screen while a turn is played, with the names in it. Asked for every tick, so they are read once a turn.
 func standing(text: String) -> String:
 	if not CastNames.names_pip(text): return text
@@ -852,6 +857,7 @@ func _open(lines: Array, visiting := false) -> void:
 	view.reduced = bool(host.settings.get("reduced_motion", false))
 	view.soundscape = host.soundscape
 	view.sounds = _sounds
+	view.players = tags
 	view.add_to_group(TalkShot.TalkCamera.SCREEN)
 	host.overlay.add_sibling(view)
 	host.overlay.get_parent().move_child(view, host.overlay.get_index())

@@ -65,7 +65,7 @@ func _run() -> void:
 func _the_list() -> void:
 	var listed: Dictionary = CastNames.names()
 	for id: String in TalkCast.WHO:
-		if TalkCast.WHO[id].has("name"): continue
+		if TalkCast.WHO[id].has("name") or TalkCast.WHO[id].has("called"): continue
 		_check(listed.has(id), "%s talks, so the list has a name for them" % id)
 		_same(TalkCast.who(id).name, CastNames.tag(id), "%s's name tag comes from the list" % id)
 	for id: String in listed:
@@ -273,9 +273,22 @@ func _longest_names() -> void:
 		for _frame in 3: await process_frame
 		_check(panel._plank.get_rect().encloses(panel.words.get_rect()), "A panel with %d replies holds it: %s in %s" % [replies.size(), panel.words.get_rect(), panel._plank.get_rect()])
 		panel.free()
+	var tagged := TalkPanel.new(TalkSticker.new())
+	root.add_child(tagged)
+	tagged.players = func() -> Dictionary: return {"p0": widest}
+	tagged.say("p0", "normal", "Hello.", [{"text": "Yes"}])
+	tagged._up = 1.0
+	tagged._place()
+	_same(tagged._tab_text.text, widest, "A pip's tag is its player's name")
+	_check(tagged._tab.position.x + tagged._tab.size.x < tagged._plank.position.x + tagged._plank.size.x, "and the longest one stays on the plank")
+	tagged.say("p1", "normal", "Hello.", [])
+	_same(tagged._tab_text.text, CastNames.called().blue_name, "A pip with no player's name has the list's")
+	tagged.free()
 	var moment := TalkMoment.new()
 	root.add_child(moment)
+	moment.players = func() -> Dictionary: return {"p0": widest}
 	moment.say("p0", long, 1.0)
+	_check(moment._name.text == widest and moment._name.get_line_count() == 1, "A moment's name stays on its line")
 	moment._amount = 1.0
 	moment._place()
 	await process_frame
