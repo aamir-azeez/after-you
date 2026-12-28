@@ -96,6 +96,8 @@ var _swing_braked: Dictionary = {}
 ## Low gravity: how high each pip was as the tick began.
 var _low_was: Dictionary = {}
 var _low_bumped := false
+## Whether the pips go through each other this tick (low_gravity.gd passing).
+var _low_passes := false
 
 func _init() -> void:
 	simulation_version = CURRENT_SIMULATION_VERSION
@@ -313,17 +315,18 @@ func _deck_meets(surface: String, height: int) -> bool:
 func _rides(surface: String) -> bool:
 	return _stops.has(surface)
 
-## Low gravity: a pip in the air or on a prop meets the other's body wherever they are at one height.
+## Low gravity: a pip in the air goes through the other; one on a prop meets its body wherever they are at one height.
 func _level_with(a: Dictionary, b: Dictionary) -> bool:
+	if not _low.is_empty() and LowGravity.passing(self): return false
 	if not _low.is_empty() and (LowGravity.aloft(a) or LowGravity.aloft(b)): return LowGravity.abreast(self)
 	return super._level_with(a, b)
 
-## There the live pip slips aside by itself (LowGravity.settle).
+## There the live pip slips aside, or is eased out, by itself (LowGravity.settle).
 func _give_way(heading: Vector2i) -> void:
 	if _low.is_empty() or not LowGravity.aloft(_players[active_slot]): super._give_way(heading)
 
 func _make_room(frames: Dictionary) -> void:
-	if _low.is_empty() or not (LowGravity.aloft(_players[active_slot]) or LowGravity.aloft(_players[memory_slot])): super._make_room(frames)
+	if _low.is_empty() or not (LowGravity.passing(self) or LowGravity.aloft(_players[active_slot]) or LowGravity.aloft(_players[memory_slot])): super._make_room(frames)
 
 func _rides_apart(a: Dictionary, b: Dictionary) -> bool:
 	if _decks.is_empty() or str(a.surface_id) == str(b.surface_id): return false
@@ -697,9 +700,9 @@ func snapshot() -> Dictionary:
 		# The pieces rules: what each pip carries on its back.
 		if _carrying:
 			for slot: String in value.players: value.players[slot]["carrying"]=CarriedItems.held_by(_mechanisms.items,slot)
-		# Low gravity: what each pip would come down on (null over nothing), for its landing shadow.
+		# Low gravity: what each pip is over, stands on and comes down on, for its shadow and its landing mark.
 		if not _low.is_empty():
-			for slot: String in value.players: value.players[slot]["ground"]=LowGravity.ground(self,slot)
+			for slot: String in value.players: value.players[slot].merge(LowGravity.landing(self,slot))
 			# Finish says to land first, where the turn could end but for the flight.
 			value["lands_first"]=LowGravity.flying(_players[active_slot]) and not finished and (role=="a" or tick<replay_ticks() or pass_allowed)
 	return value

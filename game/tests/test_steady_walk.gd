@@ -112,8 +112,8 @@ func _jump() -> void:
 	# A running jump up and down again on the yard, then one turned in the air, then one held at the yard's edge.
 	rig.put(Vector2i(-600, 300), "yard")
 	await rig.walk(Vector2(1, 0), 8)
-	var run: Array = await rig.walk(Vector2(1, 0), 90, true)
-	var turned: Array = await rig.walk(Vector2(-1, 0), 14, true) + await rig.walk(Vector2(0, -1), 80)
+	var run: Array = await rig.walk(Vector2(1, 0), 60, true)
+	var turned: Array = await rig.walk(Vector2(-1, 0), 14, true) + await rig.walk(Vector2(0, -1), 16) + await rig.walk(Vector2(0, 1), 40)
 	for jump: Array in [["A running jump", run], ["A jump turned in the air", turned]]:
 		_check(jump[1].any(func(row: Dictionary) -> bool: return row.up) and not jump[1].back().up, "%s goes up and comes down" % jump[0])
 		_faces_stick(jump[1], jump[0])

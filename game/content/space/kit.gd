@@ -31,7 +31,7 @@ const SOLIDS := {
 	"shrooms": [[-5, -6, 20, 42], [24, 10, 14, 27], [-27, 13, 11, 19]],
 	"patch_rocket": [[0, 0, 50, 140], [0, 0, 36, 186], [0, 0, 16, 226]],
 	"mouse_hole": [[0, 0, 28, 17]],
-	"glass_garden": [[0, 0, 52, 44], [0, 0, 38, 68], [0, 0, 18, 86]],
+	"glass_garden": [[0, 0, 52, 44], [0, 0, 38, 66], [0, 0, 30, 76], [0, 0, 18, 86]],
 	"wash_line": [[-98, 0, 7, 140], [98, 0, 7, 140]],
 	"whirligig": [[0, 0, 9, 105]],
 	"moon_cottage": [[0, 0, 80, 92], [0, 0, 58, 116], [0, 0, 30, 136]],
@@ -40,8 +40,9 @@ const SOLIDS := {
 	"cloud": [[0, 0, 26, 25], [32, 3, 18, 17], [-31, 4, 16, 16]],
 	"parasol": [[0, 0, 9, 120], [0, 0, 74, 152, 1], [0, 0, 34, 172, 1]],
 	"sunflower": [[0, 0, 8, 80]],
-	"glasshouse": [[0, 0, 52, 34], [0, 0, 40, 54], [0, 0, 24, 66], [0, 0, 10, 70]],
 }
+## Round tops, stood on where they are drawn: [its foot's radius and height, the dome's radius and how high it rises over the foot].
+const DOMES := {"glasshouse": [55, 12, 52, 58]}
 ## Lines ("from", "to"), as a row of circles: [half the width, top].
 const LINES := {"hedge": [18, 48], "stone_wall": [14, 30], "fence": [5, 37], "star_fence": [5, 40]}
 ## Walked through, over or under: nothing to stand on.
@@ -86,6 +87,7 @@ static func solid(spec: Dictionary) -> Array:
 			circles.append([roundi(at.x), roundi(at.y), radius, roundi(float(LINES[kind][1]) * (size if kind != "stone_wall" else 1.0))])
 		return circles
 	if kind == "cottage": return _roof(size)
+	if DOMES.has(kind): return _dome(DOMES[kind], size)
 	var turn := deg_to_rad(float(spec.get("rot", 0.0)))
 	var found: Array = []
 	for circle: Array in SOLIDS.get(kind, Sets.row(kind).get("solid", [])):
@@ -103,6 +105,21 @@ static func _roof(size: float) -> Array:
 	var found: Array = []
 	for column in range(-3, 4):
 		for row in range(-1, 2): found.append([roundi(column * 24.7 * size), roundi((row * 42.0 + 2.0) * size), roundi(23.5 * size), roundi((195.0 - absi(column) * 21.0) * size)])
+	return found
+
+## A dome as rings one inside the other, each as high as the glass is a foot's half width in from where a pip stands on it, give or
+## take half a DOME_STEP.
+const DOME_STEP := 8.0
+const FOOT := 6.0
+
+static func _dome(row: Array, size: float) -> Array:
+	var found: Array = [[0, 0, roundi(float(row[0]) * size), roundi(float(row[1]) * size)]]
+	var high := float(row[3]) * size
+	var top := high
+	while top > high * 0.4:
+		var out := float(row[2]) * size * sqrt(1.0 - pow((top - DOME_STEP / 2.0) / high, 2.0))
+		found.append([0, 0, maxi(1, roundi(out + FOOT - Solid.BODY_CM)), roundi(float(row[1]) * size + top)])
+		top -= DOME_STEP
 	return found
 
 ## A stage's props and builds that stand on a floor, each with its "solid": what the simulation stands pips on.

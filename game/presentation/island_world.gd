@@ -1103,12 +1103,12 @@ func update_spirit_attention() -> void:
 	for role: String in actors:
 		var actor: SpiritVisual=actors[role]
 		actor.set_expression_role(role)
-		var partner: Node3D=null
+		var partner: SpiritVisual=null
 		for other: String in actors:
 			if other!=role and actors[other].visible:
 				partner=actors[other]
 				break
-		actor.set_partner_offset(actor.to_local(partner.global_position) if partner!=null else Vector3.ZERO,actor.visible and partner!=null)
+		actor.set_partner_offset(actor.to_local(partner.global_position+Vector3(0,partner.hop_lift if partner.hop_true else 0.0,0)) if partner!=null else Vector3.ZERO,actor.visible and partner!=null)
 
 func finish_spirit_motion() -> void:
 	# Both spirits greet in the same frame; their pair shares one sound.
@@ -1351,14 +1351,15 @@ func _process(delta: float) -> void:
 		actor.travel_target=target
 		_tell_stick(role,actor)
 		var ridden := actor.position-previous
-		if low_hops.apply(actor,role,target,weight):
+		if low_hops.apply(actor,role,target,weight,delta):
 			actor.advance_motion(LowHops.drift(actor.position-previous-ridden,delta),delta,reduced_motion,false)
 			continue
 		actor.position=actor.position.lerp(target,weight)
 		if not low_hops.has(role): stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
-		actor.footing=lerpf(actor.footing,footing_at(actor.global_position),weight)
+		actor.footing=lerpf(actor.footing,footing_at(actor.global_position)-low_hops.dip(role,actors),weight)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	_stick_age+=delta
+	low_hops.mark(actors,delta,reduced_motion)
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()
 	# Thrown things fly on (the seed among them), then the seed rests or rides.

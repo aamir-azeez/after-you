@@ -81,13 +81,13 @@ static func source() -> Dictionary:
 		"bridges": [{"id": "step", "rect_cm": [2160, 60, 2280, 160], "from_surface": "wing", "to_surface": "shoulder", "height_cm": STEP}],
 		"stages": [
 			{"id": "catch",
-				"throws": [_throw("near-throw", [530, 210], "moss", 0, "bank-ring", 50), _throw("far-throw", [910, 360], "bank", BANK, "wing-ring", 50)],
+				"throws": [_throw("near-throw", [530, 210], "moss", 0, "bank-ring", 50), _throw("far-throw", [910, 360], "bank", BANK, "wing-ring", 45)],
 				"current_legs": [_back("bank-ring", "found"), _back("wing-ring", "bank-rest")],
 				"blocks": [
 					{"block": "raw", "gates": [{"route_id": "step", "when": {"any": []}}]},
 					{"block": "ring_bell", "id": "wing-goal", "at": [1840, -70], "surface": "wing", "owner": "p0", "height": WING, "radius": 60, "plate": true, "when": {"item_id": "egg", "carried": true}}]},
 			{"id": "over-her-back",
-				"throws": [_throw("up-throw", [1990, 80], "wing", WING, "shoulder-ring", 80), _throw("over-throw", [2330, 10], "shoulder", SHOULDER, "tail-ring", 72)],
+				"throws": [_throw("up-throw", [1990, 80], "wing", WING, "shoulder-ring", 80), _throw("over-throw", [2330, 10], "shoulder", SHOULDER, "tail-ring", 55)],
 				"current_legs": [_back("shoulder-ring", "wing-rest"), _back("tail-ring", "shoulder-rest")],
 				"blocks": [
 					{"block": "relay_lever", "lever": {"id": "step-lever", "at": [2215, -10], "surface": "shoulder", "owner": "p0", "height": SHOULDER}, "routes": ["step"]},

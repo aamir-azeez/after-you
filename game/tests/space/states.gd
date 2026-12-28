@@ -21,7 +21,7 @@ const Reach = preload("res://tests/space/reach.gd")
 const LOOK := 6
 const LOOKS := 60
 ## The ticks from a press to the earliest landing on something not lower.
-const HOP := 36
+const HOP := 24
 ## cm a tick: the fastest a pip goes (walking), and what it surely makes on its way (steering round things).
 const FAST := 8.0
 const SURE := 5.0
@@ -100,7 +100,7 @@ func _init(on: RefCounted, boosts: Dictionary, climbs: Dictionary) -> void:
 		else: _walls.append([_rect(box.rect), LowGravity.SKY])
 	for drum: Dictionary in low.drums:
 		# The engine keeps other stages' things too: one with no floor under it here hangs over the void.
-		if _carried_by([drum.x, drum.z, drum.x, drum.z], int(drum.top)): _add(LowGravity.ON + str(drum.id), [drum.x, drum.z, drum.x, drum.z], int(drum.radius), int(drum.top), false)
+		if not drum.has("hidden") and _carried_by([drum.x, drum.z, drum.x, drum.z], int(drum.top)): _add(LowGravity.ON + str(drum.id), [drum.x, drum.z, drum.x, drum.z], int(drum.radius), int(drum.top), false)
 	_still = names.size()
 	for floor: Dictionary in low.floors: _walls.append([_rect(floor.rect), int(floor.top)])
 	for entry: Array in sim._platforms: _add(str(entry[0].id), entry[1][0].rect_cm, 0, int(entry[1][0].height_cm), true)
@@ -182,6 +182,9 @@ func _add_spot(thing: Dictionary, title: String) -> void:
 
 # --- Reach between two tops ---
 
+## How much further off its middle a friend's head is still landed on than a top off its edge.
+const HEAD_CM := float(LowGravity.HEAD_CATCH_CM - LowGravity.TOP_GRIP_CM)
+
 ## The furthest across a jump goes to something `up` higher: surely, or perhaps.
 func _far(up: int, sure: bool) -> float:
 	var known: Dictionary = _across[int(sure)]
@@ -213,7 +216,7 @@ func _drift(down: int) -> float:
 
 ## Whether a pip with full hands may glide from floor `here` down to `there`, each [Rect2, top]: an edge lets go only where one of
 ## `under` ([[Rect2, top], ...]) lies just past it, and the pip goes straight out for a moment before it can steer
-## (LowGravity._step_off).
+## (LowGravity._leans_out).
 func _glides(here: Array, there: Array, round: float, under: Array) -> bool:
 	var ticks := LowGravity._fall_ticks(low, int(here[1]) - int(there[1])) + 1
 	var fast := LowGravity.SPEED / 10.0
@@ -888,7 +891,7 @@ func _off_heads(state: Array, world: World, slot: int, sure: bool) -> Array:
 	var known: Dictionary = {}
 	for step: Array in steps:
 		var head: int = int(_where(world, step[0])[1]) + LowGravity.HEAD_CM
-		if not mine.keys().any(func(top: int) -> bool: return _jumps(_where(world, top)[0], _round[top], _where(world, top)[1], step[1], _round[step[0]], head, sure)): continue
+		if not mine.keys().any(func(top: int) -> bool: return _jumps(_where(world, top)[0], _round[top], _where(world, top)[1], step[1], _round[step[0]] + (0.0 if sure else HEAD_CM), head, sure)): continue
 		for top in range(names.size()):
 			if mine.has(top) or might.has(top) or known.has(top) or world.shut.has(top): continue
 			var there := _where(world, top)
@@ -914,19 +917,19 @@ func _boards_flier(world: World, mine: Dictionary, top: int, at: Rect2, zone: Re
 	var head: int = int(_where(world, top)[1]) + LowGravity.HEAD_CM
 	for from: int in mine:
 		var here := _where(world, from)
-		var most: int = int(low.ticks) / 2 + LowGravity.TOP_TICKS
+		var most: int = int(low.up) + LowGravity.TOP_TICKS
 		var last := most
-		while last > 0 and LowGravity.rise(low, mini(last, int(low.ticks) / 2)) > int(here[1]) + int(low.rise) + Reach.MARGIN_UP_CM - head: last -= 1
+		while last > 0 and LowGravity.rise(low, mini(last, int(low.up))) > int(here[1]) + int(low.rise) + Reach.MARGIN_UP_CM - head: last -= 1
 		var met := at.grow(_round[top] + last * LowGravity.SPEED / 10.0).intersection(zone.grow((most - last) * LowGravity.SPEED / 10.0))
-		if _jumps(here[0], _round[from], here[1], met, 0.0, head, false): return true
+		if _jumps(here[0], _round[from], here[1], met, HEAD_CM, head, false): return true
 	return false
 
 ## Where a pip that jumps from `at` on `top` can be while the jump is one its friend jumps off, for each top it can come down on: as
-## far as it gets by then, and no farther from where it lands than it still flies. The friend is taken along while it squats.
+## far as it gets by then, and no farther from where it lands than it still flies.
 func _tops_of_flights(world: World, top: int, at: Rect2) -> Array:
-	var half: int = int(low.ticks) / 2
+	var half: int = low.up
 	var pace := LowGravity.SPEED / 10.0
-	var late := LowGravity.TOP_TICKS + LowGravity.HopPath.SQUAT_TICKS
+	var late := LowGravity.TOP_TICKS + 1
 	var out := at.grow(_round[top] + (half + late) * pace + Reach.MARGIN_CM)
 	# There and back, turning on the way.
 	var found: Array = [at.grow(_round[top] + (half - LowGravity.SPEED / LowGravity.STEER) * pace + LowGravity.SPEED / LowGravity.STEER * pace / 2.0 + Reach.MARGIN_CM)]

@@ -164,6 +164,11 @@ signal feeling_began(cue: String)
 var hop_busy := false
 ## A jump in low gravity (kit/low_hops.gd): its height is the pip's real one, so Reduce motion keeps all of it.
 var hop_true := false
+## How much that jump squashes (over 0) or stretches (under 0) the body, and how far it tips forward (radians).
+var hop_give := 0.0
+var hop_tip := 0.0
+## Its friend stands on its head, or jumps on it or close by it (kit/low_hops.gd): its name is put away.
+var topped := false
 ## A landing squash this young (s) is not cut short by a lighter one.
 const SQUASH_HOLD := 0.2
 ## How much of the hop Reduce motion keeps: a tiny lift, no squash.
@@ -491,6 +496,9 @@ func reset_motion(reduced_motion: bool = _reduced_motion) -> void:
 	hop_squat=false
 	hop_busy=false
 	hop_true=false
+	hop_give=0.0
+	hop_tip=0.0
+	topped=false
 	throw_age=THROW_DURATION
 	release_age=RELEASE_SETTLE_DURATION
 	reunion_age=REUNION_DURATION
@@ -908,7 +916,8 @@ func _apply_pose(amount: float) -> void:
 	var squash := compression*0.18-hop*0.035-launch*0.065
 	if not _reduced_motion:
 		# Down into the take-off (and down from a landing) while moving; an airborne pip stretches a little.
-		squash+=hop_crouch*(1.0 if hop_squat else motion_blend)*float(StoneHops.FEEL.crouch)-minf(hop_lift/0.16,1.0)*0.05
+		squash+=hop_crouch*(1.0 if hop_squat else motion_blend)*float(StoneHops.FEEL.crouch)+(hop_give if hop_true else -minf(hop_lift/0.16,1.0)*0.05)
+		upper_body.rotation.x+=hop_tip
 		squash+=cheer.z*(1.0-amount)
 	# A ride's hop: crouch to take off, stretch with the feet tucked, squash to land.
 	var ride_tuck := 0.0
