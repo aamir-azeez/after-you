@@ -151,6 +151,16 @@ func _ride() -> void:
 		seen.append(foam.shown[0])
 		_check(absf(host.position.y + foam.at[0].y - WaterlineFoam.FOAM_LIFT) < SLACK, "The ring stays on the surface (keel %.3f)" % keel)
 	_check(seen[0] == 0.0 and seen[1] == 1.0 and seen[2] > 0.0 and seen[2] < 1.0 and seen[3] == 0.0 and seen[4] == 1.0, "Above, afloat, half under, under, up again: %s" % str(seen))
+	# A thin thing with a small mark on top, asked for a cut up at the mark, is still cut through its own body.
+	var mark := MeshInstance3D.new()
+	var dot := BoxMesh.new()
+	dot.size = Vector3(0.05, 0.02, 0.05)
+	mark.mesh = dot
+	mark.position.y = 0.11
+	body.add_child(mark)
+	mark.position.y = 0.06
+	var low: RefCounted = WaterlineFoam.afloat(host, Vector2(0.4, 0.2), 0.2, Vector2.ZERO, 0.11, ["Body"])
+	_check(low.size[0].is_equal_approx(Vector2(0.4, 0.2)), "A cut asked over the hull's middle is taken at its middle: %s" % low.size[0])
 	host.free()
 
 ## A SINK: the foam shows by how far the part's top breaks the surface; a part that never touches the water builds nothing.

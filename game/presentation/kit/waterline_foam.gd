@@ -247,6 +247,9 @@ static func afloat(parent: Node3D, footprint: Vector2, roundness: float = 0.3, c
 		for entry: Array in meshes: box = box.merge((entry[1] as Transform3D) * (entry[0] as Mesh).get_aabb())
 		foam.top = box.end.y
 		foam.foot = box.position.y
+		# Never over the hull's middle: a thin thing riding low would be cut through what stands on it (a book's
+		# crest), and its ring would hide under it.
+		if not is_nan(slice): slice = minf(slice, (foam.top + foam.foot) * 0.5)
 	var outline := {} if is_nan(slice) else HullOutline.of(parent, slice, only)
 	if outline.is_empty(): foam.ring(Vector3(centre.x, FOAM_LIFT, centre.y), footprint, roundness, 1.0)
 	else: foam.hull(Vector3(0.0, FOAM_LIFT, 0.0), outline, Vector2.ONE, 0.0, 1.0)
