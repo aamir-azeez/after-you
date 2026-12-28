@@ -106,7 +106,7 @@ func place(at: Vector2, delta := 0.0) -> void:
 	position = body - pivot_offset * (1.0 - _scale)
 	_look.point(tip)
 
-## Along with its speaker, whose place for it is `place_now`, only as far as it takes for them to be under it again: one who walks
+## Along with its speaker, whose place for it is `place_now`, no further than it takes for them to be under it again: one who walks
 ## to and fro below it, or a view that swings, moves it nowhere.
 func _come_along(place_now: Vector2, delta: float) -> void:
 	var holds := Vector2(maxf(HOLDS.x, size.x * 0.5), HOLDS.y) * _scale
