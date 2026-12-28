@@ -458,6 +458,8 @@ static func bake_path(chapter_key: String, stage_id: String) -> String:
 ## Lays a pipe for every pair of `view` (the stage's plan) and bakes them. The
 ## routes come from the bake file `bake_file` when it was made from this very
 ## stage (its digest), else from the router (logged once in a debug build).
+## A stage with letters and no pipe to lay still loads its bake, for the places
+## of its letter tiles (baked_tags).
 func build(view: Dictionary, bake_file := "") -> void:
 	clear()
 	if _world == null or _world.get("terrain") == null: return
@@ -467,7 +469,7 @@ func build(view: Dictionary, bake_file := "") -> void:
 	var skips := _skips
 	var shown := shown_by(_world)
 	var pairs := pairs_of(view, skips, shown)
-	if pairs.is_empty(): return
+	if pairs.is_empty() and PairTags.pairs_of(view).is_empty(): return
 	timing = {}
 	var clock := Time.get_ticks_msec()
 	digest = _digest(view, skips, shown)
@@ -478,7 +480,7 @@ func build(view: Dictionary, bake_file := "") -> void:
 	_surfaces = {"floors": _floors(view), "decks": LinkChooser.decks(view), "water": LinkChooser.water_of(_world.get("waters"))}
 	_shown_controls = {}
 	for shown_pair: Array in shown: _shown_controls[str(shown_pair[0])] = true
-	if not (use_bakes and not bake_file.is_empty() and _load_bake(bake_file, radius, view)):
+	if not (use_bakes and not bake_file.is_empty() and _load_bake(bake_file, radius, view)) and not pairs.is_empty():
 		var router := _router(view, radius)
 		var spent: Dictionary = timing
 		spent["router"] = Time.get_ticks_msec() - clock

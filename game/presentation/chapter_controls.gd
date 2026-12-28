@@ -292,14 +292,15 @@ static func _friend_slot(state: Dictionary) -> String:
 	return ""
 
 ## The letter of the input the live pip is at, asked of the shown world's pair
-## tags (kit/pair_tags.gd prompt()): inside the action button's left end, or
-## alone in that spot at a pad, which has no button. None while the memory's
-## wait holds that spot, or out of play.
+## tags (kit/pair_tags.gd prompt()): inside the action button's left end, alone
+## in that spot at a pad, which has no button, or beside a button that is up for
+## something else. None while the memory's wait holds that spot, or out of play.
 func _show_pair_chip(state: Dictionary, interactive: bool) -> void:
 	var chip: Dictionary = {}
 	if interactive and not _memory_wait and is_instance_valid(_view_world) and "pair_tags" in _view_world: chip = _view_world.pair_tags.prompt(state)
 	pair_chip.show_chip(chip)
-	var room: Texture2D = _chip_room if pair_chip.visible and action_button.visible else null
+	var own := str(chip.get("input", "")) == str(state.get("context_action", {}).get("target_id", ""))
+	var room: Texture2D = _chip_room if pair_chip.visible and action_button.visible and own else null
 	if action_button.icon != room: action_button.icon = room
 	_fit_action_button()
 	_place_pair_chip()
@@ -316,6 +317,8 @@ func _fit_action_button() -> void:
 	var room := ui.size.x - edge * 2.0
 	if is_instance_valid(_docked) and _docked.visible:
 		room = (_docked.offset_right + DOCK_GAP - edge) if left_handed else (-edge - (_docked.offset_left - DOCK_GAP))
+	# A chip beside the button (_place_pair_chip) keeps its own room.
+	if _chip_beside(): room -= pair_chip.size.x + Actions.ICON_GAP
 	var margin := action_button.get_theme_stylebox("normal").get_margin(SIDE_LEFT) + action_button.get_theme_stylebox("normal").get_margin(SIDE_RIGHT)
 	var lead := _chip_room.size.x + float(action_button.get_theme_constant("h_separation")) if action_button.icon != null else 0.0
 	var font := action_button.get_theme_font("font")
@@ -337,11 +340,18 @@ func _fit_action_button() -> void:
 		action_button.offset_right = -edge
 		action_button.offset_left = -edge - width
 
-## Puts the chip in the room the button leaves at its left end, again
+## Whether the chip shown is not the button's own: the button left it no room.
+func _chip_beside() -> bool:
+	return pair_chip.visible and action_button.visible and action_button.icon == null
+
+## Puts the chip in the room the button leaves at its left end, or, when the
+## button is another input's, beside it toward the middle of the screen, again
 ## whenever the button moves or grows (a long prompt grows it).
 func _place_pair_chip() -> void:
 	if not pair_chip.visible: return
 	var left := action_button.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
+	if _chip_beside():
+		left = action_button.size.x + Actions.ICON_GAP if bool(settings.get("left_handed", false)) else -pair_chip.size.x - Actions.ICON_GAP
 	pair_chip.position = action_button.position + Vector2(left, (action_button.size.y - pair_chip.size.y) * 0.5)
 
 ## The live spirit is waiting for its friend's memory: `text` names the friend
