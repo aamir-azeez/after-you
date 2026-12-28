@@ -74,7 +74,7 @@ var cue: Dictionary = FULL
 var reduced := false
 ## Where the sticker ends, in the canvas (the talk panel's speaker spot unless play() is given one).
 var spot := Rect2()
-## () -> whether a call in a talk may go on: it waits for the talk's camera.
+## () -> whether a call in a talk may begin to sound: it waits for the talk's camera.
 var there: Callable
 
 var _pip: Node3D
@@ -190,7 +190,7 @@ func _exit_tree() -> void:
 	_restore_pip()
 
 func _process(delta: float) -> void:
-	if _running and not _way.is_empty() and there.is_valid() and not there.call(): return
+	if _running and not _tooted and not _way.is_empty() and there.is_valid() and not there.call(): return
 	advance(delta)
 
 ## Where on screen what it calls up springs from, and goes back into.

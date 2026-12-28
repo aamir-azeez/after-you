@@ -1138,7 +1138,10 @@ func _call_first(line: Dictionary) -> bool:
 	var seen := 0.0
 	if not looks.is_empty():
 		var window: Script = LazyScripts.fetch("res://presentation/talk/talk_window.gd")
-		if not window.sheet(_look_due()).is_empty(): seen = window.arrives(window.rows(_look_due()), view.reduced)
+		if not window.sheet(_look_due()).is_empty():
+			seen = window.arrives(window.rows(_look_due()), view.reduced)
+			# The camera makes room before the whistle sounds: whoever is called springs out of it at once.
+			_make_room(window)
 	_whistle.call_out(by, way, seen, view.reduced, host.soundscape)
 	return true
 
@@ -1207,8 +1210,12 @@ func _open_window(look: Dictionary, words := true) -> bool:
 	if is_instance_valid(_whistle) and _whistle.out() and not _call.is_empty(): _window.out_of = _whistle.mouthpiece
 	view.add_child(_window)
 	_window.open(look)
-	shot.clear_side(window.room(words, _window.small), _bells().map(func(bell: Node3D) -> Vector3: return bell.global_position))
+	_make_room(window, words)
 	return true
+
+## The camera leaves a window that much of the side.
+func _make_room(window: Script, words := true) -> void:
+	shot.clear_side(window.room(words, bool(_call.get("small", false))), _bells().map(func(bell: Node3D) -> Vector3: return bell.global_position))
 
 func _shut_window() -> void:
 	if is_instance_valid(_window): _window.close()

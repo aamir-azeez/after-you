@@ -936,6 +936,8 @@ func _calls() -> void:
 	var whistle: CanvasLayer = talk.whistle()
 	whistle.set_process(false)
 	_check(whistle.playing() and talk._window == null and not talk.view.panel._open and talk.run.line().id == "done.0", "The whistle is out before a word is said")
+	var beside: Dictionary = talk.shot._beside.duplicate()
+	_check(not beside.is_empty(), "and the camera makes room for the window first")
 	screen._pause()
 	_check(not whistle.visible, "A pause holds it")
 	talk.resume()
@@ -944,6 +946,7 @@ func _calls() -> void:
 	_tap(talk.view)
 	var window: Control = talk._window
 	_check(not whistle.playing() and whistle.out() and window != null and window.shows({"kind": "window", "look": "window_1"}) and talk.view.panel._open, "A tap brings what is called up and the first line")
+	_same(talk.shot._beside, beside, "and the camera is where it was going")
 	for _step in 100:
 		if talk.shot.there(): break
 		_camera(talk)
