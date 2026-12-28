@@ -26,6 +26,8 @@ extends RefCounted
 const SWITCH = preload("res://content/chapters/space.gd")
 const Kit = preload("res://content/space/kit.gd")
 const Sets = preload("res://content/space/sets.gd")
+const Adrift = preload("res://content/space/adrift.gd")
+const StageFloors = preload("res://core/stage_floors.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
@@ -125,7 +127,12 @@ static func _definition(key: String) -> Dictionary:
 	var level := PiecesRules.pin(StageBlocks.expand(made), caps)
 	level["gravity"] = gravity
 	var data: Dictionary = file(key).DATA
-	for stage: Dictionary in level.stages: stage["scenery"] = Solid.scenery(Kit.standing(data, str(stage.id)) + _rock_posts(level, stage, _own(key, "PIECES", {})) + _signals(stage, _own(key, "PIECES", {})))
+	for stage: Dictionary in level.stages:
+		stage["scenery"] = Solid.scenery(Kit.standing(data, str(stage.id)) + _rock_posts(level, stage, _own(key, "PIECES", {})) + _signals(stage, _own(key, "PIECES", {})))
+		# What floats beside it, laid out once everything else stands.
+		var here := StageFloors.of(level, stage)
+		stage["adrift"] = Adrift.lay(here, stage, data)
+		stage.scenery.append_array(Solid.scenery(Adrift.shapes(stage.adrift, data, here.islands)))
 	return level
 
 ## What stands beside a board or a lever drawn by the level's set (content/space/sets.gd "pad", "lever").

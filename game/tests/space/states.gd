@@ -17,6 +17,7 @@ const LowGravity = preload("res://core/physical/low_gravity.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Reach = preload("res://tests/space/reach.gd")
+const Adrift = preload("res://content/space/adrift.gd")
 ## Ticks between two looks at a moving platform, and the most looks at one move (they are bits of a whole number).
 const LOOK := 6
 const LOOKS := 60
@@ -99,8 +100,8 @@ func _init(on: RefCounted, boosts: Dictionary, climbs: Dictionary) -> void:
 		if box.stands: _add(LowGravity.ON + str(box.id), box.rect, 0, int(box.top), false)
 		else: _walls.append([_rect(box.rect), LowGravity.SKY])
 	for drum: Dictionary in low.drums:
-		# The engine keeps other stages' things too: one with no floor under it here hangs over the void.
-		if not drum.has("hidden") and _carried_by([drum.x, drum.z, drum.x, drum.z], int(drum.top)): _add(LowGravity.ON + str(drum.id), [drum.x, drum.z, drum.x, drum.z], int(drum.radius), int(drum.top), false)
+		# The engine keeps other stages' things too: one with no floor under it here hangs over the void, unless it floats there (content/space/adrift.gd).
+		if not drum.has("hidden") and (Adrift.is_adrift(str(drum.id)) or _carried_by([drum.x, drum.z, drum.x, drum.z], int(drum.top))): _add(LowGravity.ON + str(drum.id), [drum.x, drum.z, drum.x, drum.z], int(drum.radius), int(drum.top), false)
 	_still = names.size()
 	for floor: Dictionary in low.floors: _walls.append([_rect(floor.rect), int(floor.top)])
 	for entry: Array in sim._platforms: _add(str(entry[0].id), entry[1][0].rect_cm, 0, int(entry[1][0].height_cm), true)

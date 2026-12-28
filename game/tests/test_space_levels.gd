@@ -1,6 +1,7 @@
 extends SceneTree
 ## Every space level (content/space/levels.gd), each on its own: it is sound, its ROUTE finishes every stage, every turn
-## replays exactly, everything solid is stood on where it is drawn, and in every state two pips can get a stage into the goal
+## replays exactly, everything solid is stood on where it is drawn, what floats beside a floor is surely jumped to and back or
+## never got to, and in every state two pips can get a stage into the goal
 ## is still in reach, no jump skips anything BOOSTS doesn't allow and no pip does it all alone (tests/space/states.gd).
 ## SPACE_LEVEL=3 in the environment checks slot 3 only.
 const Space = preload("res://content/space/levels.gd")
@@ -12,6 +13,7 @@ const Witness = preload("res://tests/chapter_witness.gd")
 const Play = preload("res://tests/space/play.gd")
 const Reach = preload("res://tests/space/reach.gd")
 const States = preload("res://tests/space/states.gd")
+const Adrift = preload("res://content/space/adrift.gd")
 const LowGravity = preload("res://core/physical/low_gravity.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
@@ -96,7 +98,52 @@ func _stages(key: String) -> void:
 			if way.error.is_empty(): _replays(level, stage_id, played.checkpoints[index], way.turns)
 		_throws(level, level.stages[index], stage_id, played.checkpoints[index])
 		_eased(stage_id, Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim)
+		_adrift(key, stage_id, Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim)
 		_states(key, stage_id, Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim)
+
+## Whatever floats beside the floors (content/space/adrift.gd): of the real jumps between it and the floor or other floating
+## thing nearest in reach, at least this share lands, there and back. All else is further than any jump goes, off a friend in the air too.
+const LANDS := 0.3
+
+func _adrift(key: String, stage_id: String, sim: RefCounted) -> void:
+	var low: Dictionary = sim._low
+	var floating: Array = low.drums.filter(func(drum: Dictionary) -> bool: return Adrift.is_adrift(str(drum.id)))
+	var stands: Array = low.floors.map(func(floor: Dictionary) -> Array: return [_real(floor.rect), 0.0, int(floor.top), str(floor.id)])
+	var left := floating.duplicate()
+	var names: Array = floating.map(func(drum: Dictionary) -> String: return str(drum.id).get_slice("_", 1))
+	while true:
+		var next := left.filter(func(drum: Dictionary) -> bool:
+			var top := [Rect2(drum.x, drum.z, 0.0, 0.0), float(drum.radius), int(drum.top), LowGravity.ON + str(drum.id)]
+			return stands.any(func(from: Array) -> bool: return _lands(sim, from, top) and _lands(sim, top, from)))
+		if next.is_empty(): break
+		for drum: Dictionary in next:
+			left.erase(drum)
+			stands.append([Rect2(drum.x, drum.z, 0.0, 0.0), float(drum.radius), int(drum.top), LowGravity.ON + str(drum.id)])
+	_check(left.is_empty(), "%s: what holds still is surely jumped to and back: %s" % [stage_id, left.map(func(drum: Dictionary) -> String: return "%s at %d" % [drum.id, drum.top])])
+	print("    %s: %d of what floats is stood on (%s)" % [stage_id, floating.size(), ", ".join(names)])
+	# What drifts, by its drawn place: the most it bobs and slides is in the room _out keeps.
+	var laid: Dictionary = sim.stage.adrift
+	for rock: Array in laid.get("rocks", []):
+		if rock[4] == 0: _check(_out(low, Vector2(rock[0], rock[2]), float(rock[3]) * 0.2, int(rock[1])), "%s: the rock adrift at %s is out of reach" % [stage_id, rock])
+	var things: Array = Adrift.lost(Space.file(key).DATA, sim.level.islands)
+	for index in range(laid.things.size()):
+		var at: Array = laid.things[index]
+		if at[3] == 1: continue
+		for circle: Dictionary in Adrift._circles(things[index], Vector3i(at[0], at[1], at[2])): _check(_out(low, Vector2(circle.at), float(circle.round), int(circle.low)), "%s: the %s adrift at %s is out of reach" % [stage_id, things[index].props[0].kind, at])
+
+static func _real(rect: Array) -> Rect2: return Rect2(float(rect[0]), float(rect[1]), float(rect[2]) - float(rect[0]), float(rect[3]) - float(rect[1]))
+
+static func _lands(sim: RefCounted, from: Array, to: Array) -> bool:
+	var far := Reach.across(sim._low, int(to[2]) - int(from[2]), true)
+	if far < 0 or States._gap(from[0], from[1], to[0], to[1]) > far: return false
+	var tried: Array = Reach.tries(sim, from.slice(0, 3), to.slice(0, 3), from[3], [to[3]])
+	return tried[0] >= tried[1] * LANDS
+
+## Whether nothing jumps to a thing there, off any top this stage has or a friend in the air over it.
+static func _out(low: Dictionary, at: Vector2, wide: float, top: int) -> bool:
+	return low.landings.all(func(from: Dictionary) -> bool:
+		var far := Reach.across(low, top - int(from.get("high", from.top)) - LowGravity.HEAD_CM - int(low.rise), false)
+		return far < 0 or States._gap(_real(from.rect), 0.0, Rect2(at, Vector2.ZERO), wide) > far)
 
 ## Down in its friend a pip is eased out (LowGravity._ease), wherever that is along a floor's edges and round what stands on it:
 ## it stays on that floor and never goes through a side, so no jump at a friend is a way past anything. The same for one still in the

@@ -5,6 +5,7 @@ extends SceneTree
 const Levels = preload("res://tests/test_space_levels.gd")
 const Space = preload("res://content/space/levels.gd")
 const Kit = preload("res://content/space/kit.gd")
+const Adrift = preload("res://content/space/adrift.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
 const Play = preload("res://tests/space/play.gd")
@@ -53,6 +54,7 @@ func _level(key: String) -> void:
 		var stage_id := str(level.stages[index].id)
 		if index > 0: await _show_stage(game, level, stage_id)
 		_drawn(game, key, stage_id)
+		_floats(game, stage_id)
 		var turns: Array = found.pairs[index].turns
 		for number in range(turns.size()):
 			game.sim = Play.turn(key, stage_id, turns.slice(0, number), found.checkpoints[index].duplicate(true)).sim
@@ -69,12 +71,12 @@ func _level(key: String) -> void:
 	game.queue_free()
 	await process_frame
 
-## A ready card, Begin and Retry show the stage on screen again: what drifts round it is there once.
+## A ready card, Begin and Retry show the stage on screen again: what floats round it is there once.
 func _once(game: Node, level: Dictionary) -> void:
-	var drifting: Callable = func() -> Array: return game.world._drifters.map(func(drifter: Dictionary) -> Node: return drifter.node)
+	var drifting: Callable = func() -> Array: return _floating(game)
 	var before: Array = drifting.call()
 	await _show_stage(game, level, str(level.stages[0].id))
-	_check(not before.is_empty() and drifting.call() == before, "Showing the stage again builds nothing twice")
+	_check(drifting.call() == before, "Showing the stage again builds nothing twice")
 
 ## The scenery folds over real frames, which a test plays through in none: what is counted is what a player's screen draws.
 func _folded(game: Node) -> void:
@@ -125,6 +127,53 @@ func _drawn(game: Node, key: String, stage_id: String) -> void:
 	var data: Dictionary = Space.file(key).DATA
 	for spec: Dictionary in data.props.get("*", []) + data.props.get(stage_id, []):
 		if not Kit.solid(spec).is_empty(): _check(is_equal_approx(float(drawn.get(_name(spec), 0.0)), float(spec.get("size", 1.0))), "The %s is drawn where it is stood on (off a floor's edge, or into another prop?)" % _name(spec))
+
+static func _floating(game: Node) -> Array: return game.world.terrain.find_children("Drift*", "Node3D", true, false)
+
+## What floats beside the floors is stood on where it is drawn: each solid top (content/space/adrift.gd) has a drawn one within
+## TOP_OFF cm of it over its middle, that never moves, and a rock's is as wide. What drifts is no solid.
+const TOP_OFF := 9.0
+const RIM_OFF := 7.0
+
+func _floats(game: Node, stage_id: String) -> void:
+	var laid: Dictionary = game.world._shown_stage.get("adrift", {})
+	_check(_floating(game).size() == laid.rocks.size() + laid.things.size(), "%s: every rock and lost thing is drawn" % stage_id)
+	var still: int = (laid.rocks + laid.things).filter(func(place: Array) -> bool: return place[-1] == 1).size()
+	_check(game.world._drifters.size() == _floating(game).size() - still, "%s: what is stood on doesn't drift" % stage_id)
+	var places: Callable = func() -> Array: return _floating(game).filter(func(node: Node) -> bool: return not game.world._drifters.any(func(drifter: Dictionary) -> bool: return drifter.node == node)).map(func(node: Node3D) -> Transform3D: return node.global_transform)
+	var before: Array = places.call()
+	for _i in range(60): game.world._process(1.0 / 30.0)
+	_check(places.call() == before, "%s: what is stood on keeps still" % stage_id)
+	var faces := PackedVector3Array()
+	for node: Node in _floating(game):
+		for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			if mesh.name == &"ContactShadow": continue
+			for corner: Vector3 in mesh.mesh.get_faces(): faces.append(mesh.global_transform * corner)
+	for drum: Dictionary in game.sim._low.drums:
+		if not Adrift.is_adrift(str(drum.id)): continue
+		var top := _top_at(faces, Vector2(drum.x, drum.z) / 100.0, float(drum.top) / 100.0)
+		_check(absf(top * 100.0 - float(drum.top)) <= TOP_OFF, "%s: %s is stood on at %d and drawn at %.0f" % [stage_id, drum.id, drum.top, top * 100.0])
+		if "_rock-" not in str(drum.id): continue
+		for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			var rim := Vector2(drum.x, drum.z) + way * (float(drum.radius) - RIM_OFF)
+			_check(absf(_top_at(faces, rim / 100.0, float(drum.top) / 100.0) * 100.0 - float(drum.top)) <= TOP_OFF, "%s: %s is drawn as wide as it is stood on, at %s: %.0f for %d" % [stage_id, drum.id, rim, _top_at(faces, rim / 100.0, float(drum.top) / 100.0) * 100.0, drum.top])
+
+## The drawn height at `at` nearest to `height` (m), far below when nothing is drawn there.
+static func _top_at(faces: PackedVector3Array, at: Vector2, height: float) -> float:
+	var found := -1000.0
+	for index in range(0, faces.size(), 3):
+		var a := Vector2(faces[index].x, faces[index].z)
+		var b := Vector2(faces[index + 1].x, faces[index + 1].z)
+		var c := Vector2(faces[index + 2].x, faces[index + 2].z)
+		if at.x < minf(a.x, minf(b.x, c.x)) or at.x > maxf(a.x, maxf(b.x, c.x)) or at.y < minf(a.y, minf(b.y, c.y)) or at.y > maxf(a.y, maxf(b.y, c.y)): continue
+		var area := (b - a).cross(c - a)
+		if absf(area) < 0.0000001: continue
+		var u := (b - at).cross(c - at) / area
+		var v := (c - at).cross(a - at) / area
+		if u < -0.001 or v < -0.001 or u + v > 1.001: continue
+		var here := faces[index].y * u + faces[index + 1].y * v + faces[index + 2].y * (1.0 - u - v)
+		if absf(here - height) < absf(found - height): found = here
+	return found
 
 static func _name(spec: Dictionary) -> String:
 	var at: Array = spec.get("at", spec.get("from", [0, 0]))
