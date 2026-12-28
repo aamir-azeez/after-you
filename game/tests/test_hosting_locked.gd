@@ -136,6 +136,7 @@ func _run() -> void:
 
 	await _together(scene, store, premium)
 	await _locked_taps(scene, store)
+	await _not_reached(scene, store)
 	await _chain(scene, store)
 
 	root.remove_child(scene)
@@ -205,6 +206,44 @@ func _together(scene: App, store: FakeStore, premium: String) -> void:
 			hub.queue_free()
 			scene.room_hub_flow.screen = null
 			await process_frame
+
+## Buying does not jump the chain: a locked page opened for a chapter not reached yet also
+## says what opens it, on both ways in, on the store cards after it and once bought.
+func _not_reached(scene: App, store: FakeStore) -> void:
+	var first := Unlocks.first_paid()
+	var line := PlayerCopy.CHAPTER_LOCKED % Unlocks.title(Unlocks.opens_after(first))
+	var was: Variant = scene.unlocks
+	var real := scene.real
+	scene.real = false
+	store.entitled = false
+	for reached: bool in [false, true]:
+		var cleared: Dictionary = UnlockFixture.cleared_through(Unlocks.opens_after(first)) if reached else {}
+		scene.unlocks = Unlocks.progress(cleared, {}, {}, false)
+		var label := " (reached)" if reached else " (not reached)"
+		scene.store_flow.show_hosting_locked(first)
+		await process_frame
+		_check(_find(scene, "HostingLocked") != null and _text_in(scene, line) != reached, "The hosting page says what opens it" + label)
+		scene.store_flow.show_paywall()
+		await process_frame
+		_check(_find(scene, "FullJourneyCard") != null and _text_in(scene, line) != reached, "So does the store card it leads to" + label)
+		scene.journey_flow.show_journey()
+		await process_frame
+		scene.journey_flow.open_solo_chapter(first)
+		await process_frame
+		_check(_find(scene, "FullJourneyCard") != null and _text_in(scene, line) != reached and _text_in(scene, Unlocks.title(first)) != reached, "Play Solo's page names the chapter and what opens it" + label)
+		store.entitled = true
+		scene.store_flow._show_full_journey_unlocked()
+		await process_frame
+		_check(scene.mode == "paywall" and _text_in(scene, line) != reached, "Once bought it says why the chapter is still closed" + label)
+		store.entitled = false
+	scene.unlocks = Unlocks.progress({}, {}, {}, false)
+	scene.journey_flow.show_journey()
+	await process_frame
+	scene.store_flow.show_paywall()
+	await process_frame
+	_check(_find(scene, "FullJourneyCard") != null and not _text_in(scene, line), "The store opened on its own names no chapter")
+	scene.unlocks = was
+	scene.real = real
 
 ## A locked chapter's tap in the host picker answers as it does in Play Solo: the
 ## Full Journey page for a paid one, reached or not, and the Fruit card for one with a price.
