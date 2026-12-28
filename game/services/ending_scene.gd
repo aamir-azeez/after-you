@@ -117,7 +117,8 @@ extends RefCounted
 ##              variant defaults to how often the scene already played the cue,
 ##              so repeats walk the cue's pitch span
 ##     prop:    {"id", "to", "time", "ease", "arc", "show", "alpha",
-##              "follow": a role it rides on, or a character's prop id: in its hands, "hold" [x, y, z] m from its feet, z ahead
+##              "follow": a role it rides on, over its head, or with a "hold" close in front of it (turned its way until it goes
+##              elsewhere), or a character's prop id: in its hands; "hold" [x, y, z] m from its feet, z ahead
 ##              ("" lets go; with a "time" it goes there over it, "arc" m high: so a thing changes hands), "spin": degrees a second,
 ##              "scale": a size to grow or shrink to (1 is as built; an item
 ##              prop, shape "item", keeps the size it is carried at and takes none),
@@ -258,6 +259,11 @@ const HOLD := [0.0, 0.42, 0.24]
 ## A hurrah's length when the step names none, and how long its item takes up over its head.
 const HURRAH_SECONDS := 1.6
 const HURRAH_LIFT := 0.25
+## How long the level's own item takes from where it lies to who has it as a scene starts, how high it goes on the way, and how
+## far off (m) it has to lie.
+const PICKS_UP := 0.5
+const PICKS_UP_ARC := 0.2
+const PICKS_UP_FROM := 0.4
 const LICK_SECONDS := 0.7
 ## What comes after a talk starts this much later, so nothing of it shows before the talk.
 const TALK_GAP := 0.01
@@ -567,7 +573,8 @@ static func _place(player: Variant) -> Vector2:
 ## "stands" ({prop id: {"at", "yaw"}}: where the level's own characters stand, radians; "seat" {"at", "radius"} for
 ## one a pip can sit on, "at" its top), "rests" ({role: {"rest", "on"}}: how a pip an earlier film left sitting rests) and
 ## "way" (services/ending_way.gd: what a walk goes round; straight when not given) with "bodies" ({a character's prop id: how far
-## its body reaches}).
+## its body reaches}) and "lies" ({prop id: where the level has the item the scene goes on with}: the pip that has it from the
+## start gets it from there).
 static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	data = whole(data)
 	var origin: Vector3 = at.origin
@@ -636,7 +643,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 						var count := maxi(1, roundi(place.distance_to(stop) / float(step.get("stride", HOP_STRIDE))))
 						for index in range(count):
 							var when := cursor + spent + leg * float(index) / count
-							_append(actor.moves, {"at": when, "time": leg / count, "ease": "linear", "arc": hop, "to": place.lerp(stop, float(index + 1) / count), "carried": true}, place.lerp(stop, float(index) / count))
+							_append(actor.moves, {"at": when, "time": leg / count, "ease": "linear", "arc": hop, "to": place.lerp(stop, float(index + 1) / count), "carried": true, "walk": true}, place.lerp(stop, float(index) / count))
 							compiled.events.append({"at": when, "kind": "hop", "who": str(step.who), "time": leg / count})
 					spent += leg
 					place = stop
@@ -723,8 +730,14 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 					ends = maxf(ends, cursor + float(wave.get("for", 1.0)))
 				if step.has("scale"): _append(prop.scales, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.scale)}, _track(prop.scales, prop.start_scale, cursor))
 				if step.has("follow"):
-					var rider := str(step.follow)
-					_append(prop.moves, _follow(rider, cursor, time, float(step.get("arc", 0.0)), step.get("hold", HOLD)), own_position(compiled, str(step.id), cursor))
+					var into := _follow(str(step.follow), cursor, time, float(step.get("arc", 0.0)), step.get("hold"))
+					var lies: Variant = at.get("lies", {}).get(str(step.id))
+					# Handed over from where it lies, not there from one frame to the next.
+					if lies != null and time <= 0.0 and prop.moves.is_empty() and str(step.follow) in ROLES and _hands(compiled, into, cursor).distance_to(lies) > PICKS_UP_FROM:
+						prop.start = lies
+						prop.stand = lies
+						into.merge({"time": PICKS_UP, "arc": PICKS_UP_ARC}, true)
+					_append(prop.moves, into, own_position(compiled, str(step.id), cursor))
 				if step.has("to"):
 					_append(prop.moves, {"at": cursor, "time": time, "ease": ease, "arc": float(step.get("arc", 0.0)), "bend": _point(step.bend) if step.has("bend") else Vector3.ZERO, "to": origin + _point(step.to)}, own_position(compiled, str(step.id), cursor))
 			"actor":
@@ -736,8 +749,9 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				for role: String in (ROLES if str(step.who) == "both" else [str(step.who)]):
 					actors[role].hurrahs.append({"at": cursor, "until": cursor + length})
 					actors[role].faces.append({"at": cursor, "until": cursor + length, "face": StringName(str(step.get("face", SpiritLook.YAY)))})
-				if step.has("item") and str(carried_by(compiled, str(step.item), cursor).role) != str(step.who):
-					_append(props[step.item].moves, _follow(str(step.who), cursor, HURRAH_LIFT, 0.0, HOLD), own_position(compiled, str(step.item), cursor))
+				var has: Dictionary = carried_by(compiled, str(step.item), cursor) if step.has("item") else {}
+				if step.has("item") and not (str(has.role) == str(step.who) and bool(has.over)):
+					_append(props[step.item].moves, _follow(str(step.who), cursor, HURRAH_LIFT, 0.0), own_position(compiled, str(step.item), cursor))
 				ends = maxf(ends, cursor + length)
 			"lick":
 				var length := float(step.get("for", LICK_SECONDS))
@@ -788,9 +802,10 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	compiled.events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
 	return compiled
 
-## A prop's move into the hands of `rider` (a role, a character's prop id, "" to let go).
-static func _follow(rider: String, at: float, time: float, arc: float, hold: Array) -> Dictionary:
-	return {"at": at, "time": time, "ease": "inout", "arc": arc, "to": Vector3.ZERO, "follow": rider, "hold": _point(hold)}
+## A prop's move into the hands of `rider` (a role, a character's prop id, "" to let go). With no `hold` a pip has it "over" its
+## head.
+static func _follow(rider: String, at: float, time: float, arc: float, hold: Variant = null) -> Dictionary:
+	return {"at": at, "time": time, "ease": "inout", "arc": arc, "to": Vector3.ZERO, "follow": rider, "hold": _point(HOLD if hold == null else hold), "over": hold == null and rider in ROLES}
 
 ## `stops`, and the points between that go round whatever is in the way ("way" in `at`, services/ending_way.gd): things, and
 ## whoever stands there at `cursor`.
@@ -1119,14 +1134,22 @@ static func stretch(compiled: Dictionary, id: String, t: float) -> Vector3:
 	if str(prop.ride).is_empty() or not bool(compiled.props[str(prop.ride)].get("posed", false)): return own
 	return stretch(compiled, str(prop.ride), t) * own
 
-## Who prop `id` is carried by at `t` ({"role", "since"}, role "" when it moves on its own): the player holds it on that pip's real carry point.
+## Who prop `id` is carried by at `t` ({"role", "since", "time": how long it takes to get there, "over": over its head, "hold": else
+## where in front of it, "hands": that place on the timeline}, role "" when it moves on its own): the player holds it on that pip as
+## it is drawn.
 static func carried_by(compiled: Dictionary, id: String, t: float) -> Dictionary:
 	var found: Variant = null
 	for segment: Dictionary in compiled.props[id].moves:
 		if float(segment.at) > t: break
 		found = segment
 	if found == null or str(found.get("follow", "")) not in ROLES: return {"role": "", "since": 0.0}
-	return {"role": str(found.follow), "since": float(found.at)}
+	return {"role": str(found.follow), "since": float(found.at), "time": float(found.time), "over": bool(found.over), "hold": found.hold, "hands": _hands(compiled, found, t)}
+
+## Where whoever the move `into` follows has it at `t`.
+static func _hands(compiled: Dictionary, into: Dictionary, t: float) -> Vector3:
+	var rider := str(into.follow)
+	if rider not in ROLES: return stands_at(compiled, rider, t) + Basis(Vector3.UP, _faces(compiled.props[rider], t)) * (into.hold as Vector3)
+	return position_of(compiled, rider, t) + (Vector3.UP * FOLLOW_LIFT if into.over else Basis(Vector3.UP, _looks(compiled, rider, t)) * (into.hold as Vector3))
 
 ## The character that has prop `id` in its hand (a spec's "hand") and how far it is there (0 to 1): {"id", "in"}, or {}.
 static func in_hand(compiled: Dictionary, id: String, t: float) -> Dictionary:
@@ -1143,20 +1166,46 @@ static func own_position(compiled: Dictionary, id: String, t: float) -> Vector3:
 		found = segment
 	if found == null: return prop.start
 	if found.has("follow"):
-		var rider := str(found.follow)
-		if rider.is_empty(): return found.from
-		var hands := position_of(compiled, rider, t) + Vector3.UP * FOLLOW_LIFT if rider in ROLES else stands_at(compiled, rider, t) + Basis(Vector3.UP, _faces(compiled.props[rider], t)) * (found.hold as Vector3)
+		if str(found.follow).is_empty(): return found.from
+		var hands := _hands(compiled, found, t)
 		# A thing the level stands is kept as a way from where it stands (stand), not from the scene's origin (start).
 		hands -= (prop.get("stand", prop.start) as Vector3) - (prop.start as Vector3)
 		var u := 1.0 if float(found.time) <= 0.0 else clampf((t - float(found.at)) / float(found.time), 0.0, 1.0)
-		return (found.from as Vector3).lerp(hands, _eased(found.ease, u)) + Vector3.UP * float(found.arc) * 4.0 * u * (1.0 - u)
+		var along := _eased(found.ease, u)
+		var place := (found.from as Vector3).lerp(hands, along)
+		# Up before it is over a head, never in through the face.
+		if found.over: place.y = lerpf(found.from.y, hands.y, _eased(found.ease, minf(u * 1.6, 1.0)))
+		return place + Vector3.UP * float(found.arc) * 4.0 * u * (1.0 - u)
 	return _segment(found, t)
+
+## The way the pip `role` faces at `t`, radians: what it was told to, or its last walk's way.
+static func _looks(compiled: Dictionary, role: String, t: float) -> float:
+	var facing: Variant = _facing(compiled, role, t)
+	if facing == null: facing = _heading(compiled.actors[role], t)
+	return float(facing) if facing != null else 0.0
+
+## The way it was told to face, or its hop goes: null to follow its walk.
+static func _facing(compiled: Dictionary, role: String, t: float) -> Variant:
+	var actor: Dictionary = compiled.actors[role]
+	var facing: Variant = null
+	var toward: Variant = _latest(actor.facings, t)
+	if toward != null:
+		var here := position_of(compiled, role, t)
+		var there: Vector3 = position_of(compiled, str(toward.toward), t) if toward.toward is String else toward.toward
+		if Vector2(there.x - here.x, there.z - here.z).length() > 0.01: facing = atan2(there.x - here.x, there.z - here.z)
+	var move: Variant = _latest(actor.moves, t)
+	# A hop or carried move (no walk animation to turn the pip) faces the way it travels, from the move itself so no frame rate changes it.
+	if move != null and t < float(move.at) + float(move.time) and bool(move.carried):
+		var run: Vector3 = (move.to as Vector3) - (move.from as Vector3)
+		if Vector2(run.x, run.z).length() > 0.01: facing = atan2(run.x, run.z)
+	return facing
 
 ## The way a character faces at `t`, radians.
 static func _faces(prop: Dictionary, t: float) -> float:
 	return float(prop.stand_yaw) + _yaw(prop, t)
 
-## How far prop `id` has been turned by the characters that carried it, or what it rides on, by `t`: it turns with the one that has it.
+## How far prop `id` has been turned by whoever carried it, or what it rides on, by `t`: it turns with the one that has it, and what
+## a pip has in front of it comes round to face its way.
 static func _carried_turn(compiled: Dictionary, id: String, t: float) -> float:
 	var ride := str(compiled.props[id].ride)
 	return _own_carried_turn(compiled, id, t) + (0.0 if ride.is_empty() else _carried_turn(compiled, ride, t))
@@ -1167,8 +1216,12 @@ static func _own_carried_turn(compiled: Dictionary, id: String, t: float) -> flo
 	for index in range(moves.size()):
 		if float(moves[index].at) > t: break
 		var rider := str(moves[index].get("follow", ""))
-		if rider.is_empty() or rider in ROLES: continue
+		if rider.is_empty() or bool(moves[index].over): continue
 		var until := t if index + 1 >= moves.size() else minf(t, float(moves[index + 1].at))
+		if rider in ROLES:
+			var there := _eased(moves[index].ease, clampf((until - float(moves[index].at)) / maxf(float(moves[index].time), 0.0001), 0.0, 1.0))
+			turned = lerp_angle(turned, _looks(compiled, rider, until) - _faces(compiled.props[id], until), there)
+			continue
 		turned += _faces(compiled.props[rider], until) - _faces(compiled.props[rider], float(moves[index].at))
 	return turned
 
@@ -1203,17 +1256,8 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 		var face: Variant = _latest(actor.faces, t)
 		var rest: Variant = _latest(actor.rests, t)
 		var move: Variant = _latest(actor.moves, t)
-		var facing: Variant = null
-		var toward: Variant = _latest(actor.facings, t)
-		if toward != null:
-			var here := position_of(compiled, role, t)
-			var there: Vector3 = position_of(compiled, str(toward.toward), t) if toward.toward is String else toward.toward
-			if Vector2(there.x - here.x, there.z - here.z).length() > 0.01: facing = atan2(there.x - here.x, there.z - here.z)
+		var facing: Variant = _facing(compiled, role, t)
 		var walking: bool = move != null and t < float(move.at) + float(move.time)
-		# A hop or carried move (no walk animation to turn the pip) faces the way it travels, from the move itself so no frame rate changes it.
-		if walking and bool(move.carried):
-			var run: Vector3 = (move.to as Vector3) - (move.from as Vector3)
-			if Vector2(run.x, run.z).length() > 0.01: facing = atan2(run.x, run.z)
 		var hide: Variant = _latest(actor.hides, t)
 		var cheer: Variant = _latest(actor.hurrahs, t)
 		var cheering: bool = cheer != null and t < float(cheer.until)
@@ -1248,7 +1292,7 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 		if floated: afloat_age = t - since
 		result.props[id] = {"position": prop_position(compiled, id, t), "shown": shown, "alpha": _track(prop.alphas, prop.start_alpha, t), "level": float(_track(prop.levels, prop.start_level, t)), "spin": spin, "afloat_age": afloat_age,
 			"scale": float(_track(prop.scales, prop.start_scale, t)) * breathe * (1.0 if str(prop.ride).is_empty() else grown(compiled, str(prop.ride), t)), "posed": bool(prop.posed),
-			"basis": orientation(compiled, id, t) if prop.posed else Basis.IDENTITY, "stretch": stretch(compiled, id, t) if prop.posed else Vector3.ONE, "carried_by": carried.role, "carried_since": carried.since,
+			"basis": orientation(compiled, id, t) if prop.posed else Basis.IDENTITY, "stretch": stretch(compiled, id, t) if prop.posed else Vector3.ONE, "carried_by": carried.role, "carried": carried,
 			"act": act if act != null and t < float(act.until) else null, "parts": _parts_at(prop, t)}
 	for caption: Dictionary in compiled.captions:
 		if float(caption.at) <= t and t < float(caption.until): result.caption = caption.text

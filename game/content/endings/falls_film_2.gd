@@ -7,15 +7,16 @@ const OTTER := [17.0, 0.0, 4.3]
 const NEAR := [16.6, 0.0, 3.55]
 const HELD := [0.0, 0.18, 0.32]
 const OUT := [0.0, 0.16, 0.43]
-## The way down again goes out in front of the pip and then straight down.
-const BEFORE := [15.86, 0.95, 4.0]
+## Low in front of the pip, clear of its face. It steps up to where the thing lies from then on and sets it down before it.
+const MINE := [0.0, 0.24, 0.5]
+const STEPS_TO := [15.55, 0.0, 3.94]
 const DOWN := [15.84, 0.0, 4.34]
 ## What was round it, on the floor where he stood.
 const PAPER := {"shape": "box", "size": [0.12, 0.024, 0.09], "color": "d9b98a", "at": [17.28, 0.0, 4.62]}
 const PAPER_RED := {"shape": "box", "size": [0.1, 0.022, 0.03], "color": "d9654f", "at": [17.12, 0.0, 4.72], "rot": [0, 35, 0]}
 
-## Heads and the thing held up over one, for the view.
-const OVER_PIP := [15.3, 1.6, 3.6]
+## Heads, for the view.
+const OVER_PIP := [15.3, 1.3, 3.6]
 const OVER_OTTER := [16.6, 1.1, 3.55]
 ## They look at each other a little to our side, so both faces show.
 const PIP_LOOKS := [16.2, 0.0, 4.2]
@@ -39,21 +40,22 @@ const DATA := {
 		{"do": "face", "who": "carrier", "toward": PIP_LOOKS},
 		{"do": "actor", "id": "otter", "to": NEAR, "gait": "walk", "speed": 0.55, "steps": "stone", "toward": OTTER_LOOKS},
 		{"do": "wait", "time": 0.3},
-		{"do": "actor", "id": "otter", "clip": "give", "for": 6.6, "together": true},
+		{"do": "actor", "id": "otter", "clip": "give", "for": 3.2, "together": true},
 		{"do": "wait", "time": 0.35},
 		{"do": "prop", "id": "book", "follow": "otter", "hold": OUT, "time": 0.6},
 		{"do": "wait", "time": 1.3},
 		{"do": "sound", "cue": "ui_letter_slide"},
-		{"do": "prop", "id": "book", "follow": "carrier", "time": 1.4, "arc": 0.3},
-		{"do": "wait", "time": 0.7},
-		{"do": "pose", "who": "carrier", "face": "wow", "for": 1.5},
-		{"do": "wait", "time": 1.3},
-		{"do": "hurrah", "who": "carrier", "item": "book", "for": 1.6},
-		{"do": "wait", "time": 1.9},
-		{"do": "prop", "id": "book", "to": BEFORE, "time": 0.6, "ease": "in"},
-		{"do": "wait", "time": 0.6},
-		{"do": "prop", "id": "book", "to": DOWN, "time": 0.6, "ease": "out"},
+		{"do": "prop", "id": "book", "follow": "carrier", "hold": MINE, "time": 1.1, "arc": 0.06},
 		{"do": "wait", "time": 0.8},
+		{"do": "pose", "who": "carrier", "face": "wow", "for": 1.2},
+		{"do": "wait", "time": 1.2},
+		{"do": "hurrah", "who": "carrier", "for": 1.6},
+		{"do": "wait", "time": 1.8},
+		{"do": "walk", "who": "carrier", "to": STEPS_TO, "speed": 1.0},
+		{"do": "face", "who": "carrier", "toward": DOWN},
+		{"do": "wait", "time": 0.35},
+		{"do": "prop", "id": "book", "to": DOWN, "turn": -36, "time": 0.7},
+		{"do": "wait", "time": 1.1},
 		{"do": "walk", "who": "carrier", "to": "home"},
 	],
 }
