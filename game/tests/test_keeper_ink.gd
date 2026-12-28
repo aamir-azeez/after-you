@@ -75,6 +75,17 @@ func _laid() -> void:
 	# The ball itself is faceted: a flat print would stand 0.08 off it at the rim.
 	_check(gaps.min() > -0.004 and gaps.max() < InkCircle.PROUD + 0.004, "It follows the ball (%.4f to %.4f)" % [gaps.min(), gaps.max()])
 	_check(ball.is_ancestor_of(mark), "It goes along with the ball")
+	# A picture stamp's print does the same, its picture whole on it.
+	var holder := Node3D.new()
+	ball.add_child(holder)
+	holder.position.y = 0.5
+	var picture := InkCircle.picture(holder, StandardMaterial3D.new(), 0.3)
+	_check(InkCircle.stamp(holder, ball) >= WHOLE, "A picture on a ball is all on it")
+	var drawn := picture.mesh.surface_get_arrays(0)
+	var shape: PackedVector3Array = drawn[Mesh.ARRAY_VERTEX]
+	var on_picture: PackedVector2Array = drawn[Mesh.ARRAY_TEX_UV]
+	_check(on_picture[0] == Vector2.ZERO and on_picture[-1] == Vector2.ONE and shape.size() == on_picture.size(), "Every bit of the picture is on it")
+	_check(Array(shape).all(func(point: Vector3) -> bool: return absf((holder.transform * point).length() - 0.5) < 0.012), "It follows the ball too")
 	var beside := Node3D.new()
 	root.add_child(beside)
 	beside.position = Vector3(2, 0, 0)
