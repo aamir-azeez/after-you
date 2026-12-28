@@ -88,6 +88,9 @@ var path := PATH
 ## The last save failed (see unsaved).
 var _unsaved := false
 var _scopes: Dictionary = {}
+## Clears the server does not know the level of yet ({scope key|clear key}): they stay waiting and are sent again by the
+## next run of the app, which is also the first one after an update. Never saved.
+var _unknown: Dictionary = {}
 ## The Fruits each confirmed receipt also feeds (services/fruit_wallet.gd), the
 ## shared one unless a test sets its own.
 var fruits: RefCounted = null
@@ -584,7 +587,8 @@ func mark_cleared(server: String, owner: String, key: String) -> void:
 func clear_claims(server: String, owner: String, limit: int = MAX_CLEARS) -> Array:
 	var scope := _scope(server, owner)
 	if scope.is_empty(): return []
-	return scope.clears.slice(0, limit).map(func(key: String) -> Dictionary:
+	var sendable: Array = scope.clears.filter(func(key: String) -> bool: return not _unknown.has(scope_key(server, owner) + "|" + key))
+	return sendable.slice(0, limit).map(func(key: String) -> Dictionary:
 		if key.begins_with("solo:"):
 			var parts := solo_key_parts(key)
 			var claim := {"level_id": parts[0], "finish": parts[1]}
@@ -594,11 +598,15 @@ func clear_claims(server: String, owner: String, limit: int = MAX_CLEARS) -> Arr
 		return {"key": key, "claim": {"room_id": key.substr(5)} if key.begins_with("room:") else {"level_id": key.substr(6)}})
 
 ## The server's answer to one first clear: credited or refused settles it for good (a refusal
-## is final: no facts for the room, an unknown chapter, or no Full Journey for a paid one);
-## anything else keeps it for the next send, behind the others.
+## is final: no facts for the room, or no Full Journey for a paid one); anything else keeps
+## it for the next send, behind the others. A server that does not know a solo claim's level
+## (unsupported_chapter: the app reached the phone before the deploy) settles nothing: see _unknown.
 func settle_clear(server: String, owner: String, key: String, answer: Variant) -> void:
 	var scope := _scope(server, owner)
 	if scope.is_empty() or not answer is Dictionary or not key in scope.clears: return
+	if answer.get("status") == "refused" and answer.get("code") == "unsupported_chapter" and not key.begins_with("room:"):
+		_unknown[scope_key(server, owner) + "|" + key] = true
+		return
 	scope.clears.erase(key)
 	var sold: Dictionary = scope.get("clear_fish", {}).get(key, {})
 	var room := ""

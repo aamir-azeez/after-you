@@ -58,6 +58,9 @@ func _run() -> void:
 	print("CONTACT SHADOWS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
+## The school's kinds, built past props.gd's own match.
+const SchoolSet = preload("res://presentation/kit/school_set.gd")
+
 ## The kinds kit/props.gd build() makes, read from its match.
 func _prop_kinds() -> Array[String]:
 	var source := FileAccess.get_file_as_string("res://presentation/kit/props.gd")
@@ -74,7 +77,7 @@ func _prop_kinds() -> Array[String]:
 func _check_props(holder: Node3D) -> void:
 	var kinds := _prop_kinds()
 	_check(kinds.size() > 40 and "tree" in kinds and "lamp_post" in kinds, "The dressing kinds are read from props.gd: %d" % kinds.size())
-	for kind: String in ContactShadows.PROP_NONE: _check(kind in kinds, "PROP_NONE names %s, which props.gd no longer builds: delete it" % kind)
+	for kind: String in ContactShadows.PROP_NONE: _check(kind in kinds or SchoolSet.has(kind), "PROP_NONE names %s, which props.gd no longer builds: delete it" % kind)
 	for kind: String in kinds:
 		if ContactShadows.PROP_NONE.has(kind):
 			var bare := Node3D.new()

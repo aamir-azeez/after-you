@@ -1,8 +1,8 @@
 extends Node3D
-## World kit: a stream, dressing kind "stream". It rises from a spout on a platform, runs between
-## banks over an island's edge and pours off. The water is Turn of the Tide's own (kit/water_look.gd, the harbour's tint), the
+## World kit: a stream, dressing kind "stream". It rises from a spout built onto an island's edge, clear of
+## everybody who walks up to that edge, runs between banks and pours off. The water is Turn of the Tide's own (kit/water_look.gd, the harbour's tint), the
 ## pour and the fall are The Falls' own (kit/falls_water.gdshader). A row gives only where it stands and what it is built of:
-##   "site": {"spring": [x, z] m, "floor": the island's top m, "edge": the x its floor ends at, "bank": "edging" (a planter's
+##   "site": {"z": m, "floor": the island's top m, "edge": the x its floor ends at (all in the terrain's metres), "bank": "edging" (a planter's
 ##   two rims round soil) or "blocks" (cut stones), "rim" and "top": colours, "rock": [[m under the floor, share of the width,
 ##   colour]] bands under it, "deep": [m at the island, m at the lip, share, colour] of the last band, "tuck": how far back
 ##   under the island each metre of depth starts}.
@@ -23,7 +23,7 @@ const Props = preload("res://presentation/kit/props.gd")
 const PATH := [Vector2(0, 0), Vector2(1.4, 0), Vector2(2.9, 0.05), Vector2(4.3, 0.65), Vector2(5.2, 1.75), Vector2(5.4, 2.5)]
 const WIDTHS := [[0.0, 0.40], [0.2, 0.47], [0.5, 0.82], [0.8, 0.5], [1.0, 0.43]]
 const STEP := 0.52
-const LIFT := 0.2  # water over the floor: well clear of the glasshouse's side rib (15 cm)
+const LIFT := 0.2  # water over the floor
 ## The float: a carried item's look, only its size and pose are this kit's.
 const BOOK_SIZE := 2.4
 const PINK := Color("e2779c")
@@ -40,14 +40,18 @@ const AGAIN := 30.0
 const HIDDEN := -0.42  # m along the run: wholly inside the spout
 const LANDS := 0.33
 
-## What of it stands on the platform (m): the spout and the run to the edge; past that it is in the air.
+## How far past the island's edge the spout's back is (m): half a pip, who may stand right on that edge, and is not hidden by it there.
+const STANDS_OFF := 0.32
+## From the spout's back to the spring (m).
+const DEEP := SPOUT_DEEP + 0.05
+
+## What of it stands up beside the island (m): the spout. The run past it is in the air.
 static func plan(site: Dictionary) -> Rect2:
-	var back := float(site.spring[0]) - SPOUT_DEEP - 0.05
-	return Rect2(back, float(site.spring[1]) - 0.75, float(site.edge) - back, 1.5)
+	return Rect2(float(site.edge) + STANDS_OFF, float(site.z) - 0.75, DEEP, 1.5)
 
 static func _site(data: Dictionary) -> Dictionary:
 	var deep: Array = data.deep
-	return {"floor": float(data.floor), "edge": float(data.edge), "spring": Vector2(data.spring[0], data.spring[1]), "bank": str(data.bank),
+	return {"floor": float(data.floor), "edge": float(data.edge), "spring": Vector2(float(data.edge) + STANDS_OFF + DEEP, float(data.z)), "bank": str(data.bank),
 		"rim": Color(str(data.rim)), "top": Color(str(data.top)), "tuck": float(data.tuck), "deep": [float(deep[0]), float(deep[1]), float(deep[2]), Color(str(deep[3]))],
 		"rock": (data.rock as Array).map(func(band: Array) -> Array: return [float(band[0]), float(band[1]), Color(str(band[2]))])}
 
@@ -62,13 +66,15 @@ var _afloat := true
 ## Points along it (in its own metres): it is seen while the camera has one of them in view.
 var _in_view := PackedVector3Array()
 
-## Under `root`, a prop standing anywhere on the terrain: the piece itself is laid in the terrain's own metres.
+## Under `root`, a prop standing its "y" over the site's floor, on the terrain or on the island's own node: the piece itself is
+## laid in the terrain's own metres.
 static func build(root: Node3D, spec: Dictionary) -> void:
 	var piece: Node3D = LazyScripts.fetch("res://presentation/kit/story_stream.gd").new()
 	piece.name = "Stream"
-	piece.position = -root.position
+	var site := _site(spec.site)
+	piece.position = -Vector3(root.position.x, site.floor + float(spec.get("y", 0)) / 100.0, root.position.z)
 	root.add_child(piece)
-	piece._draw_run(_site(spec.site))
+	piece._draw_run(site)
 
 ## A film's act sends it off (`since`: already that far into the trip), trip after trip for AGAIN seconds, on its own
 ## clock: the scene does not wait for it. Anything else leaves it be. (The signature is a talker's: a scene calls them alike.)
@@ -85,13 +91,13 @@ func _draw_run(site: Dictionary) -> void:
 	var level: float = site.floor + LIFT
 	var line := _dense(site.spring)
 	var run := _length(line)
-	var rows := _rows(line, run, level, site)
+	var rows := _rows(line, run)
 	var solid := SurfaceTool.new()
 	solid.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_bed(solid, rows, level)
 	if site.bank == "blocks": _blocks(solid, rows, level, site)
 	else: _edging(solid, rows, level, site)
-	_rock(solid, rows, line, run, level, site)
+	_rock(solid, rows, run, level, site)
 	_spring(solid, line, level, site)
 	_lip(solid, rows, level, site)
 	var mesh := MeshInstance3D.new()
@@ -184,14 +190,11 @@ static func _half(share: float) -> float:
 			return lerpf(WIDTHS[i][1], WIDTHS[i + 1][1], u) + 0.03 * sin(share * 31.0) * sin(clampf(share, 0.0, 1.0) * PI)
 	return WIDTHS.back()[1]
 
-## Each cut across the run: where, its sides, the banks' widths, and whether it
-## stands on the island's floor. Side -1 is the far (outer) bank, +1 the near one.
-static func _rows(line: Array, run: float, _level: float, site: Dictionary) -> Array:
-	var off := 0.0
-	while off < run and _at(line, off)[0].x < site.edge: off += 0.02
-	var cuts: Array = [0.0, off]
-	var count := roundi((run - off) / STEP)
-	for i in range(1, count): cuts.append(off + (run - off) * i / count)
+## Each cut across the run: where, its sides and the banks' widths. Side -1 is the far (outer) bank, +1 the near one.
+static func _rows(line: Array, run: float) -> Array:
+	var cuts: Array = []
+	var count := roundi(run / STEP)
+	for i in range(count): cuts.append(run * i / count)
 	cuts.append_array([run - 0.2, run])
 	var rows: Array = []
 	for d: float in cuts:
@@ -201,8 +204,8 @@ static func _rows(line: Array, run: float, _level: float, site: Dictionary) -> A
 			var wide := 0.27 + 0.10 * sin(d * 1.9 + side * 2.2) + 0.05 * sin(d * 5.1 + side)
 			# The far bank swells round the pool; both round off into the lip.
 			if side < 0.0: wide += 0.22 * exp(-pow((d / run - 0.6) / 0.16, 2.0))
-			widths.append(0.17 if d <= off + 0.001 else maxf(wide, 0.17) * lerpf(0.4, 1.0, sqrt(clampf((run - d) / 0.4, 0.0, 1.0))))
-		rows.append({"d": d, "p": here[0], "way": here[1], "across": (here[1] as Vector2).rotated(PI * 0.5), "half": _half(d / run), "wide": widths, "island": d <= off + 0.001, "off": off})
+			widths.append(0.17 if d == 0.0 else maxf(wide, 0.17) * lerpf(0.4, 1.0, sqrt(clampf((run - d) / 0.4, 0.0, 1.0))))
+		rows.append({"d": d, "p": here[0], "way": here[1], "across": (here[1] as Vector2).rotated(PI * 0.5), "half": _half(d / run), "wide": widths})
 	return rows
 
 ## A point on `row`'s side `s` (0 far, 1 near), `out` m past the water's edge.
@@ -234,19 +237,16 @@ static func _quad(solid: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vec
 	_tri(solid, a, b, c, color)
 	_tri(solid, b, d, c, color)
 
-## The bed: just under the water where the glasshouse's side rib crosses it, deep
-## in the pool, up again at the lip.
+## The bed: just under the water in the mouth, deep in the pool, up again at the lip.
 static func _bed(solid: SurfaceTool, rows: Array, level: float) -> void:
 	var line: Array = []
 	for i in range(rows.size()):
-		var y := level - (0.012 if i <= 2 else 0.05 if i == rows.size() - 1 else 0.15)
+		var y := level - (0.012 if i == 0 else 0.05 if i == rows.size() - 1 else 0.15)
 		line.append([_side(rows[i], 0, 0.02, y), _side(rows[i], 1, 0.02, y)])
 	for i in range(rows.size() - 1): _quad(solid, line[i][0], line[i + 1][0], line[i][1], line[i + 1][1], BED)
 
-## How far down a bank's outer face goes: to the floor on the island, else just
-## over the top of the rock.
-static func _skirt(row: Dictionary, level: float, site: Dictionary) -> float:
-	return float(site.floor) if row.island else level - 0.24
+## How far under the water's top a bank's outer face goes: just over the top of the rock (m).
+const SKIRT := 0.24
 
 ## A planter's edging: a rim at the water, soil, a rim outside.
 static func _edging(solid: SurfaceTool, rows: Array, level: float, site: Dictionary) -> void:
@@ -256,7 +256,7 @@ static func _edging(solid: SurfaceTool, rows: Array, level: float, site: Diction
 			var wide: float = row.wide[s]
 			var rim := minf(0.055, wide * 0.5)
 			lines.append([_side(row, s, 0.0, level - 0.15), _side(row, s, 0.0, level + 0.07), _side(row, s, rim, level + 0.07),
-				_side(row, s, wide - rim, level + 0.07), _side(row, s, wide, level + 0.07), _side(row, s, wide, _skirt(row, level, site))])
+				_side(row, s, wide - rim, level + 0.07), _side(row, s, wide, level + 0.07), _side(row, s, wide, level - SKIRT)])
 		var looks: Array = [site.rim, (site.rim as Color).lightened(0.15), site.top, (site.rim as Color).lightened(0.15), site.rim]
 		for i in range(rows.size() - 1):
 			for k in range(5): _quad(solid, lines[i][k], lines[i + 1][k], lines[i][k + 1], lines[i + 1][k + 1], looks[k])
@@ -278,7 +278,7 @@ static func _blocks(solid: SurfaceTool, rows: Array, level: float, site: Diction
 			var up := Vector3.UP * top
 			var foot := Vector3.UP * (level - 0.15)
 			if i == rows.size() - 2: up = Vector3.UP * (level + 0.05)
-			var skirt := Vector3.UP * _skirt(b if not a.island or i > 0 else a, level, site)
+			var skirt := Vector3.UP * (level - SKIRT)
 			var shade: Color = (site.top as Color).darkened(0.05 * fposmod(i * 0.618 + s * 0.4, 1.0))
 			_quad(solid, p[0] + up, p[1] + up, p[2] + up, p[3] + up, shade)
 			_quad(solid, p[0] + up, p[1] + up, p[0] + foot, p[1] + foot, site.rim)
@@ -286,17 +286,18 @@ static func _blocks(solid: SurfaceTool, rows: Array, level: float, site: Diction
 			_quad(solid, p[0] + up, p[2] + up, p[0] + foot, p[2] + skirt, site.rim)
 			_quad(solid, p[1] + up, p[3] + up, p[1] + foot, p[3] + skirt, site.rim)
 
-## The rock under it, as deep as the island's own where it leaves it and rising
+## The rock under it, as deep as the island's own where it leaves it, under the spout and rising
 ## to the lip, its front leaning back under the fall.
-static func _rock(solid: SurfaceTool, rows: Array, line: Array, run: float, level: float, site: Dictionary) -> void:
-	var off: float = rows[0].off
-	var coarse: Array = []
-	for i in range(1, rows.size()):
-		if i % 2 == 1 or i == rows.size() - 1: coarse.append(rows[i])
+static func _rock(solid: SurfaceTool, rows: Array, run: float, level: float, site: Dictionary) -> void:
+	var first: Dictionary = rows[0]
+	var wide := _spout_half() - float(first.half) + TUCKED
+	var coarse: Array = [first.merged({"p": (first.p as Vector2) - (first.way as Vector2) * (DEEP + STANDS_OFF), "wide": [wide, wide]}, true)]
+	for i in range(rows.size()):
+		if i % 2 == 0 or i == rows.size() - 1: coarse.append(rows[i])
 	var bands: Array = site.rock + [site.deep]
 	var rings: Array = []
 	for row: Dictionary in coarse:
-		var share := clampf((float(row.d) - off) / (run - off), 0.0, 1.0)
+		var share := float(row.d) / run
 		# Clear inside the banks' outer faces, and under the lip clear of the fall.
 		var back := _v(-(row.way as Vector2) * (0.16 if row == coarse.back() else 0.0), level - 0.2)
 		var ring: Array = [[_side(row, 0, float(row.wide[0]) - TUCKED, 0.0) + back, _side(row, 1, float(row.wide[1]) - TUCKED, 0.0) + back]]
@@ -329,13 +330,17 @@ static func _rock(solid: SurfaceTool, rows: Array, line: Array, run: float, leve
 	for k in range(bands.size()):
 		_quad(solid, front[k][0], front[k][1], front[k + 1][0], front[k + 1][1], ((bands[k][3] if k == bands.size() - 1 else bands[k][2]) as Color).darkened(0.4))  # wet
 
-## The spring: a wall on the platform with a mouth half the channel wide, deep
+## Half the spout's width (m).
+static func _spout_half() -> float:
+	return _half(0.0) + 0.21
+
+## The spring: a wall on a slab out from the island's edge, with a mouth half the channel wide, deep
 ## enough to hold the float before it comes out.
 static func _spring(solid: SurfaceTool, line: Array, level: float, site: Dictionary) -> void:
 	var head: Vector2 = _at(line, 0.0)[1]
 	var side := head.rotated(PI * 0.5)
 	var at: Vector2 = line[0]
-	var outer := _half(0.0) + 0.21
+	var outer := _spout_half()
 	var top := level + 0.52
 	var sill := level + 0.02
 	var floor_y := float(site.floor)
@@ -364,7 +369,8 @@ static func _spring(solid: SurfaceTool, line: Array, level: float, site: Diction
 	for s: float in [-1.0, 1.0]:
 		box.call(-0.02, HOOD, s * MOUTH, s * OUTER, floor_y, spring, clay, clay.lightened(0.3))
 	box.call(-SPOUT_DEEP, 0.04, -MOUTH, MOUTH, floor_y, sill, face, dark)
-	box.call(-SPOUT_DEEP - 0.05, -SPOUT_DEEP, -outer, outer, floor_y, top, face, cap)
+	box.call(-DEEP, -SPOUT_DEEP, -outer, outer, floor_y, top, face, cap)
+	box.call(-DEEP - STANDS_OFF, 0.04, -outer - 0.04, outer + 0.04, floor_y - 0.14, floor_y - 0.01, face, cap)
 	_quad(solid, p.call(-SPOUT_DEEP + 0.01, -MOUTH, spring + MOUTH), p.call(-SPOUT_DEEP + 0.01, MOUTH, spring + MOUTH), p.call(-SPOUT_DEEP + 0.01, -MOUTH, sill), p.call(-SPOUT_DEEP + 0.01, MOUTH, sill), dark)
 
 ## The rounded stone nose the water goes over, as wide as channel and banks.

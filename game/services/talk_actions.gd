@@ -3,8 +3,9 @@ extends RefCounted
 ## Hands off!" plays it when the typing gets there.
 ##   <claw_snap>        whoever says the line does it, to whoever they talk to
 ##   <cane_point:lift>  at something else: orange, blue, you (the pip whose turn it is), friend (the other one), both, a
-##                      character, or a spot the talk file names ("spots": {"lift": [x, z] cm, or [x, z, floor]})
+##                      character, or a spot the talk file names ("spots": {"lift": [x, z] cm, [x, z, floor], or the name of a node that stands in the level})
 ##   <crab:claw_shake>  somebody else does it meanwhile; <crab:claw_shake:blue> to somebody
+##   <glance:lift>      nobody does anything: the talk's camera goes to look at a spot and comes back (talk_shot.gd glance())
 ## take() reads the tags out where a line's pages are made (services/talk_cues.gd pages), so nothing after it (words, lengths,
 ## voice, what is kept) ever has one. presentation/talk/talk_acts.gd plays them.
 ##
@@ -13,6 +14,8 @@ extends RefCounted
 ##   "clip"    another clip of the model          "act"    poses in place of one, [[second, pose]] (presentation/feelings.gd)
 ##   "until"   while the clip is not made yet, the clip or the plain action (PLAIN) it plays instead
 ##   "turn"    it turns to its target first       "hold"   it stays in the last pose until the line is over
+##   "rest"    a looping clip it stays in from then on (it has sat down), also once the talk is over or skipped, until it
+##             walks or does something else; "talks" the one it talks in meanwhile
 ##   "sweep"   [from, to] seconds in which it goes on from the first of two targets (both) to the second; else it is at the
 ##             middle between them     "reach"   how far ahead (m) its clip goes: with somebody closer than that it draws
 ##             back so far, or plays the clip "near" instead
@@ -29,6 +32,7 @@ const PIPS := ["orange", "blue", "pip", "friend", "both", "p0", "p1"]
 const YOU := "you"
 const PLAIN := ["point", "nod", "shake_head", "shrug", "wave", "happy", "sad", "surprised", "thinking"]
 const NAME := "{name}"
+const GLANCE := "glance"
 static var _tag := RegEx.create_from_string("<([^<>]*)>")
 static var _tables := {}
 
@@ -148,6 +152,9 @@ static func _each(pages: Variant, speaker: String, where: String, spots: Diction
 		if read.text.contains("<") or read.text.contains(">"): wrong.append("a tag is not closed")
 		for act: Dictionary in read.acts:
 			var who := speaker if act.who.is_empty() else str(act.who)
+			if act.do == GLANCE:
+				if not spots.has(act.to): wrong.append("no spot %s" % act.to)
+				continue
 			if not has(who, act.do): wrong.append("%s has no action %s" % [who if not who.is_empty() else "nobody", act.do])
 			if not (act.to.is_empty() or act.to == YOU or speaks(act.to) or spots.has(act.to)): wrong.append("no spot %s" % act.to)
 		for each: String in wrong: found.append("%s, \"%s\": %s" % [where, page, each])

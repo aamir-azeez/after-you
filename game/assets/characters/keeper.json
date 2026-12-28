@@ -2,6 +2,7 @@
  "character": "keeper",
  "variant": "cute",
  "scale": 0.25,
+ "body": 0.32,
  "head_color": "fbe5b8",
  "eye_nodes": [
   "EyeL",

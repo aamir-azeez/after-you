@@ -87,11 +87,11 @@ static func steps(stands: Dictionary, movable: Array, yaw: float, pitch: float, 
 	return moved
 
 ## Two pips (`stands`) who stand in each other, parted: the first of `movable` with room goes a step aside. id -> its spot, {} when
-## they don't, or when neither can.
-static func parted(stands: Dictionary, movable: Array, yaw: float, pitch: float, floor_at: Callable) -> Dictionary:
+## they don't, or when neither can. `open`: (id, spot) -> whether nothing stands on that spot.
+static func parted(stands: Dictionary, movable: Array, yaw: float, pitch: float, floor_at: Callable, open: Callable = Callable()) -> Dictionary:
 	if stands.size() < 2 or _flat(stands.values()[0][0] - stands.values()[1][0]).length() >= INSIDE: return {}
 	for id: String in movable:
-		var to: Variant = _spot(stands, id, yaw, pitch, floor_at, Callable(), ROOM)
+		var to: Variant = _spot(stands, id, yaw, pitch, floor_at, open, ROOM)
 		if to != null: return {id: to}
 	return {}
 

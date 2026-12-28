@@ -5,6 +5,7 @@ const StageFloors = preload("res://core/stage_floors.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
+const RecordingPrimitives = preload("res://core/physical/recording_primitives.gd")
 const LongWayHomeV3Catalog = preload("res://core/journey/long_way_home_v3_catalog.gd")
 const LongWayHomeV4Catalog = preload("res://core/journey/long_way_home_v4_catalog.gd")
 const TurnOfTheTideV3Catalog = preload("res://core/journey/turn_of_the_tide_v3_catalog.gd")
@@ -16,9 +17,10 @@ const TheFallsCatalog = preload("res://core/journey/the_falls_catalog.gd")
 const FogMarshCatalog = preload("res://core/journey/fog_marsh_catalog.gd")
 const TheWishingWellV2Catalog = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
 const SleepingLighthouseV3Catalog = preload("res://core/journey/sleeping_lighthouse_v3_catalog.gd")
+const PipSchoolCatalog = preload("res://core/journey/pip_school_catalog.gd")
 ## The space levels, by slot; none in a player's build.
 const Space = preload("res://content/space/levels.gd")
-const KEYS := ["long-way-home@3","long-way-home@4","turn-of-the-tide@3","conservatory@2","conservatory@3","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3"]
+const KEYS := ["long-way-home@3","long-way-home@4","turn-of-the-tide@3","conservatory@2","conservatory@3","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3","pip-school@1"]
 
 ## Every chapter's definition as it plays: its catalog's, with the hand
 ## controls made solid (core/solid_footprint.gd with_hands, the one rule).
@@ -38,6 +40,7 @@ static func _authored(key: String) -> Dictionary:
 		"fog-marsh@1": return FogMarshCatalog.definition()
 		"the-wishing-well@2": return TheWishingWellV2Catalog.definition()
 		"sleeping-lighthouse@3": return SleepingLighthouseV3Catalog.definition()
+		"pip-school@1": return PipSchoolCatalog.definition()
 	return Space.definition(key)
 
 ## A definition is checked against its own id@version.
@@ -63,8 +66,7 @@ static func stage_definition(level: Dictionary, stage_id: String) -> Dictionary:
 static func initial_checkpoint(level: Dictionary) -> Dictionary:
 	var players: Dictionary={}
 	for slot: String in ["p0","p1"]:
-		var start: Dictionary=level.starts[slot]
-		players[slot]={"x":start.position_cm[0],"z":start.position_cm[1],"height":int(start.height_cm),"surface_id":str(start.surface_id)}
+		players[slot]=RecordingPrimitives.start_state(level.starts[slot])
 	var controls: Dictionary={}
 	for stage: Dictionary in level.stages:
 		for control: Dictionary in stage.get("controls",[]): controls[control.id]=str(control.initial)

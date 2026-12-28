@@ -5,7 +5,6 @@ extends "res://presentation/island_world.gd"
 const BEAM_HEIGHT := 1.12
 const LIGHT_COLOR := Parts.LIGHT
 ## What holds a mirror up, by style (kit/pieces/mirror.gd).
-const LightPosts = preload("res://presentation/kit/pieces/light_posts.gd")
 const MirrorKit = preload("res://presentation/kit/pieces/mirror.gd")
 var _tower_lamp: MeshInstance3D
 var _deck: Node3D

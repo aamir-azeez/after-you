@@ -3,7 +3,8 @@ extends RefCounted
 ## the server, and no turn, hash, replay or board reads it. A level shows
 ## empty until it is cleared, then a plain ring, and its picture stamp once it was finished while the book was already
 ## there. Whether a level is cleared comes from what the game keeps anyway (services/home_keepsake_states.gd), so only the
-## picture stamps are written here. Everything is off while the story is (content/chapters/index.gd story_on()).
+## picture stamps are written here. Everything is off while the story is (content/chapters/index.gd story_on()). A solo only
+## level (the tutorial) has no place in the book.
 const Index = preload("res://content/chapters/index.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -87,7 +88,7 @@ static func finished(key: String, here: bool, room: String = "") -> void:
 	var level := key.get_slice("@", 0)
 	if level == RULE.opens_after: data.open = true
 	elif level in RULE.given: data.pictures[level] = true
-	elif data.open and level not in RULE.ring_always and not data.pictures.has(level): data.pictures[level] = false
+	elif data.open and not Index.data(key).get("solo_only", false) and level not in RULE.ring_always and not data.pictures.has(level): data.pictures[level] = false
 	_save(data)
 
 ## What the book shows for level id `level`: EMPTY, RING or PICTURE.

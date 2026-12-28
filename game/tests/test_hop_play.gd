@@ -21,7 +21,7 @@ const HopPath = preload("res://core/physical/hop_path.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const RADIUS := 12
 ## The chapters with hop rows, each played on its first stage.
-const KEYS := ["turn-of-the-tide@3", "the-falls@1", "fog-marsh@1"]
+const KEYS := ["turn-of-the-tide@3", "the-falls@1", "fog-marsh@1", "pip-school@1"]
 const SETTINGS := {"haptics": false, "reduced_motion": false, "assistance": true, "photo_prompts": false, "left_handed": false}
 var checks := 0
 var failures := 0
@@ -57,8 +57,12 @@ func _chapter(key: String) -> void:
 	app.settings = SETTINGS.duplicate()
 	root.add_child(app)
 	var started := Time.get_ticks_msec()
-	while (app.building() or app.mode != "ready") and Time.get_ticks_msec() - started < 120000:
+	while (app.building() or app.mode != "ready" and not app.level_talk.talking()) and Time.get_ticks_msec() - started < 120000:
 		await process_frame
+	# A level that opens in a talk: the walk starts once it is put away.
+	if app.level_talk.talking():
+		app.level_talk.abandon()
+		app.mode = "ready"
 	_check(app.mode == "ready", "%s opens (mode %s)" % [key, app.mode])
 	if app.mode != "ready":
 		app.queue_free()

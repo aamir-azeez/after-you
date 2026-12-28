@@ -24,3 +24,4 @@ static func build(root: Node3D, spec: Dictionary) -> void:
 	for print_spec: Array in PRINTED + (LOOSE_PRINTED if loose else []):
 		var mark := InkCircle.build(root, {"radius": float(print_spec[3]) * UNIT * 100.0, "variant": print_spec[4]})
 		mark.position = Vector3(print_spec[0], print_spec[1], print_spec[2]) * UNIT
+		InkCircle.lay(mark, root)

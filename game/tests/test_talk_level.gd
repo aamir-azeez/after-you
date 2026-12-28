@@ -245,7 +245,7 @@ func _film_in_talk() -> void:
 func _speakers_change() -> void:
 	var view: Control = TalkView.new()
 	root.add_child(view)
-	view.open(func() -> Control: return TalkSticker.new(), [] as Array[Button])
+	view.open(func() -> Control: return TalkSticker.new(), Button.new(), Button.new())
 	var step := func() -> void:
 		view._process(0.05)
 		view.panel._process(0.05)
@@ -421,6 +421,16 @@ func _played(evidence: Dictionary) -> void:
 	talk.replay_step(int(first.said[0][0]))
 	_same(said, ["first_near_the_plate.0", "first_near_the_plate.1"], "and says them on their tick")
 	talk.clear()
+	# Played back ahead of your own turn, only what you have not heard is said.
+	var heard: RefCounted = talk.run.seen
+	for unheard: bool in [false, true]:
+		if unheard: talk.run.seen = load("res://services/ending_seen.gd").new(str(heard.path).get_basename() + "-unheard.json", 0)
+		said.clear()
+		talk.watch_began(screen.journey.stage_id(), {"recording_hash": noted[0]}, screen.sim.snapshot())
+		talk.replay_step(int(first.said[0][0]))
+		_same(said.has("first_near_the_plate.0"), unheard, "A playback before your turn says only what is new to you (%s)" % [said])
+		talk.watch_over()
+	talk.run.seen = heard
 	said.clear()
 	talk.replaying({"recording_hash": "0".repeat(64)})
 	talk.replay_step(9999)

@@ -12,6 +12,8 @@ const DATA := {
 	"props": {
 		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0], "floats": "flat", "bob": 0.018, "tilt": 6.0},
 	},
+	# As the play ends, held up under the bell.
+	"touches": [["pipsport", "BellSwing/BellBody"]],
 	"steps": [
 		{"do": "scene", "of": "the_falls", "from": {"do": "prop", "id": "pipsport", "follow": "carrier"}, "until": {"do": "prop", "id": "pipsport", "to": [-2.6, -0.17, 5.0], "time": 0.13, "ease": "out"}},
 		{"do": "prop", "id": "pipsport", "to": [-2.6, -0.14, 5.0], "time": 0.13, "ease": "out"},

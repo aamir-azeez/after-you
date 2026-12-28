@@ -72,7 +72,7 @@ static func open(page: CanvasLayer, store: RefCounted, scope: Dictionary, refill
 	button.custom_minimum_size.y = BUTTON_HEIGHT
 	if refills >= 0:
 		OrchardSurface.peach_button(button)
-		ItemButton.paint(button, {"action": PlayerCopy.ITEM_REFILL, "item": Items.SPROUT_REFILL, "have": refills, "ink": OrchardSurface.PEACH_INK, "font_size": 22})
+		ItemButton.paint(button, {"action": PlayerCopy.ITEM_REFILL, "item": Items.SPROUT_REFILL, "have": refills, "ink": OrchardSurface.PEACH_INK})
 		OfflineHold.hold(button, say)
 		return modal
 	button.accessibility_name = "%s %s" % [PlayerCopy.ENERGY_REFILL_FOR, PollenMoney.grouped(refill_price)]

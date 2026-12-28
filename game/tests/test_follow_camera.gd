@@ -125,6 +125,9 @@ func _replay(key: String, data: Dictionary) -> void:
 	var pip: Vector3 = world.actors[memory].position
 	var limits: Array = world._follow_limits()
 	var expected := Vector3(clampf(pip.x, limits[0].x, limits[1].x), pip.y * lift, clampf(pip.z, limits[0].y, limits[1].y))
+	# A level that keeps more in view (a carried item's goal) moves off its pip only as far as that needs.
+	# The same for the stage the memory finishes, which frames both pips.
+	if world._completion_view or not world._kept_points().is_empty(): expected = world._follow_frame()[0]
 	_check(seen.angle, "%s/%s: every frame looks from the level's angle" % [key, stage_id])
 	_check(world.camera_focus == memory, "%s/%s: the camera follows the memory's pip while the live pip waits" % [key, stage_id])
 	_check(world._follow_center.distance_to(expected) < 0.02, "%s/%s: the view settles on the memory's pip (%s, wants %s)" % [key, stage_id, world._follow_center, expected])

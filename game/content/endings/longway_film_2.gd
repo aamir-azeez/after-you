@@ -17,6 +17,8 @@ const DATA := {
 	"props": {
 		"card": {"shape": "model", "model": BITS, "part": "card", "colors": {"paper": "f4ecd8", "ink": "6a4bb5"}, "on": "other", "at": [0.17, 0.2, -0.27], "rot": [0, 120, 0], "scale": 1.3},
 	},
+	# They sit in it.
+	"touches": [["pips", "hedge"], ["pips", "bank"]],
 	"steps": [
 		{"do": "tint", "color": "000000", "alpha": 1.0, "time": 0.0},
 		{"do": "move", "who": "carrier", "to": IN_LEFT, "time": 0.0, "carried": true},

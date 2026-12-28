@@ -117,6 +117,13 @@ const BELL_HANGS := Vector3(0, 1.46, -0.12)
 const BELL_FRAME_HALF := 0.55
 ## The harbour lantern style's post (tools/blender/models/harbour_more.py).
 const HARBOUR := "res://assets/models/harbour_more.glb"
+## What of a style stands up from the floor, from the goal's centre (m): a walk in a scene goes round it (stands()).
+const STANDS := {
+	"bell": [Rect2(-0.58, -0.29, 0.26, 0.26), Rect2(0.32, -0.29, 0.26, 0.26)],
+	"harbour_lantern": [Rect2(-0.18, -1.03, 0.36, 0.36)],
+	"window": [Rect2(-0.46, -0.52, 0.92, 0.12)],
+	"walled_window": [Rect2(-0.93, -0.55, 1.86, 0.15)],
+}
 ## A lit goal's light, before the look's lamp scale (kit/look.gd lamp_energy).
 const LIGHT_ENERGY := 1.2
 const STYLES := ["bell", "harbour_lantern", "crest", "window", "walled_window", "planter"]
@@ -187,6 +194,10 @@ func set_lit(on: bool, immediate: bool = false) -> void:
 	if _model != null and on and not bool(bell.get_meta("lit", false)) and not immediate: _cheer = 0.0
 	bell.set_meta("lit", on)
 	if chime != null: chime.set_rung(on, immediate)
+
+## The rects of what stands up from its floor, in the parent's space.
+func stands() -> Array:
+	return STANDS.get(style, []).map(func(rect: Rect2) -> Rect2: return Rect2(rect.position + Vector2(root.position.x, root.position.z), rect.size))
 
 ## Whether a goal shows lit in `state`: its stage done (objective_done) and
 ## over (complete), so it lights and rings once, with both pips there.

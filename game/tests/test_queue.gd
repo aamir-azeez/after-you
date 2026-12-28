@@ -354,7 +354,7 @@ func _expiry_and_match() -> void:
 	server.queue_free()
 
 func _locked_items(open: int, locked: int) -> Array[Dictionary]:
-	var keys: Array = Registry.keys()
+	var keys: Array = Registry.shared_keys()
 	var items: Array[Dictionary] = []
 	for index in range(open + locked):
 		var item := {"key": str(keys[index]), "title": "Level %d" % index, "locked": index >= open}
@@ -467,7 +467,7 @@ func _chip_dots() -> void:
 		chip.queue_free()
 
 func _duels_screen() -> void:
-	var keys: Array = Registry.keys()
+	var keys: Array = Registry.shared_keys()
 	var left: Array = []
 	for on: bool in [true, false]:
 		var screen := DuelsScreen.new()
@@ -506,7 +506,7 @@ func _duels_screen() -> void:
 	await _frames(1)
 
 func _hub_rooms(count: int) -> Array:
-	var key: String = Registry.keys()[0]
+	var key: String = Registry.shared_keys()[0]
 	var rooms: Array = []
 	for index in range(count):
 		rooms.append({"api_version": 2, "room_id": "r%d" % index, "chapter_key": key, "chapter_title": str(Registry.descriptor(key).title), "member_ids": ["me", "friend"], "status": "waiting_for_friend", "part": 1, "stage_count": 2})
@@ -520,7 +520,7 @@ class Inbox extends RefCounted:
 	func refresh() -> bool: return true
 
 func _hub() -> void:
-	var keys: Array = Registry.keys()
+	var keys: Array = Registry.shared_keys()
 	var chapters: Array[Dictionary] = []
 	for index in range(4):
 		chapters.append({"key": str(keys[index]), "title": "Level %d" % index, "stage_count": 2, "unlock_reason": "" if index < 3 else "Finish the level before."})
@@ -656,7 +656,7 @@ func _right_fits(hub: Node, state: String) -> void:
 ## Nothing on the queue screens moves or resizes between joining, waiting, the estimate arriving or changing,
 ## a hold, and leaving: the longest and shortest wait words, one and many levels, at two screen sizes.
 func _stable_layout() -> void:
-	var keys: Array = Registry.keys()
+	var keys: Array = Registry.shared_keys()
 	# Every current level, as the pick shows them: the last three locked (grey), the rest open.
 	var chapters: Array[Dictionary] = []
 	for index in range(keys.size()):
@@ -752,7 +752,7 @@ func _match_card() -> void:
 	var holder := Control.new()
 	root.add_child(holder)
 	var played: Array = []
-	var entry := {"entry_id": "q1", "state": "matched", "refunded": false, "levels": [Registry.keys()[0]], "wait_s": -1, "party": false, "members": [ME], "match": {"match_id": "m1", "level": Registry.keys()[0], "room_id": "R1", "duel_id": "", "board": "", "members": [ME, MAYA], "expires_ms": 172800000}}
+	var entry := {"entry_id": "q1", "state": "matched", "refunded": false, "levels": [Registry.shared_keys()[0]], "wait_s": -1, "party": false, "members": [ME], "match": {"match_id": "m1", "level": Registry.shared_keys()[0], "room_id": "R1", "duel_id": "", "board": "", "members": [ME, MAYA], "expires_ms": 172800000}}
 	var modal := QueueKit.match_card(holder, entry, "You and Maya", null, func() -> void: played.append("play"), func() -> void: played.append("later"))
 	await _frames(2)
 	var words := _text_of(modal)

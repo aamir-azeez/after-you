@@ -1,0 +1,45 @@
+extends RefCounted
+## A short film of Pip School (services/ending_scene.gd), from where pip_school_film_2.gd leaves off.
+## Points are metres from the schoolhouse.
+const Given = preload("res://content/endings/pip_school_film_2.gd")
+const PipWhistle = Given.PipWhistle
+## Under the eyes.
+const MOUTH := [0.02, 0.41, 0.29]
+## The nearer place.
+const CLOSE := [1.25, -0.14, 6.42]
+const DATA := {
+	"film": true,
+	"cast": {"holds": "", "fallback": "p0"},
+	"origin": "school",
+	"props": {
+		"elder": {"shape": "placed", "talker": "elder", "stays": true},
+		"whistle_1": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "scale": Given.SIZE, "rot": Given.TURNED, "stays": "carrier", "on": MOUTH},
+	},
+	"steps": [
+		{"do": "move", "who": "carrier", "to": Given.LEFT, "time": 0.0, "carried": true},
+		{"do": "move", "who": "other", "to": Given.RIGHT, "time": 0.0, "carried": true},
+		{"do": "face", "who": "carrier", "toward": [0.1, 0.0, 6.25]},
+		{"do": "face", "who": "other", "toward": [0.1, 0.0, 6.25]},
+		{"do": "camera", "at": [0.78, 0.42, 6.1], "size": 2.3, "time": 0.0},
+		{"do": "wait", "time": 0.45},
+		{"do": "walk", "who": "carrier", "to": CLOSE, "hop": 0.1, "stride": 0.25, "speed": 1.2},
+		{"do": "face", "who": "carrier", "toward": [0.1, 0.0, 6.25]},
+		{"do": "wait", "time": 0.2},
+		# In.
+		{"do": "pose", "who": "carrier", "face": "squeeze", "for": 0.7},
+		{"do": "prop", "id": "whistle_1", "scale": 1.45, "time": 0.6, "ease": "out"},
+		{"do": "wait", "time": 0.7},
+		# And out.
+		{"do": "sound", "cue": "whistle_toot"},
+		{"do": "shake", "amount": 0.4, "for": 0.4},
+		{"do": "prop", "id": "whistle_1", "scale": 2.1, "time": 0.12, "ease": "out"},
+		{"do": "pose", "who": "carrier", "face": "happy", "hop": 0.25, "for": 2.0},
+		{"do": "pose", "who": "other", "face": "surprised", "hop": 0.2, "for": 1.8},
+		{"do": "actor", "id": "elder", "clip": "startle", "for": 2.0, "together": true},
+		{"do": "wait", "time": 0.12},
+		{"do": "prop", "id": "whistle_1", "scale": Given.SIZE, "time": 0.4, "ease": "back"},
+		{"do": "wait", "time": 1.7},
+		{"do": "move", "who": "carrier", "to": "home", "time": 0.0, "carried": true},
+		{"do": "move", "who": "other", "to": "home", "time": 0.0, "carried": true},
+	],
+}

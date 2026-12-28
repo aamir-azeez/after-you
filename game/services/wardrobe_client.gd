@@ -103,8 +103,9 @@ var _transport: Callable
 var _busy := false
 ## The revision the last back report went with (the told value itself is kept per player in services/ability_state.gd back_told).
 var _back_revision := 0
-## "server|owner" whose item spends the server has switched off: their whistles wait for another session.
-var _items_off := ""
+## "server|owner" whose item spends the server has switched off: their whistles and gifts wait
+## for another session, whichever client asks (Main's, or a solo level's own).
+static var _items_off := ""
 var _back_off := false
 var _back_busy := false
 ## Whether the server is reached (services/connectivity.gd); tests set their own.
@@ -264,11 +265,6 @@ func buy_items(id: String, number: int, price: int) -> Dictionary:
 func use_item(id: String) -> Dictionary:
 	return await _spend("use_item", id, 0, false)
 
-## Takes the one-time gift `id` of the item table (Pip School's whistles: "pip_school"); once per player, a repeat
-## gives nothing more. {ok, code, receipt}.
-func gift_items(id: String) -> Dictionary:
-	return await _spend("item_gift", id, 0, false)
-
 ## One spend: never queued (it needs an answer, so offline it is refused), one
 ## key for every send of it, the receipt kept in every store it feeds.
 ## `fruit_only`: a convert or Sunshine, which needs Fruits on too.
@@ -367,29 +363,38 @@ func _sync_later() -> void:
 	if not context.is_empty() and _unsent(str(context.server), str(context.owner)): sync.call_deferred()
 
 func _unsent(server: String, owner: String) -> bool:
-	return not store.pending(server, owner).is_empty() or (_items_off != server + "|" + owner and not Whistles.shared().waiting(server, owner).is_empty())
+	if not store.pending(server, owner).is_empty(): return true
+	return _items_off != server + "|" + owner and not (Whistles.shared().waiting(server, owner).is_empty() and _gifts_due(server, owner).is_empty())
 
-## The whistles blown on this phone (services/whistles.gd), oldest first, each with the key it was blown under. One the server
-## has not answered stays for the next sync.
+## Asked for only once items are on for the player: before that the server gives none.
+func _gifts_due(server: String, owner: String) -> Dictionary:
+	return Whistles.shared().gifts_waiting(server, owner) if Items.shared().enabled(server, owner) else {}
+
+## The gifts given and the whistles blown on this phone (services/whistles.gd), oldest first, each with its key. One the server
+## has not answered stays for the next sync, and so does a gift it will not give yet.
 func _send_whistles(context: Dictionary) -> void:
 	var server := str(context.server)
 	var owner := str(context.owner)
 	if _items_off == server + "|" + owner: return
 	var blown: RefCounted = Whistles.shared()
 	var recount: Array = []
-	for key: String in blown.waiting(server, owner):
+	var gifts := _gifts_due(server, owner)
+	for key: String in gifts.values() + blown.waiting(server, owner):
 		if scope() != context or not online(): break
 		var first: bool = blown.first_send(key)
-		var answer := _answer(await _send(SPEND_PATH, {"schema_version": 1, "idempotency_key": key, "kind": "use_item", "id": Items.WHISTLE, "expected_cost": 0}))
+		var gift: Variant = gifts.find_key(key)
+		var body := {"schema_version": 1, "idempotency_key": key, "kind": "use_item" if gift == null else "item_gift", "id": Items.WHISTLE if gift == null else gift, "expected_cost": 0}
+		var answer := _answer(await _send(SPEND_PATH, body))
 		if scope() != context: return
 		if answer.ok and first:
 			WalletReply.note_spend(context.server, context.owner, answer.receipt, wallet, store, fruits, energy, abilities)
 			blown.settle(server, owner, key)
 			changed.emit()
-		elif answer.ok or answer.code in WHISTLE_OVER: recount.append(key)
-		else:
-			if answer.code == "items_disabled": _items_off = server + "|" + owner
+		elif answer.ok or gift == null and answer.code in WHISTLE_OVER: recount.append(key)
+		elif answer.code == "items_disabled":
+			_items_off = server + "|" + owner
 			break
+		elif gift == null: break
 	if recount.is_empty(): return
 	# An old receipt or a refusal says nothing about how many are left, so these go only with a fresh count.
 	if not _note_wallet(context, await _request(HTTPClient.METHOD_GET, WALLET_PATH, {})).ok: return

@@ -222,7 +222,7 @@ static func solid(spec: Dictionary, floor_heights: Dictionary) -> Dictionary:
 	var extent := Props.extent(spec)
 	if bool(extent.flat) or str(spec.get("kind", "")) == "bank": return {}
 	var base := float(floor_heights.get(str(spec.get("surface", "")), 0.0)) + float(extent.base)
-	return {"rect": extent.rect, "round": str(spec.get("kind", "")) not in SQUARE_KINDS, "low": base, "high": float(pier_ground(spec, floor_heights).top) if str(spec.get("kind", "")) == "pier" else base + float(extent.height)}
+	return {"rect": extent.rect, "round": str(spec.get("kind", "")) not in SQUARE_KINDS, "put": bool(spec.get("as_put", false)), "low": base, "high": float(pier_ground(spec, floor_heights).top) if str(spec.get("kind", "")) == "pier" else base + float(extent.height)}
 
 ## --- Resting on the ground ------------------------------------------------------
 ## Every prop rests on ground (a floor with its lip LIP past its rectangle, a
@@ -323,11 +323,15 @@ static func meet(one: Dictionary, two: Dictionary) -> bool:
 	var centre := shared.get_center()
 	return _covers_point(one, centre) and _covers_point(two, centre)
 
-## Two solid props stand in each other.
+## Two solid props stand in each other. One set on the other by hand ("as_put": on a bench's seat, on a roof) stands inside the
+## other's height, not in it: the dressing lint measures what it rests on, and that it cuts into nothing.
 static func clash(one: Dictionary, two: Dictionary) -> bool:
-	if one.is_empty() or two.is_empty(): return false
+	if one.is_empty() or two.is_empty() or _set_on(one, two) or _set_on(two, one): return false
 	if float(one.high) <= float(two.low) + 0.01 or float(two.high) <= float(one.low) + 0.01: return false
 	return share(one, two) > PROP_SHARE
+
+static func _set_on(one: Dictionary, two: Dictionary) -> bool:
+	return bool(one.get("put", false)) and float(one.low) > float(two.low)
 
 ## How much of the smaller footprint the two share, from 0 to 1 (a circle is
 ## sampled on a 9 by 9 grid over its square).

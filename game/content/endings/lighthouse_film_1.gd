@@ -1,6 +1,7 @@
 extends RefCounted
 ## A short film of Sleeping Lighthouse (services/ending_scene.gd). Points are metres from the keep's foot (the dressing's "lighthouse_foot" anchor).
-const PERCH := [-0.1, 3.76, 0.38]
+## On the roof, its legs down to the slope.
+const PERCH := [-0.1, 3.85, 0.38]
 const EDGE := [0.75, 3.6, 0.85]
 const WATER := [2.35, -0.2, 1.1]
 
@@ -11,6 +12,7 @@ const DATA := {
 	"props": {
 		"gull": {"shape": "kit", "spec": {"kind": "gull", "size": 1.6}, "at": PERCH, "rot": [0, -30, 0]},
 	},
+	"touches": [["elder", "story_bit"], ["gull", "lighthouse"]],
 	"steps": [
 		{"do": "camera", "at": [0.6, 1.9, 0.6], "size": 6.0, "time": 0.0},
 		{"do": "wait", "time": 1.4},

@@ -58,7 +58,7 @@ const S1 := [-4.75, 0.166, 5.45]
 const S2 := [-3.75, 0.163, 5.75]
 const S3 := [-2.75, 0.161, 5.75]
 const RF := [-1.65, 0.169, 5.80]
-const F := [-0.92, 0.165, 5.14]
+const F := [-1.0, 0.16, 5.16]
 const SNAG := [-3.0, 0.02, 3.80]
 const DECK := [-3.0, 0.15, 3.80]
 const RAFT_YAW := -15
@@ -72,7 +72,7 @@ const SHORT_0 := [-5.17, -0.28, 5.23]
 const SHORT_1 := [-4.28, -0.28, 5.7]
 const SHORT_2 := [-3.25, -0.28, 5.85]
 const SHORT_3 := [-2.2, -0.28, 6.1]
-const SHORT_4 := [-0.98, -0.28, 5.72]
+const SHORT_4 := [-0.95, -0.28, 5.95]
 ## How long each hop's prompt waits (s), and how fast the other crosses a gap when it springs (m/s).
 const HOP_WINDOW := 3.0
 const HOP_SPEED := 2.0
@@ -96,17 +96,19 @@ const DATA := {
 		"rock_s2": {"shape": "model", "standing": true, "model": MODEL, "part": "falls_rock_small_a", "colors": ROCK, "scale": 0.72, "rot": [-1.6, 250, 0.9], "at": [-3.75, 0.055, 5.75]},
 		"rock_s3": {"shape": "model", "standing": true, "model": MODEL, "part": "falls_rock_small_e", "colors": ROCK, "scale": 0.88, "rot": [1.3, 20, -1.4], "at": [-2.75, 0.029, 5.75]},
 		"rock_f": {"shape": "model", "standing": true, "model": MODEL, "part": "falls_rock_big_c", "colors": ROCK, "scale": 1.1, "rot": [-0.7, 130, 1.0], "at": [-1.65, -0.006, 5.80]},
-		"rock_post": {"shape": "model", "standing": true, "model": MODEL, "part": "falls_rock_big_b", "colors": ROCK, "scale": 0.92, "rot": [0.9, 210, 0.7], "at": [-0.75, 0.023, 4.95]},
-		"post": {"shape": "model", "standing": true, "model": "res://assets/models/mooring_post.glb", "part": "mooring_post", "colors": {"wood": "8a6a4a", "wood_dark": "5f4733", "rope": "d1b98c"}, "scale": 1.3, "at": [-0.75, 0.17, 4.95]},
+		"rock_post": {"shape": "model", "standing": true, "model": MODEL, "part": "falls_rock_big_b", "colors": ROCK, "scale": 1.35, "rot": [0.9, 210, 0.7], "at": [-0.72, -0.045, 4.95]},
+		"post": {"shape": "model", "standing": true, "model": "res://assets/models/mooring_post.glb", "part": "mooring_post", "colors": {"wood": "8a6a4a", "wood_dark": "5f4733", "rope": "d1b98c"}, "scale": 1.3, "at": [-0.48, 0.16, 4.78]},
 		# The goal's cream ring, lit by its alpha while a pip is on the spot.
 		"ring_n": {"shape": "ring", "size": [0.32], "at": [-4.8, 0.195, 4.40], "alpha": 0.0},
-		"ring_f": {"shape": "ring", "size": [0.36], "at": [-0.92, 0.19, 5.14], "alpha": 0.0},
-		"ring_post": {"shape": "ring", "size": [0.24], "at": [-0.75, 0.195, 4.95], "alpha": 0.0},
+		"ring_f": {"shape": "ring", "size": [0.36], "at": [-1.0, 0.185, 5.16], "alpha": 0.0},
+		"ring_post": {"shape": "ring", "size": [0.24], "at": [-0.48, 0.185, 4.78], "alpha": 0.0},
 		"raft": {"shape": "model", "model": MODEL, "part": "falls_raft", "colors": {"log_wood": "9b7653", "log_dark": "7e5f44", "log_end": "d8bd8e", "log_ring": "b08e63", "plank": "b8925f", "beam": "6f533c", "rope": "d1b98c", "moss": "6f8f5a", "moss_dark": "56734a"}, "at": [-2.4, 0.02, 4.35], "rot": [0, RAFT_YAW, 0], "floats": "raft", "afloat": true, "tilt": 1.0},
 		"seat": {"shape": "outline", "style": "pipsport", "at": [-2.4, 0.165, 4.35], "rot": [0, RAFT_YAW, 0]},
-		"rope": {"shape": "rope", "from": [-1.01, 0.573, 4.95], "to": "raft", "tie": RAFT_CLEAT, "length": 2.0, "twang": "snag", "at": [0, 0, 0]},
+		"rope": {"shape": "rope", "from": [-0.74, 0.563, 4.78], "to": "raft", "tie": RAFT_CLEAT, "length": 2.15, "twang": "snag", "at": [0, 0, 0]},
 		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0], "floats": "flat", "bob": 0.04, "tilt": 6.0},
 	},
+	# As the play ends, held up under the bell.
+	"touches": [["pipsport", "BellSwing/BellBody"]],
 	"steps": [
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
 		{"do": "camera", "frame": ["carrier", "other", N], "margin": 1.2, "time": 1.4, "orbit": -8},

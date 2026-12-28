@@ -49,7 +49,9 @@ func _chat_clear_of(slot: String) -> Array:
 ## What a bubble must stay clear of: the HUD's controls and the world's label bubbles, in the HUD's space.
 func controls_in_the_way() -> Array:
 	var rects: Array = []
-	for node: Variant in [host.controls.pause_button, host.controls.chat_button, host.controls.action_button, host.controls.finish_button, host.controls.ability_button, host.controls.fast_forward_button, host.controls.skip_wait_button, host.controls.turn_progress, host.controls.turn_line, host.controls.objective_panel, host.run_reactions]:
+	for node: Variant in [host.controls.pause_button, host.controls.chat_button, host.controls.action_button, host.controls.finish_button, host.controls.ability_button, host.controls.fast_forward_button, host.controls.skip_wait_button, host.controls.turn_progress, host.controls.turn_line, host.controls.objective_panel, host.run_reactions,
+			# The title column at the top left.
+			host.controls.brand, host.controls.chapter_label, host.controls.try_pill, host.controls.redo_chip, host.controls.sunshine_pill, host.controls.wait_row]:
 		if is_instance_valid(node) and (node as Control).is_visible_in_tree(): rects.append(Rect2((node as Control).global_position - host.hud.global_position, (node as Control).size))
 	if _typed_game != null and _typed_game.is_open(): rects.append(Rect2(0, _typed_game.bar.top_edge(), host.hud.size.x, host.hud.size.y))
 	var labels: Variant = host.world.get("_bubbles") if is_instance_valid(host.world) else null

@@ -1,12 +1,12 @@
 extends Node3D
 ## World kit: a character who is not a pip and stands in a level (Elder Cane), where the dressing's "talkers" puts it. The
 ## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
-## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"; "marks", ink that is a part of its own, with
-## "marks_shown", which of it is there; "brow_room", how far up its brows can go before they are in what is over them; "brows"
-## {feeling: degrees}, how far it turns brows that are made cross, minus is up); a clip with "taps" [seconds] and a "tap" cue says so as each one lands (tapped). A
-## new model is a new file there and nothing else. Its
-## face suits the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns
-## to the pip near it and shows a feeling as it speaks or listens (feel()); the words are presentation/level_talk.gd's.
+## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise", "hidden": the parts only a scene shows; "marks", ink that
+## is a part of its own, with "marks_shown", which of it is there; "brow_room", how far up its brows can go before they are in
+## what is over them; "brows" {feeling: degrees}, how far it turns brows that are made cross, minus is up); a clip with "taps"
+## [seconds] and a "tap" cue says so as each one lands (tapped). A new model is a new file there and nothing else. Its face suits
+## the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns to the pip near
+## it and shows a feeling as it speaks or listens (feel()); the words are presentation/level_talk.gd's.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SpiritFace = preload("res://presentation/spirit_face.gd")
 const Look = preload("res://presentation/spirit_look.gd")
@@ -20,8 +20,6 @@ const EYES := {"thinking": Look.HUH, "thinkingside": Look.HUH}
 ## It turns to a pip this near (m), at most this far round from the way it faces (radians).
 const NOTICE := 4.5
 const TURN := 0.9
-## A pip who comes nearer than its file's "gives_way" (m) has it make way, at once, and back again once there is room: this quick.
-const COMES_BACK := 5.0
 ## Its walk, metres a second. A walk clip with a "speed" of its own (a short-legged walker's) covers that
 ## instead, so its planted feet don't slide.
 const WALK := 1.1
@@ -32,10 +30,17 @@ const FACES := 0.3
 const TURN_FIRST := 0.45
 const LOOPED := 1.6
 const GIVE := 0.2
+## It gets up from sitting in so many seconds.
+const RISES := 0.5
 ## Spoken to, it leaves its own work (rest()) and goes back to it this many seconds after the last word; and a clip that keeps
 ## time with a sound is set right when it is this far out.
 const BACK_TO_WORK := 6.0
 const OUT_OF_TIME := 0.06
+## How much quicker or slower it goes meanwhile, and the seconds from which it goes there straight.
+const HURRIES := 0.25
+const LOST := 1.0
+## From one clip to the next in this many seconds, each part straight from where it is.
+const CHANGE := 0.2
 ## It draws back for room (services/talk_actions.gd "reach") in this many seconds.
 const DRAWS_BACK := 0.3
 
@@ -53,6 +58,12 @@ var _body: Node3D
 var _parts := {}
 ## How each of those parts stands before any pose: a clip may turn only some of them, and a pose must not pile up.
 var _rest := {}
+## What its clips move, where each of it was as the clip changed, and the seconds since. The animation player's own blend sums
+## each part's turns from its rest: an arm turned far round in both clips swings the wrong way for a frame in between.
+var _moved: Array[Node3D] = []
+var _was: Array[Transform3D] = []
+var _turning: Array[Quaternion] = []
+var _changed := INF
 var _face: RefCounted
 var _eyes: Array[Node3D] = []
 var _clip := ""
@@ -78,6 +89,11 @@ var _aim := Vector3.INF
 var _landed: Callable
 var _did := 0.0
 var _given := 0.0
+## The action whose "rest" it is in (sat down), {} while it stands: it rests, talks and hears things out like that until it
+## walks, a scene has it or it does something with a clip of its own; one a scene sat down stays so until the scene has it again,
+## and of an action only the face shows (_kept).
+var _seat := {}
+var _kept := false
 var _to := Vector3.INF
 var _speed := 0.0
 ## Since when its last word is out (feelings.gd word()).
@@ -91,8 +107,6 @@ var _home := Vector3.INF
 var _in_time := false
 var beat := NAN
 var _quiet := INF
-## How far it has stepped aside for a pip (give_way).
-var _aside := Vector3.ZERO
 ## A part no model has, made when it is first asked for (kit/wet.gd).
 const Wet = preload("res://presentation/kit/wet.gd")
 const WET := "Wet"
@@ -107,7 +121,7 @@ func setup(id: String, yaw: float) -> void:
 	name = "Talker_" + id
 	_yaw = yaw
 	rotation.y = yaw
-	_meta = JSON.parse_string(FileAccess.get_file_as_string(path(id).get_basename() + ".json"))
+	_meta = _read(id)
 	set_meta("talk_color", str(_meta.head_color))
 	var body: Node3D = (LazyScripts.fetch(path(id)) as PackedScene).instantiate()
 	add_child(body)
@@ -119,12 +133,19 @@ func setup(id: String, yaw: float) -> void:
 	for key: String in marks: (body.find_child(marks[key], true, false) as Node3D).visible = key in _meta.get("marks_shown", [])
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	for clip: String in _player.get_animation_list():
+		var animation := _player.get_animation(clip)
+		for track in animation.get_track_count():
+			var part := _player.get_node(_player.root_node).get_node_or_null(NodePath(animation.track_get_path(track).get_concatenated_names())) as Node3D
+			if part != null and part not in _moved: _moved.append(part)
 	_face = SpiritFace.new(Color(str(_meta.head_color)))
 	_face.from_above()
 	(body.find_child("Head", true, false) as MeshInstance3D).material_override = _face.material
 	_eyes.assign([body.find_child("EyeL", true, false), body.find_child("EyeR", true, false)])
 	_eye_rest = _eyes[0].position.y
 	ContactShadows.mark(body, true)
+	# What it only has at times is out of sight until a scene shows it.
+	for part: String in _meta.get("hidden", []): show_parts({part: false})
 	_play("idle")
 	advance(0.0, PackedVector3Array(), true)
 
@@ -162,9 +183,9 @@ func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) 
 	_talking = seconds if aloud else 0.0
 	var asked := _browed(feeling)
 	var clip := str(asked.get("clip", ""))
-	var own: bool = not busy and _meta.clips.has(clip) and (aloud or clip != "talk")
+	var own: bool = not busy and _seat.is_empty() and _meta.clips.has(clip) and (aloud or clip != "talk")
 	if own or aloud:
-		if not own: clip = "talk"
+		if not own: clip = str(_seat.get("talks", "talk"))
 		# A short line still gets its taps.
 		var taps: Array = _meta.clips[clip].get("taps", [])
 		if aloud and not taps.is_empty(): _talking = maxf(seconds, float(taps.back()) * _stretch(clip) + 0.1)
@@ -184,14 +205,22 @@ func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, o
 	if walking(): return
 	end_action()
 	_scene = false
+	if _kept and not row.has("rest"):
+		row = {} if not row.has("mood") else {"mood": row.mood}
+		aim = Vector3.INF
 	_aim = aim
 	_landed = landed
 	_doing = {"hold": true} if reduced else row
 	_did = 0.0 if aim == Vector3.INF or over else -TURN_FIRST
+	if row.has("rest"):
+		if reduced: settle(row)
+		_seat = row
+	elif row.has("clip") and not reduced: _stand_up()
 	if not reduced and (over or _did == 0.0): _begin()
 	if not over: return
 	_did = _long()
 	_age = _did
+	_changed = INF
 	if _doing.has("clip"): _player.seek(_did, true)
 
 ## It says a word of its line: a small bob, with Reduce motion none.
@@ -206,6 +235,23 @@ func end_action() -> void:
 	_aim = Vector3.INF
 	if _feeling.is_empty(): _body.transform = Transform3D.IDENTITY
 	if _clip == clip: _play(_rests())
+
+## It is in the "rest" of `row` at once, as if it had done it a while ago.
+func settle(row: Dictionary) -> void:
+	if _seat == row and not acting(): return
+	end_action()
+	_seat = row
+	_play(_rests())
+	_player.play(_clip, 0.0)
+	_posed = false
+
+func _stand_up() -> void:
+	if _seat.is_empty(): return
+	_seat = {}
+	_kept = false
+	_player.play(_rests(), RISES)
+	_clip = _rests()
+	_age = 0.0
 
 ## The line is over: a held pose goes, one that is still going finishes.
 func let_go() -> void:
@@ -237,15 +283,15 @@ func _toward(point: Vector3) -> float:
 	return atan2(point.x - global_position.x, point.z - global_position.z)
 
 func _rests() -> String:
-	if _talking > 0.0 and not _scene: return "talk"
-	return _own if _own != "idle" and _quiet >= BACK_TO_WORK and (position - _aside).distance_squared_to(_home) < 0.001 else "idle"
+	if _talking > 0.0 and not _scene: return str(_seat.get("talks", "talk"))
+	if not _seat.is_empty(): return str(_seat.rest)
+	return _own if _own != "idle" and _quiet >= BACK_TO_WORK and position.distance_squared_to(_home) < 0.001 else "idle"
 
 func _begin() -> void:
 	_did = 0.0
 	_pace = 1.0
 	if not _doing.has("clip"): return
 	# The same clip again starts over, one that loops goes on.
-	if _clip == _doing.clip and not bool(_meta.clips[_clip].loop): _player.seek(0.0, true)
 	_play(_doing.clip)
 
 func _long() -> float:
@@ -274,16 +320,23 @@ func _calm() -> void:
 ## A scene's moment (presentation/ending_player.gd): the first of `clips` (a mood's or its own) it has, for `seconds`, played
 ## `pace` times as fast; then, or with none, it only stands there. `since` 0 or more puts it that far into it at once (a skip).
 ## `speed` (m/s, 0: none) is what it covers meanwhile: a walk with a "speed" of its own keeps its feet to that, whatever the pace.
+## An action with a "rest" of its own (elder.json "sit") it stays in after it.
 func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0, speed: float = 0.0) -> void:
 	_talking = seconds
 	end_action()
+	_stand_up()
 	_scene = true
 	_calm()
 	# A walk a talk began is the scene's now.
 	_to = Vector3.INF
 	_pace = pace
 	var known: Array = clips.map(func(clip: Variant) -> String: return str(Feelings.LIST.get(str(clip), {}).get("clip", clip))).filter(func(clip: String) -> bool: return _meta.clips.has(clip))
-	if not known.is_empty(): _play(known[0])
+	if not known.is_empty():
+		_play(known[0])
+		_seat = _meta.get("actions", {}).get(known[0], {})
+		if not _seat.has("rest"): _seat = {}
+		_kept = not _seat.is_empty()
+		if _kept: _talking = 0.0
 	elif _clip != _rests(): _play(_rests())
 	var own := float(_meta.clips[_clip].get("speed", 0.0))
 	if speed > 0.0 and own > 0.0:
@@ -292,6 +345,7 @@ func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0, s
 	if since < 0.0 or (_in_time and _clip == _own): return
 	var length := _player.get_animation(_clip).length
 	_age = fmod(since * _pace, length) if bool(_meta.clips[_clip].loop) else minf(since * _pace, length)
+	_changed = INF
 	_player.play(_clip, 0.0)
 	_player.seek(_age, true)
 
@@ -322,6 +376,7 @@ func stands_facing() -> float:
 ## to `point`, then stands there.
 func walk_to(point: Vector3, speed: float = WALK) -> void:
 	end_action()
+	_stand_up()
 	var hurry := str(_meta.get("hurry", "run"))
 	var clip := hurry if speed > WALK * 1.5 and _meta.clips.has(hurry) else "walk"
 	var own := float((_meta.clips.get(clip, {}) as Dictionary).get("speed", 0.0))
@@ -353,27 +408,16 @@ func _step(delta: float) -> void:
 func stand() -> void:
 	_yaw = rotation.y
 
-## Nobody stands in it: it steps out of the way of a pip who walks where it stands ("gives_way" in its file), a turn played back too,
-## and round that pip back to its spot. Only a level's own characters do; a scene places its own.
-func give_way(delta: float, pips: PackedVector3Array) -> void:
-	var room := float(_meta.get("gives_way", 0.0))
-	if room <= 0.0: return
-	if walking():
-		_aside = Vector3.ZERO
-		return
-	var spot := position - _aside
-	var under := get_parent_node_3d()
-	var next := _aside.lerp(Vector3.ZERO, 1.0 - exp(-delta * COMES_BACK))
-	for pip: Vector3 in pips:
-		var at: Vector3 = (pip if under == null else under.to_local(pip)) - spot
-		if absf(at.y) > 1.0: continue
-		at.y = 0.0
-		var off := next - at
-		if off.length() < room: next = at + (off.normalized() if off.length() > 0.001 else Vector3.RIGHT) * room
-	if next.length() < 0.001: next = Vector3.ZERO
-	if next == _aside: return
-	_aside = next
-	position = spot + _aside
+## How far its body reaches from where it stands (m), 0 for one nobody goes round: pips do (kit/goes_round.gd).
+func body() -> float:
+	return 0.0 if walking() or not visible else float(_meta.get("body", 0.0))
+
+## The same of character `id`, with nobody there yet.
+static func reach(id: String) -> float:
+	return float(_read(id).get("body", 0.0))
+
+static func _read(id: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(path(id).get_basename() + ".json"))
 
 ## Its next moment. Standing still (Reduce motion, a held world) it keeps its first pose and only its face moves.
 func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
@@ -393,13 +437,14 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	for tap: float in ([] if reduced else info.get("taps", [])):
 		if floorf((at_listed - tap) / length) > floorf((at_listed - delta * _pace / stretch - tap) / length): tapped.emit(str(info.tap))
 	if acting() and _doing.get("clip", "") == _clip: pass
-	elif at_listed >= length and not bool(info.loop): _play(_rests())
+	# A scene's act that outlasts its clip stays in the clip's last pose.
+	elif at_listed >= length and not bool(info.loop) and not (_scene and _talking > 0.0): _play(_rests())
 	elif _talking <= 0.0 and _clip != _rests() and bool(info.loop) and not walking(): _play(_rests())
-	if _in_time and _clip == _own and not reduced: _keep_time()
+	var catches_up := 0.0
+	if _in_time and _clip == _own and not reduced: catches_up = _keep_time(delta)
+	_age += catches_up
 	info = _meta.clips[_clip]
-	if not reduced or not _posed:
-		_rest_parts()
-		_player.advance(0.0 if reduced else delta * _pace)
+	if not reduced or not _posed: _pose_clip(0.0 if reduced else delta * _pace + catches_up, delta)
 	_posed = true
 	_given = move_toward(_given, 1.0 if acting() and _did >= 0.0 and _doing.has("clip") else 0.0, delta / GIVE)
 	var said := _word < Feelings.WORD
@@ -433,6 +478,8 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 		if far >= nearest or far < 0.05: continue
 		nearest = far
 		turn = _yaw + clampf(wrapf(atan2(away.x, away.z) - _yaw, -PI, PI), -TURN, TURN)
+	# Sat down, it stays as it sat.
+	if not _seat.is_empty(): turn = rotation.y
 	if _aim != Vector3.INF: turn = lerp_angle(_toward(_aim), _toward(_doing.get("next", _aim)), _sweep())
 	rotation.y = turn if reduced else lerp_angle(rotation.y, turn, 1.0 - exp(-delta * (4.0 if _aim == Vector3.INF else QUICK)))
 
@@ -445,10 +492,13 @@ func _pose() -> Dictionary:
 	pose = pose.merged({"sq": float(pose.sq) * Feelings.word(_word, Feelings.BOB)}, true)
 	return fitted(pose if _doing.has("clip") else Feelings.add(pose, Feelings.act(_doing, _did)))
 
-## `pose` with what this character has no room for held back (its brows, under a shell).
+## `pose` with what this character has no room for held back (its brows, under a shell; "arm_room": {a feeling's name: how far it
+## may lift the near arm, degrees}).
 func fitted(pose: Dictionary) -> Dictionary:
 	var room := float(_meta.get("brow_room", INF))
-	return pose if float(pose.brow_lift) <= room else pose.merged({"brow_lift": room}, true)
+	var lift := float(_meta.get("arm_room", {}).get(_feeling.get("name", ""), INF))
+	var found := pose if float(pose.brow_lift) <= room else pose.merged({"brow_lift": room}, true)
+	return found if float(found.arm) >= -lift else found.merged({"arm": -lift}, true)
 
 ## Suits its face to `camera`: called each frame, it writes only when the angle has changed (a turn or a nod never does it).
 func face_to(camera: Camera3D) -> void:
@@ -464,13 +514,45 @@ func face_to(camera: Camera3D) -> void:
 	for eye: Node3D in _eyes: eye.position.y = _eye_rest + weight * float(_meta.get("eye_rise", 0.0))
 	_face.place_eyes(_eyes, Vector2.ZERO)
 
-## Its clip stands where the sound's loop does.
-func _keep_time() -> void:
+## Its clip goes to where the sound's loop stands: how much further it goes in this moment for it, never in a jump that is seen.
+func _keep_time(delta: float) -> float:
 	var length := _player.get_animation(_clip).length
 	var want := fposmod(float(Time.get_ticks_msec()) / 1000.0 if is_nan(beat) else beat, float(_meta.clips[_clip].length)) * _stretch(_clip)
-	if absf(wrapf(want - _age, -length * 0.5, length * 0.5)) < OUT_OF_TIME: return
+	var off := wrapf(want - _age, -length * 0.5, length * 0.5)
+	if absf(off) < OUT_OF_TIME: return 0.0
+	if absf(off) < LOST: return clampf(off, -delta * HURRIES, delta * HURRIES)
+	_leave_pose()
 	_age = want
 	_player.seek(want, true)
+	_part_way(0.0)
+	return 0.0
+
+## The clip's pose `step` seconds on, on its way there from the last clip's.
+func _pose_clip(step: float, delta: float) -> void:
+	_rest_parts()
+	_player.advance(step)
+	_changed += delta
+	if _changed < CHANGE: _part_way(smoothstep(0.0, CHANGE, _changed))
+
+## Each part's turn goes on round the way it began, also where half a turn is as far either way.
+func _part_way(share: float) -> void:
+	for index in _moved.size():
+		var part := _moved[index]
+		var mixed := _was[index].interpolate_with(part.transform, share)
+		var from := _was[index].basis.get_rotation_quaternion()
+		var turn := from.inverse() * part.transform.basis.get_rotation_quaternion()
+		if turn.dot(_turning[index]) < 0.0: turn = -turn
+		_turning[index] = turn
+		var far := 2.0 * acos(clampf(turn.w, -1.0, 1.0))
+		if far > PI * 0.5: mixed.basis = Basis(from * Quaternion(Vector3(turn.x, turn.y, turn.z).normalized(), far * share)) * Basis.from_scale(mixed.basis.get_scale())
+		part.transform = mixed
+
+## From how it stands now it goes over to another clip, or another place in this one.
+func _leave_pose() -> void:
+	_pose_clip(0.0, 0.0)
+	_was.assign(_moved.map(func(part: Node3D) -> Transform3D: return part.transform))
+	_turning.assign(_moved.map(func(_part: Node3D) -> Quaternion: return Quaternion.IDENTITY))
+	_changed = 0.0
 
 ## Rings fly up where a clip with "ink" ({"at" in the model's own units, "size" m}) lands its first hit.
 func _throw_ink(info: Dictionary, at: float) -> void:
@@ -493,7 +575,10 @@ func _stretch(clip: String) -> float:
 func _play(clip: String) -> void:
 	if clip == _clip and bool(_meta.clips[clip].loop): return
 	var first := _clip.is_empty()
+	if not first: _leave_pose()
 	_clip = clip
 	_age = 0.0
 	_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR if bool(_meta.clips[clip].loop) else Animation.LOOP_NONE
-	_player.play(clip, 0.0 if first else 0.2)
+	_player.play(clip, 0.0)
+	_player.seek(0.0)
+	if not first: _part_way(0.0)

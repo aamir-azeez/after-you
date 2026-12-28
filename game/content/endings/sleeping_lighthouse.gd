@@ -19,6 +19,8 @@ const HOME := [-24.98, 0.06, 3.71]
 const HOME_YAW := 188.45
 const HOME_PITCH := -6.2
 const TOWARD_HOME := [0.0, HOME_YAW, HOME_PITCH]
+## By the ladder up to the gallery, clear of its rails and of the crank up there.
+const UP := [[-2.02, 0.0, 2.8], [-2.02, 0.0, 2.68], [-2.02, 1.97, 0.58], [-2.02, 2.0, 0.5], [-2.25, 2.0, -0.2]]
 
 const DATA := {
 	"cast": {"holds": "", "fallback": "p0"},
@@ -39,10 +41,10 @@ const DATA := {
 		{"do": "pose", "who": "carrier", "face": "joy", "for": 1.0, "hop": 0.4, "cheer": true},
 		{"do": "pose", "who": "other", "face": "joy", "for": 1.0, "hop": 0.4, "cheer": true},
 		{"do": "wait", "time": 1.4},
-		# Over to the ladder foot and up to the gallery, side by side, the camera going with the first.
+		# Over to the ladder foot and up to the gallery, one after the other, the camera going with the first.
 		{"do": "camera", "who": "carrier", "track": true, "size": 7.0, "time": 1.0},
-		{"do": "walk", "who": "other", "to": [-3.1, 2.0, -1.4], "via": [[-2.2, 0.0, 3.5], [-2.02, 0.0, 2.8], [-2.02, 0.8, 2.0], [-2.02, 1.5, 1.2], [-2.02, 2.0, 0.55]], "together": true},
-		{"do": "walk", "who": "carrier", "to": [-2.4, 2.0, -0.9], "via": [[-1.6, 0.0, 3.5], [-1.75, 0.0, 2.8], [-1.75, 0.8, 2.0], [-1.75, 1.5, 1.2], [-1.75, 2.0, 0.55]]},
+		{"do": "walk", "who": "other", "to": [-3.1, 2.0, -1.4], "via": UP, "together": true},
+		{"do": "walk", "who": "carrier", "to": [-2.4, 2.0, -0.9], "via": UP},
 		{"do": "wait", "time": 1.2},
 		{"do": "face", "who": "carrier", "toward": [-8.0, GALLERY_Y, 4.0]},
 		{"do": "face", "who": "other", "toward": [-8.0, GALLERY_Y, 4.0]},

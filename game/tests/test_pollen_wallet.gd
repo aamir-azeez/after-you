@@ -212,6 +212,14 @@ func _clears() -> void:
 	store.queue_clear(SERVER, ME, "level:high-and-low")
 	var again: RefCounted = PollenWallet.new(path)
 	_check(again.clear_claims(SERVER, ME).size() == 1 and again.cleared(SERVER, ME, "level:first-steps") and not again.queue_clear(SERVER, ME, "level:first-steps"), "Waiting and settled clears survive a restart")
+	# A server that does not know the level yet settles nothing: not sent again this run, sent after a restart.
+	again.settle_clear(SERVER, ME, "level:high-and-low", {"status": "refused", "code": "unsupported_chapter"})
+	_check(again.clear_claims(SERVER, ME).is_empty() and not again.cleared(SERVER, ME, "level:high-and-low") and not again.queue_clear(SERVER, ME, "level:high-and-low"), "A level the server does not know yet waits, unsent")
+	_check(PollenWallet.new(path).clear_claims(SERVER, ME).map(func(entry: Dictionary) -> String: return entry.key) == ["level:high-and-low"], "and goes again at the next app start")
+	var room := "room:QQQQQQQQQQQQQQQQQQQQQR"
+	again.queue_clear(SERVER, ME, room)
+	again.settle_clear(SERVER, ME, room, {"status": "refused", "code": "unsupported_chapter"})
+	_check(again.cleared(SERVER, ME, room), "A room on a retired level stays refused")
 
 func _scopes_and_file() -> void:
 	var path := _path("reload")

@@ -230,7 +230,7 @@ func _rides() -> void:
 	t.tally._sent_at -= 600
 	# With a clear claim that goes anyway.
 	t.wallet.queue_clear(api.base_url, ME, "level:rolling-home")
-	t.fake.replies = [func(body: Dictionary) -> Dictionary: return {"ok": true, "data": {"schema_version": 1.0, "tally": {"seq": body.tally.seq}, "results": [{"level_id": "rolling-home", "status": "refused", "code": "unsupported_chapter"}]}}]
+	t.fake.replies = [func(body: Dictionary) -> Dictionary: return {"ok": true, "data": {"schema_version": 1.0, "tally": {"seq": body.tally.seq}, "results": [{"level_id": "rolling-home", "status": "refused", "code": "full_journey_required"}]}}]
 	t.client.flush()
 	await _settle(t.client)
 	_check(t.fake.sent.size() == 3 and t.fake.sent[2].body.claims == [{"level_id": "rolling-home"}] and t.fake.sent[2].body.tally.seq == 2, "It rides on a clear claim that goes anyway")

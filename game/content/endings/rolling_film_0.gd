@@ -5,10 +5,9 @@ const DATA := {
 	"origin": "rolling_post",
 	"cast": {"fallback": "friend"},
 	"perch": {"carrier": "sit"},
+	"props": {"post": {"shape": "placed", "node": "GatePost"}},
 	"steps": [
-		{"do": "move", "who": "carrier", "to": [0, 0.56, 0.02], "time": 0.05, "carried": true},
-		{"do": "face", "who": "carrier", "toward": [1, 0, 6]},
-		{"do": "pose", "who": "carrier", "rest": "sit", "for": 9},
+		{"do": "pose", "who": "carrier", "rest": "sit", "on": "post"},
 		{"do": "wait", "time": 0.3},
 	],
 }

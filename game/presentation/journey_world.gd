@@ -10,7 +10,6 @@ const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const CurrentKit = preload("res://presentation/kit/pieces/current.gd")
 const HandsSigns = preload("res://presentation/kit/hands_signs.gd")
 const ItemParts = preload("res://presentation/kit/pieces/parts.gd")
-const Solid = preload("res://core/solid_footprint.gd")
 const LightPieces = preload("res://core/physical/light_pieces.gd")
 ## A selector's bubble body stands as if its tail ended here, just over the
 ## lever's knob; the tail's tip itself lands on the knob's top (_knob_top).

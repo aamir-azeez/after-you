@@ -38,10 +38,7 @@ const TAP_SLOP := 14.0
 const PIP_MIDDLE := 0.45
 const PIP_REACH := 0.6
 const PIP_REACH_LEAST := 44.0
-## Sitting on the ground: the perch under the pip's own middle.
 const HOP_SECONDS := 0.6
-const SEAT_DROP := 0.09
-const SEAT_RADIUS := 0.08
 const SHUTTER_SIDE := 84.0
 const EDGE := 24.0
 const FILE_NAME := "after-you.png"
@@ -223,11 +220,8 @@ func pose_next(index: int) -> void:
 	_taken[index] = (_taken[index] + 1) % POSES.size()
 	var pick: Dictionary = POSES[_taken[index]]
 	var actor := _actors[index]
-	var params := {}
-	if pick.pose == SpiritIdle.SIT:
-		params = {"seat": actor.global_position + Vector3(0, SpiritIdle.SIT_SINK - SEAT_DROP, 0), "seat_radius": SEAT_RADIUS}
 	actor.end_greeting()
-	actor.set_pose(pick.pose, params, reduced_motion)
+	actor.set_pose(pick.pose, {}, reduced_motion)
 	actor.set_expression(pick.face, reduced_motion)
 	_turn_to_viewer(actor)
 	if pick.get("hop", false) and not reduced_motion:

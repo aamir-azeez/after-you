@@ -213,6 +213,8 @@ describe("XP in the stats row", () => {
       storage.sql.exec("UPDATE player_stats SET data=?", JSON.stringify(old));
       expect(playerXp(storage)).toEqual({ xp: 0, level: 1 });
       expect(noteSolo(storage, { level_id: "the-falls" }, NOW, true)).toMatchObject({ gain: 4 * 40 + 30 });
+      // A level played alone only pays its stages the same way.
+      expect(noteSolo(storage, { level_id: "pip-school" }, NOW, true)).toMatchObject({ gain: 4 * 40 });
     });
   });
 });

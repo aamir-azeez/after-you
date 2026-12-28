@@ -13,6 +13,7 @@ const BackLayers = preload("res://presentation/back_layers.gd")
 const World = preload("res://presentation/island_world.gd")
 const Stage = preload("res://presentation/home_stage.gd")
 const Layer = preload("res://presentation/home_keepsake_layer.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 const States = preload("res://services/home_keepsake_states.gd")
 const Card = preload("res://presentation/keepsakes/keepsake_card.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
@@ -126,6 +127,10 @@ func _cleared(level: String, solo: bool, friend: bool, into: Array[Dictionary] =
 		into.append(earned)
 	return into
 
+## The level that opens the game, when there is one: it leads the list.
+func _opens() -> Array:
+	return States.entries().map(func(entry: Dictionary) -> String: return entry.id).filter(func(level: String) -> bool: return level == Registry.opening_key().get_slice("@", 0))
+
 func _everything() -> Array[Dictionary]:
 	var all: Array[Dictionary] = []
 	for item: Dictionary in Catalog.all():
@@ -148,13 +153,15 @@ func _settle(layer: Node3D) -> void:
 func _check_states_and_updates() -> void:
 	var items: Array[Dictionary] = _cleared("first-steps", true, false)
 	_cleared("relay-isles", true, true, items)
+	# The tutorial leads the list, so it is cleared for the next outline to stand further along.
+	for level: String in _opens(): _cleared(level, true, false, items)
 	var home := await _home(Vector2i(960, 540), items, {"first-steps@2": {"solo": true, "together": false}})
 	var world: Node3D = home.world
 	var stage: Control = home.stage
 	var layer: Node3D = home.layer
 	await _settle(layer)
 	_check(is_instance_valid(layer) and layer.get_parent() == world.terrain and layer.name == "HomeKeepsakes", "Keepsakes stand on the Home island itself")
-	_check(layer.shown_ids() == ["first-steps", "relay-isles", "high-and-low"], "Two keepsakes and the next outline show: %s" % [layer.shown_ids()])
+	_check(layer.shown_ids() == _opens() + ["first-steps", "relay-isles", "high-and-low"], "The keepsakes and the next outline show: %s" % [layer.shown_ids()])
 	var lift: Node3D = layer.prop_node("first-steps")
 	var next: Node3D = layer.prop_node("high-and-low")
 	_check(lift != null and lift.find_child("Footing", true, false) != null and layer.parts_of("first-steps").has("bowl") and layer.parts_of("first-steps").has("seed"), "The Bell Arch stands on its Hard plinths with its springboard bowl and seed")
@@ -170,7 +177,7 @@ func _check_states_and_updates() -> void:
 	var baked: Array = world.contact_shadows._still
 	var from_outline := baked.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]) and (entry[0] == next or next.is_ancestor_of(entry[0]) or (entry[0] as Node).is_ancestor_of(next)))
 	_check(not baked.is_empty() and from_outline.is_empty(), "The bake Home draws grounds the earned keepsakes and nothing of an outline")
-	_check(stage._keepsake_count.text == "Keepsakes 2 / %d · Upgrades 2 / %d · Hard 1 / 12" % [States.entries().size(), States.states(States.entries(), [], {}, true).upgrades[1]], "The count line: %s" % stage._keepsake_count.text)
+	_check(stage._keepsake_count.text == "Keepsakes %d / %d · Upgrades 2 / %d · Hard 1 / 12" % [2 + _opens().size(), States.entries().size(), States.states(States.entries(), [], {}, true).upgrades[1]], "The count line: %s" % stage._keepsake_count.text)
 	# Unchanged marks rebuild nothing, even as fresh copies, and a burst rebuilds once.
 	var builds: int = layer.builds
 	for repeat in range(4): stage.set_keepsakes(items.duplicate(true))
@@ -666,6 +673,7 @@ func _point(layer: Node3D, camera: Camera3D, id: String) -> Vector2:
 
 func _check_tap() -> void:
 	var items: Array[Dictionary] = _cleared("first-steps", true, false)
+	for level: String in _opens(): _cleared(level, true, false, items)
 	var home := await _home(Vector2i(1280, 720), items)
 	var stage: Control = home.stage
 	var layer: Node3D = home.layer
@@ -887,7 +895,7 @@ func _box_state(size: Vector2i, state: String) -> void:
 	_check(status.is_visible_in_tree() and status.text in layer.every_line() and status.get_global_rect().end.y <= count.get_global_rect().position.y + 0.5, "A status line sits above the count: %s%s" % [status.text, context])
 	match state:
 		"none":
-			_check(count.text == PlayerCopy.KEEPSAKE_COUNT % [0, States.entries().size()] and status.text == PlayerCopy.KEEPSAKE_NEXT % "First Steps", "With nothing earned the card points at the first chapter" + context)
+			_check(count.text == PlayerCopy.KEEPSAKE_COUNT % [0, States.entries().size()] and status.text == PlayerCopy.KEEPSAKE_NEXT % States.entries()[0].title, "With nothing earned the card points at the first chapter" + context)
 		"pair":
 			stage.select_keepsake("first-steps")
 			_check(status.text == PlayerCopy.KEEPSAKE_WANTS_TOP % PlayerCopy.KEEPSAKE_BELL_ARCH_TOP, "Cleared together and on Hard, the card asks for Hard with a friend: %s%s" % [status.text, context])

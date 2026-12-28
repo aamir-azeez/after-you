@@ -24,6 +24,7 @@ const Typed = preload("res://services/typed_values.gd")
 ## - Presentation only: nothing joins a chapter world, and no simulation,
 ##   save or replay reads it. tests/test_gl_warmup_coverage.gd fails when a
 ##   chapter draws a key missing here.
+const Index = preload("res://content/chapters/index.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const SpaceBackdrop = preload("res://presentation/kit/space_backdrop.gd")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
@@ -99,6 +100,7 @@ const MATERIALS: Array[Dictionary] = [
 	{"albedo_texture": true, "billboard_mode": BaseMaterial3D.BILLBOARD_ENABLED, "cull_mode": BaseMaterial3D.CULL_DISABLED, "depth_draw_mode": BaseMaterial3D.DEPTH_DRAW_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
 	# The unseen lid that keeps water out of a keepsake's boat (keepsakes/slipway.gd _dry).
 	{"cull_mode": BaseMaterial3D.CULL_DISABLED, "depth_draw_mode": BaseMaterial3D.DEPTH_DRAW_ALWAYS, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
+	{"albedo_texture": true, "cull_mode": BaseMaterial3D.CULL_DISABLED, "texture_filter": BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS},
 ]
 ## Which listed keys each chapter draws: "m" indices into MATERIALS, "s" into
 ## shaders(), "l" into LABELS. Kept by tests/test_gl_warmup_coverage.gd.
@@ -118,6 +120,26 @@ const CHAPTERS := {
 	"sleeping-lighthouse@3": {"l": [0,2], "m": [0,1,2,3,5,6,8,9,12,13,17], "s": [0,1,4,5,10,14,18,19,20]},
 	"the-falls@1": {"l": [0,2], "m": [0,1,2,5,6,12,14,15,17], "s": [0,1,5,10,14,15,16,18,19,20,21]},
 	"fog-marsh@1": {"l": [0,2], "m": [0,1,5,6,12,15,16,17], "s": [0,1,5,10,14,15,17,18,19,20,21,22,23,24]},
+	"pip-school@1": {"l": [0,2], "m": [0,1,5,6,12,17,22], "s": [0,1,4,5,15,18,19,20,21]},
+}
+## The same with the story on (content/chapters/index.gd story_on): the keys only its scenes draw, listed after MATERIALS, and
+## the rows of the chapters that then draw something else.
+const STORY_MATERIALS: Array[Dictionary] = [
+	{"cull_mode": BaseMaterial3D.CULL_DISABLED, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
+	{"cull_mode": BaseMaterial3D.CULL_DISABLED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
+	{"shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED},
+	{"cull_mode": BaseMaterial3D.CULL_DISABLED},
+]
+const STORY_CHAPTERS := {
+	"conservatory@2": {"l": [2], "m": [0,1,2,3,6,8,9,12,13,23,24], "s": [0,5,10,14,15,16,18,19,20]},
+	"conservatory@3": {"l": [2], "m": [0,1,2,3,6,8,9,12,13,23,24], "s": [0,5,10,14,15,16,18,19,20]},
+	"long-way-home@3": {"l": [0,2], "m": [0,1,4,5,6,8,12,13,25], "s": [0,1,5,10,14,18,19,20]},
+	"long-way-home@4": {"l": [0,2], "m": [0,1,4,5,6,8,12,13,25], "s": [0,1,5,10,14,18,19,20]},
+	"sleeping-lighthouse@3": {"l": [0,2], "m": [0,1,2,3,5,6,8,9,12,13,17,22], "s": [0,1,4,5,10,14,15,18,19,20]},
+	"fog-marsh@1": {"l": [0,2], "m": [0,1,5,6,12,15,16,17,22], "s": [0,1,5,10,14,15,17,18,19,20,21,22,23,24]},
+	"the-falls@1": {"l": [0,2], "m": [0,1,2,5,6,12,14,15,17,22,26], "s": [0,1,5,10,14,15,16,18,19,20,21]},
+	"the-wishing-well@2": {"l": [0,2], "m": [0,1,5,6,8,12,13,22,23], "s": [0,1,4,5,10,15,16,18,19,20]},
+	"turn-of-the-tide@3": {"l": [0,2], "m": [0,1,2,3,4,5,6,7,12,13,16,17,21,22,26], "s": [0,1,5,10,15,18,19,20]},
 }
 ## Every Label3D key the chapters draw ("msdf": the font draws from a distance field).
 const LABELS: Array[Dictionary] = [
@@ -230,15 +252,21 @@ static func label_key(label: Label3D) -> Dictionary:
 	if font != null and Typed.equal(font.get("multichannel_signed_distance_field"), true): key["msdf"] = true
 	return key
 
-## What the warm-up draws, in order: ["m", index] into MATERIALS, ["s", index]
+static func materials() -> Array[Dictionary]:
+	return MATERIALS + STORY_MATERIALS if Index.story_on() else MATERIALS
+
+static func chapters() -> Dictionary:
+	return CHAPTERS.merged(STORY_CHAPTERS, true) if Index.story_on() else CHAPTERS
+
+## What the warm-up draws, in order: ["m", index] into materials(), ["s", index]
 ## into shaders(), ["l", index] into LABELS. The chapter `first` draws comes
-## first (CHAPTERS), then everything else in list order.
+## first (chapters()), then everything else in list order.
 static func order(first: String) -> Array:
 	var result: Array = []
-	var chosen: Dictionary = CHAPTERS.get(first, {})
+	var chosen: Dictionary = chapters().get(first, {})
 	for kind: String in ["m", "s", "l"]:
 		for index: int in chosen.get(kind, []): result.append([kind, index])
-	var counts := {"m": MATERIALS.size(), "s": shaders().size(), "l": LABELS.size()}
+	var counts := {"m": materials().size(), "s": shaders().size(), "l": LABELS.size()}
 	for kind: String in ["m", "s", "l"]:
 		for index in range(counts[kind]):
 			if [kind, index] not in result: result.append([kind, index])
@@ -277,13 +305,14 @@ func _open() -> void:
 	if _order.is_empty(): _order = order(str(next_chapter.call()) if next_chapter.is_valid() else "")
 	_items.clear()
 	var shader_list := shaders()
+	var material_list := materials()
 	for entry: Array in _order:
 		var kind: String = entry[0]
 		var index: int = entry[1]
 		if kind == "l":
 			_items.append({"label": LABELS[index]})
 			continue
-		var material: Material = material_for(MATERIALS[index]) if kind == "m" else ShaderMaterial.new()
+		var material: Material = material_for(material_list[index]) if kind == "m" else ShaderMaterial.new()
 		if kind == "s": (material as ShaderMaterial).shader = shader_list[index]
 		# Beside the lamp, then out of its reach: one program a frame.
 		_items.append({"material": material, "lit": true})
@@ -399,7 +428,7 @@ func _close() -> void:
 
 func _stamp() -> String:
 	var root := get_tree().root
-	var keys: Array = [MATERIALS, LABELS]
+	var keys: Array = [materials(), LABELS]
 	for shader: Shader in shaders(): keys.append(shader.code.md5_text())
 	return "|".join([Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_api_version(), str(OS.get_video_adapter_driver_info()), str(root.scaling_3d_scale), str(root.msaa_3d), str(GraphicsPolicy.fill_light(_quality())), str(keys.hash())])
 

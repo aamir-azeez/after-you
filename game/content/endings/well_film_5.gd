@@ -6,9 +6,9 @@ const DATA := {
 	"cast": {"fallback": "p0"},
 	"keeps": true,
 	"props": {"crab": {"shape": "placed", "talker": "crab", "stays": true}},
-	"walks": {"crab": [[6.0, 0.0, 0.0], 0.9]},
+	"walks": {"crab": [[4.85, 0.045, 0.45], 0.28]},
 	"steps": [
-		{"do": "camera", "at": [2.2, 0.3, 0.0], "size": 3.6, "time": 0.9},
+		{"do": "camera", "at": [3.9, 0.3, 0.45], "size": 3.0, "time": 0.9},
 		{"do": "wait", "time": 0.9},
 	],
 }

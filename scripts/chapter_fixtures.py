@@ -125,11 +125,14 @@ def plan(game: Game, chapter: Chapter, staged: dict[str, bytes] | None = None, a
     moved = sorted(other for other, earlier in old["chapters"].items() if other != key and other not in also and written["chapters"].get(other) != earlier)
     if moved and not republish:
         raise ToolError(f"{key}: the manifest rows of {', '.join(moved)} would change too; only {key}'s row may (see test_chapter_manifest)")
-    row = written["chapters"][key]
-    if republish and moved:
-        changes[MANIFEST] = manifest_text({"keys": written["keys"], "chapters": {**old["chapters"], **{k: written["chapters"][k] for k in [key] + moved}}})
+    row = written["chapters"].get(key)  # None: a solo only level has no row, no backend copy and no hash
+    if row is None:
+        if old.get("solo_only") != written["solo_only"]:
+            changes[MANIFEST] = manifest_text({**old, "solo_only": written["solo_only"]})
+    elif republish and moved:
+        changes[MANIFEST] = manifest_text({"keys": written["keys"], "chapters": {**old["chapters"], **{k: written["chapters"][k] for k in [key] + moved}}, "solo_only": written["solo_only"]})
     elif old["chapters"].get(key) != row:
-        spliced = {"keys": [k for k in written["keys"] if k in old["chapters"] or k == key], "chapters": {**old["chapters"], key: row}}
+        spliced = {"keys": [k for k in written["keys"] if k in old["chapters"] or k == key], "chapters": {**old["chapters"], key: row}, "solo_only": written["solo_only"]}
         changes[MANIFEST] = manifest_text(spliced)
     notes = [f"water locks: {len(baked)} stage bake(s)" if baked else "water locks: none in this chapter's world"]
     current = {path.name for path in baked}
@@ -149,6 +152,8 @@ def plan(game: Game, chapter: Chapter, staged: dict[str, bytes] | None = None, a
         relative = f"{LINK_BAKES}/{path.name}"
         if not (root / relative).is_file() or not same_text((root / relative).read_bytes(), path.read_bytes()):
             changes[relative] = path.read_bytes()
+    if row is None:
+        return changes, notes
 
     # The backend's copies are the fixtures as just written.
     definition_name, initial_name = chapter.backend_files()

@@ -1,6 +1,7 @@
 {
  "character": "elder",
  "scale": 0.56,
+ "body": 0.5,
  "head_color": "9fc283",
  "eye_nodes": [
   "EyeL",
@@ -8,7 +9,7 @@
  ],
  "godot_import": "animation/remove_immutable_tracks=false",
  "actions": {
-  "cane_point": {"turn": true, "sweep": [1.05, 1.5], "near": "cane_point_near", "reach": 1.16, "until": "point"},
+  "cane_point": {"turn": true, "sweep": [1.05, 1.5], "near": "cane_point_near", "reach": 1.02, "until": "point"},
   "cane_tap": {"hit": [0.54, 1.05], "sound": "cane_tap", "until": "nod"},
   "cane_shake": {"turn": true, "mood": "mad", "until": "point"},
   "cane_lean": {"until": "nod"},
@@ -16,6 +17,7 @@
   "doze": {"until": "sad"},
   "belly_laugh": {"mood": "joy", "until": "happy"},
   "brush_crumbs": {"until": "shake_head"},
+  "sit": {"rest": "sit_rest", "talks": "sit_talk", "hit": [1.53], "sound": "item_down_cloth_1", "shake": 0.25},
   "shuffle": {"clip": "walk"},
   "cluck": {"hit": [0.0], "sound": "egg_cluck", "until": "nod"}
  },
@@ -131,7 +133,7 @@
     1.958,
     2.458
    ],
-   "tap": "cane_tap"
+   "tap": "think_tap"
   },
   "wave": {
    "length": 2.3,
@@ -167,6 +169,119 @@
   },
   "walk": {
    "length": 1.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "lift_lid": {
+   "length": 3.0,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     1.767,
+     "joy"
+    ]
+   ],
+   "blinks": []
+  },
+  "raise": {
+   "length": 2.5,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     1.0,
+     "joy"
+    ]
+   ],
+   "blinks": []
+  },
+  "startle": {
+   "length": 2.5,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "surprised"
+    ]
+   ],
+   "blinks": []
+  },
+  "tuck": {
+   "length": 1.6,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "surprised"
+    ],
+    [
+     0.7,
+     "normal"
+    ],
+    [
+     0.967,
+     "joy"
+    ]
+   ],
+   "blinks": []
+  },
+  "sit": {
+   "length": 3.083,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.625,
+     "sleepy"
+    ],
+    [
+     1.5,
+     "surprised"
+    ],
+    [
+     1.75,
+     "joy"
+    ]
+   ],
+   "blinks": []
+  },
+  "sit_rest": {
+   "length": 5.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "joy"
+    ],
+    [
+     2.917,
+     "normal"
+    ],
+    [
+     4.625,
+     "joy"
+    ]
+   ],
+   "blinks": []
+  },
+  "sit_talk": {
+   "length": 2.417,
    "loop": true,
    "eyes": [
     [
@@ -385,10 +500,10 @@
    "blinks": []
   }
  },
- "triangles": 5058,
+ "triangles": 5970,
  "meshes": {
-  "Torso": 2198,
-  "Head": 1050,
+  "Torso": 2456,
+  "Head": 1222,
   "BrowL": 110,
   "BrowR": 110,
   "Beard": 350,
@@ -396,9 +511,23 @@
   "FootR": 150,
   "Cane": 372,
   "ArmL": 284,
-  "ArmR": 284
+  "ArmR": 284,
+  "Biscuit": 224,
+  "BiscuitHalf": 158,
+  "Crumbs": 60,
+  "CrumbA": 20,
+  "CrumbB": 20
  },
  "height_m": 1.121,
- "bytes": 436320,
+ "hidden": [
+  "Biscuit",
+  "BiscuitHalf",
+  "Crumbs",
+  "CrumbsFall"
+ ],
+ "arm_room": {
+  "Startled": 10
+ },
+ "bytes": 587448,
  "eye_rise": 0.05761
 }

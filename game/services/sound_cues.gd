@@ -13,7 +13,7 @@ const NO_BEDS := []
 ## Where each music track may start, in seconds, keyed by the track file's base
 ## name. A track plays through once, rests, then starts at the next of these.
 ## No entry means the whole track from 0.
-const MUSIC_SECTIONS := {"home": [0.0, 25.0, 65.0, 105.0, 130.0], "first-steps": [0.0, 20.0, 55.0, 85.0], "relay-isles": [0.0, 20.0, 55.0, 85.0], "high-and-low": [0.0, 20.0, 55.0, 85.0], "rolling-home": [0.0, 20.0, 55.0, 85.0], "a-house-for-two": [0.0, 20.0, 55.0, 85.0], "conservatory": [0.0, 20.0, 55.0, 85.0], "the-wishing-well": [0.0, 20.0, 55.0, 85.0], "long-way-home": [0.0, 20.0, 55.0, 85.0], "sleeping-lighthouse": [0.0, 20.0, 55.0, 85.0], "turn-of-the-tide": [0.0, 20.0, 55.0, 85.0], "the-falls": [0.0, 20.0, 55.0, 85.0], "fog-marsh": [0.0, 20.0, 55.0, 85.0]}
+const MUSIC_SECTIONS := {"home": [0.0, 25.0, 65.0, 105.0, 130.0], "first-steps": [0.0, 20.0, 55.0, 85.0], "relay-isles": [0.0, 20.0, 55.0, 85.0], "high-and-low": [0.0, 20.0, 55.0, 85.0], "rolling-home": [0.0, 20.0, 55.0, 85.0], "a-house-for-two": [0.0, 20.0, 55.0, 85.0], "conservatory": [0.0, 20.0, 55.0, 85.0], "the-wishing-well": [0.0, 20.0, 55.0, 85.0], "long-way-home": [0.0, 20.0, 55.0, 85.0], "sleeping-lighthouse": [0.0, 20.0, 55.0, 85.0], "turn-of-the-tide": [0.0, 20.0, 55.0, 85.0], "the-falls": [0.0, 20.0, 55.0, 85.0], "fog-marsh": [0.0, 20.0, 55.0, 85.0], "pip-school": [0.02, 20.45, 40.87, 61.3, 81.73]}
 const MUSIC_DEFAULT_SECTIONS := [0.0]
 ## The rest between two plays of a track, in seconds (nature sounds only).
 const MUSIC_GAP_MIN := 30.0
@@ -204,7 +204,7 @@ const FLOURISH_CHAPTER := preload("res://assets/audio/flourish-chapter.wav")
 const MUSIC_KEYS := {
 	"home": 7, "first-steps": 7, "relay-isles": 5, "high-and-low": 9, "rolling-home": 0, "a-house-for-two": 3,
 	"conservatory": 4, "the-wishing-well": 5, "long-way-home": 10, "sleeping-lighthouse": 0, "turn-of-the-tide": 7,
-	"the-falls": 2, "fog-marsh": 7,
+	"the-falls": 2, "fog-marsh": 7, "pip-school": 8,
 	"autumn_leaves": 0, "firefly_garden": 4, "lantern_walk": 9, "little_boat": 2, "low_tide": 5, "morning_kettle": 7,
 	"night_porch": 3, "picnic_hill": 0, "rain_on_the_roof": 2, "sleepy_train": 5, "snow_day": 10, "stargazing": 1,
 }
@@ -228,7 +228,7 @@ const TONE_WHISTLE := {"root": 76.0}
 const TONES := {
 	"garden_opened": TONE_READY, "lift_ready": TONE_READY, "ball_home": TONE_READY, "receivers_joined": TONE_READY,
 	"waypoint": TONE_READY, "seed_caught": TONE_CATCH, "item_given": TONE_CATCH, "island_bloomed": TONE_BLOOM,
-	"bell_rung": TONE_BELL, "tower_bell": TONE_BELL, "ending_bell": TONE_BELL, "item_taken": TONE_PICKUP, "item_placed": TONE_PLACED,
+	"bell_rung": TONE_BELL, "tower_bell": TONE_BELL, "school_bell": TONE_BELL, "ending_bell": TONE_BELL, "item_taken": TONE_PICKUP, "item_placed": TONE_PLACED,
 	"goal_lit": TONE_GOAL, "swap_sparkle": TONE_SPARKLE, "ending_clear": TONE_SPARKLE, "bell_wood_chime": TONE_WOOD,
 	"whistle_toot": TONE_WHISTLE,
 }
@@ -432,6 +432,12 @@ const CUES := {
 	# repeats of one cue walk its span (each repeat is the next variant), so a
 	# run of splashes never sounds the same twice and a rewatch sounds the same.
 	"ending_splash": {"clip": SPLASH, "range": Vector2(-1.0, 1.0), "db": -1.0, "fixed": true},
+	# The schoolhouse's bell, rung for show (its ending and its Home keepsake).
+	"school_bell": {"clip": BELL, "range": Vector2(-2.0, 0.0), "db": 14.0, "voice": "long", "priority": 3, "fixed": true},
+	# A light touch on a bell.
+	"bell_touch": {"clip": "res://assets/audio/bell-touch.wav", "range": Vector2(0.0, 0.0), "db": 10.0, "priority": 2, "fixed": true},
+	"ending_lift": {"clip": PICKUP, "range": Vector2(0.0, 2.0), "db": -3.0, "fixed": true},
+	"ending_set": {"clip": PLACED, "range": Vector2(0.0, 2.0), "db": -2.0, "fixed": true},
 	"ending_stamp": {"clip": STAMP, "range": Vector2(-1.0, 1.0), "db": -2.0, "fixed": true},
 	# The Fog Marsh ending's rocket: the fog lifting (a soft sparkle), the hatch
 	# opening and shutting (its own creak, then a bolt), the engine catching
@@ -439,7 +445,7 @@ const CUES := {
 	# (puffs over a low rumble, a warm whoosh gliding up with the climb and rolling off into the
 	# distance, and a light crackle along the trail).
 	"ending_clear": {"clip": SPARKLE, "range": Vector2(0.0, 2.0), "db": -10.0, "fixed": true},
-	"ending_bell": {"clip": BELL, "range": Vector2(-4.0, -4.0), "db": 6.0, "voice": "long", "priority": 3, "fixed": true},
+	"ending_bell": {"clip": BELL, "range": Vector2(-4.0, -4.0), "db": 13.0, "voice": "long", "priority": 3, "fixed": true},
 	"ending_hatch": {"clip": HATCH, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
 	"ending_latch": {"clip": BOLT, "range": Vector2(0.0, 2.0), "db": -4.0, "fixed": true},
 	"ending_lid": {"clip": "res://assets/audio/basket-lid.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
@@ -480,6 +486,8 @@ const CUES := {
 	"ui_award": {"clip": AWARD_JINGLE, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
 	# Elder Cane's cane, on each tap as he thinks (assets/characters/elder.json "taps").
 	"cane_tap": {"clip": CANE_TAP, "range": Vector2(0.0, 0.0), "db": 5.0, "fixed": true},
+	"think_tap": {"clip": "res://assets/audio/think-tap.wav", "range": Vector2(0.0, 0.0), "fixed": true},
+	"talk_crunch": {"clip": "res://assets/audio/biscuit-crunch.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	# What a talk sounds besides voices (an action's "sound", services/talk_actions.gd).
 	"crab_click": {"clip": "res://assets/audio/crab-claw-click.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	"cow_moo": {"clip": "res://assets/audio/moo.wav", "range": Vector2(0.0, 0.0), "fixed": true},

@@ -72,6 +72,14 @@ const SIT_FEET := 0.06
 ## How far below the seat's top the feet hang when the seat is higher than the legs reach the
 ## floor (metres): on a tall seat the feet dangle from it, on a low one they stay on the floor.
 const SIT_LEG := 0.28
+## On one so tall that nothing is near them (from the first height to the second) they hang this close under it instead.
+const SIT_TALL := [0.38, 0.52]
+const SIT_DANGLE := 0.17
+## With no seat it sits on the ground: how far the body comes down, and the feet's reach in front of its middle (metres).
+const SIT_DOWN := 0.09
+const SIT_REACH := 0.08
+## What a part a pip can sit on carries: its kit/story_bits.gd SEATS row.
+const SEAT := &"seat"
 ## Ready: the squash and lean of the crouch, the bob's rate (rad/s) and size.
 const READY_SQUASH := Vector3(1.12,0.72,1.12)
 const READY_DROP := 0.06
@@ -258,17 +266,16 @@ static func _slump(t: float, phase: float, still: bool, out: Frame) -> void:
 	out.body_lean = Vector3(SLUMP_LEAN, 0.0, 0.0)
 	out.look = Vector2(0.0, -0.25)
 
-## Perched on a seat. context "seat": the seat's top centre in the facing
+## Perched on a seat, or on the ground without one. context "seat": the seat's top centre in the facing
 ## pivot's space; "seat_radius": its radius (metres). Reduce motion keeps the
 ## perch and drops the breath and glance, as rest does.
 static func _sit(t: float, phase: float, still: bool, context: Dictionary, out: Frame) -> void:
 	_rest(t, phase, still, out)
-	var seat: Variant = context.get("seat")
-	if not seat is Vector3: return
+	var seat: Vector3 = context.get("seat", Vector3(0.0, SIT_SINK - SIT_DOWN, 0.0))
 	out.body_drop = -(seat.y - SIT_SINK)
 	out.body_shift = Vector3(seat.x, 0.0, seat.z)
-	out.feet_forward = float(context.get("seat_radius", 0.0)) + SIT_FEET
-	out.feet_lift = maxf(0.0, seat.y - SIT_LEG)
+	out.feet_forward = float(context.get("seat_radius", SIT_REACH)) + SIT_FEET
+	out.feet_lift = maxf(0.0, seat.y - lerpf(SIT_LEG, SIT_DANGLE, smoothstep(SIT_TALL[0], SIT_TALL[1], seat.y)))
 
 ## The startled wake at `age` seconds: a quick hop, eyes wide, the leaf
 ## jolting. Nothing under Reduce motion, where the eyes simply open.

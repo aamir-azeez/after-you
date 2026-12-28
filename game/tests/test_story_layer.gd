@@ -14,7 +14,7 @@ const Props = preload("res://presentation/kit/props.gd")
 const Seats = preload("res://content/story/seats.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 ## The levels with a story, each in every version.
-const LEVELS := ["first-steps", "relay-isles", "high-and-low", "the-falls", "rolling-home", "a-house-for-two", "conservatory", "the-wishing-well", "fog-marsh", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide"]
+const LEVELS := ["pip-school", "first-steps", "relay-isles", "high-and-low", "the-falls", "rolling-home", "a-house-for-two", "conservatory", "the-wishing-well", "fog-marsh", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide"]
 ## How far a character on a floor keeps from everything a pip comes there for (cm).
 const CLEAR := 60
 ## Half of what a pip or a character takes up (cm).
@@ -196,11 +196,15 @@ func _due(key: String, level: Dictionary, trigger: String, cue: Dictionary) -> v
 		"spot", "still": _check(cue.has("at") or on == "still", label)
 		"drop": _check(has.call(["drops"]) or not level.get("drops", []).is_empty(), label)
 		"floor": _check(has.call(floors), label)
+		"bridge_opened": _check(has.call(["bridges"]), label)
+		"action": _check(id in ["take", "throw"], label)
+		"dropped": _check(id in ["p0", "p1"], label)
+		"scene": _check(load("res://content/endings/%s.gd" % Index.data(key).ending).DATA.steps.any(func(step: Dictionary) -> bool: return step.do == "say" and step.id == id), label)
 		"pad": _check(has.call(["pressure_pads", "ball_pads"]), label)
 		"selector": _check(has.call(["controls"]), label)
 		"rode": _check(has.call(["platforms"]), label)
 		"rests": _check(has.call(["item_spots"]), label)
-		"item_taken": _check(has.call(["items"]), label)
+		"item_taken", "item_landed": _check(has.call(["items"]), label)
 		"ball": _check(not level.get("props", []).is_empty(), label)
 		_: _check(false, label)
 
@@ -217,7 +221,7 @@ func _words(key: String, level: Dictionary) -> void:
 	for trigger: String in talk.cues.keys() + story.get("pictures", {}).keys() + story.get("airs", {}).keys(): _check(trigger in ids, "%s has something for a talk there is not: %s" % [key, trigger])
 	for scene: Dictionary in talk.scenes:
 		for look: Dictionary in story.get("pictures", {}).get(scene.trigger, []):
-			if look.has("at"): _check(int(look.at) < scene.lines.size() and scene.lines[look.at].has("speaker"), "%s: a picture is up over a line somebody says: %s %d" % [key, scene.trigger, look.at])
+			if look.get("at") is int: _check(int(look.at) < scene.lines.size() and scene.lines[look.at].has("speaker"), "%s: a picture is up over a line somebody says: %s %d" % [key, scene.trigger, look.at])
 		for air: Dictionary in story.get("airs", {}).get(scene.trigger, []):
 			for lit: Variant in air.get("lit", []):
 				_check(lit is Dictionary and lit.has("at") or lit is String and (lit in ["pips", "goal"] or lit in talk.get("spots", {}) or lit in story.get("talkers", {})), "%s: what stays bright is somewhere: %s" % [key, lit])

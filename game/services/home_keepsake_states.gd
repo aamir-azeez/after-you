@@ -18,11 +18,15 @@ const Typed = preload("res://services/typed_values.gd")
 ##   stages    [solo, friend] per stage, for the started outline's dots
 ##   look      "keepsake" (base earned), "started" (stage marks only), "next"
 ##             (the first chapter in the list's order with no marks at all that
-##             the player can get to: a free one without Full Journey) or "none"
+##             the player can get to: a free one without Full Journey) or "none".
+##             The level that opens the game is "next" only for a player with no
+##             level finished (services/first_opening.gd)
 const Index = preload("res://content/chapters/index.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const HardMode = preload("res://services/hard_mode.gd")
+const FirstOpening = preload("res://services/first_opening.gd")
+const ChapterCompletion = preload("res://presentation/chapter_completion.gd")
 const LOOKS := ["keepsake", "started", "next", "none"]
 
 static var _entries: Dictionary = {}
@@ -33,7 +37,8 @@ static var _entries: Dictionary = {}
 ## Each: {"id": level id, "key": the chapter key holding its home_keepsake,
 ## "keepsake": that field, "title": the chapter's title, "paid", "order": where
 ## the chapter is in the list (Home stands the paid ones apart), "places": its
-## keepsake ledger place ids, "hard": it has Hard plays}.
+## keepsake ledger place ids, "hard": it has Hard plays,
+## "upgrades": it can be upgraded at all (a solo only chapter's never is)}.
 ## Worked out once per build kind; read-only.
 static func entries(free_only: bool = false) -> Array:
 	if _entries.has(free_only): return _entries[free_only]
@@ -51,7 +56,7 @@ static func entries(free_only: bool = false) -> Array:
 		if free_only and is_paid: continue
 		var keepsake: Dictionary = Index.data(key).home_keepsake
 		(paid if is_paid else free).append({"id": level, "key": key, "keepsake": keepsake, "title": str(Registry.descriptor(key).get("title", "")),
-			"paid": is_paid, "order": seen.size(), "places": places, "hard": HardMode.eligible(key)})
+			"paid": is_paid, "order": seen.size(), "places": places, "hard": HardMode.eligible(key), "upgrades": not Registry.solo_only(key)})
 	var result: Array = free
 	result.append_array(paid)
 	for entry: Dictionary in result: entry.make_read_only()
@@ -94,6 +99,10 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 	var hard_open := false
 	var next: Dictionary = {}
 	var next_order := 0
+	var places: Array[Dictionary] = []
+	places.assign(earned.filter(func(item: Variant) -> bool: return item is Dictionary))
+	# Behind a player with any level finished, the level that opens the game is never what comes next.
+	var passed := Registry.opening_key() if FirstOpening.finished_any(ChapterCompletion.chapters(places)) else ""
 	for entry: Dictionary in entries_list:
 		var stages: Array = []
 		var any_stage := false
@@ -113,17 +122,17 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 		item.hard = hard_mark.get("solo", false)
 		item.top = hard_mark.get("together", false)
 		item.base = all_solo or all_friend or item.hard or item.top
-		item.together = all_friend or item.top
+		item.together = entry.get("upgrades", true) and (all_friend or item.top)
 		if item.base: item.look = "keepsake"
 		elif any_stage: item.look = "started"
-		elif (full_journey or not entry.paid) and (next.is_empty() or entry.order < next_order):
+		elif str(entry.get("key", "-")) != passed and (full_journey or not entry.paid) and (next.is_empty() or entry.order < next_order):
 			next = item
 			next_order = entry.order
 		items.append(item)
 		counts.keepsakes[1] += 1
 		counts.keepsakes[0] += int(item.base)
 		var top_counts: bool = entry.hard and together_hard
-		counts.upgrades[1] += 1 + int(entry.hard) + int(top_counts)
+		counts.upgrades[1] += int(entry.get("upgrades", true)) + int(entry.hard) + int(top_counts)
 		counts.upgrades[0] += int(item.together) + int(item.hard) + int(item.top and top_counts)
 		if entry.hard:
 			counts.hard[1] += 1

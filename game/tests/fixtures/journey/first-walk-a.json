@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "945a175c93b08bd54edf0aac550c6bc4170455195074c759bb1d6c536614da83",
+	"completed": false,
+	"definition_hash": "c1c4059df77d52a4fe4563e7d3c94aa627e5ab07e87c463e6905a3b6c7801517",
+	"duration_ticks": 80,
+	"final_state_hash": "4c420bd069828d56ec855ec092e6cfc29808ff996c931a871916a4eb774d3a0f",
+	"handoff_hash": "1f93a65a39129c10602f1176b0a25a66405a7dcd88f48ed50a704a891a9b14a1",
+	"handoff_tick": 0,
+	"level_id": "pip-school",
+	"level_version": 1,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQOUAWQAAiYACgCcbnwScvqp92mbkn1yspdDcw==",
+	"player_slot": "p0",
+	"recording_hash": "b0a5553c6f35ab2664df52fdaa279702d8d2a9a679a1ef3968642fd4694804a3",
+	"role": "a",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "",
+	"stage_id": "first-walk",
+	"stage_version": 1,
+	"start_hash": "1f93a65a39129c10602f1176b0a25a66405a7dcd88f48ed50a704a891a9b14a1",
+	"tick_rate": 30
+}

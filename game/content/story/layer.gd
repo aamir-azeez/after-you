@@ -12,7 +12,8 @@ extends RefCounted
 ##   "riders":  who sits on a part of the level that moves (presentation/island_world.gd _seat_riders)
 ##   "looks":   {piece slot: style} (content/dressing/piece_styles.gd), in place of the dressing's own pick
 ##   "places":  {trigger of the level's talk: what sets it off}, for a trigger that is no event by itself: the fields of a cue
-##              (services/talk_cues.gd), as {"on": "spot", "at": [x, z] cm, "near": cm, "surface", "stage"} or {"on": "floor:loft"}
+##              (services/talk_cues.gd), as {"on": "spot", "at": [x, z] cm, "near": cm, "surface", "stage"} or {"on": "floor:loft"}.
+##              One that "points" at a control needs no words: it points without them
 ##   "pictures": {trigger: [{"kind", "look"}, ...]}: what draws each picture of that talk, in the order the script has them ({} for one the
 ##              level or its ending draws itself). "kind" "film" is a short film, content/endings/<look>.gd; "window" is a small round
 ##              picture, with its "variant" when it has more than one. One more than the script has comes after the talk's last
@@ -56,9 +57,13 @@ static func told(talk: Dictionary, story: Dictionary) -> Dictionary:
 	if talk.is_empty(): return talk
 	var result := talk.merged({"cues": talk.get("cues", {}).merged(story.get("places", {}), true)}, true)
 	if story.has("airs"): result.airs = story.airs
+	var scenes: Array = talk.get("scenes", [])
+	var told_of: Array = scenes.map(func(scene: Dictionary) -> String: return str(scene.trigger))
+	var pointers: Array = story.get("places", {}).keys().filter(func(id: String) -> bool: return story.places[id].has("points") and id not in told_of)
+	result.scenes = scenes + pointers.map(func(id: String) -> Dictionary: return {"trigger": id, "lines": []})
 	var pictures: Dictionary = story.get("pictures", {})
 	if pictures.is_empty(): return result
-	result.scenes = talk.get("scenes", []).map(func(scene: Dictionary) -> Dictionary:
+	result.scenes = result.scenes.map(func(scene: Dictionary) -> Dictionary:
 		if not pictures.has(scene.trigger): return scene
 		var drawn: Dictionary = scene.duplicate(true)
 		var left: Array = pictures[scene.trigger].filter(func(look: Dictionary) -> bool: return not look.has("at"))

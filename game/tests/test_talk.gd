@@ -331,10 +331,17 @@ func _taps() -> void:
 		elder.feel(mood, 0.4, true)
 		for _tick in 150: elder.advance(1.0 / 30.0, PackedVector3Array(), reduced)
 		return heard.duplicate(true)
-	_same(act.call("thinking", false), [["cane_tap", 1.5], ["cane_tap", 2.0], ["cane_tap", 2.5]], "Three taps, each as the foot lands")
+	_same(act.call("thinking", false), [["think_tap", 1.5], ["think_tap", 2.0], ["think_tap", 2.5]], "Three taps, each as the foot lands")
 	_same(act.call("thinking", true), [], "None under Reduce motion")
 	_same(act.call("sad", false), [], "None in another mood")
-	_check(SoundCues.CUES.has("cane_tap"), "The tap has a sound")
+	_check(SoundCues.CUES.has("think_tap"), "The tap has a sound")
+	elder.act(["raise"], 5.0)
+	var clips: Array = []
+	for _tick in 180:
+		elder.advance(1.0 / 30.0, PackedVector3Array(), false)
+		if clips.is_empty() or clips.back() != elder._clip: clips.append(elder._clip)
+		if _tick == 140: _same(elder._clip, "raise", "In a scene he holds a clip's last pose for as long as the scene asks")
+	_same(clips, ["raise", "idle"], "and stands easy after it")
 	# A model exported at another frame rate than its file lists plays its clips out whole.
 	elder.feel("surprised", 0.1, false)
 	for _tick in int(30.0 * float(elder._meta.clips.surprised.length)) + 3: elder.advance(1.0 / 30.0, PackedVector3Array(), false)
@@ -398,18 +405,64 @@ func _settles() -> void:
 	bubble.place(head, 0.1)
 	_check(bubble.position.distance_to(first) < 1.0, "It stays where it came up though its speaker's own place is free")
 	around[0] = Rect2(first, bubble.size)
-	bubble.place(head, Bubble.LINGERS * 0.97)
-	_check(bubble.position.distance_to(first) < 1.0, "Something that only goes by moves it nowhere")
-	bubble.words.visible_characters = 1
-	bubble.place(head, 1.0)
-	_check(bubble.position.distance_to(first) < 1.0, "Nor does anything while its words come")
-	bubble.words.visible_characters = -1
-	bubble.place(head, 1.0 / 60.0)
-	var step := bubble.position.distance_to(first)
-	for _frame in 60: bubble.place(head, 1.0 / 60.0)
-	var whole := bubble.position.distance_to(first)
-	_check(step > 0.0 and step < whole * 0.5, "It glides to its next place (%.0f of %.0f px at first)" % [step, whole])
+	for _frame in 180: bubble.place(head, 1.0 / 60.0)
+	_check(bubble.position.distance_to(first) < 1.0, "Nor does anything that comes under it, ever")
+	_keeps_its_side(over)
+	# No room over the speaker or on one side, and somebody on the other: under the speaker, never under the other.
+	var low := Vector2(250, 60)
+	var under := Bubble._clear(Rect2(100, 18, 300, 90), [Rect2(170, 70, 160, 220), Rect2(370, 60, 160, 220)], Rect2(18, 18, 1564, 684), low)
+	_check(under.position.y >= 290.0 and absf(under.get_center().x - low.x) < 150.0, "With no room above it stands under its speaker (%s)" % under)
+	around.clear()
+	_keeps_still(bubble, head)
 	over.free()
+
+## One line, its speaker walking past the middle and back with others about: it stays on the side it came up on.
+func _keeps_its_side(over: Control) -> void:
+	for way: float in [1.0, -1.0]:
+		var others: Array = []
+		var bubble := Bubble.new("nobody", "One whole line of words to read.", "normal", Control.new())
+		bubble.set_process(false)
+		bubble.avoid = func() -> Array: return others
+		over.add_child(bubble)
+		var from := Vector2(800 - 220 * way, 330)
+		# Somebody over them and somebody on the side they walk away from, so it comes up on the side they walk to.
+		others.append(Rect2(from.x - 60, 90, 120, 200))
+		others.append(Rect2(from.x - 60 - 200 * way, 250, 120, 200))
+		others.append(Rect2(from.x - 60, 340, 120, 400))
+		bubble.place(from)
+		var side := signf(bubble.position.x + bubble.size.x * 0.5 - from.x)
+		var changed := 0
+		var jumped := 0.0
+		var head := from
+		for frame in 480:
+			head.x = from.x + 440.0 * way * (1.0 - absf(frame / 240.0 - 1.0))
+			others[1] = Rect2(bubble.position, bubble.size) if frame % 90 > 40 else Rect2(0, 0, 4, 4)
+			var was := bubble.position
+			bubble.place(head, 1.0 / 60.0)
+			jumped = maxf(jumped, bubble.position.distance_to(was))
+			if signf(bubble.position.x + bubble.size.x * 0.5 - head.x) != side: changed += 1
+		_check(side == way and changed == 0 and jumped < 12.0, "A line keeps its side while its speaker walks past the middle and back (side %.0f, %d frames on the other, at most %.1f px a frame)" % [side * way, changed, jumped])
+		bubble.free()
+
+## Steps and hops of its speaker move a bubble nowhere; one who walks off is followed with no jerk, and it rests again beside them.
+func _keeps_still(bubble: Control, head: Vector2) -> void:
+	var rests := bubble.position
+	var most := 0.0
+	for frame in 240:
+		bubble.place(head + Vector2(sin(frame * 0.05) * 60.0, -absf(sin(frame * 0.3)) * 30.0), 1.0 / 60.0)
+		most = maxf(most, bubble.position.distance_to(rests))
+	_check(most < 0.01, "A bubble keeps still over somebody who steps and hops (%.1f px)" % most)
+	var was := bubble.position
+	var speed := Vector2.ZERO
+	var jerk := 0.0
+	for frame in 300:
+		bubble.place(head + Vector2(minf(frame * 3.0, 450.0), -absf(sin(frame * 0.3)) * 12.0 if frame < 150 else 0.0), 1.0 / 60.0)
+		var moved := bubble.position - was
+		was = bubble.position
+		jerk = maxf(jerk, (moved - speed).length())
+		speed = moved
+	_check(jerk < 1.2, "It comes along smoothly with one who walks off (%.2f px a frame)" % jerk)
+	_check(speed == Vector2.ZERO and absf(bubble.position.x - rests.x - 450.0) < Bubble.HOLDS.x, "and rests beside them (%.0f px on)" % (bubble.position.x - rests.x))
 
 ## Nobody hides anybody as a talk starts: who steps aside and where, or how far round the camera goes.
 func _room() -> void:
@@ -460,11 +513,11 @@ func _framing() -> void:
 	_same(taken.call([piece.call(Vector3(-0.8, 0, -1.5), Vector3(0.1, 2.0, 0.1)), piece.call(Vector3(-2, -0.2, -2), Vector3(4, 0.2, 4)), piece.call(Vector3(1.2, 0, 0.8), Vector3(0.1, 2.0, 0.1))]), 0.0, "One behind it, the floor and one on the words' side do not")
 	_check(GoOn.SIZE >= 26, "Tap to continue can be read on a small phone")
 
-## Until the words are final no level of the game talks, and none of them is in the game's files.
+## No level's words are in the game's files: they are private, and a build that has them gets them as it is made.
 func _shipped() -> void:
 	_same(Index.story_on(), OS.get_environment(Index.STORY_ENV) == "1", "The story is off unless a run turns it on")
-	for key: String in Registry.keys():
-		_same(Registry.talk(key), "", "%s has no words in the game yet" % key)
+	var talking: Array = Registry.keys().filter(func(key: String) -> bool: return not Registry.talk(key).is_empty())
+	_same([talking, Array(DirAccess.get_files_at(TalkScript.FOLDER)) if DirAccess.dir_exists_absolute(TalkScript.FOLDER) else []], [[], []], "The levels that talk, and the words there are")
 
 func _same(actual: Variant, expected: Variant, label: String) -> void:
 	_check(actual == expected, "%s: %s, not %s" % [label, actual, expected])

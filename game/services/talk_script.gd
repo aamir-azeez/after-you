@@ -13,8 +13,12 @@ extends RefCounted
 ## One scene is one talk; its trigger is its id. "cues" adds to a trigger what the script leaves open: {"on": "spot", "at":
 ## [x, z] cm, "near": cm, "surface": floor, "stage"} for a place, "fixed": true when "orange" and "blue" are the pips of
 ## those colours (else they are the player and their friend), "view": "level" to keep the level's own camera, "walk":
-## {speaker: [x, z] cm}. "cast" stands characters in the level, in the shape of a dressing's "talkers". "sounds" {word: speech sounds} is services/talk_voice.gd's.
-## An action is a tag in the words, "Hands off! <claw_snap>" (services/talk_actions.gd); "spots" {name: [x, z] cm} are the places one points at.
+## {speaker: [x, z] cm}, "talk": the talk a scene is part of when several play as one (one Skip, one time heard), "points": a play
+## control shown with it, or with no words at all (presentation/chapter_controls.gd point_at), "leaves": which answer leaves the
+## level (0 the first), and "hook" with "needs_answer" for the scene's line "hook_at" (the first; those up to "hook_to" go with it), "of": the node of the level whose noise the line is,
+## its word starting "beside" [right, up] m from it (presentation/talk/sound_word.gd).
+## "cast" stands characters in the level, in the shape of a dressing's "talkers". "sounds" {word: speech sounds} is services/talk_voice.gd's.
+## An action is a tag in the words, "Hands off! <claw_snap>" (services/talk_actions.gd); "spots" {name: [x, z] cm, or the name of a node that stands in the level} are the places one points at.
 ## lines() turns that into the cue lines services/talk_cues.gd and services/talk_run.gd work with, and spoken() picks
 ## the words a talk is said with, as it starts. Pure data: nothing here draws, saves or asks the game.
 const CastNames = preload("res://services/cast_names.gd")
@@ -58,9 +62,11 @@ static func lines(level: Dictionary) -> Array:
 		var trigger := str(scene.get("trigger", ""))
 		var when := cue(trigger)
 		when.merge(level.get("cues", {}).get(trigger, {}), true)
-		when.talk = trigger
+		when.talk = str(when.get("talk", trigger))
 		var said := _lines(scene.get("lines", []), trigger, "panel")
+		if said.is_empty() and when.has("points"): said = [{"id": trigger, "place": "bubble", "text": ""}]
 		if trigger.is_empty() or said.is_empty(): continue
+		_one_line_cues(when, said)
 		if str(when.on) in HELD or _holds(said):
 			when.full = true
 			for line: Dictionary in said: result.append(line.merged(when))
@@ -69,6 +75,16 @@ static func lines(level: Dictionary) -> Array:
 			first.then = said.slice(1)
 			result.append(first)
 	return result
+
+## What a cue says about one line or one answer goes there, and not on the rest of the scene.
+static func _one_line_cues(when: Dictionary, said: Array) -> void:
+	for key: String in ["hook", "needs_answer"]:
+		if when.has(key): said[int(when.get("hook_at", 0))][key] = when[key]
+	# The lines after it that go with it: said with it, or not at all.
+	for index in range(int(when.get("hook_at", 0)) + 1, int(when.get("hook_to", -1)) + 1): said[index].page_of = said[int(when.get("hook_at", 0))].id
+	for line: Dictionary in said:
+		if when.has("leaves") and line.has("replies"): line.replies[int(when.leaves)].does = "leave"
+	for key: String in ["hook", "needs_answer", "hook_at", "hook_to", "leaves"]: when.erase(key)
 
 static func _holds(said: Array) -> bool:
 	return said.any(func(line: Dictionary) -> bool: return line.has("replies") or line.has("picture") or str(line.place) != "bubble")

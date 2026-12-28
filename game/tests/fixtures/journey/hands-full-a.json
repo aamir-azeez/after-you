@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "77e85508d33f238613e0339d4757facce03067f26a07837e7ac67f981a24ac42",
+	"completed": false,
+	"definition_hash": "c1c4059df77d52a4fe4563e7d3c94aa627e5ab07e87c463e6905a3b6c7801517",
+	"duration_ticks": 328,
+	"final_state_hash": "e2466cec997f52ccccaecca74973414f4fd53a502a345e08113c11c655cfef2f",
+	"handoff_hash": "e4460f3be971885bdcfb2b9b5483d2f83645b9ae04f6e57ce90bef145f372897",
+	"handoff_tick": 0,
+	"level_id": "pip-school",
+	"level_version": 1,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "ARU8ZAACPwA2AJwCAKgCAAADAAAiAGQCABkoZAAgAGQCABkCAAADAAAOZAACMgA8AJzyAWQAAhkAVmQADABkAgAZn43xTZUbEvAOiV/eWUvnCOzsQI2obG5K5HAUjn2K+R1GfId1hyhWtUQqKIp5oLDruBUpEoHIXHC2W3nkjXcxpJYYvCFo7k+uMvOOBa3QFrNDUVgKvjWjXbhSdzEmC0BM2rQCEIa7RPRjsYHp6i7HJKNw6X6xYq5XYuzE/1ihrSI=",
+	"player_slot": "p0",
+	"recording_hash": "a6cce4a26676d6034a59852a9596b27f7d7dc64617edb2931c4702d4b77d55b6",
+	"role": "a",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "",
+	"stage_id": "hands-full",
+	"stage_version": 1,
+	"start_hash": "e4460f3be971885bdcfb2b9b5483d2f83645b9ae04f6e57ce90bef145f372897",
+	"tick_rate": 30
+}

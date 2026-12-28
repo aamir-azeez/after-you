@@ -4,7 +4,7 @@ import { isObject } from "./protocol";
 import { PLAYER_STATS_TABLES } from "./storage-schema";
 import { fullJourneyUntil } from "./pollen/wallet";
 import { PLAYER_LEVEL_RULES, SOLO_REPEAT_POLLEN, SOLO_REPEAT_POLLEN_CAP, SOLO_REPEAT_XP_CAP, addXp, levelOf, utcDay, type XpReceipt } from "./pollen/player-level";
-import { CHAPTERS } from "./v2/chapters";
+import { levelStages } from "./v2/chapters";
 
 /**
  * A player's stats (PLAYER_STATS): one lazy row in the Player's own storage, kept by the credits that already run,
@@ -130,10 +130,10 @@ function addClear(row: StatsRow, clear: { room_id: string; level_id: string; run
   if (ticks !== null && ticks > 0 && (row.best[clear.level_id] === undefined ? Object.keys(row.best).length < MAX_LEVELS : ticks < row.best[clear.level_id])) { row.best[clear.level_id] = ticks; changed = true; }
   return changed;
 }
-const stagesOf = (level: string): number => Math.min(MAX_STAGES, CHAPTERS.find(row => row.adapter.key.level_id === level)?.adapter.stages.length ?? 1);
+const stagesOf = (level: string): number => Math.min(MAX_STAGES, levelStages(level)?.length ?? 1);
 /** A stage's bit in its level's mask: its place in the chapter's stage list (a level or stage the registry does not know is bit 0). */
 const stageBit = (level: string, stage: string): number => {
-  const index = CHAPTERS.find(row => row.adapter.key.level_id === level)?.adapter.stages.findIndex(entry => entry.id === stage) ?? -1;
+  const index = levelStages(level)?.indexOf(stage) ?? -1;
   return index < 0 || index >= MAX_STAGES ? 1 : 1 << index;
 };
 /** What one write gave: XP so far in this write, as the receipt will say. */

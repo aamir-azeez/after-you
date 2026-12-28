@@ -73,7 +73,7 @@ func _flow() -> void:
 	_check(title.text == str(picker.entries[1].title) and (tile.find_child("Number", true, false) as Label).text == "2", "A tile carries its number and the registry's chapter name")
 	var grid := picker.find_child("WorldGrid", true, false) as GridContainer
 	var view: Rect2 = picker._scroll.get_global_rect()
-	_check(grid.columns == 4 and picker.tiles.all(func(one: Control) -> bool: return view.grow(1.0).encloses(one.get_global_rect())), "Twelve levels fit four across with no scrolling")
+	_check(grid.columns == 4 and picker.tiles.slice(0, 12).all(func(one: Control) -> bool: return view.grow(1.0).encloses(one.get_global_rect())), "Twelve levels fit four across with no scrolling")
 	_check(tile.open_button.size.is_equal_approx(tile.size) and tile.size.x > 200.0 and tile.size.y >= 150.0, "The whole picture takes the tap")
 	var back_button: Control = picker.find_child("WorldBack", true, false)
 	_check(back_button.size.y < 80.0 and back_button.size.x < 260.0, "The back button is a small pill, not its icon's size")

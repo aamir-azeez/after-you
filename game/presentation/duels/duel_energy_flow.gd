@@ -140,7 +140,7 @@ func use_refill(page: CanvasLayer, opener: Control, card: Control, button: Butto
 	if client.busy():
 		host()._toast(ItemBuy.error_line("busy"))
 		return
-	ItemButton.paint(button, {"item": Items.SPROUT_REFILL, "have": have, "busy": PlayerCopy.ITEM_REFILLING, "ink": OrchardSurface.PEACH_INK, "font_size": 22})
+	ItemButton.paint(button, {"item": Items.SPROUT_REFILL, "have": have, "busy": PlayerCopy.ITEM_REFILLING, "ink": OrchardSurface.PEACH_INK})
 	var main := host()
 	var answer: Dictionary = await client.use_item(Items.SPROUT_REFILL)
 	if not is_instance_valid(main): return
@@ -152,7 +152,7 @@ func use_refill(page: CanvasLayer, opener: Control, card: Control, button: Butto
 		return
 	main._toast(ItemBuy.error_line(str(answer.get("code", ""))))
 	if is_instance_valid(button):
-		ItemButton.paint(button, {"action": PlayerCopy.ITEM_REFILL, "item": Items.SPROUT_REFILL, "have": Items.shared().count(str(player.server), str(player.owner), Items.SPROUT_REFILL), "ink": OrchardSurface.PEACH_INK, "font_size": 22})
+		ItemButton.paint(button, {"action": PlayerCopy.ITEM_REFILL, "item": Items.SPROUT_REFILL, "have": Items.shared().count(str(player.server), str(player.owner), Items.SPROUT_REFILL), "ink": OrchardSurface.PEACH_INK})
 
 ## Reads the wallet for the meter (its stale mark makes the flush read it).
 func _read() -> void:

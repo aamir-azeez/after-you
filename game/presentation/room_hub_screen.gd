@@ -740,8 +740,7 @@ func _choose_chapter(key: String) -> void:
 	if _chapter_index(key) < 0: return
 	# A locked chapter is never chosen.
 	if not _unlock_reason(key).is_empty() or bool(chapters[_chapter_index(key)].get("locked", false)):
-		var tile: Control = _picker.tile_for(key) if is_instance_valid(_picker) else null
-		locked_chapter_picked.emit(key, null if tile == null else tile.open_button)
+		locked_chapter_picked.emit(key, _picker.opener_for(key) if is_instance_valid(_picker) else null)
 		return
 	_selected_key = key
 	_update_hero()

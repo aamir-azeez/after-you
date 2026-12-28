@@ -30,6 +30,16 @@ export const CHAPTERS: readonly { readonly adapter: ChapterAdapter; readonly fla
   { adapter: conservatoryV3, flag: "CONSERVATORY_V3_CHAPTER_ENABLED" },
   { adapter: longWayHomeV4, flag: "LONG_WAY_HOME_V4_CHAPTER_ENABLED" },
 ]);
+/** The levels played alone only (the game's descriptor "solo_only"): their stage ids by level id. They have no rooms, boards or
+ * flag; the server only pays their solo clears (player-stats.ts, pollen/routes.ts). test/chapter-manifest.test.ts pins them to the game's. */
+export const SOLO_ONLY_LEVELS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  "pip-school": ["first-walk", "hold-the-plank", "hands-full", "the-school-bell"],
+});
+/** The stage ids of a level by its id, whichever version, played alone only or not; null for one the game does not have. */
+export function levelStages(levelId: string): readonly string[] | null {
+  if (Object.hasOwn(SOLO_ONLY_LEVELS, levelId)) return SOLO_ONLY_LEVELS[levelId];
+  return CHAPTERS.find(row => row.adapter.key.level_id === levelId)?.adapter.stages.map(stage => stage.id) ?? null;
+}
 const entries: readonly ChapterAdapter[] = CHAPTERS.map(row => row.adapter);
 /** Exact immutable authored registry; unknown versions never fall back. */
 export function chapter(value: unknown): ChapterAdapter {

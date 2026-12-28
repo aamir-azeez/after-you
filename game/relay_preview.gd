@@ -22,7 +22,7 @@ const OwnLook = preload("res://services/own_look.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 const AskElder = preload("res://presentation/ask_elder.gd")
-const LevelShop = preload("res://services/level_shop.gd")
+const LevelAccount = preload("res://presentation/level_account.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
@@ -106,10 +106,10 @@ const FRIEND_JOINED := "Friend joined"
 const WAITING_FOR_PARTNER_TURN := "Waiting for %s's turn"
 
 @export var chapter_key := Registry.RELAY
-## Ask Elder Cane (presentation/ask_elder.gd) and who it spends and buys through: Main for a room, a solo level's own
-## (services/level_shop.gd).
+## Ask Elder Cane (presentation/ask_elder.gd).
 var ask_elder := AskElder.new(self)
-var elder_host: Node
+## Who a level reaches the server through: Main for a room, a solo level's own (player_account()).
+var player_host: Node
 var chapter: Dictionary = {}
 var _simulation: Script
 var journey: RefCounted = Journey.new()
@@ -430,7 +430,7 @@ func _ready() -> void:
 	if online_session == null:
 		letter_unlocks = _letter_unlocks
 		_letter_unlocks = Callable()
-		if elder_host == null: elder_host = LevelShop.take(self)
+		if AskElder.on(): player_account()
 	if chapter.is_empty():
 		_build_ui()
 		_show_error(PlayerCopy.RELAY_PREVIEW_7D6EECC5B2C3)
@@ -687,6 +687,7 @@ static func solo_replay_rules(chapter: String, level: Dictionary, simulation_scr
 func _build_ui() -> void:
 	controls=Controls.new()
 	controls.settings=settings.duplicate(true)
+	controls.clock=Registry.turn_clock(chapter_key)
 	add_child(controls)
 	# A card, menu or letter over the level muffles its world (sound included).
 	if soundscape != null: soundscape.muffle_under(controls)
@@ -1070,6 +1071,11 @@ var pollen_scope: Callable
 ## (level id, finish id, its catches) -> String, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear) and
 ## returns the run id its XP is kept under ("" for the chapter's first clear, when the server does not count finish ids).
 var solo_finished: Callable
+
+## The signed-in player of a solo level, or null: made on first use, so a level that asks the server for nothing has none.
+func player_account() -> Node:
+	if player_host == null and online_session == null: player_host = LevelAccount.take(self)
+	return player_host if online_session == null else null
 
 ## Whose credits this screen shows: the room's player, or a solo game's signed-in player; {} when there is none.
 func _pollen_scope() -> Dictionary:
@@ -2140,7 +2146,9 @@ func _glance_at_goal() -> void:
 	if _live_tries != 1 or bool(settings.get("reduced_motion", false)) or not world.has_method("glance_at_goal"): return
 	if not journey.has_method("open_turns") or int(journey.open_turns().get("turn", 0)) not in [1, 2]: return
 	if "play_cue" in world and is_instance_valid(soundscape): world.play_cue = soundscape.play_fixed_cue
-	_glancing = float(world.glance_at_goal()) > 0.0
+	# The stage's very first turn opens on the whole of it, where the level has such a view.
+	if int(journey.open_turns().get("turn", 0)) == 1 and world.has_method("open_wide") and float(world.open_wide()) > 0.0: _glancing = true
+	else: _glancing = float(world.glance_at_goal()) > 0.0
 
 func _end_glance() -> void:
 	_glancing = false
@@ -2822,6 +2830,7 @@ func _run_player() -> RefCounted:
 func _run_reactions_available() -> bool:
 	return online_session == null or (online_session.has_method("run_reactions_supported") and online_session.run_reactions_supported())
 
+
 ## The pill shows while a turn is played live, with its cooldown on this tick.
 func _update_run_pill(tick: int) -> void:
 	if not is_instance_valid(run_reactions): return
@@ -2852,6 +2861,11 @@ func _verify_review() -> Dictionary:
 	return _simulation.verify_recording(definition, review, checkpoint, prior)
 
 
+## Whether the turn just finished is saved without asking: the last of a level that ends in its scene at once (a descriptor's
+## saves_last_turn).
+func _saves_itself() -> bool:
+	return online_session == null and Registry.saves_last_turn(chapter_key) and str(review.get("stage_id", "")) == str(definition.stages[-1].id) and sim != null and bool(sim.snapshot().get("complete", false)) and not hard_flow.on()
+
 func _show_review() -> void:
 	mode = "review"
 	var verified: Dictionary = _verify_review()
@@ -2864,6 +2878,9 @@ func _show_review() -> void:
 	# Open turns: a pass is saved too, when its check says it may be the friend's memory.
 	var can_save := OpenTurns.keepable(verified, review)
 	if can_save: _start_prefetch()
+	if can_save and _saves_itself():
+		_accept()
+		return
 	var explanation: String = hard_flow.review_body()
 	if not can_save:
 		explanation += ("\n\n" if not explanation.is_empty() else "") + PlayerCopy.from_canonical(str(verified.get("snapshot", {}).get("commit_reason", verified.get("error", PlayerCopy.RELAY_PREVIEW_9DDEE52F0B85))), online_session == null)
@@ -3150,13 +3167,18 @@ func _after_visible_wait(work: Callable) -> void:
 	if backgrounded or not is_processing() or not slow:
 		work.call()
 		return
+	_wait_behind_card(work)
+
+func _wait_behind_card(work: Callable) -> void:
 	mode = "turn_wait"
+	_wait_then = work
+	_wait_frames = 0
+	# The world goes on and the ending follows: nothing to say about it.
+	if _saves_itself(): return
 	var card := _card(PlayerCopy.LIGHTHOUSE_PREVIEW_DA74C3A728FC, "")
 	# A title-only card: no empty body line under it.
 	for line: Node in card.get_children():
 		if line is Label and (line as Label).text.is_empty(): (line as Label).visible = false
-	_wait_then = work
-	_wait_frames = 0
 
 
 ## Starts setting up the turn that follows Save turn of this reviewed first
@@ -3748,13 +3770,8 @@ func _start_final_scene() -> bool:
 	_scene_thread = thread
 	# The world shows its first state only once the worker is done; its letters still fold with the scenery, as in play.
 	world.lay_marks()
-	mode = "turn_wait"
-	var card := _card(PlayerCopy.LIGHTHOUSE_PREVIEW_DA74C3A728FC, "")
-	for line: Node in card.get_children():
-		if line is Label and (line as Label).text.is_empty(): (line as Label).visible = false
 	# A room is checked again from the top (it may have moved on meanwhile).
-	_wait_then = _show_completed if online_session == null else _show_ready
-	_wait_frames = 0
+	_wait_behind_card(_show_completed if online_session == null else _show_ready)
 	return true
 
 ## Takes the final scene once its worker ends. Never blocks.

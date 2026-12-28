@@ -1,6 +1,7 @@
 extends RefCounted
 ## The Sleeping Lighthouse's ending with the story on (services/ending_scene.gd): the level's own, then its closing talk on
 ## the gallery. Points are metres from the keep's foot (the dressing's "lighthouse_foot" anchor).
+const Ending = preload("res://content/endings/sleeping_lighthouse.gd")
 const BITS := "res://assets/models/story_bits.glb"
 const DESK := "res://assets/models/keeper_desk.glb"
 const BEAM := "res://assets/models/lighthouse_beam.glb"
@@ -12,36 +13,36 @@ const BEAM_LONG := 2.44
 const BEAM_ROT := [0.0, 191.67, -3.79]
 const LAMP := [0.0, 2.7, 0.0]
 
-## Spots on the deck: a line across the talk's view (it looks in from the south-west), a body's width apart.
-const WEST_NEAR := [-2.85, 2.0, -0.35]
-const WEST_FAR := [-3.6, 2.0, -0.75]
-const FIRST_SPOT := [-2.15, 2.0, 0.03]
-const SECOND_SPOT := [-1.4, 2.0, 0.43]
+## Spots on the deck: a line across the talk's view (it looks in from the south-west), a body's width apart, west of the crank.
+const WEST_NEAR := [-3.3, 2.0, -0.65]
+const WEST_FAR := [-3.55, 2.0, -1.35]
+const FIRST_SPOT := [-2.95, 2.0, -0.05]
+const SECOND_SPOT := [-2.2, 2.0, 0.0]
 ## Turning points.
-const KEEPER_LOOKS := [-3.0, 2.0, 0.9]
-const OTTER_LOOKS := [-2.2, 2.0, 1.6]
-## A path: the floor's edge, the ladder's foot, its top.
+const KEEPER_LOOKS := [-3.8, 2.0, 0.85]
+const OTTER_LOOKS := [-3.0, 2.0, 1.15]
+## A path: the floor's edge, then the ending's own ladder.
 const ASHORE := [1.35, 0.0, 2.55]
-const LADDER := [[-2.02, 0.0, 3.5], [-2.02, 0.8, 2.0], [-2.02, 1.5, 1.2], [-2.02, 2.0, 0.5]]
+const LADDER := Ending.UP
 const FIRST_WAY := [ASHORE, LADDER[0], LADDER[1], LADDER[2], LADDER[3], FIRST_SPOT]
 const SECOND_WAY := [ASHORE, LADDER[0], LADDER[1], LADDER[2], LADDER[3], SECOND_SPOT]
 const BOAT_FAR := [9.0, -0.22, 2.0]
 const BOAT_IN := [2.6, -0.22, 1.5]
-const FAR_BOW := [8.74, -0.14, 2.0]
-const FAR_STERN := [9.28, -0.14, 2.0]
-const IN_BOW := [2.34, -0.14, 1.5]
-const IN_STERN := [2.88, -0.14, 1.5]
+const FAR_BOW := [8.65, -0.14, 2.0]
+const FAR_STERN := [9.35, -0.14, 2.0]
+const IN_BOW := [2.25, -0.14, 1.5]
+const IN_STERN := [2.95, -0.14, 1.5]
 const PERCH = preload("res://content/endings/lighthouse_film_1.gd").PERCH
 const RAIL := [-2.41, 2.57, -1.95]
 ## Two poses of a prop.
-const PAGE_DOWN := [-2.45, 2.01, -0.13]
-const PRINT := [-2.45, 2.037, -0.13]
-const PAGE_UP := [-2.48, 2.45, -0.15]
+const PAGE_DOWN := [-3.4, 2.01, 0.02]
+const PRINT := [-3.4, 2.037, 0.02]
+const PAGE_UP := [-3.43, 2.45, 0.1]
 const PAGE_SIZE := 2.3
-const PAD := [-2.2, 2.0, -0.42]
-const LID := [-2.2, 2.03, -0.42]
+const PAD := [-3.32, 2.0, 0.34]
+const LID := [-3.32, 2.03, 0.34]
 ## A spot low in front.
-const HELD_OUT := [-2.48, 2.32, -0.15]
+const HELD_OUT := [-3.42, 2.32, 0.08]
 
 const DATA := {
 	"cast": {"holds": "", "fallback": "p0"},
@@ -62,6 +63,8 @@ const DATA := {
 		"pad": {"shape": "model", "model": DESK, "part": "inkpad", "colors": {"tin": "8d9aa0", "ink": "6a4bb5"}, "at": PAD, "shown": false},
 		"lid": {"shape": "model", "model": BITS, "part": "ink_lid", "colors": {"tin": "8d9aa0", "ink": "6a4bb5"}, "at": LID, "shown": false},
 	},
+	# In the boat, up the ladder, with the book in hand, on a seat and on a perch.
+	"touches": [["boat", "keeper"], ["boat", "otter"], ["keeper", "~/wood"], ["otter", "~/wood"], ["keeper", "~/wood_light"], ["otter", "~/wood_light"], ["keeper", "book"], ["elder", "story_bit"], ["gull", "lighthouse"]],
 	"steps": [
 		{"do": "scene", "of": "sleeping_lighthouse", "from": {"do": "camera", "frame": ["carrier", "other"], "margin": 2.2, "time": 1.0}},
 		{"do": "camera", "frame": [STEPS, LAMP], "margin": 2.0, "time": 2.2},
@@ -115,7 +118,8 @@ const DATA := {
 		{"do": "sound", "cue": "drip"},
 		# Long enough for the walks to be over: a turn told while one still walks is lost under the walk's own.
 		{"do": "wait", "time": 3.4},
-		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "tilt": 22.0, "time": 1.4},
+		# From the front, so all four faces show.
+		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "orbit": -42.0, "tilt": 22.0, "time": 1.4},
 		{"do": "face", "who": "carrier", "toward": FIRST_SPOT},
 		{"do": "face", "who": "other", "toward": FIRST_SPOT},
 		{"do": "actor", "id": "keeper", "toward": KEEPER_LOOKS, "together": true},
@@ -124,7 +128,7 @@ const DATA := {
 		{"do": "prop", "id": "book", "show": true},
 		{"do": "wait", "time": 0.4},
 		{"do": "talk_on"},
-		{"do": "camera", "at": [-2.5, 2.45, -0.15], "size": 2.6, "orbit": -76.7, "tilt": 16.0, "time": 1.0},
+		{"do": "camera", "at": [-3.45, 2.45, 0.1], "size": 2.6, "orbit": -34.7, "tilt": 16.0, "time": 1.0},
 		{"do": "prop", "id": "pad", "show": true},
 		{"do": "prop", "id": "book", "follow": "keeper", "hold": [0.0, 0.3, 0.3], "time": 0.7, "arc": 0.25},
 		{"do": "wait", "time": 0.8},
@@ -143,9 +147,9 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		{"do": "prop", "id": "page", "show": false},
 		{"do": "prop", "id": "print", "show": false},
-		{"do": "camera", "at": [-1.4, 2.55, 0.43], "size": 1.5, "time": 0.8},
+		{"do": "camera", "at": [-2.2, 2.55, 0.0], "size": 1.5, "time": 0.8},
 		{"do": "wait", "time": 1.6},
-		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "orbit": 76.7, "tilt": 22.0, "time": 1.0},
+		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "orbit": 34.7, "tilt": 22.0, "time": 1.0},
 		{"do": "wait", "time": 1.0},
 		{"do": "talk_on"},
 		{"do": "prop", "id": "lid", "show": true},

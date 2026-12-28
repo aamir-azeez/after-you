@@ -22,6 +22,8 @@ const Simulation = preload("res://core/journey/simulation.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 const Props = preload("res://presentation/kit/props.gd")
+const StoryStream = preload("res://presentation/kit/story_stream.gd")
+const ClipFaults = preload("res://tests/clip_faults.gd")
 const TalkCurtain = preload("res://presentation/talk/talk_curtain.gd")
 const KEY := "first-steps@2"
 ## The stand-in, as a character's id (kit/talker.gd path()).
@@ -110,18 +112,21 @@ func _run() -> void:
 	_refusals()
 	_paths()
 	_hands()
+	_hops()
 	var setup := _world()
 	_actors(setup)
 	_carried(setup)
 	_hurrah(setup)
 	_in_play()
 	_lick(setup)
+	_close_shot(setup)
 	_every_look()
 	_clear_of_head()
 	_talks(setup)
 	_kit(setup)
 	_stays_there(setup)
 	_left_behind(setup)
+	_sits_on(setup)
 	_drawn_by_the_scene(setup)
 	_stream()
 	await _flows(setup)
@@ -203,6 +208,24 @@ func _hands() -> void:
 	_check(most < 0.5, "It is never in two places from one moment to the next (%.2f m)" % most)
 	var turned := float(EndingScene.state(film, give + 0.8).props.book.spin)
 	_check(absf(turned) > 1.0 and is_equal_approx(turned, float(EndingScene.state(film, film.duration).props.book.spin)), "It turned with the character while that one had it, and not after")
+	# What rides on it turns with it, also when it tilts by itself (a lid): never left askew on it.
+	data = data.duplicate(true)
+	data.props.lid = {"shape": "box", "size": [0.2, 0.05, 0.2], "ride": "book", "at": [data.props.book.at[0], data.props.book.at[1] + 0.2, data.props.book.at[2]]}
+	for tilts: bool in [false, true]:
+		if tilts: data.steps.append({"do": "prop", "id": "lid", "tilt": [-40, 0], "time": 0.1})
+		var ridden := EndingScene.compile(data, _at())
+		var now: Dictionary = EndingScene.state(ridden, give + 0.8).props
+		var yaw: float = (now.lid.basis as Basis).get_euler().y if now.lid.posed else float(now.lid.spin)
+		_check(is_equal_approx(angle_difference(yaw, float(now.book.spin)), 0.0), "A lid turns with what it is on (tilts %s)" % tilts)
+
+## A character hops to a spot: up and over on its way there, and it neither turns nor walks.
+func _hops() -> void:
+	var film := EndingScene.compile(_data([{"do": "actor", "id": "keeper", "to": [0, 0.5, 2], "arc": 0.4, "speed": 2.0}, {"do": "wait", "time": 1.0}]), _at())
+	var stood := EndingScene.stands_at(film, "keeper", 0.0)
+	var lands := EndingScene.stands_at(film, "keeper", film.duration)
+	var most := 0.0
+	for step in range(61): most = maxf(most, EndingScene.stands_at(film, "keeper", film.duration * float(step) / 60.0).y)
+	_check(not stood.is_equal_approx(lands) and most > maxf(stood.y, lands.y) + 0.2 and film.props.keeper.acts.is_empty() and film.props.keeper.turns.is_empty(), "A character's hop goes up and over, its own clip going on")
 
 ## A character with the parts and clips a scene asks for, under the path its model would have. Held while the test runs.
 func _stand_in() -> PackedScene:
@@ -317,6 +340,29 @@ func _carried(setup: Dictionary) -> void:
 	_check(keeper.show_parts({"Lunch": false}) and not keeper.shows("Lunch"), "It can be put away like any part")
 	lunch.free()
 
+## The drifting lights are left out of a film's close shot, and are back for a wider one and after it; an ending keeps them.
+func _close_shot(setup: Dictionary) -> void:
+	var light := MultiMeshInstance3D.new()
+	light.multimesh = MultiMesh.new()
+	setup.world.add_child(light)
+	setup.world._fireflies.append(light)
+	var near := {"do": "camera", "at": [1, 0, 1], "size": 1.0, "time": 0.0}
+	var player := _player(setup, _data([near, {"do": "wait", "time": 0.5}, near.merged({"size": 3.0}, true), {"do": "wait", "time": 0.5}, near, {"do": "wait", "time": 0.5}]).merged({"film": true}))
+	_play_to(player, 0.3)
+	_check(not light.visible, "No light drifts across a close shot")
+	_play_to(player, 0.8)
+	_check(light.visible, "They are there in a wider one")
+	_play_to(player, 1.3)
+	_check(not light.visible, "and gone in the next close one")
+	_done(setup, player)
+	_check(light.visible, "They are back after the film")
+	player = _player(setup, _data([near, {"do": "wait", "time": 0.5}]))
+	_play_to(player, 0.3)
+	_check(light.visible, "An ending that is no film keeps them close by")
+	_done(setup, player)
+	setup.world._fireflies.erase(light)
+	light.free()
+
 func _hurrah(setup: Dictionary) -> void:
 	var pip: Node3D = setup.world.actors.p0
 	var player := _player(setup, HURRAH)
@@ -355,21 +401,21 @@ func _lick(setup: Dictionary) -> void:
 	var pip: Node3D = setup.world.actors.p1
 	var player := _player(setup, {"cast": CAST, "bars": false, "props": PROPS, "steps": [{"do": "lick", "who": "other"}, {"do": "wait", "time": 1.5}]})
 	_check(pip._tongue == null, "No tongue before the first lick")
-	_play_to(player, 0.45)
-	_check(pip._tongue.visible and pip._tongue.scale.z > 0.95 and pip.lick_pose().x > 0.95 and setup.world.actors.p0._tongue == null, "The one asked has its tongue out")
+	_play_to(player, Spirit.LICK_DURATION * Spirit.LICK_TOUCH)
+	_check(pip._tongue.visible and pip.lick_pose().y > 0.95 and pip.lick_pose().x > 0.95 and setup.world.actors.p0._tongue == null, "The one asked has its tongue out")
 	_play_to(player, 1.1)
-	_check(not pip._tongue.visible and pip.lick_pose() == Vector3.ZERO, "And away again")
+	_check(not pip._tongue.visible and pip.lick_pose() == Vector2.ZERO, "And away again")
 	_done(setup, player)
 	for reduced: bool in [false, true]:
 		var own: Node3D = Spirit.new()
 		root.add_child(own)
 		own.play_lick()
-		for frame: int in range(27): own.advance_motion(Vector3.ZERO, 1.0 / 60.0, reduced)
+		for frame: int in range(19): own.advance_motion(Vector3.ZERO, 1.0 / 60.0, reduced)
 		_check(own._tongue.visible and (own.upper_body.rotation.x > 0.15) != reduced, "In play it licks alike, upright with Reduce motion (%s)" % reduced)
 		for frame: int in range(40): own.advance_motion(Vector3.ZERO, 1.0 / 60.0, reduced)
 		_check(not own._tongue.visible, "It is over by itself")
 		own.play_lick()
-		own.advance_motion(Vector3.ZERO, 0.4, reduced)
+		own.advance_motion(Vector3.ZERO, 0.3, reduced)
 		own.reset_motion()
 		_check(not own._tongue.visible, "A reset puts the tongue away")
 		own.queue_free()
@@ -576,6 +622,22 @@ func _stays_there(setup: Dictionary) -> void:
 	world._seat(VISITOR, {})
 	_check(not world.talkers.has(VISITOR) and world.talkers.has(STAND_IN), "A stage built again is without it")
 
+## Whom one film of a talk leaves sitting sits through the next and after it, until the talk is over.
+func _sits_on(setup: Dictionary) -> void:
+	var pip: Node3D = setup.world.actors.p0
+	var player := _player(setup, _data([{"do": "pose", "who": "carrier", "rest": "sit"}, {"do": "wait", "time": 0.3}]).merged({"film": true, "perch": {"carrier": "sit"}}))
+	player.skip()
+	_done(setup, player)
+	_check(pip.pose() == &"sit", "It stays sitting after its film")
+	player = _player(setup, _data([{"do": "wait", "time": 0.5}]).merged({"film": true}))
+	_play_to(player, 0.3)
+	_check(pip.pose() == &"sit", "and in the next one")
+	player.skip()
+	_done(setup, player)
+	_check(pip.pose() == &"sit", "and after that")
+	EndingPlayer.restore_talk_left(self)
+	pip.set_pose(&"rest", {}, true)
+
 ## A prop that stays is in the level or on its pip after the scene, whatever its shape, and once only however often the scene
 ## plays. A model part's colours may be text or a Color.
 func _left_behind(setup: Dictionary) -> void:
@@ -611,6 +673,21 @@ func _left_behind(setup: Dictionary) -> void:
 	_check(painted.call(Color("d9574a")) == painted.call("d9574a"), "A Color paints as its text does")
 	_check(painted.call(Color("d9574a")) != painted.call("000000"), "and not as another colour")
 
+## The stream is at its island's height and past its edge, clear of a pip there, on the terrain and on the island's own node alike.
+func _stream_place() -> void:
+	var site := {"z": 2.0, "floor": 1.6, "edge": 5.0, "bank": "blocks", "rim": "bcae90", "top": "c4b89d", "rock": [[0.4, 0.9, "9a8d76"]], "deep": [1.5, 1.0, 0.7, "9a8d76"], "tuck": 0.2}
+	var stands: Array = []
+	for up: float in [0.0, 1.6]:
+		var island := Node3D.new()
+		root.add_child(island)
+		island.position.y = up
+		var prop := Props.build({"kind": "stream", "at": [900, 100], "y": 20, "site": site}, island, 1.6 - up, false)
+		var stream: Node3D = prop.find_child("Stream", true, false)
+		stands.append(stream.global_position)
+		island.free()
+	_check(stands.all(func(at: Vector3) -> bool: return at.length() < 0.001), "The stream is laid in the terrain's metres wherever its prop hangs (%s)" % [stands])
+	_check(StoryStream.plan(site).position.x >= 5.0 + ClipFaults.PIP_HALF.x, "Its spout is clear of a pip on the island's edge")
+
 ## The stream does its work only where it is seen, and moves what floats only while it floats.
 func _stream() -> void:
 	var holder := Node3D.new()
@@ -622,8 +699,9 @@ func _stream() -> void:
 	camera.make_current()
 	var prop := Node3D.new()
 	holder.add_child(prop)
-	Props.build({"kind": "stream", "site": {"spring": [0, 0], "floor": 0.0, "edge": 4.0, "bank": "blocks", "rim": "bcae90", "top": "c4b89d", "rock": [[0.4, 0.9, "9a8d76"]], "deep": [1.5, 1.0, 0.7, "9a8d76"], "tuck": 0.2}}, prop, 0.0, false)
+	Props.build({"kind": "stream", "site": {"z": 0.0, "floor": 0.0, "edge": -1.11, "bank": "blocks", "rim": "bcae90", "top": "c4b89d", "rock": [[0.4, 0.9, "9a8d76"]], "deep": [1.5, 1.0, 0.7, "9a8d76"], "tuck": 0.2}}, prop, 0.0, false)
 	var stream: Node3D = prop.find_child("Stream", true, false)
+	_stream_place()
 	stream.set_process(false)
 	var water: ShaderMaterial = stream.find_children("*", "MeshInstance3D", true, false).filter(func(node: MeshInstance3D) -> bool: return node.material_override is ShaderMaterial)[0].material_override
 	var floats: Node3D = stream.find_child("Float", true, false)
@@ -714,6 +792,20 @@ func _drawn_by_the_scene(setup: Dictionary) -> void:
 	host.level_talk.over()
 	var left: int = flow._player.compiled.talk_ons.size()
 	_check(left == 2, "Left early, the plain pictures stay and the asked one goes (%d)" % left)
+	_free_host(host)
+	# A film that draws its talk's pictures puts back at its end what was up before it.
+	host = _host(setup)
+	flow = _flow(host)
+	flow.films.ink = _data([{"do": "talk", "id": "desk"}, {"do": "wait", "time": 0.5}, {"do": "talk_on"}, {"do": "wait", "time": 0.5}], {"film": true})
+	var ended: Array = []
+	flow.play_film("ink", func() -> void: ended.append(true))
+	_pass_time(flow, 0.1)
+	_check(not host.hud.visible, "The film puts the HUD by")
+	flow.picture({}, func() -> void: pass, [false])
+	_pass_time(flow, 0.7)
+	host.level_talk.over()
+	_pass_time(flow, 2.0)
+	_check(ended.size() == 1 and host.hud.visible, "The HUD is back after a film that drew a picture of its talk")
 	_free_host(host)
 
 func _host(setup: Dictionary) -> Host:

@@ -34,7 +34,7 @@ func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
-	var keys := Registry.keys().filter(func(key: String) -> bool: return Registry.is_cooperative(key) and key not in Registry.UNRELEASED)
+	var keys := Registry.keys().filter(func(key: String) -> bool: return Registry.is_cooperative(key) and not Registry.solo_only(key) and key not in Registry.UNRELEASED)
 	_check(not keys.is_empty(), "The registry lists released cooperative chapters to check")
 	for key: String in keys:
 		var level := Registry.definition(key)

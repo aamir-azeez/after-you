@@ -6,6 +6,7 @@ const Index = preload("res://content/chapters/index.gd")
 const Dressing = preload("res://content/dressing/catalog.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 const FilmProps = preload("res://tests/test_film_props.gd")
+const StandInWords = preload("res://tests/stand_in_words.gd")
 ## The talks that are had where the last stage ends, and how far either side of its goal the pips stand then (cm).
 const AT_THE_GOAL := ["before_ending", "done"]
 const GOAL_APART := 26
@@ -26,8 +27,12 @@ func _run() -> void:
 
 func _told(key: String) -> void:
 	TalkScript.folder = TalkScript.FOLDER
-	if Registry.talk(key).is_empty(): _stand_in(key)
-	var ids: Array = TalkScript.read(Registry.talk(key)).scenes.map(func(scene: Dictionary) -> String: return scene.trigger)
+	if Registry.talk(key).is_empty(): StandInWords.write(key, directory.path_join(""))
+	var places: Dictionary = Dressing.STORIES[key].get("places", {})
+	var ids: Array = []
+	for scene: Dictionary in TalkScript.read(Registry.talk(key)).scenes:
+		# Several may be told as one.
+		if str(places.get(scene.trigger, {}).get("talk", scene.trigger)) == scene.trigger: ids.append(scene.trigger)
 	var screen: Node = Preview.new()
 	screen.chapter_key = key
 	screen.journey = Journey.new(directory.path_join(key.validate_filename() + ".json"), null, key)
@@ -93,14 +98,3 @@ func _camera(talk: RefCounted) -> void:
 	if not is_instance_valid(film) or not film.playing: return
 	if film.holding(): film.answer()
 	film.advance(0.1)
-
-## One line for every talk the level's story knows of, in a folder of its own.
-func _stand_in(key: String) -> void:
-	var story: Dictionary = Dressing.STORIES[key]
-	var ids: Array = ["open", "done"]
-	for id: String in story.get("places", {}).keys() + story.get("pictures", {}).keys():
-		if id not in ids: ids.append(id)
-	TalkScript.folder = directory.path_join("")
-	var file := FileAccess.open(TalkScript.path(key), FileAccess.WRITE)
-	file.store_string(JSON.stringify({"scenes": ids.map(func(id: String) -> Dictionary: return {"trigger": id, "lines": [{"speaker": "elder", "mood": "normal", "place": "panel" if story.get("pictures", {}).has(id) or id in ["open", "done"] else "bubble", "text": ["Hello."]}]})}))
-	file.close()

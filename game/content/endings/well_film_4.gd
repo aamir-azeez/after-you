@@ -6,7 +6,7 @@ const DATA := {
 	"cast": {"fallback": "p0"},
 	"keeps": true,
 	"steps": [
-		{"do": "camera", "at": [0.9, 0.3, 0.1], "size": 2.6, "time": 1.0},
+		{"do": "camera", "at": [3.2, 0.35, 0.8], "size": 2.8, "time": 1.0},
 		{"do": "wait", "time": 1.1},
 	],
 }

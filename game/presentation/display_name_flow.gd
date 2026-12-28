@@ -154,6 +154,11 @@ func home_offer() -> void:
 	names.mark_names_asked(current.server, current.owner)
 	_open_username(parent, false, null, true)
 
+## A level's own way in (presentation/level_account.gd): the names page once over `parent`, for a player still missing a
+## name and only online. Returns when it has closed; offline it opens nothing and Home asks another time.
+func ask_in_level(parent: Control) -> void:
+	if _names_missing() and Connectivity.shared().online(): await _ask_and_wait(parent, true)
+
 ## Opens the names card when none is up and waits for it to close. A player who has seen the names page is not
 ## offered it again on Home.
 func _ask_and_wait(parent: Control, hint_later: bool) -> void:

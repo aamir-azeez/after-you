@@ -190,6 +190,9 @@ func _chooses() -> void:
 	var shown := WorldPicker._arranged(WorldPicker.registry_entries())
 	for item: Dictionary in shown: item.locked = false
 	var first: Dictionary = shown[0]
+	if not Registry.opening_key().is_empty():
+		_check(flow.current_level(shown) == str(shown[1].key), "The tutorial is passed over for one who is not new")
+		first.start_here = true
 	_check(flow.current_level(shown) == str(first.key), "A new player is offered the first chapter")
 	host.marks = {str(first.mark): {"solo": true}}
 	_check(flow.current_level(shown) == str(shown[1].key), "Then the next one not finished")

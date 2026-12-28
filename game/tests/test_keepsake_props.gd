@@ -77,7 +77,7 @@ func _run() -> void:
 		for flags in range(16):
 			var state := {"together": flags & 1 != 0, "hard": flags & 2 != 0 and entry.hard, "top": flags & 4 != 0 and entry.hard}
 			_check_build(stage, entry, builder, state)
-		var full: Dictionary = builder.full_state()
+		var full: Dictionary = builder.full_state() if entry.get("upgrades", true) else {}
 		var prop := Node3D.new()
 		stage.add_child(prop)
 		builder.build(prop, full)
@@ -162,7 +162,9 @@ func _every_keepsake() -> Array:
 		var level := key.get_slice("@", 0)
 		if seen.has(level) or Index.data(key).home_keepsake.is_empty(): continue
 		seen.append(level)
-		result.append({"id": level, "keepsake": Index.data(key).home_keepsake, "hard": true, "together": true})
+		# A level played alone has no Hard and no together look (presentation/home_keepsake_states.gd).
+		var full := not bool(Index.data(key).solo_only)
+		result.append({"id": level, "keepsake": Index.data(key).home_keepsake, "hard": full, "upgrades": full})
 	return result
 
 func _count(node: Node) -> Array:
@@ -310,6 +312,7 @@ func _check_upgrades(stage: Node3D, entry: Dictionary, builder: RefCounted) -> v
 	var looks := {}
 	for upgrade: String in ["", "together", "hard", "top"]:
 		if upgrade in ["hard", "top"] and not entry.hard: continue
+		if upgrade == "together" and not entry.get("upgrades", true): continue
 		var state := {}
 		if not upgrade.is_empty(): state[upgrade] = true
 		var prop := Node3D.new()

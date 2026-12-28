@@ -12,7 +12,6 @@ const TalkScript = preload("res://services/talk_script.gd")
 const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const ENDINGS := "res://content/endings/"
-const STORIES := "res://content/story/"
 ## A real level for the rule itself, and a model with a part to move and one to leave standing.
 const KEY := "first-steps@2"
 const MODEL := "res://tests/fixtures/models/kit_sample.glb"
@@ -120,7 +119,7 @@ func _shown(key: String, level: Dictionary) -> Array:
 		for picture: Dictionary in story.pictures[talk]:
 			# One that is still to be made is passed over in the game too.
 			if str(picture.get("kind", "")) != "film" or not ResourceLoader.exists(ENDINGS + str(picture.look) + ".gd"): continue
-			shown.append({"film": str(picture.look), "stage": stage_of(talk, story, level)})
+			shown.append({"film": str(picture.look), "stage": stage_of(talk, story, level), "talk": str(story.get("places", {}).get(talk, {}).get("talk", talk))})
 	return shown.filter(func(each: Dictionary) -> bool: return not str(each.film).is_empty())
 
 ## The index of the stage a talk is told in.
@@ -129,11 +128,6 @@ static func stage_of(talk: String, story: Dictionary, level: Dictionary) -> int:
 	var ids: Array = level.stages.map(func(stage: Dictionary) -> String: return str(stage.id))
 	var at := ids.find(str(when.get("stage", "")))
 	return at if at >= 0 else 0 if str(when.on) == "open" else ids.size() - 1
-
-## A level's end only with the story on (content/story/<level>.gd "ending").
-func _story_ends_with(film: String) -> bool:
-	return Array(DirAccess.get_files_at(STORIES)).any(func(file: String) -> bool:
-		return file.ends_with(".gd") and str(load(STORIES + file).DATA.get("ending", "")) == film)
 
 ## Every stage with something to look at, each built once.
 func _stages() -> void:
@@ -161,8 +155,21 @@ func _stages() -> void:
 			_check(stand_ins.size() == stood_for, "%s stage %d: %d of %d props with a double" % [key, index + 1, stand_ins.size(), stood_for])
 			for at in stand_ins.size():
 				_check(drew[at] > 0 and _drawn(stand_ins[at]) == drew[at], "%s stage %d: %s folds under itself (%d of %d)" % [key, index + 1, stand_ins[at].name, _drawn(stand_ins[at]), drew[at]])
+			for stand_in: Node3D in stand_ins:
+				for each: Dictionary in shown: _starts_there(world, stand_in, str(each.film))
 			for id: String in holders: _given(world, key, id, holders[id])
 			world.free()
+
+## A film whose double is the same dressing prop (shape "kit") has it start right where the level's stands, so nothing jumps.
+func _starts_there(world: Node3D, stand_in: Node3D, film: String) -> void:
+	var scene: Dictionary = load(ENDINGS + film + ".gd").DATA if ResourceLoader.exists(ENDINGS + film + ".gd") else {}
+	var spec: Dictionary = stand_in.get_meta("dressing_spec")
+	var double: Dictionary = scene.get("props", {}).get(str(spec.stands_for), {})
+	if str(double.get("spec", {}).get("kind", "")) != str(spec.kind): return
+	var from: Variant = world.ending_anchor(str(scene.origin))
+	var at: Vector3 = world.to_local(stand_in.global_position)
+	var starts: Vector3 = (from if from is Vector3 else Vector3.INF) + Vector3(double.at[0], double.at[1], double.at[2])
+	_check(at.distance_to(starts) < 0.02, "%s starts its %s where the level's stands (%s, %s)" % [film, spec.kind, starts, at])
 
 ## Who has an item shown inside something in this stage (content/story/seats.gd "wraps"): character -> its spot.
 func _holders(key: String, stage: String) -> Dictionary:
@@ -206,5 +213,5 @@ func _shown_somewhere() -> void:
 	for file: String in DirAccess.get_files_at(ENDINGS):
 		var film := file.trim_suffix(".gd")
 		if not file.ends_with(".gd") or _places(film).is_empty(): continue
-		if not Index.story_on() and (load(ENDINGS + file).DATA.get("film", false) or film in waiting or _story_ends_with(film)): continue
+		if not Index.story_on() and (load(ENDINGS + file).DATA.get("film", false) or film in waiting): continue
 		_check(seen.has(film), "%s moves a level's props, so a level shows it" % film)

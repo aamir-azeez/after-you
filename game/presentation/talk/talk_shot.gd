@@ -29,10 +29,16 @@ const HURRY := 3.0
 const PITCH := 14.0
 ## The talk panel covers the foot of the screen, so the view everyone shares looks this share of its height lower.
 const OVER_PANEL := 0.12
+## A look at a spot (glance()): this tall a view (m), aimed this far over it, held this long once there (s).
+const GLANCE_TALL := 1.8
+const GLANCE_AIM := 0.4
+const GLANCE_HOLD := 1.4
 ## It covers this share; whoever talks, and a pip that only stands by, is above it, with room under its feet for its ring and over its head for a jump
 ## (feelings.gd), in metres.
 const UNDER_PANEL := 0.26
 const UNDER_FEET := 0.15
+## The panel's sticker has an empty edge this wide round the speaker drawn on it (px, as talk_panel.gd STICKER).
+const STICKER_EDGE := 36.0
 const OVER_HEAD := 0.45
 const MOMENT_PITCH := 6.0
 ## How far round from the level's own camera a big moment may be seen from (degrees), the first that shows the speaker whole
@@ -137,8 +143,13 @@ var _elsewhere := {}
 var _close := false
 ## A big moment is on: its speaker shows its face.
 var _close_up := false
+## Seconds left of a look at a spot, 0 when not looking, and the view it goes back to: [view, whether that one is _strayed].
+var _glance_left := 0.0
+var _glanced_from: Array = []
 ## Where the camera looks from, once it is there.
 var _ahead := 0.0
+## How far down the level's camera looks, for a glance.
+var _down := deg_to_rad(PITCH)
 var _leaving := -1.0
 var _done: Callable
 var _hurry := 1.0
@@ -156,7 +167,10 @@ func open(world_: Node3D, figures: Dictionary, close: bool, walks: Dictionary = 
 	world = world_
 	_figures = figures
 	_own = world.get_viewport().get_camera_3d()
-	if _own != null: _ahead = float(TalkCamera.of_ortho(_own).yaw)
+	if _own != null:
+		var level := TalkCamera.of_ortho(_own)
+		_ahead = float(level.yaw)
+		_down = float(level.pitch)
 	for id: String in walks:
 		if not figures.has(id): continue
 		_homes[id] = world.actor_targets.get(id, figures[id].global_position)
@@ -425,7 +439,27 @@ func _view_of(ids: Array, walks: Dictionary, yaw: float = NAN) -> Dictionary:
 	var aim := centre + Vector3(0, 0.36 - high * OVER_PANEL, 0)
 	var at_now := (aim - centre).dot(up)
 	aim += up * (clampf(at_now, top - high * (0.5 - under_bar), low + high * (0.5 - UNDER_PANEL)) - at_now)
-	return TalkCamera.view(aim, yaw, PITCH, high)
+	return _beside_sticker(TalkCamera.view(aim, yaw, PITCH, high), stands)
+
+## `view` moved along until none of `stands` ([where, how tall]) is behind the sticker, when that puts nobody out at the other side.
+func _beside_sticker(view: Dictionary, stands: Array) -> Dictionary:
+	var sticker := _sticker()
+	var over := 0.0
+	var free := 1.0 - 2.0 * IN_FROM.x
+	for each: Array in stands:
+		var seen := _on_screen(view, each[0], each[1], _aspect())
+		if seen.intersects(sticker): over = maxf(over, sticker.end.x - seen.position.x)
+		free = minf(free, 1.0 - 2.0 * IN_FROM.x - seen.end.x)
+	if over <= 0.0 or over > free: return view
+	return view.merged({"aim": view.aim - Vector3(cos(view.yaw), 0, -sin(view.yaw)) * over * float(view.tall) * 0.5 * _aspect()}, true)
+
+## Where the speaker drawn on the panel's sticker is on the screen, down to its foot, two units each way (talk_view.gd _fit()).
+func _sticker() -> Rect2:
+	var wide := _aspect() * 720.0
+	var grown := minf(wide / View.BOX.x, 1.0)
+	var left := (View.Panel_.LEFT - 48.0 + STICKER_EDGE - View.BOX.x * 0.5) * grown * 2.0 / wide
+	var top := (View.Panel_.BOTTOM + 14.0 + View.Panel_.STICKER - STICKER_EDGE) * grown / 360.0
+	return Rect2(left, -1.0, (View.Panel_.STICKER - 2.0 * STICKER_EDGE) * grown * 2.0 / wide, top)
 
 ## Where the panel's sticker ends, as a part of the screen's width (talk_view.gd _fit()).
 func _past_sticker() -> float:
@@ -436,10 +470,12 @@ func _aspect() -> float:
 	var room: Vector2 = world.get_viewport().get_visible_rect().size
 	return room.x / maxf(room.y, 1.0)
 
-func _to(state: Dictionary, seconds: float) -> void:
+## `glides`: it shows the way there however far that is.
+func _to(state: Dictionary, seconds: float, glides := false) -> void:
 	_ahead = state.yaw
 	_soft = false
 	_strayed = false
+	_glance_left = 0.0
 	if state != _view:
 		_view = state
 		_held = 0.0
@@ -457,7 +493,7 @@ func _to(state: Dictionary, seconds: float) -> void:
 		world.remove_meta(TalkCamera.FROM_META)
 		_lens.cut(left.view if Engine.get_process_frames() - int(left.get("frame", -9)) <= 1 else TalkCamera.of_ortho(_own))
 		_lens.current = true
-	if reduced or _lens.far_from(state, _aspect()): _lens.cut(state)
+	if reduced or not glides and _lens.far_from(state, _aspect()): _lens.cut(state)
 	else: _lens.go(state, seconds)
 
 ## `id` speaks now, to `to` ("" for whoever stands nearest), of what stands at `aside`, which everybody looks at. `calm`: for
@@ -469,6 +505,7 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 	_to_whom = to
 	_aside = aside
 	_close_up = false
+	_look_back()
 	var ids := _here(id)
 	# Two too far apart to be close to both stay in the view of the talk, and the panel says it.
 	if not moment or (ids.size() > 1 and _spot(ids[0]).distance_to(_spot(ids[1])) > APART):
@@ -786,6 +823,20 @@ func head(id: String) -> Variant:
 	var figure: Variant = _figures.get("p0" if id == "both" else id)
 	return figure.global_position + Vector3(0, _tall("p0" if id == "both" else id) * 1.06, 0) if is_instance_valid(figure) else null
 
+## The view goes to look at `at` while the words go on, then back to where it was. Nothing in a talk that keeps the level's
+## camera, or with Reduce motion. Looked down on as the level does, so nothing low in front hides what it looks at.
+func glance(at: Vector3) -> void:
+	if reduced or _lens == null: return
+	if _glance_left <= 0.0: _glanced_from = [_view, _strayed]
+	_to(TalkCamera.view(at + Vector3(0, GLANCE_AIM - GLANCE_TALL * OVER_PANEL, 0), rad_to_deg(_ahead), rad_to_deg(_down), GLANCE_TALL), GLIDE, true)
+	_glance_left = GLIDE + GLANCE_HOLD
+	_soft = true
+
+func _look_back() -> void:
+	if _glance_left <= 0.0: return
+	_to(_glanced_from[0], CLOSE_IN, true)
+	_strayed = _glanced_from[1]
+
 ## Everyone goes home and the camera with them, then `done`. `now`: the talk was skipped, so it is quick.
 func close(now: bool, done: Callable) -> void:
 	_done = done
@@ -825,7 +876,12 @@ func _process(delta: float) -> void:
 			_walks.erase(id)
 			_stepping.erase(id)
 	if _leaving < 0.0:
-		if _lens != null and _lens.arrived(): _held += delta
+		if _glance_left > 0.0:
+			if _glance_left > delta: _glance_left -= delta
+			else:
+				_look_back()
+				_soft = true
+		elif _lens != null and _lens.arrived(): _held += delta
 		_face()
 		return
 	_leaving += delta

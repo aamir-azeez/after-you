@@ -18,7 +18,7 @@ const MAX_COUNT := 1000000
 signal changed(server: String, owner: String)
 
 static var _shared: RefCounted = null
-static var _table: Array = []
+static var _table: Dictionary = {}
 var _scopes: Dictionary = {}
 
 static func shared() -> RefCounted:
@@ -31,9 +31,16 @@ static func use_shared(store: RefCounted) -> void:
 
 ## The table's rows, in store order.
 static func table() -> Array:
+	return _file().get("items", [])
+
+## What the one-time gift `id` holds: item id -> how many.
+static func gift(id: String) -> Dictionary:
+	return _file().get("gifts", {}).get(id, {})
+
+static func _file() -> Dictionary:
 	if _table.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
-		if parsed is Dictionary: _table = parsed.get("items", [])
+		if parsed is Dictionary: _table = parsed
 	return _table
 
 static func row(id: String) -> Dictionary:

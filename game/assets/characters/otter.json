@@ -2,7 +2,7 @@
  "character": "otter",
  "scale": 0.43,
  "head_color": "8a5239",
- "gives_way": 0.92,
+ "body": 0.42,
  "eye_nodes": [
   "EyeL",
   "EyeR"

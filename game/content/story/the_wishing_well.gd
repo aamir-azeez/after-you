@@ -2,21 +2,25 @@ extends RefCounted
 ## What the story puts into the level, over its dressing. Fields: content/story/layer.gd.
 
 const BED := [-430, 353]
-## Behind the bed, and out beside it.
-const HIDDEN := [-430, 312]
+## A big leafy plant beside it, with a hollow to sit in, open on its left; far enough off the path to hide none of it. And a spot past it.
+const DEN := [-250, 426]
+const PAST := [-62, 400]
 
 const DATA := {
-	"talkers": {"crab": {"*": {"at": HIDDEN, "surface": "garden", "y": -14, "yaw": 0, "parts": {"MarkClaw": true}}}},
+	"talkers": {"crab": {"*": {"at": DEN, "surface": "garden", "y": -3, "yaw": 0, "parts": {"MarkClaw": true}},
+		"back-for-you": {"at": PAST, "surface": "garden", "y": 4.5, "yaw": 0, "parts": {"MarkClaw": true}}}},
 	"props": {"*": [
 		# A vegetable bed off the front of the path, on a patch of ground of its own, a step from where the pips start.
-		{"kind": "bank", "rect": [-510, 292, -250, 388], "surface": "garden", "y": -12, "height": 15, "side": "7d6a55", "top": "6b5240"},
+		{"kind": "bank", "rect": [-510, 292, 110, 496], "surface": "garden", "y": -12, "height": 15, "side": "7d6a55", "top": "6b5240"},
 		{"kind": "story_bit", "model": "story_bits", "part": "veg_bed", "name": "VegBed", "at": BED, "surface": "garden", "size": 1.1, "anchor": "veg_bed"},
+		{"kind": "story_bit", "model": "story_bits", "part": "leaf_den", "at": DEN, "surface": "garden", "y": 4, "soft": true},
 		{"kind": "ink_steps", "points": [[-190, 262], [-270, 256], [-344, 266]], "surface": "garden", "y": 0.8},
-		# The stream: off a spout on the platform, past its edge and over the lip (presentation/kit/story_stream.gd).
-		{"kind": "stream", "at": [2725, 10], "surface": "tower", "y": 20, "anchor": "stream", "holds": ["tower", "winch", "winch-landing"], "site": {"spring": [22.95, -0.55], "floor": 1.6, "edge": 23.36, "bank": "blocks", "rim": "bcae90", "top": "c4b89d", "rock": [[0.44, 0.98, "9a8d76"], [0.465, 0.98, "6d6656"], [0.84, 0.95, "9a8d76"], [0.865, 0.95, "6d6656"]], "deep": [3.05, 1.35, 0.72, "9a8d76"], "tuck": 0.2}},
+		# The stream: off a spout built onto the platform's edge and over the lip (presentation/kit/story_stream.gd).
+		{"kind": "stream", "at": [2881, 10], "surface": "tower", "y": 20, "anchor": "stream", "site": {"z": -0.55, "floor": 1.6, "edge": 23.36, "bank": "blocks", "rim": "bcae90", "top": "c4b89d", "rock": [[0.44, 0.98, "9a8d76"], [0.465, 0.98, "6d6656"], [0.84, 0.95, "9a8d76"], [0.865, 0.95, "6d6656"]], "deep": [3.05, 1.35, 0.72, "9a8d76"], "tuck": 0.2}},
 	]},
 	"riders": {
-		"cabbage_ringed": {"on": "VegBed", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cabbage_ringed", "size": 0.955}, "at": [0, 0.109, 0]},
+		"cabbage_ringed": {"on": "VegBed", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cabbage", "name": "RingedCabbage", "size": 0.955}, "at": [0, 0.109, 0]},
+		"cabbage_ring": {"on": "RingedCabbage", "spec": {"kind": "ink_circle", "radius": 8.5, "variant": 2}, "at": [0, 0.42, 0.03]},
 		"cabbage_left": {"on": "VegBed", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cabbage", "size": 0.82}, "at": [-0.51, 0.109, 0]},
 		"cabbage_right": {"on": "VegBed", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cabbage", "size": 0.864}, "at": [0.51, 0.109, 0]},
 		"frog": {"on": "motion:bucket", "spec": {"kind": "story_bit", "model": "keepsake_fog_lantern", "part": "marsh_frog", "name": "WellFrog", "size": 1.35, "colors": {"frog": "7fa36a", "eye": "3a2e2a"}}, "at": [-0.3, 0.2, 0.22]},

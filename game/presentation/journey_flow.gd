@@ -28,6 +28,7 @@ const WorldPicker = preload("res://presentation/world_picker.gd")
 const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const HardMode = preload("res://services/hard_mode.gd")
+const FirstOpening = preload("res://services/first_opening.gd")
 const SoloRunWaiting = preload("res://services/solo_run_waiting.gd")
 const FinishTimeLine = preload("res://presentation/finish_time_line.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
@@ -109,6 +110,7 @@ func current_level(shown: Array[Dictionary]) -> String:
 	var states: Dictionary = host.hard_states() if hard else {}
 	var lines := WorldPicker._arranged(shown)
 	var left := lines.filter(func(item: Dictionary) -> bool:
+		if _passed_over(item): return false
 		if hard: return str(states.get(str(item.key), {}).get(HardMode.SOLO, "")) != HardMode.DONE
 		return not bool(marks.get(str(item.mark), {}).get("solo", false)))
 	if left.is_empty(): return ""
@@ -209,7 +211,9 @@ func entries(owned: bool, hard_on: bool = false) -> Array[Dictionary]:
 		if own_solo_card(key): result.append(ChapterArt.entry(key))
 	if host._paid_content_hidden(): result = result.filter(func(item: Dictionary) -> bool: return not item.premium)
 	var unlocks: Dictionary = host._chapter_unlocks()
+	var opening := ChapterRegistry.opening_key() if not FirstOpening.finished_any(host._chapter_marks()) else ""
 	for item: Dictionary in result:
+		item.start_here = str(item.key) == opening
 		item.locked = item.premium and not owned
 		ChapterUnlocks.lock_entry(item, unlocks)
 	return HardMode.picker_entries(result, host._chapter_marks()) if hard_on else result
@@ -231,8 +235,13 @@ func thumbnail_paths() -> Array[String]:
 func next_solo_chapter(shown: Array[Dictionary] = []) -> String:
 	var marks: Dictionary = host._chapter_marks()
 	for item: Dictionary in shown if not shown.is_empty() else entries(host._full_journey_access()):
+		if _passed_over(item): continue
 		if not bool(item.locked) and not bool(marks.get(str(item.mark), {}).get("solo", false)): return str(item.key)
 	return ""
+
+## The tutorial is what comes next for a new player alone ("start_here"), never for one with a level behind them.
+static func _passed_over(item: Dictionary) -> bool:
+	return ChapterRegistry.solo_only(str(item.key)) and not bool(item.get("start_here", false))
 
 ## Every chapter the player can open from the Chapters page now, the one they
 ## most likely open next first (services/world_prewarm.gd). Locked chapters,

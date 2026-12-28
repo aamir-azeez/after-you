@@ -100,6 +100,9 @@ func _list_order() -> void:
 	var cards := _level_ids(WorldPicker.registry_entries().map(func(item: Dictionary) -> String: return str(item.key)))
 	_check(cards.filter(known) == ORDER, "And so is the picker: %s" % [cards])
 	_check(Unlocks.first_paid() == _key("rolling-home"), "Rolling Home is the first Full Journey chapter on the way")
+	var school := Registry.opening_key()
+	if school.is_empty(): _check(cards[0] == ORDER[0], "With no level opening the game the first chapter leads the list")
+	else: _check(cards[0] == school.get_slice("@", 0) and not school in chain and Unlocks.open(school, _from([])), "The tutorial leads the list, outside the chain and always open")
 	# A free player's own order, each opened by the free one before it.
 	var free := ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh"]
 	var cleared: Array = []
@@ -249,12 +252,15 @@ func _record() -> void:
 ## Home's next keepsake follows the list, past Full Journey ones without it.
 func _next_keepsake() -> void:
 	var entries := KeepsakeStates.entries(false)
+	var school := Registry.opening_key()
 	var next := func(cleared: Array, bought: bool) -> Array:
-		var earned: Array = []
+		# The tutorial leads the list: past the new player it counts as cleared here.
+		var earned: Array = [] if cleared.is_empty() else Fixture.cleared(school)
 		for level: String in cleared: earned.append_array(Fixture.cleared(_key(level)))
 		return KeepsakeStates.states(entries, earned, {}, true, bought).items.filter(func(item: Dictionary) -> bool: return item.look == "next").map(func(item: Dictionary) -> String: return item.id)
 	var falls := ORDER.slice(0, 4)
-	_check(next.call([], false) == ["first-steps"] and next.call([], true) == ["first-steps"], "A new player's next keepsake")
+	var first := ORDER[0] if school.is_empty() else school.get_slice("@", 0)
+	_check(next.call([], false) == [first] and next.call([], true) == [first], "A new player's next keepsake")
 	_check(next.call(falls, false) == ["the-wishing-well"], "Without Full Journey it passes the paid ones: %s" % [next.call(falls, false)])
 	_check(next.call(falls, true) == ["rolling-home"], "Bought partway, it is the first one skipped: %s" % [next.call(falls, true)])
 	_check(next.call(falls + ["the-wishing-well"], true) == ["rolling-home"], "Also with the free one after them cleared")

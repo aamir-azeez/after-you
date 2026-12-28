@@ -116,6 +116,7 @@ ending_play_3 75.2
 ending_play_4 55.6
 ending_reach 21.6
 ending_scenes 42.4
+ending_way 1
 energy_meter_arrival 1
 error_messages 1.8
 expired_games 3.4
@@ -124,6 +125,7 @@ face_packs 4.2
 face_recipes 1.8
 fall_effect 27.2
 featured_shelf 0.6
+film_clipping 57
 final_scene 21.8
 finished_last_room 4.4
 first_steps_photo_world 16.8
@@ -542,11 +544,14 @@ step_seats 15.8
 sticker_maker 8.8
 stone_hops 2
 store_loading_feedback 11.4
-story_films 75
+story_film_clipping 129
+story_films 105
 story_layer 16
+story_level_talk 40
 story_lint 68
 story_looks 7
 story_on 60
+story_opening 20
 story_talk_level 65
 story_talks 22
 string_line_breaks 4

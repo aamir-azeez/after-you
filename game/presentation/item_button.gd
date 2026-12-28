@@ -1,6 +1,6 @@
 extends RefCounted
 ## The one item button (item board 3, style 1C, the owner's pick): the action, a thin divider, the item with its cost,
-## and "have 3" small under the cost. paint() dresses any Button for one of its states, and again when the state
+## and "you have 3" small under the cost. paint() dresses any Button for one of its states, and again when the state
 ## changes:
 ## - "some": the player holds enough;
 ## - "free": nothing is spent now: the action and the item's picture alone;
@@ -19,9 +19,11 @@ const StepDots = preload("res://presentation/kit/step_dots.gd")
 
 const ICON := 34.0
 const FADED := 0.5
-## Canvas units of "have 3" and of the number over it where they must read on a phone: 720 units are 340 points there.
-const PHONE_HAVE := 22
-const PHONE_COST := 31
+## Canvas units of "you have 3" and of the cost over it, to read on a phone: 720 units are 340 points there.
+const HAVE_SIZE := 22
+const COST_SIZE := 27
+## The action's words, unless the spec has a size: bigger than the count beside them.
+const WORD_SIZE := 24
 ## The most steps shown as dots.
 const MOST_DOTS := 6
 const STATE := &"item_button_state"
@@ -40,14 +42,14 @@ static func art(id: String, side: float, number: int = 1) -> TextureRect:
 	return picture
 
 ## `spec`: action (words), item (id), have (how many are held), busy (words while out, "" for not busy), blocked,
-## free, ink (the words' colour, the cream button's ink unless given), font_size, steps ([heard, of how many], under the
-## words), phone (the cost and "have 3" large enough to read on a 740x340 phone).
+## free, ink (the words' colour, the cream button's ink unless given), font_size (WORD_SIZE), steps ([heard, of how many], under the
+## words).
 static func paint(button: Button, spec: Dictionary) -> void:
 	var id := str(spec.get("item", ""))
 	var have := int(spec.get("have", 0))
 	var action := str(spec.get("action", ""))
 	var busy := str(spec.get("busy", ""))
-	var size := int(spec.get("font_size", 20))
+	var size := int(spec.get("font_size", WORD_SIZE))
 	var ink: Color = spec.get("ink", ShopKit.INK)
 	var state := "busy" if not busy.is_empty() else "blocked" if bool(spec.get("blocked", false)) else "free" if bool(spec.get("free", false)) else "some" if have > 0 else "none"
 	# Busy takes the button's own disabled look, so its words take that look's colour.
@@ -82,22 +84,36 @@ static func paint(button: Button, spec: Dictionary) -> void:
 		divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(divider)
 		row.add_child(art(id, ICON))
-		var stack := VBoxContainer.new()
-		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		stack.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var phone := bool(spec.get("phone", false))
-		# The larger pair closes up, to stay inside the button.
-		stack.add_theme_constant_override("separation", -18 if phone else -4)
-		var cost := ShopKit.text("1", PHONE_COST if phone else size - 1, ink, ShopKit.bold_font())
-		cost.name = "ItemCost"
-		stack.add_child(cost)
-		var held := ShopKit.text(PlayerCopy.ITEM_HAVE % PollenMoney.grouped(have), PHONE_HAVE if phone else maxi(12, size - 7), Color(ink, 0.75))
-		held.name = "ItemHave"
-		stack.add_child(held)
-		row.add_child(_raised(stack) if phone else stack)
-		spoken = "%s, 1 %s, %s" % [action, str(Items.row(id).get("name", id)), held.text]
+		row.add_child(Price.new(have, ink))
+		spoken = "%s, 1 %s, %s" % [action, str(Items.row(id).get("name", id)), PlayerCopy.ITEM_YOU_HAVE % PollenMoney.grouped(have)]
 	if spec.has("steps"): spoken += ", " + PlayerCopy.HINT_COUNT % [int(spec.steps[0]), int(spec.steps[1])]
 	_finish(button, row, spoken, state)
+
+## The cost with "you have 3" under it, as tall as what is drawn of the two, the y's tail included: a label is far taller than its figures, so
+## stacked labels leave a gap too wide or run into each other, and sit off the button's middle.
+class Price extends Control:
+	## How tall a figure or an "h" is, of its font's size (Nunito).
+	const DRAWN := 0.712
+	## How far the tail of a "y" hangs under the line, the same way.
+	const TAIL := 0.186
+	const GAP := 3.0
+
+	func _init(have: int, ink: Color) -> void:
+		name = "ItemPrice"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_line("ItemCost", ShopKit.text("1", COST_SIZE, ink, ShopKit.bold_font()), 0.0)
+		_line("ItemHave", ShopKit.text(PlayerCopy.ITEM_HAVE % PollenMoney.grouped(have), HAVE_SIZE, Color(ink, 0.75)), COST_SIZE * DRAWN + GAP)
+
+	func _line(called: String, label: Label, top: float) -> void:
+		label.name = called
+		label.position.y = top - (label.get_theme_font("font").get_ascent(label.get_theme_font_size("font_size")) - label.get_theme_font_size("font_size") * DRAWN)
+		add_child(label)
+
+	func _get_minimum_size() -> Vector2:
+		var wide := 0.0
+		for label: Label in get_children(): wide = maxf(wide, label.get_combined_minimum_size().x)
+		return Vector2(wide, (COST_SIZE + HAVE_SIZE) * DRAWN + GAP + HAVE_SIZE * TAIL)
 
 static func _finish(button: Button, row: HBoxContainer, spoken: String, state: String) -> void:
 	# Blocked greys the button and what it holds; it still takes the tap that says why.
@@ -109,7 +125,7 @@ static func _finish(button: Button, row: HBoxContainer, spoken: String, state: S
 		old.queue_free()
 	button.text = ""
 	ShopKit.set_button_content(button, row)
-	# A pair taller than the button overhangs it evenly, rather than pushing the whole row down.
+	# A row taller than the button overhangs it evenly, rather than pushing the whole row down.
 	(button.get_node("ButtonContent") as Control).grow_vertical = Control.GROW_DIRECTION_BOTH
 	button.custom_minimum_size.x = maxf(button.custom_minimum_size.x, row.get_combined_minimum_size().x + 28.0)
 	button.accessibility_name = spoken
@@ -140,15 +156,6 @@ static func _stepped(words: Label, spec: Dictionary, ink: Color) -> Control:
 	under.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(under)
 	return column
-
-## The font keeps more room over its figures than under them: raised, the large pair sits in the middle.
-static func _raised(stack: VBoxContainer) -> MarginContainer:
-	var holder := MarginContainer.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	holder.add_theme_constant_override("margin_bottom", 6)
-	holder.add_child(stack)
-	return holder
 
 ## The picture with a small "+" at its corner: none held, get one.
 static func _with_plus(picture: TextureRect) -> Control:

@@ -20,6 +20,9 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const GoesRound = preload("res://presentation/kit/goes_round.gd")
+const PropRules = preload("res://presentation/kit/prop_rules.gd")
+const Solid = preload("res://core/solid_footprint.gd")
 const LowHops = preload("res://presentation/kit/low_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const CameraExploration = preload("res://presentation/camera_exploration.gd")
@@ -56,6 +59,7 @@ const PieceStyles = preload("res://content/dressing/piece_styles.gd")
 const PadKit = preload("res://presentation/kit/pieces/pad.gd")
 ## Every stage goal's look, two pip pads and all (kit/pieces/goal.gd).
 const GoalPiece = preload("res://presentation/kit/pieces/goal.gd")
+const LightPosts = preload("res://presentation/kit/pieces/light_posts.gd")
 ## A crossing's deck that hangs slack while it is shut and is pulled taut as it opens.
 const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 ## Each family's floors, crossings and spots (services/level_layout.gd).
@@ -82,6 +86,7 @@ var _surface_nodes: Dictionary = {}
 ## shows or hides them all at once, and where each drifts around (its rest spot).
 var _fireflies: Array[GeometryInstance3D] = []
 var _firefly_rests: Array[Vector3] = []
+var _close_up := false
 ## Dressing props that bob on their water (a spec's "bob"): each holds its rest
 ## height and a phase in meta, and rides kit/floats.gd's rowboat heave.
 var _bobbing: Array[Node3D] = []
@@ -286,8 +291,7 @@ func apply_graphics_quality(quality: String) -> void:
 	if not is_node_ready(): return
 	relight(_look)
 	SpaceBackdrop.apply_quality(environment, _motion_quality)
-	for fly: GeometryInstance3D in _fireflies:
-		if is_instance_valid(fly): fly.visible = GraphicsPolicy.fireflies(quality)
+	_show_fireflies()
 	for lamp: Node in find_children("*", "OmniLight3D", true, false): (lamp as Light3D).visible = GraphicsPolicy.lamp_pools(_motion_quality)
 
 ## A lamp added later (a new stage's goal, a lantern) follows the Lamp glow choice.
@@ -1233,8 +1237,8 @@ func _fold_options() -> Dictionary:
 
 var _fold_frame := -1
 ## The dressing props a scene puts away for its own moving double (services/ending_scene.gd "stands_for"). Held here, so each
-## folds under itself and goes away whole.
-var _stand_ins: Array = []
+## folds under itself and goes away whole, whoever starts the fold (services/world_prewarm.gd does too).
+var _stand_ins: Array[Node3D] = []
 
 ## A chapter screen keeps its world from running behind the ready card; the
 ## scenery folds then too, but never while the world cannot process at all
@@ -1285,7 +1289,6 @@ func _fold_static_scenery() -> Dictionary:
 		# Pipes still to be laid at the first present read the boxes of the
 		# meshes the terrain draws now, before they fold into batches.
 		control_links.before_fold()
-		_stand_ins = terrain.find_children("Prop_*", "Node3D", true, false).filter(func(prop: Node) -> bool: return prop.get_meta("dressing_spec", {}).has("stands_for"))
 		_fold_job = StaticBatch.start(terrain, owners, _fold_options())
 		if _fold_job.is_empty(): return {}
 		_fold_held_usec = frame_budget_usec(DisplayServer.screen_get_refresh_rate(), 0)
@@ -1355,6 +1358,7 @@ func _process(delta: float) -> void:
 			actor.advance_motion(LowHops.drift(actor.position-previous-ridden,delta),delta,reduced_motion,false)
 			continue
 		actor.position=actor.position.lerp(target,weight)
+		if not talkers.is_empty(): actor.position=GoesRound.past(previous,actor.position,target,_standing(),delta,has_floor)
 		if not low_hops.has(role): stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
 		actor.footing=lerpf(actor.footing,footing_at(actor.global_position)-low_hops.dip(role,actors),weight)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
@@ -1395,6 +1399,43 @@ func _advance_ambient(delta: float) -> void:
 	_advance_lively()
 	_advance_alive()
 
+## Every character somebody can walk at, for kit/goes_round.gd: [[where, how far its body reaches]].
+func _standing() -> Array:
+	var found: Array = []
+	for talker: Node3D in talkers.values():
+		if talker.body() > 0.0: found.append([to_local(talker.global_position), talker.body()])
+	return found
+
+## What a walk in a scene goes round here (services/ending_way.gd): the dressing that stands about, what the rules
+## keep a pip out of (core/solid_footprint.gd, core/cooperative/navigation.gd) and what stands up from a goal.
+func walk_blocks() -> Array:
+	var heights := PropRules.heights(current_level)
+	var found: Array = Props.expand(DressingCatalog.stage_props(dressing, _dressing_stage_id())).map(func(spec: Dictionary) -> Dictionary: return PropRules.solid(spec, heights))
+	for list: String in ["item_spots", "controls", "levers", "scenery"]:
+		for thing: Dictionary in Solid.solids(_stage_plan.get(list, [])):
+			var body := float(Solid.of(thing).radius_cm) / 100.0
+			var low := float(heights.get(str(thing.get("surface_id", "")), 0.0))
+			var at := Vector2(thing.position_cm[0], thing.position_cm[1]) / 100.0
+			found.append({"rect": Rect2(at - Vector2.ONE * body, Vector2.ONE * body * 2.0), "round": true, "low": low, "high": low + 1.0})
+	for solid: Dictionary in _stage_plan.get("obstacles", []):
+		var rect: Array = solid.rect_cm
+		var low := float(heights.get(str(solid.get("surface_id", "")), 0.0))
+		found.append({"rect": Rect2(rect[0] / 100.0, rect[1] / 100.0, (rect[2] - rect[0]) / 100.0, (rect[3] - rect[1]) / 100.0), "low": low, "high": low + 1.0})
+	for piece: RefCounted in goal_pieces.values():
+		for rect: Rect2 in piece.stands(): found.append({"rect": rect, "low": piece.root.position.y, "high": piece.root.position.y + 1.0})
+	for foot: Node3D in get_tree().get_nodes_in_group(LightPosts.STANDS):
+		if not is_ancestor_of(foot) or not foot.is_visible_in_tree(): continue
+		var at := to_local(foot.global_position)
+		found.append({"rect": Rect2(at.x - LightPosts.REACH, at.z - LightPosts.REACH, LightPosts.REACH * 2.0, LightPosts.REACH * 2.0), "round": true, "low": at.y, "high": at.y + 1.0})
+	return found.filter(func(block: Dictionary) -> bool: return not block.is_empty())
+
+## Whether a floor of the shown plan is drawn under `spot`.
+func has_floor(spot: Vector3) -> bool:
+	var at := Vector2(spot.x, spot.z) * 100.0
+	return WalkReach.walkable(current_level).any(func(surface: Dictionary) -> bool:
+		var drawn := drawn_rect(surface)
+		return Rect2(drawn[0], drawn[1], drawn[2] - drawn[0], drawn[3] - drawn[1]).has_point(at) and absf(WalkReach.height_at(surface, at) - spot.y * 100.0) < 60.0)
+
 ## Everyone by the path that notices the pips.
 func _advance_neighbours(delta: float) -> void:
 	if talkers.is_empty(): return
@@ -1402,7 +1443,6 @@ func _advance_neighbours(delta: float) -> void:
 	for actor: SpiritVisual in actors.values():
 		if actor.visible: pips.append(actor.global_position)
 	for talker: Node3D in talkers.values():
-		talker.give_way(delta, pips)
 		talker.advance(delta, pips, reduced_motion)
 		talker.face_to(get_viewport().get_camera_3d())
 
@@ -1696,6 +1736,7 @@ var _completion_view := false
 ##   lift   how much of the pip's height the view rises with (0 to 1)
 ##   inset  [x, z] metres the centre stays inside the floors' ends
 ##   zoom   [closest, farthest] pinch limits, times size
+##   rise   metres the view sits higher than the pip, for a level whose sight stands behind it (0)
 ##   pan    [x, z] how far a drag may push the view, times size
 ##   from   [x, y, z] where the camera stands from the point it looks at (else
 ##          ViewFit.CAMERA_FROM): the same yaw, a lower pitch looks up a cliff;
@@ -1810,12 +1851,15 @@ const KEEP_ACROSS := 0.4
 const KEEP_PIP := 1.2
 
 ## What the follow camera holds on screen with its pip: a throw's target where the dressing's follow asks ("keep_throw"), and the line it keeps
-## ("keep_line": [z, height] cm, such as a track under the floors) beside the pip.
+## ("keep_line": [z, height] cm, such as a track under the floors) beside the pip, and, while it carries something on a stage
+## that names one, the place it is carried to ("keep_carried": {stage id: [x, z] cm}).
 func _kept_points() -> Array[Vector3]:
 	var found: Array[Vector3] = []
 	if throw_view is Vector3 and bool(_follow_data().get("keep_throw", false)): found.append(throw_view)
 	var line: Array = dressing.get("keep_line", [])
 	if not line.is_empty(): found.append(Vector3(actors[_camera_slot(_active_player)].position.x, float(line[1]) / 100.0, float(line[0]) / 100.0))
+	var home: Array = dressing.get("keep_carried", {}).get(str(current_level.get("stage_id", "")), [])
+	if not home.is_empty() and actors[_camera_slot(_active_player)].carrying_seed: found.append(Vector3(float(home[0]) / 100.0, 0.0, float(home[1]) / 100.0))
 	return found
 
 ## The follow camera's [centre, size]: over its pip as ever, moved and pulled back only as far as its kept points need.
@@ -1872,7 +1916,7 @@ func _frame_follow() -> void:
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.size = ViewFit.viewport(_follow_size, self)
 	camera.h_offset = 0
-	camera.v_offset = 0.2
+	camera.v_offset = 0.2 + float(_follow_data().get("rise", 0.0))
 
 # --- The island build: floors, pads and scenery from the definition ---
 
@@ -1922,6 +1966,9 @@ func _clear_stage_marks() -> void:
 	crossing_anchors.clear()
 	route_barriers.clear()
 
+## The shown stage's plan.
+var _stage_plan := {}
+
 ## Puts up the shown stage's route barriers, ownership marks and pair tags
 ## from its plan (services/level_layout.gd), once the world's own scenery
 ## stands: the barriers, then what the world adds beside them
@@ -1929,6 +1976,7 @@ func _clear_stage_marks() -> void:
 ## all of it. `tag_view` is the plan the marks and tags read where it differs.
 ## A pad either pip holds (open controls) has no owner to mark.
 func _build_stage_marks(view: Dictionary, tag_view: Dictionary = {}) -> void:
+	_stage_plan = view
 	route_barriers.build(view)
 	_build_barrier_extras()
 	var tagged := view if tag_view.is_empty() else tag_view
@@ -2372,9 +2420,10 @@ func _load_dressing() -> void:
 	_fireflies.clear()
 	_firefly_rests.clear()
 	_bobbing.clear()
+	_lively.clear()
+	_stand_ins.clear()
 	talkers.clear()
 	_dressed_talkers = false
-	_lively.clear()
 	_dress_far_sky()
 	_alive.clear()
 
@@ -2503,7 +2552,7 @@ func _build_dressing() -> void:
 	_build_fireflies(int(dressing.get("fireflies", 0)), anchors, air, spreads)
 
 ## The dressing's "riders" {id: {"on": a part's name or its sound mark (mark_sound()), "spec": a prop, "at": [x, y, z] m from its origin}}: somebody small who
-## sits on a part of the level and goes wherever it goes. A part built after the dressing (a pad's own model, the
+## sits on a part of the level and goes wherever it goes; a print of ink is stamped onto it (kit/ink_circle.gd). A part built after the dressing (a pad's own model, the
 ## well's bucket) takes its rider at the first state shown.
 var _unseated: Dictionary = {}
 
@@ -2516,11 +2565,12 @@ func _seat_riders() -> void:
 		if not is_instance_valid(on):
 			_unseated[id] = row
 			continue
-		for old: Node in on.get_children():
-			if old.get_meta(&"rider", "") == id: old.free()
+		for old: Node in on.find_children("*", "Node3D", true, false):
+			if is_instance_valid(old) and old.get_meta(&"rider", "") == id: old.free()
 		var rider := Props.build(row.spec, on, 0.0, bool(dressing.get("lit", true)))
 		rider.position += Vector3(float(row.at[0]), float(row.at[1]), float(row.at[2]))
 		rider.set_meta(&"rider", id)
+		if str(row.spec.kind) == "ink_circle": Props.InkCircle.stamp(rider, on)
 
 ## A firefly is a tiny four-sided bead (8 triangles; the shared sphere has 288, and 44 of them were a fifth of a frame's triangles).
 static func _firefly_mesh() -> SphereMesh:
@@ -2544,7 +2594,7 @@ func _build_fireflies(count: int, anchors: Array[Vector3], air: Array[Vector3] =
 	flies.multimesh = multi
 	flies.material_override = Primitives.shared_material(FIREFLY, 0.9, FIREFLY, 2.2)
 	flies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flies.visible = GraphicsPolicy.fireflies(_motion_quality)
+	flies.visible = _fireflies_shown()
 	terrain.add_child(flies)
 	# The first lights hang over the play floors at lamp height, each in a soft round glow (one more draw
 	# call, always facing the camera); the rest drift near the planting.
@@ -2625,6 +2675,19 @@ func backdrop_layout_key() -> String:
 	var key := _chapter_key()
 	return SpaceBackdrop.HOME if home_presentation_owner != 0 or key.is_empty() else key
 
+## A film's close shot leaves the fireflies out: that near, one is a white block across a face.
+func set_close_up(on: bool) -> void:
+	if on == _close_up: return
+	_close_up = on
+	_show_fireflies()
+
+func _fireflies_shown() -> bool:
+	return not _close_up and GraphicsPolicy.fireflies(_motion_quality)
+
+func _show_fireflies() -> void:
+	for fly: GeometryInstance3D in _fireflies:
+		if is_instance_valid(fly): fly.visible = _fireflies_shown()
+
 func _advance_fireflies() -> void:
 	if reduced_motion: return
 	for index in range(_bobbing.size()):
@@ -2666,6 +2729,7 @@ func _dressed_prop(prop: Node3D) -> void:
 		_bobbing.append(prop)
 	_lively.append_array(Lively.found(prop))
 	if prop.has_meta("alive"): _alive.append(prop.get_meta("alive"))
+	if prop.get_meta("dressing_spec", {}).has("stands_for"): _stand_ins.append(prop)
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water
 ## world floats a boat that stands over water); false builds it as a prop.

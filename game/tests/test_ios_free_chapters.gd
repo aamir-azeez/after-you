@@ -93,9 +93,11 @@ func _run() -> void:
 	_check(baseline.grant_card, "The monthly Full Journey Pollen card may show")
 	_check(baseline.store_rows == [false, false], "A desktop build without a store has no Full Journey or Restore row")
 	baseline.erase("store_rows")
+	# The level that opens the game, when there is one, has a keepsake and no upgrades.
+	var opens := 0 if Registry.opening_key().is_empty() else 1
 	var together_modes := 2 if app.hard_together() else 1
 	var upgrades: int = States.states(States.entries(), [], {}, app.hard_together()).upgrades[1]
-	_check(baseline.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 12], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, 12]]),
+	_check(baseline.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 12 + opens], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, 12]]),
 		"Home counts every keepsake, its upgrades and the Hard upgrades, a started paid chapter not yet among them: " + baseline.keepsakes)
 	_check(baseline.keepsake_places == _sorted(States.entries().map(func(entry: Dictionary) -> String: return entry.id)), "Every chapter card's keepsake has its place on Home")
 	var lines := _changelog_lines(false)
@@ -131,9 +133,9 @@ func _run() -> void:
 		var free_places: Array = Catalog.all().filter(func(item: Dictionary) -> bool: return "free_chapter_" + str(item.family).replace("-", "_") in free.free_card_names)
 		var free_total: int = free_places.reduce(func(total: int, item: Dictionary) -> int: return total + 2, 0)
 		var free_hard: int = HardMode.eligible_keys().filter(func(key: String) -> bool: return "free_chapter_" + key.get_slice("@", 0).replace("-", "_") in free.free_card_names).size()
-		_check(free_total == 24 and free_hard == 6, "The free chapters hold 24 keepsake places and 6 hard chapters" + label)
+		_check(free_total == 24 + 8 * opens and free_hard == 6, "The free chapters hold their keepsake places and 6 hard chapters" + label)
 		var free_upgrades: int = States.states(States.entries(true), [], {}, app.hard_together()).upgrades[1]
-		_check(free.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 6], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, free_upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, free_hard]]), "Home counts only the free keepsakes and their upgrades, leaving out a paid place earned with a friend: " + free.keepsakes + label)
+		_check(free.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 6 + opens], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, free_upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, free_hard]]), "Home counts only the free keepsakes and their upgrades, leaving out a paid place earned with a friend: " + free.keepsakes + label)
 		_check(free.keepsake_places == _sorted(States.entries(true).map(func(entry: Dictionary) -> String: return entry.id)), "Only the free chapters stand on Home, so no paid outline is browsed" + label)
 		var free_lines := _changelog_lines(true)
 		_check(free.whats_new.opened and free.whats_new.card == free_lines.card and free.whats_new.earlier == free_lines.earlier and free.whats_new.versions == free_lines.versions, "What's new still opens, without a paid highlight or a version left with none" + label)

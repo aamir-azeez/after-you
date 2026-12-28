@@ -46,7 +46,7 @@ func open(page: Control, soundscape: Node, reduced: bool, skip: Callable) -> boo
 	var skipping: Button = skip.call()
 	skipping.name = "TalkSkip"
 	skipping.pressed.connect(run.skip)
-	view.open(_sticker, [skipping] as Array[Button])
+	view.open(_sticker, null, skipping)
 	view.go_on.connect(run.go_on)
 	view.picked.connect(run.reply)
 	run.line_up.connect(_line_up)

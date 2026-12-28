@@ -97,10 +97,31 @@ func _run() -> void:
 	# What no story adds to is checked once, with the story off (tests/test_story_lint.gd runs this again).
 	if not ChapterIndex.story_on():
 		_check_extents()
+		_check_set_on()
 		_check_tall_body()
+		_check_bent_body()
 		_check_world_text_kit()
 	print("DRESSING LINT: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## Set on a bench's seat a cup is fine; pushed back into the backrest it is not.
+func _check_set_on() -> void:
+	var room := Node3D.new()
+	root.add_child(room)
+	var bench := Props.build({"kind": "bench", "at": [0, 0]}, room, 0.0, false)
+	var seat := 0.0
+	var back := 0.0
+	for mesh: MeshInstance3D in bench.find_children("*", "MeshInstance3D", true, false):
+		var faces := mesh.global_transform * mesh.mesh.get_faces()
+		for at in range(0, faces.size(), 3):
+			var down: Variant = Geometry3D.ray_intersects_triangle(Vector3(0.0, 3.0, 0.1), Vector3.DOWN, faces[at], faces[at + 1], faces[at + 2])
+			if down != null: seat = maxf(seat, down.y)
+		for point in faces: back = minf(back, point.z)
+	for behind: bool in [false, true]:
+		var cup := Props.build({"kind": "story_bit", "model": "story_bits", "part": "cup", "at": [0, (back + 0.05) * 100.0 if behind else 10.0], "y": seat * 100.0}, room, 0.0, false)
+		_check(goes_through(cup, bench, seat + PropRules.REST, Transform3D.IDENTITY) == behind, "A cup on a bench %s (seat at %.2f, back at %.2f)" % ["cuts into its back" if behind else "is clear of it", seat, back])
+		cup.free()
+	room.free()
 
 ## Dressing that names crossings or water: every "decks" key is a crossing of
 ## the chapter, and every moored boat rides a body of its water file.
@@ -126,6 +147,23 @@ func _check_tall_body() -> void:
 	_check(_face_stands_in(box, Transform3D(Basis(), Vector3(0, 1.2, 0)), pad), "A tall body covering a whole pad stands in it")
 	_check(not _face_stands_in(box, Transform3D(Basis(), Vector3(0, 3.6, 0)), pad), "One wholly over a pip's head does not")
 	_check(not _face_stands_in(box, Transform3D(Basis(), Vector3(3.0, 1.2, 0)), pad), "One beside it does not")
+
+## A bent thing (one mesh round two sides of a square) stands where its arms are, not in the corner they go round.
+func _check_bent_body() -> void:
+	var solid := SurfaceTool.new()
+	for arm: Array in [[Vector3(4, 1, 1), Vector3(0, 0.5, -1.5)], [Vector3(1, 1, 4), Vector3(1.5, 0.5, 0)]]:
+		var box := BoxMesh.new()
+		box.size = arm[0]
+		solid.append_from(box, 0, Transform3D(Basis(), arm[1]))
+	var bent := MeshInstance3D.new()
+	bent.mesh = solid.commit()
+	root.add_child(bent)
+	var piece := _box_of(bent, Transform3D.IDENTITY)
+	var stands := func(x: float, z: float, low: float) -> bool: return _stands_in({"outline": _corners(Rect2(x - 0.2, z - 0.2, 0.4, 0.4)), "low": low, "high": low + 1.0}, piece, Transform3D.IDENTITY)
+	_check(stands.call(-1.0, -1.5, 0.0) and stands.call(1.5, 1.0, 0.5), "A prop in either arm of a bent thing stands in it")
+	_check(not stands.call(-0.5, 0.5, 0.0), "One in the corner it goes round does not")
+	_check(not stands.call(-1.0, -1.5, 1.0), "One on top of it does not")
+	bent.free()
 
 func _stage_view(key: String, stage_id: String) -> Dictionary:
 	return Placement.stage_view(key, stage_id)
@@ -487,7 +525,7 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 		var spec: Dictionary = prop.get_meta("dressing_spec")
 		var kind := str(spec.get("kind", ""))
 		var shapes: Array = parts.get(prop, [])
-		if kind == "bank" or shapes.is_empty() or kind in Props.HUNG + Props.GLOWS + Props.FIXTURES or bool(spec.get("wall", false)): continue
+		if kind == "bank" or shapes.is_empty() or kind in Props.HUNG + Props.GLOWS + Props.FIXTURES + Props.FLIES or bool(spec.get("wall", false)): continue
 		var label := "%s at %s" % [kind, spec.get("at", [spec.get("from", ""), spec.get("to", "")])]
 		# Where it is set (its surface and "y"): a sunk prop's lowest mesh is far under it.
 		var base := float(levels.get(str(spec.get("surface", "")), 0.0)) + float(spec.get("y", 0)) / 100.0
@@ -513,6 +551,9 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 				off.append(point)
 		if not off.is_empty():
 			found.append("%s floats: %s (%d foot points off, first at %.2f, %.2f; foot at %.2f m)" % [label, "stands in water short of its bed or with no waterline" if wet else "rests on nothing", off.size(), off[0].x, off[0].y, low])
+		# Set by hand on a prop's own slope or slats: its foot is at what is drawn there, and boxes say nothing of the rest.
+		var under := _put_on(prop, low, shapes, parts, to_local) if bool(spec.get("as_put", false)) else {}
+		if absf(float(under.get("gap", 0.0))) > PropRules.REST: found.append("%s is %.2f m %s what it is set on" % [label, absf(under.gap), "over" if under.gap > 0.0 else "sunk in"])
 		if bool(Props.extent(spec).flat): continue
 		# What it cuts into.
 		var cuts: Dictionary = {}
@@ -544,12 +585,53 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 				if _cuts(shape, {"outline": _corners(PropRules.rect(island.rect_cm)), "low": top - SLAB, "high": top}): cuts["floor " + str(island.id)] = true
 			for other: Node3D in parts:
 				if other == prop or str(other.get_meta("dressing_kind")) == "bank" or bool(Props.extent(other.get_meta("dressing_spec")).flat): continue
+				# What it is set on holds it from under: only what comes up through it is in its way.
+				if other in under.get("props", []):
+					if goes_through(prop, other, low + PropRules.REST, to_local): cuts["%s, which it is set on" % other.get_meta("dressing_spec").get("kind", "?")] = true
+					continue
 				for piece: Dictionary in parts[other]:
-					if _cuts(shape, piece.merged({"outline": piece.round}, true)):
+					if _cuts(shape, piece.merged({"outline": piece.round}, true)) and _stands_in(shape, piece, to_local):
 						var theirs: Dictionary = other.get_meta("dressing_spec")
 						cuts["%s at %s" % [theirs.get("kind", "?"), theirs.get("at", theirs.get("from", ""))]] = true
 		for what: String in cuts: found.append("%s cuts into %s" % [label, what])
 	return found
+
+## The props under the foot of `prop` (its lowest point at `low`) and how far over what they draw there it is, from its middling
+## foot point: {"props", "gap" (m, below 0: sunk in)}; {} where there is no prop under it.
+static func _put_on(prop: Node3D, low: float, shapes: Array, parts: Dictionary, to_local: Transform3D) -> Dictionary:
+	var points: Array = []
+	for shape: Dictionary in shapes:
+		if float(shape.low) <= low + FOOT_BAND: points.append_array(Array(shape.foot))
+	var under: Array = []
+	var tops: Array = []
+	for other: Node3D in parts:
+		if other == prop or not parts[other].any(func(piece: Dictionary) -> bool: return low > float(piece.low) and low <= float(piece.high) + PropRules.REST and points.any(func(point: Vector2) -> bool: return _bounds(piece.outline).has_point(point))): continue
+		under.append(other)
+	for point: Vector2 in points:
+		var top := -INF
+		for other: Node3D in under:
+			for mesh: MeshInstance3D in other.find_children("*", "MeshInstance3D", true, false):
+				var faces := (to_local * mesh.global_transform) * mesh.mesh.get_faces()
+				for at in range(0, faces.size(), 3):
+					var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(point.x, low + PropRules.SUNK, point.y), Vector3.DOWN, faces[at], faces[at + 1], faces[at + 2])
+					if hit != null: top = maxf(top, hit.y)
+		if top > -INF: tops.append(top)
+	if tops.is_empty(): return {}
+	tops.sort()
+	return {"props": under, "gap": low - float(tops[tops.size() / 2])}
+
+## Whether what is drawn of two props cuts through each other anywhere higher than `above`.
+static func goes_through(prop: Node3D, other: Node3D, above: float, to_local: Transform3D) -> bool:
+	for pair: Array in [[prop, other], [other, prop]]:
+		for solid: MeshInstance3D in pair[1].find_children("*", "MeshInstance3D", true, false):
+			var into := (to_local * solid.global_transform).affine_inverse()
+			var skin: TriangleMesh = solid.mesh.generate_triangle_mesh()
+			for mesh: MeshInstance3D in pair[0].find_children("*", "MeshInstance3D", true, false):
+				var faces := (into * to_local * mesh.global_transform) * mesh.mesh.get_faces()
+				for at in faces.size():
+					var hit := skin.intersect_segment(faces[at], faces[at - 2 if at % 3 == 2 else at + 1])
+					if not hit.is_empty() and (into.affine_inverse() * (hit.position as Vector3)).y > above: return true
+	return false
 
 ## A prop's foot: its meshes whose bottom is this near its lowest point.
 const FOOT_BAND := 0.03
@@ -589,7 +671,22 @@ static func _box_of(mesh: MeshInstance3D, to_local: Transform3D) -> Dictionary:
 		var angle := TAU * float(index) / 8.0
 		var point: Vector3 = placed * Vector3(middle.x + cos(angle) * aabb.size.x * 0.5, middle.y, middle.z + sin(angle) * aabb.size.z * 0.5)
 		round.append(Vector2(point.x, point.z))
-	return {"outline": outline, "round": round, "foot": foot, "low": box.position.y, "high": box.end.y, "name": str(mesh.get_parent().name) + "/" + str(mesh.name)}
+	return {"outline": outline, "round": round, "foot": foot, "low": box.position.y, "high": box.end.y, "mesh": mesh, "name": str(mesh.get_parent().name) + "/" + str(mesh.name)}
+
+## What `piece` draws over and beside `shape`'s own place reaches into its height. A long bent thing's box (a stream's) holds the
+## bank inside its bend too, where nothing of it is.
+static func _stands_in(shape: Dictionary, piece: Dictionary, to_local: Transform3D) -> bool:
+	var mesh: MeshInstance3D = piece.mesh
+	var place := _bounds(shape.outline)
+	var low := INF
+	var high := -INF
+	var faces := (to_local * mesh.global_transform) * mesh.mesh.get_faces()
+	for at in range(0, faces.size(), 3):
+		var drawn := Rect2(faces[at].x, faces[at].z, 0.0, 0.0).expand(Vector2(faces[at + 1].x, faces[at + 1].z)).expand(Vector2(faces[at + 2].x, faces[at + 2].z))
+		if not drawn.intersects(place, true): continue
+		low = minf(low, minf(faces[at].y, minf(faces[at + 1].y, faces[at + 2].y)))
+		high = maxf(high, maxf(faces[at].y, maxf(faces[at + 1].y, faces[at + 2].y)))
+	return minf(float(shape.high), high) - maxf(float(shape.low), low) > PropRules.CUT
 
 ## A point on a floor or a crossing of the stage (its lip too): never open water.
 static func _on_floor(point: Vector2, floors: Array) -> bool:

@@ -2,6 +2,7 @@
  "character": "crab",
  "look": "cushion",
  "scale": 0.86,
+ "body": 0.62,
  "head_color": "ee7458",
  "eye_nodes": [
   "EyeL",

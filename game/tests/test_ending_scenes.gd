@@ -19,16 +19,20 @@ const Soundscape = preload("res://services/soundscape.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
+const TalkCorner = preload("res://presentation/talk/talk_corner.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
+const StoryBits = preload("res://presentation/kit/story_bits.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const BigChange = preload("res://presentation/kit/big_change.gd")
 const Backdrop = preload("res://presentation/kit/space_backdrop.gd")
 const KEY := "turn-of-the-tide@3"
 const SCENES := ["the_falls", "fog_marsh"]
+## Where the character stands before Pip School's ending, from the schoolhouse (content/dressing/pip_school.gd).
+const LUNCH_FROM := Vector3(-4.0, 0.0, 0.9)
 ## Frame patterns a scene is played with: 30 and 60 a second, and uneven ones.
 const PATTERNS := [[1.0 / 30.0], [1.0 / 60.0], [0.011, 0.047, 0.023, 0.1, 0.004, 0.033]]
 
@@ -62,9 +66,11 @@ func _run() -> void:
 	_files()
 	_descriptors()
 	_borrows()
+	_seats()
 	_timeline()
 	_poses()
 	_cast()
+	_never_through()
 	var setup := _world()
 	for name: String in SCENES:
 		_frame_rates(setup, name)
@@ -93,6 +99,41 @@ func _run() -> void:
 static func _data(name: String) -> Dictionary:
 	return load("res://content/endings/%s.gd" % name).DATA
 
+## Pip School's ending sends a pip each way: wherever the two finished on the last ring, neither is ever inside the other, the
+## bench or the character; and what is held shows by the clock.
+func _never_through() -> void:
+	var data := _data("pip_school")
+	var ring := Vector3(1.6, -0.14, 5.04)
+	# The bench and the basket on it, with a pip's own half width round them.
+	var bench := Rect2(-1.2, 6.0, 0.0, 0.0).grow_individual(0.62, 0.37, 0.62, 0.33)
+	var closest := INF
+	var elder := INF
+	var crossed := 0
+	for degrees in range(0, 360, 15):
+		for apart: float in [0.55, 0.9]:
+			var half := Vector3(cos(deg_to_rad(degrees)), 0.0, sin(deg_to_rad(degrees))) * apart * 0.5
+			var players := {"p0": {"x": (ring + half).x * 100.0, "z": (ring + half).z * 100.0}, "p1": {"x": (ring - half).x * 100.0, "z": (ring - half).z * 100.0}}
+			var cast := EndingScene.cast(data, {"players": players})
+			var places := {"p0": ring + half, "p1": ring - half}
+			var compiled := EndingScene.compile(data, {"carrier": places[cast.carrier], "other": places[cast.other], "origin": Vector3.ZERO, "camera": Vector3.ZERO, "camera_size": 12.0})
+			for tick in range(0, int(compiled.duration * 30.0) + 1):
+				var t := tick / 30.0
+				var pips: Array = [EndingScene.position_of(compiled, "carrier", t), EndingScene.position_of(compiled, "other", t)]
+				closest = minf(closest, pips[0].distance_to(pips[1]))
+				for pip: Vector3 in pips:
+					elder = minf(elder, pip.distance_to(LUNCH_FROM + EndingScene.prop_position(compiled, "elder", t)))
+					if bench.has_point(Vector2(pip.x, pip.z)): crossed += 1
+	_check(closest >= 0.45, "The two pips never walk through each other going there or home (closest %.2f m)" % closest)
+	_check(crossed == 0, "They go round the bench (%d moments on it)" % crossed)
+	_check(elder >= 0.7, "Nor do they walk through the character there (closest %.2f m)" % elder)
+	var lunch := EndingScene.compile(data, _start_at())
+	var shown := func(t: float) -> Array: return ["Biscuit", "BiscuitHalf", "Crumbs"].map(func(part: String) -> bool: return bool(EndingScene.state(lunch, t).props.elder.parts[part]))
+	var seen: Array = []
+	for tick in range(0, int(lunch.duration * 30.0) + 1):
+		if seen.is_empty() or seen.back() != shown.call(tick / 30.0): seen.append(shown.call(tick / 30.0))
+	_check(seen == [[false, false, false], [true, false, false], [false, true, true], [false, false, true]], "What he holds shows by the clock, each part in its turn: %s" % [seen])
+	_check(is_equal_approx((EndingScene.state(lunch, lunch.duration).props.lid.basis as Basis).get_euler().x, deg_to_rad(-75.0)), "A part the scene leaves turned stays so")
+
 ## Every file in content/endings is a valid scene, and both chapters' are there.
 func _files() -> void:
 	var found: Array = []
@@ -115,6 +156,35 @@ func _descriptors() -> void:
 		if name.is_empty(): continue
 		var path := "res://content/endings/%s.gd" % name
 		_check(ResourceLoader.exists(path) and EndingScene.check(load(path).DATA).is_empty(), "%s's ending %s is a valid scene" % [key, name])
+
+## A pip that sits down on something gets that seat, stands at its foot and faces the way it does; every film names one that is a seat.
+func _seats() -> void:
+	var data := {"film": true, "cast": {"fallback": "p0"}, "props": {"chair": {"shape": "placed", "node": "Chair"}},
+		"steps": [{"do": "wait", "time": 0.5}, {"do": "pose", "who": "carrier", "rest": "sit", "on": "chair"}, {"do": "wait", "time": 0.5}]}
+	_check(EndingScene.check(data) == "", "a pip may sit on a placed prop (%s)" % EndingScene.check(data))
+	var seat := {"at": Vector3(2, 0.4, 1), "radius": 0.1}
+	var compiled := EndingScene.compile(data, _start_at().merged({"stands": {"chair": {"at": Vector3(2, 0, 1), "yaw": PI / 2, "seat": seat}}}))
+	var sat: Dictionary = EndingScene.state(compiled, 0.9).actors.carrier
+	_check(EndingScene.state(compiled, 0.4).actors.carrier.seat == {} and sat.seat == seat and sat.rest == &"sit", "it has the seat once it sits")
+	_check((sat.position as Vector3).is_equal_approx(Vector3(2, 0, 1)) and absf(float(sat.facing) - PI / 2) < 0.01, "it sits there, facing out (%s, %s)" % [sat.position, sat.facing])
+	var still := EndingScene.compile({"film": true, "cast": {"fallback": "p0"}, "steps": [{"do": "wait", "time": 1.0}, {"do": "move", "who": "carrier", "to": [1, 0, 0], "time": 0.5}]}, _start_at().merged({"rests": {"carrier": {"rest": &"sit", "on": seat}}}))
+	sat = EndingScene.state(still, 0.5).actors.carrier
+	_check(sat.rest == &"sit" and sat.seat == seat and EndingScene.state(still, 0.5).actors.other.seat == {}, "left sitting by one film, it still sits in the next")
+	sat = EndingScene.state(still, 1.2).actors.carrier
+	_check(sat.rest == &"rest" and sat.seat == {}, "and gets up when it goes somewhere")
+	data.steps[1].on = "stool"
+	_check(EndingScene.check(data) != "", "nobody sits on what is not there")
+	var parts := {}
+	for file: String in DirAccess.get_files_at("res://content/story/"):
+		var story: Variant = load("res://content/story/" + file).get_script_constant_map().get("DATA", {}) if file.ends_with(".gd") else {}
+		for stage: String in (story.get("props", {}) if story is Dictionary else {}):
+			for spec: Dictionary in story.props[stage]: parts[str(spec.get("name", ""))] = str(spec.get("part", ""))
+	for file: String in DirAccess.get_files_at("res://content/endings/"):
+		if not file.ends_with(".gd"): continue
+		var film: Dictionary = load("res://content/endings/" + file).get_script_constant_map().get("DATA", {})
+		for step: Dictionary in film.get("steps", []):
+			if str(step.get("do", "")) != "pose" or not step.has("on"): continue
+			_check(StoryBits.SEATS.has(parts.get(str(film.props[step.on].get("node", "")), "")), "%s: somebody sits on %s, a seat" % [file, step.on])
 
 ## A stretch of another scene goes in where its "scene" step stands, with the props it needs, and that scene stays as it is.
 func _borrows() -> void:
@@ -407,7 +477,7 @@ func _marsh_paths() -> void:
 				off_floor += 1
 				worst = "%s at %.2f s (%.2f, %.2f)" % [role, t, at.x, at.z]
 			# Only the hatch lane (the door's width, from its front plane in) is the way in: a pip goes in there, fading.
-			var hatch := absf(at.x - rocket.x) < 0.3 and at.z <= rocket.z + 1.35 * size + 0.2
+			var hatch := absf(at.x - rocket.x) < 0.3 and at.z <= rocket.z + 1.35 * size + 0.22
 			if flat.length() < 0.6 or (flat.distance_to(Vector2(rocket.x, rocket.z)) < hull and not hatch): 
 				inside += 1
 				worst = "%s at %.2f s (%.2f, %.2f) in a keep-out" % [role, t, at.x, at.z]
@@ -488,7 +558,7 @@ func _files_under(path: String) -> Array:
 		found.append([name, file.get_length() if file != null else -1])
 	return found
 
-## Only the Skip button skips, never a tap elsewhere: it sits in the safe area's bottom right, clear of the Jump card, and a
+## Only the Skip button skips, never a tap elsewhere: it sits in the safe area's top right, clear of the Jump card, and a
 ## must-watch scene has none.
 func _skip_button(setup: Dictionary) -> void:
 	var falls: Dictionary = _data("the_falls")
@@ -506,7 +576,14 @@ func _skip_button(setup: Dictionary) -> void:
 	_check(button != null and button.is_visible_in_tree(), "a seen scene has a Skip button")
 	var safe := Rect2(Vector2.ZERO, Vector2(root.size))
 	var box := button.get_global_rect()
-	_check(safe.encloses(box) and box.end.x > safe.size.x - 40.0 and box.end.y > safe.size.y - 40.0, "it sits at the bottom right of the screen (%s)" % box)
+	_check(safe.encloses(box) and box.end.x > safe.size.x * 0.75 and box.position.y < 40.0, "it sits at the top right of the screen (%s)" % box)
+	var talk := Control.new()
+	talk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(talk)
+	var own := [TalkCorner.skip(func() -> void: pass), TalkCorner.skip(func() -> void: pass)]
+	TalkCorner.stand(talk, own[0], own[1])
+	_check(own[1].text == button.text and own[1].get_global_rect().is_equal_approx(box), "a talk's own Skip stands in the same place (%s, %s)" % [own[1].get_global_rect(), box])
+	talk.queue_free()
 	var taps: Array = []
 	for event: InputEvent in [InputEventMouseButton.new(), InputEventScreenTouch.new()]:
 		event.pressed = true

@@ -164,7 +164,7 @@ func _collect_drawn(world: Node3D, key: String, scenario: String) -> void:
 					if material is BaseMaterial3D:
 						var found_key := Warmup.material_key(material)
 						_add(_materials, found_key, key, scenario)
-						_drew(key, "m", Warmup.MATERIALS.find(found_key))
+						_drew(key, "m", Warmup.materials().find(found_key))
 					elif material is ShaderMaterial and (material as ShaderMaterial).shader != null:
 						_shaders[(material as ShaderMaterial).shader.code] = "%s %s" % [key, scenario]
 						_drew(key, "s", _shader_codes().find((material as ShaderMaterial).shader.code))
@@ -187,7 +187,7 @@ func _check_chapters() -> void:
 	for chapter: String in _by_chapter:
 		for kind: String in ["m", "s", "l"]: _by_chapter[chapter][kind].sort()
 		if not OS.get_environment("AFTER_YOU_GL_WARMUP_DUMP").is_empty(): print("CHAPTER \"%s\": %s," % [chapter, JSON.stringify(_by_chapter[chapter])])
-		var listed: Dictionary = Warmup.CHAPTERS.get(chapter, {})
+		var listed: Dictionary = Warmup.chapters().get(chapter, {})
 		var same := true
 		for kind: String in ["m", "s", "l"]:
 			var entry: Array = listed.get(kind, []).duplicate()
@@ -205,7 +205,7 @@ func _check_covered() -> void:
 		for item: Dictionary in _materials: print("MATERIAL ", var_to_str(item).replace("\n", ""), " # ", _where[str(item)])
 		for item: Dictionary in _labels: print("LABEL ", var_to_str(item).replace("\n", ""), " # ", _where[str(item)])
 	for item: Dictionary in _materials:
-		_check(item in Warmup.MATERIALS, "The GL warm-up draws material key %s (first drawn in %s); list it in gl_warmup.gd MATERIALS" % [str(item), _where[str(item)]])
+		_check(item in Warmup.materials(), "The GL warm-up draws material key %s (first drawn in %s); list it in gl_warmup.gd MATERIALS" % [str(item), _where[str(item)]])
 	for item: Dictionary in _labels:
 		_check(item in Warmup.LABELS, "The GL warm-up draws label key %s (first drawn in %s); list it in gl_warmup.gd LABELS" % [str(item), _where[str(item)]])
 	for code: String in _shaders:
@@ -214,22 +214,22 @@ func _check_covered() -> void:
 
 ## Listed keys none of this suite's chapters drew: drop one neither suite reports as drawn.
 func _report_unseen() -> void:
-	for item: Dictionary in Warmup.MATERIALS + Warmup.LABELS:
+	for item: Dictionary in Warmup.materials() + Warmup.LABELS:
 		if item not in _materials and item not in _labels: print("ADVISORY %s chapters never drew listed key %s" % [_suite(), str(item)])
 
 func _check_made() -> void:
-	var total: int = Warmup.MATERIALS.size() + Warmup.shaders().size() + Warmup.LABELS.size()
-	for chapter: String in Warmup.CHAPTERS:
+	var total: int = Warmup.materials().size() + Warmup.shaders().size() + Warmup.LABELS.size()
+	for chapter: String in Warmup.chapters():
 		var order := Warmup.order(chapter)
-		var listed: Dictionary = Warmup.CHAPTERS[chapter]
+		var listed: Dictionary = Warmup.chapters()[chapter]
 		var lead: int = listed.get("m", []).size() + listed.get("s", []).size() + listed.get("l", []).size()
 		var leads := true
 		for entry: Array in order.slice(0, lead): leads = leads and entry[1] in listed.get(entry[0], [])
 		_check(order.size() == total and leads, "The warm-up draws everything once, %s's programs first" % chapter)
 	_check(Warmup.order("").size() == total, "With no chapter in view it draws everything once")
-	for chapter: String in Warmup.CHAPTERS:
+	for chapter: String in Warmup.chapters():
 		_check(chapter in Registry.keys(), "gl_warmup.gd CHAPTERS names a chapter that exists: " + chapter)
-	for item: Dictionary in Warmup.MATERIALS:
+	for item: Dictionary in Warmup.materials():
 		_check(Warmup.material_key(Warmup.material_for(item)) == item, "The warm-up's material for %s has exactly that key" % str(item))
 	for item: Dictionary in Warmup.LABELS:
 		var label := Label3D.new()

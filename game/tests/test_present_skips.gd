@@ -22,6 +22,9 @@ var failures := 0
 var shown := 0
 var skipped := 0
 var looks := 0
+## The one clock whoever works in time with a sound keeps in both worlds (kit/talker.gd "beat"): their own is the phone's, read a
+## moment later in the second world.
+var _clock := 0.0
 
 ## What the snapshot is handed over in: one Dictionary written over in place, as a caller may.
 var _live: Dictionary = {}
@@ -141,7 +144,9 @@ func _show(pair: Array[Node3D], state: Dictionary, immediate: bool) -> void:
 	shown += 1
 	if not pair[0]._routes_moved: skipped += 1
 	for frame in range(2):
+		_clock += DELTA
 		for world: Node3D in pair:
+			for talker: Node3D in world.talkers.values(): talker.beat = _clock
 			world._process(DELTA)
 			for bubble: Node in _bubbles(world): bubble._process(DELTA)
 		_forget(pair[1])

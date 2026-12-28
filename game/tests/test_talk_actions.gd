@@ -12,12 +12,14 @@ const TalkView = preload("res://presentation/talk/talk_view.gd")
 const TalkSticker = preload("res://presentation/talk/talk_sticker.gd")
 const Feelings = preload("res://presentation/feelings.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
+const GoesRound = preload("res://presentation/kit/goes_round.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const FIXTURES := "res://tests/fixtures/talk/"
 const Room = preload("res://presentation/talk/talk_room.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
-const ROW := ["clip", "act", "until", "turn", "hold", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks"]
+const TalkShot = preload("res://presentation/talk/talk_shot.gd")
+const ROW := ["clip", "act", "until", "turn", "hold", "rest", "talks", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks"]
 const STEP := 1.0 / 30.0
 var checks := 0
 var failures := 0
@@ -31,6 +33,7 @@ func _run() -> void:
 	_files()
 	_wrong()
 	_character()
+	_sat()
 	_pip()
 	_acts()
 	_turns()
@@ -38,7 +41,8 @@ func _run() -> void:
 	_camera()
 	_reach()
 	_room()
-	_makes_way()
+	_goes_round()
+	_changes_clip()
 	_drawings()
 	_leans()
 	_bobs()
@@ -100,6 +104,7 @@ func _tables() -> void:
 			if row.has("makes"): _check(TalkActions.has("blue", row.makes), "%s makes a pip do something it can" % label)
 			if row.has("near"): _check(row.has("reach") and TalkActions._about(id).clips.has(row.near), "%s has a clip for somebody close, and how far its own goes" % label)
 			if row.has("sweep"): _check(bool(row.get("turn", false)) and float(row.sweep[0]) < float(row.sweep[1]), "%s goes from one to the other" % label)
+			if row.has("rest"): _check([row.rest, row.get("talks", row.rest)].all(func(clip: String) -> bool: return bool(TalkActions._about(id).clips.get(clip, {}).get("loop", false))), "%s goes on for as long as it takes" % label)
 			var act: Array = row.get("act", [])
 			if act.is_empty(): continue
 			_check(act.all(func(key: Array) -> bool: return key[1].keys().all(func(part: String) -> bool: return Feelings.POSE.has(part))), "%s poses only what a pose has" % label)
@@ -120,9 +125,9 @@ func _files() -> void:
 func _wrong() -> void:
 	var with := func(text: String) -> Array[String]:
 		return TalkActions.problems({"spots": {"lift": [0, 0]}, "scenes": [{"trigger": "done", "lines": [{"speaker": "crab", "text": ["Hm.", text]}]}]})
-	for good: String in ["<claw_snap>", "<claw_point:lift>", "<claw_point:elder>", "<claw_point:you>", "<elder:cane_tap:blue>", "<nod>", "<both:hop>", "{name} <wave:friend>"]:
+	for good: String in ["<claw_snap>", "<claw_point:lift>", "<claw_point:elder>", "<claw_point:you>", "<elder:cane_tap:blue>", "<nod>", "<both:hop>", "{name} <wave:friend>", "<glance:lift>"]:
 		_same(with.call(good), [] as Array[String], "%s is fine" % good)
-	for bad: Array in [["<claw_snip>", "crab has no action claw_snip"], ["<cane_point>", "crab has no action cane_point"], ["<claw_point:lft>", "no spot lft"], ["<blue:claw_snap>", "blue has no action claw_snap"], ["<claw_snap", "a tag is not closed"], ["<hop>", "crab has no action hop"], ["<claw_point:lift:blue>", "no spot lift:blue"]]:
+	for bad: Array in [["<claw_snip>", "crab has no action claw_snip"], ["<cane_point>", "crab has no action cane_point"], ["<claw_point:lft>", "no spot lft"], ["<blue:claw_snap>", "blue has no action claw_snap"], ["<claw_snap", "a tag is not closed"], ["<hop>", "crab has no action hop"], ["<claw_point:lift:blue>", "no spot lift:blue"], ["<glance:lft>", "no spot lft"]]:
 		_same(with.call(bad[0]), ["done, \"%s\": %s" % bad] as Array[String], "%s is found, with its line" % bad[0])
 	var deep := {"scenes": [{"trigger": "done", "lines": [{"choice": "orange", "options": [{"variants": {"calm": "<cane_tap> A"}, "leads_to": [{"speaker": "elder", "variants": {"calm": ["<claw_snap> B"]}, "text_without_name": ["<claw_snap> C"]}]}]}]}]}
 	_same(TalkActions.problems(deep).size(), 3, "In answers, what follows them, every personality and the line without a name")
@@ -181,6 +186,56 @@ func _character() -> void:
 	elder.do_action(TalkActions.row("elder", "cane_tap"), Vector3.INF, Callable(), false)
 	elder.let_go()
 	_check(elder.acting(), "What is not held finishes by itself")
+	elder.free()
+
+## Whoever has sat down stays sat: through what it says and hears next, a tap, the end of the talk and a talk that was skipped.
+## It gets up to walk or for a move of its own.
+func _sat() -> void:
+	var elder: Node3D = Talker.new()
+	root.add_child(elder)
+	elder.setup("elder", 0.0)
+	var run := func(seconds: float, reduced := false) -> void:
+		for _step in ceili(seconds / STEP): elder.advance(STEP, PackedVector3Array(), reduced)
+	var hits: Array = []
+	var row := TalkActions.row("elder", "sit")
+	_check(row.has("rest") and row.has("talks") and row.has("hit"), "The character sits by a row of its own")
+	elder.do_action(row, Vector3.INF, func() -> void: hits.append(elder._did), false)
+	run.call(float(row.hit[0]) - 0.1)
+	_check(hits.is_empty() and elder._clip == "sit", "Down he goes, slowly")
+	run.call(0.2)
+	_check(hits.size() == 1, "and lands once")
+	run.call(elder._long())
+	_same([elder._clip, elder.acting()], [row.rest, false], "He sits there")
+	elder.feel("joy", 1.0, true)
+	run.call(0.3)
+	_check(elder._clip == row.talks, "says his next words sitting (%s)" % elder._clip)
+	run.call(2.0)
+	elder.feel("sad", 1.0, false)
+	elder.let_go()
+	elder.end_action()
+	run.call(2.0)
+	_check(elder._clip == row.rest, "hears the others out, and stays when it is all over (%s)" % elder._clip)
+	elder.do_action(TalkActions.row("elder", "cane_tap"), Vector3.INF, Callable(), false)
+	run.call(6.0)
+	_check(elder._clip == "idle", "He gets up for another move, and then he stands (%s)" % elder._clip)
+	elder.act(["sit"], INF)
+	run.call(elder._long() + 4.0)
+	_check(elder._clip == row.rest, "A scene sits him down as well (%s)" % elder._clip)
+	elder.do_action(TalkActions.row("elder", "cane_tap"), Vector3.INF, Callable(), false)
+	run.call(0.3)
+	_check(elder._clip == row.rest, "and then he stays sat whatever the talk asks (%s)" % elder._clip)
+	elder.act(["idle"], 0.5)
+	run.call(1.0)
+	_check(elder._clip == "idle", "until the scene gets him up (%s)" % elder._clip)
+	elder.settle(row)
+	run.call(STEP)
+	_check(elder._clip == row.rest and not elder.acting(), "A skipped talk leaves him sat at once")
+	elder.walk_to(Vector3(1, 0, 0), 1.0)
+	run.call(6.0)
+	_check(elder._clip == "idle", "and he walks from there on his feet (%s)" % elder._clip)
+	elder.do_action(row, Vector3.INF, func() -> void: hits.append(-1.0), true)
+	run.call(1.0, true)
+	_check(hits.size() == 1 and elder._clip == row.rest, "With Reduce motion he is just sat (%s)" % elder._clip)
 	elder.free()
 
 func _pip() -> void:
@@ -314,7 +369,20 @@ func _acts() -> void:
 	acts.reached(0.02)
 	for _step in 90: here.crab.advance(STEP, PackedVector3Array(), true)
 	_check(heard.cues.is_empty() and here.p1._bonk_age >= Spirit.BONK_DURATION, "Reduce motion: no snap, no flinch, no sound")
+	var looked: Array = []
+	acts.glance = func(spot: String) -> void: looked.append(spot)
+	line.call("crab", "<glance:lift> Off!")
+	acts.reached(0.02)
+	_same(looked, [], "Reduce motion: no look at a spot either")
 	acts.reduced = false
+	line.call("crab", "Over <claw_point:p1> <glance:lift> there.")
+	acts.through()
+	_same(looked, [], "A tap through leaves no time to look")
+	line.call("crab", "<glance:lift> There.")
+	acts.reached(0.02)
+	acts.reached(1.0)
+	_same(looked, ["lift"], "A glance looks once, at its word")
+	acts.stop()
 	line.call("elder", "<cane_tap> Hm.")
 	acts.reached(0.02)
 	_same(heard.cues, ["cane_tap"], "Somebody who is not here is only heard")
@@ -386,7 +454,7 @@ func _on_the_plank(here: Dictionary, acts: RefCounted, heard: Node, place: Strin
 	heard.cues.clear()
 	var view: Control = TalkView.new()
 	root.add_child(view)
-	view.open(func() -> Control: return TalkSticker.new(), [] as Array[Button])
+	view.open(func() -> Control: return TalkSticker.new(), Button.new(), Button.new())
 	view.acts = acts
 	var read := TalkActions.take("<claw_clack> Bim. <claw_snap> Bom.")
 	view.say({"place": place}, "crab", read.text, 1.0, Callable(), acts.line(read.acts, "crab", TalkVoice.plan("crab", read.text, "normal"), read.text))
@@ -416,7 +484,7 @@ class Told extends RefCounted:
 func _typing() -> void:
 	var view: Control = TalkView.new()
 	root.add_child(view)
-	view.open(func() -> Control: return TalkSticker.new(), [] as Array[Button])
+	view.open(func() -> Control: return TalkSticker.new(), Button.new(), Button.new())
 	var told := Told.new()
 	view.acts = told
 	var text := "Words that take a while."
@@ -462,6 +530,31 @@ func _camera() -> void:
 	_check(lens.position.is_equal_approx(home), "and the view is back where it was")
 	lens.free()
 	_high_up()
+	_glance()
+
+## A look at a spot goes there while the words go on, and comes back to the view it left; a new line comes back at once.
+func _glance() -> void:
+	var shot: Node = TalkShot.new()
+	var lens: Camera3D = TalkCamera.new()
+	root.add_child(lens)
+	var wide := TalkCamera.view(Vector3.ZERO, 0.0, 14.0, 3.0)
+	lens.cut(wide)
+	shot._lens = lens
+	shot._wide = wide
+	shot._view = wide
+	shot.world = Node3D.new()
+	root.add_child(shot.world)
+	shot.glance(Vector3(6, 0, -2))
+	_check(shot.there() and not lens.arrived() and shot._view.aim.x > 5.0, "It sets off for the spot, and the words need not wait")
+	lens._process(5.0)
+	for _step in 100: shot._process(0.05)
+	_check(shot._view == wide, "Then back to the view it left")
+	shot.glance(Vector3(6, 0, -2))
+	shot.speak("nobody", false)
+	_check(is_equal_approx(shot._view.aim.x, 0.0), "A new line does not stay looking away")
+	lens.free()
+	shot.world.free()
+	shot.free()
 
 ## On a deck high over the level's lowest floor the camera goes straight to the speaker and back: never by way of what is under it.
 func _high_up() -> void:
@@ -519,23 +612,68 @@ func _farthest(talker: Node3D, row: Dictionary) -> float:
 			for end: float in [-0.5, 0.5]: most = maxf(most, minf(box.end.z, (mesh.global_transform * (own.get_center() + long * own.size.length() * end)).z))
 	return most
 
-## No pip stands in a character that makes way: walked straight through, it steps round and is back on its spot after.
-func _makes_way() -> void:
-	var talker := Talker.new()
-	root.add_child(talker)
-	talker.position = Vector3(3, 1, 2)
-	talker.setup("otter", 0.0)
-	var room := float(talker._meta.gives_way)
-	var least := INF
-	for step in 150:
-		var pip := Vector3(1.0 + step * 0.03, 1.0, 2.01)
-		talker.give_way(STEP, PackedVector3Array([pip]))
-		least = minf(least, talker.position.distance_to(pip))
-	_check(least > room - 0.01, "A pip walks past it, never into it (%.2f m)" % least)
-	_check(talker.position.is_equal_approx(Vector3(3, 1, 2)), "and it stands where it stood after (%s)" % talker.position)
-	talker.give_way(STEP, PackedVector3Array([Vector3(3, 4, 2)]))
-	_check(talker.position.is_equal_approx(Vector3(3, 1, 2)), "Somebody a floor up is not in its way")
-	talker.free()
+## A pip who walks at a character goes round it and is never drawn in it, on the side with floor, and the character stays put.
+func _goes_round() -> void:
+	for id: String in Cast.WHO:
+		if Cast.PIP_VOICES.has(id): continue
+		var talker := Talker.new()
+		root.add_child(talker)
+		talker.position = Vector3(3, 1, 2)
+		talker.setup(id, 0.0)
+		var room: float = talker.body() + GoesRound.PIP
+		_check(talker.body() > 0.2, "%s takes up room" % id)
+		for south: bool in [true, false]:
+			var floored := func(spot: Vector3) -> bool: return spot.z > 1.9 if south else spot.z < 2.1
+			var drawn := Vector3(1, 1, 2)
+			var target := drawn
+			var least := INF
+			var quickest := 0.0
+			for step in 240:
+				target.x = minf(target.x + 0.03, 5.0)
+				var next := GoesRound.past(drawn, drawn.lerp(target, 14.0 / 60.0), target, [[talker.position, talker.body()]], 1.0 / 60.0, floored)
+				quickest = maxf(quickest, next.distance_to(drawn))
+				drawn = next
+				least = minf(least, drawn.distance_to(talker.position))
+				_check(absf(drawn.z - 2.0) < 0.1 or (drawn.z > 2.0) == south, "It goes round on the side with floor")
+			_check(least > room - 0.01, "%s: a pip walks past, never through (%.2f m)" % [id, least])
+			_check(quickest < 0.08, "with no jump (%.2f m)" % quickest)
+			_check(drawn.distance_to(target) < 0.01, "%s: and is where it should be after (%s)" % [id, drawn])
+		var inside := Vector3(2.9, 1, 2)
+		var stood := Vector3(1, 1, 2)
+		for step in 120: stood = GoesRound.past(stood, stood.lerp(inside, 14.0 / 60.0), inside, [[talker.position, talker.body()]], 1.0 / 60.0, func(_spot: Vector3) -> bool: return true)
+		_check(absf(stood.distance_to(talker.position) - room) < 0.01, "%s: one who stops there stops at it" % id)
+		_same(GoesRound.past(Vector3(1, 4, 2), Vector3(3, 4, 2), Vector3(3, 4, 2), [[talker.position, talker.body()]], 1.0 / 60.0, func(_spot: Vector3) -> bool: return true), Vector3(3, 4, 2), "A pip a floor up walks on")
+		_check(talker.position == Vector3(3, 1, 2), "%s stands where it stood" % id)
+		talker.free()
+
+## From one clip to any other, begun part way in, no part of a character is flung round for a frame.
+func _changes_clip() -> void:
+	for id: String in Cast.WHO:
+		if Cast.PIP_VOICES.has(id): continue
+		var talker := Talker.new()
+		root.add_child(talker)
+		talker.setup(id, 0.0)
+		var clips: PackedStringArray = talker._player.get_animation_list()
+		var most := 0.0
+		var where := ""
+		for from: String in clips:
+			for to: String in clips:
+				if from == to or not talker._meta.clips.has(from) or not talker._meta.clips.has(to): continue
+				talker.act([from], 0.4)
+				for _step in 24: talker.advance(1.0 / 60.0, PackedVector3Array(), false)
+				talker.act([to], 0.4)
+				var was: Array = talker._moved.map(func(part: Node3D) -> Quaternion: return part.quaternion.normalized())
+				for _step in 16:
+					talker.advance(1.0 / 60.0, PackedVector3Array(), false)
+					for index in was.size():
+						var turn: Quaternion = talker._moved[index].quaternion.normalized()
+						var by := rad_to_deg(turn.angle_to(was[index]))
+						if by > most:
+							most = by
+							where = "%s, %s to %s" % [talker._moved[index].name, from, to]
+						was[index] = turn
+		_check(most < 40.0, "%s: no part turns %.0f degrees in a frame (%s)" % [id, most, where])
+		talker.free()
 
 ## A sticker holds what its character holds, and every set of drawings has what the first one has.
 func _drawings() -> void:

@@ -7,6 +7,7 @@ const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Panel_ = preload("res://presentation/talk/talk_panel.gd")
 const Moment = preload("res://presentation/talk/talk_moment.gd")
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
+const TalkCorner = preload("res://presentation/talk/talk_corner.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -59,8 +60,9 @@ func _init() -> void:
 	name = "TalkView"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-## `make`: () -> a new talk_sticker.gd that knows the pips here.
-func open(make: Callable, buttons: Array[Button]) -> void:
+## `make`: () -> a new talk_sticker.gd that knows the pips here. `pause` null where nothing pauses (the stamp book); Skip
+## stands where it always does.
+func open(make: Callable, pause: Button, skipping: Button) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_make = make
 	sticker = make.call()
@@ -77,17 +79,9 @@ func open(make: Callable, buttons: Array[Button]) -> void:
 	_box.add_child(panel)
 	panel.answers.picked.connect(_picked)
 	moment.answers.picked.connect(_picked)
-	_buttons = buttons
-	var right := 24.0
-	for button: Button in buttons:
-		add_child(button)
-		var wide := maxf(button.get_combined_minimum_size().x, 124.0)
-		button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		button.offset_right = -right
-		button.offset_left = -right - wide
-		button.offset_top = 20.0
-		button.offset_bottom = 70.0
-		right += wide + 14.0
+	_buttons = [skipping]
+	if pause != null: _buttons.push_front(pause)
+	TalkCorner.stand(self, pause, skipping)
 	resized.connect(_fit)
 	_fit()
 

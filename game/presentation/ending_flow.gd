@@ -138,6 +138,10 @@ func barred() -> float:
 func _falling() -> bool:
 	return is_instance_valid(_curtain) and _curtain.falling() and not is_instance_valid(_player)
 
+## The picture of the scene that plays, between its bars.
+func shown() -> Rect2:
+	return _player.between_bars()
+
 ## The scene by itself, after the last turn: once per screen, however often its
 ## card is drawn again. False when it does not play (see play()).
 func play_once(then: Callable) -> bool:
@@ -236,12 +240,15 @@ func picture(look: Variant, done: Callable, taken: Array) -> void:
 
 func _draw(done: Callable) -> bool:
 	if not playing() or _falling() or not _player.draws(): return false
+	# A film has put by what was over the world already: that is still what it puts back at its end.
+	var before := _covered
 	_cover()
 	var mode: String = host.mode
 	host.mode = MODE
 	_player.draw_picture(func() -> void:
 		host.mode = mode
 		_uncover()
+		_covered = before
 		done.call())
 	return true
 

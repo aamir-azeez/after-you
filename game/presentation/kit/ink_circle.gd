@@ -7,29 +7,37 @@ extends RefCounted
 ## (a row with "at" and no points is a short walk on from there)
 ## "tilt" stands a print up: 0 lies flat facing up, 90 faces +z (a front face);
 ## "rot" turns it about the up axis afterwards. "variant" shifts where the print
-## is heavy and where it misses. Sit it a hair proud of the face it is stamped
-## on. A steps row is footprints left and right of its points in turn, in one
-## mesh.
+## is heavy and where it misses. A flat one sits a hair proud of the floor it is
+## stamped on; one on a thing is laid onto it and goes along with it (stamp()).
+## A steps row is footprints left and right of its points in turn, in one mesh.
 
 const Primitives = preload("res://presentation/kit/primitives.gd")
 ## His one ink. keeper_build.py bakes it into his model from this line.
 const INK_HEX := "6a4bb5"
 const INK := Color(INK_HEX)
 const STEPS := 40
+## One laid on a thing: finer, so it follows the curve, from how far off the thing it is pressed on, how far proud of it the ink
+## stands (metres), and how much a face may turn away from the stamp and still take ink (1 faces it).
+const LAID_STEPS := 72
+const LAID_BANDS := 4
+const PRESS := 0.12
+const PROUD := 0.003
+const TURNED := 0.12
+const LAID := &"ink"
 ## The print's line, as a share of its radius, before the uneven pressure.
 const LINE := 0.32
 const DEFAULT_RADIUS_CM := 6.0
 ## Wet ink: a little shine.
 const WET := 0.3
 ## A footprint: its length, how far apart along the walk and how far either side
-## of it they fall (metres), how far its toes turn out, and the corners of the
-## sole and of each of the three toes.
+## of it they fall (metres), how far it turns out, how wide it is for its length
+## and its corners.
 const FOOT := 0.085
 const STRIDE := 0.15
 const TRAIL_APART := 0.058
-const TOE_OUT := 0.14
-const SOLE_CORNERS := 14
-const TOE_CORNERS := 8
+const TURNS_OUT := 0.14
+const FOOT_WIDE := 0.7
+const FOOT_CORNERS := 16
 const STEPS_ALL := 1 << 30
 ## Metres a steps row with no points walks.
 const SHORT_WALK := 0.4
@@ -45,7 +53,83 @@ static func build(root: Node3D, spec: Dictionary) -> MeshInstance3D:
 	var radius := radius_of(spec)
 	var mark := _ink(mesh(radius, int(spec.get("variant", 0))), spec, root)
 	mark.rotation.x = deg_to_rad(float(spec.get("tilt", 0.0)))
+	mark.set_meta(LAID, [radius, int(spec.get("variant", 0))])
 	return mark
+
+## The print in `holder` (what build() made is in it) is stamped on `onto`, a thing and all its parts: pressed straight on from
+## where it stands, it takes the shape of what is there, and rides on that part from then on. Built this once. Gives back how much of the
+## print found something to be on (0 to 1).
+static func stamp(holder: Node3D, onto: Node3D) -> float:
+	var mark: MeshInstance3D
+	for found: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+		if found.has_meta(LAID): mark = found
+	if mark == null: return 0.0
+	var laid := lay(mark, onto)
+	if laid.on == null: return 0.0
+	var place := _whole(laid.on).affine_inverse() * _whole(holder)
+	if holder.get_parent() != null: holder.get_parent().remove_child(holder)
+	laid.on.add_child(holder)
+	holder.transform = place
+	return laid.share
+
+## Gives the print `mark` the shape of what of `onto` it is pressed on, where it stands now: {"on": the part that has most of it (null: it
+## hit nothing, and stays flat), "share": how much of it is on something}.
+static func lay(mark: MeshInstance3D, onto: Node3D) -> Dictionary:
+	var made: Array = mark.get_meta(LAID)
+	var frame := _whole(mark)
+	var parts: Array = []
+	for part: MeshInstance3D in _drawn(onto):
+		var way := _whole(part).affine_inverse() * frame
+		parts.append({"node": part, "faces": (part.mesh as Mesh).generate_triangle_mesh(), "way": way, "back": way.affine_inverse(), "hits": 0})
+	var print_at := PackedVector3Array()
+	var spare := PackedInt32Array()
+	_ring(print_at, spare, float(made[0]), float(made[0]) * LINE, float(made[1]) * 2.4, -1, LAID_STEPS, LAID_BANDS)
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var held: Array[bool] = []
+	for point in print_at:
+		var best := Vector3(point.x, -PRESS, point.z)
+		var normal := Vector3.UP
+		var on: Dictionary = {}
+		for part: Dictionary in parts:
+			if part.faces == null: continue
+			var hit: Dictionary = part.faces.intersect_ray(part.way * (point + Vector3.UP * PRESS), (part.way.basis * Vector3.DOWN).normalized())
+			if hit.is_empty(): continue
+			var at: Vector3 = part.back * hit.position
+			if at.y <= best.y: continue
+			best = at
+			normal = ((part.way as Transform3D).basis.transposed() * (hit.normal as Vector3)).normalized()
+			on = part
+		if normal.y < 0.0: normal = -normal
+		if not on.is_empty(): on.hits += 1
+		held.append(not on.is_empty() and normal.y > TURNED)
+		vertices.append(best + normal * PROUD)
+		normals.append(normal)
+	parts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.hits > b.hits)
+	if parts.is_empty() or parts[0].hits == 0: return {"on": null, "share": 0.0}
+	var gap := posmod(7 + int(made[1]) * 11, STEPS) * LAID_STEPS / STEPS
+	var indices := PackedInt32Array()
+	for index in range(0, spare.size(), 3):
+		if (index / (6 * LAID_BANDS)) in [gap, gap + 1]: continue
+		if held[spare[index]] and held[spare[index + 1]] and held[spare[index + 2]]: indices.append_array(spare.slice(index, index + 3))
+	mark.mesh = _shape(vertices, normals, indices)
+	return {"on": parts[0].node, "share": float(held.count(true)) / float(held.size())}
+
+## What is drawn of a thing itself: no other print on it, and nobody who rides on it (island_world.gd _seat_riders()).
+static func _drawn(thing: Node) -> Array:
+	var found: Array = [thing] if thing is MeshInstance3D and thing.mesh != null else []
+	for part: Node in thing.get_children():
+		if part is Node3D and part.visible and not part.has_meta(LAID) and not part.has_meta(&"rider"): found.append_array(_drawn(part))
+	return found
+
+## Where `node` stands, in a tree or not.
+static func _whole(node: Node3D) -> Transform3D:
+	var place := node.transform
+	var over := node.get_parent()
+	while over is Node3D and not node.top_level:
+		place = (over as Node3D).transform * place
+		over = over.get_parent()
+	return place
 
 ## The points of a steps row in floor metres.
 static func points(spec: Dictionary) -> PackedVector2Array:
@@ -90,27 +174,21 @@ static func steps_mesh(path: PackedVector2Array, most: int = STEPS_ALL) -> Array
 		while next <= walked + length and step < most:
 			var side := 1.0 if step % 2 == 0 else -1.0
 			var across := Vector2(ahead.y, -ahead.x)
-			_foot(vertices, indices, path[leg] + ahead * (next - walked) + across * TRAIL_APART * side, ahead.rotated(-TOE_OUT * side))
+			_foot(vertices, indices, path[leg] + ahead * (next - walked) + across * TRAIL_APART * side, ahead.rotated(-TURNS_OUT * side))
 			step += 1
 			next += STRIDE
 		walked += length
 	return _flat(vertices, indices)
 
-## One footprint flat on the floor, its middle at `at`, pointing `ahead`: a sole, broader in front than at the heel,
-## and three round toes just clear of it.
+## One footprint flat on the floor, its middle at `at`, pointing `ahead`: a plain oval, as a mushroom's foot leaves.
 static func _foot(vertices: PackedVector3Array, indices: PackedInt32Array, at: Vector2, ahead: Vector2) -> void:
 	var across := Vector2(ahead.y, -ahead.x)
-	var oval := func(middle: Vector2, half: Vector2, taper: float, corners: int) -> void:
-		var base := vertices.size()
-		for corner in range(corners):
-			var way := Vector2.from_angle(TAU * float(corner) / float(corners))
-			var point := (middle + Vector2(way.x * half.x * (1.0 + taper * way.y), way.y * half.y)) * FOOT
-			var out := at + across * point.x + ahead * point.y
-			vertices.append(Vector3(out.x, 0.0, out.y))
-		_fan(indices, base, corners)
-	oval.call(Vector2(0.0, -0.13), Vector2(0.27, 0.35), 0.22, SOLE_CORNERS)
-	for toe: Vector2 in [Vector2(-0.23, 0.34), Vector2(0.0, 0.41), Vector2(0.23, 0.34)]:
-		oval.call(toe, Vector2(0.1, 0.1), 0.0, TOE_CORNERS)
+	var base := vertices.size()
+	for corner in range(FOOT_CORNERS):
+		var way := Vector2.from_angle(TAU * float(corner) / float(FOOT_CORNERS)) * FOOT * 0.5
+		var out := at + across * way.x * FOOT_WIDE + ahead * way.y
+		vertices.append(Vector3(out.x, 0.0, out.y))
+	_fan(indices, base, FOOT_CORNERS)
 
 ## The rings a slam throws up, hidden until pose_pops() moves them, as children of `root` at its origin.
 static func pops(root: Node3D, radius: float) -> Array[MeshInstance3D]:
@@ -146,18 +224,18 @@ static func mesh(radius: float, variant: int) -> ArrayMesh:
 	_ring(vertices, indices, radius, radius * LINE, float(variant) * 2.4, posmod(7 + variant * 11, STEPS))
 	return _flat(vertices, indices)
 
-static func _ring(vertices: PackedVector3Array, indices: PackedInt32Array, radius: float, line: float, turn: float, gap: int) -> void:
+static func _ring(vertices: PackedVector3Array, indices: PackedInt32Array, radius: float, line: float, turn: float, gap: int, steps: int = STEPS, bands: int = 1) -> void:
 	var base := vertices.size()
-	for step in range(STEPS + 1):
-		var angle := TAU * float(step) / float(STEPS)
+	for step in range(steps + 1):
+		var angle := TAU * float(step) / float(steps)
 		var width := line * (0.85 + 0.35 * sin(angle + turn) + 0.12 * sin(3.0 * angle + turn * 2.0))
 		var out := Vector3(cos(angle), 0.0, sin(angle))
-		vertices.append(out * radius)
-		vertices.append(out * (radius - width))
-	for step in range(STEPS):
+		for band in range(bands + 1): vertices.append(out * (radius - width * float(band) / float(bands)))
+	for step in range(steps):
 		if step == gap: continue
-		var at := base + step * 2
-		indices.append_array(PackedInt32Array([at, at + 2, at + 1, at + 1, at + 2, at + 3]))
+		for band in range(bands):
+			var at := base + step * (bands + 1) + band
+			indices.append_array(PackedInt32Array([at, at + bands + 1, at + 1, at + 1, at + bands + 1, at + bands + 2]))
 
 ## The triangles of a flat shape whose corners go round it from `base`, wound to face up.
 static func _fan(indices: PackedInt32Array, base: int, corners: int) -> void:

@@ -16,13 +16,15 @@ extends RefCounted
 ##   "copy":         title, summary, completion, checkpoint_title, checkpoint_text.
 ##                   No title = the definition's title; no checkpoint copy = the family's.
 ##   "thumbnail":    the picker image
-##   "server":       {flag: the backend var gating creation, max_branches}.
+##   "server":       {flag: the backend var gating creation, max_branches}; a "solo_only" chapter has none.
 ## The chapter's one keepsake on Home is its "home_keepsake"
 ## (below); services/home_keepsake_states.gd decides what it shows.
 ## Optional fields, with the value a descriptor gets when it leaves one out:
 const OPTIONAL := {
 	## false keeps a loadable chapter out of the pickers.
 	"released": true,
+	## true for a level that is part of the story: while that is off (story_on()) it is held back like one that is not released.
+	"with_story": false,
 	## The key of the version just before this one, both in the game: a new
 	## version of a published chapter, whose rooms, replays and saves on the
 	## old one still play. Every field left out here is the old version's. Once
@@ -48,6 +50,23 @@ const OPTIONAL := {
 	## descriptor's "premium", which this turns on, and the server's own gates
 	## read its row's full_journey (backend/src/v2/chapters.ts paid()).
 	"full_journey": false,
+	## true keeps the chapter to solo play: a card in Solo and a keepsake on Home,
+	## but no rooms, duels, Hard mode or leaderboards, and no place in the unlock
+	## chain, so it neither opens a chapter nor waits for one
+	## (services/chapter_registry.gd shared_keys()).
+	"solo_only": false,
+	## true for the level a brand new player is taken to before Home (services/first_opening.gd), marked "Start here" in
+	## Play Solo until any level is finished. Every chapter list shows it first (shown_keys()).
+	"opens_game": false,
+	## A one-time gift of the item table (content/items.json "gifts") the level gives the player, "" for none: from a talk of its own
+	## (presentation/level_talk.gd give_hint_items), or on Home once it is finished (main.gd _give_level_gifts).
+	"gift": "",
+	## false shows no turn clock: the turns are as long as the rules allow and the
+	## player is never told to hurry.
+	"turn_clock": true,
+	## true saves the turn that finishes the level by itself, in solo play: no save card and no wait card between the last move and
+	## the ending. A save that fails still shows its card.
+	"saves_last_turn": false,
 	## Journey stages' {stage_id: {title, hint_a, hint_b}}, and optionally
 	## goal_a or goal_b: where that turn ends, shown on the goal card.
 	"stage_copy": {},
@@ -70,7 +89,8 @@ const OPTIONAL := {
 	## "action" (the Explore button's words), optionally "held_action" (its
 	## words while it is on, for a keepsake that holds its end state and is
 	## switched off by the next press: the Lighthouse's lamp), and the
-	## names of its "together", "hard" and "top" pieces} as PlayerCopy constants,
+	## names of its "together", "hard" and "top" pieces, none for a "solo_only" chapter, whose keepsake never
+	## changes} as PlayerCopy constants,
 	## "sounds": {beat ("base", "together", "hard", "top"): a cue name of
 	## services/sound_cues.gd CUES}}. {} for none.
 	"home_keepsake": {},
@@ -177,6 +197,7 @@ const CHAPTERS := [
 	preload("res://content/chapters/high_and_low_v3.gd"),
 	preload("res://content/chapters/conservatory_v3.gd"),
 	preload("res://content/chapters/long_way_home_v4.gd"),
+	preload("res://content/chapters/pip_school.gd"),
 ]
 
 ## The story of the levels, all of it on or off: what is said, who stands where, the small things about, the openings and the
@@ -276,6 +297,12 @@ static func _shown_order() -> Array[String]:
 	# An anchor that is not registered keeps the level at the end
 	# (test_chapter_descriptors refuses one).
 	placed.append_array(waiting)
+	# The level that opens the game (opens_game) leads the list.
+	for key: String in _keys:
+		var level := key.get_slice("@", 0)
+		if _data[key].opens_game:
+			placed.erase(level)
+			placed.push_front(level)
 	var result: Array[String] = []
 	for level: String in placed:
 		for key: String in _keys:
@@ -283,9 +310,11 @@ static func _shown_order() -> Array[String]:
 	result.make_read_only()
 	return result
 
-## Gives a descriptor the scenes its story brings, or takes the story out of it while that is off.
+## Gives a descriptor the scenes its story brings, or takes the story out of it while that is off, and a level of the story out of the lists.
 static func _tell(data: Dictionary) -> void:
-	if not story_on(): data.story = ""
+	if not story_on():
+		data.story = ""
+		if data.with_story: data.released = false
 	if data.story.is_empty(): return
 	var story: Dictionary = LazyScripts.fetch(data.story).DATA
 	for scene: String in ["opening", "ending"]: data[scene] = story.get(scene, data[scene])

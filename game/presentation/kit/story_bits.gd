@@ -5,6 +5,12 @@ extends RefCounted
 ## hangs (0.232, 0.218, -0.02) m from model_house's; model_ball turns about its middle and hill_picture* about
 ## theirs; a cup sits 0.022 m up on a saucer.
 const MODEL := "res://assets/models/story_bits.glb"
+## The parts a pip can sit on, for the one sit pose (spirit_idle.gd): "at" is the seat's top, far
+## enough in front of the part's middle to be clear of a backrest, and "radius" how far on from there the seat ends, in the model's own metres.
+const SEATS := {
+	"chair": {"at": Vector3(0.0, 0.34, 0.13), "radius": 0.11},
+	"gate_post": {"at": Vector3(0.0, 0.56, 0.02), "radius": 0.11},
+}
 const COLORS := {
 	"wood": Color("7d5e45"), "wood_light": Color("b08a62"), "wood_dark": Color("5e3f2a"), "china": Color("f4ead2"),
 	"trim": Color("6f94b8"), "paper": Color("f4ecd8"), "ink": Color("6a4bb5"), "tin": Color("4d5a66"),

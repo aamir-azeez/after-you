@@ -195,7 +195,7 @@ const KINDS: Array[String] = ["still", "moving"]
 ## A floor whose changed stamps cover at most this share of it bakes again
 ## only there (patch()); more, and it bakes whole.
 const PATCH_SHARE := 0.5
-## On a dressing root (prop()): "soft" for a kind in PROP_SOFT, else "firm".
+## On a dressing root (prop()): "soft" for a kind in PROP_SOFT or a prop that says so, else "firm".
 const LOOK_META := &"contact_shadow_look"
 ## On a still root: how often it moved on its floor and settled.
 const MOVES_META := &"contact_shadow_moves"
@@ -282,6 +282,10 @@ const PROP_NONE := {
 	"stream": "is water in a bed of its own",
 	"stamp_print": "is ink on a surface",
 	"path": "lies flat on the floor",
+	"chalk": "drawn on the floor",
+	"butterfly": "flies",
+	"far_hill": "is ground itself",
+	"sail": "rides the water",
 	"ink_circle": "is ink on a surface",
 	"ink_steps": "is ink on the floor",
 	"bank": "is ground itself",
@@ -611,7 +615,7 @@ static func set_playing(root: Node3D, on: bool) -> void:
 static func prop(root: Node3D, spec: Dictionary) -> void:
 	var kind := str(spec.get("kind", ""))
 	if PROP_NONE.has(kind) or bool(spec.get("wall", false)) or float(spec.get("y", 0)) < 0.0: return
-	root.set_meta(LOOK_META, "soft" if PROP_SOFT.has(kind) else "firm")
+	root.set_meta(LOOK_META, "soft" if PROP_SOFT.has(kind) or bool(spec.get("soft", false)) else "firm")
 	mark(root)
 
 ## Registers a floor top under `parent`: `rect` (x, z in parent space) at

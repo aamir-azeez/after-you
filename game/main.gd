@@ -56,6 +56,8 @@ const ExpiredGames = preload("res://services/expired_games.gd")
 const PlatformGamesFlow = preload("res://presentation/platform_games_flow.gd")
 const IdentityWait = preload("res://presentation/identity_wait.gd")
 const DisplayNameFlow = preload("res://presentation/display_name_flow.gd")
+const FirstOpeningFlow = preload("res://presentation/first_opening_flow.gd")
+const LevelAccount = preload("res://presentation/level_account.gd")
 const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
 const PollenPlayFlow = preload("res://presentation/pollen_play_flow.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
@@ -87,7 +89,6 @@ const StoreSupport = preload("res://services/store_support.gd")
 const ServerSwitches = preload("res://services/server_switches.gd")
 const TesterSwitches = preload("res://services/tester_switches.gd")
 const Whistles = preload("res://services/whistles.gd")
-const LevelShop = preload("res://services/level_shop.gd")
 const RecoveryDetails = preload("res://services/recovery_details.gd")
 const Secrets = preload("res://services/secure_store.gd")
 const Soundscape = preload("res://services/soundscape.gd")
@@ -326,6 +327,8 @@ var fruit_unlock_toasts: FruitUnlockToasts = _host_fruit_unlock_toasts()
 # End of Fruits page and play.
 ## Play Solo: the Chapters page and which chapter a card opens.
 var journey_flow: JourneyFlow = _host_journey_flow()
+## A brand new player's first opening, before Home.
+var first_opening := FirstOpeningFlow.new(self)
 ## Adding a room partner as a friend (the room list's menu).
 var partner_friends: RefCounted = PartnerFriends.new(_names_scope, _friends_client)
 ## Sends Pollen claims that wait and reads the wallet when this phone has none
@@ -406,6 +409,7 @@ func _ready() -> void:
 	StartupTrace.mark("saves")
 	home_keepsakes.load_data()
 	home_keepsakes.activate()
+	first_opening.decide()
 	StartupTrace.mark("keepsakes")
 	if soundscape==null:
 		soundscape=Soundscape.new()
@@ -774,7 +778,7 @@ func _open_stamp_book() -> void:
 	var cleared := _cleared_levels()
 	var levels: Array = []
 	var free_only := _paid_content_hidden()
-	for key: String in ChapterRegistry.offered_keys():
+	for key: String in ChapterRegistry.shared_keys():
 		var level := key.get_slice("@", 0)
 		var chapter: Dictionary = ChapterRegistry.descriptor(key)
 		if (free_only and chapter.premium) or levels.any(func(entry: Dictionary) -> bool: return entry.level == level): continue
@@ -917,6 +921,16 @@ func _show_home() -> void:
 	# Reads the screen just left no longer wants stop waiting (RequestQueue.drop_unwanted).
 	if api != null and api.has_method("drop_unwanted_requests"): api.drop_unwanted_requests()
 	redo_home_card.home_shown()
+	first_opening.home_shown()
+	_give_level_gifts()
+
+## The gift (a descriptor's gift) of a level finished with its talk skipped, or on another phone.
+func _give_level_gifts() -> void:
+	if identity_loading: return
+	for key: String in ChapterRegistry.offered_keys():
+		var gift := ChapterRegistry.gift(key)
+		if gift.is_empty() or Whistles.shared().given(gift): continue
+		if bool(_chapter_marks().get(key, {}).get("solo", false)): Whistles.shared().give(gift)
 
 ## Home's Wardrobe row and the monthly Pollen card: the Wardrobe, whose Back returns to Home.
 ## Before this run's first capabilities answer the row shows as if it works
@@ -1078,6 +1092,8 @@ func _follow_identity() -> void:
 	if not scope.is_empty(): Whistles.shared().adopt(str(scope.server), str(scope.owner))
 	_refresh_home_pollen()
 	wardrobe_flow.sync_pending()
+	# Home drawn before the identity read ended could not ask for this.
+	if mode == "home": _give_level_gifts()
 
 func _share_invite_from_home() -> void:
 	if mode != "home" or application_backgrounded: return
@@ -1268,13 +1284,14 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 	var relay_preview: GDScript = LazyScripts.fetch(RELAY_PREVIEW)
 	relay_preview.request_staged_build(scene)
 	relay_preview.request_letter_unlocks(_chapter_unlocks)
-	LevelShop.hand_over(self)
+	# A level replaces Main: what it needs of the server it asks as this player.
+	LevelAccount.hand_over(self)
 	# Every open says whether it is a hard one, so none is left for a later open.
 	HardMode.hand_over(hard)
 	if opening.change_scene(scene) != OK:
 		relay_preview.request_staged_build("")
 		relay_preview.request_letter_unlocks(Callable())
-		LevelShop.hand_over(null)
+		LevelAccount.hand_over(null)
 		HardMode.drop()
 		opening.cancel()
 		if not replay_context.is_empty(): SoloReplayLaunch.discard()
@@ -1652,7 +1669,6 @@ func _host_fruit_spend_flow() -> FruitSpendFlow:
 func _fruit_spent(kind: String) -> void:
 	if kind != WardrobeClient.LEVEL: return
 	journey_flow.levels_changed()
-	if room_hub_flow.is_open(): room_hub_flow.redraw_chapters()
 	if room_hub_flow.is_open(): room_hub_flow.redraw_locks()
 
 ## An internal child, like StoreFlow. Its Back goes through the menu back history (menu_back).
@@ -2193,7 +2209,7 @@ func _enter_online_relay() -> void:
 		relay_child.wear_available = wardrobe_flow.available
 	relay_child.board_line = board_feedback.line_for
 	relay_child.pollen_scope = _names_scope
-	relay_child.elder_host = self
+	relay_child.player_host = self
 	if pollen_client != null: relay_child.solo_finished = pollen_client.note_solo_clear
 	relay_child.people_flow = friends_flow
 	relay_child.closed.connect(_leave_online_relay)

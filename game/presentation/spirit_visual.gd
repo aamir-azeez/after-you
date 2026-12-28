@@ -358,16 +358,18 @@ var _hurrah_set := false
 var _hurrah_thing: Node3D
 var _hurrah_box := AABB()
 var _hurrah_scale := Vector3.ONE
-## A lick (play_lick): it leans in, a small round tongue comes out of the front of its face, goes up what it is facing once and is
-## gone again. One animation for every lick: an ending (services/ending_scene.gd "lick"), later a level or the Wardrobe. The
-## tongue is made at the first one and hidden outside it, sits on the head under the eyes, and no hat reaches it.
-const LICK_DURATION := 1.0
-const LICK_LEAN := 0.2
-const LICK_REACH := 0.07
-## In the head's own space: the root just inside the face, and how far the tongue tips down and up through the lick (radians).
-const TONGUE_AT := Vector3(0.0, -0.1, 0.27)
-const TONGUE_DOWN := 0.35
-const TONGUE_UP := -0.75
+## A lick (play_lick): a boop with the tip of its tongue. It leans in, a tiny round tip pops out under its eyes and touches what
+## it faces for a moment LICK_TOUCH of the way in, and at once it is back out of there. One animation for every lick: an ending
+## (services/ending_scene.gd "lick"), later a level or the Wardrobe. The tongue is made at the first one and hidden outside it,
+## sits on the head, and no hat reaches it.
+const LICK_DURATION := 0.7
+const LICK_TOUCH := 0.45
+const LICK_LEAN := 0.16
+const LICK_REACH := 0.12
+const LICK_RISE := 0.05
+## In the head's own space: the tip in the face, and how far out of it it comes.
+const TONGUE_AT := Vector3(0.0, -0.09, 0.24)
+const TONGUE_OUT := 0.13
 var _lick_age := -1.0
 var _lick_length := LICK_DURATION
 var _lick_set := false
@@ -936,8 +938,8 @@ func _apply_pose(amount: float) -> void:
 		upper_body.position.y-=_ride_sit*0.12
 		upper_body.rotation+=_ride_lean
 	var lick := lick_pose()
-	if lick.x>0.0 and not _reduced_motion:
-		upper_body.position.z+=lick.x*LICK_REACH
+	if lick.x!=0.0 and not _reduced_motion:
+		upper_body.position+=Vector3(0,LICK_RISE,LICK_REACH)*lick.x
 		upper_body.rotation.x+=lick.x*LICK_LEAN
 	if _bump_age<BUMP_DURATION and not _reduced_motion:
 		# A bump: the body jolts back from what it walked into, squashed.
@@ -1073,7 +1075,7 @@ func _apply_pose(amount: float) -> void:
 		feet[index].rotation.y=spin
 		if spin!=0.0: feet[index].position=feet[index].position.rotated(Vector3.UP,spin)
 		if (ride_tuck!=0.0 or _ride_sit!=0.0) and not _reduced_motion: feet[index].position+=Vector3(0,ride_tuck+_ride_sit*0.04,_ride_sit*0.18)
-	if lick.y>0.0 or _tongue!=null: _apply_tongue(lick)
+	if lick.y>0.0 or _tongue!=null: _apply_tongue(lick.y)
 	if not _doze_zs.is_empty(): _apply_doze_zs(idle)
 
 ## The pose layer's offsets this frame, faded by `idle` (none while walking).
@@ -1381,19 +1383,21 @@ func set_lick(age: float, length: float = LICK_DURATION, immediate: bool = false
 	_lick_set=true
 	if immediate: _place(motion_blend)
 
-## The lick now: x how far it leans in, y how far the tongue is out, z how far up it has gone (each 0 to 1).
-func lick_pose() -> Vector3:
-	if _lick_age<0.0: return Vector3.ZERO
-	var u := _lick_age/_lick_length
-	return Vector3(smoothstep(0.0,0.24,u)*(1.0-smoothstep(0.72,1.0,u)),smoothstep(0.18,0.32,u)*(1.0-smoothstep(0.62,0.74,u)),smoothstep(0.34,0.6,u))
+## The lick now: x how far it leans in (0 to 1, below 0 as it starts back from it), y how far the tongue is out (0 to 1).
+func lick_pose() -> Vector2:
+	if _lick_age<0.0: return Vector2.ZERO
+	# A longer one is as quick there and back, and stays on what it touches for the rest.
+	var held := maxf(_lick_length-LICK_DURATION,0.0)
+	var on := (LICK_TOUCH+0.12)*LICK_DURATION
+	var u := (_lick_age-clampf(_lick_age-on,0.0,held))/(_lick_length-held)
+	return Vector2(smoothstep(0.0,LICK_TOUCH,u)-1.35*smoothstep(LICK_TOUCH+0.12,0.78,u)+0.35*smoothstep(0.78,1.0,u),smoothstep(0.12,LICK_TOUCH-0.05,u)*(1.0-smoothstep(LICK_TOUCH+0.15,0.8,u)))
 
-func _apply_tongue(lick: Vector3) -> void:
+func _apply_tongue(out: float) -> void:
 	if _tongue==null:
 		_tongue=_part(Meshes.tongue(),_body_material(Look.TONGUE),TONGUE_AT,head)
 		_tongue.name="Tongue"
-	_tongue.visible=lick.y>0.01 and head.visible
-	_tongue.rotation.x=lerpf(TONGUE_DOWN,TONGUE_UP,lick.z)
-	_tongue.scale=Vector3(1.0,1.0,maxf(lick.y,0.01))
+	_tongue.visible=out>0.01 and head.visible
+	_tongue.position.z=TONGUE_AT.z+TONGUE_OUT*out
 
 ## A ride's seated tuck (`sit` 0 to 1: the body drops and the feet come
 ## forward) and its lean (radians, in the facing pivot: +x leans forward).

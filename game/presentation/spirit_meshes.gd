@@ -30,23 +30,11 @@ static func torso_fine() -> ArrayMesh:
 static func foot_fine() -> ArrayMesh:
 	return _cached("foot_fine", func() -> ArrayMesh: return _superellipsoid(Look.FOOT_HALF, 2.0, 12, 24))
 
-## A little tongue: a flat, round-ended slip from its root (the origin) to a tip TONGUE_LENGTH out along +Z. Drawn only in a lick.
-const TONGUE_LENGTH := 0.19
-const TONGUE_HALF := Vector2(0.058, 0.021)
+## The tip of a tongue, small, round and a little flat, sticking out along +Z. Drawn only in a lick.
+const TONGUE_HALF := Vector3(0.05, 0.028, 0.075)
 
 static func tongue() -> ArrayMesh:
-	return _cached("tongue", _tongue)
-
-static func _tongue() -> ArrayMesh:
-	var shape := CapsuleMesh.new()
-	shape.radius = TONGUE_HALF.x
-	shape.height = TONGUE_LENGTH + TONGUE_HALF.x
-	shape.radial_segments = 16
-	shape.rings = 5
-	var surface := SurfaceTool.new()
-	var flat := Basis.from_scale(Vector3(1.0, TONGUE_HALF.y / TONGUE_HALF.x, 1.0)) * Basis(Vector3.RIGHT, PI * 0.5)
-	surface.append_from(shape, 0, Transform3D(flat, Vector3(0, 0, (TONGUE_LENGTH - TONGUE_HALF.x) * 0.5)))
-	return surface.commit()
+	return _cached("tongue", func() -> ArrayMesh: return _superellipsoid(TONGUE_HALF, 2.0, 8, 16))
 
 static func leaf() -> ArrayMesh:
 	return _cached("leaf", _leaf)

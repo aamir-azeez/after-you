@@ -82,7 +82,7 @@ func next() -> void:
 	if not Whistles.shared().blow(_run, _place):
 		level._toast(_why(""))
 		return
-	if is_instance_valid(level.elder_host): level.elder_host.wardrobe_client().sync()
+	if is_instance_valid(level.player_host): level.player_host.wardrobe_client().sync()
 	if _call == null:
 		_call = LazyScripts.fetch("res://presentation/whistle/whistle_call.gd").new()
 		level.add_child(_call)
@@ -118,7 +118,7 @@ func _open_card() -> void:
 ## None left: the one buy card, or why it can't open now.
 func _buy() -> void:
 	if OfflineHold.refuse(level._toast): return
-	var host: Node = level.elder_host
+	var host: Node = level.player_host
 	if not is_instance_valid(host) or host.wardrobe_client().scope().is_empty():
 		level._toast(_why("items_disabled"))
 		return

@@ -63,6 +63,8 @@ var settings: Dictionary = {}
 ## Solo play: the partner is the player's own memory, so a line with a solo
 ## wording reads that (PlayerCopy.from_canonical).
 var solo := false
+## Whether turns show their clock (a descriptor's "turn_clock"); set before _ready.
+var clock := true
 var ui: Control
 var hud: Control
 var overlay: Control
@@ -89,6 +91,8 @@ var turn_progress: SeedTimerBar
 ## (kit/turn_line.gd): whose turn it is and how many turns are left.
 var turn_line: TurnLine
 var title_font: Font
+## The game's name over the chapter title, top left.
+var brand: Label
 var modal_shade: ColorRect
 ## What covering() last told cover_changed listeners, and a check already due.
 var _covered := false
@@ -154,6 +158,14 @@ func show_play() -> void:
 	hud.visible = true
 	pause_button.visible = true
 	Actions.apply(finish_button, "finish")
+
+## Points at one of the play controls without a word: the stick shows a drag, a button breathes a few times. `what` is
+## "stick", "action" or "finish"; one that is not on offer stays still.
+func point_at(what: String) -> void:
+	if what == "stick": stick.show_drag()
+	else:
+		var button: Button = {"action": action_button, "finish": finish_button}[what]
+		if button.visible and not button.disabled and not settings.get("reduced_motion", false): FastForwardBadge.breathe(button, 4)
 
 func update_state(title: String, remaining: float, state: Dictionary, interactive: bool) -> void:
 	chapter_label.text = title
@@ -243,7 +255,7 @@ func show_elder(available: bool, have: int, heard: int, total: int, ask: Callabl
 	if _elder_shown == [have, heard, total]: return
 	_elder_shown = [have, heard, total]
 	elder_button.custom_minimum_size.x = 0.0
-	ItemButton.paint(elder_button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "free": heard > 0, "steps": [heard, total], "phone": true, "font_size": 17,
+	ItemButton.paint(elder_button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "free": heard > 0, "steps": [heard, total], "font_size": 17,
 		"ink": elder_button.get_theme_color("font_color")})
 	_place_elder()
 
@@ -413,7 +425,7 @@ func hide_memory_wait() -> void:
 	fast_forward_badge.set_active(false)
 	if _playback:
 		_playback = false
-		turn_progress.visible = true
+		turn_progress.visible = clock
 		_sync_penalty()
 		_place_turn_line()
 		hide_watching()
@@ -555,7 +567,7 @@ func _build_ui() -> void:
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(hud)
-	var brand := _label("AFTER YOU",22)
+	brand = _label("AFTER YOU",22)
 	brand.add_theme_font_override("font",title_font)
 	_protect_world_label(brand)
 	brand.position=Vector2(36,26)
@@ -599,6 +611,7 @@ func _build_ui() -> void:
 	turn_progress = SeedTimerBar.new()
 	turn_progress.reduced_motion = bool(settings.get("reduced_motion", false))
 	hud.add_child(turn_progress)
+	turn_progress.visible = clock
 	_anchor_rect(turn_progress, Control.PRESET_CENTER_TOP, Rect2(-160, 24, 320, SeedTimerBar.MIN_SIZE.y))
 	timer_label = turn_progress.label
 	penalty_pill = TryPill.new(15)

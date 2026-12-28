@@ -8,8 +8,7 @@ const BANK := 13.8
 const DATA := {
 	"before": "fog-marsh",
 	"props": {"*": [
-		{"kind": "story_bit", "model": "story_bits", "part": "gate_post", "at": POST, "surface": "shore", "y": 12, "anchor": "rolling_post"},
-		{"kind": "ink_circle", "at": POST, "surface": "shore", "y": 68.4, "radius": 12, "variant": 2, "wall": true},
+		{"kind": "story_bit", "model": "story_bits", "part": "gate_post", "name": "GatePost", "at": POST, "surface": "shore", "y": 12, "anchor": "rolling_post"},
 		{"kind": "fence", "from": [-512, -234], "to": [-430, -234], "surface": "shore", "y": 12},
 		# A low hill behind the back edge, on ground of its own, and the steps going over it.
 		{"kind": "bank", "rect": [-640, -640, -300, -300], "surface": "shore", "height": 12},
@@ -20,6 +19,9 @@ const DATA := {
 		{"kind": "cottage", "opens": true, "at": [1400, -330], "surface": "home", "y": 12, "width": 180, "depth": 120, "instead": true},
 		{"kind": "ink_steps", "points": [[1124, -188], [1250, -182], [1380, -190], [1516, -184]], "surface": "home", "y": 0.8, "at": [1400, -330], "anchor": "rolling_door"},
 	]},
+	"riders": {
+		"post_ring": {"on": "GatePost", "spec": {"kind": "ink_circle", "radius": 9, "variant": 2}, "at": [0, 0.56, 0]},
+	},
 	"places": {
 		"rolling_1": {"on": "ball:rolled"},
 		"rolling_2": {"on": "pad:heavy-pad"},

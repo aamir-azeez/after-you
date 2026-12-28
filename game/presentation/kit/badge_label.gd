@@ -38,6 +38,19 @@ func _process(delta: float) -> void:
 	# ending at the goal freezes the world) never shows two tags on top of each
 	# other; only settling back down eases.
 	offset.y = target if target >= offset.y or is_equal_approx(offset.y, target) or delta <= 0.0 else lerpf(offset.y, target, 1.0 - exp(-EASE * delta))
+	offset.x = _aside()
+
+## How far sideways it moves, in font pixels, so the screen's edge never cuts it: a spirit in view has its whole tag in view,
+## and one out of view has its tag wholly out with it.
+func _aside() -> float:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null or not _shown(self) or camera.is_position_behind(global_position): return 0.0
+	var view := get_viewport().get_visible_rect().size
+	var per := pixel_size / 2.0 * view.y
+	var at := camera.unproject_position(global_position).x
+	var half := _width(self) * 0.5 * per + GAP_PX
+	var stands := clampf(at, half, view.x - half) if at >= 0.0 and at <= view.x else clampf(at, -INF, -half) if at < 0.0 else maxf(at, view.x + half)
+	return (stands - at) / per
 
 func _put_away(away: bool, delta: float) -> void:
 	if not away and _away == 0.0: return
@@ -55,12 +68,12 @@ func _lift() -> float:
 		return 0.0
 	var screen_per_unit := pixel_size / 2.0 * get_viewport().get_visible_rect().size.y
 	var line := LINE * screen_per_unit
-	var mine := camera.unproject_position(global_position)
+	var mine := camera.unproject_position(global_position) + Vector2(offset.x * screen_per_unit, 0)
 	var lift := 0.0
 	for other: Node in get_tree().get_nodes_in_group(GROUP):
 		var badge := other as Label3D
 		if badge == null or badge == self or badge.get_viewport() != get_viewport() or not _shown(badge): continue
-		var theirs := camera.unproject_position(badge.global_position)
+		var theirs := camera.unproject_position(badge.global_position) + Vector2(badge.offset.x * screen_per_unit, 0)
 		var reach := (_width(self) + _width(badge)) / 2.0 * screen_per_unit + GAP_PX
 		var near := clampf((reach + line - absf(mine.x - theirs.x)) / line, 0.0, 1.0)
 		if near <= 0.0:
@@ -92,7 +105,7 @@ func _stands_over(other: Label3D, below: float, line: float) -> bool:
 ## Where its line is on screen, in the viewport's pixels.
 func screen_rect(camera: Camera3D) -> Rect2:
 	var per := pixel_size / 2.0 * get_viewport().get_visible_rect().size.y
-	var foot := camera.unproject_position(global_position) - Vector2(0, offset.y * per)
+	var foot := camera.unproject_position(global_position) + Vector2(offset.x, -offset.y) * per
 	var size := Vector2(_width(self), LINE) * per
 	return Rect2(foot - Vector2(size.x * 0.5, size.y), size)
 

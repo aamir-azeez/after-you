@@ -165,7 +165,8 @@ func _run() -> void:
 static func open_chapters() -> Array[String]:
 	var found: Array[String] = []
 	for key: String in Registry.keys():
-		if OpenTurns.pinned(Registry.definition(key)): found.append(key)
+		# A solo only level has no rooms, records or Hard runs to open its turns through.
+		if not Registry.solo_only(key) and OpenTurns.pinned(Registry.definition(key)): found.append(key)
 	return found
 
 # The finished level ---------------------------------------------------------

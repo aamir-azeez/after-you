@@ -44,6 +44,10 @@ const KEEP_GAP_CM := 20
 ## How far (cm) a floor's cut stays clear of what it is cut round, so their
 ## faces never share a plane.
 const NOTCH_CLEAR_CM := 2
+## In `open` beside the stepping stones' ids (a chapter's dressing "banks_to_stones"): floors stay clear of the stones
+## alone and reach beside them like anywhere else, under a pip at the bank's corner. Without it they also keep a reach
+## of open water round the stones' mouth.
+const BANKS_TO_STONES := "banks-to-stones"
 
 ## The drawn bounds of `surface` (cm), which `level` holds.
 static func rect(level: Dictionary, surface: Dictionary, open: Array = []) -> Array:
@@ -251,7 +255,7 @@ static func _drawn(surface: Dictionary, surfaces: Array, crossings: Dictionary, 
 		var shown: Array = drawn_crossings[str(other.id)].rect if drawn_crossings.has(str(other.id)) else o
 		# A floor keeps clear of stepping stones' mouth by a reach either side,
 		# so the open water round the stones stays open.
-		if str(other.id) in open:
+		if str(other.id) in open and BANKS_TO_STONES not in open:
 			var run := run_axis(other, surfaces)
 			shown = o.duplicate()
 			shown[1 - run] = int(o[1 - run]) - REACH_CM

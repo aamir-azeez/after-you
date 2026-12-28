@@ -14,6 +14,8 @@ extends RefCounted
 ## Host members it uses: chapter, chapter_key, online_session, world, settings, controls, play_chat, journey, checkpoint, role,
 ## sim, mode, running, hud, overlay, stick, soundscape, pollen_scope, _pause(), _leave().
 const Registry = preload("res://services/chapter_registry.gd")
+const AskElder = preload("res://presentation/ask_elder.gd")
+const Whistles = preload("res://services/whistles.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
 const TalkRun = preload("res://services/talk_run.gd")
 const TalkScript = preload("res://services/talk_script.gd")
@@ -29,14 +31,16 @@ const TalkStock = preload("res://presentation/talk/talk_stock.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
 const TalkPanel = preload("res://presentation/talk/talk_panel.gd")
 const TalkRoom = preload("res://presentation/talk/talk_room.gd")
+const EndingWay = preload("res://services/ending_way.gd")
 const WaitFraming = preload("res://presentation/wait_framing.gd")
 const BadgeLabel = preload("res://presentation/kit/badge_label.gd")
 const TalkBubbles = preload("res://presentation/talk/talk_bubbles.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
+const TalkCorner = preload("res://presentation/talk/talk_corner.gd")
+const SoundWord = preload("res://presentation/talk/sound_word.gd")
 const TalkActions = preload("res://services/talk_actions.gd")
 const TalkActs = preload("res://presentation/talk/talk_acts.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
-const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -136,6 +140,7 @@ func _init(screen: Node) -> void:
 	acts.sticker = _sticker_too
 	acts.other = _show_doing
 	acts.shake = _shake
+	acts.glance = _glance
 	acts.rock = _rock
 
 ## Reads the chapter's talk. A hard run stays quiet, and so does the page that only checks a level's access: it has no world
@@ -244,7 +249,15 @@ func before_ending(then: Callable) -> void:
 ## The closing talk, or `then` at once when there is none left to hear.
 func closing(then: Callable) -> void:
 	_played_out = true
-	_hold_for(_left(cues.held("done")), then)
+	var left := _left(cues.held("done"))
+	for id: String in cues.held("done"):
+		if id not in left: _settle(cues.talk(id))
+	_hold_for(left, then)
+
+## However a talk ends, heard, skipped or had long ago, whoever sat down in it sits (services/talk_actions.gd "rest").
+func _settle(lines: Array) -> void:
+	for line: Dictionary in _spoken(lines, false):
+		for act: Dictionary in _does(line): acts.settle(who(str(line.get("speaker", ""))) if act.who.is_empty() else act.who, act.do)
 
 ## A finished level reopened with its closing talk never heard: it was left in the middle, unless it was played before it had
 ## talks at all.
@@ -363,7 +376,10 @@ func _replay(recording_hash: String) -> void:
 
 func replay_step(tick: int) -> void:
 	while not _again.is_empty() and int(_again[0][0]) <= tick:
-		var lines := cues.talk(str(_again.pop_front()[1]))
+		var talk := str(_again.pop_front()[1])
+		# Played back ahead of your turn, what you have heard stays quiet; a full replay keeps every line.
+		if not _watched.is_empty() and not run.due(_id(talk)): continue
+		var lines := cues.talk(talk)
 		if not lines.is_empty() and not TalkCues.full(lines[0]): _say(lines[0])
 
 ## What the finished turn had said over it, for keep().
@@ -392,18 +408,25 @@ func abandon() -> void:
 # --- The hooks -------------------------------------------------------------
 
 ## ASK FOR THE NAME, then go on with it or without it: `then` is called with the name the server has checked, or "" for no
-## name. The two-name page goes here: only while the phone is online and the server can check a name, within a few seconds;
-## offline, refused or late it answers "" and asks another time on Home. Nothing typed is kept or shown before that check.
-## Until the page exists this answers with the checked name the game already shows.
+## name. The names page opens over the level (presentation/level_account.gd), only online and only where the server takes
+## both names; nothing typed is kept or shown before the server's check.
 func ask_for_name(then: Callable) -> void:
-	then.call(checked_name())
+	var account: Node = host.player_account()
+	if account != null: await account.ask_names()
+	if is_instance_valid(host): then.call(checked_name())
 
-## THE HINT ITEMS Elder gives at the end of school go here. Nothing is given yet.
+## THE HINT ITEMS a level gives in a talk (its descriptor's gift): the whistles, the player's at once, online or not
+## (services/whistles.gd give). While players have no use for them yet the answer is "", so the line about them is not said.
 func give_hint_items(then: Callable) -> void:
-	then.call("")
+	# Taken first: it says whose they are.
+	var account: Node = host.player_account()
+	Whistles.shared().give(Registry.gift(host.chapter_key))
+	if account != null: account.wardrobe_client().sync()
+	then.call("whistles" if AskElder.on() else "")
 
 func checked_name() -> String:
-	var scope: Dictionary = host.pollen_scope.call() if host.pollen_scope.is_valid() else {}
+	var account: Node = null if host.pollen_scope.is_valid() else host.player_account()
+	var scope: Dictionary = host.pollen_scope.call() if host.pollen_scope.is_valid() else account._names_scope() if account != null else {}
 	if scope.is_empty(): return ""
 	return str(DisplayNames.shared().own(str(scope.server), str(scope.owner)).get("confirmed", ""))
 
@@ -482,6 +505,8 @@ func _left(ids: Array[String]) -> Array[String]:
 # --- Lines in play ---------------------------------------------------------
 
 func _due(line: Dictionary) -> void:
+	if line.has("points") and _watched.is_empty(): host.controls.point_at(str(line.points))
+	if not line.has("speaker"): return
 	var talk := str(line.get("talk", ""))
 	if not talk.is_empty():
 		# A retried turn meets it again: it stays in the turn's note and is not said twice.
@@ -575,6 +600,9 @@ func _look_there(slot: String, at: Vector3) -> void:
 	if at == Vector3.INF: shot.looks.erase(slot)
 	else: shot.looks[slot] = at
 
+func _glance(spot: String) -> void:
+	if is_instance_valid(shot) and _spots.has(spot): shot.glance(_floor(_spots[spot]))
+
 func _sticker_too(row: Dictionary) -> void:
 	if view == null: return
 	if row.has("mood") and not str(view.sticker.who).is_empty(): view.sticker.show_speaker(view.sticker.who, row.mood)
@@ -603,6 +631,7 @@ func _show_bubbles() -> void:
 	bubbles.soundscape = host.soundscape
 	bubbles.sounds = _sounds
 	bubbles.avoid = _in_the_way
+	bubbles.room = _room if _in_scene() else Callable()
 	bubbles.figure = figure
 	bubbles.sticker = _sticker
 	bubbles.skip_button = _skip_button
@@ -610,7 +639,7 @@ func _show_bubbles() -> void:
 	bubbles.show_next()
 
 func _skip_button() -> Button:
-	return host.controls.button(PlayerCopy.TALK_SKIP, bubbles.skip, false)
+	return TalkCorner.skip(bubbles.skip)
 
 func _in_the_way() -> Array:
 	return host.play_chat.controls_in_the_way() + host.play_chat.chat_player.rects() + _figure_rects(_play_layer())
@@ -654,10 +683,39 @@ func resume_tail() -> void:
 func _bubbles_over(talk: String) -> void:
 	if not talk.is_empty() and run.due(_id(talk)): run.seen.mark(_id(talk))
 
-## A moment of the ending: its line ("on": "scene:<id>"), said at once over the scene. The scene's own times space them.
+## A moment of the ending: its lines (the talk "scene:<id>"), said at once over the scene. The scene's own times space them, and
+## its own Skip is the only one.
 func scene_line(id: String) -> void:
 	_cast()
-	for line: Dictionary in cues.talk("scene:" + id): _say(line)
+	for line: Dictionary in cues.talk("scene:" + id):
+		if not line.has("speaker"): continue
+		if line.has("of"): _sound_word(_spoken([line], false)[0])
+		else: _say(line.merged({"talk": ""}, true))
+
+## A line that is the noise of a thing in the level: its word stands beside that, wherever it swings.
+func _sound_word(line: Dictionary) -> void:
+	var thing := host.world.find_child(str(line.of), true, false) as Node3D
+	if thing == null: return
+	var layer := _play_layer()
+	var word := SoundWord.new(TalkCues.words(line, checked_name()))
+	word.name = "SoundWord"
+	word.reduced = bool(host.settings.get("reduced_motion", false))
+	word.room = _room.bind(layer)
+	var beside: Array = line.get("beside", [0.0, 0.0])
+	word.side = -1.0 if float(beside[0]) < 0.0 else 1.0
+	word.follow = func() -> Variant:
+		var camera: Camera3D = layer.get_viewport().get_camera_3d()
+		if camera == null or not is_instance_valid(thing) or not camera.is_position_in_frustum(thing.global_position): return null
+		return layer.get_global_transform_with_canvas().affine_inverse() * camera.unproject_position(thing.global_position + camera.basis.x * float(beside[0]) + camera.basis.y * float(beside[1]))
+	layer.add_child(word)
+
+## Where lines in play may stand on `layer`: all of it, or a scene's picture between its bars.
+func _room(layer: Control) -> Rect2:
+	return layer.get_global_transform().affine_inverse() * host.ending_flow.shown() if _in_scene() else Rect2(Vector2.ZERO, layer.size)
+
+func _in_scene() -> bool:
+	var flow: Variant = host.get("ending_flow")
+	return flow != null and flow.playing()
 
 ## In play the bubbles hang on the HUD like a chat line. A scene hides the HUD and draws on the overlay.
 func _play_layer() -> Control:
@@ -682,6 +740,7 @@ func _hold_for(ids: Array[String], then: Callable, asked := false) -> void:
 	clear()
 	_cast()
 	var source := cues.talk(ids[0])
+	_told = source
 	_fixed = not source.is_empty() and bool(source[0].get("fixed", false))
 	var lines := _spoken(source)
 	if lines.is_empty():
@@ -759,11 +818,11 @@ func _open(lines: Array, visiting := false) -> void:
 	host.overlay.add_sibling(view)
 	host.overlay.get_parent().move_child(view, host.overlay.get_index())
 	_fill_air(lines[0])
-	var skipping: Button = host.controls.button(PlayerCopy.TALK_SKIP, skip, false)
+	var skipping := TalkCorner.skip(skip)
 	skipping.name = "TalkSkip"
 	var pausing: Button = host.controls.button_for("pause", host._pause)
 	pausing.name = "TalkPause"
-	view.open(_sticker, [pausing, skipping] as Array[Button])
+	view.open(_sticker, pausing, skipping)
 	view.avoid = _figure_rects.bind(view)
 	view.go_on.connect(run.go_on)
 	view.picked.connect(run.reply)
@@ -791,9 +850,6 @@ func _open(lines: Array, visiting := false) -> void:
 	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks.merged(aside), Callable() if visiting else _can_stand, _live)
 	for slot: String in aside: host.world.actor_targets[slot] = stood[slot]
 
-func _in_scene() -> bool:
-	return host.get("ending_flow") != null and host.ending_flow.playing()
-
 ## The spot aside of a pip who stands in the other one as a stage is over (`at`: slot -> its spot): both can end it on the goal's one
 ## spot. Only for show, and the same again for the same two spots, so a talk, the ending after it and what follows all have them there.
 func _parted(at: Dictionary) -> Dictionary:
@@ -804,7 +860,7 @@ func _parted(at: Dictionary) -> Dictionary:
 	if _beside.get("of", {}) == pair: return _beside.to
 	var camera: Camera3D = host.world.get_viewport().get_camera_3d()
 	if camera == null: return {}
-	var to := TalkRoom.parted(pair, [_live, _other(_live)], camera.global_rotation.y, -camera.global_rotation.x, _can_stand)
+	var to := TalkRoom.parted(pair, [_live, _other(_live)], camera.global_rotation.y, -camera.global_rotation.x, _can_stand, open_in(host.world))
 	if not to.is_empty(): _beside = {"of": pair, "to": to}
 	return to
 
@@ -838,12 +894,21 @@ func settle() -> void:
 	if run.line().has("picture"): shot.share()
 	shot.settle()
 
-func _floor(spot: Array) -> Vector3:
+## The place of the talk file's `spot` as the level stands now.
+func _floor(spot: Variant) -> Vector3:
+	if spot is String:
+		var thing := host.world.find_child(spot, true, false) as Node3D
+		return thing.global_position if thing != null else Vector3.INF
 	return host.world._floor_point([spot[0], spot[1]], str(spot[2]) if spot.size() > 2 else "")
 
 ## Whether pip `slot` can stand at `spot` (m) as the turn has the level. Only asked, for a pip that steps aside to be seen.
 func _can_stand(slot: String, spot: Vector3) -> bool:
 	return host.sim != null and host.sim.has_method("walkable_at") and host.sim.walkable_at(roundi(spot.x * 100.0), roundi(spot.z * 100.0), slot)
+
+## (id, spot) -> whether nothing of `world` stands on that spot (services/ending_way.gd).
+static func open_in(world: Node) -> Callable:
+	var blocks: Array = world.walk_blocks() if world.has_method("walk_blocks") else []
+	return func(_id: String, spot: Vector3) -> bool: return EndingWay.clear(blocks, spot)
 
 ## What stands about in `stage`, for the big moments: looked up behind the loading card and as a stage's turn starts, and
 ## as a talk opens only when neither came first.
@@ -1034,6 +1099,7 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 		host._leave()
 		return
 	acts.stop()
+	_settle(_told)
 	LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree())
 	_heard_from("")
 	_shut_window()
@@ -1061,6 +1127,8 @@ func _over() -> void:
 	if then.is_valid(): then.call()
 
 var _skipped := false
+## The lines of the talk being told, as the level's file has them.
+var _told: Array = []
 
 func skip() -> void:
 	_skipped = true

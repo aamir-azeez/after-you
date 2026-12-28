@@ -26,6 +26,9 @@ const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 ## looking, then this long easing back to the spirit.
 const GLANCE_TO := 1.6
 const GLANCE_BACK := 0.6
+## The opening wide view of a stage (open_wide): this long easing out and looking, then this long easing back.
+const WIDE_OUT := 2.8
+const WIDE_BACK := 1.0
 ## The drift follow (follow_drift): the camera follows an item a current has
 ## set drifting for at most DRIFT_FOLLOW seconds (the one number to tune), or
 ## until it rests, then eases back to the spirit. It eases over at DRIFT_EASE
@@ -68,6 +71,8 @@ var _upper_islands: Array[Node3D] = []
 var _goal_beacon: GoalBeacon
 var _glance_left := 0.0
 var _glance_target := Vector3.ZERO
+## The wide view being shown ({"at", "size"}), {} for none: it runs on the glance's clock.
+var _wide_spot: Dictionary = {}
 var _drift_id := ""
 var _drift_age := 0.0
 var _drift_still := 0.0
@@ -124,6 +129,7 @@ func show_stage(stage: Dictionary) -> void:
 	_stairs_that_shut.clear()
 	_goal_beacon = null
 	_glance_left = 0.0
+	_wide_spot = {}
 	end_drift()
 	_drift_back_left = 0.0
 	_physical_pads.clear()
@@ -315,16 +321,27 @@ func glance_at_goal() -> float:
 	_glance_left = GLANCE_TO + GLANCE_BACK
 	return _glance_left
 
+## A stage's very first turn opens on the whole stage: the dressing's "opening": {stage id: {"at": [x, z] cm, "y" cm,
+## "size": metres of view height}}. The view eases out to it, looks, and eases back to the spirit, on the glance's clock and
+## ended by whatever ends a glance. Returns its seconds, 0 for a stage without one.
+func open_wide() -> float:
+	var spot: Dictionary = dressing.get("opening", {}).get(displayed_stage_id, {})
+	if spot.is_empty() or reduced_motion or not _uses_scrolling_camera() or not is_instance_valid(camera): return 0.0
+	_wide_spot = {"at": Vector3(float(spot.at[0]), float(spot.get("y", 0)), float(spot.at[1])) / 100.0, "size": float(spot.size)}
+	_glance_left = WIDE_OUT + WIDE_BACK
+	return _glance_left
+
 func glancing() -> bool:
 	return _glance_left > 0.0
 
 func end_glance() -> void:
 	_glance_left = 0.0
+	_wide_spot = {}
 
 ## The goal while the opening glance looks at it, the drifting item while it
 ## is followed, else the live spirit.
 func _focus_point() -> Vector3:
-	if _glance_left > GLANCE_BACK: return _glance_target
+	if _glance_left > GLANCE_BACK and _wide_spot.is_empty(): return _glance_target
 	if not _drift_id.is_empty():
 		var at: Variant = _drift_point(_drift_id)
 		if at is Vector3: return at
@@ -638,7 +655,9 @@ func _hangs_pulley(definition: Dictionary) -> bool:
 ## A new piece's stones deck (kit/new_pieces.gd).
 func _stepping_stones() -> Array:
 	if new_pieces == null: return []
-	return current_level.get("bridges", []).map(func(route: Dictionary) -> String: return str(route.id)).filter(func(id: String) -> bool: return new_pieces.deck_style(id) == "stones")
+	var found: Array = current_level.get("bridges", []).map(func(route: Dictionary) -> String: return str(route.id)).filter(func(id: String) -> bool: return new_pieces.deck_style(id) == "stones")
+	if not found.is_empty() and bool(dressing.get("banks_to_stones", false)): found.append(WalkReach.BANKS_TO_STONES)
+	return found
 
 ## Every plank or rope crossing hangs slack while shut and is pulled taut as
 ## it opens (kit/pieces/taut_bridge.gd), gated on the shown stage or not: a
@@ -1150,7 +1169,13 @@ func _advance_camera(delta: float) -> void:
 		var rate := FOLLOW_RATE
 		if _glance_left > 0.0:
 			_glance_left = maxf(_glance_left - delta, 0.0)
-			rate = 3.5 if _glance_left > GLANCE_BACK else 6.0
+			rate = 3.5 if _glance_left > GLANCE_BACK or not _wide_spot.is_empty() else 6.0
+			if not _wide_spot.is_empty() and _glance_left > WIDE_BACK:
+				var weight := 1.0 - exp(-rate * maxf(delta, 0.0))
+				_follow_center = _follow_center.lerp(_wide_spot.at, weight)
+				_follow_size = lerpf(_follow_size, _wide_spot.size, weight)
+				rate = 0.0
+			elif _glance_left <= 0.0: _wide_spot = {}
 		_advance_drift(delta)
 		if not _drift_id.is_empty(): rate = DRIFT_EASE
 		elif _drift_back_left > 0.0: rate = DRIFT_BACK_EASE

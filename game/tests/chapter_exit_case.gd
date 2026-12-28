@@ -16,7 +16,8 @@ func _run() -> void:
 ## test_chapter_exit_1/_2/_3 each take a third of the chapters by index (see
 ## _part_keys), so every suite finishes well inside CI's 120 s limit.
 func _part_keys(part: int) -> Array:
-	var all: Array[String] = Registry.keys()
+	# Leaving during a room read: a solo only level has no room.
+	var all: Array = Registry.keys().filter(func(key: String) -> bool: return not Registry.solo_only(key))
 	var picked: Array = []
 	for index: int in all.size():
 		if index % 3 == part: picked.append(all[index])

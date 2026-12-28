@@ -11,12 +11,9 @@ const SIDE := "b08c66"
 const GRASS := "8fae6c"
 const BITS := "story_bits"
 const WICKER := {"wicker": "c99a5f", "dark": "9a6f40", "cloth": "d9574a", "check": "fff4dc"}
-## Carried props.
-const LUNCH := {"Lunch": [{"kind": "story_bit", "model": "school_bits", "part": "lunch_basket", "colors": WICKER, "size": 1.3, "at": [44, 12], "rot": 40},
-	{"kind": "story_bit", "model": "school_bits", "part": "lunch_basket_lid", "colors": WICKER, "size": 1.3, "at": [44, 12], "y": 23.1, "rot": 40}]}
-## The same on the other side.
-const LUNCH_BACK := {"Lunch": [{"kind": "story_bit", "model": "school_bits", "part": "lunch_basket", "colors": WICKER, "size": 1.3, "at": [-44, 12], "rot": -40},
-	{"kind": "story_bit", "model": "school_bits", "part": "lunch_basket_lid", "colors": WICKER, "size": 1.3, "at": [-44, 12], "y": 23.1, "rot": -40}]}
+## A carried prop, set down on his free side: clear of the cane at rest and as he leans on it.
+const LUNCH := {"Lunch": [{"kind": "story_bit", "model": "school_bits", "part": "lunch_basket", "colors": WICKER, "size": 1.3, "at": [-30, 42], "rot": -40},
+	{"kind": "story_bit", "model": "school_bits", "part": "lunch_basket_lid", "colors": WICKER, "size": 1.3, "at": [-30, 42], "y": 23.1, "rot": -40}]}
 ## The colour of the prints.
 const PRINT := "8d74a4"
 
@@ -25,26 +22,26 @@ const DATA := {
 	"ending": "tide_film_1",
 	"talkers": {
 		"elder": {
-			"set-the-tide": {"at": [2484, 196], "y": 18, "yaw": -50, "carries": LUNCH},
+			"set-the-tide": {"at": [2565, 196], "y": 16, "yaw": -50, "carries": LUNCH},
 			# Clear of the buttons in the corner of the screen as the pips look across.
 			"slack-water": [
-				{"turn": 1, "at": [2262, 30], "y": SAND, "yaw": 70, "does": "thinking", "carries": LUNCH_BACK},
+				{"turn": 1, "at": [2252, 30], "y": SAND, "yaw": 70, "does": "thinking", "carries": LUNCH},
 				{"turn": 2, "at": [2196, 20], "y": SAND, "yaw": -50, "carries": LUNCH},
 				{"turn": 3, "at": [2136, 24], "y": SAND, "yaw": -50, "carries": LUNCH},
 				{"at": [2084, 28], "y": SAND, "yaw": -50, "carries": LUNCH},
 			],
 		},
+		# As wide as it is tall and half again: it stands on open sand, a claw's reach from everything.
 		"crab": {
-			"set-the-tide": {"at": [2196, 512], "y": -3, "yaw": 40},
+			"set-the-tide": {"at": [2372, 505], "y": SAND, "yaw": -25},
 			"slack-water": [
-				{"turn": 1, "at": [2196, 512], "y": -3, "yaw": 40},
-				{"turn": 2, "at": [2090, 66], "y": SAND, "yaw": 0},
-				{"turn": 3, "at": [2046, 66], "y": SAND, "yaw": 0},
-				{"at": [2020, 116], "y": SAND, "yaw": 0},
+				{"turn": 1, "at": [2372, 505], "y": SAND, "yaw": -25},
+				{"turn": 2, "at": [2110, 135], "y": SAND, "yaw": 0},
+				{"at": [2080, 150], "y": SAND, "yaw": 0},
 			],
 		},
-		"keeper": {"*": {"at": [2124, 512], "y": -8, "yaw": -20}},
-		"otter": {"*": {"at": [2046, 524], "y": SAND, "yaw": 80, "parts": {"Parcel": false}}},
+		"keeper": {"*": {"at": [2150, 512], "y": -8, "yaw": -20}},
+		"otter": {"*": {"at": [2052, 538], "y": SAND, "yaw": 80, "parts": {"Parcel": false}}},
 	},
 	"props": {"*": [
 		# A spot past the rock: the beach runs on past every camera's right edge.
@@ -72,8 +69,8 @@ const DATA := {
 		{"kind": "beach_grass", "at": [2110, -112], "y": SAND, "size": 0.9},
 		{"kind": "starfish", "at": [2400, 290], "y": ON_SAND, "rot": 15, "size": 1.3},
 		{"kind": "shells", "at": [2420, 420], "y": ON_SAND, "size": 1.0},
-		{"kind": "lantern", "at": [2566, 110], "y": 16, "size": 1.3},
-		{"kind": "light_pool", "at": [2550, 170], "y": 18, "radius": 80},
+		{"kind": "lantern", "at": [2650, 110], "y": 16, "size": 1.3},
+		{"kind": "light_pool", "at": [2634, 170], "y": 18, "radius": 80},
 	]},
 	"places": {
 		"tide_1": {"on": "selector:tide"},

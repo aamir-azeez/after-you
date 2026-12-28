@@ -44,8 +44,37 @@ static func offered_keys() -> Array[String]:
 		if key not in UNRELEASED: result.append(key)
 	return result
 
-## The file of the chapter's words (services/talk_script.gd), "" when it has no story (or that is off) or this build has not
-## got them. Words in a folder of their own (a test's, a film's) are for whichever level is played there.
+## Offered chapters that friends, duels, Hard mode, boards and the unlock chain
+## know: all but the solo only ones (a descriptor's solo_only).
+static func shared_keys() -> Array[String]:
+	var result: Array[String] = []
+	for key: String in offered_keys():
+		if not solo_only(key): result.append(key)
+	return result
+
+static func solo_only(key: String) -> bool:
+	return bool(_chapter(key).get("solo_only", false))
+
+## The level a brand new player's first opening ends in (a descriptor's opens_game; services/first_opening.gd), or "".
+static func opening_key() -> String:
+	for key: String in offered_keys():
+		if bool(_chapter(key).get("opens_game", false)): return key
+	return ""
+
+## Whether a turn of the chapter shows its clock (a descriptor's turn_clock).
+static func turn_clock(key: String) -> bool:
+	return bool(_chapter(key).get("turn_clock", true))
+
+## Whether the turn that finishes the chapter saves itself in solo play (a descriptor's saves_last_turn).
+static func saves_last_turn(key: String) -> bool:
+	return bool(_chapter(key).get("saves_last_turn", false))
+
+## The one-time gift the chapter gives (a descriptor's gift), or "".
+static func gift(key: String) -> String:
+	return str(_chapter(key).get("gift", ""))
+
+## The file of the chapter's words (services/talk_script.gd), "" when it has no story (or that is off) or this build has not got them. Words in a folder of their own (a test's,
+## a film's) are for whichever level is played there.
 static func talk(key: String) -> String:
 	var words: Script = LazyScripts.fetch("res://services/talk_script.gd")
 	if str(_chapter(key).get("story", "")).is_empty() and words.folder == words.FOLDER: return ""

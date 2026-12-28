@@ -89,6 +89,9 @@ func _rule() -> void:
 	_check(StampBook.stamp("relay-isles", true) == StampBook.RING, "Only opening a finished level again changes nothing")
 	StampBook.finished("first-steps@2", true)
 	_check(StampBook.stamp("first-steps", true) == StampBook.PICTURE and StampBook.due("first-steps@2"), "Finishing an old level again gives its picture, still to land")
+	for key: String in Registry.keys().filter(Registry.solo_only):
+		StampBook.finished(key, true)
+		_check(not StampBook.due(key) and key not in Registry.shared_keys(), "%s, played alone only, is not in the book and lands no stamp" % key)
 	StampBook.landed("first-steps@2")
 	_check(not StampBook.due("first-steps@2"), "It lands once")
 	StampBook.finished("first-steps@2", true)
@@ -116,7 +119,7 @@ func _rule() -> void:
 
 func _art() -> void:
 	var rings := {}
-	for key: String in Registry.offered_keys():
+	for key: String in Registry.shared_keys():
 		var level := key.get_slice("@", 0)
 		if level not in StampBook.RULE.ring_always:
 			_check(StampArt.has_picture(level), "Every level has its picture stamp: " + level)
@@ -126,12 +129,12 @@ func _art() -> void:
 		_check(ring.get_used_rect().size.x >= 60, "The plain ring draws: " + level)
 		_check(ring.get_data() == StampArt.print_texture(level, false, 112.0).get_image().get_data(), "A level's ring is the same every time: " + level)
 		rings[ring.get_data()] = true
-	_check(rings.size() == Registry.offered_keys().size(), "No two levels share a ring")
+	_check(rings.size() == Registry.shared_keys().size(), "No two levels share a ring")
 	var new_level := StampArt.print_texture("a-level-not-made-yet", true, 112.0).get_image()
 	_check(new_level.get_used_rect().size.x >= 60, "A level without a picture file has the plain ring")
 
 func _levels(count: int, cleared: int, long: bool = false) -> Array:
-	var keys := Registry.offered_keys()
+	var keys := Registry.shared_keys()
 	var result: Array = []
 	for index in range(count):
 		var key: String = keys[index % keys.size()]
@@ -146,7 +149,7 @@ func _pages() -> void:
 	_fresh("pages")
 	StampBook.sync([StampBook.RULE.opens_after])
 	for level: String in ["the-falls", "long-way-home"]: StampBook.finished(level + "@1", true)
-	var total := Registry.offered_keys().size()
+	var total := Registry.shared_keys().size()
 	for screen: String in SCREENS:
 		root.size = SCREENS[screen]
 		root.content_scale_size = SCREENS[screen]

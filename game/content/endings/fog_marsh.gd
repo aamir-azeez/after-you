@@ -53,7 +53,7 @@ const COLLAR_B := [RX + 0.77 * S, -0.3 + 2.3 * S, -5.2 + 1.14 * S]
 ## The climb: the rocket rises straight up at its built size, out of the top of the frame, in CLIMB seconds. The view stays as close as
 ## it was at the launch (same size) and only tilts up to follow it, so the beacon leaves the top at about half the climb and the foot last.
 ## How long the fuelling runs, from the fog lifting to the tank being full (the happy beat at the foot of the steps; tests/test_ending_marsh.gd checks it).
-const PUMP_FOR := 10.2
+const PUMP_FOR := 10.25
 const CLIMB := 5.2
 const SKY := [RX, 16.0, -5.2]
 const LIFT_VIEW := [RX, 8.0, -5.2]
@@ -120,12 +120,14 @@ const DATA := {
 		"smoke_pad": {"shape": "cloud", "size": [1.7], "count": 18, "spread": [3.0, 0.35, 2.7], "color": "f1ece2", "alpha": 0.0, "scale": 0.3, "at": [RX, 0.55, -5.2]},
 		"smoke_up": {"shape": "cloud", "size": [1.4], "count": 16, "spread": [1.9, 1.0, 1.7], "color": "ece7dc", "alpha": 0.0, "scale": 0.3, "at": [RX, 1.2, -5.2]},
 	},
+	# In by the rocket's door.
+	"touches": [["pips", "rocket"]],
 	"steps": [
 		# The fog clears (the player does that) as the pips walk back over the bridge from where the level left them.
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
 		{"do": "camera", "who": "carrier", "track": true, "size": 6.0, "time": 1.0},
-		{"do": "walk", "who": "other", "via": [[1.35, 0.0, -6.7], [1.35, 0.0, -2.7]], "to": [1.9, 0.0, 0.25], "together": true},
-		{"do": "walk", "who": "carrier", "via": [[0.9, 0.0, -6.6], [0.9, 0.0, -2.8]], "to": [1.0, 0.0, 0.25]},
+		{"do": "walk", "who": "other", "via": [[1.45, 0.0, -6.7], [1.45, 0.0, -2.7]], "to": [1.9, 0.0, 0.25], "together": true},
+		{"do": "walk", "who": "carrier", "via": [[1.15, 0.0, -6.6], [1.15, 0.0, -2.8]], "to": [1.0, 0.0, 0.25]},
 		{"do": "camera", "at": [1.17, 0.5, 0.05], "size": 5.5, "time": 0.8},
 		{"do": "wait", "time": 0.7},
 		# The soggy pipsport, set on the stamp desk.
@@ -150,7 +152,7 @@ const DATA := {
 		{"do": "prop", "id": "stamp", "to": [-0.6, 1.2, 0.3], "alpha": 0.0, "time": 0.45, "ease": "out"},
 		{"do": "wait", "time": 0.7},
 		# Both hold it up.
-		{"do": "move", "who": "carrier", "to": [0.65, 0.0, 0.25], "time": 0.5},
+		{"do": "move", "who": "carrier", "to": [0.68, 0.0, 0.25], "time": 0.5},
 		{"do": "move", "who": "other", "to": [1.7, 0.0, 0.25], "time": 0.5},
 		{"do": "camera", "at": [1.0, 1.0, 0.15], "size": 4.2, "time": 0.7},
 		{"do": "prop", "id": "pipsport", "to": [1.17, 1.5, 0.25], "time": 0.6, "arc": 0.15},
@@ -159,12 +161,12 @@ const DATA := {
 		{"do": "face", "who": "other", "toward": "carrier"},
 		{"do": "pose", "who": "carrier", "face": "joy", "for": 2.0, "hop": 0.5, "cheer": true},
 		{"do": "pose", "who": "other", "face": "joy", "for": 2.0, "hop": 0.5, "cheer": true},
-		{"do": "move", "who": "carrier", "to": [0.65, 0.0, 0.25], "time": 0.5, "arc": 0.5},
+		{"do": "move", "who": "carrier", "to": [0.68, 0.0, 0.25], "time": 0.5, "arc": 0.5},
 		{"do": "move", "who": "other", "to": [1.7, 0.0, 0.25], "time": 0.5, "arc": 0.5},
 		{"do": "wait", "time": 0.7},
 		{"do": "pose", "who": "carrier", "hop": 0.5},
 		{"do": "pose", "who": "other", "hop": 0.5},
-		{"do": "move", "who": "carrier", "to": [0.65, 0.0, 0.25], "time": 0.5, "arc": 0.5},
+		{"do": "move", "who": "carrier", "to": [0.68, 0.0, 0.25], "time": 0.5, "arc": 0.5},
 		{"do": "move", "who": "other", "to": [1.7, 0.0, 0.25], "time": 0.5, "arc": 0.5},
 		{"do": "wait", "time": 0.7},
 		{"do": "pose", "who": "carrier", "hop": 0.5},
@@ -228,10 +230,10 @@ const DATA := {
 		{"do": "face", "who": "other", "toward": [3.1, 0.0, -2.8]},
 		{"do": "wait", "time": 0.1},
 		# One pip after the other: the second sets off a moment after the first, by a different lane.
-		{"do": "walk", "who": "carrier", "via": [[1.2, 0.0, -0.9], [2.4, 0.0, -1.4], [3.1, 0.0, -2.85], [3.2, 0.06, -2.85], [3.66, 0.06, -2.85], [4.5, -0.26, -2.85], [4.74, -0.26, -2.85], [4.8, -0.3, -2.85], [6.2, -0.3, -2.5]], "to": [RX + 0.9, -0.3, -2.9], "together": true},
+		{"do": "walk", "who": "carrier", "via": [[1.2, 0.0, -0.9], [2.4, 0.0, -1.4], [2.75, 0.0, -2.4], [3.1, 0.0, -2.85], [3.2, 0.06, -2.85], [3.66, 0.06, -2.85], [4.5, -0.26, -2.86], [4.72, -0.26, -2.93], [4.92, -0.3, -3.12], [5.4, -0.3, -3.12], [6.2, -0.3, -2.7]], "to": [RX + 0.9, -0.3, -2.9], "together": true},
 		{"do": "wait", "time": 1.0},
 		{"do": "sound", "cue": "ending_glug"},
-		{"do": "walk", "who": "other", "via": [[2.0, 0.0, -0.1], [2.7, 0.0, -1.2], [3.1, 0.0, -2.85], [3.2, 0.06, -2.85], [3.66, 0.06, -2.85], [4.5, -0.26, -2.85], [4.74, -0.26, -2.85], [4.8, -0.3, -2.85], [6.2, -0.3, -2.5]], "to": [RX - 0.7, -0.3, -2.9]},
+		{"do": "walk", "who": "other", "via": [[2.0, 0.0, -0.1], [2.7, 0.0, -1.2], [2.75, 0.0, -2.4], [3.1, 0.0, -2.85], [3.2, 0.06, -2.85], [3.66, 0.06, -2.85], [4.5, -0.26, -2.86], [4.72, -0.26, -2.93], [4.92, -0.3, -3.12], [5.4, -0.3, -3.12], [6.2, -0.3, -2.7]], "to": [RX - 0.7, -0.3, -2.9]},
 		{"do": "pose", "who": "carrier", "face": "joy", "for": 1.4, "hop": 0.5},
 		{"do": "move", "who": "carrier", "to": [RX + 0.9, -0.3, -2.9], "time": 0.5, "arc": 0.45},
 		{"do": "wait", "time": 0.6},

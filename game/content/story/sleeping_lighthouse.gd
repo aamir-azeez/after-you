@@ -7,8 +7,11 @@ const SEA := {"kind": "sea", "at": [250, 0], "width": 60000, "depth": 60000, "y"
 const SAND := {"kind": "bank", "rect": [-1760, -30, -1390, 190], "surface": "harbour", "height": 3, "top": "f2dc9a", "side": "d9b977"}
 const STEPS := {"kind": "story_bit", "model": "story_bits", "part": "stone_steps", "at": [-1700, 62], "y": 3, "surface": "harbour", "rot": 65, "size": 1.3}
 const ROCK := {"kind": "rock", "at": [-1558, 128], "y": 3, "surface": "harbour", "size": 0.55}
-## On the keep's roof, on the side the camera sees.
-const GULL := {"kind": "gull", "at": [1808, -558], "y": 376, "surface": "tower", "rot": -30, "size": 1.6, "wall": true, "holds": ["*"], "stands_for": "gull"}
+## Where the keep's foot stands (cm; the dressing's "lighthouse_foot" anchor), and the gull on its roof, on the side the camera
+## sees: where its films have it.
+const KEEP := [1818, 13.5, -596]
+const PERCH = preload("res://content/endings/lighthouse_film_1.gd").PERCH
+const GULL := {"kind": "gull", "at": [KEEP[0] + PERCH[0] * 100, KEEP[2] + PERCH[2] * 100], "y": KEEP[1] + PERCH[1] * 100, "surface": "tower", "rot": -30, "size": 1.6, "as_put": true, "holds": ["*"], "stands_for": "gull"}
 const ELDER := {"at": [-1624, 98], "y": 3, "surface": "harbour", "yaw": 50}
 
 const DATA := {

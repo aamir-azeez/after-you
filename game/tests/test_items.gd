@@ -78,7 +78,7 @@ func _run() -> void:
 	var items: RefCounted = Items.new()
 	Items.use_shared(items)
 	_table(items)
-	_buttons()
+	await _buttons()
 	await _card(items, online)
 	await _name_card(online)
 	await _store_cards()
@@ -118,6 +118,26 @@ func _buttons() -> void:
 	_check(button.get_meta(ItemButton.STATE) == "busy" and button.disabled, "Busy takes no taps")
 	ItemButton.paint(button, {"action": "Save", "item": Items.NAME_TAG, "have": 1, "blocked": true})
 	_check(button.get_meta(ItemButton.STATE) == "blocked" and not button.disabled, "Blocked greys and still takes the tap")
+	button.queue_free()
+	for have: int in [1, 12, 1000]: await _price_fits(have)
+
+## What is drawn of the cost and of the count under it is clear of each other and inside the shortest button that shows
+## them, as far from its top as from its bottom.
+func _price_fits(have: int) -> void:
+	var button := Button.new()
+	root.add_child(button)
+	button.size.y = 50.0
+	ItemButton.paint(button, {"action": "Ask", "item": Items.WHISTLE, "have": have, "font_size": 17})
+	await _frames(2)
+	var feet := {}
+	for part: String in ["ItemCost", "ItemHave"]:
+		var label := button.find_child(part, true, false) as Label
+		feet[part] = label.global_position.y - button.global_position.y + label.get_theme_font("font").get_ascent(label.get_theme_font_size("font_size"))
+		_check(button.get_global_rect().encloses(Rect2(label.global_position.x, button.global_position.y, label.size.x, 1.0)), "%s is as wide as the button holds with %d" % [part, have])
+	var over: float = feet.ItemCost - ItemButton.COST_SIZE * ItemButton.Price.DRAWN
+	var under: float = button.size.y - feet.ItemHave - ItemButton.HAVE_SIZE * ItemButton.Price.TAIL
+	_check(over >= 3.9 and absf(over - under) <= 0.5, "As much room over the cost as under the count's tail: %.1f and %.1f" % [over, under])
+	_check(feet.ItemHave - ItemButton.HAVE_SIZE * ItemButton.Price.DRAWN - feet.ItemCost >= 2.9, "The count is clear of the cost")
 	button.queue_free()
 
 func _card(items: RefCounted, online: Online) -> void:

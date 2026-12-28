@@ -16,7 +16,8 @@ static func of(key: String) -> Dictionary:
 	return Witness._json(JSON.parse_string(FileAccess.get_file_as_string("res://tests/routes/bonk/%s.json" % key)))
 
 func _initialize() -> void:
-	var keys := Registry.offered_keys()
+	# Bonk routes are two players' turns: a solo only level has its own suite.
+	var keys := Registry.shared_keys()
 	for index in range(keys.size()):
 		if index % SUITES == _part(): _level(keys[index])
 	print("PIP BONK ROUTES %d: %d checks, %d failures" % [_part() + 1, checks, failures])

@@ -18,9 +18,11 @@ const HoseRun = preload("res://presentation/kit/hose_run.gd")
 const Gull = preload("res://presentation/kit/gull.gd")
 const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
 const EndingSet = preload("res://presentation/kit/ending_set.gd")
+const SchoolSet = preload("res://presentation/kit/school_set.gd")
 const InkCircle = preload("res://presentation/kit/ink_circle.gd")
 const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
@@ -66,12 +68,14 @@ const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.4
 const HUNG := ["ivy", "shelf", "frame", "basket"]
 ## Kinds that are only light lying on whatever is under them.
 const GLOWS := ["light_pool"]
+## Kinds in the air: nothing under them holds them up.
+const FLIES := ["butterfly"]
 ## Kinds set into what the world builds (a falls pouring through the gorge
 ## wall, the wheel turning in the mill's race, the Lighthouse's keep built with its gallery deck, a jetty over the water): they stand where they are put.
 const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "pier", "lighthouse", "stream", "sea", "stamp_print"]
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
-const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1}
+const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1, "far_hill": 0.4}
 ## Kinds that float on water rather than stand on its bed.
 const FLOATS := ["boat", "raft"]
 ## Kinds on a pole that may stand in water with no ground under them: given
@@ -83,14 +87,14 @@ const WADERS := {"post": 0.11, "post_box": 0.07}
 ## Kinds that may stand out in open water on purpose, down to its bed (a
 ## boat floats on it, a pole wades): landmarks of a marsh or a shore. Any
 ## other kind rests on ground.
-const IN_WATER := ["windmill", "stilt_hut", "sunken_boat", "dead_tree", "reed_bed", "reeds", "rock"]
+const IN_WATER := ["windmill", "stilt_hut", "sunken_boat", "dead_tree", "reed_bed", "reeds", "rock", "far_hill"]
 
 ## Whether a kind may stand out in open water (IN_WATER, FLOATS, WADERS).
 static func stands_in_water(kind: String) -> bool:
 	return kind in IN_WATER or kind in FLOATS or WADERS.has(kind)
 ## Flat kinds that cover a patch of floor (rugs, and paths of stones or
 ## boards): small markers on the floor keep off them (island_world.floor_covers).
-const FLOOR_COVERS := ["rug", "path"]
+const FLOOR_COVERS := ["rug", "path", "chalk"]
 ## A bank's top layer: this thick (metres), its top face half of it above the
 ## bank's height, so it never shares a depth with the bank's sides.
 const BANK_LAYER := 0.03
@@ -142,7 +146,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"rug", "path": half = Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 200.0; height = 0.018
 		"sea": half = Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 200.0; height = 0.01
 		"stamp_print": half = Vector2.ONE * float(spec.get("width", 20)) / 200.0; height = 0.002
-		"planter": half = Vector2(float(spec.get("width", 120)), float(spec.get("depth", 40))) / 200.0; height = 0.45 * s
+		"planter": half = Vector2(float(spec.get("width", 120)), float(spec.get("depth", 40))) / 200.0 + Vector2(0, 0.065 * s); height = 0.45 * s
 		"basket": radius = 0.16 * s; height = 0.34 * s
 		"ivy": radius = 0.07 * s; height = 0.0
 		"boat": half = Vector2(0.62, 0.26) * s; height = 0.4 * s
@@ -173,7 +177,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"dead_tree": radius = 0.89 * s; height = 3.5 * s
 		"reed_bed": radius = 0.75 * s; height = 1.47 * s
 		"post_box": radius = 0.2 * s; height = 1.19 * s
-		"reeds": radius = 0.16 * s; height = 0.78 * s
+		"reeds": radius = 0.21 * s; height = 0.78 * s
 		"stamp_desk": half = Vector2(0.38, 0.24) * s; height = 0.87 * s
 		"ink_circle": radius = InkCircle.radius_of(spec); height = 0.0
 		"ink_steps":
@@ -199,6 +203,10 @@ static func extent(spec: Dictionary) -> Dictionary:
 			var rect := Rect2(from.min(to), Vector2.ZERO).expand(from.max(to)).grow(width * 0.5)
 			var tall := 0.52 * s if kind == "star_fence" else 0.38 * s if kind == "fence" else 0.5 * s if kind == "hedge" else STONE_WALL_HEIGHT if kind == "stone_wall" else float(spec.get("height", 120)) / 100.0
 			return {"rect": rect, "height": tall, "base": float(spec.get("y", 0)) / 100.0, "flat": false}
+	if SchoolSet.has(kind):
+		var school := SchoolSet.size(spec, s)
+		half = Vector2(school.x, school.y)
+		height = school.z
 	if SpaceSet.has(kind):
 		var space := SpaceSet.size(spec, s)
 		half = Vector2(space.x, space.y)
@@ -381,8 +389,10 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"wall": _wall(root, _point(spec.from), _point(spec.to), float(spec.get("height", 120)) / 100.0, float(spec.get("thickness", 12)) / 100.0, spec.get("color", "efe2c4"))
 		_ when SpaceSet.has(kind): SpaceSet.build(root, spec, s, lit)
 		_:
-			root.free()
-			return null
+			if not SchoolSet.has(kind):
+				root.free()
+				return null
+			SchoolSet.build(root, spec, s)
 	# Standing in water: its pole runs on down to the bed.
 	var wade := float(spec.get("wade", 0)) / 100.0
 	if wade > 0.0 and WADERS.has(kind):
@@ -446,6 +456,8 @@ static func _story_bit(root: Node3D, spec: Dictionary, s: float) -> void:
 	var node: Node3D = Models.moving(path, part, colors, root, false) if spec.has("name") else Models.still(path, part, colors, root, false)
 	if spec.has("name"): node.name = str(spec.name)
 	var made: Transform3D = Models.transform(path, part)
+	var seats: Dictionary = LazyScripts.fetch("res://presentation/kit/story_bits.gd").SEATS if str(spec.get("model", BIT_MODEL)) == BIT_SET else {}
+	if seats.has(part): node.set_meta(SpiritIdle.SEAT, seats[part])
 	# Only the story set's parts keep their place beside each other; a part borrowed from another model stands on the spot.
 	node.transform = Transform3D(made.basis.scaled(Vector3.ONE * s), made.origin * s if str(spec.get("model", BIT_MODEL)) == BIT_SET else Vector3.ZERO)
 

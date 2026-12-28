@@ -27,7 +27,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	var open: Array[String] = []
 	for key: String in Registry.keys():
-		if Registry.is_journey(key) and OpenTurns.pinned(Registry.definition(key)): open.append(key)
+		if Registry.is_journey(key) and not Registry.solo_only(key) and OpenTurns.pinned(Registry.definition(key)): open.append(key)
 	_check(open.size() >= 3 and "long-way-home@3" in open and "conservatory@2" in open, "Every open turns chapter is checked: %s" % [open])
 	for key: String in open:
 		await _first_turn(key)

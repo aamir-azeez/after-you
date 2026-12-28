@@ -9,6 +9,9 @@ extends RefCounted
 ## server has answered it (wardrobe_client.gd _send_whistles). So a whistle is never gone without its hint, a spend sent twice is
 ## answered once, and one blown offline goes as soon as a menu or a level reaches the server.
 ##
+## A gift (the item table's "gifts") works the other way round: give() adds it to the count at once, once per player, and it
+## waits here under its key until the server has given it too, whose count has it from then on.
+##
 ## Hints heard are kept per run of a level ("solo|<chapter>" until it starts over, "room|<room id>") and place in it (stage and
 ## role): how many of that list's steps, from the first.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -21,14 +24,15 @@ const MAX_SCOPES := 8
 ## Runs whose hints are kept; the one longest without a whistle goes first.
 const MAX_RUNS := 64
 const KEY := "^[a-f0-9]{32}$"
+const OFF := -1
 
 static var _shared: RefCounted
 
 var path := PATH
-## () -> {server, owner} of the signed-in player, or {} (Main._names_scope, or a solo level's own, services/level_shop.gd).
+## () -> {server, owner} of the signed-in player, or {} (Main._names_scope, or a solo level's own, presentation/level_account.gd).
 var scope_source: Callable
-## scope -> {"have": the server's last count (absent until it answers), "waiting": [keys, oldest first],
-## "heard": {run: {place: steps}}}
+## scope -> {"have": the server's last count (absent until it answers, OFF with items off), "waiting": [keys, oldest first],
+## "heard": {run: {place: steps}}, "gifts": {gift id: its key, or "" once the server has given it}}
 var _scopes := {}
 ## Keys made since the app opened and not sent yet: the receipt of any other may be an old one.
 var _unsent := {}
@@ -55,7 +59,7 @@ static func _key(server: String, owner: String) -> String:
 	return server.strip_edges().trim_suffix("/") + "|" + owner
 
 func _entry(server: String, owner: String) -> Dictionary:
-	return _scopes.get(_key(server, owner), {"waiting": [], "heard": {}})
+	return _scopes.get(_key(server, owner), {"waiting": [], "heard": {}, "gifts": {}})
 
 ## The key of whoever plays now: the local scope's while nobody is signed in.
 func _my_key() -> String:
@@ -68,6 +72,9 @@ func _mine() -> Dictionary:
 
 static func _held(entry: Dictionary) -> int:
 	var have := int(entry.have) if entry.has("have") else int(Items.row(Items.WHISTLE).get("start", 0))
+	if have == OFF: return 0
+	for id: String in entry.gifts:
+		if not str(entry.gifts[id]).is_empty(): have += int(Items.gift(id).get(Items.WHISTLE, 0))
 	return maxi(0, have - entry.waiting.size())
 
 ## How many this player can still blow.
@@ -86,7 +93,7 @@ func heard(run: String, place: String) -> int:
 func blow(run: String, place: String) -> bool:
 	if count() < 1: return false
 	var entry := _mine().duplicate(true)
-	var key := Crypto.new().generate_random_bytes(16).hex_encode()
+	var key := _new_key()
 	entry.waiting.append(key)
 	var places: Dictionary = entry.heard.get(run, {})
 	places[place] = int(places.get(place, 0)) + 1
@@ -97,6 +104,19 @@ func blow(run: String, place: String) -> bool:
 	_unsent[key] = true
 	return true
 
+static func _new_key() -> String:
+	return Crypto.new().generate_random_bytes(16).hex_encode()
+
+## Gives the item table's gift `id` ("" for none), once: again changes nothing.
+func give(id: String) -> void:
+	if id.is_empty() or given(id): return
+	var entry := _mine().duplicate(true)
+	entry.gifts[id] = _new_key()
+	if _put(_my_key(), entry): _unsent[entry.gifts[id]] = true
+
+func given(id: String) -> bool:
+	return _mine().gifts.has(id)
+
 ## The level starts over: its hints are asked for afresh.
 func forget_run(run: String) -> void:
 	if not _mine().heard.has(run): return
@@ -104,13 +124,14 @@ func forget_run(run: String) -> void:
 	entry.heard.erase(run)
 	_put(_my_key(), entry)
 
-## A player is signed in: what was blown and heard before anybody was is theirs.
+## A player is signed in: what was blown, heard and given before anybody was is theirs.
 func adopt(server: String, owner: String) -> void:
 	var local := _key("", "")
 	if owner.is_empty() or not _scopes.has(local): return
 	var before: Dictionary = _scopes[local]
 	var entry := _entry(server, owner).duplicate(true)
 	entry.waiting.append_array(before.waiting)
+	entry.gifts.merge(before.gifts)
 	for run: String in before.heard:
 		var places: Dictionary = entry.heard.get(run, {})
 		for place: String in before.heard[run]: places[place] = maxi(int(places.get(place, 0)), int(before.heard[run][place]))
@@ -126,6 +147,13 @@ func adopt(server: String, owner: String) -> void:
 func waiting(server: String, owner: String) -> Array:
 	return _entry(server, owner).waiting.duplicate()
 
+## The gifts the server has not given yet: id -> key.
+func gifts_waiting(server: String, owner: String) -> Dictionary:
+	var gifts: Dictionary = _entry(server, owner).gifts.duplicate()
+	for id: String in gifts.keys():
+		if gifts[id] == "": gifts.erase(id)
+	return gifts
+
 ## `key` is about to be sent: whether this is surely its first time.
 func first_send(key: String) -> bool:
 	return _unsent.erase(key)
@@ -133,14 +161,16 @@ func first_send(key: String) -> bool:
 ## The server has answered `key` for good.
 func settle(server: String, owner: String, key: String) -> void:
 	var entry := _entry(server, owner).duplicate(true)
-	if not key in entry.waiting: return
-	entry.waiting.erase(key)
+	var gift: Variant = entry.gifts.find_key(key)
+	if gift != null: entry.gifts[gift] = ""
+	elif key in entry.waiting: entry.waiting.erase(key)
+	else: return
 	_put(_key(server, owner), entry)
 
 ## The server's count changed (services/items.gd), or items went off for this player (none then).
 func note(server: String, owner: String) -> void:
 	var items: RefCounted = Items.shared()
-	var have: int = items.count(server, owner, Items.WHISTLE) if items.enabled(server, owner) else 0
+	var have: int = items.count(server, owner, Items.WHISTLE) if items.enabled(server, owner) else OFF
 	var now := _entry(server, owner)
 	if now.has("have") and int(now.have) == have: return
 	var entry := now.duplicate(true)
@@ -175,7 +205,7 @@ func _load() -> void:
 	var plain := RegEx.create_from_string(KEY)
 	for key: String in parsed.scopes:
 		var kept: Variant = parsed.scopes[key]
-		if not key.contains("|") or not kept is Dictionary or (kept.has("have") and not _whole(kept.have)) or not kept.get("waiting") is Array or not kept.get("heard") is Dictionary: continue
+		if not key.contains("|") or not kept is Dictionary or (kept.has("have") and not _whole(kept.have) and not Typed.equal(kept.have, OFF)) or not kept.get("waiting") is Array or not kept.get("heard") is Dictionary: continue
 		var heard_here := {}
 		for run: String in kept.heard:
 			if not kept.heard[run] is Dictionary: continue
@@ -183,7 +213,10 @@ func _load() -> void:
 			for place: String in kept.heard[run]:
 				if _whole(kept.heard[run][place]): places[place] = int(kept.heard[run][place])
 			heard_here[run] = places
-		_scopes[key] = {"waiting": kept.waiting.filter(func(each: Variant) -> bool: return each is String and plain.search(each) != null), "heard": heard_here}
+		_scopes[key] = {"waiting": kept.waiting.filter(func(each: Variant) -> bool: return each is String and plain.search(each) != null), "heard": heard_here, "gifts": {}}
+		var gifts: Variant = kept.get("gifts", {})
+		for id: Variant in gifts if gifts is Dictionary else {}:
+			if gifts[id] is String and (gifts[id] == "" or plain.search(gifts[id]) != null): _scopes[key].gifts[str(id)] = gifts[id]
 		if kept.has("have"): _scopes[key].have = int(kept.have)
 
 static func _whole(value: Variant) -> bool:

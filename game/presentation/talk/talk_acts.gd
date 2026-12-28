@@ -31,6 +31,8 @@ var other: Callable
 var sticker: Callable
 ## (0 to 1): a small shake of the view.
 var shake: Callable
+## (a spot's name): the view goes to look there.
+var glance: Callable
 ## (place) -> rocks what stands at that place of the talk file.
 var rock: Callable
 ## What is still to come, as written; "start": seconds from the line's first word, before 0 while the words wait.
@@ -82,6 +84,9 @@ func line(acts: Array, speaker: String, plan: Dictionary = {}, text: String = ""
 	# Nobody's tag starts before one of theirs written earlier.
 	var after := {}
 	for act: Dictionary in acts:
+		if act.do == TalkActions.GLANCE:
+			_left.append(act.merged({"start": TalkVoice.due(plan, text, int(act.at)) if not plan.is_empty() else 0.0}))
+			continue
 		var start := 0.0
 		var lead := 0.0
 		for doer: Dictionary in _doers(act):
@@ -103,7 +108,7 @@ func reached(at: float) -> void:
 	var next := 0
 	while next < _left.size():
 		var act: Dictionary = _left[next]
-		var ids := _ids(act)
+		var ids := [] if act.do == TalkActions.GLANCE else _ids(act)
 		if at >= float(act.start) and not ids.any(func(id: String) -> bool: return id in held or _landing(id)):
 			if not act.has("shown") and other.is_valid() and ids.any(func(id: String) -> bool: return id != _speaker and other.call(id)):
 				# The words stand still until the view is there, and so does this.
@@ -126,10 +131,17 @@ func word() -> void:
 ## The rest of the line came at once, by a tap: what was still to come is not made up for, whoever would have ended in a pose stands in it.
 func through() -> void:
 	var last := {}
-	for act: Dictionary in _left: last[act.who] = act
+	for act: Dictionary in _left:
+		if act.do != TalkActions.GLANCE: last[act.who] = act
 	_left = []
 	for act: Dictionary in last.values(): _play(act, true)
 	_heard()
+
+## `id` is at once where doing `action` would have left it for good (a row's "rest"); nothing for any other action.
+func settle(id: String, action: String) -> void:
+	var row := TalkActions.row(id, action)
+	var stands := _stands(id)
+	if row.has("rest") and stands != null and stands.has_method("settle"): stands.settle(row)
 
 ## The talk is over, skipped or left: everyone goes back to standing.
 func stop() -> void:
@@ -205,19 +217,25 @@ static func _short_of(row: Dictionary, room: float, tall: float) -> Dictionary:
 		return [key[0], pose])}, true)
 
 func _play(act: Dictionary, over: bool) -> void:
+	# A tap that brought the whole line leaves no time to look.
+	if act.do == TalkActions.GLANCE:
+		if not over and not reduced and glance.is_valid(): glance.call(str(act.to))
+		return
 	for doer: Dictionary in _doers(act):
 		var id: String = doer.id
 		var row: Dictionary = doer.row
-		if str(act.who).is_empty() and not over and sticker.is_valid(): sticker.call(row)
+		# Whoever sits down takes its time over it, however quick the tap was.
+		var skips := over and not row.has("rest")
+		if str(act.who).is_empty() and not skips and sticker.is_valid(): sticker.call(row)
 		if doer.stands == null:
 			# Only heard, over the whistle.
-			if not over: _land(row.merged({"shake": 0.0}, true), id, [], _line)
-		elif not over or bool(row.get("hold", false)):
+			if not skips: _land(row.merged({"shake": 0.0}, true), id, [], _line)
+		elif not skips or bool(row.get("hold", false)):
 			_look(id, doer.aim)
 			if id not in _busy: _busy.append(id)
 			if id not in _started: _started.append(id)
 			if not over and not reduced and bool(row.get("rocks", false)) and rock.is_valid(): rock.call(str(act.to))
-			doer.stands.do_action(row, doer.at if row.has("play") else doer.aim, _land.bind(row, id, doer.ids, _line), reduced, over)
+			doer.stands.do_action(row, doer.at if row.has("play") else doer.aim, _land.bind(row, id, doer.ids, _line), reduced, skips)
 
 ## An action lands: its sound, its shake, and what it makes its target do. None of it with Reduce motion, where nothing moves.
 func _land(row: Dictionary, by: String, ids: Array, asked: int) -> void:

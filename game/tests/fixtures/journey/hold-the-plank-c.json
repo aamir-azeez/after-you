@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "2fe02b45b68a76b2f52b6ea88a62d7646f686c2f53798c2b25e7567d3db8bdef",
+	"completed": false,
+	"definition_hash": "c1c4059df77d52a4fe4563e7d3c94aa627e5ab07e87c463e6905a3b6c7801517",
+	"duration_ticks": 316,
+	"final_state_hash": "5deb3b949402bc760a7d49a238197c826c3a893ab1aeb6aea200525f55de418b",
+	"handoff_hash": "8c872f397150e57de05787f173fbe52be58c3fec0bf52dc3858ae9089677ddf3",
+	"handoff_tick": 73,
+	"level_id": "pip-school",
+	"level_version": 1,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQj8AgAAGGQAAj8ANABkAgAZpgFkAAQAZAIAMobPBkL0+sdN0VcOeNnHAb11bKRPVtgWlDW0cdpMFWipN9Kfooxv2cXL/MNozzV0z1BLeWyCo9yi4X/IlqmSKDVRWq6l9hyhpgNZmd3QMhcprBgmc89OTrXmg8ohbDq4HERPWCG4QNt0HJTt3y3Dpy/LA/p6Yv/J0JBcCAY6LIff",
+	"player_slot": "p0",
+	"recording_hash": "4dd47e9a637661721bd99a9b7f1c9ba844162b6fa75eeaf0daf21c1b6fee4984",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "92f831d4a48518b7a15780f7da68b9f0b20ad121bb6415e876e622aff1d97e29",
+	"stage_id": "hold-the-plank",
+	"stage_version": 1,
+	"start_hash": "619215ebbe8db93e092daeda2b1ef796a9a992af181212a0c52033a056e6e570",
+	"tick_rate": 30
+}

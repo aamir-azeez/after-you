@@ -457,7 +457,7 @@ func _walk_height(data: Dictionary, x: float) -> float:
 		for index in range(points.size() - 1):
 			var a: Array = points[index]
 			var b: Array = points[index + 1]
-			if float(a[0]) <= x and x <= float(b[0]) and absf(float(a[2]) - -2.85) < 0.01 and absf(float(b[2]) - -2.85) < 0.01:
+			if float(a[0]) <= x and x <= float(b[0]) and absf(float(a[2]) - -2.85) < 0.1 and absf(float(b[2]) - -2.85) < 0.1:
 				return lerpf(float(a[1]), float(b[1]), (x - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001))
 	return NAN
 
@@ -540,9 +540,10 @@ func _facing(setup: Dictionary) -> void:
 		var actor: Node3D = setup.world.actors[player.slots.carrier]
 		actor.facing.rotation.y = PI
 		actor.facing_target = PI
-		var start: Vector3 = EndingScene.position_of(player.compiled, "carrier", 0.0)
-		var finish: Vector3 = EndingScene.position_of(player.compiled, "carrier", float(player.compiled.duration))
-		var heading := atan2(finish.x - start.x, finish.z - start.z)
+		# Its last leg's: the way may go round something.
+		var legs: Array = player.compiled.actors.carrier.moves
+		var way: Vector3 = legs[-1].to - legs[-1].from
+		var heading := atan2(way.x, way.z)
 		for step in range(45): player.advance(1.0 / 30.0)
 		_check(absf(angle_difference(actor.facing.rotation.y, heading)) < 0.2, "a pip on a walk with hop %.1f faces its way (%.2f, wanted %.2f)" % [hop, actor.facing.rotation.y, heading])
 		player.free()

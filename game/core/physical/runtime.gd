@@ -76,7 +76,7 @@ const SHARED_BALL_RULES := OpenControls.SHARED_BALL_RULES
 ## descriptor's "water"). Beside the definition, like stage_catalog.gd
 ## tall_stones, so no definition hash moves; test_footing checks it against
 ## the descriptors.
-const WATER_CHAPTERS := ["turn-of-the-tide", "the-falls", "fog-marsh"]
+const WATER_CHAPTERS := ["turn-of-the-tide", "the-falls", "fog-marsh", "pip-school"]
 ## Open turns: how long (ticks) a crossing whose gate lets go keeps its floor
 ## before it shuts, the same for every crossing in every level without a ball
 ## (_close_slowly; the worlds flash its edges meanwhile, kit/closing_warning.gd):
@@ -1767,6 +1767,10 @@ func _in_goal(player: Dictionary, slot: String) -> bool:
 func _objective_done() -> bool:
 	if role == "b" and _open_turns(): return _at_goal(active_slot) and _goal_filled()
 	return _objective
+
+## Whether the live pip stands at the lit goal.
+func stands_at_goal() -> bool:
+	return _at_goal(active_slot)
 
 ## Open turns: whether the goal's own part holds: a ball home goal's ball in
 ## its cradle. A bell has none.

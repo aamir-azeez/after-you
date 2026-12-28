@@ -125,6 +125,7 @@ ending_play_3 3
 ending_play_4 3
 ending_reach 2
 ending_scenes 3
+ending_way 1
 energy_meter_arrival 2
 error_messages 1
 expired_games 1
@@ -134,10 +135,13 @@ face_recipes 2
 fall_effect 2
 featured_shelf 3
 feelings 2
+film_clipping 2
 film_parts 3
 film_props 1
+film_talk 2
 final_scene 3
 finished_last_room 1
+first_opening 1
 first_steps_photo_world 2
 first_steps_ui 1
 first_steps_v2 2
@@ -263,6 +267,8 @@ letter_lock 1
 letter_view 1
 level_checker 3
 level_music 2
+level_neighbours 1
+level_talk 3
 level_tools 2
 level_unlocks 2
 level_view 2
@@ -409,6 +415,8 @@ pip_bonk_routes_3 3
 pip_bonk_routes_4 1
 pip_bonk_walls 2
 pip_outfit 1
+pip_school 3
+pip_school_world 3
 platform_achievements 1
 platform_boards 3
 platform_games_bundle 2
@@ -595,11 +603,14 @@ step_seats 3
 sticker_maker 1
 stone_hops 1
 store_loading_feedback 2
+story_film_clipping 3
 story_films 2
 story_layer 2
+story_level_talk 1
 story_lint 1
 story_looks 3
 story_on 1
+story_opening 2
 story_talk_level 3
 story_talks 2
 string_line_breaks 1

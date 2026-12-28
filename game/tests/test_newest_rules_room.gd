@@ -38,7 +38,7 @@ func _run() -> void:
 ## {the rules a new run takes: a level that plays them}, over every level on offer.
 static func _levels() -> Dictionary:
 	var found: Dictionary = {}
-	for key: String in Registry.offered_keys():
+	for key: String in Registry.shared_keys():
 		var rules := Registry.preferred_rules(key)
 		if not found.has(rules): found[rules] = key
 	return found

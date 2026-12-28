@@ -44,14 +44,16 @@ const DATA := {
 		"seen_book": {"shape": "model", "model": BITS, "part": "book_wet", "colors": BIT_COLORS, "at": [0.891, 60.55, -0.789], "rot": [LEAN, TURN, 0], "shown": false},
 		"seen_ring": {"shape": "kit", "spec": RING, "at": [0.914, 60.598, -0.71], "rot": [LEAN, TURN, 0], "shown": false},
 	},
+	# In by the rocket's door, and the book in hand.
+	"touches": [["pips", "rocket"], ["keeper", "pipsport"]],
 	"steps": [
 		{"do": "actor", "id": "keeper", "clip": "work", "for": 6.6, "together": true},
 		{"do": "camera", "who": "carrier", "track": true, "size": 6.0, "time": 1.0},
 		{"do": "actor", "id": "crab", "path": [[1.12, 0.0, -6.4], [1.12, 0.0, -3.0], [-0.9, 0.0, -2.0], [-1.5, 0.0, 0.35]], "gait": "run", "speed": 1.7, "toward": [0.2, 0.0, 1.3], "together": true},
 		{"do": "wait", "time": 1.1},
 		{"do": "sound", "cue": "keeper_thump"},
-		{"do": "walk", "who": "other", "via": [[1.35, 0.0, -6.7], [1.35, 0.0, -2.7]], "to": RIGHT, "together": true},
-		{"do": "walk", "who": "carrier", "via": [[0.9, 0.0, -6.6], [0.9, 0.0, -2.8]], "to": LEFT},
+		{"do": "walk", "who": "other", "via": [[1.45, 0.0, -6.7], [1.45, 0.0, -2.7]], "to": RIGHT, "together": true},
+		{"do": "walk", "who": "carrier", "via": [[1.15, 0.0, -6.6], [1.15, 0.0, -2.8]], "to": LEFT},
 		{"do": "camera", "at": [0.5, 0.75, 0.0], "size": 3.4, "time": 0.9},
 		{"do": "face", "who": "carrier", "toward": [0.0, 0.0, -0.2]},
 		{"do": "face", "who": "other", "toward": [0.0, 0.0, -0.2]},

@@ -83,7 +83,12 @@ const PiecesWitness = preload("res://tests/pieces_witness.gd")
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
 ## Known failures: {failure id: why it is left}. Published worlds never change
 ## to clear one; a new chapter fixes its own.
-const KNOWN := {}
+const KNOWN := {
+	# The tutorial's first stage is a walk to the ring with no control, and the
+	# level is solo only (its descriptor), so no friend is left idle.
+	"pip-school@1 first-walk presses alone p0": "a walk with no control, solo only",
+	"pip-school@1 first-walk presses alone p1": "a walk with no control, solo only",
+}
 var checks := 0
 var failures := 0
 var _found: Dictionary = {}
@@ -506,10 +511,8 @@ func _props(key: String) -> void:
 			for b in range(a + 1, solid.size()):
 				var one: Dictionary = solid[a]
 				var two: Dictionary = solid[b]
-				if one.high <= two.low + 0.01 or two.high <= one.low + 0.01: continue
-				var share := PropRules.share(one, two)
 				var id := "%s props %s and %s" % [where, _prop(one.spec), _prop(two.spec)]
-				_expect(share <= PropRules.PROP_SHARE, id, "%s: the %s and the %s stand in each other (%d%% of the smaller)" % [where, _prop(one.spec), _prop(two.spec), roundi(share * 100.0)])
+				_expect(not PropRules.clash(one, two), id, "%s: the %s and the %s stand in each other (%d%% of the smaller)" % [where, _prop(one.spec), _prop(two.spec), roundi(PropRules.share(one, two) * 100.0)])
 
 ## Two controls or pieces of a stage drawn into each other on screen (a
 ## lever's knob over the housing of the lever behind it, a nest inside a
@@ -679,6 +682,10 @@ func _share_rule() -> void:
 	var apart := {"rect": Rect2(1.0, 1.0, 0.4, 0.4), "round": true}
 	_check(PropRules.share(crate, crate) > 0.99 and PropRules.share(crate, inside) > PropRules.PROP_SHARE, "Two props in one place, or one inside another, stand in each other")
 	_check(PropRules.share(crate, beside) <= PropRules.PROP_SHARE and PropRules.share(crate, apart) == 0.0, "Props that only touch, or stand apart, pass")
+	var bench := crate.merged({"low": 0.0, "high": 0.5})
+	var on_seat := crate.merged({"low": 0.25, "high": 0.3})
+	_check(PropRules.clash(bench, on_seat) and not PropRules.clash(bench, on_seat.merged({"put": true})) and not PropRules.clash(on_seat.merged({"put": true}), bench), "Only a prop set there by hand may be inside another's height")
+	_check(PropRules.clash(bench, bench.merged({"put": true})), "One set down in the same place still stands in it")
 
 static func _prop(spec: Dictionary) -> String:
 	return "%s at %s" % [spec.get("kind", "?"), _cm(spec.get("at", spec.get("from", [0, 0])))]

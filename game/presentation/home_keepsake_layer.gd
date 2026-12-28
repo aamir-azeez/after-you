@@ -137,6 +137,7 @@ static func prefetch_builders(headless: bool = false) -> void:
 static func builder_paths() -> Array[String]:
 	var paths: Array[String] = []
 	for key: String in Index.keys():
+		if not Index.data(key).released: continue
 		var path := str(Index.data(key).home_keepsake.get("builder", ""))
 		if not path.is_empty() and not paths.has(path): paths.append(path)
 	return paths
@@ -739,7 +740,7 @@ func selected_item() -> Dictionary:
 	var entry := _entry(id)
 	var item: Dictionary = _items[id]
 	return {"id": id, "name": entry.keepsake.copy.name, "line": Card.line(entry, item, together_hard), "look": item.look,
-		"together": item.together, "hard": item.hard, "top": item.top, "has_hard": entry.hard,
+		"together": item.together, "hard": item.hard, "top": item.top, "has_hard": entry.hard, "has_upgrades": entry.get("upgrades", true),
 		"top_offered": entry.hard and (together_hard or item.top), "action": _action(entry.keepsake.copy, id), "playable": playable(id)}
 
 ## The Explore button's words: its words for while it is on, when it has them.

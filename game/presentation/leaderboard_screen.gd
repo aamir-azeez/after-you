@@ -180,9 +180,9 @@ func _locked(key: String) -> bool:
 
 func _listed_keys() -> Array[String]:
 	var result: Array[String] = []
-	var keys: Array = Array(Registry.offered_keys())
+	var keys: Array = Array(Registry.shared_keys())
 	# The version just played, though no longer offered (an older room's end card).
-	if not chapter_key.is_empty() and chapter_key not in keys: keys.append(chapter_key)
+	if not chapter_key.is_empty() and chapter_key not in keys and not Registry.solo_only(chapter_key): keys.append(chapter_key)
 	for key: String in keys:
 		if Runs.board_key(key).is_empty(): continue
 		if chapter_filter.is_valid() and not chapter_filter.call(key): continue

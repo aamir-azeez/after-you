@@ -46,6 +46,8 @@ extends RefCounted
 ##             over the game's own stepping stones and logs (kit/stone_hops.gd,
 ##             laid on the body by presentation/ending_player.gd), whatever walks
 ##             it there: no second hop look, and no per-step arcs for stones.
+##   "touches": [[who, what], ...]: who is meant to be in what (somebody in a boat, a gate that closes round a post), for the
+##             check that nobody goes through anything (tests/film_clips.gd, which says what may be named). Changes nothing shown.
 ##   "strikes": {"ids": [the world's own items, goals, pads, lift stops and builds with an "id"], "up": metres, "at", "time": seconds}:
 ##             the crew flies them up out of the picture as the scene opens (a world with struck(), presentation/space_world.gd).
 ##             They are back in place when it ends.
@@ -61,7 +63,9 @@ extends RefCounted
 ##              walking pace), "hop": metres, "stride": metres, "together": true}:
 ##              the pip walks, in its own walking animation, from wherever it
 ##              stands at that moment (a level's end, the last step's end) to the
-##              point, through the `via` points in order (a stair's foot, a gap),
+##              point, round whatever stands in between (services/ending_way.gd),
+##              waiting a moment where the other pip is just going by,
+##              through the `via` points in order (a stair's foot, a gap),
 ##              taking as long as the distance takes. With a "hop" height it
 ##              goes in little hops instead (a whole hop every "stride", 0.5 m,
 ##              at 1.7 m/s): the cuter way in. The cursor moves on when it
@@ -71,7 +75,9 @@ extends RefCounted
 ##              its marks.
 ##     face:    {"who", "toward": a role or a point}
 ##     pose:    {"who", "face": a spirit_look.gd expression, "for": seconds,
-##              "rest": rest|doze|sit, "hop": seconds, "wake", "bump", "cheer", "sparkle" (the
+##              "rest": rest|doze|sit ("on": a prop of the level a pip can sit on, a
+##              chair or a post, kit/story_bits.gd SEATS: it sits there facing the way
+##              the seat does; on the ground without one), "hop": seconds, "wake", "bump", "cheer", "sparkle" (the
 ##              game's little sparkles round the pip for half a second; none under Reduce motion),
 ##              "hidden": true|false (a pip that has gone indoors, or comes out),
 ##              "fade": 0..1 over "time" ("ease"): the pip fades to that strength
@@ -173,14 +179,14 @@ extends RefCounted
 ## does while no step asks for anything, and there afterwards; one with "floats" rings the water;
 ## one that stands in the level already is "placed" with its "talker". Either is moved by:
 ##   actor:   {"id", "to": a point or "path": [points], "gait": walk|run|climb, "speed": m/s, "clip": a mood or clip it plays once
-##            there "for" seconds, "toward": what it turns to there (a role, a character's prop id or a point), "arrive": true fades
+##            there "for" seconds, or "rests": true, stays in until its next step (sat down), "toward": what it turns to there (a role, a character's prop id or a point), "arrive": true fades
 ##            it in as it sets off, "leave": true fades it out as it gets there, "parts": {a part of its model: shown or not},
-##            "together": true}. Its "steps": what it goes over (sound_cues.gd STEP_SURFACES), so its feet are heard. Points are metres from the scene's origin, like a pip's walk, and it sets off from wherever it is;
+##            "together": true}. Its "steps": what it goes over (sound_cues.gd STEP_SURFACES), so its feet are heard. With an "arc", metres high, it hops there without turning, its clip going on. Points are metres from the scene's origin, like a pip's walk, and it sets off from wherever it is;
 ##            the cursor moves on when it gets there unless "together" is true. A climb goes straight up or down facing as it did.
 ##   hurrah:  {"who": a role, or "both", "item": a prop id, "for": 1.6, "face"}: the pip is glad with a hop and a small one
 ##            after it (presentation/spirit_visual.gd HURRAH), the item held up close over its head; one it doesn't carry yet
 ##            goes up there from where it is. The cursor stays, as for a pose.
-##   lick:    {"who": a role, "for": 1}: the pip leans to what it faces and licks it once with a small round tongue
+##   lick:    {"who": a role, "for": 0.7}: the pip leans to what it faces and boops it once with the tip of its tongue (a longer one stays on it)
 ##            (presentation/spirit_visual.gd play_lick). The cursor stays, as for a pose.
 ##   talk:    {"id"}: the whole talk with that id is had here (presentation/level_talk.gd): the scene's clock stands still, and it goes
 ##            on once the talk is over or skipped, or at once when there is none or it was had before a missed jump.
@@ -198,7 +204,7 @@ extends RefCounted
 ## Shape "kit" is any prop of a dressing (kit/props.gd): {"shape": "kit", "spec": its row, with no "at", "at", "rot"}; it needs no
 ## "size", and shows or goes at once. "level" is the share of an "ink_steps" row that is printed so far, for somebody
 ## who leaves them as they walk. With "stays": true it, like any prop, is left in the level after the scene, until the stage is built again;
-## with "stays": a role it is left on that pip's back at "on" [x, y, z] from its feet and goes along with it; "talk" for a
+## with "stays": a role it is left on that pip's back at "on" [x, y, z] from its feet, turned by "rot", and goes along with it; "talk" for a
 ## kit prop or an item too.
 ## Shape "cloud" (size [radius], "count" puffs, "spread": [x, y, z] half-sizes of
 ## the box they scatter in): soft round puffs that always face the camera, in
@@ -215,6 +221,8 @@ extends RefCounted
 ## A prop of shape "shadow" is a pip's own outline, hat and all, flat and in one colour: {"shape": "shadow", "of": a role, "color": hex,
 ## "turn": degrees it shows itself from (0 its face), "at", "shown", "scale"}.
 ## A box, sphere, cylinder or cone with "flat": true is its colour exactly, no light on it: a silhouette set reads as one tone.
+## A prop with "hand": {"part": a character's arm, "at": the arm's end in its own space} is at that arm's end, however it moves,
+## while it follows that character.
 ## A prop with "on": a role is worn by that pip and moves with its body, "at" and "rot" from the pip's feet; steps leave it be.
 ## A prop of shape "model" is a part of a Blender model (kit/models.gd):
 ##   {"shape": "model", "model": res path, "part": name, "colors": {slot: hex},
@@ -230,6 +238,7 @@ const BigChange = preload("res://presentation/kit/big_change.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const Motes = preload("res://presentation/kit/motes.gd")
+const Way = preload("res://services/ending_way.gd")
 
 const ROLES := ["carrier", "other"]
 const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "paper", "ring", "outline", "rope", "cloud", "dock", "motes", "placed", "actor", "kit", "shadow"]
@@ -249,7 +258,7 @@ const HOLD := [0.0, 0.42, 0.24]
 ## A hurrah's length when the step names none, and how long its item takes up over its head.
 const HURRAH_SECONDS := 1.6
 const HURRAH_LIFT := 0.25
-const LICK_SECONDS := 1.0
+const LICK_SECONDS := 0.7
 ## What comes after a talk starts this much later, so nothing of it shows before the talk.
 const TALK_GAP := 0.01
 ## A film's way back to the camera's own place, when it has no step for it.
@@ -261,6 +270,9 @@ const BARS_OUT := 0.8
 const WALK_SPEED := 2.4
 ## A walk that hops (its "hop" height): the pace, and the stride of each hop (m/s, m).
 const HOP_WALK_SPEED := 1.7
+## How far apart two pips pass each other (m), and the longest one waits for the other to be by (s).
+const SIDE_BY_SIDE := 0.62
+const LETS_BY := 2.4
 const HOP_STRIDE := 0.5
 ## A prop riding on a pip sits this high over the pip's feet (its carried seed's height).
 const FOLLOW_LIFT := 1.06
@@ -340,6 +352,7 @@ static func check(data: Dictionary) -> String:
 		if prop.shape == "dock" and not bool(prop.get("standing", false)): return "a dock is a standing prop (prop %s)" % id
 		if bool(prop.get("standing", false)) and prop.shape not in ["model", "dock"]: return "a standing prop is a model or a dock (prop %s)" % id
 		# (with "stays": a role, "on" is instead the place on that pip it is left at)
+		if prop.has("hand") and not (prop.hand is Dictionary and not str(prop.hand.get("part", "")).is_empty() and _point(prop.hand.get("at")) is Vector3): return "prop %s has a hand with no part and place" % id
 		if prop.get("on") is String and str(prop.on) not in ROLES and not (_is_actor(props.get(str(prop.on), {})) and not str(prop.get("part", "")).is_empty()): return "prop %s is worn by a role, or a part of a character" % id
 		if prop.has("floats") and not Floats.KINDS.has(str(prop.floats)): return "prop %s floats as an unknown kind" % id
 		if prop.shape == "model":
@@ -376,6 +389,8 @@ static func check(data: Dictionary) -> String:
 			if up in seen: return "props ride each other in a loop"
 			seen.append(up)
 			up = str(props[up].get("ride", ""))
+	for touch: Variant in data.get("touches", []):
+		if not touch is Array or touch.size() != 2 or not touch.all(func(named: Variant) -> bool: return named is String and not named.is_empty()): return "a touch names who and what"
 	var hops: Variant = data.get("hops", [])
 	if not hops is Array: return "hops must be a list"
 	for row: Variant in hops:
@@ -433,6 +448,7 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 			if not step.has("who"): return "a pose needs who"
 			if step.has("face") and not SpiritLook.has(StringName(str(step.face))): return "unknown face %s" % step.face
 			if step.has("rest") and not SpiritIdle.has_pose(StringName(str(step.rest))): return "unknown rest %s" % step.rest
+			if step.has("on") and (str(step.get("rest", "")) != "sit" or str(props.get(str(step.on), {}).get("shape", "")) != "placed"): return "a pose sits on a placed prop"
 			if step.has("fade") and (float(step.fade) < 0.0 or float(step.fade) > 1.0): return "a pose's fade is from 0 to 1"
 		"camera":
 			if bool(step.get("home", false)): return ""
@@ -548,13 +564,16 @@ static func _place(player: Variant) -> Vector2:
 ## ViewFit.CAMERA_FROM when not given: a frame fits points as that angle sees them) and
 ## "lead" (seconds before the first step, 0 when not given: the player's, while the
 ## bridges the pips cross are pulled taut, with the bridge cue at 0) and
-## "stands" ({prop id: {"at", "yaw"}}: where the level's own characters stand, radians).
+## "stands" ({prop id: {"at", "yaw"}}: where the level's own characters stand, radians; "seat" {"at", "radius"} for
+## one a pip can sit on, "at" its top), "rests" ({role: {"rest", "on"}}: how a pip an earlier film left sitting rests) and
+## "way" (services/ending_way.gd: what a walk goes round; straight when not given) with "bodies" ({a character's prop id: how far
+## its body reaches}).
 static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	data = whole(data)
 	var origin: Vector3 = at.origin
 	var actors := {}
 	for role: String in ROLES:
-		actors[role] = {"start": at[role], "moves": [], "faces": [], "rests": [], "wobbles": [], "bobs": [], "facings": [], "hides": [], "alphas": [], "hurrahs": [], "licks": []}
+		actors[role] = {"start": at[role], "moves": [], "faces": [], "rests": [{"at": -INF, "rest": at.rests[role].rest, "on": at.rests[role].on}] if at.get("rests", {}).has(role) else [], "wobbles": [], "bobs": [], "facings": [], "hides": [], "alphas": [], "hurrahs": [], "licks": []}
 	var camera := {"start": at.camera, "moves": [], "start_size": float(at.camera_size), "sizes": [], "orbits": [], "tilts": [], "shakes": []}
 	var aspect := float(at.get("aspect", ViewFit.BASE.x / ViewFit.BASE.y))
 	var view: Vector3 = at.get("view", ViewFit.CAMERA_FROM)
@@ -593,18 +612,21 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				cursor += time
 			"move":
 				var actor: Dictionary = actors[step.who]
+				_off_seat(actor, cursor)
 				var target: Vector3 = actor.start + _point(step.get("by", [0, 0, 0])) if str(step.to) == "home" else origin + _point(step.to)
 				_append(actor.moves, {"at": cursor, "time": time, "ease": ease, "arc": float(step.get("arc", 0.0)), "to": target, "carried": bool(step.get("carried", false))},
 					position_of(compiled, str(step.who), cursor))
 			"walk":
 				var actor: Dictionary = actors[step.who]
+				_off_seat(actor, cursor)
 				var hop := float(step.get("hop", 0.0))
 				var pace := float(step.get("speed", HOP_WALK_SPEED if hop > 0.0 else WALK_SPEED))
 				var place: Vector3 = position_of(compiled, str(step.who), cursor)
-				var spent := 0.0
 				var stops: Array = []
 				for stop: Variant in step.get("via", []): stops.append(origin + _point(stop))
 				stops.append(actor.start if str(step.to) == "home" else origin + _point(step.to))
+				stops = _by_way(compiled, at, str(step.who), place, stops, cursor)
+				var spent := _lets_by(compiled, at, str(step.who), place, stops, pace, cursor)
 				for stop: Vector3 in stops:
 					var leg := place.distance_to(stop) / pace
 					if hop <= 0.0:
@@ -626,7 +648,13 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 			"pose":
 				var actor: Dictionary = actors[step.who]
 				if step.has("face"): actor.faces.append({"at": cursor, "until": cursor + float(step.get("for", 1.0)), "face": StringName(str(step.face))})
-				if step.has("rest"): actor.rests.append({"at": cursor, "rest": StringName(str(step.rest))})
+				if step.has("rest"):
+					var seat: Dictionary = at.get("stands", {}).get(str(step.get("on", "")), {})
+					actor.rests.append({"at": cursor, "rest": StringName(str(step.rest)), "on": seat.get("seat", {})})
+					if not seat.is_empty():
+						# Its feet's own spot is the floor under the seat; the pose lifts it onto it.
+						_append(actor.moves, {"at": cursor, "time": 0.0, "ease": ease, "arc": 0.0, "to": seat.at, "carried": true}, position_of(compiled, str(step.who), cursor))
+						actor.facings.append({"at": cursor, "toward": (seat.at as Vector3) + Vector3(sin(float(seat.yaw)), 0.0, cos(float(seat.yaw))) * 10.0})
 				for wave: String in ["wobble", "bob"]:
 					if step.has(wave): actor[wave + "s"].append({"at": cursor, "until": cursor + float(step[wave].get("for", 1.0)), "amp": float(step[wave].get("amp", 0.0)), "rate": float(step[wave].get("rate", 1.0))})
 				if step.has("hidden"): actor.hides.append({"at": cursor, "hidden": bool(step.hidden)})
@@ -700,7 +728,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				if step.has("to"):
 					_append(prop.moves, {"at": cursor, "time": time, "ease": ease, "arc": float(step.get("arc", 0.0)), "bend": _point(step.bend) if step.has("bend") else Vector3.ZERO, "to": origin + _point(step.to)}, own_position(compiled, str(step.id), cursor))
 			"actor":
-				var spent := _act_out(compiled, step, origin, cursor)
+				var spent := _act_out(compiled, step, at, cursor)
 				ends = maxf(ends, cursor + spent + float(step.get("for", 0.0)))
 				if not bool(step.get("together", false)): cursor += spent
 			"hurrah":
@@ -764,29 +792,87 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 static func _follow(rider: String, at: float, time: float, arc: float, hold: Array) -> Dictionary:
 	return {"at": at, "time": time, "ease": "inout", "arc": arc, "to": Vector3.ZERO, "follow": rider, "hold": _point(hold)}
 
+## `stops`, and the points between that go round whatever is in the way ("way" in `at`, services/ending_way.gd): things, and
+## whoever stands there at `cursor`.
+static func _by_way(compiled: Dictionary, at: Dictionary, who: String, place: Vector3, stops: Array, cursor: float) -> Array:
+	if not at.has("way"): return stops
+	var others: Array = []
+	for role: String in ROLES:
+		if role != who and not _moves_on(compiled.actors[role].moves, cursor): others.append(Way.somebody(position_of(compiled, role, cursor), Way.PIP))
+	for id: String in at.get("bodies", {}):
+		var prop: Dictionary = compiled.props[id]
+		if id != who and _shows(prop, cursor) and not _moves_on(prop.moves, cursor): others.append(Way.somebody(stands_at(compiled, id, cursor), float(at.bodies[id])))
+	var found: Array = []
+	for stop: Vector3 in stops:
+		found.append_array(at.way.stops(place, stop, others))
+		place = stop
+	return found
+
+## How long the pip `who` waits before it walks `stops` at `pace` from `cursor` on, so it is never in the other pip, who is on
+## its way as well: 0 when their ways don't meet, or when no wait up to LETS_BY parts them.
+static func _lets_by(compiled: Dictionary, at: Dictionary, who: String, place: Vector3, stops: Array, pace: float, cursor: float) -> float:
+	var other: String = ROLES[1 - ROLES.find(who)]
+	if not at.has("way") or not _moves_on(compiled.actors[other].moves, cursor): return 0.0
+	var ends: float = compiled.actors[other].moves.map(func(move: Dictionary) -> float: return float(move.at) + float(move.time)).max()
+	# As near as they are now, and as they end up, is no walk's doing.
+	var room := minf(SIDE_BY_SIDE, minf(place.distance_to(position_of(compiled, other, cursor)), (stops[-1] as Vector3).distance_to(position_of(compiled, other, ends))) - 0.02)
+	var wait := 0.0
+	while wait <= LETS_BY:
+		if not _meets(compiled, other, place, stops, pace, cursor, wait, ends, room): return wait
+		wait += 0.15
+	return 0.0
+
+static func _meets(compiled: Dictionary, other: String, place: Vector3, stops: Array, pace: float, cursor: float, wait: float, ends: float, room: float) -> bool:
+	var t := cursor
+	var here := place
+	var left := stops.duplicate()
+	while t < ends or not left.is_empty():
+		if here.distance_to(position_of(compiled, other, t)) < room: return true
+		t += 0.1
+		var step := pace * 0.1 if t > cursor + wait else 0.0
+		while step > 0.0 and not left.is_empty():
+			var leg := here.distance_to(left[0])
+			here = here.move_toward(left[0], step)
+			if leg > step: break
+			step -= leg
+			left.pop_front()
+	return false
+
+static func _shows(prop: Dictionary, t: float) -> bool:
+	var shown := false
+	for change: Array in prop.shows:
+		if float(change[0]) <= t: shown = bool(change[1])
+	return shown
+
+static func _moves_on(moves: Array, t: float) -> bool:
+	return moves.any(func(move: Dictionary) -> bool: return t >= float(move.at) and t < float(move.at) + float(move.time))
+
 ## An actor step on its prop's tracks from `cursor` on: its legs, a turn into each, its clips and its way in or out. How long
 ## it takes to get there.
-static func _act_out(compiled: Dictionary, step: Dictionary, origin: Vector3, cursor: float) -> float:
+static func _act_out(compiled: Dictionary, step: Dictionary, at: Dictionary, cursor: float) -> float:
+	var origin: Vector3 = at.origin
 	var id := str(step.id)
 	var prop: Dictionary = compiled.props[id]
 	var gait: Dictionary = GAITS[str(step.get("gait", "walk"))]
 	var pace := float(step.get("speed", gait.speed))
+	var hop := float(step.get("arc", 0.0))
 	var place := stands_at(compiled, id, cursor)
 	var spent := 0.0
-	for stop: Variant in _path(step):
-		var to: Vector3 = origin + _point(stop)
+	var stops: Array = _path(step).map(func(stop: Variant) -> Vector3: return origin + _point(stop))
+	if str(step.get("gait", "walk")) != "climb" and at.get("bodies", {}).has(id): stops = _by_way(compiled, at, id, place, stops, cursor)
+	for to: Vector3 in stops:
 		var leg := place.distance_to(to) / pace
 		if leg <= 0.0: continue
-		_turn_to(prop, to - place, cursor + spent)
-		_append(prop.moves, {"at": cursor + spent, "time": leg, "ease": "linear", "arc": 0.0, "to": prop.start + to - prop.stand}, prop.start + place - prop.stand)
+		if hop <= 0.0: _turn_to(prop, to - place, cursor + spent)
+		_append(prop.moves, {"at": cursor + spent, "time": leg, "ease": "linear", "arc": hop, "to": prop.start + to - prop.stand}, prop.start + place - prop.stand)
 		spent += leg
 		place = to
-	if spent > 0.0: prop.acts.append({"at": cursor, "until": cursor + spent, "clips": gait.clips, "pace": pace / float(gait.speed), "speed": pace})
+	if spent > 0.0 and hop <= 0.0: prop.acts.append({"at": cursor, "until": cursor + spent, "clips": gait.clips, "pace": pace / float(gait.speed), "speed": pace})
 	var there := cursor + spent
 	if step.has("steps"):
 		var every: float = FOOTFALLS[str(step.get("gait", "walk"))]
 		for foot in int(spent / every): compiled.events.append({"at": cursor + (float(foot) + 0.5) * every, "kind": "footfall", "ground": str(step.steps)})
-	if step.has("clip"): prop.acts.append({"at": there, "until": there + float(step.get("for", 2.0)), "clips": [str(step.clip)], "pace": 1.0})
+	if step.has("clip"): prop.acts.append({"at": there, "until": INF if bool(step.get("rests", false)) else there + float(step.get("for", 2.0)), "clips": [str(step.clip)], "pace": 1.0})
 	if step.has("toward"):
 		var toward := str(step.toward)
 		_turn_to(prop, (position_of(compiled, toward, there) if toward in ROLES else stands_at(compiled, toward, there) if compiled.props.has(toward) else origin + _point(step.toward)) - place, there)
@@ -846,9 +932,7 @@ static func _restore(compiled: Dictionary, at: float, now: float) -> void:
 	if wash != null: screen.tint_colors.append({"at": now, "color": wash.color})
 	for id: String in compiled.props:
 		var prop: Dictionary = compiled.props[id]
-		var shown := false
-		for change: Array in prop.shows:
-			if float(change[0]) <= at: shown = bool(change[1])
+		var shown := _shows(prop, at)
 		prop.shows.append([now, shown])
 		var afloat := bool(prop.afloats[0][1])
 		for change: Array in prop.afloats:
@@ -978,6 +1062,7 @@ static func prop_position(compiled: Dictionary, id: String, t: float) -> Vector3
 	var offset: Vector3 = (prop.ride_offset + own_position(compiled, id, t) - prop.start) * grown(compiled, str(prop.ride), t)
 	# A parent that tilts, turns or squashes carries its riders round its origin.
 	if bool(parent.get("posed", false)): offset = orientation(compiled, str(prop.ride), t) * (stretch(compiled, str(prop.ride), t) * offset)
+	else: offset = offset.rotated(Vector3.UP, _carried_turn(compiled, str(prop.ride), t))
 	return prop_position(compiled, str(prop.ride), t) + offset
 
 ## How much prop `id` has grown at `t` from the size it starts at, with whatever it rides (through any chain): a rider grows and shrinks
@@ -1020,9 +1105,11 @@ static func orientation(compiled: Dictionary, id: String, t: float) -> Basis:
 	var prop: Dictionary = compiled.props[id]
 	var lean: Vector3 = (_track(prop.tilts, Vector3.ZERO, t) as Vector3) + _sway(prop, t)
 	var turned: Vector3 = prop.rot
+	var rides_posed: bool = not str(prop.ride).is_empty() and bool(compiled.props[str(prop.ride)].get("posed", false))
+	var carried := _own_carried_turn(compiled, id, t) if rides_posed else _carried_turn(compiled, id, t)
 	var own := Basis.from_euler(Vector3(turned.x + deg_to_rad(lean.x), turned.y + _yaw(prop, t), turned.z + deg_to_rad(lean.z)))
-	if str(prop.ride).is_empty() or not bool(compiled.props[str(prop.ride)].get("posed", false)): return own
-	return orientation(compiled, str(prop.ride), t) * own
+	if not is_zero_approx(carried): own = Basis(Vector3.UP, carried) * own
+	return own if not rides_posed else orientation(compiled, str(prop.ride), t) * own
 
 ## How far a posed prop is pressed (y) and so spread (x, z) at `t`, its parent's too.
 static func stretch(compiled: Dictionary, id: String, t: float) -> Vector3:
@@ -1040,6 +1127,12 @@ static func carried_by(compiled: Dictionary, id: String, t: float) -> Dictionary
 		found = segment
 	if found == null or str(found.get("follow", "")) not in ROLES: return {"role": "", "since": 0.0}
 	return {"role": str(found.follow), "since": float(found.at)}
+
+## The character that has prop `id` in its hand (a spec's "hand") and how far it is there (0 to 1): {"id", "in"}, or {}.
+static func in_hand(compiled: Dictionary, id: String, t: float) -> Dictionary:
+	var found: Variant = _latest(compiled.props[id].moves, t)
+	if found == null or str(found.get("follow", "")) in ["", "carrier", "other"]: return {}
+	return {"id": str(found.follow), "in": 1.0 if float(found.time) <= 0.0 else _eased(found.ease, clampf((t - float(found.at)) / float(found.time), 0.0, 1.0))}
 
 ## Where prop `id` is by its own moves alone, a ride aside.
 static func own_position(compiled: Dictionary, id: String, t: float) -> Vector3:
@@ -1063,8 +1156,12 @@ static func own_position(compiled: Dictionary, id: String, t: float) -> Vector3:
 static func _faces(prop: Dictionary, t: float) -> float:
 	return float(prop.stand_yaw) + _yaw(prop, t)
 
-## How far prop `id` has been turned by the characters that carried it, by `t`: it turns with the one that has it.
+## How far prop `id` has been turned by the characters that carried it, or what it rides on, by `t`: it turns with the one that has it.
 static func _carried_turn(compiled: Dictionary, id: String, t: float) -> float:
+	var ride := str(compiled.props[id].ride)
+	return _own_carried_turn(compiled, id, t) + (0.0 if ride.is_empty() else _carried_turn(compiled, ride, t))
+
+static func _own_carried_turn(compiled: Dictionary, id: String, t: float) -> float:
 	var turned := 0.0
 	var moves: Array = compiled.props[id].moves
 	for index in range(moves.size()):
@@ -1074,6 +1171,10 @@ static func _carried_turn(compiled: Dictionary, id: String, t: float) -> float:
 		var until := t if index + 1 >= moves.size() else minf(t, float(moves[index + 1].at))
 		turned += _faces(compiled.props[rider], until) - _faces(compiled.props[rider], float(moves[index].at))
 	return turned
+
+## Whoever goes somewhere gets up from the seat it was on.
+static func _off_seat(actor: Dictionary, at: float) -> void:
+	if not actor.rests.is_empty() and not actor.rests[-1].on.is_empty(): actor.rests.append({"at": at, "rest": SpiritIdle.REST, "on": {}})
 
 static func _latest(items: Array, t: float) -> Variant:
 	var found: Variant = null
@@ -1088,7 +1189,8 @@ static func _wave(items: Array, t: float) -> float:
 	return float(found.amp) * sin(TAU * float(found.rate) * (t - float(found.at)))
 
 ## Everything at `t` (clamped to the scene): per role its "position",
-## "carried" (moved without walking), "face" (&"" for none), "rest", "lean"
+## "carried" (moved without walking), "face" (&"" for none), "rest", "seat" ({} for the
+## ground, or {"at", "radius"}), "lean"
 ## (Vector3 for set_ride_pose), "facing" (radians, or null to follow its walk), "heading" (the way it ends up
 ## facing: that, or its last walk's way, null before any), "hurrah" (seconds into one, -1 without) and "hurrah_for", "lick" and "lick_for" alike;
 ## the camera's "center", "size", "orbit", "tilt" and "shake" (shake_at); per prop "position", "shown", "alpha", "level", "act" (a character's: {at, until, clips, pace}, or null), "parts",
@@ -1119,7 +1221,7 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 		var licking: bool = lick != null and t < float(lick.until)
 		result.actors[role] = {"position": position_of(compiled, role, t) + Vector3.UP * _wave(actor.bobs, t),
 			"carried": walking and bool(move.carried), "hidden": hide != null and bool(hide.hidden), "face": face.face if face != null and t < float(face.until) else &"",
-			"rest": rest.rest if rest != null else SpiritIdle.REST, "lean": Vector3(0, 0, _wave(actor.wobbles, t)), "facing": facing,
+			"rest": rest.rest if rest != null else SpiritIdle.REST, "seat": rest.on if rest != null else {}, "lean": Vector3(0, 0, _wave(actor.wobbles, t)), "facing": facing,
 			"alpha": float(_track(actor.alphas, 1.0, t)), "heading": facing if facing != null else _heading(actor, t),
 			"hurrah": t - float(cheer.at) if cheering else -1.0, "hurrah_for": float(cheer.until) - float(cheer.at) if cheering else 0.0,
 			"lick": t - float(lick.at) if licking else -1.0, "lick_for": float(lick.until) - float(lick.at) if licking else 0.0}
@@ -1130,9 +1232,7 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 	result.screen = {"bars": _track(screen.get("bars", []), 0.0, t), "tint": tint.color if tint != null else Color.BLACK, "tint_alpha": _track(screen.get("tints", []), 0.0, t)}
 	for id: String in compiled.props:
 		var prop: Dictionary = compiled.props[id]
-		var shown := false
-		for change: Array in prop.shows:
-			if float(change[0]) <= t: shown = bool(change[1])
+		var shown := _shows(prop, t)
 		var spin := _yaw(prop, t) + _carried_turn(compiled, id, t)
 		var act: Variant = _latest(prop.acts, t)
 		var breathe := 1.0 + float(prop.flicker.x) * sin(TAU * float(prop.flicker.y) * t)

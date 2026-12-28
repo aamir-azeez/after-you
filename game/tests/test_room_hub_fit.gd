@@ -66,7 +66,7 @@ class Inbox extends RefCounted:
 
 func _chapters() -> Array[Dictionary]:
 	var chapters: Array[Dictionary] = []
-	for key: Variant in Registry.offered_keys():
+	for key: Variant in Registry.shared_keys():
 		chapters.append({"key": str(key), "title": str(Registry.descriptor(str(key)).get("title", key)), "stage_count": 2, "unlock_reason": ""})
 	return chapters
 
@@ -130,7 +130,7 @@ func _fits(hub: CanvasLayer, safe: Rect2, context: String, whole: bool) -> void:
 	if context.ends_with("Public"):
 		var go := hub.find_child("QueueGo", true, false) as Control
 		var tiles := hub.find_children("Level_*", "Button", true, false)
-		_check(go != null and tiles.size() == Registry.offered_keys().size(), "%s: every level tile and the Queue button are there (%d)" % [context, tiles.size()])
+		_check(go != null and tiles.size() == Registry.shared_keys().size(), "%s: every level tile and the Queue button are there (%d)" % [context, tiles.size()])
 		if go != null: _check(safe.grow(0.5).encloses(go.get_global_rect()) or go.get_global_rect().end.y > safe.end.y, "%s: Queue sits inside the safe width: %s" % [context, go.get_global_rect()])
 
 ## Each room card has its Open and trash buttons in the top row, level with the level name, and nothing in the card

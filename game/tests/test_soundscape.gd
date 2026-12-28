@@ -1639,6 +1639,9 @@ func _check_scene_music(probe: Soundscape, world: Node3D) -> void:
 	probe.play_footstep("p0")
 	_check(heard.call() == heard.call(), "An ending's steps and hops sound the same on every rewatch")
 
+## Places the owner picked one track for: it comes back after each rest.
+const ONE_TRACK := ["pip-school"]
+
 ## A place with a second track (<name>-2.ogg) switches tracks after every rest,
 ## each track carrying on from its own next section.
 func _check_two_tracks(probe: Soundscape, have: Dictionary) -> void:
@@ -1647,7 +1650,7 @@ func _check_two_tracks(probe: Soundscape, have: Dictionary) -> void:
 	var second := dir + "home-2.ogg"
 	_check(Soundscape.partner_of(home) == second and Soundscape.partner_of(second) == home, "The first and second tracks are each other's partner")
 	_check(Soundscape._sections_of(second) == SoundCues.MUSIC_SECTIONS["home"], "The second track shares its place's section times")
-	var missing := SoundCues.MUSIC_SECTIONS.keys().filter(func(place: String) -> bool: return Soundscape.downloaded_track(dir + place + "-2.ogg").is_empty() and not (ResourceLoader.exists(dir + place + "-2.ogg") and load(dir + place + "-2.ogg") is AudioStreamOggVorbis and not (load(dir + place + "-2.ogg") as AudioStreamOggVorbis).loop))
+	var missing := SoundCues.MUSIC_SECTIONS.keys().filter(func(place: String) -> bool: return place not in ONE_TRACK and Soundscape.downloaded_track(dir + place + "-2.ogg").is_empty() and not (ResourceLoader.exists(dir + place + "-2.ogg") and load(dir + place + "-2.ogg") is AudioStreamOggVorbis and not (load(dir + place + "-2.ogg") as AudioStreamOggVorbis).loop))
 	_check(missing.is_empty(), "Every place with music has a second track, imported with loop off (missing: %s)" % [missing])
 	have[second] = true
 	var starts := []

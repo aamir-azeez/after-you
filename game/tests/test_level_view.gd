@@ -64,6 +64,7 @@ const Stages = preload("res://tests/level_tools/level_stages.gd")
 const Shots = preload("res://tests/level_tools/stage_shots.gd")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const RouteBarriers = preload("res://presentation/kit/route_barriers.gd")
+const HopPath = preload("res://core/physical/hop_path.gd")
 const LevelGraph = preload("res://tests/level_graph.gd")
 const FoldPresent = preload("res://tests/test_fold_present.gd")
 const Navigation = preload("res://core/cooperative/navigation.gd")
@@ -146,11 +147,9 @@ const KNOWN := {
 	"fog-marsh lift-low": "the lift runs up the stilts' face, so a pip on the car stands against that wall",
 	"fog-marsh middle": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"fog-marsh path": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
-	"fog-marsh reed-stones": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
 	"fog-marsh reeds": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"fog-marsh rope-ladder": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
 	"fog-marsh stilts": "its corner by the rope ladder: the ladder's rungs are an open deck",
-	"fog-marsh swirl-stones": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
 	"high-and-low lower-causeway": "a neighbour 48 cm off (the blue stair): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"long-way-home near-crossing": "a neighbour 48 cm off its corner (the garden arch): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only 14 cm",
 	"long-way-home porch-door": "a neighbour 48 cm off its corner (the garden door): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only 14 cm",
@@ -171,11 +170,6 @@ const KNOWN := {
 	"the-falls rock": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"the-falls rope-bridge": "a rope bridge sags between its ends: an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
 	"the-falls rope-span": "a rope bridge sags between its ends: an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
-	"the-falls s1": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
-	"the-falls s2": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
-	"the-falls s3": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
-	"the-falls s4": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
-	"the-falls stones": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
 	"the-falls wtop": "its edge by the west ladder's top: the rungs are an open deck",
 	"the-falls west-ladder": "the ladder climbs the top tier's face, so a pip near its top stands against that wall",
 	"the-falls wheel": "an open deck by design: stones, rungs or a ride with water or air between them, drawn wider (kit/walk_reach.gd) but never a solid floor",
@@ -465,6 +459,9 @@ func _cover(world: Node3D, where: String, view: Dictionary, base: Dictionary) ->
 	for surface: Dictionary in surfaces:
 		if moving.has(str(surface.id)): continue
 		var r: Array = surface.rect_cm
+		if surface.has(HopPath.KIND):
+			_cover_stones(tops, surface, surfaces, where)
+			continue
 		for x in range(int(r[0]), int(r[2]) + 1, COVER_STEP):
 			for z in range(int(r[1]), int(r[3]) + 1, COVER_STEP):
 				if mini(mini(x - int(r[0]), int(r[2]) - x), mini(z - int(r[1]), int(r[3]) - z)) > COVER_BAND: continue
@@ -486,6 +483,20 @@ func _cover(world: Node3D, where: String, view: Dictionary, base: Dictionary) ->
 		var found: Array = short[id]
 		_expect(false, id, "%s %s: a pip standing at (%d, %d) hangs over the edge: no drawn ground under its side at (%.0f, %.0f) (%d spots)" % [where, id.get_slice(" ", 1), found[1], found[2], found[3].x, found[3].y, found[0]])
 	world.present(base, true)
+
+## A pip on a hop row rests on a stone or a bank, never between them
+## (core/physical/hop_path.gd), so there each stone has a drawn top.
+func _cover_stones(tops: Dictionary, surface: Dictionary, surfaces: Array, where: String) -> void:
+	var r: Array = surface.rect_cm
+	var axis := 0 if int(r[2]) - int(r[0]) >= int(r[3]) - int(r[1]) else 1
+	for stone: Array in HopPath.layout_of(int(r[axis]), int(r[axis + 2]), HopPath.seed_of(r), str(surface[HopPath.KIND])):
+		var middle := Vector2(float(int(r[0]) + int(r[2])), float(int(r[1]) + int(r[3]))) * 0.5
+		middle[axis] = float(int(stone[0]) + int(stone[1])) * 0.5
+		_cover_spots += 1
+		if _carried(tops, surface, surfaces, middle): continue
+		_cover_short += 1
+		var id := "%s %s cover" % [where.get_slice(" ", 0).get_slice("@", 0), surface.id]
+		_expect(false, id, "%s: no drawn stone under a pip resting on %s at (%.0f, %.0f)" % [where, surface.id, middle.x, middle.y])
 
 ## Whether drawn ground carries a pip on `surface` at `sample` (cm): another
 ## walkable surface under it (a ledge, a crossing's end), or a drawn top there

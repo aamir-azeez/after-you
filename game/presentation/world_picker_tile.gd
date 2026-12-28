@@ -86,6 +86,8 @@ var _lock: Control
 var _play: Panel
 var _stage: PanelContainer
 var _stage_words: Label
+## The stage tag's place says "Start here" instead, on a new player's first level until it is done.
+var _starts := false
 var _strip: PanelContainer
 var _strip_stage: Label
 var _strip_words: Label
@@ -173,13 +175,16 @@ func _build_face(news: bool) -> void:
 	var shown := _stage_text(_playing)
 	# A hosting picker's note on a level ("unavailable online") stands where a run's stage would.
 	if shown.is_empty(): shown = str(_item.get("tag", "")).trim_prefix(" · ")
+	_starts = shown.is_empty() and bool(_item.get("start_here", false))
+	if _starts: shown = PlayerCopy.START_HERE
 	if not shown.is_empty():
 		_stage = PanelContainer.new()
-		_stage.name = "StageTag"
+		_stage.name = "StartHere" if _starts else "StageTag"
 		_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_stage_words = _text(shown, PAPER, "body")
 		_stage_words.name = "StageTagWords"
 		_stage.add_child(_stage_words)
+		_stage.visible = not (_starts and _done)
 		_face.add_child(_stage)
 	_ring = Panel.new()
 	_ring.name = "CurrentRing"
@@ -242,6 +247,7 @@ func _apply_marks() -> void:
 	elif _hard != null:
 		_hard.set_look(shown)
 	_tick.visible = _done
+	if _starts and _stage != null: _stage.visible = not _done
 	_pill.visible = _done or _time != null or _hard != null
 	if is_instance_valid(open_button): _name_for_reader()
 	if is_inside_tree(): _layout()
@@ -274,13 +280,14 @@ func _apply_current() -> void:
 	if _play != null: _play.visible = _current
 	if _stage != null:
 		var tone := HardModeView.SOLO_LIT if str(_playing.get("mode", "")) == "hard" else PAPER
-		var style := _flat(GOLD, Color.TRANSPARENT, 10.0) if _current else _flat(DARK, tone, 10.0, 2)
+		var filled := _current or _starts
+		var style := _flat(MINT if _starts else GOLD, Color.TRANSPARENT, 10.0) if filled else _flat(DARK, tone, 10.0, 2)
 		style.content_margin_left = 10
 		style.content_margin_right = 10
 		style.content_margin_top = 2
 		style.content_margin_bottom = 2
 		_stage.add_theme_stylebox_override("panel", style)
-		_stage_words.add_theme_color_override("font_color", UiTokens.INK if _current else tone)
+		_stage_words.add_theme_color_override("font_color", UiTokens.INK if filled else tone)
 
 ## The strip for a run waiting in the other mode: its stage and Continue Hard (or Normal).
 func _build_strip() -> void:
@@ -447,6 +454,7 @@ func _place_pill() -> void:
 func _name_for_reader() -> void:
 	var words: Array[String] = ["%d %s" % [_number, _title]]
 	words.append(access(_item))
+	if _starts and not _done: words.append(PlayerCopy.START_HERE)
 	# A level the player has not reached also says what opens it.
 	var why := str(_item.get("unlock_reason", "")) if _locked else ""
 	if not why.is_empty() and why != access(_item): words.append(why)

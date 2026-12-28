@@ -98,7 +98,7 @@ func _navigate(key: String) -> void:
 	while chapter.has_method("building") and chapter.building() and building_frames < 600:
 		await process_frame
 		building_frames += 1
-	_check(chapter.chapter_key == key and chapter.mode == "ready" and chapter.world.get_script() == Registry.world_script(key),"The actual scene opens the correct chapter and presentation: " + key)
+	_check(chapter.chapter_key == key and (chapter.mode == "ready" or chapter.level_talk.talking()) and chapter.world.get_script() == Registry.world_script(key),"The actual scene opens the correct chapter and presentation: " + key)
 	# The pause card's Back square goes to the level's lobby, and Back there leaves.
 	chapter._show_paused("play")
 	var back_square := chapter.overlay.find_child("CardBack", true, false) as Button

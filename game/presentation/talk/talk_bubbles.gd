@@ -24,6 +24,8 @@ var settings := {}
 var soundscape: Node
 var sounds := {}
 var avoid: Callable
+## (layer) -> the part of it the bubbles stay in.
+var room: Callable
 ## (id) -> the Node3D that says it.
 var figure: Callable
 ## () -> a new talk_sticker.gd that knows the pips here.
@@ -77,6 +79,7 @@ func show_next() -> void:
 		bubble.name = "TalkBubble"
 		bubble.reduced = bool(settings.get("reduced_motion", false))
 		if avoid.is_valid(): bubble.avoid = _taken
+		if room.is_valid(): bubble.room = room.bind(layer)
 		bubble.words.visible_characters = 0
 		# Not up before its first word.
 		bubble.follow = func() -> Variant: return EndReactions.point_above(layer.get_viewport().get_camera_3d(), stands, layer, tall) if is_instance_valid(stands) and is_instance_valid(layer) and float(next.age) >= 0.0 else null

@@ -9,6 +9,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Changelog = preload("res://services/changelog.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
 const TalkCast = preload("res://presentation/talk/talk_cast.gd")
@@ -226,7 +227,7 @@ func _values(variants: Variant) -> Array:
 func _fits(said: Variant, place: String, most: int, at: String, result: Array) -> void:
 	for page: Variant in said if said is Array else [said]:
 		if not page is String: continue
-		var text: String = page.format(OTHERS)
+		var text: String = TalkActions.take(page.format(OTHERS)).text
 		if text.length() > most: result.append("%s: a %s holds %d letters, this has %d: %s" % [at, place, most, text.length(), text])
 		for token: String in _placeholders_in(text): result.append("%s: {%s} stands for nobody" % [at, token])
 

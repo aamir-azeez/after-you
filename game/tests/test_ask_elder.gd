@@ -11,16 +11,19 @@ extends SceneTree
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Index = preload("res://content/chapters/index.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 const LevelWords = preload("res://services/level_words.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Items = preload("res://services/items.gd")
+## A one-time gift of the item table: three whistles.
+const GIFT := "pip_school"
 const Whistles = preload("res://services/whistles.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
-const LevelShop = preload("res://services/level_shop.gd")
+const LevelAccount = preload("res://presentation/level_account.gd")
 const Talk = preload("res://presentation/talk/talk_panel.gd")
 const ItemButton = preload("res://presentation/item_button.gd")
 const TalkScript = preload("res://services/talk_script.gd")
@@ -49,6 +52,9 @@ class Server extends RefCounted:
 	var balance := 0.0
 	## The code every spend is refused with, or "".
 	var refuse := ""
+	## Gift id -> how often it was asked for.
+	var gifts := {}
+	var no_gifts := false
 	var refuse_status := 409
 	## Spends that arrived, refused ones too.
 	var spends := 0
@@ -57,6 +63,7 @@ class Server extends RefCounted:
 	func call_it(method: int, _path: String, body: Dictionary) -> Dictionary:
 		await Engine.get_main_loop().process_frame
 		if method == HTTPClient.METHOD_GET: return {"ok": true, "status": 200, "data": wallet()}
+		if body.kind == "item_gift": return gift(body)
 		spends += 1
 		if not refuse.is_empty(): return {"ok": false, "status": refuse_status, "code": refuse}
 		keys.append(body.idempotency_key)
@@ -68,6 +75,15 @@ class Server extends RefCounted:
 			lose -= 1
 			return {"ok": false, "status": 0, "code": "connection_interrupted"}
 		return {"ok": true, "status": 200, "data": receipts[body.idempotency_key].duplicate(true)}
+	## backend/src/pollen/items.ts giveGift: once per player, whatever key asks.
+	func gift(body: Dictionary) -> Dictionary:
+		if no_gifts: return {"ok": false, "status": 404, "code": "unknown_item"}
+		if not body.id in gifts: whistles += int(Items.gift(body.id).whistle)
+		gifts[body.id] = int(gifts.get(body.id, 0)) + 1
+		if lose > 0:
+			lose -= 1
+			return {"ok": false, "status": 0, "code": "connection_interrupted"}
+		return {"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "item_gift", "balance": 0.0, "items": items()}}
 	func wallet() -> Dictionary:
 		return {"schema_version": 1.0, "balance": balance, "earned": balance, "bank": 0.0, "items": items(),
 			"wardrobe": {"items": [], "packs": [], "look": {}, "look_revision": 1.0, "offered": []}}
@@ -101,6 +117,8 @@ func _run() -> void:
 	_before_any_answer()
 	await _shop()
 	await _settles()
+	await _gift()
+	await _gift_in_a_level()
 	await _items_off()
 	OS.set_environment(Index.STORY_ENV, "")
 	LevelWords.file = LevelWords.FILE
@@ -353,7 +371,7 @@ func _sell(screen: Node, name: String, server: RefCounted) -> RefCounted:
 	var shop := Shop.new()
 	shop.client = client
 	screen.add_child(shop)
-	screen.elder_host = shop
+	screen.player_host = shop
 	return client
 
 ## The card that opens again (a new price; a pack bought is the same path) stops the turn again.
@@ -417,6 +435,7 @@ func _items_off() -> void:
 	await client.sync()
 	_same([server.spends, Whistles.shared().waiting(SERVER, ME).size()], [1, 2], "Items off is asked once, and both whistles wait")
 	server.refuse = ""
+	WardrobeClient._items_off = ""
 	var later: RefCounted = WardrobeClient.new(null, client._scope, server.call_it, client.store, client.wallet)
 	later.connectivity = Online.new()
 	await later.sync()
@@ -478,14 +497,14 @@ func _shop() -> void:
 	root.add_child(level)
 	var ledger := _ledger("shop", 2)
 	ledger.scope_source = main._names_scope
-	LevelShop.hand_over(main)
+	LevelAccount.hand_over(main)
 	main.free()
 	_same(ledger.count(), 3, "Main gone, nobody is asked for")
-	var shop: Node = LevelShop.take(level)
+	var shop: Node = LevelAccount.take(level)
 	_same(ledger.count(), 2, "until the level says who plays")
 	_check(shop != null and shop._names_scope().owner == ME and shop.api.player_id == ME and shop.wardrobe_client() != null, "A solo level can spend and buy for the player")
-	_check(LevelShop.take(level) == null, "It is handed over once")
-	_check(shop.api.connectivity == Connectivity.shared() and shop.get_children().any(func(child: Node) -> bool: return child.get_script() == LevelShop.ConnectivityProbe), "Its answers say whether the server is reached, and it asks while it isn't")
+	_check(LevelAccount.take(level) == null, "It is handed over once")
+	_check(shop.api.connectivity == Connectivity.shared() and shop.get_children().any(func(child: Node) -> bool: return child.get_script() == LevelAccount.ConnectivityProbe), "Its answers say whether the server is reached, and it asks while it isn't")
 	var server := Server.new()
 	server.whistles = 2
 	var wardrobe: RefCounted = Wardrobe.new(directory.path_join("shop-wardrobe.json"))
@@ -499,10 +518,71 @@ func _shop() -> void:
 	_same([server.whistles, ledger.waiting(SERVER, ME).size()], [1, 0], "Back online, what was blown goes at once")
 	main = Main.new()
 	main.scope = {}
-	LevelShop.hand_over(main)
-	_check(LevelShop.take(level) == null, "Nobody signed in, no shop")
+	LevelAccount.hand_over(main)
+	_check(LevelAccount.take(level) == null, "Nobody signed in, no shop")
 	level.free()
 	main.free()
+
+## A client of `server` for this player.
+func _client(name: String, server: RefCounted) -> RefCounted:
+	var wardrobe: RefCounted = Wardrobe.new(directory.path_join(name + "-wardrobe.json"))
+	wardrobe.set_enabled(SERVER, ME, true, true)
+	return WardrobeClient.new(null, func() -> Dictionary: return {"server": SERVER, "owner": ME}, server.call_it, wardrobe, PollenWallet.new(directory.path_join(name + "-wallet.json")))
+
+## The school's whistles: in the count at once, once a player, and never twice when the server gives them too.
+func _gift() -> void:
+	var ledger: RefCounted = Whistles.new(directory.path_join("gift.json"))
+	Items.use_shared(Items.new())
+	Items.shared().changed.connect(ledger.note)
+	Whistles.use_shared(ledger)
+	_same(ledger.count(), 3, "Everyone starts with three")
+	ledger.give(GIFT)
+	ledger.give(GIFT)
+	_same([ledger.count(), ledger.given(GIFT)], [6, true], "The school gives three more, once, with nobody signed in and no server")
+	ledger.scope_source = func() -> Dictionary: return {"server": SERVER, "owner": ME}
+	ledger.adopt(SERVER, ME)
+	ledger = Whistles.new(ledger.path)
+	ledger.scope_source = func() -> Dictionary: return {"server": SERVER, "owner": ME}
+	Items.shared().changed.connect(ledger.note)
+	Whistles.use_shared(ledger)
+	_same(ledger.count(), 6, "They go with the player who signs in, and are kept on the phone")
+	var server := Server.new()
+	var client := _client("gift", server)
+	await client.sync()
+	_same(server.gifts, {}, "A server with items off is not asked")
+	Items.shared().note_view(SERVER, ME, server.wallet())
+	_same(ledger.count(), 6, "Its count without them, and them")
+	server.no_gifts = true
+	ledger.blow("solo|x", "s|a")
+	await client.sync()
+	_same([ledger.count(), ledger.waiting(SERVER, ME).size(), ledger.gifts_waiting(SERVER, ME).size()], [5, 0, 1], "A server that gives none yet holds no whistle up, and they wait")
+	server.no_gifts = false
+	server.lose = 1
+	await client.sync()
+	_same([server.whistles, ledger.count(), ledger.gifts_waiting(SERVER, ME)], [5, 5, {}], "Given there too, its count has them, though the first answer was lost")
+	var asked: int = server.gifts[GIFT]
+	ledger.give(GIFT)
+	await client.sync()
+	_same([ledger.count(), server.gifts[GIFT]], [5, asked], "Finished again, there is no second gift and nothing is asked")
+	Items.shared().note_view(SERVER, ME, {})
+	_same(ledger.count(), 0, "Items off for the player: none")
+	ledger.scope_source = func() -> Dictionary: return {"server": SERVER, "owner": "vvvvvvvvvvvvvvvvvvvvvv"}
+	ledger.give(GIFT)
+	Items.shared().changed.emit(SERVER, "vvvvvvvvvvvvvvvvvvvvvv")
+	_same(ledger.count(), 0, "nor a gift still waiting")
+
+## The talk's own way to them (level_talk.gd give_hint_items): said only while whistles are in play.
+func _gift_in_a_level() -> void:
+	var ledger := _ledger("gift-level", 3)
+	var screen: Node = await _open("gift-level")
+	screen.chapter_key = Registry.keys().filter(func(key: String) -> bool: return Registry.gift(key) == GIFT)[0]
+	var said: Array = []
+	for on: String in ["1", ""]:
+		OS.set_environment(Index.STORY_ENV, on)
+		screen.level_talk.give_hint_items(func(answer: String) -> void: said.append(answer))
+	OS.set_environment(Index.STORY_ENV, "1")
+	_same([said, ledger.count()], [["whistles", ""], 6], "Given with the story on or off, and spoken of only with it on")
+	await _close(screen)
 
 func _settles() -> void:
 	var ledger := _ledger("settles", 5)
