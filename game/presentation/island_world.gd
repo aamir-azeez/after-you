@@ -1355,6 +1355,8 @@ func _process(delta: float) -> void:
 		_tell_stick(role,actor)
 		var ridden := actor.position-previous
 		if low_hops.apply(actor,role,target,weight,delta):
+			# Its ring lies on what is under it, over a plate or stones there.
+			actor.footing=footing_at(actor.global_position)-low_hops.dip(role,actors)
 			actor.advance_motion(LowHops.drift(actor.position-previous-ridden,delta),delta,reduced_motion,false)
 			continue
 		actor.position=actor.position.lerp(target,weight)
@@ -1363,7 +1365,7 @@ func _process(delta: float) -> void:
 		actor.footing=lerpf(actor.footing,footing_at(actor.global_position)-low_hops.dip(role,actors),weight)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	_stick_age+=delta
-	low_hops.mark(actors,delta,reduced_motion)
+	low_hops.names(actors)
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()
 	# Thrown things fly on (the seed among them), then the seed rests or rides.

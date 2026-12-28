@@ -124,9 +124,10 @@ func _advance_screens() -> void:
 
 func _hides_a_pip(screen: Dictionary, toward: Vector3) -> bool:
 	for slot: String in actors:
-		var actor: Node3D = actors[slot]
+		var actor: SpiritVisual = actors[slot]
 		if not actor.visible or str(_floors.get(slot, "")) in screen.stops: continue
-		var feet := actor.global_position
+		# Its feet where it is drawn: mid jump its node stays down on what it is over, with its ring.
+		var feet := actor.global_position + Vector3.UP * actor.hop_lift
 		if feet.distance_squared_to((screen.node as Node3D).global_position) > SCREEN_REACH * SCREEN_REACH: continue
 		for mesh: Variant in screen.meshes:
 			if not is_instance_valid(mesh) or not (mesh as MeshInstance3D).is_visible_in_tree(): continue
