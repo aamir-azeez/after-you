@@ -1,9 +1,10 @@
 extends "res://presentation/journey_world.gd"
 ## Every space level's world (content/space/levels.gd): the journey world, with a planet and its moons behind it, small
-## rocks and lost things drifting round it, and the rocket and glass garden where the level puts them. Whatever a pip
+## rocks and lost things floating round it, and the rocket and glass garden where the level puts them. Whatever a pip
 ## lands on gives a little. A level's dressing says how all of it looks under "space". Everything here is presentation.
 const Models = preload("res://presentation/kit/models.gd")
 const Kit = preload("res://content/space/kit.gd")
+const Adrift = preload("res://content/space/adrift.gd")
 const Paper = preload("res://presentation/kit/paper.gd")
 const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const FogMarshEnding = preload("res://content/endings/fog_marsh.gd")
@@ -13,6 +14,7 @@ const HOME := "res://assets/models/home_remodel.glb"
 const PLANET := preload("res://presentation/kit/planet.gdshader")
 const RING := preload("res://presentation/kit/planet_ring.gdshader")
 const ROCK := {"rock": Color("8d86a3"), "rock_dark": Color("6d6787"), "moss": Color("7fa564")}
+const BARE_ROCK := {"rock": Color("4f4a66"), "rock_dark": Color("3b3750"), "moss": Color("3b3750")}
 const PAPER_PAGE := "res://presentation/kit/paper_page.gd"
 ## A stage opens on the whole of it for this long (s), and is seen whole again at its finish, from at least this many times the
 ## play view's height; the picture leaves this much air round it.
@@ -232,56 +234,54 @@ static func _loose(spec: Dictionary, parent: Node3D, height: float, lit: bool) -
 		if prop != null and prop.has_meta(name): prop.remove_meta(name)
 	return prop
 
-## Small rocks drifting round the floors: the dressing's "space" {"rocks": [[x, height, z (m), size], ...]}, else a ring of
-## them laid out from the floors, the same every time.
+## The small rocks round the floors (content/space/adrift.gd lays them out): those a pip can get to hold still under it, with
+## grass and flowers. The rest drift, bare, dark and tumbled so none passes for ground.
 func _build_rocks() -> void:
-	var rocks: Array = dressing.get("space", {}).get("rocks", [])
-	if not dressing.get("space", {}).has("rocks"): rocks = _ring()
+	var rocks: Array = _adrift().get("rocks", [])
 	for index in range(rocks.size()):
 		var rock: Array = rocks[index]
+		var held := int(rock[4]) == 1
+		var size := float(rock[3]) / 100.0
 		var holder := Node3D.new()
 		holder.name = "DriftRock%d" % index
 		terrain.add_child(holder)
-		var stone := Models.moving(HOME, "crag_mid" if index % 3 else "crag_small", ROCK, holder)
-		stone.scale = Vector3.ONE * float(rock[3]) * (1.0 if index % 3 else 1.5)
-		stone.rotation.y = float(index) * 1.3
-		if index % 4 == 2: _loose({"kind": "pine" if index % 8 == 2 else "flowers", "at": [0, 0], "size": 0.42 if index % 8 == 2 else 0.6}, holder, 0.03 * float(rock[3]), true)
-		_drifter(holder, Vector3(rock[0], rock[1], rock[2]), 0.09, 0.03 if index % 2 else -0.03)
+		var stone := Models.moving(HOME, "crag_mid" if index % 3 else "crag_small", ROCK if held else BARE_ROCK, holder)
+		stone.scale = Vector3.ONE * size * (1.0 if index % 3 or not held else 1.5)
+		stone.rotation = Vector3(0.0 if held else 2.4, float(index) * 1.3, 0.0 if held else 0.6)
+		if held and index % 4 == 2: _loose({"kind": "flowers", "at": [0, 0], "size": 0.6}, holder, 0.03 * size, true)
+		var at := Vector3(float(rock[0]), float(rock[1]) - float(rock[3]) * Adrift.ROCK_TOP / 100.0, float(rock[2])) / 100.0
+		if held: _hold(holder, at)
+		else: _drifter(holder, at, 0.09, 0.03 if index % 2 else -0.03)
 
-func _ring() -> Array:
-	var found: Array = []
-	var bounds := _bounds()
-	var pick := RandomNumberGenerator.new()
-	pick.seed = hash(str(chapter_definition.get("id", "")))
-	var count := clampi(roundi((bounds.size.x + bounds.size.y) * 0.75), 10, 20)
-	for index in range(count * 3):
-		if found.size() >= count: break
-		var way := Vector2.from_angle(TAU * (float(index) + pick.randf() * 0.6) / float(count))
-		var at := bounds.get_center() + way * (bounds.size * 0.5 + Vector2.ONE * pick.randf_range(0.6, 2.2))
-		var near := false
-		for island: Dictionary in _ground():
-			var r: Array = island.rect_cm
-			if Rect2(float(r[0]) / 100.0, float(r[1]) / 100.0, float(r[2] - r[0]) / 100.0, float(r[3] - r[1]) / 100.0).grow(0.6).has_point(at): near = true
-		if not near: found.append([at.x, pick.randf_range(-1.6, 0.4) if at.y > bounds.get_center().y else pick.randf_range(-0.6, 2.4), at.y, pick.randf_range(1.3, 2.4)])
-	return found
+## Where the rocks and lost things are on this stage and which hold still, as the level's own solids have them (content/space/adrift.gd lay()).
+func _adrift() -> Dictionary: return _shown_stage.get("adrift", {})
+
+## What a pip can stand on out there stays where it is, and fades like a prop when it hides one.
+func _hold(node: Node3D, at: Vector3) -> void:
+	node.position = at
+	_screen(node, [])
 
 ## Lost things drifting by, from the dressing's "space" {"drift": [{"props": [specs], "at": [x, height, z] m, "bob", "turn",
-## "slide": [x, z] m a second, "tilt": how far it rocks (radians, 0 for what lies still)}]}.
+## "slide": [x, z] m a second, "tilt": how far it rocks (radians, 0 for what lies still)}]}. One a pip can get to holds still, beside a floor.
+## A broad one that drifts is drawn small and never slides back towards the floors (Adrift.broad), unless lay() left it as
+## given.
 func _build_drifters() -> void:
-	for lost: Dictionary in dressing.get("space", {}).get("drift", _lost()):
+	var things: Array = Adrift.lost(dressing, _ground())
+	for index in range(_adrift().get("things", []).size()):
+		var lost: Dictionary = things[index]
 		var root := Node3D.new()
-		root.name = "DriftThing"
+		root.name = "DriftThing%d" % index
 		terrain.add_child(root)
 		for spec: Dictionary in lost.props: _loose(spec.merged({"whole": true}), root, float(spec.get("up", 0.0)), true)
 		_lively.append_array(Lively.found(root))
 		var slide: Array = lost.get("slide", [0.0, 0.0])
-		_drifter(root, Vector3(lost.at[0], lost.at[1], lost.at[2]), float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3(slide[0], 0.0, slide[1]), float(lost.get("tilt", TILT)))
-
-## A rowing boat with its lantern and a crate, behind the floors.
-func _lost() -> Array:
-	var bounds := _bounds()
-	return [{"props": [{"kind": "boat", "at": [0, 0]}, {"kind": "lantern", "at": [38, 0], "size": 0.55, "up": 0.14}], "at": [bounds.position.x + bounds.size.x * 0.4, 1.9, bounds.position.y - 2.6], "bob": 0.14, "turn": 0.05, "slide": [0.1, 0.0]},
-		{"props": [{"kind": "crate", "at": [0, 0], "size": 0.9}], "at": [bounds.position.x + bounds.size.x * 0.72, 2.9, bounds.position.y - 0.6], "turn": 0.22}]
+		var place: Array = _adrift().things[index]
+		var at := Vector3(place[0], place[1], place[2]) / 100.0
+		if place[3] == 1: _hold(root, at)
+		else:
+			var small: bool = place[3] == 0 and Adrift.broad(lost)
+			if small: root.scale = Vector3.ONE * Adrift.SMALL
+			_drifter(root, at, float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3.ZERO if small else Vector3(slide[0], 0.0, slide[1]), float(lost.get("tilt", TILT)))
 
 ## Things piled up where no pip stands, like the furniture that holds a floor up: the dressing's "space" {"stacks": {stage or "*":
 ## [{props as in a dressing, "at" from the stack's foot, "up" m}, ...], "at": [x, height, z] m, "rot"}, ...]}}.
@@ -438,6 +438,33 @@ func _end_opening() -> void:
 func _free_cover() -> void:
 	if _cover != null and is_instance_valid(_cover.root): _cover.root.queue_free()
 	_cover = null
+
+## On what floats beside the floors, and out past them all, the pip has the view come after it: the further from the nearest floor
+## it is, the nearer to the middle.
+const OUT_PULL := 1.2
+## Whether the live pip last stood on what floats: so till it comes down on something else.
+var _on_adrift := false
+func _present_follow(state: Dictionary, immediate: bool) -> void:
+	var on := str(state.players.get(_camera_slot(str(state.get("active_slot", _active_player))), {}).get("surface_id", ""))
+	if not on.is_empty() and on != "on:p0" and on != "on:p1": _on_adrift = Adrift.is_adrift(on.trim_prefix("on:"))
+	super._present_follow(state, immediate)
+
+func _follow_limits() -> Array[Vector2]:
+	var limits := super._follow_limits()
+	var floors := _floors_rect()
+	var at := _focus_point()
+	var inset: Array = _follow_data().get("inset", [3.0, 1.5])
+	if not _on_adrift and floors.has_point(Vector2(at.x, at.z)): return limits
+	var out := 100.0
+	for island: Dictionary in _ground():
+		var r: Array = island.rect_cm
+		out = minf(out, maxf(maxf(float(r[0]) / 100.0 - at.x, at.x - float(r[2]) / 100.0), maxf(float(r[1]) / 100.0 - at.z, at.z - float(r[3]) / 100.0)))
+	for axis in range(2):
+		var here := at.x if axis == 0 else at.z
+		var off := maxf(float(inset[axis]) - maxf(out, 0.0) * OUT_PULL, 0.0)
+		limits[0][axis] = minf(limits[0][axis], here + off)
+		limits[1][axis] = maxf(limits[1][axis], here - off)
+	return limits
 
 func _wide() -> bool: return _completion_view or (_opening and _glance_left > GLANCE_BACK)
 

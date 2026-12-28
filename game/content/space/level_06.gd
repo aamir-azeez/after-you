@@ -152,7 +152,7 @@ static var DATA := Kit.dressing({
 	# Which way each winch faces, as the works' model draws its ropes from them ("rig_*"): the top ones turned aside, so they
 	# don't stand between the camera and whoever is on the board.
 	"crank_aims": {"a-top": [A - 220, -265], "a-foot": [A, -265], "b-top": [B - 220, -265], "b-foot": [B, -75], "c-top": [C - 220, -265], "c-foot": [C - 5, -265]},
-	"space": {"builds": _house(), "drift": [], "rocks": [[-6.2, -1.4, 1.2, 1.5], [5.1, -1.9, 1.6, 1.8], [-14.6, 0.4, 0.8, 1.6], [15.8, 1.2, 0.4, 1.7]]},
+	"space": {"builds": _house(), "drift": []},
 	"props": {"*": _climb(A, "loft", -340) + _climb(B, "gallery", -340) + _climb(C, "nook", -340) + _climb(B, "pit", 0) + _climb(C, "cellar", 0) + [
 		{"kind": "06_rail", "at": [-500, -354], "surface": "hall"}, {"kind": "06_rail", "at": [500, -354], "surface": "hall", "anchor": "wings"},
 		{"kind": "06_mirror", "at": [-1400, -655], "surface": "hall"}, {"kind": "06_hats", "at": [-700, -640], "surface": "hall"}, {"kind": "06_penguin", "at": [-560, -600], "surface": "hall", "solid": []},

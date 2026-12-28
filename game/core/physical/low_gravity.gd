@@ -19,7 +19,7 @@ extends RefCounted
 ## tick, a level obstacle with a "top_cm" (one without is a wall to the sky), a solid prop or control
 ## (Solid.top_cm, the one place a prop's height comes from), or the other pip's head. Sides are walls until the
 ## feet clear the top. A "canopy" has none from under it: pips walk below and rise through it. The trunk it hides is nothing to stand
-## on, and higher than that the crown is a side like any other. A platform's deck has none either, unless its platform is
+## on, and higher than that the crown is a side like any other. What floats with no floor under it ("under_cm") is a side only as deep as it is. A platform's deck has none either, unless its platform is
 ## "solid": a pop-up whose paper walls stand under it, straight up from its lowest stop. So only height, distance and what moves keep a pip out: a low gate or rail stops no one.
 ##
 ## Pips bonk on their feet as on the ground (pip_contact.gd). A pip in the air never does: it goes through its friend, lands on its
@@ -196,6 +196,7 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 	var drums: Array = []
 	for solid: Dictionary in solids:
 		drums.append({"id": str(solid.id), "rect": _round_rect(int(solid.position_cm[0]), int(solid.position_cm[1]), int(solid.solid.radius_cm)), "x": int(solid.position_cm[0]), "z": int(solid.position_cm[1]), "radius": int(solid.solid.radius_cm), "canopy": bool(solid.solid.get("canopy", false)), "top": int(heights.get(str(solid.get("surface_id", "")), 0)) + Solid.top_cm(solid)})
+		if solid.solid.has("under_cm"): drums[-1]["under"] = int(heights.get(str(solid.get("surface_id", "")), 0)) + int(solid.solid.under_cm)
 	_hide_trunks(drums)
 	landings.append_array(boxes.filter(func(box: Dictionary) -> bool: return box.stands))
 	# What a flight is steered onto (_guide): props, boxes and decks, never a floor or a crossing.
@@ -238,7 +239,7 @@ static func _round_rect(x: int, z: int, radius: int) -> Array: return [x - radiu
 ## from its top on.
 static func _hide_trunks(drums: Array) -> void:
 	for crown: Dictionary in drums:
-		if not crown.canopy: continue
+		if not crown.canopy or crown.has("under"): continue
 		var below: Dictionary = {}
 		for drum: Dictionary in drums:
 			if int(drum.top) >= int(crown.top) or Vector2i(drum.x - crown.x, drum.z - crown.z).length_squared() > int(crown.radius) * int(crown.radius): continue

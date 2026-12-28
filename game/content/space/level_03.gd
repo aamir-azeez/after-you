@@ -284,6 +284,6 @@ static var DATA := Kit.dressing({
 				{"kind": "loose_page", "at": [28.5, 9.07, -9.0], "size": 0.8, "part": "croc_page", "anchor": "page"}],
 		},
 		"opening": {"turn-the-page": "e8705c", "the-castle-page": "9ed9c3", "the-last-page": "f4bd4a"},
-		"rocks": [[0.0, -30.0, 0.0, 0.1]], "drift": [],
+		"rocks": false, "drift": [],
 	},
 })

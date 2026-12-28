@@ -75,6 +75,10 @@ static func _centre(entity: Dictionary) -> Vector2i:
 static func solids(entities: Array) -> Array:
 	return tops(entities).filter(func(entity: Dictionary) -> bool: return not of(entity).get("canopy", false))
 
+## Those of `entities` a thrown item runs into: the solid ones and what hangs in the air.
+static func struck(entities: Array) -> Array:
+	return tops(entities).filter(func(entity: Dictionary) -> bool: return not of(entity).get("canopy", false) or of(entity).has("under_cm"))
+
 ## Those of `entities` a pip can stand on in low gravity: the solid ones and the canopies.
 static func tops(entities: Array) -> Array:
 	return entities.filter(func(entity: Variant) -> bool: return entity is Dictionary and not of(entity).is_empty())
@@ -116,7 +120,7 @@ static func scenery(props: Array) -> Array:
 		var index := 0
 		for circle: Array in spec.solid:
 			found.append({"id": "scenery-%s-%d-%d-%d" % [spec.kind, int(at[0]), int(at[1]), index], "surface_id": str(spec.surface), "height_cm": 0,
-				"position_cm": [int(at[0]) + int(circle[0]), int(at[1]) + int(circle[1])], "radius_cm": int(circle[2]), "solid": {"radius_cm": int(circle[2]), "reach_cm": 0}.merged({"top_cm": int(circle[3])} if circle.size() > 3 else {}).merged({"canopy": true} if circle.size() > 4 and bool(circle[4]) else {})})
+				"position_cm": [int(at[0]) + int(circle[0]), int(at[1]) + int(circle[1])], "radius_cm": int(circle[2]), "solid": {"radius_cm": int(circle[2]), "reach_cm": 0}.merged({"top_cm": int(circle[3])} if circle.size() > 3 else {}).merged({"canopy": true} if circle.size() > 4 and bool(circle[4]) else {}).merged({"under_cm": int(circle[5])} if circle.size() > 5 else {})})
 			index += 1
 	return found
 
@@ -127,7 +131,8 @@ static func scenery(props: Array) -> Array:
 ## "top_cm" (a dressing circle's fourth number) stands exactly that tall: low
 ## gravity levels say it for every prop, since pips stand on them. A fifth number,
 ## 1, makes the circle a "canopy" (a tree's crown, a lamp's head, an awning): a
-## pip stands on it from above, and walks or rises through it from below.
+## pip stands on it from above, and walks or rises through it from below. A sixth number, "under_cm", is for what hangs
+## in the air with no floor under it: its side is one from there up to its top, and leaves alone feet that are lower.
 const TOPS := {"fern": 40, "pot": 50, "lobster_pot": 45, "net_rack": 70, "barrel": 110, "boat": 60, "crate": 200}
 const TALL_CM := 200
 static func top_cm(entity: Dictionary) -> int:

@@ -1062,10 +1062,10 @@ func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 	var box := [mini(start.x, end.x), mini(start.y, end.y), maxi(start.x, end.x), maxi(start.y, end.y)]
 	var floors := _throw_floors(box)
 	var props: Array = []
-	for prop: Dictionary in Solid.solids(stage.get("scenery", [])):
+	for prop: Dictionary in Solid.struck(stage.get("scenery", [])):
 		var keep := int(prop.solid.radius_cm) + THROW_ITEM_CM
 		var at := Vector2i(int(prop.position_cm[0]), int(prop.position_cm[1]))
-		if _overlaps([at.x - keep, at.y - keep, at.x + keep, at.y + keep], box): props.append({"at": at, "keep": keep, "top": _floor_height(str(prop.get("surface_id", ""))) + Solid.top_cm(prop)})
+		if _overlaps([at.x - keep, at.y - keep, at.x + keep, at.y + keep], box): props.append({"at": at, "keep": keep, "top": _floor_height(str(prop.get("surface_id", ""))) + Solid.top_cm(prop), "under": int(prop.solid.under_cm) + LowGravity.HEAD_CM if prop.solid.has("under_cm") else THROW_NO_FLOOR})
 	var plan := {"target": target, "steps": steps, "bonk": false}
 	var light := LowGravity.on(level)
 	var walls: Array = floors.filter(func(floor: Dictionary) -> bool: return floor.island) if light else []
@@ -1073,7 +1073,7 @@ func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 		var point := _along(start, target, step, steps)
 		var height := throw_arc(feet, step, steps)
 		for prop: Dictionary in props:
-			if point.distance_squared_to(prop.at) < prop.keep * prop.keep and height < int(prop.top): return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
+			if point.distance_squared_to(prop.at) < prop.keep * prop.keep and height < int(prop.top) and height > int(prop.under): return plan.merged(_throw_bonk(start, target, step, steps, feet, props, walls), true)
 		# Up to the arc's top (its exact step, in whole numbers, so cm rounding never reads as falling).
 		var rising := step * 8 * CarriedItems.THROW_ARC_CM <= steps * (4 * CarriedItems.THROW_ARC_CM - CarriedItems.THROW_LIFT_CM)
 		var was := throw_arc(feet, step - 1, steps) if light else THROW_ANY_FLOOR

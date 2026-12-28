@@ -17,6 +17,7 @@ const LowGravity = preload("res://core/physical/low_gravity.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Reach = preload("res://tests/space/reach.gd")
+const Adrift = preload("res://content/space/adrift.gd")
 ## Ticks between two looks at a moving platform, and the most looks at one move (they are bits of a whole number).
 const LOOK := 6
 const LOOKS := 60
@@ -99,8 +100,8 @@ func _init(on: RefCounted, boosts: Dictionary, climbs: Dictionary) -> void:
 		if box.stands: _add(LowGravity.ON + str(box.id), box.rect, 0, int(box.top), false)
 		else: _walls.append([_rect(box.rect), LowGravity.SKY])
 	for drum: Dictionary in low.drums:
-		# The engine keeps other stages' things too: one with no floor under it here hangs over the void.
-		if not drum.has("hidden") and _carried_by([drum.x, drum.z, drum.x, drum.z], int(drum.top)): _add(LowGravity.ON + str(drum.id), [drum.x, drum.z, drum.x, drum.z], int(drum.radius), int(drum.top), false)
+		# The engine keeps other stages' things too: one with no floor under it here hangs over the void, unless it floats there (content/space/adrift.gd).
+		if not drum.has("hidden") and (Adrift.is_adrift(str(drum.id)) or _carried_by([drum.x, drum.z, drum.x, drum.z], int(drum.top))): _add(LowGravity.ON + str(drum.id), [drum.x, drum.z, drum.x, drum.z], int(drum.radius), int(drum.top), false)
 	_still = names.size()
 	for floor: Dictionary in low.floors: _walls.append([_rect(floor.rect), int(floor.top)])
 	for entry: Array in sim._platforms: _add(str(entry[0].id), entry[1][0].rect_cm, 0, int(entry[1][0].height_cm), true)
@@ -159,6 +160,15 @@ func _floor_under(index: int) -> int:
 	var best := index
 	for floor in range(low.floors.size()):
 		if _tops[floor] <= _tops[index] and _rects[floor].grow(1.0).has_point(middle) and (best == index or _tops[floor] > _tops[best]): best = floor
+	return best
+
+## The floor whose word BOOSTS takes for a top: the one under it, or beside what floats, which is no better a place than that floor
+## (content/space/adrift.gd).
+func _floor_of(index: int) -> int:
+	if not Adrift.is_adrift(names[index].trim_prefix(LowGravity.ON)): return _homes[index]
+	var best := index
+	for floor in range(low.floors.size()):
+		if _tops[floor] <= _tops[index] and (best == index or _gap(_rects[floor], 0, _rects[index], 0) < _gap(_rects[best], 0, _rects[index], 0)): best = floor
 	return best
 
 ## The top a surface id names: a platform for any of its stops. -1 when this stage has none.
@@ -1100,7 +1110,7 @@ func _look(state: Array, world: World, index: int) -> void:
 		world.looked[key] = true
 		for way: Array in _ways_off(state, world, slot, false):
 			# On from a floor BOOSTS names is the level's own way.
-			if _allows(_homes[way[1]], way[2]): continue
+			if _allows(_floor_of(way[1]), way[2]): continue
 			var onto: Array = _gets(world, 0, way[1]).keys().filter(func(top: int) -> bool: return _is_floor[top] and not _gets(world, 0, state[slot]).has(top) and not (_begun.has(top) or _allows(top, way[2])))
 			_note("%s %s" % ["air" if way[2] else "head", _family(_homes[way[1]])], {"kind": "air" if way[2] else "head", "index": index, "world": world, "step": way[0], "b": way[1], "slot": slot}, onto)
 

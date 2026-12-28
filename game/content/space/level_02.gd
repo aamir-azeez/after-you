@@ -314,7 +314,6 @@ static var DATA := Kit.dressing({
 		PILE: _beetle("wardrobe", 0.30, [0.40, 0.03], 0.2), THROW: _beetle("piano", 0.42, [0.40, 0.0], 0.1), MOON: _beetle("shed", 0.50, [0.42, 0.0], 0.0).merged({"real": {"at": [40.9, 8.0, -9.0], "from": 15.0, "to": 12.0}})}}},
 	"ground": {"*": "moon_dock", "yard": "grass", "apron": "grass", "porch": "grass", "landing": "mattress", "ledge": "tabletop", "jetty": "tabletop", "moon": "moon_dust", "step": "moon_dust"},
 	"space": {
-		"rocks": [[-7.6, -0.6, 0.4, 1.8], [-5.2, -1.4, 6.2, 1.5], [3.4, 1.9, -5.2, 1.7], [8.0, -1.6, 6.4, 1.6], [13.6, 0.6, 5.4, 1.5], [15.4, 3.6, -5.4, 1.8], [24.0, 2.4, 6.0, 1.6], [29.0, 2.2, 2.6, 1.7], [31.8, 6.4, -8.4, 1.6], [34.2, 2.6, 1.6, 1.8], [45.4, 4.4, -4.0, 1.9]],
 		"drift": [{"props": [{"kind": "02_shed", "at": [0, 0], "size": 0.8}], "at": [-3.0, 3.2, -6.4], "bob": 0.12, "turn": 0.05}, {"props": [{"kind": "02_table", "at": [0, 0]}], "at": [16.4, 5.6, -4.6], "turn": 0.16}, {"props": [{"kind": "02_spoon", "at": [0, 0]}], "at": [30.4, 6.6, -7.2], "turn": 0.2}],
 		"stacks": {
 			PILE: [_under(6.6, 2.65, -2.2, 0, ["02_drawers", "02_wardrobe"]), _under(10.6, 2.65, -2.2, 0, ["02_piano", "02_shed"]), _under(10.7, 2.65, 2.0, 0, ["02_drawers", "02_piano", "02_sofa"]), _under(6.4, 2.65, 2.0, 0, ["02_wardrobe", "02_drawers"])],
