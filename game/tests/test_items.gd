@@ -163,7 +163,7 @@ func _card(items: RefCounted, online: Online) -> void:
 	await _frames(6)
 	_check(server.sent.size() >= 1 and server.sent[0][2].kind == "buy_item" and server.sent[0][2].id == "whistle:1" and int(server.sent[0][2].expected_cost) == 250, "Buy sends one whistle at its price")
 	_check(not host.said.is_empty(), "A purchase with no answer says why")
-	wallet.note_wallet(SERVER, ME, {"schema_version": 1.0, "balance": 320.0, "earned": 1200.0, "bank": 0.0})
+	wallet.note_wallet(SERVER, ME, {"schema_version": 1.0, "balance": 120.0, "earned": 1200.0, "bank": 0.0})
 	var short: Control = ItemBuy.open(page, host, Items.WHISTLE)
 	await _frames()
 	_check(short != null and short.find_child("WardrobeShortNeed", true, false) != null and short.find_child("ItemBuy", true, false) == null, "Short: what is needed, and no Buy")
