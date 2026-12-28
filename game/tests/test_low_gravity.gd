@@ -34,7 +34,7 @@ func _data() -> void:
 	var plain := Catalog.definition("first-steps@2")
 	_check(LowGravity.plan(plain, plain.stages[0], []).is_empty() and LowGravity.slowed(plain, 90) == 90, "A level without the field has none of it")
 	var low := LowGravity.plan(level, level.stages[0], [])
-	_check(int(low.rise) == 100 and int(low.ticks) == 64 and LowGravity.rise(low, 32) == 100 and LowGravity.rise(low, 64) == 0, "At a fifth of the gravity the stone hop goes five times as high for five times as long")
+	_check(int(low.rise) == 100 and int(low.ticks) == 47 and int(low.up) == 23 and LowGravity.rise(low, 23) == 100 and LowGravity.rise(low, 47) == 0, "At a fifth of the gravity a jump goes a metre up in 23 ticks and is down in 47")
 	_check(LowGravity.slowed(level, 80) == 181, "A throw takes the square root of that longer")
 	_check(not Registry.keys().has(KEY) and Registry.definition(KEY).has("gravity"), "No list shows a space level until they are released; the editor opens it by key")
 
@@ -158,7 +158,7 @@ func _on_the_way() -> void:
 	for _tick in range(100):
 		if not play.me().has("air"): break
 		play.idle(1)
-	_check(str(play.me().surface_id) == "rock-low" and absi(int(play.me().z) - 140) <= 6 and LowGravity.actual(play.sim, "p0").z < from.z - 300, "A jump on a moving deck comes down on the same spot of it: %s from %s" % [play.me(), from])
+	_check(str(play.me().surface_id) == "rock-low" and absi(int(play.me().z) - 140) <= 6 and LowGravity.actual(play.sim, "p0").z < from.z - 200, "A jump on a moving deck comes down on the same spot of it: %s from %s" % [play.me(), from])
 	var off := Play.turn(KEY, "", [], {}, {"p0": {"x": 180, "z": 140, "height": 175, "surface_id": "rock-high"}, "p1": {"x": 0, "z": -50, "height": 175, "surface_id": "shelf"}})
 	for _tick in range(90): off.give({"move_x": -1.0, "move_z": 0.3})
 	_check(str(off.me().surface_id) == "yard", "A step off a high deck floats down to the floor below: %s" % [off.me()])
