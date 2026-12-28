@@ -25,7 +25,7 @@ class FakeStore extends Purchases:
 	func has_entitlement(_entitlement_id: String = "") -> bool: return entitled
 
 ## Which chapters' Fruit cards were asked for.
-class SpySpend extends FruitSpendFlow:
+class SpySpend extends "res://presentation/fruit_spend_flow.gd":
 	var asked: Array[String] = []
 	func unlock_level(key: String, _parent: Control, _opener: Control = null) -> void: asked.append(key)
 
@@ -132,6 +132,7 @@ func _run() -> void:
 	_check(plain != null and not ("$" in plain.text), "No price is shown until the store provides one")
 
 	await _together(scene, store, premium)
+	await _locked_taps(scene, store)
 	await _chain(scene, store)
 
 	root.remove_child(scene)
@@ -207,7 +208,7 @@ func _together(scene: App, store: FakeStore, premium: String) -> void:
 func _locked_taps(scene: App, store: FakeStore) -> void:
 	scene.config.merge(GOOGLE_PLAY, true)
 	store.entitled = false
-	var real: FruitSpendFlow = scene.fruit_spend_flow
+	var real: Node = scene.fruit_spend_flow
 	var spy := SpySpend.new(scene)
 	scene.add_child(spy)
 	scene.fruit_spend_flow = spy

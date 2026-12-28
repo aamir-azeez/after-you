@@ -49,12 +49,16 @@ class Server extends RefCounted:
 	var balance := 0.0
 	## The code every spend is refused with, or "".
 	var refuse := ""
+	var refuse_status := 409
+	## Spends that arrived, refused ones too.
+	var spends := 0
 	func items() -> Dictionary:
 		return {"schema_version": 1.0, "counts": {"name_tag": 0.0, "whistle": float(whistles), "sprout_refill": 0.0}, "prices": {}, "name_tag_cost": 1.0}
 	func call_it(method: int, _path: String, body: Dictionary) -> Dictionary:
 		await Engine.get_main_loop().process_frame
 		if method == HTTPClient.METHOD_GET: return {"ok": true, "status": 200, "data": wallet()}
-		if not refuse.is_empty(): return {"ok": false, "status": 409, "code": refuse}
+		spends += 1
+		if not refuse.is_empty(): return {"ok": false, "status": refuse_status, "code": refuse}
 		keys.append(body.idempotency_key)
 		if not receipts.has(body.idempotency_key):
 			if whistles < 1: return {"ok": false, "status": 402, "code": "items_short"}
@@ -97,6 +101,7 @@ func _run() -> void:
 	_before_any_answer()
 	await _shop()
 	await _settles()
+	await _items_off()
 	OS.set_environment(Index.STORY_ENV, "")
 	LevelWords.file = LevelWords.FILE
 	Whistles.use_shared(null)
@@ -410,12 +415,12 @@ func _items_off() -> void:
 	var client := _sell(screen, "off", server)
 	await client.sync()
 	await client.sync()
-	_same([server.spends, ledger.waiting(SERVER, ME).size()], [1, 2], "Items off is asked once, and both whistles wait")
+	_same([server.spends, Whistles.shared().waiting(SERVER, ME).size()], [1, 2], "Items off is asked once, and both whistles wait")
 	server.refuse = ""
 	var later: RefCounted = WardrobeClient.new(null, client._scope, server.call_it, client.store, client.wallet)
 	later.connectivity = Online.new()
 	await later.sync()
-	_same(ledger.waiting(SERVER, ME), [], "The next session sends them")
+	_same(Whistles.shared().waiting(SERVER, ME), [], "The next session sends them")
 	await _close(screen)
 
 ## Nothing from the server yet: the item's start, also with nobody signed in, taken over once by who signs in.
