@@ -5,7 +5,8 @@ extends "res://tests/test_world_fingerprint.gd"
 ##   walked hidden nodes included, draws only StandardMaterial3D keys, Label3D
 ##   keys and ShaderMaterial shaders the warm-up draws, with every raised floor
 ##   also faded by the cutaway at each moment. A chapter that adds a key fails
-##   here until gl_warmup.gd lists it.
+##   here until gl_warmup.gd lists it. A shader drawn on a MultiMesh must also
+##   be in instanced().
 ## - Every spatial shader file under res://presentation is one the warm-up
 ##   draws or is named in NOT_WARMED, so one made only later in play (the disc
 ##   under a jumping pip), which no walk draws, cannot be left out unseen.
@@ -26,12 +27,15 @@ var _shaders: Dictionary = {}
 var _where: Dictionary = {}
 var _by_chapter: Dictionary = {}
 var _codes: Array = []
+## Shader code drawn on a MultiMesh -> where first.
+var _many: Dictionary = {}
 
 const BASE := "gl_warmup_coverage"
 
 ## Spatial shader files the warm-up does not draw. A new shader goes in
 ## gl_warmup.gd shaders(), not here, if play can draw it.
-const NOT_WARMED: Array[String] = ["far_planet", "far_ring", "far_toy", "leaderboard_gold_spread", "paper_fold", "paper_slot", "passing_shade", "planet", "planet_ring", "waterline_foam", "wet_silo"]
+## The nine below are space-only: warm them once the owner has picked the space levels.
+const NOT_WARMED: Array[String] = ["far_planet", "far_ring", "far_toy", "paper_fold", "paper_slot", "passing_shade", "planet", "planet_ring", "wet_silo"]
 
 ## The journey parts: the chapters each walks. A chapter no list names (a new
 ## one) goes to the part with the fewest chapters, so it is walked unlisted.
@@ -160,6 +164,8 @@ func _fingerprint(world: Node3D, key: String, _reduced: bool, scenario: String) 
 	return {"hash": 0, "order_hash": 0}
 
 func _collect_drawn(world: Node3D, key: String, scenario: String) -> void:
+	# Nodes share materials: each one's key is read once per walk (a moment may change a material, so nothing is kept between walks).
+	var read: Dictionary = {}
 	var stack: Array[Node] = [world]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
@@ -172,13 +178,21 @@ func _collect_drawn(world: Node3D, key: String, scenario: String) -> void:
 		elif node is GeometryInstance3D:
 			var geometry := node as GeometryInstance3D
 			var found: Array[Material] = [geometry.material_override, geometry.material_overlay]
-			if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
-				var mesh_node := node as MeshInstance3D
-				for surface in range(mesh_node.mesh.get_surface_count()):
-					found.append(mesh_node.get_surface_override_material(surface))
-					found.append(mesh_node.mesh.surface_get_material(surface))
+			var many := node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh != null
+			var mesh: Mesh = null
+			if node is MeshInstance3D: mesh = (node as MeshInstance3D).mesh
+			elif many: mesh = (node as MultiMeshInstance3D).multimesh.mesh
+			if mesh != null:
+				for surface in range(mesh.get_surface_count()):
+					if node is MeshInstance3D: found.append((node as MeshInstance3D).get_surface_override_material(surface))
+					found.append(mesh.surface_get_material(surface))
 			for material: Material in found:
 				while material != null:
+					if many and material is ShaderMaterial and (material as ShaderMaterial).shader != null:
+						var code: String = (material as ShaderMaterial).shader.code
+						if not _many.has(code): _many[code] = "%s %s" % [key, scenario]
+					if read.has(material): break
+					read[material] = true
 					if material is BaseMaterial3D:
 						var found_key := Warmup.material_key(material)
 						_add(_materials, found_key, key, scenario)
@@ -228,6 +242,9 @@ func _check_covered() -> void:
 		_check(item in Warmup.LABELS, "The GL warm-up draws label key %s (first drawn in %s); list it in gl_warmup.gd LABELS" % [str(item), _where[str(item)]])
 	for code: String in _shaders:
 		_check(code in _shader_codes(), "The GL warm-up draws the ShaderMaterial shader first drawn in %s; add it to gl_warmup.gd shaders()" % _shaders[code])
+	var instanced := Warmup.instanced().map(func(shader: Shader) -> String: return shader.code)
+	for code: String in _many:
+		_check(code in instanced, "The GL warm-up draws on a MultiMesh the shader first drawn on one in %s; add it to gl_warmup.gd instanced()" % _many[code])
 	_check(not _materials.is_empty() and not _labels.is_empty() and not _shaders.is_empty(), "The walk found materials, labels and shaders")
 
 ## Listed keys none of this suite's chapters drew: drop one neither suite reports as drawn.
@@ -247,6 +264,8 @@ func _check_made() -> void:
 	_check(Warmup.order("").size() == total, "With no chapter in view it draws everything once")
 	for chapter: String in Warmup.chapters():
 		_check(chapter in Registry.keys(), "gl_warmup.gd CHAPTERS names a chapter that exists: " + chapter)
+	for shader: Shader in Warmup.instanced():
+		_check(shader in Warmup.shaders(), "gl_warmup.gd instanced() is part of shaders(): " + shader.resource_path)
 	for item: Dictionary in Warmup.materials():
 		_check(Warmup.material_key(Warmup.material_for(item)) == item, "The warm-up's material for %s has exactly that key" % str(item))
 	for item: Dictionary in Warmup.LABELS:
