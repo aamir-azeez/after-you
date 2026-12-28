@@ -16,9 +16,9 @@ const LABEL_TALL := 36.0
 ## The one whose top is this near (px) under the point a bubble belongs to is its speaker.
 const OWN := 60.0
 ## It keeps still on the screen while its speaker steps, hops and turns: only one who has gone this far from under it (px across
-## and down) is followed, and it rests again once it is NEAR its place beside them.
+## and down, or half its own width when that is more) is followed, and it rests again once it is that near them.
 const HOLDS := Vector2(90.0, 44.0)
-const NEAR := 5.0
+const NEAR := 0.5
 const SLOW := 24.0
 ## How quickly it comes along (a second), with no jerk at either end, and how quickly its tail does.
 const COMES := 6.0
@@ -42,7 +42,6 @@ var _scale := 1.0
 var _at := Vector2.INF
 var _aside := Vector2.ZERO
 var _speed := Vector2.ZERO
-var _comes := false
 ## Where its tail points.
 var _tip := Vector2.INF
 
@@ -107,23 +106,26 @@ func place(at: Vector2, delta := 0.0) -> void:
 	position = body - pivot_offset * (1.0 - _scale)
 	_look.point(tip)
 
-## To `place_now` on the screen when that has gone too far off, or it is on its way.
+## Along with its speaker, whose place for it is `place_now`, only as far as it takes for them to be under it again: one who walks
+## to and fro below it, or a view that swings, moves it nowhere.
 func _come_along(place_now: Vector2, delta: float) -> void:
-	var off := _at - place_now
-	if absf(off.x) > HOLDS.x * _scale or absf(off.y) > HOLDS.y * _scale: _comes = true
-	if not _comes: return
-	if reduced:
-		_at = place_now
-		_comes = false
+	var holds := Vector2(maxf(HOLDS.x, size.x * 0.5), HOLDS.y) * _scale
+	var low := place_now - holds
+	var high := place_now + holds
+	# One beside them, not over them, never has them come out on its other side.
+	if _aside.x > size.x * 0.5 * _scale: low.x = maxf(low.x, place_now.x - _aside.x)
+	elif _aside.x < -size.x * 0.5 * _scale: high.x = minf(high.x, place_now.x - _aside.x)
+	var to := _at.clamp(low, high)
+	if reduced or (_at.distance_to(to) < NEAR and _speed.length() < SLOW):
+		_at = to
+		_speed = Vector2.ZERO
 		return
 	# A spring that never swings past, worked out whole so any frame length ends in the same place.
+	var off := _at - to
 	var push := (_speed + off * COMES) * delta
 	var left := exp(-COMES * delta)
-	_at = place_now + (off + push) * left
+	_at = to + (off + push) * left
 	_speed = (_speed - push * COMES) * left
-	if _at.distance_to(place_now) < NEAR and _speed.length() < SLOW:
-		_comes = false
-		_speed = Vector2.ZERO
 
 static func _within(spot: Rect2, inside: Rect2) -> Rect2:
 	spot.position = spot.position.clamp(inside.position, inside.end - spot.size)

@@ -19,12 +19,12 @@ const FRONT := -70.7
 const ON_DECK := 39.0
 ## Spots on the deck: a line from its far corner to the ladder, a body's width apart, as near that view one as another: nobody
 ## is before another's face, and nobody so near that the words below cover them.
-const WEST_NEAR := [-3.055, 2.0, -0.984]
+const WEST_NEAR := [-3.07, 2.0, -1.0]
 const WEST_FAR := [-3.5, 2.0, -1.6]
-const FIRST_SPOT := [-2.645, 2.0, -0.417]
-const SECOND_SPOT := [-2.2, 2.0, 0.2]
+const FIRST_SPOT := [-2.62, 2.0, -0.38]
+const SECOND_SPOT := [-2.18, 2.0, 0.24]
 ## Turning points.
-const KEEPER_LOOKS := [-2.9, 2.0, 0.55]
+const KEEPER_LOOKS := [-2.88, 2.0, 0.59]
 const OTTER_LOOKS := [-3.0, 2.0, 0.8]
 ## A path: the floor beside the boat, then the ending's own ladder.
 const ASHORE := [1.4, 0.0, 2.88]
@@ -40,13 +40,13 @@ const IN_STERN := [2.37, -0.14, 2.24]
 const PERCH = preload("res://content/endings/lighthouse_film_1.gd").PERCH
 const RAIL := [-2.41, 2.57, -1.95]
 ## Two poses of a prop, its top away from the view, and a print flat on the middle of its right half, where the stamp comes down.
-const PAGE_DOWN := [-2.798, 2.01, -0.147]
+const PAGE_DOWN := [-2.773, 2.01, -0.11]
 const PAGE_TURN := [0, -15, 0]
 const PRINT := [PAGE_DOWN[0] + 0.078, PAGE_DOWN[1] + 0.023, PAGE_DOWN[2]]
-const PAGE_UP := [-2.88, 2.27, 0.02]
+const PAGE_UP := [-2.86, 2.27, 0.05]
 const PAGE_SIZE := 1.6
-const PAD := [-3.12, 2.0, -0.1]
-const LID := [-3.12, 2.03, -0.1]
+const PAD := [-3.1, 2.0, -0.06]
+const LID := [-3.1, 2.03, -0.06]
 ## A spot low in front.
 const HELD_OUT := [-3.12, 2.32, -0.35]
 
@@ -154,7 +154,7 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		{"do": "prop", "id": "page", "show": false},
 		{"do": "prop", "id": "print", "show": false},
-		{"do": "camera", "at": [-2.2, 2.55, 0.2], "size": 1.5, "time": 0.8},
+		{"do": "camera", "at": [-2.18, 2.55, 0.24], "size": 1.5, "time": 0.8},
 		{"do": "wait", "time": 1.6},
 		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "orbit": -ON_DECK, "tilt": 22.0, "time": 1.0},
 		{"do": "wait", "time": 1.0},

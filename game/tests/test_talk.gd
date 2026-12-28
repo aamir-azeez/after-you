@@ -631,7 +631,14 @@ func _keeps_still(bubble: Control, head: Vector2) -> void:
 		jerk = maxf(jerk, (moved - speed).length())
 		speed = moved
 	_check(jerk < 1.2, "It comes along smoothly with one who walks off (%.2f px a frame)" % jerk)
-	_check(speed == Vector2.ZERO and absf(bubble.position.x - rests.x - 450.0) < Bubble.HOLDS.x, "and rests beside them (%.0f px on)" % (bubble.position.x - rests.x))
+	var reach := maxf(Bubble.HOLDS.x, bubble.size.x * 0.5)
+	_check(speed == Vector2.ZERO and absf(bubble.position.x - rests.x - 450.0 + reach) < 1.0, "and rests once they are under it (%.0f px on)" % (bubble.position.x - rests.x))
+	was = bubble.position
+	most = 0.0
+	for frame in 480:
+		bubble.place(head + Vector2(450.0 - reach * (1.0 - cos(frame * 0.04)), 0.0), 1.0 / 60.0)
+		most = maxf(most, bubble.position.distance_to(was))
+	_check(most < 1.0, "One who walks to and fro under it moves it nowhere (%.1f px)" % most)
 	# Its line over, it fades where it is, though who said it is off to the next stage.
 	was = bubble.position
 	bubble.follow = func() -> Vector2: return Vector2(18000.0, 200.0)
