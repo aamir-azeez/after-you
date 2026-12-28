@@ -377,6 +377,7 @@ func _aim_waits() -> void:
 	aim._phase = "power"
 	_button(screen).pressed.emit()
 	_check(aim._held and not aim.visible, "Held while he comes and talks")
+	_arrive(screen)
 	_hear(screen)
 	_check(screen.mode == "play" and aim.aiming() and not aim._held, "and given back after")
 	_button(screen).pressed.emit()
@@ -427,7 +428,7 @@ func _kept() -> void:
 	read.scope_source = ledger.scope_source
 	_same([read.count(), read.heard("room|one", "s|a"), read.heard("room|one", "s|b")], [0, 2, 0], "Read back from the phone")
 	read.scope_source = func() -> Dictionary: return {"server": SERVER, "owner": "vvvvvvvvvvvvvvvvvvvvvv"}
-	_same([read.count(), read.heard("room|one", "s|a")], [0, 0], "Another player has none of it")
+	_same([read.count(), read.heard("room|one", "s|a")], [3, 0], "Another player has the start's and no hint")
 	_check(read.clear_owner(ME) and Whistles.new(ledger.path).waiting(SERVER, ME).is_empty(), "A deleted account's go")
 	var file := FileAccess.open(ledger.path, FileAccess.WRITE)
 	file.store_string("{")
