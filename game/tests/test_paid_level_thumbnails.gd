@@ -67,32 +67,23 @@ func _paid_journey(app: Node, viewport: SubViewport) -> void:
 	Driver.contents(picker)
 	await _settle()
 	var scroll: ScrollContainer = picker._scroll
-	var rows: Array = picker.rows.filter(func(row: Control) -> bool: return Chapters.descriptor(str(row.get_meta("chapter_key"))).premium)
+	var rows: Array = picker.tiles.filter(func(row: Control) -> bool: return Chapters.descriptor(str(row.get_meta("chapter_key"))).premium)
 	var paid := Chapters.offered_keys().filter(func(key: String) -> bool: return Chapters.descriptor(key).premium)
 	_check(rows.size()==paid.size(),"Journey shows every paid chapter without moving free choices")
 	for row: Control in rows:
 		var key := str(row.get_meta("chapter_key"))
 		scroll.ensure_control_visible(row)
 		await _settle()
-		# A short tap on the line opens it and starts nothing.
-		var untouched: int=app.routed.size()
-		var title := row.find_child("Title",true,false) as Control
-		_pointer(viewport,title.get_global_rect().get_center(),true)
-		_pointer(viewport,title.get_global_rect().get_center(),false)
-		await _settle()
-		_check(app.routed.size()==untouched,"Tapping a paid line does not start it")
-		# Its Play button is the only way in; it opens the chapter solo.
+		# Its picture is the only way in; it opens the chapter solo.
 		var button := Driver.button(picker,key)
-		await _settle()
-		await _settle()
 		await _picture_drag(app,viewport,scroll,row)
-		_check(button != null and row.is_ancestor_of(button) and button.size.x>=48 and button.size.y>=48,"Each paid line has one 48+ play target")
+		_check(button != null and row.is_ancestor_of(button) and button.size.x>=48 and button.size.y>=48,"Each paid tile has one 48+ play target")
 		var expected := "premium:"+Chapters.solo_scene(key)
 		scroll.ensure_control_visible(button)
 		await _settle()
 		var before: int=app.routed.size()
 		await _drag(viewport,button.get_global_rect().get_center(),Vector2(0,80 if scroll.scroll_vertical>0 else -80))
-		_check(app.routed.size()==before,"Dragging a paid line's Play does not start it")
+		_check(app.routed.size()==before,"Dragging a paid tile does not start it")
 		scroll.ensure_control_visible(button)
 		await _settle()
 		_pointer(viewport,button.get_global_rect().get_center(),true)
@@ -131,7 +122,7 @@ func _cards(node: Node) -> Array[Control]:
 func _picture_drag(app: Node, viewport: SubViewport, scroll: ScrollContainer, card: Control) -> void:
 	scroll.ensure_control_visible(card); await _settle()
 	await _await_pictures(card)
-	var picture := card.find_child("LevelPicture",true,false) as TextureRect
+	var picture := card.find_child("TilePicture" if card.has_meta("chapter_key") else "LevelPicture",true,false) as TextureRect
 	_check(picture!=null and picture.texture!=null and picture.mouse_filter==Control.MOUSE_FILTER_IGNORE,"Thumbnail loads as a non-interactive static picture")
 	var before: int=app.routed.size()
 	var position := scroll.scroll_vertical

@@ -226,55 +226,43 @@ func _picker(app: Node, viewport: SubViewport) -> void:
 	await _settle()
 	_check(await _await_pictures(app.overlay) == 0,"Every shown picture fills in"+context)
 	var keys: Array[String] = []
-	for row: Control in picker.rows: keys.append(str(row.get_meta("chapter_key")))
-	_check(keys == _expected_keys(),"Free chapters come first, then the Lighthouse leads every other Full Journey chapter, one line each"+context)
-	for row: Control in picker.rows:
+	for row: Control in picker.tiles: keys.append(str(row.get_meta("chapter_key")))
+	_check(keys == _expected_keys(),"Free chapters come first, then the Lighthouse leads every other Full Journey chapter, one tile each"+context)
+	for row: Control in picker.tiles:
 		var key := str(row.get_meta("chapter_key"))
 		var premium: bool = _paid(key)
 		var locked := premium
 		var tick := row.find_child("ChapterDone",true,false) as Control
 		var complete: bool = key == Chapters.FIRST_STEPS
-		_check((row.find_child("RowLock",true,false) != null) == locked and row.get_meta("full_journey_locked",false) == locked,"Only locked Full Journey lines carry a lock: "+key)
-		_check(tick != null and tick.visible == complete,"Only a chapter completed solo shows the tick: "+key)
+		_check((row.find_child("TileLock",true,false) != null) == locked and row.get_meta("full_journey_locked",false) == locked,"Only locked Full Journey tiles carry a lock: "+key)
+		_check(tick != null and tick.is_visible_in_tree() == complete,"Only a chapter completed solo shows the tick: "+key)
 		var title := row.find_child("Title",true,false) as Label
-		_check(title != null and not title.text.is_empty(),"Every line names its chapter: "+key)
-		# Opening a line by a tap shows its picture, caption and Play, and starts nothing.
-		var head := row.find_child("ChapterLine",true,false) as Button
+		_check(title != null and not title.text.is_empty(),"Every tile names its chapter: "+key)
+		var art := row.find_child("TilePicture",true,false) as CanvasItem
+		var saturation := float(art.material.get_shader_parameter("saturation"))
+		_check((art.self_modulate == ChapterArt.LOCKED_PICTURE_TINT and saturation <= 0.35) if locked else (art.self_modulate == Color.WHITE and saturation == 1.0),"Locked art is dimmed and desaturated; free art is untouched: "+key)
+		var play: Button = row.open_button
+		# A chapter priced in Fruits says why it is locked, as every locked card does.
+		var access := Unlocks.reason(key, app._chapter_unlocks()) if locked and not Unlocks.reason(key, app._chapter_unlocks()).is_empty() else "Full Journey" if premium else "Free to play"
+		_check(play.accessibility_name.contains(title.text+" · "+access) and play.accessibility_name.ends_with(" · Solo"),"A screen reader hears the level, its access and what a tap does: "+play.accessibility_name)
 		picker._scroll.ensure_control_visible(row)
 		await _settle()
 		var before: int = app.routed.size()
-		_tap(viewport,head)
-		await _settle()
-		await _settle()
-		var play := row.find_child("WorldPlay",true,false) as Button
-		_check(app.routed.size() == before and play != null and picker.rows[picker.selected] == row,"A tap on a line opens it and nothing starts: "+key+context)
-		if play == null: continue
-		var art := row.find_child("LevelPicture",true,false) as CanvasItem
-		_check((art.self_modulate == ChapterArt.LOCKED_PICTURE_TINT and art.material != null and float(art.material.get_shader_parameter("saturation")) <= 0.35) if locked else (art.self_modulate == Color.WHITE and art.material == null),"Locked art is dimmed and desaturated; free art is untouched: "+key)
-		var caption := row.find_child("Caption",true,false) as Label
-		# A chapter priced in Fruits says why it is locked, as every locked card does.
-		var access := "Full Journey" if Chapters.descriptor(key).premium else Unlocks.reason(key, app._chapter_unlocks(), true) if locked else "Free to play"
-		_check(caption.text.begins_with(access),"The caption says free or Full Journey: "+key)
-		_check(play.accessibility_name == title.text+(" · "+access if locked else " · Solo") and play.get_meta("completion_variant") == "solo","Play is named and keeps this chapter's solo identity: "+key)
-		var at: int = picker.rows.find(row)
-		if at > 0: _check(picker._scroll.get_global_rect().grow(1.0).encloses(picker.rows[at-1].get_global_rect()) or picker._scroll.scroll_vertical == 0,"The line above the opened one stays whole in view: "+key+context)
-		picker._scroll.ensure_control_visible(row)
-		await _settle()
-		before = app.routed.size()
 		_pointer(viewport,play.get_global_rect().get_center(),true)
 		_check(app.routed.size() == before,"A press waits for release: "+key)
 		_pointer(viewport,play.get_global_rect().get_center(),false)
-		_check(app.routed.size() == before+1 and app.routed[-1] == _route(key),"A real tap on Play opens this chapter solo: "+key+context)
+		_check(app.routed.size() == before+1 and app.routed[-1] == _route(key),"A real tap on a picture opens this chapter solo: "+key+context)
+		await _settle()
 	# A finish that lands while the page is up marks it without redrawing.
-	var relay_row: Control = picker.row_for(Chapters.RELAY)
+	var relay_row: Control = picker.tile_for(Chapters.RELAY)
 	var title_before: Rect2 = (relay_row.find_child("Title",true,false) as Control).get_global_rect()
 	for id: String in KeepsakeCatalog.chapter_places(Chapters.RELAY):
 		app.home_keepsakes._earned[id].solo=true
 	app._service_home_keepsakes(0.2)
 	await _settle()
-	for row: Control in picker.rows:
+	for row: Control in picker.tiles:
 		var key := str(row.get_meta("chapter_key"))
-		_check((row.find_child("ChapterDone",true,false) as Control).visible == (key in [Chapters.FIRST_STEPS,Chapters.RELAY]),"A completed backfill updates ticks without reopening the picker: "+key)
+		_check((row.find_child("ChapterDone",true,false) as Control).is_visible_in_tree() == (key in [Chapters.FIRST_STEPS,Chapters.RELAY]),"A completed backfill updates ticks without reopening the picker: "+key)
 	_check((relay_row.find_child("Title",true,false) as Control).get_global_rect().is_equal_approx(title_before),"A tick appearing never reflows its title")
 	# Owning the Full Journey removes every locked treatment when the journey redraws.
 	app.owned=true
@@ -283,13 +271,12 @@ func _picker(app: Node, viewport: SubViewport) -> void:
 	picker = app.journey_flow.picker
 	Driver.contents(picker)
 	await _settle()
-	for row: Control in picker.rows:
+	for row: Control in picker.tiles:
 		var owned_key := str(row.get_meta("chapter_key"))
 		if not _paid(owned_key): continue
 		var owned_play := Driver.button(picker,owned_key)
-		await _settle()
-		var owned_art := row.find_child("LevelPicture",true,false) as CanvasItem
-		_check(row.find_child("RowLock",true,false) == null and owned_art.self_modulate == Color.WHITE and owned_art.material == null and owned_play.accessibility_name.ends_with(" · Solo"),"An owned Full Journey line has no lock styling: "+owned_key)
+		var owned_art := row.find_child("TilePicture",true,false) as CanvasItem
+		_check(row.find_child("TileLock",true,false) == null and owned_art.self_modulate == Color.WHITE and float(owned_art.material.get_shader_parameter("saturation")) == 1.0 and owned_play.accessibility_name.ends_with(" · Solo"),"An owned Full Journey tile has no lock styling: "+owned_key)
 	var before_owned: int = app.routed.size()
 	Driver.button(picker,Chapters.LIGHTHOUSE).pressed.emit()
 	_check(app.routed.size()==before_owned+1 and app.routed[-1]==_route(Chapters.LIGHTHOUSE),"An owned chapter's Play keeps its callback")
@@ -312,13 +299,11 @@ func _locked_chain(app: Node, viewport: SubViewport) -> void:
 	var picker: Control = app.journey_flow.picker
 	var play := Driver.button(picker,locked_key)
 	await _settle()
-	var row: Control = picker.row_for(locked_key)
-	var note: Label = row.find_child("Caption",true,false)
-	var reason := Unlocks.reason(locked_key,unlocks,true)
-	_check(row.find_child("RowLock",true,false) != null and row.get_meta("full_journey_locked",false),"A chapter not reached yet shows a lock")
-	_check(note != null and note.text.begins_with(reason) and reason == PlayerCopy.CHAPTER_LOCKED_NOTE % Unlocks.title(open_key),"Its line says which chapter opens it: "+(note.text if note != null else ""))
-	_check(reason in str(play.accessibility_name),"Its button names the reason")
-	_check(picker.row_for(open_key).find_child("RowLock",true,false) == null,"The next chapter is open")
+	var row: Control = picker.tile_for(locked_key)
+	var reason := Unlocks.reason(locked_key,unlocks)
+	_check(row.find_child("TileLock",true,false) != null and row.get_meta("full_journey_locked",false),"A chapter not reached yet shows a lock")
+	_check(reason == PlayerCopy.CHAPTER_LOCKED % Unlocks.title(open_key) and reason in str(play.accessibility_name),"Its tile's tap names the chapter that opens it: "+str(play.accessibility_name))
+	_check(picker.tile_for(open_key).find_child("TileLock",true,false) == null,"The next chapter is open")
 	picker._scroll.ensure_control_visible(row)
 	await _settle()
 	var before: int = app.routed.size()
@@ -331,7 +316,7 @@ func _locked_chain(app: Node, viewport: SubViewport) -> void:
 	await _settle()
 	await _settle()
 	var redrawn: Control = app.journey_flow.picker
-	_check(redrawn != null and redrawn.state == "flora" and redrawn.row_for(locked_key) != null and redrawn.row_for(locked_key).find_child("RowLock",true,false) == null and redrawn.row_for(chain[4]).find_child("RowLock",true,false) != null,"New marks open the next chapter on the open page, and only that one")
+	_check(redrawn != null and redrawn.state == "flora" and redrawn.tile_for(locked_key) != null and redrawn.tile_for(locked_key).find_child("TileLock",true,false) == null and redrawn.tile_for(chain[4]).find_child("TileLock",true,false) != null,"New marks open the next chapter on the open page, and only that one")
 	for id: String in KeepsakeCatalog.chapter_places(open_key): app.home_keepsakes._earned.erase(id)
 	app.real = false
 
@@ -388,7 +373,7 @@ func _check_coming_soon(picker: Control, bounds: Rect2, context: String) -> void
 	_check(line != null and line.visible and line.text == PlayerCopy.CHAPTERS_COMING_SOON,"The chapter list closes with the more chapters line: "+context)
 	if line == null: return
 	var scroll: ScrollContainer = picker._scroll
-	var list: Control = picker.rows[0].get_parent()
+	var list: Control = picker.tiles[0].get_parent().get_parent().get_parent()
 	_check(scroll.is_ancestor_of(line) and line.get_parent().get_parent() == list and line.get_parent().get_index() == list.get_child_count()-1,"The line is the list's last item, after the chapters: "+context)
 	_check(line.get_theme_font_size("font_size") == 18 and line.get_theme_color("font_color") == Color("9dbeb4") and line.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and line.mouse_filter == Control.MOUSE_FILTER_IGNORE,"The line takes the caption look, centred, and never takes a tap: "+context)
 	var bar := scroll.get_v_scroll_bar()
@@ -401,7 +386,7 @@ func _check_coming_soon(picker: Control, bounds: Rect2, context: String) -> void
 	var view := scroll.get_global_rect()
 	_check(is_equal_approx(top.position.y-rect.position.y,float(scroll.scroll_vertical)),"The line scrolls with the chapters: "+context)
 	var last_row := 0.0
-	for row: Control in picker.rows: last_row = maxf(last_row,row.get_global_rect().end.y)
+	for row: Control in picker.tiles: last_row = maxf(last_row,row.get_global_rect().end.y)
 	_check(rect.position.y >= last_row+12.0,"The line sits clear below the last chapter (%.1f, ends %.1f): %s" % [rect.position.y,last_row,context])
 	_check(view.grow(0.5).encloses(rect) and bounds.grow(0.5).encloses(rect),"At the list's end the whole line shows inside the list and the safe area (%s in %s, %s): %s" % [rect,view,bounds,context])
 	var width := line.get_theme_font("font").get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x

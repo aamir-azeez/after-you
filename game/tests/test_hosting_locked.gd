@@ -3,7 +3,6 @@ extends SceneTree
 ## grants solo and cooperative hosting.
 
 const Driver = preload("res://tests/world_picker_driver.gd")
-const ChapterArt = preload("res://presentation/chapter_art.gd")
 const Main = preload("res://tests/unlocked_main.gd")
 const Purchases = preload("res://services/purchases.gd")
 const Storage = preload("res://services/local_save.gd")
@@ -164,11 +163,10 @@ func _together(scene: App, store: FakeStore, premium: String) -> void:
 		if hub == null: continue
 		hub.open_chapter_picker()
 		await process_frame
-		var card: Control = hub._picker.row_for(premium)
+		var card: Control = hub._picker.tile_for(premium)
 		var open := Driver.button(hub._picker, premium) if card != null else null
-		var access := card.find_child("Caption", true, false) as Label if card != null else null
-		_check(access != null and access.text.begins_with("Full Journey"), "The paid card keeps its Full Journey marker: " + label)
-		_check(open != null and (card.find_child("RowLock", true, false) != null) == (not open_to_host), "The card lock is unchanged: " + label)
+		_check(open != null and open.accessibility_name.contains("Full Journey"), "The paid card keeps its Full Journey marker: " + label)
+		_check(open != null and (card.find_child("TileLock", true, false) != null) == (not open_to_host), "The card lock is unchanged: " + label)
 		hub._selected_key = premium
 		hub._update_hero()
 		var host := hub.find_child("HostRoom", true, false) as Button
@@ -208,9 +206,8 @@ func _chain(scene: App, store: FakeStore) -> void:
 	hub.open_chapter_picker()
 	await process_frame
 	var open := Driver.button(hub._picker, chain[1])
-	var card: Control = hub._picker.row_for(chain[1])
-	var access := card.find_child("Caption", true, false) as Label
-	_check(card.find_child("RowLock", true, false) != null and access.text.begins_with(str(entries[chain[1]].note)) and access.get_theme_color("font_color") == ChapterArt.GOLD, "The host picker's card shows the lock and the reason")
+	var card: Control = hub._picker.tile_for(chain[1])
+	_check(card.find_child("TileLock", true, false) != null and open.accessibility_name.contains(reason), "The host picker's card shows the lock and says the reason")
 	open.pressed.emit()
 	await process_frame
 	_check(hub.selected_key() == chain[0] and not hub._picker_page.visible and hub._message == reason, "Choosing it keeps First Steps and the hub says why")

@@ -39,11 +39,18 @@ static func large_stage_path(key: String, stage_id: String) -> String:
 	var own := LARGE_STAGE_PICTURES % [key.get_slice("@", 0), stage_id]
 	return own if ResourceLoader.exists(own) else path(key)
 
-## The small copy a picker line draws, corners already round
+## The small copy a replay's row draws, corners already round
 ## (scripts/chapter_small_pictures.py makes it beside the big one).
 static func small_path(key: String) -> String:
+	return _copy(key, "small", "png")
+
+## The middle-sized copy a level's tile on the picker draws (the same script).
+static func tile_path(key: String) -> String:
+	return _copy(key, "tile", "webp")
+
+static func _copy(key: String, folder: String, extension: String) -> String:
 	var big := path(key)
-	return "" if big.is_empty() else big.get_base_dir().path_join("small").path_join(big.get_file())
+	return "" if big.is_empty() else big.get_base_dir().path_join(folder).path_join(big.get_file().get_basename() + "." + extension)
 
 ## Whether key has a bundled picture, without loading it.
 static func has_picture(key: String) -> bool:

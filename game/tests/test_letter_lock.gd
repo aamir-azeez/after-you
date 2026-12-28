@@ -72,32 +72,24 @@ func _entries(open_key: String, locked_key: String, fresh: Dictionary) -> void:
 	_check(bool(locked_item.get("locked", false)), "A locked chapter stays locked in the picker")
 
 ## Hard's picker follows the same rule for its own lock: a chapter Hard has not opened shows its
-## envelope greyed and a tap does not open the letter, however open the chapter is in Normal.
+## envelope is not offered, however open the chapter is in Normal.
 func _hard_picker(key: String, fresh: Dictionary) -> void:
 	var shut := _hard_entries(key, fresh, {})
 	_check(not bool(shut[0].get("letter_readable", true)), "A chapter Hard has not opened has its letter shut")
 	var open := _hard_entries(key, fresh, {key: {"solo": true}})
 	_check(bool(open[0].get("letter_readable", false)), "A chapter Hard has opened reads its letter")
 	var picker := await _picker(shut)
-	picker.select_chapter(0)
-	await process_frame
-	var envelope := picker.rows[0].find_child("ChapterLetterButton", true, false) as Button
-	_check(envelope != null and envelope.disabled, "A locked Hard envelope is disabled")
-	if envelope != null:
-		_check(envelope.modulate.is_equal_approx(Color(ChapterArt.LOCKED_PICTURE_TINT, ChapterArt.LOCKED_FADE)), "A locked Hard envelope is greyed and faded")
-		envelope.pressed.emit()
+	_check(picker.tiles[0].find_child("ChapterLetterButton", true, false) == null, "A locked Hard tile has no letter button")
 	picker.open_letter(0)
 	await process_frame
-	_check(picker.get_node_or_null("ChapterLetter") == null, "A locked Hard envelope does not open the letter")
+	_check(picker.get_node_or_null("ChapterLetter") == null, "A locked Hard tile does not open the letter")
 	picker.free()
 	picker = await _picker(open)
-	picker.select_chapter(0)
+	var envelope := picker.tiles[0].find_child("ChapterLetterButton", true, false) as Button
+	_check(envelope != null, "An open Hard tile has its letter button")
+	if envelope != null: envelope.pressed.emit()
 	await process_frame
-	envelope = picker.rows[0].find_child("ChapterLetterButton", true, false) as Button
-	_check(envelope != null and not envelope.disabled, "An open Hard envelope is enabled")
-	picker.open_letter(0)
-	await process_frame
-	_check(picker.get_node_or_null("ChapterLetter") != null, "An open Hard envelope opens the letter")
+	_check(picker.get_node_or_null("ChapterLetter") != null, "Its envelope opens the letter")
 	picker.free()
 
 ## The Hard picker's entries for `key` as Main builds them (JourneyFlow.entries).

@@ -149,7 +149,7 @@ func _run() -> void:
 		await _settle()
 		var hard_picker: Control = app.journey_flow.picker
 		Driver.contents(hard_picker)
-		_check(hard_picker != null and hard_picker.rows.all(func(row: Node) -> bool: return not Registry.descriptor(str(row.get_meta("chapter_key"))).premium), "Hard in Play Solo lists no paid chapter either" + label)
+		_check(hard_picker != null and hard_picker.tiles.all(func(row: Node) -> bool: return not Registry.descriptor(str(row.get_meta("chapter_key"))).premium), "Hard in Play Solo lists no paid chapter either" + label)
 		app.journey_flow.hard = false
 
 
@@ -317,13 +317,13 @@ func _surfaces(app: Node, platform: String, config: Dictionary) -> Dictionary:
 	var picker: Control = app.journey_flow.picker
 	Driver.contents(picker)
 	await _settle()
-	var cards: Array = picker.rows if picker != null else []
+	var cards: Array = picker.tiles if picker != null else []
 	seen.paid_cards = cards.filter(func(card: Node) -> bool: return Registry.descriptor(str(card.get_meta("chapter_key"))).premium).size()
 	seen.free_card_names = cards.filter(func(card: Node) -> bool: return not Registry.descriptor(str(card.get_meta("chapter_key"))).premium).map(func(card: Node) -> String: return "free_chapter_" + str(card.get_meta("chapter_key")).get_slice("@", 0).replace("-", "_"))
 	seen.free_cards = seen.free_card_names.size()
 	seen.priced_cards = cards.filter(func(card: Node) -> bool: return not Registry.descriptor(str(card.get_meta("chapter_key"))).premium and Unlocks.price(str(card.get_meta("chapter_key"))) > 0).size()
 	seen.locked_cards = cards.filter(func(card: Node) -> bool: return bool(card.get_meta("full_journey_locked", false))).size()
-	seen.columns = 1
+	seen.columns = 4
 	# A grid reflows over its visible cards; a card left in but hidden would leave a hole.
 	seen.hidden_cards = cards.filter(func(card: Node) -> bool: return not (card as Control).visible).size()
 	var together: Array[Dictionary] = app.room_hub_flow.together_chapters()
