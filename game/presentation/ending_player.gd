@@ -829,6 +829,10 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			continue
 		node.position = _at_hand(id, spec.hand, prop.position) if spec.has("hand") else prop.position
 		node.rotation.y = float(node.get_meta("yaw", 0.0)) + float(prop.spin)
+		if kind in ["item", "model"]:
+			# Its own tip again, whatever a body it was held on leant it to a frame ago.
+			var tip: Array = spec.get("rot", [0, 0, 0])
+			node.rotation = Vector3(deg_to_rad(float(tip[0])), node.rotation.y, deg_to_rad(float(tip[2])))
 		if spec.has("floats"): _float(node, spec, float(prop.afloat_age))
 		if kind not in ["ring", "rope", "outline"]: node.scale = Vector3.ONE * float(prop.scale) * float(_carry_factors.get(id, 1.0))
 		if prop.posed and kind not in ["ring", "rope", "outline", "item"]:
