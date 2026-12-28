@@ -490,6 +490,9 @@ func _looks() -> void:
 	var moved: Rect2 = Bubble._clear(spot, taken, inside, head)
 	_check(inside.encloses(moved) and not taken.any(func(each: Rect2) -> bool: return each.intersects(moved)), "It steps off the clock and a friend's chat (%s)" % moved)
 	_same(Bubble._clear(spot, [Rect2(0, 0, 1600, 720)], inside, head), spot, "With no room anywhere it stays on its speaker")
+	# High on the screen, with just enough room over the name: there, not beside them.
+	var high := Bubble._clear(Rect2(255, 84, 290, 171), [Rect2(36, 28, 134, 58), Rect2(640, 30, 320, 96), Rect2(353, 190, 93, 26), Rect2(355, 262, 90, 125)], Rect2(18, 18, 1564, 684), Vector2(400, 255))
+	_check(high.end.y <= 190.0 and high.position.y >= 18.0, "It fits in over the name before it stands beside its speaker (%s)" % high)
 	_settles()
 
 ## A bubble stays on the side it came up on while that is free, and glides when it has to leave.
