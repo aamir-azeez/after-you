@@ -521,10 +521,11 @@ func _over_post(id: String, leg: Dictionary, pad: RefCounted) -> void:
 	root.add_child(rig)
 	var foot: float = pad.at.y + pad.WINDLASS_TALL
 	var post := Vector3(drum.x + way * pad.WINDLASS_POST, foot, drum.z)
-	Parts.box(Vector3(0.05, line_y - foot, 0.05), Parts.TIMBER_DARK, Vector3(post.x, (line_y + foot) / 2.0, post.z), rig)
+	Parts.box(Vector3(0.05, centre.y + 0.04 - foot, 0.05), Parts.TIMBER_DARK, Vector3(post.x, (centre.y + 0.04 + foot) / 2.0, post.z), rig)
 	_wheel(centre, toward.cross(Vector3.UP), rig)
-	# Its axle runs back to the post's top.
-	_arm(Vector3(post.x, centre.y, post.z), centre, centre.y, rig)
+	# Its iron axle runs back into the post.
+	var axle := Vector3(post.x, centre.y, post.z) - centre
+	Parts.rod(0.014, axle.length() + 0.02, Parts.IRON, centre + axle / 2.0, rig).basis = Basis(Quaternion(Vector3.UP, axle.normalized()))
 	var points := _rise(pad, up.x)
 	for step: int in range(BEND + 1):
 		var angle := PI / 2.0 * step / BEND
