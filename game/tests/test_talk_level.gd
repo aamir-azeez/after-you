@@ -62,6 +62,7 @@ func _run() -> void:
 	await _one_spot()
 	await _does_things()
 	await _pictures()
+	await _calls()
 	await _access_checked()
 	TalkScript.folder = TalkScript.FOLDER
 	await _quiet()
@@ -93,7 +94,13 @@ func _open(name: String, reduced := true, store: Node = null, opening := "") -> 
 		if screen.mode != "loading": break
 		await process_frame
 		screen._poll_journal_load()
+	_no_calls(screen.level_talk)
 	return screen
+
+## The level's own calls (_calls() has them) put a whistle before a talk: what is looked at here is the talk.
+func _no_calls(talk: RefCounted) -> void:
+	talk._calls = {}
+	if not talk._waits.is_empty(): talk.whistle().skip()
 
 func _close(screen: Node) -> void:
 	root.remove_child(screen)
@@ -913,6 +920,50 @@ func _pictures() -> void:
 	await _run_until(screen, func() -> bool: return talk.view == null)
 	air._process(air.EASE)
 	_check(over.size() == 1 and air.is_queued_for_deletion() and air.color.a <= 0.0 and not AudioMix.quiet(), "The talk over, the air clears and the music is back")
+	await _close(screen)
+
+## A talk with somebody far away: the whistle first, then the window, which stays up while those here answer.
+func _calls() -> void:
+	var screen: Node = await _open("calls", false)
+	await _skip_talk(screen)
+	var talk: RefCounted = screen.level_talk
+	var level := StoryLayer.told({"scenes": [{"trigger": "done", "lines": [{"speaker": "orange", "text": "One."}, {"speaker": "elder", "place": "moment", "text": "Two."}, {"picture": "a"}, {"picture": "b"}, {"speaker": "blue", "text": "Three."}, {"speaker": "orange", "text": "Four."}]}]},
+		{"pictures": {"done": [{"kind": "window", "look": "window_2"}]}, "calls": {"done": {"whistle": "blown", "looks": [{"look": "window_1"}, {"look": "call_1", "from": 1}], "to": 4}}})
+	talk.cues.setup(TalkCues.of(level))
+	talk._calls = level.calls
+	var over: Array = []
+	talk.tell("done", func() -> void: over.append(true))
+	var whistle: CanvasLayer = talk.whistle()
+	whistle.set_process(false)
+	_check(whistle.playing() and talk._window == null and not talk.view.panel._open and talk.run.line().id == "done.0", "The whistle is out before a word is said")
+	screen._pause()
+	_check(not whistle.visible, "A pause holds it")
+	talk.resume()
+	whistle.set_process(false)
+	_check(whistle.playing() and not talk.view.panel._open, "and it goes on after, with the talk still waiting")
+	_tap(talk.view)
+	var window: Control = talk._window
+	_check(not whistle.playing() and whistle.out() and window != null and window.shows({"kind": "window", "look": "window_1"}) and talk.view.panel._open, "A tap brings what is called up and the first line")
+	for _step in 100:
+		if talk.shot.there(): break
+		_camera(talk)
+	window._process(1.0)
+	_check(window.place().has_area() and talk._kept_clear().has(window.place()) and not talk._figure_rects(talk.view).any(func(rect: Rect2) -> bool: return rect.intersection(window.place()).get_area() > 0.0), "It is over nobody, and a bubble keeps off it")
+	await _run_until(screen, func() -> bool: return str(talk.run.line().get("id", "")) == "done.1")
+	_check(talk._window == window and window.shows({"kind": "window", "look": "call_1", "from": 1}) and window._shut < 0.0 and talk.view.panel._open, "The same window shows the next look, and nobody is gone close to")
+	await _run_until(screen, func() -> bool: return str(talk.run.line().get("id", "")) == "done.2")
+	_check(talk._window == window and window._look.look == "window_2" and not talk.view.panel._open, "A picture of the script is shown in it")
+	window._process(9.0)
+	_same([talk.run.line().id, talk._window == window, window._look.look], ["done.4", true, "call_1"], "Once that was seen the talk goes on past one nobody draws, and the window stays while somebody here speaks")
+	await _run_until(screen, func() -> bool: return str(talk.run.line().get("id", "")) == "done.5")
+	_check(window._shut >= 0.0 and talk._window == null and whistle.out(), "After its last line it shuts, and the whistle is still out")
+	await _run_until(screen, func() -> bool: return talk.view == null)
+	_check(over.size() == 1 and not whistle.out(), "The talk over, the whistle is put away")
+	talk._calls = {"done": {"whistle": "hangs", "looks": [{"look": "window_1"}]}}
+	talk.tell("done", func() -> void: over.append(true))
+	talk.skip()
+	await _run_until(screen, func() -> bool: return talk.view == null)
+	_check(over.size() == 2 and not whistle.out() and not whistle.playing(), "Skipped as it sounds, nothing of it is left")
 	await _close(screen)
 
 ## A Full Journey level put away in a talk checks its access again: the talk waits under that card and goes on to what follows it.

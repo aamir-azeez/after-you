@@ -217,8 +217,8 @@ func sticker_place() -> Rect2:
 	return get_global_transform_with_canvas() * (_box.get_transform() * Rect2(sticker.position, sticker.size))
 
 ## Where its buttons are, and its plank when `words` come: nothing else opens there.
-func taken(words := true) -> Array:
-	return ([_box.get_transform() * panel.place()] if words else []) + _buttons.map(func(button: Button) -> Rect2: return button.get_rect())
+func taken(words := true, answers := 0) -> Array:
+	return ([_box.get_transform() * panel.place()] if words else []) + ([_box.get_transform() * panel.answers_place(answers)] if answers > 0 else []) + _buttons.map(func(button: Button) -> Rect2: return button.get_rect())
 
 func _picked(index: int) -> void:
 	if not _held and not _closing: picked.emit(index)

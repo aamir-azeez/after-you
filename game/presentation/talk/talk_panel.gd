@@ -84,6 +84,10 @@ func _init(sticker_: Control) -> void:
 func place() -> Rect2:
 	return Rect2(sticker.position, sticker.size).merge(Rect2(LEFT, 720.0 - BOTTOM - TALL, WIDE_ALONE, TALL))
 
+## Where so many answers come up.
+func answers_place(many: int) -> Rect2:
+	return Rect2(answers.position + Vector2(0, answers.size.y - Answers.height(many)), Vector2(Answers.WIDE, Answers.height(many)))
+
 ## `count`: [which line this is, of how many], or [] for none.
 func say(id: String, mood: String, text: String, replies: Array, count: Array = []) -> void:
 	var who := Cast.who(id, players.call() if players.is_valid() else {})

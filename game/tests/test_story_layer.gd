@@ -102,7 +102,8 @@ func _pictures() -> void:
 func _marks() -> void:
 	var said := func(mark: String) -> Dictionary: return {"speaker": "elder", "text": ["z"], "mark": mark} if not mark.is_empty() else {"speaker": "elder", "text": ["z"]}
 	var story := {"pictures": {"open": [{"kind": "film", "look": "run", "mark": "a"}, {"kind": "film", "look": "again", "mark": "b"}, {"kind": "window", "look": "lid", "at": "c"}, {"kind": "film", "look": "moved", "at": "d"}, {"kind": "film", "look": "gone", "mark": "nobody"}]},
-		"airs": {"open": [{"tint": "000000"}, {"from": "c", "quiet": true}, {"from": "nobody"}]}}
+		"airs": {"open": [{"tint": "000000"}, {"from": "c", "quiet": true}, {"from": "nobody"}]},
+		"calls": {"open": {"whistle": "blown", "looks": [{"look": "lid"}, {"look": "run", "from": "c"}, {"look": "gone", "from": "nobody"}], "to": "c"}}}
 	var picture := func(mark: String) -> Dictionary: return {"picture": "x", "mark": mark}
 	for extra in 3:
 		var more: Array = range(extra).map(func(_line: int) -> Dictionary: return said.call(""))
@@ -112,6 +113,7 @@ func _marks() -> void:
 		var answer: Array = lines[extra].options[0].leads_to
 		_same([answer[0].look, answer[1].look, answer.size(), lines[extra + 1].has("look"), lines[extra + 2].look, lines[extra + 3].window.look, lines.size()], ["again", "moved", 3, false, "run", "lid", extra + 4], "Each is where its mark is, %d lines further on" % extra)
 		_same(told.airs.open.map(func(air: Dictionary) -> int: return int(air.get("from", 0))), [0, extra + 3], "and so is what is in the air")
+		_same([told.calls.open.looks.map(func(look: Dictionary) -> int: return int(look.get("from", 0))), told.calls.open.to], [[0, extra + 3], extra + 3], "and who is called")
 	_same(Layer.told({"scenes": [{"trigger": "open", "lines": [{"picture": "x", "mark": "a"}, picture.call("b")]}]}, {"pictures": {"open": [{"kind": "film", "look": "one"}, {"kind": "film", "look": "two"}]}}).scenes[0].lines.map(func(line: Dictionary) -> String: return line.look), ["one", "two"], "A story that goes by their order doesn't mind the marks")
 
 func _state(x: int, more: Dictionary = {}) -> Dictionary:

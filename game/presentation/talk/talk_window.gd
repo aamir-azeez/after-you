@@ -10,6 +10,7 @@ extends Control
 ##
 ## The talk goes on once all of it was seen (`played`), and it stays up until close(): each scene of it for FULL at least,
 ## and its last drawing for LAST (held()). Reduce motion shows the last drawing, still.
+## In a call (layer.gd "calls") it springs out of the whistle and goes back into it (`out_of`), and turn() changes what it shows.
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const Look = preload("res://presentation/spirit_look.gd")
@@ -27,6 +28,8 @@ const SIDES := [0.72, 0.66, 0.6, 0.54, 0.48, 0.42]
 ## How tall a one it can be over the panel, for which the talk's camera makes room as it does for the biggest without.
 const OVER_WORDS := 0.54
 const GAP := 0.05
+## The one side of a small one.
+const SMALL := 0.42
 const LOOK := 0.08
 const POP := 0.32
 const FULL := 3.5
@@ -51,13 +54,19 @@ var pips: Callable
 var there: Callable
 ## () -> [the bell's place on screen (no area: none in sight), what else it keeps off], in this control's coordinates.
 var around: Callable
+## () -> where on screen it springs from and shuts to (INF: right where it is), in this control's coordinates.
+var out_of: Callable
+var small := false
 
+var _look := {}
 var _rows: Dictionary = {}
 var _sheet: Texture2D
 var _bell := Rect2()
 var _window := Rect2()
 ## How far from the middle of the bell its rings set off (leaves()).
 var _start := 0.0
+## Since it opened, and since what it shows was put in it.
+var _open := 0.0
 var _time := 0.0
 var _index := 0
 var _seen := false
@@ -81,8 +90,31 @@ static func rows(look: Dictionary) -> Dictionary:
 
 func open(look: Dictionary) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	turn(look)
+
+## Shows `look` from its first drawing, in the same window.
+func turn(look: Dictionary) -> void:
+	_look = look
 	_rows = held(rows(look))
 	_sheet = LazyScripts.fetch(sheet(look))
+	_time = 0.0
+	_seen = false
+
+## Whether anybody drew this.
+func drawn(look: Dictionary) -> bool:
+	return not sheet(look).is_empty()
+
+func shows(look: Dictionary) -> bool:
+	return _look == look
+
+## Where it is on screen, no area before it is open or once it shuts.
+func place() -> Rect2:
+	return _window if visible and _shut < 0.0 else Rect2()
+
+## Seconds until its last drawing is up, whole: what somebody who saw it would say something about. 0 for one that goes round.
+static func arrives(look_rows: Dictionary, still: bool) -> float:
+	if still: return 0.0
+	return POP if look_rows.get("loop", false) else maxf(length(look_rows) - float(look_rows.holds[-1]), 0.0) + POP
 
 ## Shut again; it frees itself.
 func close() -> void:
@@ -91,8 +123,8 @@ func close() -> void:
 	if reduced or not visible: queue_free()
 
 ## The part of the screen's height it wants for itself, air and all.
-static func room(words: bool) -> float:
-	return (OVER_WORDS if words else float(SIDES[0])) + GAP * 2.0
+static func room(words: bool, little := false) -> float:
+	return (SMALL if little else OVER_WORDS if words else float(SIDES[0])) + GAP * 2.0
 
 ## `look_rows` with the last drawing of each scene held long enough for a look at all of it.
 static func held(look_rows: Dictionary) -> Dictionary:
@@ -112,11 +144,11 @@ static func _grown_at(look_rows: Dictionary) -> float:
 
 ## Where a window sits in `safe`: over nobody of `taken` nor the bell, as big as it goes there and as near the middle; where
 ## there is no such place, wherever it covers least.
-static func spot(bell: Rect2, safe: Rect2, taken: Array) -> Rect2:
+static func spot(bell: Rect2, safe: Rect2, taken: Array, sides: Array = SIDES) -> Rect2:
 	var inner := safe.grow(-safe.size.y * GAP)
 	var keeps_off: Array = taken + ([bell] if bell.has_area() else [])
 	var best := Rect2()
-	for share: float in SIDES:
+	for share: float in sides:
 		var side := safe.size.y * share
 		var room := inner.size - Vector2(side, side)
 		var steps := Vector2i((room / (safe.size.y * LOOK)).ceil()).maxi(1)
@@ -144,14 +176,15 @@ func _process(delta: float) -> void:
 		visible = true
 		var found: Array = around.call() if around.is_valid() else [Rect2(), []]
 		_bell = found[0]
-		_window = spot(_bell, SafeArea.rect(get_viewport()), found[1])
+		_window = spot(_bell, SafeArea.rect(get_viewport()), found[1], [SMALL] if small else SIDES)
 		_start = leaves(_bell.get_center(), _window.get_center(), found[1])
 	_time += delta
+	_open += delta
 	if _shut >= 0.0:
 		_shut += delta
 		if _shut >= SHUT: queue_free()
 	_index = drawing(_rows, _time, reduced)
-	if not _seen and _time >= maxf(length(_rows), _grown_at(_rows) + FULL):
+	if not _seen and _time >= length(_rows) and _open >= _grown_at(_rows) + FULL:
 		_seen = true
 		played.emit()
 	queue_redraw()
@@ -176,14 +209,17 @@ static func _spring(t: float) -> float:
 ## The window's size now: it springs open, a shoved one is pushed wider a moment later, and it draws in to shut.
 func _grown() -> float:
 	if reduced: return 1.0
-	var grown := _spring(clampf(_time / POP, 0.0, 1.0))
+	var grown := _spring(clampf(_open / POP, 0.0, 1.0))
 	if _rows.get("shoved", false): grown *= 0.72 + 0.28 * _spring(clampf((_time - SHOVE) / SHOVE_TIME, 0.0, 1.0))
 	return grown * (1.0 - clampf(_shut / SHUT, 0.0, 1.0))
 
 func _draw() -> void:
 	if _sheet == null: return
 	var grown := _grown()
-	var shown := Rect2(_window.get_center() - _window.size * 0.5 * grown, _window.size * grown)
+	var middle := _window.get_center()
+	var from: Vector2 = out_of.call() if out_of.is_valid() and not reduced and grown < 1.0 else Vector2.INF
+	if from != Vector2.INF: middle = from.lerp(middle, clampf(grown, 0.0, 1.0))
+	var shown := Rect2(middle - _window.size * 0.5 * grown, _window.size * grown)
 	if not reduced and _bell.has_area() and _index < int(_rows.get("rang", 0)): _draw_wave(shown)
 	var frame := float(_sheet.get_height())
 	draw_texture_rect_region(_sheet, shown, Rect2(_index * frame, 0, frame, frame))

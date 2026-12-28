@@ -92,6 +92,14 @@ var _airs := {}
 var _air: ColorRect
 ## The round window up over the talk.
 var _window: Control
+## Who is far away in the level's talks (a story file's "calls"), the one of the talk that is on, the line it waits before, and
+## whether it has begun.
+var _calls := {}
+var _call := {}
+var _waits: Dictionary = {}
+var _begun := false
+## The level's one whistle (whistle/whistle_call.gd).
+var _whistle: CanvasLayer
 ## The black of a film is over the talk (ending_flow.gd): no word starts before it is gone.
 var screened := false
 ## The place in the talk of the line or picture up, from 0.
@@ -157,6 +165,7 @@ func setup() -> void:
 	_sounds = level.get("sounds", {})
 	_spots = level.get("spots", {})
 	_airs = level.get("airs", {})
+	_calls = level.get("calls", {})
 	cues.at_goal = _at_goal
 	var lines := TalkCues.of(level)
 	cues.setup(lines)
@@ -824,6 +833,14 @@ func visit(arrival: CanvasLayer, line: Dictionary) -> void:
 		arrival.ready_to_talk.connect(_visitor_there)
 	arrival.play(_pip(_live), view.reduced, host.soundscape, view.sticker_place())
 
+## Its first call in a level is the long one, whoever makes it.
+func whistle() -> CanvasLayer:
+	if not is_instance_valid(_whistle):
+		_whistle = LazyScripts.fetch("res://presentation/whistle/whistle_call.gd").new()
+		_whistle.there = _there
+		host.add_child(_whistle)
+	return _whistle
+
 ## The plank rises to meet them.
 func _visitor_coming() -> void:
 	if view == null or _visit_lines.is_empty(): return
@@ -868,12 +885,15 @@ func _open(lines: Array, visiting := false) -> void:
 	host.overlay.add_sibling(view)
 	host.overlay.get_parent().move_child(view, host.overlay.get_index())
 	_fill_air(lines[0])
+	_call = {} if visiting else _calls.get(str(lines[0].get("talk", "")), {})
+	_begun = false
+	_waits = {}
 	var skipping := TalkCorner.skip(skip)
 	skipping.name = "TalkSkip"
 	var pausing: Button = host.controls.button_for("pause", host._pause)
 	pausing.name = "TalkPause"
 	view.open(_sticker, pausing, skipping)
-	view.avoid = _figure_rects.bind(view)
+	view.avoid = _kept_clear
 	view.go_on.connect(run.go_on)
 	view.picked.connect(run.reply)
 	var cast := {}
@@ -1017,7 +1037,10 @@ func _speakers(lines: Array) -> Array[String]:
 
 func _line_up(line: Dictionary, _replies: Array) -> void:
 	_number = str(line.get("id", "")).get_slice(".", 1).to_int()
+	if _call_first(line): return
+	var called_up := _in_call()
 	if line.has("picture"):
+		if called_up and _in_the_window(line.picture): return
 		_shut_window()
 		# The plank is down before a picture covers it, or it would still stand there as the picture ends.
 		view.rest()
@@ -1036,12 +1059,18 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	line_due.emit(line)
 	var id := who(str(line.get("speaker", "")))
 	# Whoever is in it speaks from in there; somebody here takes the talk back.
-	if figure(id) != null or line.has("window"): _shut_window()
-	if line.has("window"): _open_window(line.window)
+	if called_up:
+		var look: Dictionary = line.get("window", _look_due())
+		if not _window.shows(look): _window.turn(look)
+	else:
+		if figure(id) != null or line.has("window"): _shut_window()
+		if line.has("window"): _open_window(line.window)
 	var mood := str(line.get("mood", "normal"))
 	var shown := line
 	var text := TalkCues.words(line, called())
-	var moment := str(line.get("place", "")) == "moment"
+	# Nobody is gone close to beside a window that stays up: the panel says it.
+	var big := str(line.get("place", "")) == "moment"
+	var moment := big and not called_up
 	var to := _said_to(line)
 	var about := _about(line)
 	if about != Vector3.INF: _bring_out(line)
@@ -1049,7 +1078,7 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	var silent: bool = plan.has("blips") and plan.blips.is_empty()
 	var side: float = shot.speak(id, moment, acts.talks_to(id, to) if not _spots.has(to) else "", about, _calm(line), silent)
 	# Nobody to go close to, or nobody to hang a bubble on: the panel says it.
-	if (moment and side == 0.0) or (str(line.get("place", "")) == "bubble" and figure(id) == null):
+	if (big and side == 0.0) or (str(line.get("place", "")) == "bubble" and figure(id) == null):
 		shown = line.duplicate()
 		shown.place = "panel"
 	_heard_from(id)
@@ -1062,7 +1091,87 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	if is_instance_valid(_arrival): wait = maxf(wait, _arrival.time_left())
 	# A sound in a bubble is not said, so whoever makes it goes on with what they were doing (talk_bubbles.gd has the same).
 	if not line.has("cue") or str(line.get("place", "")) != "bubble": _act(id, mood, seconds + wait, true)
+	# One that is switched off goes as its line is said.
+	if not _call.is_empty() and is_instance_valid(_whistle): _whistle.pop(seconds + wait)
 	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)), wait)
+
+## Whether the call of this talk has somebody in the window. The first look says when it starts, "to" the last line it is up for.
+func _in_call() -> bool:
+	return not _call.is_empty() and is_instance_valid(_window)
+
+## The look of the call at the line that is up.
+func _look_due() -> Dictionary:
+	var due := {}
+	for look: Dictionary in _call.get("looks", []):
+		if int(look.get("from", 0)) <= _number: due = {"kind": "window"}.merged(look)
+	return due
+
+## A call comes before its first line: the whistle sounds, whoever is called shows, and then `line` is said. True while `line` waits for
+## that. The call is over with the line after its last.
+func _call_first(line: Dictionary) -> bool:
+	if _call.is_empty(): return false
+	if not _waits.is_empty():
+		# The same line after a pause goes on waiting; another one is not waited for any longer.
+		if is_same(line, _waits): return true
+		_waits = {}
+		_whistle.skip()
+	if _begun:
+		var last := int(_call.get("to", -1))
+		if last >= 0 and _number > last: _shut_window()
+		elif _number > 0 and is_instance_valid(_whistle): _whistle.pop()
+		return false
+	var looks: Array = _call.get("looks", [])
+	if not looks.is_empty() and _look_due().is_empty(): return false
+	_begun = true
+	var way := str(_call.get("whistle", ""))
+	if way.is_empty():
+		_open_window(_look_due())
+		return false
+	var by := figure(who(str(line.get("speaker", ""))))
+	if way == "hangs" or by == null or not _pips_here().has(by): by = _pip(_live)
+	if by == null: return false
+	_waits = line
+	view.arriving = whistle().skip
+	if not _whistle.tooted.is_connected(_call_shows):
+		_whistle.tooted.connect(_call_shows)
+		_whistle.answered.connect(_call_answered)
+	var seen := 0.0
+	if not looks.is_empty():
+		var window: Script = LazyScripts.fetch("res://presentation/talk/talk_window.gd")
+		if not window.sheet(_look_due()).is_empty(): seen = window.arrives(window.rows(_look_due()), view.reduced)
+	_whistle.call_out(by, way, seen, view.reduced, host.soundscape)
+	return true
+
+func _pips_here() -> Array:
+	return host.world.actors.values()
+
+func _call_shows() -> void:
+	if view != null and not _look_due().is_empty(): _open_window(_look_due())
+
+func _call_answered() -> void:
+	if view != null: view.arriving = Callable()
+	var line := _waits
+	_waits = {}
+	if not line.is_empty() and is_same(run.line(), line): _line_up(line, run.replies())
+
+## A picture of the script during a call: in the same window until it was seen. One nobody can draw is passed over.
+func _in_the_window(look: Dictionary) -> bool:
+	if is_instance_valid(_air): _air.line(_number)
+	if str(look.get("kind", "")).is_empty():
+		run.go_on()
+		return true
+	if str(look.kind) != "window" or not _window.drawn(look): return false
+	view.rest()
+	_window.turn(look)
+	var line := run.line()
+	_window.played.connect(func() -> void: if is_same(run.line(), line): run.go_on(), CONNECT_ONE_SHOT)
+	return true
+
+## What a bubble keeps off: everybody here, and a window that stays up.
+func _kept_clear() -> Array:
+	var found := _figure_rects(view)
+	if _in_call() and _window.place().has_area(): found.append(_window.place())
+	return found
 
 ## The air of the talk whose first line this is, under its screen: a level that opens with it is never seen without.
 func _fill_air(first: Dictionary) -> void:
@@ -1093,16 +1202,25 @@ func _open_window(look: Dictionary, words := true) -> bool:
 	_window.reduced = view.reduced
 	_window.pips = _pip
 	_window.there = _there
-	_window.around = func() -> Array: return [_bell_rect(), _figure_rects(view) + view.taken(words)]
+	_window.around = func() -> Array: return [_bell_rect(), _figure_rects(view) + view.taken(words, _most_replies() if not _call.is_empty() else 0)]
+	_window.small = bool(_call.get("small", false))
+	if is_instance_valid(_whistle) and _whistle.out() and not _call.is_empty(): _window.out_of = _whistle.mouthpiece
 	view.add_child(_window)
 	_window.open(look)
-	shot.clear_side(window.room(words), _bells().map(func(bell: Node3D) -> Vector3: return bell.global_position))
+	shot.clear_side(window.room(words, _window.small), _bells().map(func(bell: Node3D) -> Vector3: return bell.global_position))
 	return true
 
 func _shut_window() -> void:
 	if is_instance_valid(_window): _window.close()
 	if _window != null and is_instance_valid(shot): shot.clear_side(0.0)
 	_window = null
+
+## The most answers any line still to come has.
+func _most_replies() -> int:
+	var most := run.replies().size()
+	for line: Dictionary in run.coming():
+		if line.get("replies") is Array: most = maxi(most, line.replies.size())
+	return most
 
 ## The shown stage's goals.
 func _bells() -> Array:
@@ -1158,12 +1276,14 @@ func pause() -> void:
 	if view != null: view.hold(true)
 	if is_instance_valid(shot): shot.hold(true)
 	if is_instance_valid(_arrival): _arrival.hold(true)
+	elif is_instance_valid(_whistle) and _whistle.out(): _whistle.hold(true)
 
 func resume() -> void:
 	_hold_screen()
 	if view != null: view.hold(false)
 	if is_instance_valid(shot): shot.hold(false)
 	if is_instance_valid(_arrival): _arrival.hold(false)
+	elif is_instance_valid(_whistle) and _whistle.out(): _whistle.hold(false)
 	run.resume()
 
 func _ended(leaves: bool, _answers: Dictionary) -> void:
@@ -1177,6 +1297,7 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 	_settle(_told)
 	LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree())
 	_heard_from("")
+	_waits = {}
 	_shut_window()
 	# Skipped as the plank came up: it goes down again with them on it.
 	if is_instance_valid(_arrival): _visitor_there()
@@ -1224,6 +1345,9 @@ func _drop() -> void:
 	if host.is_inside_tree(): LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree())
 	_heard_from("")
 	_end_arrival()
+	if is_instance_valid(_whistle): _whistle.close()
+	_call = {}
+	_waits = {}
 	if is_instance_valid(shot): shot.drop()
 	shot = null
 	if is_instance_valid(view): view.queue_free()
