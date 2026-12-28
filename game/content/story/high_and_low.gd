@@ -5,8 +5,10 @@ const DATA := {
 		"high_1": {"on": "floor:loft"},
 		"high_2": {"on": "drop"},
 	},
-	"pictures": {
-		"stage_done:upper-path": [{"kind": "window", "look": "window_1"}],
-		"stage_done:down-and-around": [{"kind": "window", "look": "window_1", "variant": 1}],
+	"calls": {
+		"open": {"whistle": "blown", "looks": [{"look": "call_1"}]},
+		"stage_done:upper-path": {"whistle": "hangs", "looks": [{"look": "window_1"}]},
+		"stage_done:down-and-around": {"whistle": "hangs", "looks": [{"look": "window_1", "variant": 1}]},
+		"done": {"whistle": "blown", "looks": [{"look": "call_1"}], "small": true},
 	},
 }

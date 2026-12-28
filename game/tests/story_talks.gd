@@ -1,15 +1,12 @@
 extends "res://tests/test_talk_level.gd"
 ## Every level with a story opens on its own screen with it, shows whoever stands in its first stage, and goes through every
 ## one of its talks. The words are the level's own where this copy of the game has them, else a line for each talk the story
-## has a place or a picture for. tests/test_story_talks.gd starts it with the story on.
+## has a place or a picture for. Where the pips stand in the talks a stage ends with is tests/talk_places.gd's. tests/test_story_talks.gd starts it with the story on.
 const Index = preload("res://content/chapters/index.gd")
 const Dressing = preload("res://content/dressing/catalog.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 const FilmProps = preload("res://tests/test_film_props.gd")
 const StandInWords = preload("res://tests/stand_in_words.gd")
-## The talks that are had where the last stage ends, and how far either side of its goal the pips stand then (cm).
-const AT_THE_GOAL := ["before_ending", "done"]
-const GOAL_APART := 26
 
 func _run() -> void:
 	root.size = Vector2i(1600, 720)
@@ -33,20 +30,7 @@ func _told(key: String) -> void:
 	for scene: Dictionary in TalkScript.read(Registry.talk(key)).scenes:
 		# Several may be told as one.
 		if str(places.get(scene.trigger, {}).get("talk", scene.trigger)) == scene.trigger: ids.append(scene.trigger)
-	var screen: Node = Preview.new()
-	screen.chapter_key = key
-	screen.journey = Journey.new(directory.path_join(key.validate_filename() + ".json"), null, key)
-	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
-	screen.level_talk.run.seen.path = directory.path_join(key.validate_filename() + "-seen.json")
-	screen.level_talk.notes.path = directory.path_join(key.validate_filename() + "-notes.json")
-	screen.ending_flow.seen.path = directory.path_join(key.validate_filename() + "-films.json")
-	root.add_child(screen)
-	screen.set_physics_process(false)
-	screen.set_process(false)
-	for _frame in 600:
-		if screen.mode != "loading": break
-		await process_frame
-		screen._poll_journal_load()
+	var screen := await _opened(key)
 	var talk: RefCounted = screen.level_talk
 	# An opening film comes first; skipped past, the level's talk still comes.
 	# (a film inside the talk, behind its curtain, is not one: it has no player yet)
@@ -75,18 +59,28 @@ func _told(key: String) -> void:
 			talk._say(lines[0])
 			talk.bubbles.clear()
 			continue
-		if id in AT_THE_GOAL: _at_goal(screen.world, screen.definition.stages[stage_index].goal)
 		var over := [false]
 		talk.tell(id, func() -> void: over[0] = true)
-		if id in AT_THE_GOAL and is_instance_valid(talk.shot): _same(talk.shot.covered(), [], "%s, %s: nothing stands in front of a face" % [key, id])
 		await _run_until(screen, func() -> bool: return over[0])
 	await _close(screen)
 
-## Both pips where the last stage leaves them.
-func _at_goal(world: Node3D, goal: Dictionary) -> void:
-	for slot: String in ["p0", "p1"]:
-		var away := -GOAL_APART if slot == "p0" else GOAL_APART
-		world.actors[slot].global_position = world.to_global(world._floor_point([goal.position_cm[0] + away, goal.position_cm[1]], str(goal.surface_id)))
+## `key` on its own screen, loaded, with nothing heard or played there yet; its frames are the test's.
+func _opened(key: String) -> Node:
+	var screen: Node = Preview.new()
+	screen.chapter_key = key
+	screen.journey = Journey.new(directory.path_join(key.validate_filename() + ".json"), null, key)
+	screen.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	screen.level_talk.run.seen.path = directory.path_join(key.validate_filename() + "-seen.json")
+	screen.level_talk.notes.path = directory.path_join(key.validate_filename() + "-notes.json")
+	screen.ending_flow.seen.path = directory.path_join(key.validate_filename() + "-films.json")
+	root.add_child(screen)
+	screen.set_physics_process(false)
+	screen.set_process(false)
+	for _frame in 600:
+		if screen.mode != "loading": break
+		await process_frame
+		screen._poll_journal_load()
+	return screen
 
 ## Its pictures go on by the same hand: a film to its end, jump and all, and a window until it was seen.
 func _camera(talk: RefCounted) -> void:

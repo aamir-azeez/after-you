@@ -102,9 +102,7 @@ func next() -> void:
 		level._toast(_why(""))
 		return
 	if is_instance_valid(level.player_host): level.player_host.wardrobe_client().sync()
-	if _call == null:
-		_call = LazyScripts.fetch("res://presentation/whistle/whistle_call.gd").new()
-		level.add_child(_call)
+	_call = level.level_talk.whistle()
 	var step := heard()
 	level.level_talk.visit(_call, {"id": "hint", "speaker": ELDER, "mood": "normal", "text": steps()[step - 1], "view": "level", "count": [step, steps().size()]})
 

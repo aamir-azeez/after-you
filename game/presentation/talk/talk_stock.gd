@@ -8,6 +8,10 @@ const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
 ## Smaller than this (m, corner to corner) a piece hides nobody.
 const TINY := 0.05
+## A pip's body for clear(): [how high (m), how far to each side], over the floor and the low edges it stands on. It is felt
+## for this many ways round.
+const ROUND := [[0.16, 0.24], [0.36, 0.33], [0.66, 0.33]]
+const SPOKES := 10
 
 ## How often the stage's pieces were looked up (a test reads it: never as a talk goes on).
 var gathered := 0
@@ -105,6 +109,30 @@ func near(room: AABB) -> Array:
 ## Those of `pieces` (near()) that meet the smaller `room`.
 static func within(pieces: Array, room: AABB) -> Array:
 	return pieces.filter(func(piece: Array) -> bool: return room.intersects(piece[0]))
+
+## Whether a pip at `at` would have nothing that is drawn there in its body: a rim, a post, a flower.
+func clear(at: Vector3) -> bool:
+	var wide: float = ROUND[1][1]
+	for piece: Array in near(AABB(at + Vector3(-wide, ROUND[0][0], -wide), Vector3(wide * 2.0, ROUND[-1][0] - ROUND[0][0], wide * 2.0))):
+		if _in_body(piece, at): return false
+	return true
+
+## Whether `piece` (near()) goes into the body of a pip at `at`, or is all inside it.
+static func _in_body(piece: Array, at: Vector3) -> bool:
+	var own: Transform3D = piece[1]
+	var middle: Vector3 = (piece[0] as AABB).get_center() - at
+	if middle.y > ROUND[0][0] and middle.y < ROUND[-1][0] and Vector2(middle.x, middle.z).length() < ROUND[1][1] and (piece[0] as AABB).size.length() < ROUND[1][1] * 2.0: return true
+	var drawn: TriangleMesh = (piece[3] as Mesh).generate_triangle_mesh() if piece.size() > 3 else null
+	if drawn == null: return false
+	for ring: Array in ROUND:
+		var from := at + Vector3(0, ring[0], 0)
+		var last := from + Vector3(ring[1], 0, 0)
+		for spoke in range(1, SPOKES + 1):
+			var out := from + Vector3(ring[1], 0, 0).rotated(Vector3.UP, TAU * spoke / SPOKES)
+			for line: Array in [[from, out], [last, out]]:
+				if (piece[0] as AABB).intersects_segment(line[0], line[1]) != null and not drawn.intersect_segment(own * line[0], own * line[1]).is_empty(): return true
+			last = out
+	return false
 
 ## Points along the pipes within `far` (m) of `spot`, closer together than a face is wide.
 func runs(spot: Vector3, far: float) -> PackedVector3Array:

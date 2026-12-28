@@ -8,8 +8,8 @@ const HALF := 0.39
 ## farther one's face, which starts this far up it.
 const HIDDEN := 0.08
 const FACE_FROM := 0.4
-## Nobody steps closer to anybody than this (m).
-const APART := 0.75
+## Nobody steps closer to anybody than this (m): as near as two pips come to rest side by side at a goal.
+const APART := 0.67
 ## Something this near (m) to the middle of a pip or a character is in it.
 const BODY := 0.42
 ## Two pips nearer than this (m) stand in each other: nearer than a bonk ever lets them, but both at a goal's one spot.
@@ -18,7 +18,7 @@ const INSIDE := 0.5
 const ROOM := 0.88
 const STEPS := [0.45, 0.6, 0.75, 0.9, 1.1, 1.35]
 ## Sideways first, then toward the camera: [share across, share toward].
-const WAYS := [[1.0, 0.0], [-1.0, 0.0], [0.7, 0.7], [-0.7, 0.7], [0.0, 1.0]]
+const WAYS := [[1.0, 0.0], [-1.0, 0.0], [0.7, 0.7], [-0.7, 0.7], [0.4, 0.9], [-0.4, 0.9], [0.0, 1.0]]
 ## How far round the camera goes when nobody can step (degrees).
 const TURNS := [20.0, -20.0, 35.0, -35.0, 50.0, -50.0, 65.0, -65.0]
 ## A way is walked in looks this far apart (m), so a step never crosses a gap.
@@ -70,21 +70,60 @@ static func _flat(away: Vector3) -> Vector2:
 	return Vector2(away.x, away.z)
 
 ## id -> the spot it steps to. `movable`: who may step, the first asked first (the live pip). `floor_at`: (id, spot) -> whether
-## it can stand there. `open`: (id, spot) -> whether nothing of the level is before its face there. `out`: who steps for that
-## alone; the others take such a spot when they step anyway. Whoever no spot frees stays put.
-static func steps(stands: Dictionary, movable: Array, yaw: float, pitch: float, floor_at: Callable, open: Callable = Callable(), out: Array = []) -> Dictionary:
+## it can stand there. `open`: (id, spot) -> whether nothing of the level is before its face there. `clear`: (id, spot) -> whether
+## nothing stands on that spot; whoever has something in it steps out. `out`: who steps for what is before it alone; the others
+## take such a spot when they step anyway. Whoever no spot frees stays put.
+static func steps(stands: Dictionary, movable: Array, yaw: float, pitch: float, floor_at: Callable, open: Callable = Callable(), out: Array = [], clear: Callable = Callable()) -> Dictionary:
 	var now := stands.duplicate()
 	var moved := {}
 	for id: String in movable:
 		if not now.has(id): continue
 		var hides := hidden(now, yaw, pitch).any(func(pair: Array) -> bool: return id in pair)
-		if not hides and not id in out: continue
-		var to: Variant = _spot(now, id, yaw, pitch, floor_at, open)
-		if to == null and hides and open.is_valid(): to = _spot(now, id, yaw, pitch, floor_at, Callable())
+		var stuck: bool = clear.is_valid() and not clear.call(id, now[id][0])
+		if not hides and not stuck and not id in out: continue
+		var to: Variant = _spot(now, id, yaw, pitch, floor_at, both(open, clear))
+		if to == null and hides and open.is_valid(): to = _spot(now, id, yaw, pitch, floor_at, clear)
 		if to == null: continue
 		moved[id] = to
 		now[id] = [to, now[id][1]]
 	return moved
+
+## Two of `stands` moved at once: id -> its spot, the shortest way for both that leaves nobody hidden, {} for none. `open`, `clear`:
+## as for steps(), though one may stay where the view as it is hides it. `seen`: ({id: spot}) -> whether both are seen then.
+static func together(stands: Dictionary, ids: Array, yaw: float, pitch: float, floor_at: Callable, open: Callable, clear: Callable, seen: Callable) -> Dictionary:
+	var free := both(open, clear)
+	var spots := ids.map(func(id: String) -> Array:
+		var at: Vector3 = stands[id][0]
+		var found := _around(at, yaw).filter(func(to: Vector3) -> bool: return free.call(id, to) and _walkable(id, at, to, floor_at))
+		if not clear.is_valid() or clear.call(id, at): found.push_front(at)
+		return found)
+	var pairs: Array = []
+	var between := _flat(stands[ids[0]][0] - stands[ids[1]][0])
+	for one: Vector3 in spots[0]:
+		for other: Vector3 in spots[1]:
+			# Never past each other.
+			if _flat(one - other).length() >= APART and _flat(one - other).dot(between) > 0.0: pairs.append([one.distance_to(stands[ids[0]][0]) + other.distance_to(stands[ids[1]][0]), {ids[0]: one, ids[1]: other}])
+	pairs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for pair: Array in pairs:
+		var now := stands.duplicate()
+		for id: String in ids: now[id] = [pair[1][id], stands[id][1]]
+		if hidden(now, yaw, pitch).is_empty() and seen.call(pair[1]): return pair[1]
+	return {}
+
+## The spots a step away from `at`, the nearest first.
+static func _around(at: Vector3, yaw: float) -> Array:
+	var across := Vector3(cos(yaw), 0, -sin(yaw))
+	var toward := Vector3(sin(yaw), 0, cos(yaw))
+	var found: Array = []
+	for far: float in STEPS:
+		for way: Array in WAYS: found.append(at + (across * float(way[0]) + toward * float(way[1])).normalized() * far)
+	return found
+
+## One question of two (id, spot) -> bool, either of which may be none.
+static func both(one: Callable, other: Callable) -> Callable:
+	if not one.is_valid(): return other
+	if not other.is_valid(): return one
+	return func(id: String, spot: Vector3) -> bool: return one.call(id, spot) and other.call(id, spot)
 
 ## Two pips (`stands`) who stand in each other, parted: the first of `movable` with room goes a step aside. id -> its spot, {} when
 ## they don't, or when neither can. `open`: (id, spot) -> whether nothing stands on that spot.
@@ -97,17 +136,19 @@ static func parted(stands: Dictionary, movable: Array, yaw: float, pitch: float,
 
 static func _spot(stands: Dictionary, id: String, yaw: float, pitch: float, floor_at: Callable, open: Callable, apart: float = APART) -> Variant:
 	var at: Vector3 = stands[id][0]
-	var across := Vector3(cos(yaw), 0, -sin(yaw))
-	var toward := Vector3(sin(yaw), 0, cos(yaw))
-	for far: float in STEPS:
-		for way: Array in WAYS:
-			var to := at + (across * float(way[0]) + toward * float(way[1])).normalized() * far
-			if stands.keys().any(func(other: String) -> bool: return other != id and (Vector2(to.x, to.z) - Vector2(stands[other][0].x, stands[other][0].z)).length() < apart): continue
-			var free := true
-			for other: String in stands:
-				if other != id and _hides([to, stands[id][1]], stands[other], yaw, pitch): free = false
-			if free and (not open.is_valid() or open.call(id, to)) and _walkable(id, at, to, floor_at): return to
+	for to: Vector3 in _around(at, yaw):
+		if stands.keys().any(func(other: String) -> bool: return other != id and _flat(to - stands[other][0]).length() < apart): continue
+		var free := true
+		for other: String in stands:
+			if other != id and (_through(at, to, stands[other][0]) or _hides([to, stands[id][1]], stands[other], yaw, pitch)): free = false
+		if free and (not open.is_valid() or open.call(id, to)) and _walkable(id, at, to, floor_at): return to
 	return null
+
+## Whether the way `from` one spot `to` another goes through somebody at `other`, and not only out of it.
+static func _through(from: Vector3, to: Vector3, other: Vector3) -> bool:
+	var body := _flat(other)
+	var near := Geometry2D.get_closest_point_to_segment(body, _flat(from), _flat(to)).distance_to(body)
+	return near < INSIDE and near < _flat(from).distance_to(body) - 0.01
 
 static func _walkable(id: String, from: Vector3, to: Vector3, floor_at: Callable) -> bool:
 	var looks := int(ceil(from.distance_to(to) / STRIDE))

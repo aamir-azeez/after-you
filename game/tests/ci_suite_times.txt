@@ -553,6 +553,7 @@ story_looks 7
 story_on 60
 story_opening 20
 story_talk_level 65
+story_talk_places 60
 story_talks 22
 string_line_breaks 4
 subclass_statics 0.6

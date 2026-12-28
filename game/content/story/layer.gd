@@ -30,7 +30,14 @@ extends RefCounted
 ##              or picture on (0 the first, answers not counted): a tint over the level, no music or ambience (presentation/talk/talk_air.gd).
 ##              "lit": [what stays bright in it: "pips", "goal", somebody's id, a place of the talk file's "spots", or {"at": [x, z] or
 ##              [x, z, floor], "up": cm over that floor, "wide": cm its light goes, "clear": 0..1}]
-const FIELDS := ["opening", "ending", "talkers", "props", "riders", "looks", "places", "pictures", "airs", "before"]
+##   "calls":   {trigger: {"whistle", "looks": [{"look", "variant", "from"}, ...], "to", "small"}}: that talk is with somebody who is far
+##              away. A round window (as in "pictures") shows them from the first look's "from" to the line "to", also while the pips
+##              answer; without them it is the whole talk. Each look goes in at its "from"; both count as in "airs", or go by a mark.
+##              "small": the smallest window, for a long one. A picture of the script in between is shown in that same window.
+##              "whistle": "blown", the pip who says the first line blows it, and the window springs out of it before the first word;
+##              "hangs", it toots by the side of a pip who is busy (at a bell); "off", held up on the first line and gone with a pop, with
+##              no looks; left out, the window opens by itself. It stays out by the pip's side until the talk is over
+const FIELDS := ["opening", "ending", "talkers", "props", "riders", "looks", "places", "pictures", "airs", "calls", "before"]
 ## What stands in the level, laid over its dressing. The rest stays out of that: the pipes are baked for the dressing as it is
 ## (presentation/kit/control_links.gd), and words are no part of it.
 const LAID := ["talkers", "props", "riders"]
@@ -55,7 +62,7 @@ static func laid(dressing: Dictionary, story: Dictionary) -> Dictionary:
 		result.props[stage] = own + story.props.get(stage, [])
 	return result
 
-## A talk file's content with the places, pictures and airs of `story` in it.
+## A talk file's content with the places, pictures, airs and calls of `story` in it.
 static func told(talk: Dictionary, story: Dictionary) -> Dictionary:
 	if talk.is_empty(): return talk
 	var result := talk.merged({"cues": talk.get("cues", {}).merged(story.get("places", {}), true)}, true)
@@ -77,6 +84,7 @@ static func told(talk: Dictionary, story: Dictionary) -> Dictionary:
 		for look: Dictionary in marked: _by_mark(drawn.lines, look)
 		return drawn)
 	if story.has("airs"): result.airs = _aired(story.airs, result.scenes)
+	if story.has("calls"): result.calls = _called(story.calls, result.scenes)
 	return result
 
 ## Where in `lines` the one with this `mark` is: [the list it is in, its place there], [] for nowhere.
@@ -102,12 +110,28 @@ static func _by_mark(lines: Array, look: Dictionary) -> void:
 ## `airs` with each "from" that is a mark as the place of that line in its talk; one the talk hasn't got is left out.
 static func _aired(airs: Dictionary, scenes: Array) -> Dictionary:
 	var result := {}
-	for id: String in airs:
-		var lines: Array = scenes.filter(func(scene: Dictionary) -> bool: return scene.trigger == id).map(func(scene: Dictionary) -> Array: return scene.lines).reduce(func(all: Array, each: Array) -> Array: return all + each, [])
-		result[id] = airs[id].map(func(air: Dictionary) -> Dictionary:
-			if not air.get("from") is String: return air
-			return air.merged({"from": lines.find_custom(func(line: Dictionary) -> bool: return not _marked([line], air.from).is_empty())}, true)
-		).filter(func(air: Dictionary) -> bool: return int(air.get("from", 0)) >= 0)
+	for id: String in airs: result[id] = _from(airs[id], _lines_of(id, scenes))
+	return result
+
+static func _lines_of(id: String, scenes: Array) -> Array:
+	return scenes.filter(func(scene: Dictionary) -> bool: return scene.trigger == id).map(func(scene: Dictionary) -> Array: return scene.lines).reduce(func(all: Array, each: Array) -> Array: return all + each, [])
+
+static func _from(rows: Array, lines: Array) -> Array:
+	return rows.map(func(row: Dictionary) -> Dictionary: return row.merged({"from": _place(row.from, lines)}, true) if row.get("from") is String else row
+	).filter(func(row: Dictionary) -> bool: return int(row.get("from", 0)) >= 0)
+
+## The place in its talk of the line with this mark, -1 for nowhere.
+static func _place(mark: String, lines: Array) -> int:
+	return lines.find_custom(func(line: Dictionary) -> bool: return not _marked([line], mark).is_empty())
+
+## `calls` with every mark as the place of its line; a last line the talk hasn't got is its end.
+static func _called(calls: Dictionary, scenes: Array) -> Dictionary:
+	var result := {}
+	for id: String in calls:
+		var lines := _lines_of(id, scenes)
+		result[id] = calls[id].duplicate()
+		result[id].looks = _from(calls[id].get("looks", []), lines)
+		if result[id].get("to") is String: result[id].to = _place(result[id].to, lines)
 	return result
 
 ## Gives each picture of `lines`, in reading order, the next of `left`, but for those that are drawn by their mark (`marks`).

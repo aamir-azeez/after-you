@@ -80,9 +80,61 @@ func _run() -> void:
 	scene.play(pip, false)
 	scene.close()
 	_check(not scene.playing() and pip.upper_body.get_child_count() == parts, "closing mid way puts the pip back")
+	_in_a_talk(scene, pip, parts)
 	scene.free()
 	stage.free()
 	Models.release_cached()
 	SessionRelease.release_all()
 	print("RESULT %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
+
+## In a talk the whistle stays out by the pip's side once it was blown, and nobody comes for it.
+func _in_a_talk(scene: CanvasLayer, pip: Node3D, parts: int) -> void:
+	var said: Array = []
+	var there := [false]
+	scene.tooted.connect(func() -> void: said.append("toot"))
+	scene.answered.connect(func() -> void: said.append("answer"))
+	scene.there = func() -> bool: return there[0]
+	scene.uses = 0
+	for way: String in ["blown", "hangs"]:
+		for reduced: bool in [false, true]:
+			said.clear()
+			there[0] = false
+			scene.call_out(pip, way, 1.2, reduced)
+			scene.set_process(false)
+			scene._process(5.0)
+			_check(said.is_empty() and scene.playing() and not scene._whistle.visible, "%s: it waits for the camera" % way)
+			there[0] = true
+			scene._process(float(scene.cue.blow) + 0.01)
+			_check(said == ["toot"], "%s: it sounds first" % way)
+			_until_ready(scene)
+			_check(said == ["toot", "answer"] and scene.out() and absf(scene.time - float(scene.cue.blow) - 1.2) < 0.06, "%s: then the talk begins, once what the call shows was seen (%.2f)" % [way, scene.time])
+			_check(is_equal_approx(pip.facing.rotation.y, 1.0), "%s: the pip is as it was" % way)
+			scene.advance(1.0)
+			_check(scene.out() and ready_count == 4 and coming_count == 4, "%s: the whistle stays out, and nobody comes over" % way)
+			scene.close()
+			_check(not scene.out() and pip.upper_body.get_child_count() == parts, "%s: and is put away after the talk" % way)
+	scene.call_out(pip, "blown", 1.2, false)
+	scene.set_process(false)
+	scene.advance(0.01)
+	scene._across = -1.0
+	scene.advance(0.4)
+	_check(scene._whistle.basis.determinant() < 0.0 and scene._whistle.basis.x.x < 0.0, "By the edge of the screen it sticks out to the other side")
+	scene.close()
+	said.clear()
+	scene.call_out(pip, "blown", 1.2, false)
+	scene.set_process(false)
+	scene.skip()
+	_check(said == ["toot", "answer"], "A tap skips to the talk, and what it calls up is there")
+	scene.call_out(pip, "off", 0.0, false)
+	scene.set_process(false)
+	scene.skip()
+	scene.pop(2.0)
+	scene.advance(1.5)
+	_check(scene.out() and scene._whistle.visible, "One that is switched off is held up while that is said")
+	_check(scene._whistle.position.y - 0.12 > scene.Look.HEAD_CENTER.y + scene.Look.HEAD_HALF.y, "over the head, so the face is seen")
+	scene.pop()
+	scene.advance(0.01)
+	scene.advance(scene.POP_TIME)
+	_check(not scene._whistle.visible and said.count("toot") == 1, "and is gone with a pop, without a toot")
+	scene.close()

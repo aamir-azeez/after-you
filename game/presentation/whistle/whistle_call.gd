@@ -8,6 +8,9 @@ extends CanvasLayer
 ## Keep one per level and call play(): the first call is the full version, later ones the short one.
 ## `elder_coming` asks for the panel to rise, `ready_to_talk` says Elder is there; then call close() as the
 ## panel's own speaker takes over. It takes no taps: the host calls skip() for one, and hold() for a pause.
+##
+## call_out() is the same whistle in a talk (a story file's "calls", content/story/layer.gd): nobody comes, whoever is called shows
+## in a round window (`tooted` opens it), `answered` lets the talk begin, and the whistle stays out by the pip's side until close().
 const Models = preload("res://presentation/kit/models.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const Look = preload("res://presentation/spirit_look.gd")
@@ -43,11 +46,31 @@ const STILL := {"pull": 0.0, "blow": 0.05, "look": 0.6, "peek": 0.45, "notice": 
 const NOTE_LIFE := 0.8
 ## His cane taps as he heaves himself up, seconds after he starts (the first, long version only).
 const CANE := [0.05, 0.39]
+## The ways a whistle is out in a talk: "blown" by a pip, first the long way, then the short one; "hangs" by the side of a pip that is
+## busy, and toots there; "off" is held up for all to see until pop(). `ready` is the soonest the talk begins.
+const BLOWN := {"pull": 0.34, "blow": 0.64, "ready": 1.05, "notes": [0.66, 0.8, 0.95]}
+const BLOWN_SHORT := {"pull": 0.14, "blow": 0.16, "ready": 0.5, "notes": [0.18, 0.3]}
+const HANGS := {"pull": 0.16, "blow": 0.1, "ready": 0.2, "notes": [0.12, 0.26]}
+const OFF := {"pull": 0.34, "blow": INF, "ready": 0.5, "notes": []}
+## Where it hangs (upper body space, on the camera's side) and how big, and where one held up is: clear over the head, by way of
+## the side.
+const HANG_AT := Vector3(0.33, 0.24, 0.2)
+const HANG_SIZE := 1.35
+const HELD_UP := Vector3(0.0, 1.22, 0.22)
+const HELD_BY := Vector3(0.85, 0.9, 0.2)
+## The part of the screen's width past which there is no room for one that is blown.
+const EDGE := 0.76
+## Seconds it takes to come to rest there, and to pop away.
+const HANG_TIME := 0.24
+const POP_TIME := 0.2
 ## Seconds the chewing drawing takes to become his own face as he notices.
 const WAKE := 0.14
 
 signal elder_coming
 signal ready_to_talk
+## In a talk: it sounds now, and what the call has to show has been seen.
+signal tooted
+signal answered
 
 var uses := 0
 var time := 0.0
@@ -55,6 +78,8 @@ var cue: Dictionary = FULL
 var reduced := false
 ## Where the sticker ends, in the canvas (the talk panel's speaker spot unless play() is given one).
 var spot := Rect2()
+## () -> whether a call in a talk may begin to sound: it waits for the talk's camera.
+var there: Callable
 
 var _pip: Node3D
 var _whistle: MeshInstance3D
@@ -66,6 +91,15 @@ var _short := false
 var _tooted := false
 var _coming := false
 var _taps := 0
+## How this one is out in a talk (BLOWN ..), "" for the hint's own call, and the second at which the talk begins.
+var _way := ""
+var _ready_at := 0.0
+var _side := 1.0
+## -1 for a pip near the right edge of the screen: the whistle sticks out to the other side of it, as in a mirror.
+var _across := 1.0
+## When one held up pops, and whether it was heard.
+var _popped := INF
+var _gone := false
 var _art := Control.new()
 
 func _init() -> void:
@@ -81,20 +115,57 @@ func _init() -> void:
 func play(pip: Node3D, reduced_motion: bool, soundscape: Node = null, at := Rect2()) -> void:
 	if _running: return
 	close()
-	_pip = pip
-	_soundscape = soundscape
-	reduced = reduced_motion
-	_short = uses > 0
-	uses += 1
-	cue = STILL if reduced else (SHORT if _short else FULL)
+	_begin(pip, reduced_motion, soundscape, STILL if reduced_motion else (SHORT if uses > 0 else FULL))
 	spot = at
 	if not spot.has_area():
 		var safe := SafeArea.rect(get_viewport())
 		spot = Rect2(safe.position.x + LEFT, safe.end.y - BELOW - SIDE, SIDE, SIDE)
+	advance(0.0)
+
+## A call in a talk (BLOWN ..). `seen`: seconds from the toot until the talk may begin.
+func call_out(pip: Node3D, way: String, seen: float, reduced_motion: bool, soundscape: Node = null) -> void:
+	close()
+	_way = way
+	var ways := {"blown": BLOWN_SHORT if uses > 0 else BLOWN, "hangs": HANGS, "off": OFF}
+	_begin(pip, reduced_motion, soundscape, STILL if reduced_motion and way != "off" else ways[way])
+	_ready_at = maxf(float(cue.ready), float(cue.blow) + seen) if way != "off" else float(cue.ready)
+	_take_side()
+	advance(0.0)
+
+## The side of the pip the camera sees, as the two stand now.
+func _take_side() -> void:
+	if is_instance_valid(_pip): _side = -1.0 if (_pip.facing.global_basis.inverse() * _toward()).x < 0.0 else 1.0
+
+func _room_across() -> float:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not is_instance_valid(_pip): return 1.0
+	return -1.0 if camera.unproject_position(_pip.global_position).x > get_viewport().get_visible_rect().size.x * EDGE else 1.0
+
+## Puts the whistle there, upper body space, or at its mirror image.
+func _put(at: Transform3D) -> void:
+	var mirror := Vector3(_across, 1, 1)
+	_whistle.transform = Transform3D(Basis.from_scale(mirror) * at.basis, at.origin * mirror)
+
+## Toward the camera, flat on the ground.
+func _toward() -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	return Vector3(camera.global_basis.z.x, 0, camera.global_basis.z.z) if camera != null else Vector3.BACK
+
+func _begin(pip: Node3D, reduced_motion: bool, soundscape: Node, cues: Dictionary) -> void:
+	_pip = pip
+	_soundscape = soundscape
+	reduced = reduced_motion
+	cue = cues
+	if _way in ["", "blown"]:
+		_short = uses > 0
+		uses += 1
+	_ready_at = float(cue.ready)
 	time = 0.0
 	_tooted = false
 	_coming = false
 	_taps = 0
+	_popped = INF
+	_gone = false
 	_running = true
 	_yaw_from = pip.facing.rotation.y
 	_yaw_to = _yaw_from
@@ -106,14 +177,13 @@ func play(pip: Node3D, reduced_motion: bool, soundscape: Node = null, at := Rect
 	_whistle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = true
 	set_process(true)
-	advance(0.0)
 
 func playing() -> bool:
 	return _running
 
 ## Seconds until Elder is there.
 func time_left() -> float:
-	return maxf(float(cue.ready) - time, 0.0) if _running else 0.0
+	return maxf(_ready_at - time, 0.0) if _running else 0.0
 
 ## A card is up over the level: it stands still behind it, unseen.
 func hold(on: bool) -> void:
@@ -123,14 +193,16 @@ func hold(on: bool) -> void:
 ## Jumps to the end.
 func skip() -> void:
 	if not _running: return
-	time = float(cue.ready)
+	time = maxf(time, _ready_at)
 	advance(0.0)
 
 ## Takes everything away: the panel's own speaker has taken over, or the level is leaving.
 func close() -> void:
+	_restore_pip()
 	_running = false
 	time = 0.0
-	_restore_pip()
+	_way = ""
+	_across = 1.0
 	_art.visible = false
 	set_process(false)
 
@@ -138,28 +210,62 @@ func _exit_tree() -> void:
 	_restore_pip()
 
 func _process(delta: float) -> void:
+	if _running and not _tooted and not _way.is_empty() and there.is_valid() and not there.call(): return
 	advance(delta)
 
+## Where on screen what it calls up springs from, and goes back into.
+func mouthpiece() -> Vector2:
+	var camera := get_viewport().get_camera_3d()
+	return camera.unproject_position(_whistle.global_position) if camera != null and is_instance_valid(_whistle) and _whistle.is_inside_tree() else Vector2.INF
+
+## It is out by a pip's side, or being blown there.
+func out() -> bool:
+	return is_instance_valid(_whistle)
+
+## One held up goes away with a pop, so many seconds from now, or sooner when it is asked again.
+func pop(after := 0.0) -> void:
+	if _way == "off": _popped = minf(_popped, time + after)
+
 func advance(delta: float) -> void:
+	if not _way.is_empty() and is_instance_valid(_whistle):
+		_whistle.visible = time + delta > 0.0
+		# It waited for the talk's camera.
+		if time == 0.0:
+			_take_side()
+			if _way == "blown": _across = _room_across()
 	if _running:
 		time += delta
 		if not _tooted and time >= float(cue.blow):
 			_tooted = true
 			if is_instance_valid(_soundscape): _soundscape.play_fixed_cue("whistle_toot")
-		if not _short and not reduced and _taps < CANE.size() and time >= float(cue.peek) + CANE[_taps]:
+			tooted.emit()
+			# Whoever heard it may have put everything away.
+			if not _running: return
+		if _way.is_empty() and not _short and not reduced and _taps < CANE.size() and time >= float(cue.peek) + CANE[_taps]:
 			_taps += 1
 			if is_instance_valid(_soundscape): _soundscape.play_fixed_cue("cane_tap")
-		if not _coming and time >= float(cue.settle):
+		if _way.is_empty() and not _coming and time >= float(cue.settle):
 			_coming = true
 			elder_coming.emit()
-		if time >= float(cue.ready):
+		if time >= _ready_at:
 			_running = false
-			_restore_pip()
-			ready_to_talk.emit()
+			if _way.is_empty():
+				_restore_pip()
+				ready_to_talk.emit()
+			else:
+				if _way == "blown": _let_down()
+				_hang()
+				answered.emit()
+		elif _way.is_empty() or _way == "blown" and time < float(cue.ready): _pose(delta)
 		else:
-			_pose(delta)
+			if _way == "blown" and time - delta < float(cue.ready): _let_down()
+			_hang()
 	else:
 		time += delta
+		if not _gone and time >= _popped:
+			_gone = true
+			if is_instance_valid(_soundscape): _soundscape.play_fixed_cue("lifesaver_pop")
+		if not _way.is_empty(): _hang()
 	_art.visible = true
 	_art.queue_redraw()
 
@@ -168,10 +274,43 @@ func _restore_pip() -> void:
 		_whistle.get_parent().remove_child(_whistle)
 		_whistle.queue_free()
 	_whistle = null
-	if is_instance_valid(_pip):
-		_pip.pose_whistle(_yaw_from, 0.0, 0.0, 0.0)
-		_pip.set_expression(Look.NORMAL, true)
+	if _way in ["", "blown"] and (_running or _way.is_empty()): _rest_pip()
 	_pip = null
+
+func _rest_pip() -> void:
+	if not is_instance_valid(_pip): return
+	_pip.pose_whistle(_yaw_from, 0.0, 0.0, 0.0)
+	_pip.set_expression(Look.NORMAL, true)
+
+## Blown in a talk: the pip turns back, and the whistle goes to the side that is seen then.
+func _let_down() -> void:
+	_rest_pip()
+	_take_side()
+
+## In a talk: down by the pip's side on its cord, swinging a little as it gets there, or held up until it pops.
+func _hang() -> void:
+	if not is_instance_valid(_whistle): return
+	var side := _side * _across
+	var out_at := Vector3(HANG_AT.x * side, HANG_AT.y, HANG_AT.z)
+	var since := time - (float(cue.ready) if _way == "blown" else 0.0)
+	var k := 1.0 if reduced else Motion.ease("inout", _span(since, 0.0, HANG_TIME))
+	if _way == "off":
+		var gone := _span(time, _popped, _popped + POP_TIME) if _gone else 0.0
+		if gone >= 1.0:
+			_whistle.visible = false
+			return
+		var rise := 1.0 if reduced else Motion.ease("back", _span(time, 0.0, float(cue.pull)))
+		var by := Vector3(HELD_BY.x * side, HELD_BY.y, HELD_BY.z)
+		var up := out_at.lerp(by, rise).lerp(by.lerp(HELD_UP, rise), rise)
+		var size := lerpf(0.5, 1.0, k) * (1.0 + 0.45 * sin(gone * PI * 0.5)) * (1.0 - Motion.ease("in", gone))
+		_put(Transform3D((Basis(Vector3.UP, WHISTLE_TURN) * Basis(Vector3.BACK, WHISTLE_DROOP)).scaled_local(Vector3.ONE * WHISTLE_SIZE * maxf(size, 0.01)), up))
+		return
+	var from := _mouth() if _way == "blown" else out_at
+	var swing := 0.0 if reduced else Motion.settle(since, 0.34, 1.9, 2.6)
+	var toot := 0.0 if reduced or _way == "blown" else maxf(Motion.settle(time - float(cue.blow), 0.3, 9.0, 4.5), 0.0) if _tooted else 0.0
+	var upright := Basis(Vector3.UP, WHISTLE_TURN).slerp(Basis(Vector3.UP, 0.5 * side), k) * Basis(Vector3.BACK, lerpf(WHISTLE_DROOP, PI * 0.5, k) + swing)
+	var scale_ := lerpf(WHISTLE_SIZE if _way == "blown" else HANG_SIZE * 0.5, HANG_SIZE, k) * (1.0 + toot)
+	_put(Transform3D(upright.orthonormalized().scaled_local(Vector3.ONE * scale_), from.lerp(out_at, k)))
 
 static func _span(t: float, from: float, to: float) -> float:
 	return clampf((t - from) / maxf(to - from, 0.001), 0.0, 1.0)
@@ -181,7 +320,7 @@ func _pose(delta: float) -> void:
 	if not is_instance_valid(_pip): return
 	var pull := float(cue.pull)
 	var blow := float(cue.blow)
-	var look := float(cue.look)
+	var look := float(cue.get("look", INF))
 	var yaw := _yaw_from
 	var squash := 0.0
 	var swell := 0.0
@@ -219,13 +358,13 @@ func _pose(delta: float) -> void:
 			at += Vector3(0, jiggle * 0.025, absf(jiggle) * 0.03)
 			face = Look.HAPPY
 		if time < blow and time > pull: face = Look.SQUEEZE
-		if not _short and time >= look:
+		if _way.is_empty() and not _short and time >= look:
 			# Looks round for him, left then right, the whistle let down a little.
 			var v := _span(time, look, float(cue.settle))
 			yaw = _yaw_to + sin(v * TAU) * 0.75 * (1.0 - _span(v, 0.85, 1.0))
 			at += Vector3(0.04, -0.07, 0) * Motion.ease("out", _span(time, look, look + 0.2))
 			face = Look.CURIOUS
-		if not _short and time >= float(cue.notice):
+		if _way.is_empty() and not _short and time >= float(cue.notice):
 			face = Look.SURPRISED
 		# Back behind its back before the talk.
 		var away := Motion.ease("in", _span(time, float(cue.ready) - 0.26, float(cue.ready)))
@@ -235,7 +374,7 @@ func _pose(delta: float) -> void:
 	_pip.pose_whistle(yaw, squash, swell, delta)
 	if is_instance_valid(_whistle):
 		var turn := Basis(Vector3.UP, WHISTLE_TURN) * Basis(Vector3.BACK, WHISTLE_DROOP + roll)
-		_whistle.transform = Transform3D(turn.scaled_local(Vector3.ONE * WHISTLE_SIZE * size), at)
+		_put(Transform3D(turn.scaled_local(Vector3.ONE * WHISTLE_SIZE * size), at))
 
 ## Where the mouthpiece meets the face (upper body space): low on the head's front, under the eyes.
 func _mouth() -> Vector3:
@@ -253,7 +392,8 @@ func _draw_notes() -> void:
 	var tall := feet.distance_to(camera.unproject_position(_pip.global_position + Vector3.UP * 0.9))
 	var side := clampf(tall * 0.4, 24.0, 46.0)
 	# Out of the chamber end, up and away from the face.
-	var chamber := _mouth() + Basis(Vector3.UP, WHISTLE_TURN) * Vector3(0.3 * WHISTLE_SIZE, -0.02, 0.0)
+	var chamber := (_mouth() + Basis(Vector3.UP, WHISTLE_TURN) * Vector3(0.3 * WHISTLE_SIZE, -0.02, 0.0)) * Vector3(_across, 1, 1)
+	if _way == "hangs": chamber = Vector3(HANG_AT.x * _side, HANG_AT.y, HANG_AT.z)
 	var from := camera.unproject_position(_pip.upper_body.to_global(chamber))
 	var safe := SafeArea.rect(get_viewport()).grow(-side)
 	var times: Array = cue.notes
@@ -261,7 +401,7 @@ func _draw_notes() -> void:
 		var age := time - float(times[i])
 		if age < 0.0 or age > NOTE_LIFE: continue
 		var u := age / NOTE_LIFE
-		var way := Vector2([1.15, 0.7, 1.75][i], [-0.75, -1.65, -0.15][i])
+		var way := Vector2([1.15, 0.7, 1.75][i], [-0.75, -1.65, -0.15][i]) * Vector2(_across, 1)
 		var at := from + way * side * (0.5 + 1.0 * Motion.ease("out", u))
 		var sway := 0.0
 		var grow := Motion.ease("back", _span(age, 0.0, 0.18))
@@ -322,6 +462,7 @@ func _elder() -> Dictionary:
 	return {"at": up, "squash": -sin(u * PI) * 0.06, "roll": 0.0, "look": "normal"}
 
 func _draw_elder() -> void:
+	if not _way.is_empty(): return
 	var now := _elder()
 	if now.is_empty(): return
 	var scale_ := Motion.squash(float(now.squash))
