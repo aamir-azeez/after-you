@@ -29,7 +29,8 @@ static func letter(chapter_key: String) -> Dictionary:
 	return told
 
 ## A line of a chapter's turn as the player reads it: PlayerCopy.from_canonical, with a hint in the story's words when it has
-## them. A hint of several steps shows its first one here.
+## them. The first of several steps is only a nudge, so one
+## line shows the second, which says what to do.
 static func line(chapter_key: String, value: String, solo: bool) -> String:
 	var said := _hint(chapter_key, PlayerCopy.from_canonical(value), solo)
 	return PlayerCopy.from_canonical(value, solo) if said.is_empty() else said
@@ -50,7 +51,7 @@ static func _hint(chapter_key: String, today: String, solo: bool) -> String:
 		# Today's solo wording is better than a story line about a friend.
 		elif (PlayerCopy as Script).get_script_constant_map().has(name + SOLO): return ""
 	var said: Variant = hints[name]
-	if said is Array: said = said[0] if not said.is_empty() else ""
+	if said is Array: said = said[mini(1, said.size() - 1)] if not said.is_empty() else ""
 	return CastNames.fill(str(said))
 
 ## The file's words for a chapter that has a story, else {}.

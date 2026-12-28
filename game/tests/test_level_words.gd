@@ -27,7 +27,7 @@ func _run() -> void:
 	file.store_string(JSON.stringify({
 		"letters": {"first-steps": {"text": "Apples for {elder}.", "sender": "{Elder}", "sign_off": "From a long way up the hill, with every good wish there is, {elder}"},
 			"relay-isles": {"text": "Pears.", "sender": "A neighbour", "sign_off": "Bye", "friend": true}},
-		"hints": {"FIRST_STEPS_LIFT_HINT_A": ["Plum one, {elder}.", "Plum two."], "FIRST_STEPS_LIFT_HINT_A_SOLO": ["Plum alone."],
+		"hints": {"FIRST_STEPS_LIFT_HINT_A": ["Plum one.", "Plum two, {elder}.", "Plum three."], "FIRST_STEPS_LIFT_HINT_A_SOLO": ["Plum alone."],
 			"TURN_OF_THE_TIDE_V2_SLACK_HINT_B": ["Fig."], "CONSERVATORY_ABOVE_HINT_B": ["Date."], "LONG_WAY_HOME_PATH_HINT_B": ["Lime."]}}))
 	file.close()
 	_check(Registry.letter(OTHER) == plain, "With the story off a letter is today's")
@@ -54,7 +54,7 @@ func _letters(plain: Dictionary) -> void:
 
 func _hints(lift: String, grow: String, shared: String) -> void:
 	var say := func(key: String, today: String, solo: bool) -> String: return LevelWords.line(key, today, solo)
-	_check(say.call(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == CastNames.fill("Plum one, {elder}."), "A hint shows its first step")
+	_check(say.call(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == CastNames.fill("Plum two, {elder}."), "A hint shows the step that says what to do")
 	_check(say.call(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, true) == "Plum alone.", "Solo has its own")
 	_check(say.call(OTHER, PlayerCopy.FIRST_STEPS_GROW_HINT_A, false) == grow, "A hint with no entry is today's")
 	_check(say.call("turn-of-the-tide@3", PlayerCopy.TURN_OF_THE_TIDE_V2_SLACK_HINT_B, false) == "Fig.", "A story line")
