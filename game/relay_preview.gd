@@ -3821,7 +3821,7 @@ func _show_paused(previous: String) -> void:
 	if _solo_replay_only:
 		controls.card_back(_leave, PlayerCopy.CARD_BACK_REPLAYS)
 	elif _has_lobby():
-		controls.card_back(_back_out, PlayerCopy.CARD_BACK_LOBBY)
+		controls.card_back(_to_lobby, PlayerCopy.CARD_BACK_LOBBY)
 	# Last: the title centres on the full card width, with the squares (one or two) and any Report flag counted.
 	controls.centre_card_title()
 
@@ -3838,7 +3838,8 @@ func _back_out() -> void:
 ## The level's lobby is the page opening the level shows (_show_ready). The turn is kept as
 ## leaving keeps it, so a turn in progress waits there on Resume.
 func _to_lobby() -> void:
-	if _leaving or not _keep_turn(false): return
+	# A second tap on the card's square finds the lobby already up, and leaves nothing.
+	if mode != "paused" or _leaving or not _keep_turn(false): return
 	_talk_waits = true
 	level_talk.watch_over()
 	level_talk.clear()
