@@ -521,7 +521,7 @@ func _settles() -> void:
 	_keeps_still(bubble, head)
 	over.free()
 
-## One line, its speaker walking past the middle and back with others about: it stays on the side it came up on.
+## One line, its speaker walking past the middle and back with others about: it goes along only a little, with no jump.
 func _keeps_its_side(over: Control) -> void:
 	for way: float in [1.0, -1.0]:
 		var others: Array = []
@@ -536,7 +536,8 @@ func _keeps_its_side(over: Control) -> void:
 		others.append(Rect2(from.x - 60, 340, 120, 400))
 		bubble.place(from)
 		var side := signf(bubble.position.x + bubble.size.x * 0.5 - from.x)
-		var changed := 0
+		var first := bubble.position
+		var furthest := 0.0
 		var jumped := 0.0
 		var head := from
 		for frame in 480:
@@ -545,11 +546,12 @@ func _keeps_its_side(over: Control) -> void:
 			var was := bubble.position
 			bubble.place(head, 1.0 / 60.0)
 			jumped = maxf(jumped, bubble.position.distance_to(was))
-			if signf(bubble.position.x + bubble.size.x * 0.5 - head.x) != side: changed += 1
-		_check(side == way and changed == 0 and jumped < 12.0, "A line keeps its side while its speaker walks past the middle and back (side %.0f, %d frames on the other, at most %.1f px a frame)" % [side * way, changed, jumped])
+			furthest = maxf(furthest, absf(bubble.position.x - first.x))
+		_check(side == way and furthest <= Bubble.LEASH.x + 0.01 and jumped < 12.0, "A line goes only a little way with its speaker (side %.0f, %.0f px, at most %.1f px a frame)" % [side * way, furthest, jumped])
 		bubble.free()
 
-## Steps and hops of its speaker move a bubble nowhere; one who walks off is followed with no jerk, and it rests again beside them.
+## Steps and hops of its speaker move a bubble nowhere; one who walks off is followed a little way with no jerk, never onto a
+## control, and not at all once they have left the screen.
 func _keeps_still(bubble: Control, head: Vector2) -> void:
 	var rests := bubble.position
 	var most := 0.0
@@ -567,7 +569,20 @@ func _keeps_still(bubble: Control, head: Vector2) -> void:
 		jerk = maxf(jerk, (moved - speed).length())
 		speed = moved
 	_check(jerk < 1.2, "It comes along smoothly with one who walks off (%.2f px a frame)" % jerk)
-	_check(speed == Vector2.ZERO and absf(bubble.position.x - rests.x - 450.0) < Bubble.HOLDS.x, "and rests beside them (%.0f px on)" % (bubble.position.x - rests.x))
+	_check(speed == Vector2.ZERO and absf(bubble.position.x - rests.x - Bubble.LEASH.x) < Bubble.NEAR, "only a little way (%.0f px on)" % (bubble.position.x - rests.x))
+	rests = bubble.position
+	most = 0.0
+	for frame in 240:
+		bubble.place(Vector2(head.x - frame * 6.0, 730.0 + frame), 1.0 / 60.0)
+		most = maxf(most, bubble.position.distance_to(rests))
+	_check(most < 0.01, "It stays put when they are off the screen (%.1f px)" % most)
+	var button := Rect2(rests - Vector2(100.0, 0), Vector2(80, 80))
+	bubble.controls = func() -> Array: return [button]
+	var met := false
+	for _frame in 240:
+		bubble.place(head - Vector2(400, 0), 1.0 / 60.0)
+		met = met or Rect2(bubble.position, bubble.size).intersects(button)
+	_check(not met, "and never goes over a button")
 
 ## Nobody hides anybody as a talk starts: who steps aside and where, or how far round the camera goes.
 func _room() -> void:

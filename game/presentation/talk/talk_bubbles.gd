@@ -24,6 +24,8 @@ var settings := {}
 var soundscape: Node
 var sounds := {}
 var avoid: Callable
+## Those of them that are the screen's own controls (talk_bubble.gd).
+var controls: Callable
 ## (layer) -> the part of it the bubbles stay in.
 var room: Callable
 ## (id) -> the Node3D that says it.
@@ -79,6 +81,7 @@ func show_next() -> void:
 		bubble.name = "TalkBubble"
 		bubble.reduced = bool(settings.get("reduced_motion", false))
 		if avoid.is_valid(): bubble.avoid = _taken
+		if controls.is_valid(): bubble.controls = _and_skip.bind(controls)
 		if room.is_valid(): bubble.room = room.bind(layer)
 		bubble.words.visible_characters = 0
 		# Not up before its first word.
@@ -114,9 +117,12 @@ func _place_skip() -> void:
 	_skip.offset_top = 20.0
 	_skip.offset_bottom = 70.0
 
-## What a bubble keeps off, Skip included.
+## What a bubble keeps off.
 func _taken() -> Array:
-	return avoid.call() + ([Rect2(_skip.position, _skip.size)] if is_instance_valid(_skip) else [])
+	return _and_skip(avoid)
+
+func _and_skip(rects: Callable) -> Array:
+	return rects.call() + ([Rect2(_skip.position, _skip.size)] if is_instance_valid(_skip) else [])
 
 ## Skip: this talk's bubbles are over, and count as heard.
 func skip() -> void:

@@ -127,7 +127,8 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 			_bubble.reduced = reduced
 			# Not over its speaker until the camera is there.
 			_bubble.follow = func() -> Variant: return head.call() if _closing or _may_start() else null
-			if avoid.is_valid(): _bubble.avoid = func() -> Array: return avoid.call() + _buttons.map(func(button: Button) -> Rect2: return Rect2(button.position, button.size))
+			_bubble.controls = func() -> Array: return _buttons.map(func(button: Button) -> Rect2: return Rect2(button.position, button.size))
+			if avoid.is_valid(): _bubble.avoid = func() -> Array: return avoid.call() + _bubble.controls.call()
 			_bubble.words.visible_characters = 0
 			add_child(_bubble)
 			move_child(_bubble, _box.get_index())

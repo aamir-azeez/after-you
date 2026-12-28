@@ -674,6 +674,7 @@ func _show_bubbles() -> void:
 	bubbles.soundscape = host.soundscape
 	bubbles.sounds = _sounds
 	bubbles.avoid = _in_the_way
+	bubbles.controls = host.play_chat.controls_in_the_way
 	bubbles.room = _room if _in_scene() else Callable()
 	bubbles.figure = figure
 	bubbles.sticker = _sticker

@@ -57,6 +57,10 @@ const DARK_FROM := 0.3
 ## A lamp within this (m) of somebody burns this share as bright while a talk is close, so no pip is bleached by it.
 const LAMP_NEAR := 2.5
 const LAMP_SOFT := 0.3
+## The seconds it takes to go down, and to come back after the talk: no light jumps as the view leaves for the level or a scene.
+const LAMP_EASE := 0.8
+## How bright a lamp that is down, or on its way, is by itself; on the lamp, for the next talk's sake.
+const LAMP_META := &"talk_lamp"
 ## What rises this far (m) over a speaker's feet and is nearer the camera stands in front of it.
 const RISES := 0.25
 ## Where a face is looked at to see whether it is whole: across its eyes, close enough together that no post fits between two
@@ -203,8 +207,17 @@ func _hush(on: bool) -> void:
 func _soften_lamps() -> void:
 	for lamp: OmniLight3D in world.find_children("*", "OmniLight3D", true, false):
 		if not _all.values().any(func(figure: Node3D) -> bool: return lamp.global_position.distance_to(figure.global_position) < LAMP_NEAR): continue
-		_lamps.append([lamp, lamp.light_energy])
-		lamp.light_energy *= LAMP_SOFT
+		var own: float = lamp.get_meta(LAMP_META, lamp.light_energy)
+		lamp.set_meta(LAMP_META, own)
+		_lamps.append(lamp)
+		_ease_lamp(lamp, own * LAMP_SOFT)
+
+func _ease_lamp(lamp: OmniLight3D, to: float) -> Tween:
+	if lamp.has_meta(LAMP_META + "_ease"): (lamp.get_meta(LAMP_META + "_ease") as Tween).kill()
+	var ease := lamp.create_tween()
+	lamp.set_meta(LAMP_META + "_ease", ease)
+	ease.tween_property(lamp, "light_energy", to, 0.0 if reduced else LAMP_EASE).set_trans(Tween.TRANS_SINE)
+	return ease
 
 ## Everybody who talks when one close view holds them, else those of them it holds round `live`, else nobody.
 func _company(live: String, walks: Dictionary) -> Array:
@@ -941,8 +954,8 @@ func settle() -> void:
 ## Lets go of everything at once (the screen is leaving, or the talk is over).
 func drop() -> void:
 	set_process(false)
-	for lamp: Array in _lamps:
-		if is_instance_valid(lamp[0]): (lamp[0] as OmniLight3D).light_energy = lamp[1]
+	for lamp: Variant in _lamps:
+		if is_instance_valid(lamp) and lamp.is_inside_tree(): _ease_lamp(lamp, lamp.get_meta(LAMP_META)).tween_callback(lamp.remove_meta.bind(LAMP_META))
 	_lamps = []
 	for id: String in _homes:
 		if is_instance_valid(world) and world.actor_targets.has(id): world.actor_targets[id] = _homes[id]

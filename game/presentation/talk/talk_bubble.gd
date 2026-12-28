@@ -19,6 +19,9 @@ const OWN := 60.0
 ## and down) is followed, and it rests again once it is NEAR its place beside them.
 const HOLDS := Vector2(90.0, 44.0)
 const NEAR := 5.0
+## The furthest it ever goes from where it came up (px across and down), as a line that travels can't be read. Past that only
+## its tail goes on pointing at them, and once they have left the screen it stays where it is.
+const LEASH := Vector2(170.0, 100.0)
 const SLOW := 24.0
 ## How quickly it comes along (a second), with no jerk at either end, and how quickly its tail does.
 const COMES := 6.0
@@ -31,6 +34,8 @@ var reduced := false
 var follow: Callable
 ## Rects to stay clear of, in the parent's space.
 var avoid: Callable
+## Those of them it never goes over on its way either: the screen's own controls.
+var controls: Callable
 ## The part of the parent it stays in (a scene's picture between its bars); all of it when not set.
 var room: Callable
 var words: Label
@@ -43,6 +48,9 @@ var _at := Vector2.INF
 var _aside := Vector2.ZERO
 var _speed := Vector2.ZERO
 var _comes := false
+## Where it came up, and the place beside its speaker it last had to be at.
+var _first := Vector2.INF
+var _goal := Vector2.INF
 ## Where its tail points.
 var _tip := Vector2.INF
 
@@ -94,9 +102,12 @@ func place(at: Vector2, delta := 0.0) -> void:
 	if _at == Vector2.INF:
 		_at = _clear(spot, avoid.call() if avoid.is_valid() else [], inside, at).position
 		_aside = _at - spot.position
+		_first = _at
+		_goal = _at
 		_tip = at
 	else:
-		_come_along(_within(Rect2(spot.position + _aside, box), inside).position, delta)
+		if Rect2(Vector2.ZERO, whole).has_point(at): _goal = _reach(_within(Rect2(spot.position + _aside, box), inside))
+		_come_along(_goal, delta)
 		_tip = at if reduced else _tip.lerp(at, 1.0 - exp(-delta * TURNS))
 	var body := _at + Vector2(out.x, out.y)
 	var tip := (_tip - body) / _scale
@@ -121,6 +132,17 @@ func _come_along(place_now: Vector2, delta: float) -> void:
 	if _at.distance_to(place_now) < NEAR and _speed.length() < SLOW:
 		_comes = false
 		_speed = Vector2.ZERO
+
+## How far towards `wanted` it may go: LEASH from where it came up, and over no control it is not on already.
+func _reach(wanted: Rect2) -> Vector2:
+	var far := LEASH * _scale
+	var to := _first + (wanted.position - _first).clamp(-far, far)
+	var here := Rect2(_at, wanted.size)
+	var off_these: Array = controls.call().filter(func(each: Rect2) -> bool: return not each.intersects(here)) if controls.is_valid() else []
+	for stop: Vector2 in [to, Vector2(to.x, _at.y), Vector2(_at.x, to.y)]:
+		var swept := here.merge(Rect2(stop, wanted.size))
+		if not off_these.any(func(each: Rect2) -> bool: return each.intersects(swept)): return stop
+	return _at
 
 static func _within(spot: Rect2, inside: Rect2) -> Rect2:
 	spot.position = spot.position.clamp(inside.position, inside.end - spot.size)
