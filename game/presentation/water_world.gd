@@ -29,7 +29,6 @@ const WaterBodies = preload("res://presentation/kit/water_bodies.gd")
 const WaterLocks = preload("res://presentation/kit/water_locks.gd")
 const Gorge = preload("res://presentation/kit/gorge.gd")
 const Models = preload("res://presentation/kit/models.gd")
-const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 ## Every boat that floats is the rowboat model at this size, so one set of
 ## float numbers (Floats "rowboat") holds for all of them.
 const ROWBOAT_SIZE := 0.83
@@ -416,11 +415,17 @@ func _build_boats() -> void:
 		var top: float = float(Array(waters.levels_of(water).values()).max()) + PILE_OVER
 		cylinder(0.035, top - bottom, Parts.TIMBER_DARK, Vector3(at.x + 0.32, (top + bottom) * 0.5, at.z - 0.36), terrain).name = "MooringPile"
 		_boats.append(boat)
+		# Its own foam, as a raft's, rather than the water's printed edge.
+		hull.set_meta(WaterBodies.WaterLook.NO_FOOT, true)
+		boat.set_meta("foam", WaterlineFoam.rowboat(boat))
 		waters.ride(water, _float_boat.bind(boat), true, boat)
 
 func _float_boat(level: float, boat: Node3D) -> void:
 	if not is_instance_valid(boat): return
 	boat.position.y = Floats.keel("rowboat", level, _clock, float(boat.get_meta("phase")), reduced_motion)
+	var foam: RefCounted = boat.get_meta("foam")
+	foam.set_clock(NAN if reduced_motion else _clock)
+	foam.ride(level - boat.position.y)
 
 ## A dressing "boat" standing over water (off every floor, inside a body) is
 ## not a prop: it floats, built with the moored boats once the water stands.

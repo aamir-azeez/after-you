@@ -640,11 +640,6 @@ func ride(body: String, follow: Callable, sways: bool = false, floats: Node3D = 
 	var root: Node3D = bodies.get(body)
 	if is_instance_valid(root) and root.has_meta("shown"): follow.call(float(root.get_meta("shown")))
 
-## Rings spread from `node` while it stands at the water (a float, a pip):
-## the one way anything asks for rings (WaterLook.ripple_from).
-func ripple_from(node: Node3D, strength: float = 1.0, centre: Vector3 = Vector3.ZERO) -> void:
-	look.ripple_from(node, strength, WaterLook.Looks.FLOAT_HEIGHT, centre)
-
 ## Moves the rings to where their sources stand now. A snapshot does it (occupy); a scene that moves things on its own clock between
 ## snapshots (an ending) calls this each frame. Writes nothing while no source moved.
 func follow_rings() -> void:

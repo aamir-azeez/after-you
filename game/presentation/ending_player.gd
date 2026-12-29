@@ -1321,7 +1321,10 @@ func _leave_placed() -> void:
 		elif not bool(stays):
 			node.transform = node.get_meta(REST_META)
 			if node.has_method("act"): node.visible = true
-		elif node.has_method("stand"): node.call("stand")
+		elif node.has_method("stand"):
+			node.call("stand")
+			# One left floating goes on bobbing in the world, which keeps its foam going from here.
+			if _hull_foam.has(id): node.keep_foam(_hull_foam[id], (_surface_under(id, node) - node.position.y) / maxf(node.scale.y, 0.0001), t)
 	for id: String in _props:
 		var stays: Variant = compiled_specs[id].get("stays", false)
 		if str(stays) == "false": continue

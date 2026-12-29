@@ -236,7 +236,7 @@ func _bare() -> void:
 	_check(waters.look.bodies.pond.bed == null and host.terrain.find_children("Seabed", "", true, false).is_empty() and material.get_shader_parameter(&"floor_on") == 0.0 and material.get_shader_parameter(&"sparkles") == 0.0, "A block that switches its add-ons off builds no seabed and draws no glints")
 	var boat := Node3D.new()
 	host.terrain.add_child(boat)
-	waters.ripple_from(boat)
+	waters.look.ripple_from(boat)
 	waters.occupy(PackedVector2Array(), {}, true)
 	_check(int(material.get_shader_parameter(&"ring_count")) == 0, "A block with rings off draws none, even with a float on it")
 	_check(int(material.get_shader_parameter(&"lamp_count")) == 0, "No dressing, no lamps: the glints stay cool")

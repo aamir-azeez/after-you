@@ -24,6 +24,10 @@ extends RefCounted
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FoamShader := preload("res://presentation/kit/waterline_foam.gdshader")
 const HullOutline := preload("res://presentation/kit/hull_outline.gd")
+const Floats := preload("res://presentation/kit/floats.gd")
+## The ways a limb's far points are looked for (the corners, edges and faces of a cube): whatever way it is turned, its
+## lowest point is one of those, or within a hair of one.
+const REACHES := [-1.0, 0.0, 1.0]
 const GROUP := &"waterline_foam"
 ## The meta a deck keeps its row of stones' foam under (stones()), for the world that sinks them.
 const META := &"waterline_foam_stones"
@@ -272,8 +276,22 @@ func _add_limb(parent: Node3D, names: Array) -> void:
 	var outline := HullOutline.of(parent, slice, names, true)
 	if outline.is_empty(): return
 	var index := hull(Vector3(0.0, FOAM_LIFT, 0.0), outline, Vector2.ONE, 0.0, 0.0)
-	var points: Array = HullOutline.meshes_of(parent, names).map(func(entry: Array) -> PackedVector3Array: return (entry[0] as Mesh).get_faces())
+	var points: Array = HullOutline.meshes_of(parent, names).map(func(entry: Array) -> PackedVector3Array: return _far_points((entry[0] as Mesh).get_faces()))
 	_limbs.append([index, parent, names, middle, at[index], points])
+
+## The few of `points` that reach farthest each of the ways (REACHES), for a limb's lowest point each frame.
+static func _far_points(points: PackedVector3Array) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	for x: float in REACHES:
+		for y: float in REACHES:
+			for z: float in REACHES:
+				var way := Vector3(x, y, z).normalized()
+				if way == Vector3.ZERO or points.is_empty(): continue
+				var best := points[0]
+				for point: Vector3 in points:
+					if point.dot(way) > best.dot(way): best = point
+				if not found.has(best): found.append(best)
+	return found
 
 static func _box_of(meshes: Array) -> AABB:
 	var box := AABB()
@@ -281,6 +299,15 @@ static func _box_of(meshes: Array) -> AABB:
 		var part: AABB = (entry[1] as Transform3D) * (entry[0] as Mesh).get_aabb()
 		box = part if box.size == Vector3.ZERO else box.merge(part)
 	return box
+
+## The ring of a rowboat whose keel is at `boat`'s origin, on the water its kind floats it at (kit/floats.gd):
+## call ride(level - boat.position.y) as it bobs.
+static func rowboat(boat: Node3D) -> RefCounted:
+	var draft := float(Floats.kind("rowboat").draft)
+	var foam := afloat(boat, Vector2(1.0, 0.45), 0.9, Vector2.ZERO, draft)
+	foam.ride(draft)
+	foam.set_clock(NAN)
+	return foam
 
 ## A float's ring on water standing at `level` (its own space): on the surface, whole while the hull is in the water and
 ## its top is out, fading as the top goes under or the foot comes clear. `strength` fades it with the float.

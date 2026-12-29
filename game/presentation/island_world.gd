@@ -118,6 +118,7 @@ var far_sky: Node3D
 var _alive: Array = []
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
+const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Lively = preload("res://presentation/kit/lively.gd")
 const FarSky = preload("res://presentation/kit/far_sky.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -2724,7 +2725,12 @@ func _advance_fireflies() -> void:
 	if reduced_motion: return
 	for index in range(_bobbing.size()):
 		var prop := _bobbing[index]
-		if is_instance_valid(prop): prop.position.y = float(prop.get_meta("rest_y")) + Floats.heave("rowboat", time, float(prop.get_meta("phase")))
+		if not is_instance_valid(prop): continue
+		var heave := Floats.heave("rowboat", time, float(prop.get_meta("phase")))
+		prop.position.y = float(prop.get_meta("rest_y")) + heave
+		var foam: RefCounted = prop.get_meta("foam")
+		foam.set_clock(time)
+		foam.ride(float(Floats.kind("rowboat").draft) - heave)
 	if _fireflies.is_empty() or not is_instance_valid(_fireflies[0]): return
 	var multi: MultiMesh = (_fireflies[0] as MultiMeshInstance3D).multimesh
 	var glow: MultiMesh = (_fireflies[1] as MultiMeshInstance3D).multimesh if _fireflies.size() > 1 and is_instance_valid(_fireflies[1]) else null
@@ -2764,6 +2770,7 @@ func _dressed_prop(prop: Node3D) -> void:
 	if prop.has_meta("bob"):
 		prop.set_meta("rest_y", prop.position.y)
 		prop.set_meta("phase", float(prop.position.x) * 0.9)
+		prop.set_meta("foam", WaterlineFoam.rowboat(prop))
 		_bobbing.append(prop)
 	enliven(prop)
 	if prop.get_meta("dressing_spec", {}).has("stands_for"): _stand_ins.append(prop)
