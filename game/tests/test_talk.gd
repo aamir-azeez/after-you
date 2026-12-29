@@ -287,6 +287,8 @@ func _spoken() -> void:
 	_check(said.call("calm", "").size() == lines.size(), "A friend whose personality is not known still talks")
 	var asked := TalkScript.spoken([{"speaker": "orange", "text": ["Placeholder?"]}, {"speaker": "blue", "mood": "joy", "text": "Placeholder?"}, {"speaker": "elder", "mood": "normal", "text": "Placeholder?"}, {"speaker": "blue", "text": ["Placeholder? <hop>"]}], {})
 	_same(asked.map(func(line: Dictionary) -> String: return line.get("mood", "normal")), ["thinking", "joy", "normal", "thinking"], "A pip's plain question is asked curiously, any other feeling kept")
+	var own := [{"speaker": "blue", "mood": "sad", "moods": {"cheery": "joy"}, "variants": {"cheery": "Placeholder!", "calm": "Placeholder."}}]
+	_same(["cheery", "calm"].map(func(temper: String) -> String: return TalkScript.spoken(own, {"blue": temper})[0].mood), ["joy", "sad"], "A personality may have a face of its own for its words, the rest the line's")
 	_same(var_to_str(said.call("calm", "curious")), var_to_str(lines), "The same talk always comes out the same")
 	_same(var_to_str(raw), var_to_str(cues.talk("open")), "Saying it changes nothing in the script")
 	_same([Personality.own({}), Personality.own({"personality": "grumbly"}), Personality.own({"personality": "x"})], ["cheery", "grumbly", "cheery"], "The player's own personality is a setting")

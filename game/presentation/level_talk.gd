@@ -1104,7 +1104,8 @@ static func _looks(lines: Array) -> Array:
 		for act: Dictionary in line.get("acts", []) + line.get("acts_without_name", []):
 			var mood := str(TalkActions.row(str(line.speaker), act.do).get("mood", "")) if str(act.who).is_empty() else ""
 			if not mood.is_empty(): next.push_front([str(line.speaker), mood])
-		if line.has("speaker"): next.push_front([str(line.speaker), str(line.get("mood", "normal"))])
+		if line.has("speaker"):
+			for mood: Variant in [line.get("mood", "normal")] + line.get("moods", {}).values(): next.push_front([str(line.speaker), str(mood)])
 		for look: Array in next:
 			if look not in found: found.append(look)
 	return found
