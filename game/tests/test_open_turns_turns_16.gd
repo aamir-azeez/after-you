@@ -1,0 +1,5 @@
+extends "res://tests/open_turns_surfaces.gd"
+## The turns third of open_turns_surfaces.gd on the registry's open level 16 (and every 16th after it).
+const SHARD := 15
+const SHARDS := 16
+const PART := "turns"

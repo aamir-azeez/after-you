@@ -340,6 +340,7 @@ open_turns_replays_12 3
 open_turns_replays_13 1
 open_turns_replays_14 2
 open_turns_replays_15 3
+open_turns_replays_16 1
 open_turns_replays_2 2
 open_turns_replays_3 3
 open_turns_replays_4 1
@@ -356,6 +357,7 @@ open_turns_rooms_12 3
 open_turns_rooms_13 2
 open_turns_rooms_14 3
 open_turns_rooms_15 1
+open_turns_rooms_16 2
 open_turns_rooms_2 1
 open_turns_rooms_3 2
 open_turns_rooms_4 3
@@ -372,6 +374,7 @@ open_turns_turns_12 3
 open_turns_turns_13 2
 open_turns_turns_14 1
 open_turns_turns_15 2
+open_turns_turns_16 2
 open_turns_turns_2 1
 open_turns_turns_3 1
 open_turns_turns_4 3
