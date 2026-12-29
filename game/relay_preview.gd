@@ -3063,6 +3063,7 @@ func _retry_review(paused_over: String = "") -> void:
 ## The talk about the stage this turn finishes is marked before the turn goes, however late that is confirmed. The last
 ## stage's is the ending's.
 func _owe_stage_talk() -> void:
+	if not level_talk.cues.active(): return
 	var stage_id := str(review.get("stage_id", ""))
 	if bool(sim.snapshot().get("complete", false)) and stage_id != str(definition.stages[-1].id):
 		level_talk.owe_stage_talk(stage_id, str(review.get("recording_hash", "")))
