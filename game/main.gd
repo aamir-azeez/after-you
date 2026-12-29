@@ -1616,6 +1616,10 @@ func _make_menu_back() -> MenuBack:
 			return true,
 		MenuBack.FRIENDS: _reopen_layer.bind(MenuBack.FRIENDS),
 		MenuBack.DUELS: _reopen_layer.bind(MenuBack.DUELS),
+		MenuBack.PROFILE: func() -> bool:
+			_show_home()
+			_open_own_profile(true)
+			return true,
 		MenuBack.ROOMS: func() -> bool:
 			_clear_overlay()
 			room_hub_flow.open_hub()
@@ -2732,9 +2736,11 @@ func _open_profile_from_home() -> void:
 ## Your own overview always opens: from what this phone keeps (services/own_profile.gd), with the server's
 ## numbers added when profiles are on and it answers. It asks for no platform account, as Friends' own tap does.
 ## Friends under it only backs the page (overview_host): it reads nothing, so the open sends one cached profile read.
-func _open_own_profile() -> void:
+func _open_own_profile(on_outfit := false) -> void:
 	await _show_friends(Callable(), false, true)
-	if friends_flow.is_open(): friends_flow.open_profile("me", true)
+	if not friends_flow.is_open(): return
+	var page := friends_flow.open_profile("me", true)
+	if page != null and on_outfit: page.call("show_tab", "outfit")
 
 ## Your own overview from what this phone keeps (ProfilePage.local_profile).
 func _own_profile_local() -> Dictionary:
@@ -2745,7 +2751,7 @@ func _own_profile_local() -> Dictionary:
 func _change_outfit_from_profile() -> void:
 	if not wardrobe_flow.available(): return
 	_leave_layers()
-	wardrobe_flow.show_wardrobe("home")
+	wardrobe_flow.show_wardrobe(MenuBack.PROFILE)
 
 ## Closes Friends or Duels, layers above ui, before a screen Main draws: they close without navigating once
 ## Main's mode is not theirs. Returns the back history's name for the one that was up, "" for neither.

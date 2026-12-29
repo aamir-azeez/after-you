@@ -418,6 +418,11 @@ func _offline_own() -> void:
 	_check(failing.state() == "ready" and _text(failing, "ProfileName") == "Robin" and failing.find_child("ProfileRetry", true, false) == null and failing.find_child("ProfileNote", true, false) == null, "Your page stays on what the phone keeps when the read fails")
 	_check(failing.find_child("ProfileLevel", true, false) != null and failing.find_child("ProfileStat_Pollen", true, false) != null, "With its level and Pollen")
 	failing.close()
+	replies["/v1/profile/me"] = {"ok": true, "data": _profile(true, {"display_name": null, "username": null})}
+	var fresh := _page(_client(), "me", keys, func(page: CanvasLayer) -> void: page.local_profile = func() -> Dictionary: return local)
+	await _settle()
+	_check(fresh.state() == "ready" and _text(fresh, "ProfileName") == "Robin", "A player who never chose a name keeps the given one once the server answers: %s" % _text(fresh, "ProfileName"))
+	fresh.close()
 	var alone := _page(null, "me", keys, func(page: CanvasLayer) -> void: page.local_profile = func() -> Dictionary: return local)
 	await _settle()
 	_check(alone.state() == "ready" and _text(alone, "ProfileName") == "Robin", "Your page opens with no client at all")

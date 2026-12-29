@@ -78,7 +78,7 @@ func render(state: Dictionary) -> void:
 		child.queue_free()
 	var slots: Array = state.get("slots", [])
 	var color := str(state.get("color", "peach"))
-	for index: int in slots.size():
+	for index: int in mini(slots.size(), int(state.get("shown", slots.size()))):
 		_row.add_child(_slot(index, str(slots[index]), index < int(state.get("open", 4)), swapping, state.get("unlock", {}), bool(state.get("shop", false)), color))
 	# A thin line keeps the heart apart from the slots (board 4).
 	var line := VSeparator.new()

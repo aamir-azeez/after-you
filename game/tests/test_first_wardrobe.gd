@@ -128,6 +128,19 @@ func _pages() -> void:
 	_check(model.talking and not model.has("talk") and model.guide.text == "Hello there." and model.guide.waits, "Elder says hello first")
 	var words := pages.page().find_child("GuideWords", true, false) as Label
 	_check(Rect2(Vector2.ZERO, pages.page().guide.size).encloses(Rect2(words.position, words.size)), "His words are on the plank from the first frame: %s" % [words.size])
+	# "Tap to continue" has its own row under the words, however long the line and however narrow the plank.
+	var guide: Control = pages.page().guide
+	var was: Vector2 = guide.size
+	for wide: float in [was.x, 420.0]:
+		guide.size.x = wide
+		guide.say("Good morning. I knocked yesterday, but you were asleep. " + "Again. ".repeat(int(wide) % 2 + 3), "calm", {}, true)
+		guide.finish()
+		var tap: Control = guide._more
+		# talk_go_on.gd draws its letters from 6 under its place, their tops a full size above that.
+		var tap_top: float = tap.position.y + 6.0 - tap._font.get_ascent(tap.SIZE)
+		_check(tap.visible and words.position.y + words.size.y <= tap_top and tap.position.y + 14.0 <= guide.custom_minimum_size.y, "Tap to continue is under the words at %d wide: %s over %s" % [wide, words.position.y + words.size.y, tap_top])
+	guide.size = was
+	guide.say(model.guide.text, "calm", {}, true)
 	var next := pages.page().action_button as Button
 	_check(model.pip_name == "" and next.disabled and next.modulate.a == 0.0, "Nothing to press or name before the question")
 	pages.page().guide_tapped.emit()

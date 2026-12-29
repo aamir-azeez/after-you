@@ -99,11 +99,28 @@ func _run() -> void:
 		await _walk(start, [])
 	_check(paths > 100, "Every chain was walked: %d" % paths)
 	await _over_layers()
+	await _profile_outfit()
 	viewport.free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("AFTER YOU MENU BACK: %d checks, %d failures, %d chains" % [checks, failures, paths])
 	quit(1 if failures > 0 else 0)
+
+## Change outfit on your own profile: Back from the Wardrobe comes to the profile again, on its outfit tab.
+func _profile_outfit() -> void:
+	app._show_home()
+	await process_frame
+	app._open_profile_from_home()
+	for _frame in 4: await process_frame
+	app._change_outfit_from_profile()
+	await process_frame
+	_check(app.wardrobe_flow.is_open() and not app.friends_flow.is_open(), "Change outfit opens the Wardrobe over nothing")
+	app._back_on_screen()
+	for _frame in 4: await process_frame
+	var page: Variant = app.friends_flow._profile_page
+	_check(app.friends_flow.is_open() and is_instance_valid(page) and page._tab == "outfit", "Back from the Wardrobe comes to the profile it was opened from")
+	app._show_home()
+	await process_frame
 
 ## Friends and Duels are layers above the menu screens: a card's See bundles or Get Fruits (Main.open_store)
 ## puts the Store on top where it can be seen, and Back returns to them. The Items tab sells whistles only

@@ -36,6 +36,8 @@ class Guide extends Control:
 	const FACE := 200.0
 	const PLANK_LEFT := 222.0
 	const WORDS := 38
+	## The row "Tap to continue" (talk_go_on.gd) has under the words.
+	const TAP_ROW := 40.0
 	var reduced := false
 	var soundscape: Node
 	var words := Label.new()
@@ -50,6 +52,8 @@ class Guide extends Control:
 	var _at := 0.0
 	var _blip := 0
 	var _waits := false
+	## TAP_ROW once a line has waited, and from then on, so nothing under Guide jumps between lines.
+	var _row := 0.0
 
 	func _init() -> void:
 		name = "WardrobeGuide"
@@ -89,6 +93,10 @@ class Guide extends Control:
 	func say(text: String, mood: String, sounds: Dictionary, waits: bool) -> void:
 		var key := text + "|" + mood
 		_waits = waits
+		if waits and _row == 0.0:
+			_row = TAP_ROW
+			custom_minimum_size.y = HIGH + _row
+			_place()
 		if key == _key:
 			_more.visible = waits and typed()
 			return
@@ -134,14 +142,14 @@ class Guide extends Control:
 	func _place() -> void:
 		var wide := maxf(size.x - PLANK_LEFT - 18.0, 100.0)
 		_plank.position = Vector2(PLANK_LEFT, 44)
-		_plank.size = Vector2(wide, HIGH - 64.0)
+		_plank.size = Vector2(wide, HIGH - 64.0 + _row)
 		_tab.position = Vector2(PLANK_LEFT + 24.0, 22)
 		_tab.size = Vector2(Cast.heading().get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 56.0, 42)
 		_name.size = _tab.size
 		words.position = Vector2(PLANK_LEFT + 30.0, 66)
 		words.size = Vector2(wide - 60.0, HIGH - 90.0)
 		words.add_theme_font_size_override("font_size", Cast.fitted(Cast.body(), words.text, words.size - Vector2(0, 12), WORDS, 20))
-		_more.position = Vector2(size.x - 118.0, HIGH - 46.0)
+		_more.position = Vector2(size.x - 118.0, HIGH - 46.0 + _row)
 		queue_redraw()
 
 	func _draw() -> void:
