@@ -25,7 +25,8 @@ const BACK := 0.9
 const PIP_TALL := 1.0
 ## How tall (m) a view two pips share is, about.
 const SHARED_TALL := 3.0
-## The farthest two can stand from each other and share a big moment (m).
+## The farthest somebody a big moment's line turns to can stand from its speaker and be in it (m). Two who say it together
+## may be as far apart as one view holds (TOGETHER), when that close view has them both.
 const APART := 1.6
 const PIP_WALK := 1.7
 const HURRY := 3.0
@@ -580,8 +581,9 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 	_close_up = false
 	_look_back()
 	var ids := _here(id)
+	var spread := _spot(ids[0]).distance_to(_spot(ids[1])) if ids.size() > 1 else 0.0
 	# Two too far apart to be close to both stay in the view of the talk, and the panel says it.
-	if not moment or (ids.size() > 1 and _spot(ids[0]).distance_to(_spot(ids[1])) > APART):
+	if not moment or spread > TOGETHER:
 		if not ids.is_empty() and _elsewhere.has(ids[0]): _to(_elsewhere[ids[0]], CLOSE_IN)
 		elif _lens != null: _look_round(other and not silent and not ids.is_empty(), calm)
 		_lines += 1
@@ -599,9 +601,17 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 	for each: String in ids:
 		half_wide = maxf(half_wide, _half(each) + Vector2(_spot(each).x - at.x, _spot(each).z - at.z).length())
 	var seen := _moment_view(ids, at, tall, half_wide)
+	# Farther apart than that, a view that cuts one off or hides it behind the other is no close view of both.
+	if spread > APART and not _has_both(seen.view, ids.slice(0, 2)): return speak(id, false, to, aside, calm, silent)
 	_close_up = true
 	_to(seen.view, CLOSE_IN)
 	return seen.side
+
+## Whether two are whole in `view`, neither standing before the other.
+func _has_both(view: Dictionary, ids: Array) -> bool:
+	var found: Array = ids.map(func(each: String) -> Rect2: return _on_screen(view, _spot(each), _tall(each), _aspect()))
+	var screen := Rect2(-1.0, -1.0, 2.0, 2.0)
+	return screen.encloses(found[0]) and screen.encloses(found[1]) and not found[0].grow_individual(-found[0].size.x * 0.25, 0, -found[0].size.x * 0.25, 0).intersects(found[1])
 
 ## Those of a speaker ("both" is two) who talk here.
 func _here(id: String) -> Array:
