@@ -71,9 +71,18 @@ func _home() -> void:
 		stage._goals[role] = world.actors[role].position + Vector3(0.6, 0, 0)
 	var stay := func(role: String) -> void: stage._rests[role] = 1000.0
 	_same_list("Home", world, frame, go, stay)
-	# A kick sways Home's own framing, and Home gone, everything has ended.
-	world.camera_exploration.kick(1.0, 3, 0.4)
-	_check(world.camera_exploration.shaking(), "Home's view takes a kick, as a level's does")
+	# A kick sways Home's own framing once, and Home gone, everything has ended.
+	var rig: Node = world.camera_exploration
+	rig.kick(1.0, 3, 0.4)
+	_check(rig.shaking(), "Home's view takes a kick, as a level's does")
+	stage._process(0)
+	var plain: Vector3 = world.camera.position
+	stage._process(0)
+	rig._process(FRAME)
+	var sway: float = (rig._sway() * world.camera.size).length()
+	_check(sway > 0.0 and is_equal_approx(world.camera.position.distance_to(plain), sway), "A kick sways Home's view once")
+	rig.restore_frame()
+	_check(world.camera.position.is_equal_approx(plain), "Home frames its view without the kick")
 	world.pip_life.bonk.bonk("a", "b")
 	stage.free()
 	_check(world.pip_life.bonk._bursts.is_empty(), "Leaving Home ends what was going on")

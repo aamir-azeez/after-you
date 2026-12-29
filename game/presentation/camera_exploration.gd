@@ -188,8 +188,7 @@ func apply_frame() -> void:
 	sway_into(camera)
 	frame_applied.emit()
 
-## The kicks running now, on `target`: a share of the view as shown, so one looks the same at every zoom. Home, which
-## frames its camera anew each frame, asks for it itself (home_stage.gd).
+## The kicks running now, on `target`: a share of the view as shown, so one looks the same at every zoom.
 func sway_into(target: Camera3D) -> void:
 	var sway := _sway() * target.size
 	if sway != Vector2.ZERO: target.position += target.basis.x * sway.x + target.basis.y * sway.y
