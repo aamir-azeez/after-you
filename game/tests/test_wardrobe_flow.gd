@@ -52,6 +52,10 @@ extends SceneTree
 ##   the music with the record player beside the pip and the button as Stop; Stop, another
 ##   chip or leaving stops it; an owned one is chosen or put away through the usual equip,
 ##   and the Home and Menus switches are kept in the settings.
+const ChapterIndex = preload("res://content/chapters/index.gd")
+const TalkScript = preload("res://services/talk_script.gd")
+const FirstWardrobe = preload("res://services/first_wardrobe.gd")
+const FirstWardrobeSuite = preload("res://tests/test_first_wardrobe.gd")
 const Flow = preload("res://presentation/wardrobe_flow.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
@@ -253,6 +257,7 @@ func _run() -> void:
 	await _one_tryon()
 	await _ability_gates()
 	await _tab_rows()
+	await _talk_tab_leaves()
 	await _records_choose()
 	await _records_download_note()
 	await _records_download_button()
@@ -1866,6 +1871,43 @@ func _ability_gates() -> void:
 
 ## Every view's tab row is the one list (presentation/wardrobe_tabs.gd), and the Extras are held back: no tab,
 ## no card, nothing on the shelf, even one the player owns and one the server offers.
+## The Talk tab is left by every other tab of the row and by All items and Owned, with Abilities and Orchard or without.
+func _talk_tab_leaves() -> void:
+	OS.set_environment(ChapterIndex.STORY_ENV, "1")
+	var folder: String = TalkScript.folder
+	TalkScript.folder = "user://wardrobe-talk-%d/" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(TalkScript.folder)
+	var words := TalkScript.path(FirstWardrobe.KEY)
+	var file := FileAccess.open(words, FileAccess.WRITE)
+	file.store_string(JSON.stringify(FirstWardrobeSuite.stand_in()))
+	file.close()
+	for abilities: bool in [false, true]:
+		var t := await _orchard_setup(["daisy"], 101, true, false, {}, true)
+		var state: RefCounted = AbilityState.new(_path("talk-tab"))
+		if abilities: state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0}))
+		t.flow.client.abilities = state
+		var taps := [["WardrobeKind_hat", "all", "hat"], ["WardrobeKind_leaf", "all", "leaf"], ["WardrobeTab_all", "all", ""], ["WardrobeTab_owned", "owned", ""]]
+		if abilities: taps.append(["WardrobeKind_abilities", "abilities", ""])
+		for tap: Array in taps:
+			t.flow.set_tab("all")
+			await _frames(3)
+			(t.host.overlay.find_child("WardrobeKind_talk", true, false) as Button).pressed.emit()
+			await _frames(3)
+			_check(t.flow.model().tab == "talk", "The Talk chip opens Talk")
+			var button := t.host.overlay.find_child(tap[0], true, false) as Button
+			_check(button != null and button.is_visible_in_tree(), "Talk shows " + tap[0])
+			if button == null: continue
+			button.pressed.emit()
+			await _frames(3)
+			var model: Dictionary = t.flow.model()
+			_check(model.tab == tap[1] and not model.has("talk") and (tap[2].is_empty() or model.kind == tap[2]), "%s leaves Talk: %s %s" % [tap[0], model.tab, model.kind])
+		t.host.queue_free()
+		await _frames(2)
+	DirAccess.remove_absolute(words)
+	DirAccess.remove_absolute(TalkScript.folder)
+	TalkScript.folder = folder
+	OS.set_environment(ChapterIndex.STORY_ENV, "")
+
 func _tab_rows() -> void:
 	var t := await _orchard_setup(["pocket_pebble", "soft_ring", "daisy"], 101, true, false, {}, true)
 	preload("res://services/cosmetic_catalog.gd").set_offered(SOLD + ORCHARD + ["pocket_pebble", "soft_ring", "wood_chime"])

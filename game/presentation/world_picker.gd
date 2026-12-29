@@ -13,6 +13,7 @@ extends Control
 ## tick; Hard has its chip and marks. Reduce motion: no fades or wobble.
 ## A screen hands in the other parts (world_picker_config.gd): this phone's best
 ## times, the current level, and the runs under way.
+const TouchInput = preload("res://presentation/touch_input.gd")
 const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
 const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
@@ -66,8 +67,7 @@ const GAP := Vector2i(15, 12)
 const FOOT := 12
 const LEAST_HEIGHT := 150.0
 const MOST_SHAPE := 0.7
-## A second tap on the same button this soon after the first is the same tap.
-const SAME_TAP_MSEC := 500
+const SAME_TAP_MSEC := TouchInput.SAME_TAP_MSEC
 ## Icons on a button never draw larger than this, whatever size their texture is.
 const ICON_SIZE := 22
 

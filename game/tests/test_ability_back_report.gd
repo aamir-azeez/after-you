@@ -10,6 +10,7 @@ const PollenWallet = preload("res://services/pollen_wallet.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const Outfit = preload("res://services/outfit.gd")
+const Index = preload("res://content/chapters/index.gd")
 
 const SERVER := "https://back.example.test"
 const ME := "aaaaaaaaaaaaaaaaaaaaaa"
@@ -122,6 +123,7 @@ func _report() -> void:
 	await t.client.report_back()
 	_check(fake.sent.size() == count and count > tries, "Nothing more is sent after it")
 	await _server_view()
+	await _not_owned()
 
 ## The wallet read says which pack the server shows, and that replaces what the phone remembers.
 func _server_view() -> void:
@@ -150,3 +152,25 @@ func _server_view() -> void:
 	view["wardrobe"] = {"back": 7.0}
 	t.abilities.note_view(SERVER, ME, view)
 	_check(t.abilities.back_told(SERVER, ME) == null, "A pack off the contract reads as none said")
+
+## A server that does not count the pack as owned yet (today's, with a free Sleep) is asked once, and again when a read
+## lists it.
+func _not_owned() -> void:
+	var t := _setup()
+	var fake: Fake = t.fake
+	t.abilities.note_view(SERVER, ME, AbilityStateSuite.part({}))
+	var refusal := {"ok": false, "status": 403, "code": "not_owned"}
+	# Worn as a free level would be: owned here, not listed by the server.
+	t.abilities._scope(SERVER, ME).worn = "sleep"
+	t.abilities._scope(SERVER, ME).levels = {}
+	OS.set_environment(Index.STORY_ENV, "1")
+	fake.replies = [refusal]
+	await t.client.report_back()
+	for _i in range(5): await t.client.report_back()
+	_check(fake.sent.size() == 1 and fake.sent[0].body.back == "sleep:1", "A refused free Sleep is not sent again after each wallet read")
+	t.abilities.note_view(SERVER, ME, AbilityStateSuite.part({"sleep": 1.0}))
+	fake.replies = [{"ok": true, "status": 200, "data": {}}]
+	await t.client.report_back()
+	await process_frame
+	_check(fake.sent.size() == 2 and t.abilities.back_told(SERVER, ME) == "sleep:1", "Once the server lists it, it is told")
+	OS.set_environment(Index.STORY_ENV, "")

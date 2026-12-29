@@ -85,6 +85,8 @@ const OrchardSurface = preload("res://presentation/kit/orchard_surface.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 const Reactions = preload("res://presentation/wardrobe_reactions.gd")
 const Abilities = preload("res://presentation/wardrobe_abilities.gd")
+const Talk = preload("res://presentation/wardrobe_talk.gd")
+const Feelings = preload("res://presentation/feelings.gd")
 const RecordPill = preload("res://presentation/kit/record_pill.gd")
 const Records = preload("res://services/records.gd")
 const DownloadMusicButton = preload("res://presentation/kit/download_music_button.gd")
@@ -160,6 +162,12 @@ signal retry_pressed
 signal record_switch_chosen(key: String, on: bool)
 ## The play or stop square beside a record's main button: play record `id`, or stop it while it plays.
 signal record_play_pressed(id: String)
+## The main button while the model names it (model.action), in an item's place.
+signal main_pressed
+## One of the Talk tab's four pips.
+signal talk_picked(mood: String)
+## A tap on Elder's plank once all of the line is up.
+signal guide_tapped
 ## (id) -> FileDownloads.State: the flow's way of asking for a record's missing music.
 var record_ask: Callable
 signal plus_pressed
@@ -202,6 +210,7 @@ var _record_play: Button
 var _record_download: DownloadMusicButton
 ## The main button's height; the record's play square is as tall and as wide.
 const ACTION_HEIGHT := 58.0
+const POSED := 0.9
 var _record_switches := {}
 var _soundscape: Node
 ## The scroll's list, and the empty list's drawing in it while there is one.
@@ -218,6 +227,11 @@ var _look: Dictionary = LOOK_POLLEN
 var _shelf_title: Label
 ## The Abilities tab (presentation/wardrobe_abilities.gd), the shop list's cards while picked.
 var _abilities: Abilities
+## Elder, in the shelf's place, and the Talk tab's four pips (presentation/wardrobe_talk.gd).
+var guide: Talk.Guide
+var _answers: Talk.Answers
+## The pose the big pip is stood in (Feelings.temper()), {} for its own.
+var _pose := {}
 var _empty: Control
 ## The page's full-screen ground: Main freezes the world behind it (overlay_shade).
 var shade: ColorRect
@@ -292,6 +306,8 @@ func _pip_panel() -> Control:
 	# Fills the panel's spare height: the floor and the big pip both stretch to it.
 	_pip_box = MarginContainer.new()
 	_pip_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# A container stands its children straight again each time it sorts them.
+	_pip_box.sort_children.connect(_stand_preview)
 	column.add_child(_pip_box)
 	# The soft round floor the big pip stands on (board 5b), drawn once behind it.
 	var floor := Floor.new()
@@ -325,7 +341,9 @@ func _pip_panel() -> Control:
 	action_button = ShopKit.content_button(Control.new(), ACTION_HEIGHT)
 	action_button.name = "WardrobeAction"
 	action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	action_button.pressed.connect(func() -> void: if not str(_model.get("selected", "")).is_empty(): action_pressed.emit(str(_model.selected)))
+	action_button.pressed.connect(func() -> void:
+		if not (_model.get("action", {}) as Dictionary).is_empty(): main_pressed.emit()
+		elif not str(_model.get("selected", "")).is_empty(): action_pressed.emit(str(_model.selected)))
 	action_row.add_child(action_button)
 	# A record's player: a small square button beside the main one, a stop square while it plays and a play triangle when it does not.
 	_record_play = ShopKit.content_button(RecordGlyph.new(), ACTION_HEIGHT)
@@ -453,6 +471,12 @@ func _shop_panel() -> Control:
 	_more.name = "WardrobeMore"
 	reach.add_child(_more)
 	scroll.resized.connect(_fit_orchard)
+	guide = Talk.Guide.new()
+	guide.visible = false
+	guide.reduced = _reduced
+	guide.soundscape = _soundscape
+	guide.tapped.connect(func() -> void: guide_tapped.emit())
+	_list.add_child(guide)
 	_list.add_child(_shelf_panel())
 	_kinds = EvenRow.new()
 	_kinds.name = "WardrobeKinds"
@@ -481,6 +505,10 @@ func _shop_panel() -> Control:
 	_abilities.wear_pressed.connect(func(id: String) -> void: ability_wear.emit(id))
 	_abilities.pick_pressed.connect(func(id: String) -> void: ability_pick.emit(id))
 	_list.add_child(_abilities)
+	_answers = Talk.Answers.new()
+	_answers.visible = false
+	_answers.picked.connect(func(mood: String) -> void: talk_picked.emit(mood))
+	_list.add_child(_answers)
 	return panel
 
 ## Tells the Orchard how much of the scroll's height is its own: the scroll's, less the room for its ring and whatever
@@ -556,6 +584,14 @@ func render(model: Dictionary) -> void:
 	var by_id := {}
 	for entry: Dictionary in model.get("items", []) + model.get("sets", []) + model.get("reaction_entries", []): by_id[entry.id] = entry
 	var ability_tab := tab == "abilities"
+	var talk_tab := tab == "talk"
+	var talk_on := bool(model.get("talk_on", false))
+	var asked: Dictionary = model.get("guide", {})
+	guide.visible = not asked.is_empty()
+	if guide.visible: guide.say(str(asked.text), str(asked.mood), asked.get("sounds", {}), bool(asked.get("waits", false)))
+	var talk: Dictionary = model.get("talk", {})
+	_answers.visible = not talk.is_empty()
+	if _answers.visible: _answers.show_answers(talk.answers, str(talk.picked), model.get("preview", {}))
 	_orchard.visible = orchard
 	_more.active = orchard
 	if orchard: _fit_orchard.call_deferred()
@@ -574,18 +610,18 @@ func render(model: Dictionary) -> void:
 		empty = PlayerCopy.WARDROBE_NOTHING_EARNED if not shop else (PlayerCopy.WARDROBE_NOTHING_IN_SHOP if tab == "all" else PlayerCopy.WARDROBE_NOTHING_OWNED)
 	# Owned ends with Get more when the flow says so (model.more), after at least one owned card.
 	var more := bool(model.get("more", false)) and not shown.is_empty()
-	var key := var_to_str([featured, shown, model.get("kinds", []), kind, shop, empty, more, model.get("orchard", false), model.get("abilities_on", false), view])
+	var key := var_to_str([featured, shown, model.get("kinds", []), kind, shop, empty, more, model.get("orchard", false), model.get("abilities_on", false), talk_on, view])
 	if kind != _shown_kind:
 		_shown_kind = kind
 		_scroll.scroll_vertical = 0
-	if ability_tab or orchard:
+	if ability_tab or orchard or talk_tab:
 		# The shop's own list under the shared tab row: only the shelf, the chips and this tab's cards show.
 		_cards_key = ""
-		var tabs_key := var_to_str([model.get("kinds", []), bool(model.get("orchard", false)), bool(model.get("abilities_on", false)), tab, featured])
+		var tabs_key := var_to_str([model.get("kinds", []), bool(model.get("orchard", false)), bool(model.get("abilities_on", false)), talk_on, tab, featured])
 		if tabs_key != _tabs_key:
 			_tabs_key = tabs_key
 			_fill(_featured, featured, true)
-			_fill_kinds(model.get("kinds", []), "", bool(model.get("orchard", false)), bool(model.get("abilities_on", false)) or ability_tab, ability_tab, orchard)
+			_fill_kinds(model.get("kinds", []), "", bool(model.get("orchard", false)), bool(model.get("abilities_on", false)) or ability_tab, ability_tab, orchard, talk_on, talk_tab)
 		else: _restyle(_featured)
 		_grid.visible = false
 		if is_instance_valid(_empty): _empty.visible = false
@@ -593,7 +629,7 @@ func render(model: Dictionary) -> void:
 		_tabs_key = ""
 		_cards_key = key
 		_fill(_featured, featured, true)
-		_fill_kinds(model.get("kinds", []), kind, bool(model.get("orchard", false)), bool(model.get("abilities_on", false)))
+		_fill_kinds(model.get("kinds", []), kind, bool(model.get("orchard", false)), bool(model.get("abilities_on", false)), false, false, talk_on)
 		_grid.tile = CARD_HEAD_SIZE if kind in HEAD_KINDS else CARD_SIZE
 		_fill(_grid, shown, false)
 		if more: _grid.add_child(_more_card(kind))
@@ -606,14 +642,19 @@ func render(model: Dictionary) -> void:
 		_grid.visible = false
 		_reactions.render(model.get("reactions", {}))
 	# This week's featured list shows on every shop tab (not Owned) whatever the chip, and hides only when it is empty.
-	_shelf.visible = shop and ownership != "owned" and not featured.is_empty()
+	_shelf.visible = shop and ownership != "owned" and not featured.is_empty() and not guide.visible
 	_show_selected(by_id.get(str(model.get("selected", "")), {}), shop, bool(model.get("buy_offline", false)), bool(model.get("fruits_blocked", false)))
-	if ability_tab:
+	if ability_tab or talk_tab:
 		action_button.visible = false
 		_record_play.visible = false
 		_record_download.visible = false
+	_show_action(model.get("action", {}))
+	if model.has("pip_name"): _name.text = str(model.pip_name)
+	_pose = model.get("pip_pose", {})
+	preview.rest_yaw = deg_to_rad(float(_pose.yaw)) if not _pose.is_empty() else preview.REST_YAW
+	_stand_preview()
 	if preview.has_method("wear"): preview.wear(model.get("preview", {}))
-	if preview.has_method("show_face"): preview.show_face(model.get("preview_face", SpiritLook.NORMAL))
+	if preview.has_method("show_face"): preview.show_face(_pose.face if model.get("pip_pose", {}).has("face") else model.get("preview_face", SpiritLook.NORMAL))
 	# Records: the player stands beside the pip while one plays; the two switches show on the chip once one is owned.
 	var records: Dictionary = model.get("records", {})
 	var playing := not str(records.get("playing", "")).is_empty()
@@ -660,6 +701,7 @@ func _update_dots(model: Dictionary, shop: bool, tab: String, kind: String, feat
 		match name_of_kind:
 			"orchard": has = elsewhere.any(func(entry: Dictionary) -> bool: return in_tab(entry, "orchard")) and tab != "orchard"
 			"abilities": has = not step_news.is_empty() and tab != "abilities"
+			Tabs.TALK: has = false
 			_: has = elsewhere.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == name_of_kind) and (name_of_kind != kind or tab == "abilities" or tab == "orchard")
 		UnreadDot.show_on(chip_button as Control, has)
 
@@ -767,6 +809,28 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 	else: _cream(action_button)
 
 ## The record's play square: shown for a picked record, a stop square while it plays, else a play triangle.
+## The main button as the model names it ({"label", "lit"}), outlined while it is lit.
+func _show_action(action: Dictionary) -> void:
+	if action.is_empty(): return
+	action_button.visible = true
+	# Hidden keeps its place, so nothing moves when it comes.
+	var hidden := bool(action.get("hidden", false))
+	action_button.disabled = hidden
+	action_button.modulate.a = 0.0 if hidden else 1.0
+	action_button.text = ""
+	ButtonTicks.quiet(action_button, false)
+	var lit := bool(action.get("lit", false))
+	ShopKit.set_button_content(action_button, ShopKit.text(str(action.label), 22, CREAM if lit else INK, ShopKit.bold_font()))
+	action_button.accessibility_name = str(action.label)
+	if lit: _outlined(action_button, Talk.PICKED)
+	else: _cream(action_button)
+
+func _stand_preview() -> void:
+	if not is_instance_valid(preview): return
+	Feelings.stand(preview, _pose)
+	# A pip leaning to one side needs a little room to stay inside its panel.
+	if not _pose.is_empty(): preview.scale *= POSED
+
 func _show_record_play(entry: Dictionary) -> void:
 	var record: bool = entry.get("slot", "") == Records.SLOT
 	_record_download.reduced_motion = _reduced
@@ -805,17 +869,18 @@ func _restyle(box: Container) -> void:
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			card.add_theme_stylebox_override(state, TierFrame.style(tier, 16, on or state in ["pressed", "hover_pressed"]))
 
-func _fill_kinds(kinds: Array, picked: String, orchard: bool = false, abilities: bool = false, abilities_picked: bool = false, orchard_picked: bool = false) -> void:
+func _fill_kinds(kinds: Array, picked: String, orchard: bool = false, abilities: bool = false, abilities_picked: bool = false, orchard_picked: bool = false, talk: bool = false, talk_picked_: bool = false) -> void:
 	for child: Node in _kinds.get_children():
 		_kinds.remove_child(child)
 		child.queue_free()
 	# One list for every view's row (wardrobe_tabs.gd).
-	var tabs := Tabs.list(kinds, orchard, abilities)
+	var tabs := Tabs.list(kinds, orchard, abilities, talk)
 	_kinds.visible = tabs.size() > 1
 	for tab: String in tabs:
 		match tab:
 			Tabs.ORCHARD: _kinds.add_child(_orchard_chip(orchard_picked))
 			Tabs.ABILITIES: _kinds.add_child(_abilities_chip(abilities_picked))
+			Tabs.TALK: _kinds.add_child(_talk_chip(talk_picked_))
 			_: _kinds.add_child(_kind_button(tab, picked))
 
 func _kind_button(kind: Variant, picked: String) -> Button:
@@ -864,6 +929,15 @@ func _abilities_chip(chosen: bool = false) -> Button:
 		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), TAB_PAD, 6))
 		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, _look.pick_ink if chosen else _look.ink)
 	button.pressed.connect(func() -> void: tab_chosen.emit("abilities"))
+	return button
+
+## The last chip while the story is on: "Talk", opening that tab.
+func _talk_chip(chosen: bool) -> Button:
+	var button := _abilities_chip(chosen)
+	button.name = "WardrobeKind_talk"
+	button.text = PlayerCopy.TALK_TAB
+	for connection: Dictionary in button.pressed.get_connections(): button.pressed.disconnect(connection.callable)
+	button.pressed.connect(func() -> void: tab_chosen.emit("talk"))
 	return button
 
 ## One item card in its tier frame. `small` is a shelf card.
@@ -1086,9 +1160,9 @@ class RecordGlyph extends Control:
 			draw_colored_polygon(PackedVector2Array([Vector2(5, 2), Vector2(SIDE - 2, SIDE * 0.5), Vector2(5, SIDE - 2)]), ink)
 
 ## The main button outlined in cream on the dark panel (Cancel while a face waits for a slot).
-func _outlined(button: Button) -> void:
+func _outlined(button: Button, fill := Color.TRANSPARENT) -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		var box := ThemeRules.rounded(Color(1, 1, 1, 0.08) if state in ["hover", "pressed", "hover_pressed"] else Color.TRANSPARENT, 16, CREAM)
+		var box := ThemeRules.rounded(fill.blend(Color(1, 1, 1, 0.08)) if state in ["hover", "pressed", "hover_pressed"] else fill, 16, CREAM)
 		box.set_border_width_all(2)
 		button.add_theme_stylebox_override(state, box)
 

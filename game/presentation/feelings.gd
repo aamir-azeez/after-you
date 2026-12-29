@@ -83,6 +83,18 @@ const BOTH := 0.3
 const PARTS := {"head": ["Neck"], "bare_head": ["Head", "Cap"], "both": ["ArmL", "HandL", "ArmR", "HandR", "Stamp"], "arm": ["ArmL", "HandL", "ClawL"], "arm_r": ["ArmR", "HandR", "ClawR", "Cane"], "brow_l": ["BrowL"], "brow_r": ["BrowR"]}
 
 ## A feeling's entry; `temper`: a pip's personality, for how it stands when it feels nothing in particular.
+## A personality's face, turn and pose, at rest: {"face", "yaw" (degrees), "sq", "roll"}.
+static func temper(mood: String) -> Dictionary:
+	var made: Dictionary = TEMPERS.get(mood, TEMPERS[Personality.DEFAULT])
+	return {"face": made.face, "yaw": float(made.yaw), "sq": float(made.held[0].get("sq", 1.0)), "roll": float(made.held[0].get("roll", 0.0))}
+
+## Stands a pip's picture as `pose` (temper()) has it, on its feet.
+static func stand(picture: Control, pose: Dictionary) -> void:
+	var tall := float(pose.get("sq", 1.0))
+	picture.pivot_offset = Vector2(picture.size.x * 0.5, picture.size.y * 0.9)
+	picture.scale = Vector2(1.0 / sqrt(tall), tall)
+	picture.rotation_degrees = -float(pose.get("roll", 0.0))
+
 static func entry(id: String, temper: String = "") -> Dictionary:
 	if id == NORMAL or not LIST.has(id): return TEMPERS.get(temper, LIST[NORMAL])
 	return LIST[id]
