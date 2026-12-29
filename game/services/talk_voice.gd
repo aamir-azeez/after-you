@@ -5,11 +5,18 @@ extends RefCounted
 ##   {"length": seconds, "blips": [[at, clip index, pitch in semitones, dB]], "marks": [when each word starts],
 ##    "ends": [when each word is out]}
 const FOLDER := "res://assets/audio/voices/"
+## How fast everybody talks, and a voice's own "speed" on top of it (1 without one). Words must come up a little faster than
+## they are read (about 260 words a minute, 22 letters a second), so nobody waits for them: the slowest voice makes about 24
+## letters a second and the quickest about 35.
+const SPEED := 1.5
+## Hits of a voice closer than this (s) would run into one buzz, so a quick talker's syllables in between stay quiet, but never
+## the one a sentence ends on, which says whether it was asked.
+const APART := 0.085
 ## Seconds between words, how many hits, and dB that bring them all to one loudness in the game's mix. "moods": its own, before MOODS.
 const VOICES := {
-	"elder": {"gap": 0.27, "hits": 10, "db": -1.3}, "otter": {"gap": 0.12, "hits": 10, "db": -5.5},
-	"keeper": {"gap": 0.19, "hits": 20, "db": -6.0}, "orange": {"gap": 0.13, "hits": 10, "db": -7.5}, "blue": {"gap": 0.13, "hits": 10, "db": -7.5},
-	"crab": {"gap": 0.165, "hits": 10, "db": -5.0, "moods": {"sleepy": [-4.0, 1.75, -1.0, -4.0]}}}
+	"elder": {"gap": 0.27, "speed": 1.6, "hits": 10, "db": -1.3}, "otter": {"gap": 0.12, "hits": 10, "db": -5.5},
+	"keeper": {"gap": 0.19, "speed": 1.25, "hits": 20, "db": -6.0}, "orange": {"gap": 0.13, "hits": 10, "db": -7.5}, "blue": {"gap": 0.13, "hits": 10, "db": -7.5},
+	"crab": {"gap": 0.165, "speed": 1.2, "hits": 10, "db": -5.0, "moods": {"sleepy": [-4.0, 1.75, -1.0, -4.0]}}}
 ## With no voice of its own a speaker's letters still come up at this pace.
 const QUIET := {"gap": 0.13, "hits": 0, "db": 0.0}
 const SOUNDS: Array[String] = ["", "-", "!", "&", ",", ".", "?", "_", "1", "2", "aa", "ae", "ah", "ao", "aw", "ax", "ay", "b", "ch", "d", "dh", "eh", "er",
@@ -48,7 +55,7 @@ static func plan(who: String, text: String, mood: String = "normal", sounds: Dic
 	var temper: Array = (voice.get("moods", {}) as Dictionary).get(mood, MOODS.get(mood, PLAIN))
 	var db := float(voice.db) + (float(temper[3]) if temper.size() > 3 else 0.0)
 	var gap := float(voice.gap)
-	var pace := float(temper[1])
+	var pace := float(temper[1]) / (SPEED * float(voice.get("speed", 1.0)))
 	var words := text.split(" ", false)
 	var order := _order(who, int(voice.hits))
 	var blips: Array = []
@@ -56,6 +63,7 @@ static func plan(who: String, text: String, mood: String = "normal", sounds: Dic
 	var ends := PackedFloat32Array()
 	var t := 0.02
 	var turn := 0
+	var hit_at := -INF
 	for i in words.size():
 		var word := _letters(words[i])
 		var stop := _stop(words[i])
@@ -73,7 +81,8 @@ static func plan(who: String, text: String, mood: String = "normal", sounds: Dic
 			var semitones := float(temper[0]) + step * (0.5 if temper[2] < 0.0 else 1.0) + float(vowel[0]) * 0.8 - (1.0 if j > 0 else 0.0) + _unit("%s%s%d.%d" % [who, word, i, j]) - 0.5
 			if temper[2] < 0.0: semitones -= minf(3.0, i * 0.15)
 			if last and j == syllables.size() - 1: semitones += (1.0 if temper[2] < 0.0 else 3.0) + 2.0 if end == "?" else (-1.0 if end == "!" else -2.5)
-			if not order.is_empty():
+			if not order.is_empty() and (t - hit_at >= APART or last and j == syllables.size() - 1):
+				hit_at = t
 				var hit: int = order[turn % order.size()]
 				turn += 1
 				if syllable.on.any(func(sound: String) -> bool: return sound in HISSES):

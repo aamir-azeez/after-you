@@ -442,6 +442,16 @@ func _voice() -> void:
 	var text := "Placeholder three. Which way is it?"
 	var plan := TalkVoice.plan("elder", text)
 	_same(var_to_str(plan), var_to_str(TalkVoice.plan("elder", text)), "A line always sounds the same")
+	# Nobody waits for the words: each voice keeps ahead of a reader (22 letters a second), at a pace of its own, and in no buzz.
+	var sentence := "The little boat went round the island and came back with a very wet hat"
+	var rates := {}
+	for who: String in TalkVoice.VOICES:
+		var said := TalkVoice.plan(who, sentence)
+		rates[who] = sentence.length() / float(said.length)
+		var hits: Array = said.blips.filter(func(blip: Array) -> bool: return blip[3] > float(TalkVoice.VOICES[who].db) + TalkVoice.HISS_DB)
+		var close := range(1, hits.size() - 1).filter(func(at: int) -> bool: return hits[at][0] - hits[at - 1][0] < TalkVoice.APART * 0.8)
+		_check(rates[who] > 22.0 and close.is_empty() and hits.size() > 6, "%s says %.1f letters a second in %d clear hits" % [who, rates[who], hits.size()])
+	_check(rates.elder < rates.keeper and rates.keeper < rates.orange and rates.orange < rates.otter, "The old one talks slowest and the otter quickest (%s)" % [rates])
 	_same(plan.marks.size(), 6, "Every word has its start")
 	var before := -1.0
 	var rising := true
