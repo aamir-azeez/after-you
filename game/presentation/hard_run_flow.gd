@@ -321,4 +321,5 @@ func again() -> void:
 	if not host.hard.restart_solo(host.journey, host.turn_tries, host.chapter_key):
 		host._note_refusal(host.journey.last_error)
 		return
+	host.ask_elder.level_restarted()
 	host._show_ready()

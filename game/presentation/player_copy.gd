@@ -654,6 +654,8 @@ const ITEM_NAMES_OFFLINE := "You're offline. Names need a connection."
 const ITEM_REFILL := "Refill"
 const ITEM_REFILLING := "Refilling…"
 const ITEM_ASK_ELDER := "Ask {elder}"
+# A solo level that cannot make the player's friend code by itself (presentation/level_account.gd).
+const ITEM_PLAY_ONCE_WHISTLES := "Play online once to buy whistles."
 # The hint card (presentation/hint_card.gd): its title and the row of the step not asked for yet. Both wait for the owner's yes.
 const HINTS_TITLE := "Hints"
 const HINT_NEXT := "Next hint"

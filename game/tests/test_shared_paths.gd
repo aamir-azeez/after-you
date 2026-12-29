@@ -276,7 +276,6 @@ const SAVE_EXEMPT := {
 ## (h) Every script that sends a server write: [how many, why each is safe].
 ## A reason starting "keyed" means the script sends idempotency keys.
 const WRITES := {
-	"res://main.gd": [1, "unkeyed: POST /v1/identity (audit: check one lost answer never makes two identities)"],
 	"res://presentation/account_flow.gd": [2, "keyed: identity recovery; DELETE /v1/identity removes one thing"],
 	"res://presentation/display_name_flow.gd": [1, "unkeyed: PUT /v1/profile/username sets the whole name; a repeat of the name held changes nothing and is never charged"],
 	"res://presentation/store_flow.gd": [1, "unkeyed: PUT sets the tester's Full Journey switch; the same answer again changes nothing"],
@@ -284,6 +283,7 @@ const WRITES := {
 	"res://services/bundle_claims.gd": [1, "unkeyed: claims every purchase the store reports; each purchase token pays once"],
 	"res://services/deleted_identity_ack.gd": [1, "unkeyed: an acknowledgement"],
 	"res://services/display_name_client.gd": [2, "unkeyed: PUT sets the whole name"],
+	"res://services/identity_create.gd": [1, "unkeyed: POST /v1/identity (audit: check one lost answer never makes two identities)"],
 	"res://services/queue_client.gd": [3, "keyed: a join carries its level set's idempotency key until the server answers; a leave names its queue and ends the same when repeated; an accept names its entry and counts once when repeated"],
 	"res://services/duels_client.gd": [6, "keyed: challenge and ghost race, one key per tap; answers, acks and party moves name what they change; give up and keep playing name the ask they answer"],
 	"res://services/public_duels_client.gd": [2, "keyed: a report carries its attempt's key; the switch sets a state; block and Add friend name a seat and end the same when repeated"],
