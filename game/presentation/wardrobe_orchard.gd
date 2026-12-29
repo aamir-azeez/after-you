@@ -24,6 +24,7 @@ const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const OrchardSurface = preload("res://presentation/kit/orchard_surface.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
+const InkMesh = preload("res://presentation/kit/ink_mesh.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
@@ -349,14 +350,16 @@ func _restyle() -> void:
 			var ring: Node = node.find_child("OrchardRing", true, false)
 			if ring != null: (ring as Control).visible = on
 
-## A sprig tile's leaf, the worn leaf's own shape seen flat, its faces drawn back to front with their edges smoothed;
-## drawn once per resize.
+## A sprig tile's leaf, the worn leaf's own shape seen flat, its faces back to front with their edges smoothed; kept
+## as one mesh a sprig and size (kit/ink_mesh.gd), so a tile is one draw call.
 class Leaf extends Control:
 	var id := ""
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	func _draw() -> void:
+		InkMesh.draw(self, ["sprig", id, size], size * 0.5, _paint)
+	func _paint(pen: Variant, middle: Vector2) -> void:
 		var mesh := ModelWear.flat(id)
 		var arrays := mesh.surface_get_arrays(0)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -364,7 +367,7 @@ class Leaf extends Control:
 		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 		var box := mesh.get_aabb()
 		var fit := minf(size.x, size.y) * 0.68 / maxf(box.size.x, box.size.y)
-		var tilt := Transform2D(deg_to_rad(20.0), size * 0.5)
+		var tilt := Transform2D(deg_to_rad(20.0), middle)
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var faces: Array = []
 		for first in range(0, index.size(), 3):
@@ -375,15 +378,15 @@ class Leaf extends Control:
 			for corner in range(3):
 				var at: Vector3 = verts[index[face[1] + corner]] - box.get_center()
 				points.append(tilt * (Vector2(at.x, -at.y) * fit))
-			if absf((points[1] - points[0]).cross(points[2] - points[0])) < 0.5: continue
 			var first_vertex := index[face[1]]
 			var shade := 0.86 + 0.14 * absf(normals[first_vertex].z)
 			var colour := colours[first_vertex]
 			var shaded := Color(colour.r * shade, colour.g * shade, colour.b * shade)
-			draw_colored_polygon(points, shaded)
-			# A polygon has hard edges: a smoothed line round each face, in its colour, rounds off the leaf's outline.
-			points.append(points[0])
-			draw_polyline(points, shaded, 1.0, true)
+			# A polygon has hard edges: a smoothed line along each, in its colour, under its fill. One line an edge, as a
+			# line round a sliver face shoots a spike out of its sharp corner.
+			for corner in range(3):
+				pen.draw_polyline(PackedVector2Array([points[corner], points[(corner + 1) % 3]]), shaded, 1.0, true)
+			if absf((points[1] - points[0]).cross(points[2] - points[0])) > 0.01: pen.draw_colored_polygon(points, shaded)
 
 ## The item cards in as few rows as keep each at least CARD_LEAST wide, left to
 ## right, top to bottom. `room` is the width and the height they may fill (0 high:
