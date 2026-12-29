@@ -69,6 +69,7 @@ func _run() -> void:
 	await _check_tap()
 	await _check_play()
 	await _check_explore()
+	await _check_bump()
 	await _check_base_walk()
 	await _check_lighthouse_walk()
 	_check_ride_route()
@@ -963,6 +964,76 @@ func _check_explore() -> void:
 		stage._explore_back.pressed.emit()
 		_check(not stage.is_exploring() and menu.visible and spirit.position == start and not action.visible, "Back returns to the normal Home" + context)
 		await _close(home)
+
+## In Explore, walking into the other pip is the levels' bonk: a stop where they touch,
+## once until they part, with its stars and sound; steering off gets round, and where there
+## is no room to go round (the bridge) the walked pip squeezes past.
+func _check_bump() -> void:
+	for reduced: bool in [false, true]:
+		var home := await _home(Vector2i(1560, 720), [])
+		var stage: Control = home.stage
+		var world: Node3D = home.world
+		var context := " (Reduce motion)" if reduced else ""
+		world.reduced_motion = reduced
+		var heard: Array = []
+		var taps := [0]
+		stage.play_cue = func(cue: String, _variant: int) -> void: heard.append(cue)
+		stage.play_haptic = func() -> void: taps[0] += 1
+		stage._explore_button.pressed.emit()
+		var walker: Node3D = world.actors.a
+		var other: Node3D = world.actors.b
+		var at: Vector3 = stage._floor.get_center().x * Vector3.RIGHT + stage._floor.get_center().y * Vector3.BACK
+		other.position = at
+		# It stays put: the walk under test is the player's.
+		stage._goals.b = at
+		stage._rests.b = 1000.0
+		walker.position = at - Vector3(1.2, 0, 0)
+		stage._explore_last = walker.position
+		var touch: float = stage.PipContact.BODY_CM * 0.01
+		var into := _push_toward(Vector3.RIGHT)
+		stage._stick.value = into
+		var waited := 0
+		while heard.is_empty() and waited < 60:
+			_frames(stage, world, 1)
+			waited += 1
+		_check(walker.expression_target() == &"surprised" and other.expression_target() == &"surprised" and stage._pip_bonk._bursts.size() == 1, "Both start, with the little stars" + context)
+		_frames(stage, world, 60)
+		var apart := walker.position.distance_to(other.position)
+		_check(apart >= touch - 0.011 and apart < touch + 0.09, "The walked pip stops where the two touch: %.2f%s" % [apart, context])
+		_check(heard == ["pips_bonk"] and taps[0] == 1, "One sound and one tap while the stick stays held: %s, %d%s" % [heard, taps[0], context])
+		_check(other.position == at and stage._pip_bonk._bursts.is_empty(), "Nobody is pushed, and the stars are gone" + context)
+		stage._stick.value = -into
+		_frames(stage, world, 20)
+		stage._stick.value = into
+		_frames(stage, world, 40)
+		_check(heard.size() == 2, "Parting and walking in again bonks again: %d%s" % [heard.size(), context])
+		stage._stick.value = _push_toward(Vector3(0.4, 0, 1).normalized())
+		_frames(stage, world, 12)
+		stage._stick.value = into
+		_frames(stage, world, 45)
+		_check(walker.position.x > other.position.x + touch, "Steering round gets past: %s%s" % [walker.position - other.position, context])
+		await _close(home)
+	var narrow := await _home(Vector2i(1560, 720), _everything(), _all_hard())
+	var stage: Control = narrow.stage
+	var world: Node3D = narrow.world
+	await _settle(narrow.layer)
+	var bridge: Dictionary = world.current_level.get("bridge", {})
+	var gap: Array = world.current_level.get("gap", [-150, 150])
+	var z := float(bridge.get("z", 0)) / 100.0
+	var walker: Node3D = world.actors.a
+	var other: Node3D = world.actors.b
+	stage._explore_button.pressed.emit()
+	walker.position = (world.bridge_cranks["home"].plate as RefCounted).root.global_position
+	_frames(stage, world, 90)
+	other.position = Vector3(float(gap[0] + gap[1]) / 200.0, 0, z)
+	stage._goals.b = other.position
+	stage._rests.b = 1000.0
+	walker.position = Vector3(float(gap[0]) / 100.0 - 0.3, 0, z)
+	stage._explore_last = walker.position
+	stage._stick.value = _push_toward(Vector3.RIGHT)
+	_frames(stage, world, 120)
+	_check(walker.position.x > other.position.x + 0.5, "On the bridge, with no room round, the walked pip squeezes past: %s" % walker.position)
+	await _close(narrow)
 
 ## A pip walking straight at a keepsake's middle, from every side, stops
 ## outside its model's base: the wall outlines of its real still meshes
