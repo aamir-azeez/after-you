@@ -17,10 +17,8 @@ const LABEL_TALL := 36.0
 const OWN := 60.0
 ## How quickly its tail turns after the speaker (a second).
 const TURNS := 9.0
-## The line of somebody out of the picture stands here in it (a share of it each way): never in the corner nearest to them.
-const NOBODY_BY := Vector2(0.5, 0.34)
-## Somebody whose head is only this far (px) past the edge is still partly in the picture: the line stands by them.
-const JUST_OUT := 180.0
+## The line of somebody above or below the picture stands this far down it (a share): never in the corner nearest to them.
+const NOBODY_DOWN := 0.34
 ## After every camera writer, as chat_bubble.gd's.
 const FOLLOW_PRIORITY := 200
 
@@ -113,7 +111,9 @@ func _first_place(at: Vector2, box: Vector2, middle: float, inside: Rect2) -> Ve
 	if after != Vector2.INF:
 		var kept := _within(Rect2(after, box), inside)
 		return _clear(kept, taken, inside, kept.get_center()).position
-	var by := at if inside.grow(JUST_OUT).has_point(at) else inside.position + inside.size * NOBODY_BY
+	# One out to a side has it at that side, as high as they are: in the middle it would be read as whoever stands there.
+	var down := at.y if at.y >= inside.position.y and at.y <= inside.end.y else inside.position.y + inside.size.y * NOBODY_DOWN
+	var by := Vector2(clampf(at.x, inside.position.x, inside.end.x), down)
 	return _clear(_within(Rect2(by - Vector2(middle, box.y), box), inside), taken, inside, by).position
 
 static func _within(spot: Rect2, inside: Rect2) -> Rect2:
