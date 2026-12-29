@@ -1,7 +1,8 @@
 extends RefCounted
-## The two pieces the Wardrobe shows where Elder asks something (presentation/wardrobe_page.gd): Guide, Elder and the plank
-## with what he says, in the featured shelf's place; and Answers, four pips, one for each personality, each with what it
-## says. The planks, sticker and voice are the talk's own (presentation/talk/).
+## How a pip talks, asked and shown (services/personality.gd): Guide, Elder and the plank with what he says; Answers, four
+## pips, one for each personality, each with what it says (the Wardrobe shows the two in its list and card() in a pop-up over
+## your own profile); Bubble, the little speech bubble by the Wardrobe's pip; and pill(), the profile's "Talks: ...". The
+## planks, sticker and voice are the talk's own (presentation/talk/).
 const Plank = preload("res://presentation/talk/talk_plank.gd")
 const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
@@ -15,6 +16,11 @@ const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const Look = preload("res://presentation/spirit_look.gd")
+const FirstWardrobe = preload("res://services/first_wardrobe.gd")
+const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
+const PipStage = preload("res://presentation/kit/pip_stage.gd")
+const Modal = preload("res://presentation/in_game_modal.gd")
+const CARD_FILL := Color("f4f1e2")
 const CREAM := Color("fdf1d8")
 const TAIL_WOOD := Color("483224")
 const PANEL := Color("e4eee0")
@@ -259,3 +265,157 @@ class Answers extends HBoxContainer:
 		for index in get_child_count():
 			var answer := get_child(index) as Answer
 			answer.show_answer(str(texts[index]), answer.mood == chosen, outfit)
+
+## Elder's question and the four answers with `mine` ringed, as a page's model has them; {} while there are no words.
+static func asked(mine: String) -> Dictionary:
+	var words := FirstWardrobe.words()
+	if words.is_empty(): return {}
+	return {"guide": words.ask.merged({"sounds": words.sounds}), "talk": {"answers": words.answers, "picked": mine}}
+
+## Draws a model's "guide" (a line of Elder's) and "talk" (the four answers) on the two pieces; each hides while the model
+## has none. `outfit`: what the four pips wear.
+static func show_asked(guide: Guide, answers: Answers, model: Dictionary, outfit: Dictionary) -> void:
+	var said: Dictionary = model.get("guide", {})
+	guide.visible = not said.is_empty()
+	if guide.visible: guide.say(str(said.text), str(said.mood), said.get("sounds", {}), bool(said.get("waits", false)))
+	var talk: Dictionary = model.get("talk", {})
+	answers.visible = not talk.is_empty()
+	if answers.visible: answers.show_answers(talk.answers, str(talk.picked), outfit)
+
+## The pop-up with the question and the four answers, over `parent`; returns it. `mine` is ringed, `pick` (mood) -> bool
+## keeps a tapped one, and only one that was kept is ringed.
+static func card(parent: Control, mine: String, outfit: Dictionary, reduced: bool, soundscape: Node, pick: Callable) -> Control:
+	var modal: Control = Modal.open(parent, "TalkCard", PlayerCopy.PROFILE_TALK_TITLE)
+	modal.widen(780.0)
+	(modal.find_child("ModalPanel", true, false) as Control).add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(CARD_FILL, 22), 18, 14))
+	modal.title_label.add_theme_color_override("font_color", ShopKit.INK)
+	var guide := Guide.new()
+	guide.reduced = reduced
+	guide.soundscape = soundscape
+	modal.content.add_child(guide)
+	var answers := Answers.new()
+	modal.content.add_child(answers)
+	show_asked(guide, answers, asked(mine), outfit)
+	answers.picked.connect(func(mood: String) -> void:
+		if pick.call(mood): show_asked(guide, answers, asked(mood), outfit))
+	modal.refresh_focus_order()
+	return modal
+
+## A pip's head in a little cream round, making its personality's face.
+class Face extends Control:
+	var _mood := ""
+
+	func _init(side: float) -> void:
+		custom_minimum_size = Vector2(side, side)
+		size = custom_minimum_size
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+
+	func show_mood(mood: String) -> void:
+		if mood == _mood: return
+		_mood = mood
+		for child: Node in get_children():
+			remove_child(child)
+			child.queue_free()
+		var pose := Feelings.temper(mood)
+		var pip := PipAvatar.new(true, Look.PEACH, custom_minimum_size, true)
+		pip.face = pose.face
+		pip.rest_yaw = deg_to_rad(float(pose.yaw))
+		pip.fixed_fov = PipStage.HEAD_FOV
+		pip.size = custom_minimum_size
+		add_child(pip)
+
+	func _draw() -> void:
+		draw_circle(size * 0.5, size.x * 0.5, CREAM, true, -1.0, true)
+
+## The little plank speech bubble beside a pip: its face and what it would say, on two lines at the most. Just the face
+## (`compact`) where a tall hat or leaf takes the words' room.
+class Bubble extends "res://presentation/kit/tap_button.gd":
+	const HIGH := 56.0
+	const FACE := 36.0
+	## Where a line breaks in two; wider only when two lines that narrow would not hold it.
+	const TEXT_MOST := 104.0
+	const FONT := 17
+	var _plank: Control = Plank.new(Plank.DARK, 14.0, 7.0)
+	var _face := Face.new(FACE)
+	var _words := Label.new()
+
+	func _init() -> void:
+		name = "WardrobeTalkBubble"
+		focus_mode = Control.FOCUS_NONE
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]: add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		accessibility_name = PlayerCopy.PROFILE_TALK_TITLE
+		add_child(_plank)
+		add_child(_face)
+		_words.name = "Words"
+		_words.add_theme_font_override("font", Cast.body())
+		_words.add_theme_font_size_override("font_size", FONT)
+		_words.add_theme_color_override("font_color", CREAM)
+		_words.add_theme_constant_override("line_spacing", -3)
+		_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_words.clip_text = true
+		add_child(_words)
+		for part: Control in [_plank, _words]: part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button_down.connect(func() -> void: _plank.lift = 2.0)
+		button_up.connect(func() -> void: _plank.lift = 7.0)
+
+	## What the bubble says for `mood`: its answer to Elder, or the short form of one that has one.
+	static func said(mood: String) -> String:
+		if PlayerCopy.TALK_BUBBLE_SHORT.has(mood): return PlayerCopy.TALK_BUBBLE_SHORT[mood]
+		var words := FirstWardrobe.words()
+		return "" if words.is_empty() else str(words.answers[Personality.LIST.find(mood)])
+
+	## The words and face of `mood`; the bubble is as wide as they need, and sizes itself.
+	func show_mood(mood: String, compact: bool = false) -> void:
+		var text := said(mood)
+		_face.show_mood(mood)
+		_words.text = text
+		var font := Cast.body()
+		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x + 4.0
+		# A line too long for one breaks into two, as narrow as holds them.
+		if wide > TEXT_MOST:
+			wide = TEXT_MOST * 0.8
+			while font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide - 4.0, FONT).y > font.get_height(FONT) * 2.5: wide += 4.0
+		_words.visible = not compact
+		size = Vector2(10.0 + FACE + (10.0 if compact else 8.0 + wide + 12.0), HIGH)
+		_plank.position = Vector2.ZERO
+		_plank.size = size
+		_face.position = Vector2(10.0, (HIGH - FACE) * 0.5)
+		_words.position = Vector2(10.0 + FACE + 8.0, 2.0)
+		_words.size = Vector2(wide, HIGH - 4.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_colored_polygon(PackedVector2Array([Vector2(18, HIGH - 2.0), Vector2(36, HIGH - 2.0), Vector2(14, HIGH + 12.0)]), TAIL_WOOD)
+
+## "Talks: Curious" with the pip's face, as tall as the profile's level badge. With `tapped` a button; without one (somebody
+## else's page) a plain label that takes no touch.
+static func pill(mood: String, tapped: Callable = Callable()) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var face := Face.new(28.0)
+	face.show_mood(mood)
+	row.add_child(face)
+	var words := ShopKit.text(PlayerCopy.PROFILE_TALKS % str(Feelings.TEMPERS[mood].name), 17, CREAM, ShopKit.bold_font())
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(words)
+	var fill := ThemeRules.padded(ThemeRules.rounded(Color(0.03, 0.12, 0.12, 0.55), 17, RING if tapped.is_valid() else Color("3e6a60")), 10.0, 3.0)
+	var made := PanelContainer.new()
+	made.name = "ProfileTalk"
+	made.add_theme_stylebox_override("panel", fill)
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_child(row)
+	if not tapped.is_valid(): return made
+	# The whole pill takes the tap.
+	var button := Button.new()
+	button.name = "ProfileTalkPick"
+	button.focus_mode = Control.FOCUS_NONE
+	button.accessibility_name = words.text
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]: button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	button.pressed.connect(tapped)
+	made.add_child(button)
+	return made

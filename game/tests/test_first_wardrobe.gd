@@ -68,7 +68,7 @@ func _words() -> void:
 	var short := stand_in()
 	short.scenes.pop_back()
 	_same(FirstWardrobe.parse(short), {}, "A file short of a line has no pages")
-	_same(Tabs.list(["hat"], {"abilities_on": true, "talk_on": true}), ["hat", Tabs.ABILITIES, Tabs.TALK] as Array[String], "Talk is the last tab")
+	_same(Tabs.list(["hat"], {"abilities_on": true}), ["hat", Tabs.ABILITIES] as Array[String], "There is no Talk tab")
 
 func _story_off() -> void:
 	_check(not FirstWardrobe.offered() and AbilityState.free_level("sleep") == 0, "With the story off there are no pages and nothing is free")
@@ -125,7 +125,7 @@ func _pages() -> void:
 	var pages: Pages = await _open(app)
 	_check(pages != null and app.mode == Pages.MODE and app.opened.is_empty(), "A new player meets the Wardrobe before the level")
 	var model: Dictionary = pages.model()
-	_check(model.tab == "talk" and not model.has("talk") and model.guide.text == "Hello there." and model.guide.waits, "Elder says hello first")
+	_check(model.talking and not model.has("talk") and model.guide.text == "Hello there." and model.guide.waits, "Elder says hello first")
 	var words := pages.page().find_child("GuideWords", true, false) as Label
 	_check(Rect2(Vector2.ZERO, pages.page().guide.size).encloses(Rect2(words.position, words.size)), "His words are on the plank from the first frame: %s" % [words.size])
 	var next := pages.page().action_button as Button
@@ -154,8 +154,12 @@ func _pages() -> void:
 	model = pages.model()
 	_check(model.action.label == PlayerCopy.WARDROBE_DONE and model.guide.text == "Worn.", "Wear puts it on, and the button is Done")
 	_same(AbilityEquip.equipped(), {"id": "sleep", "level": 1}, "The level to come wears it")
+	_check(pages.page().find_child("WardrobeKind_talk", true, false) == null and model.bubble == Personality.CALM, "No Talk chip: the bubble by the pip says how it talks")
+	_press(pages, "WardrobeTalkBubble")
+	_check(pages.model().talking and pages.model().talk.picked == Personality.CALM, "The bubble goes to the question")
+	_press(pages, "WardrobeAction")
 	_press(pages, "WardrobeBack")
-	_check(pages.model().tab == "talk" and pages.model().has("talk"), "Back goes to the question")
+	_check(pages.model().talking and pages.model().has("talk"), "Back goes to the question")
 	_press(pages, "WardrobeAction")
 	_press(pages, "WardrobeAction")
 	for _frame in range(4): await process_frame

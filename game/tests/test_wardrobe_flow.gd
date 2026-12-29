@@ -52,6 +52,8 @@ extends SceneTree
 ##   the music with the record player beside the pip and the button as Stop; Stop, another
 ##   chip or leaving stops it; an owned one is chosen or put away through the usual equip,
 ##   and the Home and Menus switches are kept in the settings.
+const Personality = preload("res://services/personality.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const FirstWardrobe = preload("res://services/first_wardrobe.gd")
@@ -121,6 +123,14 @@ class StoreStub extends Node:
 	var opened: Array = []
 	func available() -> bool: return on
 	func show_store(from: String = "wardrobe") -> void: opened.append(from)
+
+## The settings flow's one write, counted.
+class Keeper:
+	var saves: Object
+	var kept: Array = []
+	func save_setting(key: String, value: Variant) -> bool:
+		kept.append([key, value])
+		return saves.save_setting(key, value)
 
 class Host extends Node:
 	var api: Node = null
@@ -256,7 +266,7 @@ func _run() -> void:
 	await _one_tryon()
 	await _ability_gates()
 	await _tab_rows()
-	await _talk_tab_leaves()
+	await _talk_bubble()
 	await _records_choose()
 	await _records_download_note()
 	await _records_download_button()
@@ -1056,18 +1066,29 @@ func _fruit_items() -> void:
 	await t.flow.act("apple_hood")
 	var sheet: Node = t.host.ui.find_child("WardrobeConfirm", true, false)
 	var offer: Button = null if sheet == null else sheet.find_child("WardrobeSetOffer", true, false)
-	_check(offer != null and _texts(offer) == [PlayerCopy.WARDROBE_SET_OFFER % [PlayerCopy.WARDROBE_SET % "Orchard", ORCHARD.size()], "465"], "The piece's confirm card offers the whole set at 465")
+	_check(offer != null and _texts(offer) == ["All %d Fruit items for" % ORCHARD.size(), "465"], "With none owned, the piece's card offers all of them at 465: %s" % [[] if offer == null else _texts(offer)])
 	if offer != null:
 		offer.pressed.emit()
 		await _frames(2)
 		var cards: Array = t.host.ui.get_children().filter(func(node: Node) -> bool: return not node.is_queued_for_deletion())
 		_check(cards.size() == 1 and "465" in _texts(cards[0]) and cards[0].find_child("WardrobeSetOffer", true, false) == null, "It opens the set's own confirm card")
+		_check(cards.size() == 1 and PlayerCopy.WARDROBE_CONFIRM_TITLE % "all %d Fruit items" % ORCHARD.size() in _texts(cards[0]), "which names them the same way: %s" % [[] if cards.is_empty() else _texts(cards[0])])
 	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "spend", "kind": "set", "id": "orchard", "pieces": ORCHARD, "cost": 465.0, "currency": "fruits", "balance": 24000.0, "fruit_balance": 435.0}}]
 	await t.flow.confirm_buy("orchard", 465, "set")
 	var spends: Array = t.fake.sent.filter(func(entry: Dictionary) -> bool: return entry.path == "/v1/pollen/spend")
 	var sent: Dictionary = spends.back().body if not spends.is_empty() else {"kind": "", "id": "", "expected_cost": 0}
 	_check(sent.kind == "set" and sent.id == "orchard" and sent.expected_cost == 465, "Its Buy sends the set at 465")
 	_check(t.flow.model().sets.is_empty() and t.flow.model().balance == 24000 and t.fruits.balance(SERVER, ME) == 435, "The pieces are owned, the Pollen untouched and the Fruits down to 435")
+	_check("All %d Fruit items are yours." % ORCHARD.size() in t.host.toasts, "The toast names them too: %s" % [t.host.toasts])
+	t.host.queue_free()
+	await _frames(2)
+	# Some owned: the offer counts the ones still missing.
+	t = await _orchard_setup(ORCHARD.slice(5), 900)
+	_check(t.flow.model().sets.size() == 1 and t.flow.model().sets[0].name == "the other 5 Fruit items", "With four owned the set is the other 5: %s" % [t.flow.model().sets])
+	await t.flow.act(ORCHARD[0])
+	sheet = t.host.ui.find_child("WardrobeConfirm", true, false)
+	offer = null if sheet == null else sheet.find_child("WardrobeSetOffer", true, false)
+	_check(offer != null and _texts(offer)[0] == "The other 5 Fruit items for", "and the piece's card offers them by that count")
 	t.host.queue_free()
 	await _frames(2)
 	# One piece left: nothing to save on a set, so no offer.
@@ -1126,7 +1147,7 @@ func _every_tab() -> void:
 	var page: Node = t.host.overlay
 	var model: Dictionary = t.flow.model()
 	var tabs := Tabs.list(model.kinds, model)
-	_check(tabs.has(Tabs.ABILITIES) and tabs.has(Tabs.TALK) and tabs.has(Tabs.REACTIONS) and tabs.has("leaf"), "Every kind of tab is here: %s" % [tabs])
+	_check(not "talk" in tabs and page.find_child("WardrobeKind_talk", true, false) == null and tabs.has(Tabs.ABILITIES) and tabs.has(Tabs.REACTIONS) and tabs.has("leaf"), "Every kind of tab is here: %s" % [tabs])
 	for tab: String in tabs:
 		t.flow.set_tab("all")
 		await _frames(2)
@@ -1139,7 +1160,7 @@ func _every_tab() -> void:
 				if card.is_queued_for_deletion(): continue
 				await _try_tab_card(t, str(card.get_meta("item_id")), card as Button, tab)
 				break
-		else: _check(tab == Tabs.TALK, "%s shows the Featured shelf" % tab)
+		else: _check(false, "%s shows the Featured shelf" % tab)
 		var own: Button = null
 		match str(row.source):
 			"abilities":
@@ -1851,7 +1872,9 @@ func _ability_gates() -> void:
 ## Every view's tab row is the one list (presentation/wardrobe_tabs.gd), and the Extras are held back: no tab,
 ## no card, nothing on the shelf, even one the player owns and one the server offers.
 ## The Talk tab is left by every other tab of the row and by All items and Owned, with Abilities and Orchard or without.
-func _talk_tab_leaves() -> void:
+## The speech bubble by the big pip asks Elder's question where the list was; a pick is kept once, and every tab, chip, a
+## second tap and Back leave it. The friend's view has no bubble.
+func _talk_bubble() -> void:
 	OS.set_environment(ChapterIndex.STORY_ENV, "1")
 	var folder: String = TalkScript.folder
 	TalkScript.folder = "user://wardrobe-talk-%d/" % Time.get_ticks_usec()
@@ -1862,24 +1885,56 @@ func _talk_tab_leaves() -> void:
 	file.close()
 	for abilities: bool in [false, true]:
 		var t := await _orchard_setup(["daisy"], 101, true, false, {}, true)
-		var state: RefCounted = AbilityState.new(_path("talk-tab"))
+		var state: RefCounted = AbilityState.new(_path("talk-bubble"))
 		if abilities: state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0}))
 		t.flow.client.abilities = state
-		var taps := [["WardrobeKind_hat", "all", "hat"], ["WardrobeKind_leaf", "all", "leaf"], ["WardrobeTab_all", "all", ""], ["WardrobeTab_owned", "owned", ""]]
+		var keeper := Keeper.new()
+		t.host.saves = SettingsStub.new()
+		keeper.saves = t.host.saves
+		t.host.settings_flow = keeper
+		var backs := [0]
+		t.flow.back_requested.connect(func() -> void: backs[0] += 1)
+		var taps := [["WardrobeKind_hat", "all", "hat"], ["WardrobeKind_leaf", "all", "leaf"], ["WardrobeTab_all", "all", ""], ["WardrobeTab_owned", "owned", ""], ["WardrobeTalkBubble", "all", ""], ["WardrobeBack", "all", ""]]
 		if abilities: taps.append(["WardrobeKind_abilities", "abilities", ""])
 		for tap: Array in taps:
 			t.flow.set_tab("all")
 			await _frames(3)
-			(t.host.overlay.find_child("WardrobeKind_talk", true, false) as Button).pressed.emit()
+			var bubble := t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Button
+			_check(bubble != null and bubble.is_visible_in_tree(), "The bubble shows by your pip")
+			bubble.pressed.emit()
 			await _frames(3)
-			_check(t.flow.model().tab == "talk", "The Talk chip opens Talk")
+			var answers := t.host.overlay.find_child("WardrobeAnswers", true, false) as Control
+			_check(t.flow.model().get("talking", false) and answers.is_visible_in_tree() and not (t.host.overlay.find_child("WardrobeShelf", true, false) as Control).is_visible_in_tree(), "The bubble asks the question where the shelf was")
 			var button := t.host.overlay.find_child(tap[0], true, false) as Button
-			_check(button != null and button.is_visible_in_tree(), "Talk shows " + tap[0])
+			_check(button != null and button.is_visible_in_tree(), "The question shows " + tap[0])
 			if button == null: continue
 			button.pressed.emit()
 			await _frames(3)
 			var model: Dictionary = t.flow.model()
-			_check(model.tab == tap[1] and not model.has("talk") and (tap[2].is_empty() or model.kind == tap[2]), "%s leaves Talk: %s %s" % [tap[0], model.tab, model.kind])
+			_check(model.tab == tap[1] and not model.has("talk") and not answers.is_visible_in_tree() and (tap[2].is_empty() or model.kind == tap[2]), "%s leaves the question: %s %s" % [tap[0], model.tab, model.kind])
+		_check(backs[0] == 0, "Back on the question stays in the Wardrobe")
+		(t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Button).pressed.emit()
+		await _frames(3)
+		(t.host.overlay.find_child("Answer_grumbly", true, false) as Button).pressed.emit()
+		await _frames(3)
+		_check(keeper.kept == [["personality", "grumbly"]] and t.flow.model().talk.picked == "grumbly" and t.flow.model().bubble == "grumbly", "A pick is saved once and the bubble follows: %s" % [keeper.kept])
+		_check(BackLayers.close_top(t.host), "Android's Back has the question to close")
+		await _frames(3)
+		_check(not t.flow.model().get("talking", false), "and closes it")
+		# Every way's answer fits its two lines, and a tall hat drops the words instead of being covered.
+		var shown := t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Button
+		var line := shown.find_child("Words", true, false) as Label
+		t.flow.select("daisy")
+		for mood: String in Personality.LIST:
+			t.flow.pick_talk(mood)
+			await _frames(3)
+			_check(line.is_visible_in_tree() and line.get_line_count() <= 2 and line.get_visible_line_count() == line.get_line_count(), "%s: the bubble holds its words: %d lines, %d seen" % [mood, line.get_line_count(), line.get_visible_line_count()])
+		t.flow.select("lighthouse_lamp")
+		await _frames(3)
+		_check(not line.is_visible_in_tree() and shown.size.x == shown.size.y, "A tall hat keeps its room: only the face: %s" % shown.size)
+		(t.host.overlay.find_child("WardrobeView_friend", true, false) as Button).pressed.emit()
+		await _frames(3)
+		_check(t.flow.model().bubble == "" and not (t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Control).is_visible_in_tree(), "Your friend's view has no bubble")
 		t.host.queue_free()
 		await _frames(2)
 	DirAccess.remove_absolute(words)

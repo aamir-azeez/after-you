@@ -45,6 +45,7 @@ const Safety = preload("res://services/safety_client.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const Usernames = preload("res://services/usernames.gd")
 const ReportPopup = preload("res://presentation/report_popup.gd")
+const Personality = preload("res://services/personality.gd")
 const PROFILE_PAGE_PATH := "res://presentation/profile_page.gd"
 const ProfileClient = preload("res://services/profile_client.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
@@ -322,6 +323,8 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 	if ref == ProfileClient.ME:
 		var own: RefCounted = host._friends_client(true)
 		page.own_outfit = OwnLook.outfit
+		page.talk_now = func() -> String: return Personality.own(host.saves.data.settings)
+		page.pick_talk = func(mood: String) -> bool: return Personality.save(host.get("settings_flow"), mood)
 		page.id_text = _own_code(own)
 		# The friends list answers after launch: the code then fills in on the open page, never the raw player id first.
 		if own.view().is_empty(): own.page_read.connect(_fill_own_code.bind(page, own), CONNECT_ONE_SHOT)

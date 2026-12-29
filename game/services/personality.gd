@@ -18,6 +18,10 @@ static func own(settings: Dictionary) -> String:
 	var chosen := str(settings.get(SETTING, DEFAULT))
 	return chosen if chosen in LIST else DEFAULT
 
+## The one write of the player's own, through the settings flow. False when `mood` isn't one of LIST or nothing was kept.
+static func save(settings_flow: Variant, mood: String) -> bool:
+	return mood in LIST and settings_flow != null and settings_flow.save_setting(SETTING, mood)
+
 ## A room partner's: `told` is the "partner_personality" that came beside the room (services/rooms_api.gd), one of LIST. A server
 ## that doesn't send it, or sends anything else, leaves the solo friend's.
 static func of_friend(told: Variant) -> String:

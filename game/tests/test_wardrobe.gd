@@ -117,13 +117,13 @@ func _orchard_prices() -> void:
 	_check(Wardrobe.sale(fruit_view, "blossom_crown").is_empty(), "An Orchard item the server does not price in Fruits is not sold")
 	_check(Wardrobe.sale({"prices": {}, "fruit_prices": {}}, "apple_hood").is_empty() and Catalog.price("apple_hood") == 100, "With Fruits off an Orchard item is never sold at its tier's 100 read as Pollen")
 	_check(Wardrobe.sale({"prices": {"apple_hood": 100}, "fruit_prices": {"apple_hood": 100}}, "apple_hood").is_empty() and Wardrobe.sale({"prices": {"daisy": 1000}, "fruit_prices": {"daisy": 20}}, "daisy").is_empty(), "A price in the other currency than the tier's means not sold")
-	_check(Wardrobe.set_cost(fruit_view, "orchard", []) == {"currency": "fruits", "pieces": ["apple_hood", "orchard_skin", "apple_leaf", "sprig_sun"], "full": 370, "cost": 270}, "The Orchard set with nothing owned: the server's 270, struck from 370")
+	_check(Wardrobe.set_cost(fruit_view, "orchard", []) == {"currency": "fruits", "pieces": ["apple_hood", "orchard_skin", "apple_leaf", "sprig_sun"], "cost": 270}, "The Orchard set with nothing owned: the server's 270")
 	var cap_owned := fruit_view.duplicate(true)
 	cap_owned.fruit_set_costs = {"orchard": 160}
-	_check(Wardrobe.set_cost(cap_owned, "orchard", ["apple_hood"]) == {"currency": "fruits", "pieces": ["orchard_skin", "apple_leaf", "sprig_sun"], "full": 270, "cost": 160}, "With the Apple hood owned: the server's 160 for the three left, struck from 270")
+	_check(Wardrobe.set_cost(cap_owned, "orchard", ["apple_hood"]) == {"currency": "fruits", "pieces": ["orchard_skin", "apple_leaf", "sprig_sun"], "cost": 160}, "With the Apple hood owned: the server's 160 for the three left")
 	var one_left := fruit_view.duplicate(true)
 	one_left.fruit_set_costs = {"orchard": 20}
-	_check(Wardrobe.set_cost(one_left, "orchard", ["apple_hood", "orchard_skin", "apple_leaf"]) == {"currency": "fruits", "pieces": ["sprig_sun"], "full": 20, "cost": 20}, "One missing piece: the server's 20, its own price")
+	_check(Wardrobe.set_cost(one_left, "orchard", ["apple_hood", "orchard_skin", "apple_leaf"]) == {"currency": "fruits", "pieces": ["sprig_sun"], "cost": 20}, "One missing piece: the server's 20, its own price")
 	var all_owned := fruit_view.duplicate(true)
 	all_owned.fruit_set_costs = {}
 	_check(Wardrobe.set_cost(all_owned, "orchard", ["apple_hood", "orchard_skin", "apple_leaf", "sprig_sun"]).is_empty(), "Every piece owned: the server sends no cost and no set shows")

@@ -3,6 +3,7 @@ import { POLLEN_SHOP_TABLES } from "../storage-schema";
 import { CATALOG, isDefaultLook, itemCurrency, itemPrice, offeredItems, offeredPacks, offeredSets, ownedFaces, ownedUnlocks, setCurrency, setPieces, sold, validLook, type Catalog, type Look } from "./catalog";
 import { DEFAULT_SLOTS, openSlots, slotsAllowed, validSlots } from "./reaction-loadout";
 import { purse } from "./currency";
+import { listedPersonality } from "../member-personality";
 import { buySunshine, convertFruits, payFruits } from "./fruit-ops";
 import { refillEnergy, useRefill, type EnergyView } from "./energy";
 import { LEVEL_PRICES, unlockLevel } from "./level-unlocks";
@@ -138,7 +139,7 @@ function storedLook(storage: DurableObjectStorage, catalog: Catalog = CATALOG): 
       const value: unknown = JSON.parse(row.data);
       if (isObject(value) && value.schema_version === 1 && validLook(value.look, catalog) && Number.isSafeInteger(value.revision)) {
         // Slots that no longer read keep the look and fall back to the default slots.
-        const { reactions, back: _back, back_revision: _revision, ...state } = value as LookState & Partial<BackState>;
+        const { reactions, back: _back, back_revision: _revision, talk: _talk, ...state } = value as LookState & Partial<BackState> & { talk?: string };
         return validSlots(reactions) ? { ...state, reactions } : state;
       }
     } catch { /* an unreadable row reads as the default look */ }
@@ -170,6 +171,28 @@ export function wornBack(storage: DurableObjectStorage): string {
   try { return storedBack(storage)?.back ?? ""; } catch { return ""; }
 }
 
+/** How this player's pip talks, as last heard from their phone (member-personality.ts), kept in the look's row; undefined while never heard. Never throws. */
+export function wornTalk(storage: DurableObjectStorage): string | undefined {
+  try {
+    const row = present(storage) ? storage.sql.exec<{ data: string }>("SELECT data FROM pollen_look WHERE id=1").toArray()[0] : undefined;
+    const value: unknown = row ? JSON.parse(row.data) : undefined;
+    return isObject(value) && listedPersonality(value.talk) ? value.talk : undefined;
+  } catch { return undefined; }
+}
+const storedTalk = (storage: DurableObjectStorage): { talk?: string } => { const talk = wornTalk(storage); return talk === undefined ? {} : { talk }; };
+
+/** Keeps `talk` when it is a listed one and not what is stored: one row write on a change, none otherwise. Never throws, so it can never stop the request it rides on. */
+export function keepTalk(storage: DurableObjectStorage, talk: string | undefined): void {
+  if (!listedPersonality(talk) || wornTalk(storage) === talk) return;
+  try {
+    storage.transactionSync(() => {
+      const current = storedLook(storage);
+      ensureTables(storage);
+      storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...current, ...storedBack(storage), talk }));
+    });
+  } catch { /* the profile goes without it */ }
+}
+
 /** Whether `back` names a known ability at a level it has ("" is no pack). */
 export function validBack(back: unknown, rules: AbilityRules = ABILITY_RULES): back is string {
   if (back === "") return true;
@@ -197,7 +220,7 @@ export function setBack(storage: DurableObjectStorage, back: unknown, revision: 
     const current = storedLook(storage);
     ensureTables(storage);
     const state = { schema_version: 1, look: current.look, revision: current.revision, ...(current.reactions === undefined ? {} : { reactions: current.reactions }), back, back_revision: revision };
-    storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify(state));
+    storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...state, ...storedTalk(storage) }));
     return ok({ schema_version: 1, back, revision });
   });
 }
@@ -362,7 +385,7 @@ export function equip(storage: DurableObjectStorage, op: OpKey, look: unknown, r
     if (!present(storage) && isDefaultLook(worn) && slots === undefined) return ok({ schema_version: 1, look: {}, revision, op: "equip" });
     ensureTables(storage);
     const state: LookState = { schema_version: 1, look: worn, revision, ...(slots === undefined ? {} : { reactions: slots }) };
-    storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...state, ...storedBack(storage) }));
+    storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...state, ...storedBack(storage), ...storedTalk(storage) }));
     const receipt: EquipReceipt = { ...state, op: "equip" };
     saveOp(storage, op, now, receipt);
     return ok(receipt);
@@ -380,7 +403,7 @@ export function noteBoardRewards(storage: DurableObjectStorage, board: string, i
     if (!setEarned(storage, boardSource(board), items, seq, now)) return ok({ changed: false });
     const current = storedLook(storage, catalog), mine = owned(storage);
     const kept = Object.fromEntries(Object.entries(current.look).filter(([, id]) => mine.get(id) === "item"));
-    if (Object.keys(kept).length !== Object.keys(current.look).length) storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...current, look: kept, ...storedBack(storage) } satisfies LookState));
+    if (Object.keys(kept).length !== Object.keys(current.look).length) storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...({ ...current, look: kept } satisfies LookState), ...storedBack(storage), ...storedTalk(storage) }));
     return ok({ changed: true });
   });
 }

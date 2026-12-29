@@ -28,6 +28,11 @@ const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const OwnProfile = preload("res://services/own_profile.gd")
 const Usernames = preload("res://services/usernames.gd")
+const ChapterIndex = preload("res://content/chapters/index.gd")
+const TalkScript = preload("res://services/talk_script.gd")
+const FirstWardrobe = preload("res://services/first_wardrobe.gd")
+const FirstWardrobeSuite = preload("res://tests/test_first_wardrobe.gd")
+const Personality = preload("res://services/personality.gd")
 
 const ME := "aaaaaaaaaaaaaaaaaaaaaa"
 const FRIEND := "bbbbbbbbbbbbbbbbbbbbbb"
@@ -50,11 +55,23 @@ class Transport:
 	var player_id := "aaaaaaaaaaaaaaaaaaaaaa"
 	var device_token := "test-credential"
 
+## The settings flow's one write, kept and counted.
+class Keeper:
+	var settings := {"personality": "calm"}
+	var writes := 0
+	func save_setting(key: String, value: Variant) -> bool:
+		writes += 1
+		settings[key] = value
+		return true
+
+class Notices:
+	func friends_notice(_text: String, _news: bool) -> void: pass
+
 ## What the flow reads of Main for the capability.
 class FlowHost extends Node:
 	var relay_session: RefCounted
 	var application_backgrounded := false
-	var api := {"player_id": "MMMMMMMMMMMMMMMMMMMMMM"}
+	var api := {"player_id": "MMMMMMMMMMMMMMMMMMMMMM", "base_url": "https://test.invalid"}
 	func _init(session: RefCounted) -> void:
 		relay_session = session
 	## No friends list is kept in this suite, so nobody is a friend.
@@ -62,6 +79,13 @@ class FlowHost extends Node:
 		return null
 	func _names_scope() -> Dictionary:
 		return {"server": "https://test.invalid", "owner": "MMMMMMMMMMMMMMMMMMMMMM"}
+	var saves := {"data": {"settings": {}}}
+	var notification_flow := Notices.new()
+	var friend_nicknames := Nicknames.new("user://profile-talk-nicks-%d.json" % Time.get_ticks_usec())
+	func _paid_content_hidden() -> bool:
+		return false
+	func _relay_identity() -> Dictionary:
+		return {"ready": false}
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -111,6 +135,7 @@ func _run() -> void:
 	_cleaning()
 	await _reads()
 	await _pages()
+	await _talk()
 	await _offline_own()
 	await _quick_own()
 	await _own_overview_requests()
@@ -269,9 +294,10 @@ func _pages() -> void:
 	_check(_text(page.find_child("ProfileStat_Time", true, false), "Value") == "48 h 12 m" and _text(page.find_child("ProfileStat_Pollen", true, false), "Value") == "12,480", "Time and Pollen read as players read them")
 	_check(_text(page.find_child("ProfileStat_FullJourney", true, false), "Value") == "since Mar 2026", "Full Journey shows the month")
 	var rows := page.find_child("ProfileBest", true, false)
-	_check(rows != null and rows.get_child_count() == keys.size() + 1, "One best time row per offered level")
+	rows = rows.find_child("ProfileBestRows", true, false)
+	_check(rows != null and rows.get_child_count() == keys.size(), "One best time row per offered level")
 	var shown_times: Array[String] = []
-	for row: Node in rows.get_children().slice(1): shown_times.append(_text(row, "Time"))
+	for row: Node in rows.get_children(): shown_times.append(_text(row, "Time"))
 	_check("1:42.3" in shown_times and "2:18.0" in shown_times and "–" in shown_times, "A time shows, and a level without one shows a dash: %s" % str(shown_times))
 	_check(page.find_child("RecordPill", true, false) != null and page.find_child("ProfilePip", true, false).record_player_shown(), "The record pill and the record player show while a record is chosen")
 	_check(page.find_child("ProfilePip", true, false)._rest_face == &"rest_bean", "The big pip rests in the face it wears")
@@ -521,6 +547,106 @@ func _board_taps(row: Dictionary) -> void:
 	OfflineHold.say_default = Callable()
 	flow.host.free()
 	flow.free()
+
+# How their pip talks -------------------------------------------------------------------------------
+
+## A finger down and up on the middle of `control`.
+func _touch(control: Control) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = control.get_global_rect().get_center()
+		event.global_position = event.position
+		root.push_input(event, true)
+
+## Your own pill asks Elder's question and keeps a pick once; anybody else's is a label that opens nothing and writes
+## nothing; with no word from the server there is no pill; and every level's best time can be reached.
+func _talk() -> void:
+	OS.set_environment(ChapterIndex.STORY_ENV, "1")
+	var folder: String = TalkScript.folder
+	TalkScript.folder = "user://profile-talk-%d/" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(TalkScript.folder)
+	var words := TalkScript.path(FirstWardrobe.KEY)
+	var file := FileAccess.open(words, FileAccess.WRITE)
+	file.store_string(JSON.stringify(FirstWardrobeSuite.stand_in()))
+	file.close()
+	_check(ProfileClient.clean(_profile(false, {"personality": "calm"})).personality == "calm", "A listed personality is read")
+	for value: Variant in ["sleepy", 4, null]:
+		_check(not ProfileClient.clean(_profile(false, {"personality": value})).has("personality"), "Anything else is left out: %s" % [value])
+	_check(not ProfileClient.clean(_profile(false)).has("personality"), "and so is none at all")
+	var keys: Array[String] = []
+	keys.assign(Registry.offered_keys())
+	var keeper := Keeper.new()
+	# Your own page.
+	var own := _page(null, "me", keys, func(made: CanvasLayer) -> void:
+		made.local_profile = func() -> Dictionary: return ProfileClient.clean(_profile(true))
+		made.talk_now = func() -> String: return Personality.own(keeper.settings)
+		made.pick_talk = func(mood: String) -> bool: return Personality.save(keeper, mood))
+	await _settle()
+	var pick := own.find_child("ProfileTalkPick", true, false) as Button
+	_check(pick != null and pick.accessibility_name == PlayerCopy.PROFILE_TALKS % "Calm", "Your pill says how your pip talks")
+	_check(own.find_child("TalkCard", true, false) == null, "Nothing is asked until it is tapped")
+	_touch(pick)
+	await _settle()
+	var card := own.find_child("TalkCard", true, false) as Control
+	_check(card != null and card.find_child("WardrobeGuide", true, false).visible and card.find_child("Answer_calm", true, false).picked, "A tap asks Elder's question with yours ringed")
+	if card != null:
+		(card.find_child("Answer_grumbly", true, false) as Button).pressed.emit()
+		await _settle()
+		_check(keeper.writes == 1 and keeper.settings.personality == "grumbly" and card.find_child("Answer_grumbly", true, false).picked, "A pick is saved once and ringed")
+		_check((own.find_child("ProfileTalkPick", true, false) as Button).accessibility_name == PlayerCopy.PROFILE_TALKS % "Grumbly", "and the pill follows")
+		BackLayers.close_top(own.get_parent())
+		await _settle()
+		_check(own.find_child("TalkCard", true, false) == null and own.find_child("ProfileBack", true, false) != null, "Back closes the card, not the page")
+	own.close()
+	await _settle()
+	# A friend, a stranger in a duel and a top 10 player, opened as the app opens them.
+	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
+	session.capabilities = {"profiles_version": 1.0, "profile_refs_version": 1.0}
+	var flow := FriendsFlow.new(FlowHost.new(session))
+	# The real client is made from the real api; this suite answers from its own.
+	flow._profile_client = _client()
+	for ref: String in [FRIEND, SEAT, "board:relay-isles@3:" + "a".repeat(32) + ":1"]:
+		var page: CanvasLayer = flow._profile_for(ref, false, {})
+		if not _check(page != null, "The page opens for " + ref): continue
+		_check(not page.pick_talk.is_valid() and not page.talk_now.is_valid(), "It is handed no way to read or write your setting")
+		replies["/v1/profile/" + ref] = {"ok": true, "data": _profile(false, {"personality": "curious"})}
+		page.client = _client()
+		root.add_child(page)
+		await _settle()
+		var pill := page.find_child("ProfileTalk", true, false) as Control
+		if _check(pill != null and page.find_child("ProfileTalkPick", true, false) == null and pill.find_children("*", "BaseButton", true, false).is_empty(), "Theirs is a label, not a button"):
+			_touch(pill)
+			await _settle()
+			_check(page.find_child("TalkCard", true, false) == null and flow.host.saves.data.settings.is_empty() and keeper.writes == 1, "A tap on it opens nothing and changes nothing")
+		page.close()
+		await _settle()
+		# Unknown: no pill, never a guess.
+		replies["/v1/profile/" + ref] = {"ok": true, "data": _profile(false)}
+		page = _page(_client(), ref, keys)
+		await _settle()
+		_check(page.state() == "ready" and page.find_child("ProfileTalk", true, false) == null, "No word from the server, no pill")
+		page.close()
+		await _settle()
+	flow.host.free()
+	flow.free()
+	# Every level listed, several times over: the list scrolls inside the page.
+	var many: Array[String] = []
+	for _round in 3: many.append_array(keys)
+	var full := _page(null, "me", many, func(made: CanvasLayer) -> void:
+		made.local_profile = func() -> Dictionary: return ProfileClient.clean(_profile(true)))
+	await _settle()
+	var tabs := full.find_child("ProfileTabs", true, false) as Control
+	var scroll := full.find_child("ProfileBestScroll", true, false) as ScrollContainer
+	_check(tabs.get_global_rect().end.y <= root.get_visible_rect().size.y, "The tabs stay on screen: %s" % [tabs.get_global_rect()])
+	_check(scroll.get_child(0).size.y > scroll.size.y and scroll.get_global_rect().end.y <= tabs.get_global_rect().position.y, "The best times scroll above them")
+	full.close()
+	await _settle()
+	DirAccess.remove_absolute(words)
+	DirAccess.remove_absolute(TalkScript.folder)
+	TalkScript.folder = folder
+	OS.set_environment(ChapterIndex.STORY_ENV, "")
 
 func _capability() -> void:
 	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())

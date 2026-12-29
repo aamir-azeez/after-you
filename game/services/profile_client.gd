@@ -17,6 +17,7 @@ extends RefCounted
 const Api = preload("res://services/rooms_api.gd")
 const Typed = preload("res://services/typed_values.gd")
 const OutfitPicture = preload("res://presentation/kit/outfit_picture.gd")
+const Personality = preload("res://services/personality.gd")
 
 ## A kept profile is read again after this long (the plan's 10 minutes).
 const TTL_MS := 600000
@@ -115,7 +116,7 @@ func _keep(ref: String, profile: Dictionary) -> void:
 ## The fields the page shows, from a server answer; {} for anything that is not a profile.
 ## Numbers a profile lacks (the server sends null until stats or levels exist) are left out, never zero.
 ## Keys: own, name, level, time_ticks, duels, win_percent, games, solo_games, pollen, fruits, xp, since,
-## best ({level key: ticks}), favourite, outfit ({h, ids}), record.
+## best ({level key: ticks}), favourite, outfit ({h, ids}), record, personality (how their pip talks).
 static func clean(value: Variant) -> Dictionary:
 	if not value is Dictionary or not Typed.equal(value.get("schema_version"), 1) or not value.get("own") is bool: return {}
 	var result := {"own": value.own, "name": "", "best": {}, "outfit": {}, "record": "", "since": "", "favourite": ""}
@@ -145,6 +146,9 @@ static func clean(value: Variant) -> Dictionary:
 		result.outfit = {"h": outfit.h, "ids": ids}
 	var record: Variant = value.get("record")
 	if record is String and record.length() <= 64: result.record = record
+	# Left out when the server has none (an old one, or a player on an old app): the page then shows no pill.
+	var talks: Variant = value.get("personality")
+	if talks is String and talks in Personality.LIST: result.personality = talks
 	return result
 
 ## A whole number from 0 to `top`, or -1 for anything else (null among them).

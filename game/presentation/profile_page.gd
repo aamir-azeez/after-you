@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## A player's profile (board "Player overview", v3): the name and level, the real 3D pip in what they
 ## wear with the record badge, and two tabs. General: the stat tiles and the best time on each level.
-## Outfit: one wardrobe card per slot (Hat, Body, Leaf, Trail, Face, Record, Ability pack), drawn by the
+## Beside the level, how their pip talks; on your own page it is a button that asks Elder's question again
+## (wardrobe_talk.gd). Outfit: one wardrobe card per slot (Hat, Body, Leaf, Trail, Face, Record, Ability pack), drawn by the
 ## Wardrobe's own card (wardrobe_page.gd card_for), without its button. The Extras chip is held back from
 ## this release (cosmetic_catalog.gd HELD_CHIPS), so it has no slot here.
 ##
@@ -22,6 +23,8 @@ const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const RecordPill = preload("res://presentation/kit/record_pill.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
+const Talk = preload("res://presentation/wardrobe_talk.gd")
+const FirstWardrobe = preload("res://services/first_wardrobe.gd")
 const BlockPopup = preload("res://presentation/block_popup.gd")
 const WardrobePage = preload("res://presentation/wardrobe_page.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
@@ -64,6 +67,8 @@ const PANEL_SHARE := 2.0
 ## The stat chips take this many parts of the panel's width to the best times' one.
 const CHIPS_SHARE := 1.0
 const BEST_SHARE := 1.0
+## A best time's row is never shorter than this.
+const BEST_ROW_LEAST := 32.0
 ## A chip's words grow with its height, between these sizes (value, label).
 const VALUE_FONT := Vector2(28.0, 42.0)
 const LABEL_FONT := Vector2(15.0, 21.0)
@@ -88,6 +93,10 @@ var clipboard_copy: Callable = DisplayServer.clipboard_set
 ## () -> Dictionary: what the player wears now ({slot: id}, and "back" for the pack). Only your own page
 ## uses it: the phone knows your wardrobe better than a read kept for ten minutes.
 var own_outfit: Callable
+## How your own pip talks: () -> String, and (mood) -> bool keeping a picked one. Set on your own page alone; anybody
+## else's shows what the server sent, takes no touch and has no way to write a setting.
+var talk_now: Callable
+var pick_talk: Callable
 ## Whether the player is on your friends list (the button reads Friends), and the async actions the flow
 ## passes: add_friend() -> String ("" once the request went, else the line to show, as block_player does), block_player() -> String ("" when blocked, else the line to show),
 ## report_player() opens the report, change_outfit() and share_id() on your own page.
@@ -326,6 +335,9 @@ func _render_meta(_own: bool) -> void:
 		badge.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(GOLD, 17), 14.0, 3.0))
 		badge.add_child(_text(PlayerCopy.PROFILE_LEVEL % str(int(_profile.level)), 20, GOLD_INK, true))
 		_meta.add_child(badge)
+	var mood := _talk_mood()
+	if not mood.is_empty() and FirstWardrobe.offered():
+		_meta.add_child(Talk.pill(mood, _ask_talk if pick_talk.is_valid() else Callable()))
 	if not id_text.is_empty():
 		var tag := Button.new()
 		tag.name = "ProfileId"
@@ -344,6 +356,18 @@ func _render_meta(_own: bool) -> void:
 			if clipboard_copy.is_valid(): clipboard_copy.call(id_text)
 			tag.icon = CHECK_ICON)
 		_meta.add_child(tag)
+
+## The personality the pill names: your own as the phone has it now, else the one the server sent; "" for not known.
+func _talk_mood() -> String:
+	return str(talk_now.call()) if talk_now.is_valid() else str(_profile.get("personality", ""))
+
+func _ask_talk() -> void:
+	if is_instance_valid(_modal) and not _modal.is_queued_for_deletion(): return
+	var keep := func(mood: String) -> bool:
+		if not pick_talk.call(mood): return false
+		_render_meta(true)
+		return true
+	_modal = Talk.card(_root, _talk_mood(), Outfit.from(_worn()), reduced_motion, soundscape, keep)
 
 func _render_actions(own: bool) -> void:
 	_clear(_actions)
@@ -634,6 +658,20 @@ func _best_times() -> Control:
 	column.size_flags_stretch_ratio = BEST_SHARE
 	column.add_theme_constant_override("separation", 4)
 	column.add_child(_text(PlayerCopy.PROFILE_BEST_TIMES.to_upper(), 15, UiTokens.SOFT, true))
+	# Every level's row: they share the height while they fit, and scroll once there are too many.
+	var scroll := ScrollContainer.new()
+	scroll.name = "ProfileBestScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	ThemeRules.touch_scroll(scroll)
+	column.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.name = "ProfileBestRows"
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 4)
+	scroll.add_child(rows)
 	var best: Dictionary = _profile.get("best", {})
 	for key: String in chapter_keys:
 		var item := Registry.descriptor(key)
@@ -641,6 +679,9 @@ func _best_times() -> Control:
 		var row := PanelContainer.new()
 		row.name = "ProfileBest_" + key.get_slice("@", 0)
 		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		row.custom_minimum_size.y = BEST_ROW_LEAST
+		# A drag on a row scrolls the list.
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(ROW_FILL, 12), 14.0, 0.0))
 		var line := HBoxContainer.new()
 		row.add_child(line)
@@ -651,7 +692,7 @@ func _best_times() -> Control:
 		var time := _text(Runs.time_text(ticks) if ticks > 0 else NONE_DASH, 19 if _compact else 21, UiTokens.CREAM if ticks > 0 else Color("6f9488"), true)
 		time.name = "Time"
 		line.add_child(time)
-		column.add_child(row)
+		rows.add_child(row)
 	return column
 
 ## "48 h 12 m", "12 m" or a dash for a player with no time yet.
