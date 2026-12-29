@@ -19,8 +19,9 @@ const FRONT := -70.7
 const ON_DECK := 39.0
 ## Spots on the deck: a line from its far corner to the ladder, a body's width apart, as near that view one as another: nobody
 ## is before another's face, and nobody so near that the words below cover them.
-const WEST_NEAR := [-3.07, 2.0, -1.0]
+const WEST_NEAR := [-3.12, 2.0, -0.97]
 const WEST_FAR := [-3.5, 2.0, -1.6]
+const WEST_BEHIND := [[-2.4, 2.0, -1.6], [-3.12, 2.0, -1.66]]
 const FIRST_SPOT := [-2.62, 2.0, -0.38]
 const SECOND_SPOT := [-2.18, 2.0, 0.24]
 ## Turning points.
@@ -97,8 +98,9 @@ const DATA := {
 		{"do": "wait", "time": 3.2},
 		# From the front, for a talk looks from where the view before it does: so nobody there hides behind another.
 		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "orbit": FRONT, "tilt": 22.0, "time": 1.4},
-		{"do": "walk", "who": "carrier", "to": WEST_FAR, "speed": 1.2},
+		# The other steps out of the way first, and the carrier goes round behind it.
 		{"do": "walk", "who": "other", "to": WEST_NEAR, "speed": 1.2},
+		{"do": "walk", "who": "carrier", "to": WEST_FAR, "via": WEST_BEHIND, "speed": 1.2},
 		{"do": "face", "who": "carrier", "toward": STEPS},
 		{"do": "face", "who": "other", "toward": STEPS},
 		{"do": "wait", "time": 0.8},
