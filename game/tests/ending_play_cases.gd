@@ -124,7 +124,7 @@ func _run() -> void:
 		lost_turn = false
 		await _room()
 	if with_talk:
-		await _room_stage_talk()
+		for confirmed_late: bool in [false, true]: await _room_stage_talk(confirmed_late)
 	print("ENDING PLAY: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -329,7 +329,8 @@ func _room() -> void:
 
 ## A stage's closer leaves the level over the talk about it, and opens it again once the friend has played the next stage's
 ## first turn: Play still brings that talk, in its own stage, then the friend's turn.
-func _room_stage_talk() -> void:
+func _room_stage_talk(confirmed_late: bool) -> void:
+	var label := "room-talk-late" if confirmed_late else "room-talk"
 	var played := Witness.play(FOG, Witness.routes(FOG))
 	if not _check(str(played.error).is_empty(), "room talk: the level plays through (%s)" % played.error): return
 	var stages: Array = played.pairs.map(func(pair: Dictionary) -> Array: return pair.turns)
@@ -351,7 +352,7 @@ func _room_stage_talk() -> void:
 	var closer: String = HOST if closing.player_slot == "p0" else GUEST
 	var friend: String = GUEST if closer == HOST else HOST
 	await sessions[closer].coordinator.refresh()
-	var screen := await _open_screen(FOG, null, sessions[closer], "room-talk")
+	var screen := await _open_screen(FOG, null, sessions[closer], label)
 	screen._begin()
 	for _tick in GUARD:
 		if screen.mode != "watch": break
@@ -364,15 +365,21 @@ func _room_stage_talk() -> void:
 		screen._process(0.1)
 		await process_frame
 	if not _check(screen.mode == "review", "room talk: the stage's last turn reaches its review (%s)" % screen.mode): return
+	server.lose_reply = confirmed_late
 	await screen._accept()
-	_check(screen.level_talk.talking(), "room talk: the stage over, it is talked about (%s)" % screen.mode)
-	screen._pause()
-	screen._back_out()
+	if confirmed_late:
+		_check(await screen.journey.reconcile(), "room talk: Check status confirms the turn")
+		screen._show_ready()
+		_check(screen.mode == "online_waiting" and not screen.level_talk.talking(), "room talk: confirmed late, the friend's turn is waited for (%s)" % screen.mode)
+	else:
+		_check(screen.level_talk.talking(), "room talk: the stage over, it is talked about (%s)" % screen.mode)
+		screen._pause()
+		screen._back_out()
 	await _close(screen)
 	var other: RefCounted = sessions[friend].coordinator
 	if not _check(await other.refresh() and other.my_turn() and await other.commit(stages[1][0]), "room talk: the friend starts the next stage (%s)" % other.last_code): return
 	await sessions[closer].coordinator.refresh()
-	screen = await _open_screen(FOG, null, sessions[closer], "room-talk")
+	screen = await _open_screen(FOG, null, sessions[closer], label)
 	_check(screen.mode == "ready" and not screen.level_talk.talking(), "room talk: opened again, it waits in the lobby (%s)" % screen.mode)
 	screen._begin()
 	if _check(screen.level_talk.talking() and str(screen.sim.snapshot().stage_id) == done, "room talk: Play brings the talk in its own stage (%s)" % screen.mode):
@@ -383,9 +390,18 @@ func _room_stage_talk() -> void:
 			if is_instance_valid(screen.level_talk.shot): screen.level_talk.shot._process(0.1)
 			await process_frame
 		_check(screen.mode == "play" and str(screen.sim.snapshot().stage_id) != done and int(screen.sim.tick) == 0, "room talk: then the next stage starts (%s)" % screen.mode)
+		_check(_stage_marks(screen).is_empty(), "room talk: had, nothing of it is kept (%s)" % str(_stage_marks(screen)))
+		# One a turn that is no longer where the room stands owed goes too.
+		screen.level_talk.run.seen.forget("fog-marsh:stage_done:" + done)
+		screen.level_talk.owe_stage_talk(done, "gone")
+		_check(_stage_marks(screen).size() == 1 and screen._owed_stage().is_empty() and _stage_marks(screen).is_empty(), "room talk: a turn taken back owes nothing (%s)" % str(_stage_marks(screen)))
 	await _close(screen)
 	TalkScript.folder = TalkScript.FOLDER
 	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+
+## The marks of stage talks still to be given.
+func _stage_marks(screen: Node) -> Array:
+	return screen.level_talk.run.seen.levels().filter(func(id: String) -> bool: return ":after:" in id)
 
 ## The closer's phone plays the closing turn and its ending; the friend's phone,
 ## waiting in the room, plays it back, then the same ending and card.
