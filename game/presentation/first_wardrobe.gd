@@ -79,7 +79,7 @@ func _tapped() -> void:
 
 func _main() -> void:
 	if not _answered():
-		# Next while he is still saying hello shows the question first.
+		# Abilities tapped while he is still saying hello shows the question first.
 		if not _asking():
 			_line = _words.hello.size()
 		else: _keep(FirstWardrobe.BACK)
@@ -111,9 +111,7 @@ func _wear(on: bool) -> void:
 func _tab(tab: String) -> void:
 	match tab:
 		"abilities":
-			if not _answered():
-				_line = _words.hello.size()
-				_main()
+			if not _answered(): _main()
 		"talk":
 			if _answered(): _back()
 		"owned": host._toast(PlayerCopy.WARDROBE_NOTHING_OWNED)
@@ -138,10 +136,12 @@ func model() -> Dictionary:
 			"abilities_view": {"status": "", "entries": _cards(worn)},
 			"action": {"label": PlayerCopy.WARDROBE_DONE if worn else PlayerCopy.WARDROBE_WEAR, "lit": worn}})
 		return made
-	var mine := Personality.own(settings)
+	# No pip is picked, and the big one has no name or mood, until the player taps one.
+	var mine := Personality.own(settings) if settings.has(Personality.SETTING) else ""
 	var said: Dictionary = _words.ask if _asking() else _words.hello[_line]
-	made.merge({"guide": said.merged({"sounds": _words.sounds, "waits": not _asking()}), "pip_name": str(Feelings.TEMPERS[mine].name),
-		"pip_pose": Feelings.temper(mine), "action": {"label": PlayerCopy.WARDROBE_NEXT, "lit": true}})
+	made.merge({"guide": said.merged({"sounds": _words.sounds, "waits": not _asking()}), "pip_name": "",
+		"action": {"label": PlayerCopy.WARDROBE_NEXT, "lit": true, "hidden": not _asking()}})
+	if _asking() and not mine.is_empty(): made.merge({"pip_name": str(Feelings.TEMPERS[mine].name), "pip_pose": Feelings.temper(mine)}, true)
 	if _asking(): made.talk = {"answers": _words.answers, "picked": mine}
 	return made
 

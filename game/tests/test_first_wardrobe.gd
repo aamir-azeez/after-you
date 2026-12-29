@@ -123,9 +123,12 @@ func _pages() -> void:
 	_check(model.tab == "talk" and not model.has("talk") and model.guide.text == "Hello there." and model.guide.waits, "Elder says hello first")
 	var words := pages.page().find_child("GuideWords", true, false) as Label
 	_check(Rect2(Vector2.ZERO, pages.page().guide.size).encloses(Rect2(words.position, words.size)), "His words are on the plank from the first frame: %s" % [words.size])
-	_press(pages, "WardrobeAction")
+	var next := pages.page().action_button as Button
+	_check(model.pip_name == "" and next.disabled and next.modulate.a == 0.0, "Nothing to press or name before the question")
+	pages.page().guide_tapped.emit()
+	pages.page().guide_tapped.emit()
 	model = pages.model()
-	_check(model.guide.text == "Which?" and model.talk.picked == Personality.DEFAULT, "Next goes on to the question, today's personality picked")
+	_check(model.guide.text == "Which?" and model.talk.picked == "" and model.pip_name == "" and not next.disabled and next.modulate.a == 1.0, "The question brings Next, with no pip picked")
 	_press(pages, "Answer_calm")
 	_same(Personality.own(app.saves.data.settings), Personality.CALM, "A tap on a pip is kept at once")
 	_same((pages.page().find_child("WardrobeItemName", true, false) as Label).text, "Calm", "and the big pip is that one")
@@ -155,7 +158,7 @@ func _resume() -> void:
 	AbilityState.use_shared(AbilityState.new(directory.path_join("resume.json")))
 	var app := _app()
 	var pages: Pages = await _open(app)
-	_press(pages, "WardrobeAction")
+	pages.page().tab_chosen.emit("abilities")
 	_press(pages, "WardrobeAction")
 	var saved := app.saves.data.duplicate(true)
 	app.queue_free()

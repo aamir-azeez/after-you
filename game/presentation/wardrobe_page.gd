@@ -813,7 +813,10 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 func _show_action(action: Dictionary) -> void:
 	if action.is_empty(): return
 	action_button.visible = true
-	action_button.disabled = false
+	# Hidden keeps its place, so nothing moves when it comes.
+	var hidden := bool(action.get("hidden", false))
+	action_button.disabled = hidden
+	action_button.modulate.a = 0.0 if hidden else 1.0
 	action_button.text = ""
 	ButtonTicks.quiet(action_button, false)
 	var lit := bool(action.get("lit", false))
