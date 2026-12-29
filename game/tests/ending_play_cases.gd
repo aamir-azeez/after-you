@@ -417,7 +417,7 @@ func _room_last_talks() -> void:
 	var turns: Array = []
 	for pair: Dictionary in played.pairs: turns.append_array(pair.turns)
 	var closing: Dictionary = turns.pop_back()
-	var scenes := ["open", "done"].map(func(moment: String) -> Dictionary:
+	var scenes := ["open", "stage_done:" + str(closing.stage_id), "done"].map(func(moment: String) -> Dictionary:
 		return {"trigger": moment, "status": "keep", "when": "A moment.", "lines": [{"speaker": "orange", "mood": "joy", "place": "panel", "text": ["Placeholder."]}]})
 	var file := FileAccess.open(directory.path_join("first_steps.json"), FileAccess.WRITE)
 	file.store_string(JSON.stringify({"id": "first-steps", "scenes": scenes}))
@@ -441,13 +441,15 @@ func _room_last_talks() -> void:
 	for time in ["at first", "after leaving"]:
 		var screen := await _open_screen(PLAIN, null, friend, "last-talks")
 		await _settle(screen)
-		if not _check(screen.level_talk.talking(), "last talks: the room opened %s, the closing talk plays (%s)" % [time, screen.mode]): break
+		if not _check(screen.level_talk.talking() and screen.level_talk.run.on() == "first-steps:stage_done:" + str(closing.stage_id), "last talks: the room opened %s, the last stage's talk plays (%s)" % [time, screen.mode]): break
 		screen._pause()
 		screen._back_out()
 		_check(screen.mode == "complete" and not screen.level_talk.talking() and screen.ending_flow.owed(), "last talks: Back reaches a still card with it owed (%s)" % screen.mode)
 		if time == "after leaving":
 			screen._go_on_to_finale()
 			await _settle(screen)
+			await _hear(screen)
+			_check(screen.level_talk.talking() and screen.level_talk.run.on() == "first-steps:done", "last talks: then the closing talk (%s)" % screen.level_talk.run.on())
 			await _hear(screen)
 			_check(screen.mode == "complete" and not screen.ending_flow.owed(), "last talks: heard, the card comes (%s)" % screen.mode)
 		await _close(screen)
@@ -473,9 +475,10 @@ func _opens_on_card(session: RefCounted, label: String, message: String) -> void
 
 ## The talk on screen, skipped and seen out.
 func _hear(screen: Node) -> void:
+	var heard: String = screen.level_talk.run.on()
 	screen.level_talk.run.skip()
 	for _step in 400:
-		if screen.mode != "talk": return
+		if screen.mode != "talk" or screen.level_talk.run.on() not in ["", heard]: return
 		screen._process(0.1)
 		if is_instance_valid(screen.level_talk.shot): screen.level_talk.shot._process(0.1)
 		await process_frame
