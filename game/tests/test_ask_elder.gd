@@ -710,7 +710,7 @@ func _platform_account() -> void:
 		if back:
 			root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 			for _frame in 3: await process_frame
-			_same([screen.mode, screen.controls.ui.find_child("BuyWait", true, false)], ["play", null], "Back cancels: the turn goes on, not to the lobby")
+			_check(screen.mode == "play" and screen.controls.ui.find_child("BuyWait", true, false) == null, "Back cancels: the turn goes on, not to the lobby")
 		phone.api.held = false
 		await _settled(phone)
 		for _frame in 5: await process_frame
