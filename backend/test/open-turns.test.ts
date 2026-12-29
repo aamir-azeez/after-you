@@ -23,7 +23,7 @@ import { POLLEN_CLIENT, configJson, withConfig } from "./config";
 import { ABILITY_SET_HEADER } from "../src/v2/ability-rooms";
 import { FISH_PAY, catchOf } from "../src/pollen/fishing";
 import { POLLEN_HEADER } from "../src/pollen/routes";
-import type { PollenReceipt } from "../src/pollen/wallet";
+import { applyLedger, type PollenReceipt } from "../src/pollen/wallet";
 import { grantFullJourney } from "./full-journey";
 import { decodeBlob } from "../src/blob-codec";
 import { countingEnv, meterRows } from "./meter";
@@ -1030,13 +1030,16 @@ describe("rooms and the second set of abilities", () => {
     expect((await post(old.room, old.host, await wearing(turns[0], 1, "5"))).status).toBe(200);
   });
 
-  it("pay each member's catches with the stage, once, only while FISH_POLLEN is on", async () => {
+  it("pay each member's catches with the stage, once, only to a Fishing rod's owner and while FISH_POLLEN is on", async () => {
     const start = initial(), price = (slot: string, tick: number) => FISH_PAY.prices[catchOf(start.checkpoint_hash as string, slot, tick)];
     const { turns } = await chain(0, start, 0), first = await wearing(turns[0], 7, "5");
     const last = await wearing(await later(setB, "p0", [first], true, start.checkpoint_hash as string), 7, "9"), end = await closing(setEnd, start, [first, last]);
-    for (const pays of [true, false]) {
+    const own = (account: { player_id: string }) => runInDurableObject(env.PLAYERS.getByName(account.player_id), (_, state) => { applyLedger(state.storage, [{ key: "ability:fishingrod:1", kind: "ability", amount: 0, detail: {} }], Date.now()); });
+    for (const [pays, guestOwns] of [[true, true], [true, false], [false, true]]) {
       features = [...ON, "STAGE_POLLEN", ...(pays ? ["FISH_POLLEN"] : [])];
       const { host, guest, room: made } = await pair();
+      await own(host);
+      if (guestOwns) await own(guest);
       // The numbers go only to a phone that reads the second set, and only while they pay.
       const told = await json<Rec>(ask("/v2/capabilities", "GET", host));
       if (pays) expect(told).toMatchObject({ fish_pay: FISH_PAY }); else expect(told).not.toHaveProperty("fish_pay");
@@ -1046,6 +1049,8 @@ describe("rooms and the second set of abilities", () => {
       const closed = await json<MutationV2 & { pollen: PollenReceipt }>(post(opened.room, guest, last, end));
       const read = await json<{ pollen: { stages: Record<string, PollenReceipt> } }>(ask(`/v2/rooms/${made.room_id}`, "GET", host)), theirs = read.pollen.stages[last.recording_hash as string];
       if (!pays) { expect(closed.pollen).not.toHaveProperty("fish"); expect(theirs).not.toHaveProperty("fish"); continue; }
+      // The guest's phone sent a rod they do not own: it sells nothing, and the host still gets theirs.
+      if (!guestOwns) { expect(closed.pollen).not.toHaveProperty("fish"); expect(theirs.fish).toMatchObject({ earned: price("p0", 5) }); continue; }
       expect(closed.pollen.fish).toEqual({ earned: price("p1", 9), left: FISH_PAY.day - price("p1", 9), game: price("p1", 9), day: expect.any(Number) });
       expect(theirs.fish).toEqual({ earned: price("p0", 5), left: FISH_PAY.day - price("p0", 5), game: price("p0", 5), day: expect.any(Number) });
       const again = await json<{ results: { receipt: PollenReceipt }[] }>(ask("/v1/pollen/turn-claims", "POST", guest, { schema_version: 1, claims: [{ room_id: made.room_id, recording_hash: last.recording_hash }] }));

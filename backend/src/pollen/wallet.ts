@@ -437,6 +437,8 @@ export function creditRepeatPollen(storage: DurableObjectStorage, amount: number
   ensureTables(storage);
   const wallet = current(storage, now, rates);
   wallet.balance += amount; wallet.earned += amount;
+  // A player who only plays solo never credits a turn, so their old solo lines go here.
+  prune(storage, wallet, now, rates);
   save(storage, wallet, now, rates);
   if (line) soloLine(storage, line.run, line.level_id, amount, now);
   return ok(wallet.balance);
