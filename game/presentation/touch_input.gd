@@ -8,6 +8,8 @@ extends RefCounted
 ## therefore get a physical slop, about the size of Android's own, before a
 ## press turns into a scroll.
 
+## A second tap on the same button this soon after the first is the same tap.
+const SAME_TAP_MSEC := 500
 const SCROLL_DEADZONE_SETTING := "gui/common/default_scroll_deadzone"
 ## About 10 dp: Android's touch slop is 8 dp, and a tap on a phone held in two
 ## hands drifts a little further.

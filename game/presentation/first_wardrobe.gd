@@ -13,6 +13,7 @@ const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const Outfit = preload("res://services/outfit.gd")
 const Feelings = preload("res://presentation/feelings.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const TouchInput = preload("res://presentation/touch_input.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const PAGE_PATH := "res://presentation/wardrobe_page.gd"
 const MODE := "first_wardrobe"
@@ -29,6 +30,8 @@ var _words := {}
 ## Which of Elder's hello lines is up; past the last, he asks.
 var _line := 0
 var _view := "you"
+## When the main button last acted: it is Next, Wear and Done in turn, so a double tap must not reach the next one.
+var _acted_at := -TouchInput.SAME_TAP_MSEC
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -78,6 +81,9 @@ func _tapped() -> void:
 	_redraw()
 
 func _main() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _acted_at < TouchInput.SAME_TAP_MSEC: return
+	_acted_at = now
 	if not _answered():
 		# Abilities tapped while he is still saying hello shows the question first.
 		if not _asking():

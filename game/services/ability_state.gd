@@ -216,6 +216,11 @@ func equipped() -> Dictionary:
 	if owned < 1 or (free_level(wearing) < 1 and not bool(scope.get("on", false))): return {}
 	return {"id": wearing, "level": owned}
 
+## Whether a server read or receipt has listed this back item's level for this player (a free level alone does not count).
+func server_owns(server: String, owner: String, back: String) -> bool:
+	var levels: Dictionary = _scope(server, owner).get("levels", {})
+	return not back.is_empty() and int(levels.get(Outfit.back_ability(back), 0)) >= int(back.get_slice(":", 1))
+
 ## The ability back item ("<ability>:<level>", "" for none) the server last confirmed for this player, or null while it was never told
 ## (services/wardrobe_client.gd report_back). Kept with the rest of this file, so a launch asks the server nothing about it.
 func back_told(server: String, owner: String) -> Variant:

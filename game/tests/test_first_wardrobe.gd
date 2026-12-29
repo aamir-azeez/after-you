@@ -111,7 +111,12 @@ func _open(app: App) -> Pages:
 	for _frame in range(4): await process_frame
 	return app.first_opening.pages
 
+## A tap of its own, well after the last one.
 func _press(pages: Pages, button: String) -> void:
+	pages._acted_at = -Pages.TouchInput.SAME_TAP_MSEC
+	_tap(pages, button)
+
+func _tap(pages: Pages, button: String) -> void:
 	(pages.page().find_child(button, true, false) as Button).pressed.emit()
 
 func _pages() -> void:
@@ -135,12 +140,17 @@ func _pages() -> void:
 	_press(pages, "WardrobeKind_hat")
 	_same(app.said, [PlayerCopy.WARDROBE_NOTHING_OWNED], "A tab with nothing says why")
 	_press(pages, "WardrobeAction")
+	_tap(pages, "WardrobeAction")
+	_check(AbilityEquip.equipped().is_empty(), "A double tap on Next does not put Sleep on unseen")
 	model = pages.model()
 	_check(model.tab == "abilities" and model.action.label == PlayerCopy.WARDROBE_WEAR and model.abilities_view.entries[0].level == 1, "Next: the one thing for its back")
 	app.said.clear()
 	pages.page().ability_pick.emit("swap")
 	_same(app.said, [PlayerCopy.LEVEL_NEEDS % 3], "Another one says the level it needs")
 	_press(pages, "WardrobeAction")
+	_tap(pages, "WardrobeAction")
+	for _frame in range(4): await process_frame
+	_check(app.mode == Pages.MODE and app.opened.is_empty(), "A double tap on Wear does not leave for the level")
 	model = pages.model()
 	_check(model.action.label == PlayerCopy.WARDROBE_DONE and model.guide.text == "Worn.", "Wear puts it on, and the button is Done")
 	_same(AbilityEquip.equipped(), {"id": "sleep", "level": 1}, "The level to come wears it")

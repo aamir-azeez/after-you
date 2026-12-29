@@ -108,6 +108,9 @@ var _back_revision := 0
 static var _items_off := ""
 var _back_off := false
 var _back_busy := false
+## The pack refused as not owned ("<server and player>|<pack>") and whether a read had listed it as owned by then.
+var _back_refused := ""
+var _back_refused_listed := false
 ## Whether the server is reached (services/connectivity.gd); tests set their own.
 var connectivity: RefCounted
 
@@ -161,6 +164,10 @@ func report_back() -> Dictionary:
 	var worn: Dictionary = abilities.equipped()
 	var back := Outfit.back_of(str(worn.get("id", "")), int(worn.get("level", 0))) if not worn.is_empty() else ""
 	if (told == null and back.is_empty()) or told == back: return {"ok": true, "code": ""}
+	# Refused as not owned (a server without this free level yet): not sent again until a wallet read lists it (or a new launch).
+	var what: String = abilities.scope_key(str(context.server), str(context.owner)) + "|" + back
+	var listed: bool = abilities.server_owns(str(context.server), str(context.owner), back)
+	if what == _back_refused and listed == _back_refused_listed: return {"ok": false, "code": "not_owned"}
 	if not online(): return {"ok": false, "code": "connection_interrupted"}
 	_back_revision = maxi(_back_revision + 1, int(Time.get_unix_time_from_system() * 1000.0))
 	_back_busy = true
@@ -174,6 +181,9 @@ func report_back() -> Dictionary:
 		return {"ok": true, "code": ""}
 	# A server that does not take it (older, or abilities off) is not asked again this launch; a lost connection is asked again.
 	if int(response.get("status", 0)) in [400, 404, 405, 503]: _back_off = true
+	if str(response.get("code", "")) == "not_owned":
+		_back_refused = what
+		_back_refused_listed = listed
 	return {"ok": false, "code": str(response.get("code", "connection_interrupted"))}
 
 ## Buys `id` (kind "item", "set" or "pack") for the cost the player saw: in

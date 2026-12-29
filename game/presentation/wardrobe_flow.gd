@@ -149,6 +149,8 @@ signal pollen_requested
 signal fruits_requested
 ## The Fruit short card's Get Fruits: open the store on its Fruit packs (only while they sell).
 signal fruits_store_requested
+## The tabs beside the shop's two (All items, Owned): a slot chip leaves any of them.
+const SIDE_TABS := ["orchard", "abilities", "talk"]
 
 var host: Node
 var client: RefCounted
@@ -334,10 +336,9 @@ func refresh() -> void:
 func set_tab(tab: String) -> void:
 	_stop_preview()
 	var shown := model()
-	var inside := str(shown.tab) in ["orchard", "abilities", "talk"]
-	if tab in ["orchard", "abilities", "talk"] and not inside: _shop_tab = str(shown.tab)
+	if tab in SIDE_TABS and not str(shown.tab) in SIDE_TABS: _shop_tab = str(shown.tab)
 	# All items and Owned on the Orchard or Abilities filter that tab (model.ownership) and stay on it.
-	if tab in ["all", "owned"] and inside:
+	if tab in ["all", "owned"] and str(shown.tab) in ["orchard", "abilities"]:
 		_shop_tab = tab
 		_redraw()
 		return
@@ -363,13 +364,13 @@ func show_more(kind: String) -> void:
 static func _buyable_slots(items: Array) -> Array:
 	return Catalog.chips().filter(func(chip: String) -> bool: return items.any(func(entry: Dictionary) -> bool: return bool(entry.sold) and not bool(entry.owned) and Catalog.chip(entry.slot) == chip and entry.currency != FRUITS))
 
-## A slot chip: Hat, Body, Leaf, Trails or Extras. From the Orchard it goes back to the tab the
+## A slot chip: Hat, Body, Leaf, Trails or Extras. From a side tab (SIDE_TABS) it goes back to the tab the
 ## player came from (All items unless they came from Owned).
 func set_kind(kind: String) -> void:
 	if kind != Catalog.chip(Records.SLOT): _stop_preview()
 	var shown := model()
 	_keep_tab(shown)
-	if _tab in ["orchard", "abilities"]:
+	if _tab in SIDE_TABS:
 		_tab = _allowed_tab(_shop_tab if not _shop_tab.is_empty() else "all", bool(shown.all_items), false)
 	_kind = kind if kind in Catalog.chips() or kind == REACTIONS else ""
 	_swapping = false
@@ -748,7 +749,7 @@ func model() -> Dictionary:
 	var talk_on := FirstWardrobe.offered()
 	var tab := _allowed_tab(_tab if not _tab.is_empty() else _start_tab(selling, owns_any), all_items, fruits_on, abilities_on, talk_on)
 	# The slot chips list only slots with something in this tab (in the Orchard, the tab they go back to); a chip with nothing left falls back to the first.
-	var chips_tab := tab if not tab in ["orchard", "abilities", "talk"] else _allowed_tab(_shop_tab if not _shop_tab.is_empty() else "all", all_items)
+	var chips_tab := tab if not tab in SIDE_TABS else _allowed_tab(_shop_tab if not _shop_tab.is_empty() else "all", all_items)
 	# The Orchard's sets: buy offers under All items, the sets the player completed under Owned (the one filter every card goes through).
 	var sets: Array = _orchard_sets(view, owned, offered, look).filter(func(entry: Dictionary) -> bool: return bool(entry.owned) == (chips_tab == "owned")) if fruits_on else []
 	var kinds: Array = []
