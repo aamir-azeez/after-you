@@ -667,6 +667,7 @@ func _best_times() -> Control:
 	ThemeRules.touch_scroll(scroll)
 	column.add_child(scroll)
 	var rows := VBoxContainer.new()
+	rows.name = "ProfileBestRows"
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 4)

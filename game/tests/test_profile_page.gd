@@ -83,6 +83,8 @@ class FlowHost extends Node:
 	var notification_flow := Notices.new()
 	func _paid_content_hidden() -> bool:
 		return false
+	func _relay_identity() -> Dictionary:
+		return {"ready": false}
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -555,7 +557,7 @@ func _touch(control: Control) -> void:
 		event.pressed = pressed
 		event.position = control.get_global_rect().get_center()
 		event.global_position = event.position
-		root.push_input(event)
+		root.push_input(event, true)
 
 ## Your own pill asks Elder's question and keeps a pick once; anybody else's is a label that opens nothing and writes
 ## nothing; with no word from the server there is no pill; and every level's best time can be reached.

@@ -1877,6 +1877,7 @@ func _talk_bubble() -> void:
 		if abilities: state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0}))
 		t.flow.client.abilities = state
 		var keeper := Keeper.new()
+		t.host.saves = SettingsStub.new()
 		keeper.saves = t.host.saves
 		t.host.settings_flow = keeper
 		var backs := [0]

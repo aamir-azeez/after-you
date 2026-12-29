@@ -145,7 +145,7 @@ func _pages() -> void:
 	model = pages.model()
 	_check(model.tab == "abilities" and model.action.label == PlayerCopy.WARDROBE_WEAR and model.abilities_view.entries[0].level == 1, "Next: the one thing for its back")
 	app.said.clear()
-	pages.page().ability_pick.emit("swap")
+	pages.page().item_chosen.emit("swap")
 	_same(app.said, [PlayerCopy.LEVEL_NEEDS % 3], "Another one says the level it needs")
 	_press(pages, "WardrobeAction")
 	_tap(pages, "WardrobeAction")

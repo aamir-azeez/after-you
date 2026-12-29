@@ -212,6 +212,7 @@ const PIP_MAKERS := {
 	"res://presentation/kit/friend_pip.gd": ["dressed", "a room friend's pip in the look TurnLooks last heard (redo requests, the room's friend strip)"],
 	"res://presentation/wardrobe_page.gd": ["preview", "shows each item on the plain pip"],
 	"res://presentation/wardrobe_sheets.gd": ["preview", "the buy sheet shows the item on the plain pip"],
+	"res://presentation/wardrobe_talk.gd": ["preview", "the way of talking shows on a plain pip's face, as drawn on the board"],
 	"res://presentation/pollen_result_line.gd": ["preview", "owner 2026-11-02: the dropped item shows alone on a plain pip"],
 }
 ## A script that reads a player's look.
