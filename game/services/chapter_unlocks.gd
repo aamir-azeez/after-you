@@ -75,6 +75,13 @@ static func chain() -> Array[String]:
 	_build()
 	return _chain.duplicate()
 
+## How many chapters a player can host with a friend, for text that says a number: the whole chain with Full
+## Journey, else the ones neither Full Journey nor Fruits sell.
+static func hostable_count(full_journey: bool) -> int:
+	_build()
+	if full_journey: return _chain.size()
+	return _chain.filter(func(key: String) -> bool: return not _premium[key] and price(key) <= 0).size()
+
 ## The chain key `key` counts for: the offered version of its chapter, joined
 ## by level id as keepsakes join them, so every version (older, superseded or
 ## not yet released) answers as the offered one; "" when outside the chain.

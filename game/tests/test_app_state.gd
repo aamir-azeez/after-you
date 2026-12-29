@@ -10,6 +10,7 @@ const RecoveryDetails = preload("res://services/recovery_details.gd")
 const FakeApi = preload("res://tests/fake_rooms_api.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 const TEST_SAVED_PLAYER := "SSSSSSSSSSSSSSSSSSSSSS"
 const TEST_RECOVERY_PLAYER := "RRRRRRRRRRRRRRRRRRRRRR"
@@ -512,6 +513,8 @@ func _test_hosting_access(app: Node, api: Node) -> void:
 		await app.account_flow.check_hosting_access(hosting_box)
 		var expected := "Full Journey confirmed" if access else "Introductory hosting"
 		_check(_find_label(app.overlay,expected)!=null,"Verified hosting %s shows the correct server result" % str(access))
+		var line: String = PlayerCopy.MAIN_632FFB4BA5D4 if access else PlayerCopy.MAIN_5DCCD071AE03
+		if access or app._play_store_enabled(): _check(_find_label(app.overlay,line % ChapterUnlocks.hostable_count(access))!=null,"Verified hosting %s says how many islands it hosts" % str(access))
 		_check(api.calls[-1].method==HTTPClient.METHOD_GET and api.calls[-1].path=="/v1/entitlement" and api.calls[-1].body.is_empty(),"Hosting check uses the authenticated read endpoint without sending purchase claims")
 	var unknown_responses := [
 		{"ok":true,"data":{"status":"unconfigured","full_journey":false}},
