@@ -2267,6 +2267,8 @@ const MAIN_7EE42FB6B934 := "Deletion on the server is complete. Local photo clea
 const MAIN_7EE42FB6B934_NO_PHOTOS := "Deletion on the server is complete. Local cleanup is unfinished. Your saved identity is kept so you can try again."
 # Clear deleted identity — message
 const MAIN_35527882CDA5 := "Local shared replays and safety settings still need to be cleaned up. Do not remove this identity until you have retried."
+# Deletion that this phone cannot confirm with the server (account_flow.gd _unfinished).
+const ACCOUNT_CLEANUP_UNREACHABLE := "This phone can't reach your account any more. If you use it on another phone, it's still there."
 # Clear deleted identity — message
 const MAIN_949AD8CB8BF2 := "Photos have been cleared, but this device still has to clear its saved online room state."
 const MAIN_949AD8CB8BF2_NO_PHOTOS := "Local data has been cleared, but this device still has to clear its saved online room state."

@@ -793,7 +793,7 @@ func clear_deleted_identity() -> void:
 
 ## A cleanup the server never confirmed says only that this phone is not done.
 func _unfinished(confirmed: String, unreachable: bool) -> String:
-	return PlayerCopy.MAIN_35527882CDA5 if unreachable else confirmed
+	return PlayerCopy.ACCOUNT_CLEANUP_UNREACHABLE if unreachable else confirmed
 
 func _identity_secret_absent() -> bool:
 	var read: Dictionary = await host._await_secret(host.secrets.get_secret("player_identity"))
