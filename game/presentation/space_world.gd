@@ -402,7 +402,7 @@ func _set_cutaway(node: Node, faded: bool) -> void:
 	var how := 0 if not faded else (2 if _deck_hides.get(node, false) else 1)
 	if int(_cut.get(node, 0)) == how: return
 	_cut[node] = how
-	for root: Node3D in [node] + _built_on.get(node, []):
+	for root: Node in [node] + _built_on.get(node, []):
 		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			var under := (node as Node3D).to_local(mesh.global_transform * mesh.get_aabb().get_center()).y < -0.1
 			super._set_cutaway(mesh, how == 2 or (how == 1 and under))
