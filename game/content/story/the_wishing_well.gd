@@ -37,7 +37,7 @@ const DATA := {
 		"well_1": {"on": "pad:bucket-rope"},
 	},
 	"pictures": {
-		"open": [{"kind": "film", "look": "well_film_1", "mark": "m1"}, {"kind": "film", "look": "well_film_2", "at": "m2"}],
+		"open": [{"kind": "film", "look": "well_film_2", "at": "m2"}],
 		"stage_done:go-on-ahead": [{"kind": "window", "look": "window_7"}],
 		"done": [{"kind": "film", "look": "well_film_4", "at": "m3"},
 			{"kind": "film", "look": "well_film_3", "at": "m4"}, {"kind": "film", "look": "well_film_3", "at": "m5"},

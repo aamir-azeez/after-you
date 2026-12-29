@@ -190,7 +190,7 @@ func _on_characters() -> void:
 			var holder := talker.find_child(part, true, false) as Node3D
 			_check(holder.get_parent().name == str(prints[part].on), "%s: %s goes along with its part" % [file, part])
 			var laid: Array = holder.get_children()
-			_check(laid.size() == (2 if prints[part].has("pad") else 1), "%s: %s has its ink and its patch (%d)" % [file, part, laid.size()])
+			_check(laid.size() == 1, "%s: %s has its ink alone (%d)" % [file, part, laid.size()])
 			for mark: MeshInstance3D in laid:
 				var share: float = InkCircle.lay(mark, holder.get_parent(), true).share
 				_check(share >= WHOLE, "%s: %s is wholly on its part (%.2f)" % [file, part, share])
