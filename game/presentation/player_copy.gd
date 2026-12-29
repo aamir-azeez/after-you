@@ -404,9 +404,12 @@ const WARDROBE_PREVIEW := "Preview"
 const WARDROBE_WEARING := "Wearing"
 const WARDROBE_OWNED_TAG := "Yours"
 const WARDROBE_LOCKED := "Opens in the shop after you clear %s."
-const WARDROBE_SET := "%s set"
-## The set offer on a piece's confirm card: the set's name and how many pieces it gives, before its price.
-const WARDROBE_SET_OFFER := "%s, %d pieces for"
+## The Fruit set by what it gives this player (with how many pieces): on its own confirm card, its offer on a piece's
+## card (capitalised, before the price) and the toast once bought.
+const WARDROBE_SET_ALL := "all %d Fruit items"
+const WARDROBE_SET_REST := "the other %d Fruit items"
+const WARDROBE_SET_OFFER := "%s for"
+const WARDROBE_SET_BOUGHT := "%s are yours."
 const WARDROBE_NOTHING_OWNED := "Things you buy or earn show here."
 ## The same on a build without the shop (services/pollen_surfaces.gd).
 const WARDROBE_NOTHING_EARNED := "Things you earn show here."
@@ -714,8 +717,6 @@ const FRUIT_GRANT_NEXT := "From Full Journey.\nNext month: %s Pollen and %s Frui
 
 # Fruit items (Fruits board 4b: presentation/wardrobe_page.gd,
 # wardrobe_flow.gd, wardrobe_sheets.gd). Amounts come in grouped.
-## An Orchard set's name (WARDROBE_SET "%s set"): the Orchard set is every Orchard item.
-const ORCHARD_SETS := {"orchard": "Orchard"}
 ## The short card for Fruits ("You need [Fruit] 20 more."), and its button to the Fruit packs.
 const ORCHARD_SHORT_TITLE := "Not enough Fruits yet"
 const ORCHARD_SHORT_NEED := "You need"

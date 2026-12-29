@@ -1065,18 +1065,29 @@ func _fruit_items() -> void:
 	await t.flow.act("apple_hood")
 	var sheet: Node = t.host.ui.find_child("WardrobeConfirm", true, false)
 	var offer: Button = null if sheet == null else sheet.find_child("WardrobeSetOffer", true, false)
-	_check(offer != null and _texts(offer) == [PlayerCopy.WARDROBE_SET_OFFER % [PlayerCopy.WARDROBE_SET % "Orchard", ORCHARD.size()], "465"], "The piece's confirm card offers the whole set at 465")
+	_check(offer != null and _texts(offer) == ["All %d Fruit items for" % ORCHARD.size(), "465"], "With none owned, the piece's card offers all of them at 465: %s" % [[] if offer == null else _texts(offer)])
 	if offer != null:
 		offer.pressed.emit()
 		await _frames(2)
 		var cards: Array = t.host.ui.get_children().filter(func(node: Node) -> bool: return not node.is_queued_for_deletion())
 		_check(cards.size() == 1 and "465" in _texts(cards[0]) and cards[0].find_child("WardrobeSetOffer", true, false) == null, "It opens the set's own confirm card")
+		_check(cards.size() == 1 and PlayerCopy.WARDROBE_CONFIRM_TITLE % "all %d Fruit items" % ORCHARD.size() in _texts(cards[0]), "which names them the same way: %s" % [[] if cards.is_empty() else _texts(cards[0])])
 	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "spend", "kind": "set", "id": "orchard", "pieces": ORCHARD, "cost": 465.0, "currency": "fruits", "balance": 24000.0, "fruit_balance": 435.0}}]
 	await t.flow.confirm_buy("orchard", 465, "set")
 	var spends: Array = t.fake.sent.filter(func(entry: Dictionary) -> bool: return entry.path == "/v1/pollen/spend")
 	var sent: Dictionary = spends.back().body if not spends.is_empty() else {"kind": "", "id": "", "expected_cost": 0}
 	_check(sent.kind == "set" and sent.id == "orchard" and sent.expected_cost == 465, "Its Buy sends the set at 465")
 	_check(t.flow.model().sets.is_empty() and t.flow.model().balance == 24000 and t.fruits.balance(SERVER, ME) == 435, "The pieces are owned, the Pollen untouched and the Fruits down to 435")
+	_check("All %d Fruit items are yours." % ORCHARD.size() in t.host.toasts, "The toast names them too: %s" % [t.host.toasts])
+	t.host.queue_free()
+	await _frames(2)
+	# Some owned: the offer counts the ones still missing.
+	t = await _orchard_setup(ORCHARD.slice(5), 900)
+	_check(t.flow.model().sets.size() == 1 and t.flow.model().sets[0].name == "the other 5 Fruit items", "With four owned the set is the other 5: %s" % [t.flow.model().sets])
+	await t.flow.act(ORCHARD[0])
+	sheet = t.host.ui.find_child("WardrobeConfirm", true, false)
+	offer = null if sheet == null else sheet.find_child("WardrobeSetOffer", true, false)
+	_check(offer != null and _texts(offer)[0] == "The other 5 Fruit items for", "and the piece's card offers them by that count")
 	t.host.queue_free()
 	await _frames(2)
 	# One piece left: nothing to save on a set, so no offer.

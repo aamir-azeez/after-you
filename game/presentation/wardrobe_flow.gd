@@ -631,6 +631,10 @@ func _open_card(entry: Dictionary, upgrade: bool) -> void:
 	_sheet = weakref(card)
 	if not ability and not bool(entry.get("set", false)): _offer_set(card, id)
 
+## `words` with their first letter large, to start a line.
+static func _capitalised(words: String) -> String:
+	return words.left(1).to_upper() + words.substr(1)
+
 ## The confirm card of a set's piece also offers the set, while two or more of its pieces are missing.
 func _offer_set(card: Control, id: String) -> void:
 	var view := _view()
@@ -639,7 +643,7 @@ func _offer_set(card: Control, id: String) -> void:
 		var missing: Array = Wardrobe.set_pieces(view, offer.id).filter(func(piece: String) -> bool: return not piece in owned)
 		if not id in missing or missing.size() < 2: continue
 		var set_id := str(offer.id)
-		Sheets.add_set_offer(card, PlayerCopy.WARDROBE_SET_OFFER % [offer.name, missing.size()], int(offer.price), str(offer.currency), func() -> void:
+		Sheets.add_set_offer(card, PlayerCopy.WARDROBE_SET_OFFER % _capitalised(str(offer.name)), int(offer.price), str(offer.currency), func() -> void:
 			_close_sheet()
 			act(set_id))
 		return
@@ -694,7 +698,7 @@ func confirm_buy(id: String, cost: int, kind: String = "item") -> void:
 	var code := str(answer.get("code", ""))
 	if answer.get("ok", false):
 		Soundscape.play_on(host, "ui_bought")
-		_toast(PlayerCopy.WARDROBE_BOUGHT % named)
+		_toast(PlayerCopy.WARDROBE_SET_BOUGHT % _capitalised(named) if kind == "set" else PlayerCopy.WARDROBE_BOUGHT % named)
 		# A Fruit item bought: the set's cost for this player changed, and only the server says it (one read).
 		if str((answer.receipt as Dictionary).get("currency", "")) == FRUITS and not _view().get("fruit_sets", {}).is_empty(): await refresh()
 	elif code == "fruits_short" and is_open() and _fruit_balance() < cost:
@@ -999,7 +1003,7 @@ func _set_offers(view: Dictionary, owned: Array, offered: Array) -> Array:
 		# The first piece in each slot (the Apple hood, the Orchard skin, the Apple leaf).
 		for id: String in pieces:
 			if not outfit.has(Catalog.slot(id)): outfit[Catalog.slot(id)] = id
-		sets.append({"id": set_id, "set": true, "name": PlayerCopy.WARDROBE_SET % str(PlayerCopy.ORCHARD_SETS.get(set_id, set_id.capitalize())), "outfit": outfit,
+		sets.append({"id": set_id, "set": true, "name": (PlayerCopy.WARDROBE_SET_ALL if cost.pieces.size() == pieces.size() else PlayerCopy.WARDROBE_SET_REST) % cost.pieces.size(), "outfit": outfit,
 			"price": int(cost.cost), "currency": FRUITS, "owned": false, "sold": true, "locked": false})
 	return sets
 

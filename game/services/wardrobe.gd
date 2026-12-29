@@ -232,8 +232,7 @@ static func sale(view: Dictionary, id: String) -> Dictionary:
 
 ## What Orchard set `set_id` costs this player now, as the server said it
 ## (`fruit_set_costs`, the price the spend checks: the set rule is the server's
-## alone): {currency, pieces (the ones `owned` lacks), full (their own prices
-## added up, for the struck price), cost}. {} when the server gave no cost (every
+## alone): {currency, pieces (the ones `owned` lacks), cost}. {} when the server gave no cost (every
 ## piece owned, an unknown set, a Pollen set, Fruits off) or a piece is not sold
 ## in Fruits (sale), so no set card shows a price the server did not send.
 static func set_cost(view: Dictionary, set_id: String, owned: Array) -> Dictionary:
@@ -241,15 +240,13 @@ static func set_cost(view: Dictionary, set_id: String, owned: Array) -> Dictiona
 	var pieces := set_pieces(view, set_id)
 	if not costs.has(set_id) or not (view.get("fruit_sets", {}) as Dictionary).has(set_id) or pieces.is_empty(): return {}
 	var missing: Array = []
-	var full := 0
 	for id: String in pieces:
 		var sold := sale(view, id)
 		if sold.is_empty() or sold.currency != "fruits": return {}
 		if id in owned: continue
 		missing.append(id)
-		full += int(sold.price)
 	if missing.is_empty(): return {}
-	return {"currency": "fruits", "pieces": missing, "full": full, "cost": int(costs[set_id])}
+	return {"currency": "fruits", "pieces": missing, "cost": int(costs[set_id])}
 
 ## The wallet read's bundles part (only while bundles sell) as kept, or {}.
 static func checked_bundles(value: Variant) -> Dictionary:
