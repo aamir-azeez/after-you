@@ -240,11 +240,10 @@ var _touching := false
 var _met := false
 var _friend_met := Vector2i.ZERO
 ## Squeezing past (_squeeze): whether the pips are on their way through each other now and the way (both
-## world state), and where the live pip stood as its turn began, while it has not stirred from there (else STIRRED).
+## world state), and whether the live pip has stirred: walked by its own stick, or given way to its friend.
 var _squeezing := false
 var _squeeze_way := Vector2i.ZERO
-var _rest_at := STIRRED
-const STIRRED := Vector2i(1 << 30, 0)
+var _stirred := false
 ## _room_past's last answer and all it was worked out from, so a stick held against a friend asks once.
 var _room_asked: Array = []
 ## Quick chat (chat_lines.gd): whether this room records lines (every member's app reads them), and the live pip's lines this turn as [tick, id(, step)].
@@ -358,6 +357,7 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_touching = false
 	_squeezing = false
 	_squeeze_way = Vector2i.ZERO
+	_stirred = false
 	_room_asked = []
 	tick = 0
 	finished = false
@@ -383,7 +383,6 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 		load_world(start.world, int(start.handoff_tick))
 		_friend_cuts = start.get("cuts", {})
 	elif _bonks: _part_at_start()
-	_rest_at = PipContact.at(_players[active_slot])
 	_start_hash = world_hash()
 	if replay_ticks() == 0:
 		_fire_swap()
@@ -514,24 +513,27 @@ func _move_bodies(frames: Dictionary) -> void:
 		var on: Variant = _friend_cuts.get(_squeeze_key(handoff_tick + tick))
 		if on is Array and _drowned.is_empty(): _on_foot({"x": int(on[0]), "z": int(on[1])}, slot)
 		if not _drowned.is_empty(): return
-		if not there and not _squeezing and _comes_onto(yours):
-			if _rests(active_slot): _squeeze(slot, _friend_heading())
-			elif not _knock_off(_friend_heading()): _bonk("aside", active_slot)
+		var stood := PipContact.at(_players[active_slot])
+		if not there and not _squeezing and not _rests(active_slot) and _comes_onto(yours):
+			if not _knock_off(_friend_heading()): _bonk("aside", active_slot)
 		elif _friend_met != Vector2i.ZERO: _give_way(_friend_met)
-		elif not _squeezing and _overlapped(): _make_room(frames)
+		# At rest it stood there in the friend's own turn too, which walked by as near as this.
+		elif not _squeezing and not _rests(active_slot) and _overlapped(): _make_room(frames)
+		if PipContact.at(_players[active_slot]) != stood: _stirred = true
 	# A hop held toward a friend's stone keeps meeting them from a stone away.
 	if _touching and not _met and not PipContact.near(_players.p0, _players.p1, PipContact.PART_CM): _touching = false
 	if _squeezing and _clear_of_each_other(): _squeezing = false
 
 # Squeezing past: a pip at rest (its turn over, or not begun to move) that stands where
-# there is no room to go round it lets the other through.
+# there is no room to go round it lets the other through. A turn and its replay ask the same
+# questions at the same steps (_stops_at_friend), so past a pip at rest it plays back as walked.
 
 ## Whether `slot`'s pip is at rest: the friend once its turn has played out, the live pip
-## until it first stirs, so a turn that squeezed past it plays back past it.
+## until it first stirs (a lift may carry it meanwhile, as it did in the friend's turn).
 func _rests(slot: String) -> bool:
 	var pip: Dictionary = _players[slot]
 	if pip.has("hop") or LowGravity.aloft(pip): return false
-	if slot == active_slot: return _rest_at == PipContact.at(pip)
+	if slot == active_slot: return not _stirred
 	return role != "b" or handoff_tick + tick >= _prior_frames.size()
 
 ## `slot`'s pip starts through the other one, walking `way`: neither is in the other's way
@@ -551,15 +553,13 @@ func _clear_of_each_other() -> bool:
 ## steps with its cuts, and its replay takes them too.
 func _move_you(frame: Dictionary) -> void:
 	var before := PipContact.at(_players[active_slot])
-	if _rest_at != before or int(frame.x) != 0 or int(frame.z) != 0: _rest_at = STIRRED
+	if int(frame.x) != 0 or int(frame.z) != 0: _stirred = true
 	_move(frame, active_slot)
 	var you: Dictionary = _players[active_slot]
 	var after := PipContact.at(you)
 	if _squeezing and _drowned.is_empty() and not you.has("hop"):
 		if after != before: _squeeze_way = after - before
 		elif not bool(frame.action) and _rests(memory_slot) and not _in_goal(you, active_slot): _squeeze_on()
-	# Only a hop its last turn left it in moves a pip that has not stirred.
-	if _rest_at != STIRRED: _rest_at = after
 
 static func _squeeze_key(at: int) -> String:
 	return "squeeze:%d" % at
@@ -692,8 +692,20 @@ func _friend_reach(slot: String, steps: int) -> int:
 	if cut < steps and PipContact.near(_players[slot], _players[active_slot], PipContact.BODY_CM + MOVE_PER_TICK): _bonk("into", slot)
 	return cut
 
+## The one question a walking pip asks before a step `unit` on its way `heading`, live or replayed:
+## whether it stops there, `walked` steps into this tick, at its friend. Only the live pip does; the
+## replay notes that the live pip is in its way (_give_way).
+func _stops_at_friend(slot: String, unit: Vector2i, heading: Vector2i, walked: int) -> bool:
+	if not _walks_into(slot, unit, heading): return false
+	if slot == active_slot:
+		_cuts[tick] = walked
+		_bonk("into", active_slot)
+		return true
+	if _friend_met == Vector2i.ZERO: _friend_met = heading
+	return false
+
 ## Whether `slot`'s pip, walking `heading`, meets the other pip with this step `unit`, or
-## with the hop it would take off on. One at rest with no room to go round it is squeezed past.
+## with the hop it would take off on. One at rest with no room to go round it, is squeezed past.
 func _walks_into(slot: String, unit: Vector2i, heading: Vector2i) -> bool:
 	if unit == Vector2i.ZERO or _squeezing: return false
 	var pip: Dictionary = _players[slot]
@@ -737,8 +749,8 @@ func _hop_end(pip: Dictionary) -> Vector2i:
 	if pip.has("hop"): end[0 if int(pip.hop[0]) != 0 else 1] = int(pip.hop[4])
 	return end
 
-func _friend_on(stone: String) -> bool:
-	return not stone.is_empty() and stone == _stone_under(PipContact.at(_players[memory_slot]))
+func _is_on(slot: String, stone: String) -> bool:
+	return not stone.is_empty() and stone == _stone_under(PipContact.at(_players[slot]))
 
 ## The stone the live pip is on, or springs back to; "" off the stones and while it hops on.
 func _own_stone() -> String:
@@ -750,7 +762,7 @@ func _own_stone() -> String:
 func _comes_onto(yours: String) -> bool:
 	if yours.is_empty(): return false
 	var friend: Dictionary = _players[memory_slot]
-	return _friend_on(yours) or (friend.has("hop") and yours == _stone_under(_hop_end(friend)) and PipContact.near(friend, _players[active_slot], PipContact.BODY_CM))
+	return _is_on(memory_slot, yours) or (friend.has("hop") and yours == _stone_under(_hop_end(friend)) and PipContact.near(friend, _players[active_slot], PipContact.BODY_CM))
 
 func _friend_heading() -> Vector2i:
 	var hop: Array = _players[memory_slot].get("hop", [])
@@ -758,10 +770,6 @@ func _friend_heading() -> Vector2i:
 	if _friend_met != Vector2i.ZERO: return _friend_met
 	var gap := PipContact.at(_players[active_slot]) - PipContact.at(_players[memory_slot])
 	return gap if gap != Vector2i.ZERO else Vector2i(1, 0)
-
-func _stop_at_friend(steps: int) -> void:
-	_cuts[tick] = steps
-	_bonk("into", active_slot)
 
 ## One bonk as the pips meet; the next only once they have parted (PART_CM). `how`:
 ## "into" (`slot` walked into the other), "aside" or "off" (it gives way).
@@ -1430,7 +1438,7 @@ func save_world() -> Dictionary:
 	if _touching: world["touching"] = true
 	if _squeezing: world["squeezing"] = [_squeeze_way.x, _squeeze_way.y]
 	# Only the friend's replay asks whether the live pip has stirred; the next turn starts it afresh.
-	if _bonks and _rest_at == STIRRED and tick < replay_ticks(): world["stirred"] = true
+	if _bonks and _stirred and tick < replay_ticks(): world["stirred"] = true
 	_save_extra(world)
 	return world
 
@@ -1454,7 +1462,7 @@ func load_world(world: Dictionary, handoff: int) -> void:
 	_touching = bool(world.get("touching", false))
 	_squeezing = world.has("squeezing")
 	_squeeze_way = Vector2i(int(world.squeezing[0]), int(world.squeezing[1])) if _squeezing else Vector2i.ZERO
-	_rest_at = STIRRED if world.has("stirred") else PipContact.at(_players[active_slot])
+	_stirred = world.has("stirred")
 	_closing = {}
 	for id: Variant in world.get("closing", {}): _closing[str(id)] = int(world.closing[id]) + tick
 	_load_extra(world)
@@ -1557,11 +1565,12 @@ func _hop_fly(rows: Array, slot: String) -> void:
 	var back := hop.size() > 5
 	hop[2] = tick
 	var target := HopPath.flight(from, to, tick, back)
-	# The friend got to the stone ahead first: the live pip bonks and springs back.
-	var taken := _bonks and slot == active_slot and not back and _friend_on(_stone_under(_hop_end(_players[slot])))
-	if taken and (_squeezing or _rests(memory_slot)):
-		if not _squeezing: _squeeze(slot, Vector2i(int(hop[0]), int(hop[1])))
+	# The other got to the stone ahead first: it lets this one by, or the live pip bonks and springs back.
+	var taken := _bonks and not back and not _squeezing and _is_on(_other(slot), _stone_under(_hop_end(_players[slot])))
+	if taken and _rests(_other(slot)):
+		_squeeze(slot, Vector2i(int(hop[0]), int(hop[1])))
 		taken = false
+	taken = taken and slot == active_slot
 	if taken: _bonk("into", slot)
 	if taken or not _hop_to(slot, axis, target):
 		if not _drowned.is_empty(): return
@@ -1603,15 +1612,9 @@ func _walk_frame(frame: Dictionary, slot: String) -> void:
 		var next := Vector2i(roundi(float(delta.x * index) / steps), roundi(float(delta.y * index) / steps))
 		var unit := next - walked
 		walked = next
-		if close and _walks_into(slot, unit, delta):
-			if slot == active_slot:
-				_stop_at_friend(index - 1)
-				return
-			_friend_met = delta
+		if close and _stops_at_friend(slot, unit, delta, index - 1): return
 		if _try_move(unit, cells, routes, slot): continue
-		if close and slot == active_slot and (_walks_into(slot, Vector2i(unit.x, 0), Vector2i(unit.x, 0)) or _walks_into(slot, Vector2i(0, unit.y), Vector2i(0, unit.y))):
-			_stop_at_friend(index - 1)
-			return
+		if close and (_stops_at_friend(slot, Vector2i(unit.x, 0), Vector2i(unit.x, 0), index - 1) or _stops_at_friend(slot, Vector2i(0, unit.y), Vector2i(0, unit.y), index - 1)): return
 		if unit.x != 0: _try_move(Vector2i(unit.x, 0), cells, routes, slot)
 		if unit.y != 0: _try_move(Vector2i(0, unit.y), cells, routes, slot)
 

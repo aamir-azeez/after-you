@@ -4,8 +4,8 @@ extends SceneTree
 ##   over lets you through, whichever way you come;
 ## - let go halfway and you walk (or hop) on until you stand clear, so nobody ends in the other;
 ## - that turn plays back past you to the same spot while you stand where you were, and nobody falls;
-## - where there is room the friend at rest is as solid as ever, and a pip that has stirred, or
-##   whose turn still plays, bonks and is knocked off as ever.
+## - where there is room the friend at rest is as solid as
+##   ever, and a pip that has stirred, or whose turn still plays, bonks and is knocked off as ever.
 ## The places are looked up in the levels by name, none is told to the rule.
 const Registry = preload("res://services/chapter_registry.gd")
 const PipContact = preload("res://core/physical/pip_contact.gd")
@@ -29,6 +29,8 @@ func _run() -> void:
 	_lets_go()
 	_ends_halfway()
 	_room_stays_solid()
+	_any_angle()
+	_beside_a_lift()
 	_still_moving()
 	_same_from_any_tick()
 	print("PIP SQUEEZE: %d checks, %d failures" % [checks, failures])
@@ -251,6 +253,55 @@ func _room_stays_solid() -> void:
 		var sim: RefCounted = Bonk._begin(level, Bonk._opening(level, place[1], place[2]))
 		_check(_hold(sim, Bonk.EAST, 60) == ["bonk:into:p0"] and Bonk._at(sim, "p0").x < int(place[2][0]) - 45, "Where there is room round a friend it is solid (%s, %s)" % [place, Bonk._at(sim, "p0")])
 
+## The stick held at any angle, sliding along the edges, from the middle and from off it, over
+## narrow floors and one with room, both ways: while you stand where you stood, that turn plays
+## back tick for tick as it was walked, the squeeze's first and last tick included.
+func _any_angle() -> void:
+	var squeezed := 0
+	for width: int in [48, 64, 112]:
+		var level: Dictionary = Bonk._level(width)
+		var edge := width / 2 - PipContact.FOOT_CM
+		for way: int in [1, -1]:
+			for beside: Array in [[0, 0], [edge, -edge], [-edge, 0]]:
+				var opening: Dictionary = Bonk._opening(level, [-160 - 100 * way, beside[0]], [-160, beside[1]])
+				for degrees in range(0, 71, 10) + [45]:
+					var lean := Vector2.from_angle(deg_to_rad(degrees))
+					var stick := {"move_x": lean.x * way, "move_z": lean.y}
+					var first: RefCounted = Bonk._begin(level, opening)
+					var walked := _trace(first, stick, 45) + _trace(first, {}, 20)
+					var second: RefCounted = Bonk._begin(level, opening, [Bonk._turn(first)])
+					var played := _trace(second, {}, walked.size())
+					var parts := 0
+					while parts < mini(walked.size(), played.size()) and walked[parts] == played[parts]: parts += 1
+					if walked.any(func(tick: Array) -> bool: return tick[2]): squeezed += 1
+					_check(played == walked and second._drowned.is_empty(), "%d cm wide, %d degrees off, way %d, %s: it plays back as walked (from tick %d: %s, walked %s)" % [width, degrees, way, beside, parts, played.slice(parts, parts + 1), walked.slice(parts, parts + 1)])
+	_check(squeezed > 60, "And most of them squeezed past (%d)" % squeezed)
+
+## [p0's spot, p1's, whether they squeeze past] after each tick of holding `input`.
+static func _trace(sim: RefCounted, input: Dictionary, count: int) -> Array:
+	var found: Array = []
+	for _tick in range(count):
+		if sim.finished: break
+		sim.step(input)
+		found.append([Bonk._at(sim, "p0"), Bonk._at(sim, "p1"), sim._squeezing])
+	return found
+
+## A lift travelling somewhere does not ask for the way round again each tick, and riding one, as you
+## did in the friend's turn, is not stirring.
+func _beside_a_lift() -> void:
+	var level := Registry.definition("the-falls@1")
+	var held: RefCounted = Bonk._stage("the-falls@1", level, 1, [4500, -500], "loft", [4700, -500])
+	held._decks["wheel"] = {"from": [5553, -350, 440], "done": 0, "ticks": 200}
+	_check(_hold(held, Bonk.EAST, 60) == ["bonk:into:p0"] and held._decks.has("wheel"), "Held against a friend while a lift travels you only bonk")
+	for active: String in ["p0", "p1"]:
+		var rides: RefCounted = Bonk._stage("the-falls@1", level, 1, [5593, -300], "wheel-low", [5593, -300] if active == "p1" else [4700, -500], [], 0, "wheel-low" if active == "p1" else "loft")
+		if rides.active_slot != active: continue
+		for gate: Array in rides._gate_plan:
+			if gate[0] == "wheel-high": gate[1] = null
+			elif gate[0] == "wheel-low": gate[1] = {"pad_id": "gate-board"}
+		rides.step({})
+		_check(str(rides._players[active].surface_id) == "wheel-high" and rides._rests(active), "Carried by a lift you are still at rest (%s)" % rides._players[active])
+
 ## On a narrow bridge: a friend who stands there but whose turn still plays is solid until it is
 ## over, and one who has stirred is knocked off by the replay it would have been safe from.
 func _still_moving() -> void:
@@ -272,6 +323,17 @@ func _still_moving() -> void:
 	var stirred: RefCounted = Bonk._begin(level, spots, [record])
 	_hold(stirred, Bonk.EAST, 2)
 	_check("bonk:off:p1" in _hold(stirred, {}, 60) and stirred.finished and str(stirred._drowned.get("slot", "")) == "p1", "Once you have stirred it knocks you off")
+	# However its stick leans, from out on the bridge.
+	var nearer: Dictionary = Bonk._opening(level, [-260, 0], [-160, 0])
+	for degrees in range(-60, 61, 15):
+		var lean := Vector2.from_angle(deg_to_rad(degrees))
+		var leans: RefCounted = Bonk._begin(level, nearer)
+		_hold(leans, {}, 4)
+		_hold(leans, {"move_x": lean.x, "move_z": lean.y}, 60)
+		var moved: RefCounted = Bonk._begin(level, nearer, [Bonk._turn(leans)])
+		_hold(moved, Bonk.EAST, 2)
+		var heard := _hold(moved, {}, 60)
+		_check("bonk:off:p1" in heard and str(moved._drowned.get("slot", "")) == "p1" and moved._drowned.has("bonked"), "Its stick %d degrees off too (%s, %s)" % [degrees, heard, Bonk._at(moved, "p1")])
 
 ## The saved world holds all of it: a turn taken up from its world at any tick goes on the same.
 func _same_from_any_tick() -> void:

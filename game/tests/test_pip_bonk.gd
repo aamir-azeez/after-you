@@ -141,6 +141,11 @@ static func _hold(sim: RefCounted, input: Dictionary, count: int) -> Array:
 static func _at(sim: RefCounted, slot: String) -> Vector2i:
 	return PipContact.at(sim._players[slot])
 
+## Puts `slot`'s pip somewhere else mid-turn, as if it had walked there.
+static func _put(sim: RefCounted, slot: String, spot: Dictionary) -> void:
+	sim._players[slot].merge(spot, true)
+	sim._stirred = true
+
 static func _turn(sim: RefCounted) -> Dictionary:
 	return JSON.parse_string(JSON.stringify(sim.export_recording()))
 
@@ -217,7 +222,7 @@ func _steps_aside() -> void:
 	for side: int in [-6, 0, 6]:
 		var played := _friend_turn(level, [-600, LANE], [-450, LANE + 80], EAST, 20, 30)
 		var second := _begin(level, played[0], [played[1]])
-		second._players.p1.z = LANE + side
+		_put(second, "p1", {"z": LANE + side})
 		var heard := _hold(second, {}, 50)
 		_check(heard == ["bonk:aside:p1"], "The friend's walk into you is one bonk (%s)" % [heard])
 		_check(_at(second, "p0") == played[2] and second._drowned.is_empty() and not second.finished, "The friend walks its whole way and you never fall")
@@ -227,12 +232,12 @@ func _steps_aside() -> void:
 	slim["obstacles"] = slim.get("obstacles", []) + [{"id": "slim", "surface_id": str(_opening(slim, [-600, LANE], [-450, LANE]).players.p1.surface_id), "rect_cm": [-452, LANE + 20, -448, LANE + 22]}]
 	var round := _friend_turn(slim, [-600, LANE], [-450, LANE + 80], EAST, 20, 30)
 	var blocked := _begin(slim, round[0], [round[1]])
-	blocked._players.p1.z = LANE
+	_put(blocked, "p1", {"z": LANE})
 	_check(_hold(blocked, {}, 50) == ["bonk:aside:p1"] and _at(blocked, "p0") == round[2] and _at(blocked, "p1").y <= LANE - PipContact.BODY_CM, "A slim thing on one side sends you to the other (%s)" % _at(blocked, "p1"))
 	# Against the island's edge the free side is the other one.
 	var played := _friend_turn(level, [-600, -200], [-450, 0], EAST, 20, 30)
 	var edge := _begin(level, played[0], [played[1]])
-	edge._players.p1.z = -205
+	_put(edge, "p1", {"z": -205})
 	_hold(edge, {}, 50)
 	_check(edge._drowned.is_empty() and _at(edge, "p1").y > -200 and _at(edge, "p0") == played[2], "At an edge you step to the side with ground (%s)" % _at(edge, "p1"))
 
@@ -240,7 +245,7 @@ func _wide_bridge() -> void:
 	var level := _level()
 	var played := _friend_turn(level, [-330, 0], [-600, 0], EAST, 20, 40)
 	var second := _begin(level, played[0], [played[1]])
-	second._players.p1.merge({"x": -160, "z": 0, "surface_id": BRIDGE}, true)
+	_put(second, "p1", {"x": -160, "z": 0, "surface_id": BRIDGE})
 	_check(_hold(second, {}, 60) == ["bonk:aside:p1"] and second._drowned.is_empty() and str(second._players.p1.surface_id) == BRIDGE and _at(second, "p0") == played[2], "On a bridge with room for two you step aside on it")
 
 func _narrow_bridge() -> void:
@@ -249,13 +254,13 @@ func _narrow_bridge() -> void:
 		var played := _friend_turn(level, way[1], way[2], way[0], 20, 40)
 		# Standing on it as the friend comes: knocked off.
 		var second := _begin(level, played[0], [played[1]])
-		second._players.p1.merge({"x": -160, "z": 4, "surface_id": BRIDGE}, true)
+		_put(second, "p1", {"x": -160, "z": 4, "surface_id": BRIDGE})
 		var heard := _hold(second, {}, 60)
 		_check(heard == ["bonk:off:p1"] and second.finished and str(second._drowned.get("slot", "")) == "p1" and not second.can_commit(), "On a narrow bridge you are knocked off and the turn ends (%s, %s)" % [heard, second._drowned])
 		_check(second._drowned.get("bonked") == [-160, 32 + PipContact.OVER_CM], "Over the side you stood on (%s)" % [second._drowned.get("bonked")])
 		# Walking at the friend as it comes the other way is the same.
 		var meet := _begin(level, played[0], [played[1]])
-		meet._players.p1.merge({"x": -100 if way[0] == EAST else -220, "z": 0, "surface_id": BRIDGE}, true)
+		_put(meet, "p1", {"x": -100 if way[0] == EAST else -220, "z": 0, "surface_id": BRIDGE})
 		_hold(meet, {}, 28)
 		var met := _hold(meet, WEST if way[0] == EAST else EAST, 40)
 		_check("bonk:off:p1" in met and meet.finished, "Meeting it head on there knocks you off (%s)" % [met])
@@ -269,7 +274,7 @@ func _past_the_mouth() -> void:
 		if bridge.id == BRIDGE: mouth = int(bridge.rect_cm[0])
 	var played := _friend_turn(level, [mouth - 14, -120], [-600, 0], SOUTH, 20, 30)
 	var second := _begin(level, played[0], [played[1]])
-	second._players.p1.merge({"x": mouth + 14, "z": 0, "surface_id": BRIDGE}, true)
+	_put(second, "p1", {"x": mouth + 14, "z": 0, "surface_id": BRIDGE})
 	_check(_hold(second, {}, 60) == ["bonk:aside:p1"] and second._drowned.is_empty() and str(second._players.p1.surface_id) == BRIDGE and _at(second, "p0") == played[2], "You step along the bridge out of its way (%s)" % _at(second, "p1"))
 
 ## Turn of the Tide's aqueduct, islands 64 cm wide: narrow like any bridge.
@@ -284,12 +289,12 @@ func _aqueduct() -> void:
 		_hold(first, {}, 20)
 		_hold(first, way[0], 12)
 		var second := _stage(key, level, 0, spots.p0, way[1], spots.p1, [_turn(first)])
-		second._players[you].merge({"x": way[3][0], "z": way[3][1]}, true)
+		_put(second, you, {"x": way[3][0], "z": way[3][1]})
 		var heard := _hold(second, {}, 60)
 		_check(heard == ["bonk:off:" + you] and second.finished and str(second._drowned.get("slot", "")) == you and second._drowned.get("bonked") == way[4], "On %s you are knocked off over the side (%s, %s)" % [way[1], heard, second._drowned])
 		# Under the rules the level pins the friend still walks through.
 		var before := _stage(key, level, 0, spots.p0, way[1], spots.p1, [], int(level.simulation_version))
-		before._players[you].merge({"x": way[3][0], "z": way[3][1]}, true)
+		_put(before, you, {"x": way[3][0], "z": way[3][1]})
 		_check(_hold(before, way[0], 12).is_empty() and before._drowned.is_empty() and _at(before, friend) == _at(first, friend), "Under the rules from before pips pass there")
 
 	_steps_back(key, level)
@@ -301,7 +306,7 @@ func _steps_back(key: String, level: Dictionary) -> void:
 	_hold(first, {}, 20)
 	_hold(first, NORTH, 16)
 	var second := _stage(key, level, 0, [384, 250], "aq-feeder", [600, 288], [_turn(first)], 0, "aq-span")
-	second._players.p1.merge({"x": 384, "z": 136, "height": first._players.p0.height, "surface_id": "aq-feeder"}, true)
+	_put(second, "p1", {"x": 384, "z": 136, "height": first._players.p0.height, "surface_id": "aq-feeder"})
 	var heard: Array = []
 	while heard.is_empty() and second.tick < 60: heard = _hold(second, {}, 1)
 	_check(heard == ["bonk:off:p1"] and second._drowned.is_empty() and not second.finished and str(second._players.p1.surface_id) == "m-terrace" and _at(second, "p1") == Vector2i(384, 116) and second.bank_tries == 1, "You step back onto the bank (%s, %s, %d tries)" % [heard, second._players.p1, second.bank_tries])
@@ -317,7 +322,7 @@ func _closed_in() -> void:
 		_check(_hold(first, place[4], place[5]).is_empty(), "It meets nobody in its own turn")
 		_hold(first, {}, 30)
 		var second := _stage(place[0], level, 0, place[2], place[1], place[6], [_turn(first)], 0, place[7])
-		second._players.p1.merge({"x": place[3][0], "z": place[3][1], "height": first._players.p0.height, "surface_id": place[1]}, true)
+		_put(second, "p1", {"x": place[3][0], "z": place[3][1], "height": first._players.p0.height, "surface_id": place[1]})
 		var heard := _hold(second, {}, 60)
 		# Walled in on every side: with no island in reach no spot is tried, and with one in reach
 		# that has no spot for you only its nearest few are, each time the friend closes in.
@@ -372,13 +377,13 @@ func _makes_room() -> void:
 	var stood := _at(first, "p0")
 	for spot: Array in [[stood.x + 20, LANE + 38], [stood.x + 45, LANE + 4], [stood.x + 6, LANE - 40]]:
 		var second := _begin(level, opening, [_turn(first)])
-		second._players.p1.merge({"x": spot[0], "z": spot[1]}, true)
+		_put(second, "p1", {"x": spot[0], "z": spot[1]})
 		_hold(second, {}, 50)
 		_check(_at(second, "p0") == stood and _at(second, "p1").distance_to(stood) >= PipContact.BODY_CM and _at(second, "p1").distance_to(stood) < PipContact.PART_CM and second._drowned.is_empty(), "You end beside your friend, not in it (%s, %s)" % [_at(second, "p1"), stood])
 	# Once its turn is over nothing moves you: the next turn plays this one again by its inputs.
 	var late := _begin(level, opening, [_turn(first)])
 	_hold(late, {}, 56)
-	late._players.p1.merge({"x": stood.x + 30, "z": LANE}, true)
+	_put(late, "p1", {"x": stood.x + 30, "z": LANE})
 	_hold(late, {}, 10)
 	_check(_at(late, "p1") == Vector2i(stood.x + 30, LANE), "Past the end of its turn you stay put (%s)" % _at(late, "p1"))
 
@@ -408,7 +413,7 @@ func _stones() -> void:
 	var played := _friend_turn(level, [-330, 0], [-600, 0], EAST, 20, 90)
 	_check(int(played[2].x) > -68, "The friend hops the whole row (%s)" % played[2])
 	var second := _begin(level, played[0], [played[1]])
-	second._players.p1.merge({"x": middle, "z": 0, "surface_id": BRIDGE}, true)
+	_put(second, "p1", {"x": middle, "z": 0, "surface_id": BRIDGE})
 	var heard := _hold(second, {}, 110)
 	_check(heard == ["bonk:off:p1"] and second.finished and str(second._drowned.get("slot", "")) == "p1", "The friend's hop onto your stone knocks you off it (%s, %s)" % [heard, second._drowned])
 
@@ -422,7 +427,7 @@ func _at_the_goal() -> void:
 	_hold(first, WEST, 40)
 	var second := _begin(level, opening, [_turn(first)])
 	var half: Array = [int(goal[0]) + 8, int(goal[1])] if second._near_goal({"x": int(goal[0]) + 8, "z": int(goal[1]), "surface_id": "relay"}, "p1") else [int(goal[0]) - 8, int(goal[1])]
-	second._players.p1.merge({"x": half[0], "z": half[1], "surface_id": "relay"}, true)
+	_put(second, "p1", {"x": half[0], "z": half[1], "surface_id": "relay"})
 	_check(second._near_goal(second._players.p1, "p1"), "The live pip waits on its half of the goal")
 	_hold(second, {}, 70)
 	_check(second._near_goal(second._players.p1, "p1") and second._drowned.is_empty() and _at(second, "p0") == _at(first, "p0"), "The friend walking in never moves you off the goal (%s)" % [_at(second, "p1")])
