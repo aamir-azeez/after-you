@@ -31,14 +31,16 @@ const SOIL := Color("6b5240")
 const TIMBER := Parts.TIMBER
 const ROPE := Parts.ROPE_PALE
 const GOLD := OwnerMark.GOLD
-## The open shaft in the cliff top is the drop mouth plus two centimetres, so no
-## spirit ever stands over open air. The shaft below is wider than the well's walked floor (80 by 96 cm) by the
-## room a pip's body takes past it, so the bucket fits two and nobody's head is in the rock. PIT is the stone
-## under it, its top PIT_DROP (m) below the walked floor, which is the bucket's boards.
+## The open mouth in the cliff top is the drop mouth plus two centimetres, so no spirit ever stands over open air.
 const NOTCH := [1130, -38, 1190, -16]
-const SHAFT := [1080, -80, 1224, 6]
-const PIT := [1072, -84, 1208, 96]
-const PIT_DROP := 0.09
+## The well itself is round and all on one circle about WELL_AT (x, z cm): the drum it stands in, its rim, the shaft in the
+## cliff and the rim let into the cliff's top (assets/models/well_shaft.glb, tools/blender/models/well_shaft.py). It holds the
+## whole walked floor with a pip's body on it, and passes the long stair's side bar in the west. The cliff is cut for it at HOLE.
+const WELL_MODEL := "res://assets/models/well_shaft.glb"
+const WELL_AT := [1172, 0]
+const HOLE := [1084, -86, 1254, 6]
+const WELL_RIM := "WellRim"
+const WELL_COLORS := {"stone": STONE, "stone_dark": STONE_DARK, "rim": Color("cbbea0"), "lid": Color("a07850"), "lid_dark": Color("6b5040")}
 ## The pads at the bottom of the well, one a stage: the bucket on its rope.
 const BUCKET_PADS := ["bucket-rope", "still-holding"]
 const FOLD_RATE := 2.4
@@ -50,28 +52,13 @@ const FOLD_EDGE := 0.34
 const FOLD_TUCK := 0.005
 ## Cliff face dressing keeps this far (m) from a stair's steps.
 const STAIR_CLEAR := 0.05
-## The bucket's middle lies this far (m) in front of the pad's: its rope then hangs clear of a pip coming down the mouth.
-const BUCKET_FRONT := 0.04
-## The kerbs round the bucket: how thick, how high, and how far (m) the west one's middle and the front one's lie past the well's walked floor.
-const KERB := 0.085
-const KERB_FRONT := 0.16
-const KERB_WEST := 0.26
-const KERB_OUT := Vector2(0.405, 0.42)
 ## The rope that holds a folding stair ties to its side bar this far down it, the rope to a crossing this far up its end post.
 const HAUL_AT := 0.6
 const POST_TIE := 0.86
-## The windlass's east post, off the bucket's middle (m), which carries the rope's letter.
-const LETTER_POST := 0.665
 ## The way out of the well (its stair's id), the winch it works, the handle that fits it,
 ## and how many turns the drum makes as the way out winds in.
 const WELL_ROUTE := "well-ladder"
 const WINCH_SPOT := "winch"
-## The way out's landing: this far (m) back under its foot, this far along the climb, this far past
-## each side of the deck; and how far the front rim stops short of the shaft's east edge.
-const LANDING_BACK := 0.10
-const LANDING_LEN := 0.40
-const LANDING_SIDE := 0.07
-const LANDING_CLEAR := 0.04
 ## The way out's four posts stand this far (m) in from the deck's ends, on the deck, not past its ends
 ## where the well's rim and the tower's edge are.
 const POSTS_IN := 0.32
@@ -165,7 +152,6 @@ func build(stage: Dictionary) -> void:
 	# The well's rig (bucket, rope, windlass and kerbs) is the pit pad's own model: it stands
 	# at the foot of the rope-walk and the way out it holds, so no link is drawn to them.
 	var rig: Dictionary = w._model_from()
-	_build_well()
 	if not _bucket_pad.is_empty(): w._model_note(_bucket_pad, rig)
 	_build_winch_house()
 	_tie_cranks(stage)
@@ -189,8 +175,8 @@ func _tie_cranks(stage: Dictionary) -> void:
 			var pivot: Node3D = fold.pivot
 			# The eye sits on the end of the side bar nearer the crank, part way down it for the bucket's rope from above.
 			var free: Vector3 = (fold.free as Vector3) * (HAUL_AT if pad == _bucket else 1.0) + Vector3(float(fold.half) * signf(pad.at.x - pivot.position.x), 0, 0)
-			Parts.ball(pad.ROPE_EYE, Parts.BRASS, free, pivot)
-			var bar: MeshInstance3D = pad.haul(pivot.transform * free, w.terrain) if pad == _bucket else pad.tie_rope(pivot.transform * free, w.terrain)
+			if pad != _bucket: Parts.ball(pad.ROPE_EYE, Parts.BRASS, free, pivot)
+			var bar: MeshInstance3D = pad.haul(pivot.transform * free, w.terrain, pivot, free) if pad == _bucket else pad.tie_rope(pivot.transform * free, w.terrain)
 			bar.name = "CrankRope_" + id
 			_stair_ropes[id] = {"bar": bar, "pad_piece": pad, "local": free, "pad": pad_id}
 			break
@@ -203,8 +189,7 @@ func _haul_crossing(id: String) -> void:
 		var side := Deck.rail_side(float(r[3] - r[1]) / 100.0)
 		var tall := Models.bounds(Deck.MODEL, "bridge_post").end.y
 		var to: Vector3 = w.crossing_pieces[id].deck.position + Vector3(w.crossing_pieces[id].span().x - Deck.POST_OUT, tall * POST_TIE, side)
-		Parts.ball(BucketPad.ROPE_EYE, Parts.BRASS, to, w.terrain)
-		_bucket.haul(to, w.terrain).name = "BucketHaul_" + id
+		_bucket.haul(to, w.terrain, w.terrain, to).name = "BucketHaul_" + id
 		_hauled.append([_bucket_pad, id])
 
 ## The [pad, stair] pairs a crank's own rope shows (the world's shown_links): no link is drawn for them.
@@ -259,9 +244,9 @@ func camera_center(target: Vector3) -> Vector3:
 ## Builds the well's own floors; false for one the world's shore draws.
 func shore(island: Dictionary) -> bool:
 	match str(island.id):
-		"cliff": _build_rock(island, NOTCH, SHAFT)
-		"tower": _build_rock(island, [], [])
-		"well-floor": _build_rock(island, [], [], STONE_DARK, STONE_DARK.darkened(0.1), PIT, PIT_DROP)
+		"cliff": _build_rock(island, HOLE)
+		"tower": _build_rock(island)
+		"well-floor": _build_well(island)
 		_: return false
 	return true
 
@@ -272,47 +257,38 @@ func shore_color(island: Dictionary, color: Color) -> Color:
 static func _garden(island: Dictionary) -> bool:
 	return str(island.get("id", "")).begins_with("garden")
 
-## A raised tier drawn as a solid stone block down past the garden, with the top
-## slab and the body cut separately so the well can be an open-fronted shaft. `stone`: the rectangle it is
-## drawn as instead of the island's own, its top `drop` (m) under the walked floor.
-func _build_rock(island: Dictionary, top_hole: Array, body_hole: Array, top_color: Color = STONE_LIGHT, body_color: Color = STONE, stone: Array = [], drop: float = 0.0) -> void:
+## A raised tier drawn as a solid stone block down past the garden, cut
+## right through at `hole`, where the round well stands (_build_well).
+func _build_rock(island: Dictionary, hole: Array = []) -> void:
 	var raised := Node3D.new()
 	raised.name = "Rock_" + str(island.id)
-	raised.position.y = float(island.get("height_cm", 0)) / 100.0 - drop
+	raised.position.y = float(island.get("height_cm", 0)) / 100.0
 	w.terrain.add_child(raised)
 	raised.set_meta("bounds", island.rect_cm.duplicate())
 	if raised.position.y > 0.5: w._upper_islands.append(raised)
 	var height := raised.position.y
-	var drawn: Array = w.drawn_rect(island) if stone.is_empty() else stone
-	var shape: Array = w.drawn_pieces(island) if stone.is_empty() else [stone]
-	for piece: Array in _cut(shape, top_hole):
-		_slab(piece, -0.20, -0.012, top_color, raised)
+	var shape: Array = w.drawn_pieces(island)
+	for piece: Array in _cut(shape, hole):
+		_slab(piece, -0.20, -0.012, STONE_LIGHT, raised)
 		# The lighter cap ends at the walking surface, so the pair tags and floor
 		# lines lying just over it show; its sides never lie on the slab's
 		# (coplanar faces flicker as the camera moves).
-		_slab(piece, -0.012, 0.0, top_color.lightened(0.12), raised)
-	ContactShadows.ground_cm(raised, _cut(shape, top_hole), 0.0, false)
-	for piece: Array in _cut(shape, body_hole):
-		_slab(piece, -height - 1.45, -0.20, body_color, raised)
-	var r := drawn
+		_slab(piece, -0.012, 0.0, STONE_LIGHT.lightened(CAP_LIGHTER), raised)
+	ContactShadows.ground_cm(raised, _cut(shape, NOTCH if not hole.is_empty() else []), 0.0, false)
+	for piece: Array in _cut(shape, hole):
+		_slab(piece, -height - 1.45, -0.20, STONE, raised)
+	var r: Array = w.drawn_rect(island)
 	var front := float(r[3]) / 100.0
 	# Weathered courses across the visible face; none cross the shaft.
 	for course: float in [-0.45, -0.85, -1.25]:
-		for piece: Array in _cut(shape, body_hole):
+		for piece: Array in _cut(shape, hole):
 			if int(piece[3]) != int(r[3]): continue
 			var width := float(piece[2] - piece[0]) / 100.0
 			w.box(Vector3(width, 0.025, 0.012), STONE_DARK, Vector3(float(piece[0] + piece[2]) / 200.0, course, front + 0.004), raised)
 	w._surface_built(island, raised)
 
-## The z (m) of the front of the rock's drawn pieces of floor `id` at x (m): the
-## face a prop standing at x meets.
-func _rock_front(id: String, x: float) -> float:
-	var front := -INF
-	for island: Dictionary in w.chapter_definition.get("islands", []):
-		if str(island.id) != id: continue
-		for piece: Array in w.drawn_pieces(island):
-			if float(piece[0]) / 100.0 <= x and x <= float(piece[2]) / 100.0: front = maxf(front, float(piece[3]) / 100.0)
-	return front if is_finite(front) else _face_z(id)
+## How much lighter the cliff top's cap is than the slab under it.
+const CAP_LIGHTER := 0.12
 
 ## The z (m) of the rock's drawn front face for floor `id`, read from the same
 ## drawn rectangle `_build_rock` builds, so dressing never guesses where it is.
@@ -341,63 +317,48 @@ func _slab(rect: Array, bottom: float, top: float, color: Color, parent: Node3D)
 	var size := Vector3(float(rect[2] - rect[0]) / 100.0, top - bottom, float(rect[3] - rect[1]) / 100.0)
 	return w.box(size, color, Vector3(float(rect[0] + rect[2]) / 200.0, (top + bottom) * 0.5, float(rect[1] + rect[3]) / 200.0), parent)
 
-func _build_well() -> void:
+## The round well: its drum and rim, the shaft in the cliff behind it, and what the cliff's top has over it.
+func _build_well(island: Dictionary) -> void:
 	var well := Node3D.new()
 	well.name = "OpenWell"
+	well.position = _well_middle()
 	w.terrain.add_child(well)
-	var floor_cm := _floor("well-floor")
-	var right := float(floor_cm[2]) / 100.0 - LANDING_CLEAR
-	# Low kerbs along the front and the west, on the pit's stone; the east side is the way out's landing.
-	# The front one stops short of the way out's foot, so that foot's posts stand clear of it.
-	var west := float(floor_cm[0]) / 100.0 - KERB_OUT.x
-	var south := float(floor_cm[3]) / 100.0 + KERB_OUT.y
-	var corner := west - KERB * 0.5
-	var tall := KERB_FRONT + PIT_DROP
-	w.box(Vector3(right - corner, tall, KERB), STONE_LIGHT, Vector3((corner + right) * 0.5, tall * 0.5 - PIT_DROP, south), well)
-	# The west kerb starts at the rock's drawn front there, not inside the rock.
-	var rock := _rock_front("cliff", west)
-	var end := south - KERB * 0.5
-	tall = KERB_WEST + PIT_DROP
-	w.box(Vector3(KERB, tall, end - rock), STONE_LIGHT, Vector3(west, tall * 0.5 - PIT_DROP, (end + rock) * 0.5), well)
-	_build_landing(well)
-	ContactShadows.raised(well)
+	well.set_meta("bounds", island.rect_cm.duplicate())
+	Models.still(WELL_MODEL, "shaft_base", WELL_COLORS, well).name = WELL_RIM
+	Models.still(WELL_MODEL, "shaft_wall", WELL_COLORS, well)
+	var colors := WELL_COLORS.duplicate()
+	colors["cap"] = STONE_LIGHT.lightened(CAP_LIGHTER)
+	var top := Models.still(WELL_MODEL, "shaft_top", colors, w.terrain, false)
+	top.position = well.position + Vector3(0, w._surface_height("cliff"), 0)
+	w._upper_islands.append(top)
+	ContactShadows.ground_cm(w.terrain, [island.rect_cm], 0.0, false)
+	w._surface_built(island, well)
 
-## The way out's foot stands on a small stone landing flush with the well floor, at the
-## deck's starting height and as wide as the deck, so its two near posts have ground
-## under them rather than the well's rim.
-func _build_landing(parent: Node3D) -> void:
-	for stair: Dictionary in w.chapter_definition.get("stairs", []):
-		if str(stair.id) != WELL_ROUTE: continue
-		var r: Array = w.drawn_rect(stair)
-		var x0 := float(r[0]) / 100.0 - LANDING_BACK
-		var x1 := x0 + LANDING_BACK + LANDING_LEN
-		# It starts where the well floor's drawn slab ends, so the two never overlap.
-		for island: Dictionary in w.chapter_definition.get("islands", []):
-			if str(island.id) == str(stair.from_surface): x0 = maxf(x0, float(w.drawn_rect(island)[2]) / 100.0)
-		var z0 := float(r[1]) / 100.0 - LANDING_SIDE
-		var z1 := float(r[3]) / 100.0 + LANDING_SIDE
-		w.box(Vector3(x1 - x0, 0.20, z1 - z0), STONE_LIGHT, Vector3((x0 + x1) * 0.5, -0.12, (z0 + z1) * 0.5), parent)
+## The middle of the round well on the walked floor (m).
+static func _well_middle() -> Vector3:
+	return Vector3(float(WELL_AT[0]) / 100.0, 0.0, float(WELL_AT[1]) / 100.0)
 
 ## Whether `pad` is the rope at the bottom of the well, which this draws as the bucket.
 static func is_bucket_pad(pad: Dictionary) -> bool:
 	return str(pad.get("surface_id", "")) == "well-floor"
 
-## The rope pad as the bucket the friend stands in (kit/pieces/bucket_pad.gd): it reaches the well floor's east
-## edge, where the way in walks onto its boards, and its windlass stands off the cliff's face over it.
+## The rope pad as the bucket the friend stands in (kit/pieces/bucket_pad.gd): it fills the round well, and its
+## windlass stands on the ends of the rim round the cliff's top.
 ## Visual only: the native pad keeps its 48 cm reach over the whole floor.
 func build_bucket(pad: Dictionary) -> void:
 	var at: Vector3 = w._at(pad)
-	var middle := Vector3(float(_floor(str(pad.surface_id))[2]) / 100.0 - BucketPad.FLOOR.x, at.y, at.z + BUCKET_FRONT)
+	var middle := _well_middle()
 	var top: float = w._surface_height("cliff")
 	_bucket_pad = str(pad.id)
-	_bucket = BucketPad.hang(middle, at, float(pad.radius_cm) / 100.0, top, _rock_front("cliff", middle.x), w.terrain, {"id": _bucket_pad, "owner": str(pad.get("owner_slot", ""))})
+	_bucket = BucketPad.hang(middle, at, top, w.terrain, {"id": _bucket_pad, "owner": str(pad.get("owner_slot", ""))})
 	w.pad_pieces[pad.id] = _bucket
 	w._physical_pads[pad.id] = _bucket.rim
 	w.mark_sound("motion:bucket", _bucket.tub())
 	# Open controls: a bucket either pip may hold carries no owner's mark.
 	if pad.has("owner_slot"): w.owner_marks.mark(str(pad.owner_slot), &"bucket", _bucket_pad, Vector3.ZERO, _bucket.tub())
 	# The bucket fills the well's floor, so its rope's letter hangs on the windlass's post.
-	w.hang_letters([{"ids": BUCKET_PADS, "node": w.terrain, "at": Vector3(middle.x + LETTER_POST, top, middle.z), "post": {"top": top + Models.bounds(BucketPad.MODEL, "lass_frame").end.y - 0.1, "radius": 0.045}}])
+	var posts := Models.bounds(BucketPad.MODEL, "lass_frame")
+	w.hang_letters([{"ids": BUCKET_PADS, "node": w.terrain, "at": Vector3(middle.x + posts.end.x - 0.07, top, middle.z + posts.get_center().z), "post": {"top": top + posts.end.y - 0.1, "radius": 0.05}}])
 
 ## Where an item resting on the well's floor is drawn: on its cradle on the bucket's front rim, in sight of the
 ## camera and out of everybody's way; null for any other place.
@@ -412,7 +373,7 @@ func item_rack(spot: String) -> Variant:
 func spirit_supports() -> Array:
 	if _bucket == null: return []
 	var at: Vector3 = _bucket.root.position
-	return [{"rect": Rect2(Vector2(at.x, at.z) - BucketPad.FLOOR, BucketPad.FLOOR * 2.0), "y": at.y + _bucket.top(), "name": "the bucket"}]
+	return [{"rect": Rect2(Vector2(at.x, at.z) - Vector2.ONE * BucketPad.FLOOR * 0.7, Vector2(BucketPad.FLOOR * 0.7 + BucketPad.NOTCH, BucketPad.FLOOR * 1.4)), "y": at.y + _bucket.top(), "name": "the bucket"}]
 
 ## The level's floors this scenery fits, in cm: the cliff, the tower and every garden.
 func _floor(id: String) -> Array:
@@ -696,7 +657,7 @@ func _dress() -> void:
 	var face := _face_z("cliff")
 	# Sandstone coping and weathered blocks along the cliff face.
 	# The coping sits just under the cliff top and short of its ends.
-	for run: Array in [[west, 11.29], [12.10, 12.31]]:
+	for run: Array in [[west, float(HOLE[0]) / 100.0]]:
 		for span: Array in _less_stairs(run[0], run[1]):
 			w.box(Vector3(span[1] - span[0], 0.07, 0.10), SAND_TRIM, Vector3((span[0] + span[1]) * 0.5, cliff - 0.041, _on_face(face, 0.10)), props)
 	for index in range(26):
@@ -706,22 +667,12 @@ func _dress() -> void:
 		var y := cliff - 0.55 - 0.32 * float(index % 4)
 		w.box(Vector3(0.34 + 0.08 * float(index % 3), 0.18, 0.03), STONE.lightened(0.06 + 0.04 * float(index % 2)), Vector3(x, y, _on_face(face, 0.03)), props)
 	await w._build_step()
-	# Ivy hangs down the face between the stair hinges, and inside the shaft.
+	# Ivy hangs down the face between the stair hinges, none in the well's shaft.
 	for index in range(15):
 		var x := -11.3 + float(index) * 1.55
 		if absf(x - steps_x) < 0.7 or absf(x - stair_x) < 0.7 or (x > 10.9 and x < 12.3): continue
 		if x - 0.2 < west or not _clear_of_cranes(x) or _near_window(x): continue
 		_kit_prop({"kind": "ivy", "length": 55 + 25 * (index % 3), "variant": index}, Vector3(x, cliff - 0.02, face + IVY_OFF), props)
-	# Inside the shaft they lie flatter, so no leaf reaches out over the pad's floor.
-	for shaft: Array in [[90, 1, 11.42], [60, 0, 11.80]]:
-		_kit_prop({"kind": "ivy", "length": shaft[0], "variant": shaft[1]}, Vector3(shaft[2], cliff - 0.22, float(SHAFT[1]) / 100.0 + 0.01), props).scale.z = 0.35
-	await w._build_step()
-	# The notch rim keeps a lighter worn edge so the open mouth reads clearly.
-	# Its top stays between the hatch bars and a spirit's ground shadow
-	# (SpiritVisual.SHADOW_TOP).
-	w.box(Vector3(0.04, 0.03, 0.21), SAND_TRIM, Vector3(11.30, cliff + 0.006, -0.275), props)
-	w.box(Vector3(0.04, 0.03, 0.21), SAND_TRIM, Vector3(11.90, cliff + 0.006, -0.275), props)
-	w.box(Vector3(0.64, 0.03, 0.04), SAND_TRIM, Vector3(11.60, cliff + 0.006, -0.38), props)
 	await w._build_step()
 	# A planted bank behind the cliff: trees, bushes, a bench and lanterns.
 	var bank_cm := int(cliff_rect[2]) - int(cliff_rect[0])

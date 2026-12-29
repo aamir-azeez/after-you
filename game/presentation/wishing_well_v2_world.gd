@@ -64,8 +64,11 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 func spirit_supports() -> Array:
 	return well.spirit_supports()
 
-## The bucket shows where the mouth lands: only the mouth's rails are drawn, no ring at its foot.
-func _rings_drops() -> bool:
+## The round well shows its own mouth and the bucket under it: no rails, ring or dots mark the drop.
+func _marks_drops() -> bool:
+	return false
+
+func _dots_drops() -> bool:
 	return false
 
 func _item_rack(spot: String) -> Variant:
