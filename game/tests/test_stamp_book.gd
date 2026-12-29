@@ -368,6 +368,10 @@ func _room_finish(player: String, duel: bool) -> void:
 	api.joined = true
 	api.player_id = player
 	api.play_to(1, 2)
+	# The phone played in this room, so it kept both stages' turns.
+	var held := OpenTurnStore.new(player, Online.ROOM)
+	for stage in range(Online.FakeApi.TURNS.size()):
+		for name: String in Online.FakeApi.TURNS[stage]: held.keep_turn(stage, Online.FakeApi.fixture(name))
 	api.responder = _serve.bind(api, duel)
 	root.add_child(api)
 	var level := Registry.RELAY.get_slice("@", 0)
