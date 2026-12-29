@@ -2,7 +2,7 @@ extends RefCounted
 ## The stamp keeper's ink, one violet for all of it (INK: prints, pads, the
 ## knob, what is stamped on paper, his footprints). Dressing data rows:
 ##   {"kind": "ink_circle", "at": [x, z], "y": cm, "radius": cm, "tilt": degrees,
-##    "rot": degrees, "variant": n, "pad": a colour under it, where ink alone would hardly show}
+##    "rot": degrees, "variant": n}
 ##   {"kind": "ink_steps", "points": [[x, z], [x, z], ...], "y": cm}
 ## (a row with "at" and no points is a short walk on from there)
 ## "tilt" stands a print up: 0 lies flat facing up, 90 faces +z (a front face);
@@ -25,17 +25,10 @@ const LAID_BANDS := 4
 const LAID_SQUARES := 14
 const PRESS := 0.12
 const PROUD := 0.003
-## The patch of a print with a "pad": how much wider than the print, how finely it is laid, and how much of that height it lies at.
-const PAD_WIDER := 1.24
-const PAD_STEPS := 56
-const PAD_BANDS := 9
-const PAD_LOW := 0.5
 const TURNED := 0.12
 const LAID := &"ink"
 ## The kinds of prop (kit/props.gd) that are one print.
 const PRINTS := ["ink_circle", "stamp_print"]
-## In that mark's variant's place: it is the patch under a print.
-const PAD := -1
 ## The print's line, as a share of its radius, before the uneven pressure.
 const LINE := 0.32
 const DEFAULT_RADIUS_CM := 6.0
@@ -66,14 +59,6 @@ static func build(root: Node3D, spec: Dictionary) -> MeshInstance3D:
 	var mark := _ink(mesh(radius, int(spec.get("variant", 0))), spec, root)
 	mark.rotation.x = deg_to_rad(float(spec.get("tilt", 0.0)))
 	mark.set_meta(LAID, [radius, int(spec.get("variant", 0))])
-	if spec.has("pad"):
-		var flat := PackedVector3Array()
-		var faces := PackedInt32Array()
-		_disc(flat, faces, radius * PAD_WIDER)
-		var pad := _ink(_flat(flat, faces), {"color": spec.pad}, root)
-		pad.transform = mark.transform
-		pad.position -= mark.basis.y * PROUD * (1.0 - PAD_LOW)
-		pad.set_meta(LAID, [radius * PAD_WIDER, PAD])
 	return mark
 
 ## A picture stamp's print, `look` its ink: lying face up, `side` metres square.
@@ -105,7 +90,6 @@ static func stamp(holder: Node3D, onto: Node3D, alone := false) -> float:
 ## hit nothing, and stays flat), "share": how much of it is on something}.
 static func lay(mark: MeshInstance3D, onto: Node3D, alone := false) -> Dictionary:
 	var made: Array = mark.get_meta(LAID)
-	var is_pad := made.size() > 1 and int(made[1]) == PAD
 	var frame := _whole(mark)
 	var parts: Array = []
 	for part: MeshInstance3D in [onto] if alone else _drawn(onto):
@@ -114,9 +98,8 @@ static func lay(mark: MeshInstance3D, onto: Node3D, alone := false) -> Dictionar
 	var print_at := PackedVector3Array()
 	var spare := PackedInt32Array()
 	var on_sheet := PackedVector2Array()
-	var ring := made.size() > 1 and not is_pad
+	var ring := made.size() > 1
 	if ring: _ring(print_at, spare, float(made[0]), float(made[0]) * LINE, float(made[1]) * 2.4, -1, LAID_STEPS, LAID_BANDS)
-	elif is_pad: _disc(print_at, spare, float(made[0]))
 	else: _sheet(print_at, spare, on_sheet, float(made[0]))
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -137,7 +120,7 @@ static func lay(mark: MeshInstance3D, onto: Node3D, alone := false) -> Dictionar
 		if normal.y < 0.0: normal = -normal
 		if not on.is_empty(): on.hits += 1
 		held.append(not on.is_empty() and normal.y > TURNED)
-		vertices.append(best + normal * PROUD * (PAD_LOW if is_pad else 1.0))
+		vertices.append(best + normal * PROUD)
 		normals.append(normal)
 	parts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.hits > b.hits)
 	if parts.is_empty() or parts[0].hits == 0: return {"on": null, "share": 0.0}
@@ -266,13 +249,6 @@ static func _ring(vertices: PackedVector3Array, indices: PackedInt32Array, radiu
 		var out := Vector3(cos(angle), 0.0, sin(angle))
 		for band in range(bands + 1): vertices.append(out * (radius - width * float(band) / float(bands)))
 	_strips(indices, base, steps, bands, gap)
-
-## A round patch in the xz plane, facing up.
-static func _disc(vertices: PackedVector3Array, indices: PackedInt32Array, radius: float) -> void:
-	for step in range(PAD_STEPS + 1):
-		var out := Vector3(cos(TAU * float(step) / PAD_STEPS), 0.0, sin(TAU * float(step) / PAD_STEPS))
-		for band in range(PAD_BANDS + 1): vertices.append(out * radius * (1.0 - float(band) / PAD_BANDS))
-	_strips(indices, 0, PAD_STEPS, PAD_BANDS)
 
 ## The faces between `steps` + 1 spokes of `bands` + 1 points each, from `base` on; none at the step `gap`.
 static func _strips(indices: PackedInt32Array, base: int, steps: int, bands: int, gap := -1) -> void:
