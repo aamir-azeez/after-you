@@ -550,6 +550,8 @@ func _ready() -> void:
 	world.reunion.connect(func():
 		if mode=="home": soundscape.play_reunion())
 	soundscape.listen_to(world,"home")
+	world.big_change_haptic = func(ms: int, amplitude: float):
+		if mode=="home": soundscape.haptic(ms, amplitude)
 	world.load_level(HomeLayout.LEVEL)
 	world.present(HomeLayout.opening(),true)
 	StartupTrace.mark("home_world")

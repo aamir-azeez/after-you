@@ -415,6 +415,7 @@ pip_bonk_routes_2 2
 pip_bonk_routes_3 3
 pip_bonk_routes_4 1
 pip_bonk_walls 2
+pip_life 1
 pip_outfit 1
 pip_school 3
 pip_school_world 3
@@ -615,7 +616,6 @@ story_looks 3
 story_on 1
 story_opening 2
 story_talk_level 3
-talk_replay 3
 story_talk_places 2
 story_talk_places_more 2
 story_talks 2
@@ -628,6 +628,7 @@ talk 1
 talk_actions 2
 talk_camera 2
 talk_level 3
+talk_replay 3
 tap_reliability 1
 tester_switches 2
 tester_switches_screen 2

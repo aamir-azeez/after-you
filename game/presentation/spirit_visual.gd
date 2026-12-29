@@ -744,6 +744,10 @@ func _start_wobble() -> void:
 ## How much faster than life `delta` runs (playback_pace.gd), set by the world: what goes with a line's words takes that off again.
 var pace := 1.0
 
+## Whether it stands, sits or dozes with nothing going on and nothing held over its head (kit/butterflies.gd).
+func calm() -> bool:
+	return motion_blend<0.05 and not hop_busy and hop_lift<=0.0 and _hop_age>=_hop_duration and not _carried and not carrying_seed and throw_age>=THROW_DURATION and _bump_age>=BUMP_DURATION and _bonk_age>=BONK_DURATION and _teeter_age>=TEETER_DURATION and _wake_age>=SpiritIdle.WAKE_DURATION and _hurrah_age<0.0 and _doing.is_empty() and reunion_age>=REUNION_DURATION and celebration_age>=CELEBRATION_DURATION and not is_happy()
+
 func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, moving: Variant = null) -> void:
 	if delta<=0.0:
 		return

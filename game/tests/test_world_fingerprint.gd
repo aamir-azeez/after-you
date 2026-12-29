@@ -4,7 +4,7 @@ extends SceneTree
 ## prove "no visual change". Per node it records the class, the name (engine
 ## counters stripped), visibility, the global transform (mm, 1/1000), meshes,
 ## materials, labels, lights, environment and camera; nodes queued for deletion
-## are skipped. Sibling order does not count: children are hashed as a sorted
+## and the butterflies (kit/butterflies.gd, test_pip_life.gd's) are skipped. Sibling order does not count: children are hashed as a sorted
 ## set. The child-order hash is advisory only and never fails the suite.
 ##
 ## Everything runs synchronously, so no engine frame ticks a world with wall-
@@ -28,6 +28,7 @@ extends SceneTree
 ## fingerprint (one line per node), then diff two dumps to see the exact nodes.
 ## See tests/golden_support.gd to regenerate after an intended visual change.
 const Golden = preload("res://tests/golden_support.gd")
+const Butterflies = preload("res://presentation/kit/butterflies.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Chain = preload("res://tests/chapter_chain.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
@@ -371,7 +372,7 @@ func _node(node: Node, cache: Dictionary, classes: Dictionary, lines: Array, pat
 	var children: Array = []
 	var count := 1
 	for child: Node in node.get_children():
-		if child.is_queued_for_deletion(): continue
+		if child.is_queued_for_deletion() or child.is_in_group(Butterflies.GROUP): continue
 		var entry := _node(child, cache, classes, lines, here)
 		hashes.append(entry.hash)
 		ordered.append(entry.order)

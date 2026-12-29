@@ -215,7 +215,7 @@ static func knob_rows(host: Node) -> Array[Dictionary]:
 		[PlayerCopy.SETTINGS_GROUP_PICTURE, [["full_size", PlayerCopy.SETTINGS_KNOB_FULL_SIZE], ["edges", PlayerCopy.SETTINGS_KNOB_EDGES]]],
 		[PlayerCopy.SETTINGS_GROUP_LIGHT, [["shadows", PlayerCopy.SETTINGS_KNOB_SHADOWS], ["bounce", PlayerCopy.SETTINGS_KNOB_BOUNCE], ["lamps", PlayerCopy.SETTINGS_KNOB_LAMPS]]],
 		[PlayerCopy.SETTINGS_GROUP_WATER, [["water", PlayerCopy.SETTINGS_KNOB_WATER], ["rings", PlayerCopy.SETTINGS_KNOB_RINGS], ["fog", PlayerCopy.SETTINGS_KNOB_FOG]]],
-		[PlayerCopy.SETTINGS_GROUP_MOVING, [["trails", PlayerCopy.SETTINGS_KNOB_TRAILS], ["footprints", PlayerCopy.SETTINGS_KNOB_FOOTPRINTS], ["fireflies", PlayerCopy.SETTINGS_KNOB_FIREFLIES]]],
+		[PlayerCopy.SETTINGS_GROUP_MOVING, [["trails", PlayerCopy.SETTINGS_KNOB_TRAILS], ["footprints", PlayerCopy.SETTINGS_KNOB_FOOTPRINTS], ["fireflies", PlayerCopy.SETTINGS_KNOB_FIREFLIES], ["animals", PlayerCopy.SETTINGS_KNOB_ANIMALS]]],
 		[PlayerCopy.SETTINGS_GROUP_SCENERY, [["tufts", PlayerCopy.SETTINGS_KNOB_TUFTS], ["far_sky", PlayerCopy.SETTINGS_KNOB_FAR_SKY]]],
 	]
 	var result: Array[Dictionary] = []

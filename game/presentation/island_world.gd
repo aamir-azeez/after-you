@@ -110,16 +110,12 @@ var _talks_had: Array = []
 ## Whether the shown stage's are standing already.
 var _dressed_talkers := false
 const Talker = preload("res://presentation/kit/talker.gd")
-## The parts of dressing props that move by themselves and notice a pip (kit/lively.gd).
-var _lively: Array[Node3D] = []
 ## The far things of a space sky and the level's far landmark (kit/far_sky.gd); null until a look or a dressing names some.
 var far_sky: Node3D
-## What lives by itself among all this world shows (a node's "alive" meta: kit/gull.gd, kit/snail.gd).
-var _alive: Array = []
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
-const Lively = preload("res://presentation/kit/lively.gd")
+const PipLife = preload("res://presentation/kit/pip_life.gd")
 const FarSky = preload("res://presentation/kit/far_sky.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
@@ -294,6 +290,7 @@ func apply_graphics_quality(quality: String) -> void:
 	if not is_node_ready(): return
 	relight(_look)
 	SpaceBackdrop.apply_quality(environment, _motion_quality)
+	pip_life.set_quality(_motion_quality)
 	_show_fireflies()
 	for lamp: Node in find_children("*", "OmniLight3D", true, false): (lamp as Light3D).visible = GraphicsPolicy.lamp_pools(_motion_quality)
 
@@ -1370,14 +1367,12 @@ func _process(delta: float) -> void:
 		var ridden := actor.position-previous
 		if low_hops.apply(actor,role,target,weight,delta):
 			# Its ring or disc lies on what is under it, over a plate or stones there.
-			actor.footing=footing_at(actor.global_position)-low_hops.dip(role,actors)
-			actor.advance_motion(LowHops.drift(actor.position-previous-ridden,delta),delta,reduced_motion,false)
+			pip_life.step(role,LowHops.drift(actor.position-previous-ridden,delta),delta,false)
 			continue
 		actor.position=actor.position.lerp(target,weight)
 		if not standing.is_empty(): actor.position=GoesRound.past(previous,actor.position,target,standing,delta,has_floor)
 		if not low_hops.has(role): stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
-		actor.footing=lerpf(actor.footing,footing_at(actor.global_position)-low_hops.dip(role,actors),weight)
-		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
+		pip_life.step(role,actor.position-previous-ridden,delta,_target_walking(role,actor_targets[role],delta),weight)
 	_stick_age+=delta
 	low_hops.mark(actors,delta,reduced_motion)
 	if not (home_view and home_presentation_owner!=0):
@@ -1390,7 +1385,8 @@ func _process(delta: float) -> void:
 	_advance_ambient(delta)
 	advance_backdrop(delta)
 	_advance_camera(delta)
-	if impacts.moving(): impacts.advance(delta)
+	# Home moves its own pips after this and runs the same list then (home_stage.gd).
+	if not (home_view and home_presentation_owner!=0): pip_life.advance(delta)
 
 ## The world's own clock and what only looks alive on it (the shared pieces, the
 ## garden, the fireflies). An ending scene, which owns the frame (the spirits, camera
@@ -1399,6 +1395,7 @@ func _process(delta: float) -> void:
 func advance_ambient(delta: float) -> void:
 	time+=delta
 	_advance_ambient(delta)
+	pip_life.scene_frame(delta)
 
 func _advance_ambient(delta: float) -> void:
 	for piece: RefCounted in crossing_pieces.values():
@@ -1411,9 +1408,7 @@ func _advance_ambient(delta: float) -> void:
 	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
-	_advance_neighbours(delta)
-	_advance_lively()
-	_advance_alive()
+	pip_life.ambient(delta)
 
 ## Everything somebody can walk at that the rules keep nobody out of, for kit/goes_round.gd: [[where, how far it reaches]]: every
 ## character, and the posts and winches while a pip walks.
@@ -1469,28 +1464,6 @@ func has_floor(spot: Vector3) -> bool:
 		var drawn := drawn_rect(surface)
 		return Rect2(drawn[0], drawn[1], drawn[2] - drawn[0], drawn[3] - drawn[1]).has_point(at) and absf(WalkReach.height_at(surface, at) - spot.y * 100.0) < 60.0)
 
-## Everyone by the path that notices the pips.
-func _advance_neighbours(delta: float) -> void:
-	if talkers.is_empty(): return
-	var pips := PackedVector3Array()
-	for actor: SpiritVisual in actors.values():
-		if actor.visible: pips.append(actor.global_position)
-	for talker: Node3D in talkers.values():
-		# Their words and their place's sound go on as ever, however fast the turn plays.
-		talker.advance(delta / maxf(pace.now(), 1.0), pips, reduced_motion)
-		talker.face_to(get_viewport().get_camera_3d())
-
-## Everything by the path that moves by itself and notices the pips.
-func _advance_lively() -> void:
-	if _lively.is_empty(): return
-	if reduced_motion:
-		Lively.still(_lively)
-		return
-	var pips := PackedVector3Array()
-	for actor: SpiritVisual in actors.values():
-		if actor.visible: pips.append(actor.global_position)
-	for cue: String in Lively.advance(_lively, time, pips): Soundscape.play_on(get_parent(), cue)
-
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose
 ## is written IDLE_CARD_HZ times a second, so a calm screen that draws only on
@@ -1543,6 +1516,15 @@ func note_motion(kind: String, id: String, direction: int, animated: bool = true
 
 ## How moments land in this world: shake, dust, squash and buzz (kit/impacts.gd).
 var impacts := Impacts.new(self)
+## Everything show-only that happens to the pips and round them, the same list on Home (kit/pip_life.gd).
+var pip_life := PipLife.new(self)
+
+## A talk or a scene has the picture: what would get in its way keeps off until it is over. Counted, so a talk inside a
+## scene gives it back only when both are done. `all`: a talk's (journey_world.gd puts the bubbles away too).
+var _quiet_for := 0
+func set_ending_quiet(on: bool, _all := false) -> void:
+	_quiet_for = maxi(0, _quiet_for + (1 if on else -1))
+	pip_life.quiet = _quiet_for > 0
 ## The screen's buzz for an impact (Callable(ms, amplitude)): set only by
 ## a screen playing its own turn, live or with its memory, so a replay never
 ## buzzes; unset, nothing buzzes.
@@ -2064,8 +2046,8 @@ func _present_barriers(state: Dictionary) -> void:
 	for event: Variant in route_barriers.present(state):
 		var slot := str(event.get("slot", "")) if event is Dictionary else ""
 		if not actors.has(slot): continue
-		if event.kind == RouteBarriers.EDGE: actors[slot].play_teeter(event.get("push", Vector2.ZERO), reduced_motion)
-		else: actors[slot].play_bump(reduced_motion)
+		if event.kind == RouteBarriers.EDGE: pip_life.teeter(slot, event.get("push", Vector2.ZERO))
+		else: pip_life.bump(slot)
 
 # Where the marks and tags go (kit/owner_mark.gd, kit/pair_tags.gd ask these).
 
@@ -2454,12 +2436,11 @@ func _load_dressing() -> void:
 	_fireflies.clear()
 	_firefly_rests.clear()
 	_bobbing.clear()
-	_lively.clear()
 	_stand_ins.clear()
 	talkers.clear()
 	_dressed_talkers = false
 	_dress_far_sky()
-	_alive.clear()
+	pip_life.forget()
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2747,19 +2728,6 @@ func _advance_fireflies() -> void:
 		multi.set_instance_transform(index, moved)
 		if glow != null and index < glow.instance_count: glow.set_instance_transform(index, moved)
 
-## Has whatever lives in `prop` move from now on, until it is gone or the stage is built again: a dressing prop, an item, a scene's prop.
-func enliven(prop: Node3D) -> void:
-	_lively.append_array(Lively.found(prop))
-	_alive = _alive.filter(is_instance_valid)
-	if prop.has_meta("alive"): _alive.append(prop.get_meta("alive"))
-
-## Living props move only while on screen, and stand still under Reduce motion.
-func _advance_alive() -> void:
-	for bird: Variant in _alive:
-		if not is_instance_valid(bird) or not bird.is_visible_in_tree(): continue
-		if reduced_motion: bird.rest()
-		elif not is_instance_valid(camera) or camera.is_position_in_frustum(bird.global_position): bird.pose_at(time)
-
 ## Where the dressing prop whose "anchor" is `anchor_name` stands (its foot,
 ## in the world's space): an ending scene's origin (services/ending_scene.gd).
 ## null when the shown stage's dressing names none.
@@ -2779,7 +2747,7 @@ func _dressed_prop(prop: Node3D) -> void:
 		prop.set_meta("phase", float(prop.position.x) * 0.9)
 		prop.set_meta("foam", WaterlineFoam.rowboat(prop))
 		_bobbing.append(prop)
-	enliven(prop)
+	pip_life.dressed(prop)
 	if prop.get_meta("dressing_spec", {}).has("stands_for"): _stand_ins.append(prop)
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water
