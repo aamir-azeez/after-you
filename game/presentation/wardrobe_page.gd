@@ -59,6 +59,7 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 const PageMargin = preload("res://presentation/kit/page_margin.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const PageFrame = preload("res://presentation/kit/page_frame.gd")
@@ -496,6 +497,7 @@ func _shop_panel() -> Control:
 	_abilities.pick_pressed.connect(func(id: String) -> void: item_chosen.emit(id))
 	_list.add_child(_abilities)
 	answers = Talk.Answers.new()
+	answers.squeeze()
 	answers.visible = false
 	answers.picked.connect(func(mood: String) -> void: talk_picked.emit(mood))
 	_list.add_child(answers)
@@ -743,6 +745,7 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 		# Spending Fruits waits while a refund left them below zero.
 		action_button.disabled = true
 		_set_note(PlayerCopy.ORCHARD_ERRORS.fruits_blocked)
+	OfflineHold.explain(action_button, _note.text if action_button.disabled else "")
 	action_button.text = ""
 	action_button.tooltip_text = ""
 	if not label.is_empty():
@@ -775,6 +778,7 @@ func _show_action(action: Dictionary) -> void:
 	# Hidden keeps its place, so nothing moves when it comes.
 	var hidden := bool(action.get("hidden", false))
 	action_button.disabled = hidden
+	OfflineHold.explain(action_button, "")
 	action_button.modulate.a = 0.0 if hidden else 1.0
 	action_button.text = ""
 	ButtonTicks.quiet(action_button, false)

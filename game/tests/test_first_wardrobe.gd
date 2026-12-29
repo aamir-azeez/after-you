@@ -147,6 +147,14 @@ func _pages() -> void:
 	pages.page().guide_tapped.emit()
 	model = pages.model()
 	_check(model.guide.text == "Which?" and model.talk.picked == "" and model.pip_name == "" and not next.disabled and next.modulate.a == 1.0, "The question brings Next, with no pip picked")
+	# A phone's bottom inset takes height from the page: the four names stay whole.
+	app.overlay.offset_bottom -= 50.0
+	for _frame in range(4): await process_frame
+	var list := (pages.page().find_child("WardrobeScroll", true, false) as Control).get_global_rect()
+	for answer: Node in pages.page().answers.get_children():
+		var named: float = (answer.get_global_rect().position.y + answer._name.position.y + answer._name.size.y)
+		_check(named <= list.end.y + 0.5, "%s is whole on a short safe height: %s under %s" % [answer.name, named, list.end.y])
+	app.overlay.offset_bottom += 50.0
 	_press(pages, "Answer_calm")
 	_same(Personality.own(app.saves.data.settings), Personality.CALM, "A tap on a pip is kept at once")
 	_same((pages.page().find_child("WardrobeItemName", true, false) as Label).text, "Calm", "and the big pip is that one")

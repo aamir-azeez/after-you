@@ -682,7 +682,7 @@ func _settle() -> void:
 	for frame: int in range(600):
 		var rising := false
 		for center: Node in root.find_children("ModalCenter", "Control", true, false):
-			if (center as Control).position.y != 0.0: rising = true
+			if (center as Control).offset_transform_position.y != 0.0: rising = true
 		if not rising: return
 		await process_frame
 
