@@ -388,7 +388,7 @@ func watch_began(stage_id: String, recording: Dictionary = {}, state: Dictionary
 	_look_about(stage_id)
 	_replay(_watched)
 	cues.rest(state)
-	cues.raise("watch", stage_id)
+	cues.raise("watch", stage_id, int(state.get("turn_number", 0)))
 	cues.story_only = true
 
 func step(state: Dictionary) -> void:
