@@ -42,7 +42,8 @@ const DATA := {
 		"done": [{"kind": "film", "look": "well_film_4", "at": "m3"},
 			{"kind": "film", "look": "well_film_3", "at": "m4"}, {"kind": "film", "look": "well_film_3", "at": "m5"},
 			{"kind": "film", "look": "well_film_3", "at": "m6"}, {"kind": "film", "look": "well_film_3", "at": "m7"},
-			{"kind": "film", "look": "well_film_4", "at": "m8"}, {"kind": "film", "look": "well_film_5", "at": "m9"}],
+			{"kind": "film", "look": "well_film_4", "at": "m8"}, {"kind": "film", "look": "well_film_5", "at": "m9"},
+			{"kind": "film", "look": "well_film_6", "at": "m10"}],
 	},
 	# At the bell both pips are ringing, so the whistle hangs at the ringer's side.
 	"calls": {"stage_done:go-on-ahead": {"whistle": "hangs"}},

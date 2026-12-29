@@ -304,6 +304,9 @@ func play_film(name: String, then: Callable) -> bool:
 		data = data.duplicate(true)
 		data.cast.fallback = talk.friend_slot()
 	if talk == null or not talk.talking(): return _start_film(data, then)
+	if EndingPlayer.go_on(host.world, data):
+		then.call()
+		return true
 	_hold_talk(true)
 	# What it says stays up until nobody sees it go.
 	if is_instance_valid(talk.get("view")): talk.view.visible = true

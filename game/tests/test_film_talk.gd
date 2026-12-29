@@ -6,6 +6,7 @@ const Journey = preload("res://services/relay_journey.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
+const EndingPlayer = preload("res://presentation/ending_player.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
@@ -15,6 +16,7 @@ const FRAME := 1.0 / 30.0
 const CAST := {"holds": "", "fallback": "p0"}
 const ELDER := {"elder": {"shape": "placed", "talker": "elder"}}
 const WAVE := {"cast": CAST, "film": true, "props": ELDER, "steps": [{"do": "camera", "who": "other", "size": 3.0, "time": 0.4}, {"do": "actor", "id": "elder", "clip": "joy", "for": 0.8}, {"do": "wait", "time": 0.8}]}
+const GOES_ON := {"cast": CAST, "film": true, "goes_on": true, "keeps": true, "origin": "level", "props": ELDER, "walks": {"elder": [[0.5, 0, 0], 1.0, [0, 0, 0]]}, "runs_off": {"elder": [[1.0, 0, 0], 2.0]}, "steps": [{"do": "wait", "time": 0.4}]}
 const ENDING := {"cast": CAST, "props": ELDER, "steps": [{"do": "talk", "id": "before_ending"}, {"do": "wait", "time": 0.4}, {"do": "talk", "id": "desk"}, {"do": "hurrah", "who": "both"}, {"do": "wait", "time": 1.7}]}
 const WORDS := {"id": "first-steps", "cast": {"elder": {"*": {"at": [-350, -175], "yaw": 17}}}, "scenes": [
 	{"trigger": "open", "lines": [{"speaker": "elder", "mood": "joy", "place": "panel", "text": ["One."]}, {"picture": "A wave.", "kind": "film", "look": "wave"}, {"speaker": "elder", "mood": "joy", "place": "panel", "text": ["Two."]}]},
@@ -74,6 +76,18 @@ func _level(reduced: bool) -> void:
 	var camera: Camera3D = screen.world.camera
 	var stood := [camera.transform, camera.size]
 	_check(talk.talking() and str(talk.run.line().get("id", "")) == "open.0", "It opens with its talk")
+	_check(not EndingPlayer.go_on(screen.world, GOES_ON), "With no view kept, a film that goes on from one is played")
+	var kept := Camera3D.new()
+	screen.world.add_child(kept)
+	kept.set_meta("lens", kept)
+	kept.add_to_group(EndingPlayer.STILL)
+	var elder: Node3D = screen.world.talkers.elder
+	var elder_at := elder.transform
+	_check(EndingPlayer.go_on(screen.world, GOES_ON) and elder.walking() and elder.is_in_group(EndingPlayer.Talker.RUNS_OFF), "with one, only its characters set off")
+	EndingPlayer.restore_talk_left(self)
+	_check(not elder.walking() and get_nodes_in_group(EndingPlayer.STILL).is_empty(), "until the talk is over")
+	elder.transform = elder_at
+	elder.stand()
 	_talk_until(talk, func() -> bool: return flow.playing())
 	_film_until(flow, func() -> bool: return true)
 	var lens: Camera3D = talk.shot.camera if talk.shot.get("camera") is Camera3D else null
@@ -83,6 +97,13 @@ func _level(reduced: bool) -> void:
 	_film_until(flow, func() -> bool: return false)
 	_check(not flow.playing() and screen.mode == LevelTalk.MODE and talk.view.visible and str(talk.run.line().get("id", "")) == "open.2", "Then the talk goes on where it was (%s, %s)" % [screen.mode, talk.run.line().get("id", "")])
 	_check(not camera.current and (lens == null or lens.current) and camera.transform.is_equal_approx(stood[0]) and is_equal_approx(camera.size, stood[1]), "through its own camera, the level's back in its place")
+	_talk_until(talk, func() -> bool: return talk.shot.staying())
+	_check(talk.talking() and not talk.run.running and not talk.view.panel._open and screen.mode == LevelTalk.MODE and not camera.current, "The last words gone, the view stays a moment")
+	talk.pause()
+	_check(not talk.shot.is_processing(), "A pause holds that too")
+	talk.resume()
+	_talk_until(talk, func() -> bool: return not talk.shot.staying())
+	_check(talk.talking() and talk.shot._leaving >= 0.0, "A tap cuts it short, and the camera goes back")
 	_talk_until(talk, func() -> bool: return not talk.talking())
 	_check(screen.mode == "play" and camera.current, "The talk over, the turn starts (%s)" % screen.mode)
 	screen.chapter = screen.chapter.duplicate()

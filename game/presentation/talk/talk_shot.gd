@@ -11,6 +11,7 @@ const Badges = preload("res://presentation/kit/badges.gd")
 const Stock = preload("res://presentation/talk/talk_stock.gd")
 const Room = preload("res://presentation/talk/talk_room.gd")
 const View = preload("res://presentation/talk/talk_view.gd")
+const Talker = preload("res://presentation/kit/talker.gd")
 const TOGETHER := 4.2
 ## The level's own view backs off by this much at most to show everybody of a talk, and shows them this share of the screen in
 ## from its sides and its top, where Skip and Pause are. Rather than have somebody behind the sticker on the panel it backs off more.
@@ -22,6 +23,14 @@ const UNDER_ANSWERS := 0.46
 const GLIDE := 1.1
 const CLOSE_IN := 0.8
 const BACK := 0.9
+## The way back from so far off that the level's own view had none of it.
+const FAR_BACK := 1.5
+## The last beat of a talk: its words are gone and the view stays on whoever spoke, this long (s) with a stage or the level
+## over, or in the middle of play. It stays so much longer at most for an action that is not over, or for somebody who runs off.
+const STAYS_OVER := 1.0
+const STAYS := 0.4
+const STAYS_FOR_ACT := 0.8
+const STAYS_FOR_RUN := 1.6
 const PIP_TALL := 1.0
 ## How tall (m) a view two pips share is, about.
 const SHARED_TALL := 3.0
@@ -189,6 +198,12 @@ var _ahead := 0.0
 ## How far down the level's camera looks, for a glance.
 var _down := deg_to_rad(PITCH)
 var _leaving := -1.0
+## The last beat is on (stay()): how long it lasts, how long it has, and what comes after it. 0 for none.
+var _stays := 0.0
+var _stayed := 0.0
+var _after_stay: Callable
+## Seconds the way back takes.
+var _way_back := BACK
 var _done: Callable
 var _hurry := 1.0
 ## Seconds a talk that kept the level's camera stays after its last word, for a plank that has to fall.
@@ -1136,11 +1151,37 @@ func _look_back() -> void:
 	_to(_glanced_from[0], CLOSE_IN, true)
 	_strayed = _glanced_from[1]
 
-## Everyone goes home and the camera with them, then `done`. `now`: the talk was skipped, so it is quick.
 ## Pip `id` walks to `at` as the talk closes, unless it is on its way home from farther back already.
 func send_home(id: String, at: Vector3) -> void:
 	if not _homes.has(id): _homes[id] = at
 
+## The last beat of a talk: `seconds` on the view as it is, then `then`, once.
+func stay(seconds: float, then: Callable) -> void:
+	_stays = seconds
+	_stayed = 0.0
+	_after_stay = then
+
+func staying() -> bool:
+	return _stays > 0.0
+
+## Over now: its time is up, or somebody tapped.
+func end_stay() -> void:
+	if not staying(): return
+	_stays = 0.0
+	var then := _after_stay
+	_after_stay = Callable()
+	then.call()
+
+## The seconds a last beat goes on past its own, for what somebody here is in the middle of.
+func _stays_for() -> float:
+	var longest := 0.0
+	for figure: Variant in _all.values():
+		if not is_instance_valid(figure): continue
+		if figure.is_in_group(Talker.RUNS_OFF) and figure.walking(): return STAYS_FOR_RUN
+		if figure.has_method("acting") and figure.acting(): longest = STAYS_FOR_ACT
+	return longest
+
+## Everyone goes home and the camera with them, then `done`. `now`: the talk was skipped, so it is quick, and at once from far off.
 func close(now: bool, done: Callable) -> void:
 	_done = done
 	_speaker = ""
@@ -1150,7 +1191,11 @@ func close(now: bool, done: Callable) -> void:
 	for figure: Variant in _figures.values():
 		if is_instance_valid(figure) and "attend" in figure: figure.attend = Vector3.INF
 	_leaving = 0.0
-	if _lens != null: _to(TalkCamera.of_ortho(_own), BACK / _hurry)
+	_way_back = BACK / _hurry
+	if _lens == null: return
+	var home := TalkCamera.of_ortho(_own)
+	if not now and _lens.far_from(home, _aspect()): _way_back = FAR_BACK
+	_to(home, _way_back, not now)
 
 ## A small shake of the talk's camera, `gain` strong (kit/big_change.gd); false when the level's own is looking.
 func kick(gain: float) -> bool:
@@ -1188,9 +1233,12 @@ func _process(delta: float) -> void:
 				_soft = true
 		elif _lens != null and _lens.arrived(): _held += delta
 		_face()
+		if staying():
+			_stayed += delta
+			if _stayed >= _stays and _stayed >= _stays + _stays_for(): end_stay()
 		return
 	_leaving += delta
-	if not _walks.is_empty() or _leaving < (linger if reduced or _lens == null else BACK / _hurry): return
+	if not _walks.is_empty() or _leaving < (linger if reduced or _lens == null else _way_back): return
 	_finish()
 
 ## Everyone looks at who speaks, or at what their voice comes out of, and that one at whoever it speaks with, never away from the camera.

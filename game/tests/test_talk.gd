@@ -229,6 +229,20 @@ func _walker() -> void:
 		else:
 			for _step in 120: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
 		_check(not crab.walking() and crab.position.distance_to(Vector3(-0.4, 0, 0)) < 0.05 and not crab.is_in_group(Talker.MARCHING), "Ended on its way back, it stands at the march's end (%s, settled %s)" % [crab.position, settled])
+	# Sent off as the last line is over it runs there out of its march; skipped or left, it is there already.
+	for heard: bool in [true, false]:
+		crab.position = Vector3.ZERO
+		crab.walk_to(Vector3(0.4, 0, 0), Talker.WALK, Vector3(-0.4, 0, 0))
+		crab.will_run_off(Vector3(-1.5, 0, 0), Talker.WALK * 3.0)
+		_check(crab._back != Vector3.INF, "Until then it marches on")
+		if heard:
+			crab.run_off()
+			_check(crab._clip.begins_with("scuttle"), "It runs (%s)" % crab._clip)
+			for _step in 6: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+		EndingPlayer.restore_talk_left(self, walks if heard else Callable())
+		_check(crab.walking() == heard and not crab.is_in_group(Talker.RUNS_OFF), "The talk closes (%s)" % heard)
+		for _step in 240: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+		_check(crab.position.distance_to(Vector3(-1.5, 0, 0)) < 0.05, "and it is where it ran to (%s)" % crab.position)
 	# A wide low face is lost to the camera sooner than a pip's, so its file says how far it turns to somebody at most.
 	var shot := TalkShot.new()
 	var turned := func(most: float) -> float: return rad_to_deg(Vector3(0, 0, 1).signed_angle_to(shot.seen_from("crab", Vector3.ZERO, Vector3(9, 0, 0), most), Vector3.UP))

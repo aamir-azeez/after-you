@@ -1067,7 +1067,7 @@ func visit(arrival: CanvasLayer, line: Dictionary) -> void:
 	_visit_lines = _spoken([line])
 	_open(_visit_lines, true)
 	view.sticker.modulate.a = 0.0
-	view.arriving = arrival.skip
+	view.instead = arrival.skip
 	if not arrival.elder_coming.is_connected(_visitor_coming):
 		arrival.elder_coming.connect(_visitor_coming)
 		arrival.ready_to_talk.connect(_visitor_there)
@@ -1091,7 +1091,7 @@ func _visitor_coming() -> void:
 func _visitor_there() -> void:
 	if view != null:
 		view.sticker.modulate.a = 1.0
-		view.arriving = Callable()
+		view.instead = Callable()
 	_end_arrival()
 
 func _end_arrival() -> void:
@@ -1384,7 +1384,7 @@ func _call_first(line: Dictionary) -> bool:
 	if way == "hangs" or by == null or not _pips_here().has(by): by = _pip(_live)
 	if by == null: return false
 	_waits = line
-	view.arriving = whistle().skip
+	view.instead = whistle().skip
 	if not _whistle.tooted.is_connected(_call_shows):
 		_whistle.tooted.connect(_call_shows)
 		_whistle.answered.connect(_call_answered)
@@ -1405,7 +1405,7 @@ func _call_shows() -> void:
 	if view != null and not _look_due().is_empty(): _open_window(_look_due())
 
 func _call_answered() -> void:
-	if view != null: view.arriving = Callable()
+	if view != null: view.instead = Callable()
 	var line := _waits
 	_waits = {}
 	if not line.is_empty() and is_same(run.line(), line): _line_up(line, run.replies())
@@ -1576,6 +1576,16 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 		_restore()
 		host._leave()
 		return
+	# Nobody is here to look at once a visitor's plank goes down.
+	if _skipped or _visiting: return _go_home()
+	# The words go; the view stays with whoever said the last of them, and only then goes back.
+	view.rest()
+	view.instead = shot.end_stay
+	for node: Node in host.get_tree().get_nodes_in_group(TalkShot.Talker.RUNS_OFF): node.run_off()
+	shot.stay(TalkShot.STAYS_OVER if _played_out and not _in_scene() else TalkShot.STAYS, _go_home)
+
+## The talk's last beat is over, or it was skipped: everybody and the camera go back, then what comes next.
+func _go_home() -> void:
 	acts.stop()
 	_hush_picture()
 	_settle(_told)
@@ -1614,6 +1624,7 @@ var _told: Array = []
 func skip() -> void:
 	_skipped = true
 	if run.running: run.skip()
+	elif is_instance_valid(shot) and shot.staying(): shot.end_stay()
 	elif is_instance_valid(_arrival): _ended(false, {})
 	_skipped = false
 

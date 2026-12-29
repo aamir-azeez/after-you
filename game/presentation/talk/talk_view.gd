@@ -55,8 +55,9 @@ var there: Callable
 ## The actions of the line up (talk_acts.gd), when it has any.
 var acts: RefCounted
 var _tapped := false
-## While whoever speaks is still on the way (level_talk.gd visit()): what a tap does instead.
-var arriving: Callable
+## What a tap does instead while there is nothing to read: whoever speaks is still on the way (level_talk.gd visit()), or the
+## last words are gone (level_talk.gd _ended()).
+var instead: Callable
 
 func _init() -> void:
 	name = "TalkView"
@@ -181,7 +182,7 @@ func _end_beat() -> void:
 ## A tap: the rest of the letters at once, then the next line. A question waits for its answer.
 func tapped() -> void:
 	if _held or _closing: return
-	if arriving.is_valid(): arriving.call()
+	if instead.is_valid(): instead.call()
 	elif _beat > 0.0:
 		# Cut short: whoever is in the middle of something stops.
 		if acts != null: acts.stop()

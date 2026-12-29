@@ -238,7 +238,9 @@ const TALK_MADE := "talk_made"
 ## Films inside a talk (content/endings): "perch": {role: rest pose, "" standing} leaves that pip where the film put it until the
 ## talk is over, "keeps": true leaves the view where the film ended, and "walks": {prop id: [[x, y, z] from the origin, m/s]}
 ## sends a character off once the film is over, or, with "seen" after the speed, once the talk looks at it (<glance:who>).
-## A second spot after the speed is where it marches back to and from, on and on.
+## A second spot after the speed is where it marches back to and from, on and on. "runs_off": {prop id: [[x, y, z], m/s]} sends
+## one off as the last line of the talk is over, while the view stays (talk_shot.gd stay()). "goes_on": true: while the view of
+## a film before it is still kept, nothing of this one is shown but what its characters do from then on (go_on()).
 const PERCHED := "talk_perched"
 const STILL := "talk_still"
 ## Where such a node stood before any scene moved it, on the node.
@@ -254,7 +256,6 @@ var _keeps := false
 var _perch := {}
 ## The seat each pip sits on now, {"at", "radius"} in the world's space ({} for the ground).
 var _seated := {}
-var _walks_after := {}
 var _shutting := false
 
 ## Starts `data` in `world`, cast from `snapshot` (the final one shown), with
@@ -266,7 +267,6 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	let_go_still(world.get_tree())
 	_keeps = bool(data.get("keeps", false))
 	_perch = data.get("perch", {})
-	_walks_after = data.get("walks", {})
 	slots = EndingScene.cast(data, snapshot)
 	var actors: Dictionary = world.get("actors") if world.get("actors") is Dictionary else {}
 	if not actors.has(slots.carrier) or not actors.has(slots.other): return false
@@ -463,6 +463,28 @@ static func let_go_still(tree: SceneTree) -> void:
 			lens.cut(still.get_meta("view"))
 			lens.current = true
 		still.queue_free()
+
+## A film that "goes_on" from the one whose view is kept: false when there is none, and it has to be played.
+static func go_on(world: Node3D, data: Dictionary) -> bool:
+	if not bool(data.get("goes_on", false)) or world.get_tree().get_nodes_in_group(STILL).is_empty(): return false
+	var origin: Variant = world.to_local(world.terrain.global_position) if data.origin == "level" else world.call("ending_anchor", str(data.origin))
+	if not origin is Vector3: return false
+	var sent := {}
+	for id: String in data.props: sent[id] = world.talkers.get(str(data.props[id].get("talker", "")))
+	_send_off(world, data, origin, sent)
+	return true
+
+## The characters `sent` (prop id -> its node) set off as the film `data` has it.
+static func _send_off(world: Node3D, data: Dictionary, origin: Vector3, sent: Dictionary) -> void:
+	var at := func(spot: Array) -> Vector3: return world.to_global(origin + Vector3(spot[0], spot[1], spot[2]))
+	for id: String in sent:
+		if not is_instance_valid(sent[id]): continue
+		var off: Array = data.get("runs_off", {}).get(id, [])
+		if not off.is_empty(): sent[id].will_run_off(at.call(off[0]), float(off[1]))
+		var row: Array = data.get("walks", {}).get(id, [])
+		if row.is_empty(): continue
+		if row.size() > 2 and row[2] is String: sent[id].sets_off = [at.call(row[0]), float(row[1])]
+		else: sent[id].walk_to(at.call(row[0]), float(row[1]), Vector3.INF if row.size() < 3 else at.call(row[2]))
 
 ## Where the play ends: the scene's stop, else the end of its steps.
 func duration() -> float:
@@ -1278,6 +1300,7 @@ static func restore_talk_left(tree: SceneTree, walk: Callable = Callable()) -> v
 		node.remove_from_group(TALK_LEFT)
 	for node: Node in tree.get_nodes_in_group(TALK_MADE): node.queue_free()
 	for node: Node in tree.get_nodes_in_group(Talker.MARCHING): node.end_march(not walk.is_valid())
+	for node: Node in tree.get_nodes_in_group(Talker.RUNS_OFF): node.ran_off(not walk.is_valid())
 
 ## The sit pose's seat for a pip: the one it sits on now, in the world.
 func _seat_of(role: String) -> Dictionary:
@@ -1307,14 +1330,7 @@ func _leave_perched(sent: Dictionary) -> void:
 	if not homes.is_empty():
 		_world.set_meta(PERCHED, homes)
 		_world.add_to_group(PERCHED)
-	for id: String in sent:
-		if not is_instance_valid(sent[id]): continue
-		var row: Array = _walks_after[id]
-		var to: Vector3 = (compiled.origin_point as Vector3) + Vector3(row[0][0], row[0][1], row[0][2])
-		if row.size() > 2 and row[2] is String: sent[id].sets_off = [_world.to_global(to), float(row[1])]
-		else:
-			var back := Vector3.INF if row.size() < 3 else _world.to_global((compiled.origin_point as Vector3) + Vector3(row[2][0], row[2][1], row[2][2]))
-			sent[id].walk_to(_world.to_global(to), float(row[1]), back)
+	_send_off(_world, _data, compiled.origin_point, sent)
 
 ## Where a prop left on a pip sits, from its feet: at "on", facing out of its back, turned by its "rot" from there.
 static func _on_pip(spec: Dictionary) -> Transform3D:
@@ -1908,7 +1924,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 	for fade: RefCounted in _item_fades.values(): fade.restore()
 	_item_fades.clear()
 	var sent := {}
-	for id: String in _walks_after: sent[id] = _placed.get(id)
+	for id: String in _data.get("walks", {}).keys() + _data.get("runs_off", {}).keys(): sent[id] = _placed.get(id)
 	_leave_placed()
 	_leave_perched(sent)
 	if is_instance_valid(_root): _root.queue_free()

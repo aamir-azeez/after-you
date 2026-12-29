@@ -465,8 +465,30 @@ func end_march(at_once: bool) -> void:
 		_march_end = ends
 		add_to_group(MARCHING)
 		return
+	_land()
+
+func _land() -> void:
 	global_position = _to
 	_step(0.0)
+
+## Who runs off somewhere once the last line of the talk is over (a film's "runs_off", presentation/ending_player.gd).
+const RUNS_OFF := "talker_runs_off"
+## Where to, and how fast.
+var _off: Array = []
+
+func will_run_off(point: Vector3, speed: float) -> void:
+	_off = [point, speed]
+	add_to_group(RUNS_OFF)
+
+func run_off() -> void:
+	walk_to(_off[0], _off[1])
+
+## The talk is over. `at_once`: it was skipped or left, so it is there already.
+func ran_off(at_once: bool) -> void:
+	remove_from_group(RUNS_OFF)
+	if not at_once: return
+	run_off()
+	_land()
 
 ## Where it goes once the talk looks at it, and how fast; [] for nowhere (a film's "walks", presentation/ending_player.gd).
 var sets_off: Array = []

@@ -69,6 +69,7 @@ func _run() -> void:
 	_big_aimed()
 	_bar_and_pipe()
 	_calm()
+	_last_beat()
 	_lit()
 	print("TALK CAMERA: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -499,6 +500,45 @@ func _calm() -> void:
 		_same(talk._calm(lines[0]), each[1], "Everybody is wanted for %s" % each[2])
 
 ## The dark of a talk has a soft hole where the light is, wherever the camera looks from.
+func _last_beat() -> void:
+	for reduced: bool in [false, true]:
+		var shot := _open(reduced)
+		var over: Array = []
+		var held: Dictionary = shot._view
+		shot.speak("keeper", false, "p0", Vector3.INF, CALM)
+		shot.stay(TalkShot.STAYS_OVER, func() -> void: over.append("gone"))
+		_wait(shot, TalkShot.STAYS_OVER - 0.1)
+		_same([over, shot.staying(), shot._view], [[], true, held], "After the last words the view stays (%s)" % reduced)
+		_wait(shot, 0.2)
+		_same([over, shot.staying()], [["gone"], false], "then the talk goes on to its end, once (%s)" % reduced)
+		over.clear()
+		shot._all.keeper.busy = true
+		shot.stay(TalkShot.STAYS, func() -> void: over.append("gone"))
+		_wait(shot, TalkShot.STAYS + 0.2)
+		_same(over, [], "Whoever is in the middle of something finishes it")
+		shot._all.keeper.busy = false
+		_wait(shot, 0.05)
+		_same(over, ["gone"], "and it is over as they do")
+		over.clear()
+		shot._all.keeper.busy = true
+		shot.stay(TalkShot.STAYS, func() -> void: over.append("gone"))
+		_wait(shot, TalkShot.STAYS + TalkShot.STAYS_FOR_ACT + 0.1)
+		_same(over, ["gone"], "but nobody is waited for for ever")
+		over.clear()
+		shot.stay(TalkShot.STAYS_OVER, func() -> void: over.append("gone"))
+		shot.end_stay()
+		shot.end_stay()
+		_same([over, shot.staying()], [["gone"], false], "A tap ends it at once, and only once")
+		# From a view the level's own has nothing of it glides too, and only a skipped talk is back at once.
+		for skipped: bool in [false, true]:
+			var far := TalkCamera.of_ortho(shot._own)
+			shot._lens.cut(far.merged({"aim": far.aim + Vector3(40, 0, 0), "tall": 2.0}, true))
+			shot._view = {}
+			shot.close(skipped, func() -> void: over.append("home"))
+			_same(shot._lens.arrived(), reduced or skipped, "Far off, the way back is a glide (%s, skipped %s)" % [reduced, skipped])
+			shot._leaving = -1.0
+		_close(shot)
+
 func _lit() -> void:
 	var world := _world()
 	var air := TalkAir.new()
