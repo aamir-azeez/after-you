@@ -86,10 +86,10 @@ func _level() -> void:
 	world.configure_camera_exploration(func() -> bool: return false, func(_point: Vector2) -> bool: return false)
 	var level := Registry.definition(LEVEL)
 	world.load_level(level)
-	await world.show_stage(level.stages[0])
 	world.set_process(false)
-	_check(world.actors.has("a") and world.actors.has("b"), "The level has its two pips")
-	for role: String in world.actors: world.actor_targets[role] = world.actors[role].position
+	var sim: RefCounted = Registry.simulation_script(LEVEL).new()
+	Registry.reset_simulation(sim, LEVEL, level, str(level.stages[0].id), Registry.initial_checkpoint(LEVEL), {}, "a")
+	world.present(sim.snapshot(), true)
 	var frame := func() -> void: world._process(FRAME)
 	var go := func(role: String) -> void: world.actor_targets[role] = world.actors[role].position + Vector3(0.6, 0, 0)
 	var stay := func(role: String) -> void: world.actor_targets[role] = world.actors[role].position
@@ -98,41 +98,43 @@ func _level() -> void:
 
 ## The one list, driven by `frame` (one frame of the whole world), a pip sent off by `go` and stopped by `stay`.
 func _same_list(where: String, world: Node3D, frame: Callable, go: Callable, stay: Callable) -> void:
+	var one: String = world.actors.keys()[0]
+	var two: String = world.actors.keys()[1]
 	var life: RefCounted = world.pip_life
 	var flies: RefCounted = life.butterflies
 	Policy.apply(world, {"graphics_quality": "balanced"})
 	_check(flies.count() > 0, "%s has butterflies: %d at %d flowers" % [where, flies.count(), flies._haunts.size()])
 	# One lands on a pip that stands still.
 	var waited := 0
-	while flies.on("a") == null and waited < 600:
+	while flies.on(one) == null and waited < 600:
 		frame.call()
 		waited += 1
 	_landed.append(waited)
-	_check(flies.on("a") != null and waited * FRAME >= Butterflies.STILL and waited * FRAME <= Butterflies.STILL + float(Butterflies.COMING.most) + 0.5, "%s: one sits on a pip that stands still, after %.1f s" % [where, waited * FRAME])
+	_check(flies.on(one) != null and waited * FRAME >= Butterflies.STILL and waited * FRAME <= Butterflies.STILL + float(Butterflies.COMING.most) + 0.5, "%s: one sits on a pip that stands still, after %.1f s" % [where, waited * FRAME])
 	for _frame in range(60): frame.call()
-	var head: Transform3D = (world.actors.a.head as Node3D).global_transform
-	if flies.on("a") != null: _check(((head * flies._flies.filter(func(fly: RefCounted) -> bool: return fly.role == "a")[0].perch) as Vector3).distance_to(flies.on("a").global_position) < 0.02, where + ": it rides on the head as it breathes")
-	_check(flies._flies.filter(func(fly: RefCounted) -> bool: return fly.role == "a").size() == 1, where + ": one a pip")
+	var head: Transform3D = (world.actors[one].head as Node3D).global_transform
+	if flies.on(one) != null: _check(((head * flies._flies.filter(func(fly: RefCounted) -> bool: return fly.role == one)[0].perch) as Vector3).distance_to(flies.on(one).global_position) < 0.02, where + ": it rides on the head as it breathes")
+	_check(flies._flies.filter(func(fly: RefCounted) -> bool: return fly.role == one).size() == 1, where + ": one a pip")
 	# It goes as the pip goes, at once and for good.
-	go.call("a")
+	go.call(one)
 	frame.call()
 	frame.call()
 	frame.call()
-	_check(flies.on("a") == null, where + ": it flies off as the pip moves")
+	_check(flies.on(one) == null, where + ": it flies off as the pip moves")
 	for _frame in range(60): frame.call()
-	stay.call("a")
+	stay.call(one)
 	for _frame in range(30): frame.call()
-	_check(flies.on("a") == null and world.actors.a.calm(), where + ": a pip that has just stopped has none")
+	_check(flies.on(one) == null and world.actors[one].calm(), where + ": a pip that has just stopped has none")
 	# The moments.
-	life.bonk.bonk("a", "b")
-	_check(life.bonk._bursts.size() == 1 and not world.actors.a.calm(), where + ": a bonk has its stars")
+	life.bonk.bonk(one, two)
+	_check(life.bonk._bursts.size() == 1 and not world.actors[one].calm(), where + ": a bonk has its stars")
 	for _frame in range(90): frame.call()
 	_check(life.bonk._bursts.is_empty(), where + ": the stars go out by themselves")
 	var heard := [0]
 	var count := func(_role: String) -> void: heard[0] += 1
 	world.teetered.connect(count)
-	for _frame in range(20): life.held_at_drop("a", FRAME, Vector2(0.1, 0.0), Vector2.ZERO, true)
-	_check(heard[0] == 1 and not world.actors.a.calm(), "%s: held at a drop it teeters, once: %d" % [where, heard[0]])
+	for _frame in range(20): life.held_at_drop(one, FRAME, Vector2(0.1, 0.0), Vector2.ZERO, true)
+	_check(heard[0] == 1 and not world.actors[one].calm(), "%s: held at a drop it teeters, once: %d" % [where, heard[0]])
 	world.teetered.disconnect(count)
 	for _frame in range(60): frame.call()
 	# A talk or a scene has the picture.
@@ -150,7 +152,7 @@ func _same_list(where: String, world: Node3D, frame: Callable, go: Callable, sta
 	frame.call()
 	var at: Array = flies._flies.map(func(fly: RefCounted) -> Transform3D: return fly.node.transform)
 	for _frame in range(300): frame.call()
-	_check(flies.on("a") == null and at == flies._flies.map(func(fly: RefCounted) -> Transform3D: return fly.node.transform), where + ": Reduce motion rests them on their flowers")
+	_check(flies.on(one) == null and at == flies._flies.map(func(fly: RefCounted) -> Transform3D: return fly.node.transform), where + ": Reduce motion rests them on their flowers")
 	world.reduced_motion = false
 	# The graphics setting.
 	Policy.apply(world, {"graphics_quality": "low"})
