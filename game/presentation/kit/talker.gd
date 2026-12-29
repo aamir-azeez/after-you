@@ -418,6 +418,7 @@ func stands_facing() -> float:
 func walk_to(point: Vector3, speed: float = WALK, back: Vector3 = Vector3.INF) -> void:
 	_back = back
 	_asked = speed
+	if back != Vector3.INF: add_to_group(MARCHING)
 	end_action()
 	_stand_up()
 	var hurry := str(_meta.get("hurry", "run"))
@@ -447,6 +448,17 @@ func _go_over(clip: String, yaw: float) -> void:
 ## The other end of a march to and fro, INF for a walk that ends, and the speed it was asked for.
 var _back := Vector3.INF
 var _asked := WALK
+## Who was last sent marching, for a talk to end the march as it closes (ending_player.gd restore_talk_left).
+const MARCHING := "talker_marching"
+
+## Ends a march at its other end, walking on there, or there `at_once`. Nothing for one not marching.
+func end_march(at_once: bool) -> void:
+	remove_from_group(MARCHING)
+	if _back == Vector3.INF: return
+	walk_to(_back, _asked)
+	if not at_once: return
+	global_position = _to
+	_step(0.0)
 
 ## Where it goes once the talk looks at it, and how fast; [] for nowhere (a film's "walks", presentation/ending_player.gd).
 var sets_off: Array = []

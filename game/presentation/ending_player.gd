@@ -1273,6 +1273,7 @@ static func restore_talk_left(tree: SceneTree, walk: Callable = Callable()) -> v
 		node.remove_meta(TALK_REST)
 		node.remove_from_group(TALK_LEFT)
 	for node: Node in tree.get_nodes_in_group(TALK_MADE): node.queue_free()
+	for node: Node in tree.get_nodes_in_group(Talker.MARCHING): node.end_march(not walk.is_valid())
 
 ## The sit pose's seat for a pip: the one it sits on now, in the world.
 func _seat_of(role: String) -> Dictionary:

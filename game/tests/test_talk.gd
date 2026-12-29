@@ -7,6 +7,7 @@ const TalkCues = preload("res://services/talk_cues.gd")
 const TalkRun = preload("res://services/talk_run.gd")
 const Room = preload("res://presentation/talk/talk_room.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
+const EndingPlayer = preload("res://presentation/ending_player.gd")
 const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
 const GoOn = preload("res://presentation/talk/talk_go_on.gd")
 const TalkWindow = preload("res://presentation/talk/talk_window.gd")
@@ -204,6 +205,14 @@ func _walker() -> void:
 	crab.walk_to(Vector3.ZERO)
 	for _step in 120: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
 	_check(not crab.walking() and crab.position.length() < 0.05, "and sent elsewhere it stops there")
+	# The talk over, it marches no more: walked to the march's other end, or there at once when nobody watched it go.
+	for skipped: bool in [false, true]:
+		crab.position = Vector3.ZERO
+		crab.walk_to(Vector3(0.4, 0, 0), Talker.WALK, Vector3(-0.4, 0, 0))
+		EndingPlayer.restore_talk_left(self, Callable() if skipped else func(_slot: String, _home: Vector3) -> void: pass)
+		_check(crab.walking() != skipped, "The talk closed, it walks to the end; skipped or left, it is there (%s)" % skipped)
+		for _step in 120: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+		_check(not crab.walking() and crab.position.distance_to(Vector3(-0.4, 0, 0)) < 0.05, "and stands where the march led back to (%s)" % crab.position)
 	# A wide low face is lost to the camera sooner than a pip's, so its file says how far it turns to somebody at most.
 	var shot := TalkShot.new()
 	var turned := func(most: float) -> float: return rad_to_deg(Vector3(0, 0, 1).signed_angle_to(shot.seen_from("crab", Vector3.ZERO, Vector3(9, 0, 0), most), Vector3.UP))
