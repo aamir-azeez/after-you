@@ -19,7 +19,7 @@ const HAUNTS := {"flowers": 0.5, "bush": 0.85, "planter": 0.7, "hedge": 0.8}
 ## Each one is in this group (test_world_fingerprint.gd leaves them out: what they do is test_pip_life.gd's).
 const GROUP := &"butterflies"
 ## Their size against the model's (its wings are 0.22 m across).
-const SIZE := 1.2
+const SIZE := 1.7
 ## How long (s) a pip stands before one sets off for it, and how fast (m/s) it is moved while it still counts as standing.
 const STILL := 6.0
 const CREEP := 0.12
@@ -37,9 +37,9 @@ const GOING := {"speed": 2.3, "least": 1.0, "most": 3.0, "arch": 0.7}
 const LEAVE := 0.7
 const COME_BACK := 0.6
 ## Where on a head it may sit (head space): spots every CELL m, as far out as OUT; its wings need the ring RING cells round it.
-const CELL := 0.045
-const OUT := 4
-const RING := 2
+const CELL := 0.06
+const OUT := 3
+const RING := 3
 
 enum {WANDERS, COMES, SITS, GOES}
 
@@ -267,8 +267,8 @@ func _pose(fly: Fly, delta: float) -> void:
 	fly.node.visible = _here > 0.0
 	# Out of the picture it goes up and away.
 	fly.node.transform = Transform3D((lean * Basis(Vector3.UP, fly.yaw)).scaled(Vector3.ONE * SIZE * maxf(smoothstep(0.0, 0.7, _here), 0.001)), spot + Vector3.UP * (1.0 - _here) * 1.1)
-	# At rest the wings open and close slowly, up off the head.
-	Lively.wings(fly.node, lerpf(0.8 + 0.4 * sin(clock * 1.5), Lively.beat(clock, 0.5), beat))
+	# At rest the wings open and close slowly, wide enough to be seen from above.
+	Lively.wings(fly.node, lerpf(0.55 + 0.3 * sin(clock * 1.5), Lively.beat(clock, 0.5), beat))
 
 # --- Where it sits -------------------------------------------------------------
 
