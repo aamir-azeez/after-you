@@ -14,6 +14,9 @@ const WICKER := {"wicker": "c99a5f", "dark": "9a6f40", "cloth": "d9574a", "check
 ## A carried prop, set down on his free side: clear of the cane at rest and as he leans on it.
 const LUNCH := {"Lunch": [{"kind": "story_bit", "model": "school_bits", "part": "lunch_basket", "colors": WICKER, "size": 1.3, "at": [-30, 42], "rot": -40},
 	{"kind": "story_bit", "model": "school_bits", "part": "lunch_basket_lid", "colors": WICKER, "size": 1.3, "at": [-30, 42], "y": 23.1, "rot": -40}]}
+## The same, from the top step: set on the bank by him, a little lower than the step, and near enough to come down the steps with him.
+const LUNCH_BANK := {"Lunch": [{"kind": "story_bit", "model": "school_bits", "part": "lunch_basket", "colors": WICKER, "size": 1.3, "at": [42, -46], "y": -2, "rot": -40},
+	{"kind": "story_bit", "model": "school_bits", "part": "lunch_basket_lid", "colors": WICKER, "size": 1.3, "at": [42, -46], "y": 21.1, "rot": -40}]}
 ## The colour of the prints.
 const PRINT := "8d74a4"
 
@@ -25,7 +28,7 @@ const DATA := {
 	"ending": "tide_film_1",
 	"talkers": {
 		"elder": {
-			"set-the-tide": {"at": [2565, 196], "y": 16, "yaw": -50, "carries": LUNCH},
+			"set-the-tide": {"at": [2489, 180], "y": 18, "yaw": -50, "carries": LUNCH_BANK},
 			# Clear of the buttons in the corner of the screen as the pips look across.
 			"slack-water": [
 				{"turn": 1, "at": [2252, 30], "y": SAND, "yaw": 70, "does": "thinking", "carries": LUNCH},

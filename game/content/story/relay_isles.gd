@@ -1,6 +1,10 @@
 extends RefCounted
 ## What the story puts into the level, over its dressing. Fields: content/story/layer.gd.
 const DATA := {
+	# On the west bench's seat, towards one end (metres from the bench's own foot).
+	"riders": {
+		"splinter": {"on": "Prop_bench", "spec": {"kind": "story_bit", "model": "story_bits", "part": "splinter", "size": 0.7}, "at": [0.23, 0.268, 0.04]},
+	},
 	"places": {
 		"relay_1": {"on": "floor:relay-east", "stage": "garden"},
 	},

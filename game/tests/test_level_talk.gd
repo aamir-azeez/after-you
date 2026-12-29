@@ -107,6 +107,23 @@ func _cues() -> void:
 	_same(spoke, [], "A line about an item says nothing while it is gone from its spot, whenever it was taken")
 	lying.step(_state({"mechanisms": {"items": {"ball": {"spot": "shelf"}}}}))
 	_same(spoke, ["lying"], "It speaks while the item lies there")
+	var either := TalkCues.new()
+	var due: Array = []
+	either.talk_due.connect(func(id: String) -> void: due.append(id))
+	either.setup([{"talk": "there", "on": "spot", "full": true, "at": [500, 0], "either": true}])
+	var apart := _state({"players": {"p0": {"x": 0, "z": 0}, "p1": {"x": 0, "z": 0}}})
+	var arrived := _state({"players": {"p0": {"x": 0, "z": 0}, "p1": {"x": 500, "z": 0}}})
+	either.turn_began(apart)
+	either.story_only = false
+	either.step(apart)
+	_same(due, [], "A talk at a spot waits for a pip to be there")
+	either.step(arrived)
+	either.step(arrived)
+	_same(due, ["there"], "The friend's pip beside the live turn sets it off, once")
+	_check(either.friends("there", arrived) and not either.friends("there", apart) and not either.friends("there", _state({"players": {"p0": {"x": 500, "z": 0}, "p1": {"x": 500, "z": 0}}})), "and it is the friend's to speak, unless the live pip is there")
+	either.again("there")
+	either.step(arrived)
+	_same(due, ["there", "there"], "A restart may set it off again")
 	var paged: Array = TalkCues.pages([{"id": "a", "on": "open", "hook": "ask", "needs_answer": true, "text": ["1 {name}", "2"], "text_without_name": ["1", "2"], "replies": [{"text": "x", "then": [{"id": "r", "text": ["3", "4"]}]}]},
 		{"id": "b", "on": "turn", "text": ["5", "6"], "then": [{"id": "c", "text": "7"}]}])
 	_same(paged.map(func(line: Dictionary) -> String: return line.id), ["a", "a.2", "b"], "Every page of a full talk is a line of its own")
