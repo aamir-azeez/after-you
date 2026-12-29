@@ -658,14 +658,15 @@ func _platform_account() -> void:
 	_check(phone.api.made == 0 and phone.account.secrets.values.is_empty(), "and none made over it")
 	await _done(phone)
 
-	phone = await _phone("lost-link", {"lose_link": 1})
+	# The link is tried twice within one tap (the check, then the gate), so both answers are lost.
+	phone = await _phone("lost-link", {"lose_link": 2})
 	screen = phone.screen
 	_button(screen).pressed.emit()
 	await _settled(phone)
 	_same([screen.mode, screen._toast_line.text], ["play", PlayerCopy.PLATFORM_GAMES_TRY_LATER], "A lost link answer says so")
 	_button(screen).pressed.emit()
 	_check(await _until_card(screen, "WardrobeShort") != null, "and the next tap links the same code")
-	_same([phone.api.made, phone.api.links, phone.server.gated], [1, 2, 0], "never a second code")
+	_same([phone.api.made, phone.api.links, phone.server.gated], [1, 3, 0], "never a second code")
 	await _done(phone)
 
 	phone = await _phone("unlinked", {"code": true})
