@@ -258,7 +258,8 @@ func _play(act: Dictionary, over: bool) -> void:
 			if not skips: _land(row.merged({"shake": 0.0}, true), id, [], _line)
 		elif not skips or bool(row.get("hold", false)):
 			_look(id, doer.aim, bool(row.get("round", false)))
-			if bool(row.get("round", false)) and id not in _turned: _turned.append(id)
+			if not bool(row.get("round", false)): _turned.erase(id)
+			elif id not in _turned: _turned.append(id)
 			if id not in _busy: _busy.append(id)
 			if id not in _started: _started.append(id)
 			if not over and not reduced and bool(row.get("rocks", false)) and rock.is_valid(): rock.call(str(act.to))

@@ -1396,7 +1396,7 @@ func _act(id: String, mood: String, seconds: float, aloud: bool) -> void:
 
 ## A card is up over the talk; Resume shows the same line again, or lets the camera go on home when the last one was said.
 func pause() -> void:
-	if host.get("ending_flow") != null: host.ending_flow.uncurtain()
+	if host.get("ending_flow") != null: host.ending_flow.pause_talk(true)
 	run.pause()
 	if view != null: view.hold(true)
 	if is_instance_valid(shot): shot.hold(true)
@@ -1405,6 +1405,7 @@ func pause() -> void:
 
 func resume() -> void:
 	_hold_screen()
+	if host.get("ending_flow") != null: host.ending_flow.pause_talk(false)
 	if view != null: view.hold(false)
 	if is_instance_valid(shot): shot.hold(false)
 	if is_instance_valid(_arrival): _arrival.hold(false)
@@ -1419,6 +1420,7 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 		host._leave()
 		return
 	acts.stop()
+	_hush_picture()
 	_settle(_told)
 	# Whoever a film left somewhere walks home as the camera goes back; after Skip they are simply there.
 	LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree(), Callable() if _skipped else shot.send_home)
@@ -1458,6 +1460,9 @@ func skip() -> void:
 	elif is_instance_valid(_arrival): _ended(false, {})
 	_skipped = false
 
+func _hush_picture() -> void:
+	if host.get("ending_flow") != null: host.ending_flow.hush()
+
 func _restore() -> void:
 	host.mode = _before.mode
 	host.running = _before.running
@@ -1468,6 +1473,7 @@ func _drop() -> void:
 	Badges.bring_back(_tags)
 	_visiting = false
 	acts.stop()
+	_hush_picture()
 	if host.is_inside_tree(): LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree())
 	_heard_from("")
 	_came = ""

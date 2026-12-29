@@ -28,6 +28,8 @@ class World extends Node3D:
 class Figure extends Node3D:
 	var hides := false
 	func hiding() -> bool: return hides
+	var busy := false
+	func acting() -> bool: return busy
 	func height() -> float: return 1.0
 	var wide := 0.0
 	func arms() -> float: return wide
@@ -48,6 +50,7 @@ func _initialize() -> void:
 func _run() -> void:
 	root.size = Vector2i(1600, 720)
 	_facing()
+	_turned_round()
 	_named()
 	_looks()
 	_moves()
@@ -441,6 +444,21 @@ func _world() -> World:
 	camera.look_at_from_position(Vector3(0, 9, 12), Vector3.ZERO)
 	camera.current = true
 	return world
+
+## A pip turned all the way round for an action stays so for as long as that lasts, on the same line too.
+func _turned_round() -> void:
+	var shot := _open()
+	var pip: Figure = shot.world.actors.p0
+	shot.speak("p0", false)
+	pip.busy = true
+	shot.looks.p0 = Vector3(-1.2, 0, -5)
+	shot.turned_round.p0 = true
+	_wait(shot, 0.1)
+	_check(shot.turned_round.has("p0") and shot.looks.has("p0"), "Turned round while it acts")
+	pip.busy = false
+	_wait(shot, 0.1)
+	_check(not shot.turned_round.has("p0") and not shot.looks.has("p0"), "and back as it is over")
+	_close(shot)
 
 func _open(reduced := false, pieces: Array = [], bar := 0.0, pipe := PackedVector3Array(), floor_at := Callable(), hider := "") -> TalkShot:
 	var world := _world()

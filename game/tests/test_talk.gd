@@ -213,6 +213,22 @@ func _walker() -> void:
 		_check(crab.walking() != skipped, "The talk closed, it walks to the end; skipped or left, it is there (%s)" % skipped)
 		for _step in 120: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
 		_check(not crab.walking() and crab.position.distance_to(Vector3(-0.4, 0, 0)) < 0.05, "and stands where the march led back to (%s)" % crab.position)
+	# On the way back it still ends where it was sent with as its "back", and until it is there it can still be settled.
+	var walks := func(_slot: String, _home: Vector3) -> void: pass
+	for settled: bool in [false, true]:
+		crab.position = Vector3.ZERO
+		crab.walk_to(Vector3(0.4, 0, 0), Talker.WALK, Vector3(-0.4, 0, 0))
+		for far: bool in [true, false]:
+			for _step in 600:
+				if (crab.position.x > 0.3) == far: break
+				crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+		EndingPlayer.restore_talk_left(self, walks)
+		if settled:
+			crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+			EndingPlayer.restore_talk_left(self)
+		else:
+			for _step in 120: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+		_check(not crab.walking() and crab.position.distance_to(Vector3(-0.4, 0, 0)) < 0.05 and not crab.is_in_group(Talker.MARCHING), "Ended on its way back, it stands at the march's end (%s, settled %s)" % [crab.position, settled])
 	# A wide low face is lost to the camera sooner than a pip's, so its file says how far it turns to somebody at most.
 	var shot := TalkShot.new()
 	var turned := func(most: float) -> float: return rad_to_deg(Vector3(0, 0, 1).signed_angle_to(shot.seen_from("crab", Vector3.ZERO, Vector3(9, 0, 0), most), Vector3.UP))

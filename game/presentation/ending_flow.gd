@@ -33,8 +33,9 @@ var seen := EndingSeen.new()
 var _player: Node
 ## The black a film inside a talk plays between, while there is one.
 var _curtain: Control
-## The wait for a talk's sound picture.
+## The wait for a talk's sound picture, and its cue.
 var _heard: Tween
+var _heard_cue := ""
 var _then: Callable
 var _mode_before := ""
 var _snapshot: Dictionary = {}
@@ -252,7 +253,8 @@ func picture(look: Variant, done: Callable, taken: Array) -> void:
 ## gone on since (Skip, leaving, another line) is not gone on again: that would cut the next one's first line.
 func _sound(cue: String, done: Callable) -> bool:
 	if not SoundCues.CUES.has(cue): return false
-	if _heard != null: _heard.kill()
+	hush()
+	_heard_cue = cue
 	if is_instance_valid(host.soundscape): host.soundscape.play_fixed_cue(cue)
 	var run: Object = host.level_talk.run
 	var line: Dictionary = run.line()
@@ -260,6 +262,20 @@ func _sound(cue: String, done: Callable) -> bool:
 	_heard.tween_interval((LazyScripts.fetch(str(SoundCues.CUES[cue].clip)) as AudioStream).get_length())
 	_heard.tween_callback(func() -> void: if is_same(run.line(), line): done.call())
 	return true
+
+## A sound picture still being heard is over: its sound stops and nothing waits for it.
+func hush() -> void:
+	if _heard == null or not _heard.is_valid(): return
+	_heard.kill()
+	if is_instance_valid(host.soundscape) and host.soundscape.has_method("stop_cue"): host.soundscape.stop_cue(_heard_cue)
+
+## A card is up over the talk, or gone: a film on its way and a sound picture are put aside (Resume asks for them again), and
+## a scene that stands still for the talk holds whoever is acting in it.
+func pause_talk(on: bool) -> void:
+	if on:
+		uncurtain()
+		hush()
+	if is_instance_valid(_player): _player.set_process(not (on and _player.standing()))
 
 func _draw(done: Callable) -> bool:
 	if not playing() or _falling() or not _player.draws(): return false

@@ -1036,6 +1036,10 @@ func _face() -> void:
 	for id: String in _figures.keys() + listeners:
 		var figure: Variant = _one(id)
 		if not is_instance_valid(figure) or not figure.visible or _walks.has(id): continue
+		# A turn all the way round is for its action alone (talk_actions.gd "round").
+		if turned_round.has(id) and not figure.acting():
+			turned_round.erase(id)
+			looks.erase(id)
 		var to := _looks_at(id)
 		# Nobody to look at: whoever sees the talk.
 		if to == Vector3.INF: to = figure.global_position + Vector3(sin(_ahead), 0, cos(_ahead))

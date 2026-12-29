@@ -858,6 +858,13 @@ func play_fixed_cue(key: String, variant: int = 0, lift: int = 0, bus: String = 
 	_voice_cue(key, _keyed(key, fixed_pitch(key, variant)) + float(lift), 0.0, bus)
 	if SoundCues.DUCKS.has(key): duck(float(SoundCues.DUCKS[key]))
 
+## Cuts off a fixed cue that is still sounding (a talk's sound picture put aside).
+func stop_cue(key: String) -> void:
+	if not SoundCues.CUES.has(key) or voices.is_empty(): return
+	var clip := SoundCues.clip(SoundCues.CUES[key])
+	for voice: AudioStreamPlayer in voices + [long_voice]:
+		if voice.stream == clip: voice.stop()
+
 ## A fixed cue the listened world asks for (island_world `sounded`), heard from `at` (a global point; null: nowhere in
 ## particular). Two of one cue and variant in a frame are one.
 func play_at(key: String, variant: int, at: Variant) -> void:

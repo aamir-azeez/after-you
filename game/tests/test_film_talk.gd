@@ -8,6 +8,8 @@ const TalkScript = preload("res://services/talk_script.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
+const SoundCues = preload("res://services/sound_cues.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
 const KEY := "first-steps@2"
 const FRAME := 1.0 / 30.0
 const CAST := {"holds": "", "fallback": "p0"}
@@ -94,14 +96,28 @@ func _level(reduced: bool) -> void:
 	var held: float = flow._player.t
 	for _frame in 10: flow._player.advance(FRAME)
 	_check(is_equal_approx(flow._player.t, held), "Its clock stands still meanwhile")
+	flow._player.set_process(true)
+	var heard: Array = _sound_picture(screen)
+	_check(heard[0].call(), "A sound picture sounds")
 	screen._pause()
 	_check(screen.mode == "paused" and screen.overlay.visible, "The talk can be paused in it")
+	_check(not heard[0].call(), "Paused, the sound picture is silent")
+	var pip: Node3D = screen.world.actors.p0
+	pip.do_action(TalkActions.row("p0", "squash"), Vector3.INF, Callable(), false)
+	var acted: float = pip._did
+	for _frame in 5: await process_frame
+	_check(pip.acting() and pip._did == acted, "and whoever is acting in the scene waits too (%.2f)" % (pip._did - acted))
 	talk.resume()
+	_check(flow._player.is_processing(), "Resumed, the scene goes on")
+	flow._player.set_process(false)
+	pip.end_action()
 	_talk_until(talk, func() -> bool: return not talk.talking())
 	_check(screen.mode == EndingFlow.MODE and screen.overlay.visible and not screen.hud.visible and not talk.due("before_ending"), "The talk over, the scene is back (%s)" % screen.mode)
 	_film_until(flow, func() -> bool: return talk.talking())
 	_check(talk.run.line().get("id", "") == "desk.0", "The next talk comes where the scene has it")
+	var sounding: Array = _sound_picture(screen)
 	talk.skip()
+	_check(not sounding[0].call(), "Skipped, the sound picture is silent")
 	_talk_until(talk, func() -> bool: return not talk.talking())
 	_film_until(flow, func() -> bool: return flow._player.t > held + 1.0)
 	_check(flow.playing() and screen.world.actors.p0.hurrahing() and screen.world.actors.p1.hurrahing(), "Skipped, the scene goes on with what comes after it")
@@ -110,6 +126,13 @@ func _level(reduced: bool) -> void:
 	root.remove_child(screen)
 	screen.free()
 	await process_frame
+
+## Asks for a sound picture as a talk's line does: [whether it is being heard].
+func _sound_picture(screen: Node) -> Array:
+	screen.level_talk.picture_due.emit({"kind": "sound", "look": "raspberry_1"}, func() -> void: pass, [false])
+	var clip := SoundCues.clip(SoundCues.CUES.raspberry_1)
+	var voices: Array = screen.soundscape.voices + [screen.soundscape.long_voice]
+	return [func() -> bool: return voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing and voice.stream == clip)]
 
 func _film_until(flow: RefCounted, until: Callable) -> void:
 	for _frame in 900:
