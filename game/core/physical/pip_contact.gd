@@ -16,6 +16,10 @@ extends RefCounted
 ##   nothing beyond it (way_over), and the turn ends as any fall does; where every
 ##   side is closed in it is squeezed past and nobody falls;
 ## - left standing inside its friend, it steps clear (runtime.gd _make_room).
+## A pip at rest (its turn over, or its new one not begun to move) is as solid, but where there
+## is no room to go round it (runtime.gd _room_past) the other squeezes past it, and no
+## replay knocks it off. Once begun, a squeeze ends with the two standing clear. A piece that
+## holds one pip (a sinking stone) is never squeezed onto: there the bonk stays.
 ## What a friend could not walk through in its own turn (the live pip standing
 ## there) it does not walk through in its replay either: a played turn keeps the
 ## steps each bonk cut (runtime.gd walk_cuts), and the replay walks just as far.
@@ -29,6 +33,9 @@ const BODY_CM := 52
 const SHOULDER_CM := 36
 ## A walker's footing (runtime.gd PLAYER_RADIUS).
 const FOOT_CM := 12
+## Further from a pip than any footing it tries looking for room past the other (runtime.gd _room_past):
+## a body, a shoulder and a step on, and a body and a shoulder aside.
+const ROOM_REACH_CM := 2 * (BODY_CM + SHOULDER_CM + FOOT_CM)
 ## A floor narrower than this has no room for two pips to pass (spans). At this width
 ## a pip can always stand clear, wherever on it the other walks.
 const PASS_CM := 2 * (SHOULDER_CM + FOOT_CM)
@@ -176,7 +183,7 @@ static func banks(level: Dictionary, pip: Dictionary, reach: int) -> Array:
 
 static func slopes(level: Dictionary) -> Dictionary:
 	var found: Dictionary = {}
-	for stair: Dictionary in level.get("stairs", []): found[str(stair.id)] = true
+	for stair: Dictionary in level.get("stairs", []): found[str(stair.id)] = stair
 	return found
 
 ## The step (cm) that takes a pip `aside` (across()'s sign and size) further than `reach`

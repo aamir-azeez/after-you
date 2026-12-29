@@ -10,19 +10,31 @@ extends RefCounted
 ## knocked off is the drowning kit's shove from there. Reads only the snapshot,
 ## so live play, a friend's replay beside you and a watched replay show it alike.
 ## Reduce motion keeps the startled faces and still, fading stars.
+## A pip squeezing past the other ("squeeze:<slot>") makes no bonk: the two lean apart, each to
+## its own side of the way, as they pass (SpiritVisual.set_pressed, how a swing presses one).
 const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
 const EVENT := "bonk:"
 const BOOST := "boosted:"
+const SQUEEZE := "squeeze:"
 ## How hard each is hit: the pip that stops or gives way, and the one that stands or walks on.
 const HARD := 1.0
 const SOFT := 0.45
 ## The stars: how high over the pips' feet they start (m, about their brows, clear of both heads as they rise), and the burst's size.
 const STARS_AT := 0.85
 const SIZE := 1.4
+## Squeezing past: how hard they lean as they are side by side, and how near (m) they start to.
+const LEAN := 0.8
+const LEAN_NEAR := 0.52
+## How long (s) they may take to come near before it is over (a hop onto the other's stone).
+const LEAN_WAIT := 1.5
 
 var _world: Node3D
 var _bursts: Array[RefCounted] = []
 var _tick := -1
+## Squeezing past: the way p0 leans, straight across the way they pass, unit; ZERO while nobody is.
+var _across := Vector2.ZERO
+## How long it still waits for them to come near (s), below 0 once they have.
+var _wait := 0.0
 
 func _init(world: Node3D) -> void:
 	_world = world
@@ -30,6 +42,7 @@ func _init(world: Node3D) -> void:
 func forget() -> void:
 	_bursts.clear()
 	_tick = -1
+	_stop_leaning()
 
 ## Shows the snapshot's bonk once, however often its tick is presented. A jump
 ## (`immediate`, a seek) shows none.
@@ -37,9 +50,12 @@ func present(state: Dictionary, immediate: bool) -> void:
 	var tick := int(state.get("tick", -1))
 	if tick == _tick: return
 	_tick = tick
-	if immediate: return
+	if immediate:
+		_stop_leaning()
+		return
 	for event: Variant in state.get("events", []):
 		if str(event).begins_with(EVENT): _show(str(event).get_slice(":", 2), str(event).get_slice(":", 1))
+		elif str(event).begins_with(SQUEEZE): _squeeze()
 		elif str(event).begins_with(BOOST) and _world.actor_targets.has(str(event).trim_prefix(BOOST)): _stars(_world.actor_targets[str(event).trim_prefix(BOOST)])
 
 func _show(slot: String, how: String) -> void:
@@ -55,9 +71,41 @@ func _show(slot: String, how: String) -> void:
 	_world.actors[other].play_bonk(-apart * (SOFT if how == "into" else 0.0), _world.reduced_motion)
 	_stars((here + there) * 0.5 + Vector3(0.0, STARS_AT, 0.0))
 
+func _squeeze() -> void:
+	if not _world.actors.has("p0") or not _world.actors.has("p1"): return
+	# Each to the side it is already a little on.
+	var gap := _gap()
+	_across = Vector2(0.0, -1.0 if gap.y < 0.0 else 1.0) if absf(gap.x) >= absf(gap.y) else Vector2(-1.0 if gap.x < 0.0 else 1.0, 0.0)
+	_wait = LEAN_WAIT
+
+func _gap() -> Vector2:
+	var apart: Vector3 = _world.actors.p0.position - _world.actors.p1.position
+	return Vector2(apart.x, apart.z)
+
+## Whether the pips lean out of each other's way now (journey_world.gd's swings leave them be).
+func leans() -> bool:
+	return _across != Vector2.ZERO
+
+func _lean(delta: float) -> void:
+	var near := 1.0 - _gap().length() / LEAN_NEAR
+	if near > 0.0:
+		_wait = -1.0
+		_world.actors.p0.set_pressed(near * LEAN, _across)
+		_world.actors.p1.set_pressed(near * LEAN, -_across)
+		return
+	if _wait > 0.0: _wait -= delta
+	if _wait <= 0.0: _stop_leaning()
+
+func _stop_leaning() -> void:
+	if not leans(): return
+	_across = Vector2.ZERO
+	for slot: String in ["p0", "p1"]:
+		if _world.actors.has(slot): _world.actors[slot].set_pressed(0.0)
+
 func _stars(at: Vector3) -> void:
 	_bursts.append(AbilityFx.start(AbilityFx.BONK, _world.terrain, at, SIZE, _world.reduced_motion))
 
 func advance(delta: float) -> void:
+	if leans(): _lean(delta)
 	for index in range(_bursts.size() - 1, -1, -1):
 		if not _bursts[index].advance(delta): _bursts.remove_at(index)
