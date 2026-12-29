@@ -604,6 +604,8 @@ func _talk() -> void:
 	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
 	session.capabilities = {"profiles_version": 1.0, "profile_refs_version": 1.0}
 	var flow := FriendsFlow.new(FlowHost.new(session))
+	# The real client is made from the real api; this suite answers from its own.
+	flow._profile_client = _client()
 	for ref: String in [FRIEND, SEAT, "board:relay-isles@3:" + "a".repeat(32) + ":1"]:
 		var page: CanvasLayer = flow._profile_for(ref, false, {})
 		if not _check(page != null, "The page opens for " + ref): continue
