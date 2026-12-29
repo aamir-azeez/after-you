@@ -60,7 +60,7 @@ const DATA := {
 		{"kind": "ink_circle", "at": [14385, -68], "y": 927.2, "radius": 7.5, "variant": 5},
 	]},
 	"places": {
-		"falls_1": {"on": "spot", "at": [1700, 430], "near": 170, "surface": "isle", "stage": "foot-of-the-falls", "before": "item_taken:pipsport"},
+		"falls_1": {"on": "spot", "at": [1700, 430], "near": 170, "surface": "isle", "stage": "foot-of-the-falls", "items": {"pipsport": "post"}},
 		"falls_2": {"on": "rode:wheel", "surface": ["wheel-low", "wheel-high"], "louder": 4.0},
 		"falls_3": {"on": "spot", "at": [7380, 0], "near": 620, "both": true, "stage": "behind-the-falls", "louder": 6.0},
 	},

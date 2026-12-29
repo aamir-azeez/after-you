@@ -6,6 +6,7 @@ extends RefCounted
 ##   "on": what sets it off, "stage": only in that stage, "turn": only on that turn of the stage, "after": seconds (for
 ##   "still"), "before": an event that makes a "still" line pointless once it has happened, "while": "at_goal" (the live
 ##   pip stands at the lit goal), a true flag of the snapshot, a pad held ("pad:<id>") or an action on offer ("action:take"),
+##   "items": {item: spot}, said only while those carried items lie at those spots,
 ##   "hook": what to ask the game for before the line (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
 ##   "louder": decibels the voices of a talk in play are up, beside something loud;
 ##   "then": the lines that answer a bubble at once, each a line like any other without an "on".
@@ -263,6 +264,7 @@ func _try(index: int, state: Dictionary = {}) -> void:
 	if cue.has("before") and _seen.has(str(cue.before)): return
 	if str(cue.on) not in ["spot", "still"] and not _on_floor(cue, _stands_on): return
 	if cue.has("while") and not _holds(str(cue["while"]), state): return
+	if cue.has("items") and cue.items.keys().any(func(id: String) -> bool: return _rests.get(id, "") != cue.items[id]): return
 	_said[index] = true
 	if not cue.has("talk") or not full(cue):
 		line_due.emit(cue)
