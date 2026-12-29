@@ -998,7 +998,6 @@ func _frame_camera() -> void:
 	camera.h_offset = -offset.x*units_per_pixel
 	camera.v_offset = offset.y*units_per_pixel
 	if not _exploring: _exploration.apply_pan(camera, DEFAULT_SIZE*fit)
-	_world.camera_exploration.sway_into(camera)
 
 ## The Explore button, and while exploring a Back button and the joystick.
 func _create_explore_controls() -> void:
