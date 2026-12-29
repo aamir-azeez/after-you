@@ -369,9 +369,14 @@ class Leaf extends Control:
 		var fit := minf(size.x, size.y) * 0.68 / maxf(box.size.x, box.size.y)
 		var tilt := Transform2D(deg_to_rad(20.0), middle)
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		# Back to front, one colour after another as the part lists them: the blade, then the vein lying on it, which
+		# depth alone would cut up where the leaf leans back.
+		var layers: Array[Color] = []
 		var faces: Array = []
 		for first in range(0, index.size(), 3):
-			faces.append([verts[index[first]].z + verts[index[first + 1]].z + verts[index[first + 2]].z, first])
+			var layer := colours[index[first]]
+			if not layer in layers: layers.append(layer)
+			faces.append([layers.find(layer) * 10.0 + verts[index[first]].z + verts[index[first + 1]].z + verts[index[first + 2]].z, first])
 		faces.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		for face: Array in faces:
 			var points := PackedVector2Array()
