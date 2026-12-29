@@ -86,6 +86,8 @@ const WAKE_DURATION := SpiritIdle.WAKE_DURATION
 const WAKE_RING_AT := 0.42
 ## Floating z's over a dozing spirit: three, each rising and fading over one
 ## cycle, a third of a cycle apart.
+## How quickly it turns to where it is headed (a second); an action may take longer (services/talk_actions.gd "turn_rate").
+const TURN_RATE := 14.0
 const DOZE_Z_COUNT := 3
 const DOZE_Z_CYCLE := 2.6
 const DOZE_Z_BASE := Vector3(0.28,0.82,0.0)
@@ -790,7 +792,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 		if speed>0.025: facing_target=atan2(planar.x,planar.y)
 	elif _stick_way!=Vector2.ZERO: facing_target=atan2(_stick_way.x,_stick_way.y)
 	_stick_way=FOLLOWS
-	facing.rotation.y=lerp_angle(facing.rotation.y,facing_target,1.0-exp(-14.0*delta))
+	facing.rotation.y=lerp_angle(facing.rotation.y,facing_target,1.0-exp(-float(_doing.get("turn_rate",TURN_RATE))*delta))
 	# One quiet contact per half-stride. Distance, rather than frame count, keeps
 	# footsteps in time at every render rate. Lifts and idle poses stay silent.
 	var contacts := 0

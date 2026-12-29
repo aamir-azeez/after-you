@@ -54,7 +54,7 @@ const HANGS := {"pull": 0.16, "blow": 0.1, "ready": 0.2, "notes": [0.12, 0.27]}
 const OFF := {"pull": 0.34, "blow": INF, "ready": 0.5, "notes": []}
 ## Where it hangs (upper body space, on the camera's side) and how big, and where one held up is: clear over the head, by way of
 ## the side.
-const HANG_AT := Vector3(0.33, 0.24, 0.2)
+const HANG_AT := Vector3(0.52, 0.5, 0.2)
 const HANG_SIZE := 1.35
 const HELD_UP := Vector3(0.0, 1.22, 0.22)
 const HELD_BY := Vector3(0.85, 0.9, 0.2)

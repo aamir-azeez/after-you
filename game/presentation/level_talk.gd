@@ -696,6 +696,9 @@ func _aimed(id: String, to: String) -> Dictionary:
 		var spot := _floor(_spots[to])
 		var free: float = TalkRoom.ahead(from, [spot], bodies)
 		return {"at": spot, "ids": [], "each": [spot], "bodies": free, "room": minf(free, Vector2(spot.x - from.x, spot.z - from.z).length())}
+	if to == TalkActions.CAMERA:
+		var out := _toward_player(from)
+		return {"at": out, "ids": [], "each": [out], "room": INF}
 	var named := _live if to == TalkActions.YOU else who(to)
 	var ids: Array = (["p0", "p1"] if named == "both" else [named]).filter(func(each: String) -> bool: return each != id and figure(each) != null)
 	if ids.is_empty():
@@ -705,6 +708,13 @@ func _aimed(id: String, to: String) -> Dictionary:
 	var each_at: Array = ids.map(func(each: String) -> Vector3: return figure(each).global_position)
 	if is_instance_valid(shot): each_at = each_at.map(func(there: Vector3) -> Vector3: return shot.seen_from(id, from, there))
 	return {"at": (each_at[0] + each_at[-1]) * 0.5, "ids": ids, "each": each_at, "room": TalkRoom.ahead(from, each_at, bodies)}
+
+## A point from `from` straight toward whoever looks: to where a near camera stands, or back along the way a level's looks.
+func _toward_player(from: Vector3) -> Vector3:
+	var camera: Camera3D = host.world.get_viewport().get_camera_3d()
+	if camera == null: return Vector3.INF
+	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE: return Vector3(camera.global_position.x, from.y, camera.global_position.z)
+	return from + Vector3(camera.global_basis.z.x, 0, camera.global_basis.z.z).normalized() * 3.0
 
 func _show_doing(id: String) -> bool:
 	return is_instance_valid(shot) and shot.show_doing(id)
