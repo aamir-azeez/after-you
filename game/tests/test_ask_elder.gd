@@ -539,6 +539,8 @@ func _quiet_code() -> void:
 func _phone(name: String, with: Dictionary = {}) -> Dictionary:
 	_words(2)
 	var ledger := _ledger(name, 3)
+	# A phone with no friend code has none left either; one from before has none at the server.
+	if not with.get("code", false): ledger.scope_source = func() -> Dictionary: return {}
 	while ledger.count() > 0: ledger.blow("solo|other", "s|a")
 	var server := Server.new()
 	server.whistles = 0
