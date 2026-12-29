@@ -335,8 +335,23 @@ func _rides_apart(a: Dictionary, b: Dictionary) -> bool:
 func _holds_one(surface: String) -> bool:
 	return surface in _sinking
 
+## Each deck on its way (_deck_meets): where it stands from its stop while a pip could step across, else only that it is away.
 func _moving_floors() -> Array:
-	return [_decks, _tips]
+	var found: Array = []
+	for entry: Array in _platforms:
+		var id := str(entry[0].id)
+		var over := int(_tips.get(id, {}).get("over", 0)) > 0
+		if not over and not _decks.has(id): continue
+		found.append(id)
+		if over or entry[0].has("pivot_cm"): continue
+		for stop: Dictionary in entry[1]:
+			if not bool(_routes.get(stop.id, false)): continue
+			var deck := _deck_now(entry, stop)
+			var corner := _corner(stop)
+			var off := range(3).map(func(axis: int) -> int: return int(deck[axis]) - int(corner[axis]))
+			# A walker's own height is up to a step from the stop's.
+			if off.all(func(cm: int) -> bool: return absi(cm) <= 2 * Navigation.STEP_CM): found.append(off)
+	return found
 
 ## Pips bonk: a pip is never moved into a swing's lane.
 func _safe_spot(spot: Dictionary) -> bool:

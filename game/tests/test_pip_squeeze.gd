@@ -314,7 +314,7 @@ func _beside_a_lift() -> void:
 	var level := Registry.definition("the-falls@1")
 	var held: RefCounted = Bonk._stage("the-falls@1", level, 1, [4500, -500], "loft", [4700, -500])
 	held._decks["wheel"] = {"from": [5553, -350, 440], "done": 0, "ticks": 200}
-	_check(_hold(held, Bonk.EAST, 60) == ["bonk:into:p0"] and held._decks.has("wheel"), "Held against a friend while a lift travels you only bonk")
+	_check(_hold(held, Bonk.EAST, 60) == ["bonk:into:p0"] and held._decks.has("wheel") and held.room_asks == 1, "Held against a friend while a lift travels it asks once (%d)" % held.room_asks)
 	for active: String in ["p0", "p1"]:
 		var rides: RefCounted = Bonk._stage("the-falls@1", level, 1, [5593, -300], "wheel-low", [5593, -300] if active == "p1" else [4700, -500], [], 0, "wheel-low" if active == "p1" else "loft")
 		if rides.active_slot != active: continue

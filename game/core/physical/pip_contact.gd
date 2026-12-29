@@ -33,6 +33,9 @@ const BODY_CM := 52
 const SHOULDER_CM := 36
 ## A walker's footing (runtime.gd PLAYER_RADIUS).
 const FOOT_CM := 12
+## Further from a pip than any footing it tries looking for room past the other (runtime.gd _room_past):
+## a body, a shoulder and a step on, and a body and a shoulder aside.
+const ROOM_REACH_CM := 2 * (BODY_CM + SHOULDER_CM + FOOT_CM)
 ## A floor narrower than this has no room for two pips to pass (spans). At this width
 ## a pip can always stand clear, wherever on it the other walks.
 const PASS_CM := 2 * (SHOULDER_CM + FOOT_CM)

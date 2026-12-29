@@ -244,8 +244,10 @@ var _friend_met := Vector2i.ZERO
 var _squeezing := false
 var _squeeze_way := Vector2i.ZERO
 var _stirred := false
-## _room_past's last answer and all it was worked out from, so a stick held against a friend asks once.
+## _room_past's last answer and all it was worked out from (_room_key), so a stick held against a friend asks
+## once; and how often this turn has asked, for the tests.
 var _room_asked: Array = []
+var room_asks := 0
 ## Quick chat (chat_lines.gd): whether this room records lines (every member's app reads them), and the live pip's lines this turn as [tick, id(, step)].
 var chat_enabled := false
 var _chat_uses: Array = []
@@ -359,6 +361,7 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_squeeze_way = Vector2i.ZERO
 	_stirred = false
 	_room_asked = []
+	room_asks = 0
 	tick = 0
 	finished = false
 	complete = false
@@ -722,8 +725,10 @@ func _walks_into(slot: String, unit: Vector2i, heading: Vector2i) -> bool:
 		# Along a row of stones it walks up to the rim; it meets the other where the hop lands.
 		var row := _stone_row(pip) if not _stone_row(pip).is_empty() else _stone_row(other)
 		if not row.is_empty(): return absi(heading[int(row.axis)]) < absi(heading[1 - int(row.axis)])
-		var asked := [slot, pip, other, _routes, _moving_floors()].hash()
-		if _room_asked.is_empty() or _room_asked[0] != asked: _room_asked = [asked, _room_past(slot)]
+		var asked := _room_key(slot).hash()
+		if _room_asked.is_empty() or _room_asked[0] != asked:
+			room_asks += 1
+			_room_asked = [asked, _room_past(slot)]
 		if _room_asked[1]: return true
 	_squeeze(slot, heading)
 	return false
@@ -927,7 +932,17 @@ func _rides(_surface: String) -> bool:
 func _holds_one(_surface: String) -> bool:
 	return false
 
-## What a facade's floors that move are doing, for _room_past to be asked again as it changes. None here.
+## All that _room_past's answer hangs on: both pips, the crossings open, the levers that open hatches,
+## the balls near enough to stand in the way round, and a facade's floors on their way.
+func _room_key(slot: String) -> Array:
+	var here := PipContact.at(_players[slot])
+	var balls: Array = []
+	for prop: Dictionary in level.get("props", []):
+		var ball: Dictionary = _mechanisms.props[prop.id]
+		if PipContact.near(_players[slot], ball, PipContact.ROOM_REACH_CM + int(prop.radius_cm)): balls.append([ball.x, ball.z, ball.height])
+	return [slot, _players[slot], _players[_other(slot)], _routes, _mechanisms.levers, balls, _moving_floors()]
+
+## Where a facade's floors that move stand now, as far as a pip could step onto or off them. None here.
 func _moving_floors() -> Array:
 	return []
 
