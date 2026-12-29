@@ -67,7 +67,7 @@ static func offer(parent: Node, key: String, title_font: Font, reduced: bool, so
 		return null
 	var fresh := StampBook.due(key)
 	if not fresh and not kept: return null
-	var landing := (load("res://presentation/stamp_book/stamp_landing.gd") as GDScript).new(key.get_slice("@", 0), title_font, fresh, reduced, soundscape) as Control
+	var landing := new(key.get_slice("@", 0), title_font, fresh, reduced, soundscape)
 	landing._around = around
 	landing.landed.connect(func() -> void: StampBook.landed(key))
 	parent.add_child(landing)

@@ -314,13 +314,26 @@ func _from_home() -> void:
 	await process_frame
 	DirAccess.remove_absolute(save)
 
+## The stand-in server's reads of the room `api` holds, a duel's room when `duel`.
+func _serve(request: Dictionary, api: Node, duel: bool) -> Dictionary:
+	var d := Registry.descriptor(Registry.RELAY)
+	var room: Dictionary = api.server.view(request.owner)
+	if duel: room["duel"] = true
+	if request.path == "/v2/capabilities":
+		return {"ok": true, "status": 200, "data": {"api_version": 2, "recording_version": 2, "simulation_version": 2, "mutations_enabled": true, "validation": "structural_client_replay_required",
+			"chapters": [{"level_id": d.level_id, "level_version": d.level_version, "definition_hash": d.definition_hash, "premium": d.premium, "simulation_version": d.simulation_version, "recording_version": d.recording_version}]}}
+	if request.path == "/v2/rooms": return {"ok": true, "status": 200, "data": {"rooms": [room]}}
+	if request.path == "/v2/rooms/" + Online.ROOM:
+		api.server._read(request.owner, request.get("headers", PackedStringArray()))
+		return {"ok": true, "status": 200, "data": room}
+	return {"ok": false, "status": 404, "code": "not_found", "error": "Synthetic missing feature."}
+
 ## A room screen as Main adds it, for `player`, over the stand-in server `api`.
-func _room_screen(api: Node, player: String, duel: bool) -> Node:
+func _room_screen(api: Node, player: String) -> Node:
 	var identity := Online.Identity.new()
 	identity.player = player
 	var session := Session.new(api, identity.get_value, Online.MemoryStore.new())
 	if not _check(await session.load_lobby() and await session.open_room(Online.ROOM), "The room opens (%s)" % session.last_error): return null
-	if duel: session.coordinator._room["duel"] = true
 	var screen := Preview.new()
 	screen.online_session = session
 	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true}
@@ -348,14 +361,15 @@ func _room_finish(player: String, duel: bool) -> void:
 	api.joined = true
 	api.player_id = player
 	api.play_to(1, 2)
+	api.responder = _serve.bind(api, duel)
 	root.add_child(api)
 	var level := Registry.RELAY.get_slice("@", 0)
-	var screen := await _room_screen(api, player, duel)
+	var screen := await _room_screen(api, player)
 	if screen == null: return
 	_check(screen.mode != "complete" and StampBook.stamp(level, false) == StampBook.EMPTY, how + " unfinished has no stamp (%s)" % screen.mode)
 	screen.free()
 	api.play_to(1, 3)
-	screen = await _room_screen(api, player, duel)
+	screen = await _room_screen(api, player)
 	if screen == null: return
 	var guard := 0
 	while guard < 3000 and (screen.mode != "complete" or screen.overlay.get_node_or_null("StampLanding") == null or not screen.overlay.get_node("StampLanding").down):

@@ -259,7 +259,10 @@ func _result_board(main: FakeMain, api: FakeApi, flow: Node) -> void:
 
 ## A duel's result is the finish card of the pip who was away for its closing turn: the stamp lands there, won or lost,
 ## once; a pair that did not finish (gave up, ran out) gets none.
-func _result_stamp(flow: Node) -> void:
+func _result_stamp(api: FakeApi, flow: Node) -> void:
+	# The page keeps the view it was opened with: no read of this duel answers.
+	for asked: String in api.replies.keys():
+		if asked.contains(DUEL): api.replies.erase(asked)
 	var story := OS.get_environment(Index.STORY_ENV)
 	OS.set_environment(Index.STORY_ENV, "1")
 	var path := "user://stamp-duel-test-%d.json" % Time.get_ticks_usec()
@@ -481,7 +484,7 @@ func _run() -> void:
 	await _picker(main, api, flow)
 	await _rules_card(main, api, flow)
 	await _result_board(main, api, flow)
-	await _result_stamp(flow)
+	await _result_stamp(api, flow)
 	flow.open()
 	await _frames(2)
 	flow.close()

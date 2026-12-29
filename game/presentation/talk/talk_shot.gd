@@ -569,8 +569,9 @@ func _to(state: Dictionary, seconds: float, glides := false) -> void:
 
 ## `id` speaks now, to `to` ("" for whoever stands nearest), of what stands at `aside`, which everybody looks at. `calm`: for
 ## how many lines, this one first, nobody needs to see everybody. In a big moment the camera goes close to the speaker;
-## returns the side its words go: 1 right, -1 left, 0 when it has nobody to go close to.
-func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.INF, calm: int = 0, silent := false) -> float:
+## returns the side its words go: 1 right, -1 left, 0 when it has nobody to go close to. `with`: others that close view
+## takes in as well, when they stand near enough.
+func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.INF, calm: int = 0, silent := false, with: Array = []) -> float:
 	var other := id != _speaker
 	_taken_in = false
 	_speaker = id
@@ -586,13 +587,17 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 		_lines += 1
 		return 0.0
 	if ids.is_empty() or _own == null: return 0.0
+	for each: String in with:
+		if _figures.has(each) and each not in ids and _spot(ids[0]).distance_to(_spot(each)) <= APART: ids.append(each)
 	var at := Vector3.ZERO
 	var tall := 0.0
 	var half_wide := 0.0
 	for each: String in ids:
 		at += _spot(each) / ids.size()
 		tall = maxf(tall, _tall(each))
-		half_wide = maxf(half_wide, _half(each))
+	# As wide as all of them together, from their middle.
+	for each: String in ids:
+		half_wide = maxf(half_wide, _half(each) + Vector2(_spot(each).x - at.x, _spot(each).z - at.z).length())
 	var seen := _moment_view(ids, at, tall, half_wide)
 	_close_up = true
 	_to(seen.view, CLOSE_IN)
@@ -870,15 +875,18 @@ static func _on_screen(view: Dictionary, at: Vector3, tall: float, aspect: float
 ## counting at `enough`.
 func _hidden(pieces: Array, speaking: Array, at: Vector3, tall: float, yaw: float, eye: Vector3, limit: float) -> float:
 	var hidden := 0.0
-	for point: Array in LOOKED_AT:
-		var to := _on(at, tall, yaw, point)
-		var covered := Stock.between(pieces, eye, to)
-		for id: String in _all:
-			if id in speaking or covered or not is_instance_valid(_all[id]): continue
-			var half := Vector3(Room.HALF, 0, Room.HALF) * _tall(id)
-			covered = AABB(_spot(id) - half, Vector3(half.x * 2.0, _tall(id), half.z * 2.0)).intersects_segment(eye, to) != null
-		if covered: hidden += 1.0
-		if hidden >= limit: break
+	# Two are each looked at where they stand, not between them.
+	var looked: Array = [[at, tall]] if speaking.size() < 2 else speaking.map(func(id: String) -> Array: return [_spot(id), _tall(id)])
+	for seat: Array in looked:
+		for point: Array in LOOKED_AT:
+			var to := _on(seat[0], seat[1], yaw, point)
+			var covered := Stock.between(pieces, eye, to)
+			for id: String in _all:
+				if id in speaking or covered or not is_instance_valid(_all[id]): continue
+				var half := Vector3(Room.HALF, 0, Room.HALF) * _tall(id)
+				covered = AABB(_spot(id) - half, Vector3(half.x * 2.0, _tall(id), half.z * 2.0)).intersects_segment(eye, to) != null
+			if covered: hidden += 1.0
+			if hidden >= limit: return hidden
 	return hidden
 
 ## How much of the speaker's side of the screen is taken up by what stands in front of it (a post, a prop): the screen is two
