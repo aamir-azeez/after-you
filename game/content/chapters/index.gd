@@ -204,8 +204,10 @@ const CHAPTERS := [
 ## The story of the levels, all of it on or off: what is said, who stands where, the small things about, the openings and the
 ## endings made for it. Off, every level is as if it had none.
 const STORY := false
-## Turns it on for a run from source (a suite, a level tool); a player's build never reads it.
+## "1" turns it on for a run from source (a suite, a level tool), and "shipped" starts one as a player's build with the story:
+## that has it only with all its words (services/word_files.gd). A player's build never reads it.
 const STORY_ENV := "AFTER_YOU_STORY"
+const WordFiles = preload("res://services/word_files.gd")
 
 ## The space levels (content/space/levels.gd): in keys() once they are released; before that the editor opens one by its
 ## key alone, and a player's build has none.
@@ -215,14 +217,25 @@ static var _space: Dictionary = {}
 static var _space_lock := Mutex.new()
 
 ## Worked out once when this file loads, then only read (workers read it too).
+static var _told: bool = _tells()
 static var _keys: Array[String] = _ordered_keys()
 ## Key -> the released version that took over from it (filled by _by_key).
 static var _newer: Dictionary = {}
 static var _data: Dictionary = _by_key()
 static var _shown: Array[String] = _shown_order()
 
+## STORY, for this run: a player's build that lost its words plays on without the story.
+static func _tells() -> bool:
+	var source := OS.has_feature("editor")
+	if source and OS.get_environment(STORY_ENV) != "shipped": return STORY
+	if not (STORY or source): return false
+	var stories := CHAPTERS.map(func(file: Script) -> String: return str(file.DATA.get("story", ""))).filter(func(path: String) -> bool: return not path.is_empty())
+	if WordFiles.whole(stories): return true
+	push_warning("The story's words are missing or damaged, so it is off.")
+	return false
+
 static func story_on() -> bool:
-	return STORY or (OS.has_feature("editor") and OS.get_environment(STORY_ENV) == "1")
+	return _told or (OS.has_feature("editor") and OS.get_environment(STORY_ENV) == "1")
 
 ## Registered keys in order. A copy: callers may change it.
 static func keys() -> Array[String]:

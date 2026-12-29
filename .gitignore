@@ -20,3 +20,5 @@ __pycache__/
 *.pyc
 # Apple's Game Center icon: written into the iOS build copy only (.github/actions/setup-godot-ios), never in Git.
 game/ios_only/
+# The levels' words are private: scripts/level_words.py puts them into a build and takes them out again, never into Git.
+game/content/talk/
