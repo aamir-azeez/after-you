@@ -7,6 +7,10 @@ const HALF := 0.39
 ## Heads may touch, no more: a face turned to the other has an eye at its very edge. Two hide each other when the nearer one covers
 ## more than this much of the farther one's face, which starts this far up it.
 const HIDDEN := 0.01
+## More than this much of a face behind somebody is no graze: it is gone behind them. A turn of the camera counts that so many
+## times over besides, so it never trades a post before a face for one who talks right behind another.
+const BURIED := 0.15
+const BURIED_WORSE := 2
 const FACE_FROM := 0.4
 ## Nobody steps closer to anybody than this (m): as near as two pips come to rest side by side at a goal.
 const APART := 0.67
@@ -34,14 +38,14 @@ static func shared(a: Rect2, b: Rect2) -> float:
 	var both := a.intersection(b)
 	return both.get_area() / maxf(minf(a.get_area(), b.get_area()), 0.001)
 
-## Whether one of two figures, each [feet, tall], covers the other's face.
-static func _hides(one: Array, other: Array, yaw: float, pitch: float) -> bool:
+## How much of the farther one's face the nearer of two figures, each [feet, tall], covers.
+static func _share(one: Array, other: Array, yaw: float, pitch: float) -> float:
 	var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	var nearer := (one[0] as Vector3).dot(back) >= (other[0] as Vector3).dot(back)
 	var front: Array = one if nearer else other
 	var behind: Array = other if nearer else one
 	var face := covers(behind[0], behind[1], yaw, pitch).grow_side(SIDE_TOP, -FACE_FROM * float(behind[1]) * cos(pitch))
-	return shared(face, covers(front[0], front[1], yaw, pitch)) > HIDDEN
+	return shared(face, covers(front[0], front[1], yaw, pitch))
 
 ## Every pair that hides one another, as [id, id].
 static func hidden(stands: Dictionary, yaw: float, pitch: float) -> Array:
@@ -49,7 +53,7 @@ static func hidden(stands: Dictionary, yaw: float, pitch: float) -> Array:
 	var ids := stands.keys()
 	for i in ids.size():
 		for j in range(i + 1, ids.size()):
-			if _hides(stands[ids[i]], stands[ids[j]], yaw, pitch): found.append([ids[i], ids[j]])
+			if _share(stands[ids[i]], stands[ids[j]], yaw, pitch) > HIDDEN: found.append([ids[i], ids[j]])
 	return found
 
 ## How far (m) somebody at `from` who turns to `aims`, one after the other, has nobody of `bodies` ahead: the near side of the
@@ -140,7 +144,7 @@ static func _spot(stands: Dictionary, id: String, yaw: float, pitch: float, floo
 		if stands.keys().any(func(other: String) -> bool: return other != id and _flat(to - stands[other][0]).length() < apart): continue
 		var free := true
 		for other: String in stands:
-			if other != id and (_through(at, to, stands[other][0]) or _hides([to, stands[id][1]], stands[other], yaw, pitch)): free = false
+			if other != id and (_through(at, to, stands[other][0]) or _share([to, stands[id][1]], stands[other], yaw, pitch) > HIDDEN): free = false
 		if free and (not open.is_valid() or open.call(id, to)) and _walkable(id, at, to, floor_at): return to
 	return null
 
@@ -160,7 +164,11 @@ static func _walkable(id: String, from: Vector3, to: Vector3, floor_at: Callable
 ## faces something of the level stands in front of from there (a post, a prop). `of`: whose view it is, [] for everybody's: two
 ## who stand somewhere else don't turn it.
 static func turned(stands: Dictionary, yaw: float, pitch: float, covered: Callable = Callable(), of: Array = []) -> float:
-	var hides := func(to: float) -> int: return hidden(stands, to, pitch).filter(func(pair: Array) -> bool: return of.is_empty() or pair[0] in of or pair[1] in of).size() + (int(covered.call(to)) if covered.is_valid() else 0)
+	var hides := func(to: float) -> int:
+		var count := int(covered.call(to)) if covered.is_valid() else 0
+		for pair: Array in hidden(stands, to, pitch):
+			if of.is_empty() or pair[0] in of or pair[1] in of: count += 1 + (BURIED_WORSE if _share(stands[pair[0]], stands[pair[1]], to, pitch) > BURIED else 0)
+		return count
 	var best := yaw
 	var least: int = hides.call(yaw)
 	for turn: float in TURNS:

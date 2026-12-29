@@ -1,0 +1,82 @@
+extends "res://tests/test_film_clipping.gd"
+## Every view an ending's talk is told over (its "talk" step, and each picture drawn for it) shows both pips: whole on a phone's
+## screen, their faces above the panel, and neither face behind the other pip. Where the pips stand is where the level was
+## finished (tests/film_clips.gd stands them the same way). The scene is only compiled, never played.
+const Kit = preload("res://presentation/kit/view_fit.gd")
+const PHONE := Vector2i(1600, 720)
+## A pip, in metres: how tall, how far to a side, how high its eyes are and how far its face stands out in front of it.
+const TALL := 1.0
+const HALF := 0.4
+const EYES := 0.64
+const FACE_OUT := 0.3
+## The share of the screen the panel and its name plate cover, from the foot.
+const PANEL := 0.3
+
+func _run() -> void:
+	root.size = PHONE
+	StaticBatch.enabled = false
+	var only := OS.get_environment("AY_FILM_KEYS")
+	var views := 0
+	for key: String in Registry.keys():
+		var ending := str(Index.data(key).get("ending", ""))
+		if ending.is_empty() or (not only.is_empty() and key not in only.split(",")): continue
+		var data: Dictionary = load(ENDINGS + ending + ".gd").DATA
+		if not EndingScene.whole(data).steps.any(func(step: Dictionary) -> bool: return step.get("do") == "talk"): continue
+		views += await _ending(key, ending, data)
+	_check(views > 0 or not Index.story_on(), "no ending's talk was looked at")
+	print("ENDING TALK VIEWS: %d views, %d checks, %d failures" % [views, checks, failures])
+	quit(1 if failures else 0)
+
+func _ending(key: String, ending: String, data: Dictionary) -> int:
+	var level := Registry.definition(key)
+	var index: int = level.stages.size() - 1
+	var world := await _world(key, index)
+	var snapshot: Dictionary = _started(key, index).snapshot()
+	var finished: Dictionary = ChapterChain.read(key).checkpoints[index + 1]
+	snapshot.mechanisms.merge(finished.mechanisms, true)
+	world.present(snapshot, true)
+	_stand(world, {}, finished.players)
+	var player := EndingPlayer.new()
+	world.add_child(player)
+	player.set_process(false)
+	_check(player.start(world, data, snapshot), "%s: %s starts" % [key, ending])
+	var compiled: Dictionary = player.compiled
+	var times: Array = compiled.talks.map(func(talk: Dictionary) -> float: return talk.at)
+	for at: float in compiled.talk_ons: times.append(at + EndingScene.TALK_GAP)
+	for at: float in times:
+		var found := faults(EndingScene.state(compiled, at), Kit.camera_from(Dressing.STORIES.get(key, {}).merged(world.get("dressing") if world.get("dressing") is Dictionary else {})))
+		_check(found.is_empty(), "%s, %s at %.1f s: %s" % [key, ending, at, ", ".join(found)])
+	player.stop()
+	player.free()
+	world.free()
+	return times.size()
+
+## What is wrong with the pips in the view of `state` (EndingScene.state), seen from `from`.
+static func faults(state: Dictionary, from: Vector3) -> Array[String]:
+	var back := EndingScene.view_from(from, float(state.camera.orbit), float(state.camera.tilt)).normalized()
+	var right := Vector3.UP.cross(back).normalized()
+	var up := back.cross(right)
+	var half := Vector2(float(PHONE.x) / PHONE.y, 1.0) * float(state.camera.size) * 0.5
+	var at := func(point: Vector3) -> Vector3:
+		var away: Vector3 = point - state.camera.center
+		return Vector3(away.dot(right), away.dot(up), away.dot(back))
+	var found: Array[String] = []
+	for role: String in EndingScene.ROLES:
+		var pip: Dictionary = state.actors[role]
+		if pip.hidden or pip.alpha < 0.5: continue
+		var feet: Vector3 = at.call(pip.position)
+		var head: Vector3 = at.call(pip.position + Vector3.UP * TALL)
+		if absf(feet.x) + HALF > half.x or head.y > half.y: found.append("%s is cut off" % role)
+		var heading := float(pip.heading)
+		var face: Vector3 = at.call(pip.position + Vector3.UP * TALL * EYES + Vector3(sin(heading), 0.0, cos(heading)) * FACE_OUT)
+		if face.y < -half.y + PANEL * 2.0 * half.y: found.append("%s's face is behind the panel" % role)
+		for other: String in EndingScene.ROLES:
+			if other == role or state.actors[other].hidden: continue
+			var base: Vector3 = at.call(state.actors[other].position)
+			var top: Vector3 = at.call(state.actors[other].position + Vector3.UP * (TALL - HALF))
+			if top.z <= face.z: continue
+			# Its silhouette: a capsule from HALF over its feet to HALF under its crown.
+			var low: Vector3 = at.call(state.actors[other].position + Vector3.UP * HALF)
+			var near := Geometry2D.get_closest_point_to_segment(Vector2(face.x, face.y), Vector2(low.x, low.y), Vector2(top.x, top.y))
+			if near.distance_to(Vector2(face.x, face.y)) < HALF: found.append("%s's face is behind %s" % [role, other])
+	return found
