@@ -75,6 +75,14 @@ func attach() -> void:
 	_maybe_offer()
 	_maybe_backup_limit()
 
+## A solo level's (presentation/level_account.gd, the host): it signs in and links as online play does, and never brings a
+## friend code back or touches the cloud saves. detach() lets go as the level closes.
+func attach_level() -> void:
+	var platform := games()
+	if platform == null: return
+	if _account == null: _account = LevelSide.new(self)
+	platform.attach(_account)
+
 func detach() -> void:
 	var platform := games()
 	if platform == null or _account == null: return
@@ -516,6 +524,17 @@ func cloud_sources() -> RefCounted:
 func replay_sources(index: int) -> RefCounted:
 	var platform := games()
 	return ReplaySources.new(host, index, platform.state if platform != null else null)
+
+## What the service holds of a level: the same, with nothing restored and nothing synced.
+class LevelSide extends Account:
+	func identity_state() -> String:
+		var flow := _flow_node()
+		return flow.host.identity_state() if flow != null else "busy"
+	func restore_identity(_provider: String, _key: String, _credential: Callable, _restart: bool, _same: Callable = Callable()) -> Dictionary:
+		return {"ok": false, "code": "busy"}
+	func has_pending_restore(_provider: String, _key: String) -> bool: return false
+	func cloud_sources() -> RefCounted: return null
+	func replay_sources(_index: int) -> RefCounted: return null
 
 ## What the service holds of Main: this flow, reached weakly so a freed Main is never kept alive.
 class Account extends RefCounted:

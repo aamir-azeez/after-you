@@ -45,12 +45,11 @@ var _may_make := false
 var _finished: Array = []
 var _new_here := false
 var _readying := false
-## For the link: the friend code's recovery code, and the build's Play Games web client id (before there is one).
-var _recovery := ""
-var _web_client := ""
-## The platform service once it has been handed this level (Games), and online play's cards for it.
+## What online play's platform code reads of its host (platform_games_flow.gd): the friend code as kept, the build's config.
+var identity_data := {}
+var config := {}
+## The platform service once it has been handed this level, and online play's side of it.
 var _service: Node
-var _games: Games
 var _flow: Node
 
 ## Main, about to open a level; null when the level did not open. Kept as values: nothing of Main lives on.
@@ -58,9 +57,9 @@ static func hand_over(main: Node) -> void:
 	_next = {} if main == null or main.api == null else {"scope": main._names_scope(), "base_url": main.api.base_url, "player_id": main.api.player_id, "device_token": main.api.device_token}
 	if not _next.is_empty():
 		var identity: Variant = main.get("identity_data")
-		var flow: Variant = main.get("platform_games_flow")
-		_next.recovery = str(identity.get("recovery_code", "")) if identity is Dictionary else ""
-		_next.web_client = str(flow.config_web_client_id()) if flow != null else ""
+		var built: Variant = main.get("config")
+		_next.identity = identity.duplicate(true) if identity is Dictionary else {}
+		_next.config = built if built is Dictionary else {}
 	if not _next.is_empty() and _next.scope.is_empty() and main.has_method("quiet_identity_allowed") and main.quiet_identity_allowed():
 		_next.solo = main.home_keepsakes.solo_finished_levels()
 
@@ -79,8 +78,8 @@ static func take(of: Node) -> Node:
 	account.player_id = str(given.player_id)
 	account._may_make = given.has("solo")
 	account._finished = given.get("solo", [])
-	account._recovery = str(given.get("recovery", ""))
-	account._web_client = str(given.get("web_client", ""))
+	account.identity_data = given.get("identity", {})
+	account.config = given.get("config", {})
 	account.saves = {"data": {"settings": of.get("settings")}}
 	for field: String in ["base_url", "player_id", "device_token"]: account.api.set(field, given[field])
 	# As Main does: its answers say whether the server is reached, and while it isn't the probe asks.
@@ -151,18 +150,22 @@ func _join_platform() -> Node:
 	var games := _platform()
 	if games == null or _service == games: return games
 	_service = games
-	_games = Games.new(self)
 	_flow = LazyScripts.fetch(PLATFORM_FLOW).new(self)
 	_flow.service = games
 	add_child(_flow)
 	api.platform_required.connect(games.server_refused)
-	games.attach(_games)
+	_flow.attach_level()
 	# A check Main's leaving cut short starts again first.
 	await get_tree().process_frame
 	return games
 
 func _exit_tree() -> void:
-	if _games != null and is_instance_valid(_service): _service.detach(_games)
+	if _flow != null and is_instance_valid(_service): _flow.detach()
+
+## The platform code's view of this level: a friend code being made shows as none yet until it is kept.
+func identity_state() -> String:
+	if _scope.is_empty(): return "missing" if _may_make else "blocked"
+	return "ready" if not str(api.device_token).is_empty() else "blocked"
 
 ## What online play's cards ask of their host (platform_games_flow.gd).
 func _report(report: Callable, text: String) -> void:
@@ -187,7 +190,7 @@ func _make_identity(games: Node, behind: Variant) -> String:
 	_may_make = false
 	_new_here = true
 	player_id = api.player_id
-	_recovery = str(response.data.get("recovery_code", ""))
+	identity_data = response.data.duplicate(true)
 	_scope = {"server": str(api.base_url), "owner": player_id}
 	Whistles.shared().adopt(str(_scope.server), player_id)
 	# The server's offer read without a friend code says nothing of its account rule: read again.
@@ -263,31 +266,3 @@ func ask_names() -> void:
 		names = LazyScripts.fetch(DISPLAY_NAME_FLOW).new(self)
 		add_child(names)
 	await names.ask_in_level(ui)
-
-## What PlatformGames asks of Main (platform_games_flow.gd Account), answered by the level: it signs in and links, and never
-## brings a friend code back or touches the cloud saves.
-class Games extends RefCounted:
-	var _of: WeakRef
-	func _init(account: Node) -> void: _of = weakref(account)
-	func api() -> Node:
-		var account: Variant = _of.get_ref()
-		return account.api if account != null else null
-	func identity_state() -> String:
-		var account: Variant = _of.get_ref()
-		if account == null: return "busy"
-		if account._scope.is_empty(): return "missing" if account._may_make else "blocked"
-		return "ready" if not str(account.api.device_token).is_empty() else "blocked"
-	func player_id() -> String:
-		var account: Variant = _of.get_ref()
-		return str(account.api.player_id) if account != null else ""
-	func recovery_code() -> String:
-		var account: Variant = _of.get_ref()
-		return account._recovery if account != null else ""
-	func config_web_client_id() -> String:
-		var account: Variant = _of.get_ref()
-		return account._web_client if account != null else ""
-	func restore_identity(_provider: String, _key: String, _credential: Callable, _restart: bool, _same: Callable = Callable()) -> Dictionary:
-		return {"ok": false, "code": "busy"}
-	func has_pending_restore(_provider: String, _key: String) -> bool: return false
-	func cloud_sources() -> RefCounted: return null
-	func replay_sources(_index: int) -> RefCounted: return null

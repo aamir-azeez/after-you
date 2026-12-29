@@ -566,8 +566,8 @@ func _phone(name: String, with: Dictionary = {}) -> Dictionary:
 	LevelAccount.hand_over(main)
 	main.free()
 	var account: Node = LevelAccount.take(screen)
-	account._web_client = WEB_CLIENT
-	account._recovery = "synthetic-recovery" if with.get("code", false) else ""
+	account.config = {"play_games_web_client_id": WEB_CLIENT}
+	account.identity_data = {"recovery_code": "synthetic-recovery"} if with.get("code", false) else {}
 	var api := Api.new()
 	api.base_url = SERVER
 	if with.get("code", false):
