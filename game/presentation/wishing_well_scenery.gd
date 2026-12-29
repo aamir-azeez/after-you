@@ -64,7 +64,7 @@ const WINCH_SPOT := "winch"
 const POSTS_IN := 0.32
 ## Its near post at the well stands in the round nose of the front rim (m from WELL_AT, its foot sunk in the stone), a pip's whole
 ## width clear of whoever walks in or stands in the well.
-const POST_ON_RIM := Vector3(0.541, 0.10, 0.744)
+const POST_ON_RIM := Vector3(0.541, 0.15, 0.744)
 const HANDLE_ITEM := "handle"
 const WINCH_TURNS := 3.0
 ## Just under half a second down onto the floor.

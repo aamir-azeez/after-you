@@ -21,13 +21,13 @@ const SINK := 0.06
 ## The drum's radius with its rope on (m), and where along it from its middle the hauling rope winds on: in the west far enough
 ## in that the rope passes the stone under the windlass's post in sight of the camera.
 const DRUM := 0.087
-const TURNS_WEST := -0.32
+const TURNS_WEST := -0.37
 const TURNS_EAST := 0.55
 const LINE := 0.028
 ## How the lost handle stands in its cradle: its grip turned along the rim, leaning out over the stone, and this much bigger
 ## than in the hands, so it is seen from the game's camera.
 const PEG_TURN := 78.0
-const PEG_LEAN := 48.0
+const PEG_LEAN := 72.0
 const PEG_SIZE := 2.0
 
 var _tub_rope: MeshInstance3D
