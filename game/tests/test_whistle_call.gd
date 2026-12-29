@@ -128,7 +128,8 @@ func _in_a_talk(scene: CanvasLayer, pip: Node3D, parts: int) -> void:
 		while scene.time < 3.0:
 			scene.advance(frame)
 			var now: float = scene._whistle.basis.get_scale().x
-			most = maxf(most, absf(now - size))
+			# Up to "pull" it is still coming out from behind the pip, growing as it comes.
+			if scene.time > float(scene.cue.pull) + frame: most = maxf(most, absf(now - size))
 			farthest = maxf(farthest, scene._whistle.position.distance_to(at))
 			if scene.time > float(scene.cue.pull): least = minf(least, now)
 			size = now

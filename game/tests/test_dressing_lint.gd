@@ -532,6 +532,8 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 		var low := INF
 		for shape: Dictionary in shapes: low = minf(low, float(shape.low))
 		var wading := prop.has_meta("in_water")
+		# What floats on a "sea" prop needs nothing else under it.
+		if Props.floats(spec) and props.any(func(other: Node3D) -> bool: return other.name.begins_with("Prop_sea") and low <= other.position.y and other.position.y - low < Props.extent(spec).height): continue
 		# Where it meets the ground: the meshes whose foot is its lowest.
 		var off: Array = []
 		var wet := false

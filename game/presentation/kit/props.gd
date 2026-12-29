@@ -76,8 +76,10 @@ const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
 const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1, "far_hill": 0.4}
-## Kinds that float on water rather than stand on its bed.
+## Kinds that float on water rather than stand on its bed; a gull does while it sulks (kit/gull.gd).
 const FLOATS := ["boat", "raft"]
+static func floats(spec: Dictionary) -> bool: return str(spec.get("kind", "")) in FLOATS or str(spec.get("does", "")) == "sulk"
+
 ## Kinds on a pole that may stand in water with no ground under them: given
 ## "wade" (cm), the pole runs that far down under the base to the water's
 ## bed. Each is the pole's width at size 1 (metres): a mooring post and a

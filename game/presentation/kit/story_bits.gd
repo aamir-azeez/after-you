@@ -12,9 +12,9 @@ const SEATS := {
 	"gate_post": {"at": Vector3(0.0, 0.56, 0.02), "radius": 0.11},
 }
 ## The snail (kit/snail.gd) on the wet pipsport's cover: where from that part's origin (m), its turn (degrees) and its size. Along the
-## back edge, clear of the crest, the hole and any stamp, its foot flat on the cover's slope and its face to the front.
-const SNAIL_AT := [0.004, 0.0813, -0.086]
-const SNAIL_ROT := [-0.6, 8, 4]
+## front edge, clear of the crest, the hole and any stamp, its foot flat on the cover's slope and its face to the front.
+const SNAIL_AT := [0.0, 0.0813, 0.09]
+const SNAIL_ROT := [0.6, 6, 4]
 const SNAIL_SIZE := 0.6
 const COLORS := {
 	"wood": Color("7d5e45"), "wood_light": Color("b08a62"), "wood_dark": Color("5e3f2a"), "china": Color("f4ead2"),
