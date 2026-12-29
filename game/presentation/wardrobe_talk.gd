@@ -329,10 +329,12 @@ class Face extends Control:
 	func _draw() -> void:
 		draw_circle(size * 0.5, size.x * 0.5, CREAM, true, -1.0, true)
 
-## The little plank speech bubble beside a pip: its face and what it would say, on two lines at the most.
+## The little plank speech bubble beside a pip: its face and what it would say, on two lines at the most. Just the face
+## (`compact`) where a tall hat or leaf takes the words' room.
 class Bubble extends "res://presentation/kit/tap_button.gd":
 	const HIGH := 56.0
 	const FACE := 36.0
+	## Where a line breaks in two; wider only when two lines that narrow would not hold it.
 	const TEXT_MOST := 104.0
 	const FONT := 17
 	var _plank: Control = Plank.new(Plank.DARK, 14.0, 7.0)
@@ -346,6 +348,7 @@ class Bubble extends "res://presentation/kit/tap_button.gd":
 		accessibility_name = PlayerCopy.PROFILE_TALK_TITLE
 		add_child(_plank)
 		add_child(_face)
+		_words.name = "Words"
 		_words.add_theme_font_override("font", Cast.body())
 		_words.add_theme_font_size_override("font_size", FONT)
 		_words.add_theme_color_override("font_color", CREAM)
@@ -366,15 +369,18 @@ class Bubble extends "res://presentation/kit/tap_button.gd":
 		return "" if words.is_empty() else str(words.answers[Personality.LIST.find(mood)])
 
 	## The words and face of `mood`; the bubble is as wide as they need, and sizes itself.
-	func show_mood(mood: String) -> void:
+	func show_mood(mood: String, compact: bool = false) -> void:
 		var text := said(mood)
 		_face.show_mood(mood)
 		_words.text = text
 		var font := Cast.body()
 		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x + 4.0
-		# A line too long for one breaks into two of about the same length.
-		if wide > TEXT_MOST: wide = minf(maxf(wide * 0.62, TEXT_MOST * 0.8), TEXT_MOST + 24.0)
-		size = Vector2(10.0 + FACE + 8.0 + wide + 12.0, HIGH)
+		# A line too long for one breaks into two, as narrow as holds them.
+		if wide > TEXT_MOST:
+			wide = TEXT_MOST * 0.8
+			while font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide - 4.0, FONT).y > font.get_height(FONT) * 2.5: wide += 4.0
+		_words.visible = not compact
+		size = Vector2(10.0 + FACE + (10.0 if compact else 8.0 + wide + 12.0), HIGH)
 		_plank.position = Vector2.ZERO
 		_plank.size = size
 		_face.position = Vector2(10.0, (HIGH - FACE) * 0.5)

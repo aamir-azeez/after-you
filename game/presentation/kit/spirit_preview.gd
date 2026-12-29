@@ -127,6 +127,20 @@ func wear(worn: Dictionary) -> void:
 	Stage.frame(_camera, outfit, place, _record_player != null, fixed_fov)
 	_step(0.0)
 
+## Whether any of the pip or what it wears is drawn inside `area` (global), at the facing it has now.
+func reaches(area: Rect2) -> bool:
+	if _spirit == null or _camera == null or size.x <= 0.0 or size.y <= 0.0: return false
+	# The view is drawn whole and centred in the control (STRETCH_KEEP_ASPECT_CENTERED).
+	var drawn_at := minf(size.x / _view.size.x, size.y / _view.size.y)
+	var corner := (size - Vector2(_view.size) * drawn_at) * 0.5
+	var local := get_global_transform().affine_inverse() * area
+	var seen := Rect2((local.position - corner) / drawn_at, local.size / drawn_at)
+	for part: MeshInstance3D in _spirit.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh == null or not part.is_visible_in_tree(): continue
+		for point: Vector3 in part.mesh.get_faces():
+			if seen.has_point(_camera.unproject_position(part.global_transform * point)): return true
+	return false
+
 ## Stands the little record player beside the pip (`on`), its disc turning and arm on
 ## the record while `playing`, with notes floating up; off removes it. It turns with the pip.
 func show_record_player(on: bool, playing: bool = false) -> void:

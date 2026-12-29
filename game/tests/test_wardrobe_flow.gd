@@ -52,6 +52,7 @@ extends SceneTree
 ##   the music with the record player beside the pip and the button as Stop; Stop, another
 ##   chip or leaving stops it; an owned one is chosen or put away through the usual equip,
 ##   and the Home and Menus switches are kept in the settings.
+const Personality = preload("res://services/personality.gd")
 const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const TalkScript = preload("res://services/talk_script.gd")
@@ -1920,6 +1921,18 @@ func _talk_bubble() -> void:
 		_check(BackLayers.close_top(t.host), "Android's Back has the question to close")
 		await _frames(3)
 		_check(not t.flow.model().get("talking", false), "and closes it")
+		# Every way's answer fits its two lines, and a tall hat drops the words instead of being covered.
+		var shown := t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Button
+		var line := shown.find_child("Words", true, false) as Label
+		t.flow.select("daisy")
+		for mood: String in Personality.LIST:
+			t.flow.pick_talk(mood)
+			await _frames(3)
+			_check(line.is_visible_in_tree() and line.get_line_count() <= 2 and line.get_visible_line_count() == line.get_line_count(), "%s: the bubble holds its words: %d lines, %d seen" % [mood, line.get_line_count(), line.get_visible_line_count()])
+		t.flow.select("lighthouse_lamp")
+		await _frames(3)
+		var lamp := t.host.overlay.find_child("WardrobePip", true, false)
+		_check(not line.is_visible_in_tree() and not lamp.reaches(shown.get_global_rect()), "A tall hat keeps its room: only the face, clear of it")
 		(t.host.overlay.find_child("WardrobeView_friend", true, false) as Button).pressed.emit()
 		await _frames(3)
 		_check(t.flow.model().bubble == "" and not (t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Control).is_visible_in_tree(), "Your friend's view has no bubble")

@@ -224,6 +224,8 @@ var answers: Talk.Answers
 var _bubble: Talk.Bubble
 ## The layer over the big pip the bubble stands on.
 var _over_pip: Control
+## How your pip talks, as the bubble says it; "" hides it.
+var _mood := ""
 ## The pose the big pip is stood in (Feelings.temper()), {} for its own.
 var _pose := {}
 var _empty: Control
@@ -315,7 +317,7 @@ func _pip_panel() -> Control:
 	_bubble.visible = false
 	_bubble.pressed.connect(func() -> void: bubble_pressed.emit())
 	_over_pip.add_child(_bubble)
-	_over_pip.resized.connect(_place_bubble)
+	_over_pip.resized.connect(_place_bubble, CONNECT_DEFERRED)
 	_name = ShopKit.text("", 26, CREAM, ShopKit.heading_font())
 	_name.name = "WardrobeItemName"
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -561,9 +563,7 @@ func render(model: Dictionary) -> void:
 	Talk.show_asked(guide, answers, model, model.get("preview", {}))
 	var mood := str(model.get("bubble", ""))
 	_bubble.visible = not mood.is_empty()
-	if _bubble.visible:
-		_bubble.show_mood(mood)
-		_place_bubble()
+	_mood = mood
 	_abilities.visible = not talking and row.source == "abilities"
 	if _abilities.visible: _abilities.render(model.get("abilities_view", {}))
 	var featured: Array = (model.get("featured", []) as Array).filter(func(id: String) -> bool: return by_id.has(id)).map(func(id: String) -> Dictionary: return by_id[id])
@@ -618,6 +618,8 @@ func render(model: Dictionary) -> void:
 	preview.rest_yaw = deg_to_rad(float(_pose.yaw)) if not _pose.is_empty() else preview.REST_YAW
 	_stand_preview()
 	if preview.has_method("wear"): preview.wear(model.get("preview", {}))
+	# Once what it wears is on and laid out.
+	_place_bubble.call_deferred()
 	if preview.has_method("show_face"): preview.show_face(_pose.face if model.get("pip_pose", {}).has("face") else model.get("preview_face", SpiritLook.NORMAL))
 	# Records: the player stands beside the pip while one plays; the two switches show on the chip once one is owned.
 	var records: Dictionary = model.get("records", {})
@@ -759,8 +761,13 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 	else: _cream(action_button)
 
 ## Over the pip's right shoulder, a little under the switch.
+## The bubble in the pip panel's top right, its words dropped while the pip or what it wears reaches where they would be.
 func _place_bubble() -> void:
-	_bubble.position = Vector2(_over_pip.size.x - _bubble.size.x, BUBBLE_DROP)
+	if not _bubble.visible: return
+	for compact: bool in [false, true]:
+		_bubble.show_mood(_mood, compact)
+		_bubble.position = Vector2(_over_pip.size.x - _bubble.size.x, BUBBLE_DROP)
+		if not is_instance_valid(preview) or not preview.has_method("reaches") or not preview.reaches(_bubble.get_global_rect()): return
 
 ## The record's play square: shown for a picked record, a stop square while it plays, else a play triangle.
 ## The main button as the model names it ({"label", "lit"}), outlined while it is lit.
