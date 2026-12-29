@@ -13,8 +13,7 @@ const FREDOKA = preload("res://assets/fonts/fredoka.ttf")
 const NUNITO = preload("res://assets/fonts/nunito.ttf")
 
 ## The Wardrobe shop's item tiles, in every section (wardrobe_page.gd cards
-## and the featured shelf, wardrobe_reactions.gd faces, wardrobe_orchard.gd
-## cards and sprig tiles): one scale over their designed sizes, the pip or face
+## and the featured shelf, wardrobe_reactions.gd faces): one scale over their designed sizes, the pip or face
 ## inside included, so they read at phone size; rows hold fewer and the grid
 ## scrolls. The text inside a tile grows by TILE_TEXT (tile_text).
 const TILE_SCALE := 1.3

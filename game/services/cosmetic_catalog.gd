@@ -13,19 +13,18 @@ const EARNED := "earned"
 static func ids() -> Array[String]:
 	return Index.ids()
 
-## Every item id in shop order: the Pollen items by tier up the price ladder
-## (the order of content/cosmetics/index.gd TIER_PRICES: cheapest first, then
-## earned, then the face tiers cheapest first), in index order within a tier;
-## then the Orchard's Fruit items in their board's order (index order, the
-## hoods first), as the Orchard page lays them out. A copy: callers may change it.
+## Every item id in shop order: by the tier a card shows (content/cosmetics/
+## index.gd TIER_SHOWN_AS) up the price ladder (the order of TIER_PRICES:
+## cheapest first, then earned), Pollen and Fruit items alike, in index order
+## within a tier; then the records (their own chip), in index order. A copy:
+## callers may change it.
 static func shop_order() -> Array[String]:
 	if _shop_order.is_empty():
 		var listed := Index.ids()
-		var pollen: Array = listed.filter(func(id: String) -> bool: return currency(id) == "pollen")
-		var fruit: Array = listed.filter(func(id: String) -> bool: return currency(id) != "pollen")
+		var worn: Array = listed.filter(func(id: String) -> bool: return slot(id) != "record")
 		var order: Array[String] = []
-		order.assign(sorted_by_tier(pollen, func(id: String) -> String: return tier(id)))
-		order.append_array(fruit)
+		order.assign(sorted_by_tier(worn, func(id: String) -> String: return str(Index.TIER_SHOWN_AS.get(tier(id), tier(id)))))
+		order.append_array(listed.filter(func(id: String) -> bool: return slot(id) == "record"))
 		_shop_order = order
 	return _shop_order.duplicate()
 

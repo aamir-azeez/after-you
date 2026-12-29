@@ -441,7 +441,7 @@ func _page() -> void:
 	flow.spend = spend
 	var routes := {}
 	flow.store_route = func(from: String) -> void: routes["store"] = from
-	flow.orchard_route = func(from: String) -> void: routes["orchard"] = from
+	flow.items_route = func(from: String) -> void: routes["items"] = from
 	flow.pollen_route = func(from: String) -> void: routes["pollen"] = from
 	flow.open("home")
 	for i in range(4): await process_frame
@@ -469,20 +469,24 @@ func _page() -> void:
 	var amounts: Array = page.find_children("FruitLineAmount", "Label", true, false).map(func(label: Label) -> String: return label.text)
 	_check(amounts == ["+12", "+10", "+25", "−20"], "with their Fruits: %s" % [amounts])
 	_check((page.find_child("FruitWalletAmount", true, false) as Label).text == "101", "The big balance")
-	var buttons: Array = page.find_child("FruitWalletButtons", true, false).get_children().map(func(button: Node) -> String: return button.name)
-	_check(buttons == ["FruitsPage_get", "FruitsPage_orchard", "FruitsPage_sunshine", "FruitsPage_convert"], "The board's four buttons: %s" % [buttons])
+	var buttons: Array = page.find_child("FruitWalletButtons", true, false).find_children("FruitsPage_*", "Button", true, false).map(func(button: Node) -> String: return button.name)
+	_check(buttons == ["FruitsPage_get", "FruitsPage_items", "FruitsPage_sunshine", "FruitsPage_convert"], "The board's four buttons: %s" % [buttons])
 	(page.find_child("FruitsPage_get", true, false) as Button).pressed.emit()
-	(page.find_child("FruitsPage_orchard", true, false) as Button).pressed.emit()
+	(page.find_child("FruitsPage_items", true, false) as Button).pressed.emit()
 	(page.find_child("FruitsPage_sunshine", true, false) as Button).pressed.emit()
-	_check(routes == {"store": "fruits", "orchard": "fruits", "pollen": "fruits"}, "Each opens its screen with Back to this page: %s" % [routes])
-	flow.orchard_ready = func() -> bool: return false
+	_check(routes == {"store": "fruits", "items": "fruits", "pollen": "fruits"}, "Each opens its screen with Back to this page: %s" % [routes])
+	flow.items_ready = func() -> bool: return false
 	flow.pollen_ready = func() -> bool: return false
 	link = page.find_child("FruitGoalsAll", true, false)
 	link.pressed.emit()
 	await process_frame
 	page = host.overlay.find_child("FruitsPage", true, false)
-	_check(page.find_child("FruitsPage_orchard", true, false) == null and page.find_child("FruitsPage_sunshine", true, false) == null, "Open the Orchard and Sunshine show only while their screens can open")
-	flow.orchard_ready = Callable()
+	_check(page.find_child("FruitsPage_items", true, false) == null and page.find_child("FruitsPage_sunshine", true, false) == null, "Items and Sunshine show only while their screens can open")
+	await process_frame
+	var left: Array = page.find_child("FruitWalletButtons", true, false).find_children("FruitsPage_*", "Button", true, false)
+	var card_width: float = page.find_child("FruitWalletButtons", true, false).size.x
+	_check(left.size() == 2 and left.all(func(button: Control) -> bool: return button.size.x > card_width * 0.4), "The buttons left share the row with no hole: %s" % [left.map(func(button: Control) -> float: return button.size.x)])
+	flow.items_ready = Callable()
 	flow.pollen_ready = Callable()
 	link = page.find_child("FruitGoalsAll", true, false)
 	link.pressed.emit()

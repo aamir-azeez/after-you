@@ -212,7 +212,6 @@ const PIP_MAKERS := {
 	"res://presentation/kit/friend_pip.gd": ["dressed", "a room friend's pip in the look TurnLooks last heard (redo requests, the room's friend strip)"],
 	"res://presentation/wardrobe_page.gd": ["preview", "shows each item on the plain pip"],
 	"res://presentation/wardrobe_sheets.gd": ["preview", "the buy sheet shows the item on the plain pip"],
-	"res://presentation/wardrobe_orchard.gd": ["preview", "Fruits board 4a: each Orchard item on the plain pip"],
 	"res://presentation/pollen_result_line.gd": ["preview", "owner 2026-11-02: the dropped item shows alone on a plain pip"],
 }
 ## A script that reads a player's look.
@@ -349,7 +348,7 @@ const RAW_DUEL_TIME := "\\.(?:sides\\[[^\\]]+\\]|ghost)\\.(?:ticks|steps)\\b|\\.
 ## (n) The one reader of a cosmetic's tier price, and the screens that show item prices through it.
 const COSMETIC_PRICE_READER := "res://services/wardrobe.gd"
 const COSMETIC_PRICE_SURFACES := {
-	"res://presentation/wardrobe_flow.gd": "the Wardrobe and the Orchard (Fruits board 4a): every entry and set priced through Wardrobe.sale and set_cost",
+	"res://presentation/wardrobe_flow.gd": "the Wardrobe (Fruits board 4b): every entry and set offer priced through Wardrobe.sale and set_cost",
 }
 
 ## (o) The one Fruits gate, the store's reads on any receiver named for Fruits,
@@ -371,7 +370,6 @@ const CURRENCY_MARK_SURFACES := {
 	"res://presentation/kit/benefit_panel.gd": "the Full Journey card's Pollen and Fruit tiles (Fruits board 5a)",
 	"res://presentation/pollen_grant_card.gd": "the monthly card's Pollen and Fruits (Fruits board 5b)",
 	"res://presentation/pollen_breakdown_view.gd": "the result rows' amounts",
-	"res://presentation/wardrobe_page.gd": "the Wardrobe's prices",
 	"res://presentation/wardrobe_sheets.gd": "the Wardrobe's confirm and short cards",
 	"res://presentation/fruit_convert_sheet.gd": "Fruits into Pollen (Fruits board 8)",
 	"res://presentation/fruit_wallet_view.gd": "the Fruits page's balance (Fruits board 6a)",

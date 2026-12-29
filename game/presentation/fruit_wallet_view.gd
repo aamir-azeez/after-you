@@ -3,7 +3,7 @@ extends RefCounted
 ## plum: the big balance with the Fruit, the newest Fruit lines (a Full Journey
 ## month, an achievement with its place and date, a pack, Fruits turned into
 ## Pollen, and a refund of any of them), and the buttons: Get Fruits (only
-## while Fruit packs sell), Open the Orchard, Sunshine and Turn into Pollen
+## while Fruit packs sell), Items, Sunshine and Turn into Pollen
 ## (each only while there is something for it).
 ## Pure drawing: presentation/fruits_page.gd gives it the card's parts and the
 ## data; it keeps nothing. Its buttons say which was pressed through `pressed`.
@@ -11,6 +11,8 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 const Orchard = preload("res://presentation/kit/orchard_surface.gd")
+const ItemButton = preload("res://presentation/item_button.gd")
+const Items = preload("res://services/items.gd")
 const SunMark = preload("res://presentation/kit/sun_mark.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
@@ -23,14 +25,14 @@ const NOTE_SIZE := 14
 const BIG := 64
 ## The buttons, in the board's order.
 const GET := "get"
-const ORCHARD := "orchard"
+const ITEMS := "items"
 const SUNSHINE := "sunshine"
 const CONVERT := "convert"
 
 ## Fills the card's `lines` column (inside its scroll) and `buttons` row from
 ## {balance, entries (services/pollen_history.gd fruit_entries), buttons
-## ([GET, ORCHARD, SUNSHINE, CONVERT] as shown)}; `pressed(name, button)` runs on a button.
-static func fill(head: VBoxContainer, lines: VBoxContainer, buttons: GridContainer, model: Dictionary, title_font: Font, pressed: Callable) -> void:
+## ([GET, ITEMS, SUNSHINE, CONVERT] as shown)}; `pressed(name, button)` runs on a button.
+static func fill(head: VBoxContainer, lines: VBoxContainer, buttons: VBoxContainer, model: Dictionary, title_font: Font, pressed: Callable) -> void:
 	var title := ShopKit.text(PlayerCopy.FRUIT_WALLET_TITLE, 26, Orchard.TEXT, title_font if title_font != null else ShopKit.heading_font())
 	title.name = "FruitWalletTitle"
 	head.add_child(title)
@@ -48,10 +50,18 @@ static func fill(head: VBoxContainer, lines: VBoxContainer, buttons: GridContain
 	for index in range(entries.size()):
 		if index > 0: lines.add_child(_rule())
 		lines.add_child(line(entries[index], index))
-	for which: String in model.get("buttons", []):
+	# Two to a row, as the board sets them; a last odd one takes the whole row, so there is never a hole.
+	var shown: Array = model.get("buttons", [])
+	var row: HBoxContainer
+	for index in range(shown.size()):
+		var which := str(shown[index])
+		if index % 2 == 0:
+			row = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+			buttons.add_child(row)
 		var button := _button(which)
 		button.pressed.connect(func() -> void: pressed.call(which, button))
-		buttons.add_child(button)
+		row.add_child(button)
 
 ## One Fruit line: what it was, its place and date, and its Fruits ("+12", "−20").
 static func line(entry: Dictionary, index: int = 0) -> Control:
@@ -109,7 +119,9 @@ static func _button(which: String) -> Button:
 		GET:
 			words = PlayerCopy.ORCHARD_GET_FRUITS
 			content.add_child(CurrencyMark.beside(CurrencyMark.FRUITS, 20))
-		ORCHARD: words = PlayerCopy.FRUITS_PAGE_ORCHARD
+		ITEMS:
+			words = PlayerCopy.STORE_TAB_ITEMS
+			content.add_child(ItemButton.art(Items.NAME_TAG, 22.0))
 		SUNSHINE:
 			words = PlayerCopy.FRUITS_PAGE_SUNSHINE
 			content.add_child(SunMark.beside(20, Orchard.TEXT))
@@ -121,13 +133,13 @@ static func _button(which: String) -> Button:
 	var button := ShopKit.content_button(content, 54.0)
 	# The board's room either side of the words.
 	button.custom_minimum_size.x += 20.0
-	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.name = "FruitsPage_" + which
 	button.accessibility_name = words
 	if which == GET: Orchard.peach_button(button, 14)
 	else: _outlined(button)
 	# The store and turning Fruits into Pollen need the server.
-	if which in [GET, CONVERT]: OfflineHold.hold(button)
+	if which in [GET, ITEMS, CONVERT]: OfflineHold.hold(button)
 	return button
 
 static func _outlined(button: Button) -> void:
