@@ -2589,7 +2589,7 @@ func _seat_riders() -> void:
 		var rider := Props.build(row.spec, on, 0.0, bool(dressing.get("lit", true)))
 		rider.position += Vector3(float(row.at[0]), float(row.at[1]), float(row.at[2]))
 		rider.set_meta(&"rider", id)
-		enliven(rider)
+		pip_life.enliven(rider)
 		if str(row.spec.kind) in Props.InkCircle.PRINTS: Props.InkCircle.stamp(rider, on)
 
 ## A firefly is a tiny four-sided bead (8 triangles; the shared sphere has 288, and 44 of them were a fifth of a frame's triangles).

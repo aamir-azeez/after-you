@@ -27,5 +27,5 @@ const COLORS := {
 	"bread": Color("e3bd7d"), "filling": Color("8fbd6c"), "cloth": Color("efe2c4"), "cheese": Color("f2c14e"),
 	"sock": Color("9a9aa0"), "cactus": Color("6f9f62"), "cactus_flat": Color("c5dc8f"), "pot": Color("b97b5a"), "apple": Color("d9574a"),
 	"silver": Color("cdd3da"), "pudding": Color("c98a52"), "cream": Color("fbf3df"), "book": Color("5a6b93"), "gold": Color("e2b25e"),
-	"eye": Color("3b3330"), "frog": Color("7fa36a"), "frog_belly": Color("f4e8c4"),
+	"eye": Color("3b3330"),
 }
