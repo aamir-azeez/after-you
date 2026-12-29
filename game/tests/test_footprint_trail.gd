@@ -11,7 +11,6 @@ const Surfaces = preload("res://presentation/kit/surfaces.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const Outfit = preload("res://services/outfit.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
-const PipOutfit = preload("res://presentation/pip_outfit.gd")
 
 var checks := 0
 var failures := 0
@@ -132,7 +131,7 @@ func _check_pip(world: Node3D, trail: Node3D) -> void:
 		xs.append(trail.last_spot.x - 2.0 if printed else 99.0)
 	_check(is_equal_approx(xs[0], -FootprintTrail.SIDE) and is_equal_approx(xs[1], FootprintTrail.SIDE), "Left and right feet print a foot's spread either side of the pip: %s" % [xs])
 	# A pip wearing a trail leaves that and no prints, in every mood of motion; without one it prints.
-	pip.set_place(PipOutfit.WORLD)
+	pip.in_world = true
 	Outfit.show_unreleased = true
 	pip.wear(Outfit.of("leaves", true))
 	Outfit.show_unreleased = false

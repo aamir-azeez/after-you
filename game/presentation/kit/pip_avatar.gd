@@ -98,8 +98,8 @@ func _fit_view() -> void:
 func _show_still() -> void:
 	_still_drawn = still_size()
 	var yaw := BACK_YAW if item_card and Outfit.back_only(outfit) else rest_yaw
-	_wanted = Snapshots.key(_color, outfit, still_size(), yaw, place, face, fixed_fov)
-	var cached := Snapshots.request(_color, outfit, still_size(), yaw, _on_still, place, face, fixed_fov)
+	_wanted = Snapshots.key(_color, outfit, still_size(), yaw, face, fixed_fov)
+	var cached := Snapshots.request(_color, outfit, still_size(), yaw, _on_still, face, fixed_fov)
 	if cached != null: texture = cached
 
 func _on_still(key: String, drawn_texture: Texture2D) -> void:

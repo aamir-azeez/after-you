@@ -18,7 +18,7 @@ static func seat(held: Dictionary, slot: int, edge: float, tap: Callable = Calla
 	column.add_theme_constant_override("separation", 0)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(Kit.pip(Vector2(edge * 0.86, edge), Kit.FIRST_PIP if slot % 2 == 0 else Kit.SECOND_PIP, held.get("you", false), held.get("look", {}), Kit.PipOutfit.STAGE, face))
+	column.add_child(Kit.pip(Vector2(edge * 0.86, edge), Kit.FIRST_PIP if slot % 2 == 0 else Kit.SECOND_PIP, held.get("you", false), held.get("look", {}), face))
 	if named:
 		var words := Kit.text(str(held.get("name", "")), font_size, UiTokens.CREAM)
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

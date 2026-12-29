@@ -70,9 +70,6 @@ const COSMETIC_RAIN_DROPS := "Raindrops"
 const COSMETIC_SOFT_STARS := "Soft stars"
 const COSMETIC_SNOW_STEPS := "Snow steps"
 const COSMETIC_LITTLE_TUNE := "Little tune"
-const COSMETIC_POCKET_PEBBLE := "Pocket pebble"
-const COSMETIC_SOFT_RING := "Soft ring"
-const COSMETIC_WOOD_CHIME := "Wood chime"
 # Records (content/cosmetics/records.gd): music bought with Fruits, played on Home and in menus.
 const COSMETIC_RECORD_RAIN_ON_THE_ROOF := "Rain on the Roof"
 const COSMETIC_RECORD_LANTERN_WALK := "Lantern Walk"
@@ -387,7 +384,7 @@ const WARDROBE_OWNED := "Owned"
 const WARDROBE_GET_MORE := "Get more"
 const WARDROBE_TIERS := {"common": "Common", "uncommon": "Uncommon", "rare": "Rare", "epic": "Epic", "special": "Special", "earned": "Earned", "free": "Free"}
 ## The Wardrobe's chips: a slot, or a group of slots (content/cosmetics/index.gd SLOT_CHIPS).
-const WARDROBE_SLOTS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trails", "extras": "Extras", "rest_face": "Face", "reactions": "Reactions", "records": "Records"}
+const WARDROBE_SLOTS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trails", "rest_face": "Face", "reactions": "Reactions", "records": "Records"}
 ## The Reactions chip (presentation/wardrobe_reactions.gd): the slot row, a
 ## face's tag, and the main button while a face goes in a slot.
 const WARDROBE_YOUR_REACTIONS := "Your reactions"

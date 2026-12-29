@@ -14,7 +14,6 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
 const PipStage = preload("res://presentation/kit/pip_stage.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
-const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
@@ -187,14 +186,14 @@ static func on_picture(picture: Control, tag: Control, at: Vector2 = Vector2(6, 
 ## wherever they sit; every other wears `looks` at its slot.
 ## `place`: pip_outfit.gd PLACES (STAGE on a duel's own page and its result).
 ## `tap`(slot): when valid, each pip of a member opens that player's overview (kit/profile_tap.gd, named "PipTap<slot>").
-static func pips(pip_size: Vector2, members: Array = [null, null], me: String = "", looks: Array = [], separation: int = 4, place: StringName = PipOutfit.STUDIO, face: StringName = PipStage.REST_FACE, tap: Callable = Callable()) -> HBoxContainer:
+static func pips(pip_size: Vector2, members: Array = [null, null], me: String = "", looks: Array = [], separation: int = 4, face: StringName = PipStage.REST_FACE, tap: Callable = Callable()) -> HBoxContainer:
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", separation)
 	pair.alignment = BoxContainer.ALIGNMENT_CENTER
 	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for index in range(2):
 		var member: Variant = members[index] if index < members.size() else null
-		var made := pip(pip_size, FIRST_PIP if index == 0 else SECOND_PIP, member != null and not me.is_empty() and member == me, looks[index] if index < looks.size() else {}, place, face)
+		var made := pip(pip_size, FIRST_PIP if index == 0 else SECOND_PIP, member != null and not me.is_empty() and member == me, looks[index] if index < looks.size() else {}, face)
 		if tap.is_valid() and member != null:
 			var slot := index
 			made = ProfileTap.over(made, "PipTap%d" % slot, func() -> void: tap.call(slot))
@@ -205,9 +204,8 @@ static func pips(pip_size: Vector2, members: Array = [null, null], me: String = 
 ## drawn for `place` (pip_outfit.gd PLACES: STAGE on a duel's own page and its
 ## result, which are a room and a result, so a worn foot ring shows there; a
 ## picture in a list or picker otherwise).
-static func pip(pip_size: Vector2, color: Color, own: bool = false, look: Variant = {}, place: StringName = PipOutfit.STUDIO, face: StringName = PipStage.REST_FACE) -> Control:
+static func pip(pip_size: Vector2, color: Color, own: bool = false, look: Variant = {}, face: StringName = PipStage.REST_FACE) -> Control:
 	var made := PipAvatar.new(true, color, pip_size, true, own)
-	made.place = place
 	made.face = face
 	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if not own: made.wear(Outfit.from(look))

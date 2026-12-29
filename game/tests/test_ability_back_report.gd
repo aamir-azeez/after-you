@@ -75,11 +75,10 @@ func _drawable() -> void:
 	_check(Outfit.from({"hat": "paper_boat"}) == {"hat": "paper_boat"}, "Another player's unreleased hat stays in their look")
 	_check(Outfit.from({"hat": "no_such_hat", "body": "paper_boat"}).is_empty(), "An item this phone does not have, or one in the wrong slot, drops to the slot default")
 	for id: String in Catalog.ids():
-		if Catalog.held(id): _check(Outfit.from({Catalog.slot(id): id}).is_empty(), "A held-back item is never drawn: " + id)
 	# A Fruit item draws too, whether or not Fruits show here.
 	var fruit := ""
 	for id: String in Catalog.ids():
-		if Catalog.currency(id) == "fruits" and not Catalog.held(id) and not Catalog.slot(id).is_empty(): fruit = id
+		if Catalog.currency(id) == "fruits" and not Catalog.slot(id).is_empty(): fruit = id
 	_check(fruit.is_empty() or Outfit.from({Catalog.slot(fruit): fruit}).has(Catalog.slot(fruit)), "A Fruit item shows on another player's pip")
 
 func _report() -> void:

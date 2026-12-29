@@ -3,8 +3,7 @@ extends CanvasLayer
 ## wear with the record badge, and two tabs. General: the stat tiles and the best time on each level.
 ## Beside the level, how their pip talks; on your own page it is a button that asks Elder's question again
 ## (wardrobe_talk.gd). Outfit: one wardrobe card per slot (Hat, Body, Leaf, Trail, Face, Record, Ability pack), drawn by the
-## Wardrobe's own card (wardrobe_page.gd card_for), without its button. The Extras chip is held back from
-## this release (cosmetic_catalog.gd HELD_CHIPS), so it has no slot here.
+## Wardrobe's own card (wardrobe_page.gd card_for), without its button.
 ##
 ## Your own page adds Pollen and Fruits (only when the server sent them), the games, Change outfit and
 ## Share my id. Someone else's shows four tiles, Add friend or Friends, and Block and Report, small.

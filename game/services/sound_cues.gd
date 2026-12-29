@@ -92,7 +92,6 @@ const SHORE_WASH := preload("res://assets/audio/shore-wash.wav")
 const TICK := preload("res://assets/audio/tick.wav")
 const CANE_TAP := preload("res://assets/audio/cane-tap.wav")
 const SPARKLE := preload("res://assets/audio/sparkle.wav")
-const WOOD_CHIME := preload("res://assets/audio/wood-chime.wav")
 ## Placeholders the owner may swap by replacing the file alone.
 const PAD_DOWN := preload("res://assets/audio/pad-down.wav")
 const PAD_UP := preload("res://assets/audio/pad-up.wav")
@@ -223,13 +222,12 @@ const TONE_PICKUP := {"root": 83.0}
 const TONE_PLACED := {"root": 84.0}
 const TONE_GOAL := {"root": 89.14}
 const TONE_SPARKLE := {"root": 84.0, "chord": true}
-const TONE_WOOD := {"root": 80.36}
 const TONE_WHISTLE := {"root": 76.0}
 const TONES := {
 	"garden_opened": TONE_READY, "lift_ready": TONE_READY, "ball_home": TONE_READY, "receivers_joined": TONE_READY,
 	"waypoint": TONE_READY, "seed_caught": TONE_CATCH, "item_given": TONE_CATCH, "island_bloomed": TONE_BLOOM,
 	"bell_rung": TONE_BELL, "tower_bell": TONE_BELL, "school_bell": TONE_BELL, "ending_bell": TONE_BELL, "item_taken": TONE_PICKUP, "item_placed": TONE_PLACED,
-	"goal_lit": TONE_GOAL, "swap_sparkle": TONE_SPARKLE, "ending_clear": TONE_SPARKLE, "bell_wood_chime": TONE_WOOD,
+	"goal_lit": TONE_GOAL, "swap_sparkle": TONE_SPARKLE, "ending_clear": TONE_SPARKLE,
 	"whistle_toot": TONE_WHISTLE,
 }
 ## The reunion slide (REUNION) is tonal too: its tonic as a MIDI note.
@@ -422,11 +420,6 @@ const CUES := {
 	"ui_third": {"clip": CATCH, "range": Vector2(0.0, 0.0), "db": -4.0, "fixed": true},
 	"ui_second": {"clip": BLOOM, "range": Vector2(2.0, 2.0), "db": -4.0, "fixed": true},
 	"ui_first": {"clip": BELL, "range": Vector2(0.0, 0.0), "db": -3.0, "voice": "long", "fixed": true},
-	# Bell sound items (content/cosmetics/ "sound"): the player's result screen
-	# plays the worn one once, quietly, its pitch picked from the room and
-	# chapter (relay_preview.gd _ring_bell_sound), so each finish rings a little
-	# differently and the same finish always rings the same.
-	"bell_wood_chime": {"clip": WOOD_CHIME, "range": Vector2(0.0, 3.0), "db": -9.0, "fixed": true},
 	# Ending scenes (services/ending_scene.gd): a pip's splash into a pool
 	# and a stamp's thunk on a desk. A scene's
 	# repeats of one cue walk its span (each repeat is the next variant), so a

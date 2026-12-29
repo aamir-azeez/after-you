@@ -63,7 +63,6 @@ const PageMargin = preload("res://presentation/kit/page_margin.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const PageFrame = preload("res://presentation/kit/page_frame.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
-const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const PipStage = preload("res://presentation/kit/pip_stage.gd")
 const PollenChip = preload("res://presentation/kit/pollen_chip.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
@@ -407,7 +406,6 @@ func _make_preview(color: Color) -> void:
 		_pip_box.remove_child(preview)
 		preview.queue_free()
 	preview = PipAvatar.new(_reduced, color, BIG_VIEW)
-	preview.place = PipOutfit.WARDROBE
 	preview.smooth = true
 	preview.name = "WardrobePip"
 	_pip_box.add_child(preview)
@@ -948,7 +946,6 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 		var head_view: bool = head_card and str(entry.slot) in ["hat", "leaf"]
 		if head_view: pip_size = Vector2.ONE * (CARD_PICTURE * art - 4.0)
 		var pip := PipAvatar.new(reduced, SpiritLook.PEACH, pip_size, true)
-		pip.place = PipOutfit.WARDROBE
 		if head_view: pip.fixed_fov = PipStage.HEAD_FOV
 		pip.item_card = true
 		# An entry may bring its own look (another player's pack item); an item card shows only that item, never the worn ability pack.

@@ -12,7 +12,6 @@ const Personality = preload("res://services/personality.gd")
 const Feelings = preload("res://presentation/feelings.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
-const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const Look = preload("res://presentation/spirit_look.gd")
@@ -222,8 +221,8 @@ class Answer extends "res://presentation/kit/tap_button.gd":
 		var pose := Feelings.temper(mood)
 		var pixels := Vector2i(_pip.size * 2.0)
 		var yaw := deg_to_rad(float(pose.yaw))
-		_wanted = Snapshots.key(Look.PEACH, outfit, pixels, yaw, PipOutfit.STUDIO, pose.face)
-		var found := Snapshots.request(Look.PEACH, outfit, pixels, yaw, _drawn, PipOutfit.STUDIO, pose.face)
+		_wanted = Snapshots.key(Look.PEACH, outfit, pixels, yaw, pose.face)
+		var found := Snapshots.request(Look.PEACH, outfit, pixels, yaw, _drawn, pose.face)
 		if found != null: _pip.texture = found
 		Feelings.stand(_pip, pose)
 

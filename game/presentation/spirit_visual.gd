@@ -247,9 +247,8 @@ var _placing := false
 ## What the spirit wears (presentation/pip_outfit.gd), or null for the default
 ## look, which adds nothing at all.
 var _wearing: RefCounted = null
-## Where it is drawn (pip_outfit.gd PLACES): a world it walks in unless a
-## screen says otherwise (set_place). Some worn items show only in some places.
-var place: StringName = PipOutfit.WORLD
+## A world it walks in; a picture of a pip says false before dressing it.
+var in_world := true
 ## How much higher the leaf sits while a hat raises it (pip_outfit.gd, read
 ## every pose: a hat put away for a carried seed lets it down).
 var _leaf_lift := Vector3.ZERO
@@ -471,17 +470,6 @@ func use_fine_meshes() -> void:
 	for foot in feet:
 		for part in foot.get_children():
 			if part is MeshInstance3D: part.mesh=Meshes.foot_fine()
-
-## Draws the spirit as a pip in `where` (pip_outfit.gd PLACES), dressing it
-## again if that changes what it wears shows.
-func set_place(where: StringName) -> void:
-	if where==place or not where in PipOutfit.PLACES: return
-	place=where
-	if _wearing==null: return
-	var worn: Dictionary=_wearing.outfit.duplicate()
-	_wearing.undress()
-	_wearing=null
-	wear(worn)
 
 ## What the spirit wears ({} for the default look).
 func outfit() -> Dictionary:

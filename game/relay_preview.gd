@@ -18,7 +18,6 @@ const ForgivingCatches = preload("res://services/forgiving_catches.gd")
 const SlotLooks = preload("res://presentation/slot_looks.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Outfit = preload("res://services/outfit.gd")
-const OwnLook = preload("res://services/own_look.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 const AskElder = preload("res://presentation/ask_elder.gd")
@@ -164,14 +163,8 @@ var _saw_unfinished := false
 ## The recording hash of a turn of this player's still on its way to the room when
 ## this screen last looked ("" when none, or nothing recorded).
 var _unconfirmed_hash := ""
-## The worn Bell sound has played on this screen (_ring_bell_sound), and
-## how long after the end card it rings (seconds).
-var _bell_rung := false
-const BELL_AFTER := 0.4
 ## Besides a running turn, what Back and the app going away pause.
 const PAUSED_FROM := ["bloom", "drowning", LevelTalk.MODE, LevelTalk.TAIL_MODE]
-## How many pitch steps the worn Bell sound picks between (_bell_variant).
-const BELL_VARIANTS := 8
 var controls: CanvasLayer
 ## The wait for the friend's memory at the end of a second turn.
 var memory_wait := MemoryWait.new()
@@ -3711,7 +3704,6 @@ func _claim_solo_finish() -> void:
 func _draw_completed(finished_now: bool) -> void:
 	if finished_now:
 		if is_instance_valid(soundscape): soundscape.play_fixed_cue("flourish_chapter")
-		_ring_bell_sound()
 		soundscape.duck(Soundscape.CARD_DUCK)
 	_claim_solo_finish()
 	_add_stamp.call_deferred()
@@ -3832,25 +3824,6 @@ func _add_stamp() -> void:
 	if mode != "complete" or not is_instance_valid(overlay) or _solo_replay_only: return
 	var landing := StampLanding.offer(overlay, chapter_key, title_font, bool(settings.get("reduced_motion", false)), soundscape, _stamp_here)
 	if landing != null: landing.landed.connect(func() -> void: _stamp_here = true)
-
-## The player's worn Bell sound (services/outfit.gd bell_sound), once per
-## visit to this screen, BELL_AFTER seconds after the end card of a chapter
-## finished just now comes up (Hard's too), so it follows the turn's own
-## cues instead of crowding them. Fixed cues obey the sound setting and volume
-## like every other cue.
-func _ring_bell_sound() -> void:
-	if _bell_rung or not is_inside_tree(): return
-	var cue := Outfit.bell_sound(Outfit.from(OwnLook.outfit()))
-	if cue.is_empty(): return
-	_bell_rung = true
-	get_tree().create_timer(BELL_AFTER).timeout.connect(func() -> void:
-		if is_instance_valid(soundscape) and mode == "complete": soundscape.play_fixed_cue(cue, _bell_variant()))
-
-## The worn Bell sound's pitch step for this finish: from the room and chapter,
-## so each finish rings a little differently and the same one always the same.
-func _bell_variant() -> int:
-	var room_id := str(journey.snapshot().get("room_id", "")) if journey != null else ""
-	return Soundscape.identity_hash(["bell_sound", chapter_key, room_id]) % BELL_VARIANTS
 
 ## True when this screen's simulation finished exactly the accepted turn, so
 ## its state is the one a rebuild from the chain would reach.

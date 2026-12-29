@@ -363,7 +363,7 @@ func show_more(kind: String) -> void:
 static func _buyable_slots(items: Array) -> Array:
 	return Catalog.chips().filter(func(chip: String) -> bool: return items.any(func(entry: Dictionary) -> bool: return bool(entry.sold) and not bool(entry.owned) and Catalog.chip(entry.slot) == chip))
 
-## A slot chip: Hat, Body, Leaf, Trails or Extras. From a side tab (wardrobe_tabs.gd) it goes back to the tab the
+## A slot chip: Hat, Body, Leaf, or Trails. From a side tab (wardrobe_tabs.gd) it goes back to the tab the
 ## player came from (All items unless they came from Owned).
 func set_kind(kind: String) -> void:
 	_talking = false
@@ -800,7 +800,7 @@ func model() -> Dictionary:
 		var sold: bool = not sale.is_empty() and Catalog.sold(id) and id in offered
 		var earned: bool = Catalog.tier(id) == Catalog.EARNED and id in offered
 		if not mine and not sold and not earned: continue
-		if Catalog.slot(id).is_empty() or Catalog.held(id): continue
+		if Catalog.slot(id).is_empty(): continue
 		var unlock := Catalog.unlock(id)
 		var entry := {"id": id, "name": Catalog.display_name(id), "tier": Catalog.tier(id), "slot": Catalog.slot(id), "price": int(sale.get("price", 0)), "currency": FRUITS if fruit else POLLEN,
 			"owned": mine, "worn": look.get(Catalog.slot(id)) == id, "playing": id == playing, "sold": sold, "locked": not mine and not unlock.is_empty() and not id in unlocked,

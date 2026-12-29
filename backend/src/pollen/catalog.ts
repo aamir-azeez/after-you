@@ -21,7 +21,8 @@ import { faceSinglesOn } from "./features";
  * - Face items (the resting faces in the "rest_face" slot, the reaction faces and the reaction slots) are shown and
  *   sold only while FACE_SINGLES is on (catalogFor), whatever CONFIG releases.
  * - code: the item's permanent number (1 to COSMETIC_CODE_MAX, one per item). It never changes and is never
- *   given to another item, even once an item is retired; CONFIG names items by it.
+ *   given to another item, even once an item is retired; CONFIG names items by it. 320 to 322 belonged to
+ *   three held items removed before release (2026-12-29) and stay unused.
  * - tier_currency: the tiers priced in Fruits (the Orchard: sprig, fruit_small; the records: fruit_hat, fruit_body, fruit_big, fruit_plain); every other
  *   tier is Pollen. An Orchard item is sold, offered and drawn only while Fruits are on (the `fruits` argument below),
  *   and never drops from an item bloom (item-blooms.ts takes Pollen tiers only).
@@ -257,11 +258,14 @@ export function packOfFace(face: string, catalog: Catalog = CATALOG): string | u
  * A look as stored and served: an object of slot -> item id, each a catalogue item worn in that
  * slot. Ownership is the Player's check (wardrobe.ts); this is shape only, so a room can check
  * what reaches it without a catalogue of anyone's items.
+ * A tester's stored or sent look may still name a removed slot (REMOVED_SLOTS): it passes, and lookText drops it.
  */
 export function validLook(value: unknown, catalog: Catalog = CATALOG): value is Look {
-  if (!isObject(value) || Object.keys(value).length > catalog.slots.length) return false;
-  return Object.entries(value).every(([slot, id]) => catalog.slots.includes(slot) && typeof id === "string" && catalog.items[id]?.slot === slot);
+  if (!isObject(value) || Object.keys(value).length > catalog.slots.length + REMOVED_SLOTS.length) return false;
+  return Object.entries(value).every(([slot, id]) => typeof id === "string" &&
+    (REMOVED_SLOTS.includes(slot) ? ITEM_ID_PATTERN.test(id) : catalog.slots.includes(slot) && catalog.items[id]?.slot === slot));
 }
+const REMOVED_SLOTS: readonly string[] = ["carry", "foot_ring", "bell_sound"];
 /** A look in slot order, so equal looks are equal strings. */
 export function lookText(look: Look, catalog: Catalog = CATALOG): string {
   return JSON.stringify(Object.fromEntries(catalog.slots.filter(slot => Object.hasOwn(look, slot)).map(slot => [slot, look[slot]])));

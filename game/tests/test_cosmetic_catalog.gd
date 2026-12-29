@@ -77,7 +77,7 @@ func _descriptors() -> void:
 		else: _check(str(data.earn).is_empty() and Catalog.earn(id).is_empty(), "%s (sold) has no earn line" % id)
 		_check(data.is_read_only(), "%s's descriptor is read only" % id)
 	_check(Index.data("nothing").is_empty() and not Catalog.has("nothing"), "An unknown id has no descriptor")
-	_check(Index.SLOTS == ["hat", "body", "leaf", "trail", "carry", "foot_ring", "bell_sound", "rest_face", "record"] and Index.UNWORN_SLOTS == ["reaction", "reaction_slot"], "The slots are the hat, the body, the leaf, the trail, the three little extras, the resting face and the record; reaction faces and slots are owned, never worn")
+	_check(Index.SLOTS == ["hat", "body", "leaf", "trail", "rest_face", "record"] and Index.UNWORN_SLOTS == ["reaction", "reaction_slot"], "The slots are the hat, the body, the leaf, the trail, the three little extras, the resting face and the record; reaction faces and slots are owned, never worn")
 	_check(Catalog.chips() == ["hat", "body", "leaf", "trail", "rest_face", "records"] and Catalog.chip("record") == "records", "A record has its own Records chip")
 
 func _prices() -> void:
@@ -108,7 +108,7 @@ func _rules() -> void:
 		# Pollen skins, trails and little extras (board 2026-11-12), graded by what each does.
 		"knit": ["body", "uncommon"], "night_sky": ["body", "epic"], "patchwork": ["body", "uncommon"], "blue_pottery": ["body", "rare"], "autumn": ["body", "rare"], "sea_glass": ["body", "epic"],
 		"leaves": ["trail", "rare"], "seed_fluff": ["trail", "rare"], "rain_drops": ["trail", "rare"], "soft_stars": ["trail", "rare"], "snow_steps": ["trail", "rare"], "little_tune": ["trail", "epic"],
-		"pocket_pebble": ["carry", "common"], "soft_ring": ["foot_ring", "uncommon"], "wood_chime": ["bell_sound", "uncommon"],
+		
 		# The faces (owner, 2026-11-13): reaction faces on the face ladder, resting faces on the hat tiers, two reaction slots.
 		"aww": ["reaction", "face_common"], "shy": ["reaction", "face_common"], "huh": ["reaction", "face_common"], "please": ["reaction", "face_uncommon"],
 		"touched": ["reaction", "face_uncommon"], "lucky": ["reaction", "face_uncommon"], "giggle": ["reaction", "face_rare"], "curious": ["reaction", "face_rare"],
@@ -151,8 +151,7 @@ func _phase_one() -> void:
 	_check(OwnLook.outfit().is_empty() and OwnLook.color() == Color("f4c38d"), "The player's own pip is the default peach look")
 	for id: String in Catalog.ids():
 		var drawn: Dictionary = Outfit.of(id)
-		if Catalog.held(id): _check(drawn.is_empty(), "%s is held back, so no pip wears it" % id)
-		elif not Catalog.slot(id).is_empty(): _check(drawn == {Catalog.slot(id): id}, "%s can be drawn on a pip while unreleased, though not sold or worn by the player" % id)
+		if not Catalog.slot(id).is_empty(): _check(drawn == {Catalog.slot(id): id}, "%s can be drawn on a pip while unreleased, though not sold or worn by the player" % id)
 
 ## Every item's code is a whole number in range, given once, and the one pinned
 ## for it. The pinned list only grows: a code is never changed, removed or

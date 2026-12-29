@@ -5,7 +5,7 @@ extends SceneTree
 ## - a read is kept ten minutes, an older answer is dropped when a newer read of the same ref replaced it,
 ##   a 404 reads as "missing" and any other failure as a failure, and a change of player drops everything;
 ## - the page shows your own tiles (Pollen and Fruits only when sent) or the four tiles of someone else,
-##   a row per offered level with a dash for no time, the seven outfit cards (no Extras), the level badge
+##   a row per offered level with a dash for no time, the seven outfit cards the level badge
 ##   only with a level, a gentle line for a profile that is not available and Try again for one that failed;
 ## - Add friend and Block send once however fast they are tapped, and Block asks first;
 ## - the capability: profiles_supported reads `profiles_version` 1, and the request headers carry the outfit
@@ -309,7 +309,7 @@ func _pages() -> void:
 	for id: String in ["daisy", "tide", "bud", "leaves", "rest_bean", "rain_on_the_roof", "pack_sleep"]:
 		_check(page.find_child("WardrobeCard_" + id, true, false) != null, "It is the Wardrobe's own card for %s, not an empty place" % id)
 	_check(page.find_child("CardAction", true, false) == null, "A card on someone's profile has no Wear button")
-	_check(page.find_child("ProfileOutfit", true, false).get_child_count() == 2 and page.find_child("ProfileEmpty_extras", true, false) == null, "Seven cards in two rows, and no Extras while the wardrobe holds them back")
+	_check(page.find_child("ProfileOutfit", true, false).get_child_count() == 2, "Seven cards in two rows")
 	_check(page.find_child("ProfileChangeOutfit", true, false) != null, "Change outfit shows on the Outfit tab")
 	page.find_child("ProfileChangeOutfit", true, false).pressed.emit()
 	_check(changes[0] == 1, "Change outfit calls the flow")

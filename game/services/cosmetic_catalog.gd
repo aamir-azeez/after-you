@@ -80,23 +80,14 @@ static func slot(id: String) -> String:
 ## build knows shows once the server offers it, whatever its shipped flag says.
 static var _offered: Dictionary = {}
 
-## Wardrobe chips held back from this release, whatever the server offers: the Extras have no button to
-## use them yet (it comes in 0.9.1). Their items stay in the index, unreleased, and the chip is not listed.
-const HELD_CHIPS: Array[String] = ["extras"]
-
-## Whether the item sits under a held chip.
-static func held(id: String) -> bool:
-	return chip(slot(id)) in HELD_CHIPS
-
-## Whether the item is released: shipped as released, or offered by the server, and not held back.
+## Whether the item is released: shipped as released, or offered by the server.
 static func released(id: String) -> bool:
-	if held(id): return false
 	return bool(Index.data(id).get("released", false)) or (_offered.has(id) and has(id))
 
-## Whether a pip may be drawn wearing the item: any item this build has the model for, except those held back.
+## Whether a pip may be drawn wearing the item: any item this build has the model for.
 ## Released is for the shop and for equipping; what another player wears shows whenever this phone has the item.
 static func drawable(id: String) -> bool:
-	return has(id) and not held(id)
+	return has(id)
 
 ## Takes the server's offered ids ([] clears them).
 static func set_offered(ids: Array) -> void:
@@ -154,10 +145,6 @@ static func moving(id: String) -> bool:
 static func wide(id: String) -> bool:
 	return bool(Index.data(id).get("wide", false))
 
-## Whether it lies round the feet (the pip views pull back and look lower).
-static func low(id: String) -> bool:
-	return bool(Index.data(id).get("low", false))
-
 ## Metres the leaf sits higher while it is worn.
 static func leaf_lift(id: String) -> float:
 	return float(Index.data(id).get("leaf_lift", 0.0))
@@ -178,22 +165,8 @@ static func chip(slot_id: String) -> String:
 static func chips() -> Array[String]:
 	var result: Array[String] = []
 	for slot_id: String in Index.SLOTS:
-		if not chip(slot_id) in result and not chip(slot_id) in HELD_CHIPS: result.append(chip(slot_id))
+		if not chip(slot_id) in result: result.append(chip(slot_id))
 	return result
-
-## The places (presentation/pip_outfit.gd PLACES) the item's art shows in,
-## or [] for everywhere.
-static func places(id: String) -> Array:
-	return Index.data(id).get("places", [])
-
-## Whether its art shows on a pip drawn in `place`.
-static func shows_in(id: String, place: StringName) -> bool:
-	var only := places(id)
-	return only.is_empty() or str(place) in only
-
-## A Bell sound item's fixed cue (services/sound_cues.gd), or "".
-static func sound(id: String) -> String:
-	return str(Index.data(id).get("sound", ""))
 
 ## A record's music file on the phone (downloaded, so it may not be there yet), or "".
 static func music(id: String) -> String:

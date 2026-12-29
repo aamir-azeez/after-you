@@ -6,7 +6,6 @@ extends Control
 const Stock = preload("res://presentation/talk/talk_stock.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
-const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const FOLDER := "res://assets/talk/"
 const Feelings = preload("res://presentation/feelings.gd")
 const PIP := "pip"
@@ -168,7 +167,7 @@ func _pip(slot: String, look: String) -> Texture2D:
 ## `pip`'s drawing for `slot` in a mood: at once when it is drawn already, else null and `done` is told.
 static func pip_picture(pip: Node3D, slot: String, look: String, temper: String, done: Callable) -> Texture2D:
 	var feeling := Feelings.entry(look, temper)
-	return Snapshots.request(Cast.PIP_COLOURS[slot], pip.outfit(), PIP_SIZE, deg_to_rad(float(feeling.get("yaw", Feelings.YAW))), done, PipOutfit.STUDIO, feeling.face, PIP_FOV, true)
+	return Snapshots.request(Cast.PIP_COLOURS[slot], pip.outfit(), PIP_SIZE, deg_to_rad(float(feeling.get("yaw", Feelings.YAW))), done, feeling.face, PIP_FOV, true)
 
 ## A pip's picture came. A method, so a sticker that is gone by then is simply not told.
 func _pip_drawn(_key: String, texture: Texture2D, id: String) -> void:

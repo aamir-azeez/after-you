@@ -73,16 +73,6 @@ const OPTIONAL := {
 	## false: a raised leaf stands with no stem under it (the hats players
 	## owned before the fit, kept as they were by the owner's choice).
 	"leaf_stem": true,
-	## true: it lies on the floor round the feet (a foot ring), so the pip views
-	## pull back and look a little lower to keep it in frame (kit/pip_stage.gd).
-	"low": false,
-	## The places its art shows in (presentation/pip_outfit.gd PLACES: "world",
-	## "studio", "stage", "wardrobe"), or [] for everywhere: a foot ring only on
-	## room and result pages and in the Wardrobe.
-	"places": [],
-	## A Bell sound item: the fixed cue (services/sound_cues.gd CUES) the
-	## player's result screen plays once, or "".
-	"sound": "",
 	## A record: the sleeve picture on its card (content/cosmetics/records.gd).
 	"sleeve": "",
 }
@@ -91,20 +81,18 @@ const REQUIRED := ["id", "code", "slot", "tier", "name", "art"]
 const CODE_MAX := 999
 ## Codes of items taken out of the game, reserved for good: no item here has
 ## them and none ever will (the server keeps them for its refunds, backend
-## catalog.json "retired", pollen/retired.ts).
-const RETIRED_CODES := {413: "smitten", 416: "heart_eyes"}
+## catalog.json "retired", pollen/retired.ts; 320 to 322 were never released).
+const RETIRED_CODES := {320: "pocket_pebble", 321: "soft_ring", 322: "wood_chime", 413: "smitten", 416: "heart_eyes"}
 
 ## The places on a pip, one item each, in the order they are listed and dressed.
 ## "trail": marks left on the floor while walking (presentation/kit/trail_kit.gd).
-## The little extras: "carry" (a small thing held at the side), "foot_ring" (a
-## ring under the feet on room and result screens) and "bell_sound" (a result
-## screen sound). "rest_face": the face the pip wears at rest (content/cosmetics/faces.gd).
+## "rest_face": the face the pip wears at rest (content/cosmetics/faces.gd).
 ## "record": a music record, kept in the look like the rest but never drawn on the
 ## pip (content/cosmetics/records.gd, services/records.gd).
-const SLOTS: Array[String] = ["hat", "body", "leaf", "trail", "carry", "foot_ring", "bell_sound", "rest_face", "record"]
+const SLOTS: Array[String] = ["hat", "body", "leaf", "trail", "rest_face", "record"]
 ## Slots the Wardrobe lists under one chip: slot -> chip. A slot left out is
 ## its own chip.
-const SLOT_CHIPS := {"carry": "extras", "foot_ring": "extras", "bell_sound": "extras", "record": "records"}
+const SLOT_CHIPS := {"record": "records"}
 ## The kinds of item that are owned but never worn on a pip: the reaction faces
 ## and the reaction slots (content/cosmetics/faces.gd). The server's
 ## catalog.json lists the same ("unworn_slots").
@@ -193,9 +181,6 @@ const ITEMS := [
 	preload("res://content/cosmetics/soft_stars.gd"),
 	preload("res://content/cosmetics/snow_steps.gd"),
 	preload("res://content/cosmetics/little_tune.gd"),
-	preload("res://content/cosmetics/pocket_pebble.gd"),
-	preload("res://content/cosmetics/soft_ring.gd"),
-	preload("res://content/cosmetics/wood_chime.gd"),
 ]
 ## Tables of items after ITEMS, each a script with `const ROWS := [descriptor, ...]`.
 const TABLES := [

@@ -19,7 +19,6 @@ extends Node
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Stage = preload("res://presentation/kit/pip_stage.gd")
 const Outfit = preload("res://services/outfit.gd")
-const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const SCRIPT_PATH := "res://presentation/kit/pip_snapshots.gd"
 const NODE_NAME := "PipSnapshots"
@@ -60,10 +59,9 @@ var _headless := DisplayServer.get_name() == "headless"
 ## an item it can't wear never makes a second picture), pixel size, facing and
 ## the place it is drawn for (pip_outfit.gd PLACES: some items show only in
 ## some places).
-static func key(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, place: StringName = PipOutfit.STUDIO, face: StringName = Stage.REST_FACE, fixed_fov := 0.0, flat := false) -> String:
+static func key(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, face: StringName = Stage.REST_FACE, fixed_fov := 0.0, flat := false) -> String:
 	var worn := Outfit.from(outfit)
-	# Only an item that shows in some places makes the place matter (one picture otherwise).
-	var base := "%s|%s|%dx%d|%.4f|%s" % [color.to_html(), Outfit.digest(worn), size.x, size.y, yaw, place if Outfit.place_bound(worn) else PipOutfit.STUDIO]
+	var base := "%s|%s|%dx%d|%.4f" % [color.to_html(), Outfit.digest(worn), size.x, size.y, yaw]
 	# A resting face keeps the key it always had; another face is its own picture.
 	var faced := base if face == Stage.REST_FACE else "%s|%s" % [base, face]
 	# A fixed view (Stage.frame fixed_fov) is its own picture.
@@ -72,8 +70,8 @@ static func key(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, pl
 
 ## The pip's texture now if it is drawn, else null, and `done(key, texture)`
 ## is called once it is. `flat`: with no shade on it, for a sticker (Stage.light).
-static func request(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, done: Callable, place: StringName = PipOutfit.STUDIO, face: StringName = Stage.REST_FACE, fixed_fov := 0.0, flat := false) -> Texture2D:
-	var id := key(color, outfit, size, yaw, place, face, fixed_fov, flat)
+static func request(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, done: Callable, face: StringName = Stage.REST_FACE, fixed_fov := 0.0, flat := false) -> Texture2D:
+	var id := key(color, outfit, size, yaw, face, fixed_fov, flat)
 	var found: Texture2D = _cache.get(id)
 	if found != null:
 		# Most recently used goes last.
@@ -82,7 +80,7 @@ static func request(color: Color, outfit: Dictionary, size: Vector2i, yaw: float
 		return found
 	if not _waiters.has(id):
 		_waiters[id] = []
-		_specs[id] = {"key": id, "color": color, "outfit": Outfit.from(outfit), "size": size, "yaw": yaw, "place": place, "face": face, "fixed_fov": fixed_fov, "flat": flat}
+		_specs[id] = {"key": id, "color": color, "outfit": Outfit.from(outfit), "size": size, "yaw": yaw, "face": face, "fixed_fov": fixed_fov, "flat": flat}
 		_queue.append(id)
 	_waiters[id].append(done)
 	_renderer()
@@ -160,11 +158,11 @@ func _start(spec: Dictionary) -> void:
 	_view.size = size
 	Stage.light(_view, bool(spec.get("flat", false)))
 	if is_instance_valid(_pip): _pip.free()
-	_pip = Stage.pip(spec.color, spec.outfit, spec.get("place", PipOutfit.STUDIO), spec.get("face", Stage.REST_FACE))
+	_pip = Stage.pip(spec.color, spec.outfit, spec.get("face", Stage.REST_FACE))
 	_pip.facing_target = spec.yaw
 	_pip.facing.rotation.y = spec.yaw
 	_view.add_child(_pip)
-	Stage.frame(_camera, spec.outfit, spec.get("place", PipOutfit.STUDIO), false, float(spec.get("fixed_fov", 0.0)))
+	Stage.frame(_camera, spec.outfit, false, float(spec.get("fixed_fov", 0.0)))
 	_pip.advance_motion(Vector3.ZERO, 0.001, false)
 	_waited = 0
 	_drawn = false
