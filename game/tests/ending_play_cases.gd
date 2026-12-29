@@ -381,7 +381,14 @@ func _room_stage_talk(confirmed_late: bool) -> void:
 	await sessions[closer].coordinator.refresh()
 	screen = await _open_screen(FOG, null, sessions[closer], label)
 	_check(screen.mode == "ready" and not screen.level_talk.talking(), "room talk: opened again, it waits in the lobby (%s)" % screen.mode)
+	# Once as on a phone, where the turn is replayed on the worker behind the wait card.
+	screen.set_process(confirmed_late)
 	screen._begin()
+	if confirmed_late:
+		_check(screen.mode == "turn_wait" and not screen.level_talk.talking(), "room talk: Play waits behind the card for the replay (%s)" % screen.mode)
+		var from := Time.get_ticks_msec()
+		while screen.mode == "turn_wait" and Time.get_ticks_msec() - from < 120000: await process_frame
+		screen.set_process(false)
 	if _check(screen.level_talk.talking() and str(screen.sim.snapshot().stage_id) == done, "room talk: Play brings the talk in its own stage (%s)" % screen.mode):
 		screen.level_talk.run.skip()
 		for _step in 400:

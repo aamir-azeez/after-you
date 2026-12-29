@@ -11,7 +11,8 @@ const PATH := "user://endings_seen.json"
 const MOST := 64
 
 var path := PATH
-## 0: no limit, for a list whose ids all come from the levels' own files (the talks', services/talk_run.gd).
+## 0: no limit, for the talks' list (services/talk_run.gd): its ids come from the levels' own files, but for the few stage
+## talks still owed, which level_talk.gd takes off again and caps.
 var most := MOST
 
 func _init(save_path: String = PATH, limit: int = MOST) -> void:

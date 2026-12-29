@@ -9,6 +9,13 @@ const RoomStages = preload("res://services/room_stages.gd")
 const Typed = preload("res://services/typed_values.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 
+## The recording hash of the turn that closed `checkpoint`'s last stage, flat or nested, or "" at the start.
+static func closing_hash(checkpoint: Dictionary) -> String:
+	var names: Variant = checkpoint.get("turn_hashes")
+	if names is Array and not names.is_empty(): return str(names[-1])
+	var turns := OpenTurns.proof_turns(checkpoint.get("proof"))
+	return "" if turns.is_empty() else str(turns[-1].get("recording_hash", ""))
+
 ## Stage `stage`'s pair (0-based) as the replay viewer takes it, or {} when the chain does not hold it.
 static func pair(chapter_key: String, checkpoint: Dictionary, stage: int, branch: int) -> Dictionary:
 	var current := checkpoint

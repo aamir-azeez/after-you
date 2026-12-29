@@ -133,6 +133,8 @@ var _again: Array = []
 var _noted := false
 ## Another turn was shown since this one was last played.
 var _away := false
+## How many stage talks stay owed at once, over every level and room.
+const STAGE_TALKS_KEPT := 16
 ## The full talk this turn has set off and not had to its end: it comes again as the turn goes on, also in a new screen.
 var _owed := ""
 
@@ -254,15 +256,35 @@ func due(moment: String) -> bool:
 ## A stage is over: what is said about it, then `then`.
 func stage_over(stage: String, then: Callable) -> void:
 	_played_out = true
-	_hold_for(_left(cues.held("stage_done", stage)), then)
+	_hold_for(_left(cues.held("stage_done", stage)), _stage_had.bind(stage, then))
 
-## The talk about a finished stage is kept as owed from before its first line, so that a level left in the middle of it, for
-## good too, still has it to give. `next`: the checkpoint the stage led to.
-func owe_stage_talk(stage: String, next: String) -> void:
-	if _stage_talk_due(stage): run.seen.mark(_id("after:" + next))
+func _stage_had(stage: String, then: Callable) -> void:
+	if not _stage_talk_due(stage): forget_stage_talk()
+	then.call()
 
-func owes_stage_talk(stage: String, next: String) -> bool:
-	return run.seen.seen(_id("after:" + next)) and _stage_talk_due(stage)
+## The talk about a finished stage is kept as owed from before the turn that finishes it is saved or sent, so that a level
+## left in the middle of it, for good too, or a turn confirmed only later, still has it to give. `turn`: that turn's recording
+## hash. One a level and room.
+func owe_stage_talk(stage: String, turn: String) -> void:
+	if not _stage_talk_due(stage): return
+	forget_stage_talk()
+	# A room left for good is never opened again, so only the newest few are kept.
+	var kept := run.seen.levels().filter(func(id: String) -> bool: return ":after:" in id)
+	for id: String in kept.slice(0, maxi(0, kept.size() - STAGE_TALKS_KEPT + 1)): run.seen.forget(id)
+	run.seen.mark(_stage_mark() + turn)
+
+func owes_stage_talk(stage: String, turn: String) -> bool:
+	return run.seen.seen(_stage_mark() + turn) and _stage_talk_due(stage)
+
+## Drops what this level and room still had to give, but for `turn`'s: it was had, or that turn no longer closes the stage
+## the level stands after.
+func forget_stage_talk(turn: String = "") -> void:
+	var mine := _stage_mark()
+	for id: String in run.seen.levels():
+		if id.begins_with(mine) and id != mine + turn: run.seen.forget(id)
+
+func _stage_mark() -> String:
+	return _id("after:%s:" % host._room_id())
 
 func _stage_talk_due(stage: String) -> bool:
 	return not _left(cues.held("stage_done", stage)).is_empty()
