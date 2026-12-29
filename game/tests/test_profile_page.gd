@@ -71,7 +71,7 @@ class Notices:
 class FlowHost extends Node:
 	var relay_session: RefCounted
 	var application_backgrounded := false
-	var api := {"player_id": "MMMMMMMMMMMMMMMMMMMMMM"}
+	var api := {"player_id": "MMMMMMMMMMMMMMMMMMMMMM", "base_url": "https://test.invalid"}
 	func _init(session: RefCounted) -> void:
 		relay_session = session
 	## No friends list is kept in this suite, so nobody is a friend.
