@@ -10,6 +10,7 @@ const EndingScene = preload("res://services/ending_scene.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
 const StoryRun = preload("res://tests/story_run.gd")
+const SoundCues = preload("res://services/sound_cues.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const Seats = preload("res://content/story/seats.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
@@ -175,7 +176,7 @@ func _story(key: String, level: Dictionary, story: Dictionary) -> void:
 		if story.has(scene): _same(EndingScene.check(load("res://content/endings/%s.gd" % story[scene]).DATA), "", "%s's %s plays" % [key, scene])
 	for trigger: String in story.get("pictures", {}):
 		_due(key, level, trigger, TalkScript.cue(trigger).merged(story.get("places", {}).get(trigger, {}), true))
-		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or look.keys() in [["at"], ["mark"]] or str(look.get("kind", "")) == "sound" or (str(look.get("kind", "")) in ["film", "window"] and not str(look.get("look", "")).is_empty()), "%s, %s: a picture is a film or a window" % [key, trigger])
+		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or look.keys() in [["at"], ["mark"]] or (str(look.get("kind", "")) == "sound" and SoundCues.CUES.has(str(look.get("look", "")))) or (str(look.get("kind", "")) in ["film", "window"] and not str(look.get("look", "")).is_empty()), "%s, %s: a picture is a film, a window or a known sound" % [key, trigger])
 
 ## The props of the story that placing left out of the level (content/dressing/placement.gd settle()), as "stage: kind at".
 static func _left_out(key: String, story: Dictionary, stages: Array) -> Array:
