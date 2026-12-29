@@ -209,7 +209,7 @@ func _facts() -> void:
 	_check(RoomActions.shown("waiting_panel_pending", "invite", pending_before_join) == ["copy_code"], "A pending turn before the friend joins keeps the code inline")
 	var pending := _facts_from({"online": true, "joined": true, "pending": true, "held": true, "watchable": true, "about": true, "safety": true})
 	_check(RoomActions.panel_state("waiting", pending) == "waiting_panel_pending" and RoomActions.panel_state("ready", pending) == "ready_panel", "A sent turn without a receipt is the pending column")
-	_check(RoomActions.shown("waiting_panel_pending", "primary", pending) == ["check_saved"] and RoomActions.shown("waiting_panel_pending", "turn", pending) == ["keep_held"], "A held turn: Check status, then keep it")
+	_check(RoomActions.shown("waiting_panel_pending", "primary", pending) == ["check_saved"] and RoomActions.shown("waiting_panel_pending", "turn", pending) == ["keep_held"], "A held turn: Check again, then keep it")
 	_check(RoomActions.shown("waiting_panel_pending", "strip", pending) == ["report", "block"], "A pending turn has Report and Block")
 	var no_turns := _facts_from({"online": true, "joined": true, "safety": true})
 	_check(RoomActions.shown("ready_panel", "pair", no_turns).is_empty() and RoomActions.shown("waiting_panel_pending", "pair", pending) == ["replays"], "Replays stays hidden until the room has a turn to watch")

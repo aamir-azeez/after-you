@@ -649,7 +649,7 @@ func _real_ui_flow() -> void:
 	preview = await RoomEntry.built(self, app)
 	preview.set_physics_process(false)
 	preview.set_process(false)
-	_check(preview.journey.chapter_complete() and preview.mode=="online_waiting" and _button_named(preview,"Check status")!=null,"Reopened complete snapshot still exposes reconciliation for its pending final turn")
+	_check(preview.journey.chapter_complete() and preview.mode=="online_waiting" and _button_named(preview,"Check again")!=null,"Reopened complete snapshot still exposes reconciliation for its pending final turn")
 	await preview._online_refresh()
 	_check(preview.mode=="complete" and preview._pairs().size()==2 and api.receipts.size()==6,"Both real UI stages complete as exactly six confirmed turns")
 	var board_line: Control = preview.find_child("BoardStatusLine",true,false)
