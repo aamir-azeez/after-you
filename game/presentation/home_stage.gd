@@ -2,9 +2,7 @@ extends Control
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const BackLayers = preload("res://presentation/back_layers.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
-const EdgeTeeter = preload("res://presentation/kit/edge_teeter.gd")
 const PipContact = preload("res://core/physical/pip_contact.gd")
-const PipBonk = preload("res://presentation/kit/pip_bonk.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 ## Home-only presentation. No simulation, recordings, persistence or account I/O.
@@ -207,12 +205,9 @@ var _explore_recheck := false
 var _pan_goal: Variant = null
 ## Where the explorer stood last frame: any change since is a step.
 var _explore_last := Vector3.ZERO
-var _edge_teeter := EdgeTeeter.new()
 ## The pips the walked one has met and not yet parted from (pip_contact.gd PART_CM):
 ## {role: whether it is squeezing past, not bonked}.
 var _met: Dictionary = {}
-## The levels' own bonk, stars and lean (kit/pip_bonk.gd), on this world.
-var _pip_bonk: RefCounted
 var _greeting_left := 0.0
 ## The island's fold while it runs over frames ({} once done).
 var _fold_job: Dictionary = {}
@@ -300,7 +295,7 @@ func _ready() -> void:
 		_goals[role] = actor.position
 		_rests[role] = 0.7 if _actors.size()==1 else 1.4
 	_world.home_presentation_owner = get_instance_id()
-	_pip_bonk = PipBonk.new(_world)
+	_world.camera_exploration.running = _is_active
 	refresh_look()
 	_reset = _pill("HomeResetView", "Reset view", RESET_ICON)
 	_reset.pressed.connect(_reset_view)
@@ -899,11 +894,10 @@ func _process(delta: float) -> void:
 		_cancel_gesture()
 		# Leaving Home ends a moment at once, so the pack is never left hidden.
 		_end_levelups()
-		if _pip_bonk != null: _pip_bonk.end()
+		_end_pip_life()
 		return
 	_step_levelups(delta)
 	var step := clampf(delta,0.0,0.05)
-	_pip_bonk.advance(step)
 	_step_reactions(step)
 	# Same clock as the spirits' own greeting, so the debounce ends with it.
 	_greeting_left = maxf(0.0,_greeting_left-step)
@@ -943,9 +937,14 @@ func _process(delta: float) -> void:
 		_world.actor_targets[role] = actor.position
 		# A keepsake ride carries the explorer: it turns to the way it goes, and
 		# its feet do not walk.
-		if _exploring and role == "a" and is_instance_valid(_keepsake_layer) and _keepsake_layer.riding(): actor.advance_carried(step,_world.reduced_motion)
-		else: actor.advance_motion(actor.position-previous,step,_world.reduced_motion)
+		var carried: bool = _exploring and role == "a" and is_instance_valid(_keepsake_layer) and _keepsake_layer.riding()
+		_world.pip_life.step(role,actor.position-previous,step,null,1.0,carried)
 	_world.finish_spirit_motion()
+	_world.pip_life.advance(step)
+
+## What happens to the pips ends with Home (kit/pip_life.gd), unless the world has gone on to somebody else's.
+func _end_pip_life() -> void:
+	if is_instance_valid(_world) and _world.home_presentation_owner==get_instance_id(): _world.pip_life.end()
 
 ## Eases Home's view toward a keepsake the card picked (frame_selected()).
 func _ease_pan(step: float) -> void:
@@ -997,6 +996,7 @@ func _frame_camera() -> void:
 	camera.h_offset = -offset.x*units_per_pixel
 	camera.v_offset = offset.y*units_per_pixel
 	if not _exploring: _exploration.apply_pan(camera, DEFAULT_SIZE*fit)
+	_world.camera_exploration.sway_into(camera)
 
 ## The Explore button, and while exploring a Back button and the joystick.
 func _create_explore_controls() -> void:
@@ -1115,7 +1115,7 @@ func set_exploring(on: bool) -> void:
 		actor.position = _explore_return.get("position", actor.position)
 		actor.reset_motion()
 		_met.clear()
-		_pip_bonk.end()
+		_world.pip_life.bonk.end()
 		_world.actor_targets["a"] = actor.position
 		_goals["a"] = actor.position
 		zoom_target = float(_explore_return.get("zoom_target", DEFAULT_SIZE))
@@ -1153,11 +1153,11 @@ func _walk(actor: Node3D, step: float) -> void:
 		var to: Vector3 = _keepsake_layer.step(actor.position, move)
 		var bumped := not _meet_pips("a", actor.position, to)
 		if not bumped: actor.position = to
-		# A step cut at the island's edge teeters like a level's (kit/edge_teeter.gd).
+		# A step cut at the island's edge teeters like a level's.
 		var asked := Vector2(move.x, move.z)
 		var drop: bool = not bumped and _keepsake_layer.drop_ahead(from, move.normalized())
-		_teeter_at_drop(actor, "a", step, asked, Vector2(actor.position.x - from.x, actor.position.z - from.z), drop)
-	else: _teeter_at_drop(actor, "a", step, Vector2.ZERO, Vector2.ZERO, false)
+		_world.pip_life.held_at_drop("a", step, asked, Vector2(actor.position.x - from.x, actor.position.z - from.z), drop)
+	else: _world.pip_life.held_at_drop("a", step, Vector2.ZERO, Vector2.ZERO, false)
 	var moved := actor.position != from
 	if moved: _stand("a")
 	elif push.length() == 0.0 and not _sitting.has("a"):
@@ -1193,7 +1193,7 @@ func _meet_pips(role: String, from: Vector3, to: Vector3) -> bool:
 		var aside := Vector3(-way.y, 0.0, way.x) * (PipContact.BODY_CM * 0.01)
 		if not _keepsake_layer.walkable(there + aside) and not _keepsake_layer.walkable(there - aside):
 			_met[other] = true
-			_pip_bonk.squeeze(role, other)
+			_world.pip_life.bonk.squeeze(role, other)
 			continue
 		if not _met.has(other):
 			_met[other] = false
@@ -1209,18 +1209,9 @@ static func _cm(point: Vector3) -> Vector2i:
 func _bonk(role: String, other: String) -> void:
 	_stand(role)
 	_rests[other] = maxf(float(_rests[other]), SpiritVisual.BONK_DURATION)
-	_pip_bonk.bonk(role, other)
+	_world.pip_life.bonk.bonk(role, other)
 	if play_cue.is_valid(): play_cue.call("pips_bonk", 0)
 	if play_haptic.is_valid(): play_haptic.call()
-
-## The explorer faces its stick and wobbles at a drop, the shared rules
-## (SpiritVisual.set_stick, kit/edge_teeter.gd).
-func _teeter_at_drop(actor: Node3D, slot: String, step: float, asked: Vector2, got: Vector2, drop: bool) -> void:
-	actor.set_stick(asked.normalized(), EdgeTeeter.walks_on(asked, got))
-	var toward := _edge_teeter.check(slot, step, asked, got, drop)
-	if toward == Vector2.ZERO: return
-	actor.play_teeter(toward, _world.reduced_motion)
-	_world.teetered.emit(slot)
 
 func _follow_explorer(actor: Node3D, step: float) -> void:
 	_explore_focus = actor.position if _world.reduced_motion else _explore_focus.lerp(actor.position, 1.0 - exp(-8.0 * step))
@@ -1418,7 +1409,7 @@ func _end_levelups() -> void:
 
 func _exit_tree() -> void:
 	_end_levelups()
-	if _pip_bonk != null: _pip_bonk.end()
+	_end_pip_life()
 	# The island is marked folded from the start: a fold still running ends
 	# here, so the island never stays half folded once this stage has gone.
 	if not _fold_job.is_empty():
@@ -1448,6 +1439,7 @@ func _exit_tree() -> void:
 	else:
 		_retained_view = {"zoom_target": zoom_target, "zoom_size": zoom_size, "pan": _exploration.pan}
 	_world.home_presentation_owner = 0
+	_world.camera_exploration.running = Callable()
 	if is_instance_valid(_keepsake_layer): _keepsake_layer.shut_bridges(true)
 	# The greeting is Home-only; never carry it into the next screen.
 	if _greeting_left > 0.0:

@@ -162,6 +162,11 @@ extends SceneTree
 ##     _get_status), change_scene_to_file or get_cached_ref (what it shows may be half loaded), so a worker loads through it too; preload()
 ##     stays free. test_lazy_scripts.gd, which must stay in CI, drives
 ##     overlapping loads through it.
+## (ak) what happens to a pip: presentation/kit/pip_life.gd alone runs everything show-only that happens to the pips and
+##     round them (steps, teeters, bonks, impacts, butterflies, what notices them), the same list for the levels' worlds
+##     and for Home. The scripts of those effects (PIP_EFFECTS) are used through it, a pip's frame and its moments
+##     (PIP_MOMENTS) are asked of it, and a surface with pips of its own, with no world, is in PIP_MOMENT_SURFACES with why.
+##     test_pip_life.gd, which must stay in CI, drives both worlds through it.
 ##
 ## Every allow-list entry says why. An entry that no longer matches anything
 ## fails, so the lists shrink as code moves. KNOWN_FAILURES holds the checks
@@ -544,7 +549,7 @@ const RAW_PAIR_ALLOWED := {
 const HopPathScript = preload("res://core/physical/hop_path.gd")
 const CarriedItemsScript = preload("res://core/physical/carried_items.gd")
 const HandsSignsScript = preload("res://presentation/kit/hands_signs.gd")
-const GUARD_SUITES := ["shared_paths", "full_screen_bleed", "pollen_mark", "connectivity", "owner_marks", "pair_tags", "fall_effect", "piece_styles", "open_hints", "contact_shadows", "throw_look", "open_turns_replays_1", "open_turns_rooms_1", "hop_path", "hop_row", "preview_skip", "duel_keepsakes"]
+const GUARD_SUITES := ["shared_paths", "full_screen_bleed", "pollen_mark", "connectivity", "owner_marks", "pair_tags", "fall_effect", "piece_styles", "open_hints", "contact_shadows", "pip_life", "throw_look", "open_turns_replays_1", "open_turns_rooms_1", "hop_path", "hop_row", "preview_skip", "duel_keepsakes"]
 ## (ac) The screens that play a recorded turn, each with the controls' Fast-forward and Skip to end.
 const PLAYBACK_SURFACES := ["res://relay_preview.gd", "res://presentation/shared_replay_view.gd"]
 const PLAYBACK_STARTS := "\\.(?:begin_replay|begin_playback)\\("
@@ -556,6 +561,26 @@ const PLAYBACK_PARTS := {
 ## (w) The one builder of the goal beacon.
 const GOAL_BEACON := "res://presentation/kit/goal_beacon.gd"
 const GOAL_BEACON_BUILDER := "res://presentation/cooperative_world.gd"
+## (ak) The one list of what happens to a pip, who runs it, its effects and the calls only it makes.
+const PIP_LIFE := "res://presentation/kit/pip_life.gd"
+const PIP_LIFE_WORLDS := ["res://presentation/island_world.gd", "res://presentation/home_stage.gd"]
+const PIP_EFFECTS := ["pip_bonk", "edge_teeter", "butterflies"]
+const PIP_MOMENTS := "\\.(?:play_teeter|play_bonk|play_bump|advance_motion|advance_carried)\\(|\\bLively\\.(?:advance|still)\\(|\\bimpacts\\.advance\\("
+const PIP_EFFECT_USERS := {
+	"res://presentation/barrier_refusals.gd edge_teeter": "finds a level's teeters in the recorded ticks, the same live and in a replay; pip_life plays them",
+	"res://presentation/kit/school_set.gd butterflies": "the school's own butterflies wear the same model",
+}
+const PIP_MOMENT_SURFACES := {
+	"res://presentation/ability_turn.gd": "an ability's push, told by the turn's events",
+	"res://presentation/ending_player.gd": "a scene moves the pips itself",
+	"res://presentation/island_world.gd": "poses still pips for a picture (pose_actors)",
+	"res://presentation/kit/drowning.gd": "a pip pulled under, inside its own moment",
+	"res://presentation/kit/pip_bonk.gd": "the bonk itself, which pip_life holds",
+	"res://presentation/kit/pip_snapshots.gd": "a pip's picture, no world",
+	"res://presentation/kit/spirit_preview.gd": "a pip on a card, no world",
+	"res://presentation/leaderboard_celebration.gd": "the pips on a celebration card, no world",
+	"res://presentation/race_ghost_view.gd": "a ghost nothing touches",
+}
 ## (z) The contact shadow kit, its look, and the piece kits that make no shadow, with why.
 const CONTACT_SHADOWS := "res://presentation/kit/contact_shadows.gd"
 const CONTACT_SHADOW_SHADERS := ["res://presentation/kit/contact_shadow.gdshader", "res://presentation/kit/ground_shade.gdshader"]
@@ -640,6 +665,7 @@ func _initialize() -> void:
 	_unread_dots()
 	_check_cross()
 	_contact_shadows()
+	_pip_life()
 	_fades()
 	_music()
 	_mix()
@@ -904,7 +930,6 @@ func _switches() -> void:
 	var duels: String = _sources.get("res://presentation/duels/duels_flow.gd", "")
 	var board: String = _sources.get("res://presentation/board_feedback_flow.gd", "")
 	_rule("home_switches", duels.contains("ServerSwitches") and board.contains("ServerSwitches"), "Home's Duels row and board watch follow the switches kept from launch (services/server_switches.gd)")
-	_rule("home_teeter", str(_sources.get("res://presentation/home_stage.gd", "")).contains("EdgeTeeter") and str(_sources.get("res://presentation/barrier_refusals.gd", "")).contains("EdgeTeeter.new(Runtime.TICK_RATE)"), "Home's explorer and the levels' pips teeter at a drop by one rule (presentation/kit/edge_teeter.gd)")
 
 static func _capability_read() -> String:
 	return "capabilities(?:\\.get\\(|\\[|\\.(?!is_empty\\(|duplicate\\(|clear\\(|is_valid\\(|call\\()\\w)"
@@ -1491,6 +1516,27 @@ func _fades() -> void:
 	_check(tweened.search_all("tween.tween_property(part, \"transparency\", 1.0, 0.5)").size() == 1 and access.search_all("part.transparency = 0.5").size() == 1 and access.search_all("part.transparency = 0.5")[0].get_string(1) == "part", "A tweened or set mesh transparency is found, with its receiver")
 
 # (z) Contact shadows -------------------------------------------------------------
+
+func _pip_life() -> void:
+	var life := str(_sources.get(PIP_LIFE, ""))
+	_check(life.contains("func step(") and life.contains("func advance(") and not life.contains("home_view") and not life.contains("home_presentation_owner"), "presentation/kit/pip_life.gd runs one list for every world and never asks which one it is")
+	for path: String in PIP_LIFE_WORLDS:
+		var source := str(_sources.get(path, ""))
+		_check(source.contains("pip_life.step(") and source.contains("pip_life.advance("), "%s moves pips without the shared list: call pip_life.step() for each and pip_life.advance() once a frame (presentation/kit/pip_life.gd)" % path)
+	var users := {}
+	for path: String in _sources:
+		if path == PIP_LIFE: continue
+		var source: String = _sources[path]
+		for effect: String in PIP_EFFECTS:
+			if not source.contains("preload(\"res://presentation/kit/%s.gd\")" % effect): continue
+			var use := path + " " + effect
+			users[use] = true
+			_check(PIP_EFFECT_USERS.has(use), "%s wires presentation/kit/%s.gd itself, so it shows on one world only: run it in presentation/kit/pip_life.gd, or add it to PIP_EFFECT_USERS with why" % [path, effect])
+		if _found(PIP_MOMENTS, source) == 0: continue
+		users[path] = true
+		_check(PIP_MOMENT_SURFACES.has(path), "%s moves a pip or plays its moments itself: ask presentation/kit/pip_life.gd (step, teeter, bump, bonk), or add it to PIP_MOMENT_SURFACES with why" % path)
+	for use: String in PIP_EFFECT_USERS.keys() + PIP_MOMENT_SURFACES.keys():
+		_check(users.has(use), "%s no longer does that: delete it from PIP_EFFECT_USERS or PIP_MOMENT_SURFACES" % use)
 
 func _contact_shadows() -> void:
 	var opted := {}

@@ -1499,7 +1499,7 @@ func _kit_prop(id: String, spec: Dictionary) -> Node3D:
 	holder.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 	holder.set_meta("yaw", holder.rotation.y)
 	if holder.get_child(0).has_meta("alive"): holder.set_meta("alive", holder.get_child(0).get_meta("alive"))
-	if _world.has_method("enliven"): _world.enliven(holder)
+	if "pip_life" in _world: _world.pip_life.enliven(holder)
 	if _fades(id, spec): _item_fades[id] = Fade.new(holder)
 	return holder
 
