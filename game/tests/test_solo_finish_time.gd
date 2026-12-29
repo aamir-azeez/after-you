@@ -245,6 +245,9 @@ class Opener extends Node:
 	func _names_scope() -> Dictionary: return {"server": SERVER, "owner": OWNER}
 
 ## A talk that is still going: what was to follow it has not happened.
+class Cleared extends RefCounted:
+	func snapshot() -> Dictionary: return {"complete": true}
+
 class HeldTalk extends LevelTalk:
 	func stage_over(_stage: String, _then: Callable) -> void: pass
 
@@ -289,6 +292,7 @@ func _opened_as_home() -> void:
 		if not repeat:
 			# The last turn saved, the app killed during the talk that follows it.
 			app.level_talk = HeldTalk.new(app)
+			app.sim = Cleared.new()
 			app._note_own_finish()
 			app.review = _fixture(STAGE_TWO[-1])
 			app._after_accept()

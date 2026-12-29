@@ -307,7 +307,8 @@ func _old_replay() -> void:
 	var talk: RefCounted = screen.level_talk
 	screen.settings["personality"] = "grumbly"
 	talk._cast()
-	talk.notes.keep("e".repeat(64), {"tempers": {"p0": "calm", "p1": "calm"}, "me": "p0", "said": [[0, "school_19"]]})
+	talk.notes.keep("e".repeat(64), {"tempers": {"p0": "calm", "p1": "calm"}, "me": "p0", "said": [[0, "old_line"]]})
+	talk.cues.setup([{"id": "old", "talk": "old_line", "on": "tick", "speaker": "elder", "mood": "normal", "place": "bubble", "text": "Boing."}])
 	talk._replay("e".repeat(64))
 	_check(talk._tempers.get(talk.mine()) == "grumbly", "Live words keep the pick: %s" % [talk._tempers])
 	var as_then: Array = []
