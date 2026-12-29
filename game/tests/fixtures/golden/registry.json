@@ -2104,6 +2104,149 @@
 			},
 			"world_script": "res://presentation/wishing_well_v2_world.gd"
 		},
+		"the-wishing-well@3": {
+			"definition_digest": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+			"definition_typed_digest": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+			"descriptor": {
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "You're both out of the well.",
+				"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+				"ending": "",
+				"key": "the-wishing-well@3",
+				"level_id": "the-wishing-well",
+				"level_version": 3,
+				"local_path": "user://the-wishing-well-journey-v3.json",
+				"opening": "",
+				"premium": false,
+				"recording_version": 7,
+				"simulation_version": 20,
+				"stage_count": 2,
+				"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
+				"title": "The Wishing Well"
+			},
+			"initial_checkpoint_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
+			"initial_checkpoint_typed_digest": "539ace3dc90119db1b741f64d1cb6f6665512803a5861d76c664c9c0285e6111",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://the-wishing-well-journey-v3.json",
+			"keepsake_places": [
+				"the-wishing-well/go-on-ahead",
+				"the-wishing-well/back-for-you"
+			],
+			"paid_entry": {},
+			"preferred_rules": [
+				20,
+				"int"
+			],
+			"previous_checkpoint": {
+				"both_fields": "539ace3dc90119db1b741f64d1cb6f6665512803a5861d76c664c9c0285e6111",
+				"final": {
+					"fixture": "journey/the-wishing-well-v3-final-checkpoint.json",
+					"fixture_hash": "80c76bb4a1f1ec65ee5a9e233095ce276de7f2b21067ee2eecdb4664c373785e",
+					"previous_hash": "666224c1a3cd8c4037cc7b76ebcec165d700eba43cdc3073d7feb9b4f1a24c42",
+					"previous_stage_index": "f:1.000000",
+					"previous_typed_digest": "d6521b341814e8ad3820dbdaacb4ae507de4b32dbb03b518913c5a706ea44ede"
+				},
+				"initial": {},
+				"mid": {
+					"fixture": "journey/the-wishing-well-v3-go-on-ahead-checkpoint.json",
+					"fixture_hash": "666224c1a3cd8c4037cc7b76ebcec165d700eba43cdc3073d7feb9b4f1a24c42",
+					"previous_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
+					"previous_stage_index": "f:0.000000",
+					"previous_typed_digest": "c60cd156ed0aa4d5a86f7267002f3cd765d4244e84bacbcd6eb8ba4ad56fe9be"
+				},
+				"no_proof": {}
+			},
+			"reset_simulation": {
+				"default": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "c43738e1bd26f215f2eb9e526c806b04f88164e695d11eda2bc76ede288bf098"
+				},
+				"recording_1": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				},
+				"recording_20": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "c43738e1bd26f215f2eb9e526c806b04f88164e695d11eda2bc76ede288bf098"
+				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "d2b581a615286f1b9f0cc6fa5157d2e5bc65c9dd879fd7aaf578fc5ef950627a"
+				},
+				"recording_99": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				}
+			},
+			"resolve": {
+				"descriptor": "the-wishing-well@3",
+				"float_version": "the-wishing-well@3",
+				"other_version": "",
+				"tampered_hash": "",
+				"triple": "the-wishing-well@3"
+			},
+			"scene": {
+				"exists": true,
+				"packed": true,
+				"properties": {
+					"chapter_key": "the-wishing-well@3",
+					"script": "res://cooperative_preview.gd"
+				},
+				"root_name": "TheWishingWellV3",
+				"root_type": "Node3D"
+			},
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20, 25]",
+			"solo_scene": "res://the_wishing_well_v3.tscn",
+			"stage_ids": [
+				"go-on-ahead",
+				"back-for-you"
+			],
+			"stage_presentation": {
+				"back-for-you": {
+					"hint_a": "They're still holding on. Bring the ladder down.",
+					"hint_b": "Get out of the well and sound the bell.",
+					"is_authored_stage": false,
+					"title": "Back for You",
+					"typed_digest": "691dea971bf9e6cbb15b5b4e8bc74c40c1ccb1091976376bfea179143de08076"
+				},
+				"go-on-ahead": {
+					"hint_a": "Hop down and hold the rope.",
+					"hint_b": "Go on ahead.",
+					"is_authored_stage": false,
+					"title": "Go On Ahead",
+					"typed_digest": "053f086a3c5c86b86b90d6faa151851f3a912b4cea3e33f4562918034fc90067"
+				}
+			},
+			"supported_rules": [
+				[
+					20,
+					"int"
+				],
+				[
+					25,
+					"int"
+				]
+			],
+			"supported_rules_text": "[20, 25]",
+			"thumbnail": {
+				"key": "the-wishing-well@3",
+				"texture": "res://assets/chapter_thumbnails/the-wishing-well.png"
+			},
+			"world_script": "res://presentation/wishing_well_v2_world.gd"
+		},
 		"turn-of-the-tide@3": {
 			"definition_digest": "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e",
 			"definition_typed_digest": "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e",
@@ -2258,7 +2401,7 @@
 		"capabilities": {
 			"duplicate_chapter": {
 				"chapters": [],
-				"error": "The service listed the same chapter more than once.",
+				"error": "This service has an unsupported online chapter protocol. Saved rooms are kept.",
 				"valid": false
 			},
 			"exact": {
@@ -2532,6 +2675,24 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "You're both out of the well.",
+						"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+						"ending": "",
+						"key": "the-wishing-well@3",
+						"level_id": "the-wishing-well",
+						"level_version": 3,
+						"local_path": "user://the-wishing-well-journey-v3.json",
+						"opening": "",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 2,
+						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
+						"title": "The Wishing Well"
 					}
 				],
 				"error": "",
@@ -2628,6 +2789,11 @@
 				"valid": false
 			},
 			"flipped_premium_the-wishing-well@2": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"flipped_premium_the-wishing-well@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -2961,6 +3127,24 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "You're both out of the well.",
+						"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+						"ending": "",
+						"key": "the-wishing-well@3",
+						"level_id": "the-wishing-well",
+						"level_version": 3,
+						"local_path": "user://the-wishing-well-journey-v3.json",
+						"opening": "",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 25,
+						"stage_count": 2,
+						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
+						"title": "The Wishing Well"
 					}
 				],
 				"error": "",
@@ -3242,6 +3426,24 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "You're both out of the well.",
+						"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+						"ending": "",
+						"key": "the-wishing-well@3",
+						"level_id": "the-wishing-well",
+						"level_version": 3,
+						"local_path": "user://the-wishing-well-journey-v3.json",
+						"opening": "",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 2,
+						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
+						"title": "The Wishing Well"
 					}
 				],
 				"error": "",
@@ -3548,6 +3750,24 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "You're both out of the well.",
+						"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+						"ending": "",
+						"key": "the-wishing-well@3",
+						"level_id": "the-wishing-well",
+						"level_version": 3,
+						"local_path": "user://the-wishing-well-journey-v3.json",
+						"opening": "",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 2,
+						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
+						"title": "The Wishing Well"
 					}
 				],
 				"error": "",
@@ -3574,280 +3794,9 @@
 				"valid": false
 			},
 			"unknown_chapter": {
-				"chapters": [
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The loft is open and the garden is growing.",
-						"definition_hash": "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03",
-						"ending": "",
-						"key": "first-steps@2",
-						"level_id": "first-steps",
-						"level_version": 2,
-						"local_path": "user://first-steps-journey-v2.json",
-						"opening": "",
-						"premium": false,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 2,
-						"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
-						"title": "First Steps"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Three islands are awake and the garden is growing.",
-						"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
-						"ending": "",
-						"key": "relay-isles@3",
-						"level_id": "relay-isles",
-						"level_version": 3,
-						"local_path": "user://relay-isles-journey-v3.json",
-						"opening": "",
-						"premium": false,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 2,
-						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
-						"title": "The Relay Isles"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Your progress is saved.",
-						"definition_hash": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
-						"ending": "",
-						"key": "high-and-low@2",
-						"level_id": "high-and-low",
-						"level_version": 2,
-						"local_path": "user://high-and-low-journey-v2.json",
-						"opening": "",
-						"premium": false,
-						"recording_version": 6,
-						"simulation_version": 18,
-						"stage_count": 2,
-						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
-						"title": "High and Low"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Your progress is saved.",
-						"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
-						"ending": "",
-						"key": "rolling-home@2",
-						"level_id": "rolling-home",
-						"level_version": 2,
-						"local_path": "user://rolling-home-journey-v2.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 6,
-						"simulation_version": 21,
-						"stage_count": 2,
-						"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
-						"title": "Rolling Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The shutters are open.",
-						"definition_hash": "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d",
-						"ending": "",
-						"key": "a-house-for-two@2",
-						"level_id": "a-house-for-two",
-						"level_version": 2,
-						"local_path": "user://a-house-for-two-journey-v2.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 6,
-						"simulation_version": 21,
-						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
-						"title": "A House for Two"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
-						"ending": "",
-						"key": "conservatory@2",
-						"level_id": "conservatory",
-						"level_version": 2,
-						"local_path": "user://conservatory-journey-v2.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 18,
-						"stage_count": 2,
-						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
-						"title": "Conservatory"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "You're both out of the well.",
-						"definition_hash": "d5663eeadef0ac4e72b3d6d8521320d24e691345240ccc4fbb3822bfe5aa35b4",
-						"ending": "",
-						"key": "the-wishing-well@2",
-						"level_id": "the-wishing-well",
-						"level_version": 2,
-						"local_path": "user://the-wishing-well-journey-v2.json",
-						"opening": "",
-						"premium": false,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 2,
-						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
-						"title": "The Wishing Well"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "",
-						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
-						"ending": "",
-						"key": "long-way-home@3",
-						"level_id": "long-way-home",
-						"level_version": 3,
-						"local_path": "user://long-way-home-journey-v3.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 2,
-						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
-						"title": "Long Way Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
-						"ending": "sleeping_lighthouse",
-						"key": "sleeping-lighthouse@3",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 3,
-						"local_path": "user://sleeping-lighthouse-journey-v3.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 6,
-						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
-						"title": "Sleeping Lighthouse"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The harbour lantern is alight.",
-						"definition_hash": "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e",
-						"ending": "",
-						"key": "turn-of-the-tide@3",
-						"level_id": "turn-of-the-tide",
-						"level_version": 3,
-						"local_path": "user://turn-of-the-tide-journey-v3.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 19,
-						"stage_count": 2,
-						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
-						"title": "Turn of the Tide"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at the top of the falls.",
-						"definition_hash": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
-						"ending": "the_falls",
-						"key": "the-falls@1",
-						"level_id": "the-falls",
-						"level_version": 1,
-						"local_path": "user://the-falls-journey-v1.json",
-						"opening": "",
-						"premium": false,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 4,
-						"summary": "The falls are so loud today that I've shouted at you for ten minutes, and you'd never hear me from there, so I'm writing instead. The wheel is turning, the stones in the pool keep hiding, and there's a raft tied up at the bottom. I think it's for us. Bring the pipsport, and keep a good grip on it.",
-						"title": "The Falls"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The pipsport is stamped.",
-						"definition_hash": "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812",
-						"ending": "fog_marsh",
-						"key": "fog-marsh@1",
-						"level_id": "fog-marsh",
-						"level_version": 1,
-						"local_path": "user://fog-marsh-journey-v1.json",
-						"opening": "",
-						"premium": false,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 3,
-						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
-						"title": "Fog Marsh"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Your progress is saved.",
-						"definition_hash": "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c",
-						"ending": "",
-						"key": "high-and-low@3",
-						"level_id": "high-and-low",
-						"level_version": 3,
-						"local_path": "user://high-and-low-journey-v3.json",
-						"opening": "",
-						"premium": false,
-						"recording_version": 6,
-						"simulation_version": 18,
-						"stage_count": 2,
-						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
-						"title": "High and Low"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "Both lights are able to reach the garden.",
-						"definition_hash": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
-						"ending": "",
-						"key": "conservatory@3",
-						"level_id": "conservatory",
-						"level_version": 3,
-						"local_path": "user://conservatory-journey-v3.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 18,
-						"stage_count": 2,
-						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
-						"title": "Conservatory"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "",
-						"definition_hash": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
-						"ending": "",
-						"key": "long-way-home@4",
-						"level_id": "long-way-home",
-						"level_version": 4,
-						"local_path": "user://long-way-home-journey-v4.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 2,
-						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
-						"title": "Long Way Home"
-					}
-				],
-				"error": "",
-				"valid": true
+				"chapters": [],
+				"error": "This service has an unsupported online chapter protocol. Saved rooms are kept.",
+				"valid": false
 			},
 			"unsupported_version_a-house-for-two@2": {
 				"chapters": [],
@@ -3915,6 +3864,11 @@
 				"valid": false
 			},
 			"unsupported_version_the-wishing-well@2": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"unsupported_version_the-wishing-well@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -3994,6 +3948,11 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"wrong_recording_version_the-wishing-well@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"wrong_recording_version_turn-of-the-tide@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -4009,7 +3968,7 @@
 				"rolling-home@2",
 				"a-house-for-two@2",
 				"conservatory@3",
-				"the-wishing-well@2",
+				"the-wishing-well@3",
 				"fog-marsh@1",
 				"long-way-home@4",
 				"sleeping-lighthouse@3",
@@ -4115,14 +4074,14 @@
 					"title": "The Way Light Returns"
 				},
 				{
-					"chapter_key": "the-wishing-well@2",
+					"chapter_key": "the-wishing-well@3",
 					"family": "the-wishing-well",
 					"id": "the-wishing-well/go-on-ahead",
 					"stage_id": "go-on-ahead",
 					"title": "Go On Ahead"
 				},
 				{
-					"chapter_key": "the-wishing-well@2",
+					"chapter_key": "the-wishing-well@3",
 					"family": "the-wishing-well",
 					"id": "the-wishing-well/back-for-you",
 					"stage_id": "back-for-you",
@@ -4229,7 +4188,8 @@
 			"fog-marsh@1",
 			"high-and-low@3",
 			"conservatory@3",
-			"long-way-home@4"
+			"long-way-home@4",
+			"the-wishing-well@3"
 		],
 		"offered_keys_order": [
 			"first-steps@2",
@@ -4239,7 +4199,7 @@
 			"rolling-home@2",
 			"a-house-for-two@2",
 			"conservatory@3",
-			"the-wishing-well@2",
+			"the-wishing-well@3",
 			"fog-marsh@1",
 			"long-way-home@4",
 			"sleeping-lighthouse@3",
@@ -4320,6 +4280,10 @@
 					"key": "the-wishing-well@2",
 					"texture": "res://assets/chapter_thumbnails/the-wishing-well.png"
 				},
+				"the-wishing-well@3": {
+					"key": "the-wishing-well@3",
+					"texture": "res://assets/chapter_thumbnails/the-wishing-well.png"
+				},
 				"turn-of-the-tide@3": {
 					"key": "turn-of-the-tide@3",
 					"texture": "res://assets/chapter_thumbnails/turn-of-the-tide.png"
@@ -4341,7 +4305,8 @@
 				"fog-marsh@1",
 				"high-and-low@3",
 				"conservatory@3",
-				"long-way-home@4"
+				"long-way-home@4",
+				"the-wishing-well@3"
 			]
 		},
 		"unknown_key": {

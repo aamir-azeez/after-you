@@ -1541,6 +1541,248 @@
 				"swing:well-crane",
 				"swing_creak:well-crane"
 			]
+		},
+		"the-wishing-well@3": {
+			"chains": {
+				"rules20": {
+					"final_checkpoint_hash": "80c76bb4a1f1ec65ee5a9e233095ce276de7f2b21067ee2eecdb4664c373785e",
+					"final_typed_digest": "0d26178a4dcb115452ec29b81c91666ab2d7cd02b1e9434093773a48b8af36d7",
+					"initial_checkpoint_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
+					"stages": [
+						{
+							"checkpoint_hash": "666224c1a3cd8c4037cc7b76ebcec165d700eba43cdc3073d7feb9b4f1a24c42",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 1,
+							"next_first_slot": "p0",
+							"next_stage_id": "back-for-you",
+							"stage_id": "go-on-ahead",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 57,
+									"event_counts": {
+										"bridge_opened:cliff-steps": 1,
+										"swing:well-crane": 1,
+										"swing_creak:well-crane": 2
+									},
+									"events_digest": "c578276e2b789b75e1f616c7320a4ff29d367f56dd00486004ca6254de082e33",
+									"exact_reexport": true,
+									"final_snapshot_digest": "e8203cb61448da3c13a5551f15a38348e5c742d7ed5b933f80ab13b7e6ebe1f7",
+									"final_snapshot_typed_digest": "c73d90645f26c294386049d9996ed78470f9c293b438e1a9f5c8a7565fcbb072",
+									"final_state_hash": "f1c181d38cf2da5e645ea7404c063d0da02435f6d31de90fb481f6126f676636",
+									"finished": false,
+									"fixture_recording_hash": "9a47fc196790279665031b80a89876262a8206bf00baa88723d607f295e362eb",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "9a47fc196790279665031b80a89876262a8206bf00baa88723d607f295e362eb",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 523,
+									"event_counts": {
+										"bridge_opened:cliff-steps": 1,
+										"bridge_opened:long-stair": 1,
+										"drop": 1,
+										"swing:well-crane": 7,
+										"swing_creak:well-crane": 7
+									},
+									"events_digest": "843ecd55a9e6666dcce735d7ef0a0fc95d883c8c9f5dc523d7c05bc179f3482d",
+									"exact_reexport": true,
+									"final_snapshot_digest": "9cbfb3511fc87193957c9e22fbeae0ebd5a66131416c55baeecb8edd01997043",
+									"final_snapshot_typed_digest": "479e982e82b3011991a7c0b651d0006762ee2a26081043c13ad1d7046091b01a",
+									"final_state_hash": "fbddbc6bc57efc2f3a188dd879e1a7aea2429e602c04f36300b9534e3594b361",
+									"finished": false,
+									"fixture_recording_hash": "513f4e05c45578dc11b7c78808632fa4eaedc8484a640d51825cf18c3dd8be14",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "513f4e05c45578dc11b7c78808632fa4eaedc8484a640d51825cf18c3dd8be14",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 856,
+									"event_counts": {
+										"bridge_opened:long-stair": 1,
+										"bridge_opened:rope-walk": 1,
+										"bridge_opened:well-ladder": 1,
+										"closing:cliff-steps": 1,
+										"closing:rope-walk": 1,
+										"closing:well-ladder": 1,
+										"swing:well-crane": 15,
+										"swing_creak:well-crane": 14
+									},
+									"events_digest": "9d86bcd71ea9ca9616ea5694e1aefc44e915adfb23101232e8e4345c61b7ec08",
+									"exact_reexport": true,
+									"final_snapshot_digest": "d719f44937da7002643d4e5d8eac6a47aaf05d68f165da19a61c44c22822b8d5",
+									"final_snapshot_typed_digest": "4e8af026468f2ca1bef8ca4f05c75da77cfa166f3c02ab509a8a8b6adfcbbd32",
+									"final_state_hash": "02ac802c628307221fc89c855ac812f59a68255d39422e05c1cee3f2287e50cc",
+									"finished": false,
+									"fixture_recording_hash": "ed37b889f2db5d29731db93a6a2af877494db522cdeb862ec2c4c176d06d4f79",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "ed37b889f2db5d29731db93a6a2af877494db522cdeb862ec2c4c176d06d4f79",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 386,
+									"event_counts": {
+										"bridge_opened:rope-walk": 1,
+										"bridge_opened:well-ladder": 1,
+										"closing:long-stair": 1,
+										"closing:rope-walk": 1,
+										"closing:well-ladder": 1,
+										"stage_complete": 1,
+										"swing:well-crane": 9,
+										"swing_creak:well-crane": 9
+									},
+									"events_digest": "024cf69c735bde768b64c05568aa439a17b85b2b92c89cef850fdf1256c74acb",
+									"exact_reexport": true,
+									"final_snapshot_digest": "666e9561d57e232283a5e7f99850faf68e3e831602af35b8589866d3ee8f4062",
+									"final_snapshot_typed_digest": "dc9d572370944c7a32a468c8657b1c0b3b98b897449c96237099afc51d540210",
+									"final_state_hash": "95be1432c9960d2867fa4a27a68012f91bad5977a63efebb6168fbbddcdf6b68",
+									"finished": true,
+									"fixture_recording_hash": "9c8aa41f9b1ce24c217debcdbd9608089235c25f03117b9836ed23273a03024b",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "9c8aa41f9b1ce24c217debcdbd9608089235c25f03117b9836ed23273a03024b",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "80c76bb4a1f1ec65ee5a9e233095ce276de7f2b21067ee2eecdb4664c373785e",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 2,
+							"next_first_slot": "p1",
+							"next_stage_id": "",
+							"stage_id": "back-for-you",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 42,
+									"event_counts": {
+										"bridge_opened:rope-walk": 1,
+										"drop": 1,
+										"item_taken:handle": 1,
+										"item_thrown:handle": 1
+									},
+									"events_digest": "3db5523cd075f5f447d28c5ed6eacd22cd9b571236a1749b7e4605032ca08540",
+									"exact_reexport": true,
+									"final_snapshot_digest": "f1904d3368681a3a3b6fc9a22a36814a492547e16dd8a3c3eef19e8364217299",
+									"final_snapshot_typed_digest": "27f928efce8c74422bd43c56d0744c5dac5da05cab6c19537bd7280edb8d1b74",
+									"final_state_hash": "661742ccfceca21792156707907c04dffd19e7eb519fe625881d7a3705df5358",
+									"finished": false,
+									"fixture_recording_hash": "c8342bb80c5b60bc9efd72da36a0b8994444742bc19f824cf9794be8d4ec56be",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "c8342bb80c5b60bc9efd72da36a0b8994444742bc19f824cf9794be8d4ec56be",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 317,
+									"event_counts": {
+										"bridge_opened:rope-walk": 1,
+										"bridge_opened:well-ladder": 1,
+										"item_caught:handle": 1,
+										"item_put:handle": 1,
+										"item_taken:handle": 1,
+										"item_thrown:handle": 1
+									},
+									"events_digest": "187e9306e2aae0486fd95a65f04a91225d2f48105f7f67010f9a1f206f689585",
+									"exact_reexport": true,
+									"final_snapshot_digest": "93d4881805092cd8d18f3b6f591c1ea124c131c73abda4ce31179a9f1b1a7573",
+									"final_snapshot_typed_digest": "245532284c73a66e6bb7c08d0d29a8c829748240be589027238f2d40973571d1",
+									"final_state_hash": "5d726d08929b3ce26f2fce2342d9161e20f4bf35b5039004f8ea991156a43f92",
+									"finished": false,
+									"fixture_recording_hash": "95148cbdcf2729912379572463cce60f4ed93af4f65d1a809baab9529acc3fc1",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "95148cbdcf2729912379572463cce60f4ed93af4f65d1a809baab9529acc3fc1",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 272,
+									"event_counts": {
+										"bridge_opened:well-ladder": 1,
+										"item_caught:handle": 1,
+										"item_put:handle": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "01d0d98503f0d504400f46148227ca1ccb085d573296aff6acdcf41be3d9bec0",
+									"exact_reexport": true,
+									"final_snapshot_digest": "7dc466ca18789f025a8e4d2769e9799789fd57a2fd9608a954b3e57da7dd436d",
+									"final_snapshot_typed_digest": "17dcbec0c9aa880fe8a93a2db459534cdd564951e5db94ef2009778b87ad66a1",
+									"final_state_hash": "d528178cc1b144117f1d2e4372cfdae78f1caa32a6f0383fe848497f5e9a302d",
+									"finished": true,
+									"fixture_recording_hash": "3fa409061f93097907197ada21c29fbd674de2d89a03147b1367a7b8045b88e8",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "3fa409061f93097907197ada21c29fbd674de2d89a03147b1367a7b8045b88e8",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						}
+					]
+				}
+			},
+			"engine": "res://core/journey/simulation.gd",
+			"events": [
+				"bridge_opened:cliff-steps",
+				"bridge_opened:long-stair",
+				"bridge_opened:rope-walk",
+				"bridge_opened:well-ladder",
+				"closing:cliff-steps",
+				"closing:long-stair",
+				"closing:rope-walk",
+				"closing:well-ladder",
+				"drop",
+				"item_caught:handle",
+				"item_put:handle",
+				"item_taken:handle",
+				"item_thrown:handle",
+				"stage_complete",
+				"swing:well-crane",
+				"swing_creak:well-crane"
+			]
 		}
 	}
 }
