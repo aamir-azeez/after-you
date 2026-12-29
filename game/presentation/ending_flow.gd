@@ -248,14 +248,17 @@ func picture(look: Variant, done: Callable, taken: Array) -> void:
 		"sound": taken[0] = _sound(str(look.get("look", "")), done)
 		"": taken[0] = _draw(done)
 
-## The words wait while it is heard out; a card up meanwhile asks for the picture again, from the start.
+## The words wait while it is heard out; a card up meanwhile asks for the picture again, from the start. A talk that has
+## gone on since (Skip, leaving, another line) is not gone on again: that would cut the next one's first line.
 func _sound(cue: String, done: Callable) -> bool:
 	if not SoundCues.CUES.has(cue): return false
 	if _heard != null: _heard.kill()
 	if is_instance_valid(host.soundscape): host.soundscape.play_fixed_cue(cue)
+	var run: Object = host.level_talk.run
+	var line: Dictionary = run.line()
 	_heard = host.create_tween()
 	_heard.tween_interval((LazyScripts.fetch(str(SoundCues.CUES[cue].clip)) as AudioStream).get_length())
-	_heard.tween_callback(done)
+	_heard.tween_callback(func() -> void: if is_same(run.line(), line): done.call())
 	return true
 
 func _draw(done: Callable) -> bool:
