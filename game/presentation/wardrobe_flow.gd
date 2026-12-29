@@ -9,8 +9,7 @@ extends Node
 ## - services: api, _names_scope, saves (reduced motion)
 ## - screen: mode, overlay (the page's parent), ui (the cards' parent),
 ##   _clear_overlay, _toast, and _mark_screen_back when Main has it (Android Back)
-## - soundscape when Main has it (play_fixed_cue): worn, taken off and bought,
-##   and a picked Bell sound item's own sound.
+## - soundscape when Main has it (play_fixed_cue): worn, taken off and bought.
 ##   wear_item() stays quiet: its caller (a room's Wear it) sounds it on its own.
 ## - pollen_store_flow when Main has it: its `purchase` engine, through which
 ##   the short card buys the bundle it suggests.
@@ -358,8 +357,7 @@ func show_more(kind: String) -> void:
 	if not _kind in Catalog.chips(): _kind = ""
 	_redraw()
 
-## The slot chips (cosmetic_catalog.gd chips: a slot, or the little extras
-## together), in shop order, with something on sale the player does not own.
+## The slot chips (cosmetic_catalog.gd chips), in shop order, with something on sale the player does not own.
 static func _buyable_slots(items: Array) -> Array:
 	return Catalog.chips().filter(func(chip: String) -> bool: return items.any(func(entry: Dictionary) -> bool: return bool(entry.sold) and not bool(entry.owned) and Catalog.chip(entry.slot) == chip))
 

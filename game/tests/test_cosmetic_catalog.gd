@@ -105,7 +105,7 @@ func _rules() -> void:
 		"mushroom": ["hat", "common"], "tea_cup": ["hat", "rare"], "wave_cap": ["hat", "uncommon"], "glass_house": ["hat", "special"],
 		"bud": ["leaf", "common"], "feather": ["leaf", "uncommon"], "maple": ["leaf", "uncommon"], "twin_sprout": ["leaf", "uncommon"],
 		"warm_tip": ["leaf", "common"],
-		# Pollen skins, trails and little extras (board 2026-11-12), graded by what each does.
+		# Pollen skins, trails and more (board 2026-11-12), graded by what each does.
 		"knit": ["body", "uncommon"], "night_sky": ["body", "epic"], "patchwork": ["body", "uncommon"], "blue_pottery": ["body", "rare"], "autumn": ["body", "rare"], "sea_glass": ["body", "epic"],
 		"leaves": ["trail", "rare"], "seed_fluff": ["trail", "rare"], "rain_drops": ["trail", "rare"], "soft_stars": ["trail", "rare"], "snow_steps": ["trail", "rare"], "little_tune": ["trail", "epic"],
 		

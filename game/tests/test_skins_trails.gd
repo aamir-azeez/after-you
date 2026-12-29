@@ -1,7 +1,6 @@
 extends SceneTree
-## The Pollen skins, trails and little extras (board 2026-11-12):
-## - the catalogue: their slots, permanent codes, the Wardrobe's chips and the
-##   Bell sound's cue;
+## The Pollen skins and trails (board 2026-11-12):
+## - the catalogue: their slots, permanent codes, the Wardrobe's chips;
 ## - the skin pattern kit (kit/skin_pattern.gd): every skin's head through the
 ##   pattern face shader, its marks within the shaders' room, the drift a
 ##   triangle that rests at 0 and holds there under Reduce motion, the eye

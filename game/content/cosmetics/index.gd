@@ -168,7 +168,7 @@ const ITEMS := [
 	preload("res://content/cosmetics/maple.gd"),
 	preload("res://content/cosmetics/twin_sprout.gd"),
 	preload("res://content/cosmetics/warm_tip.gd"),
-	# Pollen skins, trails and little extras (board 2026-11-12).
+	# Pollen skins and trails (board 2026-11-12).
 	preload("res://content/cosmetics/knit.gd"),
 	preload("res://content/cosmetics/night_sky.gd"),
 	preload("res://content/cosmetics/patchwork.gd"),

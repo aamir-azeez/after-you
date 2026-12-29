@@ -2826,7 +2826,7 @@ func _note_own_finish() -> void:
 	_finish_as_chapter = false
 
 func _begin_completion(from_replay: bool) -> void:
-	# The chapter finishes on this visit, played or watched as a memory: its end card rings the Bell sound.
+	# The chapter finishes on this visit, played or watched as a memory: its end card sounds the chapter flourish.
 	_completion_live = true
 	if not from_replay: _note_own_finish()
 	running = false
@@ -3618,7 +3618,7 @@ func _show_completed() -> void:
 	# A reopened chapter has no live simulation yet. Rebuild its final scene from
 	# the verified recording chain before presenting the completion card.
 	# Only a chapter finished on this visit (played, or its last turn watched as a
-	# memory) rings the worn Bell sound, not one reopened later.
+	# memory) sounds the flourish, not one reopened later.
 	var finished_now := _completion_live
 	if not pairs.is_empty() and _holds_final_turn(pairs[-1], sim) and _started_final_turn(pairs[-1]):
 		finished_now = true

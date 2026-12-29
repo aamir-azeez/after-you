@@ -200,10 +200,7 @@ static func pips(pip_size: Vector2, members: Array = [null, null], me: String = 
 		pair.add_child(made)
 	return pair
 
-## A single still pip: the player's own when `own`, otherwise wearing `look`,
-## drawn for `place` (pip_outfit.gd PLACES: STAGE on a duel's own page and its
-## result, which are a room and a result, so a worn foot ring shows there; a
-## picture in a list or picker otherwise).
+## A single still pip: the player's own when `own`, otherwise wearing `look`.
 static func pip(pip_size: Vector2, color: Color, own: bool = false, look: Variant = {}, face: StringName = PipStage.REST_FACE) -> Control:
 	var made := PipAvatar.new(true, color, pip_size, true, own)
 	made.face = face
