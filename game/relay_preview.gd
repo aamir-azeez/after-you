@@ -1938,19 +1938,24 @@ func _advance_watch(_input: Dictionary) -> void:
 	ability_turn.note_sleep(state)
 	play_chat.chat().note_state(state)
 	play_chat.typed_note(state)
-	level_talk.watched(state, memory_wait.skipping)
+	level_talk.watched(state)
 
 ## The playback is over: this turn's own live simulation, built at the
 ## hand-off, takes over in that same world. The friend's pip becomes the
 ## memory beside this one's, which turns live.
 func _hand_off() -> void:
-	level_talk.watch_over()
-	if _watch.get("closing", false):
-		level_talk.stage_over(str(_watch.stage), _closing_watched)
-		return
-	# A stage they finished is talked about in its own world, before the next one comes.
-	if str(_watch.get("stage", "")) != journey.stage_id(): level_talk.stage_over(str(_watch.get("stage", "")), _take_over)
+	var closing: bool = _watch.get("closing", false)
+	level_talk.watch_over(closing)
+	# The last words of a turn are read over its own world, before a card or the next stage takes it.
+	if closing or str(_watch.get("stage", "")) != journey.stage_id():
+		level_talk.after_bubbles(_stage_watched.bind(closing))
+		# The playback's own buttons go while they are read: there is nothing left to skip.
+		_update_memory_wait_hud()
 	else: _take_over()
+
+## A stage they finished is talked about in its own world, before the next one comes.
+func _stage_watched(closing: bool) -> void:
+	level_talk.stage_over(str(_watch.stage), _closing_watched if closing else _take_over)
 
 func _take_over() -> void:
 	var stage_changed: bool = str(_watch.get("stage", "")) != journey.stage_id()
@@ -2401,7 +2406,7 @@ func advance_input(input: Dictionary) -> void:
 	play_chat.chat().note_state(state)
 	play_chat.typed_note(state)
 	if mode == "replay": level_talk.replay_step(int(state.tick))
-	elif mode == "play" and not state.finished: level_talk.step(state)
+	elif mode == "play" and not state.finished: level_talk.step(state, input)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:

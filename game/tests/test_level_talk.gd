@@ -365,6 +365,10 @@ func _played(key: String) -> void:
 			screen.journey.full = quiet
 			if screen.mode == "ready": screen._begin()
 			for _tick in range(4000):
+				# A stage's last words are read before the next one.
+				if screen.mode == LevelTalk.TAIL_MODE:
+					screen.level_talk.bubbles.advance(1.0 / 30.0)
+					continue
 				if screen.mode != "watch": break
 				screen.advance_input({"move_x": 0.0, "move_z": 0.0, "interact": false})
 			_check(screen.mode == "play", "%s: the turn starts (%s)" % [key, screen.mode])
