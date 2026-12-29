@@ -459,17 +459,13 @@ func _played(evidence: Dictionary) -> void:
 	talk.replay_step(int(first.said[0][0]))
 	_same(said, ["first_near_the_plate.0", "first_near_the_plate.1"], "and says them on their tick")
 	talk.clear()
-	# Played back ahead of your own turn, only what you have not heard is said.
-	var heard: RefCounted = talk.run.seen
-	for unheard: bool in [false, true]:
-		if unheard: talk.run.seen = load("res://services/ending_seen.gd").new(str(heard.path).get_basename() + "-unheard.json", 0)
-		said.clear()
-		talk.watch_began(screen.journey.stage_id(), {"recording_hash": noted[0]}, screen.sim.snapshot().merged({"turn_number": 4}, true))
-		_same(talk.cues._turn, 4, "A line for one turn of the stage goes by the turn being watched")
-		talk.replay_step(int(first.said[0][0]))
-		_same(said.has("first_near_the_plate.0"), unheard, "A playback before your turn says only what is new to you (%s)" % [said])
-		talk.watch_over()
-	talk.run.seen = heard
+	# Played back ahead of your own turn, its lines are said whether you have heard them or not.
+	said.clear()
+	talk.watch_began(screen.journey.stage_id(), {"recording_hash": noted[0]}, screen.sim.snapshot().merged({"turn_number": 4}, true))
+	_same(talk._theirs._turn, 4, "A line for one turn of the stage goes by the turn being watched")
+	talk.replay_step(int(first.said[0][0]))
+	_check(said.has("first_near_the_plate.0"), "A playback before your turn says what you have heard too (%s)" % [said])
+	talk.watch_over()
 	said.clear()
 	talk.replaying({"recording_hash": "0".repeat(64)})
 	talk.replay_step(9999)

@@ -615,6 +615,7 @@ story_looks 3
 story_on 1
 story_opening 2
 story_talk_level 3
+talk_replay 3
 story_talk_places 2
 story_talk_places_more 2
 story_talks 2

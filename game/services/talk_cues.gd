@@ -45,7 +45,7 @@ const CARD := "card"
 const NEAR := 60
 ## Whether the live pip stands at the lit goal, asked only when a line waits for it (the screen's, it has the simulation).
 var at_goal: Callable
-## While the friend's turn plays back only a story's cues are watched for: a hint is for whoever holds the stick.
+## Watching the friend's turn: only a story's lines, and none that points at a button, which is for whoever holds the stick.
 var story_only := false
 var _cues: Array = []
 var _said: Dictionary = {}
@@ -197,20 +197,22 @@ func step(state: Dictionary) -> void:
 	for event: Variant in state.get("events", []):
 		_happened(str(event))
 		if str(event).contains(":"): _happened(str(event).get_slice(":", 0) + ":*")
+	# "not_theirs": the friend's watcher takes in what the live pip did to the level without making it the friend's.
+	var told := not bool(state.get("not_theirs", false))
 	var balls := _places(state)
-	if balls != _balls: _happened("ball:rolled")
+	if told and balls != _balls: _happened("ball:rolled")
 	_balls = balls
 	var spot := Vector2i(int(player.get("x", 0)), int(player.get("z", 0)))
 	if not _floor.is_empty() and floor != _floor: _happened("floor:" + floor)
 	_floor = floor
 	var pads: Dictionary = state.get("hold_pads", {})
 	for id: Variant in pads:
-		if bool(pads[id]) and not bool(_pads.get(id, false)): _happened("pad:%s" % id)
+		if told and bool(pads[id]) and not bool(_pads.get(id, false)): _happened("pad:%s" % id)
 	_pads = pads.duplicate()
 	var items: Dictionary = state.get("mechanisms", {}).get("items", {})
 	for id: Variant in items:
 		var spot_id := str(items[id].get("spot", ""))
-		if not spot_id.is_empty() and spot_id != str(_rests.get(id, "")): _happened("rests:" + spot_id)
+		if told and not spot_id.is_empty() and spot_id != str(_rests.get(id, "")): _happened("rests:" + spot_id)
 		_rests[id] = spot_id
 	var action: Dictionary = state.get("context_action", {})
 	var offer := str(action.get("id", "")) if bool(action.get("enabled", false)) else ""
@@ -266,7 +268,7 @@ func _happened(event: String) -> void:
 func _try(index: int, state: Dictionary = {}) -> void:
 	if _said.has(index): return
 	var cue: Dictionary = _cues[index]
-	if story_only and (not cue.has("talk") or str(cue.on) == "still"): return
+	if story_only and (not cue.has("talk") or cue.has("points")): return
 	if cue.has("stage") and str(cue.stage) != _stage: return
 	if cue.has("turn") and int(cue.turn) != _turn: return
 	if cue.has("from_turn") and _turn < int(cue.from_turn): return

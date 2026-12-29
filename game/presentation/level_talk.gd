@@ -11,6 +11,9 @@ extends RefCounted
 ## recording is unchanged. The player is "orange" of the script and the friend is "blue", whatever their colours. What a
 ## finished turn had said over it is kept on this phone by its recording hash (services/talk_notes.gd) for its replay.
 ##
+## The friend's replay, before the live turn and then beside it, says that turn's lines every time, heard before or not: the
+## ones its note keeps, or without one those a watcher of its own (_theirs) finds as it plays.
+##
 ## Host members it uses: chapter, chapter_key, online_session, world, settings, controls, play_chat, journey, checkpoint, role,
 ## sim, mode, running, hud, overlay, stick, soundscape, pollen_scope, player_scope(), _pause(), _leave(),
 ## _waiting_partner_name().
@@ -127,9 +130,24 @@ var _shown := {}
 var _turn := ""
 ## The turn's slot: what it said and did is kept there while it is unfinished.
 var _slot := ""
-## The friend's turn being watched, and what came up in it.
-var _watched := ""
-var _watch_said: Array = []
+## The friend's turn replaying: its recording and pip, the watcher over it, the talks it has said and, for a turn with no note,
+## on which of its ticks. _watching: before the live turn; _beside: beside it, from the friend's tick _from to _till of the
+## live one; _carried: the live turn takes over from that playback, with what is up.
+var _their_hash := ""
+var _their_slot := ""
+var _theirs: TalkCues
+var _heard := {}
+var _found: Array = []
+var _skipped := false
+var _watching := false
+var _beside := false
+var _carried := false
+var _from := 0
+var _till := 0
+## The live turn's last tick with a hand on the controls, and the friend's pip's height the tick before.
+var _acted := -TICK_RATE
+var _their_height := 0
+const TICK_RATE := 30
 ## A replayed turn's bubbles still to come, and whether that turn has a note.
 var _again: Array = []
 var _noted := false
@@ -198,7 +216,7 @@ func _talk_due(id: String) -> void:
 	if not run.due(_id(id)):
 		_owed = ""
 		return
-	if _watched.is_empty() and not cues.story_only:
+	if not _watching:
 		_owed = id
 		_leave_note()
 	_hold_for([id], _had)
@@ -322,7 +340,10 @@ func tell(id: String, then: Callable) -> void:
 
 func turn_began(state: Dictionary) -> void:
 	if not cues.active(): return
-	clear()
+	if not _carried:
+		clear()
+		_heard = {}
+	_acted = -TICK_RATE
 	var turn := _turn_of(state)
 	if turn != _turn: _shown = {}
 	_said = []
@@ -333,6 +354,7 @@ func turn_began(state: Dictionary) -> void:
 	for id: String in cues.full_ones():
 		if run.due(_id(id)): cues.again(id)
 	cues.turn_began(state)
+	_friend_beside(state)
 	_leave_note()
 
 ## A turn is played on from its middle: after a pause nothing has changed, but a turn saved by an earlier visit, or one
@@ -344,7 +366,9 @@ func turn_goes_on(state: Dictionary) -> void:
 	if not _owed.is_empty() and host.mode == "play" and not talking(): _talk_due(_owed)
 
 func _picked_up(turn: String, state: Dictionary) -> void:
-	clear()
+	if not _carried:
+		clear()
+		_heard = {}
 	var other := turn != _turn
 	_live_turn(turn, state)
 	var left := notes.left(_slot) if other else {}
@@ -357,10 +381,11 @@ func _picked_up(turn: String, state: Dictionary) -> void:
 		var owed := str(left.get("owed", ""))
 		_owed = owed if not owed.is_empty() and run.due(_id(owed)) else ""
 	cues.goes_on(state, left.get("did", []))
+	_friend_beside(state)
 
 ## Kept as it comes, for a turn that is left before it is done. The friend's turn being watched is not this one.
 func _leave_note() -> void:
-	if not _slot.is_empty() and _watched.is_empty() and not cues.story_only: notes.leave(_slot, _said, cues.waited_seen(), _owed)
+	if not _slot.is_empty() and not _watching: notes.leave(_slot, _said, cues.waited_seen(), _owed)
 
 static func _turn_of(state: Dictionary) -> String:
 	return "%s:%d" % [state.get("stage_id", ""), int(state.get("turn_number", 1))]
@@ -370,10 +395,8 @@ func _live_turn(turn: String, state: Dictionary) -> void:
 	_played_out = false
 	_slot = TurnTries.slot_for(host.journey, host.chapter_key, host.online_session != null)
 	_away = false
-	_again = []
-	_noted = false
-	_watched = ""
-	cues.story_only = false
+	_watching = false
+	_beside = false
 	_live = str(state.get("active_slot", "p0"))
 	_cast()
 	_tell_world()
@@ -383,40 +406,138 @@ func _live_turn(turn: String, state: Dictionary) -> void:
 func watch_began(stage_id: String, recording: Dictionary = {}, state: Dictionary = {}) -> void:
 	if not cues.active(): return
 	clear()
-	_watched = str(recording.get("recording_hash", ""))
-	_watch_said = []
+	_watching = true
+	_beside = false
+	_carried = false
 	_played_out = false
 	_away = true
 	_live = str(state.get("active_slot", _live))
 	_cast()
 	_tell_world()
 	_look_about(stage_id)
-	_replay(_watched)
-	cues.rest(state)
-	cues.raise("watch", stage_id, int(state.get("turn_number", 0)))
-	cues.story_only = true
+	_their_turn(str(recording.get("recording_hash", "")), _live)
+	_theirs.rest(state)
+	for event: String in ["turn", "watch"]: _theirs.raise(event, stage_id, int(state.get("turn_number", 0)))
 
-func step(state: Dictionary) -> void:
+## A turn goes on from tick `tick`: a watched friend's turn is followed from there.
+func _their_turn(recording_hash: String, slot: String) -> void:
+	_their_hash = recording_hash
+	_their_slot = slot
+	_replay(recording_hash)
+	_heard = {}
+	_found = []
+	_skipped = false
+	_their_height = 0
+	_theirs = TalkCues.new()
+	_theirs.setup(cues._cues)
+	_theirs.story_only = true
+	_theirs.at_goal = _at_goal
+	_theirs.line_due.connect(_their_due)
+	_theirs.talk_due.connect(_their_talk)
+
+## A talk that holds the level comes in a playback too; beside a live turn only the live pip brings one on.
+func _their_talk(id: String) -> void:
+	if _watching: _talk_due(id)
+
+func step(state: Dictionary, input: Dictionary = {}) -> void:
 	if not cues.active(): return
+	# The friend's first, so that what both would say is theirs.
+	if _beside: _their_step(state, input)
 	cues.step(state)
 
-## One tick of the friend's turn as it is watched: what they walked into comes up here too, once. `quiet`: it is being skipped.
+## One tick of the friend's turn as it is watched. `quiet`: it is being skipped.
 func watched(state: Dictionary, quiet: bool) -> void:
-	if not cues.active() or quiet: return
-	if not _noted: cues.step(state)
-	else: replay_step(int(state.get("tick", 0)))
+	if not cues.active() or _theirs == null: return
+	if quiet: _hush()
+	elif _noted: replay_step(int(state.get("tick", 0)))
+	else: _theirs.step(state)
 
-## The watched turn is over: its bubbles stay with it.
-func watch_over() -> void:
-	if not _watched.is_empty(): _keep(_watched, _watch_said)
-	_watched = ""
-	clear()
+func _hush() -> void:
+	_skipped = true
+	bubbles.clear()
+
+## The watched turn is over and the live one takes over, with what is up. `whole`: nothing of it is left to play beside.
+func watch_over(whole := false) -> void:
+	if _watching:
+		_watching = false
+		_carried = true
+	if whole: _keep_theirs()
+
+## Whether the friend's replay runs beside the turn going on at `state`, and from where it is taken up.
+func _friend_beside(state: Dictionary) -> void:
+	var carried := _carried
+	_carried = false
+	var prior: Variant = host.journey.prior_recording() if host.journey.has_method("prior_recording") else null
+	var till := int(host.sim.replay_ticks()) if host.sim != null and host.sim.has_method("replay_ticks") else 0
+	if not prior is Dictionary or till <= 0:
+		if carried: _keep_theirs()
+		_theirs = null
+		_again = []
+		return
+	var fresh: bool = not carried or str(prior.get("recording_hash", "")) != _their_hash
+	if fresh: _their_turn(str(prior.get("recording_hash", "")), _other(_live))
+	_their_slot = _other(_live)
+	_till = till
+	_from = maxi(0, int(prior.get("duration_ticks", 0)) - till)
+	var at := _from + int(state.get("tick", 0))
+	# What the playback before this turn said, or would have, is over.
+	while at > 0 and not _again.is_empty() and int(_again[0][0]) <= at: _again.pop_front()
+	_beside = int(state.get("tick", 0)) < _till
+	if fresh:
+		var view := _their_view(state, false)
+		if at > 0: _theirs.goes_on(view.merged({"turn_number": int(state.get("turn_number", 1)) - 1}, true))
+		else: _theirs.turn_began(view.merged({"turn_number": int(state.get("turn_number", 1)) - 1}, true))
+	if _noted and at == 0: replay_step(0)
+
+func _their_step(state: Dictionary, input: Dictionary) -> void:
+	var tick := int(state.get("tick", 0))
+	if float(input.get("move_x", 0.0)) != 0.0 or float(input.get("move_z", 0.0)) != 0.0 or bool(input.get("interact", false)): _acted = tick
+	_beside = tick < _till
+	var waits: Variant = host.get("memory_wait")
+	if waits != null and waits.skipping:
+		_hush()
+		while not _again.is_empty() and int(_again[0][0]) <= _from + tick: _again.pop_front()
+		return
+	if _noted: replay_step(_from + tick)
+	else: _theirs.step(_their_view(state, tick - _acted >= TICK_RATE))
+
+## `state` as the friend's watcher sees it. The level does not say who did what to it, so it is the friend's while the live
+## pip's controls are left alone.
+func _their_view(state: Dictionary, idle: bool) -> Dictionary:
+	var events: Array = state.get("events", []) if idle else []
+	var height := int(state.get("players", {}).get(_their_slot, {}).get("height", 0))
+	if _their_height > height + 2: events = events + ["drop"]
+	_their_height = height
+	return state.merged({"active_slot": _their_slot, "context_action": {}, "events": events, "not_theirs": not idle}, true)
+
+## A line of the friend's replay: once in it, heard before or not.
+func _their_due(line: Dictionary) -> void:
+	if not line.has("speaker"): return
+	var talk := str(line.get("talk", ""))
+	if not talk.is_empty():
+		if _heard.has(talk) or not _watching and _shown.has(talk): return
+		_heard[talk] = true
+		if not _noted: _found.append([int(host.sim.get("tick")) + (0 if _watching else _from) if host.sim != null else 0, talk])
+	# Held fast, lines come quicker than they are read: only the newest waits.
+	if host.controls.has_method("fast_forward_held") and host.controls.fast_forward_held(): bubbles.drop_waiting()
+	var came := _came
+	_came = _their_slot
+	bubbles.replayed = true
+	_say(line)
+	bubbles.replayed = false
+	_came = came
+
+## A friend's turn with no note keeps what its replay said, once all of it was shown.
+func _keep_theirs() -> void:
+	if _theirs != null and not _noted and not _skipped: _keep(_their_hash, _found.slice(0, TalkNotes.MAX_SAID))
 
 ## A saved turn plays again: its own bubbles come up on their ticks, said as they were then.
 func replaying(recording: Dictionary) -> void:
 	if not cues.active(): return
 	clear()
 	_away = true
+	_theirs = null
+	_beside = false
 	_live = str(host.sim.get("active_slot"))
 	_cast()
 	_replay(str(recording.get("recording_hash", "")))
@@ -431,11 +552,10 @@ func _replay(recording_hash: String) -> void:
 
 func replay_step(tick: int) -> void:
 	while not _again.is_empty() and int(_again[0][0]) <= tick:
-		var talk := str(_again.pop_front()[1])
-		# Played back ahead of your turn, what you have heard stays quiet; a full replay keeps every line.
-		if not _watched.is_empty() and not run.due(_id(talk)): continue
-		var lines := cues.talk(talk)
-		if not lines.is_empty() and not TalkCues.full(lines[0]): _say(lines[0])
+		var lines := cues.talk(str(_again.pop_front()[1]))
+		if lines.is_empty() or TalkCues.full(lines[0]): continue
+		if _theirs != null: _their_due(lines[0])
+		else: _say(lines[0])
 
 ## What the finished turn had said over it, for keep().
 func said() -> Array:
@@ -443,6 +563,7 @@ func said() -> Array:
 
 func keep(recording_hash: String, entries: Array) -> void:
 	_keep(recording_hash, entries)
+	_keep_theirs()
 	_shown = {}
 
 func _keep(recording_hash: String, entries: Array) -> void:
@@ -625,15 +746,16 @@ func _left(ids: Array[String]) -> Array[String]:
 # --- Lines in play ---------------------------------------------------------
 
 func _due(line: Dictionary) -> void:
-	if line.has("points") and _watched.is_empty(): host.controls.point_at(str(line.points))
+	if line.has("points"): host.controls.point_at(str(line.points))
 	if not line.has("speaker"): return
 	var talk := str(line.get("talk", ""))
 	if not talk.is_empty():
+		# The friend's replay has said it.
+		if _heard.has(talk): return
 		# A retried turn meets it again: it stays in the turn's note and is not said twice.
 		if not _shown.has(talk) and not run.due(_id(talk)): return
-		var entries := _said if _watched.is_empty() else _watch_said
-		if not entries.any(func(entry: Array) -> bool: return entry[1] == talk):
-			entries.append([int(host.sim.get("tick")) if host.sim != null else 0, talk])
+		if not _said.any(func(entry: Array) -> bool: return entry[1] == talk):
+			_said.append([int(host.sim.get("tick")) if host.sim != null else 0, talk])
 			_leave_note()
 		if _shown.has(talk): return
 		_shown[talk] = true
