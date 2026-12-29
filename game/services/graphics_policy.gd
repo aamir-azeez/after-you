@@ -26,7 +26,7 @@ const PRESET_CUSTOM := "custom"
 const KNOB_IDS := ["full_size", "edges", "shadows", "bounce", "lamps", "water", "rings", "fog", "trails", "footprints", "fireflies", "tufts", "far_sky"]
 const KNOBS := {
 	"low": {"full_size": false, "edges": false, "shadows": false, "bounce": false, "lamps": false, "water": false, "rings": false, "fog": false, "trails": false, "footprints": false, "fireflies": false, "tufts": false, "far_sky": false},
-	"balanced": {"full_size": false, "edges": false, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "tufts": true, "far_sky": true},
+	"balanced": {"full_size": false, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "tufts": true, "far_sky": true},
 	"high": {"full_size": true, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "tufts": true, "far_sky": true},
 }
 ## Knobs that grew out of an older one start on what the older one was saved as,

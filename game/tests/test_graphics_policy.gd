@@ -50,7 +50,7 @@ func _run() -> void:
 			Policy.apply(world, {"graphics_quality": quality})
 			_check(is_equal_approx(viewport.scaling_3d_scale, 1.0), name + ": every quality draws a 720-line view at full scale")
 			_check(viewport.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR and viewport.size == Vector2i(1280, 720), "UI viewport size stays unchanged")
-			_check(viewport.msaa_3d == (Viewport.MSAA_2X if quality == "high" else Viewport.MSAA_DISABLED), name + ": only High enables 2x MSAA")
+			_check(viewport.msaa_3d == (Viewport.MSAA_DISABLED if quality == "low" else Viewport.MSAA_2X), name + ": every quality but Low smooths edges 2x")
 			_check(not world.sun.shadow_enabled, name + ": no quality runs the sun's shadow pass")
 			_check(Backdrop.detailed(env) == (quality != "low"), name + ": only Low thins the space backdrop, and toggles bring it back")
 			var flies: Array = world.get("_fireflies") if world.get("_fireflies") != null else []
@@ -162,7 +162,7 @@ func _knobs() -> void:
 	for quality: String in Policy.QUALITIES:
 		var knobs: Dictionary = Policy.KNOBS[quality]
 		_check(Policy.knobs(quality) == knobs, quality + ": knobs")
-		_check(Policy.antialiasing(quality) == (Viewport.MSAA_2X if knobs.edges else Viewport.MSAA_DISABLED) and (quality == "high") == knobs.edges, quality + ": only Pretty smooths edges")
+		_check(Policy.antialiasing(quality) == (Viewport.MSAA_DISABLED if quality == "low" else Viewport.MSAA_2X) and (quality != "low") == knobs.edges, quality + ": Battery alone leaves edges unsmoothed")
 		_check(Policy.render_scale(quality, 1440) == (1.0 if quality == "high" else 0.75), quality + ": only Pretty draws at the screen's size")
 		_check(Policy.contact_shadow_strength(quality) == (0.42 if quality == "low" else 0.55) and Policy.water_rings(quality) == (4 if quality == "low" else 8), quality + ": shadow strength and rings")
 		_check(Policy.short_trails(quality) == (quality == "low"), quality + ": short trails belong to Battery")
@@ -195,6 +195,8 @@ func _knobs() -> void:
 	var one := Policy.signature("custom")
 	Policy.sync({"graphics_quality": "custom", "graphics_custom": Policy.KNOBS.low})
 	_check(Policy.signature("custom") != one, "Custom's name changes with its knobs")
+	Policy.sync({"graphics_quality": "custom", "graphics_custom": {"full_size": true, "edges": true}})
+	_check(Policy.antialiasing("custom") == Viewport.MSAA_2X, "A saved Custom look with smoothing on draws it at 2x")
 	# Saved knobs are read safely: a wrong type is Balanced's value.
 	for junk: Variant in [null, 3, "x", [], {"edges": 1, "shadows": "no", "water": null, "unknown": true}]:
 		_check(Policy.custom_knobs({"graphics_custom": junk}) == Policy.KNOBS.balanced, "Saved knobs %s read as Balanced's" % str(junk))
