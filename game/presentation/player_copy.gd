@@ -967,7 +967,7 @@ const CHAPTER_LOCKED_FULL_JOURNEY := "This chapter is part of the Full Journey."
 # once it is open.
 const LEVEL_UNLOCK_NOTE := "%s Fruits, or free with Full Journey"
 const LEVEL_UNLOCK_TITLE := "Open %s?"
-const LEVEL_UNLOCK_CONFIRM_NOTE := "Once, and it stays open. Free with Full Journey."
+const LEVEL_UNLOCK_CONFIRM_NOTE := "Pay once and it's yours. Full Journey players get it free."
 const LEVEL_UNLOCK_FOR := "Open for"
 const LEVEL_UNLOCK_DONE := "%s is open."
 # Full Journey unlocked before the player reaches it: the chapter before the
@@ -1713,7 +1713,7 @@ const PLATFORM_GAMES_USE_IT := "Use it"
 const PLATFORM_GAMES_NOT_NOW := "Not now"
 const PLATFORM_GAMES_OFFER_NOTE := "This account has a friend code from another phone."
 ## Once, when newer replays no longer fit a backup (services/backup_limit.gd); again only when more stop fitting.
-const BACKUP_FULL_BODY := "Some replays are not backed up because storage is full."
+const BACKUP_FULL_BODY := "Some level progress and replays are not backed up because storage is full."
 const BACKUP_FULL_VIEW := "View"
 ## A Settings button: link this phone's friend code to the signed-in account again.
 const PLATFORM_GAMES_LINK := "Link"
