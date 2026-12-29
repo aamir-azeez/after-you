@@ -496,9 +496,9 @@ func _in_frame() -> void:
 func _back_keeps_size() -> void:
 	for record_player: bool in [false, true]:
 		var plain := Camera3D.new()
-		Stage.frame(plain, Outfit.from({}), PipOutfit.STUDIO, record_player)
+		Stage.frame(plain, Outfit.from({}), record_player)
 		var worn := Camera3D.new()
-		Stage.frame(worn, Outfit.from({Outfit.BACK: Outfit.back_of("swap", 3), "trail": "leaves"}, true), PipOutfit.STUDIO, record_player)
+		Stage.frame(worn, Outfit.from({Outfit.BACK: Outfit.back_of("swap", 3), "trail": "leaves"}, true), record_player)
 		_check(worn.position.is_equal_approx(plain.position) and worn.basis.is_equal_approx(plain.basis), "a back ability and a trail frame the pip as big as a plain one (record player %s)" % record_player)
 		plain.free()
 		worn.free()

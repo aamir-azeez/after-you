@@ -9,8 +9,7 @@ extends Node
 ## - services: api, _names_scope, saves (reduced motion)
 ## - screen: mode, overlay (the page's parent), ui (the cards' parent),
 ##   _clear_overlay, _toast, and _mark_screen_back when Main has it (Android Back)
-## - soundscape when Main has it (play_fixed_cue): worn, taken off and bought,
-##   and a picked Bell sound item's own sound.
+## - soundscape when Main has it (play_fixed_cue): worn, taken off and bought.
 ##   wear_item() stays quiet: its caller (a room's Wear it) sounds it on its own.
 ## - pollen_store_flow when Main has it: its `purchase` engine, through which
 ##   the short card buys the bundle it suggests.
@@ -358,12 +357,11 @@ func show_more(kind: String) -> void:
 	if not _kind in Catalog.chips(): _kind = ""
 	_redraw()
 
-## The slot chips (cosmetic_catalog.gd chips: a slot, or the little extras
-## together), in shop order, with something on sale the player does not own.
+## The slot chips (cosmetic_catalog.gd chips), in shop order, with something on sale the player does not own.
 static func _buyable_slots(items: Array) -> Array:
 	return Catalog.chips().filter(func(chip: String) -> bool: return items.any(func(entry: Dictionary) -> bool: return bool(entry.sold) and not bool(entry.owned) and Catalog.chip(entry.slot) == chip))
 
-## A slot chip: Hat, Body, Leaf, Trails or Extras. From a side tab (wardrobe_tabs.gd) it goes back to the tab the
+## A slot chip: Hat, Body, Leaf, or Trails. From a side tab (wardrobe_tabs.gd) it goes back to the tab the
 ## player came from (All items unless they came from Owned).
 func set_kind(kind: String) -> void:
 	_talking = false
@@ -416,8 +414,6 @@ func select(id: String) -> void:
 	_selected = id if Catalog.has(id) or AbilityCatalog.has(id) or id == CLASSIC or ReactionCatalog.is_face(id) else ""
 	_bare = false
 	_swapping = false
-	# A Bell sound item is heard, not seen: picking it plays it once.
-	if not Catalog.sound(_selected).is_empty(): Soundscape.play_on(host, Catalog.sound(_selected))
 	# A record is heard before it is bought: its card plays it over the current music.
 	if Records.is_record(_selected): _play_preview(_selected)
 	else: _stop_preview()
@@ -800,7 +796,7 @@ func model() -> Dictionary:
 		var sold: bool = not sale.is_empty() and Catalog.sold(id) and id in offered
 		var earned: bool = Catalog.tier(id) == Catalog.EARNED and id in offered
 		if not mine and not sold and not earned: continue
-		if Catalog.slot(id).is_empty() or Catalog.held(id): continue
+		if Catalog.slot(id).is_empty(): continue
 		var unlock := Catalog.unlock(id)
 		var entry := {"id": id, "name": Catalog.display_name(id), "tier": Catalog.tier(id), "slot": Catalog.slot(id), "price": int(sale.get("price", 0)), "currency": FRUITS if fruit else POLLEN,
 			"owned": mine, "worn": look.get(Catalog.slot(id)) == id, "playing": id == playing, "sold": sold, "locked": not mine and not unlock.is_empty() and not id in unlocked,

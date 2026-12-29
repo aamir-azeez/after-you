@@ -25,12 +25,8 @@ extends RefCounted
 ##   motion, `at` its feet's global position (a trail drops marks along it);
 ##   on_reset(step): step(look) when the pip is placed (a replay seek, a
 ##   reset), not walked. A step returns at once when it has nothing to do.
-## - hide_while_carrying(node): the node is put away while the pip carries a
-##   real object (a seed, the Lighthouse lens), in set_carrying with the hat
-##   and leaf fit below, so a little extra never looks like one or crowds it.
-## - place(): where the pip is drawn (WORLD, STUDIO, STAGE, WARDROBE), for an
-##   item that shows only in some places; root(): the pip's own node, which
-##   moves but never turns (a ring under its feet).
+## - in_world(): false on a picture of a pip; root(): the pip's own node, which
+##   moves but never turns.
 ## - animate(step): step(look, seconds) poses the item's moving parts (look is
 ##   this object, passed in so a step never holds it). It runs at the
 ##   idle card rate (ANIMATION_HZ) of the pip's own clock, so a replay, a still
@@ -38,9 +34,8 @@ extends RefCounted
 ##   Reduce motion it holds the first pose.
 ## After every item's art has run, the hat and the leaf are fitted
 ## (kit/wear_fit.gd): the leaf's size class is measured, and the hat's way
-## with the leaf shows it, raises it or hides it. While the pip carries a seed
-## or lens, only what an item asked to put away (hide_while_carrying) hides;
-## hats and leaves stay on. A raised leaf stands on a short stem from where it
+## with the leaf shows it, raises it or hides it. Hats and leaves stay on
+## while the pip carries a seed or lens. A raised leaf stands on a short stem from where it
 ## grows (unless its hat says "leaf_stem": false), so it pokes up through the
 ## hat instead of floating.
 ## Everything is presentation only: no collision shape, simulation value,
@@ -64,15 +59,6 @@ const BACK_ART := "res://presentation/pip_wear/ability_back.gd"
 
 ## The idle card rate (island_world.gd IDLE_CARD_HZ; test_pip_outfit pins it).
 const ANIMATION_HZ := 12.0
-
-## Where a pip is drawn (SpiritVisual.place): a world it walks in (chapters,
-## Home: the default), a picture of a pip (lists, chips, Settings), a room or
-## result page's pip (STAGE) and the Wardrobe's pips.
-const WORLD := &"world"
-const STUDIO := &"studio"
-const STAGE := &"stage"
-const WARDROBE := &"wardrobe"
-const PLACES: Array[StringName] = [WORLD, STUDIO, STAGE, WARDROBE]
 
 ## The pip being dressed (a SpiritVisual).
 var spirit: Node3D
@@ -104,7 +90,6 @@ var _undo: Array[Callable] = []
 var _steps: Array[Callable] = []
 var _travels: Array[Callable] = []
 var _resets: Array[Callable] = []
-var _carry_hidden: Array[Node3D] = []
 var _clock := 0.0
 var _tick := -1
 
@@ -113,7 +98,7 @@ static func dress(target: Node3D, worn: Dictionary) -> RefCounted:
 	var made: RefCounted = LazyScripts.fetch("res://presentation/pip_outfit.gd").new(target, worn)
 	for id: String in Outfit.items(worn):
 		var path := Catalog.art(id)
-		if path.is_empty() or not ResourceLoader.exists(path) or not Catalog.shows_in(id, target.place): continue
+		if path.is_empty() or not ResourceLoader.exists(path): continue
 		made._slot = Catalog.slot(id)
 		made.apply_art(LazyScripts.fetch(path))
 	# The ability back item (not a cosmetic slot): shown in every place.
@@ -178,9 +163,9 @@ func root() -> Node3D:
 func slot() -> String:
 	return _slot
 
-## Where the pip is drawn (WORLD, STUDIO, STAGE, WARDROBE).
-func place() -> StringName:
-	return spirit.place
+## Whether the pip walks in a world (chapters, Home), not in a picture of it.
+func in_world() -> bool:
+	return spirit.in_world
 
 ## 0 for the first player's pip ("a", "p0"), 1 for the other's: a seed both
 ## phones agree on.
@@ -258,10 +243,6 @@ func travel(step: Callable) -> void:
 func on_reset(step: Callable) -> void:
 	_resets.append(step)
 
-func hide_while_carrying(node: Node3D) -> void:
-	_carry_hidden.append(node)
-	node.visible = not _carrying
-
 func _may_change(part: GeometryInstance3D) -> bool:
 	if part == spirit.head:
 		push_error("A cosmetic never replaces the head: its material draws the face.")
@@ -278,9 +259,6 @@ func set_carrying(carrying: bool, radius: float) -> void:
 	if carrying == _carrying and radius == _radius: return
 	_carrying = carrying
 	_radius = radius
-	# What an item asked to put away whenever anything is carried (hide_while_carrying).
-	for node: Node3D in _carry_hidden:
-		if is_instance_valid(node): node.visible = not carrying
 
 ## Shows the leaf an item hid on purpose (the leaderboard's gilded leaf
 ## counts as a worn leaf item). The fit still decides: a leaf a hat covers,
@@ -383,4 +361,3 @@ func undress() -> void:
 	leaf_lift = 0.0
 	_travels.clear()
 	_resets.clear()
-	_carry_hidden.clear()

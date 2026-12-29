@@ -116,7 +116,7 @@ describe("the gate rule", () => {
     expect(catalogFor(vars, null)).toBe(CATALOG);
     const released = catalogFor(vars, version("0.8.1"));
     expect(["paper_boat", "glass_house", "knit", "sea_glass", "aww", "reaction_slot_6"].map(id => released.items[id].released)).toEqual([true, true, true, true, true, true]);
-    expect(["bud", "leaves", "pocket_pebble"].map(id => released.items[id].released)).toEqual([false, false, false]);
+    expect(["bud", "leaves", "seed_fluff"].map(id => released.items[id].released)).toEqual([false, false, false]);
   });
 
   it("keeps a credit's Fruits part from an app Fruits are off for", () => {

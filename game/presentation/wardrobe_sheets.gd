@@ -23,7 +23,6 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
-const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const BundleArt = preload("res://presentation/kit/bundle_art.gd")
 const Items = preload("res://services/items.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
@@ -84,7 +83,6 @@ static func confirm_of(parent: Control, spec: Dictionary) -> Control:
 		row.add_child(art)
 	elif not bool(spec.get("bare", false)):
 		var pip := PipAvatar.new(true, SpiritLook.PEACH, Vector2(96, 118), true)
-		pip.place = PipOutfit.WARDROBE
 		pip.name = "WardrobeConfirmPip"
 		pip.item_card = true
 		var outfit: Dictionary = spec.get("outfit", {})

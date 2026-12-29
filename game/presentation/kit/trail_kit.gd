@@ -138,7 +138,7 @@ static func wear(look: RefCounted, overrides: Dictionary) -> MultiMeshInstance3D
 	var made := recipe(overrides)
 	var node := _marks(made)
 	look.attach(look.root(), node)
-	if look.place() != PipOutfit.WORLD:
+	if not look.in_world():
 		_sample(node, made)
 		return node
 	var walk := _on_floor(node, made)

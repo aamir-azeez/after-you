@@ -1869,8 +1869,7 @@ func _ability_gates() -> void:
 	t.host.queue_free()
 	await _frames(2)
 
-## Every view's tab row is the one list (presentation/wardrobe_tabs.gd), and the Extras are held back: no tab,
-## no card, nothing on the shelf, even one the player owns and one the server offers.
+## Every view's tab row is the one list (presentation/wardrobe_tabs.gd).
 ## The Talk tab is left by every other tab of the row and by All items and Owned, with Abilities and Orchard or without.
 ## The speech bubble by the big pip asks Elder's question where the list was; a pick is kept once, and every tab, chip, a
 ## second tap and Back leave it. The friend's view has no bubble.
@@ -1943,8 +1942,8 @@ func _talk_bubble() -> void:
 	OS.set_environment(ChapterIndex.STORY_ENV, "")
 
 func _tab_rows() -> void:
-	var t := await _orchard_setup(["pocket_pebble", "soft_ring", "daisy"], 101, true, false, {}, true)
-	preload("res://services/cosmetic_catalog.gd").set_offered(SOLD + ORCHARD + ["pocket_pebble", "soft_ring", "wood_chime"])
+	var t := await _orchard_setup(["daisy"], 101, true, false, {}, true)
+	preload("res://services/cosmetic_catalog.gd").set_offered(SOLD + ORCHARD)
 	var state: RefCounted = AbilityState.new(_path("tabs"))
 	state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0}))
 	t.flow.client.abilities = state
@@ -1953,9 +1952,6 @@ func _tab_rows() -> void:
 	await _frames(3)
 	var model: Dictionary = t.flow.model()
 	var list := Tabs.list(model.kinds, model)
-	_check(not "extras" in model.kinds and not "extras" in list, "No Extras tab in the list: %s" % [list])
-	_check(model.items.all(func(entry: Dictionary) -> bool: return not Catalog.held(entry.id)) and not model.featured.any(func(id: String) -> bool: return Catalog.held(id)), "No Extras item in the shop, the shelf or the owned list")
-	_check(not Catalog.released("pocket_pebble") and not Catalog.released("wood_chime") and not "extras" in Catalog.chips(), "The catalog's release gate holds every Extras item, whatever the server offers")
 	var ids := func(row: Node, prefix: String) -> Array:
 		return row.get_children().map(func(chip: Node) -> String: return chip.name.trim_prefix(prefix))
 	_check(ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_") == list, "The shop's tab row is the list: %s" % [ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_")])

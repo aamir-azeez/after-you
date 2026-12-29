@@ -14,7 +14,6 @@ extends Control
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const Look = preload("res://presentation/spirit_look.gd")
-const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FOLDER := "res://assets/talk/window/"
 ## How tall a pip stands in a drawing with "pips", and how its picture is taken.
@@ -273,7 +272,7 @@ func _pip(slot: String) -> Array:
 	var pip: Node3D = pips.call(slot) if pips.is_valid() else null
 	if pip == null: return []
 	_faces[slot] = []
-	var made := Snapshots.request(Look.PEACH if slot == "p0" else Look.MINT, pip.outfit(), PIP_SIZE, PIP_YAW, _drawn.bind(slot), PipOutfit.STUDIO, Look.JOY, PIP_FOV)
+	var made := Snapshots.request(Look.PEACH if slot == "p0" else Look.MINT, pip.outfit(), PIP_SIZE, PIP_YAW, _drawn.bind(slot), Look.JOY, PIP_FOV)
 	if made != null: _drawn("", made, slot)
 	return _faces[slot]
 

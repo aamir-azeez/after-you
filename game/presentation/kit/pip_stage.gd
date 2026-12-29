@@ -9,7 +9,6 @@ extends RefCounted
 ## that raises the leaf pulls it back by how far it raises it.
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const Outfit = preload("res://services/outfit.gd")
-const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const WearFit = preload("res://presentation/kit/wear_fit.gd")
 
 const Look = preload("res://presentation/spirit_look.gd")
@@ -38,10 +37,6 @@ const REACH_LIFT := 0.04
 ## toward the item's side (+x: the view turns the pip's right side away).
 const WIDE_PULL := 1.25
 const WIDE_PAN := 0.05
-## With a low item (a foot ring): how much farther the camera stands, and how
-## much lower it looks, so the ring round the feet stays in frame.
-const LOW_PULL := 1.35
-const LOW_DROP := 0.12
 ## With a hat that raises the leaf (kit/wear_fit.gd lift_for, metres): the camera
 ## stands this much farther per metre raised and looks up half of it, so the
 ## raised leaf's top stays in frame and the feet stay where they were.
@@ -70,8 +65,7 @@ static func build(view: SubViewport, pip: Node3D, outfit: Dictionary) -> Camera3
 	var camera := Camera3D.new()
 	camera.fov = FOV
 	view.add_child(camera)
-	var place: Variant = pip.get("place")
-	frame(camera, outfit, place if place is StringName else PipOutfit.STUDIO)
+	frame(camera, outfit)
 	camera.current = true
 	return camera
 
@@ -83,25 +77,22 @@ static func light(view: SubViewport, flat := false) -> void:
 			child.environment.ambient_light_color = Color.WHITE if flat else Color("ffe6c8")
 			child.environment.ambient_light_energy = 1.0 if flat else 0.42
 
-## A pip for the studio, in `color`, wearing `outfit`, drawn for `place`
-## (pip_outfit.gd PLACES: a picture of a pip unless a room, result or
-## Wardrobe page says otherwise).
-static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, face: StringName = REST_FACE) -> SpiritVisual:
+## A pip for the studio, in `color`, wearing `outfit`.
+static func pip(color: Color, outfit: Dictionary, face: StringName = REST_FACE) -> SpiritVisual:
 	var made := SpiritVisual.new(color)
 	made.use_fine_meshes()
 	made.ground_ring.visible = false
 	made.ground_shadow.visible = false
 	made.set_expression_role("a")
-	made.set_place(place)
+	made.in_world = false
 	made.wear(outfit)
 	if face != REST_FACE: made.set_expression(face, true)
 	return made
 
 ## Points the camera at the pip, pulled back for an outfit reaching past the
-## pip's outline or a wide one, or one
-## with a low item drawn in `place` (as the
+## pip's outline or a wide one (as the
 ## pip wears it: cleaned, so an item it can't wear never moves the camera).
-static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, record_player := false, fixed_fov := 0.0) -> void:
+static func frame(camera: Camera3D, outfit: Dictionary, record_player := false, fixed_fov := 0.0) -> void:
 	# A fixed view (Home's small pips) ignores the outfit: the pip keeps its size and a worn item may clip.
 	camera.fov = fixed_fov if fixed_fov > 0.0 else FOV
 	if is_equal_approx(fixed_fov, HEAD_FOV):
@@ -115,9 +106,8 @@ static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipO
 	var reaching := false
 	for id: String in Outfit.items(worn):
 		if WearFit.reach(id) > REACH_MIN: reaching = true
-	var low := Outfit.low(worn, place)
 	var rise := WearFit.lift_for(str(worn.hat)) if worn.has("hat") else 0.0
-	if not wide and not reaching and not low and rise <= 0.0 and not record_player:
+	if not wide and not reaching and rise <= 0.0 and not record_player:
 		camera.look_at_from_position(CAMERA_AT, LOOK_AT)
 		return
 	var target := LOOK_AT + Vector3(WIDE_PAN if wide else 0.0, REACH_LIFT if wide or reaching else 0.0, 0)
@@ -127,7 +117,4 @@ static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipO
 		pull = maxf(pull, PLAYER_PULL)
 	target.y += rise * RISE_LIFT
 	pull += rise * RISE_PULL
-	if low:
-		target.y -= LOW_DROP
-		pull = maxf(pull, LOW_PULL)
 	camera.look_at_from_position(target + (CAMERA_AT - LOOK_AT) * pull, target)

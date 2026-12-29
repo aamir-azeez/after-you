@@ -1,7 +1,6 @@
 extends SceneTree
-## The Pollen skins, trails and little extras (board 2026-11-12):
-## - the catalogue: their slots, permanent codes, the Wardrobe's chips and the
-##   Bell sound's cue;
+## The Pollen skins and trails (board 2026-11-12):
+## - the catalogue: their slots, permanent codes, the Wardrobe's chips;
 ## - the skin pattern kit (kit/skin_pattern.gd): every skin's head through the
 ##   pattern face shader, its marks within the shaders' room, the drift a
 ##   triangle that rests at 0 and holds there under Reduce motion, the eye
@@ -17,7 +16,6 @@ extends SceneTree
 ##   shows only on room, result and Wardrobe pips, the chime only in the
 ##   Wardrobe; still pictures are keyed by place.
 const Spirit = preload("res://presentation/spirit_visual.gd")
-const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const Outfit = preload("res://services/outfit.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const Index = preload("res://content/cosmetics/index.gd")
@@ -35,7 +33,6 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const SKINS := ["knit", "night_sky", "patchwork", "blue_pottery", "autumn", "sea_glass"]
 const TRAILS := ["leaves", "seed_fluff", "rain_drops", "soft_stars", "snow_steps", "little_tune"]
-const EXTRAS := {"pocket_pebble": "carry", "soft_ring": "foot_ring", "wood_chime": "bell_sound"}
 ## The board's drift reach (half the peak to peak) per moving skin.
 const DRIFTS := {"night_sky": 0.0075}
 ## Seconds a wave takes to travel one period along the bands, per flowing skin.
@@ -67,17 +64,15 @@ func _run() -> void:
 	_trail_frame_rates()
 	_trail_rules()
 	_trail_pictures()
-	_extras()
 	_prints.free()
 	Outfit.show_unreleased = false
 	Kit.release_cached()
 	print("SKINS TRAILS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-func _spirit(place: StringName = PipOutfit.WORLD) -> Node3D:
+func _spirit() -> Node3D:
 	var spirit: Node3D = Spirit.new(Look.PEACH)
 	root.add_child(spirit)
-	spirit.set_place(place)
 	spirit.advance_motion(Vector3.ZERO, 0.001, false)
 	# The world's wiring: a step prints a footprint, or drops the worn trail's mark.
 	spirit.stepped.connect(func() -> void: _prints.step(spirit))
@@ -85,7 +80,7 @@ func _spirit(place: StringName = PipOutfit.WORLD) -> Node3D:
 
 func _catalogue() -> void:
 	var codes := {}
-	for id: String in SKINS + TRAILS + EXTRAS.keys():
+	for id: String in SKINS + TRAILS:
 		var code := Catalog.code(id)
 		_check(code >= 300 and code <= 399 and not codes.has(code), "%s has its own permanent code from 300 to 399: %d" % [id, code])
 		codes[code] = id
@@ -93,13 +88,9 @@ func _catalogue() -> void:
 		_check(Catalog.sold(id) and Catalog.currency(id) == "pollen", "%s is sold for Pollen" % id)
 	for id: String in SKINS: _check(Catalog.slot(id) == "body", "%s is a body skin" % id)
 	for id: String in TRAILS: _check(Catalog.slot(id) == "trail", "%s is a trail" % id)
-	for id: String in EXTRAS: _check(Catalog.slot(id) == EXTRAS[id], "%s goes in its own slot %s" % [id, EXTRAS[id]])
-	_check(Catalog.chips() == ["hat", "body", "leaf", "trail", "rest_face", "records"] and Catalog.chip("carry") == "extras" and Catalog.held("pocket_pebble"), "The Wardrobe's chips: the three extras share one chip that is held back for 0.9.0, the resting face has its own, and the records chip comes last: %s" % [Catalog.chips()])
-	_check(Catalog.chip("carry") == "extras" and Catalog.chip("bell_sound") == "extras" and Catalog.chip("trail") == "trail", "Each slot names its chip")
+	_check(Catalog.chips() == ["hat", "body", "leaf", "trail", "rest_face", "records"], "The Wardrobe's chips in slot order, the records chip last: %s" % [Catalog.chips()])
+	_check(Catalog.chip("trail") == "trail", "Each slot names its chip")
 	for chip: String in Catalog.chips(): _check(PlayerCopy.WARDROBE_SLOTS.has(chip), "The chip %s has its words" % chip)
-	var cue := Catalog.sound("wood_chime")
-	_check(SoundCues.CUES.has(cue) and SoundCues.is_fixed(cue), "The Wood chime plays a fixed cue: %s" % cue)
-	_check(Outfit.bell_sound({"bell_sound": "wood_chime"}) == cue and Outfit.bell_sound({}).is_empty(), "The worn Bell sound names its cue; none plays nothing")
 	for id: String in SKINS: _check(Catalog.moving(id) == (DRIFTS.has(id) or FLOWS.has(id)), "%s draws live on a Wardrobe card only if it moves" % id)
 	# The tiers by how much each does: still recolours at most rare, the drifting skins epic.
 	for id: String in SKINS:
@@ -340,52 +331,9 @@ func _trail_rules() -> void:
 	other.free()
 
 func _trail_pictures() -> void:
-	for place: StringName in [PipOutfit.STUDIO, PipOutfit.STAGE, PipOutfit.WARDROBE]:
-		var pip: Node3D = Stage.pip(Look.PEACH, Outfit.of("little_tune", true), place)
-		root.add_child(pip)
-		var trail := _trail(pip)
-		_check(trail != null and not trail.top_level and trail.visible and trail.multimesh.visible_instance_count == TrailKit.SAMPLE.size(), "A pictured pip (%s) shows still sample marks" % place)
-		pip.free()
+	var pip: Node3D = Stage.pip(Look.PEACH, Outfit.of("little_tune", true))
+	root.add_child(pip)
+	var trail := _trail(pip)
+	_check(trail != null and not trail.top_level and trail.visible and trail.multimesh.visible_instance_count == TrailKit.SAMPLE.size(), "A pictured pip shows still sample marks")
+	pip.free()
 
-func _extras() -> void:
-	var spirit := _spirit()
-	spirit.wear(Outfit.of("pocket_pebble", true))
-	var pebble: MeshInstance3D = spirit._wearing.nodes()[0]
-	var triangles := (pebble.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-	_check(pebble.visible and triangles <= 80, "The pebble shows within 80 triangles: %d" % triangles)
-	# The pip tells its outfit what it carries every pose (pip_outfit.gd set_carrying).
-	spirit.carrying_seed = true
-	spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
-	_check(not pebble.visible, "The pebble hides while a seed or the lens is carried")
-	spirit.carrying_seed = false
-	spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
-	_check(pebble.visible, "and comes back once it is let go")
-	spirit.carrying_seed = true
-	spirit.wear({"carry": "pocket_pebble", "hat": "daisy"})
-	_check(not spirit._wearing.nodes().filter(func(node: Node) -> bool: return node.get_parent() == spirit.torso)[0].visible, "A pebble put on while carrying starts hidden")
-	spirit.carrying_seed = false
-	spirit.wear({"foot_ring": "soft_ring", "bell_sound": "wood_chime"})
-	_check(spirit.find_children("SoftRing", "", true, false).is_empty() and spirit._wearing.nodes().is_empty(), "No ring or chime in a world (chapters, Home)")
-	spirit.set_place(PipOutfit.STAGE)
-	_check(spirit.find_children("SoftRing", "", true, false).size() == 1 and spirit._wearing.nodes().size() == 1, "A room or result page's pip shows the ring, not the chime")
-	spirit.set_place(PipOutfit.WARDROBE)
-	_check(spirit._wearing.nodes().size() == 2 and spirit.outfit() == {"foot_ring": "soft_ring", "bell_sound": "wood_chime"}, "The Wardrobe shows the ring and the chime, still wearing the same")
-	spirit.set_place(PipOutfit.STUDIO)
-	_check(spirit._wearing.nodes().is_empty(), "Other pictures show neither")
-	var plain := Camera3D.new()
-	var ringed := Camera3D.new()
-	root.add_child(plain)
-	root.add_child(ringed)
-	Stage.frame(plain, {})
-	Stage.frame(ringed, {"foot_ring": "soft_ring"})
-	_check(plain.transform.is_equal_approx(ringed.transform), "A ring wearer's picture elsewhere (no ring drawn) is framed as the default look")
-	Stage.frame(ringed, {"foot_ring": "soft_ring"}, PipOutfit.WARDROBE)
-	_check(not plain.transform.is_equal_approx(ringed.transform), "and the Wardrobe pulls back to show the ring")
-	plain.free()
-	ringed.free()
-	var image := preload("res://presentation/pip_wear/soft_ring.gd").ring_image(64)
-	_check(image.get_pixel(32, 32).a == 0.0 and image.get_pixel(32, 2).a > 0.0, "The ring is a ring: clear in the middle, drawn round the edge")
-	var ring := {"foot_ring": "soft_ring"}
-	_check(Snapshots.key(Look.PEACH, ring, Vector2i(10, 10), 0.0, PipOutfit.STAGE) != Snapshots.key(Look.PEACH, ring, Vector2i(10, 10), 0.0), "Still pictures of an item shown only in some places are kept apart by place")
-	_check(Snapshots.key(Look.PEACH, {"trail": "leaves"}, Vector2i(10, 10), 0.0, PipOutfit.STAGE) == Snapshots.key(Look.PEACH, {"trail": "leaves"}, Vector2i(10, 10), 0.0), "and any other outfit is drawn once for every place")
-	spirit.free()
