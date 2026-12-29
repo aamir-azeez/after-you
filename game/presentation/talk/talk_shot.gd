@@ -846,10 +846,9 @@ func _toward(spot: Vector3) -> Dictionary:
 			for side: float in ([1.0] if turn_first[0] == 0.0 else [1.0, -1.0]):
 				var view := _holding(_wide.merged({"yaw": float(_wide.yaw) + deg_to_rad(turn_first[0] * side), "tall": float(_wide.tall) * turn_first[1]}, true), _wide.aim, _whole() + marks)
 				if not view.is_empty(): tries.append(view)
-		tries = _best_aimed(tries, seen)
-		var found := _clear(tries)
-		# A pipe behind a face is better than an action aimed at nobody.
-		if not aiming.is_empty() and (found.is_empty() or _misses(found, seen) >= AIM_WORTH): found = _clear(tries, true)
+		# A view that aims no better and shows nothing more is not looked at.
+		if marks.is_empty() or not best.is_empty(): tries = tries.filter(func(view: Dictionary) -> bool: return missed - _misses(view, seen) >= AIM_WORTH)
+		var found := _clear(_best_aimed(tries, seen))
 		if found.is_empty(): continue
 		# What it points at in the picture is not worth pointing somewhere else.
 		if missed - _misses(found, seen) >= AIM_WORTH or best.is_empty() and not marks.is_empty():
@@ -872,8 +871,8 @@ func _rounds() -> Array:
 	return ROUND if aiming.is_empty() else AIM_ROUND
 
 ## The first of `tries` that hides no face, and nobody's body more than the shared view does, {} for none. What stands about is
-## looked up once for them all. `crossing`: a pipe may be behind a face.
-func _clear(tries: Array, crossing := false) -> Dictionary:
+## looked up once for them all. A pipe behind a face is better than an action aimed at nobody.
+func _clear(tries: Array) -> Dictionary:
 	if tries.is_empty(): return {}
 	var stands := _stands()
 	var hidden := Room.hidden(stands, _wide.yaw, _wide.pitch).size()
@@ -883,12 +882,19 @@ func _clear(tries: Array, crossing := false) -> Dictionary:
 	var behind := _behind(_wide, seen, pieces, BODY).size()
 	var runs := _runs()
 	var crossed := _crossed(_wide, runs)
+	var crossing := {}
 	for view: Dictionary in tries:
+		if not crossing.is_empty() and _misses(view, seen) >= AIM_WORTH: break
 		var behind_another := Room.hidden(stands, view.yaw, view.pitch)
 		# Nobody stands before one who aims at somebody, nor before that one.
 		if behind_another.any(func(pair: Array) -> bool: return pair[0] in points and pair[1] in points): continue
-		if behind_another.size() <= hidden and (crossing or _crossed(view, runs) <= crossed) and _faces_covered(view, seen, pieces).is_empty() and _behind(view, seen, pieces, BODY).size() <= behind: return view
-	return {}
+		if behind_another.size() > hidden: continue
+		var crosses := _crossed(view, runs) > crossed
+		if crosses and (aiming.is_empty() or not crossing.is_empty()): continue
+		if not _faces_covered(view, seen, pieces).is_empty() or _behind(view, seen, pieces, BODY).size() > behind: continue
+		if not crosses: return view
+		crossing = view
+	return crossing
 
 ## [where, how tall, how far to a side] everybody is whom the shared view shows whole.
 func _whole() -> Array:
