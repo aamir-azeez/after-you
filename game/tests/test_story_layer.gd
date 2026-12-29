@@ -80,6 +80,7 @@ func _seats() -> void:
 	var at := func(turn: int, lies: String) -> Array: return Seats.pick(spots, {"turn_number": turn, "mechanisms": {"items": {"book": {"spot": lies}}}}).at
 	_same([at.call(1, ""), at.call(2, ""), at.call(3, ""), at.call(2, "desk")], [[2, 0], [3, 0], [2, 0], [1, 0]], "The first spot that fits is the one")
 	_same(Seats.pick([{"at": [1, 0], "turn": 2}], {}), {}, "Nowhere when none fits")
+	_same(Seats.pick(spots, {"turn_number": 2}).at, [3, 0], "An item that isn't about lies nowhere")
 	_same(Seats.pick(Seats.here({"*": {"at": [5, 0]}}, "one"), {}), {"at": [5, 0]}, "One spot is that spot")
 	var waits := [{"at": [1, 0], "until": "open"}, {"at": [2, 0]}]
 	_same([Seats.pick(waits, {}, ["done", "open"]).at, Seats.pick(waits, {}, ["done"]).at, Seats.pick(waits, {}).at], [[1, 0], [2, 0], [2, 0]], "One who waits for a talk stands there until it was had")

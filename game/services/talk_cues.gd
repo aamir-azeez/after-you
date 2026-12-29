@@ -30,6 +30,7 @@ extends RefCounted
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkActions = preload("res://services/talk_actions.gd")
 const CastNames = preload("res://services/cast_names.gd")
+const Seats = preload("res://content/story/seats.gd")
 signal line_due(line: Dictionary)
 ## A talk that holds the level is due while the level plays: its id for talk().
 signal talk_due(id: String)
@@ -272,7 +273,7 @@ func _try(index: int, state: Dictionary = {}) -> void:
 	if cue.has("before") and _seen.has(str(cue.before)): return
 	if str(cue.on) not in ["spot", "still"] and not _on_floor(cue, _stands_on): return
 	if cue.has("while") and not _holds(str(cue["while"]), state): return
-	if cue.has("items") and cue.items.keys().any(func(id: String) -> bool: return _rests.get(id, "") != cue.items[id]): return
+	if not Seats.lie(cue.get("items", {}), _rests): return
 	_said[index] = true
 	if not cue.has("talk") or not full(cue):
 		line_due.emit(cue)
