@@ -237,7 +237,7 @@ func _rooms(duel: bool) -> void:
 	for _tick in 4000:
 		if closing.mode == "watch": closing._physics_process(1.0 / 30.0)
 		elif closing.mode == "bubble_tail":
-			tailed = true
+			tailed = tailed or not closing.controls.wait_row.visible
 			closing.level_talk.bubbles.advance(1.0 / 30.0)
 		else: break
 	_same([tailed, closing.mode, int(closing.sim.tick)], [true, "play", 0], label + ": the next stage waits for the last line")

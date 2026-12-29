@@ -1947,7 +1947,10 @@ func _hand_off() -> void:
 	var closing: bool = _watch.get("closing", false)
 	level_talk.watch_over(closing)
 	# The last words of a turn are read over its own world, before a card or the next stage takes it.
-	if closing or str(_watch.get("stage", "")) != journey.stage_id(): level_talk.after_bubbles(_stage_watched.bind(closing))
+	if closing or str(_watch.get("stage", "")) != journey.stage_id():
+		level_talk.after_bubbles(_stage_watched.bind(closing))
+		# The playback's own buttons go while they are read: there is nothing left to skip.
+		_update_memory_wait_hud()
 	else: _take_over()
 
 ## A stage they finished is talked about in its own world, before the next one comes.
