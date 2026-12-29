@@ -1811,9 +1811,10 @@ func _have_stage_talk() -> bool:
 	return true
 
 ## The finished stage whose talk this player is still owed (level_talk.gd owe_stage_talk) while the next one waits, or "".
-## Every lobby redraw asks, so it reads no more than the checkpoint.
+## Every lobby redraw asks, so it reads no more than the checkpoint. While a turn is played again the checkpoint is an older
+## one: nothing is owed then, and what was waits for "Keep it as it is".
 func _owed_stage() -> String:
-	if not level_talk.cues.active() or online_session != null and not journey.pending().is_empty(): return ""
+	if redo_flow.replacing() or not level_talk.cues.active() or online_session != null and not journey.pending().is_empty(): return ""
 	var now: Dictionary = journey.checkpoint()
 	if now.is_empty(): return ""
 	var turn := CheckpointPairs.closing_hash(now)
