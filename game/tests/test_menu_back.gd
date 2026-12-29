@@ -112,10 +112,13 @@ func _profile_outfit() -> void:
 	await process_frame
 	app._open_profile_from_home()
 	for _frame in 4: await process_frame
+	print("PROFILE open=%s page=%s ui=%s" % [app.friends_flow.is_open(), app.friends_flow._profile_page, app.ui.visible])
 	app._change_outfit_from_profile()
 	await process_frame
 	_check(app.wardrobe_flow.is_open() and not app.friends_flow.is_open(), "Change outfit opens the Wardrobe over nothing")
+	print("PROFILE entries=%s" % [app.menu_back.entries()])
 	app._back_on_screen()
+	print("PROFILE after=%s entries=%s open=%s page=%s" % [app.mode, app.menu_back.entries(), app.friends_flow.is_open(), app.friends_flow._profile_page])
 	for _frame in 4: await process_frame
 	var page: Variant = app.friends_flow._profile_page
 	_check(app.friends_flow.is_open() and is_instance_valid(page) and page._tab == "outfit", "Back from the Wardrobe comes to the profile it was opened from: %s %s %s %s %s" % [app.mode, _screen(), app.friends_flow.is_open(), page, page._tab if is_instance_valid(page) else ""])
