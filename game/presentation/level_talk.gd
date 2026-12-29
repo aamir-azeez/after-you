@@ -1407,7 +1407,8 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 		return
 	acts.stop()
 	_settle(_told)
-	LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree())
+	# Whoever a film left somewhere walks home as the camera goes back; after Skip they are simply there.
+	LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree(), Callable() if _skipped else shot.send_home)
 	_heard_from("")
 	_waits = {}
 	_shut_window()

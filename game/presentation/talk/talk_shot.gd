@@ -952,6 +952,10 @@ func _look_back() -> void:
 	_strayed = _glanced_from[1]
 
 ## Everyone goes home and the camera with them, then `done`. `now`: the talk was skipped, so it is quick.
+## Pip `id` walks to `at` as the talk closes, unless it is on its way home from farther back already.
+func send_home(id: String, at: Vector3) -> void:
+	if not _homes.has(id): _homes[id] = at
+
 func close(now: bool, done: Callable) -> void:
 	_done = done
 	_speaker = ""
@@ -984,6 +988,8 @@ func hold(on: bool) -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(world): return
 	for id: String in _walks.keys():
+		# Nobody walks off in the middle of a move, as it gets down from its head: walking would end it at once.
+		if _leaving >= 0.0 and _figures.get(id) != null and _figures[id].has_method("acting") and _figures[id].acting(): continue
 		var at: Vector3 = world.actor_targets[id]
 		world.actor_targets[id] = at.move_toward(_walks[id].to, float(_walks[id].speed) * delta)
 		if at.distance_to(_walks[id].to) < 0.001:
