@@ -47,6 +47,8 @@ func _home() -> void:
 	var world := World.new()
 	viewport.add_child(world)
 	world.load_level(HomeLayout.LEVEL)
+	# As main.gd opens it, the orange pip holding the level's seed, which Home puts away.
+	world.present(HomeLayout.opening(), true)
 	world.set_process(false)
 	var stage := Stage.new()
 	var themed := Main.new()

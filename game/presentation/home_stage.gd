@@ -562,6 +562,8 @@ func _create_keepsake_display() -> void:
 		if is_instance_valid(prop):
 			_hidden_props.append({"node":prop,"visible":prop.visible})
 			prop.visible = false
+	# The seed is put away, so nobody holds it: what a pip wears shows whole, and it is free for a butterfly.
+	for role: String in _actors: _actors[role].carrying_seed = false
 	_update_keepsake_labels()
 
 ## A ride's heart over the pip: the reaction bubble's heart (end_reactions.gd),
