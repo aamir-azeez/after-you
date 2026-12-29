@@ -109,6 +109,7 @@ const CHIP := Color("e6e0cc")
 const MINT := Color("a6d9c4")
 ## The scroll reaches this far past its list, so a card's glow and ring are never cut.
 const RING_ROOM := 8
+const SHELF_EDGE := Color("d3e2d0")
 static var CARD_SIZE: Vector2 = ShopKit.tile(Vector2(206, 158))
 ## An item card's inner margin and picture height.
 const CARD_PAD := 10
