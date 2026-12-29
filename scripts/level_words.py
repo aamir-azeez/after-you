@@ -120,7 +120,10 @@ def story_on(game):
 
 def needed(game):
     """{file name: the text of its level's story file, "" for one that has none}"""
-    paths = {name for file in sorted((game / "content/chapters").glob("*.gd")) for name in re.findall(r'(?m)^\t"story": "res://content/story/(\w+)\.gd"', read(file))}
+    chapters = "\n".join(line for file in sorted((game / "content/chapters").glob("*.gd")) for line in read(file).split("\n") if not line.lstrip().startswith("#"))
+    paths = set(re.findall(r'"story"\s*:\s*"res://content/story/(\w+)\.gd"', chapters))
+    # A level this missed would lose the whole story in the built game (services/word_files.gd).
+    if paths != set(re.findall(r"content/story/(\w+)", chapters)): raise Refused("The chapters name a story in a way this does not know.")
     also = re.search(r"(?m)^const ALSO := \[(.*)\]", read(game / "services/word_files.gd"))
     if not paths or not also: raise Refused("The game does not say which levels have words.")
     return {**{name + ".json": read(game / f"content/story/{name}.gd") for name in sorted(paths)}, **{name + ".json": "" for name in re.findall(r'"(\w+)"', also[1])}}
