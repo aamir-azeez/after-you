@@ -11,7 +11,7 @@ in each the marks and talks its content/story/<level>.gd goes by, so words older
 off (content/chapters/index.gd STORY) a build needs none and gets none, and one that holds some is refused.
 A sealed file is opened with the key in the environment (LEVEL_WORDS_KEY: 32 random bytes in base64), never on the command
 line. Nothing here prints a word: the logs of the public repo are public too. No packages are needed, only openssl."""
-import argparse, base64, hashlib, hmac, json, mmap, os, re, shutil, subprocess, sys, zipfile, zlib
+import argparse, base64, datetime, hashlib, hmac, json, mmap, os, re, shutil, subprocess, sys, zipfile, zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -181,7 +181,7 @@ def openssl(way, data, lock):
 
 def sealed(files):
     lock, mark = keys()
-    body = openssl("-e", zlib.compress(json.dumps({name: data.decode("utf-8") for name, data in sorted(files.items())}).encode("utf-8"), 9), lock)
+    body = openssl("-e", zlib.compress(json.dumps({"on": datetime.date.today().isoformat(), "files": {name: data.decode("utf-8") for name, data in sorted(files.items())}}).encode("utf-8"), 9), lock)
     return HEAD + hmac.new(mark.encode(), HEAD + body, hashlib.sha256).digest() + body
 
 
@@ -190,7 +190,10 @@ def unsealed(data):
     lock, mark = keys()
     tag, body = data[len(HEAD):len(HEAD) + 32], data[len(HEAD) + 32:]
     if not hmac.compare_digest(tag, hmac.new(mark.encode(), HEAD + body, hashlib.sha256).digest()): raise Refused(f"The sealed words are damaged, or were sealed with another {KEY}.")
-    return {name: text.encode("utf-8") for name, text in json.loads(zlib.decompress(openssl("-d", body, lock))).items()}
+    held = json.loads(zlib.decompress(openssl("-d", body, lock)))
+    # The marks tell words older than the level; for a reworded line only the day does.
+    print("The words were sealed on " + held["on"] + ".")
+    return {name: text.encode("utf-8") for name, text in held["files"].items()}
 
 
 # --- Commands ---
