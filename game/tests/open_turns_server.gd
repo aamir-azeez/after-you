@@ -1,7 +1,7 @@
 extends RefCounted
 ## A server double for one open turns room that keeps turns the way the
 ## fingerprints wire says (claude-20261011/open-turns-fingerprints/WIRE.md):
-## turn k of a stage becomes its fingerprint when turn k+1 is accepted, a
+## turn k of a stage becomes its fingerprint when turn k+2 is accepted or the stage closes, a
 ## closing turn stays full until the member who did not play it names a
 ## revision at or past it (a poll's X-AfterYou-Known-Room or their next turn's
 ## base_revision), pair rows hold fingerprints and flat checkpoints, and turn
@@ -25,6 +25,8 @@ var host := ""
 var guest := ""
 var revision := 1
 var stage_index := 0
+## The room's copy: an agreed redo makes the next one (take_back_latest).
+var branch := 0
 var checkpoint: Dictionary = {}
 var completed: Array = []
 ## The current stage's turns: [{"turn_id", "player", "revision", "hash"}].
@@ -106,7 +108,7 @@ func _player_of(turn: int) -> String:
 func view(player: String) -> Dictionary:
 	var finished := done()
 	var turn := 0 if finished else stage.size() + 1
-	var value := {"api_version": 2, "schema_version": 2, "room_id": room_id, "revision": revision, "branch": 0, "stage_index": stage_index,
+	var value := {"api_version": 2, "schema_version": 2, "room_id": room_id, "revision": revision, "branch": branch, "stage_index": stage_index,
 		"level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level), "host_id": host, "guest_id": guest,
 		"checkpoint": checkpoint.duplicate(true), "a_turn_id": stage[0].turn_id if not stage.is_empty() else null, "completed_pair_ids": completed.duplicate(),
 		"invite_expires_at": "2026-12-01T12:00:00Z", "created_at": "2026-11-16T12:00:00Z", "updated_at": "2026-11-16T12:%02d:00Z" % (revision % 60),
@@ -153,34 +155,44 @@ func _turn(player: String, body: Dictionary) -> Dictionary:
 	if not recording.has("packed") or not OpenTurnStore.hash_ok(recording): return _fail(400, "invalid_recording")
 	if not _hands_off(recording): return _fail(409, "source_recording_mismatch")
 	_acknowledge(player, int(body.base_revision))
-	var turn_id := OpenTurns.turn_id(0, stage_index, turn)
+	var turn_id := OpenTurns.turn_id(branch, stage_index, turn)
 	var closes: bool = recording.role == "b" and recording.completed == true
 	if closes:
 		var flat: Variant = body.get("checkpoint")
 		var names: Array = stage.map(func(item: Dictionary) -> String: return item.hash) + [recording.recording_hash]
 		if not flat is Dictionary or flat.has("proof") or flat.previous_checkpoint_hash != checkpoint.checkpoint_hash or not Canonical.same(flat.turn_hashes, names): return _fail(400, "invalid_checkpoint")
 		if (int(flat.get("schema_version", 0)) != 9 or flat.get("next_first_slot") != ("p0" if recording.player_slot == "p1" else "p1")): return _fail(422, "checkpoint_recording_mismatch")
-	# Turn k goes to its fingerprint as turn k+1 is accepted.
-	if not stage.is_empty(): _stub(stage[-1].hash)
+	# Turn k goes to its fingerprint as turn k+2 is accepted (an agreed redo needs the memory of the turn it takes back),
+	# and every turn but the closing one as the stage closes.
+	if closes and not stage.is_empty(): _stub(stage[-1].hash)
+	if stage.size() >= 2: _stub(stage[-2].hash)
 	revision += 1
 	rows[recording.recording_hash] = recording.duplicate(true)
 	stage.append({"turn_id": turn_id, "player": player, "revision": revision, "hash": recording.recording_hash})
 	var pair_id: Variant = null
 	if closes:
-		pair_id = "p0-%d" % stage_index
-		pairs[pair_id] = {"pair_id": pair_id, "branch": 0, "stage_index": stage_index, "a": OpenTurnStore.strip(rows[stage[0].hash]), "b": OpenTurnStore.strip(recording), "checkpoint": body.checkpoint.duplicate(true)}
+		pair_id = "p%d-%d" % [branch, stage_index]
+		pairs[pair_id] = {"pair_id": pair_id, "branch": branch, "stage_index": stage_index, "a": OpenTurnStore.strip(rows[stage[0].hash]), "b": OpenTurnStore.strip(recording), "checkpoint": body.checkpoint.duplicate(true)}
 		completed.append(pair_id)
 		checkpoint = body.checkpoint.duplicate(true)
 		closing = {"hash": recording.recording_hash, "revision": revision, "reader": guest if player == host else host}
 		stage = []
 		stage_index += 1
 	var receipt := {"schema_version": 2, "room_id": room_id, "idempotency_key": body.idempotency_key, "request_hash": Coordinator._request_hash("turns", body),
-		"operation": "turns", "accepted_revision": revision, "branch": 0, "stage_index": stage_index - 1 if closes else stage_index,
+		"operation": "turns", "accepted_revision": revision, "branch": branch, "stage_index": stage_index - 1 if closes else stage_index,
 		"stage_id": str(level.stages[stage_index - 1 if closes else stage_index].id), "turn_id": turn_id, "recording_hash": recording.recording_hash,
 		"pair_id": pair_id, "checkpoint_hash": checkpoint.checkpoint_hash}
 	receipts[body.idempotency_key] = receipt
 	full_after_turn.append(rows.values().filter(func(row: Dictionary) -> bool: return OpenTurnStore.full(row)).size())
 	return _ok({"receipt": receipt, "room": view(player)})
+
+## The stage's latest turn is played again, as an agreed redo leaves the room: a new branch holding the turns before it.
+## Only a stage in play in its first stage is doubled here (no pairs to copy).
+func take_back_latest() -> void:
+	branch += 1
+	revision += 1
+	stage.pop_back()
+	for index in range(stage.size()): stage[index].turn_id = OpenTurns.turn_id(branch, stage_index, index + 1)
 
 func _pair(pair_id: String) -> Dictionary:
 	return _ok(pairs[pair_id].duplicate(true)) if pairs.has(pair_id) else _fail(404, "pair_not_found")
