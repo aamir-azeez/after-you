@@ -256,6 +256,17 @@ func stage_over(stage: String, then: Callable) -> void:
 	_played_out = true
 	_hold_for(_left(cues.held("stage_done", stage)), then)
 
+## The talk about a finished stage is kept as owed from before its first line, so that a level left in the middle of it, for
+## good too, still has it to give. `next`: the checkpoint the stage led to.
+func owe_stage_talk(stage: String, next: String) -> void:
+	if _stage_talk_due(stage): run.seen.mark(_id("after:" + next))
+
+func owes_stage_talk(stage: String, next: String) -> bool:
+	return run.seen.seen(_id("after:" + next)) and _stage_talk_due(stage)
+
+func _stage_talk_due(stage: String) -> bool:
+	return not _left(cues.held("stage_done", stage)).is_empty()
+
 ## The last stage is done and the ending is next.
 func before_ending(then: Callable) -> void:
 	_played_out = true

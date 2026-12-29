@@ -915,6 +915,8 @@ func _show_ready() -> void:
 		return
 	world.present(sim.snapshot(), true)
 	# Solo goes straight on from an opening with a talk into the turn; a room comes back to its own card.
+	# A talk about the stage before, left in the middle for good, waits for Play like one left for the lobby.
+	if not _owed_stage().is_empty(): _talk_waits = true
 	if not _talk_waits and _play_opening(_begin if online_session == null and (level_talk.opens() or level_talk.has_opening()) else _show_ready): return
 	room_page.ready_card()
 	# A tap still waiting keeps its label on the redrawn button.
@@ -1795,7 +1797,7 @@ var _stage_talk: Dictionary = {}
 
 ## Its talk, in its own world, then on to the turn waiting in the next one. False when none was left.
 func _have_stage_talk() -> bool:
-	var left := _stage_talk
+	var left := _stage_talk if not _stage_talk.is_empty() else _kept_stage_talk()
 	if left.is_empty() or str(journey.checkpoint().get("checkpoint_hash", "")) != left.next:
 		_stage_talk = {}
 		return false
@@ -1806,6 +1808,28 @@ func _have_stage_talk() -> bool:
 	world.present(sim.snapshot(), true)
 	level_talk.stage_over(stage_id, _after_stage_talk)
 	return true
+
+## The finished stage whose talk this player is still owed (level_talk.gd owe_stage_talk) while the next one waits: its id
+## and the checkpoint now, or {}.
+func _owed_stage() -> Dictionary:
+	if not level_talk.cues.active(): return {}
+	var now: Dictionary = journey.full_checkpoint() if journey.has_method("full_checkpoint") else journey.checkpoint()
+	var done := int(now.get("stage_index", 0)) - 1
+	if done < 0 or done >= definition.stages.size(): return {}
+	var stage := str(definition.stages[done].id)
+	return {"stage": stage, "checkpoint": now} if level_talk.owes_stage_talk(stage, str(now.get("checkpoint_hash", ""))) else {}
+
+## _stage_talk for a screen that has none, the level having been left: the stage's end, replayed from the proof. {} when
+## no talk is owed.
+func _kept_stage_talk() -> Dictionary:
+	var owed := _owed_stage()
+	if owed.is_empty(): return {}
+	var previous := Registry.previous_checkpoint(chapter_key, owed.checkpoint)
+	var pair := CheckpointPairs.pair(chapter_key, owed.checkpoint, int(owed.checkpoint.stage_index) - 1, 0)
+	if previous.is_empty() or pair.is_empty(): return {}
+	var ended: RefCounted = _simulation.new()
+	if not CheckpointPairs.replay_closing(ended, _simulation, chapter_key, definition, previous, pair).valid: return {}
+	return {"sim": ended, "checkpoint": previous, "next": str(owed.checkpoint.checkpoint_hash)}
 
 func _after_stage_talk() -> void:
 	_stage_talk = {}
@@ -3067,7 +3091,9 @@ func _accept() -> void:
 func _after_accept() -> void:
 	level_talk.keep(str(review.get("recording_hash", "")), _review_said)
 	if journey.chapter_complete(): ending_flow.owe()
-	elif bool(sim.snapshot().get("complete", false)): _stage_talk = {"sim": sim, "checkpoint": checkpoint, "next": str(journey.checkpoint().get("checkpoint_hash", ""))}
+	elif bool(sim.snapshot().get("complete", false)):
+		_stage_talk = {"sim": sim, "checkpoint": checkpoint, "next": str(journey.checkpoint().get("checkpoint_hash", ""))}
+		level_talk.owe_stage_talk(str(review.get("stage_id", "")), _stage_talk.next)
 	# The turn is saved or sent before anyone talks about it, so the friend never waits for that.
 	if bool(sim.snapshot().get("complete", false)): level_talk.stage_over(str(review.get("stage_id", "")), _after_talk)
 	else: _after_talk()
@@ -4268,6 +4294,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not BackLayers.reaches(self): return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		backgrounded = true
+		# The phone may kill the app from here, also over an ending or a card that nothing pauses.
+		_hand_solo_time()
 		if is_instance_valid(soundscape):
 			soundscape.set_backgrounded(true)
 		if is_instance_valid(stick) and (running or mode in PAUSED_FROM):
