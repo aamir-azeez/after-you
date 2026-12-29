@@ -145,5 +145,19 @@ describe("personality on a profile", () => {
     const same = await written("cheery"), changed = await written("curious");
     expect(changed).toBeGreaterThan(same);
   });
+
+  it("leaves a worn look this server doesn't know as it is", async () => {
+    const host = await create(), guest = await create();
+    const current = await room(host, guest);
+    await read(current, host, "calm");
+    const row = (data?: string) => runInDurableObject(env.PLAYERS.getByName(host.player_id), async (_, state) => {
+      if (data !== undefined) state.storage.sql.exec("UPDATE pollen_look SET data=? WHERE id=1", data);
+      return JSON.parse(state.storage.sql.exec<{ data: string }>("SELECT data FROM pollen_look WHERE id=1").one().data) as Record<string, unknown>;
+    });
+    const newer = { ...await row(), look: { hat: "hat.from-a-newer-server" }, revision: 7 };
+    await row(JSON.stringify(newer));
+    await read(current, host, "cheery");
+    expect(await row()).toEqual({ ...newer, talk: "cheery" });
+  });
 });
 

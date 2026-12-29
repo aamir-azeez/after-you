@@ -186,9 +186,11 @@ export function keepTalk(storage: DurableObjectStorage, talk: string | undefined
   if (!listedPersonality(talk) || wornTalk(storage) === talk) return;
   try {
     storage.transactionSync(() => {
-      const current = storedLook(storage);
       ensureTables(storage);
-      storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...current, ...storedBack(storage), talk }));
+      // The row as it stands, not as read here: a look this server doesn't know yet (after a rollback) stays theirs.
+      const row = storage.sql.exec<{ data: string }>("SELECT data FROM pollen_look WHERE id=1").toArray()[0];
+      const kept: unknown = row ? JSON.parse(row.data) : storedLook(storage);
+      if (isObject(kept)) storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...kept, talk }));
     });
   } catch { /* the profile goes without it */ }
 }
