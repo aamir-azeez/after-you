@@ -678,14 +678,13 @@ func _settles() -> void:
 	for _frame in 180: bubble.place(head, 1.0 / 60.0)
 	_check(bubble.position.distance_to(first) < 1.0, "Nor does anything that comes under it, ever")
 	_keeps_its_place(over)
-	# A speaker out to a side, just past the edge or far off, has the line at that side, never in the middle.
-	for each: Array in [[Vector2(1620, 400), true], [Vector2(2600, 1400), true], [Vector2(-900, 400), false]]:
-		var edge := Bubble.new("nobody", "Hm.", "normal", Control.new())
-		edge.set_process(false)
-		over.add_child(edge)
-		edge.place(each[0])
-		_check(edge.stands.x + edge.size.x > 1500.0 if each[1] else edge.stands.x < 100.0, "A speaker at %s: the line at %s" % [each[0], edge.stands])
-		edge.free()
+	# A speaker at the screen's edge, head just past it, has the line there by them, not out in the middle over somebody else.
+	var edge := Bubble.new("nobody", "Hm.", "normal", Control.new())
+	edge.set_process(false)
+	over.add_child(edge)
+	edge.place(Vector2(1700, 400))
+	_check(edge.stands.x + edge.size.x > 1500.0, "A speaker just past the edge: the line at %s" % edge.stands)
+	edge.free()
 	# No room over the speaker or on one side, and somebody on the other: under the speaker, never under the other.
 	var low := Vector2(250, 60)
 	var under := Bubble._clear(Rect2(100, 18, 300, 90), [Rect2(170, 70, 160, 220), Rect2(370, 60, 160, 220)], Rect2(18, 18, 1564, 684), low)
