@@ -47,6 +47,7 @@ func _run() -> void:
 	_same_clear_as_keepsakes()
 	_existing_players()
 	_full_journey()
+	_hostable()
 	_versions()
 	_journals()
 	_joining()
@@ -352,6 +353,15 @@ func _full_journey() -> void:
 	_check(Unlocks.open(paid, _from(earned, {}, true)), "With Full Journey it is open")
 	var early := _from([], {}, true)
 	_check(not Unlocks.open(paid, early) and Unlocks.reason(paid, early) == PlayerCopy.CHAPTER_LOCKED % Unlocks.title(Unlocks.opens_after(paid)), "Full Journey alone does not open a chapter the chain has not reached")
+
+## The number Settings says follows the chapter list: a chapter sold for Full Journey or Fruits leaves the free count.
+func _hostable() -> void:
+	var free := chain.filter(func(key: String) -> bool: return not Registry.descriptor(key).premium and Index.data(key).unlock.is_empty())
+	_check(Unlocks.hostable_count(true) == chain.size(), "Full Journey hosts every chapter of the chain")
+	_check(Unlocks.hostable_count(false) == free.size() and free.size() > 0 and free.size() < chain.size(), "Without it, the chapters nothing sells")
+	Unlocks.prices_override = {str(free[0]).get_slice("@", 0): 3}
+	_check(Unlocks.hostable_count(false) == free.size() - 1 and Unlocks.hostable_count(true) == chain.size(), "A Fruit price takes a chapter out of the free count alone")
+	Unlocks.prices_override = {}
 
 ## An earlier version of a chapter counts for the one in the game: Hard marks
 ## and rooms kept under its key.

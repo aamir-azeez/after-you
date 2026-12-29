@@ -2189,9 +2189,9 @@ const MAIN_F64C9883094A := "Before checking hosting access, create or recover yo
 # Check hosting access — body text
 const MAIN_65352AE6EE21 := "Checking this identity’s Full Journey purchase with the server."
 # Hosting access result — body text
-const MAIN_632FFB4BA5D4 := "All eight islands can be hosted. Your invited friend can join your hosted islands without purchasing."
+const MAIN_632FFB4BA5D4 := "All %d islands can be hosted. Your invited friend can join your hosted islands without purchasing."
 # Hosting access result — body text
-const MAIN_5DCCD071AE03 := "No Full Journey unlock found for this identity. The three introductory islands can be hosted. If you have just bought or restored, wait a while and check again."
+const MAIN_5DCCD071AE03 := "No Full Journey unlock found for this identity. The %d introductory islands can be hosted. If you have just bought or restored, wait a while and check again."
 # Hosting access result — heading / label
 const MAIN_618916283742 := "The host access is not checked."
 # Hosting access result — body text
@@ -4055,6 +4055,8 @@ const FORMAT_TOKENS := {
 	"journey.dropped_friend" + SOLO: ["%s", "%s"],
 	"subscription.monthly": ["%s"],
 	"subscription.yearly": ["%s"],
+	"main.632ffb4ba5d4": ["%d"],
+	"main.5dccd071ae03": ["%d"],
 	"objective_panel.e08ff54fb4f9": ["%d", "%d"],
 	"objective_panel.0d1ab3f4b1af": ["%.1f", "%.1f"],
 	"relay_preview.ef61644814da": ["%d"],

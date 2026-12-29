@@ -50,6 +50,7 @@ const DeletedAsk = preload("res://services/deleted_identity_ask.gd")
 const Typed = preload("res://services/typed_values.gd")
 const DeletedStores = preload("res://services/deleted_identity_stores.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
+const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const CREAM := UiTokens.CREAM
 const MUTED := Color("9dbeb4")
@@ -191,11 +192,11 @@ func show_hosting_access(detail: VBoxContainer, response: Dictionary) -> void:
 	var elsewhere := false
 	if verified and data.full_journey:
 		items.append(SettingsKit.detail_text("Full Journey confirmed",true))
-		items.append(SettingsKit.detail_text(PlayerCopy.MAIN_632FFB4BA5D4))
+		items.append(SettingsKit.detail_text(PlayerCopy.MAIN_632FFB4BA5D4 % ChapterUnlocks.hostable_count(true)))
 	elif verified:
 		items.append(SettingsKit.detail_text("Introductory hosting",true))
 		if host._play_store_enabled():
-			items.append(SettingsKit.detail_text(PlayerCopy.MAIN_5DCCD071AE03))
+			items.append(SettingsKit.detail_text(PlayerCopy.MAIN_5DCCD071AE03 % ChapterUnlocks.hostable_count(false)))
 		else:
 			elsewhere = true
 	else:
