@@ -927,7 +927,7 @@ func letter_button(chapter_key: String, open: Callable, readable: bool) -> Butto
 
 ## The chapter's letter over the dimmed world; Back runs `back`. `names` (a
 ## friends room's) is {"to": the player's name, "from": the friend's name}: the
-## greeting and address say "To <to>" and the friend signs under the sign-off.
+## greeting and address say "To <to>" (a story letter keeps its own) and the friend signs under the sign-off.
 ## A missing name leaves the letter's own words. "called": what it calls the pips (services/cast_names.gd called()).
 func show_letter(title: String, chapter_key: String, back: Callable, names: Dictionary = {}) -> void:
 	var letter := LetterView.new()
@@ -942,7 +942,8 @@ static func with_names(letter: Dictionary, names: Dictionary) -> Dictionary:
 	var from := str(names.get("from", "")).strip_edges()
 	if not to.is_empty():
 		out.greeting = PlayerCopy.LETTER_GREETING_NAMED % to
-		out.to = PlayerCopy.LETTER_TO_NAMED % to
+		# A story letter's envelope is in its writer's words, with the names already in it.
+		if not out.has("to"): out.to = PlayerCopy.LETTER_TO_NAMED % to
 	# A story letter is signed by who wrote it; only one from "the other pip" takes the friend's name.
 	if not from.is_empty() and out.get("friend_signs", true): out.from = from
 	return out
