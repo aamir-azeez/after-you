@@ -48,8 +48,10 @@ const PAGE_UP := [-2.86, 2.27, 0.05]
 const PAGE_SIZE := 1.6
 const PAD := [-3.1, 2.0, -0.06]
 const LID := [-3.1, 2.03, -0.06]
-## A spot low in front.
-const HELD_OUT := [-3.12, 2.32, -0.35]
+## Low in front of the second pip, a step from the keeper: what that pip hands him starts here.
+const HELD_OUT := [-3.04, 2.34, -0.55]
+## Beside the first pip, on its camera side.
+const LID_OUT := [-3.66, 2.5, -1.15]
 
 const DATA := {
 	"cast": {"holds": "", "fallback": "p0"},
@@ -95,8 +97,8 @@ const DATA := {
 		{"do": "wait", "time": 3.2},
 		# From the front, for a talk looks from where the view before it does: so nobody there hides behind another.
 		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "orbit": FRONT, "tilt": 22.0, "time": 1.4},
-		{"do": "walk", "who": "carrier", "to": WEST_NEAR, "speed": 1.2, "together": true},
-		{"do": "walk", "who": "other", "to": WEST_FAR, "speed": 1.2},
+		{"do": "walk", "who": "carrier", "to": WEST_FAR, "speed": 1.2},
+		{"do": "walk", "who": "other", "to": WEST_NEAR, "speed": 1.2},
 		{"do": "face", "who": "carrier", "toward": STEPS},
 		{"do": "face", "who": "other", "toward": STEPS},
 		{"do": "wait", "time": 0.8},
@@ -165,7 +167,7 @@ const DATA := {
 		{"do": "wait", "time": 1.0},
 		{"do": "talk_on"},
 		{"do": "prop", "id": "lid", "show": true},
-		{"do": "prop", "id": "lid", "to": HELD_OUT, "time": 1.2, "arc": 0.3},
+		{"do": "prop", "id": "lid", "to": LID_OUT, "time": 1.2, "arc": 0.3},
 		{"do": "wait", "time": 1.8},
 		{"do": "talk_on", "asked": true},
 		{"do": "wait", "time": 1.6},
