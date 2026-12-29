@@ -401,12 +401,16 @@ func _hold_talk(held: bool) -> void:
 	if is_instance_valid(talk.get("shot")): talk.shot.set_process(not held)
 
 ## Back during the scene: ends it where it is (a first viewing is not marked
-## seen, so it stays a must-watch). True when a scene was playing; a talk on its way to one is paused instead.
+## seen, so it stays a must-watch). A first viewing of a finale still owed goes to the chapter's page instead, so it stays owed.
+## True when a scene was playing; a talk on its way to one is paused instead.
 func back() -> bool:
 	if not playing() or _falling(): return false
 	if _player.talking(): return false
 	# Out of a film inside a talk by way of its black.
 	if is_instance_valid(_curtain): _player.skip()
+	elif not _player.skippable and owed() and host.has_method("_hold_finale"):
+		abandon()
+		host._hold_finale()
 	else: _player.stop()
 	return true
 

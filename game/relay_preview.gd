@@ -853,6 +853,8 @@ func _opening_over(then: Callable) -> void:
 func _show_ready() -> void:
 	refresh_flow.forget_owed_redraw()
 	if level_talk.talking(): level_talk.abandon()
+	# A scene held for that talk goes with it, and plays from the top when it is due again.
+	ending_flow.abandon()
 	if _journal_loader != null or _world_building:
 		_show_journal_loading()
 		return
@@ -1068,8 +1070,9 @@ func _waiting_partner_name(room: Dictionary) -> String:
 var _pollen_seen: Dictionary = {}
 ## () -> {server, owner} of the signed-in player (Main._names_scope), the solo end card's XP row reads its level rules with.
 var pollen_scope: Callable
-## (level id, finish id, its catches) -> String, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear) and
-## returns the run id its XP is kept under ("" for the chapter's first clear, when the server does not count finish ids).
+## (level id, finish id, its catches) -> String, the level's own account (presentation/level_account.gd): claims a chapter finished solo at once
+## (services/pollen_client.gd note_solo_clear) and returns the run id its XP is kept under ("" for the chapter's first clear, when the server
+## does not count finish ids).
 var solo_finished: Callable
 
 ## The signed-in player of a solo level, or null: made on first use, so a level that asks the server for nothing has none.
@@ -1085,7 +1088,7 @@ func player_scope() -> Dictionary:
 ## Whose credits this screen shows: the room's player, or a solo game's signed-in player; {} when there is none.
 func _pollen_scope() -> Dictionary:
 	if online_session != null: return online_session.nickname_scope() if online_session.has_method("nickname_scope") else {}
-	return pollen_scope.call() if pollen_scope.is_valid() else {}
+	return pollen_scope.call() if pollen_scope.is_valid() else player_scope()
 func _add_pollen_line(parent: Container, receipt: Dictionary = {}, whole_game: bool = false) -> void:
 	var scope := _pollen_scope()
 	if scope.is_empty() or (online_session != null and not journey.pending().is_empty()): return
@@ -3130,7 +3133,12 @@ func _accept() -> void:
 
 func _after_accept() -> void:
 	level_talk.keep(str(review.get("recording_hash", "")), _review_said)
-	if journey.chapter_complete(): ending_flow.owe()
+	if journey.chapter_complete():
+		ending_flow.owe()
+		# Solo, the stamp and the reward are kept before any talk: leaving during it loses neither.
+		if online_session == null:
+			StampBook.finished(chapter_key, _ending_due)
+			if _ending_due: _claim_solo_finish()
 	elif bool(sim.snapshot().get("complete", false)):
 		_stage_talk = {"sim": sim, "checkpoint": checkpoint, "next": str(journey.checkpoint().get("checkpoint_hash", ""))}
 	# The turn is saved or sent before anyone talks about it, so the friend never waits for that.
@@ -3692,9 +3700,17 @@ func _go_on_to_finale() -> void:
 		child.queue_free()
 	_show_completed()
 
+## Android Back in a finale still owed: the finished chapter's page, the finale still to come (ending_flow.gd back).
+func _hold_finale() -> void:
+	_talk_waits = true
+	_show_ready()
+
 ## A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
 func _claim_solo_finish() -> void:
-	if online_session != null or not solo_finished.is_valid() or _finish_claimed: return
+	if online_session != null or _finish_claimed: return
+	# Home is gone once the level is open, so the level's own account keeps and sends it.
+	if not solo_finished.is_valid() and player_account() != null: solo_finished = player_host.note_solo_clear
+	if not solo_finished.is_valid(): return
 	_hand_solo_time()
 	var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id, ability_turn.solo_catches())
 	_finish_as_chapter = kept is String and str(kept).is_empty()

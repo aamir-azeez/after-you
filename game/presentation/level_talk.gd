@@ -154,6 +154,8 @@ const TICK_RATE := 30
 ## A replayed turn's bubbles still to come, and whether that turn has a note.
 var _again: Array = []
 var _noted := false
+## The note of the turn that plays back ({} none): its "tempers" and "me".
+var _as_then := {}
 ## Another turn was shown since this one was last played.
 var _away := false
 ## How many stage talks stay owed at once, over every level and room.
@@ -537,7 +539,14 @@ func _their_due(line: Dictionary) -> void:
 func _say_replayed(line: Dictionary) -> void:
 	if PlaybackPace.of(host.world) > 1.0: bubbles.drop_waiting()
 	bubbles.replayed = true
+	var tempers := _tempers
+	var me := _me
+	if not _as_then.is_empty():
+		_tempers = _as_then.tempers
+		_me = _as_then.me
 	_say(line)
+	_tempers = tempers
+	_me = me
 	bubbles.replayed = false
 
 ## A friend's turn with no note keeps what its replay said, once all of it was shown.
@@ -560,9 +569,8 @@ func _replay(recording_hash: String) -> void:
 	var note := notes.of(recording_hash)
 	_again = note.get("said", []).duplicate()
 	_noted = not note.is_empty()
-	if note.is_empty(): return
-	_tempers = note.tempers
-	_me = note.me
+	# Who talked how then, for its replayed lines only: a live line beside it keeps today's.
+	_as_then = note
 
 ## One tick of the saved turn as it plays again.
 func replayed(tick: int) -> void:
