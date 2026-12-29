@@ -78,7 +78,7 @@ func header_action() -> Control:
 	return button
 
 func _open_board() -> void:
-	if view_board.is_valid(): view_board.call(_picture_key())
+	if view_board.is_valid(): view_board.call(level_key())
 
 func backdrop() -> Control:
 	_backdrop = Backdrop.new()
@@ -123,7 +123,7 @@ func _render() -> void:
 	# The full page (Pollen card too) stays tight so it still fits; the roomy gaps only where there is space.
 	var roomy: bool = not short and not (show_pollen and not paid.lines.is_empty())
 	set_title("", "")
-	if is_instance_valid(_backdrop): _backdrop.show_chapter(_picture_key())
+	if is_instance_valid(_backdrop): _backdrop.show_chapter(level_key())
 	var title := Kit.text(DuelModel.result_title(view, name_of), 46 if not short else 40, UiTokens.CREAM, true)
 	title.name = "DuelResultHeadline"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -224,8 +224,17 @@ func _people() -> Control:
 		for person: Dictionary in people: person.merge(people_state.call(person), true)
 	return PeopleStrip.build(people, person_add, person_view, 330.0 if compact else 400.0)
 
+## The panels and buttons in view, in one global rect: what the stamp landing stands clear of.
+func shown_rect() -> Rect2:
+	var shown := Rect2()
+	for node: Node in _column.find_children("*", "Control", true, false):
+		if (node is PanelContainer or node is Button) and (node as Control).is_visible_in_tree() and not node.is_queued_for_deletion():
+			var rect := (node as Control).get_global_rect()
+			shown = shown.merge(rect) if shown.has_area() else rect
+	return shown
+
 ## The bundled chapter whose picture shows behind the result: the board's own version, as duels_flow.gd opens it.
-func _picture_key() -> String:
+func level_key() -> String:
 	var key := Runs.chapter_of(str(view.get("board", "")))
 	return key if not key.is_empty() else str(view.chapter)
 
@@ -268,7 +277,7 @@ func _card(index: int, won: bool) -> Control:
 		middle.add_child(stack)
 	column.add_child(middle)
 	# Stages, not turns: two turns make a stage, as the board's stage dots count them.
-	column.add_child(Kit.stage_line(int(lane.played) / 2, int(lane.total) / 2, _picture_key(), 340.0 if not compact else 290.0))
+	column.add_child(Kit.stage_line(int(lane.played) / 2, int(lane.total) / 2, level_key(), 340.0 if not compact else 290.0))
 	return card
 
 ## What a pip of side `index` calls when tapped: slot -> the overview, or no tap without a flow to open it.

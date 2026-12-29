@@ -3805,15 +3805,9 @@ var _stamp_here := false
 
 ## A card drawn again before the thump starts the landing over, so it is never lost half way.
 func _add_stamp() -> void:
-	var held := overlay.get_node_or_null("StampLanding") if is_instance_valid(overlay) else null
-	if mode != "complete" or not is_instance_valid(overlay) or (held != null and not held.is_queued_for_deletion()): return
-	var fresh := not _solo_replay_only and StampBook.due(chapter_key)
-	if not fresh and not _stamp_here: return
-	var landing := StampLanding.new(chapter_key.get_slice("@", 0), title_font, fresh, bool(settings.get("reduced_motion", false)), soundscape)
-	landing.landed.connect(func() -> void:
-		_stamp_here = true
-		StampBook.landed(chapter_key))
-	overlay.add_child(landing)
+	if mode != "complete" or not is_instance_valid(overlay) or _solo_replay_only: return
+	var landing := StampLanding.offer(overlay, chapter_key, title_font, bool(settings.get("reduced_motion", false)), soundscape, _stamp_here)
+	if landing != null: landing.landed.connect(func() -> void: _stamp_here = true)
 
 ## The player's worn Bell sound (services/outfit.gd bell_sound), once per
 ## visit to this screen, BELL_AFTER seconds after the end card of a chapter
