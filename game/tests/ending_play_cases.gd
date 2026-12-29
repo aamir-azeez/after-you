@@ -382,7 +382,7 @@ func _room_stage_talk() -> void:
 			screen._process(0.1)
 			if is_instance_valid(screen.level_talk.shot): screen.level_talk.shot._process(0.1)
 			await process_frame
-		_check(screen.mode == "watch", "room talk: then the friend's turn (%s)" % screen.mode)
+		_check(screen.mode == "play" and str(screen.sim.snapshot().stage_id) != done and int(screen.sim.tick) == 0, "room talk: then the next stage starts (%s)" % screen.mode)
 	await _close(screen)
 	TalkScript.folder = TalkScript.FOLDER
 	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
