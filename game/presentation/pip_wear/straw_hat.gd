@@ -1,5 +1,5 @@
 extends RefCounted
-## Straw hat (hat): brim, crown, band and ribbon tail on the head. The leaf
+## Straw hat (hat): brim, crown and band on the head. The leaf
 ## sits higher while it is worn (descriptor "leaf_lift"). One baked mesh, one
 ## draw call.
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
@@ -8,7 +8,6 @@ const STRAW := Color("e9cd8c")
 const STRAW_RIM := Color("dcbc76")
 const STRAW_CROWN := Color("efd597")
 const BAND := Color("e57668")
-const TAIL := Color("e48f84")
 const AT := Vector3(0.045, 0.262, -0.035)
 const TURN := Vector3(-0.07, 0.0, -0.1)
 
@@ -22,6 +21,5 @@ static func _build() -> Mesh:
 	parts.ring(STRAW_RIM, Vector3.ZERO, 0.32, 0.35, Vector3(1, 0.5, 1), Vector3.ZERO, 24, 4)
 	parts.cylinder(STRAW_CROWN, Vector3(0, 0.036, 0), 0.19, 0.066, 0.18, Vector3.ZERO, 16)
 	parts.cylinder(BAND, Vector3(0, 0.03, 0), 0.197, 0.042, -1.0, Vector3.ZERO, 16)
-	parts.blob(TAIL, Vector3(0.12, 0.02, 0.15), Vector3(0.035, 0.012, 0.06), Vector3(0.3, 0.5, 0.4))
 	parts.pop()
 	return parts.commit()
