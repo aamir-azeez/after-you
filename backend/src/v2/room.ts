@@ -57,6 +57,7 @@ import { partnerLease, type PartnerLease, type RoomPair } from "../presence";
 import { observeRoom, pushRoomIndex } from "../room-index-sync";
 import { liveRecipient, liveRoomHint, type LiveHint, type LiveRoomMembers, type PartnerHint } from "../live";
 import { clearMemberNames, eraseMemberName, memberName, recordMemberName } from "../display-names";
+import { erasePersonality, partnerPersonalityField, recordPersonality } from "../member-personality";
 import { clearPollenRoom, completionFacts, memberUntil, partnerFacts, recordMember, recordTurnFacts, stagePaid, turnFacts, type PollenMember, type TurnFacts } from "../pollen/turn-facts";
 import { backItemsOn, fishPayOn, stagePayOn } from "../pollen/features";
 import { clearLooks, eraseMemberLook, eraseTurnLooksOf, memberLook, recordMemberLook, recordTurnLook, turnLooks } from "../pollen/room-looks";
@@ -140,8 +141,8 @@ export type CommittedV2 = MutationV2 & { pollen_facts?: TurnFacts; board_looks?:
  * `packs`: the member's phone draws pack faces; without it, faces and tracks carry each pack face's
  * everyday stand-in (end-reactions.ts shownFace). It adds no field of its own.
  */
-export type Beside = { faces?: boolean; names?: boolean; tracks?: boolean; looks?: boolean; packs?: FaceVersion; packed?: boolean; chat?: boolean; typed?: number; abilities?: boolean };
-type BesideFields = { end_reactions?: EndReactionsView; partner_name?: string | null; run_reactions?: RunReactionsView; partner_look?: Look; turn_looks?: Record<string, Look>; packed_recordings?: true; chat_room?: true; typed_chat?: TypedChatView; ability_set?: 2 };
+export type Beside = { faces?: boolean; names?: boolean; tracks?: boolean; looks?: boolean; packs?: FaceVersion; packed?: boolean; chat?: boolean; typed?: number; abilities?: boolean; personality?: boolean };
+type BesideFields = { end_reactions?: EndReactionsView; partner_name?: string | null; run_reactions?: RunReactionsView; partner_look?: Look; turn_looks?: Record<string, Look>; packed_recordings?: true; chat_room?: true; typed_chat?: TypedChatView; ability_set?: 2; partner_personality?: string };
 /**
  * What the Worker learnt of a typed message before the room (typed-chat-routes.ts): the sender's age answer, the strict
  * filter's answer, and the meaning check's (`checked`), with `checkWanted` when a check could run now.
@@ -168,7 +169,7 @@ export type PairV2 = { pair_id: string; branch: number; stage_index: number; a: 
  * `post_run`, `note_duel` and `run_ticks`: the route's leaderboards, duels and PLAYER_STATS switches, so the room makes only the hooks the route will send.
  */
 export type TurnAsk = {
-  safety_token?: string; history?: HistorySupport; beside: Beside; name?: string | null; pollen?: PollenMember; look?: Look; face_packs?: string[];
+  safety_token?: string; history?: HistorySupport; beside: Beside; name?: string | null; pollen?: PollenMember; look?: Look; personality?: string; face_packs?: string[];
   device_hash: string; compressed: boolean; access_checked?: boolean; post_run: boolean; note_duel: boolean; run_ticks?: boolean;
 };
 /**
@@ -893,7 +894,7 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** A room view with what the member asked for beside it (Beside). */
   private withBeside(view: RoomSnapshotV2, state: RoomStateV2, player: string, wanted: Beside): RoomSnapshotV2 {
-    return wanted.faces || wanted.names || wanted.tracks || wanted.looks || wanted.packed || wanted.chat || wanted.abilities || wanted.typed !== undefined ? { ...view, ...this.beside(state, player, wanted) } : view;
+    return wanted.faces || wanted.names || wanted.tracks || wanted.looks || wanted.packed || wanted.chat || wanted.abilities || wanted.personality || wanted.typed !== undefined ? { ...view, ...this.beside(state, player, wanted) } : view;
   }
   /** The optional fields a room read or a turn reply carries beside the room. */
   private beside(state: { host_id: string; guest_id: string | null }, player: string, wanted: Beside): BesideFields {
@@ -906,6 +907,7 @@ export class RoomV2 extends DurableObject<Env> {
       ...(wanted.packed && packedRoom(this.ctx.storage) ? { packed_recordings: true as const } : {}),
       ...(wanted.chat && this.chatOn() ? { chat_room: true as const } : {}),
       ...this.abilityWord(state, player, wanted),
+      ...(wanted.personality && partner !== null ? partnerPersonalityField(this.ctx.storage, this.seatOf(state, partner)) : {}),
       ...(wanted.typed !== undefined && flags.typedChat(this.env) ? { typed_chat: typedChatView(this.ctx.storage, this.seatOf(state, player), wanted.typed, Date.now())! } : {}) };
   }
   private write(state: RoomStateV2): void {
@@ -920,8 +922,9 @@ export class RoomV2 extends DurableObject<Env> {
    * `packedReader`: the host's phone reads packed recordings (v2/packed-rooms.ts).
    * `abilityReader`: the host's phone reads the second set of abilities (v2/ability-rooms.ts).
    * `masks`, `publicFacts`: a match queue room's stand-ins and what the queue knew of the pair (v2/public-room.ts).
+   * `personality`: the host's header as sent (member-personality.ts recordPersonality).
    */
-  initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false, masks?: string[], publicFacts?: PublicRoomFacts, chatReader = false, abilityReader = false): Outcome<RoomSnapshotV2> {
+  initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false, masks?: string[], publicFacts?: PublicRoomFacts, chatReader = false, abilityReader = false, personality?: string): Outcome<RoomSnapshotV2> {
     let selected;
     try { selected = chapter(requestedChapter); } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
     if (simulationVersion !== undefined && (!Number.isInteger(simulationVersion) || simulationVersion === selected.simulation_version || !(selected.supported_simulation_versions ?? []).includes(simulationVersion))) return fail(422, "unsupported_simulation_version");
@@ -956,6 +959,7 @@ export class RoomV2 extends DurableObject<Env> {
       recordMemberName(this.ctx.storage, host, name);
       recordMember(this.ctx.storage, host, pollen);
       recordMemberLook(this.ctx.storage, host, look);
+      recordPersonality(this.ctx.storage, "host", personality);
     });
     return ok(this.view(state, host));
   }
@@ -1080,7 +1084,7 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** `hardClient`: the joining phone plays hard rooms (X-AfterYou-Hard-Mode). `name`, `pollen` and `look`: as in initialize, for a member who joins or returns.
    * `open`: the level ids the joining phone has open (chapter-unlocks.ts); a new guest whose list leaves out this room's chapter is refused. */
-  async join(player: string, invite: string, supportedVersions?: number[], hardClient = false, name?: string | null, pollen?: PollenMember, look?: Look, open?: string[], packedReader = false, chatReader = false, abilityReader = false): Promise<Outcome<RoomSnapshotV2>> {
+  async join(player: string, invite: string, supportedVersions?: number[], hardClient = false, name?: string | null, pollen?: PollenMember, look?: Look, open?: string[], packedReader = false, chatReader = false, abilityReader = false, personality?: string): Promise<Outcome<RoomSnapshotV2>> {
     const observed = this.stored();
     if (observed && equalHash(observed.invite_code, invite) && player !== observed.host_id && await interactionBlocked(this.env, observed.host_id, player)) return fail(403, "player_blocked");
     // A public duel side's second player: its board marks their seat entered first (duels/public-rooms.ts), asked once, before the transaction.
@@ -1097,7 +1101,7 @@ export class RoomV2 extends DurableObject<Env> {
     if (joinNeeds(selected, state.simulation_version).some(needed => !supportedVersions?.includes(needed))) return fail(422, "unsupported_simulation_version");
     // A phone that would offer retries never joins a hard room.
     if (!hardClient && this.hard.run(this.ctx.storage)) return fail(409, "hard_mode_client_required");
-    if (this.member(state, player)) { recordMemberName(this.ctx.storage, player, name); recordMember(this.ctx.storage, player, pollen); recordMemberLook(this.ctx.storage, player, look); return ok(this.view(state, player)); }
+    if (this.member(state, player)) { recordMemberName(this.ctx.storage, player, name); recordMember(this.ctx.storage, player, pollen); recordMemberLook(this.ctx.storage, player, look); recordPersonality(this.ctx.storage, this.seatOf(state, player), personality); return ok(this.view(state, player)); }
     if (Date.parse(state.invite_expires_at) < Date.now()) return fail(410, "invite_expired");
     if (state.guest_id) return fail(409, "room_full");
     if (!chapterOpen(state.level_id, open)) return fail(403, CHAPTER_NOT_OPEN);
@@ -1110,6 +1114,7 @@ export class RoomV2 extends DurableObject<Env> {
     recordMemberName(this.ctx.storage, player, name);
     recordMember(this.ctx.storage, player, pollen);
     recordMemberLook(this.ctx.storage, player, look);
+    recordPersonality(this.ctx.storage, "guest", personality);
     recordRemoteRoomActivity(this.ctx.storage, player, state.host_id, state.guest_id);
     if (state.a_turn_id) queueTurnHint(this.ctx.storage, this.env, "relay", state, state.host_id, player);
     await scheduleGameplayNotifications(this.ctx.storage);
@@ -1305,11 +1310,11 @@ export class RoomV2 extends DurableObject<Env> {
    * retried commit too. Undefined writes and returns nothing more.
    * `look`: the member's look while looks are on, kept as theirs and as this turn's own look (pollen/room-looks.ts).
    */
-  async commit(player: string, value: unknown, beside: Beside = {}, name?: string | null, pollen?: PollenMember, look?: Look): Promise<Outcome<CommittedV2>> {
+  async commit(player: string, value: unknown, beside: Beside = {}, name?: string | null, pollen?: PollenMember, look?: Look, personality?: string): Promise<Outcome<CommittedV2>> {
     // A duel room's turn tells the partner once, after the duel has it (duels/news.ts sendTurnHints).
     let held: PartnerHint | null = null;
     const hold = duelLink(this.ctx.storage) ? (hint: PartnerHint) => { held = hint; } : undefined;
-    const outcome = await this.commitTurn(player, value, name, pollen, look, hold, beside.chat === true);
+    const outcome = await this.commitTurn(player, value, name, pollen, look, hold, beside.chat === true, personality);
     if (!outcome.ok) return outcome;
     const facts = pollen !== undefined && outcome.value.receipt.recording_hash ? turnFacts(this.ctx.storage, outcome.value.receipt.recording_hash) : null;
     const finished = outcome.value.room;
@@ -1320,7 +1325,7 @@ export class RoomV2 extends DurableObject<Env> {
       ...(link ? { duel_link: link, duel_progress: this.duelProgress(finished) } : {}),
       // A duel room's turn while looks are on: both members' looks now, host first, for the duel's side (duels/model.ts).
       ...(link && look !== undefined ? { duel_looks: pairLooks(this.ctx.storage, finished.host_id, finished.guest_id) } : {}) };
-    if (!(beside.faces || beside.names || beside.tracks || beside.looks || beside.packed || beside.chat || beside.typed !== undefined)) return Object.keys(extra).length ? ok<CommittedV2>({ ...outcome.value, ...extra }) : outcome;
+    if (!(beside.faces || beside.names || beside.tracks || beside.looks || beside.packed || beside.chat || beside.personality || beside.typed !== undefined)) return Object.keys(extra).length ? ok<CommittedV2>({ ...outcome.value, ...extra }) : outcome;
     const state = this.stored();
     return state ? ok<CommittedV2>({ ...outcome.value, ...this.beside(state, player, beside), ...extra }) : outcome;
   }
@@ -1356,7 +1361,7 @@ export class RoomV2 extends DurableObject<Env> {
         if (age === null || age >= HOST_ACCESS_FRESH_MS) return ok({ access: { host_id: host, age } });
         if (!await this.env.PLAYERS.getByName(player).authorize(ask.device_hash, false, undefined)) return fail(401, "identity_unavailable");
       }
-      const committed = await this.commit(player, input, ask.beside, ask.name, ask.pollen, ask.look);
+      const committed = await this.commit(player, input, ask.beside, ask.name, ask.pollen, ask.look, ask.personality);
       if (!committed.ok) return committed;
       const { pollen_facts, board_looks, duel_link, duel_progress, duel_looks, duel_partner_hint, ...reply } = committed.value;
       const hooks = await this.turnHooks(ask, reply, duel_link ?? null, board_looks, duel_looks, duel_progress);
@@ -1409,7 +1414,7 @@ export class RoomV2 extends DurableObject<Env> {
     const read = await this.pairRecording(player, id);
     return read.ok ? ok(await encodeReply(read.value, player, compressed)) : read;
   }
-  private async commitTurn(player: string, value: unknown, name?: string | null, pollen?: PollenMember, look?: Look, hold?: (held: PartnerHint) => void, chatAsked = false): Promise<Outcome<MutationV2>> {
+  private async commitTurn(player: string, value: unknown, name?: string | null, pollen?: PollenMember, look?: Look, hold?: (held: PartnerHint) => void, chatAsked = false, personality?: string): Promise<Outcome<MutationV2>> {
     try {
       const input = object(value);
       const raw = object(input.recording);
@@ -1528,6 +1533,7 @@ export class RoomV2 extends DurableObject<Env> {
         recordRunReactions(this.ctx.storage, turn_id, recording.recording_hash, player, track);
         recordMemberName(this.ctx.storage, player, name);
         { recordMemberLook(this.ctx.storage, player, look); recordTurnLook(this.ctx.storage, recording.recording_hash, player, look); }
+        recordPersonality(this.ctx.storage, this.seatOf(state, player), personality);
         if (recording.role === "a") {
           state.a_turn_id = turn_id;
           if (open) state.open_stage = { passes: [] };
@@ -1931,6 +1937,7 @@ export class RoomV2 extends DurableObject<Env> {
       eraseRunReactionsOf(this.ctx.storage, player);
       eraseTypedChatOf(this.ctx.storage, this.seatOf(state, player));
       eraseMemberName(this.ctx.storage, player);
+      erasePersonality(this.ctx.storage, this.seatOf(state, player));
       eraseMemberLook(this.ctx.storage, player);
       eraseTurnLooksOf(this.ctx.storage, player);
       recordDeparture(this.ctx.storage, player);

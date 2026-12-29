@@ -39,6 +39,8 @@ const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const Personality = preload("res://services/personality.gd")
+const PERSONALITY_KEY := "partner_personality"
 ## Open turns fingerprints (WIRE.md section 4): an open turns room's view. Earlier
 ## turns of the stage are hashes, the newest and a closing turn come in full, and
 ## this phone plays and checks over its own copies (services/open_turn_store.gd).
@@ -85,7 +87,7 @@ var pollen_stages_sink: Callable
 ## accepted read or turn reply (rooms_api.gd keeps turns' own looks itself).
 var partner_look_sink: Callable
 ## How the room partner's pip talks, as the last read or turn reply said (rooms_api.gd "partner_personality"); null while the
-## server hasn't (services/personality.gd of_friend).
+## server hasn't (services/personality.gd of_friend). Kept with the saved room, since a poll of an unchanged room says nothing.
 var partner_personality: Variant = null
 ## (room_id: String, revision: int, branch: int, redo: Variant) -> void: the redo state a poll
 ## carried beside the room it held or read (X-AfterYou-Poll-Redo), unchecked.
@@ -312,6 +314,7 @@ func bind_room(room_id: String) -> bool:
 		if not value.is_empty():
 			_state = value.duplicate(true)
 			if _state.has(ABILITY_SET_KEY): _ability_set = AbilityCatalog.BACK_ITEMS_SET
+			partner_personality = _state.get(PERSONALITY_KEY)
 			_sync_chapter()
 	_clear_error()
 	return true
@@ -781,7 +784,10 @@ func _note_redo(response: Dictionary) -> void:
 ## The room partner's display name that came beside an accepted reply
 ## (rooms_api.gd takes it out of the room), for the names this phone keeps.
 func _note_packed(response: Dictionary) -> void:
-	if response.has("partner_personality"): partner_personality = response.partner_personality
+	var told: Variant = response.get(PERSONALITY_KEY)
+	if told is String and told in Personality.LIST and told != partner_personality:
+		partner_personality = told
+		if not read_only and not _state.is_empty(): _persist(_state.duplicate(true))
 	if Typed.equal(response.get("packed_recordings"), true) and RoomsApi.packed_supported: _packed_room = true
 	if _ability_set != AbilityCatalog.BACK_ITEMS_SET and Typed.equal(response.get(ABILITY_SET_KEY), AbilityCatalog.BACK_ITEMS_SET):
 		_ability_set = AbilityCatalog.BACK_ITEMS_SET
@@ -1579,6 +1585,7 @@ func _persist(next: Dictionary, periodic: bool = false) -> bool:
 		return _error("storage_unavailable", PlayerCopy.RELAY_ROOM_COORDINATOR_66CFB3646B2C)
 	if not _old_room_kept(): return _error("storage_write_failed", PlayerCopy.RELAY_ROOM_COORDINATOR_5DADE5ECBD15)
 	if _ability_set == AbilityCatalog.BACK_ITEMS_SET: next[ABILITY_SET_KEY] = _ability_set
+	if partner_personality != null: next[PERSONALITY_KEY] = partner_personality
 	if periodic and _background_save.is_valid():
 		_draft_write_generation = _generation
 		_draft_write_next = next.duplicate(true)
@@ -1610,10 +1617,16 @@ func _accept_persisted(next: Dictionary) -> void:
 		Keepsakes.record_friend_prefix(_chapter_key, int(_state.snapshot.stage_index))
 
 
-## A saved room's keys: STATE_KEYS, and the ability set only as the one later set.
+## A saved room's keys: STATE_KEYS, the ability set only as the one later set, and a partner's personality only as a listed one.
 static func state_shaped(value: Dictionary) -> bool:
-	if not value.has(ABILITY_SET_KEY): return _exact(value, STATE_KEYS)
-	return Typed.equal(value[ABILITY_SET_KEY], AbilityCatalog.BACK_ITEMS_SET) and _exact(value, STATE_KEYS + [ABILITY_SET_KEY])
+	var keys := STATE_KEYS.duplicate()
+	if value.has(ABILITY_SET_KEY):
+		if not Typed.equal(value[ABILITY_SET_KEY], AbilityCatalog.BACK_ITEMS_SET): return false
+		keys.append(ABILITY_SET_KEY)
+	if value.has(PERSONALITY_KEY):
+		if value[PERSONALITY_KEY] not in Personality.LIST: return false
+		keys.append(PERSONALITY_KEY)
+	return _exact(value, keys)
 
 
 func _valid_state(value: Variant) -> bool:

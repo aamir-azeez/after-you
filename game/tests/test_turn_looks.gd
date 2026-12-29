@@ -149,6 +149,8 @@ func _reply_looks() -> void:
 	_check(room.partner_personality == "calm", "It is kept from the last reply that had it")
 	room.invalidate_identity()
 	_check(room.partner_personality == null, "and goes with the room")
+	_personality_kept()
+	_personality_sent(api)
 	var refused: Dictionary = api._result([HTTPRequest.RESULT_SUCCESS, 404, PackedStringArray(), JSON.stringify({"turn_looks": {_hash(21): {"hat": "daisy"}}}).to_utf8_buffer()], HTTPClient.METHOD_GET, "/v2/rooms/RRRRRRRRRRRRRRRRRRRRRR")
 	_check(not refused.ok and not shared.has(_hash(21)), "A refused reply keeps no looks")
 	for row: Array in [[HTTPClient.METHOD_GET, "/v2/rooms/RRRRRRRRRRRRRRRRRRRRRR", true], [HTTPClient.METHOD_POST, "/v2/rooms/RRRRRRRRRRRRRRRRRRRRRR/turns", true],
@@ -156,6 +158,48 @@ func _reply_looks() -> void:
 		_check(RoomsApi.capability_headers(row[0], row[1]).has(RoomsApi.LOOKS_HEADER) == row[2], "Looks are asked for on %s: %s" % [row[1], row[2]])
 	api.free()
 	TurnLooks.use_shared(null)
+
+## A poll of an unchanged room says nothing of the partner, so the word is kept with the saved room.
+func _personality_kept() -> void:
+	var disk := {}
+	var none := func(_request: Dictionary) -> Dictionary: return {}
+	var read := func(scope: String) -> Dictionary: return {"ok": true, "found": disk.has(scope), "value": disk.get(scope)}
+	var write := func(scope: String, value: Dictionary) -> Dictionary:
+		disk[scope] = value.duplicate(true)
+		return {"ok": true}
+	var owner := func() -> Dictionary: return {"ready": true, "player_id": "P".repeat(22), "epoch": 1}
+	var first := Coordinator.new(none, read, write, owner)
+	_check(first.bind_room("R".repeat(22)), "A new room binds")
+	first.note_first_read({"ok": true, "partner_personality": "grumbly"})
+	first.note_first_read({"ok": true, "partner_personality": "sleepy"})
+	_check(first.partner_personality == "grumbly", "Anything but a listed one is ignored")
+	var restarted := Coordinator.new(none, read, write, owner)
+	_check(restarted.bind_room("R".repeat(22)) and restarted.partner_personality == "grumbly", "A restart still knows it")
+	_check(restarted.bind_room("S".repeat(22)) and restarted.partner_personality == null, "Another room starts without one")
+	var saved: Dictionary = disk.values()[0]
+	_check(Coordinator.state_shaped(saved), "The saved room is still a saved room")
+	saved.partner_personality = "sleepy"
+	_check(not Coordinator.state_shaped(saved), "but not with a word that is no personality")
+
+## The player's own rides the requests the server keeps it from and answers on, and nothing else.
+func _personality_sent(api: Node) -> void:
+	var room := "/v2/rooms/RRRRRRRRRRRRRRRRRRRRRR"
+	var own := ["calm"]
+	var silent := PackedStringArray()
+	api._append_personality(silent, HTTPClient.METHOD_GET, room)
+	_check(silent.is_empty(), "With no source nothing is said")
+	api.personality_source = func() -> String: return own[0]
+	for row: Array in [[HTTPClient.METHOD_POST, "/v2/rooms", true], [HTTPClient.METHOD_POST, "/v2/rooms/join", true], [HTTPClient.METHOD_GET, room, true],
+			[HTTPClient.METHOD_POST, room + "/turns", true], [HTTPClient.METHOD_GET, "/v2/rooms", false], [HTTPClient.METHOD_DELETE, room, false],
+			[HTTPClient.METHOD_GET, room + "/replay-transfer", false], [HTTPClient.METHOD_GET, "/v1/room-inbox", false]]:
+		var headers := PackedStringArray()
+		api._append_personality(headers, row[0], row[1])
+		_check(headers == (PackedStringArray(["X-AfterYou-Personality: calm"]) if row[2] else PackedStringArray()), "The personality on %s: %s" % [row[1], row[2]])
+	own[0] = "curious"
+	var changed := PackedStringArray()
+	api._append_personality(changed, HTTPClient.METHOD_POST, room + "/turns")
+	_check(changed == PackedStringArray(["X-AfterYou-Personality: curious"]), "A change is said from the next request")
+	api.personality_source = Callable()
 
 func _hard_runs() -> void:
 	var run := HardMode.run_record("first-steps@2", "hard", "finished", "", "you", 0, "a", [], {}, "", "RRRRRRRRRRRRRRRRRRRRRR")

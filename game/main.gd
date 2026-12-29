@@ -33,6 +33,7 @@ const LocalSave = preload("res://services/local_save.gd")
 const Typed = preload("res://services/typed_values.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
+const Personality = preload("res://services/personality.gd")
 ## The online session (relay_online_session.gd and what it brings, about a tenth of
 ## the boot script bytes): asked of the loader's queue once Home shows, never with Home.
 const RELAY_ONLINE := "res://services/relay_online_session.gd"
@@ -424,6 +425,7 @@ func _ready() -> void:
 	config=loaded_config if loaded_config is Dictionary else {}
 	api=RoomsApi.new()
 	api.base_url=str(config.get("api_base_url",""))
+	api.personality_source=func() -> String: return Personality.own(saves.data.settings)
 	add_child(api)
 	# Every answer, or none, tells the app whether the server is reached (services/connectivity.gd).
 	api.connectivity=Connectivity.shared()

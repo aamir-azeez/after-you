@@ -276,6 +276,25 @@ export function isMemberNamesTable(row: { name: string; sql: string }): boolean 
   return row.name === MEMBER_NAMES.name && row.sql === MEMBER_NAMES.schema;
 }
 
+/**
+ * How each member's pip talks (member-personality.ts) sits in this table too, one row a seat: a key no player id can take
+ * (ids have no "~"), so no name read or erase finds it, and no new table, which the live version's operator snapshot would refuse.
+ */
+export function memberWord(storage: DurableObjectStorage, key: `~${string}`): string | null {
+  if (!present(storage)) return null;
+  return storage.sql.exec<{ display_name: string }>("SELECT display_name FROM member_names WHERE player_id=?", key).toArray()[0]?.display_name ?? null;
+}
+/** Writes only a changed word; the caller owns the transaction. */
+export function recordMemberWord(storage: DurableObjectStorage, key: `~${string}`, word: string): void {
+  if (memberWord(storage, key) === word) return;
+  storage.sql.exec(MEMBER_NAMES.schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
+  storage.sql.exec("INSERT OR REPLACE INTO member_names VALUES (?,?)", key, word);
+  memberTables.delete(storage);
+}
+export function eraseMemberWord(storage: DurableObjectStorage, key: `~${string}`): void {
+  if (present(storage)) storage.sql.exec("DELETE FROM member_names WHERE player_id=?", key);
+}
+
 /** The inbox projection field: present only when the partner has a stored name. */
 export function partnerNameField(storage: DurableObjectStorage, partner: string | null): { partner_name?: string } {
   const name = memberName(storage, partner);

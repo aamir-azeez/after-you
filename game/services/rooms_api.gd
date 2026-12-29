@@ -30,6 +30,8 @@ const RUN_REACTIONS_HEADER := "X-AfterYou-Run-Reactions: 1"
 const FACE_PACKS_HEADER := "X-AfterYou-Face-Packs: 2"
 ## This build draws each player's look (backend src/pollen/looks-routes.ts).
 const LOOKS_HEADER := "X-AfterYou-Looks: 1"
+## Its value is the player's own (services/personality.gd), from `personality_source`.
+const PERSONALITY_HEADER := "X-AfterYou-Personality"
 ## Compressed rooms (backend src/v2/turn-wire.ts): once the capabilities say
 ## compressed_rooms_version 1, turns go as the deflated blob of their JSON
 ## (blob_codec.gd) with its length and SHA-256, and room reads, turn replies,
@@ -88,6 +90,9 @@ signal update_required
 ## A write came back 403 platform_required (backend platform-gate.ts): the platform service checks again.
 signal platform_required
 
+## () -> String: the player's own personality as it is now (Main); unset sends none.
+var personality_source: Callable
+
 func configured() -> bool:
 	return base_url.begins_with("https://") or (OS.has_feature("debug") and base_url.begins_with("http://127.0.0.1:"))
 
@@ -111,6 +116,7 @@ func _request_json(method: int, path: String, body: Dictionary, extra: PackedStr
 		return {"ok":false,"status":0,"error":PlayerCopy.ROOMS_API_12A6D5364AAB}
 	var headers := capability_headers(method,path)
 	headers.append_array(extra)
+	_append_personality(headers,method,path)
 	_append_credentials(headers)
 	# Who asked, for what is kept under their name from the reply.
 	var asker := player_id
@@ -177,6 +183,15 @@ func _room_lane(room_id: String) -> RequestQueue:
 ## Whether anything sent to a room is out or waiting. For tests and diagnostics only.
 func rooms_busy() -> bool:
 	return _rooms.values().any(func(lane: RequestQueue) -> bool: return lane.busy())
+
+## The player's own personality rides the room requests the server keeps it from (create, join, a turn) and answers
+## with the partner's (a room's read, a turn): backend member-personality.ts.
+func _append_personality(headers: PackedStringArray, method: int, path: String) -> void:
+	if personality_source.is_valid() and personality_path(method, path): headers.append(PERSONALITY_HEADER + ": " + str(personality_source.call()))
+
+static func personality_path(method: int, path: String) -> bool:
+	if path == "/v2/rooms" or path == "/v2/rooms/join": return method == HTTPClient.METHOD_POST
+	return path.begins_with("/v2/rooms/") and end_reaction_path(method, path)
 
 ## Credentials are read when the request is asked for, never when its turn comes.
 func _append_credentials(headers: PackedStringArray) -> void:
