@@ -192,6 +192,8 @@ const DATA := {
 		# Picture 2.
 		{"do": "camera", "at": [16.9, 0.45, 3.6], "size": 1.9, "time": 0.0},
 		{"do": "prop", "id": "lid", "tilt": [0, 0], "time": 0.0},
+		# Gone while everyone looks at the stamp.
+		{"do": "prop", "id": "egg", "show": false},
 		{"do": "actor", "id": "crab", "toward": LENS, "together": true},
 		{"do": "actor", "id": "keeper", "to": AT_SHELL, "speed": 1.0, "toward": LENS},
 		{"do": "wait", "time": 0.3},
@@ -208,12 +210,7 @@ const DATA := {
 		{"do": "camera", "at": [16.8, 0.4, 4.05], "size": 1.15, "time": 0.8},
 		{"do": "wait", "time": 3.4},
 		{"do": "talk_on"},
-	# Picture 3.
-		{"do": "camera", "at": [16.75, 0.5, 4.05], "size": 1.2, "tilt": 16, "time": 0.0},
-		{"do": "actor", "id": "crab", "toward": LENS, "clip": "claw_up", "for": 4.4, "together": true},
-		{"do": "wait", "time": 4.2},
-		{"do": "talk_on"},
-		# Picture 4.
+		# Picture 3.
 		{"do": "camera", "at": BELL_VIEW, "size": 3.5, "tilt": 0, "time": 0.0},
 		{"do": "actor", "id": "crab", "toward": CRAB_FACES},
 		{"do": "actor", "id": "elder", "toward": AT_ROPE, "clip": "point", "for": 1.9, "together": true},
@@ -224,7 +221,7 @@ const DATA := {
 		{"do": "sound", "cue": "rope_creak"},
 		{"do": "wait", "time": 2.4},
 		{"do": "talk_on"},
-		# Picture 5.
+		# Picture 4.
 		{"do": "camera", "at": BELL_VIEW, "size": 3.5, "time": 0.0},
 		{"do": "wait", "time": 0.3},
 		# One pull: the arm goes up, and comes down as this clip is let go.
@@ -235,7 +232,7 @@ const DATA := {
 		{"do": "prop", "id": "bell", "sway": {"amp": 15, "rate": 1.0, "for": 4.0, "peak": 0.06}},
 		{"do": "wait", "time": 1.6},
 		{"do": "talk_on"},
-	# Picture 6.
+	# Picture 5.
 		{"do": "camera", "at": BELL_VIEW, "size": 3.5, "time": 0.0},
 		# From where they are: nearer they would stand in the bench.
 		{"do": "face", "who": "carrier", "toward": ON_BENCH},

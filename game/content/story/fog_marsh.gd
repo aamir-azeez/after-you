@@ -24,12 +24,14 @@ const DATA := {
 		"marsh_2": {"on": "spot", "at": [11272, -120], "near": 200, "stage": "carry-it-home"},
 	},
 	"pictures": {
-		"before_ending": [{"kind": "window", "look": "window_9"}, {}],
-		"done": [{"kind": "window", "look": "window_10"}, {"kind": "window", "look": "window_10", "at": 15},
-			{"kind": "window", "look": "window_11", "at": 29}, {"kind": "window", "look": "window_10", "at": 32}],
+		"before_ending": [{"kind": "window", "look": "window_9", "mark": "m1"}, {"mark": "m2"}],
+	},
+	# He is on the phone, so no whistle: his window opens by itself and stays through the talk.
+	"calls": {
+		"done": {"looks": [{"look": "window_10", "from": "m9"}, {"look": "window_11", "from": "m5"}, {"look": "window_10", "from": "m6"}], "to": "m10"},
 	},
 	"airs": {
 		"open": [{"tint": "cfd8d6", "alpha": 0.98}],
-		"done": [{"from": 5, "quiet": true}, {"from": 13}],
+		"done": [{"from": "m7", "quiet": true}, {"from": "m8"}],
 	},
 }

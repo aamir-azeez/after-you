@@ -30,6 +30,6 @@ const DATA := {
 		"school_24": {"on": "still", "stage": "the-school-bell", "after": 3.0, "while": "pad:path-plate", "points": "finish"},
 	},
 	"pictures": {
-		"school_20": [{"kind": "film", "look": "pip_school_film_3"}, {"kind": "film", "look": "pip_school_film_2", "at": [1]}],
+		"school_20": [{"kind": "film", "look": "pip_school_film_3", "mark": "m2"}, {"kind": "film", "look": "pip_school_film_2", "at": "m3"}],
 	},
 }

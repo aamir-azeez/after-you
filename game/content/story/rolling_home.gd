@@ -27,8 +27,10 @@ const DATA := {
 		"rolling_2": {"on": "pad:heavy-pad"},
 	},
 	"pictures": {
-		"open": [{"kind": "film", "look": "rolling_film_0", "at": [0]}, {"kind": "film", "look": "rolling_film_1"}, {"kind": "film", "look": "rolling_film_3", "at": [5]}],
-		"stage_done:weight-of-a-friend": [{"kind": "window", "look": "window_1", "variant": 2}],
-		"done": [{"kind": "film", "look": "rolling_film_2", "at": [7]}],
+		"open": [{"kind": "film", "look": "rolling_film_0", "at": "m1"}, {"kind": "film", "look": "rolling_film_1", "mark": "m2"}, {"kind": "film", "look": "rolling_film_3", "at": "m3"}],
+		"done": [{"kind": "film", "look": "rolling_film_2", "at": "m4"}],
+	},
+	"calls": {
+		"stage_done:weight-of-a-friend": {"whistle": "hangs", "looks": [{"look": "window_1", "variant": 2}]},
 	},
 }

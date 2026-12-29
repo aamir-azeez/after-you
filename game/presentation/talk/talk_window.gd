@@ -30,7 +30,11 @@ const OVER_WORDS := 0.54
 const GAP := 0.05
 ## The one side of a small one.
 const SMALL := 0.42
+## Thumb size, over the thing it springs out of.
+const TINY := 0.2
 const LOOK := 0.08
+## What of a story file's row makes it another window; the rest says when it comes.
+const DRAWN := ["look", "variant", "tiny", "out_of"]
 const POP := 0.32
 const FULL := 3.5
 const LAST := 1.2
@@ -59,6 +63,7 @@ var around: Callable
 ## () -> where on screen it springs from and shuts to (INF: right where it is), in this control's coordinates.
 var out_of: Callable
 var small := false
+var tiny := false
 
 var _look := {}
 var _rows: Dictionary = {}
@@ -107,7 +112,7 @@ func drawn(look: Dictionary) -> bool:
 	return not sheet(look).is_empty()
 
 func shows(look: Dictionary) -> bool:
-	return _look == look
+	return DRAWN.all(func(key: String) -> bool: return _look.get(key) == look.get(key))
 
 ## Where it is on screen, no area before it is open or once it shuts.
 func place() -> Rect2:
@@ -184,7 +189,10 @@ func _process(delta: float) -> void:
 		visible = true
 		var found: Array = around.call() if around.is_valid() else [Rect2(), []]
 		_bell = found[0]
-		_window = spot(_bell, SafeArea.rect(get_viewport()), found[1], [SMALL] if small else SIDES)
+		var safe := SafeArea.rect(get_viewport())
+		_window = spot(_bell, safe, found[1], [TINY] if tiny else [SMALL] if small else SIDES)
+		var source: Vector2 = out_of.call() if tiny and out_of.is_valid() else Vector2.INF
+		if source != Vector2.INF: _window.position = (source - Vector2(_window.size.x * 0.5, _window.size.y * 1.3)).clamp(safe.position, safe.end - _window.size)
 		_start = leaves(_bell.get_center(), _window.get_center(), found[1])
 	_time += delta
 	_open += delta

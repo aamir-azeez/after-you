@@ -27,9 +27,9 @@ const DATA := {
 	},
 	"airs": {"open": [{"tint": "0c1636", "alpha": 0.42, "lit": ["pips", "elder"]}]},
 	"pictures": {
-		"open": [{"kind": "film", "look": "lighthouse_film_1"}, {"kind": "window", "look": "window_keep", "at": 2}],
-		"stage_done:borrowed-light": [{"kind": "window", "look": "window_3"}],
-		"stage_done:after-the-first-bell": [{"kind": "window", "look": "window_4"}],
-		"done": [{}, {}, {}],
+		"open": [{"kind": "film", "look": "lighthouse_film_1", "mark": "m1"}, {"kind": "window", "look": "window_keep", "at": "m2"}],
+		"done": [{"mark": "m3"}, {"mark": "m4"}, {"mark": "m5"}],
 	},
+	# He is in view across the water, so no round picture: only the blow, before the pips call to him.
+	"calls": {"open": {"whistle": "blown", "from": "m6"}},
 }

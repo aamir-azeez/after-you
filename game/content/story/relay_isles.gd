@@ -6,7 +6,7 @@ const DATA := {
 	},
 	"pictures": {
 		"stage_done:relay": [{"kind": "window", "look": "window_2", "mark": "m1"}],
-		"done": [{"kind": "window", "look": "call_6", "at": [21, 1, 0]}],
+		"done": [{"kind": "window", "look": "call_6", "mark": "m2"}],
 	},
 	"calls": {
 		"open": {"whistle": "off"},

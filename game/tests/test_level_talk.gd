@@ -21,7 +21,7 @@ const KEY := "pip-school@1"
 const HELLO := {"speaker": "elder", "mood": "normal", "place": "panel", "text": ["Hello."]}
 const LINES := {
 	"school_19": [{"speaker": "elder", "mood": "normal", "place": "bubble", "text": ["Boing."]}, {"picture": ""}],
-	"school_20": [HELLO, HELLO, {"choice": "orange", "options": [{"text": "Yes.", "leads_to": [{"picture": ""}]}, {"text": "No."}]}],
+	"school_20": [HELLO, {"speaker": "elder", "mood": "normal", "place": "panel", "text": ["Hello."], "mark": "m3"}, {"choice": "orange", "options": [{"text": "Yes.", "leads_to": [{"picture": "", "mark": "m2"}]}, {"text": "No."}]}],
 	"school_21": [{"speaker": "elder", "mood": "normal", "place": "panel", "text": ["<elder:sit> Hello."]}],
 }
 var checks := 0

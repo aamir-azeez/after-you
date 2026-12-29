@@ -41,6 +41,8 @@ const NOT_PLAYER_TEXT := ["res://tests", "res://addons", "res://.godot", "res://
 const WORD_LISTS := ["res://content/anonymous_names.json", "res://content/username_rules.json"]
 ## Strings that hold a word somebody is now called for another reason (a "Moss" hood and a character called Moss).
 const SAME_WORD: Array[String] = []
+## A pip may be called an everyday word; before these it is that word.
+const PIP_WORD := "(?! (?:on|doesn't) )"
 ## What a player can read is in these; the text after the mark is a comment.
 const SOURCES := {"gd": "#", "tscn": ";", "json": ""}
 var checks := 0
@@ -104,6 +106,7 @@ func _no_name_typed() -> void:
 	_same(_typed_in("const A := \"Ask Elder Cane\" # as \"Elder\" said\n## \"Elder\"\nconst B := \"{elder}\"\nvar c := 'Mind the crab.'\nconst D := \"On a crab. {Crab}, an otter.\"", "gd", sample),
 		["1: Ask Elder Cane", "4: Mind the crab."], "A typed name is found in a string, not in a comment, and an animal is not a name")
 	_same(_typed_in("{\"text\": [\"The keeper's scared\"], \"speaker\": \"keeper\"}", "json", sample), ["1: The keeper's scared"], "A typed name is found in a talk file")
+	_same(_typed_in("[\"Mo on the bench!\", \"Mo, look!\", \"Mo is here\"]", "json", _typed_pattern({"blue": {"name": "Mo", "pip": true}})), ["1: Mo, look!", "1: Mo is here"], "A pip's name that is an everyday word is found only where it is the pip")
 	var typed := _typed_pattern(CastNames.names())
 	var files := _files("res://")
 	_check(files.size() > 300, "The guard reads the game's files (%d)" % files.size())
@@ -127,6 +130,7 @@ func _typed_pattern(names: Dictionary) -> RegEx:
 		var tag := str(names[id].name).trim_prefix(CastNames.THE)
 		for form: String in [names[id].name, names[id].get("short", names[id].name), tag.left(1).to_upper() + tag.substr(1)]:
 			for each: String in [form, form.left(1).to_upper() + form.substr(1)]:
+				if names[id].has("pip"): each += PIP_WORD
 				if each not in forms: forms.append(each)
 	return RegEx.create_from_string("(?<![A-Za-z_{])(%s)(?![A-Za-z_])" % "|".join(forms))
 

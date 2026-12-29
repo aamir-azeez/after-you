@@ -82,8 +82,8 @@ const DATA := {
 		"tide_3": {"on": "spot", "at": [1722, 0], "near": 460, "from_turn": 2, "stage": "slack-water"},
 	},
 	"pictures": {
-		"open": [{}],
+		"open": [{"mark": "m1"}],
 		"stage_done:set-the-tide": [{"kind": "film", "look": "tide_film_3"}],
-		"done": [{}, {}, {}, {}, {}, {}],
+		"done": [{"mark": "m2"}, {"mark": "m3"}, {"mark": "m4"}, {"mark": "m5"}, {"mark": "m6"}],
 	},
 }

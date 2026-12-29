@@ -1081,11 +1081,13 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	if is_instance_valid(_air): _air.line(_number)
 	line_due.emit(line)
 	var id := who(str(line.get("speaker", "")))
+	_call_back()
 	# Whoever is in it speaks from in there; somebody here takes the talk back.
-	if called_up:
+	if _in_call():
 		var look: Dictionary = line.get("window", _look_due())
 		if not _window.shows(look): _window.turn(look)
-	else:
+	# A window two lines share stays up between them.
+	elif not (line.has("window") and is_instance_valid(_window) and _window.shows(line.window)):
 		if figure(id) != null or line.has("window"): _shut_window()
 		if line.has("window"): _open_window(line.window)
 	var mood := str(line.get("mood", "normal"))
@@ -1120,7 +1122,7 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 
 ## Whether the call of this talk has somebody in the window. The first look says when it starts, "to" the last line it is up for.
 func _in_call() -> bool:
-	return not _call.is_empty() and is_instance_valid(_window)
+	return is_instance_valid(_window) and not _look_due().is_empty()
 
 ## The look of the call at the line that is up.
 func _look_due() -> Dictionary:
@@ -1144,9 +1146,10 @@ func _call_first(line: Dictionary) -> bool:
 		elif _number > 0 and is_instance_valid(_whistle): _whistle.pop()
 		return false
 	var looks: Array = _call.get("looks", [])
-	if not looks.is_empty() and _look_due().is_empty(): return false
-	_begun = true
 	var way := str(_call.get("whistle", ""))
+	# A whistle at a pip's side toots at the first line, also when whoever is called shows later.
+	if _number < int(_call.get("from", 0)) or way != "hangs" and not looks.is_empty() and _look_due().is_empty(): return false
+	_begun = true
 	if way.is_empty():
 		_open_window(_look_due())
 		return false
@@ -1159,7 +1162,7 @@ func _call_first(line: Dictionary) -> bool:
 		_whistle.tooted.connect(_call_shows)
 		_whistle.answered.connect(_call_answered)
 	var seen := 0.0
-	if not looks.is_empty():
+	if not _look_due().is_empty():
 		var window: Script = LazyScripts.fetch("res://presentation/talk/talk_window.gd")
 		if not window.sheet(_look_due()).is_empty():
 			seen = window.arrives(window.rows(_look_due()), view.reduced)
@@ -1180,13 +1183,25 @@ func _call_answered() -> void:
 	_waits = {}
 	if not line.is_empty() and is_same(run.line(), line): _line_up(line, run.replies())
 
-## A picture of the script during a call: in the same window until it was seen. One nobody can draw is passed over.
+## Opens the window of a call that has none for this line: after a film covered it, or for a look that is due after the whistle.
+func _call_back() -> void:
+	if not _begun or is_instance_valid(_window) or _look_due().is_empty(): return
+	var last := int(_call.get("to", -1))
+	if last < 0 or _number <= last: _open_window(_look_due())
+
+## A picture of the script during a call: a drawing of somebody far off shows in the same window until it was seen, a film covers the
+## window, and anything else is left to whoever draws it, the window staying up.
 func _in_the_window(look: Dictionary) -> bool:
 	if is_instance_valid(_air): _air.line(_number)
-	if str(look.get("kind", "")).is_empty():
-		run.go_on()
+	var kind := str(look.get("kind", ""))
+	if kind == "film": return false
+	if kind != "window":
+		view.rest()
+		var taken := [false]
+		picture_due.emit(look, run.go_on, taken)
+		if not taken[0]: run.go_on()
 		return true
-	if str(look.kind) != "window" or not _window.drawn(look): return false
+	if not _window.drawn(look): return false
 	view.rest()
 	_window.turn(look)
 	var line := run.line()
@@ -1230,11 +1245,21 @@ func _open_window(look: Dictionary, words := true) -> bool:
 	_window.there = _there
 	_window.around = func() -> Array: return [_bell_rect(), _figure_rects(view) + view.taken(words, _most_replies() if not _call.is_empty() else 0)]
 	_window.small = bool(_call.get("small", false))
-	if is_instance_valid(_whistle) and _whistle.out() and not _call.is_empty(): _window.out_of = _whistle.mouthpiece
+	_window.tiny = bool(look.get("tiny", false))
+	var source := host.world.find_child(str(look.get("out_of", "")), true, false) as Node3D if look.has("out_of") else null
+	if source != null: _window.out_of = _screen_spot.bind(source)
+	elif is_instance_valid(_whistle) and _whistle.out() and not _call.is_empty(): _window.out_of = _whistle.mouthpiece
 	view.add_child(_window)
 	_window.open(look)
-	_make_room(window, words)
+	# A tiny one is small enough to sit over its thing: the camera stays.
+	if not _window.tiny: _make_room(window, words)
 	return true
+
+## Where `thing` is in the talk screen's space, INF while the camera doesn't see it.
+func _screen_spot(thing: Node3D) -> Vector2:
+	var camera: Camera3D = host.world.get_viewport().get_camera_3d()
+	if not is_instance_valid(thing) or camera.is_position_behind(thing.global_position): return Vector2.INF
+	return view.get_global_transform_with_canvas().affine_inverse() * camera.unproject_position(thing.global_position)
 
 ## The camera leaves a window that much of the side.
 func _make_room(window: Script, words := true) -> void:

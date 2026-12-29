@@ -27,13 +27,17 @@ const DATA := {
 		"longway_1": {"on": "selector:hall-lamp"},
 		# Where the pips stand for a talk: clear of the window behind them, and a step on from the hedge in front.
 		"stage_done:the-path-you-leave": {"on": "stage_done", "stage": "the-path-you-leave", "walk": {"orange": [560, 238], "blue": [726, 238]}},
-		"done": {"on": "done", "walk": {"orange": [1292, 112], "blue": [1386, 104]}},
+		"done": {"on": "done", "walk": {"orange": [1372, 70], "blue": [1432, 122]}},
 	},
 	"airs": {
-		"done": [{"tint": "0b1030", "alpha": 0.58, "lit": LIT}, {"from": 7, "alpha": 0.0}, {"from": 8, "tint": "0b1030", "alpha": 0.58, "lit": LIT}],
+		"done": [{"tint": "0b1030", "alpha": 0.58, "lit": LIT}, {"from": "m1", "alpha": 0.0}, {"from": "m2", "tint": "0b1030", "alpha": 0.58, "lit": LIT}],
 	},
 	"pictures": {
-		"stage_done:the-path-you-leave": [{"kind": "window", "look": "window_1"}],
-		"done": [{"kind": "film", "look": "longway_film_1"}],
+		"done": [{"kind": "film", "look": "longway_film_1", "mark": "m1"}],
+	},
+	"calls": {
+		"open": {"whistle": "blown", "looks": [{"look": "call_8", "from": "m3"}], "to": "m4"},
+		"stage_done:the-path-you-leave": {"whistle": "hangs", "looks": [{"look": "call_8"}]},
+		"done": {"whistle": "blown", "looks": [{"look": "call_9"}, {"look": "call_10", "from": "m5"}], "to": "m6", "small": true},
 	},
 }

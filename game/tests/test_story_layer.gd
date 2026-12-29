@@ -94,16 +94,13 @@ func _pictures() -> void:
 	_same(lines[3].picture, {"kind": "window", "look": "lid", "variant": 1}, "and one more than the script has comes last")
 	_same(lines[4].picture, {"kind": "", "look": ""}, "Another talk's stay as they are")
 	_check(not talk.scenes[0].lines[1].has("kind") and talk.scenes[0].lines.size() == 3, "The words themselves are not changed")
-	var again := {"kind": "window", "look": "lid", "at": 2}
-	lines = TalkScript.lines(Layer.told(talk, {"pictures": {"open": [again, {}, {"kind": "film", "look": "run"}]}}))
-	_same([lines[1].picture.look, lines[2].get("window"), lines[2].id.get_slice(".", 0)], ["run", again, "open"], "A picture said to be up at a line is no picture of the script's")
 
 ## A story that goes by marks finds its lines wherever the words have moved to.
 func _marks() -> void:
 	var said := func(mark: String) -> Dictionary: return {"speaker": "elder", "text": ["z"], "mark": mark} if not mark.is_empty() else {"speaker": "elder", "text": ["z"]}
 	var story := {"pictures": {"open": [{"kind": "film", "look": "run", "mark": "a"}, {"kind": "film", "look": "again", "mark": "b"}, {"kind": "window", "look": "lid", "at": "c"}, {"kind": "film", "look": "moved", "at": "d"}, {"kind": "film", "look": "gone", "mark": "nobody"}]},
 		"airs": {"open": [{"tint": "000000"}, {"from": "c", "quiet": true}, {"from": "nobody"}]},
-		"calls": {"open": {"whistle": "blown", "looks": [{"look": "lid"}, {"look": "run", "from": "c"}, {"look": "gone", "from": "nobody"}], "to": "c"}}}
+		"calls": {"open": {"whistle": "blown", "from": "c", "looks": [{"look": "lid"}, {"look": "run", "from": "c"}, {"look": "gone", "from": "nobody"}], "to": "c"}}}
 	var picture := func(mark: String) -> Dictionary: return {"picture": "x", "mark": mark}
 	for extra in 3:
 		var more: Array = range(extra).map(func(_line: int) -> Dictionary: return said.call(""))
@@ -113,7 +110,7 @@ func _marks() -> void:
 		var answer: Array = lines[extra].options[0].leads_to
 		_same([answer[0].look, answer[1].look, answer.size(), lines[extra + 1].has("look"), lines[extra + 2].look, lines[extra + 3].window.look, lines.size()], ["again", "moved", 3, false, "run", "lid", extra + 4], "Each is where its mark is, %d lines further on" % extra)
 		_same(told.airs.open.map(func(air: Dictionary) -> int: return int(air.get("from", 0))), [0, extra + 3], "and so is what is in the air")
-		_same([told.calls.open.looks.map(func(look: Dictionary) -> int: return int(look.get("from", 0))), told.calls.open.to], [[0, extra + 3], extra + 3], "and who is called")
+		_same([told.calls.open.looks.map(func(look: Dictionary) -> int: return int(look.get("from", 0))), told.calls.open.to, told.calls.open.from], [[0, extra + 3], extra + 3, extra + 3], "and who is called, and when")
 	_same(Layer.told({"scenes": [{"trigger": "open", "lines": [{"picture": "x", "mark": "a"}, picture.call("b")]}]}, {"pictures": {"open": [{"kind": "film", "look": "one"}, {"kind": "film", "look": "two"}]}}).scenes[0].lines.map(func(line: Dictionary) -> String: return line.look), ["one", "two"], "A story that goes by their order doesn't mind the marks")
 
 func _state(x: int, more: Dictionary = {}) -> Dictionary:
@@ -179,7 +176,7 @@ func _story(key: String, level: Dictionary, story: Dictionary) -> void:
 		if story.has(scene): _same(EndingScene.check(load("res://content/endings/%s.gd" % story[scene]).DATA), "", "%s's %s plays" % [key, scene])
 	for trigger: String in story.get("pictures", {}):
 		_due(key, level, trigger, TalkScript.cue(trigger).merged(story.get("places", {}).get(trigger, {}), true))
-		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or look.keys() == ["at"] or str(look.get("kind", "")) == "sound" or (str(look.get("kind", "")) in ["film", "window"] and not str(look.get("look", "")).is_empty()), "%s, %s: a picture is a film or a window" % [key, trigger])
+		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or look.keys() in [["at"], ["mark"]] or str(look.get("kind", "")) == "sound" or (str(look.get("kind", "")) in ["film", "window"] and not str(look.get("look", "")).is_empty()), "%s, %s: a picture is a film or a window" % [key, trigger])
 
 ## The props of the story that placing left out of the level (content/dressing/placement.gd settle()), as "stage: kind at".
 static func _left_out(key: String, story: Dictionary, stages: Array) -> Array:
@@ -239,8 +236,6 @@ func _words(key: String, level: Dictionary) -> void:
 		if not scene.get("asked", false): _due(key, level, scene.trigger, TalkScript.cue(scene.trigger).merged(talk.cues.get(scene.trigger, {}), true))
 	for trigger: String in talk.cues.keys() + story.get("pictures", {}).keys() + story.get("airs", {}).keys(): _check(trigger in ids, "%s has something for a talk there is not: %s" % [key, trigger])
 	for scene: Dictionary in talk.scenes:
-		for look: Dictionary in story.get("pictures", {}).get(scene.trigger, []):
-			if look.get("at") is int: _check(int(look.at) < scene.lines.size() and scene.lines[look.at].has("speaker"), "%s: a picture is up over a line somebody says: %s %d" % [key, scene.trigger, look.at])
 		for air: Dictionary in story.get("airs", {}).get(scene.trigger, []):
 			for lit: Variant in air.get("lit", []):
 				_check(lit is Dictionary and lit.has("at") or lit is String and (lit in ["pips", "goal"] or lit in talk.get("spots", {}) or lit in story.get("talkers", {})), "%s: what stays bright is somewhere: %s" % [key, lit])

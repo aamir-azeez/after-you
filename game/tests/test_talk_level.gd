@@ -983,6 +983,14 @@ func _calls() -> void:
 	talk.skip()
 	await _run_until(screen, func() -> bool: return talk.view == null)
 	_check(over.size() == 2 and not whistle.out() and not whistle.playing(), "Skipped as it sounds, nothing of it is left")
+	talk._calls = {"done": {"whistle": "hangs", "looks": [{"look": "window_1", "from": 1}]}}
+	talk.tell("done", func() -> void: over.append(true))
+	_check(whistle.playing() and talk._window == null, "A whistle at a side toots at the first line also when its look comes later")
+	await _run_until(screen, func() -> bool: return str(talk.run.line().get("id", "")) == "done.1")
+	_check(talk._window != null and talk._window.shows({"kind": "window", "look": "window_1", "from": 1}), "and the window opens at that line")
+	_check(talk._window.shows({"kind": "window", "look": "window_1", "at": "m4"}) and not talk._window.shows({"kind": "window", "look": "window_1", "tiny": true}), "The same drawing at another line is the same window, another size is not")
+	talk.skip()
+	await _run_until(screen, func() -> bool: return talk.view == null)
 	await _close(screen)
 
 ## A Full Journey level put away in a talk checks its access again: the talk waits under that card and goes on to what follows it.

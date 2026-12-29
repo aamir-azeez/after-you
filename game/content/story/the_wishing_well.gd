@@ -37,11 +37,13 @@ const DATA := {
 		"well_1": {"on": "pad:bucket-rope"},
 	},
 	"pictures": {
-		"open": [{"kind": "film", "look": "well_film_1"}, {"kind": "film", "look": "well_film_2", "at": [9]}],
+		"open": [{"kind": "film", "look": "well_film_1", "mark": "m1"}, {"kind": "film", "look": "well_film_2", "at": "m2"}],
 		"stage_done:go-on-ahead": [{"kind": "window", "look": "window_7"}],
-		"done": [{"kind": "film", "look": "well_film_4", "at": [1]},
-			{"kind": "film", "look": "well_film_3", "at": [3, 0, 0]}, {"kind": "film", "look": "well_film_3", "at": [3, 1, 1]},
-			{"kind": "film", "look": "well_film_3", "at": [3, 2, 0]}, {"kind": "film", "look": "well_film_3", "at": [3, 3, 0]},
-			{"kind": "film", "look": "well_film_4", "at": [4]}, {"kind": "film", "look": "well_film_5", "at": [6]}],
+		"done": [{"kind": "film", "look": "well_film_4", "at": "m3"},
+			{"kind": "film", "look": "well_film_3", "at": "m4"}, {"kind": "film", "look": "well_film_3", "at": "m5"},
+			{"kind": "film", "look": "well_film_3", "at": "m6"}, {"kind": "film", "look": "well_film_3", "at": "m7"},
+			{"kind": "film", "look": "well_film_4", "at": "m8"}, {"kind": "film", "look": "well_film_5", "at": "m9"}],
 	},
+	# At the bell both pips are ringing, so the whistle hangs at the ringer's side.
+	"calls": {"stage_done:go-on-ahead": {"whistle": "hangs"}},
 }

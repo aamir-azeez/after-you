@@ -32,7 +32,7 @@ func _run() -> void:
 		if seen.has(key): print("%s: %.1f s" % [key, (Time.get_ticks_msec() - began) / 1000.0])
 	# A run that found nothing to play proves nothing.
 	for kind: String in looked:
-		if kind == "ending" or (only.is_empty() and Index.story_on() and (part.is_empty() or kind == "in a talk")): _check(looked[kind] > 0, "no scene of the kind '%s' was played" % kind)
+		if kind == "ending" or (only.is_empty() and Index.story_on()): _check(looked[kind] > 0, "no scene of the kind '%s' was played" % kind)
 	print("FILM CLIPPING: %d scenes (%s), %d checks, %d failures" % [looked.values().reduce(func(all: int, some: int) -> int: return all + some, 0), ", ".join(looked.keys().map(func(kind: String) -> String: return "%d %s" % [looked[kind], kind])), checks, failures])
 	quit(1 if failures else 0)
 

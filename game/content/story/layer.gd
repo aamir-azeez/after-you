@@ -16,26 +16,25 @@ extends RefCounted
 ##              One that "points" at a control needs no words: it points without them
 ##   "pictures": {trigger: [{"kind", "look"}, ...]}: what draws each picture of that talk, in the order the script has them ({} for one the
 ##              level or its ending draws itself). "kind" "film" is a short film, content/endings/<look>.gd; "window" is a small round
-##              picture, with its "variant" when it has more than one. One more than the script has comes after the talk's last
-##              line. One nobody can draw yet is passed over. A "window" with a number "at": n is no picture of the script's: it is up
-##              (again) while the nth line is said, counted as in "airs". Any other with an "at" is not for a picture of the script
-##              either: it goes in before that line, [line] or [line, answer, line of what the answer leads to] (0 the first), for
-##              what has to move there.
+##              picture, with its "variant" when it has more than one. "tiny": thumb size, "out_of": the name of what it springs out of. One more than the script has comes after the talk's last
+##              line. One nobody can draw yet is passed over.
 ##              A line or picture of the talk may have a "mark", a neutral name of its own in that level, and then the story file goes
-##              by that wherever the words go: "mark": the picture this one draws, "at": the line it is up at or goes in before,
-##              and "from" in "airs". One the talk hasn't got is passed over.
+##              by that wherever the words go: "mark": the picture this one draws, "at": a "window" is up while that line is said,
+##              anything else goes in before it, for what has to move there; and "from" in "airs" and "calls". One the talk hasn't
+##              got is passed over.
 ##   "before":  a level id whose events come after this level's, for telling a player who cleared that one first
 ##              (services/chapter_unlocks.gd happened_earlier). A hook only: no card shows it, its words are not approved.
 ##   "airs":    {trigger: [{"from": n, "tint": hex, "alpha": 0..1, "quiet": bool}, ...]}: what is in the air of that talk from its nth line
 ##              or picture on (0 the first, answers not counted): a tint over the level, no music or ambience (presentation/talk/talk_air.gd).
 ##              "lit": [what stays bright in it: "pips", "goal", somebody's id, a place of the talk file's "spots", or {"at": [x, z] or
 ##              [x, z, floor], "up": cm over that floor, "wide": cm its light goes, "clear": 0..1}]
-##   "calls":   {trigger: {"whistle", "looks": [{"look", "variant", "from"}, ...], "to", "small"}}: that talk is with somebody who is far
+##   "calls":   {trigger: {"whistle", "from", "looks": [{"look", "variant", "from"}, ...], "to", "small"}}: that talk is with somebody who is far
 ##              away. A round window (as in "pictures") shows them from the first look's "from" to the line "to", also while the pips
 ##              answer; without them it is the whole talk. Each look goes in at its "from"; both count as in "airs", or go by a mark.
+##              The call's own "from": the whistle waits for that line, when whoever is in view needs no window.
 ##              "small": the smallest window, for a long one. A picture of the script in between is shown in that same window.
 ##              "whistle": "blown", the pip who says the first line blows it, and the window springs out of it before the first word;
-##              "hangs", it toots by the side of a pip who is busy (at a bell); "off", held up on the first line and gone with a pop, with
+##              "hangs", it toots by the side of a pip who is busy (at a bell), at the first line even when the first look comes later; "off", held up on the first line and gone with a pop, with
 ##              no looks; left out, the window opens by itself. It stays out by the pip's side until the talk is over
 const FIELDS := ["opening", "ending", "talkers", "props", "riders", "looks", "places", "pictures", "airs", "calls", "before"]
 ## What stands in the level, laid over its dressing. The rest stays out of that: the pipes are baked for the dressing as it is
@@ -74,13 +73,10 @@ static func told(talk: Dictionary, story: Dictionary) -> Dictionary:
 	result.scenes = result.scenes.map(func(scene: Dictionary) -> Dictionary:
 		if not pictures.has(scene.trigger): return scene
 		var drawn: Dictionary = scene.duplicate(true)
-		var marked: Array = pictures[scene.trigger].filter(func(look: Dictionary) -> bool: return look.has("mark") or look.get("at") is String)
+		var marked: Array = pictures[scene.trigger].filter(func(look: Dictionary) -> bool: return look.has("mark") or look.has("at"))
 		var left: Array = pictures[scene.trigger].filter(func(look: Dictionary) -> bool: return not look.has("at") and not look.has("mark"))
 		_draw(drawn.lines, left, marked.filter(func(look: Dictionary) -> bool: return look.has("mark")).map(func(look: Dictionary) -> String: return str(look.mark)))
 		for look: Dictionary in left: drawn.lines.append({"picture": ""}.merged(look))
-		for look: Dictionary in pictures[scene.trigger]:
-			if look.get("at") is int and look.at < drawn.lines.size(): drawn.lines[look.at].window = look
-		_put(drawn.lines, pictures[scene.trigger].filter(func(look: Dictionary) -> bool: return look.get("at") is Array))
 		for look: Dictionary in marked: _by_mark(drawn.lines, look)
 		return drawn)
 	if story.has("airs"): result.airs = _aired(story.airs, result.scenes)
@@ -131,6 +127,7 @@ static func _called(calls: Dictionary, scenes: Array) -> Dictionary:
 		var lines := _lines_of(id, scenes)
 		result[id] = calls[id].duplicate()
 		result[id].looks = _from(calls[id].get("looks", []), lines)
+		if result[id].get("from") is String: result[id].from = _place(result[id].from, lines)
 		if result[id].get("to") is String: result[id].to = _place(result[id].to, lines)
 	return result
 
@@ -140,16 +137,3 @@ static func _draw(lines: Array, left: Array, marks: Array) -> void:
 		if line.has("picture") and str(line.get("mark", "")) not in marks and not left.is_empty(): line.merge(left.pop_front(), true)
 		for option: Dictionary in line.get("options", []): _draw(option.get("leads_to", []), left, marks)
 
-## Puts each of `looks` before the line its "at" names, the last one first so the numbers stay the script's.
-static func _put(lines: Array, looks: Array) -> void:
-	for index in range(looks.size() - 1, -1, -1):
-		var look: Dictionary = looks[index].duplicate()
-		var at: Array = look.at
-		look.erase("at")
-		var into := lines
-		while at.size() > 1 and int(at[0]) < into.size() and int(at[1]) < into[int(at[0])].get("options", []).size():
-			var option: Dictionary = into[int(at[0])].options[int(at[1])]
-			if not option.has("leads_to"): option.leads_to = []
-			into = option.leads_to
-			at = at.slice(2)
-		if at.size() == 1: into.insert(mini(int(at[0]), into.size()), {"picture": ""}.merged(look))

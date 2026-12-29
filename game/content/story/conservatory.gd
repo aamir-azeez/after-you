@@ -19,9 +19,10 @@ const DATA := {
 		"conservatory_1": {"on": "selector:*"},
 	},
 	"pictures": {
-		"open": [{"kind": "film", "look": "conservatory_film_2", "at": [6, 1, 0]}],
+		"open": [{"kind": "film", "look": "conservatory_film_2", "at": "m1"}],
 		# The first has nothing to draw; the ending draws the second itself.
-		"done": [{"kind": "sound"}, {"at": [12]}],
+		"done": [{"kind": "sound", "mark": "m2"}, {"at": "m3"}],
 	},
-	"airs": {"done": [{"from": 0, "quiet": true}, {"from": 6}]},
+	"airs": {"done": [{"from": 0, "quiet": true}, {"from": "m4"}]},
+	"calls": {"done": {"whistle": "blown", "looks": [{"look": "call_1", "from": "m5"}]}},
 }
