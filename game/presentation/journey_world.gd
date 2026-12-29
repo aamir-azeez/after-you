@@ -932,6 +932,7 @@ func _build_items(stage: Dictionary) -> void:
 		var look := _item_style(id)
 		var at := _item_point(start.get(id, {})) if str(start.get(id, {}).get("holder", "")).is_empty() else Vector3.ZERO
 		_item_pieces[id] = CarriedItemKit.build(look, at, terrain, {"id": id})
+		enliven(_item_pieces[id].root)
 		# Where it can be thrown it flies with the one throw look, at its own size.
 		var piece: RefCounted = _item_pieces[id]
 		if not view.get("throws", []).is_empty() and CarriedItems.carriable(item): piece.throw_look = throw_look(piece.root, piece.throw_radius(), piece.middle)

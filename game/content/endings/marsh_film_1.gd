@@ -4,10 +4,10 @@ extends RefCounted
 ## far over the marsh, in front of a night of its own, turned to the level's camera.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const FogMarsh = preload("res://content/endings/fog_marsh.gd")
+const StoryBits = preload("res://presentation/kit/story_bits.gd")
 
 const BITS := "res://assets/models/story_bits.glb"
 const CABIN := "res://assets/models/flight_cabin.glb"
-const BIT_COLORS := {"snail": "e3c292", "snail_shell": "b5654a", "eye": "3b3330", "bag": "c49a6c", "book": "e68aa6", "paper": "f4ecd8", "gold": "e2b25e", "ink": "6a4bb5"}
 const CABIN_COLORS := {"wall": "8f5f44", "wall_dark": "7d5039", "iron": "3e4447", "brass": "c79a4b", "floor": "7a6648", "floor_dark": "5c4a35", "night": "141a3a",
 	"crate": "b08a62", "crate_dark": "7d5e45", "tin": "93988f", "dial": "f4ead2", "needle": "b5654a"}
 const RING := {"kind": "ink_circle", "radius": 7.0, "variant": 1}
@@ -18,6 +18,9 @@ const UP_MORE := [-0.2, 0.692, -0.31]
 const ON_DESK := [0.0, 0.69, 0.0]
 const BAG_AT := [-0.25, 0.69, 0.165]
 const BAG_SIZE := 0.65
+## The snail on the cover, and standing in the bag.
+const ON_COVER := [ON_DESK[0] + StoryBits.SNAIL_AT[0], ON_DESK[1] + StoryBits.SNAIL_AT[1], ON_DESK[2] + StoryBits.SNAIL_AT[2]]
+const IN_BAG := [BAG_AT[0], BAG_AT[1] + 0.13, BAG_AT[2]]
 ## Where the pips stand at the desk, side by side to the lens, so neither talks behind the other.
 const LEFT := [1.1, 0.0, 0.45]
 const RIGHT := [1.95, 0.0, -0.1]
@@ -34,10 +37,10 @@ const DATA := {
 	"origin": "stamp_desk",
 	"props": {
 		"pipsport": {"shape": "item", "style": "pipsport_wet", "bare": true, "at": ON_DESK},
-		"rider": {"shape": "model", "model": BITS, "part": "snail", "colors": BIT_COLORS, "scale": 0.62, "at": [0.12, 0.72, 0.055], "rot": [0, 180, 0], "ride": "pipsport", "shadow": false},
+		"rider": {"shape": "kit", "spec": {"kind": "snail"}, "at": ON_COVER, "rot": StoryBits.SNAIL_ROT, "scale": StoryBits.SNAIL_SIZE, "ride": "pipsport", "shadow": false},
 		"ring": {"shape": "kit", "spec": RING, "at": [0.0, 0.784, 0.0], "ride": "pipsport", "shown": false},
-		"bag": {"shape": "model", "model": BITS, "part": "paper_bag", "colors": BIT_COLORS, "scale": BAG_SIZE, "at": BAG_AT},
-		"bag_eyes": {"shape": "model", "model": BITS, "part": "snail", "colors": BIT_COLORS, "scale": 0.62, "at": [-0.25, 0.85, 0.2], "rot": [0, 180, 0], "ride": "bag", "shown": false, "shadow": false},
+		"bag": {"shape": "model", "model": BITS, "part": "paper_bag", "scale": BAG_SIZE, "at": BAG_AT},
+		"bag_eyes": {"shape": "kit", "spec": {"kind": "snail"}, "scale": StoryBits.SNAIL_SIZE, "at": IN_BAG, "rot": [0, 14, 0], "ride": "bag", "shown": false, "shadow": false},
 		"crab": {"shape": "placed", "talker": "crab"},
 		"keeper": {"shape": "actor", "character": "keeper", "at": UP, "rot": [0, 40, 0]},
 		"crates": {"shape": "kit", "spec": {"kind": "crate", "stack": true, "size": 1.05}, "at": [-0.2, 0.0, -0.44]},
@@ -46,7 +49,7 @@ const DATA := {
 		"night": {"shape": "model", "model": CABIN, "part": "cabin_night", "colors": CABIN_COLORS, "at": [-2.586, 60, -8.62], "rot": [0, TURN, 0], "shown": false, "shadow": false},
 		"stars": {"shape": "motes", "mode": "rise", "scatter": true, "count": 16, "rate": 0.06, "size": [0.04], "height": -5.5, "spread": [4.6, 0.0], "color": "fff6d8", "glow": 1.0, "alpha": 0.0, "at": [-2.299, 61.6, -7.663], "rot": [0, TURN, 0]},
 		"stars_window": {"shape": "motes", "mode": "rise", "scatter": true, "count": 7, "rate": 0.09, "size": [0.02], "height": -0.76, "spread": [0.3, 0.0], "color": "cfe0ff", "glow": 1.0, "alpha": 0.0, "at": [-0.503, 62.0, -1.676], "rot": [0, TURN, 0]},
-		"seen_book": {"shape": "model", "model": BITS, "part": "book_wet", "colors": BIT_COLORS, "at": [0.891, 60.55, -0.789], "rot": [LEAN, TURN, 0], "shown": false},
+		"seen_book": {"shape": "model", "model": BITS, "part": "book_wet", "at": [0.891, 60.55, -0.789], "rot": [LEAN, TURN, 0], "shown": false},
 		"seen_ring": {"shape": "kit", "spec": RING, "at": [0.914, 60.598, -0.71], "rot": [LEAN, TURN, 0], "shown": false},
 	},
 	# In by the rocket's door, and the book in hand.
@@ -67,7 +70,7 @@ const DATA := {
 		{"do": "talk", "id": "before_ending"},
 		{"do": "camera", "at": [0.25, 0.95, 0.0], "size": 1.7, "time": 0.9},
 		{"do": "wait", "time": 0.6},
-		{"do": "prop", "id": "rider", "to": [-0.25, 0.8, 0.165], "time": 0.5, "arc": 0.3},
+		{"do": "prop", "id": "rider", "to": IN_BAG, "time": 0.5, "arc": 0.3},
 		{"do": "sound", "cue": "ending_puff"},
 		{"do": "wait", "time": 0.5},
 		{"do": "prop", "id": "rider", "show": false},

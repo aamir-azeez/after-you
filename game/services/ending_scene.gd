@@ -204,7 +204,8 @@ extends RefCounted
 ## ("home", or "restore" a mark under a full tint). Inside a talk it starts and ends behind black, so it needs none of its own:
 ## its first camera and tint steps are there at once, and it stops where its last step leaves it.
 ## Shape "kit" is any prop of a dressing (kit/props.gd): {"shape": "kit", "spec": its row, with no "at", "at", "rot"}; it needs no
-## "size", and shows or goes at once. "level" is the share of an "ink_steps" row that is printed so far, for somebody
+## "size". What lives in it goes on living (kit/snail.gd), and a prop step's "act" says what it does from
+## then on, or for "for" seconds (kit/gull.gd DOINGS, "" for its own beats). "level" is the share of an "ink_steps" row that is printed so far, for somebody
 ## who leaves them as they walk. With "stays": true it, like any prop, is left in the level after the scene, until the stage is built again;
 ## with "stays": a role it is left on that pip's back at "on" [x, y, z] from its feet, turned by "rot", and goes along with it; "talk" for a
 ## kit prop or an item too.
@@ -485,9 +486,8 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 				if step.has(kind) and not step[kind] is Dictionary: return "a prop's %s is a dictionary" % kind
 			if step.has("scale") and float(step.scale) < 0.0: return "a prop's scale is never negative"
 			if bool(props[str(step.id)].get("standing", false)): return "a standing prop is the level's, no step moves it"
-			if step.has("act") and not _is_actor(props[str(step.id)]) and not props[str(step.id)].has("node"): return "only a character or a node acts"
+			if step.has("act") and not _is_actor(props[str(step.id)]) and not props[str(step.id)].has("node") and str(props[str(step.id)].shape) != "kit": return "only a character, a node or a kit prop acts"
 			if step.has("afloat") and not props[str(step.id)].has("floats"): return "only a floating prop is afloat"
-			if step.has("alpha") and str(props[str(step.id)].shape) == "kit": return "a kit prop shows or goes, it does not fade"
 			if step.has("scale") and str(props[str(step.id)].shape) == "item": return "an item keeps the size it is carried at"
 		"actor":
 			if not _is_actor(props.get(str(step.get("id", "")), {})): return "an actor step needs the prop of a character"
@@ -715,9 +715,10 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 			"prop":
 				var prop: Dictionary = props[step.id]
 				if step.has("act"):
-					var acts := float(step.get("for", maxf(time, 2.0)))
+					# What a kit prop is given to do it goes on doing, after the scene too.
+					var acts := float(step.get("for", INF if str(data.props[step.id].shape) == "kit" else maxf(time, 2.0)))
 					prop.acts.append({"at": cursor, "until": cursor + acts, "clips": [str(step.act)], "pace": 1.0})
-					ends = maxf(ends, cursor + acts)
+					if is_finite(acts): ends = maxf(ends, cursor + acts)
 				if step.has("show"): prop.shows.append([cursor, bool(step.show)])
 				if step.has("afloat"): prop.afloats.append([cursor, bool(step.afloat)])
 				if step.has("alpha"): _append(prop.alphas, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.alpha)}, _track(prop.alphas, prop.start_alpha, cursor))

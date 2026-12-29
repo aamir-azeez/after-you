@@ -163,6 +163,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"driftwood": half = Vector2(0.27, 0.12) * s; height = 0.2 * s
 		"starfish": radius = 0.07 * s; height = 0.02
 		"gull": half = Vector2(0.09, 0.19) * s; height = 0.3 * s
+		"snail": half = Vector2(0.12, 0.05) * s; height = 0.23 * s
 		"tide_pool": radius = 0.36 * s; height = 0.12 * s
 		"beach_grass": radius = 0.15 * s; height = 0.45 * s
 		"waterfall": return _falls_extent(spec, s)
@@ -351,6 +352,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"driftwood": _seaside(root, "driftwood", SEASIDE_COLORS, s)
 		"starfish": _seaside(root, "starfish", SEASIDE_COLORS, s)
 		"gull": _gull(root, s, spec)
+		"snail": _snail(root, s)
 		"tide_pool": _seaside(root, "tide_pool", SEASIDE_COLORS, s)
 		"beach_grass": _seaside(root, "beach_grass", SEASIDE_COLORS, s)
 		"waterfall": _waterfall(root, s, spec)
@@ -793,7 +795,15 @@ static func _gull(root: Node3D, s: float, spec: Dictionary) -> void:
 	root.add_child(bird)
 	bird.build(SEASIDE_COLORS, absi(hash(str(spec.get("at", [0, 0])))))
 	bird.scale = Vector3.ONE * s
+	bird.doing = str(spec.get("does", ""))
 	root.set_meta("alive", bird)
+
+static func _snail(root: Node3D, s: float) -> void:
+	var snail: Node3D = LazyScripts.fetch("res://presentation/kit/snail.gd").new()
+	root.add_child(snail)
+	snail.build(LazyScripts.fetch("res://presentation/kit/story_bits.gd").COLORS)
+	snail.scale = Vector3.ONE * s
+	root.set_meta("alive", snail)
 
 ## A squat harbour bollard with a coil of rope at its foot (assets/models/harbour_bits.glb).
 static func _bollard(root: Node3D, s: float) -> void:
@@ -878,6 +888,8 @@ static func _bank(root: Node3D, spec: Dictionary) -> void:
 	var deep := float(spec.get("deep", 30)) / 100.0
 	_box(Vector3(width, height + deep, depth), side, center + Vector3(0, (height - deep) * 0.5, 0), root)
 	_box(Vector3(width - 0.02, BANK_LAYER, depth - 0.02), top, center + Vector3(0, height, 0), root)
+	# "earth": dug soil, with its furrows and clods.
+	if bool(spec.get("earth", false)): LazyScripts.fetch("res://presentation/kit/soil.gd").lay(root, Vector2(width, depth), center + Vector3(0, height + BANK_LAYER * 0.5, 0), top)
 	# A bank is ground: what stands on it is baked into it (kit/contact_shadows.gd).
 	ContactShadows.ground(root, Rect2(center.x - width / 2.0, center.z - depth / 2.0, width, depth), height, true).set_meta(ContactShadows.GROUND_STEP_META, "grass")
 

@@ -7,6 +7,7 @@ extends Node3D
 ## the feet stay with the prop and fold into the scenery.
 const Models = preload("res://presentation/kit/models.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
+const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const PATH := "res://assets/models/seaside_bits.glb"
 ## Time is cut into beats; each draws its own head pose and, sometimes, an act.
 const BEAT := 2.3
@@ -14,8 +15,25 @@ const PECK_SECONDS := 1.5
 const SHUFFLE_SECONDS := 0.6
 const FLAP_SECONDS := 0.9
 enum {REST, PECK, SHUFFLE, FLAP}
+## What it can be given to do instead of its own beats ("doing"; a dressing row's "does", a scene's "act"): how fast its wings beat
+## (times a second), how far they reach (times their folded length), its body's lean back and how far its head shakes; "sulk" sits on
+## the water with a frown.
+const DOINGS := {
+	"fly": {"beat": 4.0, "reach": 1.5, "lean": 0.12, "shake": 0.0},
+	"panic": {"beat": 8.0, "reach": 1.5, "lean": 0.42, "shake": 0.5},
+	"sulk": {},
+}
+## Where the water stands on a gull that sits on it (its own height, m).
+const WATERLINE := 0.074
 
+var doing := "":
+	set(value):
+		if doing == value: return
+		doing = value
+		_wear()
 var seed_of := 0
+var _frown: Node3D
+var _foam: RefCounted
 var _hip: Node3D
 var _head: Node3D
 var _wings: Array[Node3D] = []
@@ -35,6 +53,17 @@ func build(colors: Dictionary, gull_seed: int) -> void:
 		_rests[mesh] = mesh.position
 		if part == "gull_head": _head = mesh
 		elif part != "gull": _wings.append(mesh)
+	_frown = Models.moving(PATH, "gull_frown", colors, _head)
+	_frown.position = Vector3.ZERO
+	_wear()
+
+## The frown it sulks with, and the water's ring round it.
+func _wear() -> void:
+	if _frown == null: return
+	rest()
+	_frown.visible = doing == "sulk"
+	if doing == "sulk" and _foam == null: _foam = WaterlineFoam.afloat(self, Vector2(0.13, 0.2), 1.0, Vector2.ZERO, WATERLINE, ["gull"])
+	if _foam != null: _foam.ride(WATERLINE, 1.0 if doing == "sulk" else 0.0)
 
 ## Stands as built (Reduce motion).
 func rest() -> void:
@@ -42,7 +71,7 @@ func rest() -> void:
 	_hip.position = Models.transform(PATH, "gull").origin
 	_head.rotation = Vector3.ZERO
 	_head.position = _rests[_head]
-	for wing: Node3D in _wings: wing.rotation = Vector3.ZERO
+	for wing: Node3D in _wings: wing.basis = Basis.IDENTITY
 
 ## What beat `index` does: the act, and when in the beat it starts.
 func act(index: int) -> Dictionary:
@@ -52,6 +81,35 @@ func act(index: int) -> Dictionary:
 	return {"kind": kind, "start": _roll(index, 2) * (BEAT - PECK_SECONDS)}
 
 func pose_at(time: float) -> void:
+	if doing == "sulk": _sulk(time)
+	elif DOINGS.has(doing): _fly(time, DOINGS[doing])
+	else: _stand(time)
+
+## Both wings out and beating, the body bobbing against them.
+func _fly(time: float, how: Dictionary) -> void:
+	var beat := time * TAU * float(how.beat)
+	_pose(Vector3(0, -0.012 * sin(beat), 0), Vector3(-float(how.lean), 0, 0),
+		Vector3(float(how.lean) * 0.6, float(how.shake) * sin(time * 23.0), float(how.shake) * 0.4 * sin(time * 17.0)))
+	_open(1.55 + 0.75 * sin(beat), float(how.reach))
+
+## Low on the water, rocking with it, its head turned away and back again.
+func _sulk(time: float) -> void:
+	var away := 0.55 * Motion.ease("inout", 0.5 + 1.4 * sin(time * 0.9 + float(seed_of % 7)))
+	_pose(Vector3(0, 0.007 * sin(time * 2.1), 0), Vector3(0.05 * sin(time * 1.7), 0, 0.06 * sin(time * 1.3)), Vector3(0.1, away, 0))
+	_open(0.0)
+
+func _pose(off: Vector3, body: Vector3, head: Vector3) -> void:
+	_hip.position = Models.transform(PATH, "gull").origin + off
+	_hip.rotation = body
+	_head.rotation = head
+	_head.position = _rests[_head]
+
+## Turns both wings out by `angle`, stretched to `reach` times their folded length.
+func _open(angle: float, reach: float = 1.0) -> void:
+	for index: int in _wings.size():
+		_wings[index].basis = Basis(Vector3.BACK, -angle if index == 0 else angle) * Basis.from_scale(Vector3(1.0, reach, 1.0))
+
+func _stand(time: float) -> void:
 	var t := maxf(time, 0.0)
 	var index := int(t / BEAT)
 	var age := t - float(index) * BEAT
@@ -84,12 +142,9 @@ func pose_at(time: float) -> void:
 				wing = open * (1.0 + 0.45 * sin(u / FLAP_SECONDS * TAU * 3.0))
 				lift = 0.022 * open
 				head.x -= 0.18 * open
-	_hip.position = Models.transform(PATH, "gull").origin + Vector3(0, breath + lift, 0)
-	_hip.rotation.x = body_pitch
-	_head.rotation = head
-	_head.position = (_rests[_head] as Vector3) + Vector3(0, breath * 0.6, 0)
-	_wings[0].rotation = Vector3(0, 0, -wing)
-	_wings[1].rotation = Vector3(0, 0, wing)
+	_pose(Vector3(0, breath + lift, 0), Vector3(body_pitch, 0, 0), head)
+	_head.position.y += breath * 0.6
+	_open(wing)
 
 ## The head's pose a beat settles on: pitch (down is positive), yaw and tilt.
 func _look(index: int) -> Vector3:

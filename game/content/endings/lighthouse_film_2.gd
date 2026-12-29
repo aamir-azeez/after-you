@@ -37,7 +37,8 @@ const FAR_BOW := [8.65, -0.14, 2.0]
 const FAR_STERN := [9.35, -0.14, 2.0]
 const IN_BOW := [1.67, -0.14, 2.24]
 const IN_STERN := [2.37, -0.14, 2.24]
-const PERCH = preload("res://content/endings/lighthouse_film_1.gd").PERCH
+const WATER = preload("res://content/endings/lighthouse_film_1.gd").WATER
+const OVER_ROOF := [0.75, 5.1, 0.9]
 const RAIL := [-2.41, 2.57, -1.95]
 ## Two poses of a prop, its top away from the view, and a print flat on the middle of its right half, where the stamp comes down.
 const PAGE_DOWN := [-2.773, 2.01, -0.11]
@@ -62,7 +63,7 @@ const DATA := {
 		"otter": {"shape": "actor", "character": "otter", "at": FAR_STERN, "shown": false},
 		"mark": {"shape": "kit", "spec": {"kind": "stamp_print", "stamp": "boat", "width": 24}, "on": "otter", "part": "Head", "at": [0.0, 0.7, 0.31], "rot": [72, 0, 0]},
 		"boat": {"shape": "kit", "spec": {"kind": "boat"}, "at": BOAT_FAR, "shown": false},
-		"gull": {"shape": "kit", "spec": {"kind": "gull", "size": 1.6}, "at": PERCH, "rot": [0, -30, 0]},
+		"gull": {"shape": "kit", "spec": {"kind": "gull", "size": 1.6, "does": "sulk"}, "at": WATER, "rot": [0, -30, 0]},
 		"book": {"shape": "item", "style": "pipsport", "at": HELD_OUT, "shown": false},
 		"page": {"shape": "model", "model": DESK, "part": "pipsport_open", "colors": KEEP_BIT, "at": PAGE_DOWN, "rot": PAGE_TURN, "shown": false, "shadow": false},
 		"print": {"shape": "kit", "spec": {"kind": "stamp_print", "stamp": "sleeping-lighthouse", "width": 13}, "at": PRINT, "ride": "page", "shown": false},
@@ -119,12 +120,16 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		{"do": "camera", "at": [-1.2, 1.5, 1.4], "size": 4.6, "time": 2.4},
 		{"do": "actor", "id": "otter", "path": SECOND_WAY, "speed": 2.1, "together": true},
-		{"do": "prop", "id": "gull", "to": RAIL, "time": 2.2, "arc": 0.9},
+		{"do": "prop", "id": "gull", "act": "fly", "to": OVER_ROOF, "time": 1.3, "ease": "inout"},
 		{"do": "sound", "cue": "rope_creak"},
-		{"do": "wait", "time": 1.6},
+		{"do": "wait", "time": 1.3},
+		{"do": "prop", "id": "gull", "to": RAIL, "time": 1.3, "ease": "inout"},
+		{"do": "wait", "time": 0.3},
 		{"do": "sound", "cue": "drip"},
+		{"do": "wait", "time": 1.0},
+		{"do": "prop", "id": "gull", "act": ""},
 		# Long enough for the walks to be over: a turn told while one still walks is lost under the walk's own.
-		{"do": "wait", "time": 3.4},
+		{"do": "wait", "time": 2.4},
 		# From the front, so all four faces show.
 		{"do": "camera", "frame": ["carrier", "other", FIRST_SPOT, SECOND_SPOT], "margin": 0.8, "orbit": FRONT, "tilt": 22.0, "time": 1.4},
 		{"do": "face", "who": "carrier", "toward": FIRST_SPOT},

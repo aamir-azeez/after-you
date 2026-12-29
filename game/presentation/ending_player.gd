@@ -60,6 +60,7 @@ const EndingWay = preload("res://services/ending_way.gd")
 const FastForwardBadge = preload("res://presentation/fast_forward_badge.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const Motes = preload("res://presentation/kit/motes.gd")
+const StoryBits = preload("res://presentation/kit/story_bits.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 
 ## A view smaller than this is a close shot (the world's set_close_up).
@@ -859,6 +860,8 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			node.basis = (prop.basis as Basis) * Basis.from_scale((prop.stretch as Vector3) * float(prop.scale))
 		if kind == "model" and not is_equal_approx(float(prop.level), 1.0): node.scale.y *= float(prop.level)
 		if kind == "motes": _place_motes(node, float(prop.level))
+		# What a living one does now (kit/gull.gd), else what it does by itself.
+		if kind == "kit" and node.has_meta("alive") and "doing" in node.get_meta("alive"): node.get_meta("alive").doing = str(prop.act.clips[0]) if prop.act != null else str(spec.spec.get("does", ""))
 		if kind == "kit" and str(spec.spec.kind) == "ink_steps": LazyScripts.fetch("res://presentation/kit/ink_circle.gd").walk_so_far(node.get_child(0).get_child(0), spec.spec, float(prop.level))
 		if carried.has(id):
 			var hold: Dictionary = carried[id]
@@ -1479,12 +1482,16 @@ func _kit_prop(id: String, spec: Dictionary) -> Node3D:
 	var turn: Array = spec.get("rot", [0, 0, 0])
 	holder.rotation_degrees = Vector3(float(turn[0]), float(turn[1]), float(turn[2]))
 	holder.set_meta("yaw", holder.rotation.y)
+	if holder.get_child(0).has_meta("alive"): holder.set_meta("alive", holder.get_child(0).get_meta("alive"))
+	if _world.has_method("enliven"): _world.enliven(holder)
+	if _fades(id, spec): _item_fades[id] = Fade.new(holder)
 	return holder
 
 ## A model prop (EndingScene: shape "model"): the part as one painted mesh,
 ## its own see-through copy of the palette look when it fades.
 func _model_prop(id: String, spec: Dictionary) -> Node3D:
-	var colors: Dictionary = {}
+	# The shared set of small props has colours of its own, a prop's go over them.
+	var colors: Dictionary = StoryBits.COLORS.duplicate() if str(spec.model) == StoryBits.MODEL else {}
 	for slot: String in spec.get("colors", {}): colors[slot] = Color(spec.colors[slot])
 	# A plain container carries the prop (its place, turn and size), so its contact shadow can be marked on it.
 	var holder := Node3D.new()
@@ -1874,7 +1881,8 @@ func _end(watched: bool, tell: bool = true) -> void:
 	if _world.has_method("set_ending_quiet"): _world.call("set_ending_quiet", false)
 	Badges.bring_back(_badges)
 	for item: Node3D in _hidden_items:
-		if is_instance_valid(item): item.visible = true
+		# One whose double stays behind leaves its place to it.
+		if is_instance_valid(item): item.visible = str(compiled_specs.get(str(item.get_meta("dressing_spec", {}).get("stands_for", "")), {}).get("stays", false)) != "true"
 	_hidden_items.clear()
 	if watched and not _film and Index.story_on() and _lost_its_item(): _world.lose_item(_holds)
 	for node: Node3D in _struck:

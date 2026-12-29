@@ -5,7 +5,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##
 ##   "parcel": a brown paper parcel tied with cream twine (the default).
 ##   "pipsport": a navy booklet with a gold crest on its cover.
-##   "pipsport_wet": it after a long swim, swollen and pink, with a small hole by its edge (kit/story_bits.gd).
+##   "pipsport_wet": it after a long swim, swollen and faded, with a small hole by its edge and a snail on its cover (kit/story_bits.gd).
 ##   "raft": a few lashed planks, for a float nobody carries.
 ##   "seed": the seed every world draws (presentation/seed_visual.gd), First
 ##       Steps' golden one.
@@ -52,8 +52,6 @@ const HANDLE_LIE := Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(0.12, 0.0
 const LENS_RADIUS := 0.18
 const LENS_GLASS := Color("99dfd9")
 const LENS_RING := Color("d5b876")
-## Where the snail sits on the wet one: half out of its pages, looking away from its spine.
-const RIDER := Transform3D(Basis(Vector3(-0.62, 0, 0), Vector3(0, 0.62, 0), Vector3(0, 0, -0.62)), Vector3(0.09, 0.03, -0.045))
 ## What each style covers lying on a floor (m): a rectangle's width (x) and
 ## depth (z), or a disc's radius. A spot wanting that item outlines it
 ## (socket.gd outline); a style missing here has no outline. The lens stands on its edge facing the camera:
@@ -191,7 +189,14 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 			Parts.box(Vector3(0.025, 0.164, 0.192), Parts.CREAM, Vector3(0, 0.07, 0), root)
 	_measure()
 	# The rider weighs nothing and is not measured. "bare": left out, for a scene that brings its own.
-	if item_style == "pipsport_wet" and not options.get("bare", false): _bit("snail").transform = RIDER
+	if item_style == "pipsport_wet" and not options.get("bare", false):
+		var rider: Node3D = LazyScripts.fetch("res://presentation/kit/snail.gd").new()
+		root.add_child(rider)
+		rider.build(StoryBits.COLORS)
+		rider.position = Vector3(StoryBits.SNAIL_AT[0], StoryBits.SNAIL_AT[1], StoryBits.SNAIL_AT[2])
+		rider.rotation_degrees = Vector3(StoryBits.SNAIL_ROT[0], StoryBits.SNAIL_ROT[1], StoryBits.SNAIL_ROT[2])
+		rider.scale = Vector3.ONE * StoryBits.SNAIL_SIZE
+		root.set_meta("alive", rider)
 
 func _bit(part: String) -> Node3D:
 	return Models.moving(StoryBits.MODEL, part, StoryBits.COLORS, root, false)

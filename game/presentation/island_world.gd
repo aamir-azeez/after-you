@@ -114,8 +114,8 @@ const Talker = preload("res://presentation/kit/talker.gd")
 var _lively: Array[Node3D] = []
 ## The far things of a space sky and the level's far landmark (kit/far_sky.gd); null until a look or a dressing names some.
 var far_sky: Node3D
-## The dressing's living props (a prop's "alive" meta: kit/gull.gd).
-var _alive: Array[Node3D] = []
+## What lives by itself among all this world shows (a node's "alive" meta: kit/gull.gd, kit/snail.gd).
+var _alive: Array = []
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const Lively = preload("res://presentation/kit/lively.gd")
@@ -1356,6 +1356,7 @@ func _process(delta: float) -> void:
 		var previous := actor.position
 		# Whatever carries the spirit takes it along first; its own walk eases on top.
 		var carried := _carry(role,actor)
+		_rides[role] = carried
 		var target: Vector3=actor_targets[role]+carried
 		actor.travel_target=target
 		_tell_stick(role,actor)
@@ -1410,13 +1411,14 @@ func _advance_ambient(delta: float) -> void:
 ## Everything somebody can walk at that the rules keep nobody out of, for kit/goes_round.gd: [[where, how far it reaches]]: every
 ## character, and the posts and winches while a pip walks.
 func _standing() -> Array:
-	var found: Array = _posts() if actors.keys().any(func(role: String) -> bool: return actors[role].position.distance_squared_to(actor_targets[role]) > ARRIVED) else []
+	var found: Array = _posts() if actors.keys().any(func(role: String) -> bool: return actors[role].position.distance_squared_to(actor_targets[role] + _rides.get(role, Vector3.ZERO)) > ARRIVED) else []
 	for talker: Node3D in talkers.values():
 		if talker.body() > 0.0: found.append([to_local(talker.global_position), talker.body()])
 	return found
 
-## A pip farther than this from its place (m, squared) is still on its way there.
+## A pip farther than this from its place (m, squared) is still on its way there. Its place on a raft or a lift is that far along.
 const ARRIVED := 0.0001
+var _rides := {}
 
 func _posts() -> Array:
 	var found: Array = []
@@ -2732,10 +2734,16 @@ func _advance_fireflies() -> void:
 		multi.set_instance_transform(index, moved)
 		if glow != null and index < glow.instance_count: glow.set_instance_transform(index, moved)
 
+## Has whatever lives in `prop` move from now on, until it is gone or the stage is built again: a dressing prop, an item, a scene's prop.
+func enliven(prop: Node3D) -> void:
+	_lively.append_array(Lively.found(prop))
+	_alive = _alive.filter(is_instance_valid)
+	if prop.has_meta("alive"): _alive.append(prop.get_meta("alive"))
+
 ## Living props move only while on screen, and stand still under Reduce motion.
 func _advance_alive() -> void:
-	for bird: Node3D in _alive:
-		if not is_instance_valid(bird) or not bird.is_inside_tree(): continue
+	for bird: Variant in _alive:
+		if not is_instance_valid(bird) or not bird.is_visible_in_tree(): continue
 		if reduced_motion: bird.rest()
 		elif not is_instance_valid(camera) or camera.is_position_in_frustum(bird.global_position): bird.pose_at(time)
 
@@ -2757,8 +2765,7 @@ func _dressed_prop(prop: Node3D) -> void:
 		prop.set_meta("rest_y", prop.position.y)
 		prop.set_meta("phase", float(prop.position.x) * 0.9)
 		_bobbing.append(prop)
-	_lively.append_array(Lively.found(prop))
-	if prop.has_meta("alive"): _alive.append(prop.get_meta("alive"))
+	enliven(prop)
 	if prop.get_meta("dressing_spec", {}).has("stands_for"): _stand_ins.append(prop)
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water

@@ -156,7 +156,7 @@ func _stages() -> void:
 			for at in stand_ins.size():
 				_check(drew[at] > 0 and _drawn(stand_ins[at]) == drew[at], "%s stage %d: %s folds under itself (%d of %d)" % [key, index + 1, stand_ins[at].name, _drawn(stand_ins[at]), drew[at]])
 			for stand_in: Node3D in stand_ins:
-				for each: Dictionary in shown: _starts_there(world, stand_in, str(each.film))
+				for each: Dictionary in shown.filter(func(film: Dictionary) -> bool: return int(film.stage) == index): _starts_there(world, stand_in, str(each.film))
 			for id: String in holders: _given(world, key, id, holders[id])
 			world.free()
 
