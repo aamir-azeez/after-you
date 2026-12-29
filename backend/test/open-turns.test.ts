@@ -1025,6 +1025,11 @@ describe("rooms and the second set of abilities", () => {
     await failure(post(late.room, late.host, rod), 422, "ability_not_allowed");
   });
 
+  it("take the free Sleep from two players who never bought it, in a room of older phones too", async () => {
+    const { turns } = await chain(0, initial(), 0), old = await pair({}, {});
+    expect((await post(old.room, old.host, await wearing(turns[0], 1, "5"))).status).toBe(200);
+  });
+
   it("pay each member's catches with the stage, once, only while FISH_POLLEN is on", async () => {
     const start = initial(), price = (slot: string, tick: number) => FISH_PAY.prices[catchOf(start.checkpoint_hash as string, slot, tick)];
     const { turns } = await chain(0, start, 0), first = await wearing(turns[0], 7, "5");

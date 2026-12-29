@@ -80,7 +80,8 @@ func line(acts: Array, speaker: String, plan: Dictionary = {}, text: String = ""
 	for id: String in _busy:
 		var stands := _stands(id)
 		if stands == null: continue
-		_look(id, Vector3.INF)
+		# Whoever looks at the player and is asked to again goes on looking, with no glance away in between.
+		if not acts.any(func(act: Dictionary) -> bool: return id in _ids(act) and str(TalkActions.row(id, str(act.do)).get("to", "")) == TalkActions.CAMERA): _look(id, Vector3.INF)
 		stands.let_go()
 		if stands.acting(): going.append(id)
 	_busy = going

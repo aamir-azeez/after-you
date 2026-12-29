@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { FLAG_VARS } from "../src/flags";
 import { FRUIT_PREFIX, purse } from "../src/pollen/currency";
-import { ABILITY_RULES, BACK_ITEM_RULES, MAX_XP, abilityRules, abilityLevels, abilitiesView, spendAbility, stepOf } from "../src/pollen/abilities";
+import { ABILITY_RULES, BACK_ITEM_RULES, FREE_LEVELS, MAX_XP, abilityRules, abilityLevels, abilitiesView, spendAbility, stepOf } from "../src/pollen/abilities";
 import { applyLedger, ledgerLine, walletBalance } from "../src/pollen/wallet";
-import { spend } from "../src/pollen/wardrobe";
+import { setBack, spend, wornBack } from "../src/pollen/wardrobe";
 import { fruitHistory } from "../src/pollen/fruit-ops";
 import { POLLEN_HEADER } from "../src/pollen/routes";
 import type { Outcome } from "../src/protocol";
@@ -64,51 +64,73 @@ describe("buying and upgrading", () => {
   it("charges each step once in its currency into one kept line, in order, and refuses what it must", async () => {
     await inPlayer(storage => {
       const buy = (id: string, level: number, xp: number, expected: number, fruits = true) => spendAbility(storage, id, level, xp, expected, T0, fruits);
-      expect(buy("sleep", 1, 0, 5000)).toMatchObject({ status: 402, code: "pollen_short" });
+      // Sleep level 1 is free: buying it charges nothing, and level 2 is the next step.
+      expect(buy("sleep", 1, 0, 5000)).toMatchObject({ status: 409, code: "already_owned" });
+      expect(buy("sleep", 2, 20, 10_000)).toMatchObject({ status: 402, code: "pollen_short" });
       fund(storage, 20_000, 60);
       expect(buy("nothing", 1, 0, 5000)).toMatchObject({ status: 404, code: "unknown_item" });
       expect(buy("sleep", 4, 0, 5000)).toMatchObject({ status: 404, code: "unknown_item" });
-      expect(buy("sleep", 1, 0, 4000)).toMatchObject({ status: 409, code: "pollen_price_changed" });
-      expect(buy("sleep", 2, 99, 10_000)).toMatchObject({ status: 409, code: "ability_step_locked" });
-      expect(value(buy("sleep", 1, 0, 5000))).toEqual({ cost: 5000, currency: "pollen", balance: 15_000 });
-      expect(buy("sleep", 1, 0, 5000)).toMatchObject({ status: 409, code: "already_owned" });
+      expect(buy("sleep", 2, 20, 4000)).toMatchObject({ status: 409, code: "pollen_price_changed" });
+      expect(buy("sleep", 3, 99, 50)).toMatchObject({ status: 409, code: "ability_step_locked" });
       // The upgrade waits for its XP, then costs Pollen; the last step costs Fruits.
       expect(buy("sleep", 2, 19, 10_000)).toMatchObject({ status: 409, code: "ability_xp_short" });
-      expect(value(buy("sleep", 2, 20, 10_000))).toMatchObject({ cost: 10_000, currency: "pollen", balance: 5000 });
+      expect(value(buy("sleep", 2, 20, 10_000))).toEqual({ cost: 10_000, currency: "pollen", balance: 10_000 });
+      expect(buy("sleep", 2, 20, 10_000)).toMatchObject({ status: 409, code: "already_owned" });
       expect(buy("sleep", 3, 59, 50)).toMatchObject({ status: 409, code: "ability_xp_short" });
       expect(buy("sleep", 3, 60, 50, false)).toMatchObject({ status: 503, code: "fruits_disabled" });
       expect(value(buy("sleep", 3, 60, 50))).toMatchObject({ cost: 50, currency: "fruits", fruit_balance: 10 });
       expect(buy("sleep", 3, 60, 50)).toMatchObject({ code: "already_owned" });
-      expect(walletBalance(storage, T0)).toBe(5000);
+      expect(walletBalance(storage, T0)).toBe(10_000);
       expect(purse(storage, "fruits").balance).toBe(10);
       expect(abilityLevels(storage)).toEqual({ sleep: 3 });
+      expect(ledgerLine(storage, "ability:sleep:1")).toBeNull();
       expect(ledgerLine(storage, "ability:sleep:2")).toMatchObject({ amount: -10_000, detail: { id: "sleep", step: 2 } });
       expect(ledgerLine(storage, "fruit:ability:sleep:3")).toMatchObject({ amount: -50 });
       expect(abilitiesView(storage)).toEqual({ rules: ABILITY_RULES, levels: { sleep: 3 } });
       expect(fruitHistory(storage).find(entry => entry.kind === "ability")).toMatchObject({ amount: -50, id: "sleep", step: 3 });
     });
   });
+  it("is implied for a new player, who wears it with nothing bought", async () => {
+    expect(FREE_LEVELS).toEqual({ sleep: 1 });
+    await inPlayer(storage => {
+      expect(abilityLevels(storage)).toEqual({ sleep: 1 });
+      expect(setBack(storage, "sleep:2", 1, T0, () => true)).toMatchObject({ status: 403, code: "not_owned" });
+      expect(value(setBack(storage, "sleep:1", 2, T0, () => true))).toMatchObject({ back: "sleep:1" });
+      expect(wornBack(storage)).toBe("sleep:1");
+    });
+  });
+  it("changes nothing for a player who bought level 1 or more before it was free", async () => {
+    for (const reached of [1, 2]) await inPlayer(storage => {
+      fund(storage, 20_000);
+      applyLedger(storage, Array.from({ length: reached }, (_, index) => ({ key: `ability:sleep:${index + 1}`, kind: "ability", amount: -5000, detail: { id: "sleep", step: index + 1 } })), T0);
+      const balance = walletBalance(storage, T0);
+      expect(abilityLevels(storage)).toEqual({ sleep: reached });
+      expect(spendAbility(storage, "sleep", 1, 0, 5000, T0, true)).toMatchObject({ code: "already_owned" });
+      expect(walletBalance(storage, T0)).toBe(balance);
+    });
+  });
   it("is refused while a refund blocks the currency", async () => {
     await inPlayer(storage => {
-      fund(storage, 6000, 150);
+      fund(storage, 11_000, 150);
       applyLedger(storage, [{ key: `${FRUIT_PREFIX}bundlerefund:GPA.ability-r`, kind: "fruitbundlerefund", amount: -200, detail: {} }], T0);
       expect(spendAbility(storage, "swap", 1, 0, 100, T0, true)).toMatchObject({ status: 403, code: "fruits_blocked" });
-      expect(value(spendAbility(storage, "sleep", 1, 0, 5000, T0, true))).toMatchObject({ balance: 1000 });
+      expect(value(spendAbility(storage, "sleep", 2, 20, 10_000, T0, true))).toMatchObject({ balance: 1000 });
     });
   });
   it("answers the same receipt for the same key, and already_owned for any other key, through the spend", async () => {
     await inPlayer(storage => {
       fund(storage, 20_000, 0);
-      const op = { key: "a".repeat(32), hash: "1".repeat(64) }, request = { kind: "ability" as const, id: "sleep:1" };
-      expect(spend(storage, op, request, 5000, T0, () => true, undefined, true, null, null)).toMatchObject({ status: 503, code: "abilities_disabled" });
-      expect(spend(storage, op, { ...request, id: "sleep" }, 5000, T0, () => true, undefined, true, null, {})).toMatchObject({ status: 400, code: "invalid_pollen_spend" });
-      expect(spend(storage, op, { ...request, xp: MAX_XP + 1 }, 5000, T0, () => true, undefined, true, null, {})).toMatchObject({ status: 400, code: "invalid_pollen_spend" });
-      const first = value(spend(storage, op, request, 5000, T0, () => true, undefined, true, null, {}));
-      expect(first).toMatchObject({ kind: "ability", id: "sleep:1", cost: 5000, currency: "pollen", balance: 15_000, pieces: [] });
-      expect(value(spend(storage, op, request, 5000, T0 + 1, () => true, undefined, true, null, {}))).toEqual(first);
-      expect(spend(storage, { ...op, hash: "2".repeat(64) }, request, 5000, T0, () => true, undefined, true, null, {})).toMatchObject({ code: "idempotency_key_reused" });
-      expect(spend(storage, { key: "b".repeat(32), hash: "3".repeat(64) }, request, 5000, T0, () => true, undefined, true, null, {})).toMatchObject({ status: 409, code: "already_owned" });
-      expect(walletBalance(storage, T0)).toBe(15_000);
+      const op = { key: "a".repeat(32), hash: "1".repeat(64) }, request = { kind: "ability" as const, id: "sleep:2", xp: 20 };
+      expect(spend(storage, op, request, 10_000, T0, () => true, undefined, true, null, null)).toMatchObject({ status: 503, code: "abilities_disabled" });
+      expect(spend(storage, op, { ...request, id: "sleep" }, 10_000, T0, () => true, undefined, true, null, {})).toMatchObject({ status: 400, code: "invalid_pollen_spend" });
+      expect(spend(storage, op, { ...request, xp: MAX_XP + 1 }, 10_000, T0, () => true, undefined, true, null, {})).toMatchObject({ status: 400, code: "invalid_pollen_spend" });
+      const first = value(spend(storage, op, request, 10_000, T0, () => true, undefined, true, null, {}));
+      expect(first).toMatchObject({ kind: "ability", id: "sleep:2", cost: 10_000, currency: "pollen", balance: 10_000, pieces: [] });
+      expect(value(spend(storage, op, request, 10_000, T0 + 1, () => true, undefined, true, null, {}))).toEqual(first);
+      expect(spend(storage, { ...op, hash: "2".repeat(64) }, request, 10_000, T0, () => true, undefined, true, null, {})).toMatchObject({ code: "idempotency_key_reused" });
+      expect(spend(storage, { key: "b".repeat(32), hash: "3".repeat(64) }, request, 10_000, T0, () => true, undefined, true, null, {})).toMatchObject({ status: 409, code: "already_owned" });
+      expect(spend(storage, { key: "c".repeat(32), hash: "4".repeat(64) }, { kind: "ability", id: "sleep:1" }, 5000, T0, () => true, undefined, true, null, {})).toMatchObject({ status: 409, code: "already_owned" });
+      expect(walletBalance(storage, T0)).toBe(10_000);
     });
   });
 });
@@ -143,24 +165,26 @@ describe("the ability routes", () => {
     const read = await (await call("/v1/pollen", "GET", account, undefined, BASE)).json<Read>();
     expect(read).not.toHaveProperty("abilities");
     expect(await code(await call("/v1/pollen/spend", "POST", account, body("sleep:1", 5000), BASE))).toEqual([503, "abilities_disabled"]);
-    expect(await inAccount(account, storage => [walletBalance(storage, Date.now()), abilityLevels(storage)])).toEqual([20_000, {}]);
+    expect(await inAccount(account, storage => [walletBalance(storage, Date.now()), abilityLevels(storage)])).toEqual([20_000, { sleep: 1 }]);
   });
-  it("buy once, answer a retry with the same receipt, upgrade with XP, and show the level on the next read", async () => {
+  it("start at the free level 1, upgrade once with XP and answer a retry with the same receipt", async () => {
     const account = await create();
+    // The same shape an older app reads: the rules as before, level 1 of Sleep among the levels.
     const before = await (await call("/v1/pollen", "GET", account)).json<Read>();
-    expect(before.abilities).toEqual({ rules: JSON.parse(JSON.stringify(ABILITY_RULES)), levels: {} });
-    expect(await code(await call("/v1/pollen/spend", "POST", account, body("sleep:1", 5000)))).toEqual([402, "pollen_short"]);
+    expect(before.abilities).toEqual({ rules: JSON.parse(JSON.stringify(ABILITY_RULES)), levels: { sleep: 1 } });
+    expect(await code(await call("/v1/pollen/spend", "POST", account, body("sleep:1", 5000)))).toEqual([409, "already_owned"]);
+    expect(await code(await call("/v1/pollen/spend", "POST", account, body("sleep:2", 10_000, 20)))).toEqual([402, "pollen_short"]);
     await inAccount(account, storage => { fund(storage, 20_000, 0); });
-    expect(await code(await call("/v1/pollen/spend", "POST", account, body("Sleep:1", 5000)))).toEqual([400, "invalid_pollen_spend"]);
-    expect(await code(await call("/v1/pollen/spend", "POST", account, { ...body("sleep:1", 5000), kind: "item", xp: 1 }))).toEqual([400, "invalid_pollen_spend"]);
-    expect(await code(await call("/v1/pollen/spend", "POST", account, body("sleep:1", 5000, -1)))).toEqual([400, "invalid_pollen_spend"]);
-    const first = body("sleep:1", 5000);
-    const bought = await (await call("/v1/pollen/spend", "POST", account, first)).json<Record<string, unknown>>();
-    expect(bought).toMatchObject({ kind: "ability", id: "sleep:1", cost: 5000, currency: "pollen", balance: 15_000 });
-    expect(await (await call("/v1/pollen/spend", "POST", account, first)).json()).toEqual(bought);
+    expect(await code(await call("/v1/pollen/spend", "POST", account, body("Sleep:2", 10_000, 20)))).toEqual([400, "invalid_pollen_spend"]);
+    expect(await code(await call("/v1/pollen/spend", "POST", account, { ...body("sleep:2", 10_000), kind: "item", xp: 1 }))).toEqual([400, "invalid_pollen_spend"]);
+    expect(await code(await call("/v1/pollen/spend", "POST", account, body("sleep:2", 10_000, -1)))).toEqual([400, "invalid_pollen_spend"]);
     expect(await code(await call("/v1/pollen/spend", "POST", account, body("sleep:1", 5000)))).toEqual([409, "already_owned"]);
     expect(await code(await call("/v1/pollen/spend", "POST", account, body("sleep:2", 10_000, 5)))).toEqual([409, "ability_xp_short"]);
-    expect(await (await call("/v1/pollen/spend", "POST", account, body("sleep:2", 10_000, 20))).json()).toMatchObject({ kind: "ability", id: "sleep:2", balance: 5000 });
+    const first = body("sleep:2", 10_000, 20);
+    const bought = await (await call("/v1/pollen/spend", "POST", account, first)).json<Record<string, unknown>>();
+    expect(bought).toMatchObject({ kind: "ability", id: "sleep:2", cost: 10_000, currency: "pollen", balance: 10_000 });
+    expect(await (await call("/v1/pollen/spend", "POST", account, first)).json()).toEqual(bought);
+    expect(await code(await call("/v1/pollen/spend", "POST", account, body("sleep:2", 10_000, 20)))).toEqual([409, "already_owned"]);
     const after = await (await call("/v1/pollen", "GET", account)).json<Read>();
     expect(after.abilities!.levels).toEqual({ sleep: 2 });
   });
@@ -181,7 +205,7 @@ describe("the ability routes", () => {
     await call("/v1/pollen/spend", "POST", account, { schema_version: 1, idempotency_key: crypto.randomUUID(), kind: "convert", id: "10", expected_cost: 10 });
     const stubs = { player: player(account) };
     const read = await meterRows(stubs, () => call("/v1/pollen", "GET", account));
-    const buy = await meterRows(stubs, () => call("/v1/pollen/spend", "POST", account, body("sleep:1", 5000)));
+    const buy = await meterRows(stubs, () => call("/v1/pollen/spend", "POST", account, body("sleep:2", 10_000, 20)));
     const again = await meterRows(stubs, () => call("/v1/pollen", "GET", account));
     const measured = { read: read.rows.player.written, buy: buy.rows.player.written, read_after: again.rows.player.written };
     console.log("ability rows", JSON.stringify({ written: measured, read: { read: read.rows.player.read, buy: buy.rows.player.read, read_after: again.rows.player.read } }));

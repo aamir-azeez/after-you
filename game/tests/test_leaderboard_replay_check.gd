@@ -61,14 +61,14 @@ func _run() -> void:
 	var changed: Dictionary = final.duplicate(true)
 	changed.proof.turns[0].recording_hash = "e".repeat(64)
 	var replay := Check.check(_as_received(_entry(chapter, changed, ticks)))
-	_check(not replay.valid and replay.reason == "replay_failed", "a changed recording fails the replay: %s" % replay)
+	_check(not replay.valid and replay.reason.begins_with("replay_failed stage "), "a changed recording fails the replay: %s" % replay)
 
 	var partial := Check.check(_as_received(_entry(chapter, run.partial, ticks)))
 	_check(not partial.valid and partial.reason == "unfinished_run", "a run short of the last stage fails: %s" % partial)
 
 	var relay_final: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-final-checkpoint.json"))
 	var assisted := Check.check(_as_received(_entry(Registry.RELAY, relay_final, int(Runs.run_time(Registry.RELAY, relay_final).ticks))))
-	_check(not assisted.valid and assisted.reason == "assisted_run", "a run with catch assistance on never ranks: %s" % assisted)
+	_check(not assisted.valid and assisted.reason.begins_with("assisted_run stage "), "a run with catch assistance on never ranks: %s" % assisted)
 	# A duel run's checkpoint arrives as a blob body, as the server stores and sends it, and is checked like any board run.
 	var duel_entry := _as_blob(_entry(chapter, final, ticks), final)
 	var wrong_hash := duel_entry.duplicate()
@@ -78,7 +78,7 @@ func _run() -> void:
 	_check(duel.valid and duel.measured_ticks == ticks, "a duel's unassisted run is replayed and measured: %s" % duel)
 	_check(Check.verdict(_as_received(duel_entry)).keys().size() == 6, "a duel's verdict has the same six keys")
 	var assisted_duel := Check.check(_as_received(_as_blob(_entry(Registry.RELAY, relay_final, int(Runs.run_time(Registry.RELAY, relay_final).ticks)), relay_final)))
-	_check(not assisted_duel.valid and assisted_duel.reason == "assisted_run", "a duel's run with an assisted turn fails, as a duel room never takes one: %s" % assisted_duel)
+	_check(not assisted_duel.valid and assisted_duel.reason.begins_with("assisted_run stage "), "a duel's run with an assisted turn fails, as a duel room never takes one: %s" % assisted_duel)
 
 	var unknown := _entry(chapter, final, ticks)
 	unknown.chapter.definition_hash = "0".repeat(64)

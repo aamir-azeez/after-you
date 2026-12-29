@@ -25,7 +25,7 @@ const FIXTURES := "res://tests/fixtures/talk/"
 const Room = preload("res://presentation/talk/talk_room.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
-const ROW := ["clip", "act", "until", "turn", "open", "hold", "rest", "talks", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks", "face", "after", "voice", "ponder", "to"]
+const ROW := ["clip", "act", "until", "turn", "open", "hold", "rest", "talks", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks", "face", "after", "voice", "ponder", "to", "turn_rate"]
 const STEP := 1.0 / 30.0
 var checks := 0
 var failures := 0
@@ -44,6 +44,7 @@ func _run() -> void:
 	_acts()
 	_turns()
 	_laugh()
+	_watching()
 	_typing()
 	_camera()
 	_reach()
@@ -128,6 +129,7 @@ func _tables() -> void:
 		if not left.is_empty(): print("WAITING FOR CLIPS, %s: %s" % [id, ", ".join(left)])
 	_same([TalkActions.row("crab", "cane_point"), TalkActions.row("card", "nod"), TalkActions.row("otter", "nope")], [{}, {}, {}], "An action is only its own character's")
 	_check(TalkActions.row("elder", "wave").get("clip", "") == "wave" and TalkActions.row("elder", "nod").has("act"), "A plain name is the character's own clip, else the pose")
+	for id: String in ["blue", "keeper", "elder"]: _same([TalkActions.row(id, "face_camera").get("to", ""), TalkActions.row(id, "face_camera").has("turn_rate")], [TalkActions.CAMERA, true], "%s can turn to the player, taking its time" % id)
 
 ## Every line of the game and of the tests asks only for what is there.
 func _files() -> void:
@@ -581,6 +583,24 @@ func _laugh() -> void:
 	view.free()
 	for id: String in here: here[id].free()
 	heard.free()
+
+## Looking at the player carries over to a next line that asks for it again: no glance away in between.
+func _watching() -> void:
+	var pip: Node3D = Spirit.new()
+	root.add_child(pip)
+	pip.advance_motion(Vector3.ZERO, STEP, false)
+	var acts := TalkActs.new()
+	var looks: Array = []
+	acts.figure = func(id: String) -> Node3D: return pip if id == "p0" else null
+	acts.aimed = func(_id: String, _to: String) -> Dictionary: return {"at": Vector3(0, 0, 3), "ids": [], "each": [], "room": INF}
+	acts.look = func(_id: String, at: Vector3) -> void: looks.append(at != Vector3.INF)
+	var asked: Array = [{"at": 0, "who": "p0", "do": "face_camera", "to": ""}]
+	for each in 2:
+		acts.line(asked, "p0")
+		acts.reached(0.0)
+	acts.line([], "p0")
+	_same(looks, [true, true, false], "It looks, keeps looking, and looks away only when a line no longer asks")
+	pip.free()
 
 func _typing() -> void:
 	var view: Control = TalkView.new()

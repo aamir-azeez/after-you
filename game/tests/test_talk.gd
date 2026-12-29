@@ -24,6 +24,7 @@ const Bubble = preload("res://presentation/talk/talk_bubble.gd")
 const TalkView = preload("res://presentation/talk/talk_view.gd")
 const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PostCard = preload("res://presentation/talk/post_card.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
@@ -787,6 +788,10 @@ func _framing() -> void:
 	_check(taken.call([piece.call(Vector3(-0.8, 0, 0.8), Vector3(0.1, 2.0, 0.1))]) > 0.0, "A post in front of the speaker's side counts")
 	_same(taken.call([piece.call(Vector3(-0.8, 0, -1.5), Vector3(0.1, 2.0, 0.1)), piece.call(Vector3(-2, -0.2, -2), Vector3(4, 0.2, 4)), piece.call(Vector3(1.2, 0, 0.8), Vector3(0.1, 2.0, 0.1))]), 0.0, "One behind it, the floor and one on the words' side do not")
 	_check(GoOn.SIZE >= 26, "Tap to continue can be read on a small phone")
+	var short := Bubble.new("crab", "Zz.", "normal", Sticker.new(), true)
+	var said := short.words.get_theme_font("font").get_string_size(PlayerCopy.TALK_GO_ON, HORIZONTAL_ALIGNMENT_LEFT, -1, GoOn.SIZE).x
+	_check(short.size.x - 46.0 - said >= short.words.position.x, "A short line's plank is wide enough to keep Tap to continue off the face")
+	short.free()
 
 ## No level's words are in the game's files: they are private, and a build that has them gets them as it is made.
 func _shipped() -> void:

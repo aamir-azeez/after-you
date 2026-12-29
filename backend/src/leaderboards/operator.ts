@@ -15,6 +15,8 @@ import { MAX_REWARD_DELIVERIES, deliverRewards, type RewardBatch } from "./rewar
 import { wardrobeOn } from "../pollen/features";
 import { dropRunCopies } from "../duels/their-run-sweep";
 import { errorCode, logWarning } from "../log";
+import { flaggedListing, type FlaggedListing, type FlaggedRun } from "./flagged-runs";
+import { blobBase64 } from "../blob-codec";
 /** Duel run copy rooms the hourly pass tells at most (one request each); the rest wait an hour. */
 const MAX_COPY_SWEEPS = 48;
 
@@ -29,7 +31,9 @@ const MAX_COPY_SWEEPS = 48;
  *   sweepQueues), one mode a call or both, in small batches. It is not part of the leaderboards, so it answers while
  *   LEADERBOARDS is off, and pays refunds even for a mode whose flag is off;
  * - review-list and review (operator only): runs waiting for a person or
- *   reported, and a person's approve, reject or strike.
+ *   reported, and a person's approve, reject or strike; the list's `flagged`
+ *   holds the runs that failed their replay (flagged-runs.ts);
+ * - flagged-replay (operator only): one flagged run's replay.
  * While LEADERBOARDS is off (not in CONFIG) every route answers 503 leaderboards_disabled,
  * which the job reads as nothing to do.
  */
@@ -53,7 +57,8 @@ export async function routeLeaderboardOperator(request: Request, path: string, e
   if (action === "pending") return new Response(`{"schema_version":1,"entries":[${(await pending(env)).join(",")}]}`, { headers: JSON_HEADERS });
   if (action === "verdicts") return json({ schema_version: 1, ...(await verdicts(env, input.verdicts)) });
   if (caller !== "operator") throw new ApiError(403, "operator_required");
-  if (action === "review-list") return json({ schema_version: 1, boards: await reviewList(env) });
+  if (action === "review-list") return json({ schema_version: 1, ...(await reviewList(env)) });
+  if (action === "flagged-replay") return json({ schema_version: 1, ...(await flaggedReplay(env, input)) });
   if (action === "review") return json({ schema_version: 1, ...(await review(env, input)) });
   throw new ApiError(404, "not_found");
 }
@@ -143,13 +148,25 @@ async function verdicts(env: Env, value: unknown): Promise<{ ranked: string[] }>
   return { ranked };
 }
 
-async function reviewList(env: Env): Promise<{ board: string; entries: unknown[] }[]> {
-  const result: { board: string; entries: unknown[] }[] = [];
+async function reviewList(env: Env): Promise<{ boards: { board: string; entries: unknown[] }[]; flagged: FlaggedListing[] }> {
+  const boards: { board: string; entries: unknown[] }[] = [], failed: { board: string; flagged: FlaggedRun[] }[] = [];
   for (const board of boardKeys()) {
-    const entries = await env.LEADERBOARD_BOARDS.getByName(board).reviewList();
-    if (entries.length) result.push({ board, entries });
+    const { entries, flagged } = await env.LEADERBOARD_BOARDS.getByName(board).reviewList();
+    if (entries.length) boards.push({ board, entries });
+    failed.push({ board, flagged: flagged as FlaggedRun[] });
   }
-  return result;
+  return { boards, flagged: flaggedListing(failed) };
+}
+
+/** A flagged run's replay as the replay job reads one (`body` the tagged blob in base64), so it can be checked or watched again. */
+async function flaggedReplay(env: Env, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (Object.keys(input).length !== 3) throw new ApiError(400, "invalid_leaderboard_request");
+  const board = knownBoard(input.board), entry = text(input.entry_id, ENTRY);
+  if (!board) throw new ApiError(400, "invalid_leaderboard_request");
+  const kept = await env.LEADERBOARD_BOARDS.getByName(board).flaggedReplay(entry);
+  if (!kept) throw new ApiError(404, "entry_not_found");
+  const { body, ...facts } = kept;
+  return { board, entry_id: entry, ...facts, body: blobBase64(body) };
 }
 
 async function review(env: Env, input: Record<string, unknown>): Promise<{ done: boolean }> {

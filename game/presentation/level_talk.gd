@@ -133,6 +133,8 @@ var _again: Array = []
 var _noted := false
 ## Another turn was shown since this one was last played.
 var _away := false
+## How many stage talks stay owed at once, over every level and room.
+const STAGE_TALKS_KEPT := 16
 ## The full talk this turn has set off and not had to its end: it comes again as the turn goes on, also in a new screen.
 var _owed := ""
 
@@ -254,15 +256,35 @@ func due(moment: String) -> bool:
 ## A stage is over: what is said about it, then `then`.
 func stage_over(stage: String, then: Callable) -> void:
 	_played_out = true
-	_hold_for(_left(cues.held("stage_done", stage)), then)
+	_hold_for(_left(cues.held("stage_done", stage)), _stage_had.bind(stage, then))
 
-## The talk about a finished stage is kept as owed from before its first line, so that a level left in the middle of it, for
-## good too, still has it to give. `next`: the checkpoint the stage led to.
-func owe_stage_talk(stage: String, next: String) -> void:
-	if _stage_talk_due(stage): run.seen.mark(_id("after:" + next))
+func _stage_had(stage: String, then: Callable) -> void:
+	if not _stage_talk_due(stage): forget_stage_talk()
+	then.call()
 
-func owes_stage_talk(stage: String, next: String) -> bool:
-	return run.seen.seen(_id("after:" + next)) and _stage_talk_due(stage)
+## The talk about a finished stage is kept as owed from before the turn that finishes it is saved or sent, so that a level
+## left in the middle of it, for good too, or a turn confirmed only later, still has it to give. `turn`: that turn's recording
+## hash. One a level and room.
+func owe_stage_talk(stage: String, turn: String) -> void:
+	if not _stage_talk_due(stage): return
+	forget_stage_talk()
+	# A room left for good is never opened again, so only the newest few are kept.
+	var kept := run.seen.levels().filter(func(id: String) -> bool: return ":after:" in id)
+	for id: String in kept.slice(0, maxi(0, kept.size() - STAGE_TALKS_KEPT + 1)): run.seen.forget(id)
+	run.seen.mark(_stage_mark() + turn)
+
+func owes_stage_talk(stage: String, turn: String) -> bool:
+	return run.seen.seen(_stage_mark() + turn) and _stage_talk_due(stage)
+
+## Drops what this level and room still had to give, but for `turn`'s: it was had, or that turn no longer closes the stage
+## the level stands after.
+func forget_stage_talk(turn: String = "") -> void:
+	var mine := _stage_mark()
+	for id: String in run.seen.levels():
+		if id.begins_with(mine) and id != mine + turn: run.seen.forget(id)
+
+func _stage_mark() -> String:
+	return _id("after:%s:" % host._room_id())
 
 func _stage_talk_due(stage: String) -> bool:
 	return not _left(cues.held("stage_done", stage)).is_empty()
@@ -674,6 +696,9 @@ func _aimed(id: String, to: String) -> Dictionary:
 		var spot := _floor(_spots[to])
 		var free: float = TalkRoom.ahead(from, [spot], bodies)
 		return {"at": spot, "ids": [], "each": [spot], "bodies": free, "room": minf(free, Vector2(spot.x - from.x, spot.z - from.z).length())}
+	if to == TalkActions.CAMERA:
+		var out := _toward_player(from)
+		return {"at": out, "ids": [], "each": [out], "room": INF}
 	var named := _live if to == TalkActions.YOU else who(to)
 	var ids: Array = (["p0", "p1"] if named == "both" else [named]).filter(func(each: String) -> bool: return each != id and figure(each) != null)
 	if ids.is_empty():
@@ -683,6 +708,13 @@ func _aimed(id: String, to: String) -> Dictionary:
 	var each_at: Array = ids.map(func(each: String) -> Vector3: return figure(each).global_position)
 	if is_instance_valid(shot): each_at = each_at.map(func(there: Vector3) -> Vector3: return shot.seen_from(id, from, there))
 	return {"at": (each_at[0] + each_at[-1]) * 0.5, "ids": ids, "each": each_at, "room": TalkRoom.ahead(from, each_at, bodies)}
+
+## A point from `from` straight toward whoever looks: to where a near camera stands, or back along the way a level's looks.
+func _toward_player(from: Vector3) -> Vector3:
+	var camera: Camera3D = host.world.get_viewport().get_camera_3d()
+	if camera == null: return Vector3.INF
+	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE: return Vector3(camera.global_position.x, from.y, camera.global_position.z)
+	return from + Vector3(camera.global_basis.z.x, 0, camera.global_basis.z.z).normalized() * 3.0
 
 func _show_doing(id: String) -> bool:
 	return is_instance_valid(shot) and shot.show_doing(id)

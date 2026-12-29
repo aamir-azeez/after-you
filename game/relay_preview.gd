@@ -1797,7 +1797,8 @@ var _stage_talk: Dictionary = {}
 
 ## Its talk, in its own world, then on to the turn waiting in the next one. False when none was left.
 func _have_stage_talk() -> bool:
-	var left := _stage_talk if not _stage_talk.is_empty() else _kept_stage_talk()
+	if _stage_talk.is_empty() and _fetch_stage_talk(): return true
+	var left := _stage_talk
 	if left.is_empty() or str(journey.checkpoint().get("checkpoint_hash", "")) != left.next:
 		_stage_talk = {}
 		return false
@@ -1809,27 +1810,45 @@ func _have_stage_talk() -> bool:
 	level_talk.stage_over(stage_id, _after_stage_talk)
 	return true
 
-## The finished stage whose talk this player is still owed (level_talk.gd owe_stage_talk) while the next one waits: its id
-## and the checkpoint now, or {}.
-func _owed_stage() -> Dictionary:
-	if not level_talk.cues.active(): return {}
-	var now: Dictionary = journey.full_checkpoint() if journey.has_method("full_checkpoint") else journey.checkpoint()
+## The finished stage whose talk this player is still owed (level_talk.gd owe_stage_talk) while the next one waits, or "".
+## Every lobby redraw asks, so it reads no more than the checkpoint. While a turn is played again the checkpoint is an older
+## one: nothing is owed then, and what was waits for "Keep it as it is".
+func _owed_stage() -> String:
+	if redo_flow.replacing() or not level_talk.cues.active() or online_session != null and not journey.pending().is_empty(): return ""
+	var now: Dictionary = journey.checkpoint()
+	if now.is_empty(): return ""
+	var turn := CheckpointPairs.closing_hash(now)
+	level_talk.forget_stage_talk(turn)
 	var done := int(now.get("stage_index", 0)) - 1
-	if done < 0 or done >= definition.stages.size(): return {}
+	if done < 0 or done >= definition.stages.size(): return ""
 	var stage := str(definition.stages[done].id)
-	return {"stage": stage, "checkpoint": now} if level_talk.owes_stage_talk(stage, str(now.get("checkpoint_hash", ""))) else {}
+	return stage if level_talk.owes_stage_talk(stage, turn) else ""
 
-## _stage_talk for a screen that has none, the level having been left: the stage's end, replayed from the proof. {} when
-## no talk is owed.
-func _kept_stage_talk() -> Dictionary:
-	var owed := _owed_stage()
-	if owed.is_empty(): return {}
-	var previous := Registry.previous_checkpoint(chapter_key, owed.checkpoint)
-	var pair := CheckpointPairs.pair(chapter_key, owed.checkpoint, int(owed.checkpoint.stage_index) - 1, 0)
-	if previous.is_empty() or pair.is_empty(): return {}
-	var ended: RefCounted = _simulation.new()
-	if not CheckpointPairs.replay_closing(ended, _simulation, chapter_key, definition, previous, pair).valid: return {}
-	return {"sim": ended, "checkpoint": previous, "next": str(owed.checkpoint.checkpoint_hash)}
+## _stage_talk for a screen that has none, the level having been left: the stage's end, replayed from the proof like a
+## finished level's last turn. A long turn takes seconds, so it is replayed on the worker behind the wait card; true then,
+## and the talk follows.
+func _fetch_stage_talk() -> bool:
+	if _owed_stage().is_empty(): return false
+	var now: Dictionary = journey.full_checkpoint() if journey.has_method("full_checkpoint") else journey.checkpoint()
+	var pair := CheckpointPairs.pair(chapter_key, now, int(now.get("stage_index", 0)) - 1, 0)
+	var job := Journey.final_scene_job_for(chapter_key, _simulation, definition, now, pair)
+	if job.is_empty(): return false
+	var next := str(now.checkpoint_hash)
+	if _start_scene_job(job, _stage_talk_fetched.bind(job, next)): return true
+	_keep_stage_talk(job, next, Journey.build_final_scene(job))
+	return false
+
+func _keep_stage_talk(job: Dictionary, next: String, built: Dictionary) -> void:
+	# One that cannot be replayed is dropped, so Play goes on to the turn.
+	if not built.get("ok", false): level_talk.forget_stage_talk()
+	else: _stage_talk = {"sim": built.simulation, "checkpoint": job.checkpoint, "next": next}
+
+func _stage_talk_fetched(job: Dictionary, next: String) -> void:
+	var built := _scene_built
+	_scene_built = {}
+	mode = "ready"
+	_keep_stage_talk(job, next, built)
+	if _stage_talk.is_empty() or not _have_stage_talk(): _show_ready()
 
 func _after_stage_talk() -> void:
 	_stage_talk = {}
@@ -3041,7 +3060,16 @@ func _retry_review(paused_over: String = "") -> void:
 	card.add_child(_action_button("cancel",_retry_cancel))
 
 
+## The talk about the stage this turn finishes is marked before the turn goes, however late that is confirmed. The last
+## stage's is the ending's.
+func _owe_stage_talk() -> void:
+	if not level_talk.cues.active(): return
+	var stage_id := str(review.get("stage_id", ""))
+	if bool(sim.snapshot().get("complete", false)) and stage_id != str(definition.stages[-1].id):
+		level_talk.owe_stage_talk(stage_id, str(review.get("recording_hash", "")))
+
 func _accept() -> void:
+	_owe_stage_talk()
 	if online_session != null:
 		# The room got busy after this card was drawn: redraw it, Save turn disabled and the line under it.
 		if online_session.busy() and online_session.mutations_enabled() and journey.pending().is_empty():
@@ -3093,7 +3121,6 @@ func _after_accept() -> void:
 	if journey.chapter_complete(): ending_flow.owe()
 	elif bool(sim.snapshot().get("complete", false)):
 		_stage_talk = {"sim": sim, "checkpoint": checkpoint, "next": str(journey.checkpoint().get("checkpoint_hash", ""))}
-		level_talk.owe_stage_talk(str(review.get("stage_id", "")), _stage_talk.next)
 	# The turn is saved or sent before anyone talks about it, so the friend never waits for that.
 	if bool(sim.snapshot().get("complete", false)): level_talk.stage_over(str(review.get("stage_id", "")), _after_talk)
 	else: _after_talk()
@@ -3825,16 +3852,22 @@ func _start_final_scene() -> bool:
 		# proves the last pair, so the scene is set up from the checkpoint before it.
 		var pairs: Array = _pairs()
 		if not pairs.is_empty(): job = Journey.final_scene_job_for(chapter_key, _simulation, definition, journey.checkpoint(), pairs[-1])
-	if job.is_empty(): return false
+	# A room is checked again from the top (it may have moved on meanwhile).
+	if job.is_empty() or not _start_scene_job(job, _show_completed if online_session == null else _show_ready): return false
+	# The world shows its first state only once the worker is done; its letters still fold with the scenery, as in play.
+	world.lay_marks()
+	return true
+
+## Replays `job`'s turn (Journey.build_final_scene) on a worker behind the wait card, then `then`, which takes _scene_built.
+## False when it cannot wait like that, and the caller does it here.
+func _start_scene_job(job: Dictionary, then: Callable) -> bool:
+	if _scene_thread != null or backgrounded or not is_processing(): return false
 	# Joined by _poll_final_scene once it ends, or by the reaper after a leave.
 	Reaper.ensure()
 	var thread := Thread.new()
 	if thread.start(Callable(Journey, "build_final_scene").bind(job)) != OK: return false
 	_scene_thread = thread
-	# The world shows its first state only once the worker is done; its letters still fold with the scenery, as in play.
-	world.lay_marks()
-	# A room is checked again from the top (it may have moved on meanwhile).
-	_wait_behind_card(_show_completed if online_session == null else _show_ready)
+	_wait_behind_card(then)
 	return true
 
 ## Takes the final scene once its worker ends. Never blocks.

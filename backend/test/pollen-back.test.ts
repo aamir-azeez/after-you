@@ -31,8 +31,8 @@ describe("the ability back item", () => {
     await inPlayer(storage => {
       const set = (back: unknown, revision: unknown) => setBack(storage, back, revision, T0, () => true);
       expect(wornBack(storage)).toBe("");
-      expect(set("sleep:1", 5)).toMatchObject({ status: 403, code: "not_owned" });
-      own(storage, "sleep", 1);
+      expect(set("swap:1", 5)).toMatchObject({ status: 403, code: "not_owned" });
+      // Sleep level 1 is everyone's (abilities.ts FREE_LEVELS).
       expect(set("sleep:2", 5)).toMatchObject({ status: 403, code: "not_owned" });
       expect(set("sleep:9", 5)).toMatchObject({ status: 400, code: "invalid_pollen_back" });
       expect(set("sleep:1", 0)).toMatchObject({ status: 400, code: "invalid_pollen_back" });
