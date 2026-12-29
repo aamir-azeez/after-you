@@ -36,7 +36,7 @@ const GOLD := OwnerMark.GOLD
 ## room a pip's body takes past it, so the bucket fits two and nobody's head is in the rock. PIT is the stone
 ## under it, its top PIT_DROP (m) below the walked floor, which is the bucket's boards.
 const NOTCH := [1130, -38, 1190, -16]
-const SHAFT := [1080, -80, 1224, -16]
+const SHAFT := [1080, -80, 1224, 6]
 const PIT := [1072, -84, 1208, 96]
 const PIT_DROP := 0.09
 ## The pads at the bottom of the well, one a stage: the bucket on its rope.
@@ -199,10 +199,10 @@ func _tie_cranks(stage: Dictionary) -> void:
 func _haul_crossing(id: String) -> void:
 	for route: Dictionary in w.chapter_definition.get("bridges", []):
 		if str(route.id) != id: continue
-		var r: Array = route.rect_cm
+		var r: Array = w.drawn_rect(route)
 		var side := Deck.rail_side(float(r[3] - r[1]) / 100.0)
 		var tall := Models.bounds(Deck.MODEL, "bridge_post").end.y
-		var to := Vector3(float(r[0]) / 100.0 - Deck.POST_OUT, float(route.height_cm) / 100.0 + tall * POST_TIE, float(r[1] + r[3]) / 200.0 + side)
+		var to: Vector3 = w.crossing_pieces[id].deck.position + Vector3(w.crossing_pieces[id].span().x - Deck.POST_OUT, tall * POST_TIE, side)
 		Parts.ball(BucketPad.ROPE_EYE, Parts.BRASS, to, w.terrain)
 		_bucket.haul(to, w.terrain).name = "BucketHaul_" + id
 		_hauled.append([_bucket_pad, id])
