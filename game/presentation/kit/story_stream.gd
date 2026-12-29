@@ -17,6 +17,7 @@ const Tide = preload("res://content/water/turn_of_the_tide_v3.gd")
 const Looks = preload("res://content/water/looks.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Props = preload("res://presentation/kit/props.gd")
+const StoryBits = preload("res://presentation/kit/story_bits.gd")
 
 ## The run on the plan from the spring (m), and half the water's width along it
 ## [share of the run, m]: narrow at the pipe, a pool in the bend, narrow at the lip.
@@ -26,7 +27,7 @@ const STEP := 0.52
 const LIFT := 0.2  # water over the floor
 ## The float: a carried item's look, only its size and pose are this kit's.
 const BOOK_SIZE := 2.4
-const PINK := Color("e2779c")
+const COVER: Color = StoryBits.COLORS.book
 const PAGES := Color("fff2d4")
 const LOOP := 12.0  # the current's own loop (s)
 const BED := Color("26343c")  # dark under the water, as Turn of the Tide's deep harbour reads
@@ -671,10 +672,10 @@ static func _booklet(piece: Node3D) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Float"
 	piece.add_child(root)
-	Parts.box(Vector3(0.16, 0.013, 0.22), PINK.darkened(0.08), Vector3(0, 0.0065, 0), root)
+	Parts.box(Vector3(0.16, 0.013, 0.22), COVER.darkened(0.08), Vector3(0, 0.0065, 0), root)
 	Parts.box(Vector3(0.152, 0.04, 0.21), PAGES, Vector3(0.0, 0.033, 0), root)
-	Parts.box(Vector3(0.16, 0.012, 0.22), PINK.lightened(0.08), Vector3(0, 0.059, 0), root)
-	Parts.box(Vector3(0.028, 0.069, 0.224), PINK.darkened(0.3), Vector3(-0.072, 0.0335, 0), root)
+	Parts.box(Vector3(0.16, 0.012, 0.22), COVER.lightened(0.08), Vector3(0, 0.059, 0), root)
+	Parts.box(Vector3(0.028, 0.069, 0.224), COVER.darkened(0.3), Vector3(-0.072, 0.0335, 0), root)
 	Parts.disc(0.035, 0.008, Parts.GOLD, Vector3(0.014, 0.068, -0.02), root)
 	# It floats and moves: no floor shadow left behind where it was built.
 	ContactShadows.set_off(root, true)

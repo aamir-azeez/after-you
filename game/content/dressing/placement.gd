@@ -308,7 +308,7 @@ static func _prop(spec: Dictionary, floors: Dictionary, banks: Array, stage: Dic
 	var wade := 0
 	var footed := false
 	# A line off its edge with no bank is given a footing when it settles.
-	if str(made.kind) not in Props.FLOATS and not (line and under.is_empty()):
+	if not Props.floats(made) and not (line and under.is_empty()):
 		var band := _rest_band(under, bool(extent.flat))
 		var half := _foot_half(made, probe, str(spec.edge), line)
 		if float(band[1]) - float(band[0]) < half * 2.0:
@@ -560,12 +560,12 @@ static func _settle_one(spec: Dictionary, stage: Dictionary, all_grounds: Array,
 		for offset: Vector2 in [Vector2.ZERO] + WET_OFFSETS:
 			var moved: Dictionary = spec.merged({"at": _cm(_spot(spec) + offset)}, true) if offset != Vector2.ZERO else spec
 			if not _in_water(moved, stage): continue
-			var sunk := moved if kind in Props.FLOATS else _to_bed(moved, stage)
+			var sunk := moved if Props.floats(moved) else _to_bed(moved, stage)
 			var solid := PropRules.solid(sunk, stage.heights)
 			if taken.any(func(other: Dictionary) -> bool: return PropRules.meet(solid, other)) or not PropRules.faults(sunk, stage).is_empty(): continue
 			return sunk
 		return {}
-	if kind in Props.FLOATS: return {}
+	if Props.floats(spec): return {}
 	var origin := Vector2(float(spec.at[0]), float(spec.at[1]))
 	var low := float(Props.extent(spec).height) <= Props.LOW
 	for share: float in (SETTLE_SIZES if low else SETTLE_SIZES.slice(0, 2)):
