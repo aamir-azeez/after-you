@@ -484,7 +484,8 @@ func _page_orchard() -> void:
 	t.fake.replies = [{"ok": true, "status": 200, "data": data}]
 	t.flow.show_wardrobe()
 	await _frames()
-	t.flow.set_tab("orchard")
+	t.flow.set_kind("hat")
+	t.flow.select("apple_hood")
 	await t.flow.act("apple_hood")
 	_check(t.host.ui.find_child("WardrobeConfirm", true, false) != null, "Online a Fruit Buy opens its confirm card")
 	state.force(false)
@@ -492,7 +493,7 @@ func _page_orchard() -> void:
 	await _frames(2)
 	_check(t.host.ui.find_child("WardrobeConfirm", true, false) == null, "Going offline closes the Fruit card left open")
 	var page: Node = t.host.overlay
-	_check(t.flow.model().tab == "orchard" and page.find_child("OrchardCard_apple_hood", true, false) != null and t.flow.model().buy_offline, "Offline the Orchard stays browsable from the saved catalogue")
+	_check(t.flow.model().tab == "all" and page.find_child("WardrobeCard_apple_hood", true, false) != null and t.flow.model().buy_offline, "Offline the Fruit items stay browsable from the saved catalogue")
 	var action: Button = page.find_child("WardrobeAction", true, false)
 	_check(action.visible and action.disabled and PlayerCopy.WARDROBE_CONNECT_TO_BUY in _texts(page), "A Fruit Buy greys and says it needs a connection")
 	var sends: int = t.fake.sent.size()
