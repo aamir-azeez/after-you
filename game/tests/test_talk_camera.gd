@@ -264,7 +264,12 @@ func _stands_before() -> void:
 		world.add_child(thing)
 		thing.position = each[2]
 	var stock := Stock.new()
+	# A character on its way out leaves nothing of itself where it stood.
+	var gone := Stock.Talker.new()
+	world.add_child(gone)
+	gone.add_child(world.get_child(0).duplicate())
 	stock.look_about(world, "one", [])
+	gone.free()
 	var pieces: Array = stock.near(AABB(Vector3.ONE * -9.0, Vector3.ONE * 18.0))
 	_same([pieces.size(), Stock.between(pieces, Vector3(0, 3, 5), Vector3.ZERO), Stock.between(pieces, Vector3(0, 0, 5), Vector3.ZERO)], [1, false, true], "One in a ring is hidden by the ring alone, not by what is empty in it nor by a pane of glass")
 	_same([Vector3(0, -0.3, 0), Vector3(0.9, -0.3, 0), Vector3(0.6, -0.3, 0), Vector3(0, -0.3, 2), Vector3(0.9, 0, 0)].map(stock.clear), [true, false, false, true, true], "A pip has room in the ring and in the pane, none in its rim, and stands on what is low")
