@@ -453,12 +453,15 @@ func _played(evidence: Dictionary) -> void:
 	_check(noted.size() >= 2, "The turns that were talked over have a note (%d)" % noted.size())
 	var first: Dictionary = talk.notes.of(noted[0])
 	_same([first.said[0][1], first.tempers.p0, first.tempers.p1], ["first_near_the_plate", "cheery", "curious"], "with how each pip talks")
-	said.clear()
+	var replay: Array = []
+	var follow := func(line: Dictionary) -> void: replay.append(str(line.id))
+	talk.line_due.connect(follow)
 	talk.replaying({"recording_hash": noted[0]})
 	talk.replay_step(int(first.said[0][0]) - 1)
-	_same(said, [], "A replay is quiet until then")
+	_same(replay, [], "A replay is quiet until then")
 	talk.replay_step(int(first.said[0][0]))
-	_same(said, ["first_near_the_plate.0", "first_near_the_plate.1"], "and says them on their tick")
+	_same(replay, ["first_near_the_plate.0", "first_near_the_plate.1"], "and says them on their tick")
+	talk.line_due.disconnect(follow)
 	talk.clear()
 	# Played back ahead of your own turn, its lines are said whether you have heard them or not.
 	var again: Array = []
