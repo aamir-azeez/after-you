@@ -623,6 +623,8 @@ func _open_card(entry: Dictionary, upgrade: bool) -> void:
 		return
 	var spec := {"id": id, "item_name": str(entry.name), "cost": price, "balance": balance, "opener": opener, "currency": str(entry.currency), "outfit": entry.get("outfit", {}),
 		"buy": func() -> void: await confirm_buy(id, price, "set" if bool(entry.get("set", false)) else "item")}
+	# The cost row starts its line.
+	if bool(entry.get("set", false)): spec["row"] = _capitalised(str(entry.name))
 	if ability:
 		spec.merge({"bare": true, "note": "", "row": str(entry.name), "buy": func() -> void: await confirm_ability(id, level, price),
 			"title": PlayerCopy.ABILITY_LEVEL_UP_FOR + " " + str(entry.name) + "?" if upgrade else PlayerCopy.WARDROBE_CONFIRM_TITLE % str(entry.name),
