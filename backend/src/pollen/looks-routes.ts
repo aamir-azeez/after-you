@@ -1,5 +1,5 @@
 import type { ServerVars } from "../flags";
-import { validLook, type Look } from "./catalog";
+import { readLook, type Look } from "./catalog";
 import { looksOn } from "./features";
 import { PARTY_ACTIONS } from "../duels/rules";
 
@@ -39,7 +39,7 @@ const DUEL_LOOK_ROUTE = new RegExp(`^/v1/duels(?:/party/(?:${PARTY_ACTIONS.join(
 export function looksDuelRoute(request: Request, path: string, env: ServerVars): boolean {
   return DUEL_LOOK_ROUTE.test(path) && (path === "/v1/duels" ? request.method === "GET" : request.method === "POST") && looksOn(env);
 }
-/** The look a Player answer carries, when it carries a valid one. */
+/** The look a Player answer carries, when it carries one, without retired pieces. */
 export function memberLookOf(answer: { look?: unknown }): Look | undefined {
-  return validLook(answer.look) ? answer.look : undefined;
+  return readLook(answer.look);
 }

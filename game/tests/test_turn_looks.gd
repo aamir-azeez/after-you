@@ -59,9 +59,10 @@ func _run() -> void:
 
 func _store_rules() -> void:
 	var store := _store()
-	_check(store.note_turns({_hash(1): {"hat": "daisy"}, _hash(2): {}, "nope": {"hat": "daisy"}, _hash(3): {"shoe": "x"}}) == 2, "Valid turns are kept, the rest dropped")
+	_check(store.note_turns({_hash(1): {"hat": "daisy"}, _hash(2): {}, "nope": {"hat": "daisy"}, _hash(3): "x"}) == 2, "Valid turns are kept, the rest dropped")
 	_check(store.look(_hash(1)) == {"hat": "daisy"} and store.has(_hash(2)) and store.look(_hash(2)).is_empty() and not store.has(_hash(3)), "A default look is kept as known; a broken one is not kept")
 	_check(store.note_turns({_hash(1): {"hat": "daisy"}}) == 0, "The same look again changes nothing")
+	_check(store.note_turn(_hash(4), {"made_up_slot": "made_up_thing", "hat": "daisy"}) and store.look(_hash(4)) == {"hat": "daisy"}, "A retired or unknown piece is skipped, the rest of the turn's look kept")
 	_check(store.note_member(FRIEND, {"body": "tide"}) and not store.note_member("short", {"body": "tide"}) and store.member(FRIEND) == {"body": "tide"}, "A member's look is kept by player id")
 	var again: RefCounted = TurnLooks.new(store.path)
 	_check(again.look(_hash(1)) == {"hat": "daisy"} and again.member(FRIEND) == {"body": "tide"}, "Looks survive a restart")

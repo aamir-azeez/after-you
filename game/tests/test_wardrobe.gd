@@ -151,8 +151,9 @@ func _checked_views() -> void:
 	for broken: Dictionary in [answer([], {"shoe": "daisy"}), answer([], {"hat": 3}), answer(["Daisy!"]), answer([], {}, -1), answer([], {}, 0, 0, -5)]:
 		_check(Wardrobe.checked_view(broken).is_empty() or Wardrobe.checked_view(broken).items.is_empty(), "A wardrobe that breaks the contract is refused: %s" % JSON.stringify(broken.wardrobe))
 	var bad_look := answer()
-	bad_look.wardrobe.look = {"hat": "daisy", "shoe": "x"}
-	_check(Wardrobe.checked_view(bad_look).is_empty(), "A look with a slot the game does not know is refused whole")
+	# A retired or unknown piece (made-up codes, and the three slots 0.9.0 had) costs only itself.
+	bad_look.wardrobe.look = {"hat": "daisy", "made_up_slot": "made_up_thing", "carry": "pocket_pebble", "bell_sound": "wood_chime", "foot_ring": "soft_ring", "body": "Not an id"}
+	_check(Wardrobe.checked_view(bad_look).get("look") == {"hat": "daisy"} and Wardrobe.checked_view(bad_look).get("items") == Wardrobe.checked_view(answer()).get("items"), "A retired or unknown piece of a look is skipped; the rest of the answer stands")
 	var halfway := answer()
 	halfway.wardrobe.look_revision = 1.5
 	_check(Wardrobe.checked_view(halfway).is_empty(), "A revision that is not whole is refused")

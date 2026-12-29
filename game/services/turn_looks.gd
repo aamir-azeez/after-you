@@ -69,7 +69,6 @@ func member(player_id: String) -> Dictionary:
 func note_turn(recording_hash: String, value: Variant) -> bool:
 	if not valid_hash(recording_hash) or not value is Dictionary: return false
 	var kept := Wardrobe.checked_look(value)
-	if kept.size() != (value as Dictionary).size(): return false
 	if _turns.get(recording_hash) == kept: return false
 	_put(_turns, recording_hash, kept, MAX_TURNS)
 	_save()
@@ -83,7 +82,7 @@ func note_turns(value: Variant) -> int:
 		var entry: Variant = value[recording_hash]
 		if not valid_hash(recording_hash) or not entry is Dictionary: continue
 		var kept := Wardrobe.checked_look(entry)
-		if kept.size() != (entry as Dictionary).size() or _turns.get(recording_hash) == kept: continue
+		if _turns.get(recording_hash) == kept: continue
 		_put(_turns, recording_hash, kept, MAX_TURNS)
 		noted += 1
 	if noted > 0: _save()
@@ -93,7 +92,7 @@ func note_turns(value: Variant) -> int:
 func note_member(player_id: String, value: Variant) -> bool:
 	if not valid_player(player_id) or not value is Dictionary: return false
 	var kept := Wardrobe.checked_look(value)
-	if kept.size() != (value as Dictionary).size() or _members.get(player_id) == kept: return false
+	if _members.get(player_id) == kept: return false
 	_put(_members, player_id, kept, MAX_MEMBERS)
 	_save()
 	return true
@@ -116,8 +115,7 @@ func _load() -> void:
 		for key: Variant in saved:
 			var entry: Variant = saved[key]
 			if not (pair[3] as Callable).call(key) or not entry is Dictionary: continue
-			var kept := Wardrobe.checked_look(entry)
-			if kept.size() == (entry as Dictionary).size(): _put(pair[1], key, kept, pair[2])
+			_put(pair[1], key, Wardrobe.checked_look(entry), pair[2])
 
 func _save() -> bool:
 	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "turns": _turns, "members": _members}))
