@@ -81,6 +81,7 @@ class FlowHost extends Node:
 		return {"server": "https://test.invalid", "owner": "MMMMMMMMMMMMMMMMMMMMMM"}
 	var saves := {"data": {"settings": {}}}
 	var notification_flow := Notices.new()
+	var friend_nicknames := Nicknames.new("user://profile-talk-nicks-%d.json" % Time.get_ticks_usec())
 	func _paid_content_hidden() -> bool:
 		return false
 	func _relay_identity() -> Dictionary:
