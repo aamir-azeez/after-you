@@ -542,7 +542,6 @@ staged_build_water 42.2
 start_over 16.4
 static_batch 24.8
 step_seats 15.8
-sticker_maker 8.8
 stone_hops 2
 store_loading_feedback 11.4
 story_film_clipping 90
