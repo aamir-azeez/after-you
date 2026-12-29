@@ -328,6 +328,11 @@ func _serve(request: Dictionary, api: Node, duel: bool) -> Dictionary:
 	if request.path == "/v2/rooms/" + Online.ROOM:
 		api.server._read(request.owner, request.get("headers", PackedStringArray()))
 		return {"ok": true, "status": 200, "data": room}
+	# The turns a checkpoint is proved from.
+	if request.path.begins_with("/v2/rooms/" + Online.ROOM + "/"):
+		var answer: Dictionary = api.server.transport({"method": request.method, "path": request.path, "body": request.body, "headers": request.get("headers", PackedStringArray()), "owner_player_id": request.owner})
+		if answer.get("ok", false) and answer.data is Dictionary and answer.data.has("room"): answer.data.room = room
+		return answer
 	return {"ok": false, "status": 404, "code": "not_found", "error": "Synthetic missing feature."}
 
 ## A room screen as Main adds it, for `player`, over the stand-in server `api`.
