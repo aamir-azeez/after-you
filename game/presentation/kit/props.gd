@@ -22,6 +22,7 @@ const SchoolSet = preload("res://presentation/kit/school_set.gd")
 const InkCircle = preload("res://presentation/kit/ink_circle.gd")
 const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const Lively = preload("res://presentation/kit/lively.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -436,7 +437,7 @@ const RAFT_COLORS := {"log_wood": Color("9b7653"), "log_dark": Color("7e5f44"), 
 const RAFT_ROPE := 0.014
 
 ## A small story prop with no kind of its own: "model" (assets/models/<model>.glb),
-## "part" (the model's name when not given), "colors" {slot: hex} over the set's own or BIT_COLORS.
+## "part" (the model's name when not given), "colors" {slot: hex} over the set's own or BIT_COLORS, "lively" for one that moves.
 ## The part stands on the prop's spot.
 static func _bit_path(spec: Dictionary) -> String:
 	return MODEL_DIR + str(spec.get("model", BIT_MODEL)) + ".glb"
@@ -457,6 +458,8 @@ static func _story_bit(root: Node3D, spec: Dictionary, s: float) -> void:
 	if seats.has(part): node.set_meta(SpiritIdle.SEAT, seats[part])
 	# Only the story set's parts keep their place beside each other; a part borrowed from another model stands on the spot.
 	node.transform = Transform3D(made.basis.scaled(Vector3.ONE * s), made.origin * s if str(spec.get("model", BIT_MODEL)) == BIT_SET else Vector3.ZERO)
+	# "lively" is kit/lively.gd's own row: how it moves and notices a pip.
+	if spec.has("lively"): Lively.mark(node, spec.lively)
 
 ## A log raft on the water, "tied" by a rope from it: [[x, y, z], ...] in metres from its spot, turned with it. Its spot is where
 ## it floats, its logs half under.
