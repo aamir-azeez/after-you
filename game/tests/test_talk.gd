@@ -287,6 +287,8 @@ func _spoken() -> void:
 	_check(said.call("calm", "").size() == lines.size(), "A friend whose personality is not known still talks")
 	var asked := TalkScript.spoken([{"speaker": "orange", "text": ["Placeholder?"]}, {"speaker": "blue", "mood": "joy", "text": "Placeholder?"}, {"speaker": "elder", "mood": "normal", "text": "Placeholder?"}, {"speaker": "blue", "text": ["Placeholder? <hop>"]}], {})
 	_same(asked.map(func(line: Dictionary) -> String: return line.get("mood", "normal")), ["thinking", "joy", "normal", "thinking"], "A pip's plain question is asked curiously, any other feeling kept")
+	var own := [{"speaker": "blue", "mood": "sad", "moods": {"cheery": "joy"}, "variants": {"cheery": "Placeholder!", "calm": "Placeholder."}}]
+	_same(["cheery", "calm"].map(func(temper: String) -> String: return TalkScript.spoken(own, {"blue": temper})[0].mood), ["joy", "sad"], "A personality may have a face of its own for its words, the rest the line's")
 	_same(var_to_str(said.call("calm", "curious")), var_to_str(lines), "The same talk always comes out the same")
 	_same(var_to_str(raw), var_to_str(cues.talk("open")), "Saying it changes nothing in the script")
 	_same([Personality.own({}), Personality.own({"personality": "grumbly"}), Personality.own({"personality": "x"})], ["cheery", "grumbly", "cheery"], "The player's own personality is a setting")
@@ -676,6 +678,13 @@ func _settles() -> void:
 	for _frame in 180: bubble.place(head, 1.0 / 60.0)
 	_check(bubble.position.distance_to(first) < 1.0, "Nor does anything that comes under it, ever")
 	_keeps_its_place(over)
+	# A speaker at the screen's edge, head just past it, has the line there by them, not out in the middle over somebody else.
+	var edge := Bubble.new("nobody", "Hm.", "normal", Control.new())
+	edge.set_process(false)
+	over.add_child(edge)
+	edge.place(Vector2(1700, 400))
+	_check(edge.stands.x + edge.size.x > 1500.0, "A speaker just past the edge: the line at %s" % edge.stands)
+	edge.free()
 	# No room over the speaker or on one side, and somebody on the other: under the speaker, never under the other.
 	var low := Vector2(250, 60)
 	var under := Bubble._clear(Rect2(100, 18, 300, 90), [Rect2(170, 70, 160, 220), Rect2(370, 60, 160, 220)], Rect2(18, 18, 1564, 684), low)

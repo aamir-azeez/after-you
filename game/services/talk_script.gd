@@ -7,7 +7,7 @@ extends RefCounted
 ##             {personality: [pages]} for "text", or "pairs" {the other pip's personality: {the speaker's own: [pages]}} for an answer
 ##             that goes by how both of them are; "text_without_name" beside a text that uses {name}; {orange_name} and {blue_name}
 ##             are the pips' (services/cast_names.gd); "listeners" {speaker: feeling} for who only hears it and shows it (they jump
-##             when it is shouted)
+##             when it is shouted); "moods" {personality: feeling} for those whose words its "mood" would contradict
 ##             "cue": a sound of services/sound_cues.gd played for the line in place of a voice; a text written "*CRUNCH*" is one
 ##   choice    {"choice": "orange" or "blue", "options": [{"text" or "variants": one string each, "leads_to": [lines]}]}
 ##   picture   {"picture": what the art shows here, "kind", "look"}: never drawn as words. "kind" says who draws it and "look" which
@@ -181,6 +181,7 @@ static func _word(line: Dictionary, temper: String, other: String = "") -> void:
 	if line.get("pairs") is Dictionary:
 		line.variants = line.pairs.get(other, line.pairs.get(Personality.NEUTRAL, {}))
 		line.erase("pairs")
+	if line.get("moods", {}).has(temper): line.mood = line.moods[temper]
 	if not line.get("variants") is Dictionary: return
 	var variants: Dictionary = line.variants
 	line.erase("variants")

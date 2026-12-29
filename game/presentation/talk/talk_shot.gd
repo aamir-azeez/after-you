@@ -25,7 +25,8 @@ const BACK := 0.9
 const PIP_TALL := 1.0
 ## How tall (m) a view two pips share is, about.
 const SHARED_TALL := 3.0
-## The farthest two can stand from each other and share a big moment (m).
+## The farthest somebody a big moment's line turns to can stand from its speaker and be in it (m). Two who say it together
+## may be as far apart as one view holds (TOGETHER), when that close view has them both.
 const APART := 1.6
 const PIP_WALK := 1.7
 const HURRY := 3.0
@@ -61,6 +62,8 @@ const ARM_ROOM := 1.1
 ## Across a big moment's screen, -1 to 1 toward its words: somebody else is wholly lit up to here, wholly in the dark from there.
 const LIT_TO := 0.02
 const DARK_FROM := 0.3
+## A pip of two who speak together may reach this far into the shade's soft edge and still read as lit.
+const PAIR_LIT_TO := 0.15
 ## A lamp within this (m) of somebody burns this share as bright while a talk is close, so no pip is bleached by it.
 const LAMP_NEAR := 2.5
 const LAMP_SOFT := 0.3
@@ -580,8 +583,9 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 	_close_up = false
 	_look_back()
 	var ids := _here(id)
+	var spread := _spot(ids[0]).distance_to(_spot(ids[1])) if ids.size() > 1 else 0.0
 	# Two too far apart to be close to both stay in the view of the talk, and the panel says it.
-	if not moment or (ids.size() > 1 and _spot(ids[0]).distance_to(_spot(ids[1])) > APART):
+	if not moment or spread > TOGETHER:
 		if not ids.is_empty() and _elsewhere.has(ids[0]): _to(_elsewhere[ids[0]], CLOSE_IN)
 		elif _lens != null: _look_round(other and not silent and not ids.is_empty(), calm)
 		_lines += 1
@@ -599,9 +603,16 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 	for each: String in ids:
 		half_wide = maxf(half_wide, _half(each) + Vector2(_spot(each).x - at.x, _spot(each).z - at.z).length())
 	var seen := _moment_view(ids, at, tall, half_wide)
+	# Farther apart than that, a view that cuts one off or hides it behind the other is no close view of both.
+	if spread > APART and not _has_both(seen.view, ids.slice(0, 2), seen.side): return speak(id, false, to, aside, calm, silent)
 	_close_up = true
 	_to(seen.view, CLOSE_IN)
 	return seen.side
+
+## Whether two are whole and lit in a big moment's `view`, neither standing before the other.
+func _has_both(view: Dictionary, ids: Array, side: float) -> bool:
+	var found: Array = ids.map(func(each: String) -> Rect2: return _on_screen(view, _spot(each), _tall(each), _aspect()))
+	return _lit(view, ids[0], side) and _lit(view, ids[1], side) and not found[0].grow_individual(-found[0].size.x * 0.25, 0, -found[0].size.x * 0.25, 0).intersects(found[1])
 
 ## Those of a speaker ("both" is two) who talk here.
 func _here(id: String) -> Array:
@@ -810,7 +821,10 @@ func _moment_view(speaking: Array, at: Vector3, tall: float, half_wide: float) -
 		var ranked: Array = []
 		for index in group.size():
 			var each: Dictionary = group[index]
-			ranked.append([_partly(speaking, at, tall, half_wide, each.view, each.side) * 100.0 + float(each.far - MOMENT_HIGHS[0]), index])
+			# Two who speak together are the picture: the smaller view of them wins over one that backs off to have a bystander
+			# whole, so half a metre of it outweighs two of those.
+			var back := float(each.view.tall) * 500.0 if speaking.size() > 1 else float(each.far - MOMENT_HIGHS[0])
+			ranked.append([_partly(speaking, at, tall, half_wide, each.view, each.side) * 100.0 + back, index])
 		ranked.sort()
 		for rank: Array in ranked:
 			var each: Dictionary = group[rank[1]]
@@ -835,6 +849,8 @@ func _partly(speaking: Array, at: Vector3, tall: float, half_wide: float, view: 
 	var speaker := _on_screen(view, at, tall, _aspect(), half_wide).grow(-0.04)
 	var screen := Rect2(-1.0, -1.0, 2.0, 2.0)
 	var found := 0
+	# Of two who say it together, neither may stand in the dark for the words: that is worse than any bystander half in it.
+	if speaking.size() > 1: found = speaking.filter(func(id: String) -> bool: return not _lit(view, id, side)).size() * 20
 	for id: String in _all:
 		if id in speaking or not is_instance_valid(_all[id]): continue
 		var there := _on_screen(view, _spot(id), _tall(id), _aspect(), _half(id))
@@ -845,6 +861,11 @@ func _partly(speaking: Array, at: Vector3, tall: float, half_wide: float, view: 
 		if near >= DARK_FROM or (near >= -1.0 and far <= LIT_TO and not there.intersects(speaker)): continue
 		found += 1
 	return found
+
+## Whether `id` is whole in a big moment's `view` and clear of the dark on its words' side.
+func _lit(view: Dictionary, id: String, side: float) -> bool:
+	var there := _on_screen(view, _spot(id), _tall(id), _aspect())
+	return Rect2(-1.0, -1.0, 2.0, 2.0).encloses(there) and (there.end.x if side > 0.0 else -there.position.x) <= PAIR_LIT_TO
 
 ## The others one sees in a big moment's `view`, on the side of it that is not dark for the words.
 func _lit_beside(speaking: Array, view: Dictionary, side: float) -> Array:

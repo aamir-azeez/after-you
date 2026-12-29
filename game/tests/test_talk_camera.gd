@@ -325,6 +325,14 @@ func _big() -> void:
 	var seen := TalkShot._on_screen(shot._view, STANDS.p0, 1.0, shot._aspect(), 1.3)
 	_check(seen.position.x > -1.01 and seen.end.x < 1.01, "Wide arms are in the picture: %s" % seen)
 	_close(shot)
+	# What both pips say together takes them both in, well past where the speaker alone would leave somebody out.
+	shot = _open()
+	shot._figures.p1.position = STANDS.p0 + Vector3(2.6, 0, 0)
+	var both := shot.speak("both", true, "", Vector3.INF, CALM)
+	_check(both != 0.0 and shot._has_both(shot._view, ["p0", "p1"], both), "Both pips' big moment, 2.6 m apart, each whole and lit")
+	shot._figures.p1.position = STANDS.p0 + Vector3(TalkShot.TOGETHER + 1.0, 0, 0)
+	_same(shot.speak("both", true, "", Vector3.INF, CALM), 0.0, "Farther than one view holds, the panel says it")
+	_close(shot)
 
 ## Back from black a view has its whole rest before it may go, however long the one before was held.
 func _after_black() -> void:

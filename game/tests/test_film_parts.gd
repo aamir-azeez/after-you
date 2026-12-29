@@ -43,6 +43,10 @@ var checks := 0
 var failures := 0
 var directory := ""
 
+class Run extends RefCounted:
+	var on := {}
+	func line() -> Dictionary: return on
+
 ## The talk player as the scene sees it: a talk starts by its id and `then` comes once, when it ends or is skipped.
 class Talk extends RefCounted:
 	signal picture_due(look: Variant, done: Callable, taken: Array)
@@ -52,6 +56,7 @@ class Talk extends RefCounted:
 	var shot: Object = null
 	var screened := false
 	var settled := 0
+	var run := Run.new()
 	func settle() -> void: settled += 1
 	func talking() -> bool: return then.is_valid()
 	func scene_line(_id: String) -> void: pass
@@ -1009,6 +1014,10 @@ func _films(setup: Dictionary) -> void:
 	_check(taken[0] and over.back() != "heard" and flow._heard != null, "A sound picture is heard out before the words go on")
 	flow._heard.custom_step(5.0)
 	_check(over.back() == "heard", "and then they do")
+	host.level_talk.picture_due.emit({"kind": "sound", "look": "raspberry_1"}, func() -> void: over.append("late"), taken)
+	host.level_talk.run.on = {}
+	flow._heard.custom_step(5.0)
+	_check(over.back() == "heard", "A talk that has moved on is not moved on again")
 	lens.current = false
 	lens.free()
 	camera.current = true

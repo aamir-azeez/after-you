@@ -13,6 +13,10 @@ const BOTTOM := 18.0
 const WIDE_WITH_ANSWERS := 926.0
 const WIDE_ALONE := 1060.0
 const STICKER := 264.0
+## Where the words start, from the plank's left edge: past one sticker, past the two pips who say it together, and with none.
+const PAST_STICKER := 200.0
+const PAST_BOTH := 236.0
+const NO_STICKER := 54.0
 const HIDDEN_DROP := 330.0
 const RISE := 0.45
 const FALL := 0.3
@@ -148,7 +152,8 @@ func _fit() -> void:
 
 ## With no sticker (a card on the wall) the words start at the plank's own edge.
 func _text_left() -> float:
-	return 200.0 if sticker.has(sticker.who) else 54.0
+	if not sticker.has(sticker.who): return NO_STICKER
+	return PAST_BOTH if sticker.who == "both" else PAST_STICKER
 
 func _process(delta: float) -> void:
 	_up = move_toward(_up, 1.0 if _rising() else 0.0, delta / (0.12 if reduced else (RISE if _rising() else FALL)))
