@@ -453,6 +453,23 @@ func _sources_apply(dir: String) -> void:
 	_check(FileAccess.file_exists(house_target) and not adopted.read_only and adopted.pairs().size() == 1, "The adopted journal loads with its finished stage")
 	adopted = null
 	_check(state.cloud("journals_known", []) == [house_name], "Once every cloud journal is through, the local journals count as reconciled")
+	# 0.9.0 refuses a journal whose settings name anything it does not know, so none go up.
+	sources.journal_paths = {house_name: {"chapter": HOUSE, "path": source_path}}
+	var sent: Dictionary = (await sources.collect()).journals.get(house_name, {})
+	_check(envelope.has("settings") and sent.get("envelope", {}).has("relay") and not sent.envelope.has("settings"), "A journal goes up without the settings it never reads")
+	# A write that fails (a full phone) is no fault of the copy: it is tried again, also over a record an earlier build left.
+	var full_path := dir.path_join("full").path_join(house_name)
+	DirAccess.make_dir_recursive_absolute(full_path + AtomicFile.TMP)
+	sources.journal_paths = {house_name: {"chapter": HOUSE, "path": full_path}}
+	state.set_cloud({"journals_known": [], "rejected_journals": [JSON.stringify(cloud_copy.journals[house_name].envelope).sha256_text()]})
+	_check(not await sources.apply(cloud_copy) and sources.failed == 1 and not FileAccess.file_exists(full_path), "A journal that cannot be written keeps the restore pending")
+	_check(state.cloud("journals_known", []).is_empty(), "and the chapter does not count as reconciled")
+	DirAccess.remove_absolute(full_path + AtomicFile.TMP)
+	_check(await sources.apply(cloud_copy) and sources.failed == 0 and FileAccess.file_exists(full_path), "With room again it is restored")
+	DirAccess.remove_absolute(full_path)
+	DirAccess.remove_absolute(dir.path_join("full"))
+	sources.journal_paths = {house_name: {"chapter": HOUSE, "path": house_target}}
+	state.set_cloud({"journals_known": [house_name], "rejected_journals": []})
 	# Newest wins per chapter: a day-old journal a phone backup restored (not reconciled on this
 	# install yet) gives way to the cloud's later copy; a reconciled one never does.
 	var stale_path := dir.path_join("adopted").path_join("stale-" + house_name)

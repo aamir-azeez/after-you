@@ -55,6 +55,7 @@ func _run() -> void:
 	var dir := "user://replay-slots-test-%d" % Time.get_ticks_usec()
 	DirAccess.make_dir_recursive_absolute(dir)
 	_codec()
+	_escaped()
 	await _round_trip(dir)
 	_limit(dir.path_join("limit.json"))
 	_remove(dir)
@@ -85,6 +86,33 @@ func _codec() -> void:
 	var older := {"schema_version": 1, "items": {"shared/x.json": _item(9, 10, 1, "d".repeat(64))}}
 	var newer := {"schema_version": 1, "items": {"shared/x.json": _item(8, 10, 2, "e".repeat(64))}}
 	_check(Bundle.merge(older, newer).items["shared/x.json"].rev == 2 and Bundle.merge(newer, older).items["shared/x.json"].rev == 2, "A rewritten shared file keeps its later revision")
+
+## Item data is often JSON text, which the slot escapes again: whatever is written must still read.
+func _escaped() -> void:
+	var half := Bundle.BUDGET / 2 - 2048
+	var items := {}
+	for index: int in 2:
+		var item := _item(index + 1, 0)
+		item.data = "\"".repeat(half)
+		items["shared/%d.json" % index] = item
+	var back := Bundle.decode(Bundle.encode({"schema_version": 1, "items": items}))
+	_check(not back.is_empty() and back.items.keys() == ["shared/1.json"], "A slot full of quotes reads back, fitted by its written size")
+	var over := {"schema_version": 1, "items": items}
+	_check(Bundle.decode(_slot(over)).get("items", {}).size() == 2, "A slot 0.9.0 wrote over the line still reads")
+	over.items["shared/0.json"].data = "\"".repeat(Bundle.BUDGET)
+	_check(Bundle.decode(_slot(over)).is_empty(), "A slot far past any real one is refused")
+
+## Slot bytes holding all of `bundle`, fitted or not, as 0.9.0 laid them out.
+func _slot(bundle: Dictionary) -> PackedByteArray:
+	var raw := JSON.stringify(bundle, "", true).to_utf8_buffer()
+	var out := Bundle.MAGIC.to_ascii_buffer()
+	var size := PackedByteArray()
+	size.resize(4)
+	size.encode_u32(0, raw.size())
+	out.append_array(size)
+	out.append_array(BlobCodec.digest(raw).hex_decode())
+	out.append_array(BlobCodec.encode(raw))
+	return out
 
 ## The real sources and sync: up from one phone, back down onto an empty one.
 func _round_trip(dir: String) -> void:
