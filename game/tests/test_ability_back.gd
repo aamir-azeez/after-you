@@ -83,7 +83,7 @@ func _card_yaw() -> void:
 		pip.outfit = pair[0]
 		root.add_child(pip)
 		var yaw: float = PipAvatar.BACK_YAW if pair[1] else PipAvatar.REST_YAW
-		_check(pip._wanted == Snapshots.key(Look.PEACH, pair[0], pip.still_size(), yaw, pip.place, pip.face, pip.fixed_fov), "a still pip wearing %s rests at %s" % [str(pair[0]), "the back view" if pair[1] else "the front view"])
+		_check(pip._wanted == Snapshots.key(Look.PEACH, pair[0], pip.still_size(), yaw, pip.face, pip.fixed_fov), "a still pip wearing %s rests at %s" % [str(pair[0]), "the back view" if pair[1] else "the front view"])
 		pip.free()
 	_check(Outfit.back_only({"back": "sleep:2"}) and not Outfit.back_only({"back": "nap:1"}) and not Outfit.back_only(worn), "back_only is a valid pack with nothing else")
 	_check(absf(PipAvatar.BACK_YAW) > PI / 2.0, "the back view faces away from the camera")

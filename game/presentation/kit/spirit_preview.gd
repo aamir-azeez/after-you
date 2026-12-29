@@ -47,8 +47,6 @@ var rest_yaw := REST_YAW
 ## What the pip wears (services/outfit.gd); set before it enters the tree, or
 ## change it with wear().
 var outfit: Dictionary = {}
-## Where it is drawn (pip_outfit.gd PLACES): a picture of a pip, a room or
-## result page's pip (STAGE) or the Wardrobe's; set before it enters the tree.
 ## Above 0: the camera ignores the outfit and looks with this field of view (Stage.frame fixed_fov), so a worn
 ## item never shrinks the pip; set before it enters the tree.
 var fixed_fov := 0.0

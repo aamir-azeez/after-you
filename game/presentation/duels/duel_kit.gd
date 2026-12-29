@@ -184,7 +184,6 @@ static func on_picture(picture: Control, tag: Control, at: Vector2 = Vector2(6, 
 ## A pair's two still pips in slot order (services/duel_model.gd members and
 ## looks): the member who is `me` is this player's own pip in their own look,
 ## wherever they sit; every other wears `looks` at its slot.
-## `place`: pip_outfit.gd PLACES (STAGE on a duel's own page and its result).
 ## `tap`(slot): when valid, each pip of a member opens that player's overview (kit/profile_tap.gd, named "PipTap<slot>").
 static func pips(pip_size: Vector2, members: Array = [null, null], me: String = "", looks: Array = [], separation: int = 4, face: StringName = PipStage.REST_FACE, tap: Callable = Callable()) -> HBoxContainer:
 	var pair := HBoxContainer.new()

@@ -254,10 +254,11 @@ func _capabilities() -> Dictionary:
 		var wrong := relay.duplicate(true)
 		wrong.chapters[0].simulation_version = invalid
 		cases["relay_version_%s_%s" % [type_string(typeof(invalid)), str(invalid)]] = wrong
-	var unknown := base.duplicate(true)
+	# One chapter only, so the list stays under the older answer's limit and each case meets its own error.
+	var unknown := _only(base, "relay-isles@3")
 	unknown.chapters.append({"level_id": "missing-chapter", "level_version": 1, "definition_hash": "0".repeat(64), "premium": false, "recording_version": 6, "simulation_version": 6})
 	cases["unknown_chapter"] = unknown
-	var duplicate := base.duplicate(true)
+	var duplicate := _only(base, "relay-isles@3")
 	duplicate.chapters.append(duplicate.chapters[0].duplicate(true))
 	cases["duplicate_chapter"] = duplicate
 	for key: String in Golden.GOLDEN_KEYS:

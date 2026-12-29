@@ -103,6 +103,8 @@ var _bucket_fresh := true
 var _riders: Dictionary = {}
 ## The rim's stones across the way in.
 var _rim_gate: Node3D
+## The share of the way last drawn, so a still way is not set again.
+var _way_share := -1.0
 var _shown_stage: Dictionary = {}
 ## Routes the held rope opens; their stairs settle with the bucket.
 var _bucket_routes: Array[String] = []
@@ -148,6 +150,7 @@ func reset(stage: Dictionary) -> void:
 	_shown_stage = stage
 	_riders.clear()
 	_rim_gate = null
+	_way_share = -1.0
 	_folds.clear()
 	_stair_ropes.clear()
 	_hauled.clear()
@@ -704,6 +707,8 @@ func _open_way() -> void:
 	var piece: RefCounted = w.crossing_pieces.get(WELL_ROUTE)
 	if piece == null or _bucket == null: return
 	var share: float = piece.progress() if _bucket_down and is_equal_approx(_bucket_shown, 1.0) or not _bucket.hangs() else 0.0
+	if share == _way_share: return
+	_way_share = share
 	_bucket.open_way(share)
 	if is_instance_valid(_rim_gate): _rim_gate.position.y = -GATE_SINK * share
 

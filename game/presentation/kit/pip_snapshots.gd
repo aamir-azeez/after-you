@@ -56,9 +56,7 @@ var _idle := 0.0
 var _headless := DisplayServer.get_name() == "headless"
 
 ## The cache key for a pip: colour, outfit as the pip wears it (cleaned, so
-## an item it can't wear never makes a second picture), pixel size, facing and
-## the place it is drawn for (pip_outfit.gd PLACES: some items show only in
-## some places).
+## an item it can't wear never makes a second picture), pixel size and facing.
 static func key(color: Color, outfit: Dictionary, size: Vector2i, yaw: float, face: StringName = Stage.REST_FACE, fixed_fov := 0.0, flat := false) -> String:
 	var worn := Outfit.from(outfit)
 	var base := "%s|%s|%dx%d|%.4f" % [color.to_html(), Outfit.digest(worn), size.x, size.y, yaw]
