@@ -67,7 +67,7 @@ const ADVISORY_KEYS := []
 ## Published bodies that stand where a pip must stand, by chapter and the body's
 ## node under the terrain, each with why it stays. An entry that stops failing
 ## fails the lint.
-const STEP_ON_KNOWN := {}
+const STEP_ON_KNOWN := {"the-wishing-well@3": {"RopeBucket_bucket-rope": "the bucket hangs under the mouth until a pip hops in, and takes it down onto the pad", "RopeBucket_still-holding": "the same bucket"}}
 var step_on_seen: Dictionary = {}
 var checks := 0
 var failures := 0

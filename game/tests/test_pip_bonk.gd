@@ -36,7 +36,7 @@ const NORTH := {"move_z": -1.0}
 ## A free lane along the west isle's near side.
 const LANE := -150
 ## The narrow floors with something beside every side of them all along.
-const CLOSED := ["conservatory@3/room-return", "conservatory@3/recovery-stair", "the-wishing-well@2/well-floor", "turn-of-the-tide@3/sea-chamber", "turn-of-the-tide@3/wheel-step", "turn-of-the-tide@3/bar-catwalk", "turn-of-the-tide@3/gate-post"]
+const CLOSED := ["conservatory@3/room-return", "conservatory@3/recovery-stair", "the-wishing-well@3/well-floor", "turn-of-the-tide@3/sea-chamber", "turn-of-the-tide@3/wheel-step", "turn-of-the-tide@3/bar-catwalk", "turn-of-the-tide@3/gate-post"]
 var checks := 0
 var failures := 0
 

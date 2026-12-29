@@ -328,7 +328,7 @@
 			"family": "journey",
 			"flag": "THE_WISHING_WELL_V3_CHAPTER_ENABLED",
 			"full_journey": false,
-			"hard": false,
+			"hard": true,
 			"initial_checkpoint_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
 			"initial_fixture": "journey/the-wishing-well-v3-initial-checkpoint.json",
 			"key": "the-wishing-well@3",

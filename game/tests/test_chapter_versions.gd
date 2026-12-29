@@ -104,5 +104,6 @@ func _well_as_before(now: Dictionary) -> Dictionary:
 	var bridge: Array = now.stages[0].gates.filter(func(gate: Dictionary) -> bool: return gate.route_id == "well-ladder")
 	var walk: Array = now.stages[0].gates.filter(func(gate: Dictionary) -> bool: return gate.route_id == "rope-walk")
 	_check(bridge.size() == 1 and walk.size() == 1 and Canonical.same(bridge[0].when, walk[0].when) and not bridge[0].when.is_empty(), "The bridge out of the well comes down with the rope-walk")
-	bridge[0].when = {}
+	now.stages[0].gates.erase(bridge[0])
+	now.stages[0].gates.append({"route_id": "well-ladder"})
 	return now
