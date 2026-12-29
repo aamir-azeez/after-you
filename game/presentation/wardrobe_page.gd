@@ -819,7 +819,7 @@ func _show_action(action: Dictionary) -> void:
 	var lit := bool(action.get("lit", false))
 	ShopKit.set_button_content(action_button, ShopKit.text(str(action.label), 22, CREAM if lit else INK, ShopKit.bold_font()))
 	action_button.accessibility_name = str(action.label)
-	if lit: _outlined(action_button)
+	if lit: _outlined(action_button, Talk.PICKED)
 	else: _cream(action_button)
 
 func _stand_preview() -> void:
@@ -1157,9 +1157,9 @@ class RecordGlyph extends Control:
 			draw_colored_polygon(PackedVector2Array([Vector2(5, 2), Vector2(SIDE - 2, SIDE * 0.5), Vector2(5, SIDE - 2)]), ink)
 
 ## The main button outlined in cream on the dark panel (Cancel while a face waits for a slot).
-func _outlined(button: Button) -> void:
+func _outlined(button: Button, fill := Color.TRANSPARENT) -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		var box := ThemeRules.rounded(Color(1, 1, 1, 0.08) if state in ["hover", "pressed", "hover_pressed"] else Color.TRANSPARENT, 16, CREAM)
+		var box := ThemeRules.rounded(fill.blend(Color(1, 1, 1, 0.08)) if state in ["hover", "pressed", "hover_pressed"] else fill, 16, CREAM)
 		box.set_border_width_all(2)
 		button.add_theme_stylebox_override(state, box)
 
