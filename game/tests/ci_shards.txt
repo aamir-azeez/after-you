@@ -503,6 +503,7 @@ replay_photo_contributions 1
 replay_reactions 1
 replay_row_taps 2
 replay_runs 3
+replay_speed 2
 replay_start_while_away 3
 replay_transfer 3
 replay_transfer_delivery 2

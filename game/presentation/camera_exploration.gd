@@ -228,6 +228,7 @@ func _sway() -> Vector2:
 
 ## No shake any more, and the camera back where the view has it (a pause, a card, a jump in the turn).
 func settle() -> void:
+	_kick_start.fill(0.0)
 	_kick_seconds.fill(0.0)
 	_kick_gain.fill(0.0)
 	if is_instance_valid(camera) and not _frame.is_empty(): camera.position -= _swayed
