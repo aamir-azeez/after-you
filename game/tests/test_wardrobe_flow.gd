@@ -1932,6 +1932,17 @@ func _talk_bubble() -> void:
 		t.flow.select("lighthouse_lamp")
 		await _frames(3)
 		var lamp: Control = t.host.overlay.find_child("WardrobePip", true, false)
+		var cam: Camera3D = lamp._camera
+		var k := minf(lamp.size.x / lamp._view.size.x, lamp.size.y / lamp._view.size.y)
+		for part: MeshInstance3D in lamp._spirit.find_children("*", "MeshInstance3D", true, false):
+			if part.mesh == null or not part.is_visible_in_tree(): continue
+			var box := Rect2()
+			var first := true
+			for point: Vector3 in part.mesh.get_faces():
+				var at := cam.unproject_position(part.global_transform * point) * k + lamp.get_global_rect().position
+				box = Rect2(at, Vector2.ZERO) if first else box.expand(at)
+				first = false
+			if box.intersects(shown.get_global_rect()): print("REACH ", part.get_path(), " ", part.mesh.get_class(), " ", box, " view ", lamp._view.size)
 		_check(not line.is_visible_in_tree() and not lamp.reaches(shown.get_global_rect()), "A tall hat keeps its room: only the face, clear of it %s" % [[line.is_visible_in_tree(), t.flow.model().selected, t.flow.model().preview, shown.get_global_rect(), lamp.get_global_rect(), lamp.scale, lamp.outfit, lamp.find_children("*", "MeshInstance3D", true, false).size()]])
 		(t.host.overlay.find_child("WardrobeView_friend", true, false) as Button).pressed.emit()
 		await _frames(3)
