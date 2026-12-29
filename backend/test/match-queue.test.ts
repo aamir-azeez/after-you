@@ -913,6 +913,15 @@ describe("the match queue", () => {
     expect((await ok(join(a, "friend", [RELAY], key))).entry_id).toBe(first.entry_id);
   });
 
+  it("leaves a matched entry listed, so a leave sent as the match landed shows the match", async () => {
+    const [a, b] = [await player(), await player()];
+    const mine = await ok(join(a, "friend"));
+    await ok(join(b, "friend"));
+    const after = await ok(leave(a, "friend", mine.entry_id));
+    expect(after).toMatchObject({ refunded: false, entries: [expect.objectContaining({ entry_id: mine.entry_id, state: "matched" })] });
+    expect(await energyOf(a)).toBe(TOP - 1);
+  });
+
   it("reports a leave refunded only once its sprout is back", async () => {
     const t0 = Date.now();
     await inQueue("friend", queue => queue.enter("friend", { entry_id: "e1", players: ["p1"], levels: [RELAY], boards: [RELAY], fj: false, energy_key: "k1", charged: true }, t0));

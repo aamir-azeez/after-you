@@ -412,6 +412,22 @@ func _screen() -> void:
 	_check(not app.run_reactions.can_send(), "The pill rests during the cooldown")
 	app._react_in_run("sad")
 	_check(app.run_player.live.track().size() == 1, "A reaction in the cooldown is not recorded")
+	# Left mid-turn and resumed, as after an app restart: the reaction made before is still the turn's.
+	_check(app._persist_draft(), "The turn is kept as a draft")
+	app.queue_free()
+	await process_frame
+	var again := Preview.new()
+	again.journey = Journey.new(_paths[-2])
+	again.turn_tries = preload("res://services/turn_tries.gd").new(_paths[-1])
+	again.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "left_handed": false}
+	app = again
+	root.add_child(app)
+	app.set_physics_process(false)
+	app.set_process(false)
+	await process_frame
+	app._resume_draft()
+	await process_frame
+	_check(app.mode == "play" and app.run_player.live.track() == [{"tick": 30, "id": "happy"}], "A resumed draft keeps its reactions (%s %s)" % [app.mode, app.run_player.live.track()])
 	for index in range(31, inputs.size()):
 		if app.mode == "play": app.advance_input(inputs[index])
 	if app.mode == "play": app._finish()
