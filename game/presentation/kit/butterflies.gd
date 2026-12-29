@@ -268,7 +268,7 @@ func _pose(fly: Fly, delta: float) -> void:
 	# Out of the picture it goes up and away.
 	fly.node.transform = Transform3D((lean * Basis(Vector3.UP, fly.yaw)).scaled(Vector3.ONE * SIZE * maxf(smoothstep(0.0, 0.7, _here), 0.001)), spot + Vector3.UP * (1.0 - _here) * 1.1)
 	# At rest the wings open and close slowly, wide enough to be seen from above.
-	Lively.wings(fly.node, lerpf(0.55 + 0.3 * sin(clock * 1.5), Lively.beat(clock, 0.5), beat))
+	Lively.wings(fly.node, lerpf(0.3 + 0.25 * sin(clock * 1.5), Lively.beat(clock, 0.5), beat))
 
 # --- Where it sits -------------------------------------------------------------
 
