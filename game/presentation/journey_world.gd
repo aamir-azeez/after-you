@@ -141,6 +141,7 @@ func show_stage(stage: Dictionary) -> void:
 		if piece.throw_look != null: drop_throw_look(piece.throw_look)
 	_item_pieces.clear()
 	_lying.clear()
+	_racked.clear()
 	_in_wrap.clear()
 	_spot_outlines.clear()
 	_solid_spots.clear()
@@ -972,9 +973,7 @@ func _build_items(stage: Dictionary) -> void:
 		_bubbles.append(bubble)
 	# A throw's mark is a cream ring with the throw icon where the thrower
 	# stands, unless it lies wholly inside a pad, which is then the throw spot
-	# and carries the icon (LevelLayout.mark_pad, kit/throw_mark.gd); where
-	# that pad is drawn as something else (a rope bucket) the mark keeps its
-	# own ring and icon, drawn where the pip stands (_draw_throw_mark); its
+	# and carries the icon (LevelLayout.mark_pad, kit/throw_mark.gd); its
 	# landing the seed landing's ring of ticks the landing spot's size
 	# (kit/pieces/socket.gd).
 	for thrown: Dictionary in view.get("throws", []):
@@ -983,7 +982,7 @@ func _build_items(stage: Dictionary) -> void:
 		var pad := LevelLayout.mark_pad(view, thrown.mark)
 		var radius := float(thrown.mark.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0
 		if not pad.is_empty() and pad_pieces.has(pad.id): ThrowMark.on_pad(pad_pieces[pad.id], _at(target), str(thrown.id))
-		else: _draw_throw_mark(_at(thrown.mark), _at(target), radius, str(thrown.id))
+		else: ThrowMark.mark(radius, _at(thrown.mark), _at(target), terrain, str(thrown.id))
 		var landing := Node3D.new()
 		landing.name = "ThrowLanding_" + str(thrown.id)
 		landing.position = _at(target)
@@ -998,12 +997,6 @@ func _is_ladder_piece(id: String) -> bool:
 	for stair: Dictionary in chapter_definition.get("stairs", []):
 		if str(stair.id) == id: return CarriedItems.hands_routes(chapter_definition).has(id) and (not stair.has("one_way") or new_pieces.leap_look(id) == "ladder")
 	return false
-## A throw mark's cream ring and icon at `at`, pointing at `toward`: on the floor,
-## or, for a mark inside a pad this world draws as something else, where that pad
-## stands off the floor (the Wishing Well's rope bucket).
-func _draw_throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -> void:
-	ThrowMark.mark(radius, at, toward, terrain, id)
-
 ## What crossing `id` needing both hands looks like, as the dropped card
 ## names it (PlayerCopy.HANDS_CROSSING_NAMES): a one way stair's rope ladder (a "rope_walk"
 ## leap look) is a "rope_ladder", a stop of a platform drawn as a wheel ride (kit/pieces/lift.gd)
@@ -1039,6 +1032,19 @@ func _current_water(at: Vector3, view: Dictionary) -> bool:
 func _ride_current(_legs: Array) -> void:
 	pass
 
+## Where something this world draws holds an item resting at `spot` up off the floor (terrain space, m), or null: it
+## stands there as in a solid spot, and nobody goes round it.
+func _item_rack(_spot: String) -> Variant:
+	return null
+
+## Item id -> the rack spot it rests at; each goes where its rack is now (a bucket that sinks takes it along).
+var _racked: Dictionary = {}
+
+func rest_on_racks() -> void:
+	for id: String in _racked:
+		var rack: Variant = _item_rack(_racked[id])
+		if rack is Vector3: _item_pieces[id].place(rack)
+
 ## A pad counts as under an item only on the item's own floor (m apart at most).
 const PAD_FLOOR_M := 0.02
 func _item_point(state: Dictionary) -> Vector3:
@@ -1050,6 +1056,8 @@ func _item_point(state: Dictionary) -> Vector3:
 	var at := _at({"position_cm": [int(state.x), int(state.z)], "surface_id": str(state.surface_id)})
 	# At a drawn item spot: on its pedestal, in its planter's soil or its nest.
 	var spot := str(state.get("spot", ""))
+	var rack: Variant = _item_rack(spot)
+	if rack is Vector3: return rack
 	# Loose: at the height it rests at (a crossing's end, a thrown landing), the one the rules use to pick it up.
 	if spot.is_empty() and state.has("height"): at.y = float(state.height) / 100.0
 	var lift := 0.0 if spot.is_empty() else SocketKit.rest_height(_piece_style("item_spot", spot))
@@ -1150,6 +1158,7 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 		var item_state: Dictionary = items.get(id, {})
 		_item_decks.erase(id)
 		_lying.erase(id)
+		_racked.erase(id)
 		if item_state.is_empty(): continue
 		var piece: RefCounted = _item_pieces[id]
 		# Away (carried_items.gd): not in the level, so nothing shows.
@@ -1172,8 +1181,9 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 		if seat is Vector3: piece.place(seat)
 		_fade_item(id)
 		# Resting in a solid spot (a winch, a nest) it sits fitted; anywhere else as it lies.
-		piece.fit(holder.is_empty() and _solid_spots.has(str(item_state.spot)))
-		if holder.is_empty() and not _solid_spots.has(str(item_state.spot)) and not str(item_state.surface_id).is_empty() and not CarriedItems.in_flight(item_state) and not _item_decks.has(id) and not seat is Vector3 and piece.root.visible and _pad_top(_item_point(item_state)) <= 0.0: _lying[id] = true
+		if holder.is_empty() and _item_rack(str(item_state.spot)) is Vector3: _racked[id] = str(item_state.spot)
+		piece.fit(holder.is_empty() and (_solid_spots.has(str(item_state.spot)) or _racked.has(id)))
+		if holder.is_empty() and not _racked.has(id) and not _solid_spots.has(str(item_state.spot)) and not str(item_state.surface_id).is_empty() and not CarriedItems.in_flight(item_state) and not _item_decks.has(id) and not seat is Vector3 and piece.root.visible and _pad_top(_item_point(item_state)) <= 0.0: _lying[id] = true
 	show_wrapped()
 	for spot_id: String in _spot_outlines: _spot_outlines[spot_id].visible = not _filled(spot_id, items)
 	_ride_items()

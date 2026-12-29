@@ -9,7 +9,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "raft": a few lashed planks, for a float nobody carries.
 ##   "seed": the seed every world draws (presentation/seed_visual.gd), First
 ##       Steps' golden one.
-##   "winch_handle": an iron crank with a wooden grip
+##   "winch_handle": an iron crank with a red painted grip
 ##       (tools/blender/models/winch_handle.py). It lies on its side on the
 ##       ground and in a pip's hands; fitted (resting at a solid spot: a winch,
 ##       socket.gd winch()) it stands with its stub in the socket (fit()).
@@ -163,7 +163,7 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 			_spin.name = "HandleSpin"
 			_spin.position = Vector3(0, STUB_AXIS, 0)
 			_pose.add_child(_spin)
-			Models.moving(HANDLE, "winch_handle", {"metal": Parts.IRON, "grip": Color("b08a62")}, _spin).position = Vector3(0, -STUB_AXIS, 0)
+			Models.moving(HANDLE, "winch_handle", {"metal": Parts.IRON, "grip": Parts.GRIP}, _spin).position = Vector3(0, -STUB_AXIS, 0)
 		"lens":
 			# On its edge, its lowest point on the ground, facing the camera.
 			var lens := Node3D.new()

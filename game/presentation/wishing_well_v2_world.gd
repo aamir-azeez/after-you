@@ -6,7 +6,6 @@ extends "res://presentation/journey_world.gd"
 ## gate links. Everything here is presentation; movement and gates come from
 ## the snapshot.
 const Scenery = preload("res://presentation/wishing_well_scenery.gd")
-const BUCKET_RAISE := Scenery.BUCKET_RAISE
 var well := Scenery.new(self)
 ## What the well's rig moves, named here so the scenery fold keeps it
 ## (kit/static_batch.gd reads a world's script variables).
@@ -61,15 +60,16 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 	else: super._build_physical_pad(pad, heavy)
 
 ## Where this world draws a spirit standing that the chapter does not list:
-## a rider stands in the bucket (wishing_well_scenery.gd).
+## a rider stands on the bucket's boards (wishing_well_scenery.gd).
 func spirit_supports() -> Array:
 	return well.spirit_supports()
 
-## The handle's throw mark lies in the rope pad, which this world draws as the
-## bucket: its ring and icon ride on the bucket's floor, where the pip stands
-## to throw, instead of lying under it on the well floor.
-func _draw_throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -> void:
-	if not well.throw_mark(at, toward, radius, id): super._draw_throw_mark(at, toward, radius, id)
+## The bucket shows where the mouth lands: only the mouth's rails are drawn, no ring at its foot.
+func _rings_drops() -> bool:
+	return false
+
+func _item_rack(spot: String) -> Variant:
+	return well.item_rack(spot)
 
 func _build_obstacle(obstacle: Dictionary) -> void:
 	if not well.build_obstacle(obstacle): super._build_obstacle(obstacle)

@@ -222,7 +222,7 @@ func show_stage(stage: Dictionary) -> void:
 			box(Vector3(float(rect[2] - rect[0]) / 100.0, 0.035, 0.035), CREAM, Vector3(0, 0, (float(index) - 1.5) * float(rect[3] - rect[1]) / 400.0), hatch)
 		if str(drop.get("requires_lever", "")).is_empty(): hatch.visible = false
 		else: _hatches[drop] = hatch
-		if marked: ring(0.32, TEAL, center + Vector3(0, 0.025, 0), terrain)
+		if marked and _rings_drops(): ring(0.32, TEAL, center + Vector3(0, 0.025, 0), terrain)
 		# Dashes inside the open shaft make its landing legible from above.
 		for index in range(3): sphere(0.035, CREAM, center + Vector3(0, height * float(index + 1) / 4.0, 0), terrain)
 	_tie_tables(view)
@@ -848,6 +848,10 @@ const LINK_LIFT := 0.03
 ## Whether a drop's opening gets teal rails along its sides and a teal ring at its foot. A world
 ## whose water already shows why the drop opens (tide_world's spout) draws neither.
 func _marks_drops() -> bool:
+	return true
+
+## Whether a marked drop has the ring at its foot too. A world that draws what it lands in (the well's bucket) has none.
+func _rings_drops() -> bool:
 	return true
 
 func _build_gate_links(view: Dictionary) -> void:

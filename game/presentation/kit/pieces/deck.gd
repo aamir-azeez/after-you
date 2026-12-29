@@ -184,7 +184,8 @@ static func _lay_ropes(deck: Node3D, across_x: bool, low: float, high: float, ru
 
 ## A roped crossing's ("rope" or "plank_walk") end posts, standing open or shut, under `parent` at
 ## the deck's own `place`, in the deck's terms (lay()); its deck hangs slack
-## between them while it is shut (kit/pieces/taut_bridge.gd). A pip goes round each, never so far that one in the middle is moved.
+## between them while it is shut (kit/pieces/taut_bridge.gd). A pip goes round each, never so far that one in the
+## middle is moved: where the two stand closer than a pip is wide, whoever is between them keeps its line.
 static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float, across_x: bool, low: float, high: float, post_out := Vector2(POST_OUT, POST_OUT)) -> Node3D:
 	var span := depth if across_x else width
 	var ends := Node3D.new()
@@ -195,7 +196,8 @@ static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float
 		for end: float in [low - post_out.x, high + post_out.y]:
 			var post := Models.still(MODEL, "bridge_post", ROPE_LOOK, ends, false)
 			post.position = _on(across_x, end, 0.0, float(side) * rail_side(span))
-			LightPosts.stands(post, clampf(rail_side(span) - Way.PIP - 0.01, 0.0, LightPosts.REACH))
+			var room := rail_side(span) - Way.PIP - 0.01
+			LightPosts.stands(post, clampf(room, 0.0, LightPosts.REACH), _on(across_x, 0.0, 0.0, float(-side) * rail_side(span) * 2.0) if room < 0.0 else Vector3.ZERO)
 	ContactShadows.raised(ends)
 	return ends
 

@@ -20,7 +20,8 @@ const LET_IN := 0.9
 
 ## Where a pip drawn at `from`, about to be drawn at `next` on its way to `target`, is drawn instead. `stands`: [[where, how far
 ## its body reaches]], for a post right beside a spot for pips also the way there from it (Vector2): on that side a pip stands as
-## near as its place is. `floored`: (spot) -> whether a pip is drawn on a floor there.
+## near as its place is, and for a post of a gate narrower than a pip the way to its other post (Vector2): whoever walks in
+## between the two keeps its line, it has nowhere to swerve to. `floored`: (spot) -> whether a pip is drawn on a floor there.
 static func past(from: Vector3, next: Vector3, target: Vector3, stands: Array, delta: float, floored: Callable) -> Vector3:
 	if from.distance_to(target) > PUT: return next
 	for each: Array in stands:
@@ -31,6 +32,7 @@ static func past(from: Vector3, next: Vector3, target: Vector3, stands: Array, d
 		if was.length() > room + NEAR: continue
 		var to := Vector2(next.x - at.x, next.z - at.z)
 		var off := Vector2(target.x - at.x, target.z - at.z)
+		if each.size() > 3 and _between(was, each[3]) and _between(off, each[3]): continue
 		if each.size() > 2 and _inward(was, each[2]) and _inward(off, each[2]): room = clampf(off.length(), minf((each[2] as Vector2).length() * LET_IN, room), room)
 		var step := minf(was.distance_to(to), FAST * delta)
 		to = was.move_toward(to, step)
@@ -38,6 +40,11 @@ static func past(from: Vector3, next: Vector3, target: Vector3, stands: Array, d
 		if to.length() < room and to.length() < was.length(): to = _round(was, off, room, step, at, floored)
 		next = Vector3(at.x + to.x, next.y, at.z + to.y)
 	return next
+
+## Whether `off` (from one post) lies on a line that runs between it and the post `gap` away.
+static func _between(off: Vector2, gap: Vector2) -> bool:
+	var along := off.dot(gap)
+	return along > 0.0 and along < gap.length_squared()
 
 static func _inward(off: Vector2, way: Vector2) -> bool:
 	return off.dot(way) > off.length() * way.length() * INWARD

@@ -489,7 +489,7 @@ const PIECE_KITS := "res://presentation/kit/pieces/"
 ## Scripts that preload a piece kit, with why.
 const PIECE_BUILDERS := {
 	"res://presentation/keepsakes/slipway.gd": "builds no piece: stands the pier goal's harbour lantern on the Slipway's wall (Goal.harbour_post)",
-	"res://presentation/wishing_well_scenery.gd": "lays the way out of the well as the shared rope deck and taut bridge pieces along its sloped climb (island_world lays level crossings only), registered with the world crossings",
+	"res://presentation/wishing_well_scenery.gd": "hangs the bucket piece at the bottom of the well, and lays the way out of the well as the shared rope deck and taut bridge pieces along its sloped climb (island_world lays level crossings only), registered with the world crossings",
 	"res://presentation/cooperative_world.gd": "builds every pad, lever, selector and pulley post in the style its piece resolves to",
 	"res://presentation/island_world.gd": "builds every island world's pads from its family's layout in the style each resolves to (_build_pad), every goal in the style it resolves to (_build_goal), and its crossings as the bridge kit draws them (_build_crossings)",
 	"res://presentation/keepsakes/rolling_rail.gd": "builds nothing: paints its coaster car the pulley's red",
@@ -508,7 +508,7 @@ const PIN_READERS := {
 ## Worlds that extend a piece builder, with what they add, or why they still
 ## draw one piece themselves.
 const PIECE_OVERRIDES := {
-	"res://presentation/wishing_well_v2_world.gd": "the well floor's pad is the bucket the well's winch lowers and raises on its rope (_build_physical_pad, wishing_well_scenery.gd); every other pad comes from the kit",
+	"res://presentation/wishing_well_v2_world.gd": "the well floor's pad is the bucket at the bottom (_build_physical_pad, wishing_well_scenery.gd's kit/pieces/bucket_pad.gd); every other pad comes from the kit",
 	"res://presentation/journey_world.gd": "a selector's value bubble over its lever (_build_selector)",
 	"res://presentation/tide_world.gd": "a valve's water sign (_build_selector)",
 	"res://presentation/long_way_home_world.gd": "the porch and garden pads' word labels and the cables to the greeting window (_build_physical_pad)",

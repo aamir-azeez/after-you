@@ -20,6 +20,7 @@ extends SceneTree
 ##   letting go always gives the full warning;
 ## - the world: a stage with a swing saves and hashes its counter, a carry-over
 ##   turn starts from it, a stage without one saves exactly as before.
+const BucketPad = preload("res://presentation/kit/pieces/bucket_pad.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Swings = preload("res://core/physical/swings.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
@@ -471,11 +472,10 @@ func _world() -> void:
 	back._reset_trusted(level, "back-for-you", checkpoint, {}, "a")
 	_check(not back.save_world().has("swings") and not back._state_body().has("swings"), "A stage without a swing saves and hashes its world as before")
 
-## The well's rope bucket is a weight on a rope, not a lift: with the bucket
-## hanging at the top (nobody holding the rope), a pip on the well floor is drawn
-## on the floor at its own height, never raised to the bucket; held, the bucket
-## comes down to the floor and the pip is still drawn there. The live pip and a
-## friend's replayed pip read the same snapshot, so one rule draws both.
+## The well's bucket rests on the pit's floor: empty it stands a little higher, never
+## high enough to walk under, and with the rope held it sinks onto the floor. The
+## rules' floor never moves (a pip's place there is the floor's own height), and the
+## live pip and a friend's replayed pip read the same snapshot, so one rule draws both.
 func _well_bucket() -> void:
 	var world: Node3D = Registry.world_script(KEY).new()
 	root.add_child(world)
@@ -492,12 +492,11 @@ func _well_bucket() -> void:
 		var state: Dictionary = sim.snapshot().duplicate(true)
 		state.hold_pads = {well._bucket_pad: held}
 		world.present(state, true)
-		var bucket: Node3D = well._bucket
-		var low: bool = is_equal_approx(bucket.position.y, well._bucket_rest.y)
-		_check(low == held, "The bucket hangs at the top unless the rope is held (held %s, y %.2f)" % [held, bucket.position.y])
+		var boards: float = well._bucket.top()
+		_check(is_equal_approx(boards, BucketPad.SUNK if held else BucketPad.SUNK + BucketPad.SINK), "The bucket is down on the floor while the rope is held and just over it when not (held %s, boards %.3f)" % [held, boards])
 		for slot: String in ["p0", "p1"]:
 			var target: Vector3 = world.actor_targets[slot]
 			var on_floor: Vector3 = world._at({"position_cm": [state.players[slot].x, state.players[slot].z], "surface_id": "well-floor"})
-			_check(is_equal_approx(target.y, on_floor.y), "A pip on the well floor is drawn on it, never lifted to the bucket (%s, held %s): %.2f vs %.2f" % [slot, held, target.y, on_floor.y])
+			_check(is_equal_approx(target.y, on_floor.y), "A pip on the well floor is drawn on it, whatever the bucket does (%s, held %s): %.2f vs %.2f" % [slot, held, target.y, on_floor.y])
 	world.queue_free()
 	await process_frame

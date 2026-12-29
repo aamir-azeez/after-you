@@ -82,8 +82,6 @@ const KNOWN_GAPS := {
 	"turn-of-the-tide@3 slack-water|boom-post-pad|boom-jetty": "the plate stands on its post out in the water and no surface joins the post to the jetty's end; it waits for the anchor post at the jetty's end",
 	"turn-of-the-tide@3 slack-water|gate-bar|sea-gate-in": "the bar stands on its catwalk post, which the router does not count as a floor; it waits for the anchor post at the gate's end",
 	"turn-of-the-tide@3 slack-water|punt-post-pad|punt-ferry": "the plate stands on its post, which the router does not count as a floor; it waits for the anchor post at the ferry's end",
-	"the-wishing-well@2 go-on-ahead|bucket-rope|long-stair": "the control stands in the well's pit, walled in by the well",
-	"the-wishing-well@2 back-for-you|still-holding|rope-walk": "the control stands in the well's pit, walled in by the well",
 }
 ## Pipes that run closer than CLEAR_SHARE of their radius to a mesh the router
 ## does not see yet (stage|control|crossing: why); like KNOWN_GAPS, none may

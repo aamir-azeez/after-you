@@ -1425,7 +1425,11 @@ func _posts() -> Array:
 	var found: Array = []
 	for piece: RefCounted in pad_pieces.values(): found.append_array(piece.winches())
 	for piece: RefCounted in goal_pieces.values(): found.append_array(piece.posts())
-	for foot: Node3D in _feet(): found.append([to_local(foot.global_position), foot.get_meta(LightPosts.REACHES)])
+	for foot: Node3D in _feet():
+		var stand := [to_local(foot.global_position), foot.get_meta(LightPosts.REACHES)]
+		var gap: Vector3 = global_basis.inverse() * (foot.global_basis * (foot.get_meta(LightPosts.GAP, Vector3.ZERO) as Vector3))
+		if gap != Vector3.ZERO: stand.append_array([Vector2.ZERO, Vector2(gap.x, gap.z)])
+		found.append(stand)
 	return found
 
 ## What stands about here with nothing in the level's data to say so (kit/pieces/light_posts.gd).

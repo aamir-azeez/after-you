@@ -9,7 +9,6 @@ extends RefCounted
 ## so a shorter level drops what lies off its floors.
 const Props = preload("res://presentation/kit/props.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
-const Primitives = preload("res://presentation/kit/primitives.gd")
 const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Look = preload("res://presentation/kit/look.gd")
@@ -17,8 +16,8 @@ const WalkReach = preload("res://presentation/kit/walk_reach.gd")
 const Deck = preload("res://presentation/kit/pieces/deck.gd")
 const TautBridge = preload("res://presentation/kit/pieces/taut_bridge.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
-const HopPath = preload("res://core/physical/hop_path.gd")
-const ThrowMark = preload("res://presentation/kit/throw_mark.gd")
+const BucketPad = preload("res://presentation/kit/pieces/bucket_pad.gd")
+const Models = preload("res://presentation/kit/models.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const WellDressing = preload("res://content/dressing/the_wishing_well_v2.gd")
 const STONE := Color("9a8d76")
@@ -33,9 +32,13 @@ const TIMBER := Parts.TIMBER
 const ROPE := Parts.ROPE_PALE
 const GOLD := OwnerMark.GOLD
 ## The open shaft in the cliff top is the drop mouth plus two centimetres, so no
-## spirit ever stands over open air. The shaft below is the whole well floor.
+## spirit ever stands over open air. The shaft below is wider than the well's walked floor (80 by 96 cm) by the
+## room a pip's body takes past it, so the bucket fits two and nobody's head is in the rock. PIT is the stone
+## under it, its top PIT_DROP (m) below the walked floor, which is the bucket's boards.
 const NOTCH := [1130, -38, 1190, -16]
-const SHAFT := [1120, -48, 1200, -16]
+const SHAFT := [1080, -80, 1224, -16]
+const PIT := [1072, -84, 1208, 96]
+const PIT_DROP := 0.09
 ## The pads at the bottom of the well, one a stage: the bucket on its rope.
 const BUCKET_PADS := ["bucket-rope", "still-holding"]
 const FOLD_RATE := 2.4
@@ -47,20 +50,18 @@ const FOLD_EDGE := 0.34
 const FOLD_TUCK := 0.005
 ## Cliff face dressing keeps this far (m) from a stair's steps.
 const STAIR_CLEAR := 0.05
-## The held rope reads as a big wooden bucket the friend stands in: about the
-## walkable well floor across, a low lip, an open front and a tall bail.
-const BUCKET_RADIUS := 0.26
-const BUCKET_LIP := 0.20
-## The top of the bucket's floor disc, and the gold ring's reach in from its edge.
-const BUCKET_FLOOR := 0.05
-const BUCKET_RING := 0.07
-## A throw ring stays this far (m) inside the bucket's staves.
-const THROW_GAP := 0.06
-const BAIL_TOP := 1.30
-## The empty bucket hangs this far above the floor, just under its pulley, and
-## lowers only while someone stands in it (the rope pad is held). The pad, the
-## drop and every position stay the simulation's; only the drawing moves.
-const BUCKET_RAISE := 0.90
+## The bucket's middle lies this far (m) in front of the pad's: its rope then hangs clear of a pip coming down the mouth.
+const BUCKET_FRONT := 0.04
+## The kerbs round the bucket: how thick, how high, and how far (m) the west one's middle and the front one's lie past the well's walked floor.
+const KERB := 0.085
+const KERB_FRONT := 0.16
+const KERB_WEST := 0.26
+const KERB_OUT := Vector2(0.405, 0.42)
+## The rope that holds a folding stair ties to its side bar this far down it, the rope to a crossing this far up its end post.
+const HAUL_AT := 0.6
+const POST_TIE := 0.86
+## The windlass's east post, off the bucket's middle (m), which carries the rope's letter.
+const LETTER_POST := 0.665
 ## The way out of the well (its stair's id), the winch it works, the handle that fits it,
 ## and how many turns the drum makes as the way out winds in.
 const WELL_ROUTE := "well-ladder"
@@ -76,11 +77,10 @@ const LANDING_CLEAR := 0.04
 const POSTS_IN := 0.32
 const HANDLE_ITEM := "handle"
 const WINCH_TURNS := 3.0
-## About three quarters of a second from the top to the floor.
-const BUCKET_RATE := 1.35
+## Just under half a second down onto the floor.
+const BUCKET_RATE := 2.2
 ## A route the rope opens finishes unfolding by this share of the descent.
 const ROUTE_LEAD := 0.6
-const DRUM_RADIUS := 0.09
 ## A stage's bell, around its centre: its base, its frame and the floor its
 ## frame and bell hide from the camera behind them.
 const BELL_SHADE := Rect2(-0.53, -1.6, 1.06, 1.94)
@@ -95,21 +95,19 @@ const IVY_OFF := 0.0
 const IVY_WINDOW_GAP := 0.56
 ## The world this draws into (an island world of the cooperative lineage).
 var w: Node3D
-var _bucket: Node3D
-var _bucket_rest := Vector3.ZERO
+var _bucket: RefCounted
 var _bucket_pad := ""
-## 0 hangs at the top, 1 rests on the floor.
+## 0 stands empty, 1 rests on the floor with somebody in it.
 var _bucket_shown := 0.0
 var _bucket_down := false
 var _bucket_fresh := true
-var _bucket_rope: MeshInstance3D
-var _bucket_rope_top := 0.0
-var _windlass: Node3D
 ## Routes the held rope opens; their stairs settle with the bucket.
 var _bucket_routes: Array[String] = []
 var _folds: Dictionary = {}
-## Each folding stair a "crank" pad lowers: {"bar" (the rope), "pad_piece" (its crank, whose drum it leaves), "local" (the eye, in the stair's space)}.
+## Each folding stair a pad's own rope lowers (a "crank" pad's or the bucket's): {"bar" (the rope), "pad_piece" (whose drum it leaves), "local" (the eye, in the stair's space)}.
 var _stair_ropes: Dictionary = {}
+## The [pad, crossing] pairs the bucket's rope to a crossing's end post shows.
+var _hauled: Array = []
 ## The winch drum (found when first turned) and whether the handle is fitted in it.
 var _drum: Node3D
 var _winch_fitted := false
@@ -126,7 +124,7 @@ func _init(world: Node3D) -> void:
 ## them in a script variable, so its scenery fold (kit/static_batch.gd, which
 ## reads a world's variables) keeps them as they are.
 func held() -> Array:
-	return [_bucket, _bucket_rope, _windlass, _folds, _stair_ropes, _rope_rails, _drum]
+	return [_folds, _stair_ropes, _rope_rails, _drum]
 
 ## Marks keep clear of the notch rim and its hatch, which lie at their height.
 func keep_clear() -> void:
@@ -146,13 +144,12 @@ func reset(stage: Dictionary) -> void:
 	_shown_goal = stage.get("goal", {})
 	_folds.clear()
 	_stair_ropes.clear()
+	_hauled.clear()
 	_stair_marks.clear()
 	_rope_rails.clear()
 	_drum = null
 	_winch_fitted = false
 	_bucket = null
-	_bucket_rope = null
-	_windlass = null
 	_bucket_pad = ""
 	_bucket_routes.clear()
 	_bucket_shown = 0.0
@@ -178,27 +175,41 @@ func build(stage: Dictionary) -> void:
 ## Every folding stair whose gate waits on a "crank" pad: the crank's winch turns to face the
 ## stair's free end and one rope runs from its drum to a brass eye there. The eye rides on the
 ## stair, so the rope is taut while the stair hangs folded and slackens to a short run as it
-## swings down onto the grass; whoever turns the crank is holding the stair's line.
+## swings down onto the grass; whoever turns the crank is holding the stair's line. The bucket holds
+## what it opens the same way, off its windlass: a stair by its side bar, a crossing by its near end post.
 func _tie_cranks(stage: Dictionary) -> void:
 	for gate: Dictionary in stage.get("gates", []):
 		var id := str(gate.route_id)
+		if _bucket_pad in _gate_pads(gate) and not _folds.has(id): _haul_crossing(id)
 		if not _folds.has(id) or _stair_ropes.has(id): continue
 		for pad_id: String in _gate_pads(gate):
 			var pad: Variant = w.pad_pieces.get(pad_id)
-			if pad == null or pad.style != "crank": continue
+			if pad == null or (pad.style != "crank" and pad != _bucket): continue
 			var fold: Dictionary = _folds[id]
 			var pivot: Node3D = fold.pivot
-			# The eye sits on the end of the side bar nearer the crank.
-			var free: Vector3 = (fold.free as Vector3) + Vector3(float(fold.half) * signf(pad.at.x - pivot.position.x), 0, 0)
+			# The eye sits on the end of the side bar nearer the crank, part way down it for the bucket's rope from above.
+			var free: Vector3 = (fold.free as Vector3) * (HAUL_AT if pad == _bucket else 1.0) + Vector3(float(fold.half) * signf(pad.at.x - pivot.position.x), 0, 0)
 			Parts.ball(pad.ROPE_EYE, Parts.BRASS, free, pivot)
-			var bar: MeshInstance3D = pad.tie_rope(pivot.transform * free, w.terrain)
+			var bar: MeshInstance3D = pad.haul(pivot.transform * free, w.terrain) if pad == _bucket else pad.tie_rope(pivot.transform * free, w.terrain)
 			bar.name = "CrankRope_" + id
 			_stair_ropes[id] = {"bar": bar, "pad_piece": pad, "local": free, "pad": pad_id}
 			break
 
+## The bucket's rope to the top of crossing `id`'s end post nearest the windlass.
+func _haul_crossing(id: String) -> void:
+	for route: Dictionary in w.chapter_definition.get("bridges", []):
+		if str(route.id) != id: continue
+		var r: Array = route.rect_cm
+		var side := Deck.rail_side(float(r[3] - r[1]) / 100.0)
+		var tall := Models.bounds(Deck.MODEL, "bridge_post").end.y
+		var to := Vector3(float(r[0]) / 100.0 - Deck.POST_OUT, float(route.height_cm) / 100.0 + tall * POST_TIE, float(r[1] + r[3]) / 200.0 + side)
+		Parts.ball(BucketPad.ROPE_EYE, Parts.BRASS, to, w.terrain)
+		_bucket.haul(to, w.terrain).name = "BucketHaul_" + id
+		_hauled.append([_bucket_pad, id])
+
 ## The [pad, stair] pairs a crank's own rope shows (the world's shown_links): no link is drawn for them.
 func shown_links() -> Array:
-	var found: Array = []
+	var found: Array = _hauled.duplicate()
 	for id: String in _stair_ropes: found.append([str(_stair_ropes[id].pad), id])
 	return found
 
@@ -250,7 +261,7 @@ func shore(island: Dictionary) -> bool:
 	match str(island.id):
 		"cliff": _build_rock(island, NOTCH, SHAFT)
 		"tower": _build_rock(island, [], [])
-		"well-floor": _build_rock(island, [], [], STONE_DARK, STONE_DARK.darkened(0.1))
+		"well-floor": _build_rock(island, [], [], STONE_DARK, STONE_DARK.darkened(0.1), PIT, PIT_DROP)
 		_: return false
 	return true
 
@@ -262,17 +273,18 @@ static func _garden(island: Dictionary) -> bool:
 	return str(island.get("id", "")).begins_with("garden")
 
 ## A raised tier drawn as a solid stone block down past the garden, with the top
-## slab and the body cut separately so the well can be an open-fronted shaft.
-func _build_rock(island: Dictionary, top_hole: Array, body_hole: Array, top_color: Color = STONE_LIGHT, body_color: Color = STONE) -> void:
+## slab and the body cut separately so the well can be an open-fronted shaft. `stone`: the rectangle it is
+## drawn as instead of the island's own, its top `drop` (m) under the walked floor.
+func _build_rock(island: Dictionary, top_hole: Array, body_hole: Array, top_color: Color = STONE_LIGHT, body_color: Color = STONE, stone: Array = [], drop: float = 0.0) -> void:
 	var raised := Node3D.new()
 	raised.name = "Rock_" + str(island.id)
-	raised.position.y = float(island.get("height_cm", 0)) / 100.0
+	raised.position.y = float(island.get("height_cm", 0)) / 100.0 - drop
 	w.terrain.add_child(raised)
 	raised.set_meta("bounds", island.rect_cm.duplicate())
 	if raised.position.y > 0.5: w._upper_islands.append(raised)
 	var height := raised.position.y
-	var drawn: Array = w.drawn_rect(island)
-	var shape: Array = w.drawn_pieces(island)
+	var drawn: Array = w.drawn_rect(island) if stone.is_empty() else stone
+	var shape: Array = w.drawn_pieces(island) if stone.is_empty() else [stone]
 	for piece: Array in _cut(shape, top_hole):
 		_slab(piece, -0.20, -0.012, top_color, raised)
 		# The lighter cap ends at the walking surface, so the pair tags and floor
@@ -333,50 +345,21 @@ func _build_well() -> void:
 	var well := Node3D.new()
 	well.name = "OpenWell"
 	w.terrain.add_child(well)
-	var left := float(SHAFT[0]) / 100.0
-	var right := float(SHAFT[2]) / 100.0
-	var front := 0.48
-	# Low front rim and a west kerb; the east side is the way out's landing.
-	# It stops short of the way out's foot, so that foot's posts stand clear of it.
-	w.box(Vector3(right - left + 0.06 - LANDING_CLEAR, 0.22, 0.10), STONE_LIGHT, Vector3((left + right - LANDING_CLEAR) * 0.5, 0.11, front + 0.05), well)
-	# The west kerb stops a centimetre short of the shaft, off the cliff's side there.
-	# It starts at the rock's drawn front there, not inside the rock.
-	var rock := _rock_front("cliff", left - 0.055)
-	w.box(Vector3(0.09, 0.30, front - rock), STONE_LIGHT, Vector3(left - 0.055, 0.15, (front + rock) * 0.5), well)
+	var floor_cm := _floor("well-floor")
+	var right := float(floor_cm[2]) / 100.0 - LANDING_CLEAR
+	# Low kerbs along the front and the west, on the pit's stone; the east side is the way out's landing.
+	# The front one stops short of the way out's foot, so that foot's posts stand clear of it.
+	var west := float(floor_cm[0]) / 100.0 - KERB_OUT.x
+	var south := float(floor_cm[3]) / 100.0 + KERB_OUT.y
+	var corner := west - KERB * 0.5
+	var tall := KERB_FRONT + PIT_DROP
+	w.box(Vector3(right - corner, tall, KERB), STONE_LIGHT, Vector3((corner + right) * 0.5, tall * 0.5 - PIT_DROP, south), well)
+	# The west kerb starts at the rock's drawn front there, not inside the rock.
+	var rock := _rock_front("cliff", west)
+	var end := south - KERB * 0.5
+	tall = KERB_WEST + PIT_DROP
+	w.box(Vector3(KERB, tall, end - rock), STONE_LIGHT, Vector3(west, tall * 0.5 - PIT_DROP, (end + rock) * 0.5), well)
 	_build_landing(well)
-	# The windlass straddles the open mouth; its rope drops straight to the bucket.
-	var top: float = w._surface_height("cliff")
-	var beam_z := -0.27
-	for x: float in [left + 0.05, right - 0.05]:
-		w.box(Vector3(0.08, 0.78, 0.08), TIMBER, Vector3(x, top + 0.39, beam_z), well)
-	w._bar_between(Vector3(left - 0.04, top + 0.78, beam_z), Vector3(right + 0.04, top + 0.78, beam_z), 0.07, TIMBER, well)
-	# The bucket fills the well's floor, so its rope's letter hangs on the windlass's post.
-	w.hang_letters([{"ids": BUCKET_PADS, "node": w.terrain, "at": Vector3(right - 0.05, top, beam_z), "post": {"top": top + 0.78, "radius": 0.04}}])
-	# The drum turns as rope pays out: dark bands and a crank show it.
-	_windlass = Node3D.new()
-	_windlass.name = "WindlassDrum"
-	_windlass.position = Vector3((left + right) * 0.5, top + 0.66, beam_z)
-	well.add_child(_windlass)
-	var drum: MeshInstance3D = w.cylinder(DRUM_RADIUS, right - left - 0.18, ROPE.darkened(0.15), Vector3.ZERO, _windlass)
-	drum.rotation.z = PI / 2.0
-	for turn: float in [0.0, PI]:
-		w.box(Vector3(right - left - 0.22, 0.03, 0.03), TIMBER.darkened(0.1), Vector3(0, cos(turn) * DRUM_RADIUS, sin(turn) * DRUM_RADIUS), _windlass)
-	var axle: MeshInstance3D = w.cylinder(0.025, right - left + 0.22, TIMBER.darkened(0.2), Vector3.ZERO, _windlass)
-	axle.rotation.z = PI / 2.0
-	var crank_x := (right - left) * 0.5 + 0.10
-	w.box(Vector3(0.04, 0.20, 0.04), TIMBER.darkened(0.2), Vector3(crank_x, 0.10, 0), _windlass)
-	w._bar_between(Vector3(crank_x, 0.19, 0), Vector3(crank_x + 0.14, 0.19, 0), 0.03, TIMBER.lightened(0.1), _windlass)
-	# A short jib carries a pulley out over the bucket, so its rope hangs plumb.
-	var pad: Vector3 = _pit_pad()
-	w._bar_between(Vector3(pad.x, top + 0.78, beam_z), Vector3(pad.x, top + 0.78, pad.z + 0.03), 0.06, TIMBER, well)
-	var pulley: MeshInstance3D = w.ring(0.06, STONE_DARK.lightened(0.2), Vector3(pad.x, top + 0.70, pad.z - 0.06), well)
-	pulley.rotation.z = PI / 2.0
-	w._bar_between(Vector3(pad.x, top + 0.66 + DRUM_RADIUS, beam_z), Vector3(pad.x, top + 0.76, pad.z - 0.06), 0.024, ROPE, well)
-	_bucket_rope_top = top + 0.70
-	_bucket_rope = w.mesh_node(Primitives.box_mesh(Vector3(0.024, 1.0, 0.024)), ROPE, Vector3(pad.x, _bucket_rope_top, pad.z), well)
-	_bucket_rope.name = "BucketRope"
-	_place_bucket()
-	ContactShadows.raised(_windlass)
 	ContactShadows.raised(well)
 
 ## The way out's foot stands on a small stone landing flush with the well floor, at the
@@ -399,69 +382,37 @@ func _build_landing(parent: Node3D) -> void:
 static func is_bucket_pad(pad: Dictionary) -> bool:
 	return str(pad.get("surface_id", "")) == "well-floor"
 
-## The rope pad as the bucket the friend stands in.
+## The rope pad as the bucket the friend stands in (kit/pieces/bucket_pad.gd): it reaches the well floor's east
+## edge, where the way in walks onto its boards, and its windlass stands off the cliff's face over it.
+## Visual only: the native pad keeps its 48 cm reach over the whole floor.
 func build_bucket(pad: Dictionary) -> void:
-	# Visual only: the native pad keeps its 48 cm reach over the whole floor.
 	var at: Vector3 = w._at(pad)
-	var bucket := Node3D.new()
-	bucket.name = "RopeBucket_" + str(pad.id)
-	bucket.position = at
-	w.terrain.add_child(bucket)
-	_bucket = bucket
-	w.mark_sound("motion:bucket", bucket)
-	_bucket_rest = at
+	var middle := Vector3(float(_floor(str(pad.surface_id))[2]) / 100.0 - BucketPad.FLOOR.x, at.y, at.z + BUCKET_FRONT)
+	var top: float = w._surface_height("cliff")
 	_bucket_pad = str(pad.id)
-	w.cylinder(BUCKET_RADIUS, BUCKET_FLOOR, TIMBER.darkened(0.15), Vector3(0, BUCKET_FLOOR * 0.5, 0), bucket)
-	var outline: MeshInstance3D = w.ring(BUCKET_RADIUS - BUCKET_RING, GOLD, Vector3(0, 0.06, 0), bucket)
-	w._physical_pads[pad.id] = outline
+	_bucket = BucketPad.hang(middle, at, float(pad.radius_cm) / 100.0, top, _rock_front("cliff", middle.x), w.terrain, {"id": _bucket_pad, "owner": str(pad.get("owner_slot", ""))})
+	w.pad_pieces[pad.id] = _bucket
+	w._physical_pads[pad.id] = _bucket.rim
+	w.mark_sound("motion:bucket", _bucket.tub())
 	# Open controls: a bucket either pip may hold carries no owner's mark.
-	if pad.has("owner_slot"): w.owner_marks.mark(str(pad.owner_slot), &"bucket", str(pad.id), Vector3.ZERO, bucket)
-	# Staves round the back and sides; the front stays open toward the camera.
-	var count := 18
-	for index in range(count):
-		var angle := TAU * float(index) / float(count)
-		var facing := Vector2(sin(angle), cos(angle))
-		if facing.y > 0.55: continue
-		var stave: MeshInstance3D = w.box(Vector3(0.26 * BUCKET_RADIUS, BUCKET_LIP, 0.035), TIMBER if index % 2 == 0 else TIMBER.lightened(0.08), Vector3(facing.x * BUCKET_RADIUS, BUCKET_LIP * 0.5, facing.y * BUCKET_RADIUS), bucket)
-		stave.rotation.y = atan2(facing.x, facing.y)
-	var hoop: MeshInstance3D = w.ring(BUCKET_RADIUS + 0.01, STONE_DARK, Vector3(0, BUCKET_LIP * 0.6, 0), bucket)
-	hoop.scale = Vector3(1, 1.4, 1)
-	# A tall bail arcs over whoever stands inside, up to the rope.
-	var previous := Vector3(-BUCKET_RADIUS, BUCKET_LIP, 0)
-	for step in range(1, 9):
-		var t := float(step) / 8.0
-		var point := Vector3(-cos(PI * t) * BUCKET_RADIUS, BUCKET_LIP + sin(PI * t) * (BAIL_TOP - BUCKET_LIP), 0)
-		w._bar_between(previous, point, 0.022, STONE_DARK.lightened(0.2), bucket)
-		previous = point
+	if pad.has("owner_slot"): w.owner_marks.mark(str(pad.owner_slot), &"bucket", _bucket_pad, Vector3.ZERO, _bucket.tub())
+	# The bucket fills the well's floor, so its rope's letter hangs on the windlass's post.
+	w.hang_letters([{"ids": BUCKET_PADS, "node": w.terrain, "at": Vector3(middle.x + LETTER_POST, top, middle.z), "post": {"top": top + Models.bounds(BucketPad.MODEL, "lass_frame").end.y - 0.1, "radius": 0.045}}])
 
-## The throw mark of a throw whose mark lies in the rope pad, on the bucket's
-## floor (it rides the bucket up and down): the ring is as big as the bucket's
-## floor holds round the mark, pointing at `toward`. False with no bucket.
-func throw_mark(at: Vector3, toward: Vector3, radius: float, id: String) -> bool:
-	if not is_instance_valid(_bucket): return false
-	var local := at - _bucket_rest
-	var fits := BUCKET_RADIUS - THROW_GAP - Vector2(local.x, local.z).length()
-	var ring := clampf(fits, 0.08, radius)
-	ThrowMark.mark(ring, Vector3(local.x, BUCKET_FLOOR, local.z), toward - _bucket_rest, _bucket, id)
-	var icon := _bucket.find_child(ThrowMark.ICON + "_" + id, false, false) as Node3D
-	if icon == null: return true
-	# The bucket's own batch would take the icon in and lose it; it stays a mesh of its own.
-	icon.set_meta("rides_bucket", true)
-	return true
+## Where an item resting on the well's floor is drawn: on its cradle on the bucket's front rim, in sight of the
+## camera and out of everybody's way; null for any other place.
+func item_rack(spot: String) -> Variant:
+	if _bucket == null: return null
+	for each: Dictionary in w.chapter_definition.get("item_spots", []):
+		if str(each.id) == spot and str(each.surface_id) == "well-floor": return _bucket.peg_point()
+	return null
 
-## Where the world draws a spirit standing that the chapter does not list:
-## a rider stands in the bucket, on its floor plate. The dressing lint sweeps
-## the spirit's ground shadow over it.
+## Where the world draws a spirit standing that the chapter does not list: on the bucket's boards. The
+## dressing lint sweeps the spirit's ground shadow over them.
 func spirit_supports() -> Array:
-	if not is_instance_valid(_bucket): return []
-	var at := _bucket.position
-	return [{"rect": Rect2(at.x - BUCKET_RADIUS, at.z - BUCKET_RADIUS, BUCKET_RADIUS * 2.0, BUCKET_RADIUS * 2.0), "y": at.y, "name": "the bucket"}]
-
-func _pit_pad() -> Vector3:
-	for stage: Dictionary in w.chapter_definition.get("stages", []):
-		for pad: Dictionary in stage.get("pressure_pads", []):
-			if pad.surface_id == "well-floor": return w._at(pad)
-	return Vector3(11.6, 0, 0)
+	if _bucket == null: return []
+	var at: Vector3 = _bucket.root.position
+	return [{"rect": Rect2(Vector2(at.x, at.z) - BucketPad.FLOOR, BucketPad.FLOOR * 2.0), "y": at.y + _bucket.top(), "name": "the bucket"}]
 
 ## The level's floors this scenery fits, in cm: the cliff, the tower and every garden.
 func _floor(id: String) -> Array:
@@ -694,19 +645,11 @@ func advance(delta: float) -> void:
 	# The winch turns as long as the bridge it works is winding in or out.
 	_turn_winch()
 
-## The bucket, its rope and the drum at the shown height. A spirit is always
-## drawn at its simulated height, on the floor: the bucket only comes down to the
-## well floor (and goes up empty), it never boards or lifts anyone.
+## The bucket, its rope and its windlass as far down as shown, with whatever stands in its cradle.
 func _place_bucket() -> void:
-	if not is_instance_valid(_bucket): return
-	var eased := _bucket_shown * _bucket_shown * (3.0 - 2.0 * _bucket_shown)
-	var lift := BUCKET_RAISE * (1.0 - eased)
-	_bucket.position = _bucket_rest + Vector3(0, lift, 0)
-	if is_instance_valid(_bucket_rope):
-		var bail := _bucket.position.y + BAIL_TOP
-		_bucket_rope.position.y = (_bucket_rope_top + bail) * 0.5
-		_bucket_rope.scale.y = maxf(_bucket_rope_top - bail, 0.001)
-	if is_instance_valid(_windlass): _windlass.rotation.x = -(BUCKET_RAISE - lift) / DRUM_RADIUS
+	if _bucket == null: return
+	_bucket.sink(_bucket_shown * _bucket_shown * (3.0 - 2.0 * _bucket_shown))
+	w.rest_on_racks()
 
 func _set_fold(id: String, amount: float) -> void:
 	var fold: Dictionary = _folds[id]
@@ -771,7 +714,7 @@ func _dress() -> void:
 		_kit_prop({"kind": "ivy", "length": 55 + 25 * (index % 3), "variant": index}, Vector3(x, cliff - 0.02, face + IVY_OFF), props)
 	# Inside the shaft they lie flatter, so no leaf reaches out over the pad's floor.
 	for shaft: Array in [[90, 1, 11.42], [60, 0, 11.80]]:
-		_kit_prop({"kind": "ivy", "length": shaft[0], "variant": shaft[1]}, Vector3(shaft[2], cliff - 0.22, -0.47), props).scale.z = 0.35
+		_kit_prop({"kind": "ivy", "length": shaft[0], "variant": shaft[1]}, Vector3(shaft[2], cliff - 0.22, float(SHAFT[1]) / 100.0 + 0.01), props).scale.z = 0.35
 	await w._build_step()
 	# The notch rim keeps a lighter worn edge so the open mouth reads clearly.
 	# Its top stays between the hatch bars and a spirit's ground shadow
