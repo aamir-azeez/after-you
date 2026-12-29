@@ -74,7 +74,6 @@ func _drawable() -> void:
 	_check(not Catalog.released("paper_boat") and Catalog.drawable("paper_boat"), "An item not released here is not for sale or equipping but can be drawn")
 	_check(Outfit.from({"hat": "paper_boat"}) == {"hat": "paper_boat"}, "Another player's unreleased hat stays in their look")
 	_check(Outfit.from({"hat": "no_such_hat", "body": "paper_boat"}).is_empty(), "An item this phone does not have, or one in the wrong slot, drops to the slot default")
-	for id: String in Catalog.ids():
 	# A Fruit item draws too, whether or not Fruits show here.
 	var fruit := ""
 	for id: String in Catalog.ids():
