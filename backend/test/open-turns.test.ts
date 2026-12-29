@@ -315,13 +315,9 @@ describe("open turns: a friend room", () => {
     const { room: joined, first, second } = await room();
     const cap = adapter.open_turns!.caps[0], { turns } = await chain(0, initial(), cap - 1);
     const pass = (n: number) => hashed({ ...turns[n - 1], completed: false, outcome: { ...turns[n - 1].outcome, objective_complete: false } });
-    async function toCap(start: RoomSnapshotV2): Promise<RoomSnapshotV2> {
-      let current = (await send(start, first, turns[0])).room;
-      for (let n = 2; n < cap; n++) current = (await send(current, n % 2 ? first : second, await pass(n))).room;
-      expect(current.open_turns).toMatchObject({ turn: cap, must_finish: true });
-      return current;
-    }
-    const capped = await toCap(joined);
+    let capped = (await send(joined, first, turns[0])).room;
+    for (let n = 2; n < cap; n++) capped = (await send(capped, n % 2 ? first : second, await pass(n))).room;
+    expect(capped.open_turns).toMatchObject({ turn: cap, must_finish: true });
     const [mover, friend] = cap % 2 ? [first, second] : [second, first];
     // The pip on the cap's turn asks to redo the friend's turn before it; the friend agrees.
     const path = `/v2/rooms/${joined.room_id}/redo`, headers = { "X-AfterYou-Poll-Redo": "1", "X-AfterYou-Redo-Extras": "1" };
@@ -329,9 +325,13 @@ describe("open turns: a friend room", () => {
     expect(state.source).toMatchObject({ a_hash: (await pass(cap - 1)).recording_hash, stage_index: 0 });
     const asked = await json<RedoStateV2>(call(path, "POST", mover, { action: "request", source: state.source }));
     const redone = await json<MutationV2>(call(`/v2/rooms/${joined.room_id}/fork`, "POST", friend, { base_revision: capped.revision, branch: capped.branch, stage_index: 0, idempotency_key: key(), redo_request_id: asked.request!.request_id }));
-    expect(redone.room.open_turns).toMatchObject({ turn: 1, must_finish: false, turn_hashes: [] });
+    // Only that turn goes: the friend plays it again, one before the cap.
+    expect(redone.room).toMatchObject({ active_player_id: friend.player_id, a_turn_id: "t1-0-a" });
+    expect(redone.room.open_turns).toMatchObject({ turn: cap - 1, must_finish: false });
+    expect(redone.room.open_turns!.turn_hashes).toHaveLength(cap - 2);
     // Played to the cap again, then started over by agreement: the stage opens on its first turn.
-    const again = await toCap(redone.room);
+    const again = (await send(redone.room, friend, await pass(cap - 1))).room;
+    expect(again.open_turns).toMatchObject({ turn: cap, must_finish: true });
     const over = { room_id: joined.room_id, revision: again.revision, branch: again.branch, stage_index: 0, a_hash: again.checkpoint.checkpoint_hash, first_player_id: second.player_id, second_player_id: first.player_id };
     const request = await json<RedoStateV2>(call(path, "POST", first, { action: "request", source: over }));
     const wiped = await json<MutationV2>(call(`/v2/rooms/${joined.room_id}/fork`, "POST", second, { base_revision: again.revision, branch: again.branch, stage_index: 0, idempotency_key: key(), redo_request_id: request.request!.request_id }));
@@ -391,7 +391,72 @@ describe("open turns: a friend room", () => {
     const done = await send(seen, second, closingTurn, await closing(setEnd as Rec, initial(), [turns[0], turns[1], again, closingTurn]));
     expect(done.room).toMatchObject({ stage_index: 1, branch: 1, completed_pair_ids: ["p1-0"] });
   });
-  it("redoes the stage and starts over from any turn", async () => {
+  const REDO_HEADERS = { "X-AfterYou-Poll-Redo": "1", "X-AfterYou-Redo-Extras": "1" };
+  /** `asker` asks for a redo of the room's latest turn, as the server names it; the body `friend` agrees with. */
+  async function askRedo(at: RoomSnapshotV2, asker: Account) {
+    const path = `/v2/rooms/${at.room_id}/redo`, { source } = await json<RedoStateV2>(call(path, "GET", asker, undefined, REDO_HEADERS));
+    const asked = await json<RedoStateV2>(call(path, "POST", asker, { action: "request", source }));
+    expect(asked.request?.status).toBe("pending");
+    return { base_revision: at.revision, branch: at.branch, stage_index: at.stage_index, idempotency_key: key(), redo_request_id: asked.request!.request_id };
+  }
+  const agree = (at: RoomSnapshotV2, friend: Account, body: object) => json<MutationV2>(call(`/v2/rooms/${at.room_id}/fork`, "POST", friend, body));
+  it("takes back only the latest turn on an agreed redo, and the stage goes on from it", async () => {
+    const { room: joined, first, second } = await room();
+    const { turns } = await chain(0, initial(), 2), hashes = turns.map(turn => turn.recording_hash);
+    const one = await send(joined, first, turns[0], undefined, { tries: 3, end_reaction: "happy" }), two = await send(one.room, second, turns[1], undefined, { tries: 5 });
+    const three = await send(two.room, first, turns[2], undefined, { tries: 2 });
+    // The friend on turn four asks: turn three alone is played again, by the pip who played it, over turn two in full.
+    const body = await askRedo(three.room, second), redone = await agree(three.room, first, body);
+    expect(redone.receipt).toMatchObject({ operation: "fork", branch: 1, stage_index: 0, accepted_revision: three.room.revision + 1, turn_id: null });
+    expect(redone.room).toMatchObject({ branch: 1, stage_index: 0, a_turn_id: "t1-0-a", active_role: "b", active_player_id: first.player_id, recording_a: print(turns[0]) });
+    expect(redone.room.open_turns).toMatchObject({ turn: 3, must_finish: false, turn_hashes: hashes.slice(0, 2), newest: turns[1] });
+    // The same agreement sent again (its answer never came) changes nothing more, and both phones read the same room.
+    expect(await agree(three.room, first, body)).toEqual(redone);
+    expect((await read(redone.room, second)).open_turns).toMatchObject({ turn: 3, turn_hashes: hashes.slice(0, 2), newest: turns[1] });
+    // The branch left behind keeps one full turn, the one taken back; the kept turns bring their tries and reactions along.
+    expect(await full(redone.room)).toEqual(["t0-0-c", "t1-0-b"]);
+    const kept = await runInDurableObject(stub(joined), (_, ctx) => ["turn_tries", "end_reactions"].map(table => ctx.storage.sql.exec<Rec>(`SELECT * FROM ${table} WHERE turn_id LIKE 't1-%' ORDER BY turn_id`).toArray()));
+    expect(kept[0].map(row => [row.turn_id, row.tries])).toEqual([["t1-0-a", 3], ["t1-0-b", 5]]);
+    expect(kept[1]).toMatchObject([{ turn_id: "t1-0-a", face: "happy" }]);
+    // The new turn three, then the asker's turn four over it closes the stage.
+    const again = await later(setB, "p0", turns.slice(0, 2), false, initial().checkpoint_hash, 15);
+    const played = await send(redone.room, first, again);
+    expect(played.receipt).toMatchObject({ branch: 1, turn_id: "t1-0-c" });
+    expect(played.room.active_player_id).toBe(second.player_id);
+    const last = await later(setB, "p0", [turns[0], turns[1], again], true, initial().checkpoint_hash, 15);
+    const done = await send(played.room, second, last, await closing(setEnd as Rec, initial(), [turns[0], turns[1], again, last]));
+    expect(done.room).toMatchObject({ stage_index: 1, completed_pair_ids: ["p1-0"] });
+    expect(await full(done.room)).toEqual(["t0-0-c", "t1-0-d"]);
+  });
+  it("redoes a stage's first turn from the start, and the same turn twice in a row", async () => {
+    const { room: joined, first, second } = await room();
+    const { turns } = await chain(0, initial(), 2);
+    const one = await send(joined, first, turns[0]), from = await agree(one.room, first, await askRedo(one.room, second));
+    expect(from.room).toMatchObject({ branch: 1, a_turn_id: null, active_role: "a", active_player_id: first.player_id });
+    const two = await send((await send(from.room, first, turns[0])).room, second, turns[1]);
+    // The first pip asks about turn two, plays over the new one, and asks about that one too.
+    let current = two.room;
+    for (const branch of [2, 3]) {
+      const redone = await agree(current, second, await askRedo(current, first));
+      expect(redone.room).toMatchObject({ branch, active_player_id: second.player_id });
+      expect(redone.room.open_turns).toMatchObject({ turn: 2, turn_hashes: [turns[0].recording_hash], newest: turns[0] });
+      current = (await send(redone.room, second, turns[1])).room;
+    }
+  });
+  it("refuses a redo of a turn whose memory is no longer held in full, to the asker and to the friend, and keeps every turn", async () => {
+    const { room: joined, first, second } = await room();
+    const { turns } = await chain(0, initial(), 2);
+    const two = await send((await send(joined, first, turns[0])).room, second, turns[1]), three = await send(two.room, first, turns[2]);
+    const body = await askRedo(three.room, second);
+    // A room whose turns came before the server kept two of them.
+    await runInDurableObject(stub(joined), (_, ctx) => { ctx.storage.sql.exec("UPDATE turns SET data=? WHERE turn_id='t0-0-b'", JSON.stringify(print(turns[1]))); });
+    await failure(call(`/v2/rooms/${joined.room_id}/fork`, "POST", first, body), 409, "room_history_full");
+    await runInDurableObject(stub(joined), (_, ctx) => { ctx.storage.sql.exec("DELETE FROM redo_control"); });
+    const path = `/v2/rooms/${joined.room_id}/redo`, { source } = await json<RedoStateV2>(call(path, "GET", second, undefined, REDO_HEADERS));
+    await failure(call(path, "POST", second, { action: "request", source }), 409, "room_history_full");
+    expect(await read(three.room, second)).toMatchObject({ revision: three.room.revision, branch: 0, open_turns: { turn: 4 } });
+  });
+  it("agrees to a redo and starts over from any turn", async () => {
     const { room: joined, first, second } = await room();
     const { turns } = await chain(0, initial(), 2);
     const one = await send(joined, first, turns[0]), two = await send(one.room, second, turns[1]), three = await send(two.room, first, turns[2]);
@@ -402,17 +467,16 @@ describe("open turns: a friend room", () => {
     const asked = await json<RedoStateV2>(call(path, "POST", second, { action: "request", source: state.source }));
     expect(asked.request?.status).toBe("pending");
     const forked = await json<MutationV2>(call(`/v2/rooms/${joined.room_id}/fork`, "POST", first, { base_revision: three.room.revision, branch: 0, stage_index: 0, idempotency_key: key(), redo_request_id: asked.request!.request_id }));
-    expect(forked.room).toMatchObject({ branch: 1, stage_index: 0, a_turn_id: null, active_player_id: first.player_id });
-    expect(forked.room.open_turns).toMatchObject({ turn: 1, turn_hashes: [], newest: null });
-    // Played again to turn three, then started over by agreement.
-    const again = await send(forked.room, first, turns[0]), twice = await send(again.room, second, turns[1]);
+    expect(forked.room).toMatchObject({ branch: 1, stage_index: 0, active_player_id: first.player_id });
+    // Turn three is to play again: started over by agreement, the whole stage goes.
+    const twice = forked;
     const over = { room_id: joined.room_id, revision: twice.room.revision, branch: twice.room.branch, stage_index: 0, a_hash: twice.room.checkpoint.checkpoint_hash, first_player_id: second.player_id, second_player_id: first.player_id };
     const request = await json<RedoStateV2>(call(path, "POST", first, { action: "request", source: over }));
     const wiped = await json<MutationV2>(call(`/v2/rooms/${joined.room_id}/fork`, "POST", second, { base_revision: twice.room.revision, branch: twice.room.branch, stage_index: 0, idempotency_key: key(), redo_request_id: request.request!.request_id }));
     expect(wiped.room).toMatchObject({ stage_index: 0, a_turn_id: null });
     expect(wiped.room.open_turns).toMatchObject({ turn_hashes: [], newest: null, closing: null, wanted: [] });
   });
-  it("writes one more row a later turn (its memory becomes a fingerprint) and one on the poll that acknowledges a closing turn", async () => {
+  it("writes one row for each turn that becomes a fingerprint and one on the poll that acknowledges a closing turn", async () => {
     const { room: joined, first, second } = await room();
     const { turns, checkpoint } = await chain(0, initial(), 1);
     const cursors: { rowsRead: number; rowsWritten: number }[] = [];
@@ -430,9 +494,9 @@ describe("open turns: a friend room", () => {
     const ack = await metered(() => json<Rec>(call(`/v2/rooms/${joined.room_id}`, "GET", second, undefined, known(close.value.room))));
     const after = await metered(() => json<Rec>(call(`/v2/rooms/${joined.room_id}`, "GET", second, undefined, known(close.value.room))));
     expect([quiet.value, ack.value, after.value].every(reply => reply.unchanged === true)).toBe(true);
-    // Before fingerprints: 7, 10, 1 and 9. A pass and a closing turn now also turn the turn before them into its fingerprint
-    // (one row each); the partner's poll that acknowledges the closing turn writes that one row; every other poll none.
-    expect([one, pass, poll, close, quiet, ack, after].map(step => step.rows.written)).toEqual([7, 11, 1, 10, 0, 1, 0]);
+    // Before fingerprints: 7, 10, 1 and 9. A turn makes the one two before it a fingerprint, and a closing turn the one
+    // before it too (one row each); the partner's poll that acknowledges the closing turn writes that one row; every other poll none.
+    expect([one, pass, poll, close, quiet, ack, after].map(step => step.rows.written)).toEqual([7, 10, 1, 11, 0, 1, 0]);
   });
   it("is refused to old apps", async () => {
     const host = await account(), oldGuest = await account(); await grantFullJourney(host);
@@ -467,8 +531,8 @@ describe("open turns: fingerprints, history and replays", () => {
     let current = joined;
     for (const [i, turn] of one.turns.entries()) {
       current = (await send(current, i % 2 ? second : first, turn, i === one.turns.length - 1 ? one.checkpoint : undefined)).room;
-      // Turn k becomes its fingerprint as turn k+1 is taken: only the newest is full.
-      expect(await full(current)).toEqual([turnId(0, 0, i + 1)]);
+      // Turn k becomes its fingerprint as turn k+2 is taken, or its stage closes: the newest and its memory are full.
+      expect(await full(current)).toEqual(i === 1 ? ["t0-0-a", "t0-0-b"] : [turnId(0, 0, i + 1)]);
     }
     const closer = first, partner = second;
     // The closer's own poll, the partner's plain read and a poll naming an older revision all leave it full.
@@ -610,8 +674,8 @@ describe("open turns: a hard room", () => {
     const { turns, checkpoint } = await chain(0, initial(), 2);
     const three = await threeTurns(joined, first, second, turns);
     expect(three.open_turns).toMatchObject({ turn: 4, turn_hashes: turns.slice(0, 3).map(turn => turn.recording_hash), newest: turns[2] });
-    // The room holds turns 1 and 2 only as fingerprints.
-    expect(await full(three)).toEqual([turnId(0, 0, 3)]);
+    // The room holds turn 1 only as its fingerprint.
+    expect(await full(three)).toEqual([turnId(0, 0, 2), turnId(0, 0, 3)]);
     // The second pip slips on turn 4 and sends the turns under its memory from its own copy: the room matches them to its
     // fingerprints and keeps the slip whole, with its memory (turn 3, held in full) and those turns.
     const slip = await later(setB, "p0", turns.slice(0, 3), false, initial().checkpoint_hash, 9);
@@ -621,8 +685,8 @@ describe("open turns: a hard room", () => {
     expect(reset.failure).toMatchObject({ by: second.player_id, stage_index: 0, role: "b", reason: "failed_turn" });
     const kept = await slips(joined, first);
     expect(kept.list[0].slip).toEqual({ recording: slip, checkpoint: initial(), prior: turns[2], chain: [turns[0], turns[1]] });
-    // The partner's phone replays it from the slip alone, while the turn rows stay fingerprints (the left branch keeps its newest).
-    expect(await full(three)).toEqual([turnId(0, 0, 3)]);
+    // The partner's phone replays it from the slip alone, while its turn rows stay as they were (the left branch keeps its newest two).
+    expect(await full(three)).toEqual([turnId(0, 0, 2), turnId(0, 0, 3)]);
     // A slip on turn 2 keeps its memory alone, as a two-turn room does.
     const again = await send(reset.room, first, turns[0]);
     const early = await slipped(again.room, second, turns[1]);
@@ -745,6 +809,23 @@ describe("open turns: snapshot restore", () => {
     const archive = await roundTrip(joined.room_id);
     expect(archive.payload.summary).toMatchObject({ state: "active", branch: 0 });
     expect(archive.payload.tables.find(table => table.name === "turns")!.rows).toHaveLength(7);
+  });
+  it("restores a room after an agreed redo, its copied turns followed by none yet, and one started again from there", async () => {
+    const { room: joined, first, second } = await room();
+    const { turns } = await chain(0, initial(), 2), path = `/v2/rooms/${joined.room_id}/redo`;
+    const two = await send((await send(joined, first, turns[0])).room, second, turns[1]), three = await send(two.room, first, turns[2]);
+    const { source } = await json<RedoStateV2>(call(path, "GET", second));
+    const asked = await json<RedoStateV2>(call(path, "POST", second, { action: "request", source }));
+    const redone = await json<MutationV2>(call(`/v2/rooms/${joined.room_id}/fork`, "POST", first, { base_revision: three.room.revision, branch: 0, stage_index: 0, idempotency_key: key(), redo_request_id: asked.request!.request_id }));
+    const archive = await roundTrip(joined.room_id);
+    expect(archive.payload.summary).toMatchObject({ state: "active", branch: 1 });
+    // The fork's receipt is what the copies stand on.
+    const bare = structuredClone(archive), operations = bare.payload.tables.find(table => table.name === "operations")!;
+    operations.rows = operations.rows.filter(row => !String(row.receipt).includes('"operation":"fork"'));
+    bare.checksum.value = await digest(canonicalJson(bare.payload));
+    expect(await restore(joined.room_id, canonicalJson(bare))).toMatchObject({ ok: false, code: "snapshot_missing_receipt" });
+    await json<MutationV2>(call(`/v2/rooms/${joined.room_id}/fork`, "POST", first, { base_revision: redone.room.revision, branch: 1, stage_index: 0, idempotency_key: key() }));
+    expect((await roundTrip(joined.room_id)).payload.summary).toMatchObject({ state: "active", branch: 2 });
   });
   it("restores a room after a pass played again, with the turns it copied and no receipt of their own", async () => {
     const { room: joined, first, second } = await room();

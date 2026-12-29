@@ -341,7 +341,7 @@ async function content(copied: Table[], version=5, allow: HistoryAllow = NO_HIST
     if (open) for (const turn of stageChain(branch, index)) need(turn.full, "snapshot_live_stub");
     else for (const role of ["a", "b"]) need(turns.get(`t${branch}-${index}-${role}`)?.full, "snapshot_live_stub");
   }
-  const operationTurns = new Set<string>(), revisions = new Set<number>();
+  const operationTurns = new Set<string>(), revisions = new Set<number>(), forked = new Set<string>();
   for (const row of operationRows) {
     need(typeof row.request_key === "string" && text(row.request_hash, HASH_PATTERN));
     const [owner, key, ...extra] = row.request_key.split(":");
@@ -356,16 +356,16 @@ async function content(copied: Table[], version=5, allow: HistoryAllow = NO_HIST
       const closes = open ? r.pair_id !== null : roleOf(r.turn_id) === "b";
       if (!closes) need(r.pair_id === null && (turn.full ? r.checkpoint_hash === turn.full.checkpoint_hash && (roleOf(r.turn_id) === "a" || !turn.full.completed) : checkpoints.get(r.checkpoint_hash)?.stage_index === r.stage_index));
       else { need(r.pair_id === `p${r.branch}-${r.stage_index}` && roleOf(r.turn_id) === "b"); const pair = pairs.get(String(r.pair_id)); need(pair && pair.checkpoint.checkpoint_hash === r.checkpoint_hash && (!open || pair.b.recording_hash === r.recording_hash)); }
-    } else need(r.operation === "fork" && r.branch > 0 && r.turn_id === null && r.recording_hash === null && r.pair_id === null && checkpoints.get(r.checkpoint_hash)?.stage_index === r.stage_index);
+    } else { need(r.operation === "fork" && r.branch > 0 && r.turn_id === null && r.recording_hash === null && r.pair_id === null && checkpoints.get(r.checkpoint_hash)?.stage_index === r.stage_index); forked.add(`${r.branch}-${r.stage_index}`); }
   }
   // Open turns: playing a turn again copies the stage's turns before it onto the new branch (room.ts copyTurns) with no
-  // receipt of their own. A copy is the same turn one branch back (record, member, revision); copies lead their stage and a turn follows them.
+  // receipt of their own. A copy is the same turn one branch back (record, member, revision); copies lead their stage, and a turn follows them unless an agreed redo made the branch (its fork receipt).
   let copies = 0;
   if (open) for (const [id, turn] of turns) {
     if (operationTurns.has(id)) continue;
     const [branch, index] = id.slice(1).split("-").map(Number), n = turnNumber(id), source = branch > 0 ? turns.get(turnId(branch - 1, index, n)) : undefined;
     need(source && source.recording.recording_hash === turn.recording.recording_hash && source.row.player_id === turn.row.player_id && source.row.accepted_revision === turn.row.accepted_revision &&
-      (n === 1 || !operationTurns.has(turnId(branch, index, n - 1))) && turns.has(turnId(branch, index, n + 1)), "snapshot_missing_receipt");
+      (n === 1 || !operationTurns.has(turnId(branch, index, n - 1))) && (turns.has(turnId(branch, index, n + 1)) || forked.has(`${branch}-${index}`)), "snapshot_missing_receipt");
     copies++;
   }
   need(operationTurns.size + copies === turns.size, "snapshot_missing_receipt");

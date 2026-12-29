@@ -41,6 +41,11 @@ export function recordTries(storage: DurableObjectStorage, turnId: string, recor
   storage.sql.exec("INSERT INTO turn_tries VALUES (?,?,?)", turnId, text(recordingHash, HASH_PATTERN), tries);
 }
 
+/** The count kept under `from` again under `to`, the same turn on a new branch (room.ts copyTurns). The caller owns the transaction. */
+export function copyTries(storage: DurableObjectStorage, from: string, to: string): void {
+  if (present(storage)) storage.sql.exec("INSERT INTO turn_tries SELECT ?,recording_hash,tries FROM turn_tries WHERE turn_id=?", to, from);
+}
+
 /** Every count the room holds, by recording hash. A room without the table reads no rows. */
 export function turnTriesView(storage: DurableObjectStorage): TurnTriesView {
   const tries: Record<string, number> = {};

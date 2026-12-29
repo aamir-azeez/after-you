@@ -130,9 +130,9 @@ describe("open turns fingerprints at their widest", () => {
         written[n === 1 ? "first" : closes ? "closing" : "pass"].push(sent.rows.room.written);
         room = (JSON.parse(sent.value) as MutationV2).room;
         turns.push(recording);
-        // Only the newest turn is full, and the last closing turn until its partner acknowledges it.
+        // Only the newest turn and its memory are full while the stage goes on, and the last closing turn until its partner acknowledges it.
         const rows = await stored(room.room_id), full = rows.turns.filter(row => row.full).map(row => row.id);
-        expect(full).toEqual([turnId(0, index, n)]);
+        expect(full).toEqual(n === 1 || closes ? [turnId(0, index, n)] : [turnId(0, index, n - 1), turnId(0, index, n)]);
         widest.row = Math.max(widest.row, ...rows.turns.map(row => row.bytes)); widest.pair = Math.max(widest.pair, 0, ...rows.pairs); widest.room = Math.max(widest.room, rows.room);
       }
       checkpoint = room.checkpoint as Rec;
