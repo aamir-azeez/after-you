@@ -28,10 +28,10 @@ const SUNK := 0.035
 const SINK := 0.06
 ## How much higher it hangs under the well's mouth: its bail just short of the drum.
 const HANG := 0.80
-## The drum's radius with its rope on (m), and where along it from its middle the hauling rope winds on: in the west far enough
-## in that the rope passes the stone under the windlass's post in sight of the camera.
+## The drum's radius with its rope on (m), and where along it from its middle the hauling rope winds on: in the west
+## on a spool outside the post, so it runs straight down to the stair, clear of the bucket and of who hops in.
 const DRUM := 0.087
-const TURNS_WEST := -0.37
+const TURNS_WEST := -0.885
 const TURNS_EAST := 0.55
 const LINE := 0.028
 ## How the lost handle stands in its cradle: its grip turned along the rim, leaning out over the stone, and this much bigger
