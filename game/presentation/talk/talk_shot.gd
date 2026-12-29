@@ -109,6 +109,7 @@ const ASIDE := 0.25
 const SPOT_TALL := 1.2
 const ROUND := [0.0, 10.0, 20.0, 30.0, 45.0]
 const BACKED := [1.0, 1.15, 1.35]
+const TAKES_IN := [1.0, 1.1, 1.25, 1.4, 1.6, 1.85]
 ## A pip or a character turns its face at most this far from the camera's side.
 const TURN := deg_to_rad(62.0)
 const TURN_CLOSE := deg_to_rad(26.0)
@@ -160,6 +161,8 @@ var _beside := {}
 ## Who shares that view, and the views of those who speak from elsewhere, by id.
 var _round: Array = []
 var _elsewhere := {}
+## The view has everybody a line with no words asks for (take_in()).
+var _taken_in := false
 var _close := false
 ## A big moment is on: its speaker shows its face.
 var _close_up := false
@@ -569,6 +572,7 @@ func _to(state: Dictionary, seconds: float, glides := false) -> void:
 ## returns the side its words go: 1 right, -1 left, 0 when it has nobody to go close to.
 func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.INF, calm: int = 0, silent := false) -> float:
 	var other := id != _speaker
+	_taken_in = false
 	_speaker = id
 	_to_whom = to
 	_aside = aside
@@ -598,8 +602,27 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 func _here(id: String) -> Array:
 	return (["p0", "p1"] if id == "both" else [id]).filter(func(each: String) -> bool: return _figures.has(each))
 
+## Several do something with nobody speaking: all of `ids` are whole in one view, backed off as far as that takes, and it stays
+## there whoever starts next.
+func take_in(ids: Array) -> void:
+	share()
+	_taken_in = true
+	if _lens == null or _own == null: return
+	var marks: Array = ids.filter(func(id: String) -> bool: return _all.has(id)).map(func(id: String) -> Array: return [_spot(id), _tall(id), _half(id)])
+	var from: Dictionary = _wide if not _wide.is_empty() else TalkCamera.of_ortho(_own)
+	var tries: Array = []
+	for back: float in TAKES_IN:
+		for turn: float in ROUND:
+			for side: float in ([1.0] if turn == 0.0 else [1.0, -1.0]):
+				var view := _holding(from.merged({"yaw": float(from.yaw) + deg_to_rad(turn * side), "tall": float(from.tall) * back}, true), from.aim, marks)
+				if not view.is_empty(): tries.append(view)
+	if tries.is_empty(): return
+	var clear := {} if _wide.is_empty() else _clear(tries)
+	_to(clear if not clear.is_empty() else tries[0], CLOSE_IN)
+
 ## Everybody is in the picture: before a question, a picture or something big.
 func share() -> void:
+	_taken_in = false
 	if _lens == null: return
 	var view := _wide if _beside.is_empty() else _beside
 	_to(view if not view.is_empty() else TalkCamera.of_ortho(_own), CLOSE_IN)
@@ -741,7 +764,7 @@ func _holding(view: Dictionary, toward: Vector3, marks: Array, still := false) -
 
 ## `id` does something while somebody else speaks: whoever the view of the talk leaves out is shown at it. Whether it goes there.
 func show_doing(id: String) -> bool:
-	if _close_up or _round.is_empty() or not _elsewhere.has(id): return false
+	if _taken_in or _close_up or _round.is_empty() or not _elsewhere.has(id): return false
 	_to(_elsewhere[id], CLOSE_IN)
 	return true
 

@@ -1227,6 +1227,12 @@ func _advance_feeling(delta: float) -> void:
 ## already. `aim`: whoever it does it to (m), Vector3.INF for nobody. `landed` is called at each of its hits. Only the drawing
 ## moves, walking on ends it, and with Reduce motion nothing does.
 func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, over := false) -> void:
+	if reduced and row.has("face"):
+		# Nothing moves; the face alone is there for as long.
+		_doing={"face":row.face,"act":[[TalkActions.length(row.act),{}]]}
+		_did=0.0
+		show_expression(StringName(row.face), TalkActions.length(row.act))
+		return
 	if reduced or (over and not row.has("hold_at")): return
 	if str(row.get("play","")) == "bonk":
 		var away := Vector2(global_position.x-aim.x,global_position.z-aim.z) if aim!=Vector3.INF else -Vector2(sin(facing.rotation.y),cos(facing.rotation.y))
@@ -1238,7 +1244,7 @@ func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, o
 	_doing=row
 	_did=float(row.hold_at) if over else 0.0
 	_landed=landed
-	if row.has("mood"): show_expression(Feelings.entry(row.mood).face, TalkActions.length(row.act))
+	if row.has("mood"): show_expression(StringName(row.get("face", Feelings.entry(row.mood).face)), TalkActions.length(row.act))
 
 ## It says a word of its line in a talk: a small bob, with Reduce motion none.
 func say_word() -> void:
@@ -1249,6 +1255,8 @@ func end_action() -> void:
 	if _doing.has("hold_at") and _did<=float(_doing.hold_at):
 		_doing=_doing.merged({"held":false},true)
 		return
+	# A face of its own goes with it.
+	if _doing.has("face") and _reaction==StringName(_doing.face): _clear_reaction()
 	_doing={}
 
 ## A pip holds no pose past its line.

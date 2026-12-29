@@ -626,6 +626,7 @@
  "body": 0.32,
  "height_m": 0.773,
  "actions": {
+  "laugh": {"clip": "happy", "mood": "joy", "face": "joy", "after": 0.25, "hit": [0.3, 0.6, 0.9], "voice": [1, 4, 2]},
   "stamp_check": {},
   "stamp_thump": {
    "hit": [

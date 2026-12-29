@@ -25,6 +25,10 @@ extends RefCounted
 ##   "mood"    the face it is done with, on its sticker too (presentation/feelings.gd LIST)
 ##   "rocks"   what stands at the place it is aimed at rocks (presentation/level_talk.gd _rock)
 ##   "play"    a move the pip has already ("bonk", "lick")
+##   "face"    the eyes it has all through (presentation/spirit_look.gd), also with Reduce motion on
+##   "after"   seconds after the last one to start the same action on this line, so that several never move in step
+##   "voice"   [semitones] a short hit of its own voice at each "hit" in turn, quieter for each that has joined before it
+##   "ponder"  seconds it looks at the first of two targets and then the other, before it begins; "to": whom, when the tag says nobody
 ## The PLAIN names work for everyone: a character's own row or clip, else the pips' pose laid on its model.
 const CastNames = preload("res://services/cast_names.gd")
 const FOLDER := "res://assets/characters/"

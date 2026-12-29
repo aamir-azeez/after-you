@@ -103,6 +103,8 @@ func warm(who: String, mood: String) -> void:
 ## Shows `line` said by `who` (a character, a slot, "both") in `text`. `side` places a big moment's words; `head` is where a
 ## bubble hangs. `wait`: seconds before the first letter (talk_acts.gd line()).
 func say(line: Dictionary, who: String, text: String, side: float, head: Callable, wait: float = 0.0) -> void:
+	_beat = 0.0
+	if is_beat(line, text): return _play_beat(float(line.get("lasts", BEAT)), wait)
 	var mood := str(line.get("mood", "normal"))
 	var place := Cast.CARD if who == Cast.CARD else str(line.get("place", "panel"))
 	_replies = line.get("replies", []) if line.get("replies") is Array else []
@@ -158,10 +160,32 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 	_acts_to(0.0)
 	_all_out()
 
+## A line with no words, only what its tags ask for: no plank and no big words, everybody is seen doing it for "lasts" seconds
+## (BEAT), then the talk goes on by itself.
+static func is_beat(line: Dictionary, text: String) -> bool:
+	return text.is_empty() and not line.has("cue") and line.has("acts") and not line.has("replies")
+
+func _play_beat(seconds: float, wait: float) -> void:
+	rest()
+	# Still being told: nothing is out to be read, and nothing waits for a tap.
+	_out = false
+	_waiting = false
+	_beat = maxf(seconds, 0.01)
+	_at = -wait
+
+func _end_beat() -> void:
+	_beat = 0.0
+	_waiting = true
+	_next()
+
 ## A tap: the rest of the letters at once, then the next line. A question waits for its answer.
 func tapped() -> void:
 	if _held or _closing: return
 	if arriving.is_valid(): arriving.call()
+	elif _beat > 0.0:
+		# Cut short: whoever is in the middle of something stops.
+		if acts != null: acts.stop()
+		_end_beat()
 	elif not _out and not _may_start(): _tapped = true
 	elif not _out: _through()
 	elif _replies.is_empty(): _next()
@@ -202,6 +226,7 @@ func close() -> void:
 
 ## No words up, for a picture the talk stops at; a tap goes on.
 func rest() -> void:
+	_beat = 0.0
 	panel.close()
 	moment.close()
 	if card != null: card.close()
@@ -261,7 +286,14 @@ func _drop_bubble() -> void:
 	_bubble = null
 
 func _process(delta: float) -> void:
-	if _held or _closing or _label == null: return
+	if _held or _closing: return
+	if _beat > 0.0:
+		if not _may_start(): return
+		_at += delta
+		_acts_to(_at)
+		if _at >= _beat: _end_beat()
+		return
+	if _label == null: return
 	# A line that is a sound is all out at once, and its words still wait for the camera.
 	if _may_start(): _hold_looks(false)
 	if not _out:
@@ -299,6 +331,9 @@ func _acts_to(at: float) -> void:
 	if acts != null: acts.reached(at)
 
 var _hold_left := 0.0
+## How long the line with no words that is up lasts, 0 for any other.
+var _beat := 0.0
+const BEAT := 3.0
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:

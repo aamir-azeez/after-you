@@ -230,8 +230,8 @@ func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, o
 		aim = Vector3.INF
 	_aim = aim
 	_landed = landed
-	_doing = {"hold": true} if reduced else row
-	_did = 0.0 if aim == Vector3.INF or over else -TURN_FIRST
+	_doing = ({"hold": true, "face": row.face} if row.has("face") else {"hold": true}) if reduced else row
+	_did = 0.0 if aim == Vector3.INF or over or reduced else -float(_doing.get("ponder", TURN_FIRST))
 	if row.has("rest"):
 		if reduced: settle(row)
 		_seat = row
@@ -311,6 +311,8 @@ func _rests() -> String:
 func _begin() -> void:
 	_did = 0.0
 	_pace = 1.0
+	# It has done its looking: it is turned as it stands again.
+	if _doing.has("ponder"): _aim = Vector3.INF
 	if not _doing.has("clip"): return
 	# The same clip again starts over, one that loops goes on.
 	_play(_doing.clip)
@@ -324,7 +326,7 @@ func _go_on(delta: float, reduced: bool) -> void:
 	if reduced: return
 	if _did < 0.0:
 		_did += delta
-		if _did >= 0.0 or absf(wrapf(_toward(_aim) - rotation.y, -PI, PI)) < FACES: _begin()
+		if _did >= 0.0 or (not _doing.has("ponder") and absf(wrapf(_toward(_aim) - rotation.y, -PI, PI)) < FACES): _begin()
 		return
 	var was := _did
 	_did += delta
@@ -535,6 +537,8 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	var own: bool = acting() and _doing.get("clip", "") == _clip and eyes != "normal"
 	if not own and _felt > 0.0 and not _feeling.is_empty() and _feeling.face != Look.NORMAL: face = _feeling.face
 	if _did >= 0.0 and _doing.has("mood") and not _doing.has("clip"): face = Feelings.entry(_doing.mood).face
+	if _did >= 0.0 and not own and _doing.has("face"): face = StringName(_doing.face)
+	if _did < 0.0 and _doing.has("ponder"): face = Look.HUH
 	# A model may draw its own look for one of these ("faces" in its json).
 	_face.request(StringName(_meta.get("faces", {}).get(String(face), face)), reduced)
 	_face.advance(delta, reduced)
@@ -558,6 +562,8 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	# Sat down, it stays as it sat.
 	if not _seat.is_empty(): turn = rotation.y
 	if _aim != Vector3.INF: turn = lerp_angle(_toward(_aim), _toward(_doing.get("next", _aim)), _sweep())
+	# Looking about: one, then from halfway the other.
+	if _did < 0.0 and _doing.has("next") and _doing.has("ponder") and _did > -float(_doing.ponder) * 0.5: turn = _toward(_doing.next)
 	if _aim != Vector3.INF and _doing.has("open") and not is_nan(_seen_from): turn = _seen_from + clampf(wrapf(turn - _seen_from, -PI, PI), -deg_to_rad(float(_doing.open)), deg_to_rad(float(_doing.open)))
 	rotation.y = turn if reduced else lerp_angle(rotation.y, turn, 1.0 - exp(-delta * (4.0 if _aim == Vector3.INF else QUICK)))
 

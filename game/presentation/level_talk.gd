@@ -1118,12 +1118,16 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	if about != Vector3.INF: _bring_out(line)
 	var plan := TalkVoice.plan(Cast.voices(id)[0], text, mood, _sounds) if not line.has("cue") else {}
 	var silent: bool = plan.has("blips") and plan.blips.is_empty()
-	var side: float = shot.speak(id, moment, acts.talks_to(id, to) if not _spots.has(to) else "", about, _calm(line), silent)
+	# With no words, only what its tags do (talk_view.gd is_beat()): everybody is in the picture.
+	var beat := TalkView.is_beat(line, text)
+	var side := 0.0
+	if beat: shot.take_in(_does(line).reduce(func(ids: Array, act: Dictionary) -> Array: return ids + (["p0", "p1"] if act.who == "both" else [act.who if not act.who.is_empty() else id]), []))
+	else: side = shot.speak(id, moment, acts.talks_to(id, to) if not _spots.has(to) else "", about, _calm(line), silent)
 	# Nobody to go close to, or nobody to hang a bubble on: the panel says it.
 	if (big and side == 0.0) or (str(line.get("place", "")) == "bubble" and figure(id) == null):
 		shown = line.duplicate()
 		shown.place = "panel"
-	_heard_from(id)
+	if not beat: _heard_from(id)
 	var seconds := float(plan.get("length", 0.0))
 	var listeners := _listeners(line)
 	var wait := acts.line(_does(line), id, plan, text, func() -> void:
@@ -1132,7 +1136,7 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	wait = maxf(wait, float(line.get("beat", 0.0)))
 	if is_instance_valid(_arrival): wait = maxf(wait, _arrival.time_left())
 	# A sound in a bubble is not said, so whoever makes it goes on with what they were doing (talk_bubbles.gd has the same).
-	if not line.has("cue") or str(line.get("place", "")) != "bubble": _act(id, mood, seconds + wait, true)
+	if not beat and (not line.has("cue") or str(line.get("place", "")) != "bubble"): _act(id, mood, seconds + wait, true)
 	# One that is switched off goes as its line is said.
 	if not _call.is_empty() and is_instance_valid(_whistle): _whistle.pop(seconds + wait)
 	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)), wait)

@@ -11,6 +11,7 @@
  ],
  "godot_import": "animation/remove_immutable_tracks=false",
  "actions": {
+  "laugh": {"clip": "happy", "mood": "joy", "face": "joy", "after": 0.25, "hit": [0.3, 0.55, 0.8, 1.15], "voice": [2, 6, 3, 7]},
   "paw_rub": {"mood": "joy", "until": "happy"},
   "push": {"clip": "run", "turn": true, "rocks": true},
   "paws_up": {"turn": true, "until": "surprised"},

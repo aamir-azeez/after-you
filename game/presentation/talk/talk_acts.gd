@@ -8,6 +8,7 @@ extends RefCounted
 const TalkActions = preload("res://services/talk_actions.gd")
 const VoiceBox = preload("res://presentation/kit/voice_box.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
+const Cast = preload("res://presentation/talk/talk_cast.gd")
 
 ## Nobody draws back farther than this for an action (m).
 const MOST_BACK := 0.45
@@ -15,6 +16,9 @@ const MOST_BACK := 0.45
 ## half and a little air) it would bump into the next one.
 const NECK := 0.57
 const CLEAR := 0.3
+## A "voice" row's hits are this much quieter (dB) for each one who joined before, and this much higher (semitones) than talk.
+const QUIETER := 2.0
+const BRIGHT := 3.0
 
 var reduced := false
 var soundscape: Node
@@ -38,6 +42,9 @@ var glance: Callable
 var rock: Callable
 ## What is still to come, as written; "start": seconds from the line's first word, before 0 while the words wait.
 var _left: Array = []
+## Who has been heard on this line by a row's "voice", first first, and how many hits each has had.
+var _joined: Array[String] = []
+var _voiced := {}
 ## Who has started an action of the line up, and which line that is: a hit left over from an earlier one tells nobody.
 var _started: Array[String] = []
 var _line := 0
@@ -79,22 +86,31 @@ func line(acts: Array, speaker: String, plan: Dictionary = {}, text: String = ""
 	_busy = going
 	_left = []
 	_started = []
+	_joined = []
+	_voiced = {}
 	_line += 1
 	_on_hit = false
 	var wait := 0.0
 	# Nobody's tag starts before one of theirs written earlier.
 	var after := {}
+	# When the last one of each action starts, for a row's "after".
+	var began := {}
 	for act: Dictionary in acts:
 		if act.do == TalkActions.GLANCE:
 			_left.append(act.merged({"start": TalkVoice.due(plan, text, int(act.at)) if not plan.is_empty() else 0.0}))
 			continue
 		var start := 0.0
 		var lead := 0.0
+		var gap := 0.0
 		for doer: Dictionary in _doers(act):
+			gap = maxf(gap, float(doer.row.get("after", 0.0)))
 			_on_hit = _on_hit or (doer.row.has("makes") and doer.stands != null and not reduced)
-			if doer.stands != null and doer.stands.has_method("lead") and not reduced: lead = maxf(lead, doer.stands.lead(doer.row, doer.aim))
+			# A "voice" row's hits are its own sounds, which no word waits for.
+			if doer.stands != null and doer.stands.has_method("lead") and not reduced and not doer.row.has("voice"): lead = maxf(lead, doer.stands.lead(doer.row, doer.aim))
 		if not plan.is_empty(): start = TalkVoice.due(plan, text, int(act.at)) - lead
 		for id: String in _ids(act): start = maxf(start, after.get(id, -INF))
+		if gap > 0.0 and began.has(act.do): start = maxf(start, float(began[act.do]) + gap)
+		began[act.do] = start
 		for id: String in _ids(act): after[id] = start
 		wait = maxf(wait, -start)
 		_left.append(act.merged({"start": start}))
@@ -195,9 +211,10 @@ func _doers(act: Dictionary) -> Array:
 		if row.is_empty(): continue
 		var stands := _stands(id)
 		if stands != null and not stands.has_method("do_action"): stands = null
-		var there: Dictionary = aimed.call(id, to) if stands != null and aimed.is_valid() else {"at": Vector3.INF, "ids": []}
+		var whom: String = str(row.get("to", to)) if str(act.to).is_empty() else to
+		var there: Dictionary = aimed.call(id, whom) if stands != null and aimed.is_valid() else {"at": Vector3.INF, "ids": []}
 		var at: Vector3 = there.at
-		if row.has("sweep") and there.get("each", []).size() == 2:
+		if (row.has("sweep") or row.has("ponder")) and there.get("each", []).size() == 2:
 			at = there.each[0]
 			row = row.merged({"next": there.each[1]})
 		var missing := float(row.get("reach", 0.0)) - float(there.get("room", INF))
@@ -243,6 +260,7 @@ func _play(act: Dictionary, over: bool) -> void:
 func _land(row: Dictionary, by: String, ids: Array, asked: int) -> void:
 	if reduced: return
 	if row.has("sound") and is_instance_valid(soundscape): soundscape.play_fixed_cue(row.sound)
+	if row.has("voice") and asked == _line: _hit_voice(by, row.voice)
 	if float(row.get("shake", 0.0)) > 0.0 and shake.is_valid(): shake.call(float(row.shake))
 	if not row.has("makes"): return
 	if asked == _line: _heard()
@@ -252,3 +270,15 @@ func _land(row: Dictionary, by: String, ids: Array, asked: int) -> void:
 		var stands := _stands(id)
 		if made.is_empty() or stands == null or not stands.has_method("do_action"): continue
 		stands.do_action(made, _stands(by).global_position, Callable(), false)
+
+## The next hit of `by`'s own voice in `pitches`, one of the clips its talk is made of.
+func _hit_voice(by: String, pitches: Array) -> void:
+	var done := int(_voiced.get(by, 0))
+	if done >= pitches.size() or not is_instance_valid(soundscape) or not soundscape.has_method("say_blip"): return
+	_voiced[by] = done + 1
+	if by not in _joined: _joined.append(by)
+	var who: String = Cast.voices(by)[0]
+	if not TalkVoice.has(who): return
+	var voice: Dictionary = TalkVoice.VOICES[who]
+	var order := _joined.find(by)
+	soundscape.say_blip(who, [0.0, (done * 3 + order) % int(voice.hits), BRIGHT + float(pitches[done]), float(voice.db) - QUIETER * order])

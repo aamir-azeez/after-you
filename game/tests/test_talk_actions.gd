@@ -19,12 +19,13 @@ const GoesRound = preload("res://presentation/kit/goes_round.gd")
 const Pad = preload("res://presentation/kit/pieces/pad.gd")
 const Goal = preload("res://presentation/kit/pieces/goal.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
+const Look = preload("res://presentation/spirit_look.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const FIXTURES := "res://tests/fixtures/talk/"
 const Room = preload("res://presentation/talk/talk_room.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
-const ROW := ["clip", "act", "until", "turn", "open", "hold", "rest", "talks", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks"]
+const ROW := ["clip", "act", "until", "turn", "open", "hold", "rest", "talks", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks", "face", "after", "voice", "ponder", "to"]
 const STEP := 1.0 / 30.0
 var checks := 0
 var failures := 0
@@ -42,6 +43,7 @@ func _run() -> void:
 	_pip()
 	_acts()
 	_turns()
+	_laugh()
 	_typing()
 	_camera()
 	_reach()
@@ -281,6 +283,8 @@ func _pip() -> void:
 class Heard extends Node:
 	var cues: Array = []
 	func play_fixed_cue(cue: String) -> void: cues.append(cue)
+	var blips: Array = []
+	func say_blip(who: String, blip: Array) -> void: blips.append([who, float(blip[3])])
 
 ## A line's actions, by whoever does them, at whoever they talk to.
 func _acts() -> void:
@@ -496,6 +500,88 @@ class Told extends RefCounted:
 	func word() -> void: words += 1
 
 ## The panel says how far its letters are, all of them at the end, and that a tap brought the rest.
+## A line with tags and no words: everybody named starts in turn, a tap or the end of the talk leaves nothing behind, and with
+## Reduce motion only the faces change.
+func _laugh() -> void:
+	var order: Array[String] = ["p0", "p1", "crab", "otter", "keeper", "elder"]
+	var here := {}
+	for id: String in order:
+		here[id] = Spirit.new() if id in ["p0", "p1"] else Talker.new()
+		root.add_child(here[id])
+		if here[id] is Talker: here[id].setup(id, 0.0)
+		else: here[id].advance_motion(Vector3.ZERO, STEP, false)
+	here.p0.position = Vector3(-2, 0, 2)
+	here.p1.position = Vector3(2, 0, 2)
+	var acts := TalkActs.new()
+	var heard := Heard.new()
+	acts.soundscape = heard
+	acts.figure = func(id: String) -> Node3D: return here.get(id)
+	var asked: Array = []
+	acts.aimed = func(id: String, whom: String) -> Dictionary:
+		if whom != "both": return {"at": Vector3.INF, "ids": []}
+		asked.append(id)
+		return {"at": Vector3(0, 0, 2), "ids": ["p0", "p1"], "each": [here.p0.position, here.p1.position], "room": INF}
+	var text := " ".join(PackedStringArray(order.map(func(id: String) -> String: return "<%s:laugh>" % id)))
+	var read := TalkActions.take(text)
+	var view: Control = TalkView.new()
+	root.add_child(view)
+	view.open(func() -> Control: return TalkSticker.new(), Button.new(), Button.new())
+	view.acts = acts
+	var over := [0]
+	view.go_on.connect(func() -> void: over[0] += 1)
+	var began := {}
+	var play := func(seconds: float, reduced: bool) -> void:
+		acts.reduced = reduced
+		var wait := acts.line(read.acts, "elder", TalkVoice.plan("elder", read.text, "joy"), read.text)
+		view.say({"acts": read.acts, "lasts": 3.4, "place": "moment"}, "elder", read.text, 0.0, Callable(), maxf(wait, 0.4))
+		began.clear()
+		for step in ceili(seconds / STEP):
+			view._process(STEP)
+			for id: String in order:
+				if here[id] is Talker: here[id].advance(STEP, PackedVector3Array(), reduced)
+				else: here[id].advance_motion(Vector3.ZERO, STEP, reduced)
+				if here[id].acting() and not began.has(id): began[id] = step * STEP
+	play.call(2.0, false)
+	_check(not view._out and over[0] == 0, "Nothing is out to be read, or tapped past by itself, while it lasts")
+	acts.stop()
+	heard.blips.clear()
+	play.call(4.0, false)
+	var times: Array = order.map(func(id: String) -> float: return float(began.get(id, -1.0)))
+	_check(times[0] >= 0.3 and range(1, order.size()).all(func(at: int) -> bool: return times[at] > times[at - 1]), "They start in turn after a pause: %s" % [times])
+	_check(asked.has("elder") and here.elder._aim == Vector3.INF, "Elder looks at both pips first")
+	var voices: Array = heard.blips.map(func(blip: Array) -> String: return blip[0])
+	_check(["orange", "blue", "crab", "otter", "keeper", "elder"].all(func(who: String) -> bool: return who in voices), "Each is heard in its own voice: %s" % [voices])
+	_check(heard.blips[-1][1] < heard.blips[0][1] and heard.cues.has("item_up_shell_2"), "quieter as more join, and Elder's shell rattles")
+	_same(over, [1], "and the talk goes on by itself, once")
+	var normal := func() -> bool:
+		return order.all(func(id: String) -> bool:
+			var each: Node3D = here[id]
+			if each is Talker: return not each.acting() and each._aim == Vector3.INF
+			return not each.acting() and each.expression_target() == Look.NORMAL)
+	acts.stop()
+	for _step in 120:
+		for id: String in order:
+			if here[id] is Talker: here[id].advance(STEP, PackedVector3Array(), false)
+			else: here[id].advance_motion(Vector3.ZERO, STEP, false)
+	_check(normal.call() and order.all(func(id: String) -> bool: return not here[id] is Talker or (here[id]._clip == "idle" and here[id]._body.transform.is_equal_approx(Transform3D.IDENTITY))), "Faces and poses are back afterwards")
+	play.call(1.0, false)
+	_check(here.p0.acting() and here.p0.expression_target() == Look.GIGGLE, "The pips giggle")
+	view.tapped()
+	_same(over, [2], "A tap ends it early")
+	_check(normal.call(), "and leaves nothing behind")
+	heard.blips.clear()
+	play.call(1.0, true)
+	_check(here.p0.expression_target() == Look.GIGGLE and here.p0.upper_body.position.is_zero_approx() and heard.blips.is_empty(), "Reduce motion: the faces only")
+	play.call(3.0, true)
+	_check(order.all(func(id: String) -> bool: return not here[id] is Talker or here[id]._face.target == StringName(here[id]._meta.get("faces", {}).get("joy", "joy"))), "everyone's, Elder's too")
+	acts.stop()
+	_check(here.p0.expression_target() == Look.NORMAL, "which go with the talk")
+	view.acts = null
+	root.remove_child(view)
+	view.free()
+	for id: String in here: here[id].free()
+	heard.free()
+
 func _typing() -> void:
 	var view: Control = TalkView.new()
 	root.add_child(view)
