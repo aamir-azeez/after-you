@@ -187,7 +187,7 @@ func _hub() -> void:
 		return
 	var families := {}
 	for item: Dictionary in chapters: families[str(item.key).get_slice("@", 0)] = true
-	_check(picker.tiles.size() == families.size(), "One tile per chapter")
+	_check(picker.tiles.size() + picker.aside_buttons.size() == families.size(), "One tile per chapter, or its small button beside the grid")
 	_check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(picker.get_global_rect()), "The picker fits the window")
 	var buttons_ok := true
 	for tile: Control in picker.tiles:
