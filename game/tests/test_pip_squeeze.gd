@@ -4,7 +4,7 @@ extends SceneTree
 ##   over lets you through, whichever way you come;
 ## - let go halfway and you walk (or hop) on until you stand clear, so nobody ends in the other;
 ## - that turn plays back past you to the same spot while you stand where you were, and nobody falls;
-## - where there is room the friend at rest is as solid as
+## - where there is room, or on a stone that holds one pip, the friend at rest is as solid as
 ##   ever, and a pip that has stirred, or whose turn still plays, bonks and is knocked off as ever.
 ## The places are looked up in the levels by name, none is told to the rule.
 const Registry = preload("res://services/chapter_registry.gd")
@@ -30,6 +30,7 @@ func _run() -> void:
 	_ends_halfway()
 	_room_stays_solid()
 	_any_angle()
+	_sinking_stones()
 	_beside_a_lift()
 	_still_moving()
 	_same_from_any_tick()
@@ -285,6 +286,27 @@ static func _trace(sim: RefCounted, input: Dictionary, count: int) -> Array:
 		sim.step(input)
 		found.append([Bonk._at(sim, "p0"), Bonk._at(sim, "p1"), sim._squeezing])
 	return found
+
+## Onto a stone that sinks under two you never squeeze, from either side: you bonk and spring back.
+func _sinking_stones() -> void:
+	var level := Registry.definition("the-falls@1")
+	var stage: Dictionary = level.stages[-1]
+	for gate: Dictionary in stage.gates:
+		if gate.route_id in stage.sinking: gate.erase("when")
+	var rows := HopPath.rows_for(level, "pip-squeeze-sinking").filter(func(row: Dictionary) -> bool: return row.id in stage.sinking)
+	var spots: Array = [[[10760, -434], "look"]]
+	for row: Dictionary in rows:
+		for stone: Array in row.stones: spots.append([[(int(stone[0]) + int(stone[1])) / 2, (int(row.rect[1]) + int(row.rect[3])) / 2], str(row.id)])
+	spots.append([[11520, -434], "rock"])
+	for index in range(1, spots.size() - 1):
+		for way: int in [1, -1]:
+			var from := index - way
+			if spots[from][1] == spots[index][1]: continue
+			var first: RefCounted = Bonk._stage("the-falls@1", level, level.stages.size() - 1, spots[from][0], spots[from][1], spots[index][0], [], 0, spots[index][1])
+			# Stones take both hands, so nobody carries anything here.
+			for item: Dictionary in first._mechanisms.items.values(): item.merge({"holder": "", "x": 13000, "z": -300, "height": 940, "surface_id": "far"}, true)
+			var heard := _hold(first, _stick(0, way), 60)
+			_check(not heard.is_empty() and heard.all(func(event: String) -> bool: return event == "bonk:into:p0") and first._drowned.is_empty() and str(first._players.p0.surface_id) == spots[from][1], "%s to %s: a stone that sinks under two is never shared (%s, %s)" % [spots[from], spots[index], heard, first._drowned])
 
 ## A lift travelling somewhere does not ask for the way round again each tick, and riding one, as you
 ## did in the friend's turn, is not stirring.

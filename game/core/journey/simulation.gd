@@ -332,6 +332,9 @@ func _rides_apart(a: Dictionary, b: Dictionary) -> bool:
 	if _decks.is_empty() or str(a.surface_id) == str(b.surface_id): return false
 	return [a, b].any(func(pip: Dictionary) -> bool: return _stops.has(str(pip.surface_id)) and _decks.has(str(_platforms[int(_stops[str(pip.surface_id)])][0].id)))
 
+func _holds_one(surface: String) -> bool:
+	return surface in _sinking
+
 func _moving_floors() -> Array:
 	return [_decks, _tips]
 

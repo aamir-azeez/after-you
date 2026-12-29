@@ -514,7 +514,7 @@ func _move_bodies(frames: Dictionary) -> void:
 		if on is Array and _drowned.is_empty(): _on_foot({"x": int(on[0]), "z": int(on[1])}, slot)
 		if not _drowned.is_empty(): return
 		var stood := PipContact.at(_players[active_slot])
-		if not there and not _squeezing and not _rests(active_slot) and _comes_onto(yours):
+		if not there and not _squeezing and not _lets_by(active_slot) and _comes_onto(yours):
 			if not _knock_off(_friend_heading()): _bonk("aside", active_slot)
 		elif _friend_met != Vector2i.ZERO: _give_way(_friend_met)
 		# At rest it stood there in the friend's own turn too, which walked by as near as this.
@@ -535,6 +535,10 @@ func _rests(slot: String) -> bool:
 	if pip.has("hop") or LowGravity.aloft(pip): return false
 	if slot == active_slot: return not _stirred
 	return role != "b" or handoff_tick + tick >= _prior_frames.size()
+
+## Whether `slot`'s pip would let the other one by: at rest, and not on a piece that holds one pip.
+func _lets_by(slot: String) -> bool:
+	return _rests(slot) and not _holds_one(str(_players[slot].surface_id))
 
 ## `slot`'s pip starts through the other one, walking `way`: neither is in the other's way
 ## until they stand clear, whatever they do meanwhile.
@@ -705,7 +709,7 @@ func _stops_at_friend(slot: String, unit: Vector2i, heading: Vector2i, walked: i
 	return false
 
 ## Whether `slot`'s pip, walking `heading`, meets the other pip with this step `unit`, or
-## with the hop it would take off on. One at rest with no room to go round it, is squeezed past.
+## with the hop it would take off on. One that lets it by, with no room to go round it, is squeezed past.
 func _walks_into(slot: String, unit: Vector2i, heading: Vector2i) -> bool:
 	if unit == Vector2i.ZERO or _squeezing: return false
 	var pip: Dictionary = _players[slot]
@@ -713,7 +717,7 @@ func _walks_into(slot: String, unit: Vector2i, heading: Vector2i) -> bool:
 	var from := PipContact.at(pip)
 	var hops := not _hop_cache.is_empty() and _hops_into(from + unit, unit, pip, other)
 	if not hops and not (PipContact.meets(from, from + unit, heading, PipContact.at(other)) and _level_with(pip, other) and not _rides_apart(pip, other)): return false
-	if not _rests(_other(slot)): return true
+	if not _lets_by(_other(slot)): return true
 	if not hops:
 		# Along a row of stones it walks up to the rim; it meets the other where the hop lands.
 		var row := _stone_row(pip) if not _stone_row(pip).is_empty() else _stone_row(other)
@@ -917,6 +921,10 @@ func _aside_at(slot: String, to: Vector2i, keep: bool = true) -> Dictionary:
 ## A facade's own floors that carry pips (a lift, a raft, a wheel car, a turning
 ## bridge): nobody is knocked off one. None here.
 func _rides(_surface: String) -> bool:
+	return false
+
+## Whether a facade's crossing `surface` holds one pip only (a sinking stone). None here.
+func _holds_one(_surface: String) -> bool:
 	return false
 
 ## What a facade's floors that move are doing, for _room_past to be asked again as it changes. None here.
@@ -1567,7 +1575,7 @@ func _hop_fly(rows: Array, slot: String) -> void:
 	var target := HopPath.flight(from, to, tick, back)
 	# The other got to the stone ahead first: it lets this one by, or the live pip bonks and springs back.
 	var taken := _bonks and not back and not _squeezing and _is_on(_other(slot), _stone_under(_hop_end(_players[slot])))
-	if taken and _rests(_other(slot)):
+	if taken and _lets_by(_other(slot)):
 		_squeeze(slot, Vector2i(int(hop[0]), int(hop[1])))
 		taken = false
 	taken = taken and slot == active_slot

@@ -18,7 +18,8 @@ extends RefCounted
 ## - left standing inside its friend, it steps clear (runtime.gd _make_room).
 ## A pip at rest (its turn over, or its new one not begun to move) is as solid, but where there
 ## is no room to go round it (runtime.gd _room_past) the other squeezes past it, and no
-## replay knocks it off. Once begun, a squeeze ends with the two standing clear.
+## replay knocks it off. Once begun, a squeeze ends with the two standing clear. A piece that
+## holds one pip (a sinking stone) is never squeezed onto: there the bonk stays.
 ## What a friend could not walk through in its own turn (the live pip standing
 ## there) it does not walk through in its replay either: a played turn keeps the
 ## steps each bonk cut (runtime.gd walk_cuts), and the replay walks just as far.
