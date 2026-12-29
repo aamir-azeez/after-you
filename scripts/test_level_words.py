@@ -147,7 +147,7 @@ ok(git("check-ignore", "game/content/talk/first_steps.json")[0] != "", "Git woul
 flows = {path.name: path.read_text(encoding="utf-8") for path in (ROOT / ".github").rglob("*.yml")}
 ok([name for name, text in flows.items() if tool.KEY in text] == ["ios.yml"], "Only ios.yml may use the key")
 jobs = re.split(r"(?m)^  (?=[a-z]+:$)", re.sub(r"(?m)^ *#.*\n", "", flows["ios.yml"]))
-ok([job.split(":")[0] for job in jobs if tool.KEY in job or "level_words.py" in job] == ["testflight"], "Only the signed build may open the words: the others upload their project for anyone")
+ok([job.split(":")[0] for job in jobs if tool.KEY in job or "/level_words.py" in job] == ["testflight"], "Only the signed build may open the words: the others upload their project for anyone")
 signed = next(job for job in jobs if job.startswith("testflight:"))
 steps = re.split(r"(?m)^      - ", signed)
 ok(len([step for step in steps if "secrets." + tool.KEY in step]) == 1, "One step alone gets the key")
