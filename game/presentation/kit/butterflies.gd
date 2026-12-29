@@ -27,6 +27,8 @@ const CREEP := 0.12
 const REACH := 12.0
 const ROAM := 6.0
 const ROAM_EVERY := 2.0
+## How often (s) it is looked for a pip that has stood long enough.
+const SEND_EVERY := 0.2
 ## Two never fly at the same flowers (m apart).
 const APART := 1.3
 const WANDER := 0.32
@@ -63,6 +65,7 @@ var _flies: Array[Fly] = []
 var _shown := true
 var _clock := 0.0
 var _roam := 0.0
+var _send_in := 0.0
 ## How much of them is in the picture: 0 while a talk or a scene has it.
 var _here := 1.0
 ## Role -> how long it has stood still (s), and where it was.
@@ -134,7 +137,10 @@ func advance(delta: float, quiet: bool) -> void:
 	_watch(delta)
 	if not quiet:
 		_move_on(delta)
-		_send()
+		_send_in -= delta
+		if _send_in <= 0.0:
+			_send_in = SEND_EVERY
+			_send()
 	for fly: Fly in _flies: _pose(fly, delta)
 
 func _let_go() -> void:
