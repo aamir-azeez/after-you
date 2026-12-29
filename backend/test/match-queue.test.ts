@@ -913,11 +913,11 @@ describe("the match queue", () => {
     expect((await ok(join(a, "friend", [RELAY], key))).entry_id).toBe(first.entry_id);
   });
 
-  it("leaves a matched entry listed, so a leave sent as the match landed shows the match", async () => {
+  it("keeps a matched entry listed when only the line was to be left, as Save levels does", async () => {
     const [a, b] = [await player(), await player()];
     const mine = await ok(join(a, "friend"));
     await ok(join(b, "friend"));
-    const after = await ok(leave(a, "friend", mine.entry_id));
+    const after = await ok(leave(a, "friend", mine.entry_id + "?queued=1"));
     expect(after).toMatchObject({ refunded: false, entries: [expect.objectContaining({ entry_id: mine.entry_id, state: "matched" })] });
     expect(await energyOf(a)).toBe(TOP - 1);
   });

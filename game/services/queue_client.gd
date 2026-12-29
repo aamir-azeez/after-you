@@ -180,7 +180,8 @@ func matched(mode: String, target_id: String) -> Dictionary:
 	return {}
 
 ## Leaves the queue `entry_id`. It is hidden at once; an entry the server no longer has counts as left.
-func leave(mode: String, entry_id: String) -> Dictionary:
+## `queued_only`: a match made meanwhile stays, and the answer says "matched" (backend queue/match-queue.ts).
+func leave(mode: String, entry_id: String, queued_only: bool = false) -> Dictionary:
 	if not mode in MODES or entry_id.is_empty(): return {"ok": false, "code": "invalid_mode"}
 	var before := entry(mode, entry_id)
 	# A join whose reply was lost keeps its key; sent again after this leave it would only answer "ended".
@@ -189,7 +190,7 @@ func leave(mode: String, entry_id: String) -> Dictionary:
 	_left[entry_id] = true
 	_entries[mode] = entries(mode).filter(func(item: Dictionary) -> bool: return item.entry_id != entry_id)
 	var number := _ask(mode)
-	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_DELETE, PREFIX + mode + "/" + entry_id.uri_encode())
+	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_DELETE, PREFIX + mode + "/" + entry_id.uri_encode() + ("?queued=1" if queued_only else ""))
 	if int(response.get("status", 0)) == 404:
 		_applied[mode] = maxi(int(_applied[mode]), number)
 		return {"ok": true, "entries": entries(mode)}
@@ -213,7 +214,7 @@ func leave(mode: String, entry_id: String) -> Dictionary:
 func replace(mode: String, old_id: String, levels: Array) -> Dictionary:
 	var old := entry(mode, old_id)
 	if not old.is_empty() and _sorted(old.levels) == _sorted(levels): return {"ok": true, "entries": entries(mode), "refunded": false}
-	var left := await leave(mode, old_id)
+	var left := await leave(mode, old_id, true)
 	# A match made meanwhile is the answer: no second queue, no second sprout; the screen shows Match found.
 	if not left.ok or left.get("matched", false): return left
 	var joined := await join(mode, levels)

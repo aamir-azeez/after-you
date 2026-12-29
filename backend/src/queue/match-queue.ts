@@ -37,6 +37,8 @@ export type QueueEntry = {
   refund_due: string[]; refunded: boolean;
   /** Its party split while a match was being made of it (split()): no one may be seated, and it leaves when that claim is let go. */
   split?: true;
+  /** A matched entry its player left: no longer listed, and never queued again at the settle. */
+  dismissed?: true;
 };
 export type QueueMatch = {
   match_id: string; board: string; level: string; entries: string[]; players: string[];
@@ -251,8 +253,11 @@ export class MatchQueue extends DurableObject<Env> {
     return { refunds: this.refundsDue(null, Math.ceil(QUEUE_RULES.sweep_refunds / share)), settles: this.settlesDue(now, Math.ceil(QUEUE_RULES.sweep_settles / share)), dirty: this.dirty(now) };
   }
 
-  /** A leave: a queued entry ends with its sprout owed back. A matched one is a game already (the leave crossed the match), so it stays listed for its player to open; that and anything ended answer gone. */
-  leave(player: string, entryId: string, now: number): LeaveAnswer {
+  /**
+   * A leave: a queued entry ends with its sprout owed back; a matched one is no longer listed; anything ended answers gone.
+   * `queuedOnly` (a Save levels, which only means to leave the line): a match made meanwhile stays listed for its player to open.
+   */
+  leave(player: string, entryId: string, now: number, queuedOnly = false): LeaveAnswer {
     this.tidy(now);
     const answer = (status: LeaveAnswer["status"], refunds: QueueRefund[] = []): LeaveAnswer =>
       ({ status, refunds, entries: this.shown([...this.entries.values()].filter(entry => entry.players.includes(player)), player, now), limit: QUEUE_RULES.limit });
@@ -262,6 +267,7 @@ export class MatchQueue extends DurableObject<Env> {
     if (entry.state === "waiting" || entry.state === "paused") {
       return answer("left", this.end(entry, now));
     }
+    if (entry.state === "matched" && !entry.dismissed && !queuedOnly) this.change(entry, { dismissed: true });
     return answer("gone", entry.refund_due.map(id => ({ entry_id: entryId, player: id, energy_key: entry.energy_key })));
   }
 
@@ -291,7 +297,7 @@ export class MatchQueue extends DurableObject<Env> {
   accept(player: string, entryId: string): "accepted" | "gone" | "unknown" {
     const entry = this.entries.get(entryId);
     if (!entry || !entry.players.includes(player)) return "unknown";
-    const match = entry.state === "matched" && entry.match_id ? this.matches.get(entry.match_id) : undefined;
+    const match = entry.state === "matched" && !entry.dismissed && entry.match_id ? this.matches.get(entry.match_id) : undefined;
     if (!match) return "gone";
     if (!(match.accepted ?? []).includes(player)) this.putMatch({ ...match, accepted: [...(match.accepted ?? []), player] });
     return "accepted";
@@ -453,7 +459,7 @@ export class MatchQueue extends DurableObject<Env> {
   /**
    * A match past QUEUE_RULES.match_ms, settled from who answered (`answered`: players who played their part, plus whoever tapped Accept). Everyone
    * answered: done. Otherwise whoever answered waits again first (old joined_at) while under the limit, and the silent
-   * side's queues end with nothing given back.
+   * side's queues end with nothing given back. A dismissed entry is never queued again.
    */
   settle(matchId: string, answered: string[], now: number): boolean {
     const match = this.matches.get(matchId);
@@ -466,8 +472,8 @@ export class MatchQueue extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       for (const entry of chosen) {
         if (everyone) this.change(entry, { state: "done", ended_at: now });
-        else if (answeredBy(entry) && entry.players.every(player => this.queuedCount(player) < QUEUE_RULES.limit)) {
-          this.change(entry, { state: "waiting", waiting_since: now, match_id: null, matched_at: null });
+        else if (answeredBy(entry) && !entry.dismissed && entry.players.every(player => this.queuedCount(player) < QUEUE_RULES.limit)) {
+          this.change(entry, { state: "waiting", waiting_since: now, match_id: null, matched_at: null, dismissed: undefined });
         } else this.change(entry, { state: answeredBy(entry) ? "done" : "expired", ended_at: now, refund_due: [], refunded: false });
       }
       this.dropMatch(matchId);
@@ -551,7 +557,7 @@ export class MatchQueue extends DurableObject<Env> {
 
   private shown(mine: QueueEntry[], player: string, now: number): ShownEntry[] {
     const rank = (entry: QueueEntry) => QUEUED.includes(entry.state) ? 0 : entry.state === "matched" ? 1 : 2;
-    const listed = mine.filter(entry => QUEUED.includes(entry.state) || entry.state === "matched"
+    const listed = mine.filter(entry => QUEUED.includes(entry.state) || (entry.state === "matched" && !entry.dismissed)
       || (entry.state === "expired" && entry.ended_at !== null && now - entry.ended_at < QUEUE_RULES.shown_ms));
     listed.sort((a, b) => rank(a) - rank(b) || b.joined_at - a.joined_at || (a.entry_id < b.entry_id ? -1 : 1));
     return listed.slice(0, QUEUE_RULES.max_shown).map(entry => {
