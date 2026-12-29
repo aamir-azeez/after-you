@@ -2401,7 +2401,7 @@
 		"capabilities": {
 			"duplicate_chapter": {
 				"chapters": [],
-				"error": "This service has an unsupported online chapter protocol. Saved rooms are kept.",
+				"error": "The service listed the same chapter more than once.",
 				"valid": false
 			},
 			"exact": {
@@ -3794,9 +3794,28 @@
 				"valid": false
 			},
 			"unknown_chapter": {
-				"chapters": [],
-				"error": "This service has an unsupported online chapter protocol. Saved rooms are kept.",
-				"valid": false
+				"chapters": [
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "Three islands are awake and the garden is growing.",
+						"definition_hash": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
+						"ending": "",
+						"key": "relay-isles@3",
+						"level_id": "relay-isles",
+						"level_version": 3,
+						"local_path": "user://relay-isles-journey-v3.json",
+						"opening": "",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 2,
+						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
+						"title": "The Relay Isles"
+					}
+				],
+				"error": "",
+				"valid": true
 			},
 			"unsupported_version_a-house-for-two@2": {
 				"chapters": [],
