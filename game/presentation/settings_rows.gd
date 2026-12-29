@@ -38,6 +38,7 @@ const HistoryStore = preload("res://services/history_store.gd")
 const Changelog = preload("res://services/changelog.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 const PollenOdds = preload("res://presentation/pollen_odds.gd")
+const Index = preload("res://content/chapters/index.gd")
 
 const EVERYDAY := "everyday"
 const PLAY := "play"
@@ -106,6 +107,10 @@ static func rows(host: Node) -> Array[Dictionary]:
 		# The race ghost (presentation/race_ghost_view.gd), on by default; shown while the server has it on.
 		{"id": "race_ghost", "icon": preload("res://assets/ui/settings/race-ghost.svg"), "category": PLAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_RACE_GHOST, "note": PlayerCopy.SETTINGS_RACE_GHOST_NOTE, "key": "race_ghost",
 			"visible_if": func() -> bool: return host.relay_session != null and host.relay_session.race_ghost_supported()},
+
+		# The small talk in a level's bubbles (presentation/level_talk.gd); there is none without the story.
+		{"id": "pip_chatter", "icon": preload("res://assets/ui/chat.svg"), "category": PLAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_PIP_CHATTER, "note": PlayerCopy.SETTINGS_PIP_CHATTER_NOTE, "key": "pip_chatter",
+			"visible_if": func() -> bool: return Index.story_on()},
 
 		# Look: the cards set the saved quality and the frame rate together; Custom opens the knobs below.
 		{"id": "graphics_quality", "category": GRAPHICS, "kind": LOOK, "label": PlayerCopy.SETTINGS_LOOK, "note": PlayerCopy.SETTINGS_LOOK_NOTE, "key": "graphics_quality",

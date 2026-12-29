@@ -52,6 +52,7 @@ func _run() -> void:
 	if Index.story_on():
 		if Registry.talk(KEY).is_empty(): StandInWords.write(KEY, directory.path_join(""), LINES)
 		_words(KEY)
+		await _chatter()
 		await _played(KEY)
 		await _skipped(KEY)
 		TalkScript.folder = TalkScript.FOLDER
@@ -158,6 +159,31 @@ func _runs() -> void:
 	run.start("s", lines)
 	run.skip()
 	_check(not run.due("s") and over.size() == 2 and not run.running, "Skipped is seen")
+
+## Pip chatter off: a scene marked chatter is not said and counts as had; an unmarked one, here Pip School's, is said.
+func _chatter() -> void:
+	var screen: Node = await _open(KEY, "chatter")
+	var talk: RefCounted = screen.level_talk
+	var said: Array = []
+	talk.line_due.connect(func(line: Dictionary) -> void: said.append(line.talk))
+	var bubble := {"speaker": "blue", "place": "bubble", "text": ["Boing."]}
+	var made: Array = TalkCues.of({"scenes": [{"trigger": "small", "chatter": true, "lines": [bubble]},
+		{"trigger": "later", "chatter": true, "lines": [bubble]}, {"trigger": "taught", "lines": [bubble]}]})
+	_same(made.map(func(line: Dictionary) -> bool: return line.has("chatter")), [true, true, false], "The mark goes with its scene's cue")
+	talk._due(made[0])
+	_same(said, ["small"], "Chatter is said unless it is turned off")
+	talk.clear()
+	said.clear()
+	screen.settings.pip_chatter = false
+	talk._due(made[1])
+	_same([said, talk.run.due(talk._id("later"))], [[], false], "Off, it is not said and counts as had")
+	talk._due(made[2])
+	_same(said, ["taught"], "An unmarked line is still said")
+	said.clear()
+	screen.settings.pip_chatter = true
+	talk._due(made[1])
+	_same(said, [], "Back on, what was passed over stays quiet")
+	await _close(screen)
 
 ## What a cue says about one line or answer stays there, a scene may be a part of a longer talk, and one with no words may point.
 func _script() -> void:

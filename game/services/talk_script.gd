@@ -13,6 +13,10 @@ extends RefCounted
 ##   picture   {"picture": what the art shows here, "kind", "look"}: never drawn as words. "kind" says who draws it and "look" which
 ##             one, {"kind": "film", "look": a film's name}; with neither the talk goes straight on (level_talk.gd picture_due)
 ##   any line or picture may have a "mark", the name the story file knows it by (content/story/layer.gd)
+## A scene with "chatter": true is small talk with no story in it: a player may turn its bubbles off (presentation/
+## level_talk.gd). One without it is always said.
+## A scene with "chatter": true is small talk with no story in it: a player may turn its bubbles off (presentation/
+## level_talk.gd). One without it is always said.
 ## One scene is one talk; its trigger is its id. "cues" adds to a trigger what the script leaves open: {"on": "spot", "at":
 ## [x, z] cm, "near": cm, "surface": floor, "stage"} for a place, "fixed": true when "orange" and "blue" are the pips of
 ## those colours (else they are the player and their friend), "view": "level" to keep the level's own camera, "walk":
@@ -68,6 +72,7 @@ static func lines(level: Dictionary) -> Array:
 		var when := cue(trigger)
 		when.merge(level.get("cues", {}).get(trigger, {}), true)
 		when.talk = str(when.get("talk", trigger))
+		if scene.get("chatter", false): when.chatter = true
 		var said := _lines(scene.get("lines", []), trigger, "panel")
 		if said.is_empty() and when.has("points"): said = [{"id": trigger, "place": "bubble", "text": ""}]
 		if trigger.is_empty() or said.is_empty(): continue

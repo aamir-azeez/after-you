@@ -26,6 +26,7 @@ extends SceneTree
 const Main=preload("res://main.gd")
 const Storage=preload("res://services/local_save.gd")
 const Rows=preload("res://presentation/settings_rows.gd")
+const Index=preload("res://content/chapters/index.gd")
 const Flow=preload("res://presentation/settings_flow.gd")
 const PlayerCopy=preload("res://presentation/player_copy.gd")
 const FakeApi=preload("res://tests/fake_rooms_api.gd")
@@ -175,6 +176,7 @@ func _run() -> void:
 	await _pollen_row(app)
 	await _identity_arrives(app)
 	await _callers(app)
+	await _pip_chatter(app,path)
 	app.get_viewport().queue_free()
 	await process_frame
 	await _categories_fit(Vector2i(1280,720))
@@ -187,6 +189,26 @@ func _run() -> void:
 	_remove(path)
 	print("AFTER YOU SETTINGS: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures>0 else 0)
+
+## Pip chatter is on by default, and its switch is there only with the story, without which no pip says anything.
+func _pip_chatter(app: Node, path: String) -> void:
+	_check(Storage.defaults().settings.pip_chatter == true,"Pip chatter is on by default")
+	var was := OS.get_environment(Index.STORY_ENV)
+	for story: bool in [false,true]:
+		OS.set_environment(Index.STORY_ENV,"1" if story else "")
+		app._show_home()
+		app.settings_flow.show_settings(Flow.PLAY)
+		await _settle()
+		var toggle := _control(app,"pip_chatter") as CheckButton
+		_check((toggle != null) == Index.story_on(),"The Pip chatter switch shows only with the story (%s)" % story)
+		if toggle == null: continue
+		await _reveal(toggle)
+		_check(toggle.button_pressed,"Pip chatter starts on")
+		await _click(app,toggle)
+		var loaded := Storage.new(path)
+		loaded.load_data()
+		_check(loaded.data.settings.pip_chatter == false,"Turning Pip chatter off is kept on this phone")
+	OS.set_environment(Index.STORY_ENV,was)
 
 ## The three volume sliders replace the Sound and Music switches: their words, a big target the whole
 ## row takes, the first touch moving the knob, Off at 0, and a level saved when the finger lets go.

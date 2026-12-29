@@ -15,6 +15,7 @@ extends RefCounted
 ## sim, mode, running, hud, overlay, stick, soundscape, pollen_scope, player_scope(), _pause(), _leave(),
 ## _waiting_partner_name().
 const Registry = preload("res://services/chapter_registry.gd")
+const Typed = preload("res://services/typed_values.gd")
 const AskElder = preload("res://presentation/ask_elder.gd")
 const Whistles = preload("res://services/whistles.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
@@ -594,7 +595,12 @@ func _due(line: Dictionary) -> void:
 		_shown[talk] = true
 	_say(line)
 
+## Every bubble opens here: a line in play, one of a replayed turn, one over a film or an ending.
 func _say(line: Dictionary) -> void:
+	# Chatter the player has turned off counts as had: it is not saved up for when the switch is back on.
+	if line.get("chatter", false) and Typed.equal(host.settings.get("pip_chatter", true), false):
+		_bubbles_over(str(line.get("talk", "")))
+		return
 	# A line of a film shown inside a talk leaves that talk's own seats alone.
 	var held := _fixed
 	_fixed = bool(line.get("fixed", false))
