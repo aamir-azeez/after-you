@@ -156,12 +156,18 @@ class Api extends RoomsApi:
 	var waiting := false
 	var lose_link := 0
 	var links := 0
+	## While true the account's restore check gets no answer; `asked` once one waits.
+	var held := false
+	var asked := false
 	func request_json_with_headers(method: int, path: String, body: Dictionary, _extra: PackedStringArray, still: Callable = Callable()) -> Dictionary:
 		return await request_json(method, path, body, still)
 	func request_json(method: int, path: String, body: Dictionary = {}, still: Callable = Callable()) -> Dictionary:
 		await Engine.get_main_loop().process_frame
 		if path == "/v1/platform/restore":
 			if not body.has("schema_version"): return {"ok": false, "status": 400, "code": "invalid_platform_request"}
+			while held:
+				asked = true
+				await Engine.get_main_loop().process_frame
 			return {"ok": true, "status": 200, "data": {"provider": "play_games", "linked": waiting}}
 		if path == "/v1/platform/link":
 			links += 1
@@ -689,6 +695,30 @@ func _platform_account() -> void:
 	_check(await _until_card(screen, "WardrobeShort") != null, "A code from before with no link is linked by the tap")
 	_same([phone.api.made, phone.api.links], [0, 1], "and kept")
 	await _done(phone)
+
+	# Signed in from the card with the answer still out: the waiting card is back, and Back is its to take.
+	for back: bool in [false, true]:
+		phone = await _phone("slow-after-sign-in-%s" % back, {"signed": false})
+		screen = phone.screen
+		phone.api.held = true
+		_button(screen).pressed.emit()
+		(await _until_card(screen, "PlatformSignInModal")).find_child("ModalConfirm", true, false).pressed.emit()
+		var deadline := Time.get_ticks_msec() + 20000
+		while not phone.api.asked and Time.get_ticks_msec() < deadline: await process_frame
+		var shown: Control = screen.controls.ui.find_child("BuyWait", true, false)
+		_check(phone.api.asked and shown != null and shown.is_visible_in_tree() and screen.mode == "paused", "The sheet closed, the answer still out: the waiting card shows")
+		if back:
+			root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+			for _frame in 3: await process_frame
+			_same([screen.mode, screen.controls.ui.find_child("BuyWait", true, false)], ["play", null], "Back cancels: the turn goes on, not to the lobby")
+		phone.api.held = false
+		await _settled(phone)
+		for _frame in 5: await process_frame
+		if back:
+			_check(screen.mode == "play" and screen.controls.ui.find_child("WardrobeShort", true, false) == null and screen.controls.ui.find_child("BuyWait", true, false) == null, "and the late answer opens nothing")
+			_check(phone.api.made == 0, "nor makes a code")
+		else: _check(await _until_card(screen, "WardrobeShort") != null, "and the answer brings the buy card")
+		await _done(phone)
 
 	# The level moves on, or the player closes the waiting card: no card follows.
 	for left: String in ["finished", "closed"]:

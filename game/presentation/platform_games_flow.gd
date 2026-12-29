@@ -355,16 +355,18 @@ func require_platform(report: Callable = Callable(), behind: Variant = null) -> 
 
 ## The sign-in card, then the platform's sheet: true once linked, or, with no friend code to link yet (`to_link` false), once
 ## signed in. Else false, with a line unless the player closed the card or the sheet. `behind`: a card the asker waits on,
-## hidden while this one is up; once that is gone nothing is asked.
+## hidden while this one is up and back as it closes, so it holds the screen and Back while the answers come; once that is
+## gone nothing is asked.
 func ask_sign_in(report: Callable = Callable(), to_link: bool = true, behind: Variant = null) -> bool:
 	var platform := games()
 	if platform == null or not _wanted(behind): return false
 	if behind is Control: behind.visible = false
 	var accepted: bool = await _ask_sign_in(platform)
-	if accepted: await platform.sign_in_now()
 	if not _wanted(behind): return false
 	if behind is Control: behind.visible = true
 	if not accepted: return false
+	await platform.sign_in_now()
+	if not _wanted(behind): return false
 	if platform.linked() or (not to_link and platform.signed_in()): return true
 	if platform.waiting_for_choice(): host._report(report, PlayerCopy.PLATFORM_GAMES_CONFLICT_NOTICE % platform.display_name())
 	elif platform.sign_in_code == "offline": host._report(report, PlayerCopy.PLATFORM_GAMES_OFFLINE)
