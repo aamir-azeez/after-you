@@ -65,7 +65,7 @@ Make a chapter room and post the invitation so your friend can take the next tur
 
 ## Try it
 
-Start free with First Steps, The Relay Isles and High and Low. Full Journey is a one-time purchase in the Google Play version. It includes Sleeping Lighthouse, Rolling Home, A House for Two, Conservatory and Long Way Home.
+Start free with First Steps, The Relay Isles, High and Low, The Wishing Well and The Falls. Full Journey is a one-time purchase in the Google Play version. It includes Sleeping Lighthouse, Rolling Home, A House for Two, Conservatory, Long Way Home, Fog Marsh and Turn of the Tide. You can also open Fog Marsh with Fruits.
 
 If the chapter is a shared Full Journey chapter, then only the host requires the unlock. Your friend can join without purchasing it. Players must have the app, online rooms must have an internet connection. After You runs on Android 7.0 and later.
 
