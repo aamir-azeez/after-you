@@ -21,6 +21,7 @@ const Witness = preload("res://tests/first_steps_v2_witness.gd")
 const AccessTests = preload("res://tests/test_chapter_access.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
 const TalkCurtain = preload("res://presentation/talk/talk_curtain.gd")
+const SoloTally = preload("res://services/solo_tally.gd")
 const KEY := "first-steps@2"
 const PAID := "rolling-home@2"
 var checks := 0
@@ -45,6 +46,7 @@ func _run() -> void:
 	await _left_and_paused()
 	await _paused_to_lobby()
 	await _film_to_lobby()
+	await _put_away_in_a_film()
 	await _film_in_talk()
 	var evidence: Dictionary = Witness.new().chapter()
 	_check(str(evidence.error).is_empty(), "The level plays through: %s" % evidence.error)
@@ -212,6 +214,18 @@ func _film_to_lobby() -> void:
 	await _skip_talk(screen)
 	_same([screen.mode, screen.running, int(screen.sim.tick), flow.opens()], ["play", true, 0, false], "Had to its end, the turn starts and it is over for good")
 	await _close(screen)
+
+## The app put away over a film, which no pause card holds: the time played so far is kept at once.
+func _put_away_in_a_film() -> void:
+	var tally := SoloTally.new(directory.path_join("tally.json"))
+	SoloTally.use_shared(tally)
+	var screen: Node = await _open("film-time", true, null, "film")
+	for _tick in 10: screen._physics_process(1.0 / 30.0)
+	screen.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	_same([screen.mode, int(SoloTally.new(tally.path)._open.ticks)], [EndingFlow.MODE, 10], "The film's time is written down as the app is put away")
+	screen.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	await _close(screen)
+	SoloTally.use_shared(null)
 
 ## The app is put away, or Back is tapped, as the screen goes black for a film in a talk; and nothing is typed under the black.
 func _film_in_talk() -> void:
@@ -695,6 +709,15 @@ func _left_between_stages(turns: Array) -> void:
 	_same([screen.mode, talk.talking()], ["ready", false], "Back reaches the lobby, and it stays there")
 	screen._run_turn_tap("record")
 	_same([screen.mode, str(talk.run.line().get("id", "")), str(screen.sim.snapshot().stage_id)], [LevelTalk.MODE, line, str(there.stage_id)], "Play brings it back where it was")
+	# Left for good from that lobby, or the app closed over the talk: opening the level again keeps it owed.
+	screen._pause()
+	screen._back_out()
+	await _close(screen)
+	screen = await _open("between")
+	talk = screen.level_talk
+	_same([screen.mode, talk.talking()], ["ready", false], "Opened again, it waits in the lobby")
+	screen._run_turn_tap("record")
+	_same([screen.mode, str(talk.run.line().get("id", "")), str(screen.sim.snapshot().stage_id)], [LevelTalk.MODE, line, str(there.stage_id)], "Play brings it from the top, in its own stage")
 	await _to_turn(screen)
 	_check(str(screen.sim.snapshot().stage_id) != str(there.stage_id) and int(screen.sim.tick) == 0, "then the next stage starts")
 	await _close(screen)

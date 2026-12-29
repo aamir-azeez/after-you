@@ -34,6 +34,7 @@ const Server = preload("res://tests/open_turns_server.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const Online = preload("res://tests/test_relay_online.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const TalkScript = preload("res://services/talk_script.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const FOG := "fog-marsh@1"
 const FALLS := "the-falls@1"
@@ -65,6 +66,9 @@ var lost_closing := false
 ## The closing turn's reply lost and asked for again on the screen that played it.
 var with_late := false
 var late := false
+## The closer of a stage leaves the level in the middle of the talk about it.
+var with_talk := false
+var talk := false
 var checks := 0
 var failures := 0
 var directory := ""
@@ -119,6 +123,8 @@ func _run() -> void:
 		lost_closing = false
 		lost_turn = false
 		await _room()
+	if with_talk:
+		await _room_stage_talk()
 	print("ENDING PLAY: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -321,6 +327,66 @@ func _room() -> void:
 	print("room: %d ms (witness %d ms)" % [Time.get_ticks_msec() - started, witnessed])
 	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
 
+## A stage's closer leaves the level over the talk about it, and opens it again once the friend has played the next stage's
+## first turn: Play still brings that talk, in its own stage, then the friend's turn.
+func _room_stage_talk() -> void:
+	var played := Witness.play(FOG, Witness.routes(FOG))
+	if not _check(str(played.error).is_empty(), "room talk: the level plays through (%s)" % played.error): return
+	var stages: Array = played.pairs.map(func(pair: Dictionary) -> Array: return pair.turns)
+	var done := str(stages[0][-1].stage_id)
+	var file := FileAccess.open(directory.path_join("fog_marsh.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify({"id": "fog-marsh", "scenes": [{"trigger": "stage_done:" + done, "status": "keep", "when": "The stage is done.", "lines": [{"speaker": "orange", "mood": "joy", "place": "panel", "text": ["Placeholder."]}]}]}))
+	file.close()
+	TalkScript.folder = directory + "/"
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+	var server := Server.new(FOG, ROOM, HOST, GUEST)
+	var sessions := {}
+	for player: String in [HOST, GUEST]:
+		sessions[player] = await _session(server, player)
+		if sessions[player] == null: return
+	var closing: Dictionary = stages[0][-1]
+	for recorded: Dictionary in stages[0].slice(0, -1):
+		var mover: RefCounted = sessions[HOST if recorded.player_slot == "p0" else GUEST].coordinator
+		if not _check(await mover.refresh() and mover.my_turn() and await mover.commit(recorded), "room talk: a turn is taken (%s)" % mover.last_code): return
+	var closer: String = HOST if closing.player_slot == "p0" else GUEST
+	var friend: String = GUEST if closer == HOST else HOST
+	await sessions[closer].coordinator.refresh()
+	var screen := await _open_screen(FOG, null, sessions[closer], "room-talk")
+	screen._begin()
+	for _tick in GUARD:
+		if screen.mode != "watch": break
+		screen._physics_process(FRAME)
+	if screen._glancing: screen._end_glance()
+	for frame: Dictionary in screen.sim.get_script().expand_recording_inputs(closing):
+		if screen.mode == "play": screen.advance_input(frame)
+	for _frame in 400:
+		if screen.mode == "review": break
+		screen._process(0.1)
+		await process_frame
+	if not _check(screen.mode == "review", "room talk: the stage's last turn reaches its review (%s)" % screen.mode): return
+	await screen._accept()
+	_check(screen.level_talk.talking(), "room talk: the stage over, it is talked about (%s)" % screen.mode)
+	screen._pause()
+	screen._back_out()
+	await _close(screen)
+	var other: RefCounted = sessions[friend].coordinator
+	if not _check(await other.refresh() and other.my_turn() and await other.commit(stages[1][0]), "room talk: the friend starts the next stage (%s)" % other.last_code): return
+	await sessions[closer].coordinator.refresh()
+	screen = await _open_screen(FOG, null, sessions[closer], "room-talk")
+	_check(screen.mode == "ready" and not screen.level_talk.talking(), "room talk: opened again, it waits in the lobby (%s)" % screen.mode)
+	screen._begin()
+	if _check(screen.level_talk.talking() and str(screen.sim.snapshot().stage_id) == done, "room talk: Play brings the talk in its own stage (%s)" % screen.mode):
+		screen.level_talk.run.skip()
+		for _step in 400:
+			if screen.mode != "talk": break
+			screen._process(0.1)
+			if is_instance_valid(screen.level_talk.shot): screen.level_talk.shot._process(0.1)
+			await process_frame
+		_check(screen.mode == "play" and str(screen.sim.snapshot().stage_id) != done and int(screen.sim.tick) == 0, "room talk: then the next stage starts (%s)" % screen.mode)
+	await _close(screen)
+	TalkScript.folder = TalkScript.FOLDER
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+
 ## The closer's phone plays the closing turn and its ending; the friend's phone,
 ## waiting in the room, plays it back, then the same ending and card.
 func _room_closing(closer: RefCounted, friend: RefCounted, closing: Dictionary) -> void:
@@ -451,6 +517,8 @@ func _open_screen(chapter: String, journey: RefCounted, session: RefCounted, lab
 	var flow := CountingFlow.new(screen)
 	flow.seen = EndingSeen.new(directory.path_join("seen-%s.json" % label))
 	screen.ending_flow = flow
+	screen.level_talk.run.seen.path = directory.path_join("talks-%s.json" % label)
+	screen.level_talk.notes.path = directory.path_join("notes-%s.json" % label)
 	viewport.add_child(screen)
 	screen.set_physics_process(false)
 	for frame in range(3): await process_frame
