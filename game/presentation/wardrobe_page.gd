@@ -210,6 +210,7 @@ var _record_play: Button
 var _record_download: DownloadMusicButton
 ## The main button's height; the record's play square is as tall and as wide.
 const ACTION_HEIGHT := 58.0
+const POSED := 0.9
 var _record_switches := {}
 var _soundscape: Node
 ## The scroll's list, and the empty list's drawing in it while there is one.
@@ -822,7 +823,10 @@ func _show_action(action: Dictionary) -> void:
 	else: _cream(action_button)
 
 func _stand_preview() -> void:
-	if is_instance_valid(preview): Feelings.stand(preview, _pose)
+	if not is_instance_valid(preview): return
+	Feelings.stand(preview, _pose)
+	# A pip leaning to one side needs a little room to stay inside its panel.
+	if not _pose.is_empty(): preview.scale *= POSED
 
 func _show_record_play(entry: Dictionary) -> void:
 	var record: bool = entry.get("slot", "") == Records.SLOT

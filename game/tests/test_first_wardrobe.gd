@@ -121,6 +121,8 @@ func _pages() -> void:
 	_check(pages != null and app.mode == Pages.MODE and app.opened.is_empty(), "A new player meets the Wardrobe before the level")
 	var model: Dictionary = pages.model()
 	_check(model.tab == "talk" and not model.has("talk") and model.guide.text == "Hello there." and model.guide.waits, "Elder says hello first")
+	var words := pages.page().find_child("GuideWords", true, false) as Label
+	_check(Rect2(Vector2.ZERO, pages.page().guide.size).encloses(Rect2(words.position, words.size)), "His words are on the plank from the first frame: %s" % [words.size])
 	_press(pages, "WardrobeAction")
 	model = pages.model()
 	_check(model.guide.text == "Which?" and model.talk.picked == Personality.DEFAULT, "Next goes on to the question, today's personality picked")

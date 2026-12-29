@@ -28,7 +28,7 @@ const RING_EDGE := Color("ffd66e")
 class Guide extends Control:
 	signal tapped
 	const HIGH := 196.0
-	const FACE := 172.0
+	const FACE := 200.0
 	const PLANK_LEFT := 222.0
 	const WORDS := 38
 	var reduced := false
@@ -69,10 +69,12 @@ class Guide extends Control:
 		words.add_theme_color_override("font_color", CREAM)
 		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		# A wrapping label that clips takes the size it is given, not the height it needed while it was narrower.
+		words.clip_text = true
 		words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 		add_child(words)
 		_sticker.size = Vector2(FACE, FACE)
-		_sticker.position = Vector2(18, (HIGH - FACE) * 0.5)
+		_sticker.position = Vector2(8, (HIGH - FACE) * 0.5 - 2.0)
 		add_child(_sticker)
 		add_child(_more)
 		for part: Node in [_plank, _tab, words, _sticker, _more]: (part as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -131,9 +133,9 @@ class Guide extends Control:
 		_tab.position = Vector2(PLANK_LEFT + 24.0, 22)
 		_tab.size = Vector2(Cast.heading().get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 56.0, 42)
 		_name.size = _tab.size
-		words.position = Vector2(PLANK_LEFT + 30.0, 68)
-		words.size = Vector2(wide - 60.0, HIGH - 98.0)
-		words.add_theme_font_size_override("font_size", Cast.fitted(Cast.body(), words.text, words.size, WORDS, 20))
+		words.position = Vector2(PLANK_LEFT + 30.0, 66)
+		words.size = Vector2(wide - 60.0, HIGH - 90.0)
+		words.add_theme_font_size_override("font_size", Cast.fitted(Cast.body(), words.text, words.size - Vector2(0, 12), WORDS, 20))
 		_more.position = Vector2(size.x - 118.0, HIGH - 46.0)
 		queue_redraw()
 
@@ -171,6 +173,7 @@ class Answer extends Button:
 		_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_words.clip_text = true
 		add_child(_words)
 		_pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_pip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -199,7 +202,7 @@ class Answer extends Button:
 		_plank.size = Vector2(size.x - 8.0, PLANK_HIGH)
 		_words.position = Vector2(12, 6)
 		_words.size = Vector2(size.x - 24.0, PLANK_HIGH - 12.0)
-		_words.add_theme_font_size_override("font_size", Cast.fitted(Cast.body(), _words.text, _words.size, 24, 14))
+		_words.add_theme_font_size_override("font_size", Cast.fitted(Cast.body(), _words.text, _words.size - Vector2(0, 6), 24, 14))
 		_name.position = Vector2(0, PIP_TOP + PIP_HIGH + 4.0)
 		_name.size = Vector2(size.x, 34)
 		var side := minf(PIP_HIGH, size.x)
