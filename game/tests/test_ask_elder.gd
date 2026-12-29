@@ -597,7 +597,9 @@ func _done(phone: Dictionary) -> void:
 	Wardrobe.use_shared(null)
 
 func _until_card(screen: Node, named: String) -> Node:
-	for _frame in 600:
+	# The account check polls on a timer, so the bound is a time, not frames.
+	var deadline := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < deadline:
 		var card: Node = screen.controls.ui.find_child(named, true, false)
 		if card != null and not card.is_queued_for_deletion(): return card
 		await process_frame
@@ -605,7 +607,8 @@ func _until_card(screen: Node, named: String) -> Node:
 
 ## Past whatever the tap still has under way.
 func _settled(phone: Dictionary) -> void:
-	for _frame in 600:
+	var deadline := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		if not phone.account._readying: return
 
