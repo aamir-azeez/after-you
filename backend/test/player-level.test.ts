@@ -227,7 +227,7 @@ describe("the gates", () => {
   it("refuse an ability below its level, and its tiers, and pass at the level", async () => {
     await inPlayer(storage => {
       fund(storage, 500_000, 2000);
-      expect(code(buy(storage, "sleep", 1, 1))).toBe("ok");
+      expect(code(buy(storage, "sleep", 1, 1))).toBe("already_owned");
       expect(code(buy(storage, "swap", 1, 2))).toBe("level_required");
       expect(code(buy(storage, "swap", 1, 3))).toBe("ok");
       expect(code(buy(storage, "lifesaver", 1, 5))).toBe("level_required");
@@ -289,7 +289,7 @@ describe("through the Worker", () => {
     const account = await create();
     const on = await (await call("/v1/pollen", "GET", account)).json<Read>();
     expect(on.abilities!.player_level).toEqual({ rules: JSON.parse(JSON.stringify(PLAYER_LEVEL_RULES)), xp: 0, level: 1 });
-    expect(await (await call("/v1/pollen", "GET", account, undefined, BASE)).json<Read>()).toMatchObject({ abilities: { rules: JSON.parse(JSON.stringify(ABILITY_RULES)), levels: {} } });
+    expect(await (await call("/v1/pollen", "GET", account, undefined, BASE)).json<Read>()).toMatchObject({ abilities: { rules: JSON.parse(JSON.stringify(ABILITY_RULES)), levels: { sleep: 1 } } });
     expect((await (await call("/v1/pollen", "GET", account, undefined, BASE)).json<Read>()).abilities).not.toHaveProperty("player_level");
     // It needs the stats row its XP lives in.
     const noStats = { ...ON, features: ON.features.filter(name => name !== "PLAYER_STATS") };
@@ -311,11 +311,10 @@ describe("through the Worker", () => {
     const account = await create();
     await inAccount(account, storage => { fund(storage, 20_000, 500); });
     expect(await errorOf(await call("/v1/pollen/spend", "POST", account, spendBody("swap:1", 100)))).toEqual([409, "level_required"]);
-    expect(await errorOf(await call("/v1/pollen/spend", "POST", account, spendBody("sleep:2", 10_000)))).toEqual([409, "ability_step_locked"]);
-    const ok = await call("/v1/pollen/spend", "POST", account, spendBody("sleep:1", 5000));
-    expect(ok.status).toBe(200);
+    expect(await errorOf(await call("/v1/pollen/spend", "POST", account, spendBody("sleep:3", 50)))).toEqual([409, "ability_step_locked"]);
+    // The free Sleep level 1 still meets the tier's gate on its way to level 2.
     expect(await errorOf(await call("/v1/pollen/spend", "POST", account, spendBody("sleep:2", 10_000)))).toEqual([409, "level_required"]);
-    expect(await inAccount(account, storage => walletBalance(storage, Date.now()))).toBe(15_000);
+    expect(await inAccount(account, storage => walletBalance(storage, Date.now()))).toBe(20_000);
     // Flag off: today's behaviour, the same buy goes through.
     expect((await call("/v1/pollen/spend", "POST", account, spendBody("swap:1", 100), BASE)).status).toBe(200);
   });

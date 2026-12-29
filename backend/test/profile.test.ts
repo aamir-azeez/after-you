@@ -103,10 +103,10 @@ describe("the profile read", () => {
     const ABILITIES = { ...ON, features: [...BASE, "ABILITIES_ENABLED"] };
     const report = (back: unknown, revision = Date.now(), vars = ABILITIES) => call("/v1/pollen/back", "POST", b, { schema_version: 1, revision, back }, vars);
     expect((await report("sleep:1", Date.now(), ON)).status).toBe(503);
-    expect((await report("sleep:1")).status).toBe(403);
+    expect((await report("sleep:2")).status).toBe(403);
     expect((await report("nothing:1")).status).toBe(400);
     await inPlayer(b, storage => { storage.sql.exec("UPDATE pollen_wallet SET data=json_set(data,'$.balance',100000) WHERE id=1"); });
-    expect((await call("/v1/pollen/spend", "POST", b, { schema_version: 1, idempotency_key: key(), kind: "ability", id: "sleep:1", expected_cost: 5000, xp: 0 }, ABILITIES)).status).toBe(200);
+    expect((await call("/v1/pollen/spend", "POST", b, { schema_version: 1, idempotency_key: key(), kind: "ability", id: "sleep:2", expected_cost: 10000, xp: 20 }, ABILITIES)).status).toBe(200);
     expect((await report("sleep:1")).status).toBe(200);
     // The wallet read tells the phone which pack is shown, so it notices one to report again.
     const shown = async (vars: typeof ABILITIES | typeof ON) => (await (await call("/v1/pollen", "GET", b, undefined, vars)).json<{ wardrobe: { back?: string } }>()).wardrobe.back;

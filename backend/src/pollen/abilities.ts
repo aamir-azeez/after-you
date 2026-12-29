@@ -17,6 +17,8 @@ import { gateLevel, type PlayerLevelView } from "./player-level";
  * - Paying writes one kept ledger line per step, `ability:<id>:<level>` (kind "ability", Pollen) or `fruit:ability:<id>:<level>`
  *   (kind "fruitability", Fruits), through the shared ledger, so balances, history and refunds work as for every spend. The
  *   lines are the ownership: an ability's level is its highest line. Wallet pruning never touches these kinds.
+ * - FREE_LEVELS are owned by every player with no line (owner, 2026-12-29): abilityLevels implies them, so every read and
+ *   check counts them, a second buy is already_owned and the upgrade is the ordinary level 2 step.
  * - With PLAYER_LEVELS on, the buy also needs the player level (player-level.ts gates): the ability's own gate, and the tier's gate
  *   for level 2 and 3 (`level_required`). Testers carry no level here, so they are never blocked.
  * - Testers are trusted like every spend: their balances come from the grants they are given; no extra rule here.
@@ -50,6 +52,9 @@ export const BACK_ITEM_RULES: AbilityRules = Object.freeze({ ...ABILITY_RULES,
   abilities: Object.freeze({ ...ABILITY_RULES.abilities, squirter: "common", fishingrod: "common", yoyo: "epic" } as Record<string, Rarity>) });
 export const abilityRules = (backItems: boolean): AbilityRules => backItems ? BACK_ITEM_RULES : ABILITY_RULES;
 
+/** The levels every player owns without buying: nothing is written for them. */
+export const FREE_LEVELS: Readonly<Record<string, number>> = Object.freeze({ sleep: 1 });
+
 /** A spend id: `<ability>:<level>`. */
 export const ABILITY_SPEND_ID = /^[a-z]{1,16}:[1-9]$/;
 export const MAX_XP = 1_000_000;
@@ -59,9 +64,9 @@ const abilityKey = (id: string, level: number, currency: Currency) => keyIn(curr
 /** The wallet read's abilities part: the rules and the level this player owns of each ability (absent: not owned). */
 export type AbilitiesView = { rules: AbilityRules; levels: Record<string, number>; /** Only while PLAYER_LEVELS is on: the player level rules and this player's XP and level. */ player_level?: PlayerLevelView };
 
-/** Each owned ability's level: its highest kept step line. Two range reads of at most a dozen lines. */
+/** Each owned ability's level: its highest kept step line, never under its free level. Two range reads of at most a dozen lines. */
 export function abilityLevels(storage: DurableObjectStorage): Record<string, number> {
-  const levels: Record<string, number> = {};
+  const levels: Record<string, number> = { ...FREE_LEVELS };
   for (const prefix of [ABILITY_PREFIX, FRUIT_PREFIX + ABILITY_PREFIX]) {
     for (const line of ledgerLines(storage, prefix, 64)) {
       const [id, level] = line.key.slice(prefix.length).split(":");
