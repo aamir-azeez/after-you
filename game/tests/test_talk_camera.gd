@@ -416,7 +416,7 @@ func _aimed_at() -> void:
 	_same(shot._view, shot._wide, "No move for what the shared view shows")
 	_check(_aim(shot, "keeper", "p1")[0] <= 12.5, "It points at it from there: %s" % [_aim(shot, "keeper", "p1")])
 	_close(shot)
-	for back: Vector3 in [Vector3(0.2, 0, -1.6), Vector3(-0.8, 0, -1.4), Vector3(0.9, 0, -1.3)]:
+	for back: Vector3 in [Vector3(0.2, 0, -1.6), Vector3(-0.8, 0, -1.4), Vector3(-0.3, 0, -1.7)]:
 		shot = _open()
 		shot._figures.keeper.position = STANDS.p1 + Vector3(0.9, 0, 1.0)
 		shot._figures.p0.position = shot._figures.keeper.position + back
@@ -430,7 +430,7 @@ func _aimed_at() -> void:
 		shot.speak("keeper", false, "p0", Vector3.INF, 0)
 		var aim := _aim(shot, "keeper", "p0")
 		_check(shot._view != shared and aim[0] <= 12.5 and aim[1] <= 90.5, "Aimed behind it, %v: %.0f off its target, %.0f round from the camera" % [back, aim[0], aim[1]])
-		_check(_all_whole(shot, shot._view), "with everybody in the picture")
+		_check(STANDS.keys().all(func(id: String) -> bool: return _whole_in(shot, shot._view, shot._spot(id), 1.0 + TalkShot.OVER_HEAD)), "with everybody in the picture")
 		_check(not shot.there(), "Its words wait until the camera is there")
 		var came: Dictionary = shot._view
 		shot.speak("keeper", false, "p0", Vector3.INF, 0)
