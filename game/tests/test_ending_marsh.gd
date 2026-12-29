@@ -13,6 +13,7 @@ extends SceneTree
 ## - the Falls' Jump prompt (the one shared prompt of every tap moment) is one big
 ##   button centred on the screen that stays up for its whole window;
 ## - a pip turns to where it goes on a hopping walk, as it does on a plain one.
+const SoundCues = preload("res://services/sound_cues.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -32,6 +33,7 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var data: Dictionary = load("res://content/endings/fog_marsh.gd").DATA
 	_scene_rules(data)
+	_rocket_cues()
 	_item_rules()
 	var setup := _world()
 	_bridges(setup, data)
@@ -46,6 +48,14 @@ func _run() -> void:
 	setup.world.free()
 	print("ENDING MARSH: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## The rocket is loud on cues of its own: the endings that share its clips keep their levels.
+func _rocket_cues() -> void:
+	for clip: String in ["ignite", "liftoff"]:
+		var own: Dictionary = SoundCues.CUES["ending_rocket_" + clip]
+		var shared: Dictionary = SoundCues.CUES["ending_" + clip]
+		_check(own.clip == shared.clip and float(own.db) > float(shared.db), "the rocket's %s is louder than the shared cue" % clip)
+	_check(SoundCues.CUES.ending_ignite.db == -3.0 and SoundCues.CUES.ending_liftoff.db == -1.0, "the shared cues keep their levels")
 
 func _check(condition: bool, message: String) -> void:
 	checks += 1
@@ -108,7 +118,7 @@ func _scene_rules(data: Dictionary) -> void:
 	var flame_shrank := false
 	var liftoff := -1.0
 	for event: Dictionary in compiled.events:
-		if event.kind == "sound" and event.cue == "ending_liftoff": liftoff = float(event.at)
+		if event.kind == "sound" and event.cue == "ending_rocket_liftoff": liftoff = float(event.at)
 	var flat: Array = []
 	var last_y := -INF
 	var top_y := -INF
@@ -264,7 +274,7 @@ func _climb_view(setup: Dictionary, data: Dictionary) -> void:
 	var player := _player(setup, data)
 	var liftoff := -1.0
 	for event: Dictionary in player.compiled.events:
-		if event.kind == "sound" and event.cue == "ending_liftoff": liftoff = float(event.at)
+		if event.kind == "sound" and event.cue == "ending_rocket_liftoff": liftoff = float(event.at)
 	_check(liftoff > 0.0, "the rocket lifts off")
 	var camera: Camera3D = setup.world.camera
 	var size := Vector2(root.size)

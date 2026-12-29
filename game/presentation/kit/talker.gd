@@ -57,6 +57,10 @@ const STEEP_FULL := 51.0
 signal tapped(cue: String)
 
 var _meta: Dictionary = {}
+## The waterline foam a scene left it floating with (keep_foam), the water's height under it and the foam's clock.
+var _foam: RefCounted
+var _foam_level := 0.0
+var _foam_clock := 0.0
 var _player: AnimationPlayer
 var _body: Node3D
 var _parts := {}
@@ -482,6 +486,11 @@ func _step(delta: float) -> void:
 	_go_over(_rests(), _yaw)
 
 ## From now on it stands as it is turned (a scene has walked it somewhere).
+func keep_foam(foam: RefCounted, level: float, clock: float) -> void:
+	_foam = foam
+	_foam_level = level
+	_foam_clock = clock
+
 func stand() -> void:
 	_yaw = rotation.y
 
@@ -499,6 +508,12 @@ static func _read(id: String) -> Dictionary:
 ## Its next moment. Standing still (Reduce motion, a held world) it keeps its first pose and only its face moves.
 func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	if walking(): _step(delta)
+	if _foam != null:
+		_foam_clock += delta
+		_foam.set_clock(NAN if reduced else _foam_clock)
+		# Walking off, it leaves the water, and its foam with it.
+		_foam.ride(_foam_level, 0.0 if walking() else 1.0)
+		if walking(): _foam = null
 	if _wet != null and _wet.visible: _wet.advance(delta, reduced)
 	_talking = maxf(0.0, _talking - delta)
 	_age += delta * _pace

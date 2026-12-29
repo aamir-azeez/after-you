@@ -31,10 +31,29 @@ extends RefCounted
 ##   hanger "yoke": a timber headstock with iron straps (frames with a beam);
 ##   "loop": a crown loop (keepsakes, a bracket);
 ##   "none": the bell stands on its lip (a rung bell set down).
+## A bell the pips ring also has its pull ropes (add_pulls()): the school
+## bell's rope (school_set.gd) each side, on an axle through the bell's
+## headstock and the frame's posts, drawn down once as the bell rings.
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
+const Models = preload("res://presentation/kit/models.gd")
+
+## The school bell's pull rope (tools/blender/models/school_house.py): origin its top, the cord down to
+## CORD_END, its handle round GRIP_MIDDLE.
+const ROPE_MODEL := "res://assets/models/school_house.glb"
+const ROPE_COLOR := Color("d1b98c")
+const GRIP_COLOR := Color("c9664a")
+const CORD_END := 1.9
+const GRIP_MIDDLE := 1.98
+## How thick the cord and how big the handle are drawn against the school's.
+const CORD_THICK := 0.75
+const GRIP_SIZE := 0.66
+const AXLE_RADIUS := 0.022
+## One pull of the ropes as the bell rings: how long, and how far they give (a share of their length).
+const PULL_TIME := 0.62
+const PULL_GIVE := 0.11
 
 const BRASS := Color("c99a4e")
 const IRON := Parts.IRON
@@ -77,6 +96,8 @@ var body: MeshInstance3D
 ## The striker (null without one) and the clapper's hinge.
 var hammer: Node3D
 var clapper: Node3D
+## Both pull ropes, one node at the axle's height (add_pulls()); null on a bell nobody pulls.
+var pulls: MeshInstance3D
 ## The whole bell's height from the hang point (as fitted).
 var height := 0.0
 ## How long ago a place's bell was rung (INF: still), and the age its parts were last posed at.
@@ -112,7 +133,36 @@ static func fit(space: Vector2, hanger: String = "yoke", sideways: bool = false,
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = [swing]
 	if hammer != null: parts.append(hammer)
+	if pulls != null: parts.append(pulls)
 	return parts
+
+## Hangs a pull rope each side of this bell, `reach` out from its hang point
+## `hang` (`parent`'s space), their handles' middles `low` over the floor. The
+## axle they hang from stays still and folds with the scenery; the two ropes
+## are one mesh.
+func add_pulls(parent: Node3D, hang: Vector3, reach: float, low: float) -> void:
+	var top := hang.y - float(HANGER.yoke) * height * 0.4
+	var axle := Primitives.mesh_node(Primitives.shared_mesh("cylinder", AXLE_RADIUS, reach * 2.0 + AXLE_RADIUS * 2.0, AXLE_RADIUS), Primitives.shared_material(TIMBER), Vector3(hang.x, top, hang.z), parent)
+	axle.rotation.z = PI * 0.5
+	pulls = MeshInstance3D.new()
+	pulls.name = "BellPulls"
+	pulls.mesh = _pull_mesh(reach, top - low)
+	pulls.material_override = Primitives.palette_material(Primitives.shared_material(Color.WHITE))
+	pulls.position = Vector3(hang.x, top, hang.z)
+	parent.add_child(pulls)
+
+## Two ropes `drop` long to their handles' middles, `reach` either side of x 0.
+static func _pull_mesh(reach: float, drop: float) -> Mesh:
+	var key := "pulls:%.3f:%.3f" % [reach, drop]
+	if _meshes.has(key): return _meshes[key]
+	var cord := Models.painted(ROPE_MODEL, "school_rope", {"rope": ROPE_COLOR, "trim": null})
+	var grip := Models.painted(ROPE_MODEL, "school_rope", {"rope": null, "trim": GRIP_COLOR})
+	var stretch := (drop - 0.04) / CORD_END
+	var tool := SurfaceTool.new()
+	for side: float in [-1.0, 1.0]:
+		tool.append_from(cord, 0, Transform3D(Basis.from_scale(Vector3(CORD_THICK, stretch, CORD_THICK)), Vector3(side * reach, 0, 0)))
+		tool.append_from(grip, 0, Transform3D(Basis.from_scale(Vector3.ONE * GRIP_SIZE), Vector3(side * reach, GRIP_MIDDLE * GRIP_SIZE - drop, 0)))
+	return _keep(key, tool.commit())
 
 ## Adds the bell's moving nodes to a keepsake's `parts`: its swing under
 ## `key` (what ring() is given), its hammer and clapper beside it, so Home's
@@ -126,7 +176,7 @@ static func hold(parts: Dictionary, key: String, bell: RefCounted) -> void:
 ## Whether `node` is one of a kit bell's moving nodes (hold()): a keepsake's
 ## budget counts each bell as one piece.
 static func is_part(node: Node) -> bool:
-	return node.name in [&"BellSwing", &"BellHammer", &"BellClapper"]
+	return node.name in [&"BellSwing", &"BellHammer", &"BellClapper", &"BellPulls"]
 
 ## A place's bell, each snapshot: it rings once as it lights (`on` turning
 ## true), unless `immediate` (a seek, a retry, reduced motion), which leaves
@@ -201,6 +251,7 @@ func _pose(t: float) -> void:
 		if t >= start + time: angles[key[0]] = float(key[2])
 		elif t > start: angles[key[0]] = float(Tween.interpolate_value(from, float(key[2]) - from, t - start, time, key[5], key[6]))
 	for node: Node3D in angles: node.set_indexed(keys[0][1], angles[node])
+	if pulls != null: pulls.scale.y = 1.0 + (PULL_GIVE * sin(PI * t / PULL_TIME) if t > 0.0 and t < PULL_TIME else 0.0)
 
 func _make(parent: Node3D, at: Vector3, h: float, hanger: String, tint: Color, look: Material) -> void:
 	height = h

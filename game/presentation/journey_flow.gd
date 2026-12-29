@@ -211,12 +211,17 @@ func entries(owned: bool, hard_on: bool = false) -> Array[Dictionary]:
 		if own_solo_card(key): result.append(ChapterArt.entry(key))
 	if host._paid_content_hidden(): result = result.filter(func(item: Dictionary) -> bool: return not item.premium)
 	var unlocks: Dictionary = host._chapter_unlocks()
-	var opening := ChapterRegistry.opening_key() if not FirstOpening.finished_any(host._chapter_marks()) else ""
+	var opening := ChapterRegistry.opening_key() if not FirstOpening.finished_any(host._chapter_marks()) and not _under_way(result) else ""
 	for item: Dictionary in result:
 		item.start_here = str(item.key) == opening
 		item.locked = item.premium and not owned
 		ChapterUnlocks.lock_entry(item, unlocks)
 	return HardMode.picker_entries(result, host._chapter_marks()) if hard_on else result
+
+## Whether a run of any of `shown`'s levels past the opening one is under way: its player has started on the levels.
+static func _under_way(shown: Array[Dictionary]) -> bool:
+	var keys := shown.map(func(item: Dictionary) -> String: return str(item.key)).filter(func(key: String) -> bool: return key != ChapterRegistry.opening_key())
+	return [SoloRunWaiting.NORMAL, SoloRunWaiting.HARD].any(func(mode: String) -> bool: return not SoloRunWaiting.newest(keys, mode).is_empty())
 
 ## The Chapters page's pictures in its card order, which the thumbnail shelf
 ## loads ahead while Home is idle.

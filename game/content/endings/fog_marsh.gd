@@ -330,7 +330,7 @@ const DATA := {
 		{"do": "wait", "time": 0.5},
 		# Ignition. Three beats, each worse than the last: the rocket shivers and rocks harder, smoke and steam pile up and spread, flames
 		# catch, the hoses jump on their nozzles, and the view shakes more each time.
-		{"do": "sound", "cue": "ending_ignite"},
+		{"do": "sound", "cue": "ending_rocket_ignite"},
 		{"do": "sound", "cue": "ending_fizz"},
 		{"do": "prop", "id": "rocket", "shiver": {"amp": 0.08, "rate": 15.0, "for": 2.0}, "sway": {"amp": 0.9, "rate": 7.0, "for": 2.0}},
 		{"do": "prop", "id": "hose_a", "sway": {"amp": 1.2, "rate": 8.0, "for": 2.0}},
@@ -370,7 +370,7 @@ const DATA := {
 		{"do": "wait", "time": 1.0},
 		# Liftoff: the squash springs up long, the hoses tear off at the hull and fall away with a green puff, the shake peaks, and it goes.
 		# It climbs straight up at its own size, rolling and rocking, leaving a trail of puffs, and leaves out of the top of the frame.
-		{"do": "sound", "cue": "ending_liftoff"},
+		{"do": "sound", "cue": "ending_rocket_liftoff"},
 		{"do": "shake", "amount": 4.0, "for": 1.5},
 		{"do": "prop", "id": "rocket", "squash": 1.1, "time": 0.15, "ease": "out"},
 		{"do": "prop", "id": "rocket", "to": SKY, "time": CLIMB, "ease": "in"},

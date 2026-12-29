@@ -23,10 +23,10 @@ static func wear(look: RefCounted) -> void:
 		look.mesh(look.head(), Models.painted(path, part, colors), _material())
 		if spec.has("seed_lift"): look.lift_seed(float(spec.seed_lift))
 
-## The colour a flat drawing of an item takes (the Orchard's sprig tiles); `fallback` without one.
-static func tint(id: String, fallback: Color) -> Color:
-	var spec: Dictionary = ModelLooks.LOOKS.get(id, {})
-	return Color(str(spec.colors[spec.tint])) if spec.has("tint") else fallback
+## A look's part as it is worn, one mesh with its colours on its vertices (the Orchard's flat sprig tiles draw it).
+static func flat(id: String) -> ArrayMesh:
+	var spec: Dictionary = ModelLooks.LOOKS[id]
+	return Models.painted(str(spec.model), str(spec.part), _colors(spec.colors))
 
 ## A hat's part on its own, its "centre" slot's middle at the node's origin, facing +z, its "tail" slot
 ## hanging straight down (the Top 10 celebration's ribbon).
