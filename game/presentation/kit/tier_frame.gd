@@ -9,6 +9,7 @@ extends RefCounted
 ##
 ## Flat styleboxes and one _draw per mark: nothing animates, nothing draws per frame.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Index = preload("res://content/cosmetics/index.gd")
 
 const TIERS: Array[String] = ["common", "uncommon", "rare", "epic", "special", "earned"]
 ## Frame colours, softest to brightest; Earned is a cool silver edge.
@@ -21,14 +22,9 @@ const GLOW := {"rare": 10, "epic": 12, "special": 14}
 const CARD := Color("fbf7ea")
 const CARD_SELECTED := Color("f4f8ee")
 
-## Tiers drawn as another's frame, mark and word: the reaction faces' own
-## price ladder (content/cosmetics/index.gd) wears the shop's tiers, and a
-## reaction slot the uncommon frame.
-const SHOWN_AS := {"face_common": "common", "face_uncommon": "uncommon", "face_rare": "rare", "face_epic": "epic", "reaction_slot": "uncommon"}
-
 ## The tier a frame, mark and word are drawn for.
 static func shown(tier: String) -> String:
-	return str(SHOWN_AS.get(tier, tier))
+	return str(Index.TIER_SHOWN_AS.get(tier, tier))
 
 static func known(tier: String) -> bool:
 	return shown(tier) in TIERS

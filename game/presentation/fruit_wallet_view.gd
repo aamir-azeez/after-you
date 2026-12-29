@@ -11,6 +11,8 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 const Orchard = preload("res://presentation/kit/orchard_surface.gd")
+const ItemButton = preload("res://presentation/item_button.gd")
+const Items = preload("res://services/items.gd")
 const SunMark = preload("res://presentation/kit/sun_mark.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
@@ -23,13 +25,13 @@ const NOTE_SIZE := 14
 const BIG := 64
 ## The buttons, in the board's order.
 const GET := "get"
-const ORCHARD := "orchard"
+const ITEMS := "items"
 const SUNSHINE := "sunshine"
 const CONVERT := "convert"
 
 ## Fills the card's `lines` column (inside its scroll) and `buttons` row from
 ## {balance, entries (services/pollen_history.gd fruit_entries), buttons
-## ([GET, ORCHARD, SUNSHINE, CONVERT] as shown)}; `pressed(name, button)` runs on a button.
+## ([GET, ITEMS, SUNSHINE, CONVERT] as shown)}; `pressed(name, button)` runs on a button.
 static func fill(head: VBoxContainer, lines: VBoxContainer, buttons: GridContainer, model: Dictionary, title_font: Font, pressed: Callable) -> void:
 	var title := ShopKit.text(PlayerCopy.FRUIT_WALLET_TITLE, 26, Orchard.TEXT, title_font if title_font != null else ShopKit.heading_font())
 	title.name = "FruitWalletTitle"
@@ -109,7 +111,9 @@ static func _button(which: String) -> Button:
 		GET:
 			words = PlayerCopy.ORCHARD_GET_FRUITS
 			content.add_child(CurrencyMark.beside(CurrencyMark.FRUITS, 20))
-		ORCHARD: words = PlayerCopy.FRUITS_PAGE_ORCHARD
+		ITEMS:
+			words = PlayerCopy.STORE_TAB_ITEMS
+			content.add_child(ItemButton.art(Items.NAME_TAG, 22.0))
 		SUNSHINE:
 			words = PlayerCopy.FRUITS_PAGE_SUNSHINE
 			content.add_child(SunMark.beside(20, Orchard.TEXT))
@@ -127,7 +131,7 @@ static func _button(which: String) -> Button:
 	if which == GET: Orchard.peach_button(button, 14)
 	else: _outlined(button)
 	# The store and turning Fruits into Pollen need the server.
-	if which in [GET, CONVERT]: OfflineHold.hold(button)
+	if which in [GET, ITEMS, CONVERT]: OfflineHold.hold(button)
 	return button
 
 static func _outlined(button: Button) -> void:

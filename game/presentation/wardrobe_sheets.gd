@@ -120,6 +120,17 @@ static func confirm_of(parent: Control, spec: Dictionary) -> Control:
 	button.name = "WardrobeConfirmBuy"
 	return modal
 
+## A confirm card's second offer, the whole set the item belongs to: one button
+## over Buy, `words` then the set's price; `pressed` closes this card and asks for the set's own.
+static func add_set_offer(modal: Control, words: String, cost: int, currency: String, pressed: Callable) -> void:
+	var button := ShopKit.content_button(buy_words(cost, 18, CREAM, currency, words), 50)
+	button.name = "WardrobeSetOffer"
+	button.accessibility_name = "%s %s" % [words, PollenMoney.grouped(cost)]
+	ThemeRules.secondary(button)
+	button.pressed.connect(pressed)
+	modal.content.add_child(button)
+	modal.refresh_focus_order()
+
 ## "Buy for [mark] 50": the words (`words`, "Buy for" unless given), then the amount in its currency.
 static func buy_words(cost: int, font_size: int, color: Color, currency: String = "", words: String = PlayerCopy.WARDROBE_BUY_FOR) -> HBoxContainer:
 	var row := HBoxContainer.new()

@@ -139,6 +139,13 @@ const TIER_PRICES := {
 ## same currencies, so a price is always read in the currency it was set in.
 const TIER_CURRENCY := {"sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits", "fruit_big": "fruits", "fruit_plain": "fruits"}
 
+## Tiers drawn as, and sorted with, another's: the reaction faces' own price
+## ladder wears the shop's tiers, a reaction slot the uncommon one, and each
+## Fruit tier the shop tier nearest its price (presentation/kit/tier_frame.gd,
+## services/cosmetic_catalog.gd shop_order).
+const TIER_SHOWN_AS := {"face_common": "common", "face_uncommon": "uncommon", "face_rare": "rare", "face_epic": "epic", "reaction_slot": "uncommon",
+	"sprig": "uncommon", "fruit_small": "rare", "fruit_plain": "rare", "fruit_hat": "epic", "fruit_body": "epic", "fruit_big": "special"}
+
 const ITEMS := [
 	preload("res://content/cosmetics/daisy.gd"),
 	preload("res://content/cosmetics/seashell.gd"),

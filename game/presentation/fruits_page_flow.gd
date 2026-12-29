@@ -43,12 +43,12 @@ var chip_source: Callable
 var chip_state: Callable
 ## (from: String) -> void: the store on its Fruits tab, its Back coming here.
 var store_route: Callable
-## (from: String) -> void: the Wardrobe on its Orchard tab, its Back coming here.
-var orchard_route: Callable
+## (from: String) -> void: the store on its Items tab, its Back coming here.
+var items_route: Callable
 ## (from: String) -> void: the Pollen page (its Sunshine card), its Back coming here.
 var pollen_route: Callable
 ## () -> bool: whether the Wardrobe and the Pollen page can open now; their buttons show only then.
-var orchard_ready: Callable
+var items_ready: Callable
 var pollen_ready: Callable
 var _page: Page
 var _chip: Control
@@ -156,7 +156,7 @@ func model() -> Dictionary:
 	var buttons: Array[String] = []
 	var scope: Dictionary = spend.scope()
 	if store_route.is_valid() and _surfaces().fruit_packs_visible(spend.fruits(), scope): buttons.append(WalletView.GET)
-	if orchard_route.is_valid() and (not orchard_ready.is_valid() or orchard_ready.call()): buttons.append(WalletView.ORCHARD)
+	if items_route.is_valid() and (not items_ready.is_valid() or items_ready.call()): buttons.append(WalletView.ITEMS)
 	if pollen_route.is_valid() and part.has("sunshine") and (not pollen_ready.is_valid() or pollen_ready.call()): buttons.append(WalletView.SUNSHINE)
 	if part.has("convert"): buttons.append(WalletView.CONVERT)
 	var entries: Array = (_history.get("fruit_entries", []) as Array).slice(0, LINES)
@@ -175,7 +175,7 @@ func _redraw() -> void:
 ## A button: its screen, opened from here ("fruits"; Main's back history goes
 ## back to that screen when it is already under this page).
 func _pressed(which: String, button: Button) -> void:
-	var routes := {WalletView.GET: store_route, WalletView.ORCHARD: orchard_route, WalletView.SUNSHINE: pollen_route}
+	var routes := {WalletView.GET: store_route, WalletView.ITEMS: items_route, WalletView.SUNSHINE: pollen_route}
 	if which == WalletView.CONVERT:
 		spend.convert(_page, button)
 		return

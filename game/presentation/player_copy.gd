@@ -405,6 +405,8 @@ const WARDROBE_WEARING := "Wearing"
 const WARDROBE_OWNED_TAG := "Yours"
 const WARDROBE_LOCKED := "Opens in the shop after you clear %s."
 const WARDROBE_SET := "%s set"
+## The set offer on a piece's confirm card: the set's name and how many pieces it gives, before its price.
+const WARDROBE_SET_OFFER := "%s, %d pieces for"
 const WARDROBE_NOTHING_OWNED := "Things you buy or earn show here."
 ## The same on a build without the shop (services/pollen_surfaces.gd).
 const WARDROBE_NOTHING_EARNED := "Things you earn show here."
@@ -711,15 +713,6 @@ const FRUIT_GRANT_NEXT := "From Full Journey.\nNext month: %s Pollen and %s Frui
 
 # Orchard shelf (Fruits boards 4a and 4b: presentation/wardrobe_page.gd,
 # wardrobe_orchard.gd, wardrobe_flow.gd, wardrobe_sheets.gd). Amounts come in grouped.
-## The Wardrobe's Orchard chip.
-const ORCHARD_TAB := "Orchard"
-## Each Orchard tier's word: the card's tag (in capitals) and the big pip's line.
-const ORCHARD_TIERS := {"fruit_hat": "Hat", "fruit_body": "Body", "fruit_small": "Small", "sprig": "Sprig", "fruit_big": "Big", "fruit_plain": "Plain"}
-## Under the big pip while an Orchard item is picked ("Orchard hat · drag to turn your pip").
-const ORCHARD_HINT := "Orchard %s · drag to turn your pip"
-## The sprig row's title, and the price they share ("· 20 each").
-const ORCHARD_SPRIGS := "Sprigs"
-const ORCHARD_EACH := "· %s each"
 ## An Orchard set's name (WARDROBE_SET "%s set"): the Orchard set is every Orchard item.
 const ORCHARD_SETS := {"orchard": "Orchard"}
 ## The short card for Fruits ("You need [Fruit] 20 more."), and its button to the Fruit packs.
@@ -786,7 +779,6 @@ const FRUIT_LINE_LEVEL := "Chapter opened"
 const FRUIT_LINE_REFUNDED := "%s, refunded"
 const FRUIT_LINE_DETAIL := "%s · %s"
 ## The Your Fruits card's buttons.
-const FRUITS_PAGE_ORCHARD := "Open the Orchard"
 const FRUITS_PAGE_SUNSHINE := "Sunshine"
 const FRUITS_PAGE_CONVERT := "Turn into Pollen"
 ## An amount of Fruits on a line ("10 Fruits").

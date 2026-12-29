@@ -1683,8 +1683,8 @@ func _host_fruits_page_flow() -> FruitsPageFlow:
 	flow.chip_source = func() -> Control: return pollen_play_flow.chip(PollenPlayFlow.FROM_FRUITS)
 	flow.chip_state = pollen_play_flow.chip_state
 	flow.store_route = func(from: String) -> void: pollen_store_flow.show_store(from, "fruits")
-	flow.orchard_route = func(from: String) -> void: wardrobe_flow.show_orchard(from)
-	flow.orchard_ready = func() -> bool: return wardrobe_flow.available()
+	flow.items_route = func(from: String) -> void: pollen_store_flow.show_store(from, "items")
+	flow.items_ready = func() -> bool: return pollen_store_flow.available() and pollen_store_flow.items_shown()
 	flow.pollen_route = func(_from: String) -> void: pollen_play_flow.open_from_fruits()
 	flow.pollen_ready = func() -> bool: return pollen_play_flow.available()
 	return flow

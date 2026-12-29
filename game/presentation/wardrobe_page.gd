@@ -79,7 +79,6 @@ const OwnLook = preload("res://services/own_look.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
-const Orchard = preload("res://presentation/wardrobe_orchard.gd")
 const Sheets = preload("res://presentation/wardrobe_sheets.gd")
 const OrchardSurface = preload("res://presentation/kit/orchard_surface.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
@@ -112,12 +111,8 @@ const SHELF := Color("e4eee0")
 const PICTURE := Color("efe8d4")
 const CHIP := Color("e6e0cc")
 const MINT := Color("a6d9c4")
-## The shop panel's colours: cream for Pollen, the Orchard's plum while the Orchard chip is picked
-## (kit/orchard_surface.gd). The layout is one; only these values differ.
-## panel (the plum paints itself), ink and soft (words), chip (a chip's fill), pill and pill_ink (the picked All items or Owned),
-## pick and pick_ink (the picked chip's fill and words), shelf and shelf_edge (the Featured this week panel).
-const LOOK_POLLEN := {"panel": SHOP, "ink": INK, "soft": INK_SOFT, "chip": CHIP, "pill": MINT, "pill_ink": INK, "pick": INK, "pick_ink": CREAM, "shelf": SHELF, "shelf_edge": Color("d3e2d0")}
-const LOOK_ORCHARD := {"panel": Color.TRANSPARENT, "ink": OrchardSurface.TEXT, "soft": OrchardSurface.TEXT_SOFT, "chip": OrchardSurface.PLUM, "pill": OrchardSurface.PEACH, "pill_ink": OrchardSurface.PEACH_INK, "pick": OrchardSurface.PEACH, "pick_ink": OrchardSurface.PEACH_INK, "shelf": Color(0.078, 0.031, 0.086, 0.45), "shelf_edge": OrchardSurface.RIM}
+## The scroll reaches this far past its list, so a card's glow and ring are never cut.
+const RING_ROOM := 8
 static var CARD_SIZE: Vector2 = ShopKit.tile(Vector2(206, 158))
 ## An item card's inner margin and picture height.
 const CARD_PAD := 10
@@ -218,12 +213,8 @@ var _list: VBoxContainer
 var _scroll: ScrollContainer
 ## The chip the list shows; another chip starts the list at its top.
 var _shown_kind := ""
-## The shop panel and the Orchard's cards, shown in the item grid's place on the Orchard tab.
+## The shop panel.
 var _shop: Control
-var _orchard: Orchard
-var _more: MoreFade
-## The panel's colours now (LOOK_POLLEN or LOOK_ORCHARD).
-var _look: Dictionary = LOOK_POLLEN
 var _shelf_title: Label
 ## The Abilities tab (presentation/wardrobe_abilities.gd), the shop list's cards while picked.
 var _abilities: Abilities
@@ -270,7 +261,6 @@ func _init(reduced: bool = false, soundscape: Node = null) -> void:
 	body.add_child(_pip_panel())
 	_shop = _shop_panel()
 	body.add_child(_shop)
-	_set_look(LOOK_POLLEN)
 
 func _header() -> Control:
 	var header := HBoxContainer.new()
@@ -412,8 +402,7 @@ func _shop_panel() -> Control:
 	var panel := PanelContainer.new()
 	panel.name = "WardrobeShopPanel"
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.draw.connect(func() -> void: if _look == LOOK_ORCHARD: OrchardSurface.paint(panel, 22, false))
-	panel.resized.connect(panel.queue_redraw)
+	panel.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(SHOP, 22), 18, 14))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	panel.add_child(column)
@@ -454,7 +443,7 @@ func _shop_panel() -> Control:
 	scroll.name = "WardrobeScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# No bar, as the Orchard's row and the other scroll pages: a drag or the wheel scrolls, and no bar's room
+	# No bar, as the other scroll pages: a drag or the wheel scrolls, and no bar's room
 	# is taken, so a list that grows past the view never changes the grid's width under it.
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	ThemeRules.touch_scroll(scroll)
@@ -462,15 +451,7 @@ func _shop_panel() -> Control:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 12)
-	# The picked Orchard card's ring sits outside its card: the scroll reaches past the list so it is never cut.
-	var reach := ThemeRules.with_room(scroll, _list, Orchard.RING_ROOM)
-	column.add_child(reach)
-	# The Orchard's plinths take the height this scroll has; where even the least ones overflow, the one vertical scroll
-	# is cued by a fade and chevron under the last visible row (never a half-hidden row with no sign).
-	_more = MoreFade.new(scroll)
-	_more.name = "WardrobeMore"
-	reach.add_child(_more)
-	scroll.resized.connect(_fit_orchard)
+	column.add_child(ThemeRules.with_room(scroll, _list, RING_ROOM))
 	guide = Talk.Guide.new()
 	guide.visible = false
 	guide.reduced = _reduced
@@ -488,11 +469,6 @@ func _shop_panel() -> Control:
 	_grid.separation = 12
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_child(_grid)
-	_orchard = Orchard.new()
-	_orchard.reduced = _reduced
-	_orchard.visible = false
-	_orchard.item_chosen.connect(func(id: String) -> void: item_chosen.emit(id))
-	_list.add_child(_orchard)
 	_reactions = Reactions.new()
 	_reactions.visible = false
 	_reactions.face_chosen.connect(func(id: String) -> void: item_chosen.emit(id))
@@ -511,32 +487,11 @@ func _shop_panel() -> Control:
 	_list.add_child(_answers)
 	return panel
 
-## Tells the Orchard how much of the scroll's height is its own: the scroll's, less the room for its ring and whatever
-## else the list shows above it (the Featured shelf and the tab row, which sit exactly where they do on every tab).
-func _fit_orchard() -> void:
-	if not _orchard.visible: return
-	var sep := float(_list.get_theme_constant("separation"))
-	var room := _scroll.size.y - 2.0 * Orchard.RING_ROOM
-	for child: Node in _list.get_children():
-		if child != _orchard and child is Control and (child as Control).visible: room -= (child as Control).get_combined_minimum_size().y + sep
-	_orchard.fit_height(room)
-
-## Dresses the shop panel in `look` (LOOK_POLLEN or LOOK_ORCHARD); its chips are made again by the next render.
-func _set_look(look: Dictionary) -> void:
-	_look = look
-	_tabs_key = ""
-	_cards_key = ""
-	_shop.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(look.panel, 22), 18, 14))
-	_shop.queue_redraw()
-	_stays.add_theme_color_override("font_color", look.soft)
-	_status.add_theme_color_override("font_color", look.ink)
-	_shelf_title.add_theme_color_override("font_color", look.ink)
-	_shelf.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(look.shelf, 16, look.shelf_edge), 12, 10))
-
 ## "Featured this week" in its own tinted panel: the title, then one line of cards.
 func _shelf_panel() -> Control:
 	_shelf = PanelContainer.new()
 	_shelf.name = "WardrobeShelf"
+	_shelf.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(SHELF, 16, SHELF_EDGE), 12, 10))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	_shelf.add_child(column)
@@ -567,12 +522,10 @@ func render(model: Dictionary) -> void:
 	_retry.visible = bool(model.get("retry", false))
 	var shop := bool(model.get("shop", PollenSurfaces.shared().shop_visible()))
 	var tab := str(model.get("tab", "all"))
-	# The All items / Owned toggle's side: the tab itself, or on Orchard and Abilities the one remembered for them.
+	# The All items / Owned toggle's side: the tab itself, or on Abilities the one remembered for it.
 	var ownership := str(model.get("ownership", tab))
 	_tabs.all.visible = bool(model.get("all_items", shop))
 	_stays.visible = shop
-	var orchard := tab == "orchard"
-	if (LOOK_ORCHARD if orchard else LOOK_POLLEN) != _look: _set_look(LOOK_ORCHARD if orchard else LOOK_POLLEN)
 	for key: String in _tabs:
 		if key == ownership: _pill(_tabs[key], true)
 		else: _pill(_tabs[key], false)
@@ -582,7 +535,7 @@ func render(model: Dictionary) -> void:
 		_make_preview(SpiritLook.MINT if view == "friend" else SpiritLook.PEACH)
 	for key: String in _views: _switch_style(_views[key], key == view)
 	var by_id := {}
-	for entry: Dictionary in model.get("items", []) + model.get("sets", []) + model.get("reaction_entries", []): by_id[entry.id] = entry
+	for entry: Dictionary in model.get("items", []) + model.get("reaction_entries", []): by_id[entry.id] = entry
 	var ability_tab := tab == "abilities"
 	var talk_tab := tab == "talk"
 	var talk_on := bool(model.get("talk_on", false))
@@ -592,15 +545,11 @@ func render(model: Dictionary) -> void:
 	var talk: Dictionary = model.get("talk", {})
 	_answers.visible = not talk.is_empty()
 	if _answers.visible: _answers.show_answers(talk.answers, str(talk.picked), model.get("preview", {}))
-	_orchard.visible = orchard
-	_more.active = orchard
-	if orchard: _fit_orchard.call_deferred()
 	_abilities.visible = ability_tab
-	if orchard: _orchard.render(_model)
 	if ability_tab: _abilities.render(model.get("abilities_view", {}))
 	var featured: Array = (model.get("featured", []) as Array).filter(func(id: String) -> bool: return by_id.has(id)).map(func(id: String) -> Dictionary: return by_id[id])
 	var kind := str(model.get("kind", ""))
-	var reacting := kind == "reactions" and not orchard
+	var reacting := kind == "reactions"
 	var shown: Array = (model.get("items", []) as Array).filter(func(entry: Dictionary) -> bool: return in_tab(entry, tab) and (kind.is_empty() or Catalog.chip(entry.slot) == kind))
 	# An empty list shows the drawing (empty_state.gd) with its case's line:
 	# nothing owned, nothing in the shop, or no shop. Never while the status
@@ -610,26 +559,26 @@ func render(model: Dictionary) -> void:
 		empty = PlayerCopy.WARDROBE_NOTHING_EARNED if not shop else (PlayerCopy.WARDROBE_NOTHING_IN_SHOP if tab == "all" else PlayerCopy.WARDROBE_NOTHING_OWNED)
 	# Owned ends with Get more when the flow says so (model.more), after at least one owned card.
 	var more := bool(model.get("more", false)) and not shown.is_empty()
-	var key := var_to_str([featured, shown, model.get("kinds", []), kind, shop, empty, more, model.get("orchard", false), model.get("abilities_on", false), talk_on, view])
+	var key := var_to_str([featured, shown, model.get("kinds", []), kind, shop, empty, more, model.get("abilities_on", false), talk_on, view])
 	if kind != _shown_kind:
 		_shown_kind = kind
 		_scroll.scroll_vertical = 0
-	if ability_tab or orchard or talk_tab:
+	if ability_tab or talk_tab:
 		# The shop's own list under the shared tab row: only the shelf, the chips and this tab's cards show.
 		_cards_key = ""
-		var tabs_key := var_to_str([model.get("kinds", []), bool(model.get("orchard", false)), bool(model.get("abilities_on", false)), talk_on, tab, featured])
+		var tabs_key := var_to_str([model.get("kinds", []), bool(model.get("abilities_on", false)), talk_on, tab, featured])
 		if tabs_key != _tabs_key:
 			_tabs_key = tabs_key
 			_fill(_featured, featured, true)
-			_fill_kinds(model.get("kinds", []), "", bool(model.get("orchard", false)), bool(model.get("abilities_on", false)) or ability_tab, ability_tab, orchard, talk_on, talk_tab)
+			_fill_kinds(model.get("kinds", []), "", bool(model.get("abilities_on", false)) or ability_tab, ability_tab, talk_on, talk_tab)
 		else: _restyle(_featured)
 		_grid.visible = false
 		if is_instance_valid(_empty): _empty.visible = false
-	elif key != _cards_key and not orchard:
+	elif key != _cards_key:
 		_tabs_key = ""
 		_cards_key = key
 		_fill(_featured, featured, true)
-		_fill_kinds(model.get("kinds", []), kind, bool(model.get("orchard", false)), bool(model.get("abilities_on", false)), false, false, talk_on)
+		_fill_kinds(model.get("kinds", []), kind, bool(model.get("abilities_on", false)), false, talk_on)
 		_grid.tile = CARD_HEAD_SIZE if kind in HEAD_KINDS else CARD_SIZE
 		_fill(_grid, shown, false)
 		if more: _grid.add_child(_more_card(kind))
@@ -644,10 +593,6 @@ func render(model: Dictionary) -> void:
 	# This week's featured list shows on every shop tab (not Owned) whatever the chip, and hides only when it is empty.
 	_shelf.visible = shop and ownership != "owned" and not featured.is_empty() and not guide.visible
 	_show_selected(by_id.get(str(model.get("selected", "")), {}), shop, bool(model.get("buy_offline", false)), bool(model.get("fruits_blocked", false)))
-	if ability_tab or talk_tab:
-		action_button.visible = false
-		_record_play.visible = false
-		_record_download.visible = false
 	_show_action(model.get("action", {}))
 	if model.has("pip_name"): _name.text = str(model.pip_name)
 	_pose = model.get("pip_pose", {})
@@ -660,7 +605,7 @@ func render(model: Dictionary) -> void:
 	var playing := not str(records.get("playing", "")).is_empty()
 	if preview.has_method("show_record_player"): preview.show_record_player(playing, playing)
 	# The switches follow the picked item (a record), never the open tab: a skin picked from Featured on Records has none.
-	_record_row.visible = bool(records.get("switches", false)) and by_id.get(str(model.get("selected", "")), {}).get("slot", "") == Records.SLOT and not orchard
+	_record_row.visible = bool(records.get("switches", false)) and by_id.get(str(model.get("selected", "")), {}).get("slot", "") == Records.SLOT
 	for switch_key: String in _record_switches:
 		var toggle: CheckButton = _record_switches[switch_key]
 		var on := bool(records.get("home" if switch_key == Records.HOME_KEY else "menus", true))
@@ -683,7 +628,7 @@ func _update_dots(model: Dictionary, shop: bool, tab: String, kind: String, feat
 	var steps: Dictionary = UnreadSources.ability_ids(AbilityStore.shared(), scope.get_slice("|", 0), scope.get_slice("|", 1)) if not scope.is_empty() else {"ids": [], "ready": false}
 	var step_news: Array = [] if friend else marks.unseen(UnreadSources.ABILITIES, steps.ids, steps.ready)
 	if tab == "abilities": marks.glance(UnreadSources.ABILITIES, step_news)
-	elif tab != "orchard":
+	else:
 		for entry: Dictionary in featured + shown:
 			if str(entry.id) in unseen: marks.glance(UnreadSources.WARDROBE, [str(entry.id)])
 	var on_screen: Array = marks.glanced(UnreadSources.WARDROBE)
@@ -699,22 +644,14 @@ func _update_dots(model: Dictionary, shop: bool, tab: String, kind: String, feat
 		var name_of_kind := str(chip_button.name).trim_prefix("WardrobeKind_")
 		var has := false
 		match name_of_kind:
-			"orchard": has = elsewhere.any(func(entry: Dictionary) -> bool: return in_tab(entry, "orchard")) and tab != "orchard"
 			"abilities": has = not step_news.is_empty() and tab != "abilities"
 			Tabs.TALK: has = false
-			_: has = elsewhere.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == name_of_kind) and (name_of_kind != kind or tab == "abilities" or tab == "orchard")
+			_: has = elsewhere.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == name_of_kind) and (name_of_kind != kind or tab == "abilities")
 		UnreadDot.show_on(chip_button as Control, has)
 
-## Whether `entry` lists in `tab`: the Orchard lists what is sold for Fruits
-## (the records aside), Owned what is owned (either currency), All items the rest
-## (Pollen, earned and the records).
+## Whether `entry` lists in `tab`: Owned lists what is owned, every other tab everything.
 static func in_tab(entry: Dictionary, tab: String) -> bool:
-	var fruit: bool = entry.get("currency", "pollen") == "fruits"
-	# A record sells for Fruits but lists on its own chip: All items and Owned, never in the Orchard.
-	var record: bool = entry.get("slot", "") == Records.SLOT
-	if tab == "orchard": return fruit and not record
-	if tab == "owned": return bool(entry.get("owned", false))
-	return not fruit or record
+	return tab != "owned" or bool(entry.get("owned", false))
 
 ## The empty list's drawing with `line` under it, or none when `line` is empty.
 func _show_empty(line: String) -> void:
@@ -750,8 +687,6 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 	_hint.visible = true
 	var fruit: bool = entry.get("currency", "") == "fruits"
 	var record: bool = entry.get("slot", "") == Records.SLOT
-	var word := Orchard.tier_word(str(entry.get("tier", ""))) if fruit and not record else ""
-	_hint.text = PlayerCopy.ORCHARD_HINT % word.to_lower() if not word.is_empty() else PlayerCopy.WARDROBE_DRAG
 	_note.text = ""
 	_note.visible = false
 	if entry.is_empty(): return
@@ -770,10 +705,6 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 		return
 	if bool(entry.get("classic", false)) and bool(entry.worn):
 		# Classic is taken off by wearing another resting face.
-		action_button.visible = false
-		return
-	if bool(entry.owned) and bool(entry.get("set", false)):
-		# A set is worn piece by piece.
 		action_button.visible = false
 		return
 	if bool(entry.owned):
@@ -869,16 +800,15 @@ func _restyle(box: Container) -> void:
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			card.add_theme_stylebox_override(state, TierFrame.style(tier, 16, on or state in ["pressed", "hover_pressed"]))
 
-func _fill_kinds(kinds: Array, picked: String, orchard: bool = false, abilities: bool = false, abilities_picked: bool = false, orchard_picked: bool = false, talk: bool = false, talk_picked_: bool = false) -> void:
+func _fill_kinds(kinds: Array, picked: String, abilities: bool = false, abilities_picked: bool = false, talk: bool = false, talk_picked_: bool = false) -> void:
 	for child: Node in _kinds.get_children():
 		_kinds.remove_child(child)
 		child.queue_free()
 	# One list for every view's row (wardrobe_tabs.gd).
-	var tabs := Tabs.list(kinds, orchard, abilities, talk)
+	var tabs := Tabs.list(kinds, abilities, talk)
 	_kinds.visible = tabs.size() > 1
 	for tab: String in tabs:
 		match tab:
-			Tabs.ORCHARD: _kinds.add_child(_orchard_chip(orchard_picked))
 			Tabs.ABILITIES: _kinds.add_child(_abilities_chip(abilities_picked))
 			Tabs.TALK: _kinds.add_child(_talk_chip(talk_picked_))
 			_: _kinds.add_child(_kind_button(tab, picked))
@@ -891,30 +821,10 @@ func _kind_button(kind: Variant, picked: String) -> Button:
 	button.add_theme_font_size_override("font_size", TAB_FONT)
 	var chosen: bool = kind == picked
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var fill: Color = _look.pick if chosen else (_look.chip if state in ["normal", "focus"] else Color(_look.chip).darkened(0.06))
+		var fill: Color = INK if chosen else (CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06))
 		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), TAB_PAD, 6))
-		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, _look.pick_ink if chosen else _look.ink)
+		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM if chosen else INK)
 	button.pressed.connect(func() -> void: kind_chosen.emit(str(kind)))
-	return button
-
-## The slot chips' last one while Fruits show: the Fruit and "Orchard", opening the Orchard.
-func _orchard_chip(chosen: bool = false) -> Button:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
-	row.add_child(CurrencyMark.beside("fruits", TAB_FONT))
-	row.add_child(ShopKit.text(PlayerCopy.ORCHARD_TAB, TAB_FONT, _look.pick_ink if chosen else _look.ink))
-	var button := ShopKit.content_button(row, 40)
-	# As narrow as the other chips: the Fruit and the word plus the chips' padding, measured in the tree
-	# (content_button's own width is measured before the theme applies, too wide for one line of eight).
-	var fit := func() -> void: button.custom_minimum_size.x = row.get_combined_minimum_size().x + TAB_PAD * 2
-	fit.call()
-	row.minimum_size_changed.connect(fit)
-	button.name = "WardrobeKind_orchard"
-	button.accessibility_name = PlayerCopy.ORCHARD_TAB
-	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var fill: Color = _look.pick if chosen else (_look.chip if state in ["normal", "focus"] else Color(_look.chip).darkened(0.06))
-		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), TAB_PAD, 6))
-	button.pressed.connect(func() -> void: tab_chosen.emit("orchard"))
 	return button
 
 ## The slot chips' last one while abilities show: "Abilities", opening that tab.
@@ -925,9 +835,9 @@ func _abilities_chip(chosen: bool = false) -> Button:
 	button.custom_minimum_size = Vector2(0, 40)
 	button.add_theme_font_size_override("font_size", TAB_FONT)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var fill: Color = _look.pick if chosen else (_look.chip if state in ["normal", "focus"] else Color(_look.chip).darkened(0.06))
+		var fill: Color = INK if chosen else (CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06))
 		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), TAB_PAD, 6))
-		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, _look.pick_ink if chosen else _look.ink)
+		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM if chosen else INK)
 	button.pressed.connect(func() -> void: tab_chosen.emit("abilities"))
 	return button
 
@@ -958,7 +868,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 	card.toggle_mode = true
 	card.set_pressed_no_signal(picked)
 	card.accessibility_name = str(entry.name)
-	var tier := str(entry.tier)
+	var tier := "common" if entry.slot == Records.SLOT else str(entry.tier)
 	card.set_meta("item_id", str(entry.id))
 	card.set_meta("tier", tier)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
@@ -1036,10 +946,9 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 		title.clip_text = true
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_row.add_child(title)
-	# An Orchard item (in Owned) has its Orchard word; the Pollen tiers their mark and word.
+	# Every item wears its tier's mark and word; a record's card keeps the plain frame and none.
 	var tier_mark: Control = null
 	if record: pass
-	elif not small and entry.get("currency", "") == "fruits": tier_mark = ShopKit.text(Orchard.tier_word(tier).to_upper(), ShopKit.tile_text(11), INK_SOFT, ShopKit.bold_font())
 	elif not small: tier_mark = TierFrame.label(tier, ShopKit.tile_text(11), ShopKit.bold_font())
 	# A Hat, Leaf or Face card is narrow too: its name gets the whole line and the tier sits under it.
 	if tier_mark != null and head_card: column.add_child(tier_mark)
@@ -1115,9 +1024,9 @@ static func _lock_chip() -> Control:
 ## A tab: the picked one is a mint pill, the others plain words.
 func _pill(button: Button, picked: bool) -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var fill: Color = _look.pill if picked else (Color.TRANSPARENT if state in ["normal", "focus"] else _look.chip)
+		var fill: Color = MINT if picked else (Color.TRANSPARENT if state in ["normal", "focus"] else CHIP)
 		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 14), 16, 6))
-		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, _look.pill_ink if picked else _look.soft)
+		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, INK if picked else INK_SOFT)
 
 ## A part of the pip switch: picked is mint on the dark panel.
 func _switch_style(button: Button, picked: bool) -> void:
@@ -1216,36 +1125,3 @@ class Sparkle extends Control:
 			var angle := -PI * 0.5 + TAU * index / 8.0
 			points.append(c + Vector2(cos(angle), sin(angle)) * reach)
 		draw_colored_polygon(points, Color("3f8f68"))
-
-## The Orchard's scroll cue: a fade into the panel's plum and a small chevron at the bottom of the scroll while more lies
-## below, nothing once the end shows. It never takes a tap.
-class MoreFade extends Control:
-	const HEIGHT := 44.0
-	var _scroll: ScrollContainer
-	## On while the Orchard shows (the plum fade would be wrong on the cream shop).
-	var active := false:
-		set(value):
-			active = value
-			queue_redraw()
-
-	func _init(scroll: ScrollContainer) -> void:
-		_scroll = scroll
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var bar := scroll.get_v_scroll_bar()
-		bar.value_changed.connect(func(_value: float) -> void: queue_redraw())
-		bar.changed.connect(queue_redraw)
-		scroll.resized.connect(queue_redraw)
-
-	func more() -> bool:
-		var bar := _scroll.get_v_scroll_bar()
-		return active and _scroll.is_visible_in_tree() and bar.max_value - bar.page > _scroll.scroll_vertical + 1.0
-
-	func _draw() -> void:
-		if not more(): return
-		var deep := OrchardSurface.DEEP
-		var base := size.y - Orchard.RING_ROOM
-		for step in range(int(HEIGHT)):
-			var alpha := float(step + 1) / HEIGHT
-			draw_line(Vector2(Orchard.RING_ROOM, base - HEIGHT + step), Vector2(size.x - Orchard.RING_ROOM, base - HEIGHT + step), Color(deep, alpha * 0.9))
-		var mid := Vector2(size.x * 0.5, base - 14.0)
-		draw_polyline(PackedVector2Array([mid + Vector2(-10, -4), mid + Vector2(0, 5), mid + Vector2(10, -4)]), OrchardSurface.PEACH, 3.0, true)
