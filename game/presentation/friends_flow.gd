@@ -330,7 +330,10 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 		page.pick_talk = func(mood: String) -> bool: return Personality.save(host.get("settings_flow"), mood)
 		page.id_text = _own_code(own)
 		# The friends list answers after launch: the code then fills in on the open page, never the raw player id first.
-		if own.view().is_empty(): own.page_read.connect(_fill_own_code.bind(page, own), CONNECT_ONE_SHOT)
+		if own.view().is_empty():
+			# A page opened before the list answered left its own wait behind: this page takes its place.
+			if own.page_read.is_connected(_fill_own_code): own.page_read.disconnect(_fill_own_code)
+			own.page_read.connect(_fill_own_code.bind(page, own), CONNECT_ONE_SHOT)
 		page.share_id = _share_my_id
 		page.change_outfit = host._change_outfit_from_profile
 	elif not row.is_empty():

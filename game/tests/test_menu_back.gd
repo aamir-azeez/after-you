@@ -118,7 +118,7 @@ func _profile_outfit() -> void:
 	app._back_on_screen()
 	for _frame in 4: await process_frame
 	var page: Variant = app.friends_flow._profile_page
-	_check(app.friends_flow.is_open() and is_instance_valid(page) and page._tab == "outfit", "Back from the Wardrobe comes to the profile it was opened from")
+	_check(app.friends_flow.is_open() and is_instance_valid(page) and page._tab == "outfit", "Back from the Wardrobe comes to the profile it was opened from: %s %s %s %s %s" % [app.mode, _screen(), app.friends_flow.is_open(), page, page._tab if is_instance_valid(page) else ""])
 	app._show_home()
 	await process_frame
 
