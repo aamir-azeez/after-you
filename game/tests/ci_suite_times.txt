@@ -544,7 +544,8 @@ step_seats 15.8
 sticker_maker 8.8
 stone_hops 2
 store_loading_feedback 11.4
-story_film_clipping 129
+story_film_clipping 90
+story_film_clipping_2 110
 story_films 105
 story_layer 16
 story_level_talk 40

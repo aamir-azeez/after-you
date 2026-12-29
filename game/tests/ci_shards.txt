@@ -604,6 +604,7 @@ sticker_maker 1
 stone_hops 1
 store_loading_feedback 2
 story_film_clipping 3
+story_film_clipping_2 3
 story_films 2
 story_layer 2
 story_level_talk 1

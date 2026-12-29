@@ -4,7 +4,7 @@ extends "res://tests/test_film_props.gd"
 ## talk, played in its level from where the pips stand then (tests/film_clips.gd says how it looks, and where a scene names what
 ## is meant to touch). An ending is walked by either pip in either part.
 ##
-## AY_FILM_KEYS=a,b limits the levels.
+## AY_FILM_KEYS=a,b limits the levels; AY_FILM_PART=1/2 plays every other one, 2/2 the rest.
 const FilmClips = preload("res://tests/film_clips.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
@@ -23,13 +23,16 @@ func _run() -> void:
 	StaticBatch.enabled = false
 	await _floor_rule()
 	var only := OS.get_environment("AY_FILM_KEYS")
-	for key: String in Registry.keys():
+	var part := OS.get_environment("AY_FILM_PART").split("/", false)
+	var keys: Array = Registry.keys()
+	if part.size() == 2: keys = range(int(part[0]) - 1, keys.size(), int(part[1])).map(func(index: int) -> String: return keys[index])
+	for key: String in keys:
 		var began := Time.get_ticks_msec()
 		if only.is_empty() or key in only.split(","): await _level(key)
 		if seen.has(key): print("%s: %.1f s" % [key, (Time.get_ticks_msec() - began) / 1000.0])
 	# A run that found nothing to play proves nothing.
 	for kind: String in looked:
-		if kind == "ending" or (only.is_empty() and Index.story_on()): _check(looked[kind] > 0, "no scene of the kind '%s' was played" % kind)
+		if kind == "ending" or (only.is_empty() and Index.story_on() and (part.is_empty() or kind == "in a talk")): _check(looked[kind] > 0, "no scene of the kind '%s' was played" % kind)
 	print("FILM CLIPPING: %d scenes (%s), %d checks, %d failures" % [looked.values().reduce(func(all: int, some: int) -> int: return all + some, 0), ", ".join(looked.keys().map(func(kind: String) -> String: return "%d %s" % [looked[kind], kind])), checks, failures])
 	quit(1 if failures else 0)
 
