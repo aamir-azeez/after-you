@@ -28,6 +28,8 @@ const ROPE_TAN := Color("c9b48a")
 const ROPE_PALE := Color("d1b98c")
 const BRASS := Color("b8914f")
 const STONE := Color("a8947a")
+## The painted grip of a crank to be found and fitted (the lost winch handle, the well's windlass): bright, so it shows from across a level.
+const GRIP := Color("d9573f")
 ## A machine's painted marks (a valve's dial ticks, its arrow).
 const MARK := Color("f3e6c8")
 ## A house's timber floor, frame, plaster, window glass and painted shutter

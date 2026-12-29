@@ -31,7 +31,7 @@ const DATA := {
 		"cabbage_back": {"on": "BackBed", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cabbage", "size": 0.8}, "at": [-0.02, 0.109, 0]},
 		"cabbage_back_left": {"on": "BackBed", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cabbage", "size": 0.88}, "at": [-0.52, 0.109, 0]},
 		"cabbage_back_right": {"on": "BackBed", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cabbage", "size": 0.84}, "at": [0.49, 0.109, 0]},
-		"frog": {"on": "motion:bucket", "spec": {"kind": "story_bit", "model": "keepsake_fog_lantern", "part": "marsh_frog", "name": "WellFrog", "size": 1.35, "colors": {"frog": "7fa36a", "eye": "3a2e2a"}}, "at": [-0.3, 0.2, 0.22]},
+		"frog": {"on": "WellRim", "spec": {"kind": "story_bit", "model": "frog", "name": "WellFrog", "size": 1.25, "lively": {"move": "turn", "angle": 0.4, "rate": 0.5, "near": 1.2, "again": 5.0}}, "at": [-0.52, 0.24, 0.62]},
 	},
 	"places": {
 		"well_1": {"on": "pad:bucket-rope"},

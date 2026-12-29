@@ -20,14 +20,17 @@ const COLORS := {"base": Color("5f4a38"), "post": Color("8b6a4c"), "brass": Colo
 const STANDS := &"stands_about"
 const REACH := 0.06
 const REACHES := &"stands_reach"
+## A post of a gate too narrow to swerve in: the way to the gate's other post (its own space, m).
+const GAP := &"stands_gap"
 ## Unlit: warm glass that will shine, and a dark lens that will catch.
 const BULB := Color("efe3bd")
 const LENS := Color("33506e")
 
-## `foot` stands about from now on.
-static func stands(foot: Node3D, reach := REACH) -> void:
+## `foot` stands about from now on, `gap` from the other post of its narrow gate when it has one.
+static func stands(foot: Node3D, reach := REACH, gap := Vector3.ZERO) -> void:
 	foot.add_to_group(STANDS)
 	foot.set_meta(REACHES, reach)
+	if gap != Vector3.ZERO: foot.set_meta(GAP, gap)
 
 ## `shaft` 1 m part of MODEL stretched from `low` to `high` over `at`'s spot.
 static func shaft(at: Vector3, low: float, high: float, colors: Dictionary, parent: Node3D) -> void:

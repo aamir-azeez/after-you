@@ -1426,7 +1426,11 @@ func _posts() -> Array:
 	var found: Array = []
 	for piece: RefCounted in pad_pieces.values(): found.append_array(piece.winches())
 	for piece: RefCounted in goal_pieces.values(): found.append_array(piece.posts())
-	for foot: Node3D in _feet(): found.append([to_local(foot.global_position), foot.get_meta(LightPosts.REACHES)])
+	for foot: Node3D in _feet():
+		var stand := [to_local(foot.global_position), foot.get_meta(LightPosts.REACHES)]
+		var gap: Vector3 = global_basis.inverse() * (foot.global_basis * (foot.get_meta(LightPosts.GAP, Vector3.ZERO) as Vector3))
+		if gap != Vector3.ZERO: stand.append_array([Vector2.ZERO, Vector2(gap.x, gap.z)])
+		found.append(stand)
 	return found
 
 ## What stands about here with nothing in the level's data to say so (kit/pieces/light_posts.gd).
@@ -2591,6 +2595,7 @@ func _seat_riders() -> void:
 		var rider := Props.build(row.spec, on, 0.0, bool(dressing.get("lit", true)))
 		rider.position += Vector3(float(row.at[0]), float(row.at[1]), float(row.at[2]))
 		rider.set_meta(&"rider", id)
+		pip_life.enliven(rider)
 		if str(row.spec.kind) in Props.InkCircle.PRINTS: Props.InkCircle.stamp(rider, on)
 
 ## A firefly is a tiny four-sided bead (8 triangles; the shared sphere has 288, and 44 of them were a fifth of a frame's triangles).

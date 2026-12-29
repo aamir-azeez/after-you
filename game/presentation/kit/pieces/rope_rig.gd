@@ -9,7 +9,9 @@ extends RefCounted
 ## (along, up, side, droop) -> deck-space point: kit/pieces/deck.gd lays them taut; taut_bridge.gd
 ## gives the hung, half-pulled or raised ones, so every rope follows the planks as they unroll.
 ## rig = {across_x, low, high (m along the crossing), reach (m, the ropes' distance from the middle),
-## rail, foot (m over the walk), strands: [m along], colors: {hand, foot, strand}}.
+## rail, foot (m over the walk), strands: [m along], colors: {hand, foot, strand}}, and maybe ties: {side (-1 or 1): where that
+## side's hand rope is made fast at the high end (deck space)}: it leaves the planks' line for it over the last TIE_RUN,
+## its uprights' tops with it, and none hangs within TIE_CLEAR of that post.
 const HAND := 0.024
 const FOOT := 0.012
 const UPRIGHT := 0.011
@@ -24,6 +26,8 @@ const RINGS_LEAST := 8
 ## it is a rope, not a rail. The uprights tie it where it does not sag.
 const SAG_SHARE := 0.06
 const SAG_MOST := 0.05
+const TIE_RUN := 1.1
+const TIE_CLEAR := 0.2
 ## A rounded end: two rings shrinking to a point.
 const CAPS := [[0.5, 0.87], [0.87, 0.5]]
 
@@ -56,13 +60,15 @@ static func build(rig: Dictionary, place: Callable, mesh: ArrayMesh) -> ArrayMes
 		var reach := float(side) * float(rig.reach)
 		var hand := PackedVector3Array()
 		var foot := PackedVector3Array()
+		var tie: Vector3 = rig.get("ties", {}).get(side, _end(rig, reach)) - _end(rig, reach)
 		for point: Array in sampled:
-			hand.append(place.call(point[0], float(rig.rail) - float(point[1]), reach, 1.0))
+			hand.append(place.call(point[0], float(rig.rail) - float(point[1]), reach, 1.0) + tie * _tied(point[0], high))
 			foot.append(place.call(point[0], rig.foot, reach, 0.0))
 		_tube(data, hand, lateral, HAND, SIDES, rig.colors.hand, true)
 		_tube(data, foot, lateral, FOOT, UPRIGHT_SIDES, rig.colors.foot, true)
 		for along: float in rig.strands:
-			var line := PackedVector3Array([place.call(along, rig.foot, reach, 0.0), place.call(along, rig.rail, reach, 1.0)])
+			if tie != Vector3.ZERO and along > high - TIE_CLEAR: continue
+			var line := PackedVector3Array([place.call(along, rig.foot, reach, 0.0), place.call(along, rig.rail, reach, 1.0) + tie * _tied(along, high)])
 			_tube(data, line, lateral, UPRIGHT, UPRIGHT_SIDES, rig.colors.strand, false)
 	mesh.clear_surfaces()
 	var arrays := []
@@ -73,6 +79,14 @@ static func build(rig: Dictionary, place: Callable, mesh: ArrayMesh) -> ArrayMes
 	arrays[Mesh.ARRAY_INDEX] = data.index
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+## Where a hand rope ends at the high end on the planks' own line (deck space).
+static func _end(rig: Dictionary, reach: float) -> Vector3:
+	return laid(rig.across_x).call(rig.high, rig.rail, reach, 1.0)
+
+## How far a tied hand rope has gone over to its tie at `along` (0 to 1), eased out of the planks' line.
+static func _tied(along: float, high: float) -> float:
+	return pow(clampf((along - high) / TIE_RUN + 1.0, 0.0, 1.0), 2.0)
 
 ## Appends a tube of `radius` along `points` (every point in one plane with `lateral` its normal) to `data`.
 static func _tube(data: Dictionary, points: PackedVector3Array, lateral: Vector3, radius: float, sides: int, color: Color, rounded: bool) -> void:

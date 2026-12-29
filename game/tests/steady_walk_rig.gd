@@ -33,9 +33,9 @@ func close() -> void:
 	game.queue_free()
 	await tree.process_frame
 
-## Puts the pip down at `at` (cm) on floor `surface` and lets it come to rest there.
-func put(at: Vector2i, surface: String) -> void:
-	game.sim._players[slot] = {"x": at.x, "z": at.y, "height": _height(surface), "surface_id": surface}
+## Puts the pip down at `at` (cm) on floor `surface`, `height` cm up on a sloping one, and lets it come to rest there.
+func put(at: Vector2i, surface: String, height: int = -1) -> void:
+	game.sim._players[slot] = {"x": at.x, "z": at.y, "height": height if height >= 0 else _height(surface), "surface_id": surface}
 	game.world.present(game.sim.snapshot(), true)
 	walk(Vector2.ZERO, 40)
 

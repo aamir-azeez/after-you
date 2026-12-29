@@ -16,10 +16,14 @@ const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const Fog = preload("res://presentation/kit/fog.gd")
+const Props = preload("res://presentation/kit/props.gd")
 const MODEL := "res://assets/models/keepsake_fog_lantern.glb"
+## The one frog, the Wishing Well's too, in its own colours (Props.BIT_COLORS).
+const FROG_MODEL := "res://assets/models/frog.glb"
+const FROG_SIZE := 0.9
 const COLORS := {"bank": Color("8a9a72"), "water": P.WATER, "pad": Color("7fae6a"), "reed": P.LEAF, "reed_head": P.POT,
 	"plank": P.PLANK, "post": P.POST, "wood": P.WOOD, "iron": P.SLATE_DARK, "lamp": P.LAMP_OFF, "trim": P.PEACH,
-	"frog": Color("8fbf6a"), "eye": P.SNOW, "stone": P.STONE_LIGHT, "mint": P.MINT, "mint_deep": P.MINT_DEEP,
+	"stone": P.STONE_LIGHT, "mint": P.MINT, "mint_deep": P.MINT_DEEP,
 	"rope": Color("d1b98c"), "glass": P.GLASS}
 ## The model's measures (keepsake_fog_lantern.py): the pond and its bank's
 ## outer edge, the water, the boardwalk's planks' top and its ends, the post,
@@ -33,6 +37,7 @@ const WALK_SHORE := 1.55
 const POST := Vector3(-0.5, 0, -0.32)
 const LAMP := Vector3(0.05, 1.82, -0.32)
 const FROG := Vector3(0.66, WATER + 0.12, -0.86)
+const STONE_TOP := WATER + 0.105
 const PAD := Vector3(0.32, WATER + 0.03, -0.9)
 const RAFT := Vector3(0.55, WATER, 0.05)
 const RAFT_OUT := Vector3(0.6, WATER, -0.08)
@@ -87,7 +92,9 @@ func _on_pond(root: Node3D, part: String, label: String) -> Node3D:
 func _frog(root: Node3D) -> Node3D:
 	var pivot := P.pivot(root, POND, "Frog")
 	var turn := P.pivot(pivot, FROG - POND, "Turn")
-	Models.moving(MODEL, "marsh_frog", COLORS, turn).position -= FROG
+	var frog := Models.moving(FROG_MODEL, "frog", Props.BIT_COLORS, turn)
+	frog.scale = Vector3.ONE * FROG_SIZE
+	frog.position.y = STONE_TOP - FROG.y
 	return pivot
 
 ## The mist: long flat blots of the marsh's own haze lying low over the water,
