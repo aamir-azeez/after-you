@@ -330,6 +330,8 @@ func _build_well(island: Dictionary) -> void:
 	colors["cap"] = STONE_LIGHT.lightened(CAP_LIGHTER)
 	var top := Models.still(WELL_MODEL, "shaft_top", colors, w.terrain, false)
 	top.position = well.position + Vector3(0, w._surface_height("cliff"), 0)
+	for each: Dictionary in w.chapter_definition.get("islands", []):
+		if str(each.id) == "cliff": top.set_meta("bounds", each.rect_cm.duplicate())
 	w._upper_islands.append(top)
 	ContactShadows.ground_cm(w.terrain, [island.rect_cm], 0.0, false)
 	w._surface_built(island, well)
@@ -350,7 +352,7 @@ func build_bucket(pad: Dictionary) -> void:
 	var middle := _well_middle()
 	var top: float = w._surface_height("cliff")
 	_bucket_pad = str(pad.id)
-	_bucket = BucketPad.hang(middle, at, top, w.terrain, {"id": _bucket_pad, "owner": str(pad.get("owner_slot", ""))})
+	_bucket = BucketPad.hang(middle, at, float(pad.radius_cm) / 100.0, top, w.terrain, {"id": _bucket_pad, "owner": str(pad.get("owner_slot", ""))})
 	w.pad_pieces[pad.id] = _bucket
 	w._physical_pads[pad.id] = _bucket.rim
 	w.mark_sound("motion:bucket", _bucket.tub())

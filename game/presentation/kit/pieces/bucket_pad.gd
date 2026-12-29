@@ -31,15 +31,15 @@ var _to := Vector3.ZERO
 
 ## The tub with its boards' middle over `middle` (on the pit's floor), for the pad at `pad_at`; its windlass on the
 ## cliff's top, `top` high over it (all in `parent`'s space, m).
-static func hang(middle: Vector3, pad_at: Vector3, top: float, parent: Node3D, options: Dictionary = {}) -> RefCounted:
+static func hang(middle: Vector3, pad_at: Vector3, radius_m: float, top: float, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/bucket_pad.gd").new()
-	piece._hang(middle, pad_at, Vector3(middle.x, top, middle.z), parent, options)
+	piece._hang(middle, pad_at, radius_m, Vector3(middle.x, top, middle.z), parent, options)
 	return piece
 
-func _hang(middle: Vector3, pad_at: Vector3, cliff: Vector3, parent: Node3D, options: Dictionary) -> void:
+func _hang(middle: Vector3, pad_at: Vector3, radius_m: float, cliff: Vector3, parent: Node3D, options: Dictionary) -> void:
 	style = "bucket"
 	at = pad_at
-	radius = FLOOR
+	radius = radius_m
 	_root("RopeBucket_" + str(options.get("id", "")), middle, parent, false)
 	anchor = root
 	root.add_to_group(FOOTING_GROUP)
@@ -81,8 +81,11 @@ func set_held(on: bool, _immediate: bool = false) -> void:
 func top() -> float:
 	return _dish.position.y
 
+## Its boards lift whoever is over them, round as they are and short of the way in's first planks.
 func footing(point: Vector3) -> float:
-	return 0.0 if root.to_local(point).x > NOTCH else super.footing(point)
+	var local := root.to_local(point)
+	if not root.is_visible_in_tree() or local.x > NOTCH or Vector2(local.x, local.z).length() > FLOOR: return 0.0
+	return top() - local.y if local.y >= top() - FOOTING_UNDER and local.y < top() else 0.0
 
 ## The part that sinks, for what rides on it.
 func tub() -> Node3D:

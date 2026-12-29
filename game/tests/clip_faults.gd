@@ -272,6 +272,25 @@ static func contains(s: Dictionary, point: Vector3) -> bool:
 	var d: Vector3 = point - (s.c as Vector3)
 	return absf(d.dot(s.u[0])) <= float(s.h.x) and absf(d.dot(s.u[1])) <= float(s.h.y) and absf(d.dot(s.u[2])) <= float(s.h.z)
 
+## Whether `point` lies in what solid `s` is made of: a model's own skin says so, so nobody in a hollow one (a bucket, a
+## bail's arch) is inside it. Up from `point` the first face met is seen from behind when `point` is within.
+static func within(s: Dictionary, point: Vector3) -> bool:
+	if not contains(s, point): return false
+	if not bool(s.soft): return true
+	var mesh: Mesh = (s.node as MeshInstance3D).mesh
+	if not _skins.has(mesh): _skins[mesh] = [mesh.generate_triangle_mesh(), mesh.get_faces()]
+	var skin: TriangleMesh = _skins[mesh][0]
+	if skin == null: return true
+	var back := (s.xf as Transform3D).affine_inverse()
+	var up := (back.basis * Vector3.UP).normalized()
+	var hit := skin.intersect_ray(back * point, up)
+	if hit.is_empty(): return false
+	# The hit's own normal always looks back at the ray, so the face's corners say which way it looks.
+	var faces: PackedVector3Array = _skins[mesh][1]
+	var first := int(hit.face_index) * 3
+	return Plane(faces[first], faces[first + 1], faces[first + 2]).normal.dot(up) > 0.0
+static var _skins: Dictionary = {}
+
 ## Whether `p` stands in `ground` from above: its bottom sinks no more than PLANT
 ## into it, and it rises over it.
 static func planted(p: Dictionary, ground: Dictionary) -> bool:
@@ -322,7 +341,7 @@ static func pip_faults(at: Vector3, list: Array) -> Array:
 		if s_lo.x > hi.x or s_hi.x < lo.x or s_lo.y > hi.y or s_hi.y < lo.y or s_lo.z > hi.z or s_hi.z < lo.z: continue
 		var inside := 0
 		for point: Vector3 in points:
-			if contains(solid, point): inside += 1
+			if within(solid, point): inside += 1
 		var share := float(inside) / float(points.size())
 		if share >= PIP_SHARE: found.append({"solid": solid, "share": share})
 	return found
@@ -343,7 +362,7 @@ static func covered_marks(world: Node3D, list: Array) -> Array:
 		for solid: Dictionary in list:
 			var covered := 0
 			for point: Vector3 in points:
-				if contains(solid, point): covered += 1
+				if within(solid, point): covered += 1
 			if covered >= 3: found.append({"mark": str(icon.name), "solid": solid, "points": covered})
 	return found
 
