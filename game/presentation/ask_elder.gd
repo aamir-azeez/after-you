@@ -15,6 +15,7 @@ const CastNames = preload("res://services/cast_names.gd")
 const LevelWords = preload("res://services/level_words.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ELDER := "elder"
 
 ## The level (relay_preview.gd).
