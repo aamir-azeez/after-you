@@ -70,7 +70,7 @@ const DATA := {
 		{"do": "talk", "id": "before_ending"},
 		{"do": "camera", "at": [0.25, 0.95, 0.0], "size": 1.7, "time": 0.9},
 		{"do": "wait", "time": 0.6},
-		{"do": "prop", "id": "rider", "to": IN_BAG, "time": 0.5, "arc": 0.3},
+		{"do": "prop", "id": "rider", "to": IN_BAG, "time": 0.5, "arc": 0.2},
 		{"do": "sound", "cue": "ending_puff"},
 		{"do": "wait", "time": 0.5},
 		{"do": "prop", "id": "rider", "show": false},

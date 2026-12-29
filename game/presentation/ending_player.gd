@@ -1488,7 +1488,8 @@ func _kit_prop(id: String, spec: Dictionary) -> Node3D:
 	return holder
 
 ## A model prop (EndingScene: shape "model"): the part as one painted mesh,
-## its own see-through copy of the palette look when it fades.
+## a glowing one in a see-through copy of the palette look when it fades. Any other fades the shared way and is solid while
+## it is whole, so its near side hides its far side.
 func _model_prop(id: String, spec: Dictionary) -> Node3D:
 	# The shared set of small props has colours of its own, a prop's go over them.
 	var colors: Dictionary = StoryBits.COLORS.duplicate() if str(spec.model) == StoryBits.MODEL else {}
@@ -1500,13 +1501,13 @@ func _model_prop(id: String, spec: Dictionary) -> Node3D:
 	_root.add_child(holder)
 	var node := Models.moving(str(spec.model), str(spec.part), colors, holder, false)
 	var glows := float(spec.get("glow", 0.0)) > 0.0
-	if glows or _fades(id, spec):
+	if _fades(id, spec) and not glows: _item_fades[id] = Fade.new(holder)
+	if glows:
 		var material := (node.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
 		material.remove_meta(Primitives.SHARED_META)
-		if glows:
-			material.emission_enabled = true
-			material.emission = Color(str(spec.get("glow_color", "ffffff")))
-			material.emission_energy_multiplier = float(spec.glow)
+		material.emission_enabled = true
+		material.emission = Color(str(spec.get("glow_color", "ffffff")))
+		material.emission_energy_multiplier = float(spec.glow)
 		if _fades(id, spec):
 			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			_materials[id] = material

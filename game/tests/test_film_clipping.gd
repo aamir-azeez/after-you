@@ -11,8 +11,7 @@ const LevelTalk = preload("res://presentation/level_talk.gd")
 const TalkStock = preload("res://presentation/talk/talk_stock.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 ## Scenes being mended on branches of their own: what is found in them is printed and fails nothing. Take one off as its mend lands.
-const OPEN := ["rolling_film_0", "rolling_film_1", "rolling_film_2", "house_film_0", "conservatory_film_1", "conservatory_film_2",
-	"well_film_1", "well_film_2"]
+const OPEN := ["rolling_film_0", "rolling_film_1", "rolling_film_2", "house_film_0", "conservatory_film_1", "conservatory_film_2"]
 ## The script's names for the two pips (services/talk_script.gd).
 const SLOTS := {"orange": "p0", "blue": "p1"}
 

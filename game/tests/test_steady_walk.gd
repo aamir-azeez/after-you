@@ -13,6 +13,7 @@ func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	_rule()
+	_carried_along()
 	_flights()
 	await _edge()
 	await _wall()
@@ -35,6 +36,28 @@ func _faces_stick(rows: Array, what: String) -> void:
 func _calm(rows: Array, what: String) -> void:
 	var wobbly := rows.filter(func(row: Dictionary) -> bool: return row.wobble != Vector3.ZERO or row.bump)
 	_check(wobbly.is_empty(), "%s: no wobble and no bump\n%s" % [what, Rig.table(wobbly)])
+
+## A pip standing on a raft or a lift that went on under it stands: only one on its way somewhere has the posts looked up.
+class Rider extends "res://presentation/island_world.gd":
+	var asked := 0
+	func _posts() -> Array:
+		asked += 1
+		return []
+
+func _carried_along() -> void:
+	var world := Rider.new()
+	var pip := Node3D.new()
+	world.actors = {"p0": pip}
+	world.actor_targets = {"p0": Vector3(1.0, 0.0, 0.0)}
+	world._rides = {"p0": Vector3(0.0, 0.5, 2.0)}
+	pip.position = Vector3(1.0, 0.5, 2.0)
+	world._standing()
+	_check(world.asked == 0, "A pip carried along by what it stands on is not on its way")
+	pip.position.x = 0.6
+	world._standing()
+	_check(world.asked == 1, "one that walks on it is")
+	pip.free()
+	world.free()
 
 ## The shared rule in ticks: a hold, its repeat, a landing.
 func _rule() -> void:
