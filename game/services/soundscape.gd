@@ -104,6 +104,9 @@ var music_covered := false
 ## the idle place), kept so a screen with no world plays where you came from.
 var _music_place := ""
 var ambience: AudioStreamPlayer
+## The level the ambience sits at or is gliding to (_level_ambience).
+var _ambience_db := float(SoundCues.LOOPS.ambience.rest_db)
+var _ambience_glide: Tween
 var voices: Array[AudioStreamPlayer] = []
 var next_voice := 0
 const FOOTSTEPS: Array = SoundCues.FOOTSTEPS.clips
@@ -260,7 +263,7 @@ func _ready() -> void:
 		bed_voices.append(voice)
 	ambience = AudioStreamPlayer.new()
 	ambience.stream = _looped_clip("ambience")
-	ambience.volume_db = float(SoundCues.LOOPS.ambience.db)
+	ambience.volume_db = _ambience_db
 	ambience.bus = AudioMix.AMBIENCE
 	add_child(ambience)
 	_world_check = Timer.new()
@@ -1232,7 +1235,9 @@ func _sync_music() -> void:
 	_music_gap.stop()
 	if old != null: _fade_music(old, SILENT_DB, instant, true)
 	_note_record()
-	if path.is_empty(): return
+	if path.is_empty():
+		_level_ambience()
+		return
 	# The place's track last heard resumes at its next section; a new place starts its first track at 0.
 	var file := path
 	if _music_section_path == partner_of(path):
@@ -1275,6 +1280,21 @@ func record_playing() -> String:
 func music_sounding() -> bool:
 	return not music_path.is_empty() and is_instance_valid(_music_voice) and _music_voice.playing and (_music_gap == null or _music_gap.is_stopped())
 
+## The ambience sits low under sounding music and comes up while there is none. Called where
+## music starts or stops; an unchanged level leaves a glide already on its way alone.
+func _level_ambience() -> void:
+	var mix: Dictionary = SoundCues.LOOPS.ambience
+	var sounding := music_sounding()
+	var db := float(mix.db if sounding else mix.rest_db)
+	if db == _ambience_db: return
+	_ambience_db = db
+	if _ambience_glide != null: _ambience_glide.kill()
+	if not ambience.playing:
+		ambience.volume_db = db
+		return
+	_ambience_glide = ambience.create_tween()
+	_ambience_glide.tween_property(ambience, "volume_db", db, _music_fade if sounding else float(mix.rise))
+
 ## A place's second track sits beside its first as <name>-2.ogg; each is the
 ## other's partner, and the two take turns after every rest.
 static func partner_of(path: String) -> String:
@@ -1306,6 +1326,7 @@ func _start_music(path: String, stream: AudioStream, section: int, old: AudioStr
 	next.play(float(_sections_of(path)[section]))
 	_music_voice = next
 	_fade_music(next, MUSIC_DB, false, false)
+	_level_ambience()
 
 ## The sounding track ended: rest for a while, then play again.
 func _on_music_finished(voice: AudioStreamPlayer) -> void:
@@ -1318,6 +1339,7 @@ func _on_music_finished(voice: AudioStreamPlayer) -> void:
 		preview_changed.emit()
 		if music_path != ended: return
 	_music_gap.start(maxf(float(music_gap_picker.call()), 0.01))
+	_level_ambience()
 
 func _pick_music_gap() -> float:
 	return randf_range(SoundCues.MUSIC_GAP_MIN, SoundCues.MUSIC_GAP_MAX)

@@ -648,8 +648,9 @@ const REVERBS := {
 ## Loops started and stopped by what the world shows. `db` is the player's
 ## own level (not relative), `pitch` a fixed shift; no loop varies its pitch.
 const LOOPS := {
-	# The calm C-major bed under every screen while sound is on.
-	"ambience": {"clip": AMBIENCE, "db": -12.0},
+	# The calm breeze and C-major bed under every screen while sound is on: `db` while music sounds,
+	# `rest_db` while it rests or is off, rising there over `rise` seconds (down again as the music fades in).
+	"ambience": {"clip": AMBIENCE, "db": -26.0, "rest_db": -20.0, "rise": 5.0},
 	"reel": {"clip": REEL, "db": -20.0},
 	"spout": {"clip": SPOUT, "db": -24.0},
 	"water_near": {"clip": WATER_LAP, "db": -30.0},

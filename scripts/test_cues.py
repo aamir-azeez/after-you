@@ -152,7 +152,7 @@ class CuesTest(unittest.TestCase):
         self.assertLess(abs(values[0]) + abs(values[-1]), 2e-3, "starts and ends at zero")
 
     def test_item_foley_fits_its_moments(self) -> None:
-        # ElevenLabs takes (item-up/down-<material>-<n>.wav): mono, 22050 Hz, quick, soft and clean.
+        # item-up/down-<material>-<n>.wav (ElevenLabs takes; the cloth pick-ups are synthesised): mono, 22050 Hz, quick, soft and clean.
         # (shortest, longest) seconds: a pick-up is a quick lift, a put-down may settle a moment longer.
         bounds = {"up": (0.15, 0.35), "down": (0.25, 0.40)}
         found = sorted(generate_cues.OUT.glob("item-*-*-*.wav"))
