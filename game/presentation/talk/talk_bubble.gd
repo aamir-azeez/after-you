@@ -19,6 +19,8 @@ const OWN := 60.0
 const TURNS := 9.0
 ## The line of somebody out of the picture stands here in it (a share of it each way): never in the corner nearest to them.
 const NOBODY_BY := Vector2(0.5, 0.34)
+## Somebody whose head is only this far (px) past the edge is still partly in the picture: the line stands by them.
+const JUST_OUT := 180.0
 ## After every camera writer, as chat_bubble.gd's.
 const FOLLOW_PRIORITY := 200
 
@@ -111,7 +113,7 @@ func _first_place(at: Vector2, box: Vector2, middle: float, inside: Rect2) -> Ve
 	if after != Vector2.INF:
 		var kept := _within(Rect2(after, box), inside)
 		return _clear(kept, taken, inside, kept.get_center()).position
-	var by := at if inside.has_point(at) else inside.position + inside.size * NOBODY_BY
+	var by := at if inside.grow(JUST_OUT).has_point(at) else inside.position + inside.size * NOBODY_BY
 	return _clear(_within(Rect2(by - Vector2(middle, box.y), box), inside), taken, inside, by).position
 
 static func _within(spot: Rect2, inside: Rect2) -> Rect2:
