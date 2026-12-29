@@ -309,7 +309,11 @@ func _frames_inner(world: Node, count: int) -> void:
 		order.sort()
 		for item: Array in order:
 			var node: Node = found[item[1]]
-			if is_instance_valid(node) and not node.is_queued_for_deletion(): node._process(DELTA)
+			if not is_instance_valid(node) or node.is_queued_for_deletion(): continue
+			# Whoever keeps time with a sound (kit/talker.gd "beat") reads the phone's clock unless given one.
+			if "talkers" in node:
+				for talker: Node3D in node.talkers.values(): talker.beat = 0.0
+			node._process(DELTA)
 
 func _processing(node: Node, found: Array) -> void:
 	if node.is_queued_for_deletion(): return

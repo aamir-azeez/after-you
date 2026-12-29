@@ -15,7 +15,7 @@ const DATA := {
 		"back-for-you": {"at": PAST, "surface": "garden", "y": 4.5, "yaw": 0, "parts": {"MarkClaw": true}}}},
 	"props": {"*": [
 		# A vegetable bed off the front of the path, on a patch of ground of its own, a step from where the pips start.
-		{"kind": "bank", "rect": [-510, 292, 110, 618], "surface": "garden", "y": -12, "height": 15, "side": "7d6a55", "top": "6b5240", "earth": true},
+		{"kind": "bank", "rect": [-510, 292, 110, 618], "surface": "garden", "y": -12, "height": 15, "deep": 12, "side": "7d6a55", "top": "6b5240", "earth": true},
 		{"kind": "story_bit", "model": "story_bits", "part": "veg_bed", "name": "VegBed", "at": BED, "surface": "garden", "size": 1.1, "anchor": "veg_bed"},
 		{"kind": "story_bit", "model": "story_bits", "part": "veg_bed", "name": "BackBed", "at": BACK_BED, "surface": "garden", "size": 1.1},
 		{"kind": "ink_steps", "points": [[-190, 262], [-270, 256], [-344, 266]], "surface": "garden", "y": 0.8},

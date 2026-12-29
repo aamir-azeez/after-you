@@ -382,6 +382,12 @@ func _finished_screen(key: String) -> void:
 	while (screens[0].world.scenery_settling() or screens[1].world.scenery_settling()) and guard < 600:
 		await process_frame
 		guard += 1
+	# One frame each: a finished screen stands still, and one built at once is complete before anyone in it has had a
+	# frame to turn in.
+	for screen: Node in screens:
+		screen.world.set_process(true)
+		_frames(screen.world, 1)
+		screen.world.set_process(false)
 	_check(_fingerprint(screens[1].world, key, true, "finished").hash == _fingerprint(screens[0].world, key, true, "finished").hash, label + ": the same world as a screen built at once")
 	for view: Node in views: view.free()
 
