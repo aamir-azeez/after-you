@@ -55,6 +55,9 @@ class Host extends Node:
 	var hard := false
 	var falls: Array = []
 	func _hard_on() -> bool: return hard
+	func _room_id() -> String: return ""
+	var held := 0
+	func _hold_finale() -> void: held += 1
 	func show_ending_fall(slot: String, again: Callable) -> void: falls.append({"slot": slot, "again": again})
 
 func _initialize() -> void:
@@ -386,6 +389,10 @@ func _hold(setup: Dictionary) -> void:
 	_check(player.holding() and is_equal_approx(player.t, 1.0), "the clock stops at the hold")
 	player.advance(1.0)
 	_check(player.holding() and is_equal_approx(player.t, 1.0) and player._jump.visible, "it waits there with the pill up")
+	player.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	player.advance(5.0)
+	_check(player.holding() and player.playing, "the window does not run while the app has no focus")
+	player.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	player.advance(1.1)
 	_check(not player.holding() and player.playing and not player._jump.visible and is_equal_approx(player.t, 2.0), "a window that runs out plays the miss, the pill gone")
 	var back := 0
@@ -618,6 +625,15 @@ func _flow(setup: Dictionary) -> void:
 	var flow: RefCounted = EndingFlow.new(host)
 	flow.seen = EndingSeen.new(directory.path_join("seen.json"))
 	var calls: Array = []
+	# Android Back while the finale is owed leaves it owed: the page holds it, and what was to follow does not run.
+	var owing: RefCounted = EndingFlow.new(host)
+	owing.seen = EndingSeen.new(directory.path_join("owed.json"))
+	owing.owe()
+	_check(owing.play(func() -> void: calls.append("card")) and owing.back(), "Back in an owed first viewing")
+	_check(host.held == 1 and calls.is_empty() and owing.owed(), "The finale is still owed and nothing went on: %s %s" % [host.held, calls])
+	owing.abandon()
+	host.mode = "complete"
+	await process_frame
 	_check(flow.offered(), "A chapter with an ending offers it on its card")
 	_check(flow.play_once(func() -> void: calls.append("card")), "A finished chapter plays its ending")
 	_check(host.mode == EndingFlow.MODE and not flow._player.skippable, "The first viewing is a must-watch")
