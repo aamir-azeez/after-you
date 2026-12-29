@@ -18,13 +18,10 @@ const UnreadSources = preload("res://services/unread_sources.gd")
 
 const REACTIONS := "reactions"
 const ABILITIES := "abilities"
-## The Talk tab (presentation/wardrobe_talk.gd), last, while the story is on.
-const TALK := "talk"
 
 const ROWS := {
 	REACTIONS: {"source": "reactions"},
 	ABILITIES: {"source": "abilities", "side": true, "filters": true, "offered": "abilities_on", "word": PlayerCopy.ABILITIES_TAB, "marks": UnreadSources.ABILITIES},
-	TALK: {"side": true, "offered": "talk_on", "word": PlayerCopy.TALK_TAB, "marks": ""},
 }
 const PLAIN := {"source": "items", "side": false, "filters": false, "offered": "", "marks": UnreadSources.WARDROBE}
 

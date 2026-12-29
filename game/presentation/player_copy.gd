@@ -447,7 +447,8 @@ const WARDROBE_ERROR := "That didn't go through. Try again."
 const ABILITIES_TAB := "Abilities"
 const ABILITIES_NOTE := "Takes effect on a new game."
 ## The Wardrobe's Talk tab, and the two buttons of a new player's first pages in it (presentation/first_wardrobe.gd).
-const TALK_TAB := "Talk"
+## The Wardrobe's speech bubble says a personality's answer to Elder; these say it shorter (presentation/wardrobe_talk.gd).
+const TALK_BUBBLE_SHORT := {"curious": "What if..."}
 const WARDROBE_NEXT := "Next"
 const WARDROBE_DONE := "Done"
 const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lifesaver": "Lifesaver", "squirter": "Squirter", "fishingrod": "Fishing rod", "yoyo": "Yo-yo"}
@@ -4200,6 +4201,8 @@ const DUELS_CHALLENGE_FRIEND := "Challenge a friend"
 const PROFILE_BACK := "Back"
 const PROFILE_NAME_FALLBACK := "Player"
 const PROFILE_LEVEL := "Level %s"
+const PROFILE_TALKS := "Talks: %s"
+const PROFILE_TALK_TITLE := "How your pip talks"
 const PROFILE_ID := "ID %s"
 const PROFILE_TAB_GENERAL := "General"
 const PROFILE_TAB_OUTFIT := "Outfit"

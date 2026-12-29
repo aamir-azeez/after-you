@@ -111,3 +111,39 @@ describe("partner personality", () => {
     expect(await rows(current.room_id)).toEqual([["~guest", "cheery"]]);
   });
 });
+
+describe("personality on a profile", () => {
+  const ON = { features: ["POLLEN_EARN", "POLLEN_WARDROBE", "POLLEN_SHOP", "PLAYER_STATS", "PROFILES"], POLLEN_SECRET: "test-pollen-secret-0123456789abcdef" } as unknown as Env;
+  const on = () => ({ ...env, ...ON }) as Env;
+  const read = (current: RoomSnapshotV2, account: Account, said?: string) => call(`/v2/rooms/${current.room_id}`, "GET", account, undefined, says(said), on());
+  const profile = async (viewer: Account, ref: string) => {
+    const got = await call(`/v1/profile/${ref}`, "GET", viewer, undefined, {}, on());
+    expect(got.status).toBe(200);
+    return got.json<{ personality?: string }>();
+  };
+
+  it("serves the other seat what a member's room reads said, and nothing for one who never said", async () => {
+    const host = await create(), guest = await create();
+    const current = await room(host, guest);
+    await read(current, host, "grumbly");
+    await read(current, guest);
+    expect((await profile(guest, `room:${current.room_id}:host`)).personality).toBe("grumbly");
+    expect(await profile(host, `room:${current.room_id}:guest`)).not.toHaveProperty("personality");
+  });
+
+  it("follows a change, keeps nothing unlisted, and writes a row only for a change", async () => {
+    const host = await create(), guest = await create();
+    const current = await room(host, guest);
+    await read(current, host, "calm");
+    await read(current, host, "sleepy");
+    expect((await profile(guest, `room:${current.room_id}:host`)).personality).toBe("calm");
+    await read(current, host, "cheery");
+    expect((await profile(guest, `room:${current.room_id}:host`)).personality).toBe("cheery");
+    const written = async (said: string) => {
+      return (await meterRows({ player: env.PLAYERS.getByName(host.player_id) }, () => read(current, host, said))).rows.player.written;
+    };
+    const same = await written("cheery"), changed = await written("curious");
+    expect(changed).toBeGreaterThan(same);
+  });
+});
+

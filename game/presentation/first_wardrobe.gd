@@ -46,6 +46,8 @@ func open() -> void:
 	_page.back_pressed.connect(_back)
 	_page.main_pressed.connect(_main)
 	_page.talk_picked.connect(_pick)
+	# The bubble beside the pip asks Elder's question again.
+	_page.bubble_pressed.connect(func() -> void: if _answered(): _back())
 	_page.guide_tapped.connect(_tapped)
 	_page.tab_chosen.connect(_tab)
 	_page.kind_chosen.connect(func(_kind: String) -> void: host._toast(PlayerCopy.WARDROBE_NOTHING_OWNED))
@@ -106,7 +108,7 @@ func _leave() -> void:
 	finished.emit()
 
 func _pick(mood: String) -> void:
-	if host.settings_flow.save_setting(Personality.SETTING, mood): _redraw()
+	if Personality.save(host.settings_flow, mood): _redraw()
 
 func _wear(on: bool) -> void:
 	var scope: Dictionary = host._names_scope()
@@ -118,8 +120,6 @@ func _tab(tab: String) -> void:
 	match tab:
 		"abilities":
 			if not _answered(): _main()
-		"talk":
-			if _answered(): _back()
 		"owned": host._toast(PlayerCopy.WARDROBE_NOTHING_OWNED)
 
 func _look_from(view: String) -> void:
@@ -134,10 +134,11 @@ func model() -> Dictionary:
 	var settings: Dictionary = host.saves.data.settings
 	var back := _answered()
 	var worn := back and _worn()
-	var made := {"balance": 0, "balance_known": true, "shop": true, "all_items": true, "tab": "abilities" if back else "talk", "ownership": "all", "kind": "",
-		"kinds": ["hat", "leaf"], "abilities_on": true, "talk_on": true, "view": _view, "selected": "", "preview_face": SpiritLook.NORMAL,
+	var made := {"balance": 0, "balance_known": true, "shop": true, "all_items": true, "tab": "abilities" if back else "all", "talking": not back, "ownership": "all", "kind": "",
+		"kinds": ["hat", "leaf"], "abilities_on": true, "view": _view, "selected": "", "preview_face": SpiritLook.NORMAL,
 		"preview": Outfit.from({Outfit.BACK: Outfit.back_of(AbilityCatalog.SLEEP, 1)} if worn else {})}
 	if back:
+		if _view == "you": made.bubble = Personality.own(settings)
 		made.merge({"guide": (_words.worn if worn else _words.back).merged({"sounds": _words.sounds}), "pip_name": "",
 			"abilities_view": {"status": "", "entries": _cards(worn)},
 			"action": {"label": PlayerCopy.WARDROBE_DONE if worn else PlayerCopy.WARDROBE_WEAR, "lit": worn}})

@@ -27,13 +27,13 @@ import { levelOf, xpForLevel } from "./pollen/player-level";
  * reads, none for `me`) and one profileSource on the target's Player.
  *
  * Others see: name or username, level, time played, duels, win percent, Full Journey since (a month), best time per level,
- * favourite level, worn look and its record. The player alone also sees lifetime Pollen, lifetime Fruits (only where Fruits show),
+ * favourite level, worn look and its record, and how their pip talks (once their app has said). The player alone also sees lifetime Pollen, lifetime Fruits (only where Fruits show),
  * games, solo games and the XP into their level. Money spent, purchases and partners are never in a profile.
  */
 export const PROFILE_PREFIX = "/v1/profile/";
 export type ProfileSource = {
   display_name: string | null; username: string | null; look: Look; stats: StatsView | null; /** The XP of the stats row, only while PLAYER_LEVELS is on (else absent). */ xp?: number;
-  pollen_earned?: number; fruits_earned?: number;
+  pollen_earned?: number; fruits_earned?: number; /** How their pip talks (member-personality.ts); absent while the server never heard. */ personality?: string;
 };
 
 /** PLAYER_LEVELS: the level and the XP into it from the stats row's XP; both null while the flag is off (no `xp`). */
@@ -55,6 +55,7 @@ export async function profileView(source: ProfileSource, own: boolean, fruits: b
     win_percent: stats && stats.duels > 0 ? Math.round(100 * stats.duel_wins / stats.duels) : null,
     full_journey_since: month(stats?.fj_since ?? null), best: stats?.best ?? {}, favourite_level: stats?.favourite_level ?? null,
     outfit: await outfitOf(source.look), record: source.look.record ?? null,
+    ...(source.personality === undefined ? {} : { personality: source.personality }),
     ...(own ? { games: stats?.games ?? null, solo_games: stats?.solo_games ?? null, xp_into_level, pollen_earned: source.pollen_earned ?? 0,
       ...(fruits ? { fruits_earned: source.fruits_earned ?? 0 } : {}) } : {}),
   };

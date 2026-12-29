@@ -128,6 +128,8 @@ static var SHELF_PIP: Vector2 = ShopKit.tile(Vector2(50, 62))
 ## of marks beside it (kit/trail_kit.gd SAMPLE) fits, as the trails board draws it.
 const TRAIL_PIP_WIDTH := 2.6
 const BIG_PIP := Vector2(230, 270)
+## How far under the view switch the speech bubble stands.
+const BUBBLE_DROP := 14.0
 ## The big pip's view: as tall, and as wide as the panel, so a trail's still
 ## row of marks (kit/trail_kit.gd SAMPLE) shows beside the pip; the pip draws
 ## the same size.
@@ -154,6 +156,8 @@ signal record_play_pressed(id: String)
 signal main_pressed
 ## One of the Talk tab's four pips.
 signal talk_picked(mood: String)
+## The speech bubble by the big pip was tapped.
+signal bubble_pressed
 ## A tap on Elder's plank once all of the line is up.
 signal guide_tapped
 ## (id) -> FileDownloads.State: the flow's way of asking for a record's missing music.
@@ -213,9 +217,13 @@ var _shop: Control
 var _shelf_title: Label
 ## The Abilities tab (presentation/wardrobe_abilities.gd), the shop list's cards while picked.
 var _abilities: Abilities
-## Elder, in the shelf's place, and the Talk tab's four pips (presentation/wardrobe_talk.gd).
+## Elder, in the shelf's place, the four pips answering him, and the speech bubble by the big pip that brings them up
+## (presentation/wardrobe_talk.gd).
 var guide: Talk.Guide
-var _answers: Talk.Answers
+var answers: Talk.Answers
+var _bubble: Talk.Bubble
+## The layer over the big pip the bubble stands on.
+var _over_pip: Control
 ## The pose the big pip is stood in (Feelings.temper()), {} for its own.
 var _pose := {}
 var _empty: Control
@@ -299,6 +307,15 @@ func _pip_panel() -> Control:
 	floor.custom_minimum_size = BIG_PIP
 	_pip_box.add_child(floor)
 	_make_preview(SpiritLook.PEACH)
+	_over_pip = Control.new()
+	_over_pip.name = "WardrobeOverPip"
+	_over_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pip_box.add_child(_over_pip)
+	_bubble = Talk.Bubble.new()
+	_bubble.visible = false
+	_bubble.pressed.connect(func() -> void: bubble_pressed.emit())
+	_over_pip.add_child(_bubble)
+	_over_pip.resized.connect(_place_bubble)
 	_name = ShopKit.text("", 26, CREAM, ShopKit.heading_font())
 	_name.name = "WardrobeItemName"
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -392,6 +409,8 @@ func _make_preview(color: Color) -> void:
 	preview.smooth = true
 	preview.name = "WardrobePip"
 	_pip_box.add_child(preview)
+	# A new pip is drawn under the bubble.
+	if _over_pip != null: _over_pip.move_to_front()
 
 func _shop_panel() -> Control:
 	var panel := PanelContainer.new()
@@ -476,10 +495,10 @@ func _shop_panel() -> Control:
 	_abilities.wear_pressed.connect(func(id: String) -> void: action_pressed.emit(id))
 	_abilities.pick_pressed.connect(func(id: String) -> void: item_chosen.emit(id))
 	_list.add_child(_abilities)
-	_answers = Talk.Answers.new()
-	_answers.visible = false
-	_answers.picked.connect(func(mood: String) -> void: talk_picked.emit(mood))
-	_list.add_child(_answers)
+	answers = Talk.Answers.new()
+	answers.visible = false
+	answers.picked.connect(func(mood: String) -> void: talk_picked.emit(mood))
+	_list.add_child(answers)
 	return panel
 
 ## "Featured this week" in its own tinted panel: the title, then one line of cards.
@@ -536,14 +555,16 @@ func render(model: Dictionary) -> void:
 	var by_id := {}
 	for entry: Dictionary in model.get("items", []) + model.get("reaction_entries", []): by_id[entry.id] = entry
 	var row := Tabs.row(tab)
-	var side: bool = row.side
-	var asked: Dictionary = model.get("guide", {})
-	guide.visible = not asked.is_empty()
-	if guide.visible: guide.say(str(asked.text), str(asked.mood), asked.get("sounds", {}), bool(asked.get("waits", false)))
-	var talk: Dictionary = model.get("talk", {})
-	_answers.visible = not talk.is_empty()
-	if _answers.visible: _answers.show_answers(talk.answers, str(talk.picked), model.get("preview", {}))
-	_abilities.visible = row.source == "abilities"
+	# While Elder asks, the list shows only him, the chips and the answers, as a side tab does.
+	var talking := bool(model.get("talking", false))
+	var side: bool = talking or row.side
+	Talk.show_asked(guide, answers, model, model.get("preview", {}))
+	var mood := str(model.get("bubble", ""))
+	_bubble.visible = not mood.is_empty()
+	if _bubble.visible:
+		_bubble.show_mood(mood)
+		_place_bubble()
+	_abilities.visible = not talking and row.source == "abilities"
 	if _abilities.visible: _abilities.render(model.get("abilities_view", {}))
 	var featured: Array = (model.get("featured", []) as Array).filter(func(id: String) -> bool: return by_id.has(id)).map(func(id: String) -> Dictionary: return by_id[id])
 	var kind := str(model.get("kind", ""))
@@ -557,18 +578,18 @@ func render(model: Dictionary) -> void:
 		empty = PlayerCopy.WARDROBE_NOTHING_EARNED if not shop else (PlayerCopy.WARDROBE_NOTHING_IN_SHOP if tab == "all" else PlayerCopy.WARDROBE_NOTHING_OWNED)
 	# Owned ends with Get more when the flow says so (model.more), after at least one owned card.
 	var more := bool(model.get("more", false)) and not shown.is_empty()
-	var key := var_to_str([featured, shown, model.get("kinds", []), kind, shop, empty, more, model.get("abilities_on", false), model.get("talk_on", false), view])
+	var key := var_to_str([featured, shown, model.get("kinds", []), kind, shop, empty, more, model.get("abilities_on", false), view])
 	if kind != _shown_kind:
 		_shown_kind = kind
 		_scroll.scroll_vertical = 0
 	if side:
 		# The shop's own list under the shared tab row: only the shelf, the chips and this tab's cards show.
 		_cards_key = ""
-		var tabs_key := var_to_str([model.get("kinds", []), model.get("abilities_on", false), model.get("talk_on", false), tab, featured])
+		var tabs_key := var_to_str([model.get("kinds", []), model.get("abilities_on", false), tab, talking, featured])
 		if tabs_key != _tabs_key:
 			_tabs_key = tabs_key
 			_fill(_featured, featured, true)
-			_fill_kinds(model, tab)
+			_fill_kinds(model, "" if talking else tab)
 		else: _restyle(_featured)
 		_grid.visible = false
 		if is_instance_valid(_empty): _empty.visible = false
@@ -736,6 +757,10 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 	action_button.accessibility_name = PlayerCopy.WARDROBE_BUY % PollenMoney.grouped(price)
 	if fruit: OrchardSurface.plum_button(action_button)
 	else: _cream(action_button)
+
+## Over the pip's right shoulder, a little under the switch.
+func _place_bubble() -> void:
+	_bubble.position = Vector2(_over_pip.size.x - _bubble.size.x, BUBBLE_DROP)
 
 ## The record's play square: shown for a picked record, a stop square while it plays, else a play triangle.
 ## The main button as the model names it ({"label", "lit"}), outlined while it is lit.

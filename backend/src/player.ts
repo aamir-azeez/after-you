@@ -38,7 +38,7 @@ import { refundRetired } from "./pollen/retired";
 import { dropStats, duelWinXp, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
 import type { TurnFacts } from "./pollen/turn-facts";
-import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, setBack, spend, wardrobeView, wornBack, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
+import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, setBack, spend, wardrobeView, keepTalk, wornBack, wornTalk, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
 import { dropEarned, validEarnedItems } from "./pollen/earned";
 import { abilitiesOn as abilitiesFlagOn, anyBundlesOn, backItemsOn, fishPayOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
 import { fruitHistoryView, fruitsView, type FruitsView } from "./pollen/fruits-view";
@@ -309,9 +309,10 @@ export class Player extends DurableObject<Env> {
    * a phone that sends faces beyond the everyday ones) also every face the player owns, for v2/face-packs.ts.
    */
   /** `stages`: a room read while stage pay is on (pollen/routes.ts pollenStagesRoute) also carries this member's stage receipts for the room, read in this same call. */
-  authorizeRoom(deviceHash: string, roomId: string, pollen = false, looks = false, packs = false, stages = false, write = false): { authorized: boolean; linked: boolean; platform?: boolean; safety_token?: string; display_name?: string | null; fj_until?: number; look?: Look; owned_faces?: string[]; pollen_stages?: Record<string, PollenReceipt> } {
+  authorizeRoom(deviceHash: string, roomId: string, pollen = false, looks = false, packs = false, stages = false, write = false, personality?: string): { authorized: boolean; linked: boolean; platform?: boolean; safety_token?: string; display_name?: string | null; fj_until?: number; look?: Look; owned_faces?: string[]; pollen_stages?: Record<string, PollenReceipt> } {
     const identity = this.authorized(deviceHash);
     if (!identity) return { authorized: false, linked: false };
+    keepTalk(this.ctx.storage, personality);
     const linked = this.ctx.storage.sql.exec("SELECT 1 FROM rooms WHERE room_id=?", roomId).toArray().length > 0;
     // The member's own write may change their row: the inbox reads it live until the write has landed (room-index.ts).
     if (write && linked) markRoomIndexChanged(this.ctx.storage, roomId, ROOM_INDEX_ACTION_SETTLE_MS);
@@ -337,9 +338,10 @@ export class Player extends DurableObject<Env> {
     return hint;
   }
   /** `reach`: the reading app (flags.ts Reach), for the release list and face fields; `withFruits` and `withEnergy` are already its answers. */
-  async authorizeWallet(deviceHash: string, view: "wallet" | "history", mode: WardrobeMode = "off", hint: GrantHint = "none", withFruits = false, withEnergy = false, reach: Reach = null, withLevels = false, withAbilities = false, withItems = false): Promise<{ authorized: boolean; linked: boolean; pollen?: WalletView | HistoryView | (WalletView & { grant?: GrantView }) | (WalletView & { grant?: GrantView; wardrobe: OwnedView }) | (WalletView & { grant?: GrantView; wardrobe: WardrobeView; name_price: number; name_price_next: number; bundles?: BundlesView; abilities?: AbilitiesView; items?: ItemsView }) }> {
+  async authorizeWallet(deviceHash: string, view: "wallet" | "history", mode: WardrobeMode = "off", hint: GrantHint = "none", withFruits = false, withEnergy = false, reach: Reach = null, withLevels = false, withAbilities = false, withItems = false, personality?: string): Promise<{ authorized: boolean; linked: boolean; pollen?: WalletView | HistoryView | (WalletView & { grant?: GrantView }) | (WalletView & { grant?: GrantView; wardrobe: OwnedView }) | (WalletView & { grant?: GrantView; wardrobe: WardrobeView; name_price: number; name_price_next: number; bundles?: BundlesView; abilities?: AbilitiesView; items?: ItemsView }) }> {
     const identity = this.authorized(deviceHash);
     if (!identity) return { authorized: false, linked: true };
+    keepTalk(this.ctx.storage, personality);
     // Fruits ride the shop's read (an app offered the shop), with their own history lines.
     const fruits = mode === "shop" && withFruits;
     if (view === "history") return { authorized: true, linked: true, pollen: { ...historyView(this.ctx.storage, Date.now()), ...(fruits ? fruitHistoryView(this.ctx.storage) : {}) } };
@@ -842,7 +844,8 @@ export class Player extends DurableObject<Env> {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner || identity.state !== "active") return null;
     const storage = this.ctx.storage, safe = <T>(read: () => T, none: T): T => { try { return read(); } catch { return none; } };
-    return { display_name: (own ? identity.display_name : publicName(identity)) ?? null, username: (own ? identity.username : publicUsername(identity)) ?? null, look: { ...wornLook(storage), ...(abilitiesFlagOn(this.env) ? backLook(wornBack(storage)) : {}) },
+    const personality = wornTalk(storage);
+    return { ...(personality === undefined ? {} : { personality }), display_name: (own ? identity.display_name : publicName(identity)) ?? null, username: (own ? identity.username : publicUsername(identity)) ?? null, look: { ...wornLook(storage), ...(abilitiesFlagOn(this.env) ? backLook(wornBack(storage)) : {}) },
       stats: flags.playerStats(this.env) ? safe(() => statsView(storage), null) : null,
       ...(this.levelsOn() ? { xp: safe(() => playerXp(storage).xp, 0) } : {}),
       ...(own ? { pollen_earned: safe(() => walletView(storage, Date.now()).earned, 0), fruits_earned: safe(() => purse(storage, "fruits").earned, 0) } : {}) };

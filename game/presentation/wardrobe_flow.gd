@@ -135,6 +135,8 @@ const MENU_SCREEN := "wardrobe"
 const CLASSIC := "rest_classic"
 ## The chip of the reaction slots and faces.
 const REACTIONS := Tabs.REACTIONS
+const BackLayers = preload("res://presentation/back_layers.gd")
+const Talk = preload("res://presentation/wardrobe_talk.gd")
 const Tabs = preload("res://presentation/wardrobe_tabs.gd")
 const FRUITS := "fruits"
 const POLLEN := "pollen"
@@ -155,7 +157,9 @@ var client: RefCounted
 var surfaces: RefCounted
 var _page: Control
 var _sheet: WeakRef = null
-## The tab the player picked ("all", "owned", "abilities" or "talk"); empty until they pick one (_start_tab decides it).
+## Whether Elder is asking how the pip talks, where the list was (the bubble by the pip; presentation/wardrobe_talk.gd).
+var _talking := false
+## The tab the player picked ("all", "owned" or "abilities"); empty until they pick one (_start_tab decides it).
 var _tab := ""
 ## The tab a slot chip goes back to from a side tab.
 var _shop_tab := ""
@@ -221,7 +225,12 @@ func show_wardrobe(from: String = "settings") -> void:
 	host._clear_overlay()
 	var reduced: bool = bool(host.saves.data.settings.get("reduced_motion", false)) if host.get("saves") != null else false
 	_page = LazyScripts.fetch(PAGE_PATH).new(reduced, _soundscape())
-	_page.back_pressed.connect(func() -> void: back_requested.emit())
+	_page.back_pressed.connect(func() -> void:
+		if _talking: toggle_talk()
+		else: back_requested.emit())
+	_page.bubble_pressed.connect(toggle_talk)
+	# Android's Back leaves the question first (the answers show only while it is asked).
+	BackLayers.add(_page.answers, toggle_talk)
 	_page.tab_chosen.connect(set_tab)
 	_page.kind_chosen.connect(set_kind)
 	_page.view_chosen.connect(set_view)
@@ -257,6 +266,7 @@ func show_wardrobe(from: String = "settings") -> void:
 	_kind = ""
 	_swapping = false
 	_view_mode = "you"
+	_talking = false
 	_stop_preview()
 	var sound := _soundscape()
 	if sound != null and sound.has_signal("preview_changed") and not sound.preview_changed.is_connected(_redraw): sound.preview_changed.connect(_redraw)
@@ -318,6 +328,7 @@ func refresh() -> void:
 	_redraw()
 
 func set_tab(tab: String) -> void:
+	_talking = false
 	_stop_preview()
 	var shown := model()
 	if Tabs.row(tab).side and not Tabs.row(str(shown.tab)).side: _shop_tab = str(shown.tab)
@@ -338,6 +349,7 @@ func set_tab(tab: String) -> void:
 ## earned leaves).
 func show_more(kind: String) -> void:
 	if not shop(): return
+	_talking = false
 	var buyable := _buyable_slots(model().items)
 	_tab = "all"
 	_shop_tab = ""
@@ -354,6 +366,7 @@ static func _buyable_slots(items: Array) -> Array:
 ## A slot chip: Hat, Body, Leaf, Trails or Extras. From a side tab (wardrobe_tabs.gd) it goes back to the tab the
 ## player came from (All items unless they came from Owned).
 func set_kind(kind: String) -> void:
+	_talking = false
 	if kind != Catalog.chip(Records.SLOT): _stop_preview()
 	var shown := model()
 	_keep_tab(shown)
@@ -367,6 +380,7 @@ func set_kind(kind: String) -> void:
 ## The pip switch: "you", or "friend" (your pip in a friend's room: mint).
 func set_view(view: String) -> void:
 	_view_mode = view if view in ["you", "friend"] else "you"
+	_talking = false
 	_redraw()
 
 ## The main button's tap: Wear and Take off act at once (the phone keeps the look, and the client sends one request at
@@ -799,7 +813,8 @@ func model() -> Dictionary:
 	var owns_any: bool = items.any(func(entry: Dictionary) -> bool: return bool(entry.owned))
 	var abilities_on := abilities_visible()
 	var talk_on := FirstWardrobe.offered()
-	var on := {"abilities_on": abilities_on, "talk_on": talk_on}
+	var on := {"abilities_on": abilities_on}
+	var talking := _talking and talk_on
 	var tab := _allowed_tab(_tab if not _tab.is_empty() else _start_tab(selling, owns_any), all_items, on)
 	var side: bool = Tabs.row(tab).side
 	# The slot chips list only slots with something in this tab (on a side tab, the tab they go back to); a chip with nothing left falls back to the first.
@@ -828,7 +843,7 @@ func model() -> Dictionary:
 	# One list and one default pick per source (wardrobe_tabs.gd), and the Featured shelf's cards where the shelf shows.
 	var picks: Array = {"items": listed, "reactions": reaction_entries, "abilities": ability_picks}[source]
 	if chips_tab != "owned": picks = picks + items.filter(func(entry: Dictionary) -> bool: return entry.id in featured)
-	var fallback: String = "" if _bare or source == "abilities" else (first_slotted if source == "reactions" else _default_pick(listed, look, featured if tab == "all" else []))
+	var fallback: String = "" if _bare or talking or source == "abilities" else (first_slotted if source == "reactions" else _default_pick(listed, look, featured if tab == "all" else []))
 	var selected := _selected if not _entry_in(picks, _selected).is_empty() else fallback
 	var picked := _entry_in(items + reaction_entries + ability_picks, selected)
 	# A pick that is not an ability takes the ring off the worn ability's card.
@@ -854,27 +869,37 @@ func model() -> Dictionary:
 	var made := {"records": records, "balance": _balance() if _surfaces().wallet_visible() else -1, "balance_known": _surfaces().wallet_visible() and _balance_known(), "fruits": PollenChip.fruits_for(_client().scope(), _surfaces(), _client().fruits), "status": _status, "retry": _retry, "shop": selling, "all_items": all_items, "bundles": bundles() and not offline, "tab": tab, "ownership": chips_tab, "owned_only": chips_tab == "owned", "kind": kind, "kinds": kinds,
 		"buy_offline": selling and offline, "note": PlayerCopy.WARDROBE_OFFLINE_NOTE if offline and not view.is_empty() else "",
 		"abilities_on": abilities_on, "abilities_view": ability_view,
-		"talk_on": talk_on,
+		"bubble": Personality.own(settings) if talk_on and _view_mode == "you" else "",
 		"sets": sets, "fruits_blocked": fruits_on and _fruit_balance() < 0,
 		"more": more, "selected": selected, "view": _view_mode, "preview": _preview(Outfit.from(preview), picked), "preview_face": face, "featured": featured, "items": items,
 		"reaction_entries": reaction_entries, "reactions": {"slots": slots, "open": ReactionSlots.open_count(view), "unlock": unlock, "faces": faces, "selected": selected,
 			"swapping": _swapping and source == "reactions", "shop": selling, "color": "mint" if _view_mode == "friend" else "peach"} if reacting_on else {}}
-	if tab == Tabs.TALK: made.merge(_talk_model(), true)
+	if talking: made.merge(_talk_model(), true)
 	return made
 
-## The Talk tab's share of the page's model: Elder's question, the four answers with the player's own ringed, and the
+## The bubble by the pip: Elder asks how it talks where the list was, and a second tap, Back or any tab leaves it.
+func toggle_talk() -> void:
+	if not is_open(): return
+	if not _talking:
+		if not FirstWardrobe.offered(): return
+		_stop_preview()
+		# The tab under the question stays the one on screen now.
+		_keep_tab(model())
+		_selected = ""
+		_swapping = false
+	_talking = not _talking
+	_redraw()
+
+## The question's share of the page's model: Elder's question, the four answers with the player's own ringed, and the
 ## big pip as that one.
 func _talk_model() -> Dictionary:
-	var words := FirstWardrobe.words()
 	var mine := Personality.own(host.saves.data.settings) if host.get("saves") != null else Personality.DEFAULT
-	return {"guide": words.ask.merged({"sounds": words.sounds}), "talk": {"answers": words.answers, "picked": mine},
-		"pip_name": str(Feelings.TEMPERS[mine].name), "pip_pose": Feelings.temper(mine), "selected": ""}
+	return Talk.asked(mine).merged({"talking": true, "kind": "", "selected": "",
+		"pip_name": str(Feelings.TEMPERS[mine].name), "pip_pose": Feelings.temper(mine)})
 
 ## One of the four pips: kept in settings, so it counts from the next talk.
 func pick_talk(mood: String) -> void:
-	var settings_flow: Variant = host.get("settings_flow") if host != null else null
-	if not mood in Personality.LIST or settings_flow == null or not settings_flow.save_setting(Personality.SETTING, mood): return
-	_redraw()
+	if Personality.save(host.get("settings_flow") if host != null else null, mood): _redraw()
 
 ## Whether the Abilities tab shows: the shop shows and the server said it sells abilities
 ## to this player (services/ability_state.gd on, kept from its last read).

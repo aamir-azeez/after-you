@@ -52,6 +52,7 @@ extends SceneTree
 ##   the music with the record player beside the pip and the button as Stop; Stop, another
 ##   chip or leaving stops it; an owned one is chosen or put away through the usual equip,
 ##   and the Home and Menus switches are kept in the settings.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const FirstWardrobe = preload("res://services/first_wardrobe.gd")
@@ -121,6 +122,14 @@ class StoreStub extends Node:
 	var opened: Array = []
 	func available() -> bool: return on
 	func show_store(from: String = "wardrobe") -> void: opened.append(from)
+
+## The settings flow's one write, counted.
+class Keeper:
+	var saves: Object
+	var kept: Array = []
+	func save_setting(key: String, value: Variant) -> bool:
+		kept.append([key, value])
+		return saves.save_setting(key, value)
 
 class Host extends Node:
 	var api: Node = null
@@ -256,7 +265,7 @@ func _run() -> void:
 	await _one_tryon()
 	await _ability_gates()
 	await _tab_rows()
-	await _talk_tab_leaves()
+	await _talk_bubble()
 	await _records_choose()
 	await _records_download_note()
 	await _records_download_button()
@@ -1126,7 +1135,7 @@ func _every_tab() -> void:
 	var page: Node = t.host.overlay
 	var model: Dictionary = t.flow.model()
 	var tabs := Tabs.list(model.kinds, model)
-	_check(tabs.has(Tabs.ABILITIES) and tabs.has(Tabs.TALK) and tabs.has(Tabs.REACTIONS) and tabs.has("leaf"), "Every kind of tab is here: %s" % [tabs])
+	_check(not "talk" in tabs and page.find_child("WardrobeKind_talk", true, false) == null and tabs.has(Tabs.ABILITIES) and tabs.has(Tabs.REACTIONS) and tabs.has("leaf"), "Every kind of tab is here: %s" % [tabs])
 	for tab: String in tabs:
 		t.flow.set_tab("all")
 		await _frames(2)
@@ -1139,7 +1148,7 @@ func _every_tab() -> void:
 				if card.is_queued_for_deletion(): continue
 				await _try_tab_card(t, str(card.get_meta("item_id")), card as Button, tab)
 				break
-		else: _check(tab == Tabs.TALK, "%s shows the Featured shelf" % tab)
+		else: _check(false, "%s shows the Featured shelf" % tab)
 		var own: Button = null
 		match str(row.source):
 			"abilities":
@@ -1851,7 +1860,9 @@ func _ability_gates() -> void:
 ## Every view's tab row is the one list (presentation/wardrobe_tabs.gd), and the Extras are held back: no tab,
 ## no card, nothing on the shelf, even one the player owns and one the server offers.
 ## The Talk tab is left by every other tab of the row and by All items and Owned, with Abilities and Orchard or without.
-func _talk_tab_leaves() -> void:
+## The speech bubble by the big pip asks Elder's question where the list was; a pick is kept once, and every tab, chip, a
+## second tap and Back leave it. The friend's view has no bubble.
+func _talk_bubble() -> void:
 	OS.set_environment(ChapterIndex.STORY_ENV, "1")
 	var folder: String = TalkScript.folder
 	TalkScript.folder = "user://wardrobe-talk-%d/" % Time.get_ticks_usec()
@@ -1862,24 +1873,44 @@ func _talk_tab_leaves() -> void:
 	file.close()
 	for abilities: bool in [false, true]:
 		var t := await _orchard_setup(["daisy"], 101, true, false, {}, true)
-		var state: RefCounted = AbilityState.new(_path("talk-tab"))
+		var state: RefCounted = AbilityState.new(_path("talk-bubble"))
 		if abilities: state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0}))
 		t.flow.client.abilities = state
-		var taps := [["WardrobeKind_hat", "all", "hat"], ["WardrobeKind_leaf", "all", "leaf"], ["WardrobeTab_all", "all", ""], ["WardrobeTab_owned", "owned", ""]]
+		var keeper := Keeper.new()
+		keeper.saves = t.host.saves
+		t.host.settings_flow = keeper
+		var backs := [0]
+		t.flow.back_requested.connect(func() -> void: backs[0] += 1)
+		var taps := [["WardrobeKind_hat", "all", "hat"], ["WardrobeKind_leaf", "all", "leaf"], ["WardrobeTab_all", "all", ""], ["WardrobeTab_owned", "owned", ""], ["WardrobeTalkBubble", "all", ""], ["WardrobeBack", "all", ""]]
 		if abilities: taps.append(["WardrobeKind_abilities", "abilities", ""])
 		for tap: Array in taps:
 			t.flow.set_tab("all")
 			await _frames(3)
-			(t.host.overlay.find_child("WardrobeKind_talk", true, false) as Button).pressed.emit()
+			var bubble := t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Button
+			_check(bubble != null and bubble.is_visible_in_tree(), "The bubble shows by your pip")
+			bubble.pressed.emit()
 			await _frames(3)
-			_check(t.flow.model().tab == "talk", "The Talk chip opens Talk")
+			var answers := t.host.overlay.find_child("WardrobeAnswers", true, false) as Control
+			_check(t.flow.model().get("talking", false) and answers.is_visible_in_tree() and not (t.host.overlay.find_child("WardrobeShelf", true, false) as Control).is_visible_in_tree(), "The bubble asks the question where the shelf was")
 			var button := t.host.overlay.find_child(tap[0], true, false) as Button
-			_check(button != null and button.is_visible_in_tree(), "Talk shows " + tap[0])
+			_check(button != null and button.is_visible_in_tree(), "The question shows " + tap[0])
 			if button == null: continue
 			button.pressed.emit()
 			await _frames(3)
 			var model: Dictionary = t.flow.model()
-			_check(model.tab == tap[1] and not model.has("talk") and (tap[2].is_empty() or model.kind == tap[2]), "%s leaves Talk: %s %s" % [tap[0], model.tab, model.kind])
+			_check(model.tab == tap[1] and not model.has("talk") and not answers.is_visible_in_tree() and (tap[2].is_empty() or model.kind == tap[2]), "%s leaves the question: %s %s" % [tap[0], model.tab, model.kind])
+		_check(backs[0] == 0, "Back on the question stays in the Wardrobe")
+		(t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Button).pressed.emit()
+		await _frames(3)
+		(t.host.overlay.find_child("Answer_grumbly", true, false) as Button).pressed.emit()
+		await _frames(3)
+		_check(keeper.kept == [["personality", "grumbly"]] and t.flow.model().talk.picked == "grumbly" and t.flow.model().bubble == "grumbly", "A pick is saved once and the bubble follows: %s" % [keeper.kept])
+		_check(BackLayers.close_top(t.host), "Android's Back has the question to close")
+		await _frames(3)
+		_check(not t.flow.model().get("talking", false), "and closes it")
+		(t.host.overlay.find_child("WardrobeView_friend", true, false) as Button).pressed.emit()
+		await _frames(3)
+		_check(t.flow.model().bubble == "" and not (t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Control).is_visible_in_tree(), "Your friend's view has no bubble")
 		t.host.queue_free()
 		await _frames(2)
 	DirAccess.remove_absolute(words)
