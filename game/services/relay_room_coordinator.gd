@@ -811,12 +811,15 @@ const CHAT_PROBE_MS := 4000
 const CHAT_PROBES := 20
 var _chat_probes := 0
 var _chat_probe_at := 0
+## Whether probe_chat_room() would read now. Cheap enough to ask every frame: it copies nothing.
+func chat_probe_due() -> bool:
+	if _chat_room or not RoomsApi.chat_supported or _room.is_empty() or _busy != 0 or read_only or _chat_probes >= CHAT_PROBES or Time.get_ticks_msec() < _chat_probe_at: return false
+	return _guard() and not _state.auth_required and _room_now().get("guest_id") != null
+
 func probe_chat_room() -> bool:
 	if _chat_room: return chat_room()
-	if not RoomsApi.chat_supported or _room.is_empty() or _busy != 0 or read_only or _chat_probes >= CHAT_PROBES: return false
-	var now := Time.get_ticks_msec()
-	if now < _chat_probe_at: return false
-	_chat_probe_at = now + CHAT_PROBE_MS
+	if not chat_probe_due(): return false
+	_chat_probe_at = Time.get_ticks_msec() + CHAT_PROBE_MS
 	_chat_probes += 1
 	var room := _room
 	var response := await _request(HTTPClient.METHOD_GET, _room_path(), {}, _known_room_headers())

@@ -958,14 +958,25 @@ func _room_panel_fits() -> bool:
 ## A queue-made room becomes a chat room once the second phone has read it, which this phone only hears by asking: the room
 ## page gets its drawer then, and a turn in play its chat button (the live simulation is told by the coordinator).
 func _probe_chat_room() -> void:
-	if _chat_probing or online_session == null or journey == null or not RoomsApi.chat_supported or not journey.has_method("probe_chat_room"): return
-	if mode not in ["ready", "online_waiting", "play", "complete"] or journey.chat_room() or journey.snapshot().get("guest_id") == null: return
+	if _chat_probing or online_session == null or journey == null or not journey.has_method("chat_probe_due"): return
+	if mode not in ["ready", "online_waiting", "play", "complete"] or not journey.chat_probe_due(): return
 	_chat_probing = true
 	var found: bool = await journey.probe_chat_room()
 	_chat_probing = false
+	_wake_review_save()
 	if found and mode in ["ready", "online_waiting", "complete"] and is_instance_valid(overlay) and overlay.find_child("TypedChatDrawer", false, false) == null: room_page.add_typed_drawer()
 
 var _chat_probing := false
+## The review card's Save turn and its busy line, greyed while a room read was out.
+var _held_save: Array[WeakRef] = []
+
+func _wake_review_save() -> void:
+	if mode != "review" or _held_save.is_empty() or online_session == null or online_session.busy() or not online_session.mutations_enabled(): return
+	var save: Variant = _held_save[0].get_ref()
+	var line: Variant = _held_save[1].get_ref()
+	_held_save.clear()
+	if is_instance_valid(save): save.disabled = false
+	if is_instance_valid(line): line.queue_free()
 
 ## Frames the scene beside the room panel: the whole chapter, then eased in
 ## closer on the spirits (WaitFraming) while waiting or before recording.
@@ -1598,6 +1609,7 @@ func _restore_paused_draft() -> void:
 	_live_tries = turn_tries.resume(_tries_slot())
 	_try_due = false
 	_fast_forward(draft)
+	_resume_draft_reactions()
 	_wait().show(sim.snapshot(), true)
 	running = false
 	_show_paused("play")
@@ -2109,6 +2121,8 @@ func _reset_live(resume_draft: bool = false) -> bool:
 	_begin_sound_turn()
 	_begin_memory_wait(journey.role(), journey.prior_recording(), true)
 	_begin_run_reactions(true, {}, journey.prior_recording())
+	# A new try starts with none.
+	if not resume_draft: RunReactionStore.new().forget(_draft_track_key())
 	# A family with no catch to assist (the Lighthouse) and a duel's room always record false.
 	sim.catch_assistance = ForgivingCatches.on(bool(settings.get("assistance", true)), chapter_key, _duel_room())
 	_dress([journey.prior_recording()])
@@ -2257,11 +2271,13 @@ func _resume_draft() -> void:
 	_live_tries = turn_tries.resume(_tries_slot())
 	_try_due = false
 	_fast_forward(draft)
+	_resume_draft_reactions()
 	_wait().show(sim.snapshot(), true)
 	if sim.finished:
 		# No play screen on the way to its review: the talk learns of the turn here.
 		level_talk.turn_goes_on(sim.snapshot())
 		review = draft
+		_review_track = run_player.live.track()
 		_review_said = level_talk.said()
 		# A finishing turn left on its review card, maybe by closing the app, is still this player's finish.
 		if sim.snapshot().get("complete", false): _note_own_finish()
@@ -2932,7 +2948,18 @@ func _update_run_pill(tick: int) -> void:
 func _react_in_run(face: String) -> void:
 	if not running or backgrounded or mode != "play": return
 	var tick := Journey.tick_of(sim)
-	if run_player.react(tick, face): _update_run_pill(tick)
+	if run_player.react(tick, face):
+		RunReactionStore.new().keep(_draft_track_key(), run_player.live.track())
+		_update_run_pill(tick)
+
+## Where the reactions of the turn being played are kept, beside its draft: the turn's own slot (services/turn_tries.gd).
+func _draft_track_key() -> String:
+	return ("draft|" + _tries_slot()).sha256_text()
+
+## A resumed draft takes back the reactions made before it was left, up to the tick it was kept on.
+func _resume_draft_reactions() -> void:
+	if not _run_reactions_available(): return
+	run_player.live.resume(RunReactionStore.new().track(_draft_track_key()), Journey.tick_of(sim))
 
 func _resume_completion() -> void:
 	if _completion_is_replay and not _replay_ready(): return
@@ -2967,6 +2994,7 @@ func _show_review() -> void:
 		return
 	# Open turns: a pass is saved too, when its check says it may be the friend's memory.
 	var can_save := OpenTurns.keepable(verified, review)
+	_held_save.clear()
 	if can_save: _start_prefetch()
 	if can_save and _saves_itself():
 		_accept()
@@ -2985,7 +3013,9 @@ func _show_review() -> void:
 	if online_session != null and not online_session.mutations_enabled():
 		card.add_child(_label(PlayerCopy.RELAY_PREVIEW_FAF7DFD92132,17))
 	elif online_session != null and online_session.busy():
-		card.add_child(_label(PlayerCopy.SEND_ROOM_BUSY,17))
+		var line := _label(PlayerCopy.SEND_ROOM_BUSY,17)
+		card.add_child(line)
+		if can_save: _held_save = [weakref(save), weakref(line)]
 	_add_redo_action(card)
 	_card_home()
 
@@ -3986,7 +4016,8 @@ func _show_paused(previous: String) -> void:
 		card.add_child(_action_button("retry", _begin))
 	elif previous == "watch":
 		card.add_child(_action_button("resume", _resume_watch))
-		card.add_child(_action_button("retry", _begin))
+		# A finished room's closing turn has no turn of this player's behind it to try again.
+		if not _watch.get("closing", false): card.add_child(_action_button("retry", _begin))
 	elif previous == "replay":
 		card.add_child(_action_button("resume", _resume_replay))
 		_add_preview_retry(card, previous)

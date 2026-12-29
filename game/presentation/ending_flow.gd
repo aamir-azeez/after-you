@@ -100,7 +100,14 @@ func owe(still: bool = true) -> void:
 	else: seen.forget(_due())
 
 func _due() -> String:
-	return level() + ":due:" + str(host._room_id())
+	return _due_key(level(), str(host._room_id()))
+
+static func _due_key(level_id: String, room_id: String) -> String:
+	return level_id + ":due:" + room_id
+
+## owed() for a room that is not open (presentation/room_hub_flow.gd).
+static func finale_owed(chapter_key: String, room_id: String) -> bool:
+	return EndingSeen.new().seen(_due_key(chapter_key.get_slice("@", 0), room_id))
 
 ## The friend's closing turn has not been watched to its end on this phone, so it comes before the finale however often the level
 ## is left meanwhile.

@@ -101,7 +101,10 @@ func note_ability_change() -> void:
 ## worn now. Everything else (a retry, a taken-back turn, the next stage, a resume) keeps the one it started with.
 func _level_unbegun() -> bool:
 	if host.journey.chapter_complete(): return true
-	return host._pairs().is_empty() and (host.online_session != null or not host.journey.has_draft())
+	if not host._pairs().is_empty(): return false
+	# A room's first stage is begun once it holds an accepted turn (the next turn's memory) or this phone's draft.
+	if host.online_session != null: return host.journey.prior_recording().is_empty() and host.journey.draft().is_empty()
+	return not host.journey.has_draft()
 
 ## The solo chapter went back to its first stage (Start over): its next ability ask is a new level's.
 func ability_level_restarted() -> void:
