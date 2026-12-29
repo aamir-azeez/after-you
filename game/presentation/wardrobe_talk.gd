@@ -149,7 +149,7 @@ class Guide extends Control:
 		words.position = Vector2(PLANK_LEFT + 30.0, 66)
 		words.size = Vector2(wide - 60.0, HIGH - 90.0)
 		words.add_theme_font_size_override("font_size", Cast.fitted(Cast.body(), words.text, words.size - Vector2(0, 12), WORDS, 20))
-		_more.position = Vector2(size.x - 118.0, HIGH - 46.0 + _row)
+		_more.position = Vector2(size.x - 118.0, HIGH - 42.0 + _row)
 		queue_redraw()
 
 	func _draw() -> void:
