@@ -62,6 +62,8 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	for part: String in ["marsh_pond", "marsh_walk", "marsh_post"]: Models.still(MODEL, part, COLORS, root)
 	var glass := Models.moving(MODEL, "marsh_glass", COLORS, root)
 	var parts := {"glass": glass, "frog": _frog(root), "fog": _mist(root), "glass_look": glass.material_override}
+	# The frog's own parts move too, as its hop poses them.
+	parts.hopper = parts.frog.get_node("Turn/Hopper")
 	if state.get("together", false):
 		parts.raft = _on_pond(root, "marsh_raft", "Raft")
 	if state.get("hard", false):
@@ -143,11 +145,11 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			var frog: Node3D = parts.frog
 			var on_pad := POND + Vector3(PAD.x - FROG.x, PAD_TOP - STONE_TOP, PAD.z - FROG.z)
 			anim.move(frog.get_node("Turn"), "rotation:y", atan2(PAD.x - FROG.x, PAD.z - FROG.z), 1.45, 0.3)
-			_hop(anim, frog, POND, on_pad, 0.3, 1.75)
+			_hop(anim, parts, POND, on_pad, 0.3, 1.75)
 			anim.sound("drip", 1.75 + HOP * Frog.LAND)
 			anim.fade_look(mist, Fog.COLOR.a, 0.9 + FADE + CLEAR_HOLD, FADE)
 			anim.move(frog.get_node("Turn"), "rotation:y", atan2(FROG.x - PAD.x, FROG.z - PAD.z), 2.45, 0.28)
-			_hop(anim, frog, on_pad, POND, 0.25, 2.75)
+			_hop(anim, parts, on_pad, POND, 0.25, 2.75)
 			anim.set_at(glow, "visible", false, 3.2)
 			anim.set_at(parts.glass, "material_override", parts.glass_look, 3.2)
 		"together":
@@ -173,9 +175,9 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.sound(str(sounds.get("top", "")), 0.0)
 
 ## One hop of the frog: its pivot along the arc and its parts through kit/frog.gd's pose.
-func _hop(anim: RefCounted, frog: Node3D, from: Vector3, to: Vector3, height: float, at: float) -> void:
-	anim.path(frog, Frog.travel.bind(from, to, height, FROG_SIZE), at, HOP)
-	for part: Node3D in frog.get_node("Turn/Hopper").get_children():
+func _hop(anim: RefCounted, parts: Dictionary, from: Vector3, to: Vector3, height: float, at: float) -> void:
+	anim.path(parts.frog, Frog.travel.bind(from, to, height, FROG_SIZE), at, HOP)
+	for part: Node3D in parts.hopper.get_children():
 		anim.path_pose(part, Frog.pose.bind(StringName(part.name)), at, HOP)
 
 ## Walking up to the boardwalk's shore end.

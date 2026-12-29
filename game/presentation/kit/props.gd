@@ -57,7 +57,7 @@ const STRIPE := Color("c4574a")
 
 ## The slot colours a "story_bit" of any other model than kit/story_bits.gd's starts from; its row's "colors" go over them.
 const BIT_COLORS := {"stool": Color("5e3f2a"), "wood": TIMBER, "wood_light": TIMBER_LIGHT, "wood_dark": TIMBER_DARK, "leaf": LEAF, "leaf_dark": LEAF_DARK, "stone": STONE, "stone_dark": STONE_DARK, "plaster": PLASTER, "roof": ROOF, "pot": POT, "rope": ROPE,
-	"frog": Color("7fa36a"), "frog_belly": Color("f4e8c4"), "eye": Color("3b3330")}
+	"frog": Color("7fa36a"), "frog_belly": Color("f4e8c4"), "eye": Color("3b3330"), "cheek": Color("e2a48a")}
 
 ## Kinds lower than this (metres) never hide a spirit or a control.
 const LOW := 0.16
