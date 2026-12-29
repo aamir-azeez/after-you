@@ -37,7 +37,7 @@ void fragment() {
 var reduced := false
 ## Slot -> its pip (presentation/spirit_visual.gd), for its colour and what it wears.
 var pips: Callable
-## Id -> its node in the world, for what it holds (talk_cast.gd "without").
+## Id -> its node in the world, for what it holds (talk_cast.gd "holding").
 var figure: Callable
 ## Slot -> its pip's personality (services/personality.gd), "" when it is not known.
 var tempers := {}

@@ -3,7 +3,7 @@ extends RefCounted
 const DATA := {
 	"ending": "marsh_film_1",
 	"looks": {"carried_item": "pipsport_wet"},
-	"talkers": {"otter": {"where-the-stream-went": {"at": [762, -342], "y": -30, "yaw": 25, "parts": {"Parcel": false}}}, "crab": {
+	"talkers": {"otter": {"where-the-stream-went": {"at": [762, -342], "y": -30, "yaw": 25}}, "crab": {
 		"where-the-stream-went": {"at": [552, -340], "y": 4, "yaw": -35, "parts": {"MarkWet": true}},
 		"carry-it-home": {"at": [11135, -195], "surface": "jetty-3", "yaw": 40, "parts": {"MarkWet": true}},
 	}},

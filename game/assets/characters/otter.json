@@ -4,6 +4,7 @@
  "head_color": "8a5239",
  "body": 0.42,
  "drips": true,
+ "hidden": ["Parcel"],
  "eye_nodes": [
   "EyeL",
   "EyeR"

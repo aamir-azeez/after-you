@@ -1,15 +1,15 @@
 extends RefCounted
 ## Who can speak in a talk: the name on their tag, the tag's paint and their name's colour in a big moment. The voices are
 ## services/talk_voice.gd's and the stickers assets/talk/<id>/<feeling>_<n>.webp, by the same id; one without either still talks.
-## A character's name is services/cast_names.gd's, by the same id, and a pip's its player's, or the list's while it has none ("called"). "without": the drawings (assets/talk/<name>) for when a part of its model
-## doesn't show (kit/talker.gd shows()).
+## A character's name is services/cast_names.gd's, by the same id, and a pip's its player's, or the list's while it has none ("called"). "holding": the drawings (assets/talk/<name>) for while a part of its model
+## shows (kit/talker.gd shows()).
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const CastNames = preload("res://services/cast_names.gd")
 const WHO := {
 	"elder": {"tag": Color("4d7a3a"), "light": Color("a9d47c")},
-	"otter": {"tag": Color("a2603a"), "light": Color("eda071"), "without": {"Parcel": "otter_empty"}},
+	"otter": {"tag": Color("a2603a"), "light": Color("eda071"), "holding": {"Parcel": "otter_parcel"}},
 	"keeper": {"tag": Color("a8473c"), "light": Color("f0958a")},
 	"crab": {"tag": Color("b8552f"), "light": Color("f7a27c")},
 	"p0": {"called": "orange_name", "tag": Color("c67a3c"), "light": Color("ffc58f")},
@@ -29,12 +29,12 @@ static func who(id: String, players: Dictionary = {}) -> Dictionary:
 
 ## Every set of drawings `id` can be seen in; the one it is in now, as `figure` (its node here, null for none) stands.
 static func drawings(id: String) -> Array:
-	return [id] + who(id).get("without", {}).values()
+	return [id] + who(id).get("holding", {}).values()
 
 static func drawn_as(id: String, figure: Node3D) -> String:
-	var without: Dictionary = who(id).get("without", {})
-	for part: String in without:
-		if figure != null and figure.has_method("shows") and not figure.shows(part): return without[part]
+	var holding: Dictionary = who(id).get("holding", {})
+	for part: String in holding:
+		if figure != null and figure.has_method("shows") and figure.shows(part): return holding[part]
 	return id
 
 static func voices(id: String) -> Array:

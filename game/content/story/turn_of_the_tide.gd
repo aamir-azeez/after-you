@@ -44,7 +44,7 @@ const DATA := {
 			],
 		},
 		"keeper": {"*": {"at": [2150, 512], "y": -8, "yaw": -20, "carries": {"StampPicture": [PICTURE]}}},
-		"otter": {"*": {"at": [2052, 538], "y": SAND, "yaw": 80, "parts": {"Parcel": false}}},
+		"otter": {"*": {"at": [2052, 538], "y": SAND, "yaw": 80}},
 	},
 	"props": {"*": [
 		# A spot past the rock: the beach runs on past every camera's right edge.

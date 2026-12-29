@@ -13,11 +13,11 @@ const DATA := {
 	"talkers": {
 		"otter": {
 			"foot-of-the-falls": [
-				{"at": [1520, -290], "surface": "ledge", "yaw": -70, "until": "open", "wraps": WRAPS},
+				{"at": [1520, -290], "surface": "ledge", "yaw": -70, "until": "open", "parts": {"Parcel": true}, "wraps": WRAPS},
 				{"at": ISLE.at, "surface": ISLE.surface, "yaw": ISLE.yaw, "unless": "falls_1", "items": {"pipsport": "post"}, "parts": {"Parcel": true}, "wraps": WRAPS},
 				{"at": ISLE.at, "surface": ISLE.surface, "yaw": ISLE.yaw, "parts": {"Parcel": false}, "gives": "give"},
 			],
-			"the-last-stones": {"at": [13210, -305], "surface": "far", "yaw": -55, "parts": {"Parcel": false}},
+			"the-last-stones": {"at": [13210, -305], "surface": "far", "yaw": -55},
 		},
 		"keeper": {"the-last-stones": {"at": CLERK, "y": 926, "yaw": -28, "does": "work", "sound": "stamp_keeper"}},
 	},
