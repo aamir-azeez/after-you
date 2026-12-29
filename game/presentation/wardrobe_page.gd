@@ -183,6 +183,8 @@ var _views := {}
 ## never wider than the screen.
 var _kinds: EvenRow
 var _tabs_key := ""
+## What the chip row was last built from.
+var _chips_key := ""
 var _shelf: PanelContainer
 ## The shelf's cards stay on one line, all of them, smaller as the line narrows
 ## (kit/tile_grid.gd); the item grid's cards widen to fill each row.
@@ -503,6 +505,10 @@ func _shelf_panel() -> Control:
 	column.add_child(_featured)
 	return _shelf
 
+## The model last drawn.
+func shown() -> Dictionary:
+	return _model
+
 ## Redraws the page from the flow's model.
 func render(model: Dictionary) -> void:
 	_model = model.duplicate(true)
@@ -772,31 +778,50 @@ func _set_note(text: String) -> void:
 	_note.text = text
 	_note.visible = true
 
+## Puts `entries` in `box` as cards in order, keeping every card that would be drawn the same: a Wear or Take off makes
+## only the cards whose tag changed.
 func _fill(box: Container, entries: Array, small: bool) -> void:
-	for child: Node in box.get_children():
-		box.remove_child(child)
-		child.queue_free()
 	var shop := bool(_model.get("shop", false))
-	for entry: Dictionary in entries: box.add_child(_card(entry, small, shop))
+	var head := str(_model.get("kind", "")) in HEAD_KINDS
+	var keys: Array = entries.map(func(entry: Dictionary) -> String: return var_to_str([entry, small, shop, head, _view]))
+	var kept := {}
+	for child: Node in box.get_children():
+		var key := str(child.get_meta("drawn", ""))
+		if key in keys:
+			kept[key] = child
+		else:
+			box.remove_child(child)
+			child.queue_free()
+	for index in range(entries.size()):
+		var card: Node = kept.get(keys[index])
+		if card == null:
+			card = _card(entries[index], small, shop)
+			card.set_meta("drawn", keys[index])
+			box.add_child(card)
+		box.move_child(card, index)
+	_restyle(box)
 
-## Marks the picked card in `box` without making the cards again.
+## Marks the picked card in `box`, touching only the cards whose ring changes.
 func _restyle(box: Container) -> void:
 	var picked := str(_model.get("selected", ""))
 	for card: Node in box.get_children():
 		if not card is Button or not card.has_meta("item_id"): continue
-		var id := str(card.get_meta("item_id", ""))
-		var tier := str(card.get_meta("tier", "common"))
-		var on := id == picked
+		var on := str(card.get_meta("item_id", "")) == picked
+		# A tap toggles the button itself, so this is set whatever the ring says.
 		(card as Button).set_pressed_no_signal(on)
+		if on == bool(card.get_meta("ring", false)): continue
+		card.set_meta("ring", on)
+		var tier := str(card.get_meta("tier", "common"))
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			card.add_theme_stylebox_override(state, TierFrame.style(tier, 16, on or state in ["pressed", "hover_pressed"]))
 
-## The chip row from the one tab table (wardrobe_tabs.gd), `picked` marked: a side tab asks tab_chosen, a slot chip kind_chosen.
 func _fill_kinds(model: Dictionary, picked: String) -> void:
+	var tabs := Tabs.list(model.get("kinds", []), model)
+	if var_to_str([tabs, picked]) == _chips_key: return
+	_chips_key = var_to_str([tabs, picked])
 	for child: Node in _kinds.get_children():
 		_kinds.remove_child(child)
 		child.queue_free()
-	var tabs := Tabs.list(model.get("kinds", []), model)
 	_kinds.visible = tabs.size() > 1
 	for tab: String in tabs: _kinds.add_child(_chip_button(tab, tab == picked))
 
@@ -835,6 +860,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 	card.accessibility_name = str(entry.name)
 	var tier := "common" if entry.slot == Records.SLOT else str(entry.tier)
 	card.set_meta("item_id", str(entry.id))
+	card.set_meta("ring", picked)
 	card.set_meta("tier", tier)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		card.add_theme_stylebox_override(state, TierFrame.style(tier, 16, picked or state in ["pressed", "hover_pressed"]))

@@ -369,10 +369,14 @@ func set_view(view: String) -> void:
 	_view_mode = view if view in ["you", "friend"] else "you"
 	_redraw()
 
-## The main button's tap: it waits for a wardrobe read or a purchase in flight
-## (the gate), then acts on the item that was picked when it was tapped.
+## The main button's tap: Wear and Take off act at once (the phone keeps the look, and the client sends one request at
+## a time, the newest look last); anything else waits for a wardrobe read or a purchase in flight (the gate), then acts
+## on the item that was picked when it was tapped.
 func tap_action(id: String) -> void:
 	if not is_open() or _gate == null: return
+	if _wears(_entry_of(_page.shown(), id)):
+		act(id)
+		return
 	_gate.tap(_page.action_button, "", func() -> bool: return not _client().busy(), func() -> void: await act(id), func() -> bool: return is_open() and (_selected == id or _selected.is_empty() or AbilityCatalog.has(id)))
 
 ## The tab shown for the one asked for: a side tab while `on` (a model) offers it, else Owned while All items does not
@@ -403,6 +407,7 @@ func select(id: String) -> void:
 	# A record is heard before it is bought: its card plays it over the current music.
 	if Records.is_record(_selected): _play_preview(_selected)
 	else: _stop_preview()
+	_drawn = ""
 	_redraw()
 
 ## The soundscape of the host while it has one, else null.
@@ -492,6 +497,7 @@ func set_record_switch(key: String, on: bool) -> void:
 	if not key in [Records.HOME_KEY, Records.MENUS_KEY]: return
 	var settings_flow: Variant = host.get("settings_flow") if host != null else null
 	if settings_flow != null and is_instance_valid(settings_flow) and settings_flow.has_method("save_setting"): settings_flow.save_setting(key, on)
+	_drawn = ""
 	_redraw()
 
 ## A tap on reaction slot `index`: while a face is being put in, the open place
@@ -530,7 +536,7 @@ func _save_slots() -> void:
 ## while that is below 0, and opens the confirm and short cards in Fruits.
 func act(id: String, upgrade: bool = false) -> void:
 	var entry := _entry(id)
-	if entry.is_empty() or _client().busy(): return
+	if entry.is_empty() or (_client().busy() and (upgrade or not _wears(entry))): return
 	if bool(entry.get("face", false)) and bool(entry.owned):
 		# Put in a slot, or Cancel while the row waits for a place.
 		_swapping = not _swapping
@@ -563,6 +569,10 @@ func act(id: String, upgrade: bool = false) -> void:
 		return
 	_close_sheet()
 	_open_card(entry, upgrade)
+
+## Whether a tap on `entry`'s button only wears it or takes it off: nothing is bought and the server need not be free.
+static func _wears(entry: Dictionary) -> bool:
+	return bool(entry.get("owned", false)) and not bool(entry.get("face", false)) and not bool(entry.get("set", false))
 
 ## Why `entry` can not be bought now, in words, or "" (offline and the balance are asked next, in act).
 func _refusal(entry: Dictionary, upgrade: bool) -> String:
@@ -694,7 +704,7 @@ func _may_send() -> bool:
 
 ## Take off unpicks too, so the big pip shows what is really worn and no card keeps its ring; the chip on screen stays.
 func _unpick() -> void:
-	_kind = str(model().kind)
+	_kind = str(_page.shown().get("kind", "")) if is_open() else _kind
 	_selected = ""
 	_bare = true
 	_stop_preview()
@@ -710,12 +720,12 @@ func _wear(entry: Dictionary) -> void:
 		if taking_off and _bare:
 			_selected = str(entry.id)
 			_bare = false
+		_redraw()
 		_toast(_error_line(str(answer.get("code", ""))))
 	else: Soundscape.play_on(host, "ui_taken_off" if bool(entry.worn) else "ui_worn")
 	_after_sync(answer)
 	var sound := _soundscape()
 	if sound != null: sound.refresh_music()
-	_redraw()
 
 ## Wears one owned item in its slot, over the rest of the look: the results
 ## card's Wear it after an item bloom brought it. True once it is worn here
@@ -976,8 +986,19 @@ static func _default_pick(items: Array, look: Dictionary, featured: Array) -> St
 	if not featured.is_empty(): return str(featured.front())
 	return str(items[0].id) if not items.is_empty() else ""
 
+## Draws the page again when what it would show changed, so one tap draws it once however many stores answer.
 func _redraw() -> void:
-	if is_open() and not _leaving: _page.render(model())
+	if not is_open() or _leaving: return
+	var made := model()
+	var key := var_to_str(made)
+	if key == _drawn and _page.get_instance_id() == _drawn_on: return
+	_drawn = key
+	_drawn_on = _page.get_instance_id()
+	_page.render(made)
+
+## What the page last drew, and which page.
+var _drawn := ""
+var _drawn_on := 0
 
 ## The client's kept Fruits changed (a read, a spend, a pack): the Fruit items
 ## and the chip follow, once at the end of the frame, so a wallet read that changes
@@ -1022,7 +1043,11 @@ func _balance_known() -> bool:
 	return not scope.is_empty() and not _client().wallet.wallet(str(scope.server), str(scope.owner)).is_empty()
 
 func _entry(id: String) -> Dictionary:
-	var shown := model()
+	return _entry_of(model(), id)
+
+## The entry `id` among every kind a model (model()) holds, or {}.
+static func _entry_of(shown: Dictionary, id: String) -> Dictionary:
+	if shown.is_empty(): return {}
 	return _entry_in(shown.items + shown.sets + shown.reaction_entries + (shown.abilities_view.get("entries", []) as Array).map(_ability_pick_entry), id)
 
 ## Whether the server has said the balance a purchase is in: the Fruit one (`fruit`) or the Pollen one.

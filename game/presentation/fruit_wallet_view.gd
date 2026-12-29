@@ -32,7 +32,7 @@ const CONVERT := "convert"
 ## Fills the card's `lines` column (inside its scroll) and `buttons` row from
 ## {balance, entries (services/pollen_history.gd fruit_entries), buttons
 ## ([GET, ITEMS, SUNSHINE, CONVERT] as shown)}; `pressed(name, button)` runs on a button.
-static func fill(head: VBoxContainer, lines: VBoxContainer, buttons: GridContainer, model: Dictionary, title_font: Font, pressed: Callable) -> void:
+static func fill(head: VBoxContainer, lines: VBoxContainer, buttons: VBoxContainer, model: Dictionary, title_font: Font, pressed: Callable) -> void:
 	var title := ShopKit.text(PlayerCopy.FRUIT_WALLET_TITLE, 26, Orchard.TEXT, title_font if title_font != null else ShopKit.heading_font())
 	title.name = "FruitWalletTitle"
 	head.add_child(title)
@@ -50,10 +50,18 @@ static func fill(head: VBoxContainer, lines: VBoxContainer, buttons: GridContain
 	for index in range(entries.size()):
 		if index > 0: lines.add_child(_rule())
 		lines.add_child(line(entries[index], index))
-	for which: String in model.get("buttons", []):
+	# Two to a row, as the board sets them; a last odd one takes the whole row, so there is never a hole.
+	var shown: Array = model.get("buttons", [])
+	var row: HBoxContainer
+	for index in range(shown.size()):
+		var which := str(shown[index])
+		if index % 2 == 0:
+			row = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+			buttons.add_child(row)
 		var button := _button(which)
 		button.pressed.connect(func() -> void: pressed.call(which, button))
-		buttons.add_child(button)
+		row.add_child(button)
 
 ## One Fruit line: what it was, its place and date, and its Fruits ("+12", "−20").
 static func line(entry: Dictionary, index: int = 0) -> Control:
@@ -125,7 +133,7 @@ static func _button(which: String) -> Button:
 	var button := ShopKit.content_button(content, 54.0)
 	# The board's room either side of the words.
 	button.custom_minimum_size.x += 20.0
-	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.name = "FruitsPage_" + which
 	button.accessibility_name = words
 	if which == GET: Orchard.peach_button(button, 14)
