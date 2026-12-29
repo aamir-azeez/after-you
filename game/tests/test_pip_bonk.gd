@@ -8,7 +8,7 @@ extends SceneTree
 ##   fall does; how narrow a floor is comes from walking it, whatever piece it is;
 ## - a turn plays back exactly as it was played, from a fresh start or the kept one,
 ##   the live pip's own bonks included (runtime.gd walk_cuts);
-## - standing still where your turn starts is always safe;
+## - standing still where your turn starts is always safe (on a narrow way: test_pip_squeeze.gd);
 ## - at the goal nobody is shoved, so a turn passed there plays back to the same spot, and a
 ##   stage that opens from a finish with the pips inside each other opens with them apart;
 ## - under the rules a level pins (rooms, saves and runs from before) it plays as it always did.
@@ -259,9 +259,7 @@ func _narrow_bridge() -> void:
 		_hold(meet, {}, 28)
 		var met := _hold(meet, WEST if way[0] == EAST else EAST, 40)
 		_check("bonk:off:p1" in met and meet.finished, "Meeting it head on there knocks you off (%s)" % [met])
-	# Walking into a friend who stands there: a bonk, and you both stay.
-	var parked := _begin(level, _opening(level, [-330, 0], [-160, 0]))
-	_check(_hold(parked, EAST, 60) == ["bonk:into:p0"] and parked._drowned.is_empty() and not parked.finished and _at(parked, "p1") == Vector2i(-160, 0), "Walking into a friend on a narrow bridge only bonks")
+	# Walking into a friend at rest there: test_pip_squeeze.gd.
 
 ## The friend walks past the mouth of a narrow bridge you stand in: there is room along it.
 func _past_the_mouth() -> void:
@@ -413,11 +411,6 @@ func _stones() -> void:
 	second._players.p1.merge({"x": middle, "z": 0, "surface_id": BRIDGE}, true)
 	var heard := _hold(second, {}, 110)
 	_check(heard == ["bonk:off:p1"] and second.finished and str(second._drowned.get("slot", "")) == "p1", "The friend's hop onto your stone knocks you off it (%s, %s)" % [heard, second._drowned])
-	# You at a stone they stand on: a bonk, and you stay on yours.
-	var parked := _begin(level, _opening(level, [-330, 0], [middle, 0]))
-	parked._players.p1.surface_id = BRIDGE
-	var bonks := _hold(parked, EAST, 120)
-	_check(bonks == ["bonk:into:p0"] and not parked.finished and _at(parked, "p0").x < int(stone[0]), "Hopping at a friend's stone only bonks (%s, %s)" % [bonks, _at(parked, "p0")])
 
 func _at_the_goal() -> void:
 	# The goal's plate at [12, 160] (Relay Isles' first stage): p1 on its half, p0 walks in over it.
@@ -522,23 +515,22 @@ static func _stage(key: String, level: Dictionary, index: int, p0: Array, surfac
 ## The friend bonked into you where you stood: its replay goes round you there again while
 ## you stand still, and stops at the same spot when you have gone.
 func _starts_safe() -> void:
-	for narrow: bool in [false, true]:
-		var level := _level(64 if narrow else 0)
-		var spot := [-160, 0] if narrow else [-400, LANE]
-		var opening := _opening(level, [int(spot[0]) - 170, spot[1]], spot)
-		var first := _begin(level, opening)
-		var own := _hold(first, EAST, 40)
-		_check(own == ["bonk:into:p0"] and first.walk_cuts().size() > 1, "The friend walked into you in its own turn")
-		var stopped := _at(first, "p0")
-		_hold(first, WEST, 6)
-		_hold(first, EAST, 12)
-		var record := _turn(first)
-		var still := _begin(level, opening, [record])
-		var heard := _hold(still, {}, 60)
-		_check(heard == ["bonk:into:p0", "bonk:into:p0"] and _at(still, "p1") == Vector2i(spot[0], spot[1]) and not still.finished, "Standing still is safe, and its bonks show again (%s)" % [heard])
-		var gone := _begin(level, opening, [record])
-		var moved := _hold(gone, EAST if narrow else NORTH, 60)
-		_check(_at(gone, "p0") == stopped and _at(still, "p0") == stopped and moved.is_empty(), "With you gone its replay still stops where it stopped (%s, %s)" % [_at(gone, "p0"), stopped])
+	var level := _level()
+	var spot := [-400, LANE]
+	var opening := _opening(level, [int(spot[0]) - 170, spot[1]], spot)
+	var first := _begin(level, opening)
+	var own := _hold(first, EAST, 40)
+	_check(own == ["bonk:into:p0"] and first.walk_cuts().size() > 1, "The friend walked into you in its own turn")
+	var stopped := _at(first, "p0")
+	_hold(first, WEST, 6)
+	_hold(first, EAST, 12)
+	var record := _turn(first)
+	var still := _begin(level, opening, [record])
+	var heard := _hold(still, {}, 60)
+	_check(heard == ["bonk:into:p0", "bonk:into:p0"] and _at(still, "p1") == Vector2i(spot[0], spot[1]) and not still.finished, "Standing still is safe, and its bonks show again (%s)" % [heard])
+	var gone := _begin(level, opening, [record])
+	var moved := _hold(gone, NORTH, 60)
+	_check(_at(gone, "p0") == stopped and _at(still, "p0") == stopped and moved.is_empty(), "With you gone its replay still stops where it stopped (%s, %s)" % [_at(gone, "p0"), stopped])
 
 ## A pip carrying something keeps it through a bonk (first-steps@2's second stage: its seed).
 func _carries_on() -> void:

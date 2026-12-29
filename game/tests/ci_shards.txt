@@ -417,6 +417,7 @@ pip_bonk_walls 2
 pip_outfit 1
 pip_school 3
 pip_school_world 3
+pip_squeeze 1
 platform_achievements 1
 platform_boards 3
 platform_games_bundle 2

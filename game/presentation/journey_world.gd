@@ -763,7 +763,7 @@ func _press_swings(delta: float) -> void:
 	for slot: String in actors:
 		var actor: SpiritVisual = actors[slot]
 		if not pressed.has(slot) or slot == drowning.slot:
-			actor.set_pressed(0.0)
+			if not pip_bonk.leans(): actor.set_pressed(0.0)
 			continue
 		var push: Vector2 = pressed[slot].away
 		var local := (actor.get_parent() as Node3D).global_basis.inverse() * (terrain.global_basis * Vector3(push.x, 0.0, push.y))

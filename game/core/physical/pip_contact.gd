@@ -16,6 +16,9 @@ extends RefCounted
 ##   nothing beyond it (way_over), and the turn ends as any fall does; where every
 ##   side is closed in it is squeezed past and nobody falls;
 ## - left standing inside its friend, it steps clear (runtime.gd _make_room).
+## A pip at rest (its turn over, or its new one not begun to move) is as solid, but where there
+## is no room to go round it (runtime.gd _room_past) the other squeezes past it, and no
+## replay knocks it off. Once begun, a squeeze ends with the two standing clear.
 ## What a friend could not walk through in its own turn (the live pip standing
 ## there) it does not walk through in its replay either: a played turn keeps the
 ## steps each bonk cut (runtime.gd walk_cuts), and the replay walks just as far.
@@ -176,7 +179,7 @@ static func banks(level: Dictionary, pip: Dictionary, reach: int) -> Array:
 
 static func slopes(level: Dictionary) -> Dictionary:
 	var found: Dictionary = {}
-	for stair: Dictionary in level.get("stairs", []): found[str(stair.id)] = true
+	for stair: Dictionary in level.get("stairs", []): found[str(stair.id)] = stair
 	return found
 
 ## The step (cm) that takes a pip `aside` (across()'s sign and size) further than `reach`
