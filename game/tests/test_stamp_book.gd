@@ -318,6 +318,8 @@ func _from_home() -> void:
 func _serve(request: Dictionary, api: Node, duel: bool) -> Dictionary:
 	var d := Registry.descriptor(Registry.RELAY)
 	var room: Dictionary = api.server.view(request.owner)
+	# A room made without asking for other rules names none, as the server sends it.
+	room.erase("simulation_version")
 	if duel: room["duel"] = true
 	if request.path == "/v2/capabilities":
 		return {"ok": true, "status": 200, "data": {"api_version": 2, "recording_version": 2, "simulation_version": 2, "mutations_enabled": true, "validation": "structural_client_replay_required",
