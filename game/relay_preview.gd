@@ -1938,7 +1938,7 @@ func _advance_watch(_input: Dictionary) -> void:
 	ability_turn.note_sleep(state)
 	play_chat.chat().note_state(state)
 	play_chat.typed_note(state)
-	level_talk.watched(state, memory_wait.skipping)
+	level_talk.watched(state)
 
 ## The playback is over: this turn's own live simulation, built at the
 ## hand-off, takes over in that same world. The friend's pip becomes the

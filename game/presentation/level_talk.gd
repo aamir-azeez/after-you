@@ -131,19 +131,21 @@ var _turn := ""
 ## The turn's slot: what it said and did is kept there while it is unfinished.
 var _slot := ""
 ## The friend's turn replaying: its recording and pip, the watcher over it, the talks it has said and, for a turn with no note,
-## on which of its ticks. _watching: before the live turn; _beside: beside it, from the friend's tick _from to _till of the
+## on which of its ticks. _watching: before the live turn; _alongside: beside it, from the friend's tick _from to _till of the
 ## live one; _carried: the live turn takes over from that playback, with what is up.
 var _their_hash := ""
 var _their_slot := ""
 var _theirs: TalkCues
 var _heard := {}
 var _found: Array = []
-var _skipped := false
+var _hushed := false
 var _watching := false
-var _beside := false
+var _alongside := false
 var _carried := false
 var _from := 0
 var _till := 0
+## The last tick of the replay that was shown: a jump past it is a skip.
+var _last := 0
 ## The live turn's last tick with a hand on the controls, and the friend's pip's height the tick before.
 var _acted := -TICK_RATE
 var _their_height := 0
@@ -396,7 +398,7 @@ func _live_turn(turn: String, state: Dictionary) -> void:
 	_slot = TurnTries.slot_for(host.journey, host.chapter_key, host.online_session != null)
 	_away = false
 	_watching = false
-	_beside = false
+	_alongside = false
 	_live = str(state.get("active_slot", "p0"))
 	_cast()
 	_tell_world()
@@ -407,7 +409,7 @@ func watch_began(stage_id: String, recording: Dictionary = {}, state: Dictionary
 	if not cues.active(): return
 	clear()
 	_watching = true
-	_beside = false
+	_alongside = false
 	_carried = false
 	_played_out = false
 	_away = true
@@ -416,6 +418,8 @@ func watch_began(stage_id: String, recording: Dictionary = {}, state: Dictionary
 	_tell_world()
 	_look_about(stage_id)
 	_their_turn(str(recording.get("recording_hash", "")), _live)
+	_last = 0
+	if _noted: return
 	_theirs.rest(state)
 	for event: String in ["turn", "watch"]: _theirs.raise(event, stage_id, int(state.get("turn_number", 0)))
 
@@ -426,7 +430,7 @@ func _their_turn(recording_hash: String, slot: String) -> void:
 	_replay(recording_hash)
 	_heard = {}
 	_found = []
-	_skipped = false
+	_hushed = false
 	_their_height = 0
 	_theirs = TalkCues.new()
 	_theirs.setup(cues._cues)
@@ -442,19 +446,27 @@ func _their_talk(id: String) -> void:
 func step(state: Dictionary, input: Dictionary = {}) -> void:
 	if not cues.active(): return
 	# The friend's first, so that what both would say is theirs.
-	if _beside: _their_step(state, input)
+	if _alongside: _their_step(state, input)
 	cues.step(state)
 
-## One tick of the friend's turn as it is watched. `quiet`: it is being skipped.
-func watched(state: Dictionary, quiet: bool) -> void:
+## One tick of the friend's turn as it is watched.
+func watched(state: Dictionary) -> void:
 	if not cues.active() or _theirs == null: return
-	if quiet: _hush()
-	elif _noted: replay_step(int(state.get("tick", 0)))
+	var tick := int(state.get("tick", 0))
+	if _skips(tick, tick, state): return
+	if _noted: replay_step(tick)
 	else: _theirs.step(state)
 
-func _hush() -> void:
-	_skipped = true
+## Whether the replay was skipped to `tick`, the friend's `at`: that stays quiet. Skipped ticks are stepped unseen.
+func _skips(tick: int, at: int, state: Dictionary) -> bool:
+	var skipped := tick > _last + 1
+	_last = tick
+	if not skipped: return false
+	_hushed = true
 	bubbles.clear()
+	while not _again.is_empty() and int(_again[0][0]) <= at: _again.pop_front()
+	_theirs.rest(state)
+	return true
 
 ## The watched turn is over and the live one takes over, with what is up. `whole`: nothing of it is left to play beside.
 func watch_over(whole := false) -> void:
@@ -482,8 +494,9 @@ func _friend_beside(state: Dictionary) -> void:
 	var at := _from + int(state.get("tick", 0))
 	# What the playback before this turn said, or would have, is over.
 	while at > 0 and not _again.is_empty() and int(_again[0][0]) <= at: _again.pop_front()
-	_beside = int(state.get("tick", 0)) < _till
-	if fresh:
+	_last = int(state.get("tick", 0))
+	_alongside = _last < _till
+	if fresh and not _noted:
 		var view := _their_view(state, false)
 		if at > 0: _theirs.goes_on(view.merged({"turn_number": int(state.get("turn_number", 1)) - 1}, true))
 		else: _theirs.turn_began(view.merged({"turn_number": int(state.get("turn_number", 1)) - 1}, true))
@@ -492,12 +505,8 @@ func _friend_beside(state: Dictionary) -> void:
 func _their_step(state: Dictionary, input: Dictionary) -> void:
 	var tick := int(state.get("tick", 0))
 	if float(input.get("move_x", 0.0)) != 0.0 or float(input.get("move_z", 0.0)) != 0.0 or bool(input.get("interact", false)): _acted = tick
-	_beside = tick < _till
-	var waits: Variant = host.get("memory_wait")
-	if waits != null and waits.skipping:
-		_hush()
-		while not _again.is_empty() and int(_again[0][0]) <= _from + tick: _again.pop_front()
-		return
+	_alongside = tick < _till
+	if _skips(tick, _from + tick, state): return
 	if _noted: replay_step(_from + tick)
 	else: _theirs.step(_their_view(state, tick - _acted >= TICK_RATE))
 
@@ -529,7 +538,7 @@ func _their_due(line: Dictionary) -> void:
 
 ## A friend's turn with no note keeps what its replay said, once all of it was shown.
 func _keep_theirs() -> void:
-	if _theirs != null and not _noted and not _skipped: _keep(_their_hash, _found.slice(0, TalkNotes.MAX_SAID))
+	if _theirs != null and not _noted and not _hushed: _keep(_their_hash, _found.slice(0, TalkNotes.MAX_SAID))
 
 ## A saved turn plays again: its own bubbles come up on their ticks, said as they were then.
 func replaying(recording: Dictionary) -> void:
@@ -537,7 +546,7 @@ func replaying(recording: Dictionary) -> void:
 	clear()
 	_away = true
 	_theirs = null
-	_beside = false
+	_alongside = false
 	_live = str(host.sim.get("active_slot"))
 	_cast()
 	_replay(str(recording.get("recording_hash", "")))
