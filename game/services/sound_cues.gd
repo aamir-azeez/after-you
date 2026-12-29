@@ -450,7 +450,9 @@ const CUES := {
 	"ending_latch": {"clip": BOLT, "range": Vector2(0.0, 2.0), "db": -4.0, "fixed": true},
 	"ending_lid": {"clip": "res://assets/audio/basket-lid.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
 	"ending_dong": {"clip": "res://assets/audio/dong.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
-	"ending_ignite": {"clip": IGNITE, "range": Vector2(-1.0, 1.0), "db": 3.0, "fixed": true},
+	"ending_ignite": {"clip": IGNITE, "range": Vector2(-1.0, 1.0), "db": -3.0, "fixed": true},
+	# Fog Marsh's rocket: the same clips as ending_ignite and ending_liftoff, loud enough to carry its launch.
+	"ending_rocket_ignite": {"clip": IGNITE, "range": Vector2(-1.0, 1.0), "db": 3.0, "fixed": true},
 	"ending_fizz": {"clip": FIZZ, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
 	# The Fog Marsh rocket's fuelling: the tank's soft burble, a tiny puff off its lid, and the happy burp when it is full (a soft bubble pop).
 	"ending_glug": {"clip": FUEL_GLUG, "range": Vector2(-1.0, 1.0), "db": -7.0, "fixed": true},
@@ -459,7 +461,8 @@ const CUES := {
 	"foghorn_burp": {"clip": "res://assets/audio/foghorn-burp.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
 	"gull_fall": {"clip": "res://assets/audio/gull-fall.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
 	"bellows": {"clip": "res://assets/audio/bellows.wav", "range": Vector2(-1.0, 1.0), "db": 0.0, "fixed": true},
-	"ending_liftoff": {"clip": LIFTOFF, "range": Vector2(-1.0, 1.0), "db": 6.0, "fixed": true},
+	"ending_liftoff": {"clip": LIFTOFF, "range": Vector2(-1.0, 1.0), "db": -1.0, "fixed": true},
+	"ending_rocket_liftoff": {"clip": LIFTOFF, "range": Vector2(-1.0, 1.0), "db": 6.0, "fixed": true},
 	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
 	"rope_creak": {"clip": ROPE_CREAK, "range": Vector2(-1.0, 1.0), "db": -8.0, "fixed": true},
 	"rope_twang": {"clip": ROPE_TWANG, "range": Vector2(-1.0, 1.0), "db": -4.0, "fixed": true},
