@@ -821,7 +821,9 @@ func _moment_view(speaking: Array, at: Vector3, tall: float, half_wide: float) -
 		var ranked: Array = []
 		for index in group.size():
 			var each: Dictionary = group[index]
-			ranked.append([_partly(speaking, at, tall, half_wide, each.view, each.side) * 100.0 + float(each.far - MOMENT_HIGHS[0]), index])
+			# Two who speak together are the picture: it stays close on them rather than back off to have a bystander whole.
+			var back := float(each.far - MOMENT_HIGHS[0]) * (1000.0 if speaking.size() > 1 else 1.0)
+			ranked.append([_partly(speaking, at, tall, half_wide, each.view, each.side) * 100.0 + back, index])
 		ranked.sort()
 		for rank: Array in ranked:
 			var each: Dictionary = group[rank[1]]
@@ -846,8 +848,8 @@ func _partly(speaking: Array, at: Vector3, tall: float, half_wide: float, view: 
 	var speaker := _on_screen(view, at, tall, _aspect(), half_wide).grow(-0.04)
 	var screen := Rect2(-1.0, -1.0, 2.0, 2.0)
 	var found := 0
-	# Of two who say it together, each counts: one of them must not stand in the dark for the words.
-	if speaking.size() > 1: found = speaking.filter(func(id: String) -> bool: return not _lit(view, id, side)).size()
+	# Of two who say it together, neither may stand in the dark for the words: that is worse than any bystander half in it.
+	if speaking.size() > 1: found = speaking.filter(func(id: String) -> bool: return not _lit(view, id, side)).size() * 20
 	for id: String in _all:
 		if id in speaking or not is_instance_valid(_all[id]): continue
 		var there := _on_screen(view, _spot(id), _tall(id), _aspect(), _half(id))

@@ -330,6 +330,7 @@ func _big() -> void:
 	shot._figures.p1.position = STANDS.p0 + Vector3(2.6, 0, 0)
 	var both := shot.speak("both", true, "", Vector3.INF, CALM)
 	_check(both != 0.0 and shot._has_both(shot._view, ["p0", "p1"], both), "Both pips' big moment, 2.6 m apart, each whole and lit")
+	_check(float(shot._view.tall) < float(shot._wide.tall), "and close on them: %.2f m high, from %.2f" % [shot._view.tall, shot._wide.tall])
 	shot._figures.p1.position = STANDS.p0 + Vector3(TalkShot.TOGETHER + 1.0, 0, 0)
 	_same(shot.speak("both", true, "", Vector3.INF, CALM), 0.0, "Farther than one view holds, the panel says it")
 	_close(shot)
