@@ -41,12 +41,6 @@ def main():
     write("bloom", 1.35, lambda t: sum(note(t - i * 0.13, f, 0.85, 0.19)
                                       for i, f in enumerate([261.626, 329.628, 391.995, 523.251])))
     write("ready", 0.55, lambda t: note(t, 392, 0.4, 0.18) + note(t - 0.10, 523.251, 0.4, 0.15))
-    # Integral periods and a smooth edge fade prevent clicks when this calm bed loops.
-    def ambience(t):
-        edge = min(1.0, t / 1.8, (16.0 - t) / 1.8)
-        return edge * sum(0.018 * math.sin(2 * math.pi * f * t) * (0.72 + 0.28 * math.sin(2 * math.pi * t / 16 + i))
-                          for i, f in enumerate([130.8125, 164.8125, 196.0, 261.625]))
-    write("ambience", 16.0, ambience)
     print(f"Generated {len(list(OUT.glob('*.wav')))} original WAV assets.")
 
 

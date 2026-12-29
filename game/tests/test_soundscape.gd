@@ -1496,6 +1496,50 @@ func _check_records() -> void:
 	_check(probe.music_path == rec, "Stop leaves the chosen record playing")
 	world.queue_free()
 
+## The ambience is -26 dB under sounding music and glides to -20 dB while it rests or is off.
+func _check_ambience_levels() -> void:
+	var probe := _tuned(93)
+	var have := {}
+	var clip := AudioStreamWAV.new()
+	clip.data = PackedByteArray([0, 0, 0, 0])
+	probe.music_loader = func(path: String) -> AudioStream: return clip if have.has(path) else null
+	var world := FakeWorld.new()
+	root.add_child(world)
+	var dir := Soundscape.MUSIC_DIR
+	var at := func(db: float) -> bool:
+		if probe._ambience_glide != null and probe._ambience_glide.is_valid(): probe._ambience_glide.custom_step(60.0)
+		return is_equal_approx(probe.ambience.volume_db, db)
+	probe.listen_to(world, "home")
+	_check(at.call(-20.0), "With no music the ambience sits at -20 dB")
+	have[dir + "home.ogg"] = true
+	have[dir + "a-walk.ogg"] = true
+	probe.refresh_music()
+	_check(at.call(-26.0), "Under music it sits at -26 dB")
+	probe._on_music_finished(probe._music_voice)
+	var rise := probe._ambience_glide
+	rise.custom_step(2.5)
+	_check(probe.ambience.volume_db > -25.0 and probe.ambience.volume_db < -21.0, "In the rest it comes up slowly, over about 5 s")
+	probe.refresh_music()
+	_check(probe._ambience_glide == rise and at.call(-20.0), "An unchanged state leaves the glide alone")
+	probe.start_scene_music("home")
+	_check(at.call(-26.0), "An ending that brings the music back lowers it")
+	var glide := probe._ambience_glide
+	probe.begin_turn("a-walk@2", "s")
+	_check(probe._ambience_glide == glide and is_equal_approx(probe.ambience.volume_db, -26.0), "A level change between tracks does not move it")
+	probe.begin_turn("other@1", "s")
+	_check(at.call(-20.0), "A level with no music yet brings it up")
+	probe.clear_turn()
+	probe.listen_to(world, "home")
+	probe.configure({"music_volume": 0.0, "haptics": false})
+	_check(at.call(-20.0), "Music off in Settings leaves it at -20 dB")
+	probe.configure({"haptics": false})
+	_check(at.call(-26.0), "Music on again lowers it")
+	probe.set_backgrounded(true)
+	probe.set_backgrounded(false)
+	_check(probe.ambience.playing and at.call(-26.0), "Back from the background with music it is low again")
+	probe.queue_free()
+	world.queue_free()
+
 ## Music: the track a place gets, silence for a missing file, and every way it
 ## goes quiet. The loader hands out a tiny silent clip for the paths in `have`.
 func _check_music() -> void:
@@ -1757,6 +1801,7 @@ func _run() -> void:
 	await _check_directional()
 	await _check_mix()
 	_check_music()
+	_check_ambience_levels()
 	_check_records()
 	_check_music_moments()
 	sound.queue_free()
