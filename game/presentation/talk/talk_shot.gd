@@ -1271,7 +1271,11 @@ func _finish() -> void:
 func settle() -> void:
 	_held = 0.0
 	_lines = 0
-	_take_again()
+	if _take_again() and _strayed and not aiming.is_empty():
+		# The line has begun already, with a view of where they stood before.
+		_view = _wide
+		_strayed = false
+		_look_round(false, 0)
 	if _lens != null and not _view.is_empty(): _lens.cut(_view)
 
 func _places() -> Dictionary:
@@ -1279,17 +1283,18 @@ func _places() -> Dictionary:
 	for id: String in _round: places[id] = _spot(id)
 	return places
 
-## The shared view anew, once somebody who shares it stands elsewhere than when it was taken.
-func _take_again() -> void:
-	if not _close or _wide.is_empty() or _stood.keys().all(func(id: String) -> bool: return _spot(id).distance_to(_stood[id]) < ASIDE): return
+## The shared view anew, once somebody who shares it stands elsewhere than when it was taken. Whether it was.
+func _take_again() -> bool:
+	if not _close or _wide.is_empty() or _stood.keys().all(func(id: String) -> bool: return _spot(id).distance_to(_stood[id]) < ASIDE): return false
 	_stood = _places()
 	var now := _view_of(_round, _there())
-	if now.is_empty(): return
+	if now.is_empty(): return false
 	var shared := _view == _wide
 	var runs := _runs()
 	_wide = _turned(_round, _there(), now, _seen_in, func(view: Dictionary) -> int: return _crossed(view, runs))
 	_looked = []
 	if shared: _view = _wide
+	return true
 
 ## Lets go of everything at once (the screen is leaving, or the talk is over).
 func drop() -> void:

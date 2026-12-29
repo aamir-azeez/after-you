@@ -446,6 +446,13 @@ func _aimed_at() -> void:
 		_same(shot._view, came, "and is not back at once for a line with nothing aimed")
 		shot.speak("p1", false, "keeper", Vector3.INF, 0)
 		_same(shot._view, shared, "Everybody wanted, it is the shared view again")
+		# A film has left them all elsewhere, and the line began behind its black.
+		_aims_at(shot, "keeper", "p0")
+		shot.speak("keeper", false, "p0", Vector3.INF, 0)
+		for id: String in STANDS: shot._figures[id].position += Vector3(0.1, 0, 0.5)
+		for id: String in shot.world.actor_targets: shot.world.actor_targets[id] = shot._figures[id].position
+		shot.settle()
+		_check(shot._view == shot._toward(Vector3.INF) and _aim(shot, "keeper", "p0")[0] <= 12.5, "and an aimed one is taken from where they stand now: %s" % [_aim(shot, "keeper", "p0")])
 		_close(shot)
 	# With Reduce motion the view stays, and whoever aims turns as far as shows its face.
 	shot = _open(true)
