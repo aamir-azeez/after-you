@@ -25,7 +25,7 @@ const FIXTURES := "res://tests/fixtures/talk/"
 const Room = preload("res://presentation/talk/talk_room.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
-const ROW := ["clip", "act", "until", "turn", "open", "hold", "rest", "talks", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks", "face", "after", "voice", "ponder", "to", "turn_rate"]
+const ROW := ["clip", "act", "until", "turn", "open", "hold", "rest", "talks", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks", "face", "after", "voice", "ponder", "to", "turn_rate", "round"]
 const STEP := 1.0 / 30.0
 var checks := 0
 var failures := 0
@@ -307,7 +307,7 @@ func _acts() -> void:
 		if whom == "both": return {"at": Vector3.ZERO, "ids": ["p0", "p1"], "each": [here.p0.global_position, here.p1.global_position], "room": room[0]}
 		return {"at": here[whom].global_position, "ids": [whom], "each": [here[whom].global_position], "room": room[0]} if here.has(whom) else {"at": Vector3.INF, "ids": []}
 	acts.shake = func(gain: float) -> void: shaken.append(gain)
-	acts.look = func(id: String, _at: Vector3) -> void: looks.append(id)
+	acts.look = func(id: String, _at: Vector3, _whole: bool) -> void: looks.append(id)
 	var told: Array = []
 	var typed := {"at": 0.0, "end": 0.0}
 	# Says a line as whoever types it does: its first letter comes after the wait line() asks for.
@@ -593,7 +593,7 @@ func _watching() -> void:
 	var looks: Array = []
 	acts.figure = func(id: String) -> Node3D: return pip if id == "p0" else null
 	acts.aimed = func(_id: String, _to: String) -> Dictionary: return {"at": Vector3(0, 0, 3), "ids": [], "each": [], "room": INF}
-	acts.look = func(_id: String, at: Vector3) -> void: looks.append(at != Vector3.INF)
+	acts.look = func(_id: String, at: Vector3, _whole: bool) -> void: looks.append(at != Vector3.INF)
 	var asked: Array = [{"at": 0, "who": "p0", "do": "face_camera", "to": ""}]
 	for each in 2:
 		acts.line(asked, "p0")

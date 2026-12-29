@@ -27,7 +27,7 @@ const DATA := {
 		"longway_1": {"on": "selector:hall-lamp"},
 		# Where the pips stand for a talk: clear of the window behind them, and a step on from the hedge in front.
 		"stage_done:the-path-you-leave": {"on": "stage_done", "stage": "the-path-you-leave", "walk": {"orange": [560, 238], "blue": [726, 238]}},
-		"done": {"on": "done", "walk": {"orange": [1372, 70], "blue": [1432, 122]}},
+		"done": {"on": "done", "walk": {"orange": [1362, 42], "blue": [1432, 122]}},
 	},
 	"airs": {
 		"done": [{"tint": "0b1030", "alpha": 0.58, "lit": LIT}, {"from": "m1", "alpha": 0.0}, {"from": "m2", "tint": "0b1030", "alpha": 0.58, "lit": LIT}],

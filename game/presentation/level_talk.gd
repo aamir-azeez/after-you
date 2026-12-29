@@ -730,10 +730,12 @@ func _toward_player(from: Vector3) -> Vector3:
 func _show_doing(id: String) -> bool:
 	return is_instance_valid(shot) and shot.show_doing(id)
 
-func _look_there(slot: String, at: Vector3) -> void:
+func _look_there(slot: String, at: Vector3, whole: bool = false) -> void:
 	if not is_instance_valid(shot): return
 	if at == Vector3.INF: shot.looks.erase(slot)
 	else: shot.looks[slot] = at
+	if whole and at != Vector3.INF: shot.turned_round[slot] = true
+	else: shot.turned_round.erase(slot)
 
 func _glance(to: String) -> void:
 	if not is_instance_valid(shot): return

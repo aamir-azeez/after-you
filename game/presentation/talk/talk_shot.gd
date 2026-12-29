@@ -181,6 +181,8 @@ var linger := 0.0
 var _badges: Array[Node3D] = []
 ## Pip's slot -> the point it looks at instead of whoever speaks, while it does something (talk_acts.gd).
 var looks := {}
+## Those of `looks` who turn to theirs however far round it is, their back to the camera if need be (an action's "round").
+var turned_round := {}
 ## [lamp, its own energy] of those turned down.
 var _lamps: Array = []
 
@@ -1016,7 +1018,7 @@ func _face() -> void:
 		var to := _looks_at(id)
 		# Nobody to look at: whoever sees the talk.
 		if to == Vector3.INF: to = figure.global_position + Vector3(sin(_ahead), 0, cos(_ahead))
-		var seen := seen_from(id, figure.global_position, to, figure.open_to() if figure.has_method("open_to") else TURN)
+		var seen := to if turned_round.has(id) else seen_from(id, figure.global_position, to, figure.open_to() if figure.has_method("open_to") else TURN)
 		if "attend" in figure: figure.attend = seen
 		elif "facing_target" in figure: figure.facing_target = atan2(seen.x - figure.global_position.x, seen.z - figure.global_position.z)
 

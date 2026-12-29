@@ -17,6 +17,7 @@ extends RefCounted
 ##   "turn_rate" how quickly it turns for it (a second), where it takes its time
 ##   "turn"    it turns to its target first       "hold"   it stays in the last pose until the line is over
 ##   "open"    the most it turns from the camera for it (degrees), where its own arms would hide its face
+##   "round"   a pip turns all the way to its target, its back to the camera if that is where it is
 ##   "rest"    a looping clip it stays in from then on (it has sat down), also once the talk is over or skipped, until it
 ##             walks or does something else; "talks" the one it talks in meanwhile
 ##   "sweep"   [from, to] seconds in which it goes on from the first of two targets (both) to the second; else it is at the
