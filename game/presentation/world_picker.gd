@@ -747,8 +747,9 @@ func refresh_marks(chapter_marks: Dictionary) -> void:
 	var done := finished(entries, marks, config.variant())
 	for tile: Tile in tiles: tile.set_done(bool(done.get(str(tile.get_meta("chapter_key")), false)))
 	var beside := finished(asides, marks, config.variant())
-	for button: Button in aside_buttons:
-		if bool(beside.get(str(button.get_meta("chapter_key")), false)): button.icon = Tile.CHECK_ICON
+	for item: Dictionary in asides:
+		for button: Button in aside_buttons:
+			if str(button.get_meta("chapter_key")) == str(item.key): _word_aside(button, item, bool(beside.get(str(item.key), false)))
 
 ## The ring moves to `key` ("" for none); the tiles are kept.
 func refresh_current(key: String) -> void:

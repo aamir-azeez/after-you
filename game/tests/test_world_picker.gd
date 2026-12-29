@@ -120,6 +120,9 @@ func _flow() -> void:
 	moving.set_entries(with_school)
 	await process_frame
 	beside = moving.opener_for("pip-school@1")
+	moving.refresh_marks({str(school.mark): {"solo": true}})
+	var fill := (beside.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+	_check(beside.text == str(school.title) and fill == WorldPicker.ASIDE_FILL and beside.icon != null, "A finish while the picker is open ticks it and clears Start here and its mint: " + beside.text)
 	moving.free()
 
 ## A picker for `mode` on the contents page, over copies of the registry's entries.
