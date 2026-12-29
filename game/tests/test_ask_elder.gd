@@ -417,7 +417,8 @@ func _hard() -> void:
 	screen.online_session = Room.new()
 	screen.journey = screen.online_session.coordinator
 	screen.ask_elder._at = []
-	_check(screen._duel_room() and screen.ask_elder.steps().size() == 2, "A duel has the hints")
+	_check(screen._duel_room(), "In a duel")
+	_same(Array(screen.ask_elder.steps()), ["Somebody else's plum."], "A duel has the hints, in a room's wording")
 	_same(screen.ask_elder._run, "room|duel-room", "kept for its room")
 	screen.online_session = null
 	screen.journey = journey
