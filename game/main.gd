@@ -2477,7 +2477,12 @@ func _backdrop_key_for(source: Camera3D) -> Array:
 func _finish_backdrop(shade: ColorRect) -> void:
 	_backdrop_frames += 1
 	if _backdrop_frames < 2: return
-	var image: Image = backdrop_reader.call(_backdrop_view) if backdrop_reader.is_valid() else _backdrop_view.get_texture().get_image()
+	var image: Image = null
+	if backdrop_reader.is_valid(): image = backdrop_reader.call(_backdrop_view)
+	else:
+		# A view with no texture (headless) has no picture to read.
+		var texture := _backdrop_view.get_texture()
+		if texture != null: image = texture.get_image()
 	_backdrop_view.queue_free()
 	_backdrop_view = null
 	if image == null or image.is_empty(): return

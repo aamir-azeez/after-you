@@ -293,7 +293,10 @@ static func _watch_icon_label_parent(button: Button) -> void:
 		if not seen.has(ancestor.get_instance_id()):
 			seen[ancestor.get_instance_id()] = ancestor.size.x
 			# A lambda each: a signal knows a bound static method by the method alone, so a second button could not watch.
-			var watch := func() -> void: _relax_icon_label(button, ancestor)
+			# Ids, not the nodes: a lambda that held the button would error ("Lambda capture was freed") once it is gone.
+			var button_id := button.get_instance_id()
+			var ancestor_id := ancestor.get_instance_id()
+			var watch := func() -> void: _relax_icon_label(instance_from_id(button_id), instance_from_id(ancestor_id))
 			ancestor.resized.connect(watch)
 			watches.append([ancestor.get_instance_id(), watch])
 		ancestor = ancestor.get_parent() as Control

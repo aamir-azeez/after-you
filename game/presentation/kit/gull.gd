@@ -39,18 +39,20 @@ var _hip: Node3D
 var _head: Node3D
 var _wings: Array[Node3D] = []
 var _rests: Dictionary = {}
+## The body's rest point in the model, read once in build (every pose would look it up again).
+var _pivot := Vector3.ZERO
 
 func build(colors: Dictionary, gull_seed: int) -> void:
 	name = "GullRig"
 	seed_of = gull_seed
-	var pivot := Models.transform(PATH, "gull").origin
+	_pivot = Models.transform(PATH, "gull").origin
 	_hip = Node3D.new()
 	_hip.name = "Hip"
-	_hip.position = pivot
+	_hip.position = _pivot
 	add_child(_hip)
 	for part: String in ["gull", "gull_head", "gull_wing_l", "gull_wing_r"]:
 		var mesh := Models.moving(PATH, part, colors, _hip)
-		mesh.position -= pivot
+		mesh.position -= _pivot
 		_rests[mesh] = mesh.position
 		if part == "gull_head": _head = mesh
 		elif part != "gull": _wings.append(mesh)
@@ -72,7 +74,7 @@ func _wear() -> void:
 ## Stands as built (Reduce motion).
 func rest() -> void:
 	_hip.rotation = Vector3.ZERO
-	_hip.position = Models.transform(PATH, "gull").origin
+	_hip.position = _pivot
 	_head.rotation = Vector3.ZERO
 	_head.position = _rests[_head]
 	for wing: Node3D in _wings: wing.basis = Basis.IDENTITY
@@ -103,7 +105,7 @@ func _sulk(time: float) -> void:
 	_open(0.0)
 
 func _pose(off: Vector3, body: Vector3, head: Vector3) -> void:
-	_hip.position = Models.transform(PATH, "gull").origin + off
+	_hip.position = _pivot + off
 	_hip.rotation = body
 	_head.rotation = head
 	_head.position = _rests[_head]
