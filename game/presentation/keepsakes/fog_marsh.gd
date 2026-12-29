@@ -14,12 +14,12 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 ## Hard: a gold moon on the post top, and its glint on the pond.
 const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const Frog = preload("res://presentation/kit/frog.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const Fog = preload("res://presentation/kit/fog.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const MODEL := "res://assets/models/keepsake_fog_lantern.glb"
 ## The one frog, the Wishing Well's too, in its own colours (Props.BIT_COLORS).
-const FROG_MODEL := "res://assets/models/frog.glb"
 const FROG_SIZE := 0.9
 const COLORS := {"bank": Color("8a9a72"), "water": P.WATER, "pad": Color("7fae6a"), "reed": P.LEAF, "reed_head": P.POT,
 	"plank": P.PLANK, "post": P.POST, "wood": P.WOOD, "iron": P.SLATE_DARK, "lamp": P.LAMP_OFF, "trim": P.PEACH,
@@ -39,6 +39,8 @@ const LAMP := Vector3(0.05, 1.82, -0.32)
 const FROG := Vector3(0.66, WATER + 0.12, -0.86)
 const STONE_TOP := WATER + 0.105
 const PAD := Vector3(0.32, WATER + 0.03, -0.9)
+const PAD_TOP := WATER + 0.02
+const HOP := 0.66
 const RAFT := Vector3(0.55, WATER, 0.05)
 const RAFT_OUT := Vector3(0.6, WATER, -0.08)
 const JAR := Vector3(-0.95, 0, 1.2)
@@ -60,6 +62,8 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	for part: String in ["marsh_pond", "marsh_walk", "marsh_post"]: Models.still(MODEL, part, COLORS, root)
 	var glass := Models.moving(MODEL, "marsh_glass", COLORS, root)
 	var parts := {"glass": glass, "frog": _frog(root), "fog": _mist(root), "glass_look": glass.material_override}
+	# The frog's own parts move too, as its hop poses them.
+	parts.hopper = parts.frog.get_node("Turn/Hopper")
 	if state.get("together", false):
 		parts.raft = _on_pond(root, "marsh_raft", "Raft")
 	if state.get("hard", false):
@@ -92,7 +96,7 @@ func _on_pond(root: Node3D, part: String, label: String) -> Node3D:
 func _frog(root: Node3D) -> Node3D:
 	var pivot := P.pivot(root, POND, "Frog")
 	var turn := P.pivot(pivot, FROG - POND, "Turn")
-	var frog := Models.moving(FROG_MODEL, "frog", Props.BIT_COLORS, turn)
+	var frog := Frog.build(turn, Props.BIT_COLORS)
 	frog.scale = Vector3.ONE * FROG_SIZE
 	frog.position.y = STONE_TOP - FROG.y
 	return pivot
@@ -139,12 +143,13 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.fade_look(mist, 0.0, 0.9, FADE)
 			# The frog turns to face the lily pad, then hops onto it, and home again as the mist comes back.
 			var frog: Node3D = parts.frog
-			anim.move(frog.get_node("Turn"), "rotation:y", atan2(PAD.x - FROG.x, PAD.z - FROG.z), 1.6, 0.3)
-			anim.path(frog, func(u: float) -> Vector3: return POND + (PAD - FROG) * u + Vector3(0, sin(u * PI) * 0.3, 0), 1.9, 0.45)
-			anim.sound("drip", 2.3)
+			var on_pad := POND + Vector3(PAD.x - FROG.x, PAD_TOP - STONE_TOP, PAD.z - FROG.z)
+			anim.move(frog.get_node("Turn"), "rotation:y", atan2(PAD.x - FROG.x, PAD.z - FROG.z), 1.45, 0.3)
+			_hop(anim, parts, POND, on_pad, 0.3, 1.75)
+			anim.sound("drip", 1.75 + HOP * Frog.LAND)
 			anim.fade_look(mist, Fog.COLOR.a, 0.9 + FADE + CLEAR_HOLD, FADE)
-			anim.move(frog.get_node("Turn"), "rotation:y", atan2(FROG.x - PAD.x, FROG.z - PAD.z), 2.65, 0.3)
-			anim.path(frog, func(u: float) -> Vector3: return POND + (PAD - FROG) * (1.0 - u) + Vector3(0, sin(u * PI) * 0.25, 0), 2.95, 0.4)
+			anim.move(frog.get_node("Turn"), "rotation:y", atan2(FROG.x - PAD.x, FROG.z - PAD.z), 2.45, 0.28)
+			_hop(anim, parts, on_pad, POND, 0.25, 2.75)
 			anim.set_at(glow, "visible", false, 3.2)
 			anim.set_at(parts.glass, "material_override", parts.glass_look, 3.2)
 		"together":
@@ -168,6 +173,12 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			var glint: MeshInstance3D = anim.spawn(anim.fx, SoftMist.cluster([[Vector3.ZERO, Vector2(0.4, 0.3), "up"]]), SoftMist.look(Color(1.0, 0.8, 0.35, 0.8), false, true), Vector3(0.0, WATER + 0.015, -0.75))
 			anim.set_at(glint, "visible", true, 0.1)
 			anim.sound(str(sounds.get("top", "")), 0.0)
+
+## One hop of the frog: its pivot along the arc and its parts through kit/frog.gd's pose.
+func _hop(anim: RefCounted, parts: Dictionary, from: Vector3, to: Vector3, height: float, at: float) -> void:
+	anim.path(parts.frog, Frog.travel.bind(from, to, height, FROG_SIZE), at, HOP)
+	for part: Node3D in parts.hopper.get_children():
+		anim.path_pose(part, Frog.pose.bind(StringName(part.name)), at, HOP)
 
 ## Walking up to the boardwalk's shore end.
 func trigger() -> Dictionary:
