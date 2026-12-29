@@ -12,7 +12,6 @@ const StoryRun = preload("res://tests/story_run.gd")
 const WATCHED := ["already connected", "Parse JSON failed", "is_inside_tree()"]
 
 func _run() -> void:
-	StoryRun.openings_seen()
 	await _run_chapters(Registry.keys())
 
 ## test_chapter_exit_1/_2/_3 each take a third of the chapters by index (see
@@ -26,6 +25,7 @@ func _part_keys(part: int) -> Array:
 	return picked
 
 func _run_chapters(keys: Array) -> void:
+	StoryRun.openings_seen()
 	var watch: LogWatch = LogWatch.start(WATCHED)
 	for key: String in keys:
 		_load_chapter(key)

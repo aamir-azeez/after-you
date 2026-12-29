@@ -3,7 +3,6 @@ const Presence = preload("res://services/friend_presence.gd")
 const PresenceTests = preload("res://tests/test_friend_presence.gd")
 const LiveTick = preload("res://services/relay_journey.gd")
 const FriendRoster = preload("res://services/friend_roster.gd")
-const StoryRun = preload("res://tests/story_run.gd")
 
 class NoRoom:
 	extends RefCounted
