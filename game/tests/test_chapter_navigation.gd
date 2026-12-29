@@ -5,8 +5,10 @@ const Driver = preload("res://tests/world_picker_driver.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Unlocks = preload("res://services/chapter_unlocks.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const StoryRun = preload("res://tests/story_run.gd")
 
 func _run() -> void:
+	StoryRun.openings_seen()
 	root.size = Vector2i(1280,720)
 	# Every cooperative chapter is opened: count each as played.
 	_check(preload("res://tests/unlock_fixture.gd").seed_played(), "Every chapter counts as played")

@@ -38,6 +38,7 @@ class WorldStub extends Node3D:
 	func present_history(_checkpoint: Dictionary) -> void: pass
 
 class ControlsStub extends CanvasLayer:
+	func show_elder(_available: bool, _have: int, _heard: int, _total: int, _ask: Callable) -> void: pass
 	var held := false
 	var playbacks := 0
 	var shown_skipping := false

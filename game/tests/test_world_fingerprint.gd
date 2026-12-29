@@ -42,7 +42,7 @@ const SUITES := {
 	"world_fingerprint_physical": ["high-and-low@2", "high-and-low@3", "rolling-home@2", "a-house-for-two@2"],
 	"world_fingerprint_falls": ["the-falls@1"],
 	"world_fingerprint_journey": ["conservatory@2", "conservatory@3", "long-way-home@3", "long-way-home@4", "sleeping-lighthouse@3"],
-	"world_fingerprint_marsh": ["fog-marsh@1"],
+	"world_fingerprint_marsh": ["fog-marsh@1", "pip-school@1"],
 }
 ## Properties never fingerprinted on resources: identity and bookkeeping only.
 const SKIPPED_PROPERTIES := ["resource_local_to_scene", "resource_path", "resource_name", "resource_scene_unique_id", "script"]
@@ -77,7 +77,7 @@ func _run() -> void:
 	if suite == "world_fingerprint": _check_split()
 	var chapters: Dictionary = {}
 	var orders: Dictionary = {}
-	for key: String in SUITES.get(suite, []):
+	for key: String in Golden.pinned(SUITES.get(suite, [])):
 		var chapter_started := Time.get_ticks_msec()
 		var passes: Dictionary = {}
 		var stages := _snapshots(key)
@@ -115,7 +115,7 @@ func _run() -> void:
 func _check_split() -> void:
 	var counted: Dictionary = {}
 	for suite: String in SUITES:
-		for key: String in SUITES[suite]: counted[key] = int(counted.get(key, 0)) + 1
+		for key: String in Golden.pinned(SUITES[suite]): counted[key] = int(counted.get(key, 0)) + 1
 	for key: String in Golden.GOLDEN_KEYS:
 		_check(counted.get(key, 0) == 1, "Pinned chapter %s is fingerprinted in exactly one suite (SUITES in tests/test_world_fingerprint.gd)" % key)
 

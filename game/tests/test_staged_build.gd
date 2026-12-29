@@ -36,6 +36,7 @@ const World = preload("res://presentation/island_world.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FoldPresent = preload("res://tests/test_fold_present.gd")
+const StoryRun = preload("res://tests/story_run.gd")
 const TIDE_WORLD := "res://presentation/tide_world.gd"
 
 var directory := ""
@@ -71,6 +72,7 @@ func _runs_shared() -> bool:
 	return true
 
 func _run() -> void:
+	StoryRun.openings_seen()
 	if _runs_shared(): _slice()
 	# Stage at every step, so the screen builds over frames on any machine.
 	Preview.staged_build_usec = 1

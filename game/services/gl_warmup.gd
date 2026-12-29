@@ -140,6 +140,8 @@ const STORY_MATERIALS: Array[Dictionary] = [
 	{"cull_mode": BaseMaterial3D.CULL_DISABLED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
 	{"shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED},
 	{"cull_mode": BaseMaterial3D.CULL_DISABLED},
+	{"transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "vertex_color_use_as_albedo": true, "albedo_texture": true},
+	{"transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "vertex_color_use_as_albedo": true, "albedo_texture": true, "billboard_mode": BaseMaterial3D.BILLBOARD_ENABLED, "billboard_keep_scale": true},
 ]
 const STORY_CHAPTERS := {
 	"conservatory@2": {"l": [2], "m": [0,1,2,3,6,8,9,12,13,24,25], "s": [0,5,10,14,15,16,18,19,20]},

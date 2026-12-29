@@ -20,7 +20,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const SUITES := {
 	"replay_golden": ["first-steps@2", "relay-isles@3", "sleeping-lighthouse@3"],
 	"replay_golden_physical": ["high-and-low@2", "high-and-low@3", "rolling-home@2", "a-house-for-two@2", "the-wishing-well@2", "the-falls@1"],
-	"replay_golden_journey": ["conservatory@2", "conservatory@3", "long-way-home@3", "long-way-home@4", "turn-of-the-tide@3", "fog-marsh@1"],
+	"replay_golden_journey": ["conservatory@2", "conservatory@3", "long-way-home@3", "long-way-home@4", "turn-of-the-tide@3", "fog-marsh@1", "pip-school@1"],
 }
 var checks := 0
 var failures := 0
@@ -43,7 +43,7 @@ func _run() -> void:
 	var suite := _suite()
 	if suite == "replay_golden": _check_split()
 	var chapters: Dictionary = {}
-	for key: String in SUITES.get(suite, []):
+	for key: String in Golden.pinned(SUITES.get(suite, [])):
 		var chapter_started := Time.get_ticks_msec()
 		if _check(key in Golden.GOLDEN_KEYS, "Replay golden suites list only pinned chapters: " + key): chapters[key] = _chapter(key)
 		print("%s %s %d ms" % [suite, key, Time.get_ticks_msec() - chapter_started])
@@ -59,7 +59,7 @@ func _run() -> void:
 func _check_split() -> void:
 	var counted: Dictionary = {}
 	for suite: String in SUITES:
-		for key: String in SUITES[suite]:
+		for key: String in Golden.pinned(SUITES[suite]):
 			counted[key] = int(counted.get(key, 0)) + 1
 	for key: String in Golden.GOLDEN_KEYS:
 		_check(counted.get(key, 0) == 1, "Pinned chapter %s runs in exactly one replay golden suite (SUITES in tests/test_replay_golden.gd)" % key)

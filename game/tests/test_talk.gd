@@ -790,7 +790,7 @@ func _framing() -> void:
 
 ## No level's words are in the game's files: they are private, and a build that has them gets them as it is made.
 func _shipped() -> void:
-	_same(Index.story_on(), OS.get_environment(Index.STORY_ENV) == "1", "The story is off unless a run turns it on")
+	_same(Index.story_on(), Index.STORY or OS.get_environment(Index.STORY_ENV) == "1", "The story is off unless the switch or a run turns it on")
 	var talking: Array = Registry.keys().filter(func(key: String) -> bool: return not Registry.talk(key).is_empty())
 	_same([talking, Array(DirAccess.get_files_at(TalkScript.FOLDER)) if DirAccess.dir_exists_absolute(TalkScript.FOLDER) else []], [[], []], "The levels that talk, and the words there are")
 

@@ -78,7 +78,7 @@ func _hints(lift: String, grow: String, shared: String) -> void:
 
 ## A hint nobody asked for: today's with the story off, none with it on.
 func _free_line(lift: String) -> void:
-	_check(LevelWords.free_hint(PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false)) == lift, "The free line is today's")
+	_check(LevelWords.free_hint(PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false)) == ("" if Index.story_on() else lift), "The free line is today's, and none once the story ships")
 	OS.set_environment(Index.STORY_ENV, "1")
 	_check(LevelWords.free_hint(PlayerCopy.from_canonical(PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false)).is_empty(), "With the story on no hint is free")
 	OS.set_environment(Index.STORY_ENV, "")

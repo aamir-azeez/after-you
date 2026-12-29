@@ -16,6 +16,7 @@ const Connectivity = preload("res://services/connectivity.gd")
 const DisplayNamePrompt = preload("res://presentation/display_name_prompt.gd")
 const StorePage = preload("res://presentation/pollen_store_page.gd")
 const AskElder = preload("res://presentation/ask_elder.gd")
+const Index = preload("res://content/chapters/index.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 # Synthetic ids only.
@@ -82,7 +83,7 @@ func _run() -> void:
 	await _card(items, online)
 	await _name_card(online)
 	await _store_cards()
-	_check(not AskElder.on(), "Ask Elder Cane ships switched off, with the story")
+	_check(AskElder.on() == Index.story_on(), "Ask Elder Cane is on exactly with the story")
 	Items.use_shared(null)
 	Connectivity.use_shared(null)
 	for path: String in _paths:

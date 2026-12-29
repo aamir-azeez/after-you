@@ -5,6 +5,8 @@ const Index = preload("res://content/chapters/index.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Dressing = preload("res://content/dressing/catalog.gd")
+const EndingSeen = preload("res://services/ending_seen.gd")
+const EndingFlow = preload("res://presentation/ending_flow.gd")
 var checks := 0
 var failures := 0
 
@@ -33,6 +35,18 @@ func _check(okay: bool, label: String) -> void:
 	failures += 1
 	push_error(label)
 	print("FAIL: " + label)
+
+## The states a suite can put the game in: off and on, or on alone once the story ships (STORY).
+static func states() -> Array[bool]:
+	var found: Array[bool] = [true]
+	if not Index.STORY: found.push_front(false)
+	return found
+
+## Every level's opening film counts as watched on this phone, so a suite about something else gets the level's own screen
+## first, whether the story is on or not.
+static func openings_seen() -> void:
+	var seen := EndingSeen.new()
+	for key: String in Registry.keys(): seen.mark(key.get_slice("@", 0) + EndingFlow.OPENING)
 
 ## Whether a lint or budget suite has this stage to look at: every stage, but with the story on only one whose
 ## scenery the story adds to (the suite itself covers the rest with the story off).

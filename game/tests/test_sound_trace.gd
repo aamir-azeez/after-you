@@ -46,7 +46,7 @@ func _run() -> void:
 	var suite := _suite()
 	var chapters := {}
 	var memory_cues := 0
-	for key: String in ReplayGolden.SUITES.get(suite.replace("sound_trace", "replay_golden"), []):
+	for key: String in Golden.pinned(ReplayGolden.SUITES.get(suite.replace("sound_trace", "replay_golden"), [])):
 		if key not in Golden.GOLDEN_KEYS: continue
 		var stages := _stages(key)
 		if not _check(not stages.is_empty(), "Chapter has fixture turns: " + key): continue

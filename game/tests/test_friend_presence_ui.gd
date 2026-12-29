@@ -3,6 +3,7 @@ const Presence = preload("res://services/friend_presence.gd")
 const PresenceTests = preload("res://tests/test_friend_presence.gd")
 const LiveTick = preload("res://services/relay_journey.gd")
 const FriendRoster = preload("res://services/friend_roster.gd")
+const StoryRun = preload("res://tests/story_run.gd")
 
 class NoRoom:
 	extends RefCounted
@@ -10,6 +11,7 @@ class NoRoom:
 	func may_have_room() -> bool: return rooms
 
 func _run() -> void:
+	StoryRun.openings_seen()
 	for key: String in Registry.keys().filter(func(id: String) -> bool: return not Registry.solo_only(id)):
 		_load_chapter(key)
 		await _room_ui(key)
