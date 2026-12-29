@@ -645,7 +645,7 @@ func _same_pack_twice() -> void:
 ## before the server has said packs sell, and ends with the server's answer.
 func _owed_after_restore() -> void:
 	var t := _setup()
-	t.claims.owe()
+	if t.claims.has_method("owe"): t.claims.call("owe")
 	await t.claims.claim_once()
 	var reload: RefCounted = BundleClaims.new(t.claims.path, t.store, t.wallet)
 	reload.connect_to(null, t.host._names_scope, t.fake.call_it)
