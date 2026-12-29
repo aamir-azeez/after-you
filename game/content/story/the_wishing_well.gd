@@ -19,7 +19,7 @@ const DATA := {
 		{"kind": "story_bit", "model": "story_bits", "part": "veg_bed", "name": "VegBed", "at": BED, "surface": "garden", "size": 1.1, "anchor": "veg_bed"},
 		{"kind": "story_bit", "model": "story_bits", "part": "veg_bed", "name": "BackBed", "at": BACK_BED, "surface": "garden", "size": 1.1},
 		{"kind": "ink_steps", "points": [[-190, 262], [-270, 256], [-344, 266]], "surface": "garden", "y": 0.8},
-		{"kind": "ink_steps", "points": [[-338, 324], [-326, 388], [-338, 460]], "surface": "garden", "y": 3.8},
+		{"kind": "ink_steps", "points": [[-338, 324], [-326, 388], [-338, 460]], "surface": "garden", "y": 6.3},
 		# The stream: off a spout built onto the platform's edge and over the lip (presentation/kit/story_stream.gd).
 		{"kind": "stream", "at": [2881, 10], "surface": "tower", "y": 20, "anchor": "stream", "site": {"z": -0.55, "floor": 1.6, "edge": 23.36, "bank": "blocks", "rim": "bcae90", "top": "c4b89d", "rock": [[0.44, 0.98, "9a8d76"], [0.465, 0.98, "6d6656"], [0.84, 0.95, "9a8d76"], [0.865, 0.95, "6d6656"]], "deep": [3.05, 1.35, 0.72, "9a8d76"], "tuck": 0.2}},
 	]},

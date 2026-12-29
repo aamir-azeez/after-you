@@ -640,7 +640,10 @@ const FAR_GLINT := Color("6c97b4")
 static func _far_keep(root: Node3D, s: float, tall: float) -> void:
 	var colors := {"stone": STONE_DARK, "plaster": PLASTER, "stripe": STRIPE, "rail": TIMBER_DARK, "roof": STRIPE, "door": TIMBER, "brass": BRASS_KEEP, "glass": Color("2a3b4c")}
 	var scale := Vector3(s, s * tall, s)
-	for part: String in ["keep", "lantern_glass"]: _model(root, "lighthouse_keep", part, colors, scale)
+	var parts := ["keep", "lantern_glass"]
+	# With the story it is the stripy one up close (_lighthouse), so from far off too.
+	if ChapterIndex.story_on(): parts.append("story_bands")
+	for part: String in parts: _model(root, "lighthouse_keep", part, colors, scale)
 	# Uneven strips, so it reads as water and not as a slab.
 	for strip: Array in [[0.0, 0.0, 12.0, 3.0], [-2.6, 2.0, 9.0, 1.4], [2.8, -1.9, 8.0, 1.2], [4.6, 1.3, 9.4, 0.8], [-5.0, -0.9, 7.0, 0.8], [1.0, 3.0, 5.0, 0.8]]:
 		_box(Vector3(strip[2] * s, 0.04, strip[3] * s), FAR_WATER, Vector3(strip[0] * s, -0.02 - 0.001 * strip[1], strip[1] * s), root)

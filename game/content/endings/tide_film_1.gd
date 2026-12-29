@@ -191,7 +191,7 @@ const DATA := {
 		{"do": "talk_on"},
 		# Picture 2.
 		{"do": "camera", "at": [16.9, 0.45, 3.6], "size": 1.9, "time": 0.0},
-		{"do": "prop", "id": "lid", "tilt": [0, 0], "time": 0.0},
+		{"do": "prop", "id": "lid", "tilt": [0, 0], "time": 0.8, "ease": "inout"},
 		# Gone while everyone looks at the stamp.
 		{"do": "prop", "id": "egg", "show": false},
 		{"do": "actor", "id": "crab", "toward": LENS, "together": true},

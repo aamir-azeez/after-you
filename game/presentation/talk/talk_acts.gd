@@ -28,7 +28,8 @@ var figure: Callable
 ## "each": where each of them is, "room": how far ahead (m) nobody stands, on the way there and from one to the other,
 ## "bodies": the same where `at` is a spot, which "room" ends at}.
 var aimed: Callable
-## (pip's slot, a point or Vector3.INF): where a pip looks while it does something; a talk in play leaves pips as they are.
+## (pip's slot, a point or Vector3.INF, whether all the way round to it): where a pip looks while it does something; a talk in
+## play leaves pips as they are.
 var look: Callable
 ## (id) -> whether the view goes to somebody other than the speaker who is about to do something: it begins once that is there.
 var other: Callable
@@ -49,6 +50,8 @@ var _voiced := {}
 var _started: Array[String] = []
 var _line := 0
 var _busy: Array[String] = []
+## Those of them turned all the way round for theirs ("round"): they stay so until that is over, whoever speaks meanwhile.
+var _turned: Array[String] = []
 var _speaker := ""
 ## Whom the line is said to (talks_to()), and everyone who has spoken, the last one first.
 var _to := ""
@@ -81,8 +84,10 @@ func line(acts: Array, speaker: String, plan: Dictionary = {}, text: String = ""
 		var stands := _stands(id)
 		if stands == null: continue
 		# Whoever looks at the player and is asked to again goes on looking, with no glance away in between.
-		if not acts.any(func(act: Dictionary) -> bool: return id in _ids(act) and str(TalkActions.row(id, str(act.do)).get("to", "")) == TalkActions.CAMERA): _look(id, Vector3.INF)
 		stands.let_go()
+		var stays: bool = id in _turned and stands.acting()
+		if not stays: _turned.erase(id)
+		if not stays and not acts.any(func(act: Dictionary) -> bool: return id in _ids(act) and str(TalkActions.row(id, str(act.do)).get("to", "")) == TalkActions.CAMERA): _look(id, Vector3.INF)
 		if stands.acting(): going.append(id)
 	_busy = going
 	_left = []
@@ -175,6 +180,7 @@ func stop() -> void:
 		_look(id, Vector3.INF)
 		stands.end_action()
 	_busy.clear()
+	_turned.clear()
 
 func _heard() -> void:
 	var hears := _hears
@@ -194,8 +200,8 @@ func _landing(id: String) -> bool:
 	var stands := _stands(id)
 	return stands != null and stands.has_method("landing") and stands.landing()
 
-func _look(id: String, at: Vector3) -> void:
-	if id in TalkActions.PIPS and look.is_valid(): look.call(id, at)
+func _look(id: String, at: Vector3, whole := false) -> void:
+	if id in TalkActions.PIPS and look.is_valid(): look.call(id, at, whole)
 
 ## Everyone who does `act`, how it is done from where they stand now, and at whom: {"id", "row", "stands", "ids", "at", "aim"}.
 ## Two of them get one after the other from an action that goes from one to the next ("sweep"); with less room ahead than it
@@ -251,7 +257,8 @@ func _play(act: Dictionary, over: bool) -> void:
 			# Only heard, over the whistle.
 			if not skips: _land(row.merged({"shake": 0.0}, true), id, [], _line)
 		elif not skips or bool(row.get("hold", false)):
-			_look(id, doer.aim)
+			_look(id, doer.aim, bool(row.get("round", false)))
+			if bool(row.get("round", false)) and id not in _turned: _turned.append(id)
 			if id not in _busy: _busy.append(id)
 			if id not in _started: _started.append(id)
 			if not over and not reduced and bool(row.get("rocks", false)) and rock.is_valid(): rock.call(str(act.to))

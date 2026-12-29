@@ -26,9 +26,9 @@ const DATA := {
 	"pictures": {
 		"before_ending": [{"kind": "window", "look": "window_9", "mark": "m1"}, {"mark": "m2"}],
 	},
-	# He is on the phone, so no whistle: his window opens by itself and stays through the talk.
+	# He is on the phone, so no whistle: his window opens by itself and stays through the talk. From line 25 his food is gone.
 	"calls": {
-		"done": {"looks": [{"look": "window_10", "from": "m9"}, {"look": "window_11", "from": "m5"}, {"look": "window_10", "from": "m6"}], "to": "m10"},
+		"done": {"looks": [{"look": "window_10", "from": "m9"}, {"look": "call_1", "from": 25}, {"look": "window_11", "from": "m5"}, {"look": "call_1", "from": "m6"}], "to": "m10"},
 	},
 	"airs": {
 		"open": [{"tint": "cfd8d6", "alpha": 0.98}],

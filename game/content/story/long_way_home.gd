@@ -10,12 +10,12 @@ const ISLET := [
 ## A prop on a bench.
 const LEAVES := {"kind": "story_bit", "model": "story_bits", "part": "two_leaves", "at": [-404, 904], "surface": "partner-bank", "y": 38, "rot": 90, "as_put": true}
 
-## Far off, hidden until a line is about its place.
+## Far off past the left end of the house, in open sky, hidden until a line is about its place.
 const FAR_SHORE := [
-	{"kind": "lighthouse", "at": [1750, -600], "y": -150, "size": 0.4, "far": true, "tall": 1.5, "until": "lighthouse"},
+	{"kind": "lighthouse", "at": [1547, -838], "y": -78, "size": 0.2, "far": true, "tall": 1.35, "until": "lighthouse"},
 ]
 ## What stays bright in the dark air.
-const LIT := ["goal", "pips", {"at": [1360, -64], "up": 82, "wide": 120}, {"at": [1750, -600], "up": 0, "wide": 190, "clear": 0.6}]
+const LIT := ["goal", "pips", {"at": [1360, -64], "up": 82, "wide": 120}, {"at": [1547, -838], "up": 0, "wide": 150, "clear": 0.6}]
 
 const DATA := {
 	"opening": "longway_film_2",
@@ -27,7 +27,7 @@ const DATA := {
 		"longway_1": {"on": "selector:hall-lamp"},
 		# Where the pips stand for a talk: clear of the window behind them, and a step on from the hedge in front.
 		"stage_done:the-path-you-leave": {"on": "stage_done", "stage": "the-path-you-leave", "walk": {"orange": [560, 238], "blue": [726, 238]}},
-		"done": {"on": "done", "walk": {"orange": [1372, 70], "blue": [1432, 122]}},
+		"done": {"on": "done", "walk": {"orange": [1362, 42], "blue": [1432, 122]}},
 	},
 	"airs": {
 		"done": [{"tint": "0b1030", "alpha": 0.58, "lit": LIT}, {"from": "m1", "alpha": 0.0}, {"from": "m2", "tint": "0b1030", "alpha": 0.58, "lit": LIT}],
