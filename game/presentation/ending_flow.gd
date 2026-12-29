@@ -275,7 +275,7 @@ func pause_talk(on: bool) -> void:
 	if on:
 		uncurtain()
 		hush()
-	if is_instance_valid(_player): _player.set_process(not (on and _player.standing()))
+	if is_instance_valid(_player): _player.set_process(not (on and _player.stands_still()))
 
 func _draw(done: Callable) -> bool:
 	if not playing() or _falling() or not _player.draws(): return false

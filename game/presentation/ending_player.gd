@@ -557,7 +557,7 @@ func advance(delta: float) -> void:
 			_drawn()
 
 ## Whether the scene stands still for a talk, no picture of it being drawn.
-func standing() -> bool:
+func stands_still() -> bool:
 	return not _talk.is_empty()
 
 ## Whether a talk is had, the scene standing still for it or drawing one of its pictures.
