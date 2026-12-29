@@ -401,7 +401,7 @@ func _room_stage_talk(confirmed_late: bool) -> void:
 		# One a turn that is no longer where the room stands owed goes too.
 		screen.level_talk.run.seen.forget("fog-marsh:stage_done:" + done)
 		screen.level_talk.owe_stage_talk(done, "gone")
-		screen.journey._replace = {"turn": "again"}
+		screen.journey._replace = {"origin": screen.journey._state.snapshot, "room": screen.journey._state.snapshot}
 		_check(screen._owed_stage().is_empty() and _stage_marks(screen).size() == 1, "room talk: a turn being played again keeps what is owed (%s)" % str(_stage_marks(screen)))
 		screen.journey._replace = {}
 		_check(_stage_marks(screen).size() == 1 and screen._owed_stage().is_empty() and _stage_marks(screen).is_empty(), "room talk: a turn taken back owes nothing (%s)" % str(_stage_marks(screen)))
