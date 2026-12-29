@@ -3635,13 +3635,15 @@ func _show_completed() -> void:
 		_present_stage_history(definition.stages[-1],start)
 		world.present(sim.snapshot(), true)
 	mode = "complete"
+	# Owed until it is over, so Back to the lobby holds it there and leaving keeps it.
+	if level_talk.left_off(StampBook.waits(_room_id())): ending_flow.owe()
 	if not _solo_replay_only: StampBook.finished(chapter_key, _ending_due, _room_id())
 	# The reward is claimed before the ending, so closing the app during it loses nothing.
 	if _ending_due: _claim_solo_finish()
 	# A chapter finished just now plays its ending first, then its card.
 	# One left in the middle of its ending or its closing talk plays both from the top.
 	# A scene with the talk before it in it plays that itself.
-	if held or not (_ending_due or level_talk.left_off() or ending_flow.owed()): _draw_completed(finished_now and not held)
+	if held or not (_ending_due or ending_flow.owed()): _draw_completed(finished_now and not held)
 	elif ending_flow.has_talk("before_ending"): _play_ending(finished_now)
 	else: level_talk.before_ending(_play_ending.bind(finished_now))
 

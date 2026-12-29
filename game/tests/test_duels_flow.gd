@@ -292,6 +292,7 @@ func _result_stamp(api: FakeApi, flow: Node) -> void:
 					await process_frame
 					guard += 1
 				_check(not StampBook.due(chapter), "and it came down (%s)" % outcome)
+				_check(StampBook.waits(room), "and the room, never opened since, still has its finish to show (%s)" % outcome)
 			else: _check(landing == null, "a result %s has no new stamp (%s)" % ["seen again" if finished else "of a pair that gave up", outcome])
 			flow.close()
 			await _frames(2)

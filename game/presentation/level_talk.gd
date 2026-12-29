@@ -309,10 +309,10 @@ func _settle(lines: Array) -> void:
 	for line: Dictionary in _spoken(lines, false):
 		for act: Dictionary in _does(line): acts.settle(who(str(line.get("speaker", ""))) if act.who.is_empty() else act.who, act.do)
 
-## A finished level reopened with its closing talk never heard: it was left in the middle, unless it was played before it had
-## talks at all.
-func left_off() -> bool:
-	return due("done") and (cues.talk("open").is_empty() or not run.due(_id("open")))
+## A room the friend finished while this phone was away still has its closing talk to come: `waited`, this phone last saw it
+## unfinished (services/stamp_book.gd waits()). Any other finished game was over before, whatever was heard of the level since.
+func left_off(waited: bool) -> bool:
+	return waited and due("done")
 
 ## Plays a talk once more because the player asked: nothing about it is written.
 func tell(id: String, then: Callable) -> void:

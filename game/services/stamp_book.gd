@@ -79,11 +79,17 @@ static func waiting(room: String, key: String) -> void:
 	data.waiting[room] = key.get_slice("@", 0)
 	_save(data)
 
+## Whether this phone last saw `room` unfinished, so that its finish is news here (level_talk.gd left_off() too).
+static func waits(room: String) -> bool:
+	return on() and _load().waiting.has(room)
+
 ## A finished level on screen. `here`: it finished on this visit; else it counts only for a `room` that was waiting.
-static func finished(key: String, here: bool, room: String = "") -> void:
+## `outside`: seen without opening the room, where its finish is still news.
+static func finished(key: String, here: bool, room: String = "", outside: bool = false) -> void:
 	if not on(): return
 	var data := _load()
-	var waited: bool = data.waiting.erase(room)
+	var waited: bool = data.waiting.has(room)
+	if not outside: data.waiting.erase(room)
 	if not here and not waited: return
 	var level := key.get_slice("@", 0)
 	if level == RULE.opens_after: data.open = true
