@@ -2976,6 +2976,7 @@ const ERR_LINES := {
 	"incomplete_first_turn": "That turn wasn't finished, so it wasn't sent. Play it through to the end.",
 	"incomplete_second_turn": "That turn wasn't finished, so it wasn't sent. Play it through to the end.",
 	"room_exists": "That room code is already taken. Make a new room and try again.",
+	"duel_room_open": "Finish the duel before you close this room.",
 	"room_finished": ERR_ROOM_FINISHED,
 	"public_paused": PUBLIC_PAUSED,
 	"entry_not_found": "That time is gone from the board, so there's nothing to report.",
