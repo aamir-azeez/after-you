@@ -416,8 +416,6 @@ func select(id: String) -> void:
 	_selected = id if Catalog.has(id) or AbilityCatalog.has(id) or id == CLASSIC or ReactionCatalog.is_face(id) else ""
 	_bare = false
 	_swapping = false
-	# A Bell sound item is heard, not seen: picking it plays it once.
-	if not Catalog.sound(_selected).is_empty(): Soundscape.play_on(host, Catalog.sound(_selected))
 	# A record is heard before it is bought: its card plays it over the current music.
 	if Records.is_record(_selected): _play_preview(_selected)
 	else: _stop_preview()
