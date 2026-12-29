@@ -43,12 +43,12 @@ export const POLLEN_WALLET_TABLES: readonly LazyTable[] = Object.freeze([
 /**
  * Player: the wardrobe (pollen/wardrobe.ts), made by the first purchase or look, never by a wallet.
  * - pollen_items: one row per owned item or reaction pack, never removed (bounded by the catalogue).
- * - pollen_ops: the newest spend and equip receipts by idempotency key; the oldest go past maxRows.
+ * - pollen_ops: the newest spend and equip receipts by idempotency key; the oldest go (pollen/wardrobe.ts saveOp).
  * - pollen_look: the look the player wears and the revision it came from.
  */
 export const POLLEN_SHOP_TABLES: readonly LazyTable[] = Object.freeze([
   { name: "pollen_items", schema: "CREATE TABLE pollen_items (item_id TEXT PRIMARY KEY, kind TEXT NOT NULL, source TEXT NOT NULL, acquired_at INTEGER NOT NULL) WITHOUT ROWID", maxRows: 512 },
-  { name: "pollen_ops", schema: "CREATE TABLE pollen_ops (op_key TEXT PRIMARY KEY, request_hash TEXT NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL) WITHOUT ROWID", maxRows: 64 },
+  { name: "pollen_ops", schema: "CREATE TABLE pollen_ops (op_key TEXT PRIMARY KEY, request_hash TEXT NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL) WITHOUT ROWID", maxRows: 320 },
   { name: "pollen_look", schema: "CREATE TABLE pollen_look (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)", maxRows: 1 }
 ]);
 /**

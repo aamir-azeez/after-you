@@ -7,6 +7,7 @@ import { noteSolo, playerXp, validStats } from "../src/player-stats";
 import { FISH_PAY, catchOf } from "../src/pollen/fishing";
 import { SOLO_REPEAT_POLLEN_CAP, SOLO_REPEAT_XP_CAP } from "../src/pollen/player-level";
 import { POLLEN_HEADER } from "../src/pollen/routes";
+import { RATES } from "../src/pollen/rates";
 import { applyLedger } from "../src/pollen/wallet";
 import { POLLEN_CLIENT, withConfig } from "./config";
 
@@ -161,6 +162,15 @@ describe("repeat solo XP through the Worker", () => {
     const bad = await call("/v1/pollen/clear-claims", "POST", account, { schema_version: 1, claims: [{ level_id: "first-steps", finish: "x" }] });
     expect(bad.status).toBe(400);
     expect(FLAG_VARS.soloRepeatXp).toBe("SOLO_REPEAT_XP");
+  });
+  it("pays a Pip School clear the first clear's XP and Pollen, once, and lists it with the other first clears", async () => {
+    const account = await (await call("/v1/identity", "POST", undefined, {}, BASE)).json<Account>();
+    const pip = async (id: string) => (await (await call("/v1/pollen/clear-claims", "POST", account, { schema_version: 1, claims: [{ level_id: "pip-school", finish: id }] })).json<Result>()).results[0];
+    // Four stages of 40 and the day's first 30; the Pollen is First Steps' first clear.
+    expect(await pip(finish(1))).toMatchObject({ status: "credited", receipt: { earned: RATES.tiers.short.first_clear, xp: { gain: 190 } } });
+    expect(await pip(finish(1))).toMatchObject({ status: "credited", receipt: { earned: 0, xp: { gain: 0 } } });
+    const history = await (await call("/v1/pollen/history", "GET", account)).json<{ first_clears: { level_id: string; price: number; paid?: number }[] }>();
+    expect(history.first_clears).toContainEqual({ level_id: "pip-school", price: 1200, paid: 1200 });
   });
   it("sells the run's catches with the same claim, once a finish, and only while FISH_POLLEN is on", async () => {
     const account = await (await call("/v1/identity", "POST", undefined, {}, BASE)).json<Account>();

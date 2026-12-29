@@ -35,6 +35,8 @@ export type QueueEntry = {
   match_id: string | null; matched_at: number | null; ended_at: number | null;
   /** Players still owed their sprout back (a leave or an expiry with no match); emptied as each refund lands. */
   refund_due: string[]; refunded: boolean;
+  /** Its party split while a match was being made of it (split()): no one may be seated, and it leaves when that claim is let go. */
+  split?: true;
   /** A matched entry its player left: no longer listed, and never queued again at the settle. */
   dismissed?: true;
 };
@@ -273,11 +275,19 @@ export class MatchQueue extends DurableObject<Env> {
     return due.map(id => ({ entry_id: entry.entry_id, player: id, energy_key: entry.energy_key }));
   }
 
-  /** The two are no party any more (left, unfriended or blocked): their queued entry ends like a leave. A proposed one is let go by its match's own check. */
+  /** The two are no party any more (left, unfriended or blocked): their queued entry ends like a leave. A proposed one is marked, as its match may have read the party already. */
   split(a: string, b: string, now: number): QueueRefund[] {
     this.tidy(now);
-    return [...this.entries.values()].filter(entry => (entry.state === "waiting" || entry.state === "paused") && entry.players.includes(a) && entry.players.includes(b))
-      .flatMap(entry => this.end(entry, now));
+    return [...this.entries.values()].filter(entry => QUEUED.includes(entry.state) && entry.players.includes(a) && entry.players.includes(b)).flatMap(entry => {
+      if (entry.state !== "proposed") return this.end(entry, now);
+      this.change(entry, { split: true });
+      return [];
+    });
+  }
+
+  /** The entries of a claimed match whose party split since the claim: asked last, before anyone is seated. */
+  splitEntries(matchId: string): string[] {
+    return this.matches.get(matchId)?.entries.filter(id => this.entries.get(id)?.split) ?? [];
   }
 
   /** Accept on a matched entry's card: the player counts as having answered at the settle. Repeats change nothing. */
@@ -418,7 +428,7 @@ export class MatchQueue extends DurableObject<Env> {
           // Dropped players are deleted accounts: their ids go too.
           for (const player of entry.players) if (drop.has(player)) this.strip(this.entries.get(id)!, player, now);
         }
-        else if (split.has(id)) this.end(entry, now);
+        else if (split.has(id) || entry.split) this.end(entry, now);
         else if (entry.players.some(player => lock.has(player))) this.unlock(entry, now);
         else this.change(entry, { state: entry.players.some(player => pause.has(player)) ? "paused" : "waiting", match_id: null });
       }

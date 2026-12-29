@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
-import { creditClear, creditTurn, fullJourneyUntil, historyView, noteFullJourney, walletView, MAX_CLAIMS } from "../src/pollen/wallet";
+import { HISTORY_LIMIT, SOLO_HISTORY_SHARE, creditClear, creditRepeatPollen, creditTurn, fullJourneyUntil, historyView, noteFullJourney, walletView, MAX_CLAIMS } from "../src/pollen/wallet";
 import { isoWeek } from "../src/pollen/week";
 import { POLLEN_PLAYER_TABLES } from "../src/storage-schema";
 import type { TurnFacts } from "../src/pollen/turn-facts";
@@ -229,6 +229,21 @@ describe("the Pollen wallet", () => {
       // The page's first clears: paid (with its boost) once paid, the price until then.
       expect(view.first_clears).toContainEqual({ level_id: "first-steps", price: 1200, paid: 1200 });
       expect(view.first_clears).toContainEqual({ level_id: "high-and-low", price: 1200 });
+    });
+  });
+  it("keeps solo lines from pushing the others out of the history, and fills what the others leave", async () => {
+    serial += 100;
+    await inPlayer(async storage => {
+      value(await credit(storage, facts(), MONDAY));
+      const solo = (n: number) => value(creditRepeatPollen(storage, 1, MONDAY + 1000 + n, () => true, { run: n.toString(16).padStart(16, "0"), level_id: "first-steps" }));
+      for (let n = 0; n < HISTORY_LIMIT; n++) solo(n);
+      const entries = historyView(storage, MONDAY + DAY).entries;
+      expect(entries).toHaveLength(HISTORY_LIMIT);
+      expect(entries.at(-1)!.kind).toBe("turn");
+      expect(entries.map(entry => entry.at)).toEqual(entries.map(entry => entry.at).sort((a, b) => b - a));
+      for (let n = 0; n < HISTORY_LIMIT; n++) value(await credit(storage, facts(), MONDAY + 2000 + n));
+      // Newer turns leave the solo lines their share.
+      expect(historyView(storage, MONDAY + DAY).entries.filter(entry => entry.kind === "solo")).toHaveLength(SOLO_HISTORY_SHARE);
     });
   });
   it("says in history what each turn's line said: its bonuses, a bloom and why it paid a little", async () => {

@@ -374,6 +374,31 @@ describe("the match queue", () => {
     for (const account of [a, b, c, d]) expect(await energyOf(account)).toBe(TOP - 1);
   });
 
+  it("seats and charges no party that splits while its match is being made", async () => {
+    const [a, b, c, d] = [await player(), await player(), await player(), await player()];
+    await partner(a, b);
+    await ok(join(a, "duel"));
+    await ok(join(c, "duel"));
+    // The party leaves after the Worker has read it and before the duel is made: the first matchFacts read sits between them.
+    let left = false;
+    const namespace = env.PLAYERS;
+    const PLAYERS = { getByName: (id: string) => new Proxy(namespace.getByName(id), { get(stub, method) {
+      const call_ = (...args: unknown[]) => (stub as unknown as Record<string, (...x: unknown[]) => unknown>)[method as string](...args);
+      if (method !== "matchFacts") { const value = Reflect.get(stub, method); return typeof value === "function" ? call_ : value; }
+      return async (...args: unknown[]) => {
+        if (!left) { left = true; await ok(call("/v1/duels/party/leave", "POST", b, { schema_version: 1 })); }
+        return call_(...args);
+      };
+    } }) };
+    const answer = await ok(join(d, "duel", [RELAY], undefined, { ...ON, PLAYERS }));
+    expect(left).toBe(true);
+    expect(answer.entries[0].state).toBe("waiting");
+    expect(await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (_, state) =>
+      state.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE name='duels'").toArray().length ? state.storage.sql.exec("SELECT 1 FROM duels").toArray().length : 0)).toBe(0);
+    expect((await ok(me(a, "duel"))).entries).toEqual([]);
+    for (const account of [a, b]) expect(await energyOf(account)).toBe(TOP);
+    expect((await ok(me(c, "duel"))).entries[0].state).toBe("waiting");
+  });
   it("never mixes the modes: a duel queue and a friend queue on the same level never meet", async () => {
     const [a, b] = [await player(), await player()];
     await ok(join(a, "duel"));

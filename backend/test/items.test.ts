@@ -6,6 +6,7 @@ import { DISPLAY_NAMES_HEADER } from "../src/display-names";
 import { USERNAMES_HEADER } from "../src/usernames";
 import { POLLEN_HEADER, ITEMS_HEADER } from "../src/pollen/routes";
 import { ITEMS, addItems, itemCount } from "../src/pollen/items";
+import { MAX_OPS, MAX_REPEAT_OPS, equip, spend as spendDirect } from "../src/pollen/wardrobe";
 import { applyLedger, noteFullJourney, walletBalance } from "../src/pollen/wallet";
 import { purse } from "../src/pollen/currency";
 import { spendEnergy } from "../src/pollen/energy";
@@ -61,6 +62,23 @@ describe("items", () => {
     // The Fruits' own first read may make the purse; no item row is written by reading.
     expect(await inAccount(account, storage => storage.sql.exec("SELECT 1 FROM currency_purse WHERE kind GLOB 'item:*'").toArray().length)).toBe(0);
     for (const [headers, vars] of [[{}, ON], [NEW, OFF]] as const) expect(await code(await spend(account, body("use_item", "whistle"), headers, vars))).toEqual({ status: 503, code: "items_disabled" });
+  });
+  it("never charge a repeated key again, however many other receipts came after, and keep a bounded number", async () => {
+    const account = await create();
+    await inAccount(account, storage => {
+      addItems(storage, "whistle", 1000);
+      const op = (n: number) => ({ key: "op-" + String(n).padStart(20, "0"), hash: n.toString(16).padStart(64, "0") });
+      const use = (n: number) => { const done = spendDirect(storage, op(n), { kind: "use_item", id: "whistle" }, 0, n, () => true); if (!done.ok) throw new Error(done.code); return done.value; };
+      const first = use(1);
+      // Newer looks, then as many newer uses as are kept beside it: the first key still answers its receipt and takes nothing.
+      for (let n = 0; n < MAX_OPS + 1; n++) equip(storage, op(10_000 + n), {}, 10_000 + n, 10_000 + n, () => true, undefined, []);
+      for (let n = 2; n <= MAX_REPEAT_OPS; n++) use(n);
+      const held = itemCount(storage, "whistle");
+      expect(use(1)).toEqual(first);
+      expect(itemCount(storage, "whistle")).toBe(held);
+      use(MAX_REPEAT_OPS + 1);
+      expect(storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM pollen_ops WHERE json_extract(data,'$.kind')='use_item'").one().n).toBe(MAX_REPEAT_OPS);
+    });
   });
   it("buy a pack and use one once per key, refusing a stale price, a short balance and none left", async () => {
     const account = await create();

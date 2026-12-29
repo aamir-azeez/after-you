@@ -22,7 +22,7 @@ import { boardSource, earnedItems, setEarned } from "./earned";
  * - pollen_items: owned items and reaction packs, bought or dropped by an item bloom (source "bloom").
  *   Nothing owned is sold again (spend.ts), so a purchase can never charge twice for one thing,
  *   whatever arrives late or twice.
- * - pollen_ops: the newest MAX_OPS receipts, keyed by the phone's idempotency key, with the hash of
+ * - pollen_ops: the newest receipts (MAX_REPEAT_OPS of the spends that can happen again, MAX_OPS of everything else), keyed by the phone's idempotency key, with the hash of
  *   the request that made each (the Worker's digest of its canonical body, as room operations).
  *   The same key and body answers the stored receipt and changes nothing; the same key with
  *   another body is 409 idempotency_key_reused.
@@ -78,7 +78,11 @@ export type ShopView = { prices: Record<string, number>; offered_packs: string[]
 export type WardrobeView = OwnedView & ShopView;
 
 const [ITEMS, OPS] = POLLEN_SHOP_TABLES;
-export const MAX_OPS = OPS.maxRows;
+export const MAX_OPS = 64;
+/** The receipts of spends that charge again if sent as new (packs, uses, duel energy, Sunshine, conversions) are kept apart, so nothing else pushes them out. */
+export const MAX_REPEAT_OPS = OPS.maxRows - MAX_OPS;
+const REPEAT_KINDS: readonly SpendRequest["kind"][] = ["buy_item", "use_item", "energy", "sunshine", "convert"];
+const REPEATS = `IFNULL(json_extract(data,'$.kind'),'') IN (${REPEAT_KINDS.map(kind => `'${kind}'`).join(",")})`;
 /** How far ahead of the server's clock an equip revision may be (phones send milliseconds since 1970). */
 export const MAX_LOOK_REVISION_AHEAD_MS = 24 * 3_600_000;
 
@@ -205,10 +209,11 @@ function priorOp<T>(storage: DurableObjectStorage, op: OpKey): Outcome<T> | null
   if (!row) return null;
   return equalHash(row.request_hash, op.hash) ? ok(JSON.parse(row.data) as T) : fail(409, "idempotency_key_reused");
 }
-function saveOp(storage: DurableObjectStorage, op: OpKey, now: number, receipt: unknown): void {
+function saveOp(storage: DurableObjectStorage, op: OpKey, now: number, receipt: SpendReceipt | EquipReceipt): void {
   storage.sql.exec("INSERT INTO pollen_ops (op_key,request_hash,created_at,data) VALUES (?,?,?,?)", op.key, op.hash, now, JSON.stringify(receipt));
-  // Only the newest MAX_OPS stay: a key older than that is a new request, which can never charge twice (nothing owned is sold again).
-  storage.sql.exec("DELETE FROM pollen_ops WHERE op_key IN (SELECT op_key FROM pollen_ops ORDER BY created_at DESC, op_key DESC LIMIT -1 OFFSET ?)", MAX_OPS);
+  // Only the newest of its sort stay. A forgotten key is a new request: harmless for what is bought once (never sold again) and for an equip (its revision).
+  const repeats = receipt.op === "spend" && REPEAT_KINDS.includes(receipt.kind);
+  storage.sql.exec(`DELETE FROM pollen_ops WHERE op_key IN (SELECT op_key FROM pollen_ops WHERE (${REPEATS})=? ORDER BY created_at DESC, op_key DESC LIMIT -1 OFFSET ?)`, Number(repeats), repeats ? MAX_REPEAT_OPS : MAX_OPS);
 }
 export function validOpKey(op: OpKey): boolean { return IDEMPOTENCY_PATTERN.test(op.key) && HASH_PATTERN.test(op.hash); }
 

@@ -3,7 +3,7 @@ import { RATES, chapterTier, checkedRates, tailLength, tailPay, type Rates } fro
 import { bloomEligible, boostPercent, clearPrice, halfUp, pace, price, type PriceInput } from "../src/pollen/earn";
 import { bloomFromBytes, bloomMessage, bloomRoll } from "../src/pollen/blooms";
 import { isoWeek, weekIndex } from "../src/pollen/week";
-import { CHAPTERS } from "../src/v2/chapters";
+import { SOLO_ONLY_LEVELS, CHAPTERS } from "../src/v2/chapters";
 import raw from "../src/pollen/rates.json";
 
 // Pure pricing (POLLEN-RULES.md), pinned to the reference model _tools/pollen_economy.py:
@@ -39,6 +39,8 @@ describe("Pollen rates", () => {
       expect(bloomEligible({ level_id: adapter.key.level_id, premium: adapter.premium })).toBe(!adapter.premium);
     }
     expect(Object.keys(RATES.chapters).sort()).toEqual([...new Set(CHAPTERS.map(row => row.adapter.key.level_id))].sort());
+    // The levels played alone are priced apart: the play-together achievements count `chapters`.
+    expect(Object.keys(RATES.solo_chapters).sort()).toEqual(Object.keys(SOLO_ONLY_LEVELS).sort());
     expect(chapterTier("not-a-chapter")).toBeNull();
     expect(chapterTier("constructor")).toBeNull();
   });
