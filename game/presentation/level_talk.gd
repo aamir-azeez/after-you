@@ -119,6 +119,8 @@ var _friend := ""
 var _fixed := false
 var _me := "p0"
 var _live := "p0"
+## In a talk the friend's pip set off beside the live turn (talk_cues.gd "either"): that pip, "" otherwise.
+var _came := ""
 ## The bubble talks of the turn being played: [[tick, talk id]], and the ones an earlier try of it already showed.
 var _said: Array = []
 var _shown := {}
@@ -327,6 +329,9 @@ func turn_began(state: Dictionary) -> void:
 	_owed = ""
 	_live_turn(turn, state)
 	for id: String in _shown: cues.again(id)
+	# A talk left unheard by a restart comes again when its moment does.
+	for id: String in cues.full_ones():
+		if run.due(_id(id)): cues.again(id)
 	cues.turn_began(state)
 	_leave_note()
 
@@ -551,7 +556,11 @@ func _cast() -> void:
 ## except in a talk whose cue is "fixed" (a picture in it shows which pip did it). "pip" is whose turn it is, "friend" the other.
 func _seats() -> Dictionary:
 	var you := "p0" if _fixed else _me
-	return {TalkScript.PLAYER: you, TalkScript.FRIEND: _other(you), "pip": _live, "friend": _other(_live)}
+	return {TalkScript.PLAYER: you, TalkScript.FRIEND: _other(you), "pip": _got(), "friend": _other(_got())}
+
+## The pip the talk is about: the one being played, or the friend's that got there.
+func _got() -> String:
+	return _live if _came.is_empty() else _came
 
 ## `lines` in the words of the pips here, with every answer already picked that is not this player's to give: they answer for
 ## their own pip, and in solo for the pip whose turn it is. `asking` false: a bubble in play asks nothing.
@@ -872,6 +881,7 @@ func _hold_for(ids: Array[String], then: Callable, asked := false) -> void:
 	_cast()
 	var source := cues.talk(ids[0])
 	_told = source
+	_came = _other(_live) if host.sim != null and cues.friends(ids[0], host.sim.snapshot()) else ""
 	_fixed = not source.is_empty() and bool(source[0].get("fixed", false))
 	var lines := _spoken(source)
 	if lines.is_empty():
@@ -995,7 +1005,7 @@ func _open(lines: Array, visiting := false) -> void:
 	var aside := {} if not walks.is_empty() or _in_scene() else _parted(stood)
 	# The spot aside is theirs from now on, also when the talk is over: they walk there from where they stood.
 	host.world.actor_targets.merge(aside, true)
-	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks.merged(aside), Callable() if visiting else _can_stand, _live)
+	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks.merged(aside), Callable() if visiting else _can_stand, _got())
 	for slot: String in aside: host.world.actor_targets[slot] = stood[slot]
 
 ## The pips here who have no line in this talk. When nobody but pips talks, one near enough shares the view (it joins `cast`),
@@ -1456,6 +1466,7 @@ func _drop() -> void:
 	acts.stop()
 	if host.is_inside_tree(): LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree())
 	_heard_from("")
+	_came = ""
 	_end_arrival()
 	if is_instance_valid(_whistle): _whistle.close()
 	_call = {}
