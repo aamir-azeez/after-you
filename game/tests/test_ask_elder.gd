@@ -141,6 +141,7 @@ class Room extends RefCounted:
 
 class Duel extends RefCounted:
 	func duel_room() -> bool: return true
+	func snapshot() -> Dictionary: return {"room_id": "duel-room"}
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -412,10 +413,14 @@ func _hard() -> void:
 	screen.ask_elder._at = []
 	_same(screen.ask_elder.heard(), 1, "and the normal run keeps what it heard")
 	# A duel is a room: the clock counts the level's ticks there too, so it stops as under a pause (checked above).
+	var journey: RefCounted = screen.journey
 	screen.online_session = Room.new()
+	screen.journey = screen.online_session.coordinator
 	screen.ask_elder._at = []
-	_check(screen._duel_room() and screen.ask_elder.steps().size() == 2 and screen.ask_elder._run.begins_with("room|"), "A duel has the hints")
+	_check(screen._duel_room() and screen.ask_elder.steps().size() == 2, "A duel has the hints")
+	_same(screen.ask_elder._run, "room|duel-room", "kept for its room")
 	screen.online_session = null
+	screen.journey = journey
 	await _close(screen)
 
 class HardOn extends RefCounted:
