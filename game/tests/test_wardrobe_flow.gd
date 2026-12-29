@@ -1932,7 +1932,7 @@ func _talk_bubble() -> void:
 		t.flow.select("lighthouse_lamp")
 		await _frames(3)
 		var lamp: Control = t.host.overlay.find_child("WardrobePip", true, false)
-		_check(not line.is_visible_in_tree() and not lamp.reaches(shown.get_global_rect()), "A tall hat keeps its room: only the face, clear of it")
+		_check(not line.is_visible_in_tree() and not lamp.reaches(shown.get_global_rect()), "A tall hat keeps its room: only the face, clear of it %s" % [[line.is_visible_in_tree(), t.flow.model().selected, t.flow.model().preview, shown.get_global_rect(), lamp.get_global_rect(), lamp.scale, lamp.outfit, lamp.find_children("*", "MeshInstance3D", true, false).size()]])
 		(t.host.overlay.find_child("WardrobeView_friend", true, false) as Button).pressed.emit()
 		await _frames(3)
 		_check(t.flow.model().bubble == "" and not (t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Control).is_visible_in_tree(), "Your friend's view has no bubble")
