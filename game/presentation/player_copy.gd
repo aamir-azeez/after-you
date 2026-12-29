@@ -444,6 +444,10 @@ const WARDROBE_ERROR := "That didn't go through. Try again."
 ## The Wardrobe's Abilities tab (presentation/wardrobe_abilities.gd): worn on the pip's back, levels 1 to 3.
 const ABILITIES_TAB := "Abilities"
 const ABILITIES_NOTE := "Takes effect on a new game."
+## The Wardrobe's Talk tab, and the two buttons of a new player's first pages in it (presentation/first_wardrobe.gd).
+const TALK_TAB := "Talk"
+const WARDROBE_NEXT := "Next"
+const WARDROBE_DONE := "Done"
 const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lifesaver": "Lifesaver", "squirter": "Squirter", "fishingrod": "Fishing rod", "yoyo": "Yo-yo"}
 const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"

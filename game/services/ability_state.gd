@@ -15,6 +15,8 @@ extends RefCounted
 ##   upgrade carries and keeps none, so a stage costs the server nothing.
 ## - The worn ability is the phone's own: wear() takes an owned one, "" takes it
 ##   off. equipped() is what the game reads: {id, level}, or {} for none.
+## - A free level (free_level()) is owned whatever the server says, also by a player no
+##   server has heard of yet: what they wear then is kept beside the scopes and goes to the first one made.
 ## Every value read from the file or a server reply is checked; anything that
 ## fails is dropped, and a file that cannot be read reads as empty.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -22,6 +24,7 @@ const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Catalog = preload("res://services/ability_catalog.gd")
 const Outfit = preload("res://services/outfit.gd")
+const ChapterIndex = preload("res://content/chapters/index.gd")
 
 const PATH := "user://ability_state.json"
 const VERSION := 1
@@ -46,6 +49,8 @@ var _scopes: Dictionary = {}
 var _locks: Dictionary = {}
 ## The scope key last read or worn: whose abilities equipped() answers for.
 var _active := ""
+## The free ability worn while there is no scope to keep it in (no player yet), "" for none.
+var _free_worn := ""
 
 static func shared() -> RefCounted:
 	if _shared == null: _shared = LazyScripts.fetch("res://services/ability_state.gd").new()
@@ -64,6 +69,11 @@ static func scope_key(server: String, owner: String) -> String:
 
 static func valid_id(value: Variant) -> bool:
 	return value is String and _id.search(value) != null
+
+## The level of `id` every player has without buying it: Sleep's first while the story is on (a new player's first
+## pages put it on, presentation/first_wardrobe.gd), else 0.
+static func free_level(id: String) -> int:
+	return 1 if id == Catalog.SLEEP and ChapterIndex.story_on() else 0
 
 # --- Server reads and receipts -----------------------------------------------
 
@@ -166,7 +176,10 @@ func rules(server: String, owner: String) -> Dictionary:
 
 ## The level owned of `id`, 0 for none.
 func level(server: String, owner: String, id: String) -> int:
-	return int(_scope(server, owner).get("levels", {}).get(id, 0))
+	return _owned(_scope(server, owner), id)
+
+static func _owned(scope: Dictionary, id: String) -> int:
+	return maxi(int((scope.get("levels", {}) as Dictionary).get(id, 0)), free_level(id))
 
 ## The XP counted for `id` on this phone.
 func xp(server: String, owner: String, id: String) -> int:
@@ -178,7 +191,7 @@ func next_step(server: String, owner: String, id: String) -> Dictionary:
 	var scope := _scope(server, owner)
 	var kept: Dictionary = scope.get("rules", {})
 	if kept.is_empty() or not (kept.abilities as Dictionary).has(id): return {}
-	var next := int(scope.levels.get(id, 0)) + 1
+	var next := _owned(scope, id) + 1
 	if next > int(kept.max_level): return {}
 	var row: Dictionary = kept.steps[kept.abilities[id]][next - 1]
 	var need: int = int(kept.xp.get(str(next), 0))
@@ -197,9 +210,10 @@ func sold_ids(server: String, owner: String) -> Array[String]:
 ## What the game reads: the ability worn on the pip's back, {id, level}, or {} for none (or one not owned).
 func equipped() -> Dictionary:
 	var scope: Dictionary = _scopes.get(_active, {})
-	var wearing := str(scope.get("worn", ""))
-	var owned := int(scope.get("levels", {}).get(wearing, 0)) if not scope.is_empty() else 0
-	if not bool(scope.get("on", false)) or wearing.is_empty() or owned < 1: return {}
+	var wearing := str(scope.get("worn", "")) if not scope.is_empty() else _free_worn
+	var owned := 0 if wearing.is_empty() else _owned(scope, wearing)
+	# A free one needs no server to sell abilities.
+	if owned < 1 or (free_level(wearing) < 1 and not bool(scope.get("on", false))): return {}
 	return {"id": wearing, "level": owned}
 
 ## The ability back item ("<ability>:<level>", "" for none) the server last confirmed for this player, or null while it was never told
@@ -224,12 +238,23 @@ static func _keep_back_told(scope: Dictionary, back: Variant) -> void:
 
 ## The id worn by this player ("" for none).
 func worn(server: String, owner: String) -> String:
-	return str(_scope(server, owner).get("worn", ""))
-
-## Wears an owned ability, or takes it off with "". False for one not owned.
-func wear(server: String, owner: String, id: String) -> bool:
 	var scope := _scope(server, owner)
-	if scope.is_empty() or (not id.is_empty() and (not Catalog.has(id) or int(scope.levels.get(id, 0)) < 1)): return false
+	return str(scope.worn) if not scope.is_empty() else _free_worn
+
+## Wears an owned ability, or takes it off with "". False for one not owned. With no player yet ("" for both), only a
+## free one can be worn.
+func wear(server: String, owner: String, id: String) -> bool:
+	if owner.is_empty() or server.strip_edges().is_empty():
+		if _active.is_empty():
+			if not id.is_empty() and free_level(id) < 1: return false
+			_free_worn = id
+			_save()
+			changed.emit(server, owner)
+			return true
+		server = _active.get_slice("|", 0)
+		owner = _active.get_slice("|", 1)
+	var scope := _scope(server, owner, free_level(id) > 0)
+	if scope.is_empty() or (not id.is_empty() and (not Catalog.has(id) or _owned(scope, id) < 1)): return false
 	_active = scope_key(server, owner)
 	if str(scope.worn) != id:
 		scope.worn = id
@@ -302,9 +327,9 @@ func take_levelup() -> Dictionary:
 ## was kept or it is at its top level (nothing more to gain).
 func note_stage_finished(id: String, amount: int = 1) -> String:
 	var scope: Dictionary = _scopes.get(_active, {})
-	if scope.is_empty() or id.is_empty() or amount <= 0 or int(scope.levels.get(id, 0)) < 1: return ""
+	if scope.is_empty() or id.is_empty() or amount <= 0 or _owned(scope, id) < 1: return ""
 	var kept: Dictionary = scope.get("rules", {})
-	if kept.is_empty() or int(scope.levels.get(id, 0)) >= int(kept.max_level): return ""
+	if kept.is_empty() or _owned(scope, id) >= int(kept.max_level): return ""
 	var top := 0
 	for need: Variant in (kept.xp as Dictionary).values(): top = maxi(top, int(need))
 	var have := int(scope.xp.get(id, 0))
@@ -326,6 +351,7 @@ func clear_owner(owner: String) -> bool:
 	for key: String in _locks.keys():
 		if key.get_slice("#", 0).get_slice("|", 1) == owner: _locks.erase(key)
 	if _active.get_slice("|", 1) == owner: _active = ""
+	_free_worn = ""
 	var saved := _save()
 	return AtomicFile.remove_unreadable(path) and saved
 
@@ -334,13 +360,18 @@ func _scope(server: String, owner: String, create: bool = false) -> Dictionary:
 	var key := scope_key(server, owner)
 	if not _scopes.has(key):
 		if not create: return {}
-		_scopes[key] = {"on": false, "rules": {}, "levels": {}, "xp": {}, "worn": "", "seen": {}}
+		_scopes[key] = {"on": false, "rules": {}, "levels": {}, "xp": {}, "worn": _free_worn, "seen": {}}
+		# What was put on before there was a player is theirs.
+		if not _free_worn.is_empty():
+			_free_worn = ""
+			_active = key
 	return _scopes[key]
 
 func _load() -> void:
 	_scopes = {}
 	_locks = {}
 	_active = ""
+	_free_worn = ""
 	var parsed: Variant = AtomicFile.read_json(path, func(value: Variant) -> bool:
 		return value is Dictionary and Typed.equal(value.get("schema_version"), VERSION) and value.get("scopes") is Dictionary)
 	if not parsed is Dictionary or not parsed.get("scopes") is Dictionary: return
@@ -359,6 +390,7 @@ func _load() -> void:
 		# A file from before level-up moments has no `seen`: what it owns is not news.
 		scope.seen = (scope.levels as Dictionary).duplicate() if not value.get("seen") is Dictionary else _checked_levels(value.get("seen"), top)
 		_scopes[key] = scope
+	if valid_id(parsed.get("free_worn")): _free_worn = parsed.free_worn
 	var active: Variant = parsed.get("active")
 	if active is String and _scopes.has(active): _active = active
 	var kept_locks: Variant = parsed.get("locks")
@@ -374,7 +406,7 @@ func _load() -> void:
 			if told is String and (told.is_empty() or valid_id(told)): _locks[key]["told"] = told
 
 func _save() -> bool:
-	_unsaved = not AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "active": _active, "scopes": _scopes, "locks": _locks}))
+	_unsaved = not AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "active": _active, "free_worn": _free_worn, "scopes": _scopes, "locks": _locks}))
 	return not _unsaved
 
 ## True while the last save failed: what is in memory (a claim, a receipt) is the

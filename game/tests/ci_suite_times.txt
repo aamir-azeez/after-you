@@ -132,6 +132,7 @@ first_steps_photo_world 16.8
 first_steps_ui 22.2
 first_steps_v2 6.8
 first_steps_v2_world 12
+first_wardrobe 8
 fog_marsh 41.6
 fog_marsh_desk 3
 fog_marsh_world 37.2
@@ -552,7 +553,7 @@ story_level_talk 40
 story_lint 68
 story_looks 7
 story_on 60
-story_opening 20
+story_opening 30
 story_talk_level 65
 story_talk_places 120
 story_talk_places_more 120

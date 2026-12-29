@@ -126,6 +126,9 @@ const ReactionSlots = preload("res://services/reaction_slots.gd")
 const ReactionCatalog = preload("res://services/reaction_catalog.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const FirstWardrobe = preload("res://services/first_wardrobe.gd")
+const Personality = preload("res://services/personality.gd")
+const Feelings = preload("res://presentation/feelings.gd")
 
 const MODE_WARDROBE := "wardrobe"
 ## Its name in Main's back history (presentation/menu_back.gd).
@@ -231,6 +234,7 @@ func show_wardrobe(from: String = "settings") -> void:
 	_page.ability_upgrade.connect(func(id: String) -> void: await ability_step(id, true))
 	_page.ability_wear.connect(wear_ability)
 	_page.ability_pick.connect(select)
+	_page.talk_picked.connect(pick_talk)
 	# However the page goes (Back, the store, a mode change), changed slots go once.
 	_page.tree_exiting.connect(_save_slots)
 	# A record being tried goes quiet with the page.
@@ -330,14 +334,14 @@ func refresh() -> void:
 func set_tab(tab: String) -> void:
 	_stop_preview()
 	var shown := model()
-	var inside := str(shown.tab) in ["orchard", "abilities"]
-	if tab in ["orchard", "abilities"] and not inside: _shop_tab = str(shown.tab)
+	var inside := str(shown.tab) in ["orchard", "abilities", "talk"]
+	if tab in ["orchard", "abilities", "talk"] and not inside: _shop_tab = str(shown.tab)
 	# All items and Owned on the Orchard or Abilities filter that tab (model.ownership) and stay on it.
 	if tab in ["all", "owned"] and inside:
 		_shop_tab = tab
 		_redraw()
 		return
-	_tab = _allowed_tab(tab if tab in ["all", "owned", "orchard", "abilities"] else "all", bool(shown.all_items), bool(shown.orchard), bool(shown.abilities_on))
+	_tab = _allowed_tab(tab if tab in ["all", "owned", "orchard", "abilities", "talk"] else "all", bool(shown.all_items), bool(shown.orchard), bool(shown.abilities_on), bool(shown.talk_on))
 	_kind = ""
 	_redraw()
 
@@ -385,10 +389,11 @@ func tap_action(id: String) -> void:
 ## The tab shown for the one asked for: Owned while All items does not show
 ## (`all_items`: the shop, or an earned item listed and not owned), and All
 ## items (or Owned) while the Orchard does not (`orchard`: Fruits show).
-static func _allowed_tab(tab: String, all_items: bool, orchard: bool = false, abilities: bool = false) -> String:
+static func _allowed_tab(tab: String, all_items: bool, orchard: bool = false, abilities: bool = false, talk: bool = false) -> String:
 	if tab == "orchard" and orchard: return "orchard"
 	if tab == "abilities" and abilities: return "abilities"
-	return "all" if tab in ["all", "orchard", "abilities"] and all_items else "owned"
+	if tab == "talk" and talk: return "talk"
+	return "all" if tab in ["all", "orchard", "abilities", "talk"] and all_items else "owned"
 
 ## The player touched the page: the tab on screen stays, so a late answer never
 ## moves them off it (first taps register), as when the Orchard was asked for
@@ -740,9 +745,10 @@ func model() -> Dictionary:
 	var all_items: bool = selling or items.any(func(entry: Dictionary) -> bool: return entry.tier == Catalog.EARNED and not bool(entry.owned))
 	var owns_any: bool = items.any(func(entry: Dictionary) -> bool: return bool(entry.owned))
 	var abilities_on := abilities_visible()
-	var tab := _allowed_tab(_tab if not _tab.is_empty() else _start_tab(selling, owns_any), all_items, fruits_on, abilities_on)
+	var talk_on := FirstWardrobe.offered()
+	var tab := _allowed_tab(_tab if not _tab.is_empty() else _start_tab(selling, owns_any), all_items, fruits_on, abilities_on, talk_on)
 	# The slot chips list only slots with something in this tab (in the Orchard, the tab they go back to); a chip with nothing left falls back to the first.
-	var chips_tab := tab if not tab in ["orchard", "abilities"] else _allowed_tab(_shop_tab if not _shop_tab.is_empty() else "all", all_items)
+	var chips_tab := tab if not tab in ["orchard", "abilities", "talk"] else _allowed_tab(_shop_tab if not _shop_tab.is_empty() else "all", all_items)
 	# The Orchard's sets: buy offers under All items, the sets the player completed under Owned (the one filter every card goes through).
 	var sets: Array = _orchard_sets(view, owned, offered, look).filter(func(entry: Dictionary) -> bool: return bool(entry.owned) == (chips_tab == "owned")) if fruits_on else []
 	var kinds: Array = []
@@ -783,13 +789,30 @@ func model() -> Dictionary:
 	var settings: Dictionary = host.saves.data.settings if host != null and host.get("saves") != null else {}
 	var records := {"playing": playing, "switches": items.any(func(entry: Dictionary) -> bool: return entry.slot == Records.SLOT and bool(entry.owned)),
 		"home": Records.switch_on(settings, true), "menus": Records.switch_on(settings, false)}
-	return {"records": records, "balance": _balance() if _surfaces().wallet_visible() else -1, "balance_known": _surfaces().wallet_visible() and _balance_known(), "fruits": PollenChip.fruits_for(_client().scope(), _surfaces(), _client().fruits), "status": _status, "retry": _retry, "shop": selling, "all_items": all_items, "bundles": bundles() and not offline, "tab": tab, "ownership": chips_tab, "owned_only": chips_tab == "owned", "kind": kind, "kinds": kinds,
+	var made := {"records": records, "balance": _balance() if _surfaces().wallet_visible() else -1, "balance_known": _surfaces().wallet_visible() and _balance_known(), "fruits": PollenChip.fruits_for(_client().scope(), _surfaces(), _client().fruits), "status": _status, "retry": _retry, "shop": selling, "all_items": all_items, "bundles": bundles() and not offline, "tab": tab, "ownership": chips_tab, "owned_only": chips_tab == "owned", "kind": kind, "kinds": kinds,
 		"buy_offline": selling and offline, "note": PlayerCopy.WARDROBE_OFFLINE_NOTE if offline and not view.is_empty() else "",
 		"abilities_on": abilities_on, "abilities_view": ability_view,
+		"talk_on": talk_on,
 		"orchard": fruits_on, "sets": sets, "fruits_blocked": fruits_on and _fruit_balance() < 0,
 		"more": more, "selected": selected, "view": _view_mode, "preview": _preview(Outfit.from(preview), picked), "preview_face": face, "featured": featured, "items": items,
 		"reaction_entries": reaction_entries, "reactions": {"slots": slots, "open": ReactionSlots.open_count(view), "unlock": unlock, "faces": faces, "selected": selected,
 			"swapping": _swapping and reacting, "shop": selling, "color": "mint" if _view_mode == "friend" else "peach"} if reacting_on else {}}
+	if tab == "talk": made.merge(_talk_model(), true)
+	return made
+
+## The Talk tab's share of the page's model: Elder's question, the four answers with the player's own ringed, and the
+## big pip as that one.
+func _talk_model() -> Dictionary:
+	var words := FirstWardrobe.words()
+	var mine := Personality.own(host.saves.data.settings) if host.get("saves") != null else Personality.DEFAULT
+	return {"guide": words.ask.merged({"sounds": words.sounds}), "talk": {"answers": words.answers, "picked": mine},
+		"pip_name": str(Feelings.TEMPERS[mine].name), "pip_pose": Feelings.temper(mine), "selected": ""}
+
+## One of the four pips: kept in settings, so it counts from the next talk.
+func pick_talk(mood: String) -> void:
+	var settings_flow: Variant = host.get("settings_flow") if host != null else null
+	if not mood in Personality.LIST or settings_flow == null or not settings_flow.save_setting(Personality.SETTING, mood): return
+	_redraw()
 
 ## Whether the Abilities tab shows: the shop shows and the server said it sells abilities
 ## to this player (services/ability_state.gd on, kept from its last read).

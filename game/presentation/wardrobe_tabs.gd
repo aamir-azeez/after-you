@@ -11,9 +11,11 @@ const Records = preload("res://services/records.gd")
 
 const ORCHARD := "orchard"
 const ABILITIES := "abilities"
+## The Talk tab (presentation/wardrobe_talk.gd), last, while the story is on.
+const TALK := "talk"
 
 ## The tab ids, in row order, for the slot chips `kinds` the flow found something under.
-static func list(kinds: Array, orchard: bool, abilities: bool) -> Array[String]:
+static func list(kinds: Array, orchard: bool, abilities: bool, talk: bool = false) -> Array[String]:
 	var tabs: Array[String] = []
 	var records_chip := Catalog.chip(Records.SLOT)
 	for kind: Variant in kinds:
@@ -21,4 +23,5 @@ static func list(kinds: Array, orchard: bool, abilities: bool) -> Array[String]:
 	if orchard: tabs.append(ORCHARD)
 	if records_chip in kinds: tabs.append(records_chip)
 	if abilities: tabs.append(ABILITIES)
+	if talk: tabs.append(TALK)
 	return tabs
