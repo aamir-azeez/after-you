@@ -31,7 +31,7 @@ func _run() -> void:
 	file.store_string(JSON.stringify({
 		"letters": {"first-steps": {"text": "Apples for {elder}.", "sender": "{Elder}", "sign_off": "From a long way up the hill, with every good wish there is, {elder}"},
 			"relay-isles": {"text": "Pears.", "sender": "A neighbour", "sign_off": "Bye", "friend": true},
-			"high-and-low": {"text": "Figs for {blue_name}.", "hello": "{orange_name}! {blue_name}! Up!", "ps": "Mind {crab}, {orange_name}.", "sender": "A neighbour", "sign_off": "Yours, {blue_name}", "friend": true}},
+			"high-and-low": {"text": "Figs for {blue_name}.", "hello": "{orange_name}! {blue_name}! Up!", "ps": "Mind {crab}, {orange_name}.", "to": "For {orange_name}, up top", "sender": "A neighbour", "sign_off": "Yours, {blue_name}", "friend": true}},
 		"hints": {"FIRST_STEPS_LIFT_HINT_A": ["Plum one.", "Plum two, {elder}.", "Plum three."], "FIRST_STEPS_LIFT_HINT_A_SOLO": ["Plum alone."],
 			"TURN_OF_THE_TIDE_V2_SLACK_HINT_B": ["Fig."], "CONSERVATORY_ABOVE_HINT_B": ["Date."], "LONG_WAY_HOME_PATH_HINT_B": ["Lime."]}}))
 	file.close()
@@ -57,7 +57,8 @@ func _letters(plain: Dictionary) -> void:
 	_check(ChapterControls.with_names(Registry.letter(KEY), {}).from == "A neighbour", "Solo, that one keeps its sender")
 	var greeted := ChapterControls.with_names(Registry.letter(PIPS), names.merged({"called": CastNames.called({"orange_name": "Sam", "blue_name": "Robin"})}))
 	_check([greeted.hello, greeted.body, greeted.ps, greeted.signoff, greeted.from] == ["Sam! Robin! Up!", "Figs for Robin.", CastNames.fill("Mind {crab}, Sam."), "Yours, Robin", ""], "A letter's own hello and PS, with the players' names, signed once: %s" % greeted)
-	_check(greeted.to == PlayerCopy.LETTER_TO_NAMED % "Sam", "The envelope is still to the player")
+	_check(greeted.to == "For Sam, up top", "The envelope keeps the writer's line, with the player's name: %s" % greeted.to)
+	_check(ChapterControls.with_names(Registry.letter(KEY), names).to == PlayerCopy.LETTER_TO_NAMED % "Sam" and not Registry.letter(KEY).has("to"), "A letter with none of its own is to the player")
 	var alone := ChapterControls.with_names(Registry.letter(PIPS), {})
 	_check(alone.signoff == CastNames.put("Yours, {blue_name}", CastNames.called()) and not str(alone).contains("_name}"), "Solo, the pips' own")
 	_check(told.hello.is_empty() and told.ps.is_empty(), "A letter without them has neither")

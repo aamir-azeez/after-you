@@ -1,7 +1,8 @@
 extends SceneTree
 ## The stamp book: what each level shows (services/stamp_book.gd), its stamps, the open book at the screens it must fit,
 ## still once painted, its backups, the stamp landing by a finish card, Home's button, the book opened from the real Main
-## and left again, a real solo finish's card, and the first talk over the page.
+## and left again, a real finish's card solo, on Hard, in a friend (or queue) room and a duel's room, seen there or later,
+## and the first talk over the page. A duel's result page is in test_duels_flow.gd.
 const StampBook = preload("res://services/stamp_book.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
 const StampPage = preload("res://presentation/stamp_book/stamp_page.gd")
@@ -21,6 +22,12 @@ const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
+const Preview = preload("res://relay_preview.gd")
+const Session = preload("res://services/relay_online_session.gd")
+const Online = preload("res://tests/test_relay_online.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const HardMode = preload("res://services/hard_mode.gd")
+const HardRun = preload("res://services/hard_run.gd")
 const TURNS := ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]
 const SCREENS := {"phone": Vector2i(1600, 720), "wide": Vector2i(2160, 720), "16:9": Vector2i(1280, 720), "tablet": Vector2i(1280, 880)}
 
@@ -54,7 +61,10 @@ func _run() -> void:
 	await _landing()
 	await _home_button()
 	await _from_home()
-	await _finish_card()
+	await _finish_card(false)
+	await _finish_card(true)
+	for duel: bool in [false, true]:
+		for player: String in [Online.HOST, Online.GUEST]: await _room_finish(player, duel)
 	await _first_talk()
 	OS.set_environment(Index.STORY_ENV, "")
 	StampBook.use_path(StampBook.PATH)
@@ -304,14 +314,97 @@ func _from_home() -> void:
 	await process_frame
 	DirAccess.remove_absolute(save)
 
-## A real solo finish: the card gets the new stamp, a redraw keeps it, and the next game on the screen starts without it.
-func _finish_card() -> void:
-	_fresh("finish")
+## The stand-in server's reads of the room `api` holds, a duel's room when `duel`.
+func _serve(request: Dictionary, api: Node, duel: bool) -> Dictionary:
+	var d := Registry.descriptor(Registry.RELAY)
+	var room: Dictionary = api.server.view(request.owner)
+	# A room made without asking for other rules names none, as the server sends it.
+	room.erase("simulation_version")
+	if duel: room["duel"] = true
+	if request.path == "/v2/capabilities":
+		return {"ok": true, "status": 200, "data": {"api_version": 2, "recording_version": 2, "simulation_version": 2, "mutations_enabled": true, "validation": "structural_client_replay_required",
+			"chapters": [{"level_id": d.level_id, "level_version": d.level_version, "definition_hash": d.definition_hash, "premium": d.premium, "simulation_version": d.simulation_version, "recording_version": d.recording_version}]}}
+	if request.path == "/v2/rooms": return {"ok": true, "status": 200, "data": {"rooms": [room]}}
+	if request.path == "/v2/rooms/" + Online.ROOM:
+		api.server._read(request.owner, request.get("headers", PackedStringArray()))
+		return {"ok": true, "status": 200, "data": room}
+	# The turns a checkpoint is proved from.
+	if request.path.begins_with("/v2/rooms/" + Online.ROOM + "/"):
+		var answer: Dictionary = api.server.transport({"method": request.method, "path": request.path, "body": request.body, "headers": request.get("headers", PackedStringArray()), "owner_player_id": request.owner})
+		if answer.get("ok", false) and answer.data is Dictionary and answer.data.has("room"): answer.data.room = room
+		return answer
+	return {"ok": false, "status": 404, "code": "not_found", "error": "Synthetic missing feature."}
+
+## A room screen as Main adds it, for `player`, over the stand-in server `api`.
+func _room_screen(api: Node, player: String) -> Node:
+	var identity := Online.Identity.new()
+	identity.player = player
+	var session := Session.new(api, identity.get_value, Online.MemoryStore.new())
+	if not _check(await session.load_lobby() and await session.open_room(Online.ROOM), "The room opens (%s)" % session.last_error): return null
+	var screen := Preview.new()
+	screen.online_session = session
+	screen.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true}
+	screen.set_meta(&"identity", identity)
+	root.add_child(screen)
+	screen.set_process(false)
+	screen.set_physics_process(false)
+	screen.ending_flow._auto_played = true
+	var guard := 0
+	while (screen.building() or screen.mode == "loading") and guard < 1200:
+		await process_frame
+		guard += 1
+	return screen
+
+## A friend (or queue) room, or a duel's, seen unfinished by `player` and closed: the friend finishes it while they are
+## away, and its stamp lands when they next see it.
+func _room_finish(player: String, duel: bool) -> void:
+	var how := "%s's %s room" % ["The host" if player == Online.HOST else "The guest", "duel" if duel else "friend"]
+	_fresh("room")
+	DirAccess.remove_absolute(_folder.path_join("room.json"))
+	StampBook.sync([StampBook.RULE.opens_after])
+	for name: String in [Online.HOST, Online.GUEST]: OpenTurnStore.erase_owner(name)
+	var api := Online.FakeApi.new()
+	api.exists = true
+	api.joined = true
+	api.player_id = player
+	api.play_to(1, 2)
+	# The phone played in this room, so it kept both stages' turns.
+	var held := OpenTurnStore.new(player, Online.ROOM)
+	for stage in range(Online.FakeApi.TURNS.size()):
+		for name: String in Online.FakeApi.TURNS[stage]: held.keep_turn(stage, Online.FakeApi.fixture(name))
+	api.responder = _serve.bind(api, duel)
+	root.add_child(api)
+	var level := Registry.RELAY.get_slice("@", 0)
+	var screen := await _room_screen(api, player)
+	if screen == null: return
+	_check(screen.mode != "complete" and StampBook.stamp(level, false) == StampBook.EMPTY, how + " unfinished has no stamp (%s)" % screen.mode)
+	screen.free()
+	api.play_to(1, 3)
+	screen = await _room_screen(api, player)
+	if screen == null: return
+	var guard := 0
+	while guard < 3000 and (screen.mode != "complete" or screen.overlay.get_node_or_null("StampLanding") == null or not screen.overlay.get_node("StampLanding").down):
+		if screen.mode == "watch": screen._physics_process(1.0 / 30.0)
+		await process_frame
+		guard += 1
+	_check(screen.mode == "complete" and screen.overlay.get_node_or_null("StampLanding") != null, how + " finished while away lands the stamp when seen (%s)" % screen.mode)
+	_check(StampBook.stamp(level, true) == StampBook.PICTURE and not StampBook.due(Registry.RELAY), how + " is in the book")
+	screen.free()
+	api.queue_free()
+	for name: String in [Online.HOST, Online.GUEST]: OpenTurnStore.erase_owner(name)
+	await process_frame
+
+## A real solo finish, Normal or a whole Hard run: the card gets the new stamp, a redraw keeps it, and the next game on
+## the screen starts without it.
+func _finish_card(hard: bool) -> void:
+	var how := "Hard" if hard else "solo"
+	_fresh("finish-" + how)
 	StampBook.sync([StampBook.RULE.opens_after])
 	PollenSurfaces.set_shared_for_tests(true)
 	var app: Node = load(Registry.solo_scene(Registry.RELAY)).instantiate()
 	app.chapter_key = Registry.RELAY
-	var journal := _folder.path_join("journey.json")
+	if hard: app.hard = HardRun.solo(Registry.RELAY, _folder.path_join("hard-marks.json"))
+	var journal := _folder.path_join("journey-%s.json" % how)
 	app.journey = Journey.new(journal, null, Registry.RELAY)
 	app.settings = {"sound": false, "haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false, "left_handed": false}
 	root.add_child(app)
@@ -331,13 +424,13 @@ func _finish_card() -> void:
 		await process_frame
 		guard += 1
 	var level := Registry.RELAY.get_slice("@", 0)
-	if _check(app.mode == "complete" and app.overlay.get_node_or_null("StampLanding") != null, "A finish lands the stamp on its card (mode %s)" % app.mode):
+	if _check(app.mode == "complete" and app.overlay.get_node_or_null("StampLanding") != null, "A %s finish lands the stamp on its card (mode %s)" % [how, app.mode]):
 		_check(StampBook.stamp(level, true) == StampBook.PICTURE and not StampBook.due(Registry.RELAY), "and the book has it")
 		app._show_ready()
 		for frame in range(6): await process_frame
 		_check(app.overlay.find_children("StampLanding", "Control", false, false).size() == 1, "The card drawn again keeps it")
 		# Another game on the same screen, as New room does: its journey replaced, then shown.
-		app.journey = Journey.new(_folder.path_join("journey-2.json"), null, Registry.RELAY)
+		app.journey = Journey.new(_folder.path_join("journey-2-%s.json" % how), null, Registry.RELAY)
 		app.journey.load_data()
 		app._show_ready()
 		for frame in range(6): await process_frame

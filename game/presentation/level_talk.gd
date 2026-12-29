@@ -1156,7 +1156,9 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	var beat := TalkView.is_beat(line, text)
 	var side := 0.0
 	if beat: shot.take_in(_does(line).reduce(func(ids: Array, act: Dictionary) -> Array: return ids + (["p0", "p1"] if act.who == "both" else [act.who if not act.who.is_empty() else id]), []))
-	else: side = shot.speak(id, moment, acts.talks_to(id, to) if not _spots.has(to) else "", about, _calm(line), silent)
+	# A big moment goes close to everybody its line turns to the player, not to the speaker alone.
+	else: side = shot.speak(id, moment, acts.talks_to(id, to) if not _spots.has(to) else "", about, _calm(line), silent,
+		_does(line).filter(func(act: Dictionary) -> bool: return act.do == "face_camera").map(func(act: Dictionary) -> String: return act.who))
 	# Nobody to go close to, or nobody to hang a bubble on: the panel says it.
 	if (big and side == 0.0) or (str(line.get("place", "")) == "bubble" and figure(id) == null):
 		shown = line.duplicate()

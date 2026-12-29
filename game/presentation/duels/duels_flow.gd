@@ -71,6 +71,8 @@ const GHOST_PAGE_PATH := "res://presentation/duels/duel_ghost_page.gd"
 const RACE_PICKER_PATH := "res://presentation/duels/duel_race_picker.gd"
 const Rows = preload("res://presentation/leaderboard_rows.gd")
 const LeaderboardClient = preload("res://services/leaderboard_client.gd")
+const StampBook = preload("res://services/stamp_book.gd")
+const StampLanding = preload("res://presentation/stamp_book/stamp_landing.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const DuelModel = preload("res://services/duel_model.gd")
 const PollenBreakdown = preload("res://presentation/pollen_breakdown.gd")
@@ -952,14 +954,27 @@ func _open_result(view: Dictionary) -> void:
 		return friends.open_leaderboard_over(page, chapter) if friends != null else null
 	screen.open_overlay(page)
 	var answer: Dictionary = await client().duel(view.board, view.duel_id)
-	if not is_instance_valid(page) or not answer.get("ok", false): return
+	if not is_instance_valid(page): return
+	if not answer.get("ok", false):
+		_stamp_result(page)
+		return
 	page.held = answer.get("held", {})
 	page.show_result(answer.duel, answer.get("pay", {}), answer.get("win_bonus", {}))
+	_stamp_result(page)
 	# A win rings once, the first time its result opens on this phone, as a leaderboard celebration shows once.
 	var cue := DuelModel.result_cue(answer.duel)
 	if cue.is_empty() or not client().bell_due(answer.duel): return
 	client().mark_rung(str(answer.duel.duel_id))
 	Soundscape.play_on(host, cue)
+
+## A duel's result is a finish card for a pair that finished the level, won or lost, also for the one who was away for
+## its closing turn and never opens the room again. A pair that gave up or ran out of time finished nothing.
+func _stamp_result(page: CanvasLayer) -> void:
+	var own: Dictionary = page.view.sides[page.view.mine]
+	if not own.finished: return
+	var key: String = page.level_key()
+	StampBook.finished(key, false, str(own.get("room_id", "")))
+	StampLanding.offer(page.root, key, host.get("title_font") as Font, _reduced_motion(), host.get("soundscape") as Node, false, page.shown_rect)
 
 func _reduced_motion() -> bool:
 	var saves: Variant = host.get("saves")

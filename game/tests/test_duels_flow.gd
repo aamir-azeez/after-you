@@ -19,6 +19,8 @@ const ResultPage = preload("res://presentation/duels/duel_result_page.gd")
 const DuelPage = preload("res://presentation/duels/duel_page.gd")
 const GhostPage = preload("res://presentation/duels/duel_ghost_page.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
+const StampBook = preload("res://services/stamp_book.gd")
+const Index = preload("res://content/chapters/index.gd")
 const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
 const DuelModel = preload("res://services/duel_model.gd")
@@ -255,6 +257,52 @@ func _result_board(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	flow.close()
 	await _frames(2)
 
+## A duel's result is the finish card of the pip who was away for its closing turn: the stamp lands there, won or lost,
+## once; a pair that did not finish (gave up, ran out) gets none.
+func _result_stamp(api: FakeApi, flow: Node) -> void:
+	# The page keeps the view it was opened with: no read of this duel answers.
+	for asked: String in api.replies.keys():
+		if asked.contains(DUEL): api.replies.erase(asked)
+	var story := OS.get_environment(Index.STORY_ENV)
+	OS.set_environment(Index.STORY_ENV, "1")
+	var path := "user://stamp-duel-test-%d.json" % Time.get_ticks_usec()
+	var chapter := Runs.chapter_of(BOARD)
+	var level := chapter.get_slice("@", 0)
+	for outcome: String in ["won", "lost", "gave up"]:
+		StampBook.use_path(path)
+		DirAccess.remove_absolute(path)
+		StampBook.sync([StampBook.RULE.opens_after])
+		var room := "40173cc9d5bee436613f7a"
+		StampBook.waiting(room, chapter)
+		var finished := outcome != "gave up"
+		var view := Client.valid_view(_view({"finished": finished, "left": not finished, "room_id": room}, "decided"))
+		view.result = {"outcome": "lost" if outcome != "won" else "won", "reason": "faster", "margin_ticks": 30}
+		for again in range(2):
+			flow.open()
+			await _frames(2)
+			flow._open_result(view)
+			await _frames(8)
+			var page: Node = flow.screen._overlay
+			var landing: Node = page.root.get_node_or_null("StampLanding")
+			if finished and again == 0:
+				_check(landing != null, "a duel %s lands the stamp on its result" % outcome)
+				_check(StampBook.stamp(level, true) == StampBook.PICTURE, "and the book has it (%s)" % outcome)
+				var guard := 0
+				while StampBook.due(chapter) and guard < 600:
+					await process_frame
+					guard += 1
+				_check(not StampBook.due(chapter), "and it came down (%s)" % outcome)
+			else: _check(landing == null, "a result %s has no new stamp (%s)" % ["seen again" if finished else "of a pair that gave up", outcome])
+			flow.close()
+			await _frames(2)
+	_check(not finished_stamp(level), "and nothing in the book for the give up")
+	DirAccess.remove_absolute(path)
+	StampBook.use_path(StampBook.PATH)
+	OS.set_environment(Index.STORY_ENV, story)
+
+func finished_stamp(level: String) -> bool:
+	return StampBook.stamp(level, true) == StampBook.PICTURE
+
 func _view(own: Dictionary, status: String = "running") -> Dictionary:
 	var side := {"members": [ME, MAYA], "you": true, "steps": 0, "ticks": 0, "turn": null, "finished": false, "left": false, "check": "none", "room_id": null, "invite_code": null, "hosting": false}
 	side.merge(own, true)
@@ -436,6 +484,7 @@ func _run() -> void:
 	await _picker(main, api, flow)
 	await _rules_card(main, api, flow)
 	await _result_board(main, api, flow)
+	await _result_stamp(api, flow)
 	flow.open()
 	await _frames(2)
 	flow.close()

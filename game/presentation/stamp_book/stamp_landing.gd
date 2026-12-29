@@ -2,6 +2,7 @@ extends Control
 ## A new picture stamp landing beside a finish card: a blank page rises in, the rubber stamp comes down on it, squashes
 ## and leaves its print, short lines and flecks of ink jump off, fade and are gone. It takes no input, and once landed
 ## draws nothing again.
+const StampBook = preload("res://services/stamp_book.gd")
 const Look = preload("res://presentation/stamp_book/stamp_look.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
 const StampTool = preload("res://presentation/stamp_book/stamp_tool.gd")
@@ -41,6 +42,8 @@ var _reduced := false
 var _soundscape: Node
 var _title_font: Font
 var _tween: Tween
+## () -> Rect2, global: what it stands clear of; unset, the largest panel beside it (the finish card).
+var _around := Callable()
 ## The print is on the paper.
 var down := false
 
@@ -54,6 +57,21 @@ func _init(level: String, title_font: Font, fresh: bool, reduced: bool, soundsca
 	_soundscape = soundscape
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+## The one way a finish card gets its level's stamp: a new one still to land (StampBook.due), or with `kept` the one
+## that already landed beside this card. Null when there is none, or `parent` has it; drawn again, it stands anew.
+static func offer(parent: Node, key: String, title_font: Font, reduced: bool, soundscape: Node, kept: bool = false, around: Callable = Callable()) -> Control:
+	var held := parent.get_node_or_null("StampLanding")
+	if held != null and not held.is_queued_for_deletion():
+		held._place.call_deferred()
+		return null
+	var fresh := StampBook.due(key)
+	if not fresh and not kept: return null
+	var landing := new(key.get_slice("@", 0), title_font, fresh, reduced, soundscape)
+	landing._around = around
+	landing.landed.connect(func() -> void: StampBook.landed(key))
+	parent.add_child(landing)
+	return landing
 
 func _ready() -> void:
 	# Once the card is laid out, so the page can stand beside it.
@@ -85,7 +103,7 @@ func _build() -> void:
 	_page.add_child(_words)
 	_place()
 	var card := _card()
-	if card != null: card.resized.connect(_place)
+	if card != null and not _around.is_valid(): card.resized.connect(_place)
 	if not _fresh:
 		down = true
 		return
@@ -166,15 +184,16 @@ func _place() -> void:
 	if not is_instance_valid(_holder): return
 	var card := _card()
 	var over := Rect2(Vector2(size.x, 0), Vector2.ZERO)
-	if card != null:
-		over = card.get_global_rect()
+	var clear: Rect2 = _around.call() if _around.is_valid() else (card.get_global_rect() if card != null else Rect2())
+	if clear.has_area():
+		over = clear
 		over.position -= global_position
 	var wide := PAGE.x + AROUND * 2.0
 	var tall := PAGE.y + ABOVE + 8.0
 	var most := UNIT * (1.0 if size.x >= size.y * 2.0 else 0.85)
 	var k := minf(most, (size.y - over.end.y - 8.0) / tall)
 	var at: Vector2
-	if card != null and k >= SMALLEST:
+	if clear.has_area() and k >= SMALLEST and not _around.is_valid():
 		at = Vector2(clampf(over.get_center().x - PAGE.x * k * 0.5, AROUND * k, size.x - (PAGE.x + AROUND) * k), over.end.y + ABOVE * k)
 	else:
 		k = minf(most, (over.position.x - 8.0) / wide)
