@@ -117,6 +117,23 @@ describe("the credit", () => {
     expect(historyView(storage, MONDAY).entries.map(entry => [entry.kind, entry.amount, entry.level_id])).toEqual([["solo", 50, "first-steps"], ["solo", 20, "first-steps"]]);
     expect(creditSoloFish(storage, { game: "c".repeat(16), worth: 5 }, "6".repeat(16), LINE, MONDAY, () => false)).toMatchObject({ ok: false });
   }));
+  it("answers each finish of a solo run as it first did, however late, a row an older server wrote included", () => inPlayer(async storage => {
+    const game = "d".repeat(16), LINE = { level_id: "first-steps", repeat: 0 };
+    const run = (worth: number, finish: string, at = MONDAY) => { const done = creditSoloFish(storage, { game, worth }, finish.repeat(16), LINE, at, () => true); if (!done.ok) throw new Error(done.code); return done.value.fish; };
+    // The day is used up, so both finishes are answered nothing; neither sells on the next day.
+    storage.sql.exec("CREATE TABLE IF NOT EXISTS pollen_claims (claim_key TEXT PRIMARY KEY, kind TEXT NOT NULL, amount INTEGER NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL) WITHOUT ROWID");
+    storage.sql.exec("INSERT INTO pollen_claims VALUES ('fishday','fishday',0,?,?)", MONDAY, JSON.stringify({ day: TODAY, paid: FISH_PAY.day }));
+    const a = run(12, "1"), b = run(14, "2");
+    expect([a.earned, b.earned]).toEqual([0, 0]);
+    expect(run(12, "1", MONDAY + DAY)).toEqual(a);
+    expect(run(14, "2", MONDAY + DAY)).toEqual(b);
+    // The older shape kept the last finish only.
+    const old = { earned: 3, left: 100, game: 3, day: TODAY };
+    storage.sql.exec("UPDATE pollen_claims SET data=? WHERE claim_key=?", JSON.stringify({ finish: "9".repeat(16), fish: old, detail: { level_id: "first-steps" } }), "solo:" + game);
+    expect(run(12, "9", MONDAY + DAY)).toEqual(old);
+    run(15, "3", MONDAY + DAY);
+    expect(run(12, "9", MONDAY + DAY)).toEqual(old);
+  }));
   it("costs one more row written than the same stage without a catch", async () => {
     const stub = env.PLAYERS.getByName("fish-" + (++serial));
     const rows = async (extra: Partial<TurnFacts>) => (await meterRows({ player: stub }, () => runInDurableObject(stub, async (_, state) => { await credit(state.storage, stage({ stage_id: "stage-" + ++serial, ...extra })); }))).rows.player.written;

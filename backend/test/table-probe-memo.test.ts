@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { historyPresent } from "../src/v2/storage-schema";
+import { forgetSeatReaders, seatReaders } from "../src/v2/seat-readers";
 
 // Room polls must not look the optional tables up in sqlite_master again on every read (v2/end-reactions.ts does the same).
 function fake(): { storage: DurableObjectStorage; probes: () => number } {
@@ -24,5 +25,28 @@ describe("optional table probes", () => {
     expect(historyPresent(storage)).toBe(true);
     expect(historyPresent(storage)).toBe(true);
     expect(probes()).toBe(3);
+  });
+});
+
+describe("seat tables", () => {
+  it("are asked once for a no as well, again after a seat is noted or a restore", () => {
+    let seats = new Set<unknown>(), reads = 0, made = false;
+    const storage = { sql: { exec: (sql: string, seat?: unknown) => {
+      if (sql.startsWith("CREATE")) made = true;
+      else if (sql.startsWith("INSERT")) seats.add(seat);
+      else { reads++; if (!made) throw new Error("no such table"); }
+      return { one: () => ({ n: seats.size }) };
+    } } } as unknown as DurableObjectStorage;
+    const readers = seatReaders("probe_readers");
+    expect([readers.both(storage), readers.both(storage), reads]).toEqual([false, false, 1]);
+    readers.noteOnce(storage, "host");
+    expect([readers.both(storage), readers.both(storage), reads]).toEqual([false, false, 2]);
+    readers.note(storage, "guest");
+    expect([readers.both(storage), readers.both(storage), reads]).toEqual([true, true, 3]);
+    seats = new Set();
+    forgetSeatReaders(storage);
+    expect([readers.both(storage), reads]).toEqual([false, 4]);
+    readers.noteOnce(storage, "host");
+    expect(seats.size).toBe(1);
   });
 });

@@ -618,6 +618,12 @@ export class Player extends DurableObject<Env> {
     return { ...statsView(storage), pollen_earned: safe(() => walletView(storage, now).earned, 0), fruits_earned: safe(() => purse(storage, "fruits").earned, 0),
       spent_usd_cents: safe(() => purchaseLines(storage).spent_usd_cents ?? 0, 0) };
   }
+  /** The room prices a turn's catches without knowing who owns the Fishing rod: only its owner sells them, as in solo. */
+  private ownCatches(facts: unknown): unknown {
+    if (!isObject(facts) || facts.fish === undefined || abilityLevels(this.ctx.storage).fishingrod) return facts;
+    const { fish: _, ...rest } = facts;
+    return rest;
+  }
   /**
    * Binding only: credits one accepted turn from the facts its room froze (pollen/wallet.ts creditTurn).
    * While item blooms are on, the credit may also drop an item into the wardrobe (pollen/item-blooms.ts), when
@@ -626,7 +632,7 @@ export class Player extends DurableObject<Env> {
   async creditTurn(owner: string, facts: unknown, drops = false, reach: Reach = null, runTicks?: number): Promise<Outcome<PollenReceipt>> {
     if (!this.pollenActive(owner)()) return fail(404, "identity_absent");
     const done = this.markBalance(owner, "turn", null);
-    const credited = await creditTurn(this.ctx.storage, this.env, owner, facts, Date.now(), this.pollenActive(owner), RATES,
+    const credited = await creditTurn(this.ctx.storage, this.env, owner, this.ownCatches(facts), Date.now(), this.pollenActive(owner), RATES,
       itemDropsOn(this.env, drops) ? { owned: ownedItemIds, give: addDroppedItem, catalog: catalogFor(this.env, reach) } : undefined, this.fruitHooks(reach)).finally(done);
     // A credit that answered ok had valid facts (wallet.ts validTurnFacts); a turn made alone counts for nothing here.
     const turn = facts as TurnFacts;

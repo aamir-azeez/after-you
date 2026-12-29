@@ -20,6 +20,7 @@
     "long-way-home": "finale",
     "sleeping-lighthouse": "finale"
   },
+  "solo_chapters": { "pip-school": "short" },
   "guest_paid_tier": "paid",
   "bonus_percent": { "first_try": 25, "gold_pace": 15, "silver_pace": 5, "hard": 50 },
   "boost_percent_per_subscriber": 10,

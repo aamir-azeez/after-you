@@ -2,6 +2,7 @@ import { isPacked } from "./recording-codec";
 import { noteReader, packedRoom } from "./packed-rooms";
 import { chatRoom, noteChatReader, noteChatSeat } from "./chat-rooms";
 import { BACK_ITEMS_SET, abilityRoom, noteAbilityReader, noteAbilitySeat, wearsBackItem } from "./ability-rooms";
+import { forgetSeatReaders } from "./seat-readers";
 import { stageFish } from "../pollen/fishing";
 import { clearTypedChat, eraseTypedChatOf, forgetSeat, hideForReport, noteSeat, recentTexts, sentBefore, typedLevels, storeMessage, storedTier, typedChatView, type Place, type Seat, type Tier, type TypedChatView, type TypedMessage } from "./typed-chat";
 import { phoneLike, strictHit, type StrictHit } from "../chat-filter";
@@ -204,7 +205,7 @@ export class RoomV2 extends DurableObject<Env> {
   async restoreSnapshot(archive: string, expectedLogicalId: string | null): Promise<Outcome<{ restored: true; checksum: string }>> {
     this.hard.forget(); this.fingerprinted.clear(); this.copiesAbsent = false;
     try { return await snapshotResult(() => restoreRoomV2(this.ctx, archive, expectedLogicalId)); }
-    finally { this.hard.forget(); this.fingerprinted.clear(); }
+    finally { this.hard.forget(); this.fingerprinted.clear(); forgetSeatReaders(this.ctx.storage); }
   }
   /** Whether this object holds a hard room (v2/hard-mode.ts); read at most once per object. */
   private readonly hard = new HardMemo();

@@ -47,7 +47,7 @@ import type { JoinAnswer, Made as MadeGame, QueueJoin, QueueProposal, QueueRefun
  * is auth plus one queue request, and the queue sweep (sweepQueues, its own operator action) takes up whatever no request did.
  *
  * Requests (Cloudflare Free plan): a join is auth, joiners (Member and SafetyProfile per player), the spend (one Player
- * each) and the queue, plus a match when one is due: per claim the queue twice (claim, finish), a Member and SafetyProfile
+ * each) and the queue, plus a match when one is due: per claim the queue twice (claim, finish; a third for a duel with a party), a Member and SafetyProfile
  * per seat, and the game (a duel: the board, the players' party rows; a room: the two Players and the room).
  */
 const JOIN_PATH = /^\/v1\/queue\/(duel|friend)$/;
@@ -385,6 +385,11 @@ async function makeDuel(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   const friends = ids.flatMap((a, i) => ids.slice(i + 1).filter(b => facts.friends(a, b)).map(b => knownKey(a, b)));
   const duel: Duel = newPublicDuel({ duel_id: duelId, board: proposal.board, chapter: { ...adapter.key }, simulation_version: matchedRules(env, adapter), steps: adapter.stages.length, players: ids, labels,
     looks: looksOn(env) ? seated.map(row => row.party.look) : undefined, known: [...parties, ...friends] }, now);
+  // The last look before anyone is seated: a party that split while this was being made told the queue, not the rows read above.
+  if (parties.length) {
+    const split = await queueAt(env, "duel").splitEntries(duelId) as string[];
+    if (split.length) return { kind: "release", note: { split } };
+  }
   // A retried claim finds the duel its first try made (the board answers the one it holds).
   const made = await duelsAt(env, proposal.board).create(duel);
   // The board has no room for it (full of unsettled duels): let the group go for a while rather than hold it.

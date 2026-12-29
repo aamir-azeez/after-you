@@ -14,6 +14,8 @@ export type Rates = {
   tiers: Readonly<Record<string, Tier>>;
   /** level_id -> tier name, for every chapter (any version). */
   chapters: Readonly<Record<string, string>>;
+  /** Levels played alone (v2/chapters.ts SOLO_ONLY_LEVELS): a first clear only. Apart from `chapters`, which the play-together achievements count. */
+  solo_chapters: Readonly<Record<string, string>>;
   /** The tier a guest's turn in a paid room pays, whatever the chapter's own tier. */
   guest_paid_tier: string;
   bonus_percent: { first_try: number; gold_pace: number; silver_pace: number; hard: number };
@@ -65,7 +67,7 @@ export function checkedRates(value: unknown): Rates {
   const fail = (what: string): never => { throw new Error("invalid_pollen_rates:" + what); };
   if (rates?.schema_version !== 1) fail("schema_version");
   for (const [name, tier] of Object.entries(rates.tiers ?? {})) if (!count(tier.base, 1) || !count(tier.stage_base, 1) || !count(tier.first_clear, 1) || typeof tier.blooms !== "boolean") fail("tier " + name);
-  for (const [level, tier] of Object.entries(rates.chapters ?? {})) if (!/^[a-z0-9-]{1,64}$/.test(level) || !rates.tiers[tier]) fail("chapter " + level);
+  for (const [level, tier] of Object.entries({ ...rates.solo_chapters, ...rates.chapters })) if (!/^[a-z0-9-]{1,64}$/.test(level) || !rates.tiers[tier]) fail("chapter " + level);
   if (!rates.tiers[rates.guest_paid_tier]) fail("guest_paid_tier");
   if (!Object.values(rates.bonus_percent ?? {}).every(percent => count(percent))) fail("bonus_percent");
   if (!count(rates.boost_percent_per_subscriber)) fail("boost");
@@ -96,7 +98,7 @@ export const DAY_MS = 86_400_000;
 
 /** The tier of a chapter by level_id, or null for a chapter the rates do not know (it earns nothing). */
 export function chapterTier(levelId: string, rates: Rates = RATES): Tier | null {
-  const name = Object.hasOwn(rates.chapters, levelId) ? rates.chapters[levelId] : undefined;
+  const name = Object.hasOwn(rates.chapters, levelId) ? rates.chapters[levelId] : Object.hasOwn(rates.solo_chapters, levelId) ? rates.solo_chapters[levelId] : undefined;
   return name === undefined ? null : rates.tiers[name];
 }
 
