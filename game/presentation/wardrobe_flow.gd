@@ -921,7 +921,7 @@ func ability_picked() -> String:
 ## An ability's card as an entry like any item's: its back item at the level owned (level 1 for one not bought
 ## yet) is the outfit the preview pip tries on over the owned look. An ability with no model file yet
 ## (pip_wear/ability_back.gd) shows the pip bare: the model is the hook.
-func _ability_pick_entry(card: Dictionary) -> Dictionary:
+static func _ability_pick_entry(card: Dictionary) -> Dictionary:
 	var step: Dictionary = card.step
 	return {"id": card.id, "ability": true, "name": card.name, "tier": AbilityCatalog.rarity(str(card.id)), "worn": card.worn, "owned": int(card.level) > 0, "sold": not step.is_empty(),
 		"price": int(step.get("price", 0)), "currency": str(step.get("currency", POLLEN)), "step": step, "lock": card.lock, "outfit": {Outfit.BACK: Outfit.back_of(str(card.id), maxi(int(card.level), 1))}}
