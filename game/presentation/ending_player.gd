@@ -1034,6 +1034,9 @@ func _shadow_prop(id: String, spec: Dictionary) -> Node3D:
 	flat.add_child(turn)
 	var body: Node3D = (_world.actors[slots[str(spec.of)]].upper_body as Node3D).duplicate(0)
 	body.transform = Transform3D.IDENTITY
+	# What a call hangs on a pip (whistle/whistle_call.gd) is not its shape; what it wears is.
+	for extra: Node in body.find_children("*", "", true, false):
+		if extra.has_meta("hung"): extra.free()
 	turn.add_child(body)
 	var ink := Primitives.fresh_material(Color(str(spec.get("color", "000000"))))
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

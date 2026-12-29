@@ -180,6 +180,8 @@ func _begin(pip: Node3D, reduced_motion: bool, soundscape: Node, cues: Dictionar
 		_yaw_to = atan2(toward.x, toward.z)
 	_whistle = Models.moving(MODEL, "whistle", COLORS, pip.upper_body)
 	_whistle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Hung on the pip for the call: no part of its own shape (ending_player.gd _shadow_prop).
+	_whistle.set_meta("hung", true)
 	visible = true
 	set_process(true)
 
