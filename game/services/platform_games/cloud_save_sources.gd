@@ -9,7 +9,8 @@ extends RefCounted
 ## - a cloud journal fills a chapter this phone has never started, and only after the
 ##   journal class itself has loaded and checked it from a staging copy, so a bad copy can never
 ##   put a chapter on hold. Its unfinished draft is left behind (it would only be checked when the
-##   chapter opens), and a copy that failed the check is remembered by digest and never checked again;
+##   chapter opens), and a copy that failed the check is remembered by digest and not checked again
+##   until the app updates; a restore the phone could not write is not remembered and is tried again;
 ## - newest wins per chapter for a journal this install has not reconciled yet (one a phone backup
 ##   restored, up to a day old): the cloud copy replaces it, through the same check, when it has more
 ##   finished stages and a later save revision (its envelope's generation). Once reconciled, a journal
@@ -40,6 +41,8 @@ var staging := STAGING
 ## Tests: the Hard marks file.
 var hard_path := HardMode.MARKS_PATH
 var kept_path := ChapterUnlocks.KEPT_PATH
+## Journals the last apply could not write: the sync tries again, slowing down (cloud_save_sync.gd).
+var failed := 0
 
 func _init(host: Node, state: RefCounted) -> void:
 	_host = weakref(host)
@@ -133,11 +136,15 @@ static func _read_journals(paths: Dictionary, out: Dictionary) -> void:
 		var path: String = paths[name]
 		if not FileAccess.file_exists(path) or _size(path) > MAX_JOURNAL_BYTES: continue
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if parsed is Dictionary and Bundle.journal_stages(parsed) > 0: out[name] = parsed
+		if not parsed is Dictionary or Bundle.journal_stages(parsed) <= 0: continue
+		# A journal never reads its settings, and 0.9.0 refuses one naming a setting added since.
+		parsed.erase("settings")
+		out[name] = parsed
 
 ## Brings what the merged bundle has and this phone lacks into the owners. True when nothing
 ## more can be applied later (the rest, if any, is held back by design); false to try again.
 func apply(merged: Dictionary) -> bool:
+	failed = 0
 	var host := _main()
 	if host == null or not ready() or not at_home(): return false
 	var data: Dictionary = host.saves.data
@@ -175,11 +182,14 @@ func _fill_journals(journals: Dictionary) -> bool:
 		if target.is_empty(): continue
 		var replace := _exists(target.path)
 		if replace and (name in known or not newer_journal(journals[name].envelope, _local_envelope(target.path))): continue
-		var digest := JSON.stringify(journals[name].envelope).sha256_text()
+		# By build too: another build may read what this one cannot.
+		var digest := (str(ProjectSettings.get_setting("application/config/version", "")) + JSON.stringify(journals[name].envelope)).sha256_text()
 		if digest in rejected: continue
 		if checked >= JOURNALS_PER_RUN: return false
 		checked += 1
-		if not _adopt_journal(target, journals[name], replace) and (replace or not _exists(target.path)):
+		var adopted := _adopt_journal(target, journals[name], replace)
+		if failed > 0: return false
+		if not adopted and (replace or not _exists(target.path)):
 			rejected = (rejected + [digest]).slice(-16)
 			_state.set_cloud({"rejected_journals": rejected})
 	var names: Array = known.duplicate()
@@ -207,7 +217,7 @@ static func _exists(path: String) -> bool:
 
 ## Loads the cloud envelope through RelayJourney from a staging copy; only a journal that loads
 ## clean with the same finished stages is written to the real path (over a stale local copy only
-## when `replace`, keeping it as the file's backup). Anything else is skipped.
+## when `replace`, keeping it as the file's backup). Anything else is skipped. A write that fails counts in `failed`.
 func _adopt_journal(target: Dictionary, entry: Dictionary, replace: bool = false) -> bool:
 	# A cloud journal on an earlier definition of its level (Registry.retired) would only start
 	# the chapter over here, so it never replaces anything.
@@ -218,7 +228,8 @@ func _adopt_journal(target: Dictionary, entry: Dictionary, replace: bool = false
 	var envelope: Dictionary = entry.envelope.duplicate(true)
 	if envelope.get("relay") is Dictionary: envelope.relay.draft = {}
 	var text := JSON.stringify(envelope)
-	if text.to_utf8_buffer().size() > MAX_JOURNAL_BYTES or not AtomicFile.write_text(staged, text): return false
+	if text.to_utf8_buffer().size() > MAX_JOURNAL_BYTES: return false
+	if not AtomicFile.write_text(staged, text): return _write_failed()
 	var journey := RelayJourney.new(staged, null, str(target.chapter))
 	journey.load_data()
 	var good: bool = not journey.read_only and journey.pairs().size() == int(entry.stages)
@@ -228,4 +239,8 @@ func _adopt_journal(target: Dictionary, entry: Dictionary, replace: bool = false
 	for filename: String in DirAccess.get_files_at(staging):
 		if filename.begins_with(staged.get_file()): DirAccess.remove_absolute(staging.path_join(filename))
 	if not good or (_exists(target.path) and not replace): return false
-	return AtomicFile.write_text(target.path, text, replace)
+	return AtomicFile.write_text(target.path, text, replace) or _write_failed()
+
+func _write_failed() -> bool:
+	failed += 1
+	return false
