@@ -30,6 +30,7 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
 const StampBook = preload("res://services/stamp_book.gd")
+const Index = preload("res://content/chapters/index.gd")
 const SETTINGS := {"haptics": false, "reduced_motion": true, "assistance": false, "left_handed": false}
 const STAGE_ONE := ["relay-a", "relay-b", "relay-c"]
 const STAGE_TWO := ["garden-a", "garden-b", "garden-c"]
@@ -255,6 +256,9 @@ func _opened_as_home() -> void:
 	PollenSurfaces.set_shared_for_tests(true)
 	wallet.set_enabled(SERVER, OWNER, true)
 	wallet.set_solo_repeat(SERVER, OWNER, true)
+	# The stamp book is part of the story.
+	var story := OS.get_environment(Index.STORY_ENV)
+	OS.set_environment(Index.STORY_ENV, "1")
 	StampBook.use_path(folder.path_join("stamps.json"))
 	StampBook.sync([StampBook.RULE.opens_after])
 	var level_id := Registry.RELAY.get_slice("@", 0)
@@ -297,7 +301,7 @@ func _opened_as_home() -> void:
 		var on_disk: Array = PollenWallet.new(path).clear_claims(SERVER, OWNER).map(func(entry: Dictionary) -> String: return entry.key)
 		_check(on_disk == keys, "Each finish is kept on the phone, once, under its own id: %s wants %s" % [on_disk, keys])
 		if not repeat:
-			if StampBook.on(): _check(StampBook.stamp(level_id, true) == StampBook.PICTURE, "Its picture stamp is kept before the talk")
+			_check(StampBook.stamp(level_id, true) == StampBook.PICTURE, "Its picture stamp is kept before the talk")
 			wallet.mark_cleared(SERVER, OWNER, "level:" + level_id)
 		else:
 			_check(app.overlay.find_child("SoloXpWaiting", true, false) != null, "The finish card says what waits")
@@ -319,6 +323,7 @@ func _opened_as_home() -> void:
 	_check(claims == [[{"level_id": level_id, "finish": str(keys[0]).get_slice(":", 2)}]], "Home sends the waiting finish and no second first clear: %s" % [claims])
 	api.queue_free()
 	StampBook.use_path(StampBook.PATH)
+	OS.set_environment(Index.STORY_ENV, story)
 	PollenWallet.use_shared(null)
 	PollenSurfaces.set_shared_for_tests(null)
 	await _settle()
