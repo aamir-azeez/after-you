@@ -49,7 +49,7 @@ func _run() -> void:
 
 func _picker(set_up: Callable = Callable()) -> Control:
 	var config := WorldPickerConfig.new()
-	config.entries = WorldPicker.registry_entries()
+	config.entries = _tiled()
 	config.start = WorldPicker.FLORA
 	config.reduced_motion = true
 	config.play = func(key: String) -> void: played.append(key)
@@ -238,6 +238,10 @@ func _copy_matches_big(key: String, copy: String) -> bool:
 	hashing.start(HashingContext.HASH_SHA256)
 	hashing.update(FileAccess.get_file_as_bytes(big))
 	return hashing.finish().hex_encode() == FileAccess.get_file_as_string(sidecar).strip_edges()
+
+## The chapters that take a tile, so entry N is tile N: a solo only level (the story's Pip School) has a button beside the grid.
+func _tiled() -> Array[Dictionary]:
+	return WorldPicker.registry_entries().filter(func(item: Dictionary) -> bool: return not Registry.solo_only(str(item.key)))
 
 func _check(value: bool, label: String) -> void:
 	checks += 1

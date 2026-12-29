@@ -45,7 +45,7 @@ func _lists() -> void:
 
 func _open(reduced: bool) -> Control:
 	var config := WorldPickerConfig.new()
-	config.entries = WorldPicker.registry_entries()
+	config.entries = _tiled()
 	config.marks = {str(config.entries[0].mark): {"solo": true}}
 	config.reduced_motion = reduced
 	config.play = func(key: String) -> void: played.append(key)
@@ -98,13 +98,26 @@ func _flow() -> void:
 	moving.open_world(WorldPicker.FLORA)
 	await process_frame
 	_check(moving.state == "flora", "With motion on it opens the same")
+	var numbered: Array = moving.entries.map(func(item: Dictionary) -> String: return str(item.key))
+	var school: Dictionary = ChapterArt.entry("pip-school@1")
+	school.start_here = true
+	var with_school: Array[Dictionary] = [school]
+	with_school.append_array(moving.config.entries)
+	moving.set_entries(with_school)
+	await process_frame
+	_check(moving.entries.map(func(item: Dictionary) -> String: return str(item.key)) == numbered and moving.tile_for("pip-school@1") == null, "A solo only level takes no tile and no number")
+	var beside: Button = moving.find_child("Aside", true, false)
+	_check(beside != null and beside.text.ends_with(PlayerCopy.START_HERE) and moving.opener_for("pip-school@1") == beside, "It is a small button beside the grid")
+	played.clear()
+	beside.pressed.emit()
+	_check(played == ["pip-school@1"], "which plays it")
 	moving.free()
 
 ## A picker for `mode` on the contents page, over copies of the registry's entries.
 func _configured(mode: String, setup: Callable = Callable()) -> Control:
 	var config := WorldPickerConfig.new()
 	config.mode = mode
-	config.entries = WorldPicker.registry_entries()
+	config.entries = _tiled()
 	config.start = WorldPicker.FLORA
 	config.reduced_motion = true
 	config.play = func(key: String) -> void: played.append(key)
@@ -218,6 +231,10 @@ func _behaviours() -> void:
 	listed._go_back()
 	_check(left == 1 and listed.state == "worlds", "Back from the contents of a Play Solo picker goes to the worlds first")
 	listed.free()
+
+## The chapters that take a tile, so entry N is tile N: a solo only level (the story's Pip School) has a button beside the grid.
+func _tiled() -> Array[Dictionary]:
+	return WorldPicker.registry_entries().filter(func(item: Dictionary) -> bool: return not Registry.solo_only(str(item.key)))
 
 func _check(value: bool, label: String) -> bool:
 	checks += 1

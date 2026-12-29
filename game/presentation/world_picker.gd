@@ -74,6 +74,10 @@ const ICON_SIZE := 22
 var config: WorldPickerConfig
 ## The chapters shown, one tile each, in the picker's order.
 var entries: Array[Dictionary] = []
+## The solo only levels (Pip School), a small button each beside the grid: no tile and no number, so the other levels'
+## numbers agree in every picker.
+var asides: Array[Dictionary] = []
+var aside_buttons: Array[Button] = []
 var marks: Dictionary = {}
 var reduced_motion := false
 ## The line under the last chapter saying more are coming.
@@ -145,7 +149,7 @@ static func finished(chapter_entries: Array[Dictionary], chapter_marks: Dictiona
 func _init(setup: WorldPickerConfig = null) -> void:
 	name = "WorldPicker"
 	config = setup if setup != null else WorldPickerConfig.new()
-	entries = _arranged(config.entries)
+	_split(config.entries)
 	marks = config.marks
 	reduced_motion = config.reduced_motion
 	state = config.start
@@ -154,6 +158,12 @@ func _init(setup: WorldPickerConfig = null) -> void:
 	# The tiles shown are seen once the picker is left (or a chapter started): their dots stay while it is up.
 	tree_exiting.connect(func() -> void: UnreadMarks.shared().commit_glances(UnreadSources.CHAPTERS))
 
+func _split(items: Array[Dictionary]) -> void:
+	var lines := _arranged(items)
+	var aside := func(item: Dictionary) -> bool: return Registry.solo_only(str(item.key))
+	asides = lines.filter(aside)
+	entries = lines.filter(func(item: Dictionary) -> bool: return not aside.call(item))
+
 ## Every flow shows the same order and one line per chapter.
 static func _arranged(items: Array[Dictionary]) -> Array[Dictionary]:
 	return one_per_chapter(items)
@@ -161,7 +171,7 @@ static func _arranged(items: Array[Dictionary]) -> Array[Dictionary]:
 ## Draws `items` (a changed chapter list) on the page shown.
 func set_entries(items: Array[Dictionary]) -> void:
 	config.entries = items
-	entries = _arranged(items)
+	_split(items)
 	if not is_node_ready() or config.mode == WorldPickerConfig.QUEUE: return
 	config.scroll = scrolled()
 	_show(state)
@@ -546,6 +556,9 @@ func _chips(active: String) -> void:
 	rim.set_border_width_all(2)
 	space.button_down.connect(open_world.bind(SPACE))
 	chips.add_child(space)
+	aside_buttons.clear()
+	if active == FLORA:
+		for item: Dictionary in asides: chips.add_child(_aside(item))
 	if config.hard_chip and config.has_hard() and active == FLORA:
 		var spacer := Control.new()
 		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -556,6 +569,30 @@ func _chips(active: String) -> void:
 		if config.hard_on: _light_hard_chip(_hard_chip)
 		chips.add_child(_hard_chip)
 	_body.add_child(chips)
+
+## The button of a level beside the grid: its name, "Start here" with it for a new player, a tick once done and the
+## current level's gold rim.
+func _aside(item: Dictionary) -> Button:
+	var key := str(item.key)
+	var done := bool(finished(asides, marks, config.variant()).get(key, false))
+	var starts := bool(item.get("start_here", false)) and not done
+	var words := str(item.title)
+	if starts: words = "%s · %s" % [words, PlayerCopy.START_HERE]
+	var button := _pill(words, MINT if starts else Color("1b2f33"), Color("1d3f3a") if starts else PAPER, 18)
+	button.name = "Aside"
+	button.set_meta("chapter_key", key)
+	button.custom_minimum_size.y = 42
+	button.pressed.connect(_once.bind("play " + key, _play.bind(key)))
+	if done: button.icon = Tile.CHECK_ICON
+	_rim(button, key == (config.current if not config.current.is_empty() else config.open_key))
+	aside_buttons.append(button)
+	return button
+
+func _rim(button: Button, current: bool) -> void:
+	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		var style := button.get_theme_stylebox(state_name) as StyleBoxFlat
+		style.border_color = GOLD
+		style.set_border_width_all(3 if current else 0)
 
 func _build_contents() -> void:
 	_chips(FLORA)
@@ -686,6 +723,8 @@ func _index_of(key: String) -> int:
 
 ## The button that starts `key`'s chapter (a confirm card returns focus to it).
 func opener_for(key: String) -> Control:
+	for button: Button in aside_buttons:
+		if str(button.get_meta("chapter_key")) == key: return button
 	var tile := tile_for(key)
 	return null if tile == null else tile.open_button
 
@@ -695,12 +734,16 @@ func refresh_marks(chapter_marks: Dictionary) -> void:
 	marks = chapter_marks
 	var done := finished(entries, marks, config.variant())
 	for tile: Tile in tiles: tile.set_done(bool(done.get(str(tile.get_meta("chapter_key")), false)))
+	var beside := finished(asides, marks, config.variant())
+	for button: Button in aside_buttons:
+		if bool(beside.get(str(button.get_meta("chapter_key")), false)): button.icon = Tile.CHECK_ICON
 
 ## The ring moves to `key` ("" for none); the tiles are kept.
 func refresh_current(key: String) -> void:
 	if key == config.current: return
 	config.current = key
 	for tile: Tile in tiles: tile.set_current(str(tile.get_meta("chapter_key")) == key)
+	for button: Button in aside_buttons: _rim(button, str(button.get_meta("chapter_key")) == key)
 
 ## Hard marks from HardMode.states(), restyled in place.
 func refresh_hard(states: Dictionary) -> void:
