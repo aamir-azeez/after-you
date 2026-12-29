@@ -11,7 +11,7 @@ extends "res://presentation/kit/pieces/pad.gd"
 ##
 ## Cost: the tub is one batch and the windlass's drum another; both move only while somebody steps in or out.
 const MODEL := "res://assets/models/well_bucket.glb"
-const COLORS := {"wood": Color("a07850"), "wood_light": Color("b58a5e"), "wood_dark": Color("6b5040"), "metal": Color("5d646b"), "rope": Parts.ROPE_TAN, "mark": Parts.CREAM}
+const COLORS := {"wood": Color("a07850"), "wood_light": Color("b58a5e"), "wood_dark": Color("6b5040"), "metal": Color("5d646b"), "rope": Parts.ROPE_TAN}
 ## The boards' radius, and where they stop in the east for the way in's first planks (m from the middle; the model's FLOOR, NOTCH).
 const FLOOR := 0.70
 const NOTCH := 0.28
@@ -48,8 +48,8 @@ func _hang(middle: Vector3, pad_at: Vector3, radius_m: float, cliff: Vector3, pa
 	_dish.name = "Tub"
 	root.add_child(_dish)
 	for part: String in ["bucket_tub", "bucket_tie", "bucket_peg"]: Models.still(MODEL, part, COLORS, _dish)
-	rim = Models.still(MODEL, "bucket_mark", COLORS, _dish).get_child(0) as MeshInstance3D
-	if options.has("owner") and not str(options.owner).is_empty(): rim.material_override = Parts.Primitives.shared_material(Parts.owner_color(str(options.owner)))
+	var lit: Color = Parts.owner_color(str(options.get("owner", "")))
+	rim = Parts.Primitives.mesh_node(Models.painted(MODEL, "bucket_mark", {"mark": Color.WHITE}), Parts.Primitives.shared_material(lit), Models.transform(MODEL, "bucket_mark").origin, _dish)
 	StaticBatch.fold(_dish, [self])
 	var frame := Models.still(MODEL, "lass_frame", COLORS, parent)
 	frame.position = cliff
