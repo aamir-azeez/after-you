@@ -108,21 +108,24 @@ func _run() -> void:
 
 ## Change outfit on your own profile: Back from the Wardrobe comes to the profile again, on its outfit tab.
 func _profile_outfit() -> void:
+	app.signed = true
+	app.api.base_url = "https://synthetic.invalid"
+	app.api.player_id = "PPPPPPPPPPPPPPPPPPPPPP"
+	app.api.device_token = "synthetic"
 	app._show_home()
 	await process_frame
 	app._open_profile_from_home()
 	for _frame in 4: await process_frame
-	print("PROFILE open=%s page=%s ui=%s" % [app.friends_flow.is_open(), app.friends_flow._profile_page, app.ui.visible])
+	_check(app.friends_flow.is_open() and is_instance_valid(app.friends_flow._profile_page), "Home's avatar opens your profile")
 	app._change_outfit_from_profile()
 	await process_frame
 	_check(app.wardrobe_flow.is_open() and not app.friends_flow.is_open(), "Change outfit opens the Wardrobe over nothing")
-	print("PROFILE entries=%s" % [app.menu_back.entries()])
 	app._back_on_screen()
-	print("PROFILE after=%s entries=%s open=%s page=%s" % [app.mode, app.menu_back.entries(), app.friends_flow.is_open(), app.friends_flow._profile_page])
 	for _frame in 4: await process_frame
 	var page: Variant = app.friends_flow._profile_page
-	_check(app.friends_flow.is_open() and is_instance_valid(page) and page._tab == "outfit", "Back from the Wardrobe comes to the profile it was opened from: %s %s %s %s %s" % [app.mode, _screen(), app.friends_flow.is_open(), page, page._tab if is_instance_valid(page) else ""])
+	_check(app.friends_flow.is_open() and is_instance_valid(page) and page._tab == "outfit", "Back from the Wardrobe comes to the profile it was opened from, on its outfit tab")
 	app._show_home()
+	app.signed = false
 	await process_frame
 
 ## Friends and Duels are layers above the menu screens: a card's See bundles or Get Fruits (Main.open_store)
