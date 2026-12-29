@@ -532,6 +532,11 @@ static func retry_after_ms(headers: PackedStringArray) -> int:
 			if value.is_valid_int(): return clampi(int(value),0,86400)*1000
 	return 0
 
+## Why a write is refused for want of a platform account: the GitHub APK cannot sign in to Play Games; store builds sign in
+## from the next tap's ask.
+static func platform_required_line() -> String:
+	return PlayerCopy.PLATFORM_GAMES_STORE_ONLINE if ClientIdentity.channel()==ClientIdentity.GITHUB else PlayerCopy.for_platform(PlayerCopy.PLATFORM_GAMES_REQUIRED,PlayerCopy.PLATFORM_GAMES_REQUIRED_IOS)
+
 ## The player's line for a refused or failed request: the one code-to-text map for every screen
 ## (PlayerCopy.ERR_LINES, with the older room lines below). `status` is the HTTP status when it is
 ## known (0: the request never got an answer) and `wait_ms` the server's wait for a 429. A code
@@ -564,8 +569,7 @@ static func error_message(code: String, method: int = HTTPClient.METHOD_GET, pat
 		"identity_unavailable":PlayerCopy.ROOMS_API_C35F1BDB3CB6,
 		"not_found":PlayerCopy.ROOMS_API_B0F756999849,
 		"client_update_required":PlayerCopy.UPDATE_REQUIRED_ERROR,
-		# The GitHub APK cannot sign in to Play Games; store builds sign in from the next tap's ask.
-		"platform_required":PlayerCopy.PLATFORM_GAMES_STORE_ONLINE if ClientIdentity.channel()==ClientIdentity.GITHUB else PlayerCopy.for_platform(PlayerCopy.PLATFORM_GAMES_REQUIRED,PlayerCopy.PLATFORM_GAMES_REQUIRED_IOS),
+		"platform_required":platform_required_line(),
 	}
 	messages.merge(PlayerCopy.ERR_LINES)
 	# Adding a friend by code: an unavailable answer means that code matches no one.

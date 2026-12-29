@@ -7,6 +7,7 @@ extends RefCounted
 ## `host` is the screen's Main-like owner: wardrobe_client(), _names_scope(), _toast(text), and when it has them
 ## pollen_store_flow (its purchase engine) with open_store(tab), and soundscape.
 const Items = preload("res://services/items.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
 const Sheets = preload("res://presentation/wardrobe_sheets.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
@@ -82,4 +83,6 @@ static func _buy(parent: Control, host: Node, id: String, number: int, cost: int
 
 ## Why a spend was refused, in the Fruit spends' words.
 static func error_line(code: String) -> String:
+	# The server's platform account rule, in the words online play has for it.
+	if code == "platform_required": return RoomsApi.platform_required_line()
 	return FruitSpendFlow.error_line(code)

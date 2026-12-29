@@ -9,7 +9,10 @@ extends SceneTree
 ## - a buy card that opens again stops the turn again; a throw aim waits under the talk and the card; a solo level sends what was
 ##   blown as the phone comes back; before the server ever answered there are the item's start, also with nobody signed in;
 ## - Hard and duels ask too, a solo level's Hard run with heard hints of its own;
-## - a solo level with no friend code makes one on the tap that would buy, claims the finished levels and opens the buy card.
+## - a solo level with no friend code makes one on the tap that would buy, claims the finished levels and opens the buy card;
+## - with Play Games and a server that asks for the account (the stand-in refuses a spend from an unlinked code, as the server
+##   does): the tap signs in by online play's card when needed and links, the turn waits behind a card meanwhile, and nothing
+##   is made while signed out or while the account's own friend code could come back.
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Index = preload("res://content/chapters/index.gd")
@@ -31,6 +34,8 @@ const ItemButton = preload("res://presentation/item_button.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const PollenClient = preload("res://services/pollen_client.gd")
 const Secrets = preload("res://tests/test_identity_wait.gd").Secrets
+const PlatformGames = preload("res://services/platform_games/platform_games.gd")
+const WEB_CLIENT := "123456789012-syntheticclientabc.apps.googleusercontent.com"
 const MADE := "nnnnnnnnnnnnnnnnnnnnnn"
 const CAPABILITIES := {"api_version": 2, "simulation_version": 2, "recording_version": 2, "mutations_enabled": true, "validation": "structural_client_replay_required", "chapters": [], "pollen_version": 1, "pollen_wardrobe_version": 1}
 const TalkScript = preload("res://services/talk_script.gd")
@@ -65,6 +70,10 @@ class Server extends RefCounted:
 	var refuse_status := 409
 	## Spends that arrived, refused ones too.
 	var spends := 0
+	## REQUIRE_PLATFORM (backend platform-gate.ts): a spend from a friend code with no platform link is refused.
+	var required := false
+	var linked := false
+	var gated := 0
 	func items() -> Dictionary:
 		return {"schema_version": 1.0, "counts": {"name_tag": 0.0, "whistle": float(whistles), "sprout_refill": 0.0}, "prices": {}, "name_tag_cost": 1.0}
 	func call_it(method: int, _path: String, body: Dictionary) -> Dictionary:
@@ -73,6 +82,9 @@ class Server extends RefCounted:
 		if _path == PollenClient.CLEARS_PATH:
 			balance += 1200 * body.claims.size()
 			return {"ok": true, "status": 200, "data": {"results": body.claims.map(func(claim: Dictionary) -> Dictionary: return claim.merged({"status": "credited", "credited": 1200, "balance": int(balance)}))}}
+		if required and not linked:
+			gated += 1
+			return {"ok": false, "status": 403, "code": "platform_required"}
 		if body.kind == "item_gift": return gift(body)
 		spends += 1
 		if not refuse.is_empty(): return {"ok": false, "status": refuse_status, "code": refuse}
@@ -117,6 +129,21 @@ class Unsigned extends Node:
 	func _names_scope() -> Dictionary: return {}
 	func quiet_identity_allowed() -> bool: return allowed
 
+class Provider extends "res://services/platform_games/games_provider.gd":
+	var signed := true
+	## Whether the sign-in sheet signs in, once shown.
+	var sheet := true
+	var sheets := 0
+	func kind() -> String: return PLAY_GAMES
+	func available() -> bool: return true
+	func authenticate(interactive: bool) -> Dictionary:
+		await Engine.get_main_loop().process_frame
+		if interactive:
+			sheets += 1
+			signed = sheet
+		return {"ok": true, "signed_in": signed, "player_key": "a".repeat(64) if signed else ""}
+	func server_credential(_web_client_id: String) -> Dictionary: return {"ok": true, "credential": {"server_auth_code": "4/0Asynthetic-code"}}
+
 class Finished extends RefCounted:
 	func solo_finished_levels() -> Array[String]: return ["first-steps"]
 
@@ -125,15 +152,31 @@ class Api extends RoomsApi:
 	var made := 0
 	## Friend code answers lost on their way back.
 	var lose := 0
+	## The account has a friend code of its own waiting; link answers lost on their way back.
+	var waiting := false
+	var lose_link := 0
+	var links := 0
+	func request_json_with_headers(method: int, path: String, body: Dictionary, _extra: PackedStringArray, still: Callable = Callable()) -> Dictionary:
+		return await request_json(method, path, body, still)
 	func request_json(method: int, path: String, body: Dictionary = {}, still: Callable = Callable()) -> Dictionary:
 		await Engine.get_main_loop().process_frame
+		if path == "/v1/platform/restore":
+			if not body.has("schema_version"): return {"ok": false, "status": 400, "code": "invalid_platform_request"}
+			return {"ok": true, "status": 200, "data": {"provider": "play_games", "linked": waiting}}
+		if path == "/v1/platform/link":
+			links += 1
+			if lose_link > 0:
+				lose_link -= 1
+				return {"ok": false, "status": 0, "code": "connection_interrupted"}
+			server.linked = true
+			return {"ok": true, "status": 200, "data": {"provider": "play_games", "status": "linked", "changed": true}}
 		if path == "/v1/identity":
 			made += 1
 			if lose > 0:
 				lose -= 1
 				return {"ok": false, "status": 0, "code": "connection_interrupted", "error": "lost"}
 			return {"ok": true, "status": 201, "data": {"player_id": MADE, "device_token": "synthetic-token", "recovery_code": "synthetic-recovery"}}
-		if path == "/v2/capabilities": return {"ok": true, "status": 200, "data": CAPABILITIES.duplicate(true)}
+		if path == "/v2/capabilities": return {"ok": true, "status": 200, "data": CAPABILITIES.merged({"play_games_version": 1, "play_games_web_client_id": WEB_CLIENT, "platform_required_version": 1, "platform_linked": server.linked})}
 		return await server.call_it(method, path, body)
 
 class Room extends RefCounted:
@@ -157,6 +200,7 @@ func _run() -> void:
 	await _none_left()
 	await _hard()
 	await _quiet_code()
+	await _platform_account()
 	await _buy_again()
 	await _aim_waits()
 	_kept()
@@ -489,6 +533,157 @@ func _quiet_code() -> void:
 	PollenWallet.use_shared(null)
 	Wardrobe.use_shared(null)
 	await _close(screen)
+
+## A level of a phone with Play Games, on a server that asks for the account. `with`: "signed", "sheet", "waiting",
+## "lose_link", and "code" for a friend code Main had, not linked yet.
+func _phone(name: String, with: Dictionary = {}) -> Dictionary:
+	_words(2)
+	var ledger := _ledger(name, 3)
+	while ledger.count() > 0: ledger.blow("solo|other", "s|a")
+	var server := Server.new()
+	server.whistles = 0
+	server.required = true
+	var wallet: RefCounted = PollenWallet.new(directory.path_join(name + "-wallet.json"))
+	var wardrobe: RefCounted = Wardrobe.new(directory.path_join(name + "-wardrobe.json"))
+	PollenWallet.use_shared(wallet)
+	Wardrobe.use_shared(wardrobe)
+	var provider := Provider.new()
+	provider.signed = with.get("signed", true)
+	provider.sheet = with.get("sheet", true)
+	var games: Node = PlatformGames.new()
+	games.configure(provider, directory.path_join(name + "-platform.json"))
+	games.name = "PlatformGames"
+	root.add_child(games)
+	var screen: Node = await _open(name)
+	screen._start_play()
+	var main: Node
+	if with.get("code", false):
+		main = Main.new()
+	else:
+		main = Unsigned.new()
+	LevelAccount.hand_over(main)
+	main.free()
+	var account: Node = LevelAccount.take(screen)
+	account._web_client = WEB_CLIENT
+	account._recovery = "synthetic-recovery" if with.get("code", false) else ""
+	var api := Api.new()
+	api.base_url = SERVER
+	if with.get("code", false):
+		api.player_id = ME
+		api.device_token = "synthetic"
+	api.server = server
+	api.waiting = with.get("waiting", false)
+	api.lose_link = with.get("lose_link", 0)
+	account.add_child(api)
+	account.api = api
+	account.secrets = Secrets.new()
+	account.add_child(account.secrets)
+	var client: RefCounted = WardrobeClient.new(null, account._names_scope, server.call_it, wardrobe, wallet)
+	client.connectivity = Online.new()
+	account._client = client
+	ledger.scope_source = account._names_scope
+	screen.player_host = account
+	return {"screen": screen, "account": account, "api": api, "server": server, "games": games, "provider": provider, "ledger": ledger}
+
+func _done(phone: Dictionary) -> void:
+	var card: Node = phone.screen.controls.ui.find_child("WardrobeShort", true, false)
+	if card != null: card.close()
+	await _close(phone.screen)
+	root.remove_child(phone.games)
+	phone.games.free()
+	PollenWallet.use_shared(null)
+	Wardrobe.use_shared(null)
+
+func _until_card(screen: Node, named: String) -> Node:
+	for _frame in 600:
+		var card: Node = screen.controls.ui.find_child(named, true, false)
+		if card != null and not card.is_queued_for_deletion(): return card
+		await process_frame
+	return null
+
+## Past whatever the tap still has under way.
+func _settled(phone: Dictionary) -> void:
+	for _frame in 600:
+		await process_frame
+		if not phone.account._readying: return
+
+func _platform_account() -> void:
+	# The headless build's own service, which has no provider, stands aside meanwhile.
+	var own: Node = root.get_node("PlatformGames")
+	own.name = "PlatformGamesAside"
+
+	var phone := await _phone("signed-in")
+	var screen: Node = phone.screen
+	_button(screen).pressed.emit()
+	var wait: Node = screen.controls.ui.find_child("BuyWait", true, false)
+	_check(wait != null and screen.mode == "paused" and not screen.running, "The first tap shows it is working and the turn waits")
+	_same(await phone.account.ready_to_buy(), PlayerCopy.MAIN_21155817127A, "A second tap meanwhile is told to wait")
+	_check(await _until_card(screen, "WardrobeShort") != null and screen.mode == "paused", "Signed in: the one tap makes the code, links it and opens the buy card")
+	_same([phone.api.made, phone.api.links, phone.provider.sheets], [1, 1, 0], "One code, one link, no sheet")
+	_same([phone.server.gated, phone.ledger.waiting(SERVER, MADE).size()], [0, 0], "and the server takes its spends")
+	await _done(phone)
+
+	phone = await _phone("signed-out", {"signed": false})
+	screen = phone.screen
+	_button(screen).pressed.emit()
+	var ask := await _until_card(screen, "PlatformSignInModal")
+	_check(ask != null and phone.api.made == 0, "Signed out: online play's sign-in card, and no code made")
+	_check(screen.mode == "paused" and not screen.controls.ui.find_child("BuyWait", true, false).visible, "over a waiting turn, alone")
+	ask.find_child("ModalConfirm", true, false).pressed.emit()
+	_check(await _until_card(screen, "WardrobeShort") != null, "Signing in goes on to the buy card")
+	_same([phone.api.made, phone.api.links, phone.provider.sheets, phone.server.gated], [1, 1, 1, 0], "with one linked code")
+	await _done(phone)
+
+	for refused: Array in [["not-now", "ModalCancel"], ["sheet-closed", "ModalConfirm"]]:
+		phone = await _phone(refused[0], {"signed": false, "sheet": false})
+		screen = phone.screen
+		_button(screen).pressed.emit()
+		ask = await _until_card(screen, "PlatformSignInModal")
+		ask.find_child(refused[1], true, false).pressed.emit()
+		await _settled(phone)
+		_same([screen.mode, screen._toast_line.text], ["play", RoomsApi.platform_required_line()], "%s: the turn goes on and a line says why" % refused[0])
+		_check(phone.api.made == 0 and phone.account.secrets.values.is_empty() and screen.controls.ui.find_child("WardrobeShort", true, false) == null, "with no code left behind and no buy card")
+		await _done(phone)
+
+	phone = await _phone("old-code", {"waiting": true})
+	screen = phone.screen
+	_button(screen).pressed.emit()
+	await _settled(phone)
+	_same([screen.mode, screen._toast_line.text], ["play", PlayerCopy.PLATFORM_GAMES_BRING_BACK_FIRST % "Play Games"], "A friend code waiting on the account: online play's line")
+	_check(phone.api.made == 0 and phone.account.secrets.values.is_empty(), "and none made over it")
+	await _done(phone)
+
+	phone = await _phone("lost-link", {"lose_link": 1})
+	screen = phone.screen
+	_button(screen).pressed.emit()
+	await _settled(phone)
+	_same([screen.mode, screen._toast_line.text], ["play", PlayerCopy.PLATFORM_GAMES_TRY_LATER], "A lost link answer says so")
+	_button(screen).pressed.emit()
+	_check(await _until_card(screen, "WardrobeShort") != null, "and the next tap links the same code")
+	_same([phone.api.made, phone.api.links, phone.server.gated], [1, 2, 0], "never a second code")
+	await _done(phone)
+
+	phone = await _phone("unlinked", {"code": true})
+	screen = phone.screen
+	_button(screen).pressed.emit()
+	_check(await _until_card(screen, "WardrobeShort") != null, "A code from before with no link is linked by the tap")
+	_same([phone.api.made, phone.api.links], [0, 1], "and kept")
+	await _done(phone)
+
+	# The level moves on, or the player closes the waiting card: no card follows.
+	for left: String in ["finished", "closed"]:
+		phone = await _phone(left, {"signed": left == "finished"})
+		screen = phone.screen
+		_button(screen).pressed.emit()
+		if left == "finished": screen.mode = "bloom"
+		else: screen.controls.ui.find_child("BuyWait", true, false).close()
+		await _settled(phone)
+		for _frame in 5: await process_frame
+		_same(screen.mode, "bloom" if left == "finished" else "play", "%s: the level is left as it is" % left)
+		_check(screen.controls.ui.find_child("WardrobeShort", true, false) == null and screen.controls.ui.find_child("PlatformSignInModal", true, false) == null, "and nothing opens over it")
+		await _done(phone)
+
+	own.name = "PlatformGames"
 
 ## A signed-in shop on `screen` whose spends go to `server`.
 func _sell(screen: Node, name: String, server: RefCounted) -> RefCounted:

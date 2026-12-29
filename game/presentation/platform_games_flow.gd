@@ -321,15 +321,17 @@ var _store_modal: Control
 
 ## The server's platform rule in front of an online tap (Main._ensure_identity): true to go on.
 ## Not signed in, it asks once with Sign in and Not now; a build that cannot sign in (the GitHub
-## APK) shows the store card; solo play never comes here.
-func require_platform(report: Callable = Callable()) -> bool:
+## APK) shows the store card; solo play never comes here. `behind`: the card the asker waits on, if any (ask_sign_in).
+func require_platform(report: Callable = Callable(), behind: Variant = null) -> bool:
 	var platform := games()
 	if platform == null: return true
 	# The GitHub APK's signing key is not one Play Games knows: it points to the store version at once.
 	if OnlineGate.shared().store_only() and platform.platform_required():
 		_store_card()
 		return false
-	match await platform.platform_gate():
+	var gate: String = await platform.platform_gate()
+	if not _wanted(behind): return false
+	match gate:
 		"pass": return true
 		"unavailable":
 			if OnlineGate.shared().store_only(): _store_card()
@@ -341,15 +343,30 @@ func require_platform(report: Callable = Callable()) -> bool:
 		"wait":
 			host._report(report, PlayerCopy.PLATFORM_GAMES_TRY_LATER)
 			return false
-	if not await _ask_sign_in(platform): return false
-	await platform.sign_in_now()
-	if platform.linked(): return true
+	return await ask_sign_in(report, true, behind)
+
+## The sign-in card, then the platform's sheet: true once linked, or, with no friend code to link yet (`to_link` false), once
+## signed in. Else false, with a line unless the player closed the card or the sheet. `behind`: a card the asker waits on,
+## hidden while this one is up; once that is gone nothing is asked.
+func ask_sign_in(report: Callable = Callable(), to_link: bool = true, behind: Variant = null) -> bool:
+	var platform := games()
+	if platform == null or not _wanted(behind): return false
+	if behind is Control: behind.visible = false
+	var accepted: bool = await _ask_sign_in(platform)
+	if accepted: await platform.sign_in_now()
+	if not _wanted(behind): return false
+	if behind is Control: behind.visible = true
+	if not accepted: return false
+	if platform.linked() or (not to_link and platform.signed_in()): return true
 	if platform.waiting_for_choice(): host._report(report, PlayerCopy.PLATFORM_GAMES_CONFLICT_NOTICE % platform.display_name())
 	elif platform.sign_in_code == "offline": host._report(report, PlayerCopy.PLATFORM_GAMES_OFFLINE)
 	elif platform.signed_in(): host._report(report, PlayerCopy.PLATFORM_GAMES_TRY_LATER)
 	# A try that timed out, failed or has no platform says so; a sheet the player closed stays quiet.
 	elif platform.sign_in_code in ["timeout", "failed", "unavailable", "not_configured"]: host._report(report, platform.status_line())
 	return false
+
+static func _wanted(behind: Variant) -> bool:
+	return typeof(behind) == TYPE_NIL or (is_instance_valid(behind) and not behind.is_queued_for_deletion())
 
 signal _sign_in_answered(accepted: bool)
 var _sign_in_modal: Control

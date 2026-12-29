@@ -827,7 +827,7 @@ func can_post() -> bool:
 ## "unavailable" (this build or phone cannot sign in), "wait" (the check could not finish now).
 ## The server enforces the rule on its own; this only lets the tap say why before it goes out.
 func platform_gate() -> String:
-	if provider == null or not provider.available() or state == null or _account == null or _account.identity_state() != "ready": return "pass"
+	if not _ensure_provider() or _account == null or _account.identity_state() != "ready": return "pass"
 	# A day's answer that does not ask for it: nothing to wait for.
 	if not state.capability().is_empty() and not platform_required(): return "pass"
 	if not _running and not busy and (sign_in == SignIn.UNAVAILABLE or state.capability().is_empty()): start()

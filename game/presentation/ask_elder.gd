@@ -15,6 +15,7 @@ const CastNames = preload("res://services/cast_names.gd")
 const LevelWords = preload("res://services/level_words.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
+const InGameModal = preload("res://presentation/in_game_modal.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ELDER := "elder"
 
@@ -144,22 +145,37 @@ func _buy() -> void:
 	if not is_instance_valid(host):
 		level._toast(PlayerCopy.ITEM_PLAY_ONCE_WHISTLES)
 		return
-	# A solo level may have to make the player's friend code first (level_account.gd), and then goes on by itself.
-	if host.has_method("ready_to_buy"):
-		var why: String = await host.ready_to_buy()
-		if not is_instance_valid(level) or not level.is_inside_tree(): return
-		if not why.is_empty():
-			level._toast(why)
-			return
-		update()
-		# The turn moved on while it waited, or the server's count still holds one.
-		if not _can_ask() or Whistles.shared().count() > 0: return
+	# A solo level may have to make and link the player's friend code first (level_account.gd), and then goes on by itself.
+	if host.has_method("ready_to_buy") and not await _get_ready(host): return
 	if host.wardrobe_client().scope().is_empty():
 		level._toast(_why("items_disabled"))
 		return
 	var buying: Script = LazyScripts.fetch("res://presentation/item_buy.gd")
 	# Every card it opens, also the one it opens again after a pack or a new price, stops the turn.
 	buying.open(level.controls.ui, host, Items.WHISTLE, update, null, 1, false, _wait_behind)
+
+## True once the buy card may open. While there is something to wait for, a card says so and holds the turn; closing it
+## gives the turn back and no buy card follows.
+func _get_ready(host: Node) -> bool:
+	var wait: Variant = null
+	if host.set_up_needed():
+		if not _stop_turn(): return false
+		wait = InGameModal.open(level.controls.ui, "BuyWait", PlayerCopy.PLATFORM_GAMES_CHECKING)
+		wait.closed.connect(_play_on)
+	var why: String = await host.ready_to_buy(wait)
+	if not is_instance_valid(level) or not level.is_inside_tree(): return false
+	if typeof(wait) != TYPE_NIL:
+		# The player closed it, or the level moved on behind it.
+		if not is_instance_valid(wait) or wait.is_queued_for_deletion(): return false
+		var held: bool = level.mode == "paused"
+		wait.close()
+		if not held: return false
+	if not why.is_empty():
+		level._toast(why)
+		return false
+	update()
+	# Not while the turn has moved on, or when the server's count still holds one.
+	return _can_ask() and Whistles.shared().count() == 0
 
 static func _why(code: String) -> String:
 	return LazyScripts.fetch("res://presentation/item_buy.gd").error_line(code)
