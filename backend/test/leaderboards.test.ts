@@ -10,7 +10,7 @@ import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import { boardKey, boardKeys, developerBest } from "../src/leaderboards/boards";
 import { DEVELOPER_BESTS } from "../src/leaderboards/developer-bests";
 import { JOB_TOKEN_LABEL, deriveJobToken } from "../src/leaderboards/job-token";
-import { compareRuns, holdsFor, strictlyFirst, TOP_PLACES, KEPT_RANKED, MAX_UNCHECKED, MAX_CHECKED, MAX_WAITING_PER_MEMBER, MAX_REPLAY_BYTES, MIN_ACCOUNT_AGE_MS, MIN_PARTNERS } from "../src/leaderboards/rules";
+import { compareRuns, holdsFor, strictlyFirst, MAX_FLAGGED, FLAGGED_KEEP_MS, TOP_PLACES, KEPT_RANKED, MAX_UNCHECKED, MAX_CHECKED, MAX_WAITING_PER_MEMBER, MAX_REPLAY_BYTES, MIN_ACCOUNT_AGE_MS, MIN_PARTNERS } from "../src/leaderboards/rules";
 import { entryId, finishedRun, pairKey, roomRun, runTicks, walkRun, type LeaderboardRun } from "../src/leaderboards/run";
 import { eligible, playerStanding, type Standing } from "../src/leaderboards/standing";
 import { VIEW_TTL_MS, cachedView, forgetViews, storeView } from "../src/leaderboards/view-cache";
@@ -396,7 +396,7 @@ describe("board ordering", () => {
     });
     const work = await board().pendingWork();
     await board().verdicts(RELAY_BOARD, [{ entry_id: entry.entry_id, proof_hash: work.replay[0].proof_hash, valid: false, measured_ticks: 0, reason: "replay_error" }], 1);
-    expect((await board().reviewList()).map(item => [item.entry_id, item.holds])).toEqual([[entry.entry_id, ["replay_error"]]]);
+    expect((await board().reviewList()).entries.map(item => [item.entry_id, item.holds])).toEqual([[entry.entry_id, ["replay_error"]]]);
   });
   it("drops a failed replay or a time that does not match, and ignores a verdict on another proof", async () => {
     const fake = await run(100, 1000), wrong = await run(100, 1001);
@@ -428,7 +428,7 @@ describe("board ordering", () => {
     await rankDirect(first);
     const held = await run(10, 500);
     await rankDirect(held, null);
-    let review = await board().reviewList();
+    let review = (await board().reviewList()).entries;
     expect(review.map(item => [item.entry_id, item.holds])).toEqual([[held.entry_id, ["no_developer_best"]]]);
     expect((await board().view(RELAY_BOARD)).checking).toEqual([held.entry_id]);
     await board().review(RELAY_BOARD, held.entry_id, true);
@@ -438,7 +438,7 @@ describe("board ordering", () => {
     const shown = await board().view(RELAY_BOARD);
     expect(shown.top.map(row => [row.entry_id, row.gold_leaf])).toEqual([[first.entry_id, true]]);
     expect((await board().rewardsFor(first.members[0])).map(grant => grant.reward).sort()).toEqual(["gold_leaf", "top10_ribbon"]);
-    review = await board().reviewList();
+    review = (await board().reviewList()).entries;
     expect(review).toEqual([]);
   });
   it("takes the rewards of a struck run even after the pair's faster run replaced it", async () => {
@@ -543,6 +543,97 @@ describe("the replay job and the person's review", () => {
     const { entries } = await runJob();
     await pass(entries, true, 1);
     expect(await view()).toMatchObject({ top: [], checking: [] });
+  });
+});
+
+describe("runs that fail the replay, kept for a person", () => {
+  const START = Date.parse("2026-12-01T00:00:00Z");
+  let clock = START;
+  beforeEach(() => { clock = START; vi.spyOn(Date, "now").mockImplementation(() => clock); });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  /** Posts, qualifies and fails one synthetic run; answers its verdict so a test can send it again. */
+  async function fail(entry: LeaderboardRun, measured = 0, reason = "replay_failed stage 2: The checkpoint does not match its proof.", valid = false) {
+    await board().submit(RELAY_BOARD, entry);
+    await board().standings(RELAY_BOARD, [{ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ name: "Ada", rev: 1 }, { name: "Bo", rev: 1 }] }]);
+    const mine = (await board().pendingWork()).replay.find(item => item.entry_id === entry.entry_id)!;
+    const verdict = { entry_id: entry.entry_id, proof_hash: mine.proof_hash, valid, measured_ticks: measured, reason };
+    await board().verdicts(RELAY_BOARD, [verdict], 1);
+    return verdict;
+  }
+  const flagged = async () => (await board().reviewList()).flagged;
+  const stored = () => runInDurableObject(board(), async (_, ctx) => ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM lb_flagged").one().n);
+
+  it("lists a failed run once, keeps it out of the board and the review queue, and a resend changes nothing", async () => {
+    const entry = { ...await run(100, 1000), app: "1.2.0 play" };
+    const verdict = await fail(entry, 130, "time_mismatch");
+    expect((await board().submit(RELAY_BOARD, entry)).status).toBe("known");
+    await board().verdicts(RELAY_BOARD, [verdict], 1);
+    expect(await flagged()).toEqual([{ entry_id: entry.entry_id, failed_at: START, kind: "claimed_time", has_replay: true, reason: "time_mismatch", ticks: 100, measured_ticks: 130,
+      app: "1.2.0 play", simulation_version: 20, chapter: entry.chapter, finished_at: entry.finished_at, pair: [{ id: entry.members[0], name: "Ada" }, { id: entry.members[1], name: "Bo" }] }]);
+    expect((await board().reviewList()).entries).toEqual([]);
+    expect(await board().view(RELAY_BOARD)).toMatchObject({ top: [], checking: [] });
+    expect(await board().rewardsFor(entry.members[0])).toEqual([]);
+  });
+
+  it("writes one row for a failed run, and none for a run that passes", async () => {
+    await board().view(RELAY_BOARD);
+    const good = await run(100, 1000), bad = await run(90, 1001);
+    await rankDirect(await run(110, 999));
+    const passed = await meterRows({ board: board() }, () => rankDirect(good), /lb_flagged/);
+    expect(passed.rows.board.written).toBe(0);
+    const failed = await meterRows({ board: board() }, () => fail(bad), /lb_flagged/);
+    expect(failed.rows.board.written).toBe(1);
+  });
+
+  it(`keeps the newest ${MAX_FLAGGED} a board`, async () => {
+    const ids: string[] = [];
+    for (let index = 0; index < MAX_FLAGGED + 2; index++) {
+      clock = START + index;
+      const entry = await run(100, 1000 + index);
+      ids.push(entry.entry_id);
+      await fail(entry);
+    }
+    expect((await flagged()).map(item => item.entry_id)).toEqual(ids.slice(2).reverse());
+  });
+
+  it("drops a flagged run and its replay after 30 days, on the job's next pull", async () => {
+    await fail(await run(100, 1000));
+    clock = START + FLAGGED_KEEP_MS - 1;
+    await board().pendingWork();
+    expect(await stored()).toBe(1);
+    clock = START + FLAGGED_KEEP_MS;
+    await board().pendingWork();
+    expect(await stored()).toBe(0);
+  });
+
+  it("erases a flagged run with either player's account", async () => {
+    const mine = await run(100, 1000), other = await run(100, 1001);
+    await fail(mine); await fail(other);
+    await board().forget(RELAY_BOARD, mine.members[1]);
+    expect((await flagged()).map(item => item.entry_id)).toEqual([other.entry_id]);
+    expect(await stored()).toBe(1);
+  });
+
+  it("shows repeat players first, says who else failed the same way, and gives a person the replay", async () => {
+    const repeat: [string, string] = ["r".repeat(22), "s".repeat(22)];
+    const first = { ...await run(100, 1000, repeat), app: "1.2.0 play" }, second = { ...await run(99, 1001, repeat), app: "1.2.0 play" };
+    const stranger = { ...await run(100, 1002), app: "1.2.0 app_store" }, older = { ...await run(100, 1003), app: "1.1.0 play" };
+    await fail(first); clock += 1; await fail(second); clock += 1; await fail(stranger); clock += 1; await fail(older, 0, "broken_chain stage 1");
+    type Listed = { entry_id: string; kind: string; player_failures: number; others_same_way: number };
+    const list = await (await operator("review-list", { schema_version: 1 })).json<{ boards: unknown[]; flagged: Listed[] }>();
+    expect(list.boards).toEqual([]);
+    expect(list.flagged.map(item => [item.entry_id, item.kind, item.player_failures, item.others_same_way])).toEqual([
+      [second.entry_id, "replay", 2, 1], [first.entry_id, "replay", 2, 1], [older.entry_id, "recording", 1, 0], [stranger.entry_id, "replay", 1, 1]]);
+
+    const ask = { schema_version: 1, board: RELAY_BOARD, entry_id: first.entry_id };
+    expect((await operator("flagged-replay", ask, await deriveJobToken(OPERATOR))).status).toBe(403);
+    const kept = await (await operator("flagged-replay", ask)).json<{ proof_hash: string; byte_length: number; body: string; ticks: number }>();
+    expect(kept.ticks).toBe(100);
+    const bytes = await decodeBlob(Uint8Array.from(atob(kept.body), char => char.charCodeAt(0)), kept.byte_length);
+    expect(await bytesDigest(bytes!)).toBe(kept.proof_hash);
+    expect(JSON.parse(new TextDecoder().decode(bytes!))).toEqual(first.checkpoint);
+    expect((await operator("flagged-replay", { ...ask, entry_id: "0".repeat(32) })).status).toBe(404);
   });
 });
 

@@ -25,6 +25,8 @@ export type LeaderboardRun = {
   reactions?: BoardReactions;
   /** The pair's two platform accounts as one key, set by submit.ts postRun while the platform rule is on (pair-accounts.ts). */
   account_key?: string;
+  /** The app the posting request named (app-status.ts clientLabel), kept only to read a failed run by. */
+  app?: string;
 };
 
 const ENTRY_DOMAIN = "after-you leaderboard entry v1\n";
