@@ -1,10 +1,11 @@
 extends "res://presentation/kit/pieces/pad.gd"
 ## A pad that is the bucket at the bottom of a well (presentation/wishing_well_scenery.gd): a round tub of staves that rests on the
-## pit's floor, with room for two pips, open in the east where the way in walks onto its boards. One bail stands up behind the
-## pips, and its rope runs up to the windlass on the well's round rim. Nobody in it, it stands SINK higher; whoever steps in
+## pit's floor, with room for two pips. One bail stands up behind the pips, and its rope runs up to the windlass on the well's
+## round rim. Nobody in it, it stands SINK higher, or hangs up under the well's mouth (option "hangs"); whoever steps in
 ## weighs it down onto the floor, which turns the windlass, and the same drum hauls the rope to what the pad holds (haul()). It is
 ## a pad like any other: a pip stands on its boards (footing()), an item rests on them (top()) and a throw's icon lies on them
-## (kit/throw_mark.gd). Nothing here is raised high enough to walk under.
+## (kit/throw_mark.gd). Whoever rides it down is lift() over the pit's floor. In the east its staves are leaves: closed they
+## stand with the rest, and when the way in comes they fold out over the rim, in one slope with the boards inside them (open_way()).
 ##
 ## The model is assets/models/well_bucket.glb (tools/blender/models/well_bucket.py); its parts' origins say where the rope ties,
 ## the drum turns and the lost handle lies, so no measure is written twice.
@@ -12,12 +13,21 @@ extends "res://presentation/kit/pieces/pad.gd"
 ## Cost: the tub is one batch and the windlass's drum another; both move only while somebody steps in or out.
 const MODEL := "res://assets/models/well_bucket.glb"
 const COLORS := {"wood": Color("a07850"), "wood_light": Color("b58a5e"), "wood_dark": Color("6b5040"), "metal": Color("5d646b"), "rope": Parts.ROPE_TAN}
-## The boards' radius, and where they stop in the east for the way in's first planks (m from the middle; the model's FLOOR, NOTCH).
+## The boards' radius, and where the ones that slope up to the way in begin (m from the middle; the model's FLOOR, NOTCH).
 const FLOOR := 0.70
-const NOTCH := 0.28
+const NOTCH := 0.27
+## The staves that fold out for the way in: how many, over which angles (degrees, 0 east, 90 front; the model's LEAVES, GATE),
+## how far (degrees) they turn up from the slope to stand with the others, how far out they reach and what slope they lie at.
+const LEAVES := 4
+const GATE := [-14.0, 44.0]
+const LEAF_UP := 82.6
+const WAY_END := 0.93
+const WAY_SLOPE := 16.3
 ## How high the boards' top lies over the pit's floor while somebody is in it, and how much higher with nobody (m).
 const SUNK := 0.035
 const SINK := 0.06
+## How much higher it hangs under the well's mouth: its bail just short of the drum.
+const HANG := 0.80
 ## The drum's radius with its rope on (m), and where along it from its middle the hauling rope winds on: in the west far enough
 ## in that the rope passes the stone under the windlass's post in sight of the camera.
 const DRUM := 0.087
@@ -33,6 +43,10 @@ const PEG_SIZE := 2.0
 var _tub_rope: MeshInstance3D
 var _lass: Node3D
 var _turns: Node3D
+var _ramp: Node3D
+var _leaves: Array[Node3D] = []
+## How much higher it is with nobody in it (m).
+var _rise := SINK
 ## Where the hauling rope runs to (parent space).
 var _to := Vector3.ZERO
 
@@ -58,6 +72,8 @@ func _hang(middle: Vector3, pad_at: Vector3, radius_m: float, cliff: Vector3, pa
 	var lit: Color = Parts.owner_color(str(options.get("owner", "")))
 	rim = Parts.Primitives.mesh_node(Models.painted(MODEL, "bucket_mark", {"mark": Color.WHITE}), Parts.Primitives.shared_material(lit), Models.transform(MODEL, "bucket_mark").origin, _dish)
 	StaticBatch.fold(_dish, [self])
+	_lay_way()
+	if bool(options.get("hangs", false)): _rise = HANG
 	var frame := Models.still(MODEL, "lass_frame", COLORS, parent)
 	frame.position = cliff
 	ContactShadows.raised(frame)
@@ -75,11 +91,11 @@ func _hang(middle: Vector3, pad_at: Vector3, radius_m: float, cliff: Vector3, pa
 
 ## Down onto the pit's floor by `share` (0 nobody in it, 1 somebody): the rope pays out and the windlass turns with it.
 func sink(share: float) -> void:
-	_dish.position.y = SUNK + SINK * (1.0 - share)
+	_dish.position.y = SUNK + _rise * (1.0 - share)
 	var tie := tie_point()
 	_tub_rope.position.y = (_lass.position.y + tie.y) * 0.5
 	_tub_rope.scale.y = maxf(_lass.position.y - tie.y, 0.001)
-	_lass.rotation.x = -SINK * share / DRUM
+	_lass.rotation.x = -_rise * share / DRUM
 
 ## The world says when it is held; how far down it is, is sink()'s.
 func set_held(on: bool, _immediate: bool = false) -> void:
@@ -88,11 +104,40 @@ func set_held(on: bool, _immediate: bool = false) -> void:
 func top() -> float:
 	return _dish.position.y
 
-## Its boards lift whoever is over them, round as they are and short of the way in's first planks.
+## Its boards lift whoever is over them, round as they are, and up the way in's slope to the end of its leaves.
 func footing(point: Vector3) -> float:
 	var local := root.to_local(point)
-	if not root.is_visible_in_tree() or local.x > NOTCH or Vector2(local.x, local.z).length() > FLOOR: return 0.0
-	return top() - local.y if local.y >= top() - FOOTING_UNDER and local.y < top() else 0.0
+	var sloped := local.x > NOTCH and _ramp.rotation.z > 0.0
+	if not root.is_visible_in_tree() or Vector2(local.x, local.z).length() > (WAY_END if sloped else FLOOR): return 0.0
+	var boards := top() + ((local.x - NOTCH) * tan(_ramp.rotation.z) if sloped else 0.0)
+	return boards - local.y if local.y >= boards - FOOTING_UNDER and local.y < boards else 0.0
+
+## How far its boards are over where they stand on the pit's floor (m).
+func lift() -> float:
+	return _dish.position.y - SUNK
+
+## Whether it hangs under the well's mouth while nobody has been in it.
+func hangs() -> bool:
+	return _rise == HANG
+
+## The boards inside the way in, and the staves on their edge.
+func _lay_way() -> void:
+	_ramp = Models.still(MODEL, "bucket_ramp", COLORS, _dish, false)
+	_ramp.position.x = NOTCH
+	var other := COLORS.merged({"wood": COLORS.wood_light}, true)
+	var wide: float = (GATE[1] - GATE[0]) / LEAVES
+	for index in range(LEAVES):
+		var way := deg_to_rad(GATE[0] + wide * (index + 0.5))
+		var leaf := Models.still(MODEL, "bucket_leaf", COLORS if index % 2 else other, _ramp, false)
+		leaf.position = Vector3(cos(way) * FLOOR - NOTCH, 0, sin(way) * FLOOR)
+		leaf.set_meta("way", way)
+		_leaves.append(leaf)
+	open_way(0.0)
+
+## The way in `share` open (0 its staves stand closed, 1 they lie out over the rim).
+func open_way(share: float) -> void:
+	_ramp.rotation.z = deg_to_rad(WAY_SLOPE) * share
+	for leaf: Node3D in _leaves: leaf.basis = Basis(Vector3.UP, -float(leaf.get_meta("way"))) * Basis(Vector3.BACK, deg_to_rad(LEAF_UP) * (1.0 - share))
 
 ## The part that sinks, for what rides on it.
 func tub() -> Node3D:

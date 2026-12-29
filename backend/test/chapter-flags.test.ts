@@ -27,7 +27,7 @@ const DELETED = [{ level_id: "relay-isles", level_version: 2, definition_hash: "
 describe("chapter table", () => {
   it("holds the fifteen kept chapters, each behind its own flag", () => {
     expect(ids(CHAPTERS.map(row => row.adapter.key))).toEqual(["long-way-home@3", "turn-of-the-tide@3", "conservatory@2", "high-and-low@2", "the-wishing-well@2", "first-steps@2",
-      "rolling-home@2", "a-house-for-two@2", "the-falls@1", "fog-marsh@1", "relay-isles@3", "sleeping-lighthouse@3", "high-and-low@3", "conservatory@3", "long-way-home@4"]);
+      "rolling-home@2", "a-house-for-two@2", "the-falls@1", "fog-marsh@1", "relay-isles@3", "sleeping-lighthouse@3", "high-and-low@3", "conservatory@3", "long-way-home@4", "the-wishing-well@3"]);
     for (const row of CHAPTERS) {
       expect(row.flag, row.adapter.key.level_id).toMatch(/_CHAPTER_ENABLED$/);
       expect(chapterFlag(row.adapter)).toBe(row.flag);

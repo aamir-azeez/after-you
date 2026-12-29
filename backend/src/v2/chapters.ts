@@ -1,6 +1,6 @@
 import { ApiError, object } from "../protocol";
 import { flagOn, type FlagVar } from "../flags";
-import { longWayHomeV3, longWayHomeV4, conservatoryV2, conservatoryV3, firstStepsV2, fogMarsh, relayIslesV3, sleepingLighthouseV3, theFalls, turnOfTheTideV3, wishingWellV2 } from "./protocol-journey";
+import { longWayHomeV3, longWayHomeV4, conservatoryV2, conservatoryV3, firstStepsV2, fogMarsh, relayIslesV3, sleepingLighthouseV3, theFalls, turnOfTheTideV3, wishingWellV2, wishingWellV3 } from "./protocol-journey";
 import { highAndLowV2, highAndLowV3, rollingHomeV2, houseForTwoV2 } from "./protocol-cooperative";
 import { LEGACY_STAGE_COUNT, type ChapterAdapter, type ChapterKey } from "./chapter-types";
 
@@ -29,6 +29,7 @@ export const CHAPTERS: readonly { readonly adapter: ChapterAdapter; readonly fla
   { adapter: highAndLowV3, flag: "HIGH_AND_LOW_V3_CHAPTER_ENABLED" },
   { adapter: conservatoryV3, flag: "CONSERVATORY_V3_CHAPTER_ENABLED" },
   { adapter: longWayHomeV4, flag: "LONG_WAY_HOME_V4_CHAPTER_ENABLED" },
+  { adapter: wishingWellV3, flag: "THE_WISHING_WELL_V3_CHAPTER_ENABLED" },
 ]);
 /** The levels played alone only (the game's descriptor "solo_only"): their stage ids by level id. They have no rooms, boards or
  * flag; the server only pays their solo clears (player-stats.ts, pollen/routes.ts). test/chapter-manifest.test.ts pins them to the game's. */

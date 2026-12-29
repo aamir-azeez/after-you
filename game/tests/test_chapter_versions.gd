@@ -14,9 +14,9 @@ const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const LongWayHomeV4 = preload("res://core/journey/long_way_home_v4_catalog.gd")
 const SoloRunWaiting = preload("res://services/solo_run_waiting.gd")
-const VERSIONS := {"high-and-low@2": "high-and-low@3", "conservatory@2": "conservatory@3", "long-way-home@3": "long-way-home@4"}
+const VERSIONS := {"high-and-low@2": "high-and-low@3", "conservatory@2": "conservatory@3", "long-way-home@3": "long-way-home@4", "the-wishing-well@2": "the-wishing-well@3"}
 ## What a new version's descriptor may say differently from the old one's.
-const OWN := ["key", "version_of", "released", "definition", "scene", "local_path", "server", "home_keepsake"]
+const OWN := ["key", "version_of", "released", "definition", "block_source", "scene", "local_path", "server", "home_keepsake"]
 var checks := 0
 var failures := 0
 
@@ -50,7 +50,8 @@ func _same_level(old: String, new: String) -> void:
 		if field not in OWN: _check(Canonical.same(after[field], before.get(field)), "%s changes no %s" % [new, field])
 	var was := Registry.definition(old).duplicate(true)
 	var now := Registry.definition(new).duplicate(true)
-	_check(int(now.get(OpenTurns.LET_GO, 0)) == OpenTurns.LET_GO_TICKS and not was.has(OpenTurns.LET_GO), "Only %s lets crossings go" % new)
+	if new == "the-wishing-well@3": now = _well_as_before(now)
+	else: _check(int(now.get(OpenTurns.LET_GO, 0)) == OpenTurns.LET_GO_TICKS and not was.has(OpenTurns.LET_GO), "Only %s lets crossings go" % new)
 	for level: Dictionary in [was, now]:
 		level.erase("version")
 		level.erase(OpenTurns.LET_GO)
@@ -97,3 +98,11 @@ func _write(path: String, stages: int) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"relay": {"pairs": pairs, "a": {}, "draft": {}}}))
 	file.close()
+
+## the-wishing-well@3 with @2's one way more out of the well: the only rule it changes is what holds the bridge.
+func _well_as_before(now: Dictionary) -> Dictionary:
+	var bridge: Array = now.stages[0].gates.filter(func(gate: Dictionary) -> bool: return gate.route_id == "well-ladder")
+	var walk: Array = now.stages[0].gates.filter(func(gate: Dictionary) -> bool: return gate.route_id == "rope-walk")
+	_check(bridge.size() == 1 and walk.size() == 1 and Canonical.same(bridge[0].when, walk[0].when) and not bridge[0].when.is_empty(), "The bridge out of the well comes down with the rope-walk")
+	bridge[0].when = {}
+	return now

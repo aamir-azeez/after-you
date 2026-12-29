@@ -146,6 +146,8 @@ export const FLAG_VARS = Object.freeze({
   items: "ITEMS_ENABLED",
   /** Internal balancing events (balance-events.ts): points written to the BALANCE Analytics Engine dataset, never read by the game. Off writes nothing. */
   balanceEvents: "BALANCE_EVENTS",
+  /** Creating the-wishing-well@3 rooms (no way out of the well until the bridge comes), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  theWishingWellV3Chapter: "THE_WISHING_WELL_V3_CHAPTER_ENABLED",
 } as const);
 
 /**

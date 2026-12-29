@@ -73,6 +73,7 @@ const PLACEMENT_FILE := "needs-placement.json"
 ## pair is never skipped quietly, so a new gap fails the suite until it is
 ## fixed or listed here, and one that gets fixed must come off this list.
 const KNOWN_GAPS := {
+	"the-wishing-well@3 go-on-ahead|ladder-step|well-ladder": "the bridge hangs below the cliff's edge, so no floor joins it to the step and a straight rope would run through the rock; the step's letter lies at both",
 	"turn-of-the-tide@3 slack-water|basin|boom-jetty": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|basin|mole-steps": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",
 	"turn-of-the-tide@3 slack-water|basin|sea-gate-out": "its terrace or quay is walled in by sea walls and props, so no way leads down to the water",

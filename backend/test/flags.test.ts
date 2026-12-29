@@ -143,6 +143,7 @@ describe("retired flags", () => {
       "STAGE_POLLEN",
       "THE_FALLS_CHAPTER_ENABLED",
       "THE_WISHING_WELL_V2_CHAPTER_ENABLED",
+      "THE_WISHING_WELL_V3_CHAPTER_ENABLED",
       "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED",
       "TYPED_CHAT_AI",
       "TYPED_CHAT_ENABLED",
@@ -166,6 +167,7 @@ describe("retired flags", () => {
       "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED",
       "THE_FALLS_CHAPTER_ENABLED",
       "THE_WISHING_WELL_V2_CHAPTER_ENABLED",
+      "THE_WISHING_WELL_V3_CHAPTER_ENABLED",
       "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED",
     ];
     expect(CHAPTERS.map(row => row.flag).sort()).toEqual([...FLAGS].sort());

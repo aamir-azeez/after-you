@@ -102,6 +102,13 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(state, immediate)
 	well.present(state, immediate)
 
+func _advance_carriers(delta: float) -> void:
+	well.advance_bucket(delta)
+	super._advance_carriers(delta)
+
+func _carry(role: String, actor: Node3D) -> Vector3:
+	return super._carry(role, actor) + well.carry(role, actor)
+
 func _advance_camera(delta: float) -> void:
 	well.advance(delta)
 	super._advance_camera(delta)

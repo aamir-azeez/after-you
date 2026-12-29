@@ -197,6 +197,7 @@ const CHAPTERS := [
 	preload("res://content/chapters/high_and_low_v3.gd"),
 	preload("res://content/chapters/conservatory_v3.gd"),
 	preload("res://content/chapters/long_way_home_v4.gd"),
+	preload("res://content/chapters/the_wishing_well_v3.gd"),
 	preload("res://content/chapters/pip_school.gd"),
 ]
 

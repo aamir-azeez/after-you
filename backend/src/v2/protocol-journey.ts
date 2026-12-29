@@ -2,7 +2,7 @@ import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object } from "
 import { boundedValue, exact } from "./protocol-bounds";
 import { checkRoutesAndLevers, openPhysicalRecording, type TurnLimits } from "./protocol-physical-recording";
 import { openTurns, piecesRules, playedRules, tideRules as tideRulesVersion, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
-import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, letGoJoin, openAccepted, openStageEnds, openTurnsProblem } from "./open-turns";
+import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, LET_GO_JOIN, letGoJoin, openAccepted, openStageEnds, openTurnsProblem } from "./open-turns";
 import { checkItemDefinition, checkItems, declaresItems, isItemTerm, itemHolds, type ItemDefinition } from "./protocol-items";
 import { lightSignals, type LightStage } from "./light-pieces";
 import homeV3Definition from "./long-way-home-v3.json";
@@ -27,6 +27,8 @@ import sleepingLighthouseV3Definition from "./sleeping-lighthouse-v3.json";
 import sleepingLighthouseV3Initial from "./sleeping-lighthouse-v3-initial.json";
 import wellV2Definition from "./the-wishing-well-v2.json";
 import wellV2Initial from "./the-wishing-well-v2-initial.json";
+import wellV3Definition from "./the-wishing-well-v3.json";
+import wellV3Initial from "./the-wishing-well-v3-initial.json";
 
 export const LONG_WAY_HOME_V3_HASH = "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f";
 export const TURN_OF_THE_TIDE_V3_HASH = "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e";
@@ -37,6 +39,7 @@ export const FIRST_STEPS_V2_HASH = "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac
 export const THE_FALLS_HASH = "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33";
 export const RELAY_ISLES_V3_HASH = "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384";
 export const WISHING_WELL_V2_HASH = "d5663eeadef0ac4e72b3d6d8521320d24e691345240ccc4fbb3822bfe5aa35b4";
+export const WISHING_WELL_V3_HASH = "";
 export const FOG_MARSH_HASH = "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812";
 export const SLEEPING_LIGHTHOUSE_V3_HASH = "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7";
 type Surface = { id: string; rect_cm: number[]; height_cm?: number; owner_slot?: string; axis?: string; from_height_cm?: number; to_height_cm?: number };
@@ -192,3 +195,6 @@ export const sleepingLighthouseV3 = journeyAdapter(sleepingLighthouseV3Definitio
 /** Open turns with the new pieces (20): the Wishing Well on the journey rules, shorter walks, the old crane's swinging bucket
  * over the garden plank with its brake board, and the winch handle thrown up from the well. */
 export const wishingWellV2 = journeyAdapter(wellV2Definition as Definition, wellV2Initial, WISHING_WELL_V2_HASH);
+/** The Wishing Well@2 with no way out of the well until somebody holds the rope bridge down. The rules number stays, so the join
+ * marker of the apps that came with it keeps an older app from joining a room it cannot open. */
+export const wishingWellV3: ChapterAdapter = { ...journeyAdapter(wellV3Definition as Definition, wellV3Initial, WISHING_WELL_V3_HASH), join_marker: LET_GO_JOIN };

@@ -25,4 +25,5 @@ export const DEVELOPER_BESTS: Readonly<Record<string, number | null>> = Object.f
   "high-and-low@3": null,
   "conservatory@3": null,
   "long-way-home@4": null,
+  "the-wishing-well@3": null,
 });

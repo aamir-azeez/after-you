@@ -27,7 +27,7 @@ const DELTA := 1.0 / 60.0
 ## why. An entry that matches nothing fails, so the list only shrinks.
 const KNOWN := {}
 ## Chapters whose clips fail the suite. Add a chapter once its clips are fixed or in KNOWN.
-const GATED := ["the-wishing-well@2"]
+const GATED := ["the-wishing-well@2", "the-wishing-well@3"]
 ## How many kinds of an advisory chapter's clips are printed.
 const ADVISORY_KINDS := 12
 var checks := 0

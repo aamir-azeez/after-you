@@ -59,16 +59,24 @@ const POST_TIE := 0.86
 ## and how many turns the drum makes as the way out winds in.
 const WELL_ROUTE := "well-ladder"
 const WINCH_SPOT := "winch"
-## The way out's four posts stand this far (m) in from the deck's ends, on the deck, not past its ends
-## where the well's rim and the tower's edge are.
+## The way out's two posts at the tower stand this far (m) in from the deck's end, on the deck, not past its end where the
+## tower's edge is.
 const POSTS_IN := 0.32
-## Its near post at the well stands in the round nose of the front rim (m from WELL_AT, its foot sunk in the stone), a pip's whole
-## width clear of whoever walks in or stands in the well.
+## At the well its near post stands in the round nose of the front rim, a pip's whole width clear of whoever walks in or stands
+## in the well, and its far one on its own stone out from the cliff (m from WELL_AT, their feet sunk in the stone).
 const POST_ON_RIM := Vector3(0.541, 0.15, 0.744)
+const POST_ON_STONE := Vector3(0.905, 0.02, -0.27)
+## How far (m) the rim's stones across the way in sink into the drum as the way out comes.
+const GATE_SINK := 0.15
 const HANDLE_ITEM := "handle"
 const WINCH_TURNS := 3.0
-## Just under half a second down onto the floor.
+## Just under half a second down onto the floor; from up under the mouth, three quarters of one.
 const BUCKET_RATE := 2.2
+const HANG_RATE := 1.0 / 0.75
+## The hanging bucket goes once whoever hopped in is this near (m) to its boards.
+const LANDED := 0.05
+## A stair the bucket's rope holds unfolds from this share of the way down from the mouth.
+const HANG_LEAD := 0.8
 ## A route the rope opens finishes unfolding by this share of the descent.
 const ROUTE_LEAD := 0.6
 ## A stage's bell, around its centre: its base, its frame and the floor its
@@ -87,10 +95,15 @@ const IVY_WINDOW_GAP := 0.56
 var w: Node3D
 var _bucket: RefCounted
 var _bucket_pad := ""
-## 0 stands empty, 1 rests on the floor with somebody in it.
+## 0 stands empty or hangs under the mouth, 1 rests on the floor with somebody in it.
 var _bucket_shown := 0.0
 var _bucket_down := false
 var _bucket_fresh := true
+## The pips on the bucket's boards: how far each was lifted with them last frame (m).
+var _riders: Dictionary = {}
+## The rim's stones across the way in.
+var _rim_gate: Node3D
+var _shown_stage: Dictionary = {}
 ## Routes the held rope opens; their stairs settle with the bucket.
 var _bucket_routes: Array[String] = []
 var _folds: Dictionary = {}
@@ -114,7 +127,7 @@ func _init(world: Node3D) -> void:
 ## them in a script variable, so its scenery fold (kit/static_batch.gd, which
 ## reads a world's variables) keeps them as they are.
 func held() -> Array:
-	return [_folds, _stair_ropes, _rope_rails, _drum]
+	return [_folds, _stair_ropes, _rope_rails, _drum, _rim_gate]
 
 ## Marks keep clear of the notch rim and its hatch, which lie at their height.
 func keep_clear() -> void:
@@ -132,6 +145,9 @@ func apply_graphics_quality(quality: String) -> void:
 ## Before the world builds a new stage: forget the last stage's rig.
 func reset(stage: Dictionary) -> void:
 	_shown_goal = stage.get("goal", {})
+	_shown_stage = stage
+	_riders.clear()
+	_rim_gate = null
 	_folds.clear()
 	_stair_ropes.clear()
 	_hauled.clear()
@@ -329,6 +345,7 @@ func _build_well(island: Dictionary) -> void:
 	well.set_meta("bounds", island.rect_cm.duplicate())
 	Models.still(WELL_MODEL, "shaft_base", WELL_COLORS, well).name = WELL_RIM
 	Models.still(WELL_MODEL, "shaft_wall", WELL_COLORS, well)
+	_rim_gate = Models.still(WELL_MODEL, "shaft_gate", WELL_COLORS, well)
 	var colors := WELL_COLORS.duplicate()
 	colors["cap"] = STONE_LIGHT.lightened(CAP_LIGHTER)
 	var top := Models.still(WELL_MODEL, "shaft_top", colors, w.terrain, false)
@@ -355,7 +372,7 @@ func build_bucket(pad: Dictionary) -> void:
 	var middle := _well_middle()
 	var top: float = w._surface_height("cliff")
 	_bucket_pad = str(pad.id)
-	_bucket = BucketPad.hang(middle, at, float(pad.radius_cm) / 100.0, top, w.terrain, {"id": _bucket_pad, "owner": str(pad.get("owner_slot", ""))})
+	_bucket = BucketPad.hang(middle, at, float(pad.radius_cm) / 100.0, top, w.terrain, {"id": _bucket_pad, "owner": str(pad.get("owner_slot", "")), "hangs": _shut_in()})
 	w.pad_pieces[pad.id] = _bucket
 	w._physical_pads[pad.id] = _bucket.rim
 	w.mark_sound("motion:bucket", _bucket.tub())
@@ -364,6 +381,39 @@ func build_bucket(pad: Dictionary) -> void:
 	# The bucket fills the well's floor, so its rope's letter hangs on the windlass's post.
 	var posts := Models.bounds(BucketPad.MODEL, "lass_frame")
 	w.hang_letters([{"ids": BUCKET_PADS, "node": w.terrain, "at": Vector3(middle.x + posts.end.x - 0.07, top, middle.z + posts.get_center().z), "post": {"top": top + posts.end.y - 0.1, "radius": 0.05}}])
+
+## Whether nobody walks into the well in this level: something holds the way out away at the start of every stage. Then its
+## bucket hangs up under the mouth until somebody hops in. A level whose way out lies open keeps its bucket on the floor.
+func _shut_in() -> bool:
+	return w.chapter_definition.get("stages", []).all(func(stage: Dictionary) -> bool:
+		return stage.get("gates", []).any(func(gate: Dictionary) -> bool: return str(gate.route_id) == WELL_ROUTE and not gate.get("when", {}).is_empty()))
+
+## Whether somebody has been in the well this stage, read from where everybody and everything is, so a retry, a room opened in
+## the middle of a stage and a replay all know: somebody is in it or on the way out of it; what lay at its bottom has gone;
+## or, where its rope holds a stair up from the garden, everybody is up on the cliff (one of them had to hold it).
+func _been_in(state: Dictionary) -> bool:
+	var pips: Array = state.players.values()
+	if pips.any(func(pip: Dictionary) -> bool: return str(pip.get("surface_id", "")) in ["well-floor", WELL_ROUTE]): return true
+	var lay: String = str(_shown_stage.get("item_starts", {}).get(HANDLE_ITEM, ""))
+	if not lay.is_empty() and str(state.get("mechanisms", {}).get("items", {}).get(HANDLE_ITEM, {}).get("spot", lay)) != lay: return true
+	return _bucket_routes.any(func(id: String) -> bool: return _folds.has(id)) and pips.all(func(pip: Dictionary) -> bool: return int(pip.get("height", 0)) > 0)
+
+## How far whatever carries `role` has it over its place: on the bucket's boards it goes down with them.
+func carry(role: String, actor: Node3D) -> Vector3:
+	if _bucket == null or not _aboard(role):
+		_riders.erase(role)
+		return Vector3.ZERO
+	var lift: float = _bucket.lift() if _bucket.hangs() else 0.0
+	actor.position.y += lift - float(_riders.get(role, lift))
+	_riders[role] = lift
+	return Vector3.UP * lift
+
+func _aboard(role: String) -> bool:
+	return str(w._floors.get(role, "")) == "well-floor"
+
+## Whether somebody who hopped in is still in the air over the hanging bucket's boards.
+func _hopping_in() -> bool:
+	return w.actors.keys().any(func(role: String) -> bool: return _aboard(role) and w.actors[role].position.y - _bucket.lift() > LANDED)
 
 ## Where an item resting on the well's floor is drawn: on its cradle on the bucket's front rim, in sight of the
 ## camera and out of everybody's way; null for any other place.
@@ -378,7 +428,7 @@ func item_rack(spot: String) -> Variant:
 func spirit_supports() -> Array:
 	if _bucket == null: return []
 	var at: Vector3 = _bucket.root.position
-	return [{"rect": Rect2(Vector2(at.x, at.z) - Vector2.ONE * BucketPad.FLOOR * 0.7, Vector2(BucketPad.FLOOR * 0.7 + BucketPad.NOTCH, BucketPad.FLOOR * 1.4)), "y": at.y + _bucket.top(), "name": "the bucket"}]
+	return [{"rect": Rect2(Vector2(at.x, at.z) - Vector2.ONE * BucketPad.FLOOR * 0.7, Vector2(BucketPad.FLOOR * 0.7 + BucketPad.NOTCH, BucketPad.FLOOR * 1.4)), "y": at.y + BucketPad.SUNK, "name": "the bucket"}]
 
 ## The level's floors this scenery fits, in cm: the cliff, the tower and every garden.
 func _floor(id: String) -> Array:
@@ -554,6 +604,8 @@ func _build_way_out(stair: Dictionary) -> void:
 	var width := float(r[3] - r[1]) / 100.0
 	var slope := atan2(absf(high.y - low.y), absf(high.x - low.x))
 	var run := Vector2(high.x - low.x, high.y - low.y).length()
+	# The planks begin where the bucket's leaves end, over the rim (kit/pieces/bucket_pad.gd open_way).
+	var foot_end := run * 0.5 - (_well_middle().x + BucketPad.WAY_END - low.x) / cos(slope)
 	var deck := Node3D.new()
 	deck.name = str(stair.id)
 	deck.position = (low + high) * 0.5
@@ -561,16 +613,14 @@ func _build_way_out(stair: Dictionary) -> void:
 	# winds in from the winch: turned about y, then tilted down along the climb.
 	deck.basis = Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -slope)
 	w.terrain.add_child(deck)
-	# At the well both posts stand upright, out of the tub: the far one by the cliff on the planks' line, the near one in the rim.
+	# At the well both posts stand upright in the stone, out of the bucket. The deck is turned about, so its near side is -1.
 	var feet := {}
 	for side: int in [-1, 1]:
-		var foot := deck.transform * Vector3(run * 0.5 - POSTS_IN, 0.0, float(side) * Deck.rail_side(width))
-		if foot.z > low.z: foot = _well_middle() + POST_ON_RIM
-		feet[side] = deck.transform.affine_inverse() * Transform3D(Basis.IDENTITY, foot)
-	Deck.lay("rope", deck, run, width, true, -run * 0.5, run * 0.5, Deck.STONE_DROP, 0.0, stair.rect_cm, "stone", Vector2(Deck.POST_OUT, -POSTS_IN), feet)
-	var ends := Deck.rope_ends(w.terrain, deck.position, run, width, true, -run * 0.5, run * 0.5, Vector2(Deck.POST_OUT, -POSTS_IN), feet)
+		feet[side] = deck.transform.affine_inverse() * Transform3D(Basis.IDENTITY, _well_middle() + (POST_ON_RIM if side < 0 else POST_ON_STONE))
+	Deck.lay("rope", deck, run, width, true, -run * 0.5, foot_end, Deck.STONE_DROP, 0.0, stair.rect_cm, "stone", Vector2(Deck.POST_OUT, 0.0), feet)
+	var ends := Deck.rope_ends(w.terrain, deck.position, run, width, true, -run * 0.5, foot_end, Vector2(Deck.POST_OUT, 0.0), feet)
 	ends.basis = deck.basis
-	var piece: RefCounted = TautBridge.build(deck, true, -run * 0.5, run * 0.5)
+	var piece: RefCounted = TautBridge.build(deck, true, -run * 0.5, foot_end)
 	w.crossing_pieces[str(stair.id)] = piece
 	w.mark_sound("bridge:%s" % stair.id, piece.root)
 	# The mark of its foot, and of its head: beside it, or just east of the bell frame when
@@ -585,8 +635,9 @@ func _build_way_out(stair: Dictionary) -> void:
 ## stairs and the rope bridge out of the well.
 func present(state: Dictionary, immediate: bool) -> void:
 	if not state.has("players"): return
-	# The held rope pad is the bucket's weight: it lowers only while held.
-	_bucket_down = bool(state.get("hold_pads", {}).get(_bucket_pad, false))
+	# The held rope pad is the bucket's weight: it lowers only while held. From up under the mouth it goes down once and stays.
+	if _bucket != null and _bucket.hangs(): _bucket_down = _been_in(state) or (_bucket_down and not immediate and not _bucket_fresh)
+	else: _bucket_down = bool(state.get("hold_pads", {}).get(_bucket_pad, false))
 	# A new stage, a retry or a jump shows the end state with no movement.
 	if immediate or w.reduced_motion or _bucket_fresh: _bucket_shown = 1.0 if _bucket_down else 0.0
 	_bucket_fresh = false
@@ -598,24 +649,35 @@ func present(state: Dictionary, immediate: bool) -> void:
 	# The handle fitted in the winch works it: the drum and the handle turn as the bridge winds in.
 	var handle: Dictionary = state.get("mechanisms", {}).get("items", {}).get(HANDLE_ITEM, {})
 	_winch_fitted = not handle.is_empty() and str(handle.get("holder", "x")).is_empty() and str(handle.get("spot", "")) == WINCH_SPOT
-	if immediate: _turn_winch()
+	if immediate:
+		_turn_winch()
+		_open_way()
 
-## One frame of the rig: the bucket lowering or rising, stairs folding, the winch turning.
-func advance(delta: float) -> void:
+## One frame of the rig before the pips move: the bucket lowering or rising with whoever stands on it. A bucket that hangs
+## waits for its rider to land.
+func advance_bucket(delta: float) -> void:
+	if _bucket == null: return
 	var goal_shown := 1.0 if _bucket_down else 0.0
 	var lowering := not is_equal_approx(_bucket_shown, goal_shown)
+	if lowering and _bucket.hangs() and _bucket_shown == 0.0 and not w.reduced_motion and _hopping_in(): lowering = false
 	# The windlass pays the rope out as the bucket goes down, and winds it in.
 	w.note_motion("bucket", "bucket", (-1 if _bucket_down else 1) if lowering else 0)
 	if lowering:
-		_bucket_shown = goal_shown if w.reduced_motion else move_toward(_bucket_shown, goal_shown, BUCKET_RATE * delta)
+		_bucket_shown = goal_shown if w.reduced_motion else move_toward(_bucket_shown, goal_shown, (HANG_RATE if _bucket.hangs() else BUCKET_RATE) * delta)
 		_place_bucket()
+
+## The rest of the frame: stairs folding, the winch turning, the way into the bucket.
+func advance(delta: float) -> void:
+	var lowering := not is_equal_approx(_bucket_shown, 1.0 if _bucket_down else 0.0)
 	for id: String in _folds:
 		var fold: Dictionary = _folds[id]
-		var unfolding := not is_equal_approx(float(fold.open), float(fold.target))
+		var held_up: bool = id in _bucket_routes and _bucket.hangs() and _bucket_shown < HANG_LEAD
+		var unfolding := not held_up and not is_equal_approx(float(fold.open), float(fold.target))
 		w.note_motion("fold", id, (1 if float(fold.target) > float(fold.open) else -1) if unfolding else 0)
 		if unfolding or (lowering and id in _bucket_routes): _set_fold(id, move_toward(float(fold.open), float(fold.target), FOLD_RATE * delta))
 	# The winch turns as long as the bridge it works is winding in or out.
 	_turn_winch()
+	_open_way()
 
 ## The bucket, its rope and its windlass as far down as shown, with whatever stands in its cradle.
 func _place_bucket() -> void:
@@ -628,7 +690,7 @@ func _set_fold(id: String, amount: float) -> void:
 	fold.open = amount
 	# A route the held rope opens unfolds as the bucket settles, not before it.
 	var shown := amount
-	if _bucket_down and id in _bucket_routes: shown = minf(amount, clampf(_bucket_shown / ROUTE_LEAD, 0.0, 1.0))
+	if _bucket_down and id in _bucket_routes and not _bucket.hangs(): shown = minf(amount, clampf(_bucket_shown / ROUTE_LEAD, 0.0, 1.0))
 	var eased := shown * shown * (3.0 - 2.0 * shown)
 	(fold.pivot as Node3D).rotation.x = lerpf(float(fold.fold), 0.0, eased)
 	(fold.folded as Node3D).visible = eased < 0.5
@@ -636,6 +698,14 @@ func _set_fold(id: String, amount: float) -> void:
 	# Closed, the stair hangs this far off the face; opening, its hinge settles on the edge.
 	(fold.pivot as Node3D).position.z = lerpf(float(fold.z) + FOLD_OFF, float(fold.z), eased)
 	_pose_rope(id)
+
+## The bucket's leaves and the rim's stones as far open as the way out is wound in, once the bucket is down.
+func _open_way() -> void:
+	var piece: RefCounted = w.crossing_pieces.get(WELL_ROUTE)
+	if piece == null or _bucket == null: return
+	var share: float = piece.progress() if _bucket_down and is_equal_approx(_bucket_shown, 1.0) or not _bucket.hangs() else 0.0
+	_bucket.open_way(share)
+	if is_instance_valid(_rim_gate): _rim_gate.position.y = -GATE_SINK * share
 
 ## The winch drum and the fitted handle at the turn the bridge's winding has reached.
 func _turn_winch() -> void:
