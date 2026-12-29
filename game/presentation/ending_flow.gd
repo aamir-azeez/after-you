@@ -302,9 +302,12 @@ func _film_in_talk(data: Dictionary, then: Callable) -> void:
 		return
 	talk.settle()
 	if _start_film(data, then):
-		# One that only sets the stage has nothing to show: it is over behind the same black, or that would blink twice.
+		# One that only sets the stage, or turns the view to where it then stays, has nothing to show: it is over behind the
+		# same black, or that would blink twice.
 		var does: Array = data.get("steps", []).map(func(step: Dictionary) -> String: return str(step.get("do", "")))
-		if "pose" in does and does.all(func(step: String) -> bool: return step in STAGING): _player.skip()
+		var keeps: bool = data.get("keeps", false)
+		var still: Array = STAGING + (["camera"] if keeps else [])
+		if (keeps or "pose" in does) and does.all(func(step: String) -> bool: return step in still): _player.skip()
 		else: _curtain.lift(Callable())
 		return
 	_hold_talk(false)
