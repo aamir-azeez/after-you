@@ -73,6 +73,7 @@ const DuelsClient = preload("res://services/duels_client.gd")
 const DuelPenalty = preload("res://services/duel_penalty.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
+const PlaybackPace = preload("res://presentation/playback_pace.gd")
 const Toast = preload("res://presentation/toast.gd")
 const LowGravity = preload("res://core/physical/low_gravity.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
@@ -1890,6 +1891,7 @@ func _watch_turn(shown: Dictionary, closing: bool) -> bool:
 	var watched: Dictionary = turns[-1]
 	var replay: RefCounted = _simulation.new()
 	if not Registry.reset_simulation(replay, chapter_key, definition, str(shown.stage_id), shown.checkpoint, turns[-2], str(watched.role), watched, turns.slice(0, turns.size() - 2)): return false
+	_hush()
 	_watch = {"live": sim, "stage": str(shown.stage_id), "closing": closing}
 	sim = replay
 	# A finished room's screen may never have set up a turn: its HUD counts the stage played back.
@@ -1962,7 +1964,9 @@ func _take_over() -> void:
 	sim = _watch.live
 	_watch = {}
 	_watch_state = {}
-	if stage_changed: _present_stage_history(_simulation.stage_by_id(definition, journey.stage_id()), journey.checkpoint())
+	if stage_changed:
+		_present_stage_history(_simulation.stage_by_id(definition, journey.stage_id()), journey.checkpoint())
+		_hush()
 	_begin_sound_turn()
 	_begin_memory_wait(journey.role(), journey.prior_recording(), true)
 	_begin_run_reactions(true, {}, journey.prior_recording())
@@ -2106,6 +2110,7 @@ func _reset_live(resume_draft: bool = false) -> bool:
 		_fresh_live = {}
 		_show_error(journey.last_error)
 		return false
+	_hush()
 	sim = live
 	_fresh_live = _live_fingerprint(sim) if not resume_draft and online_session == null and journey.has_method("is_live_simulation") else {}
 	_begin_sound_turn()
@@ -2143,7 +2148,7 @@ func _start_play() -> void:
 	mode = "play"
 	ability_turn.ability_press = null
 	play_chat.chat_press = null
-	play_chat.chat().clear()
+	if Journey.tick_of(sim) == 0: play_chat.chat().clear()
 	# A bar left open by the turn before (a retry) closes with it, with its "Replying to" mark.
 	play_chat.close_picker()
 	ability_turn.sleep_due = false
@@ -2405,7 +2410,7 @@ func advance_input(input: Dictionary) -> void:
 	ability_turn.note_sleep(state)
 	play_chat.chat().note_state(state)
 	play_chat.typed_note(state)
-	if mode == "replay": level_talk.replay_step(int(state.tick))
+	if mode == "replay": level_talk.replayed(int(state.tick))
 	elif mode == "play" and not state.finished: level_talk.step(state, input)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
@@ -2530,6 +2535,9 @@ func _wait() -> RefCounted:
 	memory_wait.world = world
 	memory_wait.soundscape = soundscape
 	if not memory_wait.present_state.is_valid():
+		memory_wait.skipped.connect(func() -> void:
+			_hush()
+			level_talk.clear())
 		memory_wait.present_state = func(state: Dictionary, immediate: bool) -> void: world.present(_replay_badges(state) if mode in ["replay", "watch"] or (mode == "bloom" and _completion_is_replay) else state, immediate)
 	return memory_wait
 
@@ -2907,7 +2915,13 @@ func _run_player() -> RefCounted:
 	run_player.hud = hud
 	run_player.soundscape = soundscape
 	run_player.settings = settings
+	run_player.avoid = play_chat.controls_in_the_way
 	return run_player
+
+## The faces and chat lines still up over the pips go with their turn: it was skipped, or another one starts.
+func _hush() -> void:
+	run_player.clear()
+	play_chat.chat().clear()
 
 ## Solo always; in a room only while its server takes them (run_reactions_supported).
 func _run_reactions_available() -> bool:
@@ -3406,6 +3420,7 @@ func _start_replay(recording: Dictionary, start: Dictionary, source: Dictionary)
 		return
 	_begin_sound_turn()
 	_begin_memory_wait(str(recording.role), source)
+	if not _continue_replay_context: _hush()
 	_begin_run_reactions(false, recording, source)
 	level_talk.replaying(recording)
 	sim.catch_assistance = bool(recording.get("catch_assistance", true))
@@ -4240,7 +4255,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	ability_turn.advance_ability_bursts(delta)
+	PlaybackPace.hold(world, mode == "paused")
+	ability_turn.advance_ability_bursts(delta * PlaybackPace.of(world))
 	if _controls_due: _finish_ready_due()
 	_service_world_cover()
 	_poll_prefetch()

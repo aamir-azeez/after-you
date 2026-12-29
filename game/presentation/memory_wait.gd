@@ -109,6 +109,8 @@ var _replaying := false
 var _replay_end := 0
 ## Skip to end is under way (see skip_tick).
 var skipping := false
+## Skip to end has begun, or goes on: what the turn had said and shown goes at once.
+signal skipped
 ## The player's Always skip waits: the screen presses its own Skip to end as
 ## soon as a live wait is under way (auto_skip_due). Set by the screen.
 var auto_skip := false
@@ -353,10 +355,14 @@ func playback_tick(sim: RefCounted, sounds: Callable, advance: Callable, held: b
 ## FAST_FORWARD_TICKS of them, at least one. `playing` says the turn still runs.
 func fast_forward_tick(advance: Callable, playing: Callable) -> void:
 	var started: int = clock_usec.call()
-	for index in range(FAST_FORWARD_TICKS):
-		if not has_ticks() or not playing.call(): return
-		if index > 0 and clock_usec.call() - started > step_budget_usec: return
+	var pace: RefCounted = world.pace if is_instance_valid(world) and "pace" in world else null
+	if pace != null: pace.shown(FAST_FORWARD_TICKS)
+	var shown := 0
+	while shown < FAST_FORWARD_TICKS and has_ticks() and playing.call() and (shown == 0 or clock_usec.call() - started <= step_budget_usec):
 		advance.call(STILL_INPUT)
+		shown += 1
+	# As many as there was time for.
+	if pace != null: pace.shown(shown)
 
 ## One physics tick of Skip to end: steps the memory silently (cue identities
 ## still advance) until this rendered frame has spent skip_budget_usec on it,
@@ -370,6 +376,7 @@ func skip_tick(sim: RefCounted, sounds: Callable, advance: Callable) -> Dictiona
 	if frame != _skip_frame:
 		_skip_frame = frame
 		_skip_spent_usec = 0
+	if skipping: skipped.emit()
 	var last := last_waiting_tick()
 	var state: Dictionary = {}
 	while skipping and has_ticks() and _tick < last and not bool(sim.get("finished")) and str(sim.get("error")).is_empty():

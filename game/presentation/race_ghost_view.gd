@@ -12,6 +12,7 @@ extends Node
 ## The pip moves only when the live turn's tick moves (at_tick), and eases there
 ## each frame as the world's own pips do; no simulation runs here.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const PlaybackPace = preload("res://presentation/playback_pace.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
@@ -38,6 +39,7 @@ var spirit: Node3D
 var name_badge: Label3D
 var _track: Dictionary = {}
 var _target := Vector3.ZERO
+var _world: Node3D
 var _tick := 0
 var _color := FIRST_PIP
 var _reduced := false
@@ -62,6 +64,7 @@ func show_track(world: Node3D, track: Dictionary, timer: Control, duration_ticks
 	spirit.name = "RaceGhost"
 	spirit.wear(track.get("look", {}))
 	(beside as Node3D).get_parent().add_child(spirit)
+	_world = world
 	_veil(spirit, _color)
 	name_badge = Badges.make(spirit)
 	name_badge.name = "RaceGhostName"
@@ -109,6 +112,7 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(spirit): return
+	delta *= PlaybackPace.of(_world)
 	var previous := spirit.position
 	spirit.travel_target = _target
 	spirit.position = previous.lerp(_target, minf(delta * 14.0, 1.0))

@@ -31,6 +31,8 @@ var world: Node
 var hud: Control
 var soundscape: Node
 var settings: Dictionary = {}
+## Callable() -> Array of Rect2 in the HUD's space a bubble stays clear of (the screen's buttons).
+var avoid: Callable
 ## The live turn's own track, and the slot of the spirit it belongs to.
 var live := Track.new()
 var live_slot := ""
@@ -39,13 +41,23 @@ var live_slot := ""
 var actor_keys: Dictionary = {}
 ## Recorded turns being played: {slot, track, cursor, caption, from}.
 var _runs: Array = []
+## The bubble over each pip: a new one takes its place.
+var _shown: Dictionary = {}
 
-## A turn starts on tick zero: what was recorded or played before is dropped.
+## A turn starts on tick zero: what was recorded or played before is dropped. A bubble still up stays over a hand-off;
+## clear() takes it down.
 ## `slot` is the live spirit's ("p0" or "p1"), or "" when nothing is played live.
 func begin(slot: String = "") -> void:
 	live = Track.new()
 	live_slot = slot
 	_runs.clear()
+
+## No bubble is left up: the replay was skipped or closed, or another turn starts. `slot`: only that pip's.
+func clear(slot: String = "") -> void:
+	for key: String in (_shown.keys() if slot.is_empty() else [slot]):
+		var bubble: Variant = _shown.get(key)
+		if is_instance_valid(bubble): (bubble as Node).queue_free()
+		_shown.erase(key)
 
 ## A recorded turn (its `player_slot` names its spirit) plays `track` back as the
 ## turn is stepped. `caption` goes over each bubble (a friend's turn). `from`:
@@ -86,17 +98,18 @@ func show_reaction(slot: String, track: Array, index: int, caption: String = "")
 	var face := str(track[index].get("id", ""))
 	if not Catalog.is_face(face) or not is_instance_valid(world): return
 	var actors: Variant = world.get("actors")
-	show_on(actors.get(actor_keys.get(slot, slot)) if actors is Dictionary else null, world.get("camera"), hud, face, str(Look.SLOT_COLOR_NAMES.get(slot, "peach")), settings, caption)
+	clear(slot)
+	_shown[slot] = show_on(actors.get(actor_keys.get(slot, slot)) if actors is Dictionary else null, world.get("camera"), hud, face, str(Look.SLOT_COLOR_NAMES.get(slot, "peach")), settings, caption, world, avoid)
 	if is_instance_valid(soundscape) and soundscape.has_method("play_run_reaction"): soundscape.play_run_reaction(slot, track, index)
 
 ## A reaction on one spirit: its face for FACE_SECONDS and the bubble just above
-## its name, following it.
-static func show_on(actor: Variant, camera: Variant, hud: Control, face: String, color: String, settings: Dictionary, caption: String = "") -> void:
-	if not Catalog.is_face(face) or not is_instance_valid(actor) or not actor is Node3D: return
+## its name, following it, at the pace of `world`'s replay and clear of `avoid`.
+static func show_on(actor: Variant, camera: Variant, hud: Control, face: String, color: String, settings: Dictionary, caption: String = "", world: Node = null, avoid: Callable = Callable()) -> Control:
+	if not Catalog.is_face(face) or not is_instance_valid(actor) or not actor is Node3D: return null
 	if actor.has_method("show_expression"): actor.show_expression(Catalog.spirit_expression(face), Track.FACE_SECONDS)
-	if camera is Camera3D and is_instance_valid(camera) and is_instance_valid(hud):
-		var at: Variant = EndReactions.point_above(camera, actor, hud, BUBBLE_HEIGHT)
-		if at is Vector2:
-			var refs := [weakref(camera), weakref(actor), weakref(hud)]
-			var follow := func() -> Variant: return EndReactions.point_above(refs[0], refs[1], refs[2], BUBBLE_HEIGHT)
-			EndReactions.pop(hud, at, face, color, settings, Track.BUBBLE_SECONDS, follow, caption)
+	if not is_instance_valid(camera) or not camera is Camera3D or not is_instance_valid(hud): return null
+	var at: Variant = EndReactions.point_above(camera, actor, hud, BUBBLE_HEIGHT)
+	if not at is Vector2: return null
+	var refs := [weakref(camera), weakref(actor), weakref(hud)]
+	var follow := func() -> Variant: return EndReactions.point_above(refs[0], refs[1], refs[2], BUBBLE_HEIGHT)
+	return EndReactions.pop(hud, at, face, color, settings, Track.BUBBLE_SECONDS, follow, caption, world, avoid)

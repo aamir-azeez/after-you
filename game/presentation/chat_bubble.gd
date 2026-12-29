@@ -3,12 +3,13 @@ extends Control
 ## (kit/label_bubble.gd), Nunito ink, and a dot in the sender's pip colour so the
 ## player sees whose line it is. The one bubble component: over a pip in a level
 ## (pop, following the pip) and by the status in the room list (tail to the left,
-## drawn once). Presentation only; its pop is a short scale tween that Reduce motion
+## drawn once). Presentation only; its pop is a short scale up that Reduce motion
 ## skips, and nothing runs per frame except a following bubble.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const Art = preload("res://presentation/empty_state_art.gd")
 const LongPress = preload("res://presentation/long_press.gd")
+const BubbleLife = preload("res://presentation/kit/bubble_life.gd")
 var _font: FontVariation
 const SCRIPT_PATH := "res://presentation/chat_bubble.gd"
 const FILL := Color("fff6e2")
@@ -20,6 +21,8 @@ const TAIL_LEFT := 2
 ## Under what it speaks of (a line on a row of its own under the friend's avatar): the tail on the top edge, over the avatar.
 const TAIL_UP := 3
 const POP_SECONDS := 0.22
+## A bubble you answered stays this much longer.
+const ANSWERED_SECONDS := 1.5
 ## A following bubble's process priority: after every camera writer (end_reactions.gd FOLLOW_PRIORITY).
 const FOLLOW_PRIORITY := 200
 ## How far over a pip's feet a level bubble's tail points (just above the face bubble's, so the two do not stack).
@@ -34,6 +37,8 @@ var color := "peach"
 var tail := TAIL_DOWN
 var font_size := 26
 var follow: Callable
+## How long a bubble over a pip stays (kit/bubble_life.gd), in its own seconds at any replay speed: words take as long to read.
+var life: BubbleLife
 ## A friend's typed line you can answer: a small reply arrow ends the bubble and a tap on the bubble emits `tapped`, a long press `held`.
 var replyable := false
 ## The bubble being answered: a gold ring around it (board 1c) while the reply field is open.
@@ -292,12 +297,21 @@ func _draw_reply(body: Rect2) -> void:
 
 func _ready() -> void:
 	process_priority = FOLLOW_PRIORITY
-	set_process(follow.is_valid())
+	set_process(follow.is_valid() or life != null)
 
-func _process(_delta: float) -> void:
-	var at: Variant = follow.call() if follow.is_valid() else null
-	if at is Vector2: position = (at as Vector2) - Vector2(size.x * 0.5, 0.0 if tail == TAIL_UP else size.y)
-	else: visible = false
+func _process(delta: float) -> void:
+	if life != null and not life.advance(self, delta): return
+	if not follow.is_valid(): return
+	var at: Variant = follow.call()
+	# Behind the camera it hides, and comes back with its pip.
+	visible = at is Vector2
+	if visible: position = (at as Vector2) - Vector2(size.x * 0.5, 0.0 if tail == TAIL_UP else size.y)
+
+## Stays up while its reply is written (on), then goes a little after (off).
+func keep(on: bool) -> void:
+	if life == null: return
+	if on: life.kept = true
+	else: life.let_go(ANSWERED_SECONDS)
 
 ## A level bubble over `parent` (the HUD), its tail's tip at `at`, following `follow`
 ## (Callable() -> Vector2 or null, as EndReactions.point_above) while it lives:
@@ -311,18 +325,12 @@ static func pop(parent: Control, at: Vector2, line: String, spirit_color: String
 		if on_reply.is_valid(): bubble.tapped.connect(on_reply)
 		if on_hold.is_valid(): bubble.held.connect(on_hold)
 	bubble.follow = follow_point
+	var from := 1.0 if bool(settings.get("reduced_motion", false)) else 0.5
+	bubble.life = BubbleLife.new(hold, from, POP_SECONDS)
+	bubble.scale = Vector2.ONE * from
 	parent.add_child(bubble)
 	# In the tree: outside it a control never gets narrower than it was.
 	bubble._keep_size = true
 	bubble.fit_width(clampf(parent.size.x - 16.0, 240.0, LEVEL_WIDTH))
 	bubble.position = at - Vector2(bubble.size.x * 0.5, bubble.size.y)
-	var animate := not bool(settings.get("reduced_motion", false))
-	if animate:
-		bubble.scale = Vector2(0.5, 0.5)
-		bubble.create_tween().tween_property(bubble, "scale", Vector2.ONE, POP_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var fade := bubble.create_tween()
-	fade.tween_interval(hold)
-	fade.tween_property(bubble, "modulate:a", 0.0, 0.3)
-	fade.tween_callback(bubble.queue_free)
-	bubble.set_meta("fade", fade)
 	return bubble

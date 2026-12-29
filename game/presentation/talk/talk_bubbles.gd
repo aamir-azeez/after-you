@@ -7,6 +7,7 @@ const TalkShot = preload("res://presentation/talk/talk_shot.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
+const PlaybackPace = preload("res://presentation/playback_pace.gd")
 ## Over a pip the line starts above its name, where a friend's chat does.
 ## A line stays its own length, and this much longer, and a little more for each letter.
 const AFTER := 1.1
@@ -15,6 +16,9 @@ const PER_LETTER := 0.03
 ## for a longer line.
 const WRAP := 1.0
 const WRAP_PER_LETTER := 0.015
+## A bubble keeps its own seconds at any replay speed, so while Fast-forward is held the turn runs on under it. A replayed line
+## still waiting this many of the turn's seconds behind it is too late to say.
+const LATE := 0.5
 ## The last bubble of `talk` is gone.
 signal over(talk: String)
 
@@ -60,7 +64,7 @@ func add(who: String, text: String, mood: String, talk: String, cue := "", liste
 			if _queue[index].replayed and _queue[index].talk != _up.get("talk"):
 				at = index
 				break
-	_queue.insert(at, {"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue, "listeners": listeners, "does": does, "louder": louder, "to": to, "replayed": replayed})
+	_queue.insert(at, {"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue, "listeners": listeners, "does": does, "louder": louder, "to": to, "replayed": replayed, "behind": 0.0})
 
 ## Drops the replayed talks not begun yet.
 func drop_waiting() -> void:
@@ -100,6 +104,9 @@ func show_next() -> void:
 		bubble.words.visible_characters = 0
 		# Not up before its first word.
 		bubble.follow = func() -> Variant: return EndReactions.point_above(layer.get_viewport().get_camera_3d(), stands, layer, tall) if is_instance_valid(stands) and is_instance_valid(layer) and float(next.age) >= 0.0 else null
+		bubble.world = world
+		bubble.spot = func() -> Variant: return stands.global_position + Vector3(0, tall, 0) if is_instance_valid(stands) and stands.is_inside_tree() else null
+		bubble.seen = func(point: Vector3) -> Variant: return EndReactions.seen_at(layer.get_viewport().get_camera_3d(), point, layer)
 		layer.add_child(bubble)
 		next.bubble = bubble
 		# A sound is not said, so whoever makes it goes on with what they were doing ("*CRUNCH*" mid bite).
@@ -189,6 +196,8 @@ func _settle() -> void:
 func advance(delta: float) -> void:
 	_place_skip()
 	if _up.is_empty(): return
+	var ahead := delta * (PlaybackPace.of(world) - 1.0)
+	if ahead > 0.0 and not _queue.is_empty(): _fall_behind(ahead)
 	_up.age += delta
 	var plan: Dictionary = _up.plan
 	var bubble: Variant = _up.get("bubble")
@@ -200,6 +209,12 @@ func advance(delta: float) -> void:
 			if is_instance_valid(soundscape) and soundscape.has_method("say_blip"): soundscape.say_blip(str(Cast.voices(_up.who)[0]), plan.blips[_up.blip], _up.louder)
 			_up.blip += 1
 	if _up.age >= _up.stay: _done()
+
+## The replay ran `seconds` on past what waits.
+func _fall_behind(seconds: float) -> void:
+	for line: Dictionary in _queue:
+		if line.replayed: line.behind += seconds
+	_queue = _queue.filter(func(line: Dictionary) -> bool: return float(line.behind) <= LATE)
 
 ## The bubbles' clock while any is up: it stops with the screen they hang on.
 class Teller extends Node:

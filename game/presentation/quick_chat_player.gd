@@ -12,13 +12,9 @@ extends RefCounted
 const ChatLines = preload("res://core/physical/chat_lines.gd")
 const ChatBubble = preload("res://presentation/chat_bubble.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
+const BubbleSpots = preload("res://presentation/kit/bubble_spots.gd")
 const QuickChat = preload("res://services/quick_chat.gd")
 const Look = preload("res://presentation/spirit_look.gd")
-## How far a bubble steps away from its pip to clear a control, and the most steps, so its tail stays a tail.
-const STEP := 14.0
-const MAX_STEPS := 6
-## How far a bubble slides aside, in its own widths, once straight over and straight under the pip are taken.
-const SLIDES := [-0.25, 0.25, -0.4, 0.4]
 ## The gap between a pip's feet and the bubble under it.
 const UNDER := 6.0
 ## A friend's typed line stays longer than a quick line: long enough to read and tap.
@@ -73,16 +69,8 @@ func show_text(slot: String, text: String, on_reply: Callable = Callable(), on_h
 func answering(slot: String, on: bool) -> void:
 	var bubble: Variant = _shown.get(slot)
 	if not is_instance_valid(bubble): return
-	var fade: Variant = (bubble as Node).get_meta("fade", null)
-	if fade is Tween and fade.is_valid(): fade.kill()
-	(bubble as Control).modulate.a = 1.0
 	(bubble as Control).call("set_glow", on)
-	if on: return
-	var out := (bubble as Control).create_tween()
-	out.tween_interval(1.5)
-	out.tween_property(bubble, "modulate:a", 0.0, 0.3)
-	out.tween_callback((bubble as Node).queue_free)
-	(bubble as Node).set_meta("fade", out)
+	(bubble as Control).call("keep", on)
 
 ## Where the lines on screen are, in the HUD's space.
 func rects() -> Array:
@@ -102,24 +90,22 @@ func _placed(point: Variant, bubble: Variant, head: Variant = null, foot: Varian
 	if not point is Vector2 or not bubble is Control or not is_instance_valid(bubble): return point
 	var chat := bubble as Control
 	var size := Vector2(chat.size.x, chat.call("body_height"))
-	var bounds := Rect2(Vector2.ZERO, hud.size).grow(-8.0)
+	var bounds := Rect2(Vector2.ZERO, hud.size).grow(-BubbleSpots.EDGE)
 	var speaker: Vector2 = point
 	var over := clampf(speaker.y, bounds.position.y + size.y, bounds.end.y)
 	var controls: Array = avoid.call() if avoid.is_valid() else []
 	var others: Array = clear_of.call(str(bubble.get_meta("slot", ""))) if clear_of.is_valid() else []
 	# Straight over, unless the screen's edge would press the bubble down on the speaker's own head.
-	var above := _column(speaker.x, over, -STEP, size, bounds) if not head is Vector2 or over <= maxf((head as Vector2).y, speaker.y) else []
-	var under := _column(speaker.x, (foot as Vector2).y + UNDER + size.y, STEP, size, bounds) if foot is Vector2 else []
+	var above := BubbleSpots.column(speaker.x, over, -BubbleSpots.STEP, size, bounds) if not head is Vector2 or over <= maxf((head as Vector2).y, speaker.y) else []
+	var under := BubbleSpots.column(speaker.x, (foot as Vector2).y + UNDER + size.y, BubbleSpots.STEP, size, bounds) if foot is Vector2 else []
 	# One already under its pip goes back over it only when it fits there as it is, so it never flips to and fro.
 	var straight := above.slice(0, 1) + under + above.slice(1) if chat.get("tail") == ChatBubble.TAIL_UP else above + under
-	var found: Variant = _free_spot(straight, controls + others)
+	var found: Variant = BubbleSpots.first_free(straight, controls + others)
 	if found == null:
-		var aside: Array = []
-		for slide: float in SLIDES:
-			for spot: Rect2 in straight: aside.append(_inside(spot.position.x + slide * size.x, spot.position.y, size, bounds))
-		found = _free_spot(aside, controls + others)
-		if found == null: found = _free_spot(straight + aside + _column(speaker.x, over, STEP, size, bounds, MAX_STEPS * 2), controls)
-	var body: Rect2 = found if found != null else _inside(speaker.x - size.x * 0.5, over - size.y, size, bounds)
+		var aside := BubbleSpots.aside(straight, size, bounds)
+		found = BubbleSpots.first_free(aside, controls + others)
+		if found == null: found = BubbleSpots.first_free(straight + aside + BubbleSpots.column(speaker.x, over, BubbleSpots.STEP, size, bounds, BubbleSpots.MAX_STEPS * 2), controls)
+	var body: Rect2 = found if found != null else BubbleSpots.inside(speaker.x - size.x * 0.5, over - size.y, size, bounds)
 	var below: bool = foot is Vector2 and body.position.y >= (foot as Vector2).y
 	chat.call("set_tail", ChatBubble.TAIL_UP if below else ChatBubble.TAIL_DOWN)
 	# Lifted or slid aside: the tail stretches to the speaker, so the line never reads as another pip's, and stays on the screen.
@@ -135,22 +121,3 @@ func _placed(point: Variant, bubble: Variant, head: Variant = null, foot: Varian
 	reach = minf(reach, hud.size.y - body.end.y)
 	chat.call("set_pointer", reach, lean)
 	return Vector2(middle, body.end.y + reach)
-
-## The first of `spots` that touches nothing in `blocked`, or null.
-static func _free_spot(spots: Array, blocked: Array) -> Variant:
-	for spot: Rect2 in spots:
-		if not blocked.any(func(rect: Rect2) -> bool: return rect.intersects(spot)): return spot
-	return null
-
-## The bodies of `size` standing on `bottom` and on up to `steps` steps of `step` from it, over or under `x`, that are inside
-## the screen from top to bottom.
-static func _column(x: float, bottom: float, step: float, size: Vector2, bounds: Rect2, steps: int = MAX_STEPS) -> Array:
-	var spots: Array = []
-	for index in range(steps + 1):
-		var top := bottom + step * index - size.y
-		if top >= bounds.position.y - 0.5 and top + size.y <= bounds.end.y + 0.5: spots.append(_inside(x - size.x * 0.5, top, size, bounds))
-	return spots
-
-## A body of `size` at `left`, `top`, moved sideways into the screen.
-static func _inside(left: float, top: float, size: Vector2, bounds: Rect2) -> Rect2:
-	return Rect2(Vector2(clampf(left, bounds.position.x, maxf(bounds.position.x, bounds.end.x - size.x)), top), size)

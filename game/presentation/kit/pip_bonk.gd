@@ -55,10 +55,11 @@ func forget() -> void:
 func present(state: Dictionary, immediate: bool) -> void:
 	var tick := int(state.get("tick", -1))
 	if tick == _tick: return
-	_tick = tick
 	if immediate:
-		_stop_leaning()
+		end()
+		_tick = tick
 		return
+	_tick = tick
 	for event: Variant in state.get("events", []):
 		if str(event).begins_with(EVENT):
 			var slot := str(event).get_slice(":", 2)

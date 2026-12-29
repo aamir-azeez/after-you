@@ -44,6 +44,8 @@ const BackLayers = preload("res://presentation/back_layers.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Store = preload("res://services/end_reaction_store.gd")
+const BubbleLife = preload("res://presentation/kit/bubble_life.gd")
+const BubbleSpots = preload("res://presentation/kit/bubble_spots.gd")
 const FacePacks = preload("res://services/face_packs.gd")
 const Art = preload("res://presentation/empty_state_art.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -62,6 +64,9 @@ const FOLLOW_PRIORITY := 200
 const COMPACT := 0.8
 const CELL_SIZE := Vector2(98, 94)
 const POP_SECONDS := 0.28
+const POP_FROM := 0.4
+## The room a caption takes over its bubble.
+const CAPTION_ROOM := 24.0
 ## Taps closer than this make one sound.
 const SOUND_GUARD_MS := 250
 const PAPER := Color("f6f1e1")
@@ -127,20 +132,23 @@ static func _status_above(container: Node) -> Label:
 ## `follow`, when given, is Callable() -> Variant: the tip's point each frame
 ## while the bubble lives (a spirit the camera still moves past), or null to
 ## stay put. Only these short-lived bubbles do anything per frame. `caption`, when
-## given, is a small line over the bubble (PlayerCopy.RUN_REACTIONS_MEMORY).
-static func pop(parent: Node, at: Vector2, face: String, color: String, settings: Dictionary = {}, hold: float = 1.6, follow: Callable = Callable(), caption: String = "") -> Control:
+## given, is a small line over the bubble (PlayerCopy.RUN_REACTIONS_MEMORY). `world`,
+## when given, is the one whose replay set it off: the bubble lives at that replay's
+## pace (playback_pace.gd). `avoid` is Callable() -> Array of Rect2 in the parent's
+## space it stays clear of (the screen's buttons).
+static func pop(parent: Node, at: Vector2, face: String, color: String, settings: Dictionary = {}, hold: float = 1.6, follow: Callable = Callable(), caption: String = "", world: Node = null, avoid: Callable = Callable()) -> Control:
 	if not is_instance_valid(parent) or not Store.is_face(face): return null
 	var bubble := Bubble.new(face, color)
-	if not caption.is_empty(): bubble.add_child(_bubble_caption(caption))
+	if not caption.is_empty():
+		bubble.add_child(_bubble_caption(caption))
+		bubble.headroom = CAPTION_ROOM
 	bubble.position = at - Vector2(BUBBLE_SIZE.x * 0.5, BUBBLE_SIZE.y)
 	bubble.follow = follow
-	bubble.set_process(follow.is_valid())
+	bubble.avoid = avoid
+	var from := 1.0 if bool(settings.get("reduced_motion", false)) else POP_FROM
+	bubble.life = BubbleLife.new(hold, from, POP_SECONDS, world)
+	bubble.scale = Vector2.ONE * from
 	parent.add_child(bubble)
-	bubble.show_face(face, not bool(settings.get("reduced_motion", false)))
-	var fade := bubble.create_tween()
-	fade.tween_interval(hold)
-	fade.tween_property(bubble, "modulate:a", 0.0, 0.3)
-	fade.tween_callback(bubble.queue_free)
 	return bubble
 
 static func _bubble_caption(text: String) -> Label:
@@ -154,7 +162,7 @@ static func _bubble_caption(text: String) -> Label:
 	label.add_theme_color_override("font_outline_color", ControlTheme.INK)
 	label.add_theme_constant_override("outline_size", 6)
 	# Centred over the bubble, whatever its width.
-	label.position = Vector2(BUBBLE_SIZE.x * 0.5 - 80.0, -24.0)
+	label.position = Vector2(BUBBLE_SIZE.x * 0.5 - 80.0, -CAPTION_ROOM)
 	label.size = Vector2(160, 22)
 	return label
 
@@ -166,9 +174,12 @@ static func point_above(camera_ref: Variant, actor_ref: Variant, hud_ref: Varian
 	var actor: Variant = actor_ref.get_ref() if actor_ref is WeakRef else actor_ref
 	var hud: Variant = hud_ref.get_ref() if hud_ref is WeakRef else hud_ref
 	if not camera is Camera3D or not actor is Node3D or not hud is Control or not (actor as Node3D).is_inside_tree() or not (camera as Camera3D).is_inside_tree(): return null
-	var point := (actor as Node3D).global_position + Vector3(0, height, 0)
-	if (camera as Camera3D).is_position_behind(point): return null
-	return (hud as Control).get_global_transform_with_canvas().affine_inverse() * (camera as Camera3D).unproject_position(point)
+	return seen_at(camera, (actor as Node3D).global_position + Vector3(0, height, 0), hud)
+
+## A point of the world as `hud` shows it, or null behind the camera.
+static func seen_at(camera: Camera3D, point: Vector3, hud: Control) -> Variant:
+	if camera.is_position_behind(point): return null
+	return hud.get_global_transform_with_canvas().affine_inverse() * camera.unproject_position(point)
 
 ## A quiet pill for a list row (Replays): the face and who sent it, like the
 ## try count pills beside it. `accessible` is its screen reader name.
@@ -658,14 +669,36 @@ class Bubble extends Control:
 	var color := "peach"
 	var tail := TAIL_DOWN
 	var follow: Callable
+	## What it stays clear of while it follows, and the room its caption takes over it.
+	var avoid: Callable
+	var headroom := 0.0
+	## How long one on its own stays, null for one on a card.
+	var life: BubbleLife
+	## Where its tail ends, from under its middle: towards its pip while the screen's edge or a button holds the bubble aside.
+	var _lean := Vector2.ZERO
+	const LEAN := Vector2(46, 40)
 	func _ready() -> void:
 		# After camera_exploration (100) adds pinch zoom and pan to the frame,
 		# so the bubble reads the camera the screen will actually show.
 		process_priority = FOLLOW_PRIORITY
-		set_process(follow.is_valid())
-	func _process(_delta: float) -> void:
-		var at: Variant = follow.call() if follow.is_valid() else null
-		if at is Vector2: position = (at as Vector2) - Vector2(size.x * 0.5, size.y)
+		set_process(life != null)
+	func _process(delta: float) -> void:
+		if not life.advance(self, delta) or not follow.is_valid(): return
+		var at: Variant = follow.call()
+		# Behind the camera it hides, and comes back with its pip.
+		visible = at is Vector2
+		if visible: _stand(at)
+	## Over `at`, on the screen and clear of the buttons.
+	func _stand(at: Vector2) -> void:
+		var room := size + Vector2(0, headroom)
+		var body := Rect2(at - Vector2(room.x * 0.5, room.y), room)
+		var parent := get_parent() as Control
+		if parent != null: body = BubbleSpots.over(at, room, Rect2(Vector2.ZERO, parent.size).grow(-BubbleSpots.EDGE), avoid.call() if avoid.is_valid() else [])
+		position = body.position + Vector2(0, headroom)
+		var lean := (at - Vector2(body.get_center().x, body.end.y)).clamp(Vector2(-LEAN.x, 0), LEAN)
+		if lean.distance_squared_to(_lean) < 0.25: return
+		_lean = lean
+		queue_redraw()
 	func _init(face_id: String, spirit_color: String, factor: float = 1.0) -> void:
 		face = face_id
 		color = spirit_color
@@ -681,7 +714,7 @@ class Bubble extends Control:
 		if not animate or not is_inside_tree():
 			scale = Vector2.ONE
 			return
-		scale = Vector2(0.4, 0.4)
+		scale = Vector2.ONE * POP_FROM
 		var tween := create_tween()
 		tween.tween_property(self, "scale", Vector2.ONE, POP_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	func _draw() -> void:
@@ -702,7 +735,7 @@ class Bubble extends Control:
 				points = PackedVector2Array([Vector2(body.end.x - 1.0, mid - 7.0 * unit), Vector2(size.x - 2.0, mid), Vector2(body.end.x - 1.0, mid + 7.0 * unit)])
 			_:
 				body = Rect2(Vector2(3, 3), Vector2(size.x - 6.0, size.y - 4.0 - reach))
-				points = PackedVector2Array([Vector2(size.x * 0.5 - 8.0 * unit, body.end.y - 1.0), Vector2(size.x * 0.5, size.y - 2.0), Vector2(size.x * 0.5 + 8.0 * unit, body.end.y - 1.0)])
+				points = PackedVector2Array([Vector2(size.x * 0.5 - 8.0 * unit, body.end.y - 1.0), Vector2(size.x * 0.5, size.y - 2.0) + _lean, Vector2(size.x * 0.5 + 8.0 * unit, body.end.y - 1.0)])
 		var rim := ControlTheme.rounded(ControlTheme.CREAM, int(19.0 * unit))
 		draw_style_box(rim, body.grow(2.0))
 		draw_polyline(points, ControlTheme.CREAM, 6.0, true)

@@ -3,6 +3,7 @@ extends Control
 ## This part takes a place by the speaker, clear of everybody and of the controls, stays exactly there on the screen for as long as
 ## the line is up, and takes no touch; how it looks is LOOK, one script to swap for another look.
 const LOOK = preload("res://presentation/talk/talk_bubble_plank.gd")
+const PlaybackPace = preload("res://presentation/playback_pace.gd")
 const POP := 0.24
 const EDGE := 18.0
 ## Standing below its speaker costs this much of the way (px): over the head reads first.
@@ -40,6 +41,12 @@ var _scale := 1.0
 var after := Vector2.INF
 ## Where it is on the screen, INF before it is first seen.
 var stands := Vector2.INF
+## In play: () -> the point of the world its speaker says it from, or null, and (point) -> where the view has that now.
+var spot: Callable
+var seen: Callable
+var _spot := Vector3.INF
+## The world they walk in: its replay may run fast, and they with it.
+var world: Node
 ## Where its tail points.
 var _tip := Vector2.INF
 
@@ -98,7 +105,7 @@ func place(at: Vector2, delta := 0.0) -> void:
 	if stands == Vector2.INF:
 		stands = _first_place(at, box, out.x + size.x * _scale * 0.5, inside)
 		_tip = at
-	else: _tip = at if reduced else _tip.lerp(at, 1.0 - exp(-delta * TURNS))
+	else: _tip = at if reduced else _trail(at, 1.0 - exp(-delta * PlaybackPace.of(world) * TURNS))
 	# A screen that turned or was made smaller still holds it.
 	stands = _within(Rect2(stands, box), inside).position
 	var body := stands + Vector2(out.x, out.y)
@@ -106,6 +113,15 @@ func place(at: Vector2, delta := 0.0) -> void:
 	pivot_offset = Vector2(clampf(tip.x, 0.0, size.x), size.y)
 	position = body - pivot_offset * (1.0 - _scale)
 	_look.point(tip)
+
+## The tail goes `share` of the way after the speaker. It is the speaker it is slow to follow, never the view: a drag, a pinch or
+## a following camera takes it along at once.
+func _trail(at: Vector2, share: float) -> Vector2:
+	var now: Variant = spot.call() if spot.is_valid() else null
+	if not now is Vector3: return _tip.lerp(at, share)
+	_spot = now if _spot == Vector3.INF else _spot.lerp(now, share)
+	var shown: Variant = seen.call(_spot)
+	return shown if shown is Vector2 else at
 
 ## Where the line before it stood, as near there as is free, or else by its speaker's head at `at`. `middle`: how far along it its own middle is.
 func _first_place(at: Vector2, box: Vector2, middle: float, inside: Rect2) -> Vector2:

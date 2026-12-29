@@ -42,6 +42,8 @@ var _kick_seconds := PackedFloat32Array()
 var _kick_gain := PackedFloat32Array()
 var _kick_seed := PackedInt32Array()
 var _kick_next := 0
+## What the shake has the camera off by now.
+var _swayed := Vector3.ZERO
 
 func _init() -> void:
 	_kick_start.resize(BigChange.SLOTS)
@@ -176,6 +178,7 @@ func restore_frame() -> void:
 		camera.h_offset = _frame.h_offset
 		camera.v_offset = _frame.v_offset
 	_frame.clear()
+	_swayed = Vector3.ZERO
 
 func apply_frame() -> void:
 	if not is_instance_valid(camera): return
@@ -191,7 +194,8 @@ func apply_frame() -> void:
 ## A share of the view as shown, so a kick looks the same at every zoom.
 func _apply_sway(view_size: float) -> void:
 	var sway := _sway() * view_size
-	if sway != Vector2.ZERO: camera.position += camera.basis.x * sway.x + camera.basis.y * sway.y
+	_swayed = camera.basis.x * sway.x + camera.basis.y * sway.y
+	camera.position += _swayed
 
 ## Whether the view takes a kick now: explored, or the world running unexplored
 ## (`running`). An ending runs its own shake, and a card or a pause none.
@@ -222,9 +226,12 @@ func _sway() -> Vector2:
 		sum += BigChange.kick(_shake_clock - _kick_start[slot], _kick_seconds[slot], _kick_gain[slot], _kick_seed[slot])
 	return sum.limit_length(float(BigChange.SHAKE.most))
 
-func _clear_kicks() -> void:
+## No shake any more, and the camera back where the view has it (a pause, a card, a jump in the turn).
+func settle() -> void:
 	_kick_seconds.fill(0.0)
 	_kick_gain.fill(0.0)
+	if is_instance_valid(camera) and not _frame.is_empty(): camera.position -= _swayed
+	_swayed = Vector3.ZERO
 
 func apply_pan(target: Camera3D, authored_size: float) -> void:
 	# Translation in the camera plane never changes walking orientation.
@@ -234,7 +241,7 @@ func _process(delta: float) -> void:
 	if manual: return
 	if not is_active():
 		cancel_gesture()
-		if not takes_kicks(): _clear_kicks()
+		if not takes_kicks(): settle()
 		elif shaking() and is_instance_valid(camera):
 			# Not explored: the world's own frame, swayed.
 			restore_frame()

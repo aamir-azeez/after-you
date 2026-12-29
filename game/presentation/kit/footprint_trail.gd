@@ -22,6 +22,7 @@ extends Node3D
 
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
+const PlaybackPace = preload("res://presentation/playback_pace.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const SHADER = preload("res://presentation/kit/footprint.gdshader")
@@ -120,7 +121,7 @@ func _resize(size: int) -> void:
 		_many.set_instance_custom_data(index, Color(NEVER, 0, 0, 0))
 
 func _process(delta: float) -> void:
-	advance(delta)
+	advance(delta * PlaybackPace.of(get_parent()))
 
 ## Moves the clock on `delta` seconds; the fade shows at most TICK_HZ times a
 ## second, and the trail sleeps once every print has gone.

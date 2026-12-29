@@ -123,6 +123,7 @@ const Lively = preload("res://presentation/kit/lively.gd")
 const FarSky = preload("res://presentation/kit/far_sky.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
+const PlaybackPace = preload("res://presentation/playback_pace.gd")
 ## The world's soft contact shadows (kit/contact_shadows.gd).
 var contact_shadows: Node3D
 ## The prints pips leave on the ground (kit/footprint_trail.gd).
@@ -1337,7 +1338,11 @@ func _tell_stick(role: String, actor: SpiritVisual) -> void:
 	if _stick_age < TARGET_HOLD: actor.set_stick(_sticks[role].way, _sticks[role].on)
 	else: actor.set_stick(Vector2.ZERO, false)
 
+## How fast the turn shown here plays. Everything in _process runs at it, but for what goes with words.
+var pace := PlaybackPace.new()
+
 func _process(delta: float) -> void:
+	delta *= pace.now()
 	_fold_static_scenery_once()
 	# A full frame may move anything; the next card settles again.
 	_idle_card_settled=false
@@ -1352,6 +1357,7 @@ func _process(delta: float) -> void:
 		if home_view and home_presentation_owner!=0:
 			continue
 		var actor: SpiritVisual=actors[role]
+		actor.pace=maxf(pace.now(),1.0)
 		if home_view:
 			actor.visible=true
 		var previous := actor.position
@@ -1470,7 +1476,8 @@ func _advance_neighbours(delta: float) -> void:
 	for actor: SpiritVisual in actors.values():
 		if actor.visible: pips.append(actor.global_position)
 	for talker: Node3D in talkers.values():
-		talker.advance(delta, pips, reduced_motion)
+		# Their words and their place's sound go on as ever, however fast the turn plays.
+		talker.advance(delta / maxf(pace.now(), 1.0), pips, reduced_motion)
 		talker.face_to(get_viewport().get_camera_3d())
 
 ## Everything by the path that moves by itself and notices the pips.

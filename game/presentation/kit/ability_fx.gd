@@ -119,6 +119,10 @@ func again(at: Vector3, size: float) -> void:
 	root.visible = true
 	advance(0.0)
 
+## Over at once.
+func end() -> void:
+	if busy: advance(TRAIL_MAX_AGE)
+
 func reduced() -> bool:
 	return _reduced
 

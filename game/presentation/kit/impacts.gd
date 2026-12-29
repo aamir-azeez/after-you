@@ -15,6 +15,7 @@ extends RefCounted
 const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
 const BigChange = preload("res://presentation/kit/big_change.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
+const PlaybackPace = preload("res://presentation/playback_pace.gd")
 
 ## shake: strength of the kick (1 is BigChange.SHAKE.size); seconds: how long it settles; dust: the puff's
 ## size (m, 0 none); squash: how far a body gives (Motion.squash); ms and amplitude: the buzz (0 ms none);
@@ -95,7 +96,11 @@ func clear() -> void:
 ## Start of every present.
 func begin(immediate: bool) -> void:
 	_placing = immediate
-	if immediate: clear()
+	if immediate:
+		clear()
+		# What landed before the jump is over, its dust and its shake too.
+		for puff: RefCounted in _puffs: puff.end()
+		if is_instance_valid(_world.camera_exploration): _world.camera_exploration.settle()
 
 ## Plays `feel` at `spots` (a global point, an Array of them, or null for all round) `strength` strong.
 ## `extra`: "after" (s until it lands), "body" (what gives: pips or things, an Array), "slot" (the pip whose
@@ -250,7 +255,8 @@ func _hit(entry: Dictionary) -> float:
 	strength *= near
 	if near < LEAST: return 0.0
 	if extra.get("shake", true) and _world.big_change_shake and not _world.reduced_motion:
-		rig.kick(strength * float(feel.shake), int(extra.get("seed", 0)), float(extra.get("seconds", feel.seconds)))
+		# A turn that goes quicker shakes as strongly at most, and settles that much sooner; the sway itself keeps its beat.
+		rig.kick(strength * float(feel.shake), int(extra.get("seed", 0)), float(extra.get("seconds", feel.seconds)) / maxf(PlaybackPace.of(_world), 1.0))
 	if extra.get("dust", true) and float(feel.dust) > 0.0:
 		for point: Vector3 in entry.points: _puff(point, float(feel.dust) * lerpf(0.6, 1.0, minf(strength, 1.0)))
 	if not _world.reduced_motion:

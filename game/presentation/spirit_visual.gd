@@ -741,11 +741,15 @@ func _start_wobble() -> void:
 	_wobble=1.0
 	_wobble_ends=false
 
+## How much faster than life `delta` runs (playback_pace.gd), set by the world: what goes with a line's words takes that off again.
+var pace := 1.0
+
 func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, moving: Variant = null) -> void:
 	if delta<=0.0:
 		return
 	_reduced_motion=reduced_motion
-	_reaction_age=minf(_reaction_duration,_reaction_age+delta)
+	var spoken := delta/pace
+	_reaction_age=minf(_reaction_duration,_reaction_age+(spoken if not _feeling.is_empty() and _reaction==_feeling.face else delta))
 	face_art.advance(delta,reduced_motion)
 	if _wearing!=null:
 		_wearing.advance(delta,reduced_motion)
@@ -760,9 +764,9 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	_wake_age=minf(SpiritIdle.WAKE_DURATION,_wake_age+delta)
 	_bump_age=minf(BUMP_DURATION,_bump_age+delta)
 	_bonk_age=minf(BONK_DURATION,_bonk_age+delta)
-	if not _feeling.is_empty(): _advance_feeling(delta)
-	if not _doing.is_empty(): _advance_action(delta)
-	_word+=delta
+	if not _feeling.is_empty(): _advance_feeling(spoken)
+	if not _doing.is_empty(): _advance_action(spoken)
+	_word+=spoken
 	_teeter_age=minf(TEETER_DURATION,_teeter_age+delta)
 	if _wobble_ends:
 		_wobble=move_toward(_wobble,0.0,delta/WOBBLE_LETS_GO)

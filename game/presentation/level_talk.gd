@@ -40,6 +40,7 @@ const EndingWay = preload("res://services/ending_way.gd")
 const WaitFraming = preload("res://presentation/wait_framing.gd")
 const BadgeLabel = preload("res://presentation/kit/badge_label.gd")
 const TalkBubbles = preload("res://presentation/talk/talk_bubbles.gd")
+const PlaybackPace = preload("res://presentation/playback_pace.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const TalkCorner = preload("res://presentation/talk/talk_corner.gd")
 const SoundWord = preload("res://presentation/talk/sound_word.gd")
@@ -465,7 +466,7 @@ func _skips(tick: int, at: int, state: Dictionary) -> bool:
 	_hushed = true
 	bubbles.clear()
 	while not _again.is_empty() and int(_again[0][0]) <= at: _again.pop_front()
-	_theirs.rest(state)
+	if _theirs != null: _theirs.rest(state)
 	return true
 
 ## The watched turn is over and the live one takes over, with what is up. `whole`: nothing of it is left to play beside.
@@ -527,14 +528,17 @@ func _their_due(line: Dictionary) -> void:
 		if _heard.has(talk) or not _watching and _shown.has(talk): return
 		_heard[talk] = true
 		if not _noted: _found.append([int(host.sim.get("tick")) + (0 if _watching else _from) if host.sim != null else 0, talk])
-	# Held fast, lines come quicker than they are read: only the newest waits.
-	if host.controls.has_method("fast_forward_held") and host.controls.fast_forward_held(): bubbles.drop_waiting()
 	var came := _came
 	_came = _their_slot
+	_say_replayed(line)
+	_came = came
+
+## A line of a turn that plays back. Held fast, lines come quicker than they are read: only the newest waits.
+func _say_replayed(line: Dictionary) -> void:
+	if PlaybackPace.of(host.world) > 1.0: bubbles.drop_waiting()
 	bubbles.replayed = true
 	_say(line)
 	bubbles.replayed = false
-	_came = came
 
 ## A friend's turn with no note keeps what its replay said, once all of it was shown.
 func _keep_theirs() -> void:
@@ -547,6 +551,7 @@ func replaying(recording: Dictionary) -> void:
 	_away = true
 	_theirs = null
 	_alongside = false
+	_last = 0
 	_live = str(host.sim.get("active_slot"))
 	_cast()
 	_replay(str(recording.get("recording_hash", "")))
@@ -559,12 +564,16 @@ func _replay(recording_hash: String) -> void:
 	_tempers = note.tempers
 	_me = note.me
 
+## One tick of the saved turn as it plays again.
+func replayed(tick: int) -> void:
+	if not _skips(tick, tick, {}): replay_step(tick)
+
 func replay_step(tick: int) -> void:
 	while not _again.is_empty() and int(_again[0][0]) <= tick:
 		var lines := cues.talk(str(_again.pop_front()[1]))
 		if lines.is_empty() or TalkCues.full(lines[0]): continue
 		if _theirs != null: _their_due(lines[0])
-		else: _say(lines[0])
+		else: _say_replayed(lines[0])
 
 ## What the finished turn had said over it, for keep().
 func said() -> Array:

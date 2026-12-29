@@ -25,6 +25,7 @@ const ReplayDeck = preload("res://presentation/replay_deck.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
+const PlaybackPace = preload("res://presentation/playback_pace.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
 const Typed = preload("res://services/typed_values.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
@@ -233,6 +234,8 @@ func _prepare_replay() -> void:
 	run_player.hud = controls.hud
 	run_player.soundscape = soundscape
 	run_player.settings = settings
+	run_player.avoid = _chat_avoid
+	memory_wait.skipped.connect(_hush)
 	replay_chat.bubbles.world = world
 	replay_chat.bubbles.hud = controls.hud
 	replay_chat.bubbles.settings = settings
@@ -385,12 +388,17 @@ func _start_part() -> void:
 	# Carry-over turns: the friend's turn goes on from where this one took it over.
 	run_player.play(memory, _track(tracks, memory), "", int(watched.get(OpenTurns.HANDOFF_TICK, 0)))
 	_plan_ends(turns, index, stretches)
-	if _stretch == 0: replay_chat.clear()
+	if _stretch == 0: _hush()
 	replay_chat.begin(turns, index, int(pair.stage_index) == 0 and int(pair.get("branch", 0)) == 0)
 	cursor = 0
 	_tick_time = 0.0
 	memory_wait.show(sim.snapshot(), true)
 	_resume()
+
+## The faces and chat lines still up over the pips go with their turn: it was skipped, or another one starts.
+func _hush() -> void:
+	run_player.clear()
+	replay_chat.clear()
 
 ## A turn's reactions made during the run.
 func _track(kept: RunReactionStore, turn: Dictionary) -> Array:
@@ -570,6 +578,7 @@ func _show_finished() -> void:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(world): world.set_process(not backgrounded and mode in ["replay", "bloom"])
+	PlaybackPace.hold(world, mode in ["paused", "safety"])
 	if not backgrounded and mode in ["replay", "bloom"]: memory_wait.advance(delta)
 	if not _current():
 		if mode != "error": identity_invalidated()

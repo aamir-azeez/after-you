@@ -307,6 +307,7 @@ func _label_bubble(values: Array, at: Vector3, parent: Node3D, shift: float = 0.
 ## (pause, review, a card), and settle under Reduce motion.
 func _process(delta: float) -> void:
 	super._process(delta)
+	delta *= pace.now()
 	_press_swings(delta)
 	_advance_bubbles(delta)
 	_advance_items(delta)
