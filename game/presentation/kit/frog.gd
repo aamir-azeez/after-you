@@ -17,7 +17,7 @@ const PITCH: PackedVector2Array = [Vector2(0, 0), Vector2(0.2, 0.06), Vector2(0.
 const KICK: PackedVector2Array = [Vector2(0, 0), Vector2(0.21, 0), Vector2(0.32, 1), Vector2(0.5, 0.95), Vector2(0.66, 0.4), Vector2(0.76, 0), Vector2(1, 0)]
 const TUCK: PackedVector2Array = [Vector2(0, 0), Vector2(0.22, 0), Vector2(0.36, 0.9), Vector2(0.52, 0.7), Vector2(0.68, -0.6), Vector2(0.78, -0.25), Vector2(0.9, 0), Vector2(1, 0)]
 ## A kicked back leg swings this far back about its hip and stretches this much along itself (hip to foot).
-const KICK_TURN := 1.9
+const KICK_TURN := 2.1
 const KICK_STRETCH := 0.7
 const LEG_WAY := Vector3(0, -0.83, 0.55)
 ## The frog tips about its middle, and rises this much a radian so the low end stays off the ground.
