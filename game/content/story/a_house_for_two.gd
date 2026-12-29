@@ -6,7 +6,7 @@ const DATA := {
 	"props": {"*": [
 		{"kind": "ink_steps", "points": [[-630, 8], [-570, -14], [-500, -24]], "surface": "foyer", "y": 0.8},
 		{"kind": "ink_steps", "points": [[-462, -60], [-438, -150], [-424, -246]], "surface": "foyer", "y": 0.8},
-		{"kind": "story_bit", "model": "story_bits", "part": "small_table", "name": "HouseTable", "nook": true, "size": 0.8, "at": [-342, -224], "surface": "foyer", "anchor": "house_table"},
+		{"kind": "story_bit", "model": "story_bits", "part": "small_table", "name": "HouseTable", "nook": true, "size": 0.8, "at": [-386, -224], "surface": "foyer", "anchor": "house_table"},
 		{"kind": "story_bit", "model": "story_bits", "part": "chair", "name": "StoryChair", "at": [-302, -150], "surface": "foyer", "rot": -14, "nook": true, "anchor": "house_chair"},
 		{"kind": "story_bit", "model": "story_bits", "part": "hill_picture_over", "as_put": true, "name": "HillPicture", "at": [-595, -246], "surface": "foyer", "y": 111, "wall": true, "size": 1.4, "anchor": "house_hill"},
 		# A model of the house by the far goal.
@@ -14,8 +14,8 @@ const DATA := {
 		{"kind": "ink_steps", "points": [[1250, -40], [1330, -90], [1396, -96]], "surface": "sunroom", "y": 0.8},
 	]},
 	"riders": {
-		"saucer": {"on": "HouseTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "saucer"}, "at": [0, 0.4, 0]},
-		"cup": {"on": "HouseTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cup", "name": "StoryCup"}, "at": [0, 0.44, 0]},
+		"saucer": {"on": "HouseTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "saucer"}, "at": [-0.29, 0.4, 0]},
+		"cup": {"on": "HouseTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cup", "name": "StoryCup"}, "at": [-0.29, 0.44, 0]},
 		"model_house": {"on": "ModelTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "model_house"}, "at": [0, 0.42, -0.1]},
 		"model_bell": {"on": "ModelTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "model_bell", "name": "TinyBell"}, "at": [0, 0.42, -0.1]},
 		"model_faces": {"on": "ModelTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "model_faces"}, "at": [0, 0.42, -0.1]},

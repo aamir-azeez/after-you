@@ -3635,14 +3635,20 @@ func _show_completed() -> void:
 		_present_stage_history(definition.stages[-1],start)
 		world.present(sim.snapshot(), true)
 	mode = "complete"
+	# Owed until it is over, so Back to the lobby holds it there and leaving keeps it.
+	if level_talk.left_off(StampBook.waits(_room_id())): ending_flow.owe()
 	if not _solo_replay_only: StampBook.finished(chapter_key, _ending_due, _room_id())
 	# The reward is claimed before the ending, so closing the app during it loses nothing.
 	if _ending_due: _claim_solo_finish()
 	# A chapter finished just now plays its ending first, then its card.
 	# One left in the middle of its ending or its closing talk plays both from the top.
-	# A scene with the talk before it in it plays that itself.
-	if held or not (_ending_due or level_talk.left_off() or ending_flow.owed()): _draw_completed(finished_now and not held)
-	elif ending_flow.has_talk("before_ending"): _play_ending(finished_now)
+	# What is said about the last stage comes first, for whoever did not see that stage end.
+	if held or not (_ending_due or ending_flow.owed()): _draw_completed(finished_now and not held)
+	else: level_talk.stage_over(str(definition.stages[-1].id), _start_finale.bind(finished_now))
+
+## A scene with the talk before it in it plays that itself.
+func _start_finale(finished_now: bool) -> void:
+	if ending_flow.has_talk("before_ending"): _play_ending(finished_now)
 	else: level_talk.before_ending(_play_ending.bind(finished_now))
 
 func _play_ending(finished_now: bool) -> void:
@@ -3671,9 +3677,7 @@ func _go_on_to_finale() -> void:
 	for child: Node in overlay.get_children():
 		overlay.remove_child(child)
 		child.queue_free()
-	# A closing turn still to be watched brings that talk after it.
-	if _ending_due: level_talk.stage_over(str(definition.stages[-1].id), _show_completed)
-	else: _show_completed()
+	_show_completed()
 
 ## A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
 func _claim_solo_finish() -> void:

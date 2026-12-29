@@ -10,6 +10,7 @@ const EndingScene = preload("res://services/ending_scene.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
 const StoryRun = preload("res://tests/story_run.gd")
+const SoundCues = preload("res://services/sound_cues.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const Seats = preload("res://content/story/seats.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
@@ -79,12 +80,15 @@ func _seats() -> void:
 	var at := func(turn: int, lies: String) -> Array: return Seats.pick(spots, {"turn_number": turn, "mechanisms": {"items": {"book": {"spot": lies}}}}).at
 	_same([at.call(1, ""), at.call(2, ""), at.call(3, ""), at.call(2, "desk")], [[2, 0], [3, 0], [2, 0], [1, 0]], "The first spot that fits is the one")
 	_same(Seats.pick([{"at": [1, 0], "turn": 2}], {}), {}, "Nowhere when none fits")
+	_same(Seats.pick(spots, {"turn_number": 2}).at, [3, 0], "An item that isn't about lies nowhere")
 	_same(Seats.pick(Seats.here({"*": {"at": [5, 0]}}, "one"), {}), {"at": [5, 0]}, "One spot is that spot")
 	var waits := [{"at": [1, 0], "until": "open"}, {"at": [2, 0]}]
 	_same([Seats.pick(waits, {}, ["done", "open"]).at, Seats.pick(waits, {}, ["done"]).at, Seats.pick(waits, {}).at], [[1, 0], [2, 0], [2, 0]], "One who waits for a talk stands there until it was had")
 	_check(Seats.same_place(spots[1], spots[2]) and not Seats.same_place(spots[1], spots[3]), "Two spots at one place differ in parts alone")
 
 func _pictures() -> void:
+	var walked := Layer.told({"scenes": [{"trigger": "done", "lines": [{"speaker": "orange"}]}]}, {"walks": {"done": {"blue": [1, 2]}}})
+	_same(walked.scenes[0].lines[0].walk, {"blue": [1, 2]}, "A story's walks begin with the talk")
 	var talk := {"scenes": [{"trigger": "open", "lines": [{"choice": "orange", "options": [{"text": "a", "leads_to": [{"picture": "x"}]}]}, {"picture": "y"}, {"speaker": "elder", "text": ["z"]}]}, {"trigger": "done", "lines": [{"picture": "w"}]}]}
 	var told := Layer.told(talk, {"pictures": {"open": [{}, {"kind": "film", "look": "run"}, {"kind": "window", "look": "lid", "variant": 1}]}})
 	var lines := TalkScript.lines(told)
@@ -175,7 +179,7 @@ func _story(key: String, level: Dictionary, story: Dictionary) -> void:
 		if story.has(scene): _same(EndingScene.check(load("res://content/endings/%s.gd" % story[scene]).DATA), "", "%s's %s plays" % [key, scene])
 	for trigger: String in story.get("pictures", {}):
 		_due(key, level, trigger, TalkScript.cue(trigger).merged(story.get("places", {}).get(trigger, {}), true))
-		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or look.keys() in [["at"], ["mark"]] or str(look.get("kind", "")) == "sound" or (str(look.get("kind", "")) in ["film", "window"] and not str(look.get("look", "")).is_empty()), "%s, %s: a picture is a film or a window" % [key, trigger])
+		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or look.keys() in [["at"], ["mark"]] or (str(look.get("kind", "")) == "sound" and SoundCues.CUES.has(str(look.get("look", "")))) or (str(look.get("kind", "")) in ["film", "window"] and not str(look.get("look", "")).is_empty()), "%s, %s: a picture is a film, a window or a known sound" % [key, trigger])
 
 ## The props of the story that placing left out of the level (content/dressing/placement.gd settle()), as "stage: kind at".
 static func _left_out(key: String, story: Dictionary, stages: Array) -> Array:
@@ -233,7 +237,7 @@ func _words(key: String, level: Dictionary) -> void:
 	var ids: Array = talk.scenes.map(func(scene: Dictionary) -> String: return scene.trigger)
 	for scene: Dictionary in talk.scenes:
 		if not scene.get("asked", false): _due(key, level, scene.trigger, TalkScript.cue(scene.trigger).merged(talk.cues.get(scene.trigger, {}), true))
-	for trigger: String in talk.cues.keys() + story.get("pictures", {}).keys() + story.get("airs", {}).keys(): _check(trigger in ids, "%s has something for a talk there is not: %s" % [key, trigger])
+	for trigger: String in talk.cues.keys() + story.get("pictures", {}).keys() + story.get("airs", {}).keys() + story.get("walks", {}).keys(): _check(trigger in ids, "%s has something for a talk there is not: %s" % [key, trigger])
 	for scene: Dictionary in talk.scenes:
 		for air: Dictionary in story.get("airs", {}).get(scene.trigger, []):
 			for lit: Variant in air.get("lit", []):

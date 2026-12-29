@@ -973,7 +973,7 @@ func _stamp_result(page: CanvasLayer) -> void:
 	var own: Dictionary = page.view.sides[page.view.mine]
 	if not own.finished: return
 	var key: String = page.level_key()
-	StampBook.finished(key, false, str(own.get("room_id", "")))
+	StampBook.finished(key, false, str(own.get("room_id", "")), true)
 	StampLanding.offer(page.root, key, host.get("title_font") as Font, _reduced_motion(), host.get("soundscape") as Node, false, page.shown_rect)
 
 func _reduced_motion() -> bool:

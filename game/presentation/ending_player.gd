@@ -1252,13 +1252,15 @@ func _bring_in(id: String, spec: Dictionary) -> void:
 		known[str(spec.character)] = node
 		_brought[id] = str(spec.character)
 
-## Puts back what the films of a talk left changed for as long as it lasted.
-static func restore_talk_left(tree: SceneTree) -> void:
+## Puts back what the films of a talk left changed for as long as it lasted. `walk`: (pip's slot, where it goes home to) walks
+## a pip there; without it each is sent straight back.
+static func restore_talk_left(tree: SceneTree, walk: Callable = Callable()) -> void:
 	let_go_still(tree)
 	for world: Node in tree.get_nodes_in_group(PERCHED):
 		var homes: Dictionary = world.get_meta(PERCHED)
 		for slot: String in homes:
-			world.actor_targets[slot] = homes[slot].at
+			if walk.is_valid(): walk.call(slot, homes[slot].at)
+			else: world.actor_targets[slot] = homes[slot].at
 			world.actors[slot].ground_shadow.visible = true
 		world.remove_meta(PERCHED)
 		world.remove_from_group(PERCHED)

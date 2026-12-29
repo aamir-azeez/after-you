@@ -1005,6 +1005,10 @@ func _films(setup: Dictionary) -> void:
 	_check(talk.settled == 2 and talk.screened and not flow.playing(), "with its air as it will be, and no word yet")
 	curtain.advance(TalkCurtain.LIFT)
 	_check(not talk.screened, "The talk goes on in the light")
+	host.level_talk.picture_due.emit({"kind": "sound", "look": "raspberry_1"}, func() -> void: over.append("heard"), taken)
+	_check(taken[0] and over.back() != "heard" and flow._heard != null, "A sound picture is heard out before the words go on")
+	flow._heard.custom_step(5.0)
+	_check(over.back() == "heard", "and then they do")
 	lens.current = false
 	lens.free()
 	camera.current = true

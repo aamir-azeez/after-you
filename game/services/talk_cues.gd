@@ -6,6 +6,8 @@ extends RefCounted
 ##   "on": what sets it off, "stage": only in that stage, "turn": only on that turn of the stage, "after": seconds (for
 ##   "still"), "before": an event that makes a "still" line pointless once it has happened, "while": "at_goal" (the live
 ##   pip stands at the lit goal), a true flag of the snapshot, a pad held ("pad:<id>") or an action on offer ("action:take"),
+##   "items": {item: spot}, said only while those carried items lie at those spots,
+##   "either": a "spot" talk the friend's pip sets off too, as its turn plays beside the live one,
 ##   "hook": what to ask the game for before the line (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
 ##   "louder": decibels the voices of a talk in play are up, beside something loud;
 ##   "then": the lines that answer a bubble at once, each a line like any other without an "on".
@@ -28,6 +30,7 @@ extends RefCounted
 const TalkScript = preload("res://services/talk_script.gd")
 const TalkActions = preload("res://services/talk_actions.gd")
 const CastNames = preload("res://services/cast_names.gd")
+const Seats = preload("res://content/story/seats.gd")
 signal line_due(line: Dictionary)
 ## A talk that holds the level is due while the level plays: its id for talk().
 signal talk_due(id: String)
@@ -221,13 +224,20 @@ func step(state: Dictionary) -> void:
 	for index in _cues.size():
 		var cue: Dictionary = _cues[index]
 		if str(cue.on) == "spot":
-			if _there(cue, spot, floor) and (not cue.get("both", false) or _friend_there(cue, state)): _try(index)
+			if _there(cue, spot, floor) and (not cue.get("both", false) or _friend_there(cue, state)) or cue.get("either", false) and _friend_there(cue, state): _try(index)
 		elif str(cue.on) == "still" and _still >= int(float(cue.get("after", 3.0)) * TICK_RATE) and (not cue.has("at") or _there(cue, spot, floor)): _try(index, state)
 
 ## Whether a pip at `spot` on `floor` is where `cue` says.
 static func _there(cue: Dictionary, spot: Vector2i, floor: String) -> bool:
 	if not _on_floor(cue, floor): return false
 	return (cue.at if cue.at[0] is Array else [cue.at]).any(func(at: Array) -> bool: return (spot - Vector2i(int(at[0]), int(at[1]))).length() <= float(cue.get("near", NEAR)))
+
+## Whether the friend's pip, not the live one, is who is at an "either" talk: it speaks as whoever got there. Read from
+## where the pips stand, so a talk taken up again after a pause needs nothing kept.
+func friends(talk_id: String, state: Dictionary) -> bool:
+	var player: Dictionary = state.get("players", {}).get(str(state.get("active_slot", "")), {})
+	var spot := Vector2i(int(player.get("x", 0)), int(player.get("z", 0)))
+	return _cues.any(func(cue: Dictionary) -> bool: return str(cue.get("talk", "")) == talk_id and cue.get("either", false) and not _there(cue, spot, str(player.get("surface_id", ""))) and _friend_there(cue, state))
 
 static func _on_floor(cue: Dictionary, floor: String) -> bool:
 	return not cue.has("surface") or floor in (cue.surface if cue.surface is Array else [cue.surface])
@@ -263,6 +273,7 @@ func _try(index: int, state: Dictionary = {}) -> void:
 	if cue.has("before") and _seen.has(str(cue.before)): return
 	if str(cue.on) not in ["spot", "still"] and not _on_floor(cue, _stands_on): return
 	if cue.has("while") and not _holds(str(cue["while"]), state): return
+	if not Seats.lie(cue.get("items", {}), _rests): return
 	_said[index] = true
 	if not cue.has("talk") or not full(cue):
 		line_due.emit(cue)

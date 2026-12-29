@@ -29,9 +29,13 @@ static func fits(spot: Dictionary, state: Dictionary, ahead: Array = [], had: Ar
 	var turn := int(state.get("turn_number", 1))
 	if turn != int(spot.get("turn", turn)) or turn < int(spot.get("from_turn", 1)): return false
 	var items: Dictionary = state.get("mechanisms", {}).get("items", {})
-	for id: String in spot.get("items", {}):
-		if items.has(id) and str(items[id].get("spot", "")) != str(spot.items[id]): return false
-	return true
+	var rests := {}
+	for id: String in items: rests[id] = str(items[id].get("spot", ""))
+	return lie(spot.get("items", {}), rests)
+
+## Whether each item of `wanted` {item: spot} lies there, by `rests` {item: the spot it is at}; one that isn't about lies nowhere.
+static func lie(wanted: Dictionary, rests: Dictionary) -> bool:
+	return wanted.keys().all(func(id: String) -> bool: return rests.has(id) and str(rests[id]) == str(wanted[id]))
 
 static func same_place(spot: Dictionary, other: Dictionary) -> bool:
 	return ["at", "y", "yaw", "surface", "does", "sound", "carries"].all(func(field: String) -> bool: return spot.get(field) == other.get(field))

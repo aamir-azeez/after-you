@@ -35,9 +35,12 @@ const Session = preload("res://services/relay_online_session.gd")
 const Online = preload("res://tests/test_relay_online.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const TalkScript = preload("res://services/talk_script.gd")
+const StampBook = preload("res://services/stamp_book.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const FOG := "fog-marsh@1"
 const FALLS := "the-falls@1"
+## A level with talks and no ending scene.
+const PLAIN := "first-steps@2"
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
@@ -125,6 +128,7 @@ func _run() -> void:
 		await _room()
 	if with_talk:
 		for confirmed_late: bool in [false, true]: await _room_stage_talk(confirmed_late)
+		await _room_last_talks()
 	print("ENDING PLAY: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -390,12 +394,7 @@ func _room_stage_talk(confirmed_late: bool) -> void:
 		while screen.mode == "turn_wait" and Time.get_ticks_msec() - from < 120000: await process_frame
 		screen.set_process(false)
 	if _check(screen.level_talk.talking() and str(screen.sim.snapshot().stage_id) == done, "room talk: Play brings the talk in its own stage (%s)" % screen.mode):
-		screen.level_talk.run.skip()
-		for _step in 400:
-			if screen.mode != "talk": break
-			screen._process(0.1)
-			if is_instance_valid(screen.level_talk.shot): screen.level_talk.shot._process(0.1)
-			await process_frame
+		await _hear(screen)
 		_check(screen.mode == "play" and str(screen.sim.snapshot().stage_id) != done and int(screen.sim.tick) == 0, "room talk: then the next stage starts (%s)" % screen.mode)
 		_check(_stage_marks(screen).is_empty(), "room talk: had, nothing of it is kept (%s)" % str(_stage_marks(screen)))
 		# One a turn that is no longer where the room stands owed goes too.
@@ -408,6 +407,81 @@ func _room_stage_talk(confirmed_late: bool) -> void:
 	await _close(screen)
 	TalkScript.folder = TalkScript.FOLDER
 	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+
+## A room of a level with no ending scene, finished by the friend while this phone was away: its last talks play, held for the
+## lobby and for leaving like any finale, and only once. A finished room this phone never saw unfinished (it was over before
+## the level had talks) opens on its card, though the level's opening was heard since.
+func _room_last_talks() -> void:
+	var played := Witness.play(PLAIN, Witness.routes(PLAIN))
+	if not _check(str(played.error).is_empty(), "last talks: the level plays through (%s)" % played.error): return
+	var turns: Array = []
+	for pair: Dictionary in played.pairs: turns.append_array(pair.turns)
+	var closing: Dictionary = turns.pop_back()
+	var scenes := ["open", "stage_done:" + str(closing.stage_id), "done"].map(func(moment: String) -> Dictionary:
+		return {"trigger": moment, "status": "keep", "when": "A moment.", "lines": [{"speaker": "orange", "mood": "joy", "place": "panel", "text": ["Placeholder."]}]})
+	var file := FileAccess.open(directory.path_join("first_steps.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify({"id": "first-steps", "scenes": scenes}))
+	file.close()
+	TalkScript.folder = directory + "/"
+	var story := OS.get_environment(Index.STORY_ENV)
+	OS.set_environment(Index.STORY_ENV, "1")
+	StampBook.use_path(directory.path_join("stamps.json"))
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+	var server := Server.new(PLAIN, ROOM, HOST, GUEST)
+	var sessions := {}
+	for player: String in [HOST, GUEST]:
+		sessions[player] = await _session(server, player)
+		if sessions[player] == null: return
+	for recorded: Dictionary in turns: await _commit(sessions, recorded)
+	var friend: RefCounted = sessions[GUEST if closing.player_slot == "p0" else HOST]
+	await friend.coordinator.refresh()
+	await _close(await _open_screen(PLAIN, null, friend, "last-talks"))
+	await _commit(sessions, closing)
+	await friend.coordinator.refresh()
+	for time in ["at first", "after leaving"]:
+		var screen := await _open_screen(PLAIN, null, friend, "last-talks")
+		await _settle(screen)
+		if not _check(screen.level_talk.talking() and screen.level_talk.run.on() == "first-steps:stage_done:" + str(closing.stage_id), "last talks: the room opened %s, the last stage's talk plays (%s)" % [time, screen.mode]): break
+		screen._pause()
+		screen._back_out()
+		_check(screen.mode == "complete" and not screen.level_talk.talking() and screen.ending_flow.owed(), "last talks: Back reaches a still card with it owed (%s)" % screen.mode)
+		if time == "after leaving":
+			screen._go_on_to_finale()
+			await _settle(screen)
+			await _hear(screen)
+			_check(screen.level_talk.talking() and screen.level_talk.run.on() == "first-steps:done", "last talks: then the closing talk (%s)" % screen.level_talk.run.on())
+			await _hear(screen)
+			_check(screen.mode == "complete" and not screen.ending_flow.owed(), "last talks: heard, the card comes (%s)" % screen.mode)
+		await _close(screen)
+	await _opens_on_card(friend, "last-talks", "heard once, it is not said again")
+	StampBook.use_path(directory.path_join("no-stamps.json"))
+	var seen := EndingSeen.new(directory.path_join("talks-last-talks-old.json"))
+	seen.mark("first-steps:open")
+	await _opens_on_card(friend, "last-talks-old", "a room over before the talks opens on its card")
+	OS.set_environment(Index.STORY_ENV, story)
+	StampBook.use_path(StampBook.PATH)
+	TalkScript.folder = TalkScript.FOLDER
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+
+func _commit(sessions: Dictionary, recorded: Dictionary) -> void:
+	var mover: RefCounted = sessions[HOST if recorded.player_slot == "p0" else GUEST].coordinator
+	_check(await mover.refresh() and mover.my_turn() and await mover.commit(recorded), "last talks: a turn is taken (%s)" % mover.last_code)
+
+func _opens_on_card(session: RefCounted, label: String, message: String) -> void:
+	var screen := await _open_screen(PLAIN, null, session, label)
+	await _settle(screen)
+	_check(screen.mode == "complete" and not screen.level_talk.talking() and not screen.ending_flow.owed(), "last talks: %s (%s)" % [message, screen.mode])
+	await _close(screen)
+
+## The talk on screen, skipped and seen out.
+func _hear(screen: Node) -> void:
+	var heard: String = screen.level_talk.run.on()
+	screen.level_talk.run.skip()
+	for _step in 400:
+		if screen.mode != "talk" or screen.level_talk.run.on() not in ["", heard]: return
+		screen._process(0.1)
+		if is_instance_valid(screen.level_talk.shot): screen.level_talk.shot._process(0.1)
+		await process_frame
 
 ## The marks of stage talks still to be given.
 func _stage_marks(screen: Node) -> Array:

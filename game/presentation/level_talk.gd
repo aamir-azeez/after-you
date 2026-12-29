@@ -119,6 +119,8 @@ var _friend := ""
 var _fixed := false
 var _me := "p0"
 var _live := "p0"
+## In a talk the friend's pip set off beside the live turn (talk_cues.gd "either"): that pip, "" otherwise.
+var _came := ""
 ## The bubble talks of the turn being played: [[tick, talk id]], and the ones an earlier try of it already showed.
 var _said: Array = []
 var _shown := {}
@@ -309,10 +311,10 @@ func _settle(lines: Array) -> void:
 	for line: Dictionary in _spoken(lines, false):
 		for act: Dictionary in _does(line): acts.settle(who(str(line.get("speaker", ""))) if act.who.is_empty() else act.who, act.do)
 
-## A finished level reopened with its closing talk never heard: it was left in the middle, unless it was played before it had
-## talks at all.
-func left_off() -> bool:
-	return due("done") and (cues.talk("open").is_empty() or not run.due(_id("open")))
+## A room the friend finished while this phone was away still has its closing talk to come: `waited`, this phone last saw it
+## unfinished (services/stamp_book.gd waits()). Any other finished game was over before, whatever was heard of the level since.
+func left_off(waited: bool) -> bool:
+	return waited and due("done")
 
 ## Plays a talk once more because the player asked: nothing about it is written.
 func tell(id: String, then: Callable) -> void:
@@ -327,6 +329,9 @@ func turn_began(state: Dictionary) -> void:
 	_owed = ""
 	_live_turn(turn, state)
 	for id: String in _shown: cues.again(id)
+	# A talk left unheard by a restart comes again when its moment does.
+	for id: String in cues.full_ones():
+		if run.due(_id(id)): cues.again(id)
 	cues.turn_began(state)
 	_leave_note()
 
@@ -388,7 +393,7 @@ func watch_began(stage_id: String, recording: Dictionary = {}, state: Dictionary
 	_look_about(stage_id)
 	_replay(_watched)
 	cues.rest(state)
-	cues.raise("watch", stage_id)
+	cues.raise("watch", stage_id, int(state.get("turn_number", 0)))
 	cues.story_only = true
 
 func step(state: Dictionary) -> void:
@@ -551,7 +556,11 @@ func _cast() -> void:
 ## except in a talk whose cue is "fixed" (a picture in it shows which pip did it). "pip" is whose turn it is, "friend" the other.
 func _seats() -> Dictionary:
 	var you := "p0" if _fixed else _me
-	return {TalkScript.PLAYER: you, TalkScript.FRIEND: _other(you), "pip": _live, "friend": _other(_live)}
+	return {TalkScript.PLAYER: you, TalkScript.FRIEND: _other(you), "pip": _got(), "friend": _other(_got())}
+
+## The pip the talk is about: the one being played, or the friend's that got there.
+func _got() -> String:
+	return _live if _came.is_empty() else _came
 
 ## `lines` in the words of the pips here, with every answer already picked that is not this player's to give: they answer for
 ## their own pip, and in solo for the pip whose turn it is. `asking` false: a bubble in play asks nothing.
@@ -872,6 +881,7 @@ func _hold_for(ids: Array[String], then: Callable, asked := false) -> void:
 	_cast()
 	var source := cues.talk(ids[0])
 	_told = source
+	_came = _other(_live) if host.sim != null and cues.friends(ids[0], host.sim.snapshot()) else ""
 	_fixed = not source.is_empty() and bool(source[0].get("fixed", false))
 	var lines := _spoken(source)
 	if lines.is_empty():
@@ -995,7 +1005,7 @@ func _open(lines: Array, visiting := false) -> void:
 	var aside := {} if not walks.is_empty() or _in_scene() else _parted(stood)
 	# The spot aside is theirs from now on, also when the talk is over: they walk there from where they stood.
 	host.world.actor_targets.merge(aside, true)
-	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks.merged(aside), Callable() if visiting else _can_stand, _live)
+	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks.merged(aside), Callable() if visiting else _can_stand, _got())
 	for slot: String in aside: host.world.actor_targets[slot] = stood[slot]
 
 ## The pips here who have no line in this talk. When nobody but pips talks, one near enough shares the view (it joins `cast`),
@@ -1407,7 +1417,8 @@ func _ended(leaves: bool, _answers: Dictionary) -> void:
 		return
 	acts.stop()
 	_settle(_told)
-	LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree())
+	# Whoever a film left somewhere walks home as the camera goes back; after Skip they are simply there.
+	LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree(), Callable() if _skipped else shot.send_home)
 	_heard_from("")
 	_waits = {}
 	_shut_window()
@@ -1456,6 +1467,7 @@ func _drop() -> void:
 	acts.stop()
 	if host.is_inside_tree(): LazyScripts.fetch("res://presentation/ending_player.gd").restore_talk_left(host.get_tree())
 	_heard_from("")
+	_came = ""
 	_end_arrival()
 	if is_instance_valid(_whistle): _whistle.close()
 	_call = {}

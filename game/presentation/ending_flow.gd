@@ -19,10 +19,13 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
+const SoundCues = preload("res://services/sound_cues.gd")
 const TalkCurtain = preload("res://presentation/talk/talk_curtain.gd")
 const MODE := "ending"
 ## A pip this near (m) to where the level has it as a scene ends was left there by the scene.
 const SAME_PLACE := 0.1
+## The steps that only put somebody somewhere.
+const STAGING := ["pose", "wait"]
 
 var host: Node
 ## The watched list; tests give it their own file.
@@ -30,6 +33,8 @@ var seen := EndingSeen.new()
 var _player: Node
 ## The black a film inside a talk plays between, while there is one.
 var _curtain: Control
+## The wait for a talk's sound picture.
+var _heard: Tween
 var _then: Callable
 var _mode_before := ""
 var _snapshot: Dictionary = {}
@@ -234,13 +239,24 @@ func opening(then: Callable) -> void:
 func opened() -> void:
 	seen.mark(level() + OPENING)
 
-## A talk's picture (level_talk.gd picture_due): taken when it is a film, or one the ending it is had in draws itself, and `done`
-## is called after it.
+## A talk's picture (level_talk.gd picture_due): taken when it is a film, a sound ("look" is its cue), or one the ending it is
+## had in draws itself, and `done` is called after it.
 func picture(look: Variant, done: Callable, taken: Array) -> void:
 	if not look is Dictionary: return
 	match str(look.get("kind", "")):
 		"film": taken[0] = play_film(str(look.get("look", "")), done)
+		"sound": taken[0] = _sound(str(look.get("look", "")), done)
 		"": taken[0] = _draw(done)
+
+## The words wait while it is heard out; a card up meanwhile asks for the picture again, from the start.
+func _sound(cue: String, done: Callable) -> bool:
+	if not SoundCues.CUES.has(cue): return false
+	if _heard != null: _heard.kill()
+	if is_instance_valid(host.soundscape): host.soundscape.play_fixed_cue(cue)
+	_heard = host.create_tween()
+	_heard.tween_interval((LazyScripts.fetch(str(SoundCues.CUES[cue].clip)) as AudioStream).get_length())
+	_heard.tween_callback(done)
+	return true
 
 func _draw(done: Callable) -> bool:
 	if not playing() or _falling() or not _player.draws(): return false
@@ -286,7 +302,10 @@ func _film_in_talk(data: Dictionary, then: Callable) -> void:
 		return
 	talk.settle()
 	if _start_film(data, then):
-		_curtain.lift(Callable())
+		# One that only sets the stage has nothing to show: it is over behind the same black, or that would blink twice.
+		var does: Array = data.get("steps", []).map(func(step: Dictionary) -> String: return str(step.get("do", "")))
+		if "pose" in does and does.all(func(step: String) -> bool: return step in STAGING): _player.skip()
+		else: _curtain.lift(Callable())
 		return
 	_hold_talk(false)
 	then.call()

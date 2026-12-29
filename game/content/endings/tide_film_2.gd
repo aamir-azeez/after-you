@@ -33,7 +33,7 @@ const DATA := {
 		{"do": "camera", "at": [-3.2, 0.5, 3.5], "size": 3.2, "time": 0.0},
 		{"do": "wait", "time": 0.3},
 		{"do": "talk", "id": "open"},
-		{"do": "camera", "at": [25.35, 0.5, 2.1], "size": 1.9, "time": 0.0},
+		{"do": "camera", "at": [24.59, 0.52, 2.1], "size": 1.9, "time": 0.0},
 		{"do": "actor", "id": "elder", "toward": [15.0, 0.0, 9.0], "clip": "thinking", "for": 2.2, "together": true},
 		{"do": "wait", "time": 2.4},
 		{"do": "talk_on"},

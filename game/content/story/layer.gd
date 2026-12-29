@@ -28,6 +28,7 @@ extends RefCounted
 ##              or picture on (0 the first, answers not counted): a tint over the level, no music or ambience (presentation/talk/talk_air.gd).
 ##              "lit": [what stays bright in it: "pips", "goal", somebody's id, a place of the talk file's "spots", or {"at": [x, z] or
 ##              [x, z, floor], "up": cm over that floor, "wide": cm its light goes, "clear": 0..1}]
+##   "walks":   {trigger: {speaker: [x, z] cm}}: where they walk to as that talk begins, to be out of the way of what it is about.
 ##   "calls":   {trigger: {"whistle", "from", "looks": [{"look", "variant", "from"}, ...], "to", "small"}}: that talk is with somebody who is far
 ##              away. A round window (as in "pictures") shows them from the first look's "from" to the line "to", also while the pips
 ##              answer; without them it is the whole talk. Each look goes in at its "from"; both count as in "airs", or go by a mark.
@@ -36,7 +37,7 @@ extends RefCounted
 ##              "whistle": "blown", the pip who says the first line blows it, and the window springs out of it before the first word;
 ##              "hangs", it toots by the side of a pip who is busy (at a bell), at the first line even when the first look comes later; "off", held up on the first line and gone with a pop, with
 ##              no looks; left out, the window opens by itself. It stays out by the pip's side until the talk is over
-const FIELDS := ["opening", "ending", "talkers", "props", "riders", "looks", "places", "pictures", "airs", "calls", "before"]
+const FIELDS := ["opening", "ending", "talkers", "props", "riders", "looks", "places", "pictures", "airs", "calls", "walks", "before"]
 ## What stands in the level, laid over its dressing. The rest stays out of that: the pipes are baked for the dressing as it is
 ## (presentation/kit/control_links.gd), and words are no part of it.
 const LAID := ["talkers", "props", "riders"]
@@ -61,7 +62,7 @@ static func laid(dressing: Dictionary, story: Dictionary) -> Dictionary:
 		result.props[stage] = own + story.props.get(stage, [])
 	return result
 
-## A talk file's content with the places, pictures, airs and calls of `story` in it.
+## A talk file's content with the places, pictures, airs, calls and walks of `story` in it.
 static func told(talk: Dictionary, story: Dictionary) -> Dictionary:
 	if talk.is_empty(): return talk
 	var result := talk.merged({"cues": talk.get("cues", {}).merged(story.get("places", {}), true)}, true)
@@ -79,9 +80,17 @@ static func told(talk: Dictionary, story: Dictionary) -> Dictionary:
 		for look: Dictionary in left: drawn.lines.append({"picture": ""}.merged(look))
 		for look: Dictionary in marked: _by_mark(drawn.lines, look)
 		return drawn)
+	if story.has("walks"): result.scenes = result.scenes.map(func(scene: Dictionary) -> Dictionary: return _walking(scene, story.walks.get(scene.trigger, {})))
 	if story.has("airs"): result.airs = _aired(story.airs, result.scenes)
 	if story.has("calls"): result.calls = _called(story.calls, result.scenes)
 	return result
+
+## `scene` with its speakers walking to `spots` as its first line is said.
+static func _walking(scene: Dictionary, spots: Dictionary) -> Dictionary:
+	if spots.is_empty() or scene.lines.is_empty(): return scene
+	var walked := scene.duplicate(true)
+	walked.lines[0].walk = spots.merged(walked.lines[0].get("walk", {}), true)
+	return walked
 
 ## Where in `lines` the one with this `mark` is: [the list it is in, its place there], [] for nowhere.
 static func _marked(lines: Array, mark: String) -> Array:
