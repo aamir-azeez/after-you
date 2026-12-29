@@ -114,6 +114,9 @@ const NEED_SIGNS := {
 ## The bell style's frame, modelled in Blender (tools/blender/models/bell_frame.py).
 const FRAME := "res://assets/models/bell_frame.glb"
 const BELL_HANGS := Vector3(0, 1.46, -0.12)
+## Its pull ropes: how far out each hangs (past the posts) and how high its handle's middle is (over the pips' heads).
+const BELL_PULL_REACH := 0.58
+const BELL_PULL_LOW := 0.86
 ## Half the frame's width across its posts (its widest, x).
 const BELL_FRAME_HALF := 0.55
 ## The harbour lantern style's post (tools/blender/models/harbour_more.py).
@@ -450,6 +453,7 @@ func _make_bell(radius_m: float) -> void:
 	# The ring stays a kit ring, lit with the goal.
 	ring = _ring(radius_m, Color("a2b3c0"), 0.07)
 	chime = hang_bell(root, BELL_HANGS)
+	chime.add_pulls(root, BELL_HANGS, BELL_PULL_REACH, BELL_PULL_LOW)
 	bell = chime.body
 	_light(BELL_LIGHT, 4.0, Vector3(0, 1.6, 0))
 

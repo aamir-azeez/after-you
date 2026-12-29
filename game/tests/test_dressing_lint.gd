@@ -738,13 +738,16 @@ static func _loose_banks(props: Array, grounds: Array, view: Dictionary) -> Arra
 ## shared rule, kit/prop_rules.gd stands_in()), one line each. The pips, the
 ## carried things (the seed, the Lighthouse lens, a ball at its own spot) and
 ## the garden's four leaves (a plant that opens as it readies, walked through
-## like grass) are not bodies in the way. Each finding is {body (the node
+## like grass) are not bodies in the way, nor are a goal bell's two pull ropes
+## (bell.gd add_pulls(): each thin, drawn as one mesh, there to be taken hold
+## of). Each finding is {body (the node
 ## under the terrain it belongs to), line}.
 static func step_on_faults(world: Node3D, view: Dictionary) -> Array[Dictionary]:
 	var skip: Array = world.actors.values() if "actors" in world else []
 	for carried: String in ["seed", "garden_activation"]:
 		if carried in world and is_instance_valid(world.get(carried)): skip.append(world.get(carried))
 	if "_prop_nodes" in world: skip.append_array(world._prop_nodes.values())
+	skip.append_array(world.terrain.find_children("BellPulls", "MeshInstance3D", true, false))
 	var spots := PropRules.stand_spots(view)
 	for spot: Dictionary in spots:
 		if spot.kind == "props": skip.append_array(world.terrain.find_children(str(spot.id), "Node3D", true, false))
