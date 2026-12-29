@@ -1931,7 +1931,7 @@ func _talk_bubble() -> void:
 			_check(line.is_visible_in_tree() and line.get_line_count() <= 2 and line.get_visible_line_count() == line.get_line_count(), "%s: the bubble holds its words: %d lines, %d seen" % [mood, line.get_line_count(), line.get_visible_line_count()])
 		t.flow.select("lighthouse_lamp")
 		await _frames(3)
-		var lamp := t.host.overlay.find_child("WardrobePip", true, false)
+		var lamp: Control = t.host.overlay.find_child("WardrobePip", true, false)
 		_check(not line.is_visible_in_tree() and not lamp.reaches(shown.get_global_rect()), "A tall hat keeps its room: only the face, clear of it")
 		(t.host.overlay.find_child("WardrobeView_friend", true, false) as Button).pressed.emit()
 		await _frames(3)
