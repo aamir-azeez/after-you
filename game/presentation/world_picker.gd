@@ -48,6 +48,7 @@ const TITLES := {"flora": "Earth", "space": "Space"}
 const PAGE := Color("0b2224")
 const RULE := Color("1f4744")
 const MINT := Color("a6d9c4")
+const ASIDE_FILL := Color("1b2f33")
 const GOLD := Color("f1c48a")
 const PAPER := UiTokens.CREAM
 const PAPER_INK := Color("2c3b36")
@@ -373,15 +374,21 @@ func _pill(text: String, fill: Color, ink: Color, size: int) -> Button:
 	button.add_theme_font_size_override("font_size", size)
 	button.add_theme_constant_override("icon_max_width", ICON_SIZE)
 	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-		var style := _flat(fill.lightened(0.12) if state_name == "hover" else fill, Color.TRANSPARENT, 16)
+		var style := _flat(fill, Color.TRANSPARENT, 16)
 		style.content_margin_left = 16
 		style.content_margin_right = 18
 		style.content_margin_top = 6
 		style.content_margin_bottom = 6
 		button.add_theme_stylebox_override(state_name, style)
+	_fill_pill(button, fill, ink)
+	return button
+
+## A pill's fill and ink, changed in place so its rim stays.
+func _fill_pill(button: Button, fill: Color, ink: Color) -> void:
+	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		(button.get_theme_stylebox(state_name) as StyleBoxFlat).bg_color = fill.lightened(0.12) if state_name == "hover" else fill
 	for color: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
 		button.add_theme_color_override(color, ink)
-	return button
 
 func _swap(next: String) -> void:
 	for child: Node in _body.get_children():
@@ -570,23 +577,28 @@ func _chips(active: String) -> void:
 		chips.add_child(_hard_chip)
 	_body.add_child(chips)
 
-## The button of a level beside the grid: its name, "Start here" with it for a new player, a tick once done and the
-## current level's gold rim.
+## The button of a level beside the grid: its name, what _word_aside adds to it and the current level's gold rim.
 func _aside(item: Dictionary) -> Button:
 	var key := str(item.key)
-	var done := bool(finished(asides, marks, config.variant()).get(key, false))
-	var starts := bool(item.get("start_here", false)) and not done
-	var words := str(item.title)
-	if starts: words = "%s · %s" % [words, PlayerCopy.START_HERE]
-	var button := _pill(words, MINT if starts else Color("1b2f33"), Color("1d3f3a") if starts else PAPER, 18)
+	var button := _pill(str(item.title), ASIDE_FILL, PAPER, 18)
 	button.name = "Aside"
 	button.set_meta("chapter_key", key)
 	button.custom_minimum_size.y = 42
 	button.pressed.connect(_once.bind("play " + key, _play.bind(key)))
-	if done: button.icon = Tile.CHECK_ICON
+	_word_aside(button, item, bool(finished(asides, marks, config.variant()).get(key, false)))
 	_rim(button, key == (config.current if not config.current.is_empty() else config.open_key))
 	aside_buttons.append(button)
 	return button
+
+## As on a tile: a run under way says its stage, else "Start here" (on mint) for a new player until the level is done;
+## a tick once it is.
+func _word_aside(button: Button, item: Dictionary, done: bool) -> void:
+	var shown := Tile._stage_text(_run(config.playing, str(item.key)))
+	var starts := shown.is_empty() and bool(item.get("start_here", false)) and not done
+	if starts: shown = PlayerCopy.START_HERE
+	button.text = str(item.title) if shown.is_empty() else "%s · %s" % [str(item.title), shown]
+	_fill_pill(button, MINT if starts else ASIDE_FILL, Color("1d3f3a") if starts else PAPER)
+	if done: button.icon = Tile.CHECK_ICON
 
 func _rim(button: Button, current: bool) -> void:
 	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:

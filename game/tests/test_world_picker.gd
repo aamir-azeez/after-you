@@ -111,6 +111,15 @@ func _flow() -> void:
 	played.clear()
 	beside.pressed.emit()
 	_check(played == ["pip-school@1"], "which plays it")
+	moving.config.playing = func(key: String) -> Dictionary: return {"mode": "normal", "stage": 2, "stages": 3} if key == "pip-school@1" else {}
+	moving.set_entries(with_school)
+	await process_frame
+	beside = moving.opener_for("pip-school@1")
+	_check(beside.text == "%s · %s" % [school.title, PlayerCopy.CONTINUE_STAGE % [2, 3]], "A run under way says its stage, as a tile does: " + beside.text)
+	moving.config.playing = Callable()
+	moving.set_entries(with_school)
+	await process_frame
+	beside = moving.opener_for("pip-school@1")
 	moving.free()
 
 ## A picker for `mode` on the contents page, over copies of the registry's entries.
