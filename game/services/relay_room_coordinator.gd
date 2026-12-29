@@ -724,7 +724,9 @@ func refresh() -> bool:
 		if _unchanged_reply(response.data):
 			_note_redo(response)
 			_note_packed(response)
-			return _confirm_unchanged(response)
+			var confirmed := _confirm_unchanged(response)
+			if confirmed: _keep_passed_turn()
+			return confirmed
 		# A small reply that does not match what this phone holds: read the whole room once.
 		response = await _request(HTTPClient.METHOD_GET, _room_path())
 	if response.get("ignored", false):
@@ -758,7 +760,22 @@ func refresh() -> bool:
 		if response.get("pollen") is Dictionary and pollen_stages_sink.is_valid(): pollen_stages_sink.call(_room, response.pollen, _closing_hash())
 		# A finished room: its first clear waits to be claimed, unless this player's own turn finished it.
 		if chapter_complete() and pollen_finished_sink.is_valid(): pollen_finished_sink.call(_room)
+		_keep_passed_turn()
 	return accepted
+
+## After every read of the room: a turn the server refused (held) that the room has since moved past can never be taken.
+## It is kept as a rehearsal, as Keep rehearsal keeps it, so the room goes on as it is now, and the player hears so once
+## (take_note). A turn refused in a room that has not moved stays held, and one the friend's join turned back is made
+## again (_recover_guest_join).
+func _keep_passed_turn() -> void:
+	if read_only or _state.pending.is_empty() or not _state.pending.held or _pending_guest_join_recovery(): return
+	if int(_state.snapshot.revision) <= int(_state.pending.body.base_revision) or drop_stale_hard_turn(): return
+	var turn: bool = _state.pending.operation == "turns"
+	if not archive_held_submission():
+		# Nothing was written: the turn stays held, and the next read tries again.
+		_clear_error()
+		return
+	if turn: _notes[_room] = PlayerCopy.ROOM_TURN_KEPT if my_turn() or chapter_complete() else PlayerCopy.ROOMS_API_C28981B82853
 
 
 ## The turn that closed the room's latest stage: the last of an open turns
@@ -989,8 +1006,14 @@ func reconcile() -> bool:
 		return _accept_sent(response)
 	if int(response.get("status", 0)) == 404 and response.get("code") == "operation_not_found" and _pending_guest_join_recovery():
 		return await _recover_guest_join()
-	if int(response.get("status", 0)) == 404 and response.get("code") == "operation_not_found" and not _state.pending.held:
-		return await _send_pending()
+	if int(response.get("status", 0)) == 404 and response.get("code") == "operation_not_found":
+		if not _state.pending.held: return await _send_pending()
+		# The refused turn never landed, which says nothing about the room: its read settles the turn when it moved on.
+		var refused: String = _state.pending.error_code
+		if not await refresh(): return false
+		if _state.pending.is_empty(): return true
+		# The room still waits for this very turn: the server's reason stands.
+		return _network_error({"status": 422, "code": refused}, true)
 	return _network_error(response)
 
 
@@ -1520,8 +1543,11 @@ func _network_error(response: Dictionary, definitive_rejection: bool = false) ->
 		message = PlayerCopy.RELAY_ROOM_COORDINATOR_073A691CD782
 	elif status >= 500 or (status == 0 and code == "connection_interrupted"):
 		message = RoomsApi.error_message(code, HTTPClient.METHOD_POST, "", status, int(response.get("retry_after_ms", 0))) + " " + PlayerCopy.ROOM_TURN_KEPT
-	elif status in [404, 410]:
+	elif _ordinary_room_gone(status, code):
 		message = PlayerCopy.RELAY_ROOM_COORDINATOR_DEB2573FA986
+	elif status in [404, 410]:
+		# Something in the room was not found (a receipt, a memory): the room itself is still there.
+		message = RoomsApi.error_message(code, HTTPClient.METHOD_GET, "", status)
 	return _error(code, message)
 
 

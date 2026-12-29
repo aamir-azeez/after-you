@@ -875,6 +875,8 @@ func _show_ready() -> void:
 		return
 	# A turn refused after a hard room started again belongs to the old run.
 	hard_flow.settle_held()
+	# Why a refused turn was put aside, however the room was read.
+	if online_session != null: _tell_note()
 	if online_session != null and not journey.pending().is_empty():
 		_unconfirmed_hash = journey.pending_recording_hash() if journey.has_method("pending_recording_hash") else ""
 		_show_online_waiting()
@@ -1338,7 +1340,7 @@ func _show_online_waiting() -> void:
 	# A friend's redo request leads the page (redo_flow.gd): its rows follow.
 	if pending.is_empty() and redo_flow.available() and online_session.redo_client().can_accept():
 		heading = PlayerCopy.REDO_ASKED_FOR % FriendNicknames.sentence_start(partner)
-		subline = PlayerCopy.REDO_FIRST_TURN
+		subline = redo_flow.asked_turn_line()
 	elif pending.is_empty() and redo_flow.can_answer_start_over():
 		heading = PlayerCopy.START_OVER_ASKED_FOR % FriendNicknames.sentence_start(partner)
 		subline = PlayerCopy.START_OVER_LINE
@@ -3105,6 +3107,8 @@ func _accept() -> void:
 			return
 		if not accepted:
 			_show_online_waiting()
+			# The room moved on while this turn was played: it opens as it is now by itself.
+			if journey.pending().get("error_code") in RoomRefreshFlow.MOVED_ON: await refresh_flow.manual(true)
 			return
 		turn_tries.close(slot)
 		# A sent turn: the partner's reply is looked for at the base cadence again.

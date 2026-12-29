@@ -213,6 +213,8 @@ func nudge_before(tries: int, slot: String, start: Callable) -> bool:
 
 ## This player's own request as last seen waiting ({room_id, revision, branch}), until the friend answers.
 var _asked: Dictionary = {}
+## The same for this player's own request to start over, asked while the friend was playing.
+var _over_asked: Dictionary = {}
 var _answer_card: Control
 
 ## After every redo read of the room (relay_preview.gd _refresh_redo, live_hint, ensure_read, ask): keeps
@@ -225,6 +227,7 @@ func note_answers() -> void:
 	if not available(): return
 	var room: Dictionary = host.journey.snapshot()
 	var room_id := str(room.get("room_id", ""))
+	_note_start_over(room, room_id)
 	var own: Dictionary = client().own_request()
 	if not own.is_empty() and str(own.source.get("room_id", "")) == room_id:
 		if own.status == "pending":
@@ -242,6 +245,20 @@ func note_answers() -> void:
 	elif branch == int(_asked.branch) and int(room.get("revision", -1)) > int(_asked.revision):
 		# This player took their turn instead: the request is over, with nothing to say.
 		_asked = {}
+
+## A turn of the friend's that lands while they are asked to start over ends the request (the server drops it with the
+## room's old position), so the player hears once that the run goes on. Their own turn, an answer (its line is on the
+## page) and an agreed start over (a new branch) have nothing to say here.
+func _note_start_over(room: Dictionary, room_id: String) -> void:
+	var revision := int(room.get("revision", -1))
+	if client().start_over_role() == "asker" and int(client().start_over().source.revision) == revision:
+		var waits: bool = client().can_cancel_start_over() and not host.journey.my_turn()
+		_over_asked = {"room_id": room_id, "revision": revision, "branch": int(room.branch)} if waits else {}
+		return
+	if _over_asked.get("room_id") != room_id or revision <= int(_over_asked.revision): return
+	var played: bool = int(room.get("branch", -1)) == int(_over_asked.branch)
+	_over_asked = {}
+	if played: host._news(PlayerCopy.START_OVER_KEPT % partner())
 
 func _answered(accepted: bool) -> void:
 	var friend := partner()
@@ -454,6 +471,12 @@ func can_ask_start_over() -> bool:
 	if solo(): return not replacing() and host.journey.can_restart()
 	return available() and not host._duel_room() and host.online_session.redo_extras_supported() and host.online_session.mutations_enabled() and not replacing() and host.journey.pending().is_empty() and client().can_ask_start_over()
 
+## Which turn the friend asks for: "Your first turn" when it is the stage's first, else "" (it is this player's latest,
+## and every turn before it stays).
+func asked_turn_line() -> String:
+	var open: Variant = host.journey.snapshot().get("open_turns")
+	return PlayerCopy.REDO_FIRST_TURN if not open is Dictionary or int(open.get("turn", 0)) == 2 else ""
+
 ## The friend asked this player to start over.
 func can_answer_start_over() -> bool:
 	return available() and not host._duel_room() and host.online_session.redo_extras_supported() and not replacing() and host.journey.pending().is_empty() and client().can_answer_start_over()
@@ -473,7 +496,11 @@ func ask_start_over(control: Control = null) -> void:
 		var asked: bool = await client().request_start_over()
 		if not _same_room(room): return
 		_redraw()
-		if asked: _offer_alerts())
+		if asked:
+			note_answers()
+			_offer_alerts()
+		# A refused ask always says why, as Ask for a redo does.
+		elif not client().last_error.is_empty(): OfflineHold.say_reason(client().last_error))
 
 ## Start over: the friend's agreement is the fork back to the first stage; the room is read again.
 func agree_start_over(control: Control = null) -> void:

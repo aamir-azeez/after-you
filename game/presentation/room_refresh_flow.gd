@@ -25,6 +25,8 @@ const TouchInput = preload("res://presentation/touch_input.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const TypedChatDrawer = preload("res://presentation/typed_chat_drawer.gd")
 const POLL_MODES := ["ready", "online_waiting", "complete"]
+## The server's refusals that say the room moved on while the turn was played.
+const MOVED_ON := ["stale_revision", "wrong_turn"]
 
 var host: Node
 ## A hint is waiting for its read, which runs even where the page does not poll.
@@ -42,8 +44,9 @@ func _init(screen: Node) -> void:
 func forget_owed_redraw() -> void:
 	_owed_redraw_context = ""
 
-## The manual read: the explicit action keeps the exact saved direction.
-func manual() -> void:
+## The manual read: the explicit action keeps the exact saved direction. `refused`: the server just said the room moved
+## past the turn, so its receipt is not asked for again.
+func manual(refused: bool = false) -> void:
 	if host.online_session == null or host.online_session.busy() or host.running or host._room_context_lost:
 		return
 	var now := Time.get_ticks_msec()
@@ -60,7 +63,7 @@ func manual() -> void:
 	host._card(PlayerCopy.RELAY_PREVIEW_E274B279C9CF, PlayerCopy.RELAY_PREVIEW_AE8554BD7C76)
 	var source: RefCounted = host.journey
 	var room_context := context()
-	var reconciling: bool = not host.journey.pending().is_empty()
+	var reconciling: bool = not refused and not host.journey.pending().is_empty()
 	if not _is_current(generation,source,room_context,["online_request"]):
 		host.refresh_schedule.complete(ticket,Time.get_ticks_msec(),false)
 		_remember_suspended(generation,source,room_context)
