@@ -282,12 +282,6 @@ static func show_asked(guide: Guide, answers: Answers, model: Dictionary, outfit
 	answers.visible = not talk.is_empty()
 	if answers.visible: answers.show_answers(talk.answers, str(talk.picked), outfit)
 
-## What the speech bubble says for `mood`: its answer to Elder, or the short form of one that has one.
-static func short(mood: String) -> String:
-	if PlayerCopy.TALK_BUBBLE_SHORT.has(mood): return PlayerCopy.TALK_BUBBLE_SHORT[mood]
-	var words := FirstWardrobe.words()
-	return "" if words.is_empty() else str(words.answers[Personality.LIST.find(mood)])
-
 ## The pop-up with the question and the four answers, over `parent`; returns it. `mine` is ringed, `pick` (mood) -> bool
 ## keeps a tapped one, and only one that was kept is ringed.
 static func card(parent: Control, mine: String, outfit: Dictionary, reduced: bool, soundscape: Node, pick: Callable) -> Control:
@@ -365,9 +359,15 @@ class Bubble extends "res://presentation/kit/tap_button.gd":
 		button_down.connect(func() -> void: _plank.lift = 2.0)
 		button_up.connect(func() -> void: _plank.lift = 7.0)
 
+	## What the bubble says for `mood`: its answer to Elder, or the short form of one that has one.
+	static func said(mood: String) -> String:
+		if PlayerCopy.TALK_BUBBLE_SHORT.has(mood): return PlayerCopy.TALK_BUBBLE_SHORT[mood]
+		var words := FirstWardrobe.words()
+		return "" if words.is_empty() else str(words.answers[Personality.LIST.find(mood)])
+
 	## The words and face of `mood`; the bubble is as wide as they need, and sizes itself.
 	func show_mood(mood: String) -> void:
-		var text := short(mood)
+		var text := said(mood)
 		_face.show_mood(mood)
 		_words.text = text
 		var font := Cast.body()
