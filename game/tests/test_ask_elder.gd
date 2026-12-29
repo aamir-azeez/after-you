@@ -662,6 +662,16 @@ func _platform_account() -> void:
 	_check(phone.api.made == 0 and phone.account.secrets.values.is_empty(), "and none made over it")
 	await _done(phone)
 
+	# Signed out with a code on the account: it shows only once signed in, and still none is made over it.
+	phone = await _phone("signs-in-to-an-old-code", {"signed": false, "waiting": true})
+	screen = phone.screen
+	_button(screen).pressed.emit()
+	(await _until_card(screen, "PlatformSignInModal")).find_child("ModalConfirm", true, false).pressed.emit()
+	await _settled(phone)
+	_same([screen.mode, screen._toast_line.text], ["play", PlayerCopy.PLATFORM_GAMES_BRING_BACK_FIRST % "Play Games"], "Signing in finds the account's own code: the same line")
+	_check(phone.api.made == 0 and phone.account.secrets.values.is_empty(), "and none made")
+	await _done(phone)
+
 	# The link is tried twice within one tap (the check, then the gate), so both answers are lost.
 	phone = await _phone("lost-link", {"lose_link": 2})
 	screen = phone.screen
