@@ -86,6 +86,8 @@ func _seats() -> void:
 	_check(Seats.same_place(spots[1], spots[2]) and not Seats.same_place(spots[1], spots[3]), "Two spots at one place differ in parts alone")
 
 func _pictures() -> void:
+	var walked := Layer.told({"scenes": [{"trigger": "done", "lines": [{"speaker": "orange"}]}]}, {"walks": {"done": {"blue": [1, 2]}}})
+	_same(walked.scenes[0].lines[0].walk, {"blue": [1, 2]}, "A story's walks begin with the talk")
 	var talk := {"scenes": [{"trigger": "open", "lines": [{"choice": "orange", "options": [{"text": "a", "leads_to": [{"picture": "x"}]}]}, {"picture": "y"}, {"speaker": "elder", "text": ["z"]}]}, {"trigger": "done", "lines": [{"picture": "w"}]}]}
 	var told := Layer.told(talk, {"pictures": {"open": [{}, {"kind": "film", "look": "run"}, {"kind": "window", "look": "lid", "variant": 1}]}})
 	var lines := TalkScript.lines(told)
@@ -234,7 +236,7 @@ func _words(key: String, level: Dictionary) -> void:
 	var ids: Array = talk.scenes.map(func(scene: Dictionary) -> String: return scene.trigger)
 	for scene: Dictionary in talk.scenes:
 		if not scene.get("asked", false): _due(key, level, scene.trigger, TalkScript.cue(scene.trigger).merged(talk.cues.get(scene.trigger, {}), true))
-	for trigger: String in talk.cues.keys() + story.get("pictures", {}).keys() + story.get("airs", {}).keys(): _check(trigger in ids, "%s has something for a talk there is not: %s" % [key, trigger])
+	for trigger: String in talk.cues.keys() + story.get("pictures", {}).keys() + story.get("airs", {}).keys() + story.get("walks", {}).keys(): _check(trigger in ids, "%s has something for a talk there is not: %s" % [key, trigger])
 	for scene: Dictionary in talk.scenes:
 		for air: Dictionary in story.get("airs", {}).get(scene.trigger, []):
 			for lit: Variant in air.get("lit", []):
