@@ -64,7 +64,7 @@ func _first_turn(key: String) -> void:
 	var hint: String = screen.controls.hint_label.text
 	screen._update_hud(saved)
 	var ready: String = screen.controls.hint_label.text
-	_check(screen.sim.can_commit() and ready == hint and not hint.is_empty(), "%s: a turn that may be saved keeps its own hint, no ready line (%s)" % [key, ready])
+	_check(screen.sim.can_commit() and ready == hint and hint.is_empty() == Index.story_on(), "%s: a turn that may be saved keeps its own hint, no ready line (%s)" % [key, ready])
 	_check(state.get("objective_display", {}).is_empty() and not screen.controls.objective_panel.value_label.visible, "%s: no card counts the first turn's part" % key)
 	var beacon: GoalBeacon = screen.world._goal_beacon
 	_check(is_instance_valid(beacon), "%s: the guide is built from open turns alone" % key)

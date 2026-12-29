@@ -141,7 +141,7 @@ func _over_layers() -> void:
 		app.open_store("items")
 		await process_frame
 		_check(app.pollen_store_flow.is_open() and app.ui.visible and not flow.is_open(), "From %s the Store opens where it can be seen" % layer)
-		_check(app.overlay.find_child("PollenStoreItem_name_tag", true, false) != null and app.overlay.find_child("PollenStoreItem_whistle", true, false) == null, "No whistles for sale while Ask Elder Cane is off")
+		_check(app.overlay.find_child("PollenStoreItem_name_tag", true, false) != null and (app.overlay.find_child("PollenStoreItem_whistle", true, false) != null) == AskElder.on(), "Whistles are for sale exactly while Ask Elder Cane is on")
 		app.menu_back.back(MenuBack.STORE)
 		await process_frame
 		await process_frame

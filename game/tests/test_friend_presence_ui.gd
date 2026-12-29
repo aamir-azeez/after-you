@@ -10,6 +10,7 @@ class NoRoom:
 	func may_have_room() -> bool: return rooms
 
 func _run() -> void:
+	StoryRun.openings_seen()
 	for key: String in Registry.keys().filter(func(id: String) -> bool: return not Registry.solo_only(id)):
 		_load_chapter(key)
 		await _room_ui(key)

@@ -103,6 +103,7 @@ class ScreenWorld extends Node3D:
 	func end_memory_wait(_live: String) -> void: pass
 
 class ScreenControls extends CanvasLayer:
+	func show_elder(_available: bool, _have: int, _heard: int, _total: int, _ask: Callable) -> void: pass
 	var held := false
 	func update_state(_title: String, _remaining: float, _state: Dictionary, _live: bool) -> void: pass
 	func show_memory_wait(_text: String, _ratio: float, _skipping: bool = false, _skippable: bool = true) -> void: pass

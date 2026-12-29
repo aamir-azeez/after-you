@@ -2,6 +2,7 @@ extends SceneTree
 const Exploration = preload("res://presentation/camera_exploration.gd")
 
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
+const Index = preload("res://content/chapters/index.gd")
 const Cooperative = preload("res://core/cooperative/simulation.gd")
 const Catalog = preload("res://core/cooperative/stage_catalog.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
@@ -235,7 +236,7 @@ func _long_hint_layout() -> void:
 		_check(Rect2(Vector2.ZERO, Vector2(viewport.size)).encloses(rect), "The wrapped source instruction stays inside a small landscape viewport for either hand")
 		for control: Control in [controls.stick, controls.finish_button, controls.action_button]:
 			_check(not rect.intersects(control.get_global_rect()), "The full hint leaves the movement, Finish, and interaction targets unobstructed for either hand")
-		_check(hint.get_line_count() > 1 and hint.get_visible_line_count() == hint.get_line_count(), "The actual long instruction wraps and keeps every line visible")
+		_check(hint.text.is_empty() if Index.story_on() else hint.get_line_count() > 1 and hint.get_visible_line_count() == hint.get_line_count(), "The actual long instruction wraps and keeps every line visible, and none is free in the story")
 		viewport.queue_free()
 		await _settle()
 

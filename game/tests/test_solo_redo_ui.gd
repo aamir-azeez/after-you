@@ -21,6 +21,7 @@ const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const PlayerLevel = preload("res://services/player_level.gd")
 const AccessTests = preload("res://tests/test_chapter_access.gd")
+const StoryRun = preload("res://tests/story_run.gd")
 const AGAIN := PlayerCopy.REDO_PLAY_AGAIN
 const KEEP := PlayerCopy.REDO_KEEP
 const OVER := PlayerCopy.START_OVER_ASK
@@ -33,6 +34,7 @@ var paths: Array[String] = []
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
+	StoryRun.openings_seen()
 	root.size = Vector2i(1280, 720)
 	await _saved_turn()
 	await _stage_kept()

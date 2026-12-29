@@ -106,7 +106,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	Connectivity.use_shared(Online.new())
 	TalkScript.folder = directory.path_join("no-talks/")
-	await _off()
+	if not Index.STORY: await _off()
 	OS.set_environment(Index.STORY_ENV, "1")
 	for count: int in [1, 2, 8]: await _whole_list(count)
 	await _never_lost()
@@ -582,7 +582,7 @@ func _gift_in_a_level() -> void:
 		OS.set_environment(Index.STORY_ENV, on)
 		screen.level_talk.give_hint_items(func(answer: String) -> void: said.append(answer))
 	OS.set_environment(Index.STORY_ENV, "1")
-	_same([said, ledger.count()], [["whistles", ""], 6], "Given with the story on or off, and spoken of only with it on")
+	_same([said, ledger.count()], [["whistles", "whistles" if Index.STORY else ""], 6], "Given with the story on or off, and spoken of only with it on")
 	await _close(screen)
 
 func _settles() -> void:

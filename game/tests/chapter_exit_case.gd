@@ -5,6 +5,7 @@ extends "res://tests/test_relay_online.gd"
 ## chapters) and test_friend_presence_ui; this file is not a CI suite itself.
 const StopRequest = preload("res://services/stop_request.gd")
 const LogWatch = preload("res://tests/log_watch.gd")
+const StoryRun = preload("res://tests/story_run.gd")
 ## Errors leaving a chapter must never log: a store wired twice when Main is
 ## built again, a missing file read as damaged JSON, and the room camera read
 ## after it left the tree.
@@ -24,6 +25,7 @@ func _part_keys(part: int) -> Array:
 	return picked
 
 func _run_chapters(keys: Array) -> void:
+	StoryRun.openings_seen()
 	var watch: LogWatch = LogWatch.start(WATCHED)
 	for key: String in keys:
 		_load_chapter(key)

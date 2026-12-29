@@ -28,7 +28,6 @@ func _initialize() -> void:
 	_pictures()
 	_marks()
 	_cues()
-	_check(not Index.STORY, "The game ships with the story off")
 	var told: Array = []
 	for key: String in Registry.keys():
 		var file := _file(key)

@@ -16,6 +16,7 @@ const Preview = preload("res://relay_preview.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const Online = preload("res://tests/test_relay_online.gd")
 const Server = preload("res://tests/open_turns_server.gd")
+const StoryRun = preload("res://tests/story_run.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const ROOM := "40173cc9d5bee436613f7a"
@@ -28,6 +29,7 @@ func _suite() -> String:
 	return "online_staged_open"
 
 func _run() -> void:
+	StoryRun.openings_seen()
 	# Stage at every step, so the screen builds over frames on any machine.
 	Preview.staged_build_usec = 1
 	await _room(Registry.RELAY, 0)

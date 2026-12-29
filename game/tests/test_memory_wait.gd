@@ -60,6 +60,7 @@ class WorldStub extends Node3D:
 	func present(state: Dictionary, _immediate: bool = false) -> void: presented.append(state)
 
 class ControlsStub extends CanvasLayer:
+	func show_elder(_available: bool, _have: int, _heard: int, _total: int, _ask: Callable) -> void: pass
 	var held := false
 	var waits: Array = []
 	var stick := Control.new()
@@ -148,6 +149,7 @@ class JourneyStub extends RefCounted:
 	func pending() -> Dictionary: return {}
 	func stage_id() -> String: return ""
 	func chapter_complete() -> bool: return false
+	func duel_room() -> bool: return false
 	func role() -> String: return "a"
 	func checkpoint() -> Dictionary: return {}
 	func prior_recording() -> Dictionary: return {}

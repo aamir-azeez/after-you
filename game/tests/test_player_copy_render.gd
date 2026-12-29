@@ -2,6 +2,7 @@ extends SceneTree
 ## Load isolated test-only scripts with visibly different copy. Runtime catalogs stay immutable.
 const Copy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const LevelWords = preload("res://services/level_words.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 var checks := 0
 var failures := 0
@@ -34,7 +35,7 @@ func _run() -> void:
 	var state := {"tick": 0, "duration_ticks": 600, "message": original_hint, "progress_message": original_reason, "can_commit": false, "context_action": {"label": original_hint, "reason": original_reason, "enabled": false}}
 	var before := Canonical.digest(state)
 	controls.update_state("Test chapter", 20.0, state, true)
-	_check(controls.hint_label.text == hint, "The actual chapter HUD displays the override instead of the canonical hint")
+	_check(controls.hint_label.text == LevelWords.free_hint(hint), "The actual chapter HUD displays the override instead of the canonical hint")
 	_check(controls.progress_label.text == reason, "The actual chapter progress fallback displays the override")
 	_check(controls.action_button.text == hint, "A displayed context action uses the presentation boundary")
 	_check(Canonical.digest(state) == before, "Chapter rendering does not rewrite the simulation snapshot")

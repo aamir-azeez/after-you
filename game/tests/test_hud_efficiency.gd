@@ -3,6 +3,7 @@ extends SceneTree
 const RelayPreview = preload("res://relay_preview.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const LevelWords = preload("res://services/level_words.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SeedTimerBar = preload("res://presentation/seed_timer_bar.gd")
@@ -128,7 +129,7 @@ func _check_visible(case: Dictionary, state: Dictionary, controls: CanvasLayer) 
 	if case.key==CONSERVATORY:
 		# Open turns never say a turn is ready: the stage's role hint stays.
 		coverage["journey_hint"]=true
-		var expected := PlayerCopy.CONSERVATORY_ABOVE_HINT_A if case.role=="a" else PlayerCopy.CONSERVATORY_ABOVE_HINT_B
+		var expected := LevelWords.free_hint(PlayerCopy.CONSERVATORY_ABOVE_HINT_A if case.role=="a" else PlayerCopy.CONSERVATORY_ABOVE_HINT_B)
 		_check(controls.hint_label.text==expected,"Native Journey stage uses its published role hint")
 
 func _visible(controls: CanvasLayer) -> Dictionary:

@@ -27,6 +27,7 @@ const Main=preload("res://main.gd")
 const Storage=preload("res://services/local_save.gd")
 const Rows=preload("res://presentation/settings_rows.gd")
 const Index=preload("res://content/chapters/index.gd")
+const StoryRun=preload("res://tests/story_run.gd")
 const Flow=preload("res://presentation/settings_flow.gd")
 const PlayerCopy=preload("res://presentation/player_copy.gd")
 const FakeApi=preload("res://tests/fake_rooms_api.gd")
@@ -194,7 +195,7 @@ func _run() -> void:
 func _pip_chatter(app: Node, path: String) -> void:
 	_check(Storage.defaults().settings.pip_chatter == true,"Pip chatter is on by default")
 	var was := OS.get_environment(Index.STORY_ENV)
-	for story: bool in [false,true]:
+	for story: bool in StoryRun.states():
 		OS.set_environment(Index.STORY_ENV,"1" if story else "")
 		app._show_home()
 		app.settings_flow.show_settings(Flow.PLAY)

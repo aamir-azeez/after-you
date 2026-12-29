@@ -6,6 +6,7 @@ extends RefCounted
 ## not failed); "reach:" lines are buttons that did not get the shared tap reach.
 
 const TapReach = preload("res://presentation/kit/tap_reach.gd")
+const ItemButton = preload("res://presentation/item_button.gd")
 ## Units two boxes may share before they count as lying on each other.
 const TOUCH := 2.0
 
@@ -41,6 +42,8 @@ static func findings(node: Node, safe: Rect2, points: float) -> PackedStringArra
 			var a: Control = boxes[first][0]
 			var b: Control = boxes[second][0]
 			if a.is_ancestor_of(b) or b.is_ancestor_of(a): continue
+			# The cost and the count of an item button stand by their letters, closer than their label boxes.
+			if a.get_parent() == b.get_parent() and a.get_parent() is ItemButton.Price: continue
 			# A tile is a button with its words laid over it.
 			if _lies_on(a, boxes[first][1], b, boxes[second][1]) or _lies_on(b, boxes[second][1], a, boxes[first][1]): continue
 			var shared: Rect2 = (boxes[first][1] as Rect2).intersection(boxes[second][1])

@@ -30,12 +30,20 @@ const WRITE_ENV := "AFTER_YOU_WRITE_GOLDEN"
 const MAX_DIFFERENCES := 300
 
 ## Chapters whose registry outputs, replays, worlds and sounds are pinned.
-const GOLDEN_KEYS: Array[String] = ["first-steps@2", "relay-isles@3", "high-and-low@2", "rolling-home@2", "a-house-for-two@2", "conservatory@2", "the-wishing-well@2", "long-way-home@3", "sleeping-lighthouse@3", "turn-of-the-tide@3", "the-falls@1", "fog-marsh@1", "high-and-low@3", "conservatory@3", "long-way-home@4"]
+const PINNED: Array[String] = ["first-steps@2", "relay-isles@3", "high-and-low@2", "rolling-home@2", "a-house-for-two@2", "conservatory@2", "the-wishing-well@2", "long-way-home@3", "sleeping-lighthouse@3", "turn-of-the-tide@3", "the-falls@1", "fog-marsh@1", "high-and-low@3", "conservatory@3", "long-way-home@4", "pip-school@1"]
+## PINNED without the story's own levels while the story is off, when they are held back.
+static var GOLDEN_KEYS: Array[String] = pinned(PINNED)
 ## Registered chapters not pinned yet: the unreleased ones (released: false in
 ## their descriptor; a published version a newer one took over from stays pinned), so the goldens ignore a chapter in development. It moves
 ## to GOLDEN_KEYS when it ships: add its fixture chain to test_replay_golden.gd
 ## and test_registry_golden.gd, place it in one suite of each split, regenerate.
 static var NEW_KEYS: Array[String] = Registry.UNRELEASED.filter(func(key: String) -> bool: return Registry.latest_key(key) == key)
+
+## `keys` without the levels held back with the story (content/chapters/index.gd with_story).
+static func pinned(keys: Array) -> Array[String]:
+	var result: Array[String] = []
+	result.assign(keys.filter(func(key: String) -> bool: return Index.story_on() or not Index.data(key).get("with_story", false)))
+	return result
 
 static func write_mode() -> bool:
 	return WRITE_ARGUMENT in OS.get_cmdline_user_args() or not OS.get_environment(WRITE_ENV).is_empty()

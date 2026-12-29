@@ -36,6 +36,7 @@ const World = preload("res://presentation/island_world.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FoldPresent = preload("res://tests/test_fold_present.gd")
+const StoryRun = preload("res://tests/story_run.gd")
 const TIDE_WORLD := "res://presentation/tide_world.gd"
 
 var directory := ""
@@ -71,6 +72,7 @@ func _runs_shared() -> bool:
 	return true
 
 func _run() -> void:
+	StoryRun.openings_seen()
 	if _runs_shared(): _slice()
 	# Stage at every step, so the screen builds over frames on any machine.
 	Preview.staged_build_usec = 1
@@ -380,6 +382,12 @@ func _finished_screen(key: String) -> void:
 	while (screens[0].world.scenery_settling() or screens[1].world.scenery_settling()) and guard < 600:
 		await process_frame
 		guard += 1
+	# One frame each: a finished screen stands still, and one built at once is complete before anyone in it has had a
+	# frame to turn in.
+	for screen: Node in screens:
+		screen.world.set_process(true)
+		_frames(screen.world, 1)
+		screen.world.set_process(false)
 	_check(_fingerprint(screens[1].world, key, true, "finished").hash == _fingerprint(screens[0].world, key, true, "finished").hash, label + ": the same world as a screen built at once")
 	for view: Node in views: view.free()
 
