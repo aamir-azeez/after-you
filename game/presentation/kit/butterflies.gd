@@ -13,9 +13,11 @@ const BITS := "res://assets/models/school_bits.glb"
 const SPOT := Color("f3e6c8")
 const WINGS := [Color("f0a6c0"), Color("f7c96a"), Color("a9cbe8")]
 ## How many, by the world's look (kit/look.gd; Home's is "day").
-const COUNT := {"day": 3, "meadow": 3, "golden": 2, "spray": 2}
+const COUNT := {"day": 3, "meadow": 3, "golden": 2}
 ## The planting they fly at (kit/props.gd kinds), and how high over its foot (m).
 const HAUNTS := {"flowers": 0.5, "bush": 0.85, "planter": 0.7, "hedge": 0.8}
+## Each one is in this group (test_world_fingerprint.gd leaves them out: what they do is test_pip_life.gd's).
+const GROUP := &"butterflies"
 ## Their size against the model's (its wings are 0.22 m across).
 const SIZE := 1.2
 ## How long (s) a pip stands before one sets off for it, and how fast (m/s) it is moved while it still counts as standing.
@@ -144,6 +146,7 @@ func _gather() -> void:
 		var fly := Fly.new()
 		fly.node = make(WINGS[index % WINGS.size()])
 		fly.phase = float(index) * 3.7
+		fly.node.add_to_group(GROUP)
 		_world.add_child(fly.node)
 		for mesh: Node in fly.node.find_children("*", "MeshInstance3D", true, false): (mesh as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_flies.append(fly)

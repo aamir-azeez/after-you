@@ -13,7 +13,7 @@ const Spirit = preload("res://presentation/spirit_visual.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const WearFit = preload("res://presentation/kit/wear_fit.gd")
 const Impacts = preload("res://presentation/kit/impacts.gd")
-const LEVEL := "pip-school@1"
+const LEVEL := "relay-isles@3"
 const FRAME := 1.0 / 30.0
 ## Looks and levels no butterfly fits: dusk has its fireflies, fog and space none, and a house is indoors.
 const NONE := ["fog-marsh", "the-wishing-well", "turn-of-the-tide", "a-house-for-two"]
@@ -88,6 +88,7 @@ func _level() -> void:
 	world.load_level(level)
 	await world.show_stage(level.stages[0])
 	world.set_process(false)
+	_check(world.actors.has("a") and world.actors.has("b"), "The level has its two pips")
 	for role: String in world.actors: world.actor_targets[role] = world.actors[role].position
 	var frame := func() -> void: world._process(FRAME)
 	var go := func(role: String) -> void: world.actor_targets[role] = world.actors[role].position + Vector3(0.6, 0, 0)
