@@ -821,8 +821,9 @@ func _moment_view(speaking: Array, at: Vector3, tall: float, half_wide: float) -
 		var ranked: Array = []
 		for index in group.size():
 			var each: Dictionary = group[index]
-			# Two who speak together are the picture: it stays close on them rather than back off to have a bystander whole.
-			var back := float(each.far - MOMENT_HIGHS[0]) * (1000.0 if speaking.size() > 1 else 1.0)
+			# Two who speak together are the picture: the smaller view of them wins over one that backs off to have a bystander
+			# whole, so half a metre of it outweighs two of those.
+			var back := float(each.view.tall) * 500.0 if speaking.size() > 1 else float(each.far - MOMENT_HIGHS[0])
 			ranked.append([_partly(speaking, at, tall, half_wide, each.view, each.side) * 100.0 + back, index])
 		ranked.sort()
 		for rank: Array in ranked:
