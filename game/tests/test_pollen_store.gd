@@ -288,6 +288,8 @@ func _run() -> void:
 	await _resume_flush_first()
 	await _second_purchase_while_trying()
 	await _other_bundle_credited_first()
+	await _same_pack_twice()
+	await _owed_after_restore()
 	await _refund()
 	await _offline_store()
 	await _first_tap_waits()
@@ -611,6 +613,49 @@ func _other_bundle_credited_first() -> void:
 	await create_timer(BundlePurchase.CLAIM_PAUSE_S * 3.0 + 0.5).timeout
 	await _frames(4)
 	_check(PlayerCopy.POLLEN_STORE_ON_ITS_WAY in t.host.toasts and t.claims.pending(), "The first purchase, never listed, keeps waiting and says it is on its way: %s" % [t.host.toasts])
+	t.host.queue_free()
+	await _frames(2)
+
+## The same pack bought again while the first purchase is still not listed: the answer that
+## credits one of them leaves the claim waiting for the other, and both are credited.
+func _same_pack_twice() -> void:
+	var t := _setup()
+	t.purchases.outcome = "silent"
+	t.flow.show_store()
+	await _frames()
+	t.flow.buy("pouch")
+	await _frames(2)
+	t.purchases.completed.emit(t.flow.purchase.buying, "purchase_package", {"schema_version": 1})
+	await create_timer(BundlePurchase.CLAIM_PAUSE_S * 3.0 + 0.5).timeout
+	await _frames(4)
+	_check(t.claims.pending() and PlayerCopy.POLLEN_STORE_ON_ITS_WAY in t.host.toasts, "The first purchase, not listed yet, waits")
+	t.flow.buy("pouch")
+	await _frames(2)
+	t.fake.sent.clear()
+	t.fake.replies = [_credited("pouch", 0, 30000), _credited("pouch", 0, 51000, "GPA.1234-5678-9012-34568")]
+	t.purchases.completed.emit(t.flow.purchase.buying, "purchase_package", {"schema_version": 1})
+	await create_timer(BundlePurchase.CLAIM_PAUSE_S * 3.0 + 0.5).timeout
+	await _frames(4)
+	_check(t.fake.sent.size() == 2 and not t.claims.pending(), "Both receipts are claimed, then nothing waits: %d" % t.fake.sent.size())
+	_check(t.wallet.wallet(SERVER, ME).balance == 51000 and "51,000" in _texts(t.flow._sheet.get_ref() if t.flow._sheet != null else null), "The receipt shows the balance with both added")
+	t.host.queue_free()
+	await _frames(2)
+
+## A friend code came back: the one claim it owes survives a dropped answer and an app kill, even
+## before the server has said packs sell, and ends with the server's answer.
+func _owed_after_restore() -> void:
+	var t := _setup()
+	t.claims.owe()
+	await t.claims.claim_once()
+	var reload: RefCounted = BundleClaims.new(t.claims.path, t.store, t.wallet)
+	reload.connect_to(null, t.host._names_scope, t.fake.call_it)
+	_check(not reload.pending(), "Nothing is shown as waiting")
+	await reload.flush()
+	_check(t.fake.sent.size() == 2, "After a dropped claim and a restart the next flush claims again: %d" % t.fake.sent.size())
+	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 9000.0, "pending": false, "credited": [], "refunded": []}}]
+	await reload.flush()
+	await reload.flush()
+	_check(t.fake.sent.size() == 3 and reload.failure_code().is_empty(), "An answer with nothing in it ends it quietly: %d" % t.fake.sent.size())
 	t.host.queue_free()
 	await _frames(2)
 

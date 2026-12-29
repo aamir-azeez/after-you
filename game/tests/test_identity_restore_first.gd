@@ -416,6 +416,8 @@ class FakePurchases extends Node:
 class FakeClaims extends RefCounted:
 	var once := 0
 	func flush() -> void: pass
+	var owes := 0
+	func owe() -> void: owes += 1
 	func claim_once() -> Dictionary:
 		once += 1
 		return {"ok": true, "credited": [], "refunded": []}
@@ -459,6 +461,7 @@ func _purchase_sync_after_restore() -> void:
 	store.purchase_completed(request, "restore_purchases" if host.purchases.restores == 2 else "get_customer_info", {})
 	await _until(func() -> bool: return claims.once > 0)
 	_check(not host.saves.data.has(StoreFlow.RESTORE_SYNC_KEY) and store.restore_sync_request.is_empty(), "The answered read clears the mark")
+	_check(claims.owes == 1, "The claim is owed, and saved, as the restore's mark goes")
 	_check(claims.once == 1 and host.toasts.is_empty(), "Any Pollen or Fruit pack moved to it is claimed at once, quietly")
 	store._start_restore_sync()
 	_check(store.restore_sync_request.is_empty(), "and it runs once")

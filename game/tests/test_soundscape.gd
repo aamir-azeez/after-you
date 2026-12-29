@@ -1476,6 +1476,8 @@ func _check_records() -> void:
 	probe.stop_preview()
 	_check(shown[0] == 4, "Stopping with no preview changes nothing")
 	probe.play_preview(other)
+	_check(not probe.play_preview(RecordDownloads.dir().path_join("missing.ogg")) and probe.preview_path.is_empty() and probe.music_path == dir + "home.ogg", "A record with no file stops the preview before it")
+	probe.play_preview(other)
 	probe._on_music_finished(probe._music_voice)
 	_check(probe.preview_path.is_empty() and probe.music_path == dir + "home.ogg", "A preview plays once, then the place's track comes back")
 	probe.configure({"music_volume": 0.0, "haptics": false})
