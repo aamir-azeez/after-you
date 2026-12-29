@@ -131,7 +131,7 @@ const CHAPTERS := {
 	"sleeping-lighthouse@3": {"l": [0,2], "m": [0,1,2,3,5,6,8,9,12,13,17,23], "s": [0,1,4,5,10,14,18,19,20]},
 	"the-falls@1": {"l": [0,2], "m": [0,1,2,5,6,12,14,15,17], "s": [0,1,5,10,14,15,16,18,19,20,21,27]},
 	"fog-marsh@1": {"l": [0,2], "m": [0,1,5,6,12,15,16,17], "s": [0,1,5,10,14,15,17,18,19,20,21,22,23,24,27]},
-	"pip-school@1": {"l": [0,2], "m": [0,1,5,6,12,17,22], "s": [0,1,4,5,15,18,19,20,21,27]},
+	"pip-school@1": {"l": [0,2], "m": [0,1,5,6,12,17,22], "s": [0,1,4,5,10,15,18,19,20,21,27]},
 }
 ## The same with the story on (content/chapters/index.gd story_on): the keys only its scenes draw, listed after MATERIALS, and
 ## the rows of the chapters that then draw something else.
@@ -153,7 +153,6 @@ const STORY_CHAPTERS := {
 	"the-falls@1": {"l": [0,2], "m": [0,1,2,5,6,12,14,15,17,22,27], "s": [0,1,5,10,13,14,15,16,18,19,20,21,27]},
 	"the-wishing-well@2": {"l": [0,2], "m": [0,1,5,6,8,12,13,22,24,28,29], "s": [0,1,4,5,10,15,16,18,19,20]},
 	"turn-of-the-tide@3": {"l": [0,2], "m": [0,1,2,3,4,5,6,7,12,13,15,16,17,21,22,27], "s": [0,1,5,10,13,15,18,19,20,27]},
-	"pip-school@1": {"l": [0,2], "m": [0,1,5,6,12,17,22], "s": [0,1,4,5,10,15,18,19,20,21,27]},
 }
 ## Every Label3D key the chapters draw ("msdf": the font draws from a distance field).
 const LABELS: Array[Dictionary] = [
