@@ -24,6 +24,8 @@ const TalkCurtain = preload("res://presentation/talk/talk_curtain.gd")
 const MODE := "ending"
 ## A pip this near (m) to where the level has it as a scene ends was left there by the scene.
 const SAME_PLACE := 0.1
+## The steps that only put somebody somewhere.
+const STAGING := ["pose", "wait"]
 
 var host: Node
 ## The watched list; tests give it their own file.
@@ -300,7 +302,10 @@ func _film_in_talk(data: Dictionary, then: Callable) -> void:
 		return
 	talk.settle()
 	if _start_film(data, then):
-		_curtain.lift(Callable())
+		# One that only sets the stage has nothing to show: it is over behind the same black, or that would blink twice.
+		var does: Array = data.get("steps", []).map(func(step: Dictionary) -> String: return str(step.get("do", "")))
+		if "pose" in does and does.all(func(step: String) -> bool: return step in STAGING): _player.skip()
+		else: _curtain.lift(Callable())
 		return
 	_hold_talk(false)
 	then.call()
