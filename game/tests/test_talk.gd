@@ -193,6 +193,17 @@ func _walker() -> void:
 	crab.attend = Vector3.INF
 	on.call(60)
 	_check(crab._clip == "talk" and least[0] > 0.6, "It never shows its back or side on the way, and talks on where it stops (%s, %.2f)" % [crab._clip, least[0]])
+	# Marched: there and back and there again, until it is sent somewhere else.
+	crab.position = Vector3.ZERO
+	crab.walk_to(Vector3(0.4, 0, 0), Talker.WALK, Vector3(-0.4, 0, 0))
+	var ends := [0.0, 0.0]
+	for _step in 600:
+		crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+		ends = [minf(ends[0], crab.position.x), maxf(ends[1], crab.position.x)]
+	_check(crab.walking() and absf(ends[0] + 0.4) < 0.05 and absf(ends[1] - 0.4) < 0.05, "Marched, it keeps going between the two spots (%s)" % [ends])
+	crab.walk_to(Vector3.ZERO)
+	for _step in 120: crab.advance(1.0 / 60.0, PackedVector3Array(), false)
+	_check(not crab.walking() and crab.position.length() < 0.05, "and sent elsewhere it stops there")
 	# A wide low face is lost to the camera sooner than a pip's, so its file says how far it turns to somebody at most.
 	var shot := TalkShot.new()
 	var turned := func(most: float) -> float: return rad_to_deg(Vector3(0, 0, 1).signed_angle_to(shot.seen_from("crab", Vector3.ZERO, Vector3(9, 0, 0), most), Vector3.UP))

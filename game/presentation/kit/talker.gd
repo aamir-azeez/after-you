@@ -414,8 +414,10 @@ func stands_facing() -> float:
 	return _yaw
 
 ## Walks (or hurries, when `speed` asks and it has a clip for that: "hurry" in its file, "run" without one) from where it stands
-## to `point`, then stands there.
-func walk_to(point: Vector3, speed: float = WALK) -> void:
+## to `point`, then stands there. With `back` it goes on from there to `back` and marches to and fro until it is sent elsewhere.
+func walk_to(point: Vector3, speed: float = WALK, back: Vector3 = Vector3.INF) -> void:
+	_back = back
+	_asked = speed
 	end_action()
 	_stand_up()
 	var hurry := str(_meta.get("hurry", "run"))
@@ -441,6 +443,10 @@ func _go_over(clip: String, yaw: float) -> void:
 	for index in _tops: _was[index] = Transform3D(back) * _was[index]
 	_turning.fill(Quaternion.IDENTITY)
 	_part_way(0.0)
+
+## The other end of a march to and fro, INF for a walk that ends, and the speed it was asked for.
+var _back := Vector3.INF
+var _asked := WALK
 
 ## Where it goes once the talk looks at it, and how fast; [] for nowhere (a film's "walks", presentation/ending_player.gd).
 var sets_off: Array = []
@@ -478,12 +484,12 @@ func _step(delta: float) -> void:
 	_to = Vector3.INF
 	_pace = 1.0
 	var info: Dictionary = _meta.clips[_clip]
-	if not info.has("side"):
-		_play(_rests())
-		return
-	# It went sidelong: it stands as its face looked.
-	_yaw = rotation.y + deg_to_rad(float(info.side[int(_plays == info.get("other"))]))
-	_go_over(_rests(), _yaw)
+	if info.has("side"):
+		# It went sidelong: it stands as its face looked.
+		_yaw = rotation.y + deg_to_rad(float(info.side[int(_plays == info.get("other"))]))
+		_go_over(_rests(), _yaw)
+	else: _play(_rests())
+	if _back != Vector3.INF: walk_to(_back, _asked, global_position)
 
 ## From now on it stands as it is turned (a scene has walked it somewhere).
 func keep_foam(foam: RefCounted, level: float, clock: float) -> void:
