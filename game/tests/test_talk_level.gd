@@ -396,7 +396,8 @@ func _played(evidence: Dictionary) -> void:
 	one.free()
 	other.free()
 	var said: Array = []
-	talk.line_due.connect(func(line: Dictionary) -> void: said.append(str(line.id)))
+	# Lines of the live turns: a friend's replay says its own again each time.
+	talk.line_due.connect(func(line: Dictionary) -> void: if not talk.bubbles.replayed: said.append(str(line.id)))
 	var free := func() -> bool: return talk.view == null
 	var floored: String = screen.sim.state_hash()
 	var targets: Dictionary = screen.world.actor_targets.duplicate()
@@ -459,17 +460,15 @@ func _played(evidence: Dictionary) -> void:
 	talk.replay_step(int(first.said[0][0]))
 	_same(said, ["first_near_the_plate.0", "first_near_the_plate.1"], "and says them on their tick")
 	talk.clear()
-	# Played back ahead of your own turn, only what you have not heard is said.
-	var heard: RefCounted = talk.run.seen
-	for unheard: bool in [false, true]:
-		if unheard: talk.run.seen = load("res://services/ending_seen.gd").new(str(heard.path).get_basename() + "-unheard.json", 0)
-		said.clear()
-		talk.watch_began(screen.journey.stage_id(), {"recording_hash": noted[0]}, screen.sim.snapshot().merged({"turn_number": 4}, true))
-		_same(talk.cues._turn, 4, "A line for one turn of the stage goes by the turn being watched")
-		talk.replay_step(int(first.said[0][0]))
-		_same(said.has("first_near_the_plate.0"), unheard, "A playback before your turn says only what is new to you (%s)" % [said])
-		talk.watch_over()
-	talk.run.seen = heard
+	# Played back ahead of your own turn, its lines are said whether you have heard them or not.
+	var again: Array = []
+	var hear := func(line: Dictionary) -> void: again.append(str(line.id))
+	talk.line_due.connect(hear)
+	talk.watch_began(screen.journey.stage_id(), {"recording_hash": noted[0]}, screen.sim.snapshot())
+	talk.replay_step(int(first.said[0][0]))
+	_check(again.has("first_near_the_plate.0"), "A playback before your turn says what you have heard too (%s)" % [again])
+	talk.line_due.disconnect(hear)
+	talk.watch_over()
 	said.clear()
 	talk.replaying({"recording_hash": "0".repeat(64)})
 	talk.replay_step(9999)
@@ -485,6 +484,10 @@ func _to_turn(screen: Node) -> void:
 	if screen.mode == "ready": screen._begin()
 	for _tick in 4000:
 		if screen.mode == LevelTalk.MODE: await _run_until(screen, func() -> bool: return screen.level_talk.view == null)
+		# A stage's last words are read before the next one.
+		if screen.mode == LevelTalk.TAIL_MODE:
+			screen.level_talk.bubbles.advance(1.0 / 30.0)
+			continue
 		if screen.mode != "watch": break
 		screen.advance_input({"move_x": 0.0, "move_z": 0.0, "interact": false})
 	_check(screen.mode == "play", "The turn starts (%s)" % screen.mode)

@@ -550,6 +550,8 @@ func _ready() -> void:
 	world.reunion.connect(func():
 		if mode=="home": soundscape.play_reunion())
 	soundscape.listen_to(world,"home")
+	world.big_change_haptic = func(ms: int, amplitude: float):
+		if mode=="home": soundscape.haptic(ms, amplitude)
 	world.load_level(HomeLayout.LEVEL)
 	world.present(HomeLayout.opening(),true)
 	StartupTrace.mark("home_world")
@@ -1563,8 +1565,8 @@ func _host_wardrobe_flow() -> WardrobeFlow:
 	return flow
 
 ## An internal child, like StoreFlow. Its Back goes through the menu back
-## history (menu_back); its receipt's Open the Wardrobe opens the Wardrobe (on
-## the Orchard after its Get Fruits), or Home while the Wardrobe is off.
+## history (menu_back); its receipt's Open the Wardrobe opens the Wardrobe (where
+## the player left it for Get Fruits), or Home while the Wardrobe is off.
 func _host_pollen_store_flow() -> PollenStoreFlow:
 	var flow := _new_pollen_store_flow()
 	add_child(flow,false,Node.INTERNAL_MODE_BACK)
@@ -1683,8 +1685,8 @@ func _host_fruits_page_flow() -> FruitsPageFlow:
 	flow.chip_source = func() -> Control: return pollen_play_flow.chip(PollenPlayFlow.FROM_FRUITS)
 	flow.chip_state = pollen_play_flow.chip_state
 	flow.store_route = func(from: String) -> void: pollen_store_flow.show_store(from, "fruits")
-	flow.orchard_route = func(from: String) -> void: wardrobe_flow.show_orchard(from)
-	flow.orchard_ready = func() -> bool: return wardrobe_flow.available()
+	flow.items_route = func(from: String) -> void: pollen_store_flow.show_store(from, "items")
+	flow.items_ready = func() -> bool: return pollen_store_flow.available() and pollen_store_flow.items_shown()
 	flow.pollen_route = func(_from: String) -> void: pollen_play_flow.open_from_fruits()
 	flow.pollen_ready = func() -> bool: return pollen_play_flow.available()
 	return flow

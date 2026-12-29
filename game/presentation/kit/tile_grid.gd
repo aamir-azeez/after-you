@@ -10,8 +10,6 @@ extends Container
 ##   usable). A tile is as tall as its face needs (the child named by the FACE
 ##   meta); where it is narrower than the tile the face shrinks with it, text
 ##   and price too, and long names end in dots (the card's own label).
-## The Orchard's scrolling cards (wardrobe_orchard.gd ShareRow) are a different
-## thing: a row that scrolls sideways with a peek of the next card.
 const FACE := &"tile_face"
 const MIN_SCALE := 0.4
 const MAX_WIDEN := 2.0

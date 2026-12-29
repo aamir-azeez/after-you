@@ -68,7 +68,7 @@ func _words() -> void:
 	var short := stand_in()
 	short.scenes.pop_back()
 	_same(FirstWardrobe.parse(short), {}, "A file short of a line has no pages")
-	_same(Tabs.list(["hat"], false, true, true), ["hat", Tabs.ABILITIES, Tabs.TALK] as Array[String], "Talk is the last tab")
+	_same(Tabs.list(["hat"], {"abilities_on": true, "talk_on": true}), ["hat", Tabs.ABILITIES, Tabs.TALK] as Array[String], "Talk is the last tab")
 
 func _story_off() -> void:
 	_check(not FirstWardrobe.offered() and AbilityState.free_level("sleep") == 0, "With the story off there are no pages and nothing is free")
@@ -145,7 +145,7 @@ func _pages() -> void:
 	model = pages.model()
 	_check(model.tab == "abilities" and model.action.label == PlayerCopy.WARDROBE_WEAR and model.abilities_view.entries[0].level == 1, "Next: the one thing for its back")
 	app.said.clear()
-	pages.page().ability_pick.emit("swap")
+	pages.page().item_chosen.emit("swap")
 	_same(app.said, [PlayerCopy.LEVEL_NEEDS % 3], "Another one says the level it needs")
 	_press(pages, "WardrobeAction")
 	_tap(pages, "WardrobeAction")

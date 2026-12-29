@@ -179,10 +179,11 @@ func _knobs() -> void:
 		"trails": func(q: String) -> Variant: return Policy.motion_trails(q),
 		"footprints": func(q: String) -> Variant: return Policy.short_trails(q),
 		"fireflies": func(q: String) -> Variant: return Policy.fireflies(q),
+		"animals": func(q: String) -> Variant: return Policy.animals(q),
 		"tufts": func(q: String) -> Variant: return Policy.detail_dressing(q),
 		"far_sky": func(q: String) -> Variant: return Policy.backdrop_detail(q),
 	}
-	_check(Policy.KNOB_IDS.size() == 13 and effects.size() == 13, "Custom has thirteen knobs")
+	_check(Policy.KNOB_IDS.size() == 14 and effects.size() == 14, "Custom has fourteen knobs")
 	for flipped: String in Policy.KNOB_IDS:
 		for base: String in ["low", "high"]:
 			var knobs: Dictionary = Policy.KNOBS[base].duplicate()
@@ -200,10 +201,10 @@ func _knobs() -> void:
 	# Saved knobs are read safely: a wrong type is Balanced's value.
 	for junk: Variant in [null, 3, "x", [], {"edges": 1, "shadows": "no", "water": null, "unknown": true}]:
 		_check(Policy.custom_knobs({"graphics_custom": junk}) == Policy.KNOBS.balanced, "Saved knobs %s read as Balanced's" % str(junk))
-	_check(Policy.custom_knobs({"graphics_custom": {"edges": true, "trails": false}}) == {"full_size": false, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": false, "footprints": false, "fireflies": true, "tufts": true, "far_sky": true}, "Knobs that are saved apply, the rest are Balanced's")
+	_check(Policy.custom_knobs({"graphics_custom": {"edges": true, "trails": false}}) == {"full_size": false, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": false, "footprints": false, "fireflies": true, "animals": true, "tufts": true, "far_sky": true}, "Knobs that are saved apply, the rest are Balanced's")
 	# A Custom saved before the split keeps drawing as it did: each new knob starts on its old one.
 	var old := Policy.custom_knobs({"graphics_custom": {"shadows": false, "water": false, "trails": false, "lights": false, "edges": true}})
-	_check(not old.bounce and not old.lamps and not old.rings and not old.fog and not old.footprints and not old.fireflies and not old.tufts and not old.far_sky and old.edges, "A Custom saved with the older six knobs reads the same")
+	_check(not old.bounce and not old.lamps and not old.rings and not old.fog and not old.footprints and not old.fireflies and not old.animals and not old.tufts and not old.far_sky and old.edges, "A Custom saved with the older six knobs reads the same")
 	_check(Policy.sync({"graphics_quality": "high"}) == "high" and Policy.sync({}) == "balanced" and Policy.knobs("custom") == Policy.KNOBS.balanced, "sync gives the quality and resets Custom to Balanced's knobs")
 	# Chapter envelopes stay default-only: Custom's keys are device settings of the main save.
 	_check(not Storage.default_settings_envelope_valid({"graphics_custom": {}}) and not Storage.defaults().settings.has("graphics_custom"), "Custom's knobs are no default")

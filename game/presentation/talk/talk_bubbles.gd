@@ -38,6 +38,8 @@ var speaks: Callable
 var skip_button: Callable
 ## () -> where Skip ends, from the right edge: left of whatever shows there, which may come and go while bubbles are up.
 var skip_end: Callable
+## Set while what is added is a line of a friend's replay: the player's own go ahead of those still waiting.
+var replayed := false
 var _queue: Array[Dictionary] = []
 var _up: Dictionary = {}
 var _teller: Node
@@ -51,7 +53,18 @@ var _stood_in := ""
 ## `louder`: decibels its voice is up, against something loud beside it.
 ## `to`: whom or what the line names as the one it is said to.
 func add(who: String, text: String, mood: String, talk: String, cue := "", listeners: Dictionary = {}, does: Array = [], louder := 0.0, to := "") -> void:
-	_queue.append({"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue, "listeners": listeners, "does": does, "louder": louder, "to": to})
+	var at := _queue.size()
+	if not replayed:
+		# A talk that is up is finished first.
+		for index in _queue.size():
+			if _queue[index].replayed and _queue[index].talk != _up.get("talk"):
+				at = index
+				break
+	_queue.insert(at, {"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue, "listeners": listeners, "does": does, "louder": louder, "to": to, "replayed": replayed})
+
+## Drops the replayed talks not begun yet.
+func drop_waiting() -> void:
+	_queue = _queue.filter(func(line: Dictionary) -> bool: return not line.replayed or line.talk == _up.get("talk"))
 
 func busy() -> bool:
 	return not _up.is_empty() or not _queue.is_empty()

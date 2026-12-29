@@ -51,8 +51,8 @@ func open() -> void:
 	_page.kind_chosen.connect(func(_kind: String) -> void: host._toast(PlayerCopy.WARDROBE_NOTHING_OWNED))
 	_page.view_chosen.connect(_look_from)
 	_page.pollen_pressed.connect(func() -> void: host._toast(PlayerCopy.WARDROBE_SHORT_EARN))
-	_page.ability_wear.connect(func(_id: String) -> void: _wear(not _worn()))
-	_page.ability_pick.connect(func(id: String) -> void: host._toast(PlayerCopy.LEVEL_NEEDS % int(GATES[id])))
+	_page.action_pressed.connect(func(_id: String) -> void: _wear(not _worn()))
+	_page.item_chosen.connect(func(id: String) -> void: host._toast(PlayerCopy.LEVEL_NEEDS % int(GATES[id])))
 	host.overlay.add_child(_page)
 	if "overlay_shade" in host: host.overlay_shade = _page.shade
 	host._mark_screen_back(_page.back_button)

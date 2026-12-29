@@ -176,14 +176,14 @@ func _links(screen: String) -> Dictionary:
 			links["chip plus"] = wardrobe.store_requested.emit
 			links["chip balance"] = wardrobe.pollen_requested.emit
 			links["chip fruits"] = wardrobe.fruits_requested.emit
-			links["orchard get fruits"] = wardrobe.fruits_store_requested.emit
+			links["short get fruits"] = wardrobe.fruits_store_requested.emit
 		MenuBack.STORE:
 			links["fruits"] = store.show_fruits
 			links["earn"] = store.show_earning
 			links["receipt wardrobe"] = store.wardrobe_requested.emit
 		MenuBack.FRUITS:
 			links["get fruits"] = fruits._pressed.bind(WalletView.GET, null)
-			links["orchard"] = fruits._pressed.bind(WalletView.ORCHARD, null)
+			links["items"] = fruits._pressed.bind(WalletView.ITEMS, null)
 			links["sunshine"] = fruits._pressed.bind(WalletView.SUNSHINE, null)
 			links["chip balance"] = play._amount_pressed.bind(PollenPlayFlow.FROM_FRUITS)
 			links["chip plus"] = play._plus_pressed.bind(PollenPlayFlow.FROM_FRUITS)

@@ -185,13 +185,13 @@ func apply_frame() -> void:
 	camera.size = authored_size * zoom_ratio
 	apply_pan(camera, authored_size)
 	# Like the pan, on top of the authored frame, so restore_frame takes it off.
-	_apply_sway(camera.size)
+	sway_into(camera)
 	frame_applied.emit()
 
-## A share of the view as shown, so a kick looks the same at every zoom.
-func _apply_sway(view_size: float) -> void:
-	var sway := _sway() * view_size
-	if sway != Vector2.ZERO: camera.position += camera.basis.x * sway.x + camera.basis.y * sway.y
+## The kicks running now, on `target`: a share of the view as shown, so one looks the same at every zoom.
+func sway_into(target: Camera3D) -> void:
+	var sway := _sway() * target.size
+	if sway != Vector2.ZERO: target.position += target.basis.x * sway.x + target.basis.y * sway.y
 
 ## Whether the view takes a kick now: explored, or the world running unexplored
 ## (`running`). An ending runs its own shake, and a card or a pause none.
@@ -240,7 +240,7 @@ func _process(delta: float) -> void:
 			restore_frame()
 			_shake_clock += maxf(0.0, delta)
 			_frame = {"transform": camera.transform, "size": camera.size, "h_offset": camera.h_offset, "v_offset": camera.v_offset}
-			_apply_sway(camera.size)
+			sway_into(camera)
 		return
 	advance(delta, reduced_motion.is_valid() and Typed.equal(reduced_motion.call(), true))
 	_shake_clock += maxf(0.0, delta)

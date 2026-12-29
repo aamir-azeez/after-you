@@ -245,9 +245,8 @@ func _build_selector(control: Dictionary) -> void:
 ## (`all`) every label bubble, and brings back the ones it hid.
 var _quieted: Array[Node3D] = []
 ## A talk inside a scene, or a film inside a talk: whoever asked first keeps it quiet until the last is done.
-var _quiet_for := 0
 func set_ending_quiet(quiet: bool, all := false) -> void:
-	_quiet_for = maxi(0, _quiet_for + (1 if quiet else -1))
+	super.set_ending_quiet(quiet, all)
 	if quiet and (all or _quiet_for == 1):
 		var shown: Array = find_children("GoalNeedSign", "Node3D", true, false)
 		shown.append_array(_bubbles if all else _journey_switches.values().map(func(selector: Dictionary) -> Variant: return selector.bubble))
@@ -933,7 +932,7 @@ func _build_items(stage: Dictionary) -> void:
 		var look := _item_style(id)
 		var at := _item_point(start.get(id, {})) if str(start.get(id, {}).get("holder", "")).is_empty() else Vector3.ZERO
 		_item_pieces[id] = CarriedItemKit.build(look, at, terrain, {"id": id})
-		enliven(_item_pieces[id].root)
+		pip_life.enliven(_item_pieces[id].root)
 		# Where it can be thrown it flies with the one throw look, at its own size.
 		var piece: RefCounted = _item_pieces[id]
 		if not view.get("throws", []).is_empty() and CarriedItems.carriable(item): piece.throw_look = throw_look(piece.root, piece.throw_radius(), piece.middle)

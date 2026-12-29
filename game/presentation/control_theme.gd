@@ -136,7 +136,7 @@ static func outlined_tab(button: Button) -> void:
 		button.add_theme_color_override(key,CREAM)
 
 ## A scroll's view reaching `room` past its box on every side while `content` stays where it would be without it, so
-## an outline drawn outside a card (the picked Orchard card's ring) is never cut by the scroll's clip. The one place
+## an outline drawn outside a card (a card's glow) is never cut by the scroll's clip. The one place
 ## a card row or page scroll gets that room; add the returned box where the scroll would have gone.
 static func with_room(scroll: ScrollContainer, content: Control, room: int) -> MarginContainer:
 	var reach := MarginContainer.new()

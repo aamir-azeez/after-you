@@ -20,7 +20,6 @@ const FoldTable = preload("res://presentation/kit/pieces/fold_table.gd")
 ## The new pieces' looks (rules 20): decks, platforms, ladders and fog.
 const NewPieces = preload("res://presentation/kit/new_pieces.gd")
 const Drowning = preload("res://presentation/kit/drowning.gd")
-const PipBonk = preload("res://presentation/kit/pip_bonk.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 ## The opening glance at the goal (glance_at_goal): this long easing there and
 ## looking, then this long easing back to the spirit.
@@ -102,8 +101,9 @@ const DECK_EDGE := 0.2
 ## A drowning or a fall, shown from the snapshot (kit/drowning.gd): the one
 ## every chapter world shows.
 var drowning := Drowning.new(self)
-## Two pips bonking (kit/pip_bonk.gd): the one every chapter world shows.
-var pip_bonk := PipBonk.new(self)
+## Two pips bonking (kit/pip_bonk.gd): the one every world shows (kit/pip_life.gd).
+var pip_bonk: RefCounted:
+	get: return pip_life.bonk
 ## A closing crossing's blinking fade (kit/closing_warning.gd): the one every
 ## chapter world shows.
 var closing_warning := ClosingWarning.new(self)
@@ -1164,7 +1164,6 @@ func advance_ambient(delta: float) -> void:
 
 func _advance_camera(delta: float) -> void:
 	drowning.advance(delta)
-	pip_bonk.advance(delta)
 	_advance_drifting_pieces(delta)
 	if new_pieces != null and actors.has(_active_player): new_pieces.follow((actors[_active_player] as Node3D).global_position + Vector3(0, 0.25, 0))
 	if new_pieces != null: new_pieces.advance_cover(delta, time)

@@ -21,17 +21,17 @@ const PRESET_CUSTOM := "custom"
 ## lamps: every lamp's pool of light (lanterns, goals, the beacon). water: the
 ## second ripple layer. rings: 8 spots of rings instead of 4. fog: the fog's
 ## second layer. trails: motion trails. footprints: the longer footprint rows.
-## fireflies: the drifting lights. tufts: rows of tufts. far_sky: the sky's far
+## fireflies: the drifting lights. animals: butterflies, chicks and gulls. tufts: rows of tufts. far_sky: the sky's far
 ## islands, edge lights and half its faint stars. Every cut is presentation only.
-const KNOB_IDS := ["full_size", "edges", "shadows", "bounce", "lamps", "water", "rings", "fog", "trails", "footprints", "fireflies", "tufts", "far_sky"]
+const KNOB_IDS := ["full_size", "edges", "shadows", "bounce", "lamps", "water", "rings", "fog", "trails", "footprints", "fireflies", "animals", "tufts", "far_sky"]
 const KNOBS := {
-	"low": {"full_size": false, "edges": false, "shadows": false, "bounce": false, "lamps": false, "water": false, "rings": false, "fog": false, "trails": false, "footprints": false, "fireflies": false, "tufts": false, "far_sky": false},
-	"balanced": {"full_size": false, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "tufts": true, "far_sky": true},
-	"high": {"full_size": true, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "tufts": true, "far_sky": true},
+	"low": {"full_size": false, "edges": false, "shadows": false, "bounce": false, "lamps": false, "water": false, "rings": false, "fog": false, "trails": false, "footprints": false, "fireflies": false, "animals": false, "tufts": false, "far_sky": false},
+	"balanced": {"full_size": false, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "animals": true, "tufts": true, "far_sky": true},
+	"high": {"full_size": true, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "animals": true, "tufts": true, "far_sky": true},
 }
 ## Knobs that grew out of an older one start on what the older one was saved as,
 ## so a Custom look saved before keeps drawing as it did.
-const KNOB_PARENT := {"bounce": "shadows", "lamps": "shadows", "rings": "water", "fog": "water", "footprints": "trails", "fireflies": "lights", "tufts": "lights", "far_sky": "lights"}
+const KNOB_PARENT := {"bounce": "shadows", "lamps": "shadows", "rings": "water", "fog": "water", "footprints": "trails", "fireflies": "lights", "animals": "lights", "tufts": "lights", "far_sky": "lights"}
 ## Where Custom's own knobs are kept in the settings.
 const CUSTOM_KEY := "graphics_custom"
 
@@ -119,6 +119,10 @@ static func short_trails(quality: Variant) -> bool:
 ## The drifting lights near the planting on dusk looks.
 static func fireflies(quality: Variant) -> bool:
 	return knobs(quality).fireflies
+
+## The small animals that fly and walk about (kit/pip_life.gd, kit/butterflies.gd).
+static func animals(quality: Variant) -> bool:
+	return knobs(quality).animals
 
 ## Dressing marked "detail" (rows of tufts), read once as the dressing is built.
 static func detail_dressing(quality: Variant) -> bool:
