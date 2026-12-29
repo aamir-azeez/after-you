@@ -134,7 +134,8 @@ const MENU_SCREEN := "wardrobe"
 ## The Face chip's Classic card: no resting face worn.
 const CLASSIC := "rest_classic"
 ## The chip of the reaction slots and faces.
-const REACTIONS := "reactions"
+const REACTIONS := Tabs.REACTIONS
+const Tabs = preload("res://presentation/wardrobe_tabs.gd")
 const FRUITS := "fruits"
 const POLLEN := "pollen"
 
@@ -147,8 +148,6 @@ signal pollen_requested
 signal fruits_requested
 ## The Fruit short card's Get Fruits: open the store on its Fruit packs (only while they sell).
 signal fruits_store_requested
-## The tabs beside the shop's two (All items, Owned): a slot chip leaves any of them.
-const SIDE_TABS := ["abilities", "talk"]
 
 var host: Node
 var client: RefCounted
@@ -230,10 +229,7 @@ func show_wardrobe(from: String = "settings") -> void:
 	_page.more_chosen.connect(show_more)
 	_page.action_pressed.connect(tap_action)
 	_page.slot_chosen.connect(choose_slot)
-	_page.ability_buy.connect(func(id: String) -> void: await ability_step(id, false))
-	_page.ability_upgrade.connect(func(id: String) -> void: await ability_step(id, true))
-	_page.ability_wear.connect(wear_ability)
-	_page.ability_pick.connect(select)
+	_page.ability_upgrade.connect(func(id: String) -> void: await act(id, true))
 	_page.talk_picked.connect(pick_talk)
 	# However the page goes (Back, the store, a mode change), changed slots go once.
 	_page.tree_exiting.connect(_save_slots)
@@ -324,14 +320,16 @@ func refresh() -> void:
 func set_tab(tab: String) -> void:
 	_stop_preview()
 	var shown := model()
-	if tab in SIDE_TABS and not str(shown.tab) in SIDE_TABS: _shop_tab = str(shown.tab)
+	if Tabs.row(tab).side and not Tabs.row(str(shown.tab)).side: _shop_tab = str(shown.tab)
 	_bare = false
-	# All items and Owned on Abilities filter that tab (model.ownership) and stay on it.
-	if tab in ["all", "owned"] and str(shown.tab) == "abilities":
+	# All items and Owned filter a tab that takes them (model.ownership) and stay on it.
+	if tab in ["all", "owned"] and Tabs.row(str(shown.tab)).filters:
 		_shop_tab = tab
 		_redraw()
 		return
-	_tab = _allowed_tab(tab, bool(shown.all_items), bool(shown.abilities_on), bool(shown.talk_on))
+	_tab = _allowed_tab(tab, bool(shown.all_items), shown)
+	# A try-on from another tab does not follow into a side tab.
+	if Tabs.row(_tab).side: _selected = ""
 	_kind = ""
 	_redraw()
 
@@ -353,13 +351,13 @@ func show_more(kind: String) -> void:
 static func _buyable_slots(items: Array) -> Array:
 	return Catalog.chips().filter(func(chip: String) -> bool: return items.any(func(entry: Dictionary) -> bool: return bool(entry.sold) and not bool(entry.owned) and Catalog.chip(entry.slot) == chip))
 
-## A slot chip: Hat, Body, Leaf, Trails or Extras. From a side tab (SIDE_TABS) it goes back to the tab the
+## A slot chip: Hat, Body, Leaf, Trails or Extras. From a side tab (wardrobe_tabs.gd) it goes back to the tab the
 ## player came from (All items unless they came from Owned).
 func set_kind(kind: String) -> void:
 	if kind != Catalog.chip(Records.SLOT): _stop_preview()
 	var shown := model()
 	_keep_tab(shown)
-	if _tab in SIDE_TABS:
+	if Tabs.row(_tab).side:
 		_tab = _allowed_tab(_shop_tab if not _shop_tab.is_empty() else "all", bool(shown.all_items))
 	_kind = kind if kind in Catalog.chips() or kind == REACTIONS else ""
 	_swapping = false
@@ -375,14 +373,12 @@ func set_view(view: String) -> void:
 ## (the gate), then acts on the item that was picked when it was tapped.
 func tap_action(id: String) -> void:
 	if not is_open() or _gate == null: return
-	_gate.tap(_page.action_button, "", func() -> bool: return not _client().busy(), func() -> void: await act(id), func() -> bool: return is_open() and (_selected == id or _selected.is_empty()))
+	_gate.tap(_page.action_button, "", func() -> bool: return not _client().busy(), func() -> void: await act(id), func() -> bool: return is_open() and (_selected == id or _selected.is_empty() or AbilityCatalog.has(id)))
 
-## The tab shown for the one asked for: Owned while All items does not show
-## (`all_items`: the shop, or an earned item listed and not owned), else All
-## items for a tab that is gone or off (a tab of an older build, such as "orchard").
-static func _allowed_tab(tab: String, all_items: bool, abilities: bool = false, talk: bool = false) -> String:
-	if tab == "abilities" and abilities: return "abilities"
-	if tab == "talk" and talk: return "talk"
+## The tab shown for the one asked for: a side tab while `on` (a model) offers it, else Owned while All items does not
+## show (`all_items`: the shop, or an earned item listed and not owned), else All items for a tab that is gone or off.
+static func _allowed_tab(tab: String, all_items: bool, on: Dictionary = {}) -> String:
+	if Tabs.row(tab).side and bool(on.get(Tabs.row(tab).offered, false)): return tab
 	return "all" if tab != "owned" and all_items else "owned"
 
 ## The player touched the page: the tab on screen stays, so a late answer never
@@ -529,10 +525,10 @@ func _save_slots() -> void:
 	if scope.is_empty() or _client().store.pending(str(scope.server), str(scope.owner)).is_empty(): return
 	_after_sync(await _client().sync())
 
-## The picked item's (or a set offer's) button: buy it, or wear it or take it
-## off when owned. A Fruit price reads the Fruit balance, is blocked while that
-## is below 0, and opens the confirm and short cards in Fruits.
-func act(id: String) -> void:
+## The one button of every entry (an item, a face, a record, a set offer, an ability): wear it or take it off when
+## owned, else buy it; `upgrade` buys an owned ability's next level. A Fruit price reads the Fruit balance, is blocked
+## while that is below 0, and opens the confirm and short cards in Fruits.
+func act(id: String, upgrade: bool = false) -> void:
 	var entry := _entry(id)
 	if entry.is_empty() or _client().busy(): return
 	if bool(entry.get("face", false)) and bool(entry.owned):
@@ -540,21 +536,19 @@ func act(id: String) -> void:
 		_swapping = not _swapping
 		_redraw()
 		return
-	if bool(entry.owned):
-		if not bool(entry.get("set", false)): await _wear(entry)
+	if bool(entry.owned) and not upgrade:
+		if bool(entry.get("ability", false)): wear_ability(id)
+		elif not bool(entry.get("set", false)): await _wear(entry)
 		return
-	if bool(entry.locked):
-		var chapter := str(entry.get("unlock_name", ""))
-		_toast(PlayerCopy.REFUSED_ITEM_LOCKED_BY % chapter if not chapter.is_empty() else PlayerCopy.REFUSED_ITEM_LOCKED)
+	var refusal := _refusal(entry, upgrade)
+	if not refusal.is_empty():
+		_toast(refusal)
 		return
 	if not bool(entry.sold) or not shop(): return
-	var fruit: bool = entry.currency == FRUITS
-	if fruit and not fruits_sell():
-		_toast(PlayerCopy.ORCHARD_ERRORS.fruits_disabled)
-		return
 	if not _client().online():
 		_offline_reason()
 		return
+	var fruit: bool = entry.currency == FRUITS
 	# A balance the server has not said yet is read first; no card shows a guess.
 	if not _known(fruit):
 		await refresh()
@@ -563,30 +557,55 @@ func act(id: String) -> void:
 		if not _known(fruit):
 			_toast(PlayerCopy.WARDROBE_ERROR)
 			return
-		if entry.is_empty() or not bool(entry.sold) or bool(entry.owned): return
+		if entry.is_empty() or not bool(entry.sold) or (bool(entry.owned) and not upgrade): return
 	if fruit and _fruit_balance() < 0:
 		_toast(PlayerCopy.ORCHARD_ERRORS.fruits_blocked)
 		return
+	_close_sheet()
+	_open_card(entry, upgrade)
+
+## Why `entry` can not be bought now, in words, or "" (offline and the balance are asked next, in act).
+func _refusal(entry: Dictionary, upgrade: bool) -> String:
+	if bool(entry.get("ability", false)):
+		if not shop() or entry.step.is_empty() or (upgrade and not bool(entry.step.ready)): return PlayerCopy.REFUSED_UNAVAILABLE
+		return PlayerCopy.LEVEL_NEEDS % int(entry.lock) if int(entry.lock) > 0 else ""
+	if bool(entry.locked):
+		var chapter := str(entry.get("unlock_name", ""))
+		return PlayerCopy.REFUSED_ITEM_LOCKED_BY % chapter if not chapter.is_empty() else PlayerCopy.REFUSED_ITEM_LOCKED
+	if entry.currency == FRUITS and bool(entry.sold) and shop() and not fruits_sell(): return str(PlayerCopy.ORCHARD_ERRORS.fruits_disabled)
+	return ""
+
+## The confirm card for `entry`, or the short card while the balance is short of its price.
+func _open_card(entry: Dictionary, upgrade: bool) -> void:
+	var id := str(entry.id)
+	var ability: bool = entry.get("ability", false)
+	var fruit: bool = entry.currency == FRUITS
 	var balance := _fruit_balance() if fruit else _balance()
 	var price := int(entry.price)
-	var kind := "set" if bool(entry.get("set", false)) else "item"
-	_close_sheet()
+	var level := int(entry.step.level) if ability else 0
 	var parent: Control = host.ui
-	var opener: Control = _page.action_button if is_open() else null
+	var opener: Control = _page.action_button if is_open() and not ability else null
 	if balance < price and fruit:
 		var scope: Dictionary = _client().scope()
 		# The smallest Fruit pack that covers the gap, and Get Fruits, only while packs sell.
 		_sheet = weakref(Sheets.short_of(parent, {"currency": FRUITS, "cost": price, "balance": balance, "opener": opener,
 			"offer": _client().fruits.offer(str(scope.server), str(scope.owner)), "get_fruits": _get_fruits(), "priced": _fruit_prices()}))
-	elif balance < price:
+		return
+	if balance < price:
 		# The card suggests the smallest bundle that covers the gap and buys it in place.
-		var card: Control = Sheets.short(parent, str(entry.name), str(entry.tier), price, balance, _buyer(), _after_bundle.bind(id), opener, true, _view().get("bundles", {}))
-		card.set_meta(&"short_for", id)
-		_sheet = weakref(card)
-	else:
-		var card: Control = Sheets.confirm(parent, id, str(entry.name), price, balance, func() -> void: confirm_buy(id, price, kind), opener, str(entry.currency), entry.get("outfit", {}))
-		_sheet = weakref(card)
-		if kind == "item": _offer_set(card, id)
+		var short_card: Control = Sheets.short(parent, str(entry.name), str(entry.tier), price, balance, _buyer(), _after_bundle.bind(id, upgrade), opener, true, _view().get("bundles", {}))
+		short_card.set_meta(&"short_for", id)
+		_sheet = weakref(short_card)
+		return
+	var spec := {"id": id, "item_name": str(entry.name), "cost": price, "balance": balance, "opener": opener, "currency": str(entry.currency), "outfit": entry.get("outfit", {}),
+		"buy": func() -> void: await confirm_buy(id, price, "set" if bool(entry.get("set", false)) else "item")}
+	if ability:
+		spec.merge({"bare": true, "note": "", "row": str(entry.name), "buy": func() -> void: await confirm_ability(id, level, price),
+			"title": PlayerCopy.ABILITY_LEVEL_UP_FOR + " " + str(entry.name) + "?" if upgrade else PlayerCopy.WARDROBE_CONFIRM_TITLE % str(entry.name),
+			"action": PlayerCopy.ABILITY_LEVEL_UP_FOR if upgrade else PlayerCopy.WARDROBE_BUY_FOR}, true)
+	var card: Control = Sheets.confirm_of(parent, spec)
+	_sheet = weakref(card)
+	if not ability and not bool(entry.get("set", false)): _offer_set(card, id)
 
 ## The confirm card of a set's piece also offers the set, while two or more of its pieces are missing.
 func _offer_set(card: Control, id: String) -> void:
@@ -629,28 +648,23 @@ func _buyer() -> Node:
 	if not bundles() or not store is Object or not is_instance_valid(store) or not store.available(): return null
 	return store.get("purchase")
 
-## A bundle bought on item `id`'s short card arrived: while that card is still
-## up, it closes and the item's card opens on the new balance (the confirm
+## A bundle bought on `id`'s short card arrived: while that card is still
+## up, it closes and the entry's card opens on the new balance (the confirm
 ## card, or the short card again when the bundle only got closer). Nothing is spent here.
-func _after_bundle(id: String) -> void:
+func _after_bundle(id: String, upgrade: bool = false) -> void:
 	var open: Variant = _sheet.get_ref() if _sheet != null else null
 	if not open is Control or not is_instance_valid(open) or (open as Control).is_queued_for_deletion() or str((open as Control).get_meta(&"short_for", "")) != id: return
 	_close_sheet()
 	if not is_open(): return
 	_redraw()
-	await act(id)
+	await act(id, upgrade)
 
 ## The confirm card's Buy: sends the purchase (`kind` "item" or "set") at the
 ## cost the card showed, in the item's own currency (the server prices it so).
 ## Short of Fruits after all (another phone spent them), the short card opens on
 ## the balance read again; with Fruits turned off, the Fruit items go.
 func confirm_buy(id: String, cost: int, kind: String = "item") -> void:
-	_close_sheet()
-	if not shop(): return
-	if not _client().online():
-		_offline_reason()
-		_redraw()
-		return
+	if not _may_send(): return
 	var named := str(_entry(id).get("name", Catalog.display_name(id)))
 	var answer: Dictionary = await _client().buy(kind, id, cost)
 	var code := str(answer.get("code", ""))
@@ -669,17 +683,28 @@ func confirm_buy(id: String, cost: int, kind: String = "item") -> void:
 		_toast(_error_line(code))
 	_redraw()
 
+## A confirm card's Buy was tapped: the card goes, and only the shop, online, sends.
+func _may_send() -> bool:
+	_close_sheet()
+	if not shop(): return false
+	if _client().online(): return true
+	_offline_reason()
+	_redraw()
+	return false
+
+## Take off unpicks too, so the big pip shows what is really worn and no card keeps its ring; the chip on screen stays.
+func _unpick() -> void:
+	_kind = str(model().kind)
+	_selected = ""
+	_bare = true
+	_stop_preview()
+
 func _wear(entry: Dictionary) -> void:
 	var look := _look()
 	var taking_off := bool(entry.worn)
 	if taking_off or entry.id == CLASSIC: look.erase(str(entry.slot))
 	else: look[str(entry.slot)] = str(entry.id)
-	if taking_off:
-		# Take off unpicks too, so the big pip shows what is really worn; the chip on screen stays.
-		_kind = str(model().kind)
-		_selected = ""
-		_bare = true
-		_stop_preview()
+	if taking_off: _unpick()
 	var answer: Dictionary = await _client().wear(look)
 	if not answer.get("ok", false):
 		if taking_off and _bare:
@@ -764,9 +789,11 @@ func model() -> Dictionary:
 	var owns_any: bool = items.any(func(entry: Dictionary) -> bool: return bool(entry.owned))
 	var abilities_on := abilities_visible()
 	var talk_on := FirstWardrobe.offered()
-	var tab := _allowed_tab(_tab if not _tab.is_empty() else _start_tab(selling, owns_any), all_items, abilities_on, talk_on)
+	var on := {"abilities_on": abilities_on, "talk_on": talk_on}
+	var tab := _allowed_tab(_tab if not _tab.is_empty() else _start_tab(selling, owns_any), all_items, on)
+	var side: bool = Tabs.row(tab).side
 	# The slot chips list only slots with something in this tab (on a side tab, the tab they go back to); a chip with nothing left falls back to the first.
-	var chips_tab := tab if not tab in SIDE_TABS else _allowed_tab(_shop_tab if not _shop_tab.is_empty() else "all", all_items)
+	var chips_tab := tab if not side else _allowed_tab(_shop_tab if not _shop_tab.is_empty() else "all", all_items)
 	var sets: Array = _set_offers(view, owned, offered) if fruits_on else []
 	var kinds: Array = []
 	var page_script: Script = LazyScripts.fetch(PAGE_PATH)
@@ -780,21 +807,27 @@ func model() -> Dictionary:
 	var unlock: Dictionary = ReactionSlots.unlock_entry(view, selling) if reacting_on else {}
 	var reaction_entries: Array = faces + ([unlock] if not unlock.is_empty() else [])
 	var listed: Array = items.filter(func(entry: Dictionary) -> bool: return page_script.in_tab(entry, tab))
-	var reacting: bool = _kind == REACTIONS and reacting_on
-	# The Abilities tab's cards are picks like any item: a pick is an entry of the tab shown, so only the tab's own pick is ever tried on.
-	var ability_view: Dictionary = abilities_model(chips_tab == "owned") if tab == "abilities" else {}
+	# The row whose entries are on screen: the side tab, else the picked chip.
+	var active: String = tab if side else (REACTIONS if _kind == REACTIONS and reacting_on else tab)
+	var source: String = Tabs.row(active).source
+	# An ability's card is an entry like any other, so only the cards on screen are ever tried on.
+	var ability_view: Dictionary = abilities_model(chips_tab == "owned") if source == "abilities" else {}
 	var ability_picks: Array = (ability_view.get("entries", []) as Array).map(_ability_pick_entry)
-	# One pick rule for every tab: its own cards, and the Featured shelf's where the shelf shows.
-	var picks: Array = ability_picks if tab == "abilities" else (reaction_entries if reacting else listed)
-	if chips_tab != "owned": picks = picks + items.filter(func(entry: Dictionary) -> bool: return entry.id in featured)
 	var first_slotted := ""
 	for face: Variant in slots: if first_slotted.is_empty() and str(face) != "": first_slotted = str(face)
-	var selected := _selected if not _entry_in(picks, _selected).is_empty() else ("" if tab == "abilities" or _bare else (first_slotted if reacting else _default_pick(listed, look, featured if tab == "all" else [])))
+	# One list and one default pick per source (wardrobe_tabs.gd), and the Featured shelf's cards where the shelf shows.
+	var picks: Array = {"items": listed, "reactions": reaction_entries, "abilities": ability_picks}[source]
+	if chips_tab != "owned": picks = picks + items.filter(func(entry: Dictionary) -> bool: return entry.id in featured)
+	var fallback: String = "" if _bare or source == "abilities" else (first_slotted if source == "reactions" else _default_pick(listed, look, featured if tab == "all" else []))
+	var selected := _selected if not _entry_in(picks, _selected).is_empty() else fallback
 	var picked := _entry_in(items + reaction_entries + ability_picks, selected)
+	# A pick that is not an ability takes the ring off the worn ability's card.
+	if not picked.is_empty() and not picked.get("ability", false):
+		for entry: Dictionary in ability_view.get("entries", []): entry.picked = false
 	# With no chip picked, the chip of the picked item's slot, so its card is on screen.
 	var kind: String = ""
 	var picked_chip := Catalog.chip(str(picked.get("slot", "")))
-	if reacting: kind = REACTIONS
+	if source == "reactions": kind = REACTIONS
 	else: kind = _kind if _kind in kinds and _kind != REACTIONS else (picked_chip if not picked.is_empty() and picked_chip in kinds else (str(kinds[0]) if not kinds.is_empty() else ""))
 	var preview := Outfit.from(look)
 	preview.merge(OwnLook.with_pack({}, _client().abilities.equipped()), true)
@@ -802,7 +835,7 @@ func model() -> Dictionary:
 	elif not picked.is_empty() and picked.get("classic", false): preview.erase("rest_face")
 	elif not picked.is_empty() and not bool(picked.worn) and picked.slot in Catalog.slots(): preview[str(picked.slot)] = str(picked.id)
 	# The big pip makes the picked face (moving on its own face clock), else its resting face.
-	var face: StringName = ReactionCatalog.spirit_expression(selected) if reacting and ReactionCatalog.is_face(selected) else SpiritLook.NORMAL
+	var face: StringName = ReactionCatalog.spirit_expression(selected) if source == "reactions" and ReactionCatalog.is_face(selected) else SpiritLook.NORMAL
 	# Owned ends with Get more on every slot while the shop has anything the player does not own (show_more picks where it leads).
 	var more := selling and tab == "owned" and not _buyable_slots(items).is_empty()
 	var settings: Dictionary = host.saves.data.settings if host != null and host.get("saves") != null else {}
@@ -815,13 +848,8 @@ func model() -> Dictionary:
 		"sets": sets, "fruits_blocked": fruits_on and _fruit_balance() < 0,
 		"more": more, "selected": selected, "view": _view_mode, "preview": _preview(Outfit.from(preview), picked), "preview_face": face, "featured": featured, "items": items,
 		"reaction_entries": reaction_entries, "reactions": {"slots": slots, "open": ReactionSlots.open_count(view), "unlock": unlock, "faces": faces, "selected": selected,
-			"swapping": _swapping and reacting, "shop": selling, "color": "mint" if _view_mode == "friend" else "peach"} if reacting_on else {}}
-	if tab == "talk":
-		var talk := _talk_model()
-		# A Featured pick is tried on like anywhere else: it keeps its name and pick.
-		if not picked.is_empty():
-			for key: String in ["pip_name", "pip_pose", "selected"]: talk.erase(key)
-		made.merge(talk, true)
+			"swapping": _swapping and source == "reactions", "shop": selling, "color": "mint" if _view_mode == "friend" else "peach"} if reacting_on else {}}
+	if tab == Tabs.TALK: made.merge(_talk_model(), true)
 	return made
 
 ## The Talk tab's share of the page's model: Elder's question, the four answers with the player's own ringed, and the
@@ -880,66 +908,17 @@ func ability_picked() -> String:
 	var worn: String = state.worn(str(scope.server), str(scope.owner))
 	return worn if worn in sold else ""
 
-## An ability card as a pick (the shape a set is): its back item at the level owned (level 1 for one not bought
+## An ability's card as an entry like any item's: its back item at the level owned (level 1 for one not bought
 ## yet) is the outfit the preview pip tries on over the owned look. An ability with no model file yet
 ## (pip_wear/ability_back.gd) shows the pip bare: the model is the hook.
-static func _ability_pick_entry(entry: Dictionary) -> Dictionary:
-	return {"id": entry.id, "ability": true, "worn": entry.worn, "owned": int(entry.level) > 0, "outfit": {Outfit.BACK: Outfit.back_of(str(entry.id), maxi(int(entry.level), 1))}}
-
-## Buying (`upgrade` false) or levelling up (true) ability `id` at the price its card showed: the
-## short card while the balance is short, else the confirm card, then the spend.
-func ability_step(id: String, upgrade: bool) -> void:
-	var scope: Dictionary = _client().scope()
-	if not is_open() or _client().busy(): return
-	if scope.is_empty() or not shop():
-		_toast(PlayerCopy.REFUSED_UNAVAILABLE)
-		return
-	var step: Dictionary = _client().abilities.next_step(str(scope.server), str(scope.owner), id)
-	if step.is_empty() or (upgrade and not bool(step.ready)):
-		_toast(PlayerCopy.REFUSED_UNAVAILABLE)
-		return
-	var lock: int = _client().levels.ability_lock(str(scope.server), str(scope.owner), id, int(step.level))
-	if lock > 0:
-		_toast(PlayerCopy.LEVEL_NEEDS % lock)
-		return
-	if not _client().online():
-		_offline_reason()
-		return
-	var fruit: bool = str(step.currency) == FRUITS
-	if not _known(fruit):
-		await refresh()
-		if not is_open(): return
-		if not _known(fruit):
-			_toast(PlayerCopy.WARDROBE_ERROR)
-			return
-	if fruit and _fruit_balance() < 0:
-		_toast(PlayerCopy.ORCHARD_ERRORS.fruits_blocked)
-		return
-	var balance := _fruit_balance() if fruit else _balance()
-	var price := int(step.price)
-	var named := str(PlayerCopy.ABILITY_NAMES.get(id, id.capitalize()))
-	_close_sheet()
-	var parent: Control = host.ui
-	if balance < price and fruit:
-		_sheet = weakref(Sheets.short_of(parent, {"currency": FRUITS, "cost": price, "balance": balance, "opener": null,
-			"offer": _client().fruits.offer(str(scope.server), str(scope.owner)), "get_fruits": _get_fruits(), "priced": _fruit_prices()}))
-	elif balance < price:
-		_sheet = weakref(Sheets.short(parent, named, AbilityCatalog.rarity(id), price, balance, _buyer(), Callable(), null, true, _view().get("bundles", {})))
-	else:
-		var level := int(step.level)
-		_sheet = weakref(Sheets.confirm_of(parent, {"id": id, "item_name": named, "cost": price, "balance": balance, "opener": null, "currency": str(step.currency), "bare": true,
-			"title": PlayerCopy.ABILITY_LEVEL_UP_FOR + " " + named + "?" if upgrade else PlayerCopy.WARDROBE_CONFIRM_TITLE % named, "note": "", "row": named,
-			"action": PlayerCopy.ABILITY_LEVEL_UP_FOR if upgrade else PlayerCopy.WARDROBE_BUY_FOR,
-			"buy": func() -> void: await confirm_ability(id, level, price)}))
+func _ability_pick_entry(card: Dictionary) -> Dictionary:
+	var step: Dictionary = card.step
+	return {"id": card.id, "ability": true, "name": card.name, "tier": AbilityCatalog.rarity(str(card.id)), "worn": card.worn, "owned": int(card.level) > 0, "sold": not step.is_empty(),
+		"price": int(step.get("price", 0)), "currency": str(step.get("currency", POLLEN)), "step": step, "lock": card.lock, "outfit": {Outfit.BACK: Outfit.back_of(str(card.id), maxi(int(card.level), 1))}}
 
 ## The confirm card's Buy: sends the step at the cost the card showed.
 func confirm_ability(id: String, level: int, price: int) -> void:
-	_close_sheet()
-	if not shop(): return
-	if not _client().online():
-		_offline_reason()
-		_redraw()
-		return
+	if not _may_send(): return
 	var named := str(PlayerCopy.ABILITY_NAMES.get(id, id.capitalize()))
 	var answer: Dictionary = await _client().buy_ability(id, level, price)
 	var code := str(answer.get("code", ""))
@@ -957,7 +936,10 @@ func wear_ability(id: String) -> void:
 	var state: RefCounted = _client().abilities
 	var taking_off: bool = state.worn(str(scope.server), str(scope.owner)) == id
 	# Taking it off clears the try-on too, so the big pip's pack goes with it (else the pick keeps showing it).
-	_selected = "" if taking_off else id
+	if taking_off: _unpick()
+	else:
+		_selected = id
+		_bare = false
 	if state.wear(str(scope.server), str(scope.owner), "" if taking_off else id):
 		Soundscape.play_on(host, "ui_taken_off" if taking_off else "ui_ability_equip")
 		_client().report_back.call_deferred()
@@ -1041,7 +1023,7 @@ func _balance_known() -> bool:
 
 func _entry(id: String) -> Dictionary:
 	var shown := model()
-	return _entry_in(shown.items + shown.sets + shown.reaction_entries, id)
+	return _entry_in(shown.items + shown.sets + shown.reaction_entries + (shown.abilities_view.get("entries", []) as Array).map(_ability_pick_entry), id)
 
 ## Whether the server has said the balance a purchase is in: the Fruit one (`fruit`) or the Pollen one.
 func _known(fruit: bool) -> bool:

@@ -711,8 +711,8 @@ const FRUIT_GRANT_MONTHS := "From Full Journey, %s months of your ladder.\nNext 
 const FRUIT_GRANT_NEXT := "From Full Journey.\nNext month: %s Pollen and %s Fruits."
 # End of Fruits store and cards.
 
-# Orchard shelf (Fruits boards 4a and 4b: presentation/wardrobe_page.gd,
-# wardrobe_orchard.gd, wardrobe_flow.gd, wardrobe_sheets.gd). Amounts come in grouped.
+# Fruit items (Fruits board 4b: presentation/wardrobe_page.gd,
+# wardrobe_flow.gd, wardrobe_sheets.gd). Amounts come in grouped.
 ## An Orchard set's name (WARDROBE_SET "%s set"): the Orchard set is every Orchard item.
 const ORCHARD_SETS := {"orchard": "Orchard"}
 ## The short card for Fruits ("You need [Fruit] 20 more."), and its button to the Fruit packs.
@@ -726,7 +726,7 @@ const ORCHARD_ERRORS := {
 	"fruits_blocked": "Spending is paused while your Fruits are below zero.",
 	"fruits_disabled": "The Orchard isn't open right now.",
 }
-# End of Orchard shelf.
+# End of Fruit items.
 
 # Fruits page and play (presentation/fruits_page.gd and its views,
 # fruits_page_flow.gd, fruit_spend_flow.gd, fruit_convert_sheet.gd,

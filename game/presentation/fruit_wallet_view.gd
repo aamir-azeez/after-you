@@ -3,7 +3,7 @@ extends RefCounted
 ## plum: the big balance with the Fruit, the newest Fruit lines (a Full Journey
 ## month, an achievement with its place and date, a pack, Fruits turned into
 ## Pollen, and a refund of any of them), and the buttons: Get Fruits (only
-## while Fruit packs sell), Open the Orchard, Sunshine and Turn into Pollen
+## while Fruit packs sell), Items, Sunshine and Turn into Pollen
 ## (each only while there is something for it).
 ## Pure drawing: presentation/fruits_page.gd gives it the card's parts and the
 ## data; it keeps nothing. Its buttons say which was pressed through `pressed`.

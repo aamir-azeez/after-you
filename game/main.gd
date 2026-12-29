@@ -1563,8 +1563,8 @@ func _host_wardrobe_flow() -> WardrobeFlow:
 	return flow
 
 ## An internal child, like StoreFlow. Its Back goes through the menu back
-## history (menu_back); its receipt's Open the Wardrobe opens the Wardrobe (on
-## the Orchard after its Get Fruits), or Home while the Wardrobe is off.
+## history (menu_back); its receipt's Open the Wardrobe opens the Wardrobe (where
+## the player left it for Get Fruits), or Home while the Wardrobe is off.
 func _host_pollen_store_flow() -> PollenStoreFlow:
 	var flow := _new_pollen_store_flow()
 	add_child(flow,false,Node.INTERNAL_MODE_BACK)

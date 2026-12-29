@@ -1,6 +1,6 @@
 extends RefCounted
 ## The one button on an item card of any Wardrobe category (the Hat, Body and other
-## grids, the shelf, the Orchard): Preview for an item the player does not own (puts it
+## grids, the shelf): Preview for an item the player does not own (puts it
 ## on the big pip), Wear or Take off for one they do (Choose or Put away for a record).
 ## The card itself is not tappable, so every tap lands on a real button and registers
 ## the first time; the card is only a frame that the picked one is marked on.

@@ -11,8 +11,8 @@ extends Node
 ## goal's toast, `from` naming the screen it opened over for Main's back history
 ## (menu_opened); reopen() opens it again when Back comes to it. Its
 ## buttons go through routes Main sets, so the page never reaches into another
-## screen: Get Fruits (`store_route`, the store on its Fruits tab), Open the
-## Orchard (`orchard_route`), Sunshine (`pollen_route`, the Pollen page with its
+## screen: Get Fruits (`store_route`, the store on its Fruits tab), Items
+## (`items_route`, the store on its Items tab), Sunshine (`pollen_route`, the Pollen page with its
 ## Sunshine card) and Turn into Pollen (presentation/fruit_spend_flow.gd).
 ## Everything hides while Fruits do not show (services/pollen_surfaces.gd fruits_visible).
 ##

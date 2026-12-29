@@ -75,7 +75,6 @@ const Bundles = preload("res://services/pollen_bundles.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
-const Orchard = preload("res://presentation/wardrobe_orchard.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const Soundscape = preload("res://services/soundscape.gd")
 const Tabs = preload("res://presentation/wardrobe_tabs.gd")
@@ -242,10 +241,10 @@ func _run() -> void:
 	await _earned_without_shop()
 	await _start_tab()
 	await _orchard_money_safety()
-	await _orchard_tab()
-	await _orchard_owned_sets()
+	await _fruit_items()
+	await _take_off()
+	await _every_tab()
 	await _fits_every_screen()
-	await _orchard_fits()
 	await _orchard_confirm()
 	await _orchard_short()
 	await _orchard_blocked_and_refused()
@@ -1004,22 +1003,13 @@ func _orchard_setup(items: Array, fruits: int, on: bool = true, packs: bool = fa
 	await _frames()
 	return t
 
-## Money safety first: no Orchard item ever lists, prices or buys in Pollen.
+## Money safety first: no Fruit item ever lists, prices or buys in Pollen.
 func _orchard_money_safety() -> void:
-	# Fruits off for the player (no capability yet) while the server offers the Orchard: no Orchard item anywhere.
+	# Fruits off for the player (no capability yet) while the server offers the Fruit items: none anywhere.
 	var off := await _orchard_setup([], 101, false)
 	var model: Dictionary = off.flow.model()
-	_check(not model.orchard and model.sets.is_empty() and model.items.all(func(entry: Dictionary) -> bool: return not entry.id in ORCHARD), "Fruits off: no Orchard item, set or chip in the model: " + str(model.items.map(func(entry: Dictionary) -> String: return entry.id)))
-	_check(off.host.overlay.find_child("WardrobeKind_orchard", true, false) == null and off.host.overlay.find_child("WardrobeCard_apple_hood", true, false) == null, "Fruits off: no Orchard chip and no Apple hood card")
-	off.flow.set_tab("orchard")
-	_check(off.flow.model().tab == "all", "The Orchard tab is not open while Fruits are off")
-	# Asked for before the read that turns Fruits on: a tap on All items keeps the player there when Fruits arrive.
-	off.flow.show_orchard("fruits")
-	await _frames()
-	off.flow.select("daisy")
-	off.fruits.set_enabled(SERVER, ME, true)
-	off.flow._redraw()
-	_check(off.flow.model().tab == "all" and off.flow.model().selected == "daisy", "A late Fruits answer never moves a player who tapped off the Orchard")
+	_check(not off.flow.fruits_sell() and model.sets.is_empty() and model.items.all(func(entry: Dictionary) -> bool: return not entry.id in ORCHARD), "Fruits off: no Fruit item or set in the model: " + str(model.items.map(func(entry: Dictionary) -> String: return entry.id)))
+	_check(off.host.overlay.find_child("WardrobeCard_apple_hood", true, false) == null, "Fruits off: no Apple hood card")
 	off.host.queue_free()
 	await _frames(2)
 	# Fruits on here, but the server's prices hold no Fruit prices (FRUITS off there): still nothing at the tier's 100 read as Pollen.
@@ -1029,112 +1019,172 @@ func _orchard_money_safety() -> void:
 	unpriced.fake.replies = [_orchard_answer([], {}, 24000, 101, {})]
 	unpriced.flow.show_wardrobe()
 	await _frames()
-	_check(unpriced.flow.model().items.all(func(entry: Dictionary) -> bool: return not entry.id in ORCHARD) and unpriced.flow.model().sets.is_empty() and not unpriced.flow.model().orchard and unpriced.host.overlay.find_child("WardrobeKind_orchard", true, false) == null, "No Fruit price from the server: no Orchard item, set or chip")
+	_check(unpriced.flow.model().items.all(func(entry: Dictionary) -> bool: return not entry.id in ORCHARD) and unpriced.flow.model().sets.is_empty() and not unpriced.flow.fruits_sell(), "No Fruit price from the server: no Fruit item or set")
 	unpriced.host.queue_free()
 	await _frames(2)
-	# Fruits on: the Orchard items list only in the Orchard, in Fruits; All items and the shelf stay Pollen.
 	var on := await _orchard_setup([], 101)
 	model = on.flow.model()
-	var orchard_entries: Array = model.items.filter(func(entry: Dictionary) -> bool: return entry.id in ORCHARD)
-	_check(orchard_entries.size() == ORCHARD.size() and orchard_entries.all(func(entry: Dictionary) -> bool: return entry.currency == "fruits" and entry.sold and entry.price == FRUIT_PRICES[entry.id]), "Fruits on: every Orchard item is sold in Fruits at the server's Fruit price")
-	_check(model.items.filter(func(entry: Dictionary) -> bool: return entry.currency == "pollen").all(func(entry: Dictionary) -> bool: return not entry.id in ORCHARD), "Every Pollen entry is a Pollen item")
-	_check(not model.items.any(func(entry: Dictionary) -> bool: return entry.sold and entry.currency == "pollen" and Catalog.currency(entry.id) == "fruits"), "No Orchard item is sold for Pollen")
-	_check(model.featured.all(func(id: String) -> bool: return not id in ORCHARD), "The shelf of the week has no Orchard item")
-	_check(model.tab == "all" and on.host.overlay.find_child("WardrobeItems", true, false).get_children().all(func(card: Node) -> bool: return not str(card.name).trim_prefix("WardrobeCard_") in ORCHARD), "All items lists no Orchard card")
-	_check(on.host.overlay.find_child("WardrobeKind_orchard", true, false) != null and on.host.overlay.find_child("WardrobeKind_orchard", true, false).find_child("FruitMark", true, false) != null, "The slot chips end with the Orchard chip and its Fruit")
+	var fruit_entries: Array = model.items.filter(func(entry: Dictionary) -> bool: return entry.id in ORCHARD)
+	_check(fruit_entries.size() == ORCHARD.size() and fruit_entries.all(func(entry: Dictionary) -> bool: return entry.currency == "fruits" and entry.sold and entry.price == FRUIT_PRICES[entry.id]), "Fruits on: every Fruit item is sold in Fruits at the server's Fruit price")
+	_check(not model.items.any(func(entry: Dictionary) -> bool: return entry.sold and entry.currency == "pollen" and Catalog.currency(entry.id) == "fruits"), "No Fruit item is sold for Pollen")
+	_check(model.featured.all(func(id: String) -> bool: return not id in ORCHARD), "The shelf of the week has no Fruit item")
 	on.host.queue_free()
 	await _frames(2)
-	# Every Pollen item owned and the Orchard not: Owned has no Get more (the Orchard has its own chip).
+	# Every Pollen item owned and the Fruit items not: Owned still offers Get more.
 	var full := await _orchard_setup(SOLD, 101)
 	full.flow.set_tab("owned")
-	_check(not full.flow.model().more and Flow._buyable_slots(full.flow.model().items).is_empty() and full.flow.model().orchard, "Get more only counts what sells for Pollen")
+	_check(full.flow.model().more and not Flow._buyable_slots(full.flow.model().items).is_empty(), "Get more counts Fruit items too")
 	full.host.queue_free()
 	await _frames(2)
 
-## Owned on the Orchard lists a set the player completed (owned, no price, Yours) and never one with a piece missing; All items lists neither a completed set nor any owned wording for it.
-func _orchard_owned_sets() -> void:
-	var piece_ids := ORCHARD
-	for complete: bool in [true, false]:
-		var t := await _orchard_setup(piece_ids if complete else ORCHARD.slice(0, 8), 900)
-		(t.host.overlay.find_child("WardrobeKind_orchard", true, false) as Button).pressed.emit()
-		await _frames(2)
-		var label := "A completed set" if complete else "An incomplete set"
-		var sets_box: Node = t.host.overlay.find_child("OrchardSets", true, false)
-		_check(t.flow.model().sets.size() == (0 if complete else 1) and sets_box.get_child_count() == (0 if complete else 1), "%s under All items: a buy offer only while a piece is missing" % label)
-		(t.host.overlay.find_child("WardrobeTab_owned", true, false) as Button).pressed.emit()
-		await _frames(2)
-		var model: Dictionary = t.flow.model()
-		_check(model.tab == "orchard" and model.ownership == "owned" and model.sets.size() == (1 if complete else 0) and sets_box.get_child_count() == (1 if complete else 0), "%s under Owned: %s" % [label, "shown" if complete else "not shown"])
-		if complete:
-			var card: Node = sets_box.find_child("OrchardSet_orchard", true, false)
-			_check(card != null and model.sets[0].owned and not model.sets[0].sold and model.sets[0].price == 0 and PlayerCopy.WARDROBE_OWNED_TAG in _texts(card) and not _texts(card).any(func(text: String) -> bool: return text.contains("465") or text.contains("Buy")), "The completed set's card says Yours, with no price and no Buy: %s" % [_texts(card)])
-		t.host.queue_free()
-		await _frames(2)
-
-## Board 4a: the Orchard tab, its cards, sprigs and set; the plum Buy.
-func _orchard_tab() -> void:
+## Fruit items sit in their slot's section like any item, only the price differs; a saved "orchard" tab opens All; a
+## piece's confirm card offers its set.
+func _fruit_items() -> void:
 	var t := await _orchard_setup([], 900)
-	(t.host.overlay.find_child("WardrobeKind_orchard", true, false) as Button).pressed.emit()
-	var model: Dictionary = t.flow.model()
 	var page: Node = t.host.overlay
-	var orchard: Control = page.find_child("WardrobeOrchard", true, false)
-	var shop: Control = page.find_child("WardrobeShopPanel", true, false)
-	_check(model.tab == "orchard" and orchard.visible and shop.visible and shop.is_ancestor_of(orchard), "The Orchard chip opens the Orchard's cards in the shop panel's list")
-	_check(PlayerCopy.WARDROBE_STAYS in _texts(shop) and page.find_child("WardrobeTab_all", true, false).visible and page.find_child("WardrobeTab_owned", true, false).visible, "The Orchard has the shop's own tabs and note, and no title card of its own")
-	# The shared toggle: Owned filters the Orchard to what is owned (nothing yet, no set offers), on the same tab; All items brings it back.
-	(page.find_child("WardrobeTab_owned", true, false) as Button).pressed.emit()
-	await _frames(2)
-	_check(t.flow.model().tab == "orchard" and t.flow.model().ownership == "owned" and orchard.find_child("OrchardItems", true, false).get_child_count() == 0 and orchard.find_child("OrchardSets", true, false).get_child_count() == 0, "Owned on the Orchard stays on it and lists nothing the player lacks")
-	(page.find_child("WardrobeTab_all", true, false) as Button).pressed.emit()
-	await _frames(2)
-	_check(t.flow.model().tab == "orchard" and t.flow.model().ownership == "all" and orchard.find_child("OrchardItems", true, false).get_child_count() == 5, "All items on the Orchard brings the five cards back")
-	var cards: Array = orchard.find_child("OrchardItems", true, false).get_children().map(func(card: Node) -> String: return card.name)
-	_check(cards == ["OrchardCard_apple_hood", "OrchardCard_blueberry_hood", "OrchardCard_blossom_crown", "OrchardCard_orchard_skin", "OrchardCard_apple_leaf"], "Five Orchard cards in order: " + str(cards))
-	var cap: Node = orchard.find_child("OrchardCard_apple_hood", true, false)
-	_check(_texts(cap) == ["Apple hood", "100", "HAT"] and cap.find_child("FruitMark", true, false) != null and cap.find_child("PollenMark", true, false) == null and cap.find_child("PipAvatar", true, false) != null, "A card: the pip wearing it, the name, its tag and the Fruit price: " + str(_texts(cap)))
-	_check(_texts(orchard.find_child("OrchardCard_apple_leaf", true, false)).has("SMALL") and _texts(orchard.find_child("OrchardCard_orchard_skin", true, false)).has("BODY"), "Tags: SMALL and BODY")
-	var skin_pip: Node = orchard.find_child("OrchardCard_orchard_skin", true, false).find_child("PipAvatar", true, false)
-	_check(skin_pip.live() and not cap.find_child("PipAvatar", true, false).live(), "The Orchard skin's card shows its petals falling; the other cards stay still pictures")
-	var sprigs: Array = orchard.find_child("OrchardSprigTiles", true, false).get_children().map(func(tile: Node) -> String: return tile.name)
-	_check(sprigs == ["OrchardSprig_sprig_coral", "OrchardSprig_sprig_plum", "OrchardSprig_sprig_sun", "OrchardSprig_sprig_sky"] and (orchard.find_child("OrchardSprigsEach", true, false) as Label).text == PlayerCopy.ORCHARD_EACH % "20", "Four sprig tiles under Sprigs · 20 each: " + str(sprigs))
-	var set_card: Node = orchard.find_child("OrchardSet_orchard", true, false)
-	_check(set_card != null and _texts(set_card) == [PlayerCopy.WARDROBE_SET % "Orchard", "630", "465"], "The Orchard set: just its name, 630 struck and 465: " + str(_texts(set_card)))
-	_check(model.selected == "apple_hood" and (cap as Button).button_pressed and (cap.find_child("OrchardRing", true, false) as Control).visible, "With nothing picked the Apple hood is picked and ringed")
-	_check(model.preview == {"hat": "apple_hood"} and (page.find_child("WardrobeDragHint", true, false) as Label).text == PlayerCopy.ORCHARD_HINT % "hat", "The big pip wears it, under it Orchard hat")
-	var action: Button = page.find_child("WardrobeAction", true, false)
-	_check(_texts(action) == [PlayerCopy.WARDROBE_BUY_FOR, "100"] and action.find_child("FruitMark", true, false) != null and action.find_child("PollenMark", true, false) == null, "Its button: Buy for [Fruit] 100: " + str(_texts(action)))
-	(orchard.find_child("OrchardSprig_sprig_sun", true, false) as Button).pressed.emit()
-	_check(t.flow.model().selected == "sprig_sun" and t.flow.model().preview == {"leaf": "sprig_sun"} and not (cap.find_child("OrchardRing", true, false) as Control).visible, "A sprig tile picks the sprig; the ring moves")
-	(orchard.find_child("OrchardSet_orchard", true, false) as Button).pressed.emit()
-	_check(t.flow.model().preview == {"hat": "apple_hood", "body": "orchard_skin", "leaf": "apple_leaf"} and _texts(action) == [PlayerCopy.WARDROBE_BUY_FOR, "465"], "The set card puts every piece on the big pip and Buy says 465")
-	await t.flow.act("orchard")
+	t.flow.set_tab("orchard")
+	_check(t.flow.model().tab == "all" and page.find_child("WardrobeKind_orchard", true, false) == null, "No Orchard tab: the old tab opens All items")
+	for row: Array in [["hat", "apple_hood", "100"], ["body", "orchard_skin", "200"], ["leaf", "sprig_sun", "20"]]:
+		t.flow.set_kind(row[0])
+		await _frames(2)
+		var card: Node = page.find_child("WardrobeCard_" + row[1], true, false)
+		_check(card != null and row[2] in _texts(card) and card.find_child("FruitMark", true, false) != null and card.find_child("PollenMark", true, false) == null, "%s lists under %s with its Fruit price" % [row[1], row[0]])
+		if card == null: continue
+		(card as Button).pressed.emit()
+		var action: Button = page.find_child("WardrobeAction", true, false)
+		_check(t.flow.model().selected == row[1] and t.flow.model().preview.get(row[0], "") == row[1] and _texts(action) == [PlayerCopy.WARDROBE_BUY_FOR, row[2]] and action.find_child("FruitMark", true, false) != null, "%s: tried on, and the button buys it for Fruits: %s" % [row[1], _texts(action)])
+	await t.flow.act("apple_hood")
 	var sheet: Node = t.host.ui.find_child("WardrobeConfirm", true, false)
-	_check(sheet != null and "465" in _texts(sheet), "The set opens its confirm card at 465")
+	var offer: Button = null if sheet == null else sheet.find_child("WardrobeSetOffer", true, false)
+	_check(offer != null and _texts(offer) == [PlayerCopy.WARDROBE_SET_OFFER % [PlayerCopy.WARDROBE_SET % "Orchard", ORCHARD.size()], "465"], "The piece's confirm card offers the whole set at 465")
+	if offer != null:
+		offer.pressed.emit()
+		await _frames(2)
+		var cards: Array = t.host.ui.get_children().filter(func(node: Node) -> bool: return not node.is_queued_for_deletion())
+		_check(cards.size() == 1 and "465" in _texts(cards[0]) and cards[0].find_child("WardrobeSetOffer", true, false) == null, "It opens the set's own confirm card")
 	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "spend", "kind": "set", "id": "orchard", "pieces": ORCHARD, "cost": 465.0, "currency": "fruits", "balance": 24000.0, "fruit_balance": 435.0}}]
 	await t.flow.confirm_buy("orchard", 465, "set")
 	var spends: Array = t.fake.sent.filter(func(entry: Dictionary) -> bool: return entry.path == "/v1/pollen/spend")
 	var sent: Dictionary = spends.back().body if not spends.is_empty() else {"kind": "", "id": "", "expected_cost": 0}
 	_check(sent.kind == "set" and sent.id == "orchard" and sent.expected_cost == 465, "Its Buy sends the set at 465")
-	_check(t.flow.model().sets.is_empty() and t.flow.model().balance == 24000 and t.fruits.balance(SERVER, ME) == 435, "The pieces are owned (no set card once nothing is missing), the Pollen untouched and the Fruits down to 435")
-	(page.find_child("WardrobeKind_hat", true, false) as Button).pressed.emit()
-	_check(t.flow.model().tab == "all" and t.flow.model().kind == "hat", "Hat on the Orchard's chips goes back to All items on hats")
-	t.flow.set_tab("owned")
-	_check(t.flow.model().items.filter(func(entry: Dictionary) -> bool: return entry.owned).map(func(entry: Dictionary) -> String: return entry.id).has("apple_hood"), "Owned lists the Orchard pieces too")
-	t.flow.set_tab("orchard")
-	(page.find_child("WardrobeKind_body", true, false) as Button).pressed.emit()
-	_check(t.flow.model().tab == "owned" and t.flow.model().kind == "body", "From Owned, the Orchard's slot chips go back to Owned")
+	_check(t.flow.model().sets.is_empty() and t.flow.model().balance == 24000 and t.fruits.balance(SERVER, ME) == 435, "The pieces are owned, the Pollen untouched and the Fruits down to 435")
 	t.host.queue_free()
 	await _frames(2)
-	# The set price after the Apple hood: 530 struck, 390. All but the Apple leaf owned: the last at its own price.
-	for row: Array in [[["apple_hood"], ["630", "530"], "390"], [ORCHARD.filter(func(id: String) -> bool: return id != "apple_leaf"), [], "50"]]:
-		var s := await _orchard_setup(row[0], 900)
-		s.flow.set_tab("orchard")
-		var card: Node = s.host.overlay.find_child("OrchardSet_orchard", true, false)
-		var words := _texts(card)
-		var full: Node = card.find_child("OrchardSetFull", true, false)
-		_check(words[-1] == row[2] and (full != null) == not (row[1] as Array).is_empty() and (full == null or full.text == row[1][1]), "Owning %s the set costs %s: %s" % [row[0], row[2], words])
-		s.host.queue_free()
+	# One piece left: nothing to save on a set, so no offer.
+	var last := await _orchard_setup(ORCHARD.filter(func(id: String) -> bool: return id != "apple_leaf"), 900)
+	last.flow.set_kind("leaf")
+	await last.flow.act("apple_leaf")
+	_check(last.host.ui.find_child("WardrobeConfirm", true, false) != null and last.host.ui.find_child("WardrobeSetOffer", true, false) == null, "The last missing piece offers no set")
+	last.host.queue_free()
+	await _frames(2)
+
+## Take off unpicks: the big pip shows what is really worn and no card keeps a ring; a refusal puts it back and says why.
+func _take_off() -> void:
+	var t := await _orchard_setup(["daisy", "apple_leaf"], 0, true, false, {"hat": "daisy"})
+	t.flow.set_kind("hat")
+	t.flow.select("daisy")
+	var action: Button = t.host.overlay.find_child("WardrobeAction", true, false)
+	_check(_texts(action) == [PlayerCopy.WARDROBE_TAKE_OFF] and t.flow.model().preview.get("hat", "") == "daisy", "A worn item offers Take off")
+	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {}, "revision": 9.0e12}}]
+	action.pressed.emit()
+	var model: Dictionary = t.flow.model()
+	_check(model.selected == "" and model.kind == "hat" and not model.preview.has("hat") and not action.visible, "At once: nothing picked, the chip stays, the pip is bare and no button: %s" % [model.preview])
+	_check(t.host.overlay.find_children("WardrobeCard_*", "Button", true, false).all(func(card: Button) -> bool: return not card.button_pressed), "No card keeps its ring")
+	action.pressed.emit()
+	await _frames(4)
+	_check(t.fake.sent.filter(func(entry: Dictionary) -> bool: return entry.path == "/v1/pollen/equip").size() == 1, "A second quick tap sends nothing")
+	# Refused: worn again, picked again, and the reason shows.
+	t.flow.select("daisy")
+	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "equip", "look": {"hat": "daisy"}, "revision": 9.0e12 + 1}}]
+	await t.flow.act("daisy")
+	t.host.toasts.clear()
+	t.fake.replies = [{"ok": false, "status": 403, "code": "not_owned"}, _orchard_answer(["daisy", "apple_leaf"], {"hat": "daisy"}, 24000, 0)]
+	await t.flow.act("daisy")
+	await _frames(4)
+	_check(t.flow.model().selected == "daisy" and t.flow.model().preview.get("hat", "") == "daisy" and not t.host.toasts.is_empty(), "A refused Take off leaves it worn, picked and explained: %s %s" % [t.flow.model().preview, t.host.toasts])
+	t.host.queue_free()
+	await _frames(2)
+
+## Every tab of the one table (wardrobe_tabs.gd), so a tab added later is covered: a Featured card and one of the tab's
+## own cards each try on at a tap, offer their action, and wear and come off through the one path.
+func _every_tab() -> void:
+	OS.set_environment(ChapterIndex.STORY_ENV, "1")
+	var folder: String = TalkScript.folder
+	TalkScript.folder = "user://wardrobe-every-%d/" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(TalkScript.folder)
+	var words := TalkScript.path(FirstWardrobe.KEY)
+	var file := FileAccess.open(words, FileAccess.WRITE)
+	file.store_string(JSON.stringify(FirstWardrobeSuite.stand_in()))
+	file.close()
+	var owned: Array = SOLD + ORCHARD
+	var t := await _orchard_setup(owned, 900, true, false, {}, true)
+	var state: RefCounted = AbilityState.new(_path("every-tab"))
+	state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0, "swap": 2.0}))
+	t.flow.client.abilities = state
+	t.flow.set_tab("all")
+	await _frames(3)
+	var page: Node = t.host.overlay
+	var model: Dictionary = t.flow.model()
+	var tabs := Tabs.list(model.kinds, model)
+	_check(tabs.has(Tabs.ABILITIES) and tabs.has(Tabs.TALK) and tabs.has(Tabs.REACTIONS) and tabs.has("leaf"), "Every kind of tab is here: %s" % [tabs])
+	for tab: String in tabs:
+		t.flow.set_tab("all")
 		await _frames(2)
+		(page.find_child("WardrobeKind_" + tab, true, false) as Button).pressed.emit()
+		await _frames(2)
+		var row := Tabs.row(tab)
+		var shelf: Control = page.find_child("WardrobeShelf", true, false)
+		if shelf.is_visible_in_tree():
+			for card: Node in page.find_child("WardrobeFeatured", true, false).get_children():
+				if card.is_queued_for_deletion(): continue
+				await _try_tab_card(t, str(card.get_meta("item_id")), card as Button, tab)
+				break
+		else: _check(tab == Tabs.TALK, "%s shows the Featured shelf" % tab)
+		var own: Button = null
+		match str(row.source):
+			"abilities":
+				var button: Button = page.find_child("AbilityCard_sleep", true, false).find_child("AbilityWear", true, false)
+				button.pressed.emit()
+				await _frames(2)
+				_check(state.worn(SERVER, ME) == "sleep" and t.flow.model().preview.get("back", "") == "sleep:1", "Abilities: Wear wears it on the big pip")
+				(page.find_child("AbilityCard_sleep", true, false).find_child("AbilityWear", true, false) as Button).pressed.emit()
+				await _frames(2)
+				_check(state.worn(SERVER, ME) == "" and t.flow.model().preview.get("back", "") == "" and t.flow.model().selected == "", "Abilities: Take off unpicks it")
+			"reactions":
+				var faces: Array = t.flow.model().reaction_entries
+				t.flow.select(str(faces[0].id))
+				_check(t.flow.model().selected == faces[0].id, "Reactions: a face picks")
+			_:
+				if str(row.offered).is_empty():
+					var cards: Array = page.find_child("WardrobeItems", true, false).get_children().filter(func(card: Node) -> bool: return not card.is_queued_for_deletion() and str(card.get_meta("item_id", "")) in owned)
+					if not cards.is_empty(): own = cards.front()
+					if own != null: await _try_tab_card(t, str(own.get_meta("item_id")), own, tab)
+	t.host.queue_free()
+	await _frames(2)
+	DirAccess.remove_absolute(words)
+	DirAccess.remove_absolute(TalkScript.folder)
+	TalkScript.folder = folder
+	OS.set_environment(ChapterIndex.STORY_ENV, "")
+
+## Tap, preview, action, Take off on one owned card.
+func _try_tab_card(t: Dictionary, id: String, card: Button, tab: String) -> void:
+	var slot := Catalog.slot(id)
+	card.pressed.emit()
+	await _frames(2)
+	var model: Dictionary = t.flow.model()
+	var action: Button = t.host.overlay.find_child("WardrobeAction", true, false)
+	var tried := Catalog.slot(id) in Catalog.slots()
+	_check(model.selected == id and (not tried or str(model.preview.get(slot, "")) == id), "%s: a tap on %s tries it on: %s %s" % [tab, id, model.selected, model.preview])
+	_check(action.is_visible_in_tree() and _texts(action) == [PlayerCopy.RECORD_CHOOSE if slot == "record" else PlayerCopy.WARDROBE_WEAR], "%s: %s offers its action: %s" % [tab, id, _texts(action)])
+	if not tried and slot != "record": return
+	t.fake.replies = []
+	action.pressed.emit()
+	await _frames(4)
+	_check(_texts(action) == [PlayerCopy.RECORD_PUT_AWAY if slot == "record" else PlayerCopy.WARDROBE_TAKE_OFF], "%s: %s is worn: %s" % [tab, id, _texts(action)])
+	action.pressed.emit()
+	await _frames(4)
+	model = t.flow.model()
+	_check(model.selected == "" and str(model.preview.get(slot, "")) != id and not action.visible, "%s: Take off unpicks %s: %s %s" % [tab, id, model.selected, model.preview])
 
 ## The safe areas the Wardrobe gets on landscape screens, in units (the root
 ## stretch is canvas_items, expand, at 1280x720, and SafeArea.fit_width keeps a
@@ -1160,7 +1210,7 @@ func _fits_every_screen() -> void:
 	var abilities: RefCounted = AbilityState.new(_path("fits-abilities"))
 	abilities.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0, "swap": 2.0}))
 	t.flow.client.abilities = abilities
-	var views := [["all", "hat"], ["all", "body"], ["all", "leaf"], ["all", "rest_face"], ["all", "reactions"], ["owned", "hat"], ["orchard", ""], ["abilities", ""]]
+	var views := [["all", "hat"], ["all", "body"], ["all", "leaf"], ["all", "rest_face"], ["all", "reactions"], ["owned", "hat"], ["abilities", ""]]
 	var screens: Array = SCREENS + PHONES.map(_page_size)
 	for screen: Vector2 in screens:
 		page.size = screen
@@ -1262,72 +1312,6 @@ func _outside(node: Node, inside: Rect2, found: Array) -> void:
 		if rect.has_area() and not inside.encloses(rect): found.append("%s %s" % [node.name, rect])
 	for child: Node in node.get_children(): _outside(child, inside, found)
 
-## The Orchard fits every phone shape with no scroll: at each size the cards, the sprigs and the set card
-## all sit inside the shop panel's view (nothing cut, no sideways scroll), the cards at least a thumb wide,
-## the sprig tiles at least TILE, and a tap on a card picks it on the first tap. Sizes are the ones phones
-## have (16:9, 20:9, the iPhone's and a short 2.2:1), measured from the real layout, not constants.
-func _orchard_fits() -> void:
-	var t := await _orchard_setup([], 101)
-	var screen := SubViewport.new()
-	screen.size = Vector2i(1280, 720)
-	root.add_child(screen)
-	t.host.reparent(screen)
-	t.host.ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var page: Control = t.host.overlay
-	t.flow.set_tab("orchard")
-	var orchard: Control = page.find_child("WardrobeOrchard", true, false)
-	var scroll: ScrollContainer = page.find_child("WardrobeScroll", true, false)
-	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(2400, 1080), Vector2i(1334, 750), Vector2i(1600, 720)]:
-		screen.size = size
-		page.size = Vector2(size)
-		var label := "%dx%d" % [size.x, size.y]
-		# The Featured shelf and the tab row sit where the Hat tab has them, then the Orchard fits below.
-		t.flow.set_tab("all")
-		t.flow.set_kind("hat")
-		await _frames(6)
-		var hat := _chrome(page)
-		t.flow.set_tab("orchard")
-		await _frames(6)
-		var here := _chrome(page)
-		_check(here.shelf.size.y > 0.0 and here.kinds.size.y > 0.0 and here == hat, "%s: the Featured shelf and the tab row match the Hat tab: %s against %s" % [label, here, hat])
-		var view := scroll.get_global_rect()
-		var cards: Array = page.find_child("OrchardItems", true, false).get_children()
-		var sprigs: Array = page.find_child("OrchardSprigTiles", true, false).get_children()
-		var set_card: Control = page.find_child("OrchardSet_orchard", true, false)
-		var seen: Array = cards + sprigs + ([set_card] if set_card != null else [])
-		var cut: Array = seen.filter(func(node: Control) -> bool: return not view.grow(1.0).encloses(node.get_global_rect()))
-		_check(cards.size() == 5 and sprigs.size() == 4 and set_card != null and cut.is_empty(), "%s: five cards, four sprigs and the set all show whole in the view: cut %s" % [label, cut.map(func(node: Control) -> String: return "%s %s in %s" % [node.name, node.get_global_rect(), view])])
-		var content: float = orchard.get_parent().get_combined_minimum_size().y + 16.0
-		_check(not orchard.overflows() and content <= scroll.size.y + 1.0, "%s: nothing scrolls (the list needs %.0f of %.0f): %s" % [label, content, scroll.size.y, orchard.get_parent().get_children().filter(func(n: Node) -> bool: return n is Control and n.visible).map(func(n: Control) -> String: return "%s %.0f" % [n.name, n.get_combined_minimum_size().y])])
-		var card_side: float = cards.map(func(card: Control) -> float: return card.size.x).min()
-		_check(card_side >= 76.0, "%s: every card is a thumb wide (least %.0f)" % [label, card_side])
-		var tile_side: float = sprigs.map(func(tile: Control) -> float: return minf(tile.size.x, tile.size.y)).min()
-		_check(tile_side >= 56.0 - 0.5, "%s: sprig tiles are 56 or more (%.0f)" % [label, tile_side])
-		for card: Control in cards:
-			var name_label: Label = card.find_child("OrchardName", true, false)
-			var full := name_label.get_theme_font("font").get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.get_theme_font_size("font_size")).x
-			_check(full <= name_label.size.x + 0.5, "%s: %s shows its full name: %.0f in %.0f" % [label, card.name, full, name_label.size.x])
-		for a_index in range(cards.size()):
-			for b_index in range(a_index + 1, cards.size()):
-				_check(not (cards[a_index] as Control).get_global_rect().intersects((cards[b_index] as Control).get_global_rect()), "%s: cards %d and %d don't overlap" % [label, a_index, b_index])
-	# A tap on a card picks it first time.
-	screen.size = Vector2i(1280, 720)
-	page.size = Vector2(1280, 720)
-	await _frames(4)
-	var tap_at := (page.find_child("OrchardCard_blueberry_hood", true, false) as Control).get_global_rect().get_center()
-	for pressed: bool in [true, false]:
-		var tap := InputEventMouseButton.new()
-		tap.position = tap_at
-		tap.global_position = tap_at
-		tap.button_index = MOUSE_BUTTON_LEFT
-		tap.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
-		tap.pressed = pressed
-		screen.push_input(tap, true)
-	await _frames(2)
-	_check(t.flow.model().selected == "blueberry_hood", "One tap on a card picks it: " + str(t.flow.model().selected))
-	screen.queue_free()
-	await _frames(2)
-
 ## Where the Featured shelf and the tab row sit (rects in the page), the same on every tab.
 func _chrome(page: Control) -> Dictionary:
 	var out := {}
@@ -1339,9 +1323,7 @@ func _chrome(page: Control) -> Dictionary:
 ## Board 4b: the confirm card in Fruits, and a Fruit purchase.
 func _orchard_confirm() -> void:
 	var t := await _orchard_setup([], 151)
-	t.flow.show_orchard("fruits")
-	await _frames()
-	_check(t.flow.is_open() and t.flow.model().tab == "orchard" and t.host.opened.back() == "fruits", "show_orchard opens the Wardrobe on the Orchard over the screen it was asked from")
+	t.flow.set_kind("hat")
 	await t.flow.act("apple_hood")
 	var sheet: Node = t.host.ui.find_child("WardrobeConfirm", true, false)
 	var words := _texts(sheet)
@@ -1355,7 +1337,7 @@ func _orchard_confirm() -> void:
 	await _frames(8)
 	var spend: Dictionary = t.fake.sent[sends] if t.fake.sent.size() > sends else {}
 	_check(t.fake.sent.size() == sends + 2 and spend.path == "/v1/pollen/spend" and spend.body.kind == "item" and spend.body.id == "apple_hood" and spend.body.expected_cost == 100 and str(spend.body.idempotency_key).length() == 32, "Its Buy sends the hood at 60 with its own key")
-	_check(t.fake.sent.back().path == "/v1/pollen" and t.flow.model().sets.size() == 1 and t.flow.model().sets[0].price == 390 and t.flow.model().sets[0].full == 530, "Then one read brings the set's new cost from the server: 390 for the eight left")
+	_check(t.fake.sent.back().path == "/v1/pollen" and t.flow.model().sets.size() == 1 and t.flow.model().sets[0].price == 390, "Then one read brings the set's new cost from the server: 390 for the eight left")
 	_check("apple_hood" in t.store.view(SERVER, ME).items and t.fruits.balance(SERVER, ME) == 51 and t.flow.model().balance == 24000 and PlayerCopy.WARDROBE_BOUGHT % "Apple hood" in t.host.toasts, "Owned, 51 Fruits left, the Pollen untouched, and the player is told")
 	_check(_texts(t.host.overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_WEAR], "The Apple hood now offers Wear")
 	t.host.queue_free()
@@ -1370,7 +1352,7 @@ func _orchard_short() -> void:
 		t.flow.fruits_store_requested.connect(func() -> void:
 			asked.store += 1
 			t.host._clear_overlay())
-		t.flow.set_tab("orchard")
+		t.flow.set_kind("body")
 		t.flow.select("orchard_skin")
 		await t.flow.act("orchard_skin")
 		var sheet: Node = t.host.ui.find_child("WardrobeShort", true, false)
@@ -1387,10 +1369,10 @@ func _orchard_short() -> void:
 			_check(asked.store == 1 and t.host.ui.find_child("WardrobeShort", true, false) == null, "Get Fruits asks for the store and the card closes")
 			t.flow.reopen()
 			await _frames(2)
-			_check(t.flow.is_open() and t.flow.model().tab == "orchard" and t.host.opened.back() == "" and t.flow.model().selected == "orchard_skin", "Back from the store reopens the Orchard on the item picked")
+			_check(t.flow.is_open() and t.flow.model().tab == "all" and t.flow.model().kind == "body" and t.host.opened.back() == "" and t.flow.model().selected == "orchard_skin", "Back from the store reopens the Body section on the item picked")
 			t.flow.reopen()
 			await _frames(2)
-			_check(t.flow.model().tab == "all", "Only once: the next reopen is the Wardrobe as it opens")
+			_check(t.flow.model().selected != "orchard_skin", "Only once: the next reopen is the Wardrobe as it opens")
 		_check(t.fake.sent.filter(func(sent: Dictionary) -> bool: return sent.path == "/v1/pollen/spend").is_empty(), "Nothing is spent")
 		t.host.queue_free()
 		await _frames(2)
@@ -1406,7 +1388,8 @@ func _orchard_short() -> void:
 ## A refund left the Fruits below 0: a Fruit Buy greys and says why; the server's refusals map to their cards.
 func _orchard_blocked_and_refused() -> void:
 	var t := await _orchard_setup([], -5)
-	t.flow.set_tab("orchard")
+	t.flow.set_kind("hat")
+	t.flow.select("apple_hood")
 	var action: Button = t.host.overlay.find_child("WardrobeAction", true, false)
 	_check(action.disabled and PlayerCopy.ORCHARD_ERRORS.fruits_blocked in _texts(t.host.overlay), "Below 0 a Fruit Buy greys and says spending is paused")
 	await t.flow.act("apple_hood")
@@ -1415,7 +1398,6 @@ func _orchard_blocked_and_refused() -> void:
 	await _frames(2)
 	# fruits_short: the server read again (another phone spent them) and the short card opens on the new balance.
 	var s := await _orchard_setup([], 101)
-	s.flow.set_tab("orchard")
 	s.fake.replies = [{"ok": false, "status": 402, "code": "fruits_short"}, _orchard_answer([], {}, 24000, 40)]
 	await s.flow.confirm_buy("apple_hood", 100)
 	_check(s.host.ui.find_child("WardrobeShort", true, false) != null and "60" + PlayerCopy.ORCHARD_SHORT_MORE in _texts(s.host.ui), "fruits_short: the short card opens on the balance read again")
@@ -1423,12 +1405,11 @@ func _orchard_blocked_and_refused() -> void:
 	await _frames(2)
 	# fruits_disabled: the Orchard closes on the next read and the player is told.
 	var d := await _orchard_setup([], 101)
-	d.flow.set_tab("orchard")
 	# A 503 is sent again with the same key (services/wardrobe_client.gd MAX_SENDS) before it counts.
 	var off := {"ok": false, "status": 503, "code": "fruits_disabled"}
 	d.fake.replies = [off, off, off, _orchard_answer([], {}, 24000, 101, {})]
 	await d.flow.confirm_buy("apple_hood", 100)
-	_check(PlayerCopy.ORCHARD_ERRORS.fruits_disabled in d.host.toasts and d.flow.model().tab == "all" and not d.flow.model().orchard, "fruits_disabled: the player is told and the Orchard closes")
+	_check(PlayerCopy.ORCHARD_ERRORS.fruits_disabled in d.host.toasts and d.flow.model().tab == "all" and not d.flow.fruits_sell(), "fruits_disabled: the player is told and the Fruit items go")
 	d.host.queue_free()
 	await _frames(2)
 
@@ -1854,7 +1835,7 @@ func _ability_gates() -> void:
 	_check(card != null and card.find_child("LockChip", true, false) != null and card.find_child("AbilityBuy", true, false).disabled, "The Throw card stays in place, locked, its button greyed")
 	t.host.toasts.clear()
 	var sent_before: int = t.fake.sent.size()
-	await t.flow.ability_step("throw", false)
+	await t.flow.act("throw")
 	_check(t.host.toasts == [PlayerCopy.LEVEL_NEEDS % 9] and t.host.ui.get_child_count() == 0 and t.fake.sent.size() == sent_before, "Buying it opens no card, sends nothing and says what is missing: %s" % [t.host.toasts])
 	levels.note_view(SERVER, ME, PlayerLevelTest.answer(float(PlayerLevelStore.xp_for_level(PlayerLevelStore.checked_rules(PlayerLevelTest.rules_json()), 9))))
 	_check(entry.call("throw").lock == 0 and entry.call("swap").lock == 0 and entry.call("lifesaver").lock == 0, "At level 9 they open")
@@ -1918,7 +1899,7 @@ func _tab_rows() -> void:
 	t.flow.set_tab("all")
 	await _frames(3)
 	var model: Dictionary = t.flow.model()
-	var list := Tabs.list(model.kinds, true, true)
+	var list := Tabs.list(model.kinds, model)
 	_check(not "extras" in model.kinds and not "extras" in list, "No Extras tab in the list: %s" % [list])
 	_check(model.items.all(func(entry: Dictionary) -> bool: return not Catalog.held(entry.id)) and not model.featured.any(func(id: String) -> bool: return Catalog.held(id)), "No Extras item in the shop, the shelf or the owned list")
 	_check(not Catalog.released("pocket_pebble") and not Catalog.released("wood_chime") and not "extras" in Catalog.chips(), "The catalog's release gate holds every Extras item, whatever the server offers")
@@ -1935,9 +1916,6 @@ func _tab_rows() -> void:
 		even = even and is_equal_approx(wide + 8.0 * (line.size() - 1), row.size.x) and line.all(func(chip: Control) -> bool: return is_equal_approx(chip.size.x, (line[0] as Control).size.x) and chip.size.x >= chip.get_combined_minimum_size().x)
 	_check(even, "The shop's tabs fill the row, equal widths on each line, no label cut: %s" % [row.get_children().map(func(chip: Control) -> Rect2: return Rect2(chip.position, chip.size))])
 	_check(EvenRow.plan(400.0, 76.0, 8.0, 8) == [4, 4] and EvenRow.plan(700.0, 76.0, 8.0, 7) == [7] and EvenRow.plan(400.0, 76.0, 8.0, 7) == [4, 3] and EvenRow.plan(50.0, 76.0, 8.0, 3) == [1, 1, 1], "Tabs go on the fewest even lines that keep every label")
-	t.flow.set_tab("orchard")
-	await _frames(3)
-	_check(ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_") == list, "The Orchard shows the same tab row, Abilities included")
 	# Switching tabs moves nothing above the content: the shelf and the tab row keep their rects on every tab.
 	t.flow.set_tab("all")
 	t.flow.set_kind("hat")
@@ -1945,7 +1923,7 @@ func _tab_rows() -> void:
 	var base := _chrome(overlay)
 	_check(base.shelf.size.y > 0.0 and base.kinds.size.y > 0.0, "The Hat tab shows the shelf and the tab row: %s" % [base])
 	for kind: String in list:
-		if kind in ["orchard", "abilities"]: t.flow.set_tab(kind)
+		if Tabs.row(kind).side: t.flow.set_tab(kind)
 		else:
 			t.flow.set_tab("all")
 			t.flow.set_kind(kind)

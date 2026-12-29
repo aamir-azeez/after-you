@@ -39,14 +39,10 @@ extends Control
 ##   the offline note), items: Array of {id, name, tier,
 ##   slot, price, owned, worn, locked,
 ##   unlock_name, sold, earn (how an earned item is earned, else "")}, in shop order.
-## The Orchard (Fruits board 4a): while Fruits show (model `orchard`) the slot
-## chips end with the Orchard chip (the Fruit and "Orchard"), which asks for the
-## "orchard" tab; on it the right panel is the plum Orchard
-## (presentation/wardrobe_orchard.gd) in place of the cream shop, and a picked
-## Orchard item's button is plum: "Buy for [Fruit] 100". Each item has its
-## `currency`; in_tab() says which tab lists it (All items is Pollen only), and
-## `sets` holds the Orchard's sets, picked like an item. `fruits_blocked`: the
-## Fruit balance is below 0, so a Fruit Buy greys and says why.
+## A Fruit item (`currency` "fruits") is a card like any other in its section, its
+## price with the Fruit and its Buy plum. `sets` holds the set offers (the confirm
+## card shows them). `fruits_blocked`: the Fruit balance is below 0, so a Fruit
+## Buy greys and says why.
 ## Abilities: while the server sells them (model `abilities_on`) the slot chips end
 ## with the Abilities chip, which asks for the "abilities" tab; on it the shop's list shows
 ## presentation/wardrobe_abilities.gd (drawn from `abilities_view`) under the same chip row.
@@ -146,12 +142,8 @@ signal more_chosen(kind: String)
 signal action_pressed(id: String)
 ## A place in the reaction slot row (Reactions chip).
 signal slot_chosen(index: int)
-## The Abilities tab: buy, level up, or wear (or take off) ability `id`.
-signal ability_buy(id: String)
+## An ability's card asks for its next level (its Buy and Wear are action_pressed, a tap on it item_chosen).
 signal ability_upgrade(id: String)
-signal ability_wear(id: String)
-## A tap on an ability's card: the big pip tries it on.
-signal ability_pick(id: String)
 signal retry_pressed
 ## A Home or Menus switch of the chosen record (services/records.gd HOME_KEY or MENUS_KEY, on).
 signal record_switch_chosen(key: String, on: bool)
@@ -476,10 +468,10 @@ func _shop_panel() -> Control:
 	_list.add_child(_reactions)
 	_abilities = Abilities.new()
 	_abilities.visible = false
-	_abilities.buy_pressed.connect(func(id: String) -> void: ability_buy.emit(id))
+	_abilities.buy_pressed.connect(func(id: String) -> void: action_pressed.emit(id))
 	_abilities.upgrade_pressed.connect(func(id: String) -> void: ability_upgrade.emit(id))
-	_abilities.wear_pressed.connect(func(id: String) -> void: ability_wear.emit(id))
-	_abilities.pick_pressed.connect(func(id: String) -> void: ability_pick.emit(id))
+	_abilities.wear_pressed.connect(func(id: String) -> void: action_pressed.emit(id))
+	_abilities.pick_pressed.connect(func(id: String) -> void: item_chosen.emit(id))
 	_list.add_child(_abilities)
 	_answers = Talk.Answers.new()
 	_answers.visible = false
@@ -536,20 +528,19 @@ func render(model: Dictionary) -> void:
 	for key: String in _views: _switch_style(_views[key], key == view)
 	var by_id := {}
 	for entry: Dictionary in model.get("items", []) + model.get("reaction_entries", []): by_id[entry.id] = entry
-	var ability_tab := tab == "abilities"
-	var talk_tab := tab == "talk"
-	var talk_on := bool(model.get("talk_on", false))
+	var row := Tabs.row(tab)
+	var side: bool = row.side
 	var asked: Dictionary = model.get("guide", {})
 	guide.visible = not asked.is_empty()
 	if guide.visible: guide.say(str(asked.text), str(asked.mood), asked.get("sounds", {}), bool(asked.get("waits", false)))
 	var talk: Dictionary = model.get("talk", {})
 	_answers.visible = not talk.is_empty()
 	if _answers.visible: _answers.show_answers(talk.answers, str(talk.picked), model.get("preview", {}))
-	_abilities.visible = ability_tab
-	if ability_tab: _abilities.render(model.get("abilities_view", {}))
+	_abilities.visible = row.source == "abilities"
+	if _abilities.visible: _abilities.render(model.get("abilities_view", {}))
 	var featured: Array = (model.get("featured", []) as Array).filter(func(id: String) -> bool: return by_id.has(id)).map(func(id: String) -> Dictionary: return by_id[id])
 	var kind := str(model.get("kind", ""))
-	var reacting := kind == "reactions"
+	var reacting: bool = not side and Tabs.row(kind).source == "reactions"
 	var shown: Array = (model.get("items", []) as Array).filter(func(entry: Dictionary) -> bool: return in_tab(entry, tab) and (kind.is_empty() or Catalog.chip(entry.slot) == kind))
 	# An empty list shows the drawing (empty_state.gd) with its case's line:
 	# nothing owned, nothing in the shop, or no shop. Never while the status
@@ -559,18 +550,18 @@ func render(model: Dictionary) -> void:
 		empty = PlayerCopy.WARDROBE_NOTHING_EARNED if not shop else (PlayerCopy.WARDROBE_NOTHING_IN_SHOP if tab == "all" else PlayerCopy.WARDROBE_NOTHING_OWNED)
 	# Owned ends with Get more when the flow says so (model.more), after at least one owned card.
 	var more := bool(model.get("more", false)) and not shown.is_empty()
-	var key := var_to_str([featured, shown, model.get("kinds", []), kind, shop, empty, more, model.get("abilities_on", false), talk_on, view])
+	var key := var_to_str([featured, shown, model.get("kinds", []), kind, shop, empty, more, model.get("abilities_on", false), model.get("talk_on", false), view])
 	if kind != _shown_kind:
 		_shown_kind = kind
 		_scroll.scroll_vertical = 0
-	if ability_tab or talk_tab:
+	if side:
 		# The shop's own list under the shared tab row: only the shelf, the chips and this tab's cards show.
 		_cards_key = ""
-		var tabs_key := var_to_str([model.get("kinds", []), bool(model.get("abilities_on", false)), talk_on, tab, featured])
+		var tabs_key := var_to_str([model.get("kinds", []), model.get("abilities_on", false), model.get("talk_on", false), tab, featured])
 		if tabs_key != _tabs_key:
 			_tabs_key = tabs_key
 			_fill(_featured, featured, true)
-			_fill_kinds(model.get("kinds", []), "", bool(model.get("abilities_on", false)) or ability_tab, ability_tab, talk_on, talk_tab)
+			_fill_kinds(model, tab)
 		else: _restyle(_featured)
 		_grid.visible = false
 		if is_instance_valid(_empty): _empty.visible = false
@@ -578,7 +569,7 @@ func render(model: Dictionary) -> void:
 		_tabs_key = ""
 		_cards_key = key
 		_fill(_featured, featured, true)
-		_fill_kinds(model.get("kinds", []), kind, bool(model.get("abilities_on", false)), false, talk_on)
+		_fill_kinds(model, kind)
 		_grid.tile = CARD_HEAD_SIZE if kind in HEAD_KINDS else CARD_SIZE
 		_fill(_grid, shown, false)
 		if more: _grid.add_child(_more_card(kind))
@@ -627,10 +618,11 @@ func _update_dots(model: Dictionary, shop: bool, tab: String, kind: String, feat
 	var scope: String = WardrobeStore.shared().active_key()
 	var steps: Dictionary = UnreadSources.ability_ids(AbilityStore.shared(), scope.get_slice("|", 0), scope.get_slice("|", 1)) if not scope.is_empty() else {"ids": [], "ready": false}
 	var step_news: Array = [] if friend else marks.unseen(UnreadSources.ABILITIES, steps.ids, steps.ready)
-	if tab == "abilities": marks.glance(UnreadSources.ABILITIES, step_news)
-	else:
-		for entry: Dictionary in featured + shown:
-			if str(entry.id) in unseen: marks.glance(UnreadSources.WARDROBE, [str(entry.id)])
+	var active := tab if Tabs.row(tab).side else kind
+	var source: String = Tabs.row(active).marks
+	if source == UnreadSources.ABILITIES: marks.glance(source, step_news)
+	for entry: Dictionary in featured + (shown if _grid.visible else []):
+		if str(entry.id) in unseen: marks.glance(UnreadSources.WARDROBE, [str(entry.id)])
 	var on_screen: Array = marks.glanced(UnreadSources.WARDROBE)
 	var items: Array = model.get("items", [])
 	var elsewhere := items.filter(func(entry: Dictionary) -> bool: return str(entry.id) in unseen and not str(entry.id) in on_screen)
@@ -641,12 +633,11 @@ func _update_dots(model: Dictionary, shop: bool, tab: String, kind: String, feat
 		var any := elsewhere.any(func(entry: Dictionary) -> bool: return in_tab(entry, key))
 		UnreadDot.show_on(_tabs[key], any and key != str(model.get("ownership", tab)))
 	for chip_button: Node in _kinds.get_children():
-		var name_of_kind := str(chip_button.name).trim_prefix("WardrobeKind_")
+		var id := str(chip_button.name).trim_prefix("WardrobeKind_")
 		var has := false
-		match name_of_kind:
-			"abilities": has = not step_news.is_empty() and tab != "abilities"
-			Tabs.TALK: has = false
-			_: has = elsewhere.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == name_of_kind) and (name_of_kind != kind or tab == "abilities")
+		match str(Tabs.row(id).marks):
+			UnreadSources.ABILITIES: has = not step_news.is_empty() and id != active
+			UnreadSources.WARDROBE: has = elsewhere.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == id) and (id != kind or Tabs.row(tab).side)
 		UnreadDot.show_on(chip_button as Control, has)
 
 ## Whether `entry` lists in `tab`: Owned lists what is owned, every other tab everything.
@@ -800,54 +791,28 @@ func _restyle(box: Container) -> void:
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			card.add_theme_stylebox_override(state, TierFrame.style(tier, 16, on or state in ["pressed", "hover_pressed"]))
 
-func _fill_kinds(kinds: Array, picked: String, abilities: bool = false, abilities_picked: bool = false, talk: bool = false, talk_picked_: bool = false) -> void:
+## The chip row from the one tab table (wardrobe_tabs.gd), `picked` marked: a side tab asks tab_chosen, a slot chip kind_chosen.
+func _fill_kinds(model: Dictionary, picked: String) -> void:
 	for child: Node in _kinds.get_children():
 		_kinds.remove_child(child)
 		child.queue_free()
-	# One list for every view's row (wardrobe_tabs.gd).
-	var tabs := Tabs.list(kinds, abilities, talk)
+	var tabs := Tabs.list(model.get("kinds", []), model)
 	_kinds.visible = tabs.size() > 1
-	for tab: String in tabs:
-		match tab:
-			Tabs.ABILITIES: _kinds.add_child(_abilities_chip(abilities_picked))
-			Tabs.TALK: _kinds.add_child(_talk_chip(talk_picked_))
-			_: _kinds.add_child(_kind_button(tab, picked))
+	for tab: String in tabs: _kinds.add_child(_chip_button(tab, tab == picked))
 
-func _kind_button(kind: Variant, picked: String) -> Button:
+func _chip_button(tab: String, chosen: bool) -> Button:
 	var button := Button.new()
-	button.name = "WardrobeKind_" + str(kind)
-	button.text = str(PlayerCopy.WARDROBE_SLOTS.get(kind, kind))
-	button.custom_minimum_size = Vector2(0, 40)
-	button.add_theme_font_size_override("font_size", TAB_FONT)
-	var chosen: bool = kind == picked
-	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var fill: Color = INK if chosen else (CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06))
-		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), TAB_PAD, 6))
-		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM if chosen else INK)
-	button.pressed.connect(func() -> void: kind_chosen.emit(str(kind)))
-	return button
-
-## The slot chips' last one while abilities show: "Abilities", opening that tab.
-func _abilities_chip(chosen: bool = false) -> Button:
-	var button := Button.new()
-	button.name = "WardrobeKind_abilities"
-	button.text = PlayerCopy.ABILITIES_TAB
+	button.name = "WardrobeKind_" + tab
+	button.text = str(Tabs.row(tab).word)
 	button.custom_minimum_size = Vector2(0, 40)
 	button.add_theme_font_size_override("font_size", TAB_FONT)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		var fill: Color = INK if chosen else (CHIP if state in ["normal", "focus"] else CHIP.darkened(0.06))
 		button.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 12), TAB_PAD, 6))
 		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, CREAM if chosen else INK)
-	button.pressed.connect(func() -> void: tab_chosen.emit("abilities"))
-	return button
-
-## The last chip while the story is on: "Talk", opening that tab.
-func _talk_chip(chosen: bool) -> Button:
-	var button := _abilities_chip(chosen)
-	button.name = "WardrobeKind_talk"
-	button.text = PlayerCopy.TALK_TAB
-	for connection: Dictionary in button.pressed.get_connections(): button.pressed.disconnect(connection.callable)
-	button.pressed.connect(func() -> void: tab_chosen.emit("talk"))
+	button.pressed.connect(func() -> void:
+		if Tabs.row(tab).side: tab_chosen.emit(tab)
+		else: kind_chosen.emit(tab))
 	return button
 
 ## One item card in its tier frame. `small` is a shelf card.

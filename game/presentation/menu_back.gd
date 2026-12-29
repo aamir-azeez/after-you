@@ -1,12 +1,12 @@
 extends RefCounted
 ## The one back history the menu screens share: Home, Settings or the room hub
-## (a pop-up's View once a room is left) at the bottom, then the Wardrobe (with its Orchard), the store, the Fruits page and the
+## (a pop-up's View once a room is left) at the bottom, then the Wardrobe, the store, the Fruits page and the
 ## Pollen page in the order the player opened them. Each screen says when it
 ## opened (opened) and asks it to go Back (back). A screen already in the
 ## history opens in its own place, the screens above it dropped, so Back always
 ## walks out the way the player came and ends where they started, never round
 ## in a loop. Each screen keeps its own look for reopening (the store its tab,
-## the Wardrobe its Orchard and pick); the history keeps only names.
+## the Wardrobe its chip and pick); the history keeps only names.
 ##
 ## Main owns the one instance and sets `routes`: screen -> () -> bool that opens
 ## that screen again, true once it is up (read at call time, so a test can swap
