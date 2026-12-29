@@ -120,6 +120,11 @@ var _spin: Node3D = null
 ## throws (island_world.gd throw_look); null where nothing is thrown.
 var throw_look: RefCounted = null
 
+## How it stands in a rack of its own (stand()), null out of one; its size in the hands, and its size when it last changed hands.
+var _rack: Variant = null
+var _carried_size := 1.0
+var _from_size := 1.0
+
 ## The turn of `item_style`'s icon on a sign (ICON_VIEW).
 static func icon_basis(item_style: String) -> Basis:
 	var view: Dictionary = ICON_VIEW.get(item_style, ICON_VIEW_DEFAULT)
@@ -223,6 +228,9 @@ func carry(actor: SpiritVisual, immediate: bool = true) -> void:
 	if actor != holder:
 		_hands = actor
 		_hand_off(immediate or _flying)
+		_carried_size = actor.hold_overhead(radius, height, overhead())
+		if _rack == null: _from_size = _carried_size
+		_rack = null
 	# Caught: its flight, tumble and blur stop at once.
 	if throw_look != null and throw_look.flying:
 		throw_look.present(false, _place, true, Parts.CREAM, immediate)
@@ -234,13 +242,14 @@ func carry(actor: SpiritVisual, immediate: bool = true) -> void:
 	if root.get_parent() != actor.get_parent(): root.reparent(actor.get_parent(), false)
 	# The pip's own shadow shows it now.
 	ContactShadows.set_off(root, true)
-	root.scale = Vector3.ONE * actor.hold_overhead(radius, height, overhead())
+	_carried_size = actor.hold_overhead(radius, height, overhead())
 	_follow()
 	_draw()
 
 ## A pick-up or a set-down starts from where it is drawn now, or snaps.
 func _hand_off(snap: bool) -> void:
 	_from = root.position
+	_from_size = root.scale.x
 	_handoff_age = HANDOFF if snap or reduced_motion or not _shown else 0.0
 
 ## On its carrier's carry point, its middle there, turned the way it faces.
@@ -249,8 +258,13 @@ func _follow() -> void:
 		holder = null
 		return
 	var yaw := Basis(Vector3.UP, holder.facing.rotation.y)
-	root.basis = yaw.scaled(root.scale)
-	_place = holder.carry_point() - yaw * (middle * root.scale)
+	var size := _size(_carried_size)
+	root.basis = yaw.scaled(Vector3.ONE * size)
+	_place = holder.carry_point() - yaw * (middle * size)
+
+## Its drawn size on the way to `to`: a rack may show it bigger than the hands do.
+func _size(to: float) -> float:
+	return to if _handoff_age >= HANDOFF else lerpf(_from_size, to, smoothstep(0.0, 1.0, _handoff_age / HANDOFF))
 
 func _draw() -> void:
 	_shown = true
@@ -300,6 +314,7 @@ func rest(at: Vector3, parent: Node3D, floating: bool, flying: bool = false, imm
 		if thrown and flying: thrown_from = parent.to_local(root.global_transform * middle) if root.is_inside_tree() and parent.is_inside_tree() else root.transform * middle
 		_hand_off(immediate or thrown_from is Vector3)
 	holder = null
+	_rack = null
 	if root.get_parent() != parent: root.reparent(parent, false)
 	_rest_at = at
 	_floating = floating
@@ -330,6 +345,12 @@ func place(at: Vector3) -> void:
 	_place = at
 	_draw()
 
+## At rest in a rack that stands it in its own way: `pose` is where, how turned and how big.
+func stand(pose: Transform3D) -> void:
+	_rack = pose
+	root.basis = pose.basis.orthonormalized().scaled(Vector3.ONE * _size(pose.basis.get_scale().x))
+	place(pose.origin)
+
 ## How far whoever walks by keeps off it while it lies on a floor, beyond a pip's own reach (m, kit/goes_round.gd): only the pip's
 ## feet are as low as it is.
 func reach() -> float:
@@ -344,6 +365,7 @@ func moving() -> bool:
 func advance(delta: float) -> void:
 	_handoff_age = minf(_handoff_age + delta, HANDOFF)
 	if holder != null: _follow()
+	elif _rack != null: stand(_rack)
 	elif _floating and not reduced_motion:
 		_clock += delta
 		_place = Vector3(_rest_at.x, Floats.keel(style, _rest_at.y, _clock, 0.0, false), _rest_at.z)

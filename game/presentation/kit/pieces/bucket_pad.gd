@@ -18,10 +18,17 @@ const NOTCH := 0.28
 ## How high the boards' top lies over the pit's floor while somebody is in it, and how much higher with nobody (m).
 const SUNK := 0.035
 const SINK := 0.06
-## The drum's radius with its rope on (m), and how far off its middle the hauling rope winds on.
+## The drum's radius with its rope on (m), and where along it from its middle the hauling rope winds on: in the west far enough
+## in that the rope passes the stone under the windlass's post in sight of the camera.
 const DRUM := 0.087
-const TURNS_OUT := 0.55
+const TURNS_WEST := -0.32
+const TURNS_EAST := 0.55
 const LINE := 0.028
+## How the lost handle stands in its cradle: its grip turned along the rim, leaning out over the stone, and this much bigger
+## than in the hands, so it is seen from the game's camera.
+const PEG_TURN := 78.0
+const PEG_LEAN := 48.0
+const PEG_SIZE := 2.0
 
 var _tub_rope: MeshInstance3D
 var _lass: Node3D
@@ -60,7 +67,7 @@ func _hang(middle: Vector3, pad_at: Vector3, radius_m: float, cliff: Vector3, pa
 	parent.add_child(_lass)
 	Models.still(MODEL, "lass_drum", COLORS, _lass, false)
 	_turns = Models.still(MODEL, "lass_turns", COLORS, _lass, false)
-	_turns.position.x = -TURNS_OUT
+	_turns.position.x = TURNS_WEST
 	ContactShadows.raised(_lass)
 	_tub_rope = Parts.Primitives.mesh_node(Parts.Primitives.box_mesh(Vector3(LINE, 1.0, LINE)), Parts.Primitives.shared_material(ROPE_COLOR), Vector3(middle.x, 0, _lass.position.z - DRUM), parent)
 	_tub_rope.name = "BucketRope"
@@ -91,17 +98,18 @@ func footing(point: Vector3) -> float:
 func tub() -> Node3D:
 	return _dish
 
-## Where its rope ties, and where the lost handle stands on its front rim (parent space).
+## Where its rope ties, and how the lost handle stands on its front rim (parent space).
 func tie_point() -> Vector3:
 	return root.position + _dish.position + Models.transform(MODEL, "bucket_tie").origin
 
-func peg_point() -> Vector3:
-	return root.position + _dish.position + Models.transform(MODEL, "bucket_peg").origin
+func peg_pose() -> Transform3D:
+	var stands := Basis(Vector3.RIGHT, deg_to_rad(PEG_LEAN)) * Basis(Vector3.UP, deg_to_rad(PEG_TURN))
+	return Transform3D(stands * Basis.from_scale(Vector3.ONE * PEG_SIZE), root.position + _dish.position + Models.transform(MODEL, "bucket_peg").origin)
 
 ## The rope the pad holds something by: from the drum's end nearer `to` (parent space) to the iron eye on `held`, the bar or post
 ## `to` lies in. relay_rope() lays it again as `to` moves.
 func haul(to: Vector3, parent: Node3D, held: Node3D, held_at: Vector3) -> MeshInstance3D:
-	_turns.position.x = -TURNS_OUT if to.x < _lass.position.x else TURNS_OUT
+	_turns.position.x = TURNS_WEST if to.x < _lass.position.x else TURNS_EAST
 	_to = to
 	var eye := Models.still(MODEL, "rope_eye", COLORS, held, false)
 	eye.position = held_at

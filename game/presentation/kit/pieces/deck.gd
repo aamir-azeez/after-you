@@ -78,7 +78,8 @@ const STONE_DROP := 0.53
 ## (its stones stand where core/physical/hop_path.gd puts them, `deck` at the crossing's place), drawn
 ## in the `hop` look, the row's kind in the level's data (stones or logs, kit/hop_row.gd LOOKS).
 ## A roped deck's end posts stand `post_out` m (x past `low`, y past `high`) outside the open span; negative sets them in, on the deck.
-static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0, rect_cm: Array = [], hop := HopRow.DEFAULT_LOOK, post_out := Vector2(POST_OUT, POST_OUT)) -> void:
+## `feet`: rope_ends().
+static func lay(style: String, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float, drop: float = STONE_DROP, bank: float = 0.0, rect_cm: Array = [], hop := HopRow.DEFAULT_LOOK, post_out := Vector2(POST_OUT, POST_OUT), feet: Dictionary = {}) -> void:
 	var length := high - low
 	# The crossing's own number (its planks and stones are each a little different, the same every time).
 	var seed := HopPath.seed_of(rect_cm) if not rect_cm.is_empty() else 0
@@ -105,7 +106,7 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 				var scale := Vector3((pitch - PLANK_GAP) * (1.0 - 0.1 * luck.x) / 0.1, thick, span * SLAT_SHARE)
 				var turn := Basis(Vector3.UP, (luck.x - 0.5) * 0.02 + (0.0 if across_x else PI * 0.5))
 				plank.transform = Transform3D(turn * Basis.from_scale(scale), _on(across_x, along, -0.014 - 0.006 * luck.y - 0.0175 * thick, 0.0))
-			_lay_ropes(deck, across_x, low, high, run, middle, reach, post_out)
+			_lay_ropes(deck, across_x, low, high, run, middle, reach, post_out, feet)
 		"plank_walk":
 			# Pale boards over the open gap (a bank's top is left bare, as "rope" does), one lit strip along each edge;
 			# the taut bridge drops each onto the sag and bends the strips (kit/pieces/taut_bridge.gd).
@@ -118,7 +119,7 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 				Parts.box(Vector3(pitch - 0.012, 0.10, wide) if across_x else Vector3(wide, 0.10, pitch - 0.012), WALK_BOARD.darkened(0.05 * float(index % 2)), _on(across_x, along, -0.05, 0.0), deck)
 			for side: int in [-1, 1]:
 				Parts.box(Vector3(run, 0.025, 0.035) if across_x else Vector3(0.035, 0.025, run), Parts.LIGHT, _on(across_x, middle, 0.015, float(side) * (wide * 0.5 - 0.0175)), deck)
-			_lay_ropes(deck, across_x, low, high, run, middle, rail_side(span), post_out)
+			_lay_ropes(deck, across_x, low, high, run, middle, rail_side(span), post_out, feet)
 		"ladder":
 			# The ladder lies in the deck's own frame (its centre at the deck's middle, along x
 			# when `across_x`), its rails just under the walk, as long as the open gap and as wide as the crossing.
@@ -168,12 +169,15 @@ static func lay(style: String, deck: Node3D, width: float, depth: float, across_
 
 ## The hand and foot ropes of a roped deck (one mesh, rope_rig.gd, which the deck bends and unrolls with its planks,
 ## taut_bridge.gd) and an upright now and then, over `run` m of planks centred on `middle`, `reach` m out from the middle.
-static func _lay_ropes(deck: Node3D, across_x: bool, low: float, high: float, run: float, middle: float, reach: float, post_out := Vector2(POST_OUT, POST_OUT)) -> void:
+static func _lay_ropes(deck: Node3D, across_x: bool, low: float, high: float, run: float, middle: float, reach: float, post_out := Vector2(POST_OUT, POST_OUT), feet: Dictionary = {}) -> void:
 	var strands := PackedFloat32Array()
 	var uprights := maxi(roundi(run / STRAND_SPACE), 1)
 	for index in range(uprights): strands.append(middle + (-0.5 + (float(index) + 0.5) / float(uprights)) * run)
 	var rig := {"across_x": across_x, "low": low - post_out.x, "high": high + post_out.y, "reach": reach, "rail": RAIL_HEIGHT, "foot": FOOT_Y, "strands": strands,
 			"colors": {"hand": ROPE_LOOK.rope.darkened(0.2), "foot": ROPE_LOOK.rope.lightened(0.06), "strand": ROPE_LOOK.rope.darkened(0.26)}}
+	if not feet.is_empty():
+		rig["ties"] = {}
+		for side: int in feet: rig.ties[side] = (feet[side] as Transform3D) * Vector3(0, RAIL_HEIGHT, 0)
 	var lines := MeshInstance3D.new()
 	lines.name = "RopeRig"
 	lines.mesh = RopeRig.build(rig, RopeRig.laid(across_x), ArrayMesh.new())
@@ -186,7 +190,9 @@ static func _lay_ropes(deck: Node3D, across_x: bool, low: float, high: float, ru
 ## the deck's own `place`, in the deck's terms (lay()); its deck hangs slack
 ## between them while it is shut (kit/pieces/taut_bridge.gd). A pip goes round each, never so far that one in the
 ## middle is moved: where the two stand closer than a pip is wide, whoever is between them keeps its line.
-static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float, across_x: bool, low: float, high: float, post_out := Vector2(POST_OUT, POST_OUT)) -> Node3D:
+## `feet` {side (-1 or 1): Transform3D, in the deck's terms}: where the high end's posts stand instead, for an end with no room
+## for them on the planks' own line; lay() with the same `feet` ties the hand ropes there.
+static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float, across_x: bool, low: float, high: float, post_out := Vector2(POST_OUT, POST_OUT), feet: Dictionary = {}) -> Node3D:
 	var span := depth if across_x else width
 	var ends := Node3D.new()
 	ends.name = "RopeEnds"
@@ -195,9 +201,11 @@ static func rope_ends(parent: Node3D, place: Vector3, width: float, depth: float
 	for side: int in [-1, 1]:
 		for end: float in [low - post_out.x, high + post_out.y]:
 			var post := Models.still(MODEL, "bridge_post", ROPE_LOOK, ends, false)
-			post.position = _on(across_x, end, 0.0, float(side) * rail_side(span))
+			var own := func(at: int) -> Transform3D:
+				return feet[at] if feet.has(at) and end > low else Transform3D(Basis.IDENTITY, _on(across_x, end, 0.0, float(at) * rail_side(span)))
+			post.transform = own.call(side)
 			var room := rail_side(span) - Way.PIP - 0.01
-			LightPosts.stands(post, clampf(room, 0.0, LightPosts.REACH), _on(across_x, 0.0, 0.0, float(-side) * rail_side(span) * 2.0) if room < 0.0 else Vector3.ZERO)
+			LightPosts.stands(post, clampf(room, 0.0, LightPosts.REACH), post.transform.affine_inverse() * (own.call(-side) as Transform3D).origin if room < 0.0 else Vector3.ZERO)
 	ContactShadows.raised(ends)
 	return ends
 

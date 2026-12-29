@@ -1043,7 +1043,7 @@ var _racked: Dictionary = {}
 func rest_on_racks() -> void:
 	for id: String in _racked:
 		var rack: Variant = _item_rack(_racked[id])
-		if rack is Vector3: _item_pieces[id].place(rack)
+		if rack is Transform3D: _item_pieces[id].stand(rack)
 
 ## A pad counts as under an item only on the item's own floor (m apart at most).
 const PAD_FLOOR_M := 0.02
@@ -1057,7 +1057,7 @@ func _item_point(state: Dictionary) -> Vector3:
 	# At a drawn item spot: on its pedestal, in its planter's soil or its nest.
 	var spot := str(state.get("spot", ""))
 	var rack: Variant = _item_rack(spot)
-	if rack is Vector3: return rack
+	if rack is Transform3D: return rack.origin
 	# Loose: at the height it rests at (a crossing's end, a thrown landing), the one the rules use to pick it up.
 	if spot.is_empty() and state.has("height"): at.y = float(state.height) / 100.0
 	var lift := 0.0 if spot.is_empty() else SocketKit.rest_height(_piece_style("item_spot", spot))
@@ -1181,7 +1181,10 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 		if seat is Vector3: piece.place(seat)
 		_fade_item(id)
 		# Resting in a solid spot (a winch, a nest) it sits fitted; anywhere else as it lies.
-		if holder.is_empty() and _item_rack(str(item_state.spot)) is Vector3: _racked[id] = str(item_state.spot)
+		var rack: Variant = _item_rack(str(item_state.spot)) if holder.is_empty() else null
+		if rack is Transform3D:
+			_racked[id] = str(item_state.spot)
+			piece.stand(rack)
 		piece.fit(holder.is_empty() and (_solid_spots.has(str(item_state.spot)) or _racked.has(id)))
 		if holder.is_empty() and not _racked.has(id) and not _solid_spots.has(str(item_state.spot)) and not str(item_state.surface_id).is_empty() and not CarriedItems.in_flight(item_state) and not _item_decks.has(id) and not seat is Vector3 and piece.root.visible and _pad_top(_item_point(item_state)) <= 0.0: _lying[id] = true
 	show_wrapped()

@@ -62,6 +62,9 @@ const WINCH_SPOT := "winch"
 ## The way out's four posts stand this far (m) in from the deck's ends, on the deck, not past its ends
 ## where the well's rim and the tower's edge are.
 const POSTS_IN := 0.32
+## Its near post at the well stands in the round nose of the front rim (m from WELL_AT, its foot sunk in the stone), a pip's whole
+## width clear of whoever walks in or stands in the well.
+const POST_ON_RIM := Vector3(0.541, 0.10, 0.744)
 const HANDLE_ITEM := "handle"
 const WINCH_TURNS := 3.0
 ## Just under half a second down onto the floor.
@@ -367,7 +370,7 @@ func build_bucket(pad: Dictionary) -> void:
 func item_rack(spot: String) -> Variant:
 	if _bucket == null: return null
 	for each: Dictionary in w.chapter_definition.get("item_spots", []):
-		if str(each.id) == spot and str(each.surface_id) == "well-floor": return _bucket.peg_point()
+		if str(each.id) == spot and str(each.surface_id) == "well-floor": return _bucket.peg_pose()
 	return null
 
 ## Where the world draws a spirit standing that the chapter does not list: on the bucket's boards. The
@@ -558,8 +561,14 @@ func _build_way_out(stair: Dictionary) -> void:
 	# winds in from the winch: turned about y, then tilted down along the climb.
 	deck.basis = Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -slope)
 	w.terrain.add_child(deck)
-	Deck.lay("rope", deck, run, width, true, -run * 0.5, run * 0.5, Deck.STONE_DROP, 0.0, stair.rect_cm, "stone", Vector2(Deck.POST_OUT, -POSTS_IN))
-	var ends := Deck.rope_ends(w.terrain, deck.position, run, width, true, -run * 0.5, run * 0.5, Vector2(Deck.POST_OUT, -POSTS_IN))
+	# At the well both posts stand upright, out of the tub: the far one by the cliff on the planks' line, the near one in the rim.
+	var feet := {}
+	for side: int in [-1, 1]:
+		var foot := deck.transform * Vector3(run * 0.5 - POSTS_IN, 0.0, float(side) * Deck.rail_side(width))
+		if foot.z > low.z: foot = _well_middle() + POST_ON_RIM
+		feet[side] = deck.transform.affine_inverse() * Transform3D(Basis.IDENTITY, foot)
+	Deck.lay("rope", deck, run, width, true, -run * 0.5, run * 0.5, Deck.STONE_DROP, 0.0, stair.rect_cm, "stone", Vector2(Deck.POST_OUT, -POSTS_IN), feet)
+	var ends := Deck.rope_ends(w.terrain, deck.position, run, width, true, -run * 0.5, run * 0.5, Vector2(Deck.POST_OUT, -POSTS_IN), feet)
 	ends.basis = deck.basis
 	var piece: RefCounted = TautBridge.build(deck, true, -run * 0.5, run * 0.5)
 	w.crossing_pieces[str(stair.id)] = piece

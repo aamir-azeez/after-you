@@ -9,7 +9,8 @@ extends RefCounted
 ## (along, up, side, droop) -> deck-space point: kit/pieces/deck.gd lays them taut; taut_bridge.gd
 ## gives the hung, half-pulled or raised ones, so every rope follows the planks as they unroll.
 ## rig = {across_x, low, high (m along the crossing), reach (m, the ropes' distance from the middle),
-## rail, foot (m over the walk), strands: [m along], colors: {hand, foot, strand}}.
+## rail, foot (m over the walk), strands: [m along], colors: {hand, foot, strand}}, and maybe ties: {side (-1 or 1): where that
+## side's hand rope is made fast at the high end (deck space)}: it leaves the planks' line for it from the last upright on.
 const HAND := 0.024
 const FOOT := 0.012
 const UPRIGHT := 0.011
@@ -56,8 +57,11 @@ static func build(rig: Dictionary, place: Callable, mesh: ArrayMesh) -> ArrayMes
 		var reach := float(side) * float(rig.reach)
 		var hand := PackedVector3Array()
 		var foot := PackedVector3Array()
+		var tie: Vector3 = rig.get("ties", {}).get(side, _end(rig, reach)) - _end(rig, reach)
+		var last: float = stops[-2]
 		for point: Array in sampled:
-			hand.append(place.call(point[0], float(rig.rail) - float(point[1]), reach, 1.0))
+			var share := clampf((float(point[0]) - last) / (high - last), 0.0, 1.0)
+			hand.append(place.call(point[0], float(rig.rail) - float(point[1]), reach, 1.0) + tie * share * share)
 			foot.append(place.call(point[0], rig.foot, reach, 0.0))
 		_tube(data, hand, lateral, HAND, SIDES, rig.colors.hand, true)
 		_tube(data, foot, lateral, FOOT, UPRIGHT_SIDES, rig.colors.foot, true)
@@ -73,6 +77,10 @@ static func build(rig: Dictionary, place: Callable, mesh: ArrayMesh) -> ArrayMes
 	arrays[Mesh.ARRAY_INDEX] = data.index
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+## Where a hand rope ends at the high end on the planks' own line (deck space).
+static func _end(rig: Dictionary, reach: float) -> Vector3:
+	return laid(rig.across_x).call(rig.high, rig.rail, reach, 1.0)
 
 ## Appends a tube of `radius` along `points` (every point in one plane with `lateral` its normal) to `data`.
 static func _tube(data: Dictionary, points: PackedVector3Array, lateral: Vector3, radius: float, sides: int, color: Color, rounded: bool) -> void:
