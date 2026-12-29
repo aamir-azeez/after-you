@@ -4,8 +4,9 @@ extends RefCounted
 ## the button itself: the pip toots, Elder turns up and says it (level_talk.gd visit), and the turn's clock stands still. After
 ## that the button opens the hint card (hint_card.gd): the steps heard so far to read again, free, and the next one to ask for.
 ##
-## On with the story (content/chapters/index.gd STORY), when no hint is shown for free any more. Solo and friend rooms; not in
-## Hard or a duel. Nothing of it is in the simulation, a recording or a checkpoint.
+## On with the story (content/chapters/index.gd STORY), when no hint is shown for free any more: solo, friend rooms, Hard and
+## duels alike. The turn's clock counts the simulation's ticks, so a hint stops it just as a pause does. Nothing of it is in
+## the simulation, a recording or a checkpoint.
 const Index = preload("res://content/chapters/index.gd")
 const Items = preload("res://services/items.gd")
 const Whistles = preload("res://services/whistles.gd")
@@ -19,7 +20,7 @@ const ELDER := "elder"
 ## The level (relay_preview.gd).
 var level: Node
 var _call: CanvasLayer
-## What is asked at every redraw, worked out once a turn: the place, its steps ([] in Hard and in a duel) and its run.
+## What is asked at every redraw, worked out once a turn: the place, its steps and its run.
 var _at := []
 var _steps := PackedStringArray()
 var _place := ""
@@ -52,7 +53,7 @@ func _raw_steps() -> PackedStringArray:
 	_at = at
 	_steps = PackedStringArray()
 	_names_pip = false
-	if at[0] < 0 or at[0] >= level.definition.stages.size() or level._hard_on() or level._duel_room(): return _steps
+	if at[0] < 0 or at[0] >= level.definition.stages.size(): return _steps
 	var stage: Dictionary = level.definition.stages[at[0]]
 	var solo: bool = level.online_session == null
 	_place = "%s|%s" % [stage.id, level.role]
@@ -62,8 +63,11 @@ func _raw_steps() -> PackedStringArray:
 	_filled_for = ""
 	return _steps
 
+## Whose heard steps these are: a solo level's normal and Hard runs keep their own, and each room (a duel's and a Hard one
+## too) its own.
 func _run_key() -> String:
-	return "solo|" + level.chapter_key if level.online_session == null else "room|" + str(level.journey.snapshot().get("room_id", ""))
+	if level.online_session != null: return "room|" + str(level.journey.snapshot().get("room_id", ""))
+	return ("hard|" if level._hard_on() else "solo|") + level.chapter_key
 
 ## The steps of this place already paid for. A newer build may have fewer steps than were heard.
 func heard() -> int:
@@ -79,9 +83,9 @@ func update() -> void:
 	var shown := _can_ask()
 	level.controls.show_elder(shown, Whistles.shared().count() if shown else 0, heard() if shown else 0, steps().size() if shown else 0, ask)
 
-## The level went back to its first stage: a new run. A Hard one has no hints of its own to forget.
+## The level went back to its first stage: a new run.
 func level_restarted() -> void:
-	if on() and not level._hard_on(): Whistles.shared().forget_run(_run_key())
+	if on(): Whistles.shared().forget_run(_run_key())
 
 ## The button's tap.
 func ask() -> void:
@@ -136,7 +140,20 @@ func _open_card() -> void:
 func _buy() -> void:
 	if OfflineHold.refuse(level._toast): return
 	var host: Node = level.player_host
-	if not is_instance_valid(host) or host.wardrobe_client().scope().is_empty():
+	if not is_instance_valid(host):
+		level._toast(PlayerCopy.ITEM_PLAY_ONCE_WHISTLES)
+		return
+	# A solo level may have to make the player's friend code first (level_account.gd), and then goes on by itself.
+	if host.has_method("ready_to_buy"):
+		var why: String = await host.ready_to_buy()
+		if not is_instance_valid(level) or not level.is_inside_tree(): return
+		if not why.is_empty():
+			level._toast(why)
+			return
+		update()
+		# The turn moved on while it waited, or the server's count still holds one.
+		if not _can_ask() or Whistles.shared().count() > 0: return
+	if host.wardrobe_client().scope().is_empty():
 		level._toast(_why("items_disabled"))
 		return
 	var buying: Script = LazyScripts.fetch("res://presentation/item_buy.gd")

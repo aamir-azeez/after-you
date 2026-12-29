@@ -7,7 +7,9 @@ extends SceneTree
 ## - a skip, a pause, the lobby and leaving mid way never lose a paid step, and it is there after a restart; a start over asks afresh;
 ## - a whistle blown offline is spent once at the server, whatever was lost on the way;
 ## - a buy card that opens again stops the turn again; a throw aim waits under the talk and the card; a solo level sends what was
-##   blown as the phone comes back; before the server ever answered there are the item's start, also with nobody signed in.
+##   blown as the phone comes back; before the server ever answered there are the item's start, also with nobody signed in;
+## - Hard and duels ask too, a solo level's Hard run with heard hints of its own;
+## - a solo level with no friend code makes one on the tap that would buy, claims the finished levels and opens the buy card.
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Index = preload("res://content/chapters/index.gd")
@@ -26,6 +28,11 @@ const LevelTalk = preload("res://presentation/level_talk.gd")
 const LevelAccount = preload("res://presentation/level_account.gd")
 const Talk = preload("res://presentation/talk/talk_panel.gd")
 const ItemButton = preload("res://presentation/item_button.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
+const PollenClient = preload("res://services/pollen_client.gd")
+const Secrets = preload("res://tests/test_identity_wait.gd").Secrets
+const MADE := "nnnnnnnnnnnnnnnnnnnnnn"
+const CAPABILITIES := {"api_version": 2, "simulation_version": 2, "recording_version": 2, "mutations_enabled": true, "validation": "structural_client_replay_required", "chapters": [], "pollen_version": 1, "pollen_wardrobe_version": 1}
 const TalkScript = preload("res://services/talk_script.gd")
 const KEY := "first-steps@2"
 # Synthetic only.
@@ -63,6 +70,9 @@ class Server extends RefCounted:
 	func call_it(method: int, _path: String, body: Dictionary) -> Dictionary:
 		await Engine.get_main_loop().process_frame
 		if method == HTTPClient.METHOD_GET: return {"ok": true, "status": 200, "data": wallet()}
+		if _path == PollenClient.CLEARS_PATH:
+			balance += 1200 * body.claims.size()
+			return {"ok": true, "status": 200, "data": {"results": body.claims.map(func(claim: Dictionary) -> Dictionary: return claim.merged({"status": "credited", "credited": 1200, "balance": int(balance)}))}}
 		if body.kind == "item_gift": return gift(body)
 		spends += 1
 		if not refuse.is_empty(): return {"ok": false, "status": refuse_status, "code": refuse}
@@ -99,6 +109,39 @@ class Main extends Node:
 	var scope := {"server": SERVER, "owner": ME}
 	func _names_scope() -> Dictionary: return scope
 
+## A phone with no friend code: what Main hands a level.
+class Unsigned extends Node:
+	var api := {"base_url": SERVER, "player_id": "", "device_token": ""}
+	var allowed := true
+	var home_keepsakes: RefCounted = Finished.new()
+	func _names_scope() -> Dictionary: return {}
+	func quiet_identity_allowed() -> bool: return allowed
+
+class Finished extends RefCounted:
+	func solo_finished_levels() -> Array[String]: return ["first-steps"]
+
+class Api extends RoomsApi:
+	var server: RefCounted
+	var made := 0
+	## Friend code answers lost on their way back.
+	var lose := 0
+	func request_json(method: int, path: String, body: Dictionary = {}, still: Callable = Callable()) -> Dictionary:
+		await Engine.get_main_loop().process_frame
+		if path == "/v1/identity":
+			made += 1
+			if lose > 0:
+				lose -= 1
+				return {"ok": false, "status": 0, "code": "connection_interrupted", "error": "lost"}
+			return {"ok": true, "status": 201, "data": {"player_id": MADE, "device_token": "synthetic-token", "recovery_code": "synthetic-recovery"}}
+		if path == "/v2/capabilities": return {"ok": true, "status": 200, "data": CAPABILITIES.duplicate(true)}
+		return await server.call_it(method, path, body)
+
+class Room extends RefCounted:
+	var coordinator: RefCounted = Duel.new()
+
+class Duel extends RefCounted:
+	func duel_room() -> bool: return true
+
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
@@ -112,6 +155,7 @@ func _run() -> void:
 	await _never_lost()
 	await _none_left()
 	await _hard()
+	await _quiet_code()
 	await _buy_again()
 	await _aim_waits()
 	_kept()
@@ -345,21 +389,100 @@ func _none_left() -> void:
 	_check(not screen.toast.text.is_empty() if "toast" in screen else true, "and says why")
 	await _close(screen)
 
+## Hard and a duel ask like any level: the same steps, a Hard solo run's heard ones its own.
 func _hard() -> void:
 	_words(2)
-	_ledger("hard", 3)
+	var ledger := _ledger("hard", 3)
 	var screen: Node = await _open("hard")
 	screen._start_play()
-	_check(_asked(screen), "In play it can be asked")
-	screen.ask_elder._at = []
+	var normal: PackedStringArray = screen.ask_elder.steps()
+	_button(screen).pressed.emit()
+	_arrive(screen)
+	_hear(screen)
+	_same(screen.ask_elder.heard(), 1, "One heard in the normal run")
 	var flow: Variant = screen.hard_flow
 	screen.hard_flow = HardOn.new()
-	_check(screen.ask_elder.steps().is_empty(), "Not in Hard")
+	screen.ask_elder._at = []
+	_same(screen.ask_elder.steps(), normal, "Hard has the same steps")
+	_same([screen.ask_elder._run, screen.ask_elder.heard()], ["hard|" + KEY, 0], "and keeps its own heard ones")
+	ledger.blow(screen.ask_elder._run, screen.ask_elder._place)
+	screen.ask_elder.level_restarted()
+	_same(screen.ask_elder.heard(), 0, "A new Hard run asks afresh")
 	screen.hard_flow = flow
+	screen.ask_elder._at = []
+	_same(screen.ask_elder.heard(), 1, "and the normal run keeps what it heard")
+	# A duel is a room: the clock counts the level's ticks there too, so it stops as under a pause (checked above).
+	screen.online_session = Room.new()
+	screen.ask_elder._at = []
+	_check(screen._duel_room() and screen.ask_elder.steps().size() == 2 and screen.ask_elder._run.begins_with("room|"), "A duel has the hints")
+	screen.online_session = null
 	await _close(screen)
 
 class HardOn extends RefCounted:
 	func on() -> bool: return true
+
+## No friend code yet: the tap that would buy makes one, claims what was finished and shows the card.
+func _quiet_code() -> void:
+	_words(2)
+	var ledger := _ledger("quiet", 3)
+	var mine := [{}]
+	ledger.scope_source = func() -> Dictionary: return mine[0]
+	while ledger.count() > 0: ledger.blow("solo|other", "s|a")
+	var server := Server.new()
+	server.whistles = 0
+	var wallet: RefCounted = PollenWallet.new(directory.path_join("quiet-wallet.json"))
+	var wardrobe: RefCounted = Wardrobe.new(directory.path_join("quiet-wardrobe.json"))
+	PollenWallet.use_shared(wallet)
+	Wardrobe.use_shared(wardrobe)
+	var screen: Node = await _open("quiet")
+	screen._start_play()
+
+	var unsigned := Unsigned.new()
+	unsigned.allowed = false
+	LevelAccount.hand_over(unsigned)
+	_check(LevelAccount.take(screen) == null, "Where none may be made there is no account")
+	screen.player_host = null
+	_button(screen).pressed.emit()
+	_same([screen.mode, screen._toast_line.text], ["play", PlayerCopy.ITEM_PLAY_ONCE_WHISTLES], "and the tap says why")
+
+	unsigned.allowed = true
+	LevelAccount.hand_over(unsigned)
+	var account: Node = LevelAccount.take(screen)
+	_check(account != null and account._names_scope().is_empty(), "Where one may be, the account waits for the tap")
+	var api := Api.new()
+	api.base_url = SERVER
+	api.server = server
+	api.lose = 1
+	account.add_child(api)
+	account.api = api
+	account.secrets = Secrets.new()
+	account.add_child(account.secrets)
+	var client: RefCounted = WardrobeClient.new(null, account._names_scope, server.call_it, wardrobe, wallet)
+	client.connectivity = Online.new()
+	account._client = client
+	mine[0] = {}
+	ledger.scope_source = account._names_scope
+	screen.player_host = account
+
+	_same(await account.ready_to_buy(), "lost", "A lost answer says so")
+	_check(account._names_scope().is_empty() and account.secrets.values.is_empty(), "and nobody is signed in")
+	_button(screen).pressed.emit()
+	_same(await account.ready_to_buy(), PlayerCopy.MAIN_21155817127A, "A second tap meanwhile is told to wait")
+	var card: Node = null
+	for _frame in 200:
+		await process_frame
+		card = screen.controls.ui.find_child("WardrobeShort", true, false)
+		if card != null: break
+	_check(card != null and screen.mode == "paused", "The same tap goes on to the buy card")
+	_same([api.made, account._names_scope().get("owner"), account.secrets.values.has("player_identity")], [2, MADE, true], "One friend code, kept")
+	_same(int(wallet.wallet(SERVER, MADE).get("balance", 0)), 1200, "with the finished level's Pollen claimed")
+	_same([ledger.waiting(SERVER, MADE).size(), server.whistles], [0, 0], "and what was blown before is theirs and sent")
+	_same(await account.ready_to_buy(), "", "The next buy goes straight on")
+	_same(api.made, 2, "with the same code")
+	if card != null: card.close()
+	PollenWallet.use_shared(null)
+	Wardrobe.use_shared(null)
+	await _close(screen)
 
 ## A signed-in shop on `screen` whose spends go to `server`.
 func _sell(screen: Node, name: String, server: RefCounted) -> RefCounted:

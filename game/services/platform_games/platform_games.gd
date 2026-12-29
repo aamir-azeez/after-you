@@ -499,6 +499,14 @@ func before_new_identity() -> String:
 	if link_state == LINK_ERROR and link_code in WAIT_CODES: return "wait"
 	return "create"
 
+## Whether a friend code can be made with no question asked (presentation/level_account.gd): the check that
+## before_new_identity waits for has ended and left nothing to bring back.
+func nothing_to_bring_back() -> bool:
+	if not _ensure_provider(): return true
+	if _running or busy or _interrupted or state.capability().is_empty() or link_state == LINK_OFFER: return false
+	if not offered(): return true
+	return not _check_unsettled() and sign_in != SignIn.CHECKING and not (link_state == LINK_ERROR and link_code in WAIT_CODES)
+
 ## The account check never ran, or ended without an answer worth keeping.
 func _check_unsettled() -> bool:
 	if sign_in == SignIn.UNAVAILABLE or state.capability().is_empty() or link_state == LINK_ERROR: return true

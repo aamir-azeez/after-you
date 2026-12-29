@@ -178,6 +178,7 @@ func _restore_on_first_tap(app: Node, api: Api, secrets: Secrets) -> void:
 	_tap(app, result, reports)
 	var modal := await _modal(app)
 	_check(modal != null and api.posts("/v1/identity") == 0, "The tap asks to bring the friend code back before making one")
+	_check(not service.nothing_to_bring_back(), "so a level never makes one over it")
 	if modal == null: return
 	modal.find_child("ModalConfirm", true, false).pressed.emit()
 	await _until(func() -> bool: return not result.is_empty())
@@ -224,7 +225,8 @@ func _create_row_visible(app: Node) -> bool:
 
 ## An account with no friend code: one new friend code, even for two taps at once.
 func _no_link_creates_once(app: Node, api: Api, secrets: Secrets) -> void:
-	await _fresh(app, api, secrets, "no-link")
+	var service := await _fresh(app, api, secrets, "no-link")
+	_check(not service.nothing_to_bring_back(), "Before the check has run, a level cannot tell")
 	api.answers = {"/v1/platform/restore": [_probe_on(), _linked(false)], "/v1/identity": [_new_identity(), _new_identity()]}
 	var first: Array = []
 	var second: Array = []
@@ -235,6 +237,7 @@ func _no_link_creates_once(app: Node, api: Api, secrets: Secrets) -> void:
 	_check(first == [true] and second == [true], "Both taps go on")
 	_check(api.posts("/v1/identity") == 1 and api.player_id == NEW_PLAYER, "and exactly one new friend code is made")
 	_check(app.ui.get_node_or_null("PlatformRestoreModal") == null, "Nothing to bring back, so nothing is asked")
+	_check(service.nothing_to_bring_back(), "and a level could make one with no question")
 
 ## The check cannot reach the server: nothing is made now, and the next tap checks again.
 func _unreachable_check_makes_nothing(app: Node, api: Api, secrets: Secrets) -> void:

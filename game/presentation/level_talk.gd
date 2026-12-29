@@ -164,9 +164,11 @@ func _init(screen: Node) -> void:
 func setup() -> void:
 	if not is_instance_valid(host.world): return
 	var path := Registry.talk(host.chapter_key)
-	if path.is_empty() or host._hard_on(): return
+	if path.is_empty(): return
 	var level := StoryLayer.told(TalkScript.read(path), Dressing.STORIES.get(host.chapter_key, {}))
+	# Somebody asked for a hint still sounds as they do (visit).
 	_sounds = level.get("sounds", {})
+	if host._hard_on(): return
 	_spots = level.get("spots", {})
 	_airs = level.get("airs", {})
 	_calls = level.get("calls", {})

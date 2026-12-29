@@ -55,6 +55,7 @@ const ReportWarning = preload("res://services/report_warning.gd")
 const ReportWarningCard = preload("res://presentation/report_warning_card.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
 const PlatformGamesFlow = preload("res://presentation/platform_games_flow.gd")
+const IdentityCreate = preload("res://services/identity_create.gd")
 const IdentityWait = preload("res://presentation/identity_wait.gd")
 const DisplayNameFlow = preload("res://presentation/display_name_flow.gd")
 const FirstOpeningFlow = preload("res://presentation/first_opening_flow.gd")
@@ -2309,30 +2310,31 @@ func _ensure_friend_code(report: Callable = Callable(), always: bool = false) ->
 		return false
 	return (await _create_identity(report)).ok
 
+## Whether a solo level, which this is about to hand over to, may make the friend code by itself
+## (presentation/level_account.gd): only a phone known to have none, with nothing about one waiting.
+func quiet_identity_allowed() -> bool:
+	return api.configured() and secrets.is_available() and identity_read_state==IdentityReadState.MISSING and not identity_loading and not identity_busy and not identity_restart_required \
+		and pending_recovery.is_empty() and deleted_identity_owner.is_empty() and not saves.data.has(DeletedPhotos.MARKER_KEY) and not identity_wait.holding()
+
 ## Asks the server for a new friend code and keeps it: the reply, ok once it is in secure storage.
 ## Too many new players at this address starts the saved wait (presentation/identity_wait.gd). The
 ## callers have checked that one may be made now.
 func _create_identity(report: Callable = func(_text: String) -> void: pass) -> Dictionary:
 	identity_busy=true
-	var response: Dictionary=await api.request_json(HTTPClient.METHOD_POST,"/v1/identity")
+	var response: Dictionary=await IdentityCreate.make(api,func(value: String) -> Dictionary: return await _await_secret(secrets.put_secret("player_identity",value)))
+	identity_busy=false
 	if not response.ok:
-		identity_busy=false
-		if str(response.get("code",""))==IdentityWait.CODE:
+		if str(response.get("code",""))==IdentityCreate.NOT_STORED:
+			identity_read_state=IdentityReadState.FAILED
+			_report(report,PlayerCopy.MAIN_71B742112D9F)
+		elif str(response.get("code",""))==IdentityWait.CODE:
 			identity_wait.start(int(response.get("retry_after_ms",0)))
 			_report(report,PlayerCopy.IDENTITY_TOO_MANY_NEW)
 		else: _report(report,response.error)
 		return response
-	var persisted: Dictionary=await _await_secret(secrets.put_secret("player_identity",JSON.stringify(response.data)))
-	identity_busy=false
-	if not persisted.ok:
-		identity_read_state=IdentityReadState.FAILED
-		_report(report,PlayerCopy.MAIN_71B742112D9F)
-		return {"ok": false, "code": "identity_not_stored", "status": 200, "retry_helps": false}
 	identity_wait.clear()
 	identity_read_state=IdentityReadState.LOADED
 	identity_data=response.data.duplicate(true)
-	api.player_id=str(response.data.player_id)
-	api.device_token=str(response.data.device_token)
 	store_flow.configure_purchases()
 	settings_flow.refresh()
 	_follow_identity()
