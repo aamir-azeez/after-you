@@ -1,13 +1,13 @@
 extends RefCounted
 ## What the story puts into the level, over its dressing. Fields: content/story/layer.gd.
 
-const BED := [-430, 536]
+const BED := [-430, 552]
 ## The second row, between his back and the fence.
-const BACK_BED := [-430, 314]
+const BACK_BED := [-430, 330]
 ## Behind the end of the bed, turned so that only his legs stick out past it; the open ground round its end, where he is once he has come out; and a spot farther on.
-const HIDING := [-388, 440]
-const OUT := [-265, 551]
-const PAST := [-62, 531]
+const HIDING := [-388, 456]
+const OUT := [-265, 567]
+const PAST := [-62, 547]
 
 const DATA := {
 	"talkers": {"crab": {"*": [{"at": HIDING, "surface": "garden", "y": 4.5, "yaw": -35, "until": "open", "hides": true, "does": "hide", "parts": {"MarkClaw": true}},
@@ -15,11 +15,11 @@ const DATA := {
 		"back-for-you": {"at": PAST, "surface": "garden", "y": 4.5, "yaw": 0, "parts": {"MarkClaw": true}}}},
 	"props": {"*": [
 		# A vegetable bed off the front of the path, on a patch of ground of its own, a step from where the pips start.
-		{"kind": "bank", "rect": [-510, 276, 110, 602], "surface": "garden", "y": -12, "height": 15, "side": "7d6a55", "top": "6b5240", "earth": true},
+		{"kind": "bank", "rect": [-510, 292, 110, 618], "surface": "garden", "y": -12, "height": 15, "side": "7d6a55", "top": "6b5240", "earth": true},
 		{"kind": "story_bit", "model": "story_bits", "part": "veg_bed", "name": "VegBed", "at": BED, "surface": "garden", "size": 1.1, "anchor": "veg_bed"},
 		{"kind": "story_bit", "model": "story_bits", "part": "veg_bed", "name": "BackBed", "at": BACK_BED, "surface": "garden", "size": 1.1},
 		{"kind": "ink_steps", "points": [[-190, 262], [-270, 256], [-344, 266]], "surface": "garden", "y": 0.8},
-		{"kind": "ink_steps", "points": [[-338, 308], [-326, 372], [-338, 444]], "surface": "garden", "y": 3.8},
+		{"kind": "ink_steps", "points": [[-338, 324], [-326, 388], [-338, 460]], "surface": "garden", "y": 3.8},
 		# The stream: off a spout built onto the platform's edge and over the lip (presentation/kit/story_stream.gd).
 		{"kind": "stream", "at": [2881, 10], "surface": "tower", "y": 20, "anchor": "stream", "site": {"z": -0.55, "floor": 1.6, "edge": 23.36, "bank": "blocks", "rim": "bcae90", "top": "c4b89d", "rock": [[0.44, 0.98, "9a8d76"], [0.465, 0.98, "6d6656"], [0.84, 0.95, "9a8d76"], [0.865, 0.95, "6d6656"]], "deep": [3.05, 1.35, 0.72, "9a8d76"], "tuck": 0.2}},
 	]},

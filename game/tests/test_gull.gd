@@ -26,13 +26,12 @@ func _build() -> Node3D:
 func _pose(bird: Node3D) -> Array:
 	var out: Array = []
 	for node: Node in bird.find_children("*", "Node3D", true, false):
-		out.append((node as Node3D).transform)
+		if node.name != &"gull_frown": out.append((node as Node3D).transform)
 	return out
 
 ## Given something to do it does that, the same at the same time, and its own beats again once it is over.
 func _doings(bird: Node3D, twin: Node3D, built: Array) -> void:
-	var frown := bird.find_child("gull_frown", true, false) as Node3D
-	_check(not frown.visible, "no frown by itself")
+	_check(bird.find_child("gull_frown", true, false) == null, "no frown is made until it sulks")
 	for doing: String in Gull.DOINGS:
 		bird.doing = doing
 		twin.doing = doing
@@ -43,10 +42,11 @@ func _doings(bird: Node3D, twin: Node3D, built: Array) -> void:
 		_check(once.slice(0, 7) == _pose(twin).slice(0, 7), "%s depends only on the time" % doing)
 		bird.pose_at(2.05)
 		_check(_pose(bird) != once, "%s moves" % doing)
-		_check(frown.visible == (doing == "sulk"), "it frowns only as it sulks: %s" % doing)
+		var frown := bird.find_child("gull_frown", true, false) as Node3D
+		_check((frown != null and frown.visible) == (doing == "sulk"), "it frowns only as it sulks: %s" % doing)
 	for each: Node3D in [bird, twin]: each.doing = ""
 	bird.rest()
-	_check(_pose(bird).slice(0, built.size()) == built and not frown.visible, "and it stands as built after it")
+	_check(_pose(bird).slice(0, built.size()) == built and not (bird.find_child("gull_frown", true, false) as Node3D).visible, "and it stands as built after it")
 
 ## Two stalks move, each in its own time, and nothing else of it; now and then one pulls in.
 func _snail() -> void:

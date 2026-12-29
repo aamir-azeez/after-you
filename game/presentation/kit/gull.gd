@@ -33,6 +33,7 @@ var doing := "":
 		_wear()
 var seed_of := 0
 var _frown: Node3D
+var _colors: Dictionary
 var _foam: RefCounted
 var _hip: Node3D
 var _head: Node3D
@@ -53,17 +54,20 @@ func build(colors: Dictionary, gull_seed: int) -> void:
 		_rests[mesh] = mesh.position
 		if part == "gull_head": _head = mesh
 		elif part != "gull": _wings.append(mesh)
-	_frown = Models.moving(PATH, "gull_frown", colors, _head)
-	_frown.position = Vector3.ZERO
+	_colors = colors
 	_wear()
 
 ## The frown it sulks with, and the water's ring round it.
 func _wear() -> void:
-	if _frown == null: return
+	if _head == null: return
 	rest()
+	if doing == "sulk" and _frown == null:
+		_frown = Models.moving(PATH, "gull_frown", _colors, _head)
+		_frown.position = Vector3.ZERO
+		_foam = WaterlineFoam.afloat(self, Vector2(0.13, 0.2), 1.0, Vector2.ZERO, WATERLINE, ["gull"])
+	if _frown == null: return
 	_frown.visible = doing == "sulk"
-	if doing == "sulk" and _foam == null: _foam = WaterlineFoam.afloat(self, Vector2(0.13, 0.2), 1.0, Vector2.ZERO, WATERLINE, ["gull"])
-	if _foam != null: _foam.ride(WATERLINE, 1.0 if doing == "sulk" else 0.0)
+	_foam.ride(WATERLINE, 1.0 if doing == "sulk" else 0.0)
 
 ## Stands as built (Reduce motion).
 func rest() -> void:
