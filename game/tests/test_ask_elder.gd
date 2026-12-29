@@ -549,6 +549,10 @@ func _phone(name: String, with: Dictionary = {}) -> Dictionary:
 	var wardrobe: RefCounted = Wardrobe.new(directory.path_join(name + "-wardrobe.json"))
 	PollenWallet.use_shared(wallet)
 	Wardrobe.use_shared(wardrobe)
+	# A friend code from before had the shop's offer and its wallet read at Home.
+	if with.get("code", false):
+		wardrobe.set_enabled(SERVER, ME, true, true)
+		wallet.note_wallet(SERVER, ME, server.wallet())
 	var provider := Provider.new()
 	provider.signed = with.get("signed", true)
 	provider.sheet = with.get("sheet", true)
