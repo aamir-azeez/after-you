@@ -696,29 +696,44 @@ static func _shakes(id: String, action: String) -> bool:
 func _does(line: Dictionary) -> Array:
 	return TalkCues.acts(line, called()).map(func(act: Dictionary) -> Dictionary: return act.merged({"who": who(str(act.who))}, true))
 
-## Who or what an action of `id` is at (talk_acts.gd aimed): a spot of the talk file, or whoever `to` names, else whoever
-## stands nearest. At somebody it keeps its face to the camera, as it does while it talks.
-func _aimed(id: String, to: String) -> Dictionary:
+## Who or what an action of `id` is at (talk_acts.gd aimed), and where it turns to for it: `points` right at it, as far as the
+## talk's view allows (talk_shot.gd aimed_at()), else at somebody it keeps its face to the camera, as it does while it talks.
+func _aimed(id: String, to: String, points: bool) -> Dictionary:
 	var from := figure(id).global_position
-	var talkers: Variant = host.world.get("talkers")
-	var others: Array = (["p0", "p1"] + (talkers.keys() if talkers is Dictionary else [])).filter(func(each: String) -> bool: return each != id and figure(each) != null)
-	var bodies := others.map(func(each: String) -> Vector3: return figure(each).global_position)
-	if _spots.has(to):
-		var spot := _floor(_spots[to])
-		var free: float = TalkRoom.ahead(from, [spot], bodies)
-		return {"at": spot, "ids": [], "each": [spot], "bodies": free, "room": minf(free, Vector2(spot.x - from.x, spot.z - from.z).length())}
 	if to == TalkActions.CAMERA:
 		var out := _toward_player(from)
 		return {"at": out, "ids": [], "each": [out], "room": INF}
+	var there := _at_whom(id, to)
+	if there.each.is_empty(): return {"at": Vector3.INF, "ids": []}
+	var spot: bool = there.ids.is_empty()
+	var each_at: Array = there.each
+	if is_instance_valid(shot) and points: each_at = each_at.map(func(at: Vector3) -> Vector3: return shot.aimed_at(from, at))
+	elif is_instance_valid(shot) and not spot: each_at = each_at.map(func(at: Vector3) -> Vector3: return shot.seen_from(id, from, at))
+	var at: Vector3 = (each_at[0] + each_at[-1]) * 0.5
+	var free: float = TalkRoom.ahead(from, each_at, _others(id).map(func(each: String) -> Vector3: return figure(each).global_position))
+	if spot: return {"at": at, "ids": [], "each": each_at, "bodies": free, "room": minf(free, Vector2(at.x - from.x, at.z - from.z).length())}
+	return {"at": at, "ids": there.ids, "each": each_at, "room": free}
+
+## A spot of the talk file, or whoever `to` names, else whoever stands nearest to `id`: {"ids": who, "each": where each is}.
+func _at_whom(id: String, to: String) -> Dictionary:
+	if _spots.has(to): return {"ids": [], "each": [_floor(_spots[to])]}
 	var named := _live if to == TalkActions.YOU else who(to)
 	var ids: Array = (["p0", "p1"] if named == "both" else [named]).filter(func(each: String) -> bool: return each != id and figure(each) != null)
 	if ids.is_empty():
+		var from := figure(id).global_position
+		var others := _others(id)
 		others.sort_custom(func(a: String, b: String) -> bool: return figure(a).global_position.distance_squared_to(from) < figure(b).global_position.distance_squared_to(from))
 		ids = others.slice(0, 1)
-	if ids.is_empty(): return {"at": Vector3.INF, "ids": ids}
-	var each_at: Array = ids.map(func(each: String) -> Vector3: return figure(each).global_position)
-	if is_instance_valid(shot): each_at = each_at.map(func(there: Vector3) -> Vector3: return shot.seen_from(id, from, there))
-	return {"at": (each_at[0] + each_at[-1]) * 0.5, "ids": ids, "each": each_at, "room": TalkRoom.ahead(from, each_at, bodies)}
+	return {"ids": ids, "each": ids.map(func(each: String) -> Vector3: return figure(each).global_position)}
+
+## Everybody who stands here but `id`.
+func _others(id: String) -> Array:
+	var talkers: Variant = host.world.get("talkers")
+	return (["p0", "p1"] + (talkers.keys() if talkers is Dictionary else [])).filter(func(each: String) -> bool: return each != id and figure(each) != null)
+
+## What the view of `line`, said by `id` to `to`, has to show for its aimed actions (talk_shot.gd aim_at()).
+func _aims(line: Dictionary, id: String, to: String) -> Array:
+	return acts.aims(_does(line), id, to).map(func(aim: Array) -> Dictionary: return _at_whom(aim[0], aim[1]).merged({"id": aim[0]})).filter(func(aim: Dictionary) -> bool: return not aim.each.is_empty())
 
 ## A point from `from` straight toward whoever looks: to where a near camera stands, or back along the way a level's looks.
 func _toward_player(from: Vector3) -> Vector3:
@@ -1168,6 +1183,8 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	# With no words, only what its tags do (talk_view.gd is_beat()): everybody is in the picture.
 	var beat := TalkView.is_beat(line, text)
 	var side := 0.0
+	var aims := _aims(line, id, acts.talks_to(id, to))
+	shot.aim_at(aims, aims.reduce(func(by: Dictionary, aim: Dictionary) -> Dictionary: return by.merged({aim.id: figure(aim.id)}), {}))
 	if beat: shot.take_in(_does(line).reduce(func(ids: Array, act: Dictionary) -> Array: return ids + (["p0", "p1"] if act.who == "both" else [act.who if not act.who.is_empty() else id]), []))
 	# A big moment goes close to everybody its line turns to the player, not to the speaker alone.
 	else: side = shot.speak(id, moment, acts.talks_to(id, to) if not _spots.has(to) else "", about, _calm(line), silent,

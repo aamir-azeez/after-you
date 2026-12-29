@@ -24,7 +24,7 @@ var reduced := false
 var soundscape: Node
 ## (id) -> its Node3D, or null when it does not stand here.
 var figure: Callable
-## (who does it, who or what it is at, as the tag says, "" for whoever is nearest) -> {"at": Vector3, "ids": who stands there,
+## (who does it, who or what it is at, as the tag says, "" for whoever is nearest, whether it has to point there) -> {"at": Vector3, "ids": who stands there,
 ## "each": where each of them is, "room": how far ahead (m) nobody stands, on the way there and from one to the other,
 ## "bodies": the same where `at` is a spot, which "room" ends at}.
 var aimed: Callable
@@ -50,8 +50,8 @@ var _voiced := {}
 var _started: Array[String] = []
 var _line := 0
 var _busy: Array[String] = []
-## Those of them turned all the way round for theirs ("round"): they stay so until that is over, whoever speaks meanwhile.
-var _turned: Array[String] = []
+## Where those of them look who turned to somebody for theirs: they stay so until that is over, whoever speaks meanwhile.
+var _turned := {}
 var _speaker := ""
 ## Whom the line is said to (talks_to()), and everyone who has spoken, the last one first.
 var _to := ""
@@ -67,6 +67,21 @@ func talks_to(speaker: String, named: String = "") -> String:
 	for id: String in _spoke:
 		if not _pips(id, speaker) and (_stands(id) != null or VoiceBox.of(id) != null): return id
 	return ""
+
+## Every action of `acts` that has to point at somebody or something, in a line of `speaker` said to `to`: [who does it, at whom or what].
+func aims(acts: Array, speaker: String, to: String) -> Array:
+	var found: Array = []
+	for act: Dictionary in acts:
+		if act.do == TalkActions.GLANCE: continue
+		for id: String in _asked(act, speaker):
+			var row := TalkActions.row(id, act.do)
+			var whom := _whom(act, row, speaker, to)
+			if TalkActions.aims(row) and whom != TalkActions.CAMERA and _stands(id) != null: found.append([id, whom])
+	return found
+
+## Who or what `act` is at: a tag's own word, else whoever they talk to, or for somebody else's action the speaker.
+static func _whom(act: Dictionary, row: Dictionary, speaker: String, to: String) -> String:
+	return str(act.to) if not str(act.to).is_empty() else str(row.get("to", to if str(act.who).is_empty() else speaker))
 
 static func _pips(one: String, other_: String) -> bool:
 	return one == other_ or (one == "both" and other_ in ["p0", "p1"]) or (other_ == "both" and one in ["p0", "p1"])
@@ -86,7 +101,8 @@ func line(acts: Array, speaker: String, plan: Dictionary = {}, text: String = ""
 		# Whoever looks at the player and is asked to again goes on looking, with no glance away in between.
 		stands.let_go()
 		var stays: bool = id in _turned and stands.acting()
-		if not stays: _turned.erase(id)
+		if stays: _look(id, _turned[id], true)
+		else: _turned.erase(id)
 		if not stays and not acts.any(func(act: Dictionary) -> bool: return id in _ids(act) and str(TalkActions.row(id, str(act.do)).get("to", "")) == TalkActions.CAMERA): _look(id, Vector3.INF)
 		if stands.acting(): going.append(id)
 	_busy = going
@@ -192,7 +208,10 @@ func _stands(id: String) -> Node3D:
 
 ## Who `act` asks, by id.
 func _ids(act: Dictionary) -> Array:
-	var who: String = _speaker if str(act.who).is_empty() else act.who
+	return _asked(act, _speaker)
+
+static func _asked(act: Dictionary, speaker: String) -> Array:
+	var who: String = speaker if str(act.who).is_empty() else act.who
 	return ["p0", "p1"] if who == "both" else [who]
 
 func _landing(id: String) -> bool:
@@ -208,18 +227,13 @@ func _look(id: String, at: Vector3, whole := false) -> void:
 ## takes ("reach") it is done close to the body ("near"), or from that much further back, so no cane or claw ever ends up in
 ## somebody; and a pose leans no farther than the next head.
 func _doers(act: Dictionary) -> Array:
-	var speaks: bool = str(act.who).is_empty()
-	# A tag's own word for whoever they talk to, or for somebody else's action the speaker.
-	var to := str(act.to)
-	if to.is_empty(): to = _to if speaks else _speaker
 	var found: Array = []
 	for id: String in _ids(act):
 		var row := TalkActions.row(id, act.do)
 		if row.is_empty(): continue
 		var stands := _stands(id)
 		if stands != null and not stands.has_method("do_action"): stands = null
-		var whom: String = str(row.get("to", to)) if str(act.to).is_empty() else to
-		var there: Dictionary = aimed.call(id, whom) if stands != null and aimed.is_valid() else {"at": Vector3.INF, "ids": []}
+		var there: Dictionary = aimed.call(id, _whom(act, row, _speaker, _to), TalkActions.aims(row)) if stands != null and aimed.is_valid() else {"at": Vector3.INF, "ids": []}
 		var at: Vector3 = there.at
 		if (row.has("sweep") or row.has("ponder")) and there.get("each", []).size() == 2:
 			at = there.each[0]
@@ -258,8 +272,8 @@ func _play(act: Dictionary, over: bool) -> void:
 			if not skips: _land(row.merged({"shake": 0.0}, true), id, [], _line)
 		elif not skips or bool(row.get("hold", false)):
 			_look(id, doer.aim, bool(row.get("round", false)))
-			if not bool(row.get("round", false)): _turned.erase(id)
-			elif id not in _turned: _turned.append(id)
+			if bool(row.get("round", false)) or TalkActions.aims(row): _turned[id] = doer.aim
+			else: _turned.erase(id)
 			if id not in _busy: _busy.append(id)
 			if id not in _started: _started.append(id)
 			if not over and not reduced and bool(row.get("rocks", false)) and rock.is_valid(): rock.call(str(act.to))

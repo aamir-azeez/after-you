@@ -14,10 +14,10 @@
   "laugh": {"clip": "happy", "mood": "joy", "face": "joy", "after": 0.25, "hit": [0.3, 0.55, 0.8, 1.15], "voice": [2, 6, 3, 7]},
   "paw_rub": {"mood": "joy", "until": "happy"},
   "push": {"clip": "run", "turn": true, "rocks": true},
-  "paws_up": {"turn": true, "until": "surprised"},
+  "paws_up": {"turn": true, "partly": true, "until": "surprised"},
   "belly_pat": {"mood": "joy", "until": "happy"},
   "tail_hug": {"until": "sad"},
-  "tippy_toes": {"turn": true, "until": "surprised"}
+  "tippy_toes": {"turn": true, "partly": true, "until": "surprised"}
  },
  "clips": {
   "idle": {

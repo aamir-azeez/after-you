@@ -275,7 +275,7 @@ func _walker() -> void:
 	face.request(&"knocked_out", true)
 	drawn.call(1.0)
 	_check(face._fit.y < 1.0 and face._fit.x > 0.0, "Its knocked-out crosses are fitted under the dome too")
-	# Its claws snap wide with its face still to the camera, however far round whoever it snaps at stands.
+	# It snaps right at whoever it is given: how far round that may be is the view's to say (talk_shot.gd aimed_at()).
 	crab.position = Vector3.ZERO
 	crab._to = Vector3.INF
 	camera.look_at_from_position(Vector3(0, 6, 6), Vector3.ZERO)
@@ -283,7 +283,7 @@ func _walker() -> void:
 	for _step in 40:
 		crab.advance(1.0 / 60.0, PackedVector3Array(), false)
 		crab.face_to(camera)
-	_check(absf(rad_to_deg(crab.rotation.y) - float(crab._meta.actions.claw_snap.open)) < 3.0, "It turns only so far from it (%.0f)" % rad_to_deg(crab.rotation.y))
+	_check(absf(rad_to_deg(wrapf(crab.rotation.y - atan2(1.0, -4.0), -PI, PI))) < 3.0, "It turns all the way to it (%.0f)" % rad_to_deg(crab.rotation.y))
 	crab.end_action()
 	camera.free()
 	crab.free()
