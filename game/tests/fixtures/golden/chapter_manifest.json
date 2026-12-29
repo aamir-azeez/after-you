@@ -322,6 +322,29 @@
 			],
 			"unlock_fruits": 0
 		},
+		"the-wishing-well@3": {
+			"definition_fixture": "journey/the-wishing-well-v3-definition.json",
+			"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+			"family": "journey",
+			"flag": "THE_WISHING_WELL_V3_CHAPTER_ENABLED",
+			"full_journey": false,
+			"hard": false,
+			"initial_checkpoint_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
+			"initial_fixture": "journey/the-wishing-well-v3-initial-checkpoint.json",
+			"key": "the-wishing-well@3",
+			"level_id": "the-wishing-well",
+			"level_version": 3,
+			"max_branches": 7,
+			"premium": false,
+			"recording_version": 7,
+			"simulation_version": 20,
+			"stage_count": 2,
+			"supported_simulation_versions": [
+				20,
+				25
+			],
+			"unlock_fruits": 0
+		},
 		"turn-of-the-tide@3": {
 			"definition_fixture": "journey/turn-of-the-tide-v3-definition.json",
 			"definition_hash": "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e",
@@ -361,7 +384,8 @@
 		"fog-marsh@1",
 		"high-and-low@3",
 		"conservatory@3",
-		"long-way-home@4"
+		"long-way-home@4",
+		"the-wishing-well@3"
 	],
 	"solo_only": {
 		"pip-school": [

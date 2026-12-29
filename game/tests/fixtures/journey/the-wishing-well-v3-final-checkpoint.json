@@ -1,0 +1,336 @@
+{
+	"checkpoint_hash": "80c76bb4a1f1ec65ee5a9e233095ce276de7f2b21067ee2eecdb4664c373785e",
+	"completed_stage_id": "back-for-you",
+	"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+	"level_id": "the-wishing-well",
+	"level_version": 3,
+	"mechanisms": {
+		"controls": {},
+		"items": {
+			"handle": {
+				"height": 160,
+				"holder": "",
+				"spot": "winch",
+				"surface_id": "tower",
+				"x": 2236,
+				"z": -144
+			}
+		},
+		"latched_bridges": [],
+		"levers": {},
+		"props": {}
+	},
+	"next_first_slot": "p1",
+	"next_stage_id": "",
+	"players": {
+		"p0": {
+			"height": 160,
+			"surface_id": "tower",
+			"x": 1780,
+			"z": 16
+		},
+		"p1": {
+			"height": 160,
+			"surface_id": "tower",
+			"x": 1792,
+			"z": -6
+		}
+	},
+	"previous_checkpoint_hash": "666224c1a3cd8c4037cc7b76ebcec165d700eba43cdc3073d7feb9b4f1a24c42",
+	"proof": {
+		"checkpoint": {
+			"checkpoint_hash": "666224c1a3cd8c4037cc7b76ebcec165d700eba43cdc3073d7feb9b4f1a24c42",
+			"completed_stage_id": "go-on-ahead",
+			"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+			"level_id": "the-wishing-well",
+			"level_version": 3.0,
+			"mechanisms": {
+				"controls": {},
+				"items": {
+					"handle": {
+						"height": 0.0,
+						"holder": "",
+						"spot": "well-bottom",
+						"surface_id": "well-floor",
+						"x": 1180.0,
+						"z": 28.0
+					}
+				},
+				"latched_bridges": [],
+				"levers": {},
+				"props": {}
+			},
+			"next_first_slot": "p0",
+			"next_stage_id": "back-for-you",
+			"players": {
+				"p0": {
+					"height": 160.0,
+					"surface_id": "cliff",
+					"x": 1040.0,
+					"z": -84.0
+				},
+				"p1": {
+					"height": 160.0,
+					"surface_id": "cliff",
+					"x": 1040.0,
+					"z": -110.0
+				}
+			},
+			"previous_checkpoint_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
+			"proof": {
+				"checkpoint": {
+					"a_recording_hash": "",
+					"b_recording_hash": "",
+					"checkpoint_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
+					"completed_stage_id": "",
+					"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+					"level_id": "the-wishing-well",
+					"level_version": 3.0,
+					"mechanisms": {
+						"controls": {},
+						"items": {
+							"handle": {
+								"height": 0.0,
+								"holder": "",
+								"spot": "well-bottom",
+								"surface_id": "well-floor",
+								"x": 1180.0,
+								"z": 28.0
+							}
+						},
+						"latched_bridges": [],
+						"levers": {},
+						"props": {}
+					},
+					"next_stage_id": "go-on-ahead",
+					"players": {
+						"p0": {
+							"height": 0.0,
+							"surface_id": "garden",
+							"x": -430.0,
+							"z": 215.0
+						},
+						"p1": {
+							"height": 0.0,
+							"surface_id": "garden",
+							"x": -400.0,
+							"z": 250.0
+						}
+					},
+					"previous_checkpoint_hash": "",
+					"proof": {},
+					"schema_version": 7.0,
+					"stage_index": 0.0
+				},
+				"turns": [
+					{
+						"catch_assistance": true,
+						"checkpoint_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
+						"completed": false,
+						"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+						"duration_ticks": 57.0,
+						"final_state_hash": "f1c181d38cf2da5e645ea7404c063d0da02435f6d31de90fb481f6126f676636",
+						"handoff_hash": "f391875292832cc3bd078bb998e7a13c4f90267c2906071f2d7945948f3083e3",
+						"handoff_tick": 0.0,
+						"level_id": "the-wishing-well",
+						"level_version": 3.0,
+						"outcome": {
+							"objective_complete": false,
+							"source_ready": true
+						},
+						"packed": "AQQaZAACSwAGAJxQAABFWWgUSlSAlA==",
+						"player_slot": "p0",
+						"recording_hash": "9a47fc196790279665031b80a89876262a8206bf00baa88723d607f295e362eb",
+						"role": "a",
+						"schema_version": 7.0,
+						"simulation_version": 20.0,
+						"source_recording_hash": "",
+						"stage_id": "go-on-ahead",
+						"stage_version": 1.0,
+						"start_hash": "f391875292832cc3bd078bb998e7a13c4f90267c2906071f2d7945948f3083e3",
+						"tick_rate": 30.0
+					},
+					{
+						"catch_assistance": true,
+						"checkpoint_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
+						"completed": false,
+						"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+						"duration_ticks": 523.0,
+						"final_state_hash": "fbddbc6bc57efc2f3a188dd879e1a7aea2429e602c04f36300b9534e3594b361",
+						"handoff_hash": "1bac1f8fda04a76c6c3d3b367fbf5dc3905da71e8dbbf0520e3ec3d40ea2e646",
+						"handoff_tick": 0.0,
+						"level_id": "the-wishing-well",
+						"level_version": 3.0,
+						"outcome": {
+							"objective_complete": false,
+							"source_ready": true
+						},
+						"packed": "ARAUZAAOAJwCAM4snAAGAJwCALUyAJyuAWQADgCcAgDOuAMAAAoAZPABZAAGAGQCADIUAAAo0kMitQCcg0+vQt7MQPZfrjXyAHCsyIpqZtf9suzbcsoh+NmPfFSTU7UA8LAZjANrKeVGEY5S03L2PAZO3EaiHkoC8vWTiVMGDNdXlQYpHpekh7RWP0m8dVdzp1zFIgMuqFQVasJya2Cj/zyHNlNrsFC0Vg1PU9Rl0XM4W2T5wikaA2qUB78qdPdjin1UGB9k20KeNUqGUU8ZLvhiIEWTs+pJcB0UNv/DK32weYH6Y2NXFcXenxgPeTRNCRLCFmty2O+Ur6ndyWOcuZJLIO+u",
+						"player_slot": "p1",
+						"recording_hash": "513f4e05c45578dc11b7c78808632fa4eaedc8484a640d51825cf18c3dd8be14",
+						"role": "b",
+						"schema_version": 7.0,
+						"simulation_version": 20.0,
+						"source_recording_hash": "9a47fc196790279665031b80a89876262a8206bf00baa88723d607f295e362eb",
+						"stage_id": "go-on-ahead",
+						"stage_version": 1.0,
+						"start_hash": "f391875292832cc3bd078bb998e7a13c4f90267c2906071f2d7945948f3083e3",
+						"tick_rate": 30.0
+					},
+					{
+						"catch_assistance": true,
+						"checkpoint_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
+						"completed": false,
+						"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+						"duration_ticks": 856.0,
+						"final_state_hash": "02ac802c628307221fc89c855ac812f59a68255d39422e05c1cee3f2287e50cc",
+						"handoff_hash": "f12b0d660fbb6a04acfe430edc1add9b096508e0ccf4ff1bd9ea09e707d22042",
+						"handoff_tick": 57.0,
+						"level_id": "the-wishing-well",
+						"level_version": 3.0,
+						"outcome": {
+							"objective_complete": false,
+							"source_ready": true
+						},
+						"packed": "ARNoZAACMgAGAGQCAD/cAQAAZGQADACcAgDnhAFkAAIyAP4CAJwkZAACMgAGAJyUBQAAIpwAAs4ABgCcAgDn5uQGmuZUqw172D6hzQAENX6Ocuw6u/td81l5n4I7cqI52GGizsTNNvYALdSNp3a6rZcg/d6fBP5ZJZbQT0lSz2oXNw7GGG0qIAgpFPIcQcHz+TgRWuXFBE7VN7V8dGxRqa5QyVFla0GfE26cOHJP5saVmRubpeCARd/rgzgosBQLr6mSYAEUbgtDWZ3DK/X8+RTLXfG3Q6iIz4FWEsIk5vyvVBvXXO8C8rWeG6s+qk6bwwb5Mc7m3t1VEOiiOzaInmM/GYlaamedcHkWKPbHDS7eyqhEG6dY1XC2XkirXRm8WXcnAsYxve4vMdtviL5NgpUeHODBQd2qt8sHrs+DrZWF7gkFUlgebD0ivo8Ojh+HYlq1m4N/NSvAdQINwPnYeGWSDGO8ehD+HK904kwJ0Uysb2QMNsigo9nKAekonRnjZR4Med4McvQSMrKx89gT+NGrz0GPSPE=",
+						"player_slot": "p0",
+						"recording_hash": "ed37b889f2db5d29731db93a6a2af877494db522cdeb862ec2c4c176d06d4f79",
+						"role": "b",
+						"schema_version": 7.0,
+						"simulation_version": 20.0,
+						"source_recording_hash": "513f4e05c45578dc11b7c78808632fa4eaedc8484a640d51825cf18c3dd8be14",
+						"stage_id": "go-on-ahead",
+						"stage_version": 1.0,
+						"start_hash": "1bac1f8fda04a76c6c3d3b367fbf5dc3905da71e8dbbf0520e3ec3d40ea2e646",
+						"tick_rate": 30.0
+					},
+					{
+						"catch_assistance": true,
+						"checkpoint_hash": "c7f0b0e273733cba6b23563c9e123d1c62d44c8cfdb0648b6935eb7bc5b23b4e",
+						"completed": true,
+						"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+						"duration_ticks": 386.0,
+						"final_state_hash": "95be1432c9960d2867fa4a27a68012f91bad5977a63efebb6168fbbddcdf6b68",
+						"handoff_hash": "",
+						"handoff_tick": 466.0,
+						"level_id": "the-wishing-well",
+						"level_version": 3.0,
+						"outcome": {
+							"objective_complete": true,
+							"source_ready": true
+						},
+						"packed": "AQoEZAACMgAMAGSuAWQAAjIAKACcpAGcAAgAZAIAGewCAAAUcePcJxEwyoE89vcL52dOnxxIhWgr68FLl5lqJvgVYuZAdSGp8MmbPik4cq2wAOY0TJq05/v896RJYZLgn38s9ihelBdilHTpvK9+h/hvidr+6Olvzi3HTKLiYfT8fxIS6/yR8gopvzPX9y8LFmXwg9SOIqtgqqp/oQt0C7N6pKLXpX3CBaTIp3W0NpIC9fA=",
+						"player_slot": "p1",
+						"recording_hash": "9c8aa41f9b1ce24c217debcdbd9608089235c25f03117b9836ed23273a03024b",
+						"role": "b",
+						"schema_version": 7.0,
+						"simulation_version": 20.0,
+						"source_recording_hash": "ed37b889f2db5d29731db93a6a2af877494db522cdeb862ec2c4c176d06d4f79",
+						"stage_id": "go-on-ahead",
+						"stage_version": 1.0,
+						"start_hash": "f12b0d660fbb6a04acfe430edc1add9b096508e0ccf4ff1bd9ea09e707d22042",
+						"tick_rate": 30.0
+					}
+				]
+			},
+			"schema_version": 9.0,
+			"stage_index": 1.0,
+			"turn_hashes": [
+				"9a47fc196790279665031b80a89876262a8206bf00baa88723d607f295e362eb",
+				"513f4e05c45578dc11b7c78808632fa4eaedc8484a640d51825cf18c3dd8be14",
+				"ed37b889f2db5d29731db93a6a2af877494db522cdeb862ec2c4c176d06d4f79",
+				"9c8aa41f9b1ce24c217debcdbd9608089235c25f03117b9836ed23273a03024b"
+			]
+		},
+		"turns": [
+			{
+				"catch_assistance": true,
+				"checkpoint_hash": "666224c1a3cd8c4037cc7b76ebcec165d700eba43cdc3073d7feb9b4f1a24c42",
+				"completed": false,
+				"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+				"duration_ticks": 42.0,
+				"final_state_hash": "661742ccfceca21792156707907c04dffd19e7eb519fe625881d7a3705df5358",
+				"handoff_hash": "8e40a45382758aa591d5d9fd7d6c1db88c29e1bf20b55cdf8263b8eeb7c36741",
+				"handoff_tick": 0.0,
+				"level_id": "the-wishing-well",
+				"level_version": 3.0,
+				"outcome": {
+					"objective_complete": false,
+					"source_ready": true
+				},
+				"packed": "AQoeZAACAGQCAEsIAAAIAGQCAEsIAGQCAAADAAAUAAAUlV9Z9ZGB+Q==",
+				"player_slot": "p0",
+				"recording_hash": "c8342bb80c5b60bc9efd72da36a0b8994444742bc19f824cf9794be8d4ec56be",
+				"role": "a",
+				"schema_version": 7.0,
+				"simulation_version": 20.0,
+				"source_recording_hash": "",
+				"stage_id": "back-for-you",
+				"stage_version": 1.0,
+				"start_hash": "8e40a45382758aa591d5d9fd7d6c1db88c29e1bf20b55cdf8263b8eeb7c36741",
+				"tick_rate": 30.0
+			},
+			{
+				"catch_assistance": true,
+				"checkpoint_hash": "666224c1a3cd8c4037cc7b76ebcec165d700eba43cdc3073d7feb9b4f1a24c42",
+				"completed": false,
+				"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+				"duration_ticks": 317.0,
+				"final_state_hash": "5d726d08929b3ce26f2fce2342d9161e20f4bf35b5039004f8ea991156a43f92",
+				"handoff_hash": "ae17ae235c7eab8967eba025c1aa2a72dcad7da83ea98c8d82925cda495007d1",
+				"handoff_tick": 0.0,
+				"level_id": "the-wishing-well",
+				"level_version": 3.0,
+				"outcome": {
+					"objective_complete": false,
+					"source_ready": true
+				},
+				"packed": "ARUaZAAIAJwCAOeKAWQAHABkAgAZbmQAWgAAGGQAAjIAEACcAgC1AgAAAwAAEABkAgBLggGcAALOABRkAAoAZAIAS97ejq03i7mTcDCfeLJ1CyCJRHV1dxExGNDVLX7aaWUNzvc2LRBsUtKSSBjC+3CUJXaI1RVAkl12Z+Xz8VSprl/qZXbhjIkr0+MUA3apru39UppUudGLGbHIPn0+SyZwWfWenF26keQsSRLZvLk0c6MNbLUn6sTs2RA91P3VMXrR",
+				"player_slot": "p1",
+				"recording_hash": "95148cbdcf2729912379572463cce60f4ed93af4f65d1a809baab9529acc3fc1",
+				"role": "b",
+				"schema_version": 7.0,
+				"simulation_version": 20.0,
+				"source_recording_hash": "c8342bb80c5b60bc9efd72da36a0b8994444742bc19f824cf9794be8d4ec56be",
+				"stage_id": "back-for-you",
+				"stage_version": 1.0,
+				"start_hash": "8e40a45382758aa591d5d9fd7d6c1db88c29e1bf20b55cdf8263b8eeb7c36741",
+				"tick_rate": 30.0
+			},
+			{
+				"catch_assistance": true,
+				"checkpoint_hash": "666224c1a3cd8c4037cc7b76ebcec165d700eba43cdc3073d7feb9b4f1a24c42",
+				"completed": true,
+				"definition_hash": "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c",
+				"duration_ticks": 272.0,
+				"final_state_hash": "d528178cc1b144117f1d2e4372cfdae78f1caa32a6f0383fe848497f5e9a302d",
+				"handoff_hash": "",
+				"handoff_tick": 42.0,
+				"level_id": "the-wishing-well",
+				"level_version": 3.0,
+				"outcome": {
+					"objective_complete": true,
+					"source_ready": true
+				},
+				"packed": "AQUEZAACMgAEAGT6A2QAHAAAx+e35Zy8WmicCYYvE5wrZxL72rvm1z0II3lNQMTWMpBt8S0GJmgMEd7ScgnlL+C87Sny5rmlvL4oQ/n8QjVq29q8pOj7IwdLkZVNqUoUZy0EjF8K/dP6WKPgYHab/2SU",
+				"player_slot": "p0",
+				"recording_hash": "3fa409061f93097907197ada21c29fbd674de2d89a03147b1367a7b8045b88e8",
+				"role": "b",
+				"schema_version": 7.0,
+				"simulation_version": 20.0,
+				"source_recording_hash": "95148cbdcf2729912379572463cce60f4ed93af4f65d1a809baab9529acc3fc1",
+				"stage_id": "back-for-you",
+				"stage_version": 1.0,
+				"start_hash": "ae17ae235c7eab8967eba025c1aa2a72dcad7da83ea98c8d82925cda495007d1",
+				"tick_rate": 30.0
+			}
+		]
+	},
+	"schema_version": 9,
+	"stage_index": 2,
+	"turn_hashes": [
+		"c8342bb80c5b60bc9efd72da36a0b8994444742bc19f824cf9794be8d4ec56be",
+		"95148cbdcf2729912379572463cce60f4ed93af4f65d1a809baab9529acc3fc1",
+		"3fa409061f93097907197ada21c29fbd674de2d89a03147b1367a7b8045b88e8"
+	]
+}
