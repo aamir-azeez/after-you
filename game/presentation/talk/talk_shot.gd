@@ -116,6 +116,18 @@ const TAKES_IN := [1.0, 1.1, 1.25, 1.4, 1.6, 1.85]
 ## A pip or a character turns its face at most this far from the camera's side.
 const TURN := deg_to_rad(62.0)
 const TURN_CLOSE := deg_to_rad(26.0)
+## An action aimed at somebody or something (services/talk_actions.gd aims()) points right at it, and the view comes round
+## instead: until the target is no farther round than this and AIM_OFF from the camera's side. Past AIMED whoever does it keeps
+## its face so much nearer to the camera, and it never turns farther than MOST_AIMED, where the face is seen from its side.
+const AIMED := deg_to_rad(75.0)
+const AIM_OFF := deg_to_rad(12.0)
+const MOST_AIMED := deg_to_rad(90.0)
+## How far round a view goes for that (degrees), and how much nearer the target it has to get to be worth it.
+const AIM_ROUND := ROUND + [60.0, 70.0, 80.0, 90.0, 105.0]
+const AIM_MOMENT_TURNS := MOMENT_TURNS + [80.0, 95.0, 110.0]
+const AIM_WORTH := deg_to_rad(15.0)
+## What a radian of turn weighs against the other things that choose a big moment's view (_moment_view()).
+const AIM_TURN_COST := 300.0
 
 ## The camera is somewhere else at once, with no way there.
 signal jumped
@@ -184,8 +196,12 @@ var linger := 0.0
 var _badges: Array[Node3D] = []
 ## Pip's slot -> the point it looks at instead of whoever speaks, while it does something (talk_acts.gd).
 var looks := {}
-## Those of `looks` who turn to theirs however far round it is, their back to the camera if need be (an action's "round").
+## Those of `looks` who turn to theirs however far round it is, their back to the camera if need be (an action's "round"), only
+## while they do it.
 var turned_round := {}
+## What the aimed actions of the line are at, set before speak() or take_in() (aim_at()): [{"id": who does it, "ids": whom it is
+## at, [] for a spot, "each": where each of them is}].
+var aiming: Array = []
 ## [lamp, its own energy] of those turned down.
 var _lamps: Array = []
 
@@ -588,13 +604,27 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 	var spread := _spot(ids[0]).distance_to(_spot(ids[1])) if ids.size() > 1 else 0.0
 	# Two too far apart to be close to both stay in the view of the talk, and the panel says it.
 	if not moment or spread > TOGETHER:
-		if not ids.is_empty() and _elsewhere.has(ids[0]): _to(_elsewhere[ids[0]], CLOSE_IN)
+		if not ids.is_empty() and _elsewhere.has(ids[0]): _to(_over_there(ids[0]), CLOSE_IN)
 		elif _lens != null: _look_round(other and not silent and not ids.is_empty(), calm)
 		_lines += 1
 		return 0.0
 	if ids.is_empty() or _own == null: return 0.0
 	for each: String in with:
 		if _figures.has(each) and each not in ids and _spot(ids[0]).distance_to(_spot(each)) <= APART: ids.append(each)
+	var seen := {}
+	var targets := _targets(ids)
+	if not targets.is_empty():
+		seen = _close_view(ids + targets)
+		if not (ids + targets).all(func(each: String) -> bool: return _lit(seen.view, each, seen.side)): seen = {}
+	if seen.is_empty(): seen = _close_view(ids)
+	# Farther apart than that, a view that cuts one off or hides it behind the other is no close view of both.
+	if spread > APART and not _has_both(seen.view, ids.slice(0, 2), seen.side): return speak(id, false, to, aside, calm, silent)
+	_close_up = true
+	_to(seen.view, CLOSE_IN)
+	return seen.side
+
+## The view close to all of `ids`, as _moment_view() has it.
+func _close_view(ids: Array) -> Dictionary:
 	var at := Vector3.ZERO
 	var tall := 0.0
 	var half_wide := 0.0
@@ -604,17 +634,72 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 	# As wide as all of them together, from their middle.
 	for each: String in ids:
 		half_wide = maxf(half_wide, _half(each) + Vector2(_spot(each).x - at.x, _spot(each).z - at.z).length())
-	var seen := _moment_view(ids, at, tall, half_wide)
-	# Farther apart than that, a view that cuts one off or hides it behind the other is no close view of both.
-	if spread > APART and not _has_both(seen.view, ids.slice(0, 2), seen.side): return speak(id, false, to, aside, calm, silent)
-	_close_up = true
-	_to(seen.view, CLOSE_IN)
-	return seen.side
+	return _moment_view(ids, at, tall, half_wide)
+
+## Whom those of `ids` aim at who stand near enough for one view, not in `ids` themselves.
+func _targets(ids: Array) -> Array:
+	var found: Array = []
+	for aim: Dictionary in aiming:
+		for each: String in aim.ids:
+			if aim.id in ids and each not in ids and each not in found and _all.has(each) and _spot(aim.id).distance_to(_spot(each)) <= TOGETHER: found.append(each)
+	return found
+
+## How much farther round than AIMED (radians) the actions of `ids` are aimed in `view`, all of them together: 0 when each can point
+## right at its target with its face seen.
+func _misses(view: Dictionary, ids: Array) -> float:
+	var over := 0.0
+	for aim: Dictionary in aiming:
+		if not aim.id in ids: continue
+		var eye := _yaw_to(_spot(aim.id), TalkCamera.stands(view))
+		over += aim.each.map(func(at: Vector3) -> float: return maxf(absf(wrapf(_yaw_to(_spot(aim.id), at) - eye, -PI, PI)) - AIMED - AIM_OFF, 0.0)).max()
+	return over
+
+static func _yaw_to(from: Vector3, to: Vector3) -> float:
+	return atan2(to.x - from.x, to.z - from.z)
+
+## The view of `id`, who speaks or does something too far off for the shared one: with whom it aims at in it when that one is near,
+## and turned round only as far as that asks for.
+func _over_there(id: String) -> Dictionary:
+	var view: Dictionary = _elsewhere[id]
+	var targets := _targets([id])
+	var missed := _misses(view, [id])
+	if reduced or missed == 0.0 and targets.is_empty(): return view
+	for ids: Array in ([[id] + targets, [id]] if not targets.is_empty() else [[id]]):
+		var tries: Array = []
+		for each: Array in _turned_or_backed():
+			for side: float in ([1.0] if each[0] == 0.0 else [1.0, -1.0]):
+				var round_ := _holding(view.merged({"yaw": float(view.yaw) + deg_to_rad(each[0] * side), "tall": float(view.tall) * each[1]}, true), view.aim, _marks(ids))
+				if not round_.is_empty(): tries.append(round_)
+		if tries.is_empty(): continue
+		var pieces := _pieces_before(tries, ids)
+		var stands := _stands()
+		for round_: Dictionary in _best_aimed(tries, [id]):
+			if ids.size() == 1 and missed - _misses(round_, [id]) < AIM_WORTH: break
+			if _faces_covered(round_, ids, pieces).is_empty() and not Room.hidden(stands, round_.yaw, round_.pitch).any(func(pair: Array) -> bool: return pair[0] in ids and pair[1] in ids): return round_
+	return view
+
+## [where, how tall, how far to a side] each of `ids` is.
+func _marks(ids: Array) -> Array:
+	return ids.map(func(id: String) -> Array: return [_spot(id), _tall(id), _half(id)])
+
+## `tries` in the order they show the aimed actions of `ids`: those that miss least first, and else as they were.
+func _best_aimed(tries: Array, ids: Array) -> Array:
+	if aiming.is_empty(): return tries
+	var ranked: Array = []
+	for index in tries.size(): ranked.append([snappedf(_misses(tries[index], ids), deg_to_rad(5.0)), index])
+	ranked.sort()
+	return ranked.map(func(rank: Array) -> Dictionary: return tries[rank[1]])
 
 ## Whether two are whole and lit in a big moment's `view`, neither standing before the other.
 func _has_both(view: Dictionary, ids: Array, side: float) -> bool:
 	var found: Array = ids.map(func(each: String) -> Rect2: return _on_screen(view, _spot(each), _tall(each), _aspect()))
 	return _lit(view, ids[0], side) and _lit(view, ids[1], side) and not found[0].grow_individual(-found[0].size.x * 0.25, 0, -found[0].size.x * 0.25, 0).intersects(found[1])
+
+## The aimed actions of the line that comes next. `by`: who does each, its node: one that came in after the talk began is here from now on.
+func aim_at(aims: Array, by: Dictionary) -> void:
+	aiming = aims
+	for id: String in by:
+		if not _all.has(id): _all[id] = by[id]
 
 ## Those of a speaker ("both" is two) who talk here.
 func _here(id: String) -> Array:
@@ -626,15 +711,16 @@ func take_in(ids: Array) -> void:
 	share()
 	_taken_in = true
 	if _lens == null or _own == null: return
-	var marks: Array = ids.filter(func(id: String) -> bool: return _all.has(id)).map(func(id: String) -> Array: return [_spot(id), _tall(id), _half(id)])
+	var marks: Array = _marks((ids + _targets(ids)).filter(func(id: String) -> bool: return _all.has(id)))
 	var from: Dictionary = _wide if not _wide.is_empty() else TalkCamera.of_ortho(_own)
 	var tries: Array = []
 	for back: float in TAKES_IN:
-		for turn: float in ROUND:
+		for turn: float in _rounds():
 			for side: float in ([1.0] if turn == 0.0 else [1.0, -1.0]):
 				var view := _holding(from.merged({"yaw": float(from.yaw) + deg_to_rad(turn * side), "tall": float(from.tall) * back}, true), from.aim, marks)
 				if not view.is_empty(): tries.append(view)
 	if tries.is_empty(): return
+	tries = _best_aimed(tries, ids)
 	var clear := {} if _wide.is_empty() else _clear(tries)
 	_to(clear if not clear.is_empty() else tries[0], CLOSE_IN)
 
@@ -645,19 +731,27 @@ func share() -> void:
 	var view := _wide if _beside.is_empty() else _beside
 	_to(view if not view.is_empty() else TalkCamera.of_ortho(_own), CLOSE_IN)
 
-## The view of a line that is no big moment: the shared one, a nearer one for a change, or one with what the line is about.
+## The view of a line that is no big moment: the shared one, a nearer one for a change, or one with what the line is about or
+## aimed at.
 ## `other`: somebody else spoke before it, who is here and says something; nobody else is a reason to move. Still all through with
 ## Reduce motion.
 func _look_round(other: bool, calm: int) -> void:
-	if reduced or _round.is_empty() or not _beside.is_empty() or _view != _wide and not _strayed:
+	var shares: bool = _view == _wide or _strayed
+	if reduced or _round.is_empty() or not _beside.is_empty() or not shares and aiming.is_empty():
 		share()
 		return
-	if _aside != Vector3.INF:
+	if _aside == Vector3.INF and not aiming.is_empty():
+		# Where the view is already, or nearest by: no move that is not needed.
+		if shares and _points(_view): return
+		if _points(_wide):
+			share()
+			return
+	if _aside != Vector3.INF or not aiming.is_empty():
 		var with := _toward(_aside)
 		if not with.is_empty():
 			_stray(with, false)
 			return
-	if calm <= 0:
+	if calm <= 0 or not shares:
 		share()
 		return
 	if not other or _held < REST: return
@@ -726,35 +820,85 @@ func _nearer() -> Dictionary:
 func _off_middle(view: Dictionary, id: String) -> float:
 	return absf(_on_screen(view, _spot(id), _tall(id), _aspect(), _half(id)).get_center().x)
 
-## The view nearest to the shared one that has everybody and `spot` in it, {} when none does.
+## Whether every aimed action of the line can point right at its target in the shared `view`, or one like it, with whom it is at there too.
+func _points(view: Dictionary) -> bool:
+	var seen := _seen_in(_wide)
+	return _misses(view, seen) == 0.0 and (_view_marks(seen).is_empty() or not _holding(view, view.aim, _view_marks(seen), true).is_empty())
+
+## Whom those of `seen` aim at and the shared view does not show, as marks.
+func _view_marks(seen: Array) -> Array:
+	return _marks(_targets(seen))
+
+## The view nearest to the shared one that has everybody and `spot` in it (INF for none), and whom the line's actions are at; {}
+## when none does. Those actions come first, and one that can't have all of it still points them as well as it can.
 func _toward(spot: Vector3) -> Dictionary:
-	var marks := _whole() + [[spot, SPOT_TALL]]
-	var tries: Array = []
-	for back: float in BACKED:
-		for turn: float in ROUND:
-			for side: float in ([1.0] if turn == 0.0 else [1.0, -1.0]):
-				var view := _holding(_wide.merged({"yaw": float(_wide.yaw) + deg_to_rad(turn * side), "tall": float(_wide.tall) * back}, true), _wide.aim, marks)
+	var seen := _seen_in(_wide)
+	var also: Array = [[spot, SPOT_TALL]] if spot != Vector3.INF else []
+	var whom := _view_marks(seen)
+	var wanted: Array = [also + whom]
+	for fewer: Array in ([also, whom, []] if not aiming.is_empty() else []):
+		if fewer not in wanted: wanted.append(fewer)
+	var missed := _misses(_wide, seen)
+	var best := {}
+	for marks: Array in wanted:
+		var tries: Array = []
+		for turn_first: Array in _turned_or_backed():
+			for side: float in ([1.0] if turn_first[0] == 0.0 else [1.0, -1.0]):
+				var view := _holding(_wide.merged({"yaw": float(_wide.yaw) + deg_to_rad(turn_first[0] * side), "tall": float(_wide.tall) * turn_first[1]}, true), _wide.aim, _whole() + marks)
 				if not view.is_empty(): tries.append(view)
-	return _clear(tries)
+		# A view that aims no better and shows nothing more is not looked at.
+		if marks.is_empty() or not best.is_empty(): tries = tries.filter(func(view: Dictionary) -> bool: return missed - _misses(view, seen) >= AIM_WORTH)
+		var found := _clear(_best_aimed(tries, seen))
+		if found.is_empty(): continue
+		# What it points at in the picture is not worth pointing somewhere else.
+		if missed - _misses(found, seen) >= AIM_WORTH or best.is_empty() and not marks.is_empty():
+			best = found
+			missed = _misses(found, seen)
+		if missed == 0.0: break
+	return best
+
+## [how far round, how far back] each view goes that is tried for what a line is about: back only once no turn does, or for an aimed
+## action the smallest turn first.
+func _turned_or_backed() -> Array:
+	var found: Array = []
+	if aiming.is_empty():
+		for back: float in BACKED: found.append_array(ROUND.map(func(turn: float) -> Array: return [turn, back]))
+	else:
+		for turn: float in AIM_ROUND: found.append_array(BACKED.map(func(back: float) -> Array: return [turn, back]))
+	return found
+
+func _rounds() -> Array:
+	return ROUND if aiming.is_empty() else AIM_ROUND
 
 ## The first of `tries` that hides no face, and nobody's body more than the shared view does, {} for none. What stands about is
-## looked up once for them all.
+## looked up once for them all. A pipe behind a face is better than an action aimed at nobody.
 func _clear(tries: Array) -> Dictionary:
 	if tries.is_empty(): return {}
 	var stands := _stands()
 	var hidden := Room.hidden(stands, _wide.yaw, _wide.pitch).size()
+	var points: Array = aiming.reduce(func(ids: Array, aim: Dictionary) -> Array: return ids + [aim.id] + aim.ids, [])
 	var seen := _seen_in(_wide)
 	var pieces := _pieces_before(tries + [_wide], seen)
 	var behind := _behind(_wide, seen, pieces, BODY).size()
 	var runs := _runs()
 	var crossed := _crossed(_wide, runs)
+	var crossing := {}
 	for view: Dictionary in tries:
-		if Room.hidden(stands, view.yaw, view.pitch).size() <= hidden and _crossed(view, runs) <= crossed and _faces_covered(view, seen, pieces).is_empty() and _behind(view, seen, pieces, BODY).size() <= behind: return view
-	return {}
+		if not crossing.is_empty() and _misses(view, seen) >= AIM_WORTH: break
+		var behind_another := Room.hidden(stands, view.yaw, view.pitch)
+		# Nobody stands before one who aims at somebody, nor before that one.
+		if behind_another.any(func(pair: Array) -> bool: return pair[0] in points and pair[1] in points): continue
+		if behind_another.size() > hidden: continue
+		var crosses := _crossed(view, runs) > crossed
+		if crosses and (aiming.is_empty() or not crossing.is_empty()): continue
+		if not _faces_covered(view, seen, pieces).is_empty() or _behind(view, seen, pieces, BODY).size() > behind: continue
+		if not crosses: return view
+		crossing = view
+	return crossing
 
 ## [where, how tall, how far to a side] everybody is whom the shared view shows whole.
 func _whole() -> Array:
-	return _seen_in(_wide).map(func(id: String) -> Array: return [_spot(id), _tall(id), _half(id)])
+	return _marks(_seen_in(_wide))
 
 ## `view` moved along until its middle is as near `toward` as it goes with each of `marks` ([where, how tall, how far to a side]) whole in it:
 ## over the panel, with room for a jump. {} when they do not all fit. `still`: it may not move at all.
@@ -783,7 +927,7 @@ func _holding(view: Dictionary, toward: Vector3, marks: Array, still := false) -
 ## `id` does something while somebody else speaks: whoever the view of the talk leaves out is shown at it. Whether it goes there.
 func show_doing(id: String) -> bool:
 	if _taken_in or _close_up or _round.is_empty() or not _elsewhere.has(id): return false
-	_to(_elsewhere[id], CLOSE_IN)
+	_to(_over_there(id), CLOSE_IN)
 	return true
 
 ## The view close to a big moment's speaker, a quarter of the screen in from its own side, and the side its words go: where
@@ -804,9 +948,11 @@ func _moment_view(speaking: Array, at: Vector3, tall: float, half_wide: float) -
 	var more: Array = []
 	var seen := AABB(at - Vector3(tall, 0, tall) * 0.5, Vector3(tall, tall, tall))
 	for far: float in MOMENT_HIGHS:
-		for turn: float in MOMENT_TURNS:
+		for turn: float in (MOMENT_TURNS if aiming.is_empty() else AIM_MOMENT_TURNS):
 			for side: float in [first, -first]:
 				var yaw := level_yaw + deg_to_rad(turn * side)
+				# Those one of them aims at may stand behind one another from here, and take up less of the picture.
+				if not aiming.is_empty(): half_wide = _across(speaking, at, yaw)
 				for shift: float in MOMENT_SHIFTS:
 					# As far back as its arms take, between where it stands and the screen's near side.
 					var high := maxf(tall * far, half_wide * ARM_ROOM / ((0.5 - shift) * _aspect()))
@@ -826,6 +972,9 @@ func _moment_view(speaking: Array, at: Vector3, tall: float, half_wide: float) -
 			# Two who speak together are the picture: the smaller view of them wins over one that backs off to have a bystander
 			# whole, so half a metre of it outweighs two of those.
 			var back := float(each.view.tall) * 500.0 if speaking.size() > 1 else float(each.far - MOMENT_HIGHS[0])
+			if not aiming.is_empty():
+				half_wide = _across(speaking, at, each.yaw)
+				back += rad_to_deg(_misses(each.view, speaking)) * 200.0 + _overlaps(each.view, speaking) * 3000.0 + absf(wrapf(each.yaw - level_yaw, -PI, PI)) * AIM_TURN_COST
 			ranked.append([_partly(speaking, at, tall, half_wide, each.view, each.side) * 100.0 + back, index])
 		ranked.sort()
 		for rank: Array in ranked:
@@ -845,6 +994,19 @@ func _moment_view(speaking: Array, at: Vector3, tall: float, half_wide: float) -
 			spoiled = covered > 0.0 or beside > 0 or rank[0] >= 100.0
 			if score == 0.0: break
 	return best
+
+## How far (m) those of `ids` reach to either side of `at`, seen from `yaw`.
+func _across(ids: Array, at: Vector3, yaw: float) -> float:
+	return ids.map(func(id: String) -> float: return absf((_spot(id) - at).dot(Vector3(cos(yaw), 0, -sin(yaw)))) + _half(id)).max()
+
+## How many of the aimed actions of `ids` have their target before or behind whoever does them in `view`.
+func _overlaps(view: Dictionary, ids: Array) -> int:
+	var count := 0
+	for aim: Dictionary in aiming:
+		if not aim.id in ids: continue
+		var by := _on_screen(view, _spot(aim.id), _tall(aim.id), _aspect())
+		count += aim.ids.filter(func(id: String) -> bool: return id in ids and by.grow_individual(-by.size.x * 0.25, 0, -by.size.x * 0.25, 0).intersects(_on_screen(view, _spot(id), _tall(id), _aspect()))).size()
+	return count
 
 ## How many of the others a big moment's `view` would neither show whole and clear of the speaker, nor leave out.
 func _partly(speaking: Array, at: Vector3, tall: float, half_wide: float, view: Dictionary, side: float) -> int:
@@ -1043,19 +1205,32 @@ func _face() -> void:
 		var to := _looks_at(id)
 		# Nobody to look at: whoever sees the talk.
 		if to == Vector3.INF: to = figure.global_position + Vector3(sin(_ahead), 0, cos(_ahead))
-		var seen := to if turned_round.has(id) else seen_from(id, figure.global_position, to, figure.open_to() if figure.has_method("open_to") else TURN)
+		# What an action looks at is chosen with the view (level_talk.gd _aimed()).
+		var seen := to if looks.has(id) else seen_from(id, figure.global_position, to, figure.open_to() if figure.has_method("open_to") else TURN)
 		if "attend" in figure: figure.attend = seen
 		elif "facing_target" in figure: figure.facing_target = atan2(seen.x - figure.global_position.x, seen.z - figure.global_position.z)
 
 ## Where `id` at `from` turns to for `to`: as far away, and never so far round that its face is lost to the camera, also when
 ## that is one a film left standing (ending_player.gd "keeps").
 func seen_from(id: String, from: Vector3, to: Vector3, most: float = TURN) -> Vector3:
-	var turn := minf(most, TURN_CLOSE if _close_up and _speaker in [id, "both"] else TURN)
+	# In a big moment that shows whom it is at, too, its speaker goes on turned to them.
+	var turn := minf(most, TURN_CLOSE if _close_up and _speaker in [id, "both"] and aiming.is_empty() else TURN)
 	var away := to - from
 	var looking := world.get_viewport().get_camera_3d() if is_instance_valid(world) and world.is_inside_tree() else null
 	var ahead := _ahead if looking == null or looking == _lens or looking == _own else float(TalkCamera.of_ortho(looking).yaw)
 	var yaw := ahead + clampf(wrapf(atan2(away.x, away.z) - ahead, -PI, PI), -turn, turn)
 	return from + Vector3(sin(yaw), 0, cos(yaw)) * Vector2(away.x, away.z).length()
+
+## Where one who stands at `from` turns to for an action aimed at `to`: right there, or nearly, as far round as its face is still seen from the side.
+func aimed_at(from: Vector3, to: Vector3) -> Vector3:
+	var looking := world.get_viewport().get_camera_3d() if is_instance_valid(world) and world.is_inside_tree() else null
+	var eye := _ahead
+	if looking != null and looking != _lens and looking != _own: eye = float(TalkCamera.of_ortho(looking).yaw)
+	elif _lens != null: eye = _yaw_to(from, TalkCamera.stands(_glanced_from[0] if _glance_left > 0.0 else _view))
+	var round_ := wrapf(_yaw_to(from, to) - eye, -PI, PI)
+	if absf(round_) <= AIMED: return to
+	var yaw := eye + signf(round_) * clampf(absf(round_) - AIM_OFF, AIMED, MOST_AIMED)
+	return from + Vector3(sin(yaw), 0, cos(yaw)) * Vector2(to.x - from.x, to.z - from.z).length()
 
 ## Somebody who talks or listens, null for nobody who still stands here.
 func _one(id: String) -> Variant:
@@ -1096,7 +1271,11 @@ func _finish() -> void:
 func settle() -> void:
 	_held = 0.0
 	_lines = 0
-	_take_again()
+	if _take_again() and _strayed and not aiming.is_empty():
+		# The line has begun already, with a view of where they stood before.
+		_view = _wide
+		_strayed = false
+		_look_round(false, 0)
 	if _lens != null and not _view.is_empty(): _lens.cut(_view)
 
 func _places() -> Dictionary:
@@ -1104,17 +1283,18 @@ func _places() -> Dictionary:
 	for id: String in _round: places[id] = _spot(id)
 	return places
 
-## The shared view anew, once somebody who shares it stands elsewhere than when it was taken.
-func _take_again() -> void:
-	if not _close or _wide.is_empty() or _stood.keys().all(func(id: String) -> bool: return _spot(id).distance_to(_stood[id]) < ASIDE): return
+## The shared view anew, once somebody who shares it stands elsewhere than when it was taken. Whether it was.
+func _take_again() -> bool:
+	if not _close or _wide.is_empty() or _stood.keys().all(func(id: String) -> bool: return _spot(id).distance_to(_stood[id]) < ASIDE): return false
 	_stood = _places()
 	var now := _view_of(_round, _there())
-	if now.is_empty(): return
+	if now.is_empty(): return false
 	var shared := _view == _wide
 	var runs := _runs()
 	_wide = _turned(_round, _there(), now, _seen_in, func(view: Dictionary) -> int: return _crossed(view, runs))
 	_looked = []
 	if shared: _view = _wide
+	return true
 
 ## Lets go of everything at once (the screen is leaving, or the talk is over).
 func drop() -> void:

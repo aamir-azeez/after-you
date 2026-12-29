@@ -6,6 +6,7 @@ extends RefCounted
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
+const Talker = preload("res://presentation/kit/talker.gd")
 ## Smaller than this (m, corner to corner) a piece hides nobody.
 const TINY := 0.05
 ## A pip's body for clear(): [how high (m), how far to each side], over the floor and the low edges it stands on. It is felt
@@ -60,7 +61,7 @@ func edge(code: String, wide: float) -> ShaderMaterial:
 	return made
 
 ## Looks up what stands about in `world` in `stage`, once for each stage, and once more when its scenery has been folded;
-## nobody in `without` counts. A folded batch counts as the pieces it draws, which the fold kept as the level loaded
+## nobody in `without` counts, nor any character, there or on its way out (it would hide whoever comes to stand there). A folded batch counts as the pieces it draws, which the fold kept as the level loaded
 ## (kit/static_batch.gd PARTS_META).
 func look_about(world: Node3D, stage: String, without: Array) -> void:
 	var now := [world.get_instance_id(), stage, world.has_method("scenery_folding") and world.scenery_folding()]
@@ -69,6 +70,7 @@ func look_about(world: Node3D, stage: String, without: Array) -> void:
 	gathered += 1
 	_things.clear()
 	_runs.clear()
+	without = without + world.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node is Talker)
 	for mesh: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh != null and mesh.mesh.has_meta(HoseRun.RUN_META): _runs.append([mesh, mesh.mesh.get_meta(HoseRun.RUN_META), mesh.global_transform])
 		if mesh.mesh == null or mesh.mesh.get_surface_count() == 0 or not solid(mesh.get_active_material(0)): continue

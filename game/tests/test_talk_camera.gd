@@ -65,6 +65,8 @@ func _run() -> void:
 	_big()
 	_far()
 	_points()
+	_aimed_at()
+	_big_aimed()
 	_bar_and_pipe()
 	_calm()
 	_lit()
@@ -262,7 +264,12 @@ func _stands_before() -> void:
 		world.add_child(thing)
 		thing.position = each[2]
 	var stock := Stock.new()
+	# A character on its way out leaves nothing of itself where it stood.
+	var gone := Stock.Talker.new()
+	world.add_child(gone)
+	gone.add_child(world.get_child(0).duplicate())
 	stock.look_about(world, "one", [])
+	gone.free()
 	var pieces: Array = stock.near(AABB(Vector3.ONE * -9.0, Vector3.ONE * 18.0))
 	_same([pieces.size(), Stock.between(pieces, Vector3(0, 3, 5), Vector3.ZERO), Stock.between(pieces, Vector3(0, 0, 5), Vector3.ZERO)], [1, false, true], "One in a ring is hidden by the ring alone, not by what is empty in it nor by a pane of glass")
 	_same([Vector3(0, -0.3, 0), Vector3(0.9, -0.3, 0), Vector3(0.6, -0.3, 0), Vector3(0, -0.3, 2), Vector3(0.9, 0, 0)].map(stock.clear), [true, false, false, true, true], "A pip has room in the ring and in the pane, none in its rim, and stands on what is low")
@@ -392,6 +399,89 @@ func _points() -> void:
 	shot.speak("keeper", false, "p0", Vector3(60, 0, 0), 0)
 	_same(shot._view, shared, "Nobody is left out for something far off")
 	_close(shot)
+
+## How far (degrees) somebody turned to `to` for an aimed action misses it, and how far round from the camera that is.
+func _aim(shot: TalkShot, id: String, to: String) -> Array:
+	var from: Vector3 = shot._spot(id)
+	var away: Vector3 = shot.aimed_at(from, shot._spot(to)) - from
+	var straight: Vector3 = shot._spot(to) - from
+	var eye: Vector3 = TalkCamera.stands(shot._view) - from
+	return [rad_to_deg(absf(wrapf(atan2(away.x, away.z) - atan2(straight.x, straight.z), -PI, PI))), rad_to_deg(absf(wrapf(atan2(away.x, away.z) - atan2(eye.x, eye.z), -PI, PI)))]
+
+func _aims_at(shot: TalkShot, id: String, to: String) -> void:
+	shot.aim_at([{"id": id, "ids": [to], "each": [shot._spot(to)]}], {id: shot._all[id]})
+
+## An action is aimed right at whom it is at, however far behind that one stands: the camera comes round, once, and back only as
+## it may after any other view. A line with nothing aimed moves nothing.
+func _aimed_at() -> void:
+	# The keeper has them side by side with it: the shared view shows that already.
+	var shot := _open()
+	_aims_at(shot, "keeper", "p1")
+	shot.speak("keeper", false, "p1", Vector3.INF, 0)
+	_same(shot._view, shot._wide, "No move for what the shared view shows")
+	_check(_aim(shot, "keeper", "p1")[0] <= 12.5, "It points at it from there: %s" % [_aim(shot, "keeper", "p1")])
+	_close(shot)
+	for back: Vector3 in [Vector3(0.2, 0, -1.6), Vector3(-0.8, 0, -1.4), Vector3(-0.3, 0, -1.7)]:
+		shot = _open()
+		shot._figures.keeper.position = STANDS.p1 + Vector3(0.9, 0, 1.0)
+		shot._figures.p0.position = shot._figures.keeper.position + back
+		shot.world.actor_targets.p0 = shot._figures.p0.position
+		shot.settle()
+		var shared: Dictionary = shot._wide
+		shot.speak("keeper", false, "p0", Vector3.INF, 0)
+		_same(shot._view, shared, "(nothing aimed: the shared view)")
+		_check(rad_to_deg(absf(wrapf(atan2(back.x, back.z) - shared.yaw, -PI, PI))) > 87.0, "(it is behind it in the shared view)")
+		_aims_at(shot, "keeper", "p0")
+		shot.speak("keeper", false, "p0", Vector3.INF, 0)
+		var aim := _aim(shot, "keeper", "p0")
+		_check(shot._view != shared and aim[0] <= 12.5 and aim[1] <= 90.5, "Aimed behind it, %v: %.0f off its target, %.0f round from the camera" % [back, aim[0], aim[1]])
+		_check(STANDS.keys().all(func(id: String) -> bool: return _whole_in(shot, shot._view, shot._spot(id), 1.0 + TalkShot.OVER_HEAD)), "with everybody in the picture")
+		_check(not shot.there(), "Its words wait until the camera is there")
+		var came: Dictionary = shot._view
+		shot.speak("keeper", false, "p0", Vector3.INF, 0)
+		_same(shot._view, came, "It stays for the next one aimed the same way")
+		shot.aim_at([], {})
+		_wait(shot, 1.0)
+		shot.speak("p1", false, "keeper", Vector3.INF, CALM)
+		_same(shot._view, came, "and is not back at once for a line with nothing aimed")
+		shot.speak("p1", false, "keeper", Vector3.INF, 0)
+		_same(shot._view, shared, "Everybody wanted, it is the shared view again")
+		# A film has left them all elsewhere, and the line began behind its black.
+		_aims_at(shot, "keeper", "p0")
+		shot.speak("keeper", false, "p0", Vector3.INF, 0)
+		for id: String in STANDS: shot._figures[id].position += Vector3(0.1, 0, 0.5)
+		for id: String in shot.world.actor_targets: shot.world.actor_targets[id] = shot._figures[id].position
+		shot.settle()
+		_check(shot._view == shot._toward(Vector3.INF) and _aim(shot, "keeper", "p0")[0] <= 12.5, "and an aimed one is taken from where they stand now: %s" % [_aim(shot, "keeper", "p0")])
+		_close(shot)
+	# With Reduce motion the view stays, and whoever aims turns as far as shows its face.
+	shot = _open(true)
+	var before: Dictionary = shot._view
+	shot._figures.p0.position = STANDS.keeper + Vector3(0.1, 0, -2)
+	_aims_at(shot, "keeper", "p0")
+	shot.speak("keeper", false, "p0", Vector3.INF, 0)
+	_same(shot._view, before, "Reduce motion: no other view")
+	_check(_aim(shot, "keeper", "p0")[1] <= 90.5, "and it turns no farther than its side")
+	_close(shot)
+
+## In a big moment whom it is aimed at is in the picture too, whole and lit.
+func _big_aimed() -> void:
+	for back: Vector3 in [Vector3(0.3, 0, -1.6), Vector3(-1.5, 0, -0.6), Vector3(-1.2, 0, 1.2), Vector3(1.6, 0, -0.9)]:
+		var shot := _open()
+		shot._figures.p0.position = STANDS.keeper + back
+		shot._figures.p1.position = STANDS.keeper + Vector3(-3.4, 0, 1.4)
+		var plain := shot.speak("keeper", true, "p0", Vector3.INF, 0)
+		var close: Dictionary = shot._view
+		_check(plain != 0.0, "(a big moment)")
+		_aims_at(shot, "keeper", "p0")
+		var side := shot.speak("keeper", true, "p0", Vector3.INF, 0)
+		var aim := _aim(shot, "keeper", "p0")
+		_check(side != 0.0 and aim[0] <= 12.5 and aim[1] <= 90.5, "A big moment aimed at %v: %.0f off its target, %.0f round from the camera" % [back, aim[0], aim[1]])
+		_check(shot._has_both(shot._view, ["keeper", "p0"], side), "Both are whole and lit")
+		shot.aim_at([], {})
+		shot.speak("keeper", true, "p0", Vector3.INF, 0)
+		_same(shot._view, close, "and with nothing aimed it is as close as ever")
+		_close(shot)
 
 ## How many lines a level's talk says there are before everybody is wanted.
 func _calm() -> void:

@@ -611,7 +611,6 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	if _aim != Vector3.INF: turn = lerp_angle(_toward(_aim), _toward(_doing.get("next", _aim)), _sweep())
 	# Looking about: one, then from halfway the other.
 	if _did < 0.0 and _doing.has("next") and _doing.has("ponder") and _did > -float(_doing.ponder) * 0.5: turn = _toward(_doing.next)
-	if _aim != Vector3.INF and _doing.has("open") and not is_nan(_seen_from): turn = _seen_from + clampf(wrapf(turn - _seen_from, -PI, PI), -deg_to_rad(float(_doing.open)), deg_to_rad(float(_doing.open)))
 	rotation.y = turn if reduced else lerp_angle(rotation.y, turn, 1.0 - exp(-delta * (4.0 if _aim == Vector3.INF else float(_doing.get("turn_rate", QUICK)))))
 
 ## The pose laid over its clip now. An action's own clip moves the body by itself: of what it feels only the brows stay.

@@ -50,7 +50,6 @@
   },
   "claw_snap": {
    "turn": true,
-   "open": 45,
    "reach": 0.9,
    "sweep": [
     0.84,
@@ -66,7 +65,6 @@
   },
   "claw_shake": {
    "turn": true,
-   "open": 20,
    "mood": "mad"
   },
   "claw_up": {},

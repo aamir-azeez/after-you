@@ -25,7 +25,7 @@ const FIXTURES := "res://tests/fixtures/talk/"
 const Room = preload("res://presentation/talk/talk_room.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const TalkShot = preload("res://presentation/talk/talk_shot.gd")
-const ROW := ["clip", "act", "until", "turn", "open", "hold", "rest", "talks", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks", "face", "after", "voice", "ponder", "to", "turn_rate", "round"]
+const ROW := ["clip", "act", "until", "turn", "partly", "hold", "rest", "talks", "sweep", "near", "reach", "hit", "sound", "shake", "makes", "mood", "play", "hold_at", "rocks", "face", "after", "voice", "ponder", "to", "turn_rate", "round"]
 const STEP := 1.0 / 30.0
 var checks := 0
 var failures := 0
@@ -302,7 +302,7 @@ func _acts() -> void:
 	acts.soundscape = heard
 	acts.figure = func(id: String) -> Node3D: return here.get(id)
 	var room := [INF]
-	acts.aimed = func(id: String, whom: String) -> Dictionary:
+	acts.aimed = func(id: String, whom: String, _points: bool) -> Dictionary:
 		if [id, whom] not in to: to.append([id, whom])
 		if whom == "both": return {"at": Vector3.ZERO, "ids": ["p0", "p1"], "each": [here.p0.global_position, here.p1.global_position], "room": room[0]}
 		return {"at": here[whom].global_position, "ids": [whom], "each": [here[whom].global_position], "room": room[0]} if here.has(whom) else {"at": Vector3.INF, "ids": []}
@@ -519,7 +519,7 @@ func _laugh() -> void:
 	acts.soundscape = heard
 	acts.figure = func(id: String) -> Node3D: return here.get(id)
 	var asked: Array = []
-	acts.aimed = func(id: String, whom: String) -> Dictionary:
+	acts.aimed = func(id: String, whom: String, _points: bool) -> Dictionary:
 		if whom != "both": return {"at": Vector3.INF, "ids": []}
 		asked.append(id)
 		return {"at": Vector3(0, 0, 2), "ids": ["p0", "p1"], "each": [here.p0.position, here.p1.position], "room": INF}
@@ -592,7 +592,7 @@ func _watching() -> void:
 	var acts := TalkActs.new()
 	var looks: Array = []
 	acts.figure = func(id: String) -> Node3D: return pip if id == "p0" else null
-	acts.aimed = func(_id: String, _to: String) -> Dictionary: return {"at": Vector3(0, 0, 3), "ids": [], "each": [], "room": INF}
+	acts.aimed = func(_id: String, _to: String, _points: bool) -> Dictionary: return {"at": Vector3(0, 0, 3), "ids": [], "each": [], "room": INF}
 	acts.look = func(_id: String, at: Vector3, _whole: bool) -> void: looks.append(at != Vector3.INF)
 	var asked: Array = [{"at": 0, "who": "p0", "do": "face_camera", "to": ""}]
 	for each in 2:
@@ -958,7 +958,7 @@ func _leans() -> void:
 	var acts := TalkActs.new()
 	acts.figure = func(id: String) -> Node3D: return pip if id == "p0" else null
 	var there := {}
-	acts.aimed = func(_id: String, _to: String) -> Dictionary: return {"at": Vector3(0, 0, 1), "ids": ["p1"], "each": [Vector3(0, 0, 1)]}.merged(there)
+	acts.aimed = func(_id: String, _to: String, _points: bool) -> Dictionary: return {"at": Vector3(0, 0, 1), "ids": ["p1"], "each": [Vector3(0, 0, 1)]}.merged(there)
 	var ahead := func() -> float:
 		acts.line(TalkActions.take("<lean_in> You.").acts, "p0")
 		acts.reached(0.0)
