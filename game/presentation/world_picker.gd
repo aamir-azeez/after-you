@@ -395,6 +395,7 @@ func _swap(next: String) -> void:
 		_body.remove_child(child)
 		child.queue_free()
 	tiles.clear()
+	aside_buttons.clear()
 	covers.clear()
 	state = next
 	_heading.text = "Worlds" if next == "worlds" else str(TITLES[next])
@@ -563,7 +564,6 @@ func _chips(active: String) -> void:
 	rim.set_border_width_all(2)
 	space.button_down.connect(open_world.bind(SPACE))
 	chips.add_child(space)
-	aside_buttons.clear()
 	if active == FLORA:
 		for item: Dictionary in asides: chips.add_child(_aside(item))
 	if config.hard_chip and config.has_hard() and active == FLORA:

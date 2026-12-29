@@ -123,6 +123,12 @@ func _flow() -> void:
 	moving.refresh_marks({str(school.mark): {"solo": true}})
 	var fill := (beside.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
 	_check(beside.text == str(school.title) and fill == WorldPicker.ASIDE_FILL and beside.icon != null, "A finish while the picker is open ticks it and clears Start here and its mint: " + beside.text)
+	# Back on the worlds page the button is gone: the flow's timed refresh must not meet it.
+	moving._show("worlds")
+	await process_frame
+	_check(moving.aside_buttons.is_empty() and moving.opener_for("pip-school@1") == null, "Leaving the contents forgets its side button")
+	moving.refresh_marks({})
+	moving.refresh_current("pip-school@1")
 	moving.free()
 
 ## A picker for `mode` on the contents page, over copies of the registry's entries.

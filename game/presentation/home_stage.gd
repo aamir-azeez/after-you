@@ -3,6 +3,8 @@ const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const BackLayers = preload("res://presentation/back_layers.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const EdgeTeeter = preload("res://presentation/kit/edge_teeter.gd")
+const PipContact = preload("res://core/physical/pip_contact.gd")
+const PipBonk = preload("res://presentation/kit/pip_bonk.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 ## Home-only presentation. No simulation, recordings, persistence or account I/O.
@@ -206,6 +208,11 @@ var _pan_goal: Variant = null
 ## Where the explorer stood last frame: any change since is a step.
 var _explore_last := Vector3.ZERO
 var _edge_teeter := EdgeTeeter.new()
+## The pips the walked one has met and not yet parted from (pip_contact.gd PART_CM):
+## {role: whether it is squeezing past, not bonked}.
+var _met: Dictionary = {}
+## The levels' own bonk, stars and lean (kit/pip_bonk.gd), on this world.
+var _pip_bonk: RefCounted
 var _greeting_left := 0.0
 ## The island's fold while it runs over frames ({} once done).
 var _fold_job: Dictionary = {}
@@ -293,6 +300,7 @@ func _ready() -> void:
 		_goals[role] = actor.position
 		_rests[role] = 0.7 if _actors.size()==1 else 1.4
 	_world.home_presentation_owner = get_instance_id()
+	_pip_bonk = PipBonk.new(_world)
 	refresh_look()
 	_reset = _pill("HomeResetView", "Reset view", RESET_ICON)
 	_reset.pressed.connect(_reset_view)
@@ -891,9 +899,11 @@ func _process(delta: float) -> void:
 		_cancel_gesture()
 		# Leaving Home ends a moment at once, so the pack is never left hidden.
 		_end_levelups()
+		if _pip_bonk != null: _pip_bonk.end()
 		return
 	_step_levelups(delta)
 	var step := clampf(delta,0.0,0.05)
+	_pip_bonk.advance(step)
 	_step_reactions(step)
 	# Same clock as the spirits' own greeting, so the debounce ends with it.
 	_greeting_left = maxf(0.0,_greeting_left-step)
@@ -1104,6 +1114,8 @@ func set_exploring(on: bool) -> void:
 		_explore_hidden.clear()
 		actor.position = _explore_return.get("position", actor.position)
 		actor.reset_motion()
+		_met.clear()
+		_pip_bonk.end()
 		_world.actor_targets["a"] = actor.position
 		_goals["a"] = actor.position
 		zoom_target = float(_explore_return.get("zoom_target", DEFAULT_SIZE))
@@ -1131,15 +1143,19 @@ func _walk(actor: Node3D, step: float) -> void:
 		return
 	var push: Vector2 = _stick.value
 	var from := _explore_last
+	for other: String in _met.keys():
+		if actor.position.distance_to(_actors[other].position) >= PipContact.PART_CM * 0.01: _met.erase(other)
 	if push.length() > 0.0:
 		var across := Vector3(0.832, 0, -0.555)
 		var away := Vector3(-0.555, 0, -0.832)
 		var move := (across * push.x - away * push.y) * EXPLORE_SPEED * step
 		# Straight on, else sliding along whatever is in the way.
-		actor.position = _keepsake_layer.step(actor.position, move)
+		var to: Vector3 = _keepsake_layer.step(actor.position, move)
+		var bumped := not _meet_pips("a", actor.position, to)
+		if not bumped: actor.position = to
 		# A step cut at the island's edge teeters like a level's (kit/edge_teeter.gd).
 		var asked := Vector2(move.x, move.z)
-		var drop: bool = _keepsake_layer.drop_ahead(from, move.normalized())
+		var drop: bool = not bumped and _keepsake_layer.drop_ahead(from, move.normalized())
 		_teeter_at_drop(actor, "a", step, asked, Vector2(actor.position.x - from.x, actor.position.z - from.z), drop)
 	else: _teeter_at_drop(actor, "a", step, Vector2.ZERO, Vector2.ZERO, false)
 	var moved := actor.position != from
@@ -1161,6 +1177,41 @@ func _walk(actor: Node3D, step: float) -> void:
 		if not near.is_empty() and near != str(_keepsake_layer.selected_item().get("id", "")): select_keepsake(near)
 		else: _update_explore_action()
 	_follow_explorer(actor, step)
+
+## Whether the walked pip `role` may step from `from` to `to` among the others, by the
+## levels' own rule (core/physical/pip_contact.gd): walking into one stops it there with
+## a bonk, once until they part; only it gives way, and a step off or past is free.
+## Where there is no room to go round, it squeezes past instead, so nothing is shut in.
+func _meet_pips(role: String, from: Vector3, to: Vector3) -> bool:
+	var way := Vector2(to.x - from.x, to.z - from.z).normalized()
+	var heading := Vector2i((way * 1000.0).round())
+	for other: String in _actors:
+		if other == role: continue
+		var there: Vector3 = _actors[other].position
+		if _met.get(other, false) or absf(there.y - from.y) >= PipContact.BODY_CM * 0.01: continue
+		if not PipContact.meets(_cm(from), _cm(to), heading, _cm(there)): continue
+		var aside := Vector3(-way.y, 0.0, way.x) * (PipContact.BODY_CM * 0.01)
+		if not _keepsake_layer.walkable(there + aside) and not _keepsake_layer.walkable(there - aside):
+			_met[other] = true
+			_pip_bonk.squeeze(role, other)
+			continue
+		if not _met.has(other):
+			_met[other] = false
+			_bonk(role, other)
+		return false
+	return true
+
+static func _cm(point: Vector3) -> Vector2i:
+	return Vector2i(roundi(point.x * 100.0), roundi(point.z * 100.0))
+
+## The levels' bonk (kit/pip_bonk.gd) with their sound and a tap. A seated pip keeps its
+## seat, as a resting one does in a level; a wandering one stands for the little hop.
+func _bonk(role: String, other: String) -> void:
+	_stand(role)
+	_rests[other] = maxf(float(_rests[other]), SpiritVisual.BONK_DURATION)
+	_pip_bonk.bonk(role, other)
+	if play_cue.is_valid(): play_cue.call("pips_bonk", 0)
+	if play_haptic.is_valid(): play_haptic.call()
 
 ## The explorer faces its stick and wobbles at a drop, the shared rules
 ## (SpiritVisual.set_stick, kit/edge_teeter.gd).
@@ -1367,6 +1418,7 @@ func _end_levelups() -> void:
 
 func _exit_tree() -> void:
 	_end_levelups()
+	if _pip_bonk != null: _pip_bonk.end()
 	# The island is marked folded from the start: a fold still running ends
 	# here, so the island never stays half folded once this stage has gone.
 	if not _fold_job.is_empty():
