@@ -162,7 +162,9 @@ const DATA := {
 		{"do": "tint", "color": "0b0f22", "alpha": 0.0, "time": 0.7},
 		{"do": "wait", "time": 1.6},
 		{"do": "talk", "id": "done"},
+		# The clock stands still for a talk, so the black is down before the card: what it drops away from is black.
 		{"do": "tint", "color": "000000", "alpha": 1.0, "time": 0.6},
+		{"do": "wait", "time": 0.6},
 		{"do": "talk", "id": "marsh_3"},
 	],
 }
