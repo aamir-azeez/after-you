@@ -131,6 +131,9 @@ const TURN_CLOSE := deg_to_rad(26.0)
 const AIMED := deg_to_rad(75.0)
 const AIM_OFF := deg_to_rad(12.0)
 const MOST_AIMED := deg_to_rad(90.0)
+## A big moment that leaves the target out of its picture has no point to make with it: whoever aims only leans that way, this far
+## round from the camera at most, with both eyes in sight.
+const LEANS := deg_to_rad(40.0)
 ## How far round a view goes for that (degrees), and how much nearer the target it has to get to be worth it.
 const AIM_ROUND := ROUND + [60.0, 70.0, 80.0, 90.0, 105.0]
 const AIM_MOMENT_TURNS := MOMENT_TURNS + [80.0, 95.0, 110.0]
@@ -1276,8 +1279,9 @@ func aimed_at(from: Vector3, to: Vector3) -> Vector3:
 	if looking != null and looking != _lens and looking != _own: eye = float(TalkCamera.of_ortho(looking).yaw)
 	elif _lens != null: eye = _yaw_to(from, TalkCamera.stands(_glanced_from[0] if _glance_left > 0.0 else _view))
 	var round_ := wrapf(_yaw_to(from, to) - eye, -PI, PI)
-	if absf(round_) <= AIMED: return to
-	var yaw := eye + signf(round_) * clampf(absf(round_) - AIM_OFF, AIMED, MOST_AIMED)
+	var out := _close_up and not _on_screen(_view, to, PIP_TALL, _aspect(), 0.0).intersects(Rect2(-1, -1, 2, 2))
+	if absf(round_) <= (LEANS if out else AIMED): return to
+	var yaw := eye + signf(round_) * (LEANS if out else clampf(absf(round_) - AIM_OFF, AIMED, MOST_AIMED))
 	return from + Vector3(sin(yaw), 0, cos(yaw)) * Vector2(to.x - from.x, to.z - from.z).length()
 
 ## Somebody who talks or listens, null for nobody who still stands here.

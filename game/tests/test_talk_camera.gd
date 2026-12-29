@@ -483,6 +483,13 @@ func _big_aimed() -> void:
 		shot.speak("keeper", true, "p0", Vector3.INF, 0)
 		_same(shot._view, close, "and with nothing aimed it is as close as ever")
 		_close(shot)
+	var far := _open()
+	far._figures.p0.position = STANDS.keeper + Vector3(14.0, 0, -2.0)
+	_aims_at(far, "keeper", "p0")
+	_check(far.speak("keeper", true, "p0", Vector3.INF, 0) != 0.0, "(a big moment)")
+	var lean := _aim(far, "keeper", "p0")
+	_check(lean[1] <= 40.5, "Aimed out of the picture, it only leans that way: %.0f round from the camera" % lean[1])
+	_close(far)
 
 ## How many lines a level's talk says there are before everybody is wanted.
 func _calm() -> void:
