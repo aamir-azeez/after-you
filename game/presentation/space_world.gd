@@ -273,7 +273,7 @@ func _build_drifters() -> void:
 		root.name = "DriftThing%d" % index
 		terrain.add_child(root)
 		for spec: Dictionary in lost.props: _loose(spec.merged({"whole": true}), root, float(spec.get("up", 0.0)), true)
-		_lively.append_array(Lively.found(root))
+		pip_life.enliven(root)
 		var slide: Array = lost.get("slide", [0.0, 0.0])
 		var place: Array = _adrift().things[index]
 		var at := Vector3(place[0], place[1], place[2]) / 100.0
@@ -542,7 +542,7 @@ func _build_own() -> void:
 				_build_glasshouse(root)
 			_:
 				var prop := _loose(spec.merged({"at": [0, 0], "y": 0, "whole": true}, true), root, 0.0, true)
-				if prop != null: _lively.append_array(Lively.found(prop))
+				if prop != null: pip_life.enliven(prop)
 				if SpaceSet.row(str(spec.kind)).has("airy"): root.set_meta("airy", true)
 		if spec.has("id"): _named[str(spec.id)] = root
 		var floor_node: Variant = _surface_nodes.get(str(spec.surface))

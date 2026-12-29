@@ -996,12 +996,12 @@ func _check_bump() -> void:
 		while heard.is_empty() and waited < 60:
 			_frames(stage, world, 1)
 			waited += 1
-		_check(walker.expression_target() == &"surprised" and other.expression_target() == &"surprised" and stage._pip_bonk._bursts.size() == 1, "Both start, with the little stars" + context)
+		_check(walker.expression_target() == &"surprised" and other.expression_target() == &"surprised" and world.pip_life.bonk._bursts.size() == 1, "Both start, with the little stars" + context)
 		_frames(stage, world, 60)
 		var apart := walker.position.distance_to(other.position)
 		_check(apart >= touch - 0.011 and apart < touch + 0.09, "The walked pip stops where the two touch: %.2f%s" % [apart, context])
 		_check(heard == ["pips_bonk"] and taps[0] == 1, "One sound and one tap while the stick stays held: %s, %d%s" % [heard, taps[0], context])
-		_check(other.position == at and stage._pip_bonk._bursts.is_empty(), "Nobody is pushed, and the stars are gone" + context)
+		_check(other.position == at and world.pip_life.bonk._bursts.is_empty(), "Nobody is pushed, and the stars are gone" + context)
 		stage._stick.value = -into
 		_frames(stage, world, 20)
 		stage._stick.value = into

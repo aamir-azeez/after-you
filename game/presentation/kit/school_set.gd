@@ -11,6 +11,7 @@ extends RefCounted
 ##   sail         a little sailing boat far out on the water, "from" and "to" x (cm) and "period" (s)
 const Models = preload("res://presentation/kit/models.gd")
 const Lively = preload("res://presentation/kit/lively.gd")
+const Butterflies = preload("res://presentation/kit/butterflies.gd")
 const HOUSE := "res://assets/models/school_house.glb"
 const BITS := "res://assets/models/school_bits.glb"
 ## Where hill a carries its house (m at size 1).
@@ -41,7 +42,6 @@ const BITS_COLORS := {"wood": TIMBER, "light": TIMBER_LIGHT, "trim": CREAM, "iro
 const BASKET_COLORS := {"wicker": Color("c99a5f"), "dark": Color("9a6f40"), "cloth": Color("d9574a"), "check": CREAM}
 ## The bags on the coat rail, hook by hook (the third hook is free).
 const BAGS := {0: Color("e07a5f"), 1: Color("6fb0a8"), 3: Color("f2c14e")}
-const WINGS := [Color("f0a6c0"), Color("f7c96a"), Color("a9cbe8")]
 ## The school's own moving parts and where they stand (m at size 1).
 const BELL := "SchoolBell"
 const ROPES := ["SchoolRopeL", "SchoolRopeR"]
@@ -104,21 +104,10 @@ static func build(root: Node3D, spec: Dictionary, s: float) -> void:
 			var chick := _moving(root, BITS, "chick", BITS_COLORS, Vector3.ZERO, s)
 			Lively.mark(chick, {"move": "hop", "reach": 0.45 * s, "phase": fmod(salt * 0.7, 4.6), "near": 1.0, "again": 4.0})
 		"butterfly":
-			var fly := Node3D.new()
-			fly.name = "Butterfly"
+			var fly: Node3D = Butterflies.make(Butterflies.WINGS[int(salt) % Butterflies.WINGS.size()])
 			fly.position = Vector3(0, float(spec.get("lift", 60)) / 100.0, 0)
 			fly.scale = Vector3.ONE * s
 			root.add_child(fly)
-			var wing: Color = WINGS[int(salt) % WINGS.size()]
-			var right := Node3D.new()
-			right.name = "WingR"
-			fly.add_child(right)
-			Models.moving(BITS, "butterfly_wing", {"wing": wing, "spot": CREAM}, right)
-			var left := Node3D.new()
-			left.name = "WingL"
-			left.rotation.y = PI
-			fly.add_child(left)
-			Models.moving(BITS, "butterfly_wing", {"wing": wing, "spot": CREAM}, left)
 			Lively.mark(fly, {"move": "flit", "reach": 0.32, "phase": fmod(salt, 9.0), "near": 0.9, "again": 5.0})
 		"chalk":
 			var style := str(spec.get("style", "sun"))

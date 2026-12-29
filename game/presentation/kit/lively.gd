@@ -155,18 +155,29 @@ static func _notice(node: Node3D, how: Dictionary, clock: float, pips: PackedVec
 		return true
 	return false
 
+## Where a butterfly is round its spot, and the way it flies: `reach` m out, `up` (0 to 1) of the way up and off.
+static func wander(clock: float, reach: float, up: float) -> Transform3D:
+	var at := Vector3(sin(clock * 0.9) * reach, 0.1 * sin(clock * 2.3) + 0.75 * up, sin(clock * 1.33 + 0.8) * reach * 0.6)
+	var ahead := Vector3(cos(clock * 0.9) * 0.9, 0, cos(clock * 1.33 + 0.8) * 1.33 * 0.6)
+	return Transform3D(Basis(Vector3.UP, atan2(ahead.x, ahead.z)), at)
+
+## How far its wings are up as they beat (radians).
+static func beat(clock: float, up: float) -> float:
+	return 0.55 + 0.75 * sin(clock * (15.0 + 8.0 * up))
+
+static func wings(node: Node3D, up: float) -> void:
+	(node.get_node("WingR") as Node3D).rotation.z = up
+	(node.get_node("WingL") as Node3D).rotation.z = up
+
 static func _flit(node: Node3D, how: Dictionary, rest: Transform3D, clock: float, since: float) -> void:
 	var reach := float(how.get("reach", 0.35))
 	var up := 0.0
 	if since < 3.4:
 		up = sin(PI * since / 3.4)
 		reach *= 1.0 + 1.6 * up
-	var at := Vector3(sin(clock * 0.9) * reach, 0.1 * sin(clock * 2.3) + 0.75 * up, sin(clock * 1.33 + 0.8) * reach * 0.6)
-	var ahead := Vector3(cos(clock * 0.9) * 0.9, 0, cos(clock * 1.33 + 0.8) * 1.33 * 0.6)
-	node.transform = Transform3D(Basis(Vector3.UP, atan2(ahead.x, ahead.z)).scaled(rest.basis.get_scale()), rest.origin + at)
-	var beat := 0.55 + 0.75 * sin(clock * (15.0 + 8.0 * up))
-	(node.get_node("WingR") as Node3D).rotation.z = beat
-	(node.get_node("WingL") as Node3D).rotation.z = beat
+	var air := wander(clock, reach, up)
+	node.transform = Transform3D(air.basis.scaled(rest.basis.get_scale()), rest.origin + air.origin)
+	wings(node, beat(clock, up))
 
 static func _hop(node: Node3D, how: Dictionary, rest: Transform3D, clock: float, since: float) -> void:
 	var off := 0.0

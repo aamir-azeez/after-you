@@ -8,6 +8,7 @@ extends RefCounted
 ## before Home folds it (home_keepsake_layer.gd).
 const Models = preload("res://presentation/kit/models.gd")
 const NAME := "HomeRemodel"
+const PART := &"remodel_part"
 const MODEL := "res://assets/models/home_remodel.glb"
 ## Hanging pieces grip the shell this far out along its half size (as the roots do,
 ## island_world.gd ROOT_RING) and this deep (m); the origin sits a little in the soil.
@@ -45,6 +46,9 @@ static func build(world: Node3D, parent: Node3D, islands: Dictionary, blocked: C
 		for entry: Array in UNDER: _along(land, rng, rect, rim, entry, colors, true, blocked)
 		for entry: Array in LIP_PIECES: _along(land, rng, rect, rim, entry, colors, false, blocked)
 		for entry: Array in PROPS: _props(land, rng, rect, rim, entry, colors, blocked)
+	# Home's butterflies fly at its flowers as a level's do (kit/butterflies.gd).
+	for flowers: Node3D in holder.find_children("*", "Node3D", true, false):
+		if flowers.get_meta(PART, "") == "flower_clump": world.pip_life.butterflies.haunt(flowers, "flowers")
 
 ## `entry` ([part, share, size lo, size hi]) placed about every 1 / share metres along the rim.
 static func _along(land: Node3D, rng: RandomNumberGenerator, rect: Rect2, rim: float, entry: Array, colors: Dictionary, under: bool, blocked: Callable) -> void:
@@ -87,4 +91,5 @@ static func _rim_point(rect: Rect2, along: float) -> Dictionary:
 
 static func _put(land: Node3D, part: String, at: Vector3, yaw: float, size: float, colors: Dictionary) -> void:
 	var node := Models.still(MODEL, part, colors, land, false)
+	node.set_meta(PART, part)
 	node.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * size), at)
