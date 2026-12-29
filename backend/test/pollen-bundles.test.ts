@@ -105,6 +105,27 @@ describe("what RevenueCat purchases count", () => {
     expect(await readBundles("P".repeat(22), vars(), async () => ({ ok: false, reason: "provider_http_500" }))).toEqual({ ok: false, reason: "provider_http_500" });
     expect(await readBundles("P".repeat(22), vars(), async () => ({ ok: true, status: 404, value: null }))).toEqual({ ok: true, purchases: [] });
   });
+
+  it("follows a second page of purchases, a few pages at most, counting a repeated one once", async () => {
+    const asked: string[] = [];
+    const page = (items: unknown[], next: string | null) => ({ ok: true as const, status: 200, value: { object: "list", items, next_page: next } });
+    const two = async (url: string) => {
+      asked.push(url);
+      if (url.includes("environment=sandbox")) return page([], null);
+      return url.includes("starting_after=rc_1") ? page([owned("rc_1"), owned("rc_2")], null)
+        : page([owned("rc_1")], "/v2/projects/x/customers/y/purchases?environment=production&limit=100&starting_after=rc_1");
+    };
+    const read = await readBundles("P".repeat(22), vars(), two);
+    expect(read.ok && read.purchases.map(each => each.id)).toEqual(["rc_1", "rc_2"]);
+    expect(asked).toHaveLength(3);
+    // The next page is asked at the same address, whatever host or path the answer names.
+    expect(asked.filter(url => url.includes("starting_after"))).toEqual([asked[0] + "&starting_after=rc_1"]);
+    asked.length = 0;
+    const endless = async (url: string) => { asked.push(url); return page([], "https://elsewhere.test/v2?starting_after=rc_9"); };
+    expect(await readBundles("P".repeat(22), vars(), endless)).toEqual({ ok: false, reason: "provider_incomplete_list" });
+    expect(asked).toHaveLength(2 * 3);
+    expect(asked.every(url => url.startsWith("https://api.revenuecat.com/v2/projects/"))).toBe(true);
+  });
   it("looks a moved purchase up by its Play order, whoever holds it, and acts only on the same purchase refunded", async () => {
     const ask: BundleAsk = { id: "rc_5", bundle: "pinch", order: "GPA.0000-rc_5" };
     const list = (...items: unknown[]) => async () => ({ ok: true as const, status: 200, value: { object: "list", items, next_page: null } });

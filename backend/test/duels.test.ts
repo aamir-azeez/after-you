@@ -372,6 +372,9 @@ describe("give up", () => {
     const close = () => call(`/v2/rooms/${room.room_id}`, "DELETE", a1);
     const refused = await close();
     expect([refused.status, await errorCode(refused)]).toEqual([409, "duel_room_open"]);
+    // Duels switched off: the run is only paused, so its room stays.
+    const off = await call(`/v2/rooms/${room.room_id}`, "DELETE", a1, undefined, NO_DUELS);
+    expect([off.status, await errorCode(off)]).toEqual([409, "duel_room_open"]);
     // The duel over (the other pip gives up), the room closes as any other.
     await ok(call(`/v1/duels/${RELAY}/${duel.duel_id}/give-up`, "POST", b1, { schema_version: 1 }));
     await ok(close());
@@ -884,6 +887,23 @@ describe("payout receipts on an ended duel", () => {
     expect((await counted(a1, duel)).calls).toEqual(LATER);
     expect(await balanceOf(a1)).toBe(before + 250);
     expect(await lines(a1)).toEqual([["duelwin:" + duel.duel_id, 250]]);
+  }, 60_000);
+
+  it("keep an unpaid win past its shown time until a lobby read pays it, once", async () => {
+    const { a1, duel } = await ended();
+    const before = await balanceOf(a1);
+    await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(duel.board), async (_, ctx) => {
+      const data = JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM duels WHERE duel_id=?", duel.duel_id).one().data) as { result: { decided_ms: number } };
+      data.result.decided_ms -= 8 * DAY;
+      ctx.storage.sql.exec("UPDATE duels SET data=? WHERE duel_id=?", JSON.stringify(data), duel.duel_id);
+    });
+    const down = faulty(env, "PLAYERS", "creditDuelWin", async () => { throw new Error("wallet unreachable"); });
+    await ok(call("/v1/duels", "GET", a1, undefined, ON, {}, down));
+    expect(await balanceOf(a1)).toBe(before);
+    expect((await lobby(a1)).duels.map(view => view.duel_id)).toContain(duel.duel_id);
+    expect(await balanceOf(a1)).toBe(before + 250);
+    expect((await lobby(a1)).duels.map(view => view.duel_id)).not.toContain(duel.duel_id);
+    expect(await balanceOf(a1)).toBe(before + 250);
   }, 60_000);
 
   it("keep no receipt when the wallet failed, so the next read pays", async () => {

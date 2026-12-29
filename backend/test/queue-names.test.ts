@@ -6,7 +6,7 @@ import { RELAY_FLAG } from "./relay-chain";
 import { boardKeys } from "../src/leaderboards/boards";
 import { forgetViews } from "../src/leaderboards/view-cache";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
-import { DISPLAY_NAMES_HEADER } from "../src/display-names";
+import { DISPLAY_NAMES_HEADER, hideName } from "../src/display-names";
 import { ensureTables } from "../src/lazy-storage";
 import { POLLEN_CLIENT, configJson } from "./config";
 
@@ -94,6 +94,15 @@ describe("names in a queue match", () => {
     for (const [seen, other] of [[seenA, b], [seenB, a]] as const) {
       for (const text of [JSON.stringify(seen.card), seen.room, seen.list]) expect(text).not.toContain(other.player_id);
     }
+  });
+
+  it("a name hidden by reports leaves a match card made before the hide", async () => {
+    const [a, b] = [await player("Juniper"), await player("Kite")];
+    const [seenA] = await friendRoom(a, b);
+    expect(seenA.card.partner_name).toBe("Kite");
+    await hideName(Object.assign({ ...env }, ON) as Env, b.player_id, Date.now(), false);
+    expect((await card(a, "friend")).partner_name).toBeUndefined();
+    expect((await card(b, "friend")).partner_name).toBe("Juniper");
   });
 
   it("a stranger who set no name has none shown", async () => {

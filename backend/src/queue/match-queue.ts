@@ -314,7 +314,7 @@ export class MatchQueue extends DurableObject<Env> {
    * The best group for the freshest look, claimed under a lease, or null when nobody can meet. A claim whose lease ran
    * out comes first, again with its own id (tries counted; past QUEUE_RULES.tries it comes back `exhausted`).
    */
-  claim(mode: QueueMode, now: number): QueueProposal | null {
+  claim(mode: QueueMode, now: number, shut: readonly string[] = []): QueueProposal | null {
     this.tidy(now);
     for (const match of this.matches.values()) {
       if (match.state !== "proposed" || match.lease_until > now) continue;
@@ -332,7 +332,8 @@ export class MatchQueue extends DurableObject<Env> {
     }
     const score = (entry: QueueEntry) => now - entry.joined_at + (entry.fj ? QUEUE_RULES.fj_bonus_ms : 0)
       + (entry.last_seen !== undefined && now - entry.last_seen < QUEUE_RULES.online_window_ms ? QUEUE_RULES.online_bonus_ms : 0);
-    const candidate = (entry: QueueEntry): Candidate => ({ entry_id: entry.entry_id, players: entry.players, boards: entry.boards, score: score(entry) });
+    // A level that cannot be created now (`shut`) is matched by nobody; its entries wait, or meet on another.
+    const candidate = (entry: QueueEntry): Candidate => ({ entry_id: entry.entry_id, players: entry.players, boards: entry.boards.filter(board => !shut.includes(board)), score: score(entry) });
     const cost = (a: readonly string[], b: readonly string[]) => {
       let total = 0;
       for (const one of a) for (const other of b) if ((this.recent.get(one)?.[other] ?? 0) > now - QUEUE_RULES.recent_ms) total += QUEUE_RULES.recent_penalty_ms;
@@ -348,7 +349,7 @@ export class MatchQueue extends DurableObject<Env> {
       const group = bestGroup(candidate(anchor), candidates, seatsOf(mode), cost, blocked, QUEUE_RULES.candidates);
       if (!group) { this.fresh.delete(anchor.entry_id); continue; }
       const chosen = group.map(each => this.entries.get(each.entry_id)!);
-      const matchId = hex(16), board = pickBoard(sharedBoards(chosen), matchId);
+      const matchId = hex(16), board = pickBoard(sharedBoards(group), matchId);
       if (!board) { this.fresh.delete(anchor.entry_id); continue; }
       // Friend rooms: the newest join (whose queue tap made the match, so is online now) hosts and plays first. Duels: two sides of two.
       const players = mode === "duel" ? duelSeats(chosen) : [...chosen].sort((a, b) => b.joined_at - a.joined_at || (a.entry_id < b.entry_id ? -1 : 1)).flatMap(entry => entry.players);
@@ -479,6 +480,14 @@ export class MatchQueue extends DurableObject<Env> {
   }
 
   // --- Account deletion ---
+
+  /** A name gone from view (display-names.ts clearRooms): matches already made drop the copy their card shows. */
+  unname(player: string): void {
+    for (const match of this.matches.values()) {
+      const seat = match.players.indexOf(player);
+      if (match.state === "matched" && seat >= 0 && match.labels?.[seat]) this.putMatch({ ...match, labels: match.labels.map((label, index) => index === seat ? null : label) });
+    }
+  }
 
   /**
    * A deleted account (Player.finalizeErasure): its id leaves every row. A claim still proposed is left to release(),

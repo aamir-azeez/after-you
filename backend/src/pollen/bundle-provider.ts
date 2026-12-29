@@ -17,8 +17,9 @@ import type { ProviderFetch } from "./grant-provider";
  * Sandbox counts for every player, every time (owner, 2026-11-14: testers are trusted): only the developer can make a
  * sandbox buyer (a Play Console license tester, App Store sandbox, TestFlight and App Review). Test Store (the GitHub
  * APK), promotional and any other product mint nothing: their store never matches a bundle product's store.
- * Each read is two list requests made at once, production and sandbox (one list each, so neither fills the other's
- * page of 100); one list holds both stores, so the App Store adds no request. A sandbox purchase carries `sandbox`,
+ * Each read is two lists asked at once, production and sandbox (one list each, so neither fills the other's
+ * page of 100), one request each unless a list runs on: then up to MAX_BUNDLE_PAGES pages of it are read, and a
+ * longer list is refused. One list holds both stores, so the App Store adds no request. A sandbox purchase carries `sandbox`,
  * so its paid line keeps the mark and the refund check looks it up in sandbox.
  * Each counted purchase carries its reference (`order`, claims.ts bundleRef): the Play order, or "appstore:" and the
  * App Store transaction id. A purchase without one is never paid (bundle-settle.ts pays by reference); it can only
@@ -85,13 +86,39 @@ export function project(env: ServerVars): { base: string; key: string } | null {
   const id = serverConfig(env).revenuecat.project_id ?? "", key = env.REVENUECAT_SECRET_KEY;
   return key && PROJECT_PATTERN.test(id) ? { base: `https://api.revenuecat.com/v2/projects/${encodeURIComponent(id)}`, key } : null;
 }
-/** A whole list's items, [] for 404, or the reason it cannot be trusted. */
-function listItems(result: ProviderResult): unknown[] | string {
+/** One page of a list and what it says comes after it, none for 404, or the reason it cannot be trusted. */
+function listPage(result: ProviderResult): { items: unknown[]; next: unknown } | string {
   if (!result.ok) return result.reason;
-  if (result.status === 404) return [];
+  if (result.status === 404) return { items: [], next: null };
   const value = result.value;
   if (!isObject(value) || value.object !== "list" || !Array.isArray(value.items) || value.items.length > 100) return "provider_invalid_list";
-  return value.next_page ? "provider_incomplete_list" : value.items;
+  return { items: value.items, next: value.next_page };
+}
+/** A whole one-page list's items, [] for 404, or the reason it cannot be trusted. */
+function listItems(result: ProviderResult): unknown[] | string {
+  const page = listPage(result);
+  return typeof page === "string" ? page : page.next ? "provider_incomplete_list" : page.items;
+}
+/** The pages of one environment's purchase list a read follows: each is a request and Worker CPU (Free plan). */
+export const MAX_BUNDLE_PAGES = 3;
+/** `next_page`'s cursor, "" without one. Only the cursor is taken: the key is never sent to an address an answer names. */
+function cursorOf(next: unknown): string {
+  try { return typeof next === "string" ? new URL(next, "https://api.revenuecat.com").searchParams.get("starting_after") ?? "" : ""; } catch { return ""; }
+}
+/** A list's items across its pages, or the reason it cannot be trusted (one longer than MAX_BUNDLE_PAGES included). */
+async function allItems(url: string, key: string, request: ProviderFetch): Promise<unknown[] | string> {
+  const items: unknown[] = [];
+  let at = url;
+  for (let count = 0; count < MAX_BUNDLE_PAGES; count++) {
+    const page = listPage(await request(at, key));
+    if (typeof page === "string") return page;
+    items.push(...page.items);
+    if (!page.next) return items;
+    const cursor = cursorOf(page.next);
+    if (!cursor) break;
+    at = `${url}&starting_after=${encodeURIComponent(cursor)}`;
+  }
+  return "provider_incomplete_list";
 }
 
 /** Oldest first, ties by RevenueCat id. */
@@ -102,12 +129,14 @@ export async function readBundles(playerId: string, env: ServerVars, request: Pr
   const products = bundleProducts(), at = project(env);
   if (at === null) return { ok: false, reason: "unconfigured" };
   const lists = await Promise.all(ENVIRONMENTS.map(async environment =>
-    ({ environment, items: listItems(await request(`${at.base}/customers/${encodeURIComponent(playerId)}/purchases?environment=${environment}&limit=100`, at.key)) })));
-  const purchases: BundlePurchase[] = [];
+    ({ environment, items: await allItems(`${at.base}/customers/${encodeURIComponent(playerId)}/purchases?environment=${environment}&limit=100`, at.key, request) })));
+  // By id: a list that moved between two pages may show a purchase twice.
+  const found = new Map<string, BundlePurchase>();
   for (const { environment, items } of lists) {
     if (typeof items === "string") return { ok: false, reason: items };
-    for (const item of items) { const each = bundlePurchase(item, products, environment); if (each) purchases.push(each); }
+    for (const item of items) { const each = bundlePurchase(item, products, environment); if (each) found.set(each.id, each); }
   }
+  const purchases = [...found.values()];
   purchases.sort(byPurchaseTime);
   return { ok: true, purchases };
 }
