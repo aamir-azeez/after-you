@@ -144,7 +144,7 @@ class Guide extends Control:
 		draw_colored_polygon(PackedVector2Array([Vector2(PLANK_LEFT + 4.0, 88), Vector2(PLANK_LEFT + 4.0, 130), Vector2(PLANK_LEFT - 28.0, 120)]), TAIL_WOOD)
 
 ## One pip's answer: its words on a plank over it, the personality's name under it, ringed while it is the one picked.
-class Answer extends Button:
+class Answer extends "res://presentation/kit/tap_button.gd":
 	const PLANK_HIGH := 86.0
 	const PIP_TOP := 100.0
 	const PIP_HIGH := 112.0
