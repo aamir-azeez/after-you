@@ -138,6 +138,24 @@ const LEANS := deg_to_rad(40.0)
 const AIM_ROUND := ROUND + [60.0, 70.0, 80.0, 90.0, 105.0]
 const AIM_MOMENT_TURNS := MOMENT_TURNS + [80.0, 95.0, 110.0]
 const AIM_WORTH := deg_to_rad(15.0)
+## How many times as tall as a film's standing view the views are that go out from it (_out_to()).
+const OUT_TO := [1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0]
+## The room (m) such a view leaves to each side of whom it takes in.
+const OUT_MARGIN := 1.5
+## An action that asks for it (talk_actions.gd "behind"), aimed at somebody farther off than this (m), is seen from behind whoever does it (_from_behind()): with this
+## lens, the doer this share of the screen's height, or no wider than that share of its width, its feet there (-1 to 1 across
+## and up) and they so far across and up, from as high as puts them there: the first with nothing in the way.
+const FAR := 8.0
+const BEHIND_LENS := 22.0
+const BEHIND_HIGH := 0.46
+const BEHIND_WIDE := 0.34
+const BEHIND_AT := Vector2(-0.4, -0.38)
+const BEHIND_THEM := [0.15, 0.32, 0.0, 0.5]
+const BEHIND_THEIR_UP := [0.4, 0.25, 0.55, 0.1]
+## Where something stands in the way that close, it goes this many times as far back.
+const BEHIND_BACK := [1.0, 1.35, 1.8]
+## Two it is aimed at stand at least this far (m) apart across the way to them, one stepping aside for it.
+const PART := 1.0
 ## What a radian of turn weighs against the other things that choose a big moment's view (_moment_view()).
 const AIM_TURN_COST := 300.0
 
@@ -155,6 +173,14 @@ var listeners: Array = []
 ## How much of the screen's top the bar of a scene the talk is had in covers (a share).
 var under_bar := 0.0
 var _lens: Camera3D
+## The camera of a view a film left standing, while the talk's own has gone out from it for an action aimed at a pip it
+## does not show (_out_to()); _returning as it is on its way back to hand over again.
+var _left: Camera3D
+var _returning := false
+## The view from behind whoever aims at somebody far off, while the talk is on it, who that is, and the view it came from.
+var _behind_view := {}
+var _doer := ""
+var _behind_from := {}
 var _own: Camera3D
 var _figures := {}
 ## Every pip and character standing here, speaking or not.
@@ -565,14 +591,14 @@ func _beside_sticker(view: Dictionary, stands: Array) -> Dictionary:
 func _sticker() -> Rect2:
 	var wide := _aspect() * 720.0
 	var grown := minf(wide / View.BOX.x, 1.0)
-	var left := (View.Panel_.LEFT - 48.0 + STICKER_EDGE - View.BOX.x * 0.5) * grown * 2.0 / wide
+	var left := (View.Panel_.STICKER_LEFT + STICKER_EDGE - View.BOX.x * 0.5) * grown * 2.0 / wide
 	var top := (View.Panel_.BOTTOM + 14.0 + View.Panel_.STICKER - STICKER_EDGE) * grown / 360.0
 	return Rect2(left, -1.0, (View.Panel_.STICKER - 2.0 * STICKER_EDGE) * grown * 2.0 / wide, top)
 
 ## Where the panel's sticker ends, as a part of the screen's width (talk_view.gd _fit()).
 func _past_sticker() -> float:
 	var grown := minf(_aspect() * 720.0 / View.BOX.x, 1.0)
-	return 0.5 + (View.Panel_.LEFT - 48.0 + View.Panel_.STICKER - View.BOX.x * 0.5) * grown / (_aspect() * 720.0)
+	return 0.5 + (View.Panel_.STICKER_LEFT + View.Panel_.STICKER - View.BOX.x * 0.5) * grown / (_aspect() * 720.0)
 
 func _aspect() -> float:
 	var room: Vector2 = world.get_viewport().get_visible_rect().size
@@ -619,10 +645,14 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 	_close_up = false
 	_look_back()
 	var ids := _here(id)
+	if _from_behind(ids):
+		_lines += 1
+		return 0.0
 	var spread := _spot(ids[0]).distance_to(_spot(ids[1])) if ids.size() > 1 else 0.0
 	# Two too far apart to be close to both stay in the view of the talk, and the panel says it.
 	if not moment or spread > TOGETHER:
-		if not ids.is_empty() and _elsewhere.has(ids[0]): _to(_over_there(ids[0]), CLOSE_IN)
+		if _out_to(ids): pass
+		elif not ids.is_empty() and _elsewhere.has(ids[0]): _to(_over_there(ids[0]), CLOSE_IN)
 		elif _lens != null: _look_round(other and not silent and not ids.is_empty(), calm)
 		_lines += 1
 		return 0.0
@@ -674,6 +704,191 @@ func _misses(view: Dictionary, ids: Array) -> float:
 
 static func _yaw_to(from: Vector3, to: Vector3) -> float:
 	return atan2(to.x - from.x, to.z - from.z)
+
+## The camera of the view a film left standing, which the talk is told over; null when there is none.
+func _standing() -> Camera3D:
+	if not is_instance_valid(world) or not world.is_inside_tree(): return null
+	var film: Camera3D = _left if is_instance_valid(_left) else world.get_viewport().get_camera_3d()
+	if not is_instance_valid(film) or film == _lens or film == _own or film.projection != Camera3D.PROJECTION_ORTHOGONAL: return null
+	return film
+
+## The talk's camera goes out from `film` to `view`, and hands back to it later (_come_back()).
+func _go_from(film: Camera3D, view: Dictionary) -> void:
+	var from := TalkCamera.of_ortho(film)
+	if _lens == null: world.set_meta(TalkCamera.FROM_META, {"view": from, "frame": Engine.get_process_frames()})
+	elif not is_instance_valid(_left): _lens.cut(from)
+	_left = film
+	_returning = false
+	_to(view, CLOSE_IN, true)
+	_lens.current = true
+
+## An action of `ids` that asks for it, aimed at somebody far off (FAR): the camera goes just behind and over whoever does it, which is big in
+## front, and looks across at them, so it is seen at whom. Back on the first line with no such action. False when there is
+## none, or nowhere behind shows both.
+func _from_behind(ids: Array) -> bool:
+	var view := {}
+	var doer := ""
+	var film := _standing()
+	for aim: Dictionary in aiming:
+		if not aim.get("behind", false) or not aim.id in ids or not _all.has(aim.id) or aim.ids.is_empty() or (film == null and _lens == null): continue
+		if aim.ids.all(func(each: String) -> bool: return _all.has(each) and _spot(aim.id).distance_to(_spot(each)) > FAR):
+			doer = aim.id
+			# The pip beside one that is aimed at is seen too, as in _out_to().
+			var them: Array = aim.ids.duplicate()
+			for each: String in ["p0", "p1"]:
+				if not each in them and _all.has(each) and aim.ids.any(func(id: String) -> bool: return _spot(id).distance_to(_spot(each)) <= TOGETHER): them.append(each)
+			_part(doer, them)
+			view = _over_shoulder(doer, them)
+			# Rather the one it is aimed at alone than from far off.
+			if view.is_empty() and them.size() > aim.ids.size(): view = _over_shoulder(doer, aim.ids)
+			break
+	if view.is_empty():
+		# A film's own view is gone back to by _out_to().
+		if not _behind_view.is_empty() and not is_instance_valid(_left) and not _behind_from.is_empty(): _to(_behind_from, CLOSE_IN, true)
+		_behind_view = {}
+		_doer = ""
+		return false
+	if _behind_view.is_empty(): _behind_from = _view if not _view.is_empty() or _own == null else _first_view()
+	_behind_view = view
+	_doer = doer
+	if film != null: _go_from(film, view)
+	else: _to(view, CLOSE_IN, true)
+	return true
+
+## Whether the talk is on, or on its way to, the view from behind whoever aims.
+func _behind_one() -> bool:
+	return not _behind_view.is_empty() and _view == _behind_view
+
+## Neither of `them` stands behind the other for `doer`: one takes a step aside, where there is floor for it, and goes back
+## as the talk closes.
+func _part(doer: String, them: Array) -> void:
+	if them.size() != 2 or not world.has_method("has_floor"): return
+	var middle := (_spot(them[0]) + _spot(them[1])) * 0.5
+	var way := Vector3(middle.x - _spot(doer).x, 0.0, middle.z - _spot(doer).z).normalized().cross(Vector3.UP)
+	var apart := (_spot(them[1]) - _spot(them[0])).dot(way)
+	if absf(apart) >= PART - 0.01: return
+	var side := 1.0 if apart >= 0.0 else -1.0
+	# Straight aside that far, else a little more or less, or a little nearer or farther, where something lies there.
+	var nearer := way.cross(Vector3.UP)
+	for along: float in [0.0, 0.5, -0.5]:
+		for much: float in [1.0, 1.25, 0.75, 1.5]:
+			for each: Array in [[them[1], side], [them[0], -side]]:
+				var id: String = each[0]
+				var to := _spot(id) + way * float(each[1]) * (PART - absf(apart)) * much + nearer * along
+				if not world.actor_targets.has(id) or not world.has_floor(to) or not stock.clear(to): continue
+				send_home(id, world.actor_targets[id])
+				_walk(id, to, 1.0)
+				return
+
+## How high (m) over a doer's feet, `near` ahead, an eye looks down on them `apart` radians below the far ones, `far` ahead and
+## `rise` higher; 0 when no height does.
+static func _over_by(near: float, far: float, rise: float, apart: float) -> float:
+	var low := 0.0
+	# Past this the two come together again.
+	var high := sqrt(near * far)
+	var between := func(up: float) -> float: return atan(up / near) - atan((up - rise) / far)
+	if between.call(high) < apart: return 0.0
+	for _step in 24:
+		var mid := (low + high) * 0.5
+		if between.call(mid) < apart: low = mid
+		else: high = mid
+	return high
+
+## [how far back, how far up they stand], the closest first.
+static func _behind_tries() -> Array:
+	var tries: Array = []
+	for back: float in BEHIND_BACK:
+		for up: float in BEHIND_THEIR_UP: tries.append([back, up])
+	return tries
+
+## The view from behind and above `doer` across to `them`, both whole over the panel with nothing before them and neither over
+## the other: {} when there is none.
+func _over_shoulder(doer: String, them: Array) -> Dictionary:
+	var aspect := _aspect()
+	var half := tan(deg_to_rad(BEHIND_LENS) * 0.5)
+	var foot := _spot(doer)
+	var tall := _tall(doer)
+	var closest := maxf(tall / (BEHIND_HIGH * 2.0 * half), _half(doer) / (BEHIND_WIDE * half * aspect))
+	var middle: Vector3 = them.reduce(func(sum: Vector3, id: String) -> Vector3: return sum + _spot(id) / them.size(), Vector3.ZERO)
+	var flat := Vector3(middle.x - foot.x, 0.0, middle.z - foot.z)
+	var clear := Rect2(-1.0 + 2.0 * IN_FROM.x, -1.0 + 2.0 * UNDER_PANEL, 2.0 - 4.0 * IN_FROM.x, 2.0 - 2.0 * (UNDER_PANEL + maxf(IN_FROM.y, under_bar)))
+	var everybody: Array = [doer] + them
+	for each: Array in _behind_tries():
+		var depth: float = closest * each[0]
+		var their_up: float = each[1]
+		var up := _over_by(depth, depth + flat.length(), middle.y - foot.y, atan(their_up * half) + atan(-BEHIND_AT.y * half))
+		if up <= 0.0: continue
+		for side: float in [1.0, -1.0]:
+			for across: float in BEHIND_THEM:
+				var pitch := atan(up / depth) - atan(-BEHIND_AT.y * half)
+				var beside := -BEHIND_AT.x * side * (depth * cos(pitch) + up * sin(pitch)) * half * aspect
+				var ahead := flat.normalized()
+				var eye := Vector3.ZERO
+				for _again in 4:
+					eye = foot - ahead * depth + ahead.cross(Vector3.UP) * beside + Vector3.UP * up
+					var to := Vector3(middle.x - eye.x, 0.0, middle.z - eye.z)
+					ahead = to.normalized().rotated(Vector3.UP, atan(across * side * half * aspect))
+				var look := ahead * cos(pitch) + Vector3.DOWN * sin(pitch)
+				var far := (middle - eye).dot(look)
+				var view := {"aim": eye + look * far, "yaw": atan2(-ahead.x, -ahead.z), "pitch": pitch, "tall": 2.0 * far * half, "fov": BEHIND_LENS}
+				var big := _on_screen(view, foot, tall, aspect, _half(doer))
+				if not clear.encloses(big): continue
+				if not them.all(func(id: String) -> bool:
+					var seen := _on_screen(view, _spot(id), _tall(id), aspect)
+					return clear.encloses(seen) and not big.intersects(seen)): continue
+				var pieces := _pieces_before([view], everybody, 0.1)
+				if _behind(view, [doer], pieces, BODY + FACE).is_empty() and _faces_covered(view, them, pieces).is_empty(): return view
+	return {}
+
+## An action of `ids` aimed at a pip that a film's standing view leaves out: the talk's camera goes out from that view until
+## it holds both, turned no farther than the pointing asks. It goes back on the first line with no such action, and as the
+## talk is over. False when the view stands as it is.
+func _out_to(ids: Array) -> bool:
+	var film := _standing()
+	if film == null: return false
+	var from := TalkCamera.of_ortho(film)
+	var both: Array = []
+	for aim: Dictionary in aiming:
+		if not aim.id in ids: continue
+		for each: String in aim.ids:
+			if each in ["p0", "p1"] and not Rect2(-1, -1, 2, 2).encloses(_on_screen(from, _spot(each), _tall(each), _aspect())):
+				for id: String in [aim.id, each]:
+					if not id in both: both.append(id)
+	# On its way back nothing else moves the camera.
+	# The pip beside one that is aimed at is not left cut in half at the edge.
+	for each: String in ["p0", "p1"]:
+		if not each in both and _all.has(each) and both.any(func(id: String) -> bool: return _spot(id).distance_to(_spot(each)) <= TOGETHER): both.append(each)
+	if both.is_empty():
+		_come_back()
+		return is_instance_valid(_left)
+	var view := _out_view(from, both, ids)
+	if view.is_empty(): return false
+	_go_from(film, view)
+	return true
+
+## The nearest view out from `from` that holds all of `both`, facing `doers` on to their targets, no face covered if it can.
+func _out_view(from: Dictionary, both: Array, doers: Array) -> Dictionary:
+	# In from the sides, clear of the screen's corners, and in the middle rather than where the film looked.
+	var marks: Array = _marks(both).map(func(mark: Array) -> Array: return [mark[0], mark[1], float(mark[2]) + OUT_MARGIN])
+	var middle: Vector3 = marks.reduce(func(sum: Vector3, mark: Array) -> Vector3: return sum + (mark[0] as Vector3) / marks.size(), Vector3.ZERO)
+	var first := {}
+	for back: float in OUT_TO:
+		var tries: Array = []
+		for turn: float in AIM_ROUND:
+			for side: float in ([1.0] if turn == 0.0 else [1.0, -1.0]):
+				var view := _holding(from.merged({"yaw": float(from.yaw) + deg_to_rad(turn * side), "tall": float(from.tall) * back}, true), middle, marks)
+				if not view.is_empty(): tries.append(view)
+		if tries.is_empty(): continue
+		var pieces := _pieces_before(tries, both)
+		for view: Dictionary in _best_aimed(tries, doers):
+			if first.is_empty(): first = view
+			if _faces_covered(view, both, pieces).is_empty(): return view
+	return first
+
+func _come_back() -> void:
+	if not is_instance_valid(_left) or _returning: return
+	_returning = true
+	_to(TalkCamera.of_ortho(_left), CLOSE_IN, true)
 
 ## The view of `id`, who speaks or does something too far off for the shared one: with whom it aims at in it when that one is near,
 ## and turned round only as far as that asks for.
@@ -1160,6 +1375,7 @@ func send_home(id: String, at: Vector3) -> void:
 
 ## The last beat of a talk: `seconds` on the view as it is, then `then`, once.
 func stay(seconds: float, then: Callable) -> void:
+	_come_back()
 	_stays = seconds
 	_stayed = 0.0
 	_after_stay = then
@@ -1228,6 +1444,10 @@ func _process(delta: float) -> void:
 		if at.distance_to(_walks[id].to) < 0.001:
 			_walks.erase(id)
 			_stepping.erase(id)
+	if _returning and is_instance_valid(_lens) and _lens.arrived():
+		_returning = false
+		if is_instance_valid(_left): _left.current = true
+		_left = null
 	if _leaving < 0.0:
 		if _glance_left > 0.0:
 			if _glance_left > delta: _glance_left -= delta
@@ -1264,6 +1484,8 @@ func _face() -> void:
 ## Where `id` at `from` turns to for `to`: as far away, and never so far round that its face is lost to the camera, also when
 ## that is one a film left standing (ending_player.gd "keeps").
 func seen_from(id: String, from: Vector3, to: Vector3, most: float = TURN) -> Vector3:
+	# Seen from behind, it is turned right to them.
+	if id == _doer and _behind_one(): return to
 	# In a big moment that shows whom it is at, too, its speaker goes on turned to them.
 	var turn := minf(most, TURN_CLOSE if _close_up and _speaker in [id, "both"] and aiming.is_empty() else TURN)
 	var away := to - from
@@ -1274,6 +1496,8 @@ func seen_from(id: String, from: Vector3, to: Vector3, most: float = TURN) -> Ve
 
 ## Where one who stands at `from` turns to for an action aimed at `to`: right there, or nearly, as far round as its face is still seen from the side.
 func aimed_at(from: Vector3, to: Vector3) -> Vector3:
+	# Seen from behind, it points right at them.
+	if _behind_one(): return to
 	var looking := world.get_viewport().get_camera_3d() if is_instance_valid(world) and world.is_inside_tree() else null
 	var eye := _ahead
 	if looking != null and looking != _lens and looking != _own: eye = float(TalkCamera.of_ortho(looking).yaw)

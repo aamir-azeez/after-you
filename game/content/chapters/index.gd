@@ -68,7 +68,8 @@ const OPTIONAL := {
 	## the ending. A save that fails still shows its card.
 	"saves_last_turn": false,
 	## Journey stages' {stage_id: {title, hint_a, hint_b}}, and optionally
-	## goal_a or goal_b: where that turn ends, shown on the goal card.
+	## goal_a or goal_b: where that turn ends, shown on the goal card, and ask_a or ask_b: the line Ask Elder tells a turn's
+	## hint from where it shows none for free.
 	"stage_copy": {},
 	## The text above a turn's hint, one per stage in stage order; a stage past
 	## the list has none.

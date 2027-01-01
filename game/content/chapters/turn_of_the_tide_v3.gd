@@ -21,8 +21,10 @@ const DATA := {
 		"set-the-tide": {
 			"title": PlayerCopy.TURN_OF_THE_TIDE_SET_TITLE,
 			"hint_a": PlayerCopy.TURN_OF_THE_TIDE_SET_HINT_A,
-			# Open turns have no bell to ring, so the later turns show no line; the goal's beacon marks the place.
+			# Open turns have no bell to ring, so the later turns show no free line; the goal's beacon marks the place. Ask
+			# Elder still has the story's steps for them.
 			"hint_b": "",
+			"ask_b": PlayerCopy.TURN_OF_THE_TIDE_SET_HINT_B,
 		},
 		"slack-water": {
 			"title": PlayerCopy.TURN_OF_THE_TIDE_SLACK_TITLE,

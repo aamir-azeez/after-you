@@ -862,6 +862,9 @@ func _room() -> void:
 	round_ = Room.turned(apart, yaw, pitch, post)
 	_check(post.call(round_) == 0 and Room.hidden(apart, round_, pitch).is_empty(), "With a post before a face it goes round until the face is clear, and hides nobody for it (%.0f)" % rad_to_deg(round_))
 	_same(Room.turned(apart, yaw, pitch, func(_to: float) -> int: return 1), yaw, "and stays where nothing is better")
+	# Two side by side as the camera sees them, a post before one face: going round the post would put one behind the other.
+	var beside := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(cos(yaw), 0, -sin(yaw)) * 0.73, 1.0]}
+	_same(Room.turned(beside, yaw, pitch, post), yaw, "A post before a face is better than one who talks buried behind the other")
 
 ## A big moment keeps its speaker's head under Skip and Pause and counts what stands in front of it; the small hint is no smaller
 ## than a turn's.

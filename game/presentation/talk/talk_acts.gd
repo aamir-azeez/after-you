@@ -76,7 +76,7 @@ func aims(acts: Array, speaker: String, to: String) -> Array:
 		for id: String in _asked(act, speaker):
 			var row := TalkActions.row(id, act.do)
 			var whom := _whom(act, row, speaker, to)
-			if TalkActions.aims(row) and whom != TalkActions.CAMERA and _stands(id) != null: found.append([id, whom])
+			if TalkActions.aims(row) and whom != TalkActions.CAMERA and _stands(id) != null: found.append([id, whom, row.get("behind", false)])
 	return found
 
 ## Who or what `act` is at: a tag's own word, else whoever they talk to, or for somebody else's action the speaker.

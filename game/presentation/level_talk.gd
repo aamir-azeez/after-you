@@ -881,7 +881,7 @@ func _others(id: String) -> Array:
 
 ## What the view of `line`, said by `id` to `to`, has to show for its aimed actions (talk_shot.gd aim_at()).
 func _aims(line: Dictionary, id: String, to: String) -> Array:
-	return acts.aims(_does(line), id, to).map(func(aim: Array) -> Dictionary: return _at_whom(aim[0], aim[1]).merged({"id": aim[0]})).filter(func(aim: Dictionary) -> bool: return not aim.each.is_empty())
+	return acts.aims(_does(line), id, to).map(func(aim: Array) -> Dictionary: return _at_whom(aim[0], aim[1]).merged({"id": aim[0], "behind": aim[2]})).filter(func(aim: Dictionary) -> bool: return not aim.each.is_empty())
 
 ## A point from `from` straight toward whoever looks: to where a near camera stands, or back along the way a level's looks.
 func _toward_player(from: Vector3) -> Vector3:

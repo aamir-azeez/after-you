@@ -271,6 +271,12 @@ static func stage_presentation(key: String, stage: Dictionary) -> Dictionary:
 				return {"title":str(stage.native.title),"hint_a":str(stage.native.hint_a),"hint_b":str(stage.native.hint_b)}
 	return stage
 
+## The line a turn's hint is told from (services/level_words.gd steps()): its hint line, or the one a turn with no free
+## line keeps for Ask Elder alone ("ask_a", "ask_b").
+static func ask_line(key: String, stage: Dictionary, role: String) -> String:
+	var shown := stage_presentation(key, stage)
+	return str(shown.get("ask_" + role, shown.get("hint_" + role, "")))
+
 static func previous_checkpoint(key: String, checkpoint: Dictionary) -> Dictionary:
 	# The caller must first replay-verify the checkpoint with this exact engine.
 	var proof: Variant = checkpoint.get("proof")
