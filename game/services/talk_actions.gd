@@ -16,6 +16,7 @@ extends RefCounted
 ##   "until"   while the clip is not made yet, the clip or the plain action (PLAIN) it plays instead
 ##   "turn_rate" how quickly it turns for it (a second), where it takes its time
 ##   "turn"    it turns to its target first, and the talk's camera comes round so that both are seen (talk_shot.gd AIMED)
+##   "behind"  of a "turn" at somebody far off: seen from just behind and over whoever does it (talk_shot.gd _from_behind())
 ##   "partly"  of a "turn": no farther than whoever talks does, for a nod or a wave, which are not aimed
 ##   "hold"    it stays in the last pose until the line is over
 ##   "round"   a pip turns all the way to its target, its back to the camera if that is where it is

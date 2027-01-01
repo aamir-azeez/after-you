@@ -142,7 +142,7 @@ const AIM_WORTH := deg_to_rad(15.0)
 const OUT_TO := [1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0]
 ## The room (m) such a view leaves to each side of whom it takes in.
 const OUT_MARGIN := 1.5
-## An action aimed at somebody farther off than this (m) is seen from behind whoever does it (_from_behind()): with this
+## An action that asks for it (talk_actions.gd "behind"), aimed at somebody farther off than this (m), is seen from behind whoever does it (_from_behind()): with this
 ## lens, the doer this share of the screen's height, or no wider than that share of its width, its feet there (-1 to 1 across
 ## and up) and they so far across; the camera so many of its heights over its feet, the first with nothing in the way.
 const FAR := 8.0
@@ -718,7 +718,7 @@ func _go_from(film: Camera3D, view: Dictionary) -> void:
 	_to(view, CLOSE_IN, true)
 	_lens.current = true
 
-## An action of `ids` aimed at somebody far off (FAR): the camera goes just behind and over whoever does it, which is big in
+## An action of `ids` that asks for it, aimed at somebody far off (FAR): the camera goes just behind and over whoever does it, which is big in
 ## front, and looks across at them, so it is seen at whom. Back on the first line with no such action. False when there is
 ## none, or nowhere behind shows both.
 func _from_behind(ids: Array) -> bool:
@@ -726,7 +726,7 @@ func _from_behind(ids: Array) -> bool:
 	var doer := ""
 	var film := _standing()
 	for aim: Dictionary in aiming:
-		if not aim.id in ids or not _all.has(aim.id) or aim.ids.is_empty() or (film == null and _lens == null): continue
+		if not aim.get("behind", false) or not aim.id in ids or not _all.has(aim.id) or aim.ids.is_empty() or (film == null and _lens == null): continue
 		if aim.ids.all(func(each: String) -> bool: return _all.has(each) and _spot(aim.id).distance_to(_spot(each)) > FAR):
 			doer = aim.id
 			view = _over_shoulder(doer, aim.ids)

@@ -180,6 +180,7 @@ func _out_from_a_kept_view(screen: Node, talk: RefCounted) -> void:
 ## Somebody aims at a pip far off, over a view a film left and in the middle of play: seen from just behind and above them,
 ## big in front, pointing right at the pip (talk_shot.gd _from_behind()).
 func _from_behind_a_far_aim(screen: Node, talk: RefCounted) -> void:
+	_check(["claw_snap", "claw_shake"].all(func(action: String) -> bool: return TalkActions.row("crab", action).get("behind", false)), "The crab's claw at somebody far off is seen from behind it")
 	var shot: Node = talk.shot
 	var pip: Node3D = screen.world.actors.p0
 	var elder: Node3D = screen.world.talkers.elder
@@ -198,7 +199,7 @@ func _from_behind_a_far_aim(screen: Node, talk: RefCounted) -> void:
 			screen.world.camera.current = true
 			shot._lens.current = true
 		var before: Dictionary = shot._view
-		shot.aim_at([{"id": "elder", "ids": ["p0"], "each": [pip.global_position]}], {"elder": elder})
+		shot.aim_at([{"id": "elder", "behind": true, "ids": ["p0"], "each": [pip.global_position]}], {"elder": elder})
 		shot.speak("elder", not filmed, "p0")
 		var view: Dictionary = shot._view
 		var eye: Vector3 = shot._lens.stands(view)
@@ -215,6 +216,13 @@ func _from_behind_a_far_aim(screen: Node, talk: RefCounted) -> void:
 			shot._process(0.1)
 			shot._lens._process(0.1)
 		_check(still.current if filmed else shot._view != view, "%s: the next line has its own view again (%s)" % [where, before.is_empty()])
+	# An action that does not ask for it keeps the views there were.
+	screen.world.camera.current = true
+	shot._lens.current = true
+	shot.aim_at([{"id": "elder", "ids": ["p0"], "each": [pip.global_position]}], {"elder": elder})
+	shot.speak("elder", false, "p0")
+	_check(shot._behind_view.is_empty(), "Only an action that asks for it is seen from behind")
+	shot.aim_at([], {})
 	screen.world.camera.current = true
 	shot._lens.current = true
 	pip.global_position = stood
