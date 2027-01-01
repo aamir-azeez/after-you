@@ -60,6 +60,13 @@ class FakeWorld:
 	func sound_is_own(anchor: String) -> bool:
 		return anchor == own
 
+## A FakeWorld that says when a place sound comes, as island_world.gd does.
+class TellingWorld:
+	extends FakeWorld
+	signal sound_places_changed
+	func has_sound_places() -> bool:
+		return not places.is_empty()
+
 var checks := 0
 var failures := 0
 
@@ -233,6 +240,25 @@ func _check_loops() -> void:
 	_check(_playing(probe) == 0, "The Sound slider at 0 stops them")
 	AudioMix.reset()
 	for node: Node in made: node.queue_free()
+	await process_frame
+	await _check_no_places()
+
+## A world with no place sound is not looked at again until it says one has come.
+func _check_no_places() -> void:
+	var world := TellingWorld.new()
+	root.add_child(world)
+	var probe := Probe.new()
+	probe.emitter_table[KEEPER] = KEEPER_SOUND
+	root.add_child(probe)
+	probe.listen_to(world)
+	_check(probe._place_check.is_stopped(), "Nothing to place, nothing to check on a timer")
+	world.places = [{"sound": KEEPER, "at": Vector3.ZERO, "stages": []}]
+	world.sound_places_changed.emit()
+	_check(not probe._place_check.is_stopped() and _voice(probe, KEEPER) != null, "A place sound that comes later is heard and watched")
+	probe.listen_to(null)
+	_check(not world.sound_places_changed.is_connected(probe._sync_places), "A world left behind is let go")
+	probe.queue_free()
+	world.queue_free()
 	await process_frame
 
 func _check_one_shots() -> void:

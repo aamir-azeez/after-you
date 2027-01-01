@@ -1605,13 +1605,22 @@ func mark_sound(anchor: String, node: Node3D) -> void:
 	sound_anchors[anchor] = node
 
 ## Looping sounds at places in the level (SoundCues.EMITTERS), from dressing props:
-## {sound, at (this world's space), stages}. The soundscape reads them as they stand.
+## {sound, at (this world's space), stages}. The soundscape reads them as they stand, and looks again only
+## while there are some, so it is told of each new one.
 var sound_places: Array[Dictionary] = []
+signal sound_places_changed
+
+func has_sound_places() -> bool:
+	return not sound_places.is_empty()
+
+func _add_sound_place(place: Dictionary) -> void:
+	sound_places.append(place)
+	sound_places_changed.emit()
 
 ## Notes the place sound of prop `spec` standing at `at`, when it has one.
 func place_sound(spec: Dictionary, at: Vector3) -> void:
 	var sound := str(spec.get("sound", ""))
-	if not sound.is_empty(): sound_places.append({"sound": sound, "at": at, "stages": spec.get("stages", [])})
+	if not sound.is_empty(): _add_sound_place({"sound": sound, "at": at, "stages": spec.get("stages", [])})
 
 ## A character's (Talker.at_work) is there only while it does what makes it.
 func sound_emitters() -> Array:
@@ -2523,7 +2532,7 @@ func _seat(id: String, spot: Dictionary) -> void:
 	talker.show_parts(spot.get("parts", {}))
 	talkers[id] = talker
 	if spot.has("does"): talker.rest(str(spot.does), spot.has("sound"))
-	if spot.has("sound"): sound_places.append({"sound": str(spot.sound), "at": (talker.get_parent() as Node3D).position + talker.position, "stages": [], "by": talker})
+	if spot.has("sound"): _add_sound_place({"sound": str(spot.sound), "at": (talker.get_parent() as Node3D).position + talker.position, "stages": [], "by": talker})
 
 ## Gives `talker` the thing called `thing`, built of kit/props.gd rows: a part of it like its model's own (show_parts()), and
 ## no prop of the stage's dressing. A part its model already calls that gives way to it: the thing is where that part was.

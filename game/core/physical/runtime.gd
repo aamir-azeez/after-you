@@ -932,15 +932,11 @@ func _rides(_surface: String) -> bool:
 func _holds_one(_surface: String) -> bool:
 	return false
 
-## All that _room_past's answer hangs on: both pips, the crossings open, the levers that open hatches,
-## the balls near enough to stand in the way round, and a facade's floors on their way.
+## All that _room_past's answer hangs on: both pips, the crossings open, the levers that open hatches
+## (no other lever, and no ball: a look past the other pip reads neither) and a facade's floors on their way.
 func _room_key(slot: String) -> Array:
-	var here := PipContact.at(_players[slot])
-	var balls: Array = []
-	for prop: Dictionary in level.get("props", []):
-		var ball: Dictionary = _mechanisms.props[prop.id]
-		if PipContact.near(_players[slot], ball, PipContact.ROOM_REACH_CM + int(prop.radius_cm)): balls.append([ball.x, ball.z, ball.height])
-	return [slot, _players[slot], _players[_other(slot)], _routes, _mechanisms.levers, balls, _moving_floors()]
+	var hatches: Array = level.get("drops", []).map(func(drop: Dictionary) -> bool: return bool(_mechanisms.levers.get(str(drop.get("requires_lever", "")), false)))
+	return [slot, _players[slot], _players[_other(slot)], _routes, hatches, _moving_floors()]
 
 ## Where a facade's floors that move stand now, as far as a pip could step onto or off them. None here.
 func _moving_floors() -> Array:

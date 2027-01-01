@@ -95,7 +95,7 @@ func _quality_before_load(viewport: SubViewport) -> void:
 		var torches: Array = world.find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.has_meta("torch"))
 		_check(torches.is_empty() != (key == WISHING_WELL) and torches.all(func(light: OmniLight3D) -> bool: return not light.visible), key + ": torches built on Low cast no light")
 		Policy.apply(world, {"graphics_quality": "balanced"})
-		_check(_fill_matches(world, "balanced") and torches.all(func(light: OmniLight3D) -> bool: return light.visible), key + ": Balanced brings back the bounce light and the lantern pools")
+		_check(_fill_matches(world, "balanced") and torches.all(func(light: OmniLight3D) -> bool: return light.visible), key + ": Balanced brings back the bounce light and the torch light pools")
 		viewport.remove_child(world)
 		world.free()
 

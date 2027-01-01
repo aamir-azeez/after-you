@@ -429,6 +429,8 @@ func listen_to(world: Node3D, place: String = "") -> void:
 		_world.mechanism_moving.disconnect(_on_mechanism_moving)
 	if is_instance_valid(_world) and _world.has_signal("sounded") and _world.sounded.is_connected(play_at):
 		_world.sounded.disconnect(play_at)
+	if is_instance_valid(_world) and _world.has_signal("sound_places_changed") and _world.sound_places_changed.is_connected(_sync_places):
+		_world.sound_places_changed.disconnect(_sync_places)
 	_world = world
 	idle_place = place
 	_motions.clear()
@@ -436,6 +438,8 @@ func listen_to(world: Node3D, place: String = "") -> void:
 		world.mechanism_moving.connect(_on_mechanism_moving)
 	if is_instance_valid(world) and world.has_signal("sounded"):
 		world.sounded.connect(play_at)
+	if is_instance_valid(world) and world.has_signal("sound_places_changed"):
+		world.sound_places_changed.connect(_sync_places)
 	_sync_loops()
 	_sync_music()
 	_sync_reverb()
@@ -991,7 +995,8 @@ func _sync_places() -> void:
 		if _place_wanted[index] == 1 or _place_names[index].is_empty(): continue
 		if instant: _stop_place(index)
 		else: _place_target[index] = SILENT_DB
-	var watch := not instant and is_instance_valid(_world) and _world.has_method("sound_emitters")
+	# A world with no place sound has nothing to look for; it says when one comes (listen_to).
+	var watch := not instant and is_instance_valid(_world) and _world.has_method("sound_emitters") and (not _world.has_method("has_sound_places") or _world.has_sound_places())
 	if _place_check.is_inside_tree():
 		if watch and _place_check.is_stopped(): _place_check.start()
 		elif not watch: _place_check.stop()

@@ -315,6 +315,15 @@ func _beside_a_lift() -> void:
 	var held: RefCounted = Bonk._stage("the-falls@1", level, 1, [4500, -500], "loft", [4700, -500])
 	held._decks["wheel"] = {"from": [5553, -350, 440], "done": 0, "ticks": 200}
 	_check(_hold(held, Bonk.EAST, 60) == ["bonk:into:p0"] and held._decks.has("wheel") and held.room_asks == 1, "Held against a friend while a lift travels it asks once (%d)" % held.room_asks)
+	# What the look past a friend never reads asks nothing again: a lever that opens no hatch, a ball.
+	var asked: Array = held._room_key("p0").duplicate(true)
+	held._mechanisms.levers["no-hatch"] = true
+	for ball: Dictionary in held._mechanisms.props.values(): ball.x = int(ball.x) + 10
+	_check(held._room_key("p0") == asked, "A lever with no hatch and a rolling ball keep the answer")
+	held.level = held.level.merged({"drops": [{"requires_lever": "no-hatch"}]}, true)
+	var open: Array = held._room_key("p0").duplicate(true)
+	held._mechanisms.levers["no-hatch"] = false
+	_check(held._room_key("p0") != open, "A lever that opens a hatch asks again")
 	for active: String in ["p0", "p1"]:
 		var rides: RefCounted = Bonk._stage("the-falls@1", level, 1, [5593, -300], "wheel-low", [5593, -300] if active == "p1" else [4700, -500], [], 0, "wheel-low" if active == "p1" else "loft")
 		if rides.active_slot != active: continue
