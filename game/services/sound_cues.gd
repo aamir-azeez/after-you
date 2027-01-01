@@ -489,6 +489,7 @@ const CUES := {
 	"cow_moo": {"clip": "res://assets/audio/moo.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	"egg_cluck": {"clip": "res://assets/audio/cluck.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	"knock": {"clip": "res://assets/audio/knock.wav", "range": Vector2(0.0, 0.0), "fixed": true},
+	"wardrobe_crash": {"clip": "res://assets/audio/wardrobe-crash.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	"whistle": {"clip": "res://assets/audio/whistle.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	"raspberry_1": {"clip": "res://assets/audio/raspberry-1.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	"raspberry_2": {"clip": "res://assets/audio/raspberry-2.wav", "range": Vector2(0.0, 0.0), "fixed": true},

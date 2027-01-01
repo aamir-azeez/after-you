@@ -15,6 +15,7 @@ const Feelings = preload("res://presentation/feelings.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
+const AudioMix = preload("res://services/audio_mix.gd")
 const PAGE_PATH := "res://presentation/wardrobe_page.gd"
 const MODE := "first_wardrobe"
 ## The player level each card asks on a first day, as the server sets them (backend/src/pollen/player-level.ts gates;
@@ -30,6 +31,12 @@ var _words := {}
 ## Which of Elder's hello lines is up; past the last, he asks.
 var _line := 0
 var _view := "you"
+## The first thing put on brings down everything else in there, once; Elder says his line when it is quiet
+## again, or at once with the sound off.
+const CRASH := "wardrobe_crash"
+const CRASH_SECONDS := 1.4
+var _crashed := false
+var _hush := 0.0
 ## When the main button last acted: it is Next, Wear and Done in turn, so a double tap must not reach the next one.
 var _acted_at := -TouchInput.SAME_TAP_MSEC
 
@@ -39,6 +46,7 @@ func _init(main: Node = null) -> void:
 
 func open() -> void:
 	_words = FirstWardrobe.words()
+	_crashed = _crashed or _worn()
 	host.mode = MODE
 	host._clear_overlay()
 	var settings: Dictionary = host.saves.data.settings
@@ -113,7 +121,10 @@ func _pick(mood: String) -> void:
 func _wear(on: bool) -> void:
 	var scope: Dictionary = host._names_scope()
 	if not AbilityState.shared().wear(str(scope.get("server", "")), str(scope.get("owner", "")), AbilityCatalog.SLEEP if on else ""): return
-	if host.soundscape != null: host.soundscape.play_fixed_cue("ui_ability_equip" if on else "ui_taken_off")
+	var crash := on and not _crashed
+	_crashed = _crashed or crash
+	_hush = CRASH_SECONDS if crash and AudioMix.volume(AudioMix.SFX_LEVEL) > 0.0 else 0.0
+	if host.soundscape != null: host.soundscape.play_fixed_cue(CRASH if crash else "ui_ability_equip" if on else "ui_taken_off")
 	_redraw()
 
 func _tab(tab: String) -> void:
@@ -139,7 +150,7 @@ func model() -> Dictionary:
 		"preview": Outfit.from({Outfit.BACK: Outfit.back_of(AbilityCatalog.SLEEP, 1)} if worn else {})}
 	if back:
 		if _view == "you": made.bubble = Personality.own(settings)
-		made.merge({"guide": (_words.worn if worn else _words.back).merged({"sounds": _words.sounds}), "pip_name": "",
+		made.merge({"guide": (_words.worn if worn else _words.back).merged({"sounds": _words.sounds, "after": _hush}), "pip_name": "",
 			"abilities_view": {"status": "", "entries": _cards(worn)},
 			"action": {"label": PlayerCopy.WARDROBE_DONE if worn else PlayerCopy.WARDROBE_WEAR, "lit": worn}})
 		return made
