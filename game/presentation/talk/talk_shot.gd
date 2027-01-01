@@ -140,6 +140,8 @@ const AIM_MOMENT_TURNS := MOMENT_TURNS + [80.0, 95.0, 110.0]
 const AIM_WORTH := deg_to_rad(15.0)
 ## How many times as tall as a film's standing view the views are that go out from it (_out_to()).
 const OUT_TO := [1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0]
+## The room (m) such a view leaves to each side of whom it takes in.
+const OUT_MARGIN := 1.5
 ## What a radian of turn weighs against the other things that choose a big moment's view (_moment_view()).
 const AIM_TURN_COST := 300.0
 
@@ -698,6 +700,9 @@ func _out_to(ids: Array) -> bool:
 				for id: String in [aim.id, each]:
 					if not id in both: both.append(id)
 	# On its way back nothing else moves the camera.
+	# The pip beside one that is aimed at is not left cut in half at the edge.
+	for each: String in ["p0", "p1"]:
+		if not each in both and _all.has(each) and both.any(func(id: String) -> bool: return _spot(id).distance_to(_spot(each)) <= TOGETHER): both.append(each)
 	if both.is_empty():
 		_come_back()
 		return is_instance_valid(_left)
@@ -713,13 +718,15 @@ func _out_to(ids: Array) -> bool:
 
 ## The nearest view out from `from` that holds all of `both`, facing `doers` on to their targets, no face covered if it can.
 func _out_view(from: Dictionary, both: Array, doers: Array) -> Dictionary:
-	var marks := _marks(both)
+	# In from the sides, clear of the screen's corners, and in the middle rather than where the film looked.
+	var marks: Array = _marks(both).map(func(mark: Array) -> Array: return [mark[0], mark[1], float(mark[2]) + OUT_MARGIN])
+	var middle: Vector3 = marks.reduce(func(sum: Vector3, mark: Array) -> Vector3: return sum + (mark[0] as Vector3) / marks.size(), Vector3.ZERO)
 	var first := {}
 	for back: float in OUT_TO:
 		var tries: Array = []
 		for turn: float in AIM_ROUND:
 			for side: float in ([1.0] if turn == 0.0 else [1.0, -1.0]):
-				var view := _holding(from.merged({"yaw": float(from.yaw) + deg_to_rad(turn * side), "tall": float(from.tall) * back}, true), from.aim, marks)
+				var view := _holding(from.merged({"yaw": float(from.yaw) + deg_to_rad(turn * side), "tall": float(from.tall) * back}, true), middle, marks)
 				if not view.is_empty(): tries.append(view)
 		if tries.is_empty(): continue
 		var pieces := _pieces_before(tries, both)
