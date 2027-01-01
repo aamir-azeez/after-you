@@ -996,7 +996,7 @@ func _sync_places() -> void:
 		if instant: _stop_place(index)
 		else: _place_target[index] = SILENT_DB
 	# A world with no place sound has nothing to look for; it says when one comes (listen_to).
-	var watch := not instant and is_instance_valid(_world) and _world.has_method("sound_emitters") and (not _world.has_method("has_sound_places") or _world.has_sound_places())
+	var watch: bool = not instant and is_instance_valid(_world) and _world.has_method("sound_emitters") and (not _world.has_method("has_sound_places") or _world.has_sound_places())
 	if _place_check.is_inside_tree():
 		if watch and _place_check.is_stopped(): _place_check.start()
 		elif not watch: _place_check.stop()
