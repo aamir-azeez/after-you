@@ -297,11 +297,10 @@ func _celebrate(run: Dictionary, view: Dictionary, line: Control) -> void:
 	# The room's own soundscape: Main's is quiet under it.
 	Soundscape.play_on(room, shown.cue())
 
-## View board from a room's celebration: the room and its result card stay;
-## the board opens as from Home once the player leaves the room, kept by the
-## pop-up as any View is (presentation/toast.gd when_free).
-func _view_board(board: String) -> void:
-	host.toast.when_free(host._view_leaderboard.bind(board), host.notification_flow.friends_ready)
+## View board from a room's celebration: the level's board opens over the room's
+## result card, the way that card's own Leaderboards button opens it.
+func _view_board(_board: String) -> void:
+	if is_instance_valid(host.relay_child): host.relay_child._open_leaderboard()
 
 ## Turns Forgiving catches off on this phone and in the open room; true when
 ## saved. A failed save says so, as Settings does.

@@ -84,6 +84,9 @@ class FakeRoom extends Node:
 	var soundscape := FakeSound.new()
 	var card := VBoxContainer.new()
 	var host: Node
+	## Times the end card's board was opened (relay_preview.gd _open_leaderboard).
+	var boards_opened := 0
+	func _open_leaderboard() -> void: boards_opened += 1
 	func _init() -> void:
 		ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(ui)
@@ -484,7 +487,7 @@ func _end_of_run_celebration() -> void:
 	Placings.use_shared(Placings.new(PLACINGS_PATH))
 	_check(Placings.shared().was_shown(OWNER, kept_entry), "shown survives a restart")
 	line.queue_free()
-	# View board keeps the room and its card; the board opens once the room is left.
+	# View board keeps the room and its card; the board opens over them.
 	_fresh_runs()
 	var view_room := "C3C3C3C3C3C3C3C3C3C3C3"
 	Client.shared(host.api, OWNER)._views.clear()
@@ -495,13 +498,7 @@ func _end_of_run_celebration() -> void:
 	_check(shown != null and shown.placing.rank == 1, "a run placing first celebrates")
 	if shown != null: shown.find_child("CelebrationViewBoard", true, false).pressed.emit()
 	await _frames(2)
-	_check(host.boards_viewed.is_empty() and host.relay_child == room and is_instance_valid(line) and line.is_inside_tree(), "View board never closes the room under its result card: %s" % [host.boards_viewed])
-	host.relay_child = null
-	await _frames(2)
-	_check(host.boards_viewed == [LIGHTHOUSE_BOARD], "and opens its board once the room is left: %s" % [host.boards_viewed])
-	await _frames(2)
-	_check(host.boards_viewed.size() == 1, "once")
-	host.relay_child = room
+	_check(room.boards_opened == 1 and host.boards_viewed.is_empty() and host.relay_child == room and is_instance_valid(line) and line.is_inside_tree(), "View board opens the board over the room and its result card: %d, %s" % [room.boards_opened, host.boards_viewed])
 	line.queue_free()
 	await _frames(1)
 	# A run already confirmed when the card reads its board: its row's names and Gold leaf.
