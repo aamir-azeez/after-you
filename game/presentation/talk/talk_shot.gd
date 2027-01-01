@@ -138,6 +138,8 @@ const LEANS := deg_to_rad(40.0)
 const AIM_ROUND := ROUND + [60.0, 70.0, 80.0, 90.0, 105.0]
 const AIM_MOMENT_TURNS := MOMENT_TURNS + [80.0, 95.0, 110.0]
 const AIM_WORTH := deg_to_rad(15.0)
+## How many times as tall as a film's standing view the views are that go out from it (_out_to()).
+const OUT_TO := [1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0]
 ## What a radian of turn weighs against the other things that choose a big moment's view (_moment_view()).
 const AIM_TURN_COST := 300.0
 
@@ -155,6 +157,10 @@ var listeners: Array = []
 ## How much of the screen's top the bar of a scene the talk is had in covers (a share).
 var under_bar := 0.0
 var _lens: Camera3D
+## The camera of a view a film left standing, while the talk's own has gone out from it for an action aimed at a pip it
+## does not show (_out_to()); _returning as it is on its way back to hand over again.
+var _left: Camera3D
+var _returning := false
 var _own: Camera3D
 var _figures := {}
 ## Every pip and character standing here, speaking or not.
@@ -622,7 +628,8 @@ func speak(id: String, moment: bool, to: String = "", aside: Vector3 = Vector3.I
 	var spread := _spot(ids[0]).distance_to(_spot(ids[1])) if ids.size() > 1 else 0.0
 	# Two too far apart to be close to both stay in the view of the talk, and the panel says it.
 	if not moment or spread > TOGETHER:
-		if not ids.is_empty() and _elsewhere.has(ids[0]): _to(_over_there(ids[0]), CLOSE_IN)
+		if _out_to(ids): pass
+		elif not ids.is_empty() and _elsewhere.has(ids[0]): _to(_over_there(ids[0]), CLOSE_IN)
 		elif _lens != null: _look_round(other and not silent and not ids.is_empty(), calm)
 		_lines += 1
 		return 0.0
@@ -674,6 +681,57 @@ func _misses(view: Dictionary, ids: Array) -> float:
 
 static func _yaw_to(from: Vector3, to: Vector3) -> float:
 	return atan2(to.x - from.x, to.z - from.z)
+
+## An action of `ids` aimed at a pip that a film's standing view leaves out: the talk's camera goes out from that view until
+## it holds both, turned no farther than the pointing asks. It goes back on the first line with no such action, and as the
+## talk is over. False when the view stands as it is.
+func _out_to(ids: Array) -> bool:
+	if not is_instance_valid(world) or not world.is_inside_tree(): return false
+	var film: Camera3D = _left if is_instance_valid(_left) else world.get_viewport().get_camera_3d()
+	if not is_instance_valid(film) or film == _lens or film == _own or film.projection != Camera3D.PROJECTION_ORTHOGONAL: return false
+	var from := TalkCamera.of_ortho(film)
+	var both: Array = []
+	for aim: Dictionary in aiming:
+		if not aim.id in ids: continue
+		for each: String in aim.ids:
+			if each in ["p0", "p1"] and not Rect2(-1, -1, 2, 2).encloses(_on_screen(from, _spot(each), _tall(each), _aspect())):
+				for id: String in [aim.id, each]:
+					if not id in both: both.append(id)
+	# On its way back nothing else moves the camera.
+	if both.is_empty():
+		_come_back()
+		return is_instance_valid(_left)
+	var view := _out_view(from, both, ids)
+	if view.is_empty(): return false
+	if _lens == null: world.set_meta(TalkCamera.FROM_META, {"view": from, "frame": Engine.get_process_frames()})
+	elif not is_instance_valid(_left): _lens.cut(from)
+	_left = film
+	_returning = false
+	_to(view, CLOSE_IN, true)
+	_lens.current = true
+	return true
+
+## The nearest view out from `from` that holds all of `both`, facing `doers` on to their targets, no face covered if it can.
+func _out_view(from: Dictionary, both: Array, doers: Array) -> Dictionary:
+	var marks := _marks(both)
+	var first := {}
+	for back: float in OUT_TO:
+		var tries: Array = []
+		for turn: float in AIM_ROUND:
+			for side: float in ([1.0] if turn == 0.0 else [1.0, -1.0]):
+				var view := _holding(from.merged({"yaw": float(from.yaw) + deg_to_rad(turn * side), "tall": float(from.tall) * back}, true), from.aim, marks)
+				if not view.is_empty(): tries.append(view)
+		if tries.is_empty(): continue
+		var pieces := _pieces_before(tries, both)
+		for view: Dictionary in _best_aimed(tries, doers):
+			if first.is_empty(): first = view
+			if _faces_covered(view, both, pieces).is_empty(): return view
+	return first
+
+func _come_back() -> void:
+	if not is_instance_valid(_left) or _returning: return
+	_returning = true
+	_to(TalkCamera.of_ortho(_left), CLOSE_IN, true)
 
 ## The view of `id`, who speaks or does something too far off for the shared one: with whom it aims at in it when that one is near,
 ## and turned round only as far as that asks for.
@@ -1160,6 +1218,7 @@ func send_home(id: String, at: Vector3) -> void:
 
 ## The last beat of a talk: `seconds` on the view as it is, then `then`, once.
 func stay(seconds: float, then: Callable) -> void:
+	_come_back()
 	_stays = seconds
 	_stayed = 0.0
 	_after_stay = then
@@ -1228,6 +1287,10 @@ func _process(delta: float) -> void:
 		if at.distance_to(_walks[id].to) < 0.001:
 			_walks.erase(id)
 			_stepping.erase(id)
+	if _returning and is_instance_valid(_lens) and _lens.arrived():
+		_returning = false
+		if is_instance_valid(_left): _left.current = true
+		_left = null
 	if _leaving < 0.0:
 		if _glance_left > 0.0:
 			if _glance_left > delta: _glance_left -= delta

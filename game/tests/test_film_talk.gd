@@ -77,6 +77,7 @@ func _level(reduced: bool) -> void:
 	var stood := [camera.transform, camera.size]
 	_check(talk.talking() and str(talk.run.line().get("id", "")) == "open.0", "It opens with its talk")
 	_check(not EndingPlayer.go_on(screen.world, GOES_ON), "With no view kept, a film that goes on from one is played")
+	_out_from_a_kept_view(screen, talk)
 	var kept := Camera3D.new()
 	screen.world.add_child(kept)
 	kept.set_meta("lens", kept)
@@ -147,6 +148,33 @@ func _level(reduced: bool) -> void:
 	root.remove_child(screen)
 	screen.free()
 	await process_frame
+
+## A film left its view where no pip is; somebody there points at one (talk_shot.gd _out_to()).
+func _out_from_a_kept_view(screen: Node, talk: RefCounted) -> void:
+	var shot: Node = talk.shot
+	var pip: Node3D = screen.world.actors.p0
+	var elder: Node3D = screen.world.talkers.elder
+	var still := Camera3D.new()
+	screen.world.add_child(still)
+	still.global_transform = screen.world.camera.global_transform
+	still.projection = Camera3D.PROJECTION_ORTHOGONAL
+	still.size = 2.5
+	still.global_position += still.global_basis.x * 14.0
+	still.current = true
+	var whole := func(view: Dictionary) -> bool: return [pip, elder].all(func(each: Node3D) -> bool: return Rect2(-1, -1, 2, 2).encloses(shot._on_screen(view, each.global_position, 1.0, shot._aspect())))
+	_check(not whole.call(shot._lens.of_ortho(still)), "The view a film left shows neither")
+	shot.aim_at([{"id": "elder", "ids": ["p0"], "each": [pip.global_position]}], {"elder": elder})
+	shot.speak("elder", false, "p0")
+	_check(shot._lens.current and whole.call(shot._view), "An action aimed at a pip it leaves out takes the view out to both")
+	shot.aim_at([], {})
+	shot.speak("elder", false, "p0")
+	for _step in 40:
+		shot._process(0.1)
+		shot._lens._process(0.1)
+	_check(still.current, "and the next line has the film's view again")
+	screen.world.camera.current = true
+	shot._lens.current = true
+	still.free()
 
 ## Asks for a sound picture as a talk's line does: [whether it is being heard].
 func _sound_picture(screen: Node) -> Array:
