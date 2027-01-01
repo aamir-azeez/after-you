@@ -150,8 +150,12 @@ const BEHIND_LENS := 22.0
 const BEHIND_HIGH := 0.46
 const BEHIND_WIDE := 0.34
 const BEHIND_AT := Vector2(-0.4, -0.38)
-const BEHIND_THEM := [0.15, 0.32, 0.0]
+const BEHIND_THEM := [0.15, 0.32, 0.0, 0.5]
 const BEHIND_THEIR_UP := [0.4, 0.25, 0.55, 0.1]
+## Where something stands in the way that close, it goes this many times as far back.
+const BEHIND_BACK := [1.0, 1.35, 1.8]
+## Two it is aimed at stand at least this far (m) apart across the way to them, one stepping aside for it.
+const PART := 1.0
 ## What a radian of turn weighs against the other things that choose a big moment's view (_moment_view()).
 const AIM_TURN_COST := 300.0
 
@@ -729,6 +733,7 @@ func _from_behind(ids: Array) -> bool:
 		if not aim.get("behind", false) or not aim.id in ids or not _all.has(aim.id) or aim.ids.is_empty() or (film == null and _lens == null): continue
 		if aim.ids.all(func(each: String) -> bool: return _all.has(each) and _spot(aim.id).distance_to(_spot(each)) > FAR):
 			doer = aim.id
+			_part(doer, aim.ids)
 			view = _over_shoulder(doer, aim.ids)
 			break
 	if view.is_empty():
@@ -748,6 +753,23 @@ func _from_behind(ids: Array) -> bool:
 func _behind_one() -> bool:
 	return not _behind_view.is_empty() and _view == _behind_view
 
+## Neither of `them` stands behind the other for `doer`: one takes a step aside, where there is floor for it, and goes back
+## as the talk closes.
+func _part(doer: String, them: Array) -> void:
+	if them.size() != 2 or not world.has_method("has_floor"): return
+	var middle := (_spot(them[0]) + _spot(them[1])) * 0.5
+	var way := Vector3(middle.x - _spot(doer).x, 0.0, middle.z - _spot(doer).z).normalized().cross(Vector3.UP)
+	var apart := (_spot(them[1]) - _spot(them[0])).dot(way)
+	if absf(apart) >= PART - 0.01: return
+	var side := 1.0 if apart >= 0.0 else -1.0
+	for each: Array in [[them[1], side], [them[0], -side]]:
+		var id: String = each[0]
+		var to := _spot(id) + way * float(each[1]) * (PART - absf(apart))
+		if not world.actor_targets.has(id) or not world.has_floor(to) or not stock.clear(to): continue
+		send_home(id, world.actor_targets[id])
+		_walk(id, to, 1.0)
+		return
+
 ## How high (m) over a doer's feet, `near` ahead, an eye looks down on them `apart` radians below the far ones, `far` ahead and
 ## `rise` higher; 0 when no height does.
 static func _over_by(near: float, far: float, rise: float, apart: float) -> float:
@@ -762,6 +784,13 @@ static func _over_by(near: float, far: float, rise: float, apart: float) -> floa
 		else: high = mid
 	return high
 
+## [how far back, how far up they stand], the closest first.
+static func _behind_tries() -> Array:
+	var tries: Array = []
+	for back: float in BEHIND_BACK:
+		for up: float in BEHIND_THEIR_UP: tries.append([back, up])
+	return tries
+
 ## The view from behind and above `doer` across to `them`, both whole over the panel with nothing before them and neither over
 ## the other: {} when there is none.
 func _over_shoulder(doer: String, them: Array) -> Dictionary:
@@ -769,12 +798,14 @@ func _over_shoulder(doer: String, them: Array) -> Dictionary:
 	var half := tan(deg_to_rad(BEHIND_LENS) * 0.5)
 	var foot := _spot(doer)
 	var tall := _tall(doer)
-	var depth := maxf(tall / (BEHIND_HIGH * 2.0 * half), _half(doer) / (BEHIND_WIDE * half * aspect))
+	var closest := maxf(tall / (BEHIND_HIGH * 2.0 * half), _half(doer) / (BEHIND_WIDE * half * aspect))
 	var middle: Vector3 = them.reduce(func(sum: Vector3, id: String) -> Vector3: return sum + _spot(id) / them.size(), Vector3.ZERO)
 	var flat := Vector3(middle.x - foot.x, 0.0, middle.z - foot.z)
 	var clear := Rect2(-1.0 + 2.0 * IN_FROM.x, -1.0 + 2.0 * UNDER_PANEL, 2.0 - 4.0 * IN_FROM.x, 2.0 - 2.0 * (UNDER_PANEL + maxf(IN_FROM.y, under_bar)))
 	var everybody: Array = [doer] + them
-	for their_up: float in BEHIND_THEIR_UP:
+	for each: Array in _behind_tries():
+		var depth: float = closest * each[0]
+		var their_up: float = each[1]
 		var up := _over_by(depth, depth + flat.length(), middle.y - foot.y, atan(their_up * half) + atan(-BEHIND_AT.y * half))
 		if up <= 0.0: continue
 		for side: float in [1.0, -1.0]:
