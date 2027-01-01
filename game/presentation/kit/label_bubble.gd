@@ -462,8 +462,15 @@ func set_lean(metres: float) -> void:
 	if not glide: _shown_lean = lean
 	_place()
 
+## The controls' `rects` in the order keep_above() reads them.
+static func lowest_first(rects: Array) -> Array:
+	var sorted := rects.duplicate()
+	sorted.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y > b.position.y)
+	return sorted
+
 ## Eases the body up off the screen's controls in `rects` (screen pixels) and the screen's foot, tail still on its
 ## anchor, and back once it is clear of them. One that would need a longer tail than MAX_TAIL stays. `weight` 1 snaps.
+## `rects` come lowest_first(), so rising off one control never lands on another.
 func keep_above(rects: Array, camera: Camera3D, weight: float) -> void:
 	var at := screen_rect(camera)
 	var tall := camera.get_viewport().get_visible_rect().size.y
@@ -473,10 +480,7 @@ func keep_above(rects: Array, camera: Camera3D, weight: float) -> void:
 	var foot := at.end.y
 	if at.has_area() and at.position.y < tall:
 		foot = minf(foot, tall - SCREEN_GAP)
-		# From the lowest up, so rising off one control never lands on another.
-		var below := rects.duplicate()
-		below.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y > b.position.y)
-		for rect: Rect2 in below:
+		for rect: Rect2 in rects:
 			if rect.get_center().y > tall * 0.5 and rect.intersects(Rect2(at.position.x, foot - at.size.y, at.size.x, at.size.y)): foot = rect.position.y - SCREEN_GAP
 	var need := (at.end.y - foot) / metre
 	if lift + need > max_lift(): need = 0.0

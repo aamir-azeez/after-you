@@ -48,6 +48,7 @@ const HIDES := 0.12
 ## The journey view (presentation/kit/label_bubble.gd VIEW); a bubble in a
 ## level with its own camera angle lays out on that (bubble.view).
 const VIEW := Vector3(3, 13, 10)
+var _ordered := false
 var checks := 0
 var failures := 0
 var _lifted := 0
@@ -139,6 +140,16 @@ func _camera_and_glide() -> void:
 	_check(is_zero_approx(bubble.dodge), "and comes back down when it is clear")
 	viewport.free()
 
+## The controls' rects are put in order once when they change, not by every tag on every frame.
+func _in_order(world: Node3D, label: String) -> void:
+	_ordered = true
+	world.hud_in_the_way = func() -> Array: return [Rect2(0, 100, 10, 10), Rect2(0, 500, 10, 10)]
+	world._advance_camera(DELTA)
+	var first: Array = world._in_way
+	world._advance_camera(DELTA)
+	_check(first.size() == 2 and (first[0] as Rect2).position.y == 500.0 and is_same(world._in_way, first), "%s: the controls are sorted once, lowest first (%s)" % [label, first])
+	world.hud_in_the_way = Callable()
+
 ## A world uses the bubble when its script, or any script it extends, names it.
 static func _uses_bubbles(script: Script) -> bool:
 	while script != null:
@@ -223,6 +234,7 @@ func _chapter(key: String) -> void:
 			bubble.set_bob(false)
 			bubble.set_lift(0.0)
 			_tips([bubble], "%s, settled again" % label)
+	if not _ordered and world._uses_scrolling_camera(): _in_order(world, key)
 	viewport.free()
 
 ## Journey bubbles bob from the world's own frame: within BOB_HEIGHT of where

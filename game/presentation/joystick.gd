@@ -33,6 +33,10 @@ func _ready() -> void:
 	custom_minimum_size=Vector2(HIT_SIZE,HIT_SIZE)
 	mouse_filter=Control.MOUSE_FILTER_STOP
 
+## Where the stick is drawn, on screen.
+func art_rect() -> Rect2:
+	return get_global_rect().grow(ART_RADIUS - HIT_SIZE * 0.5)
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and touch_id<0:

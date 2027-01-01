@@ -56,6 +56,9 @@ var _shown_controls: Dictionary = {}
 var _bubbles: Array = []
 ## () -> the rects of the play screen's controls (screen pixels), which a label bubble rises clear of; unset off that screen.
 var hud_in_the_way := Callable()
+## Its rects as last read, and lowest first (LabelBubble.keep_above): sorted again only when they change.
+var _in_way_read: Array = []
+var _in_way: Array = []
 ## The view bubbles are laid out on: the world's camera_from() (kit/view_fit.gd).
 var _view_from: Vector3:
 	get: return camera_from()
@@ -379,9 +382,12 @@ func _advance_camera(delta: float) -> void:
 	super._advance_camera(delta)
 	if not hud_in_the_way.is_valid() or not is_instance_valid(camera) or not _uses_scrolling_camera(): return
 	var rects: Array = hud_in_the_way.call()
+	if rects != _in_way_read:
+		_in_way_read = rects
+		_in_way = LabelBubble.lowest_first(rects)
 	var weight := 1.0 if reduced_motion else 1.0 - exp(-LabelBubble.GLIDE * delta)
 	for bubble: LabelBubble in _bubbles:
-		if is_instance_valid(bubble) and bubble.visible: bubble.keep_above(rects, camera, weight)
+		if is_instance_valid(bubble) and bubble.visible: bubble.keep_above(_in_way, camera, weight)
 
 func _frame_camera() -> void:
 	super._frame_camera()

@@ -8,10 +8,19 @@ const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
+const ChapterControls = preload("res://presentation/chapter_controls.gd")
+const PlayChatFlow = preload("res://presentation/play_chat_flow.gd")
 
 ## The owner's screenshot: 66 px of 1600x738 at the cutout edge.
 const SCREEN := Vector2i(1600, 738)
 const INSET := 66.0
+
+## The level screen as play_chat_flow.gd reads it.
+class PlayScreen extends Node:
+	var controls: ChapterControls
+	var hud: Control
+	var run_reactions: Control
+	var world: Node
 
 class FakeFriends extends "res://services/friends_client.gd":
 	func context() -> Dictionary: return {"base_url": "https://cutout.invalid", "player_id": "CUTOUTCUTOUTCUTOUTCUT1"}
@@ -48,11 +57,40 @@ func _run() -> void:
 	await _test_bleed_follows_ancestors()
 	await _test_watch()
 	await _test_screens()
+	await _test_play_tags()
 	SafeArea.simulate(Rect2())
 	for property: String in original: root.set(property, original[property])
 	await _frames()
 	print("AFTER YOU CUTOUT FULL BLEED: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
+
+## What a level's tags and chat bubbles dodge, with the HUD inset by a cutout, for either hand: screen places for the
+## world's tags, the HUD's own for the chat bubbles, the joystick (as drawn) and Jump among them.
+func _test_play_tags() -> void:
+	var native := root.get_screen_transform() * root.get_visible_rect()
+	for left_handed: bool in [false, true]:
+		SafeArea.simulate(Rect2(native.position + Vector2(INSET, 30), native.size - Vector2(INSET, 30)))
+		var screen := PlayScreen.new()
+		screen.controls = ChapterControls.new()
+		screen.controls.settings = {"left_handed": left_handed}
+		screen.add_child(screen.controls)
+		root.add_child(screen)
+		await _frames()
+		screen.hud = screen.controls.hud
+		screen.controls.show_jump(true)
+		await _frames()
+		var flow := PlayChatFlow.new(screen)
+		var hud: Control = screen.hud
+		var hand := "Left-handed" if left_handed else "Right-handed"
+		_check(hud.global_position.x > 1.0, "%s: the HUD is inset (%s)" % [hand, hud.global_position])
+		var tags: Array = flow.hud_in_the_way()
+		var bubbles: Array = flow.controls_in_the_way()
+		for part: Array in [["Pause", screen.controls.pause_button.get_global_rect()], ["Jump", screen.controls.jump_button.get_global_rect()], ["the joystick", screen.controls.stick.art_rect()]]:
+			var rect: Rect2 = part[1]
+			_check(rect in tags, "%s: a tag dodges %s where it is on screen (%s)" % [hand, part[0], rect])
+			_check(Rect2(rect.position - hud.global_position, rect.size) in bubbles, "%s: a chat bubble dodges %s in the HUD's space" % [hand, part[0]])
+		screen.free()
+		SafeArea.simulate(Rect2())
 
 ## Left, right and no cutout through the shared rect; the hook clears.
 func _test_rect_and_pad() -> void:

@@ -14,8 +14,9 @@ const DATA := {
 		{"do": "camera", "frame": ["carrier", "other"], "margin": 1.3, "orbit": 30, "time": 1.2},
 		{"do": "wait", "time": 1.6},
 		{"do": "talk", "id": "done"},
-		{"do": "camera", "frame": ["carrier", "other", [0.6, 0, 1.0]], "margin": 1.4, "time": 1.1},
-		{"do": "wait", "time": 1.1},
+		## Round past them, where they sit side by side and both faces show.
+		{"do": "camera", "frame": ["carrier", "other", [-0.6, 0, 1.6]], "margin": 1.4, "orbit": -130, "time": 1.8},
+		{"do": "wait", "time": 0.4},
 		{"do": "prop", "id": "stream", "act": "book", "for": 3},
 		{"do": "sound", "cue": "slosh"},
 		{"do": "wait", "time": 1.6},

@@ -53,16 +53,21 @@ func controls_in_the_way() -> Array:
 	if labels is Array and host.world.get("camera") is Camera3D:
 		for bubble: Variant in labels:
 			if is_instance_valid(bubble) and (bubble as Node3D).visible and bubble.has_method("screen_rect"): rects.append(bubble.screen_rect(host.world.camera))
-	return rects
+	var origin: Vector2 = host.hud.global_position
+	return rects.map(func(rect: Rect2) -> Rect2: return Rect2(rect.position - origin, rect.size))
 
-## The HUD's controls alone: what the world's own label bubbles rise clear of.
+## The HUD's controls alone, in screen pixels (a cutout insets the HUD): what the world's own label bubbles rise clear of.
 func hud_in_the_way() -> Array:
 	var rects: Array = []
-	for node: Variant in [host.controls.pause_button, host.controls.chat_button, host.controls.action_button, host.controls.finish_button, host.controls.ability_button, host.controls.fast_forward_button, host.controls.skip_wait_button, host.controls.turn_progress, host.controls.turn_line, host.controls.objective_panel, host.run_reactions,
+	for node: Variant in [host.controls.pause_button, host.controls.chat_button, host.controls.action_button, host.controls.finish_button, host.controls.ability_button, host.controls.jump_button, host.controls.fast_forward_button, host.controls.skip_wait_button, host.controls.turn_progress, host.controls.turn_line, host.controls.objective_panel, host.run_reactions,
 			# The title column at the top left.
 			host.controls.brand, host.controls.chapter_label, host.controls.try_pill, host.controls.redo_chip, host.controls.sunshine_pill, host.controls.wait_row]:
-		if is_instance_valid(node) and (node as Control).is_visible_in_tree(): rects.append(Rect2((node as Control).global_position - host.hud.global_position, (node as Control).size))
-	if _typed_game != null and _typed_game.is_open(): rects.append(Rect2(0, _typed_game.bar.top_edge(), host.hud.size.x, host.hud.size.y))
+		if is_instance_valid(node) and (node as Control).is_visible_in_tree(): rects.append((node as Control).get_global_rect())
+	# The joystick as drawn: its touch area reaches past it.
+	if is_instance_valid(host.controls.stick) and host.controls.stick.is_visible_in_tree(): rects.append(host.controls.stick.art_rect())
+	if _typed_game != null and _typed_game.is_open():
+		var bar: Control = _typed_game.bar
+		rects.append(Rect2(0, bar.global_position.y + bar.top_edge(), host.get_viewport().get_visible_rect().size.x, host.hud.size.y))
 	return rects
 
 ## Whether this turn is played live in a room that reads quick chat.
