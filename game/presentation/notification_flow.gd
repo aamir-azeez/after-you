@@ -387,6 +387,7 @@ func take_read(client: RefCounted) -> void:
 	notices.tell_left(owner, client.listed(), host.duels_flow.room_kind)
 	if host.duels_flow.supported():
 		for view: Dictionary in host.duels_flow.client().last_lobby().get("duels", []): ExpiredGames.tell_duel(owner, view)
+		host.duels_flow.hear_listed(client.listed())
 	notices.collect_invites(owner, client.duel_invites(), host._friend_display_name, host.mode == "home")
 	if client.request_rise: _friends_hint = true
 

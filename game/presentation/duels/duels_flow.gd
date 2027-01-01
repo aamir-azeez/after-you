@@ -564,6 +564,12 @@ static func _may_end(view: Dictionary) -> bool:
 func hear_over(duel_id: String) -> void:
 	if not _reading(): await _ask_over(duel_id, "")
 
+## The room list as just read (notification_flow.gd). After a restart no lobby is kept, so a duel that ended while the
+## app was closed would stay "your turn" until Duels is opened: a duel's room still listed as going asks once.
+func hear_listed(rooms: Array) -> void:
+	if not supported() or _reading() or not client().last_lobby().is_empty(): return
+	if rooms.any(func(room: Dictionary) -> bool: return str(room.get("status", "")) in ["your_turn", "waiting_for_their_turn", "waiting_for_friend"] and not room_kind(str(room.get("room_id", ""))).is_empty()): _ask_over("", "")
+
 ## A room just opened (Main._enter_online_relay). A duel's room asks about its own duel, kept lobby or not: it may
 ## have ended before this app instance heard of it. Watch replay of a duel already over stays in its room.
 func room_opened() -> void:

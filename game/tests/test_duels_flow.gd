@@ -1562,6 +1562,18 @@ func _other_pair(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	flow.room_opened()
 	_check(winner.watched == [bool(theirs.sides[0].finished)], "Watch replay starts them: %s" % [winner.watched])
 	flow._opening = {}
+	# After a restart no lobby is kept: a duel's room still listed as going asks for one, once.
+	_leave_room(main)
+	flow.client()._lobby = {}
+	api.requests.clear()
+	flow.hear_listed([{"room_id": "N".repeat(22), "status": "your_turn"}, {"room_id": room, "status": "completed"}])
+	await _frames(2)
+	_check(api.requests.is_empty(), "no duel room still going, no read: %s" % [api.requests])
+	flow.hear_listed([{"room_id": room, "status": "your_turn"}])
+	await _frames(4)
+	flow.hear_listed([{"room_id": room, "status": "your_turn"}])
+	await _frames(2)
+	_check(api.requests.size() == 1 and api.requests[0].slice(0, 2) == ["GET", "/v1/duels"], "a restarted app hears of the end from the room list: %s" % [api.requests])
 	_leave_room(main)
 	var quiet_view: Dictionary = made.call({}, "running")
 	quiet_view.updated_ms = now + 10
