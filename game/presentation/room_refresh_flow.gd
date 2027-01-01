@@ -36,6 +36,8 @@ var _suspended_manual_refresh: Dictionary = {}
 ## be redrawn (the phone unfocused or away, a sheet over it). The redraw waits
 ## for the next service pass on this same room.
 var _owed_redraw_context := ""
+## The waiting turn (room context and its key) the schedule already counts as failed once.
+var _failed_send := ""
 
 func _init(screen: Node) -> void:
 	host = screen
@@ -185,6 +187,7 @@ func service() -> void:
 		host._show_ready()
 		return
 	host.refresh_schedule.bind(room_context,now,poll_interval_ms())
+	_retry_waiting_turn(room_context, now)
 	update_sync_status(now)
 	if host.online_refresh_queued:
 		host.refresh_schedule.request_now(now)
@@ -233,6 +236,16 @@ func service() -> void:
 		_owe_redraw(source,room_context,shown_changed)
 		return
 	if shown_changed: host._show_ready()
+
+## A turn whose own send failed waits for a retry, not for the next calm poll of a healthy live connection.
+func _retry_waiting_turn(room_context: String, now: int) -> void:
+	if host.journey.last_error.is_empty() or host.refresh_schedule.busy() or host.online_session.busy(): return
+	var pending: Dictionary = host.journey.pending()
+	if pending.is_empty() or pending.get("held", false): return
+	var waiting := room_context + ":" + str(pending.body.idempotency_key)
+	if waiting == _failed_send: return
+	_failed_send = waiting
+	host.refresh_schedule.note_failed_send(now)
 
 func _owe_redraw(source: RefCounted, room_context: String, changed: bool) -> void:
 	if changed and host.is_inside_tree() and host.mode in POLL_MODES and host.journey == source and host.online_session != null and room_context == context(): _owed_redraw_context = room_context

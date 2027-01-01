@@ -48,6 +48,8 @@ func state(peer: String, family: String = "", room: String = "") -> String:
 		if not record.get("ok", false) or SafetyStore.suppressed_rooms.has(str(current.owner) + ":" + family + ":" + room): return HIDDEN
 		var kept: Dictionary = record.value
 		if kept.blocked_rooms.has(family + ":" + room) or peer in kept.blocked_players or kept.pending.get("room_id") == room: return HIDDEN
+	# Never read on this phone: nothing is offered until it is (Main reads it once).
+	if not roster.known(str(current.server), str(current.owner)): return HIDDEN
 	match roster.status(str(current.server), str(current.owner), peer):
 		"outgoing": return REQUESTED
 		"accepted", "incoming": return HIDDEN

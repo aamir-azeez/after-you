@@ -18,6 +18,7 @@ const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const HiddenNames = preload("res://services/hidden_names.gd")
 const OWNER := "HHHHHHHHHHHHHHHHHHHHHH"
 const PEER := "GGGGGGGGGGGGGGGGGGGGGG"
+const FriendRoster = preload("res://services/friend_roster.gd")
 
 class FlowHost extends Node:
 	var relay_session: RefCounted
@@ -51,8 +52,10 @@ class FriendsStub extends CanvasLayer:
 ## The friends list as the flow reads it, and the real name resolver (a friend's overview names and id).
 class ListClient extends RefCounted:
 	var rows: Array = []
+	## False: nothing read since the app started.
+	var read := true
 	func view() -> Dictionary:
-		return {"friends": rows}
+		return {"friends": rows} if read else {}
 
 class RealNicknames extends Nicknames:
 	var real: RefCounted
@@ -416,6 +419,21 @@ func _identity_everywhere() -> void:
 		await _settle(asked_page)
 		asked_page.free()
 	_check(flow.request_out("", true) and not flow.request_out("", false), "With no id, what this session sent decides")
+	# After a restart no list is read yet: the roster this phone kept says who is a friend, with no read.
+	var kept_roster: RefCounted = FriendRoster.new("user://friend-report-ui-roster-" + str(Time.get_ticks_usec()) + ".json")
+	FriendRoster.use_shared(kept_roster)
+	host.list.read = false
+	_check(not flow.link_known() and not flow.is_friend(PEER), "Never read: nothing is known about them")
+	var unknown_page: CanvasLayer = flow.show_profile_over(over, PEER, 70, PEER)
+	_check(not unknown_page.add_friend.is_valid(), "And no Add friend is offered")
+	unknown_page.free()
+	kept_roster.take_page(host.api.base_url, OWNER, {"friends": [row]})
+	_check(flow.link_known() and flow.is_friend(PEER), "A friend of long standing stays one after a restart")
+	var friend_page: CanvasLayer = flow.show_profile_over(over, PEER, 70, PEER)
+	_check(friend_page.is_friend, "Their overview says Friends")
+	friend_page.free()
+	host.list.read = true
+	FriendRoster.use_shared(null)
 	flow._asked_refs.clear()
 	var names: Array[String] = []
 	for friends: bool in [false, true]:

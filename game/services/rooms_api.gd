@@ -72,6 +72,8 @@ const ABILITY_SET_HEADER := "X-AfterYou-Ability-Set: %d" % AbilityCatalog.BACK_I
 ## turn, and hands the `typed_chat` beside the reply to TypedChat.
 const TypedChat = preload("res://services/typed_chat.gd")
 const TypedChatKeep = preload("res://services/typed_chat_keep.gd")
+## The code of a reply that carries none of the server's own.
+const NO_CODE := "connection_interrupted"
 static var typed_chat_supported := false
 var base_url := ""
 var player_id := ""
@@ -243,7 +245,11 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 		var pollen: Variant = JSON.parse_string(pollen_line)
 		if pollen is Dictionary: payload["pollen"] = pollen
 	var server_error: Variant=payload.get("error",{})
-	var code := str(server_error.get("code","connection_interrupted")) if server_error is Dictionary else "connection_interrupted"
+	var said: Variant = server_error.get("code") if server_error is Dictionary else null
+	var code: String = said if said is String and not said.is_empty() else NO_CODE
+	# Only an answer carrying one of our codes is the server refusing. A 4xx page of a firewall's or proxy's own says
+	# nothing about what was asked: it reads as no answer, so every caller tries again as after a lost connection.
+	if code == NO_CODE and status >= 400 and status < 500: status = 0
 	# A route refusing this build as too old: the app asks /v1/app-status again.
 	if status==426 and code=="client_update_required": update_required.emit()
 	if status==403 and code=="platform_required": platform_required.emit()

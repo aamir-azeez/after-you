@@ -5,7 +5,7 @@ extends RefCounted
 ## and View, which opens their profile. Both the duel result and Turn saved build it here, and only while the
 ## server has profiles on (the caller checks), so a build or server without them shows nothing new.
 ##
-## A person is {name, caption, look, friend, sent}; `add`(person) and `view`(person) are the caller's.
+## A person is {name, caption, look, friend, sent, known (optional)}; `add`(person) and `view`(person) are the caller's.
 ## A tap is taken once: Add friend holds until its answer (`add` returns true when asked, and a false
 ## answer lets it be tried again), and View holds for a moment, so a double tap opens one page.
 const Kit = preload("res://presentation/duels/duel_kit.gd")
@@ -58,7 +58,8 @@ static func _row(person: Dictionary, add: Callable, view: Callable) -> Control:
 	Kit.fitted(caption)
 	who.add_child(caption)
 	line.add_child(who)
-	line.add_child(_friend_button(person, add))
+	# No Add friend until it is known whether they are one already.
+	if bool(person.get("known", true)): line.add_child(_friend_button(person, add))
 	var open := Kit.button(PlayerCopy.PEOPLE_VIEW, Callable(), false, ROW_HEIGHT)
 	open.name = "PeopleView"
 	open.add_theme_font_size_override("font_size", 15)

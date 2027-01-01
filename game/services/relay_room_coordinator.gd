@@ -316,6 +316,10 @@ func bind_room(room_id: String) -> bool:
 			_old_room_unkept = true
 		if not value.is_empty():
 			_state = value.duplicate(true)
+			# 0.9.0 held a turn for good on any 4xx, a firewall's own page too (rooms_api.gd): such a turn goes again.
+			if not _state.pending.is_empty() and _state.pending.held and _state.pending.error_code == RoomsApi.NO_CODE:
+				_state.pending.held = false
+				_state.pending.error_code = ""
 			if _state.has(ABILITY_SET_KEY): _ability_set = AbilityCatalog.BACK_ITEMS_SET
 			partner_personality = _state.get(PERSONALITY_KEY)
 			_sync_chapter()

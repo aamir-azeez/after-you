@@ -17,7 +17,7 @@ class Probed extends RefCounted:
 		return {"guest_id": "x"}
 
 func scenarios() -> Array[Callable]:
-	return [_owed_finale_from_the_list, _too_many_requests, _review_during_the_chat_check, _ability_kept_by_a_left_room]
+	return [_firewall_page, _owed_finale_from_the_list, _too_many_requests, _review_during_the_chat_check, _ability_kept_by_a_left_room]
 
 func suite_name() -> String:
 	return "Online scenarios (fixes)"
@@ -70,6 +70,22 @@ func _owed_finale_from_the_list() -> void:
 	await h.step("finished rooms again", func(): h.press(watcher, "Completed"))
 	await h.step("they tap it again", func(): h.open_room_card(watcher, room))
 	h.check(h.current_room(watcher) != room, "a finale that has played leaves the room to its replay (%s)" % watcher.where())
+
+## A firewall's or proxy's own 4xx page carries none of the server's codes (here an answer with an empty code): it
+## is no refusal, so the turn waits and goes again by itself.
+func _firewall_page() -> void:
+	await _begin("turn met by a firewall page")
+	await h.step("host hosts", func(): h.host_room(host))
+	var room: String = h.current_room(host)
+	var path := "/v2/rooms/" + room + "/turns"
+	await h.step("the turn meets the page", func():
+		host.api.faults.append({"path": path, "kind": "status", "status": 403, "code": "", "count": 1})
+		await h.take_turn(host), [host])
+	var waiting: Dictionary = host.child().journey.pending()
+	h.check(not waiting.is_empty() and not waiting.held, "the turn waits, it is not refused (%s)" % str(waiting.get("error_code", "")))
+	h.check(h.server.accepted(room).is_empty(), "the server never saw it")
+	await h.step("time passes", func(): h.elapse(host, 6000))
+	h.check(h.server.accepted(room).size() == 1 and host.child().journey.pending().is_empty(), "it is sent again by itself within seconds (%d)" % h.server.accepted(room).size())
 
 ## Any scene will do: it is offered, and the test ends it before it plays.
 func _give_ending(device: Node) -> void:
