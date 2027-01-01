@@ -1,6 +1,6 @@
 import { checkRoutesAndLevers, openPhysicalRecording } from "./protocol-physical-recording";
-import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object } from "../protocol";
-import { boundedValue, exact } from "./protocol-bounds";
+import { ApiError, HASH_PATTERN, canonicalJson, digest, object } from "../protocol";
+import { boundedValue, exact, position } from "./protocol-bounds";
 import { openTurns, playedRules, sharedBall, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
 import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, letGoJoin, openAccepted, openBallProblem, openStageEnds, openTurnsProblem } from "./open-turns";
 import highV2Definition from "./high-and-low-v2.json";
@@ -52,7 +52,7 @@ export function adapter(definition: Definition, initial: ChapterCheckpoint, defi
   const opened = openPhysicalRecording(definition, key, 6, supported), { open, limits } = opened;
   /** A player or prop where it stands: inside a floor of the definition, at that floor's height, on a crossing only while it is latched. */
   function onSurface(value: unknown, routes: readonly unknown[], slot?: string): Record<string, unknown> {
-    const p = object(value), x = integer(p.x, -10_000, 10_000), z = integer(p.z, -10_000, 10_000), height = integer(p.height, 0, 10_000);
+    const p = object(value), { x, z, height } = position(p);
     const surface = [...definition.islands, ...definition.bridges, ...definition.stairs].find(surface => surface.id === p.surface_id);
     need(surface && x >= surface.rect_cm[0] && x <= surface.rect_cm[2] && z >= surface.rect_cm[1] && z <= surface.rect_cm[3], "checkpoint_surface_mismatch");
     need(!surface.owner_slot || surface.owner_slot === slot, "checkpoint_surface_mismatch");

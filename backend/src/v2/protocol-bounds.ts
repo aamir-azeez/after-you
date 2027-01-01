@@ -1,10 +1,16 @@
 import { MAX_PACKED_CHARS, PACKED_KEY } from "./recording-codec";
-import { ApiError } from "../protocol";
+import { ApiError, integer } from "../protocol";
 import { comfortRules } from "./chapter-types";
 
 export const MAX_RECORDING_BYTES = 49_152;
 export const MAX_CHECKPOINT_BYTES = 229_376;
 export const MAX_V2_BODY_BYTES = 327_680;
+/** How far (cm) from the origin any position may be: a kilometre, over seven times the farthest level. What a level has there is checked against its own floors. */
+export const MAX_POSITION_CM = 100_000;
+/** Where a pip or a thing stands, in whole cm: the one reader of a position a phone sends. */
+export function position(value: Record<string, unknown>): { x: number; z: number; height: number } {
+  return { x: integer(value.x, -MAX_POSITION_CM, MAX_POSITION_CM), z: integer(value.z, -MAX_POSITION_CM, MAX_POSITION_CM), height: integer(value.height, 0, MAX_POSITION_CM) };
+}
 export function exact(value: Record<string, unknown>, keys: readonly string[]): void {
   if (Object.keys(value).length !== keys.length || keys.some(key => !Object.hasOwn(value, key))) throw new ApiError(400, "unexpected_fields");
 }
