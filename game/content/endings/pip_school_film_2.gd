@@ -7,7 +7,7 @@ const SIZE := PipWhistle.WHISTLE_SIZE
 const HANG := PipWhistle.HANG_SIZE
 ## Where one floats by a pip once given, from its feet, z ahead: in front of its body on the side it looks to, lying flat
 ## so the whole of it stays under the face and reads as that pip's own. It runs from this end, its mouth, across the pip.
-const BEFORE := [-0.18, 0.3, 0.66]
+const BEFORE := [-0.02, 0.3, 0.6]
 ## How a blown one is turned ahead of the mouth (pip_school_film_3.gd), and how one lies while it floats, its side showing,
 ## both counted from the pip's back.
 const TURNED := [0, 144.5, -11.5]
@@ -15,8 +15,8 @@ const HUNG := [0, -151.4, 0]
 const LEFT := [1.0, -0.14, 5.5]
 const RIGHT := [2.26, -0.14, 5.5]
 ## The same places on the ground's own points.
-const BY_LEFT := [0.38, 0.16, 5.79]
-const BY_RIGHT := [1.58, 0.16, 5.55]
+const BY_LEFT := [0.53, 0.16, 5.87]
+const BY_RIGHT := [1.69, 0.16, 5.68]
 ## Where they come from, and where they lie to be seen: low, and apart.
 const BASKET := [-0.95, 0.4, 6.1]
 const SEEN_LEFT := [0.62, 0.2, 6.75]
