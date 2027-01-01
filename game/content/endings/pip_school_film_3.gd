@@ -7,7 +7,7 @@ const PipWhistle = Given.PipWhistle
 const MOUTH := [0.02, 0.41, 0.29]
 const AHEAD := [Given.TURNED[0], Given.TURNED[1] - 180.0, Given.TURNED[2]]
 ## The nearer place, where its face shows.
-const CLOSE := [0.86, -0.14, 5.72]
+const CLOSE := [1.02, -0.14, 5.72]
 const DATA := {
 	"film": true,
 	"cast": {"holds": "", "fallback": "p0"},
