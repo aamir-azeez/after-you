@@ -26,7 +26,7 @@
 					"324 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs",
 					"324 pad_pressed pad:workshop-step|pad:workshop-step",
 					"1447 lever_pulled lever:stair-top-lever|lever:stair-top-lever",
-					"1478 goal_lit goal:lit|goal_lit"
+					"1478 noise_stack_of_pans_one goal:loft-bell|half:p1"
 				],
 				"stage_id": "open-the-house"
 			},
@@ -45,7 +45,7 @@
 					"165 seed_landed b|drop",
 					"362 pad_pressed pad:sunroom-weight|pad:sunroom-weight",
 					"363 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry",
-					"2238 goal_lit goal:lit|goal_lit"
+					"2238 noise_stack_of_pans_one goal:sunroom-bell|half:p0"
 				],
 				"stage_id": "the-room-below"
 			}
@@ -66,7 +66,7 @@
 					"66 bridge_opened bridge_opened:blue-stair|bridge_opened:blue-stair",
 					"66 pad_pressed pad:lower-switch|pad:lower-switch",
 					"100 lever_pulled lever:stair-top-lever|lever:stair-top-lever",
-					"137 goal_lit goal:lit|goal_lit"
+					"137 noise_trampoline_one goal:loft-bell|half:p1"
 				],
 				"stage_id": "upper-path"
 			},
@@ -86,7 +86,7 @@
 					"41 pad_pressed pad:lower-ledge-switch|pad:lower-ledge-switch",
 					"42 seed_landed b|drop",
 					"140 lever_pulled lever:garden-lever|lever:garden-lever",
-					"164 goal_lit goal:lit|goal_lit"
+					"164 noise_trampoline_one goal:garden-bell|half:p0"
 				],
 				"stage_id": "down-and-around"
 			}
@@ -107,7 +107,7 @@
 					"66 bridge_opened bridge_opened:blue-stair|bridge_opened:blue-stair",
 					"66 pad_pressed pad:lower-switch|pad:lower-switch",
 					"100 lever_pulled lever:stair-top-lever|lever:stair-top-lever",
-					"137 goal_lit goal:lit|goal_lit"
+					"137 noise_trampoline_one goal:loft-bell|half:p1"
 				],
 				"stage_id": "upper-path"
 			},
@@ -127,7 +127,7 @@
 					"41 pad_pressed pad:lower-ledge-switch|pad:lower-ledge-switch",
 					"42 seed_landed b|drop",
 					"140 lever_pulled lever:garden-lever|lever:garden-lever",
-					"164 goal_lit goal:lit|goal_lit"
+					"164 noise_trampoline_one goal:garden-bell|half:p0"
 				],
 				"stage_id": "down-and-around"
 			}
@@ -144,7 +144,7 @@
 					"75 pad_pressed pad:heavy-pad|pad:heavy-pad",
 					"102 bridge_opened bridge_opened:middle-far|bridge_opened:middle-far",
 					"102 lever_pulled lever:middle-lever|lever:middle-lever",
-					"249 goal_lit goal:lit|goal_lit"
+					"249 noise_wheelbarrow_one goal:far-bell|half:p1"
 				],
 				"stage_id": "weight-of-a-friend"
 			},
@@ -156,7 +156,8 @@
 				"b": [
 					"14 bridge_opened bridge_opened:far-home|bridge_opened:far-home",
 					"14 pad_pressed pad:far-step|pad:far-step",
-					"369 pad_pressed pad:home-pad|pad:home-pad"
+					"369 pad_pressed pad:home-pad|pad:home-pad",
+					"410 noise_wheelbarrow_one goal:home-bell|half:p0"
 				],
 				"stage_id": "bring-it-home"
 			}
@@ -261,7 +262,7 @@
 					"148 seed_caught b|seed_caught",
 					"226 item_down_metal_1 b|item_put:handle",
 					"226 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder",
-					"314 goal_lit goal:lit|goal_lit"
+					"314 noise_hand_pump_one goal:reunion-bell|half:p1"
 				],
 				"stage_id": "back-for-you"
 			}
@@ -317,7 +318,7 @@
 					"148 seed_caught b|seed_caught",
 					"226 item_down_metal_1 b|item_put:handle",
 					"226 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder",
-					"314 goal_lit goal:lit|goal_lit"
+					"314 noise_hand_pump_one goal:reunion-bell|half:p1"
 				],
 				"stage_id": "back-for-you"
 			}

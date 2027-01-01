@@ -1445,10 +1445,10 @@
 				},
 				"relay": {
 					"hint_a": "Take the seed from its pedestal. A plate on each shore holds the bridge.",
-					"hint_b": "Put the seed in the nest and meet by the bell.",
+					"hint_b": "Put the seed in the nest and meet by the horn.",
 					"is_authored_stage": false,
 					"title": "The Relay",
-					"typed_digest": "dad86aa81d0b163c3eaef90fe6ff51fd1fef0182fc3897c6d463e7c94c3de128"
+					"typed_digest": "2247dd6b81ef31a42cb29381790a329b10677c8d2da4ffed14a995fb00ab29a4"
 				}
 			},
 			"supported_rules": [
@@ -2074,10 +2074,10 @@
 			"stage_presentation": {
 				"back-for-you": {
 					"hint_a": "They're still holding on. Bring the ladder down.",
-					"hint_b": "Get out of the well and sound the bell.",
+					"hint_b": "Get out of the well and meet by the pump.",
 					"is_authored_stage": false,
 					"title": "Back for You",
-					"typed_digest": "691dea971bf9e6cbb15b5b4e8bc74c40c1ccb1091976376bfea179143de08076"
+					"typed_digest": "51aeeb0a1a8abdc44d9e07e3b99ad3d518c91d473f50233c2bfdc6a966a205ff"
 				},
 				"go-on-ahead": {
 					"hint_a": "Hop down and hold the rope.",
@@ -2217,10 +2217,10 @@
 			"stage_presentation": {
 				"back-for-you": {
 					"hint_a": "They're still holding on. Bring the ladder down.",
-					"hint_b": "Get out of the well and sound the bell.",
+					"hint_b": "Get out of the well and meet by the pump.",
 					"is_authored_stage": false,
 					"title": "Back for You",
-					"typed_digest": "691dea971bf9e6cbb15b5b4e8bc74c40c1ccb1091976376bfea179143de08076"
+					"typed_digest": "51aeeb0a1a8abdc44d9e07e3b99ad3d518c91d473f50233c2bfdc6a966a205ff"
 				},
 				"go-on-ahead": {
 					"hint_a": "Hop down and hold the rope.",

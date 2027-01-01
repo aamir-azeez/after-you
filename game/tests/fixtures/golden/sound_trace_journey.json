@@ -88,7 +88,8 @@
 					"297 bridge_opened_water bridge_opened:middle-jetty|bridge_opened:middle-jetty",
 					"297 pad_pressed pad:jetty-board|pad:jetty-board",
 					"636 bridge_opened_water bridge_opened:high-boards|bridge_opened:high-boards",
-					"636 lever_pulled lever:high|lever:high"
+					"636 lever_pulled lever:high|lever:high",
+					"664 noise_loo_one goal:stream-goal|half:p1"
 				],
 				"stage_id": "where-the-stream-went"
 			},
@@ -112,7 +113,7 @@
 					"1022 lantern_lit lever:north-lantern|lever:north-lantern",
 					"1105 item_up_paper_1 b|item_taken:pipsport",
 					"3884 item_placed b|item_put:pipsport",
-					"3925 goal_lit goal:lit|goal_lit"
+					"3925 noise_loo_one goal:catch-goal|half:p0"
 				],
 				"stage_id": "catch-the-pipsport"
 			},

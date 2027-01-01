@@ -78,7 +78,7 @@
 					"166 item_down_fruit_seed_1 b|item_put:seed",
 					"195 pad_pressed pad:relay-plate|pad:relay-plate",
 					"415 pad_released pad:relay-plate|pad:relay-plate",
-					"433 goal_lit goal:lit|goal_lit"
+					"433 noise_bike_horn_one goal:relay-bell|half:p1"
 				],
 				"stage_id": "relay"
 			},
@@ -99,7 +99,7 @@
 					"259 item_down_fruit_seed_1 b|item_put:seed",
 					"318 pad_pressed pad:garden-crank|pad:garden-crank",
 					"567 pad_released pad:garden-crank|pad:garden-crank",
-					"624 goal_lit goal:lit|goal_lit"
+					"624 noise_bike_horn_one goal:garden-lamp|half:p0"
 				],
 				"stage_id": "garden"
 			}
