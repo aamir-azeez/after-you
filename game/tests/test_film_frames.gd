@@ -1,14 +1,13 @@
 extends "res://tests/test_film_props.gd"
 ## What a film has to show stands whole on the screen between the letterbox bars, on a phone-shaped, a wide and a 4:3 screen:
-## each pip from feet to leaf and the named points, from where the pips stand as the film's talk places them.
+## each pip from feet to leaf and the named points, from where the pips stand as the film's talk places them. The story's
+## films need the story on: test_story_films.gd runs this.
 const EndingScene = preload("res://services/ending_scene.gd")
 ## Film to its level, stage, talk and points to see (metres from the film's origin).
 const SHOWN := {"rolling_film_2": {"key": "rolling-home@2", "talk": "done", "story": "res://content/story/rolling_home.gd", "points": [[0, 0, 0], [0, 1.3, 0]]}}
 const SCREENS: Array[Vector2i] = [Vector2i(2340, 1080), Vector2i(1920, 1080), Vector2i(1440, 1080)]
 
 func _run() -> void:
-	# The door is the story's: the film is shown only with it on.
-	OS.set_environment(Index.STORY_ENV, "1")
 	for film: String in SHOWN: await _framed(film, SHOWN[film])
 	print("FILM FRAMES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
