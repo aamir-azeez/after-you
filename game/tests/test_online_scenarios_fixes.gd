@@ -106,16 +106,19 @@ func _review_during_the_chat_check() -> void:
 	await h.step("host notices", func(): h.nudge(host))
 	var child: Node = host.child()
 	await h.step("host starts a turn", func(): await h.play_turn(host, 0.5))
+	await h.finish_turn(host)
+	# The check goes out after the turn is kept and before its review card is drawn.
 	host.api.faults.append({"path": "/v2/rooms/" + room, "kind": "hold"})
 	# Only now: the session's capability reads say what the harness server offers.
 	RoomsApi.chat_supported = true
 	child.journey._chat_room = false
 	child.journey._chat_probes = 0
 	child.journey._chat_probe_at = 0
+	child.mode = "play"
 	child._probe_chat_room()
+	child._show_review()
 	await h.frames(20)
 	h.check(host.api.held == 1, "the chat check is out")
-	await h.finish_turn(host)
 	h.check(child.mode == "review" and host.button("save") == null, "Save turn waits for it (%s)" % child.mode)
 	host.api.release_held()
 	await h.frames(20)
@@ -150,5 +153,7 @@ func _ability_kept_by_a_left_room() -> void:
 	await h.step("host leaves", func(): host.child()._leave(), [host])
 	await h.step("host opens the hub", func(): h.open_hub(host))
 	await h.step("host reopens", func(): h.open_room_card(host, room))
-	h.check(host.child() != null and host.child().ability_turn._level_ability().get("id") == AbilityCatalog.YOYO, "an accepted turn keeps the ability")
+	# The friend's turn now: the card has no simulation to ask, so the rule and what the level keeps are read.
+	var turn: RefCounted = host.child().ability_turn if host.child() != null else null
+	h.check(turn != null and not turn._level_unbegun() and AbilityEquip.in_level(turn._ability_level_key()).get("id") == AbilityCatalog.YOYO, "an accepted turn keeps the ability")
 	AbilityEquip.use_source(Callable())
