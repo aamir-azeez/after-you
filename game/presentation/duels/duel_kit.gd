@@ -184,8 +184,8 @@ static func on_picture(picture: Control, tag: Control, at: Vector2 = Vector2(6, 
 ## The two slots of a pair in the order they are drawn: this player's own first, as their name is in "You + partner". The
 ## pip drawn first wears the first colour, so a pair never shows two alike. `own`: this player's slot, or -1.
 static func pair_order(own: int) -> Array[int]:
-	var order: Array[int] = [1, 0] if own == 1 else [0, 1]
-	return order
+	if own == 1: return [1, 0]
+	return [0, 1]
 
 ## A pair's two still pips, this player's own first and otherwise in slot order (services/duel_model.gd members and
 ## looks): the member who is `me` is this player's own pip in their own look,
