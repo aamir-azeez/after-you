@@ -489,6 +489,7 @@ func _end_of_run_celebration() -> void:
 	line.queue_free()
 	# View board keeps the room and its card; the board opens over them.
 	_fresh_runs()
+	room.boards_opened = 0
 	var view_room := "C3C3C3C3C3C3C3C3C3C3C3"
 	Client.shared(host.api, OWNER)._views.clear()
 	line = flow.line_for(_snapshot(view_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)

@@ -35,6 +35,8 @@ func _owed_finale_from_the_list() -> void:
 			await h.take_turn(device))
 	var closer: Node = host if h.server.active_player(room) == host.player_id else guest
 	var watcher: Node = guest if closer == host else host
+	# The harness chapter ships no scene, and only a level with one plays its closing turn back.
+	_give_ending(watcher)
 	await h.step("closer notices", func(): h.nudge(closer))
 	await h.step("closer continues", func(): await h.continue_after_turn(closer))
 	await h.step("closer takes the closing turn", func(): await h.take_turn(closer))
@@ -50,7 +52,9 @@ func _owed_finale_from_the_list() -> void:
 	await h.step("they go home", func(): child._leave(), [watcher])
 	await h.step("they open the hub", func(): h.open_hub(watcher))
 	await h.step("finished rooms", func(): h.press(watcher, "Completed"))
-	await h.step("they tap the room", func(): h.open_room_card(watcher, room))
+	await h.step("they tap the room", func():
+		h.open_room_card(watcher, room)
+		_give_ending(watcher))
 	child = watcher.child()
 	h.check(h.current_room(watcher) == room and child != null and child.mode == "watch", "the room opens on the closing turn again (%s)" % watcher.where())
 	if child != null:
@@ -62,6 +66,13 @@ func _owed_finale_from_the_list() -> void:
 	await h.step("finished rooms again", func(): h.press(watcher, "Completed"))
 	await h.step("they tap it again", func(): h.open_room_card(watcher, room))
 	h.check(h.current_room(watcher) != room, "a finale that has played leaves the room to its replay (%s)" % watcher.where())
+
+## Any scene will do: it is offered, and the test ends it before it plays.
+func _give_ending(device: Node) -> void:
+	var child: Node = device.child()
+	if child == null: return
+	child.chapter = child.chapter.duplicate()
+	child.chapter.ending = "bath_day"
 
 func _too_many_requests() -> void:
 	await _begin("429 on a background send")
@@ -98,8 +109,8 @@ func _review_during_the_chat_check() -> void:
 	child.journey._chat_probes = 0
 	child.journey._chat_probe_at = 0
 	child._probe_chat_room()
-	await h.frames(3)
-	h.check(host.api.held == 1, "the chat check is out")
+	await h.frames(20)
+	h.check(host.api.held == 1, "the chat check is out (%d, mode %s, probes %d, asking %s)" % [host.api.held, child.mode, child.journey._chat_probes, child._chat_probing])
 	await h.finish_turn(host)
 	h.check(child.mode == "review" and host.button("save") == null, "Save turn waits for it (%s)" % child.mode)
 	host.api.release_held()

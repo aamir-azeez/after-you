@@ -1775,6 +1775,8 @@ func _begin() -> void:
 	_watch = {}
 	if not _reset_live():
 		return
+	# A new try starts with none (a ready card drawn again is not one, and keeps a draft's).
+	RunReactionStore.new().forget(_draft_track_key())
 	review = {}
 	replay_pair_index = -1
 	# The first start of a turn, each Retry and a restart after a failed ending.
@@ -2121,8 +2123,6 @@ func _reset_live(resume_draft: bool = false) -> bool:
 	_begin_sound_turn()
 	_begin_memory_wait(journey.role(), journey.prior_recording(), true)
 	_begin_run_reactions(true, {}, journey.prior_recording())
-	# A new try starts with none.
-	if not resume_draft: RunReactionStore.new().forget(_draft_track_key())
 	# A family with no catch to assist (the Lighthouse) and a duel's room always record false.
 	sim.catch_assistance = ForgivingCatches.on(bool(settings.get("assistance", true)), chapter_key, _duel_room())
 	_dress([journey.prior_recording()])
