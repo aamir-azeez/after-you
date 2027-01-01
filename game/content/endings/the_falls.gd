@@ -109,8 +109,6 @@ const DATA := {
 		"rope": {"shape": "rope", "from": [-0.74, 0.563, 4.78], "to": "raft", "tie": RAFT_CLEAT, "length": 2.15, "twang": "snag", "at": [0, 0, 0]},
 		"pipsport": {"shape": "item", "style": "pipsport", "at": [-4.5, 1.22, 4.40], "rot": [0, -15, 0], "floats": "pipsport", "tilt": 6.0},
 	},
-	# As the play ends, held up under the bell.
-	"touches": [["pipsport", "BellSwing/BellBody"]],
 	"steps": [
 		{"do": "prop", "id": "pipsport", "follow": "carrier"},
 		{"do": "camera", "frame": ["carrier", "other", N], "margin": 1.2, "time": 1.4, "orbit": -8},

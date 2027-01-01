@@ -23,6 +23,8 @@ const DATA := {
 	# A rope bridge has end posts, so the shore plate plugs into one by a short link; the
 	# home bridge, which the shore one matched, takes the same look.
 	"piece_styles": {"shore-middle": "rope", "far-home": "rope"},
+	# The ball rolls home behind the last one.
+	"goal_sides": {"home-bell": "right"},
 	"keepsakes": [
 		{"stage_id": "weight-of-a-friend", "title": "Weight of a Friend"},
 		{"stage_id": "bring-it-home", "title": "Bring It Home"},
@@ -40,7 +42,7 @@ const DATA := {
 			"hard": PlayerCopy.KEEPSAKE_ROLLING_RAIL_HARD,
 			"top": PlayerCopy.KEEPSAKE_ROLLING_RAIL_TOP,
 		},
-		"sounds": {"base": "ball_home", "together": "seed_landed", "hard": "switch_set", "top": "bell_rung"},
+		"sounds": {"base": "ball_home", "together": "seed_landed", "hard": "switch_set", "top": "noise_wheelbarrow_one"},
 	},
 	"server": {"flag": "ROLLING_HOME_V2_CHAPTER_ENABLED", "max_branches": 7},
 }

@@ -15,6 +15,7 @@ game/services/sound_cues.gd, not here; every file is peak-normalised except the 
 from __future__ import annotations
 
 import argparse
+from functools import partial
 import hashlib
 import io
 import math
@@ -694,6 +695,14 @@ def noise_loo_one() -> list[float]:
 GOAL_NOISES = (noise_bike_horn, noise_bike_horn_one, noise_trampoline, noise_trampoline_one, noise_boat_hooter, noise_boat_hooter_one,
                noise_wheelbarrow, noise_wheelbarrow_one, noise_stack_of_pans, noise_stack_of_pans_one, noise_hand_pump, noise_hand_pump_one,
                noise_loo, noise_loo_one)
+# A big noise starts as both pips land on its thing, after their run up: the "hit" second of what
+# they do to it (game/assets/characters/pip.json). test_goal_noises keeps the two together.
+LANDS = 0.28
+
+
+def landed(recipe) -> list[float]:
+    lead = 0 if recipe.__name__.endswith("_one") else int(LANDS * RATE)
+    return [0.0] * lead + recipe()
 
 
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
@@ -726,7 +735,7 @@ CUES = {
     "small-chime": small_chime,
     "whistle-toot": whistle_toot,
     **surface_cues(),
-    **{recipe.__name__.replace("_", "-"): recipe for recipe in GOAL_NOISES},
+    **{recipe.__name__.replace("_", "-"): partial(landed, recipe) for recipe in GOAL_NOISES},
 }
 APPROVED = {
     "bell": "5c538dd5a486f328eb493e6d36d1c8be6b4ed46b6ffdb54881fd2b8d62184f32",
@@ -773,19 +782,19 @@ APPROVED = {
     "step-sand-2": "0c0ab70bd93dd3224d18094f12a0debf309f6c9c25b0adfe0915a07b56ba1235",
     "step-sand-3": "efec774e6b13961a1a31df4f0d5a1db90dd5e9085e52f0a5787e285ee6c1fccb",
     "step-sand-4": "07bf817646bc937ce94083a356661f4f7a0d2c26cef8213113bb0f7716754477",
-    "noise-bike-horn": "ff498e29aab841e02f3f98e52bd8f7013cd6f83ec30f4a53b19047896dbafb41",
+    "noise-bike-horn": "4f472ee0bc20cc02c27e700c9538b50b5baf0c7b478a2f140a0de91c225cd3f6",
     "noise-bike-horn-one": "63fc2aa5e4d47201eef6a79310804543cb336eb821dd22775d4af6bf110a3400",
-    "noise-trampoline": "bdffcee30d09418d151df4b98b53b52984b286625156819096974ed85b6507e3",
+    "noise-trampoline": "28b7d9b5bb0e3aa0350fecc4b02d0e265ffe187490efc4cde74b63f52136a92a",
     "noise-trampoline-one": "aa951eb3fa436d99c78049ccdfb65f19ea2ad37854d9bf201370ab5a110099b1",
-    "noise-boat-hooter": "2a2747459147d12e4b6c42777bfefaf9be8dd8422b401aa19d65d900b95e236d",
+    "noise-boat-hooter": "eb60013b625c8ca907f316b4eb7017412604f9a0cadd17778af52c36549bc77e",
     "noise-boat-hooter-one": "cff6862ee0dbb3213a2668219ce42b07212c6dd3761f42a04c8034753f9d2085",
-    "noise-wheelbarrow": "2ad507c8fa36393a525fc3a32d519d947dc41402232cd9b72b1ef6c0e056b3f9",
+    "noise-wheelbarrow": "211dc819574256d37e87d0b2b99223c47ec04283e594032fba6d056f8d510a2f",
     "noise-wheelbarrow-one": "93a100f5d8bf1c835de51d4794468c5187d62d11f5d9fbb0a8bc69cb69b96ed1",
-    "noise-stack-of-pans": "6959b355ac6ea5077abb3c327854219a5f085fa81c75472881a82fc5e0bc8fe9",
+    "noise-stack-of-pans": "e78ce2f9b0b3b8f9168ac8ff0f67756f60fbf0da0ca45d5172fabe9f88f11363",
     "noise-stack-of-pans-one": "e88522e520edaf4c1ef19e765952f3235ef6aea6d3cfa205531a5969d19a7a78",
-    "noise-hand-pump": "189eaef852edf0339b88f462a9e456f59f318313ddc1f67b6a692a5803548819",
+    "noise-hand-pump": "c86ae5565eca24765bbbb8e864f9d2d60cbb19af960f1594e9f26c9298df442d",
     "noise-hand-pump-one": "084c9322621f7920e2f803fe9c4b1e7dbb9b551c06e851c53bc557cff5439b77",
-    "noise-loo": "c1e7a3d4ac13ad1d28d9e79d5a2c6d70e140759464abb445116f396b534b3ea4",
+    "noise-loo": "2cdce6d4f114c0131376ccd725dce615b4697922053e665bc0b3c776d6fa56b3",
     "noise-loo-one": "41e760a2497a0459a2993f92e19f3bb3a17ef5864075e326fdb3d1043c503aff",
 }
 

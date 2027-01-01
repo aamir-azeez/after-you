@@ -53,7 +53,7 @@ const BASE := {
 	"selector": "plain",
 	"pad": "board",
 	"ball_pad": "stone_ring",
-	"goal": "bell",
+	"goal": "trampoline",
 	"lift": "plain",
 	"deck": "plank",
 	"bridge_sound": "rope",

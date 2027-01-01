@@ -222,7 +222,7 @@ static func covers(spot: Vector3, radius_m: float, half: Vector2, point: Vector3
 ## across. `options`: "owner" ("p0"/"p1"), "heavy" (a ball pad), "id",
 ## "size": a board's size (Vector2, x and z; square, 2 board_half across, by
 ## default),
-## "squircle": {"half": the whole squircle's half extents, "side": -1 or 1}
+## "squircle": {"half": the whole squircle's half extents, "side": -1 or 1, "color": its board's}
 ## makes the board that half of a squircle (kit/squircle.gd), its straight edge
 ## on the pad's own side of the squircle's centre line; its size is then ignored,
 ## "driven": true for a crank board whose drum follows wind(), not the held pad,
@@ -444,7 +444,7 @@ func _make_squircle_board(squircle: Dictionary, color: Color) -> void:
 	root.add_child(_dish)
 	# The squircle's centre line is the pad's own edge: shift the meshes there.
 	var shift := Vector3(-float(side) * whole.x * 0.5, 0, 0)
-	var slab := Parts.Primitives.mesh_node(Squircle.half_slab(whole, BOARD_TOP, side), Parts.Primitives.shared_material(Parts.TIMBER_LIGHT), shift, _dish)
+	var slab := Parts.Primitives.mesh_node(Squircle.half_slab(whole, BOARD_TOP, side), Parts.Primitives.shared_material(squircle.get("color", Parts.TIMBER_LIGHT)), shift, _dish)
 	slab.name = "SquircleBoard"
 	var tube := rim_tube(half_size)
 	rim = Parts.Primitives.mesh_node(Squircle.half_frame(whole - Vector2.ONE * RIM_EDGE, tube * 2.0, RIM_HEIGHT, side), Parts.Primitives.shared_material(color), shift + Vector3(0, BOARD_RIM - RIM_HEIGHT * 0.5, 0), _dish)

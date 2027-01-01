@@ -207,7 +207,7 @@ const DEFAULT_PICKS := {
 	"lamp": "lantern", "tree": "orchard", "shrub": "flowering", "trim": "flowers", "scatter": "tufts",
 	"bank": "meadow", "fence": "hedge", "railing": "picket", "bench": "bench", "path": "stones",
 	"clutter": "crates", "landmark": "cottage", "wall_hanging": "shelf", "tag": "painted_tile", "barrier": "rope",
-	"lever": "plain", "selector": "plain", "pad": "board", "ball_pad": "woven_mat", "goal": "bell", "lift": "plain", "deck": "plank", "bridge_sound": "rope", "raft": "logs", "ladder": "rope", "ladder_pull": "none", "leap": "ladder", "fog": "mist", "spillway": "trickle", "carried_item": "parcel", "current": "ripples", "pulley": "lantern_hook", "seabed": "sand", "item_spot": "none", "rim": "plain", "swing": "crane_bucket", "span": "plank", "mirror": "post", "link": "workshop",
+	"lever": "plain", "selector": "plain", "pad": "board", "ball_pad": "woven_mat", "goal": "crest", "lift": "plain", "deck": "plank", "bridge_sound": "rope", "raft": "logs", "ladder": "rope", "ladder_pull": "none", "leap": "ladder", "fog": "mist", "spillway": "trickle", "carried_item": "parcel", "current": "ripples", "pulley": "lantern_hook", "seabed": "sand", "item_spot": "none", "rim": "plain", "swing": "crane_bucket", "span": "plank", "mirror": "post", "link": "workshop",
 }
 
 ## Kinds drawn along "from" to "to" by themselves; any other kind given a line

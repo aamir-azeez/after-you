@@ -5,6 +5,7 @@ extends RefCounted
 
 const DATA := {
 	"look": "meadow",
+	"goal": "wheelbarrow",
 	"ground": {"*": "grass"},
 	"bridges": "timber",
 	"cables": "floor",

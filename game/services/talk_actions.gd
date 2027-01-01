@@ -33,6 +33,8 @@ extends RefCounted
 ##   "face"    the eyes it has all through (presentation/spirit_look.gd), also with Reduce motion on
 ##   "after"   seconds after the last one to start the same action on this line, so that several never move in step
 ##   "voice"   [semitones] a short hit of its own voice at each "hit" in turn, quieter for each that has joined before it
+##   "through" a pip does it to the end, also while it is still walking in (what it does to a goal, kit/pieces/goal.gd); "go" in
+##             its poses is how much of the way to its target it has hopped, and how high there
 ##   "ponder"  seconds it looks at the first of two targets and then the other, before it begins; "to": whom, when the tag says nobody
 ## The PLAIN names work for everyone: a character's own row or clip, else the pips' pose laid on its model.
 const CastNames = preload("res://services/cast_names.gd")

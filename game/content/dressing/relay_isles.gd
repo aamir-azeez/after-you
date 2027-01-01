@@ -8,6 +8,7 @@ extends RefCounted
 
 const DATA := {
 	"theme": "garden",
+	"goal": "bike_horn",
 	"ground": {"west": "grass", "relay": "timber", "east": "grass"},
 	"edged": {"west": ["back", "left", "front"], "relay": ["back", "front"], "east": ["front", "right"]},
 	"props": {"*": [

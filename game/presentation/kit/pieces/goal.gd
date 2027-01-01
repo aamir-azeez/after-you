@@ -21,11 +21,11 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       the goal lights.
 ##
 ##   a noise (goal_styles.gd rows with "cue": bike_horn, trampoline,
-##       boat_hooter, wheelbarrow, stack_of_pans, hand_pump, loo): its thing behind the plate (a trampoline's is the plate
-##       itself), its model or, until that file lands, a shape named
-##       TEMP_<style>. One pip stepping on gets a small move; one pip waiting
+##       boat_hooter, wheelbarrow, stack_of_pans, hand_pump, loo): its thing behind the plate, or turned round to a side of it
+##       (a trampoline's is the plate itself). One pip stepping on gets a small move; one pip waiting
 ##       on its half, with nothing else missing, a ready pose; both, the big
-##       move. Its parts move, never a pip: footing() stays the disc's.
+##       move, as the pips come down on it: the goal lighting sends them (_send), drawn only, by an action they have
+##       (services/talk_actions.gd). footing() stays the disc's.
 ##
 ## Every style stands one plate on its base: a squircle (kit/squircle.gd, a soft
 ## rounded square) split down its middle into two pads, the first pip's west
@@ -67,7 +67,9 @@ const GoalNeeds = preload("res://presentation/kit/goal_needs.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const Way = preload("res://services/ending_way.gd")
 const GoalStyles = preload("res://content/dressing/goal_styles.gd")
+const Styles = preload("res://content/dressing/prop_styles.gd")
 const GoalStep = preload("res://services/goal_step.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 ## A goal whose radius is at least this (m) has the grown plate: two regular
 ## pad boards side by side, the whole squircle inside the goal's counted
@@ -103,6 +105,8 @@ const PLANTER_RIM := 0.04
 const PAD_SINK := 0.02
 ## The disc under a set's goal, and its model's squash as it lights: how long it lasts (s) and how deep it goes.
 const SET_DISC := 0.05
+## Where a noise's thing may stand other than behind its plate.
+const SIDES := ["right", "left"]
 const CHEER := 1.1
 const CHEER_DEEP := 0.14
 ## The bell style's frame, modelled in Blender (tools/blender/models/bell_frame.py).
@@ -140,6 +144,8 @@ var _foot_radius := 0.0
 var _foot_extent := Vector2.ZERO
 ## A set's model behind the plate.
 var _model: Node3D
+## What holds a noise's thing, turned to the side of the plate it stands on.
+var _thing: Node3D
 ## The style's row (goal_styles.gd), {} for a space set.
 var _row: Dictionary = {}
 ## What moves (a row's "parts"): {part: [[node, its resting transform]]}, and
@@ -166,10 +172,10 @@ var _missing := false
 var _plate := Vector2.INF
 
 ## A goal in `style` at `at` (parent space, on its floor) under `parent`,
-## `radius_m` across.
-static func build(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> RefCounted:
+## `radius_m` across. `side`: where a noise's thing stands, "right" or "left" of the plate, else behind it.
+static func build(goal_style: String, at: Vector3, radius_m: float, parent: Node3D, side: String = "") -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/goal.gd").new()
-	piece._make(goal_style if GoalStyles.ROWS.has(goal_style) or Sets.fits("goal", goal_style) else "bell", at, radius_m, parent)
+	piece._make(goal_style if GoalStyles.ROWS.has(goal_style) or Sets.fits("goal", goal_style) else Styles.DEFAULT_PICKS.goal, at, radius_m, parent, side)
 	return piece
 
 ## The top of the disc under `goal_style`'s plate (m).
@@ -192,9 +198,12 @@ func footing(point: Vector3) -> float:
 ## Lights the goal once the stage's objective is done (the snapshot's
 ## objective_done), or puts it out: its ring and ornament glow and its light
 ## comes up; a window glows gold and swings its shutters open; a bell rings
-## once as it lights, unless immediate (a seek, a retry, reduced motion).
-func set_lit(on: bool, immediate: bool = false) -> void:
-	if on and not _lit and not immediate: _play("big")
+## once as it lights, unless immediate (a seek, a retry, reduced motion); so
+## does a noise, and `pips` ({slot: spirit_visual.gd}) set it off.
+func set_lit(on: bool, immediate: bool = false, pips: Dictionary = {}) -> void:
+	if on and not _lit and not immediate:
+		_play("big")
+		_send(pips)
 	elif not on and _playing == "big": _rest()
 	_lit = on
 	Parts.glow(ring, Parts.LIGHT, 1.0 if on else 0.0)
@@ -204,15 +213,45 @@ func set_lit(on: bool, immediate: bool = false) -> void:
 	bell.set_meta("lit", on)
 	if chime != null: chime.set_rung(on, immediate)
 
+## The two pips go at the thing (a row's "pips"), each to its own spot.
+func _send(pips: Dictionary) -> void:
+	for slot: String in _row.get("pips", {}):
+		var pip: Node3D = pips.get(slot)
+		if pip == null: continue
+		var does: Dictionary = _row.pips[slot]
+		pip.do_action(TalkActions.row(TalkActions.PIP, does.do), _thing.global_transform * (does.at as Vector3) if does.has("at") else Vector3.INF, Callable(), false)
+		pip.facing_target = _thing.rotation.y + (PI if does.get("faces", false) else 0.0)
+
+## When the pips come down on it, seconds after it lights: what the big move waits for.
+static func lands(row: Dictionary) -> float:
+	for does: Dictionary in row.get("pips", {}).values(): return float(TalkActions.row(TalkActions.PIP, does.do).hit[0])
+	return 0.0
+
 ## The rects of what stands up from its floor, in the parent's space.
 func stands() -> Array:
-	return _row.get("stands", []).map(func(rect: Rect2) -> Rect2: return Rect2(rect.position + Vector2(root.position.x, root.position.z), rect.size))
+	return _stands().map(func(rect: Rect2) -> Rect2: return Rect2(rect.position + Vector2(root.position.x, root.position.z), rect.size))
+
+## The same in the goal's own space, turned with the thing.
+func _stands() -> Array:
+	if _thing == null: return _row.get("stands", [])
+	return _row.get("stands", []).map(func(rect: Rect2) -> Rect2:
+		var box := _thing.transform * AABB(Vector3(rect.position.x, 0, rect.position.y), Vector3(rect.size.x, 0, rect.size.y))
+		return Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
 
 ## Its posts, for whoever walks by (kit/goes_round.gd), in the parent's space: [[where, how far it reaches, the way to the half
-## beside it]], never so far that a pip between two of them is moved.
+## beside it]], never so far that a pip between two of them is moved; a noise's thing whole, as an oval, never so far that a pip on
+## the plate is.
 func posts() -> Array:
 	var found: Array = []
-	for rect: Rect2 in _row.get("stands", []):
+	for rect: Rect2 in _stands():
+		if _thing != null:
+			var middle := rect.get_center()
+			var room := rect.size * 0.5 + Vector2.ONE * Way.PIP
+			if absf(middle.y) > _plate.y: room.y = minf(room.y, absf(middle.y) - _plate.y - 0.01)
+			else: room.x = minf(room.x, absf(middle.x) - _plate.x - 0.01)
+			var least := minf(room.x, room.y)
+			found.append([root.position + Vector3(middle.x, 0, middle.y), least - Way.PIP, Vector2.ZERO, Vector2.ZERO, room / least])
+			continue
 		if maxf(rect.size.x, rect.size.y) > POST_MOST: continue
 		var post := rect.get_center()
 		var reach := minf(rect.size.x, rect.size.y) * 0.5
@@ -355,7 +394,7 @@ func missing() -> bool:
 ## or pad a need waits on, which its token shows a copy of.
 func add_needs(stage: Dictionary, item_style: Callable, piece_style: Callable = Callable()) -> void:
 	var own: Dictionary = Sets.row(style).get("goal", {})
-	var sign: Dictionary = {"at": _row.sign, "post": _row.post} if own.is_empty() else {"at": Vector3(0, float(own.sign), -float(own.get("sign_back", own.back))), "post": false}
+	var sign: Dictionary = {"at": _thing.transform * (_row.sign as Vector3) if _thing != null else _row.sign, "post": _row.post} if own.is_empty() else {"at": Vector3(0, float(own.sign), -float(own.get("sign_back", own.back))), "post": false}
 	needs.build(stage, root, sign.at, sign.post, item_style, piece_style)
 	if _moves.values().any(func(part: Dictionary) -> bool: return part.has("one")): _spot = GoalStep.spot(stage)
 
@@ -408,7 +447,7 @@ static func drawn_radius(goal_style: String, radius_m: float) -> float:
 	var drawn := outer_radius(goal_style, radius_m)
 	return maxf(drawn, BELL_FRAME_HALF) if goal_style == "bell" else drawn
 
-func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> void:
+func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D, side: String) -> void:
 	style = goal_style
 	_row = GoalStyles.ROWS.get(goal_style, {})
 	_moves = _row.get("parts", {})
@@ -428,12 +467,12 @@ func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> 
 		"bell": _make_bell(radius_m)
 		_:
 			if _row.is_empty(): _make_set(radius_m)
-			else: _make_noise(radius_m)
+			else: _make_noise(radius_m, side)
 	parent.add_child(light)
 	for slot: String in PAD_SLOTS:
 		var whole := plate_extent(radius_m, goal_style)
 		_plate = whole
-		pads[slot] = PadKit.build(PadKit.DEFAULT_STYLE, pad_offset(slot, radius_m, goal_style) + Vector3(0, disc_top(goal_style) - PAD_SINK, 0), pad_half(radius_m, goal_style).x, root, {"owner": slot, "id": "goal-" + slot, "shadow": false, "squircle": {"half": whole, "side": -1 if slot == "p0" else 1}})
+		pads[slot] = PadKit.build(PadKit.DEFAULT_STYLE, pad_offset(slot, radius_m, goal_style) + Vector3(0, disc_top(goal_style) - PAD_SINK, 0), pad_half(radius_m, goal_style).x, root, {"owner": slot, "id": "goal-" + slot, "shadow": false, "squircle": {"half": whole, "side": -1 if slot == "p0" else 1, "color": _row.get("board", Parts.TIMBER_LIGHT)}})
 	if _moves.has("plate"): _part("plate")
 
 ## The goal's light, off, at `offset` from the goal in the parent's space.
@@ -541,65 +580,57 @@ func _make_window(radius_m: float) -> void:
 		Parts.box(Vector3(1.86, 0.07, 0.12), Parts.HOME_FRAME, Vector3(0, 1.39, WALL_Z), root)
 	_light(Parts.GOLD, 4.0, Vector3(0, 1.0, -0.20))
 
-## A noise: its thing behind the plate, the ring what lights.
-func _make_noise(radius_m: float) -> void:
+## A noise: its thing behind the plate (or at its `side`), the ring what lights.
+func _make_noise(radius_m: float, side: String) -> void:
 	var top := disc_top(style)
-	_base(radius_m, top, SLATE)
+	if not _row.get("bare", false): _base(radius_m, top, SLATE)
 	ring = _ring(radius_m, Parts.CREAM, top + 0.01)
 	bell = ring
+	_thing = Node3D.new()
+	_thing.name = "GoalThing"
+	_thing.transform = side_of(side, radius_m, style)
+	root.add_child(_thing)
 	var model := str(_row.model)
-	if ResourceLoader.exists(model): _make_model(model)
-	else: _make_temporary(radius_m)
-	_light(Parts.GOLD, 4.0, Vector3(0, 1.0, -0.3))
-
-func _make_model(model: String) -> void:
-	Models.still(model, "body", _row.colors, root)
-	for part: String in _moves:
-		if part == "plate": continue
-		var node := Models.moving(model, part, _row.colors, root)
+	var made := {}
+	# What carries another part comes first.
+	var names := Models.parts(model)
+	names.sort_custom(func(one: String, two: String) -> bool: return not _moves.get(one, {}).has("on") and _moves.get(two, {}).has("on"))
+	for part: String in names:
+		if not _moves.has(part):
+			Models.still(model, part, _row.colors, _thing)
+			continue
+		var on: Node3D = made.get(_moves[part].get("on", ""), _thing)
+		var node := Models.moving(model, part, _row.colors, on)
+		if on != _thing: node.transform = on.transform.affine_inverse() * node.transform
+		node.visible = not _moves[part].get("hidden", false)
+		made[part] = node
 		_parts[part] = [[node, node.transform]]
+	_light(Parts.GOLD, 4.0, _thing.transform * Vector3(0, 1.0, -0.3))
 
-## The shapes that stand in until the model file lands.
-func _make_temporary(radius_m: float) -> void:
-	var holder := Node3D.new()
-	holder.name = "TEMP_" + style
-	root.add_child(holder)
-	var pivots := {}
-	for entry: Array in _row.temp:
-		var part := str(entry[0])
-		var parent: Node3D = holder
-		if not part.is_empty():
-			if not pivots.has(part):
-				var pivot := Node3D.new()
-				pivot.name = "TEMP_%s_%s" % [style, part]
-				pivot.position = entry[3]
-				holder.add_child(pivot)
-				pivots[part] = pivot
-				_parts[part] = [[pivot, pivot.transform]]
-			parent = pivots[part]
-		var at: Vector3 = (entry[3] as Vector3) + (entry[4] as Vector3) - (parent.position if parent != holder else Vector3.ZERO)
-		var size: Vector3 = entry[2]
-		var color: Color = entry[5]
-		match str(entry[1]):
-			"box": Parts.box(size, color, at, parent)
-			"ball": Parts.sphere(size.x * 0.5, color, at, parent)
-			"cylinder": Parts.cylinder(size.x * 0.5, size.y, color, at, parent)
-			"wheel": Parts.cylinder(size.x * 0.5, size.z, color, at, parent).rotation.x = PI * 0.5
-			"rim": Primitives.mesh_node(Squircle.frame(base_extent(radius_m, style) + Vector2.ONE * size.x * 0.5, size.x, size.y), Primitives.shared_material(color), at, parent)
+## How a noise's thing stands `side` of the plate: turned round it, and out by as much as the plate is wider than deep.
+static func side_of(side: String, radius_m: float, goal_style: String) -> Transform3D:
+	if side not in SIDES: return Transform3D.IDENTITY
+	var plate := plate_extent(radius_m, goal_style)
+	var way := -1.0 if side == "left" else 1.0
+	return Transform3D(Basis(Vector3.UP, -PI * 0.5 * way), Vector3(way * (plate.x - plate.y), 0, 0))
 
-## Starts the big move or one pip's, where the style has one.
+## Starts the big move or one pip's, where the style has one. The big one waits until the pips come down on it.
 func _play(move: String) -> void:
 	if not _moves.values().any(func(part: Dictionary) -> bool: return part.has(move)): return
 	if _playing == "big" and move != "big": return
 	_rest()
 	_playing = move
-	_at = 0.0
+	_at = -lands(_row) if move == "big" else 0.0
 
 ## Every part back where it was built.
 func _rest() -> void:
 	_playing = ""
-	for name: String in _moves:
-		for each: Array in _part(name): (each[0] as Node3D).transform = each[1]
+	for name: String in _moves: _settle(name)
+
+func _settle(name: String) -> void:
+	for each: Array in _part(name):
+		(each[0] as Node3D).transform = each[1]
+		if _moves[name].get("hidden", false): (each[0] as Node3D).visible = false
 
 ## What part `name` moves: the plate is the two pads (their own press moves a
 ## child of theirs).
@@ -627,35 +658,52 @@ func _present_ready(reduced: bool) -> void:
 	if _ready_pose: _pose_ready()
 
 func _pose_move() -> void:
+	if _at < 0.0:
+		if _ready_pose: _pose_ready()
+		return
 	var over := true
 	for name: String in _moves:
 		var move: Array = _moves[name].get(_playing, [])
-		if move.is_empty() or _at >= float(move[2]): continue
+		if move.is_empty(): continue
+		# A part whose move is shorter than the longest ends where it started.
+		if _at >= _seconds(move):
+			_settle(name)
+			continue
 		over = false
-		for each: Array in _part(name): (each[0] as Node3D).transform = _moved(each[1], str(move[0]), float(move[1]), _at, float(move[2]))
-	# A part whose move is shorter than the longest ends where it started.
-	for name: String in _moves:
-		var move: Array = _moves[name].get(_playing, [])
-		if not move.is_empty() and _at >= float(move[2]):
-			for each: Array in _part(name): (each[0] as Node3D).transform = each[1]
+		for each: Array in _part(name):
+			(each[0] as Node3D).transform = _moved(each[1], move, _at, _moves[name].get("axis", Vector3.UP))
+			(each[0] as Node3D).visible = true
 	if not over: return
 	_playing = ""
 	if _ready_pose: _pose_ready()
 
-## A part resting at `rest`, `at` seconds into `move` of `seconds`.
-static func _moved(rest: Transform3D, move: String, amount: float, at: float, seconds: float) -> Transform3D:
-	var share := at / seconds
-	var fade := 1.0 - share
-	match move:
+static func _seconds(move: Array) -> float:
+	return float(move[1].back()[0]) if str(move[0]) == "keys" else float(move[2])
+
+## A part resting at `rest`, `at` seconds into `move` (goal_styles.gd "parts").
+static func _moved(rest: Transform3D, move: Array, at: float, axis: Vector3) -> Transform3D:
+	if str(move[0]) == "keys": return _keyed(rest, move[1], at, axis)
+	var amount := float(move[1])
+	var fade := 1.0 - at / float(move[2])
+	match str(move[0]):
 		"squash":
 			var give := sin(at * 15.0) * exp(-at * 4.5) * amount
 			return rest.scaled_local(Vector3(1.0 + give * 0.5, 1.0 - give, 1.0 + give * 0.5))
 		"bounce": return rest.translated(Vector3.UP * sin(at * 12.0) * exp(-at * 3.0) * fade * amount)
-		"press": return rest.translated(Vector3.DOWN * sin(PI * share) * amount)
-		"tip": return rest * Transform3D(Basis(Vector3.RIGHT, sin(at * 14.0) * fade * amount), Vector3.ZERO)
-		# Whole turns at an even pace (a wheel), and whole turns that slow to a stop (a lid).
-		"turn": return rest * Transform3D(Basis(Vector3.BACK, TAU * amount * share), Vector3.ZERO)
-		"spin": return rest * Transform3D(Basis(Vector3.UP, TAU * amount * (1.0 - fade * fade)) * Basis(Vector3.RIGHT, sin(at * 22.0) * fade * 0.18), Vector3.ZERO)
+		"tip": return Transform3D(Basis(move[3], sin(at * 14.0) * fade * amount) * rest.basis, rest.origin)
+	return rest
+
+## Between two of `keys`, [[second, {"at", "turn", "roll", "scale"}], ...].
+static func _keyed(rest: Transform3D, keys: Array, at: float, axis: Vector3) -> Transform3D:
+	for index in range(1, keys.size()):
+		if at >= float(keys[index][0]) or at < float(keys[index - 1][0]): continue
+		var from: Dictionary = keys[index - 1][1]
+		var to: Dictionary = keys[index][1]
+		var share := smoothstep(float(keys[index - 1][0]), float(keys[index][0]), at)
+		var turn: Vector3 = (from.get("turn", Vector3.ZERO) as Vector3).lerp(to.get("turn", Vector3.ZERO), share) * (PI / 180.0)
+		var basis := Basis.from_euler(turn) * Basis(axis, deg_to_rad(lerpf(float(from.get("roll", 0.0)), float(to.get("roll", 0.0)), share)))
+		var size: Vector3 = (from.get("scale", Vector3.ONE) as Vector3).lerp(to.get("scale", Vector3.ONE), share)
+		return Transform3D(basis * Basis.from_scale(size) * rest.basis, rest.origin + (from.get("at", Vector3.ZERO) as Vector3).lerp(to.get("at", Vector3.ZERO), share))
 	return rest
 
 ## "lean" tips a part and trembles it; "quiver" trembles it up and down. Still
@@ -663,13 +711,13 @@ static func _moved(rest: Transform3D, move: String, amount: float, at: float, se
 func _pose_ready() -> void:
 	var tremble := 0.0 if _still else sin(_waited * 21.0)
 	for name: String in _moves:
-		var move: Array = _moves[name].get("ready", [])
-		if move.is_empty(): continue
-		var amount := float(move[1])
+		var pose: Array = _moves[name].get("ready", [])
+		if pose.is_empty(): continue
+		var amount := float(pose[1])
 		for each: Array in _part(name):
 			var rest: Transform3D = each[1]
-			if str(move[0]) == "quiver": (each[0] as Node3D).transform = rest.translated(Vector3.UP * amount * (1.0 + tremble))
-			else: (each[0] as Node3D).transform = rest * Transform3D(Basis(Vector3.BACK, amount * (1.0 + tremble * 0.25)), Vector3.ZERO)
+			(each[0] as Node3D).transform = rest.translated(Vector3.UP * amount * (1.0 + tremble)) if str(pose[0]) == "quiver" \
+				else Transform3D(Basis(pose[2], amount * (1.0 + tremble * 0.25)) * rest.basis, rest.origin)
 
 ## The planter's soil, inside its drum, reaches past the plate's corners
 ## (plate_half); its ring lies over the drum's rim, where a garden's does.

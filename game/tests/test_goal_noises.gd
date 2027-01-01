@@ -1,7 +1,7 @@
 extends SceneTree
 ## The goal styles that make a noise (content/dressing/goal_styles.gd): each is
-## a full row with its two cues, stands in as TEMP_<style> until its model
-## lands, moves its parts (never a pip's footing), and sounds from the snapshot
+## a full row with its two cues and its model, moves its parts (never a pip's
+## footing), sends both pips at it as it lights, and sounds from the snapshot
 ## alone, so live play, a memory, a retry and a replay hear it on the same tick.
 ## The stage's flourish follows a noise; a bell level sounds the sparkle as ever.
 const Goal = preload("res://presentation/kit/pieces/goal.gd")
@@ -11,8 +11,17 @@ const SoundCues = preload("res://services/sound_cues.gd")
 const ChapterSoundMap = preload("res://services/chapter_sound_map.gd")
 const Soundscape = preload("res://services/soundscape.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-## A level with an open, plated ring goal, and its bell dressing.
-const KEY := "high-and-low@2"
+const Dressing = preload("res://content/dressing/catalog.gd")
+const Index = preload("res://content/chapters/index.gd")
+const PieceStyles = preload("res://content/dressing/piece_styles.gd")
+const TalkActions = preload("res://services/talk_actions.gd")
+const Models = preload("res://presentation/kit/models.gd")
+const Spirit = preload("res://presentation/spirit_visual.gd")
+const GoesRound = preload("res://presentation/kit/goes_round.gd")
+const Way = preload("res://services/ending_way.gd")
+const Props = preload("res://presentation/kit/props.gd")
+## A level with an open, plated ring goal, and its bell.
+const KEY := "first-steps@2"
 const AT := Vector3(1, 0, 2)
 var checks := 0
 var failures := 0
@@ -47,6 +56,8 @@ func _run() -> void:
 	_check_bell(holder)
 	_check_sounds()
 	_check_flourish()
+	_check_pips(holder)
+	_check_picks()
 	print("GOAL NOISES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -72,7 +83,10 @@ func _poses(goal: RefCounted) -> Array:
 func _check_piece(holder: Node3D, style: String) -> void:
 	var goal: RefCounted = Goal.build(style, AT, 0.6, holder)
 	goal.add_needs({"goal": _stage().goal}, func(_id: String) -> String: return "")
-	_check(goal.root.find_child("TEMP_" + style, false, false) != null or ResourceLoader.exists(str(GoalStyles.ROWS[style].model)), "%s shows its model or a shape named for it" % style)
+	var row: Dictionary = GoalStyles.ROWS[style]
+	var drawn := Models.parts(row.model)
+	_check(not drawn.is_empty() and goal._thing.find_children("*", "MeshInstance3D", true, false).size() >= drawn.size(), "%s shows every part of its model" % style)
+	for part: String in row.parts: _check(part == "plate" or part in drawn, "%s moves a part it has: %s" % [style, part])
 	var rest := _poses(goal)
 	var feet: float = goal.footing(AT + Vector3(0, 0, 0.1))
 	goal.present(_stand(false, false, goal), true, false)
@@ -87,7 +101,7 @@ func _check_piece(holder: Node3D, style: String) -> void:
 	goal.present(_stand(true, false, goal), false, false)
 	goal.set_lit(true)
 	goal.present(_stand(true, true, goal), false, false)
-	goal.advance(0.2)
+	goal.advance(Goal.lands(row) + 0.1)
 	_check(goal.moving() and _poses(goal) != rest, "%s makes its big move with both" % style)
 	_check(is_equal_approx(goal.footing(AT + Vector3(0, 0, 0.1)), feet), "%s's drawing never moves where a pip stands" % style)
 	goal.advance(5.0)
@@ -187,3 +201,101 @@ func _check_flourish() -> void:
 		sound.begin_turn(KEY, str(stage.id))
 		_check(not (pending as Tween).is_valid(), "Leaving the stage drops %s's waiting flourish" % style)
 	sound.free()
+
+## Both pips go at the thing as it lights, each to its own spot, and come down
+## on it as its noise starts; nobody's real place moves. Walking by, a pip goes
+## round the thing and ends up where it was going.
+func _check_pips(holder: Node3D) -> void:
+	for style: String in GoalStyles.ROWS:
+		var row: Dictionary = GoalStyles.ROWS[style]
+		if not row.has("pips"): continue
+		for slot: String in row.pips:
+			var does: Dictionary = TalkActions.row(TalkActions.PIP, row.pips[slot].do)
+			_check(does.get("through", false) and is_equal_approx(float(does.get("hit", [0.0])[0]), Goal.lands(row)), "%s: %s comes down with the other" % [style, slot])
+		var sounds := _first_sound("res://assets/audio/%s.wav" % str(row.cue).replace("_", "-"))
+		_check(absf(sounds - Goal.lands(row)) < 0.05, "%s sounds as they come down: %.2f" % [style, sounds])
+		for side: String in ["", "left"]:
+			var goal: RefCounted = Goal.build(style, AT, 0.6, holder, side)
+			var pips := {}
+			for slot: String in Goal.PAD_SLOTS:
+				pips[slot] = Spirit.new()
+				holder.add_child(pips[slot])
+				pips[slot].position = AT + Goal.pad_offset(slot, 0.6, style)
+			goal.set_lit(true, true, pips)
+			_check(pips.values().all(func(pip: Node3D) -> bool: return not pip.acting()), "%s placed lit sends nobody" % style)
+			goal.set_lit(false)
+			goal.set_lit(true, false, pips)
+			_check(pips.values().all(func(pip: Node3D) -> bool: return pip.acting()), "%s sends both" % style)
+			for slot: String in pips: _check(pips[slot].position.is_equal_approx(AT + Goal.pad_offset(slot, 0.6, style)), "%s: %s's own place stays" % [style, slot])
+			for post: Array in goal.posts(): _check_walk(style + side, post, goal)
+			for slot: String in pips: pips[slot].free()
+			goal.root.free()
+			goal.light.free()
+
+## The second a made clip (scripts/generate_cues.py: 16 bit, one channel, 22050 a second, after its 44 bytes) first sounds.
+func _first_sound(path: String) -> float:
+	var clip := FileAccess.get_file_as_bytes(path)
+	for at in range(44, clip.size() - 1, 2):
+		if absi(clip.decode_s16(at)) > 300: return (at - 44) * 0.5 / 22050.0
+	return INF
+
+func _check_walk(named: String, post: Array, goal: RefCounted) -> void:
+	var middle: Vector3 = post[0]
+	var wide: Vector2 = post[4]
+	var room := (float(post[1]) + Way.PIP) * wide
+	var floored := func(_spot: Vector3) -> bool: return true
+	for way: Vector3 in [Vector3.RIGHT, Vector3.BACK, Vector3(0.7, 0, 0.7)]:
+		# Its real place goes straight on; the drawn one follows it, and round.
+		var place := middle - way * 1.7
+		var at := place
+		var nearest := INF
+		for tick: int in 500:
+			place = place.move_toward(middle + way * 1.7, 0.03)
+			at = GoesRound.past(at, at.move_toward(place, 0.08), place, [post], 1.0 / 60.0, floored)
+			nearest = minf(nearest, (Vector2(at.x - middle.x, at.z - middle.z) / room).length())
+		_check(nearest > 0.97, "%s: nobody walks through it (%.2f)" % [named, nearest])
+		_check(at.distance_to(middle + way * 1.7) < 0.05, "%s: and gets past: %s" % [named, at - middle])
+	for slot: String in Goal.PAD_SLOTS:
+		for edge: float in [-1.0, 0.0, 1.0]:
+			var on: Vector3 = AT + Goal.pad_offset(slot, 0.6, goal.style) + Vector3(0, 0, edge * Goal.plate_half(0.6, goal.style))
+			_check(GoesRound.past(on, on, on, [post], 1.0 / 60.0, floored).is_equal_approx(on), "%s: never pushes a pip off the plate" % named)
+
+## Every level's own pick: a noise wherever its dressing says so, each with the
+## floor it stands on and nothing of the level's in it; no level falls back on
+## a default.
+func _check_picks() -> void:
+	for key: String in Registry.keys():
+		var descriptor: Dictionary = Index.data(key)
+		var picks: Dictionary = Dressing.for_key(key)
+		var level: Dictionary = Registry.definition(key)
+		for stage: Dictionary in level.get("stages", []):
+			var ball_home: bool = str(stage.get("goal_policy", {}).get("kind", "")) == "ball_home"
+			var goal: Variant = stage.get("bell") if ball_home else stage.get("goal")
+			if not goal is Dictionary: continue
+			var style := PieceStyles.style("goal", str(goal.id), descriptor, picks)
+			if not GoalStyles.ROWS.get(style, {}).has("pips"): continue
+			_check_room(key, level, stage, goal, style, str(descriptor.get("goal_sides", {}).get(str(goal.id), "")), picks)
+
+## Each corner of what stands behind the plate, and each pip's spot, on a floor at the goal's height; no control, item or prop in it.
+func _check_room(key: String, level: Dictionary, stage: Dictionary, goal: Dictionary, style: String, side: String, picks: Dictionary) -> void:
+	var turned := Goal.side_of(side, float(goal.radius_cm) / 100.0, style)
+	var at := Vector2(goal.position_cm[0], goal.position_cm[1])
+	var floors: Array = level.get("islands", level.get("surfaces", stage.get("surfaces", stage.get("islands", []))))
+	for rect: Rect2 in GoalStyles.ROWS[style].get("stands", []):
+		var box := turned * AABB(Vector3(rect.position.x, 0, rect.position.y), Vector3(rect.size.x, 0, rect.size.y))
+		var stands := Rect2(at + Vector2(box.position.x, box.position.z) * 100.0, Vector2(box.size.x, box.size.z) * 100.0)
+		var named := "%s %s %s" % [key, stage.id, style]
+		for corner: Vector2 in [stands.position, stands.end, Vector2(stands.position.x, stands.end.y), Vector2(stands.end.x, stands.position.y)]:
+			_check(floors.any(func(surface: Dictionary) -> bool:
+				var r: Array = surface.rect_cm
+				return Rect2(r[0], r[1], r[2] - r[0], r[3] - r[1]).grow(0.5).has_point(corner)), "%s stands on floor: %s" % [named, corner - at])
+		for list: String in stage:
+			if not stage[list] is Array: continue
+			for thing: Variant in stage[list]:
+				if not thing is Dictionary or not thing.has("position_cm") or str(thing.get("surface_id", goal.surface_id)) != str(goal.surface_id): continue
+				var spot := Vector2(thing.position_cm[0], thing.position_cm[1])
+				_check(not stands.grow(float(thing.get("radius_cm", 20)) * 0.5).has_point(spot), "%s is clear of %s %s: %s" % [named, list, thing.get("id", ""), spot - at])
+		for spec: Dictionary in Props.expand(Dressing.stage_props(picks, stage.id)):
+			if str(spec.get("surface", "")) != str(goal.surface_id) or spec.get("wall", false): continue
+			if spec.has("at"): _check(not stands.grow(12.0).has_point(Vector2(spec.at[0], spec.at[1])), "%s is clear of the %s: %s" % [named, spec.kind, Vector2(spec.at[0], spec.at[1]) - at])
+			if spec.has("rect"): _check(not stands.intersects(Rect2(spec.rect[0], spec.rect[1], spec.rect[2] - spec.rect[0], spec.rect[3] - spec.rect[1])), "%s is clear of the %s" % [named, spec.kind])

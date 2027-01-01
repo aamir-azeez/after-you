@@ -8,7 +8,8 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 ## the track, and the car goes over it upside down with the pip still in its
 ## seat. Together: a deep mint catch cup past the end that the pip drops into and hops
 ## out of.
-## Together Hard: a gold bell over the way out rings as the pip passes under.
+## Together Hard: the level's own wheelbarrow in gold by the way out gives one
+## push and a squeak as the pip comes off.
 ##
 ## The car runs on Track's points, the ones the rails are modelled along
 ## (rail_curve.gd, written by models/keepsake_rail.py), with both axles on the
@@ -18,7 +19,7 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 ## the end stop. Hard's loop is higher than the station, so there the chain
 ## along the track throws the car down the drop, just hard enough for the loop.
 const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
-const Bell = preload("res://presentation/kit/pieces/bell.gd")
+const GoalStyles = preload("res://content/dressing/goal_styles.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Pulley = preload("res://presentation/kit/pieces/pulley.gd")
 const Track = preload("res://presentation/keepsakes/rail_curve.gd")
@@ -27,24 +28,27 @@ const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const MODEL := "res://assets/models/keepsake_rail.glb"
 const LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK,
 	"body": Pulley.RED, "trim": P.CREAM, "cushion": P.MINT}
-## The upgrades (models/keepsake_rail_up.py): the loop's post, the Together cup, the bell post.
+## The upgrades (models/keepsake_rail_up.py): the loop's post, the Together cup.
 const UP_MODEL := "res://assets/models/keepsake_rail_up.glb"
 const UP_LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK, "slate_dark": P.SLATE_DARK,
-	"slate": P.SLATE, "snow": P.SNOW, "mint": P.MINT, "mint_deep": P.MINT_DEEP, "cushion": P.CREAM, "gold": P.GOLD}
+	"slate": P.SLATE, "snow": P.SNOW, "mint": P.MINT, "mint_deep": P.MINT_DEEP, "cushion": P.CREAM}
 const CUP := Vector3(1.75, 0, 0.2)
 ## Where the pip sits in the cup: on its cushion, the rim up round its body.
 const CUP_SEAT := Vector3(1.75, 0.12, 0.2)
 ## Where it hops out to, over the rim toward Home's camera.
 const CUP_OUT := Vector3(1.75, 0, 1.08)
-## Where the gold bell's beam holds it, over the way out.
-const BELL := Vector3(1.48, 2.5, 0.22)
+## The gold wheelbarrow: the goal's own model (goal_styles.gd), smaller, its wheel the way the car goes, behind the way out; how
+## far its push rolls it.
+const BARROW_AT := Transform3D(Vector3(0, 0, 0.56), Vector3(0, 0.56, 0), Vector3(-0.56, 0, 0), Vector3(1.76, 0, -0.72))
+const BARROW_LOOK := {"tray": P.GOLD, "wood": P.GOLD_DEEP, "iron": P.GOLD_DEEP, "tyre": P.GOLD_DEEP, "turnip": P.CREAM, "crown": P.GOLD, "leaf": P.MINT_DEEP}
+const BARROW_SOLID := Rect2(1.33, -0.94, 0.85, 0.44)
+const BARROW_ROLLS := 0.1
 ## The shade lines' measures, as modelled (models/keepsake_rail.py and _up.py):
-## each rail's offset, the ties, and the tops of the loop's and the bell's posts.
+## each rail's offset, the ties, and the top of the loop's post.
 const GAUGE := 0.14
 const TIE_EVERY := 0.24
 const TIE_HALF := 0.21
 const HOOP := Vector3(1.09, 2.26, -0.96)
-const BELL_POST := Vector3(1.48, 2.5, -0.86)
 ## A tread about its step point, and the tops of the stair's back leg, post and
 ## the foot of its near side board
 ## (models/keepsake_rail.py).
@@ -298,10 +302,12 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		_open(hoop)
 		_post_shade(root, HOOP, 0.1, [Vector3(Track.LOOP_CENTER.x, HOOP.y, 0)])
 	if state.get("top", false):
-		_open(Models.still(UP_MODEL, "rail_top", UP_LOOK, root))
-		_post_shade(root, BELL_POST, 0.1, [Vector3(BELL.x, BELL_POST.y, BELL.z)])
-		var bell := P.pivot(root, BELL, "GoldBell")
-		Bell.hold(parts, "bell", Bell.build(bell, Vector3(0, -0.03, 0), Vector2(0.6, 0.38), "loop", P.GOLD_DEEP, P.gold(), true, true))
+		var model := str(GoalStyles.ROWS.wheelbarrow.model)
+		var barrow := P.pivot(root, Vector3.ZERO, "GoldBarrow")
+		barrow.transform = BARROW_AT * GoalStyles.BARROW_STANDS.affine_inverse()
+		for part: String in ["barrow", "heap"]: Models.moving(model, part, BARROW_LOOK, barrow, false)
+		parts["barrow"] = barrow
+		parts["wheel"] = Models.moving(model, "rim", BARROW_LOOK, barrow, false)
 	return parts
 
 ## Thin and open parts take no shadow from their box: they are shaded by the
@@ -430,9 +436,16 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.burst(anim.fx, Track.LOOP_CENTER, 8, Track.LOOP_RADIUS, 0.0, 0.4)
 			anim.sound(str(sounds.get("hard", "")), 0.0)
 		"top":
-			var bell: Node3D = parts.bell
-			brighten(anim, bell, 0.0)
-			anim.sound(str(sounds.get("top", "")), Bell.ring(anim, bell, 0.0))
+			# One push out and back; the wheel turns as far as it rolls.
+			var barrow: Node3D = parts.barrow
+			var wheel: Node3D = parts.wheel
+			var rests := barrow.position
+			var still := wheel.basis
+			anim.path_pose(barrow, func(u: float) -> Transform3D:
+				var rolled := sin(u * PI) * BARROW_ROLLS
+				if is_instance_valid(wheel): wheel.basis = Basis(GoalStyles.AXLE, rolled / (GoalStyles.WHEEL * BARROW_AT.basis.x.length())) * still
+				return Transform3D(barrow.basis, rests + Vector3(rolled, 0, 0)), 0.0, UPGRADE_TIMES.top)
+			anim.sound(str(sounds.get("top", "")), 0.0)
 
 ## The floor under a pip carried about this keepsake: a stair tread, the cup's
 ## cushion, or the grass.
@@ -526,7 +539,7 @@ func solids(state: Dictionary) -> Array[Rect2]:
 	for post: Vector3 in (Track.LOOP_POSTS if hard else Track.BASE_POSTS): result.append(Rect2(post.x - 0.09, post.z - 0.09, 0.18, 0.18))
 	if state.get("together", false): result.append_array(round_solid(Vector2(CUP.x, CUP.z), 0.55))
 	if hard: result.append(Rect2(0.95, -1.1, 0.28, 0.28))
-	if state.get("top", false): result.append(Rect2(BELL.x - 0.1, -0.96, 0.2, 0.2))
+	if state.get("top", false): result.append(BARROW_SOLID)
 	return result
 
 func footprint() -> Rect2:

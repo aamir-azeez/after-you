@@ -7,6 +7,7 @@ extends RefCounted
 
 const DATA := {
 	"look": "dusk",
+	"goal": "hand_pump",
 	"fireflies": 10,
 	# The well's lip is edged with a low rail.
 	"barrier": "rail",

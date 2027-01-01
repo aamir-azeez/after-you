@@ -17,7 +17,7 @@ const DATA := {
 		"saucer": {"on": "HouseTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "saucer"}, "at": [-0.29, 0.4, 0]},
 		"cup": {"on": "HouseTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "cup", "name": "StoryCup"}, "at": [-0.29, 0.44, 0]},
 		"model_house": {"on": "ModelTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "model_house"}, "at": [0, 0.42, -0.1]},
-		"model_bell": {"on": "ModelTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "model_bell", "name": "TinyBell"}, "at": [0, 0.42, -0.1]},
+		"model_pans": {"on": "ModelTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "model_pans", "name": "TinyPans"}, "at": [0, 0.42, -0.1]},
 		"model_faces": {"on": "ModelTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "model_faces"}, "at": [0, 0.42, -0.1]},
 		"model_stairs": {"on": "ModelTable", "spec": {"kind": "story_bit", "model": "story_bits", "part": "model_stairs", "size": 1.8}, "at": [-0.17, 0.42, 0.16]},
 		"model_ball": {"on": "ModelTable", "spec": {"kind": "story_bit", "model": "ball_cloth", "part": "ball_cloth", "name": "ModelBall", "size": 0.24, "colors": {"felt": "f0dcae", "coral": "e0735a", "teal": "5f9f98", "mustard": "e8b44c", "thread": "6a4a3a"}}, "at": [-0.307, 0.621, 0.16]},
@@ -42,9 +42,9 @@ const DATA := {
 			{"kind": "film", "look": "house_film_7", "at": "m9"},
 			{"kind": "film", "look": "house_film_8", "at": "m10"},
 			{"kind": "film", "look": "house_film_9", "at": "m11"},
-			# Thumb size, out of the model's bell.
-			{"kind": "window", "look": "call_1", "tiny": true, "out_of": "TinyBell", "at": "m13"},
-			{"kind": "window", "look": "call_1", "tiny": true, "out_of": "TinyBell", "at": "m14"},
+			# Thumb size, out of the model's pans.
+			{"kind": "window", "look": "call_1", "tiny": true, "out_of": "TinyPans", "at": "m13"},
+			{"kind": "window", "look": "call_1", "tiny": true, "out_of": "TinyPans", "at": "m14"},
 		],
 	},
 	"calls": {

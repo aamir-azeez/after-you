@@ -137,6 +137,9 @@ const OPTIONAL := {
 	## "goal", "carried_item"), over the dressing's and theme's pick for its slot
 	## (content/dressing/piece_styles.gd). Visual only.
 	"piece_styles": {},
+	## {goal id: "right" or "left"}: the side of its plate a goal's noisy thing
+	## stands on where there is no room behind it (content/dressing/goal_styles.gd).
+	"goal_sides": {},
 	## {lever id: the action button's words at that lever}, where they differ
 	## from the simulation's own ("Pull lever"). PlayerCopy constants.
 	"lever_actions": {},

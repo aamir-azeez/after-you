@@ -28,6 +28,8 @@ const STRIDE_LENGTH := 0.82
 const WALK_SPEED := 2.4
 const FOOT_REST := Look.FOOT_REST
 const THROW_DURATION := 0.44
+## How high it hops on its way to where it does an action, as a share of the way there.
+const GO_HOP := 0.4
 const RELEASE_SETTLE_DURATION := 0.38
 const REUNION_DURATION := 0.48
 const REUNION_NEAR := 1.55
@@ -300,6 +302,9 @@ var _feel_stays := 0.0
 var _doing := {}
 var _did := 0.0
 var _landed: Callable
+## Where it does it (global), and how far its drawing has gone there from its place (feelings.gd "go").
+var _aim := Vector3.INF
+var _gone := Vector3.ZERO
 ## Since when its last word in a talk is out (feelings.gd word()).
 var _word := INF
 ## A teeter at a drop it may not walk off (play_teeter): it tips out over the
@@ -920,7 +925,7 @@ func _apply_pose(amount: float) -> void:
 	var reunion := sin(reunion_age/REUNION_DURATION*PI) if reunion_age<REUNION_DURATION else 0.0
 	var idle := _idle_blend*(1.0-amount)
 	var dance_progress := clampf(celebration_age / CELEBRATION_DURATION, 0.0, 1.0)
-	var dance := sin(PI * dance_progress) * (1.0 - amount) if celebration_age < CELEBRATION_DURATION and not _reduced_motion else 0.0
+	var dance := sin(PI * dance_progress) * (1.0 - amount) if celebration_age < CELEBRATION_DURATION and not _reduced_motion and not _doing.get("through",false) else 0.0
 	var dance_phase := dance_progress * TAU * 3.0 + (0.0 if expression_phase == 0.0 else PI)
 	var sway := sin(dance_phase) * dance
 	# Phase changes the strength, never the direction, of attention to a partner.
@@ -932,7 +937,7 @@ func _apply_pose(amount: float) -> void:
 		lean=Vector2.ZERO
 	# The whole pip leaves the ground on a hop (the feet are in the facing pivot too); the shadow stays.
 	var cheer := hurrah_pose()
-	facing.position.y=footing+hop_lift*(HOP_REDUCED if _reduced_motion and not hop_true else 1.0)+cheer.y*(1.0-amount)
+	facing.position=Vector3(0.0,footing+hop_lift*(HOP_REDUCED if _reduced_motion and not hop_true else 1.0)+cheer.y*(1.0-amount),0.0)
 	if is_nan(_ride_ground): ground_shadow.position.y=SHADOW_TOP+footing
 	ground_ring.position.y=RING_TOP+footing
 	upper_body.position=Vector3(sway*0.055,hop*0.072+launch*0.27+reunion*0.11+absf(sin(dance_phase))*dance*0.10,0)
@@ -1006,10 +1011,15 @@ func _apply_pose(amount: float) -> void:
 	var felt_leaf := 0.0
 	var spin := 0.0
 	var flip := 0.0
+	var gone := Vector3.ZERO
 	if not (_feeling.is_empty() and _doing.is_empty()) and not _reduced_motion:
 		var felt := Feelings.POSE if _feeling.is_empty() else Feelings.body(_feeling,_felt,_feel_stays)
 		if not _doing.is_empty(): felt=Feelings.add(felt,Feelings.act(_doing,_did))
 		facing.position.y+=felt.hop
+		if felt.go>0.0 and _aim!=Vector3.INF:
+			# Off to where it does it: only the drawing goes, its shadow under it.
+			var away := global_transform.affine_inverse()*_aim-Vector3(0.0,footing,0.0)
+			gone=away*felt.go+Vector3.UP*GO_HOP*away.length()*4.0*felt.go*(1.0-felt.go)
 		flip=deg_to_rad(felt.flip)
 		upper_body.position.z-=felt.back
 		spin=deg_to_rad(felt.spin)
@@ -1023,6 +1033,10 @@ func _apply_pose(amount: float) -> void:
 		facing.rotation.z=flip
 		var turned := Basis(Vector3.UP,facing.rotation.y)*Vector3(FLIP_MIDDLE*sin(flip),0.0,0.0)
 		facing.position=Vector3(turned.x,facing.position.y+FLIP_MIDDLE*(1.0-cos(flip)),turned.z)
+	if gone!=Vector3.ZERO or _gone!=Vector3.ZERO:
+		facing.position+=gone
+		for under: Node3D in [ground_shadow,ground_ring]: under.position+=Vector3(gone.x-_gone.x,0.0,gone.z-_gone.z)
+		_gone=gone
 	if not _reduced_motion:
 		squash+=1.0-Feelings.word(_word,Feelings.BOB)
 		squash+=Motion.kick(start_age,START_CROUCH)*0.1-Motion.kick(start_age-START_CROUCH,START_STRETCH)*0.06
@@ -1232,6 +1246,7 @@ func do_action(row: Dictionary, aim: Vector3, landed: Callable, reduced: bool, o
 		show_expression(StringName(row.face), TalkActions.length(row.act))
 		return
 	if reduced or (over and not row.has("hold_at")): return
+	_aim=aim
 	if str(row.get("play","")) == "bonk":
 		var away := Vector2(global_position.x-aim.x,global_position.z-aim.z) if aim!=Vector3.INF else -Vector2(sin(facing.rotation.y),cos(facing.rotation.y))
 		play_bonk(away.normalized(), false)
@@ -1273,7 +1288,7 @@ func _advance_action(delta: float) -> void:
 	if _doing.has("hold_at") and _doing.get("held",true): _did=minf(_did,float(_doing.hold_at))
 	for _hit in TalkActions.hits(_doing,was,_did):
 		if _landed.is_valid(): _landed.call()
-	if _did>=TalkActions.length(_doing.act) or motion_blend>0.5: _doing={}
+	if _did>=TalkActions.length(_doing.act) or (motion_blend>0.5 and not _doing.get("through",false)): _doing={}
 
 ## A small bump against a barrier it may not pass (a shut gate, a rope, a
 ## stair's chain): the body jolts back and squashes, and the face starts.

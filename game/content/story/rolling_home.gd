@@ -30,7 +30,7 @@ const DATA := {
 		"open": [{"kind": "film", "look": "rolling_film_0", "at": "m1"}, {"kind": "film", "look": "rolling_film_1", "mark": "m2"}, {"kind": "film", "look": "rolling_film_3", "at": "m3"}],
 		"done": [{"kind": "film", "look": "rolling_film_2", "at": "m4"}],
 	},
-	# One each side of the ball in its cradle, which they would stand in front of from the bell.
+	# One each side of the ball in its cradle, which they would stand in front of from the goal.
 	"walks": {"done": {"orange": [1215, -10], "blue": [1505, 75]}},
 	"calls": {
 		"stage_done:weight-of-a-friend": {"whistle": "hangs", "looks": [{"look": "window_1", "variant": 2}]},

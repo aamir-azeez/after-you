@@ -10,6 +10,7 @@ extends RefCounted
 
 const DATA := {
 	"theme": "harbour",
+	"goal": "boat_hooter",
 	"look": "spray",
 	"seabed": "pebbles",
 	# The close follow camera (island_world._follow_data): a view 5.8 m tall

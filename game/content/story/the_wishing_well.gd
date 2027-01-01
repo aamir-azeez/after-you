@@ -45,6 +45,6 @@ const DATA := {
 			{"kind": "film", "look": "well_film_4", "at": "m8"}, {"kind": "film", "look": "well_film_5", "at": "m9"},
 			{"kind": "film", "look": "well_film_6", "at": "m10"}],
 	},
-	# At the bell both pips are ringing, so the whistle hangs at the ringer's side.
+	# Both pips are busy at the pump, so the whistle hangs at the side of whoever pressed it down last.
 	"calls": {"stage_done:go-on-ahead": {"whistle": "hangs"}},
 }

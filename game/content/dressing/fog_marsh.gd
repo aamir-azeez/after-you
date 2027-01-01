@@ -65,6 +65,7 @@ const ODDITY_3 := [10500, -275]
 
 const DATA := {
 	"theme": "harbour",
+	"goal": "loo",
 	"look": "fog",
 	"seabed": "mud",
 	# The close follow camera (island_world._follow_data).

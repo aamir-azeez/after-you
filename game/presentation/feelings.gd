@@ -32,8 +32,8 @@ const BOB := 0.05
 
 ## A pose at rest. sq: height (the width makes up for it); roll: leaning to the viewer's left, tilt: only the head; nod:
 ## the head forward; arm and arm_r: the viewer's left and right arm, minus is up; brow: cross, inner ends down (all degrees);
-## lean: the body forward, spin: round to its own left (degrees too); leaf: a pip's leaf rolling on its own, flip: head over heels (degrees); brow_lift, hop and back (a step away): metres.
-const POSE := {"sq": 1.0, "roll": 0.0, "hop": 0.0, "nod": 0.0, "tilt": 0.0, "arm": 0.0, "arm_r": 0.0, "brow": 0.0, "brow_lift": 0.0, "lean": 0.0, "back": 0.0, "spin": 0.0, "leaf": 0.0, "flip": 0.0}
+## lean: the body forward, spin: round to its own left (degrees too); leaf: a pip's leaf rolling on its own, flip: head over heels (degrees); brow_lift, hop and back (a step away): metres; go: how much of the way (0 to 1) to the spot an action is done at, a pip only.
+const POSE := {"sq": 1.0, "roll": 0.0, "hop": 0.0, "nod": 0.0, "tilt": 0.0, "arm": 0.0, "arm_r": 0.0, "brow": 0.0, "brow_lift": 0.0, "lean": 0.0, "back": 0.0, "spin": 0.0, "leaf": 0.0, "flip": 0.0, "go": 0.0}
 
 const LIST := {
 	"normal": {"name": "Normal", "face": Look.NORMAL, "clip": "talk", "still_clip": "idle",

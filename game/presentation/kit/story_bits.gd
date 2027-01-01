@@ -1,8 +1,8 @@
 extends RefCounted
 ## The shared set of small story props (assets/models/story_bits.glb): each part is one "story_bit" {model, part}, and
 ## these are the colours its slots start from, so a level places a part by name alone. A row's own colours go over them.
-## A part stands on its own origin. model_faces goes on model_house's own spot; model_bell
-## hangs (0.232, 0.218, -0.02) m from model_house's; model_ball turns about its middle and hill_picture* about
+## A part stands on its own origin. model_faces and model_pans go on
+## model_house's own spot; model_ball turns about its middle and hill_picture* about
 ## theirs; a cup sits 0.022 m up on a saucer.
 const MODEL := "res://assets/models/story_bits.glb"
 ## The parts a pip can sit on, for the one sit pose (spirit_idle.gd): "at" is the seat's top, far

@@ -35,7 +35,7 @@ extends RefCounted
 ##              The call's own "from": the whistle waits for that line, when whoever is in view needs no window.
 ##              "small": the smallest window, for a long one. A picture of the script in between is shown in that same window.
 ##              "whistle": "blown", the pip who says the first line blows it, and the window springs out of it before the first word;
-##              "hangs", it toots by the side of a pip who is busy (at a bell), at the first line even when the first look comes later; "off", held up on the first line and gone with a pop, with
+##              "hangs", it toots by the side of a pip who is busy (at a goal), at the first line even when the first look comes later; "off", held up on the first line and gone with a pop, with
 ##              no looks; left out, the window opens by itself. It stays out by the pip's side until the talk is over
 const FIELDS := ["opening", "ending", "talkers", "props", "riders", "looks", "places", "pictures", "airs", "calls", "walks", "before"]
 ## What stands in the level, laid over its dressing. The rest stays out of that: the pipes are baked for the dressing as it is
