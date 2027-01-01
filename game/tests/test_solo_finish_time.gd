@@ -308,7 +308,8 @@ func _opened_as_home() -> void:
 			_check(StampBook.stamp(level_id, true) == StampBook.PICTURE, "Its picture stamp is kept before the talk")
 			wallet.mark_cleared(SERVER, OWNER, "level:" + level_id)
 		else:
-			_check(app.overlay.find_child("SoloXpWaiting", true, false) != null, "The finish card says what waits")
+			var waits := app.overlay.find_child("SoloXpWaiting", true, false) as Label
+			_check(waits != null and waits.text == "Saved. It counts when you are online.", "The finish card says a repeat waits, and promises no amount a day cap could refuse")
 			wallet.settle_clear(SERVER, OWNER, key, {"status": "credited", "level_id": level_id, "finish": app._finish_id, "receipt": {"schema_version": 1.0, "earned": 10.0, "balance": 10.0, "clears": [], "xp": {"gain": 10.0, "total": 400.0, "level": 3.0, "note": "repeat"}}})
 			await _settle()
 			_check(app.overlay.find_child("XpNote", true, false) != null, "and the repeat's XP with its note")

@@ -52,7 +52,6 @@ const LevelTalk = preload("res://presentation/level_talk.gd")
 const RoomPageFlow = preload("res://presentation/room_page_flow.gd")
 const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
 const XpLine = preload("res://presentation/xp_line.gd")
-const PlayerLevel = preload("res://services/player_level.gd")
 const BreakdownView = preload("res://presentation/pollen_breakdown_view.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
 const RoomFriendStrip = preload("res://presentation/room_friend_strip.gd")
@@ -1159,19 +1158,17 @@ func _fill_end_pollen() -> void:
 		_end_right.add_child(node)
 	_end_right.visible = _end_right.get_child_count() > 0
 
-## A solo finish whose claim has not been answered (offline, or the server refused it for now): the XP it will count, from the
-## kept rules, saved with the claim and sent when the phone is next online. Never a silent card.
+## A solo finish whose claim has not been answered (offline, or the server refused it for now): it is saved with the claim and
+## sent when the phone is next online. Never a silent card, and no amount: what the server pays depends on stages cleared
+## in rooms and on its day caps. A repeat may be capped to nothing, so only a first clear names XP and Pollen.
 func _add_solo_waiting_line() -> void:
 	var scope := _pollen_scope()
 	var level := chapter_key.get_slice("@", 0)
 	var wallet: RefCounted = PollenWallet.shared()
 	if scope.is_empty() or not wallet.clear_waiting(str(scope.server), str(scope.owner), level): return
-	var rules: Dictionary = PlayerLevel.shared().rules(str(scope.server), str(scope.owner))
-	var per: int = int(rules.get("xp", {}).get("replay" if wallet.cleared(str(scope.server), str(scope.owner), "level:" + level) else "new_stage", 0))
-	var gain: int = per * definition.stages.size()
 	var label := Label.new()
 	label.name = "SoloXpWaiting"
-	label.text = ("+%d XP saved. " % gain if gain > 0 else "XP and Pollen saved. ") + "It counts when you are online."
+	label.text = ("XP and Pollen saved. " if wallet.first_clear_waiting(str(scope.server), str(scope.owner), level) else "Saved. ") + "It counts when you are online."
 	var fish: int = wallet.fish_waiting(str(scope.server), str(scope.owner), "solo:%s:%s" % [level, _finish_id])
 	if fish > 0: label.text += "\n" + PlayerCopy.SOLO_FISH_WAITING % PollenMoney.grouped(fish)
 	label.add_theme_color_override("font_color", MUTED)

@@ -553,6 +553,11 @@ func solo_waiting(server: String, owner: String, level: String) -> bool:
 func clear_waiting(server: String, owner: String, level: String) -> bool:
 	return solo_waiting(server, owner, level) or ("level:" + level) in _scope(server, owner).get("clears", [])
 
+## Whether the one claim waiting for `level` is its first clear: none settled yet, and no earlier finish ahead of it.
+func first_clear_waiting(server: String, owner: String, level: String) -> bool:
+	if cleared(server, owner, "level:" + level): return false
+	return _scope(server, owner).get("clears", []).filter(func(key: String) -> bool: return key == "level:" + level or key.begins_with("solo:%s:" % level)).size() == 1
+
 ## Queues a first clear to claim, unless it waits already or the server settled it. `fish`: a solo finish's catches
 ## (fish_pay.gd solo_claim), sold with it.
 func queue_clear(server: String, owner: String, key: String, fish: Dictionary = {}) -> bool:
