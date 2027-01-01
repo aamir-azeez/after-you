@@ -8,10 +8,10 @@ const SIZE := PipWhistle.WHISTLE_SIZE
 const BESIDE := [0.44, 0.48, 0.08]
 const TURNED := [0, 144.5, -11.5]
 const LEFT := [1.0, -0.14, 5.5]
-const RIGHT := [2.1, -0.14, 5.5]
+const RIGHT := [2.26, -0.14, 5.5]
 ## The same places on the ground's own points.
 const BY_LEFT := [1.21, 0.34, 5.9]
-const BY_RIGHT := [2.17, 0.34, 5.96]
+const BY_RIGHT := [2.33, 0.34, 5.96]
 ## Where they come from, and where they lie to be seen: low, and apart.
 const BASKET := [-0.95, 0.4, 6.1]
 const SEEN_LEFT := [0.62, 0.2, 6.75]
