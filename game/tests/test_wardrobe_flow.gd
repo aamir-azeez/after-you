@@ -1382,7 +1382,7 @@ func _confirm_notes() -> void:
 	t.flow.set_kind(t.flow.REACTIONS)
 	await t.flow.act("reaction_slot_5")
 	var words := _texts(t.host.ui.find_child("WardrobeConfirm", true, false))
-	_check("There's room for one you left out." in words and not PlayerCopy.WARDROBE_CONFIRM_NOTE in words, "A reaction slot's card has its own line: " + str(words))
+	_check("There's room for one you left out." in words and not PlayerCopy.WARDROBE_CONFIRM_NOTE in words, "A reaction slot's card has its own line: " + str(words) + str(t.host.toasts) + str(t.flow._entry("reaction_slot_5")))
 	var sheets := preload("res://presentation/wardrobe_sheets.gd")
 	_check(sheets.note_of("record").is_empty() and sheets.note_of("hat") == PlayerCopy.WARDROBE_CONFIRM_NOTE, "A record gets no looks line, a hat keeps it")
 	t.host.queue_free()
