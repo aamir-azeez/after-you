@@ -15,6 +15,8 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
+const SoundCues = preload("res://services/sound_cues.gd")
+const AudioMix = preload("res://services/audio_mix.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SERVER := "https://example.test"
 const OWNER := "player-one"
@@ -154,6 +156,17 @@ func _pages() -> void:
 	model = pages.model()
 	_check(model.action.label == PlayerCopy.WARDROBE_DONE and model.guide.text == "Worn.", "Wear puts it on, and the button is Done")
 	_same(AbilityEquip.equipped(), {"id": "sleep", "level": 1}, "The level to come wears it")
+	_check(_heard(app, Pages.CRASH) and model.guide.after == Pages.CRASH_SECONDS, "Things come down the first time, and Elder lets them")
+	_check(SoundCues.clip(SoundCues.CUES[Pages.CRASH]).get_length() <= Pages.CRASH_SECONDS, "all the way")
+	pages.page().action_pressed.emit("sleep")
+	pages.page().action_pressed.emit("sleep")
+	_check(_heard(app, "ui_ability_equip") and pages.model().guide.after == 0.0, "Off and on again is the plain sound")
+	var guide: Control = pages.page().guide
+	guide.say("Waits.", "normal", {}, false, 5.0)
+	guide._process(4.9)
+	_check(guide.words.visible_characters == 0, "Not a letter until then")
+	guide._process(60.0)
+	_check(guide.typed(), "and then the whole line")
 	_check(pages.page().find_child("WardrobeKind_talk", true, false) == null and model.bubble == Personality.CALM, "No Talk chip: the bubble by the pip says how it talks")
 	_press(pages, "WardrobeTalkBubble")
 	_check(pages.model().talking and pages.model().talk.picked == Personality.CALM, "The bubble goes to the question")
@@ -168,12 +181,20 @@ func _pages() -> void:
 	app.queue_free()
 	await process_frame
 
+func _heard(app: App, cue: String) -> bool:
+	var clip := SoundCues.clip(SoundCues.CUES[cue])
+	return (app.soundscape.voices + [app.soundscape.long_voice]).any(func(voice: AudioStreamPlayer) -> bool: return voice.stream == clip)
+
 func _resume() -> void:
 	AbilityState.use_shared(AbilityState.new(directory.path_join("resume.json")))
 	var app := _app()
 	var pages: Pages = await _open(app)
 	pages.page().tab_chosen.emit("abilities")
 	_press(pages, "WardrobeAction")
+	AudioMix.set_volumes(1.0, 0.0, 1.0)
+	_press(pages, "WardrobeAction")
+	_check(pages.model().guide.text == "Worn." and pages.model().guide.after == 0.0, "With the sound off he waits for nothing")
+	AudioMix.set_volumes(1.0, 1.0, 1.0)
 	var saved := app.saves.data.duplicate(true)
 	app.queue_free()
 	await process_frame
@@ -182,6 +203,9 @@ func _resume() -> void:
 	again.first_opening.value = FirstOpening.LEVEL
 	pages = await _open(again)
 	_check(pages != null and pages.model().tab == "abilities", "An app closed on the second page comes back to it")
+	pages.page().action_pressed.emit("sleep")
+	pages.page().action_pressed.emit("sleep")
+	_check(pages.model().guide.text == "Worn." and not _heard(again, Pages.CRASH), "and nothing comes down a second time")
 	_press(pages, "WardrobeBack")
 	_press(pages, "WardrobeBack")
 	for _frame in range(4): await process_frame

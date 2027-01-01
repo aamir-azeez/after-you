@@ -85,8 +85,9 @@ class Guide extends Control:
 		for part: Node in [_plank, _tab, words, _sticker, _more]: (part as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		resized.connect(_place)
 
-	## `waits`: the line is one of several, so the plank says to tap on. The same line again changes nothing.
-	func say(text: String, mood: String, sounds: Dictionary, waits: bool) -> void:
+	## `waits`: the line is one of several, so the plank says to tap on. `after`: the seconds he lets go by first. The same
+	## line again changes nothing.
+	func say(text: String, mood: String, sounds: Dictionary, waits: bool, after := 0.0) -> void:
 		var key := text + "|" + mood
 		_waits = waits
 		if key == _key:
@@ -99,7 +100,7 @@ class Guide extends Control:
 		words.text = text
 		words.visible_characters = 0
 		_plan = TalkVoice.plan("elder", text, mood, sounds)
-		_at = 0.0
+		_at = -after
 		_blip = 0
 		_more.visible = false
 		_more.reduced = reduced
@@ -276,7 +277,7 @@ static func asked(mine: String) -> Dictionary:
 static func show_asked(guide: Guide, answers: Answers, model: Dictionary, outfit: Dictionary) -> void:
 	var said: Dictionary = model.get("guide", {})
 	guide.visible = not said.is_empty()
-	if guide.visible: guide.say(str(said.text), str(said.mood), said.get("sounds", {}), bool(said.get("waits", false)))
+	if guide.visible: guide.say(str(said.text), str(said.mood), said.get("sounds", {}), bool(said.get("waits", false)), float(said.get("after", 0.0)))
 	var talk: Dictionary = model.get("talk", {})
 	answers.visible = not talk.is_empty()
 	if answers.visible: answers.show_answers(talk.answers, str(talk.picked), outfit)
