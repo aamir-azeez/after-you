@@ -74,9 +74,7 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		Models.still(MODEL, "post_smoke", COLORS, smoke)
 		parts.smoke = smoke
 	if state.get("top", false):
-		var nose := P.pivot(scaled, Vector3.ZERO, "Gold")
-		Models.still(MODEL, "post_nose", {"gold": P.GOLD_SLOT}, nose)
-		parts.gold = nose
+		parts.gold = Models.still(MODEL, "post_nose", {"gold": P.GOLD_SLOT}, scaled)
 	return parts
 
 func base_time() -> float:
@@ -96,7 +94,7 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.walk_to(anim.rider_from, SPOT, 0.0, 0.4)
 			anim.carry(func(_t: float) -> Vector3: return SPOT, 0.4, 0.82)
 			# The pip jumps with them.
-			anim.carry(func(t: float) -> Vector3: return SPOT + Vector3(0, sin(t * PI) * 0.22, 0), 1.22, 0.45)
+			anim.carry(func(t: float) -> Vector3: return SPOT + Vector3(0, sin(t * PI) * 0.38, 0), 1.22, 0.45)
 			anim.carry(func(_t: float) -> Vector3: return SPOT, 1.67, 0.73)
 			anim.rider_call(&"set_ride_facing", [anim.rider_frame.basis * Vector3(0.6, 0, -0.45)], 0.41)
 			for swing: Array in [[0.45, RED], [0.72, -0.4], [0.92, RED - 0.15], [1.12, RED]]:
@@ -112,7 +110,7 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			_hop(anim, parts.smoke, 0.14, 0.0, 0.5)
 			anim.sound(str(sounds.get("hard", "")), 0.0)
 		"top":
-			brighten(anim, parts.gold.get_child(0), 0.0)
+			brighten(anim, parts.gold, 0.0)
 			anim.sound(str(sounds.get("top", "")), 0.0)
 
 ## Walking up to the landing's front.

@@ -4,25 +4,25 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 ## the mirror swings the light into its face. Together: a second mirror passes
 ## the light on. Hard: a round hatch in the floor with its glass lid open.
 ## Together Hard: gold mirrors, the first with gold rays round it. Models:
-## tools/blender/models/keepsake_in_your_eye.py; the mirrors are the
-## Lighthouse's and the torch the garden lamp's.
+## tools/blender/models/keepsake_in_your_eye.py; the torch is the garden lamp's.
 const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Models = preload("res://presentation/kit/models.gd")
-const MirrorKit = preload("res://presentation/kit/pieces/mirror.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const MODEL := "res://assets/models/keepsake_in_your_eye.glb"
 const LAMPS := "res://assets/models/theme_lamps.glb"
 const COLORS := {"stone": Color("cbbfa8"), "stone_dark": Color("a99d8b"), "wood": Color("a17d60"), "wood_dark": Color("6f5440"),
 	"iron": Color("56655f"), "dark": Color("26323a"), "gold": Color("d9a756")}
+const MIRROR_COLORS := {"wood": Color("a17d60"), "brass": Color("d9a756"), "frame": Color("d9a756"), "mirror": Color("a8dce8"), "shine": Color("f4fbff")}
 const GLASS := Color("a8e4dc")
 const LIGHT := Color("ffdb59")
 const FLOOR := 0.08
-## The mirrors and their stands are drawn this much smaller than the keep's.
+## The mirrors and their stands are modelled for an axis 1.2 up and drawn this much smaller.
 const K := 0.7
-const AXIS_Y := FLOOR + MirrorKit.AXIS * K
+const AXIS := 1.2
+const AXIS_Y := FLOOR + AXIS * K
 const M1 := Vector3(-0.72, 0, -0.08)
-const M2 := Vector3(1.2, 0, -0.5)
-const TORCH := Vector3(-1.18, 0, 0.64)
+const M2 := Vector3(1.08, 0, -0.45)
+const TORCH := Vector3(-1.08, 0, 0.6)
 const SPOT := Vector3(0.34, FLOOR, 0.5)
 const EYE := Vector3(0.34, FLOOR + 0.6, 0.5)
 const HATCH := Vector3(0.22, FLOOR, -0.46)
@@ -50,12 +50,12 @@ func _beam(root: Node3D, from: Vector3, to: Vector3) -> MeshInstance3D:
 func _mirror(root: Node3D, at: Vector3, yaw: float, gold: bool) -> Node3D:
 	var holder := P.pivot(root, at + Vector3(0, FLOOR, 0), "Holder")
 	holder.scale = Vector3.ONE * K
-	var colors := MirrorKit.COLORS.duplicate()
+	var colors := MIRROR_COLORS.duplicate()
 	if gold:
 		for slot: String in ["frame", "brass", "wood"]: colors[slot] = P.GOLD_SLOT
-	Models.still(MirrorKit.MODEL, "mirror_stand", colors, holder)
-	var pivot := P.pivot(holder, Vector3(0, MirrorKit.AXIS, 0), "Turn")
-	Models.still(MirrorKit.MODEL, "mirror_face", colors, pivot, false)
+	Models.still(MODEL, "eye_stand", colors, holder)
+	var pivot := P.pivot(holder, Vector3(0, AXIS, 0), "Turn")
+	Models.still(MODEL, "eye_mirror", colors, pivot, false)
 	pivot.rotation.y = yaw
 	return pivot
 
@@ -81,9 +81,7 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		parts.hit = _beam(root, _at(M2), EYE + (_at(M2) - EYE).normalized() * 0.3)
 		parts.hit.visible = false
 	if gold:
-		var rays := P.pivot(parts.m1, Vector3.ZERO, "Rays")
-		Models.still(MODEL, "eye_sunburst", {"gold": P.GOLD_SLOT}, rays)
-		parts.rays = rays
+		parts.rays = Models.still(MODEL, "eye_sunburst", {"gold": P.GOLD_SLOT}, parts.m1, false)
 	if state.get("hard", false):
 		Models.still(MODEL, "eye_hatch", COLORS, root).name = "Footing"
 		(root.get_node("Footing") as Node3D).position = HATCH
@@ -119,8 +117,8 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.ride_face(&"squeeze", 1.35)
 			anim.sound(str(sounds.get("base", "")), 1.2)
 		"together":
-			anim.move(parts.m2, "position:y", MirrorKit.AXIS + 0.12, 0.0, 0.22)
-			anim.move(parts.m2, "position:y", MirrorKit.AXIS, 0.25, 0.22)
+			anim.move(parts.m2, "position:y", AXIS + 0.12, 0.0, 0.22)
+			anim.move(parts.m2, "position:y", AXIS, 0.25, 0.22)
 			anim.sound(str(sounds.get("together", "")), 0.0)
 		"hard":
 			# The lid claps nearly shut and opens again.
@@ -128,7 +126,7 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.move(parts.lid, "rotation:x", OPEN, 0.22, 0.3, Tween.TRANS_BACK, Tween.EASE_OUT)
 			anim.sound(str(sounds.get("hard", "")), 0.0)
 		"top":
-			brighten(anim, parts.rays.get_child(0), 0.0)
+			brighten(anim, parts.rays, 0.0)
 			anim.move(parts.rays, "rotation:z", TAU / 6.0, 0.0, 0.5)
 			anim.sound(str(sounds.get("top", "")), 0.0)
 
@@ -142,7 +140,7 @@ func ride_start(_state: Dictionary, from: Vector3) -> Variant:
 ## The mirrors' and the hatch's row at the back, the torch on its block and the
 ## first mirror's own stand.
 func solids(_state: Dictionary) -> Array[Rect2]:
-	return [Rect2(-1.55, -0.95, 3.1, 1.1), Rect2(-1.5, 0.38, 0.75, 0.57), Rect2(-1.0, -0.3, 0.55, 0.5)]
+	return [Rect2(-1.43, -0.9, 2.86, 1.05), Rect2(-1.43, 0.36, 0.73, 0.5), Rect2(-1.0, -0.3, 0.55, 0.5)]
 
 func footprint() -> Rect2:
-	return Rect2(-1.6, -1.0, 3.2, 2.4)
+	return Rect2(-1.5, -0.95, 3.0, 2.35)
