@@ -18,7 +18,7 @@ const Bell = preload("res://presentation/kit/pieces/bell.gd")
 const Reach = preload("res://tests/keepsake_reach.gd")
 ## Round 2's keepsakes are bigger: the README budget for all eleven with every
 ## upgrade is 45,000 triangles (Home's isles included, counted by the layer suite).
-## The Mill Wheel and the Fog Lantern add about 5,100 more before folding
+## The Mill Wheel and Fog Marsh's keepsake add about 5,100 more before folding
 ## (approved 2026-11-20). The Sleeping Lighthouse is the climax keep model: +800, so 43,000.
 ## The A House for Two remodel (a model for every stage, 2026-12-20) adds about 2,300: 45,500, until the owner says otherwise.
 const MAX_PARTS := 90
@@ -35,16 +35,13 @@ const TOUCH := 0.02
 ## Every beat, then the ease back to rest.
 const TOTAL_MAX := 5.65
 ## The owner let the Relay Masts take longer (2026-11-02), so its flag keeps
-## its old, unhurried pace out and back, and approved the Mill Wheel's ride and
-## the Fog Lantern's walk out and back at their boards' pace (2026-11-20), and
-## the Conservatory's watering with the can (the can lifts over the roof, pours on
-## the flower, which then grows; added on train/keepsakes-redo, the owner has not
-## confirmed the longer tap yet);
+## its old, unhurried pace out and back, and approved the Mill Wheel's ride at
+## its board's pace (2026-11-20);
 ## The Rolling Rail takes longer too, for its loop to be read (the owner asked for
 ## a bigger loop that really loops, and has not confirmed the longer tap yet);
 ## every other keepsake keeps the first limits: a base beat of at most
 ## USUAL_BASE, a tap of USUAL_TOTAL.
-const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory", "rolling-home", "turn-of-the-tide"]
+const LONG_TAPS := ["relay-isles", "the-falls", "rolling-home", "turn-of-the-tide"]
 ## The Rolling Rail's ride may run longer still: the pip turns at the stair, the
 ## car keeps the speed its track gives it, the pip drops into the cup and hops
 ## out, and the chain pulls the car home at an easy pace.

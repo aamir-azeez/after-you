@@ -162,9 +162,8 @@ func _check_every_style(holder: Node3D) -> void:
 			post.weight.position.y = Pulley.REST_Y - (0.7 if laid else 0.0)
 			post.set_laid(laid)
 			_check(is_equal_approx(rope.position.y - rope.scale.y * 0.5, post.weight.position.y + post._hang) and rope.position.y + rope.scale.y * 0.5 <= post.anchor_lift() + 0.001, "Pulley %s's rope runs from its wheel to its weight (laid %s)" % [style, laid])
-			var glass: MeshInstance3D = post._glass
-			if glass != null: _check((glass.material_override as StandardMaterial3D).emission_enabled == laid, "Pulley %s's lantern glows only while laid" % style)
-	_check(Pulley.build("teapot", AT, holder).style == Pulley.STYLES[0] and Pulley.build("lantern_hook", AT, holder)._glass != null and Pulley.build("little_roof", AT, holder)._glass == null, "An unknown pulley builds the first style; only the lantern has a glass")
+			if post._drips != null: _check(post._drips.visible == laid, "Pulley %s's can drips only while laid" % style)
+	_check(Pulley.build("teapot", AT, holder).style == Pulley.STYLES[0] and Pulley.build("crook_hook", AT, holder)._drips != null and Pulley.build("little_roof", AT, holder)._glass == null, "An unknown pulley builds the first style; only the watering can drips")
 	# A hanger lays its coil only wholly on a floor by its foot: a roomy floor, then one whose edge runs too close.
 	var roomy: Array[Rect2] = [Rect2(-2.0, -2.0, 1.95, 2.5)]
 	var narrow: Array[Rect2] = [Rect2(-2.0, -2.0, 1.95, 2.1)]

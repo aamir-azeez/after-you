@@ -537,7 +537,7 @@ func _water_icon(id: String, at: Vector3, tint: Color) -> Node3D:
 ## (kit/props.gd) at `at`, `size` times its height, standing on its own
 ## rather than in the chapter's dressing. Returns its glass, named `lamp_name`.
 func _status_lamp(at: Vector3, size: float, lamp_name: String) -> MeshInstance3D:
-	var post := Props.build({"kind": "lamp_post", "size": size}, terrain, 0.0, false)
+	var post := Props.build({"kind": "pile_lamp", "size": size}, terrain, 0.0, false)
 	post.remove_meta("dressing_kind")
 	post.position = at
 	var glass := post.find_child("LampGlass", false, false) as MeshInstance3D
@@ -1301,7 +1301,7 @@ func _place_ramp_rope(hinge: Node3D) -> void:
 func _build_lamplight() -> void:
 	var bunting := [Color("e9a3a0"), Color("f1c27d"), Color("91d6c6"), Color("f4ecd0")]
 	for spec: Dictionary in DressingCatalog.stage_props(dressing, displayed_stage_id):
-		if str(spec.get("kind", "")) != "lamp_post" or not spec.has("bunting"): continue
+		if not spec.has("bunting"): continue
 		var ground := _surface_height(str(spec.get("surface", ""))) + float(spec.get("y", 0)) / 100.0 + 0.01
 		var foot := point(spec.at) + Vector3(0, ground, 0)
 		var pool := cylinder(0.62, 0.006, Color(1.0, 0.82, 0.5, 0.30), foot + Vector3(0, 0.005, 0), terrain)

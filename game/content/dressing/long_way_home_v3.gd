@@ -14,21 +14,21 @@ const DATA := {
 	"fireflies": 14,
 	# Every goal is a window of the house (content/dressing/piece_styles.gd).
 	"goal": "window",
-	# The garden's pulley post: a crook with a leafy lantern.
-	"pulley": "lantern_hook",
+	# The garden's pulley post: a crook with a watering can.
+	"pulley": "crook_hook",
 	"props": {"*": [
 		# Source court: trees and a lamp behind, a hedge to the west.
 		{"kind": "bank", "rect": [-660, -440, -256, -352], "surface": "source-court", "height": 12},
 		{"kind": "bank", "rect": [-730, -352, -640, 160], "surface": "source-court", "height": 12},
 		{"kind": "tree", "at": [-580, -412], "surface": "source-court", "y": 12, "size": 0.9},
-		{"kind": "lamp_post", "at": [-470, -392], "surface": "source-court", "y": 12},
+		{"slot": "lamp", "at": [-470, -392], "surface": "source-court", "y": 12},
 		{"kind": "bush", "at": [-390, -398], "surface": "source-court", "y": 12, "size": 0.8},
 		{"kind": "tree", "at": [-310, -404], "surface": "source-court", "y": 12, "size": 0.75, "variant": 1},
 		{"kind": "hedge", "from": [-688, -320], "to": [-688, 130], "surface": "source-court", "y": 12},
 		# Partner bank: a grass strip, a lamp and a bench on its west edge below the bank span's rest
 		# pose (which lies over the water west of its post), flowers along its front and its north edge.
 		{"kind": "bank", "rect": [-452, 800, -352, 960], "surface": "partner-bank", "height": 12},
-		{"kind": "lamp_post", "at": [-410, 828], "surface": "partner-bank", "y": 12},
+		{"slot": "lamp", "at": [-410, 828], "surface": "partner-bank", "y": 12},
 		{"kind": "bench", "at": [-404, 904], "surface": "partner-bank", "y": 12, "rot": 90},
 		{"kind": "bank", "rect": [-352, 960, -96, 990], "surface": "partner-bank", "height": 6},
 		{"kind": "row", "of": {"kind": "flowers", "size": 0.45}, "from": [-310, 975], "to": [-130, 975], "count": 4, "surface": "partner-bank", "y": 6, "vary": true},

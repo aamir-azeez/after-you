@@ -38,6 +38,8 @@ const DATA := {
 	"carried_item": "parcel",
 	"current": "ripples",
 	"pulley": "theme_hanger",
+	# The quays' lamps are the harbour's.
+	"picks": {"lamp": "pile_lamp"},
 	"seabed": "sand",
 	"item_spot": "none",
 	"swing": "crane_bucket",
@@ -71,7 +73,7 @@ const DATA := {
 		# Behind the west quay, east of the quay catwalk: a tree, a lamp and a bench.
 		{"kind": "bank", "rect": [-424, -650, -224, -490], "surface": "w-quay", "height": 12},
 		{"kind": "tree", "at": [-384, -585], "surface": "w-quay", "y": 12, "size": 0.8},
-		{"kind": "lamp_post", "at": [-322, -530], "surface": "w-quay", "y": 12, "bunting": [-232, -640]},
+		{"slot": "lamp", "at": [-322, -530], "surface": "w-quay", "y": 12, "bunting": [-232, -640]},
 		{"kind": "bench", "at": [-264, -545], "surface": "w-quay", "y": 12},
 		# Behind the mill quay's steps, kept clear of them.
 		{"kind": "bank", "rect": [64, -690, 448, -560], "surface": "m-quay", "height": 12},
@@ -82,12 +84,12 @@ const DATA := {
 		{"kind": "bank", "rect": [640, -700, 1356, -490], "surface": "e-quay", "height": 12},
 		{"kind": "crate", "at": [714, -535], "surface": "e-quay", "y": 12, "stack": true},
 		{"kind": "cottage", "at": [874, -605], "surface": "e-quay", "y": 12, "width": 170, "depth": 100, "size": 0.85},
-		{"kind": "lamp_post", "at": [1221, -530], "surface": "e-quay", "y": 12, "bunting": [1396, -655]},
+		{"slot": "lamp", "at": [1221, -530], "surface": "e-quay", "y": 12, "bunting": [1396, -655]},
 		{"kind": "boat", "at": [1326, -590], "surface": "e-quay", "y": 12, "rot": 12},
 		# Behind the rock quay: trees and a lamp above the bell.
 		{"kind": "bank", "rect": [1600, -670, 1984, -490], "surface": "r-quay", "height": 12},
 		{"kind": "tree", "at": [1676, -585], "surface": "r-quay", "y": 12, "size": 0.85, "variant": 1},
-		{"kind": "lamp_post", "at": [1796, -530], "surface": "r-quay", "y": 12, "bunting": [1956, -640]},
+		{"slot": "lamp", "at": [1796, -530], "surface": "r-quay", "y": 12, "bunting": [1956, -640]},
 		{"kind": "tree", "at": [1906, -595], "surface": "r-quay", "y": 12, "size": 0.8},
 		# The beach fronts: low banks of flowers that never hide a spirit.
 		{"kind": "bank", "rect": [-1152, 484, -896, 514], "surface": "mole-beach", "height": 6},

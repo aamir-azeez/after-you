@@ -40,14 +40,12 @@ const BELLS_HEARD := {
 }
 ## Every beat earned: each water keepsake's water as [cue, variant], in time order.
 const WATER_HEARD := {
-	"conservatory": [["drip", 0], ["drip", 1], ["drip", 2], ["drip", 3], ["drip", 4], ["drip", 5], ["drip", 6]],
 	"turn-of-the-tide": [["slosh", 0]],
 	"the-wishing-well": [["drip", 0], ["drip", 1], ["drip", 2], ["drip", 3], ["drip", 4]],
 	"the-falls": [["slosh", 0]],
-	"fog-marsh": [["drip", 0]],
 }
 ## The keepsakes test_keepsake_props.gd lets take longer (its LONG_TAPS).
-const LONG_TAPS := ["rolling-home", "relay-isles", "the-falls", "fog-marsh", "conservatory", "turn-of-the-tide"]
+const LONG_TAPS := ["rolling-home", "relay-isles", "the-falls", "turn-of-the-tide"]
 var checks := 0
 var failures := 0
 var box_heights := {}
@@ -777,7 +775,7 @@ func _check_play() -> void:
 		var limit := 6800 if id == "rolling-home" else 5850 if id in LONG_TAPS else 4700
 		_check(not stage.keepsake_playing() and Time.get_ticks_msec() - tap_start <= limit, "%s finishes within its time: %d ms" % [id, Time.get_ticks_msec() - tap_start])
 		await process_frame
-		# The glasshouse and the lighthouse hold their end (test_keepsake_held.gd); let go here.
+		# The lighthouse holds its end (test_keepsake_held.gd); let go here.
 		if layer.holding(id): layer._release(id)
 		_check(_pose(layer, id) == rest, "%s ends in exactly its rest pose" % id)
 		shadows.refresh()
@@ -1117,7 +1115,7 @@ const RIDES := {
 	"rolling-home": {"action": PlayerCopy.KEEPSAKE_ROLLING_RAIL_ACTION, "high": 1.5, "far": Rect2(-9, -9, 18, 8.7)},
 	"turn-of-the-tide": {"action": PlayerCopy.KEEPSAKE_SLIPWAY_ACTION, "high": 0.4, "far": Rect2(1.0, -9, 8, 10)},
 	"the-falls": {"action": PlayerCopy.THE_FALLS_KEEPSAKE_ACTION, "high": 1.3, "far": Rect2(-9, 0.7, 7.3, 9)},
-	"fog-marsh": {"action": PlayerCopy.FOG_MARSH_KEEPSAKE_ACTION, "high": 0.2, "far": Rect2(1.2, -9, 8, 18)},
+	"fog-marsh": {"action": PlayerCopy.FOG_MARSH_KEEPSAKE_ACTION, "high": 0.15, "far": Rect2(1.3, -9, 8, 18)},
 }
 
 ## Every spot, in a ride's own frame, where its Explore action shows but the

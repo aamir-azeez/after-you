@@ -153,7 +153,7 @@ func _check_resolve_rules() -> void:
 	var shells: Array = Catalog.resolve({"props": {"*": [{"kind": "row", "of": {"slot": "scatter", "style": "shells"}, "from": [0, 0], "to": [500, 0], "count": 6},
 		{"slot": "scatter", "style": "shells", "from": [0, 0], "to": [500, 0], "count": 6}]}}).props["*"]
 	_check(shells.all(func(row: Dictionary) -> bool: return row.count == 3 and not row.of.has("row_every")), "A thinned style lays half its line either way it is written: %s" % [shells])
-	var broken := {"props": {"*": [{"slot": "lamp", "style": "torch", "at": [0, 0]}, {"slot": "fence", "at": [0, 0]}, {"slot": "nothing", "at": [0, 0]}]}}
+	var broken := {"props": {"*": [{"slot": "lamp", "style": "no_such_lamp", "at": [0, 0]}, {"slot": "fence", "at": [0, 0]}, {"slot": "nothing", "at": [0, 0]}]}}
 	_check(Catalog.resolve(broken).props["*"].is_empty() and Catalog.problems(broken).size() == 3, "Unknown styles, slots and a line style without a line are left out and named")
 	_check(not Catalog.problems({"theme": "castle"}).is_empty(), "An unknown theme is named")
 
