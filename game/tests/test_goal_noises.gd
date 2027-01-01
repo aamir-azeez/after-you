@@ -179,7 +179,7 @@ func _check_flourish() -> void:
 			# The level's end card, coming while it plays, waits for it too.
 			sound.play_fixed_cue("flourish_chapter", noises.find(style) * 2 + int(held))
 			_check(voice.stream == SoundCues.FLOURISH_STAGE, "%s's flourish is heard whole before the level's" % style)
-			(voice.get_meta("fade") as Tween).custom_step(SoundCues.FLOURISH_STAGE.get_length() + 0.1)
+			(voice.get_meta("fade") as Tween).custom_step(SoundCues.FLOURISH_STAGE.get_length() / voice.pitch_scale + 0.1)
 			_check(voice.stream == SoundCues.FLOURISH_CHAPTER, "Then the level's follows")
 		sound.begin_turn(KEY, str(stage.id))
 		sound.consume_turn_events(tick.cues, tick.sources, true)
