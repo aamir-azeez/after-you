@@ -2388,7 +2388,8 @@ func _build_pad(pad: Dictionary, at: Vector3) -> Variant:
 func _build_goal(id: String, at: Vector3, radius_m: float) -> RefCounted:
 	var piece: RefCounted = GoalPiece.build(_piece_style("goal", id), at, radius_m, terrain)
 	goal_pieces[id] = piece
-	mark_sound("goal:%s" % id, piece.root)
+	# Only a noise is heard from its goal. A marked root is held out of the scenery fold.
+	if GoalPiece.GoalStyles.ROWS.get(piece.style, {}).has("cue"): mark_sound("goal:%s" % id, piece.root)
 	return piece
 
 ## Each goal's plate from the snapshot `state` (kit/pieces/goal.gd present):
