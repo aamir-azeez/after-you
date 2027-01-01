@@ -291,6 +291,7 @@ func _run() -> void:
 	await _same_pack_twice()
 	await _owed_after_restore()
 	await _lost_reply()
+	await _old_format_claim()
 	await _refund()
 	await _offline_store()
 	await _first_tap_waits()
@@ -614,6 +615,10 @@ func _other_bundle_credited_first() -> void:
 	await create_timer(BundlePurchase.CLAIM_PAUSE_S * 3.0 + 0.5).timeout
 	await _frames(4)
 	_check(PlayerCopy.POLLEN_STORE_ON_ITS_WAY in t.host.toasts and t.claims.pending(), "The first purchase, never listed, keeps waiting and says it is on its way: %s" % [t.host.toasts])
+	for attempt in range(BundleClaims.MAX_EMPTY):
+		t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 53000.0, "pending": false, "refunded": [], "credited": []}}]
+		await t.claims.flush()
+	_check(t.claims.failure_code() == "claim_not_found", "The first purchase, never listed, gives up out loud although the second was credited: '%s'" % t.claims.failure_code())
 	t.host.queue_free()
 	await _frames(2)
 
@@ -694,6 +699,29 @@ func _lost_reply() -> void:
 	_check(not t.claims.pending() and t.claims.failure_code().is_empty(), "A mark whose purchase has its receipt ends quietly")
 	t.host.queue_free()
 	await _frames(2)
+
+## A claim the old app left waiting or given up has no `bought_at`: after the update only a purchase
+## since the mark counts, never every older one the server lists as paid already.
+func _old_format_claim() -> void:
+	var first: Dictionary = _credited("pouch", 0, 30000).data.credited[0]
+	first.age_s = 1.0
+	var old: Dictionary = _credited("pouch", 0, 30000, "GPA.0000-0000-0000-00001").data.credited[0]
+	old.age_s = 86400.0
+	for failed: String in ["", "claim_not_found"]:
+		var t := _setup()
+		var entry := {"pending": failed.is_empty(), "empty": 0, "since": int(Time.get_unix_time_from_system()), "failed": failed, "unseen": [], "unseen_fruits": []}
+		var file := FileAccess.open(t.claims.path, FileAccess.WRITE)
+		file.store_string(JSON.stringify({"schema_version": BundleClaims.VERSION, "scopes": {Wardrobe.scope_key(SERVER, ME): entry}}))
+		file.close()
+		var updated: RefCounted = BundleClaims.new(t.claims.path, t.store, t.wallet, t.fruits)
+		updated.connect_to(null, t.host._names_scope, t.fake.call_it)
+		t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 30000.0, "pending": false, "credited": [], "refunded": [], "already": [old, first]}}]
+		if failed.is_empty(): await updated.flush()
+		else: await updated.retry()
+		var orders: Array = updated.unseen().map(func(receipt: Dictionary) -> String: return receipt.order)
+		_check(orders == [first.order], "An old app's %s claim shows only the purchase since its mark: %s" % ["waiting" if failed.is_empty() else "given-up", orders])
+		t.host.queue_free()
+		await _frames(2)
 
 func _refund() -> void:
 	var t := _setup()
