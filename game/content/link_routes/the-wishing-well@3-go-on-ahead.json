@@ -1,5 +1,5 @@
 {
-	"digest": "3b9871035aca48100d00576e38f629bf1cc022034591ca9849fd31d65b2ee183",
+	"digest": "e232361222ad0e783281dca3ac21ecd78e70cf40d9bd182cbc1393628de0ad47",
 	"links": [
 		{
 			"control": "ladder-step",
@@ -18,7 +18,7 @@
 	"skipped": [
 		{
 			"control": "ladder-step",
-			"detail": "from cliff@11.8,-0.9 to [\"well-floor@11.8,0.2\", \"tower@16.9,0.2\"]; { \"portals\": 0, \"visited\": 62, \"edges\": { \"edges\": 205, \"inside\": 114, \"wet\": 91, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 111, \"crossing\": 3 }, \"reached\": [\"cliff\"] }",
+			"detail": "from cliff@11.8,-0.9 to [\"well-floor@11.8,0.2\", \"tower@16.9,0.2\"]; { \"portals\": 0, \"visited\": 52, \"edges\": { \"edges\": 205, \"inside\": 114, \"wet\": 91, \"column\": 0, \"step\": 0, \"ways\": 0, \"blocked\": 111, \"crossing\": 3 }, \"reached\": [\"cliff\"] }",
 			"gate": "well-ladder",
 			"reason": "no surface joins them"
 		}
