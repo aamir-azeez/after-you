@@ -169,7 +169,8 @@ static func listing(base: String, player: String) -> Array:
 		if _matches(name, PHOTO_ENTRY): out.append(["photo/%s/%s" % [player, name.trim_suffix(".json")], photos.path_join(name)])
 	return out
 
-## This slot's bundle: the newest of this player's items that fit. Files are read on a worker.
+## This slot's bundle: the newest of this player's items that fit. Files are read and the items
+## fitted on a worker the reaper owns, so leaving the app mid-read joins it.
 func collect() -> Dictionary:
 	var player := owner()
 	if player.is_empty(): return {}
@@ -179,18 +180,16 @@ func collect() -> Dictionary:
 	var task_root := root
 	var task_slot := slot
 	var entries: Array = found.by_slot[slot]
-	var result := {}
-	var task := WorkerThreadPool.add_task(func() -> void: result.merge(gather(task_root, player, task_slot, entries)))
-	var tree := Engine.get_main_loop() as SceneTree
-	while not WorkerThreadPool.is_task_completed(task):
-		await tree.process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
-	if player != owner(): return {}
-	var fitted := Bundle.fit(result)
+	var fitted: Variant = await Reaper.run(func() -> Dictionary: return gather_fitted(task_root, player, task_slot, entries), true)
+	if not fitted is Dictionary or player != owner(): return {}
 	BackupLimit.note("saved-games-%d" % (slot + 1), int(fitted.left_out), limit_path)
 	var bundle := Bundle.empty()
 	bundle.items = fitted.items
 	return bundle
+
+## Worker: gather(), then Bundle.fit (it measures every item's JSON, tens of ms for a full slot).
+static func gather_fitted(base: String, player: String, slot_index: int, entries: Variant = null) -> Dictionary:
+	return Bundle.fit(gather(base, player, slot_index, entries))
 
 ## Worker: key -> item for this player's files in `slot`. Reads only; skips anything odd.
 ## entries: this slot's [key, path] from scan(); left out, the collection is listed here.

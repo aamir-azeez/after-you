@@ -14,6 +14,7 @@ const SharedReplayStore = preload("res://services/shared_replay_store.gd")
 const BlobCodec = preload("res://services/blob_codec.gd")
 const BackupLimit = preload("res://services/backup_limit.gd")
 const PhotoLibrary = preload("res://services/turn_photo_library.gd")
+const Reaper = preload("res://services/worker_reaper.gd")
 
 const OWNER := "PPPPPPPPPPPPPPPPPPPPPP"
 const OTHER := "QQQQQQQQQQQQQQQQQQQQQQ"
@@ -55,7 +56,9 @@ func _run() -> void:
 	var dir := "user://replay-slots-test-%d" % Time.get_ticks_usec()
 	DirAccess.make_dir_recursive_absolute(dir)
 	_codec()
+	_escaped()
 	await _round_trip(dir)
+	await _fitted_on_worker(dir.path_join("full"))
 	_limit(dir.path_join("limit.json"))
 	_remove(dir)
 	print("Platform games replays: %d checks, %d failures" % [checks, failures])
@@ -85,6 +88,33 @@ func _codec() -> void:
 	var older := {"schema_version": 1, "items": {"shared/x.json": _item(9, 10, 1, "d".repeat(64))}}
 	var newer := {"schema_version": 1, "items": {"shared/x.json": _item(8, 10, 2, "e".repeat(64))}}
 	_check(Bundle.merge(older, newer).items["shared/x.json"].rev == 2 and Bundle.merge(newer, older).items["shared/x.json"].rev == 2, "A rewritten shared file keeps its later revision")
+
+## Item data is often JSON text, which the slot escapes again: whatever is written must still read.
+func _escaped() -> void:
+	var half := Bundle.BUDGET / 2 - 2048
+	var items := {}
+	for index: int in 2:
+		var item := _item(index + 1, 0)
+		item.data = "\"".repeat(half)
+		items["shared/%d.json" % index] = item
+	var back := Bundle.decode(Bundle.encode({"schema_version": 1, "items": items}))
+	_check(not back.is_empty() and back.items.keys() == ["shared/1.json"], "A slot full of quotes reads back, fitted by its written size")
+	var over := {"schema_version": 1, "items": items}
+	_check(Bundle.decode(_slot(over)).get("items", {}).size() == 2, "A slot 0.9.0 wrote over the line still reads")
+	over.items["shared/0.json"].data = "\"".repeat(Bundle.BUDGET)
+	_check(Bundle.decode(_slot(over)).is_empty(), "A slot far past any real one is refused")
+
+## Slot bytes holding all of `bundle`, fitted or not, as 0.9.0 laid them out.
+func _slot(bundle: Dictionary) -> PackedByteArray:
+	var raw := JSON.stringify(bundle, "", true).to_utf8_buffer()
+	var out := Bundle.MAGIC.to_ascii_buffer()
+	var size := PackedByteArray()
+	size.resize(4)
+	size.encode_u32(0, raw.size())
+	out.append_array(size)
+	out.append_array(BlobCodec.digest(raw).hex_decode())
+	out.append_array(BlobCodec.encode(raw))
+	return out
 
 ## The real sources and sync: up from one phone, back down onto an empty one.
 func _round_trip(dir: String) -> void:
@@ -166,6 +196,41 @@ func _round_trip(dir: String) -> void:
 		_check(not sources.restore(history, key, item, OWNER), "A tampered %s item is refused" % item.kind)
 	_check(not DirAccess.dir_exists_absolute(bad.path_join("shared-replays")) and history.read_attempt(SERVER, OWNER, ROOM, 0).get("code") == "history_missing" and not DirAccess.dir_exists_absolute(bad.path_join("duel_runs")), "and nothing of it reaches the phone")
 	for key: String in cloud.items: _check(not sources.restore(history, key, cloud.items[key], OTHER), "An item is never restored for another player")
+
+## A slot with more than fits: the worker drops what Bundle.fit drops, the reaper holds its thread
+## while it works, and a result for a player who changed meanwhile is thrown away.
+func _fitted_on_worker(root: String) -> void:
+	var folder := root.path_join("shared-replays")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var made := 0
+	var index := 0
+	while made * 100000 <= Bundle.BUDGET:
+		var scope := "full%d:%s" % [index, OWNER]
+		index += 1
+		var name := scope.sha256_text() + ".json"
+		if Bundle.slot_of("shared/" + name) != 0: continue
+		FileAccess.open(folder.path_join(name), FileAccess.WRITE).store_string(JSON.stringify({"shared_replay_scope": scope, "rows": "x".repeat(100000)}))
+		made += 1
+	var expected := Bundle.fit(Sources.gather(root, OWNER, 0))
+	var sources := Sources.new(null, 0)
+	sources.root = root
+	sources.owner_override = OWNER
+	sources.limit_path = root.path_join("limit.json")
+	# The scan is shared and cached, so collect() below starts its own worker at once.
+	await sources.stamp()
+	var out := {}
+	var collect := func() -> void: out["bundle"] = await sources.collect()
+	var held := Reaper.pending_count()
+	collect.call()
+	_check(not out.has("bundle") and Reaper.pending_count() > held, "The slot is gathered and fitted on a thread the reaper holds")
+	while not out.has("bundle"): await process_frame
+	_check(expected.left_out > 0 and out.bundle.items == expected.items, "and drops what fit() drops")
+	_check(BackupLimit.due(sources.limit_path), "What was left out is noted")
+	out.clear()
+	collect.call()
+	sources.owner_override = OTHER
+	while not out.has("bundle"): await process_frame
+	_check(out.bundle.is_empty(), "A result for the player who was signed in before is dropped")
 
 ## One check for every backup: told once, again only when more stops fitting.
 func _limit(path: String) -> void:

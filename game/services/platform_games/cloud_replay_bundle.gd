@@ -32,8 +32,11 @@ const MAX_BYTES := 2_900_000
 ## The JSON kept per slot. Deflate never grows it by more than a few bytes per 16 KB, so the slot
 ## with its 40-byte header always stays under MAX_BYTES.
 const BUDGET := 2_800_000
-## Room for an item's fields beside its data.
-const ITEM_OVERHEAD := 512
+## Room for an item's key and fields beside its data.
+const ITEM_OVERHEAD := 768
+## The most JSON a slot is read with. 0.9.0 fitted items by their data's length before escaping, which
+## at worst doubles it (quotes and backslashes), so its fullest slots still read.
+const READ_LIMIT := BUDGET * 2 + 65536
 const MAX_ITEMS := 4096
 const ITEM_KEYS := ["kind", "owner", "rev", "at", "digest", "data", "meta"]
 const KINDS := ["room", "shared", "duel", "photo"]
@@ -57,7 +60,8 @@ static func empty() -> Dictionary:
 	return {"schema_version": SCHEMA_VERSION, "items": {}}
 
 static func cost(item: Dictionary) -> int:
-	return str(item.get("data", "")).length() + ITEM_OVERHEAD
+	# As it is written: JSON escapes the data again, and the slot is measured in bytes.
+	return JSON.stringify(str(item.get("data", ""))).to_utf8_buffer().size() + ITEM_OVERHEAD
 
 ## {"items": the newest items that fit BUDGET, "left_out": how many did not}. Newest by `at`, then key.
 static func fit(items: Dictionary) -> Dictionary:
@@ -121,7 +125,8 @@ static func encode(bundle: Dictionary) -> PackedByteArray:
 		out.append_array(size)
 		out.append_array(BlobCodec.digest(raw).hex_decode())
 		out.append_array(BlobCodec.encode(raw))
-		if out.size() <= MAX_BYTES or kept.is_empty(): return out
+		# What is written always reads, by 0.9.0 too (its limit is BUDGET + 65536).
+		if (out.size() <= MAX_BYTES and raw.size() <= BUDGET + 65536) or kept.is_empty(): return out
 		# Never expected (fit leaves room): drop the oldest rather than write an oversized slot.
 		var order: Array = kept.keys()
 		order.sort_custom(func(x: String, y: String) -> bool: return int(kept[x].at) < int(kept[y].at) or (int(kept[x].at) == int(kept[y].at) and x > y))
@@ -141,8 +146,8 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 	if bytes.is_empty(): return empty()
 	if bytes.size() < 41 or bytes.size() > MAX_BYTES + 65536 or bytes.slice(0, 4).get_string_from_ascii() != MAGIC: return {}
 	var raw_size := bytes.decode_u32(4)
-	if raw_size < 2 or raw_size > BUDGET + 65536: return {}
-	var raw := BlobCodec.verified(bytes.slice(40), raw_size, bytes.slice(8, 40).hex_encode(), BUDGET + 65536)
+	if raw_size < 2 or raw_size > READ_LIMIT: return {}
+	var raw := BlobCodec.verified(bytes.slice(40), raw_size, bytes.slice(8, 40).hex_encode(), READ_LIMIT)
 	if raw.is_empty(): return {}
 	var json := JSON.new()
 	if json.parse(raw.get_string_from_utf8()) != OK: return {}
