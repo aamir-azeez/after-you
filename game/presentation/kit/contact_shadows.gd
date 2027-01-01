@@ -1511,6 +1511,8 @@ func _gather(members: int, grounds_count: int) -> void:
 			(on_ground[ground][0] as Array).append(_ground_foot(foot, to_ground))
 			(on_ground[ground][2] as Array).append([root.get_instance_id(), to_ground, foot])
 			if stood == null: stood = ground
+		# All of it moves (no feet of its own): it stands on the floor it is over.
+		if its_feet.is_empty() and not (root.get_meta(MOVERS_META, {}).get("movers", []) as Array).is_empty(): stood = _floor_at(root.global_position, grounds)
 		# Standing on no floor top at all (a ledge no builder registers), it
 		# gets quads; feet past the edge of the floor it stands on (a jetty
 		# over the water) get nothing.

@@ -243,12 +243,13 @@ func _stands() -> Array:
 ## the plate is.
 func posts() -> Array:
 	var found: Array = []
+	var plate := plate_extent(_radius, style)
 	for rect: Rect2 in _stands():
 		if _thing != null:
 			var middle := rect.get_center()
 			var room := rect.size * 0.5 + Vector2.ONE * Way.PIP
-			if absf(middle.y) > _plate.y: room.y = minf(room.y, absf(middle.y) - _plate.y - 0.01)
-			else: room.x = minf(room.x, absf(middle.x) - _plate.x - 0.01)
+			if absf(middle.y) > plate.y: room.y = minf(room.y, absf(middle.y) - plate.y - 0.01)
+			else: room.x = minf(room.x, absf(middle.x) - plate.x - 0.01)
 			var least := minf(room.x, room.y)
 			found.append([root.position + Vector3(middle.x, 0, middle.y), least - Way.PIP, Vector2.ZERO, Vector2.ZERO, room / least])
 			continue
@@ -605,7 +606,8 @@ func _make_noise(radius_m: float, side: String) -> void:
 		node.visible = not _moves[part].get("hidden", false)
 		made[part] = node
 		_parts[part] = [[node, node.transform]]
-	_light(Parts.GOLD, 4.0, _thing.transform * Vector3(0, 1.0, -0.3))
+	# Over the heads of pips that jump up on it.
+	_light(Parts.GOLD, 4.5, _thing.transform * Vector3(0, 2.2, -0.3))
 
 ## How a noise's thing stands `side` of the plate: turned round it, and out by as much as the plate is wider than deep.
 static func side_of(side: String, radius_m: float, goal_style: String) -> Transform3D:

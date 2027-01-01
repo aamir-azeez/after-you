@@ -10,6 +10,7 @@ const STAGE := "upper-path"
 
 const HIGH_AND_LOW := {
 	"theme": "garden",
+	"goal": "trampoline",
 	"ground": {"loft": "deck"},
 	"props": {"*": [
 		{"slot": "bank", "rect": [-700, -330, -240, -240], "surface": "shore", "height": 12},

@@ -812,12 +812,12 @@ static func _follow(rider: String, at: float, time: float, arc: float, hold: Var
 	return {"at": at, "time": time, "ease": "inout", "arc": arc, "to": Vector3.ZERO, "follow": rider, "hold": _point(HOLD if hold == null else hold), "over": hold == null and rider in ROLES}
 
 ## `stops`, and the points between that go round whatever is in the way ("way" in `at`, services/ending_way.gd): things, and
-## whoever stands there at `cursor`.
+## whoever stands there at `cursor`, the other pip where its own walk ends.
 static func _by_way(compiled: Dictionary, at: Dictionary, who: String, place: Vector3, stops: Array, cursor: float) -> Array:
 	if not at.has("way"): return stops
 	var others: Array = []
 	for role: String in ROLES:
-		if role != who and not _moves_on(compiled.actors[role].moves, cursor): others.append(Way.somebody(position_of(compiled, role, cursor), Way.PIP))
+		if role != who: others.append(Way.somebody(position_of(compiled, role, INF), Way.PIP))
 	for id: String in at.get("bodies", {}):
 		var prop: Dictionary = compiled.props[id]
 		if id != who and _shows(prop, cursor) and not _moves_on(prop.moves, cursor): others.append(Way.somebody(stands_at(compiled, id, cursor), float(at.bodies[id])))

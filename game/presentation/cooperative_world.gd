@@ -68,6 +68,9 @@ var _hatches: Dictionary = {}
 var _upper_islands: Array[Node3D] = []
 ## Where the live spirit's turn ends (the open turns guide), or null.
 var _goal_beacon: GoalBeacon
+## Whether the fog is open round the lit goal (_present_celebration), and how far under its light the goal's own middle is (m).
+var _goal_clear := false
+const GOAL_HEART := 1.1
 var _glance_left := 0.0
 var _glance_target := Vector3.ZERO
 ## The wide view being shown ({"at", "size"}), {} for none: it runs on the glance's clock.
@@ -535,9 +538,11 @@ func _still_held() -> Array:
 	return super._still_held() + _surface_nodes.values().filter(func(surface: Variant) -> bool: return is_instance_valid(surface) and surface not in _upper_islands)
 
 ## Physical chapters celebrate a completed stage in present(), not the
-## Lighthouse objective.
+## Lighthouse objective. The thick fog opens round a goal as it lights.
 func _present_celebration(_immediate: bool) -> void:
-	pass
+	if _wake == _goal_clear or _goal_piece == null: return
+	_goal_clear = _wake
+	open_fog_round({"goal": _goal_piece.light.global_position + Vector3.DOWN * GOAL_HEART} if _wake else {})
 
 func _chapter_key() -> String:
 	return "%s@%d" % [str(chapter_definition.get("id", "")), int(chapter_definition.get("version", 1))]

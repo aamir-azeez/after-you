@@ -81,7 +81,7 @@ const ROWS := {
 	"wheelbarrow": {"name": "WheelbarrowGoal", "disc": 0.05, "sign": Vector3(0, 1.6, -1.3), "post": false, "stands": [Rect2(-0.44, -1.94, 1.04, 1.38)],
 		"cue": "noise_wheelbarrow", "one": "noise_wheelbarrow_one", "model": "res://assets/models/goal_barrow.glb",
 		"colors": {"tray": Color("4d8579"), "wood": TIMBER, "iron": Color("4f5458"), "tyre": Color("3a3e42"), "turnip": Color("eee6cf"), "crown": Color("a45f8e"), "leaf": Color("6f9a55")},
-		"pips": {"p0": {"do": "shove", "at": Vector3(-0.57, 0, -0.48), "faces": true}, "p1": {"do": "shove", "at": Vector3(-0.03, 0, -0.24), "faces": true}},
+		"pips": {"p0": {"do": "shove", "at": Vector3(-0.47, 0, -0.42), "faces": true}, "p1": {"do": "shove", "at": Vector3(0.06, 0, -0.2), "faces": true}},
 		# Three shoves, a squeak of noise_wheelbarrow to each: the wheel turns as far as the barrow rolls.
 		"parts": {"barrow": {"one": ["tip", 0.03, 0.35, ALONG], "ready": ["lean", 0.02, ALONG],
 				"big": ["keys", [[0.0, {}], [0.1, {}], [0.4, {"at": ROLLS * 0.14}], [0.62, {"at": ROLLS * 0.03}], [0.95, {"at": ROLLS * 0.16}], [1.17, {"at": ROLLS * 0.04}], [1.5, {"at": ROLLS * 0.16}], [2.0, {}]]]},

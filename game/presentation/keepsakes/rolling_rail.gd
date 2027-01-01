@@ -442,8 +442,8 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			var rests := barrow.position
 			var still := wheel.basis
 			anim.path_pose(barrow, func(u: float) -> Transform3D:
-				var rolled := sin(u * PI) * BARROW_ROLLS
-				if is_instance_valid(wheel): wheel.basis = Basis(GoalStyles.AXLE, rolled / (GoalStyles.WHEEL * BARROW_AT.basis.x.length())) * still
+				var rolled := sin(u * PI) * BARROW_ROLLS if u < 1.0 else 0.0
+				if is_instance_valid(wheel): wheel.basis = Basis(GoalStyles.AXLE, rolled / (GoalStyles.WHEEL * BARROW_AT.basis.x.length())) * still if u < 1.0 else still
 				return Transform3D(barrow.basis, rests + Vector3(rolled, 0, 0)), 0.0, UPGRADE_TIMES.top)
 			anim.sound(str(sounds.get("top", "")), 0.0)
 

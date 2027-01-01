@@ -92,7 +92,7 @@ func _check_resolver() -> void:
 	_check(PieceStyles.style("lever", "other", pinned, dressed) == "bolt", "The dressing's own field comes next")
 	_check(PieceStyles.style("lever", "other", {}, DressingCatalog.resolve({"picks": {"lever": "winch"}, "theme": "harbour"})) == "winch", "Then the dressing's picks")
 	_check(PieceStyles.style("pad", "step", {}, DressingCatalog.resolve({"theme": "harbour"})) == str(Themes.THEMES.harbour.picks.pad), "Then the theme's picks")
-	_check(PieceStyles.style("goal", "bell", {}, {}) == "bell" and PieceStyles.style("lever", "x", {}, {}) == "plain", "Then the plain default")
+	_check(PieceStyles.style("goal", "bell", {}, {}) == "crest" and PieceStyles.style("lever", "x", {}, {}) == "plain", "Then the plain default")
 	_check(PieceStyles.style("selector", "wheel", pinned, {}) == "plain", "A pin the slot does not offer falls through")
 	_check(PieceStyles.control_slot({"kind": "selector"}) == "selector" and PieceStyles.control_slot({}) == "lever", "A control fills the selector or the lever slot")
 	_check(PieceStyles.problems({PieceStyles.PINS: {"a": "winch", "b": "teapot"}}) == ["No piece style teapot for b"], "An unknown pin is named")
@@ -153,7 +153,7 @@ func _check_every_style(holder: Node3D) -> void:
 		piece.set_height(0.8)
 		_check(is_equal_approx(piece.root.position.y, 0.8), "Lift %s's deck stands at the shown height" % style)
 	_check(Lift.build("teapot", Rect2(0, 0, 1, 1), 0.0, 1.0, holder).style == "plain", "An unknown lift style builds plain")
-	_check(Lever.build("teapot", AT, holder).style == "plain" and Selector.build("teapot", AT, holder).style == "plain" and Pad.build("teapot", AT, 0.3, holder).style == "board" and Goal.build("teapot", AT, 0.3, holder).style == "bell", "An unknown style builds the default")
+	_check(Lever.build("teapot", AT, holder).style == "plain" and Selector.build("teapot", AT, holder).style == "plain" and Pad.build("teapot", AT, 0.3, holder).style == "board" and Goal.build("teapot", AT, 0.3, holder).style == "crest", "An unknown style builds the default")
 	for style: String in Styles.SLOTS.pulley:
 		var post: RefCounted = Pulley.build(style, AT, holder)
 		_check(post.style == style and post.root.get_parent() == holder and post.root.position == AT and post.weight.get_parent() == post.root and is_equal_approx(post.weight.position.y, Pulley.REST_Y), "Pulley %s stands on its spot, its weight hung" % style)
