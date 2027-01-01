@@ -1,5 +1,5 @@
-import { ApiError, integer, object } from "../protocol";
-import { exact } from "./protocol-bounds";
+import { ApiError, object } from "../protocol";
+import { exact, position } from "./protocol-bounds";
 import { piecesRules } from "./chapter-types";
 
 /**
@@ -65,7 +65,7 @@ export function checkItems(value: unknown, definition: ItemDefinition): Record<s
   for (const entry of entries) {
     const state = object(items[entry.id]); exact(state, STATE_KEYS);
     need(typeof state.holder === "string" && typeof state.spot === "string" && typeof state.surface_id === "string");
-    const x = integer(state.x, -10_000, 10_000), z = integer(state.z, -10_000, 10_000), height = integer(state.height, 0, 10_000);
+    const { x, z, height } = position(state);
     if (state.holder !== "") {
       need((state.holder === "p0" || state.holder === "p1") && entry.carry !== false && !holders.has(state.holder));
       need(state.spot === "" && x === 0 && z === 0 && height === 0 && state.surface_id === "");

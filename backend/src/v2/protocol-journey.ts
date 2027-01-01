@@ -1,5 +1,5 @@
-import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object } from "../protocol";
-import { boundedValue, exact } from "./protocol-bounds";
+import { ApiError, HASH_PATTERN, canonicalJson, digest, object } from "../protocol";
+import { boundedValue, exact, position } from "./protocol-bounds";
 import { checkRoutesAndLevers, openPhysicalRecording, type TurnLimits } from "./protocol-physical-recording";
 import { openTurns, piecesRules, tideRules as tideRulesVersion, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
 import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, letGoJoin, openAccepted, openStageEnds, openTurnsProblem } from "./open-turns";
@@ -138,7 +138,7 @@ export function journeyAdapter(definition: Definition, initial: ChapterCheckpoin
     const players = object(c.players), stubs: string[] = []; exact(players, ["p0", "p1"]);
     for (const [slot, value] of Object.entries(players)) {
       const p = object(value); exact(p, ["x", "z", "height", "surface_id"]);
-      const x = integer(p.x, -10_000, 10_000), z = integer(p.z, -10_000, 10_000), height = integer(p.height, 0, 10_000);
+      const { x, z, height } = position(p);
       const surface = [...definition.islands, ...definition.bridges, ...definition.stairs].find(surface => surface.id === p.surface_id);
       need(surface && x >= surface.rect_cm[0] && x <= surface.rect_cm[2] && z >= surface.rect_cm[1] && z <= surface.rect_cm[3] && (!surface.owner_slot || surface.owner_slot === slot), "checkpoint_surface_mismatch");
       if (!definition.islands.includes(surface)) { if (tideRules) stubs.push(surface.id); else need(routes.includes(surface.id), "checkpoint_surface_mismatch"); }
