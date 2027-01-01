@@ -813,10 +813,10 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	_present_beacon(state)
 	_wake = bool(state.objective_done)
 	_present_follow(state, immediate)
-	_present_celebration(immediate)
 	if _goal_piece != null and is_instance_valid(_bell):
 		_goal_piece.set_lit(GoalPiece.lit(state), immediate or reduced_motion, actors)
 		_goal_piece.present(state, immediate or reduced_motion, reduced_motion)
+	_present_celebration(immediate)
 	_present_beams(state.optics.segments)
 	_face_hands(state, immediate)
 
