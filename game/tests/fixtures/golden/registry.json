@@ -1438,10 +1438,10 @@
 			"stage_presentation": {
 				"garden": {
 					"hint_a": "The rope bridge needs both hands. Throw the seed over from the mark.",
-					"hint_b": "Plant the seed and meet by the garden lamp.",
+					"hint_b": "Plant the seed and meet by the horn.",
 					"is_authored_stage": false,
 					"title": "The Garden",
-					"typed_digest": "e15743258d95c31b78d1b0ff917c9e4f8546548a92a6ccad3d069fcf106fd8d7"
+					"typed_digest": "758b360e80b4dce1b84c2dbb66976d83ceb6c0318b6bcd8004b147aacc94f4fb"
 				},
 				"relay": {
 					"hint_a": "Take the seed from its pedestal. A plate on each shore holds the bridge.",

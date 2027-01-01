@@ -39,9 +39,9 @@ const CUP_SEAT := Vector3(1.75, 0.12, 0.2)
 const CUP_OUT := Vector3(1.75, 0, 1.08)
 ## The gold wheelbarrow: the goal's own model (goal_styles.gd), smaller, its wheel the way the car goes, in front of the track where a pip
 ## needs no way out from under it; how far its push rolls it.
-const BARROW_AT := Transform3D(Vector3(0, 0, 0.6), Vector3(0, 0.6, 0), Vector3(-0.6, 0, 0), Vector3(-0.1, 0, 0.9))
+const BARROW_AT := Transform3D(Vector3(0, 0, 0.6), Vector3(0, 0.6, 0), Vector3(-0.6, 0, 0), Vector3(0.14, 0, 0.9))
 const BARROW_LOOK := {"tray": P.GOLD, "wood": P.GOLD_DEEP, "iron": P.GOLD_DEEP, "tyre": P.GOLD_DEEP, "turnip": P.CREAM, "crown": P.GOLD, "leaf": P.MINT_DEEP}
-const BARROW_SOLID := Rect2(-0.56, 0.66, 0.91, 0.48)
+const BARROW_SOLID := Rect2(-0.32, 0.66, 0.91, 0.48)
 const BARROW_ROLLS := 0.1
 ## The shade lines' measures, as modelled (models/keepsake_rail.py and _up.py):
 ## each rail's offset, the ties, and the top of the loop's post.
