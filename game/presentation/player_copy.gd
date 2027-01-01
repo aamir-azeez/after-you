@@ -1186,11 +1186,11 @@ const KEEPSAKE_HOUSE_ACTION := "Open the door"
 const KEEPSAKE_HOUSE_TOGETHER := "mint mailbox"
 const KEEPSAKE_HOUSE_HARD := "cellar"
 const KEEPSAKE_HOUSE_TOP := "gold chimney"
-const KEEPSAKE_GLASSHOUSE_NAME := "Glasshouse"
-const KEEPSAKE_GLASSHOUSE_ACTION := "Push the pump"
-const KEEPSAKE_GLASSHOUSE_TOGETHER := "watering can"
-const KEEPSAKE_GLASSHOUSE_HARD := "vines"
-const KEEPSAKE_GLASSHOUSE_TOP := "gold sun"
+const KEEPSAKE_GLASSHOUSE_NAME := "In Your Eye"
+const KEEPSAKE_GLASSHOUSE_ACTION := "Have a look"
+const KEEPSAKE_GLASSHOUSE_TOGETHER := "second mirror"
+const KEEPSAKE_GLASSHOUSE_HARD := "glass hatch"
+const KEEPSAKE_GLASSHOUSE_TOP := "gold rays"
 const KEEPSAKE_CROSSROADS_NAME := "Crossroads"
 const KEEPSAKE_CROSSROADS_ACTION := "Spin the post"
 const KEEPSAKE_CROSSROADS_TOGETHER := "mint lantern"
@@ -2952,6 +2952,8 @@ const JOIN_NEEDS_UPDATE := "This phone needs a newer After You for this room. Up
 const TURN_PHONE_NEEDS_UPDATE := "This phone needs a newer After You to send this turn. Update, then try again. " + ROOM_TURN_KEPT
 const ERR_NEEDS_UPDATE := ["unsupported_simulation_version", "unsupported_catalog", "unsupported_recording_version"]
 const ERR_LINES := {
+	# An older server's refusal of anyone outside a duel's pair.
+	"duel_pair_only": ROOMS_API_5CC5F70801E3,
 	"turn_not_replayable": "That turn can't be played again.",
 	"friend_list_full": FRIEND_LIST_FULL,
 	"friend_list_full_peer": FRIEND_LIST_FULL_PEER,
@@ -4107,11 +4109,11 @@ const FOG_MARSH_STAGE_3_HINT_A := "The lift rises when its bottom pan is heavier
 const FOG_MARSH_STAGE_3_HINT_B := "Hold the post office door from the step outside. Put the pipsport on the stamp desk."
 # The rope wheel's stop across from the boat steps, as its bubble names it.
 const FOG_MARSH_ROPE_DOCK := "Dock"
-const FOG_MARSH_KEEPSAKE_NAME := "Fog Lantern"
-const FOG_MARSH_KEEPSAKE_ACTION := "Light the lantern"
-const FOG_MARSH_KEEPSAKE_TOGETHER := "mint raft"
-const FOG_MARSH_KEEPSAKE_HARD := "firefly jar"
-const FOG_MARSH_KEEPSAKE_TOP := "gold moon"
+const FOG_MARSH_KEEPSAKE_NAME := "Frog Tower"
+const FOG_MARSH_KEEPSAKE_ACTION := "Make the frog hop"
+const FOG_MARSH_KEEPSAKE_TOGETHER := "snail in a bag"
+const FOG_MARSH_KEEPSAKE_HARD := "purple smoke"
+const FOG_MARSH_KEEPSAKE_TOP := "gold cap"
 # sleeping-lighthouse@3 (open turns, the shared rules, light pieces). Its
 # summary, completion and stage titles are the Lighthouse's; the hints are
 # drafts awaiting the owner.

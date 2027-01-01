@@ -45,11 +45,12 @@ const MOUTH_X := [-704, -512]
 const SEA_GATE_Z := 5.20
 ## The sea chamber (the water block's "chamber" body) stands in walls to here.
 const CHAMBER_WALL_TOP := 0.74
-## The status lamps' sizes (kit/props.gd lamp_post, 1.45 m at size 1): on the
+## The status lamps' sizes (kit/props.gd signal_lamp, 1.49 m at size 1): on the
 ## chamber's inner corners and at each harbour mouth. A lever, winch or bolt
 ## shows its own state, so none stands beside one.
 const CHAMBER_LAMP := 0.45
 const MOUTH_LAMP := 0.9
+const MOUTH_BAND := 0.075
 const SPOUT := Color(0.80, 0.93, 0.95, 0.86)
 ## A sluice gate (_build_sluice), m: how far its plank rises when its winch is pulled; its width; its
 ## sill under the floor's top and its lintel over it; how far off the floor's face it stands; its
@@ -533,11 +534,11 @@ func _water_icon(id: String, at: Vector3, tint: Color) -> Node3D:
 			box(Vector3(0.17, 0.07, 0.02), tint.lightened(0.2), Vector3(0, -0.05, 0.005), icon)
 	return icon
 
-## A lamp that says a state (_lamp() lights it): the kit lamp post
+## A lamp that says a state (_lamp() lights it): the kit signal lamp
 ## (kit/props.gd) at `at`, `size` times its height, standing on its own
 ## rather than in the chapter's dressing. Returns its glass, named `lamp_name`.
 func _status_lamp(at: Vector3, size: float, lamp_name: String) -> MeshInstance3D:
-	var post := Props.build({"kind": "lamp_post", "size": size}, terrain, 0.0, false)
+	var post := Props.build({"kind": "signal_lamp", "size": size}, terrain, 0.0, false)
 	post.remove_meta("dressing_kind")
 	post.position = at
 	var glass := post.find_child("LampGlass", false, false) as MeshInstance3D
@@ -1030,13 +1031,13 @@ func _build_mouth_lamps() -> void:
 		var r := drawn_rect(route)
 		var at := point([r[0] + 40, r[3] + 12])
 		var top := 1.20
-		# The lamp post's glass stands where the lamp always has, its foot on a
-		# timber pile down to the seabed; the teal bands mark the water value.
+		# The bulb stands where the lamp always has, its foot on a timber pile
+		# down to the seabed; the teal bands, wider than the post, mark the water value.
 		var foot := top + 0.06 - MOUTH_LAMP * 1.3
 		cylinder(0.035, foot - waters.seabed(), TIMBER.darkened(0.1), at + Vector3(0, (foot + waters.seabed()) * 0.5, 0), terrain)
 		foam_round(at, 0.07, foot, waters.seabed())
 		for band in range(_water_mark(value)):
-			cylinder(0.05, 0.03, TEAL, at + Vector3(0, top - 0.24 - float(band) * 0.07, 0), terrain)
+			cylinder(MOUTH_BAND, 0.05, TEAL, at + Vector3(0, top - 0.255 - float(band) * 0.12, 0), terrain).name = "MouthBand_%s%d" % [value, band]
 		_mouth_lamps[value] = _status_lamp(at + Vector3(0, foot, 0), MOUTH_LAMP, "MouthLamp_" + value)
 
 ## The spout: a pale ribbon of water falling down the opening of a drop its sluice feeds, with
@@ -1301,7 +1302,7 @@ func _place_ramp_rope(hinge: Node3D) -> void:
 func _build_lamplight() -> void:
 	var bunting := [Color("e9a3a0"), Color("f1c27d"), Color("91d6c6"), Color("f4ecd0")]
 	for spec: Dictionary in DressingCatalog.stage_props(dressing, displayed_stage_id):
-		if str(spec.get("kind", "")) != "lamp_post" or not spec.has("bunting"): continue
+		if not spec.has("bunting"): continue
 		var ground := _surface_height(str(spec.get("surface", ""))) + float(spec.get("y", 0)) / 100.0 + 0.01
 		var foot := point(spec.at) + Vector3(0, ground, 0)
 		var pool := cylinder(0.62, 0.006, Color(1.0, 0.82, 0.5, 0.30), foot + Vector3(0, 0.005, 0), terrain)

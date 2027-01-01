@@ -25,8 +25,9 @@ const WEEK_MS := 7 * DAY_MS
 const STRANGER_LOOKS := true
 
 ## A time in ticks, as the Fastest pair board shows it (m:ss.t), so a ghost reads the same here and there.
+## A side that has played nothing has no time, not 0:00.0.
 static func time_text(ticks: int) -> String:
-	return Runs.time_text(ticks)
+	return Runs.time_text(ticks) if ticks > 0 else Runs.NO_TIME
 
 ## The gap between two times: whole seconds, or hundredths under a tenth of a second.
 static func margin_text(ticks: int) -> String:

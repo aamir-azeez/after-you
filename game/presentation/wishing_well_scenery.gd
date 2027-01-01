@@ -139,10 +139,10 @@ func keep_clear() -> void:
 func stair_mark(stair: Dictionary, fallback: Dictionary) -> Dictionary:
 	return _stair_marks.get(stair.id, fallback)
 
-## Low keeps the lanterns glowing but leaves out the light they cast.
+## Low keeps the torches burning but leaves out the light they cast.
 func apply_graphics_quality(quality: String) -> void:
 	for light: OmniLight3D in w.find_children("*", "OmniLight3D", true, false):
-		if light.has_meta("lantern"): light.visible = GraphicsPolicy.lamp_pools(quality)
+		if light.has_meta("torch"): light.visible = GraphicsPolicy.lamp_pools(quality)
 
 ## Before the world builds a new stage: forget the last stage's rig.
 func reset(stage: Dictionary) -> void:
@@ -760,7 +760,7 @@ func _dress() -> void:
 		if x - 0.2 < west or not _clear_of_cranes(x) or _near_window(x): continue
 		_kit_prop({"kind": "ivy", "length": 55 + 25 * (index % 3), "variant": index}, Vector3(x, cliff - 0.02, face + IVY_OFF), props)
 	await w._build_step()
-	# A planted bank behind the cliff: trees, bushes, a bench and lanterns.
+	# A planted bank behind the cliff: trees, bushes, a bench and torches.
 	var bank_cm := int(cliff_rect[2]) - int(cliff_rect[0])
 	var bank_x := float(int(cliff_rect[0]) + int(cliff_rect[2])) / 200.0
 	w.box(Vector3(float(bank_cm) / 100.0, 0.30, 0.42), STONE, Vector3(bank_x, cliff + 0.15, -2.29), props)
@@ -777,7 +777,7 @@ func _dress() -> void:
 	if -4.2 - 0.5 >= west and not _on_stone(-4.2, -2.30, 0.6): _kit_prop({"kind": "bench"}, Vector3(-4.2, cliff + 0.32, -2.30), props)
 	for at: Vector3 in [Vector3(-8.2, cliff + 0.32, -2.20), Vector3(0.2, cliff + 0.32, -2.20), Vector3(11.0, cliff + 0.32, -2.20)]:
 		if at.x - 0.3 < west or _on_stone(at.x, at.z, 0.3): continue
-		_lantern(at, 0.85, true, props)
+		_torch(at, 0.85, true, props)
 	await w._build_step()
 	# Low cover on the cliff top: flat, so nothing looks like a new obstacle.
 	for index in range(22):
@@ -786,7 +786,7 @@ func _dress() -> void:
 		if x - 0.3 < west or _on_stone(x, -1.98, 0.25): continue
 		_kit_prop({"kind": "tuft"}, Vector3(x, cliff, -1.98 + 0.06 * float(index % 2)), props)
 	await w._build_step()
-	# Garden: a low picket fence just past the front edge, with lanterns.
+	# Garden: a low picket fence just past the front edge, with torches.
 	var front := 2.95
 	# Rails run just behind the pickets' faces, not level with them; one pair per garden.
 	for garden: Dictionary in _gardens():
@@ -801,7 +801,7 @@ func _dress() -> void:
 		w.box(Vector3(0.05, 0.34, 0.035), Color("efe4c8"), Vector3(x, 0.17, front), props)
 	for x: float in [-10.9, -4.9, 1.1, 7.1]:
 		if not _over_garden(x, 0.2): continue
-		_lantern(Vector3(x, 0.0, front + 0.02), 0.72, absf(x) < 6.0, props)
+		_torch(Vector3(x, 0.0, front + 0.02), 0.72, absf(x) < 6.0, props)
 	await w._build_step()
 	for index in range(40):
 		var x := -12.6 + float(index) * 0.58
@@ -825,9 +825,9 @@ func _dress() -> void:
 	# The front kerb starts past the way out's top end, which now lies open there.
 	w.box(Vector3(float(walk_cm - 60) / 100.0, 0.12, 0.10), SAND_TRIM, Vector3(walk_x + 0.30, tower + 0.06, 0.54), props)
 	# The first lamp stands on the tower, a little past the rope-walk's end post.
-	for x: float in [16.95, 20.6, 24.8]:
+	for x: float in [16.95, 21.18, 24.8]:
 		if x + 0.3 > east: continue
-		_lantern(Vector3(x, tower + 0.34, -2.15), 0.6, x < 17.5, props)
+		_torch(Vector3(x, tower + 0.34, -2.15), 0.6, x < 17.5, props)
 	# Between two merlons (they stand every 0.48 m from 15.9), not on one.
 	for x: float in [17.58, 18.06, 25.74]:
 		if x + 0.3 > east: continue
@@ -852,15 +852,15 @@ func _flower_dot(at: Vector3, parent: Node3D) -> void:
 	var tints := [Color("f1c27d"), Color("e9a3a0"), Color("f4ecd0")]
 	w.sphere(0.045, tints[int(absf(at.x * 7.0)) % 3], at, parent)
 
-## The kit lantern `height` tall at `at`; a lit one also casts its light.
-func _lantern(at: Vector3, height: float, lit: bool, parent: Node3D) -> void:
-	_kit_prop({"kind": "lantern", "size": height / 0.85}, at, parent)
+## The garden's torch in its pot (kit/props.gd), `height` tall at `at`; a lit one also casts its light.
+func _torch(at: Vector3, height: float, lit: bool, parent: Node3D) -> void:
+	_kit_prop({"kind": "torch", "size": height / 0.8}, at, parent)
 	if not lit: return
 	var light := OmniLight3D.new()
 	light.light_color = LAMP
 	light.light_energy = Look.lamp_energy(0.55)
 	light.omni_range = 2.2
-	light.position = at + Vector3(0.12, height - 0.05, 0.1)
-	light.set_meta("lantern", true)
+	light.position = at + Vector3(-0.1, height + 0.02, 0.1)
+	light.set_meta("torch", true)
 	light.visible = GraphicsPolicy.lamp_pools(w._motion_quality)
 	parent.add_child(light)

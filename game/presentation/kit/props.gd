@@ -55,6 +55,9 @@ const SOIL := Color("6b5240")
 ## The little lighthouse's red bands and cap.
 const STRIPE := Color("c4574a")
 
+## A standard lamp's cloth shade.
+const SHADE := Color("f1dfb6")
+
 ## The slot colours a "story_bit" of any other model than kit/story_bits.gd's starts from; its row's "colors" go over them.
 const BIT_COLORS := {"stool": Color("5e3f2a"), "wood": TIMBER, "wood_light": TIMBER_LIGHT, "wood_dark": TIMBER_DARK, "leaf": LEAF, "leaf_dark": LEAF_DARK, "stone": STONE, "stone_dark": STONE_DARK, "plaster": PLASTER, "roof": ROOF, "pot": POT, "rope": ROPE,
 	"frog": Color("7fa36a"), "frog_belly": Color("f4e8c4"), "eye": Color("3b3330"), "cheek": Color("e2a48a")}
@@ -64,7 +67,7 @@ const LOW := 0.16
 ## The share of a kind's footprint (extent()) that rests on the ground: a
 ## tree stands on its trunk, a lamp on its foot. A kind not named rests on
 ## the whole of it.
-const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "signpost": 0.35, "tower": 0.8, "lighthouse": 0.8, "bush": 0.8, "fern": 0.6,
+const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "torch": 0.6, "standard_lamp": 0.8, "pile_lamp": 0.35, "signal_lamp": 0.6, "signpost": 0.35, "tower": 0.8, "lighthouse": 0.8, "bush": 0.8, "fern": 0.6,
 	"moon_tree": 0.3, "moss_puff": 0.85, "shrooms": 0.6, "patch_rocket": 0.7, "whirligig": 0.4, "moon_cottage": 0.85, "parasol": 0.25, "sunflower": 0.4}
 ## Kinds hung on a wall or a quay face, resting on no floor.
 const HUNG := ["ivy", "shelf", "frame", "basket"]
@@ -135,6 +138,10 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"rock": radius = 0.3 * s; height = 0.2 * s
 		"lantern": radius = 0.2 * s; height = 0.9 * s
 		"lamp_post": radius = 0.16 * s; height = 1.45 * s
+		"pile_lamp": radius = 0.31 * s; height = 1.45 * s
+		"signal_lamp": radius = 0.16 * s; height = 1.49 * s
+		"torch": radius = 0.2 * s; height = 0.8 * s
+		"standard_lamp": radius = 0.26 * s; height = 1.36 * s
 		"bench": half = Vector2(0.42, 0.16) * s; height = 0.45 * s
 		"pot": radius = 0.12 * s; height = 0.34 * s
 		"fern": radius = 0.28 * s; height = 0.4 * s
@@ -323,6 +330,10 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"rock": _rock(root, s, bool(spec.get("moss", false)))
 		"lantern": _lantern(root, s, lit)
 		"lamp_post": _lamp_post(root, s, lit)
+		"torch": _torch(root, s, lit)
+		"standard_lamp": _standard_lamp(root, s, lit)
+		"pile_lamp": _pile_lamp(root, s, lit)
+		"signal_lamp": _signal_lamp(root, s, lit)
 		"bench": _bench(root, s)
 		"pot": _pot(root, s, spec)
 		"fern": _fern(root, s, bool(spec.get("pot", true)), spec)
@@ -569,6 +580,38 @@ static func _lamp_post(root: Node3D, s: float, lit: bool) -> void:
 	_model(root, "lamp_post", "lamp_post", {"base": TIMBER_DARK, "iron": Color("4f4a44")}, Vector3.ONE * s)
 	# Tide finds and lights the glass by name.
 	_model_leaf(root, "lamp_post", "lamp_post_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
+
+## The garden's lamp: a hand torch stood in a plant pot (assets/models/theme_lamps.glb).
+const TORCH_COLORS := {"pot": POT, "soil": TIMBER_DARK, "body": Color("3f8f86"), "grip": Color("2f5f5a"), "rim": Color("c9cfd0"), "button": Color("e9b44c")}
+## The pot is this much smaller than modelled, so it stands where a lantern stood.
+const TORCH_SCALE := 0.82
+static func _torch(root: Node3D, s: float, lit: bool) -> void:
+	var size := Vector3.ONE * s * TORCH_SCALE
+	_model(root, "theme_lamps", "torch_pot", TORCH_COLORS, size)
+	var body := _model(root, "theme_lamps", "torch", TORCH_COLORS, size)
+	body.position = Vector3(0.06, 0.2, 0.0) * s * TORCH_SCALE
+	body.rotation.z = 0.24
+	var face := _model(root, "theme_lamps", "torch_lens", {"lens": {"color": LAMP, "glow": LAMP_GLOW, "energy": 0.5} if lit else LAMP}, size)
+	face.transform = body.transform
+
+## The house's lamp: a standard lamp with a plain shade.
+static func _standard_lamp(root: Node3D, s: float, lit: bool) -> void:
+	_model(root, "theme_lamps", "standard_lamp", {"base": TIMBER_DARK, "pole": TIMBER_LIGHT}, Vector3.ONE * s)
+	_model(root, "theme_lamps", "standard_lamp_shade", {"shade": {"color": SHADE, "glow": LAMP_GLOW, "energy": 0.35} if lit else SHADE}, Vector3.ONE * s)
+
+## The harbour's lamp: a mechanic's inspection lamp hung on a mooring post.
+static func _pile_lamp(root: Node3D, s: float, lit: bool) -> void:
+	var colors := {"timber": TIMBER, "timber_end": TIMBER_LIGHT, "handle": Color("eda93a"), "wire": Color("8d99a0"), "cable": Color("e0702a")}
+	# The post and the lamp are apart, so only the post's small box stands on the floor.
+	for part: String in ["pile_lamp", "pile_lamp_hung"]: _model(root, "theme_lamps", part, colors, Vector3.ONE * s)
+	# Tide finds and lights the glass by name.
+	_model_leaf(root, "theme_lamps", "pile_lamp_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
+
+## Tide's puzzle signal (tide_world.gd), not dressing: one big bare bulb on a
+## thin post, so lit and unlit read from the game camera.
+static func _signal_lamp(root: Node3D, s: float, lit: bool) -> void:
+	_model(root, "theme_lamps", "signal_lamp", {"timber": TIMBER_DARK, "wire": Color("3a4246")}, Vector3.ONE * s)
+	_model_leaf(root, "theme_lamps", "signal_lamp_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
 
 static func _bench(root: Node3D, s: float) -> void:
 	_model(root, "bench", "bench", {"seat": TIMBER_LIGHT, "frame": TIMBER}, Vector3.ONE * s)

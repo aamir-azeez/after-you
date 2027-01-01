@@ -82,6 +82,7 @@ func _model() -> void:
 	var view := Client.valid_view(_wire())
 	_check(not view.is_empty(), "a running duel reads")
 	_check(DuelModel.time_text(3240) == "1:48.0" and DuelModel.time_text(2760) == "1:32.0", "times read as the board shows them")
+	_check(DuelModel.time_text(0) == "–", "a side that played nothing has no time, not 0:00.0")
 	_check(DuelModel.pair_title(view, 0, _name_of) == "You + Maya", "your pair reads You + Maya")
 	_check(DuelModel.pair_title(view, 1, _name_of) == "Finn + Finn's friend", "a player the server did not name reads as Finn's friend: " + DuelModel.pair_title(view, 1, _name_of))
 	_check(DuelModel.turn_line(view, 0, _name_of) == PlayerCopy.DUEL_YOUR_TURN and DuelModel.turn_line(view, 1, _name_of) == PlayerCopy.DUEL_WAITING_FOR % PlayerCopy.DUEL_PARTNER, "whose turn each pair shows")

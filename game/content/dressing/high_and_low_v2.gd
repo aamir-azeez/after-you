@@ -10,7 +10,7 @@ const SHORE_BACK := [
 	{"kind": "bank", "rect": [-640, 240, -240, 272], "surface": "shore", "height": 6},
 	{"kind": "tree", "at": [-600, -292], "surface": "shore", "y": 12, "size": 0.95},
 	{"kind": "bench", "at": [-480, -288], "surface": "shore", "y": 12},
-	{"kind": "lantern", "at": [-405, -282], "surface": "shore", "y": 12},
+	{"slot": "lamp", "at": [-405, -282], "surface": "shore", "y": 12},
 	{"kind": "bush", "at": [-345, -295], "surface": "shore", "y": 12, "size": 0.9},
 	{"kind": "tree", "at": [-280, -296], "surface": "shore", "y": 12, "size": 0.8, "variant": 1},
 ]
@@ -26,7 +26,7 @@ const REST := [
 	# Lower ledge: a bank of planting behind its open end, flowers in front.
 	{"kind": "bank", "rect": [128, 192, 336, 222], "surface": "lower-ledge", "height": 6},
 	{"kind": "bush", "at": [300, -70], "surface": "lower-ledge", "y": 10, "size": 0.8},
-	{"kind": "lantern", "at": [335, -130], "surface": "lower-ledge", "y": 10},
+	{"slot": "lamp", "at": [335, -130], "surface": "lower-ledge", "y": 10},
 	{"kind": "flowers", "at": [180, -150], "surface": "lower-ledge", "y": 10, "size": 0.7},
 	{"kind": "row", "of": {"kind": "flowers", "size": 0.5}, "from": [160, 212], "to": [320, 212], "count": 3, "surface": "lower-ledge", "y": 6, "vary": true},
 	# Garden: trees and a bank behind, a hedge to the right, flowers in front.
@@ -34,7 +34,7 @@ const REST := [
 	{"kind": "bank", "rect": [1088, -270, 1180, 200], "surface": "garden", "height": 12},
 	{"kind": "bank", "rect": [736, 176, 1088, 206], "surface": "garden", "height": 6},
 	{"kind": "tree", "at": [790, -228], "surface": "garden", "y": 12, "size": 0.9, "variant": 1},
-	{"kind": "lantern", "at": [870, -215], "surface": "garden", "y": 12},
+	{"slot": "lamp", "at": [870, -215], "surface": "garden", "y": 12},
 	{"kind": "bush", "at": [950, -220], "surface": "garden", "y": 12},
 	{"kind": "tree", "at": [1040, -232], "surface": "garden", "y": 12, "size": 1.0},
 	{"kind": "hedge", "from": [1140, -150], "to": [1140, 160], "surface": "garden", "y": 12},
@@ -65,7 +65,7 @@ const BASE := {
 	"spillway": "trickle",
 	"carried_item": "parcel",
 	"current": "ripples",
-	"pulley": "lantern_hook",
+	"pulley": "crook_hook",
 	"seabed": "sand",
 	"item_spot": "none",
 	"swing": "crane_bucket",

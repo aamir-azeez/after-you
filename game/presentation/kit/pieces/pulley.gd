@@ -3,9 +3,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## (content/dressing/prop_styles.gd "pulley"; content/dressing/piece_styles.gd
 ## picks which). Each style names the weight hung on its rope:
 ##
-##   "lantern_hook": a timber crook post with leaves climbing it and a little
-##       wheel under its hook; a leafy lantern hangs from it and glows while
-##       the crossing is laid.
+##   "crook_hook": a timber crook post with leaves climbing it and a little
+##       wheel under its hook; a full watering can hangs from it by its handle
+##       and drips while the crossing is laid.
 ##   "theme_hanger": a white post with red bands and a curled arm with a brass
 ##       wheel; an anchor hangs from it, and a rope coil lies beside its foot,
 ##       away from the crossing, where the floor has room for it and the
@@ -16,7 +16,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## The weight hangs ROPE_X out from the post at REST_Y, the crossing gone. Its
 ## world drops it drop() m while the crossing is laid (cooperative_world's
 ## _weights), then calls set_laid(), which runs the rope down to the weight
-## and lights a lantern. Every part keeps a few millimetres off its
+## and shows the can's drips. Every part keeps a few millimetres off its
 ## neighbours' faces, and their widths are odd millimetres, so no face lands on
 ## a wall or floor edge laid on whole centimetres: nothing z-fights at any zoom.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -26,11 +26,16 @@ const Models = preload("res://presentation/kit/models.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 ## The weights, modelled in Blender (tools/blender/models/pulley_weights.py).
 const WEIGHTS := "res://assets/models/pulley_weights.glb"
+## The watering can (tools/blender/models/watering_can.py).
+const CAN := "res://assets/models/watering_can.glb"
+const CAN_COLORS := {"body": Color("e4a93c"), "trim": Color("a8702a"), "rose": Color("c98a2e"), "rope": Parts.ROPE_PALE, "water": Color("7fc3d6")}
+## The can's spout points out from the post and toward the camera.
+const CAN_YAW := 0.6
 ## The posts, modelled in Blender (tools/blender/models/pulley_posts.py).
 const POSTS := "res://assets/models/pulley_posts.glb"
 ## The wheel the rope runs over.
 const WHEEL := Color("c09750")
-const STYLES := ["lantern_hook", "theme_hanger", "little_roof"]
+const STYLES := ["crook_hook", "theme_hanger", "little_roof"]
 ## The weight's centre: out from the post and over its foot (m).
 const ROPE_X := 0.14
 const REST_Y := 0.45
@@ -39,16 +44,11 @@ const DROP := 0.7
 ## Over a floor it drops only until its underside is this far (m) above it.
 const FLOOR_CLEAR := 0.01
 const ROPE_WIDTH := 0.022
-## A lantern's glow while its crossing is laid.
-const GLOW := 0.9
-const GLOW_COLOR := Color("ffc66b")
 const TIMBER := Color("8a6b4e")
 const TIMBER_LIGHT := Color("b08a62")
 const STONE := Color("a3906f")
 const ROOF := Color("b5654a")
 const ROPE := Parts.ROPE_PALE
-const LAMP := Color("ffd894")
-const LAMP_OFF := Color("cdbf9a")
 const PLASTER := Color("efe2c4")
 const LEAF := Color("7fa36a")
 const LEAF_DARK := Color("5f8a5a")
@@ -76,8 +76,8 @@ var weight: Node3D
 var _coil: Array[MeshInstance3D] = []
 ## The rope from the wheel down to the weight, stretched by set_laid().
 var _rope: MeshInstance3D
-## A lantern's glass, lit while laid; null for other weights.
-var _glass: MeshInstance3D
+## The watering can's drips, shown while laid; null for other weights.
+var _drips: MeshInstance3D
 ## Where the rope leaves the wheel (post space) and meets the weight (its space).
 var _rope_top := 1.0
 var _hang := 0.1
@@ -140,19 +140,19 @@ func drop_unseen(blockers: Array[AABB]) -> void:
 	for ring: MeshInstance3D in _coil: ring.free()
 	_coil.clear()
 
-## The rope runs down to wherever the weight hangs now; a lantern glows only
+## The rope runs down to wherever the weight hangs now; the can drips only
 ## while its crossing is laid.
 func set_laid(laid: bool) -> void:
 	var low := weight.position.y + _hang
 	_rope.scale.y = maxf(_rope_top - low, 0.01)
 	_rope.position.y = (_rope_top + low) * 0.5
-	if _glass != null: _glass.material_override = Primitives.shared_material(LAMP, 0.9, GLOW_COLOR, GLOW) if laid else Primitives.shared_material(LAMP_OFF)
+	if _drips != null: _drips.visible = laid
 
-## The rope and a lantern's glass change after the build; the weight is held
+## The rope and the can's drips change after the build; the weight is held
 ## by its world, so its other parts fold under it.
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = [_rope]
-	if _glass != null: parts.append(_glass)
+	if _drips != null: parts.append(_drips)
 	return parts
 
 func anchor_lift() -> float:
@@ -174,7 +174,7 @@ func _make(pulley_style: String, at: Vector3, parent: Node3D, ground: Array[Rect
 	match str(Styles.style("pulley", pulley_style).get("weight", "")):
 		"anchor": _anchor()
 		"sack": _sack()
-		_: _lantern(LEAF_DARK)
+		_: _can()
 	_rope = Parts.box(Vector3(ROPE_WIDTH, 1.0, ROPE_WIDTH), ROPE, Vector3(ROPE_X, 0, 0), root)
 	set_laid(false)
 
@@ -204,11 +204,13 @@ func _make_roof() -> void:
 
 # --- Weights (weight space: its centre at the origin) ---
 
-## A lantern: a base, corner posts, a cone roof and a hanging ring, with its
-## glass apart so it can glow while laid.
-func _lantern(cap: Color) -> void:
-	Models.still(WEIGHTS, "weight_lantern", {"cap": cap, "post": cap.darkened(0.2), "iron": IRON}, weight)
-	_glass = Models.moving(WEIGHTS, "weight_lantern_glass", {"glass": LAMP_OFF}, weight)
+## A full watering can, hung by the handle over its top.
+func _can() -> void:
+	var turn := Node3D.new()
+	turn.rotation.y = CAN_YAW
+	weight.add_child(turn)
+	Models.still(CAN, "watering_can", CAN_COLORS, turn)
+	_drips = Models.moving(CAN, "watering_can_drips", CAN_COLORS, turn)
 	_hang = 0.15
 
 ## An anchor: a brass ring, a stock, a shank, curved arms and two flukes.

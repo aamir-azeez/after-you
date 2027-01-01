@@ -820,7 +820,7 @@ func _friend_row(peer: Dictionary, parent: Node) -> void:
 	avatar.texture = PlayerAvatar.texture_for(str(peer.player_id))
 	# A row with the friend's worn look shows its saved picture (the mark until it is drawn).
 	if peer.has("outfit"):
-		var picture := OutfitPicture.request(peer.outfit,func(_hash: String, drawn: Texture2D) -> void: if is_instance_valid(avatar): avatar.texture = drawn)
+		var picture := OutfitPicture.request(peer.outfit,OutfitPicture.show_on(avatar))
 		if picture != null: avatar.texture = picture
 	avatar.custom_minimum_size = Vector2(48,48) if _compact else Vector2(64,64)
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

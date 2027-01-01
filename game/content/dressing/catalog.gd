@@ -11,7 +11,7 @@ extends RefCounted
 ##             a raised floor stands against its far side (cooperative_world)
 ##   "obstacles": "flowerbed" for timber flower beds on obstacle rectangles, "props" when the dressing's own props stand there
 ##   "cables": "floor" to draw gate links only along a shared floor
-##   "props":  {"*" or stage_id: [kit/props.gd specs]}; a "lamp_post" may
+##   "props":  {"*" or stage_id: [kit/props.gd specs]}; a lamp may
 ##             name "bunting": [x, z], where a light pool under it and bunting
 ##             strung from it end (tide_world)
 ##   "decks":  {route id: deck kind} for a world that builds its own decks

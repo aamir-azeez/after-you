@@ -8,6 +8,7 @@ import { LIVE_PATH } from "../src/live";
 import { digest } from "../src/protocol";
 import { CHAPTERS } from "../src/v2/chapters";
 import { RELAY_KEY } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 import { boardKeys } from "../src/leaderboards/boards";
 import { forgetViews } from "../src/leaderboards/view-cache";
 import { forgetReplays } from "../src/leaderboards/replays";
@@ -353,6 +354,22 @@ describe("give up", () => {
     expect((await lobby(a2)).duels.find(view => view.duel_id === duel.duel_id)!.result).toMatchObject({ outcome: "won", reason: "left" });
     // The old ask and keep-playing routes are gone.
     expect((await call(`/v1/duels/${RELAY}/${duel.duel_id}/keep-playing`, "POST", b1, { schema_version: 1, answering: 1 })).status).toBe(404);
+  }, 60_000);
+
+  it("never offer a duel's room to friends, and refuse anyone outside the pair in words every app has", async () => {
+    const { a1, a2, b1 } = await pairs();
+    const duel = await accepted(a1, b1);
+    const chapter = CHAPTERS.find(row => boardOfRow(row) === RELAY)!.adapter.key;
+    const room = await ok<{ room_id: string; invite_code: string }>(call("/v2/rooms", "POST", a1, { ...chapter, idempotency_key: crypto.randomUUID(), duel: { duel_id: duel.duel_id, board: RELAY } }));
+    // The Friends join, the friends list and the hosting alerts all ask the room this.
+    for (const visitor of [a1, a2, b1]) expect(await env.ROOMS_V2.getByName(room.room_id).friendInvite(a1.player_id, visitor.player_id)).toMatchObject({ ok: false, code: "room_full" });
+    // An old app's Share current room on a duel's room.
+    const shared = await call("/v1/friends/share", "POST", a1, { schema_version: 1, room: { api_version: 2, room_id: room.room_id } });
+    expect([shared.status, await errorCode(shared)]).toEqual([409, "room_full"]);
+    const join = (who: Account) => call("/v2/rooms/join", "POST", who, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS });
+    const outsider = await join(b1);
+    expect([outsider.status, await errorCode(outsider)]).toEqual([409, "room_full"]);
+    expect((await join(a2)).status).toBe(200);
   }, 60_000);
 
   it("keep a duel's room from being closed while its run is not done, and mark it on an inbox that asks", async () => {

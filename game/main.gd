@@ -2192,7 +2192,8 @@ func _enter_online_relay() -> void:
 	_yield_keepsake_check()
 	room_hub_flow.release()
 	mode = "relay_online"
-	friend_share_target = {"api_version":2,"room_id":relay_session.coordinator.snapshot().room_id}
+	# A duel's room is never offered to friends: only its pair may join it.
+	friend_share_target = {} if relay_session.coordinator.duel_room() else {"api_version":2,"room_id":relay_session.coordinator.snapshot().room_id}
 	_set_world_visible(false)
 	ui.visible = false
 	soundscape.set_covered(true)

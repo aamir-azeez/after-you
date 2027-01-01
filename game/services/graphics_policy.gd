@@ -18,7 +18,7 @@ const PRESET_CUSTOM := "custom"
 ## full_size: the 3D picture at the screen's own size (else capped at
 ## FULL_LINES). edges: 2x smooth edges. shadows: the sun's soft shadows and the
 ## worn grass's detail. bounce: the second light that fills the shaded sides.
-## lamps: every lamp's pool of light (lanterns, goals, the beacon). water: the
+## lamps: every lamp's pool of light (torches, goals, the beacon). water: the
 ## second ripple layer. rings: 8 spots of rings instead of 4. fog: the fog's
 ## second layer. trails: motion trails. footprints: the longer footprint rows.
 ## fireflies: the drifting lights. animals: butterflies, chicks and gulls. tufts: rows of tufts. far_sky: the sky's far
@@ -155,7 +155,7 @@ static func cast_shadows(quality: Variant) -> bool:
 static func fog_detail(quality: Variant) -> bool:
 	return knobs(quality).fog
 
-## Every lamp's pool of light: the lanterns, the goal's glow and the beacon
+## Every lamp's pool of light: the torches, the goal's glow and the beacon
 ## (their glowing parts stay). Hidden lamps cost nothing.
 static func lamp_pools(quality: Variant) -> bool:
 	return knobs(quality).lamps

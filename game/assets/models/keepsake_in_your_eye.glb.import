@@ -3,13 +3,10 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ge674ys2mwd6"
-path="res://.godot/imported/garden_pump.glb-8930591c8af2784dc97a61a57c7534d4.scn"
 
 [deps]
 
-source_file="res://assets/models/garden_pump.glb"
-dest_files=["res://.godot/imported/garden_pump.glb-8930591c8af2784dc97a61a57c7534d4.scn"]
+source_file="res://assets/models/keepsake_in_your_eye.glb"
 
 [params]
 

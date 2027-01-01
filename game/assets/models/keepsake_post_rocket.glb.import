@@ -6,7 +6,7 @@ type="PackedScene"
 
 [deps]
 
-source_file="res://assets/models/keepsake_glass_flower.glb"
+source_file="res://assets/models/keepsake_post_rocket.glb"
 
 [params]
 

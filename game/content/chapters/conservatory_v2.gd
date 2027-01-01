@@ -47,7 +47,7 @@ const DATA := {
 			"hard": PlayerCopy.KEEPSAKE_GLASSHOUSE_HARD,
 			"top": PlayerCopy.KEEPSAKE_GLASSHOUSE_TOP,
 		},
-		"sounds": {"base": "island_bloomed", "together": "water_rise", "hard": "garden_opened", "top": "receivers_joined"},
+		"sounds": {"base": "island_bloomed", "together": "item_down_glass_1", "hard": "garden_opened", "top": "receivers_joined"},
 	},
 	"server": {"flag": "CONSERVATORY_V2_CHAPTER_ENABLED", "max_branches": 7},
 }

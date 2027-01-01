@@ -18,7 +18,7 @@ const Bell = preload("res://presentation/kit/pieces/bell.gd")
 const Reach = preload("res://tests/keepsake_reach.gd")
 ## Round 2's keepsakes are bigger: the README budget for all eleven with every
 ## upgrade is 45,000 triangles (Home's isles included, counted by the layer suite).
-## The Mill Wheel and the Fog Lantern add about 5,100 more before folding
+## The Mill Wheel and Fog Marsh's keepsake add about 5,100 more before folding
 ## (approved 2026-11-20). The Sleeping Lighthouse is the climax keep model: +800, so 43,000.
 ## The A House for Two remodel (a model for every stage, 2026-12-20) adds about 2,300: 45,500, until the owner says otherwise.
 const MAX_PARTS := 90
@@ -35,16 +35,13 @@ const TOUCH := 0.02
 ## Every beat, then the ease back to rest.
 const TOTAL_MAX := 5.65
 ## The owner let the Relay Masts take longer (2026-11-02), so its flag keeps
-## its old, unhurried pace out and back, and approved the Mill Wheel's ride and
-## the Fog Lantern's walk out and back at their boards' pace (2026-11-20), and
-## the Conservatory's watering with the can (the can lifts over the roof, pours on
-## the flower, which then grows; added on train/keepsakes-redo, the owner has not
-## confirmed the longer tap yet);
+## its old, unhurried pace out and back, and approved the Mill Wheel's ride at
+## its board's pace (2026-11-20);
 ## The Rolling Rail takes longer too, for its loop to be read (the owner asked for
 ## a bigger loop that really loops, and has not confirmed the longer tap yet);
 ## every other keepsake keeps the first limits: a base beat of at most
 ## USUAL_BASE, a tap of USUAL_TOTAL.
-const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory", "rolling-home", "turn-of-the-tide"]
+const LONG_TAPS := ["relay-isles", "the-falls", "rolling-home", "turn-of-the-tide"]
 ## The Rolling Rail's ride may run longer still: the pip turns at the stair, the
 ## car keeps the speed its track gives it, the pip drops into the cup and hops
 ## out, and the chain pulls the car home at an easy pace.
@@ -117,6 +114,7 @@ func _run() -> void:
 		_check(meshes.size() == 3, "%s's outline has one dot per stage" % entry.id)
 		outline_root.free()
 	_check_giant_steps_ride()
+	_check_reduced_upgrades(stage)
 	_check_relay_flag()
 	print("KEEPSAKE PROPS: all of them with every upgrade: %d parts, %d triangles before folding" % [all_parts, all_triangles])
 	_check(all_triangles <= ALL_TRIANGLES, "All of them with every upgrade stay under %d triangles: %d" % [ALL_TRIANGLES, all_triangles])
@@ -124,6 +122,34 @@ func _run() -> void:
 	stage.free()
 	print("KEEPSAKE PROPS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## With Reduce motion every upgrade of these two still shows something as it is
+## used (a part held off its rest, or a new look), and the hatch shows open.
+func _check_reduced_upgrades(stage: Node3D) -> void:
+	for entry: Dictionary in _every_keepsake():
+		if not entry.id in ["fog-marsh", "conservatory"]: continue
+		var builder: RefCounted = load(str(entry.keepsake.builder)).new()
+		var state: Dictionary = builder.full_state()
+		for beat: String in ["together", "hard", "top"]:
+			var prop := Node3D.new()
+			stage.add_child(prop)
+			var parts: Dictionary = builder.build(prop, state)
+			var nodes: Array = prop.find_children("*", "Node3D", true, false)
+			var rest: Array = nodes.map(_pose)
+			var anim := Anim.new()
+			anim.reduced = true
+			anim.fx = Node3D.new()
+			prop.add_child(anim.fx)
+			builder.play(beat, anim, parts, state)
+			anim.apply_jumps()
+			_check(nodes.map(_pose) != rest or not anim.fx.get_children().is_empty(), "%s's %s upgrade shows something with Reduce motion" % [entry.id, beat])
+			if entry.id == "conservatory" and beat == "hard":
+				var lid: Node3D = parts.lid
+				_check(lid.rotation.x < -0.7, "The hatch shows open with Reduce motion: %.2f" % lid.rotation.x)
+			prop.free()
+
+static func _pose(node: Node) -> Array:
+	return [(node as Node3D).transform, (node as MeshInstance3D).material_override if node is MeshInstance3D else null]
 
 ## The Rolling Rail's one run: both axles stay on the rails all the way, the car
 ## never takes the loop's top too slowly to hold on, and the pip leaves from

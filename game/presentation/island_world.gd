@@ -77,7 +77,7 @@ const ControlLinks = preload("res://presentation/kit/control_links.gd")
 const CrossingAnchors = preload("res://presentation/kit/crossing_anchors.gd")
 const FIREFLY := Color("ffe9a8")
 ## The props fireflies drift near: planting, lamps and the shore's reeds and grass.
-const FIREFLY_HAUNTS := ["tree", "bush", "hedge", "flowers", "fern", "planter", "lantern", "lamp_post", "reeds", "reed_bed", "beach_grass", "tide_pool"]
+const FIREFLY_HAUNTS := ["tree", "bush", "hedge", "flowers", "fern", "planter", "lantern", "lamp_post", "pile_lamp", "reeds", "reed_bed", "beach_grass", "tide_pool"]
 ## This chapter's scenery data (content/dressing); empty keeps the plain world.
 var dressing: Dictionary = {}
 ## Walkable surface roots by island id, where props on that surface belong.

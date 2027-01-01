@@ -99,7 +99,7 @@ func _check_styles() -> void:
 func _check_themes_reproduce() -> void:
 	for theme: String in SOURCES:
 		var key: String = SOURCES[theme][0]
-		var published: Dictionary = Catalog.FILES[key].DATA
+		var published: Dictionary = Catalog.resolve(Catalog.FILES[key].DATA)
 		var written := _as_slots(published, theme)
 		var resolved := _without_unpublished(Catalog.resolve(written.data), published)
 		_check(Catalog.problems(written.data).is_empty(), "Theme %s rewrite of %s has no problems" % [theme, key])
@@ -115,7 +115,7 @@ func _without_unpublished(resolved: Dictionary, published: Dictionary) -> Dictio
 	return kept
 
 func _check_hand_written() -> void:
-	var published: Dictionary = Catalog.FILES[Samples.KEY].DATA
+	var published: Dictionary = Catalog.resolve(Catalog.FILES[Samples.KEY].DATA)
 	_check(Catalog.problems(Samples.HIGH_AND_LOW).is_empty(), "The hand-written slot dressing has no problems")
 	_check(JSON.stringify(Canonical.normalized(_without_unpublished(Catalog.resolve(Samples.HIGH_AND_LOW), published))) == JSON.stringify(Canonical.normalized(published)), "High and Low written with slots resolves to its published dressing")
 
@@ -132,7 +132,7 @@ func _check_mixes_lint() -> void:
 	var harbour := Catalog.resolve(mixes.harbour)
 	_check(harbour.look == "dusk" and harbour.ground == {"*": "terracotta", "loft": "timber"} and harbour.fireflies == 12, "A theme fills the level's fields and the level's ground wins island by island")
 	var kinds: Array = Props.expand(Catalog.stage_props(harbour, Samples.STAGE)).map(func(spec: Dictionary) -> String: return str(spec.kind))
-	_check("lamp_post" in kinds and "lantern" not in kinds and "wall" in kinds and "stone_wall" in kinds, "The harbour mix stands its own lamps, stone walls and railing")
+	_check("pile_lamp" in kinds and "torch" not in kinds and "wall" in kinds and "stone_wall" in kinds, "The harbour mix stands its own lamps, stone walls and railing")
 	_check(kinds.count("shells") == 3, "Shells lay half the clusters their line asks for, its ends kept (%d of 6)" % kinds.count("shells"))
 	var mixed := Catalog.resolve(mixes.garden_mixed)
 	var mixed_kinds: Array = Props.expand(Catalog.stage_props(mixed, Samples.STAGE)).map(func(spec: Dictionary) -> String: return str(spec.kind))
@@ -153,7 +153,7 @@ func _check_resolve_rules() -> void:
 	var shells: Array = Catalog.resolve({"props": {"*": [{"kind": "row", "of": {"slot": "scatter", "style": "shells"}, "from": [0, 0], "to": [500, 0], "count": 6},
 		{"slot": "scatter", "style": "shells", "from": [0, 0], "to": [500, 0], "count": 6}]}}).props["*"]
 	_check(shells.all(func(row: Dictionary) -> bool: return row.count == 3 and not row.of.has("row_every")), "A thinned style lays half its line either way it is written: %s" % [shells])
-	var broken := {"props": {"*": [{"slot": "lamp", "style": "torch", "at": [0, 0]}, {"slot": "fence", "at": [0, 0]}, {"slot": "nothing", "at": [0, 0]}]}}
+	var broken := {"props": {"*": [{"slot": "lamp", "style": "no_such_lamp", "at": [0, 0]}, {"slot": "fence", "at": [0, 0]}, {"slot": "nothing", "at": [0, 0]}]}}
 	_check(Catalog.resolve(broken).props["*"].is_empty() and Catalog.problems(broken).size() == 3, "Unknown styles, slots and a line style without a line are left out and named")
 	_check(not Catalog.problems({"theme": "castle"}).is_empty(), "An unknown theme is named")
 

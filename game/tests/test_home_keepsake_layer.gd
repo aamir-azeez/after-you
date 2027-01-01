@@ -40,14 +40,12 @@ const BELLS_HEARD := {
 }
 ## Every beat earned: each water keepsake's water as [cue, variant], in time order.
 const WATER_HEARD := {
-	"conservatory": [["drip", 0], ["drip", 1], ["drip", 2], ["drip", 3], ["drip", 4], ["drip", 5], ["drip", 6]],
 	"turn-of-the-tide": [["slosh", 0]],
 	"the-wishing-well": [["drip", 0], ["drip", 1], ["drip", 2], ["drip", 3], ["drip", 4]],
 	"the-falls": [["slosh", 0]],
-	"fog-marsh": [["drip", 0]],
 }
 ## The keepsakes test_keepsake_props.gd lets take longer (its LONG_TAPS).
-const LONG_TAPS := ["rolling-home", "relay-isles", "the-falls", "fog-marsh", "conservatory", "turn-of-the-tide"]
+const LONG_TAPS := ["rolling-home", "relay-isles", "the-falls", "turn-of-the-tide"]
 var checks := 0
 var failures := 0
 var box_heights := {}
@@ -490,6 +488,7 @@ func _check_triggers() -> void:
 	var joys := {"hearts": 0, "haptics": 0}
 	layer.pop_heart = func(_pip: Node3D) -> void: joys.hearts += 1
 	stage.play_haptic = func() -> void: joys.haptics += 1
+	var paved := 0
 	for id: String in layer.shown_ids():
 		var trigger: Dictionary = layer._frames[id].trigger
 		if trigger.is_empty(): continue
@@ -546,7 +545,17 @@ func _check_triggers() -> void:
 				_check(spirit.expression_target() != &"happy", "and its face is back to normal just after it lands, past its bounce")
 			_check(float(spirit._ride_sit) == 0.0 and spirit._ride_lean == Vector3.ZERO and float(spirit._hop_age) >= float(spirit._hop_duration), "%s lands the pip out of its ride pose" % id)
 			_check(layer.playing(), "%s gives the pip back the moment it lands, while its upgrades still play" % id)
-			_check(spirit.position.y == 0.0 and layer.walkable(spirit.position), "%s lands the pip on open ground: %s" % [id, spirit.position])
+			# The Conservatory's ride ends on its paved slab, 8 cm up.
+			var stands := 0.08 if id == "conservatory" else 0.0
+			_check(is_equal_approx(spirit.position.y, stands) and layer.walkable(spirit.position), "%s lands the pip on what is under it: %s" % [id, spirit.position])
+			if id == "conservatory":
+				paved += 1
+				var placed: Transform3D = layer.slot_transform(id)
+				for spot: Vector3 in [Vector3(0.34, 0, 0.8), Vector3(0.8, 0, 0.5)]:
+					layer.walked(spirit.position, placed * spot, spirit)
+					_check(is_equal_approx(layer.ground_height(placed * spot), 0.08), "A pip walking across the Conservatory's slab stands on it at %s: %.2f" % [spot, layer.ground_height(placed * spot)])
+				layer.walked(spirit.position, placed * Vector3(0.34, 0, 1.2), spirit)
+				_check(layer.ground_height(placed * Vector3(0.34, 0, 1.2)) == 0.0, "and on the grass in front of it")
 		layer.stop_play()
 		var after := spirit.position
 		layer.walked(after, after + Vector3(0.01, 0, 0), spirit)
@@ -557,6 +566,7 @@ func _check_triggers() -> void:
 		_check(str(layer._play.get("id", "")) == id, "Walking out and back into %s's trigger sets it off again" % id)
 		layer.stop_play()
 		await process_frame
+	_check(paved == 1, "The Conservatory's ride ran")
 	# The house: walked into, the roof and front wall fade and the inside is there.
 	far = Vector3(-4.3, 0, 0.6)
 	layer.end_explore()
@@ -777,7 +787,7 @@ func _check_play() -> void:
 		var limit := 6800 if id == "rolling-home" else 5850 if id in LONG_TAPS else 4700
 		_check(not stage.keepsake_playing() and Time.get_ticks_msec() - tap_start <= limit, "%s finishes within its time: %d ms" % [id, Time.get_ticks_msec() - tap_start])
 		await process_frame
-		# The glasshouse and the lighthouse hold their end (test_keepsake_held.gd); let go here.
+		# The lighthouse holds its end (test_keepsake_held.gd); let go here.
 		if layer.holding(id): layer._release(id)
 		_check(_pose(layer, id) == rest, "%s ends in exactly its rest pose" % id)
 		shadows.refresh()
@@ -1117,7 +1127,7 @@ const RIDES := {
 	"rolling-home": {"action": PlayerCopy.KEEPSAKE_ROLLING_RAIL_ACTION, "high": 1.5, "far": Rect2(-9, -9, 18, 8.7)},
 	"turn-of-the-tide": {"action": PlayerCopy.KEEPSAKE_SLIPWAY_ACTION, "high": 0.4, "far": Rect2(1.0, -9, 8, 10)},
 	"the-falls": {"action": PlayerCopy.THE_FALLS_KEEPSAKE_ACTION, "high": 1.3, "far": Rect2(-9, 0.7, 7.3, 9)},
-	"fog-marsh": {"action": PlayerCopy.FOG_MARSH_KEEPSAKE_ACTION, "high": 0.2, "far": Rect2(1.2, -9, 8, 18)},
+	"fog-marsh": {"action": PlayerCopy.FOG_MARSH_KEEPSAKE_ACTION, "high": 0.15, "far": Rect2(1.3, -9, 8, 18)},
 }
 
 ## Every spot, in a ride's own frame, where its Explore action shows but the

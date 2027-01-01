@@ -1,11 +1,9 @@
 extends SceneTree
 ## Keepsakes that hold what their tap leaves (presentation/home_keepsake_layer.gd,
-## keepsake_anim.gd keep and spin), in every look: the Conservatory's flower
-## stays grown with the roof open until the pump is pushed again, when it
-## starts small and grows again; the Sleeping Lighthouse stays on, its beam
-## turning slowly, until it is pressed again, when it fades off and sleeps.
-## Held is not playing (Home stays calm), turns only while Home runs, never
-## under Reduce motion or behind a screen, and is gone after a rebuild.
+## keepsake_anim.gd keep and spin), in every look: the Sleeping Lighthouse stays
+## on, its beam turning slowly, until it is pressed again, when it fades off and
+## sleeps. Held is not playing (Home stays calm), turns only while Home runs,
+## never under Reduce motion or behind a screen.
 const World = preload("res://presentation/island_world.gd")
 const Stage = preload("res://presentation/home_stage.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
@@ -13,7 +11,6 @@ const HardMode = preload("res://services/hard_mode.gd")
 const HomeLayout = preload("res://presentation/home_layout.gd")
 const Main = preload("res://main.gd")
 const Parts = preload("res://presentation/keepsakes/keepsake_parts.gd")
-const Glasshouse = preload("res://presentation/keepsakes/glasshouse.gd")
 const Lighthouse = preload("res://presentation/keepsakes/lighthouse.gd")
 const Builder = preload("res://presentation/keepsakes/keepsake_builder.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -34,7 +31,6 @@ func _check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	for look: Array in LOOKS:
-		await _check_glasshouse(look)
 		await _check_lighthouse(look)
 	await _check_lighthouse_words()
 	await _check_running()
@@ -91,79 +87,6 @@ func _finish(layer: Node3D) -> void:
 	for guard in range(8):
 		if not layer.playing(): return
 		(layer._play.tween as Tween).custom_step(10.0)
-
-## The flower's drawn pieces: stem, the bud or the bloom, a gold middle, or the first look's petals.
-func _petals(flower: Node3D) -> int:
-	return flower.find_children("*", "MeshInstance3D", true, false).filter(func(child: Node) -> bool: return (child as Node3D).is_visible_in_tree() and not child.is_queued_for_deletion()).size()
-
-func _check_glasshouse(look: Array) -> void:
-	var home := await _home(look)
-	var layer: Node3D = home.layer
-	var stage: Control = home.stage
-	var label := "Conservatory (%s)" % look[0]
-	var parts: Dictionary = layer.parts_of(GLASS)
-	var flower: Node3D = parts.flower
-	var roof: Node3D = parts.roof_left
-	var rest_roof := roof.transform
-	var buds := _petals(flower)
-	_check(stage.play_keepsake(GLASS), "%s plays" % label)
-	await _finish(layer)
-	await process_frame
-	_check(not layer.playing() and not stage.keepsake_playing() and layer.holding(GLASS), "%s ends holding, not playing, so Home stays calm" % label)
-	_check(flower.scale.is_equal_approx(Vector3.ONE * Glasshouse.GROWN) and roof.transform != rest_roof, "%s leaves the flower grown under the open roof: %s" % [label, flower.scale])
-	_check(_petals(flower) == buds + int(look[3]), "%s leaves the bloom's petals%s open" % [label, " and its gold middle" if look[3] else ""])
-	var tap: Node3D = layer.prop_node(GLASS).get_node_or_null("Tap")
-	var blooms := 0 if tap == null else tap.get_children().filter(func(child: Node) -> bool: return (child as Node3D).visible).size()
-	_check(tap != null and blooms == (2 if look[2] else 0), "%s keeps only what stays: %d vine flowers open" % [label, blooms])
-	if parts.has("can"): _check((parts.can as Node3D).position.y < 0.01, "%s puts the watering can back down" % label)
-	_check(is_equal_approx((parts.handle as Node3D).rotation.z, 0.5), "%s puts the pump handle back up" % label)
-	_check(not layer.is_processing() and layer._spins.is_empty(), "%s held runs nothing per frame" % label)
-	# Pushed again: it starts small and grows again, with one bloom.
-	_check(stage.play_keepsake(GLASS) and flower.scale == Vector3.ONE and roof.transform == rest_roof and _petals(flower) == buds, "%s pushed again starts from the small flower under a shut roof" % label)
-	await _finish(layer)
-	await process_frame
-	_check(layer.holding(GLASS) and flower.scale.is_equal_approx(Vector3.ONE * Glasshouse.GROWN) and _petals(flower) == buds + int(look[3]), "%s grows again to one bloom" % label)
-	# Another keepsake tapped as it eases back to rest still leaves it grown.
-	stage.play_keepsake(GLASS)
-	(layer._play.tween as Tween).custom_step(10.0)
-	var easing: bool = layer.playing()
-	stage.play_keepsake(LIGHT)
-	_check(layer.holding(GLASS) and flower.scale.is_equal_approx(Vector3.ONE * Glasshouse.GROWN) and _petals(flower) == buds + int(look[3]), "%s tapped away from as it eases back stays grown (easing %s)" % [label, easing])
-	layer.stop_play()
-	# Pushed again as it eases back: the press counts, and it starts again.
-	stage.play_keepsake(GLASS)
-	(layer._play.tween as Tween).custom_step(10.0)
-	easing = layer.playing()
-	_check(stage.play_keepsake(GLASS) and flower.scale == Vector3.ONE and _petals(flower) == buds, "%s pushed again as it eases back starts again at once (easing %s)" % [label, easing])
-	layer.stop_play()
-	# The pump walked up to in Explore does the same.
-	stage._explore_button.pressed.emit()
-	var spirit: Node3D = home.world.actors.a
-	var inside: Vector3 = layer.trigger_point(GLASS)
-	spirit.position = inside
-	layer.walked(inside + Vector3(0, 0, 4.0), inside, spirit)
-	_check(layer.playing() and flower.scale == Vector3.ONE, "%s walked up to again starts small and grows" % label)
-	layer.stop_play()
-	_check(not layer.holding(GLASS) and flower.scale == Vector3.ONE and layer.prop_node(GLASS).get_node_or_null("Tap") == null, "%s cut off mid tap goes back to rest, holding nothing" % label)
-	stage._explore_back.pressed.emit()
-	# Reduce motion: the grown flower at once, and it stays.
-	home.world.reduced_motion = true
-	stage.play_keepsake(GLASS)
-	_check(flower.scale.is_equal_approx(Vector3.ONE * Glasshouse.GROWN), "%s with Reduce motion shows the grown flower at once" % label)
-	await _finish(layer)
-	_check(layer.holding(GLASS) and flower.scale.is_equal_approx(Vector3.ONE * Glasshouse.GROWN), "%s with Reduce motion stays grown" % label)
-	home.world.reduced_motion = false
-	# A rebuilt set (the lighthouse gone from the marks) holds nothing.
-	var fewer: Array[Dictionary] = []
-	fewer.assign(stage._keepsakes.filter(func(item: Dictionary) -> bool: return item.family == GLASS))
-	stage.set_hard({}, true)
-	stage.set_keepsakes(fewer)
-	var until := Time.get_ticks_msec() + 8000
-	await process_frame
-	while layer.settling() and Time.get_ticks_msec() < until: await process_frame
-	var regrown: Node3D = layer.parts_of(GLASS).flower
-	_check(layer.playable(GLASS) and not layer.holding(GLASS) and layer._kept.is_empty() and regrown.scale == Vector3.ONE, "%s: a rebuilt Home holds nothing, its flower small" % label)
-	await _close(home)
 
 func _check_lighthouse(look: Array) -> void:
 	var home := await _home(look)
@@ -257,7 +180,7 @@ func _check_lighthouse(look: Array) -> void:
 	# Another keepsake's tap leaves it on; cut off mid wake it goes back to sleep.
 	stage.play_keepsake(GLASS)
 	await _finish(layer)
-	_check(layer.holding(LIGHT) and layer.holding(GLASS), "%s stays on while the Conservatory plays and holds" % label)
+	_check(layer.holding(LIGHT) and not layer.holding(GLASS), "%s stays on while the Conservatory plays and holds nothing" % label)
 	stage.play_keepsake(LIGHT)
 	await _finish(layer)
 	stage.play_keepsake(LIGHT)
@@ -291,8 +214,7 @@ func _check_lighthouse(look: Array) -> void:
 
 ## The Explore button by the Lighthouse says what a press will do: "Wake the
 ## lamp" while it sleeps, "Rest the lamp" from the press that wakes it, while
-## it stays on, until the press that puts it to rest. The Conservatory keeps
-## its one set of words.
+## it stays on, until the press that puts it to rest.
 func _check_lighthouse_words() -> void:
 	var home := await _home(LOOKS[0])
 	var layer: Node3D = home.layer
@@ -317,10 +239,6 @@ func _check_lighthouse_words() -> void:
 	await _finish(layer)
 	stage._update_explore_action()
 	_check(not layer.switched_on(LIGHT) and button.text == PlayerCopy.KEEPSAKE_LIGHTHOUSE_ACTION, "Asleep again, it reads %s" % PlayerCopy.KEEPSAKE_LIGHTHOUSE_ACTION)
-	stage.select_keepsake(GLASS)
-	stage.play_keepsake(GLASS)
-	await _finish(layer)
-	_check(layer.holding(GLASS) and layer.selected_item().action == PlayerCopy.KEEPSAKE_GLASSHOUSE_ACTION, "The Conservatory, held, keeps its one set of words")
 	await _close(home)
 
 ## The wake's turn eases in and hands over at the held speed: the angle a
@@ -342,7 +260,7 @@ func _check_running() -> void:
 	layer.advance_held(0.05)
 	var step := angle_difference(held, turn.rotation.y)
 	_check(absf(eased - step) < step * 0.15, "The wake's turn hands over to the held turn at its speed: %.4f then %.4f a twentieth" % [eased, step])
-	_check(Lighthouse.new().off_time() <= Builder.UPGRADE_MAX and Lighthouse.new().press_again() == Builder.SWITCH and Glasshouse.new().press_again() == Builder.REPLAY, "The lighthouse switches off within an upgrade beat's time; the Conservatory replays")
+	_check(Lighthouse.new().off_time() <= Builder.UPGRADE_MAX and Lighthouse.new().press_again() == Builder.SWITCH, "The lighthouse switches off within an upgrade beat's time")
 	await _close(home)
 
 ## A ride's action pressed again away from its start while its last ride eases
@@ -410,11 +328,9 @@ func _check_cost() -> void:
 	var idle := float(Time.get_ticks_usec() - start) / CALLS
 	layer.play(LIGHT)
 	await _finish(layer)
-	layer.play(GLASS)
-	await _finish(layer)
 	start = Time.get_ticks_usec()
 	for index in range(CALLS): layer.advance_held(1.0 / 30.0)
 	var held := float(Time.get_ticks_usec() - start) / CALLS
-	print("KEEPSAKE HELD COST: %.2f us a frame with nothing held, %.2f us with the lighthouse (beam and boat lamp) and the flower held" % [idle, held])
+	print("KEEPSAKE HELD COST: %.2f us a frame with nothing held, %.2f us with the lighthouse (beam and boat lamp) held" % [idle, held])
 	_check(held < 200.0, "Holding them costs well under a frame's budget: %.2f us" % held)
 	await _close(home)
