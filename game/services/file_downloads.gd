@@ -215,7 +215,9 @@ func _pump() -> void:
 		_request.cancel_request()
 		_request.request_completed.emit(HTTPRequest.RESULT_REQUEST_FAILED, 0, PackedStringArray(), PackedByteArray())
 		return
-	if not _active.is_empty() or _queue.is_empty() or _retry_in > 0.0: return
+	# Made during boot and added a frame later (shared): a request can only run in the tree,
+	# and _process starts it there.
+	if not is_inside_tree() or not _active.is_empty() or _queue.is_empty() or _retry_in > 0.0: return
 	for id: String in _queue:
 		if _blocked(id): continue
 		if _needs_server(id) and (base_url.is_empty() or not (Connectivity.shared().online() or _asks_itself())): return

@@ -32,6 +32,7 @@ func _run() -> void:
 	_clear()
 	_field()
 	_drawn_once()
+	_drawn_already()
 	_saved_file()
 	_prune()
 	await _home_avatar()
@@ -63,6 +64,29 @@ func _drawn_once() -> void:
 	renderer.free()
 	_check(draws.size() == 1 and got == ["aaaaaaaa"], "It is drawn once and called back with the hash")
 	_check(OutfitPicture.request(field, Callable()) != null and draws.size() == 1, "The next ask answers from memory")
+	Snapshots.draw_with = Callable()
+	Snapshots.release_cached()
+
+## A pip drawn already this session (no hash of it kept yet) answers at once instead of never.
+func _drawn_already() -> void:
+	Snapshots.release_cached()
+	OutfitPicture.release_cached()
+	Snapshots.draw_with = func(_spec: Dictionary) -> Texture2D: return ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
+	OutfitPicture.request({"h": "dddddddd", "ids": {}}, Callable())
+	var renderer: Node = load(Snapshots.SCRIPT_PATH).new()
+	for frame in range(6): renderer._process(1.0 / 60.0)
+	OutfitPicture.release_cached()
+	var avatar := TextureRect.new()
+	_check(OutfitPicture.request({"h": "eeeeeeee", "ids": {}}, OutfitPicture.show_on(avatar)) != null, "A look drawn already comes back with the ask")
+	# An avatar freed before its pip is drawn costs nothing.
+	Snapshots.release_cached()
+	OutfitPicture.release_cached()
+	var done := OutfitPicture.show_on(avatar)
+	OutfitPicture.request({"h": "ffffffff", "ids": {}}, done)
+	avatar.free()
+	for frame in range(6): renderer._process(1.0 / 60.0)
+	_check(OutfitPicture.kept_count() == 1, "The picture is still kept for the next page")
+	renderer.free()
 	Snapshots.draw_with = Callable()
 	Snapshots.release_cached()
 

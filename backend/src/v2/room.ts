@@ -1131,7 +1131,10 @@ export class RoomV2 extends DurableObject<Env> {
     if (state.guest_id) return fail(409, "room_full");
     if (!chapterOpen(state.level_id, open)) return fail(403, CHAPTER_NOT_OPEN);
     if (admission) admitToDuelLink(this.ctx.storage, player, admission.known);
-    if (!duelJoinAllowed(duelLink(this.ctx.storage), player)) return fail(403, "duel_pair_only");
+    // Anyone outside the pair gets a refusal every app has words for. A public duel's open seat answers as a gone duel,
+    // which is also what a player whose seat the board took back is told.
+    const link = duelLink(this.ctx.storage);
+    if (!duelJoinAllowed(link, player)) return needsAdmission(link, player) ? fail(404, "duel_not_found") : fail(409, "room_full");
     state.guest_id = player; state.revision++; this.write(state);
     if (packedReader) noteReader(this.ctx.storage, "guest");
     if (chatReader) noteChatReader(this.ctx.storage, "guest");

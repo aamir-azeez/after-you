@@ -1,5 +1,6 @@
 import { hasExactKeys, ID_PATTERN, fail, isObject, ok, type Outcome } from "./protocol";
 import { isMember } from "./room-departure";
+import { duelLink } from "./duels/room-link";
 import { flags, type ServerVars } from "./flags";
 import type { Look } from "./pollen/catalog";
 
@@ -89,6 +90,8 @@ export function friendRoomInvite(storage: DurableObjectStorage, host: string, vi
     "SELECT json_extract(data,'$.room_id') AS room_id,json_extract(data,'$.host_id') AS host_id,json_extract(data,'$.guest_id') AS guest_id,json_extract(data,'$.invite_code') AS invite_code,json_extract(data,'$.invite_expires_at') AS invite_expires_at FROM room WHERE id=1 AND json_extract(data,'$.deleted') IS NOT 1"
   ).toArray()[0];
   if (!ID_PATTERN.test(host) || !ID_PATTERN.test(visitor) || !row || row.host_id !== host || !isMember(storage, row, host) || !row.room_id || !row.invite_code || !/^[A-F0-9]{20}$/.test(row.invite_code)) return fail(404, "room_not_found");
+  // A duel's room is its pair's alone: it is never shared and its code is never handed out (duels/room-link.ts).
+  if (duelLink(storage)) return fail(409, "room_full");
   // A guest who left the room is no longer its guest, so they get no invitation back.
   if (visitor !== host && row.guest_id !== null && !(row.guest_id === visitor && isMember(storage, row, visitor))) return fail(409, "room_not_available");
   const expiry = Date.parse(row.invite_expires_at ?? "");

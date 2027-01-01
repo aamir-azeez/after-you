@@ -4,11 +4,13 @@ extends "res://tests/test_relay_room_coordinator.gd"
 ## started in it plays with Forgiving catches, whatever the player's setting
 ## (services/forgiving_catches.gd); the server refuses an assisted turn there.
 const ForgivingCatches = preload("res://services/forgiving_catches.gd")
+const Session = preload("res://services/relay_online_session.gd")
 
 func _run() -> void:
 	_load_fixtures()
 	await _duel_view()
 	_rule()
+	_never_shared()
 	print("Duel room: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -30,6 +32,16 @@ func _duel_view() -> void:
 		refused.bind_room(ROOM)
 		bad_boundary.responses.append(_ok(_duel(_snapshot(HOST), bad)))
 		_check(not await refused.refresh() and not refused.duel_room(), "A duel field that is not exactly true is refused: %s" % [bad])
+
+## Only its pair may join a duel's room: no invitation code to pass on (the share and copy rows go with it)
+## and no room for Friends to offer.
+func _never_shared() -> void:
+	var plain := {"api_version": 2, "host_id": HOST, "invite_code": "AB".repeat(10), "room_id": ("v2:" + "AB".repeat(10)).sha256_text().substr(0, 22)}
+	_check(Session.verified_invitation(plain, HOST) == "AB".repeat(10), "An ordinary room's host has its invitation")
+	_check(Session.verified_invitation(_duel(plain.duplicate()), HOST).is_empty(), "A duel's room has none")
+	_check(FileAccess.get_file_as_string("res://main.gd").contains("friend_share_target = {} if relay_session.coordinator.duel_room() else"), "and Friends is given no room to share")
+	var refusal: String = load("res://services/rooms_api.gd").error_message("duel_pair_only", HTTPClient.METHOD_POST, "/v2/rooms/join", 403)
+	_check(refusal == load("res://presentation/player_copy.gd").ROOMS_API_5CC5F70801E3, "An older server's refusal reads as a full room")
 
 func _rule() -> void:
 	var relay := Registry.RELAY
