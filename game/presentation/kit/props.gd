@@ -67,7 +67,7 @@ const LOW := 0.16
 ## The share of a kind's footprint (extent()) that rests on the ground: a
 ## tree stands on its trunk, a lamp on its foot. A kind not named rests on
 ## the whole of it.
-const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "torch": 0.6, "standard_lamp": 0.8, "pile_lamp": 0.5, "signpost": 0.35, "tower": 0.8, "lighthouse": 0.8, "bush": 0.8, "fern": 0.6,
+const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "torch": 0.6, "standard_lamp": 0.8, "pile_lamp": 0.6, "signpost": 0.35, "tower": 0.8, "lighthouse": 0.8, "bush": 0.8, "fern": 0.6,
 	"moon_tree": 0.3, "moss_puff": 0.85, "shrooms": 0.6, "patch_rocket": 0.7, "whirligig": 0.4, "moon_cottage": 0.85, "parasol": 0.25, "sunflower": 0.4}
 ## Kinds hung on a wall or a quay face, resting on no floor.
 const HUNG := ["ivy", "shelf", "frame", "basket"]
@@ -138,7 +138,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"rock": radius = 0.3 * s; height = 0.2 * s
 		"lantern": radius = 0.2 * s; height = 0.9 * s
 		"lamp_post": radius = 0.16 * s; height = 1.45 * s
-		"pile_lamp": radius = 0.34 * s; height = 1.45 * s
+		"pile_lamp": radius = 0.16 * s; height = 1.45 * s
 		"torch": radius = 0.2 * s; height = 0.8 * s
 		"standard_lamp": radius = 0.26 * s; height = 1.36 * s
 		"bench": half = Vector2(0.42, 0.16) * s; height = 0.45 * s
@@ -597,13 +597,13 @@ static func _standard_lamp(root: Node3D, s: float, lit: bool) -> void:
 	_model(root, "theme_lamps", "standard_lamp", {"base": TIMBER_DARK, "pole": TIMBER_LIGHT}, Vector3.ONE * s)
 	_model(root, "theme_lamps", "standard_lamp_shade", {"shade": {"color": SHADE, "glow": LAMP_GLOW, "energy": 0.35} if lit else SHADE}, Vector3.ONE * s)
 
-## The harbour's lamp: a hatted work lamp on an arm off a mooring post.
+## The harbour's lamp: a mechanic's inspection lamp hung on a mooring post.
 static func _pile_lamp(root: Node3D, s: float, lit: bool) -> void:
-	var post := _model(root, "theme_lamps", "pile_lamp", {"timber": TIMBER, "timber_end": TIMBER_LIGHT, "rope": ROPE, "iron": Color("3f4448"), "rim": Color("c9cfd0")}, Vector3.ONE * s)
+	var colors := {"timber": TIMBER, "timber_end": TIMBER_LIGHT, "handle": Color("eda93a"), "wire": Color("8d99a0"), "cable": Color("e0702a")}
+	# The post and the lamp are apart, so only the post's small box stands on the floor.
+	for part: String in ["pile_lamp", "pile_lamp_hung"]: _model(root, "theme_lamps", part, colors, Vector3.ONE * s)
 	# Tide finds and lights the glass by name.
-	var glass := _model_leaf(root, "theme_lamps", "pile_lamp_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
-	# The arm reaches across the view, so there is daylight between cage and post.
-	for node: Node3D in [post, glass]: node.rotation.y = -PI / 4.0
+	_model_leaf(root, "theme_lamps", "pile_lamp_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
 
 static func _bench(root: Node3D, s: float) -> void:
 	_model(root, "bench", "bench", {"seat": TIMBER_LIGHT, "frame": TIMBER}, Vector3.ONE * s)

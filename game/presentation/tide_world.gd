@@ -540,6 +540,8 @@ func _status_lamp(at: Vector3, size: float, lamp_name: String) -> MeshInstance3D
 	var post := Props.build({"kind": "pile_lamp", "size": size}, terrain, 0.0, false)
 	post.remove_meta("dressing_kind")
 	post.position = at
+	# The lamp hangs on the side away from the pipes that pass these posts.
+	post.rotation.y = PI
 	var glass := post.find_child("LampGlass", false, false) as MeshInstance3D
 	glass.name = lamp_name
 	return glass
