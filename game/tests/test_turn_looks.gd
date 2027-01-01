@@ -193,7 +193,7 @@ func _personality_sent(api: Node) -> void:
 	for row: Array in [[HTTPClient.METHOD_POST, "/v2/rooms", true], [HTTPClient.METHOD_POST, "/v2/rooms/join", true], [HTTPClient.METHOD_GET, room, true],
 			[HTTPClient.METHOD_POST, room + "/turns", true], [HTTPClient.METHOD_GET, "/v2/rooms", false], [HTTPClient.METHOD_DELETE, room, false],
 			[HTTPClient.METHOD_GET, room + "/replay-transfer", false], [HTTPClient.METHOD_GET, "/v1/room-inbox", false],
-			[HTTPClient.METHOD_GET, "/v1/pollen", true], [HTTPClient.METHOD_GET, "/v1/pollen/history", false], [HTTPClient.METHOD_POST, "/v1/pollen/equip", false]]:
+			[HTTPClient.METHOD_GET, "/v1/pollen", true], [HTTPClient.METHOD_GET, "/v1/pollen/history", false], [HTTPClient.METHOD_POST, "/v1/pollen/equip", false], [HTTPClient.METHOD_GET, "/v1/duels", true], [HTTPClient.METHOD_POST, "/v1/duels/challenge", false]]:
 		var headers := PackedStringArray()
 		api._append_personality(headers, row[0], row[1])
 		_check(headers == (PackedStringArray(["X-AfterYou-Personality: calm"]) if row[2] else PackedStringArray()), "The personality on %s: %s" % [row[1], row[2]])

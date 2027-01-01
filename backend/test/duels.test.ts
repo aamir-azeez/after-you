@@ -1043,3 +1043,34 @@ describe("duel energy on starts and accepts", () => {
     expect(await duelsAt(Object.assign({ ...env, ...openCostly(env) }, ENERGY_ON) as Env, RELAY).read([duelId], a1.player_id)).toEqual([]);
   });
 });
+describe("the duel partner's personality", () => {
+  const PROFILED = { ...ON, CONFIG: configJson({ features: ["LEADERBOARDS", "DUELS", "POLLEN_EARN", "PROFILES"] }) };
+  const read = async (account: Account, said?: string, vars = PROFILED) =>
+    ok<{ party: Any }>(call("/v1/duels", "GET", account, undefined, vars, said === undefined ? {} : { "X-AfterYou-Personality": said }));
+
+  it("is carried in the other's lobby once their phone has said it, with no request added", async () => {
+    const { a1, a2 } = await pairs();
+    expect((await read(a1, "calm")).party).not.toHaveProperty("partner_personality");
+    expect((await read(a2, "grumbly")).party).toMatchObject({ partner_personality: "calm" });
+    expect((await read(a1)).party).toMatchObject({ partner_personality: "grumbly" });
+    // An app that says nothing, or nothing listed, leaves what was there.
+    await read(a2, "loud");
+    expect((await read(a1)).party).toMatchObject({ partner_personality: "grumbly" });
+    await read(a2, "cheery");
+    expect((await read(a1)).party).toMatchObject({ partner_personality: "cheery" });
+    const calls = async (headers: Record<string, string>) => {
+      const meter = countingEnv(Object.assign({ ...env }, PROFILED) as Env);
+      expect((await call("/v1/duels", "GET", a1, undefined, PROFILED, headers, meter.env)).status).toBe(200);
+      return meter.calls;
+    };
+    const silent = await calls({});
+    expect(silent.length).toBeGreaterThan(1);
+    expect(await calls({ "X-AfterYou-Personality": "calm" })).toEqual(silent);
+  });
+
+  it("stays out while profiles are off", async () => {
+    const { a1, a2 } = await pairs();
+    await read(a1, "calm", ON);
+    expect((await read(a2, "grumbly", ON)).party).not.toHaveProperty("partner_personality");
+  });
+});

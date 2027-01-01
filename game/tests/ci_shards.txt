@@ -137,6 +137,7 @@ fall_effect 2
 featured_shelf 3
 feelings 2
 film_clipping 2
+film_frames 2
 film_parts 3
 film_props 1
 film_talk 2

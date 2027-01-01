@@ -32,6 +32,14 @@ class Flow extends ReplaysFlow:
 	func _draw_shared_replay_memories(rows: Array, _message: String = "") -> void: drawn.append(rows.duplicate(true))
 	func _fetch_missing_shared_photos(_key: String) -> void: pass
 
+class Watcher extends ReplaysFlow:
+	var played: Array = []
+	func _replay_key_allowed(_key: String) -> bool: return true
+	func _replay_room_allowed(_room: Dictionary) -> bool: return true
+	func _draw_shared_replay_memories(_rows: Array, _message: String = "") -> void: pass
+	func _fetch_missing_shared_photos(_key: String) -> void: pass
+	func _play_shared_run(key: String, run: Dictionary, part: int) -> void: played.append([key, run.rows.size(), part])
+
 class Inbox extends RefCounted:
 	var confirmed: Array = []
 	func confirm_room_rendered(version: int, room_id: String) -> bool:
@@ -59,6 +67,7 @@ class Replays extends RefCounted:
 		return {"schema_version": 1, "room": {}, "pair": {"pair_id": id}}
 	func rooms() -> Array: return [{"family": "chapter", "room_id": ROOM, "host_id": HOST, "guest_id": GUEST, "chapter_key": "the-wishing-well@2", "title": "The Wishing Well"}]
 	func updated_at(_room: Dictionary) -> int: return 0
+	func part_ticks(_key: String) -> Dictionary: return {}
 
 class Nicknames extends RefCounted:
 	var names: Dictionary = {}
@@ -95,6 +104,7 @@ func _run() -> void:
 	await _room_lists_every_part()
 	await _download_row_stays()
 	_friend_names()
+	await _watch_replay_plays()
 	await _hub_member_line()
 	_badges()
 	await process_frame
@@ -111,6 +121,21 @@ func _completed_room_clears_its_dot() -> void:
 	await app.room_hub_flow._open_room({"api_version": 2, "room_id": ROOM, "status": "completed", "remote_activity_sequence": 3})
 	_check(_probe(app).opened_replays == [ROOM], "Watch replay opens the finished room's replay")
 	_check(inbox.confirmed == [[2, ROOM]], "Watching a finished room's replay marks its activity seen, so the dot and the count clear: %s" % [inbox.confirmed])
+	app.queue_free()
+
+## Watch replay on a finished room starts the replay by itself, from its first stage.
+func _watch_replay_plays() -> void:
+	var app := _app()
+	var replays := Replays.new()
+	replays.sequence = [{}, {}]
+	replays.rows = [{"id": "p0-0", "stage_index": 0, "cached": true}, {"id": "p0-1", "stage_index": 1, "cached": true}]
+	app.shared_replays = replays
+	app.mode = "shared_memories"
+	var flow := Watcher.new(app)
+	flow._shared_wanted_room = KEY
+	flow._open_wanted_shared_room()
+	await process_frame
+	_check(flow.played == [[KEY, 2, 0]], "Watch replay plays the room's run: %s" % [flow.played])
 	app.queue_free()
 
 func _room_lists_every_part() -> void:

@@ -544,6 +544,7 @@ class Phone extends Node:
 	var friend := ""
 	var mode := "play"
 	func _waiting_partner_name(_room: Dictionary) -> String: return friend
+	func _partner_personality() -> Variant: return journey.get("partner_personality")
 ## A talk that draws nothing: what it says is read from line_due.
 class QuietTalk extends "res://presentation/level_talk.gd":
 	func _show_bubbles() -> void: pass

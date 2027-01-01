@@ -11,6 +11,7 @@ extends SceneTree
 const Client = preload("res://services/duels_client.gd")
 const DuelModel = preload("res://services/duel_model.gd")
 const Kit = preload("res://presentation/duels/duel_kit.gd")
+const OwnLook = preload("res://services/own_look.gd")
 const Lobby = preload("res://presentation/duels/duels_screen.gd")
 const DuelPage = preload("res://presentation/duels/duel_page.gd")
 const ResultPage = preload("res://presentation/duels/duel_result_page.gd")
@@ -66,12 +67,21 @@ func _wire(second: bool = false, overrides: Dictionary = {}) -> Dictionary:
 	view.merge(overrides, true)
 	return view
 
+## In this player's own pair their pip is the first colour wherever they sit, so the partner takes the second.
+func _pair_colours() -> void:
+	for members: Array in [[ME, MAYA], [MAYA, ME], [FINN, null]]:
+		var pair := Kit.pips(Vector2(64, 64), members, ME)
+		var colours: Array = pair.get_children().map(func(pip: Node) -> Color: return OwnLook.color() if pip.own else pip._color)
+		_check(colours.size() == 2 and colours[0] != colours[1], "Two pips of a pair never share a colour: %s %s" % [members, colours])
+		pair.free()
+
 func _run() -> void:
 	Catalog.set_offered(["daisy", "seashell", "straw_hat", "tide"])
 	Wardrobe.use_shared(Dressed.new())
 	_client()
 	_kit()
 	_their_run()
+	_pair_colours()
 	await _pages()
 	Wardrobe.use_shared(null)
 	Catalog.set_offered([])

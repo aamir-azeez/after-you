@@ -9,6 +9,7 @@ func _run() -> void:
 		fixtures[name] = FakeApi.fixture(name)
 	await _authority_changes()
 	await _pending_turn()
+	await _finished_room()
 	OpenTurnStore.erase_owner(HOST)
 	await create_timer(0.5).timeout
 	print("Online replay authority: %d checks, %d failures" % [checks,failures])
@@ -67,6 +68,26 @@ func _authority_changes() -> void:
 		_check(c.api.calls.size() == calls and c.store.writes == writes,"Noticing a "+change+" change sends and writes nothing")
 		_check(preview._room_context_lost and preview._replay_context.is_empty(),"A "+change+" change retires the replay before another tick")
 		await _dispose(c)
+
+## A finished room the server no longer answers for keeps its replays; Watch replay on a duel's result starts them by
+## itself, and a duel ending under a room already played to its end leaves it where it is.
+func _finished_room() -> void:
+	var c := await _room_case(2)
+	var preview: Node = c.preview
+	var coordinator: RefCounted = c.session.coordinator
+	_check(coordinator.chapter_complete(),"The room is finished")
+	c.api.room_failure = {"ok":false,"status":410,"code":"replay_transferred"}
+	_check(not await coordinator.refresh() and coordinator.last_code == "replay_transferred","The server no longer serves it")
+	preview._play_replays()
+	_check(preview.mode == "replay" and not preview._room_context_lost,"Replays still plays it: %s" % preview.mode)
+	preview._show_completed()
+	preview.watch_replays(true)
+	await process_frame
+	await process_frame
+	_check(preview.mode == "replay" and preview.replay_pair_index == 0,"Watch replay starts the replays by itself: %s" % preview.mode)
+	preview.duel_ended(preview._room_id())
+	_check(not preview._duel_over and not preview._leaving,"A finished room is not closed by its duel ending")
+	await _dispose(c)
 
 func _pending_turn() -> void:
 	var c := await _room_case(0)
