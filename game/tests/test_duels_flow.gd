@@ -509,8 +509,8 @@ func _run() -> void:
 ## A duel that ends while this phone is in its room, or elsewhere: told once, the room told, and the room's exit and
 ## Watch replay land on the result.
 func _over_in_room(main: FakeMain, api: FakeApi, flow: Node) -> void:
-	const RESULT := preload("res://presentation/duels/duel_result_page.gd")
-	const PAGE := preload("res://presentation/duels/duel_page.gd")
+	const RESULT := "res://presentation/duels/duel_result_page.gd"
+	const PAGE := "res://presentation/duels/duel_page.gd"
 	var told: Array = []
 	var listener := ExpiredGames.listener
 	ExpiredGames.listener = func(kind: String, extra: Dictionary) -> void: told.append([kind, extra.get("line", "")])
@@ -549,7 +549,7 @@ func _over_in_room(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	_leave_room(main)
 	await flow.show_room_result(room)
 	await _frames(4)
-	_check(flow.is_open() and LazyScripts.is_a(flow.screen.overlay(), RESULT.resource_path), "the room left behind is the duel's result")
+	_check(flow.is_open() and LazyScripts.is_a(flow.screen.overlay(), RESULT), "the room left behind is the duel's result")
 	flow.close()
 	await _frames(2)
 	# Finished while the other pair still plays: the duel's page.
@@ -559,7 +559,7 @@ func _over_in_room(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	answers.call(waiting)
 	await flow.show_room_result(room)
 	await _frames(4)
-	_check(LazyScripts.is_a(flow.screen.overlay(), PAGE.resource_path), "a finished side waiting on the other pair shows the duel's page")
+	_check(LazyScripts.is_a(flow.screen.overlay(), PAGE), "a finished side waiting on the other pair shows the duel's page")
 	# Watch replay for the pair's guest: the room by id, never the invite again.
 	var decided: Dictionary = made.call({"finished": true, "steps": 4, "hosting": false}, "decided")
 	decided.updated_ms = now + 2
@@ -575,7 +575,7 @@ func _over_in_room(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	answers.call(decided)
 	await flow._play(Client.valid_view(decided))
 	await _frames(4)
-	_check(flow.is_open() and LazyScripts.is_a(flow.screen.overlay(), RESULT.resource_path), "a failed replay comes back to the result")
+	_check(flow.is_open() and LazyScripts.is_a(flow.screen.overlay(), RESULT), "a failed replay comes back to the result")
 	flow.close()
 	await _frames(2)
 	ExpiredGames.listener = listener
