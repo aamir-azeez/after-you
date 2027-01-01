@@ -316,6 +316,7 @@ online_replay_authority 3
 online_robust 1
 online_scenarios 2
 online_scenarios_edges 3
+online_scenarios_fixes 3
 online_scenarios_edges_2 3
 online_scenarios_leaves 3
 online_scenarios_more 1

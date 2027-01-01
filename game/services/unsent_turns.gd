@@ -17,6 +17,8 @@ extends RefCounted
 ## and resume read, back online, the rooms page) and nothing repeats by itself:
 ## after a failure the room waits longer each time before a moment tries again.
 signal changed(sent: bool)
+## The wait a 429 asked for is over.
+signal wait_over
 
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
 const Store = preload("res://services/relay_online_store.gd")
@@ -51,6 +53,8 @@ var _quiet: Dictionary = {}
 var _sending := false
 var _again := false
 var _run := 0
+## The timer of the last wait a 429 asked for.
+var wake: SceneTreeTimer
 
 func _init(session: RefCounted) -> void:
 	_session = weakref(session)
@@ -67,6 +71,7 @@ func reset() -> void:
 	_quiet = {}
 	_sending = false
 	_again = false
+	wake = null
 
 func sending() -> bool:
 	return _sending or not _quiet.is_empty()
@@ -214,6 +219,7 @@ func _send_one(run: int, session: RefCounted, room_id: String, request: Dictiona
 		if going.late: changed.emit(true)
 		return
 	_wait(room_id, int(response.get("retry_after_ms", 0)))
+	if int(response.get("status", 0)) == 429: _wake_after(room_id)
 	going.stop = not response.get("ignored", false) and int(response.get("status", 0)) in STOPS_ALL
 
 ## The turn as the new request `room` takes after the friend's join, saved in the
@@ -268,6 +274,14 @@ func _found(session: RefCounted, room_id: String, request: Dictionary) -> void:
 func _wait(room_id: String, at_least: int = 0) -> void:
 	var wait := clampi(int(_waits.get(room_id, {}).get("wait", 0)) * 2, WAIT_MS, WAIT_MAX_MS)
 	_waits[room_id] = {"wait": wait, "until": _now() + maxi(wait, at_least)}
+
+## A 429 says when to come back: one timer for that moment, which asks Main to send again (it holds back
+## while the app is in the background). Nothing else repeats by itself.
+func _wake_after(room_id: String) -> void:
+	var run := _run
+	wake = (Engine.get_main_loop() as SceneTree).create_timer(maxf(0.0, float(int(_waits[room_id].until) - _now()) / 1000.0) + 0.05)
+	wake.timeout.connect(func() -> void:
+		if run == _run: wait_over.emit())
 
 static func _now() -> int:
 	return Time.get_ticks_msec() + test_ahead_ms

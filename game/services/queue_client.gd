@@ -53,6 +53,8 @@ var _asked := {"duel": 0, "friend": 0}
 var _applied := {"duel": 0, "friend": 0}
 ## "mode|levels" -> the idempotency key of a join with no answer yet.
 var _keys: Dictionary = {}
+## Seconds before each further try of an Accept (a test shortens them).
+var accept_waits: Array = [2.0, 8.0, 30.0]
 ## Entries this phone left: hidden from reads until the server stops listing them.
 var _left: Dictionary = {}
 ## Matches Match found was already shown for, and expired queues that were told.
@@ -152,15 +154,24 @@ func join(mode: String, levels: Array) -> Dictionary:
 	return _settle(mode, number, response)
 
 ## Accept on a friend match's card or toast: the server counts the tap as this player's answer, so a player whose
-## partner plays first is never expired for waiting. Fire and forget: a failed tap changes nothing the player sees.
+## partner plays first is never expired for waiting. Nothing shows either way; a request that drops is sent again
+## after each of accept_waits seconds (the server takes a repeat as the same answer).
 func accept(room_id: String) -> void:
 	if room_id.is_empty(): return
-	var item := matched("friend", room_id)
-	# A tapped alert can come before anything read the queue (a fresh start, a while away).
-	if item.is_empty():
-		await read("friend")
-		item = matched("friend", room_id)
-	if not item.is_empty(): await _api.request_json(HTTPClient.METHOD_POST, PREFIX + "friend/" + str(item.entry_id).uri_encode() + "/accept")
+	for wait: float in [-1.0] + accept_waits:
+		if wait >= 0.0: await (Engine.get_main_loop() as SceneTree).create_timer(wait).timeout
+		# Another player signed in meanwhile.
+		if not is_instance_valid(_api) or str(_api.get("player_id")) != _owner: return
+		var item := matched("friend", room_id)
+		# A tapped alert can come before anything read the queue (a fresh start, a while away).
+		if item.is_empty():
+			var listed: Dictionary = await read("friend")
+			item = matched("friend", room_id)
+			if item.is_empty():
+				if listed.ok: return
+				continue
+		var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, PREFIX + "friend/" + str(item.entry_id).uri_encode() + "/accept")
+		if response.get("ok", false) or not bool(response.get("retryable", true)): return
 
 ## The kept entry whose match made `target_id` (its room or its duel), or {}.
 func matched(mode: String, target_id: String) -> Dictionary:
@@ -169,7 +180,8 @@ func matched(mode: String, target_id: String) -> Dictionary:
 	return {}
 
 ## Leaves the queue `entry_id`. It is hidden at once; an entry the server no longer has counts as left.
-func leave(mode: String, entry_id: String) -> Dictionary:
+## `queued_only`: a match made meanwhile stays, and the answer says "matched" (backend queue/match-queue.ts).
+func leave(mode: String, entry_id: String, queued_only: bool = false) -> Dictionary:
 	if not mode in MODES or entry_id.is_empty(): return {"ok": false, "code": "invalid_mode"}
 	var before := entry(mode, entry_id)
 	# A join whose reply was lost keeps its key; sent again after this leave it would only answer "ended".
@@ -178,11 +190,18 @@ func leave(mode: String, entry_id: String) -> Dictionary:
 	_left[entry_id] = true
 	_entries[mode] = entries(mode).filter(func(item: Dictionary) -> bool: return item.entry_id != entry_id)
 	var number := _ask(mode)
-	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_DELETE, PREFIX + mode + "/" + entry_id.uri_encode())
+	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_DELETE, PREFIX + mode + "/" + entry_id.uri_encode() + ("/waiting" if queued_only else ""))
 	if int(response.get("status", 0)) == 404:
 		_applied[mode] = maxi(int(_applied[mode]), number)
 		return {"ok": true, "entries": entries(mode)}
+	# Still listed as matched: the match landed first, so there was no queue to leave and the entry stays.
+	var data: Variant = response.get("data")
+	var found := false
+	if response.get("ok", false) and data is Dictionary and data.get("entries") is Array:
+		found = data.entries.any(func(raw: Variant) -> bool: return raw is Dictionary and raw.get("entry_id") == entry_id and raw.get("state") == "matched")
+	if found: _left.erase(entry_id)
 	var settled := _settle(mode, number, response)
+	if found and settled.ok: settled["matched"] = true
 	if not settled.ok:
 		# Still queued as far as this phone knows: it shows again, and a read says the rest.
 		_left.erase(entry_id)
@@ -195,8 +214,9 @@ func leave(mode: String, entry_id: String) -> Dictionary:
 func replace(mode: String, old_id: String, levels: Array) -> Dictionary:
 	var old := entry(mode, old_id)
 	if not old.is_empty() and _sorted(old.levels) == _sorted(levels): return {"ok": true, "entries": entries(mode), "refunded": false}
-	var left := await leave(mode, old_id)
-	if not left.ok: return left
+	var left := await leave(mode, old_id, true)
+	# A match made meanwhile is the answer: no second queue, no second sprout; the screen shows Match found.
+	if not left.ok or left.get("matched", false): return left
 	var joined := await join(mode, levels)
 	if joined.ok or old.is_empty(): return joined
 	# A lost reply may still have joined the new set: only a list without it says to put the old queue back.

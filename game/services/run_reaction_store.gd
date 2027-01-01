@@ -36,6 +36,11 @@ func keep(recording_hash: String, entries: Array) -> void:
 	_keep(recording_hash, parsed)
 	_save()
 
+## A draft's track is over: its turn starts again.
+func forget(recording_hash: String) -> void:
+	_load()
+	if _tracks.erase(recording_hash): _save()
+
 ## What a room read, a turn reply or a Replays list read carried
 ## (`run_reactions`: {schema_version 1, tracks by recording hash}). A track out
 ## of shape is skipped on its own; a reply without the field changes nothing.

@@ -253,8 +253,11 @@ export class MatchQueue extends DurableObject<Env> {
     return { refunds: this.refundsDue(null, Math.ceil(QUEUE_RULES.sweep_refunds / share)), settles: this.settlesDue(now, Math.ceil(QUEUE_RULES.sweep_settles / share)), dirty: this.dirty(now) };
   }
 
-  /** A leave: a queued entry ends with its sprout owed back; a matched one is no longer listed; anything ended answers gone. */
-  leave(player: string, entryId: string, now: number): LeaveAnswer {
+  /**
+   * A leave: a queued entry ends with its sprout owed back; a matched one is no longer listed; anything ended answers gone.
+   * `queuedOnly` (a Save levels, which only means to leave the line): a match made meanwhile stays listed for its player to open.
+   */
+  leave(player: string, entryId: string, now: number, queuedOnly = false): LeaveAnswer {
     this.tidy(now);
     const answer = (status: LeaveAnswer["status"], refunds: QueueRefund[] = []): LeaveAnswer =>
       ({ status, refunds, entries: this.shown([...this.entries.values()].filter(entry => entry.players.includes(player)), player, now), limit: QUEUE_RULES.limit });
@@ -264,7 +267,7 @@ export class MatchQueue extends DurableObject<Env> {
     if (entry.state === "waiting" || entry.state === "paused") {
       return answer("left", this.end(entry, now));
     }
-    if (entry.state === "matched" && !entry.dismissed) this.change(entry, { dismissed: true });
+    if (entry.state === "matched" && !entry.dismissed && !queuedOnly) this.change(entry, { dismissed: true });
     return answer("gone", entry.refund_due.map(id => ({ entry_id: entryId, player: id, energy_key: entry.energy_key })));
   }
 

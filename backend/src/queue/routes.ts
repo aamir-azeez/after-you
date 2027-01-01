@@ -53,7 +53,8 @@ import type { JoinAnswer, Made as MadeGame, QueueJoin, QueueProposal, QueueRefun
 const JOIN_PATH = /^\/v1\/queue\/(duel|friend)$/;
 const ME_PATH = /^\/v1\/queue\/(duel|friend)\/me$/;
 const ACCEPT_PATH = /^\/v1\/queue\/(friend)\/([A-Za-z0-9_-]{1,80})\/accept$/;
-const ENTRY_PATH = /^\/v1\/queue\/(duel|friend)\/([A-Za-z0-9_-]{1,80})$/;
+/** An entry; `/waiting` after it leaves the line only, so a match made meanwhile stays. */
+const ENTRY_PATH = /^\/v1\/queue\/(duel|friend)\/([A-Za-z0-9_-]{1,80})(\/waiting)?$/;
 
 /** Each chapter as the app names it ("level_id@version"), with its board. */
 const LEVELS: ReadonlyMap<string, { adapter: ChapterAdapter; board: string }> = new Map(CHAPTERS.map(row =>
@@ -86,7 +87,7 @@ export async function routeQueue(request: Request, path: string, player: string,
   if (join) { if (request.method !== "POST") throw new ApiError(405, "method_not_allowed"); return enter(request, env, mode, player, now, pollen, waitUntil); }
   if (me) { if (request.method !== "GET") throw new ApiError(405, "method_not_allowed"); return read(env, mode, player, now, waitUntil); }
   if (request.method !== "DELETE") throw new ApiError(405, "method_not_allowed");
-  return leave(env, mode, player, entry![2], now);
+  return leave(env, mode, player, entry![2], now, entry![3] !== undefined);
 }
 
 const reply = (view: { entries: unknown[]; limit: number }, energy: EnergyView | null, extra: Record<string, unknown> = {}) =>
@@ -165,8 +166,8 @@ async function read(env: Env, mode: QueueMode, player: string, now: number, wait
   return reply(tended.view, tended.energy);
 }
 
-async function leave(env: Env, mode: QueueMode, player: string, entryId: string, now: number): Promise<unknown> {
-  const q = queueAt(env, mode), answer = await q.leave(player, entryId, now);
+async function leave(env: Env, mode: QueueMode, player: string, entryId: string, now: number, queuedOnly: boolean): Promise<unknown> {
+  const q = queueAt(env, mode), answer = await q.leave(player, entryId, now, queuedOnly);
   if (answer.status === "unknown") throw new ApiError(404, "queue_entry_not_found");
   if (answer.status === "matching") throw new ApiError(409, "queue_matching");
   const paidBack = answer.refunds.length ? await payRefunds(env, mode, answer.refunds, player) : null;

@@ -2086,6 +2086,7 @@ func _new_relay_session() -> RefCounted:
 	session.photos_setting = func() -> bool: return bool(saves.data.settings.get("photos", false))
 	session.room_on_screen = func() -> bool: return is_instance_valid(relay_child) or mode == RelayLobbyFlow.MODE_LOBBY
 	session.unsent().changed.connect(room_hub_flow.unsent_changed)
+	session.unsent().wait_over.connect(send_unsent_turns)
 	return session
 
 ## Android backs up when the phone is idle; the list it follows is refreshed whenever
