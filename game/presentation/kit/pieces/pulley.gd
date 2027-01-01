@@ -30,7 +30,7 @@ const WEIGHTS := "res://assets/models/pulley_weights.glb"
 const CAN := "res://assets/models/watering_can.glb"
 const CAN_COLORS := {"body": Color("e4a93c"), "trim": Color("a8702a"), "rose": Color("c98a2e"), "rope": Parts.ROPE_PALE, "water": Color("7fc3d6")}
 ## The can's spout points out from the post and toward the camera.
-const CAN_YAW := -0.85
+const CAN_YAW := 0.6
 ## The posts, modelled in Blender (tools/blender/models/pulley_posts.py).
 const POSTS := "res://assets/models/pulley_posts.glb"
 ## The wheel the rope runs over.

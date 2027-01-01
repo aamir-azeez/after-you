@@ -22,7 +22,7 @@ const AXIS := 1.2
 const AXIS_Y := FLOOR + AXIS * K
 const M1 := Vector3(-0.72, 0, -0.08)
 const M2 := Vector3(1.08, 0, -0.45)
-const TORCH := Vector3(-1.08, 0, 0.6)
+const TORCH := Vector3(-1.08, 0, 0.7)
 const SPOT := Vector3(0.34, FLOOR, 0.5)
 const EYE := Vector3(0.34, FLOOR + 0.6, 0.5)
 const HATCH := Vector3(0.22, FLOOR, -0.46)
@@ -140,7 +140,7 @@ func ride_start(_state: Dictionary, from: Vector3) -> Variant:
 ## The mirrors' and the hatch's row at the back, the torch on its block and the
 ## first mirror's own stand.
 func solids(_state: Dictionary) -> Array[Rect2]:
-	return [Rect2(-1.42, -0.9, 2.84, 1.05), Rect2(-1.42, 0.36, 0.72, 0.5), Rect2(-1.0, -0.3, 0.55, 0.5)]
+	return [Rect2(-1.42, -0.9, 2.84, 1.05), Rect2(-1.42, 0.46, 0.72, 0.48), Rect2(-1.0, -0.3, 0.55, 0.5)]
 
 func footprint() -> Rect2:
 	return Rect2(-1.5, -0.95, 3.0, 2.35)

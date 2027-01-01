@@ -599,9 +599,11 @@ static func _standard_lamp(root: Node3D, s: float, lit: bool) -> void:
 
 ## The harbour's lamp: a hatted work lamp on an arm off a mooring post.
 static func _pile_lamp(root: Node3D, s: float, lit: bool) -> void:
-	_model(root, "theme_lamps", "pile_lamp", {"timber": TIMBER, "timber_end": TIMBER_LIGHT, "rope": ROPE, "iron": Color("3f4448"), "rim": Color("c9cfd0")}, Vector3.ONE * s)
+	var post := _model(root, "theme_lamps", "pile_lamp", {"timber": TIMBER, "timber_end": TIMBER_LIGHT, "rope": ROPE, "iron": Color("3f4448"), "rim": Color("c9cfd0")}, Vector3.ONE * s)
 	# Tide finds and lights the glass by name.
-	_model_leaf(root, "theme_lamps", "pile_lamp_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
+	var glass := _model_leaf(root, "theme_lamps", "pile_lamp_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
+	# The arm reaches across the view, so there is daylight between cage and post.
+	for node: Node3D in [post, glass]: node.rotation.y = -PI / 4.0
 
 static func _bench(root: Node3D, s: float) -> void:
 	_model(root, "bench", "bench", {"seat": TIMBER_LIGHT, "frame": TIMBER}, Vector3.ONE * s)

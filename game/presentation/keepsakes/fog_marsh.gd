@@ -52,7 +52,8 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	scaled.scale = Vector3.ONE * S
 	var colors := _tower_colors()
 	for part: String in ["post_tower", "post_fins"]: Models.still(MODEL, part, colors, scaled)
-	Models.still(MODEL, "post_flame", FIRE, scaled)
+	# Wider than the nozzle, so the fire is seen under the tower from any side.
+	Models.still(MODEL, "post_flame", FIRE, scaled).scale = Vector3(1.3, 1.0, 1.3)
 	var needle := Models.still(MODEL, "post_needle", COLORS, root)
 	needle.rotation.z = CALM
 	var frog := P.pivot(root, FROG_AT, "Frog")
