@@ -207,7 +207,7 @@ extends RefCounted
 ## "size". What lives in it goes on living (kit/snail.gd), and a prop step's "act" says what it does from
 ## then on, or for "for" seconds (kit/gull.gd DOINGS, "" for its own beats). "level" is the share of an "ink_steps" row that is printed so far, for somebody
 ## who leaves them as they walk. With "stays": true it, like any prop, is left in the level after the scene, until the stage is built again;
-## with "stays": a role it is left on that pip's back at "on" [x, y, z] from its feet, turned by "rot", and goes along with it; "talk" for a
+## with "stays": a role it is left on that pip's back at "on" [x, y, z] from its feet, turned by "rot", and goes along with it (with "hung": degrees, "on" and "rot" count as if the pip faced that way, and it keeps to that side however the pip turns); "talk" for a
 ## kit prop or an item too.
 ## Shape "cloud" (size [radius], "count" puffs, "spread": [x, y, z] half-sizes of
 ## the box they scatter in): soft round puffs that always face the camera, in

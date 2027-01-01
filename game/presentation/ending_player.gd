@@ -1097,9 +1097,12 @@ func _fade(id: String, alpha: float) -> void:
 
 ## Puts a prop that stays with a pip on it: at the spec's "on" from its feet, facing out of its back.
 func _put_on(node: Node3D, spec: Dictionary) -> void:
-	var body: Node3D = _world.actors[slots[str(spec.stays)]].upper_body
-	node.reparent(body, false)
-	node.transform = _on_pip(spec)
+	var pip: Node3D = _world.actors[slots[str(spec.stays)]]
+	var body: Node3D = pip.upper_body
+	# One "hung" a way is the pip's, not its body's: it goes where the pip goes and does not swing round as it turns.
+	var hung := spec.has("hung")
+	node.reparent(pip if hung else body, false)
+	node.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(spec.get("hung", 0.0))))) * _on_pip(spec)
 	_print_on(node, spec, body)
 
 ## A print of ink takes the shape of the body it is on (kit/ink_circle.gd stamp()).
@@ -1506,7 +1509,7 @@ func _place_motes(node: Node3D, level: float) -> void:
 ## Takes away the prop `id` that this scene left before, in the level or on a pip.
 func _drop_left(id: String) -> void:
 	var homes: Array = [_world.terrain]
-	for actor: Node3D in _world.actors.values(): homes.append(actor.upper_body)
+	for actor: Node3D in _world.actors.values(): homes.append(actor)
 	for home: Node in homes:
 		for left: Node in home.get_children() if home == _world.terrain else home.find_children("*", "Node3D", true, false):
 			if is_instance_valid(left) and left.get_meta(LEFT_META, "") == id: left.free()

@@ -17,7 +17,7 @@ const DATA := {
 	"origin": "school",
 	"props": {
 		"elder": {"shape": "placed", "talker": "elder", "stays": true},
-		"whistle_1": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "scale": Given.HANG, "rot": Given.HUNG, "stays": "carrier", "on": Given.BEFORE},
+		"whistle_1": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "scale": Given.HANG, "rot": Given.HUNG, "stays": "carrier", "on": Given.BEFORE, "hung": Given.HUNG_TOWARD},
 		"blown": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "scale": Given.SIZE, "rot": AHEAD, "at": CLOSE, "shown": false},
 	},
 	"steps": [
