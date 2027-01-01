@@ -465,6 +465,8 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	# Redo version 2: start over requests (Home and the room) and Play my turn again (replace_open).
 	# A server that reads it says redo_extras_version 1; an older one leaves every reply as before.
 	if path == "/v1/room-inbox" or (method == HTTPClient.METHOD_GET and (path == "/v2/capabilities" or (path.begins_with("/v2/rooms/") and (path.count("/") == 3 or (path.count("/") == 4 and path.ends_with("/redo")))))): headers.append("X-AfterYou-Redo-Extras: 1")
+	# A redo ask or agreement may then be refused as turn_not_replayable; an older server says room_history_full.
+	if method == HTTPClient.METHOD_POST and path.begins_with("/v2/rooms/") and path.count("/") == 4 and (path.ends_with("/redo") or path.ends_with("/fork")): headers.append("X-AfterYou-Redo-Refusals: 1")
 	# The friends list may then include the player's short name (friend_alias).
 	if method == HTTPClient.METHOD_GET and path == "/v1/friends": headers.append("X-AfterYou-Friends: 2")
 	# This build picks and shows usernames (services/usernames.gd): the capability, and every

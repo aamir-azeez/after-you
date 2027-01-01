@@ -617,7 +617,7 @@ func _open_card(entry: Dictionary, upgrade: bool) -> void:
 		short_card.set_meta(&"short_for", id)
 		_sheet = weakref(short_card)
 		return
-	var spec := {"id": id, "item_name": str(entry.name), "cost": price, "balance": balance, "opener": opener, "currency": str(entry.currency), "outfit": entry.get("outfit", {}),
+	var spec := {"id": id, "note": Sheets.note_of(str(entry.get("slot", ""))), "item_name": str(entry.name), "cost": price, "balance": balance, "opener": opener, "currency": str(entry.currency), "outfit": entry.get("outfit", {}),
 		"buy": func() -> void: await confirm_buy(id, price, "set" if bool(entry.get("set", false)) else "item")}
 	# The cost row starts its line.
 	if bool(entry.get("set", false)): spec["row"] = _capitalised(str(entry.name))
