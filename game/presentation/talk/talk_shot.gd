@@ -925,8 +925,12 @@ func _best_aimed(tries: Array, ids: Array) -> Array:
 
 ## Whether two are whole and lit in a big moment's `view`, neither standing before the other.
 func _has_both(view: Dictionary, ids: Array, side: float) -> bool:
-	var found: Array = ids.map(func(each: String) -> Rect2: return _on_screen(view, _spot(each), _tall(each), _aspect()))
-	return _lit(view, ids[0], side) and _lit(view, ids[1], side) and not found[0].grow_individual(-found[0].size.x * 0.25, 0, -found[0].size.x * 0.25, 0).intersects(found[1])
+	return _lit(view, ids[0], side) and _lit(view, ids[1], side) and not _crosses(view, ids[0], ids[1])
+
+## Whether one of two stands before the other in `view`, over the middle of it.
+func _crosses(view: Dictionary, one: String, other: String) -> bool:
+	var found := _on_screen(view, _spot(one), _tall(one), _aspect())
+	return found.grow_individual(-found.size.x * 0.25, 0, -found.size.x * 0.25, 0).intersects(_on_screen(view, _spot(other), _tall(other), _aspect()))
 
 ## The aimed actions of the line that comes next. `by`: who does each, its node: one that came in after the talk began is here from now on.
 func aim_at(aims: Array, by: Dictionary) -> void:
@@ -1205,6 +1209,8 @@ func _moment_view(speaking: Array, at: Vector3, tall: float, half_wide: float) -
 			# Two who speak together are the picture: the smaller view of them wins over one that backs off to have a bystander
 			# whole, so half a metre of it outweighs two of those.
 			var back := float(each.view.tall) * 500.0 if speaking.size() > 1 else float(each.far - MOMENT_HIGHS[0])
+			# Both faces: a view with one of the two before the other loses to any that has them side by side.
+			if speaking.size() > 1 and _crosses(each.view, speaking[0], speaking[1]): back += 1500.0
 			if not aiming.is_empty():
 				half_wide = _across(speaking, at, each.yaw)
 				back += rad_to_deg(_misses(each.view, speaking)) * 200.0 + _overlaps(each.view, speaking) * 3000.0 + absf(wrapf(each.yaw - level_yaw, -PI, PI)) * AIM_TURN_COST

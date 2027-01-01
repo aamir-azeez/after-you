@@ -341,6 +341,11 @@ func _big() -> void:
 	shot._figures.p1.position = STANDS.p0 + Vector3(2.6, 0, 0)
 	var both := shot.speak("both", true, "", Vector3.INF, CALM)
 	_check(both != 0.0 and shot._has_both(shot._view, ["p0", "p1"], both), "Both pips' big moment, 2.6 m apart, each whole and lit")
+	# One behind the other, as the level sees them: the view comes round so that neither hides the other.
+	for apart: Vector3 in [Vector3(0.5, 0, -1.0), Vector3(-0.5, 0, -1.0), Vector3(0.9, 0, 0.9)]:
+		shot._figures.p1.position = STANDS.p0 + apart
+		var round := shot.speak("both", true, "", Vector3.INF, CALM)
+		_check(round != 0.0 and shot._has_both(shot._view, ["p0", "p1"], round), "Both pips, %s apart: side by side in the picture" % apart)
 	shot._figures.p1.position = STANDS.p0 + Vector3(TalkShot.TOGETHER + 1.0, 0, 0)
 	_same(shot.speak("both", true, "", Vector3.INF, CALM), 0.0, "Farther than one view holds, the panel says it")
 	_close(shot)
