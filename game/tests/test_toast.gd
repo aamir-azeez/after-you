@@ -197,6 +197,18 @@ func _in_app() -> void:
 	app.toast._action.pressed.emit()
 	await process_frame
 	_check(open_duels.started == 1 and not app.toast.waiting(), "New duel with Duels up starts one: %d, kept %s" % [open_duels.started, app.toast.waiting()])
+	# Friends up does not swallow the tap: it closes first.
+	var open_friends := OpenFriends.new(app)
+	var real_friends: Node = app.friends_flow
+	app.friends_flow = open_friends
+	app._show_expired_game(ExpiredGames.OTHER_GAVE_UP, {"about": "e".repeat(32)})
+	ToastSpot.tick(ToastSpot.PAUSE_SEC + 0.1)
+	await process_frame
+	app.toast._action.pressed.emit()
+	await process_frame
+	_check(not open_friends.up and open_duels.started == 2, "New duel over Friends closes it and starts one: friends %s, started %d" % [open_friends.up, open_duels.started])
+	app.friends_flow = real_friends
+	open_friends.free()
 	app.duels_flow = real_duels
 	open_duels.free()
 	app.toast.dismiss()
@@ -297,6 +309,12 @@ class OpenDuels extends "res://presentation/duels/duels_flow.gd":
 	var started := 0
 	func is_open() -> bool: return true
 	func start_new() -> void: started += 1
+
+## The Friends flow while its screen is up.
+class OpenFriends extends "res://presentation/friends_flow.gd":
+	var up := true
+	func is_open() -> bool: return up
+	func close() -> void: up = false
 
 func _friend_reads(api: FakeApi) -> int:
 	return api.calls.filter(func(call: Dictionary) -> bool: return call.path == "/v1/friends" and call.method == HTTPClient.METHOD_GET).size()
