@@ -148,10 +148,11 @@ func _wait(entry: Dictionary) -> void:
 	entry.since = _now()
 	entry.quiet = false
 
-## The purchase that asked has its receipts: a mark still open keeps asking, and ends without a word.
+## The purchase that asked has its receipts: a mark still open keeps asking, and ends without a word,
+## unless another purchase still waits for its own (`awaited`).
 func quiet() -> void:
 	var context := scope()
-	if context.is_empty() or _entry(context).is_empty(): return
+	if context.is_empty() or _entry(context).is_empty() or not (_entry(context).awaited as Dictionary).is_empty(): return
 	_entry(context).quiet = true
 	_save()
 
@@ -473,6 +474,10 @@ func _load() -> void:
 		var got: Array = (value.got if value.get("got") is Array else []).filter(func(order: Variant) -> bool: return order is String and _order.search(order) != null)
 		_scopes[key] = {"bought_at": maxi(0, Typed.as_int(value.get("bought_at"), 0)), "got": got.slice(-MAX_GOT), "quiet": Typed.equal(value.get("quiet"), true), "awaited": waits, "owed": Typed.equal(value.get("owed"), true), "pending": Typed.equal(value.get("pending"), true), "empty": clampi(Typed.as_int(value.get("empty"), 0), 0, MAX_EMPTY), "since": maxi(0, Typed.as_int(value.get("since"), 0)), "failed": str(value.get("failed")) if str(value.get("failed", "")) in FAILURES else "",
 			"unseen": unseen.slice(-MAX_UNSEEN), "unseen_fruits": unseen_fruits.slice(-MAX_UNSEEN)}
+		# A claim the old app left open has no `bought_at`: count from its mark, never from the start of time.
+		var entry: Dictionary = _scopes[key]
+		if entry.bought_at == 0 and (entry.pending or not str(entry.failed).is_empty()):
+			entry.bought_at = entry.since if entry.since > 0 else _now()
 
 func _save() -> bool:
 	_unsaved = not AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "scopes": _scopes}))
