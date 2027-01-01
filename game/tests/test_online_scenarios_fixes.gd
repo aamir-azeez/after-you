@@ -75,8 +75,10 @@ func _owed_finale_from_the_list() -> void:
 ## is no refusal, so the turn waits and goes again by itself.
 func _firewall_page() -> void:
 	await _begin("turn met by a firewall page")
+	await h.step("host opens the hub", func(): h.open_hub(host))
 	await h.step("host hosts", func(): h.host_room(host))
 	var room: String = h.current_room(host)
+	h.check(not room.is_empty(), "a new room is hosted (at %s)" % host.where())
 	var path := "/v2/rooms/" + room + "/turns"
 	await h.step("the turn meets the page", func():
 		host.api.faults.append({"path": path, "kind": "status", "status": 403, "code": "", "count": 1})
