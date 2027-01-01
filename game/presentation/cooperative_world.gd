@@ -68,8 +68,10 @@ var _hatches: Dictionary = {}
 var _upper_islands: Array[Node3D] = []
 ## Where the live spirit's turn ends (the open turns guide), or null.
 var _goal_beacon: GoalBeacon
-## Whether the fog is open round the lit goal (_present_celebration), and how far under its light the goal's own middle is (m).
-var _goal_clear := false
+## Who the fog is open round: whoever speaks, and the lit goal (_present_celebration). GOAL_HEART: how far under its light the
+## goal's own middle is (m).
+var _heard := {}
+var _goal_spot := {}
 const GOAL_HEART := 1.7
 var _glance_left := 0.0
 var _glance_target := Vector3.ZERO
@@ -153,6 +155,8 @@ func show_stage(stage: Dictionary) -> void:
 	_clear_stage_marks()
 	# These are presentation defaults for the shared Lighthouse builder.
 	_configure_shared_view(view)
+	_heard = {}
+	_goal_spot = {}
 	new_pieces = NewPieces.new(self, view)
 	var physical_props: Array = view.get("props", []).duplicate(true)
 	view["props"] = []
@@ -540,9 +544,9 @@ func _still_held() -> Array:
 ## Physical chapters celebrate a completed stage in present(), not the
 ## Lighthouse objective. The thick fog opens round a goal as it lights.
 func _present_celebration(_immediate: bool) -> void:
-	if _wake == _goal_clear or _goal_piece == null: return
-	_goal_clear = _wake
-	open_fog_round({"goal": _goal_piece.light.global_position + Vector3.DOWN * GOAL_HEART} if _wake else {})
+	if _goal_piece == null or _goal_piece.is_lit() != _goal_spot.is_empty(): return
+	_goal_spot = {"goal": _goal_piece.light.global_position + Vector3.DOWN * GOAL_HEART} if _goal_piece.is_lit() else {}
+	open_fog_round(_heard)
 
 func _chapter_key() -> String:
 	return "%s@%d" % [str(chapter_definition.get("id", "")), int(chapter_definition.get("version", 1))]
@@ -1155,7 +1159,8 @@ func set_fog_clear(share: float) -> void:
 
 ## The level's thick fog opened round whoever speaks in a talk (id -> global m), nobody any more with {}.
 func open_fog_round(spots: Dictionary) -> void:
-	if new_pieces != null: new_pieces.open_fog_round(spots)
+	_heard = spots
+	if new_pieces != null: new_pieces.open_fog_round(spots.merged(_goal_spot))
 
 ## The fog's drift and the levers' swing: what keeps moving under an ending scene too.
 func _advance_drifting_pieces(delta: float) -> void:

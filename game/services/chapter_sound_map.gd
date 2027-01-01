@@ -125,7 +125,10 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		if event == "lever" and levers_known: continue
 		if event.begins_with("selector:") and controls_known: continue
 		# A noise goal's own cue stands in for a published level's bell button.
-		if event == "bell" and goal.has("cue"): continue
+		if event == "bell" and goal.has("cue"):
+			# Pressed before both pips are there: its small sound, once.
+			if not rang and stepped.is_empty() and goal.has("one"): _add(out, goal.one, "goal:%s|press" % goal.id)
+			continue
 		var cue := event
 		if overrides.has(event): cue = overrides[event]
 		elif event.begins_with("bridge_opened:"):

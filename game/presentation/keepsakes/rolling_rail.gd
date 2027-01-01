@@ -37,11 +37,11 @@ const CUP := Vector3(1.75, 0, 0.2)
 const CUP_SEAT := Vector3(1.75, 0.12, 0.2)
 ## Where it hops out to, over the rim toward Home's camera.
 const CUP_OUT := Vector3(1.75, 0, 1.08)
-## The gold wheelbarrow: the goal's own model (goal_styles.gd), smaller, its wheel the way the car goes, in front of the track; how
-## far its push rolls it.
-const BARROW_AT := Transform3D(Vector3(0, 0, 0.68), Vector3(0, 0.68, 0), Vector3(-0.68, 0, 0), Vector3(0.6, 0, 0.68))
+## The gold wheelbarrow: the goal's own model (goal_styles.gd), smaller, its wheel the way the car goes, in front of the track where a pip
+## needs no way out from under it; how far its push rolls it.
+const BARROW_AT := Transform3D(Vector3(0, 0, 0.6), Vector3(0, 0.6, 0), Vector3(-0.6, 0, 0), Vector3(-0.1, 0, 0.9))
 const BARROW_LOOK := {"tray": P.GOLD, "wood": P.GOLD_DEEP, "iron": P.GOLD_DEEP, "tyre": P.GOLD_DEEP, "turnip": P.CREAM, "crown": P.GOLD, "leaf": P.MINT_DEEP}
-const BARROW_SOLID := Rect2(0.08, 0.41, 1.03, 0.54)
+const BARROW_SOLID := Rect2(-0.56, 0.66, 0.91, 0.48)
 const BARROW_ROLLS := 0.1
 ## The shade lines' measures, as modelled (models/keepsake_rail.py and _up.py):
 ## each rail's offset, the ties, and the top of the loop's post.
@@ -439,12 +439,12 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			# One push out and back; the wheel turns as far as it rolls.
 			var barrow: Node3D = parts.barrow
 			var wheel: Node3D = parts.wheel
-			var rests := barrow.position
-			var still := wheel.basis
-			anim.path_pose(barrow, func(u: float) -> Transform3D:
-				var rolled := sin(u * PI) * BARROW_ROLLS if u < 1.0 else 0.0
-				if is_instance_valid(wheel): wheel.basis = Basis(GoalStyles.AXLE, rolled / (GoalStyles.WHEEL * BARROW_AT.basis.x.length())) * still if u < 1.0 else still
-				return Transform3D(barrow.basis, rests + Vector3(rolled, 0, 0)), 0.0, UPGRADE_TIMES.top)
+			var rests := barrow.transform
+			var still := wheel.transform
+			var rolled := func(u: float) -> float: return sin(u * PI) * BARROW_ROLLS if u < 1.0 else 0.0
+			anim.path_pose(barrow, func(u: float) -> Transform3D: return rests.translated(Vector3(rolled.call(u), 0, 0)), 0.0, UPGRADE_TIMES.top)
+			anim.path_pose(wheel, func(u: float) -> Transform3D:
+				return Transform3D(Basis(GoalStyles.AXLE, rolled.call(u) / (GoalStyles.WHEEL * BARROW_AT.basis.x.length())) * still.basis, still.origin), 0.0, UPGRADE_TIMES.top)
 			anim.sound(str(sounds.get("top", "")), 0.0)
 
 ## The floor under a pip carried about this keepsake: a stair tread, the cup's

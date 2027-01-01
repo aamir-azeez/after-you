@@ -162,6 +162,14 @@ func _check_sounds() -> void:
 	var expected := [[1, ["noise_loo_one"], ["goal:%s|half:p0" % id]], [41, ["noise_loo_one"], ["goal:%s|half:p0" % id]], [42, ["noise_loo"], ["goal:%s|ring" % id]]]
 	_check(first == expected, "One pip clunks (not again at once), both flush: " + str(first))
 	_check(play.call() == first, "A replay hears the same")
+	# A published level's bell button, pressed while the other pip is still on its way: the small sound, never silence.
+	var pressing := {"goal": _pinned("loo")}
+	var turn := {"stage_id": stage.id, "tick": 0, "role": "b", "players": {"p0": on}, "objective_done": false, "complete": false, "events": []}
+	ChapterSoundMap.cues(KEY, turn, pressing)
+	var pressed := ChapterSoundMap.cues(KEY, turn.merged({"tick": 1, "objective_done": true, "events": ["bell"]}, true), pressing)
+	_check(pressed.cues == ["noise_loo_one"], "A press alone clunks: " + str(pressed))
+	pressed = ChapterSoundMap.cues(KEY, turn.merged({"tick": 2, "objective_done": true, "complete": true}, true), pressing)
+	_check(pressed.cues == ["noise_loo"], "and both there flush: " + str(pressed))
 	_check(Soundscape.source_anchor("goal:%s|ring" % id) == "goal:" + id, "A noise is heard from its goal")
 
 ## The tick that lights a noise goal and closes the stage: the whole noise, then
@@ -228,6 +236,17 @@ func _check_pips(holder: Node3D) -> void:
 			_check(pips.values().all(func(pip: Node3D) -> bool: return pip.acting()), "%s sends both" % style)
 			for slot: String in pips: _check(pips[slot].position.is_equal_approx(AT + Goal.pad_offset(slot, 0.6, style)), "%s: %s's own place stays" % [style, slot])
 			for post: Array in goal.posts(): _check_walk(style + side, post, goal)
+			var at := Goal.lands(row) + 0.1
+			pips.p0.pace = 4.0
+			goal.advance(at * 4.0)
+			_check(is_equal_approx(goal._at, 0.1), "%s keeps the pips' time in a fast-forward: %.2f" % [style, goal._at])
+			for off: Array in [[false, false], [true, true]]:
+				goal.set_lit(off[0], off[1], pips)
+				_check(goal._playing == "" and goal._parts.values().all(func(found: Array) -> bool: return found.all(func(each: Array) -> bool: return each[0].transform.is_equal_approx(each[1]))), "%s stops where it was built, lit %s" % [style, off[0]])
+				_check(pips.values().all(func(pip: Node3D) -> bool: return not pip.acting()), "and its pips with it")
+				goal.set_lit(false)
+				goal.set_lit(true, false, pips)
+				goal.advance(at * 4.0)
 			for slot: String in pips: pips[slot].free()
 			goal.root.free()
 			goal.light.free()

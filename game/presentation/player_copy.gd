@@ -1906,7 +1906,7 @@ const RELAY_ISLES_RELAY_HINT_A := "Take the seed from its pedestal. A plate on e
 const RELAY_ISLES_RELAY_HINT_B := "Put the seed in the nest and meet by the horn."
 const RELAY_ISLES_GARDEN_TITLE := "The Garden"
 const RELAY_ISLES_GARDEN_HINT_A := "The rope bridge needs both hands. Throw the seed over from the mark."
-const RELAY_ISLES_GARDEN_HINT_B := "Plant the seed and meet by the garden lamp."
+const RELAY_ISLES_GARDEN_HINT_B := "Plant the seed and meet by the horn."
 const LONG_WAY_HOME_TITLE := "Long Way Home"
 # long-way-home@3 (open turns) has its own line.
 const LONG_WAY_HOME_V3_SUMMARY := "It's getting dark on the wooden path, and you say you know a shortcut. You *knew* a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then."

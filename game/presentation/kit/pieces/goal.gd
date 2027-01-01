@@ -146,6 +146,7 @@ var _foot_extent := Vector2.ZERO
 var _model: Node3D
 ## What holds a noise's thing, turned to the side of the plate it stands on.
 var _thing: Node3D
+var _boxes: Array = []
 ## The style's row (goal_styles.gd), {} for a space set.
 var _row: Dictionary = {}
 ## What moves (a row's "parts"): {part: [[node, its resting transform]]}, and
@@ -155,6 +156,8 @@ var _moves: Dictionary = {}
 ## The move playing ("big", "one" or "") and how long it has run (s).
 var _playing := ""
 var _at := 0.0
+## The pips it sent and what each does: [[pip, action]].
+var _sent: Array = []
 ## Whether one pip waits on the goal (the ready pose), and for how long (s).
 var _ready_pose := false
 var _waited := 0.0
@@ -199,12 +202,13 @@ func footing(point: Vector3) -> float:
 ## objective_done), or puts it out: its ring and ornament glow and its light
 ## comes up; a window glows gold and swings its shutters open; a bell rings
 ## once as it lights, unless immediate (a seek, a retry, reduced motion); so
-## does a noise, and `pips` ({slot: spirit_visual.gd}) set it off.
+## does a noise, and `pips` ({slot: spirit_visual.gd}) set it off. Put out or
+## placed mid-move, it stops, and so do they.
 func set_lit(on: bool, immediate: bool = false, pips: Dictionary = {}) -> void:
 	if on and not _lit and not immediate:
 		_play("big")
 		_send(pips)
-	elif not on and _playing == "big": _rest()
+	elif not _playing.is_empty() and (immediate or (not on and _playing == "big")): _stop()
 	_lit = on
 	Parts.glow(ring, Parts.LIGHT, 1.0 if on else 0.0)
 	if window.is_empty(): Parts.glow(bell, Parts.LIGHT, 0.65 if on else 0.0)
@@ -219,8 +223,18 @@ func _send(pips: Dictionary) -> void:
 		var pip: Node3D = pips.get(slot)
 		if pip == null: continue
 		var does: Dictionary = _row.pips[slot]
-		pip.do_action(TalkActions.row(TalkActions.PIP, does.do), _thing.global_transform * (does.at as Vector3) if does.has("at") else Vector3.INF, Callable(), false)
+		var act := TalkActions.row(TalkActions.PIP, does.do)
+		_sent.append([pip, act])
+		pip.do_action(act, _thing.global_transform * (does.at as Vector3) if does.has("at") else Vector3.INF, Callable(), false)
 		pip.facing_target = _thing.rotation.y + (PI if does.get("faces", false) else 0.0)
+
+## The move over at once, and what the pips were sent to do.
+func _stop() -> void:
+	for each: Array in _sent:
+		if is_instance_valid(each[0]): each[0].stop_action(each[1])
+	_sent.clear()
+	_rest()
+	if _ready_pose: _pose_ready()
 
 ## When the pips come down on it, seconds after it lights: what the big move waits for.
 static func lands(row: Dictionary) -> float:
@@ -233,10 +247,7 @@ func stands() -> Array:
 
 ## The same in the goal's own space, turned with the thing.
 func _stands() -> Array:
-	if _thing == null: return _row.get("stands", [])
-	return _row.get("stands", []).map(func(rect: Rect2) -> Rect2:
-		var box := _thing.transform * AABB(Vector3(rect.position.x, 0, rect.position.y), Vector3(rect.size.x, 0, rect.size.y))
-		return Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
+	return _row.get("stands", []) if _thing == null else _boxes
 
 ## Its posts, for whoever walks by (kit/goes_round.gd), in the parent's space: [[where, how far it reaches, the way to the half
 ## beside it]], never so far that a pip between two of them is moved; a noise's thing whole, as an oval, never so far that a pip on
@@ -421,7 +432,8 @@ func moving() -> bool:
 
 func advance(delta: float) -> void:
 	if not _playing.is_empty():
-		_at += delta
+		# On the pips' clock, which a fast-forward leaves alone (spirit_visual.gd pace).
+		_at += delta / (float(_sent[0][0].pace) if _playing == "big" and not _sent.is_empty() and is_instance_valid(_sent[0][0]) else 1.0)
 		_pose_move()
 	elif _ready_pose and not _still:
 		_waited += delta
@@ -591,6 +603,9 @@ func _make_noise(radius_m: float, side: String) -> void:
 	_thing.name = "GoalThing"
 	_thing.transform = side_of(side, radius_m, style)
 	root.add_child(_thing)
+	_boxes = _row.get("stands", []).map(func(rect: Rect2) -> Rect2:
+		var box := _thing.transform * AABB(Vector3(rect.position.x, 0, rect.position.y), Vector3(rect.size.x, 0, rect.size.y))
+		return Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
 	var model := str(_row.model)
 	var made := {}
 	# What carries another part comes first.
@@ -623,6 +638,10 @@ func _play(move: String) -> void:
 	_rest()
 	_playing = move
 	_at = -lands(_row) if move == "big" else 0.0
+
+## Whether it shows lit (set_lit).
+func is_lit() -> bool:
+	return _lit
 
 ## Every part back where it was built.
 func _rest() -> void:
@@ -677,6 +696,7 @@ func _pose_move() -> void:
 			(each[0] as Node3D).visible = true
 	if not over: return
 	_playing = ""
+	_sent.clear()
 	if _ready_pose: _pose_ready()
 
 static func _seconds(move: Array) -> float:

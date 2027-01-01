@@ -194,9 +194,15 @@ func _check_build(stage: Node3D, entry: Dictionary, builder: RefCounted, state: 
 	var outside: Array = []
 	for node: Node in prop.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
-		var box: AABB = prop.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
-		for corner: Vector2 in [Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.end.z)]:
-			if not area.has_point(corner): outside.append(str(mesh.name))
+		var stands: Transform3D = prop.global_transform.affine_inverse() * mesh.global_transform
+		var box: AABB = stands * mesh.get_aabb()
+		if area.has_point(Vector2(box.position.x, box.position.z)) and area.has_point(Vector2(box.end.x, box.end.z)): continue
+		# The box of a turned piece is bigger than the piece: then point by point.
+		for point: Vector3 in mesh.mesh.get_faces():
+			var at := stands * point
+			if area.has_point(Vector2(at.x, at.z)): continue
+			outside.append(str(mesh.name))
+			break
 	_check(outside.is_empty(), "%s keeps every piece inside its ground %s: %s" % [label, area, outside])
 	if state.get("hard", false): _check(prop.find_child("Footing", true, false) != null, "%s stands on its footing" % label)
 	prop.free()

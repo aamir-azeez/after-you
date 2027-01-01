@@ -106,7 +106,7 @@ const ROWS := {
 	"hand_pump": {"name": "HandPumpGoal", "disc": 0.05, "sign": Vector3(0, 2.0, -0.76), "post": false, "stands": [Rect2(-1.03, -0.98, 1.73, 0.46)],
 		"cue": "noise_hand_pump", "one": "noise_hand_pump_one", "model": "res://assets/models/goal_pump.glb",
 		"colors": {"iron": Color("3d6fae"), "dark": Color("29405f"), "wood": Color("c7a06a"), "stone": Color("a8947a")},
-		"pips": {"p0": {"do": "jump_on", "at": Vector3(-0.71, 0.5, -0.76)}, "p1": {"do": "jump_on", "at": Vector3(-0.16, 0.68, -0.76)}},
+		"pips": {"p0": {"do": "jump_on", "at": Vector3(-0.71, 0.56, -0.76)}, "p1": {"do": "jump_on", "at": Vector3(-0.16, 0.72, -0.76)}},
 		"parts": {"handle": {"one": ["tip", 0.05, 0.35, ALONG], "ready": ["lean", 0.03, ALONG],
 			"big": ["keys", [[0.0, {}], [0.14, {"turn": Vector3(0, 0, 18)}], [0.3, {"turn": Vector3(0, 0, 15)}], [0.5, {"turn": Vector3(0, 0, 18)}], [0.7, {"turn": Vector3(0, 0, 16)}], [1.3, {"turn": Vector3(0, 0, 17)}], [1.5, {"turn": Vector3(0, 0, -5)}], [1.65, {}]]]}}},
 	"loo": {"name": "LooGoal", "disc": 0.056, "bare": true, "sign": Vector3(0, 2.25, -1.0), "post": false, "stands": [Rect2(-0.48, -1.29, 1.22, 0.66)],

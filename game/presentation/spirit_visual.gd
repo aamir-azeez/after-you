@@ -1272,6 +1272,10 @@ func end_action() -> void:
 	if _doing.has("face") and _reaction==StringName(_doing.face): _clear_reaction()
 	_doing={}
 
+## Ends `row` if it is still what it plays (do_action), never an action since.
+func stop_action(row: Dictionary) -> void:
+	if is_same(_doing,row): _doing={}
+
 ## A pip holds no pose past its line.
 func let_go() -> void:
 	pass

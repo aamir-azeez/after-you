@@ -1462,7 +1462,7 @@ func _check_rail_dip() -> void:
 		# Straight at it with the joystick, from in front and from behind.
 		var walked := 0
 		for side: float in [1.0, -1.0]:
-			var from := placed * Vector3(0.45, 0, 1.3 * side)
+			var from := placed * Vector3(0.6, 0, 1.3 * side)
 			if not layer.walkable(from): continue
 			walked += 1
 			pip.position = from
@@ -1477,13 +1477,13 @@ func _check_rail_dip() -> void:
 			_check(kept and reached < 0.75, "The joystick walks the pip up to the dip from %s and never under it (%s): stopped %.2f m out" % ["in front" if side > 0.0 else "behind", look, reached])
 		_check(walked > 0, "The pip walks up to the dip from at least one side (%s)" % look)
 		# At a slant it slides along the dip's side.
-		var slant_from := placed * Vector3(-0.3, 0, 0.85)
+		var slant_from := placed * Vector3(0.55, 0, 0.85)
 		var slid := slant_from
 		var slid_clear := true
 		for move in range(40):
 			slid = layer.step(slid, placed.basis * (Vector3(0.6, 0, -0.8) * 0.05))
 			slid_clear = slid_clear and not under.call(slid)
-		_check(slid_clear and (back * slid).x > 0.5, "Pushed at a slant into the dip the pip slides along it (%s): %s" % [look, back * slid])
+		_check(slid_clear and (back * slid).x > 0.9, "Pushed at a slant into the dip the pip slides along it (%s): %s" % [look, back * slid])
 		# Standing under the dip when it appears, even right by a post, it walks
 		# out, and no step takes it nearer a post than it may walk and was.
 		var by_posts: Array[Vector3] = []
