@@ -105,14 +105,14 @@ func _client() -> void:
 	_check(lobby.party.partner_look == MAYA_LOOK, "the lobby keeps the partner's look")
 	_check(Client.valid_lobby({"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": []}).party.partner_look == {}, "and the default from a server without looks")
 
-## The pip pair: own by id, wherever the player sits; the rest cleaned.
+## The pip pair: own by id, first wherever the player sits; the rest cleaned.
 func _kit() -> void:
 	for second: bool in [false, true]:
 		var view := Client.valid_view(_wire(second))
 		var pair := Kit.pips(Vector2(30, 40), DuelModel.members(view, 0), ME, DuelModel.looks(view, 0))
 		root.add_child(pair)
-		var own: PipAvatar = pair.get_child(1 if second else 0)
-		var partner: PipAvatar = pair.get_child(0 if second else 1)
+		var own: PipAvatar = pair.get_child(0)
+		var partner: PipAvatar = pair.get_child(1)
 		_check(own.own and own.outfit == MINE, "sitting %s, your own pip wears your own look: %s" % ["second" if second else "first", own.outfit])
 		_check(not partner.own and partner.outfit == MAYA_LOOK, "and your partner's pip theirs: %s" % [partner.outfit])
 		pair.free()

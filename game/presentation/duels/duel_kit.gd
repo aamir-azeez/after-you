@@ -181,7 +181,7 @@ static func on_picture(picture: Control, tag: Control, at: Vector2 = Vector2(6, 
 	layer.add_child(tag)
 	tag.position = at
 
-## A pair's two still pips in slot order (services/duel_model.gd members and
+## A pair's two still pips, this player's own first and otherwise in slot order (services/duel_model.gd members and
 ## looks): the member who is `me` is this player's own pip in their own look,
 ## wherever they sit; every other wears `looks` at its slot, in the second colour in this player's own pair.
 ## `tap`(slot): when valid, each pip of a member opens that player's overview (kit/profile_tap.gd, named "PipTap<slot>").
@@ -201,6 +201,8 @@ static func pips(pip_size: Vector2, members: Array = [null, null], me: String = 
 			var slot := index
 			made = ProfileTap.over(made, "PipTap%d" % slot, func() -> void: tap.call(slot))
 		pair.add_child(made)
+		# Your own pip comes first, as your name does in "You + partner".
+		if own: pair.move_child(made, 0)
 	return pair
 
 ## A single still pip: the player's own when `own`, otherwise wearing `look`.
