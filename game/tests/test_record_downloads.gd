@@ -5,6 +5,7 @@ extends SceneTree
 ## during a turn, and what a tap on a record that is not there hears.
 const RecordDownloads = preload("res://services/record_downloads.gd")
 const FileDownloads = preload("res://services/file_downloads.gd")
+const DownloadToast = preload("res://presentation/download_toast.gd")
 const RecordFiles = preload("res://content/cosmetics/record_files.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const Records = preload("res://services/records.gd")
@@ -175,12 +176,16 @@ func _asked_before_the_tree() -> void:
 	var node := _downloads()
 	root.remove_child(node)
 	node.ask("night_porch")
+	# Its bar is asked for then too.
+	var bar := DownloadToast.new()
+	bar.follow("Downloading", "night_porch", "OK", node)
 	_check(asked.is_empty(), "No request starts outside the tree")
 	root.add_child(node)
 	for i in 30:
 		if RecordDownloads.ready("night_porch"): break
 		await process_frame
 	_check(asked == ["night_porch"] and RecordDownloads.ready("night_porch"), "It starts once in the tree")
+	bar.free()
 	# The later cases start without it.
 	DirAccess.remove_absolute(RecordDownloads.path("night_porch"))
 	await _done(node)

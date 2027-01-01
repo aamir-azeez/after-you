@@ -22,8 +22,9 @@ const BUTTON_HEIGHT := 56.0
 ## The player put the pop-up away; the download goes on.
 signal dismissed(id: String)
 
-## () -> void, awaited: the wait before it shows. Tests end it when they like.
-var wait: Callable = func() -> void: await get_tree().create_timer(SHOW_AFTER_SECONDS).timeout
+## () -> void, awaited: the wait before it shows. Tests end it when they like. The main loop's timer: at boot it is
+## followed before the downloader, its parent, is in the tree.
+var wait: Callable = func() -> void: await (Engine.get_main_loop() as SceneTree).create_timer(SHOW_AFTER_SECONDS).timeout
 ## (id) -> float, 0 to 1; "" uses the downloader's own. Captures set it.
 var progress_of: Callable
 var theme: Theme
