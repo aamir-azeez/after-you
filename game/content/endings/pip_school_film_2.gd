@@ -5,15 +5,15 @@ const PipWhistle = preload("res://presentation/whistle/whistle_call.gd")
 const SIZE := PipWhistle.WHISTLE_SIZE
 ## Where they float by a pip once given: in front of its body on the side it looks to, under its face, so it reads as
 ## that pip's own; and how one is turned from there (pip_school_film_3.gd).
-const BEFORE := [0.0, 0.28, 0.46]
+const BEFORE := [0.0, 0.28, 0.56]
 const TURNED := [0, 144.5, -11.5]
 ## Hung beside a pip its side shows, as a call hangs one (whistle_call.gd), counted from its back.
 const HUNG := [0, -151.4, 90]
 const LEFT := [1.0, -0.14, 5.5]
 const RIGHT := [2.26, -0.14, 5.5]
 ## The same places on the ground's own points.
-const BY_LEFT := [0.65, 0.14, 5.79]
-const BY_RIGHT := [1.83, 0.14, 5.65]
+const BY_LEFT := [0.57, 0.14, 5.86]
+const BY_RIGHT := [1.73, 0.14, 5.68]
 ## Where they come from, and where they lie to be seen: low, and apart.
 const BASKET := [-0.95, 0.4, 6.1]
 const SEEN_LEFT := [0.62, 0.2, 6.75]
