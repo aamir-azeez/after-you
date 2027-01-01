@@ -371,6 +371,7 @@ func _second_stage(level: Dictionary) -> void:
 	_check(world._journey_switches["tide"].bubble.lift == 0.0 and without == 0.0, "A spirit at the sea wheel never pushes the tide bubble off its lever (%.2f, %.2f)" % [world._journey_switches["tide"].bubble.lift, without])
 	var chip: Label3D = world._journey_switches["basin"].labels[0]
 	_check(not chip.no_depth_test and not (chip.get_meta("backing").material_override as StandardMaterial3D).no_depth_test, "Bubbles stand in the scene like every chapter's, not drawn over it")
+	_check_signal_lamps(world)
 	# The outer sea, its gates and the mouth lamps follow the basin.
 	_check(not world._sea_gates[0].get_meta("open") and is_equal_approx(world.waters.bodies.sea.position.y, SEA_LEVELS.shut), "The sea gate is shut at a neutral level")
 	for value: String in ["low", "half", "high"]:
@@ -999,3 +1000,45 @@ func _check(value: bool, label: String) -> void:
 	if not value:
 		failures += 1
 		push_error(label)
+
+## Each signal lamp's bulb stands clear of its own fittings, and each mouth's
+## one, two or three bands stand out past the post and pile they circle.
+func _check_signal_lamps(world: Node3D) -> void:
+	for bulb: MeshInstance3D in world._mouth_lamps.values() + world._chamber_lamps:
+		var box := bulb.global_transform * bulb.get_aabb()
+		var at := box.get_center()
+		for step: float in [-0.2, 0.0, 0.2]:
+			var reach := _reach(world, at, at.y + box.size.y * step, bulb)
+			_check(reach < box.size.x * 0.5, "%s's bulb has nothing round it: %.3f of %.3f" % [bulb.name, reach, box.size.x * 0.5])
+	var counts := {"low": 1, "half": 2, "high": 3}
+	for value: String in world._mouth_lamps:
+		var bulb: MeshInstance3D = world._mouth_lamps[value]
+		var at := (bulb.global_transform * bulb.get_aabb()).get_center()
+		var seen := 0
+		for node: Node in world.terrain.get_children():
+			var band := node as MeshInstance3D
+			if band == null or band.mesh == null: continue
+			var box := band.global_transform * band.get_aabb()
+			if box.size.y > 0.06 or box.size.x > 0.25 or box.end.y > at.y or box.position.y < at.y - 0.6 or Vector2(box.get_center().x - at.x, box.get_center().z - at.z).length() > 0.01: continue
+			if box.size.x * 0.5 > _reach(world, at, box.get_center().y, band) + 0.02: seen += 1
+		_check(seen == counts[value], "The %s mouth lamp shows %d bands outside its post: %d" % [value, counts[value], seen])
+
+## How far from the upright through `at` the lamp, its post or its pile reaches
+## at height `y` (`skip` and thin rings aside): their triangles cut by that level.
+func _reach(world: Node3D, at: Vector3, y: float, skip: MeshInstance3D) -> float:
+	var far := 0.0
+	for node: Node in world.terrain.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh == skip or mesh.mesh == null or not mesh.is_visible_in_tree(): continue
+		var box := mesh.global_transform * mesh.get_aabb()
+		# The lamp's and pile's own pieces are narrow and stand about its upright.
+		if box.size.x > 0.6 or box.size.z > 0.6 or box.size.y <= 0.06 or box.position.y > y or box.end.y < y: continue
+		if Vector2(box.get_center().x - at.x, box.get_center().z - at.z).length() > 0.25: continue
+		var faces := mesh.mesh.get_faces()
+		for index in range(faces.size()):
+			var from := mesh.global_transform * faces[index]
+			var to := mesh.global_transform * faces[index - index % 3 + (index + 1) % 3]
+			if (from.y - y) * (to.y - y) > 0.0 or is_equal_approx(from.y, to.y): continue
+			var point := from.lerp(to, (y - from.y) / (to.y - from.y))
+			far = maxf(far, Vector2(point.x - at.x, point.z - at.z).length())
+	return far

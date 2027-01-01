@@ -67,7 +67,7 @@ const LOW := 0.16
 ## The share of a kind's footprint (extent()) that rests on the ground: a
 ## tree stands on its trunk, a lamp on its foot. A kind not named rests on
 ## the whole of it.
-const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "torch": 0.6, "standard_lamp": 0.8, "pile_lamp": 0.35, "signpost": 0.35, "tower": 0.8, "lighthouse": 0.8, "bush": 0.8, "fern": 0.6,
+const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "torch": 0.6, "standard_lamp": 0.8, "pile_lamp": 0.35, "signal_lamp": 0.6, "signpost": 0.35, "tower": 0.8, "lighthouse": 0.8, "bush": 0.8, "fern": 0.6,
 	"moon_tree": 0.3, "moss_puff": 0.85, "shrooms": 0.6, "patch_rocket": 0.7, "whirligig": 0.4, "moon_cottage": 0.85, "parasol": 0.25, "sunflower": 0.4}
 ## Kinds hung on a wall or a quay face, resting on no floor.
 const HUNG := ["ivy", "shelf", "frame", "basket"]
@@ -139,6 +139,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"lantern": radius = 0.2 * s; height = 0.9 * s
 		"lamp_post": radius = 0.16 * s; height = 1.45 * s
 		"pile_lamp": radius = 0.31 * s; height = 1.45 * s
+		"signal_lamp": radius = 0.16 * s; height = 1.52 * s
 		"torch": radius = 0.2 * s; height = 0.8 * s
 		"standard_lamp": radius = 0.26 * s; height = 1.36 * s
 		"bench": half = Vector2(0.42, 0.16) * s; height = 0.45 * s
@@ -332,6 +333,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"torch": _torch(root, s, lit)
 		"standard_lamp": _standard_lamp(root, s, lit)
 		"pile_lamp": _pile_lamp(root, s, lit)
+		"signal_lamp": _signal_lamp(root, s, lit)
 		"bench": _bench(root, s)
 		"pot": _pot(root, s, spec)
 		"fern": _fern(root, s, bool(spec.get("pot", true)), spec)
@@ -604,6 +606,12 @@ static func _pile_lamp(root: Node3D, s: float, lit: bool) -> void:
 	for part: String in ["pile_lamp", "pile_lamp_hung"]: _model(root, "theme_lamps", part, colors, Vector3.ONE * s)
 	# Tide finds and lights the glass by name.
 	_model_leaf(root, "theme_lamps", "pile_lamp_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
+
+## Tide's puzzle signal (tide_world.gd), not dressing: one big bare bulb on a
+## thin post, so lit and unlit read from the game camera.
+static func _signal_lamp(root: Node3D, s: float, lit: bool) -> void:
+	_model(root, "theme_lamps", "signal_lamp", {"timber": TIMBER_DARK, "wire": Color("3a4246")}, Vector3.ONE * s)
+	_model_leaf(root, "theme_lamps", "signal_lamp_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
 
 static func _bench(root: Node3D, s: float) -> void:
 	_model(root, "bench", "bench", {"seat": TIMBER_LIGHT, "frame": TIMBER}, Vector3.ONE * s)

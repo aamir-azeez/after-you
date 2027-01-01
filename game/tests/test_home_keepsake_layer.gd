@@ -488,6 +488,7 @@ func _check_triggers() -> void:
 	var joys := {"hearts": 0, "haptics": 0}
 	layer.pop_heart = func(_pip: Node3D) -> void: joys.hearts += 1
 	stage.play_haptic = func() -> void: joys.haptics += 1
+	var paved := 0
 	for id: String in layer.shown_ids():
 		var trigger: Dictionary = layer._frames[id].trigger
 		if trigger.is_empty(): continue
@@ -544,7 +545,16 @@ func _check_triggers() -> void:
 				_check(spirit.expression_target() != &"happy", "and its face is back to normal just after it lands, past its bounce")
 			_check(float(spirit._ride_sit) == 0.0 and spirit._ride_lean == Vector3.ZERO and float(spirit._hop_age) >= float(spirit._hop_duration), "%s lands the pip out of its ride pose" % id)
 			_check(layer.playing(), "%s gives the pip back the moment it lands, while its upgrades still play" % id)
-			_check(spirit.position.y == 0.0 and layer.walkable(spirit.position), "%s lands the pip on open ground: %s" % [id, spirit.position])
+			# The Conservatory's ride ends on its paved slab, 8 cm up.
+			var stands := 0.08 if id == "conservatory" else 0.0
+			_check(is_equal_approx(spirit.position.y, stands) and layer.walkable(spirit.position), "%s lands the pip on what is under it: %s" % [id, spirit.position])
+			if id == "conservatory":
+				paved += 1
+				var placed: Transform3D = layer.slot_transform(id)
+				for spot: Vector3 in [Vector3(0.34, 0, 0.8), Vector3(0.8, 0, 0.5)]:
+					layer.walked(spirit.position, placed * spot, spirit)
+					_check(is_equal_approx(layer.ground_height(placed * spot), 0.08), "A pip walking across the Conservatory's slab stands on it at %s: %.2f" % [spot, layer.ground_height(placed * spot)])
+				_check(layer.ground_height(placed * Vector3(0.34, 0, 1.2)) == 0.0, "and on the grass in front of it")
 		layer.stop_play()
 		var after := spirit.position
 		layer.walked(after, after + Vector3(0.01, 0, 0), spirit)
@@ -555,6 +565,7 @@ func _check_triggers() -> void:
 		_check(str(layer._play.get("id", "")) == id, "Walking out and back into %s's trigger sets it off again" % id)
 		layer.stop_play()
 		await process_frame
+	_check(paved == 1, "The Conservatory's ride ran")
 	# The house: walked into, the roof and front wall fade and the inside is there.
 	far = Vector3(-4.3, 0, 0.6)
 	layer.end_explore()

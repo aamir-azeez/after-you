@@ -16,6 +16,8 @@ const MIRROR_COLORS := {"wood": Color("a17d60"), "brass": Color("d9a756"), "fram
 const GLASS := Color("a8e4dc")
 const LIGHT := Color("ffdb59")
 const FLOOR := 0.08
+## The paved slab (eye_floor), which the pip stands on.
+const SLAB := Rect2(-1.4, -0.86, 2.8, 1.72)
 ## The mirrors and their stands are modelled for an axis 1.2 up and drawn this much smaller.
 const K := 0.7
 const AXIS := 1.2
@@ -105,7 +107,10 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 	var two: bool = state.get("together", false)
 	match beat:
 		"base":
-			anim.walk_to(anim.rider_from, SPOT, 0.0, 0.4)
+			# Up onto the slab at its front edge, then over it.
+			var edge := Vector3(SPOT.x, FLOOR, SLAB.end.y)
+			anim.walk_to(anim.rider_from, edge, 0.0, 0.2)
+			anim.walk_to(edge, SPOT, 0.2, 0.2)
 			anim.carry(func(_t: float) -> Vector3: return SPOT, 0.4, 2.0)
 			# The pip faces the mirror that catches it, turned far enough round to be seen.
 			var mirror := M2 if two else M1
@@ -121,9 +126,11 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 			anim.move(parts.m2, "position:y", AXIS, 0.25, 0.22)
 			anim.sound(str(sounds.get("together", "")), 0.0)
 		"hard":
-			# The lid claps nearly shut and opens again.
-			anim.move(parts.lid, "rotation:x", -0.12, 0.0, 0.2)
-			anim.move(parts.lid, "rotation:x", OPEN, 0.22, 0.3, Tween.TRANS_BACK, Tween.EASE_OUT)
+			# The lid flies further open, claps nearly shut and settles open (Reduce
+			# motion holds the first: open).
+			anim.move(parts.lid, "rotation:x", OPEN - 0.35, 0.0, 0.12)
+			anim.move(parts.lid, "rotation:x", -0.12, 0.12, 0.18)
+			anim.move(parts.lid, "rotation:x", OPEN, 0.32, 0.23, Tween.TRANS_BACK, Tween.EASE_OUT)
 			anim.sound(str(sounds.get("hard", "")), 0.0)
 		"top":
 			brighten(anim, parts.rays, 0.0)
@@ -136,6 +143,12 @@ func trigger() -> Dictionary:
 
 func ride_start(_state: Dictionary, from: Vector3) -> Variant:
 	return start_in(trigger().area, from)
+
+func stay() -> Rect2:
+	return SLAB
+
+func floor(_state: Dictionary, _at: Vector2) -> float:
+	return FLOOR
 
 ## The mirrors' and the hatch's row at the back, the torch on its block and the
 ## first mirror's own stand.

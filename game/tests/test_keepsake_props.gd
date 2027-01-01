@@ -114,6 +114,7 @@ func _run() -> void:
 		_check(meshes.size() == 3, "%s's outline has one dot per stage" % entry.id)
 		outline_root.free()
 	_check_giant_steps_ride()
+	_check_reduced_upgrades(stage)
 	_check_relay_flag()
 	print("KEEPSAKE PROPS: all of them with every upgrade: %d parts, %d triangles before folding" % [all_parts, all_triangles])
 	_check(all_triangles <= ALL_TRIANGLES, "All of them with every upgrade stay under %d triangles: %d" % [ALL_TRIANGLES, all_triangles])
@@ -121,6 +122,34 @@ func _run() -> void:
 	stage.free()
 	print("KEEPSAKE PROPS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## With Reduce motion every upgrade of these two still shows something as it is
+## used (a part held off its rest, or a new look), and the hatch shows open.
+func _check_reduced_upgrades(stage: Node3D) -> void:
+	for entry: Dictionary in _every_keepsake():
+		if not entry.id in ["fog-marsh", "conservatory"]: continue
+		var builder: RefCounted = load(str(entry.keepsake.builder)).new()
+		var state: Dictionary = builder.full_state()
+		for beat: String in ["together", "hard", "top"]:
+			var prop := Node3D.new()
+			stage.add_child(prop)
+			var parts: Dictionary = builder.build(prop, state)
+			var nodes: Array = prop.find_children("*", "Node3D", true, false)
+			var rest: Array = nodes.map(_pose)
+			var anim := Anim.new()
+			anim.reduced = true
+			anim.fx = Node3D.new()
+			prop.add_child(anim.fx)
+			builder.play(beat, anim, parts, state)
+			anim.apply_jumps()
+			_check(nodes.map(_pose) != rest or not anim.fx.get_children().is_empty(), "%s's %s upgrade shows something with Reduce motion" % [entry.id, beat])
+			if entry.id == "conservatory" and beat == "hard":
+				var lid: Node3D = parts.lid
+				_check(lid.rotation.x < -0.7, "The hatch shows open with Reduce motion: %.2f" % lid.rotation.x)
+			prop.free()
+
+static func _pose(node: Node) -> Array:
+	return [(node as Node3D).transform, (node as MeshInstance3D).material_override if node is MeshInstance3D else null]
 
 ## The Rolling Rail's one run: both axles stay on the rails all the way, the car
 ## never takes the loop's top too slowly to hold on, and the pip leaves from

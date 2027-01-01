@@ -86,7 +86,8 @@ func upgrade_time(_beat: String) -> float:
 
 static func _hop(anim: RefCounted, node: Node3D, height: float, at: float, time: float) -> void:
 	var rest := node.position
-	anim.path(node, func(u: float) -> Vector3: return rest + Vector3(0, sin(u * PI) * height, 0), at, time)
+	# Reduce motion holds the hop at its top.
+	anim.path(node, func(u: float) -> Vector3: return rest + Vector3(0, sin(u * PI) * height, 0), at, time, 0.5)
 
 func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) -> void:
 	var sounds: Dictionary = state.get("sounds", {})

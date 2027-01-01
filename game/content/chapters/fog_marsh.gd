@@ -54,7 +54,7 @@ const DATA := {
 			"hard": PlayerCopy.FOG_MARSH_KEEPSAKE_HARD,
 			"top": PlayerCopy.FOG_MARSH_KEEPSAKE_TOP,
 		},
-		"sounds": {"base": "lantern_lit", "together": "well_plunk", "hard": "waypoint", "top": "island_bloomed"},
+		"sounds": {"base": "ending_ignite", "together": "item_down_paper_1", "hard": "waypoint", "top": "island_bloomed"},
 	},
 	"unlock": {"fruits": 3},
 	# The last level a free player reaches, after The Wishing Well.

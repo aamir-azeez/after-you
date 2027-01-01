@@ -472,6 +472,9 @@ const LANDED_FACE := 0.4
 func _land(anim: RefCounted, landed: bool = false) -> void:
 	if anim.landing != null and is_instance_valid(anim.rider):
 		anim.rider.position = anim.landing
+		# A ride that ends on a stay's floor (a paved slab) leaves the pip on it.
+		_explore.update_stay(anim.landing, true)
+		anim.rider.position.y = ground_height(anim.landing)
 		if anim.rider.has_method("end_ride"): anim.rider.end_ride(LANDED_FACE if landed else 0.0)
 	anim.landing = null
 
