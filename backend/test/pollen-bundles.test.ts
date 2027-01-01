@@ -503,7 +503,9 @@ describe("bundles through the Worker", () => {
     lists[first.player_id] = [owned("rc_50", "prodde607106a6")];
     lists[second.player_id] = [owned("rc_50", "prodde607106a6")];
     expect((await (await claim(first)).json<Reply>()).balance).toBe(firstPay("basket"));
-    expect(await (await claim(second)).json<Reply>()).toMatchObject({ balance: 0, credited: [] });
+    const refused = await (await claim(second)).json<Reply>();
+    expect(refused).toMatchObject({ balance: 0, credited: [] });
+    expect(refused).not.toHaveProperty("already");
     expect((await (await claim(first)).json<Reply>()).balance).toBe(firstPay("basket"));
     const rows = await runInDurableObject(env.POLLEN_CLAIMS.getByName(POLLEN_CLAIMS_OBJECT), async (_, state) =>
       state.storage.sql.exec<{ claim_key: string; holder: string }>("SELECT claim_key, holder FROM pollen_claims_held").toArray());
