@@ -316,6 +316,10 @@ func hold_modal(modal: Control) -> void:
 	_modal = modal
 
 ## The name again, once a report from this page may have hidden it.
+## The owner's friend actions changed after the page opened.
+func refresh_actions() -> void:
+	_render()
+
 func refresh_name() -> void:
 	if is_instance_valid(_title): _title.text = _shown_name()
 

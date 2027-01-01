@@ -1544,6 +1544,8 @@ func _network_error(response: Dictionary, definitive_rejection: bool = false) ->
 	elif code == "entitlement_unavailable":
 		message = PlayerCopy.ROOMS_API_5E389F16D75A
 	elif status == 429:
+		# The wait the server asked for, for the next try (room_refresh_flow.gd).
+		_last_refresh_result = {"status": status, "retry_after_ms": clampi(int(response.get("retry_after_ms", 0)), 0, 86400000), "terminal": false}
 		message = RoomsApi.error_message(code, HTTPClient.METHOD_POST, "", status, int(response.get("retry_after_ms", 0))) + " " + PlayerCopy.ROOM_TURN_KEPT
 	elif definitive_rejection and code in PlayerCopy.ERR_NEEDS_UPDATE:
 		message = PlayerCopy.TURN_PHONE_NEEDS_UPDATE

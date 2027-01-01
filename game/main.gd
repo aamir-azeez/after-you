@@ -3263,7 +3263,7 @@ func _presence_audience() -> bool:
 		var asked := "%s|%s" % [scope.server, scope.owner]
 		if _friends_asked_for != asked and _capabilities_read_allowed():
 			_friends_asked_for = asked
-			_friends_client(true).refresh()
+			partner_friends.known()
 		return true
 	return roster.may_be_seen(scope.server, scope.owner) or relay_session.may_have_room() or room_hub_flow.rooms_client().has_rooms() or RoomHubFlow.QueueClient.any_waiting()
 

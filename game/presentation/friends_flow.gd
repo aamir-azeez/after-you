@@ -367,8 +367,10 @@ var _asked_refs: Dictionary = {}
 ## ref for a top 10 or room player the server resolves. A refusal answers the reason line the page shows as a toast.
 func _wire_add_friend(page, ref: String, known_id: String, seat_report: Dictionary) -> void:
 	var by_id := Typed.valid_id(known_id)
-	# Whether this player is a friend is not known yet: nothing is offered.
-	if by_id and not link_known(): return
+	# Whether this player is a friend is not known yet: nothing is offered until the list arrives.
+	if not can_offer(known_id):
+		_offer_once_known(page, ref, known_id, seat_report)
+		return
 	page.request_sent = request_out(known_id if by_id else "", _asked_refs.has(ref))
 	page.add_friend = func() -> String:
 		var line := await _send_friend_request(ref, known_id if by_id else "", seat_report)
@@ -402,11 +404,36 @@ func _list() -> Dictionary:
 	var client: RefCounted = host._friends_client(false)
 	return {} if client == null else client.view()
 
-## Whether this phone can say who is a friend: a list read this session, or one kept from before (friend_roster.gd).
+## Whether this phone can say who is a friend: a list read this session, or one kept from before, else the list is
+## asked for (services/partner_friends.gd known, as the room screens ask).
 func link_known() -> bool:
 	if not _list().is_empty(): return true
-	var api: Variant = host.get("api")
-	return api != null and FriendRoster.shared().known(str(api.base_url), str(api.player_id))
+	var partner: Variant = host.get("partner_friends")
+	return partner != null and partner.known()
+
+## Whether an Add friend (or Friends) may show for player `id` yet. Without an id (a duel stranger, a ref) there is
+## nobody to know.
+func can_offer(id: String) -> bool:
+	return not Typed.valid_id(id) or link_known()
+
+## A people strip person's Add friend fields for player `id` (presentation/kit/people_strip.gd).
+func friend_fields(id: String, asked: bool) -> Dictionary:
+	var fields := {"known": can_offer(id), "friend": not id.is_empty() and is_friend(id), "sent": request_out(id, asked)}
+	var partner: Variant = host.get("partner_friends")
+	if not fields.known and partner != null: fields.merge({"arrived": partner.arrived, "again": friend_fields.bind(id, asked)})
+	return fields
+
+## The overview open before the list arrived gets its Add friend, or Friends, when it does.
+func _offer_once_known(page, ref: String, known_id: String, seat_report: Dictionary) -> void:
+	var partner: Variant = host.get("partner_friends")
+	if partner == null: return
+	var waiting := weakref(page)
+	partner.arrived.connect(func() -> void:
+		var open: Variant = waiting.get_ref()
+		if open == null or not link_known(): return
+		_identify(open, known_id, {})
+		_wire_add_friend(open, ref, known_id, seat_report)
+		open.refresh_actions(), CONNECT_ONE_SHOT)
 
 ## "accepted", "outgoing", "incoming" or "" for `id`: by the list this session read, else by the kept roster, so a
 ## restart forgets no friend and costs no read.

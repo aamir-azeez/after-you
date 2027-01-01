@@ -578,6 +578,10 @@ func _terminal_room_refresh() -> void:
 ## 0.9.0 held a turn for good on any 4xx, a firewall's own page too; after the update such a turn is sent again.
 ## A turn the server itself refused stays held.
 func _turns_held_for_a_foreign_page() -> void:
+	var limited := Boundary.new()
+	var waiting = await _open(limited)
+	limited.responses.append({"ok": false, "status": 429, "code": "rate_limited", "retry_after_ms": 60000, "data": {}})
+	_check(not await waiting.commit(fixtures["relay-a"]) and waiting.last_refresh_result().get("retry_after_ms") == 60000, "A rate limited turn keeps the server's wait for its retry")
 	for code: String in ["connection_interrupted", "client_update_required"]:
 		var boundary := Boundary.new()
 		var coordinator = await _open(boundary)

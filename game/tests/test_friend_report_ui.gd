@@ -19,6 +19,18 @@ const HiddenNames = preload("res://services/hidden_names.gd")
 const OWNER := "HHHHHHHHHHHHHHHHHHHHHH"
 const PEER := "GGGGGGGGGGGGGGGGGGGGGG"
 const FriendRoster = preload("res://services/friend_roster.gd")
+const PartnerFriends = preload("res://services/partner_friends.gd")
+const FriendsClient = preload("res://services/friends_client.gd")
+const PeopleStrip = preload("res://presentation/kit/people_strip.gd")
+const DuelsFlow = preload("res://presentation/duels/duels_flow.gd")
+
+## The duel result page as duels_flow.gd wires its people strip.
+class DuelPage extends RefCounted:
+	var people_on := false
+	var people_state: Callable
+	var person_add: Callable
+	var person_view: Callable
+	var view := {}
 
 class FlowHost extends Node:
 	var relay_session: RefCounted
@@ -32,6 +44,8 @@ class FlowHost extends Node:
 ## Main as the flow reads it to open a friend's overview and its Report and Block (friends_flow.gd host contract).
 class OverviewHost extends FlowHost:
 	var api: Node
+	var partner_friends: RefCounted
+	var friends_flow: Node
 	var saves := {"data": {"settings": {}}}
 	var friend_nicknames := Nicknames.new()
 	var notification_flow := Notices.new()
@@ -75,6 +89,14 @@ class IdentityHost extends OverviewHost:
 class Nicknames extends RefCounted:
 	func display_name(_base: String, _me: String, _friend: String, given: String) -> String:
 		return given
+
+## The friends read of a phone that never made one: each read waits until the test answers it.
+class Reads extends RefCounted:
+	signal answered(reply: Dictionary)
+	var count := 0
+	func send(_method: int, _path: String, _body: Dictionary) -> Dictionary:
+		count += 1
+		return await answered
 
 class Notices extends Node:
 	var lines: Array = []
@@ -141,6 +163,48 @@ func _text(node: Node) -> String:
 	var all := ""
 	for child: Node in node.find_children("*", "Label", true, false): all += (child as Label).text + "\n"
 	return all
+
+## A list never read is read once when something first needs it, again only after a failed read's wait, and what was
+## drawn without Add friend gets it when the list arrives; a friend is never offered it.
+func _list_never_read(flow: Node, over: Node) -> void:
+	for status: String in ["", "accepted"]:
+		var roster: RefCounted = FriendRoster.new("user://friend-report-ui-unread-%s-%d.json" % [status, Time.get_ticks_usec()])
+		FriendRoster.use_shared(roster)
+		var reads := Reads.new()
+		var client := FriendsClient.new(host.api, host._relay_identity, reads.send)
+		var now := [1000]
+		client.clock_ms = func() -> int: return now[0]
+		var partner := PartnerFriends.new(func() -> Dictionary: return {"server": host.api.base_url, "owner": OWNER}, func(_make: bool) -> RefCounted: return client, roster)
+		host.partner_friends = partner
+		_check(partner.state(PEER) == PartnerFriends.HIDDEN and reads.count == 1, "A room screen asks for the list (%d reads)" % reads.count)
+		_check(partner.state(PEER) == PartnerFriends.HIDDEN and not flow.link_known() and reads.count == 1, "One read is out at a time")
+		reads.answered.emit({"ok": false, "status": 0, "code": "connection_interrupted"})
+		await process_frame
+		_check(partner.state(PEER) == PartnerFriends.HIDDEN and reads.count == 1, "A failed read is left alone")
+		now[0] += FriendsClient.REFRESH_MS + 1
+		var page: CanvasLayer = flow.show_profile_over(over, PEER, 70, PEER)
+		_check(reads.count == 2 and not page.add_friend.is_valid(), "and asked for again later, by whichever screen needs it")
+		host.friends_flow = flow
+		var duels := DuelsFlow.new(host)
+		var duel_page := DuelPage.new()
+		duels._wire_people(duel_page)
+		var person := {"id": PEER, "side": 1, "slot": 0, "name": "Pebble", "caption": "", "look": {}}
+		person.merge(duel_page.people_state.call(person), true)
+		var strip: Control = PeopleStrip.build([person], func(_who: Dictionary) -> bool: return true, func(_who: Dictionary) -> void: pass)
+		over.add_child(strip)
+		_check(strip.find_child("PeopleAdd", true, false) == null, "Nothing is offered while the list is out")
+		var friends: Array = [] if status.is_empty() else [{"player_id": PEER, "request_id": "RRRRRRRRRRRRRRRRRRRRRR", "status": status, "online": false, "join_available": false, "expires_after_seconds": 0}]
+		reads.answered.emit({"ok": true, "status": 200, "data": {"schema_version": 1, "friend_code": OWNER, "friends": friends, "shared_room": null, "refresh_after_seconds": 60}})
+		await process_frame
+		await process_frame
+		var button: Button = strip.find_child("PeopleAdd", true, false)
+		var wanted := PlayerCopy.PEOPLE_ADD if status.is_empty() else PlayerCopy.PEOPLE_FRIENDS
+		_check(button != null and button.text == wanted, "The strip gets %s when it arrives" % wanted)
+		_check(page.add_friend.is_valid() and page.is_friend == (status == "accepted"), "So does the open overview (%s)" % status)
+		_check(partner.state(PEER) == (PartnerFriends.ADDABLE if status.is_empty() else PartnerFriends.HIDDEN) and reads.count == 2, "And the room screens, with no more reads (%d)" % reads.count)
+		strip.free()
+		page.free()
+		duels.free()
 
 func _settle(_screen: Node) -> void:
 	for _i in 20:
@@ -432,6 +496,7 @@ func _identity_everywhere() -> void:
 	var friend_page: CanvasLayer = flow.show_profile_over(over, PEER, 70, PEER)
 	_check(friend_page.is_friend, "Their overview says Friends")
 	friend_page.free()
+	await _list_never_read(flow, over)
 	host.list.read = true
 	FriendRoster.use_shared(null)
 	flow._asked_refs.clear()

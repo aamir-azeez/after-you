@@ -249,7 +249,8 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 	var code: String = said if said is String and not said.is_empty() else NO_CODE
 	# Only an answer carrying one of our codes is the server refusing. A 4xx page of a firewall's or proxy's own says
 	# nothing about what was asked: it reads as no answer, so every caller tries again as after a lost connection.
-	if code == NO_CODE and status >= 400 and status < 500: status = 0
+	# A timeout and a rate limit keep their number: neither refuses for good, and callers back off on it.
+	if code == NO_CODE and status >= 400 and status < 500 and status not in [408, 429]: status = 0
 	# A route refusing this build as too old: the app asks /v1/app-status again.
 	if status==426 and code=="client_update_required": update_required.emit()
 	if status==403 and code=="platform_required": platform_required.emit()

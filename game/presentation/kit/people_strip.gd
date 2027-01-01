@@ -6,6 +6,7 @@ extends RefCounted
 ## server has profiles on (the caller checks), so a build or server without them shows nothing new.
 ##
 ## A person is {name, caption, look, friend, sent, known (optional)}; `add`(person) and `view`(person) are the caller's.
+## One not `known` yet can carry `arrived` (a signal) and `again`() -> those fields, and gets Add friend when it fires.
 ## A tap is taken once: Add friend holds until its answer (`add` returns true when asked, and a false
 ## answer lets it be tried again), and View holds for a moment, so a double tap opens one page.
 const Kit = preload("res://presentation/duels/duel_kit.gd")
@@ -19,6 +20,16 @@ const USER_ICON = preload("res://assets/ui/social/user.svg")
 
 const ROW_HEIGHT := 40.0
 const VIEW_HOLD_S := 0.6
+
+## Holds Add friend's place until the friends list arrives.
+class Late extends HBoxContainer:
+	var make: Callable
+
+	func fill() -> void:
+		var made: Control = make.call()
+		if made == null: return
+		add_child(made)
+		show()
 
 ## The strip for `people` (none gives null). `width` is its fixed width.
 static func build(people: Array, add: Callable, view: Callable, width: float = 400.0) -> Control:
@@ -60,6 +71,12 @@ static func _row(person: Dictionary, add: Callable, view: Callable) -> Control:
 	line.add_child(who)
 	# No Add friend until it is known whether they are one already.
 	if bool(person.get("known", true)): line.add_child(_friend_button(person, add))
+	elif person.has("arrived"):
+		var late := Late.new()
+		late.visible = false
+		late.make = _late_button.bind(person, add)
+		line.add_child(late)
+		(person.arrived as Signal).connect(late.fill, CONNECT_ONE_SHOT)
 	var open := Kit.button(PlayerCopy.PEOPLE_VIEW, Callable(), false, ROW_HEIGHT)
 	open.name = "PeopleView"
 	open.add_theme_font_size_override("font_size", 15)
@@ -72,6 +89,11 @@ static func _row(person: Dictionary, add: Callable, view: Callable) -> Control:
 		if is_instance_valid(open): open.disabled = false)
 	line.add_child(open)
 	return card
+
+## The button for a person whose list just arrived, or null while it still says nothing.
+static func _late_button(person: Dictionary, add: Callable) -> Button:
+	person.merge(person.again.call(), true)
+	return _friend_button(person, add) if bool(person.known) else null
 
 ## Add friend, or Friends / Sent as a quiet disabled mark.
 static func _friend_button(person: Dictionary, add: Callable) -> Button:

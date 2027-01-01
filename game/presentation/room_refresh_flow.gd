@@ -46,6 +46,10 @@ func _init(screen: Node) -> void:
 func forget_owed_redraw() -> void:
 	_owed_redraw_context = ""
 
+## Something the card shows changed outside a read: it is redrawn once it can be.
+func owe_redraw() -> void:
+	if host.online_session != null: _owed_redraw_context = context()
+
 ## The manual read: the explicit action keeps the exact saved direction. `refused`: the server just said the room moved
 ## past the turn, so its receipt is not asked for again.
 func manual(refused: bool = false) -> void:
@@ -245,7 +249,9 @@ func _retry_waiting_turn(room_context: String, now: int) -> void:
 	var waiting := room_context + ":" + str(pending.body.idempotency_key)
 	if waiting == _failed_send: return
 	_failed_send = waiting
-	host.refresh_schedule.note_failed_send(now)
+	# A rate limited turn waits as long as the server said.
+	var answer: Dictionary = host.journey.last_refresh_result() if host.journey.has_method("last_refresh_result") else {}
+	host.refresh_schedule.note_failed_send(now, int(answer.get("retry_after_ms", 0)))
 
 func _owe_redraw(source: RefCounted, room_context: String, changed: bool) -> void:
 	if changed and host.is_inside_tree() and host.mode in POLL_MODES and host.journey == source and host.online_session != null and room_context == context(): _owed_redraw_context = room_context

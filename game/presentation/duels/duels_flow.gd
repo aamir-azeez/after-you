@@ -866,8 +866,9 @@ func _wire_people(page) -> void:
 	page.people_state = func(person: Dictionary) -> Dictionary:
 		var id := str(person.id)
 		var seat := int(person.side) * 2 + int(person.slot)
-		return {"friend": not id.is_empty() and friends.is_friend(id),
-			"sent": friends.request_out(id, _asked_ids.has(id)) if not id.is_empty() else public().friend_sent(page.view, seat)}
+		var fields: Dictionary = friends.friend_fields(id, _asked_ids.has(id))
+		if id.is_empty(): fields.sent = public().friend_sent(page.view, seat)
+		return fields
 	page.person_add = func(person: Dictionary) -> bool:
 		var id := str(person.id)
 		if not id.is_empty():

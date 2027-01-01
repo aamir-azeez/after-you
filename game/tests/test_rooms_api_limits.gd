@@ -105,6 +105,9 @@ func _foreign_refusals() -> void:
 		var answer: Dictionary = client._result([HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), body.to_utf8_buffer()], HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/turns")
 		_check(answer.status == 0 and answer.code == Api.NO_CODE and answer.retry_helps and not answer.ok, "A foreign 403 is no refusal: %s (status %d)" % [body, answer.status])
 		_check(not Coordinator.refused_for_good(answer.status, answer.code), "Its turn goes again")
+	for status: int in [408, 429]:
+		var busy: Dictionary = client._result([HTTPRequest.RESULT_SUCCESS, status, PackedStringArray(["Retry-After: 60"]), "<html></html>".to_utf8_buffer()], HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/turns")
+		_check(busy.status == status and busy.retry_helps and not Coordinator.refused_for_good(busy.status, busy.code), "A page's %d keeps its number for back-off (%d)" % [status, busy.status])
 	var refused: Dictionary = client._result([HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), "{\"error\":{\"code\":\"player_blocked\",\"retryable\":false}}".to_utf8_buffer()])
 	_check(refused.status == 403 and refused.code == "player_blocked", "The server's own refusal stands")
 	client.free()

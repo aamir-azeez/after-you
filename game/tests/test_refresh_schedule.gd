@@ -394,6 +394,18 @@ func _test_waiting_turn_retries_soon() -> void:
 		flow._retry_waiting_turn("calm", now)
 		_check(clock.next_due_ms() == now + 60000, "Nothing to send keeps the calm poll")
 	host.free()
+	# A rate limited turn waits as long as the server said.
+	var limited := Node.new()
+	var limited_script := GDScript.new()
+	limited_script.source_code = script.source_code.replace("\tfunc busy() -> bool: return false\nclass Session", "\tfunc busy() -> bool: return false\n\tfunc last_refresh_result() -> Dictionary: return {\"retry_after_ms\": 60000}\nclass Session")
+	limited_script.reload()
+	limited.set_script(limited_script)
+	var paced := Schedule.new()
+	limited.refresh_schedule = paced
+	paced.bind("room", 1000, 60000)
+	RoomRefreshFlow.new(limited)._retry_waiting_turn("room", 1000)
+	_check(paced.next_due_ms() == 61000, "A turn answered 429 waits the Retry-After (%d)" % (paced.next_due_ms() - 1000))
+	limited.free()
 
 
 func _gap_host_script() -> GDScript:
