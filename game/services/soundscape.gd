@@ -910,14 +910,17 @@ func _voice_cue(key: String, step: float, gain: float, bus: String) -> void:
 	if not long:
 		next_voice = (next_voice + 1) % voices.size()
 
-## Sounds `key` once what `voice` is playing has ended. Anything else that takes
+## Sounds `key` once what `voice` is playing has ended, then to be heard whole
+## itself (the level's flourish follows the stage's). Anything else that takes
 ## the voice first, or leaves the stage, drops it (_kill_fade).
 func _voice_after(voice: AudioStreamPlayer, key: String, step: float, gain: float, bus: String) -> void:
 	voice.set_meta("whole", false)
 	_kill_fade(voice)
 	var after := voice.create_tween()
 	after.tween_interval(maxf(0.0, voice.stream.get_length() - voice.get_playback_position()) / voice.pitch_scale)
-	after.tween_callback(_voice_cue.bind(key, step, gain, bus))
+	after.tween_callback(func() -> void:
+		_voice_cue(key, step, gain, bus)
+		voice.set_meta("whole", true))
 	voice.set_meta("fade", after)
 
 # --- Placing: where on the listened camera's screen (SoundCues.PLACE) ---------
