@@ -152,12 +152,22 @@ var _queue_picker: Control
 var _kept_levels: Array = []
 var _picking_new := false
 var _match_card: Control
+## Asking whether a duel is over (_ask_over): the asks out now, the last room asked about and when (ticks), a failed
+## read still owed, and the room playing back a duel already over.
+var _asking: Dictionary = {}
+var _asked_room := ""
+var _asked_ms := -1
+var _over_owed := false
+var _over_due := 0
+var _over_tries := 0
+var _replay_room := ""
 
 func _init(main: Node = null) -> void:
 	host = main
 
 func _ready() -> void:
 	set_process(is_open())
+	ExpiredGames.name_of = _name_of
 	var live: Node = host.get("live_connection") if host != null else null
 	if not is_instance_valid(live): return
 	live.duels_changed.connect(_hinted)
@@ -187,7 +197,7 @@ func _hinted(duel_id: String, at_ms: int) -> void:
 ## Hints were lost while the socket was down since `since_ms`: each screen in front reads once, unless a read begun after that covers it.
 func _caught_up(since_ms: int) -> void:
 	if not _reading():
-		_hear_missed()
+		_hear_missed(since_ms)
 		return
 	var now := Time.get_ticks_msec()
 	_bind(now)
@@ -239,7 +249,8 @@ func _tick(now: int) -> void:
 		_lobby_reads.bind("", now)
 		_duel_reads.bind("", now)
 		_hint_reads.clear()
-		set_process(false)
+		_retry_over(now)
+		set_process(_over_owed)
 		return
 	var page := _bind(now)
 	var shown: bool = _in_front and not host.application_backgrounded and screen.visible
@@ -269,7 +280,9 @@ func _notification(what: int) -> void:
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN] and not _in_front:
 		# Android sends more than one of these: only the first after a pause reads, once.
 		_in_front = true
-		if not _reading(): return
+		if not _reading():
+			_check_room()
+			return
 		var now := Time.get_ticks_msec()
 		_bind(now)
 		_duel_reads.request_now(now)
@@ -537,40 +550,96 @@ func _kept_duel(duel_id: String) -> Dictionary:
 ## Whether a duel this phone knows of may still end under this player: one running with their side unfinished. The live
 ## socket stays open for it on every screen (Main), so its end is heard at once.
 func duel_going() -> bool:
-	if not supported(): return false
-	for view: Dictionary in client().last_lobby().get("duels", []):
-		if view.status == "running" and not view.sides[view.mine].finished: return true
-	return false
+	return supported() and client().last_lobby().get("duels", []).any(_may_end)
 
-## The one path that learns a duel ended while Duels is not up (up, its own reads show it): a live hint that says so
-## (live_connection.gd duel_over) or the teammate's give-up push (notification_flow.gd). The duel is read once.
+static func _may_end(view: Dictionary) -> bool:
+	return view.status == "running" and not view.sides[view.mine].finished
+
+## A live hint that says a duel ended (live_connection.gd duel_over) or the teammate's give-up push
+## (notification_flow.gd), while Duels is not up (up, its own reads show it).
 func hear_over(duel_id: String) -> void:
-	if not supported() or _reading(): return
-	var view := _kept_duel(duel_id)
-	if view.is_empty():
-		await client().lobby()
-		view = _kept_duel(duel_id)
-	else:
-		var answer: Dictionary = await client().duel(view.board, view.duel_id)
-		view = answer.duel if answer.get("ok", false) else {}
-	_take_end(view)
+	if not _reading(): await _ask_over(duel_id, "")
 
-## Hints were lost with Duels not up: one lobby read while a duel could have ended in them.
-func _hear_missed() -> void:
-	if not duel_going(): return
-	var answer: Dictionary = await client().lobby()
-	if not answer.get("ok", false): return
-	for view: Dictionary in answer.lobby.duels: _take_end(view)
+## A room just opened (Main._enter_online_relay). A duel's room asks about its own duel, kept lobby or not: it may
+## have ended before this app instance heard of it. Watch replay of a duel already over stays in its room.
+func room_opened() -> void:
+	var room_id := _open_duel_room()
+	var replay: bool = not _opening.is_empty() and (_opening.status != "running" or _opening.sides[_opening.mine].left)
+	_replay_room = room_id if replay else ""
+	# Deferred: an ending known already closes the room, which must be whole by then.
+	if not room_id.is_empty() and not replay: _check_room.call_deferred()
+
+func _check_room() -> void:
+	var room_id := _open_duel_room()
+	_over_tries = 0
+	if not room_id.is_empty() and room_id != _replay_room: _ask_over("", room_id)
+
+func _open_duel_room() -> String:
+	var room: Variant = host.get("relay_child")
+	return str(room.duel_room_id()) if is_instance_valid(room) and room.has_method("duel_room_id") else ""
+
+## Hints were lost since `since_ms` with Duels not up: an open duel room asks about its own duel (a resume's read may
+## cover it already), and while another duel could have ended too, one lobby read covers them all.
+func _hear_missed(since_ms: int) -> void:
+	var room_id := _open_duel_room()
+	var others: bool = client().last_lobby().get("duels", []).any(func(view: Dictionary) -> bool:
+		return _may_end(view) and str(view.sides[view.mine].get("room_id", "")) != room_id)
+	_over_tries = 0
+	if not room_id.is_empty() and not others:
+		if _asked_room != room_id or _asked_ms < since_ms: _check_room()
+	elif duel_going(): _ask_over("", "")
+
+## The one place that asks whether a duel is over: `duel_id`'s, else `room_id`'s, else every one in the lobby. One
+## request (that duel, or the lobby while none is kept for it), none when the kept copy says it ended. A read that
+## fails is owed and asked again by _tick, at the refresh clocks' failure delays.
+func _ask_over(duel_id: String, room_id: String) -> void:
+	var asked := duel_id + "/" + room_id
+	if not supported() or _asking.has(asked): return
+	var view := _kept_duel(duel_id) if room_id.is_empty() else _room_duel(room_id)
+	if not room_id.is_empty() and not view.is_empty() and view.status != "running":
+		_take_end(view)
+		return
+	_asking[asked] = true
+	_asked_room = room_id
+	_asked_ms = Time.get_ticks_msec()
+	var answer: Dictionary
+	if view.is_empty(): answer = await client().lobby()
+	else: answer = await client().duel(view.board, view.duel_id)
+	_asking.erase(asked)
+	if not answer.get("ok", false):
+		_asked_ms = -1
+		_over_owed = _over_tries < RefreshClock.FAILURE_DELAYS_MS.size()
+		if _over_owed:
+			_over_due = Time.get_ticks_msec() + int(RefreshClock.FAILURE_DELAYS_MS[_over_tries])
+			_over_tries += 1
+			set_process(true)
+		return
+	_over_owed = false
+	_over_tries = 0
+	if answer.has("duel"):
+		_take_end(answer.duel)
+		return
+	for found: Dictionary in answer.lobby.duels:
+		if not duel_id.is_empty() and found.duel_id != duel_id: continue
+		if not room_id.is_empty() and str(found.sides[found.mine].get("room_id", "")) != room_id: continue
+		_take_end(found)
+
+## The owed read, once its delay is over and the app is in front; Duels up reads for itself.
+func _retry_over(now: int) -> void:
+	if _reading(): _over_owed = false
+	if not _over_owed or now < _over_due or not _in_front or host.application_backgrounded: return
+	_over_owed = false
+	var room_id := _open_duel_room()
+	if not room_id.is_empty() or duel_going(): _ask_over("", room_id)
 
 ## A duel this player's side is out of: a teammate's give-up is told in the shared toast (once: services/expired_games.gd),
 ## and the duel's room, when it is the one open, stops waiting and closes into the result.
 func _take_end(view: Dictionary) -> void:
 	if view.is_empty() or view.status == "running" or not view.sides[view.mine].left: return
-	var me := str(host.api.player_id)
-	if DuelModel.gave_up_by(view, view.mine, me) == "partner" and ExpiredGames.fresh(int(view.updated_ms)):
-		ExpiredGames.note(me, ExpiredGames.PARTNER_GAVE_UP, str(view.duel_id), {"line": partner_gave_up_line(str(view.duel_id))})
+	ExpiredGames.tell_duel(str(host.api.player_id), view)
 	var room: Variant = host.get("relay_child")
-	if is_instance_valid(room): room.duel_ended(str(view.sides[view.mine].get("room_id", "")))
+	var room_id := str(view.sides[view.mine].get("room_id", ""))
+	if is_instance_valid(room) and room_id != _replay_room: room.duel_ended(room_id)
 
 ## A duel's room left with nothing more to play in it (relay_preview.gd finished_duel_room): Duels again, on that
 ## duel's result, or on its page while the other pair still plays.

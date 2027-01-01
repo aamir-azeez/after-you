@@ -2225,6 +2225,7 @@ func _enter_online_relay() -> void:
 	relay_child.closed.connect(_leave_online_relay)
 	relay_child.new_room_requested.connect(func(key: String) -> void: _new_room_after_leave = key)
 	add_child(relay_child)
+	duels_flow.room_opened()
 	_sync_presence()
 
 ## Start over on a room this phone could not verify (relay_preview.gd): the

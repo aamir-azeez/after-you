@@ -4213,6 +4213,10 @@ func duel_ended(room_id: String) -> void:
 	_duel_over = true
 	_leave()
 
+## This room's id when it is a duel's, else "".
+func duel_room_id() -> String:
+	return _room_id() if _duel_room() else ""
+
 ## This room's id when it is a duel's with nothing left to play, which Main follows with the duel itself; else "".
 func finished_duel_room() -> String:
 	if _routed_away or not _duel_room() or not (_duel_over or journey.chapter_complete()): return ""
@@ -4221,8 +4225,10 @@ func finished_duel_room() -> String:
 ## Leaves the room as Back does; true once it has left (false while a load,
 ## a world build or an unsaved turn keeps it here).
 func leave() -> bool:
+	# Set first: leaving tells Main at once. A refused leave routed nowhere.
 	_routed_away = true
 	_leave()
+	_routed_away = _leaving
 	return _leaving
 
 func _leave(allow_unsaved: bool = false, home: bool = false) -> void:
