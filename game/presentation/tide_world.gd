@@ -1037,7 +1037,7 @@ func _build_mouth_lamps() -> void:
 		cylinder(0.035, foot - waters.seabed(), TIMBER.darkened(0.1), at + Vector3(0, (foot + waters.seabed()) * 0.5, 0), terrain)
 		foam_round(at, 0.07, foot, waters.seabed())
 		for band in range(_water_mark(value)):
-			cylinder(MOUTH_BAND, 0.045, TEAL, at + Vector3(0, top - 0.24 - float(band) * 0.09, 0), terrain).name = "MouthBand_%s%d" % [value, band]
+			cylinder(MOUTH_BAND, 0.045, TEAL, at + Vector3(0, top - 0.255 - float(band) * 0.085, 0), terrain).name = "MouthBand_%s%d" % [value, band]
 		_mouth_lamps[value] = _status_lamp(at + Vector3(0, foot, 0), MOUTH_LAMP, "MouthLamp_" + value)
 
 ## The spout: a pale ribbon of water falling down the opening of a drop its sluice feeds, with

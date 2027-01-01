@@ -554,6 +554,7 @@ func _check_triggers() -> void:
 				for spot: Vector3 in [Vector3(0.34, 0, 0.8), Vector3(0.8, 0, 0.5)]:
 					layer.walked(spirit.position, placed * spot, spirit)
 					_check(is_equal_approx(layer.ground_height(placed * spot), 0.08), "A pip walking across the Conservatory's slab stands on it at %s: %.2f" % [spot, layer.ground_height(placed * spot)])
+				layer.walked(spirit.position, placed * Vector3(0.34, 0, 1.2), spirit)
 				_check(layer.ground_height(placed * Vector3(0.34, 0, 1.2)) == 0.0, "and on the grass in front of it")
 		layer.stop_play()
 		var after := spirit.position

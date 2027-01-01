@@ -1008,8 +1008,9 @@ func _check_signal_lamps(world: Node3D) -> void:
 		var box := bulb.global_transform * bulb.get_aabb()
 		var at := box.get_center()
 		for step: float in [-0.2, 0.0, 0.2]:
-			var reach := _reach(world, at, at.y + box.size.y * step, bulb)
-			_check(reach < box.size.x * 0.5, "%s's bulb has nothing round it: %.3f of %.3f" % [bulb.name, reach, box.size.x * 0.5])
+			var found: Array = []
+			var reach := _reach(world, at, at.y + box.size.y * step, bulb, found)
+			_check(reach < box.size.x * 0.5, "%s's bulb has nothing round it: %.3f of %.3f %s" % [bulb.name, reach, box.size.x * 0.5, found])
 	var counts := {"low": 1, "half": 2, "high": 3}
 	for value: String in world._mouth_lamps:
 		var bulb: MeshInstance3D = world._mouth_lamps[value]
@@ -1025,7 +1026,7 @@ func _check_signal_lamps(world: Node3D) -> void:
 
 ## How far from the upright through `at` the lamp, its post or its pile reaches
 ## at height `y` (`skip` and thin rings aside): their triangles cut by that level.
-func _reach(world: Node3D, at: Vector3, y: float, skip: MeshInstance3D) -> float:
+func _reach(world: Node3D, at: Vector3, y: float, skip: MeshInstance3D, found: Array = []) -> float:
 	var far := 0.0
 	for node: Node in world.terrain.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
@@ -1040,5 +1041,7 @@ func _reach(world: Node3D, at: Vector3, y: float, skip: MeshInstance3D) -> float
 			var to := mesh.global_transform * faces[index - index % 3 + (index + 1) % 3]
 			if (from.y - y) * (to.y - y) > 0.0 or is_equal_approx(from.y, to.y): continue
 			var point := from.lerp(to, (y - from.y) / (to.y - from.y))
-			far = maxf(far, Vector2(point.x - at.x, point.z - at.z).length())
+			var out := Vector2(point.x - at.x, point.z - at.z).length()
+			if out > far: found.assign([mesh.get_path(), point])
+			far = maxf(far, out)
 	return far
