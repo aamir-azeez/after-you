@@ -54,6 +54,10 @@ func _owed_finale_from_the_list() -> void:
 	await h.step("finished rooms", func(): h.press(watcher, "Completed"))
 	await h.step("they tap the room", func():
 		h.open_room_card(watcher, room)
+		# The room screen comes after its read: the scene goes on as it appears, before the card is drawn.
+		for frame in 600:
+			if watcher.child() != null: break
+			await h.frames(1)
 		_give_ending(watcher))
 	child = watcher.child()
 	h.check(h.current_room(watcher) == room and child != null and child.mode == "watch", "the room opens on the closing turn again (%s)" % watcher.where())
@@ -98,19 +102,19 @@ func _too_many_requests() -> void:
 
 func _review_during_the_chat_check() -> void:
 	await _begin("review card during the chat check")
-	RoomsApi.chat_supported = true
 	var room: String = await h.hosted_and_joined()
 	await h.step("host notices", func(): h.nudge(host))
 	var child: Node = host.child()
-	child.journey._chat_probes = 99
 	await h.step("host starts a turn", func(): await h.play_turn(host, 0.5))
 	host.api.faults.append({"path": "/v2/rooms/" + room, "kind": "hold"})
+	# Only now: the session's capability reads say what the harness server offers.
+	RoomsApi.chat_supported = true
 	child.journey._chat_room = false
 	child.journey._chat_probes = 0
 	child.journey._chat_probe_at = 0
 	child._probe_chat_room()
 	await h.frames(20)
-	h.check(host.api.held == 1, "the chat check is out (%d, mode %s, probes %d, asking %s)" % [host.api.held, child.mode, child.journey._chat_probes, child._chat_probing])
+	h.check(host.api.held == 1, "the chat check is out")
 	await h.finish_turn(host)
 	h.check(child.mode == "review" and host.button("save") == null, "Save turn waits for it (%s)" % child.mode)
 	host.api.release_held()
@@ -122,6 +126,7 @@ func _review_during_the_chat_check() -> void:
 	child._probe_chat_room()
 	child.journey = journey
 	h.check(probed.copies == 0, "no whole-room copy when no check is due (%d)" % probed.copies)
+	RoomsApi.chat_supported = false
 
 func _ability_kept_by_a_left_room() -> void:
 	await _begin("worn ability of a room left mid-stage")
