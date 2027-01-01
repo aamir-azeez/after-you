@@ -27,6 +27,7 @@ const DuelModel = preload("res://services/duel_model.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
 const BOARD := Registry.FIRST_STEPS
 const DUEL := "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0"
@@ -137,8 +138,14 @@ class FakeFriends extends RefCounted:
 class FakeLive extends Node:
 	signal duels_changed(duel_id: String, at_ms: int)
 	signal missed_hints(since_ms: int)
+	signal duel_over(duel_id: String)
 	var good := false
 	func healthy() -> bool: return good
+
+## An open room: which duel rooms were told their duel ended.
+class FakeRoom extends Node:
+	var ended: Array = []
+	func duel_ended(room_id: String) -> void: ended.append(room_id)
 
 ## A page that closes, standing in for the ghost and challenge pages.
 class FakePage extends CanvasLayer:
@@ -486,6 +493,7 @@ func _run() -> void:
 	await _rules_card(main, api, flow)
 	await _result_board(main, api, flow)
 	await _result_stamp(api, flow)
+	await _over_in_room(main, api, flow)
 	flow.open()
 	await _frames(2)
 	flow.close()
@@ -497,6 +505,80 @@ func _run() -> void:
 	_clear()
 	print("AFTER YOU DUELS FLOW: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## A duel that ends while this phone is in its room, or elsewhere: told once, the room told, and the room's exit and
+## Watch replay land on the result.
+func _over_in_room(main: FakeMain, api: FakeApi, flow: Node) -> void:
+	const RESULT := preload("res://presentation/duels/duel_result_page.gd")
+	const PAGE := preload("res://presentation/duels/duel_page.gd")
+	var told: Array = []
+	var listener := ExpiredGames.listener
+	ExpiredGames.listener = func(kind: String, extra: Dictionary) -> void: told.append([kind, extra.get("line", "")])
+	var room := "Q".repeat(22)
+	var read := "GET /v1/duels/%s/%s" % [BOARD, DUEL]
+	var now := int(Time.get_unix_time_from_system() * 1000.0)
+	var made := func(own: Dictionary, status: String) -> Dictionary:
+		var view := _view(own.merged({"room_id": room, "invite_code": "abcdefabcdefabcdefab"}), status)
+		view.updated_ms = now
+		if status == "decided": view.result = {"outcome": "lost", "reason": "left" if view.sides[0].left else "faster", "margin_ticks": null if view.sides[0].left else 30, "decided_ms": now}
+		return view
+	var lobby := func(view: Dictionary) -> void:
+		api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [view]}}
+		await flow.client().lobby()
+	var answers := func(view: Dictionary) -> void: api.replies[read] = {"ok": true, "data": {"schema_version": 1, "duel": view}}
+	flow.close()
+	await _frames(2)
+	_leave_room(main)
+	main.relay_session.on = true
+	await lobby.call(made.call({}, "running"))
+	_check(flow.duel_going(), "a running duel keeps the live socket wanted")
+	var open := FakeRoom.new()
+	main.add_child(open)
+	main.relay_child = open
+	main.mode = "relay_online"
+	answers.call(made.call({"left": true, "gave_up_by": 1}, "decided"))
+	api.requests.clear()
+	main.live_connection.duel_over.emit(DUEL)
+	await _frames(4)
+	_check(open.ended == [room], "the room stops waiting when the teammate gives up: %s" % [open.ended])
+	_check(told == [["partner_gave_up", PlayerCopy.DUEL_PARTNER_GAVE_UP % "Maya"]], "and is told at once, by name: %s" % [told])
+	_check(api.requests.size() == 1 and not flow.duel_going(), "from one read, and the socket is let go: %s" % [api.requests])
+	await flow.hear_over(DUEL)
+	_check(told.size() == 1, "a push after the hint says nothing twice")
+	# The room then closes into the result.
+	_leave_room(main)
+	await flow.show_room_result(room)
+	await _frames(4)
+	_check(flow.is_open() and LazyScripts.is_a(flow.screen.overlay(), RESULT.resource_path), "the room left behind is the duel's result")
+	flow.close()
+	await _frames(2)
+	# Finished while the other pair still plays: the duel's page.
+	await lobby.call(made.call({}, "running"))
+	var waiting: Dictionary = made.call({"finished": true, "steps": 4}, "running")
+	waiting.updated_ms = now + 1
+	answers.call(waiting)
+	await flow.show_room_result(room)
+	await _frames(4)
+	_check(LazyScripts.is_a(flow.screen.overlay(), PAGE.resource_path), "a finished side waiting on the other pair shows the duel's page")
+	# Watch replay for the pair's guest: the room by id, never the invite again.
+	var decided: Dictionary = made.call({"finished": true, "steps": 4, "hosting": false}, "decided")
+	decided.updated_ms = now + 2
+	await lobby.call(decided)
+	main.relay_lobby_flow.calls.clear()
+	await flow._play(Client.valid_view(decided))
+	_check(main.relay_lobby_flow.calls == [["open_lobby", Registry.FIRST_STEPS], ["open", room, {}]], "the guest's replay opens by room id: %s" % [main.relay_lobby_flow.calls])
+	# A replay that cannot open goes back to the result, not to a duel in progress.
+	_leave_room(main)
+	flow.open()
+	await _frames(2)
+	main.relay_lobby_flow.refuse = ["network"]
+	answers.call(decided)
+	await flow._play(Client.valid_view(decided))
+	await _frames(4)
+	_check(flow.is_open() and LazyScripts.is_a(flow.screen.overlay(), RESULT.resource_path), "a failed replay comes back to the result")
+	flow.close()
+	await _frames(2)
+	ExpiredGames.listener = listener
 
 ## The lobby and an open duel read on their own at the slower pace, never in
 ## the background or while hidden, and once at once on coming back. The clock
