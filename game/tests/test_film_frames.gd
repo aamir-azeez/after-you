@@ -7,6 +7,8 @@ const SHOWN := {"rolling_film_2": {"key": "rolling-home@2", "talk": "done", "sto
 const SCREENS: Array[Vector2i] = [Vector2i(2340, 1080), Vector2i(1920, 1080), Vector2i(1440, 1080)]
 
 func _run() -> void:
+	# The door is the story's: the film is shown only with it on.
+	OS.set_environment(Index.STORY_ENV, "1")
 	for film: String in SHOWN: await _framed(film, SHOWN[film])
 	print("FILM FRAMES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -30,6 +32,7 @@ func _framed(film: String, wanted: Dictionary) -> void:
 		var player := EndingPlayer.new()
 		world.add_child(player)
 		player.set_process(false)
+		_check(world.ending_anchor("rolling_door") is Vector3, "the door the film is about stands there")
 		_check(player.start(world, load(ENDINGS + film + ".gd").DATA, snapshot), "%s starts" % film)
 		var size := root.get_visible_rect().size
 		# Once the first camera move is over, and as the film ends.
