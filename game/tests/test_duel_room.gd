@@ -36,7 +36,7 @@ func _duel_view() -> void:
 ## Only its pair may join a duel's room: no invitation code to pass on (the share and copy rows go with it)
 ## and no room for Friends to offer.
 func _never_shared() -> void:
-	var plain := {"api_version": 2, "host_id": HOST, "invite_code": "AB".repeat(10)}
+	var plain := {"api_version": 2, "host_id": HOST, "invite_code": "AB".repeat(10), "room_id": ("v2:" + "AB".repeat(10)).sha256_text().substr(0, 22)}
 	_check(Session.verified_invitation(plain, HOST) == "AB".repeat(10), "An ordinary room's host has its invitation")
 	_check(Session.verified_invitation(_duel(plain.duplicate()), HOST).is_empty(), "A duel's room has none")
 	_check(FileAccess.get_file_as_string("res://main.gd").contains("friend_share_target = {} if relay_session.coordinator.duel_room() else"), "and Friends is given no room to share")
