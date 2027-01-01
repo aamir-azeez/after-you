@@ -182,7 +182,7 @@ func _pages() -> void:
 	pages.page().action_pressed.emit("sleep")
 	pages.page().action_pressed.emit("sleep")
 	_check(_heard(app, "ui_ability_equip") and pages.model().guide.after == 0.0, "Off and on again is the plain sound")
-	var guide: Control = pages.page().guide
+	guide = pages.page().guide
 	guide.say("Waits.", "normal", {}, false, 5.0)
 	guide._process(4.9)
 	_check(guide.words.visible_characters == 0, "Not a letter until then")
