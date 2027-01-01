@@ -76,7 +76,11 @@ export function receiptOf(ref: string): Receipt {
  */
 export type FruitCredit = Omit<BundleCredit, "pollen"> & { fruits: number };
 export type FruitRefund = BundleRefund & { pollen_taken: number };
-export type BundleReply = { schema_version: 1; balance: number; credited: BundleCredit[]; refunded: BundleRefund[]; pending: boolean; fruit_credited?: FruitCredit[]; fruit_refunded?: FruitRefund[]; fruit_balance?: number };
+/** A listed pack this player was paid for before, `age_s` seconds after it was bought: a phone that lost that claim's answer learns of it here. Older apps ignore it. */
+export type BundlePaid = (BundleCredit | FruitCredit) & { age_s: number };
+/** The newest paid packs a reply names. */
+const MAX_ALREADY = 16;
+export type BundleReply = { schema_version: 1; balance: number; credited: BundleCredit[]; refunded: BundleRefund[]; pending: boolean; already?: BundlePaid[]; fruit_credited?: FruitCredit[]; fruit_refunded?: FruitRefund[]; fruit_balance?: number };
 /** What GET /v1/pollen adds while bundles are on: whether a first gift is still open (and set above 0), its percent, and the money spent (refunds taken off). */
 export type BundlesView = { first_gift: boolean; first_gift_percent: number; spent_usd_cents: number };
 /** `lookup_failed`: the daily check's lookups could not be made (the rest settled; the check stays due). */
@@ -238,6 +242,19 @@ export function planBundles(purchases: readonly BundlePurchase[], held: (order: 
 /** One read's plan; each refund names its ledger key (`key`), dropped from the reply. */
 export type BundlePlan = { entries: LedgerEntry[]; credited: BundleCredit[]; refunds: (BundleRefund & { key: string })[]; fruitCredited: FruitCredit[]; fruitRefunds: (BundleRefund & { key: string })[] };
 
+/** The listed packs a line of `lines` (this player's ledger, before this read paid) already paid and none took back. */
+function alreadyPaid(listed: readonly BundlePurchase[], lines: readonly Line[], refunded: ReadonlySet<string>, now: number): BundlePaid[] {
+  const paid = paidIndex(lines), gone = refundedOrders(listed), found = new Map<string, BundlePaid>();
+  for (const purchase of listed) {
+    const line = purchase.refunded || gone.has(purchase.order) ? undefined : paidLine(purchase, paid);
+    if (!line || !purchase.order || refunded.has(refundKeyOf(line))) continue;
+    const gift = Number(line.detail.first_gift ?? 0), amount = line.amount - gift;
+    const receipt = { bundle: purchase.bundle, first_gift: gift, ...receiptOf(purchase.order), purchased_at: purchase.purchased_at, usd_cents: purchase.usd_cents, age_s: Math.max(0, Math.floor((now - purchase.purchased_at) / 1000)) };
+    found.set(line.key, currencyOfLine(line) === "fruits" ? { ...receipt, fruits: amount } : { ...receipt, pollen: amount });
+  }
+  return [...found.values()].slice(-MAX_ALREADY);
+}
+
 /**
  * Reads RevenueCat and pays or takes back what is due. `active` re-checks the identity inside the
  * transaction. Never throws for a provider or claims failure ("unavailable": nothing is written).
@@ -272,6 +289,7 @@ export async function settleBundles(storage: DurableObjectStorage, now: number, 
     const refunded = new Set(refundLines(storage).map(line => line.key));
     const giftOpen = { pollen: !lines.some(line => currencyOfLine(line) === "pollen"), fruits: !lines.some(line => currencyOfLine(line) === "fruits") };
     const plan = planBundles([...listed, ...moved], order => answers[order] === true, lines, refunded, giftOpen, bundles);
+    const already = alreadyPaid(listed, lines, refunded, now);
     // A Fruit refund that finds those Fruits already turned into Pollen takes the shortfall back as Pollen (fruit-ops.ts).
     const taken = withReclaim(storage, plan.entries);
     applyLedger(storage, taken.entries, now, rates);
@@ -279,7 +297,7 @@ export async function settleBundles(storage: DurableObjectStorage, now: number, 
     if (checked && deps.lookup) noteCheck(storage, now);
     const strip = <T extends { key: string }>({ key: _, ...rest }: T) => rest;
     const fruity = plan.fruitCredited.length > 0 || plan.fruitRefunds.length > 0 || hasBundles(storage, "fruits");
-    outcome = { status: "settled", reply: { schema_version: 1, balance: walletBalance(storage, now, rates), credited: plan.credited, refunded: plan.refunds.map(strip), pending: false,
+    outcome = { status: "settled", reply: { schema_version: 1, balance: walletBalance(storage, now, rates), credited: plan.credited, refunded: plan.refunds.map(strip), pending: false, ...(already.length ? { already } : {}),
       ...(fruity ? { fruit_credited: plan.fruitCredited, fruit_refunded: plan.fruitRefunds.map(refund => ({ ...strip(refund), pollen_taken: taken.pollen.get(refund.key) ?? 0 })), fruit_balance: purse(storage, "fruits").balance } : {}) },
       ...(lookupFailed ? { lookup_failed: lookupFailed } : {}) };
   });

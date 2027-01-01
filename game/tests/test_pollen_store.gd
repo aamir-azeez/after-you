@@ -290,6 +290,7 @@ func _run() -> void:
 	await _other_bundle_credited_first()
 	await _same_pack_twice()
 	await _owed_after_restore()
+	await _lost_reply()
 	await _refund()
 	await _offline_store()
 	await _first_tap_waits()
@@ -656,6 +657,41 @@ func _owed_after_restore() -> void:
 	await reload.flush()
 	await reload.flush()
 	_check(t.fake.sent.size() == 3 and reload.failure_code().is_empty(), "An answer with nothing in it ends it quietly: %d" % t.fake.sent.size())
+	t.host.queue_free()
+	await _frames(2)
+
+## The server credited a claim whose answer never came: the next answer names the purchase as paid
+## already and it is shown as any other, once. The same pack bought again in that state needs no
+## more than its own receipt, and an older purchase is never taken for a new one.
+func _lost_reply() -> void:
+	var t := _setup()
+	var lost := {"ok": false, "code": "connection_interrupted"}
+	var first: Dictionary = _credited("pouch", 0, 30000).data.credited[0]
+	first.age_s = 1.0
+	var old: Dictionary = _credited("pouch", 0, 30000, "GPA.0000-0000-0000-00001").data.credited[0]
+	old.age_s = 86400.0
+	var paid := {"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 30000.0, "pending": false, "credited": [], "refunded": [], "already": [old, first]}}
+	t.claims.mark_pending()
+	t.fake.replies = [lost]
+	await t.claims.flush()
+	_check(t.claims.pending() and t.claims.unseen().is_empty(), "A lost answer leaves the claim waiting")
+	t.claims.mark_pending()
+	t.claims.await_receipts("pouch", 1)
+	var second := paid.duplicate(true)
+	second.data.credited = _credited("pouch", 0, 51000, "GPA.1234-5678-9012-34568").data.credited
+	t.fake.replies = [second]
+	await t.claims.claim()
+	_check(not t.claims.pending() and t.claims.unseen().map(func(receipt: Dictionary) -> String: return receipt.order) == ["GPA.1234-5678-9012-34568", first.order], "The rebuy and the lost one are both receipts, the old one is not: %s" % [t.claims.unseen()])
+	t.claims.mark_seen()
+	t.claims.mark_pending()
+	t.fake.replies = [paid]
+	await t.claims.flush()
+	_check(t.claims.unseen().is_empty() and t.claims.pending(), "A purchase already shown is not shown again, nor taken for the next one")
+	t.claims.quiet()
+	for attempt in range(BundleClaims.MAX_EMPTY):
+		t.fake.replies = [paid]
+		await t.claims.flush()
+	_check(not t.claims.pending() and t.claims.failure_code().is_empty(), "A mark whose purchase has its receipt ends quietly")
 	t.host.queue_free()
 	await _frames(2)
 

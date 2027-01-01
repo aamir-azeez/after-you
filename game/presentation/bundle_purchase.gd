@@ -223,7 +223,9 @@ func _claim_after_purchase(bought: Dictionary, known: Array, before: int) -> Str
 		# Always asked once: a flush that credited an older purchase first clears the mark this one needs.
 		await _claims().claim()
 		# Credited by this claim, or by a flush (the app's return from the store's sheet) before it.
-		if new_receipts(known, bundle) >= need: return "credited"
+		if new_receipts(known, bundle) >= need:
+			_claims().quiet()
+			return "credited"
 		# The server refused it, or found nothing for too long: that is told, never left silent.
 		if not _claims().failure_code().is_empty(): return "claim_failed"
 		if not is_inside_tree(): return "on_its_way"

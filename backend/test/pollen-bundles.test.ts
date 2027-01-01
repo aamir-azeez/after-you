@@ -389,7 +389,9 @@ describe("bundles through the Worker", () => {
     expect(meter.calls).toEqual(["PLAYERS.authorize", "PLAYERS.pollenBundleClaim"]);
     expect(await bought.json<Reply>()).toEqual({ schema_version: 1, balance: 25200, pending: false, refunded: [],
       credited: [{ bundle: "pouch", pollen: 21000, first_gift: 4200, order: "GPA.0000-rc_10", purchased_at: 1_700_000_000_010, usd_cents: 99 }] });
-    expect(await (await claim(player)).json<Reply>()).toMatchObject({ balance: 25200, credited: [], refunded: [] });
+    // A repeat (the first answer may have been lost) credits nothing and names the pack as paid already.
+    expect(await (await claim(player)).json<Reply>()).toMatchObject({ balance: 25200, credited: [], refunded: [],
+      already: [{ bundle: "pouch", pollen: 21000, first_gift: 4200, order: "GPA.0000-rc_10", purchased_at: 1_700_000_000_010, usd_cents: 99, age_s: expect.any(Number) }] });
     lists[player.player_id] = [owned("rc_10", "prod25def0f41d"), owned("rc_11", "prodd4e2b730e5")];
     expect(await (await claim(player)).json<Reply>()).toMatchObject({ balance: 30200, credited: [{ bundle: "pinch", pollen: 5000, first_gift: 0 }] });
     expect(await wallet(player)).toMatchObject({ balance: 30200, bundles: { first_gift: false, first_gift_percent: 20, spent_usd_cents: 198 } });

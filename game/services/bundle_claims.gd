@@ -22,6 +22,10 @@ extends RefCounted
 ## own unseen list (unseen_fruits) for the Fruits tab. A claim whose answer
 ## credits a Fruit pack counts as credited, as a Pollen one does.
 ##
+## A claim whose answer was lost left the server paid and the phone waiting. The next answer lists that
+## purchase in `already`: one bought since the mark (`bought_at`) and with no receipt here yet (`got`)
+## counts as credited.
+##
 ## The mark also counts the purchases the store took that no receipt answered yet (`awaited`, by
 ## bundle), so the same pack bought twice keeps the claim waiting until both are credited. A friend
 ## code that came back sets `owed` (owe()): one claim the server still has to answer, however often
@@ -54,6 +58,10 @@ const MAX_EMPTY := 12
 const ORDER_PATTERN := "^[A-Za-z0-9._:-]{1,128}$"
 ## Days a mark keeps asking before it stops.
 const MARK_DAYS := 7
+## Orders kept once their receipt came, so `already` never shows one twice.
+const MAX_GOT := 32
+## How much older than the mark a purchase may read (the store's clock against the server's).
+const CLOCK_SLACK_S := 120
 ## The codes a give-up keeps.
 const FAILURES := ["claim_refused", "claim_not_found", "claim_expired"]
 
@@ -125,6 +133,8 @@ func mark_pending() -> bool:
 	if context.is_empty(): return false
 	var entry := _entry(context, true)
 	if bool(entry.pending) and pending(): return false
+	# A claim still open or given up keeps the time of its oldest unanswered purchase.
+	if int(entry.bought_at) == 0 or (not bool(entry.pending) and str(entry.failed).is_empty()): entry.bought_at = _now()
 	_wait(entry)
 	entry.awaited = {}
 	_save()
@@ -136,6 +146,14 @@ func _wait(entry: Dictionary) -> void:
 	entry.empty = 0
 	entry.failed = ""
 	entry.since = _now()
+	entry.quiet = false
+
+## The purchase that asked has its receipts: a mark still open keeps asking, and ends without a word.
+func quiet() -> void:
+	var context := scope()
+	if context.is_empty() or _entry(context).is_empty(): return
+	_entry(context).quiet = true
+	_save()
 
 ## Purchases of `bundle` the store took that no receipt has answered yet.
 func awaited(bundle: String) -> int:
@@ -185,7 +203,7 @@ func failure_code() -> String:
 	if str(entry.get("failed", "")).is_empty() and bool(entry.get("pending", false)) and _now() - int(entry.get("since", 0)) > MARK_DAYS * 86400:
 		entry.pending = false
 		entry.awaited = {}
-		entry.failed = "claim_expired"
+		entry.failed = "" if bool(entry.quiet) else "claim_expired"
 		_save()
 	return str(entry.get("failed", ""))
 
@@ -251,7 +269,7 @@ func _settle(context: Dictionary, response: Dictionary, owing: bool) -> Dictiona
 		if status == 400:
 			var refused := _entry(context, true)
 			# Only a claim a purchase is waiting on gives up; a friend code's one-off claim has nothing to lose.
-			if bool(refused.pending): refused.failed = "claim_refused"
+			if bool(refused.pending) and not bool(refused.quiet): refused.failed = "claim_refused"
 			refused.pending = false
 			refused.awaited = {}
 			if owing: refused.owed = false
@@ -261,8 +279,12 @@ func _settle(context: Dictionary, response: Dictionary, owing: bool) -> Dictiona
 	# A claim right after a purchase that found nothing new yet stays waiting (RevenueCat may list
 	# the purchase a moment later), for at most MAX_EMPTY answers, so a purchase that never lands stops asking.
 	# A Fruit pack credited counts as much as a Pollen bundle.
+	if bool(entry.pending): _take_already(entry, answer)
 	var none: bool = answer.credited.is_empty() and answer.fruit_credited.is_empty()
 	if owing: entry.owed = false
+	for receipt: Dictionary in answer.credited + answer.fruit_credited:
+		if not str(receipt.order).is_empty() and not receipt.order in entry.got: (entry.got as Array).append(receipt.order)
+	while (entry.got as Array).size() > MAX_GOT: (entry.got as Array).pop_front()
 	for receipt: Dictionary in answer.credited + answer.fruit_credited:
 		var left := int(entry.awaited.get(receipt.bundle, 0)) - 1
 		if left > 0: entry.awaited[receipt.bundle] = left
@@ -272,7 +294,7 @@ func _settle(context: Dictionary, response: Dictionary, owing: bool) -> Dictiona
 	entry.pending = bool(entry.pending) and (none or not (entry.awaited as Dictionary).is_empty()) and not gave_up
 	if gave_up:
 		entry.awaited = {}
-		entry.failed = "claim_not_found"
+		entry.failed = "" if bool(entry.quiet) else "claim_not_found"
 	elif not none: entry.failed = ""
 	for receipt: Dictionary in answer.credited:
 		var kept := receipt.duplicate()
@@ -291,6 +313,13 @@ func _settle(context: Dictionary, response: Dictionary, owing: bool) -> Dictiona
 	var result := {"ok": true, "code": "", "credited": answer.credited, "refunded": answer.refunded, "balance": answer.balance, "fruit_credited": answer.fruit_credited, "fruit_refunded": answer.fruit_refunded}
 	if answer.has("fruit_balance"): result["fruit_balance"] = answer.fruit_balance
 	return result
+
+## Adds to `answer`'s receipts those it says were paid before that this mark is still waiting for.
+func _take_already(entry: Dictionary, answer: Dictionary) -> void:
+	var waited := _now() - int(entry.bought_at) + CLOCK_SLACK_S
+	for paid: Dictionary in answer.already:
+		if int(paid.age_s) <= waited and not paid.receipt.order in entry.got:
+			(answer.fruit_credited if paid.receipt.has("fruits") else answer.credited).append(paid.receipt)
 
 ## Credited receipts the player has not seen yet, oldest first.
 func unseen() -> Array:
@@ -336,7 +365,14 @@ static func checked_answer(value: Variant) -> Dictionary:
 		var back := {"bundle": str(item.bundle), "amount": Typed.as_int(item.amount), "order": str(item.get("order", ""))}
 		if item.get("store") == Bundles.APP_STORE: back.store = Bundles.APP_STORE
 		refunded.append(back)
-	var answer := {"balance": Typed.as_int(value.balance), "credited": credited, "refunded": refunded, "fruit_credited": [], "fruit_refunded": []}
+	var answer := {"balance": Typed.as_int(value.balance), "credited": credited, "refunded": refunded, "fruit_credited": [], "fruit_refunded": [], "already": []}
+	var already: Variant = value.get("already")
+	if already is Array and already.size() <= 100:
+		for item: Variant in already:
+			var kept := checked_receipt(item)
+			if kept.is_empty(): kept = checked_fruit_receipt(item)
+			if not kept.is_empty() and not str(kept.order).is_empty() and Typed.whole_number(item.get("age_s")):
+				answer.already.append({"receipt": kept, "age_s": Typed.as_int(item.age_s)})
 	_keep_fruit_parts(value, answer)
 	return answer
 
@@ -393,7 +429,7 @@ func _entry(context: Dictionary, create: bool = false) -> Dictionary:
 	var key := Wardrobe.scope_key(str(context.server), str(context.owner))
 	if not _scopes.has(key):
 		if not create: return {}
-		_scopes[key] = {"pending": false, "empty": 0, "since": 0, "failed": "", "unseen": [], "unseen_fruits": [], "awaited": {}, "owed": false}
+		_scopes[key] = {"pending": false, "empty": 0, "since": 0, "failed": "", "unseen": [], "unseen_fruits": [], "awaited": {}, "owed": false, "bought_at": 0, "got": [], "quiet": false}
 	return _scopes[key]
 
 func _request(method: int, route: String, body: Dictionary) -> Dictionary:
@@ -434,7 +470,8 @@ func _load() -> void:
 			for bundle: Variant in listed:
 				var count := Typed.as_int(listed[bundle], 0)
 				if (str(bundle) in Bundles.ids() or str(bundle) in Bundles.ids(Bundles.FRUITS)) and count > 0: waits[str(bundle)] = mini(count, MAX_UNSEEN)
-		_scopes[key] = {"awaited": waits, "owed": Typed.equal(value.get("owed"), true), "pending": Typed.equal(value.get("pending"), true), "empty": clampi(Typed.as_int(value.get("empty"), 0), 0, MAX_EMPTY), "since": maxi(0, Typed.as_int(value.get("since"), 0)), "failed": str(value.get("failed")) if str(value.get("failed", "")) in FAILURES else "",
+		var got: Array = (value.got if value.get("got") is Array else []).filter(func(order: Variant) -> bool: return order is String and _order.search(order) != null)
+		_scopes[key] = {"bought_at": maxi(0, Typed.as_int(value.get("bought_at"), 0)), "got": got.slice(-MAX_GOT), "quiet": Typed.equal(value.get("quiet"), true), "awaited": waits, "owed": Typed.equal(value.get("owed"), true), "pending": Typed.equal(value.get("pending"), true), "empty": clampi(Typed.as_int(value.get("empty"), 0), 0, MAX_EMPTY), "since": maxi(0, Typed.as_int(value.get("since"), 0)), "failed": str(value.get("failed")) if str(value.get("failed", "")) in FAILURES else "",
 			"unseen": unseen.slice(-MAX_UNSEEN), "unseen_fruits": unseen_fruits.slice(-MAX_UNSEEN)}
 
 func _save() -> bool:
