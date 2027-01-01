@@ -6,6 +6,9 @@ const PipWhistle = Given.PipWhistle
 ## Under the eyes, and how it is turned on a pip from the way that faces ("on" counts from its back).
 const MOUTH := [0.02, 0.41, 0.29]
 const AHEAD := [Given.TURNED[0], Given.TURNED[1] - 180.0, Given.TURNED[2]]
+## Where the blown one comes from and goes back to: under the mouth. It points ahead, so from as far out as one floats
+## (Given.BEFORE) it would reach into Elder.
+const UNDER := [MOUTH[0], 0.3, MOUTH[2]]
 ## The nearer place, where its face shows.
 const CLOSE := [1.02, -0.14, 5.72]
 const DATA := {
@@ -27,7 +30,7 @@ const DATA := {
 		{"do": "walk", "who": "carrier", "to": CLOSE, "hop": 0.1, "stride": 0.25, "speed": 1.2},
 		{"do": "face", "who": "carrier", "toward": [0.1, 0.0, 6.25]},
 		{"do": "wait", "time": 0.2},
-		{"do": "prop", "id": "blown", "follow": "carrier", "hold": Given.BEFORE, "time": 0.0},
+		{"do": "prop", "id": "blown", "follow": "carrier", "hold": UNDER, "time": 0.0},
 		{"do": "prop", "id": "whistle_1", "show": false},
 		{"do": "prop", "id": "blown", "show": true},
 		{"do": "prop", "id": "blown", "follow": "carrier", "hold": MOUTH, "time": 0.2},
@@ -46,7 +49,7 @@ const DATA := {
 		{"do": "wait", "time": 0.12},
 		{"do": "prop", "id": "blown", "scale": Given.SIZE, "time": 0.4, "ease": "back"},
 		{"do": "wait", "time": 1.2},
-		{"do": "prop", "id": "blown", "follow": "carrier", "hold": Given.BEFORE, "time": 0.3},
+		{"do": "prop", "id": "blown", "follow": "carrier", "hold": UNDER, "time": 0.3},
 		{"do": "wait", "time": 0.3},
 		{"do": "prop", "id": "blown", "show": false},
 		{"do": "prop", "id": "whistle_1", "show": true},
