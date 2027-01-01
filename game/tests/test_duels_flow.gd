@@ -145,6 +145,8 @@ class FakeLive extends Node:
 ## An open room: which duel rooms were told their duel ended.
 class FakeRoom extends Node:
 	var ended: Array = []
+	var duel_room := ""
+	func duel_room_id() -> String: return duel_room
 	func duel_ended(room_id: String) -> void: ended.append(room_id)
 
 ## A page that closes, standing in for the ghost and challenge pages.
@@ -494,6 +496,8 @@ func _run() -> void:
 	await _result_board(main, api, flow)
 	await _result_stamp(api, flow)
 	await _over_in_room(main, api, flow)
+	await _over_asked(main, api, flow)
+	_refused_leave()
 	flow.open()
 	await _frames(2)
 	flow.close()
@@ -579,6 +583,100 @@ func _over_in_room(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	flow.close()
 	await _frames(2)
 	ExpiredGames.listener = listener
+
+## An open duel room asks about its own duel once when it opens and when the app comes back, kept lobby or not; a
+## missed catch-up names the teammate; a failed read is asked again later, never at once.
+func _over_asked(main: FakeMain, api: FakeApi, flow: Node) -> void:
+	var told: Array = []
+	var listener := ExpiredGames.listener
+	ExpiredGames.listener = func(kind: String, extra: Dictionary) -> void: told.append(ExpiredGames.words(kind, extra).line)
+	var room := "W".repeat(22)
+	var now := int(Time.get_unix_time_from_system() * 1000.0)
+	var made := func(duel_id: String, status: String) -> Dictionary:
+		var own := {"room_id": room}
+		if status == "decided": own.merge({"left": true, "gave_up_by": 1})
+		var view := _view(own, status)
+		view.duel_id = duel_id
+		view.updated_ms = now
+		if status == "decided": view.result = {"outcome": "lost", "reason": "left", "margin_ticks": null, "decided_ms": now}
+		return view
+	var lobby := func(view: Dictionary) -> void:
+		api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [view]}}
+	var named := PlayerCopy.DUEL_PARTNER_GAVE_UP % "Maya"
+	# Nothing kept (a cold start, or a level just left), an open duel room, and a teammate who gave up.
+	var arrive := func(duel_id: String) -> Node:
+		flow.close()
+		await _frames(2)
+		Client._shared = null
+		_leave_room(main)
+		var open := FakeRoom.new()
+		open.duel_room = room
+		main.add_child(open)
+		main.relay_child = open
+		main.mode = "relay_online"
+		lobby.call(made.call(duel_id, "decided"))
+		told.clear()
+		api.requests.clear()
+		return open
+	var open: Node = await arrive.call("1".repeat(32))
+	var slept := Time.get_ticks_msec()
+	flow.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	flow.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	await _frames(4)
+	main.live_connection.missed_hints.emit(slept)
+	await _frames(4)
+	_check(open.ended == [room] and told == [named], "coming back, an open duel room learns the teammate gave up: %s %s" % [open.ended, told])
+	_check(api.requests == ["GET /v1/duels"], "from one request, the catch-up included: %s" % [api.requests])
+	open = await arrive.call("2".repeat(32))
+	main.live_connection.missed_hints.emit(Time.get_ticks_msec())
+	await _frames(4)
+	_check(open.ended == [room] and api.requests.size() == 1, "missed hints with nothing kept still ask for the open room: %s %s" % [open.ended, api.requests])
+	# The catch-up on Home, with the duel kept as running: one toast, named.
+	await arrive.call("3".repeat(32))
+	_leave_room(main)
+	lobby.call(made.call("3".repeat(32), "running"))
+	await flow.client().lobby()
+	lobby.call(made.call("3".repeat(32), "decided"))
+	main.live_connection.missed_hints.emit(Time.get_ticks_msec())
+	await _frames(4)
+	_check(told == [named], "the missed catch-up names the teammate, once: %s" % [told])
+	# A failed read: asked again after a wait, not at once.
+	open = await arrive.call("4".repeat(32))
+	api.replies["GET /v1/duels"] = {"ok": false, "code": "network"}
+	await flow.hear_over("4".repeat(32))
+	flow._tick(Time.get_ticks_msec())
+	await _frames(4)
+	_check(api.requests.size() == 1 and open.ended.is_empty(), "a failed read waits: %s" % [api.requests])
+	lobby.call(made.call("4".repeat(32), "decided"))
+	flow._tick(Time.get_ticks_msec() + 3_600_000)
+	await _frames(4)
+	_check(api.requests.size() == 2 and open.ended == [room], "and is then asked again: %s %s" % [api.requests, open.ended])
+	open = await arrive.call("5".repeat(32))
+	flow.call("room_opened")
+	await _frames(4)
+	_check(open.ended == [room] and api.requests.size() == 1, "opening a duel room asks about its duel: %s %s" % [open.ended, api.requests])
+	_leave_room(main)
+	ExpiredGames.listener = listener
+
+## A room another screen's route could not leave still ends on its duel.
+func _refused_leave() -> void:
+	var room: Node = load("res://relay_preview.gd").new()
+	var duel := FakeDuelRoom.new()
+	var session := FakeDuelOnline.new()
+	session.coordinator = duel
+	room.online_session = session
+	room.journey = duel
+	room.mode = "save_error"
+	_check(not room.leave() and room.finished_duel_room() == ROOM, "a refused leave keeps the room's way to its duel")
+	room.free()
+
+class FakeDuelRoom extends RefCounted:
+	func duel_room() -> bool: return true
+	func chapter_complete() -> bool: return true
+	func snapshot() -> Dictionary: return {"room_id": ROOM}
+
+class FakeDuelOnline extends RefCounted:
+	var coordinator: RefCounted
 
 ## The lobby and an open duel read on their own at the slower pace, never in
 ## the background or while hidden, and once at once on coming back. The clock
