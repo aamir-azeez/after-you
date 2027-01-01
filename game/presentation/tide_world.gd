@@ -45,7 +45,7 @@ const MOUTH_X := [-704, -512]
 const SEA_GATE_Z := 5.20
 ## The sea chamber (the water block's "chamber" body) stands in walls to here.
 const CHAMBER_WALL_TOP := 0.74
-## The status lamps' sizes (kit/props.gd signal_lamp, 1.52 m at size 1): on the
+## The status lamps' sizes (kit/props.gd signal_lamp, 1.49 m at size 1): on the
 ## chamber's inner corners and at each harbour mouth. A lever, winch or bolt
 ## shows its own state, so none stands beside one.
 const CHAMBER_LAMP := 0.45
@@ -1037,7 +1037,7 @@ func _build_mouth_lamps() -> void:
 		cylinder(0.035, foot - waters.seabed(), TIMBER.darkened(0.1), at + Vector3(0, (foot + waters.seabed()) * 0.5, 0), terrain)
 		foam_round(at, 0.07, foot, waters.seabed())
 		for band in range(_water_mark(value)):
-			cylinder(MOUTH_BAND, 0.045, TEAL, at + Vector3(0, top - 0.255 - float(band) * 0.085, 0), terrain).name = "MouthBand_%s%d" % [value, band]
+			cylinder(MOUTH_BAND, 0.05, TEAL, at + Vector3(0, top - 0.255 - float(band) * 0.12, 0), terrain).name = "MouthBand_%s%d" % [value, band]
 		_mouth_lamps[value] = _status_lamp(at + Vector3(0, foot, 0), MOUTH_LAMP, "MouthLamp_" + value)
 
 ## The spout: a pale ribbon of water falling down the opening of a drop its sluice feeds, with

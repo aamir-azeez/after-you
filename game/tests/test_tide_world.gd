@@ -1034,7 +1034,7 @@ func _reach(world: Node3D, at: Vector3, y: float, skip: MeshInstance3D, found: A
 		var box := mesh.global_transform * mesh.get_aabb()
 		# The lamp's and pile's own pieces are narrow and stand about its upright.
 		if box.size.x > 0.6 or box.size.z > 0.6 or box.size.y <= 0.06 or box.position.y > y or box.end.y < y: continue
-		if Vector2(box.get_center().x - at.x, box.get_center().z - at.z).length() > 0.25: continue
+		if Vector2(box.get_center().x - at.x, box.get_center().z - at.z).length() > 0.15: continue
 		var faces := mesh.mesh.get_faces()
 		for index in range(faces.size()):
 			var from := mesh.global_transform * faces[index]

@@ -139,7 +139,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"lantern": radius = 0.2 * s; height = 0.9 * s
 		"lamp_post": radius = 0.16 * s; height = 1.45 * s
 		"pile_lamp": radius = 0.31 * s; height = 1.45 * s
-		"signal_lamp": radius = 0.16 * s; height = 1.52 * s
+		"signal_lamp": radius = 0.16 * s; height = 1.49 * s
 		"torch": radius = 0.2 * s; height = 0.8 * s
 		"standard_lamp": radius = 0.26 * s; height = 1.36 * s
 		"bench": half = Vector2(0.42, 0.16) * s; height = 0.45 * s
