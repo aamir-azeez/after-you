@@ -626,7 +626,7 @@ func _over_asked(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	main.live_connection.missed_hints.emit(slept)
 	await _frames(4)
 	_check(open.ended == [room] and told == [named], "coming back, an open duel room learns the teammate gave up: %s %s" % [open.ended, told])
-	_check(api.requests == ["GET /v1/duels"], "from one request, the catch-up included: %s" % [api.requests])
+	_check(api.requests.size() == 1 and api.requests[0][1] == "/v1/duels", "from one request, the catch-up included: %s" % [api.requests])
 	open = await arrive.call("2".repeat(32))
 	main.live_connection.missed_hints.emit(Time.get_ticks_msec())
 	await _frames(4)
