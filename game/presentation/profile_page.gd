@@ -55,7 +55,7 @@ const GOLD_INK := Color("5a3f10")
 const FJ_FILL := Color("3a3a2a")
 const FJ_EDGE := Color("8a7a45")
 const QUIET := Color("8aa89e")
-const NONE_DASH := "–"
+const NONE_DASH := Runs.NO_TIME
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 ## The outfit tab's rows, as the board draws them: four cards, then three wider ones.
 const OUTFIT_ROWS := [["hat", "body", "leaf", "trail"], ["rest_face", "record", "back"]]

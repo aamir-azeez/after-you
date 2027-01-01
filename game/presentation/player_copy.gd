@@ -2952,6 +2952,8 @@ const JOIN_NEEDS_UPDATE := "This phone needs a newer After You for this room. Up
 const TURN_PHONE_NEEDS_UPDATE := "This phone needs a newer After You to send this turn. Update, then try again. " + ROOM_TURN_KEPT
 const ERR_NEEDS_UPDATE := ["unsupported_simulation_version", "unsupported_catalog", "unsupported_recording_version"]
 const ERR_LINES := {
+	# An older server's refusal of anyone outside a duel's pair.
+	"duel_pair_only": ROOMS_API_5CC5F70801E3,
 	"turn_not_replayable": "That turn can't be played again.",
 	"friend_list_full": FRIEND_LIST_FULL,
 	"friend_list_full_peer": FRIEND_LIST_FULL_PEER,

@@ -240,6 +240,9 @@ static func on_board(owner: String, board: String) -> Array:
 	return found
 
 ## A time as players read it: minutes, seconds and tenths ("1:05.3").
+## Shown where there is no time: nothing was played, or nothing finished.
+const NO_TIME := "–"
+
 static func time_text(ticks: int) -> String:
 	var tenths := maxi(ticks, 0) * 10 / TICK_RATE
 	return "%d:%02d.%d" % [tenths / 600, (tenths / 10) % 60, tenths % 10]

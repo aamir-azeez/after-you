@@ -53,7 +53,7 @@ static func _row(person: Dictionary, add: Callable, view: Callable) -> Control:
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var picture := OutfitPicture.request_look(person.get("look", {}), func(_hash: String, drawn: Texture2D) -> void: if is_instance_valid(avatar): avatar.texture = drawn)
+	var picture := OutfitPicture.request_look(person.get("look", {}), OutfitPicture.show_on(avatar))
 	if picture != null: avatar.texture = picture
 	line.add_child(avatar)
 	var who := VBoxContainer.new()

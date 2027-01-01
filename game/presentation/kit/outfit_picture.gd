@@ -64,14 +64,25 @@ static func request(outfit: Variant, done: Callable) -> Texture2D:
 	if saved != null:
 		_keep(hash, saved)
 		return saved
-	Snapshots.request(SpiritPreview.PEACH, Outfit.from(outfit.ids), SIZE, SpiritPreview.REST_YAW, _drawn.bind(hash, done))
-	return null
+	# A pip drawn already this session comes back at once and never calls back.
+	var drawn := Snapshots.request(SpiritPreview.PEACH, Outfit.from(outfit.ids), SIZE, SpiritPreview.REST_YAW, _drawn.bind(hash, done))
+	if drawn != null: _drawn("", drawn, hash, Callable())
+	return drawn
 
 ## The picture of a look this phone already holds ({slot: id}, from a duel's or a room's reads, which carry
 ## no hash): kept and saved under a hash of the look, the same way. Null while it is drawn, then `done`.
 static func request_look(look: Variant, done: Callable) -> Texture2D:
 	var ids := Outfit.from(look)
 	return request({"h": Outfit.digest(ids).sha256_text().substr(0, 8), "ids": ids}, done)
+
+## The `done` that puts the picture on `avatar` (anything with a `texture`). It holds the avatar weakly, so a
+## page closed before the pip is drawn costs nothing and logs nothing.
+static func show_on(avatar: Object) -> Callable:
+	return _show.bind(weakref(avatar))
+
+static func _show(_hash: String, texture: Texture2D, avatar: WeakRef) -> void:
+	var shown: Object = avatar.get_ref()
+	if shown != null: shown.set("texture", texture)
 
 ## How many textures are kept in memory (tests).
 static func kept_count() -> int:

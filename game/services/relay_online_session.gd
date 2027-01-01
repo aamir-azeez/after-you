@@ -488,7 +488,8 @@ func invitation_code() -> String:
 	return verified_invitation(coordinator.snapshot(), _owner)
 
 static func verified_invitation(room: Dictionary, owner: String) -> String:
-	if room.get("api_version") != 2 or room.get("host_id") != owner or not room.get("invite_code") is String:
+	# A duel's room has no invitation to pass on: only its pair may join it.
+	if room.get("api_version") != 2 or room.get("host_id") != owner or room.get("duel") == true or not room.get("invite_code") is String:
 		return ""
 	var code: String = room.invite_code
 	var pattern := RegEx.new()

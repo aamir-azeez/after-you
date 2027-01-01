@@ -36,6 +36,7 @@ func _run() -> void:
 	RecordDownloads.dir_override = "user://test-records-%s" % Crypto.new().generate_random_bytes(6).hex_encode()
 	Connectivity.use_shared(Connectivity.new())
 	await _lands_whole()
+	await _asked_before_the_tree()
 	await _bad_files()
 	await _unreached_and_offline()
 	await _turns_and_one_at_a_time()
@@ -167,6 +168,19 @@ func _unreached_and_offline() -> void:
 	state.force(true)
 	for i in 3: await process_frame
 	_check(RecordDownloads.ready("snow_day"), "Back online it comes down")
+	await _done(node)
+
+## At boot the node is added a frame after it is made: an ask before that waits for the tree.
+func _asked_before_the_tree() -> void:
+	var node := _downloads()
+	root.remove_child(node)
+	node.ask("low_tide")
+	_check(asked.is_empty(), "No request starts outside the tree")
+	root.add_child(node)
+	for i in 30:
+		if RecordDownloads.ready("low_tide"): break
+		await process_frame
+	_check(asked == ["low_tide"] and RecordDownloads.ready("low_tide"), "It starts once in the tree")
 	await _done(node)
 
 func _turns_and_one_at_a_time() -> void:
