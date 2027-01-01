@@ -450,6 +450,8 @@ func begin_turn(chapter: String, stage: String) -> void:
 	_step_detunes.clear()
 	_turn_reunion = NO_PITCH
 	_held_cues.clear()
+	# A flourish still waiting its turn belongs to the stage being left.
+	if is_instance_valid(long_voice): _kill_fade(long_voice)
 	if place_changed:
 		_sync_loops()
 		_sync_music()
@@ -789,6 +791,8 @@ func _stop_effects(keep_cues: bool = false) -> void:
 			voice.stop()
 		if is_instance_valid(long_voice): long_voice.stop()
 		stop_talk()
+	# Nor does a waiting flourish outlast the screen.
+	if is_instance_valid(long_voice): _kill_fade(long_voice)
 	for voice in step_voices:
 		voice.stop()
 	if is_instance_valid(call_voice): call_voice.stop()
@@ -888,6 +892,10 @@ func _voice_cue(key: String, step: float, gain: float, bus: String) -> void:
 	var cue: Dictionary = SoundCues.CUES[key]
 	var long: bool = cue.get("voice", "") == "long"
 	var voice: AudioStreamPlayer = long_voice if long else voices[next_voice]
+	if cue.get("flourish", false) and voice.get_meta("whole", false) and voice.playing:
+		_voice_after(voice, key, step, gain, bus)
+		return
+	if long: voice.set_meta("whole", cue.get("whole", false))
 	voice.bus = str(_placing.bus) if _placing != null else bus
 	voice.stream = SoundCues.clip(cue)
 	voice.pitch_scale = semitones_to_pitch(step)
@@ -901,6 +909,16 @@ func _voice_cue(key: String, step: float, gain: float, bus: String) -> void:
 		voice.set_meta("fade", ends)
 	if not long:
 		next_voice = (next_voice + 1) % voices.size()
+
+## Sounds `key` once what `voice` is playing has ended. Anything else that takes
+## the voice first, or leaves the stage, drops it (_kill_fade).
+func _voice_after(voice: AudioStreamPlayer, key: String, step: float, gain: float, bus: String) -> void:
+	voice.set_meta("whole", false)
+	_kill_fade(voice)
+	var after := voice.create_tween()
+	after.tween_interval(maxf(0.0, voice.stream.get_length() - voice.get_playback_position()) / voice.pitch_scale)
+	after.tween_callback(_voice_cue.bind(key, step, gain, bus))
+	voice.set_meta("fade", after)
 
 # --- Placing: where on the listened camera's screen (SoundCues.PLACE) ---------
 

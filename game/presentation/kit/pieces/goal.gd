@@ -67,6 +67,7 @@ const GoalNeeds = preload("res://presentation/kit/goal_needs.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
 const Way = preload("res://services/ending_way.gd")
 const GoalStyles = preload("res://content/dressing/goal_styles.gd")
+const GoalStep = preload("res://services/goal_step.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 ## A goal whose radius is at least this (m) has the grown plate: two regular
 ## pad boards side by side, the whole squircle inside the goal's counted
@@ -152,6 +153,11 @@ var _at := 0.0
 var _ready_pose := false
 var _waited := 0.0
 var _still := false
+## Whether the style has a ready pose, where its stage's goal is (goal_step.gd
+## spot(), {} for a style without a move for one pip) and who stood on it.
+var _has_ready := false
+var _spot: Dictionary = {}
+var _step: Dictionary = {}
 ## Whether the goal shows lit (set_lit).
 var _lit := false
 ## Whether the plate shows something missing (present_missing).
@@ -290,7 +296,6 @@ func present_pips(players: Dictionary, immediate: bool = false) -> void:
 		var pad: RefCounted = pads[slot]
 		var on := _over(pad, players.get(slot))
 		if on == pad.held() and not immediate: continue
-		if on and not pad.held() and not immediate and not _lit: _play("one")
 		pad.set_held(on, immediate)
 		if not _missing: Parts.glow(pad.rim, Parts.LIGHT, 1.0 if on else 0.0)
 
@@ -300,7 +305,15 @@ func present(state: Dictionary, immediate: bool, reduced: bool) -> void:
 	present_pips(state.get("players", {}), immediate)
 	needs.present(state)
 	present_missing(state, reduced, immediate)
-	_present_ready(reduced)
+	_present_step(state, immediate)
+	if _has_ready: _present_ready(reduced)
+
+## The small move as a pip steps onto its half. A placement (a seek, a retry)
+## only remembers who stands there.
+func _present_step(state: Dictionary, immediate: bool) -> void:
+	if _spot.is_empty(): return
+	if immediate: _step.clear()
+	if not GoalStep.stepped(_spot, _step, state).is_empty() and not _lit: _play("one")
 
 ## How hard the missing red glows while lit, dim and steady (Reduce motion).
 const MISSING_LIT := 1.6
@@ -344,6 +357,7 @@ func add_needs(stage: Dictionary, item_style: Callable, piece_style: Callable = 
 	var own: Dictionary = Sets.row(style).get("goal", {})
 	var sign: Dictionary = {"at": _row.sign, "post": _row.post} if own.is_empty() else {"at": Vector3(0, float(own.sign), -float(own.get("sign_back", own.back))), "post": false}
 	needs.build(stage, root, sign.at, sign.post, item_style, piece_style)
+	if _moves.values().any(func(part: Dictionary) -> bool: return part.has("one")): _spot = GoalStep.spot(stage)
 
 ## The plate's top over the goal's floor while free (m).
 func _plate_top() -> float:
@@ -398,6 +412,7 @@ func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> 
 	style = goal_style
 	_row = GoalStyles.ROWS.get(goal_style, {})
 	_moves = _row.get("parts", {})
+	_has_ready = _moves.values().any(func(part: Dictionary) -> bool: return part.has("ready"))
 	_radius = radius_m
 	_foot_radius = base_radius(radius_m, goal_style)
 	_foot_extent = base_extent(radius_m, goal_style)
@@ -596,7 +611,13 @@ func _part(name: String) -> Array:
 ## The ready pose shows while a pip stands on its half, the goal is not lit and
 ## nothing else is missing.
 func _present_ready(reduced: bool) -> void:
-	var waiting := not _lit and pads.values().any(func(pad: RefCounted) -> bool: return pad.held()) and needs.needs.all(func(need: Dictionary) -> bool: return bool(need.met))
+	var waiting := false
+	if not _lit:
+		for slot: String in pads:
+			if pads[slot].held(): waiting = true
+		if waiting:
+			for need: Dictionary in needs.needs:
+				if not need.met: waiting = false
 	if waiting == _ready_pose and reduced == _still: return
 	_ready_pose = waiting
 	_still = reduced

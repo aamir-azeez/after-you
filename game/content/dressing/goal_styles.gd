@@ -12,8 +12,9 @@ extends RefCounted
 ##   sign:    where the need sign hangs (goal space); post: it needs its own post
 ##   stands:  what stands up from the floor (x, z rects, goal space)
 ##   marked:  its cradle carries the owner's mark
-##   cue:     the SoundCues cue as the goal lights (none: the shared sparkle)
-##   one:     the cue as one pip steps on its half (none: silent)
+##   cue:     the SoundCues noise as the goal lights, which the stage's flourish
+##            follows (none: the shared sparkle)
+##   one:     with a cue, the cue as one pip steps on its half
 ##   model:   its model file, once made: a still part "body" and one part for each
 ##            name in "parts" (but "plate", the two pads), painted by "colors"
 ##            {slot: Color}. Until the file is there the "temp" shapes stand in.
@@ -36,7 +37,7 @@ const CREAM := Color("fdeed2")
 const DARK := Color("4a4060")
 
 const ROWS := {
-	"bell": {"name": "CourtBell", "disc": 0.065, "sign": Vector3(0, 2.05, -0.12), "post": false, "cue": "bell_rung",
+	"bell": {"name": "CourtBell", "disc": 0.065, "sign": Vector3(0, 2.05, -0.12), "post": false,
 		"stands": [Rect2(-0.58, -0.29, 0.26, 0.26), Rect2(0.32, -0.29, 0.26, 0.26)]},
 	"harbour_lantern": {"name": "HarbourLanternGoal", "disc": 0.05, "sign": Vector3(0, 2.6, -0.85), "post": false, "marked": true,
 		"stands": [Rect2(-0.18, -1.03, 0.36, 0.36)]},
