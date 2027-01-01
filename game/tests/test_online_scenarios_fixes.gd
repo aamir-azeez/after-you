@@ -106,19 +106,21 @@ func _review_during_the_chat_check() -> void:
 	await h.step("host notices", func(): h.nudge(host))
 	var child: Node = host.child()
 	await h.step("host starts a turn", func(): await h.play_turn(host, 0.5))
-	await h.finish_turn(host)
-	# The check goes out after the turn is kept and before its review card is drawn.
+	# The check goes out while the turn still plays, so it is out as the turn ends.
 	host.api.faults.append({"path": "/v2/rooms/" + room, "kind": "hold"})
 	# Only now: the session's capability reads say what the harness server offers.
 	RoomsApi.chat_supported = true
 	child.journey._chat_room = false
 	child.journey._chat_probes = 0
 	child.journey._chat_probe_at = 0
-	child.mode = "play"
 	child._probe_chat_room()
-	child._show_review()
-	await h.frames(20)
+	await h.frames(2)
 	h.check(host.api.held == 1, "the chat check is out")
+	h.check(child.journey.save_draft(child.journey.draft()), "a draft is kept beside the chat check (%s)" % child.journey.last_error)
+	await h.finish_turn(host)
+	await h.frames(20)
+	h.check(host.api.held == 1, "the chat check is still out as the turn ends")
+	h.check(not child.journey.draft().is_empty(), "the ended turn is kept (%s)" % child.journey.last_error)
 	h.check(child.mode == "review" and host.button("save") == null, "Save turn waits for it (%s)" % child.mode)
 	host.api.release_held()
 	await h.frames(20)
