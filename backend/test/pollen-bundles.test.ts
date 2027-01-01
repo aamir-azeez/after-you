@@ -125,6 +125,9 @@ describe("what RevenueCat purchases count", () => {
     expect(await readBundles("P".repeat(22), vars(), endless)).toEqual({ ok: false, reason: "provider_incomplete_list" });
     expect(asked).toHaveLength(2 * 3);
     expect(asked.every(url => url.startsWith("https://api.revenuecat.com/v2/projects/"))).toBe(true);
+    // A later page that fails fails the whole read, so a claim never settles part of a list.
+    const broken = async (url: string) => url.includes("starting_after") ? { ok: false as const, reason: "provider_http_500" } : two(url);
+    expect(await readBundles("P".repeat(22), vars(), broken)).toEqual({ ok: false, reason: "provider_http_500" });
   });
   it("looks a moved purchase up by its Play order, whoever holds it, and acts only on the same purchase refunded", async () => {
     const ask: BundleAsk = { id: "rc_5", bundle: "pinch", order: "GPA.0000-rc_5" };
