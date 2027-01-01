@@ -64,13 +64,13 @@ static func rules_entry_hold(modal: Control, busy: bool) -> void:
 	if is_instance_valid(modal): RulesCard.hold(modal, busy, "PublicRulesAccept", PlayerCopy.PUBLIC_ACCEPT_JOIN)
 
 ## A stranger's card (board 6.3). `who`: {name, partner (your own partner), color
-## ("peach" or "mint"), look, over (the duel ended), friend_sent}. `actions`:
+## ("peach" or "mint"), drawn (the colour their pip was tapped in, when not `color`), look, over (the duel ended), friend_sent}. `actions`:
 ## {report, block, befriend, pick(face)} callables; each runs after the card closes,
 ## except pick, which only sets the default face of your next turn (see above).
 static func stranger(root: Control, who: Dictionary, _settings: Dictionary, actions: Dictionary) -> Control:
 	var modal := Modal.open(root, "PublicStrangerCard", str(who.get("name", "")), PlayerCopy.PUBLIC_CARD_PARTNER if who.get("partner", false) else PlayerCopy.PUBLIC_CARD_OTHER)
 	modal.widen(520.0)
-	var pip := Kit.pip(Vector2(44, 52), Kit.FIRST_PIP if who.get("color", "peach") == "peach" else Kit.SECOND_PIP, false, who.get("look", {}))
+	var pip := Kit.pip(Vector2(44, 52), Kit.FIRST_PIP if who.get("drawn", who.get("color", "peach")) == "peach" else Kit.SECOND_PIP, false, who.get("look", {}))
 	modal.header.add_child(pip)
 	modal.header.move_child(pip, 0)
 	modal.content.add_child(_faces("peach" if who.get("color", "peach") == "mint" else "mint", actions.get("pick", Callable())))

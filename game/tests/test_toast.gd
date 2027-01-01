@@ -2,6 +2,7 @@ extends "res://tests/test_friends_navigation.gd"
 ## The pop-up (presentation/toast.gd): its queue, Reduce motion, safe area
 ## and layer, and Friends news through it: no View on Friends, View elsewhere,
 ## and a View that waits while play is in the way.
+const ExpiredGames = preload("res://services/expired_games.gd")
 const Toast = preload("res://presentation/toast.gd")
 const Copy = preload("res://presentation/player_copy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -265,6 +266,20 @@ func _in_app() -> void:
 	for _i in 3: await process_frame
 	_check(_friend_reads(api) == reads + 1,"A second hint waits for the list's own floor")
 	await _screens(app)
+	# The duel toasts' New duel with Duels already up goes to the flow's own start.
+	var open_duels := OpenDuels.new(app)
+	var real_duels: Node = app.duels_flow
+	app.duels_flow = open_duels
+	app.toast.dismiss()
+	app._show_home()
+	await process_frame
+	app._show_expired_game(ExpiredGames.OTHER_GAVE_UP, {"about": "d".repeat(32)})
+	ToastSpot.tick(ToastSpot.PAUSE_SEC + 0.1)
+	app.toast._action.pressed.emit()
+	await process_frame
+	_check(open_duels.started == 1, "New duel with Duels up starts one: %d" % open_duels.started)
+	app.duels_flow = real_duels
+	open_duels.free()
 	var screen: Viewport = app.get_viewport()
 	_check(ToastSpot.free_part(screen) == Callable(app._home_island_area), "Main gives the spot its free part")
 	app.queue_free()
@@ -274,6 +289,12 @@ func _in_app() -> void:
 	await process_frame
 	for suffix: String in ["", ".tmp", ".backup"]:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(path+suffix)
+
+## The Duels flow while its screen is up, recording the toast button's taps.
+class OpenDuels extends "res://presentation/duels/duels_flow.gd":
+	var started := 0
+	func is_open() -> bool: return true
+	func start_new() -> void: started += 1
 
 func _friend_reads(api: FakeApi) -> int:
 	return api.calls.filter(func(call: Dictionary) -> bool: return call.path == "/v1/friends" and call.method == HTTPClient.METHOD_GET).size()

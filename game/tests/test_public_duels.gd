@@ -24,6 +24,7 @@ const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
 const BlockPopup = preload("res://presentation/block_popup.gd")
+const Kit = preload("res://presentation/duels/duel_kit.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
@@ -50,6 +51,10 @@ func _check(condition: bool, message: String) -> void:
 	if not condition:
 		failures += 1
 		push_error(message)
+
+class StubFlow extends RefCounted:
+	var host: Node
+	func _name_of(_id: Variant) -> String: return ""
 
 func _settle() -> void:
 	for i in range(4): await process_frame
@@ -333,6 +338,20 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	await _settle()
 	_check(stranger.find_child("PublicReport", true, false) != null and stranger.find_child("PublicBlock", true, false) != null and stranger.find_child("PublicAddFriend", true, false) == null, "%s: a running duel's stranger card has Report and Block, no Add friend" % name)
 	_check(stranger.find_child("PublicStrangerFaces", true, false) != null and stranger.find_children("Face_*", "Button", true, false).size() == 8, "%s: the Reactions grid sits inside the card" % name)
+	stranger.close()
+	await _settle()
+	# You in slot 1: your partner is drawn second, in green, and their card's pip is green too.
+	var second := _public_view()
+	second.sides[0].members = [null, ME]
+	second.sides[0].seats = [{"open": false, "you": false, "label": "Kite"}, {"open": false, "you": true, "label": null}]
+	var stub := StubFlow.new()
+	stub.host = Node.new()
+	PublicFlow.new(stub).stranger(duel, DuelsClient.valid_view(second), 0, 0)
+	await _settle()
+	stranger = duel.root.find_child("PublicStrangerCard", true, false)
+	var pips: Array = stranger.find_children("PipAvatar*", "", true, false) if stranger != null else []
+	_check(not pips.is_empty() and pips[0]._color == Kit.SECOND_PIP, "%s: your partner's card wears the colour they are drawn in" % name)
+	stub.host.free()
 	stranger.close()
 	actions["befriend"] = func() -> void: pass
 	var blocks := [0]

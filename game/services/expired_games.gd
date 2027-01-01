@@ -37,6 +37,9 @@ const QUEUE_ROOM_LEFT := "queue_room_left"
 const PARTNER_GAVE_UP := "partner_gave_up"
 ## Not expired but told the same once: the other pair gave up, so the duel is won. The line is the result page's own.
 const OTHER_GAVE_UP := "other_gave_up"
+## The cases a duel's result page says in its own line: their toast carries the duel id (`extra.about`), so
+## the page can take it back.
+const GIVE_UPS := [PARTNER_GAVE_UP, OTHER_GAVE_UP]
 ## Not a case to tell: the Match found popup was shown for this match (keep and seen only).
 const MATCH_SHOWN := "match_shown"
 const KINDS := [CHALLENGE_MINE, CHALLENGE_THEIRS, DUEL_STALLED, DUEL_NOBODY, QUEUE_DUEL, QUEUE_FRIEND, INVITE, QUEUE_ROOM, QUEUE_ROOM_LEFT, PARTNER_GAVE_UP, OTHER_GAVE_UP]
@@ -91,7 +94,7 @@ static func words(kind: String, extra: Dictionary = {}) -> Dictionary:
 static func note(owner: String, kind: String, id: String, extra: Dictionary = {}, path: String = PATH) -> bool:
 	if owner.is_empty() or id.is_empty() or not kind in KINDS or not listener.is_valid() or seen(owner, kind, id, path): return false
 	keep(owner, kind, id, path)
-	listener.call(kind, extra)
+	listener.call(kind, extra.merged({"about": id}) if kind in GIVE_UPS else extra)
 	return true
 
 ## Remembers that game `id` of case `kind` was shown to `owner`, in the same seen file (capped, atomic).
@@ -109,10 +112,24 @@ static func keep(owner: String, kind: String, id: String, path: String = PATH) -
 	AtomicFile.write_text(path, JSON.stringify(held))
 
 ## A duel view read from the lobby: tells its expiry when it has one, and returns whether it did.
-## The case follows the server's own word: a challenge nobody answered (`status` expired; `mine` 0 sent it),
-## or a duel that ended with no result because nobody played (reason stalled) or nobody joined.
 static func tell_duel(owner: String, view: Dictionary, path: String = PATH) -> bool:
 	if not fresh(int(view.get("updated_ms", 0))): return false
+	var kind := case_of(owner, view)
+	var extra := {}
+	if kind == PARTNER_GAVE_UP and name_of.is_valid(): extra.line = DuelModel.partner_gave_up_line(view, owner, name_of)
+	if kind == OTHER_GAVE_UP and name_of.is_valid(): extra.line = DuelModel.result_line(view, name_of, owner)
+	return not kind.is_empty() and note(owner, kind, str(view.get("duel_id", "")), extra, path)
+
+## The duel's result page is up and says how it ended: a give-up counts as told. True when it is one.
+static func told_by_result(owner: String, view: Dictionary, path: String = PATH) -> bool:
+	var kind := case_of(owner, view)
+	if not kind in GIVE_UPS: return false
+	keep(owner, kind, str(view.get("duel_id", "")), path)
+	return true
+
+## The case follows the server's own word: a challenge nobody answered (`status` expired; `mine` 0 sent it),
+## or a duel that ended with no result because nobody played (reason stalled) or nobody joined.
+static func case_of(owner: String, view: Dictionary) -> String:
 	var kind := ""
 	if view.get("status") == "expired": kind = CHALLENGE_MINE if int(view.get("mine", 0)) == 0 else CHALLENGE_THEIRS
 	elif view.get("status") == "decided" and view.get("sides") is Array and DuelModel.gave_up_by(view, int(view.get("mine", 0)), owner) == "partner": kind = PARTNER_GAVE_UP
@@ -121,7 +138,4 @@ static func tell_duel(owner: String, view: Dictionary, path: String = PATH) -> b
 		match view.result.get("reason"):
 			"stalled": kind = DUEL_STALLED
 			"nobody_joined": kind = DUEL_NOBODY
-	var extra := {}
-	if kind == PARTNER_GAVE_UP and name_of.is_valid(): extra.line = DuelModel.partner_gave_up_line(view, owner, name_of)
-	if kind == OTHER_GAVE_UP and name_of.is_valid(): extra.line = DuelModel.result_line(view, name_of, owner)
-	return not kind.is_empty() and note(owner, kind, str(view.get("duel_id", "")), extra, path)
+	return kind

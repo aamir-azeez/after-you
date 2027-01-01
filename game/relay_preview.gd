@@ -942,7 +942,8 @@ func watch_replays(whole: bool) -> void:
 
 ## Called as a room card is drawn.
 func _watch_if_asked() -> void:
-	if not _watch_asked or mode not in ["complete", "ready", "online_waiting"] or (_watch_whole and mode != "complete") or _pairs().is_empty(): return
+	# Away, it waits: nobody tapped, so the app is not known to be in front (_play_replays).
+	if backgrounded or not _watch_asked or mode not in ["complete", "ready", "online_waiting"] or (_watch_whole and mode != "complete") or _pairs().is_empty(): return
 	_watch_asked = false
 	_play_replays()
 
@@ -4452,6 +4453,7 @@ func _notification(what: int) -> void:
 		backgrounded = false
 		if online_session != null and was_backgrounded:
 			online_refresh_queued = true
+		_watch_if_asked.call_deferred()
 		if is_instance_valid(soundscape):
 			soundscape.set_backgrounded(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:

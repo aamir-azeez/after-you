@@ -16,6 +16,7 @@ const Typed = preload("res://services/typed_values.gd")
 const PublicClient = preload("res://services/public_duels_client.gd")
 const DuelModel = preload("res://services/duel_model.gd")
 const Sheets = preload("res://presentation/duels/public_sheets.gd")
+const DuelKit = preload("res://presentation/duels/duel_kit.gd")
 const BlockPopup = preload("res://presentation/block_popup.gd")
 const ReportPopup = preload("res://presentation/report_popup.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
@@ -236,7 +237,9 @@ func stranger(page: CanvasLayer, view: Dictionary, index: int, slot: int) -> voi
 		"block": func() -> void: page.hold_modal(BlockPopup.open(page, name, func() -> void: _block(page, view, seat), Callable(), block_note(partner, name), false).modal),
 	}
 	if over: actions["befriend"] = func() -> void: _befriend(view, seat)
-	var who := {"name": name, "partner": partner, "color": "peach" if slot == 0 else "mint", "look": DuelModel.looks(view, index)[slot], "over": over,
+	var who := {"name": name, "partner": partner, "color": "peach" if slot == 0 else "mint",
+		# The card's own pip wears the colour it was tapped in (the pair's draw order).
+		"drawn": "peach" if DuelKit.pair_order(1 if DuelModel.seat(view, index, 1).get("you", false) else 0)[0] == slot else "mint", "look": DuelModel.looks(view, index)[slot], "over": over,
 		"friend_sent": _befriended.has("%s|%d" % [view.duel_id, seat]), "duel_id": view.duel_id}
 	var settings: Dictionary = host().settings_flow.show_settings() if "settings_flow" in host() and host().settings_flow != null else {}
 	page.hold_modal(Sheets.stranger(page.root, who, settings, actions))

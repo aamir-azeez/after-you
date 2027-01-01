@@ -182,9 +182,16 @@ func _ready() -> void:
 ## Shows `line` in its turn. `icon` is a picture (friend news) or a currency's name
 ## (CurrencyMark.FRUITS, CurrencyMark.POLLEN) for its mark. `action_text` with
 ## `action` adds a button that closes the pop-up and runs `action` through
-## when_free with `ready`.
-func post(line: String, icon: Variant = null, action_text: String = "", action: Callable = Callable(), ready: Callable = Callable(), decline: Callable = Callable(), decline_text: String = "") -> void:
-	_post(ToastSpot.NORMAL, {"text": line, "icon": icon, "action_text": action_text if action.is_valid() else "", "action": action, "ready": ready, "decline": decline if action.is_valid() else Callable(), "decline_text": decline_text, "left": SHOW_SEC, "total": SHOW_SEC})
+## when_free with `ready`. `about` names what the line is about, for drop().
+func post(line: String, icon: Variant = null, action_text: String = "", action: Callable = Callable(), ready: Callable = Callable(), decline: Callable = Callable(), decline_text: String = "", about: String = "") -> void:
+	_post(ToastSpot.NORMAL, {"text": line, "icon": icon, "action_text": action_text if action.is_valid() else "", "action": action, "ready": ready, "decline": decline if action.is_valid() else Callable(), "decline_text": decline_text, "about": about, "left": SHOW_SEC, "total": SHOW_SEC})
+
+## Takes back the lines about `about`, showing or waiting: another surface says it now.
+func drop(about: String) -> void:
+	if about.is_empty(): return
+	for ticket: Dictionary in ToastSpot.waiting(card):
+		if ticket.entry.get("about", "") == about: ToastSpot.unqueue(ticket)
+	if showing() and _current.get("about", "") == about: _close()
 
 ## Why a tap was refused: shown at once, as it is only useful right then.
 ## `kept`: a purchase's result, which a newer answer interrupts but never drops.

@@ -87,6 +87,8 @@ static var _public_read := false
 ## ({label, friend}: a stranger's shown name, or the id of a partner this player knows), by room.
 static var _public_duels: Dictionary = {}
 static var _room_partners: Dictionary = {}
+## The duel each room made here this launch was made for, until a lobby read names the room itself.
+static var _room_duels: Dictionary = {}
 
 ## One client per signed-in player, so the pages, Home and Your rooms share it.
 static func shared(api: Node, owner: String) -> RefCounted:
@@ -315,6 +317,7 @@ static func room_partner(room_id: String) -> Dictionary:
 ## hides it from the start (the Duel tag and the list filter read room_kind).
 static func note_duel_room(duel_id: String, room_id: String) -> void:
 	if _shared == null or not Typed.valid_id(room_id): return
+	_room_duels[room_id] = duel_id
 	var kind := "public" if _public_duels.has(duel_id) else ""
 	for view: Variant in _shared._lobby.get("duels", []):
 		if not view is Dictionary or view.get("duel_id") != duel_id: continue
@@ -327,13 +330,19 @@ static func note_duel_room(duel_id: String, room_id: String) -> void:
 	_shared._saved.rooms = rooms
 	_shared._save()
 
-## {id, personality}: your duel partner as the latest lobby names them, for the room of a friend's or a ghost race's
-## duel, which names nobody until they join. {} for any other room (a public duel's is room_partner's).
+## {id, personality}: your partner in the room's own duel, as the latest lobby has it, for the room of a friend's or a
+## ghost race's duel, which names nobody until they join. The party may have changed since, so its personality counts
+## only while it is still that player's. {} for any other room (a public duel's is room_partner's).
 static func room_teammate(room_id: String) -> Dictionary:
 	if _shared == null or not _shared.room_kind(room_id) in ["friend", "ghost"]: return {}
-	var party: Dictionary = _shared._lobby.get("party", {})
-	var partner: Variant = party.get("partner")
-	return {"id": partner, "personality": party.get("partner_personality")} if partner is String else {}
+	for view: Dictionary in _shared._lobby.get("duels", []):
+		var own: Dictionary = view.sides[view.mine]
+		if view.duel_id != _room_duels.get(room_id) and own.get("room_id") != room_id: continue
+		var party: Dictionary = _shared._lobby.get("party", {})
+		for member: Variant in own.members:
+			if member is String and member != _shared._owner:
+				return {"id": member, "personality": party.get("partner_personality") if party.get("partner") == member else null}
+	return {}
 
 ## Whether `room_id` is a public duel's room as the signed-in player's client knows it
 ## (services/partner_friends.gd, the photo card): its partner is a stand-in, never a friend.

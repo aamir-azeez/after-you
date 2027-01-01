@@ -2029,13 +2029,15 @@ func _show_duels(report: Callable = Callable()) -> void:
 
 ## A game ran out of time (services/expired_games.gd): the shared toast with its case line and one button going to
 ## where the player starts the next one, Duels for a duel, the rooms page for a friend queue or a room invite.
+## With Duels already up, the button closes what is over the lobby and starts a duel there.
 ## Several at once wait their turn in the toast's queue. The button runs once nothing is playing (Toast.when_free).
 func _show_expired_game(kind: String, extra: Dictionary) -> void:
 	var to_rooms: bool = kind in [ExpiredGames.QUEUE_FRIEND, ExpiredGames.INVITE]
 	var words := ExpiredGames.words(kind, extra)
 	toast.post(words.line, Toast.CLOCK_ICON, words.go, func() -> void:
 		if to_rooms: room_hub_flow.show_rooms()
-		else: _show_duels(), func() -> bool: return not in_play() and not identity_busy and _top_modal() == null)
+		elif duels_flow.is_open(): duels_flow.start_new()
+		else: _show_duels(), func() -> bool: return not in_play() and not identity_busy and _top_modal() == null, Callable(), "", str(extra.get("about", "")))
 
 func _show_friends(report: Callable = Callable(), platform: bool = true, overview_host: bool = false) -> void:
 	if _online_gated(): return

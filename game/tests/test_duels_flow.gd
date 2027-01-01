@@ -24,6 +24,7 @@ const Index = preload("res://content/chapters/index.gd")
 const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
 const DuelModel = preload("res://services/duel_model.gd")
+const Toast = preload("res://presentation/toast.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
@@ -191,6 +192,7 @@ class FakeMain extends Node:
 	var unlocks := {}
 	var duels_flow: Node
 	var relay_child: Node
+	var toast: CanvasLayer
 	## The room hub opened, and the rooms entered.
 	var hubs := 0
 	var hub_notices: Array = []
@@ -1511,7 +1513,7 @@ func _frames(count: int) -> void:
 	for index in range(count): await process_frame
 
 func _clear() -> void:
-	for candidate: String in [Client.SAVE_PATH, Client.SAVE_PATH + ".tmp", Client.SAVE_PATH + ".bak"]:
+	for candidate: String in [Client.SAVE_PATH, Client.SAVE_PATH + ".tmp", Client.SAVE_PATH + ".bak", ExpiredGames.PATH, ExpiredGames.PATH + ".bak"]:
 		if FileAccess.file_exists(candidate): DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
 
 ## The other pair gives up: this pair has won, is told at once and stops playing. And a duel's room before the partner
@@ -1590,5 +1592,72 @@ func _other_pair(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	_check(preview._partner_personality() == "grumbly", "the room's own word comes first")
 	var other := {"room_id": "Z".repeat(22), "player_slot": "p0", "host_id": ME, "guest_id": null}
 	_check(preview._waiting_partner_name(other) == "", "a room of no duel still names nobody")
+	# The party changed since (leaving it ends no duel): the room still names its own duel's member.
+	quiet.partner_personality = null
+	api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": FINN, "intact": true, "invites_in": [], "invite_out": null, "partner_personality": "grumbly"}, "duels": [quiet_view]}}
+	await flow.client().lobby()
+	_check(preview._waiting_partner_name(quiet.value) == "Maya" and preview._partner_personality() == null, "after a party change: '%s' %s" % [preview._waiting_partner_name(quiet.value), preview._partner_personality()])
 	preview.free()
+	# A lobby read that keeps failing: later list reads add none to the retry pacing.
+	flow.client()._lobby = {}
+	api.replies.erase("GET /v1/duels")
+	api.requests.clear()
+	var listed := [{"room_id": room, "status": "your_turn"}]
+	flow.hear_listed(listed)
+	await _frames(3)
+	flow.hear_listed(listed)
+	await _frames(3)
+	_check(api.requests.size() == 1, "one read while its retry is owed: %s" % [api.requests])
+	flow._over_due = 0
+	flow._retry_over(Time.get_ticks_msec())
+	await _frames(3)
+	flow.hear_listed(listed)
+	await _frames(3)
+	_check(api.requests.size() == 2, "the retry is the owed one, and a list read adds none: %s" % [api.requests])
+	flow._over_owed = false
+	flow._over_tries = 0
+	await _toasts_and_results(main, api, flow, made, lobby, answers)
 	ExpiredGames.listener = listener
+
+## A result page says a give-up itself, so that toast is taken back or never posted; and the toast's New duel button,
+## with Duels up, closes what is over the lobby and starts a duel.
+func _toasts_and_results(main: FakeMain, api: FakeApi, flow: Node, made: Callable, lobby: Callable, answers: Callable) -> void:
+	var toast := Toast.new()
+	main.add_child(toast)
+	main.toast = toast
+	ExpiredGames.listener = func(kind: String, extra: Dictionary) -> void:
+		var words := ExpiredGames.words(kind, extra)
+		toast.post(words.line, null, words.go, func() -> void: pass, Callable(), Callable(), "", str(extra.get("about", "")))
+	var won := func(duel_id: String) -> Dictionary:
+		var view: Dictionary = made.call({}, "decided")
+		view.duel_id = duel_id
+		view.sides[1].merge({"left": true, "gave_up_by": 0}, true)
+		view.result = {"outcome": "won", "reason": "left", "margin_ticks": null}
+		return view
+	api.replies.erase("GET /v1/duels/%s/%s" % [BOARD, DUEL])
+	flow.open()
+	await _frames(4)
+	await lobby.call(won.call("a".repeat(32)))
+	_check(toast.showing(), "on the lobby the other pair's give-up is told")
+	flow._open_result(Client.valid_view(won.call("a".repeat(32))))
+	await _frames(3)
+	_check(not toast.showing() and toast.waiting_lines().is_empty(), "its result takes the toast back")
+	flow.screen.overlay().close()
+	await _frames(3)
+	flow._open_result(Client.valid_view(won.call("b".repeat(32))))
+	await _frames(3)
+	await lobby.call(won.call("b".repeat(32)))
+	_check(not toast.showing() and toast.waiting_lines().is_empty(), "with the result up it is never posted: %s" % toast.text)
+	flow.start_new()
+	await _frames(3)
+	_check(LazyScripts.is_a(flow.screen.overlay(), Flow.CHALLENGE_PAGE_PATH), "New duel over a result: %s" % [flow.screen.overlay()])
+	flow.screen.overlay().close()
+	await _frames(3)
+	flow.start_new()
+	await _frames(3)
+	_check(LazyScripts.is_a(flow.screen.overlay(), Flow.CHALLENGE_PAGE_PATH), "New duel on the bare lobby")
+	flow.close()
+	await _frames(2)
+	toast.dismiss()
+	main.toast = null
+	toast.queue_free()

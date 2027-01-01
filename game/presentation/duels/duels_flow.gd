@@ -347,6 +347,14 @@ func open() -> void:
 	energy().opened()
 	_refresh()
 
+## The shared toast's button while Duels is up (Main._show_expired_game): what is over the lobby closes and a duel
+## is started the lobby's own way.
+func start_new() -> void:
+	if not _reading() or _offline(): return
+	var overlay: CanvasLayer = screen.overlay()
+	if overlay != null: overlay.close()
+	_start()
+
 ## Closes Duels for a screen Main shows instead; Main sets its mode first.
 func close() -> void:
 	if not is_open(): return
@@ -566,8 +574,9 @@ func hear_over(duel_id: String) -> void:
 
 ## The room list as just read (notification_flow.gd). After a restart no lobby is kept, so a duel that ended while the
 ## app was closed would stay "your turn" until Duels is opened: a duel's room still listed as going asks once.
+## After a failed read _retry_over paces the tries, so a later list read starts none of its own.
 func hear_listed(rooms: Array) -> void:
-	if not supported() or _reading() or not client().last_lobby().is_empty(): return
+	if not supported() or _reading() or not client().last_lobby().is_empty() or _over_tries > 0: return
 	if rooms.any(func(room: Dictionary) -> bool: return str(room.get("status", "")) in ["your_turn", "waiting_for_their_turn", "waiting_for_friend"] and not room_kind(str(room.get("room_id", ""))).is_empty()): _ask_over("", "")
 
 ## A room just opened (Main._enter_online_relay). A duel's room asks about its own duel, kept lobby or not: it may
@@ -642,7 +651,8 @@ func _retry_over(now: int) -> void:
 	if not _over_owed or now < _over_due or not _in_front or host.application_backgrounded: return
 	_over_owed = false
 	var room_id := _open_duel_room()
-	if not room_id.is_empty() or duel_going(): _ask_over("", room_id)
+	# With no lobby kept (a restarted app) nothing says no duel is going: the owed read is still due.
+	if not room_id.is_empty() or duel_going() or client().last_lobby().is_empty(): _ask_over("", room_id)
 
 ## A duel a give-up ended, this side's or the other pair's: told in the shared toast (once: services/expired_games.gd),
 ## and the duel's room, when it is the one open, stops waiting and closes into the result.
@@ -1091,6 +1101,7 @@ func _open_result(view: Dictionary) -> void:
 	page.xp_scope = host._names_scope() if host.has_method("_names_scope") else {}
 	page.xp_motion = {"reduced": _reduced_motion(), "on_level": func() -> void: Soundscape.play_on(host, "ui_level_up")}
 	page.view = view
+	_result_says(view)
 	page.watch_requested.connect(func(next: Dictionary, control: Control) -> void: _play(next, true))
 	page.notice.connect(func(text: String, _news: bool) -> void: host._toast(text))
 	page.their_run_requested.connect(func(next: Dictionary, _control: Control) -> void: _watch_theirs(page, next))
@@ -1107,6 +1118,7 @@ func _open_result(view: Dictionary) -> void:
 		_stamp_result(page)
 		return
 	page.held = answer.get("held", {})
+	_result_says(answer.duel)
 	page.show_result(answer.duel, answer.get("pay", {}), answer.get("win_bonus", {}))
 	_stamp_result(page)
 	# A win rings once, the first time its result opens on this phone, as a leaderboard celebration shows once.
@@ -1114,6 +1126,12 @@ func _open_result(view: Dictionary) -> void:
 	if cue.is_empty() or not client().bell_due(answer.duel): return
 	client().mark_rung(str(answer.duel.duel_id))
 	Soundscape.play_on(host, cue)
+
+## The result page says a give-up under its own cards, so the toast that says the same is taken back or never shown.
+func _result_says(view: Dictionary) -> void:
+	if not ExpiredGames.told_by_result(str(host.api.player_id), view): return
+	var toast: Variant = host.get("toast")
+	if toast != null: toast.drop(str(view.duel_id))
 
 ## A duel's result is a finish card for a pair that finished the level, won or lost, also for the one who was away for
 ## its closing turn and never opens the room again. A pair that gave up or ran out of time finished nothing.

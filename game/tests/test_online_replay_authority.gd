@@ -89,6 +89,17 @@ func _finished_room() -> void:
 	await process_frame
 	await process_frame
 	_check(preview.mode == "replay" and preview.replay_pair_index == 0,"Watch replay starts the replays by itself: %s" % preview.mode)
+	# Away, nobody tapped: the replay waits for the app to be in front again.
+	preview._show_completed()
+	preview.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	preview.watch_replays(true)
+	await process_frame
+	await process_frame
+	_check(preview.backgrounded and preview.mode == "complete","Away it neither starts nor counts as in front: %s" % preview.mode)
+	preview.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await process_frame
+	await process_frame
+	_check(preview.mode == "replay" and preview.replay_pair_index == 0,"Back in front it starts: %s" % preview.mode)
 	preview.duel_ended(preview._room_id())
 	_check(not preview._duel_over and not preview._leaving,"A finished room is not closed by its duel ending")
 	await _dispose(c)
