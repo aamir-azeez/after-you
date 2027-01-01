@@ -1183,7 +1183,7 @@ func _add_solo_waiting_line() -> void:
 	if scope.is_empty() or not wallet.clear_waiting(str(scope.server), str(scope.owner), level): return
 	var label := Label.new()
 	label.name = "SoloXpWaiting"
-	label.text = ("XP and Pollen saved. " if wallet.first_clear_waiting(str(scope.server), str(scope.owner), level) else "Saved. ") + "It counts when you are online."
+	label.text = PlayerCopy.SOLO_FIRST_CLEAR_WAITING if wallet.first_clear_waiting(str(scope.server), str(scope.owner), level) else PlayerCopy.SOLO_REPEAT_WAITING
 	var fish: int = wallet.fish_waiting(str(scope.server), str(scope.owner), "solo:%s:%s" % [level, _finish_id])
 	if fish > 0: label.text += "\n" + PlayerCopy.SOLO_FISH_WAITING % PollenMoney.grouped(fish)
 	label.add_theme_color_override("font_color", MUTED)

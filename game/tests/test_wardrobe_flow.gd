@@ -257,6 +257,7 @@ func _run() -> void:
 	await _every_tab()
 	await _fits_every_screen()
 	await _orchard_confirm()
+	await _confirm_notes()
 	await _orchard_short()
 	await _orchard_blocked_and_refused()
 	await _records_listing()
@@ -1372,6 +1373,18 @@ func _orchard_confirm() -> void:
 	_check(t.fake.sent.back().path == "/v1/pollen" and t.flow.model().sets.size() == 1 and t.flow.model().sets[0].price == 390, "Then one read brings the set's new cost from the server: 390 for the eight left")
 	_check("apple_hood" in t.store.view(SERVER, ME).items and t.fruits.balance(SERVER, ME) == 51 and t.flow.model().balance == 24000 and PlayerCopy.WARDROBE_BOUGHT % "Apple hood" in t.host.toasts, "Owned, 51 Fruits left, the Pollen untouched, and the player is told")
 	_check(_texts(t.host.overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_WEAR], "The Apple hood now offers Wear")
+	t.host.queue_free()
+	await _frames(2)
+
+## A reaction slot's card says what it is for, not that it is a look; a record's says neither.
+func _confirm_notes() -> void:
+	var t := await _orchard_setup([], 101, true, false, {}, true)
+	t.flow.set_kind(t.flow.REACTIONS)
+	t.flow._open_card(t.flow._entry("reaction_slot_5"), false)
+	var words := _texts(t.host.ui.find_child("WardrobeConfirm", true, false))
+	_check("There's room for one you left out." in words and not PlayerCopy.WARDROBE_CONFIRM_NOTE in words, "A reaction slot's card has its own line: " + str(words))
+	var sheets := preload("res://presentation/wardrobe_sheets.gd")
+	_check(sheets.note_of("record").is_empty() and sheets.note_of("hat") == PlayerCopy.WARDROBE_CONFIRM_NOTE, "A record gets no looks line, a hat keeps it")
 	t.host.queue_free()
 	await _frames(2)
 

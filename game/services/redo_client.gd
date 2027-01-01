@@ -13,7 +13,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const OVER := "over_"
 const OVER_ACTIONS := ["over_request", "over_decline", "over_cancel", "over_accept"]
 ## Refusals that settle a request for good: the pending one is dropped, as for a changed source.
-const SETTLED := ["redo_source_changed","redo_request_missing","stale_revision","room_not_found","room_deleted","player_blocked","redo_request_pending","start_over_unavailable","nothing_to_fork","room_history_full","room_member_left","wrong_redo_player"]
+const SETTLED := ["redo_source_changed","redo_request_missing","stale_revision","room_not_found","room_deleted","player_blocked","redo_request_pending","start_over_unavailable","nothing_to_fork","room_history_full","turn_not_replayable","room_member_left","wrong_redo_player"]
 
 ## refresh()'s code when the room's redo state names a later room position than this phone holds.
 const ROOM_MOVED := "redo_room_moved"
