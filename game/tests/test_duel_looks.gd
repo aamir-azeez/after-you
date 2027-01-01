@@ -161,7 +161,7 @@ func _pages() -> void:
 	var party: Node = lobby.find_child("DuelsPartyButton", true, false).get_parent()
 	_check(_worn(party) == [MINE, MAYA_LOOK], "Your party: your pip in your look and your partner's in theirs: %s" % [_worn(party)])
 	var tile: Node = lobby.find_child("DuelsTiles", true, false).get_child(0)
-	_check(_worn(tile) == [MAYA_LOOK, MINE, FINN_LOOK, NOOR_LOOK], "a tile dresses both pairs, you in your own look in your own seat: %s" % [_worn(tile)])
+	_check(_worn(tile) == [MINE, MAYA_LOOK, FINN_LOOK, NOOR_LOOK], "a tile dresses both pairs, yours first in your own look: %s" % [_worn(tile)])
 	var open: Node = lobby.find_child("DuelsOpenList", true, false)
 	_check(_worn(open) == [FINN_LOOK, NOOR_LOOK], "a challenge to you shows the other pair in their looks: %s" % [_worn(open)])
 	# The duel page: both side cards and the pair beside your card.
@@ -171,7 +171,9 @@ func _pages() -> void:
 	page.view = view
 	lobby.open_overlay(page)
 	await process_frame
-	_check(_worn(page.find_child("DuelSide0", true, false)) == [MAYA_LOOK, MINE] and _worn(page.find_child("DuelSide1", true, false)) == [FINN_LOOK, NOOR_LOOK], "the duel page dresses every pip on both side cards")
+	_check(_worn(page.find_child("DuelSide0", true, false)) == [MINE, MAYA_LOOK] and _worn(page.find_child("DuelSide1", true, false)) == [FINN_LOOK, NOOR_LOOK], "the duel page dresses every pip on both side cards")
+	var drawn: Array = page.find_child("DuelSide0", true, false).find_children("*", "", true, false).filter(func(child: Node) -> bool: return child is PipAvatar).map(func(pip: PipAvatar) -> Color: return OwnLook.color() if pip.own else pip._color)
+	_check(drawn.size() == 2 and drawn[0] != drawn[1], "sitting second, the duel page's own side is never two alike: %s" % [drawn])
 	var cards: Array = _worn(page)
 	_check(cards.count(MINE) == 2 and cards.count(MAYA_LOOK) == 2 and not cards.has({"hat": "lantern"}), "and your own pair beside your card: %s" % [cards])
 	page.close()
@@ -184,7 +186,7 @@ func _pages() -> void:
 	result.view = race
 	lobby.open_overlay(result)
 	await process_frame
-	_check(_worn(result.find_child("ResultSide0", true, false)) == [MAYA_LOOK, MINE] and _worn(result.find_child("ResultSide1", true, false)) == [NOOR_LOOK, {}], "the result page dresses your pair and the recorded run's: %s" % [_worn(result)])
+	_check(_worn(result.find_child("ResultSide0", true, false)) == [MINE, MAYA_LOOK] and _worn(result.find_child("ResultSide1", true, false)) == [NOOR_LOOK, {}], "the result page dresses your pair and the recorded run's: %s" % [_worn(result)])
 	result.close()
 	# The party page: your slot and your partner's.
 	var party_page := PartyPage.new()

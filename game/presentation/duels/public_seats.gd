@@ -11,7 +11,7 @@ const DuelModel = preload("res://services/duel_model.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 ## One seat: {you, look} plus `name` (the words under it). A seat that is this
-## player's is their own pip. `slot` picks the pip colour.
+## player's is their own pip. `slot`, where it is drawn in the pair, picks the pip colour.
 ## With `tap`, the seat is a flat button that calls tap(). Without `named`, no words under it (a lobby tile).
 static func seat(held: Dictionary, slot: int, edge: float, tap: Callable = Callable(), font_size: int = 13, named: bool = true, face: StringName = Kit.PipStage.REST_FACE) -> Control:
 	var column := VBoxContainer.new()
@@ -37,6 +37,10 @@ static func seat(held: Dictionary, slot: int, edge: float, tap: Callable = Calla
 	button.add_child(column)
 	button.pressed.connect(tap)
 	return button
+
+## The order a side's two seats (view_seats) are drawn in (duel_kit.gd pair_order).
+static func order(seats: Array) -> Array[int]:
+	return Kit.pair_order(1 if seats[1].get("you", false) else 0)
 
 ## The small gold PUBLIC tag beside a public duel's title (boards 3 to 5).
 static func tag(font_size: int = 14) -> PanelContainer:

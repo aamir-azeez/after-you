@@ -141,10 +141,13 @@ func _side_card(index: int) -> Control:
 	var side: Variant = view.sides[index]
 	var looks := DuelModel.looks(view, index)
 	if DuelModel.is_public(view): _public_seats(pips, index)
-	for slot in range(2 if not DuelModel.is_public(view) else 0):
+	var own_slot: int = side.members.find(me) if own and not DuelModel.is_public(view) else -1
+	var order := Kit.pair_order(own_slot)
+	for at in range(2 if not DuelModel.is_public(view) else 0):
+		var slot := order[at]
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 0)
-		column.add_child(Kit.pip(Vector2(92, 108) if not compact else Vector2(74, 88), Kit.FIRST_PIP if slot == 0 else Kit.SECOND_PIP, own and side.members[slot] == me, looks[slot]))
+		column.add_child(Kit.pip(Vector2(92, 108) if not compact else Vector2(74, 88), Kit.FIRST_PIP if at == 0 else Kit.SECOND_PIP, slot == own_slot, looks[slot]))
 		var shown := ""
 		if side is Dictionary and side.members[slot] != null and name_of.is_valid(): shown = str(name_of.call(side.members[slot]))
 		var pip_width := 92.0 if not compact else 74.0
@@ -289,13 +292,15 @@ func _viewable(column: Control, index: int, slot: int) -> Control:
 func _public_seats(row: HBoxContainer, index: int) -> void:
 	var seats := Seats.view_seats(view, index, me, name_of)
 	var edge := 92.0 if not compact else 74.0
-	for slot in range(2):
+	var order := Seats.order(seats)
+	for at in range(2):
+		var slot := order[at]
 		var tap := Callable()
 		if view_player.is_valid():
 			# Any seat but yours opens that player's overview, a partner too (the flow's one path).
 			if not seats[slot].get("you", false): tap = func() -> void: view_player.call(index, slot)
 		elif DuelModel.seat_stranger(view, index, slot): tap = func() -> void: stranger_requested.emit(view, index, slot)
-		var made := Seats.seat(seats[slot], slot, edge, tap, 19)
+		var made := Seats.seat(seats[slot], at, edge, tap, 19)
 		made.name = "DuelSeat%d_%d" % [index, slot]
 		row.add_child(made)
 

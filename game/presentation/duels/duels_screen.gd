@@ -606,8 +606,9 @@ func _public_pips(view: Dictionary, index: int) -> Control:
 	pair.alignment = BoxContainer.ALIGNMENT_CENTER
 	pair.add_theme_constant_override("separation", 4)
 	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for slot in range(2):
-		pair.add_child(Seats.seat(seats[slot], slot, 36.0, Callable(), 13, false))
+	var order := Seats.order(seats)
+	for at in range(2):
+		pair.add_child(Seats.seat(seats[order[at]], at, 36.0, Callable(), 13, false))
 	return pair
 
 func _ghost_row() -> Control:
