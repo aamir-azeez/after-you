@@ -1021,7 +1021,9 @@ func _check_signal_lamps(world: Node3D) -> void:
 			if band == null or band.mesh == null: continue
 			var box := band.global_transform * band.get_aabb()
 			if box.size.y > 0.06 or box.size.x > 0.25 or box.end.y > at.y or box.position.y < at.y - 0.6 or Vector2(box.get_center().x - at.x, box.get_center().z - at.z).length() > 0.01: continue
-			if box.size.x * 0.5 > _reach(world, at, box.get_center().y, band) + 0.02: seen += 1
+			var found: Array = []
+			if box.size.x * 0.5 > _reach(world, at, box.get_center().y, band, found) + 0.02: seen += 1
+			else: print("BAND %s at %s covered by %s" % [value, box.get_center(), found])
 		_check(seen == counts[value], "The %s mouth lamp shows %d bands outside its post: %d" % [value, counts[value], seen])
 
 ## How far from the upright through `at` the lamp, its post or its pile reaches
