@@ -47,6 +47,14 @@ const GETS_SIZE := 15
 ## and Special out ("epic", "special" here puts that back).
 const NO_BUNDLE_TIERS := []
 
+## The line under the confirm card's title, by the item's slot (content/cosmetics/index.gd): a reaction slot is room
+## for one more face, a record is not a look and gets no line, and the rest are looks.
+static func note_of(slot: String) -> String:
+	match slot:
+		"reaction_slot": return PlayerCopy.REACTION_SLOT_CONFIRM_NOTE
+		"record": return ""
+	return PlayerCopy.WARDROBE_CONFIRM_NOTE
+
 ## The confirm card for item `id` (or a set, worn as `outfit`); `buy` runs on
 ## its Buy button. `currency` "fruits" shows the Fruit on each row and a plum
 ## "Buy for [Fruit] 100" (board 4b); Pollen keeps board 5b. Returns the modal.

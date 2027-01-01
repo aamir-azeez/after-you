@@ -423,6 +423,7 @@ const WARDROBE_CONNECT_TO_BUY := "Connect to the internet to buy this."
 const OFFLINE_NEEDS_CONNECTION := "You're offline. This needs an internet connection."
 const WARDROBE_CONFIRM_TITLE := "Buy %s?"
 const WARDROBE_CONFIRM_NOTE := "Looks only, and it stays on your pip."
+const REACTION_SLOT_CONFIRM_NOTE := "There's room for one you left out."
 const WARDROBE_YOU_HAVE := "You have"
 const WARDROBE_LEFT := "You'll have left"
 ## The cost on the confirm card, with a minus sign (U+2212), never a dash.
@@ -510,6 +511,9 @@ const LEVEL_XP_GAIN := "+%s XP"
 const LEVEL_XP_GAIN_HARD := "+%s XP (Hard)"
 ## The XP row's small note on a solo repeat clear, and when the day's repeat limit is reached (no XP given).
 const LEVEL_XP_REPEAT := "Repeat clear"
+## A solo finish card whose claim still waits for the internet.
+const SOLO_FIRST_CLEAR_WAITING := "XP and Pollen saved. It counts when you are online."
+const SOLO_REPEAT_WAITING := "Saved. It counts when you are online."
 ## Under a solo finish still waiting to be claimed: what its catches will add.
 const SOLO_FISH_WAITING := "+%s Pollen from fishing saved too."
 const LEVEL_XP_CAP := "Daily repeat limit reached"
@@ -2948,6 +2952,7 @@ const JOIN_NEEDS_UPDATE := "This phone needs a newer After You for this room. Up
 const TURN_PHONE_NEEDS_UPDATE := "This phone needs a newer After You to send this turn. Update, then try again. " + ROOM_TURN_KEPT
 const ERR_NEEDS_UPDATE := ["unsupported_simulation_version", "unsupported_catalog", "unsupported_recording_version"]
 const ERR_LINES := {
+	"turn_not_replayable": "That turn can't be played again.",
 	"friend_list_full": FRIEND_LIST_FULL,
 	"friend_list_full_peer": FRIEND_LIST_FULL_PEER,
 	"friend_request_changed": "That request just changed. Your list is updating.",

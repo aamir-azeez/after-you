@@ -706,8 +706,8 @@ export class RoomV2 extends DurableObject<Env> {
    * call with the caller's safety token.
    */
   /** `version` 2 (POLL_REDO_HEADER "2"): a read answers RedoStateV2, with the room's start over request and Play my turn again. */
-  redoGated(player: string, value: unknown, deviceHash: string | undefined, safetyToken: string | undefined, version = 1): Promise<Outcome<RedoState | RedoStateV2>> { return this.redoInternal(player, value, deviceHash, { token: safetyToken }, version); }
-  private async redoInternal(player: string, value?: unknown, deviceHash?: string, gated?: { token?: string }, version = 1): Promise<Outcome<RedoState>> {
+  redoGated(player: string, value: unknown, deviceHash: string | undefined, safetyToken: string | undefined, version = 1, namesRefusal = false): Promise<Outcome<RedoState | RedoStateV2>> { return this.redoInternal(player, value, deviceHash, { token: safetyToken }, version, namesRefusal); }
+  private async redoInternal(player: string, value?: unknown, deviceHash?: string, gated?: { token?: string }, version = 1, namesRefusal = false): Promise<Outcome<RedoState>> {
     try {
       if (gated) { const gate = await this.pairGate(player, gated.token); if (!gate.ok) return gate; }
       const observed = this.read();
@@ -731,7 +731,8 @@ export class RoomV2 extends DurableObject<Env> {
         const over = isStartOver(input.source, state.checkpoint);
         if (over && input.action === "request") { const refused = this.startOverRefused(state); if (refused) return refused; }
         // The asker hears it at once, rather than the friend who would agree (fork).
-        if (!over && source && input.action === "request" && !this.latestCanGoBack(state)) return fail(409, "room_history_full");
+        const stuck = !over && source && input.action === "request" ? this.goBackRefused(state, namesRefusal) : null;
+        if (stuck) return stuck;
         const target = over ? startOverSource(this.position(state), input.source.second_player_id) : source;
         // Only a first request reaches the partner.
         const before = target === null ? null : redoState(this.ctx.storage, target).request;
@@ -873,14 +874,16 @@ export class RoomV2 extends DurableObject<Env> {
     this.copyTurns(state, kept);
   }
   /**
-   * Whether a redo can take the latest turn back: the room has a branch and rows to spare, and the turn before it, which
-   * becomes the newest and which every phone reads in full, is still full here. It is, but for one played before rooms
-   * kept two (commitTurn) or one a redo uncovered. Asked at the request, so the asker hears a refusal, and again at the fork.
+   * Why a redo cannot take the latest turn back, or null when it can. The room needs a branch and rows to spare, and the
+   * turn before it, which becomes the newest and which every phone reads in full, must still be full here. It is, but for
+   * one played before rooms kept two (commitTurn) or one a redo uncovered: `namesRefusal` (v2/routes.ts
+   * REDO_REFUSALS_HEADER) says that turn cannot be played again, else the room's history reads as full, as ever.
+   * Asked at the request, so the asker hears a refusal, and again at the fork.
    */
-  private latestCanGoBack(state: RoomStateV2): boolean {
-    if (!this.branchRoom(state) || !this.copyRoom(state)) return false;
+  private goBackRefused(state: RoomStateV2, namesRefusal: boolean): Outcome<never> | null {
+    if (!this.branchRoom(state) || !this.copyRoom(state)) return fail(409, "room_history_full");
     const before = this.stageTurns(state).at(-2);
-    return !before || !isFingerprint(this.turn(before.turn_id));
+    return before && isFingerprint(this.turn(before.turn_id)) ? fail(409, namesRefusal ? "turn_not_replayable" : "room_history_full") : null;
   }
   /** One accepted turn's row, in its stored form (row-codec.ts; a fingerprint always as text); one past MAX_ROW_BYTES throws turn_too_large. */
   private insertTurn(id: string, player: string, revision: number, recording: RecordingV2): void {
@@ -1613,7 +1616,7 @@ export class RoomV2 extends DurableObject<Env> {
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   /** `safetyToken`: the caller's, so the block check reuses the pair gate's memo (pairBlocked). */
-  async fork(player: string, value: unknown, redoDeviceHash?: string, safetyToken?: string): Promise<Outcome<MutationV2>> {
+  async fork(player: string, value: unknown, redoDeviceHash?: string, safetyToken?: string, namesRefusal = false): Promise<Outcome<MutationV2>> {
     try {
       const input = object(value); exact(input, ["base_revision", "idempotency_key", "branch", "stage_index", ...(input.redo_request_id === undefined ? [] : ["redo_request_id"])]);
       const redoRequestId = input.redo_request_id === undefined ? undefined : text(input.redo_request_id, /^[a-f0-9]{64}$/);
@@ -1648,7 +1651,8 @@ export class RoomV2 extends DurableObject<Env> {
         // A chapter's branch limit counts only attempts the server holds in full; offloaded ones are hashes. A start over
         // holds nothing after it, so only the branch number's own limit applies.
         const redo = redoRequestId !== undefined && !over;
-        if (over ? state.branch + 1 >= MAX_BRANCHES : !(redo ? this.latestCanGoBack(state) : this.branchRoom(state))) return fail(409, "room_history_full");
+        if (redo) { const stuck = this.goBackRefused(state, namesRefusal); if (stuck) return stuck; }
+        else if (over ? state.branch + 1 >= MAX_BRANCHES : !this.branchRoom(state)) return fail(409, "room_history_full");
         // The friend who asked for this redo hears that it was agreed (redo_accepted), after the fork clears the outbox.
         const asker = redo ? this.redoSource(state)?.second_player_id ?? null : null;
         if (over) this.wipeRun(state.branch + 1);

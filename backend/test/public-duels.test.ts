@@ -144,6 +144,7 @@ describe("public duels", () => {
     expect(rules).not.toMatch(/turn them on|turning on public duels/);
     expect(privacy).toContain("Public duels let you duel players you don't know. They are on unless you turn them off in Settings, for example on a child's phone.");
     expect(privacy).toContain("In a public duel, players you don't know see your name");
+    for (const vars of [OFF, ON]) expect(await page("/privacy", vars)).toContain("Your friends and the people you play with can see how you chose for your pip to talk.");
     expect(privacy).toContain("room reference metadata (for a public duel, the duel and seat)");
     // Today's page otherwise: everything else on it is unchanged.
     expect(privacy.replace(/<p>Public duels let you[^]*?<\/p>| In a public duel, players[^"<]*?there\.| \(for a public duel, the duel and seat\)/g, "")).toBe(await page("/privacy", OFF));

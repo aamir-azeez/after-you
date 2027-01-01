@@ -478,6 +478,13 @@ describe("open turns: a friend room", () => {
     await runInDurableObject(stub(joined), (_, ctx) => { ctx.storage.sql.exec("DELETE FROM redo_control"); });
     const path = `/v2/rooms/${joined.room_id}/redo`, { source } = await json<RedoStateV2>(call(path, "GET", second, undefined, REDO_HEADERS));
     await failure(call(path, "POST", second, { action: "request", source }), 409, "room_history_full");
+    // An app that names the refusal is told the turn cannot be played again, at the ask and at the agreement.
+    const names = { "X-AfterYou-Redo-Refusals": "1" };
+    await failure(call(path, "POST", second, { action: "request", source }, names), 409, "turn_not_replayable");
+    await runInDurableObject(stub(joined), (_, ctx) => { ctx.storage.sql.exec("UPDATE turns SET data=? WHERE turn_id='t0-0-b'", JSON.stringify(turns[1])); });
+    const again = await askRedo(three.room, second);
+    await runInDurableObject(stub(joined), (_, ctx) => { ctx.storage.sql.exec("UPDATE turns SET data=? WHERE turn_id='t0-0-b'", JSON.stringify(print(turns[1]))); });
+    await failure(call(`/v2/rooms/${joined.room_id}/fork`, "POST", first, again, names), 409, "turn_not_replayable");
     expect(await read(three.room, second)).toMatchObject({ revision: three.room.revision, branch: 0, open_turns: { turn: 4 } });
   });
   it("agrees to a redo and starts over from any turn", async () => {
