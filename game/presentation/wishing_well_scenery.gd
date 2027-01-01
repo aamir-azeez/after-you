@@ -139,7 +139,7 @@ func keep_clear() -> void:
 func stair_mark(stair: Dictionary, fallback: Dictionary) -> Dictionary:
 	return _stair_marks.get(stair.id, fallback)
 
-## Low keeps the lanterns glowing but leaves out the light they cast.
+## Low keeps the torches burning but leaves out the light they cast.
 func apply_graphics_quality(quality: String) -> void:
 	for light: OmniLight3D in w.find_children("*", "OmniLight3D", true, false):
 		if light.has_meta("torch"): light.visible = GraphicsPolicy.lamp_pools(quality)
@@ -760,7 +760,7 @@ func _dress() -> void:
 		if x - 0.2 < west or not _clear_of_cranes(x) or _near_window(x): continue
 		_kit_prop({"kind": "ivy", "length": 55 + 25 * (index % 3), "variant": index}, Vector3(x, cliff - 0.02, face + IVY_OFF), props)
 	await w._build_step()
-	# A planted bank behind the cliff: trees, bushes, a bench and lanterns.
+	# A planted bank behind the cliff: trees, bushes, a bench and torches.
 	var bank_cm := int(cliff_rect[2]) - int(cliff_rect[0])
 	var bank_x := float(int(cliff_rect[0]) + int(cliff_rect[2])) / 200.0
 	w.box(Vector3(float(bank_cm) / 100.0, 0.30, 0.42), STONE, Vector3(bank_x, cliff + 0.15, -2.29), props)
@@ -786,7 +786,7 @@ func _dress() -> void:
 		if x - 0.3 < west or _on_stone(x, -1.98, 0.25): continue
 		_kit_prop({"kind": "tuft"}, Vector3(x, cliff, -1.98 + 0.06 * float(index % 2)), props)
 	await w._build_step()
-	# Garden: a low picket fence just past the front edge, with lanterns.
+	# Garden: a low picket fence just past the front edge, with torches.
 	var front := 2.95
 	# Rails run just behind the pickets' faces, not level with them; one pair per garden.
 	for garden: Dictionary in _gardens():
@@ -825,7 +825,7 @@ func _dress() -> void:
 	# The front kerb starts past the way out's top end, which now lies open there.
 	w.box(Vector3(float(walk_cm - 60) / 100.0, 0.12, 0.10), SAND_TRIM, Vector3(walk_x + 0.30, tower + 0.06, 0.54), props)
 	# The first lamp stands on the tower, a little past the rope-walk's end post.
-	for x: float in [16.95, 20.6, 24.8]:
+	for x: float in [16.95, 21.18, 24.8]:
 		if x + 0.3 > east: continue
 		_torch(Vector3(x, tower + 0.34, -2.15), 0.6, x < 17.5, props)
 	# Between two merlons (they stand every 0.48 m from 15.9), not on one.

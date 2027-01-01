@@ -43,8 +43,8 @@ func _run() -> void:
 		if not definition.is_empty(): world.load_level(definition)
 		# A chapter's look (content/dressing) is authored lighting too.
 		var energy: float = world.sun.light_energy
-		var lanterns: Array = world.find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.has_meta("lantern"))
-		_check(lanterns.is_empty() != name.begins_with(WISHING_WELL.get_slice("@", 0) + "@"), name + ": only the Wishing Well (every version) has lantern light pools")
+		var torches: Array = world.find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.has_meta("torch"))
+		_check(torches.is_empty() != name.begins_with(WISHING_WELL.get_slice("@", 0) + "@"), name + ": only the Wishing Well (every version) has torch light pools")
 		var color: Color = world.sun.light_color
 		for quality: String in ["low", "high", "balanced", "low", "balanced"]:
 			Policy.apply(world, {"graphics_quality": quality})
@@ -57,7 +57,7 @@ func _run() -> void:
 			_check(flies.all(func(fly: GeometryInstance3D) -> bool: return fly.visible == (quality != "low")), name + ": fireflies show on every quality but Low")
 			_check(world.sun.light_energy == energy and world.sun.light_color == color, name + ": quality does not darken authored lighting")
 			_check(_fill_matches(world, quality), name + ": only Low trades the bounce light for a little more ambient")
-			_check(lanterns.all(func(light: OmniLight3D) -> bool: return light.visible == (quality != "low")), name + ": lantern light pools show on every quality but Low")
+			_check(torches.all(func(light: OmniLight3D) -> bool: return light.visible == (quality != "low")), name + ": torch light pools show on every quality but Low")
 		_check(Canonical.digest(definition) == before, name + ": graphics leave chapter data unchanged")
 		_backdrop_motion(world, name)
 		if not definition.is_empty():
@@ -83,7 +83,7 @@ func _fill_matches(world: Node3D, quality: String) -> bool:
 	return fill.visible == (quality != "low") and is_equal_approx(env.ambient_light_energy, look.ambient_energy * Look.AMBIENT_GAIN + extra)
 
 ## The game's order: the quality is applied before the chapter loads, and the
-## chapter's own look keeps Low's lighting and lantern cuts.
+## chapter's own look keeps Low's lighting and torch cuts.
 func _quality_before_load(viewport: SubViewport) -> void:
 	for key: String in [WISHING_WELL, "turn-of-the-tide@3"]:
 		var world: Node3D = Registry.world_script(key).new()
@@ -92,10 +92,10 @@ func _quality_before_load(viewport: SubViewport) -> void:
 		Policy.apply(world, {"graphics_quality": "low"})
 		world.load_level(Registry.definition(key))
 		_check(_fill_matches(world, "low"), key + ": a chapter loaded on Low keeps its look without the bounce light")
-		var lanterns: Array = world.find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.has_meta("lantern"))
-		_check(lanterns.is_empty() != (key == WISHING_WELL) and lanterns.all(func(light: OmniLight3D) -> bool: return not light.visible), key + ": lanterns built on Low cast no light")
+		var torches: Array = world.find_children("*", "OmniLight3D", true, false).filter(func(light: OmniLight3D) -> bool: return light.has_meta("torch"))
+		_check(torches.is_empty() != (key == WISHING_WELL) and torches.all(func(light: OmniLight3D) -> bool: return not light.visible), key + ": torches built on Low cast no light")
 		Policy.apply(world, {"graphics_quality": "balanced"})
-		_check(_fill_matches(world, "balanced") and lanterns.all(func(light: OmniLight3D) -> bool: return light.visible), key + ": Balanced brings back the bounce light and the lantern pools")
+		_check(_fill_matches(world, "balanced") and torches.all(func(light: OmniLight3D) -> bool: return light.visible), key + ": Balanced brings back the bounce light and the lantern pools")
 		viewport.remove_child(world)
 		world.free()
 

@@ -153,7 +153,7 @@ func floor(_state: Dictionary, _at: Vector2) -> float:
 ## The mirrors' and the hatch's row at the back, the torch on its block and the
 ## first mirror's own stand.
 func solids(_state: Dictionary) -> Array[Rect2]:
-	return [Rect2(-1.42, -0.9, 2.84, 1.05), Rect2(-1.26, 0.42, 0.72, 0.48), Rect2(-0.84, -0.3, 0.55, 0.5)]
+	return [Rect2(-1.42, -0.9, 2.84, 1.1), Rect2(-1.26, 0.42, 0.72, 0.48)]
 
 func footprint() -> Rect2:
 	return Rect2(-1.5, -0.95, 3.0, 2.35)
