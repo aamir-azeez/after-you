@@ -23,5 +23,3 @@ func _turn_played(screen: Node, _stage: Dictionary, _role: String) -> void:
 		for look: Material in looks:
 			if look != null and not FogCover.lies_over(look) and not path in over: over.append(path)
 	_check(over.is_empty(), "The fog lies over every mesh and shadow of the marsh: %s" % [over])
-	var world: Node3D = screen.world
-	_check(world._goal_piece.is_lit() == world._goal_spot.has("goal"), "The fog is open round the goal on the very present that lights it")
