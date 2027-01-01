@@ -209,7 +209,7 @@ func _screen() -> void:
 ## will name the pair (their row on another board this phone read), and the
 ## first place it passes loses the leaf here. Its check failing takes the row
 ## away quietly and the leaf goes back.
-## Chapters the player has not unlocked stay listed, dimmed with a lock, and ignore taps.
+## Chapters the player has not unlocked stay listed, dimmed with a lock, and say why on a tap.
 func _locked_chapters() -> void:
 	var api := FakeApi.new()
 	root.add_child(api)
@@ -217,7 +217,9 @@ func _locked_chapters() -> void:
 	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
 	screen.chapter_filter = func(key: String) -> bool: return key in [Registry.RELAY, Registry.LIGHTHOUSE, CONSERVATORY]
-	screen.chapter_locked = func(key: String) -> bool: return key != Registry.RELAY
+	screen.chapter_lock_reason = func(key: String) -> String: return "" if key == Registry.RELAY else "Locked here."
+	var said: Array = []
+	screen.notice.connect(func(text: String, _news: bool) -> void: said.append(text))
 	root.add_child(screen)
 	for frame in range(6): await process_frame
 	var open_card: Button = screen.find_child("Chapter_" + Runs.board_key(Registry.RELAY).replace("@", "_"), true, false)
@@ -227,8 +229,10 @@ func _locked_chapters() -> void:
 		screen.free()
 		return
 	_check(not open_card.disabled and open_card.modulate == Color.WHITE and open_card.find_child("ChapterLock", true, false) == null, "an unlocked chapter draws as before")
-	_check(locked_card.disabled and locked_card.modulate.a < 1.0 and locked_card.find_child("ChapterLock", true, false) != null, "a locked chapter is dimmed, with a lock")
+	_check(not locked_card.disabled and locked_card.modulate.a < 1.0 and locked_card.find_child("ChapterLock", true, false) != null, "a locked chapter is dimmed, with a lock")
 	_check(screen._selected == Registry.RELAY, "a locked chapter is never the one the board opens on")
+	locked_card.pressed.emit()
+	_check(said == ["Locked here."] and screen._selected == Registry.RELAY, "a tap on a locked chapter says why and keeps the board: %s" % [said])
 	var long_card: Button = screen.find_child("Chapter_" + Runs.board_key(CONSERVATORY).replace("@", "_"), true, false)
 	_check(long_card != null, "the long-named chapter is listed")
 	for card: Button in [open_card, locked_card, long_card]:

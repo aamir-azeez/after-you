@@ -43,6 +43,8 @@ var _held := false
 var _faded := false
 var _last_tap := -TAP_GAP_MS
 var _pressed_at := Vector2.INF
+## What a tap says while the screen itself has the button greyed (explain).
+var _reason := ""
 
 ## Holds `button` while offline; `say(text)` shows the reason on a tap. Holding
 ## the same button again only changes where the reason goes.
@@ -50,7 +52,7 @@ static func hold(button: BaseButton, say: Callable = Callable(), platform: bool 
 	if button == null: return null
 	var existing := button.get_node_or_null(NodePath(NAME))
 	if existing != null:
-		existing._say = say
+		if say.is_valid(): existing._say = say
 		existing._platform = existing._platform or platform
 		existing._offline = existing._offline or offline
 		existing._apply()
@@ -63,6 +65,12 @@ static func hold(button: BaseButton, say: Callable = Callable(), platform: bool 
 	made._offline = offline
 	button.add_child(made, false, Node.INTERNAL_MODE_BACK)
 	return made
+
+## A button its own screen greys (locked, not enough XP, waiting): a tap on it says `reason` in
+## `say` (else the toast). Call again as the reason changes; "" says nothing. Never greys anything.
+static func explain(button: BaseButton, reason: String, say: Callable = Callable()) -> void:
+	if button == null or (reason.is_empty() and button.get_node_or_null(NodePath(NAME)) == null): return
+	hold(button, say, false, false)._reason = reason
 
 ## An online play button: greyed offline and while the platform rule asks for an account.
 static func hold_online(button: BaseButton, say: Callable = Callable()) -> Node:
@@ -144,10 +152,10 @@ func _dim() -> void:
 	for child: Node in _button.get_children():
 		if child is CanvasItem: (child as CanvasItem).modulate.a = DIM if faded else 1.0
 
-## A tap on the held button: pressed and lifted on it without moving like a
+## A tap on the greyed button: pressed and lifted on it without moving like a
 ## scroll. A drag through a list that starts on it says nothing.
 func _on_input(event: InputEvent) -> void:
-	if not _held: return
+	if not _held and not (_button.disabled and not _reason.is_empty()): return
 	var touch: bool = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT) or event is InputEventScreenTouch
 	if not touch: return
 	var at: Vector2 = event.position
@@ -160,5 +168,6 @@ func _on_input(event: InputEvent) -> void:
 	var now := Time.get_ticks_msec()
 	if now - _last_tap < TAP_GAP_MS: return
 	_last_tap = now
-	if _offline and not Connectivity.shared().online(): refuse(_say)
+	if not _held: say_reason(_reason, _say)
+	elif _offline and not Connectivity.shared().online(): refuse(_say)
 	else: OnlineGate.shared().tap(OnlineGate.shared().platform_reason())

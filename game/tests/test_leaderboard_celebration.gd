@@ -66,7 +66,7 @@ class FakeFriends extends CanvasLayer:
 	var overlay: CanvasLayer
 	func open_overlay(page: CanvasLayer) -> void:
 		# This test's fresh save has unlocked nothing; the lock check has its own test (test_leaderboard_screen.gd).
-		page.chapter_locked = Callable()
+		page.chapter_lock_reason = Callable()
 		overlay = page
 		add_child(page)
 	func close() -> void: queue_free()

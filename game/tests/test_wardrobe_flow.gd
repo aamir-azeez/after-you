@@ -65,6 +65,7 @@ const PollenWallet = preload("res://services/pollen_wallet.gd")
 const FileDownloads = preload("res://services/file_downloads.gd")
 const RecordDownloads = preload("res://services/record_downloads.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const TierFrame = preload("res://presentation/kit/tier_frame.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
@@ -784,6 +785,15 @@ func _gets_fit() -> void:
 	await _frames(2)
 
 ## Every visible word under `node`.
+## A finger down and up on a greyed button (it has no `pressed` to emit).
+func _tap_greyed(button: Button) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = button.size * 0.5
+		button.gui_input.emit(event)
+
 static func _texts(node: Node) -> Array:
 	var out: Array = []
 	if node == null: return out
@@ -1811,6 +1821,12 @@ func _ability_max_level() -> void:
 	var below: Button = overlay.find_child("AbilityCard_sleep", true, false).find_child("AbilityUpgrade", true, false)
 	_check(top != null and top.is_visible_in_tree() and top.disabled and PlayerCopy.ABILITY_MAX_LEVEL in _texts(top), "A top level ability keeps its button, greyed, saying Max level")
 	_check(below != null and top != null and is_equal_approx(top.size.y, below.size.y), "It is the size of the level-up button")
+	OfflineHold.say_default = t.host._toast
+	t.host.toasts.clear()
+	_tap_greyed(top)
+	_tap_greyed(below)
+	var need := int(t.flow.abilities_model().entries.filter(func(each: Dictionary) -> bool: return each.id == "sleep")[0].step.xp_needed)
+	_check(below.disabled and t.host.toasts == [PlayerCopy.ABILITY_MAX_LEVEL, PlayerCopy.ABILITY_XP_MORE % str(need)], "A tap on either greyed button says why: %s" % [t.host.toasts])
 	# Wear A then B: exactly one card (B) says Take off, and it is the one the pips read.
 	var taking_off := func() -> Array:
 		return overlay.find_children("AbilityWear", "Button", true, false).filter(func(button: Button) -> bool: return PlayerCopy.WARDROBE_TAKE_OFF in _texts(button)).map(func(button: Button) -> String: return button.get_parent().get_parent().name)
@@ -1856,6 +1872,10 @@ func _ability_gates() -> void:
 	var sent_before: int = t.fake.sent.size()
 	await t.flow.act("throw")
 	_check(t.host.toasts == [PlayerCopy.LEVEL_NEEDS % 9] and t.host.ui.get_child_count() == 0 and t.fake.sent.size() == sent_before, "Buying it opens no card, sends nothing and says what is missing: %s" % [t.host.toasts])
+	OfflineHold.say_default = t.host._toast
+	t.host.toasts.clear()
+	_tap_greyed(card.find_child("AbilityBuy", true, false))
+	_check(t.host.toasts == [PlayerCopy.LEVEL_NEEDS % 9], "A tap on its greyed button says the level: %s" % [t.host.toasts])
 	levels.note_view(SERVER, ME, PlayerLevelTest.answer(float(PlayerLevelStore.xp_for_level(PlayerLevelStore.checked_rules(PlayerLevelTest.rules_json()), 9))))
 	_check(entry.call("throw").lock == 0 and entry.call("swap").lock == 0 and entry.call("lifesaver").lock == 0, "At level 9 they open")
 	# The shared toggle: Owned filters Abilities to the abilities bought, on the same tab; All items brings them back.

@@ -26,6 +26,13 @@ static func kept(view: Dictionary) -> bool:
 static func open_count(view: Dictionary) -> int:
 	return clampi(int(view.get("reaction_slots", FREE_SLOTS)), FREE_SLOTS, SLOT_COUNT)
 
+## How many places the slot row shows: the open ones, then each locked place whose slot item is released
+## (services/cosmetic_catalog.gd released). A place nothing sells yet is not shown at all.
+static func shown_count(view: Dictionary) -> int:
+	var count := open_count(view)
+	while count < SLOT_COUNT and Catalog.released(UNLOCKS[count - FREE_SLOTS]): count += 1
+	return count
+
 ## The open places of `slots` in order ("" for an empty one): what every faces
 ## card offers (services/face_packs.gd slots), the same places the Wardrobe's
 ## slot row shows open; [] while the server keeps no slots.

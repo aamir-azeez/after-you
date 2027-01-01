@@ -130,12 +130,33 @@ func _pages() -> void:
 	_check(model.talking and not model.has("talk") and model.guide.text == "Hello there." and model.guide.waits, "Elder says hello first")
 	var words := pages.page().find_child("GuideWords", true, false) as Label
 	_check(Rect2(Vector2.ZERO, pages.page().guide.size).encloses(Rect2(words.position, words.size)), "His words are on the plank from the first frame: %s" % [words.size])
+	# "Tap to continue" has its own row under the words, however long the line and however narrow the plank.
+	var guide: Control = pages.page().guide
+	var was: Vector2 = guide.size
+	for wide: float in [was.x, 420.0]:
+		guide.size.x = wide
+		guide.say("Good morning. I knocked yesterday, but you were asleep. " + "Again. ".repeat(int(wide) % 2 + 3), "calm", {}, true)
+		guide.finish()
+		var tap: Control = guide._more
+		# talk_go_on.gd draws its letters from 6 under its place, their tops a full size above that.
+		var tap_top: float = tap.position.y + 6.0 - tap._font.get_ascent(tap.SIZE)
+		_check(tap.visible and words.position.y + words.size.y <= tap_top and tap.position.y + 14.0 <= guide.custom_minimum_size.y, "Tap to continue is under the words at %d wide: %s over %s" % [wide, words.position.y + words.size.y, tap_top])
+	guide.size = was
+	guide.say(model.guide.text, "calm", {}, true)
 	var next := pages.page().action_button as Button
 	_check(model.pip_name == "" and next.disabled and next.modulate.a == 0.0, "Nothing to press or name before the question")
 	pages.page().guide_tapped.emit()
 	pages.page().guide_tapped.emit()
 	model = pages.model()
 	_check(model.guide.text == "Which?" and model.talk.picked == "" and model.pip_name == "" and not next.disabled and next.modulate.a == 1.0, "The question brings Next, with no pip picked")
+	# A phone's bottom inset takes height from the page: the four names stay whole.
+	app.overlay.offset_bottom -= 50.0
+	for _frame in range(4): await process_frame
+	var list := (pages.page().find_child("WardrobeScroll", true, false) as Control).get_global_rect()
+	for answer: Node in pages.page().answers.get_children():
+		var named: float = (answer.get_global_rect().position.y + answer._name.position.y + answer._name.size.y)
+		_check(named <= list.end.y + 0.5, "%s is whole on a short safe height: %s under %s" % [answer.name, named, list.end.y])
+	app.overlay.offset_bottom += 50.0
 	_press(pages, "Answer_calm")
 	_same(Personality.own(app.saves.data.settings), Personality.CALM, "A tap on a pip is kept at once")
 	_same((pages.page().find_child("WardrobeItemName", true, false) as Label).text, "Calm", "and the big pip is that one")

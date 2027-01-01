@@ -71,7 +71,7 @@ var player_id := ""
 var chapter_filter: Callable
 ## func(chapter_key) -> bool: whether the player has not unlocked the chapter yet
 ## (the level browser's check). Such a chapter stays listed, dimmed with a lock, and cannot be chosen.
-var chapter_locked: Callable
+var chapter_lock_reason: Callable
 ## The chapter to open on ("" for the first listed).
 var chapter_key := ""
 ## Whether a run's Watch is offered (false over a finish card: friends_flow.gd open_leaderboard_over).
@@ -176,7 +176,11 @@ func close() -> void:
 	queue_free()
 
 func _locked(key: String) -> bool:
-	return chapter_locked.is_valid() and bool(chapter_locked.call(key))
+	return not _lock_reason(key).is_empty()
+
+## Why the chapter is locked for this player, as a sentence; "" when it is open.
+func _lock_reason(key: String) -> String:
+	return str(chapter_lock_reason.call(key)) if chapter_lock_reason.is_valid() else ""
 
 func _listed_keys() -> Array[String]:
 	var result: Array[String] = []
@@ -298,7 +302,6 @@ func _chapter_card(key: String) -> Button:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(func(): _choose(key))
 	var locked := _locked(key)
-	button.disabled = locked
 	var line := HBoxContainer.new()
 	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	line.offset_left = 6
@@ -367,7 +370,9 @@ func _mark_chapters() -> void:
 		(button.find_child("ChapterName", true, false) as Label).add_theme_color_override("font_color", UiTokens.INK if chosen else UiTokens.CREAM)
 
 func _choose(key: String) -> void:
-	if key == _selected or _locked(key): return
+	var reason := _lock_reason(key)
+	if not reason.is_empty(): notice.emit(reason, false)
+	if key == _selected or not reason.is_empty(): return
 	_selected = key
 	_mark_chapters()
 	_load(false)

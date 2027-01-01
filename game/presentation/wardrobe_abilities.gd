@@ -29,6 +29,7 @@ const TileGrid = preload("res://presentation/kit/tile_grid.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const CardAction = preload("res://presentation/wardrobe_card_action.gd")
 const Lines = preload("res://presentation/ability_lines.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 
 const INK := ShopKit.INK
 const INK_SOFT := ShopKit.INK_SOFT
@@ -227,10 +228,11 @@ func _step_button(entry: Dictionary, words: String, button_name: String, pressed
 	else: _style(button, Color("f4f1e2"))
 	var locked := int(entry.get("lock", 0)) > 0
 	button.disabled = not ready or locked
-	if locked: button.tooltip_text = PlayerCopy.LEVEL_NEEDS % int(entry.lock)
-	elif not ready:
-		var need := int(step.xp_needed) - int(step.xp)
-		button.tooltip_text = PlayerCopy.ABILITY_XP_MORE % PollenMoney.grouped(need)
+	var reason := ""
+	if locked: reason = PlayerCopy.LEVEL_NEEDS % int(entry.lock)
+	elif not ready: reason = PlayerCopy.ABILITY_XP_MORE % PollenMoney.grouped(int(step.xp_needed) - int(step.xp))
+	button.tooltip_text = reason
+	OfflineHold.explain(button, reason)
 	button.pressed.connect(func() -> void: pressed.emit(str(entry.id)))
 	return button
 
@@ -241,6 +243,7 @@ func _max_button() -> Button:
 	button.accessibility_name = PlayerCopy.ABILITY_MAX_LEVEL
 	_style(button, Color("f4f1e2"))
 	button.disabled = true
+	OfflineHold.explain(button, PlayerCopy.ABILITY_MAX_LEVEL)
 	return button
 
 static func _style(button: Button, fill: Color) -> void:

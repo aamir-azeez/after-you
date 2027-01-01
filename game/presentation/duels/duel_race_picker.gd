@@ -110,7 +110,7 @@ func show_board(rows: Array, mine_by_id: Dictionary, full: bool, limit: int, dev
 	if full: _banner.add_child(_limit_line(limit))
 	if rows.is_empty():
 		_list.add_child(Kit.wrapped(PlayerCopy.LEADERBOARD_EMPTY, 18))
-		if developer_ticks > 0: _list.add_child(_our_run(developer_ticks, full))
+		if developer_ticks > 0: _list.add_child(_our_run(developer_ticks, full, limit))
 		_fit(NOTE_HEIGHT + (ROW_GAP + ROW_HEIGHT if developer_ticks > 0 else 0.0), full)
 	for row: Dictionary in rows:
 		var pending := bool(row.get("pending", false))
@@ -118,6 +118,7 @@ func show_board(rows: Array, mine_by_id: Dictionary, full: bool, limit: int, dev
 		var cell := Rows.race_cell(race, compact, pending)
 		if not pending: _cost(cell)
 		if race.is_valid(): OfflineHold.hold_online(cell)
+		else: OfflineHold.explain(cell, PlayerCopy.LEADERBOARD_WAITING_CHECK if pending else PlayerCopy.DUELS_LIMIT % limit)
 		var board := Runs.board_key(chapter_key)
 		var opener := (func(slot: int) -> void: view_player.call(board, row, slot)) if view_player.is_valid() else Callable()
 		_list.add_child(Rows.ranked(row, mine_by_id.has(row.entry_id), compact, [cell], opener))
@@ -140,7 +141,7 @@ func _limit_line(limit: int) -> Control:
 	return bar
 
 ## Our run on an empty board that has one, so the sheet offers a race.
-func _our_run(ticks: int, full: bool) -> Button:
+func _our_run(ticks: int, full: bool, limit: int) -> Button:
 	var button := Kit.button("%s  %s" % [PlayerCopy.DUELS_GHOST_DEVELOPERS, DuelModel.time_text(ticks)], Callable(), false, Rows.TARGET)
 	button.name = "RacePickerOurRun"
 	Kit.icon_on(button, Rows.RACE_ICON, true, 20)
@@ -149,6 +150,7 @@ func _our_run(ticks: int, full: bool) -> Button:
 	if full:
 		button.disabled = true
 		DashedBox.grey(button)
+		OfflineHold.explain(button, PlayerCopy.DUELS_LIMIT % limit)
 	else:
 		button.pressed.connect(func(): race_requested.emit("developer", null, button))
 		OfflineHold.hold_online(button)

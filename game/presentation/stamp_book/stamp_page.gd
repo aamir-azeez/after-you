@@ -115,7 +115,7 @@ func _leave(back: Callable) -> void:
 	var fold := create_tween()
 	fold.tween_property(_book, "scale:x", FOLDED, SPREAD).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	fold.parallel().tween_property(_sheet, "modulate:a", 0.0, UiTokens.CARD_IN_FADE).set_delay(SPREAD - UiTokens.CARD_IN_FADE)
-	fold.parallel().tween_property(_sheet, "position:y", UiTokens.CARD_RISE, SPREAD).set_ease(Tween.EASE_IN)
+	fold.parallel().tween_property(_sheet, "offset_transform_position:y", UiTokens.CARD_RISE, SPREAD).set_ease(Tween.EASE_IN)
 	fold.tween_callback(back)
 
 func _cue(key: String) -> void:

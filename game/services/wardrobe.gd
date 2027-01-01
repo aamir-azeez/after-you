@@ -118,12 +118,13 @@ static func _ids(value: Variant) -> Array:
 		if valid_id(id) and not id in kept: kept.append(id)
 	return kept
 
-## A look as kept: {slot: id} for known slots only, or {} when any part is wrong.
+## A look as kept: {slot: id} for known slots. A piece this build cannot read (a retired or
+## unknown slot, a broken id) is skipped alone, never the rest of the look or the answer it is in.
 static func checked_look(value: Variant) -> Dictionary:
-	if not value is Dictionary or value.size() > Catalog.slots().size(): return {}
+	if not value is Dictionary or value.size() > MAX_IDS: return {}
 	var kept := {}
 	for slot: Variant in value:
-		if not slot is String or not slot in Catalog.slots() or not valid_id(value[slot]): return {}
+		if not slot is String or not slot in Catalog.slots() or not valid_id(value[slot]): continue
 		kept[slot] = value[slot]
 	return kept
 
@@ -159,7 +160,6 @@ static func checked_view(value: Variant) -> Dictionary:
 		if part.has(list) and not part.get(list) is Array: return {}
 	if not part.get("look") is Dictionary or part.has("sets") and not part.get("sets") is Dictionary: return {}
 	var look := checked_look(part.look)
-	if look.size() != (part.look as Dictionary).size(): return {}
 	# The server's prices for what it sells: what a confirm card shows and a spend checks.
 	var prices := _checked_prices(part.get("prices", {}))
 	var sets := _checked_sets(part.get("sets", {}))
@@ -412,8 +412,8 @@ func note_drop(server: String, owner: String, item_id: Variant) -> bool:
 func note_look(server: String, owner: String, receipt: Variant) -> bool:
 	var scope := _scope(server, owner)
 	if scope.is_empty() or (scope.view as Dictionary).is_empty() or not receipt is Dictionary or not Typed.whole_number(receipt.get("revision")): return false
-	var look := checked_look(receipt.get("look"))
-	if not receipt.get("look") is Dictionary or look.size() != (receipt.look as Dictionary).size(): return false
+	if not receipt.get("look") is Dictionary: return false
+	var look := checked_look(receipt.look)
 	if Typed.as_int(receipt.revision) < int(scope.view.look_revision): return false
 	scope.view.look = look
 	scope.view.look_revision = Typed.as_int(receipt.revision)
@@ -509,7 +509,6 @@ static func checked_pending(value: Variant) -> Dictionary:
 	if not value is Dictionary or not value.get("look") is Dictionary or not Typed.whole_number(value.get("revision")) or float(value.revision) < 1.0: return {}
 	if not value.get("key") is String or _key.search(value.key) == null: return {}
 	var look := checked_look(value.look)
-	if look.size() != (value.look as Dictionary).size(): return {}
 	var kept := {"look": look, "revision": Typed.as_int(value.revision), "key": value.key}
 	if value.has("reactions"):
 		var slots: Variant = checked_slots(value.reactions)

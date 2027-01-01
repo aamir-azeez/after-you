@@ -170,7 +170,7 @@ func open_leaderboard_over(over: Node, chapter_key: String) -> CanvasLayer:
 	# The level just played is listed and open, whatever this phone owns (a friend's Full Journey room).
 	var shown: Callable = board.chapter_filter
 	board.chapter_filter = func(key: String) -> bool: return key == chapter_key or bool(shown.call(key))
-	board.chapter_locked = func(key: String) -> bool: return key != chapter_key and _chapter_locked(key)
+	board.chapter_lock_reason = func(key: String) -> String: return "" if key == chapter_key else _chapter_lock_reason(key)
 	over.add_child(board)
 	# Above the duel pages, under a player's overview.
 	board.layer = 65
@@ -187,17 +187,19 @@ func _leaderboard_page(chapter_key: String) -> CanvasLayer:
 	board.client = LeaderboardClient.shared(host.api, str(host.api.player_id))
 	board.player_id = str(host.api.player_id)
 	board.chapter_filter = func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))
-	board.chapter_locked = _chapter_locked
+	board.chapter_lock_reason = _chapter_lock_reason
 	board.view_player = func(key: String, row: Dictionary, slot: int) -> void: show_board_player(board, key, row, slot)
 	board.notice.connect(host.notification_flow.friends_notice)
 	return board
 
-## Whether the player has not unlocked the chapter: the level browser's check (Journey's entries).
-func _chapter_locked(key: String) -> bool:
+## Why the player has not unlocked the chapter, "" when they have: the level browser's check and words (Journey's entries).
+func _chapter_lock_reason(key: String) -> String:
 	var item := ChapterArt.entry(key)
 	item.locked = item.premium and not host._full_journey_access()
 	ChapterUnlocks.lock_entry(item, host._chapter_unlocks())
-	return bool(item.locked)
+	if not bool(item.locked): return ""
+	var reason := str(item.get("unlock_reason", ""))
+	return reason if not reason.is_empty() else PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY
 
 ## Whether the server has player profiles on for this session (relay_online_session.gd profiles_supported).
 func profiles_on() -> bool:
@@ -295,10 +297,11 @@ func show_room_of(over: Node, room: Dictionary) -> CanvasLayer:
 ## id with their Friends row `row`, or a seat ref ("duel:..." or "room:...") the profile client allows. Your own
 ## always opens (from what this phone keeps); anyone else's needs the server's profiles and says so when it
 ## cannot. A second tap on the page already up changes nothing.
-func open_profile(ref: String, from_home: bool = false, row: Dictionary = {}) -> void:
-	if not is_open(): return
+func open_profile(ref: String, from_home: bool = false, row: Dictionary = {}) -> CanvasLayer:
+	if not is_open(): return null
 	var page := _profile_for(ref, from_home, row)
 	if page != null: screen.open_overlay(page)
+	return page
 
 ## The profile page for `ref`, ready to add, or null while nothing may open: your own always may; anyone else's
 ## needs the server's profiles on and the phone online (else a toast says so), and a second ask for the page
@@ -327,7 +330,10 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 		page.pick_talk = func(mood: String) -> bool: return Personality.save(host.get("settings_flow"), mood)
 		page.id_text = _own_code(own)
 		# The friends list answers after launch: the code then fills in on the open page, never the raw player id first.
-		if own.view().is_empty(): own.page_read.connect(_fill_own_code.bind(page, own), CONNECT_ONE_SHOT)
+		if own.view().is_empty():
+			# A page opened before the list answered left its own wait behind: this page takes its place.
+			if own.page_read.is_connected(_fill_own_code): own.page_read.disconnect(_fill_own_code)
+			own.page_read.connect(_fill_own_code.bind(page, own), CONNECT_ONE_SHOT)
 		page.share_id = _share_my_id
 		page.change_outfit = host._change_outfit_from_profile
 	elif not row.is_empty():

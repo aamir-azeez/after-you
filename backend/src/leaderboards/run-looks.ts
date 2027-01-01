@@ -1,4 +1,4 @@
-import { CATALOG, isDefaultLook, validLook, type Catalog, type Look } from "../pollen/catalog";
+import { CATALOG, isDefaultLook, readLook, type Catalog, type Look } from "../pollen/catalog";
 import { memberLook } from "../pollen/room-looks";
 
 /**
@@ -26,16 +26,19 @@ export function pairLooks(storage: DurableObjectStorage, host: string, guest: st
 
 /** The pair's looks as a commit handed them over, or undefined when it handed none or something else. */
 export function boardLooksOf(value: unknown): PairLooks | undefined {
-  return Array.isArray(value) && value.length === 2 && value.every(look => validLook(look)) ? [value[0], value[1]] : undefined;
+  if (!Array.isArray(value) || value.length !== 2) return undefined;
+  const [first, second] = [readLook(value[0]), readLook(value[1])];
+  return first && second ? [first, second] : undefined;
 }
 
 /** A look as a board may keep it: undefined for the default or anything that is not a look. */
 export function keptLook(look: unknown, catalog: Catalog = CATALOG): Look | undefined {
-  return validLook(look, catalog) && !isDefaultLook(look) ? look : undefined;
+  const worn = readLook(look, catalog);
+  return worn && !isDefaultLook(worn) ? worn : undefined;
 }
 
 /** A stored look as it may be served: the default unless it is still a look. */
 export function servedLook(look: unknown, catalog: Catalog = CATALOG): Look {
-  return validLook(look, catalog) ? look : {};
+  return readLook(look, catalog) ?? {};
 }
 

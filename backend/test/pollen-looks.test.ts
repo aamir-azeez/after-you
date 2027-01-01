@@ -5,7 +5,9 @@ import worker from "../src/index";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
-import { LOOKS_HEADER } from "../src/pollen/looks-routes";
+import { LOOKS_HEADER, memberLookOf } from "../src/pollen/looks-routes";
+import { CATALOG, readLook } from "../src/pollen/catalog";
+import { keptLook, servedLook } from "../src/leaderboards/run-looks";
 import { noteFullJourney } from "../src/pollen/wallet";
 import { LOOKS_ROOM_TABLES } from "../src/storage-schema";
 import { countingEnv, meterRows } from "./meter";
@@ -176,5 +178,15 @@ describe("looks through replay transfer", () => {
     value(await room.restoreReplayTransfer(H, { ...ack, archive: offered.archive }));
     expect(value(await room.snapshot(G, undefined, { looks: true }))).toMatchObject({ partner_look: look, turn_looks: expected });
     expect(value(await room.replayTransfer(G, false, true)).turn_looks).toEqual(expected);
+  });
+});
+
+describe("a retired or unknown piece", () => {
+  it("is skipped alone, never the rest of the look", () => {
+    const hat = CATALOG.items.daisy.slot, stored = { [hat]: "daisy", made_up_slot: "made_up_thing", carry: "pocket_pebble", body: "made_up_item" };
+    expect(readLook(stored)).toEqual({ [hat]: "daisy" });
+    expect(readLook({ [hat]: "daisy" }, { ...CATALOG, retired: ["daisy"] })).toEqual({});
+    expect([servedLook(stored), keptLook(stored), memberLookOf({ look: stored })]).toEqual([{ [hat]: "daisy" }, { [hat]: "daisy" }, { [hat]: "daisy" }]);
+    expect(readLook("no look")).toBeUndefined();
   });
 });

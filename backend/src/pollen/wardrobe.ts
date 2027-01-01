@@ -1,6 +1,6 @@
 import { HASH_PATTERN, IDEMPOTENCY_PATTERN, equalHash, fail, isObject, ok, type Outcome } from "../protocol";
 import { POLLEN_SHOP_TABLES } from "../storage-schema";
-import { CATALOG, isDefaultLook, itemCurrency, itemPrice, offeredItems, offeredPacks, offeredSets, ownedFaces, ownedUnlocks, setCurrency, setPieces, sold, validLook, type Catalog, type Look } from "./catalog";
+import { CATALOG, isDefaultLook, itemCurrency, itemPrice, offeredItems, offeredPacks, offeredSets, ownedFaces, ownedUnlocks, setCurrency, setPieces, sold, readLook, validLook, type Catalog, type Look } from "./catalog";
 import { DEFAULT_SLOTS, openSlots, slotsAllowed, validSlots } from "./reaction-loadout";
 import { purse } from "./currency";
 import { listedPersonality } from "../member-personality";
@@ -137,10 +137,11 @@ function storedLook(storage: DurableObjectStorage, catalog: Catalog = CATALOG): 
   if (row) {
     try {
       const value: unknown = JSON.parse(row.data);
-      if (isObject(value) && value.schema_version === 1 && validLook(value.look, catalog) && Number.isSafeInteger(value.revision)) {
+      const look = isObject(value) && value.schema_version === 1 ? readLook(value.look, catalog) : undefined;
+      if (look && isObject(value) && Number.isSafeInteger(value.revision)) {
         // Slots that no longer read keep the look and fall back to the default slots.
         const { reactions, back: _back, back_revision: _revision, talk: _talk, ...state } = value as LookState & Partial<BackState> & { talk?: string };
-        return validSlots(reactions) ? { ...state, reactions } : state;
+        return validSlots(reactions) ? { ...state, look, reactions } : { ...state, look };
       }
     } catch { /* an unreadable row reads as the default look */ }
   }

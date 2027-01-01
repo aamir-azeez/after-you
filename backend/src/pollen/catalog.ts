@@ -266,6 +266,19 @@ export function validLook(value: unknown, catalog: Catalog = CATALOG): value is 
     (REMOVED_SLOTS.includes(slot) ? ITEM_ID_PATTERN.test(id) : catalog.slots.includes(slot) && catalog.items[id]?.slot === slot));
 }
 const REMOVED_SLOTS: readonly string[] = ["carry", "foot_ring", "bell_sound"];
+/** Far past any look's real slots: what bounds the object readLook reads. */
+const MAX_LOOK_PIECES = 32;
+/**
+ * A stored look as it may be served: the pieces this catalogue still wears. A retired or unknown
+ * item or slot is left out alone, never the rest. Undefined when `value` is no look at all.
+ */
+export function readLook(value: unknown, catalog: Catalog = CATALOG): Look | undefined {
+  if (!isObject(value)) return undefined;
+  const pieces = Object.entries(value);
+  if (pieces.length > MAX_LOOK_PIECES || !pieces.every(([, id]) => typeof id === "string" && ITEM_ID_PATTERN.test(id))) return undefined;
+  return Object.fromEntries((pieces as [string, string][]).filter(([slot, id]) =>
+    catalog.slots.includes(slot) && catalog.items[id]?.slot === slot && !isRetired(id, catalog)));
+}
 /** A look in slot order, so equal looks are equal strings. */
 export function lookText(look: Look, catalog: Catalog = CATALOG): string {
   return JSON.stringify(Object.fromEntries(catalog.slots.filter(slot => Object.hasOwn(look, slot)).map(slot => [slot, look[slot]])));

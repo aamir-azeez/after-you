@@ -36,6 +36,8 @@ class Guide extends Control:
 	const FACE := 200.0
 	const PLANK_LEFT := 222.0
 	const WORDS := 38
+	## The row "Tap to continue" (talk_go_on.gd) has under the words.
+	const TAP_ROW := 40.0
 	var reduced := false
 	var soundscape: Node
 	var words := Label.new()
@@ -50,6 +52,8 @@ class Guide extends Control:
 	var _at := 0.0
 	var _blip := 0
 	var _waits := false
+	## TAP_ROW once a line has waited, and from then on, so nothing under Guide jumps between lines.
+	var _row := 0.0
 
 	func _init() -> void:
 		name = "WardrobeGuide"
@@ -90,6 +94,10 @@ class Guide extends Control:
 	func say(text: String, mood: String, sounds: Dictionary, waits: bool, after := 0.0) -> void:
 		var key := text + "|" + mood
 		_waits = waits
+		if waits and _row == 0.0:
+			_row = TAP_ROW
+			custom_minimum_size.y = HIGH + _row
+			_place()
 		if key == _key:
 			_more.visible = waits and typed()
 			return
@@ -135,14 +143,14 @@ class Guide extends Control:
 	func _place() -> void:
 		var wide := maxf(size.x - PLANK_LEFT - 18.0, 100.0)
 		_plank.position = Vector2(PLANK_LEFT, 44)
-		_plank.size = Vector2(wide, HIGH - 64.0)
+		_plank.size = Vector2(wide, HIGH - 64.0 + _row)
 		_tab.position = Vector2(PLANK_LEFT + 24.0, 22)
 		_tab.size = Vector2(Cast.heading().get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 56.0, 42)
 		_name.size = _tab.size
 		words.position = Vector2(PLANK_LEFT + 30.0, 66)
 		words.size = Vector2(wide - 60.0, HIGH - 90.0)
 		words.add_theme_font_size_override("font_size", Cast.fitted(Cast.body(), words.text, words.size - Vector2(0, 12), WORDS, 20))
-		_more.position = Vector2(size.x - 118.0, HIGH - 46.0)
+		_more.position = Vector2(size.x - 118.0, HIGH - 42.0 + _row)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -154,6 +162,10 @@ class Answer extends "res://presentation/kit/tap_button.gd":
 	const PLANK_HIGH := 86.0
 	const PIP_TOP := 100.0
 	const PIP_HIGH := 112.0
+	## The smallest the pip gets where the answers give up height (Answers.squeeze).
+	const PIP_LEAST := 56.0
+	## The name's room and the gap over it, under the pip.
+	const UNDER := 40.0
 	var mood := ""
 	var picked := false
 	var outfit := {}
@@ -166,7 +178,7 @@ class Answer extends "res://presentation/kit/tap_button.gd":
 	func _init(mood_: String) -> void:
 		mood = mood_
 		name = "Answer_" + mood
-		custom_minimum_size = Vector2(0, PIP_TOP + PIP_HIGH + 40.0)
+		custom_minimum_size = Vector2(0, PIP_TOP + PIP_HIGH + UNDER)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]: add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		var ring := ThemeRules.rounded(Color.TRANSPARENT, 16, RING_EDGE)
@@ -203,16 +215,21 @@ class Answer extends "res://presentation/kit/tap_button.gd":
 		_name.add_theme_color_override("font_color", CREAM if picked else ShopKit.INK)
 		_place()
 
+	## The pip's height here: the full one, less when this answer was given less room.
+	func pip_high() -> float:
+		return clampf(size.y - PIP_TOP - UNDER, PIP_LEAST, PIP_HIGH)
+
 	func _place() -> void:
+		var high := pip_high()
 		_plank.position = Vector2(4, 0)
 		_plank.size = Vector2(size.x - 8.0, PLANK_HIGH)
 		_words.position = Vector2(12, 6)
 		_words.size = Vector2(size.x - 24.0, PLANK_HIGH - 12.0)
 		_words.add_theme_font_size_override("font_size", Cast.fitted(Cast.body(), _words.text, _words.size - Vector2(0, 6), 24, 14))
-		_name.position = Vector2(0, PIP_TOP + PIP_HIGH + 4.0)
+		_name.position = Vector2(0, PIP_TOP + high + 4.0)
 		_name.size = Vector2(size.x, 34)
-		var side := minf(PIP_HIGH, size.x)
-		_pip.position = Vector2((size.x - side) * 0.5, PIP_TOP + PIP_HIGH - side)
+		var side := minf(high, size.x)
+		_pip.position = Vector2((size.x - side) * 0.5, PIP_TOP + high - side)
 		_pip.size = Vector2(side, side)
 		_draw_pip()
 		queue_redraw()
@@ -236,16 +253,17 @@ class Answer extends "res://presentation/kit/tap_button.gd":
 	func _draw() -> void:
 		var centre := size.x * 0.5
 		draw_colored_polygon(PackedVector2Array([Vector2(centre - 11, PLANK_HIGH - 3), Vector2(centre + 11, PLANK_HIGH - 3), Vector2(centre + 1, PLANK_HIGH + 13)]), TAIL_WOOD)
-		var feet := Vector2(centre, PIP_TOP + PIP_HIGH - 8.0)
+		var high := pip_high()
+		var feet := Vector2(centre, PIP_TOP + high - 8.0)
 		draw_set_transform(feet, 0.0, Vector2(1.0, 0.22))
 		if picked:
-			draw_circle(Vector2.ZERO, 70.0, RING_EDGE, true, -1.0, true)
-			draw_circle(Vector2.ZERO, 62.0, RING, true, -1.0, true)
-		else: draw_circle(Vector2.ZERO, 46.0, Color(0, 0, 0, 0.08), true, -1.0, true)
+			draw_circle(Vector2.ZERO, 70.0 * high / PIP_HIGH, RING_EDGE, true, -1.0, true)
+			draw_circle(Vector2.ZERO, 62.0 * high / PIP_HIGH, RING, true, -1.0, true)
+		else: draw_circle(Vector2.ZERO, 46.0 * high / PIP_HIGH, Color(0, 0, 0, 0.08), true, -1.0, true)
 		draw_set_transform(Vector2.ZERO)
 		if picked:
 			var wide := minf(Cast.heading().get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 40.0, size.x)
-			draw_style_box(ThemeRules.rounded(PICKED, 17), Rect2(centre - wide * 0.5, PIP_TOP + PIP_HIGH + 4.0, wide, 34))
+			draw_style_box(ThemeRules.rounded(PICKED, 17), Rect2(centre - wide * 0.5, PIP_TOP + high + 4.0, wide, 34))
 
 ## The four side by side, in Personality.LIST's order.
 class Answers extends HBoxContainer:
@@ -259,6 +277,12 @@ class Answers extends HBoxContainer:
 			var answer := Answer.new(mood)
 			answer.pressed.connect(func() -> void: picked.emit(mood))
 			add_child(answer)
+
+	## For a list that must fit a screen: the answers take the height left (the pips shrink, to PIP_LEAST) and no more
+	## than their own, so a short safe height cuts no name off.
+	func squeeze() -> void:
+		size_flags_vertical = Control.SIZE_EXPAND_FILL
+		for answer: Answer in get_children(): answer.custom_minimum_size.y = Answer.PIP_TOP + Answer.PIP_LEAST + Answer.UNDER
 
 	## `texts` in the same order; `chosen` is the one ringed; `outfit` what the pips wear.
 	func show_answers(texts: Array, chosen: String, outfit: Dictionary) -> void:

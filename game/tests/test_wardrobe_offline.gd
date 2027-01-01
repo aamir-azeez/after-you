@@ -182,7 +182,14 @@ func _saved_and_damaged() -> void:
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var scope_key := Wardrobe.scope_key(SERVER, ME)
 	_check(saved.scopes[scope_key].has("pending"), "The pending look is in the saved file")
-	for change: Array in [["key", "not-a-key"], ["revision", -3], ["revision", 1.5], ["look", {"shoe": "daisy"}], ["look", "daisy"]]:
+	var retired: Dictionary = saved.duplicate(true)
+	retired.scopes[scope_key].pending.look = {"hat": "daisy", "made_up_slot": "made_up_thing"}
+	var old_path := _path("retired")
+	var old := FileAccess.open(old_path, FileAccess.WRITE)
+	old.store_string(JSON.stringify(retired))
+	old.close()
+	_check(Wardrobe.new(old_path).effective_look(SERVER, ME) == {"hat": "daisy"}, "A pending look keeps its pieces when one of them is retired")
+	for change: Array in [["key", "not-a-key"], ["revision", -3], ["revision", 1.5], ["look", "daisy"]]:
 		var broken: Dictionary = saved.duplicate(true)
 		broken.scopes[scope_key].pending[change[0]] = change[1]
 		var damaged := _path("damaged")
