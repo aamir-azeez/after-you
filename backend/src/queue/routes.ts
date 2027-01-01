@@ -271,7 +271,7 @@ async function matchAll(env: Env, mode: QueueMode, now: number, attempts: number
   const q = queueAt(env, mode);
   let changed = false;
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const proposal = await q.claim(mode, now) as QueueProposal | null;
+    const proposal = await q.claim(mode, now, [...LEVELS.values()].filter(level => !creatable(level.adapter, env)).map(level => level.board)) as QueueProposal | null;
     if (!proposal) break;
     let made: Made;
     try { made = proposal.exhausted ? await existing(env, mode, proposal, now) : await make(env, mode, proposal, now, waitUntil); } catch (error) { logWarning("queue_match_failed", { mode, code: errorCode(error) }); made = { kind: "hold" }; }

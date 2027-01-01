@@ -39,6 +39,7 @@ type Reply = { schema_version: 1; entries: Shown[]; limit: number; entry_id?: st
 const SECRET = "synthetic-pollen-secret-for-tests-only-0007";
 const DAY = 86_400_000;
 const RELAY = "relay-isles@3";
+const relayBoard = () => boardKey(CHAPTERS.find(row => `${row.adapter.key.level_id}@${row.adapter.key.level_version}` === RELAY)!.adapter.key);
 const FREE = CHAPTERS.filter(row => !paid(row.adapter)).map(row => `${row.adapter.key.level_id}@${row.adapter.key.level_version}`);
 const PAID = CHAPTERS.filter(row => paid(row.adapter)).map(row => `${row.adapter.key.level_id}@${row.adapter.key.level_version}`);
 const CHAPTER_FLAGS = CHAPTERS.flatMap(row => row.flag ? [row.flag] : []);
@@ -352,6 +353,16 @@ describe("the match queue", () => {
         }
       }
     });
+  });
+
+  it("announces no match on a level that can no longer be created", async () => {
+    const [a, b] = [await player(), await player()];
+    await ok(join(a, "friend"));
+    await runInDurableObject(env.MATCH_QUEUE.getByName(queueName("friend")), async (queue: MatchQueue) => {
+      queue.enter("friend", { entry_id: "e".repeat(32), players: [b.player_id], levels: [RELAY], boards: [relayBoard()], fj: false, energy_key: "k".repeat(32), charged: false }, Date.now());
+    });
+    const off = vars([...BASE.filter(flag => flag !== RELAY_FLAG), "ENERGY", "MATCH_QUEUE_DUELS", "MATCH_QUEUE_FRIENDS"]);
+    expect((await ok(me(a, "friend", off))).entries[0].state).toBe("waiting");
   });
 
   it("makes a full duel from a party and two players, the party on one side", async () => {

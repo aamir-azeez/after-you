@@ -220,6 +220,11 @@ func after_restore(full_journey: bool) -> void:
 	if _sending: await settled
 	if bundle_claims != null: await bundle_claims.claim_once()
 
+## Saved before the restore's own mark goes, so an app kill or a dropped claim is retried
+## (services/bundle_claims.gd owe).
+func owe_bundle_claim() -> void:
+	if bundle_claims != null: bundle_claims.owe()
+
 func _bought_waiting(context: Dictionary) -> bool:
 	if grant == null or not grant.enabled(context.server, context.owner): return false
 	var waiting: Variant = _bought.get(PollenWallet.scope_key(context.server, context.owner))

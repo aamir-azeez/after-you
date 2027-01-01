@@ -9,6 +9,7 @@ import { shopOn } from "./pollen/features";
 import { OPERATOR_TARGET, resolveOperatorPlayer } from "./operator-players";
 import { lookupUsername, usernameIndex, usernameShaped, usernamesOn } from "./usernames";
 import { itemsFor } from "./pollen/routes";
+import { queueName } from "./queue/rules";
 
 export { blockedName };
 
@@ -361,8 +362,12 @@ export async function routeDisplayName(request: Request, playerId: string, env: 
   return { schema_version: answer.schema_version, display_name: answer.display_name, revision: answer.revision };
 }
 
-/** Deletes the player's row in each room, four at a time; true for each room reached. */
+/**
+ * Deletes the player's row in each room, four at a time, and the copy a friend queue match card holds (1 queue
+ * request, best effort); true for each room reached.
+ */
 async function clearRooms(env: Env, player: string, rooms: readonly string[]): Promise<boolean[]> {
+  try { await env.MATCH_QUEUE.getByName(queueName("friend")).unname(player); } catch { /* the card goes with its match */ }
   return pooled(rooms, ROOM_INBOX_CONCURRENCY, async roomId => {
     try { await env.ROOMS_V2.getByName(roomId).clearMemberName(player); return true; } catch { return false; }
   });

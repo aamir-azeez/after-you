@@ -1152,9 +1152,11 @@ func _record_for(track: String) -> String:
 ## Plays the record at `path` over whatever is current, from its start, until
 ## stop_preview (the Wardrobe's listen before buying; never with Music at 0 or
 ## the app in the background).
-## False when the file is missing.
+## False when the file is missing, and then no earlier preview keeps playing over that record.
 func play_preview(path: String) -> bool:
-	if path.is_empty() or music_loader.call(path) == null: return false
+	if path.is_empty() or music_loader.call(path) == null:
+		stop_preview()
+		return false
 	preview_path = path
 	# The chosen record already sounding starts again from its top.
 	if music_path == path: music_path = ""

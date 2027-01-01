@@ -322,15 +322,18 @@ export function publicLobby(env: Env, player: string, members: readonly (MemberS
 
 /** `final`: every answer is one the wallet will give again (paid, or refused for good), so a read may keep it (payout-receipt.ts). */
 export type PublicSettle = { extra: DuelExtraAnswer | null; win: DuelWinAnswer | null; final: boolean };
+/** Whether a public duel has pay to ask for `player`: final, Pollen on, their seat in it, and not settled before unless `force`. */
+export function publicPayDue(env: Env, player: string, duel: Duel, settled: readonly string[], force = false): boolean {
+  return !!duel.public && isFinal(duel) && pollenEarning(env) && (force || !settled.includes(duel.duel_id)) && seatOf(duel, player) >= 0;
+}
 /**
  * A final public duel's pay for `player`, once (their party row's `settled`, as a win today, or the receipt on the duel's
  * row): the held extra, paid or forfeited by the duel's rules (public.ts heldState), and the win bonus on a win on time,
  * in one wallet request. Null while there is nothing to ask: not final, Pollen off, or settled before unless `force`.
  */
 export async function settlePublic(env: Env, player: string, duel: Duel, settled: readonly string[], force = false): Promise<PublicSettle | null> {
-  if (!duel.public || !isFinal(duel) || !pollenEarning(env) || (!force && settled.includes(duel.duel_id))) return null;
+  if (!publicPayDue(env, player, duel, settled, force)) return null;
   const seat = seatOf(duel, player);
-  if (seat < 0) return null;
   const mine = seat >> 1, state = heldState(duel, seat), decided = duel.result?.decided_ms ?? duel.updated_ms;
   const won = duel.status === "decided" && duel.result?.winner === mine && duel.result.reason === "faster";
   let win;
