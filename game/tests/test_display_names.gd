@@ -60,6 +60,9 @@ class Api extends Node:
 	var device_token := "synthetic-token"
 
 class FakeFriends extends RefCounted:
+	signal page_read
+	func refresh() -> bool:
+		return false
 	var sent: Array = []
 	var answer := true
 	var last_code := ""

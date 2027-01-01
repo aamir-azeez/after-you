@@ -167,6 +167,9 @@ func _text(node: Node) -> String:
 ## A list never read is read once when something first needs it, again only after a failed read's wait, and what was
 ## drawn without Add friend gets it when the list arrives; a friend is never offered it.
 func _list_never_read(host: OverviewHost, flow: Node, over: Node) -> void:
+	# The reads below hand their names to a store of their own.
+	var names_store: RefCounted = DisplayNames.shared()
+	DisplayNames.use_shared(DisplayNames.new("user://friend-report-ui-unread-names-%d.json" % Time.get_ticks_usec()))
 	for status: String in ["", "accepted"]:
 		var roster: RefCounted = FriendRoster.new("user://friend-report-ui-unread-%s-%d.json" % [status, Time.get_ticks_usec()])
 		FriendRoster.use_shared(roster)
@@ -205,6 +208,7 @@ func _list_never_read(host: OverviewHost, flow: Node, over: Node) -> void:
 		strip.free()
 		page.free()
 		duels.free()
+	DisplayNames.use_shared(names_store)
 
 func _settle(_screen: Node) -> void:
 	for _i in 20:
@@ -487,6 +491,7 @@ func _identity_everywhere() -> void:
 	var kept_roster: RefCounted = FriendRoster.new("user://friend-report-ui-roster-" + str(Time.get_ticks_usec()) + ".json")
 	FriendRoster.use_shared(kept_roster)
 	host.list.read = false
+	host.partner_friends = PartnerFriends.new(func() -> Dictionary: return {"server": host.api.base_url, "owner": OWNER}, func(_make: bool) -> RefCounted: return null, kept_roster)
 	_check(not flow.link_known() and not flow.is_friend(PEER), "Never read: nothing is known about them")
 	var unknown_page: CanvasLayer = flow.show_profile_over(over, PEER, 70, PEER)
 	_check(not unknown_page.add_friend.is_valid(), "And no Add friend is offered")
