@@ -62,6 +62,7 @@ async function json<T>(response: Response | Promise<Response>, status = 200): Pr
 }
 const call = (path: string, method = "GET", who?: Account, body?: unknown, headers: Record<string, string> = {}, vars: Rec = {}) => worker.fetch(request(path, method, who, body, headers), withConfig({ ...env, ...FLAGS, ...vars }));
 const account = () => json<Account>(call("/v1/identity", "POST", undefined, {}), 201);
+const REDO = { "X-AfterYou-Poll-Redo": "1", "X-AfterYou-Redo-Extras": "1" };
 const stages = () => chapter(FIVE).stages as unknown as Rec[];
 async function sealed(body: Rec): Promise<Rec> { const { checkpoint_hash: _old, ...rest } = body; void _old; return { ...rest, checkpoint_hash: await digest(canonicalJson(rest)) }; }
 
@@ -173,6 +174,44 @@ describe("open turns fingerprints at their widest", () => {
     expect(written.quiet_poll.slice(0, -1).every(rows => rows === 0)).toBe(true);
     // Every stage's first pip is the one that did not close the stage before, so the plan's stages start p0, p0, p1, p1, p0.
     expect(room.checkpoint).toMatchObject({ schema_version: 9, next_first_slot: "p1" });
+  }, 180_000);
+  it("takes the widest turn back on a redo, again and again until the room is full, inside the same bounds", async () => {
+    const host = await account(), guest = await account(), limits = chapter(FIVE).limits!, branches = chapter(FIVE).max_branches!;
+    const made = await json<RoomSnapshotV2>(call("/v2/rooms", "POST", host, { ...FIVE, idempotency_key: crypto.randomUUID() }));
+    let room = await json<RoomSnapshotV2>(call("/v2/rooms/join", "POST", guest, { invite_code: made.invite_code, supported_simulation_versions: NEW_CLIENT }));
+    const path = `/v2/rooms/${room.room_id}`, turns: Rec[] = [], checkpoint = room.checkpoint as Rec;
+    const send = async (recording: Rec) => { room = (await json<MutationV2>(call(`${path}/turns`, "POST", recording.player_slot === "p0" ? host : guest, { base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording }))).room; };
+    for (let n = 1; n <= 3; n++) { turns.push(await turn(0, "p0", checkpoint.checkpoint_hash, turns, false)); await send(turns[n - 1]); }
+    // The guest on turn four asks, the host plays turn three again: each time one more branch.
+    const ask = async (status = 200) => {
+      const { source } = await json<Rec>(call(`${path}/redo`, "GET", guest, undefined, REDO));
+      return json<Rec>(call(`${path}/redo`, "POST", guest, { action: "request", source }, REDO), status);
+    };
+    const widest = { reply: 0, row: 0, rows_written: 0, rows_read: 0 };
+    for (let branch = 1; branch < branches; branch++) {
+      const redo_request_id = (await ask()).request.request_id, body = { base_revision: room.revision, branch: room.branch, stage_index: 0, idempotency_key: crypto.randomUUID(), redo_request_id };
+      const agreed = await meterRows({ room: env.ROOMS_V2.getByName(room.room_id) }, async () => { const response = await call(`${path}/fork`, "POST", host, body), text = await response.text(); expect(response.status, text).toBe(200); return text; });
+      room = (JSON.parse(agreed.value) as MutationV2).room;
+      expect(room).toMatchObject({ branch, open_turns: { turn: 3, newest: { recording_hash: turns[1].recording_hash, packed: PACKED } } });
+      widest.reply = Math.max(widest.reply, agreed.value.length); widest.rows_written = Math.max(widest.rows_written, agreed.rows.room.written); widest.rows_read = Math.max(widest.rows_read, agreed.rows.room.read);
+      await send(turns[2]);
+      // A branch left behind keeps the one turn that went back; the live one keeps its newest two.
+      const rows = await stored(room.room_id);
+      expect(rows.turns.filter(row => row.full).map(row => row.id)).toEqual([...Array.from({ length: branch }, (_, old) => turnId(old, 0, 3)), turnId(branch, 0, 2), turnId(branch, 0, 3)]);
+      widest.row = Math.max(widest.row, ...rows.turns.map(row => row.bytes));
+      expect(rows.turns.reduce((sum, row) => sum + row.bytes, 0)).toBeLessThan(MAX_REPLAY_ARCHIVE_BYTES);
+    }
+    console.log("open turns redo at its widest:", JSON.stringify({ ...widest, branches }));
+    expect(widest.row).toBeLessThan(MAX_ROW_BYTES / 16);
+    // The reply carries one full turn, as every read of the room does: no wider than a turn's own body may be.
+    expect(widest.reply).toBeLessThanOrEqual(limits.turn_body_bytes);
+    // Two kept turns, the two rows they leave as fingerprints, the room, the receipt and the request: no row for any older branch.
+    expect(widest.rows_written).toBeLessThanOrEqual(16);
+    // No branch to spare: the asker hears it, and the room stays as it was.
+    expect((await ask(409)).error.code).toBe("room_history_full");
+    const exported = await env.ROOMS_V2.getByName(room.room_id).exportSnapshot("d".repeat(40));
+    expect(exported.ok).toBe(true);
+    expect(await env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId()).restoreSnapshot((exported as { value: string }).value, room.room_id)).toMatchObject({ ok: true });
   }, 180_000);
   it("takes an open turns run a phone posts from its own copy only when it is exactly the room's, and posts it again harmlessly", async () => {
     const host = await account(), guest = await account(), BOARDS = { features: ["LEADERBOARDS"] }, TICKS_POSTED = 300;

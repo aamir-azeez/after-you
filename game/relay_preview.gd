@@ -2713,6 +2713,8 @@ func _update_hud(state: Dictionary) -> void:
 	controls.set("solo", online_session == null)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
 	ask_elder.update()
+	# The redo chip belongs to the turn being played (_start_play shows it), never to a replay or the friend's turn.
+	if mode != "play": redo_flow.update_hud()
 	ability_turn.show_ability(state)
 	if LowGravity.jumps(definition): controls.show_jump(mode == "play" and not _standing_still(), sim.holds_item(sim.active_slot))
 	play_chat.show_chat()

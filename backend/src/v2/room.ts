@@ -873,10 +873,12 @@ export class RoomV2 extends DurableObject<Env> {
     this.copyTurns(state, kept);
   }
   /**
-   * Whether a redo can take the latest turn back: the turn before it becomes the newest, which every phone reads in full,
-   * so it must still be full here. It is, but for one played before rooms kept two (commitTurn) or one a redo uncovered.
+   * Whether a redo can take the latest turn back: the room has a branch and rows to spare, and the turn before it, which
+   * becomes the newest and which every phone reads in full, is still full here. It is, but for one played before rooms
+   * kept two (commitTurn) or one a redo uncovered. Asked at the request, so the asker hears a refusal, and again at the fork.
    */
   private latestCanGoBack(state: RoomStateV2): boolean {
+    if (!this.branchRoom(state) || !this.copyRoom(state)) return false;
     const before = this.stageTurns(state).at(-2);
     return !before || !isFingerprint(this.turn(before.turn_id));
   }
@@ -1646,7 +1648,7 @@ export class RoomV2 extends DurableObject<Env> {
         // A chapter's branch limit counts only attempts the server holds in full; offloaded ones are hashes. A start over
         // holds nothing after it, so only the branch number's own limit applies.
         const redo = redoRequestId !== undefined && !over;
-        if (over ? state.branch + 1 >= MAX_BRANCHES : !this.branchRoom(state) || (redo && !(this.copyRoom(state) && this.latestCanGoBack(state)))) return fail(409, "room_history_full");
+        if (over ? state.branch + 1 >= MAX_BRANCHES : !(redo ? this.latestCanGoBack(state) : this.branchRoom(state))) return fail(409, "room_history_full");
         // The friend who asked for this redo hears that it was agreed (redo_accepted), after the fork clears the outbox.
         const asker = redo ? this.redoSource(state)?.second_player_id ?? null : null;
         if (over) this.wipeRun(state.branch + 1);

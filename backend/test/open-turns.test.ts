@@ -27,6 +27,7 @@ import { applyLedger, type PollenReceipt } from "../src/pollen/wallet";
 import { grantFullJourney } from "./full-journey";
 import { decodeBlob } from "../src/blob-codec";
 import { countingEnv, meterRows } from "./meter";
+import { refusedBy090 } from "./phone-090";
 
 /**
  * Open turns (v2/open-turns.ts) on Turn of the Tide@3 pinned to rules 19 under a key only this file knows (CARRY). The
@@ -427,6 +428,29 @@ describe("open turns: a friend room", () => {
     const done = await send(played.room, second, last, await closing(setEnd as Rec, initial(), [turns[0], turns[1], again, last]));
     expect(done.room).toMatchObject({ stage_index: 1, completed_pair_ids: ["p1-0"] });
     expect(await full(done.room)).toEqual(["t0-0-c", "t1-0-d"]);
+  });
+  it("leaves a room a 0.9.0 phone still opens, whichever turn from the third on is redone", async () => {
+    for (const taken of [3, 4, 5]) {
+      const { room: joined, first, second } = await room(), who = (n: number) => n % 2 ? first : second;
+      const { turns } = await chain(0, initial(), taken - 1), cap = adapter.open_turns!.caps[0];
+      let current = joined;
+      for (let n = 1; n <= taken; n++) current = (await send(current, who(n), turns[n - 1])).room;
+      const redone = (await agree(current, who(taken), await askRedo(current, who(taken + 1)))).room;
+      // Either phone may be the old one: it holds every turn under the newest, and reads the newest in full.
+      const opens = async (turn: number) => {
+        for (const phone of [first, second]) {
+          const view = await read(redone, phone);
+          expect(view.open_turns!.turn).toBe(turn);
+          expect(await refusedBy090(view, phone.player_id, turns.slice(0, turn - 2), cap), `turn ${taken} redone, read at turn ${turn}`).toEqual([]);
+        }
+      };
+      await opens(taken);
+      // What it refuses: the newest turn as its fingerprint.
+      const thin = await read(redone, first);
+      expect(await refusedBy090({ ...thin, open_turns: { ...thin.open_turns, newest: print(turns[taken - 2]) } }, first.player_id, turns.slice(0, taken - 2), cap)).toContain("full_turns");
+      await send(redone, who(taken), turns[taken - 1]);
+      await opens(taken + 1);
+    }
   });
   it("redoes a stage's first turn from the start, and the same turn twice in a row", async () => {
     const { room: joined, first, second } = await room();

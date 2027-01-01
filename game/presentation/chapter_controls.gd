@@ -507,7 +507,7 @@ func _sync_penalty() -> void:
 ## The redo chip: `text` with `icon` (null for none); a chip that only
 ## reports (Asked, kept) takes no tap. Empty `text` hides it.
 func show_redo_chip(text: String, icon: Texture2D = null, tappable: bool = true) -> void:
-	if not is_instance_valid(redo_chip): return
+	if not is_instance_valid(redo_chip) or (text.is_empty() and not redo_chip.visible): return
 	redo_chip.visible = not text.is_empty()
 	redo_chip.text = text
 	redo_chip.icon = icon

@@ -670,8 +670,10 @@ func _real_ui_flow() -> void:
 	if replays_button != null:
 		preview.backgrounded = true
 		preview.replay_pair_index = -1
+		preview.controls.show_redo_chip(PlayerCopy.REDO_ASK)
 		replays_button.pressed.emit()
 		await process_frame
+		_check(not preview.controls.redo_chip.visible,"A finished room's replay shows no redo chip")
 		_check(preview.mode=="replay" and preview.replay_pair_index==0 and not preview.backgrounded,"Tapping Replays on the finished room plays it after a stale focus-out (mode %s)" % preview.mode)
 		preview._show_ready()
 		await process_frame
@@ -895,7 +897,9 @@ func _boards(preview: Node) -> Array:
 
 func _play(preview, name: String) -> void:
 	var framed: bool = preview._room_framed
+	preview.controls.show_redo_chip(PlayerCopy.REDO_ASK)
 	preview._begin()
+	if preview.mode == "watch": _check(not preview.controls.redo_chip.visible,"The friend's turn plays with no redo chip: "+name)
 	_check(not framed or (not preview._room_framed and preview._camera_tween == null and preview._room_camera.is_empty()),"Recording restores the play camera at once: "+name)
 	# A later turn first plays the friend's turn back up to where this one takes over.
 	var guard := 0
@@ -904,6 +908,7 @@ func _play(preview, name: String) -> void:
 		guard += 1
 	if preview._glancing: preview._end_glance()
 	_check(preview.mode == "play" and preview.running, "The turn hands the live pip its controls: "+name)
+	_check(preview.controls.redo_chip.visible == (preview.redo_flow.can_ask() or not preview.redo_flow.answer_line().is_empty()),"The player's own turn shows the redo chip only when it applies: "+name)
 	var sim: RefCounted = preview.sim
 	var frames: Array = sim.get_script().expand_recording_inputs(fixtures[name])
 	guard = 0
@@ -1145,8 +1150,10 @@ func _check_replays_button(preview, context: String) -> void:
 	if button == null: return
 	var before: String = preview.mode
 	preview.replay_pair_index = -1
+	preview.controls.show_redo_chip(PlayerCopy.REDO_ASK)
 	button.pressed.emit()
 	await process_frame
+	_check(not preview.controls.redo_chip.visible,"A replay shows no redo chip left from the last turn: "+context)
 	_check(preview.replay_pair_index == 0 and preview.mode == "replay","Replays plays this room's first stage turns again: %s (was %s, now %s)" % [context,before,preview.mode])
 	preview._show_ready()
 	await process_frame
