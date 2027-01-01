@@ -480,6 +480,7 @@ func _ready() -> void:
 	# The level is this screen's place from the start, so a chapter reopened finished (its card, its ending) has its track and bed too.
 	soundscape.listen_to(world, chapter_key)
 	world.reduced_motion = bool(settings.get("reduced_motion", false))
+	if "hud_in_the_way" in world: world.hud_in_the_way = play_chat.hud_in_the_way
 	world.big_change_shake = bool(settings.get("haptics", true))
 	# Solo pips are built in the player's look, so the ready card shows it too.
 	if online_session == null: _dress([])

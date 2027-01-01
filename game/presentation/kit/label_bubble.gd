@@ -102,6 +102,8 @@ const VIEW := Vector3(3, 13, 10)
 ## so z scale is otherwise unused): scale.z = TAIL_CODE + offset in metres.
 const TAIL_CODE := 8.0
 const BOB_HEIGHT := 0.035
+## The room a dodging bubble leaves between itself and a control or the screen's foot (pixels).
+const SCREEN_GAP := 8.0
 const BOB_SPEED := 2.1
 ## The longest a tail may grow (metres on screen), settled length included:
 ## room for the highest lift any chapter asks for (Turn of the Tide climbs its
@@ -248,6 +250,8 @@ var _shown_lean := 0.0
 ## How far the body slides sideways on screen (metres, screen right) to stand
 ## beside a spirit; the tail leans to keep its tip on the anchor.
 var lean := 0.0
+## A further rise (metres) off the screen's controls (keep_above); placement never reads it.
+var dodge := 0.0
 var _bob := false
 var _bob_time := 0.0
 ## The tail stretch and sink last sent to the shader (their defaults are 0).
@@ -458,6 +462,30 @@ func set_lean(metres: float) -> void:
 	if not glide: _shown_lean = lean
 	_place()
 
+## Eases the body up off the screen's controls in `rects` (screen pixels) and the screen's foot, tail still on its
+## anchor, and back once it is clear of them. One that would need a longer tail than MAX_TAIL stays. `weight` 1 snaps.
+func keep_above(rects: Array, camera: Camera3D, weight: float) -> void:
+	var at := screen_rect(camera)
+	var tall := camera.get_viewport().get_visible_rect().size.y
+	var metre := tall / maxf(camera.size, 0.01) * maxf(screen_up(view).y, 0.2)
+	# As it stands without the dodge.
+	at.position.y += dodge * metre
+	var foot := at.end.y
+	if at.has_area() and at.position.y < tall:
+		foot = minf(foot, tall - SCREEN_GAP)
+		# From the lowest up, so rising off one control never lands on another.
+		var below := rects.duplicate()
+		below.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y > b.position.y)
+		for rect: Rect2 in below:
+			if rect.get_center().y > tall * 0.5 and rect.intersects(Rect2(at.position.x, foot - at.size.y, at.size.x, at.size.y)): foot = rect.position.y - SCREEN_GAP
+	var need := (at.end.y - foot) / metre
+	if lift + need > max_lift(): need = 0.0
+	var next := lerpf(dodge, need, weight)
+	if absf(next - need) < 0.002: next = need
+	if is_equal_approx(next, dodge): return
+	dodge = next
+	_place()
+
 ## Moves the tail's tip to `at` (parent space), as a lever's knob tilts; the
 ## body stays where it is.
 func set_anchor(at: Vector3) -> void:
@@ -505,7 +533,7 @@ func _bob_offset() -> float:
 
 ## The node's offset from its parent's origin: the lean, the lift and the bob.
 func _place() -> void:
-	position = _right * _shown_lean + Vector3(0, _shown_lift + _bob_offset(), 0)
+	position = _right * _shown_lean + Vector3(0, _shown_lift + dodge + _bob_offset(), 0)
 	_fit_tail()
 
 ## Points the tail at the anchor on the fixed view plane, wherever the body now

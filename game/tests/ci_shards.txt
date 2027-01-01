@@ -125,6 +125,7 @@ ending_play_3 3
 ending_play_4 3
 ending_reach 2
 ending_scenes 3
+ending_talk_views skip only with the story on; story_films runs it
 ending_way 1
 energy_meter_arrival 2
 error_messages 1

@@ -54,6 +54,8 @@ var _journey_switches: Dictionary = {}
 ## The controls of the last snapshot, for the frames between snapshots.
 var _shown_controls: Dictionary = {}
 var _bubbles: Array = []
+## () -> the rects of the play screen's controls (screen pixels), which a label bubble rises clear of; unset off that screen.
+var hud_in_the_way := Callable()
 ## The view bubbles are laid out on: the world's camera_from() (kit/view_fit.gd).
 var _view_from: Vector3:
 	get: return camera_from()
@@ -372,6 +374,14 @@ func _notification(what: int) -> void:
 func _regather_scenery() -> void:
 	_sceneries.clear()
 	_placement_due = true
+
+func _advance_camera(delta: float) -> void:
+	super._advance_camera(delta)
+	if not hud_in_the_way.is_valid() or not is_instance_valid(camera) or not _uses_scrolling_camera(): return
+	var rects: Array = hud_in_the_way.call()
+	var weight := 1.0 if reduced_motion else 1.0 - exp(-LabelBubble.GLIDE * delta)
+	for bubble: LabelBubble in _bubbles:
+		if is_instance_valid(bubble) and bubble.visible: bubble.keep_above(rects, camera, weight)
 
 func _frame_camera() -> void:
 	super._frame_camera()

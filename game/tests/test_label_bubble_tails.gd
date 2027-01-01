@@ -120,6 +120,23 @@ func _camera_and_glide() -> void:
 	var rise: float = LabelBubble.flat_lift(rect, tip)
 	var foot: Vector2 = LabelBubble.tail_root(Rect2(rect.position - Vector2(0, rise), rect.size), tip)
 	_check(rise > 0.0 and absf(tip.x - foot.x) <= (tip.y - foot.y) * LabelBubble.MAX_RUN + 0.001, "A tail leaning past the body's edge is lifted to point down (run %.2f, drop %.2f)" % [absf(tip.x - foot.x), tip.y - foot.y])
+	# Under a control at the screen's foot it rises clear, tail still on its anchor, and settles once the control is gone.
+	bubble.set_lean(0.0)
+	bubble.set_lift(0.0)
+	for step in 120: bubble.advance_bob(DELTA)
+	camera.size = 8.0
+	camera.global_position = anchor + LabelBubble.VIEW * 2.0
+	camera.look_at(anchor, Vector3.UP)
+	camera.global_position += camera.global_transform.basis.y * 2.6
+	var at: Rect2 = bubble.screen_rect(camera)
+	var control := Rect2(at.position.x + at.size.x * 0.6, at.get_center().y, 220.0, 60.0)
+	bubble.keep_above([control], camera, 1.0)
+	var up: Rect2 = bubble.screen_rect(camera)
+	_check(bubble.dodge > 0.0 and not up.intersects(control) and bubble.tail_tip(camera).distance_to(camera.unproject_position(terrain.to_global(anchor))) < 2.0, "A bubble under a control rises off it (%s, control %s)" % [up, control])
+	bubble.keep_above([control], camera, 1.0)
+	_check(bubble.screen_rect(camera).is_equal_approx(up), "and stays there while it is under it")
+	bubble.keep_above([], camera, 1.0)
+	_check(is_zero_approx(bubble.dodge), "and comes back down when it is clear")
 	viewport.free()
 
 ## A world uses the bubble when its script, or any script it extends, names it.

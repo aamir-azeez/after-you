@@ -565,14 +565,14 @@ func _beside_sticker(view: Dictionary, stands: Array) -> Dictionary:
 func _sticker() -> Rect2:
 	var wide := _aspect() * 720.0
 	var grown := minf(wide / View.BOX.x, 1.0)
-	var left := (View.Panel_.LEFT - 48.0 + STICKER_EDGE - View.BOX.x * 0.5) * grown * 2.0 / wide
+	var left := (View.Panel_.STICKER_LEFT + STICKER_EDGE - View.BOX.x * 0.5) * grown * 2.0 / wide
 	var top := (View.Panel_.BOTTOM + 14.0 + View.Panel_.STICKER - STICKER_EDGE) * grown / 360.0
 	return Rect2(left, -1.0, (View.Panel_.STICKER - 2.0 * STICKER_EDGE) * grown * 2.0 / wide, top)
 
 ## Where the panel's sticker ends, as a part of the screen's width (talk_view.gd _fit()).
 func _past_sticker() -> float:
 	var grown := minf(_aspect() * 720.0 / View.BOX.x, 1.0)
-	return 0.5 + (View.Panel_.LEFT - 48.0 + View.Panel_.STICKER - View.BOX.x * 0.5) * grown / (_aspect() * 720.0)
+	return 0.5 + (View.Panel_.STICKER_LEFT + View.Panel_.STICKER - View.BOX.x * 0.5) * grown / (_aspect() * 720.0)
 
 func _aspect() -> float:
 	var room: Vector2 = world.get_viewport().get_visible_rect().size
