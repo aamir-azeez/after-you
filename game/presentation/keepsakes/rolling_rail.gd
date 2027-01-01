@@ -8,7 +8,7 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 ## the track, and the car goes over it upside down with the pip still in its
 ## seat. Together: a deep mint catch cup past the end that the pip drops into and hops
 ## out of.
-## Together Hard: the level's own wheelbarrow in gold by the way out gives one
+## Together Hard: the level's own wheelbarrow in gold by the track gives one
 ## push and a squeak as the pip comes off.
 ##
 ## The car runs on Track's points, the ones the rails are modelled along
@@ -37,11 +37,11 @@ const CUP := Vector3(1.75, 0, 0.2)
 const CUP_SEAT := Vector3(1.75, 0.12, 0.2)
 ## Where it hops out to, over the rim toward Home's camera.
 const CUP_OUT := Vector3(1.75, 0, 1.08)
-## The gold wheelbarrow: the goal's own model (goal_styles.gd), smaller, its wheel the way the car goes, behind the way out; how
+## The gold wheelbarrow: the goal's own model (goal_styles.gd), smaller, its wheel the way the car goes, in front of the track; how
 ## far its push rolls it.
-const BARROW_AT := Transform3D(Vector3(0, 0, 0.56), Vector3(0, 0.56, 0), Vector3(-0.56, 0, 0), Vector3(1.76, 0, -0.72))
+const BARROW_AT := Transform3D(Vector3(0, 0, 0.68), Vector3(0, 0.68, 0), Vector3(-0.68, 0, 0), Vector3(0.6, 0, 0.68))
 const BARROW_LOOK := {"tray": P.GOLD, "wood": P.GOLD_DEEP, "iron": P.GOLD_DEEP, "tyre": P.GOLD_DEEP, "turnip": P.CREAM, "crown": P.GOLD, "leaf": P.MINT_DEEP}
-const BARROW_SOLID := Rect2(1.33, -0.94, 0.85, 0.44)
+const BARROW_SOLID := Rect2(0.08, 0.41, 1.03, 0.54)
 const BARROW_ROLLS := 0.1
 ## The shade lines' measures, as modelled (models/keepsake_rail.py and _up.py):
 ## each rail's offset, the ties, and the top of the loop's post.
@@ -305,9 +305,9 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		var model := str(GoalStyles.ROWS.wheelbarrow.model)
 		var barrow := P.pivot(root, Vector3.ZERO, "GoldBarrow")
 		barrow.transform = BARROW_AT * GoalStyles.BARROW_STANDS.affine_inverse()
-		for part: String in ["barrow", "heap"]: Models.moving(model, part, BARROW_LOOK, barrow, false)
+		for part: String in ["barrow", "heap"]: Models.moving(model, part, BARROW_LOOK, barrow)
 		parts["barrow"] = barrow
-		parts["wheel"] = Models.moving(model, "rim", BARROW_LOOK, barrow, false)
+		parts["wheel"] = Models.moving(model, "rim", BARROW_LOOK, barrow)
 	return parts
 
 ## Thin and open parts take no shadow from their box: they are shaded by the
