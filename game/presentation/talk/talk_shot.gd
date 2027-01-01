@@ -739,6 +739,8 @@ func _from_behind(ids: Array) -> bool:
 				if not each in them and _all.has(each) and aim.ids.any(func(id: String) -> bool: return _spot(id).distance_to(_spot(each)) <= TOGETHER): them.append(each)
 			_part(doer, them)
 			view = _over_shoulder(doer, them)
+			# Rather the one it is aimed at alone than from far off.
+			if view.is_empty() and them.size() > aim.ids.size(): view = _over_shoulder(doer, aim.ids)
 			break
 	if view.is_empty():
 		# A film's own view is gone back to by _out_to().
