@@ -25,6 +25,11 @@ const SECONDS := 0.5
 ## With the next words on the other side the dark goes first, in so many seconds, and then comes up over there.
 const CLEARS := 0.3
 
+## Where the words' column starts on a screen `aspect` wide to high, in the screen's own measure (-1 to 1 across) from its
+## middle toward the words, on `side` of it: nobody looked at reaches past it.
+static func column_from(side: float, aspect: float) -> float:
+	return (RIGHT - 800.0 if side > 0.0 else 800.0 - LEFT - COLUMN) * 2.0 / maxf(1600.0, 720.0 * aspect)
+
 var reduced := false
 var words := Label.new()
 var answers := Answers.new()

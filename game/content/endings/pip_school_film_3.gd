@@ -14,7 +14,7 @@ const DATA := {
 	"origin": "school",
 	"props": {
 		"elder": {"shape": "placed", "talker": "elder", "stays": true},
-		"whistle_1": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "scale": Given.SIZE, "rot": Given.HUNG, "stays": "carrier", "on": Given.BESIDE},
+		"whistle_1": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "scale": Given.SIZE, "rot": Given.HUNG, "stays": "carrier", "on": Given.BEFORE},
 		"blown": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "scale": Given.SIZE, "rot": AHEAD, "at": CLOSE, "shown": false},
 	},
 	"steps": [
@@ -27,7 +27,7 @@ const DATA := {
 		{"do": "walk", "who": "carrier", "to": CLOSE, "hop": 0.1, "stride": 0.25, "speed": 1.2},
 		{"do": "face", "who": "carrier", "toward": [0.1, 0.0, 6.25]},
 		{"do": "wait", "time": 0.2},
-		{"do": "prop", "id": "blown", "follow": "carrier", "hold": Given.BESIDE, "time": 0.0},
+		{"do": "prop", "id": "blown", "follow": "carrier", "hold": Given.BEFORE, "time": 0.0},
 		{"do": "prop", "id": "whistle_1", "show": false},
 		{"do": "prop", "id": "blown", "show": true},
 		{"do": "prop", "id": "blown", "follow": "carrier", "hold": MOUTH, "time": 0.2},
@@ -46,7 +46,7 @@ const DATA := {
 		{"do": "wait", "time": 0.12},
 		{"do": "prop", "id": "blown", "scale": Given.SIZE, "time": 0.4, "ease": "back"},
 		{"do": "wait", "time": 1.2},
-		{"do": "prop", "id": "blown", "follow": "carrier", "hold": Given.BESIDE, "time": 0.3},
+		{"do": "prop", "id": "blown", "follow": "carrier", "hold": Given.BEFORE, "time": 0.3},
 		{"do": "wait", "time": 0.3},
 		{"do": "prop", "id": "blown", "show": false},
 		{"do": "prop", "id": "whistle_1", "show": true},

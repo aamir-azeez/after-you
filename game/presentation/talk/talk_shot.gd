@@ -12,6 +12,7 @@ const Stock = preload("res://presentation/talk/talk_stock.gd")
 const Room = preload("res://presentation/talk/talk_room.gd")
 const View = preload("res://presentation/talk/talk_view.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
+const Moment = preload("res://presentation/talk/talk_moment.gd")
 const TOGETHER := 4.2
 ## The level's own view backs off by this much at most to show everybody of a talk, and shows them this share of the screen in
 ## from its sides and its top, where Skip and Pause are. Rather than have somebody behind the sticker on the panel it backs off more.
@@ -71,8 +72,6 @@ const ARM_ROOM := 1.1
 ## Across a big moment's screen, -1 to 1 toward its words: somebody else is wholly lit up to here, wholly in the dark from there.
 const LIT_TO := 0.02
 const DARK_FROM := 0.3
-## A pip of two who speak together may reach this far into the shade's soft edge and still read as lit.
-const PAIR_LIT_TO := 0.15
 ## A lamp within this (m) of somebody burns this share as bright while a talk is close, so no pip is bleached by it.
 const LAMP_NEAR := 2.5
 const LAMP_SOFT := 0.3
@@ -1265,10 +1264,10 @@ func _partly(speaking: Array, at: Vector3, tall: float, half_wide: float, view: 
 		found += 1
 	return found
 
-## Whether `id` is whole in a big moment's `view` and clear of the dark on its words' side.
+## Whether `id` is whole in a big moment's `view` and short of the words: in the shade's soft edge at most, no head under the text.
 func _lit(view: Dictionary, id: String, side: float) -> bool:
 	var there := _on_screen(view, _spot(id), _tall(id), _aspect())
-	return Rect2(-1.0, -1.0, 2.0, 2.0).encloses(there) and (there.end.x if side > 0.0 else -there.position.x) <= PAIR_LIT_TO
+	return Rect2(-1.0, -1.0, 2.0, 2.0).encloses(there) and (there.end.x if side > 0.0 else -there.position.x) <= Moment.column_from(side, _aspect())
 
 ## The others one sees in a big moment's `view`, on the side of it that is not dark for the words.
 func _lit_beside(speaking: Array, view: Dictionary, side: float) -> Array:
