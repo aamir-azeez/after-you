@@ -194,8 +194,8 @@ static func pips(pip_size: Vector2, members: Array = [null, null], me: String = 
 	var own_pair := not me.is_empty() and me in members
 	for index in range(2):
 		var member: Variant = members[index] if index < members.size() else null
-		var own := member != null and not me.is_empty() and member == me
-		var first := own if own_pair else index == 0
+		var own: bool = member != null and not me.is_empty() and member == me
+		var first: bool = own if own_pair else index == 0
 		var made := pip(pip_size, FIRST_PIP if first else SECOND_PIP, own, looks[index] if index < looks.size() else {}, face)
 		if tap.is_valid() and member != null:
 			var slot := index
