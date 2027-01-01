@@ -194,7 +194,8 @@ func _append_personality(headers: PackedStringArray, method: int, path: String) 
 
 static func personality_path(method: int, path: String) -> bool:
 	if path == "/v2/rooms" or path == "/v2/rooms/join": return method == HTTPClient.METHOD_POST
-	if path == "/v1/pollen": return method == HTTPClient.METHOD_GET
+	# The duel lobby: the server keeps it for the duel partner, whose duel room names nobody until they join.
+	if path in ["/v1/pollen", "/v1/duels"]: return method == HTTPClient.METHOD_GET
 	return path.begins_with("/v2/rooms/") and end_reaction_path(method, path)
 
 ## Credentials are read when the request is asked for, never when its turn comes.

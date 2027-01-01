@@ -9,7 +9,8 @@ const DATA := {
 		"ball": {"shape": "placed", "ball": "round-ball", "stays": true},
 	},
 	"steps": [
-		{"do": "camera", "at": [-0.2, 0.3, 2.1], "size": 4.6, "time": 1.2},
+		# Both pips and the door, whole, on any screen; the margin clears the bars.
+		{"do": "camera", "frame": ["carrier", "other", [0, 0, 0], [0, 1.3, 0]], "margin": 0.9, "time": 1.2},
 		{"do": "wait", "time": 1.3},
 		{"do": "sound", "cue": "ending_latch"},
 		{"do": "sound", "cue": "rope_creak"},

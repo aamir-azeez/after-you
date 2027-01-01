@@ -2206,9 +2206,10 @@ func observe_state() -> Dictionary:
 func playback_context() -> Dictionary:
 	# Pure observation of already-verified memory. Never restore a journal.
 	var binding := observe_room_binding()
-	if binding.is_empty() or _state.is_empty() or _state.auth_required or read_only or _remote_hold: return {}
+	if binding.is_empty() or _state.is_empty() or _state.auth_required or read_only: return {}
 	var room: Dictionary = _state.snapshot
-	if room.is_empty(): return {}
+	# A finished room the server no longer answers for (replay_transferred, or gone) keeps its replays.
+	if room.is_empty() or (_remote_hold and str(room.get("active_role", "")) != "complete"): return {}
 	return {"binding":binding,"generation":_generation,
 		"room":{"revision":room.revision,"branch":room.branch,"level_id":room.level_id,
 			"level_version":room.level_version,"definition_hash":room.definition_hash,

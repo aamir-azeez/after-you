@@ -316,14 +316,24 @@ static func room_partner(room_id: String) -> Dictionary:
 static func note_duel_room(duel_id: String, room_id: String) -> void:
 	if _shared == null or not Typed.valid_id(room_id): return
 	var kind := "public" if _public_duels.has(duel_id) else ""
-	if kind.is_empty():
-		for view: Variant in _shared._lobby.get("duels", []):
-			if view is Dictionary and view.get("duel_id") == duel_id: kind = str(view.get("kind", ""))
+	for view: Variant in _shared._lobby.get("duels", []):
+		if not view is Dictionary or view.get("duel_id") != duel_id: continue
+		if kind.is_empty(): kind = str(view.get("kind", ""))
+		# A public duel's maker knows their partner's seat before any read names the room.
+		elif kind == "public": _room_partners[room_id] = _shared._partner_seat(view.sides[view.mine])
 	if kind.is_empty() or _shared.room_kind(room_id) == kind: return
 	var rooms: Dictionary = _shared._saved.get("rooms", {}).duplicate()
 	rooms[room_id] = kind
 	_shared._saved.rooms = rooms
 	_shared._save()
+
+## {id, personality}: your duel partner as the latest lobby names them, for the room of a friend's or a ghost race's
+## duel, which names nobody until they join. {} for any other room (a public duel's is room_partner's).
+static func room_teammate(room_id: String) -> Dictionary:
+	if _shared == null or not _shared.room_kind(room_id) in ["friend", "ghost"]: return {}
+	var party: Dictionary = _shared._lobby.get("party", {})
+	var partner: Variant = party.get("partner")
+	return {"id": partner, "personality": party.get("partner_personality")} if partner is String else {}
 
 ## Whether `room_id` is a public duel's room as the signed-in player's client knows it
 ## (services/partner_friends.gd, the photo card): its partner is a stand-in, never a friend.
@@ -476,7 +486,7 @@ static func valid_lobby(value: Variant) -> Dictionary:
 		if Registry.retired_key(str(view.board)): continue
 		duels.append(view)
 	if duels.size() > MAX_DUELS: return {}
-	var kept := {"party": {"partner": partner, "intact": party.intact, "invites_in": party.invites_in.duplicate(), "invite_out": out, "partner_look": _look(party.get("partner_look"))}, "duels": duels,
+	var kept := {"party": {"partner": partner, "intact": party.intact, "invites_in": party.invites_in.duplicate(), "invite_out": out, "partner_look": _look(party.get("partner_look")), "partner_personality": party.get("partner_personality")}, "duels": duels,
 		"limit": _limit(value.get("limits"))}
 	var public := _public_part(value.get("public"))
 	if not public.is_empty(): kept["public"] = public

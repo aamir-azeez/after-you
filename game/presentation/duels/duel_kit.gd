@@ -183,16 +183,20 @@ static func on_picture(picture: Control, tag: Control, at: Vector2 = Vector2(6, 
 
 ## A pair's two still pips in slot order (services/duel_model.gd members and
 ## looks): the member who is `me` is this player's own pip in their own look,
-## wherever they sit; every other wears `looks` at its slot.
+## wherever they sit; every other wears `looks` at its slot, in the second colour in this player's own pair.
 ## `tap`(slot): when valid, each pip of a member opens that player's overview (kit/profile_tap.gd, named "PipTap<slot>").
 static func pips(pip_size: Vector2, members: Array = [null, null], me: String = "", looks: Array = [], separation: int = 4, face: StringName = PipStage.REST_FACE, tap: Callable = Callable()) -> HBoxContainer:
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", separation)
 	pair.alignment = BoxContainer.ALIGNMENT_CENTER
 	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# In a pair with this player in it, their own pip is the first colour wherever they sit, so the other takes the second.
+	var own_pair := not me.is_empty() and me in members
 	for index in range(2):
 		var member: Variant = members[index] if index < members.size() else null
-		var made := pip(pip_size, FIRST_PIP if index == 0 else SECOND_PIP, member != null and not me.is_empty() and member == me, looks[index] if index < looks.size() else {}, face)
+		var own := member != null and not me.is_empty() and member == me
+		var first := own if own_pair else index == 0
+		var made := pip(pip_size, FIRST_PIP if first else SECOND_PIP, own, looks[index] if index < looks.size() else {}, face)
 		if tap.is_valid() and member != null:
 			var slot := index
 			made = ProfileTap.over(made, "PipTap%d" % slot, func() -> void: tap.call(slot))

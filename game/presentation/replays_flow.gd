@@ -1174,7 +1174,7 @@ func show_shared_replay_room(key: String, branch: int = -1) -> void:
 	_fetch_missing_shared_photos(key)
 
 func open_shared_replay_room(room_id: String) -> void:
-	# Public entry for the room hub: open the Together library on one room.
+	# Public entry for the room hub's Watch replay: open the Together library on one room and play it.
 	# While this phone is still checking its saved rooms the loading view
 	# stays up; a room it does not hold yet is saved from the server first.
 	# It never shows a different room in its place.
@@ -1190,8 +1190,7 @@ func _open_wanted_shared_room() -> void:
 	# A finished room this phone holds whole opens at once; one it holds only
 	# part of (the friend finished it) is saved whole first.
 	if not _shared_replay_key_for_room(room_id).is_empty() and not host.shared_replays.local_sequence(key).is_empty():
-		_shared_wanted_room = ""
-		show_shared_replay_room(key)
+		_play_wanted_shared_room(key)
 		# Room history: the friend's phone may have asked for an attempt this phone keeps.
 		if RoomsApi.history_supported: save_finished_replay(room_id)
 		return
@@ -1202,13 +1201,21 @@ func _open_wanted_shared_room() -> void:
 	# A save already running (leaving that room's play) opens it when done.
 	save_finished_replay(room_id)
 
+## The room a Watch replay tap asked for, shown with its latest run playing from the first stage.
+func _play_wanted_shared_room(key: String) -> void:
+	_shared_wanted_room = ""
+	show_shared_replay_room(key)
+	var room := _current_shared_room()
+	if shared_replay_room != key or room.is_empty(): return
+	var run := _select_shared_run(_together_runs([room], host.shared_replays.listed(key)).get(key, []))
+	if not run.is_empty(): _play_shared_run(key, run, 0)
+
 ## A finished room's save ended: show it when a Watch replay tap is waiting.
 func _finished_replay_saved(room_id: String, saved: bool) -> void:
 	var key := "chapter:" + room_id
 	if _shared_wanted_room != key or host.mode not in [MODE_SHARED_REPLAYS,MODE_SHARED_MEMORIES] or not host._relay_identity().ready: return
 	if host.shared_replays != null and not _shared_replay_key_for_room(room_id).is_empty():
-		_shared_wanted_room = ""
-		show_shared_replay_room(key)
+		_play_wanted_shared_room(key)
 	elif not saved and replay_saves.is_empty():
 		_shared_wanted_room = ""
 		_draw_shared_replay_empty("Could not save replays")

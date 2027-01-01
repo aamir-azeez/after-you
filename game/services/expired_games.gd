@@ -35,9 +35,11 @@ const QUEUE_ROOM_LEFT := "queue_room_left"
 ## Not expired but told the same once: your teammate gave up the duel (it ended for your pair at once). The give-up push
 ## (presentation/notification_flow.gd) tells it first with the teammate's name; the lobby read after it finds it seen.
 const PARTNER_GAVE_UP := "partner_gave_up"
+## Not expired but told the same once: the other pair gave up, so the duel is won. The line is the result page's own.
+const OTHER_GAVE_UP := "other_gave_up"
 ## Not a case to tell: the Match found popup was shown for this match (keep and seen only).
 const MATCH_SHOWN := "match_shown"
-const KINDS := [CHALLENGE_MINE, CHALLENGE_THEIRS, DUEL_STALLED, DUEL_NOBODY, QUEUE_DUEL, QUEUE_FRIEND, INVITE, QUEUE_ROOM, QUEUE_ROOM_LEFT, PARTNER_GAVE_UP]
+const KINDS := [CHALLENGE_MINE, CHALLENGE_THEIRS, DUEL_STALLED, DUEL_NOBODY, QUEUE_DUEL, QUEUE_FRIEND, INVITE, QUEUE_ROOM, QUEUE_ROOM_LEFT, PARTNER_GAVE_UP, OTHER_GAVE_UP]
 
 ## Called with (kind, extra) when a game the player has not been told about expired.
 static var listener: Callable = Callable()
@@ -80,6 +82,7 @@ static func words(kind: String, extra: Dictionary = {}) -> Dictionary:
 		QUEUE_ROOM_LEFT: out = {"line": PlayerCopy.QUEUE_ROOM_LEFT, "go": PlayerCopy.EXPIRED_GO_QUEUE}
 		# `extra.line` is the push's notice, which names the teammate when the duel is known (duels_flow.gd partner_gave_up_line).
 		PARTNER_GAVE_UP: out = {"line": str(extra.get("line", PlayerCopy.DUEL_PARTNER_GAVE_UP_THEM)), "go": PlayerCopy.EXPIRED_GO_DUEL}
+		OTHER_GAVE_UP: out = {"line": str(extra.get("line", PlayerCopy.DUEL_RESULT_OTHER_GAVE_UP)), "go": PlayerCopy.EXPIRED_GO_DUEL}
 	if kind in [QUEUE_DUEL, QUEUE_FRIEND] and extra.get("refunded", false): out.line += " " + PlayerCopy.QUEUE_REFUND
 	return out
 
@@ -113,10 +116,12 @@ static func tell_duel(owner: String, view: Dictionary, path: String = PATH) -> b
 	var kind := ""
 	if view.get("status") == "expired": kind = CHALLENGE_MINE if int(view.get("mine", 0)) == 0 else CHALLENGE_THEIRS
 	elif view.get("status") == "decided" and view.get("sides") is Array and DuelModel.gave_up_by(view, int(view.get("mine", 0)), owner) == "partner": kind = PARTNER_GAVE_UP
+	elif view.get("sides") is Array and DuelModel.won_by_give_up(view): kind = OTHER_GAVE_UP
 	elif view.get("status") == "unfinished" and view.get("result") is Dictionary:
 		match view.result.get("reason"):
 			"stalled": kind = DUEL_STALLED
 			"nobody_joined": kind = DUEL_NOBODY
 	var extra := {}
 	if kind == PARTNER_GAVE_UP and name_of.is_valid(): extra.line = DuelModel.partner_gave_up_line(view, owner, name_of)
+	if kind == OTHER_GAVE_UP and name_of.is_valid(): extra.line = DuelModel.result_line(view, name_of, owner)
 	return not kind.is_empty() and note(owner, kind, str(view.get("duel_id", "")), extra, path)

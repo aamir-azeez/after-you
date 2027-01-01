@@ -29,6 +29,7 @@ import { tellSocial } from "../social-push";
 import { blobBase64 } from "../blob-codec";
 import { looksOn } from "../pollen/features";
 import { flags } from "../flags";
+import { listedPersonality, personalityOf } from "../member-personality";
 import type { Look } from "../pollen/catalog";
 import { servedLook } from "../leaderboards/run-looks";
 import { publicDetail, publicDuelsCapability, publicDuelsOn, publicLobby, routePublicDuels, publicPayDue, settlePublic, type PublicSettle } from "./public-routes";
@@ -147,12 +148,12 @@ async function friends(env: Env, a: string, b: string): Promise<boolean> {
  * them (party.ts `look`), the player's first. `look`: the caller's own look from auth(), kept in their row when it
  * changed. Requests: 1, or 2 with a partner.
  */
-async function pairOf(env: Env, player: string, now: number, look?: Look): Promise<{ state: PartyState; partner: string | null; intact: boolean; looks: [Look | undefined, Look | undefined]; members?: (MemberState | null)[]; partnerState?: PartyState }> {
+async function pairOf(env: Env, player: string, now: number, look?: Look, talk?: string): Promise<{ state: PartyState; partner: string | null; intact: boolean; looks: [Look | undefined, Look | undefined]; members?: (MemberState | null)[]; partnerState?: PartyState }> {
   // While public duels are on, the same request also brings each player's settings (their switch, pause): no request added.
   const open = publicDuelsOn(env);
-  const read = async (id: string, worn?: Look): Promise<{ party: PartyState; member: MemberState | null }> =>
-    open ? (await party(env, id).publicRead(now, worn)) as unknown as { party: PartyState; member: MemberState } : { party: await party(env, id).partyRead(now, worn), member: null };
-  const mine = await read(player, look), state = mine.party;
+  const read = async (id: string, worn?: Look, said?: string): Promise<{ party: PartyState; member: MemberState | null }> =>
+    open ? (await party(env, id).publicRead(now, worn, said)) as unknown as { party: PartyState; member: MemberState } : { party: await party(env, id).partyRead(now, worn, said), member: null };
+  const mine = await read(player, look, talk), state = mine.party;
   if (!state.partner) return { state, partner: null, intact: false, looks: [state.look, undefined], ...(open ? { members: [mine.member, null] } : {}) };
   const theirs = await read(state.partner);
   return { state, partner: state.partner, intact: mutual(player, state, state.partner, theirs.party), looks: [state.look, theirs.party.look], partnerState: theirs.party, ...(open ? { members: [mine.member, theirs.member] } : {}) };
@@ -259,9 +260,11 @@ async function notePlayed(env: Env, player: string, duel: Duel, settled: readonl
 /**
  * The lobby. Requests: 1 (own party) + 1 (partner, when named) + 1 per board holding a duel + a wallet credit per new win or 1 XP note per other new friend duel end + 1 write when pointers change.
  * While looks are on, `party.partner_look` is the partner's look from the row already read ({} for the default).
+ * `party.partner_personality` is how the partner's pip talks, from that same row, while the two name each other and theirs is known.
+ * `talk`: the caller's own, as this request said it (member-personality.ts), kept in their party row.
  */
-async function lobby(env: Env, player: string, now: number, look?: Look): Promise<unknown> {
-  const pair = await pairOf(env, player, now, look);
+async function lobby(env: Env, player: string, now: number, look?: Look, talk?: string): Promise<unknown> {
+  const pair = await pairOf(env, player, now, look, talk), said = pair.intact && flags.profiles(env) ? pair.partnerState?.talk : undefined;
   const shownLooks = looksOn(env);
   const { duels, missing } = await duelsOf(env, pair.state.duels, player);
   const settled: string[] = [], unpaid: string[] = [];
@@ -290,7 +293,7 @@ async function lobby(env: Env, player: string, now: number, look?: Look): Promis
   return {
     schema_version: 1,
     party: { partner: pair.partner, intact: pair.intact, invites_in: pair.state.invites_in.map(invite => invite.from), invite_out: pair.state.invite_out?.to ?? null,
-      ...(shownLooks && pair.partner ? { partner_look: servedLook(pair.looks[1]) } : {}) },
+      ...(shownLooks && pair.partner ? { partner_look: servedLook(pair.looks[1]) } : {}), ...(listedPersonality(said) ? { partner_personality: said } : {}) },
     duels: shown.map(duel => viewFor(duel, player, shownLooks, now)).filter((view): view is DuelView => view !== null).sort((a, b) => b.updated_ms - a.updated_ms),
     // One limit; 0.8.1 and 0.8.2 phones read it per kind, so both keys carry it.
     limits: { friend: MAX_DUELS_PER_PAIR, ghost: MAX_DUELS_PER_PAIR },
@@ -603,7 +606,7 @@ export async function routeDuels(request: Request, path: string, player: string,
   // PUT is only the public duels switch.
   if (request.method === "PUT" && path.startsWith(PUBLIC_PREFIX) && publicDuelsOn(env)) return routePublicDuels(request, path, player, env, now, await boundedJson(request, 1024));
   if (request.method === "GET") {
-    if (path === DUELS_PREFIX) return lobby(env, player, now, look);
+    if (path === DUELS_PREFIX) return lobby(env, player, now, look, flags.profiles(env) ? personalityOf(request) : undefined);
     if (path === DUELS_PREFIX + "/ghosts") return ghosts(env, boardKeys());
     if (path.startsWith(PUBLIC_PREFIX) && publicDuelsOn(env)) { const answer = await routePublicDuels(request, path, player, env, now, null); if (answer !== null) return answer; }
     const match = DUEL_PATH.exec(path);

@@ -696,7 +696,7 @@ func _friend_name() -> String:
 ## Read once as a turn or a talk starts, so a changed personality counts from the next one.
 func _cast() -> void:
 	_me = _mine()
-	_tempers = {_me: Personality.own(host.settings), _other(_me): Personality.SOLO_FRIEND if host.online_session == null else Personality.of_friend(host.journey.get("partner_personality"))}
+	_tempers = {_me: Personality.own(host.settings), _other(_me): Personality.SOLO_FRIEND if host.online_session == null else Personality.of_friend(host._partner_personality())}
 	_friend = _friend_name()
 
 ## A script's speakers as the pips here. "orange" is whoever holds this phone and "blue" the friend, whatever their colours,

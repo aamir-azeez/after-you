@@ -1,4 +1,5 @@
 import { fail, ok, type Outcome } from "../protocol";
+import { listedPersonality } from "../member-personality";
 import { MAX_MEMBER_DUELS, MAX_PARTY_INVITES, PARTY_INVITE_TTL_MS } from "./rules";
 import { notedLeaves } from "../public-match-rules";
 import { keptLook } from "../leaderboards/run-looks";
@@ -33,6 +34,8 @@ export type PartyState = {
   settled: string[];
   /** The player's own look as of their latest duel read; absent for the default. */
   look?: Look;
+  /** How the player's pip talks (member-personality.ts) as of their latest lobby read that said; their partner's lobby carries it. */
+  talk?: string;
   /**
    * Leaves this player made within the window (public-match-rules.ts): duels they gave up (model.ts giveUp), friend and
    * public, and public rooms they closed (keyed "room_" and the room). The hold on new games (leaveHold). `duel_id` is the key.
@@ -142,6 +145,13 @@ export function noteLook(state: PartyState, look: Look): boolean {
   const kept = keptLook(look), held = keptLook(state.look);
   if ((kept && lookText(kept)) === (held && lookText(held))) return false;
   if (kept) state.look = kept; else delete state.look;
+  return true;
+}
+
+/** Keeps a listed personality. Returns whether the row changed; anything else, or nothing, leaves what was there. */
+export function noteTalk(state: PartyState, talk: string | undefined): boolean {
+  if (!listedPersonality(talk) || state.talk === talk) return false;
+  state.talk = talk;
   return true;
 }
 

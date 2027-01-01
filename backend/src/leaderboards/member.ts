@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { answerWhileBlank, openLazyStorage } from "../lazy-storage";
 import { knownBoard } from "./boards";
 import { fail, type Outcome } from "../protocol";
-import { applyParty, blankParty, noteLook, parsedParty, prune, type DuelRef, type PartyAnswer, type PartyOp, type PartyState } from "../duels/party";
+import { applyParty, blankParty, noteLook, noteTalk, parsedParty, prune, type DuelRef, type PartyAnswer, type PartyOp, type PartyState } from "../duels/party";
 import type { Look } from "../pollen/catalog";
 import { MAX_BLOCKED_BY, PUBLIC_PAUSE_LADDER_MS, PUBLIC_REPORTS_TO_PAUSE, PUBLIC_REPORT_WINDOW_MS, PUBLIC_STRIKE_DROP_MS, PUBLIC_STRIKE_RESET_MS } from "../duels/rules";
 import { termsCovered } from "../public-policy";
@@ -191,8 +191,8 @@ export class LeaderboardMember extends DurableObject<Env> {
     return id;
   }
   /** The party row (as partyRead) and these settings, in one request: what the public duel routes need. */
-  publicRead(now: number, look?: Look): { party: PartyState; member: MemberState } {
-    return { party: this.partyRead(now, look), member: this.read() };
+  publicRead(now: number, look?: Look, talk?: string): { party: PartyState; member: MemberState } {
+    return { party: this.partyRead(now, look, talk), member: this.read() };
   }
   /** The operator's clear of a pause (they did not hold up): lifts a timed or held one, takes its strike back, and the reports go too. */
   clearPublicPause(): MemberState {
@@ -234,13 +234,14 @@ export class LeaderboardMember extends DurableObject<Env> {
    * except that `look` (the owner's own look on their duel reads while looks are on) is kept in a row that
    * exists when it changed: one row write per change of look, never a new row.
    */
-  partyRead(now: number, look?: Look): PartyState {
+  partyRead(now: number, look?: Look, talk?: string): PartyState {
     const state = this.partyRow();
     prune(state, now);
-    // The row as read, before pruning, is written back with only the look changed; an unchanged look reads nothing more.
-    if (look !== undefined && noteLook(state, look) && this.hasPartyTable()) {
+    // The row as read, before pruning, is written back with only the look and personality changed; unchanged ones read nothing more.
+    const noted = (row: PartyState): boolean => [look !== undefined && noteLook(row, look), noteTalk(row, talk)].includes(true);
+    if (noted(state) && this.hasPartyTable()) {
       const stored = this.partyRow();
-      if (noteLook(stored, look)) this.ctx.storage.sql.exec("INSERT OR REPLACE INTO duel_party VALUES (1,?)", JSON.stringify(stored));
+      if (noted(stored)) this.ctx.storage.sql.exec("INSERT OR REPLACE INTO duel_party VALUES (1,?)", JSON.stringify(stored));
     }
     return state;
   }

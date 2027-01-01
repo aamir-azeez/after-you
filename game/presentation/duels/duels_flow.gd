@@ -137,6 +137,8 @@ var _unanswered: Dictionary = {}
 ## player who tapped, the room step's failure codes Play goes on from, whether
 ## one came, and a token that _stop() moves on, so the step that was running stops.
 var _opening: Dictionary = {}
+## Whether that open was the result's Watch replay.
+var _watching := false
 var _opening_player := ""
 var _goes_on: Array = []
 var _held := false
@@ -568,6 +570,8 @@ func room_opened() -> void:
 	var room_id := _open_duel_room()
 	var replay: bool = not _opening.is_empty() and (_opening.status != "running" or _opening.sides[_opening.mine].left)
 	_replay_room = room_id if replay else ""
+	# Watch replay starts the replays itself. A side that finished waits for the whole run; one that did not has no more coming.
+	if not room_id.is_empty() and not _opening.is_empty() and _watching: host.relay_child.watch_replays(bool(_opening.sides[_opening.mine].finished))
 	# Deferred: an ending known already closes the room, which must be whole by then.
 	if not room_id.is_empty() and not replay: _check_room.call_deferred()
 
@@ -634,10 +638,10 @@ func _retry_over(now: int) -> void:
 	var room_id := _open_duel_room()
 	if not room_id.is_empty() or duel_going(): _ask_over("", room_id)
 
-## A duel this player's side is out of: a teammate's give-up is told in the shared toast (once: services/expired_games.gd),
+## A duel a give-up ended, this side's or the other pair's: told in the shared toast (once: services/expired_games.gd),
 ## and the duel's room, when it is the one open, stops waiting and closes into the result.
 func _take_end(view: Dictionary) -> void:
-	if view.is_empty() or view.status == "running" or not view.sides[view.mine].left: return
+	if view.is_empty() or view.status == "running" or not (view.sides[view.mine].left or DuelModel.won_by_give_up(view)): return
 	ExpiredGames.tell_duel(str(host.api.player_id), view)
 	var room: Variant = host.get("relay_child")
 	var room_id := str(view.sides[view.mine].get("room_id", ""))
@@ -1081,7 +1085,7 @@ func _open_result(view: Dictionary) -> void:
 	page.xp_scope = host._names_scope() if host.has_method("_names_scope") else {}
 	page.xp_motion = {"reduced": _reduced_motion(), "on_level": func() -> void: Soundscape.play_on(host, "ui_level_up")}
 	page.view = view
-	page.watch_requested.connect(func(next: Dictionary, control: Control) -> void: _play(next))
+	page.watch_requested.connect(func(next: Dictionary, control: Control) -> void: _play(next, true))
 	page.notice.connect(func(text: String, _news: bool) -> void: host._toast(text))
 	page.their_run_requested.connect(func(next: Dictionary, _control: Control) -> void: _watch_theirs(page, next))
 	page.stranger_requested.connect(func(next: Dictionary, index: int, slot: int) -> void: public().stranger(page, next, index, slot))
@@ -1152,7 +1156,7 @@ func _watch_theirs(page: Node, view: Dictionary) -> void:
 ## duel's page with its reason (return_instead), never to the room hub. The
 ## one exception is another room's saved create or join, which holds every
 ## room step: the hub's card for it is where it is finished, as for any room.
-func _play(view: Dictionary) -> void:
+func _play(view: Dictionary, watch: bool = false) -> void:
 	if not is_open() or host.application_backgrounded or not _opening.is_empty(): return
 	if not ChapterUnlocks.open(view.chapter, host._chapter_unlocks()):
 		host._toast(PlayerCopy.DUELS_CHAPTER_CLOSED)
@@ -1164,6 +1168,7 @@ func _play(view: Dictionary) -> void:
 	_open_token += 1
 	var token := _open_token
 	_opening = view
+	_watching = watch
 	_opening_player = str(host.api.player_id)
 	await _open_room(view, chapter, token)
 	# return_instead already brought the duel back, or another screen took over.

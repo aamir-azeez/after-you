@@ -300,6 +300,11 @@ static func gave_up_by(view: Dictionary, index: int, me: String) -> String:
 	if str(side.members[slot]) == me or bool(seat(view, index, slot).get("you", false)): return "you"
 	return "partner"
 
+## Whether this pair won because the other one gave up.
+static func won_by_give_up(view: Dictionary) -> bool:
+	var result: Variant = view.get("result")
+	return view.get("status") == "decided" and result is Dictionary and result.get("reason") == "left" and result.get("outcome") == "won"
+
 ## "Maya gave up this duel.", or "Your teammate gave up this duel." while their name is not known.
 static func partner_gave_up_line(view: Dictionary, me: String, name_of: Callable) -> String:
 	var name := partner_name(view, me, name_of)

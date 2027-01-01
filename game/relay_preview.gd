@@ -918,6 +918,7 @@ func _show_ready() -> void:
 	if not _owed_stage().is_empty(): _talk_waits = true
 	if not _talk_waits and _play_opening(_begin if online_session == null and (level_talk.opens() or level_talk.has_opening()) else _show_ready): return
 	room_page.ready_card()
+	_watch_if_asked.call_deferred()
 	# A tap still waiting keeps its label on the redrawn button.
 	if _turn_gate != null and _ready_turn_buttons.has(_turn_gate_action): _turn_gate.follow(_ready_turn_buttons[_turn_gate_action])
 	if online_session != null:
@@ -927,6 +928,23 @@ func _show_ready() -> void:
 
 func _set_room_state(state: String) -> void:
 	_room_state = state
+
+## Watch replay on a duel's result (duels_flow.gd): the replays start by themselves on the first card that has them.
+## `whole`: only once the level is finished here, as the pair finished it.
+var _watch_asked := false
+var _watch_whole := false
+
+func watch_replays(whole: bool) -> void:
+	_watch_asked = true
+	_watch_whole = whole
+	# The card may be up already.
+	_watch_if_asked.call_deferred()
+
+## Called as a room card is drawn.
+func _watch_if_asked() -> void:
+	if not _watch_asked or mode not in ["complete", "ready", "online_waiting"] or (_watch_whole and mode != "complete") or _pairs().is_empty(): return
+	_watch_asked = false
+	_play_replays()
 
 ## The online replays row: the finished pairs from the first.
 func _play_replays() -> void:
@@ -1061,17 +1079,26 @@ func _open_turns_view(friend: bool = false, offset: int = 0) -> Dictionary:
 	# Carry-over turns: a later stage starts with the pip its checkpoint names.
 	return TurnLine.view(open, OpenTurnStore.first_slot(definition.stages[index], checkpoint), friend, offset)
 
+## How the partner's pip talks (services/personality.gd of_friend): as the room said, or before the room has heard,
+## as their duel did. null while neither has.
+func _partner_personality() -> Variant:
+	var told: Variant = journey.get("partner_personality")
+	return told if told != null else DuelsClient.room_teammate(_room_id()).get("personality")
+
 func _waiting_partner_name(room: Dictionary) -> String:
 	# The viewer's slot is p0 when they host and p1 when they joined, so the
 	# partner is the other player id. Use the local nickname when one is saved,
 	# otherwise "a friend" (as the room hub does). Never the raw id.
 	var id := _partner_id(room)
-	if id.is_empty(): return ""
+	# A duel's room names nobody until the partner joins; the duel already says who they are.
+	if id.is_empty(): id = str(DuelsClient.room_teammate(str(room.get("room_id", ""))).get("id", ""))
+	if id.is_empty() and not DuelsClient.public_room(str(room.get("room_id", ""))): return ""
 	var scope: Dictionary = online_session.nickname_scope() if online_session != null and online_session.has_method("nickname_scope") else {}
 	var names: RefCounted = nickname_store if nickname_store != null else FriendNicknames.new()
 	# A public duel's room: the partner as the duel names them, never "a friend" for a stand-in id.
 	var public := RoomPartnerNames.public_partner(str(room.get("room_id", "")), func(friend: String) -> String: return names.display_name(str(scope.server), str(scope.owner), friend) if not scope.is_empty() else "")
-	if not public.is_empty(): return public
+	if not public.is_empty() and (not id.is_empty() or public != PlayerCopy.PUBLIC_A_PLAYER): return public
+	if id.is_empty(): return ""
 	if scope.is_empty(): return FriendNicknames.FALLBACK
 	return names.display_name(str(scope.server), str(scope.owner), id)
 
@@ -1366,6 +1393,7 @@ func _show_online_waiting() -> void:
 	_waiting_notify_section = false
 	_waiting_notify_offered = false
 	room_page.waiting_card(room, heading, subline, whose, partner_present, saved, joined, notices)
+	_watch_if_asked.call_deferred()
 
 
 ## Share sends the room to all friends; its result replaces the status text,
@@ -3775,6 +3803,7 @@ func _draw_completed(finished_now: bool) -> void:
 		soundscape.duck(Soundscape.CARD_DUCK)
 	_claim_solo_finish()
 	_add_stamp.call_deferred()
+	_watch_if_asked.call_deferred()
 	if hard_flow.complete(): return
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
@@ -4212,7 +4241,8 @@ var _duel_over := false
 var _routed_away := false
 
 func duel_ended(room_id: String) -> void:
-	if room_id.is_empty() or room_id != _room_id(): return
+	# A room already played to its end stays for its finale and card; Back leads to the result.
+	if room_id.is_empty() or room_id != _room_id() or journey.chapter_complete(): return
 	_duel_over = true
 	_leave()
 
