@@ -97,8 +97,64 @@ func _run() -> void:
 	screen.queue_free()
 	Connectivity.use_shared(null)
 	await process_frame
+	await _after_a_background_read()
 	print("AFTER YOU FRIENDS OFFLINE: %d failures" % failures)
 	quit(1 if failures else 0)
+
+## A list never read when Friends opens: after a background read that failed, opening reads at once; after a server
+## rate limit it says why; and while the background read is still out, the page draws it when it lands.
+func _after_a_background_read() -> void:
+	for failure: Dictionary in [{"ok": false, "status": 0, "code": "connection_interrupted"}, {"ok": false, "status": 429, "code": "rate_limited"}]:
+		client = Client.new(api,identity,request)
+		client.clock_ms = func(): return now
+		response = failure
+		await client.refresh()
+		var asked := calls.size()
+		response = {"ok":true,"data":page()}
+		await _open_screen()
+		if failure.code == "rate_limited":
+			check(calls.size() == asked and _says(client.last_error) and not _says("Refreshing…"),"A rate limited read waits and says why")
+		else:
+			check(calls.size() == asked + 1 and not _says("Refreshing…"),"Opening reads at once after a failed background read")
+			check(await client.read_for_tap() == "","And the list is there to pick from")
+		screen.queue_free()
+		await process_frame
+	client = Client.new(api,identity,request)
+	client.clock_ms = func(): return now
+	response = {"ok": false, "status": 0, "code": "connection_interrupted"}
+	await client.refresh()
+	var reads := calls.size()
+	response = {"ok":true,"data":page()}
+	check(await client.read_for_tap() == "" and calls.size() == reads + 1,"A duel's picker reads after a failed background read")
+	client = Client.new(api,identity,_held)
+	client.clock_ms = func(): return now
+	client.refresh()
+	await _open_screen()
+	check(_says("Refreshing…"),"A read still out reads as refreshing")
+	var empty := page()
+	empty.friends = []
+	answered.emit({"ok":true,"data":empty})
+	# The page looks for a landed read twice a second: make that look due.
+	screen._next_local_refresh = 0
+	for i in 3: await process_frame
+	check(not _says("Refreshing…"),"The page draws the empty list when it lands")
+	screen.queue_free()
+	await process_frame
+
+signal answered(reply: Dictionary)
+
+func _held(_method: int, _path: String, _body: Dictionary) -> Dictionary:
+	return await answered
+
+func _open_screen() -> void:
+	screen = Screen.new()
+	screen.client = client
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+
+func _says(words: String) -> bool:
+	return screen.find_children("*","Label",true,false).any(func(label: Label) -> bool: return label.text == words and not label.is_queued_for_deletion())
 
 func _buttons_named(names: Array) -> Dictionary:
 	var found := {}

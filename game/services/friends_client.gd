@@ -188,6 +188,9 @@ func refresh(manual: bool = false) -> bool:
 		# served the previous one, or another phone of this player read the list)
 		# waits for the server's own floor, not a minute, and never less than a few seconds.
 		if str(response.get("code","")) == "friends_refresh_limited": _next_refresh = maxi(int(clock_ms.call()) + 2 * LIVE_FLOOR_MS, _last_read_at + _refresh_floor_ms)
+		# A read that failed with no wait from the server holds back only the timed and background reads: the player's
+		# own tap reads at once. The server's rate limits still hold it (_retry_until, the floor above).
+		elif int(response.get("retry_after_ms",0)) <= 0 and last_code != "rate_limited": _next_manual_refresh = 0
 		return false
 	var data: Variant = response.get("data")
 	if not valid_page(data,_binding.get("player_id","")):
@@ -214,6 +217,13 @@ func refresh(manual: bool = false) -> bool:
 	page_read.emit()
 	if stale: await share_room(null)
 	return true
+
+## The read behind a tap that needs the list (a duel's friends to pick from): it waits out a read already on its way
+## and is not held back by a failed background one. "" once there is a list, else the line for why not.
+func read_for_tap() -> String:
+	await _until_idle()
+	if view().is_empty(): await refresh(true)
+	return "" if not view().is_empty() else last_error
 
 ## A username this player just took (display_name_flow.gd): the kept page shows
 ## it, and the display name that follows it, until the next read.

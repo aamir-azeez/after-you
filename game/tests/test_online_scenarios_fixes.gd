@@ -7,6 +7,9 @@ const AbilityEquip = preload("res://services/ability_equip.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 
 ## The fields _probe_chat_room reads, counting whole-room copies.
+const FriendRoster = preload("res://services/friend_roster.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+
 class Probed extends RefCounted:
 	var copies := 0
 	func chat_probe_due() -> bool: return false
@@ -17,7 +20,7 @@ class Probed extends RefCounted:
 		return {"guest_id": "x"}
 
 func scenarios() -> Array[Callable]:
-	return [_firewall_page, _owed_finale_from_the_list, _too_many_requests, _review_during_the_chat_check, _ability_kept_by_a_left_room]
+	return [_friends_list_after_the_card, _firewall_page, _owed_finale_from_the_list, _too_many_requests, _review_during_the_chat_check, _ability_kept_by_a_left_room]
 
 func suite_name() -> String:
 	return "Online scenarios (fixes)"
@@ -70,6 +73,41 @@ func _owed_finale_from_the_list() -> void:
 	await h.step("finished rooms again", func(): h.press(watcher, "Completed"))
 	await h.step("they tap it again", func(): h.open_room_card(watcher, room))
 	h.check(h.current_room(watcher) != room, "a finale that has played leaves the room to its replay (%s)" % watcher.where())
+
+## A room card drawn while the friends list was still being read for the first time gets Add friend when it lands.
+func _friends_list_after_the_card() -> void:
+	await _begin("friends list lands after the room card")
+	var room: String = await h.hosted_and_joined()
+	var unread: RefCounted = FriendRoster.new("user://harness-unread-roster-%d.json" % Time.get_ticks_usec())
+	FriendRoster.use_shared(unread)
+	host.app.partner_friends.roster = unread
+	host.app.friends_client = null
+	host.api.faults.append({"path": "/v1/friends", "kind": "hold", "count": 1})
+	var child: Node = host.child()
+	# A narrow screen: its centred card is the one that carries Add friend (the wide panel has no such row).
+	child.ui.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	child.ui.size = Vector2(800, 720)
+	child._show_ready()
+	await h.frames(3)
+	h.check(child.online_session.last_room() == room and _add_friend(child) == null, "no Add friend while the list is out")
+	for frame in 60:
+		if host.api.held > 0: break
+		await h.frames(1)
+	host.api.release_held()
+	for frame in 300:
+		if _add_friend(child) != null: break
+		await h.frames(1)
+	h.check(_add_friend(child) != null, "the card gets Add friend when the list lands (%s)" % host.where())
+	await h.step("they go home", func(): child._leave(), [host])
+	await h.step("they open the hub", func(): h.open_hub(host))
+	h.check(host.hub() != null and host.app.partner_friends.arrived.is_connected(host.hub().friends_arrived), "Your rooms listens for the list too")
+	FriendRoster.use_shared(null)
+
+## The card's Add friend, whose words are the button's own or a label on it.
+func _add_friend(child: Node) -> Control:
+	for node: Node in child.find_children("*", "Control", true, false):
+		if (node is Button or node is Label) and node.text == PlayerCopy.ROOM_ADD_FRIEND and node.is_visible_in_tree() and not node.is_queued_for_deletion(): return node
+	return null
 
 ## A firewall's or proxy's own 4xx page carries none of the server's codes (here an answer with an empty code): it
 ## is no refusal, so the turn waits and goes again by itself.
@@ -139,6 +177,9 @@ func _review_during_the_chat_check() -> void:
 	h.check(host.api.held == 1, "the chat check is still out as the turn ends")
 	h.check(not child.journey.draft().is_empty(), "the ended turn is kept (%s)" % child.journey.last_error)
 	h.check(child.mode == "review" and host.button("save") == null, "Save turn waits for it (%s)" % child.mode)
+	for frame in 60:
+		if host.api.held > 0: break
+		await h.frames(1)
 	host.api.release_held()
 	await h.frames(20)
 	h.check(host.button("save") != null, "Save turn wakes when the check ends")

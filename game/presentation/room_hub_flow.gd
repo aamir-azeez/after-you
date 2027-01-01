@@ -220,6 +220,7 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.partner_friend = _partner_friend
 	screen.partner_profile = _partner_profile
 	screen.add_friend_requested.connect(_add_partner_friend)
+	if host.get("partner_friends") != null: host.partner_friends.arrived.connect(screen.friends_arrived)
 	screen.stranger_room = _stranger_room
 	screen.report_requested.connect(_report_partner)
 	screen.thumbnail_for = func(key: String) -> String: return ChapterThumbnailCatalog.path(key)

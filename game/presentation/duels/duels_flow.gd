@@ -388,7 +388,9 @@ func _surfaces() -> RefCounted:
 func _friends(except: Variant = null) -> Array:
 	var friends_client: RefCounted = host._friends_client(true)
 	if friends_client == null: return []
-	if friends_client.view().is_empty(): await friends_client.refresh()
+	if friends_client.view().is_empty():
+		var why: String = await friends_client.read_for_tap()
+		if not why.is_empty(): host._toast(why)
 	var result: Array = []
 	for row: Dictionary in friends_client.view().get("friends", []):
 		if row.get("status") != "accepted" or row.player_id == except: continue

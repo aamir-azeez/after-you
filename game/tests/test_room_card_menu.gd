@@ -41,6 +41,7 @@ func _run() -> void:
 	await _leave_card()
 	await _hidden_section()
 	await _tabs()
+	await _list_arrives_on_an_open_menu()
 	print("ROOM CARD MENU: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -73,6 +74,21 @@ func _open(hub: Node, id: String) -> CanvasLayer:
 
 func _ids(menu: CanvasLayer) -> Array:
 	return menu.rows.map(func(row: Button) -> String: return str(row.get_meta("menu_id"))) if menu != null else []
+
+## A menu open while the friends list is first read gets Add friend when it arrives (room_hub_screen.gd friends_arrived).
+func _list_arrives_on_an_open_menu() -> void:
+	var inbox := Inbox.new()
+	inbox.rooms = [_room("done", "completed")]
+	var hub: Node = await _hub(inbox)
+	var partner := {"state": "", "partner": "x"}
+	hub.partner_friend = func(_room: Dictionary) -> Dictionary: return partner
+	var menu: CanvasLayer = await _open(hub, "done")
+	_check(menu != null and "add_friend" not in _ids(menu), "No Add friend before the list is read")
+	partner.state = "addable"
+	hub.friends_arrived()
+	await process_frame
+	_check(hub.room_menu() != null and "add_friend" in _ids(hub.room_menu()), "The open menu gets it")
+	hub.free()
 
 func _rows_by_offer() -> void:
 	var inbox := Inbox.new()
