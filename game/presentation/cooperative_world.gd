@@ -70,7 +70,7 @@ var _upper_islands: Array[Node3D] = []
 var _goal_beacon: GoalBeacon
 ## Whether the fog is open round the lit goal (_present_celebration), and how far under its light the goal's own middle is (m).
 var _goal_clear := false
-const GOAL_HEART := 1.1
+const GOAL_HEART := 1.7
 var _glance_left := 0.0
 var _glance_target := Vector3.ZERO
 ## The wide view being shown ({"at", "size"}), {} for none: it runs on the glance's clock.

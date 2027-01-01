@@ -607,7 +607,7 @@ func _make_noise(radius_m: float, side: String) -> void:
 		made[part] = node
 		_parts[part] = [[node, node.transform]]
 	# Over the heads of pips that jump up on it.
-	_light(Parts.GOLD, 4.5, _thing.transform * Vector3(0, 2.2, -0.3))
+	_light(Parts.GOLD, 5.0, _thing.transform * Vector3(0, 2.8, -0.3))
 
 ## How a noise's thing stands `side` of the plate: turned round it, and out by as much as the plate is wider than deep.
 static func side_of(side: String, radius_m: float, goal_style: String) -> Transform3D:
