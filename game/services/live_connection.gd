@@ -41,6 +41,8 @@ signal friends_changed(early: bool)
 ## A duel this player is in moved on at `at_ms` (server time), or, with `duel_id`
 ## empty, their party or list of duels changed (presentation/duels/duels_flow.gd).
 signal duels_changed(duel_id: String, at_ms: int)
+## That duel just ended (the hint says `over`), after duels_changed for it.
+signal duel_over(duel_id: String)
 ## A friend came online: their row (`player_id`, `request_id`, both already on the list) shows online for `seconds`
 ## (1 to 90). It opens no read and grants none (friends_client.gd note_online).
 signal friend_online(player_id: String, request_id: String, seconds: int)
@@ -298,7 +300,9 @@ func _handle(packet: PackedByteArray) -> void:
 		"duels_changed":
 			var duel: Variant = value.get("duel", "")
 			var at := RoomsApi.json_int(value.get("at"))
-			if at >= 0 and (duel == "" or (duel is String and duel.length() == 32 and duel.is_valid_hex_number())): duels_changed.emit(duel, at)
+			if at >= 0 and (duel == "" or (duel is String and duel.length() == 32 and duel.is_valid_hex_number())):
+				duels_changed.emit(duel, at)
+				if duel != "" and value.get("over") is bool and value.over: duel_over.emit(duel)
 
 ## Keeps the earliest moment: a drop while an earlier one is still owed changes nothing.
 func _note_missed(now: int) -> void:

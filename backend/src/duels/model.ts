@@ -526,9 +526,14 @@ export function forgetPlayer(duel: Duel, player: string, now: number): boolean {
 export type Milestone = { shared: string; rooms: (string | null)[] };
 export function milestone(duel: Duel): Milestone {
   return {
-    shared: JSON.stringify([duel.status, duel.accepted_ms, duel.sides.map(side => side && [side.finished_ms !== null, side.left, side.check, side.steps, side.ticks, side.turn])]),
+    shared: JSON.stringify([duel.status, duel.accepted_ms, duel.sides.map(side => side && [side.finished_ms !== null, side.left, side.check, side.last_ms !== null, side.steps, side.ticks, side.turn])]),
     rooms: duel.sides.map(side => side?.room?.room_id ?? null)
   };
+}
+
+/** Whether a duel seen running (`before`) has ended now, however it ended. */
+export function becameOver(before: Milestone | null, duel: Duel): boolean {
+  return !!before && (JSON.parse(before.shared) as unknown[])[0] === "running" && duel.status !== "running";
 }
 
 /**

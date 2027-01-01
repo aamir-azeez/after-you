@@ -287,6 +287,7 @@ func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 		"online": return host.online_session != null
 		"solo": return host.online_session == null
 		"hard": return host._hard_on()
+		"duel": return host._duel_room()
 		"ending": return host.mode == "complete" and host.ending_flow.offered()
 		"finale_held": return host.mode == "complete" and host._finale_held()
 		"leaderboard": return host.people_flow != null and not Runs.board_key(host.chapter_key).is_empty()
@@ -362,6 +363,7 @@ func action_hooks() -> Dictionary:
 		"ending": {"run": host._watch_ending},
 		"go_on": {"run": host._go_on_to_finale},
 		"leaderboard": {"run": host._open_leaderboard, "drawn": host._track_leaderboard_button},
+		"duel_result": {"run": host._leave},
 		"new_room": {"run": host._create_another_room, "drawn": host._track_new_room_button},
 		"add_friend": {"run": host._add_partner_friend},
 		"friend_requested": {"run": host._partner_friend_requested},

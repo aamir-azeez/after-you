@@ -1508,7 +1508,7 @@ func _host_room_sharing() -> RoomSharing:
 func _host_live_connection() -> LiveConnection:
 	var live := LiveConnection.new()
 	live.capabilities = func() -> Dictionary: return relay_session.capabilities if relay_session != null else {}
-	live.wanted = func() -> bool: return mode in [RoomHubFlow.MODE_ROOMS, FriendsFlow.MODE_FRIENDS, DuelsFlow.MODE_DUELS, "relay_online"] or is_instance_valid(relay_child)
+	live.wanted = func() -> bool: return mode in [RoomHubFlow.MODE_ROOMS, FriendsFlow.MODE_FRIENDS, DuelsFlow.MODE_DUELS, "relay_online"] or is_instance_valid(relay_child) or duels_flow.duel_going()
 	# The socket opening is the server answering: the app reads as online at once.
 	live.health_changed.connect(_live_health_changed)
 	add_child(live,false,Node.INTERNAL_MODE_BACK)
@@ -2225,6 +2225,7 @@ func _enter_online_relay() -> void:
 	relay_child.closed.connect(_leave_online_relay)
 	relay_child.new_room_requested.connect(func(key: String) -> void: _new_room_after_leave = key)
 	add_child(relay_child)
+	duels_flow.room_opened()
 	_sync_presence()
 
 ## Start over on a room this phone could not verify (relay_preview.gd): the
@@ -2235,6 +2236,8 @@ func _leave_online_relay() -> void:
 	var new_room := _new_room_after_leave
 	_new_room_after_leave = ""
 	var landing: String = str(relay_child.leave_target) if is_instance_valid(relay_child) else LeaveRoute.ROOMS
+	# A duel's room with nothing left to play goes on to its duel, not the hub.
+	var duel_room: String = relay_child.finished_duel_room() if is_instance_valid(relay_child) and new_room.is_empty() else ""
 	if is_instance_valid(relay_child):
 		remove_child(relay_child)
 		relay_child.queue_free()
@@ -2249,6 +2252,9 @@ func _leave_online_relay() -> void:
 		relay_lobby_flow.cancel()
 		_show_home()
 		if relay_session != null and not str(relay_session.last_error).is_empty(): _toast(str(relay_session.last_error))
+	elif not duel_room.is_empty():
+		relay_lobby_flow.cancel()
+		duels_flow.show_room_result(duel_room)
 	else:
 		_return_to_room_hub("" if not new_room.is_empty() else relay_session.last_error if relay_session != null else "",false)
 	_deliver_then_refresh_hub.call_deferred()

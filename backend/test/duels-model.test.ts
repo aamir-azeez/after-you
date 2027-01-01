@@ -729,6 +729,17 @@ describe("duel run checks off", () => {
 });
 
 describe("duel news", () => {
+  it("tells the others of a pair's first turn, which may move nothing else: the page's first-turn line goes", () => {
+    const duel = running();
+    // The turn passes straight back: same steps, time and whose turn as before it.
+    expect(progress(duel, { ...note("ra", 1, 0, false, 0), turn: A1 }, T0 + 4).ok).toBe(true);
+    const before = milestone(duel);
+    duel.sides[0].last_ms = null;
+    const unplayed = milestone(duel);
+    expect(before).not.toEqual(unplayed);
+    expect(newsRecipients(unplayed, { ...duel, sides: [{ ...duel.sides[0], last_ms: T0 + 4 }, duel.sides[1]] }, A1).sort()).toEqual([A2, B1, B2].sort());
+  });
+
   it("tells both pairs of an answer, every turn, a finish, a leave, a check result and an end, never the player who acted", () => {
     const duel = friend();
     expect(newsRecipients(null, duel, A1).sort()).toEqual([A2, B1, B2].sort());

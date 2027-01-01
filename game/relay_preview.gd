@@ -4202,10 +4202,33 @@ func _show_save_problem(message: String, after_retry: String, leave_home: bool =
 	card.add_child(_action_button("leave_unsaved", func(): _leave(true, leave_home)))
 
 
+## The duel this room was for ended under it (duels_flow.gd: your teammate gave up): nothing here counts any
+## more, so the room closes into the duel's result.
+var _duel_over := false
+## Left by another screen's route (leave()), which goes somewhere of its own.
+var _routed_away := false
+
+func duel_ended(room_id: String) -> void:
+	if room_id.is_empty() or room_id != _room_id(): return
+	_duel_over = true
+	_leave()
+
+## This room's id when it is a duel's, else "".
+func duel_room_id() -> String:
+	return _room_id() if _duel_room() else ""
+
+## This room's id when it is a duel's with nothing left to play, which Main follows with the duel itself; else "".
+func finished_duel_room() -> String:
+	if _routed_away or not _duel_room() or not (_duel_over or journey.chapter_complete()): return ""
+	return _room_id()
+
 ## Leaves the room as Back does; true once it has left (false while a load,
 ## a world build or an unsaved turn keeps it here).
 func leave() -> bool:
+	# Set first: leaving tells Main at once. A refused leave routed nowhere.
+	_routed_away = true
 	_leave()
+	_routed_away = _leaving
 	return _leaving
 
 func _leave(allow_unsaved: bool = false, home: bool = false) -> void:

@@ -41,6 +41,8 @@ const KINDS := [CHALLENGE_MINE, CHALLENGE_THEIRS, DUEL_STALLED, DUEL_NOBODY, QUE
 
 ## Called with (kind, extra) when a game the player has not been told about expired.
 static var listener: Callable = Callable()
+## A player's shown name by id (duels_flow.gd), so a duel's give-up read from the lobby names the teammate.
+static var name_of: Callable = Callable()
 
 static func _read(path: String) -> Dictionary:
 	var value: Variant = AtomicFile.read_json(path, func(candidate: Variant) -> bool: return candidate is Dictionary) if FileAccess.file_exists(path) else null
@@ -115,4 +117,6 @@ static func tell_duel(owner: String, view: Dictionary, path: String = PATH) -> b
 		match view.result.get("reason"):
 			"stalled": kind = DUEL_STALLED
 			"nobody_joined": kind = DUEL_NOBODY
-	return not kind.is_empty() and note(owner, kind, str(view.get("duel_id", "")), {}, path)
+	var extra := {}
+	if kind == PARTNER_GAVE_UP and name_of.is_valid(): extra.line = DuelModel.partner_gave_up_line(view, owner, name_of)
+	return not kind.is_empty() and note(owner, kind, str(view.get("duel_id", "")), extra, path)
