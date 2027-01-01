@@ -307,10 +307,13 @@ func _purchase_ended(ended: Dictionary) -> void:
 			_redraw()
 		"claim_failed":
 			# Paid, but the server gave up adding it: the page keeps the Try again and Contact us card.
-			_news(_claim_failed_line(Bundles.currency_of(str(ended.bought.get("bundle", "")))))
+			_result(_claim_failed_line(Bundles.currency_of(str(ended.bought.get("bundle", "")))))
+			_redraw()
+		"cancelled":
+			_news(PlayerCopy.MAIN_B621C76A2638)
 			_redraw()
 		_:
-			_news(PlayerCopy.MAIN_B621C76A2638 if ended.outcome == "cancelled" else str(ended.message))
+			_result(str(ended.message))
 			_redraw()
 
 ## Shows the receipts the player has not seen of one currency, newest last on
@@ -521,6 +524,10 @@ func _close_sheet() -> void:
 
 func _toast(text: String) -> void:
 	if host != null and host.has_method("_toast"): host._toast(text)
+
+## A failed buy cuts in, and stays until read.
+func _result(text: String) -> void:
+	if host != null and host.has_method("_result"): host._result(text)
 
 ## How a purchase ended arrives when the store does: it waits its turn.
 func _news(text: String) -> void:

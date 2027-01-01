@@ -565,6 +565,10 @@ func _wearing() -> void:
 	_check(t.fake.sent[-1].body.look == {} and t.store.view(SERVER, ME).look.is_empty(), "Take off sends the look without it")
 	t.flow.set_tab("owned")
 	_check(t.host.overlay.find_child("WardrobeCard_lantern", true, false) == null and t.host.overlay.find_child("WardrobeCard_daisy", true, false) != null, "Owned lists only what the player has")
+	# A worn item the server no longer releases ("bud" ships unreleased, not offered here) is off the big pip.
+	t.store.note_view(SERVER, ME, _answer(["bud", "daisy"], {"leaf": "bud", "hat": "daisy"}, 3000).data)
+	var drawn: Dictionary = t.flow.model().preview
+	_check(drawn.get("hat") == "daisy" and not "bud" in drawn.values(), "The big pip drops a withdrawn worn item and keeps the rest: %s" % [drawn])
 	t.host.queue_free()
 	await _frames(2)
 

@@ -22,7 +22,11 @@ static func color() -> Color:
 ## Only released items: one the server no longer offers comes off the player's own pip,
 ## though another player's may still be drawn with it (Catalog.drawable).
 static func wardrobe() -> Dictionary:
-	var look := Outfit.from(Wardrobe.shared().active_look())
+	return released(Outfit.from(Wardrobe.shared().active_look()))
+
+## A cleaned look of the player's own with only the released items left on.
+static func released(worn: Dictionary) -> Dictionary:
+	var look := worn.duplicate()
 	for slot: String in look.keys():
 		if not Outfit.show_unreleased and not Catalog.released(str(look[slot])): look.erase(slot)
 	return look

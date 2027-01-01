@@ -578,7 +578,6 @@ static func _lantern(root: Node3D, s: float, lit: bool) -> void:
 
 static func _lamp_post(root: Node3D, s: float, lit: bool) -> void:
 	_model(root, "lamp_post", "lamp_post", {"base": TIMBER_DARK, "iron": Color("4f4a44")}, Vector3.ONE * s)
-	# Tide finds and lights the glass by name.
 	_model_leaf(root, "lamp_post", "lamp_post_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
 
 ## The garden's lamp: a hand torch stood in a plant pot (assets/models/theme_lamps.glb).
@@ -604,7 +603,6 @@ static func _pile_lamp(root: Node3D, s: float, lit: bool) -> void:
 	var colors := {"timber": TIMBER, "timber_end": TIMBER_LIGHT, "handle": Color("eda93a"), "wire": Color("8d99a0"), "cable": Color("e0702a")}
 	# The post and the lamp are apart, so only the post's small box stands on the floor.
 	for part: String in ["pile_lamp", "pile_lamp_hung"]: _model(root, "theme_lamps", part, colors, Vector3.ONE * s)
-	# Tide finds and lights the glass by name.
 	_model_leaf(root, "theme_lamps", "pile_lamp_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.1} if lit else LAMP}, Vector3.ONE * s, "LampGlass")
 
 ## Tide's puzzle signal (tide_world.gd), not dressing: one big bare bulb on a

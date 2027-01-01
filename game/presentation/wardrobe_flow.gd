@@ -856,7 +856,8 @@ func model() -> Dictionary:
 	var picked_chip := Catalog.chip(str(picked.get("slot", "")))
 	if source == "reactions": kind = REACTIONS
 	else: kind = _kind if _kind in kinds and _kind != REACTIONS else (picked_chip if not picked.is_empty() and picked_chip in kinds else (str(kinds[0]) if not kinds.is_empty() else ""))
-	var preview := Outfit.from(look)
+	# An item the server withdrew is off the big pip too, as everywhere else the player's own pip shows.
+	var preview := OwnLook.released(Outfit.from(look))
 	preview.merge(OwnLook.with_pack({}, _client().abilities.equipped()), true)
 	if not picked.is_empty() and bool(picked.get("ability", false)): preview.merge(picked.outfit, true)
 	elif not picked.is_empty() and picked.get("classic", false): preview.erase("rest_face")

@@ -94,6 +94,11 @@ class Host extends Node:
 		for child: Node in overlay.get_children(): child.queue_free()
 	func _toast(text: String) -> void: toasts.append(text)
 	func _news(text: String) -> void: toasts.append(text)
+	## The lines that cut in (Main._result).
+	var results: Array = []
+	func _result(text: String) -> void:
+		results.append(text)
+		toasts.append(text)
 
 ## An iPhone's Main: its one capabilities read this run (Main._read_store_support)
 ## notes the server's answer, and the bundles that read carries.
@@ -476,6 +481,7 @@ func _cancelled_and_failed() -> void:
 		_check(t.purchases.bought.size() == 1 and t.fake.sent.is_empty(), "A %s purchase claims nothing at once" % outcome)
 		_check(t.claims.pending() == (outcome != "cancel"), "%s: the waiting mark %s" % [outcome, "goes" if outcome == "cancel" else "stays, so the next flush claims it"])
 		_check(t.host.ui.find_child("PollenStoreReceipt", true, false) == null and t.host.toasts.size() == (0 if outcome == "silent" else 1), "%s: no receipt, at most one line for the player" % outcome)
+		_check(t.host.results.size() == (1 if outcome == "fail" else 0), "%s: only a failed buy cuts in: %s" % [outcome, t.host.results])
 		_check(t.wallet.wallet(SERVER, ME).balance == 9000, "%s: the balance is unchanged" % outcome)
 		if outcome != "cancel":
 			t.fake.replies = [_credited("jar", 0, 53000)]
