@@ -52,7 +52,6 @@ const LevelTalk = preload("res://presentation/level_talk.gd")
 const RoomPageFlow = preload("res://presentation/room_page_flow.gd")
 const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
 const XpLine = preload("res://presentation/xp_line.gd")
-const PlayerLevel = preload("res://services/player_level.gd")
 const BreakdownView = preload("res://presentation/pollen_breakdown_view.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
 const RoomFriendStrip = preload("res://presentation/room_friend_strip.gd")
@@ -853,6 +852,8 @@ func _opening_over(then: Callable) -> void:
 func _show_ready() -> void:
 	refresh_flow.forget_owed_redraw()
 	if level_talk.talking(): level_talk.abandon()
+	# A scene held for that talk goes with it, and plays from the top when it is due again.
+	ending_flow.abandon()
 	if _journal_loader != null or _world_building:
 		_show_journal_loading()
 		return
@@ -1081,8 +1082,9 @@ func _waiting_partner_name(room: Dictionary) -> String:
 var _pollen_seen: Dictionary = {}
 ## () -> {server, owner} of the signed-in player (Main._names_scope), the solo end card's XP row reads its level rules with.
 var pollen_scope: Callable
-## (level id, finish id, its catches) -> String, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear) and
-## returns the run id its XP is kept under ("" for the chapter's first clear, when the server does not count finish ids).
+## (level id, finish id, its catches) -> String, the level's own account (presentation/level_account.gd): claims a chapter finished solo at once
+## (services/pollen_client.gd note_solo_clear) and returns the run id its XP is kept under ("" for the chapter's first clear, when the server
+## does not count finish ids).
 var solo_finished: Callable
 
 ## The signed-in player of a solo level, or null: made on first use, so a level that asks the server for nothing has none.
@@ -1098,7 +1100,7 @@ func player_scope() -> Dictionary:
 ## Whose credits this screen shows: the room's player, or a solo game's signed-in player; {} when there is none.
 func _pollen_scope() -> Dictionary:
 	if online_session != null: return online_session.nickname_scope() if online_session.has_method("nickname_scope") else {}
-	return pollen_scope.call() if pollen_scope.is_valid() else {}
+	return pollen_scope.call() if pollen_scope.is_valid() else player_scope()
 func _add_pollen_line(parent: Container, receipt: Dictionary = {}, whole_game: bool = false) -> void:
 	var scope := _pollen_scope()
 	if scope.is_empty() or (online_session != null and not journey.pending().is_empty()): return
@@ -1169,19 +1171,17 @@ func _fill_end_pollen() -> void:
 		_end_right.add_child(node)
 	_end_right.visible = _end_right.get_child_count() > 0
 
-## A solo finish whose claim has not been answered (offline, or the server refused it for now): the XP it will count, from the
-## kept rules, saved with the claim and sent when the phone is next online. Never a silent card.
+## A solo finish whose claim has not been answered (offline, or the server refused it for now): it is saved with the claim and
+## sent when the phone is next online. Never a silent card, and no amount: what the server pays depends on stages cleared
+## in rooms and on its day caps. A repeat may be capped to nothing, so only a first clear names XP and Pollen.
 func _add_solo_waiting_line() -> void:
 	var scope := _pollen_scope()
 	var level := chapter_key.get_slice("@", 0)
 	var wallet: RefCounted = PollenWallet.shared()
 	if scope.is_empty() or not wallet.clear_waiting(str(scope.server), str(scope.owner), level): return
-	var rules: Dictionary = PlayerLevel.shared().rules(str(scope.server), str(scope.owner))
-	var per: int = int(rules.get("xp", {}).get("replay" if wallet.cleared(str(scope.server), str(scope.owner), "level:" + level) else "new_stage", 0))
-	var gain: int = per * definition.stages.size()
 	var label := Label.new()
 	label.name = "SoloXpWaiting"
-	label.text = ("+%d XP saved. " % gain if gain > 0 else "XP and Pollen saved. ") + "It counts when you are online."
+	label.text = ("XP and Pollen saved. " if wallet.first_clear_waiting(str(scope.server), str(scope.owner), level) else "Saved. ") + "It counts when you are online."
 	var fish: int = wallet.fish_waiting(str(scope.server), str(scope.owner), "solo:%s:%s" % [level, _finish_id])
 	if fish > 0: label.text += "\n" + PlayerCopy.SOLO_FISH_WAITING % PollenMoney.grouped(fish)
 	label.add_theme_color_override("font_color", MUTED)
@@ -3182,7 +3182,12 @@ func _accept() -> void:
 
 func _after_accept() -> void:
 	level_talk.keep(str(review.get("recording_hash", "")), _review_said)
-	if journey.chapter_complete(): ending_flow.owe()
+	if journey.chapter_complete():
+		ending_flow.owe()
+		# Solo, the stamp and the reward are kept before any talk: leaving during it loses neither.
+		if online_session == null:
+			StampBook.finished(chapter_key, _ending_due)
+			if _ending_due: _claim_solo_finish()
 	elif bool(sim.snapshot().get("complete", false)):
 		_stage_talk = {"sim": sim, "checkpoint": checkpoint, "next": str(journey.checkpoint().get("checkpoint_hash", ""))}
 	# The turn is saved or sent before anyone talks about it, so the friend never waits for that.
@@ -3744,9 +3749,17 @@ func _go_on_to_finale() -> void:
 		child.queue_free()
 	_show_completed()
 
+## Android Back in a finale still owed: the finished chapter's page, the finale still to come (ending_flow.gd back).
+func _hold_finale() -> void:
+	_talk_waits = true
+	_show_ready()
+
 ## A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
 func _claim_solo_finish() -> void:
-	if online_session != null or not solo_finished.is_valid() or _finish_claimed: return
+	if online_session != null or _finish_claimed: return
+	# Home is gone once the level is open, so the level's own account keeps and sends it.
+	if not solo_finished.is_valid() and player_account() != null: solo_finished = player_host.note_solo_clear
+	if not solo_finished.is_valid(): return
 	_hand_solo_time()
 	var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id, ability_turn.solo_catches())
 	_finish_as_chapter = kept is String and str(kept).is_empty()

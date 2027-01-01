@@ -144,6 +144,13 @@ func _level(reduced: bool) -> void:
 	_check(flow.playing() and screen.world.actors.p0.hurrahing() and screen.world.actors.p1.hurrahing(), "Skipped, the scene goes on with what comes after it")
 	_film_until(flow, func() -> bool: return false)
 	_check(over == [true] and screen.mode == "complete" and camera.current and talk.due("done"), "It ends once, with the closing talk still to come")
+	# Report closed over the pause of a talk in the scene: the room is drawn again, and the held scene is not left behind.
+	screen.mode = "complete"
+	_check(flow.play(func() -> void: pass), "The ending plays again")
+	_film_until(flow, func() -> bool: return talk.talking())
+	screen._pause()
+	screen._close_report()
+	_check(not talk.talking() and not flow.playing(), "Nothing is left waiting behind the closed report")
 	root.remove_child(screen)
 	screen.free()
 	await process_frame

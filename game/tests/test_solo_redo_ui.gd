@@ -45,6 +45,7 @@ func _run() -> void:
 	await _finished_xp_by_chapter()
 	await _finish_left_on_review()
 	await _claimed_before_ending()
+	await _back_keeps_the_finale()
 	await _start_over()
 	await _narrow_card()
 	await _closed_contexts()
@@ -304,6 +305,20 @@ func _finished_xp_by_chapter() -> void:
 	await _close(app)
 	PollenWallet.use_shared(null)
 	PollenSurfaces.set_shared_for_tests(null)
+
+## Android Back in a finale still owed goes to the finished chapter's page, the finale still to come.
+func _back_keeps_the_finale() -> void:
+	var app := _open(Registry.RELAY, _seeded("end-back"))
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
+		_check(app.journey.accept_recording(_fixture(name)), "Back fixture accepts " + name)
+	app._show_ready()
+	await _settle()
+	app.ending_flow.owe()
+	app._hold_finale()
+	await _settle()
+	_check(app.mode == "complete" and app.ending_flow.owed() and app._talk_waits, "The finale waits on the page: %s" % app.mode)
+	app.ending_flow.owe(false)
+	await _close(app)
 
 ## The last turn left on its review card, the app closed: resuming it is still
 ## this player's finish, with its ending due and its own id for the reward.
