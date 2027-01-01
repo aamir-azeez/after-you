@@ -762,13 +762,15 @@ func _part(doer: String, them: Array) -> void:
 	var apart := (_spot(them[1]) - _spot(them[0])).dot(way)
 	if absf(apart) >= PART - 0.01: return
 	var side := 1.0 if apart >= 0.0 else -1.0
-	for each: Array in [[them[1], side], [them[0], -side]]:
-		var id: String = each[0]
-		var to := _spot(id) + way * float(each[1]) * (PART - absf(apart))
-		if not world.actor_targets.has(id) or not world.has_floor(to) or not stock.clear(to): continue
-		send_home(id, world.actor_targets[id])
-		_walk(id, to, 1.0)
-		return
+	# That far, else a little more or less where something lies there.
+	for much: float in [1.0, 1.25, 0.75]:
+		for each: Array in [[them[1], side], [them[0], -side]]:
+			var id: String = each[0]
+			var to := _spot(id) + way * float(each[1]) * (PART - absf(apart)) * much
+			if not world.actor_targets.has(id) or not world.has_floor(to) or not stock.clear(to): continue
+			send_home(id, world.actor_targets[id])
+			_walk(id, to, 1.0)
+			return
 
 ## How high (m) over a doer's feet, `near` ahead, an eye looks down on them `apart` radians below the far ones, `far` ahead and
 ## `rise` higher; 0 when no height does.

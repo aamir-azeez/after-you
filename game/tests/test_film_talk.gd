@@ -216,6 +216,7 @@ func _from_behind_a_far_aim(screen: Node, talk: RefCounted) -> void:
 			shot._process(0.1)
 			shot._lens._process(0.1)
 		_check(still.current if filmed else shot._view != view, "%s: the next line has its own view again (%s)" % [where, before.is_empty()])
+	_parts_two(screen, shot)
 	# An action that does not ask for it keeps the views there were.
 	screen.world.camera.current = true
 	shot._lens.current = true
@@ -227,6 +228,26 @@ func _from_behind_a_far_aim(screen: Node, talk: RefCounted) -> void:
 	shot._lens.current = true
 	pip.global_position = stood
 	still.free()
+
+## Two aimed at with one behind the other: one steps aside, so both are seen, and goes back after the talk.
+func _parts_two(screen: Node, shot: Node) -> void:
+	var at: Vector3 = screen.world.actor_targets.p0
+	var doer := "elder"
+	var from: Vector3 = screen.world.talkers.elder.global_position
+	var line := Vector3(at.x - from.x, 0.0, at.z - from.z).normalized()
+	var stood: Dictionary = screen.world.actor_targets.duplicate()
+	var pips := [screen.world.actors.p0.position, screen.world.actors.p1.position]
+	screen.world.actors.p1.position = at + line * 0.8
+	screen.world.actor_targets.p1 = screen.world.actors.p1.position
+	shot._part(doer, ["p0", "p1"])
+	var across := line.cross(Vector3.UP)
+	_check(absf((shot._spot("p1") - shot._spot("p0")).dot(across)) > shot.PART * 0.7, "One hidden behind the other steps aside (%s, %s)" % [shot._spot("p0"), shot._spot("p1")])
+	_check(shot._homes.has("p0") or shot._homes.has("p1"), "and goes back after the talk")
+	shot._walks.clear()
+	shot._homes.clear()
+	screen.world.actor_targets.merge(stood, true)
+	screen.world.actors.p0.position = pips[0]
+	screen.world.actors.p1.position = pips[1]
 
 ## Asks for a sound picture as a talk's line does: [whether it is being heard].
 func _sound_picture(screen: Node) -> Array:
