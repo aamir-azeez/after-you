@@ -18,7 +18,7 @@ const DATA := {
 		{"do": "camera", "frame": ["carrier", "other"], "margin": 1.3, "orbit": -30, "time": 1.2},
 		{"do": "wait", "time": 1.6},
 		{"do": "talk", "id": "done"},
-		{"do": "camera", "frame": ["carrier", "other", [0.6, 0, 1.0], [-4.0, -1.8, 7.0]], "margin": 1.4, "time": 1.1},
+		{"do": "camera", "frame": ["carrier", "other", [0.6, 0, 1.0], [-3.2, -1.8, 5.9]], "margin": 1.4, "time": 1.1},
 		{"do": "wait", "time": 1.1},
 		{"do": "prop", "id": "stream", "act": "book", "for": 3},
 		{"do": "sound", "cue": "slosh"},
