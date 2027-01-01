@@ -512,6 +512,7 @@ func _run() -> void:
 	await _result_board(main, api, flow)
 	await _result_stamp(api, flow)
 	await _over_in_room(main, api, flow)
+	await _other_pair(main, api, flow)
 	await _over_asked(main, api, flow)
 	_refused_leave()
 	flow.open()
@@ -571,56 +572,6 @@ func _over_in_room(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	await _frames(4)
 	_check(flow.is_open() and LazyScripts.is_a(flow.screen.overlay(), RESULT), "the room left behind is the duel's result")
 	flow.close()
-	# The other pair gives up: this pair has won, is told at once, and stops playing.
-	await _frames(2)
-	_leave_room(main)
-	await lobby.call(made.call({}, "running"))
-	var winner := FakeRoom.new()
-	main.add_child(winner)
-	main.relay_child = winner
-	main.mode = "relay_online"
-	var theirs: Dictionary = made.call({}, "decided")
-	theirs.sides[1].merge({"left": true, "gave_up_by": 0}, true)
-	theirs.result = {"outcome": "won", "reason": "left", "margin_ticks": null, "decided_ms": now}
-	answers.call(theirs)
-	told.clear()
-	main.live_connection.duel_over.emit(DUEL)
-	await _frames(4)
-	var line := DuelModel.result_line(Client.valid_view(theirs), flow._name_of, ME)
-	_check(winner.ended == [room] and told == [["other_gave_up", line]], "the winners' room stops and they are told: %s %s" % [winner.ended, told])
-	await flow.hear_over(DUEL)
-	await lobby.call(theirs)
-	_check(told.size() == 1, "once, however often it is heard")
-	# Watch replay asks the room to start its replays; a plain open does not.
-	flow._opening = Client.valid_view(theirs)
-	flow._watching = true
-	winner.duel_room = room
-	flow.room_opened()
-	flow._watching = false
-	flow.room_opened()
-	_check(winner.watched == [bool(theirs.sides[0].finished)], "Watch replay starts them: %s" % [winner.watched])
-	flow._opening = {}
-	_leave_room(main)
-	_unjoined(api, room, made.call({}, "running"))
-	await flow.client().lobby()
-	var preview: Node = load("res://relay_preview.gd").new()
-	var quiet := QuietRoom.new()
-	quiet.value = {"room_id": room, "player_slot": "p0", "host_id": ME, "guest_id": null}
-	preview.journey = quiet
-	preview.online_session = QuietSession.new()
-	preview.nickname_store = Nicknames.new()
-	_check(preview._waiting_partner_name(quiet.value) == "Maya", "a duel's room names the partner before they join: '%s'" % preview._waiting_partner_name(quiet.value))
-	_check(preview._partner_personality() == "calm", "and they talk as the duel said: %s" % [preview._partner_personality()])
-	quiet.partner_personality = "grumbly"
-	_check(preview._partner_personality() == "grumbly", "the room's own word comes first")
-	var other := {"room_id": "Z".repeat(22), "player_slot": "p0", "host_id": ME, "guest_id": null}
-	_check(preview._waiting_partner_name(other) == "", "a room of no duel still names nobody")
-	preview.free()
-
-## A lobby naming Maya, who talks calmly, with a duel whose room is `room`.
-func _unjoined(api: FakeApi, _room: String, view: Dictionary) -> void:
-	view.updated_ms += 10
-	api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null, "partner_personality": "calm"}, "duels": [view]}}
 	await _frames(2)
 	# Finished while the other pair still plays: the duel's page.
 	await lobby.call(made.call({}, "running"))
@@ -1562,3 +1513,70 @@ func _frames(count: int) -> void:
 func _clear() -> void:
 	for candidate: String in [Client.SAVE_PATH, Client.SAVE_PATH + ".tmp", Client.SAVE_PATH + ".bak"]:
 		if FileAccess.file_exists(candidate): DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
+
+## The other pair gives up: this pair has won, is told at once and stops playing. And a duel's room before the partner
+## joins: their name and how they talk come from the duel.
+func _other_pair(main: FakeMain, api: FakeApi, flow: Node) -> void:
+	var told: Array = []
+	var listener := ExpiredGames.listener
+	ExpiredGames.listener = func(kind: String, extra: Dictionary) -> void: told.append([kind, extra.get("line", "")])
+	var room := "O".repeat(22)
+	var read := "GET /v1/duels/%s/%s" % [BOARD, DUEL]
+	var now := int(Time.get_unix_time_from_system() * 1000.0) + 5000
+	var made := func(own: Dictionary, status: String) -> Dictionary:
+		var view := _view(own.merged({"room_id": room, "invite_code": "abcdefabcdefabcdefab"}), status)
+		view.updated_ms = now
+		return view
+	var lobby := func(view: Dictionary) -> void:
+		api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null, "partner_personality": "calm"}, "duels": [view]}}
+		await flow.client().lobby()
+	var answers := func(view: Dictionary) -> void: api.replies[read] = {"ok": true, "data": {"schema_version": 1, "duel": view}}
+	flow.close()
+	await _frames(2)
+	# The other pair gives up: this pair has won, is told at once, and stops playing.
+	await _frames(2)
+	_leave_room(main)
+	await lobby.call(made.call({}, "running"))
+	var winner := FakeRoom.new()
+	main.add_child(winner)
+	main.relay_child = winner
+	main.mode = "relay_online"
+	var theirs: Dictionary = made.call({}, "decided")
+	theirs.sides[1].merge({"left": true, "gave_up_by": 0}, true)
+	theirs.result = {"outcome": "won", "reason": "left", "margin_ticks": null, "decided_ms": now}
+	answers.call(theirs)
+	told.clear()
+	main.live_connection.duel_over.emit(DUEL)
+	await _frames(4)
+	var line := DuelModel.result_line(Client.valid_view(theirs), flow._name_of, ME)
+	_check(winner.ended == [room] and told == [["other_gave_up", line]], "the winners' room stops and they are told: %s %s" % [winner.ended, told])
+	await flow.hear_over(DUEL)
+	await lobby.call(theirs)
+	_check(told.size() == 1, "once, however often it is heard")
+	# Watch replay asks the room to start its replays; a plain open does not.
+	flow._opening = Client.valid_view(theirs)
+	flow._watching = true
+	winner.duel_room = room
+	flow.room_opened()
+	flow._watching = false
+	flow.room_opened()
+	_check(winner.watched == [bool(theirs.sides[0].finished)], "Watch replay starts them: %s" % [winner.watched])
+	flow._opening = {}
+	_leave_room(main)
+	var quiet_view: Dictionary = made.call({}, "running")
+	quiet_view.updated_ms = now + 10
+	await lobby.call(quiet_view)
+	var preview: Node = load("res://relay_preview.gd").new()
+	var quiet := QuietRoom.new()
+	quiet.value = {"room_id": room, "player_slot": "p0", "host_id": ME, "guest_id": null}
+	preview.journey = quiet
+	preview.online_session = QuietSession.new()
+	preview.nickname_store = Nicknames.new()
+	_check(preview._waiting_partner_name(quiet.value) == "Maya", "a duel's room names the partner before they join: '%s'" % preview._waiting_partner_name(quiet.value))
+	_check(preview._partner_personality() == "calm", "and they talk as the duel said: %s" % [preview._partner_personality()])
+	quiet.partner_personality = "grumbly"
+	_check(preview._partner_personality() == "grumbly", "the room's own word comes first")
+	var other := {"room_id": "Z".repeat(22), "player_slot": "p0", "host_id": ME, "guest_id": null}
+	_check(preview._waiting_partner_name(other) == "", "a room of no duel still names nobody")
+	preview.free()
+	ExpiredGames.listener = listener

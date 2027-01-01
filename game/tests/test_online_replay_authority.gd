@@ -72,9 +72,13 @@ func _authority_changes() -> void:
 ## A finished room the server no longer answers for keeps its replays; Watch replay on a duel's result starts them by
 ## itself, and a duel ending under a room already played to its end leaves it where it is.
 func _finished_room() -> void:
-	var c := await _room_case(2)
+	var c := await _room_case(1)
 	var preview: Node = c.preview
 	var coordinator: RefCounted = c.session.coordinator
+	var held := OpenTurnStore.new(HOST, ROOM)
+	for name: String in FakeApi.TURNS[1]: _check(held.keep_turn(1, fixtures[name]), "The phone keeps its copy of "+name)
+	c.api.play_to(2, 0)
+	await coordinator.refresh()
 	_check(coordinator.chapter_complete(),"The room is finished")
 	c.api.room_failure = {"ok":false,"status":410,"code":"replay_transferred"}
 	_check(not await coordinator.refresh() and coordinator.last_code == "replay_transferred","The server no longer serves it")

@@ -3,7 +3,7 @@ extends "res://tests/test_film_props.gd"
 ## each pip from feet to leaf and the named points, from where the pips stand as the film's talk places them.
 const EndingScene = preload("res://services/ending_scene.gd")
 ## Film to its level, stage, talk and points to see (metres from the film's origin).
-const SHOWN := {"rolling_film_2": {"key": "rolling-home@2", "talk": "done", "points": [[0, 0, 0], [0, 1.3, 0]]}}
+const SHOWN := {"rolling_film_2": {"key": "rolling-home@2", "talk": "done", "story": "res://content/story/rolling_home.gd", "points": [[0, 0, 0], [0, 1.3, 0]]}}
 const SCREENS: Array[Vector2i] = [Vector2i(2340, 1080), Vector2i(1920, 1080), Vector2i(1440, 1080)]
 
 func _run() -> void:
@@ -15,7 +15,7 @@ func _framed(film: String, wanted: Dictionary) -> void:
 	var chain := ChapterChain.read(wanted.key)
 	var index: int = chain.definition.stages.size() - 1
 	var finished: Dictionary = chain.checkpoints[index + 1]
-	var walk: Dictionary = Dressing.STORIES[wanted.key].walks[wanted.talk]
+	var walk: Dictionary = load(wanted.story).DATA.walks[wanted.talk]
 	for screen: Vector2i in SCREENS:
 		root.size = screen
 		var world := await _world(wanted.key, index)
