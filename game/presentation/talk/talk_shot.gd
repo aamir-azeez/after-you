@@ -144,14 +144,14 @@ const OUT_TO := [1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0]
 const OUT_MARGIN := 1.5
 ## An action that asks for it (talk_actions.gd "behind"), aimed at somebody farther off than this (m), is seen from behind whoever does it (_from_behind()): with this
 ## lens, the doer this share of the screen's height, or no wider than that share of its width, its feet there (-1 to 1 across
-## and up) and they so far across; the camera so many of its heights over its feet, the first with nothing in the way.
+## and up) and they so far across and up, from as high as puts them there: the first with nothing in the way.
 const FAR := 8.0
-const BEHIND_LENS := 40.0
-const BEHIND_HIGH := 0.34
-const BEHIND_WIDE := 0.24
+const BEHIND_LENS := 22.0
+const BEHIND_HIGH := 0.46
+const BEHIND_WIDE := 0.34
 const BEHIND_AT := Vector2(-0.4, -0.38)
 const BEHIND_THEM := [0.15, 0.32, 0.0]
-const BEHIND_UP := [2.2, 2.8, 1.7, 3.5, 4.5]
+const BEHIND_THEIR_UP := [0.4, 0.25, 0.55, 0.1]
 ## What a radian of turn weighs against the other things that choose a big moment's view (_moment_view()).
 const AIM_TURN_COST := 300.0
 
@@ -748,6 +748,20 @@ func _from_behind(ids: Array) -> bool:
 func _behind_one() -> bool:
 	return not _behind_view.is_empty() and _view == _behind_view
 
+## How high (m) over a doer's feet, `near` ahead, an eye looks down on them `apart` radians below the far ones, `far` ahead and
+## `rise` higher; 0 when no height does.
+static func _over_by(near: float, far: float, rise: float, apart: float) -> float:
+	var low := 0.0
+	# Past this the two come together again.
+	var high := sqrt(near * far)
+	var between := func(up: float) -> float: return atan(up / near) - atan((up - rise) / far)
+	if between.call(high) < apart: return 0.0
+	for _step in 24:
+		var mid := (low + high) * 0.5
+		if between.call(mid) < apart: low = mid
+		else: high = mid
+	return high
+
 ## The view from behind and above `doer` across to `them`, both whole over the panel with nothing before them and neither over
 ## the other: {} when there is none.
 func _over_shoulder(doer: String, them: Array) -> Dictionary:
@@ -760,15 +774,17 @@ func _over_shoulder(doer: String, them: Array) -> Dictionary:
 	var flat := Vector3(middle.x - foot.x, 0.0, middle.z - foot.z)
 	var clear := Rect2(-1.0 + 2.0 * IN_FROM.x, -1.0 + 2.0 * UNDER_PANEL, 2.0 - 4.0 * IN_FROM.x, 2.0 - 2.0 * (UNDER_PANEL + maxf(IN_FROM.y, under_bar)))
 	var everybody: Array = [doer] + them
-	for up: float in BEHIND_UP:
+	for their_up: float in BEHIND_THEIR_UP:
+		var up := _over_by(depth, depth + flat.length(), middle.y - foot.y, atan(their_up * half) + atan(-BEHIND_AT.y * half))
+		if up <= 0.0: continue
 		for side: float in [1.0, -1.0]:
 			for across: float in BEHIND_THEM:
-				var pitch := atan(up * tall / depth) - atan(-BEHIND_AT.y * half)
-				var beside := -BEHIND_AT.x * side * (depth * cos(pitch) + up * tall * sin(pitch)) * half * aspect
+				var pitch := atan(up / depth) - atan(-BEHIND_AT.y * half)
+				var beside := -BEHIND_AT.x * side * (depth * cos(pitch) + up * sin(pitch)) * half * aspect
 				var ahead := flat.normalized()
 				var eye := Vector3.ZERO
 				for _again in 4:
-					eye = foot - ahead * depth + ahead.cross(Vector3.UP) * beside + Vector3.UP * up * tall
+					eye = foot - ahead * depth + ahead.cross(Vector3.UP) * beside + Vector3.UP * up
 					var to := Vector3(middle.x - eye.x, 0.0, middle.z - eye.z)
 					ahead = to.normalized().rotated(Vector3.UP, atan(across * side * half * aspect))
 				var look := ahead * cos(pitch) + Vector3.DOWN * sin(pitch)

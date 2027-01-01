@@ -41,20 +41,24 @@ func _ending(key: String, ending: String, data: Dictionary) -> int:
 	var finished: Dictionary = ChapterChain.read(key).checkpoints[index + 1]
 	snapshot.mechanisms.merge(finished.mechanisms, true)
 	world.present(snapshot, true)
-	_stand(world, {}, finished.players)
-	var player := EndingPlayer.new()
-	world.add_child(player)
-	player.set_process(false)
-	_check(player.start(world, data, snapshot), "%s: %s starts" % [key, ending])
-	var compiled: Dictionary = player.compiled
-	var times: Array = compiled.talk_ons.map(func(at: float) -> float: return at + EndingScene.TALK_GAP)
-	for at: float in times:
-		var found := faults(EndingScene.state(compiled, at), Kit.camera_from(Dressing.STORIES.get(key, {}).merged(world.get("dressing") if world.get("dressing") is Dictionary else {})))
-		_check(found.is_empty(), "%s, %s at %.1f s: %s" % [key, ending, at, ", ".join(found)])
-	player.stop()
-	player.free()
+	var views := 0
+	# Players finish where they like: also with each on the other's spot.
+	for swapped: bool in [false, true]:
+		var where: Dictionary = finished.players if not swapped else {"p0": finished.players.p1, "p1": finished.players.p0}
+		_stand(world, {}, where)
+		var player := EndingPlayer.new()
+		world.add_child(player)
+		player.set_process(false)
+		_check(player.start(world, data, snapshot), "%s: %s starts" % [key, ending])
+		var compiled: Dictionary = player.compiled
+		for at: float in compiled.talk_ons.map(func(on: float) -> float: return on + EndingScene.TALK_GAP):
+			var found := faults(EndingScene.state(compiled, at), Kit.camera_from(Dressing.STORIES.get(key, {}).merged(world.get("dressing") if world.get("dressing") is Dictionary else {})))
+			_check(found.is_empty(), "%s, %s at %.1f s%s: %s" % [key, ending, at, " (spots swapped)" if swapped else "", ", ".join(found)])
+			views += 1
+		player.stop()
+		player.free()
 	world.free()
-	return times.size()
+	return views
 
 ## What is wrong with the pips in the view of `state` (EndingScene.state), seen from `from`.
 static func faults(state: Dictionary, from: Vector3) -> Array[String]:
