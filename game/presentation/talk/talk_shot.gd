@@ -733,8 +733,12 @@ func _from_behind(ids: Array) -> bool:
 		if not aim.get("behind", false) or not aim.id in ids or not _all.has(aim.id) or aim.ids.is_empty() or (film == null and _lens == null): continue
 		if aim.ids.all(func(each: String) -> bool: return _all.has(each) and _spot(aim.id).distance_to(_spot(each)) > FAR):
 			doer = aim.id
-			_part(doer, aim.ids)
-			view = _over_shoulder(doer, aim.ids)
+			# The pip beside one that is aimed at is seen too, as in _out_to().
+			var them: Array = aim.ids.duplicate()
+			for each: String in ["p0", "p1"]:
+				if not each in them and _all.has(each) and aim.ids.any(func(id: String) -> bool: return _spot(id).distance_to(_spot(each)) <= TOGETHER): them.append(each)
+			_part(doer, them)
+			view = _over_shoulder(doer, them)
 			break
 	if view.is_empty():
 		# A film's own view is gone back to by _out_to().
