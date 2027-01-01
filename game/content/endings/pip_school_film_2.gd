@@ -10,6 +10,8 @@ const HANG := PipWhistle.HANG_SIZE
 ## end is out and a little lower, as of a thing you would put to your mouth.
 const HUNG_TOWARD := -60.0
 const BEFORE := [0.08, 0.36, 0.36]
+## The same way in the scene's own turns, for the two that fly to them.
+const FLIES := [0, -150, -20]
 ## How a blown one is turned ahead of the mouth (pip_school_film_3.gd), and how one lies while it floats, mouthpiece to its
 ## pip, both counted from the pip's back.
 const TURNED := [0, 144.5, -11.5]
@@ -29,8 +31,8 @@ const DATA := {
 	"origin": "school",
 	"props": {
 		"elder": {"shape": "placed", "talker": "elder", "stays": true},
-		"one": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": 0.2, "rot": [0, 30, -20], "at": BASKET},
-		"two": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": 0.2, "rot": [0, -20, 10], "at": BASKET},
+		"one": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": 0.2, "rot": FLIES, "at": BASKET},
+		"two": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": 0.2, "rot": FLIES, "at": BASKET},
 		"whistle_1": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": HANG, "rot": HUNG, "stays": "carrier", "on": BEFORE, "hung": HUNG_TOWARD},
 		"whistle_2": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": HANG, "rot": HUNG, "stays": "other", "on": BEFORE, "hung": HUNG_TOWARD},
 	},
