@@ -18,7 +18,7 @@ const BITS := "res://assets/models/story_bits.glb"
 const S := 0.22
 const DECK := 0.18
 ## Where its nozzle hangs over the cloud; it leans about that (LEAN, radians).
-const NOZZLE := Vector3(-0.04, 0.8, 0.0)
+const NOZZLE := Vector3(-0.04, 1.04, 0.0)
 const NOZZLE_Y := 0.2
 const LEAN := 0.21
 const FROG_AT := Vector3(-0.47, 0.45, 0.24)
