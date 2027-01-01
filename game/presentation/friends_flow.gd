@@ -427,7 +427,7 @@ func friend_fields(id: String, asked: bool) -> Dictionary:
 func _offer_once_known(page, ref: String, known_id: String, seat_report: Dictionary) -> void:
 	var partner: Variant = host.get("partner_friends")
 	if partner == null: return
-	var waiting := weakref(page)
+	var waiting: WeakRef = weakref(page)
 	partner.arrived.connect(func() -> void:
 		var open: Variant = waiting.get_ref()
 		if open == null or not link_known(): return

@@ -166,7 +166,7 @@ func _text(node: Node) -> String:
 
 ## A list never read is read once when something first needs it, again only after a failed read's wait, and what was
 ## drawn without Add friend gets it when the list arrives; a friend is never offered it.
-func _list_never_read(flow: Node, over: Node) -> void:
+func _list_never_read(host: OverviewHost, flow: Node, over: Node) -> void:
 	for status: String in ["", "accepted"]:
 		var roster: RefCounted = FriendRoster.new("user://friend-report-ui-unread-%s-%d.json" % [status, Time.get_ticks_usec()])
 		FriendRoster.use_shared(roster)
@@ -496,7 +496,7 @@ func _identity_everywhere() -> void:
 	var friend_page: CanvasLayer = flow.show_profile_over(over, PEER, 70, PEER)
 	_check(friend_page.is_friend, "Their overview says Friends")
 	friend_page.free()
-	await _list_never_read(flow, over)
+	await _list_never_read(host, flow, over)
 	host.list.read = true
 	FriendRoster.use_shared(null)
 	flow._asked_refs.clear()
