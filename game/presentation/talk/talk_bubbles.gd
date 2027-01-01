@@ -7,6 +7,7 @@ const TalkShot = preload("res://presentation/talk/talk_shot.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
+const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const PlaybackPace = preload("res://presentation/playback_pace.gd")
 ## Over a pip the line starts above its name, where a friend's chat does.
 ## A line stays its own length, and this much longer, and a little more for each letter.
@@ -95,7 +96,7 @@ func show_next() -> void:
 		next.stay = 0.0
 	else:
 		var tall: float = (stands.height() if stands.has_method("height") else TalkShot.PIP_TALL) * 1.08
-		var bubble := Bubble.new(next.who, next.text, next.mood, sticker.call())
+		var bubble := Bubble.new(next.who, next.text, Sticker.look_for(next.who, next.mood, str(next.cue)), sticker.call())
 		bubble.name = "TalkBubble"
 		bubble.reduced = bool(settings.get("reduced_motion", false))
 		if avoid.is_valid(): bubble.avoid = _taken

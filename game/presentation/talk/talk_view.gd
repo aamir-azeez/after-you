@@ -7,6 +7,7 @@ const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Panel_ = preload("res://presentation/talk/talk_panel.gd")
 const Moment = preload("res://presentation/talk/talk_moment.gd")
 const Bubble = preload("res://presentation/talk/talk_bubble.gd")
+const Sticker = preload("res://presentation/talk/talk_sticker.gd")
 const TalkCorner = preload("res://presentation/talk/talk_corner.gd")
 const TalkVoice = preload("res://services/talk_voice.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -126,7 +127,7 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 			_look = moment
 			_label = moment.words
 		"bubble":
-			_bubble = Bubble.new(who, text, mood, _make.call(), true)
+			_bubble = Bubble.new(who, text, Sticker.look_for(who, mood, str(line.get("cue", ""))), _make.call(), true)
 			_bubble.reduced = reduced
 			# Not over its speaker until the camera is there.
 			_bubble.follow = func() -> Variant: return head.call() if _closing or _may_start() else null
@@ -137,7 +138,7 @@ func say(line: Dictionary, who: String, text: String, side: float, head: Callabl
 			_look = null
 			_label = _bubble.words
 		_:
-			panel.say(who, mood, text, _replies, line.get("count", []))
+			panel.say(who, Sticker.look_for(who, mood, str(line.get("cue", ""))), text, _replies, line.get("count", []))
 			_look = panel
 			_label = panel.words
 	_who = Cast.voices(who)

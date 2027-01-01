@@ -78,6 +78,11 @@ static func ask(into: Stock, id: String, look: String) -> void:
 		for index in Feelings.frames(Feelings.entry(look)): into.ask(_path(drawn, look, index))
 		if look == "normal": into.ask(_path(drawn, "shut", 0))
 
+## What a line shows: a noise `id` has a drawing of ("talk_crunch": crumbs on his beard) is shown with it, anything else in `mood`.
+static func look_for(id: String, mood: String, cue: String) -> String:
+	var noise := cue.trim_prefix("talk_")
+	return noise if noise != cue and ResourceLoader.exists(_path(id, noise, 0)) else mood
+
 ## Gets a speaker's look ready before it is shown.
 func warm(id: String, look: String) -> void:
 	if not has(id): return

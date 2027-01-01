@@ -503,6 +503,7 @@ func _noises() -> void:
 	var lines := TalkCues.pages(TalkScript.spoken(TalkScript.lines(level), {}))
 	_same(lines.map(func(line: Dictionary) -> String: return str(line.get("cue", ""))), ["talk_clonk", "tick", "", ""], "A line can be a sound")
 	_check(TalkVoice.silent().blips.is_empty() and TalkVoice.silent().length == 0.0, "with no voice over it")
+	_same([Sticker.look_for("elder", "joy", "talk_crunch"), Sticker.look_for("elder", "joy", "talk_clonk"), Sticker.look_for("orange", "joy", "talk_crunch"), Sticker.look_for("elder", "joy", "tick"), Sticker.look_for("elder", "joy", "")], ["crunch", "joy", "joy", "joy", "joy"], "A noise somebody has a drawing of is shown with it")
 
 ## Elder Cane's cane is heard on each tap of his foot as he thinks, on a short line too, and never with the taps held still.
 func _taps() -> void:
