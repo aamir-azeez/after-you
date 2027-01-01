@@ -144,7 +144,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "1e72bad970285a2433acfbe03eb02352871ee5cd2f8262cd2e30c58db08b0505",
+					"hash": "d827e6634d239965ef269d451f88ce630b65423aaa460e6ea69fc4a7a8dd1be6",
 					"nodes": 1935,
 					"story_camera": {
 						"_follow_center": [
@@ -167,7 +167,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "08694bbec8697f7f",
 						"ContactShadows": "b3d93d0007ff1130",
-						"CooperativeIslands": "babde930ba63c29c",
+						"CooperativeIslands": "2df94852cc3849ac",
 						"FootprintTrail": "e1245d76c804321b"
 					}
 				},
@@ -313,7 +313,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "8a023f12f9382268e0da89e7f3dfc44c21539b13205a4421abece7e43bdf5179",
+					"hash": "02046bbfd2e9112ac8af076effd970da6a52ed4b989d7f05d92e41a205f9bfd6",
 					"nodes": 1990,
 					"story_camera": {
 						"_follow_center": [
@@ -336,7 +336,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "99537658487a564f",
 						"ContactShadows": "f58dc355f3148275",
-						"CooperativeIslands": "a01fc52242f12e5d",
+						"CooperativeIslands": "f23f348637812b9a",
 						"FootprintTrail": "fd8bd5334ee25834"
 					}
 				},
@@ -398,7 +398,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "b29fd7326eaafd4b51da8378a0c9f0f38e0603be970d7b0d205ec4fc14483252",
+					"hash": "22ae4b8db94e388ec45d59ac98409f98b0d9a36ec20fb142f660647b1419a873",
 					"nodes": 1993,
 					"story_camera": {
 						"_follow_center": [
@@ -421,7 +421,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "03fc94514e28b5d0",
 						"ContactShadows": "f58dc355f3148275",
-						"CooperativeIslands": "ebca0cca8567f62f",
+						"CooperativeIslands": "3c8b1e9c4cfcbf0c",
 						"FootprintTrail": "22007cd3ee0379d6"
 					}
 				},
@@ -440,7 +440,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "97bc062f194ed3dfb1b18bea352ae399e768f7a9a37b3dfefb820120a93bb2db",
+					"hash": "4e5b3b30c890f280ab758f0e0be5d4e489c53e4c6d9fa701a69db3408e340829",
 					"nodes": 1986,
 					"story_camera": {
 						"_follow_center": [
@@ -463,7 +463,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "cb3f57b2116aaa98",
 						"ContactShadows": "f58dc355f3148275",
-						"CooperativeIslands": "9b3ba7608135234f",
+						"CooperativeIslands": "12cf1a021866ffc3",
 						"FootprintTrail": "05925462ba94a638"
 					},
 					"tick": 1767
@@ -823,7 +823,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "5706c714a04310d3d58c1f55ad202b574b93d786b75653411e66a6b76d9ff2df",
+					"hash": "74ea12e2fa935fa6db8d0e357844787e0bf8fa82219939155585eeab1394c2f4",
 					"nodes": 1976,
 					"story_camera": {
 						"_follow_center": [
@@ -846,7 +846,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "7c365df0d5548202",
 						"ContactShadows": "f75278fdd713e3e2",
-						"CooperativeIslands": "ecb0cba97105304a",
+						"CooperativeIslands": "43cb9449107a8f14",
 						"FootprintTrail": "8b14ba999e067a26"
 					}
 				},
@@ -1079,7 +1079,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "ded443af6efd68f85d23525715d78430590a995c56fa83d782da4b72c6253de5",
+					"hash": "c5743f84ba27c56efc273d9b19266e1e8bb92bfb1546990ee3f5b2a6882d9876",
 					"nodes": 1935,
 					"story_camera": {
 						"_follow_center": [
@@ -1102,7 +1102,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "82593f01344ff5c1",
 						"ContactShadows": "b3d93d0007ff1130",
-						"CooperativeIslands": "c355edb22eaec657",
+						"CooperativeIslands": "f41f9d875e98066e",
 						"FootprintTrail": "e1245d76c804321b"
 					}
 				},
@@ -1248,7 +1248,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "e08083659b0e2397c517159887e5eb4900866f2c8a2f7a3da10d805df85b60d9",
+					"hash": "a4c02994d98a0b29d50961a576601975012c7e75ca1de0bf09cdb1ee212400c1",
 					"nodes": 1990,
 					"story_camera": {
 						"_follow_center": [
@@ -1271,7 +1271,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "bc8d0f1071d5de80",
 						"ContactShadows": "f58dc355f3148275",
-						"CooperativeIslands": "eafa14c98282a94e",
+						"CooperativeIslands": "98bc5addc56effb2",
 						"FootprintTrail": "fd8bd5334ee25834"
 					}
 				},
@@ -1333,7 +1333,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "f7fdfe0e359a76d37adc80af8baf2a9455652548e0a801f56345a35d343a27a5",
+					"hash": "9572608d05ddbb8a74fb3cfae93997a9d1da06fb27ae29a7732420b69d761fea",
 					"nodes": 1993,
 					"story_camera": {
 						"_follow_center": [
@@ -1356,7 +1356,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "68616e20ad54f020",
 						"ContactShadows": "f58dc355f3148275",
-						"CooperativeIslands": "1faaf91e2b193a9b",
+						"CooperativeIslands": "fcef2dd5699efb4e",
 						"FootprintTrail": "22007cd3ee0379d6"
 					}
 				},
@@ -1375,7 +1375,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "6673988b03fbe64c7f39986cb03dee1bbb048e53fb24b9c352394209fbf39199",
+					"hash": "d34d33ba4c580a003a1e6802003cffc532abb37df4b71bb44094cb8e8c6e5e92",
 					"nodes": 1993,
 					"story_camera": {
 						"_follow_center": [
@@ -1398,7 +1398,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "3b99a967d0a3170e",
 						"ContactShadows": "f58dc355f3148275",
-						"CooperativeIslands": "46a9aa5eafdb0323",
+						"CooperativeIslands": "e0b1f13bae16afd3",
 						"FootprintTrail": "05925462ba94a638"
 					},
 					"tick": 1767
@@ -1758,7 +1758,7 @@
 						"OmniLight3D": 1,
 						"WorldEnvironment": 1
 					},
-					"hash": "04f2e56648836363152afde8a21c1340d269657e645071794a591398cbb23e4a",
+					"hash": "b7a481d3beddf6b10243d56c0c1cd4931028089fbe9a11702fb12cd5512dff3d",
 					"nodes": 1976,
 					"story_camera": {
 						"_follow_center": [
@@ -1781,7 +1781,7 @@
 						"@Node": "1915fcc41e9a6ed2",
 						"@WorldEnvironment": "e2d8207333c1a1c7",
 						"ContactShadows": "f75278fdd713e3e2",
-						"CooperativeIslands": "e16bef60ab0e3e55",
+						"CooperativeIslands": "3d6bc07576800cc7",
 						"FootprintTrail": "8b14ba999e067a26"
 					}
 				},
@@ -1879,14 +1879,14 @@
 				"s0.a.end": "01728021086368cc9b6fa1505a435428403beab008212ecc7d89178a681a78c3",
 				"s0.b.end": "318cd0f378b85c510a7e21218d9845a4c3080404ad04b15e5af7590ff703f57c",
 				"s0.b.mid": "1c4c56627951559bddc6aa6ce4eda659c8f7a4edff26f65e5205fc15525b65fc",
-				"s0.c.end": "24fdf06399324e154b0a23975f4df15f8eb5779d0088cc070e2cfff6bfd39fd3",
+				"s0.c.end": "359f73db3d6594d7ae0897010c8ee40d975e3c2334a34c15240fa5df17a574dc",
 				"s0.c.mid": "d02ca98d9cb32581ce92ba7df1c257f07b497463cbed05a69cd7052fced2fb45",
 				"s0.start": "2b853a2db11970947a035ca4bd5fb41525906c3c8957b6f3d87afb1e65965fa6",
 				"s1.a.end": "26877cea852e7705faa97d1c57d4d12024498489d78ff8208707e1bfc85e6840",
-				"s1.b.end": "180736e2a4aa483ff5084808fd064ea4ccc03c5784a7c8f920ba5364d6d82b33",
+				"s1.b.end": "996045e523de80315d45d2f5b62403e1370bc0013e416b1943755c4bb92335c1",
 				"s1.b.mid": "a0200a360d72ed41b765172b0ccdf9476763bd325c9e1d23762e2b692b262c60",
-				"s1.c.end": "5e58e7cdc46527538efe816958ed40b34af2ceb453cc28ac2006b661c4ba7f5f",
-				"s1.c.mid": "e684a72975b35761e9e9f8ab3adde6febe7c3729cf0e7ed6134a6336a5425a26",
+				"s1.c.end": "9c5ae885c295a392eed2e90c4c2361228ca7c577e26c898af7f59605bd9cb077",
+				"s1.c.mid": "a86d4eb204b14f0d1d5c8f8c665db9ebd00cc2fc59376c5be6fcd275b5be55fe",
 				"s1.start": "5b1278694d95299f5ac655653e5fab4e4ddd8d4f336918612966b8c334b0ac77",
 				"s2.a.end": "eeef91413669825c42244f073746420dfd61af80510b2cf447e9881d2aa61d56",
 				"s2.b.end": "53bfacb2d0f2feb1efba23245c9f56655412f93bdd13807265814b70bef9a956",
@@ -1895,7 +1895,7 @@
 				"s2.c.end": "c4cff6cfdf22a3c1e2d85c3af251a8cf984a39958fe9bcaff5ae70c3659e7775",
 				"s2.c.mid": "9bbca376065814ff9cfa023aa0d6b06bdce58dfe849c5f938b115f46ddc34a38",
 				"s2.d.below": "8067664dd28f7e7fc3943d71730837cbbcbd92068d143ebf52a95dac24a8b7d6",
-				"s2.d.end": "1f199272b3eef189ebfeaaddc7663512e11c03e2adce4a2e36ecedd6457c958a",
+				"s2.d.end": "84cde97797ed816aea7641795419ca5015e0de4822a4513bfc7d564b47d1bd80",
 				"s2.d.mid": "e3847cae5c0554258f443bc4138f709b28c3a27198c49257a3dbe3b7b37118b9",
 				"s2.start": "eed65abdd00886f566217e8c028f526590bf45ade5c6b0f45f80bff504aea24e"
 			},
@@ -1903,14 +1903,14 @@
 				"s0.a.end": "b9139063cdb8aa0cb3e8eae7e227c59271e8f6c1691d34370af4327fc9ea872b",
 				"s0.b.end": "d11286769a3cb0f105fac7eb173a7c057973f44d40d6796328f3cb109f3a1e47",
 				"s0.b.mid": "44e882d3ded87644e1ae5f46f33866720436dfc01681cec1fb84be92fdf1359a",
-				"s0.c.end": "d733403d225e08cb25591f2f4070f6eb820a2c8591ac7ffa0486037454c3b592",
+				"s0.c.end": "0ce31c11124a2fece18afddeadd119e0e1355393a1b3b4c757fb4923cea02cde",
 				"s0.c.mid": "1f96987ac02b7a6004e03e80c093eeab630d20250aada31446e6b24b00f3374e",
 				"s0.start": "19442043d3a6fd0f0fb55dd392bbb304baf36ee0cf7950aabb408faefa46db1f",
 				"s1.a.end": "8d51e2d4568a7b3e5ddec2bf320a79a3ba23844c295a21c72792a7deb9b76ef3",
-				"s1.b.end": "2418e2a87fd365d231bedecb53dc39433809a30a74aa12bb96371fd29ea495e3",
+				"s1.b.end": "4d9c19cecccc8ba29a426cd3f2fed2c53bf942b0eed1dbcb127348e1580bf7a5",
 				"s1.b.mid": "a8891334854a8e5fd1e151e19dc41a9d81af42c5020eafa13904cd23999203cc",
-				"s1.c.end": "6054d11fd6e2ede4f122c46b3bb1bae66fca8baa2999a87e9614e47db62eac59",
-				"s1.c.mid": "9aece25f17a9b59179b5f13c3248a6f33519469e0e86f0257f778d68bbc97281",
+				"s1.c.end": "ac358422678f62e96f74423d0650c6912dff804ecdbd979e5564fc23ff521396",
+				"s1.c.mid": "944852d1f12d7c9ae8b2182e79cdba5cb12be0b28c6cf7abd05ddbe9d6150560",
 				"s1.start": "a80a8103f422ca5e5eda507fa7317d26ec0d35e746134867795d1197c7b95ef2",
 				"s2.a.end": "2a4ff183938a4237eadfb54de9456c91a4a76fad7c674562a727fc11e0da14d8",
 				"s2.b.end": "39e22a50bb1c8c662604cc942a72b01c50670dae46fedca555954e91fd5c25f5",
@@ -1919,7 +1919,7 @@
 				"s2.c.end": "9ec737a4d456276f713c9fbb9ae70c03bdb3cae283ccce80de7240b769fff417",
 				"s2.c.mid": "98735e4f33c1c4ce302e9da134580ba47137dc7a25af620df84a58fea54bb416",
 				"s2.d.below": "be9b1f354286b814c0d6296333440853c80c84620932e0478cbca89a1857e7dd",
-				"s2.d.end": "8acc094d167587231b1d443393510f569c79e214cf4975b992f7bcb4423f4dc3",
+				"s2.d.end": "f609d73e40c4c11f8c076607bd169de3efb9ad34f072006078df1e65979b8a3a",
 				"s2.d.mid": "0ebba16684cd4a8069291ecca8c11b169075b3a3782cb77ca2168908c67bdd11",
 				"s2.start": "ac6d3faff3a8f5014bf62369b0ece8eafa8cd6160aa5c3fbce9c374c2d0b1ae9"
 			}
