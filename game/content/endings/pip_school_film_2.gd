@@ -55,7 +55,7 @@ const DATA := {
 		{"do": "wait", "time": 0.85},
 		# One each.
 		{"do": "sound", "cue": "ending_lift", "variant": 1},
-		{"do": "prop", "id": "one", "to": BY_LEFT, "time": 0.5, "arc": 0.35},
+		{"do": "prop", "id": "one", "to": BY_LEFT, "time": 0.5, "arc": 0.35, "bend": [0.45, 0.0, 0.0]},
 		{"do": "wait", "time": 0.25},
 		{"do": "prop", "id": "two", "to": BY_RIGHT, "time": 0.6, "arc": 0.45},
 		{"do": "wait", "time": 0.25},
