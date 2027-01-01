@@ -108,6 +108,10 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 	var goal := _goal(chapter_key, seen, state)
 	var stepped := _stepped_on(goal, seen, state)
 	var rang := _rang(goal, seen, state)
+	# A published level's bell button has rung the bell already.
+	if goal.get("cue") == "bell_rung" and state.get("events", NONE).has("bell"):
+		seen["rang"] = true
+		rang = false
 	var ghost_drop := _ghost_dropped(seen, state) if cooperative else false
 	var ramps := _ramp_changes(chapter_key, seen, state)
 	var events: Array = state.get("events", [])
@@ -200,7 +204,7 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 	# tick already sounds it.
 	# A goal style with its own cue sounds it as the goal lights (a bell rings
 	# then, as it swings); one with a sound for a pip alone has no sparkle.
-	if rang and (goal.cue != "bell_rung" or not events.has("bell")): _add(out, goal.cue, "goal:%s|ring" % goal.id)
+	if rang: _add(out, goal.cue, "goal:%s|ring" % goal.id)
 	elif goal_lit and not events.has("bell") and not goal.has("one"): _add(out, "goal_lit", "goal:lit|goal_lit")
 	if not rang:
 		for slot: String in stepped: _add(out, goal.one, "goal:%s|half:%s" % [goal.id, slot])

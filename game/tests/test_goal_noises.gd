@@ -115,7 +115,7 @@ func _check_sounds() -> void:
 	var play := func() -> Array:
 		var seen := {"goal": {"stage": stage.id, "id": id, "cue": "noise_loo", "one": "noise_loo_one", "surface": str(stage.goal.surface_id), "centre": Vector2i(stage.goal.position_cm[0], stage.goal.position_cm[1]), "half": half}}
 		var found: Array = []
-		for step: Array in [[0, off, false], [1, on, false], [2, on, false], [3, off, false], [4, on, false], [40, off, false], [41, on, false], [42, on, true], [43, on, true]]:
+		for step: Array in [[0, off, false], [1, on, false], [2, on, false], [3, off, false], [4, on, false], [5, off, false], [41, on, false], [42, on, true], [43, on, true]]:
 			var heard := ChapterSoundMap.cues(KEY, {"stage_id": stage.id, "tick": step[0], "role": "b", "players": {"p0": step[1]}, "objective_done": step[2], "complete": step[2], "events": []}, seen)
 			if not heard.cues.is_empty(): found.append([step[0], heard.cues, heard.sources])
 		return found
