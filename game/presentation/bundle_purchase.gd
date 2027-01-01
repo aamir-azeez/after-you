@@ -59,6 +59,8 @@ var _marked := false
 ## return from the store's sheet. Its claim takes this and _bought as its own
 ## when the sheet closes, so a purchase made while it still tries never changes them.
 var _known_at_buy: Array = []
+## Earlier purchases of the same pack still unlisted when this one began.
+var _awaited_at_buy := 0
 ## Receipts already shown or taken (take_unseen), newest last: a claim whose
 ## receipt another purchase took first still counts as credited.
 var _shown: Array = []
@@ -168,6 +170,7 @@ func buy(bundle: String, done: Callable) -> String:
 	# The mark goes on before the sheet, so a purchase is claimed even if the app closes during it.
 	_marked = _claims().mark_pending()
 	_known_at_buy = receipts_known()
+	_awaited_at_buy = _claims().awaited(bundle)
 	buying = _host().purchases.purchase(str(_bought.offering_id), str(_bought.id))
 	return ""
 
@@ -178,9 +181,10 @@ func _on_completed(id: String, operation: String, payload: Dictionary) -> void:
 	elif operation == "purchase_package" and id == buying:
 		var bought := _bought
 		var known := _known_at_buy
+		var before := _awaited_at_buy
 		var done := _done
 		_clear_purchase()
-		var outcome := await _claim_after_purchase(bought, known)
+		var outcome := await _claim_after_purchase(bought, known, before)
 		if done.is_valid(): done.call({"outcome": outcome, "bought": bought, "message": ""})
 
 func _on_failed(id: String, operation: String, code: String, message: String, cancelled: bool) -> void:
@@ -200,35 +204,42 @@ func _clear_purchase() -> void:
 	_bought = {}
 	_done = Callable()
 	_known_at_buy = []
+	_awaited_at_buy = 0
 	_marked = false
 
 ## After the store took the payment: "credited" once the server claimed it,
 ## "claim_failed" when the claim gave up (services/bundle_claims.gd failure_code), or
 ## "on_its_way" when the claim is left waiting for the next flush.
-## `bought` and `known` are this purchase's own (_bought and _known_at_buy at its buy).
-func _claim_after_purchase(bought: Dictionary, known: Array) -> String:
+## `bought`, `known` and `before` are this purchase's own (_bought, _known_at_buy and
+## _awaited_at_buy at its buy). Receipts name no purchase, so an earlier one of the same pack
+## still unlisted (`before`) has to come too: this one is credited once both did.
+func _claim_after_purchase(bought: Dictionary, known: Array, before: int) -> String:
 	var bundle := str(bought.get("bundle", ""))
+	var need := before + 1
+	_claims().await_receipts(bundle, need - new_receipts(known, bundle))
 	# RevenueCat may list a purchase a moment after the store's sheet closes: a few quick tries, then the flush's.
 	for attempt in range(CLAIM_TRIES):
 		if attempt > 0: await get_tree().create_timer(CLAIM_PAUSE_S * attempt).timeout
 		# Always asked once: a flush that credited an older purchase first clears the mark this one needs.
 		await _claims().claim()
 		# Credited by this claim, or by a flush (the app's return from the store's sheet) before it.
-		if credited_since(known, bundle): return "credited"
+		if new_receipts(known, bundle) >= need:
+			_claims().quiet()
+			return "credited"
 		# The server refused it, or found nothing for too long: that is told, never left silent.
 		if not _claims().failure_code().is_empty(): return "claim_failed"
 		if not is_inside_tree(): return "on_its_way"
-	if credited_since(known, bundle): return "credited"
+	if new_receipts(known, bundle) >= need: return "credited"
 	return "claim_failed" if not _claims().failure_code().is_empty() else "on_its_way"
 
 ## The receipts already shown or taken and those still unseen, Pollen and Fruits.
 func receipts_known() -> Array:
 	return _shown + _claims().unseen() + _claims().unseen_fruits()
 
-## Whether a receipt for `bundle` came that `known` (receipts_known at a buy)
+## How many receipts for `bundle` came that `known` (receipts_known at a buy)
 ## did not have. Another bundle's receipt is another purchase's.
-func credited_since(known: Array, bundle: String) -> bool:
-	return receipts_known().any(func(receipt: Dictionary) -> bool: return str(receipt.bundle) == bundle and not receipt in known)
+func new_receipts(known: Array, bundle: String) -> int:
+	return receipts_known().filter(func(receipt: Dictionary) -> bool: return str(receipt.bundle) == bundle and not receipt in known).size()
 
 ## The receipts the player has not seen, oldest first, now marked seen.
 func take_unseen() -> Array:

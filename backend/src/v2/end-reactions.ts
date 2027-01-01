@@ -147,6 +147,13 @@ export function recordEndReaction(storage: DurableObjectStorage, turnId: string,
   tables.delete(storage);
 }
 
+/** The face and line kept under `from` again under `to`, the same turn on a new branch (room.ts copyTurns). The caller owns the transaction. */
+export function copyEndReaction(storage: DurableObjectStorage, from: string, to: string): void {
+  const known = look(storage); if (!known) return;
+  const kept = `recording_hash,player_id,face${known.line ? ",line" : ""}`;
+  storage.sql.exec(`INSERT INTO end_reactions (turn_id,${kept}) SELECT ?,${kept} FROM end_reactions WHERE turn_id=?`, to, from);
+}
+
 /** Rebuilds a narrower table with SCHEMAS[wanted], every row kept in order; a table as wide or wider stays. The caller owns the transaction. */
 function upgradeTable(storage: DurableObjectStorage, wanted: number): void {
   const row = storage.sql.exec<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type='table' AND name='end_reactions'").toArray()[0];

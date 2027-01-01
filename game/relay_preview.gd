@@ -52,7 +52,6 @@ const LevelTalk = preload("res://presentation/level_talk.gd")
 const RoomPageFlow = preload("res://presentation/room_page_flow.gd")
 const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
 const XpLine = preload("res://presentation/xp_line.gd")
-const PlayerLevel = preload("res://services/player_level.gd")
 const BreakdownView = preload("res://presentation/pollen_breakdown_view.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
 const RoomFriendStrip = preload("res://presentation/room_friend_strip.gd")
@@ -416,6 +415,7 @@ var _room_context_lost := false
 
 
 func _ready() -> void:
+	if partner_friends != null: partner_friends.arrived.connect(_friends_arrived)
 	if settings.is_empty():
 		var old_save := LegacySave.new()
 		old_save.load_data()
@@ -480,6 +480,7 @@ func _ready() -> void:
 	# The level is this screen's place from the start, so a chapter reopened finished (its card, its ending) has its track and bed too.
 	soundscape.listen_to(world, chapter_key)
 	world.reduced_motion = bool(settings.get("reduced_motion", false))
+	if "hud_in_the_way" in world: world.hud_in_the_way = play_chat.hud_in_the_way
 	world.big_change_shake = bool(settings.get("haptics", true))
 	# Solo pips are built in the player's look, so the ready card shows it too.
 	if online_session == null: _dress([])
@@ -853,6 +854,8 @@ func _opening_over(then: Callable) -> void:
 func _show_ready() -> void:
 	refresh_flow.forget_owed_redraw()
 	if level_talk.talking(): level_talk.abandon()
+	# A scene held for that talk goes with it, and plays from the top when it is due again.
+	ending_flow.abandon()
 	if _journal_loader != null or _world_building:
 		_show_journal_loading()
 		return
@@ -875,6 +878,8 @@ func _show_ready() -> void:
 		return
 	# A turn refused after a hard room started again belongs to the old run.
 	hard_flow.settle_held()
+	# Why a refused turn was put aside, however the room was read.
+	if online_session != null: _tell_note()
 	if online_session != null and not journey.pending().is_empty():
 		_unconfirmed_hash = journey.pending_recording_hash() if journey.has_method("pending_recording_hash") else ""
 		_show_online_waiting()
@@ -958,14 +963,25 @@ func _room_panel_fits() -> bool:
 ## A queue-made room becomes a chat room once the second phone has read it, which this phone only hears by asking: the room
 ## page gets its drawer then, and a turn in play its chat button (the live simulation is told by the coordinator).
 func _probe_chat_room() -> void:
-	if _chat_probing or online_session == null or journey == null or not RoomsApi.chat_supported or not journey.has_method("probe_chat_room"): return
-	if mode not in ["ready", "online_waiting", "play", "complete"] or journey.chat_room() or journey.snapshot().get("guest_id") == null: return
+	if _chat_probing or online_session == null or journey == null or not journey.has_method("chat_probe_due"): return
+	if mode not in ["ready", "online_waiting", "play", "complete"] or not journey.chat_probe_due(): return
 	_chat_probing = true
 	var found: bool = await journey.probe_chat_room()
 	_chat_probing = false
+	_wake_review_save()
 	if found and mode in ["ready", "online_waiting", "complete"] and is_instance_valid(overlay) and overlay.find_child("TypedChatDrawer", false, false) == null: room_page.add_typed_drawer()
 
 var _chat_probing := false
+## The review card's Save turn and its busy line, greyed while a room read was out.
+var _held_save: Array[WeakRef] = []
+
+func _wake_review_save() -> void:
+	if mode != "review" or _held_save.is_empty() or online_session == null or online_session.busy() or not online_session.mutations_enabled(): return
+	var save: Variant = _held_save[0].get_ref()
+	var line: Variant = _held_save[1].get_ref()
+	_held_save.clear()
+	if is_instance_valid(save): save.disabled = false
+	if is_instance_valid(line): line.queue_free()
 
 ## Frames the scene beside the room panel: the whole chapter, then eased in
 ## closer on the spirits (WaitFraming) while waiting or before recording.
@@ -1068,8 +1084,9 @@ func _waiting_partner_name(room: Dictionary) -> String:
 var _pollen_seen: Dictionary = {}
 ## () -> {server, owner} of the signed-in player (Main._names_scope), the solo end card's XP row reads its level rules with.
 var pollen_scope: Callable
-## (level id, finish id, its catches) -> String, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear) and
-## returns the run id its XP is kept under ("" for the chapter's first clear, when the server does not count finish ids).
+## (level id, finish id, its catches) -> String, the level's own account (presentation/level_account.gd): claims a chapter finished solo at once
+## (services/pollen_client.gd note_solo_clear) and returns the run id its XP is kept under ("" for the chapter's first clear, when the server
+## does not count finish ids).
 var solo_finished: Callable
 
 ## The signed-in player of a solo level, or null: made on first use, so a level that asks the server for nothing has none.
@@ -1085,7 +1102,7 @@ func player_scope() -> Dictionary:
 ## Whose credits this screen shows: the room's player, or a solo game's signed-in player; {} when there is none.
 func _pollen_scope() -> Dictionary:
 	if online_session != null: return online_session.nickname_scope() if online_session.has_method("nickname_scope") else {}
-	return pollen_scope.call() if pollen_scope.is_valid() else {}
+	return pollen_scope.call() if pollen_scope.is_valid() else player_scope()
 func _add_pollen_line(parent: Container, receipt: Dictionary = {}, whole_game: bool = false) -> void:
 	var scope := _pollen_scope()
 	if scope.is_empty() or (online_session != null and not journey.pending().is_empty()): return
@@ -1156,19 +1173,17 @@ func _fill_end_pollen() -> void:
 		_end_right.add_child(node)
 	_end_right.visible = _end_right.get_child_count() > 0
 
-## A solo finish whose claim has not been answered (offline, or the server refused it for now): the XP it will count, from the
-## kept rules, saved with the claim and sent when the phone is next online. Never a silent card.
+## A solo finish whose claim has not been answered (offline, or the server refused it for now): it is saved with the claim and
+## sent when the phone is next online. Never a silent card, and no amount: what the server pays depends on stages cleared
+## in rooms and on its day caps. A repeat may be capped to nothing, so only a first clear names XP and Pollen.
 func _add_solo_waiting_line() -> void:
 	var scope := _pollen_scope()
 	var level := chapter_key.get_slice("@", 0)
 	var wallet: RefCounted = PollenWallet.shared()
 	if scope.is_empty() or not wallet.clear_waiting(str(scope.server), str(scope.owner), level): return
-	var rules: Dictionary = PlayerLevel.shared().rules(str(scope.server), str(scope.owner))
-	var per: int = int(rules.get("xp", {}).get("replay" if wallet.cleared(str(scope.server), str(scope.owner), "level:" + level) else "new_stage", 0))
-	var gain: int = per * definition.stages.size()
 	var label := Label.new()
 	label.name = "SoloXpWaiting"
-	label.text = ("+%d XP saved. " % gain if gain > 0 else "XP and Pollen saved. ") + "It counts when you are online."
+	label.text = PlayerCopy.SOLO_FIRST_CLEAR_WAITING if wallet.first_clear_waiting(str(scope.server), str(scope.owner), level) else PlayerCopy.SOLO_REPEAT_WAITING
 	var fish: int = wallet.fish_waiting(str(scope.server), str(scope.owner), "solo:%s:%s" % [level, _finish_id])
 	if fish > 0: label.text += "\n" + PlayerCopy.SOLO_FISH_WAITING % PollenMoney.grouped(fish)
 	label.add_theme_color_override("font_color", MUTED)
@@ -1338,7 +1353,7 @@ func _show_online_waiting() -> void:
 	# A friend's redo request leads the page (redo_flow.gd): its rows follow.
 	if pending.is_empty() and redo_flow.available() and online_session.redo_client().can_accept():
 		heading = PlayerCopy.REDO_ASKED_FOR % FriendNicknames.sentence_start(partner)
-		subline = PlayerCopy.REDO_FIRST_TURN
+		subline = redo_flow.asked_turn_line()
 	elif pending.is_empty() and redo_flow.can_answer_start_over():
 		heading = PlayerCopy.START_OVER_ASKED_FOR % FriendNicknames.sentence_start(partner)
 		subline = PlayerCopy.START_OVER_LINE
@@ -1598,6 +1613,7 @@ func _restore_paused_draft() -> void:
 	_live_tries = turn_tries.resume(_tries_slot())
 	_try_due = false
 	_fast_forward(draft)
+	_resume_draft_reactions()
 	_wait().show(sim.snapshot(), true)
 	running = false
 	_show_paused("play")
@@ -1763,6 +1779,8 @@ func _begin() -> void:
 	_watch = {}
 	if not _reset_live():
 		return
+	# A new try starts with none (a ready card drawn again is not one, and keeps a draft's).
+	RunReactionStore.drafts().forget(_draft_track_key())
 	review = {}
 	replay_pair_index = -1
 	# The first start of a turn, each Retry and a restart after a failed ending.
@@ -2257,11 +2275,13 @@ func _resume_draft() -> void:
 	_live_tries = turn_tries.resume(_tries_slot())
 	_try_due = false
 	_fast_forward(draft)
+	_resume_draft_reactions()
 	_wait().show(sim.snapshot(), true)
 	if sim.finished:
 		# No play screen on the way to its review: the talk learns of the turn here.
 		level_talk.turn_goes_on(sim.snapshot())
 		review = draft
+		_review_track = run_player.live.track()
 		_review_said = level_talk.said()
 		# A finishing turn left on its review card, maybe by closing the app, is still this player's finish.
 		if sim.snapshot().get("complete", false): _note_own_finish()
@@ -2711,6 +2731,8 @@ func _update_hud(state: Dictionary) -> void:
 	controls.set("solo", online_session == null)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
 	ask_elder.update()
+	# The redo chip belongs to the turn being played (_start_play shows it), never to a replay or the friend's turn.
+	if mode != "play": redo_flow.update_hud()
 	ability_turn.show_ability(state)
 	if LowGravity.jumps(definition): controls.show_jump(mode == "play" and not _standing_still(), sim.holds_item(sim.active_slot))
 	play_chat.show_chat()
@@ -2782,6 +2804,7 @@ func _persist_draft(after_retry: String = "play", periodic: bool = false) -> boo
 	# A periodic save that fails never stops the turn: the next one, a second
 	# on, tries again, and a pause, Back or the turn's end save for real and
 	# show the problem if that fails too.
+	if saved: _keep_draft_reactions()
 	if saved or periodic:
 		return true
 	_show_save_problem(journey.last_error, after_retry)
@@ -2885,6 +2908,7 @@ func _begin_run_reactions(live: bool, recording: Dictionary, source: Variant) ->
 	var player := _run_player()
 	if live:
 		_review_track = []
+		_kept_reactions = []
 		player.begin(str(sim.snapshot().get("active_slot", "")) if _run_reactions_available() else "")
 	else:
 		player.begin()
@@ -2934,6 +2958,29 @@ func _react_in_run(face: String) -> void:
 	var tick := Journey.tick_of(sim)
 	if run_player.react(tick, face): _update_run_pill(tick)
 
+## The reactions kept beside the draft so far.
+var _kept_reactions: Array = []
+
+## Written with the draft, never at the tap: a resumed draft takes back only the reactions up to its own tick.
+func _keep_draft_reactions() -> void:
+	var track: Array = run_player.live.track()
+	if track == _kept_reactions: return
+	RunReactionStore.drafts().keep(_draft_track_key(), track)
+	_kept_reactions = track
+
+## Where the reactions of the turn being played are kept, beside its draft: the turn's own slot (services/turn_tries.gd).
+func _draft_track_key(slot: String = _tries_slot()) -> String:
+	return ("draft|" + slot).sha256_text()
+
+## A saved turn's track is kept by its recording, so the draft's copy goes.
+func _forget_draft_reactions(slot: String) -> void:
+	RunReactionStore.drafts().forget(_draft_track_key(slot))
+
+## A resumed draft takes back the reactions made before it was left, up to the tick it was kept on.
+func _resume_draft_reactions() -> void:
+	if not _run_reactions_available(): return
+	run_player.live.resume(RunReactionStore.drafts().track(_draft_track_key()), Journey.tick_of(sim))
+
 func _resume_completion() -> void:
 	if _completion_is_replay and not _replay_ready(): return
 	mode = "bloom"
@@ -2967,6 +3014,7 @@ func _show_review() -> void:
 		return
 	# Open turns: a pass is saved too, when its check says it may be the friend's memory.
 	var can_save := OpenTurns.keepable(verified, review)
+	_held_save.clear()
 	if can_save: _start_prefetch()
 	if can_save and _saves_itself():
 		_accept()
@@ -2985,7 +3033,9 @@ func _show_review() -> void:
 	if online_session != null and not online_session.mutations_enabled():
 		card.add_child(_label(PlayerCopy.RELAY_PREVIEW_FAF7DFD92132,17))
 	elif online_session != null and online_session.busy():
-		card.add_child(_label(PlayerCopy.SEND_ROOM_BUSY,17))
+		var line := _label(PlayerCopy.SEND_ROOM_BUSY,17)
+		card.add_child(line)
+		if can_save: _held_save = [weakref(save), weakref(line)]
 	_add_redo_action(card)
 	_card_home()
 
@@ -3105,8 +3155,11 @@ func _accept() -> void:
 			return
 		if not accepted:
 			_show_online_waiting()
+			# The room moved on while this turn was played: it opens as it is now by itself.
+			if journey.pending().get("error_code") in RoomRefreshFlow.MOVED_ON: await refresh_flow.manual(true)
 			return
 		turn_tries.close(slot)
+		_forget_draft_reactions(slot)
 		# A sent turn: the partner's reply is looked for at the base cadence again.
 		refresh_schedule.note_activity(Time.get_ticks_msec())
 		if is_instance_valid(reaction_photos):
@@ -3122,6 +3175,7 @@ func _accept() -> void:
 			_show_save_problem(journey.last_error, "commit")
 			return
 		turn_tries.close(slot)
+		_forget_draft_reactions(slot)
 		for whole: bool in [false, true]: FinishTimeLine.keep_solo(journey, chapter_key, hard_flow.on(), whole)
 		EndReactionScreen.keep_solo(review)
 		RunReactionStore.new().keep(str(review.get("recording_hash", "")), _review_track)
@@ -3130,7 +3184,12 @@ func _accept() -> void:
 
 func _after_accept() -> void:
 	level_talk.keep(str(review.get("recording_hash", "")), _review_said)
-	if journey.chapter_complete(): ending_flow.owe()
+	if journey.chapter_complete():
+		ending_flow.owe()
+		# Solo, the stamp and the reward are kept before any talk: leaving during it loses neither.
+		if online_session == null:
+			StampBook.finished(chapter_key, _ending_due)
+			if _ending_due: _claim_solo_finish()
 	elif bool(sim.snapshot().get("complete", false)):
 		_stage_talk = {"sim": sim, "checkpoint": checkpoint, "next": str(journey.checkpoint().get("checkpoint_hash", ""))}
 	# The turn is saved or sent before anyone talks about it, so the friend never waits for that.
@@ -3206,7 +3265,8 @@ func _add_partner_strip(card: Container) -> void:
 	if id.is_empty() or room_id.is_empty() or not RoomPartnerNames.public_partner(room_id, func(_friend: String) -> String: return "").is_empty(): return
 	var seat := "room:%s:%s" % [room_id, "guest" if room.get("player_slot") == "p0" else "host"]
 	var person := {"name": _waiting_partner_name(room) if not _waiting_partner_name(room).is_empty() else FriendNicknames.FALLBACK,
-		"caption": PlayerCopy.PEOPLE_PARTNER, "look": TurnLooks.shared().member(id), "friend": people_flow.is_friend(id), "sent": people_flow.request_out(id, _asked_partner)}
+		"caption": PlayerCopy.PEOPLE_PARTNER, "look": TurnLooks.shared().member(id)}
+	person.merge(people_flow.friend_fields(id, _asked_partner))
 	var add := func(_who: Dictionary) -> bool:
 		var sent: bool = await people_flow.befriend(id)
 		_asked_partner = _asked_partner or sent
@@ -3692,9 +3752,17 @@ func _go_on_to_finale() -> void:
 		child.queue_free()
 	_show_completed()
 
+## Android Back in a finale still owed: the finished chapter's page, the finale still to come (ending_flow.gd back).
+func _hold_finale() -> void:
+	_talk_waits = true
+	_show_ready()
+
 ## A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
 func _claim_solo_finish() -> void:
-	if online_session != null or not solo_finished.is_valid() or _finish_claimed: return
+	if online_session != null or _finish_claimed: return
+	# Home is gone once the level is open, so the level's own account keeps and sends it.
+	if not solo_finished.is_valid() and player_account() != null: solo_finished = player_host.note_solo_clear
+	if not solo_finished.is_valid(): return
 	_hand_solo_time()
 	var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id, ability_turn.solo_catches())
 	_finish_as_chapter = kept is String and str(kept).is_empty()
@@ -3986,7 +4054,8 @@ func _show_paused(previous: String) -> void:
 		card.add_child(_action_button("retry", _begin))
 	elif previous == "watch":
 		card.add_child(_action_button("resume", _resume_watch))
-		card.add_child(_action_button("retry", _begin))
+		# A finished room's closing turn has no turn of this player's behind it to try again.
+		if not _watch.get("closing", false): card.add_child(_action_button("retry", _begin))
 	elif previous == "replay":
 		card.add_child(_action_button("resume", _resume_replay))
 		_add_preview_retry(card, previous)
@@ -4136,10 +4205,33 @@ func _show_save_problem(message: String, after_retry: String, leave_home: bool =
 	card.add_child(_action_button("leave_unsaved", func(): _leave(true, leave_home)))
 
 
+## The duel this room was for ended under it (duels_flow.gd: your teammate gave up): nothing here counts any
+## more, so the room closes into the duel's result.
+var _duel_over := false
+## Left by another screen's route (leave()), which goes somewhere of its own.
+var _routed_away := false
+
+func duel_ended(room_id: String) -> void:
+	if room_id.is_empty() or room_id != _room_id(): return
+	_duel_over = true
+	_leave()
+
+## This room's id when it is a duel's, else "".
+func duel_room_id() -> String:
+	return _room_id() if _duel_room() else ""
+
+## This room's id when it is a duel's with nothing left to play, which Main follows with the duel itself; else "".
+func finished_duel_room() -> String:
+	if _routed_away or not _duel_room() or not (_duel_over or journey.chapter_complete()): return ""
+	return _room_id()
+
 ## Leaves the room as Back does; true once it has left (false while a load,
 ## a world build or an unsaved turn keeps it here).
 func leave() -> bool:
+	# Set first: leaving tells Main at once. A refused leave routed nowhere.
+	_routed_away = true
 	_leave()
+	_routed_away = _leaving
 	return _leaving
 
 func _leave(allow_unsaved: bool = false, home: bool = false) -> void:
@@ -4425,6 +4517,10 @@ func _add_partner_friend() -> void:
 	var failure: String = people_flow.befriend_failure() if people_flow != null else PlayerCopy.ROOM_ADD_FRIEND_FAILED
 	OfflineHold.say_reason(line if sent else failure)
 	if sent and not running and mode in ["ready", "online_waiting"]: _show_ready()
+
+## The friends list a room card waited for arrived: the card offers Add friend now.
+func _friends_arrived() -> void:
+	refresh_flow.owe_redraw()
 
 func _partner_friend_requested() -> void:
 	OfflineHold.say_reason(PlayerCopy.ROOM_FRIEND_REQUESTED)

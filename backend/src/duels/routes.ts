@@ -31,7 +31,7 @@ import { looksOn } from "../pollen/features";
 import { flags } from "../flags";
 import type { Look } from "../pollen/catalog";
 import { servedLook } from "../leaderboards/run-looks";
-import { publicDetail, publicDuelsCapability, publicDuelsOn, publicLobby, routePublicDuels, settlePublic, type PublicSettle } from "./public-routes";
+import { publicDetail, publicDuelsCapability, publicDuelsOn, publicLobby, routePublicDuels, publicPayDue, settlePublic, type PublicSettle } from "./public-routes";
 import { lastingAnswer, receiptOf, type PayoutShown } from "./payout-receipt";
 
 /**
@@ -264,14 +264,24 @@ async function lobby(env: Env, player: string, now: number, look?: Look): Promis
   const pair = await pairOf(env, player, now, look);
   const shownLooks = looksOn(env);
   const { duels, missing } = await duelsOf(env, pair.state.duels, player);
-  const settled: string[] = [];
+  const settled: string[] = [], unpaid: string[] = [];
   // Every won duel is paid before its pointer goes, so a winner who stays away a while still gets it; a public duel's
   // held extra too, for every player of it, once. A duel whose row keeps this player's receipt was paid by a read.
   const paid = [...pair.state.settled, ...duels.filter(duel => receiptOf(duel, player)).map(duel => duel.duel_id)];
-  for (const duel of duels) if (duel.public ? await settlePublic(env, player, duel, paid) : (await winBonus(env, player, duel, paid)).answer || await notePlayed(env, player, duel, paid)) settled.push(duel.duel_id);
-  // A result shown long enough goes, and so does a public duel whose seat this player gave back (public.ts). One paid
+  for (const duel of duels) {
+    // A wallet that could not be asked leaves the pay owed, however old the result: the next read asks again.
+    if (duel.public) {
+      if (await settlePublic(env, player, duel, paid)) settled.push(duel.duel_id);
+      else if (publicPayDue(env, player, duel, paid)) unpaid.push(duel.duel_id);
+      continue;
+    }
+    const win = await winBonus(env, player, duel, paid);
+    if (win.answer || await notePlayed(env, player, duel, paid)) settled.push(duel.duel_id);
+    else if (win.asked) unpaid.push(duel.duel_id);
+  }
+  // A result shown long enough goes (never one still owed its pay), and so does a public duel whose seat this player gave back (public.ts). One paid
   // only by this read stays for it, so a player who was away still sees what they got.
-  const stale = duels.filter(duel => sideOf(duel, player) < 0 || isFinal(duel) && !settled.includes(duel.duel_id) && now - (duel.result?.decided_ms ?? duel.updated_ms) >= RESULT_SHOWN_MS).map(duel => duel.duel_id);
+  const stale = duels.filter(duel => sideOf(duel, player) < 0 || isFinal(duel) && !settled.includes(duel.duel_id) && !unpaid.includes(duel.duel_id) && now - (duel.result?.decided_ms ?? duel.updated_ms) >= RESULT_SHOWN_MS).map(duel => duel.duel_id);
   const shown = duels.filter(duel => !stale.includes(duel.duel_id));
   const ops: PartyOp[] = [];
   if (missing.length || stale.length) ops.push({ kind: "drop_duels", ids: [...missing, ...stale] });
@@ -385,7 +395,8 @@ async function partyRoute(env: Env, action: string, player: string, input: unkno
 
 /** Whether the duel behind a room still plays its side there, so the room must not be closed. A failed read refuses the close (retried). */
 export async function duelRoomOpen(env: Env, roomId: string, player: string, link: DuelLink | null): Promise<boolean> {
-  if (!link || !duelsOn(env)) return false;
+  // Asked with duels switched off too: a run paused that way is not over.
+  if (!link) return false;
   const [duel] = await duelsAt(env, link.board).read([link.duel_id], player);
   return !!duel && isOpen(duel) && duel.sides[link.side]?.room?.room_id === roomId;
 }

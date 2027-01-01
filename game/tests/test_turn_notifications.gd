@@ -130,6 +130,8 @@ class DuelsStub extends DuelsFlow:
 	func play_match(duel_id: String) -> void: played.append(duel_id)
 	## The name the duel pages would show for the teammate; "" is a duel the phone has not kept.
 	var mate := ""
+	var heard: Array[String] = []
+	func hear_over(duel_id: String) -> void: heard.append(duel_id)
 	func partner_gave_up_line(_duel_id: String) -> String: return PlayerCopy.DUEL_PARTNER_GAVE_UP % mate if not mate.is_empty() else PlayerCopy.DUEL_PARTNER_GAVE_UP_THEM
 
 class HubStub extends RoomHubFlow:

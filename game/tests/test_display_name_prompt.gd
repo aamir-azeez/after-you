@@ -20,6 +20,7 @@ const DisplayNameClient = preload("res://services/display_name_client.gd")
 const Prompt = preload("res://presentation/display_name_prompt.gd")
 const Flow = preload("res://presentation/display_name_flow.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const Screen = preload("res://presentation/friends_screen.gd")
 const FriendsClient = preload("res://services/friends_client.gd")
@@ -307,10 +308,19 @@ func _empty_save() -> void:
 	_check(saved == [["anonymous", ""]] and not is_instance_valid(modal), "Save with nothing typed keeps the anonymous name the tag shows")
 
 func _edit_mode() -> void:
+	# With the card's rise on, as in the game: it once kept the height it had while its words were still wrapping.
+	InGameModal.reduced_motion = func() -> bool: return false
 	var modal := await _open({"edit": true, "own": {"choice": "anonymous", "name": ""}, "anonymous": "Kite 41", "platform": "", "save": func(_c: String, _n: String) -> Dictionary: return {"closed": true}})
 	var prompt := _prompt_node(modal)
 	_check(_has_label(modal, PlayerCopy.DISPLAY_NAME_EDIT_TITLE) and not _has_label(modal, PlayerCopy.DISPLAY_NAME_ASK), "From Friends it is titled Your name")
 	_check(prompt.choice() == "anonymous" and prompt.tag.text == "Kite 41", "with the choice the player made")
+	var center := modal.find_child("ModalCenter", true, false) as Control
+	for frame in range(600):
+		if center.offset_transform_position.y == 0.0: break
+		await process_frame
+	var panel := (modal.find_child("ModalPanel", true, false) as Control).get_global_rect()
+	_check(center.offset_bottom == 0.0 and Rect2(Vector2.ZERO, page.size).encloses(panel), "The card rises to the middle of the screen: %s, %s" % [center.offset_bottom, panel])
+	InGameModal.reduced_motion = Callable()
 	modal.close()
 	await _frames(1)
 

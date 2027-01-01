@@ -227,7 +227,7 @@ func _watch() -> void:
 	if is_instance_valid(card) and _on_home() and not _opening: return
 	if host.get_tree().process_frame.is_connected(_watch): host.get_tree().process_frame.disconnect(_watch)
 	if not _opening: _close()
-## "The Relay Isles · The Garden · Your first turn", the stage's name when it has one.
+## "The Relay Isles · The Garden", the stage's name when it has one; a start over adds its line.
 func _line(room: Dictionary) -> String:
 	var parts: PackedStringArray = [str(room.get("chapter_title", ""))]
 	var stages: Variant = ChapterRegistry.definition(str(room.get("chapter_key", ""))).get("stages") if int(room.get("api_version", 0)) == 2 else null
@@ -235,7 +235,7 @@ func _line(room: Dictionary) -> String:
 	if stages is Array and index >= 0 and index < stages.size():
 		var stage_name := str(ChapterRegistry.stage_presentation(str(room.chapter_key), stages[index]).get("title", ""))
 		if not stage_name.is_empty(): parts.append(stage_name)
-	parts.append(PlayerCopy.START_OVER_LINE if _start_over(room) else PlayerCopy.REDO_FIRST_TURN)
+	if _start_over(room): parts.append(PlayerCopy.START_OVER_LINE)
 	return " · ".join(parts)
 
 static func _start_over(room: Dictionary) -> bool:

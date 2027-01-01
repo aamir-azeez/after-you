@@ -121,6 +121,9 @@ var _scope := ""
 var _generation := 0
 var _serial := 0
 var _busy := 0
+## The request id of the last read that only notes what rides beside the room (the chat check). It never replaces
+## _state, so the turn being played is still saved while it is out.
+var _noting := 0
 var _live_simulation: WeakRef
 var _live_context: Dictionary = {}
 var _draft_replay_verified := true
@@ -313,6 +316,10 @@ func bind_room(room_id: String) -> bool:
 			_old_room_unkept = true
 		if not value.is_empty():
 			_state = value.duplicate(true)
+			# 0.9.0 held a turn for good on any 4xx, a firewall's own page too (rooms_api.gd): such a turn goes again.
+			if not _state.pending.is_empty() and _state.pending.held and _state.pending.error_code == RoomsApi.NO_CODE:
+				_state.pending.held = false
+				_state.pending.error_code = ""
 			if _state.has(ABILITY_SET_KEY): _ability_set = AbilityCatalog.BACK_ITEMS_SET
 			partner_personality = _state.get(PERSONALITY_KEY)
 			_sync_chapter()
@@ -652,7 +659,7 @@ func save_live_draft(simulation: RefCounted, periodic: bool = false) -> bool:
 	if not finish_live_draft_save(): return false
 	# The exact internal engine exports draft-only state. Loading/resuming and
 	# committing still replay it. Caller-supplied dictionaries use save_draft.
-	if not my_turn() or read_only or _busy != 0 or simulation == null or _live_simulation == null or _live_simulation.get_ref() != simulation or simulation.get_script() != _simulation or _live_context.is_empty():
+	if not my_turn() or read_only or (_busy != 0 and _busy != _noting) or simulation == null or _live_simulation == null or _live_simulation.get_ref() != simulation or simulation.get_script() != _simulation or _live_context.is_empty():
 		return _error("unregistered_rehearsal", PlayerCopy.RELAY_ROOM_COORDINATOR_52D3BB714BCD)
 	if _live_context.generation != _generation or _live_context.owner != _owner or _live_context.epoch != _epoch or _live_context.room != _room or not _same_context(_live_context.origin, _room_now()):
 		return _error("stale_rehearsal", PlayerCopy.RELAY_ROOM_COORDINATOR_054B1FA46C85)
@@ -724,7 +731,9 @@ func refresh() -> bool:
 		if _unchanged_reply(response.data):
 			_note_redo(response)
 			_note_packed(response)
-			return _confirm_unchanged(response)
+			var confirmed := _confirm_unchanged(response)
+			if confirmed: _keep_passed_turn()
+			return confirmed
 		# A small reply that does not match what this phone holds: read the whole room once.
 		response = await _request(HTTPClient.METHOD_GET, _room_path())
 	if response.get("ignored", false):
@@ -758,7 +767,22 @@ func refresh() -> bool:
 		if response.get("pollen") is Dictionary and pollen_stages_sink.is_valid(): pollen_stages_sink.call(_room, response.pollen, _closing_hash())
 		# A finished room: its first clear waits to be claimed, unless this player's own turn finished it.
 		if chapter_complete() and pollen_finished_sink.is_valid(): pollen_finished_sink.call(_room)
+		_keep_passed_turn()
 	return accepted
+
+## After every read of the room: a turn the server refused (held) that the room has since moved past can never be taken.
+## It is kept as a rehearsal, as Keep rehearsal keeps it, so the room goes on as it is now, and the player hears so once
+## (take_note). A turn refused in a room that has not moved stays held, and one the friend's join turned back is made
+## again (_recover_guest_join).
+func _keep_passed_turn() -> void:
+	if read_only or _state.pending.is_empty() or not _state.pending.held or _pending_guest_join_recovery(): return
+	if int(_state.snapshot.revision) <= int(_state.pending.body.base_revision) or drop_stale_hard_turn(): return
+	var turn: bool = _state.pending.operation == "turns"
+	if not archive_held_submission():
+		# Nothing was written: the turn stays held, and the next read tries again.
+		_clear_error()
+		return
+	if turn: _notes[_room] = PlayerCopy.ROOM_TURN_KEPT if my_turn() or chapter_complete() else PlayerCopy.ROOMS_API_C28981B82853
 
 
 ## The turn that closed the room's latest stage: the last of an open turns
@@ -811,15 +835,18 @@ const CHAT_PROBE_MS := 4000
 const CHAT_PROBES := 20
 var _chat_probes := 0
 var _chat_probe_at := 0
+## Whether probe_chat_room() would read now. Cheap enough to ask every frame: it copies nothing.
+func chat_probe_due() -> bool:
+	if _chat_room or not RoomsApi.chat_supported or _room.is_empty() or _busy != 0 or read_only or _chat_probes >= CHAT_PROBES or Time.get_ticks_msec() < _chat_probe_at: return false
+	return _guard() and not _state.auth_required and _room_now().get("guest_id") != null
+
 func probe_chat_room() -> bool:
 	if _chat_room: return chat_room()
-	if not RoomsApi.chat_supported or _room.is_empty() or _busy != 0 or read_only or _chat_probes >= CHAT_PROBES: return false
-	var now := Time.get_ticks_msec()
-	if now < _chat_probe_at: return false
-	_chat_probe_at = now + CHAT_PROBE_MS
+	if not chat_probe_due(): return false
+	_chat_probe_at = Time.get_ticks_msec() + CHAT_PROBE_MS
 	_chat_probes += 1
 	var room := _room
-	var response := await _request(HTTPClient.METHOD_GET, _room_path(), {}, _known_room_headers())
+	var response := await _request(HTTPClient.METHOD_GET, _room_path(), {}, _known_room_headers(), true)
 	if room == _room and response.get("ok", false): _note_packed(response)
 	return chat_room()
 
@@ -989,8 +1016,14 @@ func reconcile() -> bool:
 		return _accept_sent(response)
 	if int(response.get("status", 0)) == 404 and response.get("code") == "operation_not_found" and _pending_guest_join_recovery():
 		return await _recover_guest_join()
-	if int(response.get("status", 0)) == 404 and response.get("code") == "operation_not_found" and not _state.pending.held:
-		return await _send_pending()
+	if int(response.get("status", 0)) == 404 and response.get("code") == "operation_not_found":
+		if not _state.pending.held: return await _send_pending()
+		# The refused turn never landed, which says nothing about the room: its read settles the turn when it moved on.
+		var refused: String = _state.pending.error_code
+		if not await refresh(): return false
+		if _state.pending.is_empty(): return true
+		# The room still waits for this very turn: the server's reason stands.
+		return _network_error({"status": 422, "code": refused}, true)
 	return _network_error(response)
 
 
@@ -1454,7 +1487,7 @@ func _accept_snapshot(value: Variant) -> bool:
 	return saved
 
 
-func _request(method: int, path: String, body: Dictionary = {}, headers: PackedStringArray = PackedStringArray()) -> Dictionary:
+func _request(method: int, path: String, body: Dictionary = {}, headers: PackedStringArray = PackedStringArray(), notes_only: bool = false) -> Dictionary:
 	if not _guard() or read_only or _busy != 0:
 		return {"ignored": true}
 	_serial += 1
@@ -1463,6 +1496,7 @@ func _request(method: int, path: String, body: Dictionary = {}, headers: PackedS
 	var owner := _owner
 	var epoch := _epoch
 	_busy = request_id
+	if notes_only: _noting = request_id
 	var request := {"method": method, "path": path, "body": body.duplicate(true), "owner_player_id": owner, "identity_epoch": epoch}
 	if not headers.is_empty(): request["headers"] = headers
 	var response: Variant = await _transport.call(request)
@@ -1510,6 +1544,8 @@ func _network_error(response: Dictionary, definitive_rejection: bool = false) ->
 	elif code == "entitlement_unavailable":
 		message = PlayerCopy.ROOMS_API_5E389F16D75A
 	elif status == 429:
+		# The wait the server asked for, for the next try (room_refresh_flow.gd).
+		_last_refresh_result = {"status": status, "retry_after_ms": clampi(int(response.get("retry_after_ms", 0)), 0, 86400000), "terminal": false}
 		message = RoomsApi.error_message(code, HTTPClient.METHOD_POST, "", status, int(response.get("retry_after_ms", 0))) + " " + PlayerCopy.ROOM_TURN_KEPT
 	elif definitive_rejection and code in PlayerCopy.ERR_NEEDS_UPDATE:
 		message = PlayerCopy.TURN_PHONE_NEEDS_UPDATE
@@ -1520,8 +1556,11 @@ func _network_error(response: Dictionary, definitive_rejection: bool = false) ->
 		message = PlayerCopy.RELAY_ROOM_COORDINATOR_073A691CD782
 	elif status >= 500 or (status == 0 and code == "connection_interrupted"):
 		message = RoomsApi.error_message(code, HTTPClient.METHOD_POST, "", status, int(response.get("retry_after_ms", 0))) + " " + PlayerCopy.ROOM_TURN_KEPT
-	elif status in [404, 410]:
+	elif _ordinary_room_gone(status, code):
 		message = PlayerCopy.RELAY_ROOM_COORDINATOR_DEB2573FA986
+	elif status in [404, 410]:
+		# Something in the room was not found (a receipt, a memory): the room itself is still there.
+		message = RoomsApi.error_message(code, HTTPClient.METHOD_GET, "", status)
 	return _error(code, message)
 
 

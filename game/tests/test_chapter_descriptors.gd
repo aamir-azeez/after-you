@@ -38,6 +38,8 @@ const FloatPaths = preload("res://tests/float_paths.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const Props = preload("res://presentation/kit/props.gd")
 
+## What a stage's copy may have besides its title and hints: where its goal is, and what Ask Elder says of it.
+const OPTIONAL_COPY := ["goal_a", "goal_b", "ask_a", "ask_b"]
 ## The placeholder thumbnail scripts/new_chapter.py gives a new chapter
 ## (scripts/chapter_templates/placeholder-thumbnail.png) and its placeholder text.
 const PLACEHOLDER_THUMBNAIL_SHA256 := "95cdc9db8d5a28b39303e4fc0533f6f97f9a05e1472c967577703b9b704adb67"
@@ -185,10 +187,10 @@ func _chapter(key: String, data: Dictionary) -> void:
 	_check(data.turn_intro.size() <= stage_ids.size() and data.turn_intro.all(func(text: Variant) -> bool: return text is String), "Turn intro is text for stages the chapter has: " + key)
 	for stage_id: String in data.stage_copy:
 		_check(stage_id in stage_ids and family.stage_hud == "stage_copy", "Stage copy names a stage its family shows: %s/%s" % [key, stage_id])
-		var copy_keys: Array = data.stage_copy[stage_id].keys().filter(func(field: String) -> bool: return field not in ["goal_a", "goal_b"])
-		_same(_sorted(copy_keys), ["hint_a", "hint_b", "title"], "Stage copy has a title and two hints (and may name a goal place): %s/%s" % [key, stage_id])
-		for field: String in ["goal_a", "goal_b"]:
-			if data.stage_copy[stage_id].has(field): _check(data.stage_copy[stage_id][field] is String and not str(data.stage_copy[stage_id][field]).is_empty(), "A goal place is text: %s/%s %s" % [key, stage_id, field])
+		var copy_keys: Array = data.stage_copy[stage_id].keys().filter(func(field: String) -> bool: return field not in OPTIONAL_COPY)
+		_same(_sorted(copy_keys), ["hint_a", "hint_b", "title"], "Stage copy has a title and two hints (and may name a goal place or a line for Ask Elder): %s/%s" % [key, stage_id])
+		for field: String in OPTIONAL_COPY:
+			if data.stage_copy[stage_id].has(field): _check(data.stage_copy[stage_id][field] is String and not str(data.stage_copy[stage_id][field]).is_empty(), "A goal place or asked line is text: %s/%s %s" % [key, stage_id, field])
 	for field: String in data.copy:
 		_check(field in ["title", "summary", "completion", "checkpoint_title", "checkpoint_text"], "Copy field %s of %s is known" % [field, key])
 	for place: Dictionary in data.keepsakes:

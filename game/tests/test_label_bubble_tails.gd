@@ -48,6 +48,7 @@ const HIDES := 0.12
 ## The journey view (presentation/kit/label_bubble.gd VIEW); a bubble in a
 ## level with its own camera angle lays out on that (bubble.view).
 const VIEW := Vector3(3, 13, 10)
+var _ordered := false
 var checks := 0
 var failures := 0
 var _lifted := 0
@@ -120,7 +121,34 @@ func _camera_and_glide() -> void:
 	var rise: float = LabelBubble.flat_lift(rect, tip)
 	var foot: Vector2 = LabelBubble.tail_root(Rect2(rect.position - Vector2(0, rise), rect.size), tip)
 	_check(rise > 0.0 and absf(tip.x - foot.x) <= (tip.y - foot.y) * LabelBubble.MAX_RUN + 0.001, "A tail leaning past the body's edge is lifted to point down (run %.2f, drop %.2f)" % [absf(tip.x - foot.x), tip.y - foot.y])
+	# Under a control at the screen's foot it rises clear, tail still on its anchor, and settles once the control is gone.
+	bubble.set_lean(0.0)
+	bubble.set_lift(0.0)
+	for step in 120: bubble.advance_bob(DELTA)
+	camera.size = 8.0
+	camera.global_position = anchor + LabelBubble.VIEW * 2.0
+	camera.look_at(anchor, Vector3.UP)
+	camera.global_position += camera.global_transform.basis.y * 2.6
+	var at: Rect2 = bubble.screen_rect(camera)
+	var control := Rect2(at.position.x + at.size.x * 0.6, at.get_center().y, 220.0, 60.0)
+	bubble.keep_above([control], camera, 1.0)
+	var up: Rect2 = bubble.screen_rect(camera)
+	_check(bubble.dodge > 0.0 and not up.intersects(control) and bubble.tail_tip(camera).distance_to(camera.unproject_position(terrain.to_global(anchor))) < 2.0, "A bubble under a control rises off it (%s, control %s)" % [up, control])
+	bubble.keep_above([control], camera, 1.0)
+	_check(bubble.screen_rect(camera).is_equal_approx(up), "and stays there while it is under it")
+	bubble.keep_above([], camera, 1.0)
+	_check(is_zero_approx(bubble.dodge), "and comes back down when it is clear")
 	viewport.free()
+
+## The controls' rects are put in order once when they change, not by every tag on every frame.
+func _in_order(world: Node3D, label: String) -> void:
+	_ordered = true
+	world.hud_in_the_way = func() -> Array: return [Rect2(0, 100, 10, 10), Rect2(0, 500, 10, 10)]
+	world._advance_camera(DELTA)
+	var first: Array = world._in_way
+	world._advance_camera(DELTA)
+	_check(first.size() == 2 and (first[0] as Rect2).position.y == 500.0 and is_same(world._in_way, first), "%s: the controls are sorted once, lowest first (%s)" % [label, first])
+	world.hud_in_the_way = Callable()
 
 ## A world uses the bubble when its script, or any script it extends, names it.
 static func _uses_bubbles(script: Script) -> bool:
@@ -206,6 +234,7 @@ func _chapter(key: String) -> void:
 			bubble.set_bob(false)
 			bubble.set_lift(0.0)
 			_tips([bubble], "%s, settled again" % label)
+	if not _ordered and world._uses_scrolling_camera(): _in_order(world, key)
 	viewport.free()
 
 ## Journey bubbles bob from the world's own frame: within BOB_HEIGHT of where

@@ -108,6 +108,17 @@ func wardrobe_client() -> RefCounted:
 	if _client == null: _client = LazyScripts.fetch(WARDROBE_CLIENT).new(api, _names_scope)
 	return _client
 
+var _pollen: RefCounted
+## This level's way to the Pollen server (services/pollen_client.gd), made on first use.
+func pollen_client() -> RefCounted:
+	var wardrobe := wardrobe_client()
+	if _pollen == null: _pollen = LazyScripts.fetch(POLLEN_CLIENT).new(api, _names_scope, wardrobe._transport, wardrobe.wallet)
+	return _pollen
+
+## A chapter finished solo (relay_preview.gd solo_finished): kept on this phone at once and sent from here, else by Home later.
+func note_solo_clear(level_id: String, finish: String = "", fish: Dictionary = {}) -> String:
+	return pollen_client().note_solo_clear(level_id, finish, fish)
+
 ## Whether ready_to_buy has anything to wait for, so the asker can show it is working.
 func set_up_needed() -> bool:
 	if _scope.is_empty(): return _may_make
@@ -247,7 +258,7 @@ func _set_up() -> String:
 	var owner := player_id
 	var session: RefCounted = LazyScripts.fetch(ONLINE_SESSION).new(api, func() -> Dictionary: return {"ready": true, "player_id": owner, "epoch": 0})
 	if not await session.load_capabilities(): return str(session.last_error)
-	var pollen: RefCounted = LazyScripts.fetch(POLLEN_CLIENT).new(api, _names_scope, client._transport, client.wallet)
+	var pollen := pollen_client()
 	var levels := _finished
 	pollen.solo_levels = func() -> Array: return levels
 	pollen.flush()

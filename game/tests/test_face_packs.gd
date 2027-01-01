@@ -359,6 +359,11 @@ func _slot_rules() -> void:
 	var view := {"items": ["reaction_slot_5"], "faces": ["aww"], "reactions": ["happy", "surprised", "sad", "squeeze", "", ""], "reaction_slots": 5,
 		"offered": ["aww", "yay", "reaction_slot_6"], "prices": {"aww": 1000, "yay": 3000, "reaction_slot_6": 2500}}
 	_check(ReactionSlots.kept(view) and not ReactionSlots.kept({}), "Slots show only while the server keeps them")
+	Cosmetics.set_offered([])
+	_check(ReactionSlots.shown_count(view) == 5 and ReactionSlots.shown_count({"reaction_slots": 4}) == 4, "A place whose slot is not released is not shown")
+	Cosmetics.set_offered(["reaction_slot_5", "reaction_slot_6"])
+	_check(ReactionSlots.shown_count({"reaction_slots": 4}) == 6, "Released slots show, locked")
+	Cosmetics.set_offered([])
 	_check(ReactionSlots.open_count(view) == 5 and ReactionSlots.next_unlock(view) == "reaction_slot_6", "One slot bought: five places, the sixth next")
 	_check(ReactionSlots.placed(view.reactions, "aww", 4) == ["happy", "surprised", "sad", "squeeze", "aww", ""], "A face goes in an empty place")
 	_check(ReactionSlots.placed(view.reactions, "sad", 0) == ["sad", "surprised", "happy", "squeeze", "", ""], "A face from another place swaps with the one there")

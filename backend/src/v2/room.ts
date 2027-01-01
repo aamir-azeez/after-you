@@ -33,10 +33,10 @@ import { finishedRun, openRoomRun, roomRun, stageShares, type LeaderboardRun } f
 import { runProgress, stageProgress, type RunProgress } from "../duels/ticks";
 import { encodeProof, type EncodedProof } from "../leaderboards/proofs";
 import { ownProof, roomNote, type DuelNote } from "../duels/turn-hook";
-import { clearTurnTries, parseTries, recordTries, retriesOf, stageTries, turnTriesView, type TurnTriesView } from "./turn-tries";
+import { clearTurnTries, copyTries, parseTries, recordTries, retriesOf, stageTries, turnTriesView, type TurnTriesView } from "./turn-tries";
 import { acknowledgeCopies, askCopies, clearTurnCopies, dropDeliveredCopies, keepCopies, parseAsked, parseSent, wantedBy } from "./turn-copies";
-import { clearEndReactions, endReactionsList, endReactionsView, eraseEndReactionsOf, parseEndLine, parseEndReaction, recordEndReaction, type EndReactionsList, type EndReactionsView, type FaceVersion } from "./end-reactions";
-import { clearRunReactions, eraseRunReactionsOf, parseRunReactions, partnerTrack, recordRunReactions, runReactionsView, withinTurn, type RunReactionsView } from "./run-reactions";
+import { clearEndReactions, copyEndReaction, endReactionsList, endReactionsView, eraseEndReactionsOf, parseEndLine, parseEndReaction, recordEndReaction, type EndReactionsList, type EndReactionsView, type FaceVersion } from "./end-reactions";
+import { clearRunReactions, copyRunReactions, eraseRunReactionsOf, parseRunReactions, partnerTrack, recordRunReactions, runReactionsView, withinTurn, type RunReactionsView } from "./run-reactions";
 import { HardMemo, clearHard, failuresView, initializeHard, parseReset, priorReset, recordFailure, type Failure, type HardFailures, type HardRun, type Slip } from "./hard-mode";
 import { exportRoomV2, restoreRoomV2 } from "./snapshot";
 import { snapshotResult } from "../snapshot";
@@ -706,8 +706,8 @@ export class RoomV2 extends DurableObject<Env> {
    * call with the caller's safety token.
    */
   /** `version` 2 (POLL_REDO_HEADER "2"): a read answers RedoStateV2, with the room's start over request and Play my turn again. */
-  redoGated(player: string, value: unknown, deviceHash: string | undefined, safetyToken: string | undefined, version = 1): Promise<Outcome<RedoState | RedoStateV2>> { return this.redoInternal(player, value, deviceHash, { token: safetyToken }, version); }
-  private async redoInternal(player: string, value?: unknown, deviceHash?: string, gated?: { token?: string }, version = 1): Promise<Outcome<RedoState>> {
+  redoGated(player: string, value: unknown, deviceHash: string | undefined, safetyToken: string | undefined, version = 1, namesRefusal = false): Promise<Outcome<RedoState | RedoStateV2>> { return this.redoInternal(player, value, deviceHash, { token: safetyToken }, version, namesRefusal); }
+  private async redoInternal(player: string, value?: unknown, deviceHash?: string, gated?: { token?: string }, version = 1, namesRefusal = false): Promise<Outcome<RedoState>> {
     try {
       if (gated) { const gate = await this.pairGate(player, gated.token); if (!gate.ok) return gate; }
       const observed = this.read();
@@ -730,6 +730,9 @@ export class RoomV2 extends DurableObject<Env> {
         // A start over names the live checkpoint where a redo names the first turn (redo-control.ts startOverSource).
         const over = isStartOver(input.source, state.checkpoint);
         if (over && input.action === "request") { const refused = this.startOverRefused(state); if (refused) return refused; }
+        // The asker hears it at once, rather than the friend who would agree (fork).
+        const stuck = !over && source && input.action === "request" ? this.goBackRefused(state, namesRefusal) : null;
+        if (stuck) return stuck;
         const target = over ? startOverSource(this.position(state), input.source.second_player_id) : source;
         // Only a first request reaches the partner.
         const before = target === null ? null : redoState(this.ctx.storage, target).request;
@@ -860,11 +863,27 @@ export class RoomV2 extends DurableObject<Env> {
     if (!source || !latest || source.first_player_id !== player || source.a_hash !== replaces) return fail(409, "redo_source_changed");
     if (turnSeen(this.ctx.storage, latest.turn_id, source.a_hash)) return fail(409, "turn_already_seen");
     if (!this.branchRoom(state) || !this.copyRoom(state)) return fail(409, "room_history_full");
+    this.takeBackLatest(state);
+    stubReleased(this.ctx.storage, state);
+    return null;
+  }
+  /** The stage's latest turn goes, on a new branch, and the turns before it come along: Play my turn again at its save, and a redo the friend agreed to. */
+  private takeBackLatest(state: RoomStateV2): void {
     const kept = this.stageTurns(state).slice(0, -1);
     this.rewind(state, state.stage_index);
     this.copyTurns(state, kept);
-    stubReleased(this.ctx.storage, state);
-    return null;
+  }
+  /**
+   * Why a redo cannot take the latest turn back, or null when it can. The room needs a branch and rows to spare, and the
+   * turn before it, which becomes the newest and which every phone reads in full, must still be full here. It is, but for
+   * one played before rooms kept two (commitTurn) or one a redo uncovered: `namesRefusal` (v2/routes.ts
+   * REDO_REFUSALS_HEADER) says that turn cannot be played again, else the room's history reads as full, as ever.
+   * Asked at the request, so the asker hears a refusal, and again at the fork.
+   */
+  private goBackRefused(state: RoomStateV2, namesRefusal: boolean): Outcome<never> | null {
+    if (!this.branchRoom(state) || !this.copyRoom(state)) return fail(409, "room_history_full");
+    const before = this.stageTurns(state).at(-2);
+    return before && isFingerprint(this.turn(before.turn_id)) ? fail(409, namesRefusal ? "turn_not_replayable" : "room_history_full") : null;
   }
   /** One accepted turn's row, in its stored form (row-codec.ts; a fingerprint always as text); one past MAX_ROW_BYTES throws turn_too_large. */
   private insertTurn(id: string, player: string, revision: number, recording: RecordingV2): void {
@@ -875,7 +894,10 @@ export class RoomV2 extends DurableObject<Env> {
     const copies = state.open_stage?.passes.length ?? 0;
     return copies === 0 || quick || this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM turns").one().n + copies + 1 <= MAX_TURNS;
   }
-  /** Open turns: `kept` (the stage's turns before the replaced one) again on the new branch, same records and members, as its turns 1 on. */
+  /**
+   * Open turns: `kept` (the stage's turns before the one that goes) again on the new branch, same records and members, as its
+   * turns 1 on, each with its tries and reactions. A full turn moves: the branch left behind keeps its fingerprint.
+   */
   private copyTurns(state: RoomStateV2, kept: { turn_id: string; recording_hash: string }[]): void {
     if (!kept.length) return;
     const passes: OpenStage["passes"] = [];
@@ -883,6 +905,8 @@ export class RoomV2 extends DurableObject<Env> {
       const row = this.ctx.storage.sql.exec<StoredTurn>("SELECT data,player_id,accepted_revision FROM turns WHERE turn_id=?", turn.turn_id).one();
       const id = turnId(state.branch, state.stage_index, index + 1), recording = parseRow<RecordingV2>(row.data);
       this.insertTurn(id, row.player_id, row.accepted_revision, recording);
+      this.toFingerprint(turn.turn_id, recording);
+      for (const copy of [copyTries, copyEndReaction, copyRunReactions]) copy(this.ctx.storage, turn.turn_id, id);
       if (index === 0) state.a_turn_id = id; else passes.push({ turn_id: id, recording_hash: turn.recording_hash });
     });
     state.open_stage = { passes };
@@ -1484,7 +1508,7 @@ export class RoomV2 extends DurableObject<Env> {
         if (recording.simulation_version !== (state.simulation_version ?? chapter(state).simulation_version)) return fail(422, "unsupported_simulation_version");
         const current = this.view(state, player, false);
         if (current.active_player_id !== player || current.active_role !== recording.role) return fail(409, "wrong_turn");
-        let memory: { turn_id: string; recording: RecordingV2 } | null = null;
+        let memory: { turn_id: string; recording: RecordingV2 } | null = null, beneath: { turn_id: string; recording: RecordingV2 } | null = null;
         // A hard room takes only first tries, and nothing once its run is over.
         if (current.hard?.over) return fail(409, "hard_run_over");
         if (current.hard && tries !== undefined && tries > 1) return fail(409, "hard_run_retry");
@@ -1498,10 +1522,11 @@ export class RoomV2 extends DurableObject<Env> {
           // The memory: the stage's latest turn (before open turns, always its first).
           const turns = this.stageTurns(state);
           memory = { turn_id: turns.at(-1)!.turn_id, recording: this.turn(turns.at(-1)!.turn_id) };
-          const { recording: memoryRecording } = memory;
+          const { recording: memoryRecording } = memory, below = open ? turns.at(-2) : undefined;
+          if (below) beneath = { turn_id: below.turn_id, recording: this.turn(below.turn_id) };
           // Open turns: it starts from the memory's hand-off world at its hand-off tick and, as a pass, outlasts the rest of it (open-turns.ts carryFits).
           // Turn k-2 is read only then, and only from turn 3 on. Published rules: never shorter than its memory.
-          if (recording.source_recording_hash !== memoryRecording.recording_hash || (open ? !carryFits(recording, memoryRecording, turns.length >= 2 ? this.turn(turns.at(-2)!.turn_id) : null) :
+          if (recording.source_recording_hash !== memoryRecording.recording_hash || (open ? !carryFits(recording, memoryRecording, beneath?.recording ?? null) :
             recording.duration_ticks < memoryRecording.duration_ticks)) return fail(409, "source_recording_mismatch");
           if (open && recording.player_slot !== current.player_slot) return fail(409, "wrong_turn");
           if (pass) {
@@ -1525,8 +1550,10 @@ export class RoomV2 extends DurableObject<Env> {
         // Each row is written in its stored form and measured; one past MAX_ROW_BYTES throws turn_too_large and the transaction keeps nothing.
         const compress = this.compress();
         this.insertTurn(turn_id, player, state.revision, recording);
-        // Open turns: this turn was played over the stage's latest, so both phones hold that one; it keeps only its fingerprint.
-        if (open && memory) this.toFingerprint(memory.turn_id, memory.recording);
+        // Open turns: both phones hold every turn under this one, so each keeps only its fingerprint, but for the memory while
+        // the stage goes on: a redo of this turn makes it the newest again (takeBackLatest).
+        if (beneath) this.toFingerprint(beneath.turn_id, beneath.recording);
+        if (open && memory && !pass) this.toFingerprint(memory.turn_id, memory.recording);
         // Copies sent back and already handed over go too (turn-copies.ts).
         if (open && !this.copiesAbsent) dropDeliveredCopies(this.ctx.storage);
         recordTries(this.ctx.storage, turn_id, recording.recording_hash, tries);
@@ -1589,7 +1616,7 @@ export class RoomV2 extends DurableObject<Env> {
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   /** `safetyToken`: the caller's, so the block check reuses the pair gate's memo (pairBlocked). */
-  async fork(player: string, value: unknown, redoDeviceHash?: string, safetyToken?: string): Promise<Outcome<MutationV2>> {
+  async fork(player: string, value: unknown, redoDeviceHash?: string, safetyToken?: string, namesRefusal = false): Promise<Outcome<MutationV2>> {
     try {
       const input = object(value); exact(input, ["base_revision", "idempotency_key", "branch", "stage_index", ...(input.redo_request_id === undefined ? [] : ["redo_request_id"])]);
       const redoRequestId = input.redo_request_id === undefined ? undefined : text(input.redo_request_id, /^[a-f0-9]{64}$/);
@@ -1623,11 +1650,15 @@ export class RoomV2 extends DurableObject<Env> {
         if (stageIndex > state.stage_index || (stageIndex === state.stage_index && !state.a_turn_id)) return fail(409, "nothing_to_fork");
         // A chapter's branch limit counts only attempts the server holds in full; offloaded ones are hashes. A start over
         // holds nothing after it, so only the branch number's own limit applies.
-        if (over ? state.branch + 1 >= MAX_BRANCHES : !this.branchRoom(state)) return fail(409, "room_history_full");
+        const redo = redoRequestId !== undefined && !over;
+        if (redo) { const stuck = this.goBackRefused(state, namesRefusal); if (stuck) return stuck; }
+        else if (over ? state.branch + 1 >= MAX_BRANCHES : !this.branchRoom(state)) return fail(409, "room_history_full");
         // The friend who asked for this redo hears that it was agreed (redo_accepted), after the fork clears the outbox.
-        const asker = redoRequestId !== undefined && !over ? this.redoSource(state)?.second_player_id ?? null : null;
+        const asker = redo ? this.redoSource(state)?.second_player_id ?? null : null;
         if (over) this.wipeRun(state.branch + 1);
-        this.rewind(state, stageIndex); state.revision++;
+        // A redo takes back only the turn it asks about; any other fork goes to the start of its stage.
+        if (redo) this.takeBackLatest(state); else this.rewind(state, stageIndex);
+        state.revision++;
         if (redoRequestId !== undefined) acceptedRedo(this.ctx.storage);
         const receipt: ReceiptV2 = { schema_version: 2, room_id: state.room_id, idempotency_key: key, request_hash: hash, operation: "fork",
           accepted_revision: state.revision, branch: state.branch, stage_index: stageIndex, stage_id: chapter(state).stages[stageIndex].id,

@@ -25,6 +25,8 @@ const TouchInput = preload("res://presentation/touch_input.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const TypedChatDrawer = preload("res://presentation/typed_chat_drawer.gd")
 const POLL_MODES := ["ready", "online_waiting", "complete"]
+## The server's refusals that say the room moved on while the turn was played.
+const MOVED_ON := ["stale_revision", "wrong_turn"]
 
 var host: Node
 ## A hint is waiting for its read, which runs even where the page does not poll.
@@ -34,6 +36,8 @@ var _suspended_manual_refresh: Dictionary = {}
 ## be redrawn (the phone unfocused or away, a sheet over it). The redraw waits
 ## for the next service pass on this same room.
 var _owed_redraw_context := ""
+## The waiting turn (room context and its key) the schedule already counts as failed once.
+var _failed_send := ""
 
 func _init(screen: Node) -> void:
 	host = screen
@@ -42,8 +46,13 @@ func _init(screen: Node) -> void:
 func forget_owed_redraw() -> void:
 	_owed_redraw_context = ""
 
-## The manual read: the explicit action keeps the exact saved direction.
-func manual() -> void:
+## Something the card shows changed outside a read: it is redrawn once it can be.
+func owe_redraw() -> void:
+	if host.online_session != null: _owed_redraw_context = context()
+
+## The manual read: the explicit action keeps the exact saved direction. `refused`: the server just said the room moved
+## past the turn, so its receipt is not asked for again.
+func manual(refused: bool = false) -> void:
 	if host.online_session == null or host.online_session.busy() or host.running or host._room_context_lost:
 		return
 	var now := Time.get_ticks_msec()
@@ -60,7 +69,7 @@ func manual() -> void:
 	host._card(PlayerCopy.RELAY_PREVIEW_E274B279C9CF, PlayerCopy.RELAY_PREVIEW_AE8554BD7C76)
 	var source: RefCounted = host.journey
 	var room_context := context()
-	var reconciling: bool = not host.journey.pending().is_empty()
+	var reconciling: bool = not refused and not host.journey.pending().is_empty()
 	if not _is_current(generation,source,room_context,["online_request"]):
 		host.refresh_schedule.complete(ticket,Time.get_ticks_msec(),false)
 		_remember_suspended(generation,source,room_context)
@@ -111,14 +120,20 @@ func on_live_room_changed(room_id: String, seq: int) -> void:
 	live_hint()
 
 func live_hint() -> void:
-	if host.online_session == null or host._leaving: return
-	if host.refresh_schedule.hint(Time.get_ticks_msec()): _live_read_queued = true
+	_hinted()
 
 ## Hints were missed since `since_ms`; a resume read that began after it already covers them.
 func live_caught_up(since_ms: int) -> void:
 	if not is_instance_valid(host): return
+	_hinted(since_ms)
+
+## A hint can land before the poll first runs for this room (its opening talk or a card holds the
+## page), and an unbound schedule drops it: the room is bound here, as service() binds it.
+func _hinted(covered_since: int = -1) -> void:
 	if host.online_session == null or host._leaving: return
-	if host.refresh_schedule.hint(Time.get_ticks_msec(), since_ms): _live_read_queued = true
+	var now := Time.get_ticks_msec()
+	host.refresh_schedule.bind(context(), now, poll_interval_ms())
+	if host.refresh_schedule.hint(now, covered_since): _live_read_queued = true
 
 func context() -> String:
 	return str(host.journey.get_instance_id()) + ":" + str(host.online_session.last_room())
@@ -176,6 +191,7 @@ func service() -> void:
 		host._show_ready()
 		return
 	host.refresh_schedule.bind(room_context,now,poll_interval_ms())
+	_retry_waiting_turn(room_context, now)
 	update_sync_status(now)
 	if host.online_refresh_queued:
 		host.refresh_schedule.request_now(now)
@@ -224,6 +240,18 @@ func service() -> void:
 		_owe_redraw(source,room_context,shown_changed)
 		return
 	if shown_changed: host._show_ready()
+
+## A turn whose own send failed waits for a retry, not for the next calm poll of a healthy live connection.
+func _retry_waiting_turn(room_context: String, now: int) -> void:
+	if host.journey.last_error.is_empty() or host.refresh_schedule.busy() or host.online_session.busy(): return
+	var pending: Dictionary = host.journey.pending()
+	if pending.is_empty() or pending.get("held", false): return
+	var waiting := room_context + ":" + str(pending.body.idempotency_key)
+	if waiting == _failed_send: return
+	_failed_send = waiting
+	# A rate limited turn waits as long as the server said.
+	var answer: Dictionary = host.journey.last_refresh_result() if host.journey.has_method("last_refresh_result") else {}
+	host.refresh_schedule.note_failed_send(now, int(answer.get("retry_after_ms", 0)))
 
 func _owe_redraw(source: RefCounted, room_context: String, changed: bool) -> void:
 	if changed and host.is_inside_tree() and host.mode in POLL_MODES and host.journey == source and host.online_session != null and room_context == context(): _owed_redraw_context = room_context

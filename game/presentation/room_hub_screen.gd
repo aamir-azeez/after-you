@@ -175,6 +175,8 @@ var _removing := false
 var _leave_finished := false
 ## The open "..." menu of a finished room card (room_card_menu.gd), if any.
 var _menu: CanvasLayer
+## The room whose menu is open.
+var _menu_room: Dictionary = {}
 ## Whether the Hidden rooms section is unfolded; folded each time the hub opens.
 var _hidden_open := false
 ## What the room cards were last drawn from; a refresh that changes nothing
@@ -1297,6 +1299,7 @@ func open_room_menu(room: Dictionary, button: Control, keyboard: bool = false) -
 	if _removing or is_instance_valid(_modal) or (is_instance_valid(_menu) and not _menu.is_closed()): return
 	_menu = RoomCardMenu.open(button,_menu_rows(room),keyboard)
 	if _menu == null: return
+	_menu_room = room
 	# Deferred, so a picked row's action runs before the cards it sits on are rebuilt.
 	_menu.closed.connect(_render,CONNECT_DEFERRED)
 	_menu.chosen.connect(func(id: String):
@@ -1304,6 +1307,16 @@ func open_room_menu(room: Dictionary, button: Control, keyboard: bool = false) -
 		elif id == "leave_finished": _ask_leave(room,button)
 		elif id == "report": report_requested.emit(room)
 		elif id == "add_friend": add_friend_requested.emit(room, str((partner_friend.call(room) if partner_friend.is_valid() else {}).get("partner", ""))))
+
+## The friends list arrived (services/partner_friends.gd): an open menu takes its Add friend.
+func friends_arrived() -> void:
+	if room_menu() == null or not partner_friend.is_valid() or str(partner_friend.call(_menu_room).get("state", "")).is_empty(): return
+	var button: Control = _menu.anchor
+	var keyboard: bool = _menu.keyboard
+	_menu.closed.disconnect(_render)
+	_menu.close(false)
+	_menu = null
+	open_room_menu(_menu_room, button, keyboard)
 
 ## The screen's root control, which in-game pop-ups cover.
 func page_root() -> Control:

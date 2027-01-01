@@ -15,6 +15,8 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
+const SoundCues = preload("res://services/sound_cues.gd")
+const AudioMix = preload("res://services/audio_mix.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SERVER := "https://example.test"
 const OWNER := "player-one"
@@ -128,12 +130,33 @@ func _pages() -> void:
 	_check(model.talking and not model.has("talk") and model.guide.text == "Hello there." and model.guide.waits, "Elder says hello first")
 	var words := pages.page().find_child("GuideWords", true, false) as Label
 	_check(Rect2(Vector2.ZERO, pages.page().guide.size).encloses(Rect2(words.position, words.size)), "His words are on the plank from the first frame: %s" % [words.size])
+	# "Tap to continue" has its own row under the words, however long the line and however narrow the plank.
+	var guide: Control = pages.page().guide
+	var was: Vector2 = guide.size
+	for wide: float in [was.x, 420.0]:
+		guide.size.x = wide
+		guide.say("Good morning. I knocked yesterday, but you were asleep. " + "Again. ".repeat(int(wide) % 2 + 3), "calm", {}, true)
+		guide.finish()
+		var tap: Control = guide._more
+		# talk_go_on.gd draws its letters from 6 under its place, their tops a full size above that.
+		var tap_top: float = tap.position.y + 6.0 - tap._font.get_ascent(tap.SIZE)
+		_check(tap.visible and words.position.y + words.size.y <= tap_top and tap.position.y + 14.0 <= guide.custom_minimum_size.y, "Tap to continue is under the words at %d wide: %s over %s" % [wide, words.position.y + words.size.y, tap_top])
+	guide.size = was
+	guide.say(model.guide.text, "calm", {}, true)
 	var next := pages.page().action_button as Button
 	_check(model.pip_name == "" and next.disabled and next.modulate.a == 0.0, "Nothing to press or name before the question")
 	pages.page().guide_tapped.emit()
 	pages.page().guide_tapped.emit()
 	model = pages.model()
 	_check(model.guide.text == "Which?" and model.talk.picked == "" and model.pip_name == "" and not next.disabled and next.modulate.a == 1.0, "The question brings Next, with no pip picked")
+	# A phone's bottom inset takes height from the page: the four names stay whole.
+	app.overlay.offset_bottom -= 50.0
+	for _frame in range(4): await process_frame
+	var list := (pages.page().find_child("WardrobeScroll", true, false) as Control).get_global_rect()
+	for answer: Node in pages.page().answers.get_children():
+		var named: float = (answer.get_global_rect().position.y + answer._name.position.y + answer._name.size.y)
+		_check(named <= list.end.y + 0.5, "%s is whole on a short safe height: %s under %s" % [answer.name, named, list.end.y])
+	app.overlay.offset_bottom += 50.0
 	_press(pages, "Answer_calm")
 	_same(Personality.own(app.saves.data.settings), Personality.CALM, "A tap on a pip is kept at once")
 	_same((pages.page().find_child("WardrobeItemName", true, false) as Label).text, "Calm", "and the big pip is that one")
@@ -154,6 +177,17 @@ func _pages() -> void:
 	model = pages.model()
 	_check(model.action.label == PlayerCopy.WARDROBE_DONE and model.guide.text == "Worn.", "Wear puts it on, and the button is Done")
 	_same(AbilityEquip.equipped(), {"id": "sleep", "level": 1}, "The level to come wears it")
+	_check(_heard(app, Pages.CRASH) and model.guide.after == Pages.CRASH_SECONDS, "Things come down the first time, and Elder lets them")
+	_check(SoundCues.clip(SoundCues.CUES[Pages.CRASH]).get_length() <= Pages.CRASH_SECONDS, "all the way")
+	pages.page().action_pressed.emit("sleep")
+	pages.page().action_pressed.emit("sleep")
+	_check(_heard(app, "ui_ability_equip") and pages.model().guide.after == 0.0, "Off and on again is the plain sound")
+	guide = pages.page().guide
+	guide.say("Waits.", "normal", {}, false, 5.0)
+	guide._process(4.9)
+	_check(guide.words.visible_characters == 0, "Not a letter until then")
+	guide._process(60.0)
+	_check(guide.typed(), "and then the whole line")
 	_check(pages.page().find_child("WardrobeKind_talk", true, false) == null and model.bubble == Personality.CALM, "No Talk chip: the bubble by the pip says how it talks")
 	_press(pages, "WardrobeTalkBubble")
 	_check(pages.model().talking and pages.model().talk.picked == Personality.CALM, "The bubble goes to the question")
@@ -168,12 +202,20 @@ func _pages() -> void:
 	app.queue_free()
 	await process_frame
 
+func _heard(app: App, cue: String) -> bool:
+	var clip := SoundCues.clip(SoundCues.CUES[cue])
+	return (app.soundscape.voices + [app.soundscape.long_voice]).any(func(voice: AudioStreamPlayer) -> bool: return voice.stream == clip)
+
 func _resume() -> void:
 	AbilityState.use_shared(AbilityState.new(directory.path_join("resume.json")))
 	var app := _app()
 	var pages: Pages = await _open(app)
 	pages.page().tab_chosen.emit("abilities")
 	_press(pages, "WardrobeAction")
+	AudioMix.set_volumes(1.0, 0.0, 1.0)
+	_press(pages, "WardrobeAction")
+	_check(pages.model().guide.text == "Worn." and pages.model().guide.after == 0.0, "With the sound off he waits for nothing")
+	AudioMix.set_volumes(1.0, 1.0, 1.0)
 	var saved := app.saves.data.duplicate(true)
 	app.queue_free()
 	await process_frame
@@ -182,6 +224,9 @@ func _resume() -> void:
 	again.first_opening.value = FirstOpening.LEVEL
 	pages = await _open(again)
 	_check(pages != null and pages.model().tab == "abilities", "An app closed on the second page comes back to it")
+	pages.page().action_pressed.emit("sleep")
+	pages.page().action_pressed.emit("sleep")
+	_check(pages.model().guide.text == "Worn." and not _heard(again, Pages.CRASH), "and nothing comes down a second time")
 	_press(pages, "WardrobeBack")
 	_press(pages, "WardrobeBack")
 	for _frame in range(4): await process_frame

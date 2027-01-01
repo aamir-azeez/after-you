@@ -234,11 +234,11 @@ func _ready() -> void:
 	# The list read is throttled across visits, so start from the alerts the
 	# shared client already knows rather than showing every friend as off.
 	if event_client != null and event_client.has_method("hosting_preferences"): _notification_preferences = event_client.hosting_preferences()
-	_render()
 	# Opening the page reads the list as soon as a manual refresh may: hints that
 	# came while it was closed, and the slow timed read, leave it older otherwise.
+	if not overview_host: client.hint(false)
+	_render()
 	if overview_host: return
-	client.hint(false)
 	await _refresh()
 
 func _layout() -> void:
@@ -311,7 +311,13 @@ func _update_countdowns() -> void:
 	for button: Button in _notify_buttons:
 		if is_instance_valid(button): OfflineHold.set_enabled(button,not (not _foreground or acting or event_client == null))
 
+## What an empty list says: it is on its way, or why no read is coming yet (a failed one's line).
+func _waiting_line() -> String:
+	return client.last_error if not client.busy and not client.refresh_due() and not client.last_error.is_empty() else "Refreshing…"
+
+## With no page yet, its line: a page that lands, even with no friends, or a read that fails draws again.
 func _presence_key(page: Dictionary) -> String:
+	if page.is_empty(): return _waiting_line()
 	var values := []
 	for peer: Dictionary in page.get("friends",[]): values.append([peer.player_id,peer.online,peer.join_available])
 	return JSON.stringify(values)
@@ -483,7 +489,7 @@ func _render() -> void:
 		# Incoming requests only; sent ones stay under Friends.
 		for peer: Dictionary in incoming: _friend_row(peer,friend_list)
 		if page.is_empty():
-			_label("Refreshing…",22,friend_list).add_theme_color_override("font_color",MUTED)
+			_label(_waiting_line(),22,friend_list).add_theme_color_override("font_color",MUTED)
 		elif incoming.is_empty():
 			ThemeRules.empty_state(friend_list,"open_a",PlayerCopy.EMPTY_REQUESTS_TITLE,PlayerCopy.EMPTY_REQUESTS_TEXT)
 	else:
@@ -495,7 +501,7 @@ func _render() -> void:
 				_friend_row(peer,friend_list)
 				listed += 1
 		if page.is_empty():
-			_label("Refreshing…",22,friend_list).add_theme_color_override("font_color",MUTED)
+			_label(_waiting_line(),22,friend_list).add_theme_color_override("font_color",MUTED)
 		elif listed == 0:
 			ThemeRules.empty_state(friend_list,"friends",PlayerCopy.EMPTY_FRIENDS_TITLE,PlayerCopy.EMPTY_FRIENDS_TEXT)
 	_room_panel(page,main)

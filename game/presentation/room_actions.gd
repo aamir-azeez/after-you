@@ -79,7 +79,9 @@ const ACTIONS := {
 	"hard_again": {"text": PlayerCopy.HARD_AGAIN, "primary": true, "when": ["hard", "solo"]},
 	# A finished chapter with an ending scene plays it again (presentation/ending_flow.gd).
 	"ending": {"text": PlayerCopy.ENDING_WATCH, "icon": preload("res://assets/ui/play.svg"), "when": ["ending", "!finale_held"]},
-	"new_room": {"text": "New room", "primary": true, "when": ["online"]},
+	# A duel's finished room leads to its duel (result, times, their run) in place of a new room.
+	"duel_result": {"text": PlayerCopy.DUELS_SEE_RESULT, "primary": true, "when": ["duel"]},
+	"new_room": {"text": "New room", "primary": true, "when": ["online", "!duel"]},
 	# A room partner who is not a friend yet: the ordinary friend request
 	# (services/partner_friends.gd), then "Request sent" until they answer.
 	"add_friend": {"text": PlayerCopy.ROOM_ADD_FRIEND, "icon": preload("res://assets/ui/social/plus.svg"), "when": ["online", "partner_addable"]},
@@ -169,13 +171,13 @@ const LAYOUT := {
 	},
 	"complete_panel": {
 		"strip": ["report", "block"],
-		"primary": ["go_on", "hard_again", "new_room"],
+		"primary": ["go_on", "hard_again", "duel_result", "new_room"],
 		"turn": ["ending", "redo_self"],
 		"pair": ["replays", "local_replays", "leaderboard"],
 		"last": ["start_over"],
 	},
 	"complete": {
-		"turn": ["go_on", "hard_again", "ending", "redo_self", "replays", "local_replays", "new_room", "leaderboard", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
+		"turn": ["go_on", "hard_again", "ending", "redo_self", "replays", "local_replays", "duel_result", "new_room", "leaderboard", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
 	},
 }
 

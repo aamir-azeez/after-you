@@ -105,6 +105,30 @@ describe("what RevenueCat purchases count", () => {
     expect(await readBundles("P".repeat(22), vars(), async () => ({ ok: false, reason: "provider_http_500" }))).toEqual({ ok: false, reason: "provider_http_500" });
     expect(await readBundles("P".repeat(22), vars(), async () => ({ ok: true, status: 404, value: null }))).toEqual({ ok: true, purchases: [] });
   });
+
+  it("follows a second page of purchases, a few pages at most, counting a repeated one once", async () => {
+    const asked: string[] = [];
+    const page = (items: unknown[], next: string | null) => ({ ok: true as const, status: 200, value: { object: "list", items, next_page: next } });
+    const two = async (url: string) => {
+      asked.push(url);
+      if (url.includes("environment=sandbox")) return page([], null);
+      return url.includes("starting_after=rc_1") ? page([owned("rc_1"), owned("rc_2")], null)
+        : page([owned("rc_1")], "/v2/projects/x/customers/y/purchases?environment=production&limit=100&starting_after=rc_1");
+    };
+    const read = await readBundles("P".repeat(22), vars(), two);
+    expect(read.ok && read.purchases.map(each => each.id)).toEqual(["rc_1", "rc_2"]);
+    expect(asked).toHaveLength(3);
+    // The next page is asked at the same address, whatever host or path the answer names.
+    expect(asked.filter(url => url.includes("starting_after"))).toEqual([asked[0] + "&starting_after=rc_1"]);
+    asked.length = 0;
+    const endless = async (url: string) => { asked.push(url); return page([], "https://elsewhere.test/v2?starting_after=rc_9"); };
+    expect(await readBundles("P".repeat(22), vars(), endless)).toEqual({ ok: false, reason: "provider_incomplete_list" });
+    expect(asked).toHaveLength(2 * 3);
+    expect(asked.every(url => url.startsWith("https://api.revenuecat.com/v2/projects/"))).toBe(true);
+    // A later page that fails fails the whole read, so a claim never settles part of a list.
+    const broken = async (url: string) => url.includes("starting_after") ? { ok: false as const, reason: "provider_http_500" } : two(url);
+    expect(await readBundles("P".repeat(22), vars(), broken)).toEqual({ ok: false, reason: "provider_http_500" });
+  });
   it("looks a moved purchase up by its Play order, whoever holds it, and acts only on the same purchase refunded", async () => {
     const ask: BundleAsk = { id: "rc_5", bundle: "pinch", order: "GPA.0000-rc_5" };
     const list = (...items: unknown[]) => async () => ({ ok: true as const, status: 200, value: { object: "list", items, next_page: null } });
@@ -365,7 +389,9 @@ describe("bundles through the Worker", () => {
     expect(meter.calls).toEqual(["PLAYERS.authorize", "PLAYERS.pollenBundleClaim"]);
     expect(await bought.json<Reply>()).toEqual({ schema_version: 1, balance: 25200, pending: false, refunded: [],
       credited: [{ bundle: "pouch", pollen: 21000, first_gift: 4200, order: "GPA.0000-rc_10", purchased_at: 1_700_000_000_010, usd_cents: 99 }] });
-    expect(await (await claim(player)).json<Reply>()).toMatchObject({ balance: 25200, credited: [], refunded: [] });
+    // A repeat (the first answer may have been lost) credits nothing and names the pack as paid already.
+    expect(await (await claim(player)).json<Reply>()).toMatchObject({ balance: 25200, credited: [], refunded: [],
+      already: [{ bundle: "pouch", pollen: 21000, first_gift: 4200, order: "GPA.0000-rc_10", purchased_at: 1_700_000_000_010, usd_cents: 99, age_s: expect.any(Number) }] });
     lists[player.player_id] = [owned("rc_10", "prod25def0f41d"), owned("rc_11", "prodd4e2b730e5")];
     expect(await (await claim(player)).json<Reply>()).toMatchObject({ balance: 30200, credited: [{ bundle: "pinch", pollen: 5000, first_gift: 0 }] });
     expect(await wallet(player)).toMatchObject({ balance: 30200, bundles: { first_gift: false, first_gift_percent: 20, spent_usd_cents: 198 } });
@@ -477,7 +503,9 @@ describe("bundles through the Worker", () => {
     lists[first.player_id] = [owned("rc_50", "prodde607106a6")];
     lists[second.player_id] = [owned("rc_50", "prodde607106a6")];
     expect((await (await claim(first)).json<Reply>()).balance).toBe(firstPay("basket"));
-    expect(await (await claim(second)).json<Reply>()).toMatchObject({ balance: 0, credited: [] });
+    const refused = await (await claim(second)).json<Reply>();
+    expect(refused).toMatchObject({ balance: 0, credited: [] });
+    expect(refused).not.toHaveProperty("already");
     expect((await (await claim(first)).json<Reply>()).balance).toBe(firstPay("basket"));
     const rows = await runInDurableObject(env.POLLEN_CLAIMS.getByName(POLLEN_CLAIMS_OBJECT), async (_, state) =>
       state.storage.sql.exec<{ claim_key: string; holder: string }>("SELECT claim_key, holder FROM pollen_claims_held").toArray());

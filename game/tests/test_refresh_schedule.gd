@@ -31,6 +31,7 @@ func _run() -> void:
 	_test_live_hint_and_pace()
 	_test_hint_gap()
 	await _test_manual_gap()
+	_test_waiting_turn_retries_soon()
 	print("REFRESH SCHEDULE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -364,6 +365,47 @@ func _test_manual_gap() -> void:
 	_check(gap.wait_ms(1001) == 4999 and gap.wait_ms(6000) == 0, "A screen's own gap closes 5 s after done")
 	OfflineHold.say_default = Callable()
 	host.free()
+
+
+## A turn whose own send failed is tried again soon although the live connection paces the room calmly, then less often.
+func _test_waiting_turn_retries_soon() -> void:
+	var clock := Schedule.new()
+	var host := Node.new()
+	var script := GDScript.new()
+	script.source_code = "extends Node\nclass Journey extends RefCounted:\n\tvar last_error := \"Synthetic lost send.\"\n\tvar waiting := {\"held\": false, \"body\": {\"idempotency_key\": \"one\"}}\n\tfunc pending() -> Dictionary: return waiting\n\tfunc busy() -> bool: return false\nclass Session extends RefCounted:\n\tfunc busy() -> bool: return false\nvar refresh_schedule\nvar journey := Journey.new()\nvar online_session := Session.new()\n"
+	script.reload()
+	host.set_script(script)
+	host.refresh_schedule = clock
+	var flow := RoomRefreshFlow.new(host)
+	var now := 1000
+	clock.bind("room", now, 60000)
+	flow._retry_waiting_turn("room", now)
+	_check(clock.next_due_ms() == now + Schedule.FAILURE_DELAYS_MS[0], "The waiting turn is due in %d ms, not at the calm poll (%d)" % [Schedule.FAILURE_DELAYS_MS[0], clock.next_due_ms() - now])
+	now = clock.next_due_ms()
+	var token: Dictionary = clock.begin_if_due(now, true, false)
+	clock.complete(token, now, false)
+	_check(clock.next_due_ms() == now + Schedule.FAILURE_DELAYS_MS[1], "A retry that fails waits longer")
+	flow._retry_waiting_turn("room", now + 1)
+	_check(clock.next_due_ms() == now + Schedule.FAILURE_DELAYS_MS[1], "The same waiting turn is never pulled forward twice")
+	# A held turn and a room with nothing waiting keep the calm pace.
+	for waiting: Dictionary in [{"held": true, "body": {"idempotency_key": "two"}}, {}]:
+		clock.bind("calm %d" % waiting.size(), now, 60000)
+		host.journey.waiting = waiting
+		flow._retry_waiting_turn("calm", now)
+		_check(clock.next_due_ms() == now + 60000, "Nothing to send keeps the calm poll")
+	host.free()
+	# A rate limited turn waits as long as the server said.
+	var limited := Node.new()
+	var limited_script := GDScript.new()
+	limited_script.source_code = script.source_code.replace("\tfunc busy() -> bool: return false\nclass Session", "\tfunc busy() -> bool: return false\n\tfunc last_refresh_result() -> Dictionary: return {\"retry_after_ms\": 60000}\nclass Session")
+	limited_script.reload()
+	limited.set_script(limited_script)
+	var paced := Schedule.new()
+	limited.refresh_schedule = paced
+	paced.bind("room", 1000, 60000)
+	RoomRefreshFlow.new(limited)._retry_waiting_turn("room", 1000)
+	_check(paced.next_due_ms() == 61000, "A turn answered 429 waits the Retry-After (%d)" % (paced.next_due_ms() - 1000))
+	limited.free()
 
 
 func _gap_host_script() -> GDScript:

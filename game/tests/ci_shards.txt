@@ -125,6 +125,7 @@ ending_play_3 3
 ending_play_4 3
 ending_reach 2
 ending_scenes 3
+ending_talk_views skip only with the story on; story_films runs it
 ending_way 1
 energy_meter_arrival 2
 error_messages 1
@@ -317,6 +318,7 @@ online_robust 1
 online_scenarios 2
 online_scenarios_edges 3
 online_scenarios_edges_2 3
+online_scenarios_fixes 3
 online_scenarios_leaves 3
 online_scenarios_more 1
 online_scenarios_restarts 3
@@ -684,6 +686,7 @@ wheel_car_coplanar 1
 wheel_tip 1
 when_label 2
 whistle_call 2
+word_files 1
 worker_quit 2
 world_cover 3
 world_fingerprint 2

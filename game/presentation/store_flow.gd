@@ -528,8 +528,10 @@ func _start_restore_sync() -> void:
 func _finish_restore_sync(succeeded: bool) -> void:
 	restore_sync_request = ""
 	if not succeeded: return
-	host.saves.update_values({}, [RESTORE_SYNC_KEY])
 	var pollen: Variant = host.get("pollen_client")
+	# The claim is owed from here until the server answers it; only then is the mark safe to drop.
+	if pollen is RefCounted: pollen.owe_bundle_claim()
+	host.saves.update_values({}, [RESTORE_SYNC_KEY])
 	if pollen is RefCounted: await pollen.after_restore(host.purchases.has_entitlement())
 
 func purchase_completed(id: String, operation: String, payload: Dictionary) -> void:

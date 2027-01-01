@@ -72,6 +72,8 @@ const ABILITY_SET_HEADER := "X-AfterYou-Ability-Set: %d" % AbilityCatalog.BACK_I
 ## turn, and hands the `typed_chat` beside the reply to TypedChat.
 const TypedChat = preload("res://services/typed_chat.gd")
 const TypedChatKeep = preload("res://services/typed_chat_keep.gd")
+## The code of a reply that carries none of the server's own.
+const NO_CODE := "connection_interrupted"
 static var typed_chat_supported := false
 var base_url := ""
 var player_id := ""
@@ -243,7 +245,12 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 		var pollen: Variant = JSON.parse_string(pollen_line)
 		if pollen is Dictionary: payload["pollen"] = pollen
 	var server_error: Variant=payload.get("error",{})
-	var code := str(server_error.get("code","connection_interrupted")) if server_error is Dictionary else "connection_interrupted"
+	var said: Variant = server_error.get("code") if server_error is Dictionary else null
+	var code: String = said if said is String and not said.is_empty() else NO_CODE
+	# Only an answer carrying one of our codes is the server refusing. A 4xx page of a firewall's or proxy's own says
+	# nothing about what was asked: it reads as no answer, so every caller tries again as after a lost connection.
+	# A timeout and a rate limit keep their number: neither refuses for good, and callers back off on it.
+	if code == NO_CODE and status >= 400 and status < 500 and status not in [408, 429]: status = 0
 	# A route refusing this build as too old: the app asks /v1/app-status again.
 	if status==426 and code=="client_update_required": update_required.emit()
 	if status==403 and code=="platform_required": platform_required.emit()
@@ -458,6 +465,8 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	# Redo version 2: start over requests (Home and the room) and Play my turn again (replace_open).
 	# A server that reads it says redo_extras_version 1; an older one leaves every reply as before.
 	if path == "/v1/room-inbox" or (method == HTTPClient.METHOD_GET and (path == "/v2/capabilities" or (path.begins_with("/v2/rooms/") and (path.count("/") == 3 or (path.count("/") == 4 and path.ends_with("/redo")))))): headers.append("X-AfterYou-Redo-Extras: 1")
+	# A redo ask or agreement may then be refused as turn_not_replayable; an older server says room_history_full.
+	if method == HTTPClient.METHOD_POST and path.begins_with("/v2/rooms/") and path.count("/") == 4 and (path.ends_with("/redo") or path.ends_with("/fork")): headers.append("X-AfterYou-Redo-Refusals: 1")
 	# The friends list may then include the player's short name (friend_alias).
 	if method == HTTPClient.METHOD_GET and path == "/v1/friends": headers.append("X-AfterYou-Friends: 2")
 	# This build picks and shows usernames (services/usernames.gd): the capability, and every

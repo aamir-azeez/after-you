@@ -271,8 +271,11 @@ func _load(force: bool) -> void:
 	var answer: Dictionary = await client.read(ref, force)
 	if not _alive or mine != _generation or answer.get("stale", false): return
 	if answer.get("ok", false):
-		_profile = answer.profile
+		_profile = (answer.profile as Dictionary).duplicate()
 		_state = "ready"
+		# The server has no name to send for a player who never chose one: your own page keeps the name this phone
+		# shows you everywhere (services/display_names.gd own_shown).
+		if str(_profile.get("name", "")).is_empty() and not kept.is_empty(): _profile.name = kept.get("name", "")
 	elif kept.is_empty():
 		_state = "missing" if answer.get("missing", false) else "failed"
 	_render()
@@ -313,6 +316,10 @@ func hold_modal(modal: Control) -> void:
 	_modal = modal
 
 ## The name again, once a report from this page may have hidden it.
+## The owner's friend actions changed after the page opened.
+func refresh_actions() -> void:
+	_render()
+
 func refresh_name() -> void:
 	if is_instance_valid(_title): _title.text = _shown_name()
 
@@ -536,10 +543,11 @@ func _tab_button(words: String, icon: Texture2D, key: String) -> Button:
 	button.custom_minimum_size = Vector2(0, 46)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(func() -> void: _choose(key))
+	button.pressed.connect(func() -> void: show_tab(key))
 	return button
 
-func _choose(key: String) -> void:
+## GENERAL or OUTFIT.
+func show_tab(key: String) -> void:
 	if key == _tab: return
 	_tab = key
 	_render()

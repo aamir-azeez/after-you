@@ -79,6 +79,11 @@ export function recordRunReactions(storage: DurableObjectStorage, turnId: string
   tables.delete(storage);
 }
 
+/** The track kept under `from` again under `to`, the same turn on a new branch (room.ts copyTurns). The caller owns the transaction. */
+export function copyRunReactions(storage: DurableObjectStorage, from: string, to: string): void {
+  if (present(storage)) storage.sql.exec("INSERT INTO run_reactions SELECT ?,recording_hash,player_id,track FROM run_reactions WHERE turn_id=?", to, from);
+}
+
 /** Every turn's track (the end reactions list), faces as end-reactions.ts shownFace gives them for `packs`. A room without the table reads no rows. */
 export function runReactionsView(storage: DurableObjectStorage, packs: FaceVersion = FACE_SINGLES_VERSION): RunReactionsView {
   const tracks: Record<string, RunReaction[]> = {};

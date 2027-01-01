@@ -617,7 +617,7 @@ func _open_card(entry: Dictionary, upgrade: bool) -> void:
 		short_card.set_meta(&"short_for", id)
 		_sheet = weakref(short_card)
 		return
-	var spec := {"id": id, "item_name": str(entry.name), "cost": price, "balance": balance, "opener": opener, "currency": str(entry.currency), "outfit": entry.get("outfit", {}),
+	var spec := {"id": id, "note": Sheets.note_of(str(entry.get("slot", ""))), "item_name": str(entry.name), "cost": price, "balance": balance, "opener": opener, "currency": str(entry.currency), "outfit": entry.get("outfit", {}),
 		"buy": func() -> void: await confirm_buy(id, price, "set" if bool(entry.get("set", false)) else "item")}
 	# The cost row starts its line.
 	if bool(entry.get("set", false)): spec["row"] = _capitalised(str(entry.name))
@@ -874,7 +874,7 @@ func model() -> Dictionary:
 		"bubble": Personality.own(settings) if talk_on and _view_mode == "you" else "",
 		"sets": sets, "fruits_blocked": fruits_on and _fruit_balance() < 0,
 		"more": more, "selected": selected, "view": _view_mode, "preview": _preview(Outfit.from(preview), picked), "preview_face": face, "featured": featured, "items": items,
-		"reaction_entries": reaction_entries, "reactions": {"slots": slots, "open": ReactionSlots.open_count(view), "unlock": unlock, "faces": faces, "selected": selected,
+		"reaction_entries": reaction_entries, "reactions": {"slots": slots, "open": ReactionSlots.open_count(view), "shown": ReactionSlots.shown_count(view), "unlock": unlock, "faces": faces, "selected": selected,
 			"swapping": _swapping and source == "reactions", "shop": selling, "color": "mint" if _view_mode == "friend" else "peach"} if reacting_on else {}}
 	if talking: made.merge(_talk_model(), true)
 	return made

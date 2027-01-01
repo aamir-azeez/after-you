@@ -68,6 +68,7 @@ func _run() -> void:
 	_core_flat_checkpoints()
 	var played := await _room_plays_through()
 	if not played.is_empty(): await _reinstall_recovers(played)
+	await _redo_keeps_earlier_turns()
 	_four_stages()
 	_wipe()
 	print("OPEN TURN FINGERPRINTS: %d checks, %d failures" % [checks, failures])
@@ -112,6 +113,35 @@ func _play_turn(phone: Phone, steps: Array, last: bool) -> Dictionary:
 	elif not sim.complete: return {}
 	return JSON.parse_string(JSON.stringify(sim.export_recording()))
 
+## An agreed redo of turn 3: both phones take the room back at turn 3 with turns 1 and 2 kept, the friend plays their turn
+## again over them and the asker's turn 4 comes back after it.
+func _redo_keeps_earlier_turns() -> void:
+	_wipe()
+	var server := Server.new(TIDE, ROOM, HOST, GUEST)
+	var phones := {HOST: Phone.new(HOST, server, ROOT), GUEST: Phone.new(GUEST, server, ROOT)}
+	for phone: Phone in phones.values(): await _opened(phone)
+	for turn in range(1, 4): _check(await _pass(server, phones, turn), "Turn %d is played before the redo" % turn)
+	var kept: Array = server.stage.slice(0, 2).map(func(item: Dictionary) -> String: return item.hash)
+	server.take_back_latest()
+	for phone: Phone in phones.values():
+		_check(await phone.coordinator.refresh(), "The redone room is taken by each phone (%s)" % phone.coordinator.last_code)
+		var open: Dictionary = phone.coordinator.snapshot().open_turns
+		_check(int(open.turn) == 3 and open.turn_hashes == kept, "The room stands at turn 3 with turns 1 and 2 kept: %s" % str(open.turn))
+	_check(phones[server._player_of(3)].coordinator.my_turn() and not phones[server._player_of(4)].coordinator.my_turn(), "The friend plays their turn again, the asker waits")
+	_check(await _pass(server, phones, 3, WAIT * 2), "The friend's turn is played again over the kept turns")
+	_check(phones[server._player_of(4)].coordinator.my_turn() and server.stage.size() == 3 and server.stage.slice(0, 2).map(func(item: Dictionary) -> String: return item.hash) == kept, "Then the asker's turn comes back")
+	_check(await _pass(server, phones, 4), "And it plays")
+
+func _opened(phone: Phone) -> void:
+	_check(phone.coordinator.bind_room(ROOM) and await phone.coordinator.refresh(), "Each phone opens the room (%s)" % phone.coordinator.last_code)
+
+## `turn` passes after standing `wait` ticks, and the other phone takes it.
+func _pass(server: RefCounted, phones: Dictionary, turn: int, wait: int = WAIT) -> bool:
+	var mover: Phone = phones[server._player_of(turn)]
+	var recording := _play_turn(mover, [["wait", wait]], false)
+	if recording.is_empty() or not await mover.coordinator.commit(recording): return false
+	return await phones[server._player_of(turn + 1)].coordinator.refresh()
+
 func _room_plays_through() -> Dictionary:
 	MemoryTrace.clear()
 	KnownCheckpoints.clear()
@@ -144,7 +174,7 @@ func _room_plays_through() -> Dictionary:
 			played_turns += 1
 	_check(played_turns == 2 * (2 * ROUNDS + 1), "Both stages play %d turns each with fingerprints from the server" % (2 * ROUNDS + 1))
 	_check(check_costs.all(func(cost: int) -> bool: return cost <= 1), "Each phone checks the partner's turn by simulating that turn alone, at every turn of both stages: %s" % str(check_costs))
-	_check(server.full_after_turn.all(func(count: int) -> bool: return count <= 2), "The server holds at most the newest and a closing turn in full: %s" % str(server.full_after_turn))
+	_check(server.full_after_turn.all(func(count: int) -> bool: return count <= 2), "The server holds at most two turns in full: %s" % str(server.full_after_turn))
 	var done: bool = phones[HOST].coordinator.chapter_complete() and phones[GUEST].coordinator.chapter_complete()
 	_check(done, "The room finishes on both phones")
 	# A poll after the end acknowledges the final turn: the server keeps no turn in full.

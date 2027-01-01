@@ -88,6 +88,8 @@ func _run() -> void:
 	await _lost_ack_and_exact_retry()
 	await _second_turn_and_fork()
 	await _errors_and_drafts()
+	await _stale_turn_goes_to_the_live_room()
+	await _turns_held_for_a_foreign_page()
 	await _guest_join_during_first_turn()
 	await _identity_boundaries()
 	await _refresh_scheduling()
@@ -414,6 +416,44 @@ func _switch(boundary: Boundary, coordinator, player: String) -> void:
 	coordinator.invalidate_identity()
 	_check(coordinator.bind_room(ROOM), "Fresh binding uses a distinct owner cache")
 
+## Check again, or any other read of the room.
+func _read_again(coordinator, read: String) -> bool:
+	if read == "check again": return await coordinator.reconcile()
+	return await coordinator.refresh()
+
+## A turn sent after the room moved on (the friend agreed to a redo, say) is refused and never lands. Check again's missing
+## receipt says nothing about the room: the room is read, the turn is kept as a rehearsal and the live room opens.
+func _stale_turn_goes_to_the_live_room() -> void:
+	var Copy: Script = Coordinator.PlayerCopy
+	for read: String in ["check again", "room read"]:
+		var boundary := Boundary.new()
+		var coordinator = await _open(boundary)
+		boundary.responses.append(_error(409, "stale_revision"))
+		_check(not await coordinator.commit(fixtures["relay-a"]) and coordinator.pending().held, "The stale turn is refused")
+		# The line drops: nothing is settled and the room is not called gone.
+		if read == "check again": boundary.responses.append(_error(404, "operation_not_found"))
+		boundary.responses.append(_error(0, "connection_interrupted"))
+		_check(not await _read_again(coordinator, read) and coordinator.pending().held and coordinator.last_error != Copy.RELAY_ROOM_COORDINATOR_DEB2573FA986, "A dropped line keeps the turn held (%s)" % read)
+		if read == "check again": boundary.responses.append(_error(404, "operation_not_found"))
+		boundary.responses.append(_ok(_snapshot(HOST, 0, 0, 3, 1)))
+		_check(await _read_again(coordinator, read), "The live room is read (%s: %s)" % [read, coordinator.last_error])
+		_check(coordinator.pending().is_empty() and coordinator.last_error.is_empty() and not coordinator.room_gone() and int(coordinator.snapshot().branch) == 1, "The room goes on as it is now (%s)" % read)
+		_check(coordinator.held_drafts().size() == 1 and Canonical.same(coordinator.held_drafts()[0].recording, fixtures["relay-a"]), "The turn is kept as a rehearsal (%s)" % read)
+		_check(coordinator.take_note() == Copy.ROOM_TURN_KEPT and coordinator.take_note().is_empty(), "The player hears so once (%s)" % read)
+	# A turn refused while the room still waits for it stays held, with the server's reason.
+	var boundary := Boundary.new()
+	var coordinator = await _open(boundary)
+	boundary.responses.append(_error(422, "client_update_required"))
+	_check(not await coordinator.commit(fixtures["relay-a"]) and coordinator.pending().held, "A refused turn is held")
+	var reason: String = coordinator.last_error
+	boundary.responses.append(_error(404, "operation_not_found"))
+	boundary.responses.append(_ok(coordinator.snapshot()))
+	_check(not await coordinator.reconcile() and coordinator.pending().held and coordinator.last_error == reason and coordinator.take_note().is_empty(), "Its reason stands when the room has not moved: %s" % coordinator.last_error)
+	# The room really is gone.
+	boundary.responses.append(_error(404, "operation_not_found"))
+	boundary.responses.append(_error(404, "room_not_found"))
+	_check(not await coordinator.reconcile() and coordinator.room_gone() and coordinator.pending().is_empty(), "A gone room is still said to be gone")
+
 func _errors_and_drafts() -> void:
 	var boundary := Boundary.new()
 	var coordinator = await _open(boundary)
@@ -534,6 +574,21 @@ func _terminal_room_refresh() -> void:
 			_check(not await coordinator.refresh() and coordinator.my_turn(), "Fresh transient failure preserves cached offline rehearsal: %d" % transient)
 		boundary.responses.append(_error(404, "pair_not_found"))
 		_check((await coordinator.fetch_pair("p0-0")).is_empty() and coordinator.my_turn(), "Missing historical pair does not hold the active room")
+
+## 0.9.0 held a turn for good on any 4xx, a firewall's own page too; after the update such a turn is sent again.
+## A turn the server itself refused stays held.
+func _turns_held_for_a_foreign_page() -> void:
+	var limited := Boundary.new()
+	var waiting = await _open(limited)
+	limited.responses.append({"ok": false, "status": 429, "code": "rate_limited", "retry_after_ms": 60000, "data": {}})
+	_check(not await waiting.commit(fixtures["relay-a"]) and waiting.last_refresh_result().get("retry_after_ms") == 60000, "A rate limited turn keeps the server's wait for its retry")
+	for code: String in ["connection_interrupted", "client_update_required"]:
+		var boundary := Boundary.new()
+		var coordinator = await _open(boundary)
+		boundary.responses.append(_error(403, code))
+		_check(not await coordinator.commit(fixtures["relay-a"]) and coordinator.pending().held, "The old phone holds the turn (%s)" % code)
+		var foreign := code == "connection_interrupted"
+		_check(coordinator.bind_room(ROOM) and coordinator.pending().held != foreign, "Reading the journal %s it (%s)" % ["frees" if foreign else "keeps", code])
 
 func _terminal_room_pending() -> void:
 	var boundary := Boundary.new()

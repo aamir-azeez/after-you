@@ -77,6 +77,8 @@ func _level(reduced: bool) -> void:
 	var stood := [camera.transform, camera.size]
 	_check(talk.talking() and str(talk.run.line().get("id", "")) == "open.0", "It opens with its talk")
 	_check(not EndingPlayer.go_on(screen.world, GOES_ON), "With no view kept, a film that goes on from one is played")
+	_out_from_a_kept_view(screen, talk)
+	_from_behind_a_far_aim(screen, talk)
 	var kept := Camera3D.new()
 	screen.world.add_child(kept)
 	kept.set_meta("lens", kept)
@@ -144,9 +146,115 @@ func _level(reduced: bool) -> void:
 	_check(flow.playing() and screen.world.actors.p0.hurrahing() and screen.world.actors.p1.hurrahing(), "Skipped, the scene goes on with what comes after it")
 	_film_until(flow, func() -> bool: return false)
 	_check(over == [true] and screen.mode == "complete" and camera.current and talk.due("done"), "It ends once, with the closing talk still to come")
+	# Report closed over the pause of a talk in the scene: the room is drawn again, and the held scene is not left behind.
+	screen.mode = "complete"
+	_check(flow.play(func() -> void: pass), "The ending plays again")
+	_film_until(flow, func() -> bool: return talk.talking())
+	screen._pause()
+	screen._close_report()
+	_check(not talk.talking() and not flow.playing(), "Nothing is left waiting behind the closed report")
 	root.remove_child(screen)
 	screen.free()
 	await process_frame
+
+## A film left its view where no pip is; somebody there points at one (talk_shot.gd _out_to()).
+func _out_from_a_kept_view(screen: Node, talk: RefCounted) -> void:
+	var shot: Node = talk.shot
+	var pip: Node3D = screen.world.actors.p0
+	var elder: Node3D = screen.world.talkers.elder
+	var still := Camera3D.new()
+	screen.world.add_child(still)
+	still.global_transform = screen.world.camera.global_transform
+	still.projection = Camera3D.PROJECTION_ORTHOGONAL
+	still.size = 2.5
+	still.global_position += still.global_basis.x * 14.0
+	still.current = true
+	var whole := func(view: Dictionary) -> bool: return [pip, elder].all(func(each: Node3D) -> bool: return Rect2(-1, -1, 2, 2).encloses(shot._on_screen(view, each.global_position, 1.0, shot._aspect())))
+	_check(not whole.call(shot._lens.of_ortho(still)), "The view a film left shows neither")
+	shot.aim_at([{"id": "elder", "ids": ["p0"], "each": [pip.global_position]}], {"elder": elder})
+	shot.speak("elder", false, "p0")
+	_check(shot._lens.current and whole.call(shot._view), "An action aimed at a pip it leaves out takes the view out to both")
+	shot.aim_at([], {})
+	shot.speak("elder", false, "p0")
+	for _step in 40:
+		shot._process(0.1)
+		shot._lens._process(0.1)
+	_check(still.current, "and the next line has the film's view again")
+	screen.world.camera.current = true
+	shot._lens.current = true
+	still.free()
+
+## Somebody aims at a pip far off, over a view a film left and in the middle of play: seen from just behind and above them,
+## big in front, pointing right at the pip (talk_shot.gd _from_behind()).
+func _from_behind_a_far_aim(screen: Node, talk: RefCounted) -> void:
+	_check(["claw_snap", "claw_shake"].all(func(action: String) -> bool: return TalkActions.row("crab", action).get("behind", false)), "The crab's claw at somebody far off is seen from behind it")
+	var shot: Node = talk.shot
+	var pip: Node3D = screen.world.actors.p0
+	var elder: Node3D = screen.world.talkers.elder
+	var stood := pip.global_position
+	# Past the level's edge, where nothing stands between.
+	pip.global_position = elder.global_position + Vector3(0, 0, 14.0)
+	var still := Camera3D.new()
+	screen.world.add_child(still)
+	still.global_transform = screen.world.camera.global_transform
+	still.projection = Camera3D.PROJECTION_ORTHOGONAL
+	still.size = 2.5
+	for filmed: bool in [true, false]:
+		var where := "Over a film's view" if filmed else "In play"
+		if filmed: still.current = true
+		else:
+			screen.world.camera.current = true
+			shot._lens.current = true
+		var before: Dictionary = shot._view
+		shot.aim_at([{"id": "elder", "behind": true, "ids": ["p0"], "each": [pip.global_position]}], {"elder": elder})
+		shot.speak("elder", not filmed, "p0")
+		var view: Dictionary = shot._view
+		var eye: Vector3 = shot._lens.stands(view)
+		var line := pip.global_position - elder.global_position
+		var behind := (eye - elder.global_position).dot(line.normalized())
+		_check(behind < -1.0 and behind > -8.0 and eye.y > elder.global_position.y + float(shot._tall("elder")), "%s: the camera is just behind and above who aims (%.1f m, %.1f up)" % [where, -behind, eye.y - elder.global_position.y])
+		var near: Rect2 = shot._on_screen(view, elder.global_position, shot._tall("elder"), shot._aspect())
+		var far_: Rect2 = shot._on_screen(view, pip.global_position, 1.0, shot._aspect())
+		_check(Rect2(-1, -1, 2, 2).encloses(near) and Rect2(-1, -1, 2, 2).encloses(far_) and near.size.y > far_.size.y * 2.0 and not near.intersects(far_), "%s: big in front, the pip whole beyond (%s, %s)" % [where, near, far_])
+		_check(shot.aimed_at(elder.global_position, pip.global_position) == pip.global_position, "%s: and it points right at the pip" % where)
+		shot.aim_at([], {})
+		shot.speak("elder", false, "p0")
+		for _step in 40:
+			shot._process(0.1)
+			shot._lens._process(0.1)
+		_check(still.current if filmed else shot._view != view, "%s: the next line has its own view again (%s)" % [where, before.is_empty()])
+	_parts_two(screen, shot)
+	# An action that does not ask for it keeps the views there were.
+	screen.world.camera.current = true
+	shot._lens.current = true
+	shot.aim_at([{"id": "elder", "ids": ["p0"], "each": [pip.global_position]}], {"elder": elder})
+	shot.speak("elder", false, "p0")
+	_check(shot._behind_view.is_empty(), "Only an action that asks for it is seen from behind")
+	shot.aim_at([], {})
+	screen.world.camera.current = true
+	shot._lens.current = true
+	pip.global_position = stood
+	still.free()
+
+## Two aimed at with one behind the other: one steps aside, so both are seen, and goes back after the talk.
+func _parts_two(screen: Node, shot: Node) -> void:
+	var at: Vector3 = screen.world.actor_targets.p0
+	var doer := "elder"
+	var from: Vector3 = screen.world.talkers.elder.global_position
+	var line := Vector3(at.x - from.x, 0.0, at.z - from.z).normalized()
+	var stood: Dictionary = screen.world.actor_targets.duplicate()
+	var pips := [screen.world.actors.p0.position, screen.world.actors.p1.position]
+	screen.world.actors.p1.position = at + line * 0.8
+	screen.world.actor_targets.p1 = screen.world.actors.p1.position
+	shot._part(doer, ["p0", "p1"])
+	var across := line.cross(Vector3.UP)
+	_check(absf((shot._spot("p1") - shot._spot("p0")).dot(across)) > shot.PART * 0.7, "One hidden behind the other steps aside (%s, %s)" % [shot._spot("p0"), shot._spot("p1")])
+	_check(shot._homes.has("p0") or shot._homes.has("p1"), "and goes back after the talk")
+	shot._walks.clear()
+	shot._homes.clear()
+	screen.world.actor_targets.merge(stood, true)
+	screen.world.actors.p0.position = pips[0]
+	screen.world.actors.p1.position = pips[1]
 
 ## Asks for a sound picture as a talk's line does: [whether it is being heard].
 func _sound_picture(screen: Node) -> Array:

@@ -56,7 +56,10 @@ class Server extends Node:
 	var keyed: Dictionary = {}
 	var calls: Array = []
 	var lose_next_reply := false
+	var lose_accepts := 0
 	var hold_reads := false
+	## A server from before DELETE .../waiting.
+	var older := false
 	var counter := 0
 	signal released
 
@@ -101,6 +104,9 @@ class Server extends Node:
 				await released
 			return snapshot
 		if method == HTTPClient.METHOD_POST and path.ends_with("/accept"):
+			if lose_accepts > 0:
+				lose_accepts -= 1
+				return {"ok": false, "status": 0, "code": "connection_interrupted", "retryable": true}
 			return _ok(mode)
 		if method == HTTPClient.METHOD_POST:
 			var key := str(body.idempotency_key)
@@ -115,13 +121,16 @@ class Server extends Node:
 			return answer
 		# DELETE
 		var entry_id: String = parts[4]
+		if older and path.ends_with("/waiting"): return {"ok": false, "status": 404, "code": "not_found", "retryable": false}
 		for item: Dictionary in queues[mode]:
 			if item.entry_id == entry_id:
+				# A matched entry is a game now: a leave changes nothing and it stays listed (backend queue/match-queue.ts).
+				if item.state == "matched" and path.ends_with("/waiting"): return _ok(mode, {"refunded": false})
 				queues[mode].erase(item)
 				var refunded: bool = item.state in ["waiting", "paused"]
 				if refunded: energy = mini(energy + 1, top)
 				return _ok(mode, {"refunded": refunded})
-		return {"ok": false, "status": 404, "code": "not_found", "retryable": false}
+		return {"ok": false, "status": 404, "code": "queue_entry_not_found", "retryable": false}
 
 	func _join(mode: String, body: Dictionary) -> Dictionary:
 		var levels: Array = body.levels
@@ -174,6 +183,8 @@ func _run() -> void:
 	await _sprout()
 	await _out_of_order()
 	await _expiry_and_match()
+	await _matched_before_save()
+	await _older_server()
 	await _pick()
 	await _duels_screen()
 	await _chip_dots()
@@ -351,6 +362,52 @@ func _expiry_and_match() -> void:
 	_check(client.announce("friend").is_empty(), "Match found shows once per match")
 	await client.read("friend")
 	_check(client.announce("friend").is_empty(), "A read again does not bring it back")
+	server.queue_free()
+
+## A match made while Levels was open: Save levels takes no second sprout and joins no second queue.
+## Accept is sent again when its request drops, so the tap counts.
+func _matched_before_save() -> void:
+	_forget_seen()
+	var server := Server.new()
+	root.add_child(server)
+	_store(server)
+	var client := QueueClient.new(server, ME)
+	client.set("accept_waits", [0.0, 0.0])
+	await client.join("friend", ["a"])
+	var id: String = client.entries("friend")[0].entry_id
+	server.match_first("friend")
+	var energy := server.energy
+	server.calls.clear()
+	var answer: Dictionary = await client.replace("friend", id, ["b"])
+	_check(answer.ok and answer.get("matched", false), "Save levels on a matched queue says it is matched (%s)" % [answer])
+	_check(server.energy == energy and not server.calls.any(func(call: Dictionary) -> bool: return call.method == HTTPClient.METHOD_POST), "No second sprout is spent and no second queue joined")
+	_check(not client.announce("friend").is_empty(), "The match is there to open")
+	server.calls.clear()
+	server.lose_accepts = 1
+	await client.accept("Rq1")
+	await _frames(20)
+	var accepts := server.calls.filter(func(call: Dictionary) -> bool: return call.path.ends_with("/accept"))
+	_check(accepts.size() == 2, "A dropped Accept goes again, and stops once taken (%d)" % accepts.size())
+	server.queue_free()
+
+## An older server answers /waiting with a plain 404: the queue is still there, so Save levels joins nothing.
+func _older_server() -> void:
+	_forget_seen()
+	var server := Server.new()
+	root.add_child(server)
+	_store(server)
+	var client := QueueClient.new(server, ME)
+	await client.join("friend", ["a"])
+	var id: String = client.entries("friend")[0].entry_id
+	server.older = true
+	var energy := server.energy
+	server.calls.clear()
+	var answer: Dictionary = await client.replace("friend", id, ["b"])
+	_check(not answer.ok and client.entries("friend").size() == 1 and client.entries("friend")[0].entry_id == id, "A plain 404 leaves the queue as it was (%s)" % [answer])
+	_check(server.energy == energy and not server.calls.any(func(call: Dictionary) -> bool: return call.method == HTTPClient.METHOD_POST), "And no second queue takes a second sprout")
+	server.older = false
+	server.queues.friend.clear()
+	_check((await client.leave("friend", id, true)).ok and client.entries("friend").is_empty(), "The queue's own not found counts as left")
 	server.queue_free()
 
 func _locked_items(open: int, locked: int) -> Array[Dictionary]:

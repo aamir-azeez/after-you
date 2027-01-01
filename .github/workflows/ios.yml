@@ -62,6 +62,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check the level words tool on this machine, with made-up words
+        run: python3 scripts/test_level_words.py
+
       - name: Select the pinned Xcode
         run: |
           set -euo pipefail
@@ -374,8 +377,9 @@ jobs:
   # never uses the signing key. Repository secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID,
   # ASC_KEY_P8_BASE64 (team key with the Admin role, for cloud-managed signing). Optional:
   # IOS_APP_CONFIG_BASE64 (store mode and RevenueCat key) and
-  # IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 (push). Start a new run for every upload; a re-run
-  # keeps the run number, so App Store Connect would refuse the repeated build number.
+  # IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 (push). Needed once the story is on: LEVEL_WORDS_KEY.
+  # Start a new run for every upload; a re-run keeps the run number, so App Store Connect would
+  # refuse the repeated build number.
   # ---------------------------------------------------------------------------------------
   testflight:
     name: Signed build and TestFlight upload
@@ -396,6 +400,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+
+      # The words of the levels are private: a sealed file in the repo, opened for this job only
+      # (scripts/level_words.py). They go in here, before the plugin's long build, so a build that
+      # would go without them stops at once. No other job may have them: those upload their project.
+      - name: Put the level words into the game
+        env:
+          LEVEL_WORDS_KEY: ${{ secrets.LEVEL_WORDS_KEY }}
+        run: python3 scripts/level_words.py install --from .github/level-words.bin
 
       - name: Select the pinned Xcode
         run: sudo xcode-select --switch "$XCODE_APP" && xcodebuild -version
@@ -553,6 +565,9 @@ jobs:
           [ "$(ent get-task-allow)" != "true" ] || { echo "::error::A distribution build must not allow debugging"; fail=1; }
           exit $fail
 
+      - name: Check that the app has its level words
+        run: python3 scripts/level_words.py verify "$RUNNER_TEMP/ipa/$EXPORT_NAME.ipa"
+
       - name: Upload to App Store Connect
         timeout-minutes: 30
         run: |
@@ -572,9 +587,11 @@ jobs:
           fi
           echo "Uploaded $IOS_SHORT_VERSION ($IOS_BUILD_NUMBER); App Store Connect processes it before TestFlight shows it."
 
-      - name: Remove the App Store Connect key
+      - name: Remove the App Store Connect key and the level words
         if: always()
-        run: rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/ipa-check" "$RUNNER_TEMP/entitlements.plist"
+        run: |
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/ipa-check" "$RUNNER_TEMP/entitlements.plist"
+          python3 scripts/level_words.py remove
 
       - name: Upload signing logs
         if: always()

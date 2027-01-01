@@ -24,6 +24,13 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const ScreenSizes = preload("res://tests/test_screen_sizes.gd")
+const LevelAccount = preload("res://presentation/level_account.gd")
+const LevelTalk = preload("res://presentation/level_talk.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
+const WardrobeClient = preload("res://services/wardrobe_client.gd")
+const Wardrobe = preload("res://services/wardrobe.gd")
+const StampBook = preload("res://services/stamp_book.gd")
+const Index = preload("res://content/chapters/index.gd")
 const SETTINGS := {"haptics": false, "reduced_motion": true, "assistance": false, "left_handed": false}
 const STAGE_ONE := ["relay-a", "relay-b", "relay-c"]
 const STAGE_TWO := ["garden-a", "garden-b", "garden-c"]
@@ -62,6 +69,7 @@ func _run() -> void:
 	_lines()
 	await _cards()
 	await _stays_here()
+	await _opened_as_home()
 	SoloBests.use_path(SoloBests.PATH)
 	Runs.use_path(Runs.PATH)
 	for name: String in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder.path_join(name))
@@ -226,6 +234,103 @@ func _stays_here() -> void:
 	_check(not BackupPlan.FIXED.has(SoloBests.PATH.get_file()), "and the backup list leaves the file out")
 	host.queue_free()
 	api.queue_free()
+	await _settle()
+	while Reaper.pending_count() > 0: await process_frame
+
+## What Main is to a level it is opening: who plays, and the way to the server.
+class Opener extends Node:
+	var api := RoomsApi.new()
+	var identity_data := {}
+	var config := {}
+	func _names_scope() -> Dictionary: return {"server": SERVER, "owner": OWNER}
+
+## A talk that is still going: what was to follow it has not happened.
+class Cleared extends RefCounted:
+	func snapshot() -> Dictionary: return {"complete": true}
+
+class HeldTalk extends LevelTalk:
+	func stage_over(_stage: String, _then: Callable) -> void: pass
+
+## The level opened the way Home opens it: Main hands over who plays and is gone, so nothing sets the screen's claim or scope.
+func _opened_as_home() -> void:
+	var path := folder.path_join("home-wallet.json")
+	var wallet := PollenWallet.new(path)
+	PollenWallet.use_shared(wallet)
+	PollenSurfaces.set_shared_for_tests(true)
+	wallet.set_enabled(SERVER, OWNER, true)
+	wallet.set_solo_repeat(SERVER, OWNER, true)
+	# The stamp book is part of the story.
+	var story := OS.get_environment(Index.STORY_ENV)
+	OS.set_environment(Index.STORY_ENV, "1")
+	StampBook.use_path(folder.path_join("stamps.json"))
+	StampBook.sync([StampBook.RULE.opens_after])
+	var level_id := Registry.RELAY.get_slice("@", 0)
+	var sent: Array = []
+	var send := func(_method: int, route: String, body: Dictionary) -> Dictionary:
+		sent.append([route, body.duplicate(true)])
+		await process_frame
+		return {"ok": false, "code": "connection_interrupted"}
+	var keys: Array = []
+	for repeat: bool in [false, true]:
+		var home := Opener.new()
+		home.api.base_url = SERVER
+		home.api.player_id = OWNER
+		LevelAccount.hand_over(home)
+		home.api.free()
+		home.free()
+		var app: Node = load(Registry.solo_scene(Registry.RELAY)).instantiate()
+		app.chapter_key = Registry.RELAY
+		app.journey = Journey.new(folder.path_join("home-%s.json" % repeat), null, Registry.RELAY)
+		app.settings = SETTINGS.duplicate()
+		root.add_child(app)
+		app.set_process(false)
+		app.set_physics_process(false)
+		# The level's own account, its requests answered here.
+		var account: Node = app.player_account()
+		account._client = WardrobeClient.new(null, account._names_scope, send, Wardrobe.new(folder.path_join("home-wardrobe.json")), wallet)
+		for name: String in STAGE_ONE + STAGE_TWO: _check(app.journey.accept_recording(_fixture(name)), "Accepts " + name)
+		if not repeat:
+			# The last turn saved, the app killed during the talk that follows it.
+			app.level_talk = HeldTalk.new(app)
+			app.sim = Cleared.new()
+			app._note_own_finish()
+			app.review = _fixture(STAGE_TWO[-1])
+			app._after_accept()
+		else:
+			app._begin_completion(false)
+			app._show_completed()
+		await _settle()
+		var key := "solo:%s:%s" % [level_id, app._finish_id]
+		keys.append(key)
+		var on_disk: Array = PollenWallet.new(path).clear_claims(SERVER, OWNER).map(func(entry: Dictionary) -> String: return entry.key)
+		_check(on_disk == keys, "Each finish is kept on the phone, once, under its own id: %s wants %s" % [on_disk, keys])
+		if not repeat:
+			_check(StampBook.stamp(level_id, true) == StampBook.PICTURE, "Its picture stamp is kept before the talk")
+			wallet.mark_cleared(SERVER, OWNER, "level:" + level_id)
+		else:
+			var waits := app.overlay.find_child("SoloXpWaiting", true, false) as Label
+			_check(waits != null and waits.text == "Saved. It counts when you are online.", "The finish card says a repeat waits, and promises no amount a day cap could refuse")
+			wallet.settle_clear(SERVER, OWNER, key, {"status": "credited", "level_id": level_id, "finish": app._finish_id, "receipt": {"schema_version": 1.0, "earned": 10.0, "balance": 10.0, "clears": [], "xp": {"gain": 10.0, "total": 400.0, "level": 3.0, "note": "repeat"}}})
+			await _settle()
+			_check(app.overlay.find_child("XpNote", true, false) != null, "and the repeat's XP with its note")
+			keys.erase(key)
+		app.queue_free()
+		await _settle()
+	# Home later: what waits goes as it is, and no first clear is queued beside it.
+	sent.clear()
+	var api := Api.new()
+	root.add_child(api)
+	var later: RefCounted = PollenClient.new(api, func() -> Dictionary: return {"server": SERVER, "owner": OWNER}, send, PollenWallet.new(path))
+	later.solo_levels = func() -> Array: return [level_id]
+	later.flush()
+	while later.sending(): await process_frame
+	var claims: Array = sent.filter(func(request: Array) -> bool: return request[0] == PollenClient.CLEARS_PATH).map(func(request: Array) -> Array: return request[1].claims)
+	_check(claims == [[{"level_id": level_id, "finish": str(keys[0]).get_slice(":", 2)}]], "Home sends the waiting finish and no second first clear: %s" % [claims])
+	api.queue_free()
+	StampBook.use_path(StampBook.PATH)
+	OS.set_environment(Index.STORY_ENV, story)
+	PollenWallet.use_shared(null)
+	PollenSurfaces.set_shared_for_tests(null)
 	await _settle()
 	while Reaper.pending_count() > 0: await process_frame
 

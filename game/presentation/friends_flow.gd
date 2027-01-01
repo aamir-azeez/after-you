@@ -52,6 +52,7 @@ const ShareCodes = preload("res://services/share_codes.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const InviteShare = preload("res://services/invite_share.gd")
 const OwnLook = preload("res://services/own_look.gd")
+const FriendRoster = preload("res://services/friend_roster.gd")
 ## A leaderboard celebration sounds on the host's soundscape (play_on).
 const Soundscape = preload("res://services/soundscape.gd")
 ## Main's mode while Friends is up.
@@ -170,7 +171,7 @@ func open_leaderboard_over(over: Node, chapter_key: String) -> CanvasLayer:
 	# The level just played is listed and open, whatever this phone owns (a friend's Full Journey room).
 	var shown: Callable = board.chapter_filter
 	board.chapter_filter = func(key: String) -> bool: return key == chapter_key or bool(shown.call(key))
-	board.chapter_locked = func(key: String) -> bool: return key != chapter_key and _chapter_locked(key)
+	board.chapter_lock_reason = func(key: String) -> String: return "" if key == chapter_key else _chapter_lock_reason(key)
 	over.add_child(board)
 	# Above the duel pages, under a player's overview.
 	board.layer = 65
@@ -187,17 +188,19 @@ func _leaderboard_page(chapter_key: String) -> CanvasLayer:
 	board.client = LeaderboardClient.shared(host.api, str(host.api.player_id))
 	board.player_id = str(host.api.player_id)
 	board.chapter_filter = func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))
-	board.chapter_locked = _chapter_locked
+	board.chapter_lock_reason = _chapter_lock_reason
 	board.view_player = func(key: String, row: Dictionary, slot: int) -> void: show_board_player(board, key, row, slot)
 	board.notice.connect(host.notification_flow.friends_notice)
 	return board
 
-## Whether the player has not unlocked the chapter: the level browser's check (Journey's entries).
-func _chapter_locked(key: String) -> bool:
+## Why the player has not unlocked the chapter, "" when they have: the level browser's check and words (Journey's entries).
+func _chapter_lock_reason(key: String) -> String:
 	var item := ChapterArt.entry(key)
 	item.locked = item.premium and not host._full_journey_access()
 	ChapterUnlocks.lock_entry(item, host._chapter_unlocks())
-	return bool(item.locked)
+	if not bool(item.locked): return ""
+	var reason := str(item.get("unlock_reason", ""))
+	return reason if not reason.is_empty() else PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY
 
 ## Whether the server has player profiles on for this session (relay_online_session.gd profiles_supported).
 func profiles_on() -> bool:
@@ -295,10 +298,11 @@ func show_room_of(over: Node, room: Dictionary) -> CanvasLayer:
 ## id with their Friends row `row`, or a seat ref ("duel:..." or "room:...") the profile client allows. Your own
 ## always opens (from what this phone keeps); anyone else's needs the server's profiles and says so when it
 ## cannot. A second tap on the page already up changes nothing.
-func open_profile(ref: String, from_home: bool = false, row: Dictionary = {}) -> void:
-	if not is_open(): return
+func open_profile(ref: String, from_home: bool = false, row: Dictionary = {}) -> CanvasLayer:
+	if not is_open(): return null
 	var page := _profile_for(ref, from_home, row)
 	if page != null: screen.open_overlay(page)
+	return page
 
 ## The profile page for `ref`, ready to add, or null while nothing may open: your own always may; anyone else's
 ## needs the server's profiles on and the phone online (else a toast says so), and a second ask for the page
@@ -327,7 +331,10 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 		page.pick_talk = func(mood: String) -> bool: return Personality.save(host.get("settings_flow"), mood)
 		page.id_text = _own_code(own)
 		# The friends list answers after launch: the code then fills in on the open page, never the raw player id first.
-		if own.view().is_empty(): own.page_read.connect(_fill_own_code.bind(page, own), CONNECT_ONE_SHOT)
+		if own.view().is_empty():
+			# A page opened before the list answered left its own wait behind: this page takes its place.
+			if own.page_read.is_connected(_fill_own_code): own.page_read.disconnect(_fill_own_code)
+			own.page_read.connect(_fill_own_code.bind(page, own), CONNECT_ONE_SHOT)
 		page.share_id = _share_my_id
 		page.change_outfit = host._change_outfit_from_profile
 	elif not row.is_empty():
@@ -338,7 +345,7 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 		page.report_player = func() -> void: _report_friend(page, report_id)
 		# A friend met in a duel or room can be blocked from here too: Block needs their row on the Friends list.
 		var known := _friend_row(report_id)
-		if not known.is_empty(): page.block_player = func() -> String: return await _block_friend(known)
+		if known.has("request_id"): page.block_player = func() -> String: return await _block_friend(known)
 	elif can_report_seat(seat_report):
 		page.report_player = func() -> void: _report_friend(page, "", seat_report)
 	if ref != ProfileClient.ME:
@@ -360,6 +367,10 @@ var _asked_refs: Dictionary = {}
 ## ref for a top 10 or room player the server resolves. A refusal answers the reason line the page shows as a toast.
 func _wire_add_friend(page, ref: String, known_id: String, seat_report: Dictionary) -> void:
 	var by_id := Typed.valid_id(known_id)
+	# Whether this player is a friend is not known yet: nothing is offered until the list arrives.
+	if not can_offer(known_id):
+		_offer_once_known(page, ref, known_id, seat_report)
+		return
 	page.request_sent = request_out(known_id if by_id else "", _asked_refs.has(ref))
 	page.add_friend = func() -> String:
 		var line := await _send_friend_request(ref, known_id if by_id else "", seat_report)
@@ -370,9 +381,8 @@ func _wire_add_friend(page, ref: String, known_id: String, seat_report: Dictiona
 ## request cancelled, declined or since accepted and undone offers Add friend again; `asked` (this session sent one)
 ## stands in only while there is no list or no id.
 func request_out(id: String, asked: bool) -> bool:
-	var client: RefCounted = host._friends_client(false)
-	if id.is_empty() or client == null or client.view().is_empty(): return asked
-	return _link_status(id) == "outgoing"
+	if id.is_empty(): return asked
+	return _link_status(id) == "outgoing" or asked and _list().is_empty()
 
 ## "" once Add friend for the player `ref` names went, else the words for why not.
 func _send_friend_request(ref: String, id: String, seat_report: Dictionary) -> String:
@@ -389,13 +399,52 @@ func _send_friend_request(ref: String, id: String, seat_report: Dictionary) -> S
 	var full := PlayerCopy.friend_full_line(code)
 	return full if not full.is_empty() else PlayerCopy.PEOPLE_FAILED
 
-## The status of the friends-list row of `id` on the list this phone last read ("accepted", "outgoing", "incoming"), or "".
-func _link_status(id: String) -> String:
+## The friends list this session has read; {} until then.
+func _list() -> Dictionary:
 	var client: RefCounted = host._friends_client(false)
-	if client == null: return ""
-	for row: Dictionary in client.view().get("friends", []):
-		if row.player_id == id: return str(row.get("status", ""))
-	return ""
+	return {} if client == null else client.view()
+
+## Whether this phone can say who is a friend: a list read this session, or one kept from before, else the list is
+## asked for (services/partner_friends.gd known, as the room screens ask).
+func link_known() -> bool:
+	if not _list().is_empty(): return true
+	var partner: Variant = host.get("partner_friends")
+	return partner != null and partner.known()
+
+## Whether an Add friend (or Friends) may show for player `id` yet. Without an id (a duel stranger, a ref) there is
+## nobody to know.
+func can_offer(id: String) -> bool:
+	return not Typed.valid_id(id) or link_known()
+
+## A people strip person's Add friend fields for player `id` (presentation/kit/people_strip.gd).
+func friend_fields(id: String, asked: bool) -> Dictionary:
+	var fields := {"known": can_offer(id), "friend": not id.is_empty() and is_friend(id), "sent": request_out(id, asked)}
+	var partner: Variant = host.get("partner_friends")
+	if not fields.known and partner != null: fields.merge({"arrived": partner.arrived, "again": friend_fields.bind(id, asked)})
+	return fields
+
+## The overview open before the list arrived gets its Add friend, or Friends, when it does.
+func _offer_once_known(page, ref: String, known_id: String, seat_report: Dictionary) -> void:
+	var partner: Variant = host.get("partner_friends")
+	if partner == null: return
+	var waiting: WeakRef = weakref(page)
+	partner.arrived.connect(func() -> void:
+		var open: Variant = waiting.get_ref()
+		if open == null or not link_known(): return
+		_identify(open, known_id, {})
+		_wire_add_friend(open, ref, known_id, seat_report)
+		open.refresh_actions(), CONNECT_ONE_SHOT)
+
+## "accepted", "outgoing", "incoming" or "" for `id`: by the list this session read, else by the kept roster, so a
+## restart forgets no friend and costs no read.
+func _link_status(id: String) -> String:
+	var list := _list()
+	if not list.is_empty():
+		for row: Dictionary in list.get("friends", []):
+			if row.player_id == id: return str(row.get("status", ""))
+		return ""
+	var api: Variant = host.get("api")
+	return "" if api == null else FriendRoster.shared().status(str(api.base_url), str(api.player_id), id)
 
 ## Your code on your own page: "" until the friends list has said whether you have a username or short name, so the
 ## raw player id never shows as the code first (a player with neither shares the id from then on).
@@ -422,6 +471,8 @@ func _identify(page, player_id: String, row: Dictionary) -> void:
 		return "" if shown == FriendNicknames.FALLBACK else shown
 	if known.get("status") != "accepted": return
 	page.is_friend = true
+	# A friend only the kept roster knows has no name to build the code from yet.
+	if not known.has("request_id") and row.is_empty(): return
 	var username := str(known.get("username", ""))
 	page.id_text = ShareCodes.display(ShareCodes.FRIEND, Usernames.key(username) if Usernames.valid_remote(known.get("username")) else player_id)
 
@@ -437,15 +488,17 @@ func show_profile_over(over: Node, ref: String, layer_above: int = 70, report_id
 	page.layer = layer_above
 	return page
 
-## The accepted Friends row of `id` on the list this phone last read; {} when there is none.
+## The accepted Friends row of `id` on the list this phone last read; {} when there is none. Before a list is read,
+## a friend the kept roster knows has a row with no request_id (nothing can be sent about it yet).
 func _friend_row(id: String) -> Dictionary:
-	var client: RefCounted = host._friends_client(false)
-	if client == null or id.is_empty(): return {}
-	for row: Dictionary in client.view().get("friends", []):
+	if id.is_empty(): return {}
+	var list := _list()
+	if list.is_empty(): return {"player_id": id, "status": "accepted"} if _link_status(id) == "accepted" else {}
+	for row: Dictionary in list.get("friends", []):
 		if row.player_id == id and row.get("status") == "accepted": return row
 	return {}
 
-## Whether `id` is an accepted friend on the list this phone last read.
+## Whether `id` is an accepted friend, as far as this phone knows.
 func is_friend(id: String) -> bool:
 	return not _friend_row(id).is_empty()
 

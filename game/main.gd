@@ -1508,7 +1508,7 @@ func _host_room_sharing() -> RoomSharing:
 func _host_live_connection() -> LiveConnection:
 	var live := LiveConnection.new()
 	live.capabilities = func() -> Dictionary: return relay_session.capabilities if relay_session != null else {}
-	live.wanted = func() -> bool: return mode in [RoomHubFlow.MODE_ROOMS, FriendsFlow.MODE_FRIENDS, DuelsFlow.MODE_DUELS, "relay_online"] or is_instance_valid(relay_child)
+	live.wanted = func() -> bool: return mode in [RoomHubFlow.MODE_ROOMS, FriendsFlow.MODE_FRIENDS, DuelsFlow.MODE_DUELS, "relay_online"] or is_instance_valid(relay_child) or duels_flow.duel_going()
 	# The socket opening is the server answering: the app reads as online at once.
 	live.health_changed.connect(_live_health_changed)
 	add_child(live,false,Node.INTERNAL_MODE_BACK)
@@ -1616,6 +1616,10 @@ func _make_menu_back() -> MenuBack:
 			return true,
 		MenuBack.FRIENDS: _reopen_layer.bind(MenuBack.FRIENDS),
 		MenuBack.DUELS: _reopen_layer.bind(MenuBack.DUELS),
+		MenuBack.PROFILE: func() -> bool:
+			_show_home()
+			_open_own_profile(true)
+			return true,
 		MenuBack.ROOMS: func() -> bool:
 			_clear_overlay()
 			room_hub_flow.open_hub()
@@ -2086,6 +2090,7 @@ func _new_relay_session() -> RefCounted:
 	session.photos_setting = func() -> bool: return bool(saves.data.settings.get("photos", false))
 	session.room_on_screen = func() -> bool: return is_instance_valid(relay_child) or mode == RelayLobbyFlow.MODE_LOBBY
 	session.unsent().changed.connect(room_hub_flow.unsent_changed)
+	session.unsent().wait_over.connect(send_unsent_turns)
 	return session
 
 ## Android backs up when the phone is idle; the list it follows is refreshed whenever
@@ -2220,6 +2225,7 @@ func _enter_online_relay() -> void:
 	relay_child.closed.connect(_leave_online_relay)
 	relay_child.new_room_requested.connect(func(key: String) -> void: _new_room_after_leave = key)
 	add_child(relay_child)
+	duels_flow.room_opened()
 	_sync_presence()
 
 ## Start over on a room this phone could not verify (relay_preview.gd): the
@@ -2230,6 +2236,8 @@ func _leave_online_relay() -> void:
 	var new_room := _new_room_after_leave
 	_new_room_after_leave = ""
 	var landing: String = str(relay_child.leave_target) if is_instance_valid(relay_child) else LeaveRoute.ROOMS
+	# A duel's room with nothing left to play goes on to its duel, not the hub.
+	var duel_room: String = relay_child.finished_duel_room() if is_instance_valid(relay_child) and new_room.is_empty() else ""
 	if is_instance_valid(relay_child):
 		remove_child(relay_child)
 		relay_child.queue_free()
@@ -2244,6 +2252,9 @@ func _leave_online_relay() -> void:
 		relay_lobby_flow.cancel()
 		_show_home()
 		if relay_session != null and not str(relay_session.last_error).is_empty(): _toast(str(relay_session.last_error))
+	elif not duel_room.is_empty():
+		relay_lobby_flow.cancel()
+		duels_flow.show_room_result(duel_room)
 	else:
 		_return_to_room_hub("" if not new_room.is_empty() else relay_session.last_error if relay_session != null else "",false)
 	_deliver_then_refresh_hub.call_deferred()
@@ -2732,9 +2743,11 @@ func _open_profile_from_home() -> void:
 ## Your own overview always opens: from what this phone keeps (services/own_profile.gd), with the server's
 ## numbers added when profiles are on and it answers. It asks for no platform account, as Friends' own tap does.
 ## Friends under it only backs the page (overview_host): it reads nothing, so the open sends one cached profile read.
-func _open_own_profile() -> void:
+func _open_own_profile(on_outfit := false) -> void:
 	await _show_friends(Callable(), false, true)
-	if friends_flow.is_open(): friends_flow.open_profile("me", true)
+	if not friends_flow.is_open(): return
+	var page := friends_flow.open_profile("me", true)
+	if page != null and on_outfit: page.call("show_tab", "outfit")
 
 ## Your own overview from what this phone keeps (ProfilePage.local_profile).
 func _own_profile_local() -> Dictionary:
@@ -2745,7 +2758,7 @@ func _own_profile_local() -> Dictionary:
 func _change_outfit_from_profile() -> void:
 	if not wardrobe_flow.available(): return
 	_leave_layers()
-	wardrobe_flow.show_wardrobe("home")
+	wardrobe_flow.show_wardrobe(MenuBack.PROFILE)
 
 ## Closes Friends or Duels, layers above ui, before a screen Main draws: they close without navigating once
 ## Main's mode is not theirs. Returns the back history's name for the one that was up, "" for neither.
@@ -3256,7 +3269,7 @@ func _presence_audience() -> bool:
 		var asked := "%s|%s" % [scope.server, scope.owner]
 		if _friends_asked_for != asked and _capabilities_read_allowed():
 			_friends_asked_for = asked
-			_friends_client(true).refresh()
+			partner_friends.known()
 		return true
 	return roster.may_be_seen(scope.server, scope.owner) or relay_session.may_have_room() or room_hub_flow.rooms_client().has_rooms() or RoomHubFlow.QueueClient.any_waiting()
 

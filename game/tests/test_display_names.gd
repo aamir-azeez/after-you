@@ -60,6 +60,9 @@ class Api extends Node:
 	var device_token := "synthetic-token"
 
 class FakeFriends extends RefCounted:
+	signal page_read
+	func refresh() -> bool:
+		return false
 	var sent: Array = []
 	var answer := true
 	var last_code := ""
@@ -413,6 +416,8 @@ func _partners() -> void:
 	var friends := FakeFriends.new()
 	var scope := func() -> Dictionary: return {"server": SERVER, "owner": ME}
 	var partners: RefCounted = PartnerFriends.new(scope, func(_create: bool) -> RefCounted: return friends, roster, safety)
+	_check(partners.state(RANDO, "relay", ROOM) == PartnerFriends.HIDDEN, "Nothing is offered before this phone has ever read the friends list")
+	roster.take_page(SERVER, ME, {"friends": []})
 	_check(partners.state(RANDO, "relay", ROOM) == PartnerFriends.ADDABLE, "A partner who is not a friend can be added")
 	_check(partners.state(ME, "relay", ROOM) == PartnerFriends.HIDDEN and partners.state("", "relay", ROOM) == PartnerFriends.HIDDEN, "Never yourself or no one")
 	roster.take_page(SERVER, ME, {"friends": [{"player_id": MAYA, "status": "accepted"}, {"player_id": SAM, "status": "incoming"}]})

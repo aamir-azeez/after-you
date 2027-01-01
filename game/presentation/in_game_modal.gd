@@ -33,12 +33,15 @@ static func rise_in(holder: Control) -> void:
 	if motion_on(): rise(holder)
 
 ## The rise itself, for a screen that has its own Reduce motion answer (a level scene, where Main's is not set).
+## It moves only what is drawn (offset_transform): moving `position` before the first layout would
+## keep the holder at the size it had while its text was still wrapping, and drop the card off screen.
 static func rise(holder: Control) -> void:
 	if not holder.is_inside_tree(): return
-	holder.position.y = UiTokens.CARD_RISE
+	holder.offset_transform_enabled = true
+	holder.offset_transform_position.y = UiTokens.CARD_RISE
 	holder.modulate.a = 0.0
 	var tween := holder.create_tween().set_parallel(true)
-	tween.tween_property(holder,"position:y",0.0,UiTokens.CARD_IN_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(holder,"offset_transform_position:y",0.0,UiTokens.CARD_IN_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(holder,"modulate:a",1.0,UiTokens.CARD_IN_FADE)
 
 var content: VBoxContainer

@@ -16,19 +16,35 @@ class StubRedo:
 	var own: Dictionary = {}
 	var last_code := ""
 	var busy := false
+	var over: Dictionary = {}
 	func own_request() -> Dictionary: return own.duplicate(true)
+	func start_over() -> Dictionary: return over.duplicate(true)
+	func start_over_role() -> String: return "" if over.is_empty() else "asker"
+	func can_cancel_start_over() -> bool: return over.get("status") == "pending"
 	func view() -> Dictionary: return {"request": own} if not own.is_empty() else {}
+	## Every answering tap is refused with this reason.
+	var last_error := ""
+	func can_accept() -> bool: return true
+	func can_answer_start_over() -> bool: return true
+	func accept() -> bool: return false
+	func decline() -> bool: return false
+	func accept_start_over() -> bool: return false
+	func decline_start_over() -> bool: return false
 class StubSession:
 	extends RefCounted
 	var redo := StubRedo.new()
 	func redo_client() -> RefCounted: return redo
+	func busy() -> bool: return false
+	func redo_extras_supported() -> bool: return true
 class StubJourney:
 	extends RefCounted
 	var room := {"room_id": ROOM, "revision": 2, "branch": 0}
 	func snapshot() -> Dictionary: return room.duplicate(true)
-	func my_turn() -> bool: return true
+	var mine := true
+	func my_turn() -> bool: return mine
+	func pending() -> Dictionary: return {}
 class StubControls:
-	extends RefCounted
+	extends Node
 	var ui := Control.new()
 class StubPage:
 	extends Node
@@ -38,6 +54,12 @@ class StubPage:
 	var running := false
 	var mode := "ready"
 	var left := 0
+	var backgrounded := false
+	var _leaving := false
+	var _room_context_lost := false
+	func _duel_room() -> bool: return false
+	func _show_ready() -> void: pass
+	func _show_online_waiting() -> void: pass
 	func _ordinary_redo_available() -> bool: return true
 	func _hard_on() -> bool: return false
 	func _waiting_partner_name(_room: Dictionary) -> String: return "Sam"
@@ -131,9 +153,55 @@ func _run() -> void:
 	redo.own = _request("declined")
 	flow.note_answers()
 	_check(_cards(page).is_empty(),"An answer for another position shows nothing")
+	_start_over_dropped(page, flow, redo)
+	await _refused_answers(flow, redo, toasts)
 	OfflineHold.say_default = Callable()
 	page.queue_free()
 	page.controls.ui.queue_free()
 	await process_frame
 	print("After You redo answers: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## A start over asked while the friend plays: their turn drops it, and the asker hears so once.
+## Play last turn again, Keep it as it is, Start over and Keep playing: a refusal is said, never swallowed.
+func _refused_answers(flow: RefCounted, redo: StubRedo, toasts: Array) -> void:
+	for tap: Callable in [flow.play_again, flow.keep, flow.agree_start_over, flow.keep_playing]:
+		toasts.clear()
+		redo.last_error = "No, because."
+		await tap.call()
+		_check(toasts == ["No, because."], "%s says why it was refused: %s" % [tap.get_method(), toasts])
+
+func _start_over_dropped(page: StubPage, flow: RefCounted, redo: StubRedo) -> void:
+	var kept := PlayerCopy.START_OVER_KEPT % "Sam"
+	redo.own = {}
+	for case: Array in [
+		["the friend's turn lands", false, "", 11, 1, 1],
+		["the friend answers first, then plays", false, "declined", 11, 1, 0],
+		["the friend agrees", false, "", 11, 2, 0],
+		["the asker plays their own turn", true, "", 11, 1, 0],
+	]:
+		page.lines.clear()
+		page.journey.mine = case[1]
+		page.journey.room = {"room_id": ROOM, "revision": 10, "branch": 1}
+		redo.over = _request("pending", 10, 1)
+		flow.note_answers()
+		_check(page.lines.is_empty(), "Start over waits without a word")
+		if not case[2].is_empty():
+			redo.over = _request(case[2], 10, 1)
+			flow.note_answers()
+		redo.over = {}
+		page.journey.room = {"room_id": ROOM, "revision": case[3], "branch": case[4]}
+		page.journey.mine = not case[1]
+		flow.note_answers()
+		flow.note_answers()
+		_check(page.lines.count(kept) == case[5] and page.lines.size() == case[5], "Start over, %s: %d toasts (%s)" % [case[0], case[5], page.lines])
+	# A read that still holds the old request beside the newer room says it too.
+	page.lines.clear()
+	page.journey.mine = false
+	page.journey.room = {"room_id": ROOM, "revision": 10, "branch": 1}
+	redo.over = _request("pending", 10, 1)
+	flow.note_answers()
+	page.journey.room.revision = 11
+	flow.note_answers()
+	_check(page.lines == [kept], "An old view of the request does not hide it: %s" % str(page.lines))
+	redo.over = {}

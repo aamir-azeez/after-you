@@ -536,12 +536,17 @@ func _taps() -> void:
 class Phone extends Node:
 	var online_session: Variant = {}
 	var journey: RefCounted
+	var world: Variant = null
 	var settings := {"personality": Personality.GRUMBLY}
 	var sim: RefCounted = RefCounted.new()
 	var pollen_scope := func() -> Dictionary: return {"server": "https://names.example.test", "owner": "aaaaaaaaaaaaaaaaaaaaaa"}
 	var friend := ""
 	var mode := "play"
 	func _waiting_partner_name(_room: Dictionary) -> String: return friend
+## A talk that draws nothing: what it says is read from line_due.
+class QuietTalk extends "res://presentation/level_talk.gd":
+	func _show_bubbles() -> void: pass
+	func _listen() -> void: pass
 class Turn extends RefCounted:
 	var active_slot := ""
 class Turns extends RefCounted:
@@ -565,7 +570,7 @@ func _holder() -> void:
 		var phone := Phone.new()
 		phone.journey = Turns.new()
 		phone.journey.slot = slot
-		var talk := LevelTalk.new(phone)
+		var talk := QuietTalk.new(phone)
 		var other := "p1" if slot == "p0" else "p0"
 		var told := func() -> Array: return talk._spoken(source).map(func(line: Dictionary) -> Array: return [talk.who(line.speaker), line.text, line.has("replies")])
 		talk._cast()
@@ -580,9 +585,21 @@ func _holder() -> void:
 		_same(talk._tempers, {slot: "grumbly", other: "calm"}, "Each pip talks as its own player set it")
 		talk.notes = TalkNotes.new(file + "-notes.json")
 		var old := (slot + "a").sha256_text()
-		talk.notes.keep(old, {"tempers": {slot: "cheery", other: ""}, "me": slot, "said": [[1, "open"]]})
+		# The old turn was played from the other phone: its pip is `other`, the one in a cheery mood is `slot`.
+		talk.notes.keep(old, {"tempers": {slot: "cheery", other: ""}, "me": other, "said": [[1, "open"]]})
+		var today := [talk._tempers.duplicate(), talk._me]
 		talk._replay(old)
-		_same(talk._tempers, {slot: "cheery", other: ""}, "An old turn plays again as it was said then")
+		_same([talk._tempers, talk._me], today, "Playing an old turn again leaves today's personalities alone")
+		var then := TalkScript.lines({"scenes": [{"trigger": "open", "lines": [{"speaker": "orange", "place": "panel", "text": ["Plain."], "variants": {"cheery": ["Yay."], "grumbly": ["Hmph."]}}, {"speaker": "blue", "place": "panel", "text": ["Hey."], "variants": {"cheery": ["Wow."], "calm": ["Oh."]}}]}]})
+		var heard: Array = []
+		talk.line_due.connect(func(line: Dictionary) -> void: heard.append([talk.who(str(line.speaker)), line.text]))
+		talk._say_replayed(then[0])
+		talk._say_replayed(then[1])
+		_same(heard, [[other, "Plain."], [slot, "Wow."]], "A replayed line is said with the old turn's personalities and its own pip")
+		_same([talk._tempers, talk._me], today, "and today's come straight back after")
+		heard.clear()
+		talk._say(then[0])
+		_same(heard, [[slot, "Hmph."]], "A live line beside a replay keeps today's personality")
 		phone.free()
 
 ## The pips go by their players' names as this phone shows them, in a talk, in what is read outside one and in a line that stands.
@@ -845,6 +862,9 @@ func _room() -> void:
 	round_ = Room.turned(apart, yaw, pitch, post)
 	_check(post.call(round_) == 0 and Room.hidden(apart, round_, pitch).is_empty(), "With a post before a face it goes round until the face is clear, and hides nobody for it (%.0f)" % rad_to_deg(round_))
 	_same(Room.turned(apart, yaw, pitch, func(_to: float) -> int: return 1), yaw, "and stays where nothing is better")
+	# Two side by side as the camera sees them, a post before one face: going round the post would put one behind the other.
+	var beside := {"p0": [Vector3.ZERO, 1.0], "p1": [Vector3(cos(yaw), 0, -sin(yaw)) * 0.73, 1.0]}
+	_same(Room.turned(beside, yaw, pitch, post), yaw, "A post before a face is better than one who talks buried behind the other")
 
 ## A big moment keeps its speaker's head under Skip and Pause and counts what stands in front of it; the small hint is no smaller
 ## than a turn's.

@@ -17,6 +17,9 @@ const STICKER := 264.0
 const PAST_STICKER := 200.0
 const PAST_BOTH := 236.0
 const NO_STICKER := 54.0
+## Where the sticker stands, from the screen's left edge: its drawings fill their square, sparkles and all, so the whole
+## square stays short of the words.
+const STICKER_LEFT := LEFT + PAST_STICKER - STICKER - 6.0
 const HIDDEN_DROP := 330.0
 const RISE := 0.45
 const FALL := 0.3
@@ -81,7 +84,7 @@ func _init(sticker_: Control) -> void:
 	_root.add_child(answers)
 	_root.add_child(sticker)
 	sticker.size = Vector2(STICKER, STICKER)
-	sticker.position = Vector2(LEFT - 48.0, 720.0 - BOTTOM - 14.0 - STICKER)
+	sticker.position = Vector2(STICKER_LEFT, 720.0 - BOTTOM - 14.0 - STICKER)
 	_place()
 
 ## Where the plank and the sticker on it are when they are up.

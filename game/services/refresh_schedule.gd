@@ -172,6 +172,19 @@ func hint(now_ms: int, covered_since: int = -1, min_gap_ms: int = 0) -> bool:
 	return true
 
 
+## A send that failed outside this clock (a turn's own POST): it counts as the first failed read, so the room is
+## looked at again soon, then less often while it keeps failing (FAILURE_DELAYS_MS), whatever the calm pace is, and no
+## sooner than the server's Retry-After.
+func note_failed_send(now_ms: int, retry_after_ms: int = 0) -> void:
+	var now := _now(now_ms)
+	if _context.is_empty() or _terminal:
+		return
+	_failure_count = maxi(_failure_count, 1)
+	_due = mini(_due, now + int(FAILURE_DELAYS_MS[0]))
+	_cooldown_until = maxi(_cooldown_until, now + maxi(0, retry_after_ms))
+	_idle_extra = 0
+
+
 func begin_if_due(now_ms: int, eligible: bool, transport_busy: bool) -> Dictionary:
 	var now := _now(now_ms)
 	if not eligible or transport_busy or busy() or stopped() or now < next_due_ms():

@@ -43,6 +43,10 @@ func add(tick: int, face: String) -> int:
 	entries.append({"tick": tick, "id": face})
 	return entries.size() - 1
 
+## Takes back `kept`, a turn's own earlier reactions, up to `tick`.
+func resume(kept: Array, tick: int) -> void:
+	entries = kept.filter(func(item: Dictionary) -> bool: return int(item.tick) <= tick)
+
 ## A copy of the track, as it is sent and kept.
 func track() -> Array:
 	return entries.duplicate(true)

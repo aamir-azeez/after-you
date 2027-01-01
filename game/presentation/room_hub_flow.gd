@@ -66,6 +66,7 @@ const DuelEnergy = preload("res://services/duel_energy.gd")
 const EnergyMeter = preload("res://presentation/duels/energy_meter.gd")
 const EnergyFlow = preload("res://presentation/duels/duel_energy_flow.gd")
 const DuelKit = preload("res://presentation/duels/duel_kit.gd")
+const EndingFlow = preload("res://presentation/ending_flow.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 ## The hub has no timer of its own: its hint-driven reads never come due by time.
 const LIVE_ONLY_INTERVAL_MS := 86400000
@@ -219,6 +220,7 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.partner_friend = _partner_friend
 	screen.partner_profile = _partner_profile
 	screen.add_friend_requested.connect(_add_partner_friend)
+	if host.get("partner_friends") != null: host.partner_friends.arrived.connect(screen.friends_arrived)
 	screen.stranger_room = _stranger_room
 	screen.report_requested.connect(_report_partner)
 	screen.thumbnail_for = func(key: String) -> String: return ChapterThumbnailCatalog.path(key)
@@ -663,9 +665,10 @@ func unsent_changed(sent: bool) -> void:
 	if is_instance_valid(hub) and hub == screen: hub.refresh()
 
 ## A finished room opens its replay, unless this phone's turn there was never
-## confirmed: only the room itself can do that.
+## confirmed or its finale is still owed here: only the room itself can do either.
 func _opens_replay(room: Dictionary) -> bool:
 	if room.get("status") != "completed": return false
+	if EndingFlow.finale_owed(str(room.get("chapter_key", "")), str(room.get("room_id", ""))): return false
 	var session: RefCounted = host.relay_session
 	return session == null or not session.has_method("holds_unsent_turn") or not session.holds_unsent_turn(str(room.get("room_id", "")))
 

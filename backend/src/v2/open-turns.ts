@@ -11,9 +11,9 @@ import { checkBytes, checkTicks, isPacked } from "./recording-codec";
  * checkpoint); any other later turn is a pass (not completed, no checkpoint) and play goes to the other pip.
  *
  * Fingerprints (owner, 2026-11-16; claude-20261011/open-turns-fingerprints/WIRE.md): the server keeps only the newest
- * turn in full. A checkpoint names its stage's turns by hash (`turn_hashes`) and nests nothing. Turn k becomes its
- * fingerprint (the record without `packed`) in the transaction that accepts turn k+1, which its partner played over
- * it; a stage's closing turn stays full until the member who did not play it acknowledges it (room.ts). The phones
+ * turn and the one it was played over in full. A checkpoint names its stage's turns by hash (`turn_hashes`) and nests nothing. Turn k becomes its
+ * fingerprint (the record without `packed`) in the transaction that accepts turn k+2 or closes the stage: until then a
+ * redo of turn k+1 (room.ts takeBackLatest) makes it the newest again. A stage's closing turn stays full until the member who did not play it acknowledges it (room.ts). The phones
  * keep every turn and replay from their own copies, so a turn is bounded only by MAX_PACKED_CHARS and its rules
  * ceiling, never by how many stages or turns came before it.
  *
@@ -108,7 +108,7 @@ const MAX_WORKER_BODY_BYTES = 1_250_000;
  * - a turn row holds one recording, and the closing turn's body one recording and a flat checkpoint, under
  *   MAX_ROW_BYTES and the Worker's CPU (MAX_WORKER_BODY_BYTES);
  * - every row a room may hold (MAX_ROOM_TURNS turn rows and MAX_ROOM_PAIRS pair rows as fingerprints, and per branch
- *   at most two full turns: its newest and a closing turn the partner has not acknowledged) stays under
+ *   at most two full turns: its newest with the one under it, or a closing turn the partner has not acknowledged) stays under
  *   MAX_REPLAY_ARCHIVE_BYTES, so the room snapshot and the replay archive fit.
  * The chapter keeps as many of `maxBranches` as fit. Throws at module load when even one branch cannot.
  */

@@ -513,6 +513,13 @@ const LONGEST_FRAME := 0.1
 ## A character's feet in a scene are this much louder (dB) than a pip's in play, so they come out over the river: they are what is told.
 const FEET := 27.0
 
+## The app without focus (the notification shade, another window): the Jump prompt's window does not run.
+var _away := false
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED: _away = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED: _away = false
+
 func _process(delta: float) -> void:
 	if not playing: return
 	advance(minf(delta, LONGEST_FRAME))
@@ -688,7 +695,7 @@ func _layer_under(under: bool) -> void:
 ## The clock stands still; the pips keep their own idle. A tap answers, the
 ## window running out is a miss: the scene goes to its miss steps (which fail).
 func _wait(delta: float) -> void:
-	_waited += delta
+	if not _away: _waited += delta
 	var mine := _asked()
 	if not mine and _waited >= AUTO_ACT:
 		answer()

@@ -196,7 +196,7 @@ export function validateCompactedReplay(rows: Row[][], raw: Record<string, unkno
   for (const row of turns) { const t = m.turns.find(t => t.turn_id === row.turn_id); need(t && t.player_id === row.player_id && t.accepted_revision === row.accepted_revision && same(JSON.parse(String(row.data)), { recording_hash: t.recording_hash })); }
   for (const row of pairs) { const p = m.pairs.find(p => p.pair_id === row.pair_id); need(p && same(JSON.parse(String(row.data)), compactPair(p))); }
   const checkpoints = new Map([[chapter(m.room).initial().checkpoint_hash, 0], ...m.pairs.map(p => [p.checkpoint_hash, p.stage_index + 1] as [string, number])]);
-  const revisions = new Set<number>(), seen = new Set<string>();
+  const revisions = new Set<number>(), seen = new Set<string>(), forked = new Set<string>();
   for (const row of operations) {
     const r = object(JSON.parse(String(row.receipt))); exact(r, ["schema_version", "room_id", "idempotency_key", "request_hash", "operation", "accepted_revision", "branch", "stage_index", "stage_id", "turn_id", "recording_hash", "pair_id", "checkpoint_hash"]);
     const [owner, key, ...extra] = String(row.request_key).split(":"); need(!extra.length && [m.room.host_id, m.room.guest_id].includes(owner)); text(key, IDEMPOTENCY_PATTERN);
@@ -209,17 +209,17 @@ export function validateCompactedReplay(rows: Row[][], raw: Record<string, unkno
       // Open turns: a pass is receipted as a first turn is (no pair, the stage's checkpoint); only the closing turn names the pair.
       if (open ? r.pair_id === null : t.turn_id.endsWith("-a")) need(r.pair_id === null && checkpoints.get(String(r.checkpoint_hash)) === r.stage_index);
       else { const p = m.pairs.find(p => p.pair_id === r.pair_id); need(p && p.pair_id === `p${r.branch}-${r.stage_index}` && p.checkpoint_hash === r.checkpoint_hash && (!open || p.b_hash === r.recording_hash)); }
-    } else need(r.operation === "fork" && Number(r.branch) > 0 && r.turn_id === null && r.recording_hash === null && r.pair_id === null && checkpoints.get(String(r.checkpoint_hash)) === r.stage_index);
+    } else { need(r.operation === "fork" && Number(r.branch) > 0 && r.turn_id === null && r.recording_hash === null && r.pair_id === null && checkpoints.get(String(r.checkpoint_hash)) === r.stage_index); forked.add(`${r.branch}-${r.stage_index}`); }
   }
   // Open turns: playing a turn again copies the stage's turns before it onto the new branch with no receipt of their own
-  // (room.ts copyTurns): each is the same turn one branch back, they lead their stage, and a turn follows them.
+  // (room.ts copyTurns): each is the same turn one branch back, they lead their stage, and a turn follows them unless an agreed redo made the branch (its fork receipt).
   let copies = 0;
   if (open) for (const t of m.turns) {
     if (seen.has(t.turn_id)) continue;
     const [branch, index] = t.turn_id.slice(1).split("-").map(Number), n = turnNumber(t.turn_id), at = (b: number, k: number) => m.turns.find(other => other.turn_id === turnId(b, index, k));
     const source = branch > 0 ? at(branch - 1, n) : undefined;
     need(source && source.recording_hash === t.recording_hash && source.player_id === t.player_id && source.accepted_revision === t.accepted_revision &&
-      (n === 1 || !seen.has(turnId(branch, index, n - 1))) && at(branch, n + 1) !== undefined, "snapshot_missing_receipt");
+      (n === 1 || !seen.has(turnId(branch, index, n - 1))) && (at(branch, n + 1) !== undefined || forked.has(`${branch}-${index}`)), "snapshot_missing_receipt");
     copies++;
   }
   need(seen.size + copies === turns.length, "snapshot_missing_receipt");

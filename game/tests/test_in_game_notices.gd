@@ -46,6 +46,13 @@ func _initialize() -> void:
 	_check(notices.collect_turns("p2", [rooms[0]], now, skip) == 1, "Another player has not been told")
 	# Not in that room, never twice: a turn kept as seen for the open room does not come back after leaving it.
 	_check(notices.collect_turns("p1", rooms, now) == 0, "The open room's turn was kept as seen")
+	# A room at revision 1 has had the friend's join only (a public match just found): nobody has played.
+	var joined := _room("j", "your_turn", 1, now)
+	joined.revision = 1
+	_check(notices.collect_turns("p1", [joined], now) == 0, "A friend's join is not a turn they played")
+	joined.revision = 2
+	joined.remote_activity_sequence = 2
+	_check(notices.collect_turns("p1", [joined], now) == 1, "Their first turn in that room is news")
 	notices.clear()
 	notices.collect_turns("p1", [_room("x", "your_turn", 1, now)], now)
 	_check(notices.take(false).is_empty() and not notices.empty(), "Nothing shows while not ready")

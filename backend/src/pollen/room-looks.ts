@@ -1,6 +1,6 @@
 import { HASH_PATTERN, ID_PATTERN } from "../protocol";
 import { LOOKS_ROOM_TABLES, isLazyTable } from "../storage-schema";
-import { CATALOG, isDefaultLook, lookText, validLook, type Catalog, type Look } from "./catalog";
+import { CATALOG, isDefaultLook, lookText, readLook, type Catalog, type Look } from "./catalog";
 
 /**
  * Looks in a v2 room (POLLEN_LOOKS). Cosmetics are strictly per player: each member's own look rides
@@ -36,7 +36,7 @@ function create(storage: DurableObjectStorage, table: typeof MEMBERS): void {
 /** A stored look as it may be served: checked again on the way out, so a catalogue change never serves a slot that no longer exists. */
 function parsed(text: string | undefined, catalog: Catalog): Look {
   if (text === undefined) return {};
-  try { const value: unknown = JSON.parse(text); return validLook(value, catalog) ? value : {}; } catch { return {}; }
+  try { return readLook(JSON.parse(text), catalog) ?? {}; } catch { return {}; }
 }
 
 /** A member's stored look, or the default. */
@@ -51,12 +51,13 @@ export function memberLook(storage: DurableObjectStorage, player: string | null,
  * removes the row. The caller owns the transaction.
  */
 export function recordMemberLook(storage: DurableObjectStorage, player: string, look: Look | undefined, catalog: Catalog = CATALOG): void {
-  if (look === undefined || !validLook(look, catalog) || !ID_PATTERN.test(player)) return;
-  const text = lookText(look, catalog);
-  if (!present(storage, MEMBERS.name)) { if (isDefaultLook(look)) return; }
+  const worn = readLook(look, catalog);
+  if (worn === undefined || !ID_PATTERN.test(player)) return;
+  const text = lookText(worn, catalog);
+  if (!present(storage, MEMBERS.name)) { if (isDefaultLook(worn)) return; }
   else {
     const stored = storage.sql.exec<{ look: string }>("SELECT look FROM member_looks WHERE player_id=?", player).toArray()[0]?.look;
-    if (isDefaultLook(look)) { if (stored !== undefined) storage.sql.exec("DELETE FROM member_looks WHERE player_id=?", player); return; }
+    if (isDefaultLook(worn)) { if (stored !== undefined) storage.sql.exec("DELETE FROM member_looks WHERE player_id=?", player); return; }
     if (stored === text) return;
   }
   create(storage, MEMBERS);
@@ -65,9 +66,10 @@ export function recordMemberLook(storage: DurableObjectStorage, player: string, 
 
 /** The look of one accepted turn, inside its commit; only a look that is not the default is written. One row per accepted turn, so the room's turn bound bounds it. */
 export function recordTurnLook(storage: DurableObjectStorage, recordingHash: string, player: string, look: Look | undefined, catalog: Catalog = CATALOG): void {
-  if (look === undefined || isDefaultLook(look) || !validLook(look, catalog) || !HASH_PATTERN.test(recordingHash) || !ID_PATTERN.test(player)) return;
+  const worn = readLook(look, catalog);
+  if (worn === undefined || isDefaultLook(worn) || !HASH_PATTERN.test(recordingHash) || !ID_PATTERN.test(player)) return;
   create(storage, TURNS);
-  storage.sql.exec("INSERT OR IGNORE INTO turn_looks VALUES (?,?,?)", recordingHash, player, lookText(look, catalog));
+  storage.sql.exec("INSERT OR IGNORE INTO turn_looks VALUES (?,?,?)", recordingHash, player, lookText(worn, catalog));
 }
 
 /**

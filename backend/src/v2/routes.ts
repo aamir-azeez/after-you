@@ -100,6 +100,9 @@ export const POLL_REDO_HEADER = "X-AfterYou-Poll-Redo";
 export const REDO_EXTRAS_HEADER = "X-AfterYou-Redo-Extras";
 const redoExtras = (request: Request): boolean => request.headers.get(REDO_EXTRAS_HEADER) === "1";
 /** The redo state a read carries: 0 none, 1 RedoState, 2 RedoStateV2. */
+/** An app that sends this ("1") with a redo ask or agreement is told turn_not_replayable; an older one keeps room_history_full, which it knows. */
+export const REDO_REFUSALS_HEADER = "X-AfterYou-Redo-Refusals";
+const namesRefusal = (request: Request): boolean => request.headers.get(REDO_REFUSALS_HEADER) === "1";
 function redoVersion(request: Request): number { return redoExtras(request) ? 2 : 1; }
 function pollRedo(request: Request): number { return request.headers.get(POLL_REDO_HEADER) === "1" ? redoVersion(request) : 0; }
 /** What a standalone room read or turn reply carries beside the room: each part the client asked for (names and looks while their flags are on). */
@@ -336,7 +339,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   // requests re-check it.
   if (operation === "redo" && !item) {
     if (request.method === "GET") return json(unwrap(await room.redoGated(playerId, undefined, undefined, safetyToken, redoVersion(request))));
-    if (request.method === "POST") return json(unwrap(await room.redoGated(playerId, await boundedJson(request, 4096), await bearerDigest(request), safetyToken)));
+    if (request.method === "POST") return json(unwrap(await room.redoGated(playerId, await boundedJson(request, 4096), await bearerDigest(request), safetyToken, 1, namesRefusal(request))));
     throw new ApiError(405, "method_not_allowed");
   }
   if (request.method !== "DELETE") await requireInteraction(env, playerId, "relay", id, safetyToken);
@@ -393,7 +396,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     const { until } = await checkedWithEnd(onGrant => requireRoomHostAccess(room, snapshot.host_id, env, onGrant), false);
     await reauthorize(request, playerId, env, until);
   }
-  return json(unwrap(await room.fork(playerId, input, await bearerDigest(request), safetyToken)));
+  return json(unwrap(await room.fork(playerId, input, await bearerDigest(request), safetyToken, namesRefusal(request))));
 }
 
 /**

@@ -501,7 +501,7 @@
    "blinks": []
   }
  },
- "triangles": 5970,
+ "triangles": 6002,
  "meshes": {
   "Torso": 2456,
   "Head": 1222,
@@ -529,6 +529,6 @@
  "arm_room": {
   "Startled": 10
  },
- "bytes": 587448,
+ "bytes": 585844,
  "eye_rise": 0.05761
 }

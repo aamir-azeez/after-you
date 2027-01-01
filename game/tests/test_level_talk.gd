@@ -53,6 +53,7 @@ func _run() -> void:
 		if Registry.talk(KEY).is_empty(): StandInWords.write(KEY, directory.path_join(""), LINES)
 		_words(KEY)
 		await _chatter()
+		await _old_replay()
 		await _played(KEY)
 		await _skipped(KEY)
 		TalkScript.folder = TalkScript.FOLDER
@@ -299,6 +300,23 @@ func _open(key: String, name: String) -> Node:
 		await process_frame
 		screen._poll_journal_load()
 	return screen
+
+## A turn played again, beside a live one too, talks as it did; the live pips keep the personality picked since.
+func _old_replay() -> void:
+	var screen: Node = await _open(KEY, "old-replay")
+	var talk: RefCounted = screen.level_talk
+	screen.settings["personality"] = "grumbly"
+	talk._cast()
+	talk.notes.keep("e".repeat(64), {"tempers": {"p0": "calm", "p1": "calm"}, "me": "p0", "said": [[0, "old_line"]]})
+	talk.cues.setup([{"id": "old", "talk": "old_line", "on": "tick", "speaker": "elder", "mood": "normal", "place": "bubble", "text": "Boing."}])
+	talk._replay("e".repeat(64))
+	_check(talk._tempers.get(talk.mine()) == "grumbly", "Live words keep the pick: %s" % [talk._tempers])
+	var as_then: Array = []
+	talk.line_due.connect(func(_line: Dictionary) -> void: as_then.append(talk._tempers.duplicate()))
+	talk.replay_step(0)
+	_check(as_then.size() >= 1 and as_then[0].get("p0") == "calm", "The replayed line is said as it was: %s" % [as_then])
+	_check(talk._tempers.get(talk.mine()) == "grumbly", "and the pick is back after it")
+	await _close(screen)
 
 func _close(screen: Node) -> void:
 	root.remove_child(screen)

@@ -288,6 +288,10 @@ func _run() -> void:
 	await _resume_flush_first()
 	await _second_purchase_while_trying()
 	await _other_bundle_credited_first()
+	await _same_pack_twice()
+	await _owed_after_restore()
+	await _lost_reply()
+	await _old_format_claim()
 	await _refund()
 	await _offline_store()
 	await _first_tap_waits()
@@ -611,8 +615,113 @@ func _other_bundle_credited_first() -> void:
 	await create_timer(BundlePurchase.CLAIM_PAUSE_S * 3.0 + 0.5).timeout
 	await _frames(4)
 	_check(PlayerCopy.POLLEN_STORE_ON_ITS_WAY in t.host.toasts and t.claims.pending(), "The first purchase, never listed, keeps waiting and says it is on its way: %s" % [t.host.toasts])
+	for attempt in range(BundleClaims.MAX_EMPTY):
+		t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 53000.0, "pending": false, "refunded": [], "credited": []}}]
+		await t.claims.flush()
+	_check(t.claims.failure_code() == "claim_not_found", "The first purchase, never listed, gives up out loud although the second was credited: '%s'" % t.claims.failure_code())
 	t.host.queue_free()
 	await _frames(2)
+
+## The same pack bought again while the first purchase is still not listed: the answer that
+## credits one of them leaves the claim waiting for the other, and both are credited.
+func _same_pack_twice() -> void:
+	var t := _setup()
+	t.purchases.outcome = "silent"
+	t.flow.show_store()
+	await _frames()
+	t.flow.buy("pouch")
+	await _frames(2)
+	t.purchases.completed.emit(t.flow.purchase.buying, "purchase_package", {"schema_version": 1})
+	await create_timer(BundlePurchase.CLAIM_PAUSE_S * 3.0 + 0.5).timeout
+	await _frames(4)
+	_check(t.claims.pending() and PlayerCopy.POLLEN_STORE_ON_ITS_WAY in t.host.toasts, "The first purchase, not listed yet, waits")
+	t.flow.buy("pouch")
+	await _frames(2)
+	t.fake.sent.clear()
+	t.fake.replies = [_credited("pouch", 0, 30000), _credited("pouch", 0, 51000, "GPA.1234-5678-9012-34568")]
+	t.purchases.completed.emit(t.flow.purchase.buying, "purchase_package", {"schema_version": 1})
+	await create_timer(BundlePurchase.CLAIM_PAUSE_S * 3.0 + 0.5).timeout
+	await _frames(4)
+	_check(t.fake.sent.size() == 2 and not t.claims.pending(), "Both receipts are claimed, then nothing waits: %d" % t.fake.sent.size())
+	_check(t.wallet.wallet(SERVER, ME).balance == 51000 and "51,000" in _texts(t.flow._sheet.get_ref() if t.flow._sheet != null else null), "The receipt shows the balance with both added")
+	t.host.queue_free()
+	await _frames(2)
+
+## A friend code came back: the one claim it owes survives a dropped answer and an app kill, even
+## before the server has said packs sell, and ends with the server's answer.
+func _owed_after_restore() -> void:
+	var t := _setup()
+	t.claims.owe()
+	await t.claims.claim_once()
+	var reload: RefCounted = BundleClaims.new(t.claims.path, t.store, t.wallet)
+	reload.connect_to(null, t.host._names_scope, t.fake.call_it)
+	_check(not reload.pending(), "Nothing is shown as waiting")
+	await reload.flush()
+	_check(t.fake.sent.size() == 2, "After a dropped claim and a restart the next flush claims again: %d" % t.fake.sent.size())
+	t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 9000.0, "pending": false, "credited": [], "refunded": []}}]
+	await reload.flush()
+	await reload.flush()
+	_check(t.fake.sent.size() == 3 and reload.failure_code().is_empty(), "An answer with nothing in it ends it quietly: %d" % t.fake.sent.size())
+	t.host.queue_free()
+	await _frames(2)
+
+## The server credited a claim whose answer never came: the next answer names the purchase as paid
+## already and it is shown as any other, once. The same pack bought again in that state needs no
+## more than its own receipt, and an older purchase is never taken for a new one.
+func _lost_reply() -> void:
+	var t := _setup()
+	var lost := {"ok": false, "code": "connection_interrupted"}
+	var first: Dictionary = _credited("pouch", 0, 30000).data.credited[0]
+	first.age_s = 1.0
+	var old: Dictionary = _credited("pouch", 0, 30000, "GPA.0000-0000-0000-00001").data.credited[0]
+	old.age_s = 86400.0
+	var paid := {"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 30000.0, "pending": false, "credited": [], "refunded": [], "already": [old, first]}}
+	t.claims.mark_pending()
+	t.fake.replies = [lost]
+	await t.claims.flush()
+	_check(t.claims.pending() and t.claims.unseen().is_empty(), "A lost answer leaves the claim waiting")
+	t.claims.mark_pending()
+	t.claims.await_receipts("pouch", 1)
+	var second := paid.duplicate(true)
+	second.data.credited = _credited("pouch", 0, 51000, "GPA.1234-5678-9012-34568").data.credited
+	t.fake.replies = [second]
+	await t.claims.claim()
+	_check(not t.claims.pending() and t.claims.unseen().map(func(receipt: Dictionary) -> String: return receipt.order) == ["GPA.1234-5678-9012-34568", first.order], "The rebuy and the lost one are both receipts, the old one is not: %s" % [t.claims.unseen()])
+	t.claims.mark_seen()
+	t.claims.mark_pending()
+	t.fake.replies = [paid]
+	await t.claims.flush()
+	_check(t.claims.unseen().is_empty() and t.claims.pending(), "A purchase already shown is not shown again, nor taken for the next one")
+	t.claims.quiet()
+	for attempt in range(BundleClaims.MAX_EMPTY):
+		t.fake.replies = [paid]
+		await t.claims.flush()
+	_check(not t.claims.pending() and t.claims.failure_code().is_empty(), "A mark whose purchase has its receipt ends quietly")
+	t.host.queue_free()
+	await _frames(2)
+
+## A claim the old app left waiting or given up has no `bought_at`: after the update only a purchase
+## since the mark counts, never every older one the server lists as paid already.
+func _old_format_claim() -> void:
+	var first: Dictionary = _credited("pouch", 0, 30000).data.credited[0]
+	first.age_s = 1.0
+	var old: Dictionary = _credited("pouch", 0, 30000, "GPA.0000-0000-0000-00001").data.credited[0]
+	old.age_s = 86400.0
+	for failed: String in ["", "claim_not_found"]:
+		var t := _setup()
+		var entry := {"pending": failed.is_empty(), "empty": 0, "since": int(Time.get_unix_time_from_system()), "failed": failed, "unseen": [], "unseen_fruits": []}
+		var file := FileAccess.open(t.claims.path, FileAccess.WRITE)
+		file.store_string(JSON.stringify({"schema_version": BundleClaims.VERSION, "scopes": {Wardrobe.scope_key(SERVER, ME): entry}}))
+		file.close()
+		var updated: RefCounted = BundleClaims.new(t.claims.path, t.store, t.wallet, t.fruits)
+		updated.connect_to(null, t.host._names_scope, t.fake.call_it)
+		t.fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 30000.0, "pending": false, "credited": [], "refunded": [], "already": [old, first]}}]
+		if failed.is_empty(): await updated.flush()
+		else: await updated.retry()
+		var orders: Array = updated.unseen().map(func(receipt: Dictionary) -> String: return receipt.order)
+		_check(orders == [first.order], "An old app's %s claim shows only the purchase since its mark: %s" % ["waiting" if failed.is_empty() else "given-up", orders])
+		t.host.queue_free()
+		await _frames(2)
 
 func _refund() -> void:
 	var t := _setup()

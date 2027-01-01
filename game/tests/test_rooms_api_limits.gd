@@ -75,6 +75,8 @@ func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	_json_numbers()
+	_foreign_refusals()
+	_redo_refusals()
 	await _extra_headers()
 	_route_caps()
 	_pair_caps()
@@ -97,6 +99,20 @@ func _run() -> void:
 	print("ROOMS API LIMITS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
+## Only an answer with one of the server's codes is a refusal: a firewall's 4xx page reads as no answer at all.
+func _foreign_refusals() -> void:
+	var client := Api.new()
+	for body: String in ["<html><body>Blocked</body></html>", "{\"error\":{\"code\":403}}", "{\"message\":\"denied\"}", ""]:
+		var answer: Dictionary = client._result([HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), body.to_utf8_buffer()], HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/turns")
+		_check(answer.status == 0 and answer.code == Api.NO_CODE and answer.retry_helps and not answer.ok, "A foreign 403 is no refusal: %s (status %d)" % [body, answer.status])
+		_check(not Coordinator.refused_for_good(answer.status, answer.code), "Its turn goes again")
+	for status: int in [408, 429]:
+		var busy: Dictionary = client._result([HTTPRequest.RESULT_SUCCESS, status, PackedStringArray(["Retry-After: 60"]), "<html></html>".to_utf8_buffer()], HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/turns")
+		_check(busy.status == status and busy.retry_helps and not Coordinator.refused_for_good(busy.status, busy.code), "A page's %d keeps its number for back-off (%d)" % [status, busy.status])
+	var refused: Dictionary = client._result([HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), "{\"error\":{\"code\":\"player_blocked\",\"retryable\":false}}".to_utf8_buffer()])
+	_check(refused.status == 403 and refused.code == "player_blocked", "The server's own refusal stands")
+	client.free()
+
 ## Every number in a parsed reply is a float; json_int reads whole ones back.
 func _json_numbers() -> void:
 	var parsed: Variant = JSON.parse_string('{"v":2,"e":4,"half":2.5,"big":1e300,"s":"2"}')
@@ -111,6 +127,14 @@ func _json_numbers() -> void:
 	_check(inbox_headers.has("X-AfterYou-Room-Inbox: 3") and inbox_headers.has("X-AfterYou-Room-Leave: 1") and inbox_headers.has("X-AfterYou-Room-Redo: 1") and inbox_headers.has("X-AfterYou-Duel-Invites: 1") and inbox_headers.has("X-AfterYou-Friend-Requests: 1") and inbox_headers.has("X-AfterYou-Redo-Extras: 1") and inbox_headers.has("X-AfterYou-Open-Turns: 1") and inbox_headers.has("X-AfterYou-Room-Hard: 1") and inbox_headers.has("X-AfterYou-Room-Duel: 1"),"The inbox asks for closed rooms, finished rooms a friend left, redo and start over requests, duel party invites, the friend request count, open turns, Hard rooms and duel rooms")
 	_check(not Api.capability_headers(HTTPClient.METHOD_GET,"/v1/friends").has("X-AfterYou-Friend-Events: 2") and Api.capability_headers(HTTPClient.METHOD_GET,"/v1/friends").has("X-AfterYou-Friends: 2"),"Other requests keep their own headers")
 	_check(Api.capability_headers(HTTPClient.METHOD_GET,"/v2/capabilities") == PackedStringArray(["Content-Type: application/json","X-AfterYou-Room-Level: 2","X-AfterYou-Live: 1","X-AfterYou-Turn-Tries: 1","X-AfterYou-End-Reactions: 1","X-AfterYou-Display-Names: 1","X-AfterYou-Run-Reactions: 1","X-AfterYou-Face-Packs: 2","X-AfterYou-Leaderboards: 1","X-AfterYou-Duels: 1","X-AfterYou-Queue: 1","X-AfterYou-Run-Export: 1","X-AfterYou-Hard-Mode: 1","X-AfterYou-Pollen: 1","X-AfterYou-Looks: 1","X-AfterYou-Poll-Redo: 1","X-AfterYou-Redo-Extras: 1","X-AfterYou-Usernames: 1","X-AfterYou-Packed-Recordings: 1","X-AfterYou-Chat: 1","X-AfterYou-Typed-Chat: 0","X-AfterYou-Compressed: 1","X-AfterYou-Client: "+ProjectSettings.get_setting("application/config/version")+" dev"]),"Room-level, live, try-count, reaction, display name, run reaction, face pack, leaderboard, duels, run export, hard mode, Pollen, looks, poll redo, redo extras, usernames, packed recordings, chat, typed chat and compressed rooms headers are as sent, and the build names itself last")
+
+## Only a redo ask or agreement says this build reads turn_not_replayable, and the code has its own line.
+func _redo_refusals() -> void:
+	var header := "X-AfterYou-Redo-Refusals: 1"
+	for path: String in ["/v2/rooms/a/redo","/v2/rooms/a/fork"]:
+		_check(Api.capability_headers(HTTPClient.METHOD_POST,path).has(header),"The redo refusals are named on "+path)
+	_check(not Api.capability_headers(HTTPClient.METHOD_GET,"/v2/rooms/a/redo").has(header) and not Api.capability_headers(HTTPClient.METHOD_POST,"/v2/rooms/a/turns").has(header),"No other request names them")
+	_check(Api.error_message("turn_not_replayable",HTTPClient.METHOD_POST,"/v2/rooms/a/redo",409) == "That turn can't be played again.","A turn that cannot be played again says so")
 
 ## The iOS registration adds its headers after the capability ones; every other request is unchanged.
 func _extra_headers() -> void:

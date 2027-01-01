@@ -8,7 +8,7 @@ const LiveConnection = preload("res://services/live_connection.gd")
 const RefreshSchedule = preload("res://services/refresh_schedule.gd")
 
 func scenarios() -> Array[Callable]:
-	return [_turn_reaches_the_waiting_friend, _socket_drop_falls_back_and_catches_up, _pause_and_resume_read_each_page_once, _hub_reads_on_a_hint, _hosted_room_shows_on_friends]
+	return [_turn_reaches_the_waiting_friend, _socket_drop_falls_back_and_catches_up, _pause_and_resume_read_each_page_once, _hub_reads_on_a_hint, _hosted_room_shows_on_friends, _join_while_the_page_is_held]
 
 func suite_name() -> String:
 	return "Online live"
@@ -139,4 +139,23 @@ func _hosted_room_shows_on_friends() -> void:
 	h.check(list_reads.call() == 2, "one more list read for the hosting hint (%d)" % list_reads.call())
 	h.check(Time.get_ticks_msec() - started < 20000, "well inside the old minute (%d ms)" % (Time.get_ticks_msec() - started))
 	await h.step("guest leaves Friends", func(): guest.app.friends_flow.close())
+	await h.finish()
+
+func _join_while_the_page_is_held() -> void:
+	await _begin("live: a friend joins while the host's page is held")
+	await h.step("host opens the hub", func(): h.open_hub(host))
+	await h.step("guest opens the hub", func(): h.open_hub(guest))
+	await h.step("host hosts", func(): h.host_room(host))
+	var child: Node = host.child()
+	var code: String = h.invitation(host)
+	h.check(await _until(func() -> bool: return host.app.live_connection.healthy()), "the host holds a live socket")
+	# As a level's opening talk leaves it: the poll has not run for this room yet.
+	child.mode = "talk"
+	child.refresh_schedule = RefreshSchedule.new()
+	var hints: int = h.server.live_hints
+	await h.step("guest joins", func(): h.join_room(guest, code))
+	h.check(await _until(func() -> bool: return h.server.live_hints > hints), "the server sent the host a hint")
+	await h.frames(30)
+	child._show_ready()
+	h.check(await _until(func() -> bool: return child.journey.snapshot().get("guest_id") != null, 3000), "the card shows the friend as soon as it is back")
 	await h.finish()

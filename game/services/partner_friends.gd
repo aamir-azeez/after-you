@@ -6,9 +6,10 @@ extends RefCounted
 ## the same route, the same live friend event and the same "View" pop-up, and
 ## they can accept or ignore it.
 ##
-## Nothing here reads the network to decide: who is already a friend comes
-## from the friends list this phone kept (friend_roster.gd), and a blocked or
-## reported partner from this phone's safety record (safety_store.gd).
+## Who is already a friend comes from the friends list this phone kept
+## (friend_roster.gd), and a blocked or reported partner from this phone's safety
+## record (safety_store.gd). A phone that never read the list reads it once when
+## something first needs it (known()).
 const FriendRoster = preload("res://services/friend_roster.gd")
 const SafetyStore = preload("res://services/safety_store.gd")
 const Presence = preload("res://services/friend_presence.gd")
@@ -25,6 +26,9 @@ var scope: Callable
 var friends: Callable
 var roster: RefCounted
 var safety: RefCounted
+## A friends list known() asked for has arrived: what was drawn without Add friend draws again.
+signal arrived
+var _waiting := false
 
 func _init(scope_source: Callable, friends_source: Callable, roster_store: RefCounted = null, safety_store: RefCounted = null) -> void:
 	scope = scope_source
@@ -48,10 +52,32 @@ func state(peer: String, family: String = "", room: String = "") -> String:
 		if not record.get("ok", false) or SafetyStore.suppressed_rooms.has(str(current.owner) + ":" + family + ":" + room): return HIDDEN
 		var kept: Dictionary = record.value
 		if kept.blocked_rooms.has(family + ":" + room) or peer in kept.blocked_players or kept.pending.get("room_id") == room: return HIDDEN
+	# Never read on this phone: nothing is offered until it is.
+	if not known(): return HIDDEN
 	match roster.status(str(current.server), str(current.owner), peer):
 		"outgoing": return REQUESTED
 		"accepted", "incoming": return HIDDEN
 	return ADDABLE
+
+## The one answer to whether this phone can say who is a friend, which every Add friend waits for. A list never read is
+## asked for here: the friends client keeps one read out at a time and leaves a failed one alone for a minute, and
+## nothing asks on a timer.
+func known() -> bool:
+	var current: Dictionary = scope.call() if scope.is_valid() else {}
+	if current.is_empty(): return false
+	if roster.known(str(current.server), str(current.owner)): return true
+	var client: RefCounted = friends.call(true) if friends.is_valid() else null
+	if client == null: return false
+	if not client.page_read.is_connected(_read_in): client.page_read.connect(_read_in)
+	_waiting = true
+	client.refresh()
+	return roster.known(str(current.server), str(current.owner))
+
+func _read_in() -> void:
+	if not _waiting: return
+	_waiting = false
+	# Deferred: a read can be answered while a screen that asked is still drawing.
+	arrived.emit.call_deferred()
 
 ## Sends the friend request. True when the server took it.
 ## The server's code for the last send that failed ("" after one that went), for the line the toast shows.

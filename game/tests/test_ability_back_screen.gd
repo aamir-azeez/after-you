@@ -124,7 +124,7 @@ func _waiting_room() -> void:
 	_close(app)
 
 func _stub_room() -> RefCounted:
-	return _stub_ref("extends RefCounted\nvar guest: Variant = null\nfunc snapshot() -> Dictionary: return {\"room_id\": \"r\", \"guest_id\": guest}\nfunc chapter_complete() -> bool: return false\nfunc chapter_pairs() -> Array: return []\n")
+	return _stub_ref("extends RefCounted\nvar guest: Variant = null\nfunc snapshot() -> Dictionary: return {\"room_id\": \"r\", \"guest_id\": guest}\nfunc chapter_complete() -> bool: return false\nfunc chapter_pairs() -> Array: return []\nfunc prior_recording() -> Dictionary: return {}\nfunc draft() -> Dictionary: return {}\n")
 
 func _stub_ref(source: String) -> RefCounted:
 	var script := GDScript.new()
@@ -275,7 +275,7 @@ func _sold() -> void:
 		_check(app.hud.get_child_count() == 1 and _said(app) == (PlayerCopy.ABILITY_CAUGHT_UNSOLD.stage if time == 0 else PlayerCopy.ABILITY_CAUGHT) % Abilities.catches()[caught].said, "Past the stage's limit there is no \"+N\", and it says why once (%s)" % _said(app))
 	# In a room only this player's own turns count, and a stage already paid sells nothing.
 	app.online_session = _stub_ref("extends RefCounted\nfunc nickname_scope() -> Dictionary: return {\"server\": \"%s\", \"owner\": \"%s\"}\n" % [server, me])
-	var room := _stub_ref("extends RefCounted\nvar prior := {}\nfunc memory_chain() -> Array: return []\nfunc prior_recording() -> Dictionary: return prior\nfunc snapshot() -> Dictionary: return {\"room_id\": \"RRRRRRRRRRRRRRRRRRRRRR\", \"stage_index\": 0}\n")
+	var room := _stub_ref("extends RefCounted\nvar prior := {}\nfunc memory_chain() -> Array: return []\nfunc prior_recording() -> Dictionary: return prior\nfunc draft() -> Dictionary: return {}\nfunc snapshot() -> Dictionary: return {\"room_id\": \"RRRRRRRRRRRRRRRRRRRRRR\", \"stage_index\": 0}\n")
 	room.set("prior", app.journey.prior)
 	app.journey = room
 	app.ability_turn.reset_turn()
