@@ -146,7 +146,7 @@ const TURN_LINE_WIDTH := 420.0
 const RESET_VIEW_TOP := 92.0
 
 ## The names core/journey/simulation.gd gives a level's bell card.
-const BELL_CARD_NAMES := ["Window", "Garden light", "Lantern"]
+const BELL_CARD_NAMES := ["Bell", "Window", "Garden light", "Lantern"]
 
 func _ready() -> void:
 	_build_ui()

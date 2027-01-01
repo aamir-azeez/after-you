@@ -1024,6 +1024,9 @@ func _early_first_turn() -> void:
 			second.stage = second.stage_by_id(chapter, entry.id)
 			controls.update_state("", 30.0, second.snapshot(), true)
 			_check(not controls.objective_panel.visible, "A second turn shows no goal card (%s, %s): %s" % [key, entry.id, controls.objective_panel.label.text])
+	# The physical levels' engine names the card too, and the controls drop it.
+	controls.update_state("", 30.0, {"turn_number": 2, "duration_ticks": 900, "objective_display": {"label": "Bell", "current": 0, "required": 1}}, true)
+	_check(not controls.objective_panel.visible, "An open turn shows no Bell card, whichever engine named it")
 	controls.free()
 	while int(two.tick) < int(early.duration_ticks): two.step({})
 	two.pass_turn()
