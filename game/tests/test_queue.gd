@@ -118,11 +118,11 @@ class Server extends Node:
 				return {"ok": false, "status": 0, "code": "connection_interrupted", "retryable": true}
 			return answer
 		# DELETE
-		var entry_id: String = parts[4].get_slice("?", 0)
+		var entry_id: String = parts[4]
 		for item: Dictionary in queues[mode]:
 			if item.entry_id == entry_id:
 				# A matched entry is a game now: a leave changes nothing and it stays listed (backend queue/match-queue.ts).
-				if item.state == "matched" and path.ends_with("?queued=1"): return _ok(mode, {"refunded": false})
+				if item.state == "matched" and path.ends_with("/waiting"): return _ok(mode, {"refunded": false})
 				queues[mode].erase(item)
 				var refunded: bool = item.state in ["waiting", "paused"]
 				if refunded: energy = mini(energy + 1, top)

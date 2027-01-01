@@ -917,7 +917,7 @@ describe("the match queue", () => {
     const [a, b] = [await player(), await player()];
     const mine = await ok(join(a, "friend"));
     await ok(join(b, "friend"));
-    const after = await ok(leave(a, "friend", mine.entry_id + "?queued=1"));
+    const after = await ok(leave(a, "friend", mine.entry_id + "/waiting"));
     expect(after).toMatchObject({ refunded: false, entries: [expect.objectContaining({ entry_id: mine.entry_id, state: "matched" })] });
     expect(await energyOf(a)).toBe(TOP - 1);
   });

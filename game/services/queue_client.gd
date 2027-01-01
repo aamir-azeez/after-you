@@ -190,7 +190,7 @@ func leave(mode: String, entry_id: String, queued_only: bool = false) -> Diction
 	_left[entry_id] = true
 	_entries[mode] = entries(mode).filter(func(item: Dictionary) -> bool: return item.entry_id != entry_id)
 	var number := _ask(mode)
-	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_DELETE, PREFIX + mode + "/" + entry_id.uri_encode() + ("?queued=1" if queued_only else ""))
+	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_DELETE, PREFIX + mode + "/" + entry_id.uri_encode() + ("/waiting" if queued_only else ""))
 	if int(response.get("status", 0)) == 404:
 		_applied[mode] = maxi(int(_applied[mode]), number)
 		return {"ok": true, "entries": entries(mode)}
