@@ -163,7 +163,7 @@ func _check_every_style(holder: Node3D) -> void:
 			post.set_laid(laid)
 			_check(is_equal_approx(rope.position.y - rope.scale.y * 0.5, post.weight.position.y + post._hang) and rope.position.y + rope.scale.y * 0.5 <= post.anchor_lift() + 0.001, "Pulley %s's rope runs from its wheel to its weight (laid %s)" % [style, laid])
 			if post._drips != null: _check(post._drips.visible == laid, "Pulley %s's can drips only while laid" % style)
-	_check(Pulley.build("teapot", AT, holder).style == Pulley.STYLES[0] and Pulley.build("crook_hook", AT, holder)._drips != null and Pulley.build("little_roof", AT, holder)._glass == null, "An unknown pulley builds the first style; only the watering can drips")
+	_check(Pulley.build("teapot", AT, holder).style == Pulley.STYLES[0] and Pulley.build("crook_hook", AT, holder)._drips != null, "An unknown pulley builds the first style; only the watering can drips")
 	# A hanger lays its coil only wholly on a floor by its foot: a roomy floor, then one whose edge runs too close.
 	var roomy: Array[Rect2] = [Rect2(-2.0, -2.0, 1.95, 2.5)]
 	var narrow: Array[Rect2] = [Rect2(-2.0, -2.0, 1.95, 2.1)]

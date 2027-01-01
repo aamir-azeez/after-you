@@ -24,7 +24,7 @@ const DATA := {
 		# railing along the rest of its back, a shrub at its far side.
 		{"slot": "bank", "floor": "loft", "edge": "back", "span": [0.52, 1.0], "depth": 140, "height": 12},
 		{"slot": "landmark", "floor": "loft", "edge": "back", "along": 0.81, "width": 120, "depth": 80, "size": 0.75},
-		{"slot": "lamp", "floor": "loft", "edge": "back", "along": 0.55, "out": 32},
+		{"slot": "lamp", "floor": "loft", "edge": "back", "along": 0.59, "out": 32},
 		{"slot": "railing", "floor": "loft", "edge": "back", "span": [0.0, 0.5], "out": 24, "inset": 10},
 		{"slot": "shrub", "floor": "loft", "edge": "right", "along": 0.62, "size": 0.5},
 	]},
