@@ -62,13 +62,13 @@ const GOLDEN := {
 	},
 	"complete_panel": {
 		"strip": ["report", "block"],
-		"primary": ["go_on", "hard_again", "new_room"],
+		"primary": ["go_on", "hard_again", "duel_result", "new_room"],
 		"turn": ["ending", "redo_self"],
 		"pair": ["replays", "local_replays", "leaderboard"],
 		"last": ["start_over"],
 	},
 	"complete": {
-		"turn": ["go_on", "hard_again", "ending", "redo_self", "replays", "local_replays", "new_room", "leaderboard", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
+		"turn": ["go_on", "hard_again", "ending", "redo_self", "replays", "local_replays", "duel_result", "new_room", "leaderboard", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
 	},
 }
 const PANEL_SLOTS := ["strip", "status", "invite", "primary", "turn", "pair", "last"]
