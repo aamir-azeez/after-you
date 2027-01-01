@@ -415,6 +415,7 @@ var _room_context_lost := false
 
 
 func _ready() -> void:
+	if partner_friends != null: partner_friends.arrived.connect(_friends_arrived)
 	if settings.is_empty():
 		var old_save := LegacySave.new()
 		old_save.load_data()
@@ -3263,7 +3264,8 @@ func _add_partner_strip(card: Container) -> void:
 	if id.is_empty() or room_id.is_empty() or not RoomPartnerNames.public_partner(room_id, func(_friend: String) -> String: return "").is_empty(): return
 	var seat := "room:%s:%s" % [room_id, "guest" if room.get("player_slot") == "p0" else "host"]
 	var person := {"name": _waiting_partner_name(room) if not _waiting_partner_name(room).is_empty() else FriendNicknames.FALLBACK,
-		"caption": PlayerCopy.PEOPLE_PARTNER, "look": TurnLooks.shared().member(id), "friend": people_flow.is_friend(id), "sent": people_flow.request_out(id, _asked_partner)}
+		"caption": PlayerCopy.PEOPLE_PARTNER, "look": TurnLooks.shared().member(id)}
+	person.merge(people_flow.friend_fields(id, _asked_partner))
 	var add := func(_who: Dictionary) -> bool:
 		var sent: bool = await people_flow.befriend(id)
 		_asked_partner = _asked_partner or sent
@@ -4514,6 +4516,10 @@ func _add_partner_friend() -> void:
 	var failure: String = people_flow.befriend_failure() if people_flow != null else PlayerCopy.ROOM_ADD_FRIEND_FAILED
 	OfflineHold.say_reason(line if sent else failure)
 	if sent and not running and mode in ["ready", "online_waiting"]: _show_ready()
+
+## The friends list a room card waited for arrived: the card offers Add friend now.
+func _friends_arrived() -> void:
+	refresh_flow.owe_redraw()
 
 func _partner_friend_requested() -> void:
 	OfflineHold.say_reason(PlayerCopy.ROOM_FRIEND_REQUESTED)

@@ -45,7 +45,7 @@ func add(entry: Dictionary) -> void:
 	_pending.append(entry)
 
 ## The rooms a friend has played and that wait for this player: the room list's your_turn rooms with
-## remote activity, fresh, not a duel's room. Each turn is told once (`room_id:remote_activity_sequence`).
+## remote activity and a turn played, fresh, not a duel's room. Each turn is told once (`room_id:remote_activity_sequence`).
 ## `skip`: Callable(room_id) -> bool, true for the room that is open or a duel's room (such a turn is kept as seen).
 ## Returns how many notices were queued.
 func collect_turns(owner: String, rooms: Array, now_sec: float, skip: Callable = Callable()) -> int:
@@ -57,6 +57,9 @@ func collect_turns(owner: String, rooms: Array, now_sec: float, skip: Callable =
 		if sequence <= 0 or room_id.is_empty(): continue
 		var at := int(room.get("activity_at", 0))
 		if at > 0 and now_sec - at > TURN_FRESH_SEC: continue
+		# A room at revision 1 has had its join and no turn yet (a room starts at 0): the server counts the join as the
+		# other player's activity too, but nobody has played.
+		if int(room.get("revision", 2)) <= 1: continue
 		var id := "%s:%d" % [room_id, sequence]
 		if ExpiredGames.seen(owner, TURN_KIND, id, seen_path): continue
 		ExpiredGames.keep(owner, TURN_KIND, id, seen_path)

@@ -75,6 +75,7 @@ func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	_json_numbers()
+	_foreign_refusals()
 	await _extra_headers()
 	_route_caps()
 	_pair_caps()
@@ -96,6 +97,20 @@ func _run() -> void:
 	server.free()
 	print("ROOMS API LIMITS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## Only an answer with one of the server's codes is a refusal: a firewall's 4xx page reads as no answer at all.
+func _foreign_refusals() -> void:
+	var client := Api.new()
+	for body: String in ["<html><body>Blocked</body></html>", "{\"error\":{\"code\":403}}", "{\"message\":\"denied\"}", ""]:
+		var answer: Dictionary = client._result([HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), body.to_utf8_buffer()], HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/turns")
+		_check(answer.status == 0 and answer.code == Api.NO_CODE and answer.retry_helps and not answer.ok, "A foreign 403 is no refusal: %s (status %d)" % [body, answer.status])
+		_check(not Coordinator.refused_for_good(answer.status, answer.code), "Its turn goes again")
+	for status: int in [408, 429]:
+		var busy: Dictionary = client._result([HTTPRequest.RESULT_SUCCESS, status, PackedStringArray(["Retry-After: 60"]), "<html></html>".to_utf8_buffer()], HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/turns")
+		_check(busy.status == status and busy.retry_helps and not Coordinator.refused_for_good(busy.status, busy.code), "A page's %d keeps its number for back-off (%d)" % [status, busy.status])
+	var refused: Dictionary = client._result([HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), "{\"error\":{\"code\":\"player_blocked\",\"retryable\":false}}".to_utf8_buffer()])
+	_check(refused.status == 403 and refused.code == "player_blocked", "The server's own refusal stands")
+	client.free()
 
 ## Every number in a parsed reply is a float; json_int reads whole ones back.
 func _json_numbers() -> void:

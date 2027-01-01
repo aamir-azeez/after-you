@@ -161,6 +161,9 @@ class SlowFriends extends FakeFriends:
 		for index in range(4): await Engine.get_main_loop().process_frame
 		read = true
 		return true
+	func read_for_tap() -> String:
+		if view().is_empty(): await refresh(true)
+		return ""
 
 class FakeMain extends Node:
 	var api: Node

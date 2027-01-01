@@ -89,6 +89,7 @@ func _run() -> void:
 	await _second_turn_and_fork()
 	await _errors_and_drafts()
 	await _stale_turn_goes_to_the_live_room()
+	await _turns_held_for_a_foreign_page()
 	await _guest_join_during_first_turn()
 	await _identity_boundaries()
 	await _refresh_scheduling()
@@ -573,6 +574,21 @@ func _terminal_room_refresh() -> void:
 			_check(not await coordinator.refresh() and coordinator.my_turn(), "Fresh transient failure preserves cached offline rehearsal: %d" % transient)
 		boundary.responses.append(_error(404, "pair_not_found"))
 		_check((await coordinator.fetch_pair("p0-0")).is_empty() and coordinator.my_turn(), "Missing historical pair does not hold the active room")
+
+## 0.9.0 held a turn for good on any 4xx, a firewall's own page too; after the update such a turn is sent again.
+## A turn the server itself refused stays held.
+func _turns_held_for_a_foreign_page() -> void:
+	var limited := Boundary.new()
+	var waiting = await _open(limited)
+	limited.responses.append({"ok": false, "status": 429, "code": "rate_limited", "retry_after_ms": 60000, "data": {}})
+	_check(not await waiting.commit(fixtures["relay-a"]) and waiting.last_refresh_result().get("retry_after_ms") == 60000, "A rate limited turn keeps the server's wait for its retry")
+	for code: String in ["connection_interrupted", "client_update_required"]:
+		var boundary := Boundary.new()
+		var coordinator = await _open(boundary)
+		boundary.responses.append(_error(403, code))
+		_check(not await coordinator.commit(fixtures["relay-a"]) and coordinator.pending().held, "The old phone holds the turn (%s)" % code)
+		var foreign := code == "connection_interrupted"
+		_check(coordinator.bind_room(ROOM) and coordinator.pending().held != foreign, "Reading the journal %s it (%s)" % ["frees" if foreign else "keeps", code])
 
 func _terminal_room_pending() -> void:
 	var boundary := Boundary.new()

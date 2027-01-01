@@ -405,7 +405,9 @@ func _surfaces() -> RefCounted:
 func _friends(except: Variant = null) -> Array:
 	var friends_client: RefCounted = host._friends_client(true)
 	if friends_client == null: return []
-	if friends_client.view().is_empty(): await friends_client.refresh()
+	if friends_client.view().is_empty():
+		var why: String = await friends_client.read_for_tap()
+		if not why.is_empty(): host._toast(why)
 	var result: Array = []
 	for row: Dictionary in friends_client.view().get("friends", []):
 		if row.get("status") != "accepted" or row.player_id == except: continue
@@ -1001,8 +1003,9 @@ func _wire_people(page) -> void:
 	page.people_state = func(person: Dictionary) -> Dictionary:
 		var id := str(person.id)
 		var seat := int(person.side) * 2 + int(person.slot)
-		return {"friend": not id.is_empty() and friends.is_friend(id),
-			"sent": friends.request_out(id, _asked_ids.has(id)) if not id.is_empty() else public().friend_sent(page.view, seat)}
+		var fields: Dictionary = friends.friend_fields(id, _asked_ids.has(id))
+		if id.is_empty(): fields.sent = public().friend_sent(page.view, seat)
+		return fields
 	page.person_add = func(person: Dictionary) -> bool:
 		var id := str(person.id)
 		if not id.is_empty():
