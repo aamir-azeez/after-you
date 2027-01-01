@@ -27,6 +27,7 @@ func _run() -> void:
 	_check(PlayerCopy.LONG_WAY_HOME_PATH_HINT_B == PlayerCopy.CONSERVATORY_ABOVE_HINT_B, "Two levels still share a line (else drop that part of this suite)")
 	_check(LevelWords.steps(OTHER, PlayerCopy.FIRST_STEPS_LIFT_HINT_A, false) == PackedStringArray([lift]), "With the story off a hint is today's")
 	_free_line(lift)
+	_every_turn_has_one()
 	var file := FileAccess.open(MADE, FileAccess.WRITE)
 	file.store_string(JSON.stringify({
 		"letters": {"first-steps": {"text": "Apples for {elder}.", "sender": "{Elder}", "sign_off": "From a long way up the hill, with every good wish there is, {elder}"},
@@ -45,6 +46,15 @@ func _run() -> void:
 	DirAccess.remove_absolute(MADE)
 	print("LEVEL WORDS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## Ask Elder has something to tell on every turn of every level.
+func _every_turn_has_one() -> void:
+	var bare: Array = []
+	for key: String in Registry.keys():
+		for stage: Dictionary in Registry.definition(key).stages:
+			for role: String in ["a", "b"]:
+				if Registry.ask_line(key, stage, role).is_empty(): bare.append("%s %s %s" % [key, stage.id, role])
+	_check(bare.is_empty(), "Every turn has a line for Ask Elder: %s" % [bare])
 
 func _letters(plain: Dictionary) -> void:
 	var told := Registry.letter(OTHER)

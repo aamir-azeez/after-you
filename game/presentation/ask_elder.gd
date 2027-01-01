@@ -60,7 +60,7 @@ func _raw_steps() -> PackedStringArray:
 	var solo: bool = level.online_session == null
 	_place = "%s|%s" % [stage.id, level.role]
 	_run = _run_key()
-	_steps = LevelWords.steps(level.chapter_key, str(Registry.stage_presentation(level.chapter_key, stage).get("hint_" + level.role, "")), solo)
+	_steps = LevelWords.steps(level.chapter_key, Registry.ask_line(level.chapter_key, stage, level.role), solo)
 	_names_pip = Array(_steps).any(CastNames.names_pip)
 	_filled_for = ""
 	return _steps
