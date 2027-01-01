@@ -97,6 +97,7 @@ const QueueClient = preload("res://services/queue_client.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
 const QueuePick = preload("res://presentation/queue_pick.gd")
 const WorldPicker = preload("res://presentation/world_picker.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
 ## Main's mode while Duels is up.
 const MODE_DUELS := "duels"
 ## A room claimed a moment ago is joined up to JOIN_TRIES times, this far apart.
@@ -161,6 +162,7 @@ func _ready() -> void:
 	if not is_instance_valid(live): return
 	live.duels_changed.connect(_hinted)
 	live.missed_hints.connect(_caught_up)
+	live.duel_over.connect(func(duel_id: String) -> void: hear_over(duel_id))
 
 ## Whether duel changes reach this phone as hints now: a healthy socket to a server that sends them.
 func _hints_live() -> bool:
@@ -184,7 +186,9 @@ func _hinted(duel_id: String, at_ms: int) -> void:
 
 ## Hints were lost while the socket was down since `since_ms`: each screen in front reads once, unless a read begun after that covers it.
 func _caught_up(since_ms: int) -> void:
-	if not _reading(): return
+	if not _reading():
+		_hear_missed()
+		return
 	var now := Time.get_ticks_msec()
 	_bind(now)
 	_duel_reads.hint(now, since_ms)
@@ -528,6 +532,68 @@ func partner_gave_up_line(duel_id: String) -> String:
 func _kept_duel(duel_id: String) -> Dictionary:
 	for view: Dictionary in client().last_lobby().get("duels", []):
 		if str(view.duel_id) == duel_id: return view
+	return {}
+
+## Whether a duel this phone knows of may still end under this player: one running with their side unfinished. The live
+## socket stays open for it on every screen (Main), so its end is heard at once.
+func duel_going() -> bool:
+	if not supported(): return false
+	for view: Dictionary in client().last_lobby().get("duels", []):
+		if view.status == "running" and not view.sides[view.mine].finished: return true
+	return false
+
+## The one path that learns a duel ended while Duels is not up (up, its own reads show it): a live hint that says so
+## (live_connection.gd duel_over) or the teammate's give-up push (notification_flow.gd). The duel is read once.
+func hear_over(duel_id: String) -> void:
+	if not supported() or _reading(): return
+	var view := _kept_duel(duel_id)
+	if view.is_empty():
+		await client().lobby()
+		view = _kept_duel(duel_id)
+	else:
+		var answer: Dictionary = await client().duel(view.board, view.duel_id)
+		view = answer.duel if answer.get("ok", false) else {}
+	_take_end(view)
+
+## Hints were lost with Duels not up: one lobby read while a duel could have ended in them.
+func _hear_missed() -> void:
+	if not duel_going(): return
+	var answer: Dictionary = await client().lobby()
+	if not answer.get("ok", false): return
+	for view: Dictionary in answer.lobby.duels: _take_end(view)
+
+## A duel this player's side is out of: a teammate's give-up is told in the shared toast (once: services/expired_games.gd),
+## and the duel's room, when it is the one open, stops waiting and closes into the result.
+func _take_end(view: Dictionary) -> void:
+	if view.is_empty() or view.status == "running" or not view.sides[view.mine].left: return
+	var me := str(host.api.player_id)
+	if DuelModel.gave_up_by(view, view.mine, me) == "partner" and ExpiredGames.fresh(int(view.updated_ms)):
+		ExpiredGames.note(me, ExpiredGames.PARTNER_GAVE_UP, str(view.duel_id), {"line": partner_gave_up_line(str(view.duel_id))})
+	var room: Variant = host.get("relay_child")
+	if is_instance_valid(room): room.duel_ended(str(view.sides[view.mine].get("room_id", "")))
+
+## A duel's room left with nothing more to play in it (relay_preview.gd finished_duel_room): Duels again, on that
+## duel's result, or on its page while the other pair still plays.
+func show_room_result(room_id: String) -> void:
+	if not supported():
+		host._return_to_room_hub("", false)
+		return
+	open()
+	var view := _room_duel(room_id)
+	if view.is_empty():
+		# The kept lobby may predate the room.
+		await client().lobby()
+		view = _room_duel(room_id)
+	if view.is_empty() or not is_open(): return
+	var answer: Dictionary = await client().duel(view.board, view.duel_id)
+	if not is_open() or screen.overlay() != null: return
+	if answer.get("ok", false): view = answer.duel
+	if view.status == "running": _open_duel(view)
+	else: _open_result(view)
+
+func _room_duel(room_id: String) -> Dictionary:
+	for view: Dictionary in client().last_lobby().get("duels", []):
+		if str(view.sides[view.mine].get("room_id", "")) == room_id: return view
 	return {}
 
 ## The level pick over the lobby. `changing`: a queue whose levels are being changed ({} for a new one).
@@ -1044,7 +1110,8 @@ func _open_room(view: Dictionary, chapter: String, token: int) -> void:
 		return
 	# This duel's create whose answer was lost goes again first: its room, or the partner's that came first.
 	if pending.is_empty():
-		if not str(own.get("room_id", "")).is_empty() and own.get("hosting", false):
+		# The host's room opens by id, and so does a room there is nothing left to join: your side or the duel is over.
+		if not str(own.get("room_id", "")).is_empty() and (own.get("hosting", false) or own.finished or view.status != "running"):
 			_step([])
 			if await host.relay_lobby_flow.open_lobby(chapter): await host.relay_lobby_flow.lobby_action("open", own.room_id)
 			return
@@ -1137,7 +1204,9 @@ func return_instead(notice: String) -> bool:
 func _back_to(view: Dictionary, notice: String) -> void:
 	if supported():
 		open()
-		_open_duel(_latest(view))
+		var latest := _latest(view)
+		if latest.status == "running": _open_duel(latest)
+		else: _open_result(latest)
 	else:
 		host.mode = MODE_DUELS
 		_left()

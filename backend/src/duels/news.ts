@@ -24,7 +24,8 @@ import { tellSocial } from "../social-push";
  * Off (DUELS, LEADERBOARDS or LIVE_CONNECTION) means no call at all.
  */
 /** `result`: the duel was just decided with a result (model.ts becameResult), so its recipients also get the result push. */
-export type DuelNews = { duel_id: string; at: number; recipients: string[]; result?: true };
+/** `over`: the duel just ended (model.ts becameOver), so its hint says so. */
+export type DuelNews = { duel_id: string; at: number; recipients: string[]; result?: true; over?: true };
 
 /** Duel hints go out, and phones are told so in every duel read (hintsField), only while duels and the live socket are both on. */
 export function duelHintsOn(env: ServerVars): boolean { return duelsOn(env) && flags.liveConnection(env); }
@@ -37,7 +38,7 @@ export function announceDuelNews(env: ServerVars & Pick<Env, "PLAYERS">, news: r
   if (!news.length) return Promise.resolve();
   // The result push goes with or without the live socket: it is for a phone with the game closed. One Player request each.
   const results = news.filter(item => item.result).flatMap(item => item.recipients.map(id => tellSocial(env as Env, id, "duel_result", item.duel_id)));
-  const hints = duelHintsOn(env) ? news.map(item => hintPlayers(env, item.recipients, { kind: "duels", duel_id: item.duel_id, at: item.at })) : [];
+  const hints = duelHintsOn(env) ? news.map(item => hintPlayers(env, item.recipients, { kind: "duels", duel_id: item.duel_id, at: item.at, ...(item.over ? { over: true as const } : {}) })) : [];
   return Promise.all([...results, ...hints]);
 }
 

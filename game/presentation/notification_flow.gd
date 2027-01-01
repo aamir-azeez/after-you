@@ -216,6 +216,8 @@ func foreground_hint(route: Dictionary) -> void:
 	# same give-up too (expired_games.gd) and finds it seen.
 	if route.get("kind") == TurnNotifications.GAVE_UP_KIND:
 		ExpiredGames.note(str(host.api.player_id), ExpiredGames.PARTNER_GAVE_UP, str(route.duel_id), {"line": host.duels_flow.partner_gave_up_line(str(route.duel_id))})
+		# The duel's room, if it is open, stops waiting (duels_flow.gd hear_over).
+		host.duels_flow.hear_over(str(route.duel_id))
 		return
 	# A queue room's other player left it, with the app open: the shared toast at once, wherever the player is. The room
 	# list read tells the same leave too (room_inbox_client.gd match_left) and finds it seen.
