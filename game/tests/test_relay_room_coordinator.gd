@@ -415,6 +415,11 @@ func _switch(boundary: Boundary, coordinator, player: String) -> void:
 	coordinator.invalidate_identity()
 	_check(coordinator.bind_room(ROOM), "Fresh binding uses a distinct owner cache")
 
+## Check again, or any other read of the room.
+func _read_again(coordinator, read: String) -> bool:
+	if read == "check again": return await coordinator.reconcile()
+	return await coordinator.refresh()
+
 ## A turn sent after the room moved on (the friend agreed to a redo, say) is refused and never lands. Check again's missing
 ## receipt says nothing about the room: the room is read, the turn is kept as a rehearsal and the live room opens.
 func _stale_turn_goes_to_the_live_room() -> void:
@@ -427,10 +432,10 @@ func _stale_turn_goes_to_the_live_room() -> void:
 		# The line drops: nothing is settled and the room is not called gone.
 		if read == "check again": boundary.responses.append(_error(404, "operation_not_found"))
 		boundary.responses.append(_error(0, "connection_interrupted"))
-		_check(not await (coordinator.reconcile() if read == "check again" else coordinator.refresh()) and coordinator.pending().held and coordinator.last_error != Copy.RELAY_ROOM_COORDINATOR_DEB2573FA986, "A dropped line keeps the turn held (%s)" % read)
+		_check(not await _read_again(coordinator, read) and coordinator.pending().held and coordinator.last_error != Copy.RELAY_ROOM_COORDINATOR_DEB2573FA986, "A dropped line keeps the turn held (%s)" % read)
 		if read == "check again": boundary.responses.append(_error(404, "operation_not_found"))
 		boundary.responses.append(_ok(_snapshot(HOST, 0, 0, 3, 1)))
-		_check(await (coordinator.reconcile() if read == "check again" else coordinator.refresh()), "The live room is read (%s: %s)" % [read, coordinator.last_error])
+		_check(await _read_again(coordinator, read), "The live room is read (%s: %s)" % [read, coordinator.last_error])
 		_check(coordinator.pending().is_empty() and coordinator.last_error.is_empty() and not coordinator.room_gone() and int(coordinator.snapshot().branch) == 1, "The room goes on as it is now (%s)" % read)
 		_check(coordinator.held_drafts().size() == 1 and Canonical.same(coordinator.held_drafts()[0].recording, fixtures["relay-a"]), "The turn is kept as a rehearsal (%s)" % read)
 		_check(coordinator.take_note() == Copy.ROOM_TURN_KEPT and coordinator.take_note().is_empty(), "The player hears so once (%s)" % read)
