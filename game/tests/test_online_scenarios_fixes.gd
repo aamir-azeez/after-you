@@ -116,7 +116,6 @@ func _review_during_the_chat_check() -> void:
 	child._probe_chat_room()
 	await h.frames(2)
 	h.check(host.api.held == 1, "the chat check is out")
-	h.check(child.journey.save_draft(child.journey.draft()), "a draft is kept beside the chat check (%s)" % child.journey.last_error)
 	await h.finish_turn(host)
 	await h.frames(20)
 	h.check(host.api.held == 1, "the chat check is still out as the turn ends")

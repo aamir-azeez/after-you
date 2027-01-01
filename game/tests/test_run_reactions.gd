@@ -22,6 +22,8 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const HASH_A := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const HASH_B := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
+const DRAFTS_PATH := "user://run-reaction-drafts.json"
+
 var _paths: Array[String] = []
 
 func _run() -> void:
@@ -53,7 +55,7 @@ func _path(label: String) -> String:
 func _clear_default_store() -> void:
 	EndStore._last_known.clear()
 	EndStore._unsaved.clear()
-	for file: String in [RunStore.FILE_PATH, EndStore.FILE_PATH]:
+	for file: String in [RunStore.FILE_PATH, DRAFTS_PATH, EndStore.FILE_PATH]:
 		for suffix: String in ["", ".tmp", ".backup"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(file + suffix))
 
 func _catalog() -> void:
@@ -407,6 +409,7 @@ func _screen() -> void:
 	app.run_reactions.quick.pressed.emit()
 	_check(app.run_player.live.track() == [{"tick": 30, "id": "happy"}], "The quick half's tap is recorded on the turn's own tick")
 	_check(app.world.actors[live_slot].expression_target() == Look.HAPPY, "The spirit makes the face")
+	_check(not FileAccess.file_exists(RunStore.FILE_PATH) and not FileAccess.file_exists(DRAFTS_PATH), "A reaction in play writes no file then")
 	_check(not _bubbles(app.hud).is_empty(), "A bubble pops over it")
 	app.advance_input(inputs[30])
 	_check(not app.run_reactions.can_send(), "The pill rests during the cooldown")
@@ -435,7 +438,9 @@ func _screen() -> void:
 	_check(not plain.is_empty() and Canonical.same(app.review, plain), "The recording is byte for byte the one played without reactions")
 	_check(not app.run_reactions.is_visible_in_tree(), "The pill goes once the turn ends")
 	var saved := str(app.review.get("recording_hash", ""))
+	var draft_key: String = app._draft_track_key()
 	app._accept()
+	_check(RunStore.new().track(draft_key).is_empty() and RunStore.new(DRAFTS_PATH).track(draft_key).is_empty(), "A saved turn leaves no draft track behind")
 	_check(RunStore.new().track(saved) == [{"tick": 30, "id": "happy"}], "Save turn keeps the track with the turn")
 	await process_frame
 	app._begin()
