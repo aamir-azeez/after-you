@@ -111,14 +111,20 @@ func on_live_room_changed(room_id: String, seq: int) -> void:
 	live_hint()
 
 func live_hint() -> void:
-	if host.online_session == null or host._leaving: return
-	if host.refresh_schedule.hint(Time.get_ticks_msec()): _live_read_queued = true
+	_hinted()
 
 ## Hints were missed since `since_ms`; a resume read that began after it already covers them.
 func live_caught_up(since_ms: int) -> void:
 	if not is_instance_valid(host): return
+	_hinted(since_ms)
+
+## A hint can land before the poll first runs for this room (its opening talk or a card holds the
+## page), and an unbound schedule drops it: the room is bound here, as service() binds it.
+func _hinted(covered_since: int = -1) -> void:
 	if host.online_session == null or host._leaving: return
-	if host.refresh_schedule.hint(Time.get_ticks_msec(), since_ms): _live_read_queued = true
+	var now := Time.get_ticks_msec()
+	host.refresh_schedule.bind(context(), now, poll_interval_ms())
+	if host.refresh_schedule.hint(now, covered_since): _live_read_queued = true
 
 func context() -> String:
 	return str(host.journey.get_instance_id()) + ":" + str(host.online_session.last_room())
