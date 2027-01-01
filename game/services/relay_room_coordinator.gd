@@ -121,6 +121,9 @@ var _scope := ""
 var _generation := 0
 var _serial := 0
 var _busy := 0
+## The request id of the last read that only notes what rides beside the room (the chat check). It never replaces
+## _state, so the turn being played is still saved while it is out.
+var _noting := 0
 var _live_simulation: WeakRef
 var _live_context: Dictionary = {}
 var _draft_replay_verified := true
@@ -652,7 +655,7 @@ func save_live_draft(simulation: RefCounted, periodic: bool = false) -> bool:
 	if not finish_live_draft_save(): return false
 	# The exact internal engine exports draft-only state. Loading/resuming and
 	# committing still replay it. Caller-supplied dictionaries use save_draft.
-	if not my_turn() or read_only or _busy != 0 or simulation == null or _live_simulation == null or _live_simulation.get_ref() != simulation or simulation.get_script() != _simulation or _live_context.is_empty():
+	if not my_turn() or read_only or (_busy != 0 and _busy != _noting) or simulation == null or _live_simulation == null or _live_simulation.get_ref() != simulation or simulation.get_script() != _simulation or _live_context.is_empty():
 		return _error("unregistered_rehearsal", PlayerCopy.RELAY_ROOM_COORDINATOR_52D3BB714BCD)
 	if _live_context.generation != _generation or _live_context.owner != _owner or _live_context.epoch != _epoch or _live_context.room != _room or not _same_context(_live_context.origin, _room_now()):
 		return _error("stale_rehearsal", PlayerCopy.RELAY_ROOM_COORDINATOR_054B1FA46C85)
@@ -839,7 +842,7 @@ func probe_chat_room() -> bool:
 	_chat_probe_at = Time.get_ticks_msec() + CHAT_PROBE_MS
 	_chat_probes += 1
 	var room := _room
-	var response := await _request(HTTPClient.METHOD_GET, _room_path(), {}, _known_room_headers())
+	var response := await _request(HTTPClient.METHOD_GET, _room_path(), {}, _known_room_headers(), true)
 	if room == _room and response.get("ok", false): _note_packed(response)
 	return chat_room()
 
@@ -1480,7 +1483,7 @@ func _accept_snapshot(value: Variant) -> bool:
 	return saved
 
 
-func _request(method: int, path: String, body: Dictionary = {}, headers: PackedStringArray = PackedStringArray()) -> Dictionary:
+func _request(method: int, path: String, body: Dictionary = {}, headers: PackedStringArray = PackedStringArray(), notes_only: bool = false) -> Dictionary:
 	if not _guard() or read_only or _busy != 0:
 		return {"ignored": true}
 	_serial += 1
@@ -1489,6 +1492,7 @@ func _request(method: int, path: String, body: Dictionary = {}, headers: PackedS
 	var owner := _owner
 	var epoch := _epoch
 	_busy = request_id
+	if notes_only: _noting = request_id
 	var request := {"method": method, "path": path, "body": body.duplicate(true), "owner_player_id": owner, "identity_epoch": epoch}
 	if not headers.is_empty(): request["headers"] = headers
 	var response: Variant = await _transport.call(request)

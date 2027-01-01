@@ -10,6 +10,10 @@ const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Track = preload("res://services/run_reaction_track.gd")
 const FILE_PATH := "user://run-reactions.json"
+## The turns still unsaved keep theirs apart (drafts()): a small file, quick to write beside a draft,
+## that never takes a recording's place.
+const DRAFTS_PATH := "user://run-reaction-drafts.json"
+const MAX_DRAFTS := 32
 const VERSION := 1
 ## Only recordings that carried reactions have a track; the oldest go first.
 const MAX_KEPT := 512
@@ -17,11 +21,17 @@ const MAX_KEPT := 512
 const MAX_LISTED := 129
 
 var path := FILE_PATH
+var _limit := MAX_KEPT
 var _tracks: Dictionary = {}
 
-func _init(storage_path: String = FILE_PATH) -> void:
+func _init(storage_path: String = FILE_PATH, limit: int = MAX_KEPT) -> void:
 	path = storage_path
+	_limit = limit
 	_load()
+
+## The unsaved turns' tracks, by the turn's own slot.
+static func drafts() -> RefCounted:
+	return new(DRAFTS_PATH, MAX_DRAFTS)
 
 ## A recording's track, or [] when it has none.
 func track(recording_hash: String) -> Array:
@@ -36,7 +46,7 @@ func keep(recording_hash: String, entries: Array) -> void:
 	_keep(recording_hash, parsed)
 	_save()
 
-## A draft's track is over: its turn starts again.
+## A draft's track is over: its turn starts again, or was saved.
 func forget(recording_hash: String) -> void:
 	_load()
 	if _tracks.erase(recording_hash): _save()
@@ -60,7 +70,7 @@ func note(value: Variant) -> void:
 func _keep(recording_hash: String, entries: Array) -> void:
 	_tracks.erase(recording_hash)
 	_tracks[recording_hash] = entries
-	while _tracks.size() > MAX_KEPT: _tracks.erase(_tracks.keys()[0])
+	while _tracks.size() > _limit: _tracks.erase(_tracks.keys()[0])
 
 static func _hash(value: Variant) -> bool:
 	return value is String and value.length() == 64 and value.is_valid_hex_number()

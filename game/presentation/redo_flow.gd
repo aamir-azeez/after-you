@@ -168,8 +168,7 @@ func ask(control: Control = null) -> void:
 		if asked:
 			note_answers()
 			_offer_alerts()
-		# A refused ask always says why (a toast), never a silent tap.
-		elif not client().last_error.is_empty(): OfflineHold.say_reason(client().last_error))
+		else: _say_refusal())
 	# The tap path gives the chip its old words back when it ends: draw what is true now.
 	if is_instance_valid(host) and host.mode == "play": update_hud()
 
@@ -285,6 +284,7 @@ func play_again(control: Control = null) -> void:
 		var accepted: bool = await client().accept()
 		if not _same_room(room): return
 		if not accepted:
+			_say_refusal()
 			host._show_ready()
 			return
 		_play_after_accept = true
@@ -296,8 +296,10 @@ func keep(control: Control = null) -> void:
 	await _tap(control, func() -> void:
 		if not available() or not client().can_accept(): return
 		var room: Dictionary = host.journey.snapshot()
-		await client().decline()
-		if _same_room(room): host._show_ready())
+		var declined: bool = await client().decline()
+		if not _same_room(room): return
+		if not declined: _say_refusal()
+		host._show_ready())
 
 ## After an accepted request the room shows this player's turn again: it starts
 ## at once, with the note over it. Called when the room is drawn ready.
@@ -499,8 +501,7 @@ func ask_start_over(control: Control = null) -> void:
 		if asked:
 			note_answers()
 			_offer_alerts()
-		# A refused ask always says why, as Ask for a redo does.
-		elif not client().last_error.is_empty(): OfflineHold.say_reason(client().last_error))
+		else: _say_refusal())
 
 ## Start over: the friend's agreement is the fork back to the first stage; the room is read again.
 func agree_start_over(control: Control = null) -> void:
@@ -511,15 +512,23 @@ func agree_start_over(control: Control = null) -> void:
 		# The room read that follows names the new run: its old copies go (redo_client.gd take_run_reset).
 		if not _same_room(room): return
 		if agreed: await host._online_refresh()
-		else: _redraw())
+		else:
+			_say_refusal()
+			_redraw())
 
 ## Keep playing: decline; the friend sees "Sam wants to keep playing".
 func keep_playing(control: Control = null) -> void:
 	await _tap(control, func() -> void:
 		if not can_answer_start_over(): return
 		var room: Dictionary = host.journey.snapshot()
-		await client().decline_start_over()
-		if _same_room(room): _redraw())
+		var declined: bool = await client().decline_start_over()
+		if not _same_room(room): return
+		if not declined: _say_refusal()
+		_redraw())
+
+## A refused tap always says why (the one shared toast), never a silent tap.
+func _say_refusal() -> void:
+	if not client().last_error.is_empty(): OfflineHold.say_reason(client().last_error)
 
 func _redraw() -> void:
 	if host.mode == "ready": host._show_ready()

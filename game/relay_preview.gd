@@ -1778,7 +1778,7 @@ func _begin() -> void:
 	if not _reset_live():
 		return
 	# A new try starts with none (a ready card drawn again is not one, and keeps a draft's).
-	RunReactionStore.new().forget(_draft_track_key())
+	RunReactionStore.drafts().forget(_draft_track_key())
 	review = {}
 	replay_pair_index = -1
 	# The first start of a turn, each Retry and a restart after a failed ending.
@@ -2802,6 +2802,7 @@ func _persist_draft(after_retry: String = "play", periodic: bool = false) -> boo
 	# A periodic save that fails never stops the turn: the next one, a second
 	# on, tries again, and a pause, Back or the turn's end save for real and
 	# show the problem if that fails too.
+	if saved: _keep_draft_reactions()
 	if saved or periodic:
 		return true
 	_show_save_problem(journey.last_error, after_retry)
@@ -2905,6 +2906,7 @@ func _begin_run_reactions(live: bool, recording: Dictionary, source: Variant) ->
 	var player := _run_player()
 	if live:
 		_review_track = []
+		_kept_reactions = []
 		player.begin(str(sim.snapshot().get("active_slot", "")) if _run_reactions_available() else "")
 	else:
 		player.begin()
@@ -2952,18 +2954,30 @@ func _update_run_pill(tick: int) -> void:
 func _react_in_run(face: String) -> void:
 	if not running or backgrounded or mode != "play": return
 	var tick := Journey.tick_of(sim)
-	if run_player.react(tick, face):
-		RunReactionStore.new().keep(_draft_track_key(), run_player.live.track())
-		_update_run_pill(tick)
+	if run_player.react(tick, face): _update_run_pill(tick)
+
+## The reactions kept beside the draft so far.
+var _kept_reactions: Array = []
+
+## Written with the draft, never at the tap: a resumed draft takes back only the reactions up to its own tick.
+func _keep_draft_reactions() -> void:
+	var track: Array = run_player.live.track()
+	if track == _kept_reactions: return
+	RunReactionStore.drafts().keep(_draft_track_key(), track)
+	_kept_reactions = track
 
 ## Where the reactions of the turn being played are kept, beside its draft: the turn's own slot (services/turn_tries.gd).
-func _draft_track_key() -> String:
-	return ("draft|" + _tries_slot()).sha256_text()
+func _draft_track_key(slot: String = _tries_slot()) -> String:
+	return ("draft|" + slot).sha256_text()
+
+## A saved turn's track is kept by its recording, so the draft's copy goes.
+func _forget_draft_reactions(slot: String) -> void:
+	RunReactionStore.drafts().forget(_draft_track_key(slot))
 
 ## A resumed draft takes back the reactions made before it was left, up to the tick it was kept on.
 func _resume_draft_reactions() -> void:
 	if not _run_reactions_available(): return
-	run_player.live.resume(RunReactionStore.new().track(_draft_track_key()), Journey.tick_of(sim))
+	run_player.live.resume(RunReactionStore.drafts().track(_draft_track_key()), Journey.tick_of(sim))
 
 func _resume_completion() -> void:
 	if _completion_is_replay and not _replay_ready(): return
@@ -3143,6 +3157,7 @@ func _accept() -> void:
 			if journey.pending().get("error_code") in RoomRefreshFlow.MOVED_ON: await refresh_flow.manual(true)
 			return
 		turn_tries.close(slot)
+		_forget_draft_reactions(slot)
 		# A sent turn: the partner's reply is looked for at the base cadence again.
 		refresh_schedule.note_activity(Time.get_ticks_msec())
 		if is_instance_valid(reaction_photos):
@@ -3158,6 +3173,7 @@ func _accept() -> void:
 			_show_save_problem(journey.last_error, "commit")
 			return
 		turn_tries.close(slot)
+		_forget_draft_reactions(slot)
 		for whole: bool in [false, true]: FinishTimeLine.keep_solo(journey, chapter_key, hard_flow.on(), whole)
 		EndReactionScreen.keep_solo(review)
 		RunReactionStore.new().keep(str(review.get("recording_hash", "")), _review_track)

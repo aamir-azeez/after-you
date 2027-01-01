@@ -191,7 +191,8 @@ func leave(mode: String, entry_id: String, queued_only: bool = false) -> Diction
 	_entries[mode] = entries(mode).filter(func(item: Dictionary) -> bool: return item.entry_id != entry_id)
 	var number := _ask(mode)
 	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_DELETE, PREFIX + mode + "/" + entry_id.uri_encode() + ("/waiting" if queued_only else ""))
-	if int(response.get("status", 0)) == 404:
+	# Only the queue's own answer: an older server has no /waiting, and its plain 404 left the entry queued.
+	if str(response.get("code", "")) == "queue_entry_not_found":
 		_applied[mode] = maxi(int(_applied[mode]), number)
 		return {"ok": true, "entries": entries(mode)}
 	# Still listed as matched: the match landed first, so there was no queue to leave and the entry stays.
