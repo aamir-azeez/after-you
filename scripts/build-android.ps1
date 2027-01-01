@@ -16,7 +16,9 @@ param(
     [string]$SigningAlias = '',
     [string]$ExpectedSignerSha256 = '',
     [string]$BundletoolJar = '',
-    [string]$PythonExe = 'python'
+    [string]$PythonExe = 'python',
+    # The private words of the levels: a folder of them, or the sealed file (scripts/level_words.py). With the story on no build goes without.
+    [string]$WordsPath = ''
 )
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -192,6 +194,8 @@ try {
         if ($LASTEXITCODE -ne 0 -or $digest -ine $ExpectedSignerSha256) { throw 'Selected signing certificate does not match ExpectedSignerSha256.' }
     }
     if ($AppConfigPath) { [IO.File]::WriteAllBytes((Join-Path $game 'app_config.json'), [IO.File]::ReadAllBytes($AppConfigPath)) }
+    & $PythonExe (Join-Path $PSScriptRoot 'level_words.py') install --game $game "--from=$WordsPath"
+    if ($LASTEXITCODE -ne 0) { throw 'The level words are not right for this build.' }
     if ($ExportFormat -eq 'AAB') {
         $bundleExport = $exportText.Replace('gradle_build/export_format=0', 'gradle_build/export_format=1').Replace('gradle_build/compress_native_libraries=true', 'gradle_build/compress_native_libraries=false')
         if ($bundleExport -notmatch '(?m)^gradle_build/export_format=1\s*$') { throw 'Expected Android export format setting is missing.' }
@@ -251,6 +255,8 @@ try {
         $r8MappingPath = $mappingCandidates[0].FullName
     }
     Assert-AndroidPackagedConfig -ArchivePath $output -Expected $appConfig
+    & $PythonExe (Join-Path $PSScriptRoot 'level_words.py') verify $output --game $game
+    if ($LASTEXITCODE -ne 0) { throw 'The built app does not have the level words it should.' }
     $buildTools = Get-ChildItem -LiteralPath (Join-Path $AndroidSdk 'build-tools') -Directory | Sort-Object Name -Descending | Select-Object -First 1
     $inspectionApk = $output
     if ($ExportFormat -eq 'AAB') {
@@ -334,6 +340,7 @@ try {
         [IO.File]::WriteAllBytes((Join-Path $game 'app_config.json'), $configBytes)
         [IO.File]::WriteAllBytes((Join-Path $game 'export_presets.cfg'), $exportBytes)
     } finally {
+        & $PythonExe (Join-Path $PSScriptRoot 'level_words.py') remove --game $game
         $password = $null
         foreach ($name in $environmentNames) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
     }
