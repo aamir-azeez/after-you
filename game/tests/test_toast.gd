@@ -186,6 +186,22 @@ func _in_app() -> void:
 	_clear_of_buttons(app, app.toast.card, "Home")
 	app.toast.dismiss()
 	await process_frame
+	# The duel toasts' New duel with Duels already up goes to the flow's own start.
+	var open_duels := OpenDuels.new(app)
+	var real_duels: Node = app.duels_flow
+	app.duels_flow = open_duels
+	app._show_expired_game(ExpiredGames.OTHER_GAVE_UP, {"about": "d".repeat(32)})
+	ToastSpot.tick(ToastSpot.PAUSE_SEC + 0.1)
+	await process_frame
+	_check(app.toast.showing() and app.toast._action.visible, "the give-up is told with its button: '%s' %s" % [app.toast.text, app.toast.showing()])
+	app.toast._action.pressed.emit()
+	await process_frame
+	_check(open_duels.started == 1 and not app.toast.waiting(), "New duel with Duels up starts one: %d, kept %s" % [open_duels.started, app.toast.waiting()])
+	app.duels_flow = real_duels
+	open_duels.free()
+	app.toast.dismiss()
+	ToastSpot.tick(ToastSpot.PAUSE_SEC + 0.1)
+	await process_frame
 	app.saves.data.settings.reduced_motion = true
 	_check(app.toast._reduced(),"Main's pop-up follows the Reduce motion setting")
 	app.saves.data.settings.reduced_motion = false
@@ -266,20 +282,6 @@ func _in_app() -> void:
 	for _i in 3: await process_frame
 	_check(_friend_reads(api) == reads + 1,"A second hint waits for the list's own floor")
 	await _screens(app)
-	# The duel toasts' New duel with Duels already up goes to the flow's own start.
-	var open_duels := OpenDuels.new(app)
-	var real_duels: Node = app.duels_flow
-	app.duels_flow = open_duels
-	app.toast.dismiss()
-	app._show_home()
-	await process_frame
-	app._show_expired_game(ExpiredGames.OTHER_GAVE_UP, {"about": "d".repeat(32)})
-	ToastSpot.tick(ToastSpot.PAUSE_SEC + 0.1)
-	app.toast._action.pressed.emit()
-	await process_frame
-	_check(open_duels.started == 1, "New duel with Duels up starts one: %d" % open_duels.started)
-	app.duels_flow = real_duels
-	open_duels.free()
 	var screen: Viewport = app.get_viewport()
 	_check(ToastSpot.free_part(screen) == Callable(app._home_island_area), "Main gives the spot its free part")
 	app.queue_free()

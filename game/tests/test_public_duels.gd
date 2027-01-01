@@ -52,7 +52,7 @@ func _check(condition: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
-class StubFlow extends RefCounted:
+class StubFlow extends Node:
 	var host: Node
 	func _name_of(_id: Variant) -> String: return ""
 
@@ -352,6 +352,7 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	var pips: Array = stranger.find_children("PipAvatar*", "", true, false) if stranger != null else []
 	_check(not pips.is_empty() and pips[0]._color == Kit.SECOND_PIP, "%s: your partner's card wears the colour they are drawn in" % name)
 	stub.host.free()
+	stub.free()
 	stranger.close()
 	actions["befriend"] = func() -> void: pass
 	var blocks := [0]
