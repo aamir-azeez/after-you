@@ -539,6 +539,163 @@ def award_jingle() -> list[float]:
     return louder(one_shot(out), G_AWARD)
 
 
+# ---- goal noises ----------------------------------------------------------------
+# One big sound a goal style makes with both pips, and the small one a pip gets alone
+# (content/dressing/goal_styles.gd). Cartoon objects, never voices: soft tops, no hiss.
+def _reed(freq_at, seconds: float, attack: float, drop: float, harmonics) -> list[float]:
+    """A held blown note: a soft start, a level middle and a `drop` second fall to nothing."""
+    return tone(freq_at, seconds, lambda t: soft_onset(t, attack) * soft_onset(max(seconds - 0.004 - t, 0.0), drop) ** 2, harmonics)
+
+
+def noise_bike_horn() -> list[float]:
+    """PARP: a high rubbery horn that scoops up, rattles a little and sags off."""
+    freq = lambda t: 523.0 * (0.8 + 0.2 * min(t / 0.05, 1.0)) * (1.0 - 0.14 * max(t - 0.34, 0.0) / 0.14)
+    out = _reed(freq, 0.48, 0.015, 0.09, (1.0, 0.75, 0.55, 0.35, 0.2, 0.1))
+    return soft_finish([x * (1.0 - 0.3 * (0.5 - 0.5 * math.cos(2 * math.pi * 34 * i / RATE))) for i, x in enumerate(out)], 3800.0)
+
+
+def noise_bike_horn_one() -> list[float]:
+    """The bulb wheezing as it fills: a puff of air rising, with a tiny squeak at the top."""
+    out = silence(0.4)
+    overlay(out, breath(0.34, 301, 500.0, 1800.0, 0.16, 0.2), 0.0, 1.0)
+    overlay(out, _reed(lambda t: 820.0 + 500.0 * t / 0.1, 0.1, 0.02, 0.04, (1.0,)), 0.24, 0.12)
+    return soft_finish(out, 3000.0)
+
+
+def noise_trampoline() -> list[float]:
+    """BOING: a loose spring wobbling upward, then the smaller second bounce."""
+    out = silence(1.15)
+    for at, base, seconds, gain in ((0.0, 165.0, 0.8, 1.0), (0.5, 245.0, 0.55, 0.45)):
+        freq = lambda t, f=base: f * (1.0 + 0.55 * min(t / 0.12, 1.0) + 0.2 * math.sin(2 * math.pi * 13 * t) * math.exp(-t / 0.3))
+        overlay(out, tone(freq, seconds, lambda t, n=seconds: soft_onset(t, 0.012) * math.exp(-t / (n * 0.32)), (1.0, 0.5, 0.2)), at, gain)
+    return soft_finish(out, 3200.0)
+
+
+def noise_trampoline_one() -> list[float]:
+    """bip: one little upward blip."""
+    return soft_finish(tone(lambda t: 760.0 + 320.0 * min(t / 0.09, 1.0), 0.2, lambda t: soft_onset(t, 0.012) * math.exp(-t / 0.035)), 3500.0)
+
+
+def _cough(out: list[float], at: float) -> None:
+    for k, (gap, gain) in enumerate(((0.0, 1.0), (0.13, 0.7))):
+        overlay(out, breath(0.1, 311 + k, 180.0, 900.0, 0.01, 0.035), at + gap, 1.3 * gain)
+        overlay(out, pat(190.0 - 30.0 * k, 110.0, 0.09, 0.03, 0.01, (1.0, 0.4)), at + gap, 0.8 * gain)
+
+
+def noise_boat_hooter() -> list[float]:
+    """BWOOOM: a cough, then one long low note; its upper partials carry on a phone."""
+    out = silence(2.3)
+    _cough(out, 0.0)
+    freq = lambda t: 146.8 * (0.9 + 0.1 * min(t / 0.22, 1.0))
+    for detune, gain in ((1.0, 1.0), (1.007, 0.6)):
+        overlay(out, _reed(lambda t, d=detune: freq(t) * d, 1.75, 0.12, 0.5, (0.8, 1.0, 0.65, 0.4, 0.22, 0.1)), 0.42, gain * 0.55)
+    return soft_finish(out, 1700.0)
+
+
+def noise_boat_hooter_one() -> list[float]:
+    """Just the cough."""
+    out = silence(0.32)
+    _cough(out, 0.0)
+    return soft_finish(out, 1700.0)
+
+
+def _squeak(seconds: float, low: float, high: float) -> list[float]:
+    freq = lambda t: (low + (high - low) * math.sin(math.pi * min(t / seconds, 1.0))) * (1.0 + 0.025 * math.sin(2 * math.pi * 27 * t))
+    return _reed(freq, seconds, 0.04, 0.09, (1.0, 0.18))
+
+
+def noise_wheelbarrow() -> list[float]:
+    """EEEEK: three turns of a dry wheel, the squeak at the same point of each (GoalStyles turns it in step)."""
+    out = silence(1.75)
+    for turn in range(3):
+        at = 0.55 * turn
+        overlay(out, _squeak(0.29, 1150.0, 1560.0), at + 0.12, 0.6)
+        overlay(out, breath(0.5, 321, 90.0, 380.0, 0.12, 0.25), at, 0.7)
+        overlay(out, pat(150.0, 120.0, 0.07, 0.02, 0.008), at + 0.46, 0.35)
+    return soft_finish(out, 3400.0)
+
+
+def noise_wheelbarrow_one() -> list[float]:
+    """The wheel giving one short creak as it takes a little weight."""
+    out = _squeak(0.17, 520.0, 700.0)
+    return soft_finish([x * (0.65 + 0.35 * math.sin(2 * math.pi * 38 * i / RATE)) for i, x in enumerate(out)], 2800.0)
+
+
+def _pan(freq: float, seconds: float, decay: float) -> list[float]:
+    """One pan struck softly: a round note with two partials out of tune with it."""
+    out = silence(seconds)
+    for ratio, gain, fall in ((1.0, 1.0, 1.0), (2.32, 0.45, 0.6), (3.85, 0.16, 0.35)):
+        overlay(out, tone(lambda t, f=freq * ratio: f, seconds, lambda t, d=decay * fall: soft_onset(t, 0.01) * math.exp(-t / d)), 0.0, gain)
+    return out
+
+
+def noise_stack_of_pans() -> list[float]:
+    """CLATTER: pans tumbling, then one lid spinning faster and faster to a stop, last."""
+    out = silence(2.35)
+    for at, freq, gain in ((0.0, 392.0, 1.0), (0.09, 294.0, 0.9), (0.16, 523.0, 0.7), (0.27, 247.0, 0.9), (0.36, 440.0, 0.65), (0.5, 330.0, 0.6), (0.68, 370.0, 0.4)):
+        overlay(out, _pan(freq, 0.5, 0.09), at, gain)
+    at, gap = 0.85, 0.15
+    while gap > 0.03:
+        left = (gap - 0.03) / 0.12
+        overlay(out, _pan(660.0 + 90.0 * (1.0 - left), 0.16, 0.035), at, 0.18 + 0.32 * left)
+        at, gap = at + gap, gap * 0.87
+    overlay(out, _pan(784.0, 0.4, 0.07), at + 0.02, 0.35)
+    return soft_finish(out, 3600.0)
+
+
+def noise_stack_of_pans_one() -> list[float]:
+    """One pan's tink."""
+    return soft_finish(_pan(587.0, 0.32, 0.07), 3600.0)
+
+
+def noise_hand_pump() -> list[float]:
+    """BUUURP: a long bubbly blurt up the pipe, then a late dribble."""
+    freq = lambda t: 118.0 + 45.0 * math.sin(math.pi * min(t / 0.75, 1.0)) - 30.0 * t
+    body = _reed(freq, 0.75, 0.04, 0.16, (0.7, 1.0, 0.8, 0.55, 0.35, 0.2, 0.1))
+    body = [x * (0.55 + 0.45 * math.sin(2 * math.pi * (19.0 + 6.0 * i / RATE) * i / RATE) ** 2) for i, x in enumerate(body)]
+    out = silence(1.75)
+    overlay(out, body, 0.0, 0.7)
+    for at, f, gain in ((1.08, 900.0, 0.5), (1.3, 720.0, 0.4), (1.47, 1020.0, 0.28)):
+        overlay(out, droplet(f, f * 1.7, 0.16, 0.035), at, gain)
+    return soft_finish(out, 2600.0)
+
+
+def noise_hand_pump_one() -> list[float]:
+    """A dry gulp: a puff of air and one hollow blip."""
+    out = silence(0.3)
+    overlay(out, breath(0.14, 331, 200.0, 900.0, 0.05, 0.05), 0.0, 0.7)
+    overlay(out, droplet(210.0, 520.0, 0.18, 0.06, (1.0, 0.25)), 0.08, 0.8)
+    return soft_finish(out, 2200.0)
+
+
+def noise_loo() -> list[float]:
+    """FLUSH: water swirling away down, gulping as it goes."""
+    src, bp = noise(1.5, 341), Biquad("bp", 900, 1.1)
+    swirl = []
+    for i, x in enumerate(src):
+        t = i / RATE
+        bp.set(max(260.0, 1100.0 - 620.0 * t) * (1.0 + 0.28 * math.sin(2 * math.pi * (3.5 + 2.5 * t) * t)))
+        swirl.append(bp(x) * soft_onset(t, 0.1) * soft_onset(max(1.5 - t, 0.0), 0.6))
+    out = silence(2.0)
+    overlay(out, cascade(swirl, ("lp", 1900), ("hp", 180)), 0.0, 1.6)
+    for at, f in ((0.35, 420.0), (0.62, 350.0), (0.9, 300.0), (1.18, 245.0), (1.42, 190.0), (1.62, 150.0)):
+        overlay(out, droplet(f, f * 1.9, 0.16, 0.045, (1.0, 0.25)), at, 0.42)
+    return soft_finish(out, 2400.0)
+
+
+def noise_loo_one() -> list[float]:
+    """The dull clunk of a pedal while the tank is still filling."""
+    out = silence(0.4)
+    overlay(out, thunk(146.0, 0.22, 0.05), 0.0, 1.0)
+    overlay(out, thunk(98.0, 0.26, 0.07), 0.07, 0.8)
+    return soft_finish(out, 1400.0)
+
+
+GOAL_NOISES = (noise_bike_horn, noise_bike_horn_one, noise_trampoline, noise_trampoline_one, noise_boat_hooter, noise_boat_hooter_one,
+               noise_wheelbarrow, noise_wheelbarrow_one, noise_stack_of_pans, noise_stack_of_pans_one, noise_hand_pump, noise_hand_pump_one,
+               noise_loo, noise_loo_one)
+
+
 # Recipes whose level was matched to the clip they replaced, so not peak-normalised.
 MATCHED = ("purchase", "award-jingle")
 
@@ -569,6 +726,7 @@ CUES = {
     "small-chime": small_chime,
     "whistle-toot": whistle_toot,
     **surface_cues(),
+    **{recipe.__name__.replace("_", "-"): recipe for recipe in GOAL_NOISES},
 }
 APPROVED = {
     "bell": "5c538dd5a486f328eb493e6d36d1c8be6b4ed46b6ffdb54881fd2b8d62184f32",
@@ -615,6 +773,20 @@ APPROVED = {
     "step-sand-2": "0c0ab70bd93dd3224d18094f12a0debf309f6c9c25b0adfe0915a07b56ba1235",
     "step-sand-3": "efec774e6b13961a1a31df4f0d5a1db90dd5e9085e52f0a5787e285ee6c1fccb",
     "step-sand-4": "07bf817646bc937ce94083a356661f4f7a0d2c26cef8213113bb0f7716754477",
+    "noise-bike-horn": "ff498e29aab841e02f3f98e52bd8f7013cd6f83ec30f4a53b19047896dbafb41",
+    "noise-bike-horn-one": "63fc2aa5e4d47201eef6a79310804543cb336eb821dd22775d4af6bf110a3400",
+    "noise-trampoline": "bdffcee30d09418d151df4b98b53b52984b286625156819096974ed85b6507e3",
+    "noise-trampoline-one": "aa951eb3fa436d99c78049ccdfb65f19ea2ad37854d9bf201370ab5a110099b1",
+    "noise-boat-hooter": "2a2747459147d12e4b6c42777bfefaf9be8dd8422b401aa19d65d900b95e236d",
+    "noise-boat-hooter-one": "cff6862ee0dbb3213a2668219ce42b07212c6dd3761f42a04c8034753f9d2085",
+    "noise-wheelbarrow": "2ad507c8fa36393a525fc3a32d519d947dc41402232cd9b72b1ef6c0e056b3f9",
+    "noise-wheelbarrow-one": "93a100f5d8bf1c835de51d4794468c5187d62d11f5d9fbb0a8bc69cb69b96ed1",
+    "noise-stack-of-pans": "6959b355ac6ea5077abb3c327854219a5f085fa81c75472881a82fc5e0bc8fe9",
+    "noise-stack-of-pans-one": "e88522e520edaf4c1ef19e765952f3235ef6aea6d3cfa205531a5969d19a7a78",
+    "noise-hand-pump": "189eaef852edf0339b88f462a9e456f59f318313ddc1f67b6a692a5803548819",
+    "noise-hand-pump-one": "084c9322621f7920e2f803fe9c4b1e7dbb9b551c06e851c53bc557cff5439b77",
+    "noise-loo": "c1e7a3d4ac13ad1d28d9e79d5a2c6d70e140759464abb445116f396b534b3ea4",
+    "noise-loo-one": "41e760a2497a0459a2993f92e19f3bb3a17ef5864075e326fdb3d1043c503aff",
 }
 
 

@@ -6,6 +6,7 @@ const BEAM_HEIGHT := 1.12
 const LIGHT_COLOR := Parts.LIGHT
 ## What holds a mirror up, by style (kit/pieces/mirror.gd).
 const MirrorKit = preload("res://presentation/kit/pieces/mirror.gd")
+const GoalStyles = preload("res://content/dressing/goal_styles.gd")
 var _tower_lamp: MeshInstance3D
 var _deck: Node3D
 var _mirror_pivot: Node3D
@@ -533,7 +534,7 @@ func _build_bell(goal: Dictionary) -> void:
 ## carries none: its two halves already wear both pips' colours, and a single
 ## ring beside it would hang loose from the plate.
 func _marks_goal(goal: Dictionary) -> bool:
-	return not bool(goal.get("plate", false)) and _piece_style("goal", str(goal.get("id", ""))) in GoalPiece.MARKED
+	return not bool(goal.get("plate", false)) and bool(GoalStyles.ROWS.get(_piece_style("goal", str(goal.get("id", ""))), {}).get("marked", false))
 
 ## A light receiver's lamp post, for its pair tag's plaque (kit/pair_tags.gd):
 ## {top (the height its lamp head sits at), radius}.

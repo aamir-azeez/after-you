@@ -189,6 +189,7 @@ gl_warmup_coverage_journey_a 1
 gl_warmup_coverage_journey_b 2
 gl_warmup_coverage_journey_c 3
 goal_beacon 1
+goal_noises 2
 goal_plate 1
 gone_room_release 1
 gorge_faces 1

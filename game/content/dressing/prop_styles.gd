@@ -140,7 +140,7 @@ const SLOTS := {
 	# A ball pad (kit/pieces/pad.gd BALL_STYLES, assets/models/ball_pads.glb): the floor
 	# piece the shared ball rolls onto. The woven mat is the fallback.
 	"ball_pad": {"woven_mat": {}, "stone_ring": {}, "tile_dish": {}},
-	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}},
+	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}, "bike_horn": {}, "trampoline": {}, "boat_hooter": {}, "wheelbarrow": {}, "stack_of_pans": {}, "hand_pump": {}, "loo": {}},
 	"lift": {"plain": {}, "rope_tower": {}, "wheel": {}, "rock": {}, "canvas": {}, "pop_chair": {}, "pop_brush": {}, "pop_paste": {}, "pop_mirror": {}, "pop_tooth": {}, "pop_gold_tooth": {}},
 	# The new pieces' looks (rules 20): a crossing's deck, a rope raft, a stair
 	# ridden up only (a pull-up rope ladder or a turning wheel), the fog round a

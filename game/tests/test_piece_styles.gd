@@ -686,7 +686,7 @@ func _check_goal_pads(holder: Node3D) -> void:
 			var lies := true
 			for point: Vector2 in Squircle.outline(Goal.plate_extent(0.48, style)): lies = lies and point.length() <= Goal.base_radius(0.48, style) + 0.0001
 			_check(lies and Goal.drawn_radius(style, 0.48) >= Goal.outer_radius(style, 0.48), "Goal %s's plate lies on its base (a planter's soil), inside what it draws" % style)
-			_check(pad.at.y + Pad.BOARD_TOP - Pad.BOARD_SINK - Pad.DIP * 1.05 > float(Goal.DISC_TOPS[style]), "Goal %s's %s pad, pressed, stays above the goal's disc" % [style, slot])
+			_check(pad.at.y + Pad.BOARD_TOP - Pad.BOARD_SINK - Pad.DIP * 1.05 > Goal.disc_top(style), "Goal %s's %s pad, pressed, stays above the goal's disc" % [style, slot])
 			_check(PadChecks.outline_fits(pad), "Goal %s's %s half draws its own outline" % [style, slot])
 	_check(PadChecks.outline_fits(Pad.build("board", AT, 0.06, holder)) and PadChecks.outline_fits(Pad.build("board", AT, 0.4, holder, {"size": Vector2(0.3, 0.6)})), "A small board and a long one draw their outlines inside their edges")
 	var goal: RefCounted = Goal.build("bell", Vector3.ZERO, 0.48, holder)
@@ -769,10 +769,10 @@ func _check_goal_missing(holder: Node3D) -> void:
 	var sign := goal.root.find_child("GoalNeedSign", true, false) as Node3D
 	var face: Vector3 = (token.global_transform.basis.y).normalized()
 	var toward: Vector3 = Goal.GoalNeeds.ViewFit.CAMERA_FROM.normalized()
-	_check(Goal.GoalNeeds.TOKEN >= 0.175 and sign != null and sign.position.y - Goal.GoalNeeds.TOKEN * 2.0 > PropRules.STEP_HEAD and face.dot(toward) > 0.99 and sign.position.y == Goal.NEED_SIGNS.crest.at.y, "The need token stands big on a sign over the goal, above a pip's head, facing the camera")
+	_check(Goal.GoalNeeds.TOKEN >= 0.175 and sign != null and sign.position.y - Goal.GoalNeeds.TOKEN * 2.0 > PropRules.STEP_HEAD and face.dot(toward) > 0.99 and sign.position.y == Goal.GoalStyles.ROWS.crest.sign.y, "The need token stands big on a sign over the goal, above a pip's head, facing the camera")
 	_check(not goal.needs.needs[0].tick.visible and goal.needs.needs[0].icon.visible, "An unmet need shows its icon, no tick")
 	_check(Goal.drawn_radius("crest", 0.28) == Goal.outer_radius("crest", 0.28), "The overhead sign adds nothing to the goal's drawn footprint")
-	for style: String in Goal.STYLES:
+	for style: String in Goal.GoalStyles.ROWS:
 		var other: RefCounted = Goal.build(style, Vector3.ZERO, 0.48, holder)
 		other.add_needs({"goal_policy": {"kind": "ring", "when": {"all": [{"lever_id": "a"}, {"lever_id": "b"}, {"lever_id": "c"}]}}}, func(_id: String) -> String: return "")
 		var row: Node3D = other.root.find_child("GoalNeedSign", true, false)

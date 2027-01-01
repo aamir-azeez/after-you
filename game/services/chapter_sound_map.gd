@@ -22,6 +22,12 @@ const Soundscape = preload("res://services/soundscape.gd")
 ## A control drawn as a machine (its piece style, content/dressing/piece_styles.gd)
 ## plays its style's cue.
 const SoundCues = preload("res://services/sound_cues.gd")
+## A goal style's own cues (its "cue" for both pips, "one" for a pip alone), and
+## the plate halves one pip steps onto.
+const GoalStyles = preload("res://content/dressing/goal_styles.gd")
+const GoalPlate = preload("res://core/goal_plate.gd")
+## Ticks before a half stepped off and on again answers again.
+const HALF_REARM := 25
 const PieceStyles = preload("res://content/dressing/piece_styles.gd")
 const PropStyles = preload("res://content/dressing/prop_styles.gd")
 const DressingCatalog = preload("res://content/dressing/catalog.gd")
@@ -75,7 +81,9 @@ const NO_TURNS := [[], []]
 static func remember(state: Dictionary, chapter_key: String = "") -> Dictionary:
 	var seen := {}
 	_track(seen, state)
-	if not chapter_key.is_empty(): seen["ramps"] = _ramp_poses(chapter_key, state)
+	if not chapter_key.is_empty():
+		seen["ramps"] = _ramp_poses(chapter_key, state)
+		_stepped_on(_goal(chapter_key, seen, state), seen, state)
 	return seen
 
 ## {cues, sources} for one tick; unmapped events pass through and stay silent
@@ -97,6 +105,9 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 	var closed: Array = _bridge_changes(seen, state)[1]
 	var pads := _changed(seen, "hold_pads", state)
 	var goal_lit := _goal_lit(seen, state)
+	var goal := _goal(chapter_key, seen, state)
+	var stepped := _stepped_on(goal, seen, state)
+	var rang := _rang(goal, seen, state)
 	var ghost_drop := _ghost_dropped(seen, state) if cooperative else false
 	var ramps := _ramp_changes(chapter_key, seen, state)
 	var events: Array = state.get("events", [])
@@ -104,7 +115,7 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 	# refusal finder (presentation/barrier_refusals.gd) put them in the snapshot.
 	var refused: Array = state.get("refused", NONE)
 	var locked: Array = state.get("locked", NONE)
-	if events.is_empty() and levers.is_empty() and controls.is_empty() and props.is_empty() and closed.is_empty() and not ghost_drop and pads.is_empty() and not goal_lit and refused.is_empty() and locked.is_empty() and ramps == NO_TURNS: return NO_CUES
+	if events.is_empty() and levers.is_empty() and controls.is_empty() and props.is_empty() and closed.is_empty() and not ghost_drop and pads.is_empty() and not goal_lit and not rang and stepped.is_empty() and refused.is_empty() and locked.is_empty() and ramps == NO_TURNS: return NO_CUES
 	var chapter := Index.data(chapter_key)
 	var overrides: Dictionary = chapter.get("sound_cues", NO_TABLE)
 	var dressing := DressingCatalog.for_key(chapter_key)
@@ -113,6 +124,8 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		# Lever and switch cues come from the change itself, named by the object.
 		if event == "lever" and levers_known: continue
 		if event.begins_with("selector:") and controls_known: continue
+		# A noise goal's own cue stands in for a published level's bell button.
+		if event == "bell" and goal.has("cue") and goal.cue != "bell_rung": continue
 		var cue := event
 		if overrides.has(event): cue = overrides[event]
 		elif event.begins_with("bridge_opened:"):
@@ -185,7 +198,12 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		_add(out, "bellows" if bag else "pad_pressed" if pressed else "pad_released", "pad:%s|pad:%s" % [id, id])
 	# The goal lighting is the change itself, once per turn; a bell rung on that
 	# tick already sounds it.
-	if goal_lit and not events.has("bell"): _add(out, "goal_lit", "goal:lit|goal_lit")
+	# A goal style with its own cue sounds it as the goal lights (a bell rings
+	# then, as it swings); one with a sound for a pip alone has no sparkle.
+	if rang and (goal.cue != "bell_rung" or not events.has("bell")): _add(out, goal.cue, "goal:%s|ring" % goal.id)
+	elif goal_lit and not events.has("bell") and not goal.has("one"): _add(out, "goal_lit", "goal:lit|goal_lit")
+	if not rang:
+		for slot: String in stepped: _add(out, goal.one, "goal:%s|half:%s" % [goal.id, slot])
 	for id: String in props:
 		var status := str(state.props[id].get("status", ""))
 		# The memory's offer replays without its event in the second turn.
@@ -261,6 +279,68 @@ static func _goal_lit(seen: Dictionary, state: Dictionary) -> bool:
 		return false
 	if not done or bool(seen.goal_lit): return false
 	seen["goal_lit"] = true
+	return true
+
+## The stage's goal, when its style has cues of its own: {stage, id, cue, one?,
+## centre, half (cm), surface}; else {stage}. Worked out once a stage.
+static func _goal(chapter_key: String, seen: Dictionary, state: Dictionary) -> Dictionary:
+	var stage_id := str(state.get("stage_id", ""))
+	var known: Dictionary = seen.get("goal", NO_TABLE)
+	if not known.is_empty() and known.stage == stage_id: return known
+	known = {"stage": stage_id}
+	seen["goal"] = known
+	if stage_id.is_empty(): return known
+	for stage: Dictionary in Registry.definition(chapter_key).get("stages", NONE):
+		if str(stage.get("id", "")) != stage_id: continue
+		var kind := str(stage.get("goal_policy", NO_TABLE).get("kind", ""))
+		if kind == "activate_receivers": break
+		# A ball home stage draws its goal at the bell beside the cradle, if any.
+		var marker: Dictionary = stage.get("bell" if kind == "ball_home" else "goal", NO_TABLE)
+		if not marker.has("position_cm"): break
+		var style := PieceStyles.style("goal", str(marker.get("id", "")), Index.data(chapter_key), DressingCatalog.for_key(chapter_key))
+		var row: Dictionary = GoalStyles.ROWS.get(style, NO_TABLE)
+		if not row.has("cue"): break
+		var plate: Array = marker.get("plate_cm", NONE)
+		known.merge({"id": str(marker.get("id", "")), "cue": row.cue, "surface": str(marker.get("surface_id", "")),
+			"centre": Vector2i(int(marker.position_cm[0]), int(marker.position_cm[1])),
+			"half": Vector2i(int(plate[0]), int(plate[1])) if plate.size() == 2 else GoalPlate.half_cm(int(marker.radius_cm))})
+		if row.has("one"): known["one"] = row.one
+		break
+	return known
+
+## The slots whose pip has just stepped onto its half of a goal that answers one
+## pip. The first snapshot seen is only remembered, so is a step back on within HALF_REARM.
+static func _stepped_on(goal: Dictionary, seen: Dictionary, state: Dictionary) -> Array:
+	if not goal.has("one"): return NONE
+	var first := not seen.has("on_goal")
+	var on: Dictionary = seen.get_or_add("on_goal", {})
+	var left: Dictionary = seen.get_or_add("left_goal", {})
+	var players: Dictionary = state.get("players", NO_TABLE)
+	var tick := int(state.get("tick", 0))
+	var found: Array = NONE
+	for slot: String in players:
+		var player: Dictionary = players[slot]
+		var now: bool = str(player.get("surface_id", "")) == goal.surface and GoalPlate.on_half(slot, goal.centre, goal.half, Vector2i(int(player.get("x", 0)), int(player.get("z", 0))))
+		var was := bool(on.get(slot, false))
+		if now == was: continue
+		on[slot] = now
+		if not now: left[slot] = tick
+		elif not first and tick - int(left.get(slot, -HALF_REARM)) >= HALF_REARM:
+			if found.is_read_only(): found = []
+			found.append(slot)
+	return found
+
+## Whether the goal shows lit for the first time this turn (kit/pieces/goal.gd
+## lit(): done, with both pips there), for a goal with a cue of its own.
+static func _rang(goal: Dictionary, seen: Dictionary, state: Dictionary) -> bool:
+	if not goal.has("cue"): return false
+	var done := bool(state.get("objective_done", false))
+	var lit := done and bool(state.get("complete", done))
+	if not seen.has("rang"):
+		seen["rang"] = lit
+		return false
+	if not lit or bool(seen.rang): return false
+	seen["rang"] = true
 	return true
 
 static func _add(out: Dictionary, cue: String, source: String) -> void:

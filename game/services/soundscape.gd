@@ -474,7 +474,7 @@ static func event_source(event: String, live_role: String) -> String:
 ## The piece a named cause sounds from (island_world sound_anchors): its
 ## kind of anchor. Rattles, locked controls and teeters sound from the pip that pushed.
 const ANCHOR_KINDS := {"lever": "control", "selector": "control", "route": "control", "water": "control",
-	"mirror": "mirror", "pad": "pad", "bridge_open": "bridge", "bridge_opened": "bridge", "closing": "bridge"}
+	"mirror": "mirror", "pad": "pad", "bridge_open": "bridge", "bridge_opened": "bridge", "closing": "bridge", "goal": "goal"}
 
 ## Where a source (event_source, chapter_sound_map.gd) is heard from, for the
 ## world's sound_point: "<kind>:<id>" for a piece, "spirit:<role or slot>" for

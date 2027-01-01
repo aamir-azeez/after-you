@@ -375,6 +375,22 @@ const CUES := {
 	"item_down_crystal_2": {"clip": ITEM_DOWN_CRYSTAL_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
 	"item_given": {"clip": CATCH, "range": Vector2(-1.0, 2.0), "db": -3.0, "priority": 2},
 	"goal_lit": {"clip": GOAL_LIT, "range": Vector2(0.0, 2.0), "db": -2.0, "priority": 3, "clear": true},
+	# The noise goals (content/dressing/goal_styles.gd): both pips' big one, then the small one a pip gets alone.
+	# Heard from where the goal stands. Synthesised (scripts/generate_cues.py); "db" levels them to one another.
+	"noise_bike_horn": {"clip": "res://assets/audio/noise-bike-horn.wav", "range": Vector2(0.0, 0.0), "db": -3.5, "voice": "long", "priority": 3, "reach": "stage"},
+	"noise_bike_horn_one": {"clip": "res://assets/audio/noise-bike-horn-one.wav", "range": Vector2(0.0, 0.0), "db": -5.0, "priority": 2, "reach": "room"},
+	"noise_trampoline": {"clip": "res://assets/audio/noise-trampoline.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "priority": 3, "reach": "stage"},
+	"noise_trampoline_one": {"clip": "res://assets/audio/noise-trampoline-one.wav", "range": Vector2(0.0, 0.0), "db": -3.0, "priority": 2, "reach": "room"},
+	"noise_boat_hooter": {"clip": "res://assets/audio/noise-boat-hooter.wav", "range": Vector2(0.0, 0.0), "db": -1.5, "voice": "long", "priority": 3, "reach": "stage"},
+	"noise_boat_hooter_one": {"clip": "res://assets/audio/noise-boat-hooter-one.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "priority": 2, "reach": "room"},
+	"noise_wheelbarrow": {"clip": "res://assets/audio/noise-wheelbarrow.wav", "range": Vector2(0.0, 0.0), "db": -6.0, "voice": "long", "priority": 3, "reach": "stage"},
+	"noise_wheelbarrow_one": {"clip": "res://assets/audio/noise-wheelbarrow-one.wav", "range": Vector2(0.0, 0.0), "db": -5.0, "priority": 2, "reach": "room"},
+	"noise_stack_of_pans": {"clip": "res://assets/audio/noise-stack-of-pans.wav", "range": Vector2(0.0, 0.0), "db": 3.0, "voice": "long", "priority": 3, "reach": "stage"},
+	"noise_stack_of_pans_one": {"clip": "res://assets/audio/noise-stack-of-pans-one.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "priority": 2, "reach": "room"},
+	"noise_hand_pump": {"clip": "res://assets/audio/noise-hand-pump.wav", "range": Vector2(0.0, 0.0), "db": -1.5, "voice": "long", "priority": 3, "reach": "stage"},
+	"noise_hand_pump_one": {"clip": "res://assets/audio/noise-hand-pump-one.wav", "range": Vector2(0.0, 0.0), "db": -2.0, "priority": 2, "reach": "room"},
+	"noise_loo": {"clip": "res://assets/audio/noise-loo.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "priority": 3, "reach": "stage"},
+	"noise_loo_one": {"clip": "res://assets/audio/noise-loo-one.wav", "range": Vector2(0.0, 0.0), "db": -3.0, "priority": 2, "reach": "room"},
 	"platform_rode": {"clip": LIFT, "range": Vector2(-1.0, 1.0), "db": -4.0},
 	"stone_sank": {"clip": SINK, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
 	"spirit_knocked": {"clip": BONK, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 3},
@@ -585,7 +601,7 @@ const PLACE := {"pan": 0.6, "pan_steps": 5, "dull_hz": 4500.0, "voices": 3,
 		"stage": {"near": 8.0, "far": 28.0, "db": -6.0, "tail": 0.0, "dull": 22.0},
 		"landmark": {"near": 8.0, "far": 28.0, "db": -16.0, "tail": 10.0, "dull": 18.0},
 	},
-	"reach": {"spirit": "room", "control": "room", "pad": "room", "mirror": "room", "bridge": "stage", "swing": "stage"},
+	"reach": {"spirit": "room", "control": "room", "pad": "room", "mirror": "room", "bridge": "stage", "swing": "stage", "goal": "stage"},
 }
 
 ## Sounds that loop at a place in a level: `clip`, `db` beside it and `reach` (a PLACE

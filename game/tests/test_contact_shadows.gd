@@ -747,11 +747,11 @@ func _check_goal_footing() -> void:
 	root.add_child(holder)
 	var at := Vector3(-4.5, 0, 1.3)
 	var goal: RefCounted = Goal.build("crest", at, 0.6, holder)
-	var top: float = float(Goal.DISC_TOPS.crest) - Goal.PAD_SINK + Pad.BOARD_TOP
+	var top: float = Goal.disc_top("crest") - Goal.PAD_SINK + Pad.BOARD_TOP
 	for slot: String in goal.pads:
 		var rise: float = goal.pads[slot].footing(at)
 		_check(is_equal_approx(rise, top), "The %s half lifts a pip on the goal's centre: %f" % [slot, rise])
 	var back := at + Vector3(0, 0, -Goal.base_extent(0.6, "crest").y + 0.01)
-	_check(is_equal_approx(goal.footing(back), float(Goal.DISC_TOPS.crest)), "The goal's disc lifts a pip past its pads")
+	_check(is_equal_approx(goal.footing(back), Goal.disc_top("crest")), "The goal's disc lifts a pip past its pads")
 	_check(goal.footing(at + Vector3(1.0, 0, 0)) == 0.0, "No lift off the goal")
 	holder.free()
