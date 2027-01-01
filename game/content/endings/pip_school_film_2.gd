@@ -3,17 +3,20 @@ extends RefCounted
 ## Points are metres from the schoolhouse.
 const PipWhistle = preload("res://presentation/whistle/whistle_call.gd")
 const SIZE := PipWhistle.WHISTLE_SIZE
-## Where they float by a pip once given: in front of its body on the side it looks to, under its face, so it reads as
-## that pip's own; and how one is turned from there (pip_school_film_3.gd).
-const BEFORE := [0.0, 0.28, 0.56]
+## One that only floats there is smaller, as a call hangs one.
+const HANG := PipWhistle.HANG_SIZE
+## Where one floats by a pip once given, from its feet, z ahead: in front of its body on the side it looks to, lying flat
+## so the whole of it stays under the face and reads as that pip's own. It runs from this end, its mouth, across the pip.
+const BEFORE := [-0.18, 0.3, 0.66]
+## How a blown one is turned ahead of the mouth (pip_school_film_3.gd), and how one lies while it floats, its side showing,
+## both counted from the pip's back.
 const TURNED := [0, 144.5, -11.5]
-## Hung beside a pip its side shows, as a call hangs one (whistle_call.gd), counted from its back.
-const HUNG := [0, -151.4, 90]
+const HUNG := [0, -151.4, 0]
 const LEFT := [1.0, -0.14, 5.5]
 const RIGHT := [2.26, -0.14, 5.5]
 ## The same places on the ground's own points.
-const BY_LEFT := [0.57, 0.14, 5.86]
-const BY_RIGHT := [1.73, 0.14, 5.68]
+const BY_LEFT := [0.38, 0.16, 5.79]
+const BY_RIGHT := [1.58, 0.16, 5.55]
 ## Where they come from, and where they lie to be seen: low, and apart.
 const BASKET := [-0.95, 0.4, 6.1]
 const SEEN_LEFT := [0.62, 0.2, 6.75]
@@ -26,8 +29,8 @@ const DATA := {
 		"elder": {"shape": "placed", "talker": "elder", "stays": true},
 		"one": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": 0.2, "rot": [0, 30, -20], "at": BASKET},
 		"two": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": 0.2, "rot": [0, -20, 10], "at": BASKET},
-		"whistle_1": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": SIZE, "rot": HUNG, "stays": "carrier", "on": BEFORE},
-		"whistle_2": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": SIZE, "rot": HUNG, "stays": "other", "on": BEFORE},
+		"whistle_1": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": HANG, "rot": HUNG, "stays": "carrier", "on": BEFORE},
+		"whistle_2": {"shape": "model", "model": PipWhistle.MODEL, "part": "whistle", "colors": PipWhistle.COLORS, "shown": false, "scale": HANG, "rot": HUNG, "stays": "other", "on": BEFORE},
 	},
 	"steps": [
 		{"do": "move", "who": "carrier", "to": LEFT, "time": 0.0, "carried": true},
@@ -40,9 +43,9 @@ const DATA := {
 		{"do": "actor", "id": "elder", "clip": "point", "for": 1.75, "together": true},
 		{"do": "wait", "time": 0.5},
 		{"do": "sound", "cue": "ending_lift"},
-		{"do": "prop", "id": "one", "show": true, "scale": SIZE, "to": SEEN_LEFT, "time": 0.45, "arc": 0.3, "bend": [0.0, 0.0, 0.85]},
+		{"do": "prop", "id": "one", "show": true, "scale": HANG, "to": SEEN_LEFT, "time": 0.45, "arc": 0.3, "bend": [0.0, 0.0, 0.85]},
 		{"do": "wait", "time": 0.2},
-		{"do": "prop", "id": "two", "show": true, "scale": SIZE, "to": SEEN_RIGHT, "time": 0.45, "arc": 0.3, "bend": [0.0, 0.0, 1.0]},
+		{"do": "prop", "id": "two", "show": true, "scale": HANG, "to": SEEN_RIGHT, "time": 0.45, "arc": 0.3, "bend": [0.0, 0.0, 1.0]},
 		{"do": "pose", "who": "carrier", "face": "curious", "for": 0.9},
 		{"do": "pose", "who": "other", "face": "curious", "for": 0.9},
 		{"do": "wait", "time": 0.85},
