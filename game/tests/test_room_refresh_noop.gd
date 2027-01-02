@@ -1,12 +1,14 @@
 extends "res://tests/test_relay_room_coordinator.gd"
 ## Unchanged reads retain exact durable state. Receipts and auth are real writes.
 const RoomRefreshFlow = preload("res://presentation/room_refresh_flow.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 func _run() -> void:
 	_load_fixtures()
 	await _identical_reads()
 	await _pending_receipt()
 	await _auth_and_validation()
+	_check(RoomRefreshFlow.retry_line(900) == PlayerCopy.RELAY_PREVIEW_RETRY_ONE and RoomRefreshFlow.retry_line(-5) == PlayerCopy.RELAY_PREVIEW_RETRY_ONE and "in 2 seconds" in RoomRefreshFlow.retry_line(1100), "The countdown to the next try ends on 1 second, not 1 seconds")
 	print("Room unchanged refresh: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 

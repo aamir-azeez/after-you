@@ -152,6 +152,11 @@ func _connection_delayed() -> bool:
 	if host.journey.last_error.is_empty(): return false
 	return host.online_session == null or host.online_session.coordinator.last_code != "invalid_snapshot"
 
+## The countdown to the next try, `wait_ms` away.
+static func retry_line(wait_ms: int) -> String:
+	var seconds := maxi(1, ceili(float(wait_ms) / 1000.0))
+	return PlayerCopy.RELAY_PREVIEW_RETRY_ONE if seconds == 1 else PlayerCopy.RELAY_PREVIEW_EF61644814DA % seconds
+
 func update_sync_status(now: int) -> void:
 	if not is_instance_valid(host.online_sync_status): return
 	var status: Label = host.online_sync_status
@@ -162,7 +167,7 @@ func update_sync_status(now: int) -> void:
 	elif host.refresh_schedule.busy():
 		text = PlayerCopy.RELAY_PREVIEW_8E35E137EA15
 	elif _connection_delayed():
-		text = PlayerCopy.RELAY_PREVIEW_EF61644814DA % maxi(1, ceili(float(host.refresh_schedule.next_due_ms() - now) / 1000.0))
+		text = retry_line(host.refresh_schedule.next_due_ms() - now)
 	elif host.online_last_checked_ms >= 0:
 		text = PlayerCopy.RELAY_PREVIEW_F85672E29DEB
 	status.text = text

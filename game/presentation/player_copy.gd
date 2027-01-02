@@ -2336,6 +2336,7 @@ const RELAY_PREVIEW_9D001B9A783F := "Automatic updates paused. Go back to rooms 
 const RELAY_PREVIEW_8E35E137EA15 := "Looking for your friend's turn…"
 # Relay chapter — update online sync status; Automatic room refresh delayed. %d = seconds until next retry.
 const RELAY_PREVIEW_EF61644814DA := "Connection delayed · retrying in %d seconds."
+const RELAY_PREVIEW_RETRY_ONE := "Connection delayed · retrying in 1 second."
 # Relay chapter — update online sync status
 const RELAY_PREVIEW_F85672E29DEB := "Up to date · checking while you're here."
 # Relay chapter — update online sync status
