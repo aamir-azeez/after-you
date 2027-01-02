@@ -137,6 +137,8 @@ var replay_save_retry_s: Array[float] = [2.0, 6.0, 20.0]
 var replay_saves: Dictionary = {}
 var _shared_archive_sync := false
 var _shared_archive_attempts: Dictionary = {}
+## Saves a playing replay refused, made once it is closed: room id to `in_play`.
+var _owed_saves: Dictionary = {}
 ## Together rooms whose friend's photos this session already looked for.
 var _shared_photo_checked: Dictionary = {}
 ## Together rooms whose parts this session already asked the server about.
@@ -155,6 +157,7 @@ func _init(main: Node = null) -> void:
 
 ## Main's identity changed: this session's per-room checks start again.
 func invalidate_identity() -> void:
+	_owed_saves.clear()
 	_shared_archive_attempts.clear()
 	_shared_photo_checked.clear()
 	_shared_parts_checked.clear()
@@ -1027,6 +1030,7 @@ func _open_default_shared_room() -> void:
 	show_shared_replay_room(key)
 
 func service_shared_replays() -> void:
+	_service_owed_saves()
 	if _shared_identity_wait_until >= 0:
 		if host.mode != MODE_SHARED_REPLAYS: _shared_identity_wait_until=-1
 		elif not host.identity_loading or Time.get_ticks_msec() >= _shared_identity_wait_until:
@@ -1190,9 +1194,11 @@ func _open_wanted_shared_room() -> void:
 	# A finished room this phone holds whole opens at once; one it holds only
 	# part of (the friend finished it) is saved whole first.
 	if not _shared_replay_key_for_room(room_id).is_empty() and not host.shared_replays.local_sequence(key).is_empty():
-		_play_wanted_shared_room(key)
-		# Room history: the friend's phone may have asked for an attempt this phone keeps.
+		_shared_wanted_room = ""
+		# Room history: the friend's phone may have asked for an attempt this phone keeps. Asked before the replay
+		# opens, as a save never starts during playback.
 		if RoomsApi.history_supported: save_finished_replay(room_id)
+		_play_wanted_shared_room(key)
 		return
 	if host.shared_replays.local_loading():
 		_draw_shared_replay_empty()
@@ -1773,7 +1779,11 @@ func _save_finished_replay_once(room_id: String, revision: int, in_play: bool = 
 		var deadline := Time.get_ticks_msec() + 5000
 		while (session.busy() or _shared_archive_sync or _shared_photo_sync) and Time.get_ticks_msec() < deadline:
 			await host.get_tree().create_timer(0.1).timeout
-		if owner != host._relay_identity() or session != host.relay_session or host.application_backgrounded or not _replay_save_idle(): return false
+		if owner != host._relay_identity() or session != host.relay_session or host.application_backgrounded: return false
+		if not _replay_save_idle():
+			# Watch replay starts playback by itself, so a save still waiting its turn is made afterwards.
+			if is_instance_valid(host.shared_replay_child): _owed_saves[room_id] = in_play
+			return false
 		if revision >= 0:
 			var bound: Dictionary = session.coordinator.snapshot() if session.coordinator != null else {}
 			if bound.get("room_id") != room_id or int(bound.get("revision", -1)) != revision or (bound.get("active_role") != "complete" and not in_play) or not session.coordinator.pending().is_empty(): return false
@@ -1799,6 +1809,13 @@ func _save_finished_replay_once(room_id: String, revision: int, in_play: bool = 
 			_shared_archive_attempts[key] = false
 			return false
 	return false
+
+func _service_owed_saves() -> void:
+	if _owed_saves.is_empty() or host.application_backgrounded or not _replay_save_idle(): return
+	var room_id: String = _owed_saves.keys()[0]
+	var in_play: bool = _owed_saves[room_id]
+	_owed_saves.erase(room_id)
+	save_finished_replay(room_id, -1, in_play)
 
 ## Saving reads and verifies a whole replay: never during a turn or playback.
 func _replay_save_idle() -> bool:

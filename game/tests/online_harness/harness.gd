@@ -490,9 +490,20 @@ func take_turn(device: Node) -> bool:
 	await continue_after_turn(device)
 	return true
 
-## Back from the room screen (Android Back) or the hub's Back.
+## Back from the room screen (Android Back) or the hub's Back. A playing replay takes two: the first pauses it.
 func back(device: Node) -> void:
 	device.system_back()
+	if device.running() and is_instance_valid(device.app.shared_replay_child): device.system_back()
+
+## True while this phone plays `room`'s replay from the first stage, as Watch replay starts it.
+func watching(device: Node, room: String) -> bool:
+	var app: Node = device.app
+	var view: Node = app.shared_replay_child
+	return app.mode == "shared_replay" and app.replays_flow.shared_replay_room == "chapter:" + room and is_instance_valid(view) and view.start_part == 0 and str(view.entry.room.room_id) == room
+
+## True on `room`'s replay page, where leaving its replay lands.
+func on_replay_page(device: Node, room: String) -> bool:
+	return device.app.mode == "shared_memories" and device.app.replays_flow.shared_replay_room == "chapter:" + room and not is_instance_valid(device.app.shared_replay_child)
 
 ## The other phone notices changes the way a push or a resume makes it check.
 func nudge(device: Node) -> void:
@@ -505,7 +516,7 @@ func to_hub(device: Node) -> void:
 	for attempt in 4:
 		if not device.running(): return
 		if device.hub() != null: break
-		if device.child() != null or device.app.mode in ["relay_rooms", "shared_replays", "shared_memories"]: back(device)
+		if device.child() != null or device.app.mode in ["relay_rooms", "shared_replays", "shared_memories", "shared_replay"]: back(device)
 		elif device.app.mode == "home": open_hub(device)
 		else: device.app._show_home()
 		await settle()
@@ -603,8 +614,9 @@ static func _shift(schedule: RefCounted, ms: int) -> void:
 	schedule._due -= ms + schedule.idle_extra_ms()
 	schedule._cooldown_until -= ms
 
-## From the hub, Watch replay on a finished room shows every part at once,
-## without a manual refresh; then Back returns home and the hub opens again.
+## From the hub, Watch replay on a finished room plays it and holds every part
+## at once, without a manual refresh; leaving lands on its replay page, and Back
+## from there returns home and the hub opens again.
 func check_replays(device: Node, room: String, label: String) -> void:
 	await to_hub(device)
 	await step(device.label + " opens the Completed tab", func(): device.hub()._select_tab("Completed"))
@@ -612,13 +624,15 @@ func check_replays(device: Node, room: String, label: String) -> void:
 	await step(device.label + " taps Watch replay", open_room_card.bind(device, room))
 	var key := "chapter:" + room
 	var app: Node = device.app
-	check(app.mode == "shared_memories" and app.replays_flow.shared_replay_room == key, "%s: %s Watch replay opens that room's replays (at %s)" % [label, device.label, device.where()])
+	check(watching(device, room), "%s: %s Watch replay plays that room's replay (at %s)" % [label, device.label, device.where()])
 	var parts: Array = app.shared_replays.listed(key) if app.shared_replays != null else []
 	if not check(parts.size() == 2, "%s: %s sees both parts of the finished room without a refresh (%d)" % [label, device.label, parts.size()]) and app.shared_replays != null:
 		print("      saved rooms %s; memories %d; error '%s'; attempts %s" % [app.shared_replays.rooms().map(func(item: Dictionary) -> String: return str(item.get("family")) + ":" + str(item.get("room_id", "")).left(4)), app.shared_replays.memories(key, true).size(), app.shared_replays.last_error, app.replays_flow._shared_archive_attempts.keys()])
 		var session: RefCounted = app.relay_session
 		if session != null: print("      busy %s %s %s %s; proven %s; idle %s; transfer %s; index rooms %s; standalone %s" % [session.busy(), app.api._queue.busy(), app.replays_flow._shared_archive_sync, app.replays_flow._shared_photo_sync, session.standalone_room_proven(room), app.replays_flow._replay_save_idle(), session.capabilities.get("replay_transfer_version"), session._index.get("room_ids", []).map(func(id: String) -> String: return id.left(4)), session._index.get("standalone_ids", []).map(func(id: String) -> String: return id.left(4))])
-	await step(device.label + " leaves replays", back.bind(device))
+	await step(device.label + " leaves the replay", back.bind(device))
+	check(on_replay_page(device, room), "%s: %s leaving the replay lands on that room's replay page (at %s)" % [label, device.label, device.where()])
+	check(app.shared_replays != null and app.shared_replays.listed(key).size() == 2, "%s: %s replay page keeps both parts" % [label, device.label])
 	await to_hub(device)
 
 ## The phone was registered for turn notifications and the player taps one

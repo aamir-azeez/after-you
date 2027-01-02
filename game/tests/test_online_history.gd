@@ -84,8 +84,12 @@ func _restart_finished_room() -> void:
 	await h.step("guest leaves replays", func(): h.back(guest))
 	await h.finish()
 
-func _new_phone_asks_friend() -> void:
-	await _begin("history: a recovered phone gets its attempts back from the friend's phone")
+## The host's phone is still at another save when Watch replay starts the replay: its pass is made on leaving.
+func _new_phone_asks_busy_friend() -> void:
+	await _new_phone_asks_friend(true)
+
+func _new_phone_asks_friend(busy: bool = false) -> void:
+	await _begin("history: a recovered phone gets its attempts back from the friend's phone%s" % (", busy at the tap" if busy else ""))
 	_history()
 	var room := await _finished_room()
 	await h.step("guest recovers onto a new phone", func(): guest.new_phone())
@@ -94,7 +98,19 @@ func _new_phone_asks_friend() -> void:
 	var wanted: Array = h.server.rooms[room].history.attempts.map(func(record: Dictionary) -> Array: return record.wanted)
 	h.check(wanted == [[guest.player_id]], "the new phone asked for the attempt (%s)" % [wanted])
 	await h.step("guest leaves replays", func(): h.back(guest))
-	await _watch(host, room)
+	if busy:
+		await h.to_hub(host)
+		var flow: Node = host.app.replays_flow
+		host.hub()._select_tab("Completed")
+		flow._shared_archive_sync = true
+		h.open_room_card(host, room)
+		await _until(func() -> bool: return h.watching(host, room))
+		flow._shared_archive_sync = false
+		await _until(func() -> bool: return flow.replay_saves.is_empty())
+		h.check(h.watching(host, room) and h.server.attempt_states(room) != ["held"], "the save waited out the replay (at %s)" % host.where())
+		await h.step("host leaves the replay", func(): h.back(host))
+	else:
+		await _watch(host, room)
 	h.check(h.server.attempt_states(room) == ["held"], "the host's phone sent the attempt back")
 	await h.step("host leaves replays", func(): h.back(host))
 	# The attempt lists each turn as a fingerprint (open turns): the recovered phone gets the

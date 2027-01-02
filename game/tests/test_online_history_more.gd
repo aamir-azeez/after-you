@@ -4,7 +4,7 @@ const PublicDuels = preload("res://tests/test_public_duels.gd")
 ## The rest of the room history scenarios.
 
 func scenarios() -> Array[Callable]:
-	return [_new_phone_asks_friend, _older_build_keeps_rooms, _offload_off, _strangers_room_keeps_replays]
+	return [_new_phone_asks_friend, _new_phone_asks_busy_friend, _older_build_keeps_rooms, _offload_off, _strangers_room_keeps_replays]
 
 func suite_name() -> String:
 	return "Online history (more)"

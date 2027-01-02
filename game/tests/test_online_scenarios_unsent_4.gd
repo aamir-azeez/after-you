@@ -28,9 +28,9 @@ func _one_hangs_then_watch_replay() -> void:
 		await _until(func() -> bool: return host.hub() != null)
 		host.hub()._select_tab("Completed")
 		h.open_room_card(host, done)
-		var shows := func() -> bool: return host.app.mode == "shared_memories" and host.app.replays_flow.shared_replay_room == key and host.app.shared_replays != null and host.app.shared_replays.listed(key).size() == 2
+		var shows := func() -> bool: return h.watching(host, done) and host.app.shared_replays != null and host.app.shared_replays.listed(key).size() == 2
 		await _until(shows)
-		h.check(shows.call() and host.api.held == 1, "the replay opens while the turn is still out (at %s)" % host.where())
+		h.check(shows.call() and host.api.held == 1, "the replay plays while the turn is still out (at %s)" % host.where())
 		host.api.release_held(), [host])
 	h.check(_took(room) and _posts(host, room) == 1, "the turn arrives with its one request (%d)" % _posts(host, room))
 	await h.finish()
