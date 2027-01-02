@@ -15,7 +15,7 @@ class RoutesLobby extends RelayLobbyFlow:
 		return false
 
 func _run() -> void:
-	var expected := ["rolling-home","a-house-for-two","conservatory","long-way-home","turn-of-the-tide"]
+	var expected := ["rolling-home","a-house-for-two","conservatory","long-way-home","level-next","turn-of-the-tide"]
 	_check(PaidCatalog.keys()==expected,"The Full Journey chapters, in the list's order")
 	var total := 0
 	for key: String in PaidCatalog.keys():
@@ -25,7 +25,7 @@ func _run() -> void:
 		if ResourceLoader.exists(entry.texture):
 			var texture: Texture2D = load(entry.texture)
 			_check(texture.get_width()<=1280 and texture.get_width()*9==texture.get_height()*16,"Each menu asset has a bounded16:9 size: "+key)
-	_check(total==10 and PaidCatalog.entry("legacy-rising-together").is_empty(),"Paid catalog has 10 stages and no earlier islands")
+	_check(total==15 and PaidCatalog.entry("legacy-rising-together").is_empty(),"Paid catalog has 15 stages and no earlier islands")
 	var path := "user://paid-thumbnails-"+Crypto.new().generate_random_bytes(8).hex_encode()+".json"
 	var storage := Storage.new(path)
 	storage.data.settings.haptics=false

@@ -1,5 +1,4 @@
 extends SceneTree
-const Index = preload("res://content/chapters/index.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
 const Session = preload("res://services/relay_online_session.gd")
@@ -123,9 +122,7 @@ func _run() -> void:
 	_lazy_scripts()
 	_resolution_compatibility()
 	_descriptor_memo()
-	# A level in the place of one that is gone is not at the end.
-	var appended := Registry.keys().filter(func(key: String) -> bool: return Index.data(key).replaces.is_empty())
-	_check(appended.slice(0, Golden.GOLDEN_KEYS.size()) == Array(Golden.GOLDEN_KEYS), "Published chapter order remains stable; new chapters are appended")
+	_check(Registry.keys().slice(0, Golden.GOLDEN_KEYS.size()) == Golden.GOLDEN_KEYS, "Published chapter order remains stable; new chapters are appended")
 	for key: String in Registry.keys():
 		var d := Registry.descriptor(key)
 		_check(Registry.resolve(d) == key, "Only the exact bundled descriptor resolves")

@@ -97,7 +97,7 @@ func _run() -> void:
 	var opens := 0 if Registry.opening_key().is_empty() else 1
 	var together_modes := 2 if app.hard_together() else 1
 	var upgrades: int = States.states(States.entries(), [], {}, app.hard_together()).upgrades[1]
-	_check(baseline.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 11 + opens], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, 11]]),
+	_check(baseline.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 12 + opens], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, 12]]),
 		"Home counts every keepsake, its upgrades and the Hard upgrades, a started paid chapter not yet among them: " + baseline.keepsakes)
 	_check(baseline.keepsake_places == _sorted(States.entries().map(func(entry: Dictionary) -> String: return entry.id)), "Every chapter card's keepsake has its place on Home")
 	var lines := _changelog_lines(false)

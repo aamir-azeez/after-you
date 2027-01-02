@@ -8,7 +8,6 @@ const DATA := {
 	"world": "res://presentation/level_next_world.gd",
 	"scene": "res://level_next.tscn",
 	"local_path": "user://level-next-journey-v1.json",
-	"released": false,
 	"dressing": "res://content/dressing/level_next.gd",
 	"story": "res://content/story/level_next.gd",
 	# The bag is set down at each goal in the same wicker rest it waits in.

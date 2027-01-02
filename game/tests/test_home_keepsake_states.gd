@@ -11,7 +11,7 @@ const HardMode = preload("res://services/hard_mode.gd")
 const ChapterCompletion = preload("res://presentation/chapter_completion.gd")
 ## The level that opens the game, when there is one (a descriptor's opens_game): it leads the list.
 static var OPENS: Array = [] if Registry.opening_key().is_empty() else [Registry.opening_key().get_slice("@", 0)]
-static var ORDER: Array = OPENS + ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh", "rolling-home", "a-house-for-two", "conservatory", "long-way-home", "turn-of-the-tide"]
+static var ORDER: Array = OPENS + ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh", "rolling-home", "a-house-for-two", "conservatory", "long-way-home", "level-next", "turn-of-the-tide"]
 var checks := 0
 var failures := 0
 
@@ -88,7 +88,7 @@ func _check_chapter_rules() -> void:
 	steps = _item(top_only, "high-and-low")
 	_check(steps.base and steps.together and steps.top and not steps.hard, "Together Hard without solo Hard: base, Together and the gold top, no footing")
 	var off := _state({}, {"high-and-low@3": {"solo": false, "together": true}}, false)
-	_check(_item(off, "high-and-low").top and off.upgrades == [1, 22], "An earned gold top still shows with together Hard off, and is not counted: %s" % [off.upgrades])
+	_check(_item(off, "high-and-low").top and off.upgrades == [1, 24], "An earned gold top still shows with together Hard off, and is not counted: %s" % [off.upgrades])
 	var partial := _cleared("conservatory", true, false)
 	partial[_places("conservatory")[0]] = [true, true]
 	var glass := _item(_state(partial), "conservatory")
@@ -121,7 +121,7 @@ func _check_counts() -> void:
 	for entry: Dictionary in States.entries():
 		_cleared(entry.id, true, true, everything)
 		if entry.hard: hard[entry.key] = {"solo": true, "together": true}
-	for build: Array in [[false, true, 11, 33, 11], [false, false, 11, 22, 11], [true, true, 6, 18, 6], [true, false, 6, 12, 6]]:
+	for build: Array in [[false, true, 12, 36, 12], [false, false, 12, 24, 12], [true, true, 6, 18, 6], [true, false, 6, 12, 6]]:
 		var result := _state(everything, hard, build[1], build[0])
 		_check(result.keepsakes == [build[2] + OPENS.size(), build[2] + OPENS.size()] and result.upgrades == [build[3], build[3]] and result.hard == [build[4], build[4]] and result.hard_open,
 			"Everything earned, free_only %s, together Hard %s: %s %s %s" % [build[0], build[1], result.keepsakes, result.upgrades, result.hard])
@@ -134,5 +134,5 @@ func _check_counts() -> void:
 	part[_places("conservatory")[0]] = [true, false]
 	var part_hard := {"first-steps@2": {"solo": true, "together": true}, "high-and-low@3": {"solo": true, "together": false}, "the-wishing-well@2": {"solo": true, "together": false}, "long-way-home@4": {"solo": true, "together": true}}
 	var board := _state(part, part_hard)
-	_check(board.keepsakes == [8, 11 + OPENS.size()] and board.upgrades == [11, 33] and board.hard == [4, 11], "The part-way player: %s %s %s" % [board.keepsakes, board.upgrades, board.hard])
+	_check(board.keepsakes == [8, 12 + OPENS.size()] and board.upgrades == [11, 36] and board.hard == [4, 12], "The part-way player: %s %s %s" % [board.keepsakes, board.upgrades, board.hard])
 	_check(_item(board, "conservatory").look == "started" and OPENS.all(func(level: String) -> bool: return _item(board, level).look == "none") and _item(board, "the-falls").look == "next", "with the Glasshouse started, The Falls next, never the tutorial")
