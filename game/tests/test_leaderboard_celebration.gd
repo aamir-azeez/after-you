@@ -292,7 +292,7 @@ func _seats() -> void:
 		await process_frame
 	var store: RefCounted = Placings.new(PLACINGS_PATH)
 	var run: Dictionary = Runs.on_board(OWNER, BOARD).filter(func(item: Dictionary) -> bool: return item.entry_id == MINE)[0]
-	_check(run.seat == 0 and Placings.placing_of(_row(2, MINE, 6300), BOARD, run.merged({"seat": 1}, true)).seat == 1, "a placing keeps the seat, and a run kept before seats reads as the host's")
+	_check(run.seat == -1 and Placings.placing_of(_row(2, MINE, 6300), BOARD, run).seat == 0 and Placings.placing_of(_row(2, MINE, 6300), BOARD, run.merged({"seat": 1}, true)).seat == 1, "a placing keeps the seat, and a run kept before seats reads as the host's")
 	_clear(PLACINGS_PATH)
 
 func _show_once() -> void:

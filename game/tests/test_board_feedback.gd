@@ -277,7 +277,7 @@ func _shown_rows() -> void:
 	rows = BoardStatus.shown_rows(view, [waiting], now, {}, known)
 	_check(rows[3].pending and rows[3].names == ["Ada", "Bo"], "the waiting row is named as the board will name it: %s" % [rows[3].names])
 	_check(BoardStatus.shown_rows(view, [waiting], now)[3].names == null, "and with no names known it is \"A pair\"")
-	rows = BoardStatus.shown_rows(_view(PAID_BOARD, with_ranked, [waiting.entry_id]), [ranked, waiting], now, {}, {PARTNER: ["Cy", "Di"]})
+	rows = BoardStatus.shown_rows(_view(PAID_BOARD, with_ranked, [waiting.entry_id]), [ranked.merged({"seat": 0}), waiting], now, {}, {PARTNER: ["Cy", "Di"]})
 	_check(rows[3].names == ["Ada", "Bo"], "the pair's ranked row on this board names it first")
 	_check(BoardStatus.shown_row(waiting, view, now, [waiting], known).names == ["Ada", "Bo"], "shown_row names it the same")
 	# The pair keeps the order it sat in: a guest's own name is second, and so it stays when the seats of the two runs differ.

@@ -263,8 +263,9 @@ func _add_room_status_chip(card: VBoxContainer, fixed_text: String = "") -> Pane
 ## turn, and the friend's is the one after it: in the next stage when that turn
 ## closes this one.
 func _add_turn_line(card: Control) -> void:
-	var sent: Dictionary = host.journey.pending().get("body", {}) if room_fact("pending", "", {}) else {}
-	var open: Dictionary = _next_stage_line(sent.checkpoint) if sent.has("checkpoint") else host._open_turns_view(true, 0 if sent.is_empty() else -1)
+	var sending := room_fact("pending", "", {})
+	var sent: Dictionary = host.journey.pending().get("body", {}) if sending else {}
+	var open: Dictionary = _next_stage_line(sent.checkpoint) if sent.has("checkpoint") else host._open_turns_view(true, -1 if sending else 0)
 	var line := card.find_child("WaitingPartnerLine", true, false) as Control
 	if open.is_empty() or line == null: return
 	var room: Dictionary = host.journey.snapshot()

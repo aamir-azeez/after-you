@@ -208,6 +208,7 @@ class FakeMain extends Node:
 	var unlocks := {}
 	var duels_flow: Node
 	var relay_child: Node
+	var shared_replay_child: Node
 	var toast: CanvasLayer
 	## The room hub opened, and the rooms entered.
 	var hubs := 0
