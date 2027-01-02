@@ -211,6 +211,7 @@ func service() -> void:
 	var saved_pending: Dictionary = host.journey.pending()
 	var before: Dictionary=host.journey.snapshot()
 	var before_my_turn: bool = host.journey.my_turn()
+	var told: String = host.journey.last_error
 	if not _is_current(generation,source,room_context,POLL_MODES):
 		host.refresh_schedule.complete(ticket,Time.get_ticks_msec(),false)
 		return
@@ -227,9 +228,9 @@ func service() -> void:
 	if succeeded: host.online_last_checked_ms = Time.get_ticks_msec()
 	var refresh_result: Dictionary=host.journey.last_refresh_result()
 	# A turn whose receipt is still being checked never waits any longer.
-	var changed: bool = unconfirmed or poll_changed(host.journey,before,before_my_turn,saved_pending,succeeded,redo_changed)
+	var changed: bool = unconfirmed or poll_changed(host.journey,before,before_my_turn,saved_pending,succeeded,redo_changed,told)
 	host.refresh_schedule.complete(ticket,Time.get_ticks_msec(),succeeded,int(refresh_result.get("retry_after_ms",0)),bool(refresh_result.get("terminal",false)),changed)
-	var shown_changed := poll_changed(host.journey,before,before_my_turn,saved_pending,succeeded,redo_changed)
+	var shown_changed := poll_changed(host.journey,before,before_my_turn,saved_pending,succeeded,redo_changed,told)
 	if not _is_current(generation,source,room_context,POLL_MODES):
 		_owe_redraw(source,room_context,shown_changed)
 		return
@@ -257,8 +258,10 @@ func _owe_redraw(source: RefCounted, room_context: String, changed: bool) -> voi
 	if changed and host.is_inside_tree() and host.mode in POLL_MODES and host.journey == source and host.online_session != null and room_context == context(): _owed_redraw_context = room_context
 
 ## True when a room poll found something the room card shows: the turn moved
-## to or from this phone, the unsent turn changed, the room is gone, or the
-## room or its turn requests changed. The card is redrawn then, and the next
+## to or from this phone, the unsent turn changed, the room is gone, the
+## room or its turn requests changed, or the friend's turn can't be read here
+## and the card (which said `told`) does not say so yet. The card is redrawn then, and the next
 ## poll comes at the base cadence; a poll that found nothing waits longer.
-static func poll_changed(source: RefCounted, before: Dictionary, before_my_turn: bool, saved_pending: Dictionary, succeeded: bool, redo_changed: bool) -> bool:
+static func poll_changed(source: RefCounted, before: Dictionary, before_my_turn: bool, saved_pending: Dictionary, succeeded: bool, redo_changed: bool, told: String = "") -> bool:
+	if not succeeded and source.get("last_code") == "invalid_snapshot" and source.last_error != told: return true
 	return before_my_turn != source.my_turn() or saved_pending != source.pending() or (source.has_method("room_gone") and source.room_gone()) or succeeded and (before != source.snapshot() or redo_changed)

@@ -1,5 +1,6 @@
 extends "res://tests/test_relay_room_coordinator.gd"
 ## Unchanged reads retain exact durable state. Receipts and auth are real writes.
+const RoomRefreshFlow = preload("res://presentation/room_refresh_flow.gd")
 
 func _run() -> void:
 	_load_fixtures()
@@ -88,5 +89,7 @@ func _auth_and_validation() -> void:
 	changed.api_version = 99
 	boundary.responses.append(_ok(changed))
 	_check(not await coordinator.refresh() and not coordinator.my_turn(), "Unsupported reply still creates a transient remote hold")
+	_check(RoomRefreshFlow.poll_changed(coordinator, coordinator.snapshot(), false, {}, false, false), "A poll whose room this phone can't read redraws the waiting card, which then says why")
+	_check(not RoomRefreshFlow.poll_changed(coordinator, coordinator.snapshot(), false, {}, false, false, coordinator.last_error), "The next one, which says the same, does not")
 	boundary.responses.append(_ok(room))
 	_check(await coordinator.refresh() and coordinator.my_turn() and boundary.writes.size() == writes, "Fully verified identical room releases remote hold without rewriting state")

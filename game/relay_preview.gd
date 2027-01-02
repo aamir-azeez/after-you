@@ -1775,8 +1775,8 @@ func _service_online_refresh() -> void:
 func _online_refresh_context() -> String:
 	return refresh_flow.context()
 
-static func poll_changed(source: RefCounted, before: Dictionary, before_my_turn: bool, saved_pending: Dictionary, succeeded: bool, redo_changed: bool) -> bool:
-	return RoomRefreshFlow.poll_changed(source, before, before_my_turn, saved_pending, succeeded, redo_changed)
+static func poll_changed(source: RefCounted, before: Dictionary, before_my_turn: bool, saved_pending: Dictionary, succeeded: bool, redo_changed: bool, told: String = "") -> bool:
+	return RoomRefreshFlow.poll_changed(source, before, before_my_turn, saved_pending, succeeded, redo_changed, told)
 
 
 func identity_invalidated() -> void:
