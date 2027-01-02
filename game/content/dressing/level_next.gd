@@ -31,6 +31,8 @@ const DATA := {
 		{"kind": "40_spare", "at": [1098, -512], "rot": -8},
 		{"kind": "40_board", "at": [1243, -512], "rot": 4, "variant": 0},
 		{"kind": "40_tub", "at": [-330, -420], "rot": 70},
+		# The beach goes on round the foot of the first bank, where the opening looks along it.
+		{"kind": "land", "rect": [1290, -1800, 1440, -600], "y": -4, "down": 150, "slope": 110, "water": -106, "top": "c9af84", "side": "bda276", "rough": 18},
 		# Each step up: a grown over bank between the two floors.
 		{"kind": "land", "rect": [1390, -1500, 1500, -75], "y": 60, "down": 420},
 		{"kind": "bush", "at": [1461, -125], "y": 60, "rot": 0, "size": 1},

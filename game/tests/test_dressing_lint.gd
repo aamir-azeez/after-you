@@ -24,6 +24,7 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const StoryRun = preload("res://tests/story_run.gd")
+const OpenWater = preload("res://presentation/kit/open_water.gd")
 ## Two same-facing faces closer than this (metres) z-fight on some depth
 ## buffers at the chapter camera's distance; real gaps are a few millimetres.
 ## A chapter whose camera has coarser depth steps needs more (min_gap()).
@@ -145,6 +146,14 @@ func _check_shore_end(key: String, data: Dictionary) -> void:
 	var seas: Array = props.filter(func(spec: Dictionary) -> bool: return spec.get("kind") == "sea")
 	var lands: Array = props.filter(func(spec: Dictionary) -> bool: return spec.get("kind") == "land")
 	if seas.is_empty() or lands.is_empty(): return
+	_check(OpenWater.TINT.a == 1.0, "Nothing shows through the open sea: a shore's foot under it is no seam")
+	# At its near end, where an opening looks along it, the first bank has a beach before it and no bare wall in the sea.
+	var banks: Array = lands.filter(func(spec: Dictionary) -> bool: return float(spec.get("y", 0)) > 0.0)
+	banks.sort_custom(func(one: Dictionary, other: Dictionary) -> bool: return float(one.rect[0]) < float(other.rect[0]))
+	for step: int in (5 if not banks.is_empty() else 0):
+		var before := Vector2(float(banks[0].rect[0]) - 10.0, lerpf(float(banks[0].rect[1]), float(banks[0].rect[3]), step / 4.0))
+		_check(not seas.any(func(sea: Dictionary) -> bool: return Rect2(float(sea.at[0]) - float(sea.width) / 2.0, float(sea.at[1]) - float(sea.depth) / 2.0, float(sea.width), float(sea.depth)).has_point(before))
+			or lands.any(func(land: Dictionary) -> bool: return float(land.get("y", 0)) <= 0.0 and Rect2(land.rect[0], land.rect[1], land.rect[2] - land.rect[0], land.rect[3] - land.rect[1]).has_point(before)), "%s has a beach before its first bank at %s" % [key, before])
 	var end: float = lands.map(func(spec: Dictionary) -> float: return float(spec.rect[2])).max()
 	for land: Dictionary in lands.filter(func(spec: Dictionary) -> bool: return float(spec.rect[2]) == end):
 		for step in 10:

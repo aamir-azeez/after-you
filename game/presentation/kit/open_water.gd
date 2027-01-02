@@ -4,8 +4,9 @@ extends MeshInstance3D
 ## and ringed at its "rings". Its clock stands still with Reduce motion, as the kit's water does.
 const WaterLook = preload("res://presentation/kit/water_look.gd")
 const Looks = preload("res://content/water/looks.gd")
-## The colour a body of water has when nothing gives it one (water_look.gd), and how deep it reads.
-const TINT := Color(0.25, 0.42, 0.47, 0.96)
+## The colour a body of water has when nothing gives it one (water_look.gd), with nothing under it showing through, and how
+## deep it reads.
+const TINT := Color(0.25, 0.42, 0.47, 1.0)
 const DEEP := 1.4
 ## How strong its rings are: faint, or they read as a signal from far off.
 const RING := 0.45
