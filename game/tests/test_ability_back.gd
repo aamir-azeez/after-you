@@ -14,6 +14,7 @@ extends SceneTree
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const Outfit = preload("res://services/outfit.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const AbilitiesPage = preload("res://presentation/wardrobe_abilities.gd")
 const Art = preload("res://presentation/pip_wear/ability_back.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
@@ -110,6 +111,7 @@ func _outfit_rules() -> void:
 	_check(not Outfit.is_empty({"back": "swap:1"}), "a back item counts as wearing something")
 
 func _models() -> void:
+	for id: String in AbilityCatalog.ids(): _check(ResourceLoader.exists(AbilitiesPage.art_path(id)), "%s has its picture on the shop's card" % id)
 	for id: String in AbilityCatalog.ids():
 		var own := id in AbilityCatalog.BACK_ITEMS
 		_check(own or PIECES.has(id), "the test knows the pieces of %s" % id)
