@@ -300,6 +300,13 @@ static func bar_between(from: Vector3, to: Vector3, mesh_width: float, mat: Mate
 	else: bar.basis = Basis.looking_at(to - from, Vector3.UP)
 	return bar
 
+## Lays `bar`, a mesh 1 m long along z (a cord, a jet of water), from `from` to `to` (its parent's space).
+static func stretch(bar: Node3D, from: Vector3, to: Vector3) -> void:
+	var along := to - from
+	var length := maxf(along.length(), 0.001)
+	var way := along / length if length > 0.001 else Vector3.BACK
+	bar.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.99 else Vector3.FORWARD) * Basis.from_scale(Vector3(1.0, 1.0, length)), (from + to) * 0.5)
+
 ## A floor rectangle [x0, z0, x1, z1] with a rectangular hole cut out, as up to
 ## four non-empty rectangles. With no hole, the rectangle itself.
 static func rect_minus_hole(rect: Array, hole: Array) -> Array:

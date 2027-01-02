@@ -27,7 +27,6 @@ const Motion = preload("res://presentation/kit/motion.gd")
 const SparkleStar = preload("res://presentation/kit/sparkle_star.gd")
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const ThrowRing = preload("res://presentation/kit/throw_ring.gd")
-const Primitives = preload("res://presentation/kit/primitives.gd")
 
 const SWAP := &"swap"
 const POP := &"pop"
@@ -160,13 +159,6 @@ static func throw_bursts(events: Array, trails: Dictionary, item_of: Callable, r
 			flight.release()
 			if lost and parent != null: made.append(SplashBurst.start(parent, flight.spot(), 0.5, reduced))
 	return made
-
-## A plain stand-in until the Squirter's water has its model (services/ability_catalog.gd BACK_ITEMS_READY): one ball.
-const SHOT_RADIUS := 0.08
-const SHOT_COLOR := Color("4fb4ea")
-
-static func shot_stand_in(parent: Node3D) -> Node3D:
-	return Primitives.mesh_node(Primitives.sphere_mesh(SHOT_RADIUS), Primitives.shared_material(SHOT_COLOR), Vector3.ZERO, parent)
 
 ## The Throw's ground cue (kit/throw_ring.gd) under each pip that has a wind-up in
 ## `winds` (slot to Abilities.wind_at's dictionary): made when it starts, shown by

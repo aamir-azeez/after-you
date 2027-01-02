@@ -18,8 +18,6 @@ extends RefCounted
 ##               (3 = every 3rd turn, 1 = every turn)
 ##   "models":   the back item's model path per level, level 1 first; the
 ##               looks helper makes the files (a missing file draws nothing)
-##   "stand_in": instead of "models" until its own are made: the ability whose
-##               back item it wears (look_of)
 
 const MAX_LEVEL := 3
 const CODE_MAX := 255
@@ -36,10 +34,10 @@ const SQUIRTER := "squirter"
 const FISHING_ROD := "fishingrod"
 const YOYO := "yoyo"
 
-## The second set of abilities (Squirter, Fishing rod, Yo-yo): their rules are in, their models are not. While this is
-## false no shop shows them (for_sale) and this app never tells a server it reads them (services/rooms_api.gd), so no turn can use
-## one. Turn it on with the models: from then on their rules are published and may not change under the same code.
-const BACK_ITEMS_READY := false
+## The second set of abilities (Squirter, Fishing rod, Yo-yo). The server's BACK_ITEMS flag says whether anybody is sold one. While
+## this is false the app shows and asks for none of them whatever the server says (for_sale, services/rooms_api.gd). Their rules are
+## published with it and may not change under the same code.
+const BACK_ITEMS_READY := true
 const BACK_ITEMS: Array[String] = [SQUIRTER, FISHING_ROD, YOYO]
 ## The set of abilities an app reads: 1 is the four of 0.9.0, 2 adds BACK_ITEMS. A room plays with the lower set of its
 ## two phones (services/rooms_api.gd ABILITY_SET_HEADER), so an older app never meets a code it cannot read.
@@ -61,13 +59,13 @@ const ROWS: Array[Dictionary] = [
 		"models": ["res://assets/models/ability_lifesaver_1.glb", "res://assets/models/ability_lifesaver_2.glb", "res://assets/models/ability_lifesaver_3.glb"]},
 	{"id": SQUIRTER, "code": 6, "rarity": "common",
 		"cooldown": {"unit": UNIT_SECONDS, "levels": [60, 45, 30]},
-		"stand_in": THROW},
+		"models": ["res://assets/models/ability_squirter_1.glb", "res://assets/models/ability_squirter_2.glb", "res://assets/models/ability_squirter_3.glb"]},
 	{"id": FISHING_ROD, "code": 7, "rarity": "common",
 		"cooldown": {"unit": UNIT_SECONDS, "levels": [60, 45, 30]},
-		"stand_in": SWAP},
+		"models": ["res://assets/models/ability_fishingrod_1.glb", "res://assets/models/ability_fishingrod_2.glb", "res://assets/models/ability_fishingrod_3.glb"]},
 	{"id": YOYO, "code": 8, "rarity": "epic",
 		"cooldown": {"unit": UNIT_TURNS, "levels": [3, 2, 1]},
-		"stand_in": LIFESAVER},
+		"models": ["res://assets/models/ability_yoyo_1.glb", "res://assets/models/ability_yoyo_2.glb", "res://assets/models/ability_yoyo_3.glb"]},
 ]
 
 ## Every ability id, in catalog order.
@@ -77,7 +75,7 @@ static func ids() -> Array[String]:
 		out.append(String(row["id"]))
 	return out
 
-## The abilities the shops may show, in catalog order: every one, less BACK_ITEMS until they are ready.
+## The abilities the shops may show, in catalog order: every one, less BACK_ITEMS in a build without them.
 static func for_sale() -> Array[String]:
 	return ids().filter(func(id: String) -> bool: return BACK_ITEMS_READY or id not in BACK_ITEMS)
 
@@ -146,13 +144,9 @@ static func cooldown(id: String, level: int) -> int:
 	var levels: Array = row(id).get("cooldown", {}).get("levels", [])
 	return int(levels[level - 1]) if levels.size() >= level else 0
 
-## The ability whose back item `id` wears: its own, or its stand-in's until its models are made.
-static func look_of(id: String) -> String:
-	return String(row(id).get("stand_in", id))
-
 ## The back item's model path at this level, or "".
 static func model_path(id: String, level: int) -> String:
 	if not valid_level(level):
 		return ""
-	var models: Array = row(look_of(id)).get("models", [])
+	var models: Array = row(id).get("models", [])
 	return String(models[level - 1]) if models.size() >= level else ""

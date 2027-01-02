@@ -12,8 +12,12 @@ const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const AbilityRules = preload("res://core/physical/abilities.gd")
 const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
 const FishingCast = preload("res://presentation/kit/fishing_cast.gd")
+const SquirtShot = preload("res://presentation/kit/squirt_shot.gd")
+const YoyoPull = preload("res://presentation/kit/yoyo_pull.gd")
 const AbilityBack = preload("res://presentation/pip_wear/ability_back.gd")
 const YOYO_OUT := 1.0
+## An item a yo-yo brought back was this far (m) off at least.
+const YOYO_FAR := 0.3
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const PollenRise = preload("res://presentation/kit/pollen_rise.gd")
 const FishPay = preload("res://services/fish_pay.gd")
@@ -36,8 +40,14 @@ var _throw_rings: Dictionary = {}
 var _throw_winds: Dictionary = {}
 ## The slots whose pip dozes from a recorded Sleep right now (note_sleep), by slot.
 var _recorded_dozes: Dictionary = {}
-## The Squirter's water in the air and the Fishing rod's line, "shot:<slot>" or "cast:<slot>" to its node (_place_ability_props).
+## The Squirter's water in the air and the Fishing rod's line, "shot:<slot>" or "cast:<slot>" to its node (_place_ability_props),
+## and the balloon an aim has ready, "ready:<slot>" (_ready_balloon).
 var _ability_props: Dictionary = {}
+## Slot to the way (its pip's own space) its item in use points, and to the ability it wears ({id, level}).
+var _toward: Dictionary = {}
+var _worn: Dictionary = {}
+## Where the items were drawn before this tick, while somebody wears a yo-yo (actor_spots).
+var _item_places: Dictionary = {}
 ## Slot to the seconds its yo-yo is still out after bringing something back.
 var _yoyo_out: Dictionary = {}
 ## Why this room plays without the level's ability (held_out), as this screen last said it.
@@ -183,8 +193,24 @@ func throw_aim_sounded(cue: String, lift: int) -> void:
 ## simulation's own flight (simulation.gd throw_path and squirt_path, the ones they fly by) where
 ## this world draws it (cooperative_world.gd throw_path_points).
 func aim_path(power: int, dir: int, slot: String) -> Dictionary:
-	var squirts: bool = str(host.sim.ability_view().get(slot, {}).get("id", "")) == AbilityCatalog.SQUIRTER
-	return host.world.throw_path_points(host.sim.squirt_path(slot, power, dir) if squirts else host.sim.throw_path(slot, power, dir))
+	if str(host.sim.ability_view().get(slot, {}).get("id", "")) != AbilityCatalog.SQUIRTER: return host.world.throw_path_points(host.sim.throw_path(slot, power, dir))
+	var path: Dictionary = host.world.throw_path_points(host.sim.squirt_path(slot, power, dir))
+	var actors: Variant = host.world.get("actors")
+	var pip := actors.get(slot) as Node3D if actors is Dictionary else null
+	if pip == null: return path
+	var tip := AbilityBack.tip(pip, _way_of(pip, Vector2.from_angle(deg_to_rad(dir))))
+	var last: int = path.points.size() - 1
+	for index in range(last): path.points[index] = _from_tip(path.points[index], tip, float(index) / float(last))
+	return path
+
+## The rules' way `way` (x and z) in `pip`'s own space.
+func _way_of(pip: Node3D, way: Vector2) -> Vector3:
+	return pip.global_basis.inverse() * ((host.world as Node3D).global_basis * Vector3(way.x, 0.0, way.y))
+
+## The rules' water leaves from over the pip's head; it is drawn leaving from `tip`, the item's own end, and lands where the
+## rules have it: `at` after `share` (0 to 1) of its flight (both global).
+static func _from_tip(at: Vector3, tip: Vector3, share: float) -> Vector3:
+	return at.lerp(tip, (1.0 - share) * (1.0 - share))
 
 ## An aimed throw a tick did not take (the pip dozes or the friend's turn runs fast): it
 ## never fires later from somewhere else. Sleep's and Swap's presses ([]) keep.
@@ -196,7 +222,11 @@ func drop_throw_press() -> void:
 ## drawn: they are the flight from where the pip stands in the rules. A deck or a shove can
 ## still carry it while it aims, and the aim, asked again every frame, goes with it.
 func throw_still(move: Vector2) -> Vector2:
-	return Vector2.ZERO if throw_aiming() or throw_due() or _cast_due() else move
+	return Vector2.ZERO if throw_aiming() or throw_due() or _cast_due() or _casting() else move
+
+## Whether the live pip's line is out: it stands and reels (kit/fishing_cast.gd draws the line from where it stands).
+func _casting() -> bool:
+	return host.mode == "play" and is_instance_valid(_ability_props.get("cast:" + str(host.sim.get("active_slot"))))
 
 ## Whether a cast waits for the next tick: the pip stands still for it, so the edge it was checked at is the one it casts from.
 func _cast_due() -> bool:
@@ -214,9 +244,10 @@ func throw_aimed(power: int, dir: int) -> void:
 func throw_cancelled() -> void:
 	if host.running and host.mode == "play" and ability_press == null: ability_press = []
 
-## Where each pip stands now ({slot: position}), only while the rules wear abilities.
+## Where each pip stands now ({slot: position}), only while the rules wear abilities; a yo-yo's pip wants the items' places too.
 func actor_spots() -> Dictionary:
 	var spots := {}
+	_item_places = host.world.item_places() if _worn.values().any(func(worn: Dictionary) -> bool: return worn.id == AbilityCatalog.YOYO) and host.world.has_method("item_places") else {}
 	var actors: Variant = host.world.get("actors") if is_instance_valid(host.world) else null
 	if not actors is Dictionary or not host.sim.has_method("wears_abilities") or not host.sim.wears_abilities(): return spots
 	for slot: Variant in actors:
@@ -256,7 +287,7 @@ func ability_effects(state: Dictionary, before: Dictionary) -> void:
 			var slot := tag.get_slice(":", 1)
 			if actors.has(slot) and is_instance_valid(actors[slot]):
 				var pip := actors[slot] as Node3D
-				if tag.begins_with("yoyoed:"): _yoyo_out[slot] = YOYO_OUT
+				if tag.begins_with("yoyoed:"): _pull_back(slot, pip, reduced)
 				_ability_bursts.append(AbilityFx.start(AbilityFx.POP, pip.get_parent(), pip.position, 0.5, reduced))
 
 	if host.sim.has_method("wears_abilities") and host.sim.wears_abilities() and host.world.has_method("item_node"):
@@ -267,36 +298,73 @@ func _world_spot(near: Node3D, at: Dictionary) -> Vector3:
 	var shown: PackedVector3Array = host.world.throw_path_points({"points": [at.merged({"holder": "", "spot": "", "surface_id": ""})]}).points
 	return (near.get_parent() as Node3D).to_local(shown[0])
 
+## The yo-yo of `slot` is out for a moment and the item that jumped on this tick comes back on its string.
+func _pull_back(slot: String, pip: Node3D, reduced: bool) -> void:
+	_yoyo_out[slot] = YOYO_OUT
+	if reduced or _item_places.is_empty(): return
+	var now: Dictionary = host.world.item_places()
+	var far := YOYO_FAR
+	var found := ""
+	for id: String in _item_places:
+		if not now.has(id) or (now[id] as Vector3).distance_to(_item_places[id]) <= far: continue
+		far = (now[id] as Vector3).distance_to(_item_places[id])
+		found = id
+	if found.is_empty(): return
+	_use_tool(slot, pip, pip.global_basis.inverse() * ((_item_places[found] as Vector3) - pip.global_position))
+	var seen: WeakRef = weakref(pip)
+	_ability_bursts.append(YoyoPull.start(host.world, found, _item_places[found], func() -> Vector3: return AbilityBack.tip(seen.get_ref(), _toward.get(slot, Vector3.BACK)) if seen.get_ref() != null else Vector3.ZERO))
+
+## `slot`'s item is in use towards `toward` (its pip's own space; flat zero: as it last pointed).
+func _use_tool(slot: String, pip: Node3D, toward: Vector3) -> void:
+	if not Vector3(toward.x, 0.0, toward.z).is_zero_approx(): _toward[slot] = Vector3(toward.x, 0.0, toward.z).normalized()
+	elif not _toward.has(slot): _toward[slot] = (pip.get("facing") as Node3D).basis.z
+	AbilityBack.use(pip, true, _toward[slot])
+
 ## The Squirter's water and the Fishing rod's line while the snapshot has them ("shot" and "cast" in its abilities view).
 func _place_ability_props(state: Dictionary, actors: Dictionary) -> void:
 	var now: Dictionary = {}
-	var view: Dictionary = {} if state.get("finished", false) else state.get("abilities", {})
+	_worn = state.get("abilities", {})
+	var view: Dictionary = {} if state.get("finished", false) else _worn
 	for slot: String in view:
 		var pip := actors.get(slot) as Node3D
 		if pip == null: continue
-		for kind: String in ["shot", "cast"]:
-			if not view[slot].has(kind): continue
-			var key := kind + ":" + slot
-			now[key] = true
-			if not is_instance_valid(_ability_props.get(key)):
-				_ability_props[key] = FishingCast.new() if kind == "cast" else AbilityFx.shot_stand_in(pip.get_parent())
-				if kind == "cast": pip.get_parent().add_child(_ability_props[key])
-			var at: Dictionary = view[slot][kind]
-			var spot := _world_spot(pip, {"x": at.x, "z": at.z, "height": at.get("height", FishingCast.FLOAT_CM)})
-			if kind == "cast": (_ability_props[key] as FishingCast).show_at(pip.position, spot, int(at.catch), int(at.left))
-			else: (_ability_props[key] as Node3D).position = spot
-	clear_props(now)
+		var level := int(view[slot].level)
+		if view[slot].has("shot"):
+			var at: Dictionary = view[slot].shot
+			_use_tool(slot, pip, _way_of(pip, Vector2(at.way[0], at.way[1])))
+			var shot := _prop("shot:" + slot, pip, now, func() -> Node3D: return SquirtShot.new(level)) as SquirtShot
+			var over := (pip.get_parent() as Node3D).to_global(_world_spot(pip, at))
+			shot.show_at((pip.get_parent() as Node3D).to_local(_from_tip(over, AbilityBack.tip(pip, _toward[slot]), float(at.flown) / 1000.0)))
+		if view[slot].has("cast"):
+			var at: Dictionary = view[slot].cast
+			var spot := _world_spot(pip, {"x": at.x, "z": at.z, "height": 0})
+			var face: float = host.world.water_face(spot) if host.world.has_method("water_face") else NAN
+			spot.y = pip.position.y - FishingCast.FLOAT_LOW if is_nan(face) else face
+			# The pip turns to its line.
+			if pip.get("facing_target") is float: pip.set("facing_target", atan2(spot.x - pip.position.x, spot.z - pip.position.z))
+			(_prop("cast:" + slot, pip, now, func() -> Node3D: return FishingCast.new(AbilityCatalog.FISHING_ROD, level)) as FishingCast).show_at(spot, int(at.catch), int(at.left))
+	clear_props(now, ["shot", "cast"])
+
+## The prop kept as `key` beside `pip`, made the first time, and noted in `now`.
+func _prop(key: String, pip: Node3D, now: Dictionary, make: Callable) -> Node3D:
+	now[key] = true
+	if not is_instance_valid(_ability_props.get(key)):
+		_ability_props[key] = make.call()
+		pip.get_parent().add_child(_ability_props[key])
+	return _ability_props[key]
 
 ## A turn starts, or starts again: nothing in the air, and its game's catches are read again.
 func reset_turn() -> void:
 	clear_props()
 	_yoyo_out = {}
+	_toward = {}
+	_worn = {}
 	_fish = {}
 
-## Lets go of the props not in `kept`.
-func clear_props(kept: Dictionary = {}) -> void:
+## Lets go of the props not in `kept`, those of `kinds` alone when it names any.
+func clear_props(kept: Dictionary = {}, kinds: Array = []) -> void:
 	for key: String in _ability_props.keys():
-		if kept.has(key): continue
+		if kept.has(key) or not (kinds.is_empty() or key.get_slice(":", 0) in kinds): continue
 		if is_instance_valid(_ability_props[key]): (_ability_props[key] as Node).queue_free()
 		_ability_props.erase(key)
 
@@ -381,22 +449,41 @@ func _shown_winds() -> Dictionary:
 func _show_tools(delta: float) -> void:
 	var actors: Variant = host.world.get("actors") if is_instance_valid(host.world) else null
 	if not actors is Dictionary or actors.is_empty(): return
-	var using: Dictionary = {}
 	var winds := _shown_winds()
+	var ready: Dictionary = {}
 	for slot: String in actors:
 		var pip := actors[slot] as Node3D
 		if pip == null or not is_instance_valid(pip) or not pip.is_inside_tree(): continue
+		var shot := _ability_props.get("shot:" + slot) as SquirtShot
+		var cast := _ability_props.get("cast:" + slot) as FishingCast
+		var using := shot != null or cast != null
+		var way := Vector3.ZERO
 		if _yoyo_out.has(slot):
 			_yoyo_out[slot] = float(_yoyo_out[slot]) - delta
-			if float(_yoyo_out[slot]) > 0.0: using[slot] = Vector3.ZERO
+			if float(_yoyo_out[slot]) > 0.0: using = true
 			else: _yoyo_out.erase(slot)
+		# An aim let go waits for the next tick with its item still out.
+		if throw_due() and slot == str(host.sim.get("active_slot")): using = true
 		if winds.has(slot):
-			var degrees := deg_to_rad(float(winds[slot].get("dir", 0)))
-			using[slot] = pip.global_basis.inverse() * ((host.world as Node3D).global_basis * Vector3(cos(degrees), 0.0, sin(degrees)))
-		for kind: String in ["shot", "cast"]:
-			var prop: Variant = _ability_props.get(kind + ":" + slot)
-			if is_instance_valid(prop): using[slot] = pip.global_basis.inverse() * ((prop as Node3D).global_position - pip.global_position)
-		AbilityBack.use(pip, using.has(slot), using.get(slot, Vector3.ZERO))
+			using = true
+			way = _way_of(pip, Vector2.from_angle(deg_to_rad(float(winds[slot].get("dir", 0)))))
+		elif cast != null: way = pip.global_basis.inverse() * (cast.global_position - pip.global_position)
+		if not using:
+			_toward.erase(slot)
+			AbilityBack.use(pip, false)
+			continue
+		_use_tool(slot, pip, way)
+		if winds.has(slot) and shot == null: _ready_balloon(slot, pip, ready)
+		if shot != null: shot.tie(AbilityBack.tip(pip, _toward[slot]))
+		if cast != null: cast.tie(AbilityBack.tip(pip, _toward[slot]))
+	clear_props(ready, ["ready"])
+
+## The water balloon a Squirter's aim has ready, where its throw will leave from; the water gun has none.
+func _ready_balloon(slot: String, pip: Node3D, ready: Dictionary) -> void:
+	var worn: Dictionary = _worn.get(slot, {})
+	if worn.get("id") != AbilityCatalog.SQUIRTER or int(worn.level) >= SquirtShot.JET_LEVEL: return
+	var balloon := _prop("ready:" + slot, pip, ready, func() -> Node3D: return SquirtShot.new(int(worn.level))) as SquirtShot
+	balloon.wait_at((pip.get_parent() as Node3D).to_local(AbilityBack.tip(pip, _toward[slot])))
 
 ## The Throw's wind-up the tick `state` reached, by slot (Abilities.wind_at): a pip playing
 ## a recording (a friend's turn watched, a replay) from its recorded frames, and the friend's

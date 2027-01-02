@@ -107,6 +107,8 @@ var _lying: Dictionary = {}
 var _in_wrap := {}
 ## Those a scene lost for good (lose_item()).
 var _lost_items := {}
+## The items something else draws for a moment (hold_item).
+var _held_items := {}
 ## Who may start the drift follow (_note_drifts), set by the screen each tick.
 var drift_own_only := false
 var drift_own_tick := false
@@ -139,6 +141,7 @@ var _lamp_cables: Dictionary = {}
 
 func show_stage(stage: Dictionary) -> void:
 	_lost_items.clear()
+	_held_items.clear()
 	if str(stage.get("id", "")) == displayed_stage_id: return
 	_journey_switches.clear()
 	_bubbles.clear()
@@ -652,6 +655,7 @@ func _shares_floor(a: Vector3, b: Vector3) -> bool:
 
 func present_history(checkpoint: Dictionary) -> void:
 	_lost_items.clear()
+	_held_items.clear()
 	super.present_history(checkpoint)
 	_placement_due = true
 	if is_instance_valid(_remembered):
@@ -1014,6 +1018,14 @@ func hands_crossing(id: String) -> String:
 func item_node(id: String) -> Node3D:
 	return _item_pieces[id].root if _item_pieces.has(id) else null
 
+## Where each item that shows is drawn now (global), by id.
+func item_places() -> Dictionary:
+	var places := {}
+	for id: String in _item_pieces:
+		var item: Node3D = _item_pieces[id].root
+		if item.is_visible_in_tree(): places[id] = item.global_position
+	return places
+
 ## Where an item state rests in the terrain's space (on the water when its
 ## floor is none).
 ## Whether a current's mark may lie at `at` (terrain m): off every floor and
@@ -1212,7 +1224,14 @@ func show_wrapped() -> void:
 		_item_pieces[id].root.visible = not _in_wrap.has(id)
 
 func _wrapped(id: String) -> bool:
-	return _lost_items.has(id) or super._wrapped(id)
+	return _lost_items.has(id) or _held_items.has(id) or super._wrapped(id)
+
+## Item `id` is drawn by something else for a moment (kit/yoyo_pull.gd), or by the level again.
+func hold_item(id: String, on: bool) -> void:
+	if not _item_pieces.has(id): return
+	if on: _held_items[id] = true
+	else: _held_items.erase(id)
+	show_wrapped()
 
 ## Item `id` went for good in a scene (ending_player.gd): it does not lie there again until a stage is played.
 func lose_item(id: String) -> void:

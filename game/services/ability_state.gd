@@ -212,8 +212,8 @@ func equipped() -> Dictionary:
 	var scope: Dictionary = _scopes.get(_active, {})
 	var wearing := str(scope.get("worn", "")) if not scope.is_empty() else _free_worn
 	var owned := 0 if wearing.is_empty() else _owned(scope, wearing)
-	# A free one needs no server to sell abilities.
-	if owned < 1 or (free_level(wearing) < 1 and not bool(scope.get("on", false))): return {}
+	# A free one needs no server to sell abilities; any other only counts while the server still has it (its flag can turn off).
+	if owned < 1 or (free_level(wearing) < 1 and not (bool(scope.get("on", false)) and (scope.rules.abilities as Dictionary).has(wearing))): return {}
 	return {"id": wearing, "level": owned}
 
 ## Whether a server read or receipt has listed this back item's level for this player (a free level alone does not count).

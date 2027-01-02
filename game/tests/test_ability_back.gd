@@ -3,9 +3,9 @@ extends SceneTree
 ## presentation/pip_wear/ability_back.gd, models from the Blender kit):
 ## - an outfit keeps a valid "<ability>:<level>" back and drops any other, and
 ##   the snapshot key tells a pip with a back item from one without;
-## - all twelve models (four abilities, three levels) exist, stay within a
-##   hat's triangle budget, paint only slots the palette has, and each level
-##   holds every part of the level before it;
+## - every model (each ability, three levels) exists, stays within its
+##   triangle budget and paints only slots the palette has; each level of the
+##   first four holds every part of the level before it;
 ## - a pip wears one on its back, behind the torso and below the head's middle,
 ##   through the shared dress path (SpiritVisual.wear) and comes off exactly;
 ## - the sleeper's eye mask and earplugs hang on the pack awake, go to its face and ears while it dozes and back on waking;
@@ -36,9 +36,16 @@ const PIECES := {
 	"throw": {"item": 1},
 	"lifesaver": {"item": 1},
 }
+## The pieces of the second set, whose every level is an item of its own.
+const OWN_PIECES := {
+	"squirter:1": ["pack", "straps"], "squirter:2": ["pack", "straps", "tool"], "squirter:3": ["straps", "tool"],
+	"fishingrod:1": ["float", "line", "straps", "tool"], "fishingrod:2": ["float", "line", "pack", "straps", "tool"], "fishingrod:3": ["float", "line", "pack", "straps", "tool"],
+	"yoyo:1": ["straps", "tool"], "yoyo:2": ["straps", "tool"], "yoyo:3": ["straps", "tool"],
+}
 ## Triangles of a level 1 and 2 file, and of a level 3 file (the budget in each model's META).
 const MAX_TRIANGLES_L3 := 400
 const MAX_TRIANGLES_L2 := 300
+const MAX_TRIANGLES_OWN := 2500
 ## Behind the torso's back (back frame z; a round piece may press a centimetre into it), and no
 ## higher than this (back frame y: the torso's top, a little over).
 const MOST_FORWARD := 0.03
@@ -104,8 +111,8 @@ func _outfit_rules() -> void:
 
 func _models() -> void:
 	for id: String in AbilityCatalog.ids():
-		if AbilityCatalog.look_of(id) != id: continue
-		_check(PIECES.has(id), "the test knows the pieces of %s" % id)
+		var own := id in AbilityCatalog.BACK_ITEMS
+		_check(own or PIECES.has(id), "the test knows the pieces of %s" % id)
 		var before: Array[String] = []
 		for level in range(1, AbilityCatalog.MAX_LEVEL + 1):
 			var path := AbilityCatalog.model_path(id, level)
@@ -116,9 +123,10 @@ func _models() -> void:
 			var expected: Array[String] = []
 			for part: String in PIECES.get(id, {}):
 				if int(PIECES[id][part]) <= level: expected.append(part)
+			if own: expected.assign(OWN_PIECES[Outfit.back_of(id, level)])
 			expected.sort()
 			_check(parts == expected, "%s holds %s (has %s)" % [path, expected, parts])
-			for part: String in before: _check(part in parts, "%s keeps %s from the level before" % [path, part])
+			for part: String in ([] if own else before): _check(part in parts, "%s keeps %s from the level before" % [path, part])
 			before = parts
 			var triangles := 0
 			for part: String in parts:
@@ -133,11 +141,12 @@ func _models() -> void:
 						triangles += (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 					var box := (leaf as MeshInstance3D).transform * mesh.get_aabb()
 					box = node.transform * box
-					if Art.HEAD_PARTS.has(part): continue
+					# The straps go round the pip, so a box says nothing of these.
+					if own or Art.HEAD_PARTS.has(part): continue
 					_check(box.end.z <= MOST_FORWARD + 0.001, "%s %s stays behind the back (z %.3f)" % [path, part, box.end.z])
 					_check(box.end.y <= MOST_UP + 0.001, "%s %s stays under the head (y %.3f)" % [path, part, box.end.y])
 				holder.free()
-			var budget: int = {1: MAX_TRIANGLES, 2: MAX_TRIANGLES_L2, 3: MAX_TRIANGLES_L3}[level]
+			var budget: int = {1: MAX_TRIANGLES, 2: MAX_TRIANGLES_L2, 3: MAX_TRIANGLES_L3}[level] if not own else MAX_TRIANGLES_OWN
 			_check(triangles > 0 and triangles <= budget, "%s is %d triangles, within %d" % [path, triangles, budget])
 
 func _spirit() -> Node3D:

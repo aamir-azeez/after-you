@@ -12,6 +12,9 @@ const FishPay = preload("res://services/fish_pay.gd")
 const AbilityEquip = preload("res://services/ability_equip.gd")
 const AbilityBack = preload("res://presentation/pip_wear/ability_back.gd")
 const FishingCast = preload("res://presentation/kit/fishing_cast.gd")
+const SquirtShot = preload("res://presentation/kit/squirt_shot.gd")
+const AbilityTurn = preload("res://presentation/ability_turn.gd")
+const Outfit = preload("res://services/outfit.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 
 func _suite() -> String:
@@ -24,6 +27,7 @@ func _backscreen() -> void:
 	_room_set()
 	_catch_held_up()
 	_tool_in_use()
+	_shots()
 	_cues()
 	_sold()
 
@@ -156,8 +160,8 @@ func _room_set() -> void:
 	_check(restarted.bind_room("R".repeat(22)) and restarted._ability_set == Catalog.BACK_ITEMS_SET, "A restart still plays them all")
 	_check(restarted.bind_room("S".repeat(22)) and restarted._ability_set == Catalog.FIRST_SET, "Another room starts with the first set")
 
-## While it is used, a pack's "tool" part is off the back and in front of the pip towards the thing, the rest stays; then
-## it is back where it was. The same rule for every item.
+## While it is used, a pack's "tool" part is off the back and in front of the pip towards the thing, clear of its head, its far end
+## the end that points there; the rest stays on, a rod's line and float leave it, and then all is back where it was.
 func _tool_in_use() -> void:
 	var app := _screen(_sim(level))
 	app.world = _stub("extends Node3D\nvar actors := {}\n")
@@ -166,35 +170,53 @@ func _tool_in_use() -> void:
 	var pip: Node3D = Spirit.new()
 	app.world.add_child(pip)
 	app.world.actors["p0"] = pip
-	var holder := Node3D.new()
-	holder.name = AbilityBack.NODE_NAME
-	holder.position = AbilityBack.ANCHOR
-	holder.scale = Vector3.ONE * AbilityBack.SCALE
-	pip.upper_body.add_child(holder)
-	var parts := {}
-	for part: String in ["item", AbilityBack.TOOL]:
-		var mesh := MeshInstance3D.new()
-		mesh.name = part
-		mesh.mesh = BoxMesh.new()
-		mesh.mesh.size = Vector3(0.1, 0.2, 0.05)
-		mesh.position = Vector3(0.1, 0.0, -0.1)
-		holder.add_child(mesh)
-		parts[part] = mesh
-	var tool: MeshInstance3D = parts[AbilityBack.TOOL]
-	var rest := tool.transform
-	var float_at := Node3D.new()
-	app.world.add_child(float_at)
-	float_at.position = Vector3(2.0, 0.0, 0.0)
-	app.ability_turn._ability_props["cast:p0"] = float_at
+	for id: String in Catalog.BACK_ITEMS:
+		for at_level in range(1, Catalog.MAX_LEVEL + 1):
+			var back := Outfit.back_of(id, at_level)
+			pip.wear({Outfit.BACK: back})
+			var pack: Node3D = pip.upper_body.get_node(AbilityBack.NODE_NAME)
+			var tool := pack.get_node_or_null(AbilityBack.TOOL) as MeshInstance3D
+			if tool == null:
+				_check(back == "squirter:1", "%s has a part to use" % back)
+				continue
+			var rest := tool.transform
+			for way: Vector3 in [Vector3.RIGHT, Vector3.BACK, Vector3(-1.0, 0.0, -1.0).normalized()]:
+				AbilityBack.use(pip, true, way)
+				var near := INF
+				for corner in tool.mesh.get_faces(): near = minf(near, way.dot(tool.global_transform * corner))
+				_check(near > 0.34 and near < 0.4, "%s floats just in front towards %s (%.2f m out)" % [back, way, near])
+				var tip := AbilityBack.tip(pip, way)
+				_check(way.dot(tip) >= near and absf(tip.dot(way.cross(Vector3.UP))) < 0.25 and Vector2(tip.x, tip.z).length() > 0.36, "%s points at it (%s)" % [back, tip])
+			var line := pack.get_node_or_null("line") as Node3D
+			_check((line != null) == (id == Catalog.FISHING_ROD) and (line == null or not line.visible and not (pack.get_node(AbilityBack.FLOAT) as Node3D).visible), "%s: what is in the water is off the pack" % back)
+			_check((pack.get_node("straps") as Node3D).visible, "%s: the straps stay on" % back)
+			AbilityBack.use(pip, false)
+			_check(tool.transform.is_equal_approx(rest) and (line == null or line.visible), "%s is back on the pack" % back)
+	# The line goes from the rod's tip to the float, whichever way the water is.
+	pip.wear({Outfit.BACK: "fishingrod:2"})
+	var cast := FishingCast.new(Catalog.FISHING_ROD, 2)
+	app.world.add_child(cast)
+	cast.show_at(Vector3(1.1, -0.2, 0.0), 0, Abilities.REEL_TICKS)
+	app.ability_turn._ability_props["cast:p0"] = cast
 	app.ability_turn.advance_ability_bursts(0.016)
-	var at := tool.global_position
-	_check(at.x > 0.3 and absf(at.z) < 0.05 and not (pip.head.global_transform * pip.head.mesh.get_aabb()).intersects(tool.global_transform * tool.mesh.get_aabb()),
-		"In use it floats in front, towards the float, clear of the head (%s)" % at)
-	_check((parts["item"] as Node3D).position.is_equal_approx(Vector3(0.1, 0.0, -0.1)), "The rest of the pack stays on")
+	var tip := AbilityBack.tip(pip, Vector3.RIGHT)
+	_check(tip.x > 0.5 and absf(tip.z) < 0.2 and (cast._line.global_transform * Vector3(0.0, 0.0, 0.5)).distance_to(tip) + (cast._line.global_transform * Vector3(0.0, 0.0, -0.5)).distance_to(cast.global_position) < 0.02 \
+		or (cast._line.global_transform * Vector3(0.0, 0.0, -0.5)).distance_to(tip) + (cast._line.global_transform * Vector3(0.0, 0.0, 0.5)).distance_to(cast.global_position) < 0.02, "The line runs from the rod's tip to the float (%s)" % tip)
 	app.ability_turn.clear_props()
-	app.ability_turn.advance_ability_bursts(0.016)
-	_check(tool.transform.is_equal_approx(rest), "Then it is back on the pack")
 	_close(app)
+
+## The water's three looks: a balloon, a balloon and a jet; each ends where the rules land it and leaves from the item's own end.
+func _shots() -> void:
+	for at_level in range(1, Catalog.MAX_LEVEL + 1):
+		var shot := SquirtShot.new(at_level)
+		root.add_child(shot)
+		for step in range(1, 11): shot.show_at(Vector3(0.15 * step, 0.5, 0.0))
+		shot.tie(Vector3(0.1, 0.5, 0.0))
+		var box := Primitives.bounds(shot)
+		_check((shot._balloon == null) == (at_level == SquirtShot.JET_LEVEL), "Level %d throws %s" % [at_level, "a jet" if at_level == SquirtShot.JET_LEVEL else "a balloon"])
+		_check(box.size.x > (1.3 if at_level == SquirtShot.JET_LEVEL else 0.5) and box.end.x < 0.2, "Level %d: its water is behind where it is now (%s)" % [at_level, box])
+		shot.free()
+	_check(AbilityTurn._from_tip(Vector3.ONE, Vector3.ZERO, 1.0) == Vector3.ONE and AbilityTurn._from_tip(Vector3.ONE, Vector3.ZERO, 0.0) == Vector3.ZERO, "Drawn from the item's end to where the rules land it")
 
 ## A cast shown tick by tick: the float while it is out, then the catch over the pip's head and what it was.
 func _catch_held_up() -> void:

@@ -1148,10 +1148,11 @@ func _ability_throw(_slot: String, _power: int, _dir: int, _published: bool = fa
 func _ability_squirt(slot: String, power: int, dir: int) -> Dictionary:
 	return _arc_flight(_players[slot], power, _throw_plan(_players[slot], power, dir))
 
-## Where a squirt in the air is now, {x, z, height}.
+## Where a squirt in the air is now, {x, z, height}, how much of its flight is behind it ("flown", thousandths) and
+## the way it was aimed ("way", x and z).
 func _shot_at(shot: Dictionary) -> Dictionary:
 	var at := flight_at(shot, int(shot.ticks) - int(shot.left))
-	return {"x": int(at.x), "z": int(at.z), "height": int(at.height)}
+	return {"x": int(at.x), "z": int(at.z), "height": int(at.height), "flown": 1000 * (int(shot.ticks) - int(shot.left)) / int(shot.ticks), "way": [int(shot.aim[0]) - int(shot.from.x), int(shot.aim[1]) - int(shot.from.z)]}
 
 ## Squirter: the flight the aim draws, in throw_path's own form with no slide and nothing to lose.
 func squirt_path(slot: String, power: int, dir: int) -> Dictionary:

@@ -83,6 +83,12 @@ static func rules() -> Dictionary:
 			"special": [fruits.call(200.0), pollen.call(50000.0), fruits.call(200.0)]},
 		"abilities": {"sleep": "common", "swap": "epic", "throw": "special", "lifesaver": "epic", "squirter": "common", "fishingrod": "common", "yoyo": "epic"}}
 
+## What a server whose second set is off (BACK_ITEMS) says.
+static func first_set(levels: Dictionary = {}) -> Dictionary:
+	var out := part(levels)
+	for id: String in AbilityCatalog.BACK_ITEMS: out.abilities.rules.abilities.erase(id)
+	return out
+
 static func part(levels: Dictionary = {}) -> Dictionary:
 	return {"abilities": {"rules": rules(), "levels": levels}}
 
@@ -114,7 +120,9 @@ func _reads() -> void:
 	_check(not state.note_view(SERVER, ME, {"balance": 1.0}), "A read without the part keeps nothing")
 	_check(state.note_view(SERVER, ME, part({"sleep": 2.0, "bogus-id": 1.0, "swap": 9.0})), "A read with the part is kept")
 	_check(state.on(SERVER, ME) and state.level(SERVER, ME, "sleep") == 2 and state.level(SERVER, ME, "swap") == 0 and state.level(SERVER, ME, "bogus-id") == 0, "Its levels are kept, a bad id or level dropped")
-	_check(state.sold_ids(SERVER, ME) == ["sleep", "swap", "throw", "lifesaver"], "The ids it sells, in catalog order")
+	_check(state.sold_ids(SERVER, ME) == ["sleep", "swap", "throw", "lifesaver", "squirter", "fishingrod", "yoyo"], "The ids it sells, in catalog order")
+	state.note_view(SERVER, ME, first_set())
+	_check(state.sold_ids(SERVER, ME) == ["sleep", "swap", "throw", "lifesaver"], "A server whose second set is off sells none of it")
 	state.note_view(SERVER, ME, part({"sleep": 1.0}))
 	_check(state.level(SERVER, ME, "sleep") == 2, "A late read never takes a level back")
 	var again := AbilityState.new(state.path)
@@ -142,6 +150,12 @@ func _wearing() -> void:
 	state.wear(SERVER, ME, "swap")
 	state.note_view(SERVER, ME, {"balance": 1.0})
 	_check(state.equipped().is_empty(), "While the server does not sell abilities, none is equipped")
+	state.note_view(SERVER, ME, part({"fishingrod": 2.0}))
+	_check(state.wear(SERVER, ME, "fishingrod") and state.equipped() == {"id": "fishingrod", "level": 2}, "One of the second set is worn like the first")
+	state.note_view(SERVER, ME, first_set({"fishingrod": 2.0}))
+	_check(state.equipped().is_empty() and AbilityState.new(state.path).equipped().is_empty(), "Its server switched the second set off: an owned one is not worn, offline too")
+	state.note_view(SERVER, ME, part({"fishingrod": 2.0}))
+	_check(state.equipped() == {"id": "fishingrod", "level": 2}, "Switched on again it is back on")
 
 # --- The ability a level keeps ----------------------------------------------------------
 
