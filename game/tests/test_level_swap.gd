@@ -166,6 +166,7 @@ func _solo_run() -> void:
 	var old: String = Index.replaced()[OLD].journal
 	var own := Registry.local_path(NEW_KEY)
 	_forget(own)
+	_forget(Journey.GONE_RUNS_TOLD)
 	for pairs: int in [3, 6, 0]:
 		_forget(old)
 		_write(old, {"schema_version": 1, "generation": 4, "relay": _old_run(pairs)})
@@ -176,6 +177,14 @@ func _solo_run() -> void:
 		_check(not journey.read_only and journey.last_error.is_empty() and journey.pairs().is_empty() and journey.stage_id() == "next-one", "With %d of 6 stages in the old save the new level starts at its first stage" % pairs)
 		_check(journey.take_note() == (PlayerCopy.SAVE_BEFORE_UPDATE if pairs == 3 else ""), "Only a run under way is spoken of: %d" % pairs)
 		_check(FileAccess.get_file_as_bytes(old) == bytes, "The old save stays as it was")
+	# Once for each saved game: not again at every opening until a turn is saved.
+	for opening: Array in [[3, "", "told already"], [2, PlayerCopy.SAVE_BEFORE_UPDATE, "another saved game"], [2, "", "told of that one too"]]:
+		_forget(old)
+		_write(old, {"schema_version": 1, "generation": 4, "relay": _old_run(opening[0])})
+		var journey := Journey.new(own, null, NEW_KEY)
+		journey.load_data()
+		_check(journey.take_note() == opening[1], "The old save with %d stages: %s" % [opening[0], opening[2]])
+	_forget(Journey.GONE_RUNS_TOLD)
 	_forget(old)
 	_forget(own)
 

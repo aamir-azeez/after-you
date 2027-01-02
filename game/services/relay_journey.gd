@@ -39,6 +39,9 @@ var last_error := ""
 var read_only := false
 ## What the player is told once after a save or draft here was put aside (take_note).
 var _note := ""
+## The saved game of a level that is gone which _note is about (its journal's hash), "" for any other note.
+var _gone_run := ""
+const GONE_RUNS_TOLD := "user://gone-runs-told.json"
 var _storage: RefCounted
 var _chapter_key := Registry.RELAY
 var _level: Dictionary = {}
@@ -105,6 +108,7 @@ func load_data() -> void:
 	_verified_turns.clear()
 	last_error = ""
 	_note = ""
+	_gone_run = ""
 	read_only = false
 	if _level.is_empty() or _simulation == null or _path.is_empty():
 		_hold(PlayerCopy.RELAY_JOURNEY_AAD38006E9E9)
@@ -175,7 +179,9 @@ func load_data() -> void:
 		_hold(str(_storage.last_error))
 		return
 	if not any_existing:
-		if _note.is_empty() and _gone_run_waits(): _note = PlayerCopy.SAVE_BEFORE_UPDATE
+		if _note.is_empty():
+			_gone_run = _gone_run_waiting()
+			if not _gone_run.is_empty(): _note = PlayerCopy.SAVE_BEFORE_UPDATE
 		return
 	var selected: Variant = _storage.data.get("relay")
 	var checked: Dictionary = verified_generations.get(Canonical.digest(selected), {})
@@ -200,6 +206,8 @@ func load_data() -> void:
 func take_note() -> String:
 	var line := _note
 	_note = ""
+	if not _gone_run.is_empty(): _gone_runs_told().mark(_gone_run)
+	_gone_run = ""
 	return line
 
 
@@ -1087,16 +1095,25 @@ func _retired(value: Variant) -> bool:
 	return value is Dictionary and Typed.equal(value.get("level_id"), _level.id) and Typed.equal(value.get("level_version"), _level.version) and Registry.retired(value)
 
 
-## Whether a run of the level this one replaced (a descriptor's "replaces") was under way, in the same mode as this
-## journal: nothing of it plays on here, and its file is never touched.
-func _gone_run_waits() -> bool:
+## The run of the level this one replaced (a descriptor's "replaces") that was under way, in the same mode as this
+## journal, as its saved file's hash, or "" for none and for one the player was told of already. Nothing of it plays on
+## here, and its file is never touched.
+func _gone_run_waiting() -> String:
 	var own := Registry.local_path(_chapter_key).get_basename()
-	if own.is_empty() or not _path.begins_with(own): return false
+	if own.is_empty() or not _path.begins_with(own): return ""
 	for gone: Dictionary in Index.replaced().values():
 		if Index.newest(gone.by) != _chapter_key: continue
 		var journal := str(gone.journal).get_basename() + _path.trim_prefix(own)
-		if LazyScripts.fetch("res://services/solo_run_waiting.gd").under_way(journal, gone.stages.size()): return true
-	return false
+		for copy: String in AtomicFile.read_candidates(journal):
+			if not FileAccess.file_exists(copy): continue
+			var saved := FileAccess.get_sha256(copy)
+			if not _gone_runs_told().seen(saved) and LazyScripts.fetch("res://services/solo_run_waiting.gd").under_way(journal, gone.stages.size()): return saved
+			break
+	return ""
+
+## The gone runs the player was told of, by their file's hash: once each is enough.
+func _gone_runs_told() -> RefCounted:
+	return LazyScripts.fetch("res://services/ending_seen.gd").new(GONE_RUNS_TOLD)
 
 
 ## Renames each retired generation, and every archived attempt of a retired
