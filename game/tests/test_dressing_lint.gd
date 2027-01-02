@@ -94,6 +94,7 @@ func _run() -> void:
 		if not StoryRun.again():
 			_check_water_dressing(key, data)
 			_check_shore_end(key, data)
+			_check_written_spots(key, data)
 	_check_built_worlds()
 	_check_coplanar_worlds()
 	# What no story adds to is checked once, in the suite's own run (tests/test_story_lint.gd runs it again).
@@ -148,6 +149,20 @@ func _check_shore_end(key: String, data: Dictionary) -> void:
 			var past := Vector2(end + 20.0, lerpf(float(land.rect[1]), float(land.rect[3]), step / 4.0))
 			_check(seas.any(func(sea: Dictionary) -> bool:
 				return absf(past.x - float(sea.at[0])) <= float(sea.width) / 2.0 and absf(past.y - float(sea.at[1])) <= float(sea.depth) / 2.0), "The sea goes on past the end of %s's shore at %s" % [key, past])
+
+## Props stand where they are written. A spot that will not do is looked for anew on every stage when the level is first
+## opened (Placement.settle()), with the game frozen: 450 of them took 13 seconds on a desktop. No more than these, all stages together.
+const MOST_MOVED := 45
+
+func _check_written_spots(key: String, data: Dictionary) -> void:
+	var written := Catalog.resolve(Catalog.raw(key))
+	var moved: Array = []
+	for stage_id: String in _stage_ids(key):
+		var there: Dictionary = {}
+		for spec: Dictionary in Catalog.stage_props(data, stage_id): there[[spec.get("kind"), spec.get("at"), spec.get("from"), spec.get("size", 1.0)]] = true
+		for spec: Dictionary in Props.expand(Catalog.stage_props(written, stage_id)):
+			if not there.has([spec.get("kind"), spec.get("at"), spec.get("from"), spec.get("size", 1.0)]): moved.append("%s %s" % [spec.get("kind"), spec.get("at", spec.get("from"))])
+	_check(moved.size() <= MOST_MOVED, "%s's props stand where they are written: %d are moved or left out on opening, the first %s" % [key, moved.size(), moved.slice(0, 5)])
 
 func _stage_ids(key: String) -> Array:
 	return Placement.stage_ids(key)
